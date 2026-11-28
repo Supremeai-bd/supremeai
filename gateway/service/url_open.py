@@ -124,7 +124,9 @@ def fetch_url_context(messages: list[Any]) -> dict[str, Any] | None:
     if cached is not None:
         return {"url": url, "page": cached, "cached": True}
     try:
-        from core.services.scraper.web_scraper import WebScraper  # lazy: keep boot light
+        from core.services.scraper.web_scraper import (
+            WebScraper,  # lazy: keep boot light
+        )
 
         result = WebScraper().fetch_page(url)
     except Exception as exc:
