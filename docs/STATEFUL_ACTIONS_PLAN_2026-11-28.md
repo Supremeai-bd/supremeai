@@ -44,7 +44,7 @@ ReAct tool-calling loop ইতিমধ্যে চলে** —
 | **T2** | **DisambiguationGate** — pure deterministic module: `candidates/confidence/endpoints → {auto \| choices \| block}`; tool_loop-এর R2 pre-exec hook হিসেবে; choice card = `suspend_for_approval` payload + **মাল্টি-দরজা resume token** (চ্যাট রিপ্লাই, টেলিগ্রাম, ইমেইল) | `core/` | `core/services/hitl/` reuse; নতুন logic নয়, নতুন সেতু |
 | **T3** | Send bridge: `MessagingProvider` দিয়ে preview→confirm→send (email/telegram live); **call = `tel:`/`wa.me` deep-link action payload** — web zero-setup; APK হলে native dialer | `core/messaging/` + contract | preview+confirm বাধ্যতামূলক R2 |
 | **T4** | Universal Inbox **backend**: channel-registry (Telegram/Email আগে) + aggregation endpoint (admin dashboard routes) + `api-schemas/` contract | `core/api/`, `api-schemas/` | UI = পৃথক সিদ্ধান্ত (studio retired) |
-| **T5** | APK bridge — **আলাদা প্রজেক্ট** (OA-007); monorepo-তে শুধু device-session registry + sync API contract যখন শুরু হবে | external | `NotificationListenerService` + `RemoteInput` = user-permission দরজা, unofficial API/scraping নয় |
+| **T5** | **মাঠ-যাচাই (2026-11-28):** `supremeai-public`-এ বিদ্যমান APK **নেই** — এটি Tauri v2 *desktop* app (`com.supremeai.desktop`, `src-tauri/`, `gen/android` অনুপস্থিত, কোনো gradle/APK artifact নেই)। সঠিক পথ: **Tauri v2 Android target** — `tauri android init` → `gen/android`-এ Kotlin shell; সেখানে `NotificationListenerService` + `RemoteInput` bridge + core-র সাথে sync socket। monorepo-তে device-session registry + sync API contract (T4-এর সাথে) | `supremeai-public` (Tauri v2) | owner-অনুমোদিত নতুন build target; user-permission দরজা — unofficial API/scraping নয় |
 
 ## ৪. গভর্নেন্স ম্যাপিং (আপসহীন)
 
