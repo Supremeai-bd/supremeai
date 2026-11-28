@@ -343,6 +343,7 @@
       "skills.sandbox.",
       "skills.tests.",
       "tests.ci.",
+      "tests.fixtures.",
       "tests.security.",
       "tests.unit.",
       "backend.",
@@ -383,6 +384,7 @@
       "scripts.security.backend_dir.",
       "tests.",
       "tests._CORE.",
+      "tests._FIXTURES_DIR.",
       "tests.core_str.",
       "tests.p."
     ],
@@ -408,12 +410,12 @@
     ]
   },
   "graph": {
-    "modules": 2187,
-    "edges": 5129,
+    "modules": 2189,
+    "edges": 5135,
     "edge_kinds": {
       "dispatch": 230,
       "dynamic": 4,
-      "import": 4177,
+      "import": 4183,
       "string": 718
     }
   },
@@ -445,7 +447,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1694,
+    "reachable": 1696,
     "unreachable": 493,
     "reachable_pct": 77.5
   },
