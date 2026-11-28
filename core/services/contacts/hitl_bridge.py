@@ -1,0 +1,184 @@
+"""core/services/contacts/hitl_bridge.py — HITL choice-card bridge (T2).
+
+বাংলা (প্ল্যান ধাপ ৩+৪, docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md):
+T1-এর deterministic gate যখন বলে ``choices`` দরকার, তখন এই সেতুটি বিদ্যমান
+HITL অবকাঠামো দিয়ে **ইচ্ছাকৃত দ্বিধাকে নিরাপদ মানব-সিদ্ধান্তে** পরিণত করে:
+
+* ``request_recipient_choice`` — ambiguous resolve-ফলে ``suspend_for_approval``
+  (fail-closed: কেবল ambiguous ফল ঝুলতে পারে; resolved/not_found ঝুলবে না) +
+  **মাল্টি-দরজা one-time resume token** (চ্যাট/টেলিগ্রাম/ইমেইল —
+  ``core.services.hitl.resume_token``-এর "one-bridge-many-doors");
+* ``submit_choice`` — টোকেন খরচ (replay-proof) → প্রার্থী-যাচাই → রেকর্ডে
+  ``chosen`` স্থাপন → ``engine.approve`` → ``contacts/`` executor একবারই
+  নির্বাহ (CAS) — deterministic রেকর্ডিং, কোনো বাহ্যিক পাঠানো নয় (টা T3);
+
+প্রতিটি অবস্থা সৎ: টোকেন ভুয়া/ব্যবহৃত/মেয়াদোত্তীর্ণ হলে লাউড ব্যর্থতা,
+ড্যাশবোর্ড-দরজা থেকে ``chosen`` ছাড়া approve হলে executor fail-closed।
+"""
+from __future__ import annotations
+
+from typing import Any
+from uuid import uuid4
+
+from core.monitoring.logging_config import logger
+from core.services.hitl.resume_token import (
+    consume_resume_token,
+    issue_resume_token,
+)
+
+#: suspend target_resource-এর prefix — dispatch table-এ ``contacts/`` executor
+#: (``core.services.hitl.dispatch.execute_recipient_choice``) এর সাথে মিলতে হবে।
+TARGET_PREFIX = "contacts/"
+
+#: মেয়াদ: ২৪ ঘণ্টা (HITL default-এর সাথে সমতা — explicit রাখা, পড়ার জন্য)。
+CHOICE_TTL_SECONDS = 24 * 3600
+
+
+class ChoiceBridgeError(ValueError):
+    """সৎ ব্যর্থতা: দ্বিধা ছাড়া ফল ঝুলানো, অজানা প্রার্থী, অসম্পূর্ণ payload।"""
+
+
+def build_choice_card(resolve_result: dict[str, Any], *, action_label: str = "send") -> dict[str, Any]:
+    """Ambiguous resolve-ফল → ইউজারের জন্য choice-card payload (pure)।
+
+    কোনো গেস নেই: candidates-এর endpoints ঠিক T1 resolver যা দিয়েছে তা-ই।
+    """
+    status = str((resolve_result or {}).get("status") or "")
+    if status != "ambiguous":
+        raise ChoiceBridgeError(
+            f"choice card is only for ambiguous resolutions, got status={status!r}"
+        )
+    candidates = (resolve_result or {}).get("candidates") or []
+    if not candidates:
+        raise ChoiceBridgeError("ambiguous resolution without candidates is malformed")
+    return {
+        "type": "recipient_choice",
+        "action_label": str(action_label or "send"),
+        "query": str((resolve_result or {}).get("query") or ""),
+        "kind": str((resolve_result or {}).get("kind") or "any"),
+        "candidates": candidates,
+        "question": (
+            f"কোন প্রার্থীর মাধ্যমে {action_label} করবো? / Which recipient should be used?"
+        ),
+    }
+
+
+def _resolve_engine(engine: Any | None) -> Any:
+    """Test-চালিত engine না থাকলে production store (fail-closed, hitl_admin প্রথা)。"""
+    if engine is not None:
+        return engine
+
+    class _ClientShim:
+        def __init__(self, client: Any) -> None:
+            self.client = client
+
+        def collection(self, name: str) -> Any:
+            return self.client.collection(name)
+
+    from core.services.hitl.engine import HITLEngine
+
+    try:
+        from services.storage.gcp_firestore import get_firestore_client
+
+        client = get_firestore_client()
+    except Exception as exc:  # noqa: BLE001 — লাউড fail-closed, নীরব [] নয়
+        raise RuntimeError(f"HITL store unavailable ({type(exc).__name__})") from exc
+    if client is None:
+        raise RuntimeError("HITL store unavailable (Firestore client not configured).")
+    return HITLEngine(db=_ClientShim(client))
+
+
+def request_recipient_choice(
+    resolve_result: dict[str, Any],
+    *,
+    actor_id: str,
+    tenant_id: str | None = None,
+    action_label: str = "send",
+    ttl_seconds: int | None = None,
+    engine: Any | None = None,
+) -> dict[str, Any]:
+    """Ambiguous ফল → HITL suspension + one-time resume token + choice card।
+
+    ফেরত: ``{record_id, resume_token, card, expires_in}`` — raw টোকেন কেবল
+    এখানেই বিদ্যমান (রেকর্ডে শুধু sha256 হ্যাশ, resume_token মডিউলের চুক্তি)।
+    """
+    if not str(actor_id or "").strip():
+        raise ChoiceBridgeError("actor_id is required to request a recipient choice.")
+    card = build_choice_card(resolve_result, action_label=action_label)
+    hitl = _resolve_engine(engine)
+
+    record_id = f"{TARGET_PREFIX}choice:{uuid4().hex[:12]}"
+    payload = dict(card)
+    payload["chosen"] = None  # fail-closed: সিদ্ধান্ত না হওয়া পর্যন্ত executor চলবে না
+    hitl.suspend_for_approval(
+        record_id,
+        payload,
+        ttl_seconds=ttl_seconds if ttl_seconds is not None else CHOICE_TTL_SECONDS,
+        tenant_id=tenant_id,
+    )
+    token = issue_resume_token(hitl, record_id, str(actor_id), ttl_seconds=ttl_seconds)
+    logger.info(f"[contacts-hitl] choice card suspended: {record_id} (kind={card['kind']})")
+    return {
+        "record_id": record_id,
+        "resume_token": token,
+        "card": card,
+        "needs_choices": True,
+    }
+
+
+def submit_choice(
+    record_id: str,
+    token: str,
+    candidate_id: str,
+    *,
+    engine: Any | None = None,
+) -> dict[str, Any]:
+    """ইউজারের পছন্দ → টোকেন খরচ → রেকর্ডে chosen → approve (একবারই নির্বাহ)।
+
+    ক্রম নিরাপত্তা-সচেতন: প্রার্থী-যাচাই **আগে** (ভুল পছন্দে টোকেন নষ্ট নয়),
+    টোকেন-খরচ তারপর (replay-proof), তারপর payload-আপডেট ও approve।
+    """
+    hitl = _resolve_engine(engine)
+    record = hitl.get_pending_approval(str(record_id or ""))
+    if not record:
+        raise ChoiceBridgeError(f"pending choice record {record_id!r} not found (or expired).")
+
+    payload = record.get("payload") or {}
+    candidates = payload.get("candidates") or []
+    chosen = next(
+        (c for c in candidates if str(c.get("id") or "") == str(candidate_id or "")),
+        None,
+    )
+    if chosen is None:
+        raise ChoiceBridgeError(
+            f"candidate {candidate_id!r} is not one of the offered choices "
+            f"({[str(c.get('id')) for c in candidates]}) — refusing to guess."
+        )
+
+    actor_id = consume_resume_token(hitl, str(record_id), str(token or ""))
+
+    # Re-read after the burn (minimize the validate→approve race) and replace
+    # the WHOLE payload field — dotted paths are store-specific, a full replace
+    # is identical on Firestore and the offline fakes.
+    fresh = hitl.get_pending_approval(str(record_id))
+    if not fresh:
+        raise ChoiceBridgeError(f"choice record {record_id!r} vanished before submission.")
+    payload = dict(fresh.get("payload") or {})
+    chosen_endpoint = next(iter(chosen.get("endpoints") or []), None)
+    payload["chosen"] = {
+        "id": str(chosen.get("id") or ""),
+        "name": str(chosen.get("name") or ""),
+        "endpoint": chosen_endpoint,
+    }
+    payload["chosen_by"] = actor_id
+    doc_ref = hitl.db.client.collection(hitl.collection_name).document(str(record_id))
+    doc_ref.update({"payload": payload})
+
+    result = hitl.approve(actor_id, str(record_id), tenant_id=record.get("tenant_id"))
+    logger.info(f"[contacts-hitl] choice recorded for {record_id} via actor {actor_id[:8]}…")
+    return {
+        "record_id": str(record_id),
+        "execution_status": str(result.get("execution_status") or ""),
+        "chosen": result.get("execution_result") if isinstance(result.get("execution_result"), dict) else None,
+        "actor_id": actor_id,
+    }
