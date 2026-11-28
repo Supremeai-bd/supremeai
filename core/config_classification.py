@@ -2992,6 +2992,17 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         ),
     ),
     ConfigSpec(
+        "SUPREMEAI_WEB_GROUNDING",
+        frozenset({ConfigClass.PUBLIC}),
+        frozenset({ConfigSource.ENV}),
+        frozenset({"gateway"}),
+        description=(
+            "Web grounding kill-switch (issue #970): set to 0 to stop the gateway from "
+            "running the SSOT web_search for fresh-info questions; results stay untrusted "
+            "context data. Fail-open; this switch is for ops, not correctness."
+        ),
+    ),
+    ConfigSpec(
         "SUPREMEAI_ADMIN_BOOTSTRAP_SECRET",
         frozenset({ConfigClass.SECRET}),
         frozenset({ConfigSource.ENV}),

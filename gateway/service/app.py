@@ -153,6 +153,7 @@ except ImportError:
 # ── Provider-Agnostic Context Compiler, Response Guard & Canonical Memory ──
 try:
     from .context_compiler import compile_chat_context, resolve_sampling_knobs
+    from .web_grounding import fetch_web_context
     from .memory_store import (
         append_canonical_message,
         get_recent_history,
@@ -193,6 +194,7 @@ except ImportError:
         )
     except ImportError:
         compile_chat_context = None  # type: ignore[assignment]
+        fetch_web_context = None  # type: ignore[assignment]
         resolve_sampling_knobs = None  # type: ignore[assignment]
         validate_and_sanitize = None  # type: ignore[assignment]
         purge_identity_bleed = None  # type: ignore[assignment]
@@ -2439,6 +2441,16 @@ async def _execute_chat_completion(
                     if k not in body or body[k] is None:
                         body[k] = v
 
+            # Web grounding (issue #970): detect fresh-info questions, run the
+            # SSOT web_search, and hand results to the compiler as untrusted
+            # context data. Fail-open - any problem means "no web block".
+            web_context = None
+            if fetch_web_context:
+                try:
+                    web_context = await asyncio.to_thread(fetch_web_context, body.get("messages", []))
+                except Exception as web_exc:
+                    logger.warning("Web grounding skipped (%s)", type(web_exc).__name__)
+
             body["messages"] = await asyncio.to_thread(
                 compile_chat_context,
                 messages=body.get("messages", []),
@@ -2447,6 +2459,7 @@ async def _execute_chat_completion(
                 language_pref=body.get("language_pref") or body.get("language") or "auto",
                 response_style=body.get("response_style", "balanced"),
                 persisted_message_id=persisted_message_id,
+                web_context=web_context,
             )
         except Exception as exc:
             logger.warning("Context compiler error: %s", exc)
