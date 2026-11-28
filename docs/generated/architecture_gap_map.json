@@ -145,6 +145,7 @@
       "core.services.billing.",
       "core.services.brain.",
       "core.services.contacts.",
+      "core.services.devices.",
       "core.services.dynamic_ai.",
       "core.services.email.",
       "core.services.hitl.",
@@ -413,13 +414,13 @@
     ]
   },
   "graph": {
-    "modules": 2200,
-    "edges": 5149,
+    "modules": 2203,
+    "edges": 5155,
     "edge_kinds": {
       "dispatch": 230,
       "dynamic": 4,
-      "import": 4196,
-      "string": 719
+      "import": 4201,
+      "string": 720
     }
   },
   "entrypoints": {
@@ -450,7 +451,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1707,
+    "reachable": 1710,
     "unreachable": 493,
     "reachable_pct": 77.6
   },
@@ -909,6 +910,7 @@
     "core.selfcheck",
     "core.services.contacts",
     "core.services.customer_service",
+    "core.services.devices",
     "core.services.diagram_parser_service",
     "core.services.escrow_service",
     "core.services.ide_trio.cline_checker",
