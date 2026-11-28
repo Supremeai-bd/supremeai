@@ -1,0 +1,65 @@
+# Stateful Actions Plan — Tool-Calling, Disambiguation Gate & Universal Inbox (মাঠ-যাচাই, 2026-11-28)
+
+> **উৎস:** Owner-এর আর্কিটেকচার প্ল্যান — `@Phone Make a call to mom` উদাহরণে ৪-ধাপ
+> pipeline (mention routing → alias/contact search → deterministic disambiguation gate →
+> stateful continuation), Universal Inbox মাল্টি-চ্যানেল রিপ্লাই, এবং Hybrid Web+APK bridge।
+> **Method:** প্ল্যানে উল্লিখিত **প্রতিটি ফাইল/মডিউল** এই monorepo-তে grep/খুলে যাচাই করা হয়েছে —
+> কিছু ধরে নেওয়া হয়নি। Branch `arena/a538bdfb-supremeai`, PR #972-তে ল্যান্ড করবে।
+
+## ১. সত্য-মানচিত্র: প্ল্যানের ধাপ vs রিপোর বাস্তবতা
+
+| প্ল্যানের ধাপ | আমাদের বাস্তব অ্যাসেট (প্রমাণ) | স্টেটাস |
+|---|---|---|
+| **১. `@Phone`/`@Mail` mention routing + structured intent** | `core/intent_router_v2.py` — LLM gatekeeper → কঠোর JSON `{action, confidence}` + regex fallback; voice চ্যানেল এই লুপেই যায়। কিন্তু `@`-mention prefix রাউটিং নেই | **PARTIAL** |
+| **২. Relationship alias + `contacts.resolve`** | `core/services/user_memory_engine.py` (durable user memories — alias সংরক্ষণের জায়গা আছে); কিন্তু **contacts store / telephony domain = শূন্য** (repo-wide grep: 0 hit) | **PARTIAL** |
+| **৩. Deterministic Disambiguation Gate** | `core/services/hitl/` — **আসল HITL engine আছে**: `suspend_for_approval`, CAS transition, `hitl_ledger.py`। শুধু "candidates>1 OR confidence=LOW → choices" gate function নেই | **PARTIAL** |
+| **৪. Stateful turn continuation** | `core/services/hitl/resume_token.py` — HMAC one-time resume token, **মাল্টি-দরজা** ("one-bridge-many-doors": ড্যাশবোর্ড/টেলিগ্রাম/ইমেইল/মোবাইল সব দরজা খোলা) + conversation storage | **PARTIAL** |
+| **৫. Universal Inbox** | `core/messaging/` — `MessagingProvider` protocol + Telegram/Email adapters + dispatcher + event bus; inbox aggregation endpoint নেই; **প্ল্যানের .tsx ফাইলগুলো (`UniversalInboxPanel`, `TaskApprovalCard`, `ChatInput` ইত্যাদি ১৩টি) এই monorepo-তে নেই** — retired studio-র জগৎ | **BACKEND-ONLY** |
+| **৬. চ্যানেল send** | Email (`services/email/email_service.py`) + Telegram (`tools/social/telegram_bot.py`) send বাস্তব, adapter-wrapped; WhatsApp/Instagram/Messenger = নেই | **PARTIAL** |
+| **৭. Phone call execution** | telephony/contacts কিছুই নেই; web deep-link (`tel:`, `wa.me`) contract করা যায় (zero-setup web bridge) | **MISSING** |
+| **৮. Android APK bridge** | monorepo-র **বাইরের** প্রজেক্ট — owner সিদ্ধান্ত দরকার (OA-007) | **EXTERNAL** |
+
+## ২. সবচেয়ে বড় আবিষ্কার — প্ল্যানের চেয়েও বেশি ফাউন্ডেশন আছে
+
+`docs/CAPABILITY_REALITY_MATRIX.md` পর্যন্ত পুরনো ছিল (এই PR-এই সংশোধন): বাস্তবে **governed
+ReAct tool-calling loop ইতিমধ্যে চলে** —
+
+- `core/tool_loop.py` + `core/agent_tool_specs.py` (১০টি governed tool: `search_database`,
+  `browser_open/inspect/screenshot/click/fill`, `execute_python_code` …) — তিন গেট
+  (flag → registry → MCP policy); **R0 read সরাসরি, R2 state-change = মানব-অনুমোদন**
+- `core/agent_chat_loop.AgentChatLoop` → `POST /api/agent/chat` (core) + gateway relay
+  `/api/v1/agent/chat` (180s timeout, ReAct মাল্টি-স্টেপ)
+- Voice socket `simulated: False` — একই governed লুপ (`tests/test_voice_intent_honesty.py` pin)
+- Risk engine R0–R6: `core/mcp_policy.py` ↔ `infrastructure/mcp-control-plane/src/policy/risk.engine.ts` mirror
+
+অর্থাৎ প্ল্যানের ধাপ ১+৩+৪-এর মেরুদণ্ড (intent → governed execution → HITL resume) **হাজির**;
+দরকার শুধু contacts domain + deterministic gate + চ্যানেল-বিস্তার।
+
+## ৩. ধাপে ধাপে কীভাবে (T0–T5)
+
+| ধাপ | কাজ | কোথায় | প্রমাণ/গেট |
+|---|---|---|---|
+| **T0 (এই PR)** | মাঠ-যাচাই প্ল্যান + matrix সংশোধন | `docs/` | — |
+| **T1** | Contacts foundation: contact store (Supabase, বিদ্যমান db client) + `RelationshipAliasGraph` (deterministic BN/EN synonym table: mom ↔ আম্মু/মা/amu + saved profile) + **`contacts.resolve` governed tool (R1)** + `@Phone/@Mail/@Inbox` mention prefix in intent_router_v2 | `core/` | TOOL_SPECS + `TOOL_PROVIDER_ACTION` parity — `tests/test_agent_tool_surface.py` CI-fail করবে spec ছাড়া |
+| **T2** | **DisambiguationGate** — pure deterministic module: `candidates/confidence/endpoints → {auto \| choices \| block}`; tool_loop-এর R2 pre-exec hook হিসেবে; choice card = `suspend_for_approval` payload + **মাল্টি-দরজা resume token** (চ্যাট রিপ্লাই, টেলিগ্রাম, ইমেইল) | `core/` | `core/services/hitl/` reuse; নতুন logic নয়, নতুন সেতু |
+| **T3** | Send bridge: `MessagingProvider` দিয়ে preview→confirm→send (email/telegram live); **call = `tel:`/`wa.me` deep-link action payload** — web zero-setup; APK হলে native dialer | `core/messaging/` + contract | preview+confirm বাধ্যতামূলক R2 |
+| **T4** | Universal Inbox **backend**: channel-registry (Telegram/Email আগে) + aggregation endpoint (admin dashboard routes) + `api-schemas/` contract | `core/api/`, `api-schemas/` | UI = পৃথক সিদ্ধান্ত (studio retired) |
+| **T5** | APK bridge — **আলাদা প্রজেক্ট** (OA-007); monorepo-তে শুধু device-session registry + sync API contract যখন শুরু হবে | external | `NotificationListenerService` + `RemoteInput` = user-permission দরজা, unofficial API/scraping নয় |
+
+## ৪. গভর্নেন্স ম্যাপিং (আপসহীন)
+
+- **call / send = irreversible → R2** (preview + মানব-অনুমোদন বাধ্যতামূলক); **contacts.read = R1**
+- প্রতিটি নতুন টুলের জন্য: `TOOL_SPECS` entry + `core/mcp_policy.TOOL_PROVIDER_ACTION` key +
+  registry parity test — এই তিনটি না মিললে CI ফেল
+- Personal channels (Messenger/IG/WhatsApp) = **শুধু APK দরজা** — কোনো unofficial scraping/API নয়
+- Alias graph = deterministic data, LLM-এর হাতে নয়; LLM শুধু intent-এর structured params বের করে
+
+## ৫. Honesty নোট
+
+- Public chat relay (`/v1/chat/completions`) আজও tool-call করে না — stateful actions যাবে
+  governed agent surface (`/api/agent/chat`, voice ws) দিয়ে; relay-তে গেলে web-grounding/
+  URL-open-এর মতো deterministic pre-hook প্যাটার্ন লাগবে
+- প্ল্যানের ১৩টি frontend ফাইল এই monorepo-তে নেই — UI কাজ এখানে ল্যান্ড করতে পারে না;
+  contract-first (backend + api-schemas) এখনই ল্যান্ডযোগ্য, UI আলাদা সিদ্ধান্ত
+- APK-র "০% ব্যান-রিস্ক" দাবি মোটামুটি সঠিক (official user-permission surfaces), তবে Play
+  policy + স্পষ্ট user consent দরকার — সেটা APK প্রজেক্টের scope

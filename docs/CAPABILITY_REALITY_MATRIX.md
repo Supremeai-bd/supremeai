@@ -10,10 +10,12 @@ the chat gateway (`gateway/service/app.py`), the voice socket
 (`core/api/routes/browser/_automation.py`). Nothing previously said, in one place,
 which of them can *do* the thing rather than *talk about* it.
 
-**The one-line summary:** SupremeAI is a chat-relay + scraper/browser-automation
-platform. It is **not** an agent that executes a user's request end-to-end. The
-chat model cannot call tools, so "log into X and do Y for me" cannot be answered
-from a chat turn — no matter how confidently a reply is worded.
+**The one-line summary (2026-11-28 revision):** SupremeAI is a chat-relay + scraper/browser-
+automation platform **plus a governed ReAct agent loop** (`core.tool_loop` + `AgentChatLoop`):
+the *plain chat relay* (`/v1/chat/completions`) still cannot call tools, but the governed
+agent surface (`POST /api/agent/chat`, relayed at `/api/v1/agent/chat`, and `/ws/voice`)
+can — inside three gates (flag → registry → MCP policy), with irreversible actions held for
+human approval. See `docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md`.
 
 ---
 
@@ -21,7 +23,8 @@ from a chat turn — no matter how confidently a reply is worded.
 
 | Surface | What really happens | Evidence |
 |---|---|---|
-| **Chat (Studio / OpenAI-compatible)** | `/v1/chat/completions` streams real text through the stealth relay or a configured admin API slot. History persists per user/conversation. Guests and registered users both chat. **Text only — no tool calls.** | `gateway/service/app.py` (`_execute_chat_completion`) |
+| **Chat (Studio / OpenAI-compatible)** | `/v1/chat/completions` streams real text through the stealth relay or a configured admin API slot. History persists per user/conversation. Guests and registered users both chat. **Text only — no tool calls on this surface.** | `gateway/service/app.py` (`_execute_chat_completion`) |
+| **Governed agent loop (API + voice)** | `POST /api/agent/chat` (core) and `/ws/voice` run the governed ReAct loop: OpenAI-style tool calls from `core.agent_tool_specs` executed by `core.tool_loop` behind three gates (flag → registry → MCP policy). Read tools (browser_open/inspect/screenshot) are R0; state-changing (click/fill/execute_python_code) are R2 = HITL approval. Gateway relays at `/api/v1/agent/chat`. Voice frames carry `simulated: False` (pinned by test). | `core/tool_loop.py`, `core/agent_chat_loop.py`, `core/agent_tool_specs.py`, `core/api/routes/websocket_voice.py` |
 | **Web-grounded answering (chat, automatic)** | Fresh-info questions (BN/Banglish/EN keyword detect) trigger the SSOT `core.search.web_search`; results land ONLY in the untrusted user-role context block; citation rule forbids invented URLs. Fail-open + `SUPREMEAI_WEB_GROUNDING=0` kill-switch. | `gateway/service/web_grounding.py`, `tests/test_web_grounding.py` |
 | **URL opening (chat, user-shared links)** | Any message with an http(s) link: the gateway fetches the real page via the SSRF-safe scraper (redirect re-validation) and hands title/text/links to the model as untrusted context; honest "page could not be opened" when blocked. Fail-open + `SUPREMEAI_URL_OPEN=0` kill-switch. | `gateway/service/url_open.py`, `tests/test_url_open.py` |
 | **Speech-to-text** | Real cascade: Groq Whisper → OpenAI → Gemini → HuggingFace, with an honest `unavailable` status when no key exists. | `core/services/voice_service.py::speech_to_text` |
@@ -48,11 +51,14 @@ These endpoints are real; the chat turn cannot reach them.
 1. **"Here is my password/PIN — log in and do the task."** No credential-ingest path
    in chat, and the vault (`core/browser_session_vault.py`) is only read by the
    automation API for saved cookie/storage sessions.
-2. **Chat → browser ReAct loop.** No "tool call → page action → result back into the
-   conversation" cycle exists.
-3. **Voice-driven tasks.** The socket does real STT and TTS, then echoes the
-   transcript. Every frame carries `simulated: true`; `HANDLE_INTENT_SIMULATED` in
-   `core/api/routes/websocket_voice.py` is the flag to flip when a real router lands.
+2. **Chat → browser ReAct loop.** ~~No cycle existed~~ **LIVE on the governed agent surface
+   (2026-11-25+):** `POST /api/agent/chat` (core) and `/api/v1/agent/chat` (gateway relay) run
+   `core.agent_chat_loop.AgentChatLoop` with real tool calls (browser read R0; click/fill R2
+   → HITL). Still true for the plain relay chat (`/v1/chat/completions`) — no tool loop there.
+3. **Voice-driven tasks.** ~~Simulated echo~~ **LIVE (real-router revision, 2026-11-25):** the
+   socket routes transcripts through the same governed ReAct loop (`simulated: False`,
+   truthful `executed`/`stepsUsed`/`toolCalls` in `response_complete`). Irreversible actions
+   still stop at the R2 HITL gate — that part of the old warning stands.
 4. **"What is happening on this URL right now?" in chat.** Largely solved for *reading*: user-shared links and fresh-info questions now fetch live pages (§1, web grounding + URL open — deterministic pre-fetch, not model tool calls). What is still not possible: the *model* deciding mid-turn to browse, click through JS-heavy sites, or take a screenshot — that needs the browser satellite lane (OA-005).
 5. **Guest → browser automation.** Automation needs `sub` + `tenant_id`; a guest
    token cannot create a session.
@@ -80,7 +86,7 @@ These endpoints are real; the chat turn cannot reach them.
 
 | Guard | What it pins |
 |---|---|
-| `tests/test_voice_intent_honesty.py` | Voice frames say `simulated: true`, `executed: false`; no execution primitives in the handler. |
+| `tests/test_voice_intent_honesty.py` | Voice frames carry `simulated: False` + real governed-loop path; terminal `response_complete` reports `executed` truthfully. |
 | `gateway/tests/test_workspace_capability_honesty.py` | Workspace never advertises chat-invocable capabilities. |
 | `gateway/tests/test_storage_and_endpoints.py` | `/v1/capabilities/execute` reports `verified=false` on the default (no-core) path. |
 | `gateway/tests/test_capability_relay.py` | Core-relay mode reports real execution; core 401/403/404 decisions are mirrored, never bypassed; unreachable core falls back to the honest passthrough. |
