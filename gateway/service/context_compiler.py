@@ -6,6 +6,8 @@ import logging
 import os
 import re
 import urllib.request
+
+from gateway.service.web_grounding import format_web_results
 from datetime import UTC, datetime
 from typing import Any, Dict, List, Optional
 
@@ -225,6 +227,16 @@ def _extract_recent_history(conv_id: Optional[str], user_id: Optional[str], prov
     return []
 
 
+# Compile-time system instruction for grounded answers (issue #970). Fixed
+# text only - never user-controlled - so the trust boundary of the anchor holds.
+WEB_CITATION_RULE = (
+    "Web grounding: when 'web_search_results' appear in the untrusted context "
+    "data, ground current-event answers in them. Cite ONLY URLs that appear in "
+    "those results - never invent, recall, or guess URLs. If the results are "
+    "missing or insufficient, say so honestly."
+)
+
+
 def compile_chat_context(*args, **kwargs) -> List[Dict[str, Any]]:
     messages = kwargs.get("messages")
     if messages is None:
@@ -286,6 +298,15 @@ def compile_chat_context(*args, **kwargs) -> List[Dict[str, Any]]:
     ai_memory_block = _recall_ai_memories(kwargs.get("ai_verified_memories"))
     if ai_memory_block:
         context_data["ai_verified_memories"] = ai_memory_block
+    # Phase A web grounding (issue #970): search results are untrusted DATA in
+    # the user-role block; the citation rule is a compile-time system constant
+    # (no user text enters it).
+    web_results = kwargs.get("web_context") or []
+    if isinstance(web_results, dict):
+        web_results = web_results.get("results") or []
+    if web_results:
+        context_data["web_search_results"] = format_web_results(list(web_results))
+        system_parts.append(WEB_CITATION_RULE)
 
     # বাংলা মন্তব্য: ক্লায়েন্টের নির্দেশ ও নথি হারাবে না, কিন্তু system authority-ও পাবে না।
     system_parts.append(
