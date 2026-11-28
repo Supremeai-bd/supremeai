@@ -176,6 +176,21 @@ class AgentChatLoop:
         )
         self._absorb_memory_best_effort(tenant, task)
 
+        # Stateful-actions T1 (docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md):
+        # deterministic @Phone/@Mail/@Inbox mention routing — a leading mention
+        # is stripped from the DECIDER task and surfaced as a hint (meta event +
+        # decider context). Memory absorb keeps the original utterance; history
+        # stays untouched; the hint never executes anything by itself.
+        surface_hint_value: str | None = None
+        try:
+            from core.services.contacts.mentions import extract_mention
+
+            mention = extract_mention(task)
+            if mention is not None:
+                surface_hint_value, task = mention
+        except Exception as exc:  # noqa: BLE001 — mention hint কখনো লুপ ভাঙবে না
+            logger.debug(f"[agent_chat_loop] mention routing skipped: {type(exc).__name__}: {exc}")
+
         view = tenant_tool_view(tenant)
         available = view.available_names() if view.enabled else []
         meta: dict[str, Any] = {
@@ -185,7 +200,12 @@ class AgentChatLoop:
             "allowlistSource": view.allowlist_source,
             "availableTools": available,
             "maxSteps": steps_limit,
-        }
+                }
+        if surface_hint_value:
+            from core.services.contacts.mentions import surface_hint as _surface_hint
+
+            meta["surfaceHint"] = surface_hint_value
+            meta["surfaceTool"] = (_surface_hint(surface_hint_value) or {}).get("tool")
         if view.allowlist_error:
             meta["allowlistError"] = view.allowlist_error
         yield meta
@@ -198,8 +218,11 @@ class AgentChatLoop:
             if not available:
                 break  # সাদামাটা চ্যাট মোড — সৎ, সিদ্ধান্ত-থিয়েটার নয়
 
+            decide_context: dict[str, Any] = {"history": history[-8:]}
+            if surface_hint_value:
+                decide_context["surface_hint"] = surface_hint_value
             decision = await self._decide(
-                task, context={"history": history[-8:]}, tools=available
+                task, context=decide_context, tools=available
             )
             chosen = str((decision or {}).get("tool") or "done")
             yield {
