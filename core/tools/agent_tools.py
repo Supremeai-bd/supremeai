@@ -401,6 +401,34 @@ async def browser_fill(selector: str, value: str) -> str:
         return f"Browser fill failed on '{sel}': {exc}"
 
 
+async def contacts_resolve(query: str, kind: str = "any") -> str:
+    """Resolve a person reference against the contacts store (read-only, R1).
+
+    বাংলা (T1): "mom"/"আম্মু"/নাম-ইত্যাদি প্রশ্ন → candidate কন্টাক্ট ও endpoints।
+    Deterministic alias graph + resolver — LLM গেস করে না, গেট নিজেই বলে
+    choices দরকার কি না। খালি/ভাঙা স্টোর = সৎ শূন্য ফল, কখনো বানানো নয়।
+    """
+    import json
+
+    from core.services.contacts.resolver import resolve_contact
+    from core.services.contacts.store import load_contacts
+
+    clean_kind = str(kind or "any").strip().lower()
+    if clean_kind not in ("any", "phone", "mail", "telegram"):
+        return json.dumps(
+            {"status": "invalid_kind", "error": f"kind must be any|phone|mail|telegram, got {clean_kind!r}"},
+            ensure_ascii=False,
+        )
+    contacts = load_contacts()
+    if not contacts:
+        return json.dumps(
+            {"status": "empty_store", "query": str(query or ""), "candidates": [], "needs_choices": False,
+             "note": "contacts store is empty - add contacts first (no mutation tool in T1)"},
+            ensure_ascii=False,
+        )
+    result = resolve_contact(str(query or ""), contacts, kind=clean_kind)
+    return json.dumps(result, ensure_ascii=False)
+
 FLEET_TOOLS = [
     cot_verify_math,
     browser_open,
@@ -409,6 +437,7 @@ FLEET_TOOLS = [
     browser_verify_result,
     browser_click,
     browser_fill,
+    contacts_resolve,
 ]
 
 

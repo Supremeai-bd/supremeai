@@ -97,6 +97,10 @@
       "ack": "R1",
       "subscribe": "R1",
       "_default": "R0"
+    },
+    "contacts": {
+      "resolve": "R1",
+      "_default": "R0"
     }
   },
   "tool_provider_action": {
@@ -142,7 +146,8 @@
     "agent_send": ["mesh", "send"],
     "agent_inbox": ["mesh", "inbox"],
     "agent_ack": ["mesh", "ack"],
-    "topic_subscribe": ["mesh", "subscribe"]
+    "topic_subscribe": ["mesh", "subscribe"],
+    "contacts_resolve": ["contacts", "resolve"]
   },
   "unknown_tool_mapping": ["unknown", "unknown"]
 }

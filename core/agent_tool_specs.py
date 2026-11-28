@@ -199,6 +199,31 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
             "additionalProperties": False,
         },
     },
+    {
+        "name": "contacts_resolve",
+        "description": (
+            "Resolve a person reference (name or relationship alias like 'mom'/'আম্মু') against the saved contacts store. Read-only. Returns candidate contacts with endpoints and whether a disambiguation choice is needed."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "Person to find: a saved name or a relationship word (mom, baba, আম্মু...).",
+                    "minLength": 1,
+                    "maxLength": 120,
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": ["any", "phone", "mail", "telegram"],
+                    "description": "Endpoint type to resolve for. Default any."
+                },
+            },
+            "required": ["query"],
+            "additionalProperties": False,
+        },
+    },
+
 )
 
 #: Fast lookup: tool name -> spec.
