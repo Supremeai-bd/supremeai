@@ -14,8 +14,6 @@ gateway/tests/test_capability_relay.py — Offline tests for the wired
 """
 from __future__ import annotations
 
-import os
-import sys
 import unittest
 from unittest.mock import AsyncMock, patch
 
@@ -23,17 +21,8 @@ from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 from starlette.testclient import TestClient
 
-BASE = os.path.dirname(os.path.abspath(__file__))
-SAT = os.path.abspath(os.path.join(BASE, ".."))
-if SAT not in sys.path:
-    sys.path.insert(0, SAT)
-
-try:
-    from service import app as app_module
-    from service.app import app
-except ImportError:
-    from gateway.service import app as app_module
-    from gateway.service.app import app
+from gateway.service import app as app_module
+from gateway.service.app import app
 
 _HEADERS = {"X-SupremeAI-Key": "test-master-key-32-bytes-supersecret-token"}
 
@@ -59,15 +48,18 @@ class CapabilityRelayWiring(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app)
 
+    def _post_capability(self, capability: str = "conversation.orchestrate", payload: dict | None = None):
+        return self.client.post(
+            "/api/v1/capabilities/execute",
+            json={"capability": capability, "payload": payload or {"prompt": "hi"}},
+            headers=_HEADERS,
+        )
+
     def test_01_relay_success_uses_core_orchestrator(self):
         forward = AsyncMock(return_value=dict(_CORE_OK))
         p1, p2, p3 = _patch_relay_enabled()
         with p1, p2, p3, patch.object(app_module, "_forward_agent_request", forward):
-            r = self.client.post(
-                "/api/v1/capabilities/execute",
-                json={"capability": "conversation.orchestrate", "payload": {"prompt": "hi"}},
-                headers=_HEADERS,
-            )
+            r = self._post_capability()
         self.assertEqual(r.status_code, 200)
         body = r.json()
         self.assertEqual(body["status"], "completed")
@@ -82,11 +74,7 @@ class CapabilityRelayWiring(unittest.TestCase):
         forward = AsyncMock(side_effect=HTTPException(status_code=403, detail="Capability rejected"))
         p1, p2, p3 = _patch_relay_enabled()
         with p1, p2, p3, patch.object(app_module, "_forward_agent_request", forward):
-            r = self.client.post(
-                "/api/v1/capabilities/execute",
-                json={"capability": "system.health.read", "payload": {}},
-                headers=_HEADERS,
-            )
+            r = self._post_capability(capability="system.health.read", payload={})
         self.assertEqual(r.status_code, 403)  # core decision surfaced, never bypassed
         forward.assert_awaited_once()
 
@@ -100,11 +88,7 @@ class CapabilityRelayWiring(unittest.TestCase):
         p1, p2, p3 = _patch_relay_enabled()
         with p1, p2, p3, patch.object(app_module, "_forward_agent_request", forward), \
                 patch.object(app_module, "_execute_chat_completion", chat):
-            r = self.client.post(
-                "/api/v1/capabilities/execute",
-                json={"capability": "conversation.orchestrate", "payload": {"prompt": "hi"}},
-                headers=_HEADERS,
-            )
+            r = self._post_capability()
         self.assertEqual(r.status_code, 200)
         body = r.json()
         self.assertEqual(body["data"]["mode"], "chat_passthrough")
@@ -122,11 +106,7 @@ class CapabilityRelayWiring(unittest.TestCase):
                         {"choices": [{"message": {"role": "assistant", "content": "chat"}}]}
                     )
                 )):
-            r = self.client.post(
-                "/api/v1/capabilities/execute",
-                json={"capability": "conversation.orchestrate", "payload": {"prompt": "hi"}},
-                headers=_HEADERS,
-            )
+            r = self._post_capability()
         self.assertEqual(r.status_code, 200)
         body = r.json()
         self.assertEqual(body["data"]["mode"], "chat_passthrough")

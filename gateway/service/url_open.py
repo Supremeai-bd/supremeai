@@ -21,9 +21,13 @@ import logging
 import os
 import re
 import threading
-import time
 from typing import Any
 from urllib.parse import urlparse
+
+try:
+    from gateway.service import ttl_cache
+except ImportError:  # pragma: no cover - legacy flat-layout identity
+    from service import ttl_cache
 
 logger = logging.getLogger("supremeai.url_open")
 
@@ -74,23 +78,11 @@ def detect_url_open(messages: list[Any]) -> bool:
 
 
 def _cache_get(key: str) -> dict[str, Any] | None:
-    with _cache_lock:
-        hit = _cache.get(key)
-        if not hit:
-            return None
-        stored_at, value = hit
-        if time.time() - stored_at > CACHE_TTL_SECONDS:
-            _cache.pop(key, None)
-            return None
-        return value
+    return ttl_cache.cache_get(_cache, _cache_lock, CACHE_TTL_SECONDS, key)
 
 
 def _cache_put(key: str, value: dict[str, Any] | None) -> None:
-    with _cache_lock:
-        if len(_cache) >= CACHE_MAX_ENTRIES:
-            oldest = min(_cache, key=lambda k: _cache[k][0])
-            _cache.pop(oldest, None)
-        _cache[key] = (time.time(), value)
+    ttl_cache.cache_put(_cache, _cache_lock, CACHE_MAX_ENTRIES, key, value)
 
 
 def format_url_content(result: dict[str, Any]) -> str:

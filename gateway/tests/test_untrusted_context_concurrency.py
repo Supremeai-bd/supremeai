@@ -10,20 +10,13 @@ chat-path context fetch wiring:
 """
 from __future__ import annotations
 
-import os
-import sys
 import time
 import unittest
 
-BASE = os.path.dirname(os.path.abspath(__file__))
-SAT = os.path.abspath(os.path.join(BASE, ".."))
-if SAT not in sys.path:
-    sys.path.insert(0, SAT)
-
-try:
-    from service.app import _fetch_untrusted_web_contexts
-except ImportError:
-    from gateway.service.app import _fetch_untrusted_web_contexts
+# gateway/tests/conftest.py already puts the repo root on sys.path, so the
+# canonical package import works directly (deep audit 2026-11-28: drop the
+# per-file sys.path scaffold that other legacy tests still carry).
+from gateway.service.app import _fetch_untrusted_web_contexts
 
 
 def _slow_web(messages):

@@ -12,26 +12,17 @@ Contracts:
 
 from __future__ import annotations
 
-import importlib.util
-import sys
-from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-
-
-def _load(name: str, path: str):
-    spec = importlib.util.spec_from_file_location(name, Path(path))
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
+from _ctx_loader import load_module as _load
 
 uo = _load("uo_under_test", "gateway/service/url_open.py")
 cc = _load("cc_under_test", "gateway/service/context_compiler.py")
 
-from core.services.scraper import web_scraper as _ws_module  # real module for method patching
+from core.services.scraper import (
+    web_scraper as _ws_module,  # real module for method patching
+)
 
 _OK_PAGE = {"success": True, "url": "https://news.test/bd", "title": "BD News", "content": "lead story", "links": ["https://news.test/more"]}
 _BLOCKED = {"success": False, "error": "SSRF Attempt Blocked", "url": "http://169.254.169.254/"}
