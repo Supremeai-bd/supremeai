@@ -25,9 +25,9 @@ from typing import Any
 from urllib.parse import urlparse
 
 try:
-    from gateway.service import ttl_cache
+    from gateway.service.ttl_cache import cache_get, cache_put
 except ImportError:  # pragma: no cover - legacy flat-layout identity
-    from service import ttl_cache
+    from service.ttl_cache import cache_get, cache_put
 
 logger = logging.getLogger("supremeai.url_open")
 
@@ -78,11 +78,11 @@ def detect_url_open(messages: list[Any]) -> bool:
 
 
 def _cache_get(key: str) -> dict[str, Any] | None:
-    return ttl_cache.cache_get(_cache, _cache_lock, CACHE_TTL_SECONDS, key)
+    return cache_get(_cache, _cache_lock, CACHE_TTL_SECONDS, key)
 
 
 def _cache_put(key: str, value: dict[str, Any] | None) -> None:
-    ttl_cache.cache_put(_cache, _cache_lock, CACHE_MAX_ENTRIES, key, value)
+    cache_put(_cache, _cache_lock, CACHE_MAX_ENTRIES, key, value)
 
 
 def format_url_content(result: dict[str, Any]) -> str:

@@ -21,9 +21,9 @@ import threading
 from typing import Any
 
 try:
-    from gateway.service import ttl_cache
+    from gateway.service.ttl_cache import cache_get, cache_put
 except ImportError:  # pragma: no cover - legacy flat-layout identity
-    from service import ttl_cache
+    from service.ttl_cache import cache_get, cache_put
 
 logger = logging.getLogger("supremeai.web_grounding")
 
@@ -72,11 +72,11 @@ def _last_user_query(messages: list[Any]) -> str:
 
 
 def _cache_get(key: str) -> list[dict[str, Any]] | None:
-    return ttl_cache.cache_get(_cache, _cache_lock, CACHE_TTL_SECONDS, key)
+    return cache_get(_cache, _cache_lock, CACHE_TTL_SECONDS, key)
 
 
 def _cache_put(key: str, value: list[dict[str, Any]] | None) -> None:
-    ttl_cache.cache_put(_cache, _cache_lock, CACHE_MAX_ENTRIES, key, value)
+    cache_put(_cache, _cache_lock, CACHE_MAX_ENTRIES, key, value)
 
 
 def format_web_results(results: list[dict[str, Any]]) -> str:
