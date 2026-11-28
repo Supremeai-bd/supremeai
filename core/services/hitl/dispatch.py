@@ -114,10 +114,46 @@ def execute_recipient_choice(payload: dict[str, Any]) -> dict[str, Any]:
         "chosen_by": str((payload or {}).get("chosen_by") or ""),
     }
 
+def execute_send_dispatch(payload: dict[str, Any]) -> dict[str, Any]:
+    """Produce the deterministic deep-link dispatch for an approved send (T3).
+
+    বাংলা: R2 অনুমোদনের পরেই চলে — payload-এ অবশ্যই ``chosen`` (T2 gate-এর
+    ফল) ও ``action`` থাকতে হবে। নির্বাহ = deterministic deep-link নির্মাণ
+    (tel:/wa.me/mailto) — ব্যাকএন্ড নিজে ডায়াল/পাঠায় না; লিংকটা ক্লায়েন্ট
+    ডিভাইস খোলে (web zero-setup / APK native dialer)। ভাঙা payload = loud
+    fail-closed, গেস নেই।
+    """
+    chosen = (payload or {}).get("chosen")
+    if not isinstance(chosen, dict) or not str(chosen.get("id") or "").strip():
+        raise ApprovalDispatchError(
+            "send dispatch executed without a chosen recipient (fail-closed) — "
+            "the choice must come through a resume-token door that recorded it."
+        )
+    action = str((payload or {}).get("action") or "").strip()
+    if not action:
+        raise ApprovalDispatchError("send dispatch executed without an action (fail-closed)")
+
+    from core.services.contacts.send_bridge import build_deep_link
+
+    try:
+        link = build_deep_link(action, chosen.get("endpoint") or {}, str((payload or {}).get("message") or ""))
+    except ValueError as exc:
+        raise ApprovalDispatchError(f"send dispatch refused: {exc}") from exc
+    return {
+        "dispatched": True,
+        "capability": "contacts.send",
+        "recipient": {"id": str(chosen.get("id") or ""), "name": str(chosen.get("name") or "")},
+        "deep_link": link,
+    }
+
 APPROVAL_EXECUTORS: dict[str, ApprovalExecutor] = {
     "skills/": execute_approved_skill,
     # stateful-actions T2: contacts choice card — deterministic recording of
     # the human-chosen recipient (no external send; that is T3 preview+confirm).
+    # T3 send dispatch: deterministic deep-link construction AFTER R2 approval.
+    # Specific prefixes MUST precede the contacts/ catch-all (first-match).
+    "contacts/choice:": execute_recipient_choice,
+    "contacts/send:": execute_send_dispatch,
     "contacts/": execute_recipient_choice,
 }
 

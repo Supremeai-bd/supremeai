@@ -224,6 +224,36 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
         },
     },
 
+    {
+        "name": "contacts_send",
+        "description": (
+            "Prepare a call/WhatsApp/email to a person (name or relationship alias). ALWAYS requires human approval: returns a preview to confirm, or recipient choices when ambiguous. The backend never sends by itself — approval produces the device deep-link."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "Person to contact: a saved name or a relationship word (mom, baba, আম্মু...).",
+                    "minLength": 1,
+                    "maxLength": 120,
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": ["call", "whatsapp", "mail"],
+                    "description": "What to do: phone call, WhatsApp message, or email."
+                },
+                "message": {
+                    "type": "string",
+                    "description": "Message text for whatsapp/mail. Ignored for call.",
+                    "maxLength": 1000,
+                },
+            },
+            "required": ["query", "kind"],
+            "additionalProperties": False,
+        },
+    },
+
 )
 
 #: Fast lookup: tool name -> spec.

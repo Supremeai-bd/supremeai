@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supremeai.ai/schemas/inbox.schema.json",
+  "title": "SupremeAI Universal Inbox — channel registry & conversation aggregation contracts (T4)",
+  "description": "Backend contract for the Universal Inbox (docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md §T4). GET /api/v1/inbox/channels returns the honest multi-channel registry: statuses are derived from real configuration presence on every call (live | not_configured | apk_bridge) — personal channels (WhatsApp/Messenger/Instagram/Phone) are never web-faked; their door is the Android APK bridge (OA-007). GET /api/v1/inbox/conversations returns user-scoped aggregated threads plus storage_coverage, the honest list of channels whose thread storage feeds the aggregation today (ai_chat only until adapter-side persistence lands). Fail-closed: enums are closed, unknown fields rejected.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "channels_response", "conversations_response"],
+  "properties": {
+    "schema_version": { "type": "string", "pattern": "^\\d+\\.\\d+$" },
+    "channels_response": { "$ref": "#/$defs/ChannelsResponse" },
+    "conversations_response": { "$ref": "#/$defs/ConversationsResponse" }
+  },
+  "$defs": {
+    "Channel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "status", "configured", "has_storage", "can_send", "note"],
+      "properties": {
+        "id": { "type": "string", "enum": ["ai_chat", "telegram", "email", "whatsapp", "messenger", "instagram", "phone"] },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["live", "not_configured", "apk_bridge"] },
+        "configured": { "type": "boolean" },
+        "has_storage": { "type": "boolean" },
+        "can_send": { "type": "boolean" },
+        "note": { "type": "string", "minLength": 1, "maxLength": 300 }
+      }
+    },
+    "ChannelsResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["channels", "storage_coverage", "live_count", "note"],
+      "properties": {
+        "channels": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "#/$defs/Channel" } },
+        "storage_coverage": { "type": "array", "items": { "type": "string" } },
+        "live_count": { "type": "integer", "minimum": 0 },
+        "note": { "type": "string" }
+      }
+    },
+    "Conversation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "channel", "title", "created_at", "updated_at", "message_count"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "channel": { "type": "string", "enum": ["ai_chat"] },
+        "title": { "type": ["string", "null"], "maxLength": 200 },
+        "created_at": { "type": "string", "maxLength": 64 },
+        "updated_at": { "type": "string", "maxLength": 64 },
+        "message_count": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "ConversationsResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["storage_coverage", "conversations", "note"],
+      "properties": {
+        "storage_coverage": { "type": "array", "items": { "type": "string" } },
+        "conversations": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/Conversation" } },
+        "note": { "type": "string" }
+      }
+    }
+  }
+}

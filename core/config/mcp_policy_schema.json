@@ -100,6 +100,7 @@
     },
     "contacts": {
       "resolve": "R1",
+      "send": "R2",
       "_default": "R0"
     }
   },
@@ -147,7 +148,8 @@
     "agent_inbox": ["mesh", "inbox"],
     "agent_ack": ["mesh", "ack"],
     "topic_subscribe": ["mesh", "subscribe"],
-    "contacts_resolve": ["contacts", "resolve"]
+    "contacts_resolve": ["contacts", "resolve"],
+    "contacts_send": ["contacts", "send"]
   },
   "unknown_tool_mapping": ["unknown", "unknown"]
 }

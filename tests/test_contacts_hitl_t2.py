@@ -111,8 +111,12 @@ class RequestChoiceTests(unittest.TestCase):
         self.assertNotIn(req["resume_token"], str(record))  # raw never stored
 
     def test_executor_prefix_is_registered(self):
+        # T3 added specific prefixes (choice:/send:) ahead of the contacts/
+        # catch-all — the choice record must hit its dedicated executor.
         prefix, _ = resolve_executor("contacts/choice:abc123")
-        self.assertEqual(prefix, "contacts/")
+        self.assertEqual(prefix, "contacts/choice:")
+        self.assertEqual(resolve_executor("contacts/send:x")[0], "contacts/send:")
+        self.assertEqual(resolve_executor("contacts/other")[0], "contacts/")
 
     def test_resolved_result_is_refused(self):
         eng = _engine()
