@@ -154,6 +154,7 @@ except ImportError:
 try:
     from .context_compiler import compile_chat_context, resolve_sampling_knobs
     from .web_grounding import fetch_web_context
+    from .url_open import fetch_url_context
     from .memory_store import (
         append_canonical_message,
         get_recent_history,
@@ -195,6 +196,7 @@ except ImportError:
     except ImportError:
         compile_chat_context = None  # type: ignore[assignment]
         fetch_web_context = None  # type: ignore[assignment]
+        fetch_url_context = None  # type: ignore[assignment]
         resolve_sampling_knobs = None  # type: ignore[assignment]
         validate_and_sanitize = None  # type: ignore[assignment]
         purge_identity_bleed = None  # type: ignore[assignment]
@@ -2441,15 +2443,13 @@ async def _execute_chat_completion(
                     if k not in body or body[k] is None:
                         body[k] = v
 
-            # Web grounding (issue #970): detect fresh-info questions, run the
-            # SSOT web_search, and hand results to the compiler as untrusted
-            # context data. Fail-open - any problem means "no web block".
-            web_context = None
-            if fetch_web_context:
-                try:
-                    web_context = await asyncio.to_thread(fetch_web_context, body.get("messages", []))
-                except Exception as web_exc:
-                    logger.warning("Web grounding skipped (%s)", type(web_exc).__name__)
+            # Web grounding (issue #970) + URL open (user-shared links) both
+            # feed untrusted context blocks. They are independent fetches, so
+            # they run CONCURRENTLY (see _fetch_untrusted_web_contexts); each
+            # task fails open on its own - any problem means "no block".
+            web_context, url_context = await _fetch_untrusted_web_contexts(
+                body.get("messages", []), fetch_web_context, fetch_url_context
+            )
 
             body["messages"] = await asyncio.to_thread(
                 compile_chat_context,
@@ -2460,6 +2460,7 @@ async def _execute_chat_completion(
                 response_style=body.get("response_style", "balanced"),
                 persisted_message_id=persisted_message_id,
                 web_context=web_context,
+                url_context=url_context,
             )
         except Exception as exc:
             logger.warning("Context compiler error: %s", exc)
@@ -3146,6 +3147,57 @@ async def execute_capability_alias(
     exec_id = f"exec-{uuid.uuid4().hex[:12]}"
     response_text = ""
 
+    # Real capability execution (wiring): when the governed agent-tool surface
+    # is on and CORE_API_URL is configured, relay this request to the core
+    # capability orchestrator - the SSOT for capability policy (risk level,
+    # tenant activation, approval). Core auth/policy decisions (401/403/404)
+    # are mirrored, never bypassed: a capability core REJECTED must not fall
+    # back into executing a chat completion. Only transport-level failure
+    # (502/503) falls back to the honest chat passthrough below, which is
+    # exactly the pre-wiring behavior when core is unreachable.
+    relay_exc: HTTPException | None = None
+    if _agent_tools_flag() and _core_api_base():
+        try:
+            core_result = await _forward_agent_request(
+                "POST",
+                "/api/v1/capabilities/execute",
+                request,
+                {"capability": capability, "source": "gateway", "payload": payload},
+                timeout=15.0,
+            )
+        except HTTPException as exc:
+            relay_exc = exc
+        else:
+            core_data = core_result.get("data")
+            core_verification = core_result.get("verification") or {}
+            return {
+                "execution_id": core_result.get("execution_id") or exec_id,
+                "status": core_result.get("status") or "completed",
+                "capability": core_result.get("capability") or capability,
+                "response": str((core_data or {}).get("response", ""))
+                if isinstance(core_data, dict) else "",
+                "data": {
+                    "reasoning_steps": [],
+                    "artifacts": [],
+                    "mode": "core_capability_orchestrator",
+                    "core_result": core_data if isinstance(core_data, dict) else None,
+                },
+                "verification": {
+                    "verified": bool(core_verification.get("verified", False)),
+                    "method": "core_capability_orchestrator",
+                    "note": (
+                        "Executed by the core capability orchestrator via the"
+                        " governed agent-tool relay; core policy applied."
+                    ),
+                },
+            }
+        if relay_exc is not None and relay_exc.status_code in (401, 403, 404):
+            raise relay_exc
+        logger.warning(
+            "Capability relay to core failed (%s); using chat passthrough",
+            relay_exc.status_code if relay_exc else "unknown",
+        )
+
     if prompt:
         chat_body = {
             "model": "auto",
@@ -3392,6 +3444,40 @@ async def _forward_agent_request(
         raise HTTPException(status_code=502, detail="core API returned an unexpected agent payload")
     return payload
 
+
+async def _fetch_untrusted_web_contexts(
+    messages: Any,
+    fetch_web_context: Any,
+    fetch_url_context: Any,
+) -> tuple[Any, Any]:
+    """Run the web-grounding and URL-open context fetches concurrently.
+
+    Both fetchers are independent ``to_thread`` jobs feeding untrusted
+    context blocks, so a slow page scrape must never delay a fresh-info
+    search (or vice versa). Each task fails open on its own: any problem
+    means "no block", never a failed chat request.
+    """
+    web_task = asyncio.to_thread(fetch_web_context, messages) if fetch_web_context else None
+    url_task = asyncio.to_thread(fetch_url_context, messages) if fetch_url_context else None
+    if web_task is None and url_task is None:
+        return None, None
+    results = await asyncio.gather(
+        *[t for t in (web_task, url_task) if t is not None], return_exceptions=True
+    )
+    # Positional map back: results cover only the submitted tasks, in order.
+    if web_task is not None and url_task is not None:
+        web_res, url_res = results[0], results[1]
+    elif web_task is not None:
+        web_res, url_res = results[0], None
+    else:
+        web_res, url_res = None, results[0]
+    web_context = None if isinstance(web_res, BaseException) else web_res
+    url_context = None if isinstance(url_res, BaseException) else url_res
+    if isinstance(web_res, BaseException):
+        logger.warning("Web grounding skipped (%s)", type(web_res).__name__)
+    if isinstance(url_res, BaseException):
+        logger.warning("URL open skipped (%s)", type(url_res).__name__)
+    return web_context, url_context
 
 @app.post("/api/v1/research/source-search")
 @app.post("/v1/research/source-search")
