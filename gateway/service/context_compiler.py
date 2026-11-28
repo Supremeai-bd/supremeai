@@ -8,6 +8,7 @@ import re
 import urllib.request
 
 from gateway.service.web_grounding import format_web_results
+from gateway.service.url_open import format_url_content
 from datetime import UTC, datetime
 from typing import Any, Dict, List, Optional
 
@@ -235,6 +236,13 @@ WEB_CITATION_RULE = (
     "those results - never invent, recall, or guess URLs. If the results are "
     "missing or insufficient, say so honestly."
 )
+URL_OPEN_RULE = (
+    "Opened page: when 'opened_web_page' appears in the untrusted context data, "
+    "it is the real content of the page the user asked to open. Describe, "
+    "summarize or answer from it, and cite ONLY the URL shown there. If it is "
+    "empty or blocked, say the page could not be opened - never guess its "
+    "contents."
+)
 
 
 def compile_chat_context(*args, **kwargs) -> List[Dict[str, Any]]:
@@ -307,6 +315,11 @@ def compile_chat_context(*args, **kwargs) -> List[Dict[str, Any]]:
     if web_results:
         context_data["web_search_results"] = format_web_results(list(web_results))
         system_parts.append(WEB_CITATION_RULE)
+    url_ctx = kwargs.get("url_context") or {}
+    url_page = url_ctx.get("page") if isinstance(url_ctx, dict) else None
+    if url_page:
+        context_data["opened_web_page"] = format_url_content(url_page)
+        system_parts.append(URL_OPEN_RULE)
 
     # বাংলা মন্তব্য: ক্লায়েন্টের নির্দেশ ও নথি হারাবে না, কিন্তু system authority-ও পাবে না।
     system_parts.append(

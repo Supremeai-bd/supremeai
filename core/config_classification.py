@@ -2992,6 +2992,17 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         ),
     ),
     ConfigSpec(
+        "SUPREMEAI_URL_OPEN",
+        frozenset({ConfigClass.PUBLIC}),
+        frozenset({ConfigSource.ENV}),
+        frozenset({"gateway"}),
+        description=(
+            "URL-open kill-switch (issue #970 follow-up): set to 0 to stop the gateway "
+            "from fetching user-shared pages via the SSRF-safe scraper; page content "
+            "stays untrusted context data. Fail-open; this switch is for ops."
+        ),
+    ),
+    ConfigSpec(
         "SUPREMEAI_WEB_GROUNDING",
         frozenset({ConfigClass.PUBLIC}),
         frozenset({ConfigSource.ENV}),

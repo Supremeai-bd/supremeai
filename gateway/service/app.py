@@ -154,6 +154,7 @@ except ImportError:
 try:
     from .context_compiler import compile_chat_context, resolve_sampling_knobs
     from .web_grounding import fetch_web_context
+    from .url_open import fetch_url_context
     from .memory_store import (
         append_canonical_message,
         get_recent_history,
@@ -195,6 +196,7 @@ except ImportError:
     except ImportError:
         compile_chat_context = None  # type: ignore[assignment]
         fetch_web_context = None  # type: ignore[assignment]
+        fetch_url_context = None  # type: ignore[assignment]
         resolve_sampling_knobs = None  # type: ignore[assignment]
         validate_and_sanitize = None  # type: ignore[assignment]
         purge_identity_bleed = None  # type: ignore[assignment]
@@ -2451,6 +2453,16 @@ async def _execute_chat_completion(
                 except Exception as web_exc:
                     logger.warning("Web grounding skipped (%s)", type(web_exc).__name__)
 
+            # URL open (user-shared links): fetch the page via the SSRF-safe
+            # scraper and pass its real content as untrusted context data.
+            # Fail-open, same contract as web grounding.
+            url_context = None
+            if fetch_url_context:
+                try:
+                    url_context = await asyncio.to_thread(fetch_url_context, body.get("messages", []))
+                except Exception as url_exc:
+                    logger.warning("URL open skipped (%s)", type(url_exc).__name__)
+
             body["messages"] = await asyncio.to_thread(
                 compile_chat_context,
                 messages=body.get("messages", []),
@@ -2460,6 +2472,7 @@ async def _execute_chat_completion(
                 response_style=body.get("response_style", "balanced"),
                 persisted_message_id=persisted_message_id,
                 web_context=web_context,
+                url_context=url_context,
             )
         except Exception as exc:
             logger.warning("Context compiler error: %s", exc)
