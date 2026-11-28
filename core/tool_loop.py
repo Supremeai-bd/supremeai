@@ -44,6 +44,7 @@ _MULTI_ARG: dict[str, tuple[str, ...]] = {
     "cot_verify_math": ("expression", "claimed_result"),
     "browser_fill": ("selector", "value"),
     "contacts_resolve": ("query", "kind"),
+    "contacts_send": ("query", "kind", "message"),
 }
 
 

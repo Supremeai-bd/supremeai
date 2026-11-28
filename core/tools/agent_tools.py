@@ -401,6 +401,64 @@ async def browser_fill(selector: str, value: str) -> str:
         return f"Browser fill failed on '{sel}': {exc}"
 
 
+async def contacts_send(query: str, kind: str, message: str = "") -> str:
+    """Prepare a call/WhatsApp/email — R2, approval required (T3).
+
+    বাংলা: resolve (T1) → ambiguous হলে choice-card (T2 bridge), এক HIGH মিল
+    হলে send-preview suspension। দুই পথেই HITL মানব-অনুমোদন ছাড়া কিছু যায়
+    না; approve-এর পর deterministic deep-link তৈরি হয় (ব্যাকএন্ড নিজে
+    পাঠায় না)। এই ফাংশন কখনো সরাসরি কিছু পাঠায় না।
+    """
+    import json
+
+    from core.services.contacts.resolver import resolve_contact
+    from core.services.contacts.store import load_contacts
+
+    clean_kind = str(kind or "").strip().lower()
+    if clean_kind not in ("call", "whatsapp", "mail"):
+        return json.dumps(
+            {"status": "invalid_kind", "error": f"kind must be call|whatsapp|mail, got {clean_kind!r}"},
+            ensure_ascii=False,
+        )
+    contacts = load_contacts()
+    if not contacts:
+        return json.dumps(
+            {"status": "empty_store", "query": str(query or ""), "needs_choices": False,
+             "note": "contacts store is empty - nothing to contact"},
+            ensure_ascii=False,
+        )
+    endpoint_kind = "phone" if clean_kind in ("call", "whatsapp") else "mail"
+    result = resolve_contact(str(query or ""), contacts, kind=endpoint_kind)
+    if result["status"] == "not_found":
+        return json.dumps(
+            {"status": "not_found", "query": str(query or ""), "kind": clean_kind,
+             "candidates": [], "needs_choices": False,
+             "note": "no contact matched - add the contact first"},
+            ensure_ascii=False,
+        )
+    if result["status"] == "ambiguous":
+        from core.services.contacts.hitl_bridge import request_recipient_choice
+
+        req = request_recipient_choice(result, actor_id="chat-session", tenant_id=None,
+                                       action_label=clean_kind)
+        return json.dumps(
+            {"status": "needs_choices", "kind": clean_kind, "record_id": req["record_id"],
+             "card": req["card"], "needs_choices": True,
+             "note": "recipient is ambiguous - human must pick; approve via the HITL doors"},
+            ensure_ascii=False,
+        )
+    from core.services.contacts.hitl_bridge import request_send_approval
+
+    req = request_send_approval(result, action=clean_kind, message=str(message or ""),
+                                actor_id="chat-session")
+    return json.dumps(
+        {"status": "awaiting_approval", "kind": clean_kind, "record_id": req["record_id"],
+         "preview": req["preview"], "needs_choices": False,
+         "note": "single HIGH-confidence recipient - R2 approval required before the deep-link is produced"},
+        ensure_ascii=False,
+    )
+
+
 async def contacts_resolve(query: str, kind: str = "any") -> str:
     """Resolve a person reference against the contacts store (read-only, R1).
 
@@ -438,6 +496,7 @@ FLEET_TOOLS = [
     browser_click,
     browser_fill,
     contacts_resolve,
+    contacts_send,
 ]
 
 

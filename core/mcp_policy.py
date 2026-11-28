@@ -116,12 +116,13 @@ class RiskEngine:
             return "R0"
 
         if provider == "contacts":
-            # T1 (stateful actions, plan docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md):
-            # contacts lookup — read-only সম্পর্ক-সন্ধান (alias graph + resolver),
-            # কোনো mutation নয় → R1 (auto-allow + audit)। Send/call শুধু
-            # preview+confirm (R2) পথে — সেটা আলাদা টুল, এখানে নেই।
+            # T1/T3 (stateful actions, plan docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md):
+            # resolve = read-only সম্পর্ক-সন্ধান → R1; send/call = irreversible →
+            # R2 (preview + মানব-অনুমোদন; HITL bridge একমাত্র নির্বাহ-পথ)।
             if action == "resolve":
                 return "R1"
+            if action == "send":
+                return "R2"
             return "R0"
         if provider == "browser":
             # বাংলা মন্তব্য: ব্রাউজার রিড/স্ক্রিনশট R0 (নিরাপদ), কিন্তু ক্লিক বা ফর্ম ফিল R2 (মানবিক অনুমোদন আবশ্যক)
@@ -217,6 +218,7 @@ TOOL_PROVIDER_ACTION: dict[str, tuple[str, str]] = {
     "topic_subscribe": ("mesh", "subscribe"),
     # ── Stateful actions T1: contacts (read-only resolution) ──
     "contacts_resolve": ("contacts", "resolve"),
+    "contacts_send": ("contacts", "send"),
 }
 
 
