@@ -149,6 +149,7 @@
       "core.services.email.",
       "core.services.hitl.",
       "core.services.ide_trio.",
+      "core.services.inbox.",
       "core.services.scraper.",
       "core.services.storage.",
       "core.services.worker.",
@@ -412,13 +413,13 @@
     ]
   },
   "graph": {
-    "modules": 2196,
-    "edges": 5143,
+    "modules": 2200,
+    "edges": 5149,
     "edge_kinds": {
       "dispatch": 230,
       "dynamic": 4,
-      "import": 4191,
-      "string": 718
+      "import": 4196,
+      "string": 719
     }
   },
   "entrypoints": {
@@ -449,7 +450,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1703,
+    "reachable": 1707,
     "unreachable": 493,
     "reachable_pct": 77.6
   },
@@ -907,13 +908,13 @@
     "core.self_evolution.self_updater",
     "core.selfcheck",
     "core.services.contacts",
-    "core.services.contacts.hitl_bridge",
     "core.services.customer_service",
     "core.services.diagram_parser_service",
     "core.services.escrow_service",
     "core.services.ide_trio.cline_checker",
     "core.services.ide_trio.gemini_writer",
     "core.services.ide_trio.kilo_reviewer",
+    "core.services.inbox",
     "core.services.internet_monitor_service",
     "core.services.minio_client",
     "core.services.project_context_service",
