@@ -272,6 +272,12 @@ ALL_ROUTERS = [
         "is_critical": False,
     },
     {
+        "path": "api.routes.inbox",
+        "prefix": "/api/v1",
+        "is_admin": False,
+        "is_critical": False,
+    },
+    {
         "path": "api.routes.conversations",
         "prefix": "/api",
         "is_admin": False,
