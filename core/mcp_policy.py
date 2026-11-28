@@ -41,6 +41,7 @@ class RiskEngine:
             "query",
             "fetch",
             "open",
+            "verify",
         )
         if provider in ("system", "health") or any(kw in action for kw in read_only_keywords):
             return "R0"
@@ -90,7 +91,7 @@ class RiskEngine:
         if provider == "memory":
             if action in ("delete", "clear", "drop"):
                 return "R2"
-            if action in ("create", "add", "store", "save", "record", "remember", "ingest"):
+            if action in ("create", "add", "store", "save", "record", "remember", "ingest", "confirm", "reject"):
                 return "R1"
             return "R0"
 
@@ -114,6 +115,14 @@ class RiskEngine:
                 return "R1"
             return "R0"
 
+        if provider == "contacts":
+            # T1 (stateful actions, plan docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md):
+            # contacts lookup — read-only সম্পর্ক-সন্ধান (alias graph + resolver),
+            # কোনো mutation নয় → R1 (auto-allow + audit)। Send/call শুধু
+            # preview+confirm (R2) পথে — সেটা আলাদা টুল, এখানে নেই।
+            if action == "resolve":
+                return "R1"
+            return "R0"
         if provider == "browser":
             # বাংলা মন্তব্য: ব্রাউজার রিড/স্ক্রিনশট R0 (নিরাপদ), কিন্তু ক্লিক বা ফর্ম ফিল R2 (মানবিক অনুমোদন আবশ্যক)
             if action in ("open", "read", "screenshot", "inspect", "extract"):
@@ -206,6 +215,8 @@ TOOL_PROVIDER_ACTION: dict[str, tuple[str, str]] = {
     "agent_inbox": ("mesh", "inbox"),
     "agent_ack": ("mesh", "ack"),
     "topic_subscribe": ("mesh", "subscribe"),
+    # ── Stateful actions T1: contacts (read-only resolution) ──
+    "contacts_resolve": ("contacts", "resolve"),
 }
 
 

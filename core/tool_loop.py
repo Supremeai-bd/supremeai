@@ -43,6 +43,7 @@ _PRIMARY_ARG: dict[str, str] = {
 _MULTI_ARG: dict[str, tuple[str, ...]] = {
     "cot_verify_math": ("expression", "claimed_result"),
     "browser_fill": ("selector", "value"),
+    "contacts_resolve": ("query", "kind"),
 }
 
 
@@ -71,7 +72,15 @@ def _resolve_call_args(tool: str, args: dict[str, Any]) -> dict[str, Any]:
         return {"full_page": bool(raw_fp)}
     multi = _MULTI_ARG.get(tool)
     if multi is not None:
-        return {k: str(args[k]) for k in multi if k in (args or {})}
+        mapped = {k: str(args[k]) for k in multi if k in (args or {})}
+        # বাংলা: {"target": ...} deterministic fallback — মুখ্য প্যারামিটার অনুপস্থিত
+        # হলেও প্রথম প্যারামিটারে ম্যাপ হয় (সিঙ্গেল-আর্গ টুলের মতোই)।
+        primary = multi[0]
+        if primary not in mapped:
+            target = (args or {}).get("target")
+            if target:
+                mapped[primary] = str(target)
+        return mapped
     param = _PRIMARY_ARG.get(tool)
     if param is None:
         # check_system_health — বিধানহীন টুল।
