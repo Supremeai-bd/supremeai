@@ -87,8 +87,38 @@ def execute_approved_skill(payload: dict[str, Any]) -> dict[str, Any]:
 # ── data-file dispatch-table: prefix → executor ─────────────────────
 # নতুন producer যোগ করতে এখানে এন্ট্রি + নিজস্ব executor — নীরব
 # no-op-এর রাস্তা নেই (অজানা target = fail-closed loud)।
+def execute_recipient_choice(payload: dict[str, Any]) -> dict[str, Any]:
+    """Record the human-chosen recipient for a contacts choice card (T2).
+
+    বাংলা (stateful-actions T2): এই executor কোনো বাহ্যিক পাঠানো চালায় না —
+    সেটা T3-এর preview+confirm (R2) পথে। এখানে শুধু deterministic রেকর্ডিং:
+    payload-এ ``chosen`` থাকতেই হবে (ড্যাশবোর্ড দরজা থেকে chosen ছাড়া
+    approve = fail-closed loud), আর chosen-এর id অফার-করা candidates-এর
+    একজন হতে হবে — গেস নেই।
+    """
+    chosen = (payload or {}).get("chosen")
+    if not isinstance(chosen, dict) or not str(chosen.get("id") or "").strip():
+        raise ApprovalDispatchError(
+            "recipient choice executed without a chosen candidate (fail-closed) — "
+            "the choice must be made via a resume-token door that records it."
+        )
+    offered = {str(c.get("id") or "") for c in (payload.get("candidates") or [])}
+    if str(chosen.get("id")) not in offered:
+        raise ApprovalDispatchError(
+            f"chosen candidate {chosen.get('id')!r} is not among the offered choices (fail-closed)"
+        )
+    return {
+        "recorded": True,
+        "capability": "contacts.recipient_choice",
+        "chosen": chosen,
+        "chosen_by": str((payload or {}).get("chosen_by") or ""),
+    }
+
 APPROVAL_EXECUTORS: dict[str, ApprovalExecutor] = {
     "skills/": execute_approved_skill,
+    # stateful-actions T2: contacts choice card — deterministic recording of
+    # the human-chosen recipient (no external send; that is T3 preview+confirm).
+    "contacts/": execute_recipient_choice,
 }
 
 
