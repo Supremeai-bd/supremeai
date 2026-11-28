@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://supremeai.ai/schemas/devices.schema.json",
+  "title": "SupremeAI Device Session Registry & APK Bridge Sync Contract (T5)",
+  "description": "Backend contract for the monorepo half of T5 (docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md §T5): the door the Android APK bridge (supremeai-public, OA-007) talks to. User-permission surfaces only — no unofficial API/scraping. Devices register as pending_pairing and become active ONLY after the user confirms the pairing code. Sync batches are accepted from active, owned devices; event channels must be members of the apk_bridge set derived from the inbox channel registry (ai_chat/telegram/email are server-side channels and never arrive via a device). All sizes are honestly bounded (batch <= 50, text <= 2000 chars, retained <= 200 per device). Fail-closed: unknown fields rejected, missing storage yields 503.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "register_request", "register_response", "sync_request", "sync_response", "device_summary", "bridge_event"],
+  "properties": {
+    "schema_version": { "type": "string", "pattern": "^\\d+\\.\\d+$" },
+    "register_request": { "$ref": "#/$defs/RegisterRequest" },
+    "register_response": { "$ref": "#/$defs/RegisterResponse" },
+    "sync_request": { "$ref": "#/$defs/SyncRequest" },
+    "sync_response": { "$ref": "#/$defs/SyncResponse" },
+    "device_summary": { "$ref": "#/$defs/DeviceSummary" },
+    "bridge_event": { "$ref": "#/$defs/BridgeEvent" }
+  },
+  "$defs": {
+    "RegisterRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["platform"],
+      "properties": {
+        "platform": { "type": "string", "enum": ["android"] },
+        "label": { "type": "string", "maxLength": 80 },
+        "app_version": { "type": "string", "maxLength": 20 },
+        "public_key": { "type": "string", "maxLength": 4000 }
+      }
+    },
+    "RegisterResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["device_id", "status", "pairing_code"],
+      "properties": {
+        "device_id": { "type": "string", "pattern": "^[0-9a-f]{12}$" },
+        "status": { "type": "string", "enum": ["pending_pairing", "active"] },
+        "pairing_code": { "type": "string", "pattern": "^[0-9]{6}$" }
+      }
+    },
+    "SyncRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["device_id"],
+      "properties": {
+        "device_id": { "type": "string", "minLength": 6, "maxLength": 64 },
+        "events": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "$ref": "#/$defs/BridgeEvent" }
+        }
+      }
+    },
+    "SyncResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["accepted", "rejected", "reject_reasons", "stored_total", "channels"],
+      "properties": {
+        "accepted": { "type": "integer", "minimum": 0 },
+        "rejected": { "type": "integer", "minimum": 0 },
+        "reject_reasons": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 200 } },
+        "stored_total": { "type": "integer", "minimum": 0, "maximum": 200 },
+        "channels": { "type": "array", "maxItems": 16, "items": { "type": "string", "enum": ["whatsapp", "messenger", "instagram", "phone"] } }
+      }
+    },
+    "DeviceSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["device_id", "platform", "label", "app_version", "status", "created_at", "last_sync", "events_count"],
+      "properties": {
+        "device_id": { "type": "string", "pattern": "^[0-9a-f]{12}$" },
+        "platform": { "type": "string", "enum": ["android"] },
+        "label": { "type": "string", "maxLength": 80 },
+        "app_version": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["pending_pairing", "active"] },
+        "created_at": { "type": "string", "maxLength": 64 },
+        "last_sync": { "type": ["string", "null"], "maxLength": 64 },
+        "events_count": { "type": "integer", "minimum": 0, "maximum": 200 }
+      }
+    },
+    "BridgeEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["channel", "kind", "text"],
+      "properties": {
+        "channel": { "type": "string", "enum": ["whatsapp", "messenger", "instagram", "phone"] },
+        "kind": { "type": "string", "enum": ["notification", "reply"] },
+        "text": { "type": "string", "maxLength": 2000 },
+        "occurred_at": { "type": "string", "maxLength": 64 }
+      }
+    }
+  }
+}
