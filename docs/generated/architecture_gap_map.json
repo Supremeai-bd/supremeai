@@ -144,6 +144,7 @@
       "core.services.",
       "core.services.billing.",
       "core.services.brain.",
+      "core.services.contacts.",
       "core.services.dynamic_ai.",
       "core.services.email.",
       "core.services.hitl.",
@@ -410,12 +411,12 @@
     ]
   },
   "graph": {
-    "modules": 2189,
-    "edges": 5135,
+    "modules": 2194,
+    "edges": 5139,
     "edge_kinds": {
       "dispatch": 230,
       "dynamic": 4,
-      "import": 4183,
+      "import": 4187,
       "string": 718
     }
   },
@@ -447,7 +448,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1696,
+    "reachable": 1701,
     "unreachable": 493,
     "reachable_pct": 77.5
   },
@@ -904,6 +905,7 @@
     "core.self_evolution.red_team_gate",
     "core.self_evolution.self_updater",
     "core.selfcheck",
+    "core.services.contacts",
     "core.services.customer_service",
     "core.services.diagram_parser_service",
     "core.services.escrow_service",
