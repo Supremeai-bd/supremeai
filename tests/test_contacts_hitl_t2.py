@@ -60,96 +60,13 @@ def _ambiguous() -> dict[str, Any]:
 # ── fake store (same contract shape as core/tests/hitl/test_hitl_approval_contract.py) ──
 
 
-class _FakeDocument:
-    def __init__(self, store: _FakeStore, path: str):
-        self._store = store
-        self._path = path
-        self.exists = path in store._docs
-        self._data = dict(store._docs.get(path, {}))
-
-    def set(self, data: dict[str, Any]) -> None:
-        self._store._docs[self._path] = dict(data)
-        self._store.version += 1
-
-    def update(self, data: dict[str, Any]) -> None:
-        self._store._docs.setdefault(self._path, {}).update(data)
-        self._store.version += 1
-
-    def get(self) -> _FakeDocument:
-        self.exists = self._path in self._store._docs
-        self._data = dict(self._store._docs.get(self._path, {}))
-        return self
-
-    def to_dict(self) -> dict[str, Any]:
-        return dict(self._data)
-
-
-class _FakeTransaction:
-    def __init__(self, store: _FakeStore):
-        self._store = store
-        self._ops: list[tuple[_FakeDocument, dict[str, Any]]] = []
-        self._seen: int | None = None
-
-    def get(self, doc_ref: _FakeDocument) -> _FakeDocument:
-        self._seen = self._store.version
-        return doc_ref.get()
-
-    def update(self, doc_ref: _FakeDocument, fields: dict[str, Any]) -> None:
-        self._ops.append((doc_ref, dict(fields)))
-
-    def commit(self) -> None:
-        if self._seen is not None and self._store.version != self._seen:
-            raise RuntimeError("concurrent modification (fake CAS)")
-        for doc_ref, fields in self._ops:
-            doc_ref.update(fields)
-
-
-class _FakeCollection:
-    def __init__(self, store: _FakeStore, name: str):
-        self._store = store
-        self._name = name
-
-    def document(self, doc_id: str) -> _FakeDocument:
-        return _FakeDocument(self._store, f"{self._name}/{doc_id}")
-
-    def where(self, field: str, op: str, value: Any):
-        return self
-
-    def order_by(self, field: str, direction: str | None = None):
-        return self
-
-    def limit(self, n: int):
-        return self
-
-    def stream(self) -> list[_FakeDocument]:
-        out = []
-        for path in self._store._docs:
-            if path.startswith(f"{self._name}/"):
-                out.append(_FakeDocument(self._store, path))
-        return out
-
-
-class _FakeClient:
-    def __init__(self, store: _FakeStore):
-        self._store = store
-
-    def collection(self, name: str) -> _FakeCollection:
-        return _FakeCollection(self._store, name)
-
-    def transaction(self) -> _FakeTransaction:
-        return _FakeTransaction(self._store)
-
-
-class _FakeStore:
-    def __init__(self) -> None:
-        self._docs: dict[str, dict[str, Any]] = {}
-        self.version = 0
-        self.client = _FakeClient(self)
-
-
-class _FakeShim:
-    def __init__(self, store: _FakeStore):
-        self.client = store.client
+# Shared fake store (anti-duplication guard fix — one contract, one home).
+from core.testing.hitl_fake_store import (
+    FakeShim as _FakeShim,
+)
+from core.testing.hitl_fake_store import (
+    FakeStore as _FakeStore,
+)
 
 
 def _engine() -> HITLEngine:

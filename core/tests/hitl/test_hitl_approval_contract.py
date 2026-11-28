@@ -61,125 +61,29 @@ VALID_SKILL_PAYLOAD = {"skill_name": "contract_skill", "code": "def run():\n    
 # ---------------------------------------------------------------------------
 
 
-class _FakeDocument:
-    def __init__(self, store: _FakeStore, path: str):
-        self._store = store
-        self._path = path
-        self.exists = path in store._docs
-        self._data: dict[str, Any] = dict(store._docs.get(path, {}))
-
-    def set(self, data: dict[str, Any]) -> None:
-        self._store._docs[self._path] = dict(data)
-        self._store.version += 1
-
-    def update(self, data: dict[str, Any]) -> None:
-        self._store._docs.setdefault(self._path, {}).update(data)
-        self._store.version += 1
-
-    def get(self) -> _FakeDocument:
-        self.exists = self._path in self._store._docs
-        self._data = dict(self._store._docs.get(self._path, {}))
-        if self._store.intercept is not None:
-            self._data = self._store.intercept(self._path, self._data) or self._data
-        return self
-
-    def to_dict(self) -> dict[str, Any]:
-        return dict(self._data)
-
-
-class _FakeTransaction:
-    def __init__(self, store: _FakeStore):
-        self._store = store
-        self._ops: list[tuple[_FakeDocument, dict[str, Any]]] = []
-        self._seen_version: int | None = None
-
-    def get(self, doc_ref: _FakeDocument) -> _FakeDocument:
-        self._seen_version = self._store.version
-        return doc_ref.get()
-
-    def update(self, doc_ref: _FakeDocument, fields: dict[str, Any]) -> None:
-        self._ops.append((doc_ref, dict(fields)))
-
-    def commit(self) -> None:
-        if self._seen_version is not None and self._store.version != self._seen_version:
-            raise RuntimeError("concurrent modification — transaction aborted (fake CAS)")
-        for doc_ref, fields in self._ops:
-            doc_ref.update(fields)
-
-
-class _FakeCollection:
-    def __init__(self, store: _FakeStore, name: str):
-        self._store = store
-        self._name = name
-
-    def document(self, doc_id: str) -> _FakeDocument:
-        return _FakeDocument(self._store, f"{self._name}/{doc_id}")
-
-    def where(self, field: str, op: str, value: Any) -> _FakeQuery:
-        return _FakeQuery(self._store, self._name, {field: value})
-
-    def order_by(self, field: str, direction: str | None = None) -> _FakeQuery:
-        return _FakeQuery(self._store, self._name, {})
-
-    def limit(self, n: int) -> _FakeQuery:
-        return _FakeQuery(self._store, self._name, {})
-
-
-class _FakeQuery:
-    def __init__(self, store: _FakeStore, name: str, filters: dict[str, Any]):
-        self._store = store
-        self._name = name
-        self._filters = filters
-
-    def limit(self, n: int) -> _FakeQuery:
-        return self
-
-    def stream(self) -> list[_FakeDocument]:
-        out: list[_FakeDocument] = []
-        for path, data in self._store._docs.items():
-            if not path.startswith(f"{self._name}/"):
-                continue
-            if all(data.get(k) == v for k, v in self._filters.items()):
-                out.append(_FakeDocument(self._store, path))
-        return out
-
-
-class _FakeClient:
-    def __init__(self, store: _FakeStore):
-        self._store = store
-
-    def collection(self, name: str) -> _FakeCollection:
-        return _FakeCollection(self._store, name)
-
-    def transaction(self) -> _FakeTransaction:
-        return _FakeTransaction(self._store)
-
-
-class _FakeClientNoTransaction:
-    """Store without transaction support — exercises the read-guarded fallback."""
-
-    def __init__(self, store: _FakeStore):
-        self._store = store
-
-    def collection(self, name: str) -> _FakeCollection:
-        return _FakeCollection(self._store, name)
-
-
-class _FakeStore:
-    def __init__(self, client: Any | None = None) -> None:
-        self._docs: dict[str, dict[str, Any]] = {}
-        self.version: int = 0
-        # test hook: mutate/replace the read snapshot (simulates a concurrent writer)
-        self.intercept: Any = None
-        self.client = client if client is not None else _FakeClient(self)
-
-
-class _FakeShim:
-    """HITLEngine db contract (hitl_admin's _ClientShim shape)."""
-
-    def __init__(self, store: _FakeStore):
-        self.client = store.client
-
+# The fake store contract moved to the shared testing module (anti-duplication
+# guard fix): both this suite and the stateful-actions T2 tests use it.
+from core.testing.hitl_fake_store import (  # noqa: E402  (module-level re-export)
+    FakeClient as _FakeClient,
+)
+from core.testing.hitl_fake_store import (
+    FakeClientNoTransaction as _FakeClientNoTransaction,
+)
+from core.testing.hitl_fake_store import (
+    FakeDocument as _FakeDocument,
+)
+from core.testing.hitl_fake_store import (
+    FakeQuery as _FakeQuery,
+)
+from core.testing.hitl_fake_store import (
+    FakeShim as _FakeShim,
+)
+from core.testing.hitl_fake_store import (
+    FakeStore as _FakeStore,
+)
+from core.testing.hitl_fake_store import (
+    FakeTransaction as _FakeTransaction,
+)
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -190,7 +94,10 @@ class _FakeShim:
 def skills_dir(tmp_path, monkeypatch: pytest.MonkeyPatch):
     """Isolate the skill-executor write path for the WHOLE module — a contract
     test must never deploy a real file into backend/skills."""
-    import services.hitl.dispatch as dispatch
+    # Dual-identity parity fix (deep-audit class F-K): the engine executes via
+    # core.services.hitl.dispatch — patching the legacy `services.*` copy left
+    # the real skills/ write path live (artifact: skills/contract_skill.py).
+    import core.services.hitl.dispatch as dispatch
 
     target = tmp_path / "skills"
     target.mkdir()
