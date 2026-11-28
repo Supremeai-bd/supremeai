@@ -1,8 +1,8 @@
 # Capability Reality Matrix
 
 > **What a user can actually ask SupremeAI to do today, and what only sounds possible.**
-> Verified against the code at `main` @ `8e4280a` on 2026-11-24. Every row names the
-> file that answers the request, so a claim can be re-checked instead of trusted.
+> Verified against the code at `main` @ `99420d4` + `arena/a538bdfb-supremeai` @ `dae5c1b` on 2026-11-28.
+> Every row names the file that answers the request, so a claim can be re-checked instead of trusted.
 
 This document exists because three surfaces describe capabilities differently:
 the chat gateway (`gateway/service/app.py`), the voice socket
@@ -22,6 +22,8 @@ from a chat turn — no matter how confidently a reply is worded.
 | Surface | What really happens | Evidence |
 |---|---|---|
 | **Chat (Studio / OpenAI-compatible)** | `/v1/chat/completions` streams real text through the stealth relay or a configured admin API slot. History persists per user/conversation. Guests and registered users both chat. **Text only — no tool calls.** | `gateway/service/app.py` (`_execute_chat_completion`) |
+| **Web-grounded answering (chat, automatic)** | Fresh-info questions (BN/Banglish/EN keyword detect) trigger the SSOT `core.search.web_search`; results land ONLY in the untrusted user-role context block; citation rule forbids invented URLs. Fail-open + `SUPREMEAI_WEB_GROUNDING=0` kill-switch. | `gateway/service/web_grounding.py`, `tests/test_web_grounding.py` |
+| **URL opening (chat, user-shared links)** | Any message with an http(s) link: the gateway fetches the real page via the SSRF-safe scraper (redirect re-validation) and hands title/text/links to the model as untrusted context; honest "page could not be opened" when blocked. Fail-open + `SUPREMEAI_URL_OPEN=0` kill-switch. | `gateway/service/url_open.py`, `tests/test_url_open.py` |
 | **Speech-to-text** | Real cascade: Groq Whisper → OpenAI → Gemini → HuggingFace, with an honest `unavailable` status when no key exists. | `core/services/voice_service.py::speech_to_text` |
 | **Text-to-speech** | Real: edge-tts → ElevenLabs. | `core/services/voice_service.py::text_to_speech` |
 | **Browser automation (logged-in user)** | Create an isolated, owner-scoped Playwright session; `navigate / click / fill / type / screenshot / content / extract / back / forward / reload`; owner pause/resume; cookie+localStorage vault sync; HITL admin takeover. **The user drives it from the browser UI or the API** — not from chat. | `core/api/routes/browser/_automation.py`, `core/browser_session_manager.py` |
@@ -38,7 +40,7 @@ These endpoints are real; the chat turn cannot reach them.
 |---|---|
 | `POST /api/browser/automation/*` | Requires an authenticated owner (`sub`) and is driven by explicit actions; chat has no tool loop and guests are rejected. |
 | `POST /api/browser/autonomous/run` | Runs `AutonomousBrowserAgent` against a real ephemeral session, but only from this admin/tenant route. `MAX_STEPS` is bounded and no session → 503, never a fake success. |
-| `POST /v1/capabilities/execute` | A **passthrough**, not an executor: it answers with chat text and reports `verified=false`, `mode=chat_passthrough`, `artifacts=[]`. | 
+| `POST /v1/capabilities/execute` | **Dual-mode since 2026-11-28:** with the agent-tool surface on + `CORE_API_URL` set it relays to the core capability orchestrator (real execution, core policy decisions mirrored — a core rejection never falls back). Without it, the honest passthrough remains (`verified=false`, `mode=chat_passthrough`). | `gateway/service/app.py` (`execute_capability_alias`), `gateway/tests/test_capability_relay.py` |
 | `GET /api/v1/connections/my-workspace` | Reports `chatToolCalling: false`; every capability carries `invocableFromChat: false` and its real `invocationSurface` (`api`, `browser_ui`, `chat_text_only`). |
 
 ## 3. Not possible today (do not promise it)
@@ -51,8 +53,7 @@ These endpoints are real; the chat turn cannot reach them.
 3. **Voice-driven tasks.** The socket does real STT and TTS, then echoes the
    transcript. Every frame carries `simulated: true`; `HANDLE_INTENT_SIMULATED` in
    `core/api/routes/websocket_voice.py` is the flag to flip when a real router lands.
-4. **"What is happening on this URL right now?" in chat.** No live fetch/browse from
-   the chat path; answers come from model knowledge.
+4. **"What is happening on this URL right now?" in chat.** Largely solved for *reading*: user-shared links and fresh-info questions now fetch live pages (§1, web grounding + URL open — deterministic pre-fetch, not model tool calls). What is still not possible: the *model* deciding mid-turn to browse, click through JS-heavy sites, or take a screenshot — that needs the browser satellite lane (OA-005).
 5. **Guest → browser automation.** Automation needs `sub` + `tenant_id`; a guest
    token cannot create a session.
 6. **Deep research / scrape invoked by the model.** The routes exist; the model has
@@ -81,7 +82,9 @@ These endpoints are real; the chat turn cannot reach them.
 |---|---|
 | `tests/test_voice_intent_honesty.py` | Voice frames say `simulated: true`, `executed: false`; no execution primitives in the handler. |
 | `gateway/tests/test_workspace_capability_honesty.py` | Workspace never advertises chat-invocable capabilities. |
-| `gateway/tests/test_storage_and_endpoints.py` | `/v1/capabilities/execute` reports `verified=false`. |
+| `gateway/tests/test_storage_and_endpoints.py` | `/v1/capabilities/execute` reports `verified=false` on the default (no-core) path. |
+| `gateway/tests/test_capability_relay.py` | Core-relay mode reports real execution; core 401/403/404 decisions are mirrored, never bypassed; unreachable core falls back to the honest passthrough. |
+| `tests/test_web_grounding.py` + `tests/test_url_open.py` | Chat-path live fetches: untrusted-block placement, private-IP refusals, fail-open, kill-switches, hostile-content containment. |
 | `core/tests/routes/test_browser_automation_contract.py` | Automation ownership, SSRF screening, pause gating and honest status codes. |
 
 When any capability in §3 is implemented, update the row here **and** the guard that

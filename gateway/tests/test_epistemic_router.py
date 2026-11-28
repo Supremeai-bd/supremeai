@@ -84,7 +84,17 @@ def test_model_horizon_intercept_retired(client):
 
 
 def test_epistemic_telemetry_snapshot_and_recording(client):
-    from gateway.service.epistemic_router import telemetry_collector
+    # Import identity parity fix (deep audit 2026-11-28): app.py resolves the
+    # epistemic router as `service.epistemic_router` when `gateway/` is on
+    # sys.path (as it is under gateway/tests). Importing the collector via the
+    # `gateway.service.*` path created a SECOND module object with its own
+    # telemetry_collector, so direct record_* calls landed on the wrong
+    # instance and cushions_stripped stayed 0. Resolve it the same way app.py
+    # does so the test mutates the instance the endpoint actually serves.
+    try:
+        from service.epistemic_router import telemetry_collector
+    except ImportError:
+        from gateway.service.epistemic_router import telemetry_collector
 
     # Reset for pristine test metrics
     telemetry_collector.reset()

@@ -10,6 +10,7 @@
 | M01–M07 | MASTER_SIMPLIFICATION_PLAN আইটেম (rate-limit census, memory SSOT, guard registry…) | **tracked** | `docs/MASTER_SIMPLIFICATION_PLAN.md` (ARCHIVED banner দেখো) |
 | B1–B8 | 2026-11-26 ডিপ অডিট — de-over-engineering (guard registry, workflow split, health canonical…) | **tracked** | GitHub issue (audit backlog) |
 | A1–A7 | Smart automation (session_boot, auto_doctor wire, tracker freshness) | **partial live** | `scripts/agents/session_boot.sh`, `.github/workflows/unified-pipeline.yml`, `scripts/ci/tracker_freshness.py` |
+| D1–D6 | 2026-11-28 ডিপ সিস্টেম অডিট — chat-path wiring: parallel web+url context fetch, `/capabilities/execute` → core orchestrator relay, Capability Reality Matrix refresh, URL-open (#972) | **live** (অবশিষ্ট: OA-005/OA-006) | `docs/DEEP_AUDIT_2026-11-28.md` + Owner Action Queue (#966) |
 
 ---
 
