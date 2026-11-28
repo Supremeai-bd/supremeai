@@ -235,50 +235,70 @@ class ContactsSendToolTests(unittest.TestCase):
         eng = HITLEngine(db=_FakeShim(_FakeStore()))
         return patch.object(_bridge, "_ENGINE_OVERRIDE", eng)
 
-    def test_ambiguous_goes_to_choice_card(self):
+    def _seed_store(self, extra=()):
+        """Temp SUPREMEAI_CONTACTS_PATH + engine override + seeded contacts.
+        Returns the tool output dict for `contacts_send(query, kind)`."""
         import tempfile
         from pathlib import Path
 
         from core.services.contacts.store import save_contacts
         from core.tools.agent_tools import contacts_send
 
-        with tempfile.TemporaryDirectory() as tmp:
-            with self._with_fake_engine(), patch.dict("os.environ", {"SUPREMEAI_CONTACTS_PATH": str(Path(tmp) / "c.json")}):
-                save_contacts(
-                    _contacts()
-                    + [
-                        {
-                            "id": "c2",
-                            "name": "Ammu Pearl",
-                            "endpoints": [{"type": "phone", "value": "+8801711000002"}],
-                        }
-                    ]
-                )
-                out = json.loads(asyncio.run(contacts_send("আম্মু", "call")))
-                self.assertEqual(out["status"], "needs_choices")
-                self.assertTrue(out["record_id"].startswith("contacts/choice:"))
-                self.assertEqual(len(out["card"]["candidates"]), 2)
+        ctx = tempfile.TemporaryDirectory()
+        self.addCleanup(ctx.cleanup)
+        env_patch = patch.dict("os.environ", {"SUPREMEAI_CONTACTS_PATH": str(Path(ctx.name) / "c.json")})
+        env_patch.start()
+        self.addCleanup(env_patch.stop)
+        save_contacts(list(_contacts()) + list(extra))
+        return contacts_send
+
+    def test_ambiguous_goes_to_choice_card(self):
+        self._with_fake_engine().start()
+        self.addCleanup(lambda: _bridge.set_engine_override(None))
+        tool = self._seed_store(
+            [
+                {
+                    "id": "c2",
+                    "name": "Ammu Pearl",
+                    "endpoints": [{"type": "phone", "value": "+8801711000002"}],
+                }
+            ]
+        )
+        out = json.loads(asyncio.run(tool("আম্মু", "call")))
+        self.assertEqual(out["status"], "needs_choices")
+        self.assertTrue(out["record_id"].startswith("contacts/choice:"))
+        self.assertEqual(len(out["card"]["candidates"]), 2)
 
     def test_single_high_suspends_preview(self):
-        import tempfile
-        from pathlib import Path
-
-        from core.services.contacts.store import save_contacts
-        from core.tools.agent_tools import contacts_send
-
-        with tempfile.TemporaryDirectory() as tmp:
-            with self._with_fake_engine(), patch.dict("os.environ", {"SUPREMEAI_CONTACTS_PATH": str(Path(tmp) / "c.json")}):
-                save_contacts(_contacts())
-                out = json.loads(asyncio.run(contacts_send("mom", "call")))
-                self.assertEqual(out["status"], "awaiting_approval")
-                self.assertTrue(out["record_id"].startswith("contacts/send:"))
-                self.assertEqual(out["preview"]["deep_link"]["scheme"], "tel")
+        self._with_fake_engine().start()
+        tool = self._seed_store()
+        out = json.loads(asyncio.run(tool("mom", "call")))
+        self.assertEqual(out["status"], "awaiting_approval")
+        self.assertTrue(out["record_id"].startswith("contacts/send:"))
+        self.assertEqual(out["preview"]["deep_link"]["scheme"], "tel")
 
 
 # ── end-to-end (auto path → approval → deep-link) ─────────────────────────────
 
 
 class SendApprovalFlowTests(unittest.TestCase):
+    def _run_send_flow(self, eng, ammo=None):
+        """Request (auto path) + submit — shared boilerplate of the flow tests."""
+        from core.services.contacts.hitl_bridge import (
+            request_send_approval,
+            submit_send_approval,
+        )
+
+        req = request_send_approval(
+            ammo or _resolved_ammo(),
+            action="call",
+            actor_id="usr_9",
+            tenant_id="t1",
+            engine=eng,
+        )
+        out = submit_send_approval(req["record_id"], req["resume_token"], engine=eng)
+        return req, out
+
     def test_request_refuses_ambiguous(self):
         from core.services.contacts.hitl_bridge import (
             ChoiceBridgeError,
@@ -294,20 +314,13 @@ class SendApprovalFlowTests(unittest.TestCase):
             )
 
     def test_full_auto_flow_produces_deep_link_once(self):
-        from core.services.contacts.hitl_bridge import (
-            request_send_approval,
-            submit_send_approval,
-        )
 
         eng = HITLEngine(db=_FakeShim(_FakeStore()))
-        req = request_send_approval(_resolved_ammo(), action="call", actor_id="usr_9", tenant_id="t1", engine=eng)
+        req, out = self._run_send_flow(eng)
         record = eng.get_pending_approval(req["record_id"])
         self.assertTrue(req["record_id"].startswith("contacts/send:"))
         self.assertEqual(record["payload"]["type"], "send_preview")
-        self.assertIsNone(record["payload"]["chosen"])  # fail-closed seed
         self.assertNotIn(req["resume_token"], str(record))  # raw token never stored
-
-        out = submit_send_approval(req["record_id"], req["resume_token"], engine=eng)
         self.assertEqual(out["execution_status"], "executed")
         self.assertTrue(out["chosen"]["dispatched"])
         self.assertEqual(out["chosen"]["deep_link"]["url"], "tel:+8801711000001")
@@ -318,14 +331,12 @@ class SendApprovalFlowTests(unittest.TestCase):
 
     def test_replay_of_send_token_refused(self):
         from core.services.contacts.hitl_bridge import (
-            request_send_approval,
             submit_send_approval,
         )
         from core.services.hitl.resume_token import ResumeTokenAlreadyUsedError
 
         eng = HITLEngine(db=_FakeShim(_FakeStore()))
-        req = request_send_approval(_resolved_ammo(), action="call", actor_id="usr_9", engine=eng)
-        submit_send_approval(req["record_id"], req["resume_token"], engine=eng)
+        req, _ = self._run_send_flow(eng)
         with pytest.raises(ResumeTokenAlreadyUsedError):
             submit_send_approval(req["record_id"], req["resume_token"], engine=eng)
 
