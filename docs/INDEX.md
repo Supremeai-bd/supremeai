@@ -11,7 +11,7 @@
 | B1–B8 | 2026-11-26 ডিপ অডিট — de-over-engineering (guard registry, workflow split, health canonical…) | **tracked** | GitHub issue (audit backlog) |
 | A1–A7 | Smart automation (session_boot, auto_doctor wire, tracker freshness) | **partial live** | `scripts/agents/session_boot.sh`, `.github/workflows/unified-pipeline.yml`, `scripts/ci/tracker_freshness.py` |
 | D1–D6 | 2026-11-28 ডিপ সিস্টেম অডিট — chat-path wiring: parallel web+url context fetch, `/capabilities/execute` → core orchestrator relay, Capability Reality Matrix refresh, URL-open (#972) | **live** (অবশিষ্ট: OA-005/OA-006) | `docs/DEEP_AUDIT_2026-11-28.md` + Owner Action Queue (#966) |
-| T0–T5 | Stateful actions (@Phone/@Mail, contacts.resolve, deterministic Disambiguation Gate, Universal Inbox backend, APK bridge) — মাঠ-যাচাই: ১৩টি .tsx ফাইল monorepo-তে নেই, কিন্তু governed tool loop + HITL resume-token ফাউন্ডেশন live | **T0–T4 live** (T3: R2 send bridge deep-links; T4: inbox registry + aggregation routes), T5 = supremeai-public-এ tauri android init (owner-নিশ্চিত পথ, OA-007) | `docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md` + OA-007 |
+| T0–T5 | Stateful actions (@Phone/@Mail, contacts.resolve, deterministic Disambiguation Gate, Universal Inbox backend, APK bridge) — মাঠ-যাচাই: ১৩টি .tsx ফাইল monorepo-তে নেই, কিন্তু governed tool loop + HITL resume-token ফাউন্ডেশন live | **T0–T4 live** (T3: R2 send bridge; T4: inbox registry+routes); **T5 চলমান** — monorepo sync contract live (`core/services/devices/` + `/api/v1/devices/*`), APK shell = supremeai-public-এ tauri android init (owner-নিশ্চিত পথ, OA-007) | `docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md` + OA-007 |
 
 ---
 
