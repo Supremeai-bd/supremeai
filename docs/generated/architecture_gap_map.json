@@ -386,6 +386,7 @@
       "tests.",
       "tests._CORE.",
       "tests._FIXTURES_DIR.",
+      "tests.core.",
       "tests.core_str.",
       "tests.p."
     ],
@@ -411,12 +412,12 @@
     ]
   },
   "graph": {
-    "modules": 2194,
-    "edges": 5139,
+    "modules": 2196,
+    "edges": 5143,
     "edge_kinds": {
       "dispatch": 230,
       "dynamic": 4,
-      "import": 4187,
+      "import": 4191,
       "string": 718
     }
   },
@@ -448,9 +449,9 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1701,
+    "reachable": 1703,
     "unreachable": 493,
-    "reachable_pct": 77.5
+    "reachable_pct": 77.6
   },
   "gaps": {
     "dangling_references": [],
@@ -906,6 +907,7 @@
     "core.self_evolution.self_updater",
     "core.selfcheck",
     "core.services.contacts",
+    "core.services.contacts.hitl_bridge",
     "core.services.customer_service",
     "core.services.diagram_parser_service",
     "core.services.escrow_service",
@@ -940,6 +942,7 @@
     "core.storage.service",
     "core.task_queue",
     "core.telemetry",
+    "core.testing.hitl_fake_store",
     "core.tools._bootstrap",
     "core.tools.agent_heartbeat.heartbeat",
     "core.tools.ai_agents",
