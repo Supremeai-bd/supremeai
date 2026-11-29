@@ -657,4 +657,55 @@ describe('SupremeAI Private Edge Gateway — P1.4 probe batch statistics', () =>
       expect(body.probeStats).toEqual({ attempted: 0, deferredSubrequestLimit: 0, cacheSkipped: 0, concurrency: 6 });
     }
   });
+
+  it('serves live Supabase admin_get_schema_parity RPC for GET and POST /api/admin/schema-parity', async () => {
+    const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === 'https://db.test/rest/v1/rpc/admin_get_schema_parity') {
+        return Response.json([
+          {
+            tableName: 'ui_translations',
+            name: 'ui_translations',
+            localColumns: 7,
+            stagingColumns: 7,
+            prodColumns: 7,
+            rlsEnabled: true,
+            driftDetected: false,
+            lastMigrated: 'Live PG17',
+          },
+        ]);
+      }
+      return new Response('[]', { status: 200 });
+    });
+    const app = createEdgeGatewayApp({ fetch: mockFetch as unknown as typeof fetch });
+    const env = {
+      ADMIN_PASSKEY: 'adm_test_key',
+      SUPABASE_URL: 'https://db.test',
+      SUPABASE_SERVICE_ROLE_KEY: 'svc_key',
+    };
+
+    const getRes = await app.request(
+      'https://edge.supremeai.bd/api/admin/schema-parity',
+      { headers: { 'X-Admin-Token': 'adm_test_key' } },
+      env
+    );
+    expect(getRes.status).toBe(200);
+    expect(await getRes.json()).toMatchObject({
+      source: 'supabase-live',
+      totalTables: 1,
+      driftCount: 0,
+    });
+
+    const syncRes = await app.request(
+      'https://edge.supremeai.bd/api/admin/schema-parity/sync',
+      { method: 'POST', headers: { 'X-Admin-Token': 'adm_test_key' } },
+      env
+    );
+    expect(syncRes.status).toBe(200);
+    expect(await syncRes.json()).toMatchObject({
+      success: true,
+      source: 'supabase-live',
+      totalTables: 1,
+    });
+  });
 });

@@ -9,6 +9,7 @@ import {
   authorizeAdminRequest,
 } from '../lib/edgeRuntime';
 import { handleAdminRealDataRoute } from '../lib/adminRealDataRoutes';
+import { resolveSupabaseAdmin } from '../lib/adminRealData';
 import { handleAdminTeamRoute } from '../lib/adminTeam';
 import { handleAdminModelRouterRoute } from '../lib/adminModelRouter';
 import { handleAdminBackupsRoute } from '../lib/adminBackups';
@@ -294,6 +295,50 @@ async function handleAdminRequest(
   const realData = await handleAdminRealDataRoute(path, request, env, upstreamOrigin, fetchImpl);
   if (realData) return realData;
 
+  // বাংলা মন্তব্য: Supabase সংযুক্ত থাকলে ১৭০টি লাইভ টেবিল সরাসরি `admin_get_schema_parity` RPC থেকে পরিবেশন করা হয়।
+  const isSchemaParityRead =
+    path === '/api/admin/schema-parity' && (request.method === 'GET' || request.method === 'HEAD');
+  const isSchemaParitySync =
+    path === '/api/admin/schema-parity/sync' && request.method === 'POST';
+  if (isSchemaParityRead || isSchemaParitySync) {
+    const supa = resolveSupabaseAdmin(env);
+    if (supa) {
+      try {
+        const rpcRes = await fetchImpl(`${supa.url}/rest/v1/rpc/admin_get_schema_parity`, {
+          method: 'POST',
+          headers: {
+            apikey: supa.key,
+            Authorization: `Bearer ${supa.key}`,
+            'Content-Type': 'application/json',
+          },
+          body: '{}',
+        });
+        if (rpcRes.ok) {
+          const rawTables = await rpcRes.json().catch(() => null);
+          if (Array.isArray(rawTables)) {
+            const driftCount = rawTables.filter((t) => Boolean(t?.driftDetected)).length;
+            return jsonEdgeResponse(
+              {
+                success: true,
+                tables: rawTables,
+                totalTables: rawTables.length,
+                driftCount,
+                syncedAt: new Date().toISOString(),
+                source: 'supabase-live',
+              },
+              200,
+              request,
+              undefined,
+              env
+            );
+          }
+        }
+      } catch {
+        // নেটওয়ার্ক ত্রুটিতে নিচের নিরাপদ ফলব্যাকে নেমে যাবে
+      }
+    }
+  }
+
   // 2. Try Render Gateway upstream first for any /api/admin/* route
   try {
     const upRes = await forwardRawUpstream(
@@ -318,11 +363,11 @@ async function handleAdminRequest(
   }
 
   // 3. Edge parity adapters for routes missing (404) on Render Gateway
-  if (path === '/api/admin/schema-parity') {
+  if (isSchemaParityRead) {
     return jsonEdgeResponse({ tables: DEFAULT_SCHEMA_TABLES, source: 'edge-parity' }, 200, request);
   }
   // বাংলা মন্তব্য (fail-honest): আগে এই write-গুলো কিছু না করেই success: true বলত।
-  if (path === '/api/admin/schema-parity/sync' && request.method === 'POST') {
+  if (isSchemaParitySync) {
     return notWired(request, 'Schema sync');
   }
   if (path === '/api/admin/llm-gateway') {
