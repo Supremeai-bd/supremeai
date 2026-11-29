@@ -1,7 +1,7 @@
 {
   "schema": "cross-repo-clone-allowlist/1",
   "updated": "2026-11-29",
-  "authority": "Issue #990 Phase 2 — intentional cross-repo mirrors কেবল expiry-সহ, reason-সহ অনুমোদিত (Rule 12/13)",
+  "authority": "Issue #990 Phase 2 + #996 P1.1 W1–W7 — intentional cross-repo mirrors কেবল expiry-সহ, reason-সহ অনুমোদিত (Rule 12/13)",
   "allowlist": [
     {
       "glob": "supremeai-public:packages/contracts/**",
@@ -13,6 +13,27 @@
     {
       "glob": "supremeai-public:scripts/ci/*cross_repo_patch*.py",
       "reason": "Patch-lane tooling itself (apply/create/test cross_repo_patch scripts) is intentionally mirrored so the public repo can validate incoming patches; tracked in mirror_registry.json (#996 P1.1 W0)",
+      "source_of_truth": "supremeai",
+      "sync_via": "patch-lane",
+      "expiry": "2027-05-31"
+    },
+    {
+      "glob": "supremeai-public:scripts/ci/*.py",
+      "reason": "Shared CI duplicate-regression and workflow-warning guard scripts executed identically on both repositories' GitHub Actions runners",
+      "source_of_truth": "supremeai",
+      "sync_via": "patch-lane",
+      "expiry": "2027-05-31"
+    },
+    {
+      "glob": "supremeai-public:src/shared/**",
+      "reason": "Shared browser/client contracts, SSRF IP classifier, and schedule execution helpers shared between public UI and supremeai-core-edge after W1–W7 server/edge mirror hard-cut (#241, #242, #245)",
+      "source_of_truth": "supremeai",
+      "sync_via": "patch-lane",
+      "expiry": "2027-05-31"
+    },
+    {
+      "glob": "supremeai-public:src/types/**",
+      "reason": "Frontend TypeScript domain & Control Center DTO interfaces matching supremeai-core-edge JSON wire responses",
       "source_of_truth": "supremeai",
       "sync_via": "patch-lane",
       "expiry": "2027-05-31"
