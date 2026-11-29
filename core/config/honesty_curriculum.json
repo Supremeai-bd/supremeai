@@ -1,6 +1,6 @@
 {
   "schema": "honesty-curriculum/1",
-  "version": 5,
+  "version": 6,
   "updated": "2026-11-29",
   "authority": "owner directive 2026-11-29: SupremeAI অবশ্যই সঠিক সিদ্ধান্ত নেবে — কোনো ভান বা ভুল feedback নয়; শিক্ষাগুলো JSON আকারে স্থায়ী",
   "render_mode": "prepend_before_synthesis_and_report_prompts",
@@ -180,6 +180,58 @@
       "evidence": [
         "scripts/ci/ingest_pr_knowledge.py contract"
       ]
+    },
+    {
+      "id": "H-013",
+      "scope": [
+        "global"
+      ],
+      "title": "Mock the call path that actually runs",
+      "when": "verifying code with test doubles (mocks, patches, fakes)",
+      "forbidden": "patching the defining module while the caller imports the name directly — the real call path still runs and the green test proves nothing",
+      "required": "patch the imported-name namespace the consumer actually uses (e.g. api.routes.chat.recall_insights, not core.services.knowledge.recall), or verify the real path end-to-end",
+      "evidence": [
+        "PR #983 test_knowledge_recall debug cycle: wrong patch target tested nothing"
+      ]
+    },
+    {
+      "id": "H-014",
+      "scope": [
+        "global"
+      ],
+      "title": "Read the stored shape, not the assumed shape",
+      "when": "reading a database row or JSON record before coding the consumer",
+      "forbidden": "assuming a field lives at the top level when the stored record nests it (or vice versa)",
+      "required": "inspect the live stored shape first (e.g. reasoning_pattern lives inside record_json) and build robust fallbacks for both shapes",
+      "evidence": [
+        "ai_decision_candidates.record_json — PR #983 recall builder fix"
+      ]
+    },
+    {
+      "id": "H-015",
+      "scope": [
+        "global"
+      ],
+      "title": "Local green is not CI green",
+      "when": "claiming a gate or guard passes based on a local-only run",
+      "forbidden": "claiming CI-clean from a stale report or a filtered subset of guards",
+      "required": "regenerate the guard report fresh (new --report-dir, full run) and let CI confirm; state exactly what was run and what was not",
+      "evidence": [
+        "CI dup-guard flagged test clones a local run had passed (PR #983)"
+      ]
+    },
+    {
+      "id": "H-016",
+      "scope": [
+        "global"
+      ],
+      "title": "Envelope claims need parse proof",
+      "when": "publishing structured envelope blocks (share packets, decision records) in comments or files",
+      "forbidden": "publishing a block whose open/close markers do not pair — parsers silently extract 0 packets and the claim of shared knowledge is fake",
+      "required": "run the actual parser on the published text and state the packet count before claiming the knowledge was shared",
+      "evidence": [
+        "ai-knowledge-share close-marker fix made PR #981 re-publish 4/4 parseable packets"
+      ]
     }
   ],
   "playbooks": [
@@ -341,6 +393,26 @@
       ],
       "evidence": [
         "owner directive 2026-11-29: production users will demand unpreset tasks"
+      ]
+    },
+    {
+      "id": "P-010",
+      "scope": [
+        "chat",
+        "global"
+      ],
+      "when": "a session proves a reusable root-cause lesson, pitfall, or reusable pattern — including work done in the supremeai-public repo",
+      "what": "convert the verified learning into the system's governed knowledge store so future sessions can recall it",
+      "how": [
+        "(1) in the main repo, write the Rule-13 ai-decision-record JSON block in the PR or issue",
+        "(2) in supremeai-public, commit a JSON packet to knowledge-share/<slug>.json with agent_name, domain, topic, insight, pitfalls, reusable_pattern, source",
+        "(3) never include credentials, private user data, or sensitive vulnerability details — the hygiene guard rejects the whole packet",
+        "(4) staged knowledge stays pending_verification — never claim promoted or stored before an authorized reviewer promotes it",
+        "(5) in answers, cite only promoted knowledge with its recall provenance (#id)"
+      ],
+      "evidence": [
+        "owner directive 2026-11-29: AI agents share JSON knowledge from supremeai-public",
+        "scripts/ci/collect_public_knowledge.py"
       ]
     }
   ]
