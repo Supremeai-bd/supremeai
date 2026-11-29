@@ -101,16 +101,17 @@ async function sbFetch(
 ): Promise<{ ok: boolean; status: number; data: unknown }> {
   const cfg = resolveSupabaseAdmin(env);
   if (!cfg) return { ok: false, status: 503, data: null };
+  const headers: Record<string, string> = {
+    apikey: cfg.key,
+    Authorization: `Bearer ${cfg.key}`,
+    Accept: 'application/json',
+  };
+  if (init.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (init.prefer) headers['Prefer'] = init.prefer;
   try {
     const res = await fetchImpl(`${cfg.url}/rest/v1/${path}`, {
       method: init.method || 'GET',
-      headers: {
-        apikey: cfg.key,
-        Authorization: `Bearer ${cfg.key}`,
-        Accept: 'application/json',
-        ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(init.prefer ? { Prefer: init.prefer } : {}),
-      },
+      headers,
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
     });
     return { ok: res.ok, status: res.status, data: await res.json().catch(() => null) };
@@ -385,22 +386,15 @@ async function insertTenantMemories(
         .filter((m) => m.owner_id === params.tenantId)
         .map((m) => normalizeMemory(m.content))
     );
+    const { accepted, skipped } = filterUniqueMemoryEntries(params.entries, seen);
     let added = 0;
-    let skipped = 0;
-    for (const item of params.entries) {
-      const clean = item.content.trim();
-      const norm = normalizeMemory(clean);
-      if (!clean || clean.length > MAX_MEMORY_CHARS || seen.has(norm)) {
-        skipped++;
-        continue;
-      }
-      seen.add(norm);
+    for (const { clean, kind } of accepted) {
       const nowIso = new Date().toISOString();
       localMemories.unshift({
         id: crypto.randomUUID(),
         owner_id: params.tenantId,
         content: clean,
-        kind: item.kind,
+        kind,
         source_type: params.provider,
         source_ref: `mcp:${params.clientName}`,
         created_by: `mcp:${params.provider}`,
@@ -430,9 +424,13 @@ async function insertTenantMemories(
     )
   );
 
-  const rows: Array<Record<string, unknown>> = [];
+function filterUniqueMemoryEntries(
+  entries: Array<{ content: string; kind: string }>,
+  seen: Set<string>
+): { accepted: Array<{ clean: string; kind: string }>; skipped: number } {
+  const accepted: Array<{ clean: string; kind: string }> = [];
   let skipped = 0;
-  for (const item of params.entries) {
+  for (const item of entries) {
     const clean = item.content.trim();
     const norm = normalizeMemory(clean);
     if (!clean || clean.length > MAX_MEMORY_CHARS || seen.has(norm)) {
@@ -440,10 +438,16 @@ async function insertTenantMemories(
       continue;
     }
     seen.add(norm);
-    rows.push({
-      owner_id: params.tenantId,
-      content: clean,
-      kind: item.kind,
+    accepted.push({ clean, kind: item.kind });
+  }
+  return { accepted, skipped };
+}
+
+  const { accepted, skipped } = filterUniqueMemoryEntries(params.entries, seen);
+  const rows: Array<Record<string, unknown>> = accepted.map(({ clean, kind }) => ({
+    owner_id: params.tenantId,
+    content: clean,
+    kind,
       source_type: params.provider,
       source_ref: `mcp:${params.clientName.slice(0, 60)}`,
       created_by: `mcp:${params.provider}`,
