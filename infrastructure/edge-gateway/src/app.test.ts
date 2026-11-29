@@ -627,3 +627,34 @@ describe('Batch 5 — Utility, Team, Packages & Catch-All Parity', () => {
     expect(unmatchedRes.headers.get('X-Edge-Gateway-Unmatched')).toBe('1');
   });
 });
+// (P1.4, Issue #996) probe statistics surface in every admin provider payload —
+// কোন কী আসলে প্রোব হলো, কোনটা subrequest-বাজেটে পিছিয়ে গেল, কোনটা ক্যাশ থেকে এলো।
+describe('SupremeAI Private Edge Gateway — P1.4 probe batch statistics', () => {
+  it('includes probeStats in the probe-all payload even when the vault is not linked', async () => {
+    const app = createEdgeGatewayApp();
+    const env = { ADMIN_KEY: 'unit-test-admin-passkey-32-chars!!' };
+    const res = await app.request(
+      'https://edge.supremeai.bd/api/admin/providers/probe-all',
+      { method: 'POST', headers: { 'X-Admin-Token': env.ADMIN_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ cursor: 0 }) },
+      env
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { probeStats?: Record<string, number> };
+    expect(body.probeStats).toEqual({ attempted: 0, deferredSubrequestLimit: 0, cacheSkipped: 0, concurrency: 6 });
+  });
+
+  it('includes probeStats in the providers list payload', async () => {
+    const app = createEdgeGatewayApp();
+    const env = { ADMIN_KEY: 'unit-test-admin-passkey-32-chars!!' };
+    const res = await app.request(
+      'https://edge.supremeai.bd/api/admin/providers',
+      { headers: { 'X-Admin-Token': env.ADMIN_KEY } },
+      env
+    );
+    expect([200, 503]).toContain(res.status);
+    if (res.status === 200) {
+      const body = (await res.json()) as { probeStats?: Record<string, number> };
+      expect(body.probeStats).toEqual({ attempted: 0, deferredSubrequestLimit: 0, cacheSkipped: 0, concurrency: 6 });
+    }
+  });
+});

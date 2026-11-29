@@ -9,6 +9,7 @@ import {
   PROBE_BATCH_SIZE,
   buildProviderKeys,
   collectVault,
+  createProbeStats,
   resetProviderVaultCache,
   toVaultKeyRows,
   type AdminProviderKey,
@@ -66,8 +67,9 @@ export async function handleAdminRealDataRoute(
 
   if (path === '/api/admin/providers' && method === 'GET') {
     const vault = await collectVault(env);
-    const keys = await buildProviderKeys(vault, { probe: 'stale' });
-    return reply(await providerPayload(vault, keys));
+    const probeStats = createProbeStats();
+    const keys = await buildProviderKeys(vault, { probe: 'stale', stats: probeStats });
+    return reply({ ...(await providerPayload(vault, keys)), probeStats });
   }
 
   if (path === '/api/admin/providers/probe-all' && method === 'POST') {
@@ -83,10 +85,12 @@ export async function handleAdminRealDataRoute(
     const batchIds = new Set(listed.slice(cursor, cursor + PROBE_BATCH_SIZE).map((k) => k.id));
     const end = cursor + batchIds.size;
     const nextCursor = end < listed.length ? end : null;
+    const probeStats = createProbeStats();
     const keys = await buildProviderKeys(vault, {
       probe: 'all',
       onlyIds: batchIds,
       maxProbes: PROBE_BATCH_SIZE,
+      stats: probeStats,
     });
     if (keys.length === 0) {
       return reply({
@@ -97,6 +101,7 @@ export async function handleAdminRealDataRoute(
         providers: [],
         vaultKeys: [],
         vaultSummary: vault.summary,
+        probeStats: createProbeStats(),
       });
     }
     return reply({
@@ -108,6 +113,7 @@ export async function handleAdminRealDataRoute(
       providers: keys,
       vaultKeys: toVaultKeyRows(keys, vault.summary.lastSyncedAt),
       vaultSummary: vault.summary,
+      probeStats,
       nextCursor,
       probedThrough: end,
       total: listed.length,
@@ -123,13 +129,15 @@ export async function handleAdminRealDataRoute(
     const target = String(body.providerId || '');
     const keys = await buildProviderKeys(vault, { probe: 'none' });
     if (!keys.some((k) => k.id === target)) return null; // ভল্টের কী নয় — পুরনো upstream পথে যাক
-    const updated = await buildProviderKeys(vault, { probe: 'stale', onlyId: target });
+    const probeStats = createProbeStats();
+    const updated = await buildProviderKeys(vault, { probe: 'stale', onlyId: target, stats: probeStats });
     const hit = updated.find((k) => k.id === target)!;
     return reply({
       success: hit.status === 'healthy' || hit.status === 'degraded',
       message: `${hit.displayName}: ${hit.probeMessage || hit.status}`,
       providers: updated,
       vaultKeys: toVaultKeyRows(updated, vault.summary.lastSyncedAt),
+      probeStats,
     });
   }
 
