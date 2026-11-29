@@ -15,19 +15,17 @@ export function extractReadablePageSnippet(rawBody: string, maxChars: number = 3
   const source = String(rawBody || '');
   if (!source.trim()) return '';
   const withoutBlocks = source
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, ' ')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\b[^>]*>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style\b[^>]*>/gi, ' ')
+    .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript\b[^>]*>/gi, ' ')
     .replace(/<!--[\s\S]*?-->/g, ' ');
 
+  const entityMap: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>' };
   const stripped = withoutBlocks
     .replace(/<\/(p|div|li|tr|h[1-6]|section|article)>/gi, '\n')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
+    .replace(/&(nbsp|amp|lt|gt);/gi, (_, e: string) => entityMap[e.toLowerCase()] ?? ' ')
     .replace(/&quot;/gi, '"')
     .replace(/&#39;/gi, "'");
 
