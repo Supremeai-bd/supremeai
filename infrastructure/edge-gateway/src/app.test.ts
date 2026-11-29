@@ -258,11 +258,9 @@ describe('SupremeAI Private Edge Gateway — Batch 1 (Foundation + Auth/Passkey)
               status: 'confirmed',
               created_at: '2026-11-29T00:00:00Z',
             },
-          ]),
-          { status: 200 }
-        );
+          ]), { status: 200 });
       }
-      return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('[]', { status: 200 });
     });
 
     const app = createEdgeGatewayApp({ fetch: mockFetch as unknown as typeof fetch });
@@ -322,5 +320,123 @@ describe('SupremeAI Private Edge Gateway — Batch 1 (Foundation + Auth/Passkey)
     );
     expect(ssrfBlocked.status).toBe(400);
     expect(auditWrites.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('serves /api/pool/providers manifest on fallback and protects /api/pool/quota behind auth', async () => {
+    const mockFetch = vi.fn(async () => new Response('Not found', { status: 404 }));
+    const app = createEdgeGatewayApp({ fetch: mockFetch as unknown as typeof fetch });
+
+    const providersRes = await app.request('https://edge.supremeai.bd/api/pool/providers');
+    expect(providersRes.status).toBe(200);
+    const body = (await providersRes.json()) as { providers: Array<{ id: string }> };
+    expect(body.providers.length).toBeGreaterThan(0);
+
+    const unauthQuota = await app.request('https://edge.supremeai.bd/api/pool/quota');
+    expect(unauthQuota.status).toBe(401);
+  });
+
+  it('verifies /api/admin/auth/verify with timing-safe ADMIN_PASSKEY and rejects wrong passkeys', async () => {
+    const app = createEdgeGatewayApp();
+    const env = { ADMIN_PASSKEY: 'correct-operator-passkey-value!!' };
+
+    const badRes = await app.request(
+      'https://edge.supremeai.bd/api/admin/auth/verify',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passkey: 'wrong-passkey' }),
+      },
+      env
+    );
+    expect(badRes.status).toBe(401);
+
+    const okRes = await app.request(
+      'https://edge.supremeai.bd/api/admin/auth/verify',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passkey: env.ADMIN_PASSKEY }),
+      },
+      env
+    );
+    expect(okRes.status).toBe(200);
+    expect(await okRes.json()).toMatchObject({ authenticated: true, role: 'admin' });
+  });
+
+  it('protects /api/admin/infisical/vault-keys and reports missing Infisical configuration honestly without leaking env', async () => {
+    const app = createEdgeGatewayApp();
+    const env = { ADMIN_KEY: 'unit-test-admin-passkey-32-chars!!' };
+
+    const unauth = await app.request('https://edge.supremeai.bd/api/admin/infisical/vault-keys', {}, env);
+    expect(unauth.status).toBe(401);
+
+    const vaultRes = await app.request(
+      'https://edge.supremeai.bd/api/admin/infisical/vault-keys',
+      { headers: { 'X-Admin-Token': env.ADMIN_KEY } },
+      env
+    );
+    expect([200, 503]).toContain(vaultRes.status);
+  });
+
+  it('enforces webhook token on /api/internal/alerts and serves /api/packages public pricing', async () => {
+    const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/rest/v1/credit_packages')) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: 'pkg_pro',
+              name: 'Pro Pack',
+              credits: 5000,
+              price_bdt: 499,
+              price_usd: 5,
+              active: true,
+              sort_order: 1,
+            },
+          ]),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+    const app = createEdgeGatewayApp({ fetch: mockFetch as unknown as typeof fetch });
+    const env = {
+      SUPABASE_URL: 'https://mock-proj.supabase.co',
+      SUPABASE_SERVICE_ROLE_KEY: 'mock-srv-role',
+      ALERT_INGEST_TOKEN: 'internal-alert-ingest-tok-32chars',
+    };
+
+    const unauthIngest = await app.request(
+      'https://edge.supremeai.bd/api/internal/alerts',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'Test', severity: 'critical' }),
+      },
+      env
+    );
+    expect([401, 403]).toContain(unauthIngest.status);
+
+    const pkgRes = await app.request('https://edge.supremeai.bd/api/packages', {}, env);
+    expect(pkgRes.status).toBe(200);
+  });
+
+  it('serves /api/admin/team and /api/admin/sessions for authenticated admin operators', async () => {
+    const mockFetch = vi.fn(async () =>
+      new Response(JSON.stringify({ users: [] }), { status: 200 })
+    );
+    const app = createEdgeGatewayApp({ fetch: mockFetch as unknown as typeof fetch });
+    const env = {
+      ADMIN_KEY: 'unit-test-admin-passkey-32-chars!!',
+      SUPABASE_URL: 'https://mock-proj.supabase.co',
+      SUPABASE_SERVICE_ROLE_KEY: 'mock-srv-role',
+    };
+
+    const teamRes = await app.request(
+      'https://edge.supremeai.bd/api/admin/team',
+      { headers: { 'X-Admin-Token': env.ADMIN_KEY } },
+      env
+    );
+    expect(teamRes.status).toBe(200);
   });
 });

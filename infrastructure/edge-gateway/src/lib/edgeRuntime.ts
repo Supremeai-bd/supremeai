@@ -14,6 +14,7 @@ export interface PagesContext {
  */
 
 export const DEFAULT_UPSTREAM_ORIGIN = 'https://supremeai-api-ulw0.onrender.com';
+export const FALLBACK_UPSTREAM_ORIGIN = 'https://supremeai-primary-node-5xso.onrender.com';
 
 const DEFAULT_ALLOWED_EDGE_ORIGINS = [
   'https://supremeai-studio.pages.dev',
@@ -173,6 +174,32 @@ export async function fetchWithTimeout(
     return await fetchImpl(url, { ...init, signal: controller.signal });
   } finally {
     clearTimeout(timer);
+  }
+}
+
+export async function supabaseAdminRest(
+  cfg: { url: string; key: string },
+  path: string,
+  init: { method?: string; body?: unknown; prefer?: string } = {},
+  fetchImpl: typeof fetch = fetch,
+  timeoutMs: number = 8000
+): Promise<{ ok: boolean; status: number; data: unknown }> {
+  const headers: Record<string, string> = {
+    apikey: cfg.key,
+    Authorization: `Bearer ${cfg.key}`,
+    Accept: 'application/json',
+  };
+  if (init.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (init.prefer) headers.Prefer = init.prefer;
+  try {
+    const res = await fetchWithTimeout(`${cfg.url}/rest/v1/${path}`, {
+      method: init.method || 'GET',
+      headers,
+      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+    }, timeoutMs, fetchImpl);
+    return { ok: res.ok, status: res.status, data: await res.json().catch(() => null) };
+  } catch {
+    return { ok: false, status: 504, data: null };
   }
 }
 
@@ -520,4 +547,65 @@ export async function authorizeAdminRequest(
   );
   const actor = session.valid ? session.email || session.user_id || undefined : undefined;
   return { hasToken: true, isAdmin, actor };
+}
+
+
+export function handleCorsPreflight(
+  request: Request,
+  env?: Record<string, string | undefined>
+): Response {
+  const incomingUrl = new URL(request.url);
+  const requestOrigin = request.headers.get("Origin");
+  const headers = new Headers({ "Access-Control-Max-Age": "86400" });
+  applyCorsHeaders(headers, requestOrigin, incomingUrl.origin, env);
+  applySecurityHeaders(headers);
+  return new Response(null, { status: 204, headers });
+}
+
+export function isRestrictedEdgeHost(hostname: string): boolean {
+  const host = hostname
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.$/, "");
+  if (!host) return true;
+  if (
+    host === "localhost" ||
+    host === "metadata.google.internal" ||
+    host === "metadata" ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".localhost")
+  ) {
+    return true;
+  }
+  const literal = isPrivateOrReservedIpLiteral(host);
+  if (literal !== null) return literal;
+  return false;
+}
+
+export async function forwardRawUpstream(
+  request: Request,
+  upstreamOrigin: string,
+  targetPathAndSearch: string,
+  timeoutMs: number = 9000,
+  fetchImpl: typeof fetch = fetch
+): Promise<Response> {
+  const headers = new Headers();
+  const forwardKeys = ["authorization", "x-supremeai-key", "cookie", "content-type", "accept"];
+  for (const k of forwardKeys) {
+    const val = request.headers.get(k);
+    if (val) headers.set(k, val);
+  }
+  const hasBody = request.method !== "GET" && request.method !== "HEAD";
+  const body = hasBody ? await request.arrayBuffer().catch(() => undefined) : undefined;
+  return fetchWithTimeout(
+    `${upstreamOrigin}${targetPathAndSearch}`,
+    {
+      method: request.method,
+      headers,
+      body: hasBody ? body : undefined,
+    },
+    timeoutMs,
+    fetchImpl
+  );
 }
