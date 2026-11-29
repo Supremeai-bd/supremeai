@@ -32,6 +32,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -103,6 +104,49 @@ SOURCE_EXTENSIONS = frozenset({
     ".c",
     ".cpp",
 })
+
+# Issue #990 Phase 5 (owner plan point 1.2): test files are mock/fixture-heavy,
+# so short clone records that are legitimate test symmetry must not fail the
+# gate. A clone only qualifies as test noise when BOTH sides are test files and
+# it is shorter than --test-min-lines (default 15). Longer test clones and any
+# implementation-side clone are still reported.
+TEST_FILE_RE = re.compile(
+    r"(^|/)(tests?/|__tests?__/)|(^|/)(test_[^/]*\.py|[^/]*_test\.py|[^/]*\.test\.[jt]sx?)$",
+    re.IGNORECASE,
+)
+
+# Issue #990 (owner plan point 1.3): a failure must point at the existing
+# shared-helper surface instead of bare line numbers. Prefix → hint.
+SUGGESTION_BY_PREFIX: list[tuple[str, str]] = [
+    ("functions/_lib", "reuse functions/_lib shared modules (e.g. edgeHelpers.ts) instead of copying"),
+    ("core/testing", "reuse the shared fakes in core/testing/ (e.g. hitl_fake_store)"),
+    ("tests/", "use the shared fixtures/fakes under core/testing/; keep suite headers dissimilar"),
+    ("scripts/ci/", "extract a shared scripts/ci helper module; guards must stay single-path"),
+    ("gateway/", "extract to a gateway shared helper or reuse an existing one"),
+    ("core/", "extract to a core/ shared module — single source of logic (Operator Creed)"),
+    ("src/", "reuse a src/ shared module or extract one beside the consumers"),
+]
+
+
+def _is_test_file(path: str) -> bool:
+    return TEST_FILE_RE.search(path.replace("\\", "/")) is not None
+
+
+def _drop_short_test_clones(clones: list[Clone], min_lines: int) -> list[Clone]:
+    """বাংলা: দুই পাশই test ফাইল এবং ছোট হলে সেটি বৈধ test-symmetry — বাদ।"""
+    if min_lines <= 0:
+        return clones
+    return [
+        c for c in clones
+        if not (_is_test_file(c.file_a) and _is_test_file(c.file_b) and c.lines < min_lines)
+    ]
+
+
+def _hint_for(clone: Clone) -> str:
+    for prefix, hint in SUGGESTION_BY_PREFIX:
+        if clone.file_a.startswith(prefix) or clone.file_b.startswith(prefix):
+            return hint
+    return "extract a shared module beside the consumers and import it from both sides"
 
 
 @dataclass(frozen=True)
@@ -179,6 +223,24 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         type=Path,
         default=None,
         help="Persist JSON reports and summary in this directory.",
+    )
+    parser.add_argument(
+        "--test-min-lines",
+        type=int,
+        default=15,
+        help=(
+            "Minimum clone length when BOTH sides are test files (mock/fixture "
+            "symmetry); 0 disables the exemption. Default: 15."
+        ),
+    )
+    parser.add_argument(
+        "--allow-missing-engine",
+        action="store_true",
+        help=(
+            "Local convenience lanes only: when jscpd/npx or the baseline ref is "
+            "unavailable, skip LOUDLY with exit 0 instead of erroring. CI lanes "
+            "must NOT pass this flag — they stay fail-closed."
+        ),
     )
     parser.add_argument(
         "--ignore",
@@ -397,6 +459,11 @@ def run_pass(
         output_dir=output_dir,
         report_name=f"jscpd-{name}-baseline",
     )
+    # Issue #990 Phase 5: test-file threshold exemption applies to BOTH scans —
+    # the baseline must be filtered identically or a pre-existing short test
+    # clone would surface as "new" the moment either file is touched.
+    current = _drop_short_test_clones(current, args.test_min_lines)
+    baseline = _drop_short_test_clones(baseline, args.test_min_lines)
     baseline_pairs = {clone.pair() for clone in baseline}
 
     iso_parent = Path(tempfile.mkdtemp(prefix="jscpd-iso-"))
@@ -496,6 +563,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         jscpd = resolve_jscpd(args.jscpd, not args.no_npx_fallback)
     except RuntimeError as exc:
+        if args.allow_missing_engine:
+            print(f"[duplicate-regression] SKIP (loud): {exc} — --allow-missing-engine lane")
+            return 0
         print(f"[duplicate-regression] ERROR: {exc}", file=sys.stderr)
         return 2
 
@@ -516,6 +586,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     baseline_root: Path | None = None
     try:
         baseline_root = _add_baseline_worktree(base_ref, root)
+    except RuntimeError as exc:
+        if args.allow_missing_engine:
+            print(f"[duplicate-regression] SKIP (loud): baseline ref unavailable — {exc} — --allow-missing-engine lane")
+            return 0
+        print(f"[duplicate-regression] ERROR: {exc}", file=sys.stderr)
+        return 2
+    try:
         for name, kind in pass_specs:
             results.append(
                 run_pass(
@@ -551,6 +628,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(
             "[duplicate-regression] FAILED: remove the duplicate, reuse the existing "
             "implementation, or document why the clone is an intentional mirror.",
+            file=sys.stderr,
+        )
+        # Issue #990 (owner plan point 1.3): bare line numbers are not actionable —
+        # point the coder at the existing shared-helper surface and the planner.
+        for result in results:
+            for clone in result.new_clones:
+                print(
+                    f"  hint: {clone.file_a}:{clone.start_a}-{clone.end_a} ↔ "
+                    f"{clone.file_b}:{clone.start_b}-{clone.end_b} → {_hint_for(clone)}"
+                )
+        print(
+            "  hint: python scripts/ci/plan_duplicate_refactors.py --inventory <inventory.json> "
+            "turns the inventory into a reviewable refactor plan",
             file=sys.stderr,
         )
         return 1

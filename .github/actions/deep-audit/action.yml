@@ -57,6 +57,12 @@ runs:
     shell: bash
     id: duplicate_detector
     run: python scripts/advanced_analysis/duplicate_detector.py --fail-on-critical --max-findings 50 --engine file_level import
+  - name: Cross-Repo Clone Watch (supremeai ↔ supremeai-public, report-only)
+    shell: bash
+    id: cross_repo_clones
+    # Issue #990 Phase 1: anonymous public-repo snapshot + combined jscpd scan;
+    # নতুন cross-repair pair হলে step-summary ও ::warning — কখনো ব্লক নয় (enforcement Phase 2, owner-gated)।
+    run: python scripts/ci/detect_cross_repo_duplicates.py --report-dir ci-reports/cross-repo-clones
   - name: Feature Parity Sentinel (backend ⇄ frontend drift)
     shell: bash
     id: parity_sentinel
