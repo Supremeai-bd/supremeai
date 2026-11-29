@@ -416,13 +416,13 @@
     ]
   },
   "graph": {
-    "modules": 2210,
-    "edges": 5172,
+    "modules": 2211,
+    "edges": 5173,
     "edge_kinds": {
       "dispatch": 234,
       "dynamic": 4,
       "import": 4213,
-      "string": 721
+      "string": 722
     }
   },
   "entrypoints": {
@@ -453,7 +453,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1717,
+    "reachable": 1718,
     "unreachable": 493,
     "reachable_pct": 77.7
   },
