@@ -301,6 +301,10 @@ living_protocols:
       Stage করা packet runtime knowledge নয়: অনুমোদিত reviewer promote না করা
       পর্যন্ত তা promoted/stored বলা যাবে না, এবং উত্তরে কেবল promoted জ্ঞান
       (recall provenance #id) উদ্ধৃত করা যাবে।
+      (৩) Virtual/External Web AI relay — যাদের লোকাল `gh` CLI বা git অ্যাক্সেস নেই,
+      তারা Control Plane-এর অথেনটিকেটেড `POST /api/admin/decisions/relay` এন্ডপয়েন্টে
+      (`kind`: `decision_record` বা `knowledge_share`) ভ্যালিডেটেড JSON পাঠিয়ে সরাসরি
+      `ai_decision_candidates` (`pending_verification`)-এ স্টেজ করতে পারবে।
 
 bootstrap:
   - step: "git fetch origin --prune && cat AGENTS.md"
