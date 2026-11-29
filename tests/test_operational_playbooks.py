@@ -77,6 +77,20 @@ class PlaybookTests(unittest.TestCase):
         for expected in ("H-007", "H-008", "H-009", "H-010", "H-011", "H-012"):
             self.assertIn(expected, ids)
 
+    def test_v6_teach_back_knowledge_lessons_and_playbook(self):
+        """বাংলা মন্তব্য: curriculum v6 — public-repo JSON জ্ঞান-শেয়ার (P-010) ও যাচাই-সততা শিক্ষা (H-013..H-016)।"""
+        ids = {l["id"] for l in self.data["lessons"]}
+        for expected in ("H-013", "H-014", "H-015", "H-016"):
+            self.assertIn(expected, ids)
+        pb_ids = {p["id"] for p in self.data["playbooks"]}
+        self.assertIn("P-010", pb_ids)
+        chat_playbooks = playbooks_for(self.data, "chat")
+        teach_back = next(p for p in chat_playbooks if p["id"] == "P-010")
+        block = render_playbooks({"playbooks": [teach_back]})
+        self.assertIn("knowledge-share/<slug>.json", block)
+        self.assertIn("pending_verification", block)
+        self.assertIn("promoted", block)
+
 
 class ChatWiringTests(unittest.TestCase):
     def setUp(self):
