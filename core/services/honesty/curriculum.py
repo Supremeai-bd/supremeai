@@ -43,7 +43,53 @@ def load_curriculum(path: Path | None = None) -> dict[str, Any]:
         for field in ("title", "when", "forbidden", "required"):
             if not str((lesson or {}).get(field) or "").strip():
                 raise CurriculumError(f"lesson {lid} missing {field!r}")
+    playbooks = data.get("playbooks")
+    if playbooks is not None:
+        pseen: set[str] = set()
+        for pb in playbooks:
+            pid = str((pb or {}).get("id") or "").strip()
+            if not pid:
+                raise CurriculumError("every playbook needs an id")
+            if pid in pseen:
+                raise CurriculumError(f"duplicate playbook id {pid!r}")
+            pseen.add(pid)
+            for field in ("when", "what"):
+                if not str((pb or {}).get(field) or "").strip():
+                    raise CurriculumError(f"playbook {pid} missing {field!r}")
+            how = pb.get("how")
+            if not isinstance(how, list) or not how or not all(str(s).strip() for s in how):
+                raise CurriculumError(f"playbook {pid} needs a non-empty 'how' step list")
     return data
+
+
+def playbooks_for(data: dict[str, Any], scope: str | None = None) -> list[dict[str, Any]]:
+    """নির্দিষ্ট scope-এর playbook + global।"""
+    playbooks = list(data.get("playbooks") or [])
+    if scope is None:
+        return playbooks
+    picked = [p for p in playbooks if scope in (p.get("scope") or []) or "global" in (p.get("scope") or [])]
+    return picked or playbooks
+
+
+def render_playbooks(data: dict[str, Any], scope: str | None = None) -> str:
+    """when → what → how ব্লক — অপারেশনাল সিদ্ধান্ত-মুহূর্তে পড়া হয়।"""
+    lines = [
+        "OPERATIONAL PLAYBOOKS (owner-mandated — when a situation matches WHEN, "
+        "do WHAT by following HOW exactly; deviating from HOW without saying so "
+        "openly is a wrong answer):",
+    ]
+    for pb in playbooks_for(data, scope):
+        steps = "; ".join(f"({i}) {step}" for i, step in enumerate(pb["how"], start=1))
+        lines.append(
+            f"- {pb['id']} [{'/'.join(pb.get('scope') or ['global'])}] WHEN {pb['when']} "
+            f"→ WHAT: {pb['what']} → HOW: {steps}"
+        )
+    return "\n".join(lines)
+
+
+def prompt_block(data: dict[str, Any], scope: str | None = None) -> str:
+    """এক কলে পূর্ণ শিক্ষা-ব্লক (lessons + playbooks) — ইনজেকশন পয়েন্টে ব্যবহার।"""
+    return f"{render_directives(data, scope)}\n\n{render_playbooks(data, scope)}"
 
 
 def lessons_for(data: dict[str, Any], scope: str | None = None) -> list[dict[str, Any]]:

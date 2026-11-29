@@ -17,6 +17,20 @@ from core.i18n.language_directive import (
 )
 from core.llm.llm_gateway import llm_gateway
 from core.llm.llm_gateway.context import InferenceContext
+
+# বাংলা মন্তব্য (owner 2026-11-29): সততা-কারিকুলাম + অপারেশনাল playbook (JSON SSOT)
+# মূল chat prompt-এ যুক্ত হয় — শিক্ষা কেবল ফাইলে সীমাবদ্ধ নয়, প্রতিটি উত্তরের
+# আগে মডেল পড়ে। fail-loud: ভাঙা কারিকুলাম থাকলে চুপচাপ ভান নয়।
+from core.services.honesty.curriculum import load_curriculum, prompt_block
+
+_HONESTY = load_curriculum()
+
+
+def _with_honesty(prompt: str) -> str:
+    """কারিকুলাম-প্রিফিক্স — একবারই (context-engine/cache পুনঃপ্রবেশে দ্বিগুণ নয়)。"""
+    if "HONESTY LESSONS" in prompt or "OPERATIONAL PLAYBOOKS" in prompt:
+        return prompt
+    return f"{prompt_block(_HONESTY, scope='chat')}\n\n{prompt}"
 from core.monitoring.logging_config import logger
 from core.orchestration.conversation_orchestrator import (
     ConversationCommand,
@@ -238,6 +252,7 @@ async def get_completion(request: Request, payload: ChatPayload, db=Depends(get_
                 "🧩 Context Engine OFF (SUPREMEAI_CONTEXT_ENGINE=off) — "
                 "raw prompt passthrough; budget assembly skipped"
             )
+        enriched_prompt = _with_honesty(enriched_prompt)
 
         # Use the same server-selected model for lookup and inference. The
         # legacy model_name field is not authorization to select a provider.
@@ -412,6 +427,7 @@ async def stream_chat(
                     "🧩 Context Engine OFF (SUPREMEAI_CONTEXT_ENGINE=off) — "
                     "raw prompt passthrough; budget assembly skipped"
                 )
+            enriched_prompt = _with_honesty(enriched_prompt)
 
             if await main_llm_circuit.should_attempt_external():
                 started = False
