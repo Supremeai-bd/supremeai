@@ -32,6 +32,24 @@ if printf '%s %s' "$REMOTE_NAME" "$REMOTE_URL" | grep -qi 'supremeai-public'; th
     exit 1
 fi
 
+# --- 0b. Opt-in auto-rebase on origin/main (Issue #996 P0.4) -----------------
+# বাংলা মন্তব্য: SUPREMEAI_AUTOREBASE=1 হলে push-এর আগে সর্বশেষ main-এ rebase —
+# conflict হলে fail-closed (push ব্লক)। DEFAULT OFF: Rule-7 persistent issue-
+# branches একাধিক এজেন্ট share করে; default-on হলে published history rewrite
+# (force-push) চুপচাপ হতো।
+if [ "${SUPREMEAI_AUTOREBASE:-0}" = "1" ]; then
+    echo "== 0b. OPT-IN auto-rebase on origin/main =="
+    if ! git fetch origin main; then
+        echo "BLOCKED: cannot fetch origin/main for auto-rebase (network fail-closed)." >&2
+        exit 1
+    fi
+    if ! git rebase --autostash origin/main; then
+        git rebase --abort 2>/dev/null || true
+        echo "BLOCKED: auto-rebase hit a conflict — resolve manually, then push. Nothing was pushed." >&2
+        exit 1
+    fi
+fi
+
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 if [ -x "$REPO_ROOT/.venv/Scripts/python.exe" ]; then
     PY="$REPO_ROOT/.venv/Scripts/python.exe"
@@ -85,6 +103,34 @@ if [ -n "$MD_CHANGED" ]; then
     "$PY" scripts/ci/docs_link_integrity_guard.py --files $MD_CHANGED
 else
     echo "skip: no markdown changed"
+fi
+
+echo "== 16. EDGE-GATEWAY TS GATE (tsc --noEmit + vitest) =="
+# Issue #996 P0.1: private TS bundle এতদিন কোনো লেনেই চলত না — বদলালেই সেকেন্ডেই টাইপ/টেস্ট।
+if printf '%s\n' "$CHANGED" | grep -q '^infrastructure/edge-gateway/'; then
+    ( cd infrastructure/edge-gateway && npm install --no-audit --no-fund --silent && npm run typecheck && npm test )
+else
+    echo "skip: edge-gateway unchanged"
+fi
+
+echo "== 17. SECURITY PATTERN PRE-PASS (sure-hits only) =="
+# Issue #996 P0.2: নিশ্চিত-ভুল প্যাটার্ন সেকেন্ডেই ব্লক; সন্দেহজনক-অনিশ্চিত CodeQL-এ।
+JS_TS_CHANGED="$(printf '%s\n' "$CHANGED" | grep -E '\.(js|jsx|mjs|cjs|ts|tsx|mts|cts|html)$' || true)"
+if [ -n "$JS_TS_CHANGED" ]; then
+    # shellcheck disable=SC2086 -- intentional word splitting into --files
+    "$PY" scripts/ci/security_pattern_prepass.py --files $JS_TS_CHANGED
+else
+    echo "skip: no JS/TS changed"
+fi
+
+echo "== 18. HARDCODED-DATE TEST GUARD (warning-only) =="
+# Issue #996 P0.3: বয়স-ভাঙা test ফিক্সচার তারিখ — শুধু সতর্কতা, কখনো ব্লক নয়।
+TEST_CHANGED="$(printf '%s\n' "$CHANGED" | grep -E '\.(test|spec)\.(ts|tsx|js|jsx|mjs)$|_test\.(py)$' || true)"
+if [ -n "$TEST_CHANGED" ]; then
+    # shellcheck disable=SC2086 -- intentional word splitting into --files
+    "$PY" scripts/ci/test_date_guard.py --files $TEST_CHANGED
+else
+    echo "skip: no test file changed"
 fi
 
 echo "pre-push: all guard sections passed"

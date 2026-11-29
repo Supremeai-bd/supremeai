@@ -49,6 +49,11 @@ GUARDS: list[list[str]] = [
     ["python", "scripts/ci/radar_pointer_pin_guard.py", "--self-test"],
     ["python", "scripts/ci/closure_live_state_gate.py", "--self-test"],
     ["python", "scripts/ci/license_ssot_guard.py", "--check"],
+    # Issue #996 P0.2/P0.3: pre-push changed-file guards carry --self-test so
+    # the roster proves their mechanics; the live --files invocations run in
+    # .githooks/pre-push sections 17-18 (changed-file scoped by design).
+    ["python", "scripts/ci/security_pattern_prepass.py", "--self-test"],
+    ["python", "scripts/ci/test_date_guard.py", "--self-test"],
     # Anti-Duplication Regression Guard, local lane (Issue #990 owner plan
     # point 1.1): the PR gate runs the fail-closed variant in CI; this roster
     # entry gives pre-push/fast lanes the same protection with an honest loud

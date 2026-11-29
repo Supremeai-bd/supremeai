@@ -632,7 +632,7 @@ jobs:
   cancel-on-tier1-fail:
     name: "Fail-Fast: Cancel Run on Tier 1 Failure"
     if: failure() && github.event_name == 'pull_request'
-    needs: [fast-gate, runtime-readiness, syntax-and-governance-gate]
+    needs: [fast-gate, runtime-readiness, syntax-and-governance-gate, edge-gateway-gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
@@ -646,7 +646,7 @@ jobs:
   verify-pr:
     name: "PR Verification"
     if: ${{ always() && github.event_name == 'pull_request' }}
-    needs: [resolve-execution-tier, fast-gate, runtime-readiness, render-heavy-gate-fallback, syntax-and-governance-gate, golden-eval-gate]
+    needs: [resolve-execution-tier, fast-gate, runtime-readiness, render-heavy-gate-fallback, syntax-and-governance-gate, golden-eval-gate, edge-gateway-gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}
@@ -1395,6 +1395,29 @@ jobs:
   # Enforces planner-lane protection, docs pointer hygiene, python compile check,
   # and workflow + render YAML validation.
   # =========================================================================
+  edge-gateway-gate:
+    name: "Tier 1: Edge-Gateway TS Gate (typecheck + vitest)"
+    # Issue #996 P0.1: private TS bundle এতদিন কোনো CI লেনেই চলত না —
+    # এখন PR-ও main-push-ও typecheck+test পাস ছাড়া যাবে না।
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Typecheck + test edge-gateway
+        run: |
+          cd infrastructure/edge-gateway
+          npm install --no-audit --no-fund
+          npm run typecheck
+          npm test
+
   syntax-and-governance-gate:
     name: "Tier 1: Syntax & Governance Checks (<15s)"
     runs-on: ubuntu-24.04
