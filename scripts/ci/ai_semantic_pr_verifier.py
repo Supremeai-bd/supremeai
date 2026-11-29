@@ -45,7 +45,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from core.utils.api_key_resolver import iter_numbered_keys
+from core.utils.api_key_resolver import iter_numbered_keys, UNIFIED_TOKEN_ENV, unified_llm_route
 
 HIGH_RISK_PATTERNS = [
     r"^core/security/.*",
@@ -331,6 +331,15 @@ def _get_api_providers() -> list[dict[str, str]]:
         max_keys = max(1, int(raw_max)) if raw_max else None
     except ValueError:
         max_keys = None
+
+    # 0. K1.2 unified-first route (owner unified-key plan) — SUPREMEAI_API_KEY +
+    #    SUPREMEAI_LLM_ENDPOINT/SUPREMEAI_CORE_URL থাকলে প্ল্যাটফর্মের OpenAI-compatible
+    #    লেন সবার আগে; অনুপস্থিত হলে নিচের legacy পুলগুলোই আজকের মতো চলে (cutover-safe)।
+    route = unified_llm_route()
+    if route:
+        _add("supremeai", route[1], route[0],
+             os.environ.get("SUPREMEAI_EVAL_MODEL", "").strip() or "auto",
+             UNIFIED_TOKEN_ENV)
 
     # 1. Unified API pool JSON (LLM_PROVIDER_KEYS) from Infisical.
     # Model selection matches the gateway: this deployment's gemini-2.5-flash
