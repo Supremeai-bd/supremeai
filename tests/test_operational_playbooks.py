@@ -1,11 +1,4 @@
-"""Owner directive (2026-11-29): "keep teaching more and more so that our
-system knows when, what to do & how to do."
-
-These tests pin the operational playbook half of the honesty curriculum
-(JSON SSOT): when→what→how entries, fail-loud validation, and the wiring
-into the MAIN chat prompt (both completion and stream paths) and the
-deep-research block.
-"""
+"""Operational playbook tests — curriculum v4 (when→what→how wiring)."""
 from __future__ import annotations
 
 import json
