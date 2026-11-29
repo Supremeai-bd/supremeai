@@ -9,7 +9,7 @@
  * - POST /api/admin/sessions/revoke   → { userId, sessionId? }  (sessionId না দিলে = সব ডিভাইস)
  */
 
-import { jsonEdgeResponse } from './edgeRuntime';
+import { jsonEdgeResponse, supabaseAdminRest } from './edgeRuntime';
 import { resolveSupabaseAdmin } from './adminRealData';
 import { ownerEmails } from './adminTeam';
 
@@ -173,11 +173,7 @@ async function rpc(
   fetchImpl: typeof fetch
 ): Promise<{ ok: boolean; status: number; data: unknown }> {
   const cfg = resolveSupabaseAdmin(env)!;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-import { supabaseAdminRest } from './edgeRuntime';
-
-    return supabaseAdminRest(cfg, `rpc/${fn}`, { method: 'POST', body: args }, fetchImpl, TIMEOUT_MS);
+  return supabaseAdminRest(cfg, `rpc/${fn}`, { method: 'POST', body: args }, fetchImpl, TIMEOUT_MS);
 }
 
 export async function handleAdminSessionsRoute(

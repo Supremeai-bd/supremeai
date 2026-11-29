@@ -9,7 +9,7 @@
  * - GET /api/admin/backups → { configured, health, lastRun, backups[], schedule, ... }
  */
 
-import { jsonEdgeResponse } from './edgeRuntime';
+import { fetchWithTimeout, jsonEdgeResponse } from './edgeRuntime';
 
 type Env = Record<string, string | undefined> | undefined;
 
@@ -51,12 +51,8 @@ export interface BackupState {
   workflowUrl: string;
 }
 
-async function timedFetch(
-async function fetchWithTimeout(fetchImpl: typeof fetch, url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try { return await fetchImpl(url, { ...init, signal: controller.signal }); } finally { clearTimeout(timer); }
-}
+const timedFetch = (fetchImpl: typeof fetch, url: string, init: RequestInit, timeoutMs: number) =>
+  fetchWithTimeout(url, init, timeoutMs, fetchImpl);
 
 const asRecord = (v: unknown): Record<string, unknown> =>
   v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
