@@ -175,24 +175,9 @@ async function rpc(
   const cfg = resolveSupabaseAdmin(env)!;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    const res = await fetchImpl(`${cfg.url}/rest/v1/rpc/${fn}`, {
-      method: 'POST',
-      headers: {
-        apikey: cfg.key,
-        Authorization: `Bearer ${cfg.key}`,
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(args),
-      signal: controller.signal,
-    });
-    return { ok: res.ok, status: res.status, data: await res.json().catch(() => null) };
-  } catch {
-    return { ok: false, status: 504, data: null };
-  } finally {
-    clearTimeout(timer);
-  }
+import { supabaseAdminRest } from './edgeRuntime';
+
+    return supabaseAdminRest(cfg, `rpc/${fn}`, { method: 'POST', body: args }, fetchImpl, TIMEOUT_MS);
 }
 
 export async function handleAdminSessionsRoute(

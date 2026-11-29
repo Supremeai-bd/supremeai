@@ -177,6 +177,32 @@ export async function fetchWithTimeout(
   }
 }
 
+export async function supabaseAdminRest(
+  cfg: { url: string; key: string },
+  path: string,
+  init: { method?: string; body?: unknown; prefer?: string } = {},
+  fetchImpl: typeof fetch = fetch,
+  timeoutMs: number = 8000
+): Promise<{ ok: boolean; status: number; data: unknown }> {
+  const headers: Record<string, string> = {
+    apikey: cfg.key,
+    Authorization: `Bearer ${cfg.key}`,
+    Accept: 'application/json',
+  };
+  if (init.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (init.prefer) headers.Prefer = init.prefer;
+  try {
+    const res = await fetchWithTimeout(`${cfg.url}/rest/v1/${path}`, {
+      method: init.method || 'GET',
+      headers,
+      body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+    }, timeoutMs, fetchImpl);
+    return { ok: res.ok, status: res.status, data: await res.json().catch(() => null) };
+  } catch {
+    return { ok: false, status: 504, data: null };
+  }
+}
+
 export interface UpstreamSessionVerification {
   valid: boolean;
   email?: string;
