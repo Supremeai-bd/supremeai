@@ -1,0 +1,75 @@
+{
+  "chokepoints": [
+    "core/llm/llm_gateway/registry.py",
+    "infrastructure/edge-gateway/src/lib/providerVault.ts"
+  ],
+  "ci_unified_first_lanes": [
+    "scripts/ci/ai_pr_evaluator.py",
+    "scripts/ci/ai_semantic_pr_verifier.py"
+  ],
+  "generated_at": "2026-11-29T23:15:17.473138+00:00",
+  "pending_by_top_dir": {
+    "browser": 1,
+    "core": 36,
+    "gateway": 4,
+    "infrastructure": 2,
+    "scripts": 23
+  },
+  "schema": "key-surface-minimap/1",
+  "totals": {
+    "chokepoint_files": 2,
+    "files_with_provider_keys": 87,
+    "pending_migration": 66,
+    "roles": {
+      "config": 20,
+      "read": 17,
+      "send": 50
+    }
+  },
+  "trend": {
+    "baseline_files": 87,
+    "baseline_pending": 66,
+    "live_files": 87,
+    "live_pending": 66
+  },
+  "unified_key_consumers": {
+    "count": 27,
+    "declared": [
+      "gateway webhook ingest",
+      "gateway alert ingest",
+      "gateway core-bridge",
+      "core chat injector",
+      "CI unified LLM route",
+      "key migration tool"
+    ],
+    "files_referencing": [
+      "core/api/routes/mesh_tasks.py",
+      "core/config.py",
+      "core/config_classification.py",
+      "core/github/scripts/supreme_ci.py",
+      "core/scripts/devops/ai_log_analyzer.py",
+      "core/security/secret_vault.py",
+      "core/utils/api_key_resolver.py",
+      "core/worker_service.py",
+      "gateway/agents/runner_service.py",
+      "gateway/config.py",
+      "gateway/gateway_shield_reference.py",
+      "gateway/main.py",
+      "gateway/service/auth_verification.py",
+      "infrastructure/edge-gateway/src/lib/coreAdminBridge.ts",
+      "infrastructure/edge-gateway/src/lib/webhookIngest.test.ts",
+      "infrastructure/edge-gateway/src/lib/webhookIngest.ts",
+      "infrastructure/mcp-control-plane/src/service-circles.ts",
+      "scripts/ci/ai_pr_evaluator.py",
+      "scripts/ci/ai_semantic_pr_verifier.py",
+      "scripts/ci/generate_gateway_keys.py",
+      "scripts/ci/key_surface_minimap.py",
+      "scripts/ci/provider_key_growth_guard.py",
+      "scripts/ci/provider_key_inventory.py",
+      "scripts/devops/_audit.py",
+      "scripts/ops/auto_marketing_skill_forge.py",
+      "scripts/ops/migrate_docs_to_archive.py",
+      "scripts/ops/send_alert.py"
+    ]
+  }
+}

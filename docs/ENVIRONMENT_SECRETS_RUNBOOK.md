@@ -214,3 +214,50 @@ After updating environment variables:
 ---
 
 *Authored by Antigravity Agentic Assistant on 2026-11-15 for SupremeAI Operations.*
+
+---
+
+## Unified-Key Surface (Owner Unified-Key Plan K1–K3, Issue #996 P1.x)
+
+**End-state:** একটাই চাবি — `SUPREMEAI_API_KEY` (+ spend limit) পুরো সিস্টেম চালায়।
+GitHub secrets, Render env, Infisical, 3rd-party integrations — সব জায়গায় এই একটাই
+identity; raw provider কী (GROQ/GEMINI/OPENAI…) শুধু দুই চোকপয়েন্টে থাকে।
+
+### চোকপয়েন্ট (key-র SSOT বাসস্থান — এখানেই read/send বৈধ)
+
+| চোকপয়েন্ট | দায়িত্ব |
+|---|---|
+| `core/llm/llm_gateway/registry.py` | provider pool + rotation (K1.1 মাপা) |
+| `infrastructure/edge-gateway/src/lib/providerVault.ts` | edge pool vault |
+
+### `SUPREMEAI_API_KEY`-র গ্রহীতা (consumers)
+
+| গ্রহীতা | পথ |
+|---|---|
+| Stealth webhook ingest | `POST /v1/webhooks/ingest` (gateway `webhookIngest.ts`) |
+| Machine alert ingest | `POST /api/internal/alerts` (gateway `adminAlerts.ts`) |
+| Core admin/service লেন | gateway `coreAdminBridge.ts` (`SUPREMEAI_API_TOKEN` উপনাম) |
+| Chat stealth-context | core `webhook_events.py` (নীরব ইভেন্ট → MEMORY block) |
+| CI unified LLM লেন | `core/utils/api_key_resolver.py::unified_llm_route` |
+
+### CI cutover (progressive — W1a প্যাটার্ন)
+
+1. GitHub secrets-এ সেট করুন: `SUPREMEAI_API_KEY` + `SUPREMEAI_CORE_URL`
+   (অথবা সরাসরি `SUPREMEAI_LLM_ENDPOINT`)।
+2. সেট থাকলে `ai_pr_evaluator` / `ai_semantic_pr_verifier` স্বয়ংক্রিয়ভাবে
+   unified লেন আগে ডাকে; না থাকলে legacy provider pool — কোনো লাইন ভাঙে না।
+3. সব লেন সবুজ হলে legacy `*_API_KEY` secrets-গুলো ধাপে ধাপে মুছুন।
+
+### মাপজোখ (কখনো হাতে নয়, সবসময় জেনারেটেড)
+
+- বেসলাইন র‍্যাচেট: `scripts/ci/provider_key_inventory.json` (K1.1) —
+  guard: `provider_key_growth_guard.py` (K1.5, নতুন call-site = FAIL)।
+- এক-নজরে মানচিত্র: `scripts/ci/key_surface_minimap.json` (K3.1) —
+  `python scripts/ci/key_surface_minimap.py --render`।
+
+### Owner-side বাকি অপারেশন
+
+1. GitHub secrets → `SUPREMEAI_API_KEY`, `SUPREMEAI_CORE_URL` সেট;
+2. Render (`supremeai-api` + edge gateway) env → একই জোড়া;
+3. Infisical-এ numbered provider pool-গুলো চোকপয়েন্ট-ব্যাকড রাখা (vault ইতিমধ্যেই আছে);
+4. কাটা যাওয়া legacy secrets-এর শেষ স্ক্যান = K1.5 guard + K3.1 minimap।

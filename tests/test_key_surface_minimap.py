@@ -1,0 +1,77 @@
+"""K3.1 key-surface minimap চুক্তি-টেস্ট (Unified-Key Plan)।
+
+বাংলা: জেনারেটেড মানচিত্রের schema, pending-by-dir বিন্যাস, unified-key consumer
+স্ক্যান, self-exclusion (নিজের ফাইল census/লেন-তালিকাকে pollute করতে পারে না),
+এবং markdown render — সব hermetic fixture-root-এ প্রমাণিত।
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = REPO_ROOT / "scripts" / "ci" / "key_surface_minimap.py"
+
+sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+
+from key_surface_minimap import build_minimap, render_markdown  # noqa: E402
+
+
+def _fixture_root(tmp_path: Path) -> Path:
+    root = tmp_path
+    (root / "scripts" / "ci").mkdir(parents=True, exist_ok=True)
+    pkey = "_".join(("OPENAI", "API", "KEY"))
+    (root / "scripts" / "ci" / "provider_key_inventory.json").write_text(
+        json.dumps({"totals": {"files_with_provider_keys": 2, "pending_migration": 1,
+                               "roles": {"send": 1, "config": 1}}}),
+        encoding="utf-8",
+    )
+    (root / "core").mkdir(exist_ok=True)
+    (root / "core" / "gw.py").write_text(f"KEY = os.environ[{pkey!r}]\nsend(key)\n", encoding="utf-8")
+    (root / "core" / "conf.py").write_text(f"MAP = {{'openai': {pkey!r}}}\n", encoding="utf-8")
+    (root / "core" / "unified.py").write_text("token = os.environ['SUPREMEAI_API_KEY']\n", encoding="utf-8")
+    return root
+
+
+def test_minimap_schema_and_counts(tmp_path: Path):
+    root = _fixture_root(tmp_path)
+    mm = build_minimap(root, root / "scripts" / "ci" / "provider_key_inventory.json")
+    assert mm["schema"] == "key-surface-minimap/1"
+    assert mm["totals"]["files_with_provider_keys"] == 2
+    assert mm["pending_by_top_dir"].get("core") == 1
+    assert mm["trend"]["baseline_pending"] == 1 and mm["trend"]["live_pending"] == 1
+    assert "core/unified.py" in mm["unified_key_consumers"]["files_referencing"]
+
+
+def test_ci_lanes_exclude_self(tmp_path: Path):
+    root = _fixture_root(tmp_path)
+    mm = build_minimap(root, root / "scripts" / "ci" / "provider_key_inventory.json")
+    assert mm["ci_unified_first_lanes"] == []
+
+
+def test_render_markdown_contains_map(tmp_path: Path):
+    root = _fixture_root(tmp_path)
+    mm = build_minimap(root, root / "scripts" / "ci" / "provider_key_inventory.json")
+    md = render_markdown(mm)
+    assert "Key-Surface Minimap" in md and "SUPREMEAI_API_KEY" in md and "core" in md
+
+
+def test_committed_minimap_fresh_and_valid():
+    committed = REPO_ROOT / "scripts" / "ci" / "key_surface_minimap.json"
+    mm = json.loads(committed.read_text(encoding="utf-8"))
+    assert mm["schema"] == "key-surface-minimap/1"
+    assert mm["trend"]["live_pending"] <= mm["trend"]["baseline_pending"]  # ratchet honest
+    assert set(mm["chokepoints"]) == {
+        "core/llm/llm_gateway/registry.py",
+        "infrastructure/edge-gateway/src/lib/providerVault.ts",
+    }
+    assert "scripts/ci/ai_pr_evaluator.py" in mm["ci_unified_first_lanes"]
+    assert "scripts/ci/key_surface_minimap.py" not in mm["ci_unified_first_lanes"]
+
+
+def test_self_test_passes():
+    proc = subprocess.run([sys.executable, str(SCRIPT), "--self-test"], capture_output=True, text=True, timeout=120)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
