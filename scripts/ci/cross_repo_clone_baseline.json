@@ -1,9 +1,9 @@
 {
   "schema": "cross-repo-clone-baseline/1",
-  "generated_at": "2026-11-29T22:00:30.898046+00:00",
+  "generated_at": "2026-11-29T22:19:34.705061+00:00",
   "public_repo": "Supremeai-bd/supremeai-public",
-  "public_head_sha": "30abf096b5c7e8b5ccc97bc9dd78590195a28742",
-  "pair_count": 62,
+  "public_head_sha": "fad32f2ec38587c23d6bd4604736e97ba960bb43",
+  "pair_count": 57,
   "pairs": [
     {
       "repo_a": "supremeai",
@@ -17,19 +17,6 @@
       "kind": "exact",
       "lines": 524,
       "tokens": 2843
-    },
-    {
-      "repo_a": "supremeai",
-      "path_a": "infrastructure/edge-gateway/src/lib/githubPullActions.ts",
-      "start_a": 18,
-      "end_a": 439,
-      "repo_b": "supremeai-public",
-      "path_b": "functions/_lib/githubPullActions.ts",
-      "start_b": 18,
-      "end_b": 444,
-      "kind": "exact",
-      "lines": 422,
-      "tokens": 2770
     },
     {
       "repo_a": "supremeai",
@@ -59,19 +46,6 @@
     },
     {
       "repo_a": "supremeai",
-      "path_a": "infrastructure/edge-gateway/src/lib/poolStore.ts",
-      "start_a": 11,
-      "end_a": 298,
-      "repo_b": "supremeai-public",
-      "path_b": "functions/_lib/poolStore.ts",
-      "start_b": 11,
-      "end_b": 298,
-      "kind": "exact",
-      "lines": 288,
-      "tokens": 2029
-    },
-    {
-      "repo_a": "supremeai",
       "path_a": "infrastructure/edge-gateway/src/lib/controlPlaneShared.ts",
       "start_a": 8,
       "end_a": 284,
@@ -95,19 +69,6 @@
       "kind": "exact",
       "lines": 270,
       "tokens": 2502
-    },
-    {
-      "repo_a": "supremeai",
-      "path_a": "infrastructure/edge-gateway/src/lib/agentLocalTools.ts",
-      "start_a": 10,
-      "end_a": 276,
-      "repo_b": "supremeai-public",
-      "path_b": "src/shared/agentLocalTools.ts",
-      "start_b": 10,
-      "end_b": 276,
-      "kind": "exact",
-      "lines": 267,
-      "tokens": 1733
     },
     {
       "repo_a": "supremeai",
@@ -241,19 +202,6 @@
     },
     {
       "repo_a": "supremeai",
-      "path_a": "infrastructure/edge-gateway/src/lib/creditPackages.ts",
-      "start_a": 17,
-      "end_a": 145,
-      "repo_b": "supremeai-public",
-      "path_b": "functions/_lib/creditPackages.ts",
-      "start_b": 17,
-      "end_b": 145,
-      "kind": "exact",
-      "lines": 129,
-      "tokens": 1096
-    },
-    {
-      "repo_a": "supremeai",
       "path_a": "infrastructure/edge-gateway/src/lib/poolProvidersManifest.ts",
       "start_a": 4,
       "end_a": 126,
@@ -311,24 +259,11 @@
       "end_a": 345,
       "repo_b": "supremeai-public",
       "path_b": "functions/_lib/edgeHelpers.ts",
-      "start_b": 586,
-      "end_b": 697,
+      "start_b": 628,
+      "end_b": 739,
       "kind": "ast",
       "lines": 98,
       "tokens": 704
-    },
-    {
-      "repo_a": "supremeai",
-      "path_a": "infrastructure/edge-gateway/src/lib/userTeam.ts",
-      "start_a": 21,
-      "end_a": 113,
-      "repo_b": "supremeai-public",
-      "path_b": "functions/_lib/userTeam.ts",
-      "start_b": 21,
-      "end_b": 113,
-      "kind": "exact",
-      "lines": 93,
-      "tokens": 669
     },
     {
       "repo_a": "supremeai",
@@ -342,19 +277,6 @@
       "kind": "exact",
       "lines": 83,
       "tokens": 177
-    },
-    {
-      "repo_a": "supremeai",
-      "path_a": "infrastructure/edge-gateway/src/lib/userMemories.ts",
-      "start_a": 20,
-      "end_a": 100,
-      "repo_b": "supremeai-public",
-      "path_b": "functions/_lib/userMemories.ts",
-      "start_b": 20,
-      "end_b": 100,
-      "kind": "exact",
-      "lines": 81,
-      "tokens": 426
     },
     {
       "repo_a": "supremeai",
@@ -462,16 +384,16 @@
     },
     {
       "repo_a": "supremeai",
-      "path_a": "infrastructure/edge-gateway/src/routes/feedback.ts",
-      "start_a": 8,
-      "end_a": 33,
+      "path_a": "infrastructure/edge-gateway/src/lib/userMemories.ts",
+      "start_a": 22,
+      "end_a": 45,
       "repo_b": "supremeai-public",
-      "path_b": "src/api/routes/feedback.ts",
-      "start_b": 8,
-      "end_b": 33,
+      "path_b": "functions/_lib/userMemories.ts",
+      "start_b": 9,
+      "end_b": 31,
       "kind": "exact",
-      "lines": 26,
-      "tokens": 125
+      "lines": 24,
+      "tokens": 93
     },
     {
       "repo_a": "supremeai",
@@ -485,6 +407,19 @@
       "kind": "exact",
       "lines": 23,
       "tokens": 85
+    },
+    {
+      "repo_a": "supremeai",
+      "path_a": "infrastructure/edge-gateway/src/lib/userTeam.ts",
+      "start_a": 24,
+      "end_a": 46,
+      "repo_b": "supremeai-public",
+      "path_b": "functions/_lib/userTeam.ts",
+      "start_b": 9,
+      "end_b": 30,
+      "kind": "exact",
+      "lines": 23,
+      "tokens": 93
     },
     {
       "repo_a": "supremeai",
@@ -514,16 +449,16 @@
     },
     {
       "repo_a": "supremeai",
-      "path_a": "infrastructure/edge-gateway/src/routes/pool.ts",
-      "start_a": 42,
-      "end_a": 61,
+      "path_a": "infrastructure/edge-gateway/src/lib/creditPackages.ts",
+      "start_a": 18,
+      "end_a": 37,
       "repo_b": "supremeai-public",
-      "path_b": "functions/api/pool/[[path]].ts",
-      "start_b": 38,
-      "end_b": 57,
+      "path_b": "functions/_lib/creditPackages.ts",
+      "start_b": 6,
+      "end_b": 25,
       "kind": "exact",
       "lines": 20,
-      "tokens": 147
+      "tokens": 88
     },
     {
       "repo_a": "supremeai",
@@ -579,6 +514,19 @@
     },
     {
       "repo_a": "supremeai",
+      "path_a": "infrastructure/edge-gateway/src/lib/githubPullActions.ts",
+      "start_a": 116,
+      "end_a": 130,
+      "repo_b": "supremeai-public",
+      "path_b": "functions/_lib/githubPullActions.ts",
+      "start_b": 15,
+      "end_b": 29,
+      "kind": "exact",
+      "lines": 15,
+      "tokens": 63
+    },
+    {
+      "repo_a": "supremeai",
       "path_a": "infrastructure/edge-gateway/src/lib/adminRealDataRoutes.ts",
       "start_a": 12,
       "end_a": 25,
@@ -602,19 +550,6 @@
       "kind": "ast",
       "lines": 14,
       "tokens": 85
-    },
-    {
-      "repo_a": "supremeai",
-      "path_a": "infrastructure/edge-gateway/src/lib/adminAlerts.ts",
-      "start_a": 204,
-      "end_a": 216,
-      "repo_b": "supremeai-public",
-      "path_b": "functions/_lib/creditPackages.ts",
-      "start_b": 144,
-      "end_b": 154,
-      "kind": "exact",
-      "lines": 13,
-      "tokens": 70
     },
     {
       "repo_a": "supremeai",
@@ -680,6 +615,19 @@
       "kind": "exact",
       "lines": 11,
       "tokens": 60
+    },
+    {
+      "repo_a": "supremeai",
+      "path_a": "infrastructure/edge-gateway/src/routes/feedback.ts",
+      "start_a": 23,
+      "end_a": 33,
+      "repo_b": "supremeai-public",
+      "path_b": "src/api/routes/feedback.ts",
+      "start_b": 4,
+      "end_b": 14,
+      "kind": "exact",
+      "lines": 11,
+      "tokens": 51
     },
     {
       "repo_a": "supremeai",
@@ -784,19 +732,6 @@
       "kind": "exact",
       "lines": 9,
       "tokens": 72
-    },
-    {
-      "repo_a": "supremeai",
-      "path_a": "infrastructure/edge-gateway/src/routes/agentExecute.ts",
-      "start_a": 284,
-      "end_a": 292,
-      "repo_b": "supremeai-public",
-      "path_b": "src/server/routes/agentExecute.ts",
-      "start_b": 301,
-      "end_b": 309,
-      "kind": "exact",
-      "lines": 9,
-      "tokens": 51
     },
     {
       "repo_a": "supremeai",
