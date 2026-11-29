@@ -16,7 +16,6 @@ deep research:
 from __future__ import annotations
 
 import asyncio
-import json
 import sys
 import unittest
 from unittest.mock import patch
@@ -194,26 +193,14 @@ class ResearchWiringTests(unittest.TestCase):
     def test_pipeline_prompts_carry_recalled_knowledge(self):
         import importlib
 
+        from core.testing.research_pipeline_capture import capture_pipeline_prompts
+
         mod = importlib.import_module("api.routes.deep_research")
-        captured: list[str] = []
-
-        async def _fake_llm(prompt, user_id, task_type="deep_research"):
-            captured.append(prompt)
-            if task_type == "deep_research_sub_queries":
-                return '["q1"]'
-            if task_type == "deep_research_synthesis":
-                return "synth"
-            return json.dumps(
-                {
-                    "title": "t",
-                    "summary": "s",
-                    "sections": [],
-                    "sources": [{"title": "T", "url": "https://e.x", "snippet": "s"}],
-                }
-            )
-
-        async def _fake_recall(query, *, limit=3):
-            return [
+        prompts = capture_pipeline_prompts(
+            mod,
+            query="users keep asking novel things",
+            recalled_knowledge=True,
+            knowledge_insights=[
                 {
                     "candidate_id": 980,
                     "task_family": "honesty_enforcement",
@@ -223,27 +210,11 @@ class ResearchWiringTests(unittest.TestCase):
                     "alternatives_rejected": [],
                     "promoted_by": "ai-tier1-validator",
                 }
-            ]
-
-        async def _fake_search(query, user_id):
-            return [{"title": "T", "url": "https://e.x", "snippet": "s"}]
-
-        async def _noop(*args, **kwargs):
-            return None
-
-        with (
-            patch.object(mod, "_llm_call", _fake_llm),
-            patch.object(mod, "_web_search", _fake_search),
-            patch.object(mod, "_index_findings", _noop),
-            patch.object(mod, "_save_session", _noop),
-            patch.object(mod, "recall_insights", _fake_recall),
-        ):
-            asyncio.run(
-                mod._run_research_pipeline(query="users keep asking novel things", user_id="usr", max_steps=9)
-            )
-        prompts = "\n".join(captured)
-        self.assertIn("SYSTEM KNOWLEDGE", prompts)
-        self.assertIn("#980", prompts)
+            ],
+        )
+        prompts_text = "\n".join(prompts)
+        self.assertIn("SYSTEM KNOWLEDGE", prompts_text)
+        self.assertIn("#980", prompts_text)
 
 
 if __name__ == "__main__":

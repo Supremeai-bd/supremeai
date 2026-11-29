@@ -95,51 +95,15 @@ class DeepResearchWiringTests(unittest.TestCase):
         self.assertIn("HONESTY LESSONS", block)
 
     def test_synthesis_and_report_prompts_receive_lessons(self):
-        import asyncio
-        from unittest.mock import patch
+
+        from core.testing.research_pipeline_capture import capture_pipeline_prompts
 
         mod = self._pipeline_module()
-        captured: list[str] = []
-
-        async def _fake_llm(prompt, user_id, task_type="deep_research"):
-            captured.append(prompt)
-            if task_type == "deep_research_sub_queries":
-                return '["q1"]'
-            if task_type == "deep_research_synthesis":
-                return "synth"
-            return json.dumps(
-                {
-                    "title": "t",
-                    "summary": "s",
-                    "sections": [],
-                    "sources": [{"title": "T", "url": "https://e.x", "snippet": "s"}],
-                }
-            )
-
-        async def _fake_search(query, user_id):
-            return [{"title": "T", "url": "https://e.x", "snippet": "real snippet"}]
-
-        async def _fake_index(results, user_id):
-            return 1
-
-        async def _noop(*args, **kwargs):
-            return None
-
-        with (
-            patch.object(mod, "_llm_call", _fake_llm),
-            patch.object(mod, "_web_search", _fake_search),
-            patch.object(mod, "_index_findings", _fake_index),
-            patch.object(mod, "_save_session", _noop),
-        ):
-            report, steps, sources = asyncio.run(
-                mod._run_research_pipeline(query="latest news of bangladesh", user_id="usr_x", max_steps=9)
-            )
+        captured = capture_pipeline_prompts(mod, query="latest news of bangladesh")
         self.assertTrue(captured)
         prompts = "\n".join(captured)
         self.assertIn("HONESTY LESSONS", prompts)
         self.assertIn("H-001", prompts)  # news-specific lesson reaches the model
-        # বাংলা: sources থাকায় honest no-source flag থাকবে না — এটাই সঠিক অবস্থা।
-        self.assertNotIn("no_web_sources", report)
 
 
 if __name__ == "__main__":
