@@ -66,13 +66,101 @@
     }
   ],
   "decommission_waves": [
-    { "wave": "W0", "domain": "instrumentation", "private_globs": [], "expected_pair_count": 70, "owner_gate": false, "note": "registry scaffold + watcher per-domain breakdown + এই ম্যাপ — কোনো কাট নয়" },
-    { "wave": "W1", "domain": "small pure-shim routes", "private_globs": ["infrastructure/edge-gateway/src/routes/captchaConfig.ts", "infrastructure/edge-gateway/src/routes/feedback.ts", "infrastructure/edge-gateway/src/routes/telemetry.ts", "infrastructure/edge-gateway/src/routes/mcpMemory.ts", "infrastructure/edge-gateway/src/routes/mcpModelRegistry.ts"], "expected_pair_count": 65, "owner_gate": true },
-    { "wave": "W2", "domain": "functions/_lib core + mcp-tower", "private_globs": ["infrastructure/edge-gateway/src/lib/edgeRuntime.ts", "infrastructure/edge-gateway/src/lib/creditPackages.ts", "infrastructure/edge-gateway/src/lib/githubPullActions.ts", "infrastructure/edge-gateway/src/routes/mcpTower.ts"], "expected_pair_count": 50, "owner_gate": true },
-    { "wave": "W3", "domain": "research + user/memory + share", "private_globs": ["infrastructure/edge-gateway/src/lib/deepResearchEngine.ts", "infrastructure/edge-gateway/src/lib/userMemories.ts", "infrastructure/edge-gateway/src/routes/research.ts", "infrastructure/edge-gateway/src/routes/share.ts"], "expected_pair_count": 45, "owner_gate": true },
-    { "wave": "W4", "domain": "pool/provider", "private_globs": ["infrastructure/edge-gateway/src/lib/providerVault.ts", "infrastructure/edge-gateway/src/lib/poolStore.ts", "infrastructure/edge-gateway/src/lib/ipClassifier.ts", "infrastructure/edge-gateway/src/lib/poolProvidersManifest.ts", "infrastructure/edge-gateway/src/routes/pool.ts"], "expected_pair_count": 40, "owner_gate": true },
-    { "wave": "W5", "domain": "agent/workspace", "private_globs": ["infrastructure/edge-gateway/src/lib/agentLocalTools.ts", "infrastructure/edge-gateway/src/lib/agentToolContracts.ts", "infrastructure/edge-gateway/src/lib/scheduleExecution.ts", "infrastructure/edge-gateway/src/routes/agentExecute.ts"], "expected_pair_count": 33, "owner_gate": true },
-    { "wave": "W6", "domain": "auth", "private_globs": ["infrastructure/edge-gateway/src/routes/passkey.ts", "infrastructure/edge-gateway/src/routes/totp.ts"], "expected_pair_count": 28, "owner_gate": true, "note": "কাটার আগে owner-অনুমোদিত live auth E2E প্রমাণ" },
-    { "wave": "W7", "domain": "admin/control-plane", "private_globs": ["infrastructure/edge-gateway/src/lib/admin*", "infrastructure/edge-gateway/src/routes/adminRoutes.ts", "infrastructure/edge-gateway/src/routes/controlPlane.ts", "infrastructure/edge-gateway/src/lib/controlPlaneShared.ts", "infrastructure/edge-gateway/src/lib/sharedTypes.ts"], "expected_pair_count": 3, "owner_gate": true, "note": "secret-migration রানবুক আগে (SUPABASE_SERVICE_ROLE_KEY Pages env → gateway secret); P1.2-র সাথে যুক্ত" }
+    {
+      "wave": "W0",
+      "domain": "instrumentation",
+      "private_globs": [],
+      "expected_pair_count": 70,
+      "owner_gate": false,
+      "note": "registry scaffold + watcher per-domain breakdown + এই ম্যাপ — কোনো কাট নয়"
+    },
+    {
+      "wave": "W1",
+      "domain": "small pure-shim routes",
+      "private_globs": [
+        "infrastructure/edge-gateway/src/routes/captchaConfig.ts",
+        "infrastructure/edge-gateway/src/routes/feedback.ts",
+        "infrastructure/edge-gateway/src/routes/telemetry.ts",
+        "infrastructure/edge-gateway/src/routes/mcpMemory.ts",
+        "infrastructure/edge-gateway/src/routes/mcpModelRegistry.ts"
+      ],
+      "expected_pair_count": 65,
+      "owner_gate": true,
+      "note": "W1a cut (captchaConfig+telemetry) packaged — .patches/public/w1a-shim-route-gateway-relay.patch (18.3KB, 5 files): public logic-copies replaced by edgeGatewayRelay; pair-death proven (76→74, 0 new pairs, apply-check PASS). W1b = feedback (public has Node deps-hooks — gateway-first enhancement needed) + mcpMemory + mcpModelRegistry (1117L/448L — own patches). Deploy note: SUPREMEAI_EDGE_GATEWAY_URL env on Pages+Render switches relay target from core-origin fallback to the SSOT gateway."
+    },
+    {
+      "wave": "W2",
+      "domain": "functions/_lib core + mcp-tower",
+      "private_globs": [
+        "infrastructure/edge-gateway/src/lib/edgeRuntime.ts",
+        "infrastructure/edge-gateway/src/lib/creditPackages.ts",
+        "infrastructure/edge-gateway/src/lib/githubPullActions.ts",
+        "infrastructure/edge-gateway/src/routes/mcpTower.ts"
+      ],
+      "expected_pair_count": 50,
+      "owner_gate": true
+    },
+    {
+      "wave": "W3",
+      "domain": "research + user/memory + share",
+      "private_globs": [
+        "infrastructure/edge-gateway/src/lib/deepResearchEngine.ts",
+        "infrastructure/edge-gateway/src/lib/userMemories.ts",
+        "infrastructure/edge-gateway/src/routes/research.ts",
+        "infrastructure/edge-gateway/src/routes/share.ts"
+      ],
+      "expected_pair_count": 45,
+      "owner_gate": true
+    },
+    {
+      "wave": "W4",
+      "domain": "pool/provider",
+      "private_globs": [
+        "infrastructure/edge-gateway/src/lib/providerVault.ts",
+        "infrastructure/edge-gateway/src/lib/poolStore.ts",
+        "infrastructure/edge-gateway/src/lib/ipClassifier.ts",
+        "infrastructure/edge-gateway/src/lib/poolProvidersManifest.ts",
+        "infrastructure/edge-gateway/src/routes/pool.ts"
+      ],
+      "expected_pair_count": 40,
+      "owner_gate": true
+    },
+    {
+      "wave": "W5",
+      "domain": "agent/workspace",
+      "private_globs": [
+        "infrastructure/edge-gateway/src/lib/agentLocalTools.ts",
+        "infrastructure/edge-gateway/src/lib/agentToolContracts.ts",
+        "infrastructure/edge-gateway/src/lib/scheduleExecution.ts",
+        "infrastructure/edge-gateway/src/routes/agentExecute.ts"
+      ],
+      "expected_pair_count": 33,
+      "owner_gate": true
+    },
+    {
+      "wave": "W6",
+      "domain": "auth",
+      "private_globs": [
+        "infrastructure/edge-gateway/src/routes/passkey.ts",
+        "infrastructure/edge-gateway/src/routes/totp.ts"
+      ],
+      "expected_pair_count": 28,
+      "owner_gate": true,
+      "note": "কাটার আগে owner-অনুমোদিত live auth E2E প্রমাণ"
+    },
+    {
+      "wave": "W7",
+      "domain": "admin/control-plane",
+      "private_globs": [
+        "infrastructure/edge-gateway/src/lib/admin*",
+        "infrastructure/edge-gateway/src/routes/adminRoutes.ts",
+        "infrastructure/edge-gateway/src/routes/controlPlane.ts",
+        "infrastructure/edge-gateway/src/lib/controlPlaneShared.ts",
+        "infrastructure/edge-gateway/src/lib/sharedTypes.ts"
+      ],
+      "expected_pair_count": 3,
+      "owner_gate": true,
+      "note": "secret-migration রানবুক আগে (SUPABASE_SERVICE_ROLE_KEY Pages env → gateway secret); P1.2-র সাথে যুক্ত"
+    }
   ]
 }
