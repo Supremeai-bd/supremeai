@@ -141,11 +141,20 @@ async def _execute_tool_decision_gated(decision: dict[str, Any]) -> dict[str, An
 
     registry = tool_registry()
     if tool not in registry:
+        # বাংলা (owner 2026-11-29, P-009): অজানা চাহিদায় শুধু "নেই" নয় — সৎ
+        # দিকনির্দেশ: কোন কোন governed টুল আছে, যাতে মডেল সঠিক বিকল্প বেছে নিতে পারে।
+        available = ", ".join(sorted(registry.keys()))
         return {
             **base,
             "executed": False,
             "status": "unknown_tool",
             "reason": f"tool '{tool}' is not in the governed SUPREME_TOOLS registry",
+            "available_tools": available,
+            "honest_guidance": (
+                "Do not improvise this capability. Follow playbook P-009: decompose "
+                "the demand, use the listed governed tools or web research for what "
+                "maps, and tell the user exactly what capability is missing."
+            ),
         }
 
     policy_decision, risk = evaluate_tool(tool)

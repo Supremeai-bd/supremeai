@@ -27,6 +27,7 @@ from core.monitoring.logging_config import logger
 # prompt-এ prepend হয় — শিক্ষা কেবল ডকুমেন্টে সীমাবদ্ধ নয়, প্রতিটি সিদ্ধান্ত-মুহূর্তে
 # বাস্তবে পড়া হয়। লোড fail-loud: ভাঙা কারিকুলাম থাকলে চুপচাপ ভান নয়।
 from core.services.honesty.curriculum import load_curriculum, prompt_block
+from core.services.knowledge.recall import recall_insights, render_insights
 
 _HONESTY = load_curriculum()
 
@@ -34,6 +35,16 @@ _HONESTY = load_curriculum()
 def _honesty_block() -> str:
     """সততা-শিক্ষা + research playbook — synthesis/report prompt-এর শুরুতে যায়।"""
     return prompt_block(_HONESTY, scope="research")
+
+
+async def _knowledge_block(query: str) -> str:
+    """সিস্টেমের নিজের অতীত সমাধান (promoted records) — সৎ: না মিললে খালি。"""
+    try:
+        insights = await recall_insights(query[:400])
+    except Exception as exc:
+        logger.warning(f"[research] knowledge recall failed (honest skip): {exc}")
+        return ""
+    return render_insights(insights)
 from database.supabase_client import db as supabase_db
 
 router = APIRouter(
@@ -488,8 +499,11 @@ async def _run_research_pipeline(
         )
     else:
         try:
+            knowledge = await _knowledge_block(refined)
+            knowledge_part = f"{knowledge}\n\n" if knowledge else ""
             synth_prompt = (
                 f"{_honesty_block()}\n\n"
+                f"{knowledge_part}"
                 f"Research question: {refined}\n\n"
                 f"All findings:\n{all_findings_text[:5000]}\n\n"
                 "Synthesize all findings into a coherent, well-structured analysis. "
@@ -534,6 +548,7 @@ async def _run_research_pipeline(
         try:
             report_prompt = (
                 f"{_honesty_block()}\n\n"
+                f"{knowledge_part}"
                 f"Create a structured research report on: {refined}\n\n"
                 f"Synthesized analysis:\n{synthesis[:4000]}\n\n"
                 f"Available sources (use titles for citations):\n{all_findings_text[:4000]}\n\n"

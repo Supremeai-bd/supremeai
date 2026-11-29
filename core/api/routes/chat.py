@@ -24,6 +24,23 @@ from core.llm.llm_gateway.context import InferenceContext
 from core.services.honesty.curriculum import load_curriculum, prompt_block
 
 _HONESTY = load_curriculum()
+# বাংলা (owner 2026-11-29): production-এ preset-বহির্ভূত চাহিদার এক উৎস = সিস্টেমের
+# নিজের জমা জ্ঞান (promoted decision records)। recall সৎ: কিছু না পেলে খালি — ভান নয়।
+from core.services.knowledge.recall import recall_insights, render_insights
+
+
+async def _augment_prompt(prompt: str) -> str:
+    """সততা-কারিকুলাম (static) + প্রাসঙ্গিক সিস্টেম-জ্ঞান (dynamic recall)।"""
+    base = _with_honesty(prompt)
+    try:
+        insights = await recall_insights(prompt[:400])
+    except Exception as exc:
+        logger.warning(f"[chat] knowledge recall failed (honest skip): {exc}")
+        return base
+    block = render_insights(insights)
+    if not block:
+        return base
+    return f"{base}\n\n{block}"
 
 
 def _with_honesty(prompt: str) -> str:
@@ -252,7 +269,7 @@ async def get_completion(request: Request, payload: ChatPayload, db=Depends(get_
                 "🧩 Context Engine OFF (SUPREMEAI_CONTEXT_ENGINE=off) — "
                 "raw prompt passthrough; budget assembly skipped"
             )
-        enriched_prompt = _with_honesty(enriched_prompt)
+        enriched_prompt = await _augment_prompt(enriched_prompt)
 
         # Use the same server-selected model for lookup and inference. The
         # legacy model_name field is not authorization to select a provider.
@@ -427,7 +444,7 @@ async def stream_chat(
                     "🧩 Context Engine OFF (SUPREMEAI_CONTEXT_ENGINE=off) — "
                     "raw prompt passthrough; budget assembly skipped"
                 )
-            enriched_prompt = _with_honesty(enriched_prompt)
+            enriched_prompt = await _augment_prompt(enriched_prompt)
 
             if await main_llm_circuit.should_attempt_external():
                 started = False

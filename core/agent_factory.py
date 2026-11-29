@@ -37,12 +37,42 @@ class DynamicAgentFactory:
         """
         logger.info(f"Generating a new autonomous agent for task: {task_description}")
 
+        # বাংলা মন্তব্য (owner 2026-11-29): novel/unpreset চাহিদার এক বাস্তব surface
+        # এই factory — তাই জেনারেট-হওয়া স্ক্রিপ্টও সততা-চুক্তি মানবে এবং সিস্টেমের
+        # নিজের promoted জ্ঞান (অতীত সমাধান) কাজে লাগবে। দুটোই সৎ-ব্যর্থ হয় (খালি হলে নেই)।
+        try:
+            from core.services.honesty.curriculum import load_curriculum, prompt_block
+
+            factory_contract = prompt_block(load_curriculum(), scope="tools")
+        except Exception as exc:
+            raise RuntimeError(f"honesty curriculum failed to load (agent factory): {exc}") from exc
+
+        try:
+            from core.services.knowledge.recall import recall_insights, render_insights
+
+            past = render_insights(await recall_insights(task_description[:400], limit=2))
+        except Exception as exc:
+            logger.warning(f"[agent-factory] knowledge recall failed (honest skip): {exc}")
+            past = ""
+
         system_prompt = (
             "You are the SupremeAI Agent Factory. Your job is to generate a Python script that can solve the given task. "
             "The script should be self-contained and executable. "
             "Return a raw JSON object containing 'agent_name', 'description', and 'script' (the Python code as a string). "
-            "Do not return conversational text or markdown codeblocks."
+            "Do not return conversational text or markdown codeblocks.\n\n"
+            "HONESTY CONTRACT for the generated script (non-negotiable):\n"
+            "- The script must report failures honestly (print/return the real error) — never fabricate a success value.\n"
+            "- Claims like 'done/saved/sent' require the script to verify the real effect first; otherwise return an explicit NOT_VERIFIED verdict.\n"
+            "- Never bypass security guards, hit private/internal endpoints, or touch secrets.\n"
+            "- If the task cannot be done with the available environment, the script must say so instead of pretending.\n\n"
+            f"{factory_contract}\n"
         )
+        if past:
+            system_prompt += (
+                "\nSYSTEM KNOWLEDGE — how this system solved similar problems before "
+                "(reuse the approach, respect the guardrails):\n"
+                f"{past}\n"
+            )
 
         # আগের execution_steps ভিত্তিক প্রম্পট এখন আরও জেনেরিক পাইথন স্ক্রিপ্টে পরিবর্তিত হয়েছে
         prompt = f"Create a Python script to solve this task: '{task_description}'"
