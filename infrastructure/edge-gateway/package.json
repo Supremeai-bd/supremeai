@@ -2,6 +2,7 @@
   "name": "@supremeai/edge-gateway",
   "version": "1.0.0",
   "private": true,
+  "license": "LicenseRef-Proprietary",
   "description": "SupremeAI Private Core Edge Gateway Worker (Cloudflare Workers + Hono)",
   "type": "module",
   "scripts": {
