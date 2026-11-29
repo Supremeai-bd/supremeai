@@ -15,9 +15,10 @@
      ফিল্ড — কাট-ওয়েভে owner-নোড ছাড়া ওয়েভ registry-তে থাকতে পারবে না।
   3. --self-test: temp ফিক্সচারে valid/broken registry উভয় পথ প্রমাণ।
 
-কখনো-ই করবে না: registry থেকে ignore তালিকা লিখে detect_new_duplicates.py-এর
-ডেটা বদলানো (Phase 3-র সেই ধাপ আলাদা PR-এ, owner-অনুমোদিত), নেটওয়ার্ক, বা
-registry auto-edit। এই গার্ড lint-only — কনফর্মেন্স প্রমাণ, পরিবর্তন নয়।
+কখনো-ই করবে না: registry auto-edit, নেটওয়ার্ক। এই গার্ড lint-only — কনফর্মেন্স
+প্রমাণ, পরিবর্তন নয়। (#990 Phase 3-র DEFAULT_IGNORES auto-build এখন লাইভ:
+detect_new_duplicates.build_ignores() registry থেকে মিরর-glob নেয়, আর এই গার্ড
+--check চলার সময় সেই auto-build-কে যাচাই করে — two-way consistency.)
 
 Usage:
     python scripts/ci/mirror_registry_guard.py --self-test   # roster mode
@@ -178,6 +179,30 @@ def lint_registry(
     return problems
 
 
+def _check_dup_guard_honors_registry(registry: dict, problems: list[str]) -> None:
+    """#990 Phase 3 auto-build প্রমাণ: প্রতিটি in-repo mirror-এর consumer glob
+    detect_new_duplicates.build_ignores()-এ সত্যিই এক্সেম্পট হিসেবে আছে কি না।"""
+    try:
+        from detect_new_duplicates import build_ignores  # same dir when run as script
+    except Exception as exc:  # noqa: BLE001 — import failure is itself a lint problem
+        problems.append(f"could not import detect_new_duplicates.build_ignores: {exc}")
+        return
+    try:
+        ignore_set = set(build_ignores().split(","))
+    except RuntimeError as exc:
+        problems.append(f"build_ignores failed: {exc}")
+        return
+    for entry in registry.get("entries", []):
+        if entry.get("kind") != "in-repo":
+            continue
+        consumer = str(entry.get("consumer", "")).strip()
+        if consumer and consumer not in ignore_set:
+            problems.append(
+                f"[{entry.get('id', '<no-id>')}] in-repo mirror {consumer} is NOT honored "
+                "by detect_new_duplicates.build_ignores() — registry/dup-guard drifted"
+            )
+
+
 def _self_test() -> int:
     with tempfile.TemporaryDirectory(prefix="mirror-registry-selftest-") as tmp:
         root = Path(tmp)
@@ -267,6 +292,8 @@ def main(argv: list[str] | None = None) -> int:
         registry = _load_json(args.registry)
         allowlist = _load_json(args.allowlist) if args.allowlist.exists() else {"allowlist": []}
         problems = lint_registry(registry, allowlist, REPO_ROOT)
+        if not problems:
+            _check_dup_guard_honors_registry(registry, problems)
     except LintFailure as exc:
         print(f"::error::[mirror-registry] {exc}")
         return 1

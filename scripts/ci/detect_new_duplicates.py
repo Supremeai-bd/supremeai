@@ -41,14 +41,13 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
-# browser/url_policy.py is an INTENTIONAL, byte-identical mirror of
-# core/url_policy.py (SSRF policy). It exists only because `render.yaml` builds
-# the scraper service with `dockerContext: browser` and `browser/Dockerfile`
-# does `COPY *.py ./`, so that image cannot import `core` at all. Byte identity
-# is enforced by tests/test_url_policy_single_source.py — a strictly stronger
-# check than jscpd's 90%-similarity pass, and that guard also fails if the
-# mirror stops being necessary (dockerContext changes) so the exemption cannot
-# outlive its reason.
+# Technical (non-mirror) ignores: vendored/build/lock/generated trees where
+# jscpd similarity is meaningless. INTENTIONAL MIRROR ignores are NOT listed
+# here anymore — they are auto-built from scripts/ci/mirror_registry.json
+# (Issue #990 Phase 3): every in-repo registry entry contributes its consumer
+# glob via build_ignores(), and scripts/ci/mirror_registry_guard.py lints that
+# each mirror keeps a reason, an expiry/review date and a proving test/guard.
+# Rule 12/13: a mirror without a registry entry is an uncontrolled clone.
 DEFAULT_IGNORES = (
     "**/archive/**,"
     "**/node_modules/**,"
@@ -68,20 +67,42 @@ DEFAULT_IGNORES = (
     "**/*lock.yaml,"
     "**/*.lock,"
     "**/_verifier-base/**,"
-    "browser/url_policy.py,"  # intentional SSRF mirror — see note below
-    # studio/** is third-party Open WebUI foundation (#557); vendored clones are excluded
-    "studio/**,"
-    # core/github/** is governance mirror (#549, plan_duplicate_refactors.py)
-    "core/github/**,"
-    # scripts/ops/** is an intentional mirror of scripts/** (tracked by
-    # scripts/ci/mirror_drift_guard.py). Mirror similarity is expected, not a
-    # defect, so it is excluded here; drift itself is covered by that guard.
-    "scripts/ops/**,"
     "docs/**,"
     ".agents/**,"
     "**/*.md,"
     "tests/fixtures/**"
 )
+
+MIRROR_REGISTRY_PATH = Path(__file__).resolve().parent / "mirror_registry.json"
+
+
+def build_ignores(registry_path: Path | None = None) -> str:
+    """jscpd ignore string = technical ignores + registry-driven mirror ignores.
+
+    বাংলা মন্তব্য (#990 Phase 3): নতুন mirror = registry entry + প্রমাণ-গার্ড;
+    dup-guard-এর কোড আর এডিট করতে হয় না। registry অনুপস্থিত/ভাঙা হলে
+    fail-closed উঠবে — নীরবে মিরর-এক্সেমশন হারানো মানে গার্ড অন্ধ হয়ে যাওয়া।
+    """
+    path = registry_path or MIRROR_REGISTRY_PATH
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RuntimeError(
+            f"mirror registry unreadable at {path} — refusing to run with "
+            "silently-lost mirror exemptions (Issue #990 Phase 3 fail-closed)"
+        ) from exc
+    mirror_globs: list[str] = []
+    for entry in data.get("entries", []):
+        if entry.get("kind") != "in-repo":
+            continue
+        consumer = str(entry.get("consumer", "")).strip()
+        if consumer:
+            mirror_globs.append(consumer)
+    # DEFAULT_IGNORES is one implicitly-concatenated comma-separated string —
+    # append mirror globs the same way (never unpack it: it is a str, not a tuple).
+    if mirror_globs:
+        return DEFAULT_IGNORES + "," + ",".join(mirror_globs)
+    return DEFAULT_IGNORES
 
 SOURCE_EXTENSIONS = frozenset({
     ".py",
@@ -244,8 +265,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--ignore",
-        default=DEFAULT_IGNORES,
-        help="Comma-separated jscpd ignore globs.",
+        default=build_ignores(),
+        help="Comma-separated jscpd ignore globs (default: technical + mirror-registry driven).",
     )
     return parser.parse_args(argv)
 
