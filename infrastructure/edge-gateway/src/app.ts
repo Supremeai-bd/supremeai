@@ -1,6 +1,6 @@
 /**
  * বাংলা মন্তব্য: SupremeAI প্রাইভেট এজ গেটওয়ে অ্যাপ (`infrastructure/edge-gateway/src/app.ts`)।
- * Batch 1 + Batch 2: Health, Captcha, WebAuthn Passkey, Remote MCP Memory, MCP Model Registry, User Memories, এবং
+ * Batch 1–3: Health, Captcha, Passkey, Remote MCP Memory, MCP Model Registry, User Memories, Infisical Vault, Admin Suite, Pool Vault, এবং
  * কোর ব্যাকএন্ডের জন্য Same-Origin SSE/REST রিভার্স প্রক্সি (Turnstile + লগইন সেশন স্ট্যাম্পিং সহ)।
  */
 
@@ -19,6 +19,8 @@ import { createHealthRoutes } from './routes/health';
 import { createMcpMemoryRoutes } from './routes/mcpMemory';
 import { createMcpModelRegistryRoutes } from './routes/mcpModelRegistry';
 import { createPasskeyRoutes } from './routes/passkey';
+import { createAdminAndVaultRoutes } from './routes/adminRoutes';
+import { createPoolRoutes } from './routes/pool';
 import { createUserMemoriesRoutes } from './routes/userMemories';
 import type { ApiDeps, ApiEnv } from './types';
 
@@ -56,6 +58,8 @@ export function createEdgeGatewayApp(deps: ApiDeps = {}): Hono<ApiEnv> {
   app.route('/', createUserMemoriesRoutes(deps));
   app.route('/', createMcpMemoryRoutes(deps));
   app.route('/', createMcpModelRegistryRoutes(deps));
+  app.route('/', createPoolRoutes(deps));
+  app.route('/', createAdminAndVaultRoutes(deps));
 
   // বাংলা মন্তব্য: এখনো এজ-এ মাইগ্রেট না হওয়া `/api/*` রুটগুলো আনবাফার্ড SSE স্ট্রিমসহ কোর ব্যাকএন্ডে প্রক্সি করা।
   app.all('/api/*', async (c) => {
