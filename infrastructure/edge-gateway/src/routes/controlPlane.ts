@@ -207,15 +207,7 @@ async function handleControlPlaneRequest(
   const auth = await authorizeAdminRequest(request, env, resolveUpstreamOrigin(env), fetchImpl);
   if (auth.actor) audit.actor = auth.actor;
   if (!auth.isAdmin) {
-    return jsonEdgeResponse(
-      {
-        error: auth.hasToken
-          ? 'Administrator elevation is required.'
-          : 'Administrator authentication is required.',
-      },
-      auth.hasToken ? 403 : 401,
-      request
-    );
+    return jsonEdgeResponse({ error: auth.hasToken ? 'Administrator elevation is required.' : 'Administrator authentication is required.' }, auth.hasToken ? 403 : 401, request);
   }
 
   const incomingUrl = new URL(request.url);

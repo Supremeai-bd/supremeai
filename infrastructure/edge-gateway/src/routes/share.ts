@@ -62,22 +62,9 @@ export function createShareRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
 
   routes.post('/api/share/generate', async (c) => {
     const body = await readBody(c.req.raw);
-    if (typeof body === 'number')
-      return c.json(
-        { error: body === 413 ? 'Payload too large' : 'Invalid JSON object' },
-        body,
-        NO_STORE
-      );
+    if (typeof body === 'number') return c.json({ error: body === 413 ? 'Payload too large' : 'Invalid JSON object' }, body, NO_STORE);
     // বাংলা মন্তব্য: DB conversation id-কে blank stateless conversation-এ রূপান্তর করা যাবে না।
-    if (body.conversation_id !== undefined)
-      return c.json(
-        {
-          error:
-            'Stored conversation sharing requires the backend share API; provide content/messages for a stateless link.',
-        },
-        400,
-        NO_STORE
-      );
+    if (body.conversation_id !== undefined) return c.json({ error: 'Stored conversation sharing requires the backend share API; provide content/messages for a stateless link.' }, 400, NO_STORE);
     if (
       !optionalString(body, 'title') ||
       !optionalString(body, 'content') ||

@@ -133,10 +133,7 @@ async function supabaseAuth(
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
       signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timer);
-  }
+    }).finally(() => clearTimeout(timer));
 }
 
 async function loadMembers(deps: TeamDeps): Promise<TeamMember[] | null> {

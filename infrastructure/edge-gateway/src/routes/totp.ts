@@ -197,20 +197,7 @@ async function handleTotpSubRoute(context: PagesContext): Promise<Response> {
     };
     const code = String(body.token || '').trim();
     if (!code || !/^\d{6}$/.test(code)) {
-      return jsonEdgeResponse(
-        {
-          success: false,
-          error:
-            'Invalid request body: token — Enter the 6-digit code from your authenticator app.',
-          issues: [
-            { path: 'token', message: 'Enter the 6-digit code from your authenticator app.' },
-          ],
-        },
-        400,
-        request,
-        undefined,
-        env
-      );
+      return jsonEdgeResponse({ success: false, error: 'Invalid request body: token — Enter the 6-digit code from your authenticator app.', issues: [{ path: 'token', message: 'Enter the 6-digit code from your authenticator app.' }] }, 400, request, undefined, env);
     }
     const vaultEntry = await loadTotpSecretFromPrefs(upstreamOrigin, authHeader);
     const activeSecret = envSecret || vaultEntry?.secret || '';
@@ -279,12 +266,8 @@ async function handleTotpSubRoute(context: PagesContext): Promise<Response> {
 async function handleVerify2faRoute(context: PagesContext): Promise<Response> {
   const { request, env } = context;
   if (request.method === 'OPTIONS') return handleCorsPreflight(request, env);
-  if (request.method !== 'POST') {
-    return jsonEdgeResponse({ error: 'Method not allowed' }, 405, request, undefined, env);
-  }
-
-  const authHeader = (request.headers.get('Authorization') || '').trim();
-  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (request.method !== 'POST') return jsonEdgeResponse({ error: 'Method not allowed' }, 405, request, undefined, env);
+  const bearer = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
   if (!bearer || bearer.startsWith('tok_guest_') || bearer.startsWith('sk-supreme-guest')) {
     return jsonEdgeResponse(
       {
@@ -383,19 +366,7 @@ async function handleVerify2faRoute(context: PagesContext): Promise<Response> {
                 console.warn('[edge/verify-2fa] Failed to persist lastAcceptedStep:', err);
               });
             }
-            return jsonEdgeResponse(
-              {
-                success: true,
-                verified: true,
-                authMethod: 'totp',
-                trustedBrowser: Boolean(body.trustFor7Days),
-                trustedUntil: body.trustFor7Days ? Date.now() + 7 * 24 * 60 * 60 * 1000 : null,
-                deviceId: `cf_dev_${Date.now().toString(36)}`,
-                message: '2FA verified via user vault.',
-              },
-              200,
-              request
-            );
+            return jsonEdgeResponse({ success: true, verified: true, authMethod: 'totp', trustedBrowser: Boolean(body.trustFor7Days), trustedUntil: body.trustFor7Days ? Date.now() + 7 * 86400_000 : null, deviceId: `cf_dev_${Date.now().toString(36)}`, message: '2FA verified via user vault.' }, 200, request);
           }
         }
       }
@@ -424,19 +395,7 @@ async function handleVerify2faRoute(context: PagesContext): Promise<Response> {
       );
     }
     if (check.valid) {
-      return jsonEdgeResponse(
-        {
-          success: true,
-          verified: true,
-          authMethod: 'totp',
-          trustedBrowser: Boolean(body.trustFor7Days),
-          trustedUntil: body.trustFor7Days ? Date.now() + 7 * 24 * 60 * 60 * 1000 : null,
-          deviceId: `cf_dev_${Date.now().toString(36)}`,
-          message: '2FA verified.',
-        },
-        200,
-        request
-      );
+      return jsonEdgeResponse({ success: true, verified: true, authMethod: 'totp', trustedBrowser: Boolean(body.trustFor7Days), trustedUntil: body.trustFor7Days ? Date.now() + 7 * 86400_000 : null, deviceId: `cf_dev_${Date.now().toString(36)}`, message: '2FA verified.' }, 200, request);
     }
   }
 

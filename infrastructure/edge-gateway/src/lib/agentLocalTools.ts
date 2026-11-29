@@ -273,13 +273,15 @@ export function buildDeterministicIllustrationSvg(
 </svg>`;
 }
 
-export function executeGenerateImageTool(params: {
+export type ImageToolParams = {
   actions: AgentToolAction[];
   args: Record<string, unknown>;
   stepId: string;
   startedAt: number;
   steps: AgentExecutionStep[];
-}): Record<string, unknown> {
+};
+
+export function executeGenerateImageTool(params: ImageToolParams): Record<string, unknown> {
   const { actions, args, stepId, startedAt, steps } = params;
   const prompt = String(args.prompt || '').trim().slice(0, 400);
   if (!prompt) {

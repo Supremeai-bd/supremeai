@@ -55,24 +55,32 @@ function stripHtmlTags(raw: string): string {
 async function timedJsonFetch(
   fetchImpl: typeof fetch,
   url: string,
+async function timedRawFetch(
+  fetchImpl: typeof fetch,
+  url: string,
   headers: Record<string, string>,
   timeoutMs: number
-): Promise<unknown> {
+): Promise<Response | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetchImpl(url, {
-      method: 'GET',
-      headers,
-      signal: controller.signal,
-    });
-    if (!res.ok) return null;
-    return await res.json().catch(() => null);
+    const res = await fetchImpl(url, { method: 'GET', headers, signal: controller.signal });
+    return res.ok ? res : null;
   } catch {
     return null;
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function timedJsonFetch(
+  fetchImpl: typeof fetch,
+  url: string,
+  headers: Record<string, string>,
+  timeoutMs: number
+): Promise<unknown> {
+  const res = await timedRawFetch(fetchImpl, url, headers, timeoutMs);
+  return res ? res.json().catch(() => null) : null;
 }
 
 async function timedTextFetch(
@@ -81,21 +89,8 @@ async function timedTextFetch(
   headers: Record<string, string>,
   timeoutMs: number
 ): Promise<string> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetchImpl(url, {
-      method: 'GET',
-      headers,
-      signal: controller.signal,
-    });
-    if (!res.ok) return '';
-    return await res.text().catch(() => '');
-  } catch {
-    return '';
-  } finally {
-    clearTimeout(timer);
-  }
+  const res = await timedRawFetch(fetchImpl, url, headers, timeoutMs);
+  return res ? res.text().catch(() => '') : '';
 }
 
 /**

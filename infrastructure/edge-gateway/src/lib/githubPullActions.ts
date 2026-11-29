@@ -436,18 +436,7 @@ export async function handleAdminGitHubRoute(
         5500
       );
       if (!res.ok) {
-        return jsonEdgeResponse(
-          {
-            runs: [],
-            repo: queryRepo,
-            tokenConfigured: Boolean(token),
-            warning: `GitHub API returned HTTP ${res.status} for ${queryRepo}`,
-          },
-          200,
-          request,
-          undefined,
-          env
-        );
+        return jsonEdgeResponse({ runs: [], repo: queryRepo, tokenConfigured: Boolean(token), warning: `GitHub API returned HTTP ${res.status} for ${queryRepo}` }, 200, request, undefined, env);
       }
       const data = (await res.json().catch(() => ({}))) as { workflow_runs?: unknown[] };
       const runs = (Array.isArray(data.workflow_runs) ? data.workflow_runs : []).map((raw) => {
