@@ -1,0 +1,8 @@
+fix(public-ci): strip backslash escapes from GitHub expressions in public unified-pipeline (Issue #996)
+
+# বাংলা মন্তব্য: public রিপোর unified-pipeline.yml-এ নয়টি GitHub expression
+# `\${{...}}` আকারে এস্কেপড ছিল — ফলে checkout `ref: \main` পেয়ে
+# "fatal: invalid refspec" ফেলত, পুরো public CI লাল থাকছিল (run 46294961437)।
+# রুট-ফিক্স: backslash সরানো; YAML validated — 15 jobs parse-সফল।
+
+Touching files: public-unified-raw.yml, public-unified-fixed.yml, fix_public_workflow.py
