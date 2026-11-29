@@ -26,14 +26,14 @@ from core.monitoring.logging_config import logger
 # বাংলা মন্তব্য (owner 2026-11-29): সততা-কারিকুলাম (JSON SSOT) synthesis/report
 # prompt-এ prepend হয় — শিক্ষা কেবল ডকুমেন্টে সীমাবদ্ধ নয়, প্রতিটি সিদ্ধান্ত-মুহূর্তে
 # বাস্তবে পড়া হয়। লোড fail-loud: ভাঙা কারিকুলাম থাকলে চুপচাপ ভান নয়।
-from core.services.honesty.curriculum import load_curriculum, render_directives
+from core.services.honesty.curriculum import load_curriculum, prompt_block
 
 _HONESTY = load_curriculum()
 
 
 def _honesty_block() -> str:
-    """Scope-ধারী সততা-নির্দেশনা — synthesis/report prompt-এর শুরুতে যায়।"""
-    return render_directives(_HONESTY)
+    """সততা-শিক্ষা + research playbook — synthesis/report prompt-এর শুরুতে যায়।"""
+    return prompt_block(_HONESTY, scope="research")
 from database.supabase_client import db as supabase_db
 
 router = APIRouter(
