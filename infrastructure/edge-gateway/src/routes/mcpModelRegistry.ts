@@ -280,13 +280,20 @@ export function createMcpModelRegistryRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
     }, fetchImpl)
   );
 
+  const validateAdminAndId = async (c: any, audit: any): Promise<string | Response> => {
+    const admin = await verifyAdminAccess(c, deps);
+    if (!admin.ok) { audit.skip = true; return c.json({ success: false, error: admin.error }, admin.status as 401 | 403); }
+    audit.actor = admin.actor;
+    const id = c.req.param('id');
+    if (!UUID_RE.test(id)) return c.json({ success: false, error: 'Invalid model registry UUID.' }, 400);
+    return id;
+  };
+
   routes.patch('/api/admin/mcp-models/:id', async (c) =>
     withAdminAudit({ request: c.req.raw, env: c.env, waitUntil: deps.waitUntil }, async (audit) => {
-      const admin = await verifyAdminAccess(c, deps);
-      if (!admin.ok) { audit.skip = true; return c.json({ success: false, error: admin.error }, admin.status as 401 | 403); }
-      audit.actor = admin.actor;
-      const id = c.req.param('id');
-      if (!UUID_RE.test(id)) return c.json({ success: false, error: 'Invalid model registry UUID.' }, 400);
+      const idOrRes = await validateAdminAndId(c, audit);
+      if (idOrRes instanceof Response) return idOrRes;
+      const id = idOrRes;
 
       const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
       const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
@@ -383,11 +390,9 @@ export function createMcpModelRegistryRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
 
   routes.delete('/api/admin/mcp-models/:id', async (c) =>
     withAdminAudit({ request: c.req.raw, env: c.env, waitUntil: deps.waitUntil }, async (audit) => {
-      const admin = await verifyAdminAccess(c, deps);
-      if (!admin.ok) { audit.skip = true; return c.json({ success: false, error: admin.error }, admin.status as 401 | 403); }
-      audit.actor = admin.actor;
-      const id = c.req.param('id');
-      if (!UUID_RE.test(id)) return c.json({ success: false, error: 'Invalid model registry UUID.' }, 400);
+      const idOrRes = await validateAdminAndId(c, audit);
+      if (idOrRes instanceof Response) return idOrRes;
+      const id = idOrRes;
 
       const resource = `/api/admin/mcp-models/${id}`;
       audit.details = `MCP_MODEL_DELETE ${id}`;
