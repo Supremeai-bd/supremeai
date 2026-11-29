@@ -39,19 +39,10 @@ export function resolveSupabaseAdmin(env: Env): { url: string; key: string } | n
   return url && key ? { url, key } : null;
 }
 
-async function timedFetch(
-  fetchImpl: typeof fetch,
-  url: string,
-  init: RequestInit = {},
-  timeoutMs = 6000
-): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetchImpl(url, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
+import { fetchWithTimeout } from './edgeRuntime';
+
+async function timedFetch(fetchImpl: typeof fetch, url: string, init: RequestInit = {}, timeoutMs = 6000): Promise<Response> {
+  return fetchWithTimeout(url, init, timeoutMs, fetchImpl);
 }
 
 const TIERS = new Set(['Free', 'Pro', 'Enterprise']);
