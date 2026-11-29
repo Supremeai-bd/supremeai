@@ -1,5 +1,5 @@
 diff --git a/src/api/app.test.ts b/src/api/app.test.ts
-index d85fc23..affde63 100644
+index d85fc23..874e26f 100644
 --- a/src/api/app.test.ts
 +++ b/src/api/app.test.ts
 @@ -3,7 +3,6 @@
@@ -10,7 +10,7 @@ index d85fc23..affde63 100644
  
  type FetchArgs = [input: RequestInfo | URL, init?: RequestInit];
  
-@@ -154,79 +153,69 @@ describe('GET /api/releases/latest', () => {
+@@ -154,27 +153,34 @@ describe('GET /api/releases/latest', () => {
    });
  });
  
@@ -21,9 +21,30 @@ index d85fc23..affde63 100644
 -      headers: { 'Content-Type': 'application/json' },
 -      body,
 -    });
--
++describe('POST /api/telemetry/client-error — W1a gateway relay', () => {
++  const post = (body: string, env: Record<string, string> = {}, fetchImpl?: typeof fetch) =>
++    createApiApp({ fetch: fetchImpl }).request(
++      '/api/telemetry/client-error',
++      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body },
++      env
++    );
++
++  it('relays the report verbatim to the edge gateway when SUPREMEAI_EDGE_GATEWAY_URL is set', async () => {
++    const send = vi.fn(async () => new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } }));
++    const res = await post(JSON.stringify({ message: 'boom', source: 'chat' }), { SUPREMEAI_EDGE_GATEWAY_URL: 'https://gw.example.workers.dev/' }, send as unknown as typeof fetch);
++    expect(res.status).toBe(204);
++    expect(res.headers.get('Cache-Control')).toBe('no-store');
++    expect(send).toHaveBeenCalledTimes(1);
++    const [url, init] = send.mock.calls[0] as unknown as [string, RequestInit];
++    expect(url).toBe('https://gw.example.workers.dev/api/telemetry/client-error');
++    expect(init.method).toBe('POST');
++    expect(String(init.headers && (init.headers as Headers).get?.('content-type'))).toContain('application/json');
++    expect(init.body).toBeTruthy();
++  });
+ 
 -  it('acknowledges with 204 and logs only a scrubbed summary', async () => {
--    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
++  it('env unset → legacy local sink answers 204 and logs the scrubbed summary (fail-closed fallback)', async () => {
+     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 -    const res = await post(
 -      JSON.stringify({
 -        message: 'x'.repeat(500),
@@ -32,63 +53,52 @@ index d85fc23..affde63 100644
 -        context: { a: 1, b: 2 },
 -        token: 'secret-should-not-be-logged',
 -      })
-+describe('POST /api/telemetry/client-error — W1a gateway relay', () => {
-+  const post = (body: string, env: Record<string, string> = {}, fetchImpl?: typeof fetch) =>
-+    createApiApp({ fetch: fetchImpl }).request(
-+      '/api/telemetry/client-error',
-+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body },
-+      env
-     );
-+
-+  it('relays the report verbatim to the edge gateway when SUPREMEAI_EDGE_GATEWAY_URL is set', async () => {
-+    const send = vi.fn(async () => new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } }));
-+    const res = await post(JSON.stringify({ message: 'boom', source: 'chat' }), { SUPREMEAI_EDGE_GATEWAY_URL: 'https://gw.example.workers.dev/' }, send as unknown as typeof fetch);
+-    );
++    const send = vi.fn();
++    const res = await post(JSON.stringify({ message: 'x'.repeat(500), source: 'chat', release: 'v2.5.0', token: 'secret-should-not-be-logged', context: { a: 1, b: 2 } }), {}, send as unknown as typeof fetch);
      expect(res.status).toBe(204);
      expect(res.headers.get('Cache-Control')).toBe('no-store');
--    const logged = JSON.parse(String(warn.mock.calls[0][1])) as Record<string, unknown>;
--    expect(String(logged.message)).toHaveLength(300);
--    expect(logged.release).toBe('v2.5.0');
--    expect(logged.contextKeys).toEqual(['a', 'b']);
--    expect(JSON.stringify(logged)).not.toContain('secret-should-not-be-logged');
--  });
--
++    expect(send).not.toHaveBeenCalled(); // নেটওয়ার্ক ছোঁয় না — লোকাল আচরণ
+     const logged = JSON.parse(String(warn.mock.calls[0][1])) as Record<string, unknown>;
+     expect(String(logged.message)).toHaveLength(300);
+     expect(logged.release).toBe('v2.5.0');
+@@ -182,35 +188,38 @@ describe('POST /api/telemetry/client-error', () => {
+     expect(JSON.stringify(logged)).not.toContain('secret-should-not-be-logged');
+   });
+ 
 -  it('rejects oversized reports with 413', async () => {
 -    const res = await post(JSON.stringify({ message: 'x'.repeat(CLIENT_ERROR_MAX_BODY_BYTES) }));
 -    expect(res.status).toBe(413);
-+    expect(send).toHaveBeenCalledTimes(1);
-+    const [url, init] = send.mock.calls[0] as unknown as [string, RequestInit];
-+    expect(url).toBe('https://gw.example.workers.dev/api/telemetry/client-error');
-+    expect(init.method).toBe('POST');
-+    expect(String(init.headers && (init.headers as Headers).get?.('content-type'))).toContain('application/json');
-+    expect(init.body).toBeTruthy();
-   });
- 
+-  });
+-
 -  it('still answers 204 for malformed JSON so the client never retries', async () => {
--    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
++  it('env unset → legacy local sink still 204s malformed JSON and 413s oversized bodies', async () => {
+     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 -    const res = await post('{not json');
 -    expect(res.status).toBe(204);
--    expect(warn).not.toHaveBeenCalled();
-+  it('falls back to the core API origin while the gateway URL is not configured (progressive cutover)', async () => {
-+    const send = vi.fn(async () => new Response(null, { status: 204 }));
-+    await post('{"message":"x"}', {}, send as unknown as typeof fetch);
-+    const [url] = send.mock.calls[0] as unknown as [string];
-+    expect(url).toBe('https://supremeai-api-ulw0.onrender.com/api/telemetry/client-error');
++    const app = createApiApp();
++    const malformed = await app.request('/api/telemetry/client-error', { method: 'POST', body: '{not json' });
++    expect(malformed.status).toBe(204);
+     expect(warn).not.toHaveBeenCalled();
++    const oversized = await app.request('/api/telemetry/client-error', { method: 'POST', body: 'x'.repeat(9 * 1024) });
++    expect(oversized.status).toBe(413);
    });
  
 -  it('answers other methods with 405 + Allow: POST', async () => {
 -    const res = await createApiApp().request('/api/telemetry/client-error');
 -    expect(res.status).toBe(405);
 -    expect(res.headers.get('Allow')).toBe('POST');
-+  it('passes the gateway verdict through untouched — 413 oversized, 405 other methods', async () => {
++  it('env set → gateway verdict passes through untouched — 413 oversized, 405 other methods', async () => {
 +    const send = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
 +      init?.method === 'POST'
 +        ? new Response(null, { status: 413, headers: { 'Cache-Control': 'no-store' } })
 +        : new Response(null, { status: 405, headers: { Allow: 'POST' } })
 +    );
 +    const app = createApiApp({ fetch: send as unknown as typeof fetch });
-+    const tooBig = await app.request('/api/telemetry/client-error', { method: 'POST', body: 'x'.repeat(9 * 1024) });
++    const env = { SUPREMEAI_EDGE_GATEWAY_URL: 'https://gw.example.workers.dev' };
++    const tooBig = await app.request('/api/telemetry/client-error', { method: 'POST', body: 'x'.repeat(9 * 1024) }, env);
 +    expect(tooBig.status).toBe(413);
-+    const wrongMethod = await app.request('/api/telemetry/client-error');
++    const wrongMethod = await app.request('/api/telemetry/client-error', {}, env);
 +    expect(wrongMethod.status).toBe(405);
 +    expect(wrongMethod.headers.get('Allow')).toBe('POST');
    });
@@ -96,16 +106,34 @@ index d85fc23..affde63 100644
  
  describe('GET /api/auth/captcha-config & GET /api/platform/config', () => {
 -  it('enables Turnstile only when both site and secret keys exist and rejects POST with 405', async () => {
--    const app = createApiApp();
--    const disabled = await app.request('/api/auth/captcha-config', {}, { TURNSTILE_SITE_KEY: 'site' });
--    expect(disabled.status).toBe(200);
++  it('env unset → legacy local captcha semantics (disabled until both keys, POST 405)', async () => {
+     const app = createApiApp();
+     const disabled = await app.request('/api/auth/captcha-config', {}, { TURNSTILE_SITE_KEY: 'site' });
+     expect(disabled.status).toBe(200);
 -    await expect(disabled.json()).resolves.toEqual({
 -      provider: 'turnstile',
 -      enabled: false,
 -      siteKey: '',
 -    });
--
--    const enabled = await app.request(
++    await expect(disabled.json()).resolves.toEqual({ provider: 'turnstile', enabled: false, siteKey: '' });
+ 
+     const enabled = await app.request(
+       '/api/auth/captcha-config',
+@@ -219,16 +228,33 @@ describe('GET /api/auth/captcha-config & GET /api/platform/config', () => {
+     );
+     expect(enabled.status).toBe(200);
+     expect(enabled.headers.get('Cache-Control')).toBe('public, max-age=300');
+-    await expect(enabled.json()).resolves.toEqual({
+-      provider: 'turnstile',
+-      enabled: true,
+-      siteKey: '0xSITE',
+-    });
++    await expect(enabled.json()).resolves.toEqual({ provider: 'turnstile', enabled: true, siteKey: '0xSITE' });
+ 
+     const badMethod = await app.request('/api/auth/captcha-config', { method: 'POST' });
+     expect(badMethod.status).toBe(405);
+   });
+ 
 +  it('W1a: relays captcha-config to the edge gateway and passes its verdict through', async () => {
 +    const send = vi.fn(async () =>
 +      new Response(JSON.stringify({ provider: 'turnstile', enabled: true, siteKey: '0xGW' }), {
@@ -115,30 +143,21 @@ index d85fc23..affde63 100644
 +    );
 +    const app = createApiApp({ fetch: send as unknown as typeof fetch });
 +    const res = await app.request(
-       '/api/auth/captcha-config',
-       {},
--      { TURNSTILE_SITE_KEY: '0xSITE', TURNSTILE_SECRET_KEY: '0xSEC' }
++      '/api/auth/captcha-config',
++      {},
 +      { SUPREMEAI_EDGE_GATEWAY_URL: 'https://gw.example.workers.dev' }
-     );
--    expect(enabled.status).toBe(200);
--    expect(enabled.headers.get('Cache-Control')).toBe('public, max-age=300');
--    await expect(enabled.json()).resolves.toEqual({
--      provider: 'turnstile',
--      enabled: true,
--      siteKey: '0xSITE',
--    });
--
--    const badMethod = await app.request('/api/auth/captcha-config', { method: 'POST' });
--    expect(badMethod.status).toBe(405);
++    );
 +    expect(res.status).toBe(200);
 +    expect(res.headers.get('Cache-Control')).toBe('public, max-age=300');
 +    await expect(res.json()).resolves.toEqual({ provider: 'turnstile', enabled: true, siteKey: '0xGW' });
 +    const [url, init] = send.mock.calls[0] as unknown as [string, RequestInit];
 +    expect(url).toBe('https://gw.example.workers.dev/api/auth/captcha-config');
 +    expect(init.method).toBe('GET');
-   });
- 
++  });
++
    it('serves canonical Edge platform config by default and live Node platform state when injected', async () => {
+     const edgeApp = createApiApp();
+     const edgeRes = await edgeApp.request('/api/platform/config');
 diff --git a/src/api/app.ts b/src/api/app.ts
 index 60841c3..7b31e1f 100644
 --- a/src/api/app.ts
@@ -229,32 +248,36 @@ index 0000000..5552fbb
 +  });
 +}
 diff --git a/src/api/routes/captchaConfig.ts b/src/api/routes/captchaConfig.ts
-index b348981..5b3a88f 100644
+index b348981..89fd872 100644
 --- a/src/api/routes/captchaConfig.ts
 +++ b/src/api/routes/captchaConfig.ts
-@@ -1,33 +1,20 @@
+@@ -1,33 +1,48 @@
  import { Hono } from 'hono';
 -import { readEnv, type ApiEnv } from '../app';
-+import type { ApiDeps, ApiEnv } from '../app';
++import { readEnv, type ApiContext, type ApiDeps, type ApiEnv } from '../app';
 +import { relayToEdgeGateway } from '../edgeGatewayRelay';
  
  /**
 - * GET /api/auth/captcha-config — public Turnstile site key for the sign-in form.
-+ * GET /api/auth/captcha-config — W1a cut (mirror-decommission, Issue #996 P1.1)।
++ * GET /api/auth/captcha-config — W1a thin-proxy phase (mirror-decommission, Issue #996 P1.1)।
   *
 - * বাংলা মন্তব্য: unified Hono রুট হিসেবে Edge ও Node উভয় রানটাইমে একই উত্তর দেয়।
 - * সিক্রেট কী কনফিগার না থাকলে উভয় রানটাইমেই enabled:false ফেরানো হয়।
-+ * আগে এখানে Turnstile env-পড়ার লজিকের একটি কপি বাস করত (প্রাইভেট এজ
-+ * গেটওয়ের হুবহু প্রতিলিপি — cross-repo clone watch-এ রেজিস্টার্ড pair)।
-+ * কপিটি মোছা হয়েছে; রুট এখন edge-gateway-relay-তে সোপা দেয় — লজিকের
-+ * একমাত্র কপি প্রাইভেট গেটওয়েতে (`supremeai-core-edge`)।
-+ * যাচাই: গেটওয়ের নিজস্ব স্যুট — infrastructure/edge-gateway (app.test.ts)।
++ * লজিকের SSOT এখন প্রাইভেট এজ গেটওয়ে (`supremeai-core-edge` worker)।
++ * Progressive cutover চুক্তি:
++ *   - `SUPREMEAI_EDGE_GATEWAY_URL` **সেট** থাকলে → সব মেথড গেটওয়েতে relay (SSOT পথ;
++ *     405-সহ রায় গেটওয়েরই);
++ *   - **না থাকলে** → কাটের আগে যা ছিল ঠিক তা-ই (GET/HEAD → লোকাল হ্যান্ডলার,
++ *     বাকি মেথড → লোকাল 405)। core-origin fallback ইচ্ছাকৃত নয় — সেখানে এই
++ *     রুটের উত্তর স্টাব, আর Node runtime নিজেই এই ফাইল চালায় (self-loop হতো)।
++ * Hard cut (fallback ডিলিট) হবে owner-এর env-কনফার্মেশনের পরে আলাদা patch-এ।
   */
 -export function createCaptchaConfigRoutes(): Hono<ApiEnv> {
 +export function createCaptchaConfigRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
    const routes = new Hono<ApiEnv>();
++  const gatewayConfigured = (c: ApiContext) => Boolean((c.env?.SUPREMEAI_EDGE_GATEWAY_URL || '').trim());
  
--  routes.get('/api/auth/captcha-config', (c) => {
+   routes.get('/api/auth/captcha-config', (c) => {
 -    const siteKey = readEnv(c, 'TURNSTILE_SITE_KEY') ?? '';
 -    const secretConfigured = Boolean(readEnv(c, 'TURNSTILE_SECRET_KEY'));
 -    const enabled = Boolean(siteKey) && secretConfigured;
@@ -267,83 +290,99 @@ index b348981..5b3a88f 100644
 -      200,
 -      { 'Cache-Control': 'public, max-age=300' }
 -    );
--  });
--
++    if (gatewayConfigured(c)) return relayToEdgeGateway(c, deps);
++    return legacyCaptchaConfig(c);
+   });
+ 
 -  routes.all('/api/auth/captcha-config', (c) =>
 -    c.json({ error: 'Method not allowed' }, 405, { Allow: 'GET, HEAD' })
 -  );
-+  routes.all('/api/auth/captcha-config', (c) => relayToEdgeGateway(c, deps));
++  routes.all('/api/auth/captcha-config', (c) => {
++    if (gatewayConfigured(c)) return relayToEdgeGateway(c, deps);
++    return c.json({ error: 'Method not allowed' }, 405, { Allow: 'GET, HEAD' });
++  });
  
    return routes;
  }
++
++/** কাটের-আগের লোকাল আচরণ — hard cut না হওয়া পর্যন্ত fallback। */
++function legacyCaptchaConfig(c: ApiContext) {
++  const siteKey = readEnv(c, 'TURNSTILE_SITE_KEY') ?? '';
++  const secretConfigured = Boolean(readEnv(c, 'TURNSTILE_SECRET_KEY'));
++  const enabled = Boolean(siteKey) && secretConfigured;
++  return c.json(
++    {
++      provider: 'turnstile',
++      enabled,
++      siteKey: enabled ? siteKey : '',
++    },
++    200,
++    { 'Cache-Control': 'public, max-age=300' }
++  );
++}
 diff --git a/src/api/routes/telemetry.ts b/src/api/routes/telemetry.ts
-index 298ef49..d7dea79 100644
+index 298ef49..f8a56e1 100644
 --- a/src/api/routes/telemetry.ts
 +++ b/src/api/routes/telemetry.ts
-@@ -1,70 +1,21 @@
+@@ -1,19 +1,23 @@
 +import { Hono } from 'hono';
-+import type { ApiDeps, ApiEnv } from '../app';
++import type { ApiContext, ApiDeps, ApiEnv } from '../app';
 +import { relayToEdgeGateway } from '../edgeGatewayRelay';
 +
  /**
 - * Client error sink — `POST /api/telemetry/client-error`
-+ * Client error sink — `POST /api/telemetry/client-error` — W1a cut
++ * Client error sink — `POST /api/telemetry/client-error` — W1a thin-proxy phase
 + * (mirror-decommission, Issue #996 P1.1)।
   *
 - * ব্রাউজার রিপোর্টার (`src/services/telemetry.ts`) fire-and-forget পাঠায়,
 - * কখনো retry করে না — তাই হ্যান্ডলার শুধু acknowledge করে (204)।
 - * শব্দদূষণ/PII ঠেকাতে: বডি ৮ KB-তে সীমিত (বেশি হলে 413), শুধু নথিভুক্ত
 - * ফিল্ডগুলো ছোট করে লগে যায়, auth টোকেন কখনো পেলোডের অংশ না।
-- *
++ * ব্রাউজার রিপোর্টার fire-and-forget পাঠায়, কখনো retry করে না — হ্যান্ডলার
++ * acknowledge করে (204)। শব্দদূষণ/PII ঠেকাতে: বডি ৮ KB-তে সীমিত (বেশি হলে
++ * 413), শুধু নথিভুক্ত ফিল্ড ছোট করে লগে যায়, auth টোকেন কখনো পেলোডের অংশ না।
+  *
 - * আগে Express আর Cloudflare-এ দুটো আলাদা কপি ছিল; Express কপিতে ৮ KB
 - * সীমা আর 405 ছিল না। এখন একটাই কপি — Cloudflare-এর কড়া আচরণটা রাখা হয়েছে।
-+ * আগে এখানে ৮ KB লিমিট + scrubbing লজিকের একটি কপি ছিল — প্রাইভেট এজ
-+ * গেটওয়ের হুবহু প্রতিলিপি (cross-repo clone watch-এ রেজিস্টার্ড pair)।
-+ * কপিটি মোছা হয়েছে; সিঙ্কের একমাত্র কপি এখন গেটওয়েতে। ব্রাউজার রিপোর্টার
-+ * fire-and-forget পাঠায়, কখনো retry করে না — গেটওয়ে 204/413/405 যা দেয়
-+ * তাই অবিকৃত ব্রাউজারে পৌঁছায় (relay পাস-থ্রু)।
++ * Progressive cutover চুক্তি: `SUPREMEAI_EDGE_GATEWAY_URL` **সেট** থাকলে সব মেথড
++ * গেটওয়েতে relay (SSOT; 413/405-সহ রায় গেটওয়েরই); **না থাকলে** কাটের আগে যা
++ * ছিল তা-ই (POST → লোকাল হ্যান্ডলার, বাকি মেথড → লোকাল 405)। core-origin
++ * fallback ইচ্ছাকৃত নয় — সেখানে এই রুট স্টাব, আর Node runtime নিজেই এই ফাইল
++ * চালায় (self-loop হতো)। Hard cut owner-env-কনফার্মের পরে আলাদা patch-এ।
   */
--
+ 
 -import { Hono } from 'hono';
 -import type { ApiEnv } from '../app';
 -
 -export const CLIENT_ERROR_MAX_BODY_BYTES = 8 * 1024;
--const CLIENT_ERROR_PATH = '/api/telemetry/client-error';
--
--interface ClientErrorPayload {
--  message?: unknown;
--  source?: unknown;
--  release?: unknown;
--  route?: unknown;
--  at?: unknown;
--  context?: unknown;
--}
--
--export function summarizeClientError(payload: ClientErrorPayload) {
--  return {
--    message: String(payload.message ?? 'unknown').slice(0, 300),
--    source: String(payload.source ?? 'app').slice(0, 40),
--    release: payload.release ? String(payload.release).slice(0, 40) : undefined,
--    route: payload.route ? String(payload.route).slice(0, 120) : undefined,
--    at: payload.at ? String(payload.at).slice(0, 40) : new Date().toISOString(),
--    contextKeys:
--      payload.context && typeof payload.context === 'object'
--        ? Object.keys(payload.context as Record<string, unknown>).slice(0, 10)
--        : [],
--  };
--}
--
--export function createTelemetryRoutes(): Hono<ApiEnv> {
-+export function createTelemetryRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
-   const routes = new Hono<ApiEnv>();
++const CLIENT_ERROR_MAX_BODY_BYTES = 8 * 1024;
+ const CLIENT_ERROR_PATH = '/api/telemetry/client-error';
  
+ interface ClientErrorPayload {
+@@ -25,7 +29,7 @@ interface ClientErrorPayload {
+   context?: unknown;
+ }
+ 
+-export function summarizeClientError(payload: ClientErrorPayload) {
++function summarizeClientError(payload: ClientErrorPayload) {
+   return {
+     message: String(payload.message ?? 'unknown').slice(0, 300),
+     source: String(payload.source ?? 'app').slice(0, 40),
+@@ -39,32 +43,44 @@ export function summarizeClientError(payload: ClientErrorPayload) {
+   };
+ }
+ 
+-export function createTelemetryRoutes(): Hono<ApiEnv> {
+-  const routes = new Hono<ApiEnv>();
+-
 -  routes.post(CLIENT_ERROR_PATH, async (c) => {
 -    const noStore = { 'Cache-Control': 'no-store' };
 -    const raw = await c.req.text().catch(() => '');
 -    if (new TextEncoder().encode(raw).byteLength > CLIENT_ERROR_MAX_BODY_BYTES) {
 -      return c.body(null, 413, noStore);
 -    }
--
++export { CLIENT_ERROR_MAX_BODY_BYTES, summarizeClientError };
+ 
 -    let parsed: unknown;
 -    try {
 -      parsed = raw ? JSON.parse(raw) : {};
@@ -353,14 +392,45 @@ index 298ef49..d7dea79 100644
 -    }
 -    const payload: ClientErrorPayload =
 -      parsed && typeof parsed === 'object' ? (parsed as ClientErrorPayload) : {};
--
++export function createTelemetryRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
++  const routes = new Hono<ApiEnv>();
++  const gatewayConfigured = (c: ApiContext) => Boolean((c.env?.SUPREMEAI_EDGE_GATEWAY_URL || '').trim());
+ 
 -    console.warn('[client-error]', JSON.stringify(summarizeClientError(payload)));
 -    return c.body(null, 204, noStore);
--  });
--
--  // বাংলা মন্তব্য: অন্য মেথডে 404 না দিয়ে স্পষ্ট 405 (OPTIONS adapter-এ আগেই ধরা হয়)
++  routes.post(CLIENT_ERROR_PATH, (c) => {
++    if (gatewayConfigured(c)) return relayToEdgeGateway(c, deps);
++    return legacyClientError(c);
+   });
+ 
+   // বাংলা মন্তব্য: অন্য মেথডে 404 না দিয়ে স্পষ্ট 405 (OPTIONS adapter-এ আগেই ধরা হয়)
 -  routes.all(CLIENT_ERROR_PATH, (c) => c.body(null, 405, { Allow: 'POST' }));
-+  routes.all('/api/telemetry/client-error', (c) => relayToEdgeGateway(c, deps));
++  routes.all(CLIENT_ERROR_PATH, (c) => {
++    if (gatewayConfigured(c)) return relayToEdgeGateway(c, deps);
++    return c.body(null, 405, { Allow: 'POST' });
++  });
  
    return routes;
  }
++
++/** কাটের-আগের লোকাল আচরণ — hard cut না হওয়া পর্যন্ত fallback। */
++async function legacyClientError(c: ApiContext) {
++  const noStore = { 'Cache-Control': 'no-store' };
++  const raw = await c.req.text().catch(() => '');
++  if (new TextEncoder().encode(raw).byteLength > CLIENT_ERROR_MAX_BODY_BYTES) {
++    return c.body(null, 413, noStore);
++  }
++
++  let parsed: unknown;
++  try {
++    parsed = raw ? JSON.parse(raw) : {};
++  } catch {
++    // বাংলা মন্তব্য: ভাঙা রিপোর্ট — তবু 204, ক্লায়েন্ট যেন কখনো retry না করে
++    return c.body(null, 204, noStore);
++  }
++  const payload: ClientErrorPayload =
++    parsed && typeof parsed === 'object' ? (parsed as ClientErrorPayload) : {};
++
++  console.warn('[client-error]', JSON.stringify(summarizeClientError(payload)));
++  return c.body(null, 204, noStore);
++}

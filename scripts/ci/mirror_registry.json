@@ -86,7 +86,7 @@
       ],
       "expected_pair_count": 65,
       "owner_gate": true,
-      "note": "W1a cut (captchaConfig+telemetry) packaged — .patches/public/w1a-shim-route-gateway-relay.patch (18.3KB, 5 files): public logic-copies replaced by edgeGatewayRelay; pair-death proven (76→74, 0 new pairs, apply-check PASS). W1b = feedback (public has Node deps-hooks — gateway-first enhancement needed) + mcpMemory + mcpModelRegistry (1117L/448L — own patches). Deploy note: SUPREMEAI_EDGE_GATEWAY_URL env on Pages+Render switches relay target from core-origin fallback to the SSOT gateway."
+      "note": "W1a thin-proxy phase packaged — .patches/public/w1a-shim-route-gateway-relay.patch (436-line diff, 5 files): public captcha-config+telemetry relay to the SSOT gateway ONLY when SUPREMEAI_EDGE_GATEWAY_URL is set; unset → legacy local handler (fail-closed; core-origin fallback rejected — stub upstream + Node self-loop). First patch attempt (core-origin fallback) was caught RED by public CI #232 (3 suite failures) — root-caused, redesigned, full public suite 1144/1144 green. Pairs deliberately NOT dead in this phase (76→76, 0 created); pair-death + baseline re-gen = separate hard-cut patch after owner env-confirmation. W1b = feedback (gateway needs Node deps-hooks first) + mcpMemory + mcpModelRegistry — own patches."
     },
     {
       "wave": "W2",
