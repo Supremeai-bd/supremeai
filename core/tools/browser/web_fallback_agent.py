@@ -78,9 +78,23 @@ class WebFallbackAgent:
 
             result_content = ""
             if action == "click" and "selector" in task:
+                # বাংলা মন্তব্য: click-এর পরে বাস্তব effect যাচাই — URL বদলায় কি না;
+                # না বদলালে সৎ [CLICKED_NO_EFFECT] — ভান করা "Element clicked." নিষিদ্ধ।
+                pre_url = page.url
                 await page.click(task["selector"])
-                await page.wait_for_load_state("domcontentloaded", timeout=5000)
-                result_content = "Element clicked."
+                try:
+                    await page.wait_for_load_state("domcontentloaded", timeout=5000)
+                except Exception:
+                    pass
+                post_url = page.url
+                if str(post_url) != str(pre_url):
+                    result_content = f"Element clicked. Navigated to: {post_url}"
+                else:
+                    result_content = (
+                        f"[CLICKED_NO_EFFECT] Selector '{task['selector']}' was clicked on {pre_url}, "
+                        "but no navigation followed — the click may have landed on a "
+                        "non-interactive or JS-blocked element. Do NOT claim success."
+                    )
             elif action == "fill" and "selector" in task:
                 await page.fill(task["selector"], task.get("value", ""))
                 result_content = "Input field populated."

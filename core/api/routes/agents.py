@@ -30,7 +30,9 @@ router = APIRouter(
 
 class ResearchRequest(BaseModel):
     query: str
-    source: str = "arxiv"
+    # বাংলা মন্তব্য: default "auto" — news/temporal কোয়েরি ওয়েব-সার্চ SSOT-এ যায়,
+    # research-kind কোয়েরি arXiv-এ; নিউজ-প্রশ্নের উত্তরে অপ্রাসঙ্গিক arXiv পেপার নিষিদ্ধ।
+    source: str = "auto"
     max_results: int = 5
 
 
