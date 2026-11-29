@@ -186,6 +186,7 @@ export default {
         origin: ORIGIN,
         api: API_ORIGIN,
         mcp: MCP_ORIGIN,
+        edgeGatewayBound: Boolean(env && env.EDGE_GATEWAY),
         commit: env?.CF_COMMIT_SHA || env?.GITHUB_SHA || "unknown",
         version: env?.APP_VERSION || "1.0.0",
         keepwarm: {
@@ -314,6 +315,74 @@ export default {
           status: 502,
           headers: { "Content-Type": "application/json", ...corsHeaders }
         });
+      }
+    }
+
+    // 2c. Studio & Core Edge API Routing (/api/*) — bypasses Section 3 caches.default
+    // (preventing cross-user private JSON caching), 8s HTML timeout, and 404 SPA fallback.
+    const isStudioApiPath = url.pathname === "/api" || url.pathname.startsWith("/api/");
+    if (isStudioApiPath) {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: corsHeaders });
+      }
+
+      const wantsStream =
+        (request.headers.get("Accept") || "").includes("text/event-stream") ||
+        url.pathname.includes("/stream") ||
+        url.pathname.includes("/deep") ||
+        url.pathname.startsWith("/api/agent/");
+      const isBodyless = request.method === "GET" || request.method === "HEAD";
+      const bufferedBody = !isBodyless && request.body ? await request.arrayBuffer() : undefined;
+
+      // Primary: 0ms Cloudflare Worker Service Binding to supremeai-core-edge
+      if (env?.EDGE_GATEWAY && typeof env.EDGE_GATEWAY.fetch === "function") {
+        try {
+          const edgeReq = new Request(url.toString(), {
+            method: request.method,
+            headers: new Headers(request.headers),
+            body: isBodyless ? undefined : bufferedBody,
+            redirect: "manual",
+            signal: request.signal,
+          });
+          const edgeResp = await env.EDGE_GATEWAY.fetch(edgeReq);
+          const isUnmatchedEdgeRoute =
+            edgeResp.status === 404 && edgeResp.headers.get("X-Edge-Gateway-Unmatched") === "1";
+          if (!isUnmatchedEdgeRoute) {
+            return buildProxyResponse(edgeResp, corsHeaders);
+          }
+        } catch (err) {
+          console.debug("EDGE_GATEWAY service binding fallback to Studio Pages origin:", err);
+        }
+      }
+
+      // Fallback: Studio Pages Functions origin (/api/*) without RAM cache or SPA HTML rewrite
+      const pagesApiUrl = new URL(url.pathname + url.search, ORIGIN);
+      const apiHeaders = new Headers(request.headers);
+      apiHeaders.set("Host", pagesApiUrl.host);
+      apiHeaders.set("X-Forwarded-Host", url.host);
+      apiHeaders.set("X-Forwarded-Proto", "https");
+
+      const apiCtrl = new AbortController();
+      const apiTimer = wantsStream ? null : setTimeout(() => apiCtrl.abort(), 30000);
+      try {
+        const pagesResp = await fetch(pagesApiUrl.toString(), {
+          method: request.method,
+          headers: apiHeaders,
+          body: isBodyless ? undefined : bufferedBody,
+          redirect: "manual",
+          signal: wantsStream ? request.signal : apiCtrl.signal,
+        });
+        if (apiTimer) clearTimeout(apiTimer);
+        return buildProxyResponse(pagesResp, corsHeaders);
+      } catch (err) {
+        if (apiTimer) clearTimeout(apiTimer);
+        return new Response(
+          JSON.stringify({ error: err.message, status: "studio_api_proxy_error" }),
+          {
+            status: 502,
+            headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...corsHeaders },
+          }
+        );
       }
     }
 
