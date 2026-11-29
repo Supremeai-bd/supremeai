@@ -1,0 +1,14 @@
+{
+  "schema": "cross-repo-clone-allowlist/1",
+  "updated": "2026-11-29",
+  "authority": "Issue #990 Phase 2 — intentional cross-repo mirrors কেবল expiry-সহ, reason-সহ অনুমোদিত (Rule 12/13)",
+  "allowlist": [
+    {
+      "glob": "supremeai-public:packages/contracts/**",
+      "reason": "Contract mirrors (models/roles/sync-protocol/themes/inbox-adapter) intentionally shared with the public app; source of truth tracked in the public repo and consumed by the private side via the patch lane",
+      "source_of_truth": "supremeai-public",
+      "sync_via": "patch-lane",
+      "expiry": "2027-05-31"
+    }
+  ]
+}
