@@ -7,7 +7,7 @@
     "scripts/ci/ai_pr_evaluator.py",
     "scripts/ci/ai_semantic_pr_verifier.py"
   ],
-  "generated_at": "2026-11-29T23:15:17.473138+00:00",
+  "generated_at": "2026-11-29T23:24:41.212128+00:00",
   "pending_by_top_dir": {
     "browser": 1,
     "core": 36,

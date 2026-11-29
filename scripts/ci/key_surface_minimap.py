@@ -23,13 +23,15 @@ import re
 import sys
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+_HERE = Path(__file__).resolve().parent
+REPO_ROOT = _HERE.parents[1]
+sys.path.insert(0, str(_HERE))
 
-from provider_key_inventory import build_inventory  # noqa: E402
+# বাংলা: K1.1 classifier পুনর্ব্যবহার — একই শ্রেণিবিন্যাস, কোনো দ্বিতীয় বাস্তবায়ন নয়।
+from provider_key_inventory import build_inventory as _scan_repo  # noqa: E402
 
-BASELINE_PATH = Path(__file__).resolve().parent / "provider_key_inventory.json"
-MINIMAP_PATH = Path(__file__).resolve().parent / "key_surface_minimap.json"
+_BASELINE = _HERE / "provider_key_inventory.json"
+_ARTIFACT = _HERE / "key_surface_minimap.json"
 
 UNIFIED_CONSUMERS = (
     ("gateway webhook ingest", "infrastructure/edge-gateway/src/lib/webhookIngest.ts"),
@@ -43,10 +45,10 @@ UNIFIED_CONSUMERS = (
 _UNIFIED_RE = re.compile(r"SUPREMEAI_API_KEY")
 
 
-def build_minimap(root: Path, baseline_path: Path = BASELINE_PATH) -> dict:
+def build_minimap(root: Path, baseline_path: Path = _BASELINE) -> dict:
     """K1.1 baseline + লাইভ scan + unified consumer স্ক্যান → কমপ্যাক্ট মিনিম্যাপ।"""
     baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
-    live = build_inventory(root)
+    live = _scan_repo(root)
 
     pending_by_dir: dict[str, int] = {}
     for p in live["pending_migration_paths"]:
@@ -188,8 +190,8 @@ def main(argv: list[str] | None = None) -> int:
 
     mm = build_minimap(Path(args.root).resolve())
     if args.save:
-        MINIMAP_PATH.write_text(json.dumps(mm, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        print(f"saved {MINIMAP_PATH}")
+        _ARTIFACT.write_text(json.dumps(mm, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        print(f"saved {_ARTIFACT}")
     if args.render:
         print(render_markdown(mm), end="")
     else:

@@ -21,18 +21,32 @@ from key_surface_minimap import build_minimap, render_markdown  # noqa: E402
 
 
 def _fixture_root(tmp_path: Path) -> Path:
+    """pytest fixture-root — স্ক্রিপ্টের self-test fixture থেকে ইচ্ছাকৃত ভিন্ন
+    লে-আউট (nested svc dir, ভিন্ন ফাইল-নাম/ক্রম): একই চুক্তি, ভিন্ন আকৃতি —
+    duplicate-regression guard-এর জন্য কখনো clone নয়।"""
     root = tmp_path
     (root / "scripts" / "ci").mkdir(parents=True, exist_ok=True)
-    pkey = "_".join(("OPENAI", "API", "KEY"))
+    pkey = "_".join(("GROQ", "API", "KEY"))
     (root / "scripts" / "ci" / "provider_key_inventory.json").write_text(
         json.dumps({"totals": {"files_with_provider_keys": 2, "pending_migration": 1,
                                "roles": {"send": 1, "config": 1}}}),
         encoding="utf-8",
     )
-    (root / "core").mkdir(exist_ok=True)
-    (root / "core" / "gw.py").write_text(f"KEY = os.environ[{pkey!r}]\nsend(key)\n", encoding="utf-8")
-    (root / "core" / "conf.py").write_text(f"MAP = {{'openai': {pkey!r}}}\n", encoding="utf-8")
-    (root / "core" / "unified.py").write_text("token = os.environ['SUPREMEAI_API_KEY']\n", encoding="utf-8")
+    svc = root / "core" / "svc"
+    svc.mkdir(parents=True, exist_ok=True)
+    (svc / "sender.py").write_text(
+        "import os\n"
+        f"KEY = os.environ[{pkey!r}]\n"
+        "def send(key):\n    return key\n",
+        encoding="utf-8",
+    )
+    (root / "core" / "naming.py").write_text(
+        f"NAMES = {{'groq': {pkey!r}}}\n", encoding="utf-8"
+    )
+    (root / "core" / "unified_consumer.py").write_text(
+        "token = os.environ['SUPREMEAI_API_KEY']\nroute = (token, 'url')\n",
+        encoding="utf-8",
+    )
     return root
 
 
@@ -41,9 +55,9 @@ def test_minimap_schema_and_counts(tmp_path: Path):
     mm = build_minimap(root, root / "scripts" / "ci" / "provider_key_inventory.json")
     assert mm["schema"] == "key-surface-minimap/1"
     assert mm["totals"]["files_with_provider_keys"] == 2
-    assert mm["pending_by_top_dir"].get("core") == 1
+    assert mm["pending_by_top_dir"].get("core") == 1  # nested svc/ counts under top-dir
     assert mm["trend"]["baseline_pending"] == 1 and mm["trend"]["live_pending"] == 1
-    assert "core/unified.py" in mm["unified_key_consumers"]["files_referencing"]
+    assert "core/unified_consumer.py" in mm["unified_key_consumers"]["files_referencing"]
 
 
 def test_ci_lanes_exclude_self(tmp_path: Path):

@@ -22,48 +22,52 @@ sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
 from provider_key_growth_guard import check_growth  # noqa: E402
 
 
-def _base() -> dict:
+def _ledger() -> dict:
+    """pytest-fixture ledger — self-test-এর base থেকে ইচ্ছাকৃত ভিন্ন গঠন
+    (৩ ফাইল, read+config মিশ্রিত, ভিন্ন পাথ): same contract, different shape —
+    duplicate-regression guard কখনো fixture-জুটিকে clone দেখবে না।"""
     return {
-        "totals": {"files_with_provider_keys": 2, "pending_migration": 1, "roles": {"send": 2}},
+        "totals": {"files_with_provider_keys": 3, "pending_migration": 2, "roles": {"send": 1, "read": 1, "config": 1}},
         "files": [
-            {"path": "svc/a.py", "role": "send", "providers": ["openai"], "chokepoint": False},
-            {"path": "core/llm/llm_gateway/r.py", "role": "send", "providers": ["openai"], "chokepoint": True},
+            {"path": "ops/writer.py", "role": "send", "providers": ["groq"], "chokepoint": False},
+            {"path": "ops/reader.py", "role": "read", "providers": ["gemini"], "chokepoint": False},
+            {"path": "infrastructure/edge-gateway/src/lib/providerVault.ts", "role": "send", "providers": ["groq"], "chokepoint": True},
         ],
-        "pending_migration_paths": ["svc/a.py"],
+        "pending_migration_paths": ["ops/writer.py", "ops/reader.py"],
     }
 
 
 def test_unchanged_and_shrink_pass():
-    ok, fails = check_growth(_base(), json.loads(json.dumps(_base())))
+    ok, fails = check_growth(_ledger(), json.loads(json.dumps(_ledger())))
     assert ok, fails
-    shrunk = _base()
+    shrunk = _ledger()
     shrunk["files"] = [f for f in shrunk["files"] if f["chokepoint"]]
     shrunk["totals"] = {"files_with_provider_keys": 1, "pending_migration": 0, "roles": {"send": 1}}
     shrunk["pending_migration_paths"] = []
-    ok, fails = check_growth(_base(), shrunk)
+    ok, fails = check_growth(_ledger(), shrunk)
     assert ok, f"shrink must pass: {fails}"
 
 
 def test_four_fail_closed_rules():
-    grown = _base()
-    grown["files"].append({"path": "new/b.py", "role": "send", "providers": [], "chokepoint": False})
-    ok, fails = check_growth(_base(), grown)
+    grown = _ledger()
+    grown["files"].append({"path": "extra/new.py", "role": "send", "providers": [], "chokepoint": False})
+    ok, fails = check_growth(_ledger(), grown)
     assert not ok and any("NEW key call-site" in f for f in fails)
 
-    grown = _base()
-    grown["totals"]["pending_migration"] = 2
-    ok, fails = check_growth(_base(), grown)
+    grown = _ledger()
+    grown["totals"]["pending_migration"] = 3
+    ok, fails = check_growth(_ledger(), grown)
     assert not ok and any("pending_migration grew" in f for f in fails)
 
-    grown = _base()
+    grown = _ledger()
     grown["files"] = [f for f in grown["files"] if not f["chokepoint"]]
-    grown["files"].append({"path": "other/c.py", "role": "send", "providers": [], "chokepoint": True})
-    ok, fails = check_growth(_base(), grown)
+    grown["files"].append({"path": "elsewhere/d.py", "role": "send", "providers": [], "chokepoint": True})
+    ok, fails = check_growth(_ledger(), grown)
     assert not ok and any("chokepoint set drifted" in f for f in fails)
 
-    grown = _base()
-    grown["totals"]["files_with_provider_keys"] = 3
-    ok, fails = check_growth(_base(), grown)
+    grown = _ledger()
+    grown["totals"]["files_with_provider_keys"] = 4
+    ok, fails = check_growth(_ledger(), grown)
     assert not ok and any("grew" in f for f in fails)
 
 
