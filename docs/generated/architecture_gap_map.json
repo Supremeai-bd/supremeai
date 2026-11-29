@@ -152,6 +152,7 @@
       "core.services.honesty.",
       "core.services.ide_trio.",
       "core.services.inbox.",
+      "core.services.knowledge.",
       "core.services.scraper.",
       "core.services.storage.",
       "core.services.worker.",
@@ -415,12 +416,12 @@
     ]
   },
   "graph": {
-    "modules": 2205,
-    "edges": 5158,
+    "modules": 2208,
+    "edges": 5164,
     "edge_kinds": {
       "dispatch": 230,
       "dynamic": 4,
-      "import": 4204,
+      "import": 4210,
       "string": 720
     }
   },
@@ -452,9 +453,9 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1712,
+    "reachable": 1715,
     "unreachable": 493,
-    "reachable_pct": 77.6
+    "reachable_pct": 77.7
   },
   "gaps": {
     "dangling_references": [],
@@ -920,6 +921,7 @@
     "core.services.ide_trio.kilo_reviewer",
     "core.services.inbox",
     "core.services.internet_monitor_service",
+    "core.services.knowledge",
     "core.services.minio_client",
     "core.services.project_context_service",
     "core.services.sandbox_service",
@@ -948,6 +950,7 @@
     "core.task_queue",
     "core.telemetry",
     "core.testing.hitl_fake_store",
+    "core.testing.research_pipeline_capture",
     "core.tools._bootstrap",
     "core.tools.agent_heartbeat.heartbeat",
     "core.tools.ai_agents",
