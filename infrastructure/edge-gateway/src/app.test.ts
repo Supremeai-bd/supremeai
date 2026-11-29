@@ -212,4 +212,115 @@ describe('SupremeAI Private Edge Gateway — Batch 1 (Foundation + Auth/Passkey)
     await Promise.all(waited);
     expect(stampedCalls).toHaveLength(1);
   });
+
+  it('handles Remote MCP Memory JSON-RPC initialize and rejects unauthenticated calls cleanly', async () => {
+    const app = createEdgeGatewayApp();
+    const unauthRes = await app.request('https://edge.supremeai.bd/api/mcp/memory', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize' }),
+    });
+    expect([401, 503]).toContain(unauthRes.status);
+  });
+
+  it('guards /api/user/mcp-sync and /api/user/memories against unauthenticated callers', async () => {
+    const app = createEdgeGatewayApp();
+    const syncStatus = await app.request('https://edge.supremeai.bd/api/user/mcp-sync');
+    expect(syncStatus.status).toBe(401);
+
+    const memoriesRes = await app.request('https://edge.supremeai.bd/api/user/memories');
+    expect(memoriesRes.status).toBe(401);
+  });
+
+  it('supports authenticated Cross-AI user memory listing via Supabase service role', async () => {
+    const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/api/v1/auth/me')) {
+        return new Response(
+          JSON.stringify({
+            email: 'dev@supremeai.bd',
+            user_id: '22222222-3333-4444-8555-666666666666',
+            is_guest: false,
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/rest/v1/memories')) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: '33333333-4444-4555-8666-777777777777',
+              content: 'User prefers Bengali architecture summaries',
+              kind: 'preference',
+              source_type: 'chatgpt',
+              source_ref: null,
+              created_by: 'user',
+              status: 'confirmed',
+              created_at: '2026-11-29T00:00:00Z',
+            },
+          ]),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    const app = createEdgeGatewayApp({ fetch: mockFetch as unknown as typeof fetch });
+    const res = await app.request(
+      'https://edge.supremeai.bd/api/user/memories',
+      { headers: { Authorization: 'Bearer valid-user-tok' } },
+      {
+        SUPABASE_URL: 'https://mock-proj.supabase.co',
+        SUPABASE_SERVICE_ROLE_KEY: 'mock-srv-role',
+      }
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { memories: Array<{ content: string }> };
+    expect(body.memories).toHaveLength(1);
+    expect(body.memories[0].content).toContain('Bengali');
+  });
+
+  it('enforces admin auth, SSRF private-IP rejection, and audit logging on /api/admin/mcp-models', async () => {
+    const auditWrites: string[] = [];
+    const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/rest/v1/audit_logs')) {
+        auditWrites.push(url);
+        return new Response(null, { status: 201 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    const app = createEdgeGatewayApp({ fetch: mockFetch as unknown as typeof fetch });
+    const env = {
+      ADMIN_KEY: 'unit-test-admin-passkey-32-chars!!',
+      SUPABASE_URL: 'https://mock-proj.supabase.co',
+      SUPABASE_SERVICE_ROLE_KEY: 'mock-srv-role',
+    };
+
+    const unauth = await app.request('https://edge.supremeai.bd/api/admin/mcp-models', {}, env);
+    expect(unauth.status).toBe(401);
+
+    const ssrfBlocked = await app.request(
+      'https://edge.supremeai.bd/api/admin/mcp-models',
+      {
+        method: 'POST',
+        headers: {
+          'X-Admin-Token': env.ADMIN_KEY,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          modelKey: 'internal-probe',
+          displayName: 'Internal Probe',
+          provider: 'openai',
+          authUrl: 'https://127.0.0.1/oauth',
+          role: 'coder',
+          authMethod: 'oauth_session',
+        }),
+      },
+      env
+    );
+    expect(ssrfBlocked.status).toBe(400);
+    expect(auditWrites.length).toBeGreaterThanOrEqual(1);
+  });
 });

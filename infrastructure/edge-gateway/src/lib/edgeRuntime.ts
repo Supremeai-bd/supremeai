@@ -1,3 +1,13 @@
+import { isPrivateOrReservedIpLiteral } from "./ipClassifier";
+export { isPrivateOrReservedIpLiteral };
+
+export interface PagesContext {
+  request: Request;
+  env?: Record<string, string | undefined>;
+  params?: Record<string, string | string[] | undefined>;
+  waitUntil?: (promise: Promise<unknown>) => void;
+}
+
 /**
  * বাংলা মন্তব্য: প্রাইভেট এজ গেটওয়ের কোর নিরাপত্তা, সেশন যাচাই, CORS, Turnstile এবং লগইন সেশন স্ট্যাম্পিং হেল্পার।
  * পাবলিক রিপোতে কোনো সার্ভিস-রোল কী বা সিক্রেট না রেখে সম্পূর্ণ এজ নিরাপত্তা প্রাইভেট রিপোতে সংরক্ষণ করে।
@@ -436,4 +446,78 @@ export async function stampLoginSession(
   } catch {
     return false;
   }
+}
+
+
+export function jsonEdgeResponse(
+  data: unknown,
+  status: number,
+  request: Request,
+  extraHeaders?: Record<string, string>,
+  env?: Record<string, string | undefined>
+): Response {
+  const incomingUrl = new URL(request.url);
+  const requestOrigin = request.headers.get("Origin");
+  const headers = new Headers({ "Content-Type": "application/json; charset=utf-8" });
+  if (extraHeaders) {
+    for (const [k, v] of Object.entries(extraHeaders)) headers.set(k, v);
+  }
+  applyCorsHeaders(headers, requestOrigin, incomingUrl.origin, env);
+  applySecurityHeaders(headers);
+  return new Response(JSON.stringify(data), { status, headers });
+}
+
+export interface AdminAuthorization {
+  hasToken: boolean;
+  isAdmin: boolean;
+  actor?: string;
+}
+
+/**
+ * বাংলা মন্তব্য: সব এজ অ্যাডমিন রাউটের একীভূত অ্যাডমিন যাচাই (timing-safe অ্যাডমিন কী/পাসকি অথবা যাচাইকৃত অ্যাডমিন সেশন)।
+ */
+export async function authorizeAdminRequest(
+  request: Request,
+  env: Record<string, string | undefined> | undefined,
+  upstreamOrigin: string = resolveUpstreamOrigin(env),
+  fetchImpl: typeof fetch = fetch
+): Promise<AdminAuthorization> {
+  const authHeader = (request.headers.get("Authorization") || "").trim();
+  const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  const adminToken = (request.headers.get("X-Admin-Token") || "").trim();
+  const effectiveToken = adminToken || bearerToken;
+  if (!effectiveToken) return { hasToken: false, isAdmin: false };
+
+  const configuredKeys = [
+    env?.ADMIN_KEY,
+    env?.ADMIN_PASSKEY,
+    env?.SUPREMEAI_ADMIN_KEY,
+    env?.MCP_ADMIN_KEY,
+    env?.SUPERADMIN_KEY,
+  ]
+    .filter(Boolean)
+    .map((k) => String(k).trim())
+    .filter(Boolean);
+  if (configuredKeys.some((configured) => timingSafeEqualStrings(effectiveToken, configured))) {
+    return { hasToken: true, isAdmin: true, actor: "admin-key" };
+  }
+
+  const authorizedAdmins = [
+    ...(env?.ADMIN_EMAIL ? [String(env.ADMIN_EMAIL)] : []),
+    ...(env?.ADMIN_EMAILS ? String(env.ADMIN_EMAILS).split(",") : []),
+  ]
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+
+  const session = await verifyUpstreamSession(request, upstreamOrigin, 4500, fetchImpl).catch(
+    () => ({ valid: false } as UpstreamSessionVerification)
+  );
+  const isAdmin = Boolean(
+    session.valid &&
+      ((session.email && authorizedAdmins.includes(session.email.toLowerCase())) ||
+        session.role === "admin" ||
+        (Array.isArray(session.permissions) && session.permissions.includes("admin")))
+  );
+  const actor = session.valid ? session.email || session.user_id || undefined : undefined;
+  return { hasToken: true, isAdmin, actor };
 }
