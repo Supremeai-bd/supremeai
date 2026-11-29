@@ -416,12 +416,12 @@
     ]
   },
   "graph": {
-    "modules": 2213,
-    "edges": 5180,
+    "modules": 2214,
+    "edges": 5183,
     "edge_kinds": {
       "dispatch": 234,
       "dynamic": 4,
-      "import": 4214,
+      "import": 4217,
       "string": 728
     }
   },
@@ -453,7 +453,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1720,
+    "reachable": 1721,
     "unreachable": 493,
     "reachable_pct": 77.7
   },
@@ -728,7 +728,6 @@
     "core.config_registry",
     "core.constants",
     "core.container_auditor",
-    "core.context_engine.engine",
     "core.context_synthesizer",
     "core.contracts.boundaries",
     "core.contracts.control_runtime",
