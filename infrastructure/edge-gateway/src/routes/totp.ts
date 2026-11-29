@@ -303,6 +303,7 @@ async function handleVerify2faRoute(context: PagesContext): Promise<Response> {
     );
   }
   const upstreamOrigin = resolveUpstreamOrigin(env);
+  const authHeader = (request.headers.get('Authorization') || '').trim();
 
   // 1. Check user vault TOTP secret saved in preferences
   if (authHeader) {

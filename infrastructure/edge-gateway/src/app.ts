@@ -1,11 +1,14 @@
 /**
  * বাংলা মন্তব্য: SupremeAI প্রাইভেট এজ গেটওয়ে অ্যাপ (`infrastructure/edge-gateway/src/app.ts`)।
- * Batch 1–4 (Complete Private Edge Gateway): Health, Passkey, TOTP 2FA, Remote MCP Memory, Model Registry, Infisical Vault, Admin Suite, Control Plane, MCP Tower, Pool Vault, Deep Research, ReAct Agent, Share, Feedback, Telemetry, এবং
- * কোর ব্যাকএন্ডের জন্য Same-Origin SSE/REST রিভার্স প্রক্সি (Turnstile + লগইন সেশন স্ট্যাম্পিং সহ)।
+ * Batch 1–5 (Complete Private Edge Gateway): Health, Passkey, TOTP 2FA, Remote MCP Memory, Model Registry,
+ * Infisical Vault, Admin Suite, Control Plane, MCP Tower, Pool Vault, Deep Research, ReAct Agent, User Team,
+ * Credit Packages, Latency Probes, API Keys, Workspace Shell, Share, Feedback, Telemetry, এবং কোর ব্যাকএন্ডের
+ * জন্য Same-Origin SSE/REST রিভার্স প্রক্সি (গেস্ট ট্রায়াল টোকেন মিন্টিং + প্রাইমারি ফেইলওভার + Turnstile + সেশন স্ট্যাম্পিং সহ)।
  */
 
 import { Hono } from 'hono';
 import {
+  FALLBACK_UPSTREAM_ORIGIN,
   applyCorsHeaders,
   applySecurityHeaders,
   buildUpstreamForwardHeaders,
@@ -14,23 +17,32 @@ import {
   resolveUpstreamOrigin,
   stampLoginSession,
 } from './lib/edgeRuntime';
+import { createAdminAndVaultRoutes } from './routes/adminRoutes';
+import { createAgentExecuteRoutes } from './routes/agentExecute';
 import { createCaptchaConfigRoutes } from './routes/captchaConfig';
+import { createControlPlaneRoutes } from './routes/controlPlane';
+import { createEdgeUtilityRoutes } from './routes/edgeUtilityRoutes';
+import { createFeedbackRoutes } from './routes/feedback';
 import { createHealthRoutes } from './routes/health';
 import { createMcpMemoryRoutes } from './routes/mcpMemory';
 import { createMcpModelRegistryRoutes } from './routes/mcpModelRegistry';
-import { createPasskeyRoutes } from './routes/passkey';
-import { createAdminAndVaultRoutes } from './routes/adminRoutes';
-import { createAgentExecuteRoutes } from './routes/agentExecute';
-import { createControlPlaneRoutes } from './routes/controlPlane';
 import { createMcpTowerRoutes } from './routes/mcpTower';
-import { createFeedbackRoutes } from './routes/feedback';
+import { createPasskeyRoutes } from './routes/passkey';
+import { createPoolRoutes } from './routes/pool';
 import { createResearchRoutes } from './routes/research';
 import { createShareRoutes } from './routes/share';
 import { createTelemetryRoutes } from './routes/telemetry';
 import { createTotpRoutes } from './routes/totp';
-import { createPoolRoutes } from './routes/pool';
 import { createUserMemoriesRoutes } from './routes/userMemories';
+import { createUserTeamRoutes } from './routes/userTeam';
 import type { ApiDeps, ApiEnv } from './types';
+
+function isGuestChatTarget(method: string, pathname: string): boolean {
+  return (
+    method === 'POST' &&
+    (pathname === '/api/v1/stream/chat' || pathname === '/v1/chat/completions')
+  );
+}
 
 export function createEdgeGatewayApp(deps: ApiDeps = {}): Hono<ApiEnv> {
   const fetchImpl = deps.fetch ?? fetch;
@@ -64,6 +76,7 @@ export function createEdgeGatewayApp(deps: ApiDeps = {}): Hono<ApiEnv> {
   app.route('/', createCaptchaConfigRoutes());
   app.route('/', createPasskeyRoutes(deps));
   app.route('/', createUserMemoriesRoutes(deps));
+  app.route('/', createUserTeamRoutes(deps));
   app.route('/', createMcpMemoryRoutes(deps));
   app.route('/', createMcpModelRegistryRoutes(deps));
   app.route('/', createPoolRoutes(deps));
@@ -75,12 +88,11 @@ export function createEdgeGatewayApp(deps: ApiDeps = {}): Hono<ApiEnv> {
   app.route('/', createAgentExecuteRoutes(deps));
   app.route('/', createControlPlaneRoutes(deps));
   app.route('/', createMcpTowerRoutes(deps));
+  app.route('/', createEdgeUtilityRoutes(deps));
   app.route('/', createAdminAndVaultRoutes(deps));
 
-  // বাংলা মন্তব্য: এখনো এজ-এ মাইগ্রেট না হওয়া `/api/*` রুটগুলো আনবাফার্ড SSE স্ট্রিমসহ কোর ব্যাকএন্ডে প্রক্সি করা।
-  app.all('/api/*', async (c) => {
-    const request = c.req.raw;
-    const env = c.env ?? {};
+  // বাংলা মন্তব্য: `/api/*` ও `/v1/*` ক্যাচ-অল প্রক্সি (গেস্ট ট্রায়াল টোকেন মিন্টিং, প্রাইমারি ফেইলওভার, ও আনবাফার্ড SSE স্ট্রিমসহ)।
+  const proxyToCoreUpstream = async (request: Request, env: Record<string, string | undefined>) => {
     const incomingUrl = new URL(request.url);
     const upstreamOrigin = resolveUpstreamOrigin(env);
     const targetUrl = `${upstreamOrigin}${incomingUrl.pathname}${incomingUrl.search}`;
@@ -95,14 +107,118 @@ export function createEdgeGatewayApp(deps: ApiDeps = {}): Hono<ApiEnv> {
     );
     if (captchaRejection) return captchaRejection;
 
+    // Transparent guest trial token minting on cold chat calls
+    const hasAuthHeader = Boolean(forwardedHeaders.get('authorization'));
+    const hasApiKeyHeader = Boolean(
+      forwardedHeaders.get('x-supremeai-key') || forwardedHeaders.get('x-api-key')
+    );
+    const cookieHeader = forwardedHeaders.get('cookie') || '';
+    const hasGuestCookie = cookieHeader.includes('supremeai_guest');
+    let mintedGuestSetCookie: string | null = null;
+
+    if (
+      isGuestChatTarget(request.method, incomingUrl.pathname) &&
+      !hasAuthHeader &&
+      !hasApiKeyHeader &&
+      !hasGuestCookie
+    ) {
+      try {
+        const guestHeaders = new Headers({
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        });
+        for (const h of ['user-agent', 'x-forwarded-for', 'x-real-ip', 'cookie']) {
+          const val = forwardedHeaders.get(h);
+          if (val) guestHeaders.set(h, val);
+        }
+        const guestRes = await fetchImpl(`${upstreamOrigin}/api/v1/auth/guest`, {
+          method: 'POST',
+          headers: guestHeaders,
+        });
+        if (guestRes.ok) {
+          mintedGuestSetCookie = guestRes.headers.get('set-cookie');
+          const guestJson = (await guestRes.json().catch(() => null)) as {
+            access_token?: string;
+            token?: string;
+          } | null;
+          const guestToken = guestJson?.access_token || guestJson?.token;
+          if (guestToken) {
+            forwardedHeaders.set('Authorization', `Bearer ${guestToken}`);
+            forwardedHeaders.set('X-SupremeAI-Key', guestToken);
+          }
+        }
+      } catch {
+        // Proceed cleanly and let upstream decide
+      }
+    }
+
     const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
     try {
-      const upstreamRes = await fetchImpl(targetUrl, {
+      const bufferedBody = hasBody && request.body ? await request.arrayBuffer() : undefined;
+      const buildInit = (): RequestInit => ({
         method: request.method,
         headers: forwardedHeaders,
-        body: hasBody ? request.body : undefined,
+        body: bufferedBody,
         redirect: 'manual',
       });
+
+      let upstreamRes = await fetchImpl(targetUrl, buildInit());
+
+      const isCfChallenge =
+        (upstreamRes.status === 403 || upstreamRes.status === 429) &&
+        (upstreamRes.headers.get('cf-mitigated') === 'challenge' ||
+          (upstreamRes.headers.get('content-type') || '').includes('text/html'));
+      const isCoreRoute404 =
+        upstreamRes.status === 404 &&
+        (incomingUrl.pathname.startsWith('/api/v1/ecosystem') ||
+          incomingUrl.pathname.startsWith('/api/v1/agents') ||
+          incomingUrl.pathname.startsWith('/api/v1/memory') ||
+          incomingUrl.pathname.startsWith('/api/v1/evolution') ||
+          incomingUrl.pathname === '/api/v1/status' ||
+          incomingUrl.pathname === '/api/v1/dashboard' ||
+          incomingUrl.pathname === '/api/v1/health/live');
+
+      if (
+        !upstreamRes.ok &&
+        ([502, 503, 504].includes(upstreamRes.status) || isCfChallenge || isCoreRoute404)
+      ) {
+        try {
+          const fallbackTarget = `${FALLBACK_UPSTREAM_ORIGIN}${incomingUrl.pathname}${incomingUrl.search}`;
+          const fallbackRes = await fetchImpl(fallbackTarget, buildInit());
+          if (
+            fallbackRes.ok ||
+            fallbackRes.status === 401 ||
+            fallbackRes.status === 400 ||
+            fallbackRes.status === 422
+          ) {
+            upstreamRes = fallbackRes;
+          }
+        } catch {
+          // Retain original response
+        }
+      }
+
+      const finalContentType = upstreamRes.headers.get('content-type') || '';
+      const finalIsCfChallenge =
+        (upstreamRes.status === 403 || upstreamRes.status === 429) &&
+        (upstreamRes.headers.get('cf-mitigated') === 'challenge' ||
+          finalContentType.includes('text/html'));
+      if (finalIsCfChallenge) {
+        return Response.json(
+          {
+            error: 'Upstream edge relay rate-limited by Cloudflare Bot Management.',
+            code: 'CF_EDGE_CHALLENGE',
+            retryDirectUpstream: true,
+          },
+          {
+            status: 503,
+            headers: {
+              'Cache-Control': 'no-store',
+              'X-SupremeAI-Edge-Challenge': '1',
+            },
+          }
+        );
+      }
 
       if (upstreamRes.ok && isLoginSessionRoute(request.method, incomingUrl.pathname)) {
         const stampPromise = stampLoginSession(env, request, upstreamRes.clone(), fetchImpl);
@@ -110,24 +226,52 @@ export function createEdgeGatewayApp(deps: ApiDeps = {}): Hono<ApiEnv> {
       }
 
       const resHeaders = new Headers(upstreamRes.headers);
+      if (mintedGuestSetCookie && !resHeaders.has('set-cookie')) {
+        resHeaders.set('set-cookie', mintedGuestSetCookie);
+      }
       resHeaders.delete('content-encoding');
       resHeaders.delete('content-length');
+      resHeaders.delete('transfer-encoding');
+      resHeaders.delete('connection');
+      resHeaders.delete('keep-alive');
+
+      const location = resHeaders.get('location');
+      if (location && location.startsWith(upstreamOrigin)) {
+        resHeaders.set('location', location.slice(upstreamOrigin.length) || '/');
+      }
+      if ((resHeaders.get('content-type') || '').includes('text/event-stream')) {
+        resHeaders.set('Cache-Control', 'no-cache, no-transform');
+        resHeaders.set('X-Accel-Buffering', 'no');
+      }
+      if (
+        upstreamRes.status === 404 &&
+        !incomingUrl.pathname.startsWith('/api/v1/') &&
+        !incomingUrl.pathname.startsWith('/v1/')
+      ) {
+        resHeaders.set('X-Edge-Gateway-Unmatched', '1');
+      }
+
       return new Response(upstreamRes.body, {
         status: upstreamRes.status,
         statusText: upstreamRes.statusText,
         headers: resHeaders,
       });
     } catch {
-      return c.json(
+      return Response.json(
         {
           error: 'Upstream core gateway unreachable',
           code: 'UPSTREAM_UNREACHABLE',
         },
-        502,
-        { 'Cache-Control': 'no-store' }
+        {
+          status: 502,
+          headers: { 'Cache-Control': 'no-store' },
+        }
       );
     }
-  });
+  };
+
+  app.all('/api/*', (c) => proxyToCoreUpstream(c.req.raw, c.env ?? {}));
+  app.all('/v1/*', (c) => proxyToCoreUpstream(c.req.raw, c.env ?? {}));
 
   return app;
 }

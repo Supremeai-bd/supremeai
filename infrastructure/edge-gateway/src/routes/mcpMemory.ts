@@ -365,6 +365,25 @@ async function listTenantMemories(
   return Array.isArray(res.data) ? res.data.map(mapMemory) : [];
 }
 
+function filterUniqueMemoryEntries(
+  entries: Array<{ content: string; kind: MemoryKind }>,
+  seen: Set<string>
+): { accepted: Array<{ clean: string; kind: MemoryKind }>; skipped: number } {
+  const accepted: Array<{ clean: string; kind: MemoryKind }> = [];
+  let skipped = 0;
+  for (const item of entries) {
+    const clean = item.content.trim();
+    const norm = normalizeMemory(clean);
+    if (!clean || clean.length > MAX_MEMORY_CHARS || seen.has(norm)) {
+      skipped++;
+      continue;
+    }
+    seen.add(norm);
+    accepted.push({ clean, kind: item.kind });
+  }
+  return { accepted, skipped };
+}
+
 async function insertTenantMemories(
   env: Record<string, string | undefined> | undefined,
   params: {
@@ -424,37 +443,17 @@ async function insertTenantMemories(
     )
   );
 
-function filterUniqueMemoryEntries(
-  entries: Array<{ content: string; kind: string }>,
-  seen: Set<string>
-): { accepted: Array<{ clean: string; kind: string }>; skipped: number } {
-  const accepted: Array<{ clean: string; kind: string }> = [];
-  let skipped = 0;
-  for (const item of entries) {
-    const clean = item.content.trim();
-    const norm = normalizeMemory(clean);
-    if (!clean || clean.length > MAX_MEMORY_CHARS || seen.has(norm)) {
-      skipped++;
-      continue;
-    }
-    seen.add(norm);
-    accepted.push({ clean, kind: item.kind });
-  }
-  return { accepted, skipped };
-}
-
   const { accepted, skipped } = filterUniqueMemoryEntries(params.entries, seen);
   const rows: Array<Record<string, unknown>> = accepted.map(({ clean, kind }) => ({
     owner_id: params.tenantId,
     content: clean,
     kind,
-      source_type: params.provider,
-      source_ref: `mcp:${params.clientName.slice(0, 60)}`,
-      created_by: `mcp:${params.provider}`,
-      status: targetStatus,
-      confidence: params.quarantineEnabled ? 0.85 : 1,
-    });
-  }
+    source_type: params.provider,
+    source_ref: `mcp:${params.clientName.slice(0, 60)}`,
+    created_by: `mcp:${params.provider}`,
+    status: targetStatus,
+    confidence: params.quarantineEnabled ? 0.85 : 1,
+  }));
 
   if (rows.length === 0) return { added: 0, skipped, status: targetStatus };
   const ins = await sbFetch(

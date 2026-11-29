@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from './edgeRuntime';
 /**
  * বাংলা মন্তব্য: মাল্টি-হপ ও মাল্টি-সোর্স ডিপ রিসার্চ ইঞ্জিন ($0 খরচ, Single Source of Logic)।
  * শুধু Wikipedia-এর ৪টি স্নিপেটের সীমাবদ্ধতা দূর করে Wikipedia (EN + BN), arXiv, HackerNews Algolia,
@@ -52,24 +53,17 @@ function stripHtmlTags(raw: string): string {
     .trim();
 }
 
-async function timedJsonFetch(
-  fetchImpl: typeof fetch,
-  url: string,
 async function timedRawFetch(
   fetchImpl: typeof fetch,
   url: string,
   headers: Record<string, string>,
   timeoutMs: number
 ): Promise<Response | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetchImpl(url, { method: 'GET', headers, signal: controller.signal });
+    const res = await fetchWithTimeout(url, { method: 'GET', headers }, timeoutMs, fetchImpl);
     return res.ok ? res : null;
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
