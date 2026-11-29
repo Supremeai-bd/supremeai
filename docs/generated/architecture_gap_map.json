@@ -149,6 +149,7 @@
       "core.services.dynamic_ai.",
       "core.services.email.",
       "core.services.hitl.",
+      "core.services.honesty.",
       "core.services.ide_trio.",
       "core.services.inbox.",
       "core.services.scraper.",
@@ -414,12 +415,12 @@
     ]
   },
   "graph": {
-    "modules": 2203,
-    "edges": 5156,
+    "modules": 2205,
+    "edges": 5157,
     "edge_kinds": {
       "dispatch": 230,
       "dynamic": 4,
-      "import": 4202,
+      "import": 4203,
       "string": 720
     }
   },
@@ -451,7 +452,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1710,
+    "reachable": 1712,
     "unreachable": 493,
     "reachable_pct": 77.6
   },
@@ -913,6 +914,7 @@
     "core.services.devices",
     "core.services.diagram_parser_service",
     "core.services.escrow_service",
+    "core.services.honesty",
     "core.services.ide_trio.cline_checker",
     "core.services.ide_trio.gemini_writer",
     "core.services.ide_trio.kilo_reviewer",
