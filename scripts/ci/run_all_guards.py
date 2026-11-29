@@ -54,6 +54,10 @@ GUARDS: list[list[str]] = [
     # .githooks/pre-push sections 17-18 (changed-file scoped by design).
     ["python", "scripts/ci/security_pattern_prepass.py", "--self-test"],
     ["python", "scripts/ci/test_date_guard.py", "--self-test"],
+    # Unified-key plan K1.1: provider-key inventory classifier — hermetic
+    # self-test proves config/read/send/chokepoint classification; the live
+    # scan's committed JSON is the K1.5 guard's baseline (new call-site = growth).
+    ["python", "scripts/ci/provider_key_inventory.py", "--self-test"],
     # Anti-Duplication Regression Guard, local lane (Issue #990 owner plan
     # point 1.1): the PR gate runs the fail-closed variant in CI; this roster
     # entry gives pre-push/fast lanes the same protection with an honest loud
