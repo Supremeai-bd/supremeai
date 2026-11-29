@@ -1723,3 +1723,12 @@ jobs:
           if [ -n "$DISPATCH_SCAN_ISSUE" ]; then
             python3 scripts/ci/ai_knowledge_exchange.py --scan-issue "$DISPATCH_SCAN_ISSUE" --repo "$GH_REPO" --dry-run
           fi
+
+      # owner directive 2026-11-29: supremeai-public-র AI এজেন্টরা JSON ফরম্যাটে
+      # জ্ঞান শেয়ার করতে পারে (knowledge-share/<slug>.json) — hygiene guard চালিয়ে।
+      # CI পথে কেবল validation (zero secrets); staging = owner-চালিত কমান্ড
+      # (SUPABASE_URL/KEY সহ --stage), promotion = authorized review।
+      - name: Collect public-repo AI knowledge packets (validate-only, no credentials)
+        run: |
+          set -o pipefail
+          python3 scripts/ci/collect_public_knowledge.py --repo Supremeai-bd/supremeai-public 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
