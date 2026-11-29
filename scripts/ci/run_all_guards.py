@@ -58,6 +58,15 @@ GUARDS: list[list[str]] = [
     # self-test proves config/read/send/chokepoint classification; the live
     # scan's committed JSON is the K1.5 guard's baseline (new call-site = growth).
     ["python", "scripts/ci/provider_key_inventory.py", "--self-test"],
+    # Unified-key plan K1.5: provider-key growth guard — the K1.1 committed
+    # inventory is a shrink-only ratchet: any NEW key call-site beyond the
+    # chokepoints FAILs (self-test proves the four fail-closed rules).
+    ["python", "scripts/ci/provider_key_growth_guard.py", "--self-test"],
+    ["python", "scripts/ci/provider_key_growth_guard.py"],
+    # Unified-key plan K3.1: key-surface minimap — the one-glance generated map
+    # (chokepoints / pending-by-dir / unified-key consumers / CI unified lanes).
+    # The committed key_surface_minimap.json is refreshed by --save, never hand-edited.
+    ["python", "scripts/ci/key_surface_minimap.py", "--self-test"],
     # Anti-Duplication Regression Guard, local lane (Issue #990 owner plan
     # point 1.1): the PR gate runs the fail-closed variant in CI; this roster
     # entry gives pre-push/fast lanes the same protection with an honest loud

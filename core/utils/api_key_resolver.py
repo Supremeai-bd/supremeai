@@ -58,3 +58,37 @@ def resolve_key_with_aliases(base: str, aliases: list[str], max_n: int = MAX_NUM
     for _, val in iter_key_with_aliases(base, aliases, max_n):
         return val
     return None
+
+
+# ── K1.2 unified-first LLM route (owner unified-key plan, chat 2026-11-30) ───
+
+#: The single unified key: one valid SUPREMEAI_API_KEY (+limit) runs the whole
+#: system — gateway webhook ingest, alert ingest, core service lane and now the
+#: CI evaluators' LLM calls (progressive cutover, W1a-style).
+UNIFIED_TOKEN_ENV = "SUPREMEAI_API_KEY"
+
+
+def unified_llm_route(max_n: int = MAX_NUMBERED_KEY_INDEX) -> tuple[str, str] | None:
+    """Return ``(endpoint, token)`` for the unified LLM lane, or ``None``.
+
+    বাংলা: CI-স্ক্রিপ্টগুলো আজ প্রতিটি প্রোভাইডারের raw কী সরাসরি ডাকে (GROQ_API_KEY
+    …)। K1.2-র শেষ-অবস্থা: GitHub secrets-এ শুধু SUPREMEAI_API_KEY — CI প্ল্যাটফর্মের
+    OpenAI-compatible লেন ডাকে, আসল provider কী-গুলো চোকপয়েন্টে (gateway pool /
+    core cascade) থাকে। Progressive cutover (W1a প্যাটার্ন):
+
+    - ``SUPREMEAI_API_KEY`` (numbered সহ) + endpoint সেট থাকলে → রিটার্ন
+      ``(endpoint, token)`` — কলার unified লেন আগে চেষ্টা করবে;
+    - endpoint = ``SUPREMEAI_LLM_ENDPOINT``, না থাকলে ``SUPREMEAI_CORE_URL`` +
+      ``/v1/chat/completions``;
+    - দুটোর যেকোনো একটা অনুপস্থিত → ``None`` — কলার legacy provider-key পথেই যাবে
+      (আজকের আচরণ byte-সমতুল্য; কোনো লাইন ভাঙে না)।
+    """
+    token = resolve_numbered_key(UNIFIED_TOKEN_ENV, max_n)
+    endpoint = os.environ.get("SUPREMEAI_LLM_ENDPOINT", "").strip()
+    if not endpoint and token:
+        core = os.environ.get("SUPREMEAI_CORE_URL", "").strip().rstrip("/")
+        if core:
+            endpoint = f"{core}/v1/chat/completions"
+    if endpoint and token:
+        return endpoint, token
+    return None

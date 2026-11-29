@@ -68,7 +68,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
-from core.utils.api_key_resolver import iter_key_with_aliases
+from core.utils.api_key_resolver import iter_key_with_aliases, unified_llm_route
 
 REPO = os.environ.get("GITHUB_REPOSITORY") or os.environ.get("GH_REPO") or "Supremeai-bd/supremeai"
 RULES_PATH = Path(__file__).resolve().parents[2] / ".github" / "constitution" / "rules.yml"
@@ -690,6 +690,18 @@ def _llm_providers() -> list[dict[str, str]]:
     (AGENTS.md house doctrine)। CI-তে কী না থাকলে deterministic-evidence-ই সত্য।
     """
     providers: list[dict[str, str]] = []
+    # K1.2 unified-first (owner unified-key plan): SUPREMEAI_API_KEY +
+    # SUPREMEAI_LLM_ENDPOINT/SUPREMEAI_CORE_URL থাকলে প্ল্যাটফর্মের OpenAI-compatible
+    # লেন সবার আগে — GitHub secrets-এ provider raw কী ছাড়াও চলে। না থাকলে
+    # legacy পুল (নিচে) অক্ষত — progressive cutover, কোনো লাইন ভাঙে না।
+    route = unified_llm_route()
+    if route:
+        providers.append({
+            "name": "supremeai",
+            "key": route[1],
+            "url": route[0],
+            "model": os.getenv("SUPREMEAI_EVAL_MODEL") or "auto",
+        })
     groq_model = os.getenv("EVALUATOR_GROQ_MODEL") or "llama-3.3-70b-versatile"
     gem_model = os.getenv("EVALUATOR_GEMINI_MODEL") or "gemini-2.5-flash"
     or_model = os.getenv("EVALUATOR_OPENROUTER_MODEL") or "openai/gpt-4o-mini"
