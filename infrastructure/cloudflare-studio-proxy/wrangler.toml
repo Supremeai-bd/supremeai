@@ -17,3 +17,6 @@ UMAMI_WEBSITE_ID = "cb9c9e7e-00c6-4b64-ba5d-4c75bccb9fca"
 [triggers]
 crons = ["*/10 * * * *", "0 * * * *"]
 
+[[services]]
+binding = "EDGE_GATEWAY"
+service = "supremeai-core-edge"

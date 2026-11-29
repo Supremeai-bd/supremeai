@@ -535,3 +535,95 @@ describe('SupremeAI Private Edge Gateway — Batch 1 (Foundation + Auth/Passkey)
     expect(oversized.status).toBe(413);
   });
 });
+
+describe('Batch 5 — Utility, Team, Packages & Catch-All Parity', () => {
+  it('serves /api/llm-gateway/latency with Federation Gateway, MCP Tower, and Edge metrics', async () => {
+    const mockFetch: typeof fetch = async () =>
+      new Response(JSON.stringify({ status: 'ok' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    const app = createEdgeGatewayApp({ fetch: mockFetch });
+    const res = await app.request('https://supremeai.live/api/llm-gateway/latency', {}, {});
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { gatewayStatus: string; list: Array<{ provider: string }> };
+    expect(body.gatewayStatus).toBe('healthy');
+    expect(body.list.map((p) => p.provider)).toEqual(['supremeai', 'mcp-tower', 'edge-proxy']);
+  });
+
+  it('requires authentication on /api/user/team and /api/workspace/terminal', async () => {
+    const mockFetch: typeof fetch = async () => new Response('Unauthorized', { status: 401 });
+    const app = createEdgeGatewayApp({ fetch: mockFetch });
+
+    const teamRes = await app.request('https://supremeai.live/api/user/team', {}, {});
+    expect(teamRes.status).toBe(401);
+
+    const termRes = await app.request(
+      'https://supremeai.live/api/workspace/terminal',
+      { method: 'POST', body: JSON.stringify({ command: 'pwd' }) },
+      {}
+    );
+    expect(termRes.status).toBe(401);
+
+    const authedTerm = await app.request(
+      'https://supremeai.live/api/workspace/terminal',
+      {
+        method: 'POST',
+        headers: { Authorization: 'Bearer tok_test_user', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ command: 'pwd' }),
+      },
+      {}
+    );
+    expect(authedTerm.status).toBe(200);
+    const termJson = (await authedTerm.json()) as { exitCode: number; stdout: string };
+    expect(termJson.exitCode).toBe(0);
+    expect(termJson.stdout).toContain('/edge-worker/supremeai-core-edge');
+  });
+
+  it('mints a guest token transparently on cold POST /api/v1/stream/chat and tags unmatched /api/* 404s', async () => {
+    const seenAuth: string[] = [];
+    const mockFetch: typeof fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith('/api/v1/auth/guest')) {
+        return new Response(JSON.stringify({ access_token: 'guest_tok_minted_123' }), {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json',
+            'Set-Cookie': 'supremeai_guest=1; Path=/; HttpOnly',
+          },
+        });
+      }
+      if (url.endsWith('/api/v1/stream/chat')) {
+        const h = new Headers(init?.headers);
+        seenAuth.push(h.get('authorization') || '');
+        return new Response('data: {"delta":"hi"}\n\n', {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream' },
+        });
+      }
+      return new Response(JSON.stringify({ error: 'Not found' }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+
+    const app = createEdgeGatewayApp({ fetch: mockFetch });
+    const streamRes = await app.request(
+      'https://supremeai.live/api/v1/stream/chat',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: [{ role: 'user', content: 'hello' }] }),
+      },
+      {}
+    );
+    expect(streamRes.status).toBe(200);
+    expect(seenAuth).toEqual(['Bearer guest_tok_minted_123']);
+    expect(streamRes.headers.get('set-cookie')).toContain('supremeai_guest=1');
+    expect(streamRes.headers.get('cache-control')).toContain('no-cache');
+
+    const unmatchedRes = await app.request('https://supremeai.live/api/tts/edge', { method: 'POST' }, {});
+    expect(unmatchedRes.status).toBe(404);
+    expect(unmatchedRes.headers.get('X-Edge-Gateway-Unmatched')).toBe('1');
+  });
+});

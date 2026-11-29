@@ -13,6 +13,7 @@
  */
 
 import { jsonEdgeResponse } from './edgeRuntime';
+import { fetchWithTimeout } from './edgeRuntime';
 import { resolveSupabaseAdmin } from './adminRealData';
 
 type Env = Record<string, string | undefined> | undefined;
@@ -120,10 +121,9 @@ async function supabaseAuth(
   init: { method?: string; body?: unknown } = {}
 ): Promise<Response> {
   const cfg = resolveSupabaseAdmin(deps.env)!;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  try {
-    return await deps.fetchImpl(`${cfg.url}/auth/v1${path}`, {
+  return fetchWithTimeout(
+    `${cfg.url}/auth/v1${path}`,
+    {
       method: init.method || 'GET',
       headers: {
         apikey: cfg.key,
@@ -132,8 +132,10 @@ async function supabaseAuth(
         ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
-      signal: controller.signal,
-    }).finally(() => clearTimeout(timer));
+    },
+    TIMEOUT_MS,
+    deps.fetchImpl
+  );
 }
 
 async function loadMembers(deps: TeamDeps): Promise<TeamMember[] | null> {

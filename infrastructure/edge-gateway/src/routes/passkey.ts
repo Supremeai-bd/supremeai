@@ -565,7 +565,7 @@ export function createPasskeyRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
 
     const validChallenge = await verifyStatelessChallenge(
       secret,
-      clientData.challenge,
+      String(clientData.challenge || ''),
       'reg',
       rpId,
       caller.userId,
@@ -783,7 +783,7 @@ export function createPasskeyRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
 
     const validChallenge = await verifyStatelessChallenge(
       secret,
-      clientData.challenge,
+      String(clientData.challenge || ''),
       'auth',
       rpId,
       '*',
