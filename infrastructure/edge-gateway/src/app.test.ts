@@ -258,11 +258,9 @@ describe('SupremeAI Private Edge Gateway — Batch 1 (Foundation + Auth/Passkey)
               status: 'confirmed',
               created_at: '2026-11-29T00:00:00Z',
             },
-          ]),
-          { status: 200 }
-        );
+          ]), { status: 200 });
       }
-      return new Response(JSON.stringify([]), { status: 200 });
+      return new Response('[]', { status: 200 });
     });
 
     const app = createEdgeGatewayApp({ fetch: mockFetch as unknown as typeof fetch });

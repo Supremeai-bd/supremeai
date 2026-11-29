@@ -213,15 +213,16 @@ async function db(
   fetchImpl: typeof fetch
 ): Promise<{ ok: boolean; status: number; data: unknown }> {
   const cfg = resolveSupabaseAdmin(env)!;
+  const headers: Record<string, string> = {
+    apikey: cfg.key,
+    Authorization: `Bearer ${cfg.key}`,
+    Accept: 'application/json',
+  };
+  if (init.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (init.prefer) headers['Prefer'] = init.prefer;
   const res = await timedFetch(fetchImpl, `${cfg.url}/rest/v1/${path}`, {
     method: init.method || 'GET',
-    headers: {
-      apikey: cfg.key,
-      Authorization: `Bearer ${cfg.key}`,
-      Accept: 'application/json',
-      ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      ...(init.prefer ? { Prefer: init.prefer } : {}),
-    },
+    headers,
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
   });
   if (!res) return { ok: false, status: 504, data: null };

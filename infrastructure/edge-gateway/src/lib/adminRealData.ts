@@ -214,15 +214,8 @@ export async function checkAdminConnections(
       });
       return res.ok
         ? { ...base, status: 'connected', detail: 'Token valid', missingEnv: [] }
-        : {
-            ...base,
-            status: 'error',
-            detail: `Token rejected (HTTP ${res.status})`,
-            missingEnv: [],
-          };
-    } catch {
-      return { ...base, status: 'error', detail: 'GitHub unreachable', missingEnv: [] };
-    }
+        : { ...base, status: 'error', detail: `Token rejected (HTTP ${res.status})`, missingEnv: [] };
+    } catch { return { ...base, status: 'error', detail: 'GitHub unreachable', missingEnv: [] }; }
   };
 
   const cloudflareCheck = async (): Promise<AdminConnection> => {
