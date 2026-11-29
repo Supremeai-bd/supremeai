@@ -22,6 +22,18 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from api.deps import get_current_user_token
 from core.monitoring.logging_config import logger
+
+# বাংলা মন্তব্য (owner 2026-11-29): সততা-কারিকুলাম (JSON SSOT) synthesis/report
+# prompt-এ prepend হয় — শিক্ষা কেবল ডকুমেন্টে সীমাবদ্ধ নয়, প্রতিটি সিদ্ধান্ত-মুহূর্তে
+# বাস্তবে পড়া হয়। লোড fail-loud: ভাঙা কারিকুলাম থাকলে চুপচাপ ভান নয়।
+from core.services.honesty.curriculum import load_curriculum, render_directives
+
+_HONESTY = load_curriculum()
+
+
+def _honesty_block() -> str:
+    """Scope-ধারী সততা-নির্দেশনা — synthesis/report prompt-এর শুরুতে যায়।"""
+    return render_directives(_HONESTY)
 from database.supabase_client import db as supabase_db
 
 router = APIRouter(
@@ -477,6 +489,7 @@ async def _run_research_pipeline(
     else:
         try:
             synth_prompt = (
+                f"{_honesty_block()}\n\n"
                 f"Research question: {refined}\n\n"
                 f"All findings:\n{all_findings_text[:5000]}\n\n"
                 "Synthesize all findings into a coherent, well-structured analysis. "
@@ -520,6 +533,7 @@ async def _run_research_pipeline(
     else:
         try:
             report_prompt = (
+                f"{_honesty_block()}\n\n"
                 f"Create a structured research report on: {refined}\n\n"
                 f"Synthesized analysis:\n{synthesis[:4000]}\n\n"
                 f"Available sources (use titles for citations):\n{all_findings_text[:4000]}\n\n"
