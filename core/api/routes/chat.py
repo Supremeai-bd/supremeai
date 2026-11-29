@@ -202,6 +202,17 @@ async def get_completion(request: Request, payload: ChatPayload, db=Depends(get_
         except Exception as rag_err:
             logger.debug(f"RAG Retrieval bypassed: {rag_err}")
 
+        # K2.3 stealth webhook-context: গেটওয়ে /v1/webhooks/ingest-এ নীরবে জমা ইভেন্টগুলো
+        # একটি কমপ্যাক্ট, budgeted MEMORY block হিসেবে (চ্যানেল-পিং নয়)। ব্যর্থতা নীরব।
+        try:
+            from core.context_engine.webhook_events import build_webhook_context_block
+
+            _wh_block = await build_webhook_context_block()
+            if _wh_block:
+                context_blocks.append(_wh_block)
+        except Exception as wh_err:
+            logger.debug(f"Webhook stealth-context bypassed: {wh_err}")
+
         # M19 P-C: ভাষা-লুপ বন্ধ — সংরক্ষিত preferred_language এখন মডেলের কাছে
         # পৌঁছায় (system-directive block)। পছন্দ-অনুপস্থিত/en → কোনো block নেই
         # (আজকের আচরণ)। kill-switch SUPREMEAI_LANGUAGE_LOOP=off।
@@ -411,6 +422,16 @@ async def stream_chat(
                         )
             except Exception as rag_err:
                 logger.debug(f"RAG Retrieval bypassed in stream: {rag_err}")
+
+            # K2.3 stealth webhook-context (SSE-পথ) — বিস্তারিত উপরের get_completion-এ।
+            try:
+                from core.context_engine.webhook_events import build_webhook_context_block
+
+                _wh_block = await build_webhook_context_block()
+                if _wh_block:
+                    context_blocks.append(_wh_block)
+            except Exception as wh_err:
+                logger.debug(f"Webhook stealth-context bypassed in stream: {wh_err}")
 
             # M19 P-C: ভাষা-লুপ বন্ধ (SSE-পথ) — বিস্তারিত উপরের get_completion-এ।
             # বাংলা: এটি নেস্টেড async_generator — identity এখানে db.tenant_id।

@@ -16,6 +16,7 @@ import { handleAdminBackupsRoute } from '../lib/adminBackups';
 import { handleAdminFinOpsRoute } from '../lib/adminFinOps';
 import { handleAdminSessionsRoute } from '../lib/adminSessions';
 import { handleAdminAlertsRoute } from '../lib/adminAlerts';
+import { handleWebhookIngest } from '../lib/webhookIngest';
 import { handleAdminPackagesRoute } from '../lib/creditPackages';
 import { handleAdminGitHubRoute } from '../lib/githubPullActions';
 import { Hono } from 'hono';
@@ -412,6 +413,8 @@ export function createAdminAndVaultRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
   const fetchImpl = deps.fetch ?? fetch;
 
   routes.all('/api/internal/alerts', (c) => handleAlertIngest(c.req.raw, c.env, fetchImpl));
+  // বাংলা মন্তব্য: K2.2 স্টেলথ ওয়েবহুক ইনজেস্ট — চুক্তি webhook-ingest.schema.json (K2.1)।
+  routes.all('/v1/webhooks/ingest', (c) => handleWebhookIngest(c.req.raw, c.env, fetchImpl));
   routes.all('/api/packages', async (c) => {
     const res = await handlePublicPackagesRoute('/api/packages', c.req.raw, c.env, fetchImpl);
     return res ?? c.json({ error: 'Not found' }, 404);
