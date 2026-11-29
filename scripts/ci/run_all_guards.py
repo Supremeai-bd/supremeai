@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import concurrent.futures
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -50,6 +49,11 @@ GUARDS: list[list[str]] = [
     ["python", "scripts/ci/radar_pointer_pin_guard.py", "--self-test"],
     ["python", "scripts/ci/closure_live_state_gate.py", "--self-test"],
     ["python", "scripts/ci/license_ssot_guard.py", "--check"],
+    # Anti-Duplication Regression Guard, local lane (Issue #990 owner plan
+    # point 1.1): the PR gate runs the fail-closed variant in CI; this roster
+    # entry gives pre-push/fast lanes the same protection with an honest loud
+    # skip when the jscpd engine or baseline ref is unavailable locally.
+    ["python", "scripts/ci/detect_new_duplicates.py", "--allow-missing-engine"],
     ["python", "scripts/ci/contract_codegen_guard.py", "--check"],
     ["python", "scripts/ci/bandit_sast_guard.py", "--check"],
     ["python", "scripts/ci/js_dep_cve_guard.py", "--check"],
@@ -206,6 +210,10 @@ FAST_SUFFIXES = (
     "--step1-syntax",
     "--from-strict",
     "--verify-client-contracts",
+    # Issue #990: the duplicate-regression guard's local-lane invocation —
+    # read-only check that skips LOUDLY (exit 0) when jscpd/npx or the baseline
+    # ref is unavailable. CI keeps its own fail-closed invocations (no flag).
+    "--allow-missing-engine",
 )
 
 
