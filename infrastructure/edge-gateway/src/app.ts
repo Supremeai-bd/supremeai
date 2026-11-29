@@ -1,6 +1,6 @@
 /**
  * বাংলা মন্তব্য: SupremeAI প্রাইভেট এজ গেটওয়ে অ্যাপ (`infrastructure/edge-gateway/src/app.ts`)।
- * Batch 1–3: Health, Captcha, Passkey, Remote MCP Memory, MCP Model Registry, User Memories, Infisical Vault, Admin Suite, Pool Vault, এবং
+ * Batch 1–4 (Complete Private Edge Gateway): Health, Passkey, TOTP 2FA, Remote MCP Memory, Model Registry, Infisical Vault, Admin Suite, Control Plane, MCP Tower, Pool Vault, Deep Research, ReAct Agent, Share, Feedback, Telemetry, এবং
  * কোর ব্যাকএন্ডের জন্য Same-Origin SSE/REST রিভার্স প্রক্সি (Turnstile + লগইন সেশন স্ট্যাম্পিং সহ)।
  */
 
@@ -20,6 +20,14 @@ import { createMcpMemoryRoutes } from './routes/mcpMemory';
 import { createMcpModelRegistryRoutes } from './routes/mcpModelRegistry';
 import { createPasskeyRoutes } from './routes/passkey';
 import { createAdminAndVaultRoutes } from './routes/adminRoutes';
+import { createAgentExecuteRoutes } from './routes/agentExecute';
+import { createControlPlaneRoutes } from './routes/controlPlane';
+import { createMcpTowerRoutes } from './routes/mcpTower';
+import { createFeedbackRoutes } from './routes/feedback';
+import { createResearchRoutes } from './routes/research';
+import { createShareRoutes } from './routes/share';
+import { createTelemetryRoutes } from './routes/telemetry';
+import { createTotpRoutes } from './routes/totp';
 import { createPoolRoutes } from './routes/pool';
 import { createUserMemoriesRoutes } from './routes/userMemories';
 import type { ApiDeps, ApiEnv } from './types';
@@ -59,6 +67,14 @@ export function createEdgeGatewayApp(deps: ApiDeps = {}): Hono<ApiEnv> {
   app.route('/', createMcpMemoryRoutes(deps));
   app.route('/', createMcpModelRegistryRoutes(deps));
   app.route('/', createPoolRoutes(deps));
+  app.route('/', createTotpRoutes(deps));
+  app.route('/', createShareRoutes(deps));
+  app.route('/', createFeedbackRoutes(deps));
+  app.route('/', createTelemetryRoutes());
+  app.route('/', createResearchRoutes(deps));
+  app.route('/', createAgentExecuteRoutes(deps));
+  app.route('/', createControlPlaneRoutes(deps));
+  app.route('/', createMcpTowerRoutes(deps));
   app.route('/', createAdminAndVaultRoutes(deps));
 
   // বাংলা মন্তব্য: এখনো এজ-এ মাইগ্রেট না হওয়া `/api/*` রুটগুলো আনবাফার্ড SSE স্ট্রিমসহ কোর ব্যাকএন্ডে প্রক্সি করা।

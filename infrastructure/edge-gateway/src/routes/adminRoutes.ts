@@ -16,6 +16,7 @@ import { handleAdminFinOpsRoute } from '../lib/adminFinOps';
 import { handleAdminSessionsRoute } from '../lib/adminSessions';
 import { handleAdminAlertsRoute } from '../lib/adminAlerts';
 import { handleAdminPackagesRoute } from '../lib/creditPackages';
+import { handleAdminGitHubRoute } from '../lib/githubPullActions';
 import { Hono } from 'hono';
 import { handleAlertIngest } from '../lib/adminAlerts';
 import { handlePublicPackagesRoute } from '../lib/creditPackages';
@@ -260,6 +261,9 @@ async function handleAdminRequest(
   }
 
 
+  const ghRoute = await handleAdminGitHubRoute(path, request, env, audit, fetchImpl);
+  if (ghRoute) return ghRoute;
+
   // 1b. বাংলা মন্তব্য: Render-এ যেগুলো স্টাব (providers, vault, customers, connections) —
   // সেগুলো edge-এ আসল উৎস (Infisical, Supabase Auth, লাইভ প্রোব) থেকে।
   const auditLog = await handleAdminAuditLogRoute(path, request, env, fetchImpl);
@@ -373,8 +377,7 @@ export function createAdminAndVaultRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
       p === '/api/admin/mcp-models' ||
       p.startsWith('/api/admin/mcp-models/') ||
       p === '/api/admin/audit' ||
-      p.startsWith('/api/admin/control-plane') ||
-      p.startsWith('/api/admin/github')
+      p.startsWith('/api/admin/control-plane')
     ) {
       return next();
     }

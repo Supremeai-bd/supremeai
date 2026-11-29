@@ -1,3 +1,4 @@
+import { DEFAULT_MCP_TOWER_ORIGIN } from "./sharedTypes";
 import { isPrivateOrReservedIpLiteral } from "./ipClassifier";
 export { isPrivateOrReservedIpLiteral };
 
@@ -608,4 +609,485 @@ export async function forwardRawUpstream(
     timeoutMs,
     fetchImpl
   );
+}
+
+
+export function isSafeGitHubRepoSlug(repo: string): boolean {
+  const trimmed = String(repo || "").trim();
+  if (!trimmed || trimmed.includes("..")) return false;
+  return /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmed);
+}
+
+/** বাংলা মন্তব্য: ওয়ার্কস্পেসের সংবেদনশীল ফাইল (.env, .git, প্রাইভেট কী) এজেন্ট এডিট থেকে রক্ষা করা (শূন্য node:* নির্ভরতা)। */
+export function isProtectedWorkspaceFile(targetRel: string): boolean {
+  const normalized = targetRel.replace(/\\/g, "/").trim();
+  if (!normalized) return true;
+  const segments = normalized.split("/").filter(Boolean);
+  const lowerSegments = segments.map((s) => s.toLowerCase());
+  const baseName = (lowerSegments[lowerSegments.length - 1] || "").toLowerCase();
+  if (baseName.startsWith(".env")) return true;
+  if (
+    lowerSegments.some(
+      (seg) =>
+        seg === ".git" ||
+        seg === "node_modules" ||
+        seg === ".studio-data" ||
+        seg === ".aistudio" ||
+        seg === ".ssh"
+    )
+  ) {
+    return true;
+  }
+  if (baseName.startsWith(".supremeai-") || baseName.includes("totp-vault")) return true;
+  if (/firebase-adminsdk.*\.json$/i.test(baseName)) return true;
+  if (/\.(pem|key|p12|pfx|jks|kdbx|keystore|crt|der)$/i.test(baseName)) return true;
+  if (/^id_(rsa|ed25519|ecdsa|dsa)(\.pub)?$/i.test(baseName)) return true;
+  return false;
+}
+
+export function resolveMcpTowerOrigin(env?: Record<string, string | undefined>): string {
+  return (env?.SUPREMEAI_MCP_TOWER_ORIGIN || DEFAULT_MCP_TOWER_ORIGIN).replace(/\/+$/, "");
+}
+
+export function resolveMcpRpcCandidates(env?: Record<string, string | undefined>): string[] {
+  const origin = resolveMcpTowerOrigin(env);
+  const agentKey = env?.MCP_TOWER_AGENT_KEY?.trim() || "federated_bridge_agent";
+  if (env?.SUPREMEAI_MCP_TOWER_URL?.trim()) {
+    const custom = env.SUPREMEAI_MCP_TOWER_URL.trim();
+    return custom.endsWith("/mcp") && !custom.includes("/agents/")
+      ? [custom, `${origin}/agents/${agentKey}/mcp`]
+      : [custom, `${origin}/mcp`];
+  }
+  return [`${origin}/agents/${agentKey}/mcp`, `${origin}/mcp`];
+}
+
+export function resolveMcpRpcUrl(env?: Record<string, string | undefined>): string {
+  return resolveMcpRpcCandidates(env)[0];
+}
+
+const SENSITIVE_REDIRECT_HEADERS = new Set([
+  "authorization",
+  "cookie",
+  "x-supremeai-key",
+  "x-admin-token",
+  "x-vault-cookie",
+  "proxy-authorization",
+]);
+
+function stripSensitiveHeadersOnCrossOriginRedirect(
+  init: RequestInit,
+  fromOrigin: string,
+  toOrigin: string
+): RequestInit {
+  if (!init.headers || fromOrigin === toOrigin) return init;
+  const source =
+    init.headers instanceof Headers ? init.headers : new Headers(init.headers as HeadersInit);
+  const cleaned = new Headers();
+  source.forEach((value, key) => {
+    const lower = key.toLowerCase();
+    if (SENSITIVE_REDIRECT_HEADERS.has(lower) || lower.includes("token")) return;
+    cleaned.set(key, value);
+  });
+  return { ...init, headers: cleaned };
+}
+
+export async function safeEdgeFetch(
+  initialUrl: string | URL,
+  init: RequestInit = {},
+  timeoutMs: number = 10000,
+  maxRedirects: number = 5,
+  fetchImpl: typeof fetch = fetch
+): Promise<Response> {
+  let currentUrl = typeof initialUrl === "string" ? new URL(initialUrl) : initialUrl;
+  let currentInit: RequestInit = { ...init, redirect: "manual" };
+
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    if (currentUrl.protocol !== "http:" && currentUrl.protocol !== "https:") {
+      throw new Error("Only http:// and https:// URLs are permitted.");
+    }
+    if (isRestrictedEdgeHost(currentUrl.hostname)) {
+      throw new Error("Access to private network or metadata addresses is restricted.");
+    }
+    const res = await fetchWithTimeout(currentUrl.toString(), currentInit, timeoutMs, fetchImpl);
+    if ([301, 302, 303, 307, 308].includes(res.status)) {
+      const location = res.headers.get("location");
+      if (!location) return res;
+      if (hop === maxRedirects) throw new Error("Too many redirects.");
+      const previousOrigin = currentUrl.origin;
+      currentUrl = new URL(location, currentUrl);
+      currentInit = stripSensitiveHeadersOnCrossOriginRedirect(
+        currentInit,
+        previousOrigin,
+        currentUrl.origin
+      );
+      if (
+        res.status === 303 ||
+        ((res.status === 301 || res.status === 302) &&
+          currentInit.method &&
+          currentInit.method.toUpperCase() === "POST")
+      ) {
+        currentInit = { ...currentInit, method: "GET", body: undefined };
+      }
+      continue;
+    }
+    return res;
+  }
+  throw new Error("Redirect limit exceeded.");
+}
+
+export async function mintOrExtractAuthHeaders(
+  request: Request,
+  upstreamOrigin: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<Record<string, string>> {
+  const out: Record<string, string> = {
+    "Content-Type": "application/json",
+    Accept: "application/json",
+  };
+  const auth = request.headers.get("Authorization");
+  const key = request.headers.get("X-SupremeAI-Key");
+  const cookie = request.headers.get("Cookie");
+  if (auth) out.Authorization = auth;
+  if (key) out["X-SupremeAI-Key"] = key;
+  if (cookie) out.Cookie = cookie;
+
+  if (!auth && !key) {
+    try {
+      const guestRes = await fetchWithTimeout(
+        `${upstreamOrigin}/api/v1/auth/guest`,
+        { method: "POST", headers: { Accept: "application/json" } },
+        4500,
+        fetchImpl
+      );
+      if (guestRes.ok) {
+        const guestJson = (await guestRes.json().catch(() => null)) as {
+          access_token?: string;
+          token?: string;
+        } | null;
+        const token = guestJson?.access_token || guestJson?.token;
+        if (token) {
+          out.Authorization = `Bearer ${token}`;
+          out["X-SupremeAI-Key"] = token;
+        }
+      }
+    } catch {
+      // Guest fallback optional
+    }
+  }
+  return out;
+}
+
+interface McpJsonRpcEnvelope {
+  error?: { message?: string } | string;
+  result?: Record<string, unknown>;
+}
+
+function parseMcpSseOrJson(raw: string): McpJsonRpcEnvelope | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("{") || trimmed.startsWith("[")) return JSON.parse(trimmed);
+  const dataLines = trimmed
+    .split(/\r?\n/)
+    .filter((l) => l.startsWith("data:"))
+    .map((l) => l.slice(5).trim())
+    .filter(Boolean);
+  for (let i = dataLines.length - 1; i >= 0; i--) {
+    try {
+      return JSON.parse(dataLines[i]);
+    } catch {
+      // try prior frame
+    }
+  }
+  return null;
+}
+
+export async function callMcpTowerRpc(
+  env: Record<string, string | undefined> | undefined,
+  method: "tools/list" | "tools/call" | "resources/list" | "resources/read",
+  params: Record<string, unknown> = {},
+  timeoutMs: number = 8500,
+  fetchImpl: typeof fetch = fetch
+): Promise<Record<string, unknown>> {
+  const candidates = resolveMcpRpcCandidates(env);
+  const baseHeaders: Record<string, string> = {
+    "Content-Type": "application/json",
+    Accept: "application/json, text/event-stream",
+  };
+  if (env?.SUPREMEAI_TOWER_TOKEN?.trim()) {
+    baseHeaders.Authorization = `Bearer ${env.SUPREMEAI_TOWER_TOKEN.trim()}`;
+  }
+  let lastError: Error | null = null;
+  for (const rpcUrl of candidates) {
+    try {
+      const initRes = await fetchWithTimeout(
+        rpcUrl,
+        {
+          method: "POST",
+          headers: baseHeaders,
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "initialize",
+            params: {
+              protocolVersion: "2024-11-05",
+              capabilities: {},
+              clientInfo: { name: "supremeai-private-edge-gateway", version: "2.5.4" },
+            },
+          }),
+        },
+        6500,
+        fetchImpl
+      );
+      if (!initRes.ok) {
+        if (initRes.status === 404 || initRes.status === 403) {
+          lastError = new Error(`MCP initialize returned HTTP ${initRes.status}`);
+          continue;
+        }
+        throw new Error(`MCP initialize returned HTTP ${initRes.status}`);
+      }
+      const sid = initRes.headers.get("mcp-session-id");
+      const callHeaders: Record<string, string> = {
+        ...baseHeaders,
+        ...(sid ? { "mcp-session-id": sid } : {}),
+      };
+      await fetchWithTimeout(
+        rpcUrl,
+        {
+          method: "POST",
+          headers: callHeaders,
+          body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
+        },
+        3000,
+        fetchImpl
+      ).catch(() => undefined);
+      const rpcRes = await fetchWithTimeout(
+        rpcUrl,
+        {
+          method: "POST",
+          headers: callHeaders,
+          body: JSON.stringify({ jsonrpc: "2.0", id: Date.now(), method, params }),
+        },
+        timeoutMs,
+        fetchImpl
+      );
+      if (!rpcRes.ok) throw new Error(`MCP ${method} failed with HTTP ${rpcRes.status}`);
+      const parsed = parseMcpSseOrJson(await rpcRes.text());
+      if (!parsed) throw new Error(`Unparseable MCP payload for ${method}`);
+      if (parsed.error) {
+        const errMsg =
+          typeof parsed.error === "object" && parsed.error
+            ? parsed.error.message || JSON.stringify(parsed.error)
+            : String(parsed.error);
+        throw new Error(errMsg);
+      }
+      return parsed.result ?? {};
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+    }
+  }
+  throw lastError || new Error("All MCP Tower RPC endpoints unreachable");
+}
+
+const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+export function generateEdgeBase32Secret(byteLength: number = 20): string {
+  const bytes = new Uint8Array(byteLength);
+  crypto.getRandomValues(bytes);
+  let bits = 0;
+  let value = 0;
+  let output = "";
+  for (let i = 0; i < bytes.length; i++) {
+    value = (value << 8) | bytes[i];
+    bits += 8;
+    while (bits >= 5) {
+      output += BASE32_ALPHABET[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) output += BASE32_ALPHABET[(value << (5 - bits)) & 31];
+  return output;
+}
+
+export function decodeBase32ToBytes(input: string): Uint8Array {
+  const normalized = String(input || "")
+    .toUpperCase()
+    .replace(/[\s-]+/g, "")
+    .replace(/=+$/, "");
+  let bits = 0;
+  let value = 0;
+  const bytes: number[] = [];
+  for (let i = 0; i < normalized.length; i++) {
+    const idx = BASE32_ALPHABET.indexOf(normalized[i]);
+    if (idx === -1) continue;
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) {
+      bytes.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+  return new Uint8Array(bytes);
+}
+
+export async function generateEdgeHotp(
+  secretBytes: Uint8Array,
+  counter: number,
+  digits: number = 6
+): Promise<string> {
+  const msg = new Uint8Array(8);
+  let rem = BigInt(counter);
+  for (let i = 7; i >= 0; i--) {
+    msg[i] = Number(rem & 0xffn);
+    rem >>= 8n;
+  }
+  const cryptoKey = await crypto.subtle.importKey(
+    "raw",
+    new Uint8Array(secretBytes),
+    { name: "HMAC", hash: "SHA-1" },
+    false,
+    ["sign"]
+  );
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", cryptoKey, msg));
+  const offset = sig[sig.length - 1] & 0x0f;
+  const binary =
+    ((sig[offset] & 0x7f) << 24) |
+    ((sig[offset + 1] & 0xff) << 16) |
+    ((sig[offset + 2] & 0xff) << 8) |
+    (sig[offset + 3] & 0xff);
+  return String(binary % 10 ** digits).padStart(digits, "0");
+}
+
+const edgeTotpReplayStepMap = new Map<string, number>();
+
+export interface EdgeTotpVerificationResult {
+  valid: boolean;
+  matchedStep: number | null;
+  reason?: "invalid_format" | "invalid_secret" | "replayed_step" | "invalid_code";
+}
+
+export function getEdgeTotpLastAcceptedStep(replayKey: string): number | null {
+  const val = edgeTotpReplayStepMap.get(replayKey);
+  return typeof val === "number" ? val : null;
+}
+
+export function recordEdgeTotpAcceptedStep(replayKey: string, step: number): void {
+  const prev = edgeTotpReplayStepMap.get(replayKey);
+  if (typeof prev !== "number" || step > prev) edgeTotpReplayStepMap.set(replayKey, step);
+}
+
+export function resetEdgeTotpReplayCache(): void {
+  edgeTotpReplayStepMap.clear();
+}
+
+export async function verifyEdgeTotpTokenDetailed(
+  base32Secret: string,
+  code: string,
+  windowSteps: number = 1,
+  options?: { lastAcceptedStep?: number | null; replayKey?: string }
+): Promise<EdgeTotpVerificationResult> {
+  const cleanCode = String(code || "").replace(/\s+/g, "");
+  if (!/^\d{6}$/.test(cleanCode)) {
+    return { valid: false, matchedStep: null, reason: "invalid_format" };
+  }
+  const keyBytes = decodeBase32ToBytes(base32Secret);
+  if (keyBytes.length === 0) {
+    return { valid: false, matchedStep: null, reason: "invalid_secret" };
+  }
+  const replayKey = options?.replayKey || base32Secret.trim().toUpperCase();
+  const cachedStep = getEdgeTotpLastAcceptedStep(replayKey);
+  const effectiveLastStep =
+    typeof options?.lastAcceptedStep === "number" && typeof cachedStep === "number"
+      ? Math.max(options.lastAcceptedStep, cachedStep)
+      : typeof options?.lastAcceptedStep === "number"
+        ? options.lastAcceptedStep
+        : cachedStep;
+  const currentStep = Math.floor(Date.now() / 1000 / 30);
+  for (let offset = -windowSteps; offset <= windowSteps; offset++) {
+    const candidateStep = currentStep + offset;
+    const candidate = await generateEdgeHotp(keyBytes, candidateStep, 6);
+    if (candidate === cleanCode) {
+      if (typeof effectiveLastStep === "number" && candidateStep <= effectiveLastStep) {
+        return { valid: false, matchedStep: candidateStep, reason: "replayed_step" };
+      }
+      recordEdgeTotpAcceptedStep(replayKey, candidateStep);
+      return { valid: true, matchedStep: candidateStep };
+    }
+  }
+  return { valid: false, matchedStep: null, reason: "invalid_code" };
+}
+
+export async function verifyEdgeTotpToken(
+  base32Secret: string,
+  code: string,
+  windowSteps: number = 1,
+  options?: { lastAcceptedStep?: number | null; replayKey?: string }
+): Promise<boolean> {
+  return (await verifyEdgeTotpTokenDetailed(base32Secret, code, windowSteps, options)).valid;
+}
+
+export async function extractLlmCompletionText(
+  upstreamOrigin: string,
+  authHeaders: Record<string, string>,
+  payload: Record<string, unknown>,
+  timeoutMs: number = 14000,
+  fetchImpl: typeof fetch = fetch
+): Promise<string> {
+  const nonStreamRes = await fetchWithTimeout(
+    `${upstreamOrigin}/v1/chat/completions`,
+    {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify({ ...payload, stream: false }),
+    },
+    timeoutMs,
+    fetchImpl
+  ).catch(() => null);
+
+  if (nonStreamRes?.ok) {
+    const json = (await nonStreamRes.json().catch(() => null)) as {
+      choices?: Array<{ message?: { content?: string }; text?: string }>;
+      text?: string;
+    } | null;
+    const text =
+      json?.choices?.[0]?.message?.content ?? json?.choices?.[0]?.text ?? json?.text ?? "";
+    if (typeof text === "string" && text.trim()) return text.trim();
+  }
+
+  const streamRes = await fetchWithTimeout(
+    `${upstreamOrigin}/api/v1/stream/chat`,
+    {
+      method: "POST",
+      headers: { ...authHeaders, Accept: "text/event-stream" },
+      body: JSON.stringify({ ...payload, stream: true }),
+    },
+    timeoutMs,
+    fetchImpl
+  ).catch(() => null);
+
+  if (!streamRes?.ok || !streamRes.body) return "";
+  const reader = streamRes.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let collected = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() || "";
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data:")) continue;
+      const dataStr = trimmed.slice(5).trim();
+      if (dataStr === "[DONE]") break;
+      try {
+        const parsed = JSON.parse(dataStr);
+        const chunk = parsed?.choices?.[0]?.delta?.content ?? parsed?.text ?? "";
+        if (typeof chunk === "string") collected += chunk;
+      } catch {
+        // ignore partial frame
+      }
+    }
+  }
+  return collected.trim();
 }

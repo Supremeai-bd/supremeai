@@ -439,4 +439,99 @@ describe('SupremeAI Private Edge Gateway — Batch 1 (Foundation + Auth/Passkey)
     );
     expect(teamRes.status).toBe(200);
   });
+
+  it('generates and resolves stateless share tokens on /api/share/* with no-store and 404 hardening', async () => {
+    const app = createEdgeGatewayApp();
+    const genRes = await app.request('https://edge.supremeai.bd/api/share/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'প্রাইভেট এজ আলাপ',
+        messages: [{ role: 'user', content: 'হ্যালো SupremeAI' }],
+      }),
+    });
+    expect(genRes.status).toBe(200);
+    const genBody = (await genRes.json()) as { share_id?: string; id?: string };
+    const shareId = String(genBody.share_id || genBody.id || '');
+    expect(shareId.length).toBeGreaterThan(10);
+
+    const readRes = await app.request(`https://edge.supremeai.bd/api/share/${shareId}`);
+    expect(readRes.status).toBe(200);
+    expect(readRes.headers.get('Cache-Control')).toContain('no-store');
+
+    const badRes = await app.request('https://edge.supremeai.bd/api/share/not-a-valid-token!!');
+    expect(badRes.status).toBe(404);
+  });
+
+  it('accepts public /api/feedback submissions and requires admin auth to read feedback list', async () => {
+    const app = createEdgeGatewayApp();
+    const env = { ADMIN_KEY: 'unit-test-admin-passkey-32-chars!!' };
+
+    const postRes = await app.request(
+      'https://edge.supremeai.bd/api/feedback',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rating: 'great', suggestion: 'Private edge is super fast!' }),
+      },
+      env
+    );
+    expect([200, 201]).toContain(postRes.status);
+
+    const unauthGet = await app.request('https://edge.supremeai.bd/api/feedback', {}, env);
+    expect(unauthGet.status).toBe(401);
+
+    const adminGet = await app.request(
+      'https://edge.supremeai.bd/api/feedback',
+      { headers: { 'X-Admin-Token': env.ADMIN_KEY } },
+      env
+    );
+    expect(adminGet.status).toBe(200);
+  });
+
+  it('rejects unauthenticated or guest tokens on /api/auth/verify-2fa and /api/agent/execute', async () => {
+    const app = createEdgeGatewayApp();
+    const twoFaUnauth = await app.request('https://edge.supremeai.bd/api/auth/verify-2fa', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: '123456' }),
+    });
+    expect(twoFaUnauth.status).toBe(401);
+
+    const agentUnauth = await app.request('https://edge.supremeai.bd/api/agent/execute', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: 'Inspect files' }),
+    });
+    expect([401, 503]).toContain(agentUnauth.status);
+  });
+
+  it('blocks non-admin callers from /api/mcp-tower/reboot and /api/admin/control-plane/tools', async () => {
+    const app = createEdgeGatewayApp();
+    const env = { ADMIN_KEY: 'unit-test-admin-passkey-32-chars!!' };
+
+    const towerWriteBlocked = await app.request(
+      'https://edge.supremeai.bd/api/mcp-tower/reboot',
+      { method: 'POST' },
+      env
+    );
+    expect(towerWriteBlocked.status).toBe(401);
+
+    const cpUnauth = await app.request(
+      'https://edge.supremeai.bd/api/admin/control-plane/tools',
+      {},
+      env
+    );
+    expect(cpUnauth.status).toBe(401);
+  });
+
+  it('enforces 8 KB payload limit on /api/telemetry/client-error', async () => {
+    const app = createEdgeGatewayApp();
+    const oversized = await app.request('https://edge.supremeai.bd/api/telemetry/client-error', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'x'.repeat(9500) }),
+    });
+    expect(oversized.status).toBe(413);
+  });
 });
