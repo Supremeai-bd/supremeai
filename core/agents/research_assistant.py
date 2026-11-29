@@ -6,8 +6,15 @@ so ``POST /api/agents/research/{search,summarize,cite}`` failed with an
 unconditional HTTP 500. This module implements the missing capability for
 real — no fabricated results, no canned papers:
 
-- ``search()``      → live arXiv Atom API query (stdlib urllib + ElementTree);
-                      network/API failures raise with the verbatim error so
+- ``search()``      → source ``"web"`` queries the repo search SSOT
+                      (``core.search.web_search``: ddgs/Brave/Tavily) and
+                      ``"arxiv"`` queries the live arXiv Atom API (stdlib);
+                      ``"auto"`` picks by query kind — news/temporal queries
+                      go to the WEB and never fall back to arXiv (a news
+                      question answered with irrelevant papers is exactly
+                      the dishonesty this guard kills). Empty web results
+                      are returned honestly as ``[]`` — no fabricated fill.
+                      Network/API failures raise with the verbatim error so
                       the route can surface an honest 502.
 - ``summarize()``   → extractive summarization (term-frequency sentence
                       scoring) of the supplied abstract/paper text — a real
@@ -35,6 +42,54 @@ _WORD = re.compile(r"[A-Za-z][A-Za-z\-']+")
 class ResearchSourceError(RuntimeError):
     """Raised when the upstream research source cannot be reached/parsed."""
 
+#: বাংলা মন্তব্য: news/temporal কোয়েরি শনাক্তকারী — source_discovery-র
+#: heuristic-এর সাথে সামঞ্জস্য রেখে (খবর/সংবাদ/সাম্প্রতিক + english news words)
+#: এখানে রাখা হলো; research-kind শব্দ থাকলে arXiv-ই সঠিক ঘর।
+_NEWS_KIND_RE = re.compile(
+    r"\b(news|headlines|breaking|latest|today|current|now|update|updates|khobor|khabar|shongbad|songbad)\b"
+    r"|\u0996\u09ac\u09b0|\u09b8\u0982\u09ac\u09be\u09a6|\u09b8\u09be\u09ae\u09cd\u09aa\u09cd\u09b0\u09a4\u09bf\u0995 \u09b8\u0982\u09ac\u09be\u09a6|\u0986\u099c\u0995\u09c7\u09b0|\u098f\u0996\u09a8"
+)
+_RESEARCH_KIND_RE = re.compile(
+    r"\b(research|papers?|stud(?:y|ies)|journal|doi|arxiv|preprint)\b|\u0997\u09ac\u09c7\u09b7\u09a3\u09be|\u0997\u09ac\u09c7\u09b7\u09a3\u09be\u09aa\u09a4\u09cd\u09b0"
+)
+
+
+def _auto_source(query: str) -> str:
+    """auto: news/temporal → web; research-kind → arxiv; default → web."""
+    text = (query or "").casefold()
+    if _RESEARCH_KIND_RE.search(text) and not _NEWS_KIND_RE.search(text):
+        return "arxiv"
+    if _NEWS_KIND_RE.search(text):
+        return "web"
+    return "web"
+
+
+def _search_web(query: str, max_results: int) -> list[dict[str, Any]]:
+    """সৎ ওয়েব-সার্চ — repo search SSOT (ddgs/Brave/Tavily) দিয়ে।
+
+    বাংলা: ফলাফল খালি হলে খালি-ই ফেরত যায় — arXiv-এর অপ্রাসঙ্গিক পেপার দিয়ে
+    ভান করা "উত্তর" নিষিদ্ধ (নিউজ-প্রশ্নে arXiv citation = মিথ্যে)।"""
+    from core.search import web_search
+
+    raw = web_search(query, max_results)
+    results: list[dict[str, Any]] = []
+    for r in raw or []:
+        url = str((r or {}).get("href") or (r or {}).get("url") or "").strip()
+        if not url:
+            continue
+        results.append(
+            {
+                "title": str((r or {}).get("title") or url),
+                "authors": [],
+                "published": "",
+                "summary": " ".join(str((r or {}).get("body") or "").split())[:400],
+                "url": url,
+                "arxiv_id": "",
+                "source": "web",
+            }
+        )
+    return results
+
 
 class ResearchAssistant:
     """Search arXiv, summarize text, and format citations — all for real."""
@@ -42,15 +97,26 @@ class ResearchAssistant:
     # ------------------------------------------------------------------ search
 
     def search(
-        self, query: str, source: str = "arxiv", max_results: int = 5
+        self, query: str, source: str = "auto", max_results: int = 5
     ) -> list[dict[str, Any]]:
-        """Query a real research source. Only ``arxiv`` is supported today;
-        anything else is rejected explicitly (never silently fabricated)."""
+        """Query a real source: ``auto`` (kind-detected), ``web`` (search SSOT)
+        or ``arxiv`` (Atom API). Anything else is rejected explicitly (never
+        silently fabricated); a news query NEVER degrades into arXiv results."""
         if not query or not query.strip():
             raise ValueError("query must not be empty")
-        if source != "arxiv":
-            raise ValueError(f"unsupported research source {source!r}: only 'arxiv' is implemented")
+        clean_source = str(source or "auto").strip().lower()
+        if clean_source == "auto":
+            clean_source = _auto_source(query)
+        if clean_source not in ("arxiv", "web"):
+            raise ValueError(
+                f"unsupported research source {source!r}: only 'auto', 'web' and 'arxiv' are implemented"
+            )
         max_results = max(1, min(int(max_results), 50))
+        if clean_source == "web":
+            try:
+                return _search_web(query, max_results)
+            except Exception as exc:  # noqa: BLE001 — verbatim reason surfaces via HTTP 502
+                raise ResearchSourceError(f"web search failed: {exc}") from exc
 
         url = f"{_ARXIV_API}?{urllib.parse.urlencode({'search_query': f'all:{query.strip()}', 'start': 0, 'max_results': max_results})}"
         try:

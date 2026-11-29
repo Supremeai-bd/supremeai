@@ -363,17 +363,60 @@ async def browser_verify_result(expected_selector_or_url: str) -> str:
 
 async def browser_click(selector: str) -> str:
     """Click an element on the current page (R2 write — requires HITL approval)."""
-    # বাংলা মন্তব্য: ব্রাউজারে বাটন বা লিংক ক্লিক — স্টেট পরিবর্তনকারী অপারেশন
+    # বাংলা মন্তব্য: ব্রাউজারে বাটন বা লিংক ক্লিক — স্টেট পরিবর্তনকারী অপারেশন।
+    # সততা চুক্তি (হালনাগাদ): (১) free-text বর্ণনা ("AI Mode button") হলে CSS-এ
+    # মিস করলে text/role fallback চেষ্টা হয়; (২) click-এর পরে বাস্তব effect
+    # যাচাই হয় — URL বদলায় বা DOM বদলায় কি না; effect না দেখালে উত্তর সৎ
+    # `[CLICKED_NO_EFFECT]` — মডেল আর ভান করে "success" বলতে পারে না।
     sel = (selector or "").strip()
     if not sel:
         return "Error: selector is required to click an element"
     try:
         session = await _get_or_create_browser_session()
         page = session.page
+        pre_url = str(page.url or "")
         locator = page.locator(sel).first
-        await locator.wait_for(state="visible", timeout=10_000)
+        try:
+            await locator.wait_for(state="visible", timeout=10_000)
+        except Exception:
+            # বাংলা: CSS মিস — free-text বর্ণনা হলে text-ভিত্তিক fallback (সৎ চেষ্টা)।
+            if len(sel.split()) > 1 or not sel.replace(" ", "").isalnum():
+                locator = page.get_by_text(sel).first
+                await locator.wait_for(state="visible", timeout=10_000)
+            else:
+                raise
         await locator.click(timeout=10_000)
-        return f"Clicked element '{sel}' on {page.url}"
+        # বাংলা: effect-যাচাই — navigation, DOM-পরিবর্তন, নয়তো সৎ no-effect।
+        async def _dom_sig() -> int:
+            try:
+                return int(
+                    await page.evaluate(
+                        "(() => (document.body ? document.body.innerText.length : 0))"
+                    )
+                )
+            except Exception:
+                return -1
+
+        pre_sig = await _dom_sig()
+        try:
+            await page.wait_for_load_state("domcontentloaded", timeout=5_000)
+        except Exception:
+            pass
+        post_url = str(page.url or "")
+        if post_url != pre_url:
+            effect = "navigation"
+        else:
+            post_sig = await _dom_sig()
+            if pre_sig >= 0 and post_sig >= 0 and post_sig != pre_sig:
+                effect = "dom_update"
+            else:
+                return (
+                    f"[CLICKED_NO_EFFECT] '{sel}' was clicked on {pre_url}, but no "
+                    "navigation or observable change followed — the click may have "
+                    "landed on a non-interactive or JS-blocked element. Do NOT claim "
+                    "the action succeeded."
+                )
+        return f"Clicked element '{sel}' on {pre_url}; post-click URL: {post_url} ({effect})."
     except PermissionError as exc:
         return f"Browser session denied: {exc}"
     except Exception as exc:
