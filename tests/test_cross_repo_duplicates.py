@@ -118,3 +118,90 @@ def test_main_enforcement_fails_on_new_pairs(monkeypatch: pytest.MonkeyPatch, tm
 
     rc_enforce = xrd.main(["--baseline", str(baseline), "--report-dir", str(report_dir), "--max-new", "0"])
     assert rc_enforce == 1
+
+
+def test_domain_of_pair_classifies_decommission_domains() -> None:
+    """P1.1 W0: প্রতি-ডোমেইন breakdown ওয়েভ W1–W7-এর সাথে সরাসরি মেপে যায়।"""
+    assert xrd.domain_of_pair(
+        "infrastructure/edge-gateway/src/lib/adminAudit.ts", "functions/_lib/adminAudit.ts"
+    ) == "admin/control-plane"
+    assert xrd.domain_of_pair(
+        "infrastructure/edge-gateway/src/routes/mcpTower.ts", "functions/api/mcp-tower/[[path]].ts"
+    ) == "admin/control-plane"
+    assert xrd.domain_of_pair(
+        "infrastructure/edge-gateway/src/routes/passkey.ts", "src/api/routes/passkey.ts"
+    ) == "auth"
+    assert xrd.domain_of_pair(
+        "infrastructure/edge-gateway/src/lib/providerVault.ts", "functions/_lib/providerVault.ts"
+    ) == "pool/provider"
+    assert xrd.domain_of_pair(
+        "infrastructure/edge-gateway/src/lib/userMemories.ts", "functions/_lib/userMemories.ts"
+    ) == "user/memory"
+    assert xrd.domain_of_pair(
+        "infrastructure/edge-gateway/src/routes/agentExecute.ts", "functions/api/agent/execute.ts"
+    ) == "agent/workspace"
+    assert xrd.domain_of_pair(
+        "infrastructure/edge-gateway/src/routes/research.ts", "src/api/routes/research.ts"
+    ) == "research"
+    assert xrd.domain_of_pair(
+        "scripts/ci/create_cross_repo_patch.py", "scripts/ci/create_cross_repo_patch.py"
+    ) == "patch-tooling"
+    assert xrd.domain_of_pair(
+        "infrastructure/edge-gateway/src/lib/sharedTypes.ts", "src/types/controlCenter.ts"
+    ) == "gateway-core/misc"
+
+
+def test_summarize_per_domain_counts_pairs_lines_and_allowlisted() -> None:
+    def _pair(path_a: str, path_b: str, lines: int, kind: str = "exact") -> dict:
+        return {
+            "repo_a": "supremeai",
+            "path_a": path_a,
+            "repo_b": "supremeai-public",
+            "path_b": path_b,
+            "kind": kind,
+            "lines": lines,
+        }
+
+    pairs = [
+        _pair("infrastructure/edge-gateway/src/lib/providerVault.ts", "functions/_lib/providerVault.ts", 629),
+        _pair("infrastructure/edge-gateway/src/lib/adminAudit.ts", "functions/_lib/adminAudit.ts", 245),
+        _pair("scripts/ci/apply_cross_repo_patch.py", "scripts/ci/apply_cross_repo_patch.py", 11),
+    ]
+    allowed_keys = {
+        ("supremeai", "scripts/ci/apply_cross_repo_patch.py", "supremeai-public", "scripts/ci/apply_cross_repo_patch.py", "exact")
+    }
+    out = xrd.summarize_per_domain(pairs, allowed_keys)
+    assert out["pool/provider"] == {"pairs": 1, "lines": 629, "allowlisted": 0}
+    assert out["admin/control-plane"] == {"pairs": 1, "lines": 245, "allowlisted": 0}
+    assert out["patch-tooling"] == {"pairs": 1, "lines": 11, "allowlisted": 1}
+    # pairs descending, tie-break: domain name ascending (deterministic)
+    assert list(out) == ["admin/control-plane", "patch-tooling", "pool/provider"]
+
+
+def test_render_summary_markdown_includes_domain_breakdown_table() -> None:
+    md = xrd.render_summary_markdown(
+        "supremeai-public",
+        "abcdef123456",
+        [],
+        [],
+        0,
+        per_domain={"auth": {"pairs": 5, "lines": 1071, "allowlisted": 0}},
+    )
+    assert "ডোমেইন-ভিত্তিক breakdown" in md
+    assert "| auth | 5 | 1071 | 0 |" in md
+
+
+def test_mirror_registry_lints_clean_and_self_test_passes() -> None:
+    """P1.1 W0: registry lint — roster লেনে প্রমাণ; lint লজিকের গভীর প্রমাণ guard-এর --self-test-এ।"""
+    import subprocess
+    import sys as _sys
+
+    repo_root = Path(__file__).resolve().parents[1]
+    result = subprocess.run(
+        [_sys.executable, str(repo_root / "scripts/ci/mirror_registry_guard.py")],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, f"registry lint failed:\n{result.stdout}\n{result.stderr}"
+    assert "allowlist coverage verified" in result.stdout

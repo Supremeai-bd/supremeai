@@ -250,6 +250,58 @@ def snapshot_private(root: Path, workdir: Path) -> Path:
     return main_tree
 
 
+def domain_of_pair(path_private: str, path_public: str) -> str:
+    """প্রতি-ওয়েভ ডিকমিশন ডোমেইন (Issue #996 P1.1 W0)।
+
+    private path-ই মূল সূচক (SSOT পাশ); public path শুধু fallback। ডোমেইনগুলো
+    mirror-decommission রোডম্যাপের ওয়েভ W1–W7-এর সাথে সরাসরি মেপে যায়, তাই
+    watcher রিপোর্টে প্রতি ডোমেইনের pair সংখ্যা সরাসরি ওয়েভ-প্রগ্রেস মাপ দেয়।
+    """
+    name = path_private.rsplit("/", 1)[-1].lower()
+    pl = path_public.lower()
+    if name.startswith("test_") or path_private.startswith("scripts/ci/test_"):
+        return "patch-tooling"
+    if path_private.startswith("scripts/ci/"):
+        return "patch-tooling"
+    admin_markers = ("admin", "coreadminbridge", "creditpackages", "githubpullactions",
+                     "controlplane", "githubpipelinemetrics", "mcptower")
+    if any(m in name.lower() for m in admin_markers):
+        return "admin/control-plane"
+    if name.startswith("agent") or name == "scheduleexecution.ts":
+        return "agent/workspace"
+    if name.startswith(("pool", "providervault", "ipclassifier", "poolprovidersmanifest")):
+        return "pool/provider"
+    if name in ("usermemories.ts", "userteam.ts", "mcpmemory.ts", "mcpmodelregistry.ts",
+                "usermemories", "mcpmemory", "mcpmodelregistry"):
+        return "user/memory"
+    if name.startswith(("passkey", "totp", "verify-2fa")):
+        return "auth"
+    if "research" in name:
+        return "research"
+    if "/src/shared/" in pl or "/src/services/" in pl or "/src/api/routes/" in pl:
+        return "gateway-core/misc"
+    return "gateway-core/misc"
+
+
+def summarize_per_domain(
+    pairs: list[dict[str, Any]], allowed_keys: set[tuple[str, str, str, str, str]] | None = None
+) -> dict[str, dict[str, int]]:
+    """ডোমেইন-ভিত্তিক pair গণনা — ওয়েভ W1–W7 প্রগ্রেস মেট্রিক (report-only)।"""
+    allowed_keys = allowed_keys or set()
+    out: dict[str, dict[str, int]] = {}
+    for p in pairs:
+        private = p["path_a"] if p["repo_a"] == "supremeai" else p["path_b"]
+        public = p["path_b"] if p["repo_b"] == "supremeai-public" else p["path_a"]
+        dom = domain_of_pair(private, public)
+        bucket = out.setdefault(dom, {"pairs": 0, "lines": 0, "allowlisted": 0})
+        bucket["pairs"] += 1
+        bucket["lines"] += int(p.get("lines", 0))
+        key = (p["repo_a"], p["path_a"], p["repo_b"], p["path_b"], p["kind"])
+        if key in allowed_keys:
+            bucket["allowlisted"] += 1
+    return dict(sorted(out.items(), key=lambda kv: (-kv[1]["pairs"], kv[0])))
+
+
 def build_inventory(cross_pairs: list[dict[str, Any]]) -> dict[str, Any]:
     """planner-compatible inventory (`jscpd_exact_active` / `jscpd_ast_similar_active`)।
 
@@ -277,7 +329,12 @@ def build_inventory(cross_pairs: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def render_summary_markdown(
-    public_repo: str, public_sha: str, cross: list[dict[str, Any]], new_pairs: list[dict[str, Any]], allowed_count: int
+    public_repo: str,
+    public_sha: str,
+    cross: list[dict[str, Any]],
+    new_pairs: list[dict[str, Any]],
+    allowed_count: int,
+    per_domain: dict[str, dict[str, int]] | None = None,
 ) -> str:
     lines = [
         "## 🧬 Cross-Repo Clone Watch (report-only)",
@@ -294,6 +351,16 @@ def render_summary_markdown(
         )
     if len(cross) > 25:
         lines.append(f"| … | | {len(cross) - 25} more pairs in JSON report | | | |")
+    if per_domain:
+        lines += [
+            "",
+            "### ডোমেইন-ভিত্তিক breakdown (P1.1 ওয়েভ W1–W7 প্রগ্রেস মেট্রিক)",
+            "",
+            "| ডোমেইন | pairs | dup লাইন | allowlisted |",
+            "|---|---:|---:|---:|",
+        ]
+        for dom, st in per_domain.items():
+            lines.append(f"| {dom} | {st['pairs']} | {st['lines']} | {st['allowlisted']} |")
     return "\n".join(lines) + "\n"
 
 
@@ -347,6 +414,7 @@ def main(argv: list[str] | None = None) -> int:
         allowed_keys = {(p["repo_a"], p["path_a"], p["repo_b"], p["path_b"], p["kind"]) for p in allowed}
         candidate_new = [p for p in diff_baseline(baseline, cross) if (p["repo_a"], p["path_a"], p["repo_b"], p["path_b"], p["kind"]) not in allowed_keys]
 
+        per_domain = summarize_per_domain(cross, allowed_keys)
         summary = {
             "generated_at": datetime.now(UTC).isoformat(),
             "public_repo": args.public_repo,
@@ -357,6 +425,7 @@ def main(argv: list[str] | None = None) -> int:
             "new_pair_count": len(candidate_new),
             "new_pairs": candidate_new,
             "pairs": cross,
+            "per_domain": per_domain,
         }
         if args.update_baseline:
             # বাংলা: baseline-regen লেন — বর্তমান pair-সেটই নতুন স্বাভাবিক-ভিত্তি।
@@ -385,7 +454,7 @@ def main(argv: list[str] | None = None) -> int:
         if step_summary := os.environ.get("GITHUB_STEP_SUMMARY"):
             with Path(step_summary).open("a", encoding="utf-8") as fh:
                 fh.write(
-                    render_summary_markdown(args.public_repo, public_sha, cross, candidate_new, len(allowed))
+                    render_summary_markdown(args.public_repo, public_sha, cross, candidate_new, len(allowed), per_domain)
                 )
 
         print(

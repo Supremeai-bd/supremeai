@@ -408,6 +408,28 @@ export interface ProbeResult {
 }
 
 /**
+ * বাংলা মন্তব্য: এক buildProviderKeys invocation-এ লাইভ প্রোবের হিসাব (P1.4, Issue #996)।
+ * dashboard এটা দেখিয়ে বোঝাবে কয়টা কী আসলে প্রোব হলো, কয়টা subrequest-বাজেটের
+ * কারণে পরের ব্যাচে ঢিলে দেওয়া হলো, আর কয়টা ৫-মিনিট ক্যাশ থেকে এলো —
+ * "unhealthy" দেখানো কী আসলে প্রোবই হয়নি, এই ভুল-বোঝাবুঝি বন্ধ করতে।
+ */
+export interface ProbeBatchStats {
+  /** Live probes actually fired in this invocation. */
+  attempted: number;
+  /** Deferred: subrequest limit hit — verdict kept, re-probed in the next batch. */
+  deferredSubrequestLimit: number;
+  /** Skipped because a fresh (< 5 min) cached verdict existed (mode 'stale'). */
+  cacheSkipped: number;
+  /** Parallel fetch concurrency used. */
+  concurrency: number;
+}
+
+export function createProbeStats(concurrency = 6): ProbeBatchStats {
+  return { attempted: 0, deferredSubrequestLimit: 0, cacheSkipped: 0, concurrency };
+}
+
+
+/**
  * বাংলা মন্তব্য: Cloudflare Pages/Workers এক রিকোয়েস্টে সর্বোচ্চ ৫০টি subrequest দেয়।
  * Infisical (২টি) + সেশন যাচাইয়ের পর বাকি বাজেট রেখে প্রতি রিকোয়েস্টে এর বেশি কী প্রোব নয়।
  * আগে সব কী একসাথে প্রোব হতো — ৫০-এর পরের fetch সাথে সাথে throw করত, ফলে
@@ -551,6 +573,8 @@ export async function buildProviderKeys(
     maxProbes?: number;
     fetchImpl?: typeof fetch;
     concurrency?: number;
+    /** Mutable sink — invocation fills in live-probe statistics (P1.4). */
+    stats?: ProbeBatchStats;
   } = {}
 ): Promise<AdminProviderKey[]> {
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -569,6 +593,7 @@ export async function buildProviderKeys(
     const cached = probeCache.get(id);
     return !cached || now - cached.at > PROBE_CACHE_TTL_MS;
   });
+  if (options.stats) options.stats.cacheSkipped = mode === 'stale' ? entries.length - candidates.length : 0;
 
   // The same key stored under several secret names is probed once per call.
   const byKey = new Map<string, Array<{ s: VaultSecret; def: ProviderDefinition }>>();
@@ -582,12 +607,16 @@ export async function buildProviderKeys(
   const groups = [...byKey.values()].slice(0, maxProbes);
 
   const limit = Math.max(1, options.concurrency ?? 6);
+  if (options.stats) options.stats.attempted += groups.length;
   for (let i = 0; i < groups.length; i += limit) {
     await Promise.all(
       groups.slice(i, i + limit).map(async (group) => {
         const { s, def } = group[0];
         const result = await probeProviderKey(def, s.value, fetchImpl);
-        if (result.retryable) return; // keep the previous verdict; next batch re-probes
+        if (result.retryable) {
+          if (options.stats) options.stats.deferredSubrequestLimit += 1;
+          return; // keep the previous verdict; next batch re-probes
+        }
         const { retryable: _r, ...stored } = result;
         void _r;
         for (const member of group) probeCache.set(secretId(member.s), { ...stored, at: Date.now() });
