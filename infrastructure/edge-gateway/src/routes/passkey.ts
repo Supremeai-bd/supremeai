@@ -445,6 +445,28 @@ function toDeviceDto(row: StoredPasskeyRow) {
   };
 }
 
+function validateClientDataOrigin(
+  clientData: { type?: string; challenge?: string; origin?: string },
+  expectedType: 'webauthn.create' | 'webauthn.get',
+  rpId: string,
+  typeErrorMsg: string,
+  includeMismatchDetail: boolean,
+): string | null {
+  if (clientData.type !== expectedType || !clientData.challenge || !clientData.origin) {
+    return typeErrorMsg;
+  }
+  let originHost: string;
+  try {
+    originHost = new URL(clientData.origin).hostname;
+  } catch {
+    return 'Invalid WebAuthn origin.';
+  }
+  if (originHost !== rpId && !originHost.endsWith(`.${rpId}`)) {
+    return includeMismatchDetail ? `Origin mismatch (${originHost} vs ${rpId}).` : 'Origin mismatch.';
+  }
+  return null;
+}
+
 export function createPasskeyRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
   const routes = new Hono<ApiEnv>();
   const fetchImpl = deps.fetch ?? fetch;
@@ -536,18 +558,9 @@ export function createPasskeyRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
       return c.json({ detail: 'Malformed clientDataJSON.' }, 400);
     }
 
-    if (clientData.type !== 'webauthn.create' || !clientData.challenge || !clientData.origin) {
-      return c.json({ detail: 'Invalid WebAuthn ceremony type.' }, 400);
-    }
-
-    let originHost: string;
-    try {
-      originHost = new URL(clientData.origin).hostname;
-    } catch {
-      return c.json({ detail: 'Invalid WebAuthn origin.' }, 400);
-    }
-    if (originHost !== rpId && !(originHost.endsWith(`.${rpId}`))) {
-      return c.json({ detail: `Origin mismatch (${originHost} vs ${rpId}).` }, 400);
+    const originErr = validateClientDataOrigin(clientData, 'webauthn.create', rpId, 'Invalid WebAuthn ceremony type.', true);
+    if (originErr) {
+      return c.json({ detail: originErr }, 400);
     }
 
     const validChallenge = await verifyStatelessChallenge(
@@ -763,18 +776,9 @@ export function createPasskeyRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
     } catch {
       return c.json({ detail: 'Malformed clientDataJSON.' }, 400);
     }
-    if (clientData.type !== 'webauthn.get' || !clientData.challenge || !clientData.origin) {
-      return c.json({ detail: 'Invalid WebAuthn assertion type.' }, 400);
-    }
-
-    let originHost: string;
-    try {
-      originHost = new URL(clientData.origin).hostname;
-    } catch {
-      return c.json({ detail: 'Invalid WebAuthn origin.' }, 400);
-    }
-    if (originHost !== rpId && !originHost.endsWith(`.${rpId}`)) {
-      return c.json({ detail: 'Origin mismatch.' }, 400);
+    const originErr = validateClientDataOrigin(clientData, 'webauthn.get', rpId, 'Invalid WebAuthn assertion type.', false);
+    if (originErr) {
+      return c.json({ detail: originErr }, 400);
     }
 
     const validChallenge = await verifyStatelessChallenge(
