@@ -59,6 +59,11 @@ GUARDS: list[list[str]] = [
     # entry gives pre-push/fast lanes the same protection with an honest loud
     # skip when the jscpd engine or baseline ref is unavailable locally.
     ["python", "scripts/ci/detect_new_duplicates.py", "--allow-missing-engine"],
+    # Issue #996 P1.1 W0: unified mirror registry lint — proves the mirror SSOT
+    # (in-repo + cross-repo entries) stays reason'd, expiry'd and proof-backed,
+    # and the decommission wave map stays monotone (#990 Phase 3 vehicle).
+    ["python", "scripts/ci/mirror_registry_guard.py", "--self-test"],
+    ["python", "scripts/ci/mirror_registry_guard.py", "--check"],
     ["python", "scripts/ci/contract_codegen_guard.py", "--check"],
     ["python", "scripts/ci/bandit_sast_guard.py", "--check"],
     ["python", "scripts/ci/js_dep_cve_guard.py", "--check"],

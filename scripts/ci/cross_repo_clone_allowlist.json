@@ -9,6 +9,13 @@
       "source_of_truth": "supremeai-public",
       "sync_via": "patch-lane",
       "expiry": "2027-05-31"
+    },
+    {
+      "glob": "supremeai-public:scripts/ci/*cross_repo_patch*.py",
+      "reason": "Patch-lane tooling itself (apply/create/test cross_repo_patch scripts) is intentionally mirrored so the public repo can validate incoming patches; tracked in mirror_registry.json (#996 P1.1 W0)",
+      "source_of_truth": "supremeai",
+      "sync_via": "patch-lane",
+      "expiry": "2027-05-31"
     }
   ]
 }
