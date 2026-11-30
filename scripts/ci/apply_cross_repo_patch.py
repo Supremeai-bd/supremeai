@@ -216,6 +216,19 @@ def create_source_cleanup_pr(
             check=True,
         )
         print(f"  [cleanup-success] Source cleanup PR opened on {source_repo}.")
+        try:
+            subprocess.run(
+                [
+                    "gh", "pr", "merge", branch_name,
+                    "--repo", source_repo,
+                    "--auto", "--squash", "--delete-branch",
+                ],
+                cwd=src,
+                check=True,
+            )
+            print(f"  [cleanup-auto-merge] Enabled auto-merge on {source_repo} ({branch_name}).")
+        except subprocess.CalledProcessError as exc:
+            print(f"  [cleanup-warn] Could not enable auto-merge (non-fatal): {exc}")
         return True
     except subprocess.CalledProcessError as exc:
         print(f"  [cleanup-error] Failed to open source cleanup PR: {exc}")
