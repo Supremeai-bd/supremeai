@@ -132,6 +132,14 @@ class RiskEngine:
                 return "R2"
             return "R3"
 
+        if provider == "tower":
+            # Agent bridge to the MCP Control Tower. The wrapper enforces
+            # fail-closed safety (strips confirm, refuses destructive/meta
+            # targets), so non-destructive Tower tool invocation is auto-allowed.
+            if action in ("invoke", "describe", "catalog"):
+                return "R1"
+            return "R0"
+
         # Default fallback for unknown writes
         return "R3"
 
@@ -219,6 +227,13 @@ TOOL_PROVIDER_ACTION: dict[str, tuple[str, str]] = {
     # ── Stateful actions T1: contacts (read-only resolution) ──
     "contacts_resolve": ("contacts", "resolve"),
     "contacts_send": ("contacts", "send"),
+    # ── MCP Control Tower bridge (agent → Tower progressive disclosure) ──
+    # catalog/describe are read-only discovery (R0); invoke is rated R1 because
+    # the wrapper itself enforces fail-closed safety (strips confirm, refuses
+    # destructive/meta targets), so autonomous non-destructive Tower tools run.
+    "mcp_tower_catalog": ("mcp_tools", "read"),
+    "mcp_tower_describe": ("mcp_tools", "read"),
+    "mcp_tower_invoke": ("tower", "invoke"),
 }
 
 

@@ -4,6 +4,7 @@ SupremeAI Core Agent Tools
 আগে এগুলো সম্পূর্ণ mock/hardcoded ছিল — এখন সম্পূর্ণ production-ready রিয়েল ইমপ্লিমেন্টেশন।
 """
 
+import json
 import os
 from typing import Any
 
@@ -209,7 +210,204 @@ def execute_python_code(code: str) -> str:
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # সব টুলের তালিকা — AI-কে দেওয়া হবে
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SUPREME_TOOLS = [search_database, check_system_health, execute_python_code]
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# ৪. MCP Control Tower Bridge — chat agent → Tower tools
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# বাংলা: এই তিনটি টুল chat agent-কে MCP Control Tower-এর ~৯০–১৭০টি টুলের সাথে
+# যুক্ত করে — আলাদা টুল লিখতে হয় না। Tower-এর নিজস্ব progressive disclosure
+# (tower_catalog / tower_describe / tower_invoke) ব্যবহার করি। নিরাপত্তা: invoke
+# সবসময় confirm=False পাঠায় (ডেস্ট্রাকটিভ টুল Tower-এর নিয়মেই রিফিউজ করে), আর
+# সন্দেহজনক নাম-ফ্র্যাগমেন্ট ও মেটা-টুল রিকার্শন আমরাই আগেই রিফিউজ করি।
+
+_TOWER_URL_ENV = ("RENDER_MCP_URL", "MCP_TOWER_URL")
+_TOWER_TOKEN_ENV = ("MCP_TOWER_TOKEN", "MCP_API_KEY")
+_TOWER_DESTRUCTIVE_FRAGMENTS = (
+    "restart", "deploy", "delete", "drop", "suspend", "kill", "flushall",
+    "purge", "reset", "destroy", "revoke", "remove", "wipe", "hard_reset",
+)
+_TOWER_META_TOOLS = {"tower_catalog", "tower_describe", "tower_invoke"}
+
+
+async def _call_tower_tool(name: str, arguments: dict | None = None) -> dict:
+    """Streamable-HTTP MCP handshake + tools/call against the Control Tower.
+
+    Mirrors ``core.api.routes.mcp_tower._call_tower_tool`` but is self-contained
+    (no circular import). Raises ``RuntimeError`` with a friendly message on any
+    transport or Tower failure; never lets a raw exception escape to the model.
+    """
+    url = ""
+    for env in _TOWER_URL_ENV:
+        url = os.getenv(env, "").strip()
+        if url:
+            break
+    if not url:
+        raise RuntimeError(
+            "MCP Tower URL not configured (set RENDER_MCP_URL or MCP_TOWER_URL)"
+        )
+    url = url.rstrip("/")
+    if not url.endswith("/mcp"):
+        url += "/mcp"
+
+    token = ""
+    for env in _TOWER_TOKEN_ENV:
+        token = os.getenv(env, "").strip()
+        if token:
+            break
+
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json,text/event-stream",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        init = await client.post(
+            url,
+            json={
+                "jsonrpc": "2.0", "id": 1, "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18", "capabilities": {},
+                    "clientInfo": {"name": "supremeai-agent-bridge", "version": "1.0.0"},
+                },
+            },
+            headers=headers,
+        )
+        init.raise_for_status()
+        session = init.headers.get("mcp-session-id")
+        if session:
+            headers["mcp-session-id"] = session
+        try:
+            notify = await client.post(
+                url,
+                json={"jsonrpc": "2.0", "method": "notifications/initialized"},
+                headers=headers,
+            )
+            notify.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise RuntimeError("Tower initialization failed") from exc
+
+        call = await client.post(
+            url,
+            json={
+                "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                "params": {"name": name, "arguments": arguments or {}},
+            },
+            headers=headers,
+        )
+        call.raise_for_status()
+
+    text = call.text
+    payload = None
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("data:"):
+            try:
+                payload = json.loads(line[5:].strip())
+                break
+            except json.JSONDecodeError:
+                continue
+    if payload is None:
+        try:
+            payload = call.json()
+        except Exception as exc:
+            raise RuntimeError("Invalid Tower response") from exc
+    if not isinstance(payload, dict) or "error" in payload:
+        raise RuntimeError("Tower tool call failed")
+    result = payload.get("result")
+    if not isinstance(result, dict) or result.get("isError") is True:
+        raise RuntimeError("Tower tool call failed")
+    content = result.get("content", [])
+    if content and isinstance(content[0], dict) and "text" in content[0]:
+        try:
+            return json.loads(content[0]["text"])
+        except (json.JSONDecodeError, TypeError):
+            return {"raw": content[0]["text"]}
+    return result
+
+
+def _format_tower_result(result: dict, limit: int = 8000) -> str:
+    """Compact, truncated stringification of a Tower tool result."""
+    text = json.dumps(result, ensure_ascii=False, default=str)
+    if len(text) > limit:
+        text = text[:limit] + f"... [truncated, {len(text) - limit} chars omitted]"
+    return text
+
+
+async def mcp_tower_catalog(query: str = "", category: str = "") -> str:
+    """Searchable index of Tower tools the caller may actually call (read-only).
+
+    Progressive disclosure: instead of dumping ~170 tool schemas into context, the
+    agent calls this to discover relevant tools, then ``mcp_tower_describe`` for
+    the exact contract, then ``mcp_tower_invoke`` to run one.
+    """
+    logger.info(f"[TOWER] catalog query={query!r} category={category!r}")
+    args: dict = {}
+    if query:
+        args["query"] = query
+    if category:
+        args["category"] = category
+    try:
+        result = await _call_tower_tool("tower_catalog", args)
+    except RuntimeError as exc:
+        return f"Tower catalog unavailable: {exc}"
+    return _format_tower_result(result)
+
+
+async def mcp_tower_describe(tool: str) -> str:
+    """Return the exact parameter contract + risk of ONE Tower tool (read-only)."""
+    logger.info(f"[TOWER] describe {tool!r}")
+    if not tool or tool in _TOWER_META_TOOLS:
+        return f"Refused: cannot describe meta-tool '{tool}' through the agent bridge."
+    try:
+        result = await _call_tower_tool("tower_describe", {"tool": tool})
+    except RuntimeError as exc:
+        return f"Tower describe unavailable: {exc}"
+    return _format_tower_result(result)
+
+
+async def mcp_tower_invoke(tool: str, arguments: dict | None = None, confirm: bool = False) -> str:
+    """Invoke ONE Tower tool through the governed agent bridge (the agent's Tower key).
+
+    Safety (fail-closed):
+      * meta-tool recursion (tower_catalog/describe/invoke) is refused;
+      * ``confirm`` is NEVER forwarded — destructive Tower tools require an
+        admin/human approval path the chat agent does not have;
+      * target names containing destructive fragments are refused up front.
+    The Tower itself also refuses destructive tools without confirm, so this is
+    belt-and-suspenders. Non-destructive Tower tools run autonomously.
+    """
+    logger.info(f"[TOWER] invoke {tool!r}")
+    if not tool:
+        return "Refused: 'tool' is required."
+    if tool in _TOWER_META_TOOLS:
+        return "Refused: cannot invoke the Tower meta-tools through the agent bridge (no meta-recursion)."
+    if confirm:
+        return "Refused: the agent bridge never forwards 'confirm: true'. Destructive Tower tools require an admin/human approval flow."
+    low = tool.lower()
+    if any(frag in low for frag in _TOWER_DESTRUCTIVE_FRAGMENTS):
+        return (
+            f"Refused: target tool '{tool}' looks destructive and is blocked by the "
+            "agent bridge (fail-closed). Route through an admin approval flow."
+        )
+    try:
+        result = await _call_tower_tool(
+            "tower_invoke",
+            {"tool": tool, "arguments": arguments or {}, "confirm": False},
+        )
+    except RuntimeError as exc:
+        return f"Tower invocation failed: {exc}"
+    return _format_tower_result(result)
+
+
+SUPREME_TOOLS = [
+    search_database,
+    check_system_health,
+    execute_python_code,
+    mcp_tower_catalog,
+    mcp_tower_describe,
+    mcp_tower_invoke,
+]
 
 
 # ── M09 P-G first-fleet (issue #453 Wave 4) ────────────────────────────────

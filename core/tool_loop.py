@@ -47,6 +47,13 @@ _MULTI_ARG: dict[str, tuple[str, ...]] = {
     "contacts_send": ("query", "kind", "message"),
 }
 
+#: বাংলা: Tower-ব্রিজ টুল — আর্গুমেন্ট যেমন আছে তেমনি পাস করো (arguments ডিক্ট হিসেবে থাকবে)।
+_PASS_THROUGH_ARGS: set[str] = {
+    "mcp_tower_catalog",
+    "mcp_tower_describe",
+    "mcp_tower_invoke",
+}
+
 
 def agent_tools_enabled() -> bool:
     """Flag-gate: ``SUPREMEAI_AGENT_TOOLS=true`` হলেই কেবল সত্য (default OFF)।"""
@@ -66,6 +73,9 @@ def tool_registry() -> dict[str, Callable[..., Any]]:
 
 def _resolve_call_args(tool: str, args: dict[str, Any]) -> dict[str, Any]:
     """LLM/fallback-args-কে টুল-সিগনেচারে নিরাপদে ম্যাপ করা।"""
+    if tool in _PASS_THROUGH_ARGS:
+        # বাংলা: Tower-ব্রিজ — আর্গুমেন্ট যেমন আছে তেমনি পাস (arguments ডিক্ট হিসেবে থাকবে)।
+        return {k: v for k, v in (args or {}).items()}
     if tool == "browser_screenshot":
         raw_fp = (args or {}).get("full_page", False)
         if isinstance(raw_fp, str):

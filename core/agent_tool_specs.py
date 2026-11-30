@@ -253,7 +253,82 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
             "additionalProperties": False,
         },
     },
-
+    {
+        "name": "mcp_tower_catalog",
+        "description": (
+            "Searchable index of the MCP Control Tower tools this caller may call "
+            "(read-only). Use it to discover relevant Tower capabilities (github, "
+            "supabase, render, redis, cloudflare, ai, memory, docs, graphify, "
+            "devtools, bridge, guardian...) instead of assuming a tool exists. Pair "
+            "with mcp_tower_describe then mcp_tower_invoke."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Free-text search across tool names/descriptions.", "maxLength": 200},
+                "category": {
+                    "type": "string",
+                    "description": "Optional category filter (e.g. 'github', 'supabase', 'render', 'ai').",
+                    "maxLength": 60,
+                },
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "mcp_tower_describe",
+        "description": (
+            "Return the exact parameter contract and risk level of ONE MCP Control "
+            "Tower tool (read-only). Call this before mcp_tower_invoke so you send "
+            "the correct arguments. Never call it on the meta-tools themselves."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "tool": {
+                    "type": "string",
+                    "description": "The Tower tool name to inspect (e.g. 'github_read_file').",
+                    "minLength": 1,
+                    "maxLength": 80,
+                }
+            },
+            "required": ["tool"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "mcp_tower_invoke",
+        "description": (
+            "Invoke ONE MCP Control Tower tool through the governed agent bridge. "
+            "Non-destructive Tower tools run autonomously; destructive tools are "
+            "refused by the bridge (fail-closed) and require an admin/human approval "
+            "path. Always call mcp_tower_describe first to learn the exact arguments. "
+            "Never pass confirm:true — the bridge strips it."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "tool": {
+                    "type": "string",
+                    "description": "The Tower tool name to invoke (e.g. 'github_read_file', 'supabase_read_table').",
+                    "minLength": 1,
+                    "maxLength": 80,
+                },
+                "arguments": {
+                    "type": "object",
+                    "description": "The target tool's arguments object (see mcp_tower_describe).",
+                    "additionalProperties": True,
+                },
+                "confirm": {
+                    "type": "boolean",
+                    "description": "MUST stay false — the bridge never forwards confirmation for destructive actions.",
+                    "default": False,
+                },
+            },
+            "required": ["tool"],
+            "additionalProperties": False,
+        },
+    },
 )
 
 #: Fast lookup: tool name -> spec.
