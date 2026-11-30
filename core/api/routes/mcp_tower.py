@@ -221,6 +221,53 @@ _RENDER_SVC_MAP = {
 }
 
 
+async def _restart_render_service(service_id: str) -> dict:
+    """Restart one known render-* service via the Render API.
+
+    Returns the refreshed service descriptor on success; raises HTTPException with
+    an honest status otherwise. Fail-closed: a telemetry miss after the API call
+    does NOT imply it is safe to retry the non-idempotent restart.
+    """
+    if not isinstance(service_id, str) or service_id not in _RENDER_SVC_MAP:
+        raise HTTPException(status_code=404, detail="service restart not supported")
+    svc_envs, key_env = _RENDER_SVC_MAP[service_id]
+    if isinstance(svc_envs, str):
+        svc_envs = (svc_envs,)
+    rid = ""
+    for env_k in svc_envs:
+        rid = os.getenv(env_k, "")
+        if rid:
+            break
+    if key_env == "RENDER_API_PAYKARI":
+        api_key = os.getenv(key_env) or os.getenv("RENDER_API_KEY_PAYKARI")
+        if not rid or not api_key:
+            raise HTTPException(status_code=503, detail="Paykari MCP controls not configured")
+    else:
+        api_key = os.getenv(key_env, "") or RENDER_API_KEY
+    if not rid or not api_key:
+        raise HTTPException(status_code=503, detail="Render restart controls not configured")
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            r = await client.post(
+                f"https://api.render.com/v1/services/{rid}/restart",
+                headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
+            )
+            r.raise_for_status()
+    except httpx.HTTPError:
+        # A timeout may occur after Render accepted the mutation: do not retry here.
+        raise HTTPException(status_code=502, detail="Render restart outcome unverified; reconcile before retry") from None
+    # The restart was accepted; a telemetry failure must not imply it is safe
+    # to submit the non-idempotent request again.
+    try:
+        services = await _fetch_services()
+        match = next((s for s in services if s["id"] == service_id), None)
+    except Exception:
+        raise HTTPException(status_code=502, detail="Restart accepted; status unavailable, reconcile before retry") from None
+    if match is None:
+        raise HTTPException(status_code=502, detail="Restart accepted; status unavailable, reconcile before retry")
+    return match
+
+
 @router.post("/reboot")
 async def reboot(
     body: dict,
@@ -233,67 +280,92 @@ async def reboot(
     if not service_id:
         raise HTTPException(status_code=400, detail="serviceId required")
     # Tower has no reboot tool; use Render API directly for known render-* services.
-    if not isinstance(service_id, str) or service_id not in _RENDER_SVC_MAP:
-        raise HTTPException(status_code=404, detail="service restart not supported")
-    if service_id in _RENDER_SVC_MAP:
-        svc_envs, key_env = _RENDER_SVC_MAP[service_id]
-        if isinstance(svc_envs, str):
-            svc_envs = (svc_envs,)
-        rid = ""
-        for env_k in svc_envs:
-            rid = os.getenv(env_k, "")
-            if rid:
-                break
-        if key_env == "RENDER_API_PAYKARI":
-            api_key = os.getenv(key_env) or os.getenv("RENDER_API_KEY_PAYKARI")
-            if not rid or not api_key:
-                raise HTTPException(status_code=503, detail="Paykari MCP controls not configured")
-        else:
-            api_key = os.getenv(key_env, "") or RENDER_API_KEY
-        if not rid or not api_key:
-            raise HTTPException(status_code=503, detail="Render restart controls not configured")
-        try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
-                r = await client.post(
-                    f"https://api.render.com/v1/services/{rid}/restart",
-                    headers={
-                        "Authorization": f"Bearer {api_key}",
-                        "Accept": "application/json",
-                    },
-                )
-                r.raise_for_status()
-        except httpx.HTTPError:
-            # A timeout may occur after Render accepted the mutation: do not retry here.
-            raise HTTPException(status_code=502, detail="Render restart outcome unverified; reconcile before retry") from None
-    # The restart was accepted; a telemetry failure must not imply it is safe
-    # to submit the non-idempotent request again.
-    try:
-        services = await _fetch_services()
-        match = next((s for s in services if s["id"] == service_id), None)
-    except Exception:
-        raise HTTPException(status_code=502, detail="Restart accepted; status unavailable, reconcile before retry") from None
-    if match is None:
-        raise HTTPException(status_code=502, detail="Restart accepted; status unavailable, reconcile before retry")
+    match = await _restart_render_service(service_id)
     return {"service": match, "restart_status": "accepted"}
 
 
 @router.post("/reboot-all")
 async def reboot_all(_: dict = Depends(get_current_admin)) -> dict:
-    raise HTTPException(status_code=501, detail="Bulk restart is not implemented")
+    """Restart every known render-* service, in dependency order. Admin-only.
+
+    Fail-closed per service: a single failure is recorded and does not abort the
+    rest. Returns a per-service outcome list so the operator can reconcile.
+    """
+    order = [
+        "render-mcp", "render-mcp-tower", "render-core", "render-primary",
+        "render-worker", "render-scraper", "render-browser", "render-api",
+        "render-gateway", "render-brain", "render-ci-runner",
+    ]
+    ids = [sid for sid in order if sid in _RENDER_SVC_MAP]
+    ids += [sid for sid in _RENDER_SVC_MAP if sid not in ids]
+    results: list[dict] = []
+    for sid in ids:
+        try:
+            match = await _restart_render_service(sid)
+            results.append({"serviceId": sid, "restart_status": "accepted", "status": match.get("status")})
+        except HTTPException as exc:
+            results.append({"serviceId": sid, "restart_status": "failed", "error": exc.detail})
+        except Exception as exc:  # noqa: BLE001 — report, never abort the batch
+            results.append({"serviceId": sid, "restart_status": "failed", "error": str(exc)})
+    ok = sum(1 for r in results if r["restart_status"] == "accepted")
+    return {"restarted": ok, "total": len(results), "results": results}
 
 
 import asyncio as _asyncio
 
+# Shared single-flight refresh: N connected browsers share ONE Tower handshake
+# per tick instead of each opening its own MCP session (reduces Tower load —
+# the MCP_BRIDGE_SYSTEM.md "reduce polling overhead" guidance).
+_STREAM_POLL_SECONDS = 15
+_stream_lock = _asyncio.Lock()
+_stream_last: dict[str, Any] | None = None
+_stream_last_at = 0.0
+
+
+async def _shared_services() -> dict[str, Any]:
+    """Fetch services once per tick across all connected SSE clients."""
+    global _stream_last, _stream_last_at
+    now = _asyncio.get_event_loop().time()
+    async with _stream_lock:
+        if _stream_last is not None and (now - _stream_last_at) < _STREAM_POLL_SECONDS:
+            return _stream_last
+        services = await _fetch_services()
+        _stream_last = {"services": services}
+        _stream_last_at = now
+        return _stream_last
+
 
 @router.get("/stream")
 async def stream(_: str = Depends(get_current_user_token)):
-    async def gen():
-        while True:
-            try:
-                services = await _fetch_services()
-                yield f"data: {json.dumps({'services': services})}\n\n"
-            except Exception:
-                yield f"event: error\ndata: {json.dumps({'error': 'Tower unavailable'})}\n\n"
-            await _asyncio.sleep(15)
+    """Server-sent events: service telemetry pushed to the browser.
 
-    return StreamingResponse(gen(), media_type="text/event-stream")
+    The Tower exposes no telemetry push channel, so this endpoint polls the Tower
+    on a shared single-flight schedule and re-emits to every subscriber. SSE
+    headers + heartbeat comments keep intermediaries from buffering or killing
+    the connection; the generator stops as soon as the client disconnects.
+    """
+
+    async def gen():
+        try:
+            while True:
+                try:
+                    payload = await _shared_services()
+                    yield f"data: {json.dumps(payload)}\n\n"
+                except Exception:
+                    yield f"event: error\ndata: {json.dumps({'error': 'Tower unavailable'})}\n\n"
+                # Heartbeat keeps proxies from reaping an idle connection.
+                yield ": ping\n\n"
+                await _asyncio.sleep(_STREAM_POLL_SECONDS)
+        finally:
+            # Client disconnected (or server shutting down): exit the loop.
+            return
+
+    return StreamingResponse(
+        gen(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )

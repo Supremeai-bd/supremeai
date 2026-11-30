@@ -6,6 +6,10 @@ SupremeAI Core Agent Tools
 
 import json
 import os
+import re
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -400,6 +404,236 @@ async def mcp_tower_invoke(tool: str, arguments: dict | None = None, confirm: bo
     return _format_tower_result(result)
 
 
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# ৫. Local Agent Data Tools — supabase/read/file/memory/task/approval
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# বাংলা: এই টুলগুলো এজেন্টকে রিড/রাইট ও প্ল্যানিং ক্ষমতা দেয়। সবই fail-closed
+# ও পাথ-গার্ডেড; লোকাল JSONL স্টোর বা Supabase REST ব্যবহার করে, নিরাপদ।
+
+def _agent_data_dir() -> Path:
+    """Root for the agent's local JSONL stores (memory/tasks/approvals)."""
+    return Path(os.getenv("SUPREMEAI_AGENT_DATA_DIR", ".agents/agent-data"))
+
+
+def _store_path(name: str) -> Path:
+    p = _agent_data_dir() / f"{name}.jsonl"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def _store_append(name: str, record: dict) -> None:
+    with _store_path(name).open("a", encoding="utf-8") as f:
+        f.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+
+
+def _store_all(name: str) -> list:
+    p = _store_path(name)
+    if not p.exists():
+        return []
+    rows: list = []
+    for line in p.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line:
+            try:
+                rows.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    return rows
+
+
+def _store_rewrite(name: str, rows: list) -> None:
+    with _store_path(name).open("w", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False, default=str) + "\n")
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+# ── Supabase read-only query (PostgREST) ────────────────
+async def supabase_query(
+    table: str, columns: str = "*", filters: dict | None = None,
+    limit: int = 20, order: str = "",
+) -> str:
+    """Read rows from a Supabase Postgres table via the REST (PostgREST) API.
+
+    Read-only: builds a SELECT/equality-filtered GET. Never executes raw SQL, so
+    there is no injection surface. Use for analytics/lookups the agent needs.
+    """
+    if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", table or ""):
+        return "Refused: table name must be a single identifier."
+    supabase_url = settings.supabase_url
+    supabase_key = os.getenv("SUPABASE_KEY", "")
+    if not supabase_url or not supabase_key:
+        return "Supabase not configured (set SUPABASE_URL / SUPABASE_KEY)."
+    params: dict = {"select": columns, "limit": str(max(1, min(int(limit), 1000)))}
+    if filters:
+        for k, v in filters.items():
+            if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", str(k)):
+                return f"Refused: invalid filter key '{k}'."
+            params[str(k)] = str(v)
+    if order:
+        params["order"] = order
+    headers = {"apikey": supabase_key, "Authorization": f"Bearer {supabase_key}"}
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.get(f"{supabase_url}/rest/v1/{table}", headers=headers, params=params)
+        if resp.status_code != 200:
+            return f"Supabase error {resp.status_code}: {resp.text[:300]}"
+        return json.dumps(resp.json(), ensure_ascii=False, default=str)[:8000]
+    except Exception as exc:
+        return f"Supabase query failed: {exc}"
+
+
+# ── Web fetch (read-only) ──────────────────────────────
+async def web_fetch(url: str, max_chars: int = 8000) -> str:
+    """Fetch a web page's text content (read-only research). No browser session needed."""
+    if not re.match(r"^https?://", url or ""):
+        return "Refused: only http(s) URLs are allowed."
+    try:
+        async with httpx.AsyncClient(
+            timeout=15.0, follow_redirects=True, headers={"User-Agent": "SupremeAI-Agent/1.0"}
+        ) as client:
+            resp = await client.get(url)
+        resp.raise_for_status()
+        text = resp.text or ""
+    except Exception as exc:
+        return f"Fetch failed: {exc}"
+    return text[: int(max_chars)]
+
+
+# ── Workspace file tools (path-guarded) ────────────────
+_WORKSPACE_ROOT = Path(os.getenv("SUPREMEAI_WORKSPACE_ROOT", ".")).resolve()
+_SECRET_FRAGMENTS = (".env", "credentials", ".git", "id_rsa", "service-account", ".netrc", "secret")
+
+
+def _safe_workspace_path(path: str):
+    if not path:
+        return None
+    low = path.lower()
+    if any(frag in low for frag in _SECRET_FRAGMENTS):
+        return None
+    try:
+        resolved = (_WORKSPACE_ROOT / path).resolve()
+    except Exception:
+        return None
+    if str(resolved) != str(_WORKSPACE_ROOT) and not str(resolved).startswith(str(_WORKSPACE_ROOT) + os.sep):
+        return None
+    return resolved
+
+
+async def file_read(path: str) -> str:
+    """Read a file inside the workspace (read-only, path-guarded)."""
+    safe = _safe_workspace_path(path)
+    if safe is None:
+        return "Refused: path is outside the workspace or matches a secret pattern."
+    if not safe.exists():
+        return f"File not found: {path}"
+    try:
+        return safe.read_text(encoding="utf-8", errors="replace")[:8000]
+    except Exception as exc:
+        return f"Read failed: {exc}"
+
+
+async def file_write(path: str, content: str) -> str:
+    """Write a file inside the workspace (path-guarded; refuses secrets/escape)."""
+    safe = _safe_workspace_path(path)
+    if safe is None:
+        return "Refused: path is outside the workspace or matches a secret pattern."
+    try:
+        safe.parent.mkdir(parents=True, exist_ok=True)
+        safe.write_text(content, encoding="utf-8")
+        return f"Wrote {len(content)} chars to {path}"
+    except Exception as exc:
+        return f"Write failed: {exc}"
+
+
+# ── Memory (local JSONL knowledge store) ───────────────
+async def memory_store(content: str, kind: str = "fact", tags: str = "") -> str:
+    """Persist a memory entry (fact/note/instruction) for later recall."""
+    if not content:
+        return "Refused: content is required."
+    rid = f"mem_{uuid.uuid4().hex[:10]}"
+    rec = {
+        "id": rid,
+        "kind": kind,
+        "tags": [t.strip() for t in tags.split(",") if t.strip()],
+        "content": content,
+        "created_at": _now_iso(),
+    }
+    _store_append("memory", rec)
+    return json.dumps({"stored": True, "id": rid, "kind": kind}, ensure_ascii=False)
+
+
+async def memory_recall(query: str = "", limit: int = 10) -> str:
+    """Recall stored memories, optionally filtered by a substring query."""
+    rows = _store_all("memory")
+    if query:
+        q = query.lower()
+        rows = [r for r in rows if q in (r.get("content", "") + " " + " ".join(r.get("tags", []))).lower()]
+    rows = rows[-int(limit):]
+    if not rows:
+        return "No memories found."
+    return json.dumps(rows, ensure_ascii=False, default=str)[:8000]
+
+
+# ── Tasks (local planner) ──────────────────────────────
+async def task_create(title: str, description: str = "", priority: str = "normal") -> str:
+    """Create a tracked task with status 'open' for the agent's own planning."""
+    if not title:
+        return "Refused: title is required."
+    tid = f"task_{uuid.uuid4().hex[:8]}"
+    rec = {
+        "id": tid, "title": title, "description": description, "priority": priority,
+        "status": "open", "created_at": _now_iso(), "notes": [],
+    }
+    _store_append("tasks", rec)
+    return json.dumps({"created": True, "id": tid, "status": "open"}, ensure_ascii=False)
+
+
+async def task_update(task_id: str, status: str = "", note: str = "") -> str:
+    """Update a task's status and/or append a progress note."""
+    rows = _store_all("tasks")
+    found = False
+    for r in rows:
+        if r.get("id") == task_id:
+            found = True
+            if status:
+                r["status"] = status
+            if note:
+                r.setdefault("notes", []).append({"at": _now_iso(), "note": note})
+    if not found:
+        return f"Task not found: {task_id}"
+    _store_rewrite("tasks", rows)
+    return json.dumps(
+        {"updated": True, "id": task_id, "status": status or "(unchanged)"}, ensure_ascii=False
+    )
+
+
+# ── Approval request (HITL hook mechanism) ─────────────
+async def approval_request(title: str, detail: str = "", risk: str = "R2") -> str:
+    """Record a pending human-approval request. No side effect is taken until a
+    human approves — this is the hook the R2-R5 tools route through.
+
+    বাংলা: এই টুলটি শুধু approval request রেকর্ড করে; আসল কাজ মানুষ অনুমোদন করলেই হয়।
+    """
+    if not title:
+        return "Refused: title is required."
+    aid = f"apr_{uuid.uuid4().hex[:8]}"
+    rec = {"id": aid, "title": title, "detail": detail, "risk": risk, "status": "pending", "created_at": _now_iso()}
+    _store_append("approvals", rec)
+    return json.dumps(
+        {
+            "approval_id": aid,
+            "status": "pending",
+            "card": rec,
+            "note": "Awaiting human approval — no action taken yet. Approve via the admin approval flow to proceed.",
+        },
+        ensure_ascii=False,
+    )
+
+
 SUPREME_TOOLS = [
     search_database,
     check_system_health,
@@ -407,6 +641,15 @@ SUPREME_TOOLS = [
     mcp_tower_catalog,
     mcp_tower_describe,
     mcp_tower_invoke,
+    supabase_query,
+    web_fetch,
+    file_read,
+    file_write,
+    memory_store,
+    memory_recall,
+    task_create,
+    task_update,
+    approval_request,
 ]
 
 

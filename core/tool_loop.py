@@ -47,11 +47,20 @@ _MULTI_ARG: dict[str, tuple[str, ...]] = {
     "contacts_send": ("query", "kind", "message"),
 }
 
-#: বাংলা: Tower-ব্রিজ টুল — আর্গুমেন্ট যেমন আছে তেমনি পাস করো (arguments ডিক্ট হিসেবে থাকবে)।
+#: বাংলা: Tower-ব্রিজ + লোকাল ডাটা টুল — আর্গুমেন্ট যেমন আছে তেমনি পাস করো।
 _PASS_THROUGH_ARGS: set[str] = {
     "mcp_tower_catalog",
     "mcp_tower_describe",
     "mcp_tower_invoke",
+    "supabase_query",
+    "web_fetch",
+    "file_read",
+    "file_write",
+    "memory_store",
+    "memory_recall",
+    "task_create",
+    "task_update",
+    "approval_request",
 }
 
 

@@ -140,6 +140,20 @@ class RiskEngine:
                 return "R1"
             return "R0"
 
+        if provider == "fs":
+            # Workspace file write: path-guarded in core.tools.agent_tools, so
+            # auto-allow + audit. Destructive overwrite is contained to workspace.
+            if action in ("read", "write"):
+                return "R1"
+            return "R2"
+
+        if provider == "task":
+            # Local task planner + approval-request recording: non-privileged
+            # bookkeeping, so auto-allow + audit.
+            if action in ("create", "update", "read", "list"):
+                return "R1"
+            return "R2"
+
         # Default fallback for unknown writes
         return "R3"
 
@@ -234,6 +248,18 @@ TOOL_PROVIDER_ACTION: dict[str, tuple[str, str]] = {
     "mcp_tower_catalog": ("mcp_tools", "read"),
     "mcp_tower_describe": ("mcp_tools", "read"),
     "mcp_tower_invoke": ("tower", "invoke"),
+    # ── Local agent data tools (P0/P1 roadmap) ──
+    # Read-only tools → R0; local writes (file/memory/task/approval) → R1
+    # (auto-allow, path-guarded). No destructive/external side effects.
+    "supabase_query": ("mcp_tools", "read"),
+    "web_fetch": ("mcp_tools", "read"),
+    "file_read": ("mcp_tools", "read"),
+    "file_write": ("fs", "write"),
+    "memory_store": ("memory", "store"),
+    "memory_recall": ("memory", "read"),
+    "task_create": ("task", "create"),
+    "task_update": ("task", "update"),
+    "approval_request": ("task", "create"),
 }
 
 

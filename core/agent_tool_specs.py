@@ -329,6 +329,209 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
             "additionalProperties": False,
         },
     },
+    {
+        "name": "supabase_query",
+        "description": (
+            "Read rows from a Supabase Postgres table via the REST (PostgREST) API. "
+            "Read-only and injection-safe: builds a SELECT/equality-filtered GET, never "
+            "raw SQL. Use for analytics or lookups the agent needs (e.g. list tasks, "
+            "count records, read a user's projects)."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "table": {
+                    "type": "string",
+                    "description": "Table name (single identifier, e.g. 'tasks', 'projects').",
+                    "minLength": 1,
+                    "maxLength": 80,
+                },
+                "columns": {
+                    "type": "string",
+                    "description": "Comma-separated columns to select. Defaults to '*'.",
+                    "default": "*",
+                },
+                "filters": {
+                    "type": "object",
+                    "description": "Equality filters as {column: value}; value may include a PostgREST operator like 'eq.open' or 'gte.10'.",
+                    "additionalProperties": True,
+                },
+                "limit": {"type": "integer", "description": "Max rows to return (1-1000).", "default": 20},
+                "order": {"type": "string", "description": "Optional order clause, e.g. 'created_at.desc'.", "default": ""},
+            },
+            "required": ["table"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "web_fetch",
+        "description": (
+            "Fetch a web page's text content for read-only research (no browser session "
+            "needed). Use when you need live web information but don't need to render JS."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "url": {
+                    "type": "string",
+                    "description": "The http(s) URL to fetch.",
+                    "minLength": 1,
+                    "maxLength": 2048,
+                },
+                "max_chars": {"type": "integer", "description": "Truncate the returned text to this many chars.", "default": 8000},
+            },
+            "required": ["url"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "file_read",
+        "description": (
+            "Read a file inside the workspace (read-only, path-guarded). Refuses paths "
+            "outside the workspace root or matching secret patterns (.env, credentials, id_rsa...)."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "Workspace-relative file path to read.",
+                    "minLength": 1,
+                    "maxLength": 512,
+                }
+            },
+            "required": ["path"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "file_write",
+        "description": (
+            "Write a file inside the workspace (path-guarded; refuses secrets and path "
+            "escape). Use for creating/updating code, notes, or generated artifacts the "
+            "agent produces. Destructive overwrites are allowed only within the workspace."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "Workspace-relative file path to write.",
+                    "minLength": 1,
+                    "maxLength": 512,
+                },
+                "content": {
+                    "type": "string",
+                    "description": "Full file content to write.",
+                    "minLength": 1,
+                },
+            },
+            "required": ["path", "content"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "memory_store",
+        "description": (
+            "Persist a memory entry (fact/note/instruction) to the agent's local knowledge "
+            "store for later recall. Use to remember user preferences, decisions, or reusable patterns."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "content": {"type": "string", "description": "The memory content to store.", "minLength": 1},
+                "kind": {
+                    "type": "string",
+                    "description": "Memory kind.",
+                    "enum": ["fact", "note", "instruction", "preference"],
+                    "default": "fact",
+                },
+                "tags": {"type": "string", "description": "Comma-separated tags for later filtering.", "default": ""},
+            },
+            "required": ["content"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "memory_recall",
+        "description": (
+            "Recall stored memories, optionally filtered by a substring query. Read-only."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Optional substring filter across content + tags.", "default": ""},
+                "limit": {"type": "integer", "description": "Max entries to return.", "default": 10},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "task_create",
+        "description": (
+            "Create a tracked task (status 'open') for the agent's own planning and "
+            "progress tracking. Returns the new task id."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "description": "Short task title.", "minLength": 1, "maxLength": 200},
+                "description": {"type": "string", "description": "Longer description / acceptance criteria.", "default": ""},
+                "priority": {
+                    "type": "string",
+                    "description": "Priority level.",
+                    "enum": ["low", "normal", "high", "critical"],
+                    "default": "normal",
+                },
+            },
+            "required": ["title"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "task_update",
+        "description": (
+            "Update a task's status and/or append a progress note. Use to mark work done "
+            "or record blockers."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "task_id": {"type": "string", "description": "The task id returned by task_create.", "minLength": 1},
+                "status": {
+                    "type": "string",
+                    "description": "New status (e.g. 'in_progress', 'done', 'blocked'). Leave empty to keep current.",
+                    "default": "",
+                },
+                "note": {"type": "string", "description": "Optional progress note to append.", "default": ""},
+            },
+            "required": ["task_id"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "approval_request",
+        "description": (
+            "Record a PENDING human-approval request for an action the agent wants to take "
+            "but that needs a human sign-off (the HITL hook for R2-R5 tools). Records the "
+            "request and returns a card; NO side effect is taken until a human approves."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "description": "What needs approval.", "minLength": 1, "maxLength": 200},
+                "detail": {"type": "string", "description": "Why it is needed / what will happen on approval.", "default": ""},
+                "risk": {
+                    "type": "string",
+                    "description": "Risk level of the pending action (R2-R6).",
+                    "enum": ["R2", "R3", "R4", "R5", "R6"],
+                    "default": "R2",
+                },
+            },
+            "required": ["title"],
+            "additionalProperties": False,
+        },
+    },
 )
 
 #: Fast lookup: tool name -> spec.
