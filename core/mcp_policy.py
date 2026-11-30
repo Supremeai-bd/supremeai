@@ -223,6 +223,12 @@ TOOL_PROVIDER_ACTION: dict[str, tuple[str, str]] = {
     "recall_facts": ("memory", "search"),
     "save_learned_fact": ("memory", "save"),
     "search_learned_facts": ("memory", "search"),
+    # Memory service-side names (SSoT parity with core/config/mcp_policy_schema.json)
+    "save_memory": ("memory", "save"),
+    "recall_memories": ("memory", "search"),
+    "list_candidates": ("memory", "search"),
+    "confirm_memory": ("memory", "confirm"),
+    "reject_memory": ("memory", "reject"),
     # Backend Tools MCP
     "get_skill_dependencies": ("mcp_tools", "read"),
     "find_optimal_learning_path": ("mcp_tools", "read"),

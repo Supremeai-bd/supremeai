@@ -102,6 +102,31 @@
       "resolve": "R1",
       "send": "R2",
       "_default": "R0"
+    },
+    "tower": {
+      "invoke": "R1",
+      "describe": "R1",
+      "catalog": "R1",
+      "_default": "R0"
+    },
+    "fs": {
+      "write": "R1",
+      "_default": "R2"
+    },
+    "task": {
+      "create": "R1",
+      "update": "R1",
+      "_default": "R2"
+    },
+    "browser": {
+      "screenshot": "R0",
+      "inspect": "R0",
+      "extract": "R0",
+      "click": "R2",
+      "fill": "R2",
+      "type": "R2",
+      "submit": "R2",
+      "_default": "R3"
     }
   },
   "tool_provider_action": {
@@ -149,7 +174,25 @@
     "agent_ack": ["mesh", "ack"],
     "topic_subscribe": ["mesh", "subscribe"],
     "contacts_resolve": ["contacts", "resolve"],
-    "contacts_send": ["contacts", "send"]
+    "contacts_send": ["contacts", "send"],
+    "approval_request": ["task", "create"],
+    "browser_click": ["browser", "click"],
+    "browser_fill": ["browser", "fill"],
+    "browser_inspect": ["browser", "inspect"],
+    "browser_open": ["browser", "open"],
+    "browser_screenshot": ["browser", "screenshot"],
+    "browser_verify_result": ["browser", "inspect"],
+    "file_read": ["mcp_tools", "read"],
+    "file_write": ["fs", "write"],
+    "mcp_tower_catalog": ["mcp_tools", "read"],
+    "mcp_tower_describe": ["mcp_tools", "read"],
+    "mcp_tower_invoke": ["tower", "invoke"],
+    "memory_recall": ["memory", "read"],
+    "memory_store": ["memory", "store"],
+    "supabase_query": ["mcp_tools", "read"],
+    "task_create": ["task", "create"],
+    "task_update": ["task", "update"],
+    "web_fetch": ["mcp_tools", "read"]
   },
   "unknown_tool_mapping": ["unknown", "unknown"]
 }
