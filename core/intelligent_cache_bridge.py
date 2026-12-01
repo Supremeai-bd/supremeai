@@ -13,26 +13,24 @@ import hashlib
 import json
 from dataclasses import dataclass, field  # noqa: F401
 from datetime import timedelta
-from enum import StrEnum
+
 from typing import Any
 
 from core.cache import get_redis_client
+from core.contracts.canonical_status import TaskType, normalize_task_type
 from core.monitoring.logging_config import logger
 
-
-class TaskType(StrEnum):
-    """Task type classification."""
-
-    CODE = "code"
-    REASONING = "reasoning"
-    BENGALI = "bengali"
-    CHAT = "chat"
-    SUMMARIZE = "summarize"
-    TRANSLATE = "translate"
-    CLASSIFY = "classify"
-    DEBUG = "debug"
-    REFACTOR = "refactor"
-    REVIEW = "review"
+# TaskType is the CANONICAL vocabulary (core/contracts/canonical_status.py).
+# The member names used below — CODE, BENGALI, SUMMARIZE, TRANSLATE, CLASSIFY,
+# DEBUG, REFACTOR, CHAT — are kept as enum aliases there, so this module needed
+# no call-site changes; only the VALUES moved onto the canonical set.
+#
+# This is the root fix for #1037. Before: this module's own vocabulary said
+# `"code"` while `core/intent.py` said `"coding"`. `generate_cache_key()` embeds
+# the raw task_type, so the two produced DIFFERENT keys, the cache never hit,
+# and the system never learned (memory_learning_stats.total == 0). Now both
+# sides normalise to `"coding"` and the keys match.
+__all__ = ["TaskType", "normalize_task_type"]
 
 
 @dataclass
@@ -71,14 +69,34 @@ class TokenJuiceCompressor:
     Reduces cost without sacrificing quality.
     """
 
-    # Strategy mapping
+    # Strategy mapping — keyed by CANONICAL task type.
+    #
+    # COLLISION NOTE (deliberate, not an accident):
+    #   BENGALI and TRANSLATE are both canonical `translation`, and CODE and
+    #   REFACTOR are both canonical `coding`. Before canonicalisation they were
+    #   distinct dict keys, so the two entries coexisted; after canonicalisation
+    #   only one value can win per key.
+    #
+    #   Where they disagreed, the STRICTER strategy is kept, because losing
+    #   aggressive compression is recoverable and losing conservative
+    #   compression is not:
+    #
+    #     translation: BENGALI said "conservative", TRANSLATE said "balanced"
+    #                  -> "conservative" kept. Bengali script is fragile under
+    #                     lossy compression, so the safe choice governs the
+    #                     whole translation class.
+    #     coding:      CODE said "aggressive", REFACTOR had no entry
+    #                  -> "aggressive" kept (unchanged).
+    #
+    #   If per-script granularity is ever needed again, add a LANGUAGE axis
+    #   rather than re-splitting the task type — the task type is now a single
+    #   canonical concept and splitting it is what caused #1037.
     COMPRESSION_STRATEGIES = {
-        TaskType.CODE: "aggressive",
+        TaskType.CODING: "aggressive",        # was CODE
         TaskType.REASONING: "moderate",
-        TaskType.BENGALI: "conservative",
-        TaskType.CHAT: "conservative",
-        TaskType.SUMMARIZE: "strong",
-        TaskType.TRANSLATE: "balanced",
+        TaskType.TRANSLATION: "conservative",  # was BENGALI (stricter of the two)
+        TaskType.GENERAL: "conservative",      # was CHAT
+        TaskType.SUMMARIZATION: "strong",      # was SUMMARIZE
     }
 
     def __init__(self) -> None:
@@ -93,7 +111,21 @@ class TokenJuiceCompressor:
         **kwargs: Any,
     ) -> str:
         """Generate a deterministic cache key."""
-        data = f"{user_id or 'anon'}:{prompt}:{task_type}:{json.dumps(kwargs, sort_keys=True)}"
+        # ROOT FIX (#1037): normalise the task type BEFORE it enters the key.
+        # Callers arrive with four different vocabularies ("coding", "CODE",
+        # "code_generation", "chat"). Embedding the raw string produced a
+        # different key for each spelling of the same request, so the cache
+        # never hit. Normalising collapses them onto one key.
+        #
+        # A caller that passes something unrecognised keeps the old behaviour
+        # (the raw string) rather than failing — a cache key is not a good
+        # place to raise, and preserving the fallback means no regression.
+        try:
+            canonical_type = normalize_task_type(task_type).value
+        except Exception:  # UnknownTaskType and anything else the caller passes
+            canonical_type = task_type
+
+        data = f"{user_id or 'anon'}:{prompt}:{canonical_type}:{json.dumps(kwargs, sort_keys=True)}"
         return f"supremeai:cache:{hashlib.sha256(data.encode()).hexdigest()[:32]}"
 
     async def check_cache(

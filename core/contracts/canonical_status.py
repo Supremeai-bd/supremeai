@@ -192,6 +192,47 @@ class TaskType(StrEnum):
     CLASSIFICATION = "classification"
     ADMIN = "admin"
 
+    # ── Legacy member names kept as enum aliases ────────────────────────────
+    # These existed in `core/intelligent_cache_bridge.py` and
+    # `core/services/dynamic_ai/orchestrator.py`. Defining them here means those
+    # modules can `from core.contracts.canonical_status import TaskType` with
+    # ZERO call-site changes — the names still resolve, but they now carry the
+    # canonical value.
+    #
+    # This is what closes the cache loop (#1037): the bridge used to build its
+    # cache key from the raw string, so `"code"` and `"coding"` produced
+    # different keys and the cache never hit. Now both are `"coding"`.
+    #
+    # (Python treats a duplicate value in an Enum body as an alias, so
+    # `TaskType.CODE is TaskType.CODING` — which is exactly the intent.)
+    CODE = "coding"                # intelligent_cache_bridge
+    CHAT = "general"               # intelligent_cache_bridge, orchestrator, rotator
+    BENGALI = "translation"        # intelligent_cache_bridge (bn-in / bn-out routing)
+    SUMMARIZE = "summarization"    # intelligent_cache_bridge
+    TRANSLATE = "translation"      # intelligent_cache_bridge
+    CLASSIFY = "classification"    # intelligent_cache_bridge
+    DEBUG = "debugging"            # intelligent_cache_bridge
+    REFACTOR = "coding"            # intelligent_cache_bridge
+    CODE_GENERATION = "coding"     # dynamic_ai/orchestrator
+    CODE_REVIEW = "review"         # dynamic_ai/orchestrator
+    CREATIVE_WRITING = "creative"  # dynamic_ai/orchestrator
+
+    # `core/intent.py` declared its members in lowercase. Those spellings are
+    # kept so the module can re-export this enum with no call-site changes.
+    general = "general"
+    coding = "coding"
+    reasoning = "reasoning"
+    translation = "translation"
+    summarization = "summarization"
+    sentiment = "sentiment"
+    vision = "vision"
+    creative = "creative"
+    research = "research"
+    review = "review"
+    debugging = "debugging"
+    classification = "classification"
+    admin = "admin"
+
 
 #: Every legacy spelling -> canonical value. This map is what makes the cache
 #: work: `intent.py` emits `"coding"`, `intelligent_cache_bridge` used to look
