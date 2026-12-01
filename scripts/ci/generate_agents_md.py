@@ -21,6 +21,11 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RULES_PATH = REPO_ROOT / ".github" / "constitution" / "rules.yml"
 AGENTS_PATH = REPO_ROOT / "AGENTS.md"
+# Tier-2 root-fix (audit #10): `core/AGENTS.md` ও `vscode/AGENTS.md` ছিল হাতে-লেখা
+# স্টেল ডকুমেন্ট (নেই-এমন supremeai-core / supremeai-vscode রিপোর নাম নিয়ে) —
+# এজেন্ট পুরনো নিয়ম পড়ে ভুল করত। এখন দুটোই root constitution-এর মিরর —
+# প্রতি রেন্ডারে একসাথে লেখা হয়, drift-check-ও তিনটাকেই দেখে।
+MIRROR_PATHS = [REPO_ROOT / "core" / "AGENTS.md", REPO_ROOT / "vscode" / "AGENTS.md"]
 
 HEADER = "<!-- GENERATED FILE — DO NOT EDIT BY HAND -->\n<!-- Source of truth: .github/constitution/rules.yml · Generator: scripts/ci/generate_agents_md.py -->\n<!-- CI drift check: unified-pipeline.yml → “AGENTS.md must match the constitution SSOT”. To change rules, edit rules.yml. -->\n"
 
@@ -178,21 +183,28 @@ def main() -> int:
     def _norm(s: str) -> str:
         return s.replace("\r\n", "\n")
 
+    targets = [Path(args.out)]
+    for mirror in MIRROR_PATHS:
+        if mirror not in targets:
+            targets.append(mirror)
+
     if args.check:
-        current = Path(args.out).read_text(encoding="utf-8")
-        if _norm(current) == _norm(rendered):
-            print("[PASSED] AGENTS.md is in sync with rules.yml")
+        drifted = []
+        for target in targets:
+            if not target.exists() or _norm(target.read_text(encoding="utf-8")) != _norm(rendered):
+                drifted.append(target.relative_to(REPO_ROOT).as_posix())
+        if not drifted:
+            print(f"[PASSED] AGENTS.md + {len(targets) - 1} mirror(s) in sync with rules.yml")
             return 0
-        print("[FAILED] AGENTS.md drifted from rules.yml — "
+        print(f"[FAILED] drifted from rules.yml: {', '.join(drifted)} — "
               "run `python scripts/ci/generate_agents_md.py` and commit")
         return 1
 
-    out_path = Path(args.out)
-    existing = out_path.read_text(encoding="utf-8") if out_path.exists() else ""
-    if "\r\n" in existing:
-        rendered = rendered.replace("\n", "\r\n")
-    out_path.write_text(rendered, encoding="utf-8")
-    print(f"[OK] AGENTS.md generated from {args.rules} ({len(rendered.splitlines())} lines)")
+    for target in targets:
+        existing = open(target, encoding="utf-8", newline="").read() if target.exists() else ""
+        content = rendered.replace("\n", "\r\n") if "\r\n" in existing else rendered
+        target.write_text(content, encoding="utf-8")
+        print(f"[OK] {target.relative_to(REPO_ROOT).as_posix()} generated from {args.rules} ({len(content.splitlines())} lines)")
     return 0
 
 
