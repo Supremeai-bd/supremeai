@@ -22,7 +22,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 RULES_PATH = REPO_ROOT / ".github" / "constitution" / "rules.yml"
 AGENTS_PATH = REPO_ROOT / "AGENTS.md"
 
-HEADER = "<!-- GENERATED FILE — DO NOT EDIT BY HAND -->\n<!-- Source of truth: .github/constitution/rules.yml · Generator: scripts/ci/generate_agents_md.py -->\n<!-- CI drift check: system-gates.yml → agents-md-sync. To change rules, edit rules.yml. -->\n"
+HEADER = "<!-- GENERATED FILE — DO NOT EDIT BY HAND -->\n<!-- Source of truth: .github/constitution/rules.yml · Generator: scripts/ci/generate_agents_md.py -->\n<!-- CI drift check: unified-pipeline.yml → “AGENTS.md must match the constitution SSOT”. To change rules, edit rules.yml. -->\n"
 
 
 def render(rules: dict) -> str:
@@ -170,16 +170,28 @@ def main() -> int:
     rules = yaml.safe_load(Path(args.rules).read_text(encoding="utf-8")) or {}
     rendered = render(rules)
 
+    # বাংলা মন্তব্য (drift root-fix): আগে --check কাঁচা তুলনা করত এবং write_text()
+    # সর্বদা LF লিখত — কিন্তু কমিট করা AGENTS.md CRLF হলে প্রতি রানেই মিথ্যা
+    # "drift" ফেইল হতো (নিউলাইন-নয়েজ, আসল কনটেন্ট-ড্রিফ্ট নয়)। এখন:
+    #   (১) যাচাই সবসময় newline-normalized তুলনা — OS/এডিটর নয়েজ ভুয়া fail দেবে না;
+    #   (২) লেখার সময় বর্তমান ফাইলের লাইন-এন্ডিং স্টাইল সম্মান — অকারণ diff-বিস্ফোরণ বন্ধ।
+    def _norm(s: str) -> str:
+        return s.replace("\r\n", "\n")
+
     if args.check:
         current = Path(args.out).read_text(encoding="utf-8")
-        if current == rendered:
+        if _norm(current) == _norm(rendered):
             print("[PASSED] AGENTS.md is in sync with rules.yml")
             return 0
         print("[FAILED] AGENTS.md drifted from rules.yml — "
               "run `python scripts/ci/generate_agents_md.py` and commit")
         return 1
 
-    Path(args.out).write_text(rendered, encoding="utf-8")
+    out_path = Path(args.out)
+    existing = out_path.read_text(encoding="utf-8") if out_path.exists() else ""
+    if "\r\n" in existing:
+        rendered = rendered.replace("\n", "\r\n")
+    out_path.write_text(rendered, encoding="utf-8")
     print(f"[OK] AGENTS.md generated from {args.rules} ({len(rendered.splitlines())} lines)")
     return 0
 

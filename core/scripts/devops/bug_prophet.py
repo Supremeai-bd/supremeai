@@ -722,6 +722,7 @@ if __name__ == "__main__":
 # --- Streaming Anomaly Detector ---
 import asyncio
 import math
+from core.bg_tasks import spawn
 
 # বাংলা: এই ইমপোর্টে আগে try/except fallback ছিল না — ফলে যখন এই মডিউলটি লাইভ
 # backend অ্যাপ থেকে `run_anomaly_detector_loop` হিসেবে ইমপোর্ট করা হতো (core.lifespan
@@ -804,7 +805,7 @@ class AnomalyDetector:
             )
             # Emit directly to bus (ensure we don't infinitely loop by checking error type)
             if event.error_type != "PREDICTED_OUTAGE":
-                asyncio.create_task(error_event_bus.async_emit(outage_event))
+                spawn(error_event_bus.async_emit(outage_event))
 
 
 async def run_anomaly_detector_loop():

@@ -114,7 +114,8 @@ async function readErrorMessage(response: Response): Promise<string | undefined>
     const data = (await response.clone().json()) as { error?: unknown; detail?: unknown };
     const msg = data?.error ?? data?.detail;
     return typeof msg === 'string' ? msg : undefined;
-  } catch {
+  } catch (err) {
+    console.debug('[edge-gateway] audit error-message parse failed:', err);
     return undefined;
   }
 }

@@ -38,6 +38,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from core.monitoring.logging_config import logger
+from core.bg_tasks import spawn
 
 # Import existing components
 from core.orchestration.swarm_orchestrator import (
@@ -329,7 +330,7 @@ class ZeroCostSwarmOrchestrator:
             self._recent_tasks = self._recent_tasks[-self._max_history_size // 2 :]
 
         # Record to learning engine
-        asyncio.create_task(
+        spawn(
             self._record_to_learning_engine(
                 "task_success",
                 {
@@ -366,7 +367,7 @@ class ZeroCostSwarmOrchestrator:
         )
 
         # Record to learning engine
-        asyncio.create_task(
+        spawn(
             self._record_to_learning_engine(
                 "task_failure",
                 {

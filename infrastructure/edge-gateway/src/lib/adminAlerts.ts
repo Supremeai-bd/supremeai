@@ -87,7 +87,8 @@ function httpsUrl(raw: unknown): URL | null {
       return null;
     }
     return url;
-  } catch {
+  } catch (err) {
+    console.debug('[edge-gateway] alert URL validation failed:', err);
     return null;
   }
 }
@@ -149,7 +150,8 @@ async function timedFetch(
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     return await fetchImpl(url, { redirect: 'manual', ...init, signal: controller.signal });
-  } catch {
+  } catch (err) {
+    console.warn('[edge-gateway] alert fetch failed:', err);
     return null;
   } finally {
     clearTimeout(timer);

@@ -54,6 +54,9 @@ export const IMPORT_SOURCES = new Set([
   'grok',
   'deepseek',
   'meta',
+  'inbox',
+  'browser',
+  'mobile-share',
   'other',
   'manual',
 ]);

@@ -24,6 +24,7 @@ import { createControlPlaneRoutes } from './routes/controlPlane';
 import { createEdgeUtilityRoutes } from './routes/edgeUtilityRoutes';
 import { createFeedbackRoutes } from './routes/feedback';
 import { createHealthRoutes } from './routes/health';
+import { createHomeRelayRoutes } from './routes/homeRelay';
 import { createMcpMemoryRoutes } from './routes/mcpMemory';
 import { createMcpModelRegistryRoutes } from './routes/mcpModelRegistry';
 import { createMcpTowerRoutes } from './routes/mcpTower';
@@ -88,6 +89,7 @@ export function createEdgeGatewayApp(deps: ApiDeps = {}): Hono<ApiEnv> {
   app.route('/', createAgentExecuteRoutes(deps));
   app.route('/', createControlPlaneRoutes(deps));
   app.route('/', createMcpTowerRoutes(deps));
+  app.route('/', createHomeRelayRoutes(deps));
   app.route('/', createEdgeUtilityRoutes(deps));
   app.route('/', createAdminAndVaultRoutes(deps));
 
@@ -147,7 +149,8 @@ export function createEdgeGatewayApp(deps: ApiDeps = {}): Hono<ApiEnv> {
             forwardedHeaders.set('X-SupremeAI-Key', guestToken);
           }
         }
-      } catch {
+      } catch (err) {
+        console.debug('[edge-gateway] guest token probe failed:', err);
         // Proceed cleanly and let upstream decide
       }
     }
@@ -193,7 +196,8 @@ export function createEdgeGatewayApp(deps: ApiDeps = {}): Hono<ApiEnv> {
           ) {
             upstreamRes = fallbackRes;
           }
-        } catch {
+        } catch (err) {
+          console.warn('[edge-gateway] upstream fallback failed:', err);
           // Retain original response
         }
       }
