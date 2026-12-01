@@ -35,6 +35,15 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+# বাংলা: python3 scripts/ci/<x>.py সরাসরি-রানে sys.path[0] = scripts/ci — repo-root
+# পথে না থাকলে scripts.*-import ব্যর্থ (live: ops-maintenance auto-PR জব 2026-12-01)।
+import os as _os
+import sys as _sys
+
+_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
+if _REPO_ROOT not in _sys.path:
+    _sys.path.insert(0, _REPO_ROOT)
+
 from scripts.ci.ai_knowledge_exchange import _gh_api_get, normalize_share_packet
 from scripts.ci.ingest_pr_knowledge import post_to_supabase
 from scripts.ci.supabase_rest import rest_json
