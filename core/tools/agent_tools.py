@@ -4,6 +4,7 @@ SupremeAI Core Agent Tools
 আগে এগুলো সম্পূর্ণ mock/hardcoded ছিল — এখন সম্পূর্ণ production-ready রিয়েল ইমপ্লিমেন্টেশন।
 """
 
+import hashlib
 import json
 import os
 import re
@@ -11,6 +12,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urljoin
 
 import httpx
 
@@ -393,19 +395,30 @@ def _agent_data_dir() -> Path:
     return Path(os.getenv("SUPREMEAI_AGENT_DATA_DIR", ".agents/agent-data"))
 
 
-def _store_path(name: str) -> Path:
-    p = _agent_data_dir() / f"{name}.jsonl"
+def _require_store_owner() -> str:
+    """Resolve authenticated tenant/owner context for local stores (fail-closed)."""
+    owner = (CURRENT_TOOL_OWNER.get() or "").strip()
+    if not owner or owner == "*":
+        raise PermissionError(
+            "Authenticated tenant/owner context is required for local agent store isolation"
+        )
+    return owner
+
+
+def _store_path(name: str, owner: str) -> Path:
+    bucket = hashlib.sha256(owner.encode("utf-8")).hexdigest()[:24]
+    p = _agent_data_dir() / "tenants" / bucket / f"{name}.jsonl"
     p.parent.mkdir(parents=True, exist_ok=True)
     return p
 
 
-def _store_append(name: str, record: dict) -> None:
-    with _store_path(name).open("a", encoding="utf-8") as f:
+def _store_append(name: str, record: dict, owner: str) -> None:
+    with _store_path(name, owner).open("a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
 
 
-def _store_all(name: str) -> list:
-    p = _store_path(name)
+def _store_all(name: str, owner: str) -> list:
+    p = _store_path(name, owner)
     if not p.exists():
         return []
     rows: list = []
@@ -413,16 +426,19 @@ def _store_all(name: str) -> list:
         line = line.strip()
         if line:
             try:
-                rows.append(json.loads(line))
+                rec = json.loads(line)
             except json.JSONDecodeError:
                 continue
+            if isinstance(rec, dict) and rec.get("owner") == owner:
+                rows.append(rec)
     return rows
 
 
-def _store_rewrite(name: str, rows: list) -> None:
-    with _store_path(name).open("w", encoding="utf-8") as f:
+def _store_rewrite(name: str, rows: list, owner: str) -> None:
+    with _store_path(name, owner).open("w", encoding="utf-8") as f:
         for r in rows:
-            f.write(json.dumps(r, ensure_ascii=False, default=str) + "\n")
+            if isinstance(r, dict) and r.get("owner") == owner:
+                f.write(json.dumps(r, ensure_ascii=False, default=str) + "\n")
 
 
 def _now_iso() -> str:
@@ -465,20 +481,45 @@ async def supabase_query(
 
 
 # ── Web fetch (read-only) ──────────────────────────────
+_MAX_FETCH_REDIRECTS = 5
+
+
+def _is_safe_fetch_url(target: str) -> bool:
+    """Validate scheme and destination host/IP via the platform SSRF policy."""
+    if not re.match(r"^https?://", target or ""):
+        return False
+    from core.security import is_safe_url
+
+    return bool(is_safe_url(target))
+
+
 async def web_fetch(url: str, max_chars: int = 8000) -> str:
-    """Fetch a web page's text content (read-only research). No browser session needed."""
-    if not re.match(r"^https?://", url or ""):
-        return "Refused: only http(s) URLs are allowed."
+    """Fetch a web page's text content (read-only research, SSRF-guarded on every hop)."""
+    current = (url or "").strip()
+    if not _is_safe_fetch_url(current):
+        return "Refused: URL is disallowed by security policy (non-http(s) or internal/private target)."
     try:
         async with httpx.AsyncClient(
-            timeout=15.0, follow_redirects=True, headers={"User-Agent": "SupremeAI-Agent/1.0"}
+            timeout=15.0,
+            follow_redirects=False,
+            headers={"User-Agent": "SupremeAI-Agent/1.0"},
         ) as client:
-            resp = await client.get(url)
-        resp.raise_for_status()
-        text = resp.text or ""
+            for _ in range(_MAX_FETCH_REDIRECTS + 1):
+                resp = await client.get(current)
+                if 300 <= resp.status_code < 400:
+                    headers = getattr(resp, "headers", None) or {}
+                    loc = headers.get("location") or headers.get("Location") or ""
+                    if not loc:
+                        return "Refused: redirect missing Location header."
+                    current = urljoin(current, str(loc))
+                    if not _is_safe_fetch_url(current):
+                        return "Refused: redirect target blocked by SSRF security policy."
+                    continue
+                resp.raise_for_status()
+                return (resp.text or "")[: int(max_chars)]
+            return "Refused: too many redirects."
     except Exception as exc:
         return f"Fetch failed: {exc}"
-    return text[: int(max_chars)]
 
 
 # ── Workspace file tools (path-guarded) ────────────────
@@ -529,24 +570,33 @@ async def file_write(path: str, content: str) -> str:
 
 # ── Memory (local JSONL knowledge store) ───────────────
 async def memory_store(content: str, kind: str = "fact", tags: str = "") -> str:
-    """Persist a memory entry (fact/note/instruction) for later recall."""
+    """Persist a memory entry (fact/note/instruction) for later recall (tenant-scoped)."""
     if not content:
         return "Refused: content is required."
+    try:
+        owner = _require_store_owner()
+    except PermissionError as exc:
+        return f"Refused: {exc}"
     rid = f"mem_{uuid.uuid4().hex[:10]}"
     rec = {
         "id": rid,
+        "owner": owner,
         "kind": kind,
         "tags": [t.strip() for t in tags.split(",") if t.strip()],
         "content": content,
         "created_at": _now_iso(),
     }
-    _store_append("memory", rec)
+    _store_append("memory", rec, owner)
     return json.dumps({"stored": True, "id": rid, "kind": kind}, ensure_ascii=False)
 
 
 async def memory_recall(query: str = "", limit: int = 10) -> str:
-    """Recall stored memories, optionally filtered by a substring query."""
-    rows = _store_all("memory")
+    """Recall stored memories for the caller's tenant, optionally filtered by substring."""
+    try:
+        owner = _require_store_owner()
+    except PermissionError as exc:
+        return f"Refused: {exc}"
+    rows = [r for r in _store_all("memory", owner) if r.get("owner") == owner]
     if query:
         q = query.lower()
         rows = [r for r in rows if q in (r.get("content", "") + " " + " ".join(r.get("tags", []))).lower()]
@@ -558,24 +608,32 @@ async def memory_recall(query: str = "", limit: int = 10) -> str:
 
 # ── Tasks (local planner) ──────────────────────────────
 async def task_create(title: str, description: str = "", priority: str = "normal") -> str:
-    """Create a tracked task with status 'open' for the agent's own planning."""
+    """Create a tracked task with status 'open' for the caller's tenant."""
     if not title:
         return "Refused: title is required."
+    try:
+        owner = _require_store_owner()
+    except PermissionError as exc:
+        return f"Refused: {exc}"
     tid = f"task_{uuid.uuid4().hex[:8]}"
     rec = {
-        "id": tid, "title": title, "description": description, "priority": priority,
-        "status": "open", "created_at": _now_iso(), "notes": [],
+        "id": tid, "owner": owner, "title": title, "description": description,
+        "priority": priority, "status": "open", "created_at": _now_iso(), "notes": [],
     }
-    _store_append("tasks", rec)
+    _store_append("tasks", rec, owner)
     return json.dumps({"created": True, "id": tid, "status": "open"}, ensure_ascii=False)
 
 
 async def task_update(task_id: str, status: str = "", note: str = "") -> str:
-    """Update a task's status and/or append a progress note."""
-    rows = _store_all("tasks")
+    """Update a task's status and/or append a progress note (caller's tenant only)."""
+    try:
+        owner = _require_store_owner()
+    except PermissionError as exc:
+        return f"Refused: {exc}"
+    rows = _store_all("tasks", owner)
     found = False
     for r in rows:
-        if r.get("id") == task_id:
+        if r.get("id") == task_id and r.get("owner") == owner:
             found = True
             if status:
                 r["status"] = status
@@ -583,7 +641,7 @@ async def task_update(task_id: str, status: str = "", note: str = "") -> str:
                 r.setdefault("notes", []).append({"at": _now_iso(), "note": note})
     if not found:
         return f"Task not found: {task_id}"
-    _store_rewrite("tasks", rows)
+    _store_rewrite("tasks", rows, owner)
     return json.dumps(
         {"updated": True, "id": task_id, "status": status or "(unchanged)"}, ensure_ascii=False
     )
@@ -598,9 +656,16 @@ async def approval_request(title: str, detail: str = "", risk: str = "R2") -> st
     """
     if not title:
         return "Refused: title is required."
+    try:
+        owner = _require_store_owner()
+    except PermissionError as exc:
+        return f"Refused: {exc}"
     aid = f"apr_{uuid.uuid4().hex[:8]}"
-    rec = {"id": aid, "title": title, "detail": detail, "risk": risk, "status": "pending", "created_at": _now_iso()}
-    _store_append("approvals", rec)
+    rec = {
+        "id": aid, "owner": owner, "title": title, "detail": detail,
+        "risk": risk, "status": "pending", "created_at": _now_iso(),
+    }
+    _store_append("approvals", rec, owner)
     return json.dumps(
         {
             "approval_id": aid,

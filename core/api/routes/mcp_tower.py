@@ -9,6 +9,7 @@ directly (session handshake + CORS), so Core API acts as the bridge:
 from __future__ import annotations
 
 import json
+import logging
 import os
 from datetime import UTC, datetime
 from typing import Any
@@ -100,7 +101,12 @@ async def _call_tower_tool(name: str, arguments: dict[str, Any] | None = None) -
     try:
         return parse_tower_response(call_resp)
     except TowerResponseError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        detail = (
+            "Tower tool call failed"
+            if exc.args and exc.args[0] == "Tower tool call failed"
+            else "Invalid Tower response"
+        )
+        raise HTTPException(status_code=502, detail=detail) from None
 
 
 _CATEGORY_MAP = {
@@ -199,6 +205,21 @@ _RENDER_SVC_MAP = {
 }
 
 
+_log = logging.getLogger(__name__)
+
+
+def _resolve_render_service_id(service_id: str) -> tuple[str, frozenset[str], str]:
+    svc_envs, key_env = _RENDER_SVC_MAP[service_id]
+    if isinstance(svc_envs, str):
+        svc_envs = (svc_envs,)
+    rid = ""
+    for env_k in svc_envs:
+        rid = os.getenv(env_k, "")
+        if rid:
+            break
+    return rid, frozenset(svc_envs), key_env
+
+
 async def _restart_render_service(service_id: str) -> dict:
     """Restart one known render-* service via the Render API.
 
@@ -208,14 +229,7 @@ async def _restart_render_service(service_id: str) -> dict:
     """
     if not isinstance(service_id, str) or service_id not in _RENDER_SVC_MAP:
         raise HTTPException(status_code=404, detail="service restart not supported")
-    svc_envs, key_env = _RENDER_SVC_MAP[service_id]
-    if isinstance(svc_envs, str):
-        svc_envs = (svc_envs,)
-    rid = ""
-    for env_k in svc_envs:
-        rid = os.getenv(env_k, "")
-        if rid:
-            break
+    rid, _, key_env = _resolve_render_service_id(service_id)
     if key_env == "RENDER_API_PAYKARI":
         api_key = os.getenv(key_env) or os.getenv("RENDER_API_KEY_PAYKARI")
         if not rid or not api_key:
@@ -276,15 +290,22 @@ async def reboot_all(_: dict = Depends(get_current_admin)) -> dict:
     ]
     ids = [sid for sid in order if sid in _RENDER_SVC_MAP]
     ids += [sid for sid in _RENDER_SVC_MAP if sid not in ids]
+    seen_targets: set[object] = set()
     results: list[dict] = []
     for sid in ids:
+        rid, env_group, _ = _resolve_render_service_id(sid)
+        dedup_key: object = ("rid", rid) if rid else ("env", env_group)
+        if dedup_key in seen_targets:
+            continue
+        seen_targets.add(dedup_key)
         try:
             match = await _restart_render_service(sid)
             results.append({"serviceId": sid, "restart_status": "accepted", "status": match.get("status")})
         except HTTPException as exc:
             results.append({"serviceId": sid, "restart_status": "failed", "error": exc.detail})
-        except Exception as exc:  # noqa: BLE001 — report, never abort the batch
-            results.append({"serviceId": sid, "restart_status": "failed", "error": str(exc)})
+        except Exception:  # noqa: BLE001 — report safely, never abort batch or expose stack/exception details
+            _log.warning("Unexpected failure restarting service %s in reboot_all", sid, exc_info=True)
+            results.append({"serviceId": sid, "restart_status": "failed", "error": "Service restart failed"})
     ok = sum(1 for r in results if r["restart_status"] == "accepted")
     return {"restarted": ok, "total": len(results), "results": results}
 
