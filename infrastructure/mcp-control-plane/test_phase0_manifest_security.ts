@@ -42,4 +42,19 @@ assert.equal((sanitized as any).headers.authorization, undefined, "authorization
 assert.ok((sanitized as any).connectionString.startsWith("sha256:"), "connectionString should be fingerprinted");
 assert.equal((sanitized as any).apiKeyRef, "infisical:RENDER_API_KEY_5", "Allowlisted non-secret metadata must be preserved");
 
+// বাংলা মন্তব্য: nested auth config থেকে SMTP password ও provider API key বের হবে না।
+const authConfig = redactSensitiveData({
+  configs: [{ SMTP_PASS: "dummy-smtp-credential", provider_api_key: "dummy-provider-key", smtp_host: "smtp.example.invalid" }],
+  serviceApiKey: "dummy-camel-key",
+  smtpPass: "dummy-camel-pass",
+  apiKeyRef: "SUPABASE_SERVICE_ROLE_KEY",
+}) as any;
+assert.equal(authConfig.configs[0].SMTP_PASS, undefined);
+assert.equal(authConfig.configs[0].provider_api_key, undefined);
+assert.equal(authConfig.serviceApiKey, undefined);
+assert.equal(authConfig.smtpPass, undefined);
+assert.equal(authConfig.configs[0].smtp_host, "smtp.example.invalid");
+assert.equal(authConfig.apiKeyRef, "SUPABASE_SERVICE_ROLE_KEY");
+assert.ok(!JSON.stringify(authConfig).includes("dummy-"));
+
 console.log("Phase 0 service manifest and redaction tests passed successfully");

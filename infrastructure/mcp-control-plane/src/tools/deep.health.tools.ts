@@ -6,6 +6,39 @@ import { pingRedis } from "../adapters/redis/index.js";
 import { getServiceHealth } from "../adapters/render/index.js";
 import { resolveServiceTarget, toServiceRef } from "../diagnostics/service_manifest.js";
 
+/** Probe the configured REST endpoint; success does not prove schema parity. */
+export async function probeSupabaseRest(url: string, key: string) {
+  if (!url || !key) {
+    return { status: "unconfigured", note: "Missing SUPABASE_URL or key" };
+  }
+  try {
+    const start = Date.now();
+    const res = await httpRequest(`${url.replace(/\/+$/, "")}/rest/v1/`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+      timeoutMs: 6000,
+    });
+    const latencyMs = Date.now() - start;
+    const isCold = latencyMs > 4000;
+    // বাংলা মন্তব্য: HTTP রেসপন্স পেলেই সুস্থ নয়; বিশেষত 404 সফল নয়।
+    const status = res.status >= 200 && res.status < 300 ? "healthy"
+      : res.status === 401 || res.status === 403 ? "unauthenticated"
+      : res.status === 404 ? "misconfigured"
+      : res.status >= 500 && res.status < 600 ? "unhealthy"
+      : "unknown";
+    return {
+      status,
+      httpStatus: res.status,
+      latencyMs,
+      coldStartDetected: isCold,
+      note: status === "healthy"
+        ? (isCold ? "REST endpoint responded with high latency; schema parity not verified" : "REST endpoint responded successfully; schema parity not verified")
+        : `REST probe returned HTTP ${res.status}; endpoint health is not verified`,
+    };
+  } catch (err) {
+    return { status: "unreachable", error: (err as Error).message };
+  }
+}
+
 /**
  * Deep Health & Free-Tier Sentinel Tool
  * Provides ground-truth health probes and free-tier boundary checks.
@@ -34,37 +67,11 @@ export async function registerDeepHealthTools(server: McpServer): Promise<void> 
         },
       };
 
-      // 1. Supabase Reality Check (Auth + REST latency & RLS readiness)
-      try {
-        const sbStart = Date.now();
-        const sbUrl = env.supabase.url;
-        const sbKey = env.supabase.serviceRoleKey || env.supabase.anonKey;
-        if (sbUrl && sbKey) {
-          const res = await httpRequest(`${sbUrl}/rest/v1/`, {
-            headers: {
-              apikey: sbKey,
-              Authorization: `Bearer ${sbKey}`,
-            },
-            timeoutMs: 6000,
-          });
-          const sbLatency = Date.now() - sbStart;
-          const isCold = sbLatency > 4000;
-          results.probes.supabase = {
-            status: res.status === 200 || res.status === 404 ? "healthy" : "degraded",
-            httpStatus: res.status,
-            latencyMs: sbLatency,
-            coldStartDetected: isCold,
-            note: isCold ? "High latency detected; database/edge may be cold-starting" : "Optimal latency",
-          };
-        } else {
-          results.probes.supabase = { status: "unconfigured", note: "Missing SUPABASE_URL or key" };
-        }
-      } catch (err) {
-        results.probes.supabase = {
-          status: "unreachable",
-          error: (err as Error).message,
-        };
-      }
+      // 1. Supabase REST endpoint probe (not a schema or RLS check).
+      results.probes.supabase = await probeSupabaseRest(
+        env.supabase.url,
+        env.supabase.serviceRoleKey || env.supabase.anonKey,
+      );
 
       // 2. Upstash Redis Quota & Latency Check
       try {

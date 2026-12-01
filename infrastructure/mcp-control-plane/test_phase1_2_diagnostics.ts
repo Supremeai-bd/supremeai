@@ -10,6 +10,7 @@ import {
   diagnoseRelease,
   resolveTarget,
 } from "./src/tools/diagnostic.tools.js";
+import { verifyReleaseCandidate } from "./src/diagnostics/release_verifier.js";
 
 async function runTests() {
   console.log("Running Phase 1 & Phase 2 diagnostic contract tests...");
@@ -35,6 +36,26 @@ async function runTests() {
     apiParity.status === "pass" || apiParity.status === "unknown" || apiParity.status === "fail",
     "API schema parity check must return valid EvidenceStatus",
   );
+
+  // বাংলা মন্তব্য: introspection ব্যর্থতা drift নয়; verified missing table-ই fail।
+  const metadataDisabled = await probeSchemaParity("api", async () => {
+    throw new Error('Failed to fetch schema: {"code":"PGRST126","message":"Root endpoint metadata is disabled"}');
+  });
+  assert.equal(metadataDisabled.status, "unknown");
+  assert.equal(metadataDisabled.details?.reason, "SUPABASE_SCHEMA_METADATA_DISABLED");
+  const candidate = await verifyReleaseCandidate("api", {
+    sourceCommit: "abc1234", runtimeCommit: "abc1234", redisStatus: "pass",
+    smokeStatus: "pass", supabaseStatus: metadataDisabled.status,
+  });
+  assert.notEqual(candidate.finalStatus, "verified", "Unknown schema parity must not verify a release");
+  const networkError = await probeSchemaParity("api", async () => { throw new Error("network unavailable"); });
+  assert.equal(networkError.status, "unknown");
+  const missingTables = await probeSchemaParity("api", async () => ({ tables: ["unrelated_table"] }));
+  assert.equal(missingTables.status, "fail");
+  const completeSchema = await probeSchemaParity("api", async () => ({
+    tables: ["audit_logs", "agent_sessions", "tasks", "system_events"],
+  }));
+  assert.equal(completeSchema.status, "pass");
 
   // 3. Dependency Probing Tests
   const depReport = await probeServiceDependencies("api");

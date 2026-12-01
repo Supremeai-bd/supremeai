@@ -160,9 +160,9 @@ export async function registerSlotTools(server: McpServer): Promise<void> {
 
   server.tool(
     "slot.status",
-    "Live slot state: role, status, credential fingerprint, store-verification freshness (fail-closed diagnostics).",
+    "Live state for one slot. Required: name (for example agent-1 or slot_agent-1). For a tenant-scoped list, use slot.list with administrator authorization.",
     {
-      name: z.string().describe("Slot name or full slot id"),
+      name: z.string().describe("Required slot name or full slot id, e.g. agent-1 or slot_agent-1."),
     },
     { readOnlyHint: true, idempotentHint: true },
     async (args) => {

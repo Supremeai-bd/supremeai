@@ -1572,7 +1572,13 @@ def _set_safety_mode(mode: str) -> str:
 async def cp_overview():
     pending_count = len([t for t in _pending_hitl.values() if t.get("status") == "pending"])
     now_iso = datetime.now(timezone.utc).isoformat()
-    git_sha = os.getenv("RENDER_GIT_COMMIT", "").strip() or os.getenv("GIT_COMMIT", "").strip() or "619bad0"
+    # বাংলা মন্তব্য: অজানা build-এ প্রকৃত commit-এর মতো ফলব্যাক দেখাব না।
+    git_sha = (
+        os.getenv("RENDER_GIT_COMMIT", "").strip()
+        or os.getenv("GIT_COMMIT", "").strip()
+        or os.getenv("SUPREME_COMMIT_SHA", "").strip()
+        or "unknown"
+    )
     return {
         "status": "ok",
         "safetyMode": _get_safety_mode(),
@@ -1583,6 +1589,7 @@ async def cp_overview():
         "unclaimedBridgeCount": 0,
         "latestGithubCommit": {
             "sha": git_sha[:7],
+            "provenanceMissing": git_sha == "unknown",
             "message": "SupremeAI Production Gateway Release",
             "author": "SupremeAI",
             "date": now_iso,

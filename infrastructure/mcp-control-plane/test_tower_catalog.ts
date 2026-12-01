@@ -237,4 +237,16 @@ await RequestContextStore.run(guest, async () => {
   await server.close();
 }
 
-console.log("test_tower_catalog: OK (6 groups — discovery, describe, invoke, destructive, RBAC, e2e)");
+// বাংলা মন্তব্য: real registration-এ single-slot নাম বাধ্যতামূলক; অনুমান করে তালিকা খুলবে না।
+{
+  const { registerSlotTools } = await import("./src/tools/slot.tools.js");
+  const slotServer = new McpServer({ name: "slot-schema-test", version: "1.0.0" });
+  await registerSlotTools(slotServer);
+  const registered = (slotServer as any)._registeredTools["slot.status"];
+  assert.ok(registered, "real slot.status tool must be registered");
+  assert.match(registered.description, /Required: name/);
+  assert.match(registered.description, /agent-1/);
+  assert.match(registered.inputSchema.shape.name.description, /slot_agent-1/);
+  assert.equal(registered.inputSchema.shape.name.isOptional(), false);
+}
+console.log("test_tower_catalog: OK (discovery, describe, invoke, destructive, RBAC, e2e, slot schema)");

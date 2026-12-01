@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { probeSupabaseRest } from "./src/tools/deep.health.tools.js";
 import { upstashRestUrl, mapConcurrentSettled } from "./src/tools/system.tools.js";
 import { getAccountsForRole, getHealthCheckAccountsForRole } from "./src/registry/account.registry.js";
 
@@ -49,5 +50,32 @@ const fulfilled = results.filter((r) => r.status === "fulfilled");
 const rejected = results.filter((r) => r.status === "rejected");
 assert.equal(fulfilled.length, totalTasks - 1);
 assert.equal(rejected.length, 1);
+
+// বাংলা মন্তব্য: বাস্তব প্রোবটি mocked HTTP response পায়; কোনো লাইভ credential লাগে না।
+const originalFetch = globalThis.fetch;
+try {
+  for (const [code, expected] of [
+    [200, "healthy"], [204, "healthy"], [401, "unauthenticated"],
+    [403, "unauthenticated"], [404, "misconfigured"], [429, "unknown"],
+    [500, "unhealthy"], [503, "unhealthy"],
+  ] as const) {
+    globalThis.fetch = async (input, init) => {
+      assert.equal(String(input), "https://supabase.example.invalid/rest/v1/");
+      assert.equal((init?.headers as Record<string, string>).apikey, "test-key");
+      return new Response(code === 204 ? null : "{}", { status: code });
+    };
+    const probe = await probeSupabaseRest("https://supabase.example.invalid/", "test-key");
+    assert.equal(probe.status, expected, `HTTP ${code} must be ${expected}`);
+    assert.equal(probe.httpStatus, code);
+    if (code !== 200 && code !== 204) assert.notEqual(probe.status, "healthy");
+  }
+  const unconfigured = await probeSupabaseRest("", "");
+  assert.equal(unconfigured.status, "unconfigured");
+  globalThis.fetch = async () => { throw new Error("offline"); };
+  const unreachable = await probeSupabaseRest("https://supabase.example.invalid", "test-key");
+  assert.equal(unreachable.status, "unreachable");
+} finally {
+  globalThis.fetch = originalFetch;
+}
 
 console.log("✅ test_system_health_probe: all assertions passed! Peak concurrency:", peakConcurrent);
