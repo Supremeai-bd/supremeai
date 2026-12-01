@@ -5,6 +5,7 @@ import { globalApprovalManager, type ApprovalRequest } from "../policy/approvals
 import { globalHITLManager } from "../policy/approvals/hitl.js";
 import { globalRiskEngine } from "../policy/risk.engine.js";
 import { assertBranchWriteAllowed, claimBranch } from "../lib/branch_claim.js"; // #1099 multi-agent branch-ownership guard
+import { applyPrQueueOp, assertValidEntries, parsePrQueue, serializePrQueue, QUEUE_PATH, QUEUE_REPO } from "../lib/pr_queue.js"; // rank-changer core (pr_pipeline_policy.agent_re_rank_via_mcp)
 
 // বাংলা মন্তব্য: agent, admin ও supremeadmin রোলের জন্য অনুমতি যাচাই।
 function requireAgentOrAbove(): void {
@@ -938,6 +939,85 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         return ok(data);
       } catch (e) {
   console.error(e instanceof Error ? e.name : "error_24");
+        return err(e);
+      }
+    }
+  );
+
+  server.tool(
+    "pr_queue.re_rank",
+    "Agent-facing rank changer for config/pr_pipeline_queue.yaml (rules.yml :: pr_pipeline_policy.agent_re_rank_via_mcp). Promote/demote/move/add/remove a PR entry or mark it needs-fix — one call does the CAS write and best-effort queue:rank-N label sync so admins approve PRs in rank order. reason and agentId are mandatory (audit).",
+    {
+      action: z.enum(["promote", "demote", "set_position", "add", "remove", "set_status"]).describe("Rank operation to apply"),
+      pr: z.number().int().positive().describe("PR number"),
+      repo: z.enum(["supremeai", "supremeai-public"]).optional().describe("Cross-repo dimension (default: supremeai)"),
+      position: z.number().int().min(1).optional().describe("1-based target rank (set_position/add)"),
+      level: z.number().int().min(1).max(3).optional().describe("Priority level 1/2/3 (add)"),
+      lane: z.enum(["bridge", "agent", "owner-merge"]).optional().describe("Merge lane (add)"),
+      status: z.enum(["open", "needs-fix", "blocked"]).optional().describe("Drain-gate status (set_status/add)"),
+      fixNote: z.string().optional().describe("Required when status is needs-fix/blocked"),
+      reason: z.string().min(3).describe("Mandatory audit reason for this rank change"),
+      agentId: z.string().min(1).describe("Calling agent id (attribution)"),
+    },
+    { readOnlyHint: false, destructiveHint: true },
+    async ({ action, pr, repo, position, level, lane, status, fixNote, reason, agentId }) => {
+      try {
+        requireAgentOrAbove();
+        const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+        if (!token) throw new Error("GITHUB_TOKEN / GH_TOKEN not configured");
+        const ghHeaders = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" };
+        const queueUrl = `https://api.github.com/repos/${QUEUE_REPO}/contents/${QUEUE_PATH}`;
+        // ১) SSOT পড়ো (কিউ-ফাইল সর্বদা QUEUE_REPO-র config/ এ থাকে)
+        const current = await httpJson(queueUrl, { headers: ghHeaders }) as { sha?: unknown; content?: unknown; encoding?: unknown };
+        const fileSha = typeof current?.sha === "string" ? current.sha : "";
+        const encoded = typeof current?.content === "string" ? current.content : "";
+        if (!fileSha || !encoded || current?.encoding !== "base64") throw new Error("pr_pipeline_queue.yaml unreadable from " + QUEUE_REPO);
+        const raw = Buffer.from(encoded, "base64").toString("utf8");
+        const { header, entries } = parsePrQueue(raw);
+        const previousRank = entries.findIndex((e) => e.pr === pr && e.repo === (repo ?? "supremeai")) + 1;
+        // ২) অপ প্রয়োগ + চুক্তি-যাচাই
+        const next = applyPrQueueOp(entries, { action, pr, repo, position, level, lane, status, fixNote, reason, agentId });
+        assertValidEntries(next);
+        // ৩) CAS লেখো (stale-sha = 409 → স্পষ্ট-বার্তায় ব্যর্থ)
+        const putBody = {
+          message: `chore(queue): ${action} PR #${pr} (${repo ?? "supremeai"}) by ${agentId} — ${reason.slice(0, 140)} [agent:${agentId}]`,
+          content: Buffer.from(serializePrQueue(header, next), "utf8").toString("base64"),
+          sha: fileSha,
+        };
+        await httpJson(queueUrl, { method: "PUT", headers: { ...ghHeaders, "Content-Type": "application/json" }, body: JSON.stringify(putBody) });
+        const newRank = next.findIndex((e) => e.pr === pr && e.repo === (repo ?? "supremeai")) + 1;
+        // ৪) বেস্ট-এফোর্ট queue:rank-N label sync (rank-দৃশ্যমানতা; per-PR ব্যর্থতা গোটা-অপ ভাঙবে না)
+        let labelsSynced = false;
+        try {
+          for (let i = 0; i < next.length; i += 1) {
+            const e = next[i];
+            const labels = [`queue:rank-${i + 1}`];
+            if (e.status === "needs-fix") labels.push("queue:needs-fix");
+            if (e.status === "blocked") labels.push("queue:blocked");
+            const issueLabelsUrl = `https://api.github.com/repos/${QUEUE_REPO.split("/")[0]}/${e.repo}/issues/${e.pr}/labels`;
+            try {
+              const existing = await httpJson(issueLabelsUrl, { headers: ghHeaders }) as Array<{ name?: unknown }>;
+              const keep = Array.isArray(existing)
+                ? existing.map((l) => (typeof l?.name === "string" ? l.name : "")).filter((n) => n && !n.startsWith("queue:"))
+                : [];
+              await httpJson(issueLabelsUrl, { method: "PUT", headers: { ...ghHeaders, "Content-Type": "application/json" }, body: JSON.stringify({ labels: [...keep, ...labels] }) });
+              for (const label of labels) {
+                await httpJson(`https://api.github.com/repos/${QUEUE_REPO.split("/")[0]}/${e.repo}/labels`, { method: "POST", headers: { ...ghHeaders, "Content-Type": "application/json" }, body: JSON.stringify({ name: label, color: "1d76db" }) });
+              }
+            } catch { /* এই-PR-এর label sync ব্যর্থ → পরের-এন্ট্রি */ }
+          }
+          labelsSynced = true;
+        } catch { /* বেস্ট-এফোর্ট */ }
+        return ok({
+          action, pr, repo: repo ?? "supremeai",
+          previousRank: previousRank > 0 ? previousRank : null,
+          newRank: newRank > 0 ? newRank : null,
+          queueSize: next.length,
+          queue: next.map((e, i) => ({ rank: i + 1, pr: e.pr, repo: e.repo, level: e.level, lane: e.lane, status: e.status })),
+          labelsSynced,
+        });
+      } catch (e) {
+  console.error(e instanceof Error ? e.name : "error_25");
         return err(e);
       }
     }
