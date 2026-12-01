@@ -50,6 +50,18 @@ def test_entry_schema_valid() -> None:
         assert str(entry.get("reason", "")).strip(), "রি-র‍্যাঙ্ক/সিডিং-কারণ (reason) বাধ্যতামূলক"
 
 
+def test_status_schema_and_fix_note_contract() -> None:
+    """status: open|needs-fix|blocked; needs-fix/blocked হলে fix_note বাধ্যতামূলক।
+    rank স্ট্যাটাস-দ্বারা বদলায় না — কেবল ড্রেইন-গেট (needs_fix_status policy)।"""
+    for entry in _queue()["queue"]:
+        status = entry.get("status", "open")
+        assert status in {"open", "needs-fix", "blocked"}, f"#{entry['pr']}: অবৈধ status '{status}'"
+        if status in {"needs-fix", "blocked"}:
+            assert str(entry.get("fix_note", "")).strip(), (
+                f"#{entry['pr']}: {status}-স্ট্যাটাসে fix_note বাধ্যতামূলক"
+            )
+
+
 def test_cross_repo_dimension_never_dropped() -> None:
     """পাবলিক-রিপো কিউ-সদস্যতা সর্বদা উপস্থিত — cross-repo অপশন মাথায় রাখা বাধ্যতামূলক।"""
     text = QUEUE.read_text(encoding="utf-8")
