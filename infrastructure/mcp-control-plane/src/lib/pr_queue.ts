@@ -116,6 +116,12 @@ export function assertValidEntries(entries: PrQueueEntry[]): void {
   }
 }
 
+/** level 1..3 — scheduled reconcile (level, PR#) ক্রমে স্থায়ী-প্রায়োরিটি। */
+function assertLevel(level: number): number {
+  if (!Number.isInteger(level) || level < 1 || level > 3) throw new Error(`invalid level ${level} (1..3)`);
+  return level;
+}
+
 function move<T>(items: T[], from: number, to: number): T[] {
   const next = [...items];
   const [item] = next.splice(from, 1);
@@ -162,12 +168,19 @@ export function applyPrQueueOp(entries: PrQueueEntry[], op: PrQueueOp): PrQueueE
       return next;
     }
     case "promote":
-      return move(entries, idx, 0);
     case "demote":
-      return move(entries, idx, entries.length - 1);
     case "set_position": {
-      if (!op.position || op.position < 1) throw new Error("set_position requires position >= 1");
-      return move(entries, idx, op.position - 1);
+      if (op.action === "set_position" && (!op.position || op.position < 1)) {
+        throw new Error("set_position requires position >= 1");
+      }
+      const target = op.action === "promote" ? 0 : op.action === "demote" ? entries.length - 1 : (op.position as number) - 1;
+      const next = move(entries, idx, target);
+      // level সহ দিলে স্থায়ী-প্রায়োরিটি — scheduled reconcile (level, PR#)-ক্রমে এটিই রাখে
+      if (op.level != null) {
+        const j = next.findIndex((e) => e.pr === op.pr && e.repo === repo);
+        next[j] = { ...next[j], level: assertLevel(op.level) };
+      }
+      return next;
     }
     default:
       throw new Error(`unknown action '${(op as { action?: string }).action}'`);
