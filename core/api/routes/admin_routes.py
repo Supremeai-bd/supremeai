@@ -53,7 +53,7 @@ import secrets
 import time
 import uuid
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from core.monitoring.logging_config import logger

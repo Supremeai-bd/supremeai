@@ -279,7 +279,8 @@ export async function handleWebhookIngest(
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
       }
-    } catch {
+    } catch (err) {
+      console.warn('[edge-gateway] webhook dedupe check failed:', err);
       // dedupe-যাচাই ব্যর্থ → নীরবে এগোনো (at-least-once প্রযোজক নিরাপদ), ইনজেকশন বন্ধ নয়।
     }
   }

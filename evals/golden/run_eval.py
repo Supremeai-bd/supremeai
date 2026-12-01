@@ -72,11 +72,13 @@ def _extract_json_objects(text: str):
                 depth -= 1
                 if depth == 0:
                     try:
-                        obj = json.loads(text[i:j + 1])
-                        if isinstance(obj, dict):
-                            yield obj
-                    except Exception:
-                        pass
+                        candidate = json.loads(text[i:j + 1])
+                    except json.JSONDecodeError:
+                        # বাংলা: ভারসাম্য-কোষটি JSON নয় — প্রোব মিস স্বাভাবিক;
+                        # অন্য যেকোনো exception এখন চুপ করে যাবে না (fail-closed)।
+                        candidate = None
+                    if isinstance(candidate, dict):
+                        yield candidate
                     break
 
 

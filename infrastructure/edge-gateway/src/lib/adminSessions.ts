@@ -107,7 +107,8 @@ export function currentSessionId(request: Request): string | null {
     const json = atob(part.replace(/-/g, '+').replace(/_/g, '/'));
     const sid = (JSON.parse(json) as { session_id?: unknown }).session_id;
     return typeof sid === 'string' && UUID_RE.test(sid) ? sid : null;
-  } catch {
+  } catch (err) {
+    console.debug('[edge-gateway] session id parse failed:', err);
     return null;
   }
 }

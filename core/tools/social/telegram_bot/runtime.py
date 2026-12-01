@@ -11,6 +11,7 @@ import asyncio
 import httpx
 
 from core.monitoring.logging_config import logger
+from core.bg_tasks import spawn
 
 
 class RuntimeMixin:
@@ -50,7 +51,7 @@ class RuntimeMixin:
                         updates = data.get("result", [])
                         for update in updates:
                             offset = update["update_id"] + 1
-                            asyncio.create_task(self.handle_update(update))
+                            spawn(self.handle_update(update))
             except Exception as exc:
                 logger.error(f"Telegram polling error: {exc}")
                 await asyncio.sleep(2)

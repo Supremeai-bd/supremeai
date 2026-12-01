@@ -143,7 +143,8 @@ export function createShareRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
         new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)))
       );
       if (isObject(payload)) return c.json({ ...payload, id, status: 'ok' }, 200, NO_STORE);
-    } catch {
+    } catch (err) {
+      console.debug('[edge-gateway] share token decode failed:', err);
       // বাংলা মন্তব্য: malformed percent/base64/JSON token মানে not_found, uncaught 500 নয়।
     }
     return c.json({ id, content: '', status: 'not_found' }, 404, NO_STORE);

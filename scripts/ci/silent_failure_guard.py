@@ -70,6 +70,15 @@ def main() -> int:
             print(f"  - {err}")
         return 1
 
+    # বাংলা: আগে এই চেকটি মৃত ছিল (main() কল করত না) — ফলে `except Exception: pass`
+    # থাকলেও guard PASS দিত। এখন কল করা হয়, তাই core/ gateway/-এ নীরব পাস আটকায়।
+    except_errors = check_empty_excepts()
+    if except_errors:
+        print("[FAIL] silent_failure_guard: Found bare 'except Exception: pass' (silent):")
+        for err in except_errors:
+            print(f"  - {err}")
+        return 1
+
     print("[PASS] silent_failure_guard: PASS")
     return 0
 
