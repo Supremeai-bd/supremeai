@@ -131,11 +131,6 @@ async def test_api_deadline_caps_first_token_wait():
 # window — but only up to a ceiling, because a chatty-but-stuck upstream is
 # exactly what the timeout is for.
 
-import asyncio  # noqa: E402
-
-import pytest  # noqa: E402
-
-
 async def _slow_stream(plan):
     """Yield items, sleeping the given seconds before each one."""
     for delay, item in plan:

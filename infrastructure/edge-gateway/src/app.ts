@@ -147,7 +147,8 @@ export function createEdgeGatewayApp(deps: ApiDeps = {}): Hono<ApiEnv> {
             forwardedHeaders.set('X-SupremeAI-Key', guestToken);
           }
         }
-      } catch {
+      } catch (err) {
+        console.debug('[edge-gateway] guest token probe failed:', err);
         // Proceed cleanly and let upstream decide
       }
     }
@@ -193,7 +194,8 @@ export function createEdgeGatewayApp(deps: ApiDeps = {}): Hono<ApiEnv> {
           ) {
             upstreamRes = fallbackRes;
           }
-        } catch {
+        } catch (err) {
+          console.warn('[edge-gateway] upstream fallback failed:', err);
           // Retain original response
         }
       }

@@ -84,8 +84,10 @@ class WebFallbackAgent:
                 await page.click(task["selector"])
                 try:
                     await page.wait_for_load_state("domcontentloaded", timeout=5000)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    # বাংলা: load-state অপেক্ষা best-effort — timeout হলেও নিচে
+                    # URL তুলনা দিয়েই সৎ [CLICKED_NO_EFFECT] সিদ্ধান্ত নেওয়া হয়।
+                    logger.debug(f"post-click load-state wait ended: {exc}")
                 post_url = page.url
                 if str(post_url) != str(pre_url):
                     result_content = f"Element clicked. Navigated to: {post_url}"

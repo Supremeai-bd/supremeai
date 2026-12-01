@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+_BG_TASKS: set = set()  # strong refs for fire-and-forget tasks (RUF006/GC guard)
 import json
 import os
 import sys
@@ -154,7 +155,9 @@ async def main_async() -> int:
         print(f"=== SupremeAI Local Residential IP Relay running on http://127.0.0.1:{args.port} ===")  # is_local()
         print("Set LOCAL_SESSION_RELAY_URL=http://127.0.0.1:8765 on Cloud/Render to bridge the IP gap!")  # is_local()
         # বাংলা মন্তব্য: রিলে সার্ভার চালু হওয়ার পর ব্যাকগ্রাউন্ডে ৫ মিনিট অপেক্ষা করে সাইলেন্ট রিফ্রেশ
-        asyncio.create_task(_execute_silent_refresh(delay_sec or 300))
+        _t = asyncio.create_task(_execute_silent_refresh(delay_sec or 300))
+        _BG_TASKS.add(_t)
+        _t.add_done_callback(_BG_TASKS.discard)
         config = uvicorn.Config(relay_app, host="127.0.0.1", port=args.port, log_level="warning")  # is_local()
         server = uvicorn.Server(config)
         await server.serve()

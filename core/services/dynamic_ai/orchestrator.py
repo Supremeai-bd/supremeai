@@ -12,6 +12,7 @@ from enum import StrEnum
 from typing import Any
 
 from core.monitoring.logging_config import logger
+from core.bg_tasks import spawn
 
 try:
     from .circuit_breaker import CircuitBreakerManager
@@ -146,7 +147,7 @@ class DynamicAIOrchestrator:
             await self.registry.refresh_status()
 
         # 5. Start background health checks
-        asyncio.create_task(self._background_health_check_loop())
+        spawn(self._background_health_check_loop())
 
         self._initialized = True
         logger.debug("SupremeAI Dynamic AI System Ready!")
