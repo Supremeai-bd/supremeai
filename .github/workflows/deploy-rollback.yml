@@ -24,6 +24,8 @@ on:
           - api
           - browser
           - mcp-tower
+          - core
+          - brain
           - all
       target_sha:
         description: "Known-good commit SHA or ref to deploy (full 40-char SHA, HEAD~N, or short SHA; resolved against main)"
@@ -113,6 +115,8 @@ jobs:
             api) targets=api ;;
             browser) targets=scraper ;;
             mcp-tower) targets=mcp ;;
+            core) targets=core ;;
+            brain) targets=brain ;;
             all) targets=api,scraper,mcp ;;
             *) echo "::error::Unsupported rollback service."; exit 1 ;;
           esac
