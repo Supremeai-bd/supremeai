@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "description": "Canonical secret and environment variable name registry. Aliases are legacy/variant names that should be migrated to the canonical name.",
+  "version": 2,
+  "description": "Canonical secret and environment variable name registry. Aliases are legacy/variant names that should be migrated to the canonical name. v2 (Issue #1080): added the GITHUB_TOKEN, MCP_TOWER and ENCRYPTION families - the three largest synonym clusters were absent from v1, so secret_naming_guard.py could not see them.",
   "families": {
     "RENDER": {
       "canonical": {
@@ -19,7 +19,9 @@
           "RENDER_API_KEY_",
           "RENDER_API_TOKEN"
         ],
-        "RENDER_API_PAYKARI": ["RENDER_API_KEY_PAYKARI"],
+        "RENDER_API_PAYKARI": [
+          "RENDER_API_KEY_PAYKARI"
+        ],
         "RENDER_CORE_SERVICE_ID": [
           "RENDER_CORE_SVC_ID",
           "RENDER_PRIMARY_SVC_ID"
@@ -68,6 +70,37 @@
           "SUPABASE_PUBLISHABLE_KEY"
         ]
       }
+    },
+    "GITHUB_TOKEN": {
+      "canonical": {
+        "SELF_HEAL_PAT": [
+          "SYNC_PAT",
+          "ORG_SYNC_TOKEN",
+          "ORGANIZATION_SYNC_TOKEN",
+          "OPEN_SYNC_PAT",
+          "MERGE_PAT",
+          "OPEN_DISPATCH_TOKEN",
+          "GH_TOKEN"
+        ]
+      },
+      "note": "Nine names served one purpose, joined by 10 distinct `||` fallback chains. Each chain means nobody knows which name is set, so rotating one leaves its siblings valid forever. `GITHUB_TOKEN` is intentionally absent: it is injected by Actions and cannot be renamed."
+    },
+    "MCP_TOWER": {
+      "canonical": {
+        "MCP_TOWER_AUTH_TOKEN": [
+          "MCP_TOWER_TOKEN"
+        ]
+      },
+      "note": "Two names, one token; the fallback chain tries both."
+    },
+    "ENCRYPTION": {
+      "canonical": {
+        "ENCRYPTION_KEY": [
+          "ENCRYPTION_KEYS",
+          "SUPREMEAI_CREDENTIAL_ENC_KEY"
+        ]
+      },
+      "note": "Singular/plural used in the same file, so which one is authoritative is unclear. Most dangerous cluster to leave ambiguous: rotating the wrong key makes existing ciphertext undecryptable."
     }
   }
 }
