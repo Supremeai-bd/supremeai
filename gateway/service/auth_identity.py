@@ -49,11 +49,20 @@ def resolve_user_id(request: Request, require_registered: bool = False) -> str:
     Static API keys can authorize stateless inference but are not user identities.
     """
     token = extract_token(request)
-    from_cookie = not token
-    if from_cookie:
+    if not token:
         token = request.cookies.get("supremeai_guest_session", "").strip()
         if not verified_guest_claims(token):
             raise HTTPException(401, "A verified user or guest session is required for private data.")
+    return resolve_user_id_from_token(token, require_registered)
+
+
+def resolve_user_id_from_token(token: str, require_registered: bool = False) -> str:
+    """Resolve identity from a token directly — the SAME rules as resolve_user_id.
+
+    Exists so routes that accept a `?token=` query parameter (e.g. SSE streams,
+    where EventSource cannot set headers) share the exact identity rules from
+    this single source of truth instead of duplicating them.
+    """
     try:
         claims = verify_key(token) or {}
     except Exception:
