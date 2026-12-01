@@ -15,6 +15,7 @@ from typing import Any
 import httpx
 
 from core.config import settings
+from core.tower_tool_response import parse_tower_response
 from core.monitoring.logging_config import logger
 
 
@@ -301,33 +302,10 @@ async def _call_tower_tool(name: str, arguments: dict | None = None) -> dict:
         )
         call.raise_for_status()
 
-    text = call.text
-    payload = None
-    for line in text.splitlines():
-        line = line.strip()
-        if line.startswith("data:"):
-            try:
-                payload = json.loads(line[5:].strip())
-                break
-            except json.JSONDecodeError:
-                continue
-    if payload is None:
-        try:
-            payload = call.json()
-        except Exception as exc:
-            raise RuntimeError("Invalid Tower response") from exc
-    if not isinstance(payload, dict) or "error" in payload:
-        raise RuntimeError("Tower tool call failed")
-    result = payload.get("result")
-    if not isinstance(result, dict) or result.get("isError") is True:
-        raise RuntimeError("Tower tool call failed")
-    content = result.get("content", [])
-    if content and isinstance(content[0], dict) and "text" in content[0]:
-        try:
-            return json.loads(content[0]["text"])
-        except (json.JSONDecodeError, TypeError):
-            return {"raw": content[0]["text"]}
-    return result
+    # SSE/JSON parse + fail-closed unwrap — shared with the Core proxy route
+    # (core/tower_tool_response.py); TowerResponseError is a RuntimeError, so the
+    # bridge's fail-closed contract is unchanged.
+    return parse_tower_response(call)
 
 
 def _format_tower_result(result: dict, limit: int = 8000) -> str:

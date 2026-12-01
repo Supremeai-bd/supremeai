@@ -17,6 +17,8 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
+from core.tower_tool_response import TowerResponseError, parse_tower_response
+
 try:
     from core.api.deps import get_current_admin, get_current_user_token
 except ImportError:
@@ -94,35 +96,11 @@ async def _call_tower_tool(name: str, arguments: dict[str, Any] | None = None) -
         )
         call_resp.raise_for_status()
 
-    # Parse SSE or JSON
-    text = call_resp.text
-    payload: dict[str, Any] | None = None
-    for line in text.splitlines():
-        line = line.strip()
-        if line.startswith("data:"):
-            try:
-                payload = json.loads(line[5:].strip())
-                break
-            except json.JSONDecodeError:
-                continue
-    if payload is None:
-        try:
-            payload = call_resp.json()
-        except Exception:
-            raise HTTPException(status_code=502, detail="Invalid Tower response")
-    if not isinstance(payload, dict) or "error" in payload:
-        raise HTTPException(status_code=502, detail="Tower tool call failed")
-    result = payload.get("result")
-    if not isinstance(result, dict) or result.get("isError") is True:
-        raise HTTPException(status_code=502, detail="Tower tool call failed")
-    # content[0].text is JSON string
-    content = result.get("content", [])
-    if content and isinstance(content[0], dict) and "text" in content[0]:
-        try:
-            return json.loads(content[0]["text"])
-        except (json.JSONDecodeError, TypeError):
-            return {"raw": content[0]["text"]}
-    return result
+    # Parse SSE or JSON — shared with the agent bridge (single source of logic).
+    try:
+        return parse_tower_response(call_resp)
+    except TowerResponseError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
 _CATEGORY_MAP = {
