@@ -1,0 +1,48 @@
+name: 'Cross-Repo Issue Event Relay (supremeai → supremeai-public)'
+
+# বাংলা মন্তব্য: ইস্যু #1071 (পিয়ার: supremeai-public#310) — supremeai রেপোর ইস্যু ও লেবেল পরিবর্তন
+# রিয়েল-টাইমে repository_dispatch মারফত ক্যানোনিকাল সিঙ্ক ইঞ্জিনে পাঠায় (শূন্য কোড-ডুপ্লিকেশন)।
+
+on:
+  issues:
+    types:
+      - opened
+      - edited
+      - labeled
+      - unlabeled
+      - closed
+      - reopened
+      - assigned
+      - unassigned
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cross-repo-issue-relay-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  relay-issue-event:
+    name: 'Relay Issue Event to Cross-Repo Sync Engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Dispatch peer-issue-event to Supremeai-bd/supremeai-public
+        env:
+          GH_TOKEN: ${{ secrets.ORG_SYNC_TOKEN || secrets.ORGANIZATION_SYNC_TOKEN || secrets.SELF_HEAL_PAT || secrets.OPEN_SYNC_PAT || secrets.SYNC_PAT }}
+          SRC_REPO: ${{ github.repository }}
+          ISSUE_NUM: ${{ github.event.issue.number }}
+          ISSUE_ACTION: ${{ github.event.action }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "::error::Missing cross-repo sync token (ORG_SYNC_TOKEN / ORGANIZATION_SYNC_TOKEN / SELF_HEAL_PAT)."
+            exit 1
+          fi
+          gh api repos/Supremeai-bd/supremeai-public/dispatches \
+            -X POST \
+            -f event_type=peer-issue-event \
+            -F "client_payload[source_repo]=$SRC_REPO" \
+            -F "client_payload[issue_number]=$ISSUE_NUM" \
+            -F "client_payload[action]=$ISSUE_ACTION"
