@@ -416,7 +416,7 @@
     ]
   },
   "graph": {
-    "modules": 2220,
+    "modules": 2221,
     "edges": 5212,
     "edge_kinds": {
       "dispatch": 234,
@@ -453,7 +453,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1728,
+    "reachable": 1729,
     "unreachable": 492,
     "reachable_pct": 77.8
   },
@@ -730,6 +730,7 @@
     "core.container_auditor",
     "core.context_synthesizer",
     "core.contracts.boundaries",
+    "core.contracts.canonical_status",
     "core.contracts.control_runtime",
     "core.contracts.event_bus",
     "core.contracts.local_adapters",
