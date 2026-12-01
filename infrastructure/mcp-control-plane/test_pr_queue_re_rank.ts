@@ -6,7 +6,6 @@
  * টুল-হ্যান্ডলার (queue পড়া → অপ → CAS লেখা → queue:rank-N label sync)।
  */
 import assert from "node:assert/strict";
-import { RequestContextStore, type RequestContext, type UserRole } from "./src/policy/auth.context.js";
 import {
   applyPrQueueOp,
   assertValidEntries,
@@ -15,6 +14,7 @@ import {
   type PrQueueEntry,
 } from "./src/lib/pr_queue.js";
 import { registerIntegrationTools } from "./src/tools/integrations.tools.js";
+import { installFetchStub, runAs } from "./test_fetch_stub.js";
 
 const SAMPLE = `# ============================================================================
 # SupremeAI PR Priority Queue — Dynamic Rank SSOT (cross-repo)
@@ -44,30 +44,7 @@ queue:
     reason: "backend-origin SSOT"
 `;
 
-interface RecordedRequest {
-  url: string;
-  method?: string;
-  body?: string;
-}
-const recorded: RecordedRequest[] = [];
-let responder: (req: RecordedRequest) => { status: number; body: unknown } = () => ({ status: 200, body: {} });
-
-(globalThis as { fetch: typeof fetch }).fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-  const req: RecordedRequest = {
-    url: String(input),
-    method: init?.method ?? "GET",
-    body: typeof init?.body === "string" ? init.body : undefined,
-  };
-  recorded.push(req);
-  const res = responder(req);
-  return new Response(typeof res.body === "string" ? res.body : JSON.stringify(res.body), {
-    status: res.status,
-    headers: { "Content-Type": "application/json" },
-  }) as unknown as Response;
-}) as typeof fetch;
-
-const runAs = <T>(role: UserRole, fn: () => Promise<T>): Promise<T> =>
-  RequestContextStore.run({ role, authenticated: true } as RequestContext, fn);
+const { recorded, setResponder } = installFetchStub({});
 
 async function main(): Promise<void> {
   console.log("=== Testing pr_queue.re_rank (agent rank changer) ===");
@@ -119,7 +96,7 @@ async function main(): Promise<void> {
 
   // সুখী-পথ: promote 301 → CAS PUT + label sync
   let putPayload: { content?: string; sha?: string; message?: string } | null = null;
-  responder = (req) => {
+  setResponder((req) => {
     if (req.method === "GET" && req.url.includes("/contents/config/pr_pipeline_queue.yaml")) {
       return { status: 200, body: { sha: "filesha123", encoding: "base64", content: Buffer.from(SAMPLE, "utf8").toString("base64") } };
     }
@@ -137,7 +114,7 @@ async function main(): Promise<void> {
       return { status: 201, body: {} };
     }
     return { status: 404, body: { message: "unexpected:" + req.method + ":" + req.url } };
-  };
+  });
   const good = await runAs("agent", () => reRank!({ action: "promote", pr: 301, repo: "supremeai-public", reason: "owner requested rank 1", agentId: "arena-agent" }));
   assert.equal(good.isError, undefined, "সুখী-পথ isError হবে না: " + (good.isError ? good.content[0].text.slice(0, 200) : ""));
   const parsedOut = JSON.parse(good.content[0].text);
@@ -158,12 +135,12 @@ async function main(): Promise<void> {
   assert.match(denied.content[0].text, /Forbidden/);
 
   // অজানা-PR → স্পষ্ট-বার্তা
-  responder = (req) => {
+  setResponder((req) => {
     if (req.method === "GET" && req.url.includes("/contents/")) {
       return { status: 200, body: { sha: "filesha123", encoding: "base64", content: Buffer.from(SAMPLE, "utf8").toString("base64") } };
     }
     return { status: 200, body: {} };
-  };
+  });
   const missing = await runAs("agent", () => reRank!({ action: "promote", pr: 5555, reason: "nope", agentId: "arena-agent" }));
   assert.equal(missing.isError, true);
   assert.match(missing.content[0].text, /not in the queue/);
