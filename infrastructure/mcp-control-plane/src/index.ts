@@ -300,13 +300,24 @@ async function createMcpServer(memoryAdapter?: MemorySubAdapter): Promise<McpSer
       try {
         const { globalHealthCache } = await import("./health/snapshot.js");
         const snapshots = globalHealthCache.getAllSnapshots();
+        // বাংলা মন্তব্য (root-fix): আগে যেকোনো non-healthy (এমনকি "unknown") স্ট্যাটাস
+        // পুরো সিস্টেমকে "degraded" ঘোষণা করাত — স্টেল credential জনিত unknown একটি
+        // সার্ভিসের জন্যই পুরো টাওয়ার লাল দেখাত। এখন শুধু প্রকৃত অবনতি
+        // (degraded/down/circuit_open) হলে degraded; বাকি সব healthy হলে unknown;
+        // সব সুস্থ হলে healthy। evidence/error থাকলে প্রতিটি সার্ভিসের সাথে যুক্ত —
+        // পাবলিক ভিউয়ারও "কেন" দেখতে পারবে (actionable, অনুমান নয়)।
         const services = Object.entries(snapshots).map(([provider, snapshot]) => ({
           provider,
           status: snapshot.status,
           checkedAt: snapshot.checkedAt,
           latencyMs: snapshot.latencyMs,
+          ...(snapshot.evidence?.summary ? { evidence: snapshot.evidence.summary } : {}),
+          ...(snapshot.error ? { error: snapshot.error } : {}),
         }));
-        return { contents: [{ uri: "control-tower://system/health", mimeType: "application/json", text: JSON.stringify({ status: services.some((s) => s.status !== "healthy") ? "degraded" : "healthy", services, timestamp: new Date().toISOString() }, null, 2) }] };
+        const degradedProviders = services.filter((s) => ["degraded", "down", "circuit_open"].includes(String(s.status)));
+        const unknownProviders = services.filter((s) => String(s.status) === "unknown");
+        const overallStatus = degradedProviders.length > 0 ? "degraded" : unknownProviders.length > 0 ? "unknown" : "healthy";
+        return { contents: [{ uri: "control-tower://system/health", mimeType: "application/json", text: JSON.stringify({ status: overallStatus, degradedProviders: degradedProviders.map((s) => s.provider), unknownProviders: unknownProviders.map((s) => s.provider), services, timestamp: new Date().toISOString() }, null, 2) }] };
       } catch (error) {
   console.error(error instanceof Error ? error.name : "error");
         return { contents: [{ uri: "control-tower://system/health", mimeType: "application/json", text: JSON.stringify({ status: "unknown", error: String(error) }) }] };
@@ -359,8 +370,8 @@ async function createMcpServer(memoryAdapter?: MemorySubAdapter): Promise<McpSer
         "## Service Diagnosis - " + serviceName,
         "",
         "### Instructions",
-        "1. Use system.health tool to check current status of " + serviceName,
-        "2. Use system.summary tool to get service capabilities",
+        "1. Use system_health tool to check current status of " + serviceName,
+        "2. Use system_summary tool to get service capabilities",
         "3. Read control-tower://system/dependencies to check dependency chain",
         "4. Read control-tower://system/health for full system health context",
       ];

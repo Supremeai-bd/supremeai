@@ -531,7 +531,9 @@ issue_branch_patterns:
 # template follow korbe" — advisory template নয়, enforced চেইন। GitHub-এর native
 # issue-template শুধু web UI-তে auto-apply হয়; API-created issue (`gh issue create
 # --body`) সেটি এড়িয়ে যেত (red-team V3)। এখন issue-জন্মে ও PR-টাইমে উভয় জায়গায়
-# যাচাই — template_gate.py + issue-template-guard.yml + pr.yml (system-gates)।
+# যাচাই — template_gate.py-চুক্তি (PR-লেন: ai_pr_evaluator.py-প্রতিলিপি, unified-pipeline.yml);
+# আলাদা issue-template-guard.yml / pr.yml ওয়ার্কফ্লো বর্তমানে নেই — AGENTS.md-হেডারের
+# পুরনো 'system-gates.yml' রেফারেন্সও unified-pipeline.yml-এ সংশোধিত (drift root-fix)।
 # চেইন-ডকট্রিন: template:violating issue → claim অবৈধ → branch ব্লক → PR ব্লক।
 # enforce_from-এর আগের item grandfathered (লাইভ fleet রাতারাতি ভাঙবে না)।
 template_policy:

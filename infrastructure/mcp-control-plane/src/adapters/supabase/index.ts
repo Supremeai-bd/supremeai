@@ -1,5 +1,5 @@
 import { buildAccountRegistry } from "../../registry/account.registry.js";
-import { httpRequest, bearerAuth } from "../../lib/http.js";
+import { httpRequest, bearerAuth, type HttpResponse } from "../../lib/http.js";
 
 function getSupabaseConfig(accountId: string) {
   const accounts = buildAccountRegistry();
@@ -7,17 +7,25 @@ function getSupabaseConfig(accountId: string) {
   if (!account) throw new Error(`Supabase account not found: ${accountId}`);
   if (!account.available) throw new Error(`Supabase account is not configured/available: ${accountId}`);
 
-  const refs = [account.apiKeyRef, ...(account.apiKeyRefs ?? [])];
-  let apiKey = "";
-  for (const ref of refs) {
-    if (process.env[ref]) {
-      apiKey = process.env[ref]!;
-      break;
-    }
-  }
   const url = account.url;
-  if (!apiKey || !url) throw new Error(`Missing Supabase URL or Key in env for: ${accountId}`);
-  return { url, apiKey };
+  if (!url) throw new Error(`Missing Supabase URL in env for: ${accountId}`);
+
+  // বাংলা মন্তব্য (root-fix): আগে শুধু প্রথম পাওয়া একটি key নেওয়া হতো — key rotate
+  // হলে (legacy JWT keys disabled → sb_publishable_/sb_secret_) টাওয়ার চিরকাল
+  // "degraded" দেখাত, কারণ স্টেল key-ই ব্যবহৃত হতো। এখন পুরো key-chain (priority
+  // অনুযায়ী) রিটার্ন করা হয় — getHealth প্রতিটি key প্রোব করবে, প্রথম সফল key-তেই
+  // থামবে। এতে key ঘূর্ণন (rotation) স্বয়ংক্রিয়ভাবে সহ্য হয় — কাল্পনিক degraded
+  // অ্যালার্ট আর ফিরবে না।
+  const refs = [account.apiKeyRef, ...(account.apiKeyRefs ?? [])];
+  const keyChain: { ref: string; key: string }[] = [];
+  for (const ref of refs) {
+    const key = process.env[ref] ?? "";
+    if (key) keyChain.push({ ref, key });
+  }
+  if (keyChain.length === 0) throw new Error(`Missing Supabase Key in env for: ${accountId}`);
+  // বাংলা মন্তব্য: পুরনো কলারগুলোর (getAuthUsers, getDatabaseSchema, readTable ইত্যাদি)
+  // জন্য backward-compat হিসেবে প্রথম কী সহ রাখা — একই কন্ট্র্যাক্ট, ভাঙা কলার নেই।
+  return { url, keyChain, apiKey: keyChain[0].key };
 }
 
 function supabaseHeaders(apiKey: string) {
@@ -29,25 +37,89 @@ function supabaseHeaders(apiKey: string) {
 }
 
 export async function getHealth(accountId: string): Promise<unknown> {
-  const { url, apiKey } = getSupabaseConfig(accountId);
-  // Ping the PostgREST root endpoint
-  const res = await httpRequest(`${url}/rest/v1/`, {
-    headers: supabaseHeaders(apiKey),
-  });
-  // বাংলা মন্তব্য: db_health_diagnostics RPC থাকলে ডায়াগনস্টিকস (largest tables, bloat, RLS, cache hit) যুক্ত করা
-  let diagnostics: unknown = undefined;
-  try {
-    const rpcRes = await httpRequest(`${url}/rest/v1/rpc/db_health_diagnostics`, {
-      method: "POST",
-      headers: supabaseHeaders(apiKey),
-      body: "{}",
+  const { url, keyChain } = getSupabaseConfig(accountId);
+
+  // বাংলা মন্তব্য (root-fix): key-chain fallback — প্রতিটি env-key ক্রমান্বয়ে প্রোব।
+  // আগের কোড একটিমাত্র key চেষ্টা করত; ওই key প্রত্যাখ্যাত (rotate/disabled) হলে
+  // res.ok=false → চিরকাল "degraded", অথচ সার্ভিস নিজে সুস্থ (Supabase mgmt API:
+  // ACTIVE_HEALTHY, সব সাব-সার্ভিস healthy)। মানে টাওয়ার ভুল অ্যালার্ট দিচ্ছিল।
+  let lastStatus = 0;
+  let lastLatencyMs = 0;
+  let lastKeyRef = "";
+  let workingKey = "";
+  let workingRes: HttpResponse | null = null;
+  for (const { ref, key } of keyChain) {
+    // বাংলা মন্তব্য: PostgREST root endpoint প্রোব — প্রথম সফল key-তেই থামা
+    const attempt = await httpRequest(`${url}/rest/v1/`, {
+      headers: supabaseHeaders(key),
+      retries: 1,
     });
-    if (rpcRes.ok) diagnostics = rpcRes.data;
-  } catch (err) { console.error(err instanceof Error ? err.name : "error"); }
+    lastStatus = attempt.status;
+    lastLatencyMs = attempt.latencyMs;
+    lastKeyRef = ref;
+    if (attempt.ok) {
+      workingKey = key;
+      workingRes = attempt;
+      break;
+    }
+    // বাংলা মন্তব্য: 401/403 → key প্রত্যাখ্যাত, পরের key-তে যাওয়া অর্থবহ;
+    // নেটওয়ার্ক/5xx হলে key বদলালে লাভ নেই — সাথে সাথেই থামুন (fail-honest)।
+    if (attempt.status >= 500 || attempt.status === 0) break;
+  }
+
+  // বাংলা মন্তব্য: সৎ শ্রেণিবিন্যাস — key/config সমস্যা ≠ সার্ভিস-ডাউন।
+  //   ok             → healthy
+  //   401/403/404    → unknown (সার্ভিস জীবিত; টাওয়ারের credential/config সমস্যা —
+  //                    outage নয়; HealthEngine "unknown"-কে failure-streak-এ গোনে
+  //                    না, তাই স্টেল key আর কাল্পনিক incident/circuit-open তৈরি
+  //                    করবে না) — evidence-এ সুনির্দিষ্ট প্রতিকার থাকে
+  //   5xx            → degraded (PostgREST আপ কিন্তু ভুল উত্তর)
+  //   নেটওয়ার্ক-থ্রো  → down (HealthEngine catch-path নিজেই হ্যান্ডেল করে)
+  let status: "healthy" | "degraded" | "unknown" | "down";
+  if (workingRes?.ok) status = "healthy";
+  else if (lastStatus >= 500) status = "degraded";
+  else if (lastStatus === 0) status = "down";
+  else status = "unknown";
+
+  // বাংলা মন্তব্য: key কাজ করলে db_health_diagnostics RPC থাকলে ডায়াগনস্টিকস
+  // (largest tables, bloat, RLS, cache hit) যুক্ত করা
+  let diagnostics: unknown = undefined;
+  if (workingRes) {
+    try {
+      const rpcRes = await httpRequest(`${url}/rest/v1/rpc/db_health_diagnostics`, {
+        method: "POST",
+        headers: supabaseHeaders(workingKey),
+        body: "{}",
+      });
+      if (rpcRes.ok) diagnostics = rpcRes.data;
+    } catch (err) { console.error(err instanceof Error ? err.name : "error"); }
+  }
+
+  if (!workingRes) {
+    const evidence =
+      lastStatus === 401 || lastStatus === 403
+        ? `Supabase reachable but API key rejected (HTTP ${lastStatus}) — SUPABASE_* key rotate করুন (legacy JWT keys disabled হলে sb_publishable_/sb_secret_ key ব্যবহার করুন)`
+        : lastStatus === 404
+          ? "Supabase reachable but REST path 404 — SUPABASE_URL যাচাই করুন"
+          : lastStatus === 0
+            ? "Supabase unreachable — network/DNS/timeout"
+            : `Supabase returned HTTP ${lastStatus}`;
+    return {
+      status,
+      latencyMs: lastLatencyMs,
+      httpStatus: lastStatus,
+      attemptedKeys: keyChain.map((k) => k.ref),
+      lastKeyRef,
+      version: "unknown",
+      evidence,
+    };
+  }
   return {
-    status: res.ok ? "healthy" : "degraded",
-    latencyMs: res.latencyMs,
-    version: (res.data as any).version || "unknown",
+    status: "healthy",
+    latencyMs: lastLatencyMs,
+    httpStatus: lastStatus,
+    keyRef: lastKeyRef,
+    version: (workingRes.data as any).version || "unknown",
     ...(diagnostics !== undefined ? { diagnostics } : {}),
   };
 }
