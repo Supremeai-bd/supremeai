@@ -12,14 +12,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-# বাংলা: python3 scripts/ci/<x>.py সরাসরি-রানে sys.path[0] = scripts/ci — repo-root
-# পথে না থাকলে scripts.*-import ব্যর্থ (live: ops-maintenance auto-PR জব 2026-12-01)।
-import os as _os
-import sys as _sys
-
-_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
-if _REPO_ROOT not in _sys.path:
-    _sys.path.insert(0, _REPO_ROOT)
+import _repo_bootstrap  # noqa: F401 — স্ট্যান্ডঅ্যালোন-রান bootstrap (single-path helper, live: ops-maintenance auto-PR জব 2026-12-01)
 
 from scripts.ci.ai_knowledge_exchange import is_clean_knowledge_payload
 
