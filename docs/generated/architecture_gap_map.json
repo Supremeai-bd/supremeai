@@ -417,11 +417,11 @@
   },
   "graph": {
     "modules": 2221,
-    "edges": 5212,
+    "edges": 5214,
     "edge_kinds": {
       "dispatch": 234,
       "dynamic": 4,
-      "import": 4238,
+      "import": 4240,
       "string": 736
     }
   },
@@ -730,7 +730,6 @@
     "core.container_auditor",
     "core.context_synthesizer",
     "core.contracts.boundaries",
-    "core.contracts.canonical_status",
     "core.contracts.control_runtime",
     "core.contracts.event_bus",
     "core.contracts.local_adapters",
