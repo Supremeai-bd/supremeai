@@ -1572,13 +1572,11 @@ def _set_safety_mode(mode: str) -> str:
 async def cp_overview():
     pending_count = len([t for t in _pending_hitl.values() if t.get("status") == "pending"])
     now_iso = datetime.now(timezone.utc).isoformat()
-    # বাংলা মন্তব্য: অজানা build-এ প্রকৃত commit-এর মতো ফলব্যাক দেখাব না।
-    git_sha = (
-        os.getenv("RENDER_GIT_COMMIT", "").strip()
-        or os.getenv("GIT_COMMIT", "").strip()
-        or os.getenv("SUPREME_COMMIT_SHA", "").strip()
-        or "unknown"
-    )
+    # বাংলা মন্তব্য (#1046 root-fix): জাল হার্ডকোড SHA-ফলব্যাক সরানো — মিথ্যা
+    # provenance এড়াতে SSOT-র সৎ রেজোলিউশন (অজানা হলে খালি স্ট্রিং)।
+    from core.release_info import resolve_commit
+
+    git_sha = resolve_commit()
     return {
         "status": "ok",
         "safetyMode": _get_safety_mode(),
@@ -1589,7 +1587,6 @@ async def cp_overview():
         "unclaimedBridgeCount": 0,
         "latestGithubCommit": {
             "sha": git_sha[:7],
-            "provenanceMissing": git_sha == "unknown",
             "message": "SupremeAI Production Gateway Release",
             "author": "SupremeAI",
             "date": now_iso,
