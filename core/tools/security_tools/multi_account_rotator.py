@@ -56,15 +56,12 @@ class ProviderStatus(Enum):
     PENDING_KEY_EXTRACTION = "pending_key_extraction"
 
 
-class TaskType(Enum):
-    CODING = "coding"
-    CHAT = "chat"
-    REASONING = "reasoning"
-    DEBUGGING = "debugging"
-    RESEARCH = "research"
-    CREATIVE = "creative"
-
-
+# ── Canonical vocabulary (Issue #1097) ────────────────────────────────
+# This module previously declared its own TaskType. It is now the SAME
+# object as core/contracts/canonical_status.py, so the vocabulary cannot
+# drift again. Every member name this file used is preserved there as an
+# enum alias, so no call site changed.
+from core.contracts.canonical_status import TaskType  # noqa: F401
 @dataclass
 class Account:
     """Represents a single API account"""
