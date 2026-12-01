@@ -884,8 +884,10 @@ async def browser_click(selector: str) -> str:
         pre_sig = await _dom_sig()
         try:
             await page.wait_for_load_state("domcontentloaded", timeout=5_000)
-        except Exception:
-            pass
+        except Exception as exc:
+            # বাংলা: load-state অপেক্ষা best-effort — SPA কখনো settle না হলে
+            # timeout স্বাভাবিক; নিচে URL/DOM তুলনা দিয়েই সৎ সিদ্ধান্ত হবে।
+            logger.debug(f"[agent_tools] post-click load-state wait ended: {exc}")
         post_url = str(page.url or "")
         if post_url != pre_url:
             effect = "navigation"

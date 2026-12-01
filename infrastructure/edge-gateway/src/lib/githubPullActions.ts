@@ -152,7 +152,8 @@ export async function fetchGitHubBranchHead(
         const date = String(data?.commit?.author?.date || new Date().toISOString());
         return { repo, sha, message, author, date, provenance: 'live-github' };
       }
-    } catch {
+    } catch (err) {
+      console.debug('[edge-gateway] commit info fetch failed:', err);
       // Fall back cleanly below
     }
   }
@@ -188,7 +189,8 @@ export async function fetchPlatformDeployments(
     try {
       const r = await fetchImpl(url, { headers, signal: controller.signal });
       return r.ok ? await r.json().catch(() => null) : null;
-    } catch {
+    } catch (err) {
+      console.warn('[edge-gateway] github fetch failed:', err);
       return null;
     } finally {
       clearTimeout(timer);

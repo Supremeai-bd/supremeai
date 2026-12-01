@@ -94,7 +94,8 @@ export async function listSupabaseUsers(
     } | null;
     const users = Array.isArray(data?.users) ? data!.users : [];
     return users.map(mapAuthUser);
-  } catch {
+  } catch (err) {
+    console.warn('[edge-gateway] admin users fetch failed:', err);
     return null;
   }
 }

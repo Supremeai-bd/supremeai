@@ -68,7 +68,8 @@ export async function handlePoolRequest(
         applyCorsHeaders(headers, request.headers.get('Origin'), url.origin, env);
         return new Response(await upstream.text(), { status: upstream.status, headers });
       }
-    } catch {
+    } catch (err) {
+      console.warn('[edge-gateway] pool upstream call failed:', err);
       // edge fallback নিচে
     }
   }

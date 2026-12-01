@@ -87,6 +87,9 @@ DEFAULT_EXCLUDE_DIRS = {
 
 DEFAULT_SCAN_DIRS = [
     "core", "gateway", "browser", "studio", "infrastructure", "scripts",
+    # বাংলা: আগে এই চারটি ডির স্ক্যানে ছিল না (blind spot) — backend/supabase
+    # এই ট্রি-তে না থাকলে isdir চেক সেগুলো নিঃশব্দে বাদ দেয়, তাই যোগ নিরাপদ।
+    "backend", "skills", "evals", "supabase",
 ]
 
 MAX_FILE_BYTES = 600_000
@@ -624,7 +627,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
+    global ROOT
     args = parse_args(argv)
+    # বাংলা: --path আগে পার্স হতো কিন্তু কোথাও ব্যবহার হতো না (ROOT হার্ডকোড) —
+    # এখন CLI থেকে project root override করা যায়; সব iter_files/rel/baseline
+    # ROOT ব্যবহার করে তাই এখানে সেট করলেই সারা স্ক্যান সে root-এ চলে।
+    if args.path:
+        ROOT = Path(args.path).resolve()
     scan_dirs = args.scan_dirs or DEFAULT_SCAN_DIRS
     exclude = DEFAULT_EXCLUDE_DIRS | set(args.exclude_dirs)
     py_exts = (".py",)

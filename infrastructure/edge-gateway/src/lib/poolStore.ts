@@ -65,7 +65,8 @@ export function isPoolKeyFormatValid(provider: string, rawKey: string): boolean 
   if (!manifest) return false;
   try {
     return new RegExp(manifest.keyPattern).test(rawKey.trim());
-  } catch {
+  } catch (err) {
+    console.debug('[edge-gateway] pool key pattern check failed:', err);
     return false;
   }
 }
@@ -188,7 +189,8 @@ export async function validatePoolKeyUpstream(
   try {
     const res = await fetchImpl(url, { method: 'GET', headers, signal: controller.signal });
     return res.status === 200;
-  } catch {
+  } catch (err) {
+    console.warn('[edge-gateway] pool key verify failed:', err);
     return false;
   } finally {
     clearTimeout(timer);
