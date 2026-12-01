@@ -363,22 +363,14 @@ async def health() -> dict[str, str]:
 @app.get("/release")
 async def release() -> dict[str, Any]:
     """Safe unauthenticated release identity endpoint for deploy attestation."""
-    commit = (
-        os.getenv("RENDER_GIT_COMMIT")
-        or os.getenv("GIT_COMMIT")
-        or os.getenv("GITHUB_SHA")
-        or os.getenv("SUPREME_COMMIT_SHA")
-        or ""
-    ).strip()
-    if commit == "unknown":
-        commit = ""
-    return {
-        "service": os.getenv("RENDER_SERVICE_NAME") or "supremeai-worker",
-        "environment": os.getenv("RENDER_ENV") or os.getenv("ENV", "production"),
-        "commit": commit,
-        "build_id": os.getenv("RENDER_DEPLOY_ID") or os.getenv("RENDER_INSTANCE_ID") or "",
-        "role": ROLE,
-    }
+    from core.release_info import build_release_payload
+
+    # বাংলা মন্তব্য (#1050/#1060 root-fix): স্বাধীন ইমপ্ল → SSOT ডেলিগেশন।
+    # started_at এখন এখানেও আসে (আগে ছিল না — সারফেস-প্যারিটি), role অপরিবর্তিত।
+    return build_release_payload(
+        service=os.getenv("RENDER_SERVICE_NAME") or "supremeai-worker",
+        role=ROLE,
+    )
 
 
 @app.get("/health/live")
