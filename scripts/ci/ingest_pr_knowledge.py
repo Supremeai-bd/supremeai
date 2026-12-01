@@ -31,9 +31,7 @@ import urllib.request
 import uuid
 from typing import Dict, List, Optional, Tuple
 
-_REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-if _REPO_ROOT not in sys.path:
-    sys.path.insert(0, _REPO_ROOT)
+import _repo_bootstrap  # noqa: F401 — স্ট্যান্ডঅ্যালোন-রান bootstrap (single-path helper, live: ops-maintenance auto-PR জব 2026-12-01)
 
 from scripts.ci.ai_knowledge_exchange import (
     SHARE_MARKER_CLOSE,
