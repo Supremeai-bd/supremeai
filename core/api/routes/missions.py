@@ -29,6 +29,7 @@ from api.dependencies import get_current_user_token
 from core.missions.models import Mission, MissionTraceEvent
 from core.missions.schemas import MissionCreate, MissionOut, TraceEventOut, TransitionRequest
 from core.missions.service import MissionNotFound, MissionService
+from core.bg_tasks import spawn
 from core.missions.state_machine import STATES, IllegalTransition
 from core.monitoring.logging_config import logger
 from database.session import get_db_session, get_db_session_context
@@ -98,7 +99,7 @@ def _spawn_autonomous_executor(mission_id: str) -> None:
         return
     if os.getenv("MISSIONS_AUTONOMOUS_EXECUTION", "true").lower() == "false":
         return
-    asyncio.create_task(_execute_mission_goal(mission_id))
+    spawn(_execute_mission_goal(mission_id))
 
 
 #: Request-scoped service instance (assigner hook injectable for tests/ops).

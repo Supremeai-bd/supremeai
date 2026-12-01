@@ -7,6 +7,7 @@ the autonomous 8-step agent runner harness.
 from __future__ import annotations
 
 import asyncio
+_BG_TASKS: set = set()  # strong refs for fire-and-forget tasks (RUF006/GC guard)
 import logging
 import os
 import secrets
@@ -168,7 +169,9 @@ async def submit_task(req: TaskRequest) -> JSONResponse:
         }
 
     # Execute task in background
-    asyncio.create_task(_run_agent_task(task_id, req))
+    _t = asyncio.create_task(_run_agent_task(task_id, req))
+    _BG_TASKS.add(_t)
+    _t.add_done_callback(_BG_TASKS.discard)
 
     return JSONResponse(
         content={

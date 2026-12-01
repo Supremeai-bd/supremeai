@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Sync deployment config from config/service_registry.yaml (SSOT) to derived files.
 
 Single source of truth: config/service_registry.yaml (canonical URLs + env var names).

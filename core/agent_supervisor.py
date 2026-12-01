@@ -26,6 +26,7 @@ from typing import Any
 from core.errors.error_bus import with_error_bus
 from core.mcp_client import control_tower
 from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
+from core.bg_tasks import spawn
 from core.monitoring.logging_config import logger
 
 
@@ -351,7 +352,7 @@ class AgentSupervisor:
                                 await control_tower.call_tool("health.sweep", {"force": True})
                                 await control_tower.disconnect()
 
-                            asyncio.create_task(_trigger_mcp())
+                            spawn(_trigger_mcp())
                         except Exception as mcp_err:
                             logger.error(f"Failed to trigger MCP Control Tower: {mcp_err}")
 

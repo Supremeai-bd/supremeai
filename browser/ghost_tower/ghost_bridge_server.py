@@ -22,6 +22,8 @@ from fastapi.responses import HTMLResponse
 current_dir = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, current_dir)
 
+_BG_TASKS: set = set()  # strong refs for fire-and-forget tasks (RUF006/GC guard)
+
 from gemini_web_engine import GeminiWebEngine  # noqa: E402  # must follow the sys.path bootstrap above (script-mode support)
 
 logging.basicConfig(
@@ -49,7 +51,9 @@ async def on_startup():
     # Initialize in background so server boots immediately
     import asyncio
 
-    asyncio.create_task(engine.initialize())
+    _t = asyncio.create_task(engine.initialize())
+    _BG_TASKS.add(_t)
+    _t.add_done_callback(_BG_TASKS.discard)
 
 
 @app.on_event("shutdown")

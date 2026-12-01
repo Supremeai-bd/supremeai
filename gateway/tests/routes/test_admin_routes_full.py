@@ -32,7 +32,7 @@ from typing import Any
 
 import pytest
 
-fakeredis = pytest.importorskip("fakeredis", reason="fakeredis not installed")
+pytest.importorskip("fakeredis", reason="fakeredis not installed")  # skip before any fakeredis use
 import fakeredis.aioredis
 import jwt as pyjwt
 import pytest_asyncio
