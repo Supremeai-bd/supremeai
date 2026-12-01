@@ -20,12 +20,6 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1127
-    repo: supremeai
-    level: 1
-    lane: agent
-    status: open
-    reason: "rank-visibility+needs-fix-policy সিস্টেম-PR — মার্জ-পরেই queue:rank-label sync লাইভ হবে (agent_re_rank_via_mcp দিয়ে যে-কোনো এজেন্ট রি-র‍্যাঙ্ক করতে পারে)"
   - pr: 1117
     repo: supremeai
     level: 1
@@ -44,18 +38,6 @@ queue:
     lane: bridge
     status: open
     reason: "Fixes #1097 remaining vocabulary — CI-success"
-  - pr: 1108
-    repo: supremeai
-    level: 2
-    lane: bridge
-    status: open
-    reason: "Fixes #1102 duplication ratchet — cancel-স্টর্ম থেকে পুনর্কিউড, তার-ক্রমেই রিবেস+রিরান"
-  - pr: 1084
-    repo: supremeai
-    level: 2
-    lane: bridge
-    status: open
-    reason: "Fixes #1080 canonical registry — cancel-স্টর্ম থেকে পুনর্কিউড"
   - pr: 301
     repo: supremeai-public
     level: 2
@@ -68,3 +50,27 @@ queue:
     lane: owner-merge
     status: open
     reason: "auto cross-repo patch sync — admin-মার্জ-লেন; cross-repo স্থায়ী-সদস্য"
+  - pr: 1077
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1084
+    repo: supremeai
+    level: 2
+    lane: bridge
+    status: open
+    reason: "Fixes #1080 canonical registry — cancel-স্টর্ম থেকে পুনর্কিউড"
+  - pr: 1108
+    repo: supremeai
+    level: 2
+    lane: bridge
+    status: open
+    reason: "Fixes #1102 duplication ratchet — cancel-স্টর্ম থেকে পুনর্কিউড, তার-ক্রমেই রিবেস+রিরান"
+  - pr: 1133
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"

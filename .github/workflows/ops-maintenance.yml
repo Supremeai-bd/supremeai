@@ -2571,7 +2571,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: read
+      contents: write
       pull-requests: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -2584,6 +2584,25 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.ORGANIZATION_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
         run: python3 scripts/ci/sync_pr_queue_labels.py
+      - name: Auto-PR reconciled queue (live open PRs — stale-rank elimination)
+        if: env.GH_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.ORGANIZATION_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet config/pr_pipeline_queue.yaml; then
+            echo "Queue already reconciled — nothing to do."
+            exit 0
+          fi
+          BR="chore/pr-queue-reconcile-$(date -u +%Y%m%d%H%M)"
+          git config user.name "supremeai-bot"
+          git config user.email "bot@supremeai.local"
+          git checkout -b "$BR"
+          git add config/pr_pipeline_queue.yaml
+          git commit -m "chore(queue): auto-reconcile ranks from live open PRs [skip ci]"
+          gh auth setup-git
+          git push origin "$BR"
+          gh pr create --base main --head "$BR" --title "chore: auto-reconcile PR queue from live open PRs" --body "বন্ধ/মার্জড এন্ট্রি বাদ + কিউ-বহির্ভূত খোলা PR যোগ + অর্ডার=(level, lowest PR)। স্টেল-র‍্যাঙ্ক আর ফিরে আসবে না।" || echo "::warning::auto-PR skipped (branch/PR may exist)"
 
   script-index-auto-regen:
     name: "Auto-regenerate script index (auto-PR on staleness)"
