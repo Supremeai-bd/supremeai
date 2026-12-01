@@ -2564,3 +2564,23 @@ jobs:
       - name: Apply pending rule proposals
         if: env.GH_TOKEN != ''
         run: python3 scripts/ci/apply_agent_rule_proposals.py --create-pr
+
+  pr-queue-rank-sync:
+    name: "PR queue rank label sync (admin approval visibility)"
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.11'
+      - name: Sync rank labels from the priority queue (rank_visibility_labels policy)
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.ORGANIZATION_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ci/sync_pr_queue_labels.py
