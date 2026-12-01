@@ -231,3 +231,121 @@ def test_guard_exempts_a_name_only_while_its_canonical_module_exists():
     assert dg._canonical_home_ok("HealthStatus", ["core/contracts/canonical_status.py"], ROOT)
     # absent -> NOT exempt
     assert not dg._canonical_home_ok("NotAVocabulary", ["a.py"], ROOT)
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# Facade migration (the second half of #1096/#1097)
+#
+# The canonical module is only useful once the duplicates actually USE it.
+# These tests lock the migration: every legacy member name that the old
+# modules referenced must still resolve, because the modules now re-export
+# the canonical enum instead of declaring their own.
+# ════════════════════════════════════════════════════════════════════════════
+
+@pytest.mark.tier1
+@pytest.mark.parametrize("member", [
+    # core/intelligent_cache_bridge.py used these
+    "CODE", "CHAT", "BENGALI", "SUMMARIZE", "TRANSLATE", "CLASSIFY", "DEBUG", "REFACTOR",
+    # core/services/dynamic_ai/orchestrator.py used these
+    "CODE_GENERATION", "CODE_REVIEW", "CREATIVE_WRITING", "GENERAL", "REASONING", "SUMMARIZATION",
+    # core/tools/security_tools/multi_account_rotator.py used these
+    "CODING", "DEBUGGING", "RESEARCH", "CREATIVE",
+    # core/intent.py declared its members in lowercase
+    "general", "coding", "reasoning", "translation", "summarization",
+    "sentiment", "vision", "creative", "research", "review", "debugging",
+    "classification", "admin",
+])
+def test_every_legacy_member_name_still_resolves(member):
+    """The migrated modules re-export TaskType; their call sites must not break."""
+    assert hasattr(TaskType, member), member
+
+
+@pytest.mark.tier1
+def test_legacy_members_are_aliases_not_new_values():
+    """An alias must not create a new canonical value, or the vocabulary grows
+    every time a module is migrated."""
+    assert TaskType.CODE is TaskType.CODING
+    assert TaskType.CHAT is TaskType.GENERAL
+    assert TaskType.BENGALI is TaskType.TRANSLATION
+    assert TaskType.SUMMARIZE is TaskType.SUMMARIZATION
+    assert len(set(t.value for t in TaskType)) == len(list(TaskType))
+
+
+@pytest.mark.tier1
+def test_the_cache_key_now_matches_across_all_caller_vocabularies():
+    """THE #1037 fix.
+
+    `generate_cache_key()` embeds the task type. Before canonicalisation the
+    four caller vocabularies produced four different keys for one request, so
+    the cache never hit and the system never learned. Every spelling must now
+    collapse to the same canonical string.
+    """
+    spellings = ["coding", "CODE", "code", "code_generation", "Code"]
+    canonical = {normalize_task_type(s).value for s in spellings}
+    assert canonical == {"coding"}, canonical
+
+
+@pytest.mark.tier1
+def test_compression_strategies_are_collision_free_and_keep_the_stricter_choice():
+    """Canonicalising merged two dict keys into one, so one strategy had to win.
+
+    BENGALI said "conservative" and TRANSLATE said "balanced"; both are now
+    `translation`. The stricter value must win — Bengali script is fragile under
+    lossy compression, and losing aggressive compression is recoverable while
+    losing conservative compression is not.
+    """
+    import ast as _ast
+    import pathlib as _pathlib
+
+    src = (_pathlib.Path(__file__).resolve().parents[1]
+           / "core" / "intelligent_cache_bridge.py").read_text(encoding="utf-8")
+    tree = _ast.parse(src)
+    mapping = None
+    for node in _ast.walk(tree):
+        if isinstance(node, _ast.Assign) and any(
+                isinstance(t, _ast.Name) and t.id == "COMPRESSION_STRATEGIES"
+                for t in node.targets):
+            mapping = node.value
+    assert mapping is not None, "COMPRESSION_STRATEGIES not found"
+
+    keys = [getattr(TaskType, _ast.unparse(k).split(".")[-1]) for k in mapping.keys]
+    assert len(keys) == len(set(keys)), "collision: two entries map to one canonical key"
+    assert mapping.values[2].value == "conservative" or any(
+        getattr(TaskType, _ast.unparse(k).split(".")[-1]) is TaskType.TRANSLATION
+        and v.value == "conservative"
+        for k, v in zip(mapping.keys, mapping.values)
+    ), "translation lost its stricter (conservative) strategy"
+
+
+@pytest.mark.tier1
+def test_health_model_latent_bug_is_fixed():
+    """`HealthStatus.DOWN` was referenced but never defined on the local enum,
+    so the deployment-correlation branch raised AttributeError. The vocabulary
+    audit surfaced it; it must stay fixed."""
+    import pathlib as _pathlib
+
+    src = (_pathlib.Path(__file__).resolve().parents[1]
+           / "core" / "adaptive_engine" / "health_model.py").read_text(encoding="utf-8")
+    code_lines = [l for l in src.splitlines()
+                  if not l.strip().startswith("#") and "HealthStatus.DOWN" in l]
+    assert code_lines == [], f"HealthStatus.DOWN still referenced: {code_lines}"
+
+
+@pytest.mark.tier1
+def test_diagram_type_has_the_members_its_own_prompts_reference():
+    """`VisionAnalyzer.analyze()` builds a dict literal keyed by
+    `DiagramType.CLASS` and `DiagramType.SEQUENCE`, which did not exist — the
+    whole analyzer raised AttributeError on every call."""
+    import ast as _ast
+    import pathlib as _pathlib
+
+    src = (_pathlib.Path(__file__).resolve().parents[1]
+           / "core" / "services" / "diagram_parser_service.py").read_text(encoding="utf-8")
+    tree = _ast.parse(src)
+    members = set()
+    for node in _ast.walk(tree):
+        if isinstance(node, _ast.ClassDef) and node.name == "DiagramType":
+            members = {s.targets[0].id for s in node.body
+                       if isinstance(s, _ast.Assign) and isinstance(s.targets[0], _ast.Name)}
+    for used in ("CLASS", "SEQUENCE", "IMAGE"):
+        assert used in members, f"DiagramType.{used} referenced but not defined"
