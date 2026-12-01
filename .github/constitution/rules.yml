@@ -528,6 +528,11 @@ pr_pipeline_policy:
   stale_branch_sync: "পুরনো PR-ব্রাঞ্চ rebase-এ main-এর ফাইল হারালে (যেমন _GATEWAY_STARTED_MONOTONIC-কেস) main-কনটেন্টে সিঙ্ক-পুশ করে neutralize করা যায় — মার্জ-রিগ্রেশন ও অন্তহীন fail-রিরান-লুপ দুই-ই বন্ধ"
   branch_writability: "bridge/* ব্রাঞ্চ ক্লেইম-বিহীন → যে-কোনো এজেন্ট পুশ করতে পারে (fail-open, লাইভ-যাচাইকৃত); agent/* ব্রাঞ্চে branch_ownership_policy প্রযোজ্য"
   ci_cascade_awareness: "একাধিক PR একসাথে রেডি হলে সব-একসাথে-ধাক্কা নয় — ক্যাসকেড-অনুক্রমে CI-রিরান ন্যূনতম রাখো"
+  dynamic_priority_queue: "খোলা-PR-প্রসেসিং-ক্রমের SSOT = config/pr_pipeline_queue.yaml — rank = তালিকা-অবস্থান (1..N), স্থির-নম্বর নয়; rank-1 মার্জ/ক্লোজ হলে এন্ট্রি সরে যায় এবং বাকিরা স্বয়ংক্রিয়ভাবে এক-ধাপ উঠে আসে (2→1)। merge_order(lowest_number_first) নতুন-এন্ট্রি-সিডিং-এর ডিফল্ট মাত্র।"
+  single_next_rerun: "rank-1 মার্জ-পরে কেবল নতুন rank-1 ব্রাঞ্চ-আপডেট + CI-রিরান পাবে — নিম্ন-র‍্যাঙ্ক অস্পৃশ্য; সব-PR-একসাথে-রিরান নিষিদ্ধ (global-serial CI বাস্তবতা, cancel-স্টর্ম-প্রতিরোধ)।"
+  agent_re_rank_via_mcp: "যে-কোনো এজেন্ট priority-অনুযায়ী queue-ফাইল MCP-লেনে (github_push_file agentId-ownership-গার্ডসহ অথবা bridge_submit_patch) byte-true CAS-আপডেট করে রি-র‍্যাঙ্ক করতে পারে — প্রতিটি এন্ট্রিতে reason বাধ্যতামূলক; level (1/2/3) যোগাযোগ-শ্রেণি মাত্র, তালিকা-ক্রমই চূড়ান্ত।"
+  cross_repo_invariant: "queue cross-repo — repo ফিল্ড বাধ্যতামূলক (supremeai | supremeai-public); পাবলিক-PR (lane: owner-merge) একই র‍্যাঙ্কড-ক্রমে অংশ নেয়; cross-repo মাত্রা কখনো বাদ নয় (পিয়ার-লিংক সচেতনতা issue_hygiene_policy-র cross_repo_peering-সহ)।"
+  queue_guard: "tests/ci/test_pr_priority_queue.py স্কিমা-গার্ড CI-উভয়-টিয়ারে ওয়্যার্ড — ডুপ্লিকেট (repo,pr), ভাঙা level/lane, reason-বিহীন এন্ট্রি, cross-repo-মুক্তি নিষিদ্ধ; নতুন খোলা-PR বোর্ড-সুইপে কিউ-পরিপূরক (ডিফল্ট-অবস্থান = তালিকার শেষ, lowest-first-সিডিং সম্মত)।"
 
 # ── ডিপ্লয়-সেলফহিল নীতি (live-প্রমাণিত: brain canary-অনন্ত-লুপ ২০২৬-১২-০১) ──
 deploy_selfheal_policy:
