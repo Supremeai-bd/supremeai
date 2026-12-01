@@ -672,7 +672,8 @@ jobs:
       needs.verify-pr.result == 'success' &&
       github.event.pull_request.draft == false &&
       github.event.pull_request.base.ref == 'main' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !contains(github.event.pull_request.labels.*.name, 'hold:needs-fix')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     needs:
