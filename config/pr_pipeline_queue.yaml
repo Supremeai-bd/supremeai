@@ -1,0 +1,55 @@
+# ============================================================================
+# SupremeAI PR Priority Queue — Dynamic Rank SSOT (cross-repo)
+# ============================================================================
+# বাংলা: খোলা PR-গুলোর প্রসেসিং-ক্রম এই এক ফাইলই নির্ধারণ করে (cross-repo)।
+# rank = তালিকার অবস্থান (1..N) — স্থির-সংখ্যা নয়। rank-1 মার্জ/ক্লোজ হলে
+# এন্ট্রি সরে যায় এবং বাকিরা স্বয়ংক্রিয়ভাবে এক-ধাপ উঠে আসে (2 → 1)।
+# এজেন্টরা MCP-লেনে (github_push_file agentId-ownership-গার্ডসহ অথবা
+# bridge_submit_patch) এই ফাইল byte-true CAS-আপডেট করে priority-wise
+# রি-র‍্যাঙ্ক করতে পারে — প্রতিটি পরিবর্তনে reason বাধ্যতামূলক।
+#
+# নিয়ম (rules.yml :: pr_pipeline_policy):
+#   - মার্জ-পরে কেবল নতুন rank-1 রিবেস+রিরান হয় — নিম্ন-র‍্যাঙ্ক অস্পৃশ্য থাকে
+#   - repo বাধ্যতামূলক (supremeai | supremeai-public) — cross-repo সর্বদা-সচেতন
+#   - level = যোগাযোগ-শ্রেণি (1=এখনই, 2=পরবর্তী, 3=ব্যাকলগ); ক্রমই চূড়ান্ত সত্য
+#   - lane: bridge | agent | owner-merge (public-PR মার্জ HITL = admin-লেন)
+# গার্ড: tests/ci/test_pr_priority_queue.py (CI উভয়-টিয়ারে ওয়্যার্ড)
+# ============================================================================
+schema_version: 1
+policy_ref: pr_pipeline_policy
+queue:
+  - pr: 1117
+    repo: supremeai
+    level: 1
+    lane: bridge
+    reason: "Fixes #1096 HealthStatus — CI-success প্রাপ্ত, ড্রেইন-ক্রমে প্রথম"
+  - pr: 1119
+    repo: supremeai
+    level: 1
+    lane: bridge
+    reason: "Fixes #1096 VisionAnalyzer crash — CI-success; rank-1 মার্জ-পরে কেবল এটি রিবেস+রিরান"
+  - pr: 1121
+    repo: supremeai
+    level: 1
+    lane: bridge
+    reason: "Fixes #1097 remaining vocabulary — CI-success"
+  - pr: 1108
+    repo: supremeai
+    level: 2
+    lane: bridge
+    reason: "Fixes #1102 duplication ratchet — cancel-স্টর্ম থেকে পুনর্কিউড, তার-ক্রমেই রিবেস+রিরান"
+  - pr: 1084
+    repo: supremeai
+    level: 2
+    lane: bridge
+    reason: "Fixes #1080 canonical registry — cancel-স্টর্ম থেকে পুনর্কিউড"
+  - pr: 301
+    repo: supremeai-public
+    level: 2
+    lane: owner-merge
+    reason: "backend-origin SSOT (Tier-2 #9) — admin-মার্জ-লেন; cross-repo স্থায়ী-সদস্য"
+  - pr: 302
+    repo: supremeai-public
+    level: 2
+    lane: owner-merge
+    reason: "auto cross-repo patch sync — admin-মার্জ-লেন; cross-repo স্থায়ী-সদস্য"
