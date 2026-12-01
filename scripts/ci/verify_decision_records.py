@@ -30,6 +30,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+import _repo_bootstrap  # noqa: F401 — স্ট্যান্ডঅ্যালোন-রান bootstrap (single-path helper, live: ops-maintenance auto-PR জব 2026-12-01)
+
 from scripts.ci.ai_knowledge_exchange import is_clean_knowledge_payload
 from scripts.ci.ai_semantic_pr_verifier import _get_api_providers, call_llm_provider
 from scripts.ci.decision_records import CandidateError, _record_blocks
