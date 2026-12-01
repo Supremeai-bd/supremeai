@@ -92,6 +92,10 @@ async function main(): Promise<void> {
   const fixed = applyPrQueueOp(parsed.entries, { action: "set_status", pr: 1119, status: "needs-fix", fixNote: "cast bug", reason: "ci", agentId: "a1" });
   assert.equal(fixed[1].status, "needs-fix");
   assert.equal(fixed[1].fixNote, "cast bug");
+  const leveled = applyPrQueueOp(parsed.entries, { action: "promote", pr: 301, repo: "supremeai-public", level: 1, reason: "owner hotfix", agentId: "a1" });
+  assert.equal(leveled[0].pr, 301);
+  assert.equal(leveled[0].level, 1, "promote+level → স্থায়ী-প্রায়োরিটি (reconcile (level, PR#)-ক্রমে টিকে)");
+  assert.throws(() => applyPrQueueOp(parsed.entries, { action: "promote", pr: 301, repo: "supremeai-public", level: 9, reason: "x", agentId: "a1" }), /invalid level/);
 
   // ── ৩. validation ────────────────────────────────────────────────────────
   assert.throws(() => assertValidEntries([{ pr: 1, repo: "unknown-x", level: 1, lane: "bridge", status: "open", reason: "x" }]), /cross-repo/);
