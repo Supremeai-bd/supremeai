@@ -429,6 +429,11 @@ admin_approval_policy:
 identity_policy:
   human_allowlist: ["SaifulHaqueNiloy"]
   trusted_bot_actors: ["dependabot[bot]", "app/dependabot", "github-actions[bot]", "renovate[bot]"]
+  # ── #1099 multi-agent hardening (লাইভ-প্রমাণিত) ──
+  # বাংলা: শেয়ার্ড MCP_AGENT_KEY-তে অডিট-ট্রেইল অন্ধ হয় — কে কী করেছে বোঝা যায় না,
+  # প্রতি-এজেন্ট revoke অসম্ভব, rotate মানে সব এজেন্ট-একসাথে-মৃত।
+  per_agent_client_tokens: true                    # প্রতি এজেন্টের নিজস্ব client-token (client.register — role+profile+expiry)
+  commit_attribution_trailer: "[agent:<id>]"       # সব এজেন্ট-কমিটে পরিচয়-ট্রেইলার বাধ্যতামূলক
 
 # Claim Gate policy (#2644 — claim-before-work, "No Claim, No PR").
 # বাংলা: claim সফল না হওয়া পর্যন্ত কাজ শুরু নিষিদ্ধ; claim ছাড়া খোলা PR গেটেই
@@ -493,6 +498,19 @@ branch_creation_policy:
   claim_source_blocked_markers: ["<!-- SUPREMEAI_PRIORITY_QUEUE_LEDGER"]  # body-শুরু মার্কার (startswith) — উদ্ধৃতি false-block নয়
   # #2912 V3-chain: claim-উৎস issue-র inline template-যাচাই (label-মুছে bypass-প্রতিরোধ)
   require_template_compliant_issue: true
+
+# ── #1099 multi-agent hardening: Tower-লেন branch-ownership lock (F3) ──
+# বাংলা: দুই এজেন্ট এক ব্রাঞ্চে পুশ করলে CAS-409 (লাইভ-প্রমাণিত)। এখন Tower-এর
+# github.create_branch ব্রাঞ্চ-জন্মমুহূর্তেই কলার-এজেন্টের নামে মালিকানা-ক্লেইম বসায়
+# এবং github.push_file অন্য-এজেন্টের জীবিত ক্লেইম স্পষ্ট বার্তায় বাধা দেয় —
+# এজেন্টরা এখনো স্বাধীনে কাজ করতে পারে (agentId-হীন লিগ্যাসি-কল কখনো ব্লক নয়)।
+branch_ownership_policy:
+  enabled: true
+  claim_on_create: true        # create_branch(agentId) → ২-ঘণ্টার ownership-ক্লেইম
+  ttl_minutes: 120
+  renew_on_write: true         # মালিকের প্রতি-পুশে ক্লেইম-রিনিউ (lease-কিপিং রাইট)
+  legacy_no_agentid_action: allow   # fail-open — পরিচয়হীন কল কখনো ব্লক হবে না
+  naming_convention: "agent/<agentId>-<slug>"   # শেয়ার-ব্রাঞ্চ নিষিদ্ধ
 
 # ── Persistent Branch Workflow (#4200) — admin-approved reconciliation (#4205, 2026-10-08) ──
 # বাংলা: branch state labels হলো সমন্বয়-সংকেত (coordination hints), source of truth নয়।
@@ -786,6 +804,11 @@ hard_rules:
   source_legitimacy_and_peer_veto: "সার্বজনীন উৎস প্রামাণ্যতা ও সমকক্ষ এজেন্টের ভেটো ক্ষমতা (Universal Source Legitimacy & Peer Veto): এটি সকল এজেন্টের জন্য বাধ্যতামূলক সার্বজনীন নিয়ম। কোনো অবস্থাতেই এমন কোনো সোর্স (রিপোজিটরি, লাইব্রেরি, এপিআই বা কোড) থেকে কিছু গ্রহণ করা যাবে না যার প্রামাণ্যতা নিয়ে বিন্দুমাত্র সন্দেহ বা প্রশ্ন রয়েছে। যেকোনো টাস্কে এক্সটার্নাল সোর্স যুক্ত থাকলে, যেকোনো এজেন্ট (Auditor, Coder, Planner, PR Helper) যদি সেই সোর্সকে শতভাগ লেজিট (Legit) ও নিরাপদ মনে না করে, তবে সাথে সাথে সেই সোর্স ব্যবহারে বাধা (Object/Block/Veto) দেওয়ার পূর্ণ অধিকার ও বাধ্যবাধকতা তার রয়েছে।"
 
   verify_benefit_before_removal: "অব্যবহৃত কোড আগে পুনঃব্যবহার-মূল্যায়ন, পরে অপসারণ (Verify-Benefit-Before-Removal): অব্যবহৃত (unused) কোড মানেই অপ্রয়োজনীয় নয় — Rule 12 hard cut-এর আগে বাধ্যতামূলকভাবে যাচাই করতে হবে যে সেটি পুনরায় ব্যবহার বা ওয়্যারিং (reuse) করলে সিস্টেমে বাস্তব লাভ আছে কি না (consumer, data-source ও live-overlap বিশ্লেষণসহ)। বাস্তব লাভ প্রমাণিত হলে কাটা নিষিদ্ধ — পুনঃব্যবহার/ওয়্যারিং করতে হবে অথবা নথিভুক্ত reuse-path সহ সংরক্ষণ করতে হবে; কেবল যাচাইকৃত no-benefit প্রমাণিত হলে অপসারণ বৈধ হবে, এবং সেই যাচাইয়ের সিদ্ধান্ত Rule 13 decision record-এ নথিভুক্ত থাকতে হবে।"
+  agent_branch_ownership: "মাল্টি-এজেন্ট ব্রাঞ্চ-মালিকানা (One Agent, One Branch): এজেন্ট কেবল নিজের agent/<agentId>-<slug> ব্রাঞ্চে পুশ করবে — অন্য জীবিত এজেন্টের ব্রাঞ্চে পুশ নিষিদ্ধ (Tower branch-ownership lock স্পষ্ট বার্তায় বাধা দেবে); CAS-409 এলে নতুন ব্রাঞ্চ বানিয়ে পুনঃডেলিভারি, শেয়ার-ব্রাঞ্চে retry কখনো নয়।"
+  byte_true_preflight: "বাইট-সত্য প্রি-ফ্লাইট (Byte-True Pre-flight): bridge/PR payload বানানোর আগে তাজা main/base ফেচ করে টার্গেট-ফাইলের রিপো-বাইট (EOL-সহ) রেফারেন্স ধরে কনটেন্ট/ডিফ তৈরি করতে হবে — লোকাল-এনভায়রনমেন্টের CRLF/LF রিপো-বাইটের সাথে মিলবে না বলেই context-mismatch-ঘর্ষণ; unified_diff এখন EOL-mismatch হিন্ট দেয়।"
+  fresh_verify_before_fix: "ক্লেইম-পূর্ব ফ্রেশ-যাচাই (Fresh-Verify Before Fix): কাজ নেওয়ার আগে bridge_work_queue পুনঃলিস্ট + লাইভ-অবস্থা (issue/endpoint/DB) যাচাই বাধ্যতামূলক — পুরনো সেশন-নোট বা অন্য সেশনের রোগনির্ণয় সত্য নয়; আগে-থেকে-ফিক্সড ইস্যুতে দ্বিতীয়বার কাজ = বর্জ্য।"
+  multipart_claim_discipline: "মাল্টি-পার্ট ডেলিভারি শৃঙ্খলা (Multipart Claim Discipline): payload-ক্যাপে ফিট হলে এক অ্যাটমিক সাবমিশন-ই পছন্দ; ভাঙতে হলে প্রতিটি part bridge_submit_patch দিয়ে আলাদা branch/PR পাবে এবং summary-তে part-of-chain উল্লেখ বাধ্যতামূলক — part-issues অন্য এজেন্ট ক্লেইম-করতে পারে, তাই চেইন-অর্ডার summary-তেই ডকুমেন্টেড থাকবে।"
+  tower_session_resilience: "Tower-সেশন স্থিতিস্থাপকতা (Session Resilience): এজেন্টের tower-client-এ 404-এ (সেশন-এক্সপায়ারি) একবার auto-reinit + রিট্রাই স্ট্যান্ডার্ড হবে; WAF-403 (কনটেন্ট-ভিত্তিক) এ payload ছোট-ভাগ করা বাধ্যতামূলক — কাঁচা retry-spam নয়।"
   owner_action_queue_protocol: "অনার অ্যাকশন কিউ প্রোটোকল (Owner Action Queue Protocol): admin-এর জন্য একটিমাত্র dedicated action document থাকবে — GitHub Issue #966 (marker: owner-action-queue v1), রিপোতে আলাদা কোনো queue-file তৈরি নিষিদ্ধ। AI agents সেখানে শুধু admin-এর জন্য নতুন task যোগ করতে পারবে (Pending সেকশনে, ইউনিক id: OA-NNN সহ, added_by ও date বাধ্যতামূলক) — duplicate task একই id বা একই বিষয়ে নিষিদ্ধ, এবং কোনো agent কখনো status: done মার্ক করতে বা বিদ্যমান entry এডিট করতে পারবে না। কেবল admin নিজের কাজ শেষ করে entry-টি Done সেকশনে সরিয়ে status: done + done_by: admin দেবেন। scripts/ci/owner_action_queue_guard.py ফরম্যাট, ইউনিক আইডি ও এই অনুমতি-সীমা lint করে।"
 freedoms:
   - "সমাধানের বাস্তবসম্মত অ্যাপ্রোচ ও ডিজাইন প্যাটার্ন নিজে বেছে নাও।"
@@ -1015,6 +1038,9 @@ lease_policy:
   # not by slot pattern.
   group_branch_prefix: "group/"
   mesh_advisory_env: "SUPREME_MESH_URL"
+  # ── #1099 (F4): ৩০-মিনিট ক্লেইম-লিজ < বড় কাজ → লিজ-মৃত্যুতে split-brain ──
+  agent_renewal_discipline: "বড় ধাপ (build/test/submit) শুরুর আগে bridge_work_renew বাধ্যতামূলক; লিজ < ৫ মিনিট বাকি থাকলে নতুন কোনো লম্বা অপারেশন শুরু নিষিদ্ধ।"
+  renewal_grace_minutes: 5
 
 # Governance archive (Phase 5 — prose rule systems absorbed into this registry).
 archive:
