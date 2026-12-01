@@ -44,6 +44,11 @@ from .providers.adapters import (
 )
 from .telegram_webhook import telegram_router
 
+# Application module initialization, not OS process creation: a prefork preload
+# shares this timestamp with its workers. Elapsed time uses a monotonic clock.
+_GATEWAY_STARTED_AT = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+_GATEWAY_STARTED_MONOTONIC = time.monotonic()
+
 try:
     from service.branding import build_brand
 except ImportError:  # pragma: no cover - package-relative fallback
@@ -1398,20 +1403,30 @@ async def release_info():
     so an external verifier can distinguish VERIFIED from STALE/UNKNOWN. No
     secrets are exposed.
     """
-    from core.release_info import build_release_payload
-
-    # বাংলা মন্তব্য (issues #1050/#1060/#1046 root-fix): payload ও started_at এখন
-    # core.release_info SSOT থেকে আসে। আগের বাগ: started_at প্রতি-কলে time.gmtime()
-    # = "এখন" — রিস্টার্ট শনাক্ত/আপটাইম পরিমাপ অসম্ভব ছিল। কী-ক্রমও এখন ক্যানোনিকাল।
-    return build_release_payload(
-        service=os.getenv("RENDER_SERVICE_NAME") or "supremeai-api",
-        capabilities={
+    commit = (
+        os.getenv("RENDER_GIT_COMMIT")
+        or os.getenv("GIT_COMMIT")
+        or os.getenv("GITHUB_SHA")
+        or os.getenv("COMMIT_SHA")
+        or ""
+    ).strip()
+    service = os.getenv("RENDER_SERVICE_NAME") or "supremeai-api"
+    environment = os.getenv("ENV") or os.getenv("RENDER_ENV") or "production"
+    build_id = os.getenv("RENDER_DEPLOY_ID") or os.getenv("RENDER_INSTANCE_ID") or ""
+    return {
+        "service": service,
+        "environment": environment,
+        "commit": commit,
+        "build_id": build_id,
+        "started_at": _GATEWAY_STARTED_AT,
+        "uptime_seconds": round(max(0.0, time.monotonic() - _GATEWAY_STARTED_MONOTONIC), 3),
+        "capabilities": {
             "gateway": "registered",
             "database": "unknown",
             "orchestrator": "unknown",
             "browser": "unknown",
         },
-    )
+    }
 
 
 @app.get("/internal/status")
