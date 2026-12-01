@@ -27,15 +27,13 @@ from .cache.redis_manager import redis_manager
 from .config import settings
 
 
-class HealthStatus(StrEnum):
-    """Health status enumeration."""
-
-    HEALTHY = "healthy"
-    DEGRADED = "degraded"
-    UNHEALTHY = "unhealthy"
-    UNKNOWN = "unknown"
-
-
+# ── Canonical vocabulary (Issues #1096, #1102) ───────────────────────
+# This module previously declared its own HealthStatus. The value set was
+# already identical to the canonical one, so it is now the SAME object —
+# which is what makes two probes unable to disagree about one service
+# (the false-green in #1032 came from reading two different vocabularies).
+# Health status enumeration.
+from core.contracts.canonical_status import HealthStatus  # noqa: F401
 class HealthCheckResult:
     """Structure for health check results."""
 
