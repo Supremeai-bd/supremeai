@@ -287,7 +287,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
             "properties": {
                 "tool": {
                     "type": "string",
-                    "description": "The Tower tool name to inspect (e.g. 'github_read_file').",
+                    "description": "The Tower tool name to inspect (e.g. 'github.read_file').",
                     "minLength": 1,
                     "maxLength": 80,
                 }
@@ -310,7 +310,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
             "properties": {
                 "tool": {
                     "type": "string",
-                    "description": "The Tower tool name to invoke (e.g. 'github_read_file', 'supabase_read_table').",
+                    "description": "The Tower tool name to invoke (e.g. 'github.read_file', 'supabase_read_table').",
                     "minLength": 1,
                     "maxLength": 80,
                 },

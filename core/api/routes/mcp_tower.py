@@ -324,19 +324,15 @@ async def stream(_: str = Depends(get_current_user_token)):
     """
 
     async def gen():
-        try:
-            while True:
-                try:
-                    payload = await _shared_services()
-                    yield f"data: {json.dumps(payload)}\n\n"
-                except Exception:
-                    yield f"event: error\ndata: {json.dumps({'error': 'Tower unavailable'})}\n\n"
-                # Heartbeat keeps proxies from reaping an idle connection.
-                yield ": ping\n\n"
-                await _asyncio.sleep(_STREAM_POLL_SECONDS)
-        finally:
-            # Client disconnected (or server shutting down): exit the loop.
-            return
+        while True:
+            try:
+                payload = await _shared_services()
+                yield f"data: {json.dumps(payload)}\n\n"
+            except Exception:
+                yield f"event: error\ndata: {json.dumps({'error': 'Tower unavailable'})}\n\n"
+            # Heartbeat keeps proxies from reaping an idle connection.
+            yield ": ping\n\n"
+            await _asyncio.sleep(_STREAM_POLL_SECONDS)
 
     return StreamingResponse(
         gen(),
