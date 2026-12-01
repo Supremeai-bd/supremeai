@@ -1,0 +1,124 @@
+import { createSign } from "node:crypto";
+
+export interface GitHubAppEntry {
+  slot: string;
+  appId: string;
+  installationId: string;
+  privateKeyPem: string;
+  cachedToken?: string;
+  tokenExpiresAtMs?: number;
+  rateLimitRemaining?: number;
+  cooldownUntilMs?: number;
+}
+
+const PROACTIVE_ROTATE_THRESHOLD = 100;
+const COOLDOWN_MS = 15 * 60 * 1000;
+
+function base64Url(input: Buffer | string): string {
+  return Buffer.from(input)
+    .toString("base64")
+    .replace(/=/g, "")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_");
+}
+
+function createAppJwt(appId: string, privateKeyPem: string): string {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const header = base64Url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const payload = base64Url(
+    JSON.stringify({ iat: nowSec - 60, exp: nowSec + 9 * 60, iss: appId }),
+  );
+  const signingInput = `${header}.${payload}`;
+  const signer = createSign("RSA-SHA256");
+  signer.update(signingInput);
+  const signature = base64Url(signer.sign(privateKeyPem.replace(/\\n/g, "\n")));
+  return `${signingInput}.${signature}`;
+}
+
+export class GitHubAppPool {
+  private readonly apps: GitHubAppEntry[] = [];
+  private cursor = 0;
+
+  constructor(env: NodeJS.ProcessEnv = process.env) {
+    const prefixes = ["GITHUB_APP", "GITHUB_APP_2", "GITHUB_APP_3", "GITHUB_APP_4"];
+    for (const prefix of prefixes) {
+      const appId = (env[`${prefix}_ID`] || "").trim();
+      const installationId = (env[`${prefix}_INSTALLATION_ID`] || "").trim();
+      const privateKeyPem = (env[`${prefix}_PRIVATE_KEY`] || "").trim();
+      if (appId && installationId && privateKeyPem) {
+        this.apps.push({ slot: prefix, appId, installationId, privateKeyPem });
+      }
+    }
+  }
+
+  get size(): number {
+    return this.apps.length;
+  }
+
+  /** বাংলা মন্তব্য: X-RateLimit-Remaining <= 100 হলেই শূন্য হওয়ার আগে পরের অ্যাপে রোটেট করে */
+  reportResponse(slot: string, status: number, remainingHeader: string | null): void {
+    const entry = this.apps.find((a) => a.slot === slot);
+    if (!entry) return;
+    if (remainingHeader !== null) {
+      const rem = Number.parseInt(remainingHeader, 10);
+      if (Number.isFinite(rem)) {
+        entry.rateLimitRemaining = rem;
+        if (rem <= PROACTIVE_ROTATE_THRESHOLD) {
+          entry.cooldownUntilMs = Date.now() + COOLDOWN_MS;
+          this.advanceCursor(slot);
+        }
+      }
+    }
+    if (status === 403 || status === 429) {
+      entry.cooldownUntilMs = Date.now() + COOLDOWN_MS;
+      this.advanceCursor(slot);
+    }
+  }
+
+  private advanceCursor(exhaustedSlot: string): void {
+    if (this.apps.length <= 1) return;
+    const idx = this.apps.findIndex((a) => a.slot === exhaustedSlot);
+    if (idx >= 0) {
+      this.cursor = (idx + 1) % this.apps.length;
+    }
+  }
+
+  async getToken(): Promise<{ token: string; slot: string } | null> {
+    if (this.apps.length === 0) return null;
+    const now = Date.now();
+    for (let i = 0; i < this.apps.length; i++) {
+      const idx = (this.cursor + i) % this.apps.length;
+      const app = this.apps[idx];
+      if (app.cooldownUntilMs && app.cooldownUntilMs > now) continue;
+      if (app.cachedToken && app.tokenExpiresAtMs && app.tokenExpiresAtMs > now + 5 * 60_000) {
+        return { token: app.cachedToken, slot: app.slot };
+      }
+      try {
+        const jwt = createAppJwt(app.appId, app.privateKeyPem);
+        const res = await fetch(
+          `https://api.github.com/app/installations/${app.installationId}/access_tokens`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${jwt}`,
+              Accept: "application/vnd.github+json",
+              "User-Agent": "supremeai-control-tower",
+            },
+          },
+        );
+        if (!res.ok) continue;
+        const data = (await res.json()) as { token?: string; expires_at?: string };
+        if (!data.token) continue;
+        app.cachedToken = data.token;
+        app.tokenExpiresAtMs = data.expires_at ? Date.parse(data.expires_at) : now + 55 * 60_000;
+        this.cursor = idx;
+        return { token: data.token, slot: app.slot };
+      } catch {
+        continue;
+      }
+    }
+    return null;
+  }
+}
+
+export const sharedGitHubAppPool = new GitHubAppPool();
