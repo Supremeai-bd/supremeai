@@ -7,7 +7,14 @@
 `queue:needs-fix`/`queue:blocked` label-এও দৃশ্যমান। কিউ-বহির্ভূত PR-থেকে পুরনো
 queue:* label সরে। Pure-কোর টেস্টেবল: tests/ci/test_pr_queue_rank_sync.py।
 
-ব্যবহার: python3 scripts/ci/sync_pr_queue_labels.py [--dry-run]
+লাইভ-অটো-র‍্যাঙ্ক (pr_queue_reconcile_from_live): হাতে-লেখা স্ট্যাটিক তালিকার
+স্টেল-র‍্যাঙ্ক (মার্জড PR rank-1 দখল) চিরতরে বন্ধ — sync-প্রতি লাইভ-খোলা PR থেকে
+কিউ পুনর্গঠন: (১) বন্ধ/মার্জড এন্ট্রি বাদ; (২) কিউ-বহির্ভূত খোলা PR যোগ
+(level 2 ডিফল্ট); (৩) অর্ডার = (level asc, PR-number asc) — প্রায়োরিটি +
+lowest PR number; (৪) ফাইল-পুনর্লেখন হেডার অক্ষত রেখে। gh-অনুপলব্ধ হলে
+fail-safe no-op — sync কখনো ব্যর্থ হয় না।
+
+ব্যবহার: python3 scripts/ci/sync_pr_queue_labels.py [--dry-run] [--no-reconcile]
 """
 
 from __future__ import annotations
@@ -106,16 +113,87 @@ def _set_labels(repo: str, pr: int, labels: list[str], dry: bool) -> None:
     )
 
 
+def reconcile_entries(entries: list[dict], live: dict[str, "set[int] | None"]) -> tuple[list[dict], dict]:
+    """লাইভ-খোলা PR থেকে কিউ পুনর্গঠন — স্টেল-র‍্যাঙ্ক অসম্ভব।
+
+    gh-ব্যর্থতায় (None) অপরিবর্তিত entries ফেরে (fail-safe)। ফেরত:
+    (entries, {dropped, added, reordered})।
+    """
+    repos = {entry["repo"] for entry in entries}
+    if any(repo not in live or live[repo] is None for repo in repos) or not entries:
+        return entries, {"dropped": [], "added": [], "reordered": False}
+    before = [(entry["repo"], entry["pr"]) for entry in entries]
+    kept = [entry for entry in entries if entry["pr"] in live[entry["repo"]]]
+    dropped = [f"{repo}#{pr}" for repo, pr in before if pr not in live[repo]]
+    existing = {(entry["repo"], entry["pr"]) for entry in kept}
+    added: list[str] = []
+    for repo in sorted(live):
+        for pr in sorted(live[repo]):
+            if (repo, pr) not in existing:
+                kept.append({
+                    "pr": pr,
+                    "repo": repo,
+                    "level": 2,
+                    "lane": "owner-merge" if repo == "supremeai-public" else "agent",
+                    "status": "open",
+                    "reason": "auto-reconcile: live open PR (lowest-first)",
+                })
+                added.append(f"{repo}#{pr}")
+                existing.add((repo, pr))
+    kept.sort(key=lambda entry: (entry.get("level", 2), entry["pr"]))
+    after = [(entry["repo"], entry["pr"]) for entry in kept]
+    return kept, {"dropped": dropped, "added": added, "reordered": before != after}
+
+
+def render_queue_text(text: str, entries: list[dict]) -> str:
+    """এন্ট্রি-ব্লক সিরিয়ালাইজ — হেডার/মন্তব্য/পলিসি-লাইন byte-অক্ষত।"""
+    idx = text.find("  - pr:")
+    head = text[:idx] if idx >= 0 else text
+    if not head.endswith("\n"):
+        head += "\n"
+
+    def _quote(value: str) -> str:
+        return str(value).replace("\\", "\\\\").replace('"', "'")
+
+    lines: list[str] = []
+    for entry in entries:
+        lines.append(f"  - pr: {entry['pr']}")
+        lines.append(f"    repo: {entry['repo']}")
+        lines.append(f"    level: {entry.get('level', 2)}")
+        lines.append(f"    lane: {entry.get('lane', 'agent')}")
+        lines.append(f"    status: {entry.get('status', 'open')}")
+        if entry.get("fix_note"):
+            lines.append(f'    fix_note: "{_quote(entry["fix_note"])}"')
+        lines.append(f'    reason: "{_quote(entry.get("reason", ""))}"')
+    return head + "\n".join(lines) + "\n"
+
+
 def main() -> int:
     dry = "--dry-run" in sys.argv
+    reconcile = "--no-reconcile" not in sys.argv
     entries = load_queue()
-    repos = sorted({entry["repo"] for entry in entries})
     pr_labels: dict[tuple[str, int], list[str]] = {}
-    for repo in repos:
+    live: dict[str, "set[int] | None"] = {}
+    for repo in ("supremeai", "supremeai-public"):
         try:
             pr_labels.update(_collect_open_pr_labels(repo))
+            live[repo] = {pr for (r, pr) in pr_labels if r == repo}
         except (subprocess.CalledProcessError, FileNotFoundError, OSError) as exc:
             print(f"::warning::{repo}: PR-লিস্ট আনা গেল না ({type(exc).__name__}: {exc})")
+            live[repo] = None
+    if reconcile:
+        entries, report = reconcile_entries(entries, live)
+        if report["dropped"] or report["added"] or report["reordered"]:
+            print(f"reconcile: বাদ={report['dropped']} যোগ={report['added']} পুনর্ক্রম={report['reordered']}")
+            if not dry:
+                try:
+                    with open(QUEUE_PATH, encoding="utf-8") as stream:
+                        original = stream.read()
+                    with open(QUEUE_PATH, "w", encoding="utf-8") as stream:
+                        stream.write(render_queue_text(original, entries))
+                except OSError as exc:
+                    print(f"::warning::queue-ফাইল-পুনর্লেখন ব্যর্থ — labels তবুও লাইভ-অনুযায়ী: {exc}")
+    repos = sorted({entry["repo"] for entry in entries})
     plan = build_label_plan(entries, pr_labels)
 
     for (repo, pr), full in sorted(plan["set"].items()):
