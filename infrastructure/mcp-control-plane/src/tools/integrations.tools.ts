@@ -4,6 +4,7 @@ import { RequestContextStore, roleRank } from "../policy/auth.context.js";
 import { globalApprovalManager, type ApprovalRequest } from "../policy/approvals/lifecycle.js";
 import { globalHITLManager } from "../policy/approvals/hitl.js";
 import { globalRiskEngine } from "../policy/risk.engine.js";
+import { assertBranchWriteAllowed, claimBranch } from "../lib/branch_claim.js"; // #1099 multi-agent branch-ownership guard
 
 // বাংলা মন্তব্য: agent, admin ও supremeadmin রোলের জন্য অনুমতি যাচাই।
 function requireAgentOrAbove(): void {
@@ -196,14 +197,16 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
       content: z.string().describe("UTF-8 file content"),
       branch: z.string().optional(),
       sha: z.string().optional().describe("Required when updating an existing file"),
+      agentId: z.string().optional().describe("#1099 multi-agent guard: caller agent id — renews your branch claim and blocks writes to another live agent's branch"),
     },
     { readOnlyHint: false, destructiveHint: true },
-    async ({ owner, repo, path, message, content, branch, sha }) => {
+    async ({ owner, repo, path, message, content, branch, sha, agentId }) => {
       try {
         requireAgentOrAbove();
         assertAuthorizedRepo(owner, repo, "github.push_file");
         assertSafeBranch(branch, "github.push_file");
         assertSafeFilePath(path, "github.push_file");
+        if (branch) assertBranchWriteAllowed(branch, agentId); // #1099: অন্য-এজেন্টের জীবিত ক্লেইম হলে স্পষ্ট বার্তায় বাধা; নিজেরটা রিনিউ
 
         const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
         if (!token) throw new Error("GITHUB_TOKEN / GH_TOKEN not configured");
@@ -238,14 +241,19 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
       repo: z.string(),
       branch: z.string().describe("New branch name, e.g. 'agent/fix-issue-1057' (must not be main/master)"),
       base_branch: z.string().optional().describe("Base branch to fork from (default: 'main')"),
+      agentId: z.string().optional().describe("#1099 multi-agent guard: registers a 2h branch-ownership claim so other agents' pushes to this branch fail fast with a clear message"),
     },
     { readOnlyHint: false, destructiveHint: false },
-    async ({ owner, repo, branch, base_branch }) => {
+    async ({ owner, repo, branch, base_branch, agentId }) => {
       try {
         requireAgentOrAbove();
         assertAuthorizedRepo(owner, repo, "github.create_branch");
         assertSafeBranch(branch, "github.create_branch");
         const data = await createBranchFromBase(owner, repo, branch, base_branch);
+        if (agentId) {
+          const claim = claimBranch(branch, agentId); // #1099: branch-জন্মমুহূর্তেই মালিকানা-লক
+          return ok({ ...(data as Record<string, unknown>), branchClaim: { agentId: claim.agentId, expiresAt: new Date(claim.expiresAt).toISOString() } });
+        }
         return ok(data);
       } catch (e) {
   console.error(e instanceof Error ? e.name : "error_2");
