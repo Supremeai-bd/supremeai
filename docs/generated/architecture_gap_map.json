@@ -417,11 +417,11 @@
   },
   "graph": {
     "modules": 2223,
-    "edges": 5232,
+    "edges": 5234,
     "edge_kinds": {
       "dispatch": 246,
       "dynamic": 4,
-      "import": 4246,
+      "import": 4248,
       "string": 736
     }
   },
