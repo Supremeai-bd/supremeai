@@ -132,6 +132,28 @@ class RiskEngine:
                 return "R2"
             return "R3"
 
+        if provider == "tower":
+            # Agent bridge to the MCP Control Tower. The wrapper enforces
+            # fail-closed safety (strips confirm, refuses destructive/meta
+            # targets), so non-destructive Tower tool invocation is auto-allowed.
+            if action in ("invoke", "describe", "catalog"):
+                return "R1"
+            return "R0"
+
+        if provider == "fs":
+            # Workspace file write: path-guarded in core.tools.agent_tools, so
+            # auto-allow + audit. Destructive overwrite is contained to workspace.
+            if action in ("read", "write"):
+                return "R1"
+            return "R2"
+
+        if provider == "task":
+            # Local task planner + approval-request recording: non-privileged
+            # bookkeeping, so auto-allow + audit.
+            if action in ("create", "update", "read", "list"):
+                return "R1"
+            return "R2"
+
         # Default fallback for unknown writes
         return "R3"
 
@@ -201,6 +223,12 @@ TOOL_PROVIDER_ACTION: dict[str, tuple[str, str]] = {
     "recall_facts": ("memory", "search"),
     "save_learned_fact": ("memory", "save"),
     "search_learned_facts": ("memory", "search"),
+    # Memory service-side names (SSoT parity with core/config/mcp_policy_schema.json)
+    "save_memory": ("memory", "save"),
+    "recall_memories": ("memory", "search"),
+    "list_candidates": ("memory", "search"),
+    "confirm_memory": ("memory", "confirm"),
+    "reject_memory": ("memory", "reject"),
     # Backend Tools MCP
     "get_skill_dependencies": ("mcp_tools", "read"),
     "find_optimal_learning_path": ("mcp_tools", "read"),
@@ -219,6 +247,25 @@ TOOL_PROVIDER_ACTION: dict[str, tuple[str, str]] = {
     # ── Stateful actions T1: contacts (read-only resolution) ──
     "contacts_resolve": ("contacts", "resolve"),
     "contacts_send": ("contacts", "send"),
+    # ── MCP Control Tower bridge (agent → Tower progressive disclosure) ──
+    # catalog/describe are read-only discovery (R0); invoke is rated R1 because
+    # the wrapper itself enforces fail-closed safety (strips confirm, refuses
+    # destructive/meta targets), so autonomous non-destructive Tower tools run.
+    "mcp_tower_catalog": ("mcp_tools", "read"),
+    "mcp_tower_describe": ("mcp_tools", "read"),
+    "mcp_tower_invoke": ("tower", "invoke"),
+    # ── Local agent data tools (P0/P1 roadmap) ──
+    # Read-only tools → R0; local writes (file/memory/task/approval) → R1
+    # (auto-allow, path-guarded). No destructive/external side effects.
+    "supabase_query": ("mcp_tools", "read"),
+    "web_fetch": ("mcp_tools", "read"),
+    "file_read": ("mcp_tools", "read"),
+    "file_write": ("fs", "write"),
+    "memory_store": ("memory", "store"),
+    "memory_recall": ("memory", "read"),
+    "task_create": ("task", "create"),
+    "task_update": ("task", "update"),
+    "approval_request": ("task", "create"),
 }
 
 

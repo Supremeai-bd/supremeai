@@ -4,12 +4,20 @@ SupremeAI Core Agent Tools
 আগে এগুলো সম্পূর্ণ mock/hardcoded ছিল — এখন সম্পূর্ণ production-ready রিয়েল ইমপ্লিমেন্টেশন।
 """
 
+import hashlib
+import json
 import os
+import re
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
+from urllib.parse import urljoin
 
 import httpx
 
 from core.config import settings
+from core.tower_tool_response import parse_tower_response
 from core.monitoring.logging_config import logger
 
 
@@ -209,7 +217,483 @@ def execute_python_code(code: str) -> str:
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # সব টুলের তালিকা — AI-কে দেওয়া হবে
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-SUPREME_TOOLS = [search_database, check_system_health, execute_python_code]
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# ৪. MCP Control Tower Bridge — chat agent → Tower tools
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# বাংলা: এই তিনটি টুল chat agent-কে MCP Control Tower-এর ~৯০–১৭০টি টুলের সাথে
+# যুক্ত করে — আলাদা টুল লিখতে হয় না। Tower-এর নিজস্ব progressive disclosure
+# (tower_catalog / tower_describe / tower_invoke) ব্যবহার করি। নিরাপত্তা: invoke
+# সবসময় confirm=False পাঠায় (ডেস্ট্রাকটিভ টুল Tower-এর নিয়মেই রিফিউজ করে), আর
+# সন্দেহজনক নাম-ফ্র্যাগমেন্ট ও মেটা-টুল রিকার্শন আমরাই আগেই রিফিউজ করি।
+
+_TOWER_URL_ENV = ("RENDER_MCP_URL", "MCP_TOWER_URL")
+_TOWER_TOKEN_ENV = ("MCP_TOWER_TOKEN", "MCP_API_KEY")
+_TOWER_DESTRUCTIVE_FRAGMENTS = (
+    "restart", "deploy", "delete", "drop", "suspend", "kill", "flushall",
+    "purge", "reset", "destroy", "revoke", "remove", "wipe", "hard_reset",
+)
+_TOWER_META_TOOLS = {"tower_catalog", "tower_describe", "tower_invoke"}
+
+
+async def _call_tower_tool(name: str, arguments: dict | None = None) -> dict:
+    """Streamable-HTTP MCP handshake + tools/call against the Control Tower.
+
+    Mirrors ``core.api.routes.mcp_tower._call_tower_tool`` but is self-contained
+    (no circular import). Raises ``RuntimeError`` with a friendly message on any
+    transport or Tower failure; never lets a raw exception escape to the model.
+    """
+    url = ""
+    for env in _TOWER_URL_ENV:
+        url = os.getenv(env, "").strip()
+        if url:
+            break
+    if not url:
+        raise RuntimeError(
+            "MCP Tower URL not configured (set RENDER_MCP_URL or MCP_TOWER_URL)"
+        )
+    url = url.rstrip("/")
+    if not url.endswith("/mcp"):
+        url += "/mcp"
+
+    token = ""
+    for env in _TOWER_TOKEN_ENV:
+        token = os.getenv(env, "").strip()
+        if token:
+            break
+
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json,text/event-stream",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        init = await client.post(
+            url,
+            json={
+                "jsonrpc": "2.0", "id": 1, "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18", "capabilities": {},
+                    "clientInfo": {"name": "supremeai-agent-bridge", "version": "1.0.0"},
+                },
+            },
+            headers=headers,
+        )
+        init.raise_for_status()
+        session = init.headers.get("mcp-session-id")
+        if session:
+            headers["mcp-session-id"] = session
+        try:
+            notify = await client.post(
+                url,
+                json={"jsonrpc": "2.0", "method": "notifications/initialized"},
+                headers=headers,
+            )
+            notify.raise_for_status()
+        except httpx.HTTPError as exc:
+            raise RuntimeError("Tower initialization failed") from exc
+
+        call = await client.post(
+            url,
+            json={
+                "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                "params": {"name": name, "arguments": arguments or {}},
+            },
+            headers=headers,
+        )
+        call.raise_for_status()
+
+    # SSE/JSON parse + fail-closed unwrap — shared with the Core proxy route
+    # (core/tower_tool_response.py); TowerResponseError is a RuntimeError, so the
+    # bridge's fail-closed contract is unchanged.
+    return parse_tower_response(call)
+
+
+def _format_tower_result(result: dict, limit: int = 8000) -> str:
+    """Compact, truncated stringification of a Tower tool result."""
+    text = json.dumps(result, ensure_ascii=False, default=str)
+    if len(text) > limit:
+        text = text[:limit] + f"... [truncated, {len(text) - limit} chars omitted]"
+    return text
+
+
+async def mcp_tower_catalog(query: str = "", category: str = "") -> str:
+    """Searchable index of Tower tools the caller may actually call (read-only).
+
+    Progressive disclosure: instead of dumping ~170 tool schemas into context, the
+    agent calls this to discover relevant tools, then ``mcp_tower_describe`` for
+    the exact contract, then ``mcp_tower_invoke`` to run one.
+    """
+    logger.info(f"[TOWER] catalog query={query!r} category={category!r}")
+    args: dict = {}
+    if query:
+        args["query"] = query
+    if category:
+        args["category"] = category
+    try:
+        result = await _call_tower_tool("tower_catalog", args)
+    except RuntimeError as exc:
+        return f"Tower catalog unavailable: {exc}"
+    return _format_tower_result(result)
+
+
+async def mcp_tower_describe(tool: str) -> str:
+    """Return the exact parameter contract + risk of ONE Tower tool (read-only)."""
+    logger.info(f"[TOWER] describe {tool!r}")
+    if not tool or tool in _TOWER_META_TOOLS:
+        return f"Refused: cannot describe meta-tool '{tool}' through the agent bridge."
+    try:
+        result = await _call_tower_tool("tower_describe", {"tool": tool})
+    except RuntimeError as exc:
+        return f"Tower describe unavailable: {exc}"
+    return _format_tower_result(result)
+
+
+async def mcp_tower_invoke(tool: str, arguments: dict | None = None, confirm: bool = False) -> str:
+    """Invoke ONE Tower tool through the governed agent bridge (the agent's Tower key).
+
+    Safety (fail-closed):
+      * meta-tool recursion (tower_catalog/describe/invoke) is refused;
+      * ``confirm`` is NEVER forwarded — destructive Tower tools require an
+        admin/human approval path the chat agent does not have;
+      * target names containing destructive fragments are refused up front.
+    The Tower itself also refuses destructive tools without confirm, so this is
+    belt-and-suspenders. Non-destructive Tower tools run autonomously.
+    """
+    logger.info(f"[TOWER] invoke {tool!r}")
+    if not tool:
+        return "Refused: 'tool' is required."
+    if tool in _TOWER_META_TOOLS:
+        return "Refused: cannot invoke the Tower meta-tools through the agent bridge (no meta-recursion)."
+    if confirm:
+        return "Refused: the agent bridge never forwards 'confirm: true'. Destructive Tower tools require an admin/human approval flow."
+    low = tool.lower()
+    if any(frag in low for frag in _TOWER_DESTRUCTIVE_FRAGMENTS):
+        return (
+            f"Refused: target tool '{tool}' looks destructive and is blocked by the "
+            "agent bridge (fail-closed). Route through an admin approval flow."
+        )
+    try:
+        result = await _call_tower_tool(
+            "tower_invoke",
+            {"tool": tool, "arguments": arguments or {}, "confirm": False},
+        )
+    except RuntimeError as exc:
+        return f"Tower invocation failed: {exc}"
+    return _format_tower_result(result)
+
+
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# ৫. Local Agent Data Tools — supabase/read/file/memory/task/approval
+# ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+# বাংলা: এই টুলগুলো এজেন্টকে রিড/রাইট ও প্ল্যানিং ক্ষমতা দেয়। সবই fail-closed
+# ও পাথ-গার্ডেড; লোকাল JSONL স্টোর বা Supabase REST ব্যবহার করে, নিরাপদ।
+
+def _agent_data_dir() -> Path:
+    """Root for the agent's local JSONL stores (memory/tasks/approvals)."""
+    return Path(os.getenv("SUPREMEAI_AGENT_DATA_DIR", ".agents/agent-data"))
+
+
+def _require_store_owner() -> str:
+    """Resolve authenticated tenant/owner context for local stores (fail-closed)."""
+    owner = (CURRENT_TOOL_OWNER.get() or "").strip()
+    if not owner or owner == "*":
+        raise PermissionError(
+            "Authenticated tenant/owner context is required for local agent store isolation"
+        )
+    return owner
+
+
+def _store_path(name: str, owner: str) -> Path:
+    bucket = hashlib.sha256(owner.encode("utf-8")).hexdigest()[:24]
+    p = _agent_data_dir() / "tenants" / bucket / f"{name}.jsonl"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def _store_append(name: str, record: dict, owner: str) -> None:
+    with _store_path(name, owner).open("a", encoding="utf-8") as f:
+        f.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+
+
+def _store_all(name: str, owner: str) -> list:
+    p = _store_path(name, owner)
+    if not p.exists():
+        return []
+    rows: list = []
+    for line in p.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line:
+            try:
+                rec = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(rec, dict) and rec.get("owner") == owner:
+                rows.append(rec)
+    return rows
+
+
+def _store_rewrite(name: str, rows: list, owner: str) -> None:
+    with _store_path(name, owner).open("w", encoding="utf-8") as f:
+        for r in rows:
+            if isinstance(r, dict) and r.get("owner") == owner:
+                f.write(json.dumps(r, ensure_ascii=False, default=str) + "\n")
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+# ── Supabase read-only query (PostgREST) ────────────────
+async def supabase_query(
+    table: str, columns: str = "*", filters: dict | None = None,
+    limit: int = 20, order: str = "",
+) -> str:
+    """Read rows from a Supabase Postgres table via the REST (PostgREST) API.
+
+    Read-only: builds a SELECT/equality-filtered GET. Never executes raw SQL, so
+    there is no injection surface. Use for analytics/lookups the agent needs.
+    """
+    if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", table or ""):
+        return "Refused: table name must be a single identifier."
+    supabase_url = settings.supabase_url
+    supabase_key = os.getenv("SUPABASE_KEY", "")
+    if not supabase_url or not supabase_key:
+        return "Supabase not configured (set SUPABASE_URL / SUPABASE_KEY)."
+    params: dict = {"select": columns, "limit": str(max(1, min(int(limit), 1000)))}
+    if filters:
+        for k, v in filters.items():
+            if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", str(k)):
+                return f"Refused: invalid filter key '{k}'."
+            params[str(k)] = str(v)
+    if order:
+        params["order"] = order
+    headers = {"apikey": supabase_key, "Authorization": f"Bearer {supabase_key}"}
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.get(f"{supabase_url}/rest/v1/{table}", headers=headers, params=params)
+        if resp.status_code != 200:
+            return f"Supabase error {resp.status_code}: {resp.text[:300]}"
+        return json.dumps(resp.json(), ensure_ascii=False, default=str)[:8000]
+    except Exception as exc:
+        return f"Supabase query failed: {exc}"
+
+
+# ── Web fetch (read-only) ──────────────────────────────
+_MAX_FETCH_REDIRECTS = 5
+
+
+def _is_safe_fetch_url(target: str) -> bool:
+    """Validate scheme and destination host/IP via the platform SSRF policy."""
+    if not re.match(r"^https?://", target or ""):
+        return False
+    from core.security import is_safe_url
+
+    return bool(is_safe_url(target))
+
+
+async def web_fetch(url: str, max_chars: int = 8000) -> str:
+    """Fetch a web page's text content (read-only research, SSRF-guarded on every hop)."""
+    current = (url or "").strip()
+    if not _is_safe_fetch_url(current):
+        return "Refused: URL is disallowed by security policy (non-http(s) or internal/private target)."
+    try:
+        async with httpx.AsyncClient(
+            timeout=15.0,
+            follow_redirects=False,
+            headers={"User-Agent": "SupremeAI-Agent/1.0"},
+        ) as client:
+            for _ in range(_MAX_FETCH_REDIRECTS + 1):
+                resp = await client.get(current)
+                if 300 <= resp.status_code < 400:
+                    headers = getattr(resp, "headers", None) or {}
+                    loc = headers.get("location") or headers.get("Location") or ""
+                    if not loc:
+                        return "Refused: redirect missing Location header."
+                    current = urljoin(current, str(loc))
+                    if not _is_safe_fetch_url(current):
+                        return "Refused: redirect target blocked by SSRF security policy."
+                    continue
+                resp.raise_for_status()
+                return (resp.text or "")[: int(max_chars)]
+            return "Refused: too many redirects."
+    except Exception as exc:
+        return f"Fetch failed: {exc}"
+
+
+# ── Workspace file tools (path-guarded) ────────────────
+_WORKSPACE_ROOT = Path(os.getenv("SUPREMEAI_WORKSPACE_ROOT", ".")).resolve()
+_SECRET_FRAGMENTS = (".env", "credentials", ".git", "id_rsa", "service-account", ".netrc", "secret")
+
+
+def _safe_workspace_path(path: str):
+    if not path:
+        return None
+    low = path.lower()
+    if any(frag in low for frag in _SECRET_FRAGMENTS):
+        return None
+    try:
+        resolved = (_WORKSPACE_ROOT / path).resolve()
+    except Exception:
+        return None
+    if str(resolved) != str(_WORKSPACE_ROOT) and not str(resolved).startswith(str(_WORKSPACE_ROOT) + os.sep):
+        return None
+    return resolved
+
+
+async def file_read(path: str) -> str:
+    """Read a file inside the workspace (read-only, path-guarded)."""
+    safe = _safe_workspace_path(path)
+    if safe is None:
+        return "Refused: path is outside the workspace or matches a secret pattern."
+    if not safe.exists():
+        return f"File not found: {path}"
+    try:
+        return safe.read_text(encoding="utf-8", errors="replace")[:8000]
+    except Exception as exc:
+        return f"Read failed: {exc}"
+
+
+async def file_write(path: str, content: str) -> str:
+    """Write a file inside the workspace (path-guarded; refuses secrets/escape)."""
+    safe = _safe_workspace_path(path)
+    if safe is None:
+        return "Refused: path is outside the workspace or matches a secret pattern."
+    try:
+        safe.parent.mkdir(parents=True, exist_ok=True)
+        safe.write_text(content, encoding="utf-8")
+        return f"Wrote {len(content)} chars to {path}"
+    except Exception as exc:
+        return f"Write failed: {exc}"
+
+
+# ── Memory (local JSONL knowledge store) ───────────────
+async def memory_store(content: str, kind: str = "fact", tags: str = "") -> str:
+    """Persist a memory entry (fact/note/instruction) for later recall (tenant-scoped)."""
+    if not content:
+        return "Refused: content is required."
+    try:
+        owner = _require_store_owner()
+    except PermissionError as exc:
+        return f"Refused: {exc}"
+    rid = f"mem_{uuid.uuid4().hex[:10]}"
+    rec = {
+        "id": rid,
+        "owner": owner,
+        "kind": kind,
+        "tags": [t.strip() for t in tags.split(",") if t.strip()],
+        "content": content,
+        "created_at": _now_iso(),
+    }
+    _store_append("memory", rec, owner)
+    return json.dumps({"stored": True, "id": rid, "kind": kind}, ensure_ascii=False)
+
+
+async def memory_recall(query: str = "", limit: int = 10) -> str:
+    """Recall stored memories for the caller's tenant, optionally filtered by substring."""
+    try:
+        owner = _require_store_owner()
+    except PermissionError as exc:
+        return f"Refused: {exc}"
+    rows = [r for r in _store_all("memory", owner) if r.get("owner") == owner]
+    if query:
+        q = query.lower()
+        rows = [r for r in rows if q in (r.get("content", "") + " " + " ".join(r.get("tags", []))).lower()]
+    rows = rows[-int(limit):]
+    if not rows:
+        return "No memories found."
+    return json.dumps(rows, ensure_ascii=False, default=str)[:8000]
+
+
+# ── Tasks (local planner) ──────────────────────────────
+async def task_create(title: str, description: str = "", priority: str = "normal") -> str:
+    """Create a tracked task with status 'open' for the caller's tenant."""
+    if not title:
+        return "Refused: title is required."
+    try:
+        owner = _require_store_owner()
+    except PermissionError as exc:
+        return f"Refused: {exc}"
+    tid = f"task_{uuid.uuid4().hex[:8]}"
+    rec = {
+        "id": tid, "owner": owner, "title": title, "description": description,
+        "priority": priority, "status": "open", "created_at": _now_iso(), "notes": [],
+    }
+    _store_append("tasks", rec, owner)
+    return json.dumps({"created": True, "id": tid, "status": "open"}, ensure_ascii=False)
+
+
+async def task_update(task_id: str, status: str = "", note: str = "") -> str:
+    """Update a task's status and/or append a progress note (caller's tenant only)."""
+    try:
+        owner = _require_store_owner()
+    except PermissionError as exc:
+        return f"Refused: {exc}"
+    rows = _store_all("tasks", owner)
+    found = False
+    for r in rows:
+        if r.get("id") == task_id and r.get("owner") == owner:
+            found = True
+            if status:
+                r["status"] = status
+            if note:
+                r.setdefault("notes", []).append({"at": _now_iso(), "note": note})
+    if not found:
+        return f"Task not found: {task_id}"
+    _store_rewrite("tasks", rows, owner)
+    return json.dumps(
+        {"updated": True, "id": task_id, "status": status or "(unchanged)"}, ensure_ascii=False
+    )
+
+
+# ── Approval request (HITL hook mechanism) ─────────────
+async def approval_request(title: str, detail: str = "", risk: str = "R2") -> str:
+    """Record a pending human-approval request. No side effect is taken until a
+    human approves — this is the hook the R2-R5 tools route through.
+
+    বাংলা: এই টুলটি শুধু approval request রেকর্ড করে; আসল কাজ মানুষ অনুমোদন করলেই হয়।
+    """
+    if not title:
+        return "Refused: title is required."
+    try:
+        owner = _require_store_owner()
+    except PermissionError as exc:
+        return f"Refused: {exc}"
+    aid = f"apr_{uuid.uuid4().hex[:8]}"
+    rec = {
+        "id": aid, "owner": owner, "title": title, "detail": detail,
+        "risk": risk, "status": "pending", "created_at": _now_iso(),
+    }
+    _store_append("approvals", rec, owner)
+    return json.dumps(
+        {
+            "approval_id": aid,
+            "status": "pending",
+            "card": rec,
+            "note": "Awaiting human approval — no action taken yet. Approve via the admin approval flow to proceed.",
+        },
+        ensure_ascii=False,
+    )
+
+
+SUPREME_TOOLS = [
+    search_database,
+    check_system_health,
+    execute_python_code,
+    mcp_tower_catalog,
+    mcp_tower_describe,
+    mcp_tower_invoke,
+    supabase_query,
+    web_fetch,
+    file_read,
+    file_write,
+    memory_store,
+    memory_recall,
+    task_create,
+    task_update,
+    approval_request,
+]
 
 
 # ── M09 P-G first-fleet (issue #453 Wave 4) ────────────────────────────────
