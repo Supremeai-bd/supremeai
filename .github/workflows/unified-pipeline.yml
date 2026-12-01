@@ -853,6 +853,36 @@ jobs:
             echo "🩺 Auto-doctor: no recheck log captured for this run — nothing to prescribe." >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Enforce PR queue Rank-1 gate
+        # বাংলা মন্তব্য: Strict Sequential Priority Resolution — config/pr_pipeline_queue.yaml-এর
+        # প্রথম open supremeai PR (Rank 1) ছাড়া অন্য কোনো PR মার্জ হতে পারবে না।
+        shell: bash
+        working-directory: _verifier-base
+        env:
+          PR_NUM: ${{ github.event.pull_request.number }}
+        run: |
+          python3 - <<'PY'
+          import os, sys, yaml
+          from pathlib import Path
+
+          qfile = Path("config/pr_pipeline_queue.yaml")
+          if not qfile.exists():
+              print("config/pr_pipeline_queue.yaml not found — skipping rank-1 gate")
+              sys.exit(0)
+          data = yaml.safe_load(qfile.read_text(encoding="utf-8")) or {}
+          queue = data.get("queue") or []
+          open_supremeai = [e for e in queue if e.get("repo") == "supremeai" and e.get("status") == "open"]
+          if not open_supremeai:
+              print("No open supremeai entries in queue — allowing merge")
+              sys.exit(0)
+          rank1_pr = str(open_supremeai[0].get("pr"))
+          pr_num = os.environ["PR_NUM"]
+          if pr_num != rank1_pr:
+              print(f"::error::PR #{pr_num} is NOT Rank 1 in config/pr_pipeline_queue.yaml (Rank 1 is #{rank1_pr}). Holding merge per Strict Sequential Priority Resolution.")
+              sys.exit(1)
+          print(f"PR #{pr_num} is Rank 1 in config/pr_pipeline_queue.yaml — proceeding to merge.")
+          PY
+
       - name: Recheck the candidate and squash merge
         shell: bash
         working-directory: _verifier-base
@@ -1758,8 +1788,25 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
-          # বাংলা মন্তব্য: শুধুমাত্র Rank 1 (সর্বোচ্চ প্রায়োরিটির ১টি ওপেন PR) আপডেট হবে, সব PR নয়
-          rank1_pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --json number --jq 'sort_by(.number) | .[0].number // empty')
+          # বাংলা মন্তব্য: শুধুমাত্র config/pr_pipeline_queue.yaml-এর Rank 1 (প্রথম open supremeai PR) আপডেট হবে, সব PR নয়
+          rank1_pr=$(
+            gh api "repos/$GITHUB_REPOSITORY/contents/config/pr_pipeline_queue.yaml" --jq .content 2>/dev/null \
+            | base64 -d 2>/dev/null \
+            | python3 -c '
+          import sys, yaml
+          try:
+              data = yaml.safe_load(sys.stdin.read()) or {}
+              for e in data.get("queue") or []:
+                  if e.get("repo") == "supremeai" and e.get("status") == "open":
+                      print(e["pr"])
+                      break
+          except Exception:
+              pass
+          ' || true
+          )
+          if [ -z "$rank1_pr" ]; then
+            rank1_pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --json number --jq 'sort_by(.number) | .[0].number // empty')
+          fi
           if [ -n "$rank1_pr" ]; then
             gh pr update-branch "$rank1_pr" --repo "$GITHUB_REPOSITORY" || true
           fi
