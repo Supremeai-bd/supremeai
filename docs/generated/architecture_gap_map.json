@@ -438,6 +438,7 @@
       "@.github/actions/setup-frontend/action.yml",
       "@.github/actions/setup-playwright/action.yml",
       "@.github/workflows/codeql-weekly.yml",
+      "@.github/workflows/cross-repo-issue-sync.yml",
       "@.github/workflows/db-backup.yml",
       "@.github/workflows/deploy-rollback.yml",
       "@.github/workflows/ops-maintenance.yml",

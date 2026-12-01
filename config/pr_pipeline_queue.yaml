@@ -18,6 +18,11 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
+  - pr: 1124
+    repo: supremeai
+    level: 1
+    lane: agent
+    reason: "main-health-critical — Supabase admin-rule-proposals auto-PR জব ভাঙা (run 46741281182); deploy_selfheal_policy.silent_failure_prohibition অনুযায়ী মূল-কারণ-ফিক্স অগ্রাধিকার (agent_re_rank_via_mcp-প্রথম-লাইভ-প্রয়োগ 2026-12-01)"
   - pr: 1117
     repo: supremeai
     level: 1
