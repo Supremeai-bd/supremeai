@@ -21,7 +21,8 @@ import sys
 import urllib.error
 import urllib.request
 
-OPEN_REPO = os.environ.get("OPEN_REPO", "Supremeai-bd/supremeai")
+# বাংলা মন্তব্য: self-loop বাগ ফিক্স — ডিফল্ট মিরর গন্তব্য Supremeai-bd/supremeai-public (#1071)
+OPEN_REPO = os.environ.get("OPEN_REPO", "Supremeai-bd/supremeai-public")
 CORE_REPO = os.environ.get("CORE_REPO", "Supremeai-bd/supremeai")
 
 SECRET_PATTERNS = [
