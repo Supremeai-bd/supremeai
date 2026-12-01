@@ -341,6 +341,37 @@ def probe_render(kv: dict) -> list[dict]:
     return out
 
 
+def _realtime_usage(sat: str, ref: str) -> tuple[bool | None, str]:
+    """বাংলা মন্তব্য (root-fix #1015): প্রজেক্টে Supabase Realtime আসলে ব্যবহৃত হয় কিনা —
+    ম্যানেজমেন্ট query endpoint দিয়ে সরাসরি DB প্রশ্ন (publication/slot/extension)।
+    রিটার্ন: (used | None — None মানে যাচাই করা গেল না, note)। ব্যবহার শুরু হলে
+    (publication/slot তৈরি) এই গেট স্বয়ংক্রিয়ভাবে খুলে যাবে — ডাইনামিক, কোনো
+    হার্ডকোডেড exception নয়।"""
+    sql = ("select (select count(*) from pg_publication_tables where pubname='supabase_realtime') as pub_tables, "
+           "(select count(*) from pg_replication_slots where slot_name like 'realtime%') as rt_slots, "
+           "(select count(*) from pg_extension where extname='realtime') as ext_present")
+    st, data = http("POST", f"https://api.supabase.com/v1/projects/{ref}/database/query",
+                    {"Authorization": f"Bearer {sat}", "Content-Type": "application/json"},
+                    {"query": sql})
+    if st != 200:
+        return None, f"usage-check unavailable (HTTP {st}) — আগের নিয়মে ফ্ল্যাগ রাখা হলো"
+    try:
+        parsed = json.loads(data) if isinstance(data, str) else data
+    except Exception:
+        return None, "usage-check parse ব্যর্থ — আগের নিয়মে ফ্ল্যাগ রাখা হলো"
+    rows = parsed if isinstance(parsed, list) else (parsed.get("rows") if isinstance(parsed, dict) else None)
+    if not rows:
+        return None, "usage-check: খালি রেজাল্ট — আগের নিয়মে ফ্ল্যাগ রাখা হলো"
+    r = rows[0]
+    pub, slots, ext = r.get("pub_tables"), r.get("rt_slots"), r.get("ext_present")
+    if pub == 0 and slots == 0 and ext == 0:
+        return False, ("realtime অব্যবহৃত — 0 publication-table, 0 replication-slot, extension নেই। "
+                       "এই অবস্থায় mgmt health false থাকলেও কোনো কনজিউমার প্রভাবিত হয় না — "
+                       "SERVICE_UNHEALTHY P1 মিথ্যা পজিটিভ। ব্যবহার শুরু হলে স্বয়ংক্রিয়ভাবে "
+                       "আবার ফ্ল্যাগ হবে (usage-gate ডাইনামিক)।")
+    return True, f"realtime ব্যবহৃত (pub_tables={pub}, slots={slots}, ext={ext}) — ফ্ল্যাগ বজায় থাকবে"
+
+
 def probe_supabase(kv: dict) -> list[dict]:
     out = []
     url, key = kv.get("SUPABASE_URL", "").rstrip("/"), kv.get("SUPABASE_KEY", "")
@@ -373,6 +404,28 @@ def probe_supabase(kv: dict) -> list[dict]:
             for s in hg:
                 svc, healthy = s.get("name", "?"), s.get("healthy")
                 if healthy is False:
+                    # বাংলা মন্তব্য (root-fix #1015): transient flap নাকি স্থায়িত্ব? ৮ সেকেন্ড পরে
+                    # একবার re-probe — তখনও unhealthy হলেই কেবল ফ্ল্যাগ (মিথ্যা P1-নয়েজ বন্ধ)।
+                    time.sleep(8)
+                    st2, hg2 = jget(f"https://api.supabase.com/v1/projects/{ref}/health?services={svc}",
+                                    {"Authorization": f"Bearer {sat}"})
+                    recheck = next((x for x in hg2 if isinstance(hg2, list) and x.get("name") == svc), None)
+                    if recheck is not None and recheck.get("healthy") is not False:
+                        out.append(mk("supabase", f"service[{svc}]", True,
+                                      f"{recheck.get('status')} (re-probe পাস — প্রথম প্রোব transient flap ছিল)"))
+                        continue
+                    # বাংলা মন্তব্য (root-fix #1015): realtime usage-gate — প্রজেক্টে realtime
+                    # ব্যবহৃত হলে (publication/slot/extension আছে) ফ্ল্যাগ বজায় থাকবে;
+                    # অব্যবহৃত হলে P1 SERVICE_UNHEALTHY = মিথ্যা পজিটিভ → প্রমাণসহ পাস
+                    # (close_recovered_findings তখন পুরনো মিথ্যা-P1 ইস্যুও অটো-ক্লোজ করবে)।
+                    # usage-check ব্যর্থ হলে আগের নিয়মেই ফ্ল্যাগ (fail-honest)।
+                    if svc == "realtime":
+                        used, usage_note = _realtime_usage(sat, ref)
+                        if used is False:
+                            out.append(mk("supabase", f"service[{svc}]", True,
+                                          f"mgmt health={s.get('status')} — তবে realtime অব্যবহৃত → কার্যত নিরাপদ",
+                                          note=usage_note))
+                            continue
                     out.append(mk("supabase", f"service[{svc}]", False, f"status={s.get('status')}",
                                   category="SERVICE_UNHEALTHY"))
                 elif svc:
@@ -875,43 +928,58 @@ def severity_labels(sev: str) -> list[str]:
 
 
 def close_recovered_findings(current: list[dict], run_url: str) -> list[int]:
-    """বাংলা (#46/#26): রান-কালে যেসব চেক **পাস** (ok=True) — সেগুলোর open
-    deep-audit issue রিকভারি-প্রমাণ কমেন্ট করে ক্লোজ। নাইটলি রানের পরেও
+    """বাংলা (#46/#26 + root-fix #1015): রান-কালে যেসব চেক **পাস** (ok=True) — সেগুলোর
+    open deep-audit issue রিকভারি-প্রমাণ কমেন্ট করে ক্লোজ। নাইটলি রানের পরেও
     (যেমন upstash কোটা UTC-মধ্যরাতে রিসেট) stale issue আর জমে থাকে না।
+
+    রুট-ফিক্স: আগে পাস-ফাইন্ডিংয়ের fp (category=PASS) দিয়ে ইস্যু সার্চ হতো; কিন্তু
+    ফেইল-ইস্যু ফেইল-fp (category=SERVICE_UNHEALTHY ইত্যাদি) বহন করে — দুটি fp
+    কখনোই মিলত না, তাই রিকভার-হওয়া চেকের ইস্যু চিরকাল খোলা থাকত (#1015 প্রমাণিত
+    উদাহরণ: realtime রিকভার হয়েও ইস্যু খোলা)। এখন (platform, check) কী দিয়ে
+    ইস্যু-বডি ম্যাচ — ক্যাটাগরি-নিরপেক্ষ; fp-পার্থক্য আর ক্লোজ আটকাতে পারবে না।
 
     নিয়ম (fail-honest): শুধু current-findings-এ ok=True **দেখা** চেকই ক্লোজ
     ট্রিগার করে — skip (ok=None) বা বর্তমান রানে অনুপস্থিত চেক নয় (creds-অভাব
-    = recovery নয়, অনির্দিষ্ট statusस)।"""
+    = recovery নয়, অনির্দিষ্ট status)।"""
     closed = []
-    passed_fps = [f["fp"] for f in current if f.get("ok") is True]
-    if not passed_fps:
+    recovered_keys = {(f["platform"], f["check"]) for f in current if f.get("ok") is True}
+    if not recovered_keys:
         return closed
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    for fp in passed_fps:
-        hits = gh_search_issues(f'repo:{REPO} state:open type:issue "{FP_MARK}{fp}"')
-        for it in hits:
-            num = it.get("number")
-            if not num:
-                continue
-            body = (
-                f"✅ **Recovered** ({now}): deep-audit re-probe PASSED for this check. "
-                "Auto-closed on verified recovery.\n\n"
-                + (f"[Run log]({run_url})\n\n" if run_url else "")
-                + "_স্বয়ংক্রিয়ভাবে: `.github/scripts/platform_deep_audit.py` — verified pass-এ auto-close (stale-tracker drift বন্ধ, #46/#26)।_"
-            )
-            st, _ = http("POST", f"https://api.github.com/repos/{REPO}/issues/{num}/comments",
-                         gh_headers() | {"Content-Type": "application/json"}, {"body": body})
-            if st not in (200, 201):
-                print(f"[deep-audit] recovery-comment FAILED issue #{num} HTTP {st}")
-                continue
-            st, data = http("PATCH", f"https://api.github.com/repos/{REPO}/issues/{num}",
-                            gh_headers() | {"Content-Type": "application/json"}, {"state": "closed", "state_reason": "completed"})
-            if st == 200:
-                closed.append(num)
-                print(f"[deep-audit] recovered → closed issue #{num}")
-            else:
-                print(f"[deep-audit] close FAILED issue #{num} HTTP {st}: {str(data)[:120]}")
+    # বাংলা মন্তব্য: FP_MARK প্রতিটি deep-audit ইস্যুর বডিতে থাকে — এক সার্চেই সব
+    # open deep-audit ইস্যু; প্রতি-চেক সার্চের অতিরিক্ত API-খরচও বাঁচল।
+    hits = gh_search_issues(f'repo:{REPO} state:open type:issue "{FP_MARK}"')
+    for it in hits:
+        num = it.get("number")
+        if not num:
+            continue
+        body = it.get("body") or ""
+        # বাংলা মন্তব্য: issue-বডি টেমপ্লেট "- **প্ল্যাটফর্ম:** <platform> · **চেক:** `<check>`"
+        m = re.search(r"\*\*প্ল্যাটফর্ম:\*\*\s*([^\s·]+)\s*·\s*\*\*চেক:\*\*\s*`([^`]+)`", body)
+        if not m:
+            continue
+        if (m.group(1), m.group(2)) not in recovered_keys:
+            continue
+        body_comment = (
+            f"✅ **Recovered** ({now}): deep-audit re-probe PASSED for this check. "
+            "Auto-closed on verified recovery.\n\n"
+            + (f"[Run log]({run_url})\n\n" if run_url else "")
+            + "_স্বয়ংক্রিয়ভাবে: `.github/scripts/platform_deep_audit.py` — verified pass-এ auto-close (stale-tracker drift বন্ধ, #46/#26; ক্যাটাগরি-নিরপেক্ষ ম্যাচ root-fix, #1015)।_"
+        )
+        st, _ = http("POST", f"https://api.github.com/repos/{REPO}/issues/{num}/comments",
+                     gh_headers() | {"Content-Type": "application/json"}, {"body": body_comment})
+        if st not in (200, 201):
+            print(f"[deep-audit] recovery-comment FAILED issue #{num} HTTP {st}")
+            continue
+        st, data = http("PATCH", f"https://api.github.com/repos/{REPO}/issues/{num}",
+                        gh_headers() | {"Content-Type": "application/json"}, {"state": "closed", "state_reason": "completed"})
+        if st == 200:
+            closed.append(num)
+            print(f"[deep-audit] recovered → closed issue #{num}")
+        else:
+            print(f"[deep-audit] close FAILED issue #{num} HTTP {st}: {str(data)[:120]}")
     return closed
+
 
 
 def upsert_issues(findings: list[dict], report: str) -> list[int]:
