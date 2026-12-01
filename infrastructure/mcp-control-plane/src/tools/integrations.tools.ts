@@ -86,6 +86,57 @@ function err(e: unknown) {
   return { isError: true, content: [{ type: "text" as const, text: `Error: ${(e as Error).message}` }] };
 }
 
+/**
+ * #1057 root-fix — branch creation core (tool-handler ও টেস্ট দুই জায়গা থেকেই ব্যবহৃত)।
+ * বাংলা মন্তব্য: এতদিন Tower-এ ব্রাঞ্চ-তৈরির কোনো টুল ছিল না — এজেন্ট-ওয়ার্কফ্লোর
+ * প্রথম ধাপেই আটকাত (push_file-এর জন্য ব্রাঞ্চ আগে থাকতে হয়, কিন্তু ব্রাঞ্চ বানানোর পথ নেই;
+ * মানুষ হাতে বানাত — মাল্টি-এজেন্ট পরিবেশে এটাই বাধা ছিল)। git refs API-তে base-head
+ * থেকে ফর্ক করে; নাম-ভ্যালিডেশন ও same-base গার্ড এখানেই (টুল-হ্যান্ডলার RBAC/অথরাইজড-রিপো
+ * গার্ড আগে চালায়)। নতুন ব্রাঞ্চ-নামের main-ব্লক assertSafeBranch টুল-স্তরেই।
+ */
+export const BRANCH_NAME_RE = /^[A-Za-z0-9._\/-]{1,200}$/;
+
+export async function createBranchFromBase(
+  owner: string,
+  repo: string,
+  branch: string,
+  baseBranch?: string,
+): Promise<unknown> {
+  const base = (baseBranch || "main").trim();
+  if (!BRANCH_NAME_RE.test(branch)) throw new Error(`Invalid branch name: '${branch}'`);
+  if (!BRANCH_NAME_RE.test(base)) throw new Error(`Invalid base branch name: '${base}'`);
+  if (base === branch) throw new Error(`New branch '${branch}' must differ from base branch '${base}'.`);
+
+  const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+  if (!token) throw new Error("GITHUB_TOKEN / GH_TOKEN not configured");
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github+json",
+    "Content-Type": "application/json",
+  } as Record<string, string>;
+
+  let refRes: { object?: { sha?: string } } | undefined;
+  try {
+    refRes = (await httpJson(
+      `https://api.github.com/repos/${owner}/${repo}/git/ref/heads/${encodeURIComponent(base)}`,
+      { method: "GET", headers },
+    )) as { object?: { sha?: string } } | undefined;
+  } catch (e) {
+    // বাংলা মন্তব্য (#1081-এরগনমিক্স): কাঁচা HTTP-এররের বদলে স্পষ্ট কারণ — এজেন্ট সরাসরি বুঝবে
+    throw new Error(
+      `Could not resolve head SHA of base branch '${base}' (does it exist?): ${(e as Error).message}`,
+    );
+  }
+  const baseSha = refRes?.object?.sha;
+  if (!baseSha) throw new Error(`Could not resolve head SHA of base branch '${base}'`);
+
+  return httpJson(`https://api.github.com/repos/${owner}/${repo}/git/refs`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: baseSha }),
+  });
+}
+
 function infisicalCtx(environment?: string, secretPath?: string) {
   const token = process.env.INFISICAL_TOKEN;
   const projectId = process.env.INFISICAL_PROJECT_ID;
@@ -171,6 +222,30 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
           },
           body: JSON.stringify(body),
         });
+        return ok(data);
+      } catch (e) {
+  console.error(e instanceof Error ? e.name : "error_2");
+        return err(e);
+      }
+    }
+  );
+
+  server.tool(
+    "github.create_branch",
+    "Create a new feature branch from a base branch in an authorized GitHub repository (git refs API). Root-fix for #1057: github.push_file requires a pre-existing branch — agents can now self-serve branch creation (new branch must not be main/master per Constitution).",
+    {
+      owner: z.string(),
+      repo: z.string(),
+      branch: z.string().describe("New branch name, e.g. 'agent/fix-issue-1057' (must not be main/master)"),
+      base_branch: z.string().optional().describe("Base branch to fork from (default: 'main')"),
+    },
+    { readOnlyHint: false, destructiveHint: false },
+    async ({ owner, repo, branch, base_branch }) => {
+      try {
+        requireAgentOrAbove();
+        assertAuthorizedRepo(owner, repo, "github.create_branch");
+        assertSafeBranch(branch, "github.create_branch");
+        const data = await createBranchFromBase(owner, repo, branch, base_branch);
         return ok(data);
       } catch (e) {
   console.error(e instanceof Error ? e.name : "error_2");
