@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 from datetime import UTC, datetime, timedelta
 from importlib import import_module
 from unittest.mock import AsyncMock, Mock
@@ -98,6 +99,22 @@ def _stream_frames(response):
     data = [line[6:] for line in response.text.splitlines() if line.startswith("data: ")]
     assert data[-1] == "[DONE]" and data.count("[DONE]") == 1
     return [json.loads(item) for item in data[:-1]]
+
+
+def test_release_start_time_is_stable_and_uptime_increases(gateway, monkeypatch):
+    client, _ = gateway
+    clock = SimpleNamespace(wall=2_000_000_000.0, elapsed=edge._GATEWAY_STARTED_MONOTONIC + 10)
+    monkeypatch.setattr(edge, "time", SimpleNamespace(time=lambda: clock.wall, monotonic=lambda: clock.elapsed))
+    first = client.get("/release")
+    clock.wall -= 100_000  # A backward wall-clock adjustment must not change uptime.
+    clock.elapsed += 5
+    second = client.get("/release")
+    assert first.status_code == second.status_code == 200
+    before, after = first.json(), second.json()
+    assert before["started_at"] == after["started_at"] == edge._GATEWAY_STARTED_AT
+    assert datetime.fromisoformat(before["started_at"].replace("Z", "+00:00")).tzinfo is not None
+    assert before["uptime_seconds"] == 10
+    assert after["uptime_seconds"] == 15
 
 
 def test_docker_app_serves_models_release_and_authenticated_completion(gateway, monkeypatch):

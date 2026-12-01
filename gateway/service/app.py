@@ -44,6 +44,11 @@ from .providers.adapters import (
 )
 from .telegram_webhook import telegram_router
 
+# Application module initialization, not OS process creation: a prefork preload
+# shares this timestamp with its workers. Elapsed time uses a monotonic clock.
+_GATEWAY_STARTED_AT = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+_GATEWAY_STARTED_MONOTONIC = time.monotonic()
+
 try:
     from service.branding import build_brand
 except ImportError:  # pragma: no cover - package-relative fallback
@@ -1398,9 +1403,6 @@ async def release_info():
     so an external verifier can distinguish VERIFIED from STALE/UNKNOWN. No
     secrets are exposed.
     """
-    import os
-    import time
-
     commit = (
         os.getenv("RENDER_GIT_COMMIT")
         or os.getenv("GIT_COMMIT")
@@ -1411,13 +1413,13 @@ async def release_info():
     service = os.getenv("RENDER_SERVICE_NAME") or "supremeai-api"
     environment = os.getenv("ENV") or os.getenv("RENDER_ENV") or "production"
     build_id = os.getenv("RENDER_DEPLOY_ID") or os.getenv("RENDER_INSTANCE_ID") or ""
-    started_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     return {
         "service": service,
         "environment": environment,
         "commit": commit,
         "build_id": build_id,
-        "started_at": started_at,
+        "started_at": _GATEWAY_STARTED_AT,
+        "uptime_seconds": round(max(0.0, time.monotonic() - _GATEWAY_STARTED_MONOTONIC), 3),
         "capabilities": {
             "gateway": "registered",
             "database": "unknown",
