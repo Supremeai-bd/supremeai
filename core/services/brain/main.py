@@ -151,19 +151,12 @@ def health():
 
 @app.get("/release")
 def release():
-    commit = (
-        os.getenv("RENDER_GIT_COMMIT")
-        or os.getenv("GIT_COMMIT")
-        or os.getenv("GITHUB_SHA")
-        or os.getenv("COMMIT_SHA")
-        or ""
-    ).strip()
-    return {
-        "service": os.getenv("RENDER_SERVICE_NAME") or "supremeai-tiny-brain",
-        "environment": os.getenv("RENDER_ENV") or os.getenv("ENV", "production"),
-        "commit": commit,
-        "build_id": os.getenv("RENDER_DEPLOY_ID") or os.getenv("RENDER_INSTANCE_ID") or "",
-    }
+    from core.release_info import build_release_payload
+
+    # বাংলা মন্তব্য (#1050/#1060 root-fix): স্বাধীন ইমপ্ল → SSOT ডেলিগেশন।
+    return build_release_payload(
+        service=os.getenv("RENDER_SERVICE_NAME") or "supremeai-tiny-brain",
+    )
 
 
 @app.post("/v1/brain/route", response_model=RouteDecision)
