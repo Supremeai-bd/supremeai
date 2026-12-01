@@ -30,14 +30,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-# বাংলা: python3 scripts/ci/<x>.py সরাসরি-রানে sys.path[0] = scripts/ci — repo-root
-# পথে না থাকলে scripts.*-import ব্যর্থ (live: ops-maintenance auto-PR জব 2026-12-01)।
-import os as _os
-import sys as _sys
-
-_REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
-if _REPO_ROOT not in _sys.path:
-    _sys.path.insert(0, _REPO_ROOT)
+import _repo_bootstrap  # noqa: F401 — স্ট্যান্ডঅ্যালোন-রান bootstrap (single-path helper, live: ops-maintenance auto-PR জব 2026-12-01)
 
 from scripts.ci.ai_knowledge_exchange import is_clean_knowledge_payload
 from scripts.ci.ai_semantic_pr_verifier import _get_api_providers, call_llm_provider
