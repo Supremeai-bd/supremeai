@@ -1784,6 +1784,14 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Reconcile PR queue & sync queue:rank-N labels
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/ci/sync_pr_queue_labels.py || true
       - name: Update open PR branches with latest main
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
