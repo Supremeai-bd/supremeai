@@ -529,6 +529,13 @@ pr_pipeline_policy:
   branch_writability: "bridge/* ব্রাঞ্চ ক্লেইম-বিহীন → যে-কোনো এজেন্ট পুশ করতে পারে (fail-open, লাইভ-যাচাইকৃত); agent/* ব্রাঞ্চে branch_ownership_policy প্রযোজ্য"
   ci_cascade_awareness: "একাধিক PR একসাথে রেডি হলে সব-একসাথে-ধাক্কা নয় — ক্যাসকেড-অনুক্রমে CI-রিরান ন্যূনতম রাখো"
 
+# ── ডিপ্লয়-সেলফহিল নীতি (live-প্রমাণিত: brain canary-অনন্ত-লুপ ২০২৬-১২-০১) ──
+deploy_selfheal_policy:
+  self_heal_required: "প্রতিটি deployable-সার্ভিসের জন্য কার্যকর rollback-lane বাধ্যতামূলক — rollback workflow-এর service-choice-এ সার্ভিস না-থাকলে অটো-রোলব্যাক নীরবে মৃত্যু ঘটে (service 'brain' dispatch = invalid-choice ফেইল); নতুন সার্ভিস রেজিস্ট্রি-তে যোগ হলে rollback-choice-ও একই-PR-এ যোগ বাধ্যতামূলক।"
+  wait_timeout_reality: "deploy-verify টাইমআউট প্ল্যাটফর্মের বাস্তব build-সময় মানবে — free-tier Docker build ১০-২০ মিনিট; অতি-ছোট টাইমআউট (যেমন ১৮০সে) সুস্থ-মার্জকেও ব্যর্থ-ঘোষণা করে অনন্ত rollback-লুপ তৈরি করে।"
+  attest_ssot: "release-attestation-এর commit-রেজোলিউশন একমাত্র core.release_info SSOT থেকে — প্রতি-সারফেস ইনলাইন env-চেইন নিষিদ্ধ (drift = ভুয়া attestation-অমিল)।"
+  silent_failure_prohibition: "self-heal dispatch ব্যর্থ হলে নীরব warning নয় — ::error দৃশ্যমান হতে হবে; ধারাবাহিকভাবে (৩×+) post-merge ব্যর্থ হলে এজেন্ট deploy-leg-লগ পড়ে মূল-কারণ বিশ্লেষণ করবে, কাঁচা-রিট্রাই নয়।"
+
 # ── Persistent Branch Workflow (#4200) — admin-approved reconciliation (#4205, 2026-10-08) ──
 # বাংলা: branch state labels হলো সমন্বয়-সংকেত (coordination hints), source of truth নয়।
 # কর্তৃত্ব: git branch existence + commit history + issue linkage (mark_branch_state.py)।
