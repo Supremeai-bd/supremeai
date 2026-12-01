@@ -317,7 +317,10 @@ export async function probeServiceDependencies(serviceName: string): Promise<Ser
  * Probe database schema parity against expected core entities.
  * Detects SCHEMA_BEHIND_CODE when required tables are missing.
  */
-export async function probeSchemaParity(serviceName: string): Promise<EvidenceCheck> {
+export async function probeSchemaParity(
+  serviceName: string,
+  fetchSchema: typeof getDatabaseSchema = getDatabaseSchema,
+): Promise<EvidenceCheck> {
   const deps = SERVICE_TOPOLOGY_MAP[serviceName] ?? [];
   const hasDbDep = deps.some((d) => d.type === "database");
 
@@ -339,7 +342,7 @@ export async function probeSchemaParity(serviceName: string): Promise<EvidenceCh
   } catch (err) { console.error(err instanceof Error ? err.name : "error"); }
 
   try {
-    const schema = (await getDatabaseSchema("supabase-primary")) as { tables?: string[] };
+    const schema = (await fetchSchema("supabase-primary")) as { tables?: string[] };
     const tables = schema && Array.isArray(schema.tables) ? schema.tables : [];
 
     if (tables.length === 0) {
@@ -399,7 +402,9 @@ export async function probeSchemaParity(serviceName: string): Promise<EvidenceCh
     const msg = err instanceof Error ? err.message : String(err);
     const isUnconfigured = msg.includes("not found") || msg.includes("Missing Supabase") || msg.includes("not configured");
     const isPermission = /401|403|permission|unauthorized|forbidden|invalid api key/i.test(msg);
-    const status: EvidenceStatus = isUnconfigured || isPermission ? "unknown" : "fail";
+    const isMetadataDisabled = /PGRST126|root endpoint metadata is disabled/i.test(msg);
+    // বাংলা মন্তব্য: প্রোব ত্রুটি schema drift-এর প্রমাণ নয়; অজানা parity দিয়ে release verified হয় না।
+    const status: EvidenceStatus = "unknown";
 
     return {
       name: "schema_parity",
@@ -410,14 +415,17 @@ export async function probeSchemaParity(serviceName: string): Promise<EvidenceCh
         ? `Supabase credentials unconfigured for project '${projectRef}' (unverified).`
         : isPermission
           ? `Supabase schema inspection unauthorized for project '${projectRef}'. Verify SUPABASE_SERVICE_ROLE_KEY or SUPABASE_ANON_KEY.`
-          : `Database schema inspection failed: ${msg}`,
+          : isMetadataDisabled
+            ? `Supabase schema metadata is disabled for project '${projectRef}'; parity is unverified.`
+            : `Database schema inspection failed; parity is unverified: ${msg}`,
       details: {
         error: msg,
         unconfigured: isUnconfigured,
         permissionDenied: isPermission,
+        metadataDisabled: isMetadataDisabled,
         accountId: "supabase-primary",
         projectRef,
-        reason: isPermission ? "SUPABASE_CREDENTIAL_UNVERIFIED" : "SUPABASE_SCHEMA_PROBE_ERROR",
+        reason: isPermission ? "SUPABASE_CREDENTIAL_UNVERIFIED" : isMetadataDisabled ? "SUPABASE_SCHEMA_METADATA_DISABLED" : "SUPABASE_SCHEMA_PROBE_ERROR",
       },
     };
   }

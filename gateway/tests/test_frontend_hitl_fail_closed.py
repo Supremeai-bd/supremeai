@@ -15,6 +15,28 @@ def client(monkeypatch):
     return TestClient(app, headers={"X-Superadmin-Key": "test-admin"})
 
 
+@pytest.mark.parametrize(
+    ("render", "git", "supreme", "expected", "missing"),
+    [
+        ("", "", "", "unknown", True),
+        ("  ", "", "", "unknown", True),
+        ("", "", "abcdef123456", "abcdef1", False),
+        ("", "123456789", "abcdef123456", "1234567", False),
+        ("fedcba98765", "123456789", "abcdef123456", "fedcba9", False),
+    ],
+)
+def test_overview_commit_provenance(client, monkeypatch, render, git, supreme, expected, missing):
+    monkeypatch.setenv("RENDER_GIT_COMMIT", render)
+    monkeypatch.setenv("GIT_COMMIT", git)
+    monkeypatch.setenv("SUPREME_COMMIT_SHA", supreme)
+    monkeypatch.setattr(fc, "_get_safety_mode", lambda: "normal")
+    result = client.get("/api/admin/control-plane/overview")
+    assert result.status_code == 200
+    commit = result.json()["latestGithubCommit"]
+    assert commit["sha"] == expected
+    assert commit["provenanceMissing"] is missing
+
+
 def register(client, context=None):
     response = client.post("/api/v1/hitl/register", json={"id": "one", "action_name": "test", "context": context or {}})
     assert response.status_code == 200

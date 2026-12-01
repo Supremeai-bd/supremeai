@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+_BG_TASKS: set = set()  # strong refs for fire-and-forget tasks (RUF006/GC guard)
 import json
 import logging
 import os
@@ -537,7 +538,9 @@ class SupremeNodeDaemon:
             }
             # task_type field আলাদা fix করি
             task["type"] = msg.get("task_type") or msg.get("executor")
-            asyncio.create_task(self._execute_and_report(task))
+            _t = asyncio.create_task(self._execute_and_report(task))
+            _BG_TASKS.add(_t)
+            _t.add_done_callback(_BG_TASKS.discard)
             return
         if mtype == "shutdown":
             logger.info("Tower requested shutdown")

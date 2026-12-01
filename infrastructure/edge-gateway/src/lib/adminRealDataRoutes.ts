@@ -29,7 +29,8 @@ async function upstreamJson(
     const res = await forwardRawUpstream(request.clone(), upstreamOrigin, pathAndSearch, 8000, fetchImpl);
     if (!res.ok) return null;
     return await res.json().catch(() => null);
-  } catch {
+  } catch (err) {
+    console.warn('[edge-gateway] admin route forward failed:', err);
     return null;
   }
 }

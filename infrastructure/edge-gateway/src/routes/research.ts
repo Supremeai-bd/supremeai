@@ -126,7 +126,8 @@ export async function handleDeepResearch(
           return jsonEdgeResponse(upstreamData, 200, request, undefined, env);
         }
       }
-    } catch {
+    } catch (err) {
+      console.warn('[edge-gateway] research upstream call failed:', err);
       // Upstream stub or offline; proceed with live multi-hop synthesis
     }
   }
@@ -294,7 +295,8 @@ export function createResearchRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
             return c.json(data, 200, { 'Cache-Control': 'no-store' });
           }
         }
-      } catch {
+      } catch (err) {
+        console.warn('[edge-gateway] research history fetch failed:', err);
         // Fall through to local LRU history
       }
     }
@@ -347,7 +349,8 @@ export function createResearchRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
             return c.json(data, 200, { 'Cache-Control': 'no-store' });
           }
         }
-      } catch {
+      } catch (err) {
+        console.warn('[edge-gateway] research session fetch failed:', err);
         // Fall through to 404
       }
     }

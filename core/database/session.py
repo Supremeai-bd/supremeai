@@ -107,7 +107,6 @@ import time
 from sqlalchemy import event
 
 # বাংলা মন্তব্য: স্লো কুয়েরি ডিটেকশনের থ্রেশহোল্ড (ডিফল্ট: 0.2 সেকেন্ড / 200ms)
-from core.config import settings
 
 SLOW_QUERY_THRESHOLD_SECONDS = settings.db_slow_query_threshold
 

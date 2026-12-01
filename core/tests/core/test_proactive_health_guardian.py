@@ -296,7 +296,6 @@ async def test_guardian_cycle_isolates_per_alert_failure():
         alert_id = "boom"
         severity = "critical"
         service = "x"
-        message = "database is locked"
         suggested_action = "y"
 
         # ইচ্ছাকৃতভাবে বিকৃত: message পড়ার সময় exception ছুড়বে

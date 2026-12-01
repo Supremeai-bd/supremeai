@@ -405,7 +405,8 @@ async function handleControlPlaneRequest(
         },
         8500
       );
-    } catch {
+    } catch (err) {
+      console.warn('[edge-gateway] deep diagnose MCP call failed:', err);
       // Handled via parseDeepDiagnoseResult fallback
     }
 
@@ -563,7 +564,8 @@ async function handleControlPlaneRequest(
       ]);
       statusPayload = parseMcpTextJson(statusRes);
       parityPayload = parseMcpTextJson(parityRes);
-    } catch {
+    } catch (err) {
+      console.warn('[edge-gateway] ecosystem status MCP call failed:', err);
       // Non-fatal fallback
     }
 

@@ -79,7 +79,14 @@ export function redactSensitiveData<T>(input: T): T {
       const lowerKey = k.toLowerCase().trim();
 
       // Drop credential-bearing fields entirely
-      if (STRICT_DROP_KEYS.has(lowerKey)) {
+      // বাংলা মন্তব্য: SMTP pass বা prefixed API key-ও raw credential, বাদ দিতে হবে।
+      if (
+        STRICT_DROP_KEYS.has(lowerKey) ||
+        /(?:^|[_-])pass$/.test(lowerKey) ||
+        /^smtppass$/.test(lowerKey) ||
+        /(?:^|[_-])api[_-]?key$/.test(lowerKey) ||
+        /apikey$/.test(lowerKey)
+      ) {
         continue;
       }
 

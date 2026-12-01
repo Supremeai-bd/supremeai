@@ -102,7 +102,8 @@ export function isAllowedEdgeOrigin(
     ) {
       return true;
     }
-  } catch {
+  } catch (err) {
+    console.debug('[edge-gateway] trusted-host URL check failed:', err);
     return false;
   }
   return false;
@@ -375,7 +376,8 @@ export function isEmbeddedClientOrigin(origin: string | null | undefined): boole
     }
     const hostname = parsed.hostname.toLowerCase();
     return hostname === 'tauri.localhost' || hostname.endsWith('.tauri.localhost');
-  } catch {
+  } catch (err) {
+    console.debug('[edge-gateway] tauri URL check failed:', err);
     return false;
   }
 }
@@ -471,7 +473,8 @@ export async function stampLoginSession(
       fetchImpl
     );
     return res.ok;
-  } catch {
+  } catch (err) {
+    console.warn('[edge-gateway] user-agent ping failed:', err);
     return false;
   }
 }
@@ -770,7 +773,8 @@ export async function mintOrExtractAuthHeaders(
           out["X-SupremeAI-Key"] = token;
         }
       }
-    } catch {
+    } catch (err) {
+      console.debug('[edge-gateway] guest token fallback failed:', err);
       // Guest fallback optional
     }
   }
@@ -794,7 +798,8 @@ function parseMcpSseOrJson(raw: string): McpJsonRpcEnvelope | null {
   for (let i = dataLines.length - 1; i >= 0; i--) {
     try {
       return JSON.parse(dataLines[i]);
-    } catch {
+    } catch (err) {
+      console.debug('[edge-gateway] SSE frame parse failed:', err);
       // try prior frame
     }
   }
@@ -1084,7 +1089,8 @@ export async function extractLlmCompletionText(
         const parsed = JSON.parse(dataStr);
         const chunk = parsed?.choices?.[0]?.delta?.content ?? parsed?.text ?? "";
         if (typeof chunk === "string") collected += chunk;
-      } catch {
+      } catch (err) {
+        console.debug('[edge-gateway] SSE partial frame parse failed:', err);
         // ignore partial frame
       }
     }

@@ -23,6 +23,7 @@ Design constraints honoured:
 from __future__ import annotations
 
 import asyncio
+from core.bg_tasks import spawn
 import json
 import logging
 import threading
@@ -125,7 +126,7 @@ class DurableStateStore:
             except RuntimeError:
                 running = None
             if running is loop:
-                asyncio.ensure_future(coro)
+                spawn(coro)
                 return True
             asyncio.run_coroutine_threadsafe(coro, loop)
             return True

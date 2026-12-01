@@ -334,7 +334,8 @@ async function handleAdminRequest(
             );
           }
         }
-      } catch {
+      } catch (err) {
+        console.warn('[edge-gateway] admin upstream call failed:', err);
         // নেটওয়ার্ক ত্রুটিতে নিচের নিরাপদ ফলব্যাকে নেমে যাবে
       }
     }
@@ -359,7 +360,8 @@ async function handleAdminRequest(
         headers: respHeaders,
       });
     }
-  } catch {
+  } catch (err) {
+    console.warn('[edge-gateway] admin forward failed:', err);
     // Fall through to Edge parity adapters below
   }
 

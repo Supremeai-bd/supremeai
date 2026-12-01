@@ -441,7 +441,8 @@ async function handleVerify2faRoute(context: PagesContext): Promise<Response> {
           );
         }
       }
-    } catch {
+    } catch (err) {
+      console.warn('[edge-gateway] totp endpoint attempt failed:', err);
       // Try next endpoint
     }
   }

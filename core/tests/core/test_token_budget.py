@@ -59,7 +59,6 @@ from unittest.mock import AsyncMock, MagicMock  # noqa: E402
 from core.llm.token_budget import (  # noqa: E402
     PROVIDER_TOKEN_BUDGETS,
     TokenBudgetStats,
-    truncate_to_token_limit,
 )
 
 

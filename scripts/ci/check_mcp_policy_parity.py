@@ -4,12 +4,14 @@
 বাংলা মন্তব্য:
 দুই পলিসি ইঞ্জিন (TypeScript টাওয়ার + Python ব্যাকএন্ড) একই canonical
 schema থেকে generated — এই gate প্রমাণ করে যে তারা **runtime-এ** সত্যিই
-একই decision দেয়। তিন স্তরের যাচাই:
+একই decision দেয়। চার স্তরের যাচাই:
 
   ১. Snapshot sync: schema → generated ফাইল মিলে আছে? (generator --check)
   ২. Schema hash: উভয় embedded snapshot একই schema hash বহন করে?
   ৩. Runtime parity: সব (provider, action) combo-তে দুই ইঞ্জিনের
      risk + decision অভিন্ন?
+  ৪. Tool-map parity: schema-র tool_provider_action আর Python-এর
+     TOOL_PROVIDER_ACTION হুবহু অভিন্ন? (নতুন টুল এক পাশেই যোগ হলে fail)
 
 Usage:
     python3 scripts/ci/check_mcp_policy_parity.py [--json report.json]
@@ -39,12 +41,30 @@ def _run(cmd: list[str], cwd: Path) -> tuple[int, str]:
 
 def _ts_dump() -> dict:
     """টাওয়ারের parity harness চালিয়ে JSON ফলাফল সংগ্রহ।"""
-    code, output = _run(["npx", "tsx", str(TOWER_DUMP.relative_to(TOWER_DIR))], TOWER_DIR)
-    if code != 0:
-        print(f"❌ TS parity harness failed (exit {code}):", file=sys.stderr)
-        print(output[-1500:], file=sys.stderr)
+    # stdout আলাদা রাখি: npx-এর প্রথম-রান npm notice stderr-তে যায়, তাই
+    # JSON কেবল stdout থেকেই parse করতে হবে (noise false-fail ঠেকায়)।
+    result = subprocess.run(
+        ["npx", "tsx", str(TOWER_DUMP.relative_to(TOWER_DIR))],
+        cwd=TOWER_DIR, capture_output=True, text=True, timeout=180,
+    )
+    if result.returncode != 0:
+        print(f"❌ TS parity harness failed (exit {result.returncode}):", file=sys.stderr)
+        print((result.stdout + result.stderr)[-1500:], file=sys.stderr)
         raise SystemExit(2)
-    return json.loads(output)
+    try:
+        return json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        print(f"❌ TS parity harness returned invalid JSON: {exc}", file=sys.stderr)
+        print(result.stdout[:300], file=sys.stderr)
+        raise SystemExit(2) from None
+
+
+def _load_py_tool_map() -> dict:
+    """Python SSoT-এর TOOL_PROVIDER_ACTION পড় (REPO_ROOT থেকে import)।"""
+    sys.path.insert(0, str(REPO_ROOT))
+    from core.mcp_policy import TOOL_PROVIDER_ACTION  # noqa: PLC0415
+
+    return TOOL_PROVIDER_ACTION
 
 
 def _python_dump(ts_cases: list[dict]) -> dict:
@@ -94,7 +114,7 @@ def main() -> int:
     if code != 0:
         findings.append("snapshot-drift: " + " ".join(output.splitlines()))
     else:
-        print("✅ ধাপ ১/৩ — snapshot sync: " + output.strip())
+        print("✅ ধাপ ১/৪ — snapshot sync: " + output.strip())
 
     # ── ধাপ ২: উভয় snapshot-এর schema hash অভিন্ন ──
     ts_report = _ts_dump()
@@ -113,7 +133,7 @@ def main() -> int:
             f"schema-hash-mismatch: TS={ts_report.get('schemaHash')} Python={py_hash}"
         )
     else:
-        print(f"✅ ধাপ ২/৩ — schema hash অভিন্ন: {py_hash} (v{py_version})")
+        print(f"✅ ধাপ ২/৪ — schema hash অভিন্ন: {py_hash} (v{py_version})")
 
     # ── ধাপ ৩: runtime parity (সব combo-তে একই risk + decision) ──
     py_report = _python_dump(ts_report["results"])
@@ -136,7 +156,32 @@ def main() -> int:
     if mismatches:
         findings.append(f"runtime-parity: {len(mismatches)} mismatched case")
     else:
-        print(f"✅ ধাপ ৩/৩ — runtime parity: {ts_report['caseCount']} combo-তে দুই ইঞ্জিন অভিন্ন")
+        print(f"✅ ধাপ ৩/৪ — runtime parity: {ts_report['caseCount']} combo-তে দুই ইঞ্জিন অভিন্ন")
+
+    # ── ধাপ ৪: tool→(provider, action) map parity — schema বনাম Python SSoT ──
+    # বাংলা: TOOL_PROVIDER_ACTION (core/mcp_policy.py) আর schema-র
+    # tool_provider_action দুটিকে হুবহু মিলতে হবে — নতুন টুল কোনো এক পাশে
+    # যোগ হলেই gate fail (drift নিষিদ্ধ, Law #4)।
+    schema_path = REPO_ROOT / "core" / "config" / "mcp_policy_schema.json"
+    try:
+        schema_map = json.loads(schema_path.read_text(encoding="utf-8"))["tool_provider_action"]
+        py_map = {
+            tool: [provider, action]
+            for tool, (provider, action) in _load_py_tool_map().items()
+        }
+        only_schema = sorted(set(schema_map) - set(py_map))
+        only_python = sorted(set(py_map) - set(schema_map))
+        value_drift = sorted(
+            t for t in set(schema_map) & set(py_map) if list(schema_map[t]) != py_map[t]
+        )
+        if only_schema or only_python or value_drift:
+            findings.append(
+                f"tool-map-parity: only_schema={only_schema} only_python={only_python} value_drift={value_drift}"
+            )
+        else:
+            print(f"✅ ধাপ ৪/৪ — tool-map parity: {len(py_map)} টুলের ম্যাপ দুই পাশে অভিন্ন")
+    except Exception as exc:  # harness failure — fail-closed
+        findings.append(f"tool-map-parity: harness failure: {exc}")
 
     report = {
         "gate": "mcp-policy-parity",
