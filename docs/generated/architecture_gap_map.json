@@ -417,9 +417,9 @@
   },
   "graph": {
     "modules": 2223,
-    "edges": 5234,
+    "edges": 5235,
     "edge_kinds": {
-      "dispatch": 246,
+      "dispatch": 247,
       "dynamic": 4,
       "import": 4248,
       "string": 736
