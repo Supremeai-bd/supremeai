@@ -27,12 +27,12 @@ from loguru import logger
 router = APIRouter(tags=["health"])
 
 
-class HealthStatus(StrEnum):
-    HEALTHY = "healthy"
-    DEGRADED = "degraded"
-    UNHEALTHY = "unhealthy"
-
-
+# ── Canonical vocabulary (Issues #1096, #1102) ───────────────────────
+# This module previously declared its own HealthStatus. The value set was
+# already identical to the canonical one, so it is now the SAME object —
+# which is what makes two probes unable to disagree about one service
+# (the false-green in #1032 came from reading two different vocabularies).
+from core.contracts.canonical_status import HealthStatus  # noqa: F401
 @dataclass
 class HealthCheck:
     """Individual health check registration."""
@@ -367,17 +367,50 @@ async def release_info() -> dict[str, Any]:
       started_at     — process start timestamp (UTC)
       capabilities   — coarse capability states (honest, never faked)
     """
-    from core.release_info import build_release_payload
+    import os
 
-    # বাংলা মন্তব্য (#1050/#1060 root-fix): payload এখন core.release_info SSOT থেকে —
-    # কী-ক্রম, কমিট-রেজোলিউশন ও started_at সব সারফেসে এক। Capabilities এখানকার
-    # রেজিস্টার্ড health-check থেকেই গণনা হয় (সৎ-রিপোর্ট আচরণ অপরিবর্তিত)।
+    commit = (
+        os.getenv("RENDER_GIT_COMMIT")
+        or os.getenv("GITHUB_SHA")
+        or os.getenv("COMMIT_SHA")
+        or os.getenv("APP_COMMIT")
+        or ""
+    ).strip()
+
+    service = (
+        os.getenv("RENDER_SERVICE_NAME")
+        or os.getenv("SUPREMEAI_SERVICE_NAME")
+        or os.getenv("SERVICE_NAME")
+        or "supremeai"
+    ).strip()
+
+    environment = (
+        os.getenv("RENDER_ENV")
+        or os.getenv("ENV")
+        or os.getenv("SUPREMEAI_ENV")
+        or "production"
+    ).strip()
+
+    build_id = (
+        os.getenv("RENDER_DEPLOY_ID")
+        or os.getenv("RENDER_INSTANCE_ID")
+        or os.getenv("BUILD_ID")
+        or ""
+    ).strip()
+
+    started_at = time.strftime(
+        "%Y-%m-%dT%H:%M:%SZ", time.gmtime(_start_time)
+    )
+
+    # Capability states are reported honestly: "unknown" unless a concrete
+    # signal exists. Never claim "ready" from a 200 alone.
     capabilities = {
         "database": "unknown",
         "orchestrator": "unknown",
         "browser": "unknown",
         "gateway": "unknown",
     }
+    # Best-effort: reflect the registered health checks we can evaluate cheaply.
     for check in _checks:
         name = check.name.lower()
         if "database" in name or "db" in name:
@@ -385,4 +418,11 @@ async def release_info() -> dict[str, Any]:
         if "browser" in name:
             capabilities["browser"] = "registered"
 
-    return build_release_payload(capabilities=capabilities)
+    return {
+        "service": service,
+        "environment": environment,
+        "commit": commit,
+        "build_id": build_id,
+        "started_at": started_at,
+        "capabilities": capabilities,
+    }
