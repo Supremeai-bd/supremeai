@@ -416,7 +416,7 @@
     ]
   },
   "graph": {
-    "modules": 2219,
+    "modules": 2220,
     "edges": 5208,
     "edge_kinds": {
       "dispatch": 234,
@@ -453,7 +453,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1727,
+    "reachable": 1728,
     "unreachable": 492,
     "reachable_pct": 77.8
   },
@@ -865,6 +865,7 @@
     "core.providers.n8n",
     "core.pyerrorfix.__main__",
     "core.rag",
+    "core.release_info",
     "core.resilience",
     "core.resilience.auto_remediation",
     "core.resilience.predictive_circuit_breaker",
