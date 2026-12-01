@@ -1757,9 +1757,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
-          for pr in $(gh pr list --repo "$GITHUB_REPOSITORY" --state open --json number --jq '.[].number'); do
-            gh pr update-branch "$pr" --repo "$GITHUB_REPOSITORY" || true
-          done
+          # বাংলা মন্তব্য: শুধুমাত্র Rank 1 (সর্বোচ্চ প্রায়োরিটির ১টি ওপেন PR) আপডেট হবে, সব PR নয়
+          rank1_pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --json number --jq 'sort_by(.number) | .[0].number // empty')
+          if [ -n "$rank1_pr" ]; then
+            gh pr update-branch "$rank1_pr" --repo "$GITHUB_REPOSITORY" || true
+          fi
 
   sync-collective-ai-knowledge:
     name: "🧠 Collective AI Knowledge Exchange (PR & Cross-AI Sync)"
