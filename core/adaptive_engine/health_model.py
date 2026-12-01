@@ -143,7 +143,17 @@ class HealthAggregator:
             conn.commit()
 
         # ROADMAP §15: Health + Deployment Correlation
-        if health.status in (HealthStatus.DEGRADED, HealthStatus.DOWN):
+        #
+        # BUG FIX (Issue #1096): this read `HealthStatus.DOWN`, which this enum
+        # has never defined — its members are HEALTHY / DEGRADED / WARNING /
+        # CRITICAL / UNKNOWN / MAINTENANCE. The lookup raised AttributeError the
+        # moment a degraded or failed resource reached this branch, so the
+        # deployment-correlation feature could never run.
+        #
+        # `CRITICAL` is the intended member: the pair is "not fully healthy",
+        # i.e. degraded-or-worse. This is a latent bug the vocabulary audit
+        # surfaced; it is fixed here rather than carried forward.
+        if health.status in (HealthStatus.DEGRADED, HealthStatus.CRITICAL):
             try:
                 import logging
 
