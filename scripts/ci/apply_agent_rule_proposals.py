@@ -21,6 +21,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import _repo_bootstrap  # noqa: F401 — স্ট্যান্ডঅ্যালোন-রান bootstrap (single-path helper, live: ops-maintenance auto-PR জব 2026-12-01)
+
 from scripts.ci.supabase_rest import rest_json
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
