@@ -37,8 +37,8 @@ export interface McpCapabilityMetadata {
 export const publicSafeCapabilities: readonly McpCapabilityMetadata[] = [
   { name: "control-tower://server/manifest", kind: "resource", access: "safe", riskLevel: "R0", dataClassification: "public", approvalRequired: false },
   { name: "control-tower://system/health", kind: "resource", access: "safe", requiredScope: "health:read", riskLevel: "R0", dataClassification: "public", approvalRequired: false },
-  { name: "system.health", kind: "tool", access: "safe", requiredScope: "health:read", riskLevel: "R0", dataClassification: "public", approvalRequired: false },
-  { name: "system.summary", kind: "tool", access: "safe", requiredScope: "system:read", riskLevel: "R0", dataClassification: "public", approvalRequired: false },
+  { name: "system_health", kind: "tool", access: "safe", requiredScope: "health:read", riskLevel: "R0", dataClassification: "public", approvalRequired: false },
+  { name: "system_summary", kind: "tool", access: "safe", requiredScope: "system:read", riskLevel: "R0", dataClassification: "public", approvalRequired: false },
   // #123: Bridge onboarding surface — the zero-credential front door for
   // external agents working from `Supremeai-bd/supremeai`.
   // #123 / S0.4: Bridge & Status onboarding surface — zero-credential front door
@@ -59,9 +59,14 @@ export const publicSafeCapabilities: readonly McpCapabilityMetadata[] = [
   { name: "bridge_work_renew", kind: "tool", access: "safe", riskLevel: "R1", dataClassification: "public", approvalRequired: false },
   { name: "bridge_work_release", kind: "tool", access: "safe", riskLevel: "R1", dataClassification: "public", approvalRequired: false },
   { name: "bridge_preflight_validate", kind: "tool", access: "safe", riskLevel: "R0", dataClassification: "public", approvalRequired: false },
+  // বাংলা মন্তব্য (root-fix): নামগুলো অবশ্যই sanitized wire-name হতে হবে — টাওয়ার
+  // tools রেজিস্টার করার সময় dots→underscores করে (index.ts sanitize step)।
+  // আগে "system.summary"-স্টাইল ডট-নেম manifest-এ ছিল, ফলে বাইরের agent ঠিক
+  // ওই নামে কল করে "Tool not found" পেত — manifest↔wire drift। এখন একই নাম,
+  // একই সোর্স অব ট্রুথ।
   // Safe database schema discovery (anti-blindness)
-  { name: "supabase.schema_inspect", kind: "tool", access: "safe", riskLevel: "R0", dataClassification: "public", approvalRequired: false },
-  { name: "db.schema_inspect", kind: "tool", access: "safe", riskLevel: "R0", dataClassification: "public", approvalRequired: false },
+  { name: "supabase_schema_inspect", kind: "tool", access: "safe", riskLevel: "R0", dataClassification: "public", approvalRequired: false },
+  { name: "db_schema_inspect", kind: "tool", access: "safe", riskLevel: "R0", dataClassification: "public", approvalRequired: false },
 ];
 
 export function canAccessCapability(context: McpAccessContext, capability: McpCapabilityMetadata): boolean {

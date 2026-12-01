@@ -58,7 +58,8 @@ export function parseMcpTextJson(value: unknown): unknown {
   if (text === undefined) return null;
   try {
     return JSON.parse(text);
-  } catch {
+  } catch (err) {
+    console.debug('[edge-gateway] MCP text JSON parse failed:', err);
     return null;
   }
 }

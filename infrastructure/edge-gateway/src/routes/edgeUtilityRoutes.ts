@@ -147,7 +147,8 @@ export function createEdgeUtilityRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
         if (res.ok) {
           return Response.json(JSON.parse(text || '{}'), { status: res.status });
         }
-      } catch {
+      } catch (err) {
+        console.warn('[edge-gateway] utility upstream call failed:', err);
         // Fall through cleanly
       }
       if (request.method === 'GET') {
@@ -198,7 +199,8 @@ export function createEdgeUtilityRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
         const data = await res.json().catch(() => ({ success: true }));
         return Response.json(data, { status: res.status });
       }
-    } catch {
+    } catch (err) {
+      console.warn('[edge-gateway] utility action forward failed:', err);
       // Graceful fallback below
     }
 

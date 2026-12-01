@@ -141,7 +141,8 @@ export async function verifyStatelessChallenge(
     const headerB64 = toBase64Url(header);
     const expected = await hmacSha256(secret, `${purpose}|${rpId}|${subjectKey}|${headerB64}`);
     return timingSafeEqualStrings(toBase64Url(mac), toBase64Url(expected));
-  } catch {
+  } catch (err) {
+    console.debug('[edge-gateway] passkey MAC verify failed:', err);
     return false;
   }
 }
@@ -321,7 +322,8 @@ async function verifyAssertionSignature(
         toArrayBuffer(signatureBytes),
         toArrayBuffer(signedBytes)
       );
-    } catch {
+    } catch (err) {
+      console.debug('[edge-gateway] passkey signature verify failed:', err);
       return false;
     }
   }
@@ -716,7 +718,8 @@ export function createPasskeyRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
             const uRows = (await userRes.json().catch(() => [])) as Array<{ id?: string }>;
             if (uRows[0]?.id) ownerIds = [uRows[0].id, cleanEmail];
           }
-        } catch {
+        } catch (err) {
+          console.debug('[edge-gateway] passkey owner lookup failed:', err);
           // Proceed with email lookup
         }
       }

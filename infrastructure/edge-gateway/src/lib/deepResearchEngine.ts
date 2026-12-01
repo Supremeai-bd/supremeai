@@ -62,7 +62,8 @@ async function timedRawFetch(
   try {
     const res = await fetchWithTimeout(url, { method: 'GET', headers }, timeoutMs, fetchImpl);
     return res.ok ? res : null;
-  } catch {
+  } catch (err) {
+    console.warn('[edge-gateway] research fetch failed:', err);
     return null;
   }
 }
@@ -451,7 +452,8 @@ export async function gatherMultiHopResearchSources(
             if (excerpt && excerpt.length > item.snippet.length) {
               item.snippet = excerpt;
             }
-          } catch {
+          } catch (err) {
+            console.debug('[edge-gateway] page snippet crawl failed:', err);
             // Keep initial snippet on crawl timeout
           }
         })
