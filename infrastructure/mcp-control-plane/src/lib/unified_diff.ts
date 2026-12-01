@@ -206,6 +206,44 @@ function scanNoNewline(hunk: DiffHunk): { old: boolean; new: boolean } {
  *  - exact context match with bounded ±MAX_OFFSET search,
  *  - no-newline-at-EOF markers verified against the base, never guessed.
  */
+/**
+ * #1099: EOL-mismatch diagnosis — context-mismatch যদি কেবল ক্যারেজ-রিটার্নের
+ * পার্থক্যে ঘটে হয়, সেটি শনাক্ত করে স্পষ্ট হিন্ট ফেরত দেয়; অন্যথায় null।
+ */
+function diagnoseEolMismatch(
+  baseLines: string[],
+  oldSide: string[],
+  cursor: number,
+  headerPos: number,
+): string | null {
+  const stripCr = (s: string) => (s.endsWith("\r") ? s.slice(0, -1) : s);
+  const normOld = oldSide.map(stripCr);
+  const diffHasCr = oldSide.some((s) => s.endsWith("\r"));
+  const baseHasCr = baseLines.some((s) => s.endsWith("\r"));
+  for (let probe = 0; probe <= MAX_OFFSET; probe += 1) {
+    for (const candidate of probe === 0 ? [headerPos] : [headerPos + probe, headerPos - probe]) {
+      if (candidate < cursor) continue;
+      if (candidate + normOld.length > baseLines.length) continue;
+      let ok = true;
+      for (let k = 0; k < normOld.length; k += 1) {
+        if (stripCr(baseLines[candidate + k]) !== normOld[k]) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) {
+        const where = diffHasCr && !baseHasCr
+          ? "the diff carries CRLF line endings while the branch file uses LF — regenerate the diff from the branch's own bytes (fetch fresh base, match EOL)"
+          : !diffHasCr && baseHasCr
+            ? "the branch file carries CRLF line endings while the diff uses LF — regenerate the diff from the branch's own bytes"
+            : "line-ending mix detected between the diff and the branch file — regenerate the diff from the branch's own bytes";
+        return `(EOL mismatch suspected — ${where})`;
+      }
+    }
+  }
+  return null;
+}
+
 export function applyUnifiedDiff(base: string, diff: string): AppliedDiff {
   const parsed = parseUnifiedDiff(diff);
   if (parsed.oldPath === "/dev/null") {
@@ -266,8 +304,14 @@ export function applyUnifiedDiff(base: string, diff: string): AppliedDiff {
       if (matched >= 0) break;
     }
     if (matched < 0) {
+      // বাংলা মন্তব্য (#1099 multi-agent hardening): লাইভ-প্রমাণিত ঘর্ষণ — এজেন্ট-পরিবেশের
+      // diff (CRLF) বনাম রিপো-বাইট (LF) মিলে না → "context mismatch ±N lines" এররে
+      // আসল কারণ থাকে না, ডিবাগ-চক্র নষ্ট হয়। এখন EOL-normalized ক্রস-চেক চালিয়ে
+      // EOL-অসঙ্গতি হলে স্পষ্ট হিন্ট যুক্ত হয় (রিগ্রেশন নয় — এরর-এরগনমিক্স উন্নতি)।
+      const eolHint = diagnoseEolMismatch(lines, oldSide, cursor, headerPos);
       throw new Error(
-        `hunk #${h + 1}: context mismatch — no match for old-side block within ±${MAX_OFFSET} lines of line ${headerPos + 1}`
+        `hunk #${h + 1}: context mismatch — no match for old-side block within ±${MAX_OFFSET} lines of line ${headerPos + 1}` +
+          (eolHint ? ` ${eolHint}` : "")
       );
     }
 
