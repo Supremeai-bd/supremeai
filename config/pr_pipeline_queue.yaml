@@ -20,6 +20,12 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
+  - pr: 1127
+    repo: supremeai
+    level: 1
+    lane: agent
+    status: open
+    reason: "rank-visibility+needs-fix-policy সিস্টেম-PR — মার্জ-পরেই queue:rank-label sync লাইভ হবে (agent_re_rank_via_mcp দিয়ে যে-কোনো এজেন্ট রি-র‍্যাঙ্ক করতে পারে)"
   - pr: 1117
     repo: supremeai
     level: 1
