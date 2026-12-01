@@ -417,11 +417,11 @@
   },
   "graph": {
     "modules": 2220,
-    "edges": 5208,
+    "edges": 5209,
     "edge_kinds": {
       "dispatch": 234,
       "dynamic": 4,
-      "import": 4234,
+      "import": 4235,
       "string": 736
     }
   },
@@ -865,7 +865,6 @@
     "core.providers.n8n",
     "core.pyerrorfix.__main__",
     "core.rag",
-    "core.release_info",
     "core.resilience",
     "core.resilience.auto_remediation",
     "core.resilience.predictive_circuit_breaker",
