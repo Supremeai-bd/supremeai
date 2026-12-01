@@ -803,6 +803,24 @@ if epistemic_router is not None:
     app.include_router(epistemic_router)
 
 
+# Real-time cross-platform sync hub — root-fix. The live sync routes used to
+# exist ONLY in the public repo's Express server (src/server/routes/sync.ts),
+# which is not the deployed production API; the Cloudflare Pages proxy forwards
+# /api/* here, so upstream sync calls 404'd and every client silently fell back
+# to degraded edge-cache mode. Contract parity with the Express hub: same LWW
+# (epoch-ms) rules, SSE fan-out, and platform_settings persistence rows.
+try:
+    from service.sync_hub import router as sync_hub_router
+except ImportError:
+    try:
+        from gateway.service.sync_hub import router as sync_hub_router
+    except ImportError:
+        sync_hub_router = None
+
+if sync_hub_router is not None:
+    app.include_router(sync_hub_router)
+
+
 # ── Zero-Bundle Dynamic JIT Translation Bridge (Master Blueprint §3) ──
 # বাংলা মন্তব্য: মেমোরি ও রেডিস ক্যাশযুক্ত গতিশীল অনুবাদ ব্রিজ — একবার অনুবাদ হলে সারাজীবন ফ্রি,
 # তবে অনুবাদ ব্যর্থ হলে কখনোই ইংরেজি ফলব্যাক ক্যাশে দূষিত (poison) করা হয় না।
