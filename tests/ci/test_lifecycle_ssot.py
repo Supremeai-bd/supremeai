@@ -19,16 +19,15 @@ Both halves are pinned below, plus the fail-closed predicates the callers were
 each open-coding.
 """
 
-from __future__ import annotations
-
 import ast
 import sys
 from pathlib import Path
-
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
+_REPO = str(Path(__file__).resolve().parents[2])
+if _REPO not in sys.path:
+    sys.path.insert(0, _REPO)
+ROOT = Path(_REPO)
 
 from core.contracts.canonical import (  # noqa: E402
     DeploymentStatus,
