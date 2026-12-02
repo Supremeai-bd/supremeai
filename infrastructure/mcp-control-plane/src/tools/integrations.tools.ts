@@ -997,6 +997,47 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
     }
   );
 
+  // বাংলা মন্তব্য (#1172): LaunchDarkly-তে ৫টি সংযুক্ত ছিল শুধু ড্যাশবোর্ড-ডেমো
+  // ফ্ল্যাগ (ld-example-*) — একটিও বাস্তব প্রোডাকশন কিল-সুইচ ছিল না, কারণ ফ্ল্যাগ
+  // তৈরির কোনো টুলই ছিল না (শুধু get/toggle, create নয়)। খাঁটি সংযোজন
+  // (বিদ্যমান ফ্ল্যাগে কোনো প্রভাব নেই) তাই uptimerobot.create_monitor-এর মতো
+  // HITL ছাড়াই।
+  server.tool(
+    "launchdarkly.create_flag",
+    "Create a new boolean LaunchDarkly feature flag (kind=boolean, variations true/false). Additive only — never touches an existing flag.",
+    {
+      projectKey: z.string().optional(),
+      key: z.string().min(1),
+      name: z.string().min(1),
+      description: z.string().optional(),
+      tags: z.array(z.string()).optional(),
+    },
+    { readOnlyHint: false, destructiveHint: false },
+    async ({ projectKey, key: flagKey, name, description, tags }) => {
+      try {
+        requireAgentOrAbove();
+        const apiKey = process.env.LAUNCHDARKLY_API_KEY;
+        if (!apiKey) throw new Error("LAUNCHDARKLY_API_KEY not configured");
+        const data = await httpJson(`https://app.launchdarkly.com/api/v2/flags/${projectKey ?? "default"}`, {
+          method: "POST",
+          headers: { Authorization: apiKey, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            key: flagKey,
+            name,
+            ...(description ? { description } : {}),
+            ...(tags && tags.length > 0 ? { tags } : {}),
+            variations: [{ value: true, name: "On" }, { value: false, name: "Off" }],
+            defaults: { onVariation: 0, offVariation: 1 },
+          }),
+        });
+        return ok(data);
+      } catch (e) {
+  console.error(e instanceof Error ? e.name : "error_22b");
+        return err(e);
+      }
+    }
+  );
+
   // ── Trigger.dev: Run Task ──
   server.tool(
     "trigger.run_task",
