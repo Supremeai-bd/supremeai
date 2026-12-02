@@ -27,16 +27,10 @@ That string is untouched; only the four classes and their real references
 
 from __future__ import annotations
 
-import ast
 import re
-from pathlib import Path
 
 import pytest
-
-ROOT = Path(__file__).resolve().parents[2]
-
-SKIP_PARTS = {"__pycache__", ".git", "node_modules", "dist", "build", "target",
-              "venv", ".venv", "gen", "out", "tests", "generated"}
+from class_rename_support import ROOT, classes_in, modules_declaring
 
 RENAMED = {
     "gateway/agents/runner/agent_runner.py": "SubmissionTierEvidence",
@@ -46,31 +40,16 @@ RENAMED = {
 }
 
 
-def _classes(rel: str) -> set[str]:
-    tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
-    return {n.name for n in ast.walk(tree) if isinstance(n, ast.ClassDef)}
-
-
 @pytest.mark.tier1
 def test_evidence_is_declared_nowhere_any_more():
-    found = []
-    for path in ROOT.rglob("*.py"):
-        if any(p in SKIP_PARTS for p in path.parts):
-            continue
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
-        except (SyntaxError, OSError):
-            continue
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ClassDef) and node.name == "Evidence":
-                found.append(str(path.relative_to(ROOT)))
+    found = modules_declaring("Evidence")
     assert found == [], f"Evidence declared again in {found}"
 
 
 @pytest.mark.tier1
 @pytest.mark.parametrize("rel,name", sorted(RENAMED.items()))
 def test_each_module_has_its_own_name(rel, name):
-    classes = _classes(rel)
+    classes = classes_in(rel)
     assert name in classes, f"{name} missing from {rel}"
     assert "Evidence" not in classes, f"{rel} still declares a bare Evidence"
 

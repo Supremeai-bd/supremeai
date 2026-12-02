@@ -21,15 +21,10 @@ The other 12 are renamed for the checker that produces them.
 
 from __future__ import annotations
 
-import ast
 from pathlib import Path
 
 import pytest
-
-ROOT = Path(__file__).resolve().parents[2]
-
-SKIP_PARTS = {"__pycache__", ".git", "node_modules", "dist", "build", "target",
-              "venv", ".venv", "gen", "out", "tests", "generated"}
+from class_rename_support import ROOT, classes_in, modules_declaring
 
 RENAMED = {
     "scripts/validate_schemas.py": "SchemaValidationFinding",
@@ -50,24 +45,9 @@ RENAMED = {
 CANONICAL_WITHIN_PACKAGE = "core/tools/gap_finder/models.py"
 
 
-def _classes(rel: str) -> set[str]:
-    tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
-    return {n.name for n in ast.walk(tree) if isinstance(n, ast.ClassDef)}
-
-
 @pytest.mark.tier1
 def test_finding_is_declared_in_exactly_one_place_now():
-    found = []
-    for path in ROOT.rglob("*.py"):
-        if any(p in SKIP_PARTS for p in path.parts):
-            continue
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
-        except (SyntaxError, OSError):
-            continue
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ClassDef) and node.name == "Finding":
-                found.append(str(path.relative_to(ROOT)))
+    found = modules_declaring("Finding")
     assert found == [CANONICAL_WITHIN_PACKAGE], (
         f"expected only {CANONICAL_WITHIN_PACKAGE} to declare `Finding`, found {found}"
     )
@@ -76,7 +56,7 @@ def test_finding_is_declared_in_exactly_one_place_now():
 @pytest.mark.tier1
 @pytest.mark.parametrize("rel,name", sorted(RENAMED.items()))
 def test_each_checker_has_its_own_finding_name(rel, name):
-    classes = _classes(rel)
+    classes = classes_in(rel)
     assert name in classes, f"{name} missing from {rel}"
     assert "Finding" not in classes, f"{rel} still declares a bare Finding"
 
@@ -90,7 +70,7 @@ def test_the_twelve_renamed_names_are_distinct():
 def test_the_gap_finder_package_still_shares_its_own_finding():
     """The one class that legitimately stays canonical, because it is actually
     imported across module boundaries within its own package."""
-    classes = _classes(CANONICAL_WITHIN_PACKAGE)
+    classes = classes_in(CANONICAL_WITHIN_PACKAGE)
     assert "Finding" in classes
     helpers = (ROOT / "core/tools/gap_finder/helpers.py").read_text(encoding="utf-8")
     scanner = (ROOT / "core/tools/gap_finder/scanner.py").read_text(encoding="utf-8")
