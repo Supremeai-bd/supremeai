@@ -9,7 +9,7 @@
 import re
 
 
-class InputSanitizer:
+class PiiSanitizer:
     def __init__(self):
         self.vague_patterns = [r"\bsomething\b", r"\banything\b", r"\betc\b"]
         # বাংলা মন্তব্য: বাংলা/বাংলিশ vague প্যাটার্ন — পুরনো regex শুধু ইংরেজি
@@ -137,3 +137,4 @@ class InputSanitizer:
             "constraints": constraints,
             "prompt": sanitized_prompt,
         }
+
