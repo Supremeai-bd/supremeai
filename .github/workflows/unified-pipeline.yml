@@ -1843,6 +1843,9 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
+      # বাংলা: sync_deployment_config.py PyYAML দিয়ে queue yaml পার্স করে — ছাড়া fail-closed (rc=1)।
+      - name: Install PyYAML
+        run: pip install 'PyYAML==6.0.3'
       - name: Check sync_deployment_config drift
         run: python scripts/ci/sync_deployment_config.py --check
       # বাংলা মন্তব্য (#1045): render.yaml (IaC) ↔ লাইভ Render কনফিগ ড্রিফট গেট —
