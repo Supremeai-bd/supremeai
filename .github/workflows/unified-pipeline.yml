@@ -92,6 +92,10 @@ jobs:
   # Resolves Priority 1 (Local PC: 0m) -> Priority 2 (Render CI) -> Priority 3 -> Priority 4 (Emergency)
   # =========================================================================
   resolve-execution-tier:
+    # বাংলা: runner/dependency install-এর আগেই live Rank-1 gate; PR code নয়, trusted main।
+    permissions:
+      contents: read
+      pull-requests: write
     name: "Tier 1: 4-Level Runner Hierarchy Preflight (<10s)"
     if: github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
@@ -104,11 +108,26 @@ jobs:
       # not for a pull request or release planning.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && 'main' || github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
+      - name: Tier 1 — Live PR rank check and automatic rank labels
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CAN_LABEL: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+        run: |
+          python3 -m pip install 'PyYAML==6.0.3'
+          # বাংলা: fork/Dependabot token read-only; rank যাচাই হবে, label লেখা নয়।
+          label_args=(--no-labels)
+          if [ "$CAN_LABEL" = true ]; then
+            label_args=(--labels-repo "${GITHUB_REPOSITORY#*/}")
+          fi
+          python3 scripts/ci/sync_pr_queue_labels.py --live-queue \
+            --check-pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" "${label_args[@]}"
       - name: Check 4-Level Execution Hierarchy
         id: runner-check
         env:
@@ -854,34 +873,16 @@ jobs:
           fi
 
       - name: Enforce PR queue Rank-1 gate
-        # বাংলা মন্তব্য: Strict Sequential Priority Resolution — লাইভ queue:rank-1 লেবেলধারী
-        # (অথবা config/pr_pipeline_queue.yaml-এর প্রথম open supremeai PR) ছাড়া অন্য PR মার্জ হবে না।
+        # বাংলা: Tier 1-এর পরে queue বদলাতে পারে; একই selector দিয়ে fresh merge-time recheck।
         shell: bash
         working-directory: _verifier-base
         env:
           PR_NUM: ${{ github.event.pull_request.number }}
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          rank1_pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --label "queue:rank-1" --json number --jq '.[0].number // empty' 2>/dev/null || true)
-          if [ -z "$rank1_pr" ]; then
-            rank1_pr=$(python3 - <<'PY'
-          import yaml
-          from pathlib import Path
-          qfile = Path("config/pr_pipeline_queue.yaml")
-          if qfile.exists():
-              data = yaml.safe_load(qfile.read_text(encoding="utf-8")) or {}
-              for e in data.get("queue") or []:
-                  if e.get("repo") == "supremeai" and e.get("status") == "open":
-                      print(e.get("pr"))
-                      break
-          PY
-            )
-          fi
-          if [ -n "$rank1_pr" ] && [ "$PR_NUM" != "$rank1_pr" ]; then
-            echo "::error::PR #$PR_NUM is NOT Rank 1 (Rank 1 is #$rank1_pr). Holding merge per Strict Sequential Priority Resolution."
-            exit 1
-          fi
-          echo "PR #$PR_NUM is Rank 1 — proceeding to merge."
+          python3 -m pip install 'PyYAML==6.0.3'
+          python3 scripts/ci/sync_pr_queue_labels.py --live-queue --no-labels \
+            --check-pr "$PR_NUM" --repo "$GITHUB_REPOSITORY"
 
       - name: Recheck the candidate and squash merge
         shell: bash
@@ -913,6 +914,7 @@ jobs:
           gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch --match-head-commit "$EXPECTED_HEAD_SHA" 2>&1 | tee -a "${{ runner.temp }}/recheck-output.log"
 
   codeql:
+    needs: [resolve-execution-tier]
     name: "Analyze (${{ matrix.language }})"
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -1427,6 +1429,7 @@ jobs:
   # and workflow + render YAML validation.
   # =========================================================================
   edge-gateway-gate:
+    needs: [resolve-execution-tier]
     name: "Tier 1: Edge-Gateway TS Gate (typecheck + vitest)"
     # Issue #996 P0.1: private TS bundle এতদিন কোনো CI লেনেই চলত না —
     # এখন PR-ও main-push-ও typecheck+test পাস ছাড়া যাবে না।
@@ -1450,6 +1453,7 @@ jobs:
           npm test
 
   syntax-and-governance-gate:
+    needs: [resolve-execution-tier]
     name: "Tier 1: Syntax & Governance Checks (<15s)"
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -1648,6 +1652,7 @@ jobs:
   # this repo's release entrypoint is unified-pipeline.yml.
   # =========================================================================
   golden-eval-harness:
+    needs: [resolve-execution-tier]
     name: "G-GoldenEval harness — scorer self-test + fixture mechanics (#1362)"
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -1787,11 +1792,13 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           token: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
+      - name: Install queue parser
+        run: python3 -m pip install 'PyYAML==6.0.3'
       - name: Reconcile PR queue & sync queue:rank-N labels
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
-          python3 scripts/ci/sync_pr_queue_labels.py || true
+          python3 scripts/ci/sync_pr_queue_labels.py
           if ! git diff --quiet config/pr_pipeline_queue.yaml; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -1803,26 +1810,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
-          # বাংলা মন্তব্য: শুধুমাত্র config/pr_pipeline_queue.yaml-এর Rank 1 (প্রথম open supremeai PR) আপডেট হবে, সব PR নয়
-          rank1_pr=$(
-            python3 -c '
-          import yaml
-          from pathlib import Path
-          try:
-              data = yaml.safe_load(Path("config/pr_pipeline_queue.yaml").read_text(encoding="utf-8")) or {}
-              for e in data.get("queue") or []:
-                  if e.get("repo") == "supremeai" and e.get("status") == "open":
-                      print(e["pr"])
-                      break
-          except Exception:
-              pass
-          ' || true
-          )
-          if [ -z "$rank1_pr" ]; then
-            rank1_pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --json number --jq 'sort_by(.number) | .[0].number // empty')
-          fi
-          if [ -n "$rank1_pr" ]; then
-            gh pr update-branch "$rank1_pr" --repo "$GITHUB_REPOSITORY" || true
+          # বাংলা: একই live selector; blocked Rank 1 ডিঙানো বা repo-local fallback নয়।
+          next=$(python3 scripts/ci/sync_pr_queue_labels.py --live-queue --next-pr)
+          if [ -n "$next" ]; then
+            gh pr update-branch "${next#*#}" --repo "Supremeai-bd/${next%#*}"
           fi
 
   sync-collective-ai-knowledge:
