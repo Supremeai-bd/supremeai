@@ -158,6 +158,63 @@ assert.throws(
   "must reject a write whose approval was denied",
 );
 
+// ── 5. #1296 regression — অনুমোদনের পরে রিট্রাই আসল কাজ পর্যন্ত যেতে হবে ────
+// বাংলা মন্তব্য: বাগ ছিল — requestWriteApproval সবসময় নতুন PENDING request বানাত,
+// তাই APPROVED id জমা দিলেও হ্যান্ডলার আবার "HITL_APPROVAL_REQUIRED" ফেরত দিত;
+// HITL-gated লেখা অনুমোদনের পরেও কখনোই চালানো হত না।
+console.log("=== Testing #1296 HITL retry proceeds to action ===");
+
+// (১) agent প্রথম কল → request A (PENDING)
+const firstCall = await runAs("agent", () =>
+  requestWriteApproval("merge_pr", { pullNumber: 1296 }),
+);
+assert.notEqual(firstCall, null, "first call must create a pending request");
+
+// (২) এখনো PENDING id জমা দিলে → proceed নয়, fail-closed নতুন request তৈরি হয়
+const retryPending = await runAs("agent", () =>
+  requestWriteApproval("merge_pr", { pullNumber: 1296 }, (firstCall as any).request.id),
+);
+assert.notEqual(retryPending, null, "a PENDING id must not grant the proceed signal");
+assert.notEqual(
+  (retryPending as any).request.id,
+  (firstCall as any).request.id,
+  "fail-closed path must create a fresh request, not reuse the pending one",
+);
+
+// (৩) admin অনুমোদনের পরে সেই id দিয়ে রিট্রাই → null (proceed সিগন্যাল) — মূল #1296 ফিক্স
+globalApprovalManager.resolveRequest((firstCall as any).request.id, "APPROVED");
+const retryApproved = await runAs("agent", () =>
+  requestWriteApproval("merge_pr", { pullNumber: 1296 }, (firstCall as any).request.id),
+);
+assert.equal(
+  retryApproved,
+  null,
+  "#1296: an APPROVED id for the same action must short-circuit to proceed instead of manufacturing a new pending request",
+);
+
+// (৪) অন্য action-এর অনুমোদিত id → proceed নয়; assertApproved স্পষ্ট ত্রুটি দেয়
+const pushCall = await runAs("agent", () =>
+  requestWriteApproval("push_file", { repo: "supremeai-public", path: "docs/y.md" }),
+);
+globalApprovalManager.resolveRequest((pushCall as any).request.id, "APPROVED");
+const crossAction = await runAs("agent", () =>
+  requestWriteApproval("merge_pr", { pullNumber: 77 }, (pushCall as any).request.id),
+);
+assert.notEqual(
+  crossAction,
+  null,
+  "an APPROVED id from a different action must not grant the proceed signal",
+);
+assert.throws(
+  () => assertApproved((pushCall as any).request.id, "github.merge_pr"),
+  /was issued for github\.push_file, not github\.merge_pr/,
+  "must reject reusing a foreign action's approved request",
+);
+assert.doesNotThrow(
+  () => assertApproved((pushCall as any).request.id, "github.push_file"),
+  "the same action's approved request still passes (tool-name form)",
+);
+
 console.log("✅ All HITL Approval Gate tests PASSED!");
 }
 
