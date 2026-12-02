@@ -32,3 +32,15 @@ queue:
     lane: agent
     status: open
     reason: "Cross-repo .patch file (applied to Supremeai-bd/supremeai-public via the satellite patch mechanism) extending the existing cross-repo issue sync: adds issue_comment (created/edited/deleted) sync with its own loop-prevention marker (cross-repo-comment:src=...), full label mirroring instead of only priority/status planes (with an explicit LOCAL_ONLY_LABELS/LOCAL_ONLY_LABEL_PREFIXES exclusion so queue:/hold:/mirror/duplicate labels never cross repos), real-time labeled/unlabeled delta sync (label_delta parameter avoids race-prone full-union overwrites), a 100% paginated reconcile backfill (--limit 0, was 60), and a push-triggered public-main-push dispatch migrated out of unified-pipeline.yml into the sync workflow (old notify-private-pr-queue job removed, logic merged into cross-repo-issue-sync.yml to avoid duplicate dispatches). Reviewed the full ~900-line patch: consistent with established sanitize_cross_repo_text/claim-marker/duplicate-similarity patterns already in sync_issue_cross_repo.py, GH_TOKEN resolved through the same multi-secret fallback chain used elsewhere, and the push-notify job fails loud (exit 1) rather than silently skipping when no sync token is configured."
+  - pr: 1289
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1291
+    repo: supremeai
+    level: 1
+    lane: agent
+    status: open
+    reason: "Closes #1166 (P0 false alarm): resubmits the exact fix I documented live on the issue earlier (and submitted as PR #1244, which was closed without merging after its branch picked up ~2000 unrelated lines from a bad rebase). isPostgrestMetadataDisabled() now also recognizes the secret-API-key-required root-restriction message (this specific Supabase project restricts the bare /rest/v1/ root endpoint to secret/service_role keys; anon/publishable keys get a 401 there despite being fully valid for real table queries -- verified live: HTTP 200 on a real table with the same key). Previously only PGRST126 triggered the _health_check fallback probe, so every key in the chain hit this restriction and reported unknown, producing a false P0. New test_supabase_root_restriction_detection.ts (6/6 passing against the real function, no network): confirms the pre-existing PGRST126 cause still works, confirms the new cause is recognized case-insensitively, and -- critically -- confirms two negative controls (a genuinely missing key, an expired JWT) are NOT misclassified, so the fix cannot swallow real credential failures. Verified fresh against current main (re-fetched the file rather than trusting the closed PR state) before reapplying."
