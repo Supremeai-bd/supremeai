@@ -58,7 +58,7 @@ class ProviderStatus(Enum):
 
 # Rotator task classes now come from the canonical enum; the names this
 # module used (CODING, CHAT, RESEARCH, CREATIVE) are aliases there.
-from core.contracts.canonical_status import (  # noqa: F401
+from core.contracts.canonical_status import (
     TaskType,
     normalize_task_type,
 )
