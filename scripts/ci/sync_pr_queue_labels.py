@@ -93,37 +93,36 @@ def apply_manual_rank_overrides(
     entries: list[dict[str, Any]],
     pr_labels: dict[tuple[str, int], list[str]],
 ) -> list[dict[str, Any]]:
-    """ম্যানুয়ালি দেওয়া queue:rank-K লেবেল অনুযায়ী PR-কে K স্লটে বসিয়ে পরেরগুলোকে +1 শিফট করে।"""
-    pinned: list[tuple[int, int, dict[str, Any]]] = []
-    unpinned: list[dict[str, Any]] = []
+    """ম্যানুয়ালি দেওয়া queue:rank-K লেবেল ও Rank-1 মার্জ-পরবর্তী সিকোয়েন্স কম্প্যাকশন অর্ডার রক্ষা করে।"""
+    pinned_ranks: dict[int, int] = {}
     for idx, entry in enumerate(entries):
         key = (entry["repo"], entry["pr"])
-        ranks = []
-        for lbl in pr_labels.get(key, []):
-            if lbl.startswith(RANK_PREFIX):
-                suffix = lbl[len(RANK_PREFIX):]
-                if suffix.isdigit():
-                    ranks.append(int(suffix))
+        ranks = [
+            int(lbl[len(RANK_PREFIX):])
+            for lbl in pr_labels.get(key, [])
+            if lbl.startswith(RANK_PREFIX) and lbl[len(RANK_PREFIX):].isdigit()
+        ]
         if ranks:
-            pinned.append((min(ranks), idx, entry))
-        else:
-            unpinned.append(entry)
+            pinned_ranks[idx] = min(ranks)
 
-    if not pinned:
+    if not pinned_ranks:
         return entries
 
-    pinned.sort(key=lambda item: (item[0], item[1]))
-    result: list[dict[str, Any] | None] = [None] * len(entries)
-    for target_rank, _, entry in pinned:
-        pos = max(0, min(target_rank - 1, len(entries) - 1))
-        while pos < len(result) and result[pos] is not None:
-            pos += 1
-        if pos >= len(result):
-            pos = next(i for i, v in enumerate(result) if v is None)
-        result[pos] = entry
+    first_is_pinned = 0 in pinned_ranks
+    max_pinned_rank = max(pinned_ranks.values())
+    max_pinned_idx = max(pinned_ranks.keys())
 
-    unpinned_iter = iter(unpinned)
-    return [slot if slot is not None else next(unpinned_iter) for slot in result]
+    def _sort_key(item: tuple[int, dict[str, Any]]) -> tuple[int, int, int, int]:
+        idx, _ = item
+        if idx in pinned_ranks:
+            rank = pinned_ranks[idx]
+            moved = 0 if rank != idx + 1 else 1
+            return (rank, moved, 0, idx)
+        # বাংলা: নতুন খোলা লেবেলহীন PR সবসময় শেষে থাকবে; শুরুতে লেবেলহীন কিউ থাকলে পজিশন বজায় রাখবে।
+        rank = idx + 1 if (not first_is_pinned and idx < max_pinned_idx) else max_pinned_rank + 1 + idx
+        return (rank, 2, 1, idx)
+
+    return [entry for _, entry in sorted(enumerate(entries), key=_sort_key)]
 
 
 def _gh(args: list[str]) -> str:
@@ -259,34 +258,44 @@ def queue_head(entries: list[dict]) -> dict | None:
 
 
 FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED"}
+_UNKNOWN_MERGEABLE_RETRIES = 3
+_UNKNOWN_MERGEABLE_SLEEP = 2.0
 
 
 def _pr_live_meta(repo: str, pr_num: int) -> tuple[set[str] | None, str, bool]:
     """Fetch changed file paths, mergeable state, and completed CI failure state for a PR."""
-    try:
-        out = subprocess.check_output(
-            [
-                "gh", "pr", "view", str(pr_num),
-                "--repo", f"Supremeai-bd/{repo}",
-                "--json", "files,mergeable,statusCheckRollup",
-            ],
-            text=True,
-            stderr=subprocess.DEVNULL,
-            timeout=15,
-        )
-        data = json.loads(out)
-        files = {f["path"] for f in (data.get("files") or []) if "path" in f}
-        mergeable = str(data.get("mergeable") or "")
-        checks = data.get("statusCheckRollup") or []
-        ci_failed = any(
-            str(c.get("status") or "") == "COMPLETED"
-            and str(c.get("conclusion") or "").upper() in FAIL_CONCLUSIONS
-            for c in checks
-            if isinstance(c, dict)
-        )
-        return files, mergeable, ci_failed
-    except Exception:
-        return None, "", False
+    files: set[str] | None = None
+    mergeable = ""
+    ci_failed = False
+    for attempt in range(max(1, _UNKNOWN_MERGEABLE_RETRIES)):
+        try:
+            out = subprocess.check_output(
+                [
+                    "gh", "pr", "view", str(pr_num),
+                    "--repo", f"Supremeai-bd/{repo}",
+                    "--json", "files,mergeable,statusCheckRollup",
+                ],
+                text=True,
+                stderr=subprocess.DEVNULL,
+                timeout=15,
+            )
+            data = json.loads(out)
+            files = {f["path"] for f in (data.get("files") or []) if "path" in f}
+            mergeable = str(data.get("mergeable") or "")
+            checks = data.get("statusCheckRollup") or []
+            ci_failed = any(
+                str(c.get("status") or "") == "COMPLETED"
+                and str(c.get("conclusion") or "").upper() in FAIL_CONCLUSIONS
+                for c in checks
+                if isinstance(c, dict)
+            )
+            if mergeable != "UNKNOWN" or attempt + 1 >= _UNKNOWN_MERGEABLE_RETRIES:
+                return files, mergeable, ci_failed
+        except Exception:
+            return None, "", False
+        if _UNKNOWN_MERGEABLE_SLEEP > 0:
+            time.sleep(_UNKNOWN_MERGEABLE_SLEEP)
+    return files, mergeable, ci_failed
 
 
 def _pr_files_and_mergeable(repo: str, pr_num: int) -> tuple[set[str] | None, str]:
@@ -302,12 +311,13 @@ def _disjoint_parallel_allowed(entries: list[dict[str, Any]], repo: str, pr_num:
     target_files, mergeable, target_failed = _pr_live_meta(repo, pr_num)
     if target_files is None or mergeable != "MERGEABLE" or target_failed:
         return False, ""
-    for entry in entries:
-        if entry.get("status", "open") != "open":
+    for idx, entry in enumerate(entries):
+        st = entry.get("status", "open")
+        if st == "blocked" or (idx == 0 and st != "open"):
             return False, ""
         if entry["repo"] == repo and entry["pr"] == pr_num:
-            return True, f"PR {repo}#{pr_num}: Disjoint/non-blocking parallel lane — অনুমোদিত"
-        if entry["repo"] != repo:
+            return st == "open", (f"PR {repo}#{pr_num}: Disjoint/non-blocking parallel lane — অনুমোদিত" if st == "open" else "")
+        if st != "open" or entry["repo"] != repo:
             continue
         higher_files, higher_mergeable, higher_failed = _pr_live_meta(entry["repo"], entry["pr"])
         # বাংলা: কনফ্লিক্ট বা CI-ফেইল থাকা উচ্চ-র‍্যাঙ্কের PR যেন পুরো কিউ ফ্রিজ না করে
@@ -316,6 +326,59 @@ def _disjoint_parallel_allowed(entries: list[dict[str, Any]], repo: str, pr_num:
         if higher_files is None or (target_files & higher_files):
             return False, ""
     return False, ""
+
+
+def wake_waiting_eligible_prs(entries: list[dict[str, Any]], repo: str, dry: bool = False) -> list[int]:
+    """বাংলা: আগের র‍্যাঙ্কের PR শেষ/ফেইল হওয়ার পর WAITING অবস্থায় আটকে থাকা যোগ্য PR পুনরায় চালু করে।"""
+    head = queue_head(entries)
+    woken: list[int] = []
+    for entry in entries:
+        if entry["repo"] != repo or entry.get("status", "open") != "open":
+            continue
+        pr_num = int(entry["pr"])
+        _, mergeable, ci_failed = _pr_live_meta(repo, pr_num)
+        if mergeable != "MERGEABLE" or ci_failed:
+            continue
+        is_head = bool(head and (head["repo"], head["pr"]) == (repo, pr_num) and head.get("status", "open") == "open")
+        if not is_head and not _disjoint_parallel_allowed(entries, repo, pr_num)[0]:
+            continue
+        try:
+            raw = subprocess.check_output(
+                ["gh", "pr", "view", str(pr_num), "--repo", f"Supremeai-bd/{repo}", "--json", "headRefOid,statusCheckRollup"],
+                text=True, stderr=subprocess.DEVNULL, timeout=15,
+            )
+            info = json.loads(raw)
+            sha = str(info.get("headRefOid") or "")
+            checks = [c for c in (info.get("statusCheckRollup") or []) if isinstance(c, dict)]
+            if not sha or not checks:
+                continue
+            if any(str(c.get("status") or "") != "COMPLETED" for c in checks):
+                continue
+            if any(str(c.get("conclusion") or "").upper() in FAIL_CONCLUSIONS for c in checks):
+                continue
+            was_held = any(
+                (c.get("name") == "PR Verification") and str(c.get("conclusion") or "").upper() == "SKIPPED"
+                for c in checks
+            )
+            if not was_held:
+                continue
+            runs_raw = _gh(["api", f"repos/Supremeai-bd/{repo}/actions/workflows/unified-pipeline.yml/runs?head_sha={sha}&per_page=5"])
+            runs = json.loads(runs_raw).get("workflow_runs") or []
+            if not runs:
+                continue
+            run_id = runs[0].get("id")
+            if not run_id:
+                continue
+            if not dry:
+                subprocess.check_call(
+                    ["gh", "run", "rerun", str(run_id), "--repo", f"Supremeai-bd/{repo}"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
+                )
+            woken.append(pr_num)
+            print(f"::notice::Auto-wake: PR {repo}#{pr_num} (run {run_id}) WAITING অবস্থা থেকে পুনরায় চালু হয়েছে।")
+        except Exception as exc:
+            print(f"::warning::Auto-wake: PR {repo}#{pr_num} যাচাই/রিরান ব্যর্থ ({type(exc).__name__}: {exc})", file=sys.stderr)
+    return woken
 
 
 def build_flight_deck(entries: list[dict[str, Any]], candidate_files: set[str]) -> list[dict[str, Any]]:
@@ -347,6 +410,7 @@ def main() -> int:
     parser.add_argument("--labels-repo", choices=KNOWN_REPOS)
     parser.add_argument("--no-labels", action="store_true")
     parser.add_argument("--next-pr", action="store_true")
+    parser.add_argument("--wake-waiting", action="store_true")
     parser.add_argument("--flight-deck", action="store_true")
     parser.add_argument("--files", nargs="*", default=[])
     args = parser.parse_args()
@@ -363,7 +427,7 @@ def main() -> int:
             print(f"::warning::{repo}: PR-লিস্ট আনা গেল না ({type(exc).__name__}: {exc})", file=sys.stderr)
             live[repo] = None
     # বাংলা: eligibility-তে অসম্পূর্ণ GitHub snapshot দিয়ে stale/fail-open সিদ্ধান্ত নয়।
-    if (args.check_pr is not None or args.next_pr) and any(v is None for v in live.values()):
+    if (args.check_pr is not None or args.next_pr or args.wake_waiting) and any(v is None for v in live.values()):
         print("::error::PR queue যাচাই অসম্পূর্ণ — কোনো heavy test/merge অনুমোদিত নয়।", file=sys.stderr)
         return 1
     if reconcile:
@@ -384,14 +448,21 @@ def main() -> int:
         return 0
     head = queue_head(entries)
     if args.next_pr:
-        for entry in entries:
-            if entry.get("status", "open") != "open":
-                break
+        for idx, entry in enumerate(entries):
+            st = entry.get("status", "open")
+            if st != "open":
+                if idx == 0 or st == "blocked":
+                    break
+                continue
             _, mergeable, ci_failed = _pr_live_meta(entry["repo"], entry["pr"])
             if mergeable == "CONFLICTING" or ci_failed:
                 continue
             print(f"{entry['repo']}#{entry['pr']}")
             break
+        return 0
+    if args.wake_waiting:
+        repo = args.repo.removeprefix("Supremeai-bd/")
+        wake_waiting_eligible_prs(entries, repo, dry=dry)
         return 0
     verdict = 0
     if args.check_pr is not None:
@@ -424,13 +495,14 @@ def main() -> int:
         print(f"{repo}#{pr} → {full}")
     if not plan["set"]:
         print("queue:* labels সম্পূর্ণ in-sync — কোনো পরিবর্তন নেই।")
-        return verdict
-
-    for repo in repos:
-        for label, color in plan["ensure_labels"].items():
-            _ensure_label(repo, label, color, dry)
-    for (repo, pr), full in plan["set"].items():
-        _set_labels(repo, pr, full, dry)
+    else:
+        for repo in repos:
+            for label, color in plan["ensure_labels"].items():
+                _ensure_label(repo, label, color, dry)
+        for (repo, pr), full in plan["set"].items():
+            _set_labels(repo, pr, full, dry)
+    if not args.labels_repo and args.check_pr is None:
+        wake_waiting_eligible_prs(entries, args.repo.removeprefix("Supremeai-bd/"), dry=dry)
     return verdict
 
 
