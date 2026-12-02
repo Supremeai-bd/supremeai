@@ -115,4 +115,3 @@ def test_contract_to_dict_shape():
     assert d["budget"]["max_tokens"] == 16000
     assert d["created_at"]
     assert "completed_at" in d
-

@@ -1,7 +1,9 @@
-name: 'Cross-Repo Issue Event Relay (supremeai → supremeai-public)'
+name: 'Cross-Repo Issue & Comment Event Relay (supremeai → supremeai-public)'
 
 # বাংলা মন্তব্য: ইস্যু #1071 (পিয়ার: supremeai-public#310) — supremeai রেপোর ইস্যু ও লেবেল পরিবর্তন
 # রিয়েল-টাইমে repository_dispatch মারফত ক্যানোনিকাল সিঙ্ক ইঞ্জিনে পাঠায় (শূন্য কোড-ডুপ্লিকেশন)।
+# বাংলা মন্তব্য: issue_comment (created/edited/deleted) ও labeled/unlabeled-এর লেবেল নামও পাঠানো হয়,
+# যাতে ইঞ্জিন কমেন্ট সিঙ্ক ও লেবেল-ডেল্টা প্রয়োগ করতে পারে (PR কমেন্ট বাদ)।
 
 on:
   issues:
@@ -14,6 +16,11 @@ on:
       - reopened
       - assigned
       - unassigned
+  issue_comment:
+    types:
+      - created
+      - edited
+      - deleted
 
 permissions:
   contents: read
@@ -25,6 +32,7 @@ concurrency:
 jobs:
   relay-issue-event:
     name: 'Relay Issue Event to Cross-Repo Sync Engine'
+    if: github.event_name == 'issues' || !github.event.issue.pull_request
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -34,6 +42,8 @@ jobs:
           SRC_REPO: ${{ github.repository }}
           ISSUE_NUM: ${{ github.event.issue.number }}
           ISSUE_ACTION: ${{ github.event.action }}
+          LABEL_NAME: ${{ github.event.label.name || '' }}
+          COMMENT_ID: ${{ github.event.comment.id || '' }}
         run: |
           set -euo pipefail
           if [ -z "${GH_TOKEN:-}" ]; then
@@ -45,4 +55,6 @@ jobs:
             -f event_type=peer-issue-event \
             -F "client_payload[source_repo]=$SRC_REPO" \
             -F "client_payload[issue_number]=$ISSUE_NUM" \
-            -F "client_payload[action]=$ISSUE_ACTION"
+            -F "client_payload[action]=$ISSUE_ACTION" \
+            -f "client_payload[label]=$LABEL_NAME" \
+            -f "client_payload[comment_id]=$COMMENT_ID"

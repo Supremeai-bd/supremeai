@@ -80,4 +80,3 @@ async def test_no_key_bypasses_idempotency() -> None:
     )
     assert existing is None
     assert fingerprint
-
