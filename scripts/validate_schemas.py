@@ -138,7 +138,7 @@ FORMAT_CHECKS = {
 MAX_DEPTH = 64  # recursion guard: schema trees deeper than this refuse to walk
 
 
-class Finding:
+class SchemaValidationFinding:
     """One validation finding. `line` is exact for syntax errors and
     best-effort (token search) for semantic errors — reported honestly."""
 
@@ -502,13 +502,13 @@ def _lint_schema_node(
     node: Any,
     path: str,
     file: str,
-    findings: list[Finding],
+    findings: list[SchemaValidationFinding],
     root: dict[str, Any],
     depth: int = 0,
 ) -> None:
     if depth > MAX_DEPTH:
         findings.append(
-            Finding(
+            SchemaValidationFinding(
                 "ERROR",
                 file,
                 f"schema nesting exceeds {MAX_DEPTH} at {path}",
@@ -518,7 +518,7 @@ def _lint_schema_node(
         return
     if not isinstance(node, dict):
         findings.append(
-            Finding(
+            SchemaValidationFinding(
                 "ERROR",
                 file,
                 f"schema node at {path} must be an object, got {type(node).__name__}",
@@ -532,7 +532,7 @@ def _lint_schema_node(
             pass
         else:
             findings.append(
-                Finding(
+                SchemaValidationFinding(
                     "ERROR",
                     file,
                     f"unknown keyword '{key}' (typo guard over the repo's Draft 2020-12 subset)",
@@ -571,7 +571,7 @@ def _lint_schema_node(
             )
             if not ok:
                 findings.append(
-                    Finding(
+                    SchemaValidationFinding(
                         "ERROR",
                         file,
                         f"'type' must be a type name or list of type names, got {json.dumps(val)[:60]}",
@@ -581,7 +581,7 @@ def _lint_schema_node(
         elif key == "required":
             if not (isinstance(val, list) and all(isinstance(x, str) for x in val)):
                 findings.append(
-                    Finding(
+                    SchemaValidationFinding(
                         "ERROR",
                         file,
                         "'required' must be a list of strings",
@@ -591,7 +591,7 @@ def _lint_schema_node(
         elif key in ("properties", "patternProperties", "$defs", "definitions"):
             if not isinstance(val, dict):
                 findings.append(
-                    Finding("ERROR", file, f"'{key}' must be an object", pointer=loc)
+                    SchemaValidationFinding("ERROR", file, f"'{key}' must be an object", pointer=loc)
                 )
             else:
                 for k2, sub in val.items():
@@ -613,7 +613,7 @@ def _lint_schema_node(
                     _lint_schema_node(val, loc, file, findings, root, depth + 1)
             else:
                 findings.append(
-                    Finding(
+                    SchemaValidationFinding(
                         "ERROR",
                         file,
                         f"'{key}' must be a schema object or boolean",
@@ -623,7 +623,7 @@ def _lint_schema_node(
         elif key in ("allOf", "anyOf", "oneOf", "prefixItems"):
             if not isinstance(val, list) or not val:
                 findings.append(
-                    Finding(
+                    SchemaValidationFinding(
                         "ERROR",
                         file,
                         f"'{key}' must be a non-empty list of schemas",
@@ -638,11 +638,11 @@ def _lint_schema_node(
         elif key == "format":
             if not isinstance(val, str):
                 findings.append(
-                    Finding("ERROR", file, "'format' must be a string", pointer=loc)
+                    SchemaValidationFinding("ERROR", file, "'format' must be a string", pointer=loc)
                 )
             elif val not in FORMAT_CHECKS and val != "regex":
                 findings.append(
-                    Finding(
+                    SchemaValidationFinding(
                         "WARNING",
                         file,
                         f"format '{val}' has no local checker (best-effort only: {sorted(FORMAT_CHECKS)}), not validated",
@@ -661,7 +661,7 @@ def _lint_schema_node(
         ):
             if not (isinstance(val, int) and not isinstance(val, bool) and val >= 0):
                 findings.append(
-                    Finding(
+                    SchemaValidationFinding(
                         "ERROR",
                         file,
                         f"'{key}' must be a non-negative integer",
@@ -677,23 +677,23 @@ def _lint_schema_node(
         ):
             if not (isinstance(val, (int, float)) and not isinstance(val, bool)):
                 findings.append(
-                    Finding("ERROR", file, f"'{key}' must be a number", pointer=loc)
+                    SchemaValidationFinding("ERROR", file, f"'{key}' must be a number", pointer=loc)
                 )
             if key == "multipleOf" and val == 0:
                 findings.append(
-                    Finding("ERROR", file, "'multipleOf' must not be 0", pointer=loc)
+                    SchemaValidationFinding("ERROR", file, "'multipleOf' must not be 0", pointer=loc)
                 )
         elif key in ("pattern", "propertyNames-pattern"):
             if key == "pattern" and not isinstance(val, str):
                 findings.append(
-                    Finding("ERROR", file, "'pattern' must be a string", pointer=loc)
+                    SchemaValidationFinding("ERROR", file, "'pattern' must be a string", pointer=loc)
                 )
             else:
                 try:
                     re.compile(val)
                 except re.error as exc:
                     findings.append(
-                        Finding(
+                        SchemaValidationFinding(
                             "ERROR",
                             file,
                             f"'pattern' does not compile: {exc}",
@@ -702,11 +702,11 @@ def _lint_schema_node(
                     )
         elif key == "uniqueItems" and not isinstance(val, bool):
             findings.append(
-                Finding("ERROR", file, "'uniqueItems' must be a boolean", pointer=loc)
+                SchemaValidationFinding("ERROR", file, "'uniqueItems' must be a boolean", pointer=loc)
             )
         elif key == "additionalItems" and not isinstance(val, (dict, bool)):
             findings.append(
-                Finding(
+                SchemaValidationFinding(
                     "ERROR",
                     file,
                     "'additionalItems' must be a schema object or boolean",
@@ -716,7 +716,7 @@ def _lint_schema_node(
         elif key == "$ref":
             if not isinstance(val, str) or not val:
                 findings.append(
-                    Finding(
+                    SchemaValidationFinding(
                         "ERROR", file, "'$ref' must be a non-empty string", pointer=loc
                     )
                 )
@@ -724,7 +724,7 @@ def _lint_schema_node(
                 target = SchemaValidator(root)._resolve(val) if root else None
                 if target is None:
                     findings.append(
-                        Finding(
+                        SchemaValidationFinding(
                             "ERROR",
                             file,
                             f"local $ref '{val}' does not resolve",
@@ -734,7 +734,7 @@ def _lint_schema_node(
             # external refs: warning (offline doctrine, no fetching)
             else:
                 findings.append(
-                    Finding(
+                    SchemaValidationFinding(
                         "WARNING",
                         file,
                         f"external $ref '{val}' cannot be validated offline",
@@ -743,19 +743,19 @@ def _lint_schema_node(
                 )
         elif key == "enum" and not isinstance(val, list):
             findings.append(
-                Finding("ERROR", file, "'enum' must be a non-empty list", pointer=loc)
+                SchemaValidationFinding("ERROR", file, "'enum' must be a non-empty list", pointer=loc)
             )
 
 
 def check_schema_file(
-    path: Path, seen_ids: dict[str, str], findings: list[Finding]
+    path: Path, seen_ids: dict[str, str], findings: list[SchemaValidationFinding]
 ) -> dict[str, Any] | None:
     raw = path.read_text(encoding="utf-8")
     try:
         doc = json.loads(raw)
     except json.JSONDecodeError as exc:
         findings.append(
-            Finding(
+            SchemaValidationFinding(
                 "ERROR",
                 str(path),
                 f"JSON syntax error: {exc.msg}",
@@ -766,13 +766,13 @@ def check_schema_file(
         return None
     if not isinstance(doc, dict):
         findings.append(
-            Finding("ERROR", str(path), "schema root must be a JSON object")
+            SchemaValidationFinding("ERROR", str(path), "schema root must be a JSON object")
         )
         return doc if isinstance(doc, (dict, list)) else None
 
     if "$schema" not in doc:
         findings.append(
-            Finding(
+            SchemaValidationFinding(
                 "ERROR",
                 str(path),
                 "missing '$schema' (must declare a JSON Schema draft)",
@@ -781,7 +781,7 @@ def check_schema_file(
         )
     elif doc["$schema"] not in KNOWN_DRAFTS:
         findings.append(
-            Finding(
+            SchemaValidationFinding(
                 "ERROR",
                 str(path),
                 f"unknown $schema draft '{doc['$schema']}' (expected one of the official drafts)",
@@ -792,7 +792,7 @@ def check_schema_file(
     sid = doc.get("$id")
     if not sid or not isinstance(sid, str):
         findings.append(
-            Finding(
+            SchemaValidationFinding(
                 "ERROR",
                 str(path),
                 "missing or empty '$id' (every published schema carries a stable identity)",
@@ -802,7 +802,7 @@ def check_schema_file(
     else:
         if sid in seen_ids:
             findings.append(
-                Finding(
+                SchemaValidationFinding(
                     "ERROR",
                     str(path),
                     f"duplicate $id '{sid}' also declared by {seen_ids[sid]} (copy-paste identity bug)",
@@ -814,7 +814,7 @@ def check_schema_file(
     for convention in ("title", "description"):
         if convention not in doc:
             findings.append(
-                Finding(
+                SchemaValidationFinding(
                     "WARNING",
                     str(path),
                     f"missing '{convention}' (house convention: both shipped schemas carry it)",
@@ -827,14 +827,14 @@ def check_schema_file(
 
 
 def check_fixture_file(
-    path: Path, schema_by_stem: dict[str, dict[str, Any]], findings: list[Finding]
+    path: Path, schema_by_stem: dict[str, dict[str, Any]], findings: list[SchemaValidationFinding]
 ) -> None:
     raw = path.read_text(encoding="utf-8")
     try:
         doc = json.loads(raw)
     except json.JSONDecodeError as exc:
         findings.append(
-            Finding(
+            SchemaValidationFinding(
                 "ERROR",
                 str(path),
                 f"JSON syntax error: {exc.msg}",
@@ -846,7 +846,7 @@ def check_fixture_file(
     schema = schema_by_stem.get(path.stem.replace(".fixture", ""))
     if schema is None:
         findings.append(
-            Finding(
+            SchemaValidationFinding(
                 "WARNING",
                 str(path),
                 "no matching *.schema.json for this fixture (naming convention: X.fixture.json <-> X.schema.json)",
@@ -856,7 +856,7 @@ def check_fixture_file(
     errs = SchemaValidator(schema).validate(doc)
     for pointer, message in errs:
         findings.append(
-            Finding(
+            SchemaValidationFinding(
                 "ERROR",
                 str(path),
                 message,
@@ -1017,8 +1017,8 @@ def _self_test() -> int:
 # ---------------------------------------------------------------------------
 
 
-def _validate_dir(directory: Path) -> tuple[int, list[Finding]]:
-    findings: list[Finding] = []
+def _validate_dir(directory: Path) -> tuple[int, list[SchemaValidationFinding]]:
+    findings: list[SchemaValidationFinding] = []
     seen_ids: dict[str, str] = {}
     schemas: dict[str, dict[str, Any]] = {}
     schema_files = sorted(directory.glob("*.schema.json"))
@@ -1059,7 +1059,7 @@ def main(argv: list[str] | None = None) -> int:
         return _self_test()
 
     if args.file:
-        findings: list[Finding] = []
+        findings: list[SchemaValidationFinding] = []
         seen_ids: dict[str, str] = {}
         schemas: dict[str, dict[str, Any]] = {}
         paths = [Path(x) for x in args.file]
@@ -1092,3 +1092,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

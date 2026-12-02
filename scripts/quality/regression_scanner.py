@@ -73,7 +73,7 @@ SEVERITY_ORDER = {"critical": 3, "high": 2, "medium": 1, "low": 0}
 
 
 @dataclass
-class Finding:
+class RegressionFinding:
     check: str
     severity: str
     file: str
@@ -86,7 +86,7 @@ class Report:
     findings: list = field(default_factory=list)
 
     def add(self, check: str, severity: str, file: str, line: int, message: str) -> None:
-        self.findings.append(Finding(check, severity, str(file), line, message))
+        self.findings.append(RegressionFinding(check, severity, str(file), line, message))
 
     def by_severity(self, sev: str) -> list:
         return [f for f in self.findings if f.severity == sev]
@@ -618,3 +618,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
