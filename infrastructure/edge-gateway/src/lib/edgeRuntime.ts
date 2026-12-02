@@ -1,4 +1,8 @@
-import { DEFAULT_MCP_TOWER_ORIGIN } from "./sharedTypes";
+import {
+  DEFAULT_MCP_TOWER_ORIGIN,
+  resolveMcpTowerAgentKey,
+  resolveMcpTowerToken,
+} from "./sharedTypes";
 import { isPrivateOrReservedIpLiteral } from "./ipClassifier";
 export { isPrivateOrReservedIpLiteral };
 
@@ -653,15 +657,17 @@ export function resolveMcpTowerOrigin(env?: Record<string, string | undefined>):
 }
 
 export function resolveMcpRpcCandidates(env?: Record<string, string | undefined>): string[] {
+  // বাংলা মন্তব্য: #1068 ফিক্স — হার্ডকোডেড ডিফল্ট এজেন্ট কী সরিয়ে কেবল বৈধ কনফিগারেশন ব্যবহার
   const origin = resolveMcpTowerOrigin(env);
-  const agentKey = env?.MCP_TOWER_AGENT_KEY?.trim() || "federated_bridge_agent";
+  const agentKey = resolveMcpTowerAgentKey(env);
   if (env?.SUPREMEAI_MCP_TOWER_URL?.trim()) {
-    const custom = env.SUPREMEAI_MCP_TOWER_URL.trim();
-    return custom.endsWith("/mcp") && !custom.includes("/agents/")
-      ? [custom, `${origin}/agents/${agentKey}/mcp`]
-      : [custom, `${origin}/mcp`];
+    const custom = env.SUPREMEAI_MCP_TOWER_URL.trim().replace(/\/+$/, "");
+    if (custom.endsWith("/mcp") && !custom.includes("/agents/")) {
+      return agentKey ? [custom, `${origin}/agents/${agentKey}/mcp`] : [custom];
+    }
+    return [custom, `${origin}/mcp`];
   }
-  return [`${origin}/agents/${agentKey}/mcp`, `${origin}/mcp`];
+  return agentKey ? [`${origin}/agents/${agentKey}/mcp`, `${origin}/mcp`] : [`${origin}/mcp`];
 }
 
 export function resolveMcpRpcUrl(env?: Record<string, string | undefined>): string {
@@ -813,13 +819,22 @@ export async function callMcpTowerRpc(
   timeoutMs: number = 8500,
   fetchImpl: typeof fetch = fetch
 ): Promise<Record<string, unknown>> {
+  const towerToken = resolveMcpTowerToken(env);
+  const customHasEmbeddedAgent = /\/agents\/[^/]+\/mcp$/i.test(
+    env?.SUPREMEAI_MCP_TOWER_URL?.trim() || ""
+  );
+  if (!towerToken && !customHasEmbeddedAgent) {
+    throw new Error(
+      "MCP Tower authentication token missing (configure SUPREMEAI_TOWER_TOKEN, MCP_TOWER_AGENT_KEY, or MCP_AGENT_KEY)"
+    );
+  }
   const candidates = resolveMcpRpcCandidates(env);
   const baseHeaders: Record<string, string> = {
     "Content-Type": "application/json",
     Accept: "application/json, text/event-stream",
   };
-  if (env?.SUPREMEAI_TOWER_TOKEN?.trim()) {
-    baseHeaders.Authorization = `Bearer ${env.SUPREMEAI_TOWER_TOKEN.trim()}`;
+  if (towerToken) {
+    baseHeaders.Authorization = `Bearer ${towerToken}`;
   }
   let lastError: Error | null = null;
   for (const rpcUrl of candidates) {

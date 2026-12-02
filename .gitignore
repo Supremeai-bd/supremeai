@@ -294,6 +294,7 @@ firebase.json
 # ------------------------------------------------------------------------------
 # ROOT ALLOWLIST: Official Root Configuration & Documentation Files
 # ------------------------------------------------------------------------------
+!/.dockerignore
 !/.env.example
 !/.env.*.example
 !/.gitattributes

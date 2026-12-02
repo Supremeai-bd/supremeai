@@ -148,17 +148,27 @@ export async function registerRenderTools(server: McpServer): Promise<void> {
     "render.get_logs",
     "Query REAL Render application/build logs for a service (GET /v1/logs — not deploy metadata). Supports time window, severity, log type and text search; output is secret-sanitized and read-only.",
     {
-      accountId: z.string().describe("The account ID (e.g. render-primary)"),
-      serviceId: z.string().describe("The Render service ID (e.g. srv-abc12345)"),
+      accountId: z.string().optional().describe("The account ID (defaults to 'render-primary'; or pass account_id)"),
+      account_id: z.string().optional().describe("Snake_case alias for accountId"),
+      serviceId: z.string().optional().describe("The Render service ID (e.g. srv-abc12345; or pass service_id)"),
+      service_id: z.string().optional().describe("Snake_case alias for serviceId"),
       ...renderLogFiltersSchema,
     },
     { readOnlyHint: true, idempotentHint: true },
-    async ({ accountId, serviceId, startTime, endTime, level, type, text, limit, cursor }) => {
+    async ({ accountId, account_id, serviceId, service_id, startTime, endTime, level, type, text, limit, cursor }) => {
       const denial = assertRenderAccess("render.get_logs", "agent");
       if (denial) return { isError: true, content: [{ type: "text", text: denial }] };
+      const resolvedAccount = (accountId || account_id || "render-primary").trim();
+      const resolvedService = (serviceId || service_id || "").trim();
+      if (!resolvedService) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Error: 'serviceId' (or 'service_id') is required for render.get_logs" }],
+        };
+      }
       try {
         const filters: RenderLogFilters = { startTime, endTime, level, type, text, limit, cursor };
-        const result = await listLogs(accountId, serviceId, filters);
+        const result = await listLogs(resolvedAccount, resolvedService, filters);
         return {
           content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
         };

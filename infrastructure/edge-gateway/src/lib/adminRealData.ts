@@ -9,6 +9,7 @@
  */
 
 import type { VaultSummary } from './providerVault';
+import { MCP_TOWER_TOKEN_ENV_KEYS, resolveMcpTowerToken } from './sharedTypes';
 
 type Env = Record<string, string | undefined> | undefined;
 
@@ -273,24 +274,23 @@ export async function checkAdminConnections(
     }
   };
 
-  const tower: AdminConnection =
-    has('SUPREMEAI_TOWER_TOKEN') || has('MCP_TOWER_AGENT_KEY')
-      ? {
-          id: 'mcp-tower',
-          name: 'MCP Tower',
-          status: 'connected',
-          detail: 'Tower token configured',
-          missingEnv: [],
-          targetTab: 'mcp-tower',
-        }
-      : {
-          id: 'mcp-tower',
-          name: 'MCP Tower',
-          status: 'missing',
-          detail: 'Tower tools list stays empty without a token.',
-          missingEnv: ['SUPREMEAI_TOWER_TOKEN'],
-          targetTab: 'mcp-tower',
-        };
+  const tower: AdminConnection = resolveMcpTowerToken(env)
+    ? {
+        id: 'mcp-tower',
+        name: 'MCP Tower',
+        status: 'connected',
+        detail: 'Tower token configured',
+        missingEnv: [],
+        targetTab: 'mcp-tower',
+      }
+    : {
+        id: 'mcp-tower',
+        name: 'MCP Tower',
+        status: 'missing',
+        detail: 'Tower tools list stays empty without a token.',
+        missingEnv: [MCP_TOWER_TOKEN_ENV_KEYS[0]],
+        targetTab: 'mcp-tower',
+      };
 
   const poolMissing = ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'POOL_ENCRYPTION_KEY'].filter(
     (k) => (k === 'SUPABASE_URL' ? !resolveSupabaseAdmin(env)?.url && !has(k) : !has(k))
