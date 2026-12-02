@@ -27,17 +27,10 @@ the substitution only has to agree with its OWN success-path import, not with
 the other two unrelated registries.
 """
 
-from __future__ import annotations
-
 import ast
 from pathlib import Path
-
 import pytest
-
-ROOT = Path(__file__).resolve().parents[2]
-
-SKIP_PARTS = {"__pycache__", ".git", "node_modules", "dist", "build", "target",
-              "venv", ".venv", "gen", "out", "tests", "generated"}
+from tests.ci.class_rename_support import REPO_ROOT as ROOT, SKIP_DIRS as SKIP_PARTS
 
 RENAMED = {
     "core/external_agents/providers/registry.py": "ExternalAgentProviderRegistry",

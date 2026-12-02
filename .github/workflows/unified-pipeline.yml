@@ -963,7 +963,6 @@ jobs:
       group: unified-main-landing
       cancel-in-progress: false
     permissions:
-      actions: write
       contents: write
       pull-requests: write
     steps:
@@ -1942,7 +1941,6 @@ jobs:
       group: pr-queue-refresh
       cancel-in-progress: false
     permissions:
-      actions: write
       contents: write
       pull-requests: write
     steps:
@@ -2028,17 +2026,6 @@ jobs:
             sleep 2
           done
           echo "Auto-update সারসংক্ষেপ: updated=$updated failed=$failed processed=$processed"
-          if [ -n "$next" ]; then
-            rank1_num="${next#*#}"
-            rank1_branch=$(gh pr view "$rank1_num" --repo "$REPO" --json headRefName -q .headRefName 2>/dev/null || true)
-            if [ -n "$rank1_branch" ]; then
-              rank1_run=$(gh run list --repo "$REPO" --branch "$rank1_branch" --limit 1 --json databaseId -q '.[0].databaseId' 2>/dev/null || true)
-              if [ -n "$rank1_run" ]; then
-                echo "Auto-rerun: Rank 1 PR #$rank1_num (run $rank1_run) রি-ট্রিগার হচ্ছে..."
-                gh run rerun "$rank1_run" --repo "$REPO" || true
-              fi
-            fi
-          fi
 
   sync-collective-ai-knowledge:
     name: "🧠 Collective AI Knowledge Exchange (PR & Cross-AI Sync)"
