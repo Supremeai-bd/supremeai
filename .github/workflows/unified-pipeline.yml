@@ -1850,6 +1850,8 @@ jobs:
       # না থাকলে সৎ-স্কিপ (note সহ), ড্রিফট হলে fail-closed। আগে এই জব শুধু URL SSOT
       # যাচাই করত — IaC আর লাইভ সার্ভিস ভিন্ন হলেও নীরবে পাস করত (ইস্যু #1045)।
       - name: Check render.yaml ↔ live Render config drift
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
         run: python scripts/ci/check_render_config_drift.py
 
   sync-public-endpoints:
