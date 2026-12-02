@@ -37,17 +37,8 @@ STATE_LABEL_PREFIX = "task:"
 TYPE_LABEL_PREFIX = "task-type:"
 
 
-class TaskState(Enum):
-    READY = "ready"
-    WAITING_FOR_AGENT = "waiting"
-    ASSIGNED = "assigned"
-    EXECUTING = "executing"
-    VERIFYING = "verifying"
-    DONE = "done"
-    FAILED = "failed"
-    BLOCKED = "blocked"
-
-
+# ready/waiting/assigned/executing/verifying/done/failed/blocked are canonical.
+from core.contracts.canonical import TaskState  # noqa: F401
 class TaskType(Enum):
     AUDIT = "audit"
     FIX = "fix"
