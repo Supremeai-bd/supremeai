@@ -20,12 +20,6 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1147
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "User explicitly requests CI efficiency/early Guardian PR at Rank 2; preserve current Rank 1 PR #1146 and all active review holds; no merge."
   - pr: 1121
     repo: supremeai
     level: 1
