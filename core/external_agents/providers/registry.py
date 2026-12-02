@@ -27,6 +27,7 @@ from external_agents.contracts.task_contract import AgentProvider
 
 __all__ = [
     "ChannelPolicy",
+    "ProviderExecutionMode",
     "ExecutionMode",
     "ProviderCapabilities",
     "ProviderRegistry",
@@ -34,12 +35,16 @@ __all__ = [
 ]
 
 
-class ExecutionMode(StrEnum):
+class ProviderExecutionMode(StrEnum):
     """How work is delivered to / driven through an external provider."""
 
     NATIVE_MCP = "native_mcp"
     GOAL_MODE = "goal_mode"
     BROWSER_CHANNEL = "browser_channel"
+
+
+# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+ExecutionMode = ProviderExecutionMode
 
 
 class ChannelPolicy(StrEnum):

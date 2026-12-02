@@ -36,7 +36,7 @@ class AgentStatus(enum.StrEnum):
     UNDER_REVIEW = "under_review"
 
 
-class MetricType(enum.StrEnum):
+class MetricName(enum.StrEnum):
     """Types of performance metrics tracked."""
 
     RESPONSE_TIME_MS = "response_time_ms"
@@ -46,6 +46,10 @@ class MetricType(enum.StrEnum):
     ERROR_RATE = "error_rate"
     THROUGHPUT_RPS = "throughput_rps"
     USER_SATISFACTION = "user_satisfaction"
+
+
+# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+MetricType = MetricName
 
 
 class SuggestionAction(enum.StrEnum):

@@ -693,12 +693,12 @@ async def evaluate_performance(
 ):
     """Evaluate agent performance and trigger alerts if thresholds are breached."""
     # বাংলা মন্তব্য: এজেন্টের কাজের গতি ও নির্ভুলতা বিশ্লেষণ করে কোনো অ্যালার্ট ট্রিগার হচ্ছে কি না তা বের করা
-    from models.meta_ai import MetricType, SuggestionAction
+    from models.meta_ai import MetricName, SuggestionAction
 
     oracle = PerformanceOracle(db)
     for key, value in payload.metrics.items():
         try:
-            mtype = MetricType(key)
+            mtype = MetricName(key)
             await oracle.record_metric(
                 agent_name=payload.agent_name,
                 metric_type=mtype,

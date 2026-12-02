@@ -40,16 +40,8 @@ class AuditSeverity(Enum):
     INFO = "INFO"
 
 
-class VulnerabilityType(Enum):
-    """Types of vulnerabilities"""
-
-    DEPENDENCY = "dependency"  # Vulnerable dependency version
-    CONFIGURATION = "configuration"  # Misconfigured setting
-    CODE_PATTERN = "code_pattern"  # Insecure code pattern
-    SECRET_LEAK = "secret_leak"  # Potential secret exposure
-    PERMISSION = "permission"  # Overly permissive settings
-
-
+# Union of the technique and source axes.
+from core.contracts.canonical import VulnerabilityType  # noqa: F401
 @dataclass
 class Vulnerability:
     """Security vulnerability finding"""

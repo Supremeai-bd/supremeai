@@ -25,12 +25,16 @@ class NodeState(StrEnum):
     TERMINATED = "terminated"
 
 
-class TaskPriority(int, Enum):
+class ClusterQueuePriority(int, Enum):
     CRITICAL = 1
     HIGH = 2
     NORMAL = 3
     LOW = 4
     BACKGROUND = 5
+
+
+# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+TaskPriority = ClusterQueuePriority
 
 
 @dataclass

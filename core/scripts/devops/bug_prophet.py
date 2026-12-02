@@ -738,7 +738,10 @@ except ImportError:
     from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
 
 
-class AnomalyDetector:
+class BugProphetDetector:
+# Renamed from `AnomalyDetector` (Issue #1102): eight modules declared that
+# name for eight different detectors. This one predicts bugs from event
+# streams, so it gets a name that says so.
     def __init__(self):
         # Tracking error frequencies per module. (timestamp, error_type)
         self.history = {}
@@ -814,7 +817,7 @@ async def run_anomaly_detector_loop():
     It predicts outages before they crash the process.
     """
     logging.info("🔮 BugProphet Anomaly Detector started.")
-    detector = AnomalyDetector()
+    detector = BugProphetDetector()
 
     # We register a listener to the error_event_bus
     def listener(event: ErrorEvent):

@@ -21,17 +21,8 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
-class DeploymentStatus(Enum):
-    """Deployment status."""
-    PENDING = "pending"
-    DEPLOYING = "deploying"
-    TESTING = "testing"
-    SWITCHING = "switching"
-    ROLLED_BACK = "rolled_back"
-    SUCCESS = "success"
-    FAILED = "failed"
-
-
+# All members are canonical.
+from core.contracts.canonical import DeploymentStatus  # noqa: F401
 @dataclass
 class DeploymentResult:
     """Result of blue-green deployment."""
