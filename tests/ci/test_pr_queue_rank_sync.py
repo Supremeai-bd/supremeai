@@ -252,7 +252,7 @@ def test_rank_check_precedes_expensive_jobs_and_reuses_merge_selector():
     preflight = jobs["resolve-execution-tier"]
     check = next(s for s in preflight["steps"] if s.get("id") == "queue-check")
     assert "--live-queue" in check["run"] and "--labels-repo" in check["run"]
-    assert "--next-pr" in check["run"]
+    assert "--check-pr" in check["run"]
     assert "eligible=false" in check["run"]
     assert "WAITING — not verified" in check["run"]
     assert check["env"]["GH_TOKEN"] == "${{ github.token }}"
