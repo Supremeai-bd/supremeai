@@ -92,7 +92,9 @@ class MetricCollector:
             self._metrics[name] = self._metrics[name][-100:]
 
 
-class AnomalyDetector:
+class GuardianAnomalyDetector:
+# Renamed from `AnomalyDetector` (Issue #1102): the performance guardian's
+# statistical detector.
     """
     Detects performance anomalies using statistical methods.
     """
@@ -137,11 +139,11 @@ class PerformanceGuardian:
     def __init__(
         self,
         collector: MetricCollector | None = None,
-        detector: AnomalyDetector | None = None,
+        detector: GuardianAnomalyDetector | None = None,
         llm_router: ModelRouter | None = None,
     ) -> None:
         self.collector = collector or MetricCollector()
-        self.detector = detector or AnomalyDetector()
+        self.detector = detector or GuardianAnomalyDetector()
         self.llm = llm_router or ModelRouter()
         self.cache = get_cache()
         self.alerts: list[PerformanceAlert] = []
@@ -160,7 +162,7 @@ class PerformanceGuardian:
 
         # Check CPU
         cpu = metrics.get("cpu_percent", 0)
-        # বাংলা মন্তব্য: NOTE — AnomalyDetector.detect() পরিসংখ্যানগতভাবে অর্থপূর্ণ ফলাফল
+        # বাংলা মন্তব্য: NOTE — GuardianAnomalyDetector.detect() পরিসংখ্যানগতভাবে অর্থপূর্ণ ফলাফল
         # দিতে ন্যূনতম ৫টা historical value দরকার (len(values) < 5 হলে সবসময়
         # (False, 0.0) রিটার্ন করে)। এখানে শুধু বর্তমান মুহূর্তের একটা মান
         # ([cpu]) পাঠানো হচ্ছে, তাই এই কলটা কখনোই anomaly detect করতে পারবে না —

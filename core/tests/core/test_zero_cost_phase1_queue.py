@@ -157,6 +157,11 @@ def test_status_lifecycle_values():
         "failed",
         "cancelled",
         "timeout",
+        # বাংলা মন্তব্য: canonical execution union-এর চারটি contract state-ও বাধ্যতামূলক।
+        "planning",
+        "executing",
+        "verifying",
+        "rolled_back",
     }
 
 
