@@ -1,0 +1,91 @@
+# Self-releasing review holds — the queue must not deadlock on a sleeping admin.
+#
+# WHY
+#   `hold:needs-fix` is the only human-set label that stops the landing
+#   pipeline: `ai-evaluate-and-approve` carries
+#   `!contains(..., 'hold:needs-fix')`, so a held PR never reaches the decision
+#   job. Nothing clears the label automatically.
+#
+#   Live instance (#1121): three review points were fixed and verified, CI went
+#   33/33 green, a second human APPROVED — and the PR still could not land
+#   because a label nobody had removed was still attached.
+#
+# THE RULE
+#   A hold is a statement about ONE REVISION, not about the PR. The reviewer
+#   wrote it themselves: "inspected head `94e2c443...`". When that revision is
+#   no longer the head AND every check on the new head is green, the hold has
+#   been answered and releases itself. Anything else leaves it in place:
+#   unchanged head, unrecoverable SHA, any pending or failing check.
+#
+#   Deliberately NOT a timer. Releasing on elapsed time would land a revision
+#   nobody fixed. Binding to the revision means the evidence that changed is
+#   exactly the evidence the reviewer asked for.
+#
+# WHAT STILL WAITS FOR A HUMAN
+#   Only `production-approval` — protected paths (provider core, auth,
+#   workflows, registry/blueprint). That gate is the protection and is not
+#   touched here. Everything else lands on evidence.
+#
+# COST: seconds, no secrets beyond GITHUB_TOKEN with pull-requests:write.
+
+name: Stale Hold Release
+
+on:
+  pull_request:
+    types: [synchronize, ready_for_review, labeled]
+  schedule:
+    # Safety net for holds whose branch stopped moving while a check was red.
+    - cron: '41 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: stale-hold-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    name: Release holds whose revision is gone
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # stdlib-only, so it cannot be blocked by a registry outage.
+      - name: Guard self-test (offline fixtures)
+        run: python scripts/ci/release_stale_holds.py --self-test
+
+      - name: Sweep held pull requests
+        env:
+          GH_TOKEN: ${{ secrets.ORG_SYNC_TOKEN || secrets.SELF_HEAL_PAT || github.token }}
+        run: |
+          set -o pipefail
+          python scripts/ci/release_stale_holds.py --repo "$GITHUB_REPOSITORY" \
+            | tee sweep.log
+
+      - name: Publish the sweep to the job summary
+        if: always()
+        run: |
+          {
+            echo "### Stale hold sweep"
+            echo ""
+            echo '```'
+            cat sweep.log 2>/dev/null || echo "(no output)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Fail-honest: a release that could not be applied is a deadlock that
+      # needs a human, so it must be visible rather than silently retried.
+      - name: Fail when a release could not be applied
+        if: failure()
+        run: |
+          echo "::error title=Stale hold sweep::A hold could not be released — see the summary above."
+          exit 1
