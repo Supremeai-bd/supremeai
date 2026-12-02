@@ -52,7 +52,7 @@ _MAX_FINDINGS = 50  # bound the report
 
 
 @dataclass(frozen=True, slots=True)
-class Finding:
+class RedTeamFinding:
     rule: str
     severity: str  # "blocker" | "warning"
     detail: str
@@ -61,7 +61,7 @@ class Finding:
 @dataclass(frozen=True, slots=True)
 class RedTeamVerdict:
     passed: bool
-    findings: tuple[Finding, ...] = field(default=())
+    findings: tuple[RedTeamFinding, ...] = field(default=())
     checked_rules: tuple[str, ...] = field(default=())
 
     def to_dict(self) -> dict[str, Any]:
@@ -91,11 +91,11 @@ class RedTeamGate:
         model: str | None = None,
         allow_retired: bool = False,
     ) -> RedTeamVerdict:
-        findings: list[Finding] = []
+        findings: list[RedTeamFinding] = []
         text = (candidate or "").strip()
         if not text:
             findings.append(
-                Finding("RT-00 empty-plan", "blocker", "Candidate plan is empty — cannot audit.")
+                RedTeamFinding("RT-00 empty-plan", "blocker", "Candidate plan is empty — cannot audit.")
             )
             return RedTeamVerdict(False, tuple(findings), self.RULES)
 
@@ -104,7 +104,7 @@ class RedTeamGate:
             m = pattern.search(text)
             if m:
                 findings.append(
-                    Finding(
+                    RedTeamFinding(
                         "RT-01 vague-quantifiers",
                         "warning",
                         f"Vague quantifier {m.group(0)!r} — replace with measurable terms.",
@@ -114,7 +114,7 @@ class RedTeamGate:
         # RT-02: no rollback contract → regression cannot be reverted (P3 violation).
         if not any(h in text.lower() for h in _ROLLBACK_HINTS):
             findings.append(
-                Finding(
+                RedTeamFinding(
                     "RT-02 missing-rollback",
                     "blocker",
                     "No rollback/revert contract found in the plan.",
@@ -127,7 +127,7 @@ class RedTeamGate:
             for retired in RETIRED_MODELS:
                 if retired in mlow or retired in text.lower():
                     findings.append(
-                        Finding(
+                        RedTeamFinding(
                             "RT-03 retired-model",
                             "blocker",
                             f"References retired model {retired!r}.",
@@ -140,7 +140,7 @@ class RedTeamGate:
             domain_words = len(re.findall(r"\b(refactor|rewrite|redesign|migrate all|entire system|whole codebase)\b", text, re.I))
             if domain_words >= 2:
                 findings.append(
-                    Finding(
+                    RedTeamFinding(
                         "RT-04 scope-creep",
                         "blocker",
                         "Plan proposes broad multi-domain rewrites without an atomic-slice claim (P7).",
@@ -153,3 +153,4 @@ class RedTeamGate:
             findings=tuple(findings[:_MAX_FINDINGS]),
             checked_rules=self.RULES,
         )
+
