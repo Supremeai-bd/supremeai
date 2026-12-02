@@ -25,6 +25,7 @@ concurrency:
 
 jobs:
   backup:
+    # hierarchy-exception: encrypted production backup requires isolated hosted PostgreSQL 17 tooling and vault credentials; never expose backup credentials to a persistent personal runner
     name: "pg_dump → AES-256 → artifact"
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
