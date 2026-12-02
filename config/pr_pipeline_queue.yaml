@@ -20,12 +20,6 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1148
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "Divergent-enum sweep #1102, Role first: gateway declared its own three-member Role while core has four, so resolving owner raised ValueError and has_permission denied the highest role everything. Now re-exports the canonical Role; gateway permission vocabulary and fail-closed behaviour unchanged; OWNER added as a superset of ADMIN. Module is unreachable per the AST graph, so nothing regresses. 10 tests."
   - pr: 1149
     repo: supremeai
     level: 2
