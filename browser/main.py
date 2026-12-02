@@ -173,4 +173,3 @@ if _scraper is not None and _agent is not None:
 
     logger.info("Scraper browser routes registered successfully")
 
-

@@ -193,4 +193,3 @@ async def get_providers():
             }
         )
     return providers
-

@@ -369,6 +369,8 @@ _NON_SOURCE_DIRS = frozenset(
         "__pycache__", "node_modules", ".git", "dist", "build", "coverage",
         "docs", "reports", "data", "knowledge", "archives", "examples",
         "infrastructure", "vscode", "api-schemas", "evals", "config",
+        # বাংলা: public-mirror/ = supremeai-public-এর হুবহু মিরর (ভিন্ন রিপোর কোড, এই গ্রাফের অংশ নয়)।
+        "public-mirror",
     }
 )
 

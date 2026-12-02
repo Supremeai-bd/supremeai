@@ -79,8 +79,9 @@ def test_every_real_implementation_calls_the_screener_and_reports_it(rel):
     src = _source(rel)
     assert "screen_page(response.text)" in src, f"{rel}: fetch path no longer screens the response"
     assert '"injection_screen"' in src, f"{rel}: screening result is computed but never surfaced to the caller"
-    assert "is_injection" in src and "matched" in src and "sources" in src, (
-        f"{rel}: injection_screen payload is missing a field the other two copies report"
+    assert "summarize_screen(screen," in src, (
+        f"{rel}: injection_screen payload must come from the shared "
+        "content_screen.summarize_screen helper so the three copies cannot drift"
     )
 
 
@@ -141,3 +142,31 @@ def test_the_two_fallback_chain_members_keep_the_same_fetch_page_contract():
         "swapped for each other by import fallback and must have byte-identical "
         "WebScraper class bodies — they just diverged again"
     )
+
+
+@pytest.mark.tier1
+def test_shared_summary_reports_every_field_and_logs_only_on_injection():
+    """The single source of the `injection_screen` payload (Issue #1665 / #1102)."""
+    from browser.runtime.content_screen import ScreenResult, summarize_screen
+
+    class _Log:
+        def __init__(self) -> None:
+            self.calls: list[tuple] = []
+
+        def warning(self, *args: object) -> None:
+            self.calls.append(args)
+
+    log = _Log()
+    clean = summarize_screen(ScreenResult(is_injection=False), "https://a.example", log)
+    assert clean == {"is_injection": False, "score": 0.0, "matched": [], "sources": []}
+    assert log.calls == []
+
+    hit = ScreenResult(is_injection=True, score=0.9, matched=["ignore_previous"], sources=["html_comment"])
+    summary = summarize_screen(hit, "https://b.example", log)
+    assert summary == {
+        "is_injection": True,
+        "score": 0.9,
+        "matched": ["ignore_previous"],
+        "sources": ["html_comment"],
+    }
+    assert len(log.calls) == 1 and log.calls[0][1] == "https://b.example"

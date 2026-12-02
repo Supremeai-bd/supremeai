@@ -201,4 +201,3 @@ class PlannerArchitectRouter:
             planner_provider=plan.provider,
             architect_provider=arch.provider if arch else None,
         )
-

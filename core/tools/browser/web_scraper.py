@@ -39,9 +39,10 @@ from core.security import is_safe_url
 # latter feeding fetched content straight into an LLM generation call — so an
 # unscreened fetch path here was not a theoretical gap.
 try:
-    from browser.runtime.content_screen import screen_page
+    from browser.runtime.content_screen import screen_page, summarize_screen
 except ImportError:  # browser package unavailable on this import surface
     screen_page = None  # type: ignore[assignment]
+    summarize_screen = None  # type: ignore[assignment]
 
 _MAX_REDIRECTS = 5
 _TIMEOUT = 15.0
@@ -107,13 +108,6 @@ class WebScraper:
                 # alt/hidden-span payloads that get_text drops or keeps
                 # invisibly). Additive only — never alters fetch success.
                 screen = screen_page(response.text) if screen_page is not None else None
-                if screen is not None and screen.is_injection:
-                    logger.warning(
-                        "Prompt-injection patterns matched on %s (matched=%s, sources=%s)",
-                        final_url,
-                        screen.matched,
-                        screen.sources,
-                    )
                 result = {
                     "success": True,
                     "url": final_url,
@@ -123,12 +117,7 @@ class WebScraper:
                     "status_code": response.status_code,
                 }
                 if screen is not None:
-                    result["injection_screen"] = {
-                        "is_injection": screen.is_injection,
-                        "score": screen.score,
-                        "matched": screen.matched,
-                        "sources": screen.sources,
-                    }
+                    result["injection_screen"] = summarize_screen(screen, final_url, logger)
                 return result
         except (httpx.RequestError, httpx.HTTPStatusError) as e:
             logger.error(f"Failed to fetch {url}: {e}")

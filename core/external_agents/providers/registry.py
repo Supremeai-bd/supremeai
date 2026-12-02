@@ -163,4 +163,3 @@ def build_default_registry() -> ExternalAgentProviderRegistry:
     return ExternalAgentProviderRegistry(
         [ProviderCapabilities(provider=p, **spec) for p, spec in _BUILTIN_MATRIX.items()]
     )
-
