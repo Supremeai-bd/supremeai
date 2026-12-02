@@ -32,3 +32,21 @@ queue:
     lane: agent
     status: open
     reason: "Live open PR, missing from queue during the stale-queue reconciliation sweep — consolidates the enum SSOT sweep & AnomalyDetector names (#1158,#1159,#1160) onto latest main after those were superseded."
+  - pr: 1211
+    repo: supremeai
+    level: 1
+    lane: agent
+    status: open
+    reason: "Live open PR, missing from queue during the stale-queue reconciliation sweep — consolidates #1161,#1163,#1165,#1196,#1198 onto latest main."
+  - pr: 1214
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "Live open PR, missing from queue during the stale-queue reconciliation sweep — consolidates #1154 & #1157 onto latest main."
+  - pr: 374
+    repo: supremeai-public
+    level: 2
+    lane: owner-merge
+    status: open
+    reason: "Live open PR in the public repo, missing from queue during the stale-queue reconciliation sweep — cross-repo membership must never be dropped (test_cross_repo_dimension_never_dropped)."
