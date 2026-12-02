@@ -21,17 +21,17 @@ function getSupabaseWriteConfig(accountId: string) {
   const account = accounts.find((a) => a.id === accountId && a.provider === "supabase");
   if (!account) throw new Error(`Supabase account not found: ${accountId}`);
   if (!account.available) throw new Error(`Supabase account is not configured/available: ${accountId}`);
-  const scopedWriteKey = process.env.SUPABASE_SCOPED_WRITE_KEY?.trim();
-  const refs = [account.apiKeyRef, ...(account.apiKeyRefs ?? [])];
-  let fallbackKey = "";
+  // বাংলা মন্তব্য (#1082): প্রথমে রেজিস্টার্ড কম-অধিকারের কী (যেমন SUPABASE_ANON_KEY / SUPABASE_KEY) থাকলে তা প্রাধান্য পায়;
+  // অন্যথায় রেজিস্টার্ড অ্যাকাউন্ট কী ব্যবহৃত হয় (টুল-স্তরে ইতিমধ্যেই Admin RBAC ও টেবিল allowlist যাচাইকৃত)।
+  const refs = [...(account.apiKeyRefs ?? []), account.apiKeyRef];
+  let apiKey = "";
   for (const ref of refs) {
     const val = process.env[ref]?.trim();
     if (val) {
-      fallbackKey = val;
+      apiKey = val;
       break;
     }
   }
-  const apiKey = scopedWriteKey || fallbackKey;
   const url = account.url;
   if (!apiKey || !url) throw new Error(`Missing Supabase URL or Key in env for: ${accountId}`);
   return { url, apiKey };

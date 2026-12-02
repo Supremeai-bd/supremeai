@@ -104,70 +104,83 @@ assert.equal(redacted[0].nested.ok, true);
 // ৫. হ্যান্ডলার ও অ্যাডাপ্টার এন্ড-টু-এন্ড যাচাই (ডিনাইড কলে কোনো নেটওয়ার্ক কল হবে না)
 const handlers = await captureTools(registerSupabaseTools);
 const originalFetch = globalThis.fetch;
-const prevUrl = process.env.SUPABASE_URL;
-const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+async function withMockSupabaseFetch(
+  mockFetch: typeof fetch,
+  run: () => Promise<void>,
+  customUrl = "https://supabase.example.invalid",
+): Promise<void> {
+  const savedUrl = process.env.SUPABASE_URL;
+  const savedKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.SUPABASE_URL = customUrl;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "k-1";
+  globalThis.fetch = mockFetch;
+  try {
+    await run();
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (savedUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = savedUrl;
+    if (savedKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = savedKey;
+  }
+}
+
 let fetchCount = 0;
 let lastRequestedUrl = "";
 
-try {
-  process.env.SUPABASE_URL = "https://supabase.example.invalid";
-  process.env.SUPABASE_SERVICE_ROLE_KEY = "k-1";
-  globalThis.fetch = async (input) => {
+await withMockSupabaseFetch(
+  async (input) => {
     fetchCount++;
     lastRequestedUrl = String(input);
     return new Response(
       JSON.stringify([{ id: "row-1", status: "active", secret_note: "top", tenant_id: "t-bd-01" }]),
       { status: 200, headers: { "content-type": "application/json" } },
     );
-  };
-
-  // কন্টেক্সট ছাড়া কল ব্লক + ০ নেটওয়ার্ক রিকোয়েস্ট
-  const noCtxRes = await handlers.get("supabase.read_table")!({
-    accountId: "supabase-primary",
-    table: "audit_logs",
-  });
-  assert.equal(noCtxRes.isError, true);
-  assert.equal(fetchCount, 0, "Denied call must not issue upstream HTTP request");
-
-  // এজেন্ট রোলে সংবেদনশীল users টেবিল ব্লক + ০ নেটওয়ার্ক রিকোয়েস্ট
-  await RequestContextStore.run(agentCtx, async () => {
-    const blockedTableRes = await handlers.get("db.inspect")!({
-      action: "read_table",
+  },
+  async () => {
+    // কন্টেক্সট ছাড়া কল ব্লক + ০ নেটওয়ার্ক রিকোয়েস্ট
+    const noCtxRes = await handlers.get("supabase.read_table")!({
       accountId: "supabase-primary",
-      table: "users",
+      table: "audit_logs",
     });
-    assert.equal(blockedTableRes.isError, true);
-    assert.equal(fetchCount, 0);
+    assert.equal(noCtxRes.isError, true);
+    assert.equal(fetchCount, 0, "Denied call must not issue upstream HTTP request");
 
-    // এজেন্ট রোলে auth_users ব্লক + ০ নেটওয়ার্ক রিকোয়েস্ট
-    const blockedAuthRes = await handlers.get("db.inspect")!({
-      action: "auth_users",
-      accountId: "supabase-primary",
+    // এজেন্ট রোলে সংবেদনশীল users টেবিল ব্লক + ০ নেটওয়ার্ক রিকোয়েস্ট
+    await RequestContextStore.run(agentCtx, async () => {
+      const blockedTableRes = await handlers.get("db.inspect")!({
+        action: "read_table",
+        accountId: "supabase-primary",
+        table: "users",
+      });
+      assert.equal(blockedTableRes.isError, true);
+      assert.equal(fetchCount, 0);
+
+      // এজেন্ট রোলে auth_users ব্লক + ০ নেটওয়ার্ক রিকোয়েস্ট
+      const blockedAuthRes = await handlers.get("db.inspect")!({
+        action: "auth_users",
+        accountId: "supabase-primary",
+      });
+      assert.equal(blockedAuthRes.isError, true);
+      assert.equal(fetchCount, 0);
     });
-    assert.equal(blockedAuthRes.isError, true);
-    assert.equal(fetchCount, 0);
-  });
 
-  // টেন্যান্ট-বাউন্ড এজেন্টের নিরাপদ রিড: tenant_id অটো-স্কোপ + কলাম রিডাকশন
-  await RequestContextStore.run(tenantAgentCtx, async () => {
-    const rows = (await readTable("supabase-primary", "audit_logs", "*", 25, "status=eq.active")) as Array<Record<string, unknown>>;
-    assert.equal(fetchCount, 1);
-    assert.match(lastRequestedUrl, /tenant_id=eq\.t-bd-01/);
-    assert.equal(rows[0].secret_note, "[REDACTED]");
+    // টেন্যান্ট-বাউন্ড এজেন্টের নিরাপদ রিড: tenant_id অটো-স্কোপ + কলাম রিডাকশন
+    await RequestContextStore.run(tenantAgentCtx, async () => {
+      const rows = (await readTable("supabase-primary", "audit_logs", "*", 25, "status=eq.active")) as Array<Record<string, unknown>>;
+      assert.equal(fetchCount, 1);
+      assert.match(lastRequestedUrl, /tenant_id=eq\.t-bd-01/);
+      assert.equal(rows[0].secret_note, "[REDACTED]");
 
-    // ক্রস-টেন্যান্ট ফিল্টার ওভাররাইড ব্লক
-    await assert.rejects(
-      () => readTable("supabase-primary", "audit_logs", "*", 10, "tenant_id=eq.other-tenant"),
-      /cross-tenant/,
-    );
-  });
-} finally {
-  globalThis.fetch = originalFetch;
-  if (prevUrl === undefined) delete process.env.SUPABASE_URL;
-  else process.env.SUPABASE_URL = prevUrl;
-  if (prevKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-  else process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey;
-}
+      // ক্রস-টেন্যান্ট ফিল্টার ওভাররাইড ব্লক
+      await assert.rejects(
+        () => readTable("supabase-primary", "audit_logs", "*", 10, "tenant_id=eq.other-tenant"),
+        /cross-tenant/,
+      );
+    });
+  },
+);
 
 console.log("✅ test_supabase_security (#1065): all RBAC, denylist, redaction & filter-injection checks passed!");
 
@@ -199,10 +212,8 @@ let writeFetchCount = 0;
 let lastWriteUrl = "";
 let lastWriteBody = "";
 
-try {
-  process.env.SUPABASE_URL = "https://supabase.example.invalid";
-  process.env.SUPABASE_SERVICE_ROLE_KEY = "k-1";
-  globalThis.fetch = async (input, init) => {
+await withMockSupabaseFetch(
+  async (input, init) => {
     writeFetchCount++;
     lastWriteUrl = String(input);
     lastWriteBody = String(init?.body ?? "");
@@ -210,88 +221,82 @@ try {
       JSON.stringify([{ id: "bp-1", title: "safe", tenant_id: "t-admin-42", secret_col: "hide" }]),
       { status: 201, headers: { "content-type": "application/json" } },
     );
-  };
-
-  // কন্টেক্সট অনুপস্থিত ও এজেন্ট রোলে রাইট ব্লক — ০ আপস্ট্রিম রিকোয়েস্ট
-  const noCtxInsert = await knowledgeHandlers.get("supabase.insert")!({
-    accountId: "supabase-primary",
-    table: "best_practices",
-    data: { title: "x" },
-  });
-  assert.equal(noCtxInsert.isError, true);
-  assert.equal(writeFetchCount, 0);
-
-  await assert.rejects(() => insertRow("supabase-primary", "best_practices", { title: "x" }), /Forbidden/);
-  assert.equal(writeFetchCount, 0);
-
-  await RequestContextStore.run(agentCtx, async () => {
-    const agentInsert = await knowledgeHandlers.get("supabase.insert")!({
+  },
+  async () => {
+    // কন্টেক্সট অনুপস্থিত ও এজেন্ট রোলে রাইট ব্লক — ০ আপস্ট্রিম রিকোয়েস্ট
+    const noCtxInsert = await knowledgeHandlers.get("supabase.insert")!({
       accountId: "supabase-primary",
       table: "best_practices",
       data: { title: "x" },
     });
-    assert.equal(agentInsert.isError, true);
-    const agentUpdate = await knowledgeHandlers.get("supabase.update")!({
-      accountId: "supabase-primary",
-      table: "best_practices",
-      data: { title: "y" },
-      filter: "id=eq.1",
+    assert.equal(noCtxInsert.isError, true);
+    assert.equal(writeFetchCount, 0);
+
+    await assert.rejects(() => insertRow("supabase-primary", "best_practices", { title: "x" }), /Forbidden/);
+    assert.equal(writeFetchCount, 0);
+
+    await RequestContextStore.run(agentCtx, async () => {
+      const agentInsert = await knowledgeHandlers.get("supabase.insert")!({
+        accountId: "supabase-primary",
+        table: "best_practices",
+        data: { title: "x" },
+      });
+      assert.equal(agentInsert.isError, true);
+      const agentUpdate = await knowledgeHandlers.get("supabase.update")!({
+        accountId: "supabase-primary",
+        table: "best_practices",
+        data: { title: "y" },
+        filter: "id=eq.1",
+      });
+      assert.equal(agentUpdate.isError, true);
+      assert.equal(writeFetchCount, 0, "Agent-role writes must be blocked before upstream call");
     });
-    assert.equal(agentUpdate.isError, true);
-    assert.equal(writeFetchCount, 0, "Agent-role writes must be blocked before upstream call");
-  });
 
-  // অ্যাডমিন রোলেও allowlist-বহির্ভূত টেবিল (users/api_keys) এবং সংবেদনশীল কলাম ব্লক — ০ রিকোয়েস্ট
-  await RequestContextStore.run(globalAdminCtx, async () => {
-    await assert.rejects(() => insertRow("supabase-primary", "users", { email: "a@b.co" }), /allowlist/);
-    await assert.rejects(() => insertRow("supabase-primary", "best_practices", { api_key: "x" }), /credential fields/);
-    await assert.rejects(() => updateRows("supabase-primary", "best_practices", { title: "y" }, ""), /non-empty/);
-    assert.equal(writeFetchCount, 0);
-  });
+    // অ্যাডমিন রোলেও allowlist-বহির্ভূত টেবিল (users/api_keys) এবং সংবেদনশীল কলাম ব্লক — ০ রিকোয়েস্ট
+    await RequestContextStore.run(globalAdminCtx, async () => {
+      await assert.rejects(() => insertRow("supabase-primary", "users", { email: "a@b.co" }), /allowlist/);
+      await assert.rejects(() => insertRow("supabase-primary", "best_practices", { api_key: "x" }), /credential fields/);
+      await assert.rejects(() => updateRows("supabase-primary", "best_practices", { title: "y" }, ""), /non-empty/);
+      assert.equal(writeFetchCount, 0);
+    });
 
-  // টেন্যান্ট-বাউন্ড অ্যাডমিন: ক্রস-টেন্যান্ট মিউটেশন ব্লক, বৈধ রাইটে নিজস্ব tenant_id বাধ্যতামূলক
-  await RequestContextStore.run(tenantAdminCtx, async () => {
-    await assert.rejects(
-      () => insertRow("supabase-primary", "best_practices", { title: "x", tenant_id: "other-tenant" }),
-      /cross-tenant/,
-    );
-    assert.equal(writeFetchCount, 0);
+    // টেন্যান্ট-বাউন্ড অ্যাডমিন: ক্রস-টেন্যান্ট মিউটেশন ব্লক, বৈধ রাইটে নিজস্ব tenant_id বাধ্যতামূলক
+    await RequestContextStore.run(tenantAdminCtx, async () => {
+      await assert.rejects(
+        () => insertRow("supabase-primary", "best_practices", { title: "x", tenant_id: "other-tenant" }),
+        /cross-tenant/,
+      );
+      assert.equal(writeFetchCount, 0);
 
-    const ins = (await insertRow("supabase-primary", "best_practices", { title: "clean" })) as {
-      inserted: number;
-      row: Record<string, unknown>;
-    };
-    assert.equal(writeFetchCount, 1);
-    assert.equal(JSON.parse(lastWriteBody).tenant_id, "t-admin-42");
-    assert.equal(ins.row.secret_col, "[REDACTED]");
+      const ins = (await insertRow("supabase-primary", "best_practices", { title: "clean" })) as {
+        inserted: number;
+        row: Record<string, unknown>;
+      };
+      assert.equal(writeFetchCount, 1);
+      assert.equal(JSON.parse(lastWriteBody).tenant_id, "t-admin-42");
+      assert.equal(ins.row.secret_col, "[REDACTED]");
 
-    await updateRows("supabase-primary", "best_practices", { title: "updated" }, "id=eq.bp-1");
-    assert.equal(writeFetchCount, 2);
-    assert.match(lastWriteUrl, /id=eq\.bp-1&tenant_id=eq\.t-admin-42/);
-  });
-} finally {
-  globalThis.fetch = originalFetch;
-  if (prevUrl === undefined) delete process.env.SUPABASE_URL;
-  else process.env.SUPABASE_URL = prevUrl;
-  if (prevKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-  else process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey;
-}
+      await updateRows("supabase-primary", "best_practices", { title: "updated" }, "id=eq.bp-1");
+      assert.equal(writeFetchCount, 2);
+      assert.match(lastWriteUrl, /id=eq\.bp-1&tenant_id=eq\.t-admin-42/);
+    });
+  },
+);
 
 console.log("✅ test_supabase_security (#1082): all generic write RBAC, allowlist & tenant-isolation checks passed!");
 
 // ── ৭. #1031: PostgREST PGRST126 (Root endpoint metadata disabled) হলে কোর টেবিল প্রোব ফলব্যাক যাচাই ──
-try {
-  process.env.SUPABASE_URL = "https://xtvkltzmberxekoamala.supabase.invalid";
-  process.env.SUPABASE_SERVICE_ROLE_KEY = "k-1";
-  const presentTables = new Set([
-    "_health_check",
-    "audit_logs",
-    "agent_sessions",
-    "task_records",
-    "system_incidents",
-    "memories",
-  ]);
-  globalThis.fetch = async (input, init) => {
+const presentTables = new Set([
+  "_health_check",
+  "audit_logs",
+  "agent_sessions",
+  "task_records",
+  "system_incidents",
+  "memories",
+]);
+
+await withMockSupabaseFetch(
+  async (input) => {
     const urlStr = String(input);
     if (urlStr.endsWith("/rest/v1/")) {
       return new Response(
@@ -311,25 +316,21 @@ try {
       status: presentTables.has(tbl) ? 200 : 404,
       headers: { "content-type": "application/json" },
     });
-  };
+  },
+  async () => {
+    const parityCheck = await probeSchemaParity("api", getDatabaseSchema);
+    assert.equal(parityCheck.status, "pass", "PGRST126 must fall back to core table probes and PASS when core domains exist");
+    assert.equal(parityCheck.details?.probeSource, "postgrest_table_probe");
+    assert.equal(parityCheck.details?.rootMetadataDisabled, true);
 
-  const parityCheck = await probeSchemaParity("api", getDatabaseSchema);
-  assert.equal(parityCheck.status, "pass", "PGRST126 must fall back to core table probes and PASS when core domains exist");
-  assert.equal(parityCheck.details?.probeSource, "postgrest_table_probe");
-  assert.equal(parityCheck.details?.rootMetadataDisabled, true);
-
-  // কোনো কোর ডোমেইন আসলেই অনুপস্থিত থাকলে সৎভাবে fail করতে হবে
-  presentTables.delete("audit_logs");
-  const missingCoreParity = await probeSchemaParity("api", getDatabaseSchema);
-  assert.equal(missingCoreParity.status, "fail");
-  assert.deepEqual(missingCoreParity.details?.missingCoreTables, ["audit_logs"]);
-} finally {
-  globalThis.fetch = originalFetch;
-  if (prevUrl === undefined) delete process.env.SUPABASE_URL;
-  else process.env.SUPABASE_URL = prevUrl;
-  if (prevKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-  else process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey;
-}
+    // কোনো কোর ডোমেইন আসলেই অনুপস্থিত থাকলে সৎভাবে fail করতে হবে
+    presentTables.delete("audit_logs");
+    const missingCoreParity = await probeSchemaParity("api", getDatabaseSchema);
+    assert.equal(missingCoreParity.status, "fail");
+    assert.deepEqual(missingCoreParity.details?.missingCoreTables, ["audit_logs"]);
+  },
+  "https://xtvkltzmberxekoamala.supabase.invalid",
+);
 
 console.log("✅ test_supabase_security (#1031): PGRST126 schema-parity fallback verified!");
 
