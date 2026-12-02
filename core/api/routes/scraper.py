@@ -133,4 +133,3 @@ async def recipe(request: RecipeRequest, _: dict = Depends(get_current_admin)):
     async with _SemaphoreSlot():
         result = await _agent.execute_recipe(steps=request.steps, initial_url=request.initial_url)
     return result
-

@@ -36,12 +36,13 @@ except ImportError:  # embedded in main backend
 # monorepo layout; when present, every fetched page carries an
 # `injection_screen` summary alongside its content.
 try:
-    from browser.runtime.content_screen import screen_page  # monorepo layout
+    from browser.runtime.content_screen import screen_page, summarize_screen  # monorepo layout
 except ImportError:  # standalone scraper microservice: browser package off-path
     try:
-        from runtime.content_screen import screen_page  # type: ignore[no-redef]
+        from runtime.content_screen import screen_page, summarize_screen  # type: ignore[no-redef]
     except ImportError:  # screening unavailable — fetch path continues unscreened
         screen_page = None  # type: ignore[assignment]
+        summarize_screen = None  # type: ignore[assignment]
 
 # 🔧 DYNAMIC CONFIG: User-Agent from env, with safe default
 _DEFAULT_USER_AGENT = os.getenv(
@@ -117,14 +118,7 @@ class WebScraper:
             # hidden-span payloads that get_text drops or keeps invisibly).
             # Additive only — screening never alters fetch success semantics.
             screen = screen_page(response.text) if screen_page is not None else None
-            if screen is not None and screen.is_injection:
-                logger.warning(
-                    "Prompt-injection patterns matched on %s (matched=%s, sources=%s)",
-                    url,
-                    screen.matched,
-                    screen.sources,
-                )
-            payload: dict[str, Any] = {
+            result = {
                 "success": True,
                 "url": url,
                 "title": title,
@@ -133,10 +127,8 @@ class WebScraper:
                 "status_code": response.status_code,
             }
             if screen is not None:
-                payload["injection_screen"] = {
-                    k: getattr(screen, k) for k in ("is_injection", "score", "matched", "sources")
-                }
-            return payload
+                result["injection_screen"] = summarize_screen(screen, url, logger)
+            return result
         except (httpx.RequestError, httpx.HTTPStatusError) as e:
             logger.error(f"Failed to fetch {url}: {e}")
             return {"success": False, "error": str(e), "url": url}

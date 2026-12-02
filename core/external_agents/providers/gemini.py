@@ -98,4 +98,3 @@ class GeminiProvider:
             reviewed_planner_provider=plan.provider,
             provider=self.name,
         )
-
