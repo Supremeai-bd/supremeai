@@ -13,7 +13,7 @@ from collections.abc import Awaitable, Callable
 
 from external_agents.contracts.architecture_artifact import ArchitectureArtifact, EdgeCaseFinding
 from external_agents.contracts.planner_artifact import PlannerArtifact
-from external_agents.contracts.task_contract import TaskContract
+from external_agents.contracts.task_contract import ExternalAgentWorkOrder
 
 __all__ = ["GeminiProvider"]
 
@@ -52,7 +52,7 @@ class GeminiProvider:
 
     async def review(
         self,
-        task: TaskContract,
+        task: ExternalAgentWorkOrder,
         plan: PlannerArtifact,
     ) -> ArchitectureArtifact:
         """Review the planner output — architecture verdict + edge cases."""
@@ -98,3 +98,4 @@ class GeminiProvider:
             reviewed_planner_provider=plan.provider,
             provider=self.name,
         )
+
