@@ -32,6 +32,10 @@ BASELINE_PATH = Path(__file__).resolve().parent / "test_parity_baseline.json"
 # Scripts that are reference-only / not unit-testable by design (fail-closed
 # allowlist; each entry must carry a reason).
 ALLOWLIST: dict[str, str] = {
+    # বাংলা: এই তিনটির টেস্ট tests/ci/-এ (guard শুধু tests/ খোঁজে) — reason-সহ allowlist।
+    "scripts/ci/pr_queue_consolidation.py": "covered by tests/ci/test_pr_queue_consolidation.py",
+    "scripts/ci/release_stale_holds.py": "covered by tests/ci/test_release_stale_holds.py",
+    "scripts/ci/sync_pr_queue_labels.py": "covered by tests/ci/test_pr_queue_rank_sync.py + test_pr_queue_consolidation.py",
     "scripts/agents/continuous_agent_loop.py": "covered by test_constitution_freshness, test_s09, test_s12, test_agent_cadence",
     "scripts/agents/role_trigger_matrix.py": "covered by test_s09_role_trigger_matrix",
     "scripts/agents/check_loop_contract_parity.py": "parity checker, exercised by CI",

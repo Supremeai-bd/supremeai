@@ -173,4 +173,3 @@ def test_ac7_health_snapshot_shape() -> None:
     snap = reg.health_snapshot()
     assert snap["groq"] == ProviderHealth.AVAILABLE.value
     assert snap["openai"] == ProviderHealth.UNAVAILABLE.value
-

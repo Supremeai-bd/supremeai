@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 
 __all__ = [
     "AgentProvider",
+    "AgentTaskState",
     "ExternalAgentWorkOrder",
     "TaskState",
     "new_task_id",
@@ -42,7 +43,7 @@ class AgentProvider(StrEnum):
     BOLT = "bolt"
 
 
-class TaskState(StrEnum):
+class AgentTaskState(StrEnum):
     """Durable lifecycle states (#1572) — extended by #1573+ stages."""
 
     QUEUED = "QUEUED"
@@ -54,6 +55,10 @@ class TaskState(StrEnum):
     FAILED = "FAILED"
     CANCELLED = "CANCELLED"
     WAITING_FOR_CHANNEL = "WAITING_FOR_CHANNEL"
+
+
+# বাংলা: পুরোনো TaskState নামটি এখন identity alias — একই class, logic fork নয় (#1102)।
+TaskState = AgentTaskState
 
 
 class ExternalAgentWorkOrder(BaseModel):

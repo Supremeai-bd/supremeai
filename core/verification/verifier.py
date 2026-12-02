@@ -188,4 +188,3 @@ def get_verifier() -> VerifierEngine:
     if _verifier_instance is None:
         _verifier_instance = VerifierEngine()
     return _verifier_instance
-
