@@ -3,7 +3,9 @@ from enum import StrEnum
 from typing import Any, Protocol
 
 
-class ExecutionMode(StrEnum):
+class ModelLocality(StrEnum):
+# Renamed from `ExecutionMode` (Issue #1102): cloud/local/auto is MODEL
+# LOCALITY — where the model runs, not how a task executes.
     CLOUD = "cloud"
     LOCAL = "local"
     AUTO = "auto"
