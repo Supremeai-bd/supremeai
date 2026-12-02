@@ -20,12 +20,6 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 301
-    repo: supremeai-public
-    level: 2
-    lane: owner-merge
-    status: open
-    reason: "backend-origin SSOT (Tier-2 #9) — admin-মার্জ-লেন; cross-repo স্থায়ী-সদস্য"
   - pr: 302
     repo: supremeai-public
     level: 2
