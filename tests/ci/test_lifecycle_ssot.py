@@ -1,27 +1,9 @@
-"""Lifecycle enum SSOT — TaskStatus, TaskState, DeploymentStatus (Issue #1102).
-
-Three lifecycle vocabularies, eleven declarations, and in every case the same
-two failure shapes:
-
-  A DUPLICATE  — two modules agreeing on the concept but not on the members.
-                 task_contract and zero_cost_patch both describe task execution
-                 and did not share a single enum.
-
-  A COLLISION  — two modules sharing a name for different machines.
-                 `TaskState` meant a 5-state contract in one file and a
-                 14-state engine in another; `TaskStatus` meant execution
-                 progress in one and an APPROVAL workflow in another.
-
-Duplicates are merged onto one union. Collisions are renamed, because
-flattening a 14-state engine into a 5-state vocabulary would lose states.
-
-Both halves are pinned below, plus the fail-closed predicates the callers were
-each open-coding.
-"""
+"""বাংলা মন্তব্য: #1102-এর নাম, enum ও lifecycle contract regression tests."""
 
 import ast
 import sys
 from pathlib import Path
+
 import pytest
 
 _REPO = str(Path(__file__).resolve().parents[2])
@@ -29,7 +11,7 @@ if _REPO not in sys.path:
     sys.path.insert(0, _REPO)
 ROOT = Path(_REPO)
 
-from core.contracts.canonical import (  # noqa: E402
+from core.contracts.canonical import (
     DeploymentStatus,
     TaskState,
     TaskStatus,
@@ -193,3 +175,70 @@ def test_the_swarm_machine_kept_its_auto_values():
     assert _declares(rel, "SwarmTaskStatus")
     assert not _declares(rel, "TaskStatus")
     assert "auto()" in _src(rel)
+
+
+@pytest.mark.tier1
+@pytest.mark.parametrize("module,old,new", [
+    ("core.adaptive_engine.task_engine", "TaskState", "TaskEngineState"),
+    ("core.adaptive_engine.approval_workflow", "ProposalState", "ApprovalProposalState"),
+    ("core.evolution.change_proposal", "ProposalState", "ChangeProposalState"),
+    ("core.external_agents.contracts.task_contract", "TaskState", "AgentTaskState"),
+    ("core.models.pending_tasks", "TaskStatus", "ApprovalTaskStatus"),
+    ("core.models.pending_tasks", "TaskType", "QueuedTaskType"),
+    ("core.models.meta_ai", "MetricType", "MetricName"),
+    ("core.models.execution_policy", "PolicyScope", "PolicyApplicability"),
+    ("core.scaling.distributed_manager", "TaskPriority", "ClusterQueuePriority"),
+    ("core.task_queue.task_queue_enhanced", "TaskPriority", "EnhancedQueuePriority"),
+    ("core.zero_cost_architecture.zero_cost_patch_phase1_4", "TaskPriority", "PatchQueuePriority"),
+    ("core.execution_policy", "ExecutionMode", "RoutingExecutionMode"),
+    ("core.external_agents.providers.registry", "ExecutionMode", "ProviderExecutionMode"),
+    ("core.llm.interfaces", "ExecutionMode", "InferenceExecutionMode"),
+])
+def test_existing_imports_are_identity_aliases_not_duplicate_classes(module, old, new):
+    # বাংলা মন্তব্য: পুরোনো API ও নতুন স্পষ্ট নাম একই class; logic fork নয়।
+    import importlib
+
+    source = importlib.import_module(module)
+    assert getattr(source, old) is getattr(source, new)
+    assert getattr(source, new).__name__ == new
+
+
+@pytest.mark.tier1
+def test_analytics_legacy_bridge_uses_the_data_trend_detector():
+    # বাংলা মন্তব্য: router-এর পুরোনো tool path-ও সঠিক detector identity পায়।
+    from agents.data_trend_anomaly_agent import DataTrendAnomalyDetector
+
+    from core.tools.analytics.insight_mage import AnomalyDetector
+
+    assert AnomalyDetector is DataTrendAnomalyDetector
+
+
+@pytest.mark.tier1
+def test_contract_renames_do_not_silently_disable_existing_routers():
+    # বাংলা মন্তব্য: create_app সফল হলেও rename-এ optional router হারানো regression।
+    import json
+    import os
+    import subprocess
+
+    code = (
+        "import json; from core.app_builder import create_app; "
+        "app = create_app(); print('RENAME_ROUTER_FAILURES=' + "
+        "json.dumps(app.state.router_registration['failures']))"
+    )
+    env = {**os.environ, "CI": "true", "TESTING": "true", "RATE_LIMIT_ENABLED": "false"}
+    env.pop("PYTHONPATH", None)
+    result = subprocess.run(
+        [sys.executable, "-c", code], cwd=ROOT, env=env,
+        capture_output=True, text=True, timeout=90, check=False,
+    )
+    # বাংলা মন্তব্য: configuration log echo নয়, শুধু structured failure verdict।
+    assert result.returncode == 0
+    marker = "RENAME_ROUTER_FAILURES="
+    failures = json.loads(next(line.removeprefix(marker)
+                              for line in result.stdout.splitlines() if line.startswith(marker)))
+    affected = {
+        "api.routes.analytics", "api.routes.agent_action", "api.routes.external_agents_admin",
+        "api.routes.ecosystem", "api.routes.ecosystem_admin", "api.routes.approval_manager",
+        "api.routes.agent_tasks",
+    }
+    assert not affected.intersection(failure["module"] for failure in failures)
