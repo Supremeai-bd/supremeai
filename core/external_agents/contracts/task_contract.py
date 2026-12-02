@@ -1,7 +1,7 @@
 """
 backend/external_agents/contracts/task_contract.py
 ==================================================
-ISSUE-1572 (Part 3): the canonical ``TaskContract`` — the unit of work a
+ISSUE-1572 (Part 3): the canonical ``ExternalAgentWorkOrder`` — the unit of work a
 human/operator delegates to external coding agents (ZCode, ChatGPT, Gemini,
 Lovable, Bolt), plus the provider and task-state vocabularies shared by the
 whole external-agents pipeline.
@@ -18,8 +18,7 @@ from pydantic import BaseModel, Field
 
 __all__ = [
     "AgentProvider",
-    "TaskContract",
-    "AgentTaskState",
+    "ExternalAgentWorkOrder",
     "TaskState",
     "new_task_id",
 ]
@@ -43,9 +42,7 @@ class AgentProvider(StrEnum):
     BOLT = "bolt"
 
 
-class AgentTaskState(StrEnum):
-# Renamed from `TaskState` (Issue #1102): a 9-state agent-contract machine,
-# UPPERCASE on the wire.
+class TaskState(StrEnum):
     """Durable lifecycle states (#1572) — extended by #1573+ stages."""
 
     QUEUED = "QUEUED"
@@ -59,11 +56,7 @@ class AgentTaskState(StrEnum):
     WAITING_FOR_CHANNEL = "WAITING_FOR_CHANNEL"
 
 
-# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
-TaskState = AgentTaskState
-
-
-class TaskContract(BaseModel):
+class ExternalAgentWorkOrder(BaseModel):
     """The binding work order handed to an external agent."""
 
     task_id: str = Field(default_factory=new_task_id)
@@ -82,6 +75,7 @@ class TaskContract(BaseModel):
     created_at: datetime = Field(default_factory=_utcnow)
     metadata: dict[str, Any] = Field(default_factory=dict)
 
-    def with_constraints(self, **extra: Any) -> TaskContract:
+    def with_constraints(self, **extra: Any) -> ExternalAgentWorkOrder:
         merged = {**self.constraints, **extra}
         return self.model_copy(update={"constraints": merged})
+

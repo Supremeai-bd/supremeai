@@ -28,7 +28,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from external_agents.contracts.task_contract import TaskContract
+from external_agents.contracts.task_contract import ExternalAgentWorkOrder
 from external_agents.providers.registry import (
     ChannelPolicy,
     ExecutionMode,
@@ -43,7 +43,7 @@ __all__ = [
     "browser_channel_allowed_by_config",
 ]
 
-ComplianceCheck = Callable[[TaskContract, ExecutionMode], tuple[bool, str]]
+ComplianceCheck = Callable[[ExternalAgentWorkOrder, ExecutionMode], tuple[bool, str]]
 
 
 # This module spelled the verdicts ALLOWED / POLICY_BLOCKED / HITL_REQUIRED.
@@ -105,7 +105,7 @@ class PolicyEngine:
         self,
         provider: str,
         mode: ExecutionMode,
-        task: TaskContract | None = None,
+        task: ExternalAgentWorkOrder | None = None,
     ) -> PolicyVerdict:
         provider_name = provider.value if hasattr(provider, "value") else str(provider)
 
@@ -166,7 +166,7 @@ class PolicyEngine:
                     ok, note = (
                         check(task, mode)
                         if task is not None
-                        else check(TaskContract(goal="policy probe"), mode)
+                        else check(ExternalAgentWorkOrder(goal="policy probe"), mode)
                     )
                     if not ok:
                         failed.append(note)
@@ -198,7 +198,7 @@ class PolicyEngine:
             reason="all policy gates passed",
         )
 
-    def evaluate_preferred(self, task: TaskContract) -> dict[str, PolicyVerdict]:
+    def evaluate_preferred(self, task: ExternalAgentWorkOrder) -> dict[str, PolicyVerdict]:
         """Convenience: evaluate each task-allowed provider on its preferred mode."""
         return {
             p.value: self.evaluate(p.value, self.registry.preferred_mode(p), task)

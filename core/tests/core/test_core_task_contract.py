@@ -8,7 +8,7 @@ from core.task_contract import (
     InvalidTaskStateTransition,
     RiskLevel,
     TaskBudget,
-    TaskContract,
+    OrchestrationTaskContract,
     TaskStateMachine,
     TaskStatus,
     VerificationPolicy,
@@ -51,7 +51,7 @@ def test_state_machine_invalid_transition_raises():
 
 
 def test_contract_defaults_and_task_id():
-    c = TaskContract(goal="do something")
+    c = OrchestrationTaskContract(goal="do something")
     assert c.goal == "do something"
     assert c.status == TaskStatus.PENDING
     assert c.task_id.startswith("task_")
@@ -60,7 +60,7 @@ def test_contract_defaults_and_task_id():
 
 
 def test_contract_transition_to_records_history():
-    c = TaskContract(goal="g")
+    c = OrchestrationTaskContract(goal="g")
     c.transition_to(TaskStatus.PLANNING, note="start planning")
     assert c.status == TaskStatus.PLANNING
     assert len(c.execution_history) == 1
@@ -69,7 +69,7 @@ def test_contract_transition_to_records_history():
 
 
 def test_contract_complete_flow():
-    c = TaskContract(goal="g")
+    c = OrchestrationTaskContract(goal="g")
     c.transition_to(TaskStatus.EXECUTING)
     c.transition_to(TaskStatus.VERIFYING)
     c.complete(result={"ok": True}, confidence=0.9)
@@ -80,7 +80,7 @@ def test_contract_complete_flow():
 
 
 def test_contract_complete_from_non_verifying_inserts_verifying():
-    c = TaskContract(goal="g")
+    c = OrchestrationTaskContract(goal="g")
     c.transition_to(TaskStatus.EXECUTING)
     c.complete(result="done")
     stages = [h["stage"] for h in c.execution_history]
@@ -89,7 +89,7 @@ def test_contract_complete_from_non_verifying_inserts_verifying():
 
 
 def test_contract_fail_flow():
-    c = TaskContract(goal="g")
+    c = OrchestrationTaskContract(goal="g")
     c.transition_to(TaskStatus.EXECUTING)
     c.fail("boom")
     assert c.status == TaskStatus.FAILED
@@ -98,7 +98,7 @@ def test_contract_fail_flow():
 
 
 def test_contract_illegal_transition_raises():
-    c = TaskContract(goal="g")
+    c = OrchestrationTaskContract(goal="g")
     c.transition_to(TaskStatus.EXECUTING)
     c.transition_to(TaskStatus.VERIFYING)
     c.transition_to(TaskStatus.COMPLETED)
@@ -107,7 +107,7 @@ def test_contract_illegal_transition_raises():
 
 
 def test_contract_to_dict_shape():
-    c = TaskContract(goal="g", risk_level=RiskLevel.HIGH)
+    c = OrchestrationTaskContract(goal="g", risk_level=RiskLevel.HIGH)
     d = c.to_dict()
     assert d["goal"] == "g"
     assert d["status"] == "pending"
@@ -115,3 +115,4 @@ def test_contract_to_dict_shape():
     assert d["budget"]["max_tokens"] == 16000
     assert d["created_at"]
     assert "completed_at" in d
+

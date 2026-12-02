@@ -10,7 +10,7 @@ from enum import StrEnum
 from typing import Any
 
 from core.monitoring.logging_config import logger
-from core.task_contract import RiskLevel, TaskContract, VerificationPolicy
+from core.task_contract import RiskLevel, OrchestrationTaskContract, VerificationPolicy
 
 
 class StepStatus(StrEnum):
@@ -54,7 +54,7 @@ class PlanStep:
 
 @dataclass
 class Plan:
-    """Hierarchical execution blueprint decomposed from a TaskContract."""
+    """Hierarchical execution blueprint decomposed from a OrchestrationTaskContract."""
 
     task_id: str
     plan_id: str = field(default_factory=lambda: f"plan_{uuid.uuid4().hex[:10]}")
@@ -80,7 +80,7 @@ class CanonicalPlanner:
     def __init__(self) -> None:
         pass
 
-    async def create_plan(self, task: TaskContract) -> Plan:
+    async def create_plan(self, task: OrchestrationTaskContract) -> Plan:
         """Analyze task and produce a structured, multi-step Plan."""
         logger.info(f"🧠 [Planner] Generating plan for Task [{task.task_id}]: {task.goal[:60]}")
 
@@ -134,3 +134,4 @@ def get_planner() -> CanonicalPlanner:
     if _planner_instance is None:
         _planner_instance = CanonicalPlanner()
     return _planner_instance
+

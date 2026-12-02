@@ -17,7 +17,7 @@ from typing import Any
 from core.monitoring.logging_config import logger
 
 from browser.session_manager import BrowserSessionManager
-from external_agents.contracts.task_contract import TaskContract
+from external_agents.contracts.task_contract import ExternalAgentWorkOrder
 from external_agents.control.policy_engine import PolicyDecision, PolicyEngine
 from external_agents.providers.registry import ExecutionMode, ExternalAgentProviderRegistry
 
@@ -42,7 +42,7 @@ class BrowserChannel:
 
     async def dispatch(
         self,
-        task: TaskContract,
+        task: ExternalAgentWorkOrder,
         instructions: str,
         provider: str = "chatgpt",
         session_id: str | None = None,

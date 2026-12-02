@@ -1,8 +1,8 @@
 # backend/tests/services/test_task_and_evolution_governance.py
-"""Tests for TaskContract and ChangeProposal Governance (Audit P0 implementations)."""
+"""Tests for OrchestrationTaskContract and ChangeProposal Governance (Audit P0 implementations)."""
 
 import pytest
-from core.task_contract import RiskLevel, TaskContract, TaskStatus, VerificationPolicy
+from core.task_contract import RiskLevel, OrchestrationTaskContract, TaskStatus, VerificationPolicy
 
 from evolution.change_proposal import (
     ChangeType,
@@ -12,7 +12,7 @@ from evolution.change_proposal import (
 
 
 def test_task_contract_lifecycle():
-    task = TaskContract(
+    task = OrchestrationTaskContract(
         goal="Refactor authentication handler",
         risk_level=RiskLevel.MEDIUM,
         verification_policy=VerificationPolicy.STRICT,
@@ -140,3 +140,4 @@ async def test_change_proposal_rejection_on_regression():
     assert promoted is False
     assert proposal.state == ProposalState.REJECTED
     assert "Fitness regression" in proposal.rejection_reason
+

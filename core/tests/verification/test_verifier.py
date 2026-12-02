@@ -2,7 +2,7 @@
 """Tests for Deterministic Verifier Engine."""
 
 import pytest
-from core.task_contract import TaskContract, VerificationPolicy
+from core.task_contract import OrchestrationTaskContract, VerificationPolicy
 
 from verification.verifier import get_verifier
 
@@ -11,7 +11,7 @@ from verification.verifier import get_verifier
 async def test_verifier_valid_python_ast():
     verifier = get_verifier()
 
-    task = TaskContract(
+    task = OrchestrationTaskContract(
         goal="Write greeting function",
         required_capabilities=["python"],
         verification_policy=VerificationPolicy.STRICT,
@@ -31,7 +31,7 @@ async def test_verifier_valid_python_ast():
 async def test_verifier_empty_output_rejection():
     verifier = get_verifier()
 
-    task = TaskContract(
+    task = OrchestrationTaskContract(
         goal="Produce data",
         verification_policy=VerificationPolicy.STANDARD,
     )
@@ -40,3 +40,4 @@ async def test_verifier_empty_output_rejection():
     assert report.verified is False
     assert any("empty" in f.lower() for f in report.criteria_failed)
     assert report.score == 0.0
+
