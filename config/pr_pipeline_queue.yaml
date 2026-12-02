@@ -20,12 +20,6 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1264
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
   - pr: 1265
     repo: supremeai
     level: 2
@@ -38,3 +32,15 @@ queue:
     lane: agent
     status: open
     reason: "P0 fix (#1250): system_parity_audit compared deployed SHA against raw HEAD, ignoring that the deploy planner (plan_render_deploys.py) is deliberately path-filtered (autoDeploy:false, watch_paths). Verified live: rbac.py at the flagged 'stale' commit already contains my own earlier fix - the service wasn't frozen on old code, just not literally at HEAD. New check reuses the SAME watch_paths config the deployer uses (service_manifest.ts) via the GitHub compare API, fails closed on API failure/truncated diffs. Glob matcher verified byte-for-byte against Python fnmatch.fnmatchcase to guarantee the deployer and auditor can never disagree. 7 tests."
+  - pr: 1268
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1264
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "Fixes #1262/#1045: render.yaml claimed healthCheckPath=/healthz while the live service runs /readyz (both return 200, confirmed - not an outage, an IaC-truth gap). Aligns IaC to live truth with an explanatory comment, adds a field-level drift gate (scripts/ci/check_render_config_drift.py) comparing healthCheckPath/dockerfilePath/plan/region/branch/autoDeploy against the live Render API, honest-skip without RENDER_API_KEY, fail-closed on malformed IaC, ignores undeclared live-only fields (e.g. ipAllowList) by design. Reviewed the diff: the large unified-pipeline.yml line count is a line-ending/content-sync diff-tool artifact (0.998 similarity via SequenceMatcher, confirmed) - actual change is one new CI step. Ran the script's self-test locally: 4/4 passed; also ran it against the real render.yaml (3 services declared, honest skip without a token, as designed)."
