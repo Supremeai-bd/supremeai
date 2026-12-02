@@ -50,12 +50,6 @@ queue:
     lane: agent
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1271
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
   - pr: 1273
     repo: supremeai
     level: 2
@@ -68,3 +62,9 @@ queue:
     lane: agent
     status: open
     reason: "Fixes #1256 (filed from #1182 follow-up): plan_store.ts had the identical ephemeral-local-file bug as the pre-fix learning store. Migrated to a new Supabase table tower_execution_plans (RLS enabled, zero policies, verified live) via the same getSupabaseConfig/supabaseHeaders helpers; awaited the two caller call sites in planning.tools.ts/master_diagnose.tools.ts (both already inside async functions). Verified in an isolated sandbox against the real plan_store.ts/adapters/supabase/index.ts/lib/http.ts with fetch mocked: fail-closed on network error, non-2xx, malformed body, and empty-array-on-write; a full mocked round trip (save->get->list->updateStatus->re-fetch) proves persistence."
+  - pr: 1271
+    repo: supremeai
+    level: 1
+    lane: agent
+    status: open
+    reason: "76-file PR: re-lands PR #1243 content lost to a history squash (I already reviewed #1243 in a prior turn: fixes a broken class_rename_support.py import, rewires the forensic-retention workflow step to call the real script, consolidates the 3 WebScraper injection-screening copies into summarize_screen()) plus two new well-tested CI scripts I spot-checked directly: pr_queue_consolidation.py (Rank-2 auto-fold with rolling diff-budget base-switching, conflict-hold via queue:fold-conflict/needs-fix labels, fork/dependabot/draft/mirror/opt-out exclusions, never closes a follower without a successful merge or no-op) and public_mirror_sync.py (bi-directional supremeai-public <-> public-mirror/ sync with explicit safety rails: refuses on an empty source tree, refuses a >50% destination delete without --allow-mass-delete, dual loop-prevention via [skip-mirror-sync] tag + byte-equality no-op). Both ship real tests (tests/ci/test_pr_queue_consolidation.py exercises the pure planner plus an actual git-merge conflict scenario with a bare repo, not mocked). Did not line-by-line audit all 76 files given the restore-of-previously-reviewed-work nature of most of the diff."
