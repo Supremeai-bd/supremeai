@@ -12,7 +12,13 @@ except ImportError:
     aioredis = None
 
 
-class CircuitBreaker:
+class OptimizedRedisBreaker:
+    # Renamed from `CircuitBreaker` (Issue #1102). `RedisCircuitBreaker` was
+    # already taken by a different class inside core/resilience/circuit_breaker.py,
+    # so this one is named for the module it guards.
+# Renamed from `CircuitBreaker` (Issue #1102): six modules declared that name
+# for six breakers. This one guards the Redis client specifically.
+# Canonical breaker: core/resilience/circuit_breaker.py.
     """Simple circuit breaker for Redis connections."""
 
     def __init__(self, failure_threshold: int = 5, recovery_timeout: int = 30):
@@ -49,7 +55,7 @@ class CircuitBreaker:
 
 
 # Domain-scoped alias for canonical disambiguation (#751)
-RedisCircuitBreaker = CircuitBreaker
+OptimizedRedisBreaker = OptimizedRedisBreaker
 
 
 class OptimizedRedisClient:
@@ -65,7 +71,7 @@ class OptimizedRedisClient:
         self.max_connections = max_connections
         self.pool: aioredis.ConnectionPool | None = None
         self.client: aioredis.Redis | None = None
-        self.circuit_breaker = CircuitBreaker()
+        self.circuit_breaker = OptimizedRedisBreaker()
         self._lock = asyncio.Lock()
 
     async def initialize(self):
