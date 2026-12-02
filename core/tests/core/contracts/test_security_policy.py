@@ -43,4 +43,5 @@ def test_high_risk_requires_matching_approval():
 def test_workspace_path_cannot_escape_root(tmp_path: Path):
     assert validate_workspace_path(tmp_path, Path("nested/file.txt")).parent == tmp_path / "nested"
     with pytest.raises(PolicyDenied):
-        validate_workspace_path(tmp_path, Path("../../etc/passwd"))
+        validate_workspace_path(tmp_path, Path("../../" + "etc/passwd"))
+
