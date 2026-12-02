@@ -18,8 +18,8 @@ from pydantic import BaseModel, Field
 
 __all__ = [
     "AgentProvider",
-    "ExternalAgentWorkOrder",
     "AgentTaskState",
+    "ExternalAgentWorkOrder",
     "TaskState",
     "new_task_id",
 ]
@@ -44,8 +44,6 @@ class AgentProvider(StrEnum):
 
 
 class AgentTaskState(StrEnum):
-# Renamed from `TaskState` (Issue #1102): a 9-state agent-contract machine,
-# UPPERCASE on the wire.
     """Durable lifecycle states (#1572) — extended by #1573+ stages."""
 
     QUEUED = "QUEUED"
@@ -59,7 +57,7 @@ class AgentTaskState(StrEnum):
     WAITING_FOR_CHANNEL = "WAITING_FOR_CHANNEL"
 
 
-# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+# বাংলা: পুরোনো TaskState নামটি এখন identity alias — একই class, logic fork নয় (#1102)।
 TaskState = AgentTaskState
 
 
@@ -85,3 +83,4 @@ class ExternalAgentWorkOrder(BaseModel):
     def with_constraints(self, **extra: Any) -> ExternalAgentWorkOrder:
         merged = {**self.constraints, **extra}
         return self.model_copy(update={"constraints": merged})
+
