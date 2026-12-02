@@ -20,6 +20,12 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
+  - pr: 1144
+    repo: supremeai
+    level: 1
+    lane: agent
+    status: open
+    reason: "Admin explicitly requested this CI rank root-fix PR be top priority: prevent late rank failures, automatically rank new PRs, preserve manual ordering."
   - pr: 1121
     repo: supremeai
     level: 1
