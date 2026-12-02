@@ -70,21 +70,21 @@ class TestAnomalyDetector:
 
     def test_anomaly_detector_initialization(self):
         """Test anomaly detector initializes with default threshold."""
-        from core.agents.insight_mage import GuardianAnomalyDetector as AnomalyDetector
+        from core.agents.insight_mage import DataTrendAnomalyDetector as AnomalyDetector
 
         detector = AnomalyDetector()
         assert detector.z_threshold == 2.5  # ANOMALY_Z_THRESHOLD in source
 
     def test_anomaly_detector_custom_threshold(self):
         """Test anomaly detector with custom threshold."""
-        from core.agents.insight_mage import GuardianAnomalyDetector as AnomalyDetector
+        from core.agents.insight_mage import DataTrendAnomalyDetector as AnomalyDetector
 
         detector = AnomalyDetector(z_threshold=3.0)
         assert detector.z_threshold == 3.0
 
     def test_detect_normal_value(self):
         """Test that normal values are not flagged as anomalies."""
-        from core.agents.insight_mage import GuardianAnomalyDetector as AnomalyDetector
+        from core.agents.insight_mage import DataTrendAnomalyDetector as AnomalyDetector
 
         detector = AnomalyDetector(z_threshold=2.0)
 
@@ -98,7 +98,7 @@ class TestAnomalyDetector:
 
     def test_detect_outlier_value(self):
         """Test that outlier values are detected as anomalies."""
-        from core.agents.insight_mage import GuardianAnomalyDetector as AnomalyDetector
+        from core.agents.insight_mage import DataTrendAnomalyDetector as AnomalyDetector
 
         detector = AnomalyDetector(z_threshold=1.5)
 
