@@ -9,7 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from models.base import Base
 
 
-class PolicyScope(enum.StrEnum):
+class PolicyApplicability(enum.StrEnum):
     global_scope = "global"
     per_platform = "per_platform"
     per_action = "per_action"
@@ -21,10 +21,10 @@ class ExecutionPolicy(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
 
-    scope: Mapped[PolicyScope] = mapped_column(
-        Enum(PolicyScope, name="policy_scope_enum", create_type=True),
+    scope: Mapped[PolicyApplicability] = mapped_column(
+        Enum(PolicyApplicability, name="policy_scope_enum", create_type=True),
         nullable=False,
-        default=PolicyScope.global_scope,
+        default=PolicyApplicability.global_scope,
     )
     scope_ref_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
 

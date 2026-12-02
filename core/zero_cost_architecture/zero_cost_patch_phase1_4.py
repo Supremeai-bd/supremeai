@@ -196,7 +196,8 @@ def get_zero_cost_config() -> ZeroCostConfig:
 # ============================================================================
 
 
-class TaskPriority(Enum):
+class PatchQueuePriority(Enum):
+# Renamed from `TaskPriority` (Issue #1102): a 0-4 numeric scale.
     """Task priority levels for queue ordering."""
 
     CRITICAL = 0  # System-critical tasks (health checks, recovery)
@@ -212,7 +213,7 @@ from core.contracts.canonical import TaskStatus  # noqa: F401
 class QueuedTask:
     """A task in the in-process async queue."""
 
-    priority: TaskPriority
+    priority: PatchQueuePriority
     created_at: float = field(compare=False)
     task_id: str = field(compare=False)
     coro_func: Callable[..., Awaitable[Any]] = field(compare=False)
@@ -258,11 +259,11 @@ class InProcessAsyncQueue:
         self.config = config or get_zero_cost_config()
 
         # Priority queues (one per priority level)
-        self._queues: dict[TaskPriority, asyncio.PriorityQueue] = {
+        self._queues: dict[PatchQueuePriority, asyncio.PriorityQueue] = {
             priority: asyncio.PriorityQueue(
                 maxsize=self.config.QUEUE_MAX_QUEUE_SIZE // self.config.QUEUE_PRIORITY_LEVELS
             )
-            for priority in TaskPriority
+            for priority in PatchQueuePriority
         }
 
         # Active task tracking
@@ -340,7 +341,7 @@ class InProcessAsyncQueue:
         self,
         coro_func: Callable[..., Awaitable[Any]],
         *args,
-        priority: TaskPriority = TaskPriority.NORMAL,
+        priority: PatchQueuePriority = PatchQueuePriority.NORMAL,
         task_id: str | None = None,
         timeout: float | None = None,
         max_retries: int = 2,
@@ -534,7 +535,7 @@ class InProcessAsyncQueue:
         """
         Get next task from highest priority non-empty queue.
         """
-        for priority in sorted(TaskPriority, key=lambda p: p.value):
+        for priority in sorted(PatchQueuePriority, key=lambda p: p.value):
             queue = self._queues[priority]
             if not queue.empty():
                 try:
@@ -1962,7 +1963,7 @@ class ZeroCostOrchestrator:
         coro_func: Callable[..., Awaitable[T]],
         *args,
         circuit_breaker: str | None = None,
-        priority: TaskPriority = TaskPriority.NORMAL,
+        priority: PatchQueuePriority = PatchQueuePriority.NORMAL,
         timeout: float | None = None,
         fallback: Callable[..., Awaitable[T]] | None = None,
         **kwargs,
@@ -2140,14 +2141,14 @@ async def lifespan_manager(app):
 # Decorator for easy resilience wrapping
 def resilient_execute(
     circuit_breaker: str | None = None,
-    priority: TaskPriority = TaskPriority.NORMAL,
+    priority: PatchQueuePriority = PatchQueuePriority.NORMAL,
     fallback: Callable | None = None,
 ):
     """
     Decorator for automatic resilient execution.
 
     Usage:
-        @resilient_execute(circuit_breaker="llm_api", priority=TaskPriority.HIGH)
+        @resilient_execute(circuit_breaker="llm_api", priority=PatchQueuePriority.HIGH)
         async def call_llm(prompt: str) -> str:
             # LLM call here
             ...
@@ -2243,7 +2244,7 @@ __all__ = [
     "get_zero_cost_config",
     # Phase 1: Queue
     "InProcessAsyncQueue",
-    "TaskPriority",
+    "PatchQueuePriority",
     "TaskStatus",
     "QueuedTask",
     "QueueFullError",

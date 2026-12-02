@@ -25,7 +25,7 @@ class NodeState(StrEnum):
     TERMINATED = "terminated"
 
 
-class TaskPriority(int, Enum):
+class ClusterQueuePriority(int, Enum):
     CRITICAL = 1
     HIGH = 2
     NORMAL = 3
@@ -53,7 +53,7 @@ class DistributedTask:
     task_id: str
     task_type: str
     payload: dict[str, Any]
-    priority: TaskPriority
+    priority: ClusterQueuePriority
     created_at: datetime
     assigned_node: str | None = None
     started_at: datetime | None = None
@@ -142,7 +142,7 @@ class DistributedScalingManager:
         self,
         task_type: str,
         payload: dict[str, Any],
-        priority: TaskPriority = TaskPriority.NORMAL,
+        priority: ClusterQueuePriority = ClusterQueuePriority.NORMAL,
         timeout: int = 300,
     ) -> str:
         task_id = f"task_{uuid.uuid4().hex[:12]}"

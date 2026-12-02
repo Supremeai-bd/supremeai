@@ -276,6 +276,121 @@ class DeploymentStatus(StrEnum):
             return False
 
 
+class AttackType(StrEnum):
+    """Canonical adversarial-attack vocabulary (Issue #1102).
+
+    Two modules declared this with different member sets that overlap on only
+    one value (prompt_injection). A defence that handled `fgsm` had no name for
+    `jailbreak`, so coverage could not be compared. Union of both.
+    """
+
+    # gradient / optimisation attacks
+    FGSM = "fgsm"
+    PGD = "pgd"
+    CARLINI_WAGNER = "carlini_wagner"
+    JSMA = "jsma"
+    BIM = "bim"
+    MIM = "mim"
+    # input / behaviour attacks
+    PROMPT_INJECTION = "prompt_injection"
+    JAILBREAK = "jailbreak"
+    DATA_POISONING = "data_poisoning"
+    ADVERSARIAL_EXAMPLE = "adversarial_example"
+    MODEL_EXTRACTION = "model_extraction"
+    EVASION = "evasion"
+    TEXT_POISONING = "text_poisoning"
+
+
+class MetricType(StrEnum):
+    """Canonical metric KIND vocabulary (Issue #1102).
+
+    `metrics_collector` and `performance_monitor` disagreed on one member —
+    summary vs timer — for the same slot in the same four-kind list.
+    `core/models/meta_ai.py` used this name for metric NAMES (response_time_ms,
+    accuracy_score, …), which is a different concept and is renamed.
+    """
+
+    COUNTER = "counter"
+    GAUGE = "gauge"
+    HISTOGRAM = "histogram"
+    SUMMARY = "summary"
+    TIMER = "timer"
+
+
+class ProviderStatus(StrEnum):
+    """Canonical provider-health vocabulary (Issue #1102).
+
+    Three modules, three overlapping sets — a provider marked `rate_limited` by
+    the limiter was invisible to the registry, which called it `degraded`.
+    Union of all three.
+    """
+
+    ACTIVE = "active"
+    AVAILABLE = "available"
+    INACTIVE = "inactive"
+    DEGRADED = "degraded"
+    RATE_LIMITED = "rate_limited"
+    MAINTENANCE = "maintenance"
+    DISABLED_TEMPORARY = "disabled_temporary"
+    DISABLED_PERMANENT = "disabled_permanent"
+    NOT_CONFIGURED = "not_configured"
+    FAILED = "failed"
+    DOWN = "down"
+    UNKNOWN = "unknown"
+    PENDING_KEY_EXTRACTION = "pending_key_extraction"
+
+    @classmethod
+    def is_usable(cls, value: "str | ProviderStatus") -> bool:
+        """True when the provider can serve right now. Fail-closed: an unknown
+        status is NOT usable, so a router does not send traffic to it."""
+        try:
+            return cls(value) in (cls.ACTIVE, cls.AVAILABLE)
+        except ValueError:
+            return False
+
+
+class VulnerabilityType(StrEnum):
+    """Canonical vulnerability vocabulary (Issue #1102).
+
+    The scanner classified by ATTACK TECHNIQUE (sql_injection, xss, …) and the
+    auditor by FINDING SOURCE (dependency, configuration, …). Both are real and
+    they meet on the same report, so one union covers both axes.
+    """
+
+    SQL_INJECTION = "sql_injection"
+    XSS = "xss"
+    CSRF = "csrf"
+    PATH_TRAVERSAL = "path_traversal"
+    COMMAND_INJECTION = "command_injection"
+    INSECURE_DESERIALIZATION = "insecure_deserialization"
+    HARDCODED_SECRET = "hardcoded_secret"
+    WEAK_CRYPTO = "weak_crypto"
+    INSECURE_DEPENDENCY = "insecure_dependency"
+    RACE_CONDITION = "race_condition"
+    # finding-source axis
+    DEPENDENCY = "dependency"
+    CONFIGURATION = "configuration"
+    CODE_PATTERN = "code_pattern"
+    SECRET_LEAK = "secret_leak"
+    PERMISSION = "permission"
+
+
+class PolicyScope(StrEnum):
+    """Canonical policy-scope vocabulary (Issue #1102).
+
+    `governance/policy_types` scoped a policy by WHAT it governs
+    (agent / task_type / provider / tenant / global); `models/execution_policy`
+    scoped it by WHEN it applies (global / per_platform / per_action). Different
+    axes, one name — the second is renamed PolicyApplicability.
+    """
+
+    GLOBAL = "global"
+    AGENT = "agent"
+    TASK_TYPE = "task_type"
+    PROVIDER = "provider"
+    TENANT = "tenant"
+
+
 class RiskLevel(StrEnum):
     """Canonical risk vocabulary (Issue #1102 divergent-enum sweep).
 
@@ -501,6 +616,11 @@ class ApprovalRequest:
 
 __all__ = [
     "AlertSeverity",
+    "AttackType",
+    "MetricType",
+    "ProviderStatus",
+    "VulnerabilityType",
+    "PolicyScope",
     "TaskStatus",
     "TaskState",
     "DeploymentStatus",

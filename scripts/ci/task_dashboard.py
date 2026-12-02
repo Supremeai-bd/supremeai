@@ -39,33 +39,27 @@ TYPE_LABEL_PREFIX = "task-type:"
 
 # ready/waiting/assigned/executing/verifying/done/failed/blocked are canonical.
 from core.contracts.canonical import TaskState  # noqa: F401
-class TaskType(Enum):
-    AUDIT = "audit"
-    FIX = "fix"
-    REVIEW = "review"
-    CI_FIX = "ci-fix"
-    SECURITY = "security"
-    CLEANUP = "cleanup"
-    VERIFICATION = "verification"
-    MERGE = "merge"
-
-
-class TaskPriority(Enum):
+# Renamed from `TaskType` (Issue #1102): audit / ci-fix / merge are CI lanes.
+# One declaration, in canonical_status.
+from core.contracts.canonical_status import CiTaskType  # noqa: F401
+class CiPriorityLabel(Enum):
+# Renamed from `TaskPriority` (Issue #1102): P0-critical/P1-high/P2-medium/
+# P3-low are LABELS, not a numeric priority — a different representation.
     P0_CRITICAL = "P0-critical"
     P1_HIGH = "P1-high"
     P2_MEDIUM = "P2-medium"
     P3_LOW = "P3-low"
 
 
-PRIORITY_LABELS = {p.value for p in TaskPriority}
+PRIORITY_LABELS = {p.value for p in CiPriorityLabel}
 
 
 @dataclass
 class Task:
     task_id: str
-    task_type: TaskType
+    task_type: CiTaskType
     state: TaskState
-    priority: TaskPriority
+    priority: CiPriorityLabel
     title: str
     description: str = ""
     assigned_agent: str = ""
@@ -98,7 +92,7 @@ class Task:
         }
 
 
-def parse_task_labels(labels: list[str]) -> tuple[TaskState | None, TaskType | None, TaskPriority | None]:
+def parse_task_labels(labels: list[str]) -> tuple[TaskState | None, CiTaskType | None, CiPriorityLabel | None]:
     state = None
     task_type = None
     priority = None
@@ -112,12 +106,12 @@ def parse_task_labels(labels: list[str]) -> tuple[TaskState | None, TaskType | N
         elif label.startswith(TYPE_LABEL_PREFIX):
             type_val = label[len(TYPE_LABEL_PREFIX):]
             try:
-                task_type = TaskType(type_val)
+                task_type = CiTaskType(type_val)
             except ValueError:
                 pass
         elif label in PRIORITY_LABELS:
             try:
-                priority = TaskPriority(label)
+                priority = CiPriorityLabel(label)
             except ValueError:
                 pass
     return state, task_type, priority

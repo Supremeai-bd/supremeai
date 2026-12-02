@@ -20,7 +20,9 @@ from typing import Any
 from core.monitoring.logging_config import logger
 
 
-class ProposalState(StrEnum):
+class ChangeProposalState(StrEnum):
+# Renamed from `ProposalState` (Issue #1102): the evolution change lifecycle
+# (drafted -> validated -> canary_active -> promoted), not an approval machine.
     DRAFTED = "drafted"
     VALIDATED = "validated"
     SECURITY_CLEARED = "security_cleared"
@@ -49,7 +51,7 @@ class ChangeProposal:
     diff_content: dict[str, Any]
     target_module: str
     proposal_id: str = field(default_factory=lambda: f"prop_{uuid.uuid4().hex[:10]}")
-    state: ProposalState = ProposalState.DRAFTED
+    state: ChangeProposalState = ChangeProposalState.DRAFTED
     fitness_before: float = 0.0
     fitness_after: float | None = None
     security_scan_results: dict[str, Any] = field(default_factory=dict)
@@ -68,12 +70,12 @@ class ChangeProposal:
     approved_by: str | None = None
     approved_at: datetime | None = None
 
-    def advance_state(self, new_state: ProposalState) -> None:
+    def advance_state(self, new_state: ChangeProposalState) -> None:
         logger.info(
             f"🔄 Proposal [{self.proposal_id}] state: {self.state.value} -> {new_state.value}"
         )
         self.state = new_state
-        if new_state == ProposalState.PROMOTED:
+        if new_state == ChangeProposalState.PROMOTED:
             self.promoted_at = datetime.now()
 
     def to_dict(self) -> dict[str, Any]:
@@ -125,7 +127,7 @@ class ChangeProposalManager:
                         change_type=ChangeType(data["change_type"]),
                         diff_content=data["diff_content"],
                         target_module=data["target_module"],
-                        state=ProposalState(data["state"]),
+                        state=ChangeProposalState(data["state"]),
                         fitness_before=data.get("fitness_before", 0.0),
                         fitness_after=data.get("fitness_after"),
                         security_scan_results=data.get("security_scan_results", {}),
@@ -179,7 +181,7 @@ class ChangeProposalManager:
         policy = get_governance_policy()
         is_allowed, reason = policy.validate_evolution_target(target_module)
         if not is_allowed:
-            proposal.state = ProposalState.REJECTED
+            proposal.state = ChangeProposalState.REJECTED
             proposal.rejection_reason = f"Governance policy violation: {reason}"
             self.proposals[proposal.proposal_id] = proposal
             self._persist_proposal(proposal)
@@ -199,9 +201,9 @@ class ChangeProposalManager:
         if not proposal or not approver.strip():
             return False
         if proposal.state in {
-            ProposalState.REJECTED,
-            ProposalState.ROLLED_BACK,
-            ProposalState.PROMOTED,
+            ChangeProposalState.REJECTED,
+            ChangeProposalState.ROLLED_BACK,
+            ChangeProposalState.PROMOTED,
         }:
             return False
         proposal.human_approved = True
@@ -230,32 +232,32 @@ class ChangeProposalManager:
             proposal.target_module
         )
         if not is_allowed:
-            proposal.state = ProposalState.REJECTED
+            proposal.state = ChangeProposalState.REJECTED
             proposal.rejection_reason = f"Governance policy violation: {reason}"
             self._persist_proposal(proposal)
             return False
 
         # 1. Static Validation
         if not proposal.diff_content or not proposal.target_module:
-            proposal.state = ProposalState.REJECTED
+            proposal.state = ChangeProposalState.REJECTED
             proposal.rejection_reason = "Empty diff or invalid target module"
             self._persist_proposal(proposal)
             return False
-        proposal.advance_state(ProposalState.VALIDATED)
+        proposal.advance_state(ChangeProposalState.VALIDATED)
 
         # 2. Security Clearance
         if security_scanner_cb:
             sec_ok = await security_scanner_cb(proposal)
             if not sec_ok:
-                proposal.advance_state(ProposalState.REJECTED)
+                proposal.advance_state(ChangeProposalState.REJECTED)
                 proposal.rejection_reason = "Security scan failed"
                 self._persist_proposal(proposal)
                 return False
-        proposal.advance_state(ProposalState.SECURITY_CLEARED)
+        proposal.advance_state(ChangeProposalState.SECURITY_CLEARED)
 
         # 3. Benchmark Verification (Audit Finding #5: Never assume artificial improvement)
         if benchmarker_cb is None:
-            proposal.advance_state(ProposalState.REJECTED)
+            proposal.advance_state(ChangeProposalState.REJECTED)
             proposal.rejection_reason = (
                 "No benchmark runner provided; self-evolution requires objective verification"
             )
@@ -265,20 +267,20 @@ class ChangeProposalManager:
         new_fitness = await benchmarker_cb(proposal)
         proposal.fitness_after = new_fitness
         if new_fitness < proposal.fitness_before:
-            proposal.advance_state(ProposalState.REJECTED)
+            proposal.advance_state(ChangeProposalState.REJECTED)
             proposal.rejection_reason = (
                 f"Fitness regression: {new_fitness:.3f} < {proposal.fitness_before:.3f}"
             )
             self._persist_proposal(proposal)
             return False
 
-        proposal.advance_state(ProposalState.BENCHMARKED)
+        proposal.advance_state(ChangeProposalState.BENCHMARKED)
 
         # 4. Rollback and human-approval gates (Sprint 6, plan §19: "No rollback target = no
         # autonomous promotion.") A promotion without a described, restorable
         # prior state is irreversible — therefore forbidden.
         if not proposal.rollback_target or not isinstance(proposal.rollback_target, dict):
-            proposal.advance_state(ProposalState.REJECTED)
+            proposal.advance_state(ChangeProposalState.REJECTED)
             proposal.rejection_reason = (
                 "No rollback target — autonomous promotion refused (plan §19)"
             )
@@ -291,23 +293,23 @@ class ChangeProposalManager:
         # 5. Canary Testing Gate. A callback and real observations are
         # mandatory; never promote based on a fabricated/default rate.
         if canary_runner_cb is None:
-            proposal.advance_state(ProposalState.REJECTED)
+            proposal.advance_state(ChangeProposalState.REJECTED)
             proposal.rejection_reason = "Canary runner required before promotion"
             self._persist_proposal(proposal)
             return False
-        proposal.advance_state(ProposalState.CANARY_ACTIVE)
+        proposal.advance_state(ChangeProposalState.CANARY_ACTIVE)
         canary_result = await canary_runner_cb(proposal)
         if not isinstance(canary_result, dict):
             canary_result = {}
         success_rate = canary_result.get("success_rate")
         observations = canary_result.get("observations", 0)
         if not isinstance(success_rate, (int, float)) or not 0 <= success_rate <= 1:
-            proposal.advance_state(ProposalState.REJECTED)
+            proposal.advance_state(ChangeProposalState.REJECTED)
             proposal.rejection_reason = "Canary result must include a success_rate in [0, 1]"
             self._persist_proposal(proposal)
             return False
         if not isinstance(observations, int) or observations < 1:
-            proposal.advance_state(ProposalState.REJECTED)
+            proposal.advance_state(ChangeProposalState.REJECTED)
             proposal.rejection_reason = "Canary result must include at least one observation"
             self._persist_proposal(proposal)
             return False
@@ -315,7 +317,7 @@ class ChangeProposalManager:
         proposal.benchmark_metrics["canary"] = canary_result
         minimum_canary_rate = float(self.config.get("minimum_canary_success_rate", 0.99))
         if proposal.canary_success_rate < minimum_canary_rate:
-            proposal.advance_state(ProposalState.REJECTED)
+            proposal.advance_state(ChangeProposalState.REJECTED)
             proposal.rejection_reason = (
                 f"Canary regression: {proposal.canary_success_rate:.3f} < {minimum_canary_rate:.3f}"
             )
@@ -323,7 +325,7 @@ class ChangeProposalManager:
             return False
 
         if not proposal.human_approved or not proposal.approved_by:
-            proposal.advance_state(ProposalState.REJECTED)
+            proposal.advance_state(ChangeProposalState.REJECTED)
             proposal.rejection_reason = "Explicit human approval required before promotion"
             self._persist_proposal(proposal)
             return False
@@ -333,7 +335,7 @@ class ChangeProposalManager:
         self._audit_run(proposal, run_type="PROMOTION", result="promoted")
 
         # 6. Final Promotion
-        proposal.advance_state(ProposalState.PROMOTED)
+        proposal.advance_state(ChangeProposalState.PROMOTED)
         self._persist_proposal(proposal)
         logger.info(f"🎉 Change Proposal [{proposal_id}] successfully PROMOTED to production!")
         return True
@@ -362,7 +364,7 @@ class ChangeProposalManager:
         proposal = self.proposals.get(proposal_id)
         if not proposal:
             return False
-        proposal.advance_state(ProposalState.ROLLED_BACK)
+        proposal.advance_state(ChangeProposalState.ROLLED_BACK)
         proposal.rejection_reason = f"Rolled back: {reason}"
         self._persist_proposal(proposal)
         self._audit_run(proposal, run_type="ROLLBACK", result=f"rolled back: {reason}")
