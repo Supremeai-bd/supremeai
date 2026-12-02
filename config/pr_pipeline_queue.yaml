@@ -20,12 +20,6 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1217
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "Finding x13 across independent lint/audit scripts (#1102): 12 renamed to the checker each belongs to, 1 (gap_finder/models.py) stays canonical since it has real intra-package importers. Scripts never cross-import so merging was rejected, same reasoning as the earlier record-shape clusters. 2 existing tests updated, 1 new test (17 checks). 41 tests green."
   - pr: 1209
     repo: supremeai
     level: 1
@@ -50,15 +44,21 @@ queue:
     lane: agent
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1222
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
   - pr: 1223
     repo: supremeai
     level: 1
     lane: agent
     status: open
     reason: "Live security gap found via the WebScraper x4 duplicate-class audit (#1102): Issue #1665 prompt-injection screening was added to browser/web_scraper.py only; core/services/scraper/web_scraper.py (public /scrape API, 6 importers) and core/tools/browser/web_scraper.py (feeds an LLM prompt via ai_web_extractor.py) stayed unscreened. Synced both + closed the loop by making ai_web_extractor.py actually check the verdict before prompting (it previously would have ignored the field). 16 tests across 2 new + 2 existing suites green; 1 pre-existing unrelated failure confirmed identical against pristine main."
+  - pr: 1224
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1225
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "TaskContract x4 (#1102): 3 unrelated lineages renamed (OrchestrationTaskContract, WorkerBoundaryContract, ExternalAgentWorkOrder), 1 kept as the documented future-canonical target (scripts/agents/task_contract_schema.py explicitly says so in its own docstring). 111 references across 31 files. 44 tests green across 6 test modules; 1 pre-existing path-layout failure unrelated to this change."
