@@ -110,7 +110,7 @@ from datetime import datetime
 
 JOB_ID = "__JOB_ID__"
 CALLBACK_URL = "__CALLBACK_URL__"
-CALLBACK_TOKEN = "__CALLBACK_TOKEN__"  # placeholder template
+CALLBACK_TOKEN = "__CALLBACK_TOKEN__"  # placeholder template  # nosemgrep: supremeai-no-hardcoded-credentials -- placeholder template marker, substituted at runtime
 JOB_PAYLOAD = json.loads(r"""__PAYLOAD_JSON__""")
 
 
