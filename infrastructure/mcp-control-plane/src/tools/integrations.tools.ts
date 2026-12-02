@@ -38,36 +38,25 @@ export interface HitlDecision {
 export async function requestWriteApproval(
   action: string,
   metadata: Record<string, unknown>,
-<<<<<<< HEAD
   provider: string = "github",
-): Promise<HitlDecision | null> {
-  if (roleRank(RequestContextStore.getRole()) >= HITL_EXEMPT_RANK) return null;
-
-  const request = globalApprovalManager.createRequest({ provider, action }, metadata);
-  const riskLevel = globalRiskEngine.evaluate({ provider, action });
-=======
   approvalRequestId?: string,
 ): Promise<HitlDecision | null> {
   if (roleRank(RequestContextStore.getRole()) >= HITL_EXEMPT_RANK) return null;
 
-  // বাংলা মন্তব্য: #1296 — জমা দেওয়া approvalRequestId আগে যাচাই হয়; মিললে
-  // "অনুমোদিত, এগিয়ে যাও" অর্থে null। মিল না পেলে fail-closed: নিচের
-  // নতুন-request পথে যায়, আর কল-সাইটের assertApproved স্পষ্ট ত্রুটি ছুড়ে দেয়।
   if (approvalRequestId) {
     const prior = globalApprovalManager.getRequest(approvalRequestId);
     if (
       prior &&
       prior.state === "APPROVED" &&
-      prior.context.provider === "github" &&
+      prior.context.provider === provider &&
       prior.context.action === action
     ) {
       return null;
     }
   }
 
-  const request = globalApprovalManager.createRequest({ provider: "github", action }, metadata);
-  const riskLevel = globalRiskEngine.evaluate({ provider: "github", action });
->>>>>>> origin/bridge/bridge-20261203-issue1296-hitl-approval-gate
+  const request = globalApprovalManager.createRequest({ provider, action }, metadata);
+  const riskLevel = globalRiskEngine.evaluate({ provider, action });
   await globalHITLManager.requestApproval(request, riskLevel);
   return { request, riskLevel };
 }
