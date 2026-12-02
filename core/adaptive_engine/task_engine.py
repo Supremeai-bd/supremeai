@@ -22,7 +22,7 @@ from core.adaptive_engine._store import get_conn, jdump, jload
 from core.adaptive_engine.correlation import current_correlation
 
 
-class TaskState(enum.StrEnum):
+class TaskEngineState(enum.StrEnum):
     """ROADMAP §22 — task state machine."""
 
     RECEIVED = "RECEIVED"
@@ -50,29 +50,29 @@ class TaskOwner(enum.StrEnum):
 
 
 # বাংলা: ROADMAP §22 — সফল পথের transitions।
-_HAPPY_PATH: dict[TaskState, set[TaskState]] = {
-    TaskState.RECEIVED: {TaskState.UNDERSTANDING, TaskState.CANCELLED, TaskState.FAILED},
-    TaskState.UNDERSTANDING: {TaskState.PLANNING, TaskState.FAILED, TaskState.CANCELLED},
-    TaskState.PLANNING: {TaskState.CAPABILITY_CHECK, TaskState.FAILED, TaskState.CANCELLED},
-    TaskState.CAPABILITY_CHECK: {
-        TaskState.RESOURCE_CHECK,
-        TaskState.REPAIRING,  # capability gap → build/adapt
-        TaskState.FAILED,
+_HAPPY_PATH: dict[TaskEngineState, set[TaskEngineState]] = {
+    TaskEngineState.RECEIVED: {TaskEngineState.UNDERSTANDING, TaskEngineState.CANCELLED, TaskEngineState.FAILED},
+    TaskEngineState.UNDERSTANDING: {TaskEngineState.PLANNING, TaskEngineState.FAILED, TaskEngineState.CANCELLED},
+    TaskEngineState.PLANNING: {TaskEngineState.CAPABILITY_CHECK, TaskEngineState.FAILED, TaskEngineState.CANCELLED},
+    TaskEngineState.CAPABILITY_CHECK: {
+        TaskEngineState.RESOURCE_CHECK,
+        TaskEngineState.REPAIRING,  # capability gap → build/adapt
+        TaskEngineState.FAILED,
     },
-    TaskState.RESOURCE_CHECK: {TaskState.PREPARING, TaskState.FAILED, TaskState.CANCELLED},
-    TaskState.PREPARING: {TaskState.EXECUTING, TaskState.FAILED, TaskState.CANCELLED},
-    TaskState.EXECUTING: {TaskState.VERIFYING, TaskState.REPAIRING, TaskState.FAILED},
-    TaskState.VERIFYING: {
-        TaskState.DELIVERING,  # success
-        TaskState.REPAIRING,  # verification failed
-        TaskState.FAILED,
+    TaskEngineState.RESOURCE_CHECK: {TaskEngineState.PREPARING, TaskEngineState.FAILED, TaskEngineState.CANCELLED},
+    TaskEngineState.PREPARING: {TaskEngineState.EXECUTING, TaskEngineState.FAILED, TaskEngineState.CANCELLED},
+    TaskEngineState.EXECUTING: {TaskEngineState.VERIFYING, TaskEngineState.REPAIRING, TaskEngineState.FAILED},
+    TaskEngineState.VERIFYING: {
+        TaskEngineState.DELIVERING,  # success
+        TaskEngineState.REPAIRING,  # verification failed
+        TaskEngineState.FAILED,
     },
-    TaskState.REPAIRING: {TaskState.EXECUTING, TaskState.FAILED, TaskState.ESCALATED},
-    TaskState.DELIVERING: {TaskState.COMPLETED, TaskState.FAILED},
-    TaskState.FAILED: {TaskState.REPAIRING, TaskState.ESCALATED, TaskState.CANCELLED},
-    TaskState.ESCALATED: {TaskState.REPAIRING, TaskState.CANCELLED, TaskState.COMPLETED},
-    TaskState.COMPLETED: set(),
-    TaskState.CANCELLED: set(),
+    TaskEngineState.REPAIRING: {TaskEngineState.EXECUTING, TaskEngineState.FAILED, TaskEngineState.ESCALATED},
+    TaskEngineState.DELIVERING: {TaskEngineState.COMPLETED, TaskEngineState.FAILED},
+    TaskEngineState.FAILED: {TaskEngineState.REPAIRING, TaskEngineState.ESCALATED, TaskEngineState.CANCELLED},
+    TaskEngineState.ESCALATED: {TaskEngineState.REPAIRING, TaskEngineState.CANCELLED, TaskEngineState.COMPLETED},
+    TaskEngineState.COMPLETED: set(),
+    TaskEngineState.CANCELLED: set(),
 }
 
 # বাংলা: ROADMAP §24 — কতবার retry করা যাবে তার limit (configurable via env)।
@@ -109,7 +109,7 @@ class TaskRecord(BaseModel):
     scope: str | dict[str, Any] = (
         "USER_WORKSPACE"  # USER_WORKSPACE | ADMIN/INFRASTRUCTURE | SYSTEM/INFRASTRUCTURE or dict
     )
-    state: TaskState = TaskState.RECEIVED
+    state: TaskEngineState = TaskEngineState.RECEIVED
     plan: list[dict[str, Any]] = Field(default_factory=list)
     capability_requirements: list[dict[str, Any]] = Field(default_factory=list)
     resource_id: str | None = None
@@ -243,7 +243,7 @@ class TaskEngine:
     def list(
         self,
         *,
-        state: TaskState | None = None,
+        state: TaskEngineState | None = None,
         owner: TaskOwner | None = None,
         tenant_id: str | None = None,
         limit: int = 100,
@@ -273,7 +273,7 @@ class TaskEngine:
     def transition(
         self,
         task_id: str,
-        to_state: TaskState,
+        to_state: TaskEngineState,
         *,
         actor: str = "system",
         patch: dict[str, Any] | None = None,
@@ -284,17 +284,17 @@ class TaskEngine:
             raise TaskStateError(f"Task {task_id} not found")
 
         allowed = _HAPPY_PATH.get(task.state, set())
-        if to_state not in allowed and to_state != TaskState.CANCELLED:
+        if to_state not in allowed and to_state != TaskEngineState.CANCELLED:
             raise TaskStateError(
                 f"Illegal task transition {task.state} → {to_state} "
                 f"(allowed: {sorted(s for s in allowed)})"
             )
 
         # বাংলা: ROADMAP §24 — retry/time limit enforcement।
-        if to_state == TaskState.EXECUTING and task.state == TaskState.REPAIRING:
+        if to_state == TaskEngineState.EXECUTING and task.state == TaskEngineState.REPAIRING:
             if task.retry_count >= task.retry_limit:
                 # force escalation instead of looping
-                to_state = TaskState.ESCALATED
+                to_state = TaskEngineState.ESCALATED
                 error = error or "retry_limit_exhausted"
             else:
                 patch = dict(patch or {})
@@ -304,8 +304,8 @@ class TaskEngine:
         if task.started_at:
             started = datetime.fromisoformat(task.started_at)
             if datetime.now(UTC) - started > timedelta(seconds=task.time_limit_seconds):
-                if to_state not in {TaskState.COMPLETED, TaskState.ESCALATED, TaskState.CANCELLED}:
-                    to_state = TaskState.ESCALATED
+                if to_state not in {TaskEngineState.COMPLETED, TaskEngineState.ESCALATED, TaskEngineState.CANCELLED}:
+                    to_state = TaskEngineState.ESCALATED
                     error = error or "time_limit_exhausted"
 
         now = datetime.now(UTC).isoformat()
@@ -314,9 +314,9 @@ class TaskEngine:
             sets.update(patch)
         if error:
             sets["error"] = error
-        if to_state == TaskState.COMPLETED:
+        if to_state == TaskEngineState.COMPLETED:
             sets["completed_at"] = now
-        if to_state == TaskState.RECEIVED:
+        if to_state == TaskEngineState.RECEIVED:
             sets["started_at"] = now
 
         sql_sets = ", ".join(f"{k} = ?" for k in sets)
@@ -371,7 +371,7 @@ class TaskEngine:
                 f"updated_at = ? WHERE task_id = ?",
                 (
                     jdump(result),
-                    TaskState.COMPLETED,
+                    TaskEngineState.COMPLETED,
                     now,
                     now,
                     task_id,
@@ -384,7 +384,7 @@ class TaskEngine:
         self, task_id: str, *, actor: str = "system", reason: str | None = None
     ) -> TaskRecord:
         return self.transition(
-            task_id, TaskState.CANCELLED, actor=actor, error=reason or "cancelled"
+            task_id, TaskEngineState.CANCELLED, actor=actor, error=reason or "cancelled"
         )
 
     # -- internals ----------------------------------------------------------
@@ -442,7 +442,7 @@ class TaskEngine:
             goal=row["goal"],
             owner=TaskOwner(row["owner"]),
             scope=parsed_scope,
-            state=TaskState(row["state"]),
+            state=TaskEngineState(row["state"]),
             plan=jload(row["plan"], []),
             capability_requirements=jload(row["capability_requirements"], []),
             resource_id=row["resource_id"],
@@ -482,7 +482,7 @@ def get_task_engine() -> TaskEngine:
 
 
 __all__ = [
-    "TaskState",
+    "TaskEngineState",
     "TaskOwner",
     "TaskRecord",
     "TaskEngine",
