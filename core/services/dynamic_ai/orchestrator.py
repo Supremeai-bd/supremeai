@@ -35,7 +35,7 @@ except ImportError:
 # defined inside the `except ImportError` branch, so the normal/success
 # import path raised `NameError: name 'TaskType' is not defined` as soon
 # as the class body referencing it was evaluated.
-from core.contracts.canonical_status import (  # noqa: F401
+from core.contracts.canonical_status import (
     TaskType,
     normalize_task_type,
 )
