@@ -17,7 +17,7 @@ IMPORT_PATTERNS = (
 )
 
 @dataclass(frozen=True)
-class Finding:
+class ChangeImpactFinding:
     severity: str
     category: str
     path: str
@@ -60,8 +60,8 @@ def resolve_local_import(source: Path, specifier: str, root: Path) -> Path | Non
     return next((item for item in candidates if item.is_file() and root in item.parents), None)
 
 
-def scan_imports(root: Path, changed: set[str]) -> list[Finding]:
-    findings: list[Finding] = []
+def scan_imports(root: Path, changed: set[str]) -> list[ChangeImpactFinding]:
+    findings: list[ChangeImpactFinding] = []
     for relative in sorted(changed):
         source = root / relative
         if source.suffix not in {".py", ".ts", ".tsx", ".js", ".jsx"} or not source.is_file():
@@ -70,11 +70,11 @@ def scan_imports(root: Path, changed: set[str]) -> list[Finding]:
             specifiers = {specifier for pattern in IMPORT_PATTERNS for specifier in pattern.findall(line)}
             for specifier in specifiers:
                 if specifier.startswith((".", "/")) and resolve_local_import(source, specifier, root) is None:
-                    findings.append(Finding("HIGH", "broken_import", relative, f"Line {line_number}: local import '{specifier}' cannot be resolved"))
+                    findings.append(ChangeImpactFinding("HIGH", "broken_import", relative, f"Line {line_number}: local import '{specifier}' cannot be resolved"))
     return findings
 
 
-def risk_details(findings: list[Finding]) -> tuple[int, list[str]]:
+def risk_details(findings: list[ChangeImpactFinding]) -> tuple[int, list[str]]:
     score = 0
     reasons: list[str] = []
     for finding in findings:
@@ -89,10 +89,10 @@ def analyze(root: Path, changed: list[str]) -> dict:
     for path in changed:
         if is_protected(path):
             severity = "LOW" if is_safe_summary_change(path) else "HIGH"
-            findings.append(Finding(severity, "protected_path", path, "Changed path requires review" if severity == "LOW" else "Changed path requires explicit human review"))
+            findings.append(ChangeImpactFinding(severity, "protected_path", path, "Changed path requires review" if severity == "LOW" else "Changed path requires explicit human review"))
     manifests = {"package.json", "pnpm-lock.yaml", "yarn.lock", "package-lock.json"}
     if any(path.endswith("package.json") for path in changed) and not any(path in manifests - {"package.json"} for path in changed):
-        findings.append(Finding("MEDIUM", "lockfile_drift", "package.json", "package.json changed without a lockfile change"))
+        findings.append(ChangeImpactFinding("MEDIUM", "lockfile_drift", "package.json", "package.json changed without a lockfile change"))
     score, reasons = risk_details(findings)
     risk = "critical" if score >= 10 else "high" if score >= 6 else "medium" if score >= 2 else "low"
     status = "blocked" if risk in {"high", "critical"} else "review" if risk == "medium" else "pass"
@@ -119,3 +119,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
