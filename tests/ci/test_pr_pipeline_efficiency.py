@@ -82,7 +82,11 @@ def test_edge_gateway_has_one_owner_and_compatible_workers_types():
     assert "Typecheck and test Private Core Edge Gateway" not in WORKFLOW.read_text()
     assert JOBS["edge-gateway-gate"]["steps"][1]["with"]["cache"] == "npm"
     manifest = json.loads((ROOT / "infrastructure/edge-gateway/package.json").read_text())
-    assert manifest["devDependencies"]["@cloudflare/workers-types"].startswith("^4.")
+    # বাংলা: Wrangler 4.170 changed its optional peer to types 5; pin the tested pair.
+    assert manifest["devDependencies"]["@cloudflare/workers-types"] == "5.20261201.1"
+    assert manifest["devDependencies"]["wrangler"] == "4.170.0"
+    assert "--force" not in commands("edge-gateway-gate")
+    assert "--legacy-peer-deps" not in commands("edge-gateway-gate")
 
 
 def test_only_real_read_only_guards_are_parallelized():
@@ -342,3 +346,11 @@ def test_hosted_only_exceptions_are_specific_and_other_heavy_jobs_stay_guarded()
         assert "hierarchy-exception:" in block and "isolated hosted" in block
     # Guard itself was NOT weakened globally to exempt arbitrary Ubuntu work.
     assert "analyze" not in hierarchy.ALLOW and "backup" not in hierarchy.ALLOW
+
+
+def test_guardian_job_is_documented_and_live_contract_guard_passes():
+    # বাংলা: workflow-only নাম যোগ করে SPEC parity ভাঙলে local focused suite-এই block।
+    result = subprocess.run([sys.executable, str(ROOT / "scripts/agents/check_loop_contract_parity.py")],
+                            cwd=ROOT, capture_output=True, text=True, timeout=30)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Loop-contract parity OK" in result.stdout
