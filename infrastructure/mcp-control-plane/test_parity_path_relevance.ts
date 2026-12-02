@@ -14,7 +14,13 @@
  *      হলে null, কখনো "কিছুই বদলায়নি" অনুমান করে না)।
  */
 import assert from "node:assert/strict";
-import { globToRegExp, pathMatchesAnyGlob, fetchChangedFiles } from "./src/tools/parity.tools.js";
+import {
+  globToRegExp,
+  pathMatchesAnyGlob,
+  fetchChangedFiles,
+  isDeployableCommitMessage,
+  resolveLastDeployableSha,
+} from "./src/tools/parity.tools.js";
 
 // Fixture generated verbatim from:
 //   python3 -c "from fnmatch import fnmatchcase; print(fnmatchcase(path, pattern))"
@@ -117,6 +123,104 @@ async function testFetchChangedFilesHappyPath(): Promise<void> {
   }
 }
 
+// ── #1054: [skip ci] অটো-কমিট HEAD সরায় → স্থায়ী ভুয়া drift ─────────────
+function testSkipCiMessageDetection(): void {
+  // #1054-এর লাইভ নিদর্শন — এই বার্তাই main HEAD দখল করে রেখেছিল
+  assert.equal(
+    isDeployableCommitMessage("chore(ci): auto-regenerate architecture gap baseline [skip ci]"),
+    false,
+    "skip-ci auto-commits must never be the parity baseline",
+  );
+  assert.equal(isDeployableCommitMessage("chore(ci): baseline [CI SKIP]"), false, "marker match is case-insensitive");
+  assert.equal(isDeployableCommitMessage("feat(gateway): real-time sync hub on /api/v1/sync"), true);
+  assert.equal(isDeployableCommitMessage(""), true, "empty message cannot prove a skip — deployable");
+  assert.equal(
+    isDeployableCommitMessage("fix: mentions skip ci without brackets"),
+    true,
+    "bare prose without bracketed markers must not match",
+  );
+}
+
+async function testResolveLastDeployableShaSkipsAutoCommit(): Promise<void> {
+  // #1054-এর হুবহু টাইমলাইন: HEAD = [skip ci] অটো-কমিট, এক কমিট পিছনে
+  // ডিপ্লয়েড ফিচার কমিট — বেসলাইন হবে সেটিই
+  const originalFetch = globalThis.fetch;
+  let requestedUrl = "";
+  (globalThis as unknown as { fetch: typeof fetch }).fetch = (async (input: unknown) => {
+    requestedUrl = String(input);
+    return new Response(
+      JSON.stringify([
+        { sha: "abd04966ffffffffffffffffffffffffffffffff", commit: { message: "chore(ci): auto-regenerate architecture gap baseline [skip ci]" } },
+        { sha: "dc7d85b8ffffffffffffffffffffffffffffffff", commit: { message: "feat(gateway): real-time sync hub on /api/v1/sync" } },
+      ]),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  }) as typeof fetch;
+  try {
+    const resolved = await resolveLastDeployableSha("Supremeai-bd/supremeai", "tok", "abd04966");
+    assert.ok(resolved, "a deployable commit exists one hop below HEAD");
+    assert.ok(resolved.sha.startsWith("dc7d85b8"), `baseline must be the feature commit, got ${resolved.sha}`);
+    assert.deepEqual(resolved.skippedCommits, ["abd0496"], "the skipped auto-commit is reported for transparency (7-char short sha)");
+    assert.ok(requestedUrl.includes("/commits?sha=abd04966"), requestedUrl);
+    assert.ok(requestedUrl.includes("per_page=30"), requestedUrl);
+  } finally {
+    (globalThis as unknown as { fetch: typeof fetch }).fetch = originalFetch;
+  }
+}
+
+async function testResolveLastDeployableShaHeadDeployable(): Promise<void> {
+  const originalFetch = globalThis.fetch;
+  (globalThis as unknown as { fetch: typeof fetch }).fetch = (async () =>
+    new Response(
+      JSON.stringify([{ sha: "abc1234ffffffffffffffffffffffffffffffff", commit: { message: "feat: normal commit" } }]),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )) as typeof fetch;
+  try {
+    const resolved = await resolveLastDeployableSha("Supremeai-bd/supremeai", "tok", "abc1234");
+    assert.ok(resolved);
+    assert.ok(resolved.sha.startsWith("abc1234"), "deployable HEAD is returned as-is");
+    assert.deepEqual(resolved.skippedCommits, []);
+  } finally {
+    (globalThis as unknown as { fetch: typeof fetch }).fetch = originalFetch;
+  }
+}
+
+async function testResolveLastDeployableShaAllSkippedFailsHonest(): Promise<void> {
+  const originalFetch = globalThis.fetch;
+  (globalThis as unknown as { fetch: typeof fetch }).fetch = (async () =>
+    new Response(
+      JSON.stringify([
+        { sha: "aaa1111ffffffffffffffffffffffffffffffff", commit: { message: "chore: baseline [skip ci]" } },
+        { sha: "bbb2222ffffffffffffffffffffffffffffffff", commit: { message: "chore: baseline2 [ci skip]" } },
+      ]),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )) as typeof fetch;
+  try {
+    const resolved = await resolveLastDeployableSha("Supremeai-bd/supremeai", "tok", "aaa1111");
+    assert.equal(resolved, null, "all-skip history refuses to invent a baseline (caller keeps HEAD — old behavior)");
+  } finally {
+    (globalThis as unknown as { fetch: typeof fetch }).fetch = originalFetch;
+  }
+}
+
+async function testResolveLastDeployableShaFailureHonest(): Promise<void> {
+  const originalFetch = globalThis.fetch;
+  (globalThis as unknown as { fetch: typeof fetch }).fetch = (async () =>
+    new Response("rate limited", { status: 403 })) as typeof fetch;
+  try {
+    assert.equal(
+      await resolveLastDeployableSha("Supremeai-bd/supremeai", "tok", "aaa1111"),
+      null,
+      "API failure returns null — caller falls back to HEAD (no invented baseline)",
+    );
+  } finally {
+    (globalThis as unknown as { fetch: typeof fetch }).fetch = originalFetch;
+  }
+  // missing args short-circuit
+  assert.equal(await resolveLastDeployableSha("", "tok", "abc"), null);
+  assert.equal(await resolveLastDeployableSha("Supremeai-bd/supremeai", "", ""), null);
+}
+
 async function main(): Promise<void> {
   console.log("Running #1250 path-relevance tests...");
   testGlobMatchesFnmatchcase();
@@ -126,7 +230,13 @@ async function main(): Promise<void> {
   await testFetchChangedFilesHttpFailureIsNullNotEmpty();
   await testFetchChangedFilesLargeDiffFailsClosed();
   await testFetchChangedFilesHappyPath();
-  console.log("✅ All #1250 path-relevance tests PASSED!");
+  console.log("Running #1054 deployable-baseline tests...");
+  testSkipCiMessageDetection();
+  await testResolveLastDeployableShaSkipsAutoCommit();
+  await testResolveLastDeployableShaHeadDeployable();
+  await testResolveLastDeployableShaAllSkippedFailsHonest();
+  await testResolveLastDeployableShaFailureHonest();
+  console.log("✅ All #1250 path-relevance + #1054 deployable-baseline tests PASSED!");
 }
 
 main().catch((err) => {
