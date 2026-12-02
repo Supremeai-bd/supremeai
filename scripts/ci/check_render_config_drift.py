@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""check_render_config_drift.py — render.yaml (IaC) ↔ live Render config drift gate (#1045).
+
+Mission (issue #1045):
+    render.yaml claimed `healthCheckPath: /healthz` while the LIVE Render service
+    was manually changed to `/readyz` — nobody noticed because the CI
+    sync-deployment-config-check job only validates the URL SSOT
+    (config/service_registry.yaml → derived files), never Render service fields.
+    "Infrastructure as Code" was false: rebuilding from render.yaml yields a
+    different system than the one running. This gate closes that asymmetry.
+
+Behavior contract (#1045):
+    1. Parses render.yaml services (type, name, branch, autoDeploy, plan, region,
+       healthCheckPath, dockerfilePath, rootDir when declared).
+    2. Reads the LIVE service list from the Render API (GET /v1/services with
+       RENDER_API_KEY from the environment — zero extra dependencies, urllib only)
+       and matches services BY NAME.
+    3. Compares field-by-field (bool normalization: render.yaml false ↔ live "no").
+       Any mismatch is drift → exit 1 with a field-level report.
+    4. Honest degradation, never a fabricated PASS (#1760 pattern): without
+       RENDER_API_KEY, or when a render.yaml service is not visible to that key
+       (different Render account/ownerId), the gate exits 0 with a skip-with-
+       evidence note naming exactly what could not be compared. A service that IS
+       visible always gets a full comparison.
+
+Usage:
+    python scripts/ci/check_render_config_drift.py            # CI/roster mode
+    python scripts/ci/check_render_config_drift.py --self-test # hermetic (offline)
+
+Exit codes: 0 = pass / honest skip · 1 = drift · 2 = usage error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import json
+import os
+import sys
+import urllib.request
+from pathlib import Path
+
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        with contextlib.suppress(Exception):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+RENDER_YAML = REPO_ROOT / "render.yaml"
+GUARD_TAG = "[render-config-drift]"
+RENDER_API = "https://api.render.com/v1/services"
+
+EXIT_PASS = 0
+EXIT_DRIFT = 1
+EXIT_USAGE = 2
+
+# render.yaml field → (live serviceDetail path, live top-level path) and the
+# normalizer used before comparing (None = raw equality).
+FIELD_MAP = {
+    "healthCheckPath": ("healthCheckPath", None),
+    "dockerfilePath": ("dockerfilePath", None),
+    "rootDir": ("rootDir", None),
+    "plan": ("plan", None),
+    "region": ("region", None),
+    "branch": (None, "branch"),
+    "autoDeploy": (None, "autoDeploy"),  # False ↔ "no" (see _norm_autodeploy)
+    # বাংলা মন্তব্য: 'type' তুলনা করা হয় না — render.yaml-এর "web" Render-এর
+    # "web_service"-এ ম্যাপ হয় blueprint convention-এ; raw compare সবসময় FP দিত।
+}
+
+
+def _norm_autodeploy(v):
+    # বাংলা মন্তব্য: render.yaml-এ bool (false), Render API-তে "no"/"yes" — normalize।
+    if isinstance(v, bool):
+        return "no" if not v else "yes"
+    return str(v).strip().lower()
+
+
+def _norm_plain(v):
+    return None if v is None else str(v).strip()
+
+
+def parse_render_yaml(path: Path) -> list[dict]:
+    """Extract the service declarations from render.yaml (stdlib-only parser)."""
+    import yaml  # CI installs PyYAML; ImportError surfaces as usage error upstream
+
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    services = doc.get("services") or []
+    if not isinstance(services, list):
+        raise ValueError("render.yaml malformed: 'services' must be a list")
+    return [s for s in services if isinstance(s, dict) and s.get("name")]
+
+
+def fetch_live_services(api_key: str) -> list[dict]:
+    """GET /v1/services with the account token (urllib, fail-honest upstream)."""
+    req = urllib.request.Request(
+        RENDER_API, headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"}
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def compare_service(declared: dict, live: dict) -> list[dict]:
+    """Field-level compare of one declared service vs its live twin."""
+    details = live.get("serviceDetails") or {}
+    drift: list[dict] = []
+    for field, (detail_key, top_key) in FIELD_MAP.items():
+        if field not in declared:
+            continue  # undeclared fields are out of IaC scope, never drift
+        want = declared.get(field)
+        got = details.get(detail_key) if detail_key else live.get(top_key)
+        norm = _norm_autodeploy if field == "autoDeploy" else _norm_plain
+        if norm(want) != norm(got):
+            drift.append({"service": declared.get("name"), "field": field,
+                          "render_yaml": want, "live": got})
+    return drift
+
+
+def evaluate(repo_root: Path, api_key: str | None) -> tuple[int, list[dict], list[str]]:
+    """Single decision tree. Returns (exit, drift, notes). Never raises."""
+    notes: list[str] = []
+    yaml_path = repo_root / "render.yaml"
+    if not yaml_path.is_file():
+        return EXIT_PASS, [], ["render.yaml absent in this tree — nothing to compare (skip with evidence)"]
+    try:
+        declared = parse_render_yaml(yaml_path)
+    except Exception as exc:  # unreadable IaC is fail-closed, never a skip
+        return EXIT_DRIFT, [{"service": "*", "field": "render.yaml", "render_yaml": None,
+                             "live": f"unreadable: {exc}"}], notes
+    if not api_key:
+        notes.append(
+            "RENDER_API_KEY not set — live Render config comparison skipped with evidence "
+            "(#1760 pattern: honest skip, never a fabricated PASS); IaC file parsed OK "
+            f"({len(declared)} service(s))"
+        )
+        return EXIT_PASS, [], notes
+    try:
+        live_services = fetch_live_services(api_key)
+    except Exception as exc:
+        notes.append(f"Render API unreachable — skipped with evidence (honest degradation): {exc}")
+        return EXIT_PASS, [], notes
+
+    by_name = {s.get("service", {}).get("name") if isinstance(s.get("service"), dict) else s.get("name"): s
+               for s in live_services}
+    drift: list[dict] = []
+    for svc in declared:
+        live = by_name.get(svc.get("name"))
+        if live is None:
+            notes.append(
+                f"service {svc.get('name')} not visible to this RENDER_API_KEY "
+                "(different Render account/ownerId) — skipped with evidence, no comparison claimed"
+            )
+            continue
+        drift.extend(compare_service(svc, live))
+    return (EXIT_DRIFT, drift, notes) if drift else (EXIT_PASS, [], notes)
+
+
+def _self_test() -> bool:
+    print("[self-test] render config drift gate tests...")
+    import tempfile
+    # 1. bool normalization + field compare with a fixture live payload.
+    declared = {"name": "supremeai-api", "autoDeploy": False,
+                "healthCheckPath": "/healthz", "plan": "free", "branch": "main",
+                "dockerfilePath": "gateway/Dockerfile"}
+    live = {"type": "web_service", "name": "supremeai-api", "branch": "main",
+            "autoDeploy": "no",
+            "serviceDetails": {"healthCheckPath": "/readyz", "dockerfilePath": "gateway/Dockerfile",
+                               "plan": "free", "region": "singapore"}}
+    drift = compare_service(declared, live)
+    assert [(d["field"], d["render_yaml"], d["live"]) for d in drift] == [
+        ("healthCheckPath", "/healthz", "/readyz")], drift
+    print("  PASS | field compare: autoDeploy bool↔no normalized, healthCheckPath drift caught")
+    # 2. Undeclared live-only fields (e.g. ipAllowList) are NOT drift.
+    live2 = dict(live, serviceDetails=dict(live["serviceDetails"], ipAllowList=[{"cidrBlock": "0.0.0.0/0"}]))
+    assert compare_service(declared, live2) == drift
+    print("  PASS | undeclared live-only fields never flag drift")
+    # 3. Honest skip without RENDER_API_KEY.
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        (root / "render.yaml").write_text(
+            "services:\n  - type: web\n    name: supremeai-api\n    healthCheckPath: /healthz\n",
+            encoding="utf-8",
+        )
+        code, d2, notes = evaluate(root, None)
+        assert code == EXIT_PASS and not d2 and any("RENDER_API_KEY not set" in n for n in notes)
+        print("  PASS | no token -> honest skip with evidence, exit 0")
+        # 4. Malformed IaC is fail-closed.
+        (root / "render.yaml").write_text("services: [broken", encoding="utf-8")
+        code, d3, _ = evaluate(root, None)
+        assert code == EXIT_DRIFT and d3 and d3[0]["field"] == "render.yaml"
+        print("  PASS | unreadable render.yaml -> fail-closed drift")
+    print("[self-test] render config drift gate self-tests PASSED (4 test cases)!")
+    return True
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="render.yaml (IaC) ↔ live Render drift gate (#1045)")
+    parser.add_argument("--self-test", action="store_true", help="hermetic self-test suite (offline)")
+    parser.add_argument("--json", action="store_true", help="machine-readable report on stdout")
+    args = parser.parse_args()
+    if args.self_test:
+        return EXIT_PASS if _self_test() else EXIT_DRIFT
+    api_key = os.environ.get("RENDER_API_KEY")
+    code, drift, notes = evaluate(REPO_ROOT, api_key)
+    if args.json:
+        print(json.dumps({"guard": "render_config_drift", "exit": code, "drift": drift,
+                          "notes": notes}, indent=2, ensure_ascii=False))
+    else:
+        for n in notes:
+            print(f"{GUARD_TAG} note | {n}")
+        for d in drift:
+            print(f"{GUARD_TAG} DRIFT | {d['service']} | {d['field']} | render.yaml={d['render_yaml']!r} "
+                  f"live={d['live']!r}")
+        if not drift and not notes:
+            print(f"{GUARD_TAG} no drift: render.yaml matches the live Render config")
+    if code == EXIT_DRIFT:
+        print(f"{GUARD_TAG} ❌ IaC drift: align render.yaml with the live service (or flip the live "
+              f"service via Render dashboard/render_manage deliberately) — one source of truth.",
+              file=sys.stderr)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

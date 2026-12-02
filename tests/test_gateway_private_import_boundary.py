@@ -149,8 +149,9 @@ def test_core_monitoring_facade_reexports_collector():
         isinstance(n, ast.FunctionDef) and n.name == "__getattr__" for n in tree.body
     )
     assert has_getattr, "facade lost its __getattr__ re-export mechanism"
-    assert "core._monitoring_legacy" in src, (
-        "facade no longer references core._monitoring_legacy — re-export chain changed?"
+    assert "core.monitoring.request_metrics" in src, (
+        "facade no longer references core.monitoring.request_metrics — "
+        "re-export chain changed? (#1087 ruling 3: SSOT moved off core._monitoring_legacy)"
     )
 
 

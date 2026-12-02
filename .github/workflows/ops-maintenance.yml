@@ -2060,14 +2060,8 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Purge stale completed workflow runs
-        env:
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          python scripts/ci/purge_stale_workflow_runs.py --min-age-days 2 --max-deletions 100
-
+      # বাংলা: workflow-run purge এখন unified-pipeline.yml-এর `cleanup-pipeline-logs` job-এ (TelDrive
+      # archive-before-delete, success সংরক্ষিত) — দুই janitor-এর বিরোধী নীতি এড়াতে এখান থেকে সরানো।
       - name: Nightly Git Optimization, Cache Eviction & Blob/Dependency Hygiene
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.GITHUB_TOKEN }}
