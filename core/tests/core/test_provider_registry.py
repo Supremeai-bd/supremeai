@@ -16,7 +16,7 @@ from core.llm.provider_registry import (
     NoCompatibleProviderError,
     ProviderDescriptor,
     ProviderHealth,
-    ProviderRegistry,
+    ModelCapabilityProviderRegistry,
 )
 
 
@@ -41,7 +41,7 @@ def test_ac1_credential_provider_model_capability_independent() -> None:
         provider="groq",
         capabilities=frozenset({Capability.TEXT}),
     )
-    reg = ProviderRegistry(_models())
+    reg = ModelCapabilityProviderRegistry(_models())
     prov = reg.select(Capability.TEXT).provider
     # চারটি স্বতন্ত্র ধারণা — কোনোটা অন্যটার ভেতরে গলে যায় না।
     assert prov.credential == cred
@@ -55,7 +55,7 @@ def test_ac1_credential_provider_model_capability_independent() -> None:
 
 
 def test_ac2_selection_is_descriptor_not_sdk_object() -> None:
-    sel = ProviderRegistry(_models()).select(Capability.EMBEDDING)
+    sel = ModelCapabilityProviderRegistry(_models()).select(Capability.EMBEDDING)
     assert isinstance(sel.model, ModelDescriptor)
     assert not hasattr(sel, "client") and not hasattr(sel, "sdk")
     # Selection শুধু descriptor বহন করে — vendor পার্থক্য adapter-স্তরেই থাকে।
@@ -66,7 +66,7 @@ def test_ac2_selection_is_descriptor_not_sdk_object() -> None:
 
 
 def test_ac3_mark_unavailable_then_available_roundtrip() -> None:
-    reg = ProviderRegistry(_models())
+    reg = ModelCapabilityProviderRegistry(_models())
     reg.mark_unavailable("groq", "invalid credential (401)")
     with pytest.raises(NoCompatibleProviderError):
         reg.select(Capability.VISION)  # শুধু groq-ই vision দেয়
@@ -75,7 +75,7 @@ def test_ac3_mark_unavailable_then_available_roundtrip() -> None:
 
 
 def test_ac3_unknown_provider_and_empty_reason_fail_honest() -> None:
-    reg = ProviderRegistry(_models())
+    reg = ModelCapabilityProviderRegistry(_models())
     with pytest.raises(KeyError):
         reg.mark_unavailable("nope", "x")
     with pytest.raises(ValueError):
@@ -86,7 +86,7 @@ def test_ac3_unknown_provider_and_empty_reason_fail_honest() -> None:
 
 
 def test_ac4_alternate_provider_selected_when_primary_down() -> None:
-    reg = ProviderRegistry(_models())
+    reg = ModelCapabilityProviderRegistry(_models())
     reg.mark_unavailable("groq", "outage")
     sel = reg.select(Capability.REASONING)
     assert sel.provider.name == "openai"  # policy-permitted fallback
@@ -100,7 +100,7 @@ def test_ac5_retired_model_excluded_and_visible(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr("core.llm.provider_registry._RETIRED_MODELS", {"openai/test-b"})
-    reg = ProviderRegistry(_models())
+    reg = ModelCapabilityProviderRegistry(_models())
     with pytest.raises(NoCompatibleProviderError) as err:
         reg.select(Capability.EMBEDDING)
     assert "retired" in err.value.evidence["openai/test-b"]
@@ -112,7 +112,7 @@ def test_ac5_retired_model_excluded_and_visible(
 
 
 def test_ac6_only_attr_names_stored_never_values() -> None:
-    reg = ProviderRegistry(_models())
+    reg = ModelCapabilityProviderRegistry(_models())
     sel = reg.select(Capability.TEXT)
     blob = f"{sel!r}{sel.provider!r}{reg.health_snapshot()}"
     assert "groq_api_key" in blob  # attr-নাম আছে
@@ -133,7 +133,7 @@ def test_ac6_only_attr_names_stored_never_values() -> None:
 
 
 def test_ac7_success_path_deterministic() -> None:
-    reg = ProviderRegistry(_models())
+    reg = ModelCapabilityProviderRegistry(_models())
     first = reg.select(Capability.TEXT)
     second = reg.select(Capability.TEXT)
     assert (first.model.model, first.provider.name) == (
@@ -143,7 +143,7 @@ def test_ac7_success_path_deterministic() -> None:
 
 
 def test_ac7_invalid_key_then_quota_then_outage_all_skip() -> None:
-    reg = ProviderRegistry(_models())
+    reg = ModelCapabilityProviderRegistry(_models())
     reg.mark_unavailable("groq", "invalid key (401)")
     reg.mark_unavailable("openai", "quota exhausted (429)")
     with pytest.raises(NoCompatibleProviderError) as err:
@@ -155,7 +155,7 @@ def test_ac7_invalid_key_then_quota_then_outage_all_skip() -> None:
 
 
 def test_ac7_incompatible_capability_structured_failure() -> None:
-    reg = ProviderRegistry(_models())
+    reg = ModelCapabilityProviderRegistry(_models())
     with pytest.raises(NoCompatibleProviderError) as err:
         reg.select(Capability.VISION, exclude_models={"groq/test-vision"})
     assert err.value.capability is Capability.VISION
@@ -164,12 +164,13 @@ def test_ac7_incompatible_capability_structured_failure() -> None:
 
 def test_ac7_unknown_provider_in_declaration_rejected() -> None:
     with pytest.raises(ValueError, match="without credentials"):
-        ProviderRegistry({"ghost/model": ("ghost", frozenset({Capability.TEXT}))})
+        ModelCapabilityProviderRegistry({"ghost/model": ("ghost", frozenset({Capability.TEXT}))})
 
 
 def test_ac7_health_snapshot_shape() -> None:
-    reg = ProviderRegistry(_models())
+    reg = ModelCapabilityProviderRegistry(_models())
     reg.mark_unavailable("openai", "provider outage")
     snap = reg.health_snapshot()
     assert snap["groq"] == ProviderHealth.AVAILABLE.value
     assert snap["openai"] == ProviderHealth.UNAVAILABLE.value
+
