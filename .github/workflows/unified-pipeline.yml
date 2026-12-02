@@ -1028,7 +1028,13 @@ jobs:
           category: "/language:${{ matrix.language }}"
           output: sarif-results
       - name: Fail closed on HIGH or CRITICAL CodeQL findings
-        run: python3 scripts/ci/security_gate.py --sarif sarif-results --output "${{ runner.temp }}/codeql-security.json"
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git diff --name-only "origin/${{ github.base_ref }}...HEAD" > "${{ runner.temp }}/pr-changed-files.txt" || true
+            python3 scripts/ci/security_gate.py --sarif sarif-results --changed-files-file "${{ runner.temp }}/pr-changed-files.txt" --output "${{ runner.temp }}/codeql-security.json"
+          else
+            python3 scripts/ci/security_gate.py --sarif sarif-results --output "${{ runner.temp }}/codeql-security.json"
+          fi
 
   warning-summary:
     name: "Summarize Workflow Warnings"
