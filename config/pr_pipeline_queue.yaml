@@ -104,3 +104,9 @@ queue:
     lane: agent
     status: open
     reason: "Final divergent-enum sweep batch (#1102): closes the last eight names and takes the tree from 18 divergent enums to 0. Five merged onto unions (ExecutionStatus, AttackType, MetricType, ProviderStatus, VulnerabilityType) and eleven renamed because they were different concepts (MetricName, PolicyApplicability, ApprovalProposalState, ChangeProposalState, QueuedTaskType, CiTaskType, four TaskPriority scales). Includes the ratchet test that fails if any enum name regains two conflicting value sets. Duplicate class names 241 to 223. 117 tests."
+  - pr: 1160
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "Widest duplicate-class cluster (#1102): eight modules declared AnomalyDetector for eight different detectors (bug prediction, adversarial input, performance metrics, data trends, guardian, sentinel, cloud quota, behavioural security). Nothing shared but the name. Each renamed for what it detects; insight_mage re-export updated; three test modules alias the rename so their assertions are unchanged. Duplicate class names 223 to 222. 13 tests including a ratchet that fails if AnomalyDetector is declared again."
