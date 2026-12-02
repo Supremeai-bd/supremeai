@@ -1,6 +1,6 @@
 {
   "schema": "mirror-registry/1",
-  "updated": "2026-11-30",
+  "updated": "2026-12-02",
   "authority": "Issue #990 Phase 3 + Issue #996 P1.1 W0–W8 (Post-Batch-4 P0–P6 completed: 72 -> 10 cross-repo pairs, permanent floor <= 20, new=0). Rule 12/13.",
   "notes": "প্রতিটি entry: source_ssot (আসল কোথায়), consumer (কোথায় কপি বাস করে), sync_mechanism, প্রমাণ-গার্ড (drift_guard স্ক্রিপ্ট বা proving_test — দুই-একটি অবশ্যই থাকতে হবে), in-repo হলে expiry নেই কিন্তু review_date থাকবে; cross-repo হলে expiry বাধ্যতামূলক এবং cross_repo_clone_allowlist.json-এ ম্যাচিং glob থাকতে হবে। decommission_waves = mirror-decommission রোডম্যাপের ওয়েভ ম্যাপ (Issue #996 P1.1 W1–W7 সম্পন্ন: PR #241, #242, #245 — ক্রস-রিপো পেয়ার ৭২ -> ৩৩)।",
   "entries": [
@@ -83,6 +83,46 @@
       "proving_test": "tests/test_cross_repo_duplicates.py",
       "reason": "ঘোষিত CI workflow-warning সারসংক্ষেপ এক্স্যাক্ট টুইন — পাবলিক CI-তে verify_ci_parity_twins.py দ্বারা বাইট-টু-বাইট যাচাইকৃত (#251)",
       "expiry": "2027-05-31"
+    },
+    {
+      "id": "in-repo/gateway-agents-state_manager",
+      "kind": "in-repo",
+      "source_ssot": "core/external_agents/control/state_manager.py",
+      "consumer": "gateway/agents/external_agents/control/state_manager.py",
+      "sync_mechanism": "mirror + drift ratchet (#1101)",
+      "drift_guard": "scripts/ci/gateway_agents_mirror_drift_guard.py",
+      "reason": "gateway/agents/ কপি core/ SSOT থেকে কপি করা হয়েছিল, তারপর ছোট drift (CRLF-নরমালাইজড ~8 diff-line)। #1101 র‍্যাচেট-গার্ড নতুন বিচ্ছিন্নতা fail-closed আটকায়; পূর্ণ MERGE/ডেড-কপি সিদ্ধান্ত #1100/#1085-এ।",
+      "review_date": "2027-05-31"
+    },
+    {
+      "id": "in-repo/gateway-agents-pr_manager",
+      "kind": "in-repo",
+      "source_ssot": "core/external_agents/verification/pr_manager.py",
+      "consumer": "gateway/agents/external_agents/verification/pr_manager.py",
+      "sync_mechanism": "mirror + drift ratchet (#1101)",
+      "drift_guard": "scripts/ci/gateway_agents_mirror_drift_guard.py",
+      "reason": "gateway/agents/ কপি core/ SSOT থেকে কপি করা হয়েছিল, তারপর ছোট drift (CRLF-নরমালাইজড ~16 diff-line)। #1101 র‍্যাচেট-গার্ড নতুন বিচ্ছিন্নতা fail-closed আটকায়; পূর্ণ MERGE/ডেড-কপি সিদ্ধান্ত #1100/#1085-এ।",
+      "review_date": "2027-05-31"
+    },
+    {
+      "id": "in-repo/gateway-agents-job_api",
+      "kind": "in-repo",
+      "source_ssot": "core/external_agents/control/job_api.py",
+      "consumer": "gateway/agents/external_agents/control/job_api.py",
+      "sync_mechanism": "mirror + drift ratchet (#1101)",
+      "drift_guard": "scripts/ci/gateway_agents_mirror_drift_guard.py",
+      "reason": "gateway/agents/ কপি core/ SSOT থেকে কপি করা হয়েছিল, তারপর ছোট drift (CRLF-নরমালাইজড ~23 diff-line)। #1101 র‍্যাচেট-গার্ড নতুন বিচ্ছিন্নতা fail-closed আটকায়; পূর্ণ MERGE/ডেড-কপি সিদ্ধান্ত #1100/#1085-এ।",
+      "review_date": "2027-05-31"
+    },
+    {
+      "id": "in-repo/gateway-agents-synaptic_dream",
+      "kind": "in-repo",
+      "source_ssot": "core/workers/synaptic_dream.py",
+      "consumer": "gateway/agents/workers/synaptic_dream.py",
+      "sync_mechanism": "mirror + drift ratchet (#1101)",
+      "drift_guard": "scripts/ci/gateway_agents_mirror_drift_guard.py",
+      "reason": "gateway/agents/ কপি core/ SSOT থেকে কপি করা হয়েছিল, তারপর ছোট drift (CRLF-নরমালাইজড ~14 diff-line)। #1101 র‍্যাচেট-গার্ড নতুন বিচ্ছিন্নতা fail-closed আটকায়; পূর্ণ MERGE/ডেড-কপি সিদ্ধান্ত #1100/#1085-এ।",
+      "review_date": "2027-05-31"
     }
   ],
   "decommission_waves": [
