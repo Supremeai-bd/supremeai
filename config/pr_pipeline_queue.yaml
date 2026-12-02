@@ -44,3 +44,27 @@ queue:
     lane: agent
     status: open
     reason: "Consolidates my own #1255 (learning store Supabase persistence, fixes #1182) plus #1259/#1260 (closure receipts for #1029 sync endpoints and #1189 bridge lifecycle correction) onto latest main. Verified the learning_gate.ts diff carries my fix intact (removes the local-file fs.readFileSync/writeFileSync implementation, replaces with the Supabase REST version)."
+  - pr: 1270
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1271
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1273
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1275
+    repo: supremeai
+    level: 1
+    lane: agent
+    status: open
+    reason: "Fixes #1256 (filed from #1182 follow-up): plan_store.ts had the identical ephemeral-local-file bug as the pre-fix learning store. Migrated to a new Supabase table tower_execution_plans (RLS enabled, zero policies, verified live) via the same getSupabaseConfig/supabaseHeaders helpers; awaited the two caller call sites in planning.tools.ts/master_diagnose.tools.ts (both already inside async functions). Verified in an isolated sandbox against the real plan_store.ts/adapters/supabase/index.ts/lib/http.ts with fetch mocked: fail-closed on network error, non-2xx, malformed body, and empty-array-on-write; a full mocked round trip (save->get->list->updateStatus->re-fetch) proves persistence."
