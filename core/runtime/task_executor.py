@@ -9,12 +9,12 @@ from typing import Any
 from core.integration_layer import SupremeAIIntegrator
 from core.monitoring.logging_config import logger
 from core.provider_rate_limiter import IntelligentRateLimiter, get_provider_rate_limiter
-from core.task_contract import TaskContract
+from core.task_contract import OrchestrationTaskContract
 from core.runtime.task_context import TaskContext
 
 
 class TaskExecutor:
-    """Executes a TaskContract through the SupremeAI multi-domain reasoning stack."""
+    """Executes a OrchestrationTaskContract through the SupremeAI multi-domain reasoning stack."""
 
     def __init__(
         self,
@@ -24,7 +24,7 @@ class TaskExecutor:
         self.ai_system = ai_system
         self.rate_limiter = rate_limiter or get_provider_rate_limiter()
 
-    async def execute(self, task: TaskContract, context: TaskContext) -> dict[str, Any]:
+    async def execute(self, task: OrchestrationTaskContract, context: TaskContext) -> dict[str, Any]:
         """Execute the task under timeout and budget constraints."""
         start_time = time.perf_counter()
         logger.info(f"⚡ Executing Task [{task.task_id}]: {task.goal[:80]}")
@@ -70,3 +70,4 @@ class TaskExecutor:
             "execution_time_ms": elapsed_ms,
             "components_used": components,
         }
+
