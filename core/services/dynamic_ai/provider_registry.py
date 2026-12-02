@@ -98,7 +98,7 @@ class ProviderConfig:
         return (self.success_count / total) * 100
 
 
-class ProviderRegistry:
+class DynamicAiProviderRegistry:
     """
     Dynamic registry of all AI providers
     Providers are registered at startup and can be added/removed at runtime
@@ -651,3 +651,4 @@ class ProviderRegistry:
             }
 
         return summary
+
