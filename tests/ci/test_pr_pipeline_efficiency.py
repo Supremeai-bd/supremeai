@@ -246,3 +246,99 @@ def is_unverified_bridge_pr(pr): return False
     assert "not merge approval" in summary.read_text()
     if case == "owner": assert report["owner_review_required"] is True
     if case == "hold": assert report["reason"] == "active_review_hold"
+
+
+@pytest.mark.parametrize("mode,eligible,rc", [
+    ("head", "true", 0), ("other", "false", 0), ("blocked", "false", 0),
+    ("offline", None, 1), ("label_error", None, 1),
+])
+def test_queue_wait_is_not_a_failure_or_verification(tmp_path, mode, eligible, rc):
+    # বাংলা: real workflow shell; trusted helper CLI mocked, network/queue writes নয়।
+    step = next(s for s in JOBS["resolve-execution-tier"]["steps"] if s.get("id") == "queue-check")
+    fake = tmp_path / "python3"
+    fake.write_text("#!/usr/bin/env python3\n" + '''import os, sys
+args = sys.argv[1:]
+mode = os.environ['MODE']
+if '--next-pr' in args:
+    if mode == 'offline': sys.exit(1)
+    print('supremeai#1147' if mode == 'head' else 'supremeai#1146' if mode == 'other' else '')
+elif '--live-queue' in args and mode == 'label_error': sys.exit(1)
+''')
+    # Use absolute interpreter to avoid recursion through the mocked executable.
+    fake.write_text(fake.read_text().replace("#!/usr/bin/env python3", "#!" + sys.executable, 1))
+    fake.chmod(0o755)
+    output, summary = tmp_path / "outputs", tmp_path / "summary"
+    env = {**os.environ, "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"], "MODE": mode,
+           "PR_NUMBER": "1147", "GITHUB_REPOSITORY": "Supremeai-bd/supremeai", "CAN_LABEL": "true",
+           "GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary)}
+    result = subprocess.run(["bash", "-eo", "pipefail", "-c", step["run"]], env=env,
+                            capture_output=True, text=True, timeout=10)
+    assert (result.returncode != 0) == (rc != 0), result.stderr
+    if eligible is None:
+        assert not output.exists(), "unknown evidence must not become queue wait/success"
+    else:
+        assert output.read_text().strip() == f"eligible={eligible}"
+        if eligible == "false": assert "WAITING — not verified" in summary.read_text()
+    for name in ("guardian-preflight", "fatal-gate"):
+        assert "outputs.queue_eligible == 'true'" in JOBS[name]["if"]
+    assert "outputs.queue_eligible != 'false'" in JOBS["verify-pr"]["if"]
+    assert "needs.verify-pr.result == 'success'" in JOBS["ai-evaluate-and-approve"]["if"]
+
+
+@pytest.mark.parametrize("failure,retry", [("http 503", True), ("http 502", True),
+    ("http 504", True), ("connection reset", True), ("HTTP 401", False),
+    ("HTTP 403", False), ("HTTP 422", False), ("HTTP 429", False)])
+def test_queue_read_transport_repairs_are_bounded(monkeypatch, failure, retry):
+    from scripts.ci import sync_pr_queue_labels as queue
+    calls, waits = [], []
+    def read(*args, **kwargs):
+        calls.append(kwargs)
+        if len(calls) == 1:
+            raise subprocess.CalledProcessError(1, args[0], stderr=failure)
+        return "valid response"
+    monkeypatch.setattr(queue.subprocess, "check_output", read)
+    monkeypatch.setattr(queue.time, "sleep", waits.append)
+    if retry:
+        assert queue._gh(["api", "repos/example/pulls"]) == "valid response"
+        assert len(calls) == 2 and waits == [1]
+    else:
+        with pytest.raises(subprocess.CalledProcessError): queue._gh(["api", "repos/example/pulls"])
+        assert len(calls) == 1 and not waits
+    assert all(call["timeout"] == 25 for call in calls)
+
+
+def test_queue_retry_never_mutates_or_retries_forever(monkeypatch):
+    from scripts.ci import sync_pr_queue_labels as queue
+    calls = []
+    def timeout(*args, **kwargs):
+        calls.append(args)
+        raise subprocess.TimeoutExpired(args[0], 25)
+    monkeypatch.setattr(queue.subprocess, "check_output", timeout)
+    monkeypatch.setattr(queue.time, "sleep", lambda _: None)
+    with pytest.raises(subprocess.TimeoutExpired): queue._gh(["api", "repos/example/pulls"])
+    assert len(calls) == 2
+    calls.clear()
+    with pytest.raises(subprocess.TimeoutExpired): queue._gh(["api", "-X", "POST", "repos/example/pulls"])
+    assert len(calls) == 1
+
+
+def test_edge_metadata_approval_is_not_a_source_or_secret_allowlist(tmp_path):
+    from scripts.ci import boundary_sanitization_guard as boundary
+    manifest = "infrastructure/edge-gateway/package.json"
+    assert boundary.surface_violation(manifest) is None
+    for name in ("src/auth.ts", "package-lock.json", "package.json/secret", "../other/package.json"):
+        assert boundary.surface_violation("infrastructure/edge-gateway/" + name)
+    path = tmp_path / manifest
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"synthetic": "sb_" + "secret_" + "a" * 16}))
+    assert any("CONTENT" in item for item in boundary.scan_file(tmp_path, manifest))
+
+
+def test_hosted_only_exceptions_are_specific_and_other_heavy_jobs_stay_guarded():
+    from scripts.ci import runner_hierarchy_guard as hierarchy
+    for filename, job in (("codeql-weekly.yml", "analyze"), ("db-backup.yml", "backup")):
+        text = (ROOT / ".github/workflows" / filename).read_text()
+        block = hierarchy.split_jobs(text)[job]
+        assert "hierarchy-exception:" in block and "isolated hosted" in block
+    # Guard itself was NOT weakened globally to exempt arbitrary Ubuntu work.
+    assert "analyze" not in hierarchy.ALLOW and "backup" not in hierarchy.ALLOW
