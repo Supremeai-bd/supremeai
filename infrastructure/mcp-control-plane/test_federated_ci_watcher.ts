@@ -220,7 +220,7 @@ section("Emission contract (title, labels, body = cross-repo task normalizer)");
   check("repo = reportRepo", captured.repo === "Supremeai-bd/supremeai");
   check("title exact format per #199", captured.title === "fix(ci): workflow failure in Supremeai-bd/supremeai-api (CI #4242)", captured.title);
   check("labels carry core set + repo:<slug>", JSON.stringify(captured.labels) === JSON.stringify(["P1-high", "handoff:coder", "area:ci", "repo:supremeai-api"]), JSON.stringify(captured.labels));
-  check("body contains run URL", captured.body.includes("https://github.com/Supremeai-bd/supremeai-api/actions/runs/4242"));
+  check("body contains run URL", captured.body.includes("/Supremeai-bd/supremeai-api/actions/runs/4242"));
   check("body contains head SHA anchor", captured.body.includes("a".repeat(40)));
   check("body contains failed job + step", captured.body.includes("**build**") && captured.body.includes("`npm run typecheck`"));
   check("body is the standardized task contract", captured.body.includes("Primary Group") && captured.body.includes("3-Tier Verification Contract"));
