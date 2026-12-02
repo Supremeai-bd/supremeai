@@ -278,7 +278,7 @@ def probe_http_endpoint(
 def pipeline_snapshot(timeout: float, *, quick: bool = False) -> dict:
     """Public endpoint evidence only; never call the healer, vault or full Tower sweep."""
     services = _registry_services()
-    if not services:
+    if not services and not quick:
         raise ValueError("Service registry unavailable or empty; no health evidence")
 
     def check(item):
@@ -352,8 +352,10 @@ def pipeline_markdown(report: dict) -> str:
     healthy = sum(r["status"] == "healthy" for r in measured)
     coverage = f"**{healthy}/{len(measured)} probed endpoints reported healthy** · {len(rows) - len(measured)} not probed."
     quick = report["scope"] == "liveness"
-    title = "Production liveness (API + Tower)" if quick else "Production service health"
-    description = ("Liveness only — no dependency or readiness checks." if quick else
+    title = "Advisory production liveness report (API + Tower)" if quick else "Production service health"
+    # বাংলা মন্তব্য: report completion-কে endpoint health বা release approval বলা যাবে না।
+    description = ("Advisory, report-only — not a release gate. A successful job means the report completed, "
+                   "not that endpoints are healthy. No dependency or readiness checks." if quick else
                    "One read-only GET per registered public readiness/health endpoint. Not a deploy or inference test.")
     lines = [f"## {title}", coverage, f"Snapshot completed: **{report['observed_at']}**", "",
              description, "",
@@ -997,11 +999,19 @@ Agent workflow:
     parser.add_argument("--deep", action="store_true", help="Probe Supabase Postgres, Redis and customer domains")
     parser.add_argument("--heal", action="store_true", help="Auto-heal: sweep full health and trigger agent loop on top priority failure")
     scope = parser.add_mutually_exclusive_group()
-    scope.add_argument("--quick-liveness", action="store_true", help="Report only gateway and Tower liveness")
+    scope.add_argument("--quick-liveness", action="store_true",
+                       help="Advisory gateway/Tower report; exit 0 means report completed, not healthy endpoints")
     scope.add_argument("--pipeline-snapshot", type=Path, metavar="JSON", help="Write public health evidence; print the Actions summary")
     args = parser.parse_args(argv)
     if args.quick_liveness:
-        print(pipeline_markdown(pipeline_snapshot(args.timeout, quick=True)))
+        snapshot = pipeline_snapshot(args.timeout, quick=True)
+        print(pipeline_markdown(snapshot))
+        # বাংলা মন্তব্য: অনুপস্থিত evidence-ও warning; advisory policy-তে exit 0 অক্ষত।
+        unconfirmed = [f"{row['service']}={row['status']}" for row in snapshot["services"]
+                       if row["status"] != "healthy"]
+        if unconfirmed:
+            sys.stderr.write("::warning title=Advisory production liveness::Endpoint health is not confirmed: "
+                             + ", ".join(unconfirmed) + ". This is a report-only job, not release approval.\n")
         return 0
     if args.pipeline_snapshot:
         snapshot = pipeline_snapshot(args.timeout)
