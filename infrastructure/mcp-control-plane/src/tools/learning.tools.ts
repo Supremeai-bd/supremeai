@@ -27,7 +27,7 @@ export async function registerLearningTools(server: McpServer): Promise<void> {
       const denial = assertAccess("memory.learn", "agent");
       if (denial) return { isError: true, content: [{ type: "text", text: denial }] };
       try {
-        const record = recordLearning({ tier: tier as MemoryTier, fact, evidence: evidence ?? {}, verifiedBy: verifiedBy ?? null });
+        const record = await recordLearning({ tier: tier as MemoryTier, fact, evidence: evidence ?? {}, verifiedBy: verifiedBy ?? null });
         return { content: [{ type: "text", text: JSON.stringify(redactSensitiveData(record), null, 2) }] };
       } catch (error) {
   console.error(error instanceof Error ? error.name : "error");
@@ -52,7 +52,7 @@ export async function registerLearningTools(server: McpServer): Promise<void> {
       const denial = assertAccess("memory.recall", "viewer");
       if (denial) return { isError: true, content: [{ type: "text", text: denial }] };
       try {
-        const records = recallLearnings({ query, tier: (tier as MemoryTier) ?? null, status: (status as MemoryStatus) ?? null, limit });
+        const records = await recallLearnings({ query, tier: (tier as MemoryTier) ?? null, status: (status as MemoryStatus) ?? null, limit });
         return { content: [{ type: "text", text: JSON.stringify(redactSensitiveData({ count: records.length, records }), null, 2) }] };
       } catch (error) {
   console.error(error instanceof Error ? error.name : "error");
@@ -72,7 +72,7 @@ export async function registerLearningTools(server: McpServer): Promise<void> {
       const denial = assertAccess("memory.learning_stats", "viewer");
       if (denial) return { isError: true, content: [{ type: "text", text: denial }] };
       try {
-        return { content: [{ type: "text", text: JSON.stringify(learningStats(), null, 2) }] };
+        return { content: [{ type: "text", text: JSON.stringify(await learningStats(), null, 2) }] };
       } catch (error) {
   console.error(error instanceof Error ? error.name : "error");
         return { isError: true, content: [{ type: "text", text: JSON.stringify({ error: error instanceof Error ? error.message : String(error) }) }] };
@@ -80,3 +80,4 @@ export async function registerLearningTools(server: McpServer): Promise<void> {
     },
   );
 }
+

@@ -9,7 +9,11 @@ import {
   validateSupabaseTableName,
 } from "./security.js";
 
-function getSupabaseConfig(accountId: string) {
+// বাংলা মন্তব্য (#1182): export করা হলো যাতে src/learning/learning_gate.ts একই
+// key-chain রেজোলিউশন (rotation-সহনশীল) পুনর্ব্যবহার করতে পারে, নতুন করে
+// ডুপ্লিকেট না করে — getHealth-এর মতোই "supabase-primary" অ্যাকাউন্ট থেকে
+// service_role কী (keyChain-এর প্রথম এন্ট্রি) পায়।
+export function getSupabaseConfig(accountId: string) {
   const accounts = buildAccountRegistry();
   const account = accounts.find((a) => a.id === accountId && a.provider === "supabase");
   if (!account) throw new Error(`Supabase account not found: ${accountId}`);
@@ -36,7 +40,7 @@ function getSupabaseConfig(accountId: string) {
   return { url, keyChain, apiKey: keyChain[0].key };
 }
 
-function supabaseHeaders(apiKey: string) {
+export function supabaseHeaders(apiKey: string) {
   return {
     apikey: apiKey,
     Authorization: `Bearer ${apiKey}`,
@@ -352,4 +356,5 @@ export async function readTable(
   }
   return redactSensitiveRowFields(res.data);
 }
+
 
