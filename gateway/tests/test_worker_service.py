@@ -170,30 +170,30 @@ async def test_degraded_health_reports_queue_failure(worker_app):
 
 
 def test_task_contract_bounds_recovery_controls():
-    from worker_service import TaskContract
+    from worker_service import WorkerBoundaryContract
 
-    assert TaskContract(tenant_id="tenant-a", goal="bounded").max_retries == 3
+    assert WorkerBoundaryContract(tenant_id="tenant-a", goal="bounded").max_retries == 3
     with pytest.raises(ValidationError):
-        TaskContract(tenant_id="tenant-a", goal="too many retries", max_retries=4)
+        WorkerBoundaryContract(tenant_id="tenant-a", goal="too many retries", max_retries=4)
     with pytest.raises(ValidationError):
-        TaskContract(tenant_id="tenant-a", goal="too long", timeout_seconds=901)
+        WorkerBoundaryContract(tenant_id="tenant-a", goal="too long", timeout_seconds=901)
 
 
 def test_task_contract_requires_tenant_scope():
-    from worker_service import TaskContract
+    from worker_service import WorkerBoundaryContract
 
     with pytest.raises(ValidationError):
-        TaskContract(goal="run this")
+        WorkerBoundaryContract(goal="run this")
 
 
 def test_task_contract_validates_scrape_url_and_metadata_size():
-    from worker_service import TaskContract
+    from worker_service import WorkerBoundaryContract
 
     with pytest.raises(ValidationError):
-        TaskContract(tenant_id="tenant-a", goal="scrape", capability="scrape")
+        WorkerBoundaryContract(tenant_id="tenant-a", goal="scrape", capability="scrape")
 
     with pytest.raises(ValidationError):
-        TaskContract(
+        WorkerBoundaryContract(
             tenant_id="tenant-a",
             goal="large",
             metadata={"payload": "x" * 40_000},
@@ -203,13 +203,13 @@ def test_task_contract_validates_scrape_url_and_metadata_size():
 @pytest.mark.asyncio
 async def test_idempotency_reuses_existing_task_id():
     from worker_service import (
-        TaskContract,
+        WorkerBoundaryContract,
         _claim_idempotency,
         _idempotency_records,
         _store_idempotency_task,
     )
 
-    request = TaskContract(
+    request = WorkerBoundaryContract(
         tenant_id="tenant-idempotent",
         goal="same task",
         idempotency_key="same-request",
@@ -228,15 +228,15 @@ async def test_idempotency_reuses_existing_task_id():
 @pytest.mark.asyncio
 async def test_idempotency_rejects_payload_reuse_with_different_content():
     from worker_service import (
-        TaskContract,
+        WorkerBoundaryContract,
         _claim_idempotency,
         _idempotency_records,
         _store_idempotency_task,
     )
 
     _idempotency_records.clear()
-    first = TaskContract(tenant_id="tenant-conflict", goal="first", idempotency_key="request")
-    second = TaskContract(tenant_id="tenant-conflict", goal="second", idempotency_key="request")
+    first = WorkerBoundaryContract(tenant_id="tenant-conflict", goal="first", idempotency_key="request")
+    second = WorkerBoundaryContract(tenant_id="tenant-conflict", goal="second", idempotency_key="request")
     try:
         await _claim_idempotency(first)
         await _store_idempotency_task(first, "task-456")
@@ -247,9 +247,9 @@ async def test_idempotency_rejects_payload_reuse_with_different_content():
 
 
 def test_task_contract_accepts_supported_capabilities():
-    from worker_service import TaskContract
+    from worker_service import WorkerBoundaryContract
 
-    contract = TaskContract(
+    contract = WorkerBoundaryContract(
         tenant_id="tenant-a",
         user_id="user-a",
         goal="scrape docs",
@@ -264,9 +264,9 @@ def test_task_contract_accepts_supported_capabilities():
 
 
 def test_task_event_logging_includes_tenant_and_correlation_context(caplog):
-    from worker_service import TaskContract, _log_task_event
+    from worker_service import WorkerBoundaryContract, _log_task_event
 
-    request = TaskContract(
+    request = WorkerBoundaryContract(
         tenant_id="tenant-observed",
         user_id="user-observed",
         correlation_id="corr-123",
@@ -280,3 +280,4 @@ def test_task_event_logging_includes_tenant_and_correlation_context(caplog):
     assert record.tenant_id == "tenant-observed"
     assert record.correlation_id == "corr-123"
     assert record.task_id == "task-789"
+

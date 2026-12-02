@@ -26,6 +26,11 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "graph.json"
+# বাংলা মন্তব্য (issue #1191, 2026-12-02): রুটের graph.json root-lockdown gitignore
+# (`/*` + allowlist) দিয়ে আটকায় — তাই কমিটযোগ্য মিরর-পাথ যোগ হলো। CI/artifact
+# রান এখন দুই জায়গাতেই লেখে: রুট (Tower-এর canonical candidate) + docs/generated
+# (tracked path — এক-বার কমিট করলেই Tower-এর checkout-এ ফাইলটি পৌঁছায়)।
+OUT_COMMITTED = ROOT / "docs" / "generated" / "graph.json"
 DEFAULT_DOMAINS = {
     "studio": ROOT / "studio" / "src",
     "gateway": ROOT / "gateway",
@@ -36,6 +41,21 @@ DEPENDENCY_RELATIONS = frozenset(
     {"imports", "imports_from", "calls", "inherits", "references", "uses", "re_exports"}
 )
 IMPORT_RELATIONS = frozenset({"imports", "imports_from"})
+
+
+def _write_graph_dual(data: str) -> None:
+    """বাংলা মন্তব্য: একই বাইট দুই পাথে — রুট (Tower runtime) + docs/generated (committable mirror)।
+
+    মিরর-লেখা ব্যর্থ হলে স্ক্রিপ্ট ভাঙে না (রুটের লেখা প্রাথমিক চুক্তি) — কিন্তু stderr-এ
+    সৎ সতর্কবার্তা যায়, নীরব ব্যর্থতা নয়।
+    """
+    OUT.write_text(data, encoding="utf-8")
+    try:
+        OUT_COMMITTED.parent.mkdir(parents=True, exist_ok=True)
+        OUT_COMMITTED.write_text(data, encoding="utf-8")
+        print(f"wrote {OUT_COMMITTED} (committable mirror)")
+    except OSError as exc:
+        print(f"WARN: mirror write to {OUT_COMMITTED} failed: {exc}", file=sys.stderr)
 
 
 def _normalize_rel_path(raw_path: str) -> str:
@@ -583,12 +603,12 @@ def main(argv: list[str] | None = None) -> int:
             check=False,
         )
         if extract.returncode == 0 and generated.is_file():
-            shutil.copyfile(generated, OUT)
+            _write_graph_dual(generated.read_text(encoding="utf-8"))
             print(f"wrote {OUT} (via graphify CLI)")
             return 0
 
     if generated.is_file():
-        shutil.copyfile(generated, OUT)
+        _write_graph_dual(generated.read_text(encoding="utf-8"))
         print(f"wrote {OUT} (from cached graphify-out/graph.json)")
         return 0
 
@@ -596,7 +616,7 @@ def main(argv: list[str] | None = None) -> int:
     if not fallback_payload.get("nodes"):
         print("AST fallback produced an empty graph", file=sys.stderr)
         return 4
-    OUT.write_text(json.dumps(fallback_payload, ensure_ascii=False), encoding="utf-8")
+    _write_graph_dual(json.dumps(fallback_payload, ensure_ascii=False))
     print(f"wrote {OUT} (via stdlib AST fallback: {len(fallback_payload['nodes'])} nodes)")
     return 0
 

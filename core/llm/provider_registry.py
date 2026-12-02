@@ -97,7 +97,7 @@ class NoCompatibleProviderError(LookupError):
         )
 
 
-class ProviderRegistry:
+class ModelCapabilityProviderRegistry:
     """Capability→provider নির্বাচন — বিদ্যমান static maps থেকে নির্মিত।
 
     Model→provider ম্যাপ repo-তে স্ট্যাটিকভাবে নেই (call-time prefix
@@ -196,3 +196,4 @@ class ProviderRegistry:
             if model.retired:
                 out[f"model:{model.model}"] = "retired"
         return out
+

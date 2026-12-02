@@ -9,17 +9,17 @@ from __future__ import annotations
 import pytest
 from fastapi import HTTPException
 
-from core.worker_service import TaskContract, _claim_idempotency, _store_idempotency_task
+from core.worker_service import WorkerBoundaryContract, _claim_idempotency, _store_idempotency_task
 
 
-def _contract(**overrides: object) -> TaskContract:
+def _contract(**overrides: object) -> WorkerBoundaryContract:
     payload: dict[str, object] = {
         "tenant_id": "tenant-1",
         "goal": "do the thing",
         "idempotency_key": "key-1",
     }
     payload.update(overrides)
-    return TaskContract.model_validate(payload)
+    return WorkerBoundaryContract.model_validate(payload)
 
 
 @pytest.fixture(autouse=True)
@@ -80,3 +80,4 @@ async def test_no_key_bypasses_idempotency() -> None:
     )
     assert existing is None
     assert fingerprint
+

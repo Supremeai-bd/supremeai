@@ -4,7 +4,8 @@ from external_agents.providers.registry import (
     ChannelPolicy,
     ExecutionMode,
     ProviderCapabilities,
-    ProviderRegistry,
+    ExternalAgentProviderRegistry,
 )
 
-__all__ = ["ChannelPolicy", "ExecutionMode", "ProviderCapabilities", "ProviderRegistry"]
+__all__ = ["ChannelPolicy", "ExecutionMode", "ProviderCapabilities", "ExternalAgentProviderRegistry"]
+

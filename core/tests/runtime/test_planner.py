@@ -3,14 +3,14 @@
 
 import pytest
 from core.runtime.planner import StepStatus, get_planner
-from core.task_contract import RiskLevel, TaskContract, VerificationPolicy
+from core.task_contract import RiskLevel, OrchestrationTaskContract, VerificationPolicy
 
 
 @pytest.mark.asyncio
 async def test_planner_creates_multi_step_plan():
     planner = get_planner()
 
-    task = TaskContract(
+    task = OrchestrationTaskContract(
         goal="Develop a rate-limited cache decorator in Python",
         risk_level=RiskLevel.HIGH,
         required_capabilities=["python", "caching"],
@@ -25,3 +25,4 @@ async def test_planner_creates_multi_step_plan():
     assert plan.steps[0].status == StepStatus.PENDING
     assert len(task.plan_steps) == 3
     assert "rate_limited_cache" in task.success_criteria[0]
+

@@ -124,7 +124,7 @@ class WebScraper:
                     screen.matched,
                     screen.sources,
                 )
-            result = {
+            payload: dict[str, Any] = {
                 "success": True,
                 "url": url,
                 "title": title,
@@ -133,13 +133,10 @@ class WebScraper:
                 "status_code": response.status_code,
             }
             if screen is not None:
-                result["injection_screen"] = {
-                    "is_injection": screen.is_injection,
-                    "score": screen.score,
-                    "matched": screen.matched,
-                    "sources": screen.sources,
+                payload["injection_screen"] = {
+                    k: getattr(screen, k) for k in ("is_injection", "score", "matched", "sources")
                 }
-            return result
+            return payload
         except (httpx.RequestError, httpx.HTTPStatusError) as e:
             logger.error(f"Failed to fetch {url}: {e}")
             return {"success": False, "error": str(e), "url": url}

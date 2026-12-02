@@ -178,7 +178,7 @@ from ._render_proxy import (  # noqa: F401,E402  (re-exports)
 from ._scraping import (  # noqa: F401,E402  (re-exports)
     _SCRAPE_CACHE_TTL,
     _SCRAPER_URL,
-    ScrapeRequest,
+    BrowserProxyScrapeRequest,
     _cached_scrape,
     _proxy_to_scraper,
     _scrape_cache,
@@ -251,3 +251,4 @@ from ._url_permissions import (  # noqa: F401,E402  (re-exports)
     get_denied_urls,
     get_requests,
 )
+

@@ -21,7 +21,7 @@ import httpx
 from core.config import settings
 from core.monitoring.logging_config import logger
 
-from external_agents.contracts.task_contract import TaskContract
+from external_agents.contracts.task_contract import ExternalAgentWorkOrder
 from external_agents.control.state_manager import AgentStateManager
 
 __all__ = [
@@ -156,7 +156,7 @@ class ZCodeProvider:
     # ------------------------------------------------------------------
     # /goal prompt construction — boundaries, file targets, constraints
     # ------------------------------------------------------------------
-    def build_goal_prompt(self, task: TaskContract, brief: dict[str, Any] | None = None) -> str:
+    def build_goal_prompt(self, task: ExternalAgentWorkOrder, brief: dict[str, Any] | None = None) -> str:
         constraints = dict(task.constraints)
         file_targets = list(constraints.pop("target_files", []) or [])
         file_targets += [f for f in (brief or {}).get("target_files", []) if f not in file_targets]
@@ -195,7 +195,7 @@ class ZCodeProvider:
     # ------------------------------------------------------------------
     async def execute_goal(
         self,
-        task: TaskContract,
+        task: ExternalAgentWorkOrder,
         brief: dict[str, Any] | None = None,
         state_manager: AgentStateManager | None = None,
     ) -> GoalRunResult:
@@ -265,3 +265,4 @@ class ZCodeProvider:
             rounds=rounds,
             error=f"max rounds ({self.max_rounds}) exhausted without completion",
         )
+

@@ -35,8 +35,14 @@ RECIPE_ACTIONS: tuple[str, ...] = ("navigate", "click", "type", "wait", "extract
 MAX_RECIPE_STEPS = 100
 
 
-class ScrapeRequest(BaseModel):
-    """``POST /scrape`` body."""
+class BrowserServiceScrapeRequest(BaseModel):
+    """``POST /scrape`` body — the standalone browser/scraper relay service.
+
+    Renamed from `ScrapeRequest` (Issue #1102): three other modules declared
+    a class with that name for three different route bodies. This is the
+    hardened one (extra='forbid', bounded field lengths); the other two
+    live routes lacked any length bound at all, fixed alongside this rename.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -84,5 +90,6 @@ __all__ = [
     "BrowseRequest",
     "RecipeRequest",
     "RecipeStep",
-    "ScrapeRequest",
+    "BrowserServiceScrapeRequest",
 ]
+

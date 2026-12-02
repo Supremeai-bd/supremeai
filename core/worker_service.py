@@ -92,7 +92,7 @@ def _is_safe_scrape_url(url: str) -> bool:
         return False
 
 
-class TaskContract(BaseModel):
+class WorkerBoundaryContract(BaseModel):
     """The single tenant-scoped contract accepted by the worker boundary."""
 
     tenant_id: str = Field(min_length=1, max_length=128)
@@ -107,7 +107,7 @@ class TaskContract(BaseModel):
     execution: ExecutionEnvelope | None = None
 
     @model_validator(mode="after")
-    def validate_contract(self) -> TaskContract:
+    def validate_contract(self) -> WorkerBoundaryContract:
         if len(str(self.metadata).encode("utf-8")) > MAX_METADATA_BYTES:
             raise ValueError(f"metadata exceeds {MAX_METADATA_BYTES} bytes")
         if self.execution is not None:
@@ -440,7 +440,7 @@ async def degraded_health() -> WorkerHealthPayload:
     )
 
 
-def _request_fingerprint(request: TaskContract) -> str:
+def _request_fingerprint(request: WorkerBoundaryContract) -> str:
     payload = request.model_dump(mode="json", exclude={"idempotency_key"})
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
@@ -461,7 +461,7 @@ def _use_durable_idempotency() -> bool:
         return False
 
 
-async def _claim_durable_idempotency(request: TaskContract, fingerprint: str) -> str | None:
+async def _claim_durable_idempotency(request: WorkerBoundaryContract, fingerprint: str) -> str | None:
     if not request.idempotency_key:
         return None
     workflow_key = f"worker:{request.tenant_id}"
@@ -518,7 +518,7 @@ async def _claim_durable_idempotency(request: TaskContract, fingerprint: str) ->
             return row["external_execution_id"]
 
 
-async def _finalize_durable_idempotency(request: TaskContract, task_id: str) -> None:
+async def _finalize_durable_idempotency(request: WorkerBoundaryContract, task_id: str) -> None:
     if not request.idempotency_key:
         return
     async with get_db_session_context() as session:
@@ -539,7 +539,7 @@ async def _finalize_durable_idempotency(request: TaskContract, task_id: str) -> 
         await session.commit()
 
 
-async def _claim_idempotency(request: TaskContract) -> tuple[str, str | None]:
+async def _claim_idempotency(request: WorkerBoundaryContract) -> tuple[str, str | None]:
     """Claim idempotency durably when SQL storage is configured; use memory only in tests/dev."""
     fingerprint = _request_fingerprint(request)
     if _use_durable_idempotency():
@@ -567,7 +567,7 @@ async def _claim_idempotency(request: TaskContract) -> tuple[str, str | None]:
     return fingerprint, None
 
 
-async def _store_idempotency_task(request: TaskContract, task_id: str) -> None:
+async def _store_idempotency_task(request: WorkerBoundaryContract, task_id: str) -> None:
     if _use_durable_idempotency():
         await _finalize_durable_idempotency(request, task_id)
         return
@@ -578,7 +578,7 @@ async def _store_idempotency_task(request: TaskContract, task_id: str) -> None:
         _idempotency_records[record_key] = (_request_fingerprint(request), task_id)
 
 
-def _log_task_event(event: str, request: TaskContract, **fields: Any) -> None:
+def _log_task_event(event: str, request: WorkerBoundaryContract, **fields: Any) -> None:
     logger.info(
         "worker_task_event",
         extra={
@@ -594,7 +594,7 @@ def _log_task_event(event: str, request: TaskContract, **fields: Any) -> None:
 
 async def _process_task(payload: dict[str, Any]) -> dict[str, Any]:
     """Execute a validated, tenant-scoped task contract."""
-    contract = TaskContract.model_validate(payload)
+    contract = WorkerBoundaryContract.model_validate(payload)
     metadata = contract.metadata
     capability = contract.capability
     if capability == "scrape":
@@ -636,7 +636,7 @@ async def _process_task(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 @app.post("/tasks", dependencies=[Depends(_verify_worker_auth)])
-async def submit_task(request: TaskContract) -> JSONResponse:
+async def submit_task(request: WorkerBoundaryContract) -> JSONResponse:
     try:
         _fingerprint, existing_task_id = await _claim_idempotency(request)
         if existing_task_id:
@@ -826,4 +826,5 @@ if __name__ == "__main__":
     _start_kaggle_dispatcher()
 
     uvicorn.run(app, host="0.0.0.0", port=PORT)
+
 

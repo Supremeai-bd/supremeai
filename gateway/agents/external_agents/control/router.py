@@ -3,7 +3,7 @@ backend/external_agents/control/router.py
 =========================================
 ISSUE-1573 (Part 4): the Parallel Planner & Architect Router.
 
-Given a ``TaskContract`` the router:
+Given a ``ExternalAgentWorkOrder`` the router:
   1. picks the delivery channel per provider through the Policy Engine —
      native MCP for ZCode, policy-checked browser channel for ChatGPT/Gemini;
   2. dispatches the Planner (ChatGPT) and the Architect (Gemini)
@@ -23,7 +23,7 @@ from typing import Any
 
 from external_agents.contracts.architecture_artifact import ArchitectureArtifact
 from external_agents.contracts.planner_artifact import PlannerArtifact
-from external_agents.contracts.task_contract import AgentProvider, TaskContract
+from external_agents.contracts.task_contract import AgentProvider, ExternalAgentWorkOrder
 from external_agents.control.policy_engine import (
     PolicyDecision,
     PolicyEngine,
@@ -31,7 +31,7 @@ from external_agents.control.policy_engine import (
 )
 from external_agents.providers.chatgpt import ChatGPTProvider
 from external_agents.providers.gemini import GeminiProvider
-from external_agents.providers.registry import ProviderRegistry
+from external_agents.providers.registry import ExternalAgentProviderRegistry
 from pydantic import BaseModel, Field
 
 __all__ = ["ImplementationBrief", "PlannerArchitectRouter", "RouteOutcome"]
@@ -79,12 +79,12 @@ class PlannerArchitectRouter:
 
     def __init__(
         self,
-        registry: ProviderRegistry | None = None,
+        registry: ExternalAgentProviderRegistry | None = None,
         policy_engine: PolicyEngine | None = None,
         planner: ChatGPTProvider | None = None,
         architect: GeminiProvider | None = None,
     ) -> None:
-        self.registry = registry or ProviderRegistry()
+        self.registry = registry or ExternalAgentProviderRegistry()
         self.policy_engine = policy_engine or PolicyEngine(self.registry)
         self.planner = planner or ChatGPTProvider()
         self.architect = architect or GeminiProvider()
@@ -94,19 +94,19 @@ class PlannerArchitectRouter:
     # channel for ChatGPT/Gemini) — always policy-evaluated first.
     # ------------------------------------------------------------------
     def select_channel(
-        self, provider: AgentProvider, task: TaskContract | None = None
+        self, provider: AgentProvider, task: ExternalAgentWorkOrder | None = None
     ) -> PolicyVerdict:
         mode = self.registry.preferred_mode(provider)
         return self.policy_engine.evaluate(provider.value, mode, task)
 
-    def plan_architect_channels(self, task: TaskContract) -> tuple[PolicyVerdict, PolicyVerdict]:
+    def plan_architect_channels(self, task: ExternalAgentWorkOrder) -> tuple[PolicyVerdict, PolicyVerdict]:
         return (
             self.select_channel(self.PLANNER_PROVIDER, task),
             self.select_channel(self.ARCHITECT_PROVIDER, task),
         )
 
     # ------------------------------------------------------------------
-    async def route(self, task: TaskContract) -> RouteOutcome:
+    async def route(self, task: ExternalAgentWorkOrder) -> RouteOutcome:
         started = time.monotonic()
         planner_verdict, architect_verdict = self.plan_architect_channels(task)
         verdicts = {
@@ -167,7 +167,7 @@ class PlannerArchitectRouter:
     # ------------------------------------------------------------------
     def synthesize(
         self,
-        task: TaskContract,
+        task: ExternalAgentWorkOrder,
         plan: PlannerArtifact,
         architecture: ArchitectureArtifact | BaseException | None,
     ) -> ImplementationBrief:
@@ -201,3 +201,4 @@ class PlannerArchitectRouter:
             planner_provider=plan.provider,
             architect_provider=arch.provider if arch else None,
         )
+

@@ -1,6 +1,9 @@
+import logging
 from typing import Any
 
 from tools.browser.web_scraper import WebScraper
+
+logger = logging.getLogger("supremeai.ai_web_extractor")
 
 
 class AIWebExtractor:
@@ -12,6 +15,26 @@ class AIWebExtractor:
         page_data = self.scraper.fetch_page(url)
         if not page_data["success"]:
             return page_data
+
+        # Issue #1665: the scraper only reports a prompt-injection verdict —
+        # this is the calling layer the module's docstring says must act on it.
+        # Before this fix the flagged content (if any) went straight into the
+        # f-string prompt below with nothing checking `injection_screen` at
+        # all, which was the entire point of screening defeated at its only
+        # consumer. Refuse rather than forward — extraction on a flagged page
+        # cannot be trusted regardless of what the extraction_prompt asked for.
+        screen = page_data.get("injection_screen")
+        if screen and screen.get("is_injection"):
+            logger.warning(
+                "Refusing extraction on %s — prompt-injection matched (matched=%s, sources=%s)",
+                url, screen.get("matched"), screen.get("sources"),
+            )
+            return {
+                "success": False,
+                "url": url,
+                "error": "Refused: scraped content matched prompt-injection patterns",
+                "injection_screen": screen,
+            }
 
         try:
             from brain.model_router import ModelRouter

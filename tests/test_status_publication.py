@@ -54,6 +54,30 @@ class PayloadContract(unittest.TestCase):
         self.assertEqual(p["status"], "healthy")
         self.assertTrue(p["chat_ready"])
 
+    # বাংলা মন্তব্য (#1044): ভার্সন SSOT — হার্ডকোড-ড্রিফট র্যাচেট।
+    def test_version_ssot_matches_repo_version_file(self):
+        # হাব-পরীক্ষা: resolve_version() রিপো-রুটের VERSION ফাইলের মান ফেরত দেয়
+        version_file = (REPO_ROOT / "VERSION").read_text(encoding="utf-8").strip()
+        self.assertEqual(sp.resolve_version(), version_file)
+        root_payload = sp.build_public_root_payload(chat_ready=True)
+        self.assertEqual(root_payload["version"], version_file)
+
+    def test_version_fallback_when_file_missing(self):
+        # বাংলা: VERSION অনুপস্থিত/অপাঠ্য হলে fail-soft fallback — probe পথ কখনো ভাঙে না
+        # পদ্ধতি: মডিউল-লেভেল __file__ বানানো পাথে বদলে দিয়ে OSError-পথ প্রমাণ (Path subclass নয়)।
+        original_file = sp.__file__
+        try:
+            sp.__file__ = "/nonexistent/repo-root-for-1044-test/gateway/service/status_publication.py"
+            self.assertEqual(sp.resolve_version(), "2.0.0")
+        finally:
+            sp.__file__ = original_file
+
+    def test_app_py_has_no_hardcoded_version_literals(self):
+        # বাংলা: app.py-তে version="2.0.0" রকমের হার্ডকোড আর ফিরে আসতে পারবে না (র্যাচেট)
+        source = APP_PATH.read_text(encoding="utf-8")
+        self.assertNotIn('version="2.0.0"', source)
+        self.assertGreaterEqual(source.count("resolve_version()"), 2)
+
     def test_liveness_has_no_fleet_detail(self):
         p = sp.build_liveness_payload(
             status="healthy",
