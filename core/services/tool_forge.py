@@ -198,7 +198,7 @@ class ToolForgeService:
             signal.setitimer(signal.ITIMER_REAL, timeout_seconds)
 
         try:
-            exec(tool.compiled_code, sandbox_globals, sandbox_locals)
+            exec(tool.compiled_code, sandbox_globals, sandbox_locals)  # nosemgrep: supremeai-no-raw-eval -- restricted-namespace sandbox (Issue #704 fail-closed codegen gate)
 
             # Defense-in-depth (#1589): reject dunder-level globals injected by
             # the executed code itself (sandbox-escape staging attempts).
