@@ -98,9 +98,9 @@ class DefenseConfig:
     defense_logging: bool = True
 
 
-class InputSanitizer:
+class AdversarialInputSanitizer:
     """
-    Sanitizes inputs to remove obvious adversarial perturbations.
+    বাংলা মন্তব্য (#1098): টেনসর ইনপুট থেকে অ্যাডভারসারিয়াল পার্টারবেশন দূর করার প্রিপ্রসেসর।
     """
 
     @staticmethod
@@ -191,7 +191,7 @@ class AdversarialDetector:
 
     def __init__(self, config: DefenseConfig):
         self.config = config
-        self.input_sanitizer = InputSanitizer()
+        self.input_sanitizer = AdversarialInputSanitizer()
         self.anomaly_detector = AnomalyDetector(config)
         self.attack_signatures = {}  # Known attack signatures
 
@@ -345,7 +345,7 @@ class AdversarialDefenseSystem:
     def __init__(self, config: DefenseConfig = None):
         self.config = config or DefenseConfig()
         self.adversarial_detector = AdversarialDetector(self.config)
-        self.input_sanitizer = InputSanitizer()
+        self.input_sanitizer = AdversarialInputSanitizer()
         self.attack_history = []
         self.defense_countermeasures = {}
 

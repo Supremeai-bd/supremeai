@@ -148,3 +148,38 @@ class TestSanitizePipeline:
     def test_sanitize_extracts_constraints(self, sanitizer):
         result = sanitizer.sanitize("build this under $1000")
         assert result["constraints"]["budget"] == 1000.0
+
+
+class TestInputSanitizerSSOT:
+    """বাংলা মন্তব্য (#1098): সমগ্র `core/` কোডবেসে `InputSanitizer` একক SSOT কিনা তা AST দিয়ে যাচাই।"""
+
+    def test_single_ast_classdef_across_core(self):
+        import ast
+        from pathlib import Path
+
+        core_root = Path(__file__).resolve().parents[2]
+        definers: list[str] = []
+        for py_file in core_root.rglob("*.py"):
+            if "tests" in py_file.parts:
+                continue
+            tree = ast.parse(py_file.read_text(encoding="utf-8", errors="replace"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ClassDef) and node.name == "InputSanitizer":
+                    definers.append(py_file.relative_to(core_root).as_posix())
+
+        assert definers == ["security/input_sanitizer.py"], (
+            f"InputSanitizer must have exactly one SSOT ClassDef, found: {definers}"
+        )
+
+    def test_sql_prevention_reexports_canonical_ssot(self):
+        from core.security.injections.sql_prevention import (
+            InputSanitizer as ReexportedSanitizer,
+        )
+        from core.security.injections.sql_prevention import (
+            SQLInputSanitizer,
+        )
+
+        assert ReexportedSanitizer is InputSanitizer
+        assert SQLInputSanitizer is InputSanitizer
+        assert InputSanitizer.sanitize_identifier("users_table") == "users_table"
+        assert InputSanitizer.contains_sql_injection("DROP TABLE users") is True
