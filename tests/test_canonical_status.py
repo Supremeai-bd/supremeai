@@ -349,3 +349,59 @@ def test_diagram_type_has_the_members_its_own_prompts_reference():
                        if isinstance(s, _ast.Assign) and isinstance(s.targets[0], _ast.Name)}
     for used in ("CLASS", "SEQUENCE", "IMAGE"):
         assert used in members, f"DiagramType.{used} referenced but not defined"
+
+
+# ════════════════════════════════════════════════════════════════════════════
+# health_model.py migration (the last divergent HealthStatus)
+# ════════════════════════════════════════════════════════════════════════════
+
+@pytest.mark.tier1
+@pytest.mark.parametrize("member,expected", [
+    ("WARNING", "degraded"),
+    ("CRITICAL", "unhealthy"),
+])
+def test_health_model_legacy_members_are_aliases(member, expected):
+    """`health_model.py` spelled these in UPPERCASE. They are aliases now, so
+    the module re-exports the canonical enum with no call-site change."""
+    got = getattr(HealthStatus, member)
+    assert got.value == expected
+    assert got is normalize_health_status(expected)
+
+
+@pytest.mark.tier1
+def test_health_aliases_do_not_grow_the_vocabulary():
+    assert len(set(m.value for m in HealthStatus)) == 5
+    assert len(list(HealthStatus)) == 5
+
+
+@pytest.mark.tier1
+def test_old_database_rows_still_load():
+    """health_model wrote `str(member)` to the DB, so rows created before the
+    migration hold "HEALTHY". The read path goes through the normaliser, which
+    must accept both spellings or existing rows stop loading."""
+    for legacy in ("HEALTHY", "DEGRADED", "WARNING", "CRITICAL", "UNKNOWN", "MAINTENANCE"):
+        assert normalize_health_status(legacy) in set(HealthStatus), legacy
+    # and the new spelling round-trips
+    for member in HealthStatus:
+        assert normalize_health_status(member.value) is member
+
+
+@pytest.mark.tier1
+def test_severity_ordering_kept_the_worse_level_on_collapse():
+    """WARNING(3)+DEGRADED(4) collapsed to DEGRADED, CRITICAL(5) to UNHEALTHY.
+    A monitoring scale must never under-report, so the worse severity wins."""
+    import ast as _ast
+    import pathlib as _pathlib
+
+    src = (_pathlib.Path(__file__).resolve().parents[1]
+           / "core" / "adaptive_engine" / "health_model.py").read_text(encoding="utf-8")
+    tree = _ast.parse(src)
+    sev = None
+    for node in _ast.walk(tree):
+        if isinstance(node, _ast.Assign) and any(
+                isinstance(t, _ast.Name) and t.id == "_SEVERITY" for t in node.targets):
+            sev = {_ast.unparse(k).split(".")[-1]: v.value for k, v in zip(node.value.keys, node.value.values)}
+    assert sev is not None, "_SEVERITY not found"
+    assert sev["DEGRADED"] > sev["UNKNOWN"] > sev["HEALTHY"], sev
+    assert sev["UNHEALTHY"] > sev["DEGRADED"], sev
+    assert "WARNING" not in sev and "CRITICAL" not in sev, "legacy members still keyed"

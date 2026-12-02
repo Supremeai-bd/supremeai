@@ -131,7 +131,14 @@ class TaskContract(BaseModel):
         return self
 
 
-class HealthStatus(BaseModel):
+class WorkerHealthPayload(BaseModel):
+    """Worker readiness payload served by /health/ready and /health/degraded.
+
+    Was named `HealthStatus` until Issue #1096; that name belongs to the
+    canonical vocabulary enum in core/contracts/canonical_status.py. Field
+    shape is unchanged, and the /release SSOT delegation from #1050/#1060
+    is untouched by this rename.
+    """
     status: Literal["ready", "degraded", "not_ready"]
     role: str
     queue_configured: bool
@@ -380,13 +387,13 @@ async def liveness() -> JSONResponse:
 
     Previously this returned a static 200, so Docker/Render HEALTHCHECK kept a
     worker whose Redis/queue was down "alive" and never restarted it. It now
-    mirrors /health/ready semantics: 503 with the HealthStatus payload when
+    mirrors /health/ready semantics: 503 with the WorkerHealthPayload payload when
     the queue is unreachable, so the orchestrator can restart/route away from
     a broken instance.
     """
     queue_ok, detail = await _queue_available()
     build = _build_freshness()
-    payload = HealthStatus(
+    payload = WorkerHealthPayload(
         status="ready" if queue_ok else "not_ready",
         role=ROLE,
         queue_configured=bool(_redis_url()),
@@ -398,7 +405,7 @@ async def liveness() -> JSONResponse:
     return JSONResponse(payload.model_dump(), status_code=200 if queue_ok else 503)
 
 
-@app.get("/health/ready", response_model=HealthStatus)
+@app.get("/health/ready", response_model=WorkerHealthPayload)
 async def readiness() -> JSONResponse:
     queue_ok, detail = await _queue_available()
     build = _build_freshness()
@@ -406,7 +413,7 @@ async def readiness() -> JSONResponse:
     status = "ready" if (queue_ok and build_ok) else "not_ready"
     if not build_ok:
         detail = (detail + "; " if detail else "") + f"stale build: deployed={build['deployed_commit']} expected={build['expected_commit']}"
-    payload = HealthStatus(
+    payload = WorkerHealthPayload(
         status=status,
         role=ROLE,
         queue_configured=bool(_redis_url()),
@@ -418,11 +425,11 @@ async def readiness() -> JSONResponse:
     return JSONResponse(payload.model_dump(), status_code=200 if (queue_ok and build_ok) else 503)
 
 
-@app.get("/health/degraded", response_model=HealthStatus)
-async def degraded_health() -> HealthStatus:
+@app.get("/health/degraded", response_model=WorkerHealthPayload)
+async def degraded_health() -> WorkerHealthPayload:
     queue_ok, detail = await _queue_available()
     build = _build_freshness()
-    return HealthStatus(
+    return WorkerHealthPayload(
         status="degraded" if _state["degraded"] or not queue_ok else "ready",
         role=ROLE,
         queue_configured=bool(_redis_url()),
@@ -819,3 +826,4 @@ if __name__ == "__main__":
     _start_kaggle_dispatcher()
 
     uvicorn.run(app, host="0.0.0.0", port=PORT)
+
