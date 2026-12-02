@@ -1786,12 +1786,19 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          persist-credentials: false
+          token: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
       - name: Reconcile PR queue & sync queue:rank-N labels
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           python3 scripts/ci/sync_pr_queue_labels.py || true
+          if ! git diff --quiet config/pr_pipeline_queue.yaml; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add config/pr_pipeline_queue.yaml
+            git commit -m "chore(ci): auto-reconcile pr_pipeline_queue.yaml [skip ci]"
+            git push origin HEAD:main || true
+          fi
       - name: Update open PR branches with latest main
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
