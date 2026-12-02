@@ -70,7 +70,7 @@ def test_guard_itself_is_wired_into_ci() -> None:
         "গার্ড-টেস্ট অবশ্যই unified-pipeline.yml-এর pytest-লিস্টে (উভয় টিয়ার) যুক্ত থাকবে"
     )
 
-def test_reconcile_drops_stale_adds_missing_orders_level_then_lowest_pr() -> None:
+def test_reconcile_drops_stale_preserves_manual_order_appends_new_prs() -> None:
     m = _load_module()
     entries = [
         {"pr": 1127, "repo": "supremeai", "level": 1, "lane": "agent", "status": "open", "reason": "স্টেল"},
@@ -82,9 +82,9 @@ def test_reconcile_drops_stale_adds_missing_orders_level_then_lowest_pr() -> Non
     seq = [(e["repo"], e["pr"]) for e in new]
     assert seq == [
         ("supremeai", 1117),          # level 1 — স্টেল 1127 বাদ
-        ("supremeai-public", 301),    # level 2, lowest-PR আগে
-        ("supremeai", 1108),
-        ("supremeai", 1133),          # কিউ-বহির্ভূত খোলা PR → auto-যোগ
+        ("supremeai", 1108),          # বাংলা: বিদ্যমান manual order অক্ষত
+        ("supremeai", 1133),          # নতুন PR শেষে, আগের agent move বদলাবে না
+        ("supremeai-public", 301),
     ]
     assert report["dropped"] == ["supremeai#1127"]
     assert report["added"] == ["supremeai#1133", "supremeai-public#301"]
@@ -139,3 +139,139 @@ def test_rank_sync_job_auto_prs_reconciled_queue() -> None:
     assert "sync_pr_queue_labels.py" in raw and "pr-queue-rank-sync" in raw
     assert "config/pr_pipeline_queue.yaml" in raw, "reconcile-ফাইল টিকাতে auto-PR ধাপ থাকতে হবে"
     assert "contents: write" in raw, "push-ক্ষমতা ছাড়া reconcile-ফাইল হারিয়ে যাবে"
+
+
+def test_manual_rerank_survives_repeated_reconcile_and_promotes_after_close():
+    m = _load_module()
+    entries = [
+        {"repo": "supremeai", "pr": 30, "level": 3},
+        {"repo": "supremeai", "pr": 10, "level": 1},
+    ]
+    live = {"supremeai": {10, 20, 30}, "supremeai-public": set()}
+    new, _ = m.reconcile_entries(entries, live)
+    assert [e["pr"] for e in new] == [30, 10, 20]
+    again, report = m.reconcile_entries(new, live)
+    assert again == new and not report["reordered"]
+    promoted, _ = m.reconcile_entries(new, {**live, "supremeai": {10, 20}})
+    assert m.queue_head(promoted)["pr"] == 10
+
+
+def test_empty_queue_bootstraps_and_roundtrips():
+    import yaml
+    m = _load_module()
+    empty = m.render_queue_text("# বাংলা: হেডার\nschema_version: 1\nqueue:\n", [])
+    assert yaml.safe_load(empty)["queue"] == []
+    new, _ = m.reconcile_entries([], {"supremeai": {9, 7}, "supremeai-public": {2}})
+    assert [(e["repo"], e["pr"]) for e in new] == [
+        ("supremeai", 7), ("supremeai", 9), ("supremeai-public", 2)]
+    assert yaml.safe_load(m.render_queue_text(empty, new))["queue"] == new
+
+
+def test_partial_snapshot_is_noop_even_if_missing_repo_has_no_entries():
+    m = _load_module()
+    entries = [{"repo": "supremeai", "pr": 7}]
+    assert m.reconcile_entries(entries, {"supremeai": {7}, "supremeai-public": None})[0] == entries
+
+
+def test_rank_sync_preserves_unowned_queue_safety_labels():
+    m = _load_module()
+    plan = m.build_label_plan([{"repo": "supremeai", "pr": 7}], {
+        ("supremeai", 7): ["queue:hold", "queue:rank-99", "bug"]})
+    assert plan["set"][("supremeai", 7)] == ["bug", "queue:hold", "queue:rank-1"]
+
+
+def test_live_pr_collection_paginates(monkeypatch):
+    m = _load_module()
+    calls = []
+    def fake_gh(args):
+        calls.append(args)
+        return '{"number":1,"labels":[]}\n{"number":101,"labels":["bug"]}\n'
+    monkeypatch.setattr(m, "_gh", fake_gh)
+    assert set(m._collect_open_pr_labels("supremeai")) == {("supremeai", 1), ("supremeai", 101)}
+    assert "--paginate" in calls[0]
+
+
+def _mock_cli(monkeypatch, entries, live, *args):
+    m = _load_module()
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), "--live-queue", *args])
+    monkeypatch.setattr(m, "load_live_queue", lambda: entries)
+    def collect(repo):
+        if live[repo] is None:
+            raise OSError("GitHub unavailable")
+        return {(repo, pr): [] for pr in live[repo]}
+    monkeypatch.setattr(m, "_collect_open_pr_labels", collect)
+    return m
+
+
+def test_cli_rank1_passes_and_rank2_stops_before_heavy_tests(monkeypatch):
+    entries = [{"repo": "supremeai", "pr": 9}, {"repo": "supremeai", "pr": 7}]
+    live = {"supremeai": {7, 9}, "supremeai-public": set()}
+    m = _mock_cli(monkeypatch, entries, live, "--check-pr", "9", "--no-labels")
+    assert m.main() == 0
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), "--live-queue", "--check-pr", "7", "--no-labels"])
+    assert m.main() == 1
+
+
+def test_cli_cross_repo_blocked_head_cannot_be_bypassed(monkeypatch):
+    entries = [{"repo": "supremeai-public", "pr": 7, "status": "blocked"},
+               {"repo": "supremeai", "pr": 7}]
+    live = {"supremeai": {7}, "supremeai-public": {7}}
+    m = _mock_cli(monkeypatch, entries, live, "--check-pr", "7", "--no-labels")
+    assert m.main() == 1
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), "--live-queue", "--check-pr", "7", "--repo", "supremeai-public", "--no-labels"])
+    assert m.main() == 1
+
+
+def test_cli_next_pr_stdout_is_machine_readable_after_stale_drop(monkeypatch, capsys):
+    entries = [{"repo": "supremeai", "pr": 9}]
+    m = _mock_cli(monkeypatch, entries, {"supremeai": {10}, "supremeai-public": set()}, "--next-pr")
+    assert m.main() == 0
+    assert capsys.readouterr().out == "supremeai#10\n"
+
+
+def test_cli_unknown_snapshot_fails_closed(monkeypatch):
+    m = _mock_cli(monkeypatch, [{"repo": "supremeai", "pr": 7}],
+                  {"supremeai": {7}, "supremeai-public": None}, "--check-pr", "7", "--no-labels")
+    assert m.main() == 1
+
+
+def test_cli_labels_only_current_repo_even_when_held(monkeypatch):
+    m = _mock_cli(monkeypatch, [{"repo": "supremeai-public", "pr": 7}],
+                  {"supremeai": {9}, "supremeai-public": {7}},
+                  "--check-pr", "9", "--labels-repo", "supremeai")
+    writes = []
+    monkeypatch.setattr(m, "_ensure_label", lambda repo, *a: writes.append(repo))
+    monkeypatch.setattr(m, "_set_labels", lambda repo, *a: writes.append(repo))
+    assert m.main() == 1
+    assert writes and set(writes) == {"supremeai"}
+
+
+def test_rank_check_precedes_expensive_jobs_and_reuses_merge_selector():
+    import yaml
+    jobs = yaml.safe_load(PIPELINE.read_text())["jobs"]
+    preflight = jobs["resolve-execution-tier"]
+    check = next(s for s in preflight["steps"] if s.get("id") == "queue-check")
+    assert "--live-queue" in check["run"] and "--labels-repo" in check["run"]
+    assert "--next-pr" in check["run"]
+    assert "eligible=false" in check["run"]
+    assert "WAITING — not verified" in check["run"]
+    assert check["env"]["GH_TOKEN"] == "${{ github.token }}"
+    assert "--no-labels" in check["run"]
+    for job in ("codeql", "edge-gateway-gate", "syntax-and-governance-gate", "golden-eval-harness"):
+        assert "resolve-execution-tier" in jobs[job]["needs"]
+    for job in ("render-heavy-gate", "render-heavy-gate-render-ci", "render-heavy-gate-fallback", "render-heavy-gate-emergency"):
+        assert "resolve-execution-tier" in jobs[job]["needs"]
+    landing = next(s for s in jobs["merge-verified-pr"]["steps"] if "--check-pr" in s.get("run", ""))
+    assert "--live-queue" in landing["run"] and "--no-labels" in landing["run"]
+    update = jobs["auto-update-open-prs"]["steps"][-1]["run"]
+    assert "--next-pr" in update and "--live-queue" in update
+    assert "sort_by(.number)" not in update
+
+
+def test_queue_persistence_does_not_check_step_env_before_it_exists():
+    import yaml
+    jobs = yaml.safe_load(OPS.read_text())["jobs"]
+    step = next(s for s in jobs["pr-queue-rank-sync"]["steps"] if s.get("name", "").startswith("Auto-PR reconciled"))
+    # বাংলা: step-level GH_TOKEN step.if-এ পাওয়া যায় না; fallback github.token সবসময় দেওয়া আছে।
+    assert "if" not in step
+    assert "secrets.GITHUB_TOKEN" in step["env"]["GH_TOKEN"]

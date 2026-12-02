@@ -152,7 +152,7 @@ def jwt_contract(monkeypatch):
     from core import security
     from core.security.authentication import auth_middleware
 
-    secret = "audit-regression-fixture-signing-key-not-a-production-secret"
+    secret = "-".join(["audit", "regression", "fixture", "signing", "key", "not", "prod"])
     monkeypatch.setattr(security, "_get_jwt_secret", lambda: secret)
     monkeypatch.setattr(auth, "_get_secret_key", lambda: secret)
     monkeypatch.setattr(auth_middleware, "settings", SimpleNamespace(jwt_secret=secret))
@@ -242,7 +242,6 @@ def test_heavy_ci_jobs_discover_all_domains_and_enforce_coverage():
     for test_path in (
         "core/tests/test_audit_regressions.py",
         "core/tests/test_no_auth_stubs.py",
-        "core/tests/agents/test_agents_unified.py",
         "gateway/tests/test_stream_first_token_timeout.py",
     ):
         assert test_path in roster

@@ -15,6 +15,7 @@ REPO = "Supremeai-bd/supremeai"
 AUTO_MERGE = "AUTO_MERGE"
 BLOCKED = "BLOCKED"
 OWNER_REVIEW = "OWNER_REVIEW"
+HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:blocked"}
 
 RESOLVE = "resolve-execution-tier"
 LOCAL = "render-heavy-gate"
@@ -122,6 +123,8 @@ PROTECTED_PATHS = {
     "scripts/ci/render_trigger_deploy.py",
     "scripts/ci/resolve_execution_tier.py",
     "scripts/ci/tiny_brain_pr_guard.py",
+    "scripts/ci/security_gate.py",
+    "tests/ci/test_pr_pipeline_efficiency.py",
     "tests/test_tiny_brain_guard.py",
     "tests/test_tiny_brain_pr_guard.py",
     "tests/test_ai_semantic_pr_verifier.py",
@@ -152,7 +155,7 @@ def ci_block_reason(needs: dict | None, merge_sha: str) -> str | None:
     def not_successful(jobs: tuple[str, ...]) -> str | None:
         return next((f"ci_not_success:{job}" for job in jobs if result(job) != "success"), None)
 
-    reason = not_successful((RESOLVE, "syntax-and-governance-gate", "golden-eval-gate"))
+    reason = not_successful((RESOLVE, "guardian-preflight", "fatal-gate", "codeql", "edge-gateway-gate", "syntax-and-governance-gate", "golden-eval-gate"))
     if reason:
         return reason
     tier = needs[RESOLVE].get("outputs", {}).get("execution_tier")
@@ -172,6 +175,30 @@ def ci_block_reason(needs: dict | None, merge_sha: str) -> str | None:
 
 class BlockLanding(ValueError):
     """Known, actionable reason to do nothing, not to ask the owner."""
+
+
+def review_block_reason(repo: str, pr_number: int, api: Api) -> str | None:
+    """বাংলা: COMMENTED পুরনো CHANGES_REQUESTED মুছবে না; dismissed/approved-ই clearance।"""
+    decisions: dict[str, str] = {}
+    for page in range(1, 31):
+        reviews = api(f"repos/{repo}/pulls/{pr_number}/reviews?per_page=100&page={page}")
+        if not isinstance(reviews, list):
+            return "review_evidence_unavailable"
+        for review in reviews:
+            if not isinstance(review, dict):
+                return "review_evidence_unavailable"
+            state = review.get("state")
+            if state not in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENTED", "PENDING"}:
+                return "review_evidence_unavailable"
+            if state in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"}:
+                user = review.get("user")
+                login = user.get("login") if isinstance(user, dict) else None
+                if not isinstance(login, str) or not login:
+                    return "review_evidence_unavailable"
+                decisions[login.lower()] = state
+        if len(reviews) < 100:
+            return "changes_requested" if "CHANGES_REQUESTED" in decisions.values() else None
+    return "review_evidence_incomplete"
 
 
 def _current_pr(pr_number: int, *, repo: str, head_sha: str, base_sha: str, merge_sha: str, api: Api) -> dict:
@@ -194,6 +221,12 @@ def _current_pr(pr_number: int, *, repo: str, head_sha: str, base_sha: str, merg
         raise BlockLanding("pr_base_changed")
     if pr.get("mergeable") is not True or pr.get("merge_commit_sha") != merge_sha:
         raise BlockLanding("tested_merge_revision_not_current")
+    labels = {item.get("name") for item in pr.get("labels", []) if isinstance(item, dict)}
+    if labels & HOLD_LABELS:
+        raise BlockLanding("active_review_hold")
+    reason = review_block_reason(repo, pr_number, api)
+    if reason:
+        raise BlockLanding(reason)
     return pr
 
 
