@@ -57,7 +57,9 @@ MODEL_PROVIDER_CASCADES: Dict[str, List[str]] = {
 
 
 @dataclass
-class RoutingDecision:
+class ArbiterRouteDecision:
+# Renamed from `RoutingDecision` (Issue #1102): the gateway arbiter's route
+# choice, with slots and latency target.
     """Actionable decision returned by the arbiter."""
     route_type: str  # "stealth-webhook" or "api-pool"
     provider: Optional[str] = None
@@ -80,13 +82,13 @@ class DynamicRouteArbiter:
         adaptive_routes: Dict[str, Any],
         stealth_available: bool,
         has_image: bool = False,
-    ) -> RoutingDecision:
+    ) -> ArbiterRouteDecision:
         model_clean = (requested_model or "auto").strip().lower()
         target_latency = MODEL_LATENCY_THRESHOLDS_MS.get(model_clean, 1800.0)
 
         # 1. Enforce strict model boundary contracts
         if model_clean in RELAY_ONLY_MODELS:
-            return RoutingDecision(
+            return ArbiterRouteDecision(
                 route_type="stealth-webhook",
                 target_latency_ms=target_latency,
                 allow_stealth_fallback=True,
@@ -106,7 +108,7 @@ class DynamicRouteArbiter:
                     if (not has_image or p in VISION_PROVIDERS) and s.name not in seen_slot_names:
                         candidates.append((p, s))
                         seen_slot_names.add(s.name)
-            return RoutingDecision(
+            return ArbiterRouteDecision(
                 route_type="api-pool",
                 target_latency_ms=target_latency,
                 allow_stealth_fallback=False,  # API pool strictly disallows stealth relay
@@ -171,7 +173,7 @@ class DynamicRouteArbiter:
         allow_stealth = bool(stealth_available and not has_image)
         route_type = "stealth-webhook" if allow_stealth and not candidates else "api-pool"
 
-        return RoutingDecision(
+        return ArbiterRouteDecision(
             route_type=route_type,
             target_latency_ms=target_latency,
             allow_stealth_fallback=allow_stealth,
