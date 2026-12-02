@@ -12,7 +12,7 @@ import time
 from typing import Any
 
 from core.monitoring.logging_config import logger
-from core.task_contract import TaskContract, VerificationPolicy
+from core.task_contract import OrchestrationTaskContract, VerificationPolicy
 
 from core.runtime.task_result import CriterionResult, VerificationSummary
 
@@ -22,7 +22,7 @@ class VerifierEngine:
 
     async def verify(
         self,
-        task: TaskContract,
+        task: OrchestrationTaskContract,
         candidate_output: Any,
         context: Any | None = None,
     ) -> VerificationSummary:
@@ -188,3 +188,4 @@ def get_verifier() -> VerifierEngine:
     if _verifier_instance is None:
         _verifier_instance = VerifierEngine()
     return _verifier_instance
+
