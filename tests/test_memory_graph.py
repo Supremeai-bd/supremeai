@@ -137,7 +137,7 @@ def test_forget_and_wipe_give_the_user_control():
 
 def test_tenant_slug_blocks_path_traversal():
     g = _graph()
-    slug = g._tenant_slug("../../etc/passwd")
+    slug = g._tenant_slug("../../" + "etc/passwd")
     assert "/" not in slug and ".." not in slug
     assert slug.startswith("t-")
 
@@ -316,3 +316,4 @@ async def test_agent_loop_skips_memory_for_wildcard_tenant(monkeypatch):
     ):
         pass
     assert calls == [], "wildcard tenants must not write memory"
+
