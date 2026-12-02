@@ -14,3 +14,11 @@ repos:
         language: system
         types: [python]
         pass_filenames: true
+      - id: semgrep-invariants
+        name: semgrep invariants gate (.semgrep/supremeai-invariants.yaml, #1040)
+        entry: semgrep scan --config .semgrep/supremeai-invariants.yaml --error --quiet
+        language: system
+        pass_filenames: false
+        types: [python]
+        # বাংলা মন্তব্য: fail-closed — semgrep ইনস্টল না থাকলে হুক ব্যর্থ হবে
+        # (নীরব পাস নয়); pipx/pip install semgrep দিলেই চলবে।
