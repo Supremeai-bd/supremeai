@@ -20,18 +20,6 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1117
-    repo: supremeai
-    level: 1
-    lane: bridge
-    status: open
-    reason: "Fixes #1096 HealthStatus — CI-success প্রাপ্ত, ড্রেইন-ক্রমে প্রথম"
-  - pr: 1119
-    repo: supremeai
-    level: 1
-    lane: bridge
-    status: open
-    reason: "Fixes #1096 VisionAnalyzer crash — CI-success; rank-1 মার্জ-পরে কেবল এটি রিবেস+রিরান"
   - pr: 1121
     repo: supremeai
     level: 1
@@ -68,9 +56,3 @@ queue:
     lane: bridge
     status: open
     reason: "Fixes #1102 duplication ratchet — cancel-স্টর্ম থেকে পুনর্কিউড, তার-ক্রমেই রিবেস+রিরান"
-  - pr: 1133
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
