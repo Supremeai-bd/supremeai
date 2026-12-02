@@ -32,15 +32,8 @@ from core.monitoring.logging_config import logger
 # Logging is now unified via Loguru InterceptHandler in core.logging_config
 
 
-class AlertSeverity(Enum):
-    """Alert severity levels."""
-
-    INFO = "info"
-    WARNING = "warning"
-    CRITICAL = "critical"
-    EMERGENCY = "emergency"
-
-
+# info/warning/critical/emergency are all canonical members.
+from core.contracts.canonical import AlertSeverity  # noqa: F401
 @dataclass
 class Alert:
     """Structured alert object."""
