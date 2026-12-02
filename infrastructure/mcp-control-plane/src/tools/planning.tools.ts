@@ -54,7 +54,7 @@ export async function registerPlanningTools(server: McpServer): Promise<void> {
             } catch (err) { console.error("Planning tool operation failed"); }
           }
           const plan = generateRemediationPlan(service, failureLayer || "RELEASE_COMMIT_MISMATCH", evidence);
-          savePlan(plan);
+          await savePlan(plan);
           return { content: [{ type: "text", text: JSON.stringify(redactSensitiveData(plan), null, 2) }] };
         }
 
@@ -71,25 +71,25 @@ export async function registerPlanningTools(server: McpServer): Promise<void> {
 
         if (action === "create_custom") {
           const plan = createCustomPlan(goal || `Custom plan for ${service}`, service, steps as any, diagnosticEvidence);
-          savePlan(plan);
+          await savePlan(plan);
           return { content: [{ type: "text", text: JSON.stringify(redactSensitiveData(plan), null, 2) }] };
         }
 
         if (action === "get_plan") {
           if (!planId) return { isError: true, content: [{ type: "text", text: "planId required" }] };
-          const plan = getPlan(planId);
+          const plan = await getPlan(planId);
           if (!plan) return { isError: true, content: [{ type: "text", text: `Plan not found: ${planId}` }] };
           return { content: [{ type: "text", text: JSON.stringify(redactSensitiveData(plan), null, 2) }] };
         }
 
         if (action === "list_plans") {
-          const plans = listPlans(20);
+          const plans = await listPlans(20);
           return { content: [{ type: "text", text: JSON.stringify({ count: plans.length, plans: plans.map((p) => ({ planId: p.planId, goal: p.goal, status: p.status, createdAt: p.createdAt })) }, null, 2) }] };
         }
 
         if (action === "update_status") {
           if (!planId || !status) return { isError: true, content: [{ type: "text", text: "planId and status required" }] };
-          const plan = updatePlanStatus(planId, status as any);
+          const plan = await updatePlanStatus(planId, status as any);
           if (!plan) return { isError: true, content: [{ type: "text", text: `Plan not found: ${planId}` }] };
           return { content: [{ type: "text", text: JSON.stringify({ planId: plan.planId, status: plan.status }, null, 2) }] };
         }
