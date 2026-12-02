@@ -132,12 +132,10 @@ class TaskContract(BaseModel):
 
 
 class WorkerHealthPayload(BaseModel):
-    """HTTP response payload for the health endpoints.
+    """Worker readiness payload served by /health/ready and /health/degraded.
 
-    Renamed from `HealthStatus` (Issue #1096): the name collided with the
-    canonical health VOCABULARY in core/contracts/canonical_status.py. This
-    is a response schema, not a vocabulary — different concept, same name.
-    The rename removes the collision without changing the payload shape.
+    Was named `HealthStatus` until Issue #1096; that name belongs to the
+    canonical vocabulary enum. Field shape is unchanged.
     """
     status: Literal["ready", "degraded", "not_ready"]
     role: str
