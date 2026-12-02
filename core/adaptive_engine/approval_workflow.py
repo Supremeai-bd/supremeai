@@ -46,7 +46,7 @@ class ProposalPriority(enum.StrEnum):
     CRITICAL = "CRITICAL"
 
 
-class ProposalState(enum.StrEnum):
+class ApprovalProposalState(enum.StrEnum):
     PENDING = "PENDING"
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
@@ -82,7 +82,7 @@ class ApprovalProposal(BaseModel):
     title: str
     description: str
     priority: ProposalPriority = ProposalPriority.MEDIUM
-    state: ProposalState = ProposalState.PENDING
+    state: ApprovalProposalState = ApprovalProposalState.PENDING
     risk_level: str = "medium"
     # বাংলা: dedup key — একই প্রস্তাব দ্বিতীয়বার submit হলে existing pending proposal-কে supersede করবে।
     dedup_key: str | None = None
@@ -107,7 +107,7 @@ class ApprovalDecision(BaseModel):
     """Admin decision on a proposal (ROADMAP §9, §27)."""
 
     proposal_id: str
-    decision: ProposalState  # APPROVED | REJECTED | DEFERRED
+    decision: ApprovalProposalState  # APPROVED | REJECTED | DEFERRED
     resolved_by: str
     reason: str | None = None
     policy_scope: str | None = None  # if decision becomes reusable policy
@@ -199,7 +199,7 @@ class ApprovalWorkflow:
                     title=proposal.title,
                     description="[suppressed by cooldown] " + proposal.description,
                     priority=ProposalPriority.LOW,
-                    state=ProposalState.SUPERSEDED,
+                    state=ApprovalProposalState.SUPERSEDED,
                     dedup_key=proposal.dedup_key,
                 )
         with get_conn() as conn:
@@ -217,8 +217,8 @@ class ApprovalWorkflow:
             ).fetchone()
             if row is None:
                 raise KeyError(decision.proposal_id)
-            current = ProposalState(row["state"])
-            if current != ProposalState.PENDING:
+            current = ApprovalProposalState(row["state"])
+            if current != ApprovalProposalState.PENDING:
                 raise ValueError(f"Proposal {decision.proposal_id} already resolved ({current})")
             # ROADMAP §9 — expired proposals can't be decided
             if row["expires_at"] and datetime.fromisoformat(row["expires_at"]) < datetime.now(UTC):
@@ -275,11 +275,11 @@ class ApprovalWorkflow:
                 f"UPDATE {self.TABLE} SET state = ?, resolved_by = ?, "
                 f"resolved_at = ? WHERE proposal_id = ? AND state = ?",
                 (
-                    ProposalState.EXECUTED,
+                    ApprovalProposalState.EXECUTED,
                     executed_by,
                     datetime.now(UTC).isoformat(),
                     proposal_id,
-                    ProposalState.APPROVED,
+                    ApprovalProposalState.APPROVED,
                 ),
             )
             conn.commit()
@@ -304,7 +304,7 @@ class ApprovalWorkflow:
         limit: int = 50,
     ) -> list[ApprovalProposal]:
         clauses = ["state = ?"]
-        params: list[Any] = [ProposalState.PENDING]
+        params: list[Any] = [ApprovalProposalState.PENDING]
         if kind is not None:
             clauses.append("kind = ?")
             params.append(kind)
@@ -368,7 +368,7 @@ class ApprovalWorkflow:
             row = conn.execute(
                 f"SELECT * FROM {self.TABLE} "
                 f"WHERE dedup_key = ? AND state = ? ORDER BY created_at DESC LIMIT 1",
-                (dedup_key, ProposalState.PENDING),
+                (dedup_key, ApprovalProposalState.PENDING),
             ).fetchone()
         return self._from_row(row) if row else None
 
@@ -422,7 +422,7 @@ class ApprovalWorkflow:
             title=row["title"],
             description=row["description"],
             priority=ProposalPriority(row["priority"]),
-            state=ProposalState(row["state"]),
+            state=ApprovalProposalState(row["state"]),
             risk_level=row["risk_level"],
             dedup_key=row["dedup_key"],
             payload=jload(row["payload"], {}),
@@ -457,7 +457,7 @@ def get_approval_workflow() -> ApprovalWorkflow:
 __all__ = [
     "ProposalKind",
     "ProposalPriority",
-    "ProposalState",
+    "ApprovalProposalState",
     "ApprovalProposal",
     "ApprovalDecision",
     "ApprovalWorkflow",
