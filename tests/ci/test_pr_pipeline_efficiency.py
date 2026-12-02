@@ -354,3 +354,28 @@ def test_guardian_job_is_documented_and_live_contract_guard_passes():
                             cwd=ROOT, capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Loop-contract parity OK" in result.stdout
+
+
+def test_sarif_failure_annotation_preserves_reason_without_source_snippet(tmp_path):
+    doc = sarif("9.0")
+    result = doc["runs"][0]["results"][0]
+    result["message"] = {"text": "PRIVATE_SNIPPET_MUST_NOT_APPEAR"}
+    result["locations"] = [{"physicalLocation": {"artifactLocation": {"uri": "src/example.ts"},
+                                                  "region": {"startLine": 12}}}]
+    path, output = tmp_path / "scan.sarif", tmp_path / "gate.json"
+    path.write_text(json.dumps(doc))
+    run = subprocess.run([sys.executable, str(ROOT / "scripts/ci/security_gate.py"),
+                          "--sarif", str(path), "--output", str(output)],
+                         env={**os.environ, "GITHUB_ACTIONS": "true"}, capture_output=True, text=True, timeout=10)
+    assert run.returncode == 1
+    assert "::error title=CodeQL security gate::" in run.stdout
+    assert "PRIVATE_SNIPPET_MUST_NOT_APPEAR" not in run.stdout
+    assert json.loads(output.read_text())["blocking_findings"][0]["locations"] == [{"uri": "src/example.ts", "line": 12}]
+    del doc["runs"][0]["results"][0]["message"]
+    doc["runs"][0]["results"][0]["ruleIndex"] = -1
+    path.write_text(json.dumps(doc))
+    assert security_gate._evaluate_sarif(path)[1]["errors"] == ["invalid rule index"]
+
+
+def test_cancelled_runs_do_not_create_a_second_verification_failure():
+    assert "!cancelled()" in JOBS["verify-pr"]["if"]
