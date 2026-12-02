@@ -10,15 +10,16 @@ queue:* label সরে। Pure-কোর টেস্টেবল: tests/ci/tes
 লাইভ-অটো-র‍্যাঙ্ক (pr_queue_reconcile_from_live): হাতে-লেখা স্ট্যাটিক তালিকার
 স্টেল-র‍্যাঙ্ক (মার্জড PR rank-1 দখল) চিরতরে বন্ধ — sync-প্রতি লাইভ-খোলা PR থেকে
 কিউ পুনর্গঠন: (১) বন্ধ/মার্জড এন্ট্রি বাদ; (২) কিউ-বহির্ভূত খোলা PR যোগ
-(level 2 ডিফল্ট); (৩) অর্ডার = (level asc, PR-number asc) — প্রায়োরিটি +
-lowest PR number; (৪) ফাইল-পুনর্লেখন হেডার অক্ষত রেখে। gh-অনুপলব্ধ হলে
-fail-safe no-op — sync কখনো ব্যর্থ হয় না।
+(level 2 ডিফল্ট); (৩) বিদ্যমান manual order অক্ষত; নতুন PR শেষে repo/number-ক্রমে যোগ; (৪) ফাইল-পুনর্লেখন হেডার অক্ষত রেখে। gh-অনুপলব্ধ হলে
+fail-safe no-op — তবে eligibility check অসম্পূর্ণ snapshot-এ fail-closed।
 
 ব্যবহার: python3 scripts/ci/sync_pr_queue_labels.py [--dry-run] [--no-reconcile]
 """
 
 from __future__ import annotations
 
+import argparse
+import base64
 import json
 import os
 import subprocess
@@ -27,6 +28,7 @@ import sys
 QUEUE_PATH = "config/pr_pipeline_queue.yaml"
 RANK_PREFIX = "queue:rank-"
 STATUS_LABELS = {"needs-fix": "queue:needs-fix", "blocked": "queue:blocked"}
+KNOWN_REPOS = ("supremeai", "supremeai-public")
 RANK_COLOR = "1d76db"
 STATUS_COLOR = "d93f0b"
 
@@ -35,7 +37,7 @@ def load_queue(path: str = QUEUE_PATH) -> list[dict]:
     import yaml
 
     with open(path, encoding="utf-8") as stream:
-        return yaml.safe_load(stream)["queue"]
+        return yaml.safe_load(stream)["queue"] or []
 
 
 def desired_labels(entry: dict, position: int) -> set[str]:
@@ -62,7 +64,8 @@ def build_label_plan(entries: list[dict], pr_labels: dict[tuple[str, int], list[
 
     plan: dict = {"ensure_labels": {}, "set": {}}
     for key, existing in pr_labels.items():
-        keep = [label for label in existing if not label.startswith("queue:")]
+        keep = [label for label in existing
+                if not label.startswith(RANK_PREFIX) and label not in STATUS_LABELS.values()]
         full = sorted(set(keep) | want.get(key, set()))
         if full != sorted(existing):
             plan["set"][key] = full
@@ -80,7 +83,7 @@ def _gh(args: list[str]) -> str:
 
 
 def _collect_open_pr_labels(repo: str) -> dict[tuple[str, int], list[str]]:
-    raw = _gh(["api", f"repos/Supremeai-bd/{repo}/pulls?state=open&per_page=100",
+    raw = _gh(["api", f"repos/Supremeai-bd/{repo}/pulls?state=open&per_page=100", "--paginate",
                "--jq", ".[] | {number: .number, labels: [.labels[].name]}"])
     out: dict[tuple[str, int], list[str]] = {}
     for line in raw.splitlines():
@@ -119,15 +122,15 @@ def reconcile_entries(entries: list[dict], live: dict[str, "set[int] | None"]) -
     gh-ব্যর্থতায় (None) অপরিবর্তিত entries ফেরে (fail-safe)। ফেরত:
     (entries, {dropped, added, reordered})।
     """
-    repos = {entry["repo"] for entry in entries}
-    if any(repo not in live or live[repo] is None for repo in repos) or not entries:
+    repos = set(KNOWN_REPOS) | {entry["repo"] for entry in entries}
+    if any(repo not in live or live[repo] is None for repo in repos):
         return entries, {"dropped": [], "added": [], "reordered": False}
     before = [(entry["repo"], entry["pr"]) for entry in entries]
     kept = [entry for entry in entries if entry["pr"] in live[entry["repo"]]]
     dropped = [f"{repo}#{pr}" for repo, pr in before if pr not in live[repo]]
     existing = {(entry["repo"], entry["pr"]) for entry in kept}
     added: list[str] = []
-    for repo in sorted(live):
+    for repo in sorted(repos):
         for pr in sorted(live[repo]):
             if (repo, pr) not in existing:
                 kept.append({
@@ -140,15 +143,20 @@ def reconcile_entries(entries: list[dict], live: dict[str, "set[int] | None"]) -
                 })
                 added.append(f"{repo}#{pr}")
                 existing.add((repo, pr))
-    kept.sort(key=lambda entry: (entry.get("level", 2), entry["pr"]))
+    # বাংলা: বিদ্যমান তালিকার ক্রমই SSOT; agent-এর manual move কখনো sort করে মুছবে না।
+    # নতুন PR-গুলো উপরের loop-এ repo/number-ক্রমে কিউয়ের শেষে যোগ হয়েছে।
     after = [(entry["repo"], entry["pr"]) for entry in kept]
     return kept, {"dropped": dropped, "added": added, "reordered": before != after}
 
 
 def render_queue_text(text: str, entries: list[dict]) -> str:
     """এন্ট্রি-ব্লক সিরিয়ালাইজ — হেডার/মন্তব্য/পলিসি-লাইন byte-অক্ষত।"""
-    idx = text.find("  - pr:")
-    head = text[:idx] if idx >= 0 else text
+    import re
+
+    marker = re.search(r"^queue:.*$", text, re.MULTILINE)
+    if marker is None:
+        raise ValueError("queue marker missing")
+    head = text[:marker.start()] + ("queue:\n" if entries else "queue: []\n")
     if not head.endswith("\n"):
         head += "\n"
 
@@ -168,24 +176,51 @@ def render_queue_text(text: str, entries: list[dict]) -> str:
     return head + "\n".join(lines) + "\n"
 
 
+def load_live_queue() -> list[dict]:
+    """বাংলা: PR-এর পুরনো base নয়, trusted main-এর সর্বশেষ manual order পড়ো।"""
+    import yaml
+
+    row = json.loads(_gh(["api", f"repos/Supremeai-bd/supremeai/contents/{QUEUE_PATH}?ref=main"]))
+    return yaml.safe_load(base64.b64decode(row["content"]))["queue"] or []
+
+
+def queue_head(entries: list[dict]) -> dict | None:
+    """বাংলা: cross-repo Rank 1 blocked হলেও পরের PR তাকে ডিঙাতে পারবে না।"""
+    return entries[0] if entries else None
+
+
 def main() -> int:
-    dry = "--dry-run" in sys.argv
-    reconcile = "--no-reconcile" not in sys.argv
-    entries = load_queue()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--no-reconcile", action="store_true")
+    parser.add_argument("--live-queue", action="store_true")
+    parser.add_argument("--check-pr", type=int)
+    parser.add_argument("--repo", default="supremeai")
+    parser.add_argument("--labels-repo", choices=KNOWN_REPOS)
+    parser.add_argument("--no-labels", action="store_true")
+    parser.add_argument("--next-pr", action="store_true")
+    args = parser.parse_args()
+    dry = args.dry_run
+    reconcile = not args.no_reconcile
+    entries = load_live_queue() if args.live_queue else load_queue()
     pr_labels: dict[tuple[str, int], list[str]] = {}
     live: dict[str, "set[int] | None"] = {}
-    for repo in ("supremeai", "supremeai-public"):
+    for repo in KNOWN_REPOS:
         try:
             pr_labels.update(_collect_open_pr_labels(repo))
             live[repo] = {pr for (r, pr) in pr_labels if r == repo}
         except (subprocess.CalledProcessError, FileNotFoundError, OSError) as exc:
-            print(f"::warning::{repo}: PR-লিস্ট আনা গেল না ({type(exc).__name__}: {exc})")
+            print(f"::warning::{repo}: PR-লিস্ট আনা গেল না ({type(exc).__name__}: {exc})", file=sys.stderr)
             live[repo] = None
+    # বাংলা: eligibility-তে অসম্পূর্ণ GitHub snapshot দিয়ে stale/fail-open সিদ্ধান্ত নয়।
+    if (args.check_pr is not None or args.next_pr) and any(v is None for v in live.values()):
+        print("::error::PR queue যাচাই অসম্পূর্ণ — কোনো heavy test/merge অনুমোদিত নয়।", file=sys.stderr)
+        return 1
     if reconcile:
         entries, report = reconcile_entries(entries, live)
         if report["dropped"] or report["added"] or report["reordered"]:
-            print(f"reconcile: বাদ={report['dropped']} যোগ={report['added']} পুনর্ক্রম={report['reordered']}")
-            if not dry:
+            print(f"reconcile: বাদ={report['dropped']} যোগ={report['added']} পুনর্ক্রম={report['reordered']}", file=sys.stderr)
+            if not dry and not args.live_queue:
                 try:
                     with open(QUEUE_PATH, encoding="utf-8") as stream:
                         original = stream.read()
@@ -193,21 +228,40 @@ def main() -> int:
                         stream.write(render_queue_text(original, entries))
                 except OSError as exc:
                     print(f"::warning::queue-ফাইল-পুনর্লেখন ব্যর্থ — labels তবুও লাইভ-অনুযায়ী: {exc}")
+    head = queue_head(entries)
+    if args.next_pr:
+        if head and head.get("status", "open") == "open":
+            print(f"{head['repo']}#{head['pr']}")
+        return 0
+    verdict = 0
+    if args.check_pr is not None:
+        repo = args.repo.removeprefix("Supremeai-bd/")
+        allowed = bool(head and (head["repo"], head["pr"]) == (repo, args.check_pr)
+                       and head.get("status", "open") == "open")
+        message = f"PR {repo}#{args.check_pr}: " + ("Rank 1 — অনুমোদিত" if allowed else
+            f"queue hold — Rank 1 = {head['repo']}#{head['pr']} ({head.get('status', 'open')})" if head else "queue শূন্য")
+        print(("::notice::" if allowed else "::error::") + message)
+        verdict = 0 if allowed else 1
+    if args.no_labels:
+        return verdict
     repos = sorted({entry["repo"] for entry in entries})
+    if args.labels_repo:
+        pr_labels = {key: labels for key, labels in pr_labels.items() if key[0] == args.labels_repo}
+        repos = [args.labels_repo]
     plan = build_label_plan(entries, pr_labels)
 
     for (repo, pr), full in sorted(plan["set"].items()):
         print(f"{repo}#{pr} → {full}")
     if not plan["set"]:
         print("queue:* labels সম্পূর্ণ in-sync — কোনো পরিবর্তন নেই।")
-        return 0
+        return verdict
 
     for repo in repos:
         for label, color in plan["ensure_labels"].items():
             _ensure_label(repo, label, color, dry)
     for (repo, pr), full in plan["set"].items():
         _set_labels(repo, pr, full, dry)
-    return 0
+    return verdict
 
 
 if __name__ == "__main__":
