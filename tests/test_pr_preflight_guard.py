@@ -31,7 +31,8 @@ import pr_preflight_guard as ppg
 class BranchContract(unittest.TestCase):
     def test_01_conventional_branches_pass(self):
         for b in ("feat/foo-bar", "fix/loop-cadence", "bridge/bridge-20261031-x",
-                  "chore/ci.step", "test/a/b_c", "hotfix/urgent-1"):
+                  "chore/ci.step", "test/a/b_c", "hotfix/urgent-1",
+                  "agent/1145-pipeline-efficiency", "agent/self-releasing-holds-1121"):
             self.assertEqual(ppg.check_branch(b), [], b)
 
     def test_02_invalid_branches_rejected(self):
