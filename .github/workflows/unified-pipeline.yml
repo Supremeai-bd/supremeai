@@ -17,6 +17,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
+  repository_dispatch:
+    types: [public-main-push]
   schedule:
     - cron: "23 2 * * *"
   workflow_dispatch:
@@ -1856,7 +1858,7 @@ jobs:
   auto-update-open-prs:
     name: Auto-Update Open PRs on Main Push
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push')
     concurrency:
       group: pr-queue-refresh
       cancel-in-progress: false
