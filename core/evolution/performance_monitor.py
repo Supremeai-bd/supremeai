@@ -27,19 +27,10 @@ except ImportError:
     HAS_PSUTIL = False
 
 
-class MetricType(StrEnum):
-    COUNTER = "counter"
-    GAUGE = "gauge"
-    HISTOGRAM = "histogram"
-    TIMER = "timer"
-
-
-class AlertSeverity(StrEnum):
-    INFO = "info"
-    WARNING = "warning"
-    CRITICAL = "critical"
-
-
+# counter/gauge/histogram/timer are canonical.
+from core.contracts.canonical import MetricType  # noqa: F401
+# info/warning/critical are all canonical members.
+from core.contracts.canonical import AlertSeverity  # noqa: F401
 @dataclass
 class MetricPoint:
     name: str
