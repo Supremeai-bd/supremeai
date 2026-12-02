@@ -38,3 +38,9 @@ queue:
     lane: agent
     status: open
     reason: "Live open PR, missing from queue during the stale-queue reconciliation sweep — consolidates #1161,#1163,#1165,#1196,#1198 onto latest main."
+  - pr: 1214
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "Live open PR, missing from queue during the stale-queue reconciliation sweep — consolidates #1154 & #1157 onto latest main."
