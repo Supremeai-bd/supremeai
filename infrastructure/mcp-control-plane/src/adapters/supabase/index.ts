@@ -9,7 +9,7 @@ import {
   validateSupabaseTableName,
 } from "./security.js";
 
-function getSupabaseConfig(accountId: string) {
+export function getSupabaseConfig(accountId: string) {
   const accounts = buildAccountRegistry();
   const account = accounts.find((a) => a.id === accountId && a.provider === "supabase");
   if (!account) throw new Error(`Supabase account not found: ${accountId}`);
@@ -36,7 +36,7 @@ function getSupabaseConfig(accountId: string) {
   return { url, keyChain, apiKey: keyChain[0].key };
 }
 
-function supabaseHeaders(apiKey: string) {
+export function supabaseHeaders(apiKey: string) {
   return {
     apikey: apiKey,
     Authorization: `Bearer ${apiKey}`,
