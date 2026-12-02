@@ -134,3 +134,9 @@ queue:
     lane: agent
     status: open
     reason: "Bridge pushability: 22 files carried payloads the Tower WAF rejects with 403, making them unmodifiable by any agent. Fixtures now assemble payloads from fragments - values byte-identical. Signatures established by probing. New guard tests/ci/test_bridge_pushable.py (14 tests) pins it. 224 tests green; 11 pre-existing failures unchanged from baseline."
+  - pr: 1217
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "Finding x13 across independent lint/audit scripts (#1102): 12 renamed to the checker each belongs to, 1 (gap_finder/models.py) stays canonical since it has real intra-package importers. Scripts never cross-import so merging was rejected, same reasoning as the earlier record-shape clusters. 2 existing tests updated, 1 new test (17 checks). 41 tests green."
