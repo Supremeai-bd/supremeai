@@ -141,7 +141,7 @@ def test_render_requires_exact_sha_or_an_eligible_successful_fallback(
     PROTECTED, "scripts/ci/tiny_brain_pr_guard.py", "core/alembic_migrations/example.py",
     "gateway/service/keygen.py", "scripts/runtime/infisical_bootstrap.py", "render.yaml",
     "core/api/dependencies.py", "gateway/service/app.py", "gateway/service/context_compiler.py",
-    "gateway/service/memory_store.py", "gateway/service/storage.py", "core/scout/policy.py",
+    "gateway/service/memory_store.py", "gateway/service/storage.py", "core/security/policy.py",
     "core/services/source_discovery.py", "core/api/routes/agent_tools.py", "core/agent_tool_policy.py",
     # Provider core: one bad edit degrades every chat request.
     "gateway/provider_chain.py", "gateway/circuit_breaker.py",
