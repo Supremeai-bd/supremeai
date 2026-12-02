@@ -1,0 +1,48 @@
+{
+  "schema": "gateway-agents-mirror-baseline/1",
+  "updated": "2026-12-02",
+  "issue": 1101,
+  "note": "# বাংলা মন্তব্য (#1101): প্রতি জোড়ায় CRLF-নরমালাইজড unified diff-line র‍্যাচেট। মান বাড়লে গার্ড fail-closed (নতুন drift), কমলে improvement হিন্ট — তখন baseline টাইটেন করা উচিত। kind=mirror → mirror_registry.json-এ নিবন্ধিত; kind=watch → সত্যিই ভিন্ন (MERGE সিদ্ধান্ত #1100/#1085-এ), কিন্তু নীরব বিচ্ছিন্নতা এখনও আটকায়।",
+  "pairs": {
+    "core/external_agents/control/state_manager.py": {
+      "consumer": "gateway/agents/external_agents/control/state_manager.py",
+      "max_diff_lines": 8,
+      "kind": "mirror"
+    },
+    "core/external_agents/verification/pr_manager.py": {
+      "consumer": "gateway/agents/external_agents/verification/pr_manager.py",
+      "max_diff_lines": 16,
+      "kind": "mirror"
+    },
+    "core/external_agents/control/job_api.py": {
+      "consumer": "gateway/agents/external_agents/control/job_api.py",
+      "max_diff_lines": 23,
+      "kind": "mirror"
+    },
+    "core/workers/synaptic_dream.py": {
+      "consumer": "gateway/agents/workers/synaptic_dream.py",
+      "max_diff_lines": 14,
+      "kind": "mirror"
+    },
+    "core/workers/precognitive_watcher.py": {
+      "consumer": "gateway/agents/workers/precognitive_watcher.py",
+      "max_diff_lines": 284,
+      "kind": "watch"
+    },
+    "core/workers/chaos_worker.py": {
+      "consumer": "gateway/agents/workers/chaos_worker.py",
+      "max_diff_lines": 217,
+      "kind": "watch"
+    },
+    "core/runner/agent_runner.py": {
+      "consumer": "gateway/agents/runner/agent_runner.py",
+      "max_diff_lines": 1737,
+      "kind": "watch"
+    },
+    "core/runner/tests/test_agent_runner.py": {
+      "consumer": "gateway/agents/runner/tests/test_agent_runner.py",
+      "max_diff_lines": 349,
+      "kind": "watch"
+    }
+  }
+}
