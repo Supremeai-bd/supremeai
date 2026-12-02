@@ -103,6 +103,7 @@ jobs:
     outputs:
       execution_tier: ${{ steps.runner-check.outputs.execution_tier }}
       is_local_online: ${{ steps.runner-check.outputs.is_local_online }}
+      queue_eligible: ${{ steps.queue-check.outputs.eligible }}
     steps:
       # Use privileged runner-list access only for trusted main verification,
       # not for a pull request or release planning.
@@ -114,6 +115,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Tier 1 — Live PR rank check and automatic rank labels
+        id: queue-check
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -126,8 +128,16 @@ jobs:
           if [ "$CAN_LABEL" = true ]; then
             label_args=(--labels-repo "${GITHUB_REPOSITORY#*/}")
           fi
-          python3 scripts/ci/sync_pr_queue_labels.py --live-queue \
-            --check-pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" "${label_args[@]}"
+          python3 scripts/ci/sync_pr_queue_labels.py --live-queue "${label_args[@]}"
+          # বাংলা: অপেক্ষা verification নয়। API failure fail-closed; শুধু পরিচিত queue wait skip।
+          next=$(python3 scripts/ci/sync_pr_queue_labels.py --live-queue --next-pr)
+          if [ "$next" = "${GITHUB_REPOSITORY#*/}#$PR_NUMBER" ]; then
+            echo 'eligible=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'eligible=false' >> "$GITHUB_OUTPUT"
+            printf '%s\n' '## PR queue: WAITING — not verified' \
+              "Eligible queue head: ${next:-none (head blocked or queue empty)}. No tests or merge approval granted." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Check 4-Level Execution Hierarchy
         id: runner-check
         env:
@@ -168,6 +178,7 @@ jobs:
   # These cloud jobs run ONLY when local is offline/unavailable.
   # =========================================================================
   guardian-preflight:
+    if: github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true'
     name: "Tier 1: Guardian review & semantic preflight"
     needs: [resolve-execution-tier]
     runs-on: ubuntu-24.04
@@ -349,6 +360,7 @@ jobs:
 
 
   fatal-gate:
+    if: github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true'
     name: "Tier 1: Cheap fatal syntax & workflow checks"
     needs: [resolve-execution-tier]
     runs-on: ubuntu-24.04
@@ -733,7 +745,7 @@ jobs:
 
   verify-pr:
     name: "PR Verification"
-    if: ${{ always() && github.event_name == 'pull_request' }}
+    if: ${{ always() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.queue_eligible != 'false' }}
     needs: [guardian-preflight, fatal-gate, codeql, resolve-execution-tier, fast-gate, runtime-readiness, render-heavy-gate-fallback, syntax-and-governance-gate, golden-eval-gate, edge-gateway-gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
