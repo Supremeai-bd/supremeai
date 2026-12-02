@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -85,6 +86,10 @@ def _evaluate(trivy_path: Path) -> tuple[int, dict[str, Any]]:
     return (1 if errors or findings else 0), report
 
 
+class _SarifError(ValueError):
+    """বাংলা: কেবল স্থির validation reason; report/source text কখনো exception নয়।"""
+
+
 def _evaluate_sarif(path: Path) -> tuple[int, dict[str, Any]]:
     """বাংলা: CodeQL HIGH/CRITICAL (score >=7) ও error-level finding block করে।
 
@@ -103,44 +108,54 @@ def _evaluate_sarif(path: Path) -> tuple[int, dict[str, Any]]:
             doc = json.loads(report_path.read_text(encoding="utf-8"))
             runs = doc["runs"]
             if doc.get("version") != "2.1.0" or not isinstance(runs, list) or not runs:
-                raise ValueError("incomplete SARIF scan")
+                raise _SarifError("incomplete SARIF scan")
             for run in runs:
                 driver = run["tool"]["driver"]
                 rules, results = driver.get("rules", []), run["results"]
                 if driver.get("name") != "CodeQL" or not isinstance(rules, list) or not isinstance(results, list):
-                    raise ValueError("invalid CodeQL scan")
+                    raise _SarifError("invalid CodeQL scan")
                 ids = [rule.get("id") for rule in rules]
                 if any(not isinstance(rid, str) or not rid for rid in ids) or len(ids) != len(set(ids)):
-                    raise ValueError("invalid rule metadata")
+                    raise _SarifError("invalid rule metadata")
                 if any(inv.get("executionSuccessful") is False for inv in run.get("invocations", [])):
-                    raise ValueError("CodeQL execution unsuccessful")
+                    raise _SarifError("CodeQL execution unsuccessful")
                 for result in results:
                     index = result.get("ruleIndex")
                     rule_id = result.get("ruleId")
                     if index is not None:
                         if type(index) is not int or not 0 <= index < len(rules):
-                            raise ValueError("invalid rule index")
+                            raise _SarifError("invalid rule index")
                         rule = rules[index]
                         if rule_id is not None and rule.get("id") != rule_id:
-                            raise ValueError("rule identity mismatch")
+                            raise _SarifError("rule identity mismatch")
                     else:
                         rule = next((r for r in rules if rule_id and r.get("id") == rule_id), None)
                         if rule is None:
-                            raise ValueError("missing rule metadata")
+                            raise _SarifError("missing rule metadata")
                     props = rule.get("properties", {})
                     raw_score = props.get("security-severity")
                     if isinstance(raw_score, bool):
-                        raise ValueError("invalid security severity")
+                        raise _SarifError("invalid security severity")
                     score = float(raw_score) if raw_score is not None else None
                     if score is not None and (not math.isfinite(score) or not 0 <= score <= 10):
-                        raise ValueError("invalid security severity")
+                        raise _SarifError("invalid security severity")
                     if score is None and "security" in props.get("tags", []):
-                        raise ValueError("missing security severity")
+                        raise _SarifError("missing security severity")
                     level = result.get("level", rule.get("defaultConfiguration", {}).get("level", "warning"))
                     if level not in {"none", "note", "warning", "error"}:
-                        raise ValueError("invalid finding level")
+                        raise _SarifError("invalid finding level")
                     if level == "error" or (score is not None and score >= 7):
-                        findings.append({"rule": rule["id"], "security_severity": score})
+                        locations = []
+                        for location in result.get("locations", []):
+                            physical = location.get("physicalLocation", {})
+                            uri = physical.get("artifactLocation", {}).get("uri")
+                            line = physical.get("region", {}).get("startLine")
+                            if isinstance(uri, str) and type(line) is int and line > 0:
+                                locations.append({"uri": uri, "line": line})
+                        findings.append({"rule": rule["id"], "security_severity": score,
+                                         "locations": locations})
+        except _SarifError as exc:
+            errors.append(str(exc))
         except (OSError, ValueError, TypeError, KeyError, AttributeError, StopIteration):
             errors.append("missing, malformed or incomplete CodeQL SARIF report")
     report = {"status": "fail" if errors or findings else "pass",
@@ -248,6 +263,11 @@ def main() -> int:
     code, report = _evaluate_sarif(args.sarif) if args.sarif is not None else _evaluate(args.trivy)
     _write_report(args.output, report)
     print(json.dumps(report, indent=2, sort_keys=True))
+    if args.sarif is not None and code and os.environ.get("GITHUB_ACTIONS") == "true":
+        # বাংলা: cleanup log tail আসল কারণ ঢেকে দেয়; API-visible annotation-এ safe metadata।
+        diagnostic = json.dumps(report, sort_keys=True)
+        escaped = diagnostic.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        print("::error title=CodeQL security gate::" + escaped)
     return code
 
 
