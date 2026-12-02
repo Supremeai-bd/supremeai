@@ -43,7 +43,9 @@ class DecisionResult(StrEnum):
 
 
 @dataclass(frozen=True)
-class RoutingDecision:
+class GovernanceRoutingDecision:
+# Renamed from `RoutingDecision` (Issue #1102): a governance AUDIT record with
+# a decision_id and a policy reference.
     """A single routing decision with tier classification + audit trail."""
 
     decision_id: str
@@ -129,7 +131,7 @@ def make_routing_decision(
     policy_reference: str = "",
     approval_id: str | None = None,
     details: dict[str, Any] | None = None,
-) -> RoutingDecision:
+) -> GovernanceRoutingDecision:
     """Make a routing decision with tier classification.
 
     বাংলা: একটি routing decision তৈরি করে। Tier-3 without approval → DENY।
@@ -148,7 +150,7 @@ def make_routing_decision(
         # Tier-1 + Tier-2 → allow (within bounds)
         result = DecisionResult.ALLOW
 
-    return RoutingDecision(
+    return GovernanceRoutingDecision(
         decision_id=decision_id,
         tier=tier,
         result=result,
@@ -162,6 +164,6 @@ def make_routing_decision(
     )
 
 
-def is_blocked(decision: RoutingDecision) -> bool:
+def is_blocked(decision: GovernanceRoutingDecision) -> bool:
     """Check if a routing decision blocks the action."""
     return decision.result == DecisionResult.PENDING_APPROVAL

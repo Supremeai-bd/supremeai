@@ -5,7 +5,7 @@ Core abstraction and domain contracts for SupremeAI's Governed Execution Plane.
 Vendor-Neutral Architecture:
 - Core execution tools consume only `SandboxProvider`.
 - All untrusted code execution flows through defense-in-depth security configuration (`SandboxConfig`).
-- Downstream diagnostic agents inspect structured `ExecutionResult` for self-healing and failure delta analysis.
+- Downstream diagnostic agents inspect structured `SandboxExecutionResult` for self-healing and failure delta analysis.
 """
 
 from __future__ import annotations
@@ -84,7 +84,8 @@ class SandboxConfig:
 
 
 @dataclass
-class ExecutionResult:
+class SandboxExecutionResult:
+# Renamed from `ExecutionResult` (Issue #1102): a sandbox run result.
     """Structured telemetry returned from any sandbox execution."""
 
     success: bool
@@ -104,7 +105,7 @@ class ExecutionResult:
 
 
 # Domain-scoped alias for canonical disambiguation (#751)
-SandboxExecutionResult = ExecutionResult
+SandboxExecutionResult = SandboxExecutionResult
 
 
 class SandboxProvider(abc.ABC):
@@ -128,7 +129,7 @@ class SandboxProvider(abc.ABC):
         code: str,
         language: str = "python",
         config: SandboxConfig | None = None,
-    ) -> ExecutionResult:
+    ) -> SandboxExecutionResult:
         """Execute code within an isolated sandbox and return structured telemetry."""
         ...
 

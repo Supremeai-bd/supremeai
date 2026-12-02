@@ -28,10 +28,10 @@ from pydantic import BaseModel, Field
 
 from external_agents.contracts.code_artifact import CodeArtifact
 
-__all__ = ["CheckResult", "FailureContext", "GitVerifier", "VerificationReport", "default_checks"]
+__all__ = ["GitCheckResult", "FailureContext", "GitVerifier", "VerificationReport", "default_checks"]
 
 RepairFn = Callable[["FailureContext"], Any]
-CheckFn = Callable[[Path], "CheckResult"]
+CheckFn = Callable[[Path], "GitCheckResult"]
 MAX_REPAIR_ROUNDS = 3
 
 
@@ -39,7 +39,7 @@ def _utcnow() -> datetime:
     return datetime.now(UTC)
 
 
-class CheckResult(BaseModel):
+class GitCheckResult(BaseModel):
     name: str
     passed: bool
     exit_code: int = 0
@@ -65,23 +65,23 @@ class VerificationReport(BaseModel):
     branch: str
     status: Literal["PASS", "FAILED", "BOUNDARY_FAILED"]
     rounds_used: int
-    checks: list[CheckResult] = Field(default_factory=list)
+    checks: list[GitCheckResult] = Field(default_factory=list)
     failure_contexts: list[FailureContext] = Field(default_factory=list)
     worktree_path: str | None = None
     finished_at: datetime = Field(default_factory=_utcnow)
 
 
-def _run(cmd: list[str], cwd: Path, timeout: int = 600) -> CheckResult:
+def _run(cmd: list[str], cwd: Path, timeout: int = 600) -> GitCheckResult:
     try:
         proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
-        return CheckResult(
+        return GitCheckResult(
             name=cmd[0] if cmd else "check",
             passed=proc.returncode == 0,
             exit_code=proc.returncode,
             output=(proc.stdout + proc.stderr)[-40_000:],
         )
     except subprocess.TimeoutExpired:
-        return CheckResult(
+        return GitCheckResult(
             name=cmd[0] if cmd else "check", passed=False, exit_code=-1, output="timeout"
         )
 
@@ -90,10 +90,10 @@ def default_checks(python: str | None = None) -> list[CheckFn]:
     """Default automated check set: pytest (fast, no cov) + ruff static gate."""
     py = python or sys.executable
 
-    def pytest_check(worktree: Path) -> CheckResult:
+    def pytest_check(worktree: Path) -> GitCheckResult:
         return _run([py, "-m", "pytest", "-q", "--no-cov", "-p", "no:cacheprovider"], worktree)
 
-    def ruff_check(worktree: Path) -> CheckResult:
+    def ruff_check(worktree: Path) -> GitCheckResult:
         result = _run(
             [py, "-m", "ruff", "check", "backend", "--select", "E9,F821,F822,F823"],
             worktree,
@@ -159,7 +159,7 @@ class GitVerifier:
         """
         worktree: Path | None = None
         failure_contexts: list[FailureContext] = []
-        all_checks: list[CheckResult] = []
+        all_checks: list[GitCheckResult] = []
         rounds_used = 0
         status: Literal["PASS", "FAILED", "BOUNDARY_FAILED"] = "FAILED"
 

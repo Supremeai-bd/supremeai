@@ -60,7 +60,7 @@ VALID_TASK_STATUSES: frozenset[str] = frozenset(
 
 
 # ── Pydantic Models ──────────────────────────────────────────────────────────
-class TaskRecord(BaseModel):
+class QueueTaskRecord(BaseModel):
     """Queue-তে থাকা একটি task-এর পূর্ণ state। In-memory ও Redis উভয়তে এই model।"""
 
     task_id: str
@@ -118,8 +118,8 @@ class TaskRouter:
         lease_seconds: int = DEFAULT_LEASE_SECONDS,
         max_active_per_node: int = DEFAULT_MAX_ACTIVE_PER_NODE,
     ) -> None:
-        # In-memory primary store: task_id → TaskRecord
-        self._tasks: dict[str, TaskRecord] = {}
+        # In-memory primary store: task_id → QueueTaskRecord
+        self._tasks: dict[str, QueueTaskRecord] = {}
         # FIFO + priority ordering-এর জন্য claim-এর সময় sort করা হয় (N ছোট হওয়ায় যথেষ্ট)।
         self._lock = asyncio.Lock()
         self._redis = redis_client
@@ -139,15 +139,15 @@ class TaskRouter:
     def _new_task_id() -> str:
         return f"task-{uuid.uuid4().hex[:12]}"
 
-    def _is_expired(self, record: TaskRecord) -> bool:
+    def _is_expired(self, record: QueueTaskRecord) -> bool:
         if record.status != "leased" or record.lease_expires_epoch is None:
             return False
         return self._now_epoch() > record.lease_expires_epoch
 
-    def _capability_match(self, record: TaskRecord, capabilities: list[str]) -> bool:
+    def _capability_match(self, record: QueueTaskRecord, capabilities: list[str]) -> bool:
         return set(record.required_capabilities).issubset(set(capabilities or []))
 
-    async def _redis_persist(self, record: TaskRecord) -> None:
+    async def _redis_persist(self, record: QueueTaskRecord) -> None:
         """Best-effort Redis write — Redis unavailable হলে নীরবে skip।"""
         if self._redis is None:
             return
@@ -175,7 +175,7 @@ class TaskRouter:
         target_role: str | None = None,
         priority: int = 5,
         max_attempts: int = DEFAULT_MAX_ATTEMPTS,
-    ) -> TaskRecord:
+    ) -> QueueTaskRecord:
         """নতুন task queue-তে জমা দাও — status=pending, FIFO অনুযায়ী claim হবে।"""
         if task_type not in VALID_TASK_TYPES:
             raise ValueError(
@@ -191,7 +191,7 @@ class TaskRouter:
             raise ValueError(f"invalid target_role {target_role!r}")
         now_epoch = self._now_epoch()
         now_iso = self._now_iso()
-        record = TaskRecord(
+        record = QueueTaskRecord(
             task_id=self._new_task_id(),
             task_type=task_type,
             title=title,
@@ -331,7 +331,7 @@ class TaskRouter:
 
     async def renew_lease(
         self, task_id: str, *, node_id: str, lease_seconds: int | None = None
-    ) -> TaskRecord:
+    ) -> QueueTaskRecord:
         """Lease TTL বাড়াও — শুধু যে node-এর কাছে leased সে-ই করতে পারবে।"""
         lease_s = lease_seconds if lease_seconds is not None else self._lease_seconds
         if lease_s < 1:
@@ -355,7 +355,7 @@ class TaskRouter:
 
     async def complete_task(
         self, task_id: str, *, node_id: str, result: dict[str, Any] | None = None
-    ) -> TaskRecord:
+    ) -> QueueTaskRecord:
         """Task সফলভাবে শেষ — leased-by check সহ (শুধু দাবিদার node-ই complete করতে পারবে)।"""
         async with self._lock:
             record = self._tasks.get(task_id)
@@ -377,7 +377,7 @@ class TaskRouter:
             logger.info("task_router: %s completed by %s", task_id, node_id)
             return record
 
-    async def fail_task(self, task_id: str, *, node_id: str, error: str) -> TaskRecord:
+    async def fail_task(self, task_id: str, *, node_id: str, error: str) -> QueueTaskRecord:
         """Task ব্যর্থ — attempts < max_attempts হলে আবার pending (retry), নাহলে failed।"""
         async with self._lock:
             record = self._tasks.get(task_id)
@@ -416,7 +416,7 @@ class TaskRouter:
             await self._redis_persist(record)
             return record
 
-    async def cancel_task(self, task_id: str) -> TaskRecord:
+    async def cancel_task(self, task_id: str) -> QueueTaskRecord:
         """Pending বা leased task cancel করো (owner/operator action)।"""
         async with self._lock:
             record = self._tasks.get(task_id)
@@ -432,12 +432,12 @@ class TaskRouter:
             await self._redis_persist(record)
             return record
 
-    async def get_task(self, task_id: str) -> TaskRecord | None:
+    async def get_task(self, task_id: str) -> QueueTaskRecord | None:
         """একটি task-এর বর্তমান state (lock ছাড়া read — pydantic immutable-ish snapshot)।"""
         async with self._lock:
             return self._tasks.get(task_id)
 
-    async def list_tasks(self, *, status: str | None = None) -> list[TaskRecord]:
+    async def list_tasks(self, *, status: str | None = None) -> list[QueueTaskRecord]:
         """Queue snapshot — status filter সহ (created_at ascending)।"""
         if status is not None and status not in VALID_TASK_STATUSES:
             raise ValueError(
@@ -543,7 +543,7 @@ __all__ = [
     "VALID_TASK_STATUSES",
     "VALID_TASK_TYPES",
     "ClaimedTask",
-    "TaskRecord",
+    "QueueTaskRecord",
     "TaskRouter",
     "get_task_router",
     "reset_task_router_for_tests",

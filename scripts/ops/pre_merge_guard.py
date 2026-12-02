@@ -207,7 +207,8 @@ class Finding:
 
 
 @dataclass
-class CheckResult:
+class PreMergeCheckResult:
+# Renamed from `CheckResult` (Issue #1102): a pre-merge guard check.
     name: str
     group: str
     status: str  # PASS | FAIL | WARN | SKIP | ERROR
@@ -221,7 +222,7 @@ class CheckResult:
 class Check:
     name: str
     group: str
-    fn: Callable[["Ctx"], CheckResult]
+    fn: Callable[["Ctx"], PreMergeCheckResult]
     quick: bool = True  # included in --quick
     live: bool = False  # requires network
     slow: bool = False  # excluded unless --full
@@ -267,13 +268,13 @@ def http(url: str, method: str = "GET", headers: dict | None = None, timeout: in
         return 0, {}, f"{type(e).__name__}: {e}"
 
 
-def timed(name: str, group: str, body: Callable[[], tuple[str, list[Finding], int, str]]) -> CheckResult:
+def timed(name: str, group: str, body: Callable[[], tuple[str, list[Finding], int, str]]) -> PreMergeCheckResult:
     t0 = time.time()
     try:
         status, findings, count, note = body()
     except Exception as e:  # noqa: BLE001
-        return CheckResult(name, group, "ERROR", time.time() - t0, [Finding(name, "HIGH", f"guard crashed: {e}")], 0)
-    return CheckResult(name, group, status, time.time() - t0, findings, count, note)
+        return PreMergeCheckResult(name, group, "ERROR", time.time() - t0, [Finding(name, "HIGH", f"guard crashed: {e}")], 0)
+    return PreMergeCheckResult(name, group, status, time.time() - t0, findings, count, note)
 
 
 def grep_files(base: Path, exts: tuple[str, ...], pattern: re.Pattern, exclude: tuple[str, ...] = ()) -> list[tuple[Path, int, str]]:
@@ -317,7 +318,7 @@ def parse_env_list(text: str, key: str) -> list[str]:
 # ---------------------------------------------------------------------------
 def existing_script(name: str, group: str, cmd: list[str], severity: str = "HIGH", cwd: Path = ROOT,
                     quick: bool = True, slow: bool = False, count_re: str | None = None) -> Check:
-    def fn(ctx: Ctx) -> CheckResult:
+    def fn(ctx: Ctx) -> PreMergeCheckResult:
         def body():
             script = next((c for c in cmd if c.endswith((".py", ".sh"))), None)
             if script and not (cwd / script).exists() and not Path(script).exists():
@@ -344,7 +345,7 @@ def existing_script(name: str, group: str, cmd: list[str], severity: str = "HIGH
 # ---------------------------------------------------------------------------
 # NEW CHECKS — the bug classes that slipped through on 2026-03-09
 # ---------------------------------------------------------------------------
-def check_cors_header_contract(ctx: Ctx) -> CheckResult:
+def check_cors_header_contract(ctx: Ctx) -> PreMergeCheckResult:
     """Every X-* header the frontend sends MUST be in CORSMiddleware.allow_headers."""
     def body():
         # SCRIPT-INTELLIGENCE v9: app_builder discovered by role, with a
@@ -379,7 +380,7 @@ def check_cors_header_contract(ctx: Ctx) -> CheckResult:
     return timed("cors-header-contract", "cors", body)
 
 
-def check_cors_origin_drift(ctx: Ctx) -> CheckResult:
+def check_cors_origin_drift(ctx: Ctx) -> PreMergeCheckResult:
     """USER_CORS_ORIGINS overrides CORS_ORIGINS. Every live frontend must be in the winning list.
     Checks .env.example (repo) and process env (Render/CI) if present."""
     def body():
@@ -413,7 +414,7 @@ def check_cors_origin_drift(ctx: Ctx) -> CheckResult:
     return timed("cors-origin-drift", "cors", body)
 
 
-def check_dead_origins(ctx: Ctx) -> CheckResult:
+def check_dead_origins(ctx: Ctx) -> PreMergeCheckResult:
     """Origins in allow-lists that no longer resolve -> subdomain-takeover risk. Needs --live."""
     def body():
         envx = ROOT / ".env.example"
@@ -435,7 +436,7 @@ def check_dead_origins(ctx: Ctx) -> CheckResult:
     return timed("dead-origins", "live", body)
 
 
-def check_frontend_env_hygiene(ctx: Ctx) -> CheckResult:
+def check_frontend_env_hygiene(ctx: Ctx) -> PreMergeCheckResult:
     """process.env in Vite browser code is always undefined -> silent isDev()/logging failures.
     Also flags deployed-host URLs hardcoded in src."""
     def body():
@@ -453,7 +454,7 @@ def check_frontend_env_hygiene(ctx: Ctx) -> CheckResult:
     return timed("fe-env-hygiene", "fe-contract", body)
 
 
-def check_api_client_data_misuse(ctx: Ctx) -> CheckResult:
+def check_api_client_data_misuse(ctx: Ctx) -> PreMergeCheckResult:
     """apiClient.get<T>() returns T, not {data:T}. `.data` on it is always undefined (silent empty lists)."""
     def body():
         findings = []
@@ -478,7 +479,7 @@ def check_api_client_data_misuse(ctx: Ctx) -> CheckResult:
     return timed("apiclient-data-misuse", "fe-contract", body)
 
 
-def check_middleware_header_conflicts(ctx: Ctx) -> CheckResult:
+def check_middleware_header_conflicts(ctx: Ctx) -> PreMergeCheckResult:
     """Same security header set with different values in two middlewares -> last one silently wins."""
     def body():
         pat = re.compile(r"""["'](X-Frame-Options|X-XSS-Protection|Content-Security-Policy|Referrer-Policy|Strict-Transport-Security)["']\s*\]?\s*=\s*["']([^"']+)["']""")
@@ -500,7 +501,7 @@ def check_middleware_header_conflicts(ctx: Ctx) -> CheckResult:
     return timed("mw-header-conflict", "config", body)
 
 
-def check_live_health(ctx: Ctx) -> CheckResult:
+def check_live_health(ctx: Ctx) -> PreMergeCheckResult:
     def body():
         findings = []
         for node, base in ctx.backends.items():
@@ -511,7 +512,7 @@ def check_live_health(ctx: Ctx) -> CheckResult:
     return timed("live-health", "live", body)
 
 
-def check_live_preflight(ctx: Ctx) -> CheckResult:
+def check_live_preflight(ctx: Ctx) -> PreMergeCheckResult:
     """Real browser-equivalent preflight: real Origin + the headers the bundle actually sends."""
     def body():
         # derive header list from frontend source so the probe never goes stale
@@ -542,7 +543,7 @@ def check_live_preflight(ctx: Ctx) -> CheckResult:
     return timed("live-preflight", "live", body)
 
 
-def check_live_frontend_bundles(ctx: Ctx) -> CheckResult:
+def check_live_frontend_bundles(ctx: Ctx) -> PreMergeCheckResult:
     """Download each deployed bundle, extract backend hosts it was built with, verify each is alive."""
     def body():
         findings = []
@@ -583,7 +584,7 @@ def check_live_frontend_bundles(ctx: Ctx) -> CheckResult:
     return timed("live-bundles", "live", body)
 
 
-def check_ts(ctx: Ctx) -> CheckResult:
+def check_ts(ctx: Ctx) -> PreMergeCheckResult:
     def body():
         if not (FRONTEND / "node_modules" / ".bin" / "tsc").exists():
             return "SKIP", [], 0, "frontend node_modules missing (run pnpm install)"
@@ -596,7 +597,7 @@ def check_ts(ctx: Ctx) -> CheckResult:
     return timed("tsc", "ts", body)
 
 
-def check_eslint(ctx: Ctx) -> CheckResult:
+def check_eslint(ctx: Ctx) -> PreMergeCheckResult:
     def body():
         if not (FRONTEND / "node_modules" / ".bin" / "eslint").exists():
             return "SKIP", [], 0, "eslint not installed"
@@ -616,7 +617,7 @@ def check_eslint(ctx: Ctx) -> CheckResult:
     return timed("eslint", "eslint", body)
 
 
-def check_ruff(ctx: Ctx) -> CheckResult:
+def check_ruff(ctx: Ctx) -> PreMergeCheckResult:
     def body():
         cmd = ["ruff"] if have("ruff") else [sys.executable, "-m", "ruff"]
         rc, probe = run(cmd + ["--version"])
@@ -638,7 +639,7 @@ def check_ruff(ctx: Ctx) -> CheckResult:
     return timed("ruff", "ruff", body)
 
 
-def check_py_compile(ctx: Ctx) -> CheckResult:
+def check_py_compile(ctx: Ctx) -> PreMergeCheckResult:
     def body():
         rc, out = run([sys.executable, "-m", "compileall", "-q", ".", "-x", r"tests|_archive|alembic|node_modules|\.venv"], cwd=BACKEND, timeout=600)
         errs = [l for l in out.splitlines() if "Error" in l or "error" in l]
@@ -646,7 +647,7 @@ def check_py_compile(ctx: Ctx) -> CheckResult:
     return timed("py-compile", "pysyntax", body)
 
 
-def check_pytest(ctx: Ctx) -> CheckResult:
+def check_pytest(ctx: Ctx) -> PreMergeCheckResult:
     def body():
         if not have("pytest") and run([sys.executable, "-m", "pytest", "--version"])[0] != 0:
             return "SKIP", [], 0, "pytest not installed"
@@ -710,7 +711,7 @@ def load_baseline() -> dict:
     return {}
 
 
-def apply_baseline(results: list[CheckResult], baseline: dict) -> list[str]:
+def apply_baseline(results: list[PreMergeCheckResult], baseline: dict) -> list[str]:
     """Downgrade FAIL -> WARN when count did not grow vs baseline. Returns regression notes."""
     notes = []
     for r in results:
@@ -732,7 +733,7 @@ def apply_baseline(results: list[CheckResult], baseline: dict) -> list[str]:
 # ---------------------------------------------------------------------------
 # Reporting
 # ---------------------------------------------------------------------------
-def render_console(results: list[CheckResult], regressions: list[str]) -> str:
+def render_console(results: list[PreMergeCheckResult], regressions: list[str]) -> str:
     icon = {"PASS": "OK  ", "WARN": "WARN", "FAIL": "FAIL", "SKIP": "SKIP", "ERROR": "ERR "}
     lines = ["", "=" * 96, " SupremeAI Pre-Merge Guard", "=" * 96]
     for r in results:
@@ -753,7 +754,7 @@ def render_console(results: list[CheckResult], regressions: list[str]) -> str:
     return "\n".join(lines)
 
 
-def render_markdown(results: list[CheckResult], regressions: list[str], verdict: str) -> str:
+def render_markdown(results: list[PreMergeCheckResult], regressions: list[str], verdict: str) -> str:
     md = [f"## Pre-Merge Guard: **{verdict}**", "", "| Check | Group | Status | Count | Note |", "|---|---|---|---|---|"]
     for r in results:
         md.append(f"| {r.name} | {r.group} | {r.status} | {r.count} | {r.note[:80]} |")
@@ -865,7 +866,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     print(f"running {len(checks)} checks" + (f" (changed: {len(changed)} files)" if changed else ""), flush=True)
-    results: list[CheckResult] = []
+    results: list[PreMergeCheckResult] = []
     for c in checks:
         print(f"  -> {c.name} ...", end="", flush=True)
         r = c.fn(ctx)
