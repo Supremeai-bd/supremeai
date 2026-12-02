@@ -824,7 +824,7 @@ class CostCalculator:
 # রিপোর্ট জেনারেটর — মানব-পাঠযোগ্য ও JSON আউটপুট
 # ═══════════════════════════════════════════════════════════════════
 
-class ReportGenerator:
+class LlmCostReportGenerator:
     """বাংলা: স্ক্যান ও ক্যালকুলেশনের ফলাফল থেকে রিপোর্ট তৈরি করে।"""
 
     @staticmethod
@@ -1160,7 +1160,7 @@ def main() -> int:
     suggestions = calc.generate_suggestions(patterns, breakdowns)
 
     # বাংলা: ধাপ ৩ — রিপোর্ট তৈরি
-    report = ReportGenerator.build_report(
+    report = LlmCostReportGenerator.build_report(
         patterns=patterns,
         cost_bombs=cost_bombs,
         breakdowns=breakdowns,
@@ -1170,9 +1170,9 @@ def main() -> int:
 
     # বাংলা: আউটপুট ফরম্যাট অনুযায়ী প্রিন্ট
     if args.json:
-        print(ReportGenerator.render_json(report))
+        print(LlmCostReportGenerator.render_json(report))
     else:
-        print(ReportGenerator.render_text(report))
+        print(LlmCostReportGenerator.render_text(report))
 
     # বাংলা: এক্সিট কোড নির্ধারণ
     if report.has_cost_concerns:
@@ -1182,3 +1182,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
