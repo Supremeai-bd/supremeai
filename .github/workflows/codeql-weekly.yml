@@ -13,6 +13,7 @@ permissions:
 
 jobs:
   analyze:
+    # hierarchy-exception: scheduled CodeQL database analysis uses GitHub security-events integration and the isolated hosted CodeQL toolchain; no local application test battery
     name: Analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
     timeout-minutes: 45

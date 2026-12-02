@@ -24,6 +24,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 QUEUE_PATH = "config/pr_pipeline_queue.yaml"
 RANK_PREFIX = "queue:rank-"
@@ -79,7 +80,27 @@ def build_label_plan(entries: list[dict], pr_labels: dict[tuple[str, int], list[
 
 def _gh(args: list[str]) -> str:
     env = dict(os.environ)
-    return subprocess.check_output(["gh", *args], text=True, env=env, stderr=subprocess.DEVNULL)
+    # বাংলা: read-only GitHub transport failure একবার retry; auth/policy/schema error নয়।
+    read_only = bool(args and args[0] == "api" and not any(
+        arg in {"-X", "--method", "-f", "-F", "--field", "--raw-field", "--input"} for arg in args
+    ))
+    for attempt in range(2):
+        try:
+            return subprocess.check_output(["gh", *args], text=True, env=env,
+                                           stderr=subprocess.PIPE, timeout=25)
+        except subprocess.CalledProcessError as exc:
+            transient = any(marker in (exc.stderr or "").lower() for marker in (
+                "http 502", "http 503", "http 504", "connection reset", "tls handshake timeout",
+                "connection timed out", "temporary failure in name resolution",
+            ))
+            if attempt or not transient or not read_only:
+                raise
+        except subprocess.TimeoutExpired:
+            if attempt or not read_only:
+                raise
+        print("::notice::Queue API read temporarily unavailable; retrying once (no policy bypass).", file=sys.stderr)
+        time.sleep(1)
+    raise RuntimeError("queue read retry exhausted")
 
 
 def _collect_open_pr_labels(repo: str) -> dict[tuple[str, int], list[str]]:
@@ -209,7 +230,7 @@ def main() -> int:
         try:
             pr_labels.update(_collect_open_pr_labels(repo))
             live[repo] = {pr for (r, pr) in pr_labels if r == repo}
-        except (subprocess.CalledProcessError, FileNotFoundError, OSError) as exc:
+        except (subprocess.SubprocessError, OSError) as exc:
             print(f"::warning::{repo}: PR-লিস্ট আনা গেল না ({type(exc).__name__}: {exc})", file=sys.stderr)
             live[repo] = None
     # বাংলা: eligibility-তে অসম্পূর্ণ GitHub snapshot দিয়ে stale/fail-open সিদ্ধান্ত নয়।
