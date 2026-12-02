@@ -3,15 +3,16 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 import yaml
 
-from scripts.ci import security_gate, tiny_brain_pr_guard as guard
+from scripts.ci import security_gate
+from scripts.ci import tiny_brain_pr_guard as guard
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/unified-pipeline.yml"
@@ -182,7 +183,7 @@ def test_clean_scan_and_cli_error_report(tmp_path):
     path.write_text(json.dumps(sarif("9")))
     output = tmp_path / "result.json"
     r = subprocess.run([sys.executable, str(ROOT / "scripts/ci/security_gate.py"), "--sarif", str(tmp_path),
-                        "--output", str(output)], capture_output=True, text=True, timeout=10)
+                        "--output", str(output)], capture_output=True, text=True, timeout=10, check=False)
     assert r.returncode == 1
     assert json.loads(output.read_text())["blocking_findings"]
 
@@ -244,7 +245,7 @@ def is_unverified_bridge_pr(pr): return False
     summary = tmp_path / "summary"
     env = {**os.environ, "PR_NUMBER": "1", "GITHUB_REPOSITORY": "owner/repo", "EXPECTED_HEAD_SHA": "a"*40,
            "EXPECTED_BASE_SHA": "b"*40, "TESTED_MERGE_SHA": "c"*40, "GITHUB_STEP_SUMMARY": str(summary)}
-    r = subprocess.run([sys.executable, "-c", body], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=10)
+    r = subprocess.run([sys.executable, "-c", body], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=10, check=False)
     assert r.returncode == rc, r.stderr
     report = json.loads(r.stdout.splitlines()[0])
     assert report["decision"] in {"READY_FOR_CHECKS", "BLOCKED"}
@@ -277,7 +278,7 @@ elif '--live-queue' in args and mode in ('offline', 'label_error'):
            "PR_NUMBER": "1147", "GITHUB_REPOSITORY": "Supremeai-bd/supremeai", "CAN_LABEL": "true",
            "GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary)}
     result = subprocess.run(["bash", "-eo", "pipefail", "-c", step["run"]], env=env,
-                            capture_output=True, text=True, timeout=10)
+                            capture_output=True, text=True, timeout=10, check=False)
     assert (result.returncode != 0) == (rc != 0), result.stderr
     if eligible is None:
         assert not output.exists(), "unknown evidence must not become queue wait/success"
@@ -352,7 +353,7 @@ def test_hosted_only_exceptions_are_specific_and_other_heavy_jobs_stay_guarded()
 def test_guardian_job_is_documented_and_live_contract_guard_passes():
     # বাংলা: workflow-only নাম যোগ করে SPEC parity ভাঙলে local focused suite-এই block।
     result = subprocess.run([sys.executable, str(ROOT / "scripts/agents/check_loop_contract_parity.py")],
-                            cwd=ROOT, capture_output=True, text=True, timeout=30)
+                            cwd=ROOT, capture_output=True, text=True, timeout=30, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Loop-contract parity OK" in result.stdout
 
@@ -367,7 +368,7 @@ def test_sarif_failure_annotation_preserves_reason_without_source_snippet(tmp_pa
     path.write_text(json.dumps(doc))
     run = subprocess.run([sys.executable, str(ROOT / "scripts/ci/security_gate.py"),
                           "--sarif", str(path), "--output", str(output)],
-                         env={**os.environ, "GITHUB_ACTIONS": "true"}, capture_output=True, text=True, timeout=10)
+                         env={**os.environ, "GITHUB_ACTIONS": "true"}, capture_output=True, text=True, timeout=10, check=False)
     assert run.returncode == 1
     assert "::error title=CodeQL security gate::" in run.stdout
     assert "PRIVATE_SNIPPET_MUST_NOT_APPEAR" not in run.stdout
@@ -450,3 +451,29 @@ def test_same_rule_id_in_different_packs_resolves_only_selected_component(tmp_pa
     code, report = security_gate._evaluate_sarif(path)
     assert code == 1 and not report["errors"]
     assert report["blocking_findings"][0]["security_severity"] == 9
+
+
+def test_curated_pytest_manifest_has_only_explicit_file_targets():
+    # বাংলা মন্তব্য: pytest @file-এর ফাঁকা লাইন empty argv হয়ে পুরো repo collect করে।
+    manifest = ROOT / "config/ci/pr-battery.args"
+    lines = manifest.read_text().splitlines()
+    assert lines and all(line.strip() for line in lines), "Empty pytest argument expands collection scope"
+    targets = [line for line in lines if not line.startswith("-")]
+    assert targets and all((ROOT / target).is_file() and target.endswith(".py") for target in targets)
+
+
+def test_manifest_whitespace_cannot_collect_unlisted_tests(tmp_path):
+    # বাংলা মন্তব্য: আসল manifest-এর whitespace-ই ব্যবহার করি; বাড়তি test collect হলেই fail।
+    manifest_lines = (ROOT / "config/ci/pr-battery.args").read_text().splitlines()
+    selected = tmp_path / "test_selected.py"
+    selected.write_text("def test_selected():\n    from pathlib import Path\n    assert Path(__file__).name == 'test_selected.py'\n")
+    (tmp_path / "test_unlisted.py").write_text("raise RuntimeError('UNLISTED_COLLECTION_SENTINEL')\n")
+    args_file = tmp_path / "battery.args"
+    whitespace_entries = [line for line in manifest_lines if not line.strip()]
+    args_file.write_text("\n".join(["-q", *whitespace_entries, str(selected)]) + "\n")
+    env = dict(os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTEST_ADDOPTS="")
+    result = subprocess.run([sys.executable, "-m", "pytest", "@" + str(args_file)],
+                            cwd=tmp_path, env=env, text=True, capture_output=True, timeout=30, check=False)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "1 passed" in result.stdout
+    assert "UNLISTED_COLLECTION_SENTINEL" not in result.stdout + result.stderr
