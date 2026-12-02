@@ -20,12 +20,6 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1146
-    repo: supremeai
-    level: 1
-    lane: agent
-    status: open
-    reason: "Self-releasing review holds: hold:needs-fix is the only human-set label that stops the landing pipeline and nothing clears it automatically. A hold is bound to the revision it reviewed; it now releases itself when that revision is gone and the new head is green, and fail-closes on every unknown. Restores the queue from a sleeping-admin deadlock without touching the one deliberate gate (production-approval)."
   - pr: 1147
     repo: supremeai
     level: 2
@@ -74,3 +68,9 @@ queue:
     lane: agent
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1148
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "Divergent-enum sweep #1102, Role first: gateway declared its own three-member Role while core has four, so resolving owner raised ValueError and has_permission denied the highest role everything. Now re-exports the canonical Role; gateway permission vocabulary and fail-closed behaviour unchanged; OWNER added as a superset of ADMIN. Module is unreachable per the AST graph, so nothing regresses. 10 tests."
