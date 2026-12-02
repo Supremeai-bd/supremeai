@@ -56,6 +56,7 @@ export async function getHealth(accountId: string): Promise<unknown> {
   let lastKeyRef = "";
   let workingKey = "";
   let workingRes: HttpResponse | null = null;
+  let rootMetadataDisabled = false;
   for (const { ref, key } of keyChain) {
     // বাংলা মন্তব্য: PostgREST root endpoint প্রোব — প্রথম সফল key-তেই থামা
     const attempt = await httpRequest(`${url}/rest/v1/`, {
@@ -70,9 +71,26 @@ export async function getHealth(accountId: string): Promise<unknown> {
       workingRes = attempt;
       break;
     }
+    // বাংলা মন্তব্য (#1032): প্রোডাকশনে রুট OpenAPI মেটাডেটা ডিজেবল (PGRST126) থাকলে
+    // `_health_check` টেবিল প্রোব করে প্রকৃত ডাটাবেস ও PostgREST স্বাস্থ্য যাচাই।
+    if (isPostgrestMetadataDisabled(attempt)) {
+      rootMetadataDisabled = true;
+      const hcAttempt = await httpRequest(`${url}/rest/v1/_health_check?select=*&limit=1`, {
+        headers: supabaseHeaders(key),
+        retries: 0,
+        timeoutMs: 6000,
+      });
+      lastStatus = hcAttempt.status;
+      lastLatencyMs = attempt.latencyMs + hcAttempt.latencyMs;
+      if (hcAttempt.ok) {
+        workingKey = key;
+        workingRes = hcAttempt;
+        break;
+      }
+    }
     // বাংলা মন্তব্য: 401/403 → key প্রত্যাখ্যাত, পরের key-তে যাওয়া অর্থবহ;
     // নেটওয়ার্ক/5xx হলে key বদলালে লাভ নেই — সাথে সাথেই থামুন (fail-honest)।
-    if (attempt.status >= 500 || attempt.status === 0) break;
+    if (lastStatus >= 500 || lastStatus === 0) break;
   }
 
   // বাংলা মন্তব্য: সৎ শ্রেণিবিন্যাস — key/config সমস্যা ≠ সার্ভিস-ডাউন।
@@ -127,7 +145,8 @@ export async function getHealth(accountId: string): Promise<unknown> {
     latencyMs: lastLatencyMs,
     httpStatus: lastStatus,
     keyRef: lastKeyRef,
-    version: (workingRes.data as any).version || "unknown",
+    version: ((workingRes.data as any) && !Array.isArray(workingRes.data) && (workingRes.data as any).version) || "unknown",
+    ...(rootMetadataDisabled ? { rootMetadataDisabled: true, probeSource: "_health_check" } : {}),
     ...(diagnostics !== undefined ? { diagnostics } : {}),
   };
 }

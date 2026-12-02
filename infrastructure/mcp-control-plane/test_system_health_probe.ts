@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { probeSupabaseRest } from "./src/tools/deep.health.tools.js";
+import { probeSupabaseRest, evaluateDeepHealthRollup } from "./src/tools/deep.health.tools.js";
+import { getHealth as getSupabaseAdapterHealth } from "./src/adapters/supabase/index.js";
 import { upstashRestUrl, mapConcurrentSettled } from "./src/tools/system.tools.js";
 import { getAccountsForRole, getHealthCheckAccountsForRole } from "./src/registry/account.registry.js";
 
@@ -74,8 +75,76 @@ try {
   globalThis.fetch = async () => { throw new Error("offline"); };
   const unreachable = await probeSupabaseRest("https://supabase.example.invalid", "test-key");
   assert.equal(unreachable.status, "unreachable");
+
+  // ── 6. #1032: PGRST126 রুট মেটাডেটা ডিজেবল থাকলে `_health_check` ফলব্যাক দিয়ে healthy সনাক্তকরণ ──
+  const prevUrl = process.env.SUPABASE_URL;
+  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.SUPABASE_URL = "https://supabase.example.invalid";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "k-1";
+  try {
+    globalThis.fetch = async (input) => {
+      const urlStr = String(input);
+      if (urlStr.endsWith("/rest/v1/")) {
+        return new Response(
+          JSON.stringify({ code: "PGRST126", message: "Root endpoint metadata is disabled" }),
+          { status: 404, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (urlStr.includes("/rest/v1/_health_check")) {
+        return new Response(JSON.stringify([{ id: 1 }]), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response("{}", { status: 404 });
+    };
+
+    const pgrstProbe = await probeSupabaseRest("https://supabase.example.invalid", "k-1");
+    assert.equal(pgrstProbe.status, "healthy");
+    assert.equal(pgrstProbe.rootMetadataDisabled, true);
+
+    const dbHealth = (await getSupabaseAdapterHealth("supabase-primary")) as {
+      status: string;
+      probeSource?: string;
+    };
+    assert.equal(dbHealth.status, "healthy");
+    assert.equal(dbHealth.probeSource, "_health_check");
+  } finally {
+    if (prevUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = prevUrl;
+    if (prevKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    else process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey;
+  }
 } finally {
   globalThis.fetch = originalFetch;
 }
+
+// ── 7. #1032: যেকোনো সাব-প্রোব misconfigured/degraded হলে টপ-লেভেল healthy=false বাধ্যতামূলক ──
+const brokenFreeTier = { healthy: true, warnings: [] as string[], breaches: [] as string[] };
+const brokenRollup = evaluateDeepHealthRollup(
+  {
+    supabase: { status: "misconfigured" },
+    redis: { status: "healthy" },
+    render: { status: "healthy" },
+  },
+  brokenFreeTier,
+);
+assert.equal(brokenRollup.healthy, false, "misconfigured supabase must set top-level healthy=false");
+assert.equal(brokenRollup.status, "degraded");
+assert.equal(brokenFreeTier.healthy, false, "freeTierStatus.healthy must also flip to false on broken probe");
+assert.deepEqual(brokenRollup.degradedProbes, ["supabase:misconfigured"]);
+
+const cleanFreeTier = { healthy: true, warnings: [] as string[], breaches: [] as string[] };
+const cleanRollup = evaluateDeepHealthRollup(
+  {
+    supabase: { status: "healthy" },
+    redis: { status: "healthy" },
+    render: { status: "healthy" },
+  },
+  cleanFreeTier,
+);
+assert.equal(cleanRollup.healthy, true);
+assert.equal(cleanRollup.status, "healthy");
+assert.equal(cleanFreeTier.healthy, true);
 
 console.log("✅ test_system_health_probe: all assertions passed! Peak concurrency:", peakConcurrent);
