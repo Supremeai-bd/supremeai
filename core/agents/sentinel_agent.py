@@ -26,13 +26,8 @@ HEARTBEAT_TTL = 60  # 1 minute
 ALERT_CACHE_TTL = 3600
 
 
-class AlertSeverity(StrEnum):
-    CRITICAL = "critical"
-    HIGH = "high"
-    MEDIUM = "medium"
-    LOW = "low"
-
-
+# critical/high/medium/low are all canonical members.
+from core.contracts.canonical import AlertSeverity  # noqa: F401
 @dataclass(frozen=True)
 class HealthCheck:
     """Health check result."""
@@ -88,7 +83,9 @@ class HeartbeatMonitor:
             return False
 
 
-class AnomalyDetector:
+class SentinelAnomalyDetector:
+# Renamed from `AnomalyDetector` (Issue #1102): the sentinel's monitoring
+# detector.
     """
     Detects anomalies in metrics using statistical methods.
     """
@@ -168,10 +165,10 @@ class SentinelAgent:
     def __init__(
         self,
         monitor: HeartbeatMonitor | None = None,
-        detector: AnomalyDetector | None = None,
+        detector: SentinelAnomalyDetector | None = None,
     ) -> None:
         self.monitor = monitor or HeartbeatMonitor()
-        self.detector = detector or AnomalyDetector()
+        self.detector = detector or SentinelAnomalyDetector()
         self.cache = get_cache()
         self.discord_webhook = os.environ.get("DISCORD_ALERT_WEBHOOK", "")
         logger.info("SentinelAgent initialized")

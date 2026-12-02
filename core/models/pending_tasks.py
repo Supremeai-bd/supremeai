@@ -22,23 +22,23 @@ from core.degraded_mode import sqlite_fallback_allowed
 DEFAULT_APPROVAL_TTL_SECONDS = 24 * 60 * 60  # 24h approval validity window
 
 
-class TaskType(enum.StrEnum):
-    CODE_PUSH = "CODE_PUSH"
-    NEW_SITE_VISIT = "NEW_SITE_VISIT"
-    SKILL_GENERATION = "SKILL_GENERATION"
-    VPN_SWITCH = "VPN_SWITCH"
-    AUTO_EVOLUTION_PATCH = "AUTO_EVOLUTION_PATCH"
-    # M17 P-D (seven→one): HITLEngine suspend-র canonical mirror —
-    # দ্বৈত-লেখা পর্বে উভয় store-ই সত্য; cutover-এর পরে pending_tasks-ই একমাত্র।
-    HITL_SUSPENSION = "HITL_SUSPENSION"
+# Renamed from `TaskType` (Issue #1102): CODE_PUSH / VPN_SWITCH are queued
+# worker jobs, not LLM intents. One declaration, in canonical_status.
+from core.contracts.canonical_status import QueuedTaskType  # noqa: F401
 
+# বাংলা মন্তব্য: পুরোনো approval caller-ও একই queued-job enum পায়।
+TaskType = QueuedTaskType
 
-class TaskStatus(enum.StrEnum):
+class ApprovalTaskStatus(enum.StrEnum):
     PENDING = "PENDING"
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
     EXECUTED = "EXECUTED"
     CANCELLED = "CANCELLED"
+
+
+# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+TaskStatus = ApprovalTaskStatus
 
 
 # AUD-4.6: legal transitions out of PENDING (single canonical state machine).
@@ -63,7 +63,7 @@ class PayloadTamperedError(ApprovalStateError):
 
 class PendingTask(BaseModel):
     task_id: str
-    task_type: TaskType
+    task_type: QueuedTaskType
     payload: dict
     status: TaskStatus
     created_at: str
@@ -167,7 +167,7 @@ def _get_conn():
 
 
 def create_pending_task(
-    task_type: TaskType,
+    task_type: QueuedTaskType,
     payload: dict,
     created_by: str = "system",
     tenant_id: str | None = None,
@@ -445,7 +445,7 @@ def cancel_task(
 def row_to_task(row: sqlite3.Row) -> PendingTask:
     return PendingTask(
         task_id=row["task_id"],
-        task_type=TaskType(row["task_type"]),
+        task_type=QueuedTaskType(row["task_type"]),
         payload=json.loads(row["payload"]),
         status=TaskStatus(row["status"]),
         created_at=row["created_at"],

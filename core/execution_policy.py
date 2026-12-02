@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 
-class ExecutionMode(StrEnum):
+class RoutingExecutionMode(StrEnum):
     CACHE = "cache"
     SERVER = "server"
     QUEUED = "queued"
@@ -19,6 +19,10 @@ class ExecutionMode(StrEnum):
     BYOC = "byoc"
     RESEARCH = "research"
     UNAVAILABLE = "unavailable"
+
+
+# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+ExecutionMode = RoutingExecutionMode
 
 
 class TaskClass(StrEnum):

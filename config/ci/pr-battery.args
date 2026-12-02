@@ -32,5 +32,9 @@ gateway/tests/test_workspace_capability_honesty.py
 tests/test_agent_tool_surface.py
 gateway/tests/routes/test_agent_tools_proxy.py
 tests/test_agent_chat_loop.py
+tests/ci/test_lifecycle_ssot.py
+tests/ci/test_enum_sweep_complete.py
+tests/ci/test_anomaly_detector_names.py
+core/tests/core/test_zero_cost_phase1_queue.py
 tests/test_memory_graph.py
 tests/test_studio_origin_migration.py
