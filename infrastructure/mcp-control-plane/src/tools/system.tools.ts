@@ -351,7 +351,15 @@ async function probeServiceHealth(svc: ProviderAccount): Promise<HealthProbe> {
       }
 
       // Also verify the configured worker route if present so a worker 404/500 is never reported as top-level healthy
-      if (svc.url && svc.url.startsWith("http") && !svc.url.includes("api.cloudflare.com")) {
+      let isWorkerUrl = false;
+      if (svc.url && svc.url.startsWith("http")) {
+        try {
+          isWorkerUrl = new URL(svc.url).hostname !== "api.cloudflare.com";
+        } catch {
+          isWorkerUrl = false;
+        }
+      }
+      if (isWorkerUrl) {
         try {
           let workerRes = await httpRequest(svc.url, {
             timeoutMs: 5000,

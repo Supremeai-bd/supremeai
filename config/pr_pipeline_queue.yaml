@@ -20,18 +20,12 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1117
+  - pr: 1147
     repo: supremeai
-    level: 1
-    lane: bridge
+    level: 2
+    lane: agent
     status: open
-    reason: "Fixes #1096 HealthStatus — CI-success প্রাপ্ত, ড্রেইন-ক্রমে প্রথম"
-  - pr: 1119
-    repo: supremeai
-    level: 1
-    lane: bridge
-    status: open
-    reason: "Fixes #1096 VisionAnalyzer crash — CI-success; rank-1 মার্জ-পরে কেবল এটি রিবেস+রিরান"
+    reason: "User explicitly requests CI efficiency/early Guardian PR at Rank 2; preserve current Rank 1 PR #1146 and all active review holds; no merge."
   - pr: 1121
     repo: supremeai
     level: 1
@@ -68,9 +62,27 @@ queue:
     lane: bridge
     status: open
     reason: "Fixes #1102 duplication ratchet — cancel-স্টর্ম থেকে পুনর্কিউড, তার-ক্রমেই রিবেস+রিরান"
-  - pr: 1133
+  - pr: 1143
     repo: supremeai
     level: 2
     lane: agent
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1148
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "Divergent-enum sweep #1102, Role first: gateway declared its own three-member Role while core has four, so resolving owner raised ValueError and has_permission denied the highest role everything. Now re-exports the canonical Role; gateway permission vocabulary and fail-closed behaviour unchanged; OWNER added as a superset of ADMIN. Module is unreachable per the AST graph, so nothing regresses. 10 tests."
+  - pr: 1149
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "Divergent-enum sweep batch 2 (#1102): PolicyDecision had ALLOW/DENY/REQUIRE_APPROVAL in one module and ALLOWED/POLICY_BLOCKED/HITL_REQUIRED in another, so a verdict produced by one never compared equal to the other. RiskLevel was declared three ways including an UPPERCASE/SAFE variant. Six sites now re-export from core/contracts/canonical.py; legacy names survive as enum aliases so no call site changes. Divergent enums 17 to 14. 32 tests."
+  - pr: 1151
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "Divergent-enum sweep batch 3 (#1102): nine modules declared Severity with seven value sets across two scales plus two presentation variants. Six now re-export one canonical union; four are renamed because they are different concepts (AuditSeverity keeps its uppercase serialized values, CiSeverity is tuple-valued, FindingSeverity is glyphs, RuleSeverity is a rule-violation scale). Added order() and fail-closed at_least() so the two scales have one ranking. Severity now has exactly one declaration. Divergent enums 18 to 13. 56 tests."

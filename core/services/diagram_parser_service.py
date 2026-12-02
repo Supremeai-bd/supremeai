@@ -41,6 +41,14 @@ class DiagramType(StrEnum):
     MERMAID = "mermaid"
     PLANTUML = "plantuml"
     DRAWIO = "drawio"
+    # BUG FIX (Issue #1096): `VisionAnalyzer.analyze()` builds its prompt
+    # table with `DiagramType.CLASS` and `DiagramType.SEQUENCE`, but this
+    # enum only had IMAGE / MERMAID / PLANTUML / DRAWIO / AUTO. A dict
+    # literal evaluates its keys, so every call raised AttributeError and the
+    # whole analyzer was dead on arrival. The two members below are the
+    # diagram kinds the prompts were already written for.
+    CLASS = "class"
+    SEQUENCE = "sequence"
     AUTO = "auto"
 
 

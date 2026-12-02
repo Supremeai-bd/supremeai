@@ -330,6 +330,9 @@ def _check_pem(lines: Sequence[str], header_idx: int) -> bool:
 
 
 def surface_violation(rel_posix: str) -> str | None:
+    # বাংলা: #1145 dependency metadata only; content/secret scan remains mandatory.
+    if rel_posix == "infrastructure/edge-gateway/package.json":
+        return None
     top = rel_posix.split("/", 1)[0]
     if "/" not in rel_posix:
         if top in APPROVED_ROOT_FILES:

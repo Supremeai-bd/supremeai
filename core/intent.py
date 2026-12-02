@@ -2,12 +2,10 @@ import re
 from dataclasses import dataclass
 
 
-# ── Canonical vocabulary (Issue #1097) ────────────────────────────────
-# This module previously declared its own TaskType. It is now the SAME
-# object as core/contracts/canonical_status.py, so the vocabulary cannot
-# drift again. Every member name this file used is preserved there as an
-# enum alias, so no call site changed.
-from core.contracts.canonical_status import TaskType  # noqa: F401
+# TaskType is the canonical enum (core/contracts/canonical_status.py).
+# Its lowercase member names — general, coding, admin, … — are kept as
+# aliases there, so the classifier's call sites are unchanged.
+from core.contracts.canonical_status import TaskType
 @dataclass
 class Intent:
     task_type: TaskType

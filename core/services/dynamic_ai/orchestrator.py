@@ -8,7 +8,7 @@ NEVER crashes due to external API issues!
 import asyncio
 import time
 from dataclasses import dataclass
-from enum import StrEnum
+
 from typing import Any
 
 from core.monitoring.logging_config import logger
@@ -21,27 +21,24 @@ except ImportError:
     from core.resilience.circuit_breaker import RedisCircuitBreaker as CircuitBreakerManager
 
 
-class TaskType(StrEnum):
-    """Task classification used to pick the best provider/model.
-
-    Defined at module scope (not just as an ImportError fallback) because
-    it is referenced throughout this module (e.g. DynamicAIOrchestrator's
-    method signatures and routing tables) regardless of whether
-    `.learning_engine` imports successfully. Previously this was only
-    defined inside the `except ImportError` branch, so the normal/success
-    import path raised `NameError: name 'TaskType' is not defined` as soon
-    as the class body referencing it was evaluated.
-    """
-
-    CHAT = "chat"
-    GENERAL = "general"
-    CODE_GENERATION = "code_generation"
-    CODE_REVIEW = "code_review"
-    REASONING = "reasoning"
-    CREATIVE_WRITING = "creative_writing"
-    SUMMARIZATION = "summarization"
-
-
+# ── Canonical vocabulary (Issue #1097) ────────────────────────────────
+# This module previously declared its own TaskType. It is now the SAME
+# object as core/contracts/canonical_status.py, so the vocabulary cannot
+# drift again. Every member name this file used is preserved there as an
+# enum alias, so no call site changed.
+# Task classification used to pick the best provider/model.
+#
+# Defined at module scope (not just as an ImportError fallback) because
+# it is referenced throughout this module (e.g. DynamicAIOrchestrator's
+# method signatures and routing tables) regardless of whether
+# `.learning_engine` imports successfully. Previously this was only
+# defined inside the `except ImportError` branch, so the normal/success
+# import path raised `NameError: name 'TaskType' is not defined` as soon
+# as the class body referencing it was evaluated.
+from core.contracts.canonical_status import (
+    TaskType,
+    normalize_task_type,
+)
 try:
     from .learning_engine import LearningEngine
 except ImportError:
@@ -182,7 +179,7 @@ class DynamicAIOrchestrator:
 
         # Detect task type if not provided
         detected_task = (
-            TaskType(task_type) if task_type else self.learning_engine.detect_task_type(prompt)
+            normalize_task_type(task_type) if task_type else self.learning_engine.detect_task_type(prompt)
         )
 
         # Get ranked list of best providers for this task

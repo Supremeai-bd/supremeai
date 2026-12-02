@@ -946,7 +946,7 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
 
   server.tool(
     "pr_queue.re_rank",
-    "Agent-facing rank changer for config/pr_pipeline_queue.yaml (rules.yml :: pr_pipeline_policy.agent_re_rank_via_mcp). Promote/demote/move/add/remove a PR entry or mark it needs-fix — one call does the CAS write and best-effort queue:rank-N label sync so admins approve PRs in rank order. reason and agentId are mandatory (audit). Scheduled sync re-canonicalizes order by (level, PR number) — pass level with promote/demote/set_position for persistent priority.",
+    "Agent-facing rank changer for config/pr_pipeline_queue.yaml (rules.yml :: pr_pipeline_policy.agent_re_rank_via_mcp). Promote/demote/move/add/remove a PR entry or mark it needs-fix — one call does the CAS write and best-effort queue:rank-N label sync so admins approve PRs in rank order. reason and agentId are mandatory (audit). বাংলা: scheduled sync manual order অক্ষত রাখে; নতুন PR শেষে যোগ হয়, level দিয়ে rank পুনরায় sort হয় না।",
     {
       action: z.enum(["promote", "demote", "set_position", "add", "remove", "set_status"]).describe("Rank operation to apply"),
       pr: z.number().int().positive().describe("PR number"),
