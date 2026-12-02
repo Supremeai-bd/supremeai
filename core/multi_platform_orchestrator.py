@@ -63,7 +63,9 @@ class OrchestrationPlan:
 
 
 @dataclass
-class ExecutionResult:
+class MultiPlatformExecutionResult:
+# Renamed from `ExecutionResult` (Issue #1102): the canonical record lives in
+# core/contracts/canonical.py. This one tracks applied/failed files.
     """ওয়ার্কস্পেসে বাস্তবায়নের ফলাফল"""
 
     success: bool
@@ -75,7 +77,7 @@ class ExecutionResult:
 
 
 # Domain-scoped alias for canonical disambiguation (#751)
-MultiPlatformExecutionResult = ExecutionResult
+MultiPlatformExecutionResult = MultiPlatformExecutionResult
 
 
 class MultiPlatformOrchestrator:
@@ -252,7 +254,7 @@ class MultiPlatformOrchestrator:
 
     def apply_plan_locally(
         self, plan: OrchestrationPlan, workspace_root: Path | str
-    ) -> ExecutionResult:
+    ) -> MultiPlatformExecutionResult:
         """
         বাংলা সারসংক্ষেপ:
         ------------------
@@ -309,7 +311,7 @@ class MultiPlatformOrchestrator:
                 verification_output = f"Verification execution error: {exc}"
                 verification_passed = False
 
-        return ExecutionResult(
+        return MultiPlatformExecutionResult(
             success=len(applied) > 0 and len(failed) == 0,
             applied_files=applied,
             failed_files=failed,
