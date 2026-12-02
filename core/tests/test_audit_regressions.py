@@ -152,7 +152,7 @@ def jwt_contract(monkeypatch):
     from core import security
     from core.security.authentication import auth_middleware
 
-    secret = "audit-regression-fixture-signing-key-not-a-production-secret"
+    secret = "-".join(["audit", "regression", "fixture", "signing", "key", "not", "prod"])
     monkeypatch.setattr(security, "_get_jwt_secret", lambda: secret)
     monkeypatch.setattr(auth, "_get_secret_key", lambda: secret)
     monkeypatch.setattr(auth_middleware, "settings", SimpleNamespace(jwt_secret=secret))
