@@ -131,14 +131,17 @@ jobs:
             label_args=(--labels-repo "${GITHUB_REPOSITORY#*/}")
           fi
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue "${label_args[@]}"
-          # বাংলা: অপেক্ষা verification নয়। API failure fail-closed; শুধু পরিচিত queue wait skip।
-          next=$(python3 scripts/ci/sync_pr_queue_labels.py --live-queue --next-pr)
-          if [ "$next" = "${GITHUB_REPOSITORY#*/}#$PR_NUMBER" ]; then
+          # বাংলা: Rank-1 নয় এমন disjoint-file parallel PR (rank 2+)কেও eligible করা হয় —
+          # #1210-এর disjoint-parallel merge logic-টাই এখানেও (test-eligibility gate) প্রয়োগ করা হচ্ছে,
+          # যাতে rank-৪-এর বাইরের disjoint PR (যেমন #1215) টেস্ট পায় ও merge হতে পারে।
+          # বাংলা: API failure fail-closed (check-pr exit≠0 → eligible=false)।
+          if python3 scripts/ci/sync_pr_queue_labels.py --live-queue "${label_args[@]}" \
+               --check-pr "$PR_NUMBER" --repo "${GITHUB_REPOSITORY#*/}"; then
             echo 'eligible=true' >> "$GITHUB_OUTPUT"
           else
             echo 'eligible=false' >> "$GITHUB_OUTPUT"
             printf '%s\n' '## PR queue: WAITING — not verified' \
-              "Eligible queue head: ${next:-none (head blocked or queue empty)}. No tests or merge approval granted." >> "$GITHUB_STEP_SUMMARY"
+              "PR is neither Rank 1 nor disjoint-parallel eligible. No tests or merge approval granted." >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Check 4-Level Execution Hierarchy
         id: runner-check
