@@ -20,12 +20,6 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1151
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "Divergent-enum sweep batch 3 (#1102): nine modules declared Severity with seven value sets across two scales plus two presentation variants. Six now re-export one canonical union; four are renamed because they are different concepts (AuditSeverity keeps its uppercase serialized values, CiSeverity is tuple-valued, FindingSeverity is glyphs, RuleSeverity is a rule-violation scale). Added order() and fail-closed at_least() so the two scales have one ranking. Severity now has exactly one declaration. Divergent enums 18 to 13. 56 tests."
   - pr: 1157
     repo: supremeai
     level: 2
