@@ -3,12 +3,8 @@ from datetime import datetime
 from enum import Enum
 
 
-class Severity(Enum):
-    INFO = "info"
-    WARNING = "warning"
-    ERROR = "error"
-    CRITICAL = "critical"
-
+# Exactly the canonical set.
+from core.contracts.canonical import Severity  # noqa: F401
 class ValidationResult:
     """Result of a single validation check."""
     category: str

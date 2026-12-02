@@ -42,16 +42,8 @@ except ImportError:
     HTTP_AVAILABLE = False
 
 
-class Severity(Enum):
-    """Issue severity levels"""
-
-    CRITICAL = "critical"  # System down, immediate action required
-    HIGH = "high"  # Major feature broken
-    MEDIUM = "medium"  # Degraded performance
-    LOW = "low"  # Minor issue, can defer
-    INFO = "info"  # Informational only
-
-
+# critical/high/medium/low/info are all canonical members.
+from core.contracts.canonical import Severity  # noqa: F401
 class IssueCategory(Enum):
     """Categories of detectable issues"""
 

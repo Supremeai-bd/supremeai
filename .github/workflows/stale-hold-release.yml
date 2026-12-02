@@ -31,8 +31,6 @@
 name: Stale Hold Release
 
 on:
-  pull_request:
-    types: [synchronize, ready_for_review, labeled]
   schedule:
     # Safety net for holds whose branch stopped moving while a check was red.
     - cron: '41 */6 * * *'

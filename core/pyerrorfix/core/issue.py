@@ -13,15 +13,8 @@ from enum import StrEnum
 from typing import Any
 
 
-class Severity(StrEnum):
-    """Issue severity, ordered low → high. Inherits str so JSON-serialisable."""
-
-    INFO = "info"
-    WARNING = "warning"
-    ERROR = "error"
-    CRITICAL = "critical"
-
-
+# Exactly the canonical set — this was the spelling the others should have used.
+from core.contracts.canonical import Severity  # noqa: F401
 class Category(StrEnum):
     """Top-level error families. Mirrors the user's Bengali taxonomy + added ones."""
 

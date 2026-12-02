@@ -82,6 +82,14 @@ class HealthStatus(StrEnum):
     MAINTENANCE = "maintenance"
     UNKNOWN = "unknown"
 
+    # ── Legacy member names kept as enum aliases ────────────────────────────
+    # `core/adaptive_engine/health_model.py` used these. Defining them here
+    # means that module re-exports this enum with zero call-site changes, and
+    # any code that still spells `HealthStatus.WARNING` keeps resolving.
+    # (Duplicate values become aliases in Python, so WARNING *is* DEGRADED.)
+    WARNING = "degraded"     # health_model: absorbs into DEGRADED
+    CRITICAL = "unhealthy"   # health_model: absorbs into UNHEALTHY
+
 
 #: Every legacy spelling -> canonical value. Sourced from the five definitions
 #: found in the audit; nothing here is invented.

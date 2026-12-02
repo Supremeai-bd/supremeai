@@ -71,7 +71,9 @@ if hasattr(sys.stderr, "reconfigure"):
 # ══════════════════════════════════════════════════════════════════════════════
 
 
-class Severity(str, Enum):
+class FindingSeverity(str, Enum):
+# Renamed from `Severity` (Issue #1102): the values are display GLYPHS and are
+# rendered with f-strings, so this is a presentation vocabulary, not a scale.
     """সমস্যার গুরুত্ব নির্দেশক।"""
     ERROR = "🔴"
     WARNING = "🟡"
@@ -122,7 +124,7 @@ class RouteInfo:
 @dataclass
 class Finding:
     """একটি সামঞ্জস্য চেকের ফলাফল।"""
-    severity: Severity
+    severity: FindingSeverity
     code: str  # MISSING_MODEL, PARTIAL_MODEL, UNUSED_MODEL, OPTIONAL_MISMATCH, GOOD
     route_path: str | None
     model_name: str
@@ -645,7 +647,7 @@ def check_route_model_consistency(
             # বাংলা: built-in types (list, dict ইত্যাদি) বা generic টাইপ skip
             if resp_model_name not in _BUILTIN_TYPE_NAMES:
                 findings.append(Finding(
-                    severity=Severity.ERROR,
+                    severity=FindingSeverity.ERROR,
                     code="MISSING_MODEL",
                     route_path=route_label,
                     model_name=resp_model_name,
@@ -664,7 +666,7 @@ def check_route_model_consistency(
                 extra_keys = route.constructor_keys - model_field_names
                 if extra_keys:
                     findings.append(Finding(
-                        severity=Severity.ERROR,
+                        severity=FindingSeverity.ERROR,
                         code="PARTIAL_MODEL",
                         route_path=route_label,
                         model_name=resp_model_name,
@@ -682,7 +684,7 @@ def check_route_model_consistency(
                 extra_return_keys = route.return_keys - model_field_names
                 if extra_return_keys:
                     findings.append(Finding(
-                        severity=Severity.ERROR,
+                        severity=FindingSeverity.ERROR,
                         code="PARTIAL_MODEL",
                         route_path=route_label,
                         model_name=resp_model_name,
@@ -698,7 +700,7 @@ def check_route_model_consistency(
             # বাংলা: GOOD ফাইন্ডিং — সব ঠিক আছে
             if not any(f.code in ("MISSING_MODEL", "PARTIAL_MODEL") for f in findings):
                 findings.append(Finding(
-                    severity=Severity.GOOD,
+                    severity=FindingSeverity.GOOD,
                     code="GOOD",
                     route_path=route_label,
                     model_name=resp_model_name,
@@ -713,7 +715,7 @@ def check_route_model_consistency(
             pass
         else:
             findings.append(Finding(
-                severity=Severity.ERROR,
+                severity=FindingSeverity.ERROR,
                 code="MISSING_MODEL",
                 route_path=route_label,
                 model_name=route.request_body_model,
@@ -740,7 +742,7 @@ def check_unused_models(
     for model_name, model in sorted(all_models.items()):
         if model_name not in used_model_names:
             findings.append(Finding(
-                severity=Severity.WARNING,
+                severity=FindingSeverity.WARNING,
                 code="UNUSED_MODEL",
                 route_path=None,
                 model_name=model_name,
@@ -804,7 +806,7 @@ def check_typescript_drift(
             # generate_types.py দিয়ে জেনারেট করা মডেলগুলোর থাকবে
             if model.module.startswith("schemas."):
                 findings.append(Finding(
-                    severity=Severity.WARNING,
+                    severity=FindingSeverity.WARNING,
                     code="TS_MISSING",
                     route_path=None,
                     model_name=model_name,
@@ -836,7 +838,7 @@ def check_typescript_drift(
                 drift_details["extra_in_typescript"] = sorted(only_in_ts)
 
             findings.append(Finding(
-                severity=Severity.WARNING,
+                severity=FindingSeverity.WARNING,
                 code="TS_DRIFT",
                 route_path=None,
                 model_name=model_name,
@@ -848,7 +850,7 @@ def check_typescript_drift(
             ))
         else:
             findings.append(Finding(
-                severity=Severity.GOOD,
+                severity=FindingSeverity.GOOD,
                 code="GOOD",
                 route_path=None,
                 model_name=model_name,
@@ -874,9 +876,9 @@ def _build_report(
     
     বাংলা: সব ফাইন্ডিং, রাউট সারসংক্ষেপ, এবং সুপারিশ একটি dict-তে সংগঠিত করে।
     """
-    error_findings = [f for f in findings if f.severity == Severity.ERROR]
-    warning_findings = [f for f in findings if f.severity == Severity.WARNING]
-    good_findings = [f for f in findings if f.severity == Severity.GOOD]
+    error_findings = [f for f in findings if f.severity == FindingSeverity.ERROR]
+    warning_findings = [f for f in findings if f.severity == FindingSeverity.WARNING]
+    good_findings = [f for f in findings if f.severity == FindingSeverity.GOOD]
 
     # বাংলা: TypeScript ড্রিফট থাকলে generate_types.py পুনরায় চালানোর সুপারিশ
     ts_drift_found = any(f.code in ("TS_DRIFT", "TS_MISSING") for f in findings)
@@ -913,7 +915,7 @@ def _build_report(
         route_findings = [
             f for f in findings
             if f.route_path and f.route_path == f"{r.method} {r.path}"
-            and f.severity != Severity.GOOD
+            and f.severity != FindingSeverity.GOOD
         ]
         if route_findings:
             entry["issues"] = [
@@ -1142,7 +1144,7 @@ def main() -> int:
         # ── ধাপ ৬: এক্সিট কোড নির্ধারণ ─────────────────────────────────────
         # বাংলা: 0=সামঞ্জস্যপূর্ণ, 1=ড্রিফট (MISSING/PARTIAL/UNUSED), 2=স্ক্রিপ্ট এরর
         has_issues = any(
-            f.severity in (Severity.ERROR, Severity.WARNING) for f in all_findings
+            f.severity in (FindingSeverity.ERROR, FindingSeverity.WARNING) for f in all_findings
         )
 
         if has_issues:

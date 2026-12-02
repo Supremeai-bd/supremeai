@@ -21,13 +21,8 @@ from typing import Any
 # ডেটা ক্লাস ও এনাম — ফলাফল ধারণ করার জন্য
 # ──────────────────────────────────────────────
 
-class Severity(Enum):
-    """তীব্রতার স্তর"""
-    CRITICAL = "CRITICAL"    # 🔴 গুরুতর — swallowed error, unhandled external call
-    WARNING = "WARNING"      # 🟡 সতর্কতা — inconsistent status codes, mixed patterns
-    GOOD = "GOOD"            # 🟢 ভালো — proper error handling
-
-
+# CRITICAL/WARNING/GOOD are canonical member names.
+from core.contracts.canonical import Severity  # noqa: F401
 @dataclass
 class Finding:
     """একটি একক পরীক্ষার ফলাফল"""
