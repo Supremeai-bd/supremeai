@@ -165,7 +165,7 @@ class SecurityAuditor:
         logger.info("Secrets exposure scan completed.")
 
 
-class ReportGenerator:
+class SecurityAuditReportGenerator:
     """
     বাংলা মন্তব্য: অডিটের রেজাল্ট থেকে সুন্দর এবং রিডেবল এইচটিএমএল রিপোর্ট জেনারেট করে।
     """
@@ -242,7 +242,7 @@ async def run_audit():
     auditor.result.scan_duration = time.time() - start_time
 
     # Generate report
-    generator = ReportGenerator()
+    generator = SecurityAuditReportGenerator()
     html_file = generator.generate_html(auditor.result)
 
     print("\n" + "=" * 70)
@@ -528,3 +528,4 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
+
