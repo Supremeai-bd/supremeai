@@ -60,6 +60,7 @@ try:
         build_liveness_payload,
         build_public_root_payload,
         build_readiness_payload,
+        resolve_version,
     )
 except ImportError:  # pragma: no cover - package-relative fallback
     from gateway.service.status_publication import (
@@ -67,6 +68,7 @@ except ImportError:  # pragma: no cover - package-relative fallback
         build_liveness_payload,
         build_public_root_payload,
         build_readiness_payload,
+        resolve_version,
     )
 
 try:
@@ -496,7 +498,7 @@ async def _gateway_lifespan(gateway_app: FastAPI):
         await _close_stealth_http_client()
 
 
-app = FastAPI(title="SupremeAI API Gateway", version="2.0.0", docs_url=None, redoc_url=None, openapi_url=None, lifespan=_gateway_lifespan)  # docs lockdown completion: the openapi_url default served the full route inventory (incl. admin route names) unauthenticated.
+app = FastAPI(title="SupremeAI API Gateway", version=resolve_version(), docs_url=None, redoc_url=None, openapi_url=None, lifespan=_gateway_lifespan)  # docs lockdown completion: the openapi_url default served the full route inventory (incl. admin route names) unauthenticated.
 
 
 async def hydrate_vault_secrets() -> int:
@@ -1394,7 +1396,7 @@ async def health_check():
         build_liveness_payload(
             status="healthy",
             service_name="supremeai-api",
-            version="2.0.0",
+            version=resolve_version(),
             chat_ready=bool(STEALTH_WEBHOOK_URL),
             timestamp=datetime.now(timezone.utc).isoformat(),
         )
