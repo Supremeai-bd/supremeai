@@ -35,14 +35,24 @@ export function registerHarnessTools(server: McpServer): void {
     "harness.pipeline_status",
     "Query execution status of a Harness deployment or verification pipeline.",
     {
-      executionId: z.string().describe("The execution UUID to inspect"),
+      executionId: z.string().optional().describe("The execution UUID to inspect (or pass execution_id / pipeline_id)"),
+      execution_id: z.string().optional().describe("Snake_case alias for executionId"),
+      pipeline_id: z.string().optional().describe("Alias for executionId / pipeline execution ID"),
     },
     { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-    async ({ executionId }) => {
+    async ({ executionId, execution_id, pipeline_id }) => {
+      // বাংলা মন্তব্য: #1048 ফিক্স — camelCase এবং snake_case উভয় প্যারামিটার গ্রহণ করা হচ্ছে
       const err = assertHarnessAccess("harness.pipeline_status", "viewer");
       if (err) return { content: [{ type: "text", text: err }] };
+      const resolvedId = (executionId || execution_id || pipeline_id || "").trim();
+      if (!resolvedId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Error: 'executionId' (or 'execution_id' / 'pipeline_id') is required" }],
+        };
+      }
 
-      const status = await harnessAdapter.getExecutionStatus(executionId);
+      const status = await harnessAdapter.getExecutionStatus(resolvedId);
       return { content: [{ type: "text", text: JSON.stringify(status, null, 2) }] };
     }
   );
