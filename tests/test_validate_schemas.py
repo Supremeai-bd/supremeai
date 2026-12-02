@@ -22,7 +22,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 from validate_schemas import (
     FORMAT_CHECKS,
-    Finding,
+    SchemaValidationFinding as Finding,
     SchemaValidator,
     _line_of,
     _lint_schema_node,
@@ -303,3 +303,4 @@ if __name__ == "__main__":
             print(f"  ERROR | {fn.__name__}: {type(exc).__name__}: {exc}")
     print(f"{len(fns) - failed}/{len(fns)} tests passed")
     sys.exit(1 if failed else 0)
+

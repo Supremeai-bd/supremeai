@@ -6,7 +6,33 @@
 হলো। ফোন রেজেক্স আরও নির্দিষ্ট করা হলো যাতে অতিরিক্ত false positive না হয়।
 """
 
+import logging
 import re
+from typing import Any
+
+logger = logging.getLogger(__name__)
+
+# বাংলা মন্তব্য (#1098): ডাটাবেস ইনপুট স্যানিটাইজেশন ও SQL ইনজেকশন প্রতিরোধের ক্যানোনিকাল কীওয়ার্ড সেট।
+DANGEROUS_SQL_KEYWORDS: frozenset[str] = frozenset(
+    {
+        "DROP",
+        "DELETE",
+        "TRUNCATE",
+        "ALTER",
+        "CREATE",
+        "INSERT",
+        "UPDATE",
+        "EXEC",
+        "EXECUTE",
+        "UNION",
+        "--",
+        "/*",
+        "*/",
+        "OR 1=1",
+        "OR '1'='1'",
+        'OR "1"="1"',
+    }
+)
 
 
 class InputSanitizer:
@@ -137,3 +163,69 @@ class InputSanitizer:
             "constraints": constraints,
             "prompt": sanitized_prompt,
         }
+
+    # ── ডাটাবেস-নিরাপদ স্ট্যাটিক স্যানিটাইজেশন হেল্পার (#1098 SSOT সংহতিকরণ) ──
+
+    @staticmethod
+    def sanitize_string(value: str, max_length: int = 1000) -> str:
+        """Sanitize a string input for database operations."""
+        if not isinstance(value, str):
+            value = str(value)
+        if len(value) > max_length:
+            value = value[:max_length]
+        value = value.replace("\x00", "")
+        return re.sub(r"[\x01-\x08\x0B\x0C\x0E-\x1F\x7F]", "", value)
+
+    @staticmethod
+    def sanitize_identifier(identifier: str) -> str:
+        """Sanitize a database identifier (table name, column name)."""
+        if not identifier or not isinstance(identifier, str):
+            raise ValueError("Identifier must be a non-empty string")
+        sanitized = re.sub(r"[^a-zA-Z0-9_]", "", identifier)
+        if not sanitized:
+            raise ValueError(f"Identifier '{identifier}' contains no valid characters")
+        if sanitized != identifier:
+            logger.warning(
+                "Identifier sanitized: '%s' -> '%s'. Invalid characters removed.",
+                identifier,
+                sanitized,
+            )
+        return sanitized
+
+    @staticmethod
+    def contains_sql_injection(text: str) -> bool:
+        """Check if text contains potential SQL injection patterns."""
+        if not isinstance(text, str):
+            return False
+        text_upper = text.upper()
+        for keyword in DANGEROUS_SQL_KEYWORDS:
+            if keyword in text_upper:
+                return True
+        if "--" in text or "/*" in text or "*/" in text:
+            return True
+        tautology_patterns = (
+            r"OR\s+['\"]?\w+['\"]?\s*=\s*['\"]?\w+['\"]?",
+            r"OR\s+\d+\s*=\s*\d+",
+        )
+        return any(re.search(pattern, text_upper) for pattern in tautology_patterns)
+
+    @staticmethod
+    def sanitize_numeric(value: Any, default: int | float = 0) -> int | float:
+        """Sanitize numeric input."""
+        try:
+            if isinstance(value, int | float):
+                return value
+            return float(value)
+        except (ValueError, TypeError):
+            return default
+
+    @staticmethod
+    def sanitize_boolean(value: Any) -> bool:
+        """Sanitize boolean input."""
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str):
+            return value.lower() in ("true", "1", "yes", "on")
+        if isinstance(value, int | float):
+            return value != 0
+        return False

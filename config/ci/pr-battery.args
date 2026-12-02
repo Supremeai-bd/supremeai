@@ -37,3 +37,4 @@ tests/ci/test_enum_sweep_complete.py
 tests/ci/test_anomaly_detector_names.py
 core/tests/core/test_zero_cost_phase1_queue.py
 tests/test_memory_graph.py
+tests/test_studio_origin_migration.py

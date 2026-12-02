@@ -670,6 +670,12 @@ app.add_middleware(
         "Server-Timing",
     ],
 )
+# বাংলা মন্তব্য: #1036 ফিক্স — বৈধ ACAO ম্যাচ ছাড়া Access-Control-Allow-Credentials কখনো পাঠানো হবে না
+try:
+    from gateway.service.cors_guard import GatewayStrictCorsMiddleware
+except ImportError:
+    from service.cors_guard import GatewayStrictCorsMiddleware
+app.add_middleware(GatewayStrictCorsMiddleware)
 
 # Issue #1728: baseline security headers (HSTS/XCTO/XFO/CSP-report-only) on every
 # response. Added LAST so it mounts OUTERMOST (Starlette add_middleware prepends):

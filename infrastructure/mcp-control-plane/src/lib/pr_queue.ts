@@ -122,6 +122,57 @@ function assertLevel(level: number): number {
   return level;
 }
 
+export interface ReconcileReport {
+  dropped: string[];
+  added: string[];
+  reordered: boolean;
+}
+
+/**
+ * Reconcile the queue against live open PRs — a merged/closed PR can no longer
+ * occupy rank 1 (or any rank). Ported from the Python twin
+ * (scripts/ci/sync_pr_queue_labels.py::reconcile_entries) so both consumers of
+ * this file behave identically. This runs inside the pr_queue.re_rank handler
+ * before every write, so no scheduled job is required to keep the committed
+ * file fresh — every agent call self-heals it as a side effect.
+ *
+ * Fail-safe: if a repo's live set is missing/null (incomplete snapshot or a
+ * failed fetch), entries are returned unchanged — a transient GitHub API
+ * hiccup must never block a legitimate re-rank call.
+ */
+export function reconcileLiveQueue(
+  entries: PrQueueEntry[],
+  live: Record<string, Set<number> | null>,
+): { entries: PrQueueEntry[]; report: ReconcileReport } {
+  const repos = new Set<string>([...KNOWN_REPOS, ...entries.map((e) => e.repo)]);
+  for (const repo of repos) {
+    if (!live[repo]) {
+      return { entries, report: { dropped: [], added: [], reordered: false } };
+    }
+  }
+  const before = entries.map((e) => `${e.repo}#${e.pr}`);
+  const kept = entries.filter((e) => live[e.repo]!.has(e.pr));
+  const dropped = entries
+    .filter((e) => !live[e.repo]!.has(e.pr))
+    .map((e) => `${e.repo}#${e.pr}`);
+  const existing = new Set(kept.map((e) => `${e.repo}#${e.pr}`));
+  const added: string[] = [];
+  for (const repo of [...repos].sort()) {
+    for (const pr of [...live[repo]!].sort((a, b) => a - b)) {
+      const key = `${repo}#${pr}`;
+      if (existing.has(key)) continue;
+      kept.push({
+        pr, repo, level: 2, lane: repo === "supremeai-public" ? "owner-merge" : "agent",
+        status: "open", reason: "auto-reconcile: live open PR (lowest-first)",
+      });
+      existing.add(key);
+      added.push(key);
+    }
+  }
+  const after = kept.map((e) => `${e.repo}#${e.pr}`);
+  return { entries: kept, report: { dropped, added, reordered: before.join() !== after.join() } };
+}
+
 function move<T>(items: T[], from: number, to: number): T[] {
   const next = [...items];
   const [item] = next.splice(from, 1);
@@ -186,3 +237,4 @@ export function applyPrQueueOp(entries: PrQueueEntry[], op: PrQueueOp): PrQueueE
       throw new Error(`unknown action '${(op as { action?: string }).action}'`);
   }
 }
+

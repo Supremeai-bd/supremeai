@@ -157,7 +157,7 @@ jobs:
           fi
 
   service-health:
-    name: Production liveness (API + MCP Tower)
+    name: Production liveness report (advisory; API + MCP Tower)
     needs: [resolve-execution-tier]
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
@@ -182,7 +182,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Check the two public entrypoints
+      - name: Report on the two public entrypoints (advisory, not a health gate)
         run: |
           python3 -c 'import yaml' || python3 -m pip install 'PyYAML==6.0.3'
           python3 scripts/ops/master_health_check.py --timeout 8 --quick-liveness >> "$GITHUB_STEP_SUMMARY"
@@ -1970,16 +1970,30 @@ jobs:
           # বাংলা: Rank-1 (queue থাকলে) আগে, তারপর বাকি BEHIND PR সংখ্যা-ক্রমে।
           next=$(python3 scripts/ci/sync_pr_queue_labels.py --live-queue --next-pr 2>/dev/null || true)
           pr_json=$(gh pr list --repo "$REPO" --state open --limit 100 \
-            --json number,mergeStateStatus 2>/dev/null || echo '[]')
+            --json number,headRefOid,mergeable,mergeStateStatus 2>/dev/null || echo '[]')
           ordered=$(printf '%s' "$pr_json" | python3 -c '
-          import sys, json
+          import json, os, subprocess, sys
           try:
               prs = json.load(sys.stdin)
           except Exception:
               prs = []
+          repo = os.environ.get("REPO", "Supremeai-bd/supremeai")
           nxt = sys.argv[1] if len(sys.argv) > 1 else ""
           nxt_num = nxt.split("#")[-1] if nxt else ""
-          behind = [p for p in prs if p.get("mergeStateStatus") == "BEHIND"]
+          def is_behind(p):
+              if p.get("mergeable") == "CONFLICTING":
+                  return False
+              if p.get("mergeStateStatus") == "BEHIND":
+                  return True
+              sha = p.get("headRefOid") or ""
+              if not sha:
+                  return False
+              try:
+                  ahead = subprocess.check_output(["gh", "api", f"repos/{repo}/compare/{sha}...main", "--jq", ".ahead_by"], text=True, timeout=10).strip()
+                  return int(ahead or "0") > 0
+              except Exception:
+                  return False
+          behind = [p for p in prs if is_behind(p)]
           behind.sort(key=lambda p: (0 if nxt_num and str(p.get("number")) == nxt_num else 1, p.get("number", 0)))
           for p in behind:
               print(p["number"])

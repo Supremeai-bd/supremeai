@@ -216,3 +216,72 @@ def test_full_health_belongs_to_the_daily_arm_not_unified():
     assert any('--pipeline-snapshot' in step.get('run', '') for step in daily['steps'])
     assert any('--quick-liveness' in step.get('run', '') for step in quick['steps'])
     assert not any('--pipeline-snapshot' in step.get('run', '') for step in quick['steps'])
+
+
+@pytest.mark.parametrize(
+    ('response', 'expected'),
+    [
+        ((True, 200, 1, {'status': 'healthy'}, None), 'healthy'),
+        ((False, None, 1, None, 'timeout'), 'unreachable'),
+        ((False, 503, 1, None, 'unavailable'), 'HTTP failure'),
+        ((True, 200, 1, {'status': 'healthy', 'stale': True}, None), 'stale'),
+        ((True, 200, 1, {'status': 'unrecognized'}, None), 'unknown response'),
+        ((False, 401, 1, None, 'unauthorized'), 'access restricted'),
+        ((False, 403, 1, None, 'forbidden'), 'access restricted'),
+        ((True, 200, 1, {'status': 'degraded'}, None), 'degraded'),
+    ],
+)
+def test_quick_liveness_explicitly_reports_advisory_outcome(monkeypatch, capsys, response, expected):
+    # বাংলা মন্তব্য: report success আর endpoint health আলাদা প্রমাণ।
+    module = _health_module()
+    services = {
+        name: {'production_url': f'https://{name}.invalid', 'health_path': '/health'}
+        for name in ('api', 'mcp')
+    }
+    monkeypatch.setattr(module, '_registry_services', lambda: services)
+    monkeypatch.setattr(module, 'probe_http_endpoint', lambda url, timeout: response)
+    assert module.main(['--quick-liveness']) == 0
+    captured = capsys.readouterr()
+    assert expected in captured.out
+    assert 'Advisory' in captured.out
+    assert 'not a release gate' in captured.out
+    assert 'successful job means the report completed' in captured.out
+    if expected == 'healthy':
+        assert '::warning' not in captured.err
+    else:
+        assert '::warning title=Advisory production liveness::' in captured.err
+        assert f'api={expected}' in captured.err
+        assert f'mcp={expected}' in captured.err
+        assert 'not confirmed' in captured.err
+
+
+@pytest.mark.parametrize('services', [{}, {'api': {}}, {'api': {'status': 'retired'}}])
+def test_quick_liveness_missing_evidence_keeps_report_and_warns(monkeypatch, capsys, services):
+    module = _health_module()
+    monkeypatch.setattr(module, '_registry_services', lambda: services)
+
+    def unexpected_probe(*args, **kwargs):
+        pytest.fail('Missing or retired configuration must not cause a guessed live probe')
+
+    monkeypatch.setattr(module, 'probe_http_endpoint', unexpected_probe)
+    assert module.main(['--quick-liveness']) == 0
+    captured = capsys.readouterr()
+    assert '| api |' in captured.out and '| mcp |' in captured.out
+    assert '0/0 probed endpoints reported healthy' in captured.out
+    assert 'not configured' in captured.out
+    assert '::warning title=Advisory production liveness::' in captured.err
+    assert 'api=' in captured.err and 'mcp=not configured' in captured.err
+
+
+def test_quick_liveness_policy_is_visible_in_cli_and_workflow(capsys):
+    module = _health_module()
+    with pytest.raises(SystemExit) as exc:
+        module.main(['--help'])
+    assert exc.value.code == 0
+    assert 'advisory' in capsys.readouterr().out.lower()
+    workflow = yaml.safe_load((REPO_ROOT / '.github/workflows/unified-pipeline.yml').read_text())
+    job = workflow['jobs']['service-health']
+    assert 'advisory' in job['name'].lower()
+    assert any('report' in step.get('name', '').lower() and '--quick-liveness' in step.get('run', '')
+               for step in job['steps'])
+    assert job['permissions'] == {'contents': 'read', 'pull-requests': 'read'}

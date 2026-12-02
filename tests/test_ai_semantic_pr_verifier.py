@@ -158,6 +158,21 @@ def test_secret_pattern_does_not_echo_secret():
     assert secret not in str(scan_regex_secrets('+token = "' + secret + '"'))
 
 
+def test_pr_diff_scopes_to_high_risk_files_when_multi_file():
+    from subprocess import CompletedProcess
+
+    from scripts.ci import ai_semantic_pr_verifier as verifier
+
+    raw_diff = (
+        "diff --git a/tests/test_big.py b/tests/test_big.py\n--- a/tests/test_big.py\n+++ b/tests/test_big.py\n+" + ("x" * 95000) + "\n"
+        "diff --git a/core/security/auth.py b/core/security/auth.py\n--- a/core/security/auth.py\n+++ b/core/security/auth.py\n+# safe\n"
+    )
+    with patch.object(verifier, "run_cmd", return_value=CompletedProcess([], 0, raw_diff, "")):
+        scoped = verifier.get_diff_text(["core/security/auth.py"], pr_number="1209")
+    assert "core/security/auth.py" in scoped and "tests/test_big.py" not in scoped
+
+
+
 def test_invalid_pool_fails_closed_without_disclosing_configuration(monkeypatch, capsys):
     from scripts.ci import ai_semantic_pr_verifier as verifier
     monkeypatch.setenv("GROQ_API_KEY", "fallback-secret-fixture")

@@ -1,0 +1,49 @@
+# বাংলা মন্তব্য: #1070 ফিক্স — মনোরিপো রুট থেকে ডকার বিল্ড কনটেক্সট ক্ষুদ্র ও সিক্রেটমুক্ত রাখা
+
+# Git & VCS metadata
+.git
+.github
+.gitignore
+.gitattributes
+
+# Local secrets & environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.kdbx
+
+# Python virtualenvs, caches & test artifacts
+.venv
+venv
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node / frontend build & dependency caches
+node_modules/
+**/node_modules/
+.npm/
+.next/
+.vite/
+.turbo/
+dist/
+coverage/
+
+# Heavy non-runtime directories (not copied by root-context gateway/Dockerfile)
+docs/
+tests/
+core/tests/
+gateway/tests/
+reports/
+logs/
+*.log
+.DS_Store

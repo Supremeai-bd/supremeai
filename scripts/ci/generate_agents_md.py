@@ -188,11 +188,14 @@ def main() -> int:
         if mirror not in targets:
             targets.append(mirror)
 
+    def _rel(p: Path) -> str:
+        return p.relative_to(REPO_ROOT).as_posix() if p.is_relative_to(REPO_ROOT) else p.as_posix()
+
     if args.check:
         drifted = []
         for target in targets:
             if not target.exists() or _norm(target.read_text(encoding="utf-8")) != _norm(rendered):
-                drifted.append(target.relative_to(REPO_ROOT).as_posix())
+                drifted.append(_rel(target))
         if not drifted:
             print(f"[PASSED] AGENTS.md + {len(targets) - 1} mirror(s) in sync with rules.yml")
             return 0
@@ -204,7 +207,7 @@ def main() -> int:
         existing = open(target, encoding="utf-8", newline="").read() if target.exists() else ""
         content = rendered.replace("\n", "\r\n") if "\r\n" in existing else rendered
         target.write_text(content, encoding="utf-8")
-        print(f"[OK] {target.relative_to(REPO_ROOT).as_posix()} generated from {args.rules} ({len(content.splitlines())} lines)")
+        print(f"[OK] {_rel(target)} generated from {args.rules} ({len(content.splitlines())} lines)")
     return 0
 
 

@@ -134,16 +134,61 @@ async function main(): Promise<void> {
   assert.equal(denied.isError, true, "agent রোলের নিচে কল ব্লক হবে");
   assert.match(denied.content[0].text, /Forbidden/);
 
-  // অজানা-PR → স্পষ্ট-বার্তা
+  // অজানা-PR → স্পষ্ট-বার্তা (/pulls আনতে ব্যর্থ → fail-open, reconcile কিছুই বদলায় না)
   setResponder((req) => {
     if (req.method === "GET" && req.url.includes("/contents/")) {
       return { status: 200, body: { sha: "filesha123", encoding: "base64", content: Buffer.from(SAMPLE, "utf8").toString("base64") } };
+    }
+    if (req.method === "GET" && req.url.includes("/pulls?state=open")) {
+      return { status: 500, body: { message: "rate limited" } };
     }
     return { status: 200, body: {} };
   });
   const missing = await runAs("agent", () => reRank!({ action: "promote", pr: 5555, reason: "nope", agentId: "arena-agent" }));
   assert.equal(missing.isError, true);
   assert.match(missing.content[0].text, /not in the queue/);
+
+  // ── ৫. live-reconcile wired through the real handler (2026-12-02 incident) ──
+  // SAMPLE এর 1117 ইতিমধ্যে মার্জড (live সেটে নেই); handler নিজেই সেটি বাদ দেবে
+  // এবং queue-বহির্ভূত live PR 1130-কে যোগ করবে — কোনো explicit remove/add ছাড়াই।
+  let reconcilePut: { content?: string; sha?: string } | null = null;
+  setResponder((req) => {
+    if (req.method === "GET" && req.url.includes("/contents/config/pr_pipeline_queue.yaml")) {
+      return { status: 200, body: { sha: "filesha999", encoding: "base64", content: Buffer.from(SAMPLE, "utf8").toString("base64") } };
+    }
+    if (req.method === "PUT" && req.url.includes("/contents/config/pr_pipeline_queue.yaml")) {
+      reconcilePut = JSON.parse(req.body ?? "{}");
+      return { status: 200, body: { commit: { sha: "newsha2" } } };
+    }
+    if (req.method === "GET" && req.url.includes("/repos/Supremeai-bd/supremeai/pulls?state=open")) {
+      return req.url.includes("page=1")
+        ? { status: 200, body: [{ number: 1119 }, { number: 1130 }] }
+        : { status: 200, body: [] };
+    }
+    if (req.method === "GET" && req.url.includes("/repos/Supremeai-bd/supremeai-public/pulls?state=open")) {
+      return req.url.includes("page=1") ? { status: 200, body: [{ number: 301 }] } : { status: 200, body: [] };
+    }
+    if (req.method === "GET" && req.url.includes("/labels")) return { status: 200, body: [] };
+    if (req.method === "PUT" && req.url.includes("/labels")) return { status: 200, body: [] };
+    if (req.method === "POST" && req.url.includes("/labels")) return { status: 201, body: {} };
+    return { status: 404, body: { message: "unexpected:" + req.method + ":" + req.url } };
+  });
+  const healed = await runAs("agent", () => reRank!({ action: "set_status", pr: 1119, status: "needs-fix", fixNote: "flaky test", reason: "ci red", agentId: "arena-agent" }));
+  assert.equal(healed.isError, undefined, "healed call সফল হওয়া উচিত: " + (healed.isError ? healed.content[0].text.slice(0, 300) : ""));
+  const healedOut = JSON.parse(healed.content[0].text);
+  assert.deepEqual(healedOut.reconciled.dropped, ["supremeai#1117"], "মার্জড 1117 স্বয়ংক্রিয়ভাবে বাদ গেছে — কোনো explicit remove লাগেনি");
+  assert.deepEqual(healedOut.reconciled.added, ["supremeai#1130"], "queue-বহির্ভূত live PR 1130 স্বয়ংক্রিয়ভাবে যোগ হয়েছে");
+  assert.ok(!healedOut.queue.some((e: { pr: number }) => e.pr === 1117), "চূড়ান্ত queue-তে 1117 নেই");
+  assert.ok(healedOut.queue.some((e: { pr: number }) => e.pr === 1130), "চূড়ান্ত queue-তে 1130 আছে");
+  const writtenHealed = Buffer.from(String(reconcilePut?.content), "base64").toString("utf8");
+  assert.ok(!writtenHealed.includes("pr: 1117"), "লেখা ফাইলেও 1117 নেই — CAS-write reconciled-queue-ই রাখে");
+
+  // explicit 'add' যেন নিজের PR-কে reconcile-এর জেনেরিক auto-add দিয়ে ছাপিয়ে না যায়
+  const added2 = await runAs("agent", () => reRank!({ action: "add", pr: 1130, level: 1, lane: "bridge", reason: "my own critical fix", agentId: "arena-agent" }));
+  assert.equal(added2.isError, undefined, "নিজের live PR explicit-add করলে duplicate এরর আসা উচিত নয়: " + (added2.isError ? added2.content[0].text.slice(0, 300) : ""));
+  const added2Out = JSON.parse(added2.content[0].text);
+  const own = added2Out.queue.find((e: { pr: number }) => e.pr === 1130);
+  assert.equal(own.lane, "bridge", "agent-এর explicit lane auto-reconcile-এর জেনেরিক 'agent' দিয়ে ওভাররাইট হয়নি");
 
   console.log("✅ All pr_queue.re_rank tests PASSED!");
 }
@@ -152,3 +197,4 @@ main().catch((e) => {
   console.error("pr_queue.re_rank test suite failed:", e);
   process.exit(1);
 });
+
