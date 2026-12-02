@@ -14,7 +14,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from external_agents.contracts.planner_artifact import PlannerArtifact, PlanStep
-from external_agents.contracts.task_contract import TaskContract
+from external_agents.contracts.task_contract import ExternalAgentWorkOrder
 
 __all__ = ["ChatGPTProvider", "ProviderExecutionError", "extract_json_object"]
 
@@ -66,7 +66,7 @@ class ChatGPTProvider:
     async def generate(self, prompt: str) -> str:
         return await self._generator(prompt)
 
-    async def plan(self, task: TaskContract, context: str = "") -> PlannerArtifact:
+    async def plan(self, task: ExternalAgentWorkOrder, context: str = "") -> PlannerArtifact:
         """Produce a structured plan for the task (raises on gateway failure)."""
         prompt = (
             "You are the Planner agent. Produce a JSON object with keys "
@@ -102,3 +102,4 @@ class ChatGPTProvider:
             assumptions=[str(a) for a in data.get("assumptions", [])],
             provider=self.name,
         )
+
