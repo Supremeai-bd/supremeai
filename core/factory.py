@@ -216,4 +216,3 @@ async def get_ai() -> SupremeAIIntegrator:
     if factory._integrator is None:
         await factory.create_production_instance()
     return factory._integrator
-

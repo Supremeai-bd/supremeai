@@ -108,4 +108,3 @@ class TestPromptFirewall:
         from core.security.protection.prompt_firewall import PromptFirewall
 
         assert PromptFirewall is not None
-

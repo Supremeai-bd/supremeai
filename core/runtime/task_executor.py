@@ -70,4 +70,3 @@ class TaskExecutor:
             "execution_time_ms": elapsed_ms,
             "components_used": components,
         }
-

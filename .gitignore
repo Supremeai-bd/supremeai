@@ -341,8 +341,13 @@ firebase.json
 !/examples/
 !/gateway/
 !/infrastructure/
+!/public-mirror/
 !/scripts/
 !/skills/
 !/studio/
 !/tests/
 !/vscode/
+
+# public-mirror/ = supremeai-public-এর হুবহু মিরর (Bi-Directional File Mirror Sync) — supremeai-র কোনো ignore
+# নিয়মে এর ভেতরের ট্র্যাকড ফাইল বাদ যাবে না (সর্বশেষ নিয়ম জেতে)।
+!/public-mirror/**

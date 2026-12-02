@@ -410,4 +410,3 @@ class AgentStateManager:
 
     def runs(self, task_id: str) -> list[RunRecord]:
         return self.store.list_runs(task_id)
-

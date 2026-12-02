@@ -32,4 +32,3 @@ def test_budget_guard_record_and_enforce_limit_breach():
     # Exceed cost
     with pytest.raises(BudgetExceededError, match="Cost limit exceeded"):
         BudgetGuard.record_and_enforce(task, cost_usd=0.10)
-
