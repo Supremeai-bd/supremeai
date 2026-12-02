@@ -78,9 +78,9 @@ try {
 
   // ── 6. #1032: PGRST126 রুট মেটাডেটা ডিজেবল থাকলে `_health_check` ফলব্যাক দিয়ে healthy সনাক্তকরণ ──
   const prevUrl = process.env.SUPABASE_URL;
-  const prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const prevKey = process.env.SUPABASE_ANON_KEY;
   process.env.SUPABASE_URL = "https://supabase.example.invalid";
-  process.env.SUPABASE_SERVICE_ROLE_KEY = "k-1";
+  process.env.SUPABASE_ANON_KEY = "k-1";
   try {
     globalThis.fetch = async (input) => {
       const urlStr = String(input);
@@ -112,8 +112,8 @@ try {
   } finally {
     if (prevUrl === undefined) delete process.env.SUPABASE_URL;
     else process.env.SUPABASE_URL = prevUrl;
-    if (prevKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-    else process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey;
+    if (prevKey === undefined) delete process.env.SUPABASE_ANON_KEY;
+    else process.env.SUPABASE_ANON_KEY = prevKey;
   }
 } finally {
   globalThis.fetch = originalFetch;
