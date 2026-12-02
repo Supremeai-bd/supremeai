@@ -442,6 +442,9 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
             "X-Correlation-ID",
         ],
     )
+    # বাংলা মন্তব্য: #1036 ফিক্স — বৈধ ACAO ম্যাচ না হলে Access-Control-Allow-Credentials সরানো হচ্ছে
+    from core.api.cors_guard import CoreStrictCorsMiddleware
+    app.add_middleware(CoreStrictCorsMiddleware)
 
     from core.middleware.origin_shield import OriginShieldMiddleware
 

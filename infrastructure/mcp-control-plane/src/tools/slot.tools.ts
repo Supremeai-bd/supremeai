@@ -13,7 +13,7 @@ import {
 } from "../policy/slot-verification.js";
 import { clientCredentialId, isRegistryNetworkBacked, lastStoreVerificationAt, listSlotClients } from "../policy/client-registry.js";
 import { readSlotAudit } from "../policy/slot-audit.js";
-import type { UserRole } from "../policy/auth.context.js";
+import { RequestContextStore, type UserRole } from "../policy/auth.context.js";
 import { requireScope } from "./client.tools.js";
 
 /**
@@ -160,26 +160,61 @@ export async function registerSlotTools(server: McpServer): Promise<void> {
 
   server.tool(
     "slot.status",
-    "Live state for one slot. Required: name (for example agent-1 or slot_agent-1). For a tenant-scoped list, use slot.list with administrator authorization.",
+    "Live state for one slot or the caller's bound slot/store health (#1048). Optional name / slot_name (for example agent-1 or slot_agent-1); when omitted, inspects only the caller's bound slot (never enumerates tenant slots — use slot.list as admin).",
     {
-      name: z.string().describe("Required slot name or full slot id, e.g. agent-1 or slot_agent-1."),
+      name: z.string().optional().describe("Optional slot name or full slot id, e.g. agent-1 or slot_agent-1."),
+      slot_name: z.string().optional().describe("Snake_case alias for name (e.g. agent-1 or slot_agent-1)."),
     },
     { readOnlyHint: true, idempotentHint: true },
     async (args) => {
-      const id = resolveSlotId(args.name);
+      // বাংলা মন্তব্য: #1048 ফিক্স — {} দিলে টেন্যান্ট তালিকা ফাঁস না করে কলারের নিজের স্লট বা স্টোর হেলথ দেখাবে
+      const explicitName = args.name?.trim() || args.slot_name?.trim();
+      const ctx = RequestContextStore.get();
+      const storeHealth = {
+        networkBacked: isRegistryNetworkBacked(),
+        lastVerifiedAtMs: lastStoreVerificationAt(),
+        maxStalenessMs: slotStoreMaxStalenessMs(),
+      };
+      const candidate = explicitName || ctx?.clientId?.trim();
+      if (!candidate) {
+        return {
+          content: [{
+            type: "text",
+            text: JSON.stringify({
+              slot: null,
+              callerRole: ctx?.role ?? "viewer",
+              store: storeHealth,
+              note: "No slot bound to current session. Pass name (e.g. agent-1 or slot_agent-1) to inspect a single slot, or use slot.list with administrator authorization.",
+            }, null, 2),
+          }],
+        };
+      }
+      const id = resolveSlotId(candidate);
       const slot = getSlotRecord(id);
-      if (!slot) return { isError: true, content: [{ type: "text", text: `Slot not found: ${args.name}` }] };
+      if (!slot) {
+        if (!explicitName) {
+          return {
+            content: [{
+              type: "text",
+              text: JSON.stringify({
+                slot: null,
+                callerClientId: candidate,
+                callerRole: ctx?.role ?? "viewer",
+                store: storeHealth,
+                note: "Current client credential is not a managed slot. Pass name (e.g. agent-1 or slot_agent-1) to inspect a single slot.",
+              }, null, 2),
+            }],
+          };
+        }
+        return { isError: true, content: [{ type: "text", text: `Slot not found: ${explicitName}` }] };
+      }
       return {
         content: [{
           type: "text",
           text: JSON.stringify({
             slot,
             credentialId: clientCredentialId(id),
-            store: {
-              networkBacked: isRegistryNetworkBacked(),
-              lastVerifiedAtMs: lastStoreVerificationAt(),
-              maxStalenessMs: slotStoreMaxStalenessMs(),
-            },
+            store: storeHealth,
           }, null, 2),
         }],
       };

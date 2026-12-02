@@ -708,4 +708,56 @@ describe('SupremeAI Private Edge Gateway — P1.4 probe batch statistics', () =>
       totalTables: 1,
     });
   });
+
+  it('unifies MCP Tower token resolution across SUPREMEAI_TOWER_TOKEN, MCP_TOWER_AGENT_KEY, and MCP_AGENT_KEY (#1068)', async () => {
+    const { resolveMcpRpcCandidates, callMcpTowerRpc } = await import('./lib/edgeRuntime');
+    const { resolveMcpTowerToken } = await import('./lib/sharedTypes');
+
+    // No hardcoded public default agent path when env has no agent key
+    expect(resolveMcpRpcCandidates({})).toEqual([
+      'https://supremeai-mcp-tower-live.onrender.com/mcp',
+    ]);
+    expect(resolveMcpTowerToken({})).toBeUndefined();
+    expect(resolveMcpTowerToken({ MCP_AGENT_KEY: 'ag_canon_123' })).toBe('ag_canon_123');
+    expect(resolveMcpTowerToken({ MCP_TOWER_AGENT_KEY: 'tw_key_456' })).toBe('tw_key_456');
+    expect(
+      resolveMcpTowerToken({
+        SUPREMEAI_TOWER_TOKEN: 'sup_tok_789',
+        MCP_TOWER_AGENT_KEY: 'tw_key_456',
+      })
+    ).toBe('sup_tok_789');
+
+    // Fail-closed when no token is configured
+    await expect(callMcpTowerRpc({}, 'tools/list', {}, 1000)).rejects.toThrow(
+      /MCP Tower authentication token missing/i
+    );
+
+    // MCP_TOWER_AGENT_KEY / MCP_AGENT_KEY sends Bearer Authorization header cleanly
+    const seenAuth: string[] = [];
+    const mockRpcFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      seenAuth.push(headers.get('authorization') || '');
+      const body = JSON.parse(String(init?.body || '{}')) as { method?: string };
+      if (body.method === 'initialize') {
+        return new Response(
+          JSON.stringify({ jsonrpc: '2.0', id: 1, result: { protocolVersion: '2024-11-05' } }),
+          { status: 200, headers: { 'content-type': 'application/json', 'mcp-session-id': 's1' } }
+        );
+      }
+      return new Response(
+        JSON.stringify({ jsonrpc: '2.0', id: 2, result: { tools: [] } }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    });
+
+    const rpcRes = await callMcpTowerRpc(
+      { MCP_AGENT_KEY: 'ag_live_secret' },
+      'tools/list',
+      {},
+      1500,
+      mockRpcFetch as unknown as typeof fetch
+    );
+    expect(rpcRes).toEqual({ tools: [] });
+    expect(seenAuth.every((h) => h === 'Bearer ag_live_secret')).toBe(true);
+  });
 });
