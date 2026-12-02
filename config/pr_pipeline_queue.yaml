@@ -44,15 +44,21 @@ queue:
     lane: agent
     status: open
     reason: "Live open PR, missing from queue during the stale-queue reconciliation sweep — consolidates #1154 & #1157 onto latest main."
-  - pr: 374
-    repo: supremeai-public
+  - pr: 1220
+    repo: supremeai
     level: 2
-    lane: owner-merge
+    lane: agent
     status: open
-    reason: "Live open PR in the public repo, missing from queue during the stale-queue reconciliation sweep — cross-repo membership must never be dropped (test_cross_repo_dimension_never_dropped)."
-  - pr: 1221
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1222
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1223
     repo: supremeai
     level: 1
     lane: agent
     status: open
-    reason: "Fixes the queue mechanism itself: pr_queue.re_rank did zero live-PR reconciliation, so 19 of 20 committed entries were stale ghosts (both rank-1 and rank-2 already merged, one 11+ hours earlier) with no self-correcting path since the daily cron's own fix-PR isn't self-prioritized. Handler now self-heals on every call via a tested TS port of the Python reconcile_entries(). Immediate incident already resolved by hand (19 removes + 4 adds, verified against test_pr_priority_queue.py). Also fixes an orphaned test (test_pr_queue_re_rank.ts was never wired into package.json). tsc clean, both new/updated test suites green."
+    reason: "Live security gap found via the WebScraper x4 duplicate-class audit (#1102): Issue #1665 prompt-injection screening was added to browser/web_scraper.py only; core/services/scraper/web_scraper.py (public /scrape API, 6 importers) and core/tools/browser/web_scraper.py (feeds an LLM prompt via ai_web_extractor.py) stayed unscreened. Synced both + closed the loop by making ai_web_extractor.py actually check the verdict before prompting (it previously would have ignored the field). 16 tests across 2 new + 2 existing suites green; 1 pre-existing unrelated failure confirmed identical against pristine main."
