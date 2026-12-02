@@ -30,6 +30,20 @@ CONSOLIDATED_LABEL = "queue:consolidated"
 OPT_OUT_LABEL = "queue:no-consolidate"
 OTHER_HOLDS = {"hold:needs-fix", "queue:blocked"}
 BOT_AUTHORS = {"dependabot", "dependabot[bot]", "app/dependabot"}
+# বাংলা: CI-স্বাস্থ্য — লাল PR কখনো fold নয় (#1293 লাল অবস্থায় #1289-এ fold হয়ে base-কে লাল করেছিল)।
+CI_FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"}
+# বাংলা: merge-এর পর যে generated ফাইল textual merge-এ stale থাকে, সেগুলো পুনর্জেনারেট (generator, output)।
+REGENERATORS = (("scripts/ops/generate_script_index.py", "scripts/ops/_INDEX.md"),)
+
+
+def ci_state(checks: list[dict[str, Any]] | None) -> str:
+    """Pure: statusCheckRollup → "failed" | "pending" | "ok" (SKIPPED/CANCELLED/NEUTRAL ≠ ব্যর্থ)।"""
+    rows = [c for c in checks or [] if isinstance(c, dict)]
+    if any(str(c.get("conclusion") or c.get("state") or "").upper() in CI_FAIL_CONCLUSIONS for c in rows):
+        return "failed"
+    if any(str(c.get("status") or "COMPLETED").upper() != "COMPLETED" for c in rows):
+        return "pending"
+    return "ok"
 
 
 def is_excluded(meta: dict[str, Any]) -> bool:
@@ -44,6 +58,7 @@ def is_excluded(meta: dict[str, Any]) -> bool:
         or OPT_OUT_LABEL in labels
         or labels & OTHER_HOLDS
         or (NEEDS_FIX_LABEL in labels and FOLD_CONFLICT_LABEL not in labels)
+        or meta.get("ci") == "failed"
     )
 
 
@@ -70,8 +85,10 @@ def plan_consolidation(
         if base is None or total + size > budget:
             if conflicted:
                 continue  # কনফ্লিক্টেড PR base হবে না
-            base, total = pr, size
+            base, total = pr, size  # base-এর CI pending হতে পারে (fold-এর পর পুনঃচলমান) — লাল নয়
             continue
+        if info.get("ci", "ok") != "ok":
+            continue  # follower-এর CI সবুজ প্রমাণিত না হলে এই রানে fold নয় — পরের রানে আবার দেখা হবে
         folds.append((base, pr))
         total += size
     return folds
@@ -87,7 +104,7 @@ def collect_meta(repo: str, prs: list[int]) -> dict[int, dict[str, Any]]:
         try:
             row = _gh_json([
                 "pr", "view", str(pr), "--repo", f"{ORG}/{repo}",
-                "--json", "headRefName,isCrossRepository,isDraft,author,labels",
+                "--json", "headRefName,isCrossRepository,isDraft,author,labels,statusCheckRollup",
             ])
             diff = subprocess.check_output(
                 ["gh", "pr", "diff", str(pr), "--repo", f"{ORG}/{repo}"],
@@ -103,6 +120,7 @@ def collect_meta(repo: str, prs: list[int]) -> dict[int, dict[str, Any]]:
             "author": (row.get("author") or {}).get("login", ""),
             "labels": [lbl.get("name") for lbl in row.get("labels") or []],
             "size": len(diff),
+            "ci": ci_state(row.get("statusCheckRollup")),
         }
     return meta
 
@@ -131,7 +149,20 @@ def fold_branch(repo: str, base_head: str, follower_pr: int, token: str, remote:
         if merge.returncode != 0:
             git("merge", "--abort")
             return "conflict"
+        _regenerate_indexes(tmp, git)
         return "merged" if git("push", "-q", url, f"HEAD:refs/heads/{base_head}").returncode == 0 else "error"
+
+
+def _regenerate_indexes(tmp: str, git: Callable[..., subprocess.CompletedProcess[str]]) -> None:
+    """বাংলা: দুই PR-ই generated index বদলালে textual merge stale index রাখে — generator চালিয়ে কমিট।"""
+    changed = False
+    for generator, output in REGENERATORS:
+        if not os.path.isfile(os.path.join(tmp, generator)):
+            continue
+        subprocess.run([sys.executable, generator], cwd=tmp, check=False, capture_output=True, timeout=180)
+        changed |= bool(git("status", "--porcelain", "--", output).stdout.strip())
+    if changed:
+        git("commit", "-q", "-a", "-m", "chore(queue): regenerate generated indexes after consolidation")
 
 
 def _api(method: str, path: str, payload: dict[str, Any] | None = None) -> None:

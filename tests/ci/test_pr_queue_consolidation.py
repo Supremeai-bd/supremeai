@@ -110,3 +110,53 @@ def test_fold_branch_real_git_merge_noop_and_conflict(tmp_path):
     files = subprocess.run(["git", "--git-dir", url, "ls-tree", "--name-only", "feat/base"],
                            check=True, capture_output=True, text=True).stdout.split()
     assert files == ["a.txt", "b.txt", "c.txt"]
+
+
+def test_ci_state_classifies_rollup():
+    assert pqc.ci_state([{"status": "COMPLETED", "conclusion": "SUCCESS"},
+                         {"status": "COMPLETED", "conclusion": "SKIPPED"}]) == "ok"
+    assert pqc.ci_state([{"status": "IN_PROGRESS", "conclusion": None}]) == "pending"
+    assert pqc.ci_state([{"status": "COMPLETED", "conclusion": "CANCELLED"}]) == "ok"
+    assert pqc.ci_state([{"status": "IN_PROGRESS"}, {"status": "COMPLETED", "conclusion": "FAILURE"}]) == "failed"
+    assert pqc.ci_state(None) == "ok"
+
+
+def test_red_prs_never_fold_and_pending_followers_wait():
+    """বাংলা (#1293 রিগ্রেশন): লাল PR fold নয়, লাল PR base-ও নয়; pending follower পরের রানে।"""
+    meta = {1: _meta(), 2: _meta(ci="failed"), 3: _meta(ci="pending"), 4: _meta(), 5: _meta(ci="failed"), 6: _meta()}
+    # 2 লাল → base নয়; 3 (pending) প্রথম যোগ্য → base; 4,6 সবুজ → fold; 5 লাল → বাদ
+    assert pqc.plan_consolidation(_entries(1, 2, 3, 4, 5, 6), "supremeai", meta) == [(3, 4), (3, 6)]
+    meta = {1: _meta(), 2: _meta(), 3: _meta(ci="pending"), 4: _meta(ci="failed")}
+    assert pqc.plan_consolidation(_entries(1, 2, 3, 4), "supremeai", meta) == []
+
+
+def test_fold_regenerates_stale_generated_index(tmp_path):
+    remote, work = tmp_path / "remote.git", tmp_path / "work"
+    subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+    work.mkdir()
+    _git(work, "init", "-q", "-b", "main")
+    gen = work / "scripts" / "ops" / "generate_script_index.py"
+    gen.parent.mkdir(parents=True)
+    gen.write_text(
+        "from pathlib import Path\n"
+        "names = sorted(p.name for p in Path('scripts').rglob('*.py'))\n"
+        "Path('scripts/ops/_INDEX.md').write_text('\\n'.join(names) + '\\n')\n"
+    )
+    subprocess.run([sys.executable, str(gen.relative_to(work))], cwd=work, check=True)
+    _git(work, "add", "."), _git(work, "commit", "-qm", "root")
+    root = _git(work, "rev-parse", "HEAD")
+
+    def branch(ref: str, script: str, regen: bool) -> None:
+        _git(work, "checkout", "-q", "-B", ref.replace("/", "-"), root)
+        (work / "scripts" / script).write_text("x = 1\n")
+        if regen:
+            subprocess.run([sys.executable, "scripts/ops/generate_script_index.py"], cwd=work, check=True)
+        _git(work, "add", "."), _git(work, "commit", "-qm", script)
+        _git(work, "push", "-q", str(remote), f"HEAD:{ref}")
+
+    branch("refs/heads/feat/base", "a_tool.py", regen=False)  # #1289-এর মতো: index regenerate করেনি
+    branch("refs/pull/7/head", "z_tool.py", regen=False)
+    assert pqc.fold_branch("supremeai", "feat/base", 7, "", remote=str(remote)) == "merged"
+    index = subprocess.run(["git", "--git-dir", str(remote), "show", "feat/base:scripts/ops/_INDEX.md"],
+                           check=True, capture_output=True, text=True).stdout
+    assert index.split() == ["a_tool.py", "generate_script_index.py", "z_tool.py"]
