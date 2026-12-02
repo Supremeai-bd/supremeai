@@ -264,62 +264,22 @@ AUTO_CONFLICT_FIX_NOTE = "auto-hold: merge conflict with base branch — resolve
 _UNKNOWN_MERGEABLE_RETRIES = 3
 _UNKNOWN_MERGEABLE_SLEEP = 2.0
 
-# বাংলা মন্তব্য: tiny_brain_pr_guard.py-এর সুরক্ষিত পাথ যাতে follower auto-drain কখনোই OWNER_REVIEW বাইপাস না করে।
-_DRAIN_PROTECTED_PREFIXES = (
-    ".github/workflows/",
-    ".github/actions/",
-    ".github/constitution/",
-    ".github/codeql/",
-    ".github/scripts/constitution/",
-    "core/security/",
-    "core/alembic_migrations/",
-    "core/database/migrations/",
-    "core/database/supabase/",
-    "core/scripts/migrations/",
-    "infrastructure/supabase/",
-    "infrastructure/mcp-control-plane/src/policy/",
-    "infrastructure/mcp-control-plane/src/tenancy/",
-    "migrations/",
-    "liquibase/",
-    "scripts/deploy/",
-    "scripts/ops/deploy/",
-)
-_DRAIN_PROTECTED_PATHS = {
-    ".github/codeowners",
-    "config/ci/pr-battery.args",
-    "config/service_registry.yaml",
-    "core/config/service_topology.yaml",
-    "core/api/dependencies.py",
-    "core/api/routes/admin_auth.py",
-    "core/api/routes/api_keys.py",
-    "core/api/routes/auth.py",
-    "core/api/routes/keys.py",
-    "core/api/routes/tenant_admin.py",
-    "core/api/routes/agent_tools.py",
-    "core/api/routes/crawler_admin.py",
-    "core/api/routes/deep_research.py",
-    "core/api/routes/kaggle.py",
-    "core/api/routes/pool.py",
-    "core/api/routes/stream_chat_sse.py",
-    "core/services/source_discovery.py",
-    "core/search.py",
-    "core/agent_chat_loop.py",
-    "core/agent_tool_policy.py",
-    "core/agent_tool_specs.py",
-    "core/tool_loop.py",
-    "core/mcp_policy.py",
-    "core/cache/multi_layer_cache.py",
-    "core/middleware/cors_policy.py",
-    "core/middleware/security.py",
-    "gateway/provider_chain.py",
-    "gateway/circuit_breaker.py",
-    "gateway/routing_policy.json",
-    "gateway/main.py",
-    "gateway/config.py",
-    "gateway/service/providers/adapters.py",
-    "gateway/service/providers/pool.py",
-    "gateway/service/admin_auth.py",
-}
+# বাংলা মন্তব্য: tiny_brain_pr_guard.py-এর সুরক্ষিত পাথ SSOT থেকে সরাসরি লোড করা হচ্ছে (ডুপ্লিকেশন শূন্য)।
+def _load_protected_surface() -> tuple[tuple[str, ...], set[str]]:
+    import importlib.util
+    from pathlib import Path
+
+    guard_path = Path(__file__).with_name("tiny_brain_pr_guard.py")
+    spec = importlib.util.spec_from_file_location("_tiny_brain_pr_guard_ssot", guard_path)
+    if spec is None or spec.loader is None:
+        return (), set()
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return tuple(getattr(mod, "PROTECTED_PREFIXES", ())), set(getattr(mod, "PROTECTED_PATHS", ()))
+
+
+_DRAIN_PROTECTED_PREFIXES, _DRAIN_PROTECTED_PATHS = _load_protected_surface()
 
 
 def _touches_protected_surface(files: set[str]) -> bool:
