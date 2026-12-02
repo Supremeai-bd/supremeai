@@ -34,12 +34,8 @@ class MetricType(StrEnum):
     TIMER = "timer"
 
 
-class AlertSeverity(StrEnum):
-    INFO = "info"
-    WARNING = "warning"
-    CRITICAL = "critical"
-
-
+# info/warning/critical are all canonical members.
+from core.contracts.canonical import AlertSeverity  # noqa: F401
 @dataclass
 class MetricPoint:
     name: str
