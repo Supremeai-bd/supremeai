@@ -86,12 +86,17 @@ SPDX_ALLOWLIST = frozenset(
 )
 OSS_TOKENS = frozenset(SPX for SPX in SPDX_ALLOWLIST if SPX != "LicenseRef-Proprietary")
 
-# Mirror-surface table (dated 2026-10-28, main 203a562): open-repo surface path
-# -> declared §2.3 repo -> declared model. Sources: ECOSYSTEM_MAP §2.2 mirror
-# columns (command/skills/agents/sdk/infrastructure consolidations) and the
-# #1720 satellite-sentinel manifest (gateway/ maps to the supremeai-api root).
-# "" = the open repo root itself. The most specific surface prefix wins when
-# assigning a package.json to a surface.
+# Mirror-surface table (dated 2026-10-28, main 203a562; #1069 note 2026-12-03):
+# open-repo surface path -> declared §2.3 repo -> declared model. Sources:
+# ECOSYSTEM_MAP §2.2 mirror columns (command/skills/agents/sdk/infrastructure
+# consolidations) and the #1720 satellite-sentinel manifest (gateway/ maps to
+# the supremeai-api root). "" = the open repo root itself. The most specific
+# surface prefix wins when assigning a package.json to a surface.
+# বাংলা মন্তব্য (#1069): studio SPA পাবলিক Supremeai-bd/supremeai-studio রিপোতে
+# স্থানান্তরিত — এই ট্রি-তে studio/ ডির নেই। §2.3 এখনো supremeai-studio-কে MIT
+# ঘোষণা করে, তাই টেবিল-রো ইচ্ছাকৃতভাবে থাকছ: ডিস্কে সারফেস না থাকলে
+# classify_findings সৎ skip-note দেয় (নীরব পাস নয়), এবং MAPPING_DRIFT
+# ট্রিগার হয় না।
 MIRROR_SURFACE_TABLE: list[tuple[str, str, str]] = [
     ("", "supremeai", "MIT"),
     ("studio", "supremeai-studio", "MIT"),
@@ -107,7 +112,7 @@ MIRROR_SURFACE_TABLE: list[tuple[str, str, str]] = [
 # guard honestly skips these (it never guesses private repo state, per #1773).
 NO_MIRROR_REPOS = frozenset({"supremeai", "supremeai-agents"})
 
-MIN_MIT_REPOS = 3  # open, studio, vscode — fewer means the SSOT parse broke
+MIN_MIT_REPOS = 3  # §2.3 MIT ঘোষণা: open, studio (পাবলিক রিপো, ডিস্ক-অনুপস্থিত), vscode — কম মানে SSOT পার্স ভাঙা
 MIN_PROPRIETARY_REPOS = 5
 
 LICENSE_CANDIDATES = ("LICENSE", "LICENSE.md", "LICENSE.txt", "NOTICE", "NOTICE.md")
@@ -371,9 +376,12 @@ SSOT_FIXTURE = (
     "### 2.3 Licensing & Intellectual Property Policy (SSOT)\n"
     "- **Permissive Open-Source (MIT License):** Applied to (`supremeai`, "
     "`supremeai-studio`, `supremeai-vscode`).\n"
-    "- **Proprietary / All Rights Reserved:** Applied to (`supremeai`, `supremeai-core`, "
+    # বাংলা মন্তব্য (#1069): ফিক্সচার আসল §2.3-এর মতো পরিষ্কার হতে হবে —
+    # `supremeai` শুধু MIT বুলেটে; পুরোনো ফিক্সচারে ভুল করে Proprietary বুলেটেও
+    # ছিল, ফলে গার্ডের নিজের self-test-ই মেইনে ব্যর্থ হত (সংশোধিত)।
+    "- **Proprietary / All Rights Reserved:** Applied to (`supremeai-core`, "
     "`supremeai-api`, `supremeai-browser`, `supremeai-infrastructure`, "
-    "`supremeai-mcp-control-plane`, `supremeai-agents`, `supremeai`).\n"
+    "`supremeai-mcp-control-plane`, `supremeai-agents`).\n"
 )
 
 
@@ -383,18 +391,19 @@ def self_test() -> bool:
     mapping, why = parse_ssot(SSOT_FIXTURE)
     assert mapping is not None, why
     assert mapping["supremeai"] == "MIT" and mapping["supremeai-core"] == "PROPRIETARY"
-    assert len(mapping) == 11, f"expected 11 declared repos, got {len(mapping)}"
-    print("  PASS | §2.3 parse: 3 MIT + 8 PROPRIETARY")
+    assert len(mapping) == 9, f"expected 9 declared repos, got {len(mapping)}"
+    print("  PASS | §2.3 parse: 3 MIT + 6 PROPRIETARY")
     # 2. Unparseable SSOT must be fail-closed, never a silent pass.
     assert parse_ssot("no bullets here")[0] is None
-    ambiguous = SSOT_FIXTURE.replace("`supremeai-core`, ", "").replace(
-        "`supremeai-core`", "`supremeai-core`"
-    )
     broken = SSOT_FIXTURE.replace("- **Proprietary", "- **SomethingElse")
     assert parse_ssot(broken)[0] is None
-    both = SSOT_FIXTURE.replace("`supremeai`", "`supremeai`")
-    assert parse_ssot(both)[0] is None, "a repo in both bullets must fail the parse"
-    del ambiguous
+    # বাংলা মন্তব্য: একই রেপো দুই বুলেটে ঘোষিত হলে পার্স ব্যর্থ হওয়া চাই —
+    # আসল ডুয়াল-ডিক্লারেশন ফিক্সচার বানিয়ে যাচাই (আগের no-op replace সংশোধিত)।
+    dual = SSOT_FIXTURE.replace(
+        "Applied to (`supremeai-core`,",
+        "Applied to (`supremeai`, `supremeai-core`,",
+    )
+    assert parse_ssot(dual)[0] is None, "a repo in both bullets must fail the parse"
     print("  PASS | unparseable/dual-declared SSOT -> fail-closed")
     # 3. License expression validation.
     assert license_tokens("MIT") == ["MIT"]
