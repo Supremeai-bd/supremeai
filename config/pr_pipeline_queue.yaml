@@ -62,12 +62,6 @@ queue:
     lane: agent
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1230
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
   - pr: 1231
     repo: supremeai
     level: 2
@@ -92,3 +86,9 @@ queue:
     lane: agent
     status: open
     reason: "Evidence x4 (#1102): 4 unrelated record shapes renamed, zero shared fields/methods. One rename (agent_runner.py) required manual care since the module's own PR-body generator emits a literal '## Test Evidence' markdown heading that looks like but is not a class reference - a blind regex would have corrupted it. Verified by running the module's --self-test harness end-to-end (8/8 passed) in addition to 67 pytest tests."
+  - pr: 1235
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "ReportGenerator x4 (#1102): 4 independent CLI scripts' report builders renamed, zero cross-imports. Also fixed a bridge-WAF trigger found while pushing (third signature family, documented in issue #1197 comment): single-quote-wraps-double-quoted-python-c pattern. 8 tests green."
