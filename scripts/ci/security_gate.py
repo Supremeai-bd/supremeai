@@ -90,6 +90,57 @@ class _SarifError(ValueError):
     """বাংলা: কেবল স্থির validation reason; report/source text কখনো exception নয়।"""
 
 
+def _sarif_rule(driver: dict, extensions: list, result: dict) -> dict:
+    """বাংলা: SARIF 2.1 structured rule ও legacy reference একই strict resolver-এ।"""
+    reference = result.get("rule", {})
+    if not isinstance(reference, dict):
+        raise _SarifError("invalid rule reference")
+    component = driver
+    if "toolComponent" in reference:
+        ref = reference["toolComponent"]
+        if not isinstance(ref, dict) or not ref:
+            raise _SarifError("invalid tool component reference")
+        if "index" in ref:
+            index = ref["index"]
+            if type(index) is not int or not 0 <= index < len(extensions):
+                raise _SarifError("invalid tool component index")
+            component = extensions[index]
+        else:
+            keys = [key for key in ("name", "guid") if key in ref]
+            matches = [c for c in [driver, *extensions]
+                       if keys and all(c.get(key) == ref[key] for key in keys)]
+            if len(matches) != 1:
+                raise _SarifError("ambiguous or missing tool component")
+            component = matches[0]
+        for key in ("name", "guid"):
+            if key in ref and (not isinstance(ref[key], str) or not ref[key] or component.get(key) != ref[key]):
+                raise _SarifError("tool component identity mismatch")
+    index, rule_id = reference.get("index"), reference.get("id")
+    for value in (index, result.get("ruleIndex")):
+        if value is not None and type(value) is not int:
+            raise _SarifError("invalid rule index")
+    for value in (rule_id, result.get("ruleId")):
+        if value is not None and (not isinstance(value, str) or not value):
+            raise _SarifError("invalid rule identity")
+    for key, current in (("ruleIndex", index), ("ruleId", rule_id)):
+        if key in result and current is not None and result[key] != current:
+            raise _SarifError("conflicting rule reference")
+    index = result.get("ruleIndex", index)
+    rule_id = result.get("ruleId", rule_id)
+    rules = component.get("rules", [])
+    if index is not None:
+        if type(index) is not int or not 0 <= index < len(rules):
+            raise _SarifError("invalid rule index")
+        rule = rules[index]
+        if rule_id is not None and rule["id"] != rule_id:
+            raise _SarifError("rule identity mismatch")
+        return rule
+    rule = next((r for r in rules if rule_id and r["id"] == rule_id), None)
+    if rule is None:
+        raise _SarifError("missing rule metadata")
+    return rule
+
+
 def _evaluate_sarif(path: Path) -> tuple[int, dict[str, Any]]:
     """বাংলা: CodeQL HIGH/CRITICAL (score >=7) ও error-level finding block করে।
 
@@ -111,27 +162,20 @@ def _evaluate_sarif(path: Path) -> tuple[int, dict[str, Any]]:
                 raise _SarifError("incomplete SARIF scan")
             for run in runs:
                 driver = run["tool"]["driver"]
-                rules, results = driver.get("rules", []), run["results"]
-                if driver.get("name") != "CodeQL" or not isinstance(rules, list) or not isinstance(results, list):
+                extensions, results = run["tool"].get("extensions", []), run["results"]
+                if driver.get("name") != "CodeQL" or not isinstance(extensions, list) or not isinstance(results, list):
                     raise _SarifError("invalid CodeQL scan")
-                ids = [rule.get("id") for rule in rules]
-                if any(not isinstance(rid, str) or not rid for rid in ids) or len(ids) != len(set(ids)):
-                    raise _SarifError("invalid rule metadata")
+                for component in [driver, *extensions]:
+                    rules = component.get("rules", [])
+                    if not isinstance(rules, list):
+                        raise _SarifError("invalid rule metadata")
+                    ids = [rule.get("id") for rule in rules]
+                    if any(not isinstance(rid, str) or not rid for rid in ids) or len(ids) != len(set(ids)):
+                        raise _SarifError("invalid rule metadata")
                 if any(inv.get("executionSuccessful") is False for inv in run.get("invocations", [])):
                     raise _SarifError("CodeQL execution unsuccessful")
                 for result in results:
-                    index = result.get("ruleIndex")
-                    rule_id = result.get("ruleId")
-                    if index is not None:
-                        if type(index) is not int or not 0 <= index < len(rules):
-                            raise _SarifError("invalid rule index")
-                        rule = rules[index]
-                        if rule_id is not None and rule.get("id") != rule_id:
-                            raise _SarifError("rule identity mismatch")
-                    else:
-                        rule = next((r for r in rules if rule_id and r.get("id") == rule_id), None)
-                        if rule is None:
-                            raise _SarifError("missing rule metadata")
+                    rule = _sarif_rule(driver, extensions, result)
                     props = rule.get("properties", {})
                     raw_score = props.get("security-severity")
                     if isinstance(raw_score, bool):
