@@ -170,6 +170,41 @@ async function main(): Promise<void> {
 
   check("redactSecretsInText exported and safe on empty", redactSecretsInText("") === "");
 
+  // ── 4. ownerId caching (#1207: eliminate the extra GET /v1/services/:id
+  //      round-trip that resolveOwnerId previously made on every listLogs call) ──
+  console.log("\n=== 4. listLogs ownerId caching (#1207) ===");
+  {
+    const savedKey = process.env.RENDER_API_KEY;
+    process.env.RENDER_API_KEY = "test-render-key";
+    const originalFetch = globalThis.fetch;
+    const requestedPaths: string[] = [];
+    (globalThis as unknown as { fetch: typeof fetch }).fetch = (async (input: unknown) => {
+      const url = String(input);
+      requestedPaths.push(url);
+      if (url.includes("/services/")) {
+        return new Response(JSON.stringify({ ownerId: "usr-cached-owner" }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify([]), { status: 200, headers: { "content-type": "application/json" } });
+    }) as typeof fetch;
+    try {
+      const { listLogs } = await import("./src/adapters/render/index.js");
+      await listLogs("render-primary", "srv-cache-test-1", { limit: 1 });
+      await listLogs("render-primary", "srv-cache-test-1", { limit: 1 });
+      const ownerLookups = requestedPaths.filter((p) => p.includes("/services/srv-cache-test-1")).length;
+      check("second listLogs call for the same serviceId does not re-resolve ownerId", ownerLookups === 1, ownerLookups);
+      await listLogs("render-primary", "srv-cache-test-2", { limit: 1 });
+      const distinctServiceLookups = requestedPaths.filter((p) => p.includes("/services/srv-cache-test-2")).length;
+      check("a different serviceId still resolves its own ownerId", distinctServiceLookups === 1, distinctServiceLookups);
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (savedKey === undefined) delete process.env.RENDER_API_KEY;
+      else process.env.RENDER_API_KEY = savedKey;
+    }
+  }
+
   // ── Summary ──────────────────────────────────────────────────────────────
   console.log(`\n=== Summary: ${passed} passed, ${failed} failed ===`);
   if (failed > 0) {
