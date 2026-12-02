@@ -20,8 +20,16 @@ export async function probeSupabaseRest(url: string, key: string) {
       timeoutMs: 6000,
     });
     const rawBody = typeof res.data === "string" ? res.data : JSON.stringify(res.data ?? {});
+    // বাংলা মন্তব্য (#1166): root endpoint দুই আলাদা কারণে প্রত্যাখ্যাত হতে পারে,
+    // কোনোটাই আসল credential-সমস্যা নয় — PGRST126 (৪০৪) অথবা root endpoint
+    // শুধু secret/service_role কী-তে সীমাবদ্ধ হলে "Secret API key required"
+    // (৪০১) — anon/publishable কী বৈধ থাকা সত্ত্বেও এখানে প্রত্যাখ্যাত হয়
+    // (লাইভ-যাচাই: একই কী দিয়ে বাস্তব টেবিল HTTP 200 দেয়)। দ্বিতীয় কারণটি
+    // আগে শনাক্ত না হওয়ায় এই প্রোব সবসময় "unauthenticated" রিপোর্ট করত —
+    // একটি মিথ্যা P0 অ্যালার্ম।
     const isMetadataDisabled =
-      res.status === 404 && /PGRST126|root endpoint metadata is disabled/i.test(rawBody);
+      (res.status === 404 && /PGRST126|root endpoint metadata is disabled/i.test(rawBody)) ||
+      (res.status === 401 && /secret api key required|only secret api keys/i.test(rawBody));
 
     // বাংলা মন্তব্য (#1032): প্রোডাকশনে PostgREST রুট মেটাডেটা বন্ধ (`PGRST126`) থাকলে
     // `_health_check` টেবিল প্রোব করে প্রকৃত REST স্বাস্থ্য যাচাই করা হয়; কিন্তু সাধারণ `404 {}`
@@ -46,7 +54,7 @@ export async function probeSupabaseRest(url: string, key: string) {
         coldStartDetected: isCold,
         rootMetadataDisabled: true,
         note: hcStatus === "healthy"
-          ? "REST _health_check probe succeeded (root OpenAPI metadata disabled via PGRST126)"
+          ? "REST _health_check probe succeeded (root endpoint access restricted, not a credential failure)"
           : `REST _health_check fallback returned HTTP ${hcRes.status}; endpoint health is not verified`,
       };
     }
@@ -274,3 +282,4 @@ export async function registerDeepHealthTools(server: McpServer): Promise<void> 
     }
   );
 }
+
