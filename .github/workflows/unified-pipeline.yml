@@ -1880,17 +1880,22 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
-          # বাংলা: Rank 1 ও Rank 2 (সর্বোচ্চ প্রায়োরিটির ২টি open supremeai PR) আপডেট হবে, যাতে Rank 2-এ কোনো সমস্যা থাকলে আগেই ধরা পড়ে।
-          top2_prs=$(python3 -c '
+          # বাংলা: Rank 1 (--next-pr) ও Rank 2 (সর্বোচ্চ প্রায়োরিটির ২টি open supremeai PR) আপডেট হবে, যাতে Rank 2-এ কোনো সমস্যা থাকলে আগেই ধরা পড়ে।
+          next=$(python3 scripts/ci/sync_pr_queue_labels.py --live-queue --next-pr)
+          if [ -n "$next" ]; then
+            gh pr update-branch "${next#*#}" --repo "Supremeai-bd/${next%#*}" || true
+          fi
+          rank2_pr=$(python3 -c '
           import yaml
           from pathlib import Path
           data = yaml.safe_load(Path("config/pr_pipeline_queue.yaml").read_text(encoding="utf-8")) or {}
-          for e in [x for x in (data.get("queue") or []) if x.get("repo") == "supremeai" and x.get("status") == "open"][:2]:
-              print(e["pr"])
+          prs = [str(x["pr"]) for x in (data.get("queue") or []) if x.get("repo") == "supremeai" and x.get("status") == "open"]
+          if len(prs) > 1:
+              print(prs[1])
           ' 2>/dev/null || true)
-          for pr_num in $top2_prs; do
-            gh pr update-branch "$pr_num" --repo "$GITHUB_REPOSITORY" || true
-          done
+          if [ -n "$rank2_pr" ]; then
+            gh pr update-branch "$rank2_pr" --repo "$GITHUB_REPOSITORY" || true
+          fi
 
   sync-collective-ai-knowledge:
     name: "🧠 Collective AI Knowledge Exchange (PR & Cross-AI Sync)"
