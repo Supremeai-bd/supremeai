@@ -110,3 +110,9 @@ queue:
     lane: agent
     status: open
     reason: "Widest duplicate-class cluster (#1102): eight modules declared AnomalyDetector for eight different detectors (bug prediction, adversarial input, performance metrics, data trends, guardian, sentinel, cloud quota, behavioural security). Nothing shared but the name. Each renamed for what it detects; insight_mage re-export updated; three test modules alias the rename so their assertions are unchanged. Duplicate class names 223 to 222. 13 tests including a ratchet that fails if AnomalyDetector is declared again."
+  - pr: 1161
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "Six modules declared CircuitBreaker; a breaker that trips at a different threshold in each module is six independent guesses about when to stop sending traffic. The canonical core/resilience/circuit_breaker.py is now the only declaration. Five variants renamed for their domains; the gateway chaos worker copy was a stale duplicate of core/workers, which had already moved onto the canonical breaker. Two real bugs were caught by the tests during the change: a rename colliding with an existing RedisCircuitBreaker, and a sed that rewrote an imported symbol name. Duplicate class names 222 to 221. 13 tests."
