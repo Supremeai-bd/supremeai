@@ -20,15 +20,8 @@ from pydantic import BaseModel, Field
 from adaptive_engine._store import get_conn, jdump, jload
 
 
-class DeploymentStatus(enum.StrEnum):
-    PENDING = "PENDING"
-    IN_PROGRESS = "IN_PROGRESS"
-    SUCCEEDED = "SUCCEEDED"
-    FAILED = "FAILED"
-    ROLLED_BACK = "ROLLED_BACK"
-    SUPERSEDED = "SUPERSEDED"
-
-
+# Uppercase was cosmetic; no .value reads, so this is behaviour-preserving.
+from core.contracts.canonical import DeploymentStatus  # noqa: F401
 class DeploymentStateError(RuntimeError):
     """Raised when an illegal deployment transition occurs."""
 

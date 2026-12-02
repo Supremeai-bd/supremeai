@@ -9,10 +9,14 @@ from sqlalchemy.orm import Mapped, mapped_column
 from models.base import Base
 
 
-class PolicyScope(enum.StrEnum):
+class PolicyApplicability(enum.StrEnum):
     global_scope = "global"
     per_platform = "per_platform"
     per_action = "per_action"
+
+
+# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+PolicyScope = PolicyApplicability
 
 
 class ExecutionPolicy(Base):

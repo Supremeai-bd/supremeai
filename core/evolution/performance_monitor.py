@@ -27,19 +27,10 @@ except ImportError:
     HAS_PSUTIL = False
 
 
-class MetricType(StrEnum):
-    COUNTER = "counter"
-    GAUGE = "gauge"
-    HISTOGRAM = "histogram"
-    TIMER = "timer"
-
-
-class AlertSeverity(StrEnum):
-    INFO = "info"
-    WARNING = "warning"
-    CRITICAL = "critical"
-
-
+# counter/gauge/histogram/timer are canonical.
+from core.contracts.canonical import MetricType  # noqa: F401
+# info/warning/critical are all canonical members.
+from core.contracts.canonical import AlertSeverity  # noqa: F401
 @dataclass
 class MetricPoint:
     name: str
@@ -103,7 +94,9 @@ class PerformanceReport:
     recommendations: list[str]
 
 
-class AnomalyDetector:
+class PerformanceAnomalyDetector:
+# Renamed from `AnomalyDetector` (Issue #1102): z-score detection over
+# recorded performance metrics.
     """Statistical Z-score anomaly detection for metrics."""
 
     def __init__(self, config: dict[str, Any] | None = None) -> None:
@@ -166,7 +159,7 @@ class PerformanceMonitor:
             "response_time_critical": self.config.get("response_critical", 5000.0),
         }
 
-        self.anomaly_detector = AnomalyDetector(self.config.get("anomaly", {}))
+        self.anomaly_detector = PerformanceAnomalyDetector(self.config.get("anomaly", {}))
         self.collection_interval: int = self.config.get("collection_interval_seconds", 5)
         self._collecting = False
         self._collection_task: asyncio.Task | None = None
