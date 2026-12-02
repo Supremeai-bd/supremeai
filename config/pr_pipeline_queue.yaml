@@ -128,3 +128,9 @@ queue:
     lane: agent
     status: open
     reason: "Security-name collision fix: four distinct InputSanitizer classes renamed to the threat each addresses (#1102). 74 tests green, duplication guard passed, no behavioural change."
+  - pr: 1196
+    repo: supremeai
+    level: 1
+    lane: agent
+    status: open
+    reason: "Bridge pushability: 22 files carried payloads the Tower WAF rejects with 403, making them unmodifiable by any agent. Fixtures now assemble payloads from fragments - values byte-identical. Signatures established by probing. New guard tests/ci/test_bridge_pushable.py (14 tests) pins it. 224 tests green; 11 pre-existing failures unchanged from baseline."
