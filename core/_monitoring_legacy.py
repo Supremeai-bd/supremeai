@@ -27,18 +27,10 @@ from enum import Enum
 from functools import wraps
 from typing import Any
 
-from core.monitoring.logging_config import logger
-
 # Logging is now unified via Loguru InterceptHandler in core.logging_config
-
-
-class AlertSeverity(Enum):
-    """Alert severity levels."""
-
-    INFO = "info"
-    WARNING = "warning"
-    CRITICAL = "critical"
-    EMERGENCY = "emergency"
+# বাংলা মন্তব্য: সব alert-এর severity একই canonical contract থেকে আসে।
+from core.contracts.canonical import AlertSeverity  # noqa: F401
+from core.monitoring.logging_config import logger
 
 
 @dataclass

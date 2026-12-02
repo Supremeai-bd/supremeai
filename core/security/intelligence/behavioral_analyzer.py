@@ -113,7 +113,9 @@ class BehaviorTracker:
         return list(recent_ips)
 
 
-class AnomalyDetector:
+class BehavioralAnomalyDetector:
+# Renamed from `AnomalyDetector` (Issue #1102): behavioural security signals
+# (IP churn, unusual time, rapid actions).
     """Detects anomalies in user behavior patterns."""
 
     def __init__(self, tracker: BehaviorTracker):
@@ -261,7 +263,7 @@ class BehavioralAnalyzer:
     def __init__(self):
         """Initialize behavioral analyzer."""
         self.tracker = BehaviorTracker()
-        self.detector = AnomalyDetector(self.tracker)
+        self.detector = BehavioralAnomalyDetector(self.tracker)
         self.alert_handlers: list[callable] = []
 
     def record_event(

@@ -85,7 +85,9 @@ class AnomalyReport:
     suggestion: str
 
 
-class AnomalyDetector:
+class QuotaAnomalyDetector:
+# Renamed from `AnomalyDetector` (Issue #1102): detects quota and usage
+# anomalies across cloud accounts.
     """Statistical anomaly detection using Z-score and IQR."""
 
     def __init__(self, window_size: int = 30):
@@ -459,7 +461,7 @@ class GCPMonitor:
 
 class MultiCloudQuotaMonitor:
     def __init__(self):
-        self.detector = AnomalyDetector(window_size=30)
+        self.detector = QuotaAnomalyDetector(window_size=30)
         self.alerter = AlertManager(DISCORD_WEBHOOK)
         self.firebase = FirebaseMonitor(project_id=GCP_PROJECT_ID)
         self.vercel = VercelMonitor(token=VERCEL_TOKEN)

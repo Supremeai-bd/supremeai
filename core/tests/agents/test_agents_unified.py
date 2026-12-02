@@ -7,7 +7,7 @@
 from unittest.mock import MagicMock
 
 import core.agents as agents  # noqa: E402
-from core.agents.performance_guardian import AnomalyDetector  # noqa: E402
+from core.agents.performance_guardian import GuardianAnomalyDetector as AnomalyDetector  # noqa: E402
 from core.agents.vulnerability_prophet import (  # noqa: E402
     VulnerabilityPatternMatcher,
 )
