@@ -17,8 +17,8 @@ ENV PORT=8080
 USER supremeai
 EXPOSE 8080
 
-# Audit 2026-11-19 (#6): Give Render an in-image liveness verdict.
+# Audit 2026-11-19 (#6) + #1070: Give Render an in-image liveness verdict honoring dynamic ${PORT:-8080}.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=4)" || exit 1
+  CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"8080\")}/health', timeout=4)" || exit 1
 
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT:-8080}"]

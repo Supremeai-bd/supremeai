@@ -647,6 +647,9 @@ def create_app(
             "X-Correlation-ID",
         ],
     )
+    # বাংলা মন্তব্য: #1036 ফিক্স — অনুমোদিত অরিজিন ছাড়া credentials হেডার অপসারণ
+    from gateway.service.cors_guard import GatewayStrictCorsMiddleware
+    app.add_middleware(GatewayStrictCorsMiddleware)
 
     @app.middleware("http")
     async def supreme_build_metadata(request: Request, call_next):

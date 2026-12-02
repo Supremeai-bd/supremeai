@@ -158,6 +158,10 @@ app.add_middleware(
         "X-Correlation-ID",
     ],
 )
+# বাংলা মন্তব্য: #1036 ফিক্স — কেবল allowlist-ম্যাচড অরিজিনেই credentials হেডার থাকবে
+from core.api.cors_guard import CoreStrictCorsMiddleware
+
+app.add_middleware(CoreStrictCorsMiddleware)
 
 app.add_middleware(GlobalRateLimiterMiddleware, limit=100, window=60)
 app.add_middleware(CSRFMiddleware)

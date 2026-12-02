@@ -58,16 +58,18 @@ export async function registerSupabaseTools(server: McpServer): Promise<void> {
     "supabase.health",
     "Ping the Supabase REST API to check connectivity and latency.",
     {
-      accountId: z.string().describe("The account ID (e.g. supabase-primary)"),
+      accountId: z.string().optional().describe("The account ID (defaults to 'supabase-primary'; or pass account_id)"),
+      account_id: z.string().optional().describe("Snake_case alias for accountId"),
     },
     { readOnlyHint: true, idempotentHint: true },
-    async ({ accountId }) => {
+    async ({ accountId, account_id }) => {
       const denial = assertSupabaseToolAccess("supabase.health", "agent");
       if (denial) {
         return { isError: true, content: [{ type: "text", text: denial }] };
       }
+      const resolvedAccount = (accountId || account_id || "supabase-primary").trim();
       try {
-        const health = await getHealth(accountId);
+        const health = await getHealth(resolvedAccount);
         return {
           content: [{ type: "text", text: JSON.stringify(health, null, 2) }],
         };
