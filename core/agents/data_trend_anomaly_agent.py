@@ -9,7 +9,7 @@ caching, and free-tier LLM routing.
 Key Components:
 - `InsightMage`: Core analytics engine with trend/anomaly/report generation.
 - `TrendDetector`: Statistical trend analysis using pure Python (no pandas).
-- `AnomalyDetector`: Z-score / IQR based outlier detection.
+- `DataTrendAnomalyDetector`: Z-score / IQR based outlier detection.
 - `ReportFormatter`: Natural language report generation via LLM.
 
 Dependencies:
@@ -167,7 +167,9 @@ class TrendDetector:
         )
 
 
-class AnomalyDetector:
+class DataTrendAnomalyDetector:
+# Renamed from `AnomalyDetector` (Issue #1102): detects trend breaks in
+# business data.
     """
     Z-score and IQR-based anomaly detection — zero external dependencies.
     """
@@ -345,7 +347,7 @@ class DataTrendAnomalyAgent:
         self.cache = get_cache()
         self.cache_ttl = cache_ttl
         self.trend_detector = TrendDetector()
-        self.anomaly_detector = AnomalyDetector()
+        self.anomaly_detector = DataTrendAnomalyDetector()
         self.report_formatter = ReportFormatter()
 
     def _cache_key(self, tenant_id: str, collection: str, query_hash: str) -> str:

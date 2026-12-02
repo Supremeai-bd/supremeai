@@ -46,7 +46,7 @@ class ProposalPriority(enum.StrEnum):
     CRITICAL = "CRITICAL"
 
 
-class ProposalState(enum.StrEnum):
+class ApprovalProposalState(enum.StrEnum):
     PENDING = "PENDING"
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
@@ -54,6 +54,10 @@ class ProposalState(enum.StrEnum):
     EXECUTED = "EXECUTED"
     SUPERSEDED = "SUPERSEDED"
     EXPIRED = "EXPIRED"
+
+
+# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+ProposalState = ApprovalProposalState
 
 
 class ProposalStateError(RuntimeError):
@@ -457,6 +461,7 @@ def get_approval_workflow() -> ApprovalWorkflow:
 __all__ = [
     "ProposalKind",
     "ProposalPriority",
+    "ApprovalProposalState",
     "ProposalState",
     "ApprovalProposal",
     "ApprovalDecision",

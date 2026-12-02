@@ -33,7 +33,7 @@ from core.monitoring.logging_config import logger
 from core.self_evolution.agent_breeder import AgentBreeder, BreederConfig
 from core.self_evolution.performance_oracle import OracleConfig, PerformanceOracle
 from database.session import get_db_session
-from models.meta_ai import AgentGenome, BreedingPool, MetricType
+from models.meta_ai import AgentGenome, BreedingPool, MetricName
 
 router = APIRouter(prefix="/meta-ai", tags=["layer-6-agent-breeding"])
 
@@ -88,7 +88,7 @@ class BreedResponse(BaseModel):
 
 class MetricRecordRequest(BaseModel):
     agent_name: str
-    metric_type: MetricType
+    metric_type: MetricName
     value: float
     unit: str = "ms"
     context: dict[str, Any] = Field(default_factory=dict)

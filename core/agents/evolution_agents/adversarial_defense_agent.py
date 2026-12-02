@@ -19,15 +19,8 @@ from core.cache import get_cache
 DEFENSE_CACHE_TTL = 600
 
 
-class AttackType(StrEnum):
-    PROMPT_INJECTION = "prompt_injection"
-    JAILBREAK = "jailbreak"
-    DATA_POISONING = "data_poisoning"
-    ADVERSARIAL_EXAMPLE = "adversarial_example"
-    MODEL_EXTRACTION = "model_extraction"
-    EVASION = "evasion"
-
-
+# Union of both attack vocabularies.
+from core.contracts.canonical import AttackType  # noqa: F401
 @dataclass(frozen=True)
 class ThreatAssessment:
     """Immutable threat assessment."""
