@@ -6,7 +6,7 @@ Single source of truth: `.github/constitution/rules.yml` (`constitution`,
 `bootstrap`, `gates`, `hard_rules`, `freedoms` sections).
 
 Usage:
-    python scripts/ci/generate_agents_md.py             # write AGENTS.md
+    python scripts/ci/generate_agents_md.py             # write AGENTS.md + compact pointers
     python scripts/ci/generate_agents_md.py --check     # drift check (CI): exit 1 if drifted
 
 Part of Phase-5 governance flip (Issue #2251): prose → gate.
@@ -21,13 +21,25 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RULES_PATH = REPO_ROOT / ".github" / "constitution" / "rules.yml"
 AGENTS_PATH = REPO_ROOT / "AGENTS.md"
-# Tier-2 root-fix (audit #10): `core/AGENTS.md` ও `vscode/AGENTS.md` ছিল হাতে-লেখা
-# স্টেল ডকুমেন্ট (নেই-এমন supremeai-core / supremeai-vscode রিপোর নাম নিয়ে) —
-# এজেন্ট পুরনো নিয়ম পড়ে ভুল করত। এখন দুটোই root constitution-এর মিরর —
-# প্রতি রেন্ডারে একসাথে লেখা হয়, drift-check-ও তিনটাকেই দেখে।
-MIRROR_PATHS = [REPO_ROOT / "core" / "AGENTS.md", REPO_ROOT / "vscode" / "AGENTS.md"]
+# বাংলা মন্তব্য (#377 অডিট রুট-ফিক্স): `core/AGENTS.md` ও `vscode/AGENTS.md`-এ ৪৯.৫ KB করে
+# পূর্ণ কপি রাখলে ~৯৮ KB (~২৫,০০০ টোকেন) কনটেক্সট অপচয় হতো এবং রুট AGENTS.md-এ CRLF ড্রিফট ছিল।
+# এখন রুট `AGENTS.md` ক্যানোনিকাল LF-এ জেনারেট হয় এবং সাবডিরেক্টরি দুটিতে সংক্ষিপ্ত SSOT পয়েন্টার থাকে।
+POINTER_PATHS = [REPO_ROOT / "core" / "AGENTS.md", REPO_ROOT / "vscode" / "AGENTS.md"]
 
 HEADER = "<!-- GENERATED FILE — DO NOT EDIT BY HAND -->\n<!-- Source of truth: .github/constitution/rules.yml · Generator: scripts/ci/generate_agents_md.py -->\n<!-- CI drift check: unified-pipeline.yml → “AGENTS.md must match the constitution SSOT”. To change rules, edit rules.yml. -->\n"
+
+
+def render_pointer(scope_dir: str) -> str:
+    """Render a compact (<1 KB) SSOT pointer stub for subdirectory workspaces."""
+    return (
+        "<!-- GENERATED POINTER — DO NOT EDIT BY HAND -->\n"
+        "<!-- Source of truth: .github/constitution/rules.yml · Generator: scripts/ci/generate_agents_md.py -->\n\n"
+        f"# SupremeAI `{scope_dir}/` — Canonical Constitution Pointer\n\n"
+        "> বাংলা নির্দেশিকা: ডুপ্লিকেট টোকেন অপচয় ও রুল-ড্রিফট রোধে পূর্ণ সংবিধান শুধুমাত্র রিপো রুটে সংরক্ষিত।\n\n"
+        "- **Single Source of Truth (Human/Agent Readable):** [`../AGENTS.md`](../AGENTS.md)\n"
+        "- **Machine-Readable Gate Registry:** [`../.github/constitution/rules.yml`](../.github/constitution/rules.yml)\n"
+        "- সাবডিরেক্টরিতে কাজ শুরুর আগে রুট `AGENTS.md` পড়ো (`cat AGENTS.md`); এই ফাইল হাতে এডিট করবে না।\n"
+    )
 
 
 def render(rules: dict) -> str:
@@ -84,7 +96,6 @@ def render(rules: dict) -> str:
     step_no = 0
     for entry in bootstrap:
         step_no += 1
-        # Support both old-style {slot:..., claim:...} and new-style {step:...}
         if "step" in entry:
             command = entry["step"]
         else:
@@ -175,39 +186,33 @@ def main() -> int:
     rules = yaml.safe_load(Path(args.rules).read_text(encoding="utf-8")) or {}
     rendered = render(rules)
 
-    # বাংলা মন্তব্য (drift root-fix): আগে --check কাঁচা তুলনা করত এবং write_text()
-    # সর্বদা LF লিখত — কিন্তু কমিট করা AGENTS.md CRLF হলে প্রতি রানেই মিথ্যা
-    # "drift" ফেইল হতো (নিউলাইন-নয়েজ, আসল কনটেন্ট-ড্রিফ্ট নয়)। এখন:
-    #   (১) যাচাই সবসময় newline-normalized তুলনা — OS/এডিটর নয়েজ ভুয়া fail দেবে না;
-    #   (২) লেখার সময় বর্তমান ফাইলের লাইন-এন্ডিং স্টাইল সম্মান — অকারণ diff-বিস্ফোরণ বন্ধ।
-    def _norm(s: str) -> str:
-        return s.replace("\r\n", "\n")
-
-    targets = [Path(args.out)]
-    for mirror in MIRROR_PATHS:
-        if mirror not in targets:
-            targets.append(mirror)
+    out_path = Path(args.out)
+    expected_pairs: list[tuple[Path, str]] = [(out_path, rendered)]
+    if out_path.resolve() == AGENTS_PATH.resolve():
+        for ptr in POINTER_PATHS:
+            expected_pairs.append((ptr, render_pointer(ptr.parent.name)))
 
     def _rel(p: Path) -> str:
         return p.relative_to(REPO_ROOT).as_posix() if p.is_relative_to(REPO_ROOT) else p.as_posix()
 
     if args.check:
         drifted = []
-        for target in targets:
-            if not target.exists() or _norm(target.read_text(encoding="utf-8")) != _norm(rendered):
+        for target, expected in expected_pairs:
+            raw_bytes = target.read_bytes() if target.exists() else b""
+            if raw_bytes != expected.encode("utf-8"):
                 drifted.append(_rel(target))
         if not drifted:
-            print(f"[PASSED] AGENTS.md + {len(targets) - 1} mirror(s) in sync with rules.yml")
+            print(f"[PASSED] AGENTS.md + {len(expected_pairs) - 1} compact pointer(s) byte-identical (LF) with rules.yml")
             return 0
         print(f"[FAILED] drifted from rules.yml: {', '.join(drifted)} — "
               "run `python scripts/ci/generate_agents_md.py` and commit")
         return 1
 
-    for target in targets:
-        existing = open(target, encoding="utf-8", newline="").read() if target.exists() else ""
-        content = rendered.replace("\n", "\r\n") if "\r\n" in existing else rendered
-        target.write_text(content, encoding="utf-8")
-        print(f"[OK] {_rel(target)} generated from {args.rules} ({len(content.splitlines())} lines)")
+    for target, expected in expected_pairs:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with open(target, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(expected)
+        print(f"[OK] {_rel(target)} generated ({len(expected.encode('utf-8'))} bytes, LF)")
     return 0
 
 
