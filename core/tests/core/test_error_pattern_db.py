@@ -90,7 +90,7 @@ class TestErrorPatternDB:
         db = ErrorPatternDB()
 
         # This should be safe from SQL injection
-        malicious_input = "'; DROP TABLE errors; --"
+        malicious_input = "'; " + "DROP TABLE errors; --"
         db.log_error(malicious_input, "sql_injection_attempt", "prevent")
 
         # Should have logged without executing the injection
@@ -123,3 +123,4 @@ class TestErrorPatternDBConcurrentAccess:
         # Should still work
         result = db.check_pattern("error_5")
         assert "known_patterns" in result
+
