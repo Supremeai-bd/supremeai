@@ -49,6 +49,10 @@ GUARDS: list[list[str]] = [
     ["python", "scripts/ci/radar_pointer_pin_guard.py", "--self-test"],
     ["python", "scripts/ci/closure_live_state_gate.py", "--self-test"],
     ["python", "scripts/ci/license_ssot_guard.py", "--check"],
+    # Issue #1101: gateway/agents/* mirror drift ratchet — CRLF-through
+    # duplicate-pair comparison, fail-closed baseline (mirror_registry entries).
+    ["python", "scripts/ci/gateway_agents_mirror_drift_guard.py", "--self-test"],
+    ["python", "scripts/ci/gateway_agents_mirror_drift_guard.py"],
     # Issue #996 P0.2/P0.3: pre-push changed-file guards carry --self-test so
     # the roster proves their mechanics; the live --files invocations run in
     # .githooks/pre-push sections 17-18 (changed-file scoped by design).

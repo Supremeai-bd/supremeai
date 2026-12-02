@@ -4,3 +4,9 @@ docs/**/*.jpg filter=lfs diff=lfs merge=lfs -text
 *.jpg filter=lfs diff=lfs merge=lfs -text
 *.jpeg filter=lfs diff=lfs merge=lfs -text
 *.gif filter=lfs diff=lfs merge=lfs -text
+
+# Issue #1101: line-ending policy — CRLF blobs blinded the byte-level duplicate
+# detector (jscpd) and made cross-copy diffs unreadable (225-CRLF vs 0-CRLF pair
+# reported as 100% changed at 0.98 real similarity).
+* text=auto eol=lf
+*.py text eol=lf
