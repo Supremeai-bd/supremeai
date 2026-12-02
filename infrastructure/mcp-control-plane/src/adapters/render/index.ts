@@ -97,7 +97,16 @@ function getApiKey(accountId: string): string {
   return resolveRenderApiKey(accountId);
 }
 
+// বাংলা মন্তব্য (#1207): serviceId -> ownerId ম্যাপিং Render-এ অপরিবর্তনীয় (স্থায়ী)।
+// আগে listLogs()-এর প্রতিটি কলে এই GET /v1/services/:id রাউন্ড-ট্রিপ আবার চলত — একটি
+// অতিরিক্ত নেটওয়ার্ক হপ যা প্রতিটি log-fetch ধীর করত (CLI-less এজেন্ট CLI থেকে পিছিয়ে)।
+// প্রসেস-লাইফটাইম ইন-মেমোরি ক্যাশ — একই সার্ভিসের দ্বিতীয় কল আর নেটওয়ার্কে যায় না।
+const ownerIdCache = new Map<string, string>();
+
 async function resolveOwnerId(apiKey: string, serviceId: string): Promise<string> {
+  const cached = ownerIdCache.get(serviceId);
+  if (cached) return cached;
+
   const res = await httpRequest(`${BASE_URL}/services/${encodeURIComponent(serviceId)}`, {
     headers: bearerAuth(apiKey),
   });
@@ -126,6 +135,7 @@ async function resolveOwnerId(apiKey: string, serviceId: string): Promise<string
       `Render service ${serviceId} did not expose ownerId — cannot query logs (owner mapping missing).`
     );
   }
+  ownerIdCache.set(serviceId, owner);
   return owner;
 }
 
