@@ -140,4 +140,3 @@ async def test_change_proposal_rejection_on_regression():
     assert promoted is False
     assert proposal.state == ProposalState.REJECTED
     assert "Fitness regression" in proposal.rejection_reason
-

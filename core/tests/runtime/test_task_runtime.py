@@ -64,4 +64,3 @@ async def test_task_runtime_strict_verification_failure():
     assert result.success is False
     assert task.status == TaskStatus.FAILED
     assert "Verification failed" in (task.error or "")
-
