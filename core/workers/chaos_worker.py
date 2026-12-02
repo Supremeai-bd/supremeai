@@ -50,11 +50,15 @@ class AuditResult:
         }
 
 
-class CircuitBreaker(ResilienceCircuitBreaker):
+class ChaosAuditorBreaker(ResilienceCircuitBreaker):
+    # Renamed from `CircuitBreaker` (Issue #1102): a legitimate SUBCLASS of the
+    # canonical breaker, kept for the chaos worker's older is_available /
+    # record_success / record_failure API. The name is distinct so it is not
+    # mistaken for the canonical breaker itself.
     """Chaos-auditor gate breaker on top of the canonical resilience breaker.
 
     বাংলা: আগে এখানে স্বতন্ত্র breaker ক্লাস ডুপ্লিকেট হতো; এখন ক্যানোনিকাল
-    core.resilience.CircuitBreaker থেকে inherit করে শুধু chaos-worker-এর
+    core.resilience.ChaosAuditorBreaker থেকে inherit করে শুধু chaos-worker-এর
     পুরনো API (is_available/record_success/record_failure) বজায় রাখা হচ্ছে।
     """
 
@@ -82,7 +86,7 @@ def passed_check(failures: list[str]) -> bool:
 
 
 # Domain-scoped alias for canonical disambiguation (#751)
-ChaosCircuitBreaker = CircuitBreaker
+ChaosCircuitBreaker = ChaosAuditorBreaker
 
 
 class NightlyChaosAuditor:
@@ -94,7 +98,7 @@ class NightlyChaosAuditor:
         self.target_url = os.getenv("STAGING_REPLICA_URL", "").rstrip("/")
         if not self.target_url:
             logger.warning("Chaos auditor disabled: STAGING_REPLICA_URL is not configured")
-        self.circuit_breaker = CircuitBreaker(failure_threshold=3, cooldown_seconds=300)
+        self.circuit_breaker = ChaosAuditorBreaker(failure_threshold=3, cooldown_seconds=300)
         self.stats = {"total_audits": 0, "passed": 0, "failed": 0}
         # বাংলা: শেষ audit-এর গঠিত ফলাফল সংরক্ষণ — পর্যবেক্ষণ/রিপোর্টিংয়ের জন্য।
         self._last_result: AuditResult | None = None
