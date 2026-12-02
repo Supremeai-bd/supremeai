@@ -59,6 +59,11 @@ def test_semantic_review_is_early_trusted_and_not_duplicated():
     assert names.index("Guardian eligibility report before expensive verification") < names.index("Load active LLM keys from Infisical")
     assert "ai_semantic_pr_verifier.py --pr" in commands("guardian-preflight")
     assert "ai_semantic_pr_verifier.py --pr" not in commands("runtime-readiness")
+    knowledge = next(s for s in early["steps"] if s.get("name", "").startswith("Verify AI decision records"))
+    assert knowledge["working-directory"] == "_verifier-base"
+    assert knowledge["continue-on-error"] is True
+    assert names.index("Load active LLM keys from Infisical") < names.index(knowledge["name"])
+    assert "verify_decision_records.py --pr" not in commands("runtime-readiness")
     assert "guardian-preflight" in JOBS["cancel-on-tier1-fail"]["needs"]
     assert "gh run cancel" in commands("cancel-on-tier1-fail")
 
