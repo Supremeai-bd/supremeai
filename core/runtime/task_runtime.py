@@ -2,7 +2,7 @@
 """Canonical Task Runtime (The Authoritative Control Plane).
 
 Orchestrates:
-TaskContract -> TaskStateMachine -> Planner -> BudgetGuard -> TaskExecutor -> VerifierEngine -> Memory -> TaskResult
+OrchestrationTaskContract -> TaskStateMachine -> Planner -> BudgetGuard -> TaskExecutor -> VerifierEngine -> Memory -> TaskResult
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 
 from core.integration_layer import SupremeAIIntegrator
 from core.monitoring.logging_config import logger
-from core.task_contract import TaskContract, TaskStatus, VerificationPolicy
+from core.task_contract import OrchestrationTaskContract, TaskStatus, VerificationPolicy
 from core.runtime.budget_guard import BudgetExceededError, BudgetGuard
 from core.runtime.planner import CanonicalPlanner, Plan, get_planner
 from core.runtime.task_context import TaskContext
@@ -54,7 +54,7 @@ class TaskRuntime:
 
     async def execute_task(
         self,
-        task: TaskContract,
+        task: OrchestrationTaskContract,
         context: TaskContext | None = None,
     ) -> TaskResult:
         """Execute task through the canonical 5-stage lifecycle."""
@@ -155,7 +155,7 @@ class TaskRuntime:
 
     def _create_result(
         self,
-        task: TaskContract,
+        task: OrchestrationTaskContract,
         exec_res: dict[str, Any],
         start_time: float,
         ver_report: VerificationSummary | None = None,
@@ -181,7 +181,7 @@ class TaskRuntime:
 
     def _record_experience(
         self,
-        task: TaskContract,
+        task: OrchestrationTaskContract,
         context: TaskContext,
         ver_report: VerificationSummary,
     ) -> None:
@@ -215,3 +215,4 @@ def get_task_runtime(ai_system: SupremeAIIntegrator | None = None) -> TaskRuntim
         _task_runtime_instance.ai_system = ai_system
         _task_runtime_instance.executor.ai_system = ai_system
     return _task_runtime_instance
+
