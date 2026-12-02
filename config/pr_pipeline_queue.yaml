@@ -122,3 +122,9 @@ queue:
     lane: agent
     status: open
     reason: "Four names each declared by several modules as a different record (#1102): RoutingDecision x5, ExecutionResult x5, CheckResult x4, TaskRecord x5. None were the same shape and some were not the same kind of thing. Renamed rather than merged because a union of five record shapes would be a 25-field struct each caller uses six fields of. ExecutionResult in canonical.py and TaskRecord in models/task_record.py keep their names - one was already canonical, the other is the database row. 18 renames, all distinct. Duplicate class names 221 to 217. 27 tests."
+  - pr: 1165
+    repo: supremeai
+    level: 1
+    lane: agent
+    status: open
+    reason: "Security-name collision fix: four distinct InputSanitizer classes renamed to the threat each addresses (#1102). 74 tests green, duplication guard passed, no behavioural change."
