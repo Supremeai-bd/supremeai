@@ -86,9 +86,9 @@ if _scraper is not None and _agent is not None:
     # importer once this directory is on ``sys.path`` — that collision broke
     # ``core/agents/skill_gc.py`` in CI.
     try:
-        from request_models import RecipeRequest, ScrapeRequest
+        from request_models import RecipeRequest, BrowserServiceScrapeRequest
     except ImportError:
-        from browser.request_models import RecipeRequest, ScrapeRequest
+        from browser.request_models import RecipeRequest, BrowserServiceScrapeRequest
 
     def _verify_scraper_secret(request: Request) -> None:
         """Audit P1-13 fix: scraper routes are unauthenticated by design today.
@@ -131,7 +131,7 @@ if _scraper is not None and _agent is not None:
     TIMEOUT_SECONDS = int(os.getenv("SCRAPER_TIMEOUT_SECONDS", "45"))
 
     @app.post("/scrape", tags=["scraper"])
-    async def scrape(request: ScrapeRequest, raw_request: Request):
+    async def scrape(request: BrowserServiceScrapeRequest, raw_request: Request):
         _verify_scraper_secret(raw_request)
         if not request.url:
             raise HTTPException(status_code=400, detail="URL is required")
@@ -172,4 +172,5 @@ if _scraper is not None and _agent is not None:
         return await _agent.execute_recipe(steps=steps, initial_url=request.initial_url)
 
     logger.info("Scraper browser routes registered successfully")
+
 
