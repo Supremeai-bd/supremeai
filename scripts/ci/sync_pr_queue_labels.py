@@ -255,12 +255,50 @@ def main() -> int:
             print(f"{head['repo']}#{head['pr']}")
         return 0
     verdict = 0
+def _pr_files_and_mergeable(repo: str, pr_num: int) -> tuple[set[str] | None, str]:
+    """Fetch changed file paths and mergeable state for a PR via gh CLI."""
+    try:
+        out = subprocess.check_output(
+            ["gh", "pr", "view", str(pr_num), "--repo", f"Supremeai-bd/{repo}", "--json", "files,mergeable"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=15,
+        )
+        data = json.loads(out)
+        files = {f["path"] for f in (data.get("files") or []) if "path" in f}
+        return files, str(data.get("mergeable") or "")
+    except Exception:
+        return None, ""
+
+
+def _disjoint_parallel_allowed(entries: list[dict[str, Any]], repo: str, pr_num: int) -> tuple[bool, str]:
+    """Allow Rank 2+ PRs to merge in parallel if MERGEABLE and disjoint from higher-ranked PRs."""
+    target_files, mergeable = _pr_files_and_mergeable(repo, pr_num)
+    if target_files is None or mergeable != "MERGEABLE":
+        return False, ""
+    for entry in entries:
+        if entry.get("status", "open") != "open":
+            continue
+        if entry["repo"] == repo and entry["pr"] == pr_num:
+            return True, f"PR {repo}#{pr_num}: Disjoint-file parallel merge — অনুমোদিত"
+        if entry["repo"] != repo:
+            continue
+        higher_files, _ = _pr_files_and_mergeable(entry["repo"], entry["pr"])
+        if higher_files is None or (target_files & higher_files):
+            return False, ""
+    return False, ""
     if args.check_pr is not None:
         repo = args.repo.removeprefix("Supremeai-bd/")
         allowed = bool(head and (head["repo"], head["pr"]) == (repo, args.check_pr)
                        and head.get("status", "open") == "open")
-        message = f"PR {repo}#{args.check_pr}: " + ("Rank 1 — অনুমোদিত" if allowed else
-            f"queue hold — Rank 1 = {head['repo']}#{head['pr']} ({head.get('status', 'open')})" if head else "queue শূন্য")
+        message = ""
+        if allowed:
+            message = f"PR {repo}#{args.check_pr}: Rank 1 — অনুমোদিত"
+        else:
+            allowed, message = _disjoint_parallel_allowed(entries, repo, args.check_pr)
+            if not allowed:
+                message = (f"PR {repo}#{args.check_pr}: queue hold — Rank 1 = {head['repo']}#{head['pr']} ({head.get('status', 'open')})"
+                           if head else f"PR {repo}#{args.check_pr}: queue শূন্য")
         print(("::notice::" if allowed else "::error::") + message)
         verdict = 0 if allowed else 1
     if args.no_labels:
