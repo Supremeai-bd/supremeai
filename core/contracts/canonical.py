@@ -20,6 +20,10 @@ class ExecutionStatus(StrEnum):
     SUCCEEDED = "succeeded"
     FAILED = "failed"
     CANCELLED = "cancelled"
+    # বাংলা মন্তব্য: circles-এর fail-closed ও approval ফলাফলও একই union-এ থাকে।
+    APPROVAL_REQUIRED = "approval_required"
+    REJECTED = "rejected"
+    UNAVAILABLE = "unavailable"
 
 
 class ApprovalStatus(StrEnum):
@@ -88,7 +92,7 @@ class Severity(StrEnum):
     HIGH = "high"
 
     @classmethod
-    def order(cls, value: "str | Severity") -> int:
+    def order(cls, value: str | Severity) -> int:
         """Rank a severity, most severe highest. Unknown -> -1 (fail-closed low).
 
         The two source scales are interleaved by what each level MEANT at its
@@ -108,7 +112,7 @@ class Severity(StrEnum):
             return -1
 
     @classmethod
-    def at_least(cls, value: "str | Severity", floor: "str | Severity") -> bool:
+    def at_least(cls, value: str | Severity, floor: str | Severity) -> bool:
         """True when `value` is at least as severe as `floor`. Fail-closed:
         an unrecognised value never clears the floor."""
         v, f = cls.order(value), cls.order(floor)
@@ -147,7 +151,7 @@ class AlertSeverity(StrEnum):
     EMERGENCY = "emergency"
 
     @classmethod
-    def order(cls, value: "str | AlertSeverity") -> int:
+    def order(cls, value: str | AlertSeverity) -> int:
         """Rank an alert severity, most severe highest. Unknown -> -1.
 
         The two sub-scales are interleaved by meaning, exactly as in
@@ -168,7 +172,7 @@ class AlertSeverity(StrEnum):
             return -1
 
     @classmethod
-    def at_least(cls, value: "str | AlertSeverity", floor: "str | AlertSeverity") -> bool:
+    def at_least(cls, value: str | AlertSeverity, floor: str | AlertSeverity) -> bool:
         """True when `value` is at least as severe as `floor`. Fail-closed."""
         v, f = cls.order(value), cls.order(floor)
         return v >= 0 and f >= 0 and v >= f
@@ -202,7 +206,7 @@ class TaskStatus(StrEnum):
     ROLLED_BACK = "rolled_back"
 
     @classmethod
-    def is_terminal(cls, value: "str | TaskStatus") -> bool:
+    def is_terminal(cls, value: str | TaskStatus) -> bool:
         """True for a state the task will not leave on its own.
 
         Fail-closed in the useful direction: an unrecognised status is NOT
@@ -231,6 +235,7 @@ class TaskState(StrEnum):
     QUEUED = "queued"
     READY = "ready"
     WAITING = "waiting"
+    WAITING_FOR_AGENT = "waiting"  # বাংলা মন্তব্য: dashboard-এর আগের spelling।
     ASSIGNED = "assigned"
     RUNNING = "running"
     EXECUTING = "executing"
@@ -266,7 +271,7 @@ class DeploymentStatus(StrEnum):
     SUPERSEDED = "superseded"
 
     @classmethod
-    def is_settled(cls, value: "str | DeploymentStatus") -> bool:
+    def is_settled(cls, value: str | DeploymentStatus) -> bool:
         """True once the deployment has stopped moving. Fail-closed: unknown
         is not settled, so a watcher keeps waiting rather than assuming done."""
         try:
@@ -288,6 +293,7 @@ class AttackType(StrEnum):
     FGSM = "fgsm"
     PGD = "pgd"
     CARLINI_WAGNER = "carlini_wagner"
+    CW = "carlini_wagner"  # বাংলা মন্তব্য: আগের defense API-এর একই member।
     JSMA = "jsma"
     BIM = "bim"
     MIM = "mim"
@@ -340,7 +346,7 @@ class ProviderStatus(StrEnum):
     PENDING_KEY_EXTRACTION = "pending_key_extraction"
 
     @classmethod
-    def is_usable(cls, value: "str | ProviderStatus") -> bool:
+    def is_usable(cls, value: str | ProviderStatus) -> bool:
         """True when the provider can serve right now. Fail-closed: an unknown
         status is NOT usable, so a router does not send traffic to it."""
         try:
@@ -367,6 +373,9 @@ class VulnerabilityType(StrEnum):
     WEAK_CRYPTO = "weak_crypto"
     INSECURE_DEPENDENCY = "insecure_dependency"
     RACE_CONDITION = "race_condition"
+    # বাংলা মন্তব্য: scanner-এর নতুন নিরাপত্তা pattern-গুলোর wire value অক্ষত।
+    SSRF = "ssrf"
+    OPEN_REDIRECT = "open_redirect"
     # finding-source axis
     DEPENDENCY = "dependency"
     CONFIGURATION = "configuration"
