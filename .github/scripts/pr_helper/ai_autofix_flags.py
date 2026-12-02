@@ -56,7 +56,7 @@ FLAG_CONFIDENCE_THRESHOLD = "ai-auto-fix-confidence-threshold"
 
 # Context kind for LD evaluation — service-level context
 LD_CONTEXT_KIND = "service"
-LD_CONTEXT_KEY = "pr-helper-ai-autofix"
+LD_CONTEXT_KEY = "pr-helper-ai-autofix"  # nosemgrep: supremeai-no-hardcoded-credentials -- LaunchDarkly context-key NAME constant, not a secret
 
 
 # --- LD client loader (lazy) -----------------------------------------------
