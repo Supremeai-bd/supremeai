@@ -34,7 +34,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from core.integrations._flags import flag
-from external_agents.contracts.task_contract import AgentProvider, TaskContract
+from external_agents.contracts.task_contract import AgentProvider, ExternalAgentWorkOrder
 from external_agents.control.job_api import ExternalAgentJobAPI, WorkerFn
 
 router = APIRouter(prefix="/api/v1/external-agents", tags=["external-agents"])
@@ -50,7 +50,7 @@ _job_api_worker_id: str | None = None
 
 
 class DelegateRequest(BaseModel):
-    """Request body for POST /jobs — the operator-visible TaskContract fields."""
+    """Request body for POST /jobs — the operator-visible ExternalAgentWorkOrder fields."""
 
     goal: str = Field(min_length=1, description="What the external agent must accomplish")
     issue_number: int | None = Field(
@@ -147,7 +147,7 @@ async def delegate_job(req: DelegateRequest) -> dict[str, Any]:
     _ensure_enabled()
     worker, worker_path = _load_worker_from_env()
     api = _get_job_api(worker=worker, worker_id=worker_path)
-    contract = TaskContract(
+    contract = ExternalAgentWorkOrder(
         goal=req.goal,
         issue_number=req.issue_number,
         constraints=req.constraints,
@@ -181,3 +181,4 @@ async def cancel_job(job_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=f"unknown job '{job_id}'")
     cancelled = await api.cancel_web_agent_job(job_id)
     return {"job_id": job_id, "cancelled": cancelled}
+
