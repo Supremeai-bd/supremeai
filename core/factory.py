@@ -4,7 +4,7 @@
 Connects and orchestrates ALL phases and modules:
 - Centralized Structured Logging & Global Exception Handling
 - SupremeAIIntegrator (Phases 1, 2, 3)
-- Canonical Task Runtime & TaskContract State Machine
+- Canonical Task Runtime & OrchestrationTaskContract State Machine
 - Deterministic Verifier Engine
 - IntelligentRateLimiter (4-Provider Fallback Chain: Gemini -> Groq -> OpenRouter -> Ollama)
 - SelfBenchmarkEngine & AdaptiveOptimizer
@@ -24,7 +24,7 @@ from core.integration_layer import SupremeAIIntegrator
 from core.monitoring.logging_config import logger
 from core.provider_rate_limiter import IntelligentRateLimiter, get_provider_rate_limiter
 from core.self_benchmark import SelfBenchmarkEngine
-from core.task_contract import RiskLevel, TaskBudget, TaskContract, VerificationPolicy
+from core.task_contract import RiskLevel, TaskBudget, OrchestrationTaskContract, VerificationPolicy
 from core.evolution.performance_monitor import PerformanceMonitor
 from core.runtime.task_context import TaskContext
 from core.runtime.task_runtime import TaskRuntime, get_task_runtime
@@ -124,7 +124,7 @@ class SupremeAIFactory:
     async def safe_process(
         self, query: str, context: dict[str, Any] | None = None
     ) -> dict[str, Any]:
-        """Safe processing wrapper routing through Canonical TaskContract and TaskRuntime."""
+        """Safe processing wrapper routing through Canonical OrchestrationTaskContract and TaskRuntime."""
         if not self._integrator:
             await self.create_production_instance()
 
@@ -139,8 +139,8 @@ class SupremeAIFactory:
             else VerificationPolicy.STANDARD
         )
 
-        # Create Canonical TaskContract
-        task = TaskContract(
+        # Create Canonical OrchestrationTaskContract
+        task = OrchestrationTaskContract(
             goal=query,
             context=ctx_dict,
             risk_level=RiskLevel(ctx_dict.get("risk_level", "medium")),
@@ -216,3 +216,4 @@ async def get_ai() -> SupremeAIIntegrator:
     if factory._integrator is None:
         await factory.create_production_instance()
     return factory._integrator
+
