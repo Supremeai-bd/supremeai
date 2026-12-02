@@ -1,27 +1,4 @@
-"""Divergent-enum sweep, final batch — and the ratchet that keeps it at zero.
-
-Issue #1102 opened with EIGHTEEN enum names declared with conflicting value sets
-across the tree. This batch closes the last eight:
-
-  MERGED (one concept, different members)
-    ExecutionStatus    circles/contracts vs canonical — canonical already won
-    AttackType         two defence modules overlapping on one value
-    MetricType         metrics_collector vs performance_monitor (summary vs timer)
-    ProviderStatus     three sets; rate_limited was invisible to the registry
-    VulnerabilityType  scanner classifies by technique, auditor by source
-
-  RENAMED (different concepts wearing one name)
-    meta_ai MetricType          -> MetricName      (metric NAMES, not kinds)
-    execution_policy PolicyScope -> PolicyApplicability (WHEN, not WHAT)
-    approval_workflow ProposalState -> ApprovalProposalState
-    change_proposal ProposalState   -> ChangeProposalState
-    pending_tasks TaskType      -> QueuedTaskType  (queued jobs, not intents)
-    task_dashboard TaskType     -> CiTaskType      (CI lanes)
-
-The last test is the important one: it fails if ANY enum name regains two
-conflicting value sets. That is the ratchet, and it is why this does not need
-repeating.
-"""
+"""বাংলা মন্তব্য: #1102-এর নাম, enum ও lifecycle contract regression tests."""
 
 from __future__ import annotations
 
@@ -35,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from core.contracts.canonical import (  # noqa: E402
+from core.contracts.canonical import (
     AttackType,
     MetricType,
     PolicyScope,
@@ -213,3 +190,55 @@ def test_no_enum_name_anywhere_has_two_conflicting_value_sets():
         "enum name(s) regained conflicting value sets: "
         + ", ".join(sorted(divergent))
     )
+
+
+@pytest.mark.tier1
+def test_scanner_security_members_survive_canonicalization():
+    # বাংলা মন্তব্য: main-এর নতুন নিরাপত্তা pattern SSOT union-এও থাকতে হবে।
+    assert VulnerabilityType.SSRF.value == "ssrf"
+    assert VulnerabilityType.OPEN_REDIRECT.value == "open_redirect"
+
+
+@pytest.mark.tier1
+@pytest.mark.parametrize("rel", [
+    "core/self_evolution/performance_oracle.py",
+    "core/api/routes/evolution.py",
+    "core/api/routes/agent_breeding.py",
+])
+def test_meta_ai_metric_name_consumers_resolve(rel):
+    # বাংলা মন্তব্য: enum rename হলে lazy route import-ও বাদ দেওয়া যাবে না।
+    from core.models import meta_ai
+
+    imports = [node for node in ast.walk(ast.parse(_src(rel)))
+               if isinstance(node, ast.ImportFrom)
+               and node.module in {"models.meta_ai", "core.models.meta_ai"}]
+    names = {alias.name for node in imports for alias in node.names}
+    assert "MetricName" in names
+    assert "MetricType" not in names
+    for name in names:
+        assert hasattr(meta_ai, name), f"{rel} imports missing {name}"
+
+
+@pytest.mark.tier1
+def test_execution_status_preserves_circle_outcomes():
+    # বাংলা মন্তব্য: unavailable/rejected হারালে kernel router boot-ই ভেঙে যায়।
+    from core.contracts.canonical import ExecutionStatus
+
+    expected = {"accepted", "approval_required", "running", "succeeded",
+                "failed", "rejected", "cancelled", "unavailable"}
+    assert expected <= {status.value for status in ExecutionStatus}
+
+
+@pytest.mark.tier1
+@pytest.mark.parametrize("module,old,new", [
+    ("core.contracts.canonical", "AttackType.CW", "AttackType.CARLINI_WAGNER"),
+    ("core.contracts.canonical", "TaskState.WAITING_FOR_AGENT", "TaskState.WAITING"),
+])
+def test_legacy_member_spellings_are_value_preserving_aliases(module, old, new):
+    # বাংলা মন্তব্য: enum union-এ শুধু value নয়, বিদ্যমান member spelling-ও অক্ষত।
+    import importlib
+
+    source = importlib.import_module(module)
+    enum, member = old.split(".")
+    new_enum, new_member = new.split(".")
+    assert getattr(getattr(source, enum), member) is getattr(getattr(source, new_enum), new_member)
