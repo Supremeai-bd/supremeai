@@ -12,17 +12,8 @@ from enum import Enum
 from core.monitoring.logging_config import logger
 
 
-class ProviderStatus(Enum):
-    """Health status of a provider"""
-
-    ACTIVE = "active"  # 🟢 Healthy, fully operational
-    DEGRADED = "degraded"  # 🟡 Working but slow/limited
-    DISABLED_TEMPORARY = "disabled_temporary"  # 🔴 Failed, auto-retry soon
-    DISABLED_PERMANENT = "disabled_permanent"  # ⛔ Invalid key, won't retry
-    NOT_CONFIGURED = "not_configured"  # ⚪ Not set up
-    UNKNOWN = "unknown"  # ❓ Haven't checked yet
-
-
+# Union of all three provider-health sets.
+from core.contracts.canonical import ProviderStatus  # noqa: F401
 @dataclass
 class ProviderConfig:
     """Configuration for an AI provider (loaded from env/config)"""
