@@ -1684,6 +1684,14 @@ jobs:
           print(f"{len(files)} YAML files valid.")
           PY
 
+      # বাংলা মন্তব্য (#1040): .semgrep/supremeai-invariants.yaml-এর রুলগুলো এখন পর্যন্ত
+      # অলংকার ছিল — কোনো গেট চালাত না। এখন প্রতি CI রান-এ চলবে; নতুন ফাইন্ডিং =
+      # ফেইল-ক্লোজড (--error), ভেটেড ব্যবহারে লাইন-লেভেল # nosemgrep: <rule-id>।
+      - name: Semgrep invariants gate (#1040)
+        run: |
+          pip install semgrep --quiet
+          semgrep scan --config .semgrep/supremeai-invariants.yaml --error --quiet
+
       - name: Check workflow job names
         run: python scripts/ci/workflow_job_name_guard.py --check
 
