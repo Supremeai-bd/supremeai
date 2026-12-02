@@ -108,7 +108,7 @@ FAMILY_KEYWORDS: dict[str, tuple[str, ...]] = {
 }
 
 
-class Finding:
+class PlanLintFinding:
     """A single governance finding on one plan document."""
 
     __slots__ = ("code", "message", "path", "severity")
@@ -236,13 +236,13 @@ def detect_family(doc: PlanDocument) -> str:
     return best_family
 
 
-def validate_document(doc: PlanDocument) -> list[Finding]:
-    findings: list[Finding] = []
+def validate_document(doc: PlanDocument) -> list[PlanLintFinding]:
+    findings: list[PlanLintFinding] = []
 
     # Naming-based versioning ban (§2 posture #2).
     if VERSIONED_NAME_RE.search(doc.path.stem):
         findings.append(
-            Finding(
+            PlanLintFinding(
                 "warning",
                 doc.path,
                 "versioned-filename",
@@ -253,7 +253,7 @@ def validate_document(doc: PlanDocument) -> list[Finding]:
 
     if not doc.has_frontmatter:
         findings.append(
-            Finding(
+            PlanLintFinding(
                 "warning",
                 doc.path,
                 "missing-frontmatter",
@@ -264,20 +264,20 @@ def validate_document(doc: PlanDocument) -> list[Finding]:
         return findings
 
     if doc.fm_error:
-        findings.append(Finding("error", doc.path, "invalid-frontmatter", doc.fm_error))
+        findings.append(PlanLintFinding("error", doc.path, "invalid-frontmatter", doc.fm_error))
         return findings
 
     meta = doc.meta
     for field in REQUIRED_FIELDS:
         if not meta.get(field):
             findings.append(
-                Finding("error", doc.path, "missing-field", f"required frontmatter field `{field}` is empty/missing")
+                PlanLintFinding("error", doc.path, "missing-field", f"required frontmatter field `{field}` is empty/missing")
             )
 
     status = meta.get("status", "")
     if status and str(status).strip().lower() not in STATUSES:
         findings.append(
-            Finding(
+            PlanLintFinding(
                 "error",
                 doc.path,
                 "invalid-status",
@@ -288,7 +288,7 @@ def validate_document(doc: PlanDocument) -> list[Finding]:
     role = meta.get("document_role", "")
     if role and str(role).strip().lower() not in DOCUMENT_ROLES:
         findings.append(
-            Finding(
+            PlanLintFinding(
                 "error",
                 doc.path,
                 "invalid-role",
@@ -299,19 +299,19 @@ def validate_document(doc: PlanDocument) -> list[Finding]:
     evidence_state = meta.get("evidence_state", "")
     if evidence_state and str(evidence_state).strip().lower() not in EVIDENCE_STATES:
         findings.append(
-            Finding("error", doc.path, "invalid-evidence-state", f"evidence_state `{evidence_state}` not in {sorted(EVIDENCE_STATES)}")
+            PlanLintFinding("error", doc.path, "invalid-evidence-state", f"evidence_state `{evidence_state}` not in {sorted(EVIDENCE_STATES)}")
         )
 
     disposition = meta.get("disposition", "")
     if disposition and str(disposition).strip().lower() not in DISPOSITIONS:
         findings.append(
-            Finding("error", doc.path, "invalid-disposition", f"disposition `{disposition}` not in {sorted(DISPOSITIONS)}")
+            PlanLintFinding("error", doc.path, "invalid-disposition", f"disposition `{disposition}` not in {sorted(DISPOSITIONS)}")
         )
 
     target_scope = meta.get("target_scope", "")
     if target_scope and str(target_scope).strip().lower() not in TARGET_SCOPES:
         findings.append(
-            Finding(
+            PlanLintFinding(
                 "error",
                 doc.path,
                 "invalid-target-scope",
@@ -325,13 +325,13 @@ def validate_document(doc: PlanDocument) -> list[Finding]:
             date.fromisoformat(str(last_verified)[:10])
         except ValueError:
             findings.append(
-                Finding("error", doc.path, "invalid-date", f"last_verified `{last_verified}` is not YYYY-MM-DD")
+                PlanLintFinding("error", doc.path, "invalid-date", f"last_verified `{last_verified}` is not YYYY-MM-DD")
             )
 
     canonical = meta.get("canonical")
     if canonical is not None and str(canonical).strip().lower() not in {"true", "false", "candidate"}:
         findings.append(
-            Finding("error", doc.path, "invalid-canonical", f"canonical `{canonical}` must be true|false|candidate")
+            PlanLintFinding("error", doc.path, "invalid-canonical", f"canonical `{canonical}` must be true|false|candidate")
         )
 
     # Cross-link integrity: supersedes/superseded_by must point at real files.
@@ -343,7 +343,7 @@ def validate_document(doc: PlanDocument) -> list[Finding]:
             candidate = REPO_ROOT / str(target)
             if not candidate.exists():
                 findings.append(
-                    Finding("error", doc.path, "broken-lineage-link", f"{link_field} target does not exist: {target}")
+                    PlanLintFinding("error", doc.path, "broken-lineage-link", f"{link_field} target does not exist: {target}")
                 )
 
     # §5 unverified-claims ban (content scan, line-local evidence exemption).
@@ -367,7 +367,7 @@ def validate_document(doc: PlanDocument) -> list[Finding]:
                 continue
             if not EVIDENCE_MARKERS.search(stripped):
                 findings.append(
-                    Finding(
+                    PlanLintFinding(
                         "warning",
                         doc.path,
                         "unverified-claim",
@@ -478,7 +478,7 @@ def build_registry(docs: list[PlanDocument]) -> dict:
     }
 
 
-def render_report(docs: list[PlanDocument], findings: list[Finding], competing: list[list[PlanDocument]]) -> str:
+def render_report(docs: list[PlanDocument], findings: list[PlanLintFinding], competing: list[list[PlanDocument]]) -> str:
     """Phase 1 inventory report (markdown, human view of the registry)."""
     registry = build_registry(docs)
     lines = [
@@ -511,7 +511,7 @@ def render_report(docs: list[PlanDocument], findings: list[Finding], competing: 
         lines.append("- None detected among frontmatter-classified documents.")
 
     lines += ["", "## Findings", ""]
-    by_code: dict[str, list[Finding]] = defaultdict(list)
+    by_code: dict[str, list[PlanLintFinding]] = defaultdict(list)
     for f in findings:
         by_code[f.code].append(f)
     for code, items in sorted(by_code.items()):
@@ -571,7 +571,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     docs = [PlanDocument(p) for p in sorted(args.root.rglob("*.md"))]
-    findings: list[Finding] = []
+    findings: list[PlanLintFinding] = []
     for doc in docs:
         findings.extend(validate_document(doc))
     competing = competing_plans(docs)
@@ -609,3 +609,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

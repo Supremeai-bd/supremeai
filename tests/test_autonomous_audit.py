@@ -31,7 +31,7 @@ class TestAutonomousAuditDeterministic(unittest.TestCase):
     def tearDown(self):
         aa.FINDINGS[:] = self._findings_before
 
-    def _scan_tmp(self, files: dict[str, str]) -> list[aa.Finding]:
+    def _scan_tmp(self, files: dict[str, str]) -> list[aa.AutonomousAuditFinding]:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             for rel, text in files.items():
@@ -80,3 +80,4 @@ class TestAutonomousAuditDeterministic(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
