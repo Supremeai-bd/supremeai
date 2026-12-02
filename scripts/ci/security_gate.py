@@ -85,6 +85,69 @@ def _evaluate(trivy_path: Path) -> tuple[int, dict[str, Any]]:
     return (1 if errors or findings else 0), report
 
 
+def _evaluate_sarif(path: Path) -> tuple[int, dict[str, Any]]:
+    """বাংলা: CodeQL HIGH/CRITICAL (score >=7) ও error-level finding block করে।
+
+    বর্তমান scan-এর সব finding প্রযোজ্য; পুরনো finding-ও baseline waiver পায় না।
+    খালি directory/ভাঙা report কখনো clean scan নয়; source snippet/log ছাপায় না।
+    """
+    import math
+
+    errors: list[str] = []
+    findings: list[dict[str, Any]] = []
+    reports = sorted(path.glob("*.sarif")) if path.is_dir() else [path]
+    if not reports:
+        errors.append("missing required CodeQL SARIF report")
+    for report_path in reports:
+        try:
+            doc = json.loads(report_path.read_text(encoding="utf-8"))
+            runs = doc["runs"]
+            if doc.get("version") != "2.1.0" or not isinstance(runs, list) or not runs:
+                raise ValueError("incomplete SARIF scan")
+            for run in runs:
+                driver = run["tool"]["driver"]
+                rules, results = driver.get("rules", []), run["results"]
+                if driver.get("name") != "CodeQL" or not isinstance(rules, list) or not isinstance(results, list):
+                    raise ValueError("invalid CodeQL scan")
+                ids = [rule.get("id") for rule in rules]
+                if any(not isinstance(rid, str) or not rid for rid in ids) or len(ids) != len(set(ids)):
+                    raise ValueError("invalid rule metadata")
+                if any(inv.get("executionSuccessful") is False for inv in run.get("invocations", [])):
+                    raise ValueError("CodeQL execution unsuccessful")
+                for result in results:
+                    index = result.get("ruleIndex")
+                    rule_id = result.get("ruleId")
+                    if index is not None:
+                        if type(index) is not int or not 0 <= index < len(rules):
+                            raise ValueError("invalid rule index")
+                        rule = rules[index]
+                        if rule_id is not None and rule.get("id") != rule_id:
+                            raise ValueError("rule identity mismatch")
+                    else:
+                        rule = next((r for r in rules if rule_id and r.get("id") == rule_id), None)
+                        if rule is None:
+                            raise ValueError("missing rule metadata")
+                    props = rule.get("properties", {})
+                    raw_score = props.get("security-severity")
+                    if isinstance(raw_score, bool):
+                        raise ValueError("invalid security severity")
+                    score = float(raw_score) if raw_score is not None else None
+                    if score is not None and (not math.isfinite(score) or not 0 <= score <= 10):
+                        raise ValueError("invalid security severity")
+                    if score is None and "security" in props.get("tags", []):
+                        raise ValueError("missing security severity")
+                    level = result.get("level", rule.get("defaultConfiguration", {}).get("level", "warning"))
+                    if level not in {"none", "note", "warning", "error"}:
+                        raise ValueError("invalid finding level")
+                    if level == "error" or (score is not None and score >= 7):
+                        findings.append({"rule": rule["id"], "security_severity": score})
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, StopIteration):
+            errors.append("missing, malformed or incomplete CodeQL SARIF report")
+    report = {"status": "fail" if errors or findings else "pass",
+              "blocking_findings": findings, "errors": errors}
+    return (1 if errors or findings else 0), report
+
+
 def _write_report(output: Path, report: dict[str, Any]) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -164,7 +227,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Dependency-CVE gate: parse a Trivy JSON report, fail closed on HIGH/CRITICAL."
     )
-    parser.add_argument("--trivy", type=Path, help="path to the Trivy JSON report")
+    sources = parser.add_mutually_exclusive_group()
+    sources.add_argument("--trivy", type=Path, help="path to the Trivy JSON report")
+    sources.add_argument("--sarif", type=Path, help="CodeQL SARIF file or directory; HIGH/CRITICAL block")
     parser.add_argument("--output", type=Path, help="path to write the aggregated report JSON")
     parser.add_argument(
         "--self-test",
@@ -177,10 +242,10 @@ def main() -> int:
         ok = self_test()
         return 0 if ok else 1
 
-    if args.trivy is None or args.output is None:
-        parser.error("--trivy and --output are required unless --self-test is given")
+    if (args.trivy is None and args.sarif is None) or args.output is None:
+        parser.error("--trivy or --sarif, and --output are required unless --self-test is given")
 
-    code, report = _evaluate(args.trivy)
+    code, report = _evaluate_sarif(args.sarif) if args.sarif is not None else _evaluate(args.trivy)
     _write_report(args.output, report)
     print(json.dumps(report, indent=2, sort_keys=True))
     return code
