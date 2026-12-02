@@ -258,41 +258,83 @@ def queue_head(entries: list[dict]) -> dict | None:
     return entries[0] if entries else None
 
 
-def _pr_files_and_mergeable(repo: str, pr_num: int) -> tuple[set[str] | None, str]:
-    """Fetch changed file paths and mergeable state for a PR via gh CLI."""
+FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED"}
+
+
+def _pr_live_meta(repo: str, pr_num: int) -> tuple[set[str] | None, str, bool]:
+    """Fetch changed file paths, mergeable state, and completed CI failure state for a PR."""
     try:
         out = subprocess.check_output(
-            ["gh", "pr", "view", str(pr_num), "--repo", f"Supremeai-bd/{repo}", "--json", "files,mergeable"],
+            [
+                "gh", "pr", "view", str(pr_num),
+                "--repo", f"Supremeai-bd/{repo}",
+                "--json", "files,mergeable,statusCheckRollup",
+            ],
             text=True,
             stderr=subprocess.DEVNULL,
             timeout=15,
         )
         data = json.loads(out)
         files = {f["path"] for f in (data.get("files") or []) if "path" in f}
-        return files, str(data.get("mergeable") or "")
+        mergeable = str(data.get("mergeable") or "")
+        checks = data.get("statusCheckRollup") or []
+        ci_failed = any(
+            str(c.get("status") or "") == "COMPLETED"
+            and str(c.get("conclusion") or "").upper() in FAIL_CONCLUSIONS
+            for c in checks
+            if isinstance(c, dict)
+        )
+        return files, mergeable, ci_failed
     except Exception:
-        return None, ""
+        return None, "", False
+
+
+def _pr_files_and_mergeable(repo: str, pr_num: int) -> tuple[set[str] | None, str]:
+    """Backward-compatible wrapper returning (files, mergeable)."""
+    files, mergeable, _ = _pr_live_meta(repo, pr_num)
+    return files, mergeable
 
 
 def _disjoint_parallel_allowed(entries: list[dict[str, Any]], repo: str, pr_num: int) -> tuple[bool, str]:
-    """Allow Rank 2+ PRs to merge in parallel if MERGEABLE and disjoint from higher-ranked non-conflicting PRs."""
-    target_files, mergeable = _pr_files_and_mergeable(repo, pr_num)
-    if target_files is None or mergeable != "MERGEABLE":
+    """Allow Rank 2+ PRs to proceed if MERGEABLE, healthy, and not blocked by a healthy overlapping PR."""
+    if entries and entries[0].get("status", "open") != "open":
+        return False, ""
+    target_files, mergeable, target_failed = _pr_live_meta(repo, pr_num)
+    if target_files is None or mergeable != "MERGEABLE" or target_failed:
         return False, ""
     for entry in entries:
         if entry.get("status", "open") != "open":
-            continue
+            return False, ""
         if entry["repo"] == repo and entry["pr"] == pr_num:
-            return True, f"PR {repo}#{pr_num}: Disjoint-file parallel merge — অনুমোদিত"
+            return True, f"PR {repo}#{pr_num}: Disjoint/non-blocking parallel lane — অনুমোদিত"
         if entry["repo"] != repo:
             continue
-        higher_files, higher_mergeable = _pr_files_and_mergeable(entry["repo"], entry["pr"])
-        # কনফ্লিক্ট থাকা PR-কে এড়িয়ে চলুন যাতে কিউ আটকে না যায়
-        if higher_mergeable == "CONFLICTING":
+        higher_files, higher_mergeable, higher_failed = _pr_live_meta(entry["repo"], entry["pr"])
+        # বাংলা: কনফ্লিক্ট বা CI-ফেইল থাকা উচ্চ-র‍্যাঙ্কের PR যেন পুরো কিউ ফ্রিজ না করে
+        if higher_mergeable == "CONFLICTING" or higher_failed:
             continue
         if higher_files is None or (target_files & higher_files):
             return False, ""
     return False, ""
+
+
+def build_flight_deck(entries: list[dict[str, Any]], candidate_files: set[str]) -> list[dict[str, Any]]:
+    """বাংলা: এজেন্ট কাজ শুরুর আগে ইন-ফ্লাইট সব খোলা PR, তাদের স্বাস্থ্য ও ফাইল-ওভারল্যাপ দেখার রাডার।"""
+    deck: list[dict[str, Any]] = []
+    for rank, entry in enumerate(entries, start=1):
+        files, mergeable, ci_failed = _pr_live_meta(entry["repo"], entry["pr"])
+        overlap = sorted((files or set()) & candidate_files) if candidate_files else []
+        deck.append({
+            "rank": rank,
+            "repo": entry["repo"],
+            "pr": entry["pr"],
+            "status": entry.get("status", "open"),
+            "mergeable": mergeable or "UNKNOWN",
+            "ci_failed": ci_failed,
+            "file_count": len(files or ()),
+            "overlapping_files": overlap,
+        })
+    return deck
 
 
 def main() -> int:
@@ -305,6 +347,8 @@ def main() -> int:
     parser.add_argument("--labels-repo", choices=KNOWN_REPOS)
     parser.add_argument("--no-labels", action="store_true")
     parser.add_argument("--next-pr", action="store_true")
+    parser.add_argument("--flight-deck", action="store_true")
+    parser.add_argument("--files", nargs="*", default=[])
     args = parser.parse_args()
     dry = args.dry_run
     reconcile = not args.no_reconcile
@@ -335,10 +379,19 @@ def main() -> int:
                 except OSError as exc:
                     print(f"::warning::queue-ফাইল-পুনর্লেখন ব্যর্থ — labels তবুও লাইভ-অনুযায়ী: {exc}")
     entries = apply_manual_rank_overrides(entries, pr_labels)
+    if args.flight_deck:
+        print(json.dumps(build_flight_deck(entries, set(args.files)), ensure_ascii=False, indent=2))
+        return 0
     head = queue_head(entries)
     if args.next_pr:
-        if head and head.get("status", "open") == "open":
-            print(f"{head['repo']}#{head['pr']}")
+        for entry in entries:
+            if entry.get("status", "open") != "open":
+                break
+            _, mergeable, ci_failed = _pr_live_meta(entry["repo"], entry["pr"])
+            if mergeable == "CONFLICTING" or ci_failed:
+                continue
+            print(f"{entry['repo']}#{entry['pr']}")
+            break
         return 0
     verdict = 0
     if args.check_pr is not None:
@@ -361,7 +414,6 @@ def main() -> int:
     if args.labels_repo:
         pr_labels = {key: labels for key, labels in pr_labels.items() if key[0] == args.labels_repo}
         repos = [args.labels_repo]
-    entries = apply_manual_rank_overrides(entries, pr_labels)
     plan = build_label_plan(entries, pr_labels)
     dupes = find_duplicate_rank_slots(pr_labels)
     for rank, keys in sorted(dupes.items()):

@@ -11,12 +11,46 @@ export async function probeSupabaseRest(url: string, key: string) {
   if (!url || !key) {
     return { status: "unconfigured", note: "Missing SUPABASE_URL or key" };
   }
+  const baseUrl = url.replace(/\/+$/, "");
+  const headers = { apikey: key, Authorization: `Bearer ${key}` };
   try {
     const start = Date.now();
-    const res = await httpRequest(`${url.replace(/\/+$/, "")}/rest/v1/`, {
-      headers: { apikey: key, Authorization: `Bearer ${key}` },
+    const res = await httpRequest(`${baseUrl}/rest/v1/`, {
+      headers,
       timeoutMs: 6000,
     });
+    const rawBody = typeof res.data === "string" ? res.data : JSON.stringify(res.data ?? {});
+    const isMetadataDisabled =
+      res.status === 404 && /PGRST126|root endpoint metadata is disabled/i.test(rawBody);
+
+    // বাংলা মন্তব্য (#1032): প্রোডাকশনে PostgREST রুট মেটাডেটা বন্ধ (`PGRST126`) থাকলে
+    // `_health_check` টেবিল প্রোব করে প্রকৃত REST স্বাস্থ্য যাচাই করা হয়; কিন্তু সাধারণ `404 {}`
+    // (ভুল পাথ/কনফিগ) আগের মতোই এক রিকোয়েস্টে `misconfigured` রিপোর্ট করবে।
+    if (isMetadataDisabled) {
+      const hcRes = await httpRequest(`${baseUrl}/rest/v1/_health_check?select=*&limit=1`, {
+        headers,
+        timeoutMs: 6000,
+        retries: 0,
+      });
+      const latencyMs = Date.now() - start;
+      const isCold = latencyMs > 4000;
+      const hcStatus = hcRes.status >= 200 && hcRes.status < 300 ? "healthy"
+        : hcRes.status === 401 || hcRes.status === 403 ? "unauthenticated"
+        : hcRes.status === 404 ? "misconfigured"
+        : hcRes.status >= 500 && hcRes.status < 600 ? "unhealthy"
+        : "unknown";
+      return {
+        status: hcStatus,
+        httpStatus: hcRes.status,
+        latencyMs,
+        coldStartDetected: isCold,
+        rootMetadataDisabled: true,
+        note: hcStatus === "healthy"
+          ? "REST _health_check probe succeeded (root OpenAPI metadata disabled via PGRST126)"
+          : `REST _health_check fallback returned HTTP ${hcRes.status}; endpoint health is not verified`,
+      };
+    }
+
     const latencyMs = Date.now() - start;
     const isCold = latencyMs > 4000;
     // বাংলা মন্তব্য: HTTP রেসপন্স পেলেই সুস্থ নয়; বিশেষত 404 সফল নয়।
@@ -37,6 +71,42 @@ export async function probeSupabaseRest(url: string, key: string) {
   } catch (err) {
     return { status: "unreachable", error: (err as Error).message };
   }
+}
+
+/**
+ * বাংলা মন্তব্য (#1032): সাব-প্রোব ও ফ্রি-টিয়ার সীমার সৎ রোলআপ —
+ * যেকোনো সাব-প্রোব `healthy` না হলে টপ-লেভেল `healthy: false`, `status: "degraded"`,
+ * এবং `freeTierStatus.healthy = false` নিশ্চিত করা হয় যাতে মিথ্যা সবুজ সিগন্যাল না যায়।
+ */
+export function evaluateDeepHealthRollup(
+  probes: Record<string, { status?: string; [k: string]: unknown }>,
+  freeTierStatus: { healthy: boolean; warnings: string[]; breaches: string[] },
+) {
+  const degradedProbes: string[] = [];
+  for (const [name, probe] of Object.entries(probes)) {
+    const st = probe?.status ?? "unknown";
+    if (st !== "healthy") {
+      degradedProbes.push(`${name}:${st}`);
+    }
+  }
+  if (degradedProbes.length > 0) {
+    freeTierStatus.healthy = false;
+    for (const dp of degradedProbes) {
+      const msg = `Subsystem probe not healthy (${dp})`;
+      if (!freeTierStatus.breaches.includes(msg)) {
+        freeTierStatus.breaches.push(msg);
+      }
+    }
+  }
+  if (freeTierStatus.breaches.length > 0) {
+    freeTierStatus.healthy = false;
+  }
+  const healthy = degradedProbes.length === 0 && freeTierStatus.healthy;
+  return {
+    healthy,
+    status: healthy ? ("healthy" as const) : ("degraded" as const),
+    degradedProbes,
+  };
 }
 
 /**
@@ -185,10 +255,11 @@ export async function registerDeepHealthTools(server: McpServer): Promise<void> 
         };
       }
 
-      // 4. Overall Free Tier Health Summary
-      if (results.freeTierStatus.breaches.length > 0) {
-        results.freeTierStatus.healthy = false;
-      }
+      // 4. Overall System & Free Tier Health Rollup (#1032: sub-probe failure must set top-level healthy=false)
+      const rollup = evaluateDeepHealthRollup(results.probes, results.freeTierStatus);
+      results.healthy = rollup.healthy;
+      results.status = rollup.status;
+      results.degradedProbes = rollup.degradedProbes;
 
       results.totalDurationMs = Date.now() - startTime;
 

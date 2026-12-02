@@ -1022,4 +1022,57 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
       }
     }
   );
+
+  // বাংলা মন্তব্য: Issue #1058 — Supremeai-bd স্কোপড ইস্যু লাইফসাইকেল টুলস (RBAC + MCP annotations সহ)
+  const ghIssueReq = async (repo: string, owner: string, issueNum: number, suffix: string, method: string, payload: unknown) => {
+    requireAgentOrAbove();
+    const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+    if (!token) throw new Error("GITHUB_TOKEN is not configured");
+    return httpJson(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${issueNum}${suffix}`, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "SupremeAI-Control-Tower/1.0" },
+      body: JSON.stringify(payload),
+    });
+  };
+  const issueRepoSchema = z.enum(["supremeai", "supremeai-public"]).optional().default("supremeai");
+  const issueOwnerSchema = z.literal("Supremeai-bd").optional().default("Supremeai-bd");
+
+  server.tool(
+    "github.comment_issue",
+    "Post a comment on a GitHub issue in supremeai or supremeai-public.",
+    { issue_number: z.number().int().positive(), body: z.string().min(1), repo: issueRepoSchema, owner: issueOwnerSchema },
+    { readOnlyHint: false, destructiveHint: false },
+    async ({ issue_number, body, repo, owner }) => {
+      try { return ok(await ghIssueReq(repo, owner, issue_number, "/comments", "POST", { body })); } catch (e) { return err(e); }
+    },
+  );
+
+  server.tool(
+    "github.edit_issue",
+    "Edit title, body, or labels on a GitHub issue in supremeai or supremeai-public.",
+    { issue_number: z.number().int().positive(), title: z.string().min(1).optional(), body: z.string().optional(), labels: z.array(z.string()).optional(), repo: issueRepoSchema, owner: issueOwnerSchema },
+    { readOnlyHint: false, destructiveHint: false },
+    async ({ issue_number, title, body, labels, repo, owner }) => {
+      try {
+        const patch: Record<string, unknown> = {};
+        if (title !== undefined) patch.title = title;
+        if (body !== undefined) patch.body = body;
+        if (labels !== undefined) patch.labels = labels;
+        return ok(await ghIssueReq(repo, owner, issue_number, "", "PATCH", patch));
+      } catch (e) { return err(e); }
+    },
+  );
+
+  server.tool(
+    "github.close_issue",
+    "Close a GitHub issue with optional state_reason (completed or not_planned) and optional comment.",
+    { issue_number: z.number().int().positive(), state_reason: z.enum(["completed", "not_planned"]).optional().default("completed"), comment: z.string().optional(), repo: issueRepoSchema, owner: issueOwnerSchema },
+    { readOnlyHint: false, destructiveHint: true },
+    async ({ issue_number, state_reason, comment, repo, owner }) => {
+      try {
+        if (comment && comment.trim()) await ghIssueReq(repo, owner, issue_number, "/comments", "POST", { body: comment });
+        return ok(await ghIssueReq(repo, owner, issue_number, "", "PATCH", { state: "closed", state_reason }));
+      } catch (e) { return err(e); }
+    },
+  );
 }

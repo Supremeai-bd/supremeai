@@ -275,3 +275,25 @@ def test_queue_persistence_does_not_check_step_env_before_it_exists():
     # বাংলা: step-level GH_TOKEN step.if-এ পাওয়া যায় না; fallback github.token সবসময় দেওয়া আছে।
     assert "if" not in step
     assert "secrets.GITHUB_TOKEN" in step["env"]["GH_TOKEN"]
+
+
+def test_ci_failed_rank1_does_not_block_healthy_rank2_and_flight_deck_reports_overlap(monkeypatch, capsys):
+    entries = [{"repo": "supremeai", "pr": 1209}, {"repo": "supremeai", "pr": 1216}]
+    live = {"supremeai": {1209, 1216}, "supremeai-public": set()}
+    m = _mock_cli(monkeypatch, entries, live, "--check-pr", "1216", "--no-labels")
+    meta = {
+        ("supremeai", 1209): ({"core/security/input_sanitizer.py"}, "MERGEABLE", True),
+        ("supremeai", 1216): ({"core/security/input_sanitizer.py"}, "MERGEABLE", False),
+    }
+    monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: meta[(repo, pr)])
+    assert m.main() == 0
+
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), "--live-queue", "--next-pr"])
+    capsys.readouterr()
+    assert m.main() == 0
+    assert capsys.readouterr().out == "supremeai#1216\n"
+
+    deck = m.build_flight_deck(entries, {"core/security/input_sanitizer.py"})
+    assert deck[0]["ci_failed"] is True and deck[0]["overlapping_files"] == ["core/security/input_sanitizer.py"]
+    assert deck[1]["ci_failed"] is False
+
