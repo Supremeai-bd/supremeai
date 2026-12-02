@@ -207,13 +207,19 @@ class PatchQueuePriority(Enum):
     DEFERRED = 4  # Can be delayed indefinitely
 
 
+# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+TaskPriority = PatchQueuePriority
+
+
 # All members are canonical.
 from core.contracts.canonical import TaskStatus  # noqa: F401
+
+
 @dataclass(order=True)
 class QueuedTask:
     """A task in the in-process async queue."""
 
-    priority: PatchQueuePriority
+    priority: TaskPriority
     created_at: float = field(compare=False)
     task_id: str = field(compare=False)
     coro_func: Callable[..., Awaitable[Any]] = field(compare=False)
@@ -259,11 +265,11 @@ class InProcessAsyncQueue:
         self.config = config or get_zero_cost_config()
 
         # Priority queues (one per priority level)
-        self._queues: dict[PatchQueuePriority, asyncio.PriorityQueue] = {
+        self._queues: dict[TaskPriority, asyncio.PriorityQueue] = {
             priority: asyncio.PriorityQueue(
                 maxsize=self.config.QUEUE_MAX_QUEUE_SIZE // self.config.QUEUE_PRIORITY_LEVELS
             )
-            for priority in PatchQueuePriority
+            for priority in TaskPriority
         }
 
         # Active task tracking
@@ -341,7 +347,7 @@ class InProcessAsyncQueue:
         self,
         coro_func: Callable[..., Awaitable[Any]],
         *args,
-        priority: PatchQueuePriority = PatchQueuePriority.NORMAL,
+        priority: TaskPriority = TaskPriority.NORMAL,
         task_id: str | None = None,
         timeout: float | None = None,
         max_retries: int = 2,
@@ -535,7 +541,7 @@ class InProcessAsyncQueue:
         """
         Get next task from highest priority non-empty queue.
         """
-        for priority in sorted(PatchQueuePriority, key=lambda p: p.value):
+        for priority in sorted(TaskPriority, key=lambda p: p.value):
             queue = self._queues[priority]
             if not queue.empty():
                 try:
@@ -1963,7 +1969,7 @@ class ZeroCostOrchestrator:
         coro_func: Callable[..., Awaitable[T]],
         *args,
         circuit_breaker: str | None = None,
-        priority: PatchQueuePriority = PatchQueuePriority.NORMAL,
+        priority: TaskPriority = TaskPriority.NORMAL,
         timeout: float | None = None,
         fallback: Callable[..., Awaitable[T]] | None = None,
         **kwargs,
@@ -2141,14 +2147,14 @@ async def lifespan_manager(app):
 # Decorator for easy resilience wrapping
 def resilient_execute(
     circuit_breaker: str | None = None,
-    priority: PatchQueuePriority = PatchQueuePriority.NORMAL,
+    priority: TaskPriority = TaskPriority.NORMAL,
     fallback: Callable | None = None,
 ):
     """
     Decorator for automatic resilient execution.
 
     Usage:
-        @resilient_execute(circuit_breaker="llm_api", priority=PatchQueuePriority.HIGH)
+        @resilient_execute(circuit_breaker="llm_api", priority=TaskPriority.HIGH)
         async def call_llm(prompt: str) -> str:
             # LLM call here
             ...
@@ -2245,6 +2251,7 @@ __all__ = [
     # Phase 1: Queue
     "InProcessAsyncQueue",
     "PatchQueuePriority",
+    "TaskPriority",
     "TaskStatus",
     "QueuedTask",
     "QueueFullError",
