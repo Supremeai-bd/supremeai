@@ -20,12 +20,6 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1149
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "Divergent-enum sweep batch 2 (#1102): PolicyDecision had ALLOW/DENY/REQUIRE_APPROVAL in one module and ALLOWED/POLICY_BLOCKED/HITL_REQUIRED in another, so a verdict produced by one never compared equal to the other. RiskLevel was declared three ways including an UPPERCASE/SAFE variant. Six sites now re-export from core/contracts/canonical.py; legacy names survive as enum aliases so no call site changes. Divergent enums 17 to 14. 32 tests."
   - pr: 1151
     repo: supremeai
     level: 2
