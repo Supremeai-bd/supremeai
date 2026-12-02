@@ -204,4 +204,3 @@ class PolicyEngine:
             p.value: self.evaluate(p.value, self.registry.preferred_mode(p), task)
             for p in task.allowed_providers
         }
-

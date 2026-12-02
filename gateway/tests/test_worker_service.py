@@ -280,4 +280,3 @@ def test_task_event_logging_includes_tenant_and_correlation_context(caplog):
     assert record.tenant_id == "tenant-observed"
     assert record.correlation_id == "corr-123"
     assert record.task_id == "task-789"
-

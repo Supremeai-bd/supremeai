@@ -134,4 +134,3 @@ def get_planner() -> CanonicalPlanner:
     if _planner_instance is None:
         _planner_instance = CanonicalPlanner()
     return _planner_instance
-
