@@ -78,6 +78,16 @@ def build_label_plan(entries: list[dict], pr_labels: dict[tuple[str, int], list[
     return plan
 
 
+def find_duplicate_rank_slots(pr_labels: dict[tuple[str, int], list[str]]) -> dict[str, list[tuple[str, int]]]:
+    """একই queue:rank-* স্লটে একাধিক PR থাকলে তা শনাক্ত করে (1-PR-per-slot invariant)।"""
+    by_rank: dict[str, list[tuple[str, int]]] = {}
+    for key, labels in pr_labels.items():
+        for label in labels:
+            if label.startswith(RANK_PREFIX):
+                by_rank.setdefault(label, []).append(key)
+    return {rank: keys for rank, keys in by_rank.items() if len(keys) > 1}
+
+
 def _gh(args: list[str]) -> str:
     env = dict(os.environ)
     # বাংলা: read-only GitHub transport failure একবার retry; auth/policy/schema error নয়।
@@ -313,6 +323,10 @@ def main() -> int:
         pr_labels = {key: labels for key, labels in pr_labels.items() if key[0] == args.labels_repo}
         repos = [args.labels_repo]
     plan = build_label_plan(entries, pr_labels)
+    dupes = find_duplicate_rank_slots(pr_labels)
+    for rank, keys in sorted(dupes.items()):
+        prs = ", ".join(f"{r}#{n}" for r, n in keys)
+        print(f"::warning::ডুপ্লিকেট র‍্যাঙ্ক স্লট {rank} পাওয়া গেছে ({prs}) — ১-PR-per-slot অনুযায়ী রিসিঙ্ক হচ্ছে")
 
     for (repo, pr), full in sorted(plan["set"].items()):
         print(f"{repo}#{pr} → {full}")
