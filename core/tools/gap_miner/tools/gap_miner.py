@@ -21,7 +21,7 @@ SECRET_VALUE_RE = re.compile(r"(?i)(api[_-]?key|secret|token|password|private[_-
 TODO_RE = re.compile(r"\b(TODO|FIXME|HACK|XXX|BUG|TEMP)\b", re.IGNORECASE)
 
 @dataclass
-class Finding:
+class GapMinerFinding:
     id: str
     category: str
     severity: str
@@ -39,7 +39,7 @@ class Miner:
     def __init__(self, root: Path):
         self.root = root.resolve()
         self.files: list[Path] = []
-        self.findings: list[Finding] = []
+        self.findings: list[GapMinerFinding] = []
         self.stats: dict[str, Any] = {}
         self.text_cache: dict[Path, str] = {}
         self.scan_files()
@@ -68,7 +68,7 @@ class Miner:
         return s
 
     def add(self, category, severity, title, path=".", evidence="", impact="", recommendation="", tags=()):
-        self.findings.append(Finding(
+        self.findings.append(GapMinerFinding(
             id=hashlib.sha1(f"{category}|{path}|{title}".encode()).hexdigest()[:12],
             category=category, severity=severity, title=title, path=path,
             evidence=evidence[:500], impact=impact, recommendation=recommendation,
@@ -212,9 +212,9 @@ class Miner:
             if not only or name in only: fn()
         return self.findings
 
-def md_report(root: Path, findings: list[Finding], stats: dict[str,Any]) -> str:
+def md_report(root: Path, findings: list[GapMinerFinding], stats: dict[str,Any]) -> str:
     sev = Counter(f.severity for f in findings)
-    lines = ["# SupremeAI Gap Miner Report", "", f"Project: `{root}`", "", "## Executive scorecard", "", f"- Findings: **{len(findings)}**", f"- Critical: **{sev['critical']}**", f"- High: **{sev['high']}**", f"- Medium: **{sev['medium']}**", f"- Low: **{sev['low']}**", "", "## Priority findings", "", "| Severity | Category | Finding | Path | Score |", "|---|---|---|---|---:|"]
+    lines = ["# SupremeAI Gap Miner Report", "", f"Project: `{root}`", "", "## Executive scorecard", "", f"- Findings: **{len(findings)}**", f"- Critical: **{sev['critical']}**", f"- High: **{sev['high']}**", f"- Medium: **{sev['medium']}**", f"- Low: **{sev['low']}**", "", "## Priority findings", "", "| Severity | Category | GapMinerFinding | Path | Score |", "|---|---|---|---|---:|"]
     for f in sorted(findings, key=lambda x: (-x.score, x.category, x.path))[:100]:
         lines.append(f"| {f.severity} | {f.category} | {f.title} | `{f.path}` | {f.score} |")
     lines += ["", "## Recommended order", "", "1. Critical security/secret exposure", "2. High-impact reliability and CI gaps", "3. Provider/quota/cache optimization", "4. Large-file and complexity reduction", "5. Documentation/operational gaps", "", "## Scanner telemetry", "", "```json", json.dumps(stats, indent=2, ensure_ascii=False), "```"]
@@ -242,3 +242,4 @@ def main():
     return 0
 
 if __name__ == "__main__": raise SystemExit(main())
+

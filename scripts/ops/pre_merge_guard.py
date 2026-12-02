@@ -198,7 +198,7 @@ BLOCKING = {"CRITICAL", "HIGH"}
 # Data model
 # ---------------------------------------------------------------------------
 @dataclass
-class Finding:
+class PreMergeFinding:
     check: str
     severity: str
     message: str
@@ -212,7 +212,7 @@ class CheckResult:
     group: str
     status: str  # PASS | FAIL | WARN | SKIP | ERROR
     duration_s: float
-    findings: list[Finding] = field(default_factory=list)
+    findings: list[PreMergeFinding] = field(default_factory=list)
     count: int = 0  # numeric metric used for baseline comparison
     note: str = ""
 
@@ -267,12 +267,12 @@ def http(url: str, method: str = "GET", headers: dict | None = None, timeout: in
         return 0, {}, f"{type(e).__name__}: {e}"
 
 
-def timed(name: str, group: str, body: Callable[[], tuple[str, list[Finding], int, str]]) -> CheckResult:
+def timed(name: str, group: str, body: Callable[[], tuple[str, list[PreMergeFinding], int, str]]) -> CheckResult:
     t0 = time.time()
     try:
         status, findings, count, note = body()
     except Exception as e:  # noqa: BLE001
-        return CheckResult(name, group, "ERROR", time.time() - t0, [Finding(name, "HIGH", f"guard crashed: {e}")], 0)
+        return CheckResult(name, group, "ERROR", time.time() - t0, [PreMergeFinding(name, "HIGH", f"guard crashed: {e}")], 0)
     return CheckResult(name, group, status, time.time() - t0, findings, count, note)
 
 
@@ -336,7 +336,7 @@ def existing_script(name: str, group: str, cmd: list[str], severity: str = "HIGH
             if rc == 0:
                 return "PASS", [], count, ""
             tail = "\n".join(out.strip().splitlines()[-12:])
-            return "FAIL", [Finding(name, severity, f"exit {rc}", location=" ".join(cmd), fix=tail)], count, ""
+            return "FAIL", [PreMergeFinding(name, severity, f"exit {rc}", location=" ".join(cmd), fix=tail)], count, ""
         return timed(name, group, body)
     return Check(name, group, fn, quick=quick, slow=slow)
 
@@ -359,7 +359,7 @@ def check_cors_header_contract(ctx: Ctx) -> CheckResult:
         src = ab.read_text(errors="replace")
         m = re.search(r"allow_headers\s*=\s*\[(.*?)\]", src, re.S)
         if not m:
-            return "FAIL", [Finding("cors-header-contract", "CRITICAL", "CORSMiddleware has no allow_headers list", rel(ab))], 1, ""
+            return "FAIL", [PreMergeFinding("cors-header-contract", "CRITICAL", "CORSMiddleware has no allow_headers list", rel(ab))], 1, ""
         allowed = {h.strip().strip("'\"").lower() for h in m.group(1).split(",") if h.strip().strip("'\"")}
         wildcard = "*" in allowed
         # Headers the frontend actually sets
@@ -371,7 +371,7 @@ def check_cors_header_contract(ctx: Ctx) -> CheckResult:
         findings = []
         for h, loc in sorted(sent.items()):
             if not wildcard and h not in allowed:
-                findings.append(Finding(
+                findings.append(PreMergeFinding(
                     "cors-header-contract", "CRITICAL",
                     f"frontend sends header '{h}' but CORSMiddleware.allow_headers does not include it -> browser preflight 400",
                     loc, f"add \"{h}\" to allow_headers in {rel(ab)}"))
@@ -401,12 +401,12 @@ def check_cors_origin_drift(ctx: Ctx) -> CheckResult:
                     f"checked {list(sources)}; [discovery] no live frontends discovered -- membership check skipped"
             for fe in ctx.frontends:
                 if fe not in effective:
-                    findings.append(Finding(
+                    findings.append(PreMergeFinding(
                         "cors-origin-drift", "CRITICAL",
                         f"live frontend {fe} NOT in effective CORS allow-list ({'USER_CORS_ORIGINS wins' if user else 'CORS_ORIGINS'})",
                         src_name, f"add \"{fe}\" to USER_CORS_ORIGINS (it overrides CORS_ORIGINS)"))
             for o in set(cors) - effective:
-                findings.append(Finding("cors-origin-drift", "HIGH",
+                findings.append(PreMergeFinding("cors-origin-drift", "HIGH",
                                         f"origin {o} is in CORS_ORIGINS but silently ignored because USER_CORS_ORIGINS is set",
                                         src_name, "move it into USER_CORS_ORIGINS or delete it"))
         return ("FAIL" if findings else "PASS"), findings, len(findings), f"checked {list(sources)}"
@@ -428,7 +428,7 @@ def check_dead_origins(ctx: Ctx) -> CheckResult:
         for o in sorted(origins):
             code, _, body_txt = http(o, timeout=20)
             if code == 0 or code in (404, 410, 503) and ("onrender" in o or "netlify" in o):
-                findings.append(Finding("dead-origins", "HIGH",
+                findings.append(PreMergeFinding("dead-origins", "HIGH",
                                         f"allow-listed origin {o} is dead (HTTP {code or 'DNS/conn fail'}) -> takeover risk with credentialed CORS",
                                         ".env.example / Render env", "remove from all *_CORS_ORIGINS"))
         return ("FAIL" if findings else "PASS"), findings, len(findings), f"{len(origins)} origins probed"
@@ -442,12 +442,12 @@ def check_frontend_env_hygiene(ctx: Ctx) -> CheckResult:
         findings = []
         pat = re.compile(r"\bprocess\.env\.")
         for p, i, line in grep_files(FRONTEND / "src", (".ts", ".tsx"), pat, exclude=(".test.", "vite-env", ".d.ts")):
-            findings.append(Finding("fe-env-hygiene", "HIGH",
+            findings.append(PreMergeFinding("fe-env-hygiene", "HIGH",
                                     "process.env used in browser code (undefined in Vite bundle -> silently false/undefined)",
                                     f"{rel(p)}:{i}", "use import.meta.env.DEV / import.meta.env.VITE_*"))
         pat2 = re.compile(r"https://[a-z0-9-]+\.(onrender\.com|web\.app|vercel\.app|netlify\.app)")
         for p, i, line in grep_files(FRONTEND / "src", (".ts", ".tsx"), pat2, exclude=(".test.",)):
-            findings.append(Finding("fe-env-hygiene", "MEDIUM", "deployed host hardcoded in source (rotation requires rebuild)",
+            findings.append(PreMergeFinding("fe-env-hygiene", "MEDIUM", "deployed host hardcoded in source (rotation requires rebuild)",
                                     f"{rel(p)}:{i}", "read from VITE_* env via utils/api.ts"))
         return ("FAIL" if any(f.severity in BLOCKING for f in findings) else ("WARN" if findings else "PASS")), findings, len(findings), ""
     return timed("fe-env-hygiene", "fe-contract", body)
@@ -471,7 +471,7 @@ def check_api_client_data_misuse(ctx: Ctx) -> CheckResult:
                 var = m.group(1)
                 window = "\n".join(lines[i + 1:i + 6])
                 if re.search(rf"\b{re.escape(var)}\.data\b", window):
-                    findings.append(Finding("apiclient-data-misuse", "HIGH",
+                    findings.append(PreMergeFinding("apiclient-data-misuse", "HIGH",
                                             f"`{var}.data` read on apiClient result — apiClient already unwraps; this is always undefined",
                                             f"{rel(p)}:{i + 1}", f"use `{var}` directly (or unwrap once in handleResponse)"))
         return ("FAIL" if findings else "PASS"), findings, len(findings), ""
@@ -489,11 +489,11 @@ def check_middleware_header_conflicts(ctx: Ctx) -> CheckResult:
         findings = []
         for h, locs in seen.items():
             if len(set(locs.values())) > 1:
-                findings.append(Finding("mw-header-conflict", "MEDIUM",
+                findings.append(PreMergeFinding("mw-header-conflict", "MEDIUM",
                                         f"{h} set to different values: " + "; ".join(f"{v} @ {l}" for l, v in locs.items()),
                                         "", "set each security header in exactly one middleware"))
             if h == "X-XSS-Protection" and any(v.startswith("1") for v in locs.values()):
-                findings.append(Finding("mw-header-conflict", "MEDIUM",
+                findings.append(PreMergeFinding("mw-header-conflict", "MEDIUM",
                                         "X-XSS-Protection: 1 is deprecated and introduces XSS in legacy browsers",
                                         next(iter(locs)), "remove it or set to 0; use CSP"))
         return ("WARN" if findings else "PASS"), findings, len(findings), ""
@@ -506,7 +506,7 @@ def check_live_health(ctx: Ctx) -> CheckResult:
         for node, base in ctx.backends.items():
             code, _, txt = http(base.rstrip("/") + HEALTH_PATHS.get(node, "/health"))
             if code != 200:
-                findings.append(Finding("live-health", "CRITICAL", f"{node} health {code or 'unreachable'}: {txt[:120]}", base))
+                findings.append(PreMergeFinding("live-health", "CRITICAL", f"{node} health {code or 'unreachable'}: {txt[:120]}", base))
         return ("FAIL" if findings else "PASS"), findings, len(findings), f"{len(ctx.backends)} nodes"
     return timed("live-health", "live", body)
 
@@ -534,7 +534,7 @@ def check_live_preflight(ctx: Ctx) -> CheckResult:
                 })
                 aco = hdrs.get("access-control-allow-origin", "")
                 if code != 200 or aco not in (origin, "*"):
-                    findings.append(Finding("live-preflight", "CRITICAL",
+                    findings.append(PreMergeFinding("live-preflight", "CRITICAL",
                                             f"preflight {origin} -> {route}: HTTP {code} '{txt[:60]}' (allow-origin='{aco}')",
                                             base + route,
                                             "fix USER_CORS_ORIGINS on Render and/or allow_headers in app_builder.py, redeploy"))
@@ -551,14 +551,14 @@ def check_live_frontend_bundles(ctx: Ctx) -> CheckResult:
         for fe in ctx.frontends:
             code, _, html = http(fe, timeout=30)
             if code != 200:
-                findings.append(Finding("live-bundles", "CRITICAL", f"frontend {fe} HTTP {code}", fe))
+                findings.append(PreMergeFinding("live-bundles", "CRITICAL", f"frontend {fe} HTTP {code}", fe))
                 continue
             # need full html for asset paths
             try:
                 with urllib.request.urlopen(fe, timeout=30) as r:
                     html = r.read().decode("utf-8", "replace")
             except Exception as e:  # noqa: BLE001
-                findings.append(Finding("live-bundles", "HIGH", f"cannot read {fe}: {e}", fe))
+                findings.append(PreMergeFinding("live-bundles", "HIGH", f"cannot read {fe}: {e}", fe))
                 continue
             assets = re.findall(r'src="(/assets/[^"]+\.js)"', html)[:3]
             hosts = set()
@@ -570,13 +570,13 @@ def check_live_frontend_bundles(ctx: Ctx) -> CheckResult:
                     continue
                 hosts |= set(re.findall(r"https://[a-z0-9-]+\.onrender\.com", js))
             if not hosts:
-                findings.append(Finding("live-bundles", "HIGH", f"{fe}: no backend host found in bundle (missing VITE_USER_BACKEND at build?)", fe))
+                findings.append(PreMergeFinding("live-bundles", "HIGH", f"{fe}: no backend host found in bundle (missing VITE_USER_BACKEND at build?)", fe))
             for h in sorted(hosts):
                 c, _, t = http(h + "/api/v1/health/live", timeout=40)
                 if c == 404:
                     c, _, t = http(h + "/health", timeout=40)
                 if c != 200:
-                    findings.append(Finding("live-bundles", "CRITICAL",
+                    findings.append(PreMergeFinding("live-bundles", "CRITICAL",
                                             f"{fe} was built against {h} which returns HTTP {c or 'unreachable'}",
                                             fe, "fix VITE_USER_BACKEND / VITE_ADMIN_BACKEND in the hosting provider env and redeploy"))
         return ("FAIL" if findings else "PASS"), findings, len(findings), ""
@@ -590,7 +590,7 @@ def check_ts(ctx: Ctx) -> CheckResult:
         rc, out = run(["npx", "tsc", "-p", "tsconfig.app.json", "--noEmit", "--pretty", "false"], cwd=FRONTEND, timeout=900)
         errs = [l for l in out.splitlines() if "error TS" in l]
         non_test = [l for l in errs if ".test." not in l and ".stories." not in l]
-        findings = [Finding("tsc", "HIGH", l.strip()[:220], "") for l in non_test[:40]]
+        findings = [PreMergeFinding("tsc", "HIGH", l.strip()[:220], "") for l in non_test[:40]]
         status = "FAIL" if non_test else ("WARN" if errs else "PASS")
         return status, findings, len(non_test), f"{len(errs)} total, {len(non_test)} in non-test files"
     return timed("tsc", "ts", body)
@@ -611,7 +611,7 @@ def check_eslint(ctx: Ctx) -> CheckResult:
         for f in data:
             for m in f["messages"]:
                 if m["severity"] == 2 and len(findings) < 40:
-                    findings.append(Finding("eslint", "MEDIUM", f"{m['ruleId']}: {m['message']}", f"{rel(Path(f['filePath']))}:{m['line']}"))
+                    findings.append(PreMergeFinding("eslint", "MEDIUM", f"{m['ruleId']}: {m['message']}", f"{rel(Path(f['filePath']))}:{m['line']}"))
         return ("FAIL" if errs else ("WARN" if warns else "PASS")), findings, errs, f"{errs} errors, {warns} warnings"
     return timed("eslint", "eslint", body)
 
@@ -630,7 +630,7 @@ def check_ruff(ctx: Ctx) -> CheckResult:
         except Exception:  # noqa: BLE001
             return ("FAIL" if rc else "PASS"), [], 0, out[-300:]
         sevmap = {"F821": "CRITICAL", "F811": "HIGH", "E722": "MEDIUM", "B006": "MEDIUM", "B904": "LOW", "F841": "LOW"}
-        findings = [Finding("ruff", sevmap.get(d["code"], "LOW"), f"{d['code']} {d['message']}",
+        findings = [PreMergeFinding("ruff", sevmap.get(d["code"], "LOW"), f"{d['code']} {d['message']}",
                             f"{rel(Path(d['filename']))}:{d['location']['row']}") for d in data]
         findings.sort(key=lambda f: SEV_ORDER[f.severity])
         blocking = sum(1 for f in findings if f.severity in BLOCKING)
@@ -642,7 +642,7 @@ def check_py_compile(ctx: Ctx) -> CheckResult:
     def body():
         rc, out = run([sys.executable, "-m", "compileall", "-q", ".", "-x", r"tests|_archive|alembic|node_modules|\.venv"], cwd=BACKEND, timeout=600)
         errs = [l for l in out.splitlines() if "Error" in l or "error" in l]
-        return ("FAIL" if rc else "PASS"), [Finding("py-compile", "CRITICAL", l[:220]) for l in errs[:20]], len(errs), ""
+        return ("FAIL" if rc else "PASS"), [PreMergeFinding("py-compile", "CRITICAL", l[:220]) for l in errs[:20]], len(errs), ""
     return timed("py-compile", "pysyntax", body)
 
 
@@ -654,7 +654,7 @@ def check_pytest(ctx: Ctx) -> CheckResult:
         tail = "\n".join(out.strip().splitlines()[-15:])
         m = re.search(r"(\d+) failed", out)
         n = int(m.group(1)) if m else (0 if rc == 0 else 1)
-        return ("FAIL" if rc else "PASS"), ([Finding("pytest", "HIGH", "test failures", "backend/tests", tail)] if rc else []), n, ""
+        return ("FAIL" if rc else "PASS"), ([PreMergeFinding("pytest", "HIGH", "test failures", "backend/tests", tail)] if rc else []), n, ""
     return timed("pytest", "pytest", body)
 
 
@@ -919,3 +919,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

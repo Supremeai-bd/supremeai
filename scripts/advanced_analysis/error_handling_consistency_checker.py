@@ -24,7 +24,7 @@ from typing import Any
 # CRITICAL/WARNING/GOOD are canonical member names.
 from core.contracts.canonical import Severity  # noqa: F401
 @dataclass
-class Finding:
+class ErrorHandlingFinding:
     """একটি একক পরীক্ষার ফলাফল"""
     severity: str           # CRITICAL, WARNING, GOOD
     category: str           # প্যাটার্নের ধরন
@@ -52,7 +52,7 @@ class FunctionAnalysis:
     external_calls: list[dict] = field(default_factory=list)
     http_exception_codes: list[int] = field(default_factory=list)
     http_exception_details: list[dict] = field(default_factory=list)  # [(code, detail_line), ...]
-    findings: list[Finding] = field(default_factory=list)
+    findings: list[ErrorHandlingFinding] = field(default_factory=list)
     error_patterns_used: list[str] = field(default_factory=list)
     has_db_call_outside_try: bool = False
     has_db_call: bool = False
@@ -65,7 +65,7 @@ class FileAnalysis:
     filepath: str
     functions: list[FunctionAnalysis] = field(default_factory=list)
     consistency_score: float = 0.0
-    findings: list[Finding] = field(default_factory=list)
+    findings: list[ErrorHandlingFinding] = field(default_factory=list)
     dominant_pattern: str = ""  # সবচেয়ে বেশি ব্যবহৃত error pattern
     pattern_counts: dict[str, int] = field(default_factory=dict)
 
@@ -204,7 +204,7 @@ class RouteAnalyzer(ast.NodeVisitor):
                 if not child.handlers:
                     if self._current_func:
                         self._current_func.has_bare_try = True
-                        self._current_func.findings.append(Finding(
+                        self._current_func.findings.append(ErrorHandlingFinding(
                             severity=Severity.CRITICAL.value,
                             category="BARE_TRY",
                             message="try ব্লকে কোনো except নেই — এক্সেপশন অপ্রত্যাশিতভাবে প্রপাগেট হবে",
@@ -273,7 +273,7 @@ class RouteAnalyzer(ast.NodeVisitor):
                     if self._current_func:
                         if is_generic_except and is_only_logging:
                             self._current_func.has_swallowed_error = True
-                            self._current_func.findings.append(Finding(
+                            self._current_func.findings.append(ErrorHandlingFinding(
                                 severity=Severity.CRITICAL.value,
                                 category="SWALLOWED_ERROR",
                                 message=f"Exception caught but no response returned to client (only logging in except {exception_name})",
@@ -283,7 +283,7 @@ class RouteAnalyzer(ast.NodeVisitor):
                             ))
                         elif is_generic_except and not body_has_raise and not body_has_return:
                             self._current_func.has_swallowed_error = True
-                            self._current_func.findings.append(Finding(
+                            self._current_func.findings.append(ErrorHandlingFinding(
                                 severity=Severity.CRITICAL.value,
                                 category="SWALLOWED_ERROR",
                                 message=f"Generic {exception_name} caught but not re-raised or returned to client",
@@ -432,7 +432,7 @@ class RouteAnalyzer(ast.NodeVisitor):
             )
             if not in_try:
                 self._current_func.has_unhandled_external = True
-                self._current_func.findings.append(Finding(
+                self._current_func.findings.append(ErrorHandlingFinding(
                     severity=Severity.CRITICAL.value,
                     category="UNHANDLED_EXTERNAL",
                     message=f"{info['type']} — {info['description']} (line {call_node.lineno}) কোনো try/except-এর বাইরে",
@@ -473,7 +473,7 @@ class RouteAnalyzer(ast.NodeVisitor):
             )
             if not in_try:
                 self._current_func.has_db_call_outside_try = True
-                self._current_func.findings.append(Finding(
+                self._current_func.findings.append(ErrorHandlingFinding(
                     severity=Severity.WARNING.value,
                     category="UNHANDLED_DB_CALL",
                     message=f"DB কল `.{attr}()` (line {call_node.lineno}) কোনো try/except-এর বাইরে",
@@ -501,7 +501,7 @@ class RouteAnalyzer(ast.NodeVisitor):
                 if any(kw in line_lower for kw in ['error', 'raise', 'except', 'detail=', 'return', 'message']):
                     if re.search(pattern, line, re.IGNORECASE):
                         self._current_func.has_sensitive_leak = True
-                        self._current_func.findings.append(Finding(
+                        self._current_func.findings.append(ErrorHandlingFinding(
                             severity=Severity.WARNING.value,
                             category="SENSITIVE_LEAK",
                             message=f"{description} সনাক্ত — `{line.strip()[:80]}`",
@@ -517,7 +517,7 @@ class RouteAnalyzer(ast.NodeVisitor):
                 if 'f"' in line or "f'" in line:
                     if re.search(pattern, line, re.IGNORECASE):
                         self._current_func.has_sensitive_leak = True
-                        self._current_func.findings.append(Finding(
+                        self._current_func.findings.append(ErrorHandlingFinding(
                             severity=Severity.WARNING.value,
                             category="SENSITIVE_LEAK",
                             message=f"{description} সনাক্ত — `{line.strip()[:80]}`",
@@ -534,7 +534,7 @@ class RouteAnalyzer(ast.NodeVisitor):
                 # শুধু error/raise context-এ
                 if any(kw in line.lower() for kw in ['error', 'detail', 'return', 'raise']):
                     self._current_func.has_sensitive_leak = True
-                    self._current_func.findings.append(Finding(
+                    self._current_func.findings.append(ErrorHandlingFinding(
                         severity=Severity.WARNING.value,
                         category="SENSITIVE_LEAK",
                         message=f"{description} সনাক্ত — `{line.strip()[:80]}`",
@@ -635,7 +635,7 @@ class ConsistencyChecker:
     def __init__(self, routes_dir: str):
         self.routes_dir = Path(routes_dir)
         self.file_analyses: list[FileAnalysis] = []
-        self.all_findings: list[Finding] = []
+        self.all_findings: list[ErrorHandlingFinding] = []
         self.total_functions = 0
         self.total_critical = 0
         self.total_warning = 0
@@ -782,7 +782,7 @@ class ConsistencyChecker:
         error_patterns = all_patterns - {"NoErrorHandling"}
         if len(error_patterns) > 1:
             pattern_list = ", ".join(sorted(error_patterns))
-            file_analysis.findings.append(Finding(
+            file_analysis.findings.append(ErrorHandlingFinding(
                 severity=Severity.WARNING.value,
                 category="MIXED_PATTERNS",
                 message=f"একই ফাইলে ভিন্ন error patterns ব্যবহৃত: {pattern_list}",
@@ -866,7 +866,7 @@ class ConsistencyChecker:
         # প্রতিটি ভিন্ন code-এর জন্য finding তৈরি
         for entry in entries:
             if entry['code'] != expected:
-                self.all_findings.append(Finding(
+                self.all_findings.append(ErrorHandlingFinding(
                     severity=Severity.WARNING.value,
                     category="INCONSISTENT_STATUS_CODE",
                     message=(f'"{scenario}" এর জন্য status_code={entry["code"]} ব্যবহৃত '
@@ -1237,3 +1237,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
