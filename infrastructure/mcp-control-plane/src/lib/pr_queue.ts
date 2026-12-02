@@ -116,7 +116,7 @@ export function assertValidEntries(entries: PrQueueEntry[]): void {
   }
 }
 
-/** level 1..3 — scheduled reconcile (level, PR#) ক্রমে স্থায়ী-প্রায়োরিটি। */
+/** বাংলা: level 1..3 যোগাযোগ-শ্রেণি; তালিকার অবস্থানই স্থায়ী manual rank। */
 function assertLevel(level: number): number {
   if (!Number.isInteger(level) || level < 1 || level > 3) throw new Error(`invalid level ${level} (1..3)`);
   return level;
@@ -175,7 +175,7 @@ export function applyPrQueueOp(entries: PrQueueEntry[], op: PrQueueOp): PrQueueE
       }
       const target = op.action === "promote" ? 0 : op.action === "demote" ? entries.length - 1 : (op.position as number) - 1;
       const next = move(entries, idx, target);
-      // level সহ দিলে স্থায়ী-প্রায়োরিটি — scheduled reconcile (level, PR#)-ক্রমে এটিই রাখে
+      // বাংলা: level কেবল যোগাযোগ-শ্রেণি; scheduled reconcile তালিকার manual move অক্ষত রাখে
       if (op.level != null) {
         const j = next.findIndex((e) => e.pr === op.pr && e.repo === repo);
         next[j] = { ...next[j], level: assertLevel(op.level) };
