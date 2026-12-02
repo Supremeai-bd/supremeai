@@ -35,7 +35,7 @@ from pathlib import Path
 
 
 @dataclass
-class Finding:
+class HealthCheckFinding:
     severity: str  # CRITICAL | HIGH | MEDIUM | LOW
     category: str
     file: str
@@ -46,11 +46,11 @@ class Finding:
 
 @dataclass
 class Report:
-    findings: list[Finding] = field(default_factory=list)
+    findings: list[HealthCheckFinding] = field(default_factory=list)
 
     def add(self, severity, category, file, line, message, suggestion=""):
         self.findings.append(
-            Finding(severity, category, file, line, message, suggestion)
+            HealthCheckFinding(severity, category, file, line, message, suggestion)
         )
 
     def summary(self) -> dict:
@@ -681,3 +681,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
