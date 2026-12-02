@@ -30,15 +30,8 @@ from database.tenant_db import TenantAwareFirestore
 
 
 # ── Enums & Constants ───────────────────────────────────────────────────────
-class RiskLevel(StrEnum):
-    """Churn risk severity levels."""
-
-    LOW = "low"
-    MEDIUM = "medium"
-    HIGH = "high"
-    CRITICAL = "critical"
-
-
+# Duplicate of the canonical RiskLevel (identical values). Now one source.
+from core.contracts.canonical import RiskLevel  # noqa: F401
 class UserSegment(StrEnum):
     """Automatic user segments."""
 
