@@ -36,7 +36,7 @@ class AgentStatus(enum.StrEnum):
     UNDER_REVIEW = "under_review"
 
 
-class MetricType(enum.StrEnum):
+class MetricName(enum.StrEnum):
     """Types of performance metrics tracked."""
 
     RESPONSE_TIME_MS = "response_time_ms"
@@ -148,7 +148,7 @@ class PerformanceMetric(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     agent_name: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
-    metric_type: Mapped[MetricType] = mapped_column(String(50), index=True, nullable=False)
+    metric_type: Mapped[MetricName] = mapped_column(String(50), index=True, nullable=False)
     value: Mapped[float] = mapped_column(Float, nullable=False)
     unit: Mapped[str] = mapped_column(String(50), nullable=False)
     context: Mapped[dict[str, Any]] = mapped_column(
