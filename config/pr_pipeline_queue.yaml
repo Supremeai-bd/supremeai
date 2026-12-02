@@ -38,3 +38,21 @@ queue:
     lane: agent
     status: open
     reason: "P0 false alarm fix (#1166): verified live against production Supabase - database and all API keys are healthy (real table query returns HTTP 200 with the publishable key). The P0 came from the health probe testing the wrong endpoint (bare /rest/v1/ root, which this project restricts to secret/service_role keys by design) and not recognizing that restriction as distinct from a rejected credential. Existing _health_check fallback mechanism (built for a different cause, PGRST126/#1032) already handles this correctly once triggered - broadened its detection to also match this project's actual root-restriction response. Verified the fallback against the live instance before writing code. tsc clean, full test suite passes with a new case using the exact live response body."
+  - pr: 1249
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 383
+    repo: supremeai-public
+    level: 2
+    lane: owner-merge
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1247
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "Fixes #1069 (duplicated as #1245/#1248): js_dep_cve_guard.py hardcoded to the removed studio/ surface, silently no-op'ing every run while 4 real production JS packages (mcp-control-plane, edge-gateway, vscode, cloudflare-worker) had zero CVE/license coverage. Already a thorough, well-tested fix (9/9 + 6/6 self-tests per the bridge work order, baseline re-floored from a live OSV query against the real surfaces, 0 vulnerabilities found). Reviewing and registering, not re-deriving - this was already done well by an earlier bridge submission."
