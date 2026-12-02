@@ -35,7 +35,7 @@ async def test_performance_monitor_recording_and_reports():
 
 
 def test_anomaly_detector_z_score():
-    from evolution.performance_monitor import AnomalyDetector
+    from evolution.performance_monitor import PerformanceAnomalyDetector as AnomalyDetector
 
     detector = AnomalyDetector(config={"std_dev_threshold": 2.0})
 
