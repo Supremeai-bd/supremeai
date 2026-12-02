@@ -69,3 +69,73 @@ def test_guard_itself_is_wired_into_ci() -> None:
     assert raw.count("tests/ci/test_pr_queue_rank_sync.py") >= 2, (
         "গার্ড-টেস্ট অবশ্যই unified-pipeline.yml-এর pytest-লিস্টে (উভয় টিয়ার) যুক্ত থাকবে"
     )
+
+def test_reconcile_drops_stale_adds_missing_orders_level_then_lowest_pr() -> None:
+    m = _load_module()
+    entries = [
+        {"pr": 1127, "repo": "supremeai", "level": 1, "lane": "agent", "status": "open", "reason": "স্টেল"},
+        {"pr": 1117, "repo": "supremeai", "level": 1, "lane": "bridge", "status": "open", "reason": "x"},
+        {"pr": 1108, "repo": "supremeai", "level": 2, "lane": "bridge", "status": "open", "reason": "y"},
+    ]
+    live = {"supremeai": {1117, 1108, 1133}, "supremeai-public": {301}}
+    new, report = m.reconcile_entries(entries, live)
+    seq = [(e["repo"], e["pr"]) for e in new]
+    assert seq == [
+        ("supremeai", 1117),          # level 1 — স্টেল 1127 বাদ
+        ("supremeai-public", 301),    # level 2, lowest-PR আগে
+        ("supremeai", 1108),
+        ("supremeai", 1133),          # কিউ-বহির্ভূত খোলা PR → auto-যোগ
+    ]
+    assert report["dropped"] == ["supremeai#1127"]
+    assert report["added"] == ["supremeai#1133", "supremeai-public#301"]
+    added = [e for e in new if e["pr"] == 1133][0]
+    assert added["level"] == 2 and added["status"] == "open" and added["lane"] == "agent"
+
+
+def test_reconcile_public_repo_entries_get_owner_merge_lane() -> None:
+    m = _load_module()
+    entries = [{"pr": 10, "repo": "supremeai", "level": 2, "status": "open"}]
+    live = {"supremeai": {10}, "supremeai-public": {301}}
+    new, _report = m.reconcile_entries(entries, live)
+    seq = [(e["repo"], e["pr"]) for e in new]
+    assert seq == [("supremeai", 10), ("supremeai-public", 301)]  # pr 10 < 301
+    assert new[-1]["lane"] == "owner-merge"  # cross-repo ডিফল্ট-লেন
+
+
+def test_reconcile_github_unavailable_is_fail_safe_noop() -> None:
+    m = _load_module()
+    entries = [{"pr": 7, "repo": "supremeai", "level": 1, "status": "open"}]
+    new, report = m.reconcile_entries(entries, {"supremeai": None, "supremeai-public": None})
+    assert new == entries
+    assert not report["dropped"] and not report["added"] and not report["reordered"]
+
+
+def test_reconcile_preserves_status_fix_note_and_reason() -> None:
+    m = _load_module()
+    entries = [
+        {"pr": 9, "repo": "supremeai", "level": 2, "lane": "bridge", "status": "needs-fix", "fix_note": "cast bug", "reason": "x"},
+        {"pr": 8, "repo": "supremeai", "level": 2, "lane": "bridge", "status": "open", "reason": "y"},
+    ]
+    live = {"supremeai": {8, 9}, "supremeai-public": set()}
+    new, _report = m.reconcile_entries(entries, live)
+    fx = [e for e in new if e["pr"] == 9][0]
+    assert fx["status"] == "needs-fix" and fx["fix_note"] == "cast bug" and fx["reason"] == "x"
+
+
+def test_render_queue_text_preserves_header_and_is_valid_yaml() -> None:
+    import yaml
+    m = _load_module()
+    original = QUEUE.read_text(encoding="utf-8")
+    entries = m.load_queue()
+    rendered = m.render_queue_text(original, entries)
+    header = original.split("  - pr:", 1)[0]
+    assert rendered.startswith(header), "হেডার/মন্তব্য byte-অক্ষত থাকতে হবে"
+    doc = yaml.safe_load(rendered)
+    assert [(e["repo"], e["pr"]) for e in doc["queue"]] == [(e["repo"], e["pr"]) for e in entries]
+
+
+def test_rank_sync_job_auto_prs_reconciled_queue() -> None:
+    raw = OPS.read_text(encoding="utf-8")
+    assert "sync_pr_queue_labels.py" in raw and "pr-queue-rank-sync" in raw
+    assert "config/pr_pipeline_queue.yaml" in raw, "reconcile-ফাইল টিকাতে auto-PR ধাপ থাকতে হবে"
+    assert "contents: write" in raw, "push-ক্ষমতা ছাড়া reconcile-ফাইল হারিয়ে যাবে"
