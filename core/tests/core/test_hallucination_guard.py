@@ -11,11 +11,11 @@ from core.errors.error_pattern_db import ErrorPatternDB
 from core.factual_verifier import FactualVerifier
 from core.generation_monitor import GenerationMonitor
 from core.output_validator import OutputValidator
-from core.security.input_sanitizer import InputSanitizer
+from core.security.input_sanitizer import PiiSanitizer
 
 
 def test_input_sanitizer():
-    sanitizer = InputSanitizer()
+    sanitizer = PiiSanitizer()
     res = sanitizer.sanitize("predict lottery numbers")
     assert res["is_valid"] is False
     assert "lottery" in res["reason"]
@@ -156,3 +156,4 @@ def test_error_pattern_db():
     # Cleanup test db
     if os.path.exists("test_patterns.db"):
         os.remove("test_patterns.db")
+
