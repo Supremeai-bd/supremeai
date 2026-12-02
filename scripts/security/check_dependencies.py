@@ -25,7 +25,7 @@ def run_command(command: str, working_dir: Path) -> bool:
     print("-" * 40)
     try:
         # shell=True ব্যবহার করা হচ্ছে কারণ pnpm এবং poetry সরাসরি এক্সিকিউটেবল হতে পারে
-        process = subprocess.run(
+        process = subprocess.run(# nosemgrep: supremeai-no-shell-true -- pnpm/poetry wrapper invocations (see the Bengali note above)
             command,
             shell=True,
             check=True,
