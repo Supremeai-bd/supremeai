@@ -54,6 +54,10 @@ class EnhancedQueuePriority(int, Enum):
     CRITICAL = 3
 
 
+# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+TaskPriority = EnhancedQueuePriority
+
+
 @dataclass
 class TaskResult:
     task_id: str
@@ -76,7 +80,7 @@ class TaskResult:
 class TaskMetadata:
     task_id: str
     name: str
-    priority: EnhancedQueuePriority
+    priority: TaskPriority
     created_at: float
     max_retries: int = 3
     timeout: int = 300
@@ -187,7 +191,7 @@ class TaskQueue:
         func: Callable,
         *args,
         task_name: str | None = None,
-        priority: EnhancedQueuePriority = EnhancedQueuePriority.NORMAL,
+        priority: TaskPriority = TaskPriority.NORMAL,
         max_retries: int = 3,
         timeout: int = 300,
         backend: QueueBackend | None = None,
@@ -426,7 +430,7 @@ class TaskQueue:
         task_id: str,
         args: tuple,
         kwargs: dict,
-        priority: EnhancedQueuePriority,
+        priority: TaskPriority,
     ) -> None:
         """বাংলা মন্তব্য: Redis sorted set-এ task push। Lazy import।"""
         from core.cache.redis_manager import redis_manager
@@ -461,7 +465,7 @@ class TaskQueue:
         task_id: str,
         args: tuple,
         kwargs: dict,
-        priority: EnhancedQueuePriority,
+        priority: TaskPriority,
     ) -> None:
         """বাংলা মন্তব্য: GCP Pub/Sub publish। Blocking call-কে thread-এ offload।"""
         from google.cloud import pubsub_v1  # lazy import
@@ -492,7 +496,7 @@ class TaskQueue:
         task_id: str,
         args: tuple,
         kwargs: dict,
-        priority: EnhancedQueuePriority,
+        priority: TaskPriority,
     ) -> None:
         """বাংলা মন্তব্য: Celery task submit — lazy import and Singleton app instance।"""
         from celery import Celery  # lazy import
