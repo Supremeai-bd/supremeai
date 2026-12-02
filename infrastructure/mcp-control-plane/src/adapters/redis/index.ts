@@ -58,11 +58,14 @@ function clientForAccount(account: RedisAccountConfig): ChainClient | null {
       ping: async () => await redis.ping(),
       info: async () => {
         try {
-          // @ts-ignore
-          const res = await redis.info();
+          // বাংলা মন্তব্য (#1042): এই SDK-তে info() নেই; typed raw-command API ব্যবহার করি।
+          const res = await redis.exec<string>(["INFO"]);
           return typeof res === "string" ? res : JSON.stringify(res);
         } catch (err) {
-  console.error(err instanceof Error ? err.name : "error");
+          // বাংলা মন্তব্য: quota-কে unsupported বলে চাপা দিলে outer chain কখনো rotate করবে না।
+          const message = err instanceof Error ? err.message : String(err);
+          if (responseIndicatesQuotaExhaustion(0, message)) throw err;
+          console.error(err instanceof Error ? err.name : "error");
           return "INFO command not fully supported on Upstash REST cache.";
         }
       },
@@ -152,6 +155,7 @@ export async function pingRedis(): Promise<{
   mode: string;
   activePrimary: string;
   chainSize: number;
+  attemptedAccountCount: number;
   attemptedAccounts: Array<{ account: string; mode: string; ok: boolean; error?: string }>;
   chainStatus: unknown;
 }> {
@@ -166,7 +170,9 @@ export async function pingRedis(): Promise<{
     account: client.account,
     mode: client.mode,
     activePrimary: getActiveRedisAccount().label,
-    chainSize: attempts.length,
+    // বাংলা মন্তব্য: configured capacity ও সত্যিই probed account আলাদা প্রমাণ।
+    chainSize: buildAccountChain().length,
+    attemptedAccountCount: attempts.length,
     attemptedAccounts: attempts.map(({ account, mode, ok, error }) => ({ account, mode, ok, error })),
     chainStatus: quotaChainStatus(),
   };
