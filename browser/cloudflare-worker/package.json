@@ -1,0 +1,9 @@
+{
+  "name": "supremeai-browser-worker",
+  "version": "1.0.0",
+  "license": "LicenseRef-Proprietary",
+  "type": "module",
+  "dependencies": {
+    "@cloudflare/puppeteer": "2.0.1"
+  }
+}

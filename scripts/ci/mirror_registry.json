@@ -1,0 +1,223 @@
+{
+  "schema": "mirror-registry/1",
+  "updated": "2026-11-30",
+  "authority": "Issue #990 Phase 3 + Issue #996 P1.1 W0–W8 (Post-Batch-4 P0–P6 completed: 72 -> 10 cross-repo pairs, permanent floor <= 20, new=0). Rule 12/13.",
+  "notes": "প্রতিটি entry: source_ssot (আসল কোথায়), consumer (কোথায় কপি বাস করে), sync_mechanism, প্রমাণ-গার্ড (drift_guard স্ক্রিপ্ট বা proving_test — দুই-একটি অবশ্যই থাকতে হবে), in-repo হলে expiry নেই কিন্তু review_date থাকবে; cross-repo হলে expiry বাধ্যতামূলক এবং cross_repo_clone_allowlist.json-এ ম্যাচিং glob থাকতে হবে। decommission_waves = mirror-decommission রোডম্যাপের ওয়েভ ম্যাপ (Issue #996 P1.1 W1–W7 সম্পন্ন: PR #241, #242, #245 — ক্রস-রিপো পেয়ার ৭২ -> ৩৩)।",
+  "entries": [
+    {
+      "id": "in-repo/browser-url-policy",
+      "kind": "in-repo",
+      "source_ssot": "core/url_policy.py",
+      "consumer": "browser/url_policy.py",
+      "sync_mechanism": "byte-identity (manual sync on SSOT change)",
+      "proving_test": "tests/test_url_policy_single_source.py",
+      "reason": "browser runtime core-এর SSRF policy আলাদা প্রসেসে ব্যবহার করে; import-চক্র এড়াতে vendored mirror",
+      "review_date": "2027-05-31"
+    },
+    {
+      "id": "in-repo/studio-vendored",
+      "kind": "in-repo",
+      "source_ssot": "upstream: Open WebUI foundation (#557 vendored)",
+      "consumer": "studio/**",
+      "sync_mechanism": "vendored snapshot (manual upstream re-vendor)",
+      "proving_test": "scripts/ci/check_studio_size_budget.py",
+      "reason": "third-party Open WebUI foundation — ভেন্ডর করা স্ন্যাপশট; প্রতি-ফাইল dup গার্ডের বাইরে",
+      "review_date": "2027-05-31"
+    },
+    {
+      "id": "in-repo/core-github",
+      "kind": "in-repo",
+      "source_ssot": "core/github/** (canonical governance copy)",
+      "consumer": "core/github/**",
+      "sync_mechanism": "self-canonical (#549) — dup-guard ignore এন্ট্রি ব্যাখ্যাসহ",
+      "proving_test": "tests/test_repo_paths.py",
+      "reason": "governance mirror (#549, plan_duplicate_refactors.py) — single-source সিদ্ধান্ত টেস্টে আটকে আছে",
+      "review_date": "2027-05-31"
+    },
+    {
+      "id": "in-repo/scripts-ops-mirror",
+      "kind": "in-repo",
+      "source_ssot": "scripts/**",
+      "consumer": "scripts/ops/**",
+      "sync_mechanism": "mirror_drift_guard-নির্দেশিত sync",
+      "drift_guard": "scripts/ci/mirror_drift_guard.py",
+      "reason": "ops লেন scripts/** এর ইচ্ছাকৃত mirror; drift সেই গার্ডই ধরে",
+      "review_date": "2027-05-31"
+    },
+    {
+      "id": "cross-repo/packages-contracts",
+      "kind": "cross-repo",
+      "source_ssot": "supremeai-public:packages/contracts/**",
+      "consumer": "packages/contracts/**",
+      "sync_mechanism": "patch-lane",
+      "proving_test": "tests/test_cross_repo_duplicates.py",
+      "reason": "Contract mirrors (models/roles/sync-protocol/themes/inbox-adapter) intentionally shared with the public app; source of truth tracked in the public repo",
+      "expiry": "2027-05-31"
+    },
+    {
+      "id": "cross-repo/patch-tooling",
+      "kind": "cross-repo",
+      "source_ssot": "supremeai:scripts/ci/*cross_repo_patch*.py",
+      "consumer": "scripts/ci/*cross_repo_patch*.py",
+      "sync_mechanism": "patch-lane",
+      "proving_test": "tests/test_cross_repo_duplicates.py",
+      "reason": "patch lane নিজেই দুই রিপোতে একই টুলিং দাবি করে — baseline-এ ৩টি জ্ঞাত pair; decommission নয়, intentional",
+      "expiry": "2027-05-31"
+    },
+    {
+      "id": "cross-repo/ci-detect-new-duplicates",
+      "kind": "cross-repo",
+      "source_ssot": "supremeai:scripts/ci/detect_new_duplicates.py",
+      "consumer": "scripts/ci/detect_new_duplicates.py",
+      "sync_mechanism": "patch-lane",
+      "proving_test": "tests/test_cross_repo_duplicates.py",
+      "reason": "ঘোষিত CI duplicate-regression প্যারিটি টুইন — পাবলিক CI-তে verify_ci_parity_twins.py দ্বারা SHA-256 যাচাইকৃত (#251)",
+      "expiry": "2027-05-31"
+    },
+    {
+      "id": "cross-repo/ci-workflow-annotation-summary",
+      "kind": "cross-repo",
+      "source_ssot": "supremeai:scripts/ci/workflow_annotation_summary.py",
+      "consumer": "scripts/ci/workflow_annotation_summary.py",
+      "sync_mechanism": "patch-lane",
+      "proving_test": "tests/test_cross_repo_duplicates.py",
+      "reason": "ঘোষিত CI workflow-warning সারসংক্ষেপ এক্স্যাক্ট টুইন — পাবলিক CI-তে verify_ci_parity_twins.py দ্বারা বাইট-টু-বাইট যাচাইকৃত (#251)",
+      "expiry": "2027-05-31"
+    }
+  ],
+  "decommission_waves": [
+    {
+      "wave": "W0",
+      "domain": "instrumentation",
+      "private_globs": [],
+      "expected_pair_count": 72,
+      "owner_gate": false,
+      "status": "completed",
+      "note": "registry scaffold + watcher per-domain breakdown + রোডম্যাপ ম্যাপ"
+    },
+    {
+      "wave": "W1",
+      "domain": "small pure-shim routes",
+      "private_globs": [
+        "infrastructure/edge-gateway/src/routes/captchaConfig.ts",
+        "infrastructure/edge-gateway/src/routes/feedback.ts",
+        "infrastructure/edge-gateway/src/routes/telemetry.ts",
+        "infrastructure/edge-gateway/src/routes/mcpMemory.ts",
+        "infrastructure/edge-gateway/src/routes/mcpModelRegistry.ts"
+      ],
+      "expected_pair_count": 62,
+      "owner_gate": true,
+      "status": "hard_cut_completed",
+      "public_pr": "Supremeai-bd/supremeai-public#241, Supremeai-bd/supremeai-public#242",
+      "note": "Batch 1 (#241) + Batch 2 (#242)-এ captcha-config, feedback, telemetry, mcp/memory ও mcp/models সম্পূর্ণভাবে supremeai-core-edge থিন রিলেতে রূপান্তরিত"
+    },
+    {
+      "wave": "W2",
+      "domain": "functions/_lib core + mcp-tower",
+      "private_globs": [
+        "infrastructure/edge-gateway/src/lib/edgeRuntime.ts",
+        "infrastructure/edge-gateway/src/lib/creditPackages.ts",
+        "infrastructure/edge-gateway/src/lib/githubPullActions.ts",
+        "infrastructure/edge-gateway/src/routes/mcpTower.ts"
+      ],
+      "expected_pair_count": 60,
+      "owner_gate": true,
+      "status": "hard_cut_completed",
+      "public_pr": "Supremeai-bd/supremeai-public#242, Supremeai-bd/supremeai-public#245",
+      "note": "mcp-tower ও packages থিন রিলে (#242), creditPackages.ts ডিলিট এবং githubPullActions.ts থেকে অ্যাডমিন রুট অপসারণ (#245)"
+    },
+    {
+      "wave": "W3",
+      "domain": "research + user/memory + share",
+      "private_globs": [
+        "infrastructure/edge-gateway/src/lib/deepResearchEngine.ts",
+        "infrastructure/edge-gateway/src/lib/userMemories.ts",
+        "infrastructure/edge-gateway/src/routes/research.ts",
+        "infrastructure/edge-gateway/src/routes/share.ts"
+      ],
+      "expected_pair_count": 58,
+      "owner_gate": true,
+      "status": "hard_cut_completed",
+      "public_pr": "Supremeai-bd/supremeai-public#242, Supremeai-bd/supremeai-public#245",
+      "note": "deepResearchEngine, userMemories ও userTeam সার্ভার মিরর ডিলিট এবং research/share/memories/team প্রাইভেট এজ গেটওয়ে রিলেতে স্থানান্তরিত"
+    },
+    {
+      "wave": "W4",
+      "domain": "pool/provider",
+      "private_globs": [
+        "infrastructure/edge-gateway/src/lib/providerVault.ts",
+        "infrastructure/edge-gateway/src/lib/poolStore.ts",
+        "infrastructure/edge-gateway/src/lib/ipClassifier.ts",
+        "infrastructure/edge-gateway/src/lib/poolProvidersManifest.ts",
+        "infrastructure/edge-gateway/src/routes/pool.ts"
+      ],
+      "expected_pair_count": 57,
+      "owner_gate": true,
+      "status": "hard_cut_completed",
+      "public_pr": "Supremeai-bd/supremeai-public#242, Supremeai-bd/supremeai-public#245",
+      "note": "poolStore.ts ও providerVault.ts সম্পূর্ণ অপসারিত; /api/pool/* ও /api/admin/provider-keys* supremeai-core-edge রিলেতে স্থানান্তরিত"
+    },
+    {
+      "wave": "W5",
+      "domain": "agent/workspace",
+      "private_globs": [
+        "infrastructure/edge-gateway/src/lib/agentLocalTools.ts",
+        "infrastructure/edge-gateway/src/lib/agentToolContracts.ts",
+        "infrastructure/edge-gateway/src/lib/scheduleExecution.ts",
+        "infrastructure/edge-gateway/src/routes/agentExecute.ts"
+      ],
+      "expected_pair_count": 57,
+      "owner_gate": true,
+      "status": "hard_cut_completed",
+      "public_pr": "Supremeai-bd/supremeai-public#242",
+      "note": "agentLocalTools.ts অপসারিত এবং /api/agent/execute ও /api/schedules/tick থিন এজ রিলেতে রূপান্তরিত"
+    },
+    {
+      "wave": "W6",
+      "domain": "auth",
+      "private_globs": [
+        "infrastructure/edge-gateway/src/routes/passkey.ts",
+        "infrastructure/edge-gateway/src/routes/totp.ts"
+      ],
+      "expected_pair_count": 53,
+      "owner_gate": true,
+      "status": "hard_cut_completed",
+      "public_pr": "Supremeai-bd/supremeai-public#241, Supremeai-bd/supremeai-public#245",
+      "note": "passkey (#241) এবং totp + verify-2fa (#245) প্রাইভেট এজ গেটওয়ে রিলেতে রূপান্তরিত (auth domain cross-repo pairs = 0)"
+    },
+    {
+      "wave": "W7",
+      "domain": "admin/control-plane",
+      "private_globs": [
+        "infrastructure/edge-gateway/src/lib/admin*",
+        "infrastructure/edge-gateway/src/routes/adminRoutes.ts",
+        "infrastructure/edge-gateway/src/routes/controlPlane.ts",
+        "infrastructure/edge-gateway/src/lib/controlPlaneShared.ts",
+        "infrastructure/edge-gateway/src/lib/sharedTypes.ts"
+      ],
+      "expected_pair_count": 33,
+      "owner_gate": true,
+      "status": "hard_cut_completed",
+      "public_pr": "Supremeai-bd/supremeai-public#245",
+      "note": "functions/_lib/admin* ও coreAdminBridge.ts সম্পূর্ণ অপসারিত; ১০০% সার্ভার/এজ মিরর ডিকমিশন সম্পন্ন (৭২ -> ৩৩ পেয়ার; অবশিষ্ট কেবল ক্লায়েন্ট UI DTO/টাইপ ও CI গার্ড)"
+    },
+    {
+      "wave": "W8",
+      "domain": "studio contracts + admin DTOs + CI twins (P0–P6)",
+      "private_globs": [
+        "infrastructure/edge-gateway/src/lib/githubPipelineMetrics.ts",
+        "infrastructure/edge-gateway/src/lib/controlPlaneShared.ts",
+        "infrastructure/edge-gateway/src/lib/ipClassifier.ts",
+        "infrastructure/edge-gateway/src/lib/poolProvidersManifest.ts",
+        "infrastructure/edge-gateway/src/lib/agentToolContracts.ts",
+        "infrastructure/edge-gateway/src/lib/scheduleExecution.ts",
+        "infrastructure/edge-gateway/src/lib/sharedTypes.ts"
+      ],
+      "expected_pair_count": 10,
+      "owner_gate": true,
+      "status": "hard_cut_completed",
+      "public_pr": "Supremeai-bd/supremeai-public#249, Supremeai-bd/supremeai-public#250, Supremeai-bd/supremeai-public#251",
+      "note": "Batch 5 (#249 অ্যাডমিন DTO ও এজ শিম), Batch 6 (#250 জেনারেটেড src/contracts.ts সারফেস) ও Batch 7 (#251 CI টুইন প্যারিটি গার্ড ও স্টেলথ ওয়েবহুক) শেষে পেয়ার ৭২ -> ৩৩ -> ১০ (স্থায়ী ফ্লোর <= ২০ অর্জিত, new=0)"
+    }
+  ]
+}

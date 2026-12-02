@@ -1,0 +1,16 @@
+{
+  "name": "devtools-audit",
+  "version": "1.0.0",
+  "license": "MIT",
+  "description": "",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "dependencies": {
+    "axe-core": "^4.14.0",
+    "playwright-core": "^1.44.1",
+    "@sparticuz/chromium": "^123.0.1"
+  }
+}

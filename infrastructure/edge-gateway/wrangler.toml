@@ -1,0 +1,11 @@
+# বাংলা মন্তব্য: SupremeAI প্রাইভেট এজ গেটওয়ে ওয়ার্কার কনফিগারেশন ($0 Cloudflare Free Tier — 100k req/day, 0ms cold start)।
+# কোনো গোপন কী (SUPABASE_SERVICE_ROLE_KEY, AUTH_SECRET, TURNSTILE_SECRET_KEY, INFISICAL_TOKEN) কখনোই এই ফাইলে লেখা যাবে না;
+# প্রোডাকশনে সবসময় `npx wrangler secret put <KEY>` দিয়ে সেট করতে হবে।
+
+name = "supremeai-core-edge"
+main = "src/index.ts"
+compatibility_date = "2026-03-01"
+
+[vars]
+SUPREMEAI_BACKEND_URL = "https://supremeai-api-ulw0.onrender.com"
+SUPREMEAI_APP_VERSION = "2.5.4"

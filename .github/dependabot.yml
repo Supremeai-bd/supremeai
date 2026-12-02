@@ -1,0 +1,231 @@
+# Dependabot — risk-tiered grouping + docker ecosystem (#2472, #2525)
+# বাংলা মন্তব্য: Dependabot risk-tiered group config — প্রতি ইকোসিস্টেমে patch/minor
+# একসাথে (low-risk, auto-verify যোগ্য), major আলাদা (high-risk, manual review বাধ্যতামূলক)।
+# Issue #2472: আগে সব update-type একসাথে গ্রুপ হতো — major bump-ও silent merge হয়ে যেত।
+# এখন major আলাদা PR — `pull_request_target` verify-bump workflow তাকে block করবে
+# যতক্ষণ না risk-tiered label যাচাই হয়।
+#
+# বাংলা মন্তব্য (#1132, fresh-verify 2026-12-02): নিরপেক্ষ code-search ইনভেন্টরি প্রমাণ
+# করেছে রুটে package.json ও Dockerfile **নেই** — তাই npm/docker-এর `/` ডিরেক্টরি-ব্লক
+# দুটি নীরবে অকার্য ছিল (Dependabot-এর লগে খালি/error স্ক্যান)। এখন প্রতিটি ব্লক প্রকৃত
+# manifest-পথে ইচ্ছাকৃতভাবে নির্দেশিত — লাইভ-রানটাইম সারফেস আগে, ডেভ-সারফেস পরে;
+# risk label এখন প্রতি-সারফেস নীতি প্রকাশ করে (লাইভ = বেশি সতর্ক), blanket `risk:low`
+# আর বড় পৃষ্ঠ ঢেকে রাখে না। #2525-এর docker-watch চুক্তি অক্ষত।
+version: 2
+updates:
+  # ─── Python (core) ───
+  # Fix (wiring audit 2026-11-11): "/backend" no longer exists — the Python
+  # manifest lives at core/pyproject.toml, so pip updates were silently dead.
+  - package-ecosystem: "pip"
+    directory: "/core"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 2  # 1 patch/minor group + 1 major (if any)
+    groups:
+      # LOW-RISK: patch + minor bumps batched into one PR (auto-verify eligible)
+      backend-patch-minor:
+        update-types:
+          - "patch"
+          - "minor"
+        patterns:
+          - "*"
+      # NOTE: major bumps are intentionally NOT grouped — they get their own PR
+      # and require explicit verification per #2472.
+    reviewers:
+      - "SaifulHaqueNiloy"
+    labels:
+      - "dependencies"
+      - "security"
+      - "risk:low"  # default for the grouped patch/minor PR
+
+  # ─── npm: লাইভ-রানটাইম সারফেস (Tower, edge-gateway, CF worker/proxy) ───
+  # বাংলা (#1132): `/` ছিল স্টেল — প্রকৃত manifest এই পাঁচ পথে। প্রতিটি আলাদা ব্লক
+  # কারণ Dependabot প্রতি-ব্লকেই একটি lock জগৎ দেখে; লাইভ সারফেস বেশি সতর্ক label।
+  - package-ecosystem: "npm"
+    directory: "/infrastructure/mcp-control-plane"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 2
+    groups:
+      mcp-plane-patch-minor:
+        update-types:
+          - "patch"
+          - "minor"
+        patterns:
+          - "*"
+    reviewers:
+      - "SaifulHaqueNiloy"
+    labels:
+      - "dependencies"
+      - "risk:medium"  # লাইভ Tower — deploy স্পর্শ করে
+
+  - package-ecosystem: "npm"
+    directory: "/infrastructure/edge-gateway"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 2
+    groups:
+      edge-gateway-patch-minor:
+        update-types:
+          - "patch"
+          - "minor"
+        patterns:
+          - "*"
+    reviewers:
+      - "SaifulHaqueNiloy"
+    labels:
+      - "dependencies"
+      - "risk:medium"  # লাইভ edge proxy
+
+  - package-ecosystem: "npm"
+    directory: "/browser/cloudflare-worker"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 2
+    groups:
+      browser-worker-patch-minor:
+        update-types:
+          - "patch"
+          - "minor"
+        patterns:
+          - "*"
+    reviewers:
+      - "SaifulHaqueNiloy"
+    labels:
+      - "dependencies"
+      - "risk:medium"  # লাইভ worker
+
+  - package-ecosystem: "npm"
+    directory: "/infrastructure/cloudflare-studio-proxy"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 2
+    groups:
+      studio-proxy-patch-minor:
+        update-types:
+          - "patch"
+          - "minor"
+        patterns:
+          - "*"
+    reviewers:
+      - "SaifulHaqueNiloy"
+    labels:
+      - "dependencies"
+      - "risk:medium"  # লাইভ pages-proxy
+
+  # ─── npm: ডেভ-সারফেস (vscode এক্সটেনশন) ───
+  - package-ecosystem: "npm"
+    directory: "/vscode"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 2
+    groups:
+      vscode-patch-minor:
+        update-types:
+          - "patch"
+          - "minor"
+        patterns:
+          - "*"
+    reviewers:
+      - "SaifulHaqueNiloy"
+    labels:
+      - "dependencies"
+      - "risk:low"  # ডেভ-সারফেস — লাইভ ট্রাফিক স্পর্শ করে না
+  # নোট (#1132): examples/* ও .agents/skills/* বাদ — শুধুমাত্র রেফারেন্স/টুলিং কপি,
+  # রানটাইম-ভোক্তা নেই; নতুন ব্লক যোগ করা হবে কেবল সেগুলি লাইভ হলে (prudence)।
+
+  # ─── GitHub Actions ───
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 1
+    groups:
+      actions-patch-minor:
+        update-types:
+          - "patch"
+          - "minor"
+        patterns:
+          - "*"
+    labels:
+      - "dependencies"
+      - "ci"
+      - "risk:low"
+
+  # ─── Docker base images (#2525) — প্রকৃত প্রোড Dockerfile প্রতি ব্লক ───
+  # বাংলা (#1132): `/` ছিল স্টেল; ইনভেন্টরি-প্রমাণিত প্রোড Dockerfile ডিরেক্টরি:
+  # core (api), gateway, browser, brain, worker, scraper। non-prod বার্যতালিকা:
+  # core/Dockerfile.ci, core/ecosystem/Dockerfile.test, swarm-worker.Dockerfile,
+  # infrastructure/ci-runner (CI-only), infrastructure/mcp-control-plane (Render
+  # env:node — Docker রানটাইম নয়)। risk:medium — বেস-ইমেজ bump রানটাইম ভাঙে।
+  - package-ecosystem: "docker"
+    directory: "/core"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 1
+    labels:
+      - "dependencies"
+      - "security"
+      - "risk:medium"
+
+  - package-ecosystem: "docker"
+    directory: "/gateway"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 1
+    labels:
+      - "dependencies"
+      - "security"
+      - "risk:medium"
+
+  - package-ecosystem: "docker"
+    directory: "/browser"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 1
+    labels:
+      - "dependencies"
+      - "security"
+      - "risk:medium"
+
+  - package-ecosystem: "docker"
+    directory: "/core/services/brain"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 1
+    labels:
+      - "dependencies"
+      - "security"
+      - "risk:medium"
+
+  - package-ecosystem: "docker"
+    directory: "/core/services/worker"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 1
+    labels:
+      - "dependencies"
+      - "security"
+      - "risk:medium"
+
+  - package-ecosystem: "docker"
+    directory: "/core/services/scraper"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 1
+    labels:
+      - "dependencies"
+      - "security"
+      - "risk:medium"

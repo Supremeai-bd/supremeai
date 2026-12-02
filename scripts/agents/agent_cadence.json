@@ -1,0 +1,19 @@
+{
+  "scheduled_roles": [
+    "ecosystem-scout",
+    "human-eye",
+    "rules-breaker",
+    "platform-guardian"
+  ],
+  "cadences_hours": {
+    "ecosystem-scout": 4,
+    "human-eye": 6,
+    "rules-breaker": 8,
+    "platform-guardian": 12
+  },
+  "merged_roles": {
+    "auditor": "platform-guardian",
+    "coder": "solver"
+  },
+  "notes": "Consolidated Roles: auditor -> platform-guardian, coder -> solver. Scheduled roles rotate on cadence when claimable issues <= 5."
+}

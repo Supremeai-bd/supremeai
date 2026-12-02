@@ -1,0 +1,479 @@
+"""বাংলা: দ্রুত pipeline মানে কম coverage নয়; fail-closed DAG ও একক test owner।"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+from scripts.ci import security_gate
+from scripts.ci import tiny_brain_pr_guard as guard
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / ".github/workflows/unified-pipeline.yml"
+JOBS = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+
+
+def commands(job):
+    return "\n".join(s.get("run", "") for s in JOBS[job].get("steps", []))
+
+
+def ancestors(name):
+    seen = set()
+    def visit(node):
+        parents = JOBS[node].get("needs", [])
+        for parent in ([parents] if isinstance(parents, str) else parents):
+            assert parent != name, "workflow dependency cycle"
+            if parent not in seen:
+                seen.add(parent)
+                visit(parent)
+    visit(name)
+    return seen
+
+
+def test_guardian_and_fatal_are_parallel_before_expensive_jobs():
+    assert JOBS["guardian-preflight"]["needs"] == ["resolve-execution-tier"]
+    assert JOBS["fatal-gate"]["needs"] == ["resolve-execution-tier"]
+    for name in ("fast-gate", "runtime-readiness", "codeql", "edge-gateway-gate",
+                 "syntax-and-governance-gate", "golden-eval-harness",
+                 "render-heavy-gate-fallback", "render-heavy-gate"):
+        assert {"guardian-preflight", "fatal-gate"} <= ancestors(name)
+    # বাংলা: expensive siblings একে অন্যের শেষ হওয়ার জন্য অকারণে অপেক্ষা করে না।
+    for name in ("codeql", "edge-gateway-gate", "syntax-and-governance-gate"):
+        assert "render-heavy-gate-fallback" not in ancestors(name)
+    for name in JOBS:
+        ancestors(name)
+
+
+def test_semantic_review_is_early_trusted_and_not_duplicated():
+    early = JOBS["guardian-preflight"]
+    checkout = early["steps"][0]
+    assert checkout["with"]["ref"] == "${{ github.event.pull_request.base.sha }}"
+    assert checkout["with"]["persist-credentials"] is False
+    assert all(value == "read" for value in early["permissions"].values())
+    names = [s.get("name", "") for s in early["steps"]]
+    assert names.index("Guardian eligibility report before expensive verification") < names.index("Load active LLM keys from Infisical")
+    assert "ai_semantic_pr_verifier.py --pr" in commands("guardian-preflight")
+    assert "ai_semantic_pr_verifier.py --pr" not in commands("runtime-readiness")
+    knowledge = next(s for s in early["steps"] if s.get("name", "").startswith("Verify AI decision records"))
+    assert knowledge["working-directory"] == "_verifier-base"
+    assert knowledge["continue-on-error"] is True
+    assert names.index("Load active LLM keys from Infisical") < names.index(knowledge["name"])
+    assert "verify_decision_records.py --pr" not in commands("runtime-readiness")
+    assert "guardian-preflight" in JOBS["cancel-on-tier1-fail"]["needs"]
+    assert "gh run cancel" in commands("cancel-on-tier1-fail")
+
+
+def test_codeql_is_mandatory_in_aggregate_and_landing_policy():
+    assert "codeql" in JOBS["verify-pr"]["needs"]
+    assert "codeql" in JOBS["ai-evaluate-and-approve"]["needs"]
+    assert "--sarif sarif-results" in commands("codeql")
+    assert not any(s.get("continue-on-error") for s in JOBS["codeql"]["steps"])
+    analyze = next(s for s in JOBS["codeql"]["steps"] if s.get("name") == "Perform CodeQL Analysis")
+    assert analyze["with"]["output"] == "sarif-results"
+
+
+def test_edge_gateway_has_one_owner_and_compatible_workers_types():
+    assert "npm run typecheck" in commands("edge-gateway-gate")
+    assert "Typecheck and test Private Core Edge Gateway" not in WORKFLOW.read_text()
+    assert any(s.get("with", {}).get("cache") == "npm" for s in JOBS["edge-gateway-gate"]["steps"]) or "npm ci" in commands("edge-gateway-gate")
+    manifest = json.loads((ROOT / "infrastructure/edge-gateway/package.json").read_text())
+    # বাংলা: Wrangler 4.170 changed its optional peer to types 5; pin the tested pair.
+    assert manifest["devDependencies"]["@cloudflare/workers-types"] == "5.20261201.1"
+    assert manifest["devDependencies"]["wrangler"] == "4.170.0"
+    assert "--force" not in commands("edge-gateway-gate")
+    assert "--legacy-peer-deps" not in commands("edge-gateway-gate")
+
+
+def test_only_real_read_only_guards_are_parallelized():
+    run = commands("syntax-and-governance-gate")
+    assert "run_all_guards.py --fast --jobs 2" in run
+    assert "--full --jobs" not in run
+
+
+def test_maintenance_cannot_move_main_or_mutate_frozen_source_baseline():
+    report = JOBS["regenerate-architecture-gap-baseline"]
+    assert report["permissions"].get("contents") == "read"
+    assert all(v == "read" for v in report["permissions"].values())
+    assert "architecture_gap_guardian.py --json" in commands("regenerate-architecture-gap-baseline")
+    assert "git push" not in commands("regenerate-architecture-gap-baseline")
+    artifact = next(s for s in report["steps"] if "upload-artifact" in s.get("uses", ""))
+    assert artifact["with"]["if-no-files-found"] == "error"
+    assert "${{ github.sha }}" in artifact["with"]["name"]
+    queue = commands("auto-update-open-prs")
+    assert "--live-queue" in queue and "--next-pr" in queue
+    assert "git push" not in queue and "git commit" not in queue
+    assert JOBS["auto-update-open-prs"]["concurrency"]["cancel-in-progress"] is False
+    assert {"fatal-gate", "syntax-and-governance-gate", "edge-gateway-gate"} <= ancestors("deploy-and-verify")
+
+
+def test_test_deduplication_preserves_cloud_and_local_coverage():
+    def test_paths(text):
+        return set(re.findall(r"(?:tests/|core/tests/|gateway/tests/|browser/tests/)[\w./-]+\.py", text))
+    fast = test_paths(commands("fast-gate"))
+    local = test_paths(next(s["run"] for s in JOBS["render-heavy-gate"]["steps"]
+                            if s.get("name") == "Tier 1 — Critical Security & Architecture Guards Suite"))
+    heavy = set((ROOT / "config/ci/pr-battery.args").read_text().splitlines())
+    moved = {
+        "tests/unit/test_telemetry_event_bus_guard.py", "tests/security/test_code_review_remediation_guards.py",
+        "tests/test_satellite_workflow_triggers.py", "core/tests/agents/test_agents_unified.py",
+        "tests/test_tiny_brain_guard.py", "tests/ci/test_deploy_environment_split.py",
+        "tests/test_ai_semantic_pr_verifier.py", "tests/test_free_route_policy_tool.py",
+        "browser/tests/test_relay_session_state.py", "browser/tests/test_relay_streaming.py",
+        "browser/tests/test_relay_kill_switch.py", "gateway/tests/test_injury_hysteresis.py",
+        "tests/test_web_surfaces_controls.py", "gateway/tests/test_web_engine_stream.py",
+        "tests/test_web_engine_health.py", "tests/test_web_engine_providers.py",
+    }
+    assert moved <= fast & local
+    assert not fast & heavy
+    assert "tests/ci/test_pr_pipeline_efficiency.py" in fast & local
+    assert "scripts/ops/wiring_atlas.py --check" not in commands("render-heavy-gate-fallback")
+    for path in fast | {p for p in heavy if p.endswith(".py")}:
+        assert (ROOT / path).is_file(), path
+
+
+def sarif(score="7.0", *, level="warning"):
+    return {"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "CodeQL", "rules": [
+        {"id": "py/example", "properties": {"security-severity": score}}]}},
+        "results": [{"ruleId": "py/example", "ruleIndex": 0, "level": level}]}]}
+
+
+@pytest.mark.parametrize("score,expected", [("6.9", 0), ("7", 1), ("9.8", 1), ("NaN", 1), ("bad", 1), ("11", 1), (True, 1)])
+def test_security_severity_threshold_and_invalid_metadata_fail_closed(tmp_path, score, expected):
+    path = tmp_path / "scan.sarif"
+    path.write_text(json.dumps(sarif(score)))
+    assert security_gate._evaluate_sarif(path)[0] == expected
+
+
+@pytest.mark.parametrize("case", ["empty_directory", "absent", "bad_json", "no_runs", "no_results", "wrong_tool", "failed_scan", "wrong_rule", "bad_index", "bad_level", "duplicate_rule", "missing_rule_id"])
+def test_missing_or_corrupt_scan_never_passes(tmp_path, case):
+    path = tmp_path / "scan.sarif"
+    if case == "empty_directory":
+        path = tmp_path
+    elif case == "bad_json":
+        path.write_text("{")
+    elif case != "absent":
+        doc = sarif("0")
+        run = doc["runs"][0]
+        if case == "no_runs": doc["runs"] = []
+        if case == "no_results": del run["results"]
+        if case == "wrong_tool": run["tool"]["driver"]["name"] = "unknown"
+        if case == "failed_scan": run["invocations"] = [{"executionSuccessful": False}]
+        if case == "wrong_rule": run["results"][0]["ruleId"] = "other"
+        if case == "bad_index": run["results"][0]["ruleIndex"] = -1
+        if case == "bad_level": run["results"][0]["level"] = "unknown"
+        if case == "duplicate_rule": run["tool"]["driver"]["rules"] *= 2
+        if case == "missing_rule_id": del run["tool"]["driver"]["rules"][0]["id"]
+        path.write_text(json.dumps(doc))
+    code, report = security_gate._evaluate_sarif(path)
+    assert code == 1 and report["errors"]
+
+
+def test_clean_scan_and_cli_error_report(tmp_path):
+    doc = sarif()
+    doc["runs"][0]["results"] = []
+    path = tmp_path / "scan.sarif"
+    path.write_text(json.dumps(doc))
+    assert security_gate._evaluate_sarif(path)[0] == 0
+    path.write_text(json.dumps(sarif("9")))
+    output = tmp_path / "result.json"
+    r = subprocess.run([sys.executable, str(ROOT / "scripts/ci/security_gate.py"), "--sarif", str(tmp_path),
+                        "--output", str(output)], capture_output=True, text=True, timeout=10, check=False)
+    assert r.returncode == 1
+    assert json.loads(output.read_text())["blocking_findings"]
+
+
+def test_multiple_reports_cannot_hide_a_bad_scan(tmp_path):
+    clean = sarif()
+    clean["runs"][0]["results"] = []
+    (tmp_path / "a.sarif").write_text(json.dumps(clean))
+    (tmp_path / "b.sarif").write_text(json.dumps(sarif("8.0")))
+    assert security_gate._evaluate_sarif(tmp_path)[0] == 1
+
+
+@pytest.mark.parametrize("states,blocked", [
+    (["CHANGES_REQUESTED", "COMMENTED"], True), (["CHANGES_REQUESTED", "APPROVED"], False),
+    (["DISMISSED"], False), (["APPROVED", "CHANGES_REQUESTED"], True),
+])
+def test_reviewer_latest_decisive_state_controls_hold(states, blocked):
+    reviews = [{"state": s, "user": {"login": "reviewer"}} for s in states]
+    assert bool(guard.review_block_reason("owner/repo", 1, lambda _: reviews)) == blocked
+
+
+def test_reviews_paginate_and_preserve_other_reviewers_hold():
+    first = [{"state": "COMMENTED", "user": {"login": "a"}}] * 99
+    first += [{"state": "CHANGES_REQUESTED", "user": {"login": "b"}}]
+    second = [{"state": "APPROVED", "user": {"login": "a"}}]
+    calls = []
+    def api(endpoint):
+        calls.append(endpoint)
+        return first if endpoint.endswith("=1") else second
+    assert guard.review_block_reason("owner/repo", 1, api) == "changes_requested"
+    assert len(calls) == 2
+    assert guard.review_block_reason("owner/repo", 1, lambda _: {}) == "review_evidence_unavailable"
+
+
+@pytest.mark.parametrize("case,rc", [("ready", 0), ("owner", 0), ("hold", 1), ("review", 1), ("api_error", 1), ("changed", 1)])
+def test_early_guardian_blocks_before_secrets_without_approving_merge(tmp_path, case, rc):
+    # বাংলা: real workflow heredoc চালাই; network/secret/action নয়, trusted policy seam mock।
+    directory = tmp_path / "scripts/ci"
+    directory.mkdir(parents=True)
+    source = f'''class BlockLanding(ValueError): pass
+HOLD_LABELS = {{"hold:needs-fix"}}
+def read_api(endpoint): return {{}}
+def _current_pr(number, **kwargs):
+    if {case!r} == "api_error": raise OSError("offline")
+    if {case!r} == "changed": raise BlockLanding("pr_head_changed")
+    return {{"labels": [{{"name": "hold:needs-fix"}}] if {case!r} == "hold" else [], "changed_files": 1}}
+def review_block_reason(*args): return "changes_requested" if {case!r} == "review" else None
+def _changed_paths(*args):
+    if {case!r} == "review": raise BlockLanding("changes_requested")
+    return {{"docs/a.md"}}
+def classify_tier(paths): return ("red" if {case!r} == "owner" else "green"), []
+def is_unverified_bridge_pr(pr): return False
+'''
+    # _current_pr নতুন trusted policy-তে review helper-ও enforce করে।
+    source = source.replace('    return {"labels":', '    if '+repr(case)+' == "review": raise BlockLanding("changes_requested")\n    return {"labels":')
+    (directory / "tiny_brain_pr_guard.py").write_text(source)
+    step = next(s for s in JOBS["guardian-preflight"]["steps"] if s.get("name", "").startswith("Guardian eligibility"))
+    body = "\n".join(step["run"].splitlines()[1:-1])
+    summary = tmp_path / "summary"
+    env = {**os.environ, "PR_NUMBER": "1", "GITHUB_REPOSITORY": "owner/repo", "EXPECTED_HEAD_SHA": "a"*40,
+           "EXPECTED_BASE_SHA": "b"*40, "TESTED_MERGE_SHA": "c"*40, "GITHUB_STEP_SUMMARY": str(summary)}
+    r = subprocess.run([sys.executable, "-c", body], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=10, check=False)
+    assert r.returncode == rc, r.stderr
+    report = json.loads(r.stdout.splitlines()[0])
+    assert report["decision"] in {"READY_FOR_CHECKS", "BLOCKED"}
+    assert "not merge approval" in summary.read_text()
+    if case == "owner": assert report["owner_review_required"] is True
+    if case == "hold": assert report["reason"] == "active_review_hold"
+
+
+@pytest.mark.parametrize("mode,eligible,rc", [
+    ("head", "true", 0), ("other", "false", 0), ("blocked", "false", 0),
+    ("offline", None, 1), ("label_error", None, 1),
+])
+def test_queue_wait_is_not_a_failure_or_verification(tmp_path, mode, eligible, rc):
+    # বাংলা: real workflow shell; trusted helper CLI mocked, network/queue writes নয়।
+    step = next(s for s in JOBS["resolve-execution-tier"]["steps"] if s.get("id") == "queue-check")
+    fake = tmp_path / "python3"
+    fake.write_text("#!/usr/bin/env python3\n" + '''import os, sys
+args = sys.argv[1:]
+mode = os.environ['MODE']
+if '--check-pr' in args:
+    sys.exit(0 if mode == 'head' else 1)
+elif '--live-queue' in args and mode in ('offline', 'label_error'):
+    sys.exit(1)
+''')
+    # Use absolute interpreter to avoid recursion through the mocked executable.
+    fake.write_text(fake.read_text().replace("#!/usr/bin/env python3", "#!" + sys.executable, 1))
+    fake.chmod(0o755)
+    output, summary = tmp_path / "outputs", tmp_path / "summary"
+    env = {**os.environ, "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"], "MODE": mode,
+           "PR_NUMBER": "1147", "GITHUB_REPOSITORY": "Supremeai-bd/supremeai", "CAN_LABEL": "true",
+           "GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary)}
+    result = subprocess.run(["bash", "-eo", "pipefail", "-c", step["run"]], env=env,
+                            capture_output=True, text=True, timeout=10, check=False)
+    assert (result.returncode != 0) == (rc != 0), result.stderr
+    if eligible is None:
+        assert not output.exists(), "unknown evidence must not become queue wait/success"
+    else:
+        assert output.read_text().strip() == f"eligible={eligible}"
+        if eligible == "false": assert "WAITING — not verified" in summary.read_text()
+    for name in ("guardian-preflight", "fatal-gate"):
+        assert "outputs.queue_eligible == 'true'" in JOBS[name]["if"]
+    assert "outputs.queue_eligible != 'false'" in JOBS["verify-pr"]["if"]
+    assert "needs.verify-pr.result == 'success'" in JOBS["ai-evaluate-and-approve"]["if"]
+
+
+@pytest.mark.parametrize("failure,retry", [("http 503", True), ("http 502", True),
+    ("http 504", True), ("connection reset", True), ("HTTP 401", False),
+    ("HTTP 403", False), ("HTTP 422", False), ("HTTP 429", False)])
+def test_queue_read_transport_repairs_are_bounded(monkeypatch, failure, retry):
+    from scripts.ci import sync_pr_queue_labels as queue
+    calls, waits = [], []
+    def read(*args, **kwargs):
+        calls.append(kwargs)
+        if len(calls) == 1:
+            raise subprocess.CalledProcessError(1, args[0], stderr=failure)
+        return "valid response"
+    monkeypatch.setattr(queue.subprocess, "check_output", read)
+    monkeypatch.setattr(queue.time, "sleep", waits.append)
+    if retry:
+        assert queue._gh(["api", "repos/example/pulls"]) == "valid response"
+        assert len(calls) == 2 and waits == [1]
+    else:
+        with pytest.raises(subprocess.CalledProcessError): queue._gh(["api", "repos/example/pulls"])
+        assert len(calls) == 1 and not waits
+    assert all(call["timeout"] == 25 for call in calls)
+
+
+def test_queue_retry_never_mutates_or_retries_forever(monkeypatch):
+    from scripts.ci import sync_pr_queue_labels as queue
+    calls = []
+    def timeout(*args, **kwargs):
+        calls.append(args)
+        raise subprocess.TimeoutExpired(args[0], 25)
+    monkeypatch.setattr(queue.subprocess, "check_output", timeout)
+    monkeypatch.setattr(queue.time, "sleep", lambda _: None)
+    with pytest.raises(subprocess.TimeoutExpired): queue._gh(["api", "repos/example/pulls"])
+    assert len(calls) == 2
+    calls.clear()
+    with pytest.raises(subprocess.TimeoutExpired): queue._gh(["api", "-X", "POST", "repos/example/pulls"])
+    assert len(calls) == 1
+
+
+def test_edge_metadata_approval_is_not_a_source_or_secret_allowlist(tmp_path):
+    from scripts.ci import boundary_sanitization_guard as boundary
+    manifest = "infrastructure/edge-gateway/package.json"
+    assert boundary.surface_violation(manifest) is None
+    for name in ("src/auth.ts", "package-lock.json", "package.json/secret", "../other/package.json"):
+        assert boundary.surface_violation("infrastructure/edge-gateway/" + name)
+    path = tmp_path / manifest
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"synthetic": "sb_" + "secret_" + "a" * 16}))
+    assert any("CONTENT" in item for item in boundary.scan_file(tmp_path, manifest))
+
+
+def test_hosted_only_exceptions_are_specific_and_other_heavy_jobs_stay_guarded():
+    from scripts.ci import runner_hierarchy_guard as hierarchy
+    for filename, job in (("codeql-weekly.yml", "analyze"), ("db-backup.yml", "backup")):
+        text = (ROOT / ".github/workflows" / filename).read_text()
+        block = hierarchy.split_jobs(text)[job]
+        assert "hierarchy-exception:" in block and "isolated hosted" in block
+    # Guard itself was NOT weakened globally to exempt arbitrary Ubuntu work.
+    assert "analyze" not in hierarchy.ALLOW and "backup" not in hierarchy.ALLOW
+
+
+def test_guardian_job_is_documented_and_live_contract_guard_passes():
+    # বাংলা: workflow-only নাম যোগ করে SPEC parity ভাঙলে local focused suite-এই block।
+    result = subprocess.run([sys.executable, str(ROOT / "scripts/agents/check_loop_contract_parity.py")],
+                            cwd=ROOT, capture_output=True, text=True, timeout=30, check=False)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Loop-contract parity OK" in result.stdout
+
+
+def test_sarif_failure_annotation_preserves_reason_without_source_snippet(tmp_path):
+    doc = sarif("9.0")
+    result = doc["runs"][0]["results"][0]
+    result["message"] = {"text": "PRIVATE_SNIPPET_MUST_NOT_APPEAR"}
+    result["locations"] = [{"physicalLocation": {"artifactLocation": {"uri": "src/example.ts"},
+                                                  "region": {"startLine": 12}}}]
+    path, output = tmp_path / "scan.sarif", tmp_path / "gate.json"
+    path.write_text(json.dumps(doc))
+    run = subprocess.run([sys.executable, str(ROOT / "scripts/ci/security_gate.py"),
+                          "--sarif", str(path), "--output", str(output)],
+                         env={**os.environ, "GITHUB_ACTIONS": "true"}, capture_output=True, text=True, timeout=10, check=False)
+    assert run.returncode == 1
+    assert "::error title=CodeQL security gate::" in run.stdout
+    assert "PRIVATE_SNIPPET_MUST_NOT_APPEAR" not in run.stdout
+    assert json.loads(output.read_text())["blocking_findings"][0]["locations"] == [{"uri": "src/example.ts", "line": 12}]
+    del doc["runs"][0]["results"][0]["message"]
+    doc["runs"][0]["results"][0]["ruleIndex"] = -1
+    path.write_text(json.dumps(doc))
+    assert security_gate._evaluate_sarif(path)[1]["errors"] == ["invalid rule index"]
+
+
+def test_cancelled_runs_do_not_create_a_second_verification_failure():
+    assert "!cancelled()" in JOBS["verify-pr"]["if"]
+
+
+@pytest.mark.parametrize("component", ["driver", "extension_index", "extension_name", "extension_guid"])
+@pytest.mark.parametrize("score,expected", [("6.9", 0), ("7.0", 1), ("9.8", 1)])
+def test_structured_sarif_rule_references_keep_security_threshold(tmp_path, component, score, expected):
+    doc = sarif(score)
+    run = doc["runs"][0]
+    result = run["results"][0]
+    result.pop("ruleIndex")
+    result.pop("ruleId")
+    result["rule"] = {"id": "py/example", "index": 0}
+    if component != "driver":
+        rules = run["tool"]["driver"].pop("rules")
+        run["tool"]["extensions"] = [{"name": "queries", "guid": "fixture-guid", "rules": rules}]
+        result["rule"]["toolComponent"] = ({"index": 0, "name": "queries"} if component == "extension_index"
+                                            else {"name": "queries"} if component == "extension_name"
+                                            else {"guid": "fixture-guid"})
+    path = tmp_path / "scan.sarif"
+    path.write_text(json.dumps(doc))
+    code, report = security_gate._evaluate_sarif(path)
+    assert code == expected and not report["errors"], report
+    assert len(report["blocking_findings"]) == expected
+
+
+@pytest.mark.parametrize("case", ["negative_component", "boolean_component", "large_component", "wrong_component_name",
+    "unknown_guid", "ambiguous_name", "conflicting_id", "conflicting_index", "boolean_rule", "wrong_rule_id",
+    "empty_component", "malformed_reference"])
+def test_structured_sarif_corrupt_or_ambiguous_reference_never_passes(tmp_path, case):
+    doc = sarif("0")
+    run = doc["runs"][0]
+    rules = run["tool"]["driver"].pop("rules")
+    run["tool"]["extensions"] = [{"name": "queries", "rules": rules}]
+    result = run["results"][0]
+    result.pop("ruleId")
+    result.pop("ruleIndex")
+    result["rule"] = {"id": "py/example", "index": 0, "toolComponent": {"index": 0, "name": "queries"}}
+    ref = result["rule"]["toolComponent"]
+    if case == "negative_component": ref["index"] = -1
+    if case == "boolean_component": ref["index"] = False
+    if case == "large_component": ref["index"] = 2
+    if case == "wrong_component_name": ref["name"] = "unknown"
+    if case == "unknown_guid": result["rule"]["toolComponent"] = {"guid": "unknown"}
+    if case == "ambiguous_name":
+        run["tool"]["extensions"] *= 2
+        result["rule"]["toolComponent"] = {"name": "queries"}
+    if case == "conflicting_id": result["ruleId"] = "other"
+    if case == "conflicting_index": result["ruleIndex"] = 1
+    if case == "boolean_rule":
+        result["rule"]["index"] = False
+        result["ruleIndex"] = 0
+    if case == "wrong_rule_id": result["rule"]["id"] = "other"
+    if case == "empty_component": result["rule"]["toolComponent"] = {}
+    if case == "malformed_reference": result["rule"] = []
+    path = tmp_path / "scan.sarif"
+    path.write_text(json.dumps(doc))
+    code, report = security_gate._evaluate_sarif(path)
+    assert code == 1 and report["errors"], report
+
+
+def test_same_rule_id_in_different_packs_resolves_only_selected_component(tmp_path):
+    doc = sarif("0")
+    run = doc["runs"][0]
+    run["tool"]["extensions"] = [{"name": "security-pack", "rules": [
+        {"id": "py/example", "properties": {"security-severity": "9"}}]}]
+    run["results"] = [{"rule": {"id": "py/example", "toolComponent": {"index": 0}}}]
+    path = tmp_path / "scan.sarif"
+    path.write_text(json.dumps(doc))
+    code, report = security_gate._evaluate_sarif(path)
+    assert code == 1 and not report["errors"]
+    assert report["blocking_findings"][0]["security_severity"] == 9
+
+
+def test_curated_pytest_manifest_has_only_explicit_file_targets():
+    # বাংলা মন্তব্য: pytest @file-এর ফাঁকা লাইন empty argv হয়ে পুরো repo collect করে।
+    manifest = ROOT / "config/ci/pr-battery.args"
+    lines = manifest.read_text().splitlines()
+    assert lines and all(line.strip() for line in lines), "Empty pytest argument expands collection scope"
+    targets = [line for line in lines if not line.startswith("-")]
+    assert targets and all((ROOT / target).is_file() and target.endswith(".py") for target in targets)
+
+
+def test_manifest_whitespace_cannot_collect_unlisted_tests(tmp_path):
+    # বাংলা মন্তব্য: আসল manifest-এর whitespace-ই ব্যবহার করি; বাড়তি test collect হলেই fail।
+    manifest_lines = (ROOT / "config/ci/pr-battery.args").read_text().splitlines()
+    selected = tmp_path / "test_selected.py"
+    selected.write_text("def test_selected():\n    from pathlib import Path\n    assert Path(__file__).name == 'test_selected.py'\n")
+    (tmp_path / "test_unlisted.py").write_text("raise RuntimeError('UNLISTED_COLLECTION_SENTINEL')\n")
+    args_file = tmp_path / "battery.args"
+    whitespace_entries = [line for line in manifest_lines if not line.strip()]
+    args_file.write_text("\n".join(["-q", *whitespace_entries, str(selected)]) + "\n")
+    env = dict(os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", PYTEST_ADDOPTS="")
+    result = subprocess.run([sys.executable, "-m", "pytest", "@" + str(args_file)],
+                            cwd=tmp_path, env=env, text=True, capture_output=True, timeout=30, check=False)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "1 passed" in result.stdout
+    assert "UNLISTED_COLLECTION_SENTINEL" not in result.stdout + result.stderr

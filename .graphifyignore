@@ -1,0 +1,104 @@
+# ========================================================
+# SupremeAI Graphify Ignore — Coverage Master (2026-11-24)
+# বাংলা মন্তব্য: পুরনো "8,000-node cap" browser/ ও studio/-এর Python সোর্সকে
+# ব্লাস্ট-রেডিয়াস বিশ্লেষণ থেকে অন্ধ করে রাখত (MAINTAINABILITY_AUDIT 1.5)।
+# এখন শুধু বিশৃঙ্খল UI bundle (*.tsx/jsx/vue/css), editor tooling ও build আউটপুট বাদ —
+# browser/ ও studio/-এর Python/TS সোর্স গ্রাফে আসে।
+# ========================================================
+
+# 1. Editor Tooling & UI Bundles (massive noise, no AST value)
+vscode/
+**/vscode/**
+# browser/ বাদ নয় — স্ক্র্যাপার/অটোমেশন সারফেসের ব্লাস্ট-রেডিয়াস প্রিফ্লাইট বাধ্যতামূলক
+studio/
+**/studio/node_modules/**
+**/studio/dist/**
+frontend/
+**/frontend/**
+apps/
+client/
+**/*.tsx
+**/*.jsx
+**/*.vue
+**/*.css
+**/*.scss
+
+# 2. Infrastructure, Deployment & DevOps Configs
+infrastructure/
+!infrastructure/mcp-control-plane/src/**
+**/infrastructure/**
+!**/infrastructure/mcp-control-plane/src/**
+infra/
+**/infra/**
+docker/
+k8s/
+helm/
+terraform/
+
+# 3. Tests & Mocks (Pure test assertions, prevents 14,000 dead nodes)
+tests/
+**/tests/
+backend/tests/
+**/__tests__/
+**/*.test.*
+**/*.spec.*
+**/test_*.py
+**/mock/
+**/mocks/
+**/fixtures/
+
+# 4. Automation Scripts, Tooling & Internal Pipelines
+scripts/
+backend/scripts/
+tools/
+.github/
+.agent/
+.agents/
+.gsd/
+.specify/
+qa/
+
+# 5. Documentation & Markdown (Keep constitutional rules only)
+docs/
+specs/
+*.md
+**/*.md
+*.txt
+!AGENTS.md
+!ECOSYSTEM_MAP.md
+!PROJECT_RULES.md
+!CONTRIBUTING.md
+!README.md
+
+# 6. Static Data, Vectors & Asset Dumps (Keep essential schemas)
+data/
+all_graphs/
+**/*.json
+**/*.yaml
+**/*.yml
+**/*.csv
+**/*.svg
+**/*.png
+!api-schemas/**
+!model_capabilities.yaml
+!package.json
+!**/package.json
+!mcp.json
+
+# 7. Database Raw Dumps & Fixtures
+database/seeds/
+*.sql.dump
+*.dump
+
+# 8. Build Artifacts, Cache & Environments
+dist/
+build/
+out/
+target/
+**/target/
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+*.d.ts
+.ruff_cache/

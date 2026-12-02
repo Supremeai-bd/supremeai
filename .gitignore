@@ -1,0 +1,348 @@
+# ==============================================================================
+# SupremeAI Monorepo: HYBRID GIT PROTECTION ARCHITECTURE
+# Layer 1: Global Defense-in-Depth (Secrets, Build Artifacts, Dependencies, OS/IDE)
+# Layer 2: Root Lockdown & Strict Allowlist (Blocks AI Scratchpad Injections)
+# Layer 3: Subsystem Agility (Standard Tracking within Allowed Subdirectories)
+# ==============================================================================
+
+# ==============================================================================
+# LAYER 1: 🛑 GLOBAL DEFENSE-IN-DEPTH (Applies Everywhere)
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1.1 Critical Secrets & Credentials (NEVER COMMIT)
+# ------------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+!.env.*.example
+!apps/mission-control/.env.example
+
+# Flat env dumps and configs
+env.txt
+env.clean
+env.clean.txt
+env_*.txt
+*.env
+render.env
+render_env.json
+render_*.json
+run.json
+enc_key_payload.json
+rotated_secrets.json
+fix_secrets_step*.py
+supabase-ca.crt
+vault.env
+config/mcp-clients.json
+blackbox_mcp_settings.json
+blackbox_mcp_settings.example.json
+
+# Keys, certificates, tokens
+*.pem
+*.key
+*.p12
+*.pfx
+*.p8
+*.secret
+*.jwt.txt
+.admin_jwt.txt
+service-account*.json
+firebase-adminsdk-*.json
+firebase-service-account.json
+gcp-key.json
+sa_admin.json
+sa_*.json
+get_totp_secret.py
+infisical*.json
+*credentials*.json
+*secret*.json
+
+# Secrets directories
+/.secrets/
+/secrets/
+infrastructure/monitoring/prometheus/secrets/
+
+# Scoped credentials scripts
+*_credentials.py
+!backend/api/routes/browser/_credentials.py
+!tests/test_scoped_credentials.py
+*_secrets.py
+*_env.py
+add_secret.py
+
+# ------------------------------------------------------------------------------
+# 1.2 Dependencies & Build Caches
+# ------------------------------------------------------------------------------
+node_modules/
+**/node_modules/
+.next/
+.vercel/
+.vercel
+.turbo/
+.turbopack/
+dist/
+out/
+build/
+!**/src/**/build/
+dist-admin/
+dist-user/
+apps/studio-client/dist-user/
+
+# Rust artifacts
+src-tauri/target/
+apps/desktop/src-tauri/target/
+**/target/
+**/Cargo.lock
+!studio/crypto/encryption/Cargo.lock
+!core/**/Cargo.lock
+!backend/**/Cargo.lock
+
+# Package locks (Using pnpm consistently; exceptions for npm-based subsystems)
+**/package-lock.json
+!infrastructure/mcp-control-plane/package-lock.json
+!browser/cloudflare-worker/package-lock.json
+!.agents/skills/devtools-audit/package-lock.json
+!vscode/package-lock.json
+
+# Firebase Functions compiled lib
+infrastructure/firebase_functions/**/lib/
+
+# ------------------------------------------------------------------------------
+# 1.3 Python Virtual Environments, Caches & Bytecode
+# ------------------------------------------------------------------------------
+.venv
+.venv/
+**/.venv/
+venv
+venv/
+**/venv/
+__pycache__/
+**/*.py[cod]
+*.pyc
+*.pyo
+*.pkl
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# ------------------------------------------------------------------------------
+# 1.4 Test, Coverage & Linters
+# ------------------------------------------------------------------------------
+.coverage
+.coverage*
+.coverage-cache/
+coverage/
+**/coverage/
+coverage.xml
+coverage.json
+coverage.toml
+**/coverage.xml
+**/coverage.json
+htmlcov/
+/htmlcov/
+test-results/
+/test-results/
+playwright-report/
+/playwright-report/
+.playwright-mcp/
+qa/results/
+/pip_audit_report_dir/
+/ci-reports/
+backend/ci-reports/
+*.coverage_report.json
+pytest_full_run_results.txt
+lint-results.json
+*-baseline.json
+!frontend/knip-baseline.json
+!backend/full-suite-baseline.json
+awaits_to_fix.json
+
+# ------------------------------------------------------------------------------
+# 1.5 Logs, Databases & Local State
+# ------------------------------------------------------------------------------
+logs/
+*.log
+firebase-debug.log
+backend-tests.log
+ci_log.txt
+failed_log.txt
+full_log.txt
+test_output.txt
+
+# Databases & local state
+*.db
+*.sqlite
+*.sqlite3
+chroma.sqlite3
+supreme_memory.db
+supabase_backup.sql
+data/
+!backend/data/supremeai_long_term_knowledge_v1.json
+
+# Agent caches, browser sessions & graphify outputs
+.scratch/
+scratch/
+scratch_*/
+.supreme/
+.browser_profile/
+.browser_tasks/
+*graphify-out/
+all_graphs/
+.agent/
+.gsd/
+context_export/
+learning_data/
+backend/learning_data/
+backend/uploads/
+.scribe_cache.json
+.bug_prophet_cache.json
+.refactor_wiz_cache.json
+.cloudwatch_history.json
+**/.*_history.json
+**/.*_cache.json
+**/.*_state.json
+**/.*_db.json
+**/.*_budget.json
+
+# Tool validation, search & script helpers
+scripts/tools/
+scripts/validate-*.ps1
+scripts/validate-*.sh
+scripts/search_repo.*
+scripts/setup_search.*
+scripts/agents/*_state.json
+scripts/resource_scraping/**/*.json
+scripts/deploy_results.json
+scripts/observability_report.json
+adapters/
+
+# Docs autogen, audits & reports
+docs/audits/*
+!docs/audits/evidence/
+docs/reports/
+docs/autogen/
+docs/codebase/
+docs/changes/commit_*.md
+docs/master_docs/AGENT_HEARTBEAT_REGISTRY.json
+docs/master_docs/role_locks/
+docs/codebase_dump.md
+
+# Reports, outputs & baselines
+reports/
+outputs/
+baselines/
+
+# ------------------------------------------------------------------------------
+# 1.6 OS, IDE & Editor Junk
+# ------------------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+.qoder/
+*.swp
+*.swo
+.continue/
+.actrc
+.blackboxrules
+.gemini/
+.ollama/
+.cache/
+*.tsbuildinfo
+
+# ------------------------------------------------------------------------------
+# 1.7 Temporary Dumps, Patches & Text Files
+# ------------------------------------------------------------------------------
+*.tmp
+*.bak
+*.backup
+*.diff
+*.patch
+!/.patches/**/*.patch
+!/.patches/**/*.diff
+*.rej
+archive/
+_archive/
+.git_backup/
+render_temp/
+actionlint.exe
+actionlint.zip
+actionlint
+
+# General text dumps (with explicit allowlist for vital manifests)
+*.txt
+!requirements.txt
+!**/requirements.txt
+!**/requirements*.txt
+!docs/audits/evidence/**
+!docs/audits/evidence/**/*.txt
+!scripts/ci/public_surface_manifest.txt
+!docs/generated/docs_garbage_baseline.txt
+!studio/src/lib/encryption/vendor/THIRD_PARTY_LICENSES.txt
+
+# Generated Firebase deployment artifacts (real URLs must never be committed)
+firebase.json
+!firebase/firebase.json
+
+# ==============================================================================
+# LAYER 2: 🛡️ ROOT DIRECTORY LOCKDOWN (Quarantine AI Scratchpads)
+# ==============================================================================
+# Block all loose files and unlisted directories directly in repository root:
+/*
+
+# ------------------------------------------------------------------------------
+# ROOT ALLOWLIST: Official Root Configuration & Documentation Files
+# ------------------------------------------------------------------------------
+!/.dockerignore
+!/.env.example
+!/.env.*.example
+!/.gitattributes
+!/.gitignore
+!/.gitleaks.toml
+!/.graphifyignore
+!/.importlinter
+!/.pre-commit-config.yaml
+!/AGENTS.md
+!/CHANGELOG.md
+!/CONTRIBUTING.md
+!/ECOSYSTEM_MAP.md
+!/LICENSE
+!/Makefile
+!/README.md
+!/SECURITY.md
+!/mcp.json
+!/render.yaml
+!/requirements*.txt
+!/requirements*.lock
+!/config/ci/full-test-requirements.txt
+!/ruff.toml
+!/pytest.ini
+!/VERSION
+
+# ------------------------------------------------------------------------------
+# ROOT ALLOWLIST: Official Monorepo Top-Level Directories (Unlocks Layer 3)
+# ------------------------------------------------------------------------------
+!/.agents/
+!/.githooks/
+!/.github/
+!/.patches/
+!/.kilo/
+/.kilo/*
+!/.kilo/kilo.jsonc
+!/.semgrep/
+!/api-schemas/
+!/apps/
+!/browser/
+!/config/
+!/core/
+!/docs/
+!/evals/
+!/examples/
+!/gateway/
+!/infrastructure/
+!/scripts/
+!/skills/
+!/studio/
+!/tests/
+!/vscode/
