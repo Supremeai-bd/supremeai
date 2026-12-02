@@ -157,7 +157,7 @@ jobs:
           fi
 
   service-health:
-    name: Production liveness (API + MCP Tower)
+    name: Production liveness report (advisory; API + MCP Tower)
     needs: [resolve-execution-tier]
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
@@ -182,7 +182,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Check the two public entrypoints
+      - name: Report on the two public entrypoints (advisory, not a health gate)
         run: |
           python3 -c 'import yaml' || python3 -m pip install 'PyYAML==6.0.3'
           python3 scripts/ops/master_health_check.py --timeout 8 --quick-liveness >> "$GITHUB_STEP_SUMMARY"
