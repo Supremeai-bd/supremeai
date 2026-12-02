@@ -109,6 +109,39 @@ try {
     };
     assert.equal(dbHealth.status, "healthy");
     assert.equal(dbHealth.probeSource, "_health_check");
+
+    // ── #1166: root endpoint "Secret API key required" (৪০১) — PGRST126 নয়,
+    // কিন্তু একই কারণে একই ফলব্যাক দরকার। লাইভ-যাচাই করা বাস্তব ঘটনা: এই
+    // প্রজেক্টে root endpoint শুধু secret/service_role কী-তে সীমাবদ্ধ, যদিও
+    // একই anon/publishable কী বাস্তব টেবিলে HTTP 200 দেয়। ফিক্সের আগে এই
+    // রেসপন্স সবসময় "unauthenticated"/"unknown" রিপোর্ট করত — মিথ্যা P0।
+    globalThis.fetch = async (input) => {
+      const urlStr = String(input);
+      if (urlStr.endsWith("/rest/v1/")) {
+        return new Response(
+          JSON.stringify({ message: "Secret API key required", hint: "Only secret API keys can be used for this endpoint." }),
+          { status: 401, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (urlStr.includes("/rest/v1/_health_check")) {
+        return new Response(JSON.stringify([{ id: 1 }]), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response("{}", { status: 404 });
+    };
+
+    const secretKeyProbe = await probeSupabaseRest("https://supabase.example.invalid", "k-1");
+    assert.equal(secretKeyProbe.status, "healthy", "Secret-API-key-required root response must still resolve healthy via the _health_check fallback");
+    assert.equal(secretKeyProbe.rootMetadataDisabled, true);
+
+    const secretKeyDbHealth = (await getSupabaseAdapterHealth("supabase-primary")) as {
+      status: string;
+      probeSource?: string;
+    };
+    assert.equal(secretKeyDbHealth.status, "healthy");
+    assert.equal(secretKeyDbHealth.probeSource, "_health_check");
   } finally {
     if (prevUrl === undefined) delete process.env.SUPABASE_URL;
     else process.env.SUPABASE_URL = prevUrl;
@@ -148,3 +181,4 @@ assert.equal(cleanRollup.status, "healthy");
 assert.equal(cleanFreeTier.healthy, true);
 
 console.log("✅ test_system_health_probe: all assertions passed! Peak concurrency:", peakConcurrent);
+
