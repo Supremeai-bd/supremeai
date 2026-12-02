@@ -17,6 +17,7 @@ import { probeSchemaParity } from "./src/diagnostics/dependency_graph.js";
 import { insertRow, updateRows } from "./src/adapters/supabase/actions.js";
 import { registerSupabaseTools } from "./src/tools/supabase.tools.js";
 import { registerKnowledgeTools } from "./src/tools/knowledge.tools.js";
+import { registerRenderTools, assertRenderAccess } from "./src/tools/render.tools.js";
 import { classifyToolCapability, toolAccessError } from "./src/policy/mcp-access.js";
 
 type ToolHandler = (args: Record<string, unknown>) => Promise<{
@@ -331,3 +332,63 @@ try {
 }
 
 console.log("✅ test_supabase_security (#1031): PGRST126 schema-parity fallback verified!");
+
+// ── ৮. #1067: Render MCP টুলগুলোতে কন্টেক্সট অনুপস্থিত বা আনঅথেন্টিকেটেড থাকলে fail-closed যাচাই ──
+const renderHandlers = await captureTools(registerRenderTools);
+assert.match(assertRenderAccess("render.get_env_vars", "admin") ?? "", /Forbidden/);
+assert.match(assertRenderAccess("render.list_services", "agent") ?? "", /Forbidden/);
+
+let renderFetchCount = 0;
+try {
+  globalThis.fetch = async () => {
+    renderFetchCount++;
+    return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+  };
+
+  for (const [toolName, args] of [
+    ["render.manage", { action: "list_services", accountId: "render-primary" }],
+    ["render.list_services", { accountId: "render-primary" }],
+    ["render.service_health", { accountId: "render-primary", serviceId: "srv-1" }],
+    ["render.get_logs", { accountId: "render-primary", serviceId: "srv-1" }],
+    ["render.get_env_vars", { accountId: "render-primary", serviceId: "srv-1" }],
+    ["render.get_env_var_keys", { accountId: "render-primary", serviceId: "srv-1" }],
+  ] as const) {
+    const noCtxRes = await renderHandlers.get(toolName)!(args as Record<string, unknown>);
+    assert.equal(noCtxRes.isError, true, `${toolName} must fail closed when RequestContextStore is absent`);
+    assert.match(noCtxRes.content[0].text, /Forbidden/);
+
+    await RequestContextStore.run(
+      { role: "admin", authenticated: false, tenantBound: false },
+      async () => {
+        const unauthRes = await renderHandlers.get(toolName)!(args as Record<string, unknown>);
+        assert.equal(unauthRes.isError, true, `${toolName} must fail closed when authenticated=false`);
+      },
+    );
+  }
+
+  // এজেন্ট রোলে `render.get_env_vars` এবং `render.get_env_var_keys` ব্লক থাকতে হবে
+  await RequestContextStore.run(agentCtx, async () => {
+    const envRes = await renderHandlers.get("render.get_env_vars")!({
+      accountId: "render-primary",
+      serviceId: "srv-1",
+    });
+    assert.equal(envRes.isError, true);
+    const keysRes = await renderHandlers.get("render.get_env_var_keys")!({
+      accountId: "render-primary",
+      serviceId: "srv-1",
+    });
+    assert.equal(keysRes.isError, true);
+  });
+
+  assert.equal(renderFetchCount, 0, "Denied Render tool invocations must perform zero upstream requests");
+
+  // অ্যাডমিন রোলে `assertRenderAccess` পাস করে
+  RequestContextStore.run(globalAdminCtx, () => {
+    assert.equal(assertRenderAccess("render.get_env_vars", "admin"), null);
+    assert.equal(assertRenderAccess("render.list_services", "agent"), null);
+  });
+} finally {
+  globalThis.fetch = originalFetch;
+}
+
+console.log("✅ test_supabase_security (#1067): Render MCP fail-closed RBAC checks passed!");

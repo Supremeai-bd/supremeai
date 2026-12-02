@@ -11,10 +11,11 @@ import {
 } from "../adapters/render/index.js";
 import { RequestContextStore, roleRank, type UserRole } from "../policy/auth.context.js";
 
-function assertRenderAccess(toolName: string, minRole: UserRole): string | null {
+export function assertRenderAccess(toolName: string, minRole: UserRole): string | null {
+  // বাংলা মন্তব্য (#1067): রিকোয়েস্ট কন্টেক্সট অনুপস্থিত বা আনঅথেন্টিকেটেড হলে fail-open নয় — কঠোরভাবে fail-closed ব্লক।
   const store = RequestContextStore.get();
-  if (!store) {
-    return null;
+  if (!store || !store.authenticated) {
+    return `Forbidden: tool '${toolName}' requires an authenticated '${minRole}' request context.`;
   }
   if (roleRank(store.role) < roleRank(minRole)) {
     return `Forbidden: tool '${toolName}' requires ${minRole} role or higher (current role: '${store.role}').`;
