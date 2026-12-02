@@ -9,7 +9,10 @@ services:
     autoDeploy: false
     dockerfilePath: gateway/Dockerfile
     dockerContext: .
-    healthCheckPath: /healthz
+    # বাংলা মন্তব্য (#1045): লাইভ Render সার্ভিস যাচাইক্ষেত্রে /readyz ব্যবহার করে — লাইভ আজ
+    # authoritative; IaC এখন লাইভ-র সাথে হুবহু মিলবে (দুটো পাথই লাইভে 200 দেয় যাচাইকৃত)।
+    # অ্যাডমিন চাইলে render_manage দিয়ে লাইভ ফর্ডি ফ্লিপ করে আবার /healthz আনা যাবে।
+    healthCheckPath: /readyz
     envVars:
       # `ENV` drives security defaults in gateway/service/admin_auth.py
       # (Secure/SameSite cookie flags, dev-secret refusal). Without it the app
