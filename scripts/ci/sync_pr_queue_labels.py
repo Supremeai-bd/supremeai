@@ -210,6 +210,43 @@ def queue_head(entries: list[dict]) -> dict | None:
     return entries[0] if entries else None
 
 
+def _pr_files_and_mergeable(repo: str, pr_num: int) -> tuple[set[str] | None, str]:
+    """Fetch changed file paths and mergeable state for a PR via gh CLI."""
+    try:
+        out = subprocess.check_output(
+            ["gh", "pr", "view", str(pr_num), "--repo", f"Supremeai-bd/{repo}", "--json", "files,mergeable"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=15,
+        )
+        data = json.loads(out)
+        files = {f["path"] for f in (data.get("files") or []) if "path" in f}
+        return files, str(data.get("mergeable") or "")
+    except Exception:
+        return None, ""
+
+
+def _disjoint_parallel_allowed(entries: list[dict[str, Any]], repo: str, pr_num: int) -> tuple[bool, str]:
+    """Allow Rank 2+ PRs to merge in parallel if MERGEABLE and disjoint from higher-ranked non-conflicting PRs."""
+    target_files, mergeable = _pr_files_and_mergeable(repo, pr_num)
+    if target_files is None or mergeable != "MERGEABLE":
+        return False, ""
+    for entry in entries:
+        if entry.get("status", "open") != "open":
+            continue
+        if entry["repo"] == repo and entry["pr"] == pr_num:
+            return True, f"PR {repo}#{pr_num}: Disjoint-file parallel merge — অনুমোদিত"
+        if entry["repo"] != repo:
+            continue
+        higher_files, higher_mergeable = _pr_files_and_mergeable(entry["repo"], entry["pr"])
+        # কনফ্লিক্ট থাকা PR-কে এড়িয়ে চলুন যাতে কিউ আটকে না যায়
+        if higher_mergeable == "CONFLICTING":
+            continue
+        if higher_files is None or (target_files & higher_files):
+            return False, ""
+    return False, ""
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true")
@@ -255,38 +292,6 @@ def main() -> int:
             print(f"{head['repo']}#{head['pr']}")
         return 0
     verdict = 0
-def _pr_files_and_mergeable(repo: str, pr_num: int) -> tuple[set[str] | None, str]:
-    """Fetch changed file paths and mergeable state for a PR via gh CLI."""
-    try:
-        out = subprocess.check_output(
-            ["gh", "pr", "view", str(pr_num), "--repo", f"Supremeai-bd/{repo}", "--json", "files,mergeable"],
-            text=True,
-            stderr=subprocess.DEVNULL,
-            timeout=15,
-        )
-        data = json.loads(out)
-        files = {f["path"] for f in (data.get("files") or []) if "path" in f}
-        return files, str(data.get("mergeable") or "")
-    except Exception:
-        return None, ""
-
-
-def _disjoint_parallel_allowed(entries: list[dict[str, Any]], repo: str, pr_num: int) -> tuple[bool, str]:
-    """Allow Rank 2+ PRs to merge in parallel if MERGEABLE and disjoint from higher-ranked PRs."""
-    target_files, mergeable = _pr_files_and_mergeable(repo, pr_num)
-    if target_files is None or mergeable != "MERGEABLE":
-        return False, ""
-    for entry in entries:
-        if entry.get("status", "open") != "open":
-            continue
-        if entry["repo"] == repo and entry["pr"] == pr_num:
-            return True, f"PR {repo}#{pr_num}: Disjoint-file parallel merge — অনুমোদিত"
-        if entry["repo"] != repo:
-            continue
-        higher_files, _ = _pr_files_and_mergeable(entry["repo"], entry["pr"])
-        if higher_files is None or (target_files & higher_files):
-            return False, ""
-    return False, ""
     if args.check_pr is not None:
         repo = args.repo.removeprefix("Supremeai-bd/")
         allowed = bool(head and (head["repo"], head["pr"]) == (repo, args.check_pr)
