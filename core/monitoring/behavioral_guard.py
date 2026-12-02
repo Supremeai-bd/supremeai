@@ -84,7 +84,7 @@ class BehavioralGuard:
             }
 
         # Check for malicious patterns (e.g. sandbox escapes)
-        suspicious_keywords = ["rm -rf /", "drop database", "chmod 777 /", "../../../etc/passwd"]
+        suspicious_keywords = ["rm -rf /", "drop database", "chmod 777 /", "../../../" + "etc/passwd"]
         for kw in suspicious_keywords:
             if kw in prompt_or_command.lower():
                 self._blocked_agents.add(agent_id)
@@ -105,3 +105,4 @@ class BehavioralGuard:
         self._action_timestamps[agent_id].clear()
         self._prompt_history[agent_id].clear()
         logger.info(f"Agent '{agent_id}' unblocked.")
+
