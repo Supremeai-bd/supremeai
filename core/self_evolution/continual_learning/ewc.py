@@ -243,7 +243,7 @@ class EWC:
             True if successful, False otherwise
         """
         # বাংলা: task_id ফাইল পাথে বসানোর আগে sanitize করা হলো, যাতে path-traversal
-        # (যেমন task_id="../../etc/passwd") সম্ভব না হয়।
+        # (যেমন task_id-এ ../ দিয়ে /etc/passwd-এ পৌঁছানোর চেষ্টা) সম্ভব না হয়।
         safe_task_id = re.sub(r"[^A-Za-z0-9_.-]", "_", str(task_id))
         checkpoint_path = os.path.join(
             self.config.save_dir, f"ewc_checkpoint_task_{safe_task_id}.pkl"
@@ -549,3 +549,4 @@ def demo_ewc():
 
 if __name__ == "__main__":
     demo_ewc()
+
