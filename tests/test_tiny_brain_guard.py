@@ -28,6 +28,10 @@ def job_results(tier="local-self-hosted"):
         "resolve-execution-tier": {"result": "success", "outputs": {"execution_tier": tier}},
         "syntax-and-governance-gate": {"result": "success"},
         "golden-eval-gate": {"result": "success"},
+        "fatal-gate": {"result": "success"},
+        "guardian-preflight": {"result": "success"},
+        "codeql": {"result": "success"},
+        "edge-gateway-gate": {"result": "success"},
     })
     results[guard.HEAVY_JOBS[tier]]["result"] = "success"
     if tier != "local-self-hosted":
@@ -61,6 +65,8 @@ def decide(snapshot, files, *, needs=None, base_tip=BASE, merge_parents=(BASE, H
             return {"object": {"sha": base_tip}}
         if endpoint == f"repos/{REPO}/git/commits/{MERGE}":
             return {"sha": MERGE, "parents": [{"sha": sha} for sha in merge_parents]}
+        if endpoint.startswith(f"repos/{REPO}/pulls/1/reviews?"):
+            return []
         assert endpoint.startswith(f"repos/{REPO}/pulls/1/files?per_page=100&page=")
         start = (int(endpoint.rsplit("=", 1)[-1]) - 1) * 100
         return files[start : start + 100]
@@ -78,7 +84,7 @@ def test_routine_changes_land_with_only_the_selected_lane(snapshot, tier, path):
     assert result["decision"] == "AUTO_MERGE"
 
 
-@pytest.mark.parametrize("job", [guard.RESOLVE, "syntax-and-governance-gate", "golden-eval-gate", guard.LOCAL])
+@pytest.mark.parametrize("job", [guard.RESOLVE, "guardian-preflight", "fatal-gate", "codeql", "edge-gateway-gate", "syntax-and-governance-gate", "golden-eval-gate", guard.LOCAL])
 @pytest.mark.parametrize("status", [None, "pending", "skipped", "neutral", "failure", "cancelled"])
 def test_non_successful_required_checks_block_before_any_review(job, status):
     def unexpected_call(_endpoint):
