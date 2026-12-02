@@ -416,10 +416,10 @@
     ]
   },
   "graph": {
-    "modules": 2223,
-    "edges": 5238,
+    "modules": 2224,
+    "edges": 5240,
     "edge_kinds": {
-      "dispatch": 250,
+      "dispatch": 252,
       "dynamic": 4,
       "import": 4248,
       "string": 736
@@ -442,6 +442,7 @@
       "@.github/workflows/db-backup.yml",
       "@.github/workflows/deploy-rollback.yml",
       "@.github/workflows/ops-maintenance.yml",
+      "@.github/workflows/stale-hold-release.yml",
       "@.github/workflows/unified-pipeline.yml",
       "@Makefile",
       "browser.main",
@@ -454,7 +455,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1731,
+    "reachable": 1732,
     "unreachable": 492,
     "reachable_pct": 77.9
   },
