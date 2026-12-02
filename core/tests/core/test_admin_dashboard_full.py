@@ -718,4 +718,3 @@ class TestLogsStream:
         with patch.object(mod, "StreamingResponse") as mock_sr:
             mock_sr.return_value = MagicMock()
             logs_stream()
-

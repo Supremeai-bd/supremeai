@@ -83,6 +83,17 @@
       "proving_test": "tests/test_cross_repo_duplicates.py",
       "reason": "ঘোষিত CI workflow-warning সারসংক্ষেপ এক্স্যাক্ট টুইন — পাবলিক CI-তে verify_ci_parity_twins.py দ্বারা বাইট-টু-বাইট যাচাইকৃত (#251)",
       "expiry": "2027-05-31"
+    },
+    {
+      "id": "in-repo/public-mirror",
+      "kind": "in-repo",
+      "source_ssot": "supremeai-public:**",
+      "consumer": "public-mirror/**",
+      "sync_mechanism": "bi-directional mirror (scripts/ops/public_mirror_sync.py ← unified-pipeline `public-mirror-sync` job; [skip-mirror-sync] tag + content-equality loop guard)",
+      "drift_guard": "scripts/ops/public_mirror_sync.py",
+      "proving_test": "tests/ci/test_public_mirror_sync.py",
+      "reason": "Bi-Directional File Mirror Sync spec: supremeai-public-এর পূর্ণ ট্র্যাকড ট্রি supremeai-র public-mirror/-এ হুবহু কপি — ইচ্ছাকৃত মিরর, তাই jscpd ক্লোন-গণনার বাইরে।",
+      "review_date": "2027-06-30"
     }
   ],
   "decommission_waves": [

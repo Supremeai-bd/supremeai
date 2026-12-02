@@ -18,7 +18,8 @@ PATTERNS = (
     re.compile(r"import\.meta\.env\.([A-Z][A-Z0-9_]*)"),
 )
 SENSITIVE = re.compile(r"(KEY|SECRET|TOKEN|PASSWORD|PRIVATE|CREDENTIAL|AUTH)", re.IGNORECASE)
-SKIP = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build", ".pytest_cache"}
+# বাংলা: public-mirror/ = supremeai-public-এর মিরর — তার ENV চুক্তি পাবলিক রিপোর নিজস্ব গার্ডে যাচাই হয়।
+SKIP = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build", ".pytest_cache", "public-mirror"}
 EXTS = {".py", ".ts", ".tsx", ".js", ".jsx", ".yml", ".yaml"}
 
 

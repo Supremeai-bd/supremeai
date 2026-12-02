@@ -1864,6 +1864,76 @@ jobs:
           git clone "https://x-access-token:${GH_TOKEN}@github.com/Supremeai-bd/supremeai-public.git" ../supremeai-public
           python scripts/ci/sync_to_public_repo.py --target-dir ../supremeai-public --apply --create-pr
 
+  public-mirror-sync:
+    # বাংলা মন্তব্য (Bi-Directional File Mirror Sync): supremeai-public ↔ supremeai `public-mirror/`।
+    #   • public-main-push dispatch → pull (পাবলিক → public-mirror/, supremeai-তে auto-sync PR)।
+    #   • main push যাতে public-mirror/** বদলেছে → push (public-mirror/ → পাবলিক, পাবলিকে auto-sync PR)।
+    #   • workflow_dispatch → pull + একবারের সিড (--allow-seed)।
+    #   লুপ: `[skip-mirror-sync]` ট্যাগযুক্ত কমিট/dispatch বাদ + কনটেন্ট-সমতা (ইকো = no-op)। আলাদা workflow নয়।
+    name: "🔁 Public Mirror Sync (supremeai-public ↔ public-mirror/)"
+    if: >-
+      github.ref == 'refs/heads/main' && (
+        github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push' &&
+         github.event.client_payload.skip_mirror != 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: public-mirror-sync
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Resolve sync direction
+        id: dir
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before || '' }}
+          HEAD_MSG: ${{ github.event.head_commit.message || '' }}
+        run: |
+          set -euo pipefail
+          direction=""
+          if [ "$EVENT" = "push" ]; then
+            case "$HEAD_MSG" in *'[skip-mirror-sync]'*) echo "mirror-bot commit — skip"; echo "direction=" >> "$GITHUB_OUTPUT"; exit 0;; esac
+            # বাংলা: persist-credentials:false — তাই git fetch নয়, compare API (read-only token) দিয়ে পাথ যাচাই।
+            if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+              changed=$(gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$GITHUB_SHA" \
+                --jq '.files[]?.filename' 2>/dev/null | grep -m1 '^public-mirror/' || true)
+              [ -n "$changed" ] && direction=push
+            fi
+          else
+            direction=pull
+          fi
+          echo "direction=$direction" >> "$GITHUB_OUTPUT"
+      - name: Sync
+        if: steps.dir.outputs.direction != ''
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.ORGANIZATION_SYNC_TOKEN }}
+          DIRECTION: ${{ steps.dir.outputs.direction }}
+          SEED_FLAG: ${{ github.event_name == 'workflow_dispatch' && '--allow-seed' || '' }}
+          SOURCE_SHA: ${{ github.event.client_payload.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "::error::SELF_HEAL_PAT / ORGANIZATION_SYNC_TOKEN missing — mirror sync needs a PAT (GITHUB_TOKEN pushes do not trigger CI)."
+            exit 1
+          fi
+          pub="$RUNNER_TEMP/supremeai-public"
+          git clone -q "https://x-access-token:${GH_TOKEN}@github.com/Supremeai-bd/supremeai-public.git" "$pub"
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          for repo in . "$pub"; do
+            git -C "$repo" config user.name "github-actions[bot]"
+            git -C "$repo" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          done
+          # shellcheck disable=SC2086
+          python3 scripts/ops/public_mirror_sync.py "$DIRECTION" --repo-dir . --public-dir "$pub" \
+            --source-sha "$SOURCE_SHA" $SEED_FLAG
+
   sync-cross-repo-patches:
     name: Sync cross-repo patches to supremeai-public (Auto-PR)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -1949,11 +2019,12 @@ jobs:
           persist-credentials: false
       - name: Install queue parser
         run: python3 -m pip install 'PyYAML==6.0.3'
-      - name: Reconcile PR queue & sync queue:rank-N labels
+      - name: Reconcile PR queue, sync queue:rank-N labels & auto-consolidate Rank 3+ into Rank 2
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
-          python3 scripts/ci/sync_pr_queue_labels.py --live-queue
+          # বাংলা: --consolidate = Rank 3+ PR Rank-2 ব্রাঞ্চে merge → follower বন্ধ; কনফ্লিক্টে queue:needs-fix।
+          python3 scripts/ci/sync_pr_queue_labels.py --live-queue --consolidate
       - name: Update open PR branches with latest main (all BEHIND, retry, fail-loud)
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}

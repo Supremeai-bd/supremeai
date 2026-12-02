@@ -10,4 +10,3 @@ Layout:
 
 STATUS: near-ready (unwired) — see docs/operations/MODULE_STATUS_REGISTRY.md §11; plan PLAN-EAOL-003.
 """
-

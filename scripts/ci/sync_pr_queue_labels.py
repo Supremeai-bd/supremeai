@@ -33,6 +33,8 @@ STATUS_LABELS = {"needs-fix": "queue:needs-fix", "blocked": "queue:blocked"}
 KNOWN_REPOS = ("supremeai", "supremeai-public")
 RANK_COLOR = "1d76db"
 STATUS_COLOR = "d93f0b"
+# বাংলা: consolidation-কনফ্লিক্ট মার্কার — থাকলে rank-label সরে, শুধু queue:needs-fix থাকে।
+FOLD_CONFLICT_LABEL = "queue:fold-conflict"
 
 
 def load_queue(path: str = QUEUE_PATH) -> list[dict]:
@@ -68,7 +70,10 @@ def build_label_plan(entries: list[dict], pr_labels: dict[tuple[str, int], list[
     for key, existing in pr_labels.items():
         keep = [label for label in existing
                 if not label.startswith(RANK_PREFIX) and label not in STATUS_LABELS.values()]
-        full = sorted(set(keep) | want.get(key, set()))
+        wanted = want.get(key, set())
+        if FOLD_CONFLICT_LABEL in existing and key in want:
+            wanted = {STATUS_LABELS["needs-fix"]}
+        full = sorted(set(keep) | wanted)
         if full != sorted(existing):
             plan["set"][key] = full
 
@@ -258,7 +263,7 @@ def queue_head(entries: list[dict]) -> dict | None:
 
 
 FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED"}
-HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:blocked"}
+HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:blocked", FOLD_CONFLICT_LABEL}
 AUTO_CONFLICT_NOTE_PREFIX = "auto-hold:"
 AUTO_CONFLICT_FIX_NOTE = "auto-hold: merge conflict with base branch — resolve conflict to resume auto-merge"
 _UNKNOWN_MERGEABLE_RETRIES = 3
@@ -596,6 +601,8 @@ def main() -> int:
     parser.add_argument("--wake-waiting", action="store_true")
     parser.add_argument("--flight-deck", action="store_true")
     parser.add_argument("--files", nargs="*", default=[])
+    parser.add_argument("--consolidate", action="store_true",
+                        help="Rank 3+ PR → Rank-2 ব্রাঞ্চে auto-consolidate (scripts/ci/pr_queue_consolidation.py)")
     args = parser.parse_args()
     dry = args.dry_run
     reconcile = not args.no_reconcile
@@ -721,6 +728,12 @@ def main() -> int:
         target_repo = args.labels_repo or args.repo.removeprefix("Supremeai-bd/")
         env_pr = os.environ.get("PR_NUMBER", "").strip()
         curr_pr = int(env_pr) if env_pr.isdigit() else None
+        if args.consolidate:
+            from pr_queue_consolidation import consolidate
+
+            for repo in KNOWN_REPOS:
+                if live.get(repo) is not None:
+                    consolidate(entries, repo, dry=dry)
         drain_follower_prs(
             entries,
             target_repo,

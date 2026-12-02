@@ -251,4 +251,3 @@ from ._url_permissions import (  # noqa: F401,E402  (re-exports)
     get_denied_urls,
     get_requests,
 )
-
