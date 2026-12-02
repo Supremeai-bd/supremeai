@@ -1951,26 +1951,64 @@ jobs:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue
-      - name: Update open PR branches with latest main
+      - name: Update open PR branches with latest main (all BEHIND, retry, fail-loud)
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          MAX_UPDATE: "8"
         run: |
-          # বাংলা: Rank 1 (--next-pr) ও Top-4 open supremeai PR আপডেট হবে, যাতে পরের PR-গুলোও BEHIND না থাকে।
-          next=$(python3 scripts/ci/sync_pr_queue_labels.py --live-queue --next-pr)
-          if [ -n "$next" ]; then
-            gh pr update-branch "${next#*#}" --repo "Supremeai-bd/${next%#*}" || true
+          # বাংলা মন্তব্য: main push-এর পর OPEN supremeai PR-দের মধ্যে শুধু যেগুলো BEHIND
+          # (base-এর পিছিয়ে) সেগুলোই আপডেট হবে — পুরনো static Top-4 নয়, বরং লাইভ
+          # mergeStateStatus দেখে। ফলে rank-৪-এর বাইরে থাকা BEHIND PR-ও (যেমন #1211) আপডেট পায়।
+          # বাংলা মন্তব্য: প্রতিটি update-branch ৩বার retry হবে; শেষ ব্যর্থতা কখনো silent নয় —
+          # ::warning:: ছাপে (fail-loud) যাতে "|| true"-এর মতো গায়েব না হয়।
+          set -uo pipefail
+          updated=0; failed=0; processed=0
+          # বাংলা: Rank-1 (queue থাকলে) আগে, তারপর বাকি BEHIND PR সংখ্যা-ক্রমে।
+          next=$(python3 scripts/ci/sync_pr_queue_labels.py --live-queue --next-pr 2>/dev/null || true)
+          pr_json=$(gh pr list --repo "$REPO" --state open --limit 100 \
+            --json number,mergeStateStatus 2>/dev/null || echo '[]')
+          ordered=$(printf '%s' "$pr_json" | python3 -c '
+          import sys, json
+          try:
+              prs = json.load(sys.stdin)
+          except Exception:
+              prs = []
+          nxt = sys.argv[1] if len(sys.argv) > 1 else ""
+          nxt_num = nxt.split("#")[-1] if nxt else ""
+          behind = [p for p in prs if p.get("mergeStateStatus") == "BEHIND"]
+          behind.sort(key=lambda p: (0 if nxt_num and str(p.get("number")) == nxt_num else 1, p.get("number", 0)))
+          for p in behind:
+              print(p["number"])
+          ' "$next")
+          if [ -z "$ordered" ]; then
+            echo "Auto-update: কোনো BEHIND open PR নেই — আপডেটের দরকার নেই।"
+            exit 0
           fi
-          top_prs=$(python3 -c '
-          import yaml
-          from pathlib import Path
-          data = yaml.safe_load(Path("config/pr_pipeline_queue.yaml").read_text(encoding="utf-8")) or {}
-          prs = [str(x["pr"]) for x in (data.get("queue") or []) if x.get("repo") == "supremeai" and x.get("status") == "open"]
-          for p in prs[1:4]:
-              print(p)
-          ' 2>/dev/null || true)
-          for pr_num in $top_prs; do
-            gh pr update-branch "$pr_num" --repo "$GITHUB_REPOSITORY" || true
+          for pr_num in $ordered; do
+            if [ "$processed" -ge "${MAX_UPDATE:-8}" ]; then
+              echo "::notice::Auto-update: MAX_UPDATE=${MAX_UPDATE:-8} ছোঁয়া হয়েছে; বাকি BEHIND PR পরের main push-এ আপডেট হবে (CI-storm এড়াতে staggered)।"
+              break
+            fi
+            ok=0
+            for attempt in 1 2 3; do
+              if gh pr update-branch "$pr_num" --repo "$REPO" >/dev/null 2>&1; then
+                ok=1; break
+              fi
+              echo "Auto-update: PR #$pr_num update-branch attempt $attempt ব্যর্থ — 5s backoff।"
+              sleep 5
+            done
+            if [ "$ok" -eq 1 ]; then
+              echo "Auto-update: PR #$pr_num আপডেট হয়েছে (CI re-run হবে)।"
+              updated=$((updated + 1))
+            else
+              echo "::warning::Auto-update: PR #$pr_num আপডেট ব্যর্থ (৩বার) — ম্যানুয়াল হস্তক্ষেপ দরকার হতে পারে।"
+              failed=$((failed + 1))
+            fi
+            processed=$((processed + 1))
+            sleep 2
           done
+          echo "Auto-update সারসংক্ষেপ: updated=$updated failed=$failed processed=$processed"
 
   sync-collective-ai-knowledge:
     name: "🧠 Collective AI Knowledge Exchange (PR & Cross-AI Sync)"
