@@ -48,6 +48,10 @@ class MetricName(enum.StrEnum):
     USER_SATISFACTION = "user_satisfaction"
 
 
+# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+MetricType = MetricName
+
+
 class SuggestionAction(enum.StrEnum):
     """Possible actions suggested by PerformanceOracle."""
 
@@ -148,7 +152,7 @@ class PerformanceMetric(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     agent_name: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
-    metric_type: Mapped[MetricName] = mapped_column(String(50), index=True, nullable=False)
+    metric_type: Mapped[MetricType] = mapped_column(String(50), index=True, nullable=False)
     value: Mapped[float] = mapped_column(Float, nullable=False)
     unit: Mapped[str] = mapped_column(String(50), nullable=False)
     context: Mapped[dict[str, Any]] = mapped_column(
