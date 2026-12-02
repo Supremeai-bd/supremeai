@@ -1010,9 +1010,8 @@ Agent workflow:
         unconfirmed = [f"{row['service']}={row['status']}" for row in snapshot["services"]
                        if row["status"] != "healthy"]
         if unconfirmed:
-            print("::warning title=Advisory production liveness::Endpoint health is not confirmed: "
-                  + ", ".join(unconfirmed) + ". This is a report-only job, not release approval.",
-                  file=sys.stderr)
+            sys.stderr.write("::warning title=Advisory production liveness::Endpoint health is not confirmed: "
+                             + ", ".join(unconfirmed) + ". This is a report-only job, not release approval.\n")
         return 0
     if args.pipeline_snapshot:
         snapshot = pipeline_snapshot(args.timeout)
