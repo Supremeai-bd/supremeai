@@ -63,17 +63,8 @@ from core.monitoring.logging_config import logger
 warnings.filterwarnings("ignore")
 
 
-class AttackType(Enum):
-    FGSM = "fgsm"  # Fast Gradient Sign Method
-    PGD = "pgd"  # Projected Gradient Descent
-    CW = "carlini_wagner"  # Carlini & Wagner attack
-    JSMA = "jsma"  # Jacobian-based Saliency Map Attack
-    BIM = "bim"  # Basic Iterative Method
-    MIM = "mim"  # Momentum Iterative Method
-    TEXT_POISONING = "text_poisoning"
-    PROMPT_INJECTION = "prompt_injection"
-
-
+# Union of both attack vocabularies.
+from core.contracts.canonical import AttackType  # noqa: F401
 @dataclass
 class DefenseConfig:
     """Configuration for adversarial defense system."""
