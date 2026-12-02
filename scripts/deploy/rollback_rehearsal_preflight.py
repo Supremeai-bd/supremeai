@@ -52,7 +52,8 @@ BLOCKING, INFO = "blocking", "info"
 
 
 @dataclass(frozen=True)
-class CheckResult:
+class RehearsalCheckResult:
+# Renamed from `CheckResult` (Issue #1102): a rollback-rehearsal preflight check.
     check_id: str
     severity: str
     ok: bool
@@ -62,10 +63,10 @@ class CheckResult:
 # ── check implementations (pure — root injectable for self-test) ────────────
 
 
-def check_procedure_doc(root: Path) -> CheckResult:
+def check_procedure_doc(root: Path) -> RehearsalCheckResult:
     path = root / ROLLBACK_DOC
     if not path.is_file():
-        return CheckResult(
+        return RehearsalCheckResult(
             "procedure_doc", BLOCKING, False, f"{ROLLBACK_DOC} not found"
         )
     text = path.read_text(encoding="utf-8")
@@ -73,13 +74,13 @@ def check_procedure_doc(root: Path) -> CheckResult:
         m for m in (*REQUIRED_DOC_MARKERS, REHEARSAL_LOG_MARKER) if m not in text
     ]
     if missing:
-        return CheckResult(
+        return RehearsalCheckResult(
             "procedure_doc",
             BLOCKING,
             False,
             f"{ROLLBACK_DOC} missing markers: {missing}",
         )
-    return CheckResult(
+    return RehearsalCheckResult(
         "procedure_doc",
         BLOCKING,
         True,
@@ -87,16 +88,16 @@ def check_procedure_doc(root: Path) -> CheckResult:
     )
 
 
-def check_drill_crossref(root: Path) -> CheckResult:
+def check_drill_crossref(root: Path) -> RehearsalCheckResult:
     path = root / DRILL_DOC
     if path.is_file():
-        return CheckResult(
+        return RehearsalCheckResult(
             "drill_crossref",
             BLOCKING,
             True,
             f"{DRILL_DOC} present — DB-rollback path resolvable",
         )
-    return CheckResult(
+    return RehearsalCheckResult(
         "drill_crossref",
         BLOCKING,
         False,
@@ -104,26 +105,26 @@ def check_drill_crossref(root: Path) -> CheckResult:
     )
 
 
-def check_trigger_tooling(root: Path) -> CheckResult:
+def check_trigger_tooling(root: Path) -> RehearsalCheckResult:
     missing = [
         str(p) for p in (TRIGGER_TOOL, *RENDER_TOOLS) if not (root / p).is_file()
     ]
     if missing:
-        return CheckResult(
+        return RehearsalCheckResult(
             "trigger_tooling", BLOCKING, False, f"missing tools: {missing}"
         )
-    return CheckResult(
+    return RehearsalCheckResult(
         "trigger_tooling", BLOCKING, True, "render trigger + check + DR tooling present"
     )
 
 
-def check_deploy_workflow(root: Path) -> CheckResult:
+def check_deploy_workflow(root: Path) -> RehearsalCheckResult:
     path = root / DEPLOY_WORKFLOW
     if path.is_file():
-        return CheckResult(
+        return RehearsalCheckResult(
             "deploy_workflow", BLOCKING, True, f"{DEPLOY_WORKFLOW} present"
         )
-    return CheckResult(
+    return RehearsalCheckResult(
         "deploy_workflow",
         BLOCKING,
         False,
@@ -131,16 +132,16 @@ def check_deploy_workflow(root: Path) -> CheckResult:
     )
 
 
-def check_postmortem_target(root: Path) -> CheckResult:
+def check_postmortem_target(root: Path) -> RehearsalCheckResult:
     path = root / POSTMORTEM_DIR
     if path.is_dir():
-        return CheckResult(
+        return RehearsalCheckResult(
             "postmortem_target",
             BLOCKING,
             True,
             f"{POSTMORTEM_DIR}/ present — mandatory post-rollback note target",
         )
-    return CheckResult(
+    return RehearsalCheckResult(
         "postmortem_target",
         BLOCKING,
         False,
@@ -148,11 +149,11 @@ def check_postmortem_target(root: Path) -> CheckResult:
     )
 
 
-def check_render_api_key(root: Path) -> CheckResult:
+def check_render_api_key(root: Path) -> RehearsalCheckResult:
     import os
 
     configured = bool((os.getenv("RENDER_API_KEY", "") or "").strip())
-    return CheckResult(
+    return RehearsalCheckResult(
         "render_api_key",
         INFO,
         True,
@@ -162,7 +163,7 @@ def check_render_api_key(root: Path) -> CheckResult:
     )
 
 
-def run_checks(root: Path = REPO_ROOT) -> list[CheckResult]:
+def run_checks(root: Path = REPO_ROOT) -> list[RehearsalCheckResult]:
     return [
         check_procedure_doc(root),
         check_drill_crossref(root),
