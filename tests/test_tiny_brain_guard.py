@@ -380,7 +380,7 @@ def test_workflow_has_one_merge_path_and_positive_owner_gate(jobs):
 ])
 def test_hosted_pr_verdict_requires_success_on_the_tested_lane(jobs, failed_result, tier, expected):
     job = jobs["verify-pr"]
-    assert job["if"] == "${{ always() && github.event_name == 'pull_request' }}"
+    assert job["if"] == "${{ always() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.queue_eligible != 'false' }}"
     assert job["permissions"] == {}
     outcomes = {name: {"result": "success"} for name in job["needs"]}
     outcomes["render-heavy-gate-fallback"]["result"] = failed_result
