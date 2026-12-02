@@ -26,12 +26,6 @@ queue:
     lane: agent
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1243
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
   - pr: 1244
     repo: supremeai
     level: 1
@@ -44,15 +38,21 @@ queue:
     lane: agent
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 383
-    repo: supremeai-public
-    level: 2
-    lane: owner-merge
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
   - pr: 1247
     repo: supremeai
     level: 2
     lane: agent
     status: open
     reason: "Fixes #1069 (duplicated as #1245/#1248): js_dep_cve_guard.py hardcoded to the removed studio/ surface, silently no-op'ing every run while 4 real production JS packages (mcp-control-plane, edge-gateway, vscode, cloudflare-worker) had zero CVE/license coverage. Already a thorough, well-tested fix (9/9 + 6/6 self-tests per the bridge work order, baseline re-floored from a live OSV query against the real surfaces, 0 vulnerabilities found). Reviewing and registering, not re-deriving - this was already done well by an earlier bridge submission."
+  - pr: 385
+    repo: supremeai-public
+    level: 2
+    lane: owner-merge
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1243
+    repo: supremeai
+    level: 1
+    lane: agent
+    status: open
+    reason: "Repairs consolidation PR #1240's regressions: a shared tests/ci/class_rename_support.py helper's import path was broken in several of my own naming-guard tests (ProviderRegistry/ScrapeRequest/TaskContract), the forensic-schema-retention workflow step was consolidated with an inline curl copy that duplicated scripts/ops/forensic_schema_retention.py instead of calling it, and the 3 WebScraper copies' injection-screening log/payload logic (which I had kept duplicated across files when I synced the behavior in #1223) is now consolidated into one summarize_screen() helper. Reviewed the diff (951 lines across 60 files) - consistent, well-targeted fixes, not scope creep. Registering, not re-deriving."
