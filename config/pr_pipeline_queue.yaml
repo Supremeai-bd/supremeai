@@ -20,9 +20,21 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1255
+  - pr: 1264
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1265
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1266
     repo: supremeai
     level: 1
     lane: agent
     status: open
-    reason: "Root-cause fix for #1182: memory_learning_stats was permanently 0 not because no agent called memory_learn, but because learning_gate.ts wrote to a local JSON file on the mcp-tower-live Render service (plan: free, no persistent disk - confirmed in render.yaml), wiped on every redeploy/scale-to-zero. New Supabase table (migration applied live, RLS/zero-policy fail-closed), full rewrite to PostgREST, same public API. Verified end-to-end with real tool calls before and after (memory.learn x3 tiers -> memory.recall -> memory.learning_stats total=3, matching the issue's own verification criteria exactly). Static test guard pins fs/readFileSync/STORE_PATH never recurring."
+    reason: "P0 fix (#1250): system_parity_audit compared deployed SHA against raw HEAD, ignoring that the deploy planner (plan_render_deploys.py) is deliberately path-filtered (autoDeploy:false, watch_paths). Verified live: rbac.py at the flagged 'stale' commit already contains my own earlier fix - the service wasn't frozen on old code, just not literally at HEAD. New check reuses the SAME watch_paths config the deployer uses (service_manifest.ts) via the GitHub compare API, fails closed on API failure/truncated diffs. Glob matcher verified byte-for-byte against Python fnmatch.fnmatchcase to guarantee the deployer and auditor can never disagree. 7 tests."
