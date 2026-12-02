@@ -1,41 +1,13 @@
-"""AlertSeverity and ExecutionMode — divergent-enum sweep (Issue #1102).
-
-Two different kinds of divergence, and the fix differs accordingly.
-
-AlertSeverity — ONE concept, five member sets. All lowercase, all on the same
-    scale, but no two modules agreed on which levels exist:
-
-        _monitoring_legacy   info / warning / critical / emergency
-        performance_monitor  info / warning / critical
-        sentinel_agent       critical / high / medium / low
-        alert_manager        critical / warning / info / debug
-        audit_log_analyzer   critical / high / medium / low / info
-
-    An alert raised as HIGH in one module had no representation in another, and
-    alert_manager carried a hand-written `severity_order` list because the enum
-    offered no ranking. Merged into one union with `order()`.
-
-ExecutionMode — FOUR different concepts wearing one name:
-
-        execution_policy     cache / server / queued / client / byoc   (where)
-        providers/registry   native_mcp / goal_mode / browser_channel  (how integrated)
-        kernel/interface     sync / async / stream / debate            (invocation)
-        llm/interfaces       cloud / local / auto                      (locality)
-
-    Nothing could be compared across them because nothing meant the same thing.
-    Three are renamed; `execution_policy` keeps the name it earns.
-"""
-
-from __future__ import annotations
+"""AlertSeverity and ExecutionMode SSOT tests (Issue #1102)."""
 
 import ast
 import sys
 from pathlib import Path
-
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
+ROOT = Path(__file__).resolve().parent.parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from core.contracts.canonical import AlertSeverity  # noqa: E402
 

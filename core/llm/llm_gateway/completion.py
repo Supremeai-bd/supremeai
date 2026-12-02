@@ -39,7 +39,7 @@ from ...prompt_handler import (
     compress_prompt_messages,
     normalize_prompt,  # Fixed import path - using relative import
 )
-from ..interfaces import ExecutionMode
+from ..interfaces import ModelLocality
 from .context import InferenceContext
 from .errors import GatewayError
 from .registry import _provider_key_pool, _resolve_litellm_target
@@ -278,9 +278,9 @@ class CompletionMixin:
         # Do not coalesce private inference: an attribution context alone
         # cannot prove the same verified owner, session, or BYOK credential.
         last_exception: Exception | None = None
-        mode = kwargs.pop("mode", getattr(self, "mode", ExecutionMode.AUTO))
+        mode = kwargs.pop("mode", getattr(self, "mode", ModelLocality.AUTO))
 
-        if mode in (ExecutionMode.LOCAL, ExecutionMode.AUTO):
+        if mode in (ModelLocality.LOCAL, ModelLocality.AUTO):
             if self.local_adapter is not None and await self.local_adapter.health_check():
                 local_model = kwargs.pop("local_model", "llama3.2")
                 try:
@@ -300,9 +300,9 @@ class CompletionMixin:
                     }
                 except Exception as e:
                     logger.warning(f"[LLMGateway] Local execution failed: {e}")
-                    if mode == ExecutionMode.LOCAL:
+                    if mode == ModelLocality.LOCAL:
                         raise e
-            elif mode == ExecutionMode.LOCAL:
+            elif mode == ModelLocality.LOCAL:
                 raise RuntimeError("Local execution requested but Ollama is not healthy.")
 
         # Sprint 3: pre-call token estimate so actual-vs-estimated can be

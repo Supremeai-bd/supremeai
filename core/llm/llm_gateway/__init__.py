@@ -57,7 +57,7 @@ from ...resilience.circuit_breaker import (
 from ...resilience.circuit_breaker_manager import (
     get_shared_circuit_breaker,  # Fixed import path - using relative import
 )
-from ..interfaces import ExecutionMode
+from ..interfaces import ModelLocality
 from ..providers import CloudProviderAdapter, OllamaLocalAdapter
 from .completion import CompletionMixin
 from .gateway import LLMGateway
