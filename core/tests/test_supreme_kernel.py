@@ -1,7 +1,7 @@
 import pytest
 
 from core.kernel.dispatcher import SupremeKernel
-from core.kernel.interface import CircleScope, ExecutionMode, KernelRequest
+from core.kernel.interface import CircleScope, InvocationStyle, KernelRequest
 
 
 @pytest.mark.asyncio

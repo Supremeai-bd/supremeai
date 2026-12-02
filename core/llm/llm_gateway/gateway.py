@@ -18,7 +18,7 @@ from ...observability.providers.langfuse_adapter import LangfuseAdapter
 from ...resilience.circuit_breaker_manager import (
     get_shared_circuit_breaker,  # Fixed import path - using relative import
 )
-from ..interfaces import ExecutionMode
+from ..interfaces import ModelLocality
 from ..providers import CloudProviderAdapter, OllamaLocalAdapter
 from .completion import CompletionMixin
 from .litellm_runtime import LitellmSetupMixin
@@ -44,7 +44,7 @@ class LLMGateway(
     - CancelledError সবসময় re-raise।
     """
 
-    def __init__(self, mode: ExecutionMode = ExecutionMode.AUTO) -> None:
+    def __init__(self, mode: ModelLocality = ModelLocality.AUTO) -> None:
         self.mode = mode
         self.cloud_adapter = CloudProviderAdapter()
         # বাংলা মন্তব্য: OllamaLocalAdapter শুধু local/test env-এ eager init করা হয়।

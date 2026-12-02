@@ -25,6 +25,7 @@ import os
 import subprocess
 import sys
 import time
+from typing import Any
 
 QUEUE_PATH = "config/pr_pipeline_queue.yaml"
 RANK_PREFIX = "queue:rank-"
@@ -76,6 +77,53 @@ def build_label_plan(entries: list[dict], pr_labels: dict[tuple[str, int], list[
         color = STATUS_COLOR if label in STATUS_LABELS.values() else RANK_COLOR
         plan["ensure_labels"][label] = color
     return plan
+
+
+def find_duplicate_rank_slots(pr_labels: dict[tuple[str, int], list[str]]) -> dict[str, list[tuple[str, int]]]:
+    """একই queue:rank-* স্লটে একাধিক PR থাকলে তা শনাক্ত করে (1-PR-per-slot invariant)।"""
+    by_rank: dict[str, list[tuple[str, int]]] = {}
+    for key, labels in pr_labels.items():
+        for label in labels:
+            if label.startswith(RANK_PREFIX):
+                by_rank.setdefault(label, []).append(key)
+    return {rank: keys for rank, keys in by_rank.items() if len(keys) > 1}
+
+
+def apply_manual_rank_overrides(
+    entries: list[dict[str, Any]],
+    pr_labels: dict[tuple[str, int], list[str]],
+) -> list[dict[str, Any]]:
+    """ম্যানুয়ালি দেওয়া queue:rank-K লেবেল অনুযায়ী PR-কে K স্লটে বসিয়ে পরেরগুলোকে +1 শিফট করে।"""
+    pinned: list[tuple[int, int, dict[str, Any]]] = []
+    unpinned: list[dict[str, Any]] = []
+    for idx, entry in enumerate(entries):
+        key = (entry["repo"], entry["pr"])
+        ranks = []
+        for lbl in pr_labels.get(key, []):
+            if lbl.startswith(RANK_PREFIX):
+                suffix = lbl[len(RANK_PREFIX):]
+                if suffix.isdigit():
+                    ranks.append(int(suffix))
+        if ranks:
+            pinned.append((min(ranks), idx, entry))
+        else:
+            unpinned.append(entry)
+
+    if not pinned:
+        return entries
+
+    pinned.sort(key=lambda item: (item[0], item[1]))
+    result: list[dict[str, Any] | None] = [None] * len(entries)
+    for target_rank, _, entry in pinned:
+        pos = max(0, min(target_rank - 1, len(entries) - 1))
+        while pos < len(result) and result[pos] is not None:
+            pos += 1
+        if pos >= len(result):
+            pos = next(i for i, v in enumerate(result) if v is None)
+        result[pos] = entry
+
+    unpinned_iter = iter(unpinned)
+    return [slot if slot is not None else next(unpinned_iter) for slot in result]
 
 
 def _gh(args: list[str]) -> str:
@@ -210,6 +258,43 @@ def queue_head(entries: list[dict]) -> dict | None:
     return entries[0] if entries else None
 
 
+def _pr_files_and_mergeable(repo: str, pr_num: int) -> tuple[set[str] | None, str]:
+    """Fetch changed file paths and mergeable state for a PR via gh CLI."""
+    try:
+        out = subprocess.check_output(
+            ["gh", "pr", "view", str(pr_num), "--repo", f"Supremeai-bd/{repo}", "--json", "files,mergeable"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=15,
+        )
+        data = json.loads(out)
+        files = {f["path"] for f in (data.get("files") or []) if "path" in f}
+        return files, str(data.get("mergeable") or "")
+    except Exception:
+        return None, ""
+
+
+def _disjoint_parallel_allowed(entries: list[dict[str, Any]], repo: str, pr_num: int) -> tuple[bool, str]:
+    """Allow Rank 2+ PRs to merge in parallel if MERGEABLE and disjoint from higher-ranked non-conflicting PRs."""
+    target_files, mergeable = _pr_files_and_mergeable(repo, pr_num)
+    if target_files is None or mergeable != "MERGEABLE":
+        return False, ""
+    for entry in entries:
+        if entry.get("status", "open") != "open":
+            continue
+        if entry["repo"] == repo and entry["pr"] == pr_num:
+            return True, f"PR {repo}#{pr_num}: Disjoint-file parallel merge — অনুমোদিত"
+        if entry["repo"] != repo:
+            continue
+        higher_files, higher_mergeable = _pr_files_and_mergeable(entry["repo"], entry["pr"])
+        # কনফ্লিক্ট থাকা PR-কে এড়িয়ে চলুন যাতে কিউ আটকে না যায়
+        if higher_mergeable == "CONFLICTING":
+            continue
+        if higher_files is None or (target_files & higher_files):
+            return False, ""
+    return False, ""
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true")
@@ -262,8 +347,14 @@ def main() -> int:
         repo = args.repo.removeprefix("Supremeai-bd/")
         allowed = bool(head and (head["repo"], head["pr"]) == (repo, args.check_pr)
                        and head.get("status", "open") == "open")
-        message = f"PR {repo}#{args.check_pr}: " + ("Rank 1 — অনুমোদিত" if allowed else
-            f"queue hold — Rank 1 = {head['repo']}#{head['pr']} ({head.get('status', 'open')})" if head else "queue শূন্য")
+        message = ""
+        if allowed:
+            message = f"PR {repo}#{args.check_pr}: Rank 1 — অনুমোদিত"
+        else:
+            allowed, message = _disjoint_parallel_allowed(entries, repo, args.check_pr)
+            if not allowed:
+                message = (f"PR {repo}#{args.check_pr}: queue hold — Rank 1 = {head['repo']}#{head['pr']} ({head.get('status', 'open')})"
+                           if head else f"PR {repo}#{args.check_pr}: queue শূন্য")
         print(("::notice::" if allowed else "::error::") + message)
         verdict = 0 if allowed else 1
     if args.no_labels:
@@ -272,7 +363,12 @@ def main() -> int:
     if args.labels_repo:
         pr_labels = {key: labels for key, labels in pr_labels.items() if key[0] == args.labels_repo}
         repos = [args.labels_repo]
+    entries = apply_manual_rank_overrides(entries, pr_labels)
     plan = build_label_plan(entries, pr_labels)
+    dupes = find_duplicate_rank_slots(pr_labels)
+    for rank, keys in sorted(dupes.items()):
+        prs = ", ".join(f"{r}#{n}" for r, n in keys)
+        print(f"::warning::ডুপ্লিকেট র‍্যাঙ্ক স্লট {rank} পাওয়া গেছে ({prs}) — ১-PR-per-slot অনুযায়ী রিসিঙ্ক হচ্ছে")
 
     for (repo, pr), full in sorted(plan["set"].items()):
         print(f"{repo}#{pr} → {full}")

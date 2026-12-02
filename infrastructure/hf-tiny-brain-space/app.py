@@ -161,6 +161,19 @@ demo = gr.Interface(
     description="Test 2-stage routing and 30-min proactive / instant reactive Top AI detection.",
 )
 
+@app.get("/release")
+def release_info():
+    import os
+    try:
+        from core.release_info import build_release_payload
+        return build_release_payload()
+    except ImportError:
+        return {
+            "service": "brain",
+            "commit": (os.getenv("RENDER_GIT_COMMIT") or os.getenv("GITHUB_SHA") or "").strip(),
+        }
+
+
 app = gr.mount_gradio_app(app, demo, path="/")
 
 if __name__ == "__main__":

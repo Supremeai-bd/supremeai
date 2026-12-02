@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from api.deps import get_current_tenant, get_current_user_token
 from core.kernel.dispatcher import supreme_kernel
-from core.kernel.interface import CircleScope, ExecutionMode, KernelRequest, KernelResponse
+from core.kernel.interface import CircleScope, InvocationStyle, KernelRequest, KernelResponse
 
 router = APIRouter(
     prefix="/api/v1/kernel",

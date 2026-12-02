@@ -49,12 +49,8 @@ class VarType(StrEnum):
     ENUM = "enum"
 
 
-class Severity(StrEnum):
-    ERROR = "error"  # Blocks startup
-    WARNING = "warning"  # Logs but continues
-    INFO = "info"  # Informational only
-
-
+# error/warning/info are all canonical members — one source now.
+from core.contracts.canonical import Severity  # noqa: F401
 @dataclass
 class VarDefinition:
     """Definition of an environment variable to validate."""

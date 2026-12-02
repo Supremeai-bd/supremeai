@@ -78,7 +78,9 @@ class JobStatus(Enum):
     IN_PROGRESS = "in_progress"
 
 
-class Severity(Enum):
+class CiSeverity(Enum):
+# Renamed from `Severity` (Issue #1102): this enum's values are TUPLES
+# (glyph, code, colour) — a CI presentation model, not a severity scale.
     P0_CRITICAL = ("🚨", "P0", "#FF0000")      # Red - Blocking
     P1_HIGH = ("❌", "P1", "#FF6600")           # Orange - Important
     P2_MEDIUM = ("⚠️", "P2", "#FFCC00")         # Yellow - Warning
@@ -135,7 +137,7 @@ class CIInsight:
     title: str
     description: str
     category: str  # performance, quality, security, reliability
-    severity: Severity
+    severity: CiSeverity
     action_item: str
     confidence: float  # 0.0 to 1.0
 
@@ -295,73 +297,73 @@ class EnhancedErrorDetector:
     # Critical Error Patterns (P0)
     CRITICAL_PATTERNS = [
         # Python Tracebacks
-        (r'Traceback \(most recent call last\):[\s\S]*?^\w*Error:', 'Python Traceback', Severity.P0_CRITICAL),
-        (r'^Fatal Python error:', 'Fatal Python Error', Severity.P0_CRITICAL),
+        (r'Traceback \(most recent call last\):[\s\S]*?^\w*Error:', 'Python Traceback', CiSeverity.P0_CRITICAL),
+        (r'^Fatal Python error:', 'Fatal Python Error', CiSeverity.P0_CRITICAL),
 
         # GitHub Actions Errors
-        (r'::error::(.*)', 'GitHub Actions Error', Severity.P0_CRITICAL),
-        (r'Error: Process completed with exit code', 'Process Exit Code', Severity.P0_CRITICAL),
+        (r'::error::(.*)', 'GitHub Actions Error', CiSeverity.P0_CRITICAL),
+        (r'Error: Process completed with exit code', 'Process Exit Code', CiSeverity.P0_CRITICAL),
 
         # Test Framework Failures
-        (r'(FAILED|ERROR)\s+(?=.*test)', 'Test Failure', Severity.P0_CRITICAL),
-        (r'AssertionError', 'Assertion Failure', Severity.P0_CRITICAL),
+        (r'(FAILED|ERROR)\s+(?=.*test)', 'Test Failure', CiSeverity.P0_CRITICAL),
+        (r'AssertionError', 'Assertion Failure', CiSeverity.P0_CRITICAL),
 
         # Security Issues
-        (r'(Vulnerability|CVE-\d+)', 'Security Vulnerability', Severity.P0_CRITICAL),
-        (r'Secret detected|Leaked credential', 'Secret Leak', Severity.P0_CRITICAL),
+        (r'(Vulnerability|CVE-\d+)', 'Security Vulnerability', CiSeverity.P0_CRITICAL),
+        (r'Secret detected|Leaked credential', 'Secret Leak', CiSeverity.P0_CRITICAL),
 
         # Infrastructure
-        (r'Out of memory|OOMKilled|Cannot allocate memory', 'Out of Memory', Severity.P0_CRITICAL),
-        (r'Disk space exhausted|No space left on device', 'Disk Full', Severity.P0_CRITICAL),
+        (r'Out of memory|OOMKilled|Cannot allocate memory', 'Out of Memory', CiSeverity.P0_CRITICAL),
+        (r'Disk space exhausted|No space left on device', 'Disk Full', CiSeverity.P0_CRITICAL),
     ]
 
     # High Priority Patterns (P1)
     HIGH_PATTERNS = [
         # Node.js/npm
-        (r'npm ERR!\s*(.*)', 'npm Error', Severity.P1_HIGH),
-        (r'(Error|ERR!)\s*.*?(ENOENT|EACCES|ELIFECYCLE)', 'Node.js Error', Severity.P1_HIGH),
+        (r'npm ERR!\s*(.*)', 'npm Error', CiSeverity.P1_HIGH),
+        (r'(Error|ERR!)\s*.*?(ENOENT|EACCES|ELIFECYCLE)', 'Node.js Error', CiSeverity.P1_HIGH),
 
         # Docker
-        (r'(docker:|Docker)\s*(error|failed|Error)', 'Docker Error', Severity.P1_HIGH),
-        (r'Cannot connect to the Docker daemon', 'Docker Daemon', Severity.P1_HIGH),
+        (r'(docker:|Docker)\s*(error|failed|Error)', 'Docker Error', CiSeverity.P1_HIGH),
+        (r'Cannot connect to the Docker daemon', 'Docker Daemon', CiSeverity.P1_HIGH),
 
         # Flutter/Dart
-        (r'(error|FAILED).*?\.(dart|flutter)', 'Flutter/Dart Error', Severity.P1_HIGH),
-        (r'Build failed|Compilation error', 'Build Failure', Severity.P1_HIGH),
+        (r'(error|FAILED).*?\.(dart|flutter)', 'Flutter/Dart Error', CiSeverity.P1_HIGH),
+        (r'Build failed|Compilation error', 'Build Failure', CiSeverity.P1_HIGH),
 
         # Network/External Services
-        (r'(Connection refused|Timeout|ETIMEDOUT|ECONNREFUSED)', 'Network Error', Severity.P1_HIGH),
-        (r'(401|403|500)\s*(Unauthorized|Forbidden|Internal Server Error)', 'HTTP Server Error', Severity.P1_HIGH),
+        (r'(Connection refused|Timeout|ETIMEDOUT|ECONNREFUSED)', 'Network Error', CiSeverity.P1_HIGH),
+        (r'(401|403|500)\s*(Unauthorized|Forbidden|Internal Server Error)', 'HTTP Server Error', CiSeverity.P1_HIGH),
 
         # Shell/Bash
-        (r'script returned exit code \d+', 'Shell Script Error', Severity.P1_HIGH),
-        (r'command not found', 'Command Not Found', Severity.P1_HIGH),
+        (r'script returned exit code \d+', 'Shell Script Error', CiSeverity.P1_HIGH),
+        (r'command not found', 'Command Not Found', CiSeverity.P1_HIGH),
     ]
 
     # Medium Priority Patterns (P2)
     MEDIUM_PATTERNS = [
         # Deprecations
-        (r'DeprecationWarning|deprecation_warning', 'Deprecation Warning', Severity.P2_MEDIUM),
-        (r'.*is deprecated.*', 'Deprecated Feature', Severity.P2_MEDIUM),
+        (r'DeprecationWarning|deprecation_warning', 'Deprecation Warning', CiSeverity.P2_MEDIUM),
+        (r'.*is deprecated.*', 'Deprecated Feature', CiSeverity.P2_MEDIUM),
 
         # Warnings that often lead to failures
-        (r'UserWarning|RuntimeWarning', 'Python Warning', Severity.P2_MEDIUM),
-        (r'warning:.*?(unused|unreachable|shadow)', 'Code Quality Warning', Severity.P2_MEDIUM),
+        (r'UserWarning|RuntimeWarning', 'Python Warning', CiSeverity.P2_MEDIUM),
+        (r'warning:.*?(unused|unreachable|shadow)', 'Code Quality Warning', CiSeverity.P2_MEDIUM),
 
         # Resource Warnings
-        (r'ResourceWarning|unclosed file|unclosed socket', 'Resource Leak', Severity.P2_MEDIUM),
-        (r'Memory usage high|High memory consumption', 'Memory Pressure', Severity.P2_MEDIUM),
+        (r'ResourceWarning|unclosed file|unclosed socket', 'Resource Leak', CiSeverity.P2_MEDIUM),
+        (r'Memory usage high|High memory consumption', 'Memory Pressure', CiSeverity.P2_MEDIUM),
 
         # Type/Import Issues
-        (r'ImportError|ModuleNotFoundError', 'Import Error', Severity.P2_MEDIUM),
-        (r'TypeError.*?(not supported|incompatible)', 'Type Mismatch', Severity.P2_MEDIUM),
+        (r'ImportError|ModuleNotFoundError', 'Import Error', CiSeverity.P2_MEDIUM),
+        (r'TypeError.*?(not supported|incompatible)', 'Type Mismatch', CiSeverity.P2_MEDIUM),
     ]
 
     # Low Priority / Cosmetic (P3-P4)
     LOW_PATTERNS = [
-        (r'INFO:|DEBUG:', 'Debug Info', Severity.P3_LOW),
-        (r'Successfully built|Build successful', 'Success Message', Severity.P3_LOW),
-        (r'up to date|already satisfied', 'Already Installed', Severity.P4_COSMETIC),
+        (r'INFO:|DEBUG:', 'Debug Info', CiSeverity.P3_LOW),
+        (r'Successfully built|Build successful', 'Success Message', CiSeverity.P3_LOW),
+        (r'up to date|already satisfied', 'Already Installed', CiSeverity.P4_COSMETIC),
     ]
 
     @classmethod
@@ -402,9 +404,9 @@ class EnhancedErrorDetector:
                     'line_number': log_content[:match.start()].count('\n') + 1,
                 }
 
-                if severity in [Severity.P0_CRITICAL, Severity.P1_HIGH]:
+                if severity in [CiSeverity.P0_CRITICAL, CiSeverity.P1_HIGH]:
                     errors.append(entry)
-                elif severity == Severity.P2_MEDIUM:
+                elif severity == CiSeverity.P2_MEDIUM:
                     warnings.append(f"[{severity.icon} {category}] {matched_text[:150]}")
                 # Skip P3/P4 in warnings to reduce noise
 
@@ -547,7 +549,7 @@ class InsightGenerator:
                     title="Slow Build Times Detected",
                     description=f"Average job duration: {avg_job_time:.0f}s ({avg_job_time/60:.1f}min)",
                     category="performance",
-                    severity=Severity.P2_MEDIUM,
+                    severity=CiSeverity.P2_MEDIUM,
                     action_item="Consider parallelizing jobs, caching dependencies, or optimizing test suites",
                     confidence=0.9
                 ))
@@ -557,7 +559,7 @@ class InsightGenerator:
                     title="Excellent Build Performance",
                     description=f"Average job duration: {avg_job_time:.0f}s - well optimized!",
                     category="performance",
-                    severity=Severity.P3_LOW,
+                    severity=CiSeverity.P3_LOW,
                     action_item="Maintain current optimization level",
                     confidence=0.95
                 ))
@@ -569,7 +571,7 @@ class InsightGenerator:
                 title="High Reliability Score",
                 description=f"Success rate: {summary.success_rate:.1f}% - excellent stability",
                 category="reliability",
-                severity=Severity.P3_LOW,
+                severity=CiSeverity.P3_LOW,
                 action_item="Continue monitoring, consider adding more edge case tests",
                 confidence=0.9
             ))
@@ -579,7 +581,7 @@ class InsightGenerator:
                 title="Moderate Reliability",
                 description=f"Success rate: {summary.success_rate:.1f}% - room for improvement",
                 category="reliability",
-                severity=Severity.P2_MEDIUM,
+                severity=CiSeverity.P2_MEDIUM,
                 action_item="Focus on failing jobs - they're impacting overall reliability",
                 confidence=0.85
             ))
@@ -589,7 +591,7 @@ class InsightGenerator:
                 title="Reliability Concern",
                 description=f"Success rate: {summary.success_rate:.1f}% - needs attention",
                 category="reliability",
-                severity=Severity.P1_HIGH,
+                severity=CiSeverity.P1_HIGH,
                 action_item="Prioritize fixing frequently failing jobs first",
                 confidence=0.95
             ))
@@ -605,7 +607,7 @@ class InsightGenerator:
                     title=f"Recurring Issue: {top_error_cat[0]}",
                     description=f"This error pattern appeared {top_error_cat[1]} times across jobs",
                     category="quality",
-                    severity=Severity.P1_HIGH if top_error_cat[1] > 5 else Severity.P2_MEDIUM,
+                    severity=CiSeverity.P1_HIGH if top_error_cat[1] > 5 else CiSeverity.P2_MEDIUM,
                     action_item=f"Investigate root cause of '{top_error_cat[0]}' - it's your top failure reason",
                     confidence=0.88
                 ))
@@ -618,7 +620,7 @@ class InsightGenerator:
                 title="Security Issues Found",
                 description=f"{len(security_errors)} security-related issue(s) detected",
                 category="security",
-                severity=Severity.P0_CRITICAL,
+                severity=CiSeverity.P0_CRITICAL,
                 action_item="Address immediately - security issues block deployments",
                 confidence=0.99
             ))
@@ -631,7 +633,7 @@ class InsightGenerator:
                 title="Test Failures Detected",
                 description=f"{len(test_failures)} test failure(s) need investigation",
                 category="quality",
-                severity=Severity.P0_CRITICAL if len(test_failures) > 2 else Severity.P1_HIGH,
+                severity=CiSeverity.P0_CRITICAL if len(test_failures) > 2 else CiSeverity.P1_HIGH,
                 action_item="Review test failures - check for flaky tests or legitimate regressions",
                 confidence=0.92
             ))
@@ -644,7 +646,7 @@ class InsightGenerator:
                 title="Infrastructure Stress Indicators",
                 description=f"{len(infra_errors)} infrastructure-related issue(s) found",
                 category="performance",
-                severity=Severity.P1_HIGH,
+                severity=CiSeverity.P1_HIGH,
                 action_item="Check resource allocation - may need more RAM/disk or timeout adjustments",
                 confidence=0.85
             ))
@@ -1000,7 +1002,7 @@ class DashboardPayloadGenerator:
                 'total': len(summary.all_errors),
                 'by_severity': {
                     sev.label: len([e for e in summary.all_errors if e.get('severity') == sev.label])
-                    for sev in [Severity.P0_CRITICAL, Severity.P1_HIGH, Severity.P2_MEDIUM, Severity.P3_LOW]
+                    for sev in [CiSeverity.P0_CRITICAL, CiSeverity.P1_HIGH, CiSeverity.P2_MEDIUM, CiSeverity.P3_LOW]
                 },
                 'by_category': summary.error_categories,
                 'items': summary.all_errors[:20],  # Limit for payload size

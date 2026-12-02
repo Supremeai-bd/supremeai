@@ -51,29 +51,9 @@ OLD_SCRIPT = REPO_ROOT / "scripts" / "ci" / "check_migration_safety.py"
 # ঝুঁকি শ্রেণী — ডেটা লসের মাত্রা অনুযায়ী শ্রেণীবদ্ধ
 # ═══════════════════════════════════════════════════════════════════════
 
-class RiskLevel(Enum):
-    """ঝুঁকির মাত্রা নির্দেশ করে — CRITICAL থেকে SAFE পর্যন্ত"""
-    CRITICAL = "CRITICAL"   # 🔴 অপূরণীয় ডেটা ক্ষতি
-    HIGH = "HIGH"           # 🟠 সম্ভাব্য ডেটা ক্ষতি/ফল্ট
-    MEDIUM = "MEDIUM"       # 🟡 রেফারেন্স ভাঙতে পারে
-    SAFE = "SAFE"           # 🟢 কোনো ডেটা লস নেই
-
-    @property
-    def emoji(self) -> str:
-        """ঝুঁকি মাত্রার সাথে ইমোজি ম্যাপিং"""
-        return {
-            RiskLevel.CRITICAL: "🔴",
-            RiskLevel.HIGH: "🟠",
-            RiskLevel.MEDIUM: "🟡",
-            RiskLevel.SAFE: "🟢",
-        }[self]
-
-    @property
-    def label(self) -> str:
-        """ইমোজি সহ লেবেল ফেরত দেয়"""
-        return f"{self.emoji} {self.value}"
-
-
+# Was UPPERCASE with SAFE for the lowest level; SAFE is an alias of LOW on
+# the canonical enum, so the call sites here are unchanged.
+from core.contracts.canonical import RiskLevel  # noqa: F401
 # ═══════════════════════════════════════════════════════════════════════
 # ডেটা ক্লাস — প্রতিটি মাইগ্রেশন অপারেশনের তথ্য সংরক্ষণ
 # ═══════════════════════════════════════════════════════════════════════

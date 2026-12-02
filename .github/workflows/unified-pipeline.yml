@@ -50,7 +50,7 @@ permissions:
 
 concurrency:
   group: unified-pipeline-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft == true }}
 
 # =============================================================================
 # ENVIRONMENT RULE — read before adding `environment:` to any job
@@ -163,7 +163,19 @@ jobs:
     timeout-minutes: 4
     permissions:
       contents: read
+      pull-requests: read
     steps:
+      - name: Fail fast on merge conflicts
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUM: ${{ github.event.pull_request.number }}
+        run: |
+          mergeable=$(gh pr view "$PR_NUM" --repo "$GITHUB_REPOSITORY" --json mergeable --jq .mergeable 2>/dev/null || echo "UNKNOWN")
+          if [ "$mergeable" = "CONFLICTING" ]; then
+            echo "::error::PR #$PR_NUM has merge conflicts with base branch. Resolve conflicts first."
+            exit 1
+          fi
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
@@ -369,7 +381,19 @@ jobs:
     timeout-minutes: 3
     permissions:
       contents: read
+      pull-requests: read
     steps:
+      - name: Fail fast on merge conflicts
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUM: ${{ github.event.pull_request.number }}
+        run: |
+          mergeable=$(gh pr view "$PR_NUM" --repo "$GITHUB_REPOSITORY" --json mergeable --jq .mergeable 2>/dev/null || echo "UNKNOWN")
+          if [ "$mergeable" = "CONFLICTING" ]; then
+            echo "::error::PR #$PR_NUM has merge conflicts with base branch. Resolve conflicts first."
+            exit 1
+          fi
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
@@ -1560,7 +1584,19 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      pull-requests: read
     steps:
+      - name: Fail fast on merge conflicts
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUM: ${{ github.event.pull_request.number }}
+        run: |
+          mergeable=$(gh pr view "$PR_NUM" --repo "$GITHUB_REPOSITORY" --json mergeable --jq .mergeable 2>/dev/null || echo "UNKNOWN")
+          if [ "$mergeable" = "CONFLICTING" ]; then
+            echo "::error::PR #$PR_NUM has merge conflicts with base branch. Resolve conflicts first."
+            exit 1
+          fi
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
@@ -1863,7 +1899,19 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      pull-requests: read
     steps:
+      - name: Fail fast on merge conflicts
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUM: ${{ github.event.pull_request.number }}
+        run: |
+          mergeable=$(gh pr view "$PR_NUM" --repo "$GITHUB_REPOSITORY" --json mergeable --jq .mergeable 2>/dev/null || echo "UNKNOWN")
+          if [ "$mergeable" = "CONFLICTING" ]; then
+            echo "::error::PR #$PR_NUM has merge conflicts with base branch. Resolve conflicts first."
+            exit 1
+          fi
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
@@ -1907,22 +1955,22 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
-          # বাংলা: Rank 1 (--next-pr) ও Rank 2 (সর্বোচ্চ প্রায়োরিটির ২টি open supremeai PR) আপডেট হবে, যাতে Rank 2-এ কোনো সমস্যা থাকলে আগেই ধরা পড়ে।
+          # বাংলা: Rank 1 (--next-pr) ও Top-4 open supremeai PR আপডেট হবে, যাতে পরের PR-গুলোও BEHIND না থাকে।
           next=$(python3 scripts/ci/sync_pr_queue_labels.py --live-queue --next-pr)
           if [ -n "$next" ]; then
             gh pr update-branch "${next#*#}" --repo "Supremeai-bd/${next%#*}" || true
           fi
-          rank2_pr=$(python3 -c '
+          top_prs=$(python3 -c '
           import yaml
           from pathlib import Path
           data = yaml.safe_load(Path("config/pr_pipeline_queue.yaml").read_text(encoding="utf-8")) or {}
           prs = [str(x["pr"]) for x in (data.get("queue") or []) if x.get("repo") == "supremeai" and x.get("status") == "open"]
-          if len(prs) > 1:
-              print(prs[1])
+          for p in prs[1:4]:
+              print(p)
           ' 2>/dev/null || true)
-          if [ -n "$rank2_pr" ]; then
-            gh pr update-branch "$rank2_pr" --repo "$GITHUB_REPOSITORY" || true
-          fi
+          for pr_num in $top_prs; do
+            gh pr update-branch "$pr_num" --repo "$GITHUB_REPOSITORY" || true
+          done
 
   sync-collective-ai-knowledge:
     name: "🧠 Collective AI Knowledge Exchange (PR & Cross-AI Sync)"

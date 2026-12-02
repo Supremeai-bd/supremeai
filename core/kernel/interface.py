@@ -16,7 +16,9 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class ExecutionMode(StrEnum):
+class InvocationStyle(StrEnum):
+# Renamed from `ExecutionMode` (Issue #1102): sync/async/stream/debate is an
+# INVOCATION STYLE, not an execution mode.
     SYNC = "sync"
     ASYNC = "async"
     STREAM = "stream"
@@ -40,7 +42,7 @@ class KernelRequest(BaseModel):
     trace_id: str | None = None
     target_circle: CircleScope
     capability: str = Field(min_length=1, max_length=160)
-    mode: ExecutionMode = ExecutionMode.SYNC
+    mode: InvocationStyle = InvocationStyle.SYNC
     actor_id: str = Field(min_length=1)
     tenant_id: str = Field(min_length=1)
     workspace_id: str | None = None

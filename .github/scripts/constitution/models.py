@@ -9,7 +9,11 @@ from enum import Enum
 from pathlib import Path
 
 
-class Severity(str, Enum):
+class RuleSeverity(str, Enum):
+    # Renamed from `Severity` (Issue #1102): INFO/WARN/BLOCK is a
+    # constitution rule-violation scale (warn / block), not the general
+    # severity vocabulary (warning / error / critical). Sharing the name
+    # made the two look interchangeable when they are not.
     """Rule violation severity levels."""
     INFO = "info"
     WARN = "warn"
@@ -36,7 +40,7 @@ class RuleDefinition:
     category: RuleCategory
     title: str
     description: str
-    severity: Severity
+    severity: RuleSeverity
     fixable: bool = False
     details: str | None = None
 
@@ -45,7 +49,7 @@ class RuleDefinition:
 class AuditFinding:
     """A single audit finding from applying a rule."""
     rule_id: str
-    severity: Severity
+    severity: RuleSeverity
     file_path: str
     line_number: int | None = None
     column_number: int | None = None
@@ -109,15 +113,15 @@ class AuditReport:
 
     def blocking_findings(self) -> list[AuditFinding]:
         """Return only findings with BLOCK severity."""
-        return [f for f in self.findings if f.severity == Severity.BLOCK]
+        return [f for f in self.findings if f.severity == RuleSeverity.BLOCK]
 
     def summary(self) -> dict:
         """Generate summary statistics."""
         return {
             "total_findings": len(self.findings),
             "blocking": len(self.blocking_findings()),
-            "warnings": len([f for f in self.findings if f.severity == Severity.WARN]),
-            "info": len([f for f in self.findings if f.severity == Severity.INFO]),
+            "warnings": len([f for f in self.findings if f.severity == RuleSeverity.WARN]),
+            "info": len([f for f in self.findings if f.severity == RuleSeverity.INFO]),
             "exemptions_applied": len(self.exemptions_applied),
             "run_id": self.run_id,
             "sha": self.sha,

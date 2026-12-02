@@ -27,14 +27,17 @@ from external_agents.contracts.task_contract import AgentProvider
 
 __all__ = [
     "ChannelPolicy",
-    "ExecutionMode",
+    "ProviderIntegrationKind",
     "ProviderCapabilities",
     "ProviderRegistry",
     "build_default_registry",
 ]
 
 
-class ExecutionMode(StrEnum):
+class ProviderIntegrationKind(StrEnum):
+# Renamed from `ExecutionMode` (Issue #1102): these are PROVIDER INTEGRATION
+# kinds, not execution modes. Four modules shared the name with four
+# unrelated member sets, so nothing could be compared across them.
     """How work is delivered to / driven through an external provider."""
 
     NATIVE_MCP = "native_mcp"
@@ -58,22 +61,22 @@ class ProviderCapabilities(BaseModel):
     display_name: str | None = None
     notes: str = ""
 
-    def supports(self, mode: ExecutionMode) -> bool:
-        if mode is ExecutionMode.NATIVE_MCP:
+    def supports(self, mode: ProviderIntegrationKind) -> bool:
+        if mode is ProviderIntegrationKind.NATIVE_MCP:
             return self.native_mcp
-        if mode is ExecutionMode.GOAL_MODE:
+        if mode is ProviderIntegrationKind.GOAL_MODE:
             return self.goal_mode
-        if mode is ExecutionMode.BROWSER_CHANNEL:
+        if mode is ProviderIntegrationKind.BROWSER_CHANNEL:
             return self.browser_channel is not ChannelPolicy.DISALLOWED
         return False
 
-    def preferred_mode(self) -> ExecutionMode:
+    def preferred_mode(self) -> ProviderIntegrationKind:
         """Most automated channel available (native MCP > goal mode > browser)."""
         if self.native_mcp:
-            return ExecutionMode.NATIVE_MCP
+            return ProviderIntegrationKind.NATIVE_MCP
         if self.goal_mode:
-            return ExecutionMode.GOAL_MODE
-        return ExecutionMode.BROWSER_CHANNEL
+            return ProviderIntegrationKind.GOAL_MODE
+        return ProviderIntegrationKind.BROWSER_CHANNEL
 
 
 _BUILTIN_MATRIX: dict[AgentProvider, dict] = {
@@ -146,10 +149,10 @@ class ProviderRegistry:
     def all(self) -> list[ProviderCapabilities]:
         return list(self._caps.values())
 
-    def supports(self, provider: AgentProvider, mode: ExecutionMode) -> bool:
+    def supports(self, provider: AgentProvider, mode: ProviderIntegrationKind) -> bool:
         return self.has(provider) and self.get(provider).supports(mode)
 
-    def preferred_mode(self, provider: AgentProvider) -> ExecutionMode:
+    def preferred_mode(self, provider: AgentProvider) -> ProviderIntegrationKind:
         return self.get(provider).preferred_mode()
 
 

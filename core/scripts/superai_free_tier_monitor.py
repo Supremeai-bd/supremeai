@@ -62,13 +62,8 @@ except ImportError:
 # ═══════════════════════════════════════════════════════════════════
 
 
-class Severity(Enum):
-    INFO = "info"
-    WARNING = "warning"
-    CRITICAL = "critical"
-    SAFE = "safe"
-
-
+# info/warning/critical/safe are all canonical members.
+from core.contracts.canonical import Severity  # noqa: F401
 @dataclass
 class ServiceLimit:
     """Represents a single resource limit"""

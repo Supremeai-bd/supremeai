@@ -27,13 +27,9 @@ class TaskStatus(StrEnum):
     ROLLED_BACK = "rolled_back"
 
 
-class RiskLevel(StrEnum):
-    LOW = "low"
-    MEDIUM = "medium"
-    HIGH = "high"
-    CRITICAL = "critical"
-
-
+# Both this module and core/circles/contracts.py declared RiskLevel with
+# byte-identical values — a straight duplicate, not a divergence. Now one.
+from core.contracts.canonical import RiskLevel  # noqa: F401
 class VerificationPolicy(StrEnum):
     STRICT = "strict"  # Must pass tests, AST scan & deterministic benchmark
     STANDARD = "standard"  # Must pass schema validation & confidence check

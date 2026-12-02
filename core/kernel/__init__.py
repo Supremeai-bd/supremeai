@@ -14,7 +14,7 @@ from core.kernel.audit_chain import (
 )
 from core.kernel.audit_logger import AuditLogger
 from core.kernel.dispatcher import SupremeKernel, supreme_kernel
-from core.kernel.interface import CircleScope, ExecutionMode, KernelRequest, KernelResponse
+from core.kernel.interface import CircleScope, InvocationStyle, KernelRequest, KernelResponse
 
 __all__ = [
     "AuditLogger",
