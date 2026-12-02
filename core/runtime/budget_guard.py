@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from core.task_contract import TaskContract
+from core.task_contract import OrchestrationTaskContract
 
 
 class BudgetExceededError(Exception):
@@ -16,7 +16,7 @@ class BudgetGuard:
     """Enforces deterministic hard limits on tokens, costs, tool calls, and execution time."""
 
     @staticmethod
-    def check_pre_execution(task: TaskContract) -> None:
+    def check_pre_execution(task: OrchestrationTaskContract) -> None:
         """Verify task has valid remaining budget before executing."""
         budget = task.budget
         if budget.tokens_used >= budget.max_tokens:
@@ -34,7 +34,7 @@ class BudgetGuard:
 
     @staticmethod
     def record_and_enforce(
-        task: TaskContract,
+        task: OrchestrationTaskContract,
         prompt_tokens: int = 0,
         completion_tokens: int = 0,
         cost_usd: float = 0.0,
@@ -58,3 +58,4 @@ class BudgetGuard:
             raise BudgetExceededError(
                 f"Tool call limit exceeded: {budget.tool_calls_count} > {budget.max_tool_calls}"
             )
+
