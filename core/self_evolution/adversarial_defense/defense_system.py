@@ -65,6 +65,8 @@ warnings.filterwarnings("ignore")
 
 # Union of both attack vocabularies.
 from core.contracts.canonical import AttackType  # noqa: F401
+
+
 @dataclass
 class DefenseConfig:
     """Configuration for adversarial defense system."""
@@ -89,9 +91,9 @@ class DefenseConfig:
     defense_logging: bool = True
 
 
-class InputSanitizer:
+class AdversarialInputSanitizer:
     """
-    Sanitizes inputs to remove obvious adversarial perturbations.
+    বাংলা মন্তব্য (#1098): টেনসর ইনপুট থেকে অ্যাডভারসারিয়াল পার্টারবেশন দূর করার প্রিপ্রসেসর।
     """
 
     @staticmethod
@@ -177,6 +179,10 @@ class AdversarialAnomalyDetector:
         return is_anomalous, anomaly_score
 
 
+# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+AnomalyDetector = AdversarialAnomalyDetector
+
+
 class AdversarialDetector:
     """
     Detects adversarial examples using multiple detection methods.
@@ -184,8 +190,8 @@ class AdversarialDetector:
 
     def __init__(self, config: DefenseConfig):
         self.config = config
-        self.input_sanitizer = InputSanitizer()
-        self.anomaly_detector = AdversarialAnomalyDetector(config)
+        self.input_sanitizer = AdversarialInputSanitizer()
+        self.anomaly_detector = AnomalyDetector(config)
         self.attack_signatures = {}  # Known attack signatures
 
     def detect_perturbation_norm(
@@ -338,7 +344,7 @@ class AdversarialDefenseSystem:
     def __init__(self, config: DefenseConfig = None):
         self.config = config or DefenseConfig()
         self.adversarial_detector = AdversarialDetector(self.config)
-        self.input_sanitizer = InputSanitizer()
+        self.input_sanitizer = AdversarialInputSanitizer()
         self.attack_history = []
         self.defense_countermeasures = {}
 
