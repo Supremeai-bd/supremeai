@@ -26,7 +26,9 @@ class ModelProfile:
 
 
 @dataclass
-class RoutingDecision:
+class AdaptiveRoutingDecision:
+# Renamed from `RoutingDecision` (Issue #1102): carries the selected model,
+# the exploration flag and the fallback chain.
     selected_model: str
     routing_reason: str
     exploration: bool
@@ -79,12 +81,12 @@ class AdaptiveModelRouter:
         )
         return total_score
 
-    def route_task(self, category: str, confidence_score: float = 90.0) -> RoutingDecision:
+    def route_task(self, category: str, confidence_score: float = 90.0) -> AdaptiveRoutingDecision:
         """Select optimal model for the incoming task category."""
         active_candidates = [m for m in self.models.values() if m.active]
         if not active_candidates:
             # Fallback to default
-            return RoutingDecision(
+            return AdaptiveRoutingDecision(
                 selected_model=self.fallback_chain[0] if self.fallback_chain else "default",
                 routing_reason="No registered models active; default fallback triggered.",
                 exploration=False,
@@ -95,7 +97,7 @@ class AdaptiveModelRouter:
         # Epsilon-Greedy: explore underused or alternative models 10% of the time
         if random.random() < self.epsilon and len(active_candidates) > 1:
             chosen = random.choice(active_candidates)
-            return RoutingDecision(
+            return AdaptiveRoutingDecision(
                 selected_model=chosen.model_id,
                 routing_reason=f"Exploration phase (epsilon={self.epsilon}): testing model variety.",
                 exploration=True,
@@ -119,7 +121,7 @@ class AdaptiveModelRouter:
 
         subsequent_fallbacks = [m.model_id for _, m in scored_models[1:]] + self.fallback_chain
 
-        return RoutingDecision(
+        return AdaptiveRoutingDecision(
             selected_model=best_model.model_id,
             routing_reason=reason,
             exploration=False,
