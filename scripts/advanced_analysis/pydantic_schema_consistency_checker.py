@@ -122,7 +122,7 @@ class RouteInfo:
 
 
 @dataclass
-class Finding:
+class PydanticConsistencyFinding:
     """একটি সামঞ্জস্য চেকের ফলাফল।"""
     severity: FindingSeverity
     code: str  # MISSING_MODEL, PARTIAL_MODEL, UNUSED_MODEL, OPTIONAL_MISMATCH, GOOD
@@ -626,13 +626,13 @@ def collect_typescript_interfaces(
 def check_route_model_consistency(
     route: RouteInfo,
     all_models: dict[str, PydanticModel],
-) -> list[Finding]:
+) -> list[PydanticConsistencyFinding]:
     """একটি রাউট এবং তার ব্যবহৃত মডেলের মধ্যে সামঞ্জস্য চেক করে।
     
     বাংলা: প্রতিটি রাউটের জন্য MISSING_MODEL, PARTIAL_MODEL, ও
     OPTIONAL_MISMATCH ফাইন্ডিং তৈরি করে।
     """
-    findings: list[Finding] = []
+    findings: list[PydanticConsistencyFinding] = []
     route_label = f"{route.method} {route.path}"
 
     # ── response_model চেক ────────────────────────────────────────────────
@@ -646,7 +646,7 @@ def check_route_model_consistency(
         if resp_model_name not in all_models:
             # বাংলা: built-in types (list, dict ইত্যাদি) বা generic টাইপ skip
             if resp_model_name not in _BUILTIN_TYPE_NAMES:
-                findings.append(Finding(
+                findings.append(PydanticConsistencyFinding(
                     severity=FindingSeverity.ERROR,
                     code="MISSING_MODEL",
                     route_path=route_label,
@@ -665,7 +665,7 @@ def check_route_model_consistency(
             if route.constructor_keys:
                 extra_keys = route.constructor_keys - model_field_names
                 if extra_keys:
-                    findings.append(Finding(
+                    findings.append(PydanticConsistencyFinding(
                         severity=FindingSeverity.ERROR,
                         code="PARTIAL_MODEL",
                         route_path=route_label,
@@ -683,7 +683,7 @@ def check_route_model_consistency(
             if route.return_keys and model_field_names:
                 extra_return_keys = route.return_keys - model_field_names
                 if extra_return_keys:
-                    findings.append(Finding(
+                    findings.append(PydanticConsistencyFinding(
                         severity=FindingSeverity.ERROR,
                         code="PARTIAL_MODEL",
                         route_path=route_label,
@@ -699,7 +699,7 @@ def check_route_model_consistency(
 
             # বাংলা: GOOD ফাইন্ডিং — সব ঠিক আছে
             if not any(f.code in ("MISSING_MODEL", "PARTIAL_MODEL") for f in findings):
-                findings.append(Finding(
+                findings.append(PydanticConsistencyFinding(
                     severity=FindingSeverity.GOOD,
                     code="GOOD",
                     route_path=route_label,
@@ -714,7 +714,7 @@ def check_route_model_consistency(
         if route.request_body_model in _BUILTIN_TYPE_NAMES:
             pass
         else:
-            findings.append(Finding(
+            findings.append(PydanticConsistencyFinding(
                 severity=FindingSeverity.ERROR,
                 code="MISSING_MODEL",
                 route_path=route_label,
@@ -732,16 +732,16 @@ def check_route_model_consistency(
 def check_unused_models(
     all_models: dict[str, PydanticModel],
     used_model_names: set[str],
-) -> list[Finding]:
+) -> list[PydanticConsistencyFinding]:
     """কোনো রাউটে ব্যবহৃত না হওয়া মডেল খোঁজে।
     
     বাংলা: Pydantic মডেল ডিফাইন করা হয়েছে কিন্তু কোনো রাউটে
     response_model বা request body হিসেবে ব্যবহার হয়নি।
     """
-    findings: list[Finding] = []
+    findings: list[PydanticConsistencyFinding] = []
     for model_name, model in sorted(all_models.items()):
         if model_name not in used_model_names:
-            findings.append(Finding(
+            findings.append(PydanticConsistencyFinding(
                 severity=FindingSeverity.WARNING,
                 code="UNUSED_MODEL",
                 route_path=None,
@@ -758,12 +758,12 @@ def check_unused_models(
 def check_optional_mismatch(
     routes: list[RouteInfo],
     all_models: dict[str, PydanticModel],
-) -> list[Finding]:
+) -> list[PydanticConsistencyFinding]:
     """Optional ফিল্ড বনাম রাউট ব্যবহারের মিল চেক করে।
     
     বাংলা: মডেলে Optional ফিল্ড কিন্তু রাউট সবসময় value পাস করছে (বা বিপরীত)।
     """
-    findings: list[Finding] = []
+    findings: list[PydanticConsistencyFinding] = []
     for route in routes:
         if not route.response_model or not route.constructor_keys:
             continue
@@ -792,20 +792,20 @@ def check_optional_mismatch(
 def check_typescript_drift(
     all_models: dict[str, PydanticModel],
     ts_interfaces: dict[str, dict[str, tuple[str, bool]]],
-) -> list[Finding]:
+) -> list[PydanticConsistencyFinding]:
     """Pydantic মডেল বনাম TypeScript interface এর মধ্যে ড্রিফট চেক করে।
     
     বাংলা: প্রতিটি Pydantic মডেলের জন্য মিলিত TypeScript interface খোঁজে
     এবং ফিল্ড নাম/সংখ্যার মিল যাচাই করে।
     """
-    findings: list[Finding] = []
+    findings: list[PydanticConsistencyFinding] = []
 
     for model_name, model in sorted(all_models.items()):
         if model_name not in ts_interfaces:
             # বাংলা: সব মডেলের TypeScript type থাকবে না — শুধু schemas/ থেকে
             # generate_types.py দিয়ে জেনারেট করা মডেলগুলোর থাকবে
             if model.module.startswith("schemas."):
-                findings.append(Finding(
+                findings.append(PydanticConsistencyFinding(
                     severity=FindingSeverity.WARNING,
                     code="TS_MISSING",
                     route_path=None,
@@ -837,7 +837,7 @@ def check_typescript_drift(
             if only_in_ts:
                 drift_details["extra_in_typescript"] = sorted(only_in_ts)
 
-            findings.append(Finding(
+            findings.append(PydanticConsistencyFinding(
                 severity=FindingSeverity.WARNING,
                 code="TS_DRIFT",
                 route_path=None,
@@ -849,7 +849,7 @@ def check_typescript_drift(
                 details=drift_details,
             ))
         else:
-            findings.append(Finding(
+            findings.append(PydanticConsistencyFinding(
                 severity=FindingSeverity.GOOD,
                 code="GOOD",
                 route_path=None,
@@ -867,7 +867,7 @@ def check_typescript_drift(
 
 
 def _build_report(
-    findings: list[Finding],
+    findings: list[PydanticConsistencyFinding],
     routes: list[RouteInfo],
     all_models: dict[str, PydanticModel],
     ts_checked: bool,
@@ -1110,7 +1110,7 @@ def main() -> int:
                 used_model_names.add(r.request_body_model)
 
         # ── ধাপ ৪: সামঞ্জস্য চেক ─────────────────────────────────────────
-        all_findings: list[Finding] = []
+        all_findings: list[PydanticConsistencyFinding] = []
 
         # প্রতি রাউটের জন্য চেক
         for route in routes:
@@ -1161,3 +1161,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

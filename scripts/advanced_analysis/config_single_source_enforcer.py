@@ -224,7 +224,7 @@ class ConfigField:
 
 
 @dataclass
-class Finding:
+class ConfigSourceFinding:
     """বাংলা: একটি hardcoded config finding প্রতিনিধিত্ব করে।"""
     file: str
     line: int
@@ -586,9 +586,9 @@ def scan_magic_numbers(
     lines: list[str],
     default_values: set,
     suggested_fields: dict[str, str],
-) -> list[Finding]:
+) -> list[ConfigSourceFinding]:
     """বাংলা: একটি ফাইলে magic number patterns (keyword=value) স্ক্যান করে।"""
-    findings: list[Finding] = []
+    findings: list[ConfigSourceFinding] = []
 
     for i, line in enumerate(lines, start=1):
         # বাংলা: comment এবং docstring lines স্কিপ
@@ -640,7 +640,7 @@ def scan_magic_numbers(
                         # বাংলা: প্রস্তাবিত config field
                         suggested = suggested_fields.get(keyword, f"<সুপারিশকৃত_{keyword.upper()}>")
 
-                        findings.append(Finding(
+                        findings.append(ConfigSourceFinding(
                             file=str(file_path.relative_to(REPO_ROOT)),
                             line=i,
                             raw_line=line.rstrip(),
@@ -660,9 +660,9 @@ def scan_magic_strings(
     lines: list[str],
     default_values: set,
     whitelist: dict[str, ConfigField],
-) -> list[Finding]:
+) -> list[ConfigSourceFinding]:
     """বাংলা: একটি ফাইলে magic string patterns (URLs, hosts, model names) স্ক্যান করে।"""
-    findings: list[Finding] = []
+    findings: list[ConfigSourceFinding] = []
 
     for i, line in enumerate(lines, start=1):
         if _is_comment_line(line) or _is_docstring_line(line):
@@ -703,7 +703,7 @@ def scan_magic_strings(
                 # বাংলা: প্রস্তাবিত config field
                 suggested = _suggest_field_for_string(matched_value, category, whitelist)
 
-                findings.append(Finding(
+                findings.append(ConfigSourceFinding(
                     file=str(file_path.relative_to(REPO_ROOT)),
                     line=i,
                     raw_line=line.rstrip(),
@@ -776,7 +776,7 @@ def _suggest_field_for_string(
 
 # ── রিপোর্ট জেনারেটর ──────────────────────────────────────────────────────────
 
-def generate_markdown_report(findings: list[Finding], whitelist: dict[str, ConfigField]) -> str:
+def generate_markdown_report(findings: list[ConfigSourceFinding], whitelist: dict[str, ConfigField]) -> str:
     """বাংলা: Markdown ফর্ম্যাটে রিপোর্ট তৈরি করে।
     Severity অনুসারে গ্রুপ করা হয়: 🔴 🟡 🟢"""
     red = [f for f in findings if f.severity == "red"]
@@ -860,7 +860,7 @@ def generate_markdown_report(findings: list[Finding], whitelist: dict[str, Confi
     return "\n".join(lines)
 
 
-def generate_json_report(findings: list[Finding], whitelist: dict[str, ConfigField]) -> str:
+def generate_json_report(findings: list[ConfigSourceFinding], whitelist: dict[str, ConfigField]) -> str:
     """বাংলা: JSON ফর্ম্যাটে রিপোর্ট তৈরি করে — CI pipeline-এ ব্যবহারের জন্য।"""
     report = {
         "generated_at": _now_str(),
@@ -922,7 +922,7 @@ def load_extra_whitelist(whitelist_file: str) -> set[str]:
     return extra
 
 
-def is_extra_whitelisted(finding: Finding, extra_patterns: set[str]) -> bool:
+def is_extra_whitelisted(finding: ConfigSourceFinding, extra_patterns: set[str]) -> bool:
     """বাংলা: একটি finding কি extra whitelist-এ আছে কিনা চেক করে।"""
     for pattern in extra_patterns:
         try:
@@ -1015,7 +1015,7 @@ Examples:
 
         # ── ধাপ ৫: স্ক্যান ─────────────────────────────────────────────
         print("📋 ধাপ ৪: Hardcoded values খোঁজা হচ্ছে...", file=sys.stderr)
-        all_findings: list[Finding] = []
+        all_findings: list[ConfigSourceFinding] = []
 
         for fpath in py_files:
             try:
@@ -1050,7 +1050,7 @@ Examples:
 
         # বাংলা: duplicate removal (একই ফাইল:লাইন:value)
         seen: set[tuple[str, int, str]] = set()
-        unique_findings: list[Finding] = []
+        unique_findings: list[ConfigSourceFinding] = []
         for f in all_findings:
             key = (f.file, f.line, f.matched_value)
             if key not in seen:
@@ -1116,3 +1116,4 @@ Examples:
 # বাংলা: সরাসরি execution-এ main() কল হবে
 if __name__ == "__main__":
     sys.exit(main())
+
