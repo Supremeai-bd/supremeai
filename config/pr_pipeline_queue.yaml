@@ -20,12 +20,6 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1158
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "Divergent-enum sweep batch 5 (#1102): TaskStatus, TaskState and DeploymentStatus were eleven declarations across three lifecycle vocabularies. Duplicates merged onto one union each; collisions renamed (ApprovalTaskStatus is an approval workflow, SwarmTaskStatus is auto-valued, TaskEngineState is a 14-state machine, AgentTaskState a 9-state one). Added fail-closed is_terminal and is_settled predicates the callers were each open-coding. Each enum now has exactly one declaration. Divergent enums 18 to 8. 101 tests."
   - pr: 1159
     repo: supremeai
     level: 2
