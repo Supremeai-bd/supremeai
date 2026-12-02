@@ -30,7 +30,7 @@ class ExecutionBudget(BaseModel):
     sandbox_only: bool = True
 
 
-class RoutingDecision(BaseModel):
+class TierRoutingDecision(BaseModel):
     model_config = ConfigDict(frozen=True)
     tier: IntelligenceTier
     classification: TaskClassification
