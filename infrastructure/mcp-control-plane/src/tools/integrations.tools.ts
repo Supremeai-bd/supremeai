@@ -5,7 +5,7 @@ import { globalApprovalManager, type ApprovalRequest } from "../policy/approvals
 import { globalHITLManager } from "../policy/approvals/hitl.js";
 import { globalRiskEngine } from "../policy/risk.engine.js";
 import { assertBranchWriteAllowed, claimBranch } from "../lib/branch_claim.js"; // #1099 multi-agent branch-ownership guard
-import { applyPrQueueOp, assertValidEntries, parsePrQueue, serializePrQueue, QUEUE_PATH, QUEUE_REPO } from "../lib/pr_queue.js"; // rank-changer core (pr_pipeline_policy.agent_re_rank_via_mcp)
+import { applyPrQueueOp, assertValidEntries, parsePrQueue, serializePrQueue, reconcileLiveQueue, QUEUE_PATH, QUEUE_REPO, KNOWN_REPOS } from "../lib/pr_queue.js"; // rank-changer core (pr_pipeline_policy.agent_re_rank_via_mcp)
 
 // বাংলা মন্তব্য: agent, admin ও supremeadmin রোলের জন্য অনুমতি যাচাই।
 function requireAgentOrAbove(): void {
@@ -974,13 +974,43 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         if (!fileSha || !encoded || current?.encoding !== "base64") throw new Error("pr_pipeline_queue.yaml unreadable from " + QUEUE_REPO);
         const raw = Buffer.from(encoded, "base64").toString("utf8");
         const { header, entries } = parsePrQueue(raw);
-        const previousRank = entries.findIndex((e) => e.pr === pr && e.repo === (repo ?? "supremeai")) + 1;
+        // ১.৫) লাইভ-reconcile — merged/closed PR আর rank দখল করে রাখতে পারবে না।
+        // প্রতিটি agent-কলই এই ধাপে কিউ self-heal করে, তাই স্টেল-র‍্যাঙ্ক সাফ করতে
+        // আলাদা cron/scheduled-job দরকার নেই (2026-12-02: একই কমিটেড ফাইলে ২০টির
+        // ১৯টি এন্ট্রি ১১+ ঘণ্টা আগে মার্জড ছিল, rank-1 একটি ভূত-PR দেখাচ্ছিল)।
+        // fail-open: কোনো repo-র live-লিস্ট আনতে ব্যর্থ হলে সেই repo-র জন্য
+        // reconcile skip হয় (null) — transient GitHub হিক্কাপ বৈধ re-rank কল আটকাবে না।
+        const targetRepo = repo ?? "supremeai";
+        const live: Record<string, Set<number> | null> = {};
+        for (const r of KNOWN_REPOS) {
+          try {
+            const nums = new Set<number>();
+            for (let page = 1; page <= 10; page += 1) {
+              const batch = (await httpJson(
+                `https://api.github.com/repos/Supremeai-bd/${r}/pulls?state=open&per_page=100&page=${page}`,
+                { headers: ghHeaders },
+              )) as Array<{ number?: unknown }>;
+              if (!Array.isArray(batch) || batch.length === 0) break;
+              for (const p of batch) if (typeof p?.number === "number") nums.add(p.number);
+              if (batch.length < 100) break;
+            }
+            // এই কলই যে PR-কে 'add' করছে, সেটিকে auto-reconcile-এর 'add missing live PR'
+            // ধাপ থেকে বাদ দাও — নইলে agent-এর নিজস্ব level/lane/reason হারিয়ে একটি
+            // জেনেরিক auto-reconcile এন্ট্রি বসে যাবে এবং explicit add() duplicate-এ ব্যর্থ হবে।
+            if (action === "add" && r === targetRepo) nums.delete(pr);
+            live[r] = nums;
+          } catch {
+            live[r] = null;
+          }
+        }
+        const { entries: reconciled, report: reconcileReport } = reconcileLiveQueue(entries, live);
+        const previousRank = reconciled.findIndex((e) => e.pr === pr && e.repo === targetRepo) + 1;
         // ২) অপ প্রয়োগ + চুক্তি-যাচাই
-        const next = applyPrQueueOp(entries, { action, pr, repo, position, level, lane, status, fixNote, reason, agentId });
+        const next = applyPrQueueOp(reconciled, { action, pr, repo, position, level, lane, status, fixNote, reason, agentId });
         assertValidEntries(next);
         // ৩) CAS লেখো (stale-sha = 409 → স্পষ্ট-বার্তায় ব্যর্থ)
         const putBody = {
-          message: `chore(queue): ${action} PR #${pr} (${repo ?? "supremeai"}) by ${agentId} — ${reason.slice(0, 140)} [agent:${agentId}] [skip ci]`,
+          message: `chore(queue): ${action} PR #${pr} (${repo ?? "supremeai"}) by ${agentId} — ${reason.slice(0, 140)} [agent:${agentId}]`,
           content: Buffer.from(serializePrQueue(header, next), "utf8").toString("base64"),
           sha: fileSha,
         };
@@ -1015,6 +1045,7 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
           queueSize: next.length,
           queue: next.map((e, i) => ({ rank: i + 1, pr: e.pr, repo: e.repo, level: e.level, lane: e.lane, status: e.status })),
           labelsSynced,
+          reconciled: reconcileReport,
         });
       } catch (e) {
   console.error(e instanceof Error ? e.name : "error_25");
@@ -1076,3 +1107,4 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
     },
   );
 }
+
