@@ -38,7 +38,7 @@ __all__ = [
     "JsonFileStore",
     "RunRecord",
     "StateStore",
-    "TaskRecord",
+    "AgentTaskRecord",
     "default_state_dir",
 ]
 
@@ -55,7 +55,7 @@ def default_state_dir() -> Path:
 # ---------------------------------------------------------------------------
 # Records
 # ---------------------------------------------------------------------------
-class TaskRecord(BaseModel):
+class AgentTaskRecord(BaseModel):
     task_id: str
     contract: dict[str, Any] = Field(description="Serialised TaskContract")
     state: TaskState = TaskState.QUEUED
@@ -102,9 +102,9 @@ class InvalidTransitionError(RuntimeError):
 class StateStore(Protocol):
     """Persistence seam — three collections: tasks / runs / checkpoints."""
 
-    def put_task(self, record: TaskRecord) -> None: ...
-    def get_task(self, task_id: str) -> TaskRecord | None: ...
-    def list_tasks(self) -> list[TaskRecord]: ...
+    def put_task(self, record: AgentTaskRecord) -> None: ...
+    def get_task(self, task_id: str) -> AgentTaskRecord | None: ...
+    def list_tasks(self) -> list[AgentTaskRecord]: ...
     def delete_task(self, task_id: str) -> None: ...
 
     def put_run(self, record: RunRecord) -> None: ...
@@ -118,17 +118,17 @@ class InMemoryStore(StateStore):
     """Zero-dependency store for unit tests and short-lived workers."""
 
     def __init__(self) -> None:
-        self.tasks: dict[str, TaskRecord] = {}
+        self.tasks: dict[str, AgentTaskRecord] = {}
         self.runs: dict[str, list[RunRecord]] = {}
         self.checkpoints: dict[str, list[CheckpointRecord]] = {}
 
-    def put_task(self, record: TaskRecord) -> None:
+    def put_task(self, record: AgentTaskRecord) -> None:
         self.tasks[record.task_id] = record
 
-    def get_task(self, task_id: str) -> TaskRecord | None:
+    def get_task(self, task_id: str) -> AgentTaskRecord | None:
         return self.tasks.get(task_id)
 
-    def list_tasks(self) -> list[TaskRecord]:
+    def list_tasks(self) -> list[AgentTaskRecord]:
         return list(self.tasks.values())
 
     def delete_task(self, task_id: str) -> None:
@@ -181,23 +181,23 @@ class JsonFileStore(StateStore):
         return self.base_dir / "agent_tasks" / f"{task_id}.json"
 
     # -- tasks -----------------------------------------------------------
-    def put_task(self, record: TaskRecord) -> None:
+    def put_task(self, record: AgentTaskRecord) -> None:
         self._atomic_write(
             self._task_path(record.task_id),
             record.model_dump(mode="json"),
         )
 
-    def get_task(self, task_id: str) -> TaskRecord | None:
-        record = self._read_model(self._task_path(task_id), TaskRecord)
-        return record if isinstance(record, TaskRecord) else None
+    def get_task(self, task_id: str) -> AgentTaskRecord | None:
+        record = self._read_model(self._task_path(task_id), AgentTaskRecord)
+        return record if isinstance(record, AgentTaskRecord) else None
 
-    def list_tasks(self) -> list[TaskRecord]:
-        out: list[TaskRecord] = []
+    def list_tasks(self) -> list[AgentTaskRecord]:
+        out: list[AgentTaskRecord] = []
         tasks_dir = self.base_dir / "agent_tasks"
         if tasks_dir.is_dir():
             for path in sorted(tasks_dir.glob("*.json")):
-                record = self._read_model(path, TaskRecord)
-                if isinstance(record, TaskRecord):
+                record = self._read_model(path, AgentTaskRecord)
+                if isinstance(record, AgentTaskRecord):
                     out.append(record)
         return out
 
@@ -290,7 +290,7 @@ class AgentStateManager:
         self.store: StateStore = store or JsonFileStore()
 
     # -- core transition engine ------------------------------------------
-    def _transition(self, task_id: str, target: TaskState, **updates: Any) -> TaskRecord:
+    def _transition(self, task_id: str, target: TaskState, **updates: Any) -> AgentTaskRecord:
         record = self.store.get_task(task_id)
         if record is None:
             raise KeyError(f"task '{task_id}' not found")
@@ -306,17 +306,17 @@ class AgentStateManager:
         return record
 
     # -- lifecycle -------------------------------------------------------
-    def create_task(self, contract: TaskContract, job_id: str | None = None) -> TaskRecord:
-        record = TaskRecord(
+    def create_task(self, contract: TaskContract, job_id: str | None = None) -> AgentTaskRecord:
+        record = AgentTaskRecord(
             task_id=contract.task_id, contract=contract.model_dump(mode="json"), job_id=job_id
         )
         self.store.put_task(record)
         return record
 
-    def claim(self, task_id: str, worker_id: str) -> TaskRecord:
+    def claim(self, task_id: str, worker_id: str) -> AgentTaskRecord:
         return self._transition(task_id, TaskState.CLAIMED, worker_id=worker_id)
 
-    def start(self, task_id: str, worker_id: str | None = None) -> TaskRecord:
+    def start(self, task_id: str, worker_id: str | None = None) -> AgentTaskRecord:
         record = self.store.get_task(task_id)
         if record is None:
             raise KeyError(f"task '{task_id}' not found")
@@ -343,26 +343,26 @@ class AgentStateManager:
             self._transition(task_id, TaskState.CHECKPOINT)
         return cp
 
-    def resume_from_checkpoint(self, task_id: str) -> TaskRecord:
+    def resume_from_checkpoint(self, task_id: str) -> AgentTaskRecord:
         """CHECKPOINT → RUNNING (continue the mission)."""
         return self._transition(task_id, TaskState.RUNNING)
 
-    def begin_verification(self, task_id: str) -> TaskRecord:
+    def begin_verification(self, task_id: str) -> AgentTaskRecord:
         return self._transition(task_id, TaskState.VERIFYING)
 
-    def complete(self, task_id: str, result: dict[str, Any] | None = None) -> TaskRecord:
+    def complete(self, task_id: str, result: dict[str, Any] | None = None) -> AgentTaskRecord:
         return self._transition(task_id, TaskState.COMPLETED, result=result)
 
-    def fail(self, task_id: str, error: str) -> TaskRecord:
+    def fail(self, task_id: str, error: str) -> AgentTaskRecord:
         return self._transition(task_id, TaskState.FAILED, last_error=error)
 
-    def cancel(self, task_id: str, reason: str = "") -> TaskRecord:
+    def cancel(self, task_id: str, reason: str = "") -> AgentTaskRecord:
         return self._transition(task_id, TaskState.CANCELLED, last_error=reason or None)
 
     # -- stale run resumption (disconnect safety) ------------------------
     def mark_waiting_for_channel(
         self, task_id: str, reason: str = "channel disconnected"
-    ) -> TaskRecord:
+    ) -> AgentTaskRecord:
         """Local PC / browser disconnect → park the run for safe resumption."""
         record = self.store.get_task(task_id)
         if record is None:
@@ -377,7 +377,7 @@ class AgentStateManager:
             raise InvalidTransitionError(task_id, record.state, TaskState.WAITING_FOR_CHANNEL)
         return self._transition(task_id, TaskState.WAITING_FOR_CHANNEL, last_error=reason)
 
-    def resume_from_channel(self, task_id: str) -> TaskRecord:
+    def resume_from_channel(self, task_id: str) -> AgentTaskRecord:
         """Reconnection → back to RUNNING; checkpoints replayed by the worker."""
         return self._transition(task_id, TaskState.RUNNING)
 
@@ -399,10 +399,10 @@ class AgentStateManager:
         self.store.put_run(run)
         return run
 
-    def get(self, task_id: str) -> TaskRecord | None:
+    def get(self, task_id: str) -> AgentTaskRecord | None:
         return self.store.get_task(task_id)
 
-    def list_by_state(self, state: TaskState) -> list[TaskRecord]:
+    def list_by_state(self, state: TaskState) -> list[AgentTaskRecord]:
         return [r for r in self.store.list_tasks() if r.state is state]
 
     def checkpoints(self, task_id: str) -> list[CheckpointRecord]:
