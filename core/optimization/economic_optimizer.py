@@ -47,7 +47,10 @@ class BudgetContext:
 
 
 @dataclass
-class RoutingDecision:
+class CostRoutingDecision:
+# Renamed from `RoutingDecision` (Issue #1102): five modules declared that name
+# for five different decision records, so no two were comparable. This one
+# carries the cost estimate and the affordability verdict.
     """The result of an economic routing evaluation."""
 
     model_config: ModelConfig | None
@@ -91,14 +94,14 @@ class EconomicRouter:
         prompt: str,
         user_budget: BudgetContext,
         quality_floor: float = 8.0,  # In MODEL_REGISTRY quality is 0-10
-    ) -> RoutingDecision:
+    ) -> CostRoutingDecision:
         """Route a request based on budget constraints."""
 
         # 1. Find cheapest options meeting quality floor
         candidates = await self.find_viable_providers(prompt, quality_floor)
 
         if not candidates:
-            return RoutingDecision(
+            return CostRoutingDecision(
                 model_config=None,
                 estimated_cost_usd=0.0,
                 is_affordable=False,
@@ -124,7 +127,7 @@ class EconomicRouter:
             logger.warning(
                 f"User {user_budget.user_id} budget exceeded. Need ${est_cost:.4f}, have ${user_budget.remaining:.4f}"
             )
-            return RoutingDecision(
+            return CostRoutingDecision(
                 model_config=None,
                 estimated_cost_usd=est_cost,
                 is_affordable=False,
@@ -136,7 +139,7 @@ class EconomicRouter:
         # Select the absolute cheapest viable model
         optimal_model, optimal_cost = affordable_candidates[0]
 
-        return RoutingDecision(
+        return CostRoutingDecision(
             model_config=optimal_model,
             estimated_cost_usd=optimal_cost,
             is_affordable=True,
