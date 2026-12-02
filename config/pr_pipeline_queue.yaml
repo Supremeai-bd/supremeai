@@ -92,3 +92,9 @@ queue:
     lane: agent
     status: open
     reason: "Divergent-enum sweep batch 4 (#1102): AlertSeverity was one concept in five member sets across five modules, with alert_manager carrying a hand-written severity_order list because the enum had no ranking; now one union with order() and fail-closed at_least(). ExecutionMode was four unrelated concepts wearing one name (where a task executes, provider integration kind, invocation style, model locality); three are renamed. Divergent enums 18 to 11. 80 tests."
+  - pr: 1158
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "Divergent-enum sweep batch 5 (#1102): TaskStatus, TaskState and DeploymentStatus were eleven declarations across three lifecycle vocabularies. Duplicates merged onto one union each; collisions renamed (ApprovalTaskStatus is an approval workflow, SwarmTaskStatus is auto-valued, TaskEngineState is a 14-state machine, AgentTaskState a 9-state one). Added fail-closed is_terminal and is_settled predicates the callers were each open-coding. Each enum now has exactly one declaration. Divergent enums 18 to 8. 101 tests."
