@@ -171,9 +171,19 @@ export async function getAuthUsers(accountId: string): Promise<unknown> {
 
 const CORE_PARITY_PROBE_TABLES = ["_health_check", "audit_logs", "mcp_audit_events", "agent_sessions", "ecosystem_decision_memory", "task_records", "ecosystem_tasks", "operational_tasks", "scheduled_tasks", "system_incidents", "system_alerts", "outbox_events", "run_events", "memories", "conversations", "system_config"] as const;
 
+// বাংলা মন্তব্য (#1166): PostgREST root endpoint (`/rest/v1/`) দুইটি ভিন্ন কারণে
+// প্রত্যাখ্যান করতে পারে, কোনোটাই আসল credential-সমস্যা নয়:
+//   1. PGRST126 — root OpenAPI মেটাডেটা এক্সপোজার বন্ধ (৪০৪)
+//   2. "Secret API key required" — এই প্রজেক্টে root endpoint শুধুই secret/
+//      service_role কী-তে সীমাবদ্ধ, anon/publishable কী বৈধ হলেও এখানে ৪০১
+//      পায় (লাইভ-যাচাই: feature_flags-এর মতো বাস্তব টেবিল একই publishable
+//      কী দিয়ে HTTP 200 দেয়) — আগে এই কারণটি শনাক্ত না হওয়ায় key-chain-এর
+//      প্রতিটি কী (এমনকি বৈধ সেগুলোও) ৪০১ পেয়ে "unknown" রিপোর্ট করত,
+//      একটি মিথ্যা P0 অ্যালার্ম তৈরি করেছিল।
+// দুটোরই প্রতিকার অভিন্ন: `_health_check` টেবিল প্রোব করে প্রকৃত স্বাস্থ্য যাচাই।
 export function isPostgrestMetadataDisabled(res: HttpResponse): boolean {
   const raw = typeof res.data === "string" ? res.data : JSON.stringify(res.data ?? {});
-  return /PGRST126|root endpoint metadata is disabled/i.test(raw);
+  return /PGRST126|root endpoint metadata is disabled|secret api key required|only secret api keys/i.test(raw);
 }
 
 async function probeSchemaTablesWhenMetadataDisabled(
@@ -352,4 +362,5 @@ export async function readTable(
   }
   return redactSensitiveRowFields(res.data);
 }
+
 
