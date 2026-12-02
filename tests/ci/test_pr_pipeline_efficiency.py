@@ -264,10 +264,10 @@ def test_queue_wait_is_not_a_failure_or_verification(tmp_path, mode, eligible, r
     fake.write_text("#!/usr/bin/env python3\n" + '''import os, sys
 args = sys.argv[1:]
 mode = os.environ['MODE']
-if '--next-pr' in args:
-    if mode == 'offline': sys.exit(1)
-    print('supremeai#1147' if mode == 'head' else 'supremeai#1146' if mode == 'other' else '')
-elif '--live-queue' in args and mode == 'label_error': sys.exit(1)
+if '--check-pr' in args:
+    sys.exit(0 if mode == 'head' else 1)
+elif '--live-queue' in args and mode in ('offline', 'label_error'):
+    sys.exit(1)
 ''')
     # Use absolute interpreter to avoid recursion through the mocked executable.
     fake.write_text(fake.read_text().replace("#!/usr/bin/env python3", "#!" + sys.executable, 1))
