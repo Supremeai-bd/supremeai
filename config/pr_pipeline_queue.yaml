@@ -20,12 +20,6 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1266
-    repo: supremeai
-    level: 1
-    lane: agent
-    status: open
-    reason: "P0 fix (#1250): system_parity_audit compared deployed SHA against raw HEAD, ignoring that the deploy planner (plan_render_deploys.py) is deliberately path-filtered (autoDeploy:false, watch_paths). Verified live: rbac.py at the flagged 'stale' commit already contains my own earlier fix - the service wasn't frozen on old code, just not literally at HEAD. New check reuses the SAME watch_paths config the deployer uses (service_manifest.ts) via the GitHub compare API, fails closed on API failure/truncated diffs. Glob matcher verified byte-for-byte against Python fnmatch.fnmatchcase to guarantee the deployer and auditor can never disagree. 7 tests."
   - pr: 1264
     repo: supremeai
     level: 2
@@ -68,3 +62,27 @@ queue:
     lane: agent
     status: open
     reason: "Fixes #1090 (DEDUP_DETECT MERGE): folds detect_cross_repo_duplicates.py (482 lines) into detect_new_duplicates.py (673 lines) behind a new --scope {repo,cross-repo,both} flag; old entrypoint becomes a thin deprecation shim that re-exports the engines public surface object-identically (verified by test asserting getattr(shim,name) is getattr(engine,name) for every legacy name) and delegates main() to the cross-repo lane, so ops-maintenance.yml/deep-audit invocations and existing test imports keep working unchanged. repo-scope default behavior preserved exactly (max_new None-sentinel resolves to the old default 0). New tests/test_duplicate_detector_engine_merge.py covers the shim contract, scope-flag defaults, an injected cross-repo clone classified/baseline-diffed/allowlist-checked end-to-end, and same-repo pairs correctly excluded from cross-repo scope. Final deletion of the old file is explicitly left to landing-lane admin discretion rather than done unilaterally."
+  - pr: 1277
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1279
+    repo: supremeai
+    level: 1
+    lane: agent
+    status: open
+    reason: "Addresses #1207 root cause for Render: resolveOwnerId(apiKey, serviceId) was re-fetching GET /v1/services/:id on every single listLogs() call even though serviceId->ownerId is a static mapping for the lifetime of the service. Added a process-lifetime in-memory Map cache keyed by serviceId; halves the network round trips per render_logs call. Verified in an isolated sandbox against the real adapter + http/masking/account-registry code: all 24 pre-existing test_render_logs.ts checks still pass, plus 2 new checks prove a repeat call for the same serviceId makes zero extra owner lookups while a different serviceId still resolves independently (no cross-service cache bleed). Also audited the GitHub adapters getFailedLogs per the issues secondary ask and found no redundant round-trip there (already parallelizes per-job log fetches), so left it unchanged to keep this PR scoped to the verified finding."
+  - pr: 1281
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1283
+    repo: supremeai
+    level: 1
+    lane: agent
+    status: open
+    reason: "Addresses #1208 action item 2 (parallelize github/external.ts file fetches) for the one concrete, verified finding in that broad audit issue: collectRepoHighlights() fetched each selected files content strictly sequentially via readExternalFile(), and readExternalFile() itself redundantly re-called getRepoInfo() (full repo-metadata+license round trip) on every single file even though the caller already resolved it once. Added fetchFileContentOnly() (content-only, no getRepoInfo) and a bounded-concurrency (5-way) worker-pool fetch; readExternalFiles public contract and behavior for its own callers (source.tools.ts) is unchanged. Verified the issues other two claims (GitHub App installation-token caching, Infisical auth/workspace caching) are ALREADY correctly implemented with in-memory TTL caches in the live source -- left those files untouched rather than making speculative changes. New test_github_external_adapter.ts (3/3 passing in an isolated sandbox against the real code, fetch mocked): getRepoInfo resolves exactly once per collection run, file fetches provably overlap in time (release-gated mock proves real concurrency), and readExternalFile regression-checked for both a regular file and a directory listing after the refactor. Wired into package.json test:unit."
