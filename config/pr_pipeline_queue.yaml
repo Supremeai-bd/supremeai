@@ -20,12 +20,6 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1146
-    repo: supremeai
-    level: 1
-    lane: agent
-    status: open
-    reason: "Self-releasing review holds: hold:needs-fix is the only human-set label that stops the landing pipeline and nothing clears it automatically. A hold is bound to the revision it reviewed; it now releases itself when that revision is gone and the new head is green, and fail-closes on every unknown. Restores the queue from a sleeping-admin deadlock without touching the one deliberate gate (production-approval)."
   - pr: 1147
     repo: supremeai
     level: 2
