@@ -113,7 +113,7 @@ class WorkspaceState:
 
 
 @dataclass
-class Evidence:
+class SubmissionTierEvidence:
     tier: int
     name: str
     passed: bool
@@ -154,7 +154,7 @@ class WorkspacePort:
 
 
 class VerifyPort:
-    def run(self) -> list[Evidence]:  # pragma: no cover
+    def run(self) -> list[SubmissionTierEvidence]:  # pragma: no cover
         raise NotImplementedError
 
 
@@ -229,7 +229,7 @@ class LocalWorkspace(WorkspacePort):
 def build_pr_body(
     issue_ref: str,
     title: str,
-    evidence: list[Evidence],
+    evidence: list[SubmissionTierEvidence],
     agent: str,
 ) -> str:
     """Strict PR body: Closes #N + Test Evidence or ValueError (U2/U8)."""
@@ -363,7 +363,7 @@ class AgentRunner:
             started_at=utc_stamp(options.now_fn),
         )
         task: TaskContext | None = None
-        evidence: list[Evidence] = []
+        evidence: list[SubmissionTierEvidence] = []
 
         # 1. UNDERSTAND — fetch + validate the task context (fail-closed).
         try:
@@ -492,10 +492,10 @@ class _MemRules(RulesPort):
 
 
 class _MemVerify(VerifyPort):
-    def __init__(self, tiers: list[Evidence]) -> None:
+    def __init__(self, tiers: list[SubmissionTierEvidence]) -> None:
         self.tiers = tiers
 
-    def run(self) -> list[Evidence]:
+    def run(self) -> list[SubmissionTierEvidence]:
         return list(self.tiers)
 
 
@@ -513,11 +513,11 @@ class _MemBoard(BoardPort):
         return [{"number": 1, "title": "example"}]
 
 
-def _good_tiers() -> list[Evidence]:
+def _good_tiers() -> list[SubmissionTierEvidence]:
     return [
-        Evidence(1, "reflection", True, "git diff --stat: 2 files"),
-        Evidence(2, "boot smoke", True, "import runner.agent_runner OK"),
-        Evidence(3, "tests", True, "20 passed"),
+        SubmissionTierEvidence(1, "reflection", True, "git diff --stat: 2 files"),
+        SubmissionTierEvidence(2, "boot smoke", True, "import runner.agent_runner OK"),
+        SubmissionTierEvidence(3, "tests", True, "20 passed"),
     ]
 
 
@@ -630,8 +630,8 @@ def _self_test() -> int:
     # S6 — failing/missing tier aborts at Verify; no PR submitted (U2/U8).
     def s6() -> None:
         sub = _MemSubmission()
-        bad = [Evidence(1, "reflection", True), Evidence(2, "boot smoke", True),
-               Evidence(3, "tests", False, "1 failed")]
+        bad = [SubmissionTierEvidence(1, "reflection", True), SubmissionTierEvidence(2, "boot smoke", True),
+               SubmissionTierEvidence(3, "tests", False, "1 failed")]
         with tempfile.TemporaryDirectory() as td:
             report = AgentRunner(_MemIssues(task), _MemRules(), LocalWorkspace(Path(td)),
                                  _MemVerify(bad), sub).run(RunOptions("task-334", "334"))
@@ -639,7 +639,7 @@ def _self_test() -> int:
         assert not sub.submitted, "no PR may be submitted without green tiers"
 
         sub2 = _MemSubmission()
-        missing_tier = [Evidence(1, "reflection", True), Evidence(3, "tests", True)]
+        missing_tier = [SubmissionTierEvidence(1, "reflection", True), SubmissionTierEvidence(3, "tests", True)]
         with tempfile.TemporaryDirectory() as td:
             report2 = AgentRunner(_MemIssues(task), _MemRules(), LocalWorkspace(Path(td)),
                                   _MemVerify(missing_tier), sub2).run(RunOptions("task-334", "334"))
@@ -702,3 +702,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

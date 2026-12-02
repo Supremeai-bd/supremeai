@@ -36,7 +36,7 @@ from gateway.agents.runner.agent_runner import (
     STEPS,
     AgentRunner,
     ClaimError,
-    Evidence,
+    SubmissionTierEvidence,
     LocalWorkspace,
     RunOptions,
     TaskContext,
@@ -83,9 +83,9 @@ class _MemBoard:
 
 def _good_tiers():
     return [
-        Evidence(1, "reflection", True, "diff stat"),
-        Evidence(2, "boot smoke", True, "import OK"),
-        Evidence(3, "tests", True, "N passed"),
+        SubmissionTierEvidence(1, "reflection", True, "diff stat"),
+        SubmissionTierEvidence(2, "boot smoke", True, "import OK"),
+        SubmissionTierEvidence(3, "tests", True, "N passed"),
     ]
 
 
@@ -250,8 +250,8 @@ def test_dirty_workspace_aborts_at_inspect_and_force_bypasses():
 
 def test_failing_or_missing_tier_aborts_at_verify_no_pr():
     sub = _MemSubmission()
-    bad = [Evidence(1, "reflection", True), Evidence(2, "boot smoke", True),
-           Evidence(3, "tests", False, "1 failed")]
+    bad = [SubmissionTierEvidence(1, "reflection", True), SubmissionTierEvidence(2, "boot smoke", True),
+           SubmissionTierEvidence(3, "tests", False, "1 failed")]
     with tempfile.TemporaryDirectory() as td:
         report = _runner(LocalWorkspace(Path(td)), tiers=bad, sub=sub).run(
             RunOptions("task-334", "334"))
@@ -259,7 +259,7 @@ def test_failing_or_missing_tier_aborts_at_verify_no_pr():
     assert not sub.submitted, "U2: no PR without green tiers"
 
     sub2 = _MemSubmission()
-    missing = [Evidence(1, "reflection", True), Evidence(3, "tests", True)]
+    missing = [SubmissionTierEvidence(1, "reflection", True), SubmissionTierEvidence(3, "tests", True)]
     with tempfile.TemporaryDirectory() as td:
         report2 = _runner(LocalWorkspace(Path(td)), tiers=missing, sub=sub2).run(
             RunOptions("task-334", "334"))
@@ -282,7 +282,7 @@ def test_rejected_submission_aborts_at_record():
 
 def test_pr_body_fail_closed():
     for issue, ev in (("adhoc", _good_tiers()), ("", _good_tiers()), (None, _good_tiers()),
-                      ("334", []), ("334", [Evidence(1, "reflection", True)])):
+                      ("334", []), ("334", [SubmissionTierEvidence(1, "reflection", True)])):
         try:
             build_pr_body(issue, "t", ev, "agent")
             raise AssertionError(f"PR body accepted: issue={issue!r} evidence={len(ev)}")
@@ -337,3 +337,4 @@ if __name__ == "__main__":
             print(f"  ERROR | {fn.__name__}: {type(exc).__name__}: {exc}")
     print(f"{len(fns) - failed}/{len(fns)} tests passed")
     sys.exit(1 if failed else 0)
+
