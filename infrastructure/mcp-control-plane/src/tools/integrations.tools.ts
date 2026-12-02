@@ -980,7 +980,7 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         assertValidEntries(next);
         // ৩) CAS লেখো (stale-sha = 409 → স্পষ্ট-বার্তায় ব্যর্থ)
         const putBody = {
-          message: `chore(queue): ${action} PR #${pr} (${repo ?? "supremeai"}) by ${agentId} — ${reason.slice(0, 140)} [agent:${agentId}]`,
+          message: `chore(queue): ${action} PR #${pr} (${repo ?? "supremeai"}) by ${agentId} — ${reason.slice(0, 140)} [agent:${agentId}] [skip ci]`,
           content: Buffer.from(serializePrQueue(header, next), "utf8").toString("base64"),
           sha: fileSha,
         };
