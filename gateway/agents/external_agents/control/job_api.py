@@ -19,7 +19,7 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from external_agents.contracts.task_contract import TaskContract, TaskState
+from external_agents.contracts.task_contract import ExternalAgentWorkOrder, TaskState
 from external_agents.control.state_manager import AgentStateManager, TaskRecord
 from pydantic import BaseModel, Field
 
@@ -33,7 +33,7 @@ def _utcnow() -> datetime:
     return datetime.now(UTC)
 
 
-WorkerFn = Callable[[TaskContract, TaskRecord], Awaitable[dict[str, Any] | None]]
+WorkerFn = Callable[[ExternalAgentWorkOrder, TaskRecord], Awaitable[dict[str, Any] | None]]
 
 
 class AgentJob(BaseModel):
@@ -67,7 +67,7 @@ class ExternalAgentJobAPI:
     # ------------------------------------------------------------------
     # Job API (issue #1572 scope 3)
     # ------------------------------------------------------------------
-    async def delegate_web_agent(self, task: TaskContract) -> AgentJob:
+    async def delegate_web_agent(self, task: ExternalAgentWorkOrder) -> AgentJob:
         """Register the task durably and return the job handle IMMEDIATELY."""
         job = AgentJob(task_id=task.task_id)
         self._jobs[job.job_id] = job
@@ -122,7 +122,7 @@ class ExternalAgentJobAPI:
         return True
 
     # ------------------------------------------------------------------
-    async def _run_job(self, job: AgentJob, task: TaskContract) -> None:
+    async def _run_job(self, job: AgentJob, task: ExternalAgentWorkOrder) -> None:
         """Background worker loop: claim → start → hand to worker fn."""
         sm = self.state_manager
         try:
@@ -157,3 +157,4 @@ class ExternalAgentJobAPI:
             if not bg.done():
                 bg.cancel()
         self._tasks.clear()
+
