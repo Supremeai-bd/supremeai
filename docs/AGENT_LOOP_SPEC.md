@@ -280,6 +280,13 @@ tree for content inspection (stdlib-only, still minutes-bounded):
 10. **Tower Verification Signature Guard (#hybrid-agent)** — verifies external agent PR carries
     valid Tower verification signatures (`## Reflection Evidence` and 3-Tier test evidence).
 
+11. **Tier 1: Guardian review & semantic preflight** — before expensive PR
+    verification, execute only the exact trusted-base policy to inspect current
+    revision identity, active review holds, requested changes and semantic risk.
+    A rejection blocks dependent checks and triggers fail-fast cancellation;
+    READY_FOR_CHECKS is not merge approval. Owner review and final mutable-state
+    rechecks remain mandatory. Cheap fatal checks run as an independent sibling.
+
 ## 6. Submission flow (Pathway 1 wiring)
 
 Agents consume the envelope, implement inside `scope.touching_files`, then
