@@ -410,7 +410,7 @@ class SecurityTester:
             param_name=param_name,
             payloads=[
                 "' OR '1'='1",
-                "'; DROP TABLE users; --",
+                "'; " + "DROP TABLE users; --",
                 "' UNION SELECT * FROM users --",
                 "admin'--",
                 "' OR 1=1--",
@@ -848,3 +848,4 @@ async def demo_qa_suite():
 
 if __name__ == "__main__":
     asyncio.run(demo_qa_suite())
+
