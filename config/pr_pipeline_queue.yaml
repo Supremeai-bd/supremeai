@@ -38,12 +38,6 @@ queue:
     lane: agent
     status: open
     reason: "Live open PR, missing from queue during the stale-queue reconciliation sweep — consolidates #1154 & #1157 onto latest main."
-  - pr: 1220
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
   - pr: 1223
     repo: supremeai
     level: 1
@@ -62,3 +56,27 @@ queue:
     lane: agent
     status: open
     reason: "ScrapeRequest x4 (#1102): 4 distinct /scrape endpoint bodies renamed (none share an implementation or field set). Closed a related gap: 3 of the 4 accepted unbounded url/extraction_prompt strings at live API boundaries - now bounded to match the one copy that was already hardened. 24 tests green; broader route-test suite confirmed byte-identical failure counts against pristine pre-rename files (10 failed/13 passed/19 errors, all pre-existing/environmental)."
+  - pr: 1229
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1230
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1231
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1232
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "ProviderRegistry x4 (#1102): 3 unrelated registries renamed, 1 kept as a required fallback-stub name matching its own success-path sibling (same pattern as WebScraper's fallback stub, #1223). No live bug found here unlike WebScraper/ScrapeRequest - pure naming cleanup. 39 tests green (7 new + 32 existing)."
