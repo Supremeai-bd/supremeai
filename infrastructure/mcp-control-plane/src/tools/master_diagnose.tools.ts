@@ -533,7 +533,7 @@ export async function systemDeepDiagnose(rawInput: DeepDiagnoseInput = {}): Prom
       sourceCommit,
       truthMatrix,
     });
-    savePlan(generated);
+    await savePlan(generated);
     remediationPlan = generated;
   } else if (action === "verify_action") {
     verificationResult = await verifyOutcome("release", target.name, "healthy", [
@@ -547,7 +547,7 @@ export async function systemDeepDiagnose(rawInput: DeepDiagnoseInput = {}): Prom
         "Execution blocked: execute_approved_plan requires both a valid planId and an explicit approvalToken (fail-closed R2/R3 policy).",
       );
     } else {
-      const existingPlan = getPlan(rawInput.planId);
+      const existingPlan = await getPlan(rawInput.planId);
       remediationPlan = existingPlan ?? { error: `Plan not found: ${rawInput.planId}` };
     }
   }
