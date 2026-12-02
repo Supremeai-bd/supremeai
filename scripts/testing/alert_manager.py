@@ -49,13 +49,8 @@ ALERT_STATE_FILE = Path(__file__).parent / ".alert_state.json"
 REQUEST_TIMEOUT = int(os.getenv("HTTP_TIMEOUT_SECONDS", "15"))
 
 
-class AlertSeverity(StrEnum):
-    CRITICAL = "critical"   # P0 — Immediate action required
-    WARNING = "warning"     # P1 — Action needed soon
-    INFO = "info"           # P2 — Awareness
-    DEBUG = "debug"         # P3 — Verbose logging
-
-
+# Its hand-written severity_order list is now AlertSeverity.order().
+from core.contracts.canonical import AlertSeverity  # noqa: F401
 class AlertChannel(StrEnum):
     DISCORD = "discord"
     SLACK = "slack"
