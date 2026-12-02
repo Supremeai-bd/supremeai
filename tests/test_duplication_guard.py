@@ -221,13 +221,23 @@ def test_live_baseline_exists_and_declares_counters():
 
 
 @pytest.mark.tier1
-def test_live_baseline_lists_the_audit_headline_cases():
-    """If a headline case disappears from the baseline the ratchet was reset."""
+def test_live_baseline_is_internally_consistent():
+    """The baseline must describe the tree it ships with.
+
+    This used to assert that specific names appeared, but the HealthStatus and
+    TaskType consolidation (Issues #1096/#1097) legitimately removed them — a
+    fixed name list turns every successful fix into a test failure. What must
+    hold is consistency: the counters match the lists, and the ratchet only
+    ever falls.
+    """
     b = json.loads(BASELINE.read_text(encoding="utf-8"))
-    for name in ("HealthStatus", "TaskType", "CircuitBreaker", "AnomalyDetector"):
-        assert name in b["duplicate_class_names"], name
-    for name in ("HealthStatus", "TaskType"):
-        assert name in b["divergent_enums"], name
+    assert b["counts"]["duplicate_class_names"] == len(b["duplicate_class_names"])
+    assert b["counts"]["divergent_enums"] == len(b["divergent_enums"])
+    # The ratchet is a ceiling, so it may not exceed the frozen post-audit value.
+    assert b["counts"]["duplicate_class_names"] <= 241
+    assert b["counts"]["divergent_enums"] <= 18
+    # Every entry must be a name, not a path.
+    assert all("/" not in n for n in b["duplicate_class_names"])
 
 
 @pytest.mark.tier1
