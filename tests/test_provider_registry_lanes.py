@@ -24,7 +24,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from core.services.dynamic_ai.provider_registry import (
-    ProviderRegistry,
+    DynamicAiProviderRegistry,
     ProviderStatus,
 )
 
@@ -43,8 +43,8 @@ EXPECTED_ENV_VARS = {
 }
 
 
-def _fresh_registry() -> ProviderRegistry:
-    reg = ProviderRegistry()
+def _fresh_registry() -> DynamicAiProviderRegistry:
+    reg = DynamicAiProviderRegistry()
     asyncio.run(reg.initialize())
     return reg
 
@@ -123,3 +123,4 @@ def test_existing_providers_untouched():
         "openrouter",
     ):
         assert reg.get_provider(existing) is not None, f"existing lane {existing} regressed"
+

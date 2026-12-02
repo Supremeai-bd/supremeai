@@ -23,7 +23,7 @@ from browser.request_models import (
     RECIPE_ACTIONS,
     RecipeRequest,
     RecipeStep,
-    ScrapeRequest,
+    BrowserServiceScrapeRequest,
 )
 
 
@@ -83,6 +83,7 @@ def test_dump_matches_the_interpreter_contract():
 
 def test_scrape_request_requires_url():
     with pytest.raises(ValidationError):
-        ScrapeRequest(url="")
+        BrowserServiceScrapeRequest(url="")
     with pytest.raises(ValidationError):
-        ScrapeRequest(url="https://example.com", unexpected="x")
+        BrowserServiceScrapeRequest(url="https://example.com", unexpected="x")
+

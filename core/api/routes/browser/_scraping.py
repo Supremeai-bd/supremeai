@@ -12,7 +12,7 @@ import json
 
 import httpx
 from fastapi import Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from core.api.routes.admin_dashboard import require_admin_token
 from core.api.routes.browser import router
@@ -23,8 +23,12 @@ from core.monitoring.logging_config import logger
 from core.tools.ai_agents.browser_agent import BrowseRequest
 
 
-class ScrapeRequest(BaseModel):
-    url: str
+class BrowserProxyScrapeRequest(BaseModel):
+    # Renamed from `ScrapeRequest` (Issue #1102): three other modules declared
+    # a class with that name for three different route bodies — this is the
+    # browser-proxy endpoint's body (forwards to the scraper microservice,
+    # no extraction_prompt support). Bounded to match the other three.
+    url: str = Field(min_length=1, max_length=2048)
 
 
 # বাংলা মন্তব্য: আগের BrowserAgent গ্লোবাল সিঙ্গলটন সরিয়ে দিয়েছি।
@@ -85,7 +89,7 @@ async def _cached_scrape(payload: dict) -> dict:
 
 
 @router.post("/scrape", dependencies=[Depends(require_admin_token)])
-async def scrape(request: ScrapeRequest):
+async def scrape(request: BrowserProxyScrapeRequest):
     """Fetch URL and return cleaned content via the Scraper Microservice."""
     result = await _cached_scrape({"url": request.url})
     return result
@@ -131,3 +135,4 @@ async def extract(url: str, extraction_prompt: str):
 
     extractor = AIWebExtractor()
     return await extractor.extract_data(url, extraction_prompt)
+

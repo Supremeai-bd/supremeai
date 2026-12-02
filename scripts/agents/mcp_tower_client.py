@@ -152,6 +152,18 @@ class _LegacyFallback(Exception):
     Never escapes connect() — callers only ever see McpTowerError."""
 
 
+def _session_lost(exc: Exception) -> bool:
+    """বাংলা মন্তব্য (#1188): Tower-এর নথিভুক্ত recovery contract — সেশন-মৃত্যু
+    (hibernate/deploy/spin-down) দুই রূপে আসে: HTTP 404 (streamable POST) আর
+    JSON-RPC error -32001 "Session not found ..." (দুই ট্রান্সপোর্টেই)। দুটোই
+    `action: "send-initialize"` নির্দেশ বহন করে, তাই একবার auto-reinit বৈধ।
+    429 (rate-limited) ও 503 (server-down) এই শ্রেণির বাইরে — সেগুলো retry নয়।"""
+    text = str(exc)
+    if "-32001" in text or "Session not found" in text or "session_not_found" in text:
+        return True
+    return "HTTP 404" in text
+
+
 # ── Identity management ────────────────────────────────────────────────────
 
 
@@ -351,7 +363,27 @@ class McpTowerClient:
         return self._send_request("tools/list", {}).get("tools", [])
 
     def call_tool(self, name: str, arguments: dict | None = None) -> Any:
-        return self._send_request("tools/call", {"name": name, "arguments": arguments or {}})
+        args = {"name": name, "arguments": arguments or {}}
+        try:
+            return self._send_request("tools/call", args)
+        except (McpTowerError, McpTowerConnectionError) as exc:
+            # বাংলা মন্তব্য (#1188 / AGENTS.md Rule 18): সেশন-মৃত্যুতে একবার
+            # auto-reinit + একবার পুনঃপ্রচেষ্টা (retry-spam নয়); ব্যর্থ হলে মূল এরর।
+            if not _session_lost(exc):
+                raise
+            self._log(f"session lost ({exc}); auto-reinit + one retry (#1188)")
+            self._reconnect()
+            return self._send_request("tools/call", args)
+
+    def _reconnect(self) -> None:
+        """সেশন-মৃত্যুর পরে একবার সফল পুনঃস্থাপন — নতুন HTTP সেশন + fresh initialize।"""
+        self.close()
+        self._session_id = None
+        self._message_endpoint = None
+        with self._response_lock:
+            self._response_queues = {}
+        self._http = requests.Session()
+        self.connect()
 
     def ping(self) -> bool:
         try:

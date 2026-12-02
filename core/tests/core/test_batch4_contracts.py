@@ -70,9 +70,9 @@ class TestPluginLifecycleManager:
 
 class TestProviderRegistry:
     def test_importable(self):
-        from core.services.dynamic_ai.provider_registry import ProviderRegistry
+        from core.services.dynamic_ai.provider_registry import DynamicAiProviderRegistry
 
-        assert ProviderRegistry is not None
+        assert DynamicAiProviderRegistry is not None
 
 
 class TestLocalFallback:
@@ -108,3 +108,4 @@ class TestPromptFirewall:
         from core.security.protection.prompt_firewall import PromptFirewall
 
         assert PromptFirewall is not None
+

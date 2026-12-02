@@ -347,7 +347,7 @@ class TestGetMetrics:
 
 class TestGetProviders:
     # FIX (final-test ci-fixes): get_providers() এখন ASYNC এবং সৎ (honest) ডেটা রিপোর্ট করে —
-    # ProviderRegistry-তে আসল traffic না থাকলে fallback-এ key-presence দেখায়।
+    # DynamicAiProviderRegistry-তে আসল traffic না থাকলে fallback-এ key-presence দেখায়।
     # পুরনো sync + hardcoded-contract test দুটো নতুন কন্ট্রাক্ট অনুযায়ী rewrite করা হলো।
 
     @staticmethod
@@ -718,3 +718,4 @@ class TestLogsStream:
         with patch.object(mod, "StreamingResponse") as mock_sr:
             mock_sr.return_value = MagicMock()
             logs_stream()
+

@@ -58,7 +58,7 @@ except ImportError:
     OllamaFallback = None  # Will be checked before use
 
 try:
-    from .provider_registry import ProviderConfig, ProviderRegistry
+    from .provider_registry import ProviderConfig, DynamicAiProviderRegistry
 except ImportError:
 
     class ProviderConfig:
@@ -66,7 +66,7 @@ except ImportError:
             for k, v in kwargs.items():
                 setattr(self, k, v)
 
-    class ProviderRegistry:
+    class DynamicAiProviderRegistry:
         def __init__(self):
             self._providers = {}
 
@@ -105,7 +105,7 @@ class DynamicAIOrchestrator:
         auto_validate_keys: bool = True,
     ):
         # Core components
-        self.registry = ProviderRegistry()
+        self.registry = DynamicAiProviderRegistry()
         self.circuit_breaker = CircuitBreakerManager()
         self.learning_engine = LearningEngine(storage_path=learning_data_path)
         self.local_fallback = OllamaFallback() if ollama_enabled else None
@@ -599,3 +599,4 @@ async def generate_text(prompt: str, **kwargs) -> GenerationResult:
     """
     orchestrator = await get_ai_orchestrator()
     return await orchestrator.generate(prompt, **kwargs)
+

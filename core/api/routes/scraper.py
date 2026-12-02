@@ -58,9 +58,14 @@ _scraper = WebScraper()
 _agent = BrowserAgent(headless=True)
 
 
-class ScrapeRequest(BaseModel):
-    url: str
-    extraction_prompt: str | None = None
+class EmbeddedScraperRequest(BaseModel):
+    # Renamed from `ScrapeRequest` (Issue #1102) and hardened to match
+    # browser/request_models.py's BrowserServiceScrapeRequest, the one copy
+    # of this shape that already bounded its fields. `extraction_prompt` is
+    # accepted but unused by the /scrape handler below — tracked separately,
+    # not expanded here.
+    url: str = Field(min_length=1, max_length=2048)
+    extraction_prompt: str | None = Field(default=None, max_length=20_000)
 
 
 @router.get("/health")
@@ -82,7 +87,7 @@ async def health_check():
 
 
 @router.post("/scrape")
-async def scrape(request: ScrapeRequest, _: dict = Depends(get_current_admin)):
+async def scrape(request: EmbeddedScraperRequest, _: dict = Depends(get_current_admin)):
     if not request.url:
         raise HTTPException(status_code=400, detail="URL is required")
     if not is_safe_url(request.url):
@@ -128,3 +133,4 @@ async def recipe(request: RecipeRequest, _: dict = Depends(get_current_admin)):
     async with _SemaphoreSlot():
         result = await _agent.execute_recipe(steps=request.steps, initial_url=request.initial_url)
     return result
+

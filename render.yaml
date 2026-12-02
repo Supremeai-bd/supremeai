@@ -82,7 +82,17 @@ services:
     # যা বিল্ড থেকে রানটাইমে একই পাথে থাকে; symlink `.devtools-browser/chrome`।
     # ব্রাউজার নামাতে ব্যর্থ হলে বিল্ড ভাঙে না (devtools শুধু HTTP fallback-এ থাকে)।
     # @puppeteer/browsers is version-pinned (#2525 policy).
+    # বাংলা মন্তব্য (issues #1192 + #1191, 2026-12-02): Tower-এর রানটাইম cwd এই rootDir
+    # (env: node) — repo-root আর্টিফ্যাক্ট docs/generated/architecture_gap_map.json,
+    # scripts/ops/architecture_gap_baseline.json ও graph.json এর cwd-ভিত্তিক candidate
+    # path-এ পৌঁছায় না; ফলে architecture_gaps ও codeIntelligence স্থায়ীভাবে
+    # "not found on disk"। বিল্ডেই rootDir-এ কপি করা হচ্ছে — best-effort: ফাইল না
+    # থাকলে cp || true, বিল্ড ভাঙবে না (tools আগের fallback আচরণেই থাকবে)।
     buildCommand: >
+      mkdir -p docs/generated scripts/ops &&
+      (cp ../../docs/generated/architecture_gap_map.json docs/generated/ || true) &&
+      (cp ../../scripts/ops/architecture_gap_baseline.json scripts/ops/ || true) &&
+      (cp ../../graph.json ./graph.json || true) &&
       npm ci && npm run build &&
       (npx -y @puppeteer/browsers@3.3.0 install chrome-headless-shell@stable --path "$PWD/.devtools-browser" &&
        ln -sf "$(find "$PWD/.devtools-browser" -type f -name chrome-headless-shell | head -1)" "$PWD/.devtools-browser/chrome" &&

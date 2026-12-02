@@ -26,8 +26,34 @@ unit-testable offline (tests/test_status_publication.py).
 
 from __future__ import annotations
 
+import pathlib
+
 PUBLIC_ROOT_FIELDS: tuple[str, ...] = ("status", "service_name", "version", "chat_ready")
 LIVENESS_FIELDS: tuple[str, ...] = ("status", "service_name", "version", "chat_ready", "timestamp")
+
+# বাংলা মন্তব্য (#1044): ভার্সন-একক-উৎস (SSOT) — রিপো-রুটের VERSION ফাইল।
+# আগে হার্ডকোড "2.0.0" আর রুটের VERSION ফাইল (1.6.0) পরস্পরবিরোধী দুই সত্য-উৎস ছিল;
+# এখন প্রতিটি public status পেলোড ফাইল থেকে পড়ে — VERSION অনুপস্থিত/অপাঠ্য হলে
+# শেষ-পরিচিত মানে fallback (fail-soft, কোনো নীরব নতুন সত্য-উৎস নয়)।
+_FALLBACK_VERSION = "2.0.0"
+
+
+def resolve_version() -> str:
+    """রিপো-রুট VERSION ফাইল থেকে ভার্সন পড়ে; ব্যর্থ হলে fallback ফেরত দেয়।
+
+    stdlib-only রাখা হয়েছে — মডিউল-চুক্তি ("import-safe without fastapi")
+    অক্ষত; ব্যর্থতা কখনো উঠে আসে না (probe পথ কখনো ভাঙবে না), শুধু fallback।
+    """
+    try:
+        # বাংলা: gateway/service/status_publication.py → parents[2] = রিপো-রুট
+        root = pathlib.Path(__file__).resolve().parents[2]
+        text = (root / "VERSION").read_text(encoding="utf-8").strip()
+        if text:
+            return text
+    except (OSError, ValueError):
+        pass
+    return _FALLBACK_VERSION
+
 
 # Recon-relevant fields that must never appear on an unauthenticated surface (#1729):
 # capacity, provider topology, stealth infrastructure posture, internal naming
@@ -51,14 +77,18 @@ OPERATOR_ONLY_FIELDS: tuple[str, ...] = (
 def build_public_root_payload(
     status: str = "healthy",
     service_name: str = "supremeai-api",
-    version: str = "2.0.0",
+    version: str | None = None,
     chat_ready: bool = False,
 ) -> dict:
-    """Exactly the four public fields of the consumer contract (HTTP 200 unchanged)."""
+    """Exactly the four public fields of the consumer contract (HTTP 200 unchanged).
+
+    বাংলা মন্তব্য (#1044): version None দিলে VERSION ফাইল থেকে resolve হয় —
+    কলার-সাইটের হার্ডকোড আর ড্রিফট করতে পারবে না।
+    """
     return {
         "status": status,
         "service_name": service_name,
-        "version": version,
+        "version": version or resolve_version(),
         "chat_ready": bool(chat_ready),
     }
 

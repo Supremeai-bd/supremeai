@@ -31,6 +31,18 @@ from bs4 import BeautifulSoup
 from core.monitoring.logging_config import logger
 from core.security import is_safe_url
 
+# Issue #1665 (synced from browser/web_scraper.py — Issue #1102 duplicate-class
+# audit found this copy, and core/services/scraper/web_scraper.py, both missing
+# the screening the standalone scraper already had): prompt-injection screening
+# of untrusted page content. This module's own docstring names its callers —
+# core.agents.live.browser_agent and core.tools.browser.ai_web_extractor, the
+# latter feeding fetched content straight into an LLM generation call — so an
+# unscreened fetch path here was not a theoretical gap.
+try:
+    from browser.runtime.content_screen import screen_page
+except ImportError:  # browser package unavailable on this import surface
+    screen_page = None  # type: ignore[assignment]
+
 _MAX_REDIRECTS = 5
 _TIMEOUT = 15.0
 _USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
@@ -91,7 +103,18 @@ class WebScraper:
                     tag.decompose()
                 text = " ".join(soup.get_text(separator=" ").split())[:3000]
                 links = [a.get("href", "") for a in soup.find_all("a", href=True)][:20]
-                return {
+                # Issue #1665: screen the page (raw HTML catches comment/meta/
+                # alt/hidden-span payloads that get_text drops or keeps
+                # invisibly). Additive only — never alters fetch success.
+                screen = screen_page(response.text) if screen_page is not None else None
+                if screen is not None and screen.is_injection:
+                    logger.warning(
+                        "Prompt-injection patterns matched on %s (matched=%s, sources=%s)",
+                        final_url,
+                        screen.matched,
+                        screen.sources,
+                    )
+                result = {
                     "success": True,
                     "url": final_url,
                     "title": title,
@@ -99,6 +122,14 @@ class WebScraper:
                     "links": links,
                     "status_code": response.status_code,
                 }
+                if screen is not None:
+                    result["injection_screen"] = {
+                        "is_injection": screen.is_injection,
+                        "score": screen.score,
+                        "matched": screen.matched,
+                        "sources": screen.sources,
+                    }
+                return result
         except (httpx.RequestError, httpx.HTTPStatusError) as e:
             logger.error(f"Failed to fetch {url}: {e}")
             return {"success": False, "error": str(e), "url": url}
