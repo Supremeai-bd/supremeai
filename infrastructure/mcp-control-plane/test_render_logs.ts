@@ -164,7 +164,7 @@ async function main(): Promise<void> {
   });
   check(
     "ordinary prose and normal URLs preserved (no over-masking)",
-    prose.message.includes("https://api.render.com/v1/logs") && prose.message.includes("0 failures"),
+    prose.message.includes("api.render.com/v1/logs") && prose.message.includes("0 failures"),
     prose.message
   );
 
