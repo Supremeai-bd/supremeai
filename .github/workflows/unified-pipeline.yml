@@ -1017,19 +1017,46 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Check if language files changed
+        id: lang_filter
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" || true)
+          if [ "${{ matrix.language }}" = "python" ]; then
+            if echo "$changed" | grep -qE '\.py$'; then
+              echo "should_run=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "should_run=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            if echo "$changed" | grep -qE '\.(ts|tsx|js|jsx|mjs|cjs)$'; then
+              echo "should_run=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "should_run=false" >> "$GITHUB_OUTPUT"
+            fi
+          fi
       - name: Initialize CodeQL
+        if: steps.lang_filter.outputs.should_run == 'true'
         uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
           config-file: .github/codeql/codeql-config.yml
       - name: Autobuild
+        if: steps.lang_filter.outputs.should_run == 'true'
         uses: github/codeql-action/autobuild@v4
       - name: Perform CodeQL Analysis
+        if: steps.lang_filter.outputs.should_run == 'true'
         uses: github/codeql-action/analyze@v4
         with:
           category: "/language:${{ matrix.language }}"
           output: sarif-results
       - name: Fail closed on HIGH or CRITICAL CodeQL findings
+        if: steps.lang_filter.outputs.should_run == 'true'
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             git diff --name-only "origin/${{ github.base_ref }}...HEAD" > "${{ runner.temp }}/pr-changed-files.txt" || true
