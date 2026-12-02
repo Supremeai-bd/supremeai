@@ -40,6 +40,10 @@ async function withMockSupabaseFetch(
   const originalFetch = globalThis.fetch;
   const savedUrl = process.env.SUPABASE_URL;
   const savedKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const restoreEnv = (k: string, v: string | undefined) => {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  };
   process.env.SUPABASE_URL = "https://supabase.example.invalid";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "k-fixture";
   globalThis.fetch = mockFetch;
@@ -47,10 +51,8 @@ async function withMockSupabaseFetch(
     await run();
   } finally {
     globalThis.fetch = originalFetch;
-    if (savedUrl === undefined) delete process.env.SUPABASE_URL;
-    else process.env.SUPABASE_URL = savedUrl;
-    if (savedKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-    else process.env.SUPABASE_SERVICE_ROLE_KEY = savedKey;
+    restoreEnv("SUPABASE_URL", savedUrl);
+    restoreEnv("SUPABASE_SERVICE_ROLE_KEY", savedKey);
   }
 }
 
