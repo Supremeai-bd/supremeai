@@ -49,7 +49,7 @@ SWARM_PER_AGENT_TIMEOUT_SECONDS: float = float(
 )
 
 
-class ExecutionResult(BaseModel):
+class SwarmExecutionResult(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
     task_id: str = Field(..., description="Unique Master Task ID")
     status: str = Field(..., description="Execution status")
@@ -58,7 +58,7 @@ class ExecutionResult(BaseModel):
 
 
 # Domain-scoped alias for canonical disambiguation (#751)
-SwarmExecutionResult = ExecutionResult
+SwarmExecutionResult = SwarmExecutionResult
 
 
 class SwarmOrchestrator:
@@ -156,7 +156,7 @@ class SwarmOrchestrator:
 
     async def execute_task(
         self, prompt: str, user_id: str = "default_user_session"
-    ) -> ExecutionResult:
+    ) -> SwarmExecutionResult:
         task_id = str(uuid.uuid4())
         workspace = SharedWorkspace(task_id=task_id, original_prompt=prompt)
         workspace.log(f"SwarmOrchestrator: Initialized swarm DAG for task {task_id}")
@@ -194,7 +194,7 @@ class SwarmOrchestrator:
             workspace.add_error(
                 "Human approval required before sensitive or irreversible execution"
             )
-            return ExecutionResult(
+            return SwarmExecutionResult(
                 task_id=workspace.task_id,
                 status="error",
                 workspace=workspace,
@@ -247,7 +247,7 @@ class SwarmOrchestrator:
             f"SwarmOrchestrator: Verification status={verification.status} confidence={verification.confidence:.2f}"
         )
         status = "error" if workspace.errors or verification.status != "verified" else "success"
-        return ExecutionResult(
+        return SwarmExecutionResult(
             task_id=workspace.task_id,
             status=status,
             workspace=workspace,
