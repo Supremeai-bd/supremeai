@@ -1,35 +1,13 @@
-"""Severity SSOT regression battery — divergent-enum sweep (Issue #1102).
-
-NINE modules declared `Severity` with SEVEN value sets, spanning two different
-scales plus two presentation variants:
-
-    log-style     info / warning / error / critical          (config_validator,
-                                                              pyerrorfix, devops)
-    risk-style    critical / high / medium / low / info      (auto_healer,
-                                                              security_auditor)
-    no-issue      safe / good                                (free-tier monitor,
-                                                              error checker)
-    glyphs        red / yellow / green                       (pydantic checker)
-    ci tuples     (glyph, code, colour)                      (ci_summary_v2)
-
-Only the first three are the SAME concept. The last two are presentation models
-that merely shared the name — they are renamed, not folded in, because their
-values are rendered and (for the CI one) are tuples.
-
-The tests below pin both halves: the union covers every legacy spelling, and the
-presentation variants keep their rendering byte-for-byte.
-"""
-
-from __future__ import annotations
+"""Severity SSOT regression tests (Issue #1102)."""
 
 import ast
 import sys
 from pathlib import Path
-
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
+ROOT = Path(__file__).resolve().parent.parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from core.contracts.canonical import Severity  # noqa: E402
 
