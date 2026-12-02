@@ -31,7 +31,7 @@ from external_agents.control.policy_engine import (
 )
 from external_agents.providers.chatgpt import ChatGPTProvider
 from external_agents.providers.gemini import GeminiProvider
-from external_agents.providers.registry import ProviderRegistry
+from external_agents.providers.registry import ExternalAgentProviderRegistry
 from pydantic import BaseModel, Field
 
 __all__ = ["ImplementationBrief", "PlannerArchitectRouter", "RouteOutcome"]
@@ -79,12 +79,12 @@ class PlannerArchitectRouter:
 
     def __init__(
         self,
-        registry: ProviderRegistry | None = None,
+        registry: ExternalAgentProviderRegistry | None = None,
         policy_engine: PolicyEngine | None = None,
         planner: ChatGPTProvider | None = None,
         architect: GeminiProvider | None = None,
     ) -> None:
-        self.registry = registry or ProviderRegistry()
+        self.registry = registry or ExternalAgentProviderRegistry()
         self.policy_engine = policy_engine or PolicyEngine(self.registry)
         self.planner = planner or ChatGPTProvider()
         self.architect = architect or GeminiProvider()
@@ -201,3 +201,4 @@ class PlannerArchitectRouter:
             planner_provider=plan.provider,
             architect_provider=arch.provider if arch else None,
         )
+
