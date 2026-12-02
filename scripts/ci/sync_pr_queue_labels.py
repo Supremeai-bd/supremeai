@@ -495,13 +495,14 @@ def main() -> int:
         print(f"{repo}#{pr} → {full}")
     if not plan["set"]:
         print("queue:* labels সম্পূর্ণ in-sync — কোনো পরিবর্তন নেই।")
-        return verdict
-
-    for repo in repos:
-        for label, color in plan["ensure_labels"].items():
-            _ensure_label(repo, label, color, dry)
-    for (repo, pr), full in plan["set"].items():
-        _set_labels(repo, pr, full, dry)
+    else:
+        for repo in repos:
+            for label, color in plan["ensure_labels"].items():
+                _ensure_label(repo, label, color, dry)
+        for (repo, pr), full in plan["set"].items():
+            _set_labels(repo, pr, full, dry)
+    if not args.labels_repo and args.check_pr is None:
+        wake_waiting_eligible_prs(entries, args.repo.removeprefix("Supremeai-bd/"), dry=dry)
     return verdict
 
 
