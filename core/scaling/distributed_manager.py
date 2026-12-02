@@ -33,6 +33,10 @@ class ClusterQueuePriority(int, Enum):
     BACKGROUND = 5
 
 
+# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+TaskPriority = ClusterQueuePriority
+
+
 @dataclass
 class NodeInfo:
     node_id: str
@@ -53,7 +57,7 @@ class DistributedTask:
     task_id: str
     task_type: str
     payload: dict[str, Any]
-    priority: ClusterQueuePriority
+    priority: TaskPriority
     created_at: datetime
     assigned_node: str | None = None
     started_at: datetime | None = None
@@ -142,7 +146,7 @@ class DistributedScalingManager:
         self,
         task_type: str,
         payload: dict[str, Any],
-        priority: ClusterQueuePriority = ClusterQueuePriority.NORMAL,
+        priority: TaskPriority = TaskPriority.NORMAL,
         timeout: int = 300,
     ) -> str:
         task_id = f"task_{uuid.uuid4().hex[:12]}"
