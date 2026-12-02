@@ -21,16 +21,8 @@ class PolicyAction(StrEnum):
     LOG_ONLY = "log_only"  # advisory
 
 
-class PolicyScope(StrEnum):
-    """What the policy applies to."""
-
-    AGENT = "agent"  # per-agent policy
-    TASK_TYPE = "task_type"  # per-task-type policy
-    PROVIDER = "provider"  # per-provider policy
-    TENANT = "tenant"  # per-tenant policy
-    GLOBAL = "global"  # applies everywhere
-
-
+# Scopes a policy by WHAT it governs — the canonical axis.
+from core.contracts.canonical import PolicyScope  # noqa: F401
 @dataclass(frozen=True)
 class PolicyRule:
     """A single policy rule — condition + action + scope."""

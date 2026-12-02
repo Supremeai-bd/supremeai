@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 __all__ = [
     "AgentProvider",
     "TaskContract",
+    "AgentTaskState",
     "TaskState",
     "new_task_id",
 ]
@@ -42,7 +43,9 @@ class AgentProvider(StrEnum):
     BOLT = "bolt"
 
 
-class TaskState(StrEnum):
+class AgentTaskState(StrEnum):
+# Renamed from `TaskState` (Issue #1102): a 9-state agent-contract machine,
+# UPPERCASE on the wire.
     """Durable lifecycle states (#1572) — extended by #1573+ stages."""
 
     QUEUED = "QUEUED"
@@ -54,6 +57,10 @@ class TaskState(StrEnum):
     FAILED = "FAILED"
     CANCELLED = "CANCELLED"
     WAITING_FOR_CHANNEL = "WAITING_FOR_CHANNEL"
+
+
+# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+TaskState = AgentTaskState
 
 
 class TaskContract(BaseModel):

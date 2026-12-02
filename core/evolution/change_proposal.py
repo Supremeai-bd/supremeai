@@ -20,7 +20,9 @@ from typing import Any
 from core.monitoring.logging_config import logger
 
 
-class ProposalState(StrEnum):
+class ChangeProposalState(StrEnum):
+# Renamed from `ProposalState` (Issue #1102): the evolution change lifecycle
+# (drafted -> validated -> canary_active -> promoted), not an approval machine.
     DRAFTED = "drafted"
     VALIDATED = "validated"
     SECURITY_CLEARED = "security_cleared"
@@ -29,6 +31,10 @@ class ProposalState(StrEnum):
     PROMOTED = "promoted"
     REJECTED = "rejected"
     ROLLED_BACK = "rolled_back"
+
+
+# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+ProposalState = ChangeProposalState
 
 
 class ChangeType(StrEnum):

@@ -196,7 +196,8 @@ def get_zero_cost_config() -> ZeroCostConfig:
 # ============================================================================
 
 
-class TaskPriority(Enum):
+class PatchQueuePriority(Enum):
+# Renamed from `TaskPriority` (Issue #1102): a 0-4 numeric scale.
     """Task priority levels for queue ordering."""
 
     CRITICAL = 0  # System-critical tasks (health checks, recovery)
@@ -206,16 +207,12 @@ class TaskPriority(Enum):
     DEFERRED = 4  # Can be delayed indefinitely
 
 
-class TaskStatus(Enum):
-    """Lifecycle states for queued tasks."""
+# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+TaskPriority = PatchQueuePriority
 
-    PENDING = "pending"
-    QUEUED = "queued"
-    RUNNING = "running"
-    COMPLETED = "completed"
-    FAILED = "failed"
-    CANCELLED = "cancelled"
-    TIMEOUT = "timeout"
+
+# All members are canonical.
+from core.contracts.canonical import TaskStatus  # noqa: F401
 
 
 @dataclass(order=True)
@@ -2253,6 +2250,7 @@ __all__ = [
     "get_zero_cost_config",
     # Phase 1: Queue
     "InProcessAsyncQueue",
+    "PatchQueuePriority",
     "TaskPriority",
     "TaskStatus",
     "QueuedTask",

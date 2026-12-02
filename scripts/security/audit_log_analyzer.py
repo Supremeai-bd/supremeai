@@ -52,13 +52,8 @@ from typing import Any
 import httpx
 from loguru import logger
 
-
-class AlertSeverity(str, Enum):
-    CRITICAL = "critical"
-    HIGH = "high"
-    MEDIUM = "medium"
-    LOW = "low"
-    INFO = "info"
+# বাংলা মন্তব্য: সব alert-এর severity একই canonical contract থেকে আসে।
+from core.contracts.canonical import AlertSeverity
 
 
 class AnomalyType(str, Enum):
