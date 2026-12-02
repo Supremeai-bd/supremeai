@@ -813,7 +813,7 @@ class SuperAIVerifier:
     def run_command(self, cmd: str, timeout: int = 30) -> tuple[bool, str, str]:
         """Run shell command safely."""
         try:
-            result = subprocess.run(
+            result = subprocess.run(# nosemgrep: supremeai-no-shell-true -- local repo test runner with internally-built commands
                 cmd,
                 shell=True,
                 cwd=self.repo_path,
