@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 
 @dataclass
-class Evidence:
+class TrustEvidence:
     source_type: str
     url: str
     claim: str
@@ -33,7 +33,7 @@ def freshness_from_iso(value: str | None) -> float:
         return 0.4
 
 
-def aggregate(evidence: Iterable[Evidence]) -> dict:
+def aggregate(evidence: Iterable[TrustEvidence]) -> dict:
     items = list(evidence)
     if not items:
         return {"confidence": 0.0, "status": "unverified", "evidence": []}
@@ -44,3 +44,4 @@ def aggregate(evidence: Iterable[Evidence]) -> dict:
     confidence = min(1.0, (0.60 * scores[0] + 0.25 * (scores[1] if len(scores) > 1 else 0) + 0.15 * (sum(scores) / len(scores))) + independence_bonus - conflict_penalty)
     status = "verified" if confidence >= 0.80 else "probable" if confidence >= 0.60 else "weak"
     return {"confidence": round(confidence, 4), "status": status, "evidence": [e.__dict__ | {"score": round(e.score, 4)} for e in items]}
+
