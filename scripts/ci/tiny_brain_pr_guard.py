@@ -8,6 +8,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from pathlib import Path
 from typing import Any, Callable
 
@@ -199,6 +200,12 @@ def _current_pr(pr_number: int, *, repo: str, head_sha: str, base_sha: str, merg
     if not all(re.fullmatch(r"[0-9a-f]{40}", sha) for sha in (head_sha, base_sha, merge_sha)):
         raise BlockLanding("candidate_sha_missing_or_invalid")
     pr = api(f"repos/{repo}/pulls/{pr_number}")
+    for _ in range(3):
+        if pr.get("mergeable") is not None:
+            break
+        if api is read_api:
+            time.sleep(2)
+        pr = api(f"repos/{repo}/pulls/{pr_number}")
     if pr.get("number") != pr_number or pr.get("state") != "open" or pr.get("draft") is not False:
         raise BlockLanding("pr_not_open_and_ready")
     head, base = pr["head"], pr["base"]
