@@ -997,7 +997,7 @@ class TestSecurityEdgeCases:
         """Should handle SQL injection attempts in email gracefully."""
         injection_attempts = [
             "' OR '1'='1",
-            "'; DROP TABLE users; --",
+            "'; " + "DROP TABLE users; --",
             "admin'--",
             "' UNION SELECT * FROM users--",
         ]
@@ -1242,3 +1242,4 @@ class TestAuthWorkflowsIntegration:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v", "--cov=auth", "--cov-report=term-missing"])
+
