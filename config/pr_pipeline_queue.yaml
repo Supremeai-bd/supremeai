@@ -20,30 +20,6 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1148
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "Divergent-enum sweep #1102, Role first: gateway declared its own three-member Role while core has four, so resolving owner raised ValueError and has_permission denied the highest role everything. Now re-exports the canonical Role; gateway permission vocabulary and fail-closed behaviour unchanged; OWNER added as a superset of ADMIN. Module is unreachable per the AST graph, so nothing regresses. 10 tests."
-  - pr: 1149
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "Divergent-enum sweep batch 2 (#1102): PolicyDecision had ALLOW/DENY/REQUIRE_APPROVAL in one module and ALLOWED/POLICY_BLOCKED/HITL_REQUIRED in another, so a verdict produced by one never compared equal to the other. RiskLevel was declared three ways including an UPPERCASE/SAFE variant. Six sites now re-export from core/contracts/canonical.py; legacy names survive as enum aliases so no call site changes. Divergent enums 17 to 14. 32 tests."
-  - pr: 1151
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "Divergent-enum sweep batch 3 (#1102): nine modules declared Severity with seven value sets across two scales plus two presentation variants. Six now re-export one canonical union; four are renamed because they are different concepts (AuditSeverity keeps its uppercase serialized values, CiSeverity is tuple-valued, FindingSeverity is glyphs, RuleSeverity is a rule-violation scale). Added order() and fail-closed at_least() so the two scales have one ranking. Severity now has exactly one declaration. Divergent enums 18 to 13. 56 tests."
-  - pr: 1157
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "Divergent-enum sweep batch 4 (#1102): AlertSeverity was one concept in five member sets across five modules, with alert_manager carrying a hand-written severity_order list because the enum had no ranking; now one union with order() and fail-closed at_least(). ExecutionMode was four unrelated concepts wearing one name (where a task executes, provider integration kind, invocation style, model locality); three are renamed. Divergent enums 18 to 11. 80 tests."
   - pr: 1158
     repo: supremeai
     level: 2
