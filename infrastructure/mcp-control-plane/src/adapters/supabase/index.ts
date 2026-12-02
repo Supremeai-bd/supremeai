@@ -1,5 +1,13 @@
 import { buildAccountRegistry } from "../../registry/account.registry.js";
 import { httpRequest, bearerAuth, type HttpResponse } from "../../lib/http.js";
+import {
+  assertReadableSupabaseTable,
+  redactSensitiveRowFields,
+  resolveTenantScopedFilter,
+  sanitizePostgrestFilter,
+  validatePostgrestSelect,
+  validateSupabaseTableName,
+} from "./security.js";
 
 function getSupabaseConfig(accountId: string) {
   const accounts = buildAccountRegistry();
@@ -143,6 +151,8 @@ export async function getAuthUsers(accountId: string): Promise<unknown> {
 }
 
 export async function getDatabaseSchema(accountId: string, table?: string): Promise<unknown> {
+  // বাংলা মন্তব্য (#1065): নির্দিষ্ট সংবেদনশীল টেবিলের কলাম তালিকা অ-অ্যাডমিন কলারের কাছে উন্মুক্ত নয়।
+  const normalizedTable = table ? assertReadableSupabaseTable(table) : undefined;
   const { url, apiKey } = getSupabaseConfig(accountId);
   const headers = {
     ...supabaseHeaders(apiKey),
@@ -169,12 +179,12 @@ export async function getDatabaseSchema(accountId: string, table?: string): Prom
       .filter((p) => p.startsWith("/") && p !== "/" && !p.startsWith("/rpc/"))
       .map((p) => p.slice(1));
   }
-  if (!table) {
+  if (!normalizedTable) {
     return { tables: tableNames };
   }
-  const def = definitions[table];
+  const def = definitions[validateSupabaseTableName(normalizedTable)];
   if (!def) {
-    throw new Error(`Table not found in schema: ${table}`);
+    throw new Error(`Table not found in schema: ${normalizedTable}`);
   }
   const props = def.properties ?? {};
   const columns = Object.keys(props).map((name) => ({
@@ -183,7 +193,7 @@ export async function getDatabaseSchema(accountId: string, table?: string): Prom
     format: props[name]?.format,
     nullable: !(Array.isArray(def.required) && def.required.includes(name)),
   }));
-  return { table, columns };
+  return { table: normalizedTable, columns };
 }
 export async function readTable(
   accountId: string,
@@ -192,11 +202,16 @@ export async function readTable(
   limit: number = 20,
   filter?: string
 ): Promise<unknown> {
+  // বাংলা মন্তব্য (#1065): নেটওয়ার্ক কলের আগেই টেবিল ডিনাইলিস্ট, select ও filter ইনজেকশন যাচাই।
+  const safeTable = assertReadableSupabaseTable(table);
+  const safeSelect = validatePostgrestSelect(select);
+  const safeFilter = resolveTenantScopedFilter(sanitizePostgrestFilter(filter));
   const { url, apiKey } = getSupabaseConfig(accountId);
-  const safeLimit = Math.min(Math.max(1, limit), 100);
-  let queryUrl = `${url}/rest/v1/${encodeURIComponent(table)}?select=${encodeURIComponent(select)}&limit=${safeLimit}`;
-  if (filter) {
-    queryUrl += `&${filter}`;
+  const numericLimit = Number.isFinite(limit) ? Math.trunc(limit) : 20;
+  const safeLimit = Math.min(Math.max(1, numericLimit), 100);
+  let queryUrl = `${url}/rest/v1/${encodeURIComponent(safeTable)}?select=${encodeURIComponent(safeSelect)}&limit=${safeLimit}`;
+  if (safeFilter) {
+    queryUrl += `&${safeFilter}`;
   }
 
   const res = await httpRequest(queryUrl, {
@@ -206,6 +221,6 @@ export async function readTable(
   if (!res.ok) {
     throw new Error(`Supabase query failed: ${JSON.stringify(res.data)}`);
   }
-  return res.data;
+  return redactSensitiveRowFields(res.data);
 }
 

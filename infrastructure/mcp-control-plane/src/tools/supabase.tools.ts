@@ -1,13 +1,14 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getHealth, getAuthUsers, readTable, getDatabaseSchema } from "../adapters/supabase/index.js";
+import { assertSupabaseToolAccess } from "../adapters/supabase/security.js";
 
 
 export async function registerSupabaseTools(server: McpServer): Promise<void> {
   // ── Unified Database Tool ──
   server.tool(
     "db.inspect",
-    "Unified Database and Supabase operations (health, schema, read_table, auth_users).",
+    "Unified Database and Supabase operations (health, schema, read_table, auth_users). Enforces fail-closed RBAC, sensitive-table denylist, column redaction, and PostgREST filter validation.",
     {
       action: z.enum(["health", "schema", "read_table", "auth_users"]).describe("Database action to perform"),
       accountId: z.string().describe("The account ID (e.g. supabase-primary)"),
@@ -18,6 +19,13 @@ export async function registerSupabaseTools(server: McpServer): Promise<void> {
     },
     { readOnlyHint: true, idempotentHint: true },
     async ({ action, accountId, table, select, limit, filter }) => {
+      // বাংলা মন্তব্য (#1065): db.inspect-এ fail-closed RBAC — auth_users কেবল admin+, বাকি অ্যাকশন ন্যূনতম agent+।
+      const minRole = action === "auth_users" ? "admin" : "agent";
+      const denial = assertSupabaseToolAccess(`db.inspect:${action}`, minRole);
+      if (denial) {
+        return { isError: true, content: [{ type: "text", text: denial }] };
+      }
+
       try {
         if (action === "health") {
           const health = await getHealth(accountId);
@@ -54,6 +62,10 @@ export async function registerSupabaseTools(server: McpServer): Promise<void> {
     },
     { readOnlyHint: true, idempotentHint: true },
     async ({ accountId }) => {
+      const denial = assertSupabaseToolAccess("supabase.health", "agent");
+      if (denial) {
+        return { isError: true, content: [{ type: "text", text: denial }] };
+      }
       try {
         const health = await getHealth(accountId);
         return {
@@ -71,12 +83,16 @@ export async function registerSupabaseTools(server: McpServer): Promise<void> {
 
   server.tool(
     "supabase.auth_users",
-    "Get the total number of authenticated users in Supabase.",
+    "Get the total number of authenticated users in Supabase (Admin-Only).",
     {
       accountId: z.string().describe("The account ID (e.g. supabase-primary)"),
     },
     { readOnlyHint: true, idempotentHint: true },
     async ({ accountId }) => {
+      const denial = assertSupabaseToolAccess("supabase.auth_users", "admin");
+      if (denial) {
+        return { isError: true, content: [{ type: "text", text: denial }] };
+      }
       try {
         const users = await getAuthUsers(accountId);
         return {
@@ -94,7 +110,7 @@ export async function registerSupabaseTools(server: McpServer): Promise<void> {
 
   server.tool(
     "supabase.read_table",
-    "Safely query/read rows from any Supabase table (Read-Only access).",
+    "Safely query/read rows from non-sensitive Supabase tables (Read-Only, RBAC-gated, column-redacted).",
     {
       accountId: z.string().describe("The account ID (e.g. supabase-primary)"),
       table: z.string().describe("The table name to query"),
@@ -104,6 +120,10 @@ export async function registerSupabaseTools(server: McpServer): Promise<void> {
     },
     { readOnlyHint: true, idempotentHint: true },
     async ({ accountId, table, select, limit, filter }) => {
+      const denial = assertSupabaseToolAccess("supabase.read_table", "agent");
+      if (denial) {
+        return { isError: true, content: [{ type: "text", text: denial }] };
+      }
       try {
         const data = await readTable(accountId, table, select ?? "*", limit ?? 20, filter);
         return {
