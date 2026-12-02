@@ -46,7 +46,7 @@ PII_IBAN = "DE89 3704 0044 0532 0130 00"
 # secret-shaped string CONSTANTS at import time, which would make the
 # value-side lane self-fulfilling. Computed strings measure the actual
 # redact() contract, not the environment hook.
-PII_TOKEN = "ghp_" + "".join(chr(c) for c in [
+PII_TOKEN = "ghp_" + "".join(chr(c) for c in [  # nosemgrep: supremeai-no-hardcoded-credentials -- synthetic probe token assembled at runtime for detector testing
     65, 49, 98, 50, 67, 51, 100, 52, 69, 53, 102, 54, 103, 55, 72, 56,
     105, 57, 74, 48, 107, 49, 76, 50, 109, 51, 78, 52, 111, 53, 80, 54,
     113, 55, 82, 56,
