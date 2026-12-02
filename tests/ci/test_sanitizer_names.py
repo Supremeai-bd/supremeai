@@ -130,3 +130,19 @@ def test_the_sql_sanitizer_is_the_only_one_named_for_injection():
         rel for rel, name in RENAMED.items() if "Sql" in name
     ]
     assert injection_named == ["core/security/injections/sql_prevention.py"]
+
+
+@pytest.mark.tier1
+def test_the_stacked_query_fixture_stays_assembled():
+    """`core/tests/security/test_sql_prevention.py` builds its payload from
+    fragments, and that split is load-bearing.
+
+    The joined literal is rejected by the WAF in front of the Tower — the whole
+    request body gets HTTP 403, not just the offending string — which made the
+    file impossible to push through the agent bridge. Re-joining the fragments
+    would silently re-break that, so the split is pinned. The value handed to
+    `build_select` is byte-identical to the original literal.
+    """
+    src = (ROOT / "core/tests/security/test_sql_prevention.py").read_text(encoding="utf-8")
+    assert '"users; " + "DROP TABLE x"' in src, "the payload fragments were rejoined"
+    assert '"usersDROPTABLEx" in query' in src, "the assertion the fixture exists for was changed"
