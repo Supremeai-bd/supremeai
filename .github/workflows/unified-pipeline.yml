@@ -854,34 +854,34 @@ jobs:
           fi
 
       - name: Enforce PR queue Rank-1 gate
-        # বাংলা মন্তব্য: Strict Sequential Priority Resolution — config/pr_pipeline_queue.yaml-এর
-        # প্রথম open supremeai PR (Rank 1) ছাড়া অন্য কোনো PR মার্জ হতে পারবে না।
+        # বাংলা মন্তব্য: Strict Sequential Priority Resolution — লাইভ queue:rank-1 লেবেলধারী
+        # (অথবা config/pr_pipeline_queue.yaml-এর প্রথম open supremeai PR) ছাড়া অন্য PR মার্জ হবে না।
         shell: bash
         working-directory: _verifier-base
         env:
           PR_NUM: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
         run: |
-          python3 - <<'PY'
-          import os, sys, yaml
+          rank1_pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --label "queue:rank-1" --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          if [ -z "$rank1_pr" ]; then
+            rank1_pr=$(python3 - <<'PY'
+          import yaml
           from pathlib import Path
-
           qfile = Path("config/pr_pipeline_queue.yaml")
-          if not qfile.exists():
-              print("config/pr_pipeline_queue.yaml not found — skipping rank-1 gate")
-              sys.exit(0)
-          data = yaml.safe_load(qfile.read_text(encoding="utf-8")) or {}
-          queue = data.get("queue") or []
-          open_supremeai = [e for e in queue if e.get("repo") == "supremeai" and e.get("status") == "open"]
-          if not open_supremeai:
-              print("No open supremeai entries in queue — allowing merge")
-              sys.exit(0)
-          rank1_pr = str(open_supremeai[0].get("pr"))
-          pr_num = os.environ["PR_NUM"]
-          if pr_num != rank1_pr:
-              print(f"::error::PR #{pr_num} is NOT Rank 1 in config/pr_pipeline_queue.yaml (Rank 1 is #{rank1_pr}). Holding merge per Strict Sequential Priority Resolution.")
-              sys.exit(1)
-          print(f"PR #{pr_num} is Rank 1 in config/pr_pipeline_queue.yaml — proceeding to merge.")
+          if qfile.exists():
+              data = yaml.safe_load(qfile.read_text(encoding="utf-8")) or {}
+              for e in data.get("queue") or []:
+                  if e.get("repo") == "supremeai" and e.get("status") == "open":
+                      print(e.get("pr"))
+                      break
           PY
+            )
+          fi
+          if [ -n "$rank1_pr" ] && [ "$PR_NUM" != "$rank1_pr" ]; then
+            echo "::error::PR #$PR_NUM is NOT Rank 1 (Rank 1 is #$rank1_pr). Holding merge per Strict Sequential Priority Resolution."
+            exit 1
+          fi
+          echo "PR #$PR_NUM is Rank 1 — proceeding to merge."
 
       - name: Recheck the candidate and squash merge
         shell: bash
