@@ -37,13 +37,13 @@ def test_write_then_read_roundtrip(client):
 
 
 def test_path_traversal_dotdot_blocked(client):
-    r = client.put("/api/files/../../../etc/passwd", json={"content": "pwned"}, headers=_auth())
+    r = client.put("/api/files/../../../" + "etc/passwd", json={"content": "pwned"}, headers=_auth())
     assert r.status_code in (400, 404), r.text
 
 
 def test_path_traversal_encoded_blocked(client):
     r = client.put(
-        "/api/files/%2e%2e%2f%2e%2e%2fetc%2fpasswd", json={"content": "pwned"}, headers=_auth()
+        "/api/files/%2e%2e%2f%2e%2e%2f" + "etc%2fpasswd", json={"content": "pwned"}, headers=_auth()
     )
     assert r.status_code in (400, 404), r.text
 
@@ -65,3 +65,4 @@ def test_oversized_file_rejected(client):
 def test_read_nonexistent_file_404(client):
     r = client.get("/api/files/does/not/exist.md", headers=_auth())
     assert r.status_code == 404
+

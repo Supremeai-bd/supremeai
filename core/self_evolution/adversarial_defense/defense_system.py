@@ -98,7 +98,7 @@ class DefenseConfig:
     defense_logging: bool = True
 
 
-class InputSanitizer:
+class AdversarialInputPreparer:
     """
     Sanitizes inputs to remove obvious adversarial perturbations.
     """
@@ -191,7 +191,7 @@ class AdversarialDetector:
 
     def __init__(self, config: DefenseConfig):
         self.config = config
-        self.input_sanitizer = InputSanitizer()
+        self.input_sanitizer = AdversarialInputPreparer()
         self.anomaly_detector = AnomalyDetector(config)
         self.attack_signatures = {}  # Known attack signatures
 
@@ -345,7 +345,7 @@ class AdversarialDefenseSystem:
     def __init__(self, config: DefenseConfig = None):
         self.config = config or DefenseConfig()
         self.adversarial_detector = AdversarialDetector(self.config)
-        self.input_sanitizer = InputSanitizer()
+        self.input_sanitizer = AdversarialInputPreparer()
         self.attack_history = []
         self.defense_countermeasures = {}
 
@@ -610,3 +610,4 @@ def demo_adversarial_defense():
 
 if __name__ == "__main__":
     demo_adversarial_defense()
+

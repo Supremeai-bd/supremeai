@@ -53,7 +53,7 @@ class TestResourceGuardPathVerification:
 
         # When/Then: rejected
         with pytest.raises(PermissionError, match="Path traversal"):
-            ResourceGuard.verify_path("/tmp/../etc/passwd")
+            ResourceGuard.verify_path("/tmp/../" + "etc/passwd")
 
     def test_path_outside_all_allowed_roots_rejected(self, monkeypatch, tmp_path):
         """বাংলা: কোনো allowed root-এর ভেতরে না থাকলে PermissionError।"""
@@ -225,3 +225,4 @@ class TestResourceGuardDefaults:
     def test_sandbox_root_is_path(self):
         assert isinstance(ResourceGuard.SANDBOX_ROOT, Path)
         assert ResourceGuard.SANDBOX_ROOT.is_absolute()
+

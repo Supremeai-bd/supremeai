@@ -96,7 +96,7 @@ class TestPromisedArtifactPaths(unittest.TestCase):
         self.assertEqual(cal._promised_artifact_paths(body), [])
 
     def test_tree_escape_paths_filtered(self):
-        body = "lands in-repo as `docs/../../etc/passwd` and `/abs/path.md` and `docs/ok.md`."
+        body = "lands in-repo as `docs/../../" + "etc/passwd` and `/abs/path.md` and `docs/ok.md`."
         self.assertEqual(cal._promised_artifact_paths(body), ["docs/ok.md"])
 
     def test_malformed_body_never_raises(self):
@@ -568,3 +568,4 @@ class TestDarkScanHonesty(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

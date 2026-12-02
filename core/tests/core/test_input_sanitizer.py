@@ -1,13 +1,13 @@
-"""Tests for core.security.input_sanitizer — InputSanitizer standalone module."""
+"""Tests for core.security.input_sanitizer — PiiSanitizer standalone module."""
 
 import pytest
 
-from core.security.input_sanitizer import InputSanitizer
+from core.security.input_sanitizer import PiiSanitizer
 
 
 @pytest.fixture
 def sanitizer():
-    return InputSanitizer()
+    return PiiSanitizer()
 
 
 class TestAmbiguityDetection:
@@ -148,3 +148,4 @@ class TestSanitizePipeline:
     def test_sanitize_extracts_constraints(self, sanitizer):
         result = sanitizer.sanitize("build this under $1000")
         assert result["constraints"]["budget"] == 1000.0
+

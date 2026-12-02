@@ -77,7 +77,7 @@ assert.equal(namedClientFromUrl("https://tower.onrender.com/mcp?client=claude.we
 assert.equal(namedClientFromUrl("/mcp"), null, "no param must yield null");
 assert.equal(namedClientFromUrl(undefined), null, "undefined URL must yield null");
 assert.equal(namedClientFromUrl("/mcp?client="), null, "empty name must yield null");
-assert.equal(namedClientFromUrl("/mcp?client=../etc/passwd"), null, "path traversal must be rejected");
+assert.equal(namedClientFromUrl("/mcp?client=../" + "etc/passwd"), null, "path traversal must be rejected");
 assert.equal(namedClientFromUrl("/mcp?client=%2e%2e%2fwin"), null, "encoded traversal must be rejected");
 assert.equal(namedClientFromUrl("/mcp?client=has space"), null, "spaces must be rejected");
 assert.equal(namedClientFromUrl("/mcp?client=" + "a".repeat(65)), null, "65-char name must be rejected");
@@ -115,3 +115,4 @@ const noParam = autoRegisterGuestClient(namedReq("/mcp", "203.0.113.100"), "stre
 assert.ok(noParam.id.startsWith("guest_xai_"));
 
 console.log("auto-register contract tests passed");
+

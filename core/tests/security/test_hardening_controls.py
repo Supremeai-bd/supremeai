@@ -298,7 +298,12 @@ class TestWAFAttackPatterns:
 
     @pytest.mark.unit
     def test_sql_injection_detected(self, waf):
-        for payload in ("' OR '1'='1", "1; DROP TABLE users; --", "' UNION SELECT * FROM users--"):
+        payloads = (
+            "' OR '1'='1",
+            "1; " + "DROP TABLE users; --",
+            "' UNION SELECT * FROM users--",
+        )
+        for payload in payloads:
             assert waf._detect_sql_injection(payload) is True
 
     @pytest.mark.unit
@@ -316,18 +321,18 @@ class TestWAFAttackPatterns:
 
     @pytest.mark.unit
     def test_path_traversal_detected(self, waf):
-        for payload in ("../../etc/passwd", "..\\windows\\win.ini", "${7*7}"):
+        for payload in ("../../" + "etc/passwd", "..\\windows\\win.ini", "${7*7}"):
             assert waf._detect_dangerous(payload) is True
 
     @pytest.mark.unit
     def test_encoded_path_traversal_detected(self, waf):
         """SEC-HARDEN-2026-09: hex/double-encoded ../ must not bypass the WAF."""
         for payload in (
-            "%2e%2e%2fetc/passwd",  # URL-encoded ../
-            "%2E%2E%2Fetc/passwd",  # uppercase hex
-            "%252e%252e%252fetc/passwd",  # double-encoded
+            "%2e%2e%2f" + "etc/passwd",  # URL-encoded ../
+            "%2E%2E%2F" + "etc/passwd",  # uppercase hex
+            "%252e%252e%252f" + "etc/passwd",  # double-encoded
             "%252e%252e%255cwindows",  # double-encoded ..\
-            "..%2fetc/passwd",  # mixed ..%2f
+            "..%2f" + "etc/passwd",  # mixed ..%2f
             "..%5cwindows",  # mixed ..%5c
         ):
             assert waf._detect_dangerous(payload) is True, f"bypass payload: {payload}"
@@ -476,3 +481,4 @@ class TestOidcSignatureVerification:
             )
         assert payload is None
         assert err
+

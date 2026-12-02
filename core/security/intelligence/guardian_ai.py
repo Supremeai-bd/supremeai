@@ -6,7 +6,7 @@ all LLM interactions.
 
 Key Components:
 - `GuardianAI`: Main security gatekeeper agent.
-- `InputSanitizer`: Sanitizes user inputs before LLM processing.
+- `GuardianSanitizer`: Sanitizes user inputs before LLM processing.
 - `OutputSanitizer`: Sanitizes LLM outputs before returning to users.
 - `PIIDetector`: Detects and redacts personally identifiable information.
 - `PromptInjectionDefender`: Defends against prompt injection attacks.
@@ -342,7 +342,7 @@ Respond ONLY with JSON:
             )
 
 
-class InputSanitizer:
+class GuardianSanitizer:
     """Sanitizes user inputs."""
 
     def __init__(self) -> None:
@@ -460,7 +460,7 @@ class GuardianAI:
 
     def __init__(self) -> None:
         """Initialize GuardianAI."""
-        self.input_sanitizer = InputSanitizer()
+        self.input_sanitizer = GuardianSanitizer()
         self.output_sanitizer = OutputSanitizer()
 
     async def check_input(self, text: str, user_id: str | None = None) -> GuardianResult:
@@ -520,3 +520,4 @@ class GuardianAI:
 
 # Singleton instance
 guardian_ai = GuardianAI()
+

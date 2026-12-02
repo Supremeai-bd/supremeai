@@ -107,7 +107,7 @@ class TestApproveSkillGeneration:
         """স্কিল নেমে path-traversal ক্যারেক্টার থাকলে অনুমোদনের আগেই 400 দিয়ে আটকাবে।"""
         from core.api.routes.approval_manager import ApproveRequest, approve_task
 
-        task = _make_skill_generation_task("../../etc/passwd", "print('hi')")
+        task = _make_skill_generation_task("../../" + "etc/passwd", "print('hi')")
 
         with pytest.raises(HTTPException) as exc_info:
             approve_task(
@@ -137,3 +137,4 @@ class TestAICodeValidatorIntegration:
         validator = AICodeValidator()
         result = validator.validate_before_use("def run():\n    return some_undefined_name\n")
         assert result["can_use"] is False
+

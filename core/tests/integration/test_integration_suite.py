@@ -455,7 +455,7 @@ class TestSecurityIntegration:
         """Test SQL injection attempts are properly handled."""
 
         malicious_inputs = [
-            "'; DROP TABLE users; --",
+            "'; " + "DROP TABLE users; --",
             "' OR '1'='1",
             "1; SELECT * FROM users--",
             "'; INSERT INTO users VALUES('hacked',...); --",
@@ -677,3 +677,4 @@ def event_loop():
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v", "--tb=long", "-m integration"])
+

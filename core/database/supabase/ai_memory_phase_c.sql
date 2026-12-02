@@ -456,6 +456,8 @@ END $$;
 -- SELECT fn_ai_memory_retention_cleanup(100000);  -- retention dry-run: deletes nothing
 --
 -- Rollback: see docs/database/AI_MEMORY_SCHEMA_AUDIT.md §9 (functions, trigger,
--- policies, cron job are dropped individually; DROP TABLE ai_memory is the
+-- policies, cron job are dropped individually; dropping the ai_memory table
+-- itself is the
 -- last-resort equivalent of the Alembic downgrade).
 -- ═══════════════════════════════════════════════════════════════════════════════
+

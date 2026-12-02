@@ -88,7 +88,7 @@ def test_apply_plan_locally_and_path_traversal_guard():
     """
     বাংলা সারসংক্ষেপ:
     ------------------
-    পাথ ট্রাভার্সাল (../../etc/passwd) ঠেকানো এবং সঠিক ফাইলে কোড প্রয়োগ যাচাই।
+    পাথ ট্রাভার্সাল ঠেকানো (যেমন ../ দিয়ে /etc/passwd-এ পৌঁছানোর চেষ্টা) এবং সঠিক ফাইলে কোড প্রয়োগ যাচাই।
     """
     orchestrator = MultiPlatformOrchestrator()
 
@@ -141,3 +141,4 @@ def test_orchestrator_api_endpoint():
     assert data["file_actions"][0]["file_path"] == "config/app.py"
     assert "codespaces/new" in data["codespaces_url"]
     assert "gitpod.io" in data["gitpod_url"]
+

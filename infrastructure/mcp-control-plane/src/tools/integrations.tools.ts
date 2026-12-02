@@ -1022,4 +1022,114 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
       }
     }
   );
+
+  // Issue #1058: generic issue lifecycle tools (comment, edit, close)
+  server.tool(
+    "github.comment_issue",
+    "Post a comment on a GitHub issue in supremeai or supremeai-public.",
+    {
+      issue_number: z.number().int().positive(),
+      body: z.string().min(1),
+      repo: z.enum(["supremeai", "supremeai-public"]).optional().default("supremeai"),
+      owner: z.string().optional().default("Supremeai-bd"),
+    },
+    async ({ issue_number, body, repo, owner }) => {
+      try {
+        const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+        if (!token) throw new Error("GITHUB_TOKEN is not configured");
+        const data = await httpJson(
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${issue_number}/comments`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Accept: "application/vnd.github+json",
+              "User-Agent": "SupremeAI-Control-Tower/1.0",
+            },
+            body: JSON.stringify({ body }),
+          }
+        );
+        return ok(data);
+      } catch (e) {
+        return err(e);
+      }
+    }
+  );
+
+  server.tool(
+    "github.edit_issue",
+    "Edit title, body, or labels on a GitHub issue in supremeai or supremeai-public.",
+    {
+      issue_number: z.number().int().positive(),
+      title: z.string().min(1).optional(),
+      body: z.string().optional(),
+      labels: z.array(z.string()).optional(),
+      repo: z.enum(["supremeai", "supremeai-public"]).optional().default("supremeai"),
+      owner: z.string().optional().default("Supremeai-bd"),
+    },
+    async ({ issue_number, title, body, labels, repo, owner }) => {
+      try {
+        const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+        if (!token) throw new Error("GITHUB_TOKEN is not configured");
+        const patch: Record<string, unknown> = {};
+        if (title !== undefined) patch.title = title;
+        if (body !== undefined) patch.body = body;
+        if (labels !== undefined) patch.labels = labels;
+        const data = await httpJson(
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${issue_number}`,
+          {
+            method: "PATCH",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Accept: "application/vnd.github+json",
+              "User-Agent": "SupremeAI-Control-Tower/1.0",
+            },
+            body: JSON.stringify(patch),
+          }
+        );
+        return ok(data);
+      } catch (e) {
+        return err(e);
+      }
+    }
+  );
+
+  server.tool(
+    "github.close_issue",
+    "Close a GitHub issue with optional state_reason (completed or not_planned) and optional comment.",
+    {
+      issue_number: z.number().int().positive(),
+      state_reason: z.enum(["completed", "not_planned"]).optional().default("completed"),
+      comment: z.string().optional(),
+      repo: z.enum(["supremeai", "supremeai-public"]).optional().default("supremeai"),
+      owner: z.string().optional().default("Supremeai-bd"),
+    },
+    async ({ issue_number, state_reason, comment, repo, owner }) => {
+      try {
+        const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+        if (!token) throw new Error("GITHUB_TOKEN is not configured");
+        const headers = {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/vnd.github+json",
+          "User-Agent": "SupremeAI-Control-Tower/1.0",
+        };
+        const base = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${issue_number}`;
+        if (comment && comment.trim()) {
+          await httpJson(`${base}/comments`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ body: comment }),
+          });
+        }
+        const data = await httpJson(base, {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({ state: "closed", state_reason }),
+        });
+        return ok(data);
+      } catch (e) {
+        return err(e);
+      }
+    }
+  );
 }
