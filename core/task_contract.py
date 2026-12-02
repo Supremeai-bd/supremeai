@@ -89,7 +89,7 @@ class TaskStateMachine:
 
 
 @dataclass
-class TaskContract:
+class OrchestrationTaskContract:
     """Universal Task Object connecting Planner -> Reasoner -> Executor -> Evaluator -> Memory."""
 
     goal: str
@@ -215,4 +215,5 @@ class TaskEnvelope:
 def canonical_payload(payload: dict[str, Any]) -> str:
     """Stable representation for cache and idempotency fingerprints."""
     return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
 
