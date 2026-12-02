@@ -39,7 +39,6 @@ flowchart TD
         browser__browser_agent["browser.browser_agent · 1 modules"]
         browser__browser_session["browser.browser_session · 1 modules"]
         browser__browsing_memory["browser.browsing_memory · 1 modules"]
-        browser__ghost_tower["browser.ghost_tower · 1 modules"]
         browser__main["browser.main · 1 modules"]
         browser__request_models["browser.request_models · 1 modules"]
         browser__runtime["browser.runtime · 1 modules"]
@@ -74,7 +73,7 @@ flowchart TD
         core__ai_memory["core.ai_memory · 4 modules"]
         core__alembic_migrations["core.alembic_migrations · 40 modules"]
         core__analyze_coverage["core.analyze_coverage · 1 modules"]
-        core__api["core.api · 222 modules"]
+        core__api["core.api · 224 modules"]
         core__app["core.app · 1 modules"]
         core__app_builder["core.app_builder · 1 modules"]
         core__ast_security_scanner["core.ast_security_scanner · 1 modules"]
@@ -185,7 +184,7 @@ flowchart TD
         core__maintenance_pipeline["core.maintenance_pipeline · 1 modules"]
         core__markdown_indexer["core.markdown_indexer · 1 modules"]
         core__marketplace_registry_sync["core.marketplace_registry_sync · 1 modules"]
-        core__mcp_adapters["core.mcp_adapters · 3 modules"]
+        core__mcp_adapters["core.mcp_adapters · 4 modules"]
         core__mcp_allowlist["core.mcp_allowlist · 1 modules"]
         core__mcp_audit["core.mcp_audit · 1 modules"]
         core__mcp_client["core.mcp_client · 1 modules"]
@@ -198,7 +197,7 @@ flowchart TD
         core__middleware["core.middleware · 12 modules"]
         core__missions["core.missions · 5 modules"]
         core__models["core.models · 44 modules"]
-        core__monitoring["core.monitoring · 7 modules"]
+        core__monitoring["core.monitoring · 8 modules"]
         core__multi_platform_orchestrator["core.multi_platform_orchestrator · 1 modules"]
         core__natural_file_presenter["core.natural_file_presenter · 1 modules"]
         core__neon_repository["core.neon_repository · 1 modules"]
@@ -307,18 +306,18 @@ flowchart TD
         gateway__rate_limit["gateway.rate_limit · 1 modules"]
         gateway__routes["gateway.routes · 1 modules"]
         gateway__sanitization["gateway.sanitization · 1 modules"]
-        gateway__service["gateway.service · 40 modules"]
+        gateway__service["gateway.service · 41 modules"]
         gateway__stealth_webhook["gateway.stealth_webhook · 1 modules"]
         gateway__tool_pruner["gateway.tool_pruner · 1 modules"]
         scripts__advanced_analysis["scripts.advanced_analysis · 8 modules"]
         scripts__agents["scripts.agents · 13 modules"]
         scripts__backup["scripts.backup · 1 modules"]
-        scripts__ci["scripts.ci · 170 modules"]
+        scripts__ci["scripts.ci · 169 modules"]
         scripts__db["scripts.db · 1 modules"]
         scripts__devops["scripts.devops · 1 modules"]
         scripts__lib["scripts.lib · 2 modules"]
         scripts__maintenance["scripts.maintenance · 1 modules"]
-        scripts__ops["scripts.ops · 13 modules"]
+        scripts__ops["scripts.ops · 17 modules"]
         scripts__orchestrator["scripts.orchestrator · 1 modules"]
         scripts__quality["scripts.quality · 1 modules"]
         scripts__runtime["scripts.runtime · 1 modules"]
@@ -369,6 +368,7 @@ flowchart TD
         browser__ghost_tower__check_cookies_status["browser.ghost_tower.check_cookies_status"]
         browser__ghost_tower__check_status["browser.ghost_tower.check_status"]
         browser__ghost_tower__cookie_sync_scheduler["browser.ghost_tower.cookie_sync_scheduler"]
+        browser__ghost_tower__credential_vault["browser.ghost_tower.credential_vault"]
         browser__ghost_tower__gemini_web_engine["browser.ghost_tower.gemini_web_engine"]
         browser__ghost_tower__ghost_bridge_server["browser.ghost_tower.ghost_bridge_server"]
         browser__ghost_tower__launch_manual_login["browser.ghost_tower.launch_manual_login"]
@@ -399,8 +399,7 @@ flowchart TD
         gateway__agents__external_agents__verification__pr_manager["gateway.agents.external_agents.verification.pr_manager"]
         gateway__agents__runner__agent_runner["gateway.agents.runner.agent_runner"]
         gateway__agents__runner_service["gateway.agents.runner_service"]
-        gateway__agents__workers["gateway.agents.workers"]
-        _more["… 452 more (see JSON)"]
+        _more["… 462 more (see JSON)"]
     end
 
     class @__github/actions/build-sign-image/action__yml live;
@@ -432,7 +431,6 @@ flowchart TD
     class browser__browser_agent live;
     class browser__browser_session live;
     class browser__browsing_memory live;
-    class browser__ghost_tower live;
     class browser__main live;
     class browser__request_models live;
     class browser__runtime live;
@@ -734,6 +732,7 @@ flowchart TD
     class browser__ghost_tower__check_cookies_status dead;
     class browser__ghost_tower__check_status dead;
     class browser__ghost_tower__cookie_sync_scheduler dead;
+    class browser__ghost_tower__credential_vault dead;
     class browser__ghost_tower__gemini_web_engine dead;
     class browser__ghost_tower__ghost_bridge_server dead;
     class browser__ghost_tower__launch_manual_login dead;
@@ -764,5 +763,4 @@ flowchart TD
     class gateway__agents__external_agents__verification__pr_manager dead;
     class gateway__agents__runner__agent_runner dead;
     class gateway__agents__runner_service dead;
-    class gateway__agents__workers dead;
     class _more dead;
