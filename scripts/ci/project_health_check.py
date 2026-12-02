@@ -32,10 +32,11 @@ import re
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from urllib.parse import urlparse
 
 
 @dataclass
-class Finding:
+class HealthCheckFinding:
     severity: str  # CRITICAL | HIGH | MEDIUM | LOW
     category: str
     file: str
@@ -46,11 +47,11 @@ class Finding:
 
 @dataclass
 class Report:
-    findings: list[Finding] = field(default_factory=list)
+    findings: list[HealthCheckFinding] = field(default_factory=list)
 
     def add(self, severity, category, file, line, message, suggestion=""):
         self.findings.append(
-            Finding(severity, category, file, line, message, suggestion)
+            HealthCheckFinding(severity, category, file, line, message, suggestion)
         )
 
     def summary(self) -> dict:
@@ -248,6 +249,18 @@ def check_prometheus_port_mismatch(root: Path, report: Report):
             )
 
 
+_URL_CANDIDATE_RE = re.compile(r"https?://[^\s\"',]+")
+
+
+def _line_has_example_placeholder_host(line: str) -> bool:
+    """বাংলা মন্তব্য: CodeQL py/incomplete-url-substring-sanitization এড়াতে urlparse.hostname দ্বারা যাচাই।"""
+    for raw_url in _URL_CANDIDATE_RE.findall(line):
+        host = (urlparse(raw_url).hostname or "").lower().rstrip(".")
+        if host == "example.com" or host.endswith(".example.com"):
+            return True
+    return False
+
+
 def check_firebase_placeholder_urls(root: Path, report: Report):
     """Check firebase.json for placeholder example.com URLs."""
     fb = root / "firebase.json"
@@ -256,7 +269,7 @@ def check_firebase_placeholder_urls(root: Path, report: Report):
 
     text = read_text(fb)
     for i, line in enumerate(text.splitlines(), 1):
-        if "example.com" in line:
+        if _line_has_example_placeholder_host(line):
             report.add(
                 "MEDIUM",
                 "firebase_placeholder_url",
@@ -681,3 +694,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

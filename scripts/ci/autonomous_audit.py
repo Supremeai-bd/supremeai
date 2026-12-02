@@ -43,7 +43,7 @@ TEST_FILE_PATTERN = re.compile(r"(test_.*\.py|.*\.test\.(ts|tsx|js|jsx)|fixture|
 
 
 @dataclass
-class Finding:
+class AutonomousAuditFinding:
     rule_id: str
     severity: str
     title: str
@@ -53,12 +53,12 @@ class Finding:
     evidence: str = ""
 
 
-FINDINGS: list[Finding] = []
+FINDINGS: list[AutonomousAuditFinding] = []
 COMMANDS: list[dict] = []
 
 
 def add(rule_id: str, severity: str, title: str, message: str, path: str = "", line: int = 1, evidence: str = "") -> None:
-    FINDINGS.append(Finding(rule_id, severity, title, message, path, line, evidence[:240]))
+    FINDINGS.append(AutonomousAuditFinding(rule_id, severity, title, message, path, line, evidence[:240]))
 
 
 def files() -> Iterable[Path]:
@@ -246,3 +246,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
