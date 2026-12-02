@@ -63,15 +63,8 @@ from core.monitoring.logging_config import logger
 warnings.filterwarnings("ignore")
 
 
-class AttackType(Enum):
-    FGSM = "fgsm"  # Fast Gradient Sign Method
-    PGD = "pgd"  # Projected Gradient Descent
-    CW = "carlini_wagner"  # Carlini & Wagner attack
-    JSMA = "jsma"  # Jacobian-based Saliency Map Attack
-    BIM = "bim"  # Basic Iterative Method
-    MIM = "mim"  # Momentum Iterative Method
-    TEXT_POISONING = "text_poisoning"
-    PROMPT_INJECTION = "prompt_injection"
+# Union of both attack vocabularies.
+from core.contracts.canonical import AttackType  # noqa: F401
 
 
 @dataclass
@@ -140,7 +133,9 @@ class AdversarialInputSanitizer:
         return x_smooth
 
 
-class AnomalyDetector:
+class AdversarialAnomalyDetector:
+# Renamed from `AnomalyDetector` (Issue #1102): detects adversarial input
+# against a reference distribution.
     """
     Detects anomalous patterns in inputs that may indicate adversarial examples.
     """
@@ -182,6 +177,10 @@ class AnomalyDetector:
         is_anomalous = anomaly_score > self.config.l2_norm_threshold * 10  # Heuristic threshold
 
         return is_anomalous, anomaly_score
+
+
+# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+AnomalyDetector = AdversarialAnomalyDetector
 
 
 class AdversarialDetector:

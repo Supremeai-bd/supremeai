@@ -46,16 +46,8 @@ logging.basicConfig(
 )
 
 
-class ProviderStatus(Enum):
-    ACTIVE = "active"
-    INACTIVE = "inactive"
-    RATE_LIMITED = "rate_limited"
-    FAILED = "failed"
-    MAINTENANCE = "maintenance"
-    # বাংলা মন্তব্য: এপিআই কী এক্সট্রাকশন সফল না হওয়া পর্যন্ত অ্যাকাউন্ট পেন্ডিং থাকবে
-    PENDING_KEY_EXTRACTION = "pending_key_extraction"
-
-
+# Union of all three provider-health sets.
+from core.contracts.canonical import ProviderStatus  # noqa: F401
 # Rotator task classes now come from the canonical enum; the names this
 # module used (CODING, CHAT, RESEARCH, CREATIVE) are aliases there.
 from core.contracts.canonical_status import (

@@ -49,11 +49,8 @@ ALERT_STATE_FILE = Path(__file__).parent / ".alert_state.json"
 REQUEST_TIMEOUT = int(os.getenv("HTTP_TIMEOUT_SECONDS", "15"))
 
 
-class AlertSeverity(StrEnum):
-    CRITICAL = "critical"   # P0 — Immediate action required
-    WARNING = "warning"     # P1 — Action needed soon
-    INFO = "info"           # P2 — Awareness
-    DEBUG = "debug"         # P3 — Verbose logging
+# বাংলা মন্তব্য: সব alert-এর severity একই canonical contract থেকে আসে।
+from core.contracts.canonical import AlertSeverity
 
 
 class AlertChannel(StrEnum):
@@ -592,8 +589,8 @@ class AlertManager:
                 continue
 
             # Severity filter
-            severity_order = [AlertSeverity.DEBUG, AlertSeverity.INFO, AlertSeverity.WARNING, AlertSeverity.CRITICAL]
-            if severity_order.index(alert.severity) < severity_order.index(config.min_severity):
+            # বাংলা মন্তব্য: union-এর HIGH/MEDIUM/EMERGENCY-ও একই ranking পায়।
+            if AlertSeverity.order(alert.severity) < AlertSeverity.order(config.min_severity):
                 results[channel.value] = False
                 continue
 

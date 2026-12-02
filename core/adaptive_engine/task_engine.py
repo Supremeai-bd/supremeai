@@ -16,13 +16,12 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from pydantic import BaseModel, Field
-
 from core.adaptive_engine._store import get_conn, jdump, jload
 from core.adaptive_engine.correlation import current_correlation
+from pydantic import BaseModel, Field
 
 
-class TaskState(enum.StrEnum):
+class TaskEngineState(enum.StrEnum):
     """ROADMAP §22 — task state machine."""
 
     RECEIVED = "RECEIVED"
@@ -39,6 +38,10 @@ class TaskState(enum.StrEnum):
     FAILED = "FAILED"
     ESCALATED = "ESCALATED"
     CANCELLED = "CANCELLED"
+
+
+# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+TaskState = TaskEngineState
 
 
 class TaskOwner(enum.StrEnum):
@@ -482,6 +485,7 @@ def get_task_engine() -> TaskEngine:
 
 
 __all__ = [
+    "TaskEngineState",
     "TaskState",
     "TaskOwner",
     "TaskRecord",

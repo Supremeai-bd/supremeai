@@ -22,13 +22,8 @@ from enum import Enum
 from typing import Any
 
 
-class MetricType(Enum):
-    COUNTER = "counter"
-    GAUGE = "gauge"
-    HISTOGRAM = "histogram"
-    SUMMARY = "summary"
-
-
+# counter/gauge/histogram/summary are canonical.
+from core.contracts.canonical import MetricType  # noqa: F401
 class MetricsCollector:
     """Central metrics collection system for SupremeAI 2.0."""
 

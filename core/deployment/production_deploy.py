@@ -65,19 +65,8 @@ class DeploymentEnvironment(Enum):
     CANARY = "canary"
 
 
-class DeploymentStatus(Enum):
-    """Deployment status."""
-
-    PENDING = "pending"
-    BUILDING = "building"
-    DEPLOYING = "deploying"
-    HEALTH_CHECKING = "health_checking"
-    ACTIVE = "active"
-    FAILED = "failed"
-    ROLLING_BACK = "rolling_back"
-    ROLLED_BACK = "rolled_back"
-
-
+# All members are canonical.
+from core.contracts.canonical import DeploymentStatus  # noqa: F401
 @dataclass
 class DeploymentConfig:
     """Configuration for deployment."""

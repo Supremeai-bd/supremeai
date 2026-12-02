@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.config import settings
 from core.monitoring.logging_config import logger
 from models.meta_ai import (
-    MetricType,
+    MetricName,
     PerformanceMetric,
     SuggestionAction,
     WeakestLinkReport,
@@ -101,7 +101,7 @@ class PerformanceOracle:
     async def record_metric(
         self,
         agent_name: str,
-        metric_type: MetricType,
+        metric_type: MetricName,
         value: float,
         unit: str,
         context: dict[str, Any] | None = None,
@@ -232,16 +232,16 @@ class PerformanceOracle:
         for agent_name, stats in all_stats.items():
             # Extract dimension scores (lower is better for response_time, cost, error_rate)
             # For accuracy, higher is better — invert
-            rt_mean = stats.get(MetricType.RESPONSE_TIME_MS.value, {}).get("mean", 0)
-            acc_mean = stats.get(MetricType.ACCURACY_SCORE.value, {}).get("mean", 1)
-            cost_mean = stats.get(MetricType.COST_PER_REQUEST.value, {}).get("mean", 0)
-            err_mean = stats.get(MetricType.ERROR_RATE.value, {}).get("mean", 0)
+            rt_mean = stats.get(MetricName.RESPONSE_TIME_MS.value, {}).get("mean", 0)
+            acc_mean = stats.get(MetricName.ACCURACY_SCORE.value, {}).get("mean", 1)
+            cost_mean = stats.get(MetricName.COST_PER_REQUEST.value, {}).get("mean", 0)
+            err_mean = stats.get(MetricName.ERROR_RATE.value, {}).get("mean", 0)
 
             # Compute percentile ranks across all agents
             rt_pct = self._rank_percentile(
                 rt_mean,
                 [
-                    s.get(MetricType.RESPONSE_TIME_MS.value, {}).get("mean", 0)
+                    s.get(MetricName.RESPONSE_TIME_MS.value, {}).get("mean", 0)
                     for s in all_stats.values()
                 ],
                 lower_is_better=True,
@@ -249,7 +249,7 @@ class PerformanceOracle:
             acc_pct = self._rank_percentile(
                 acc_mean,
                 [
-                    s.get(MetricType.ACCURACY_SCORE.value, {}).get("mean", 1)
+                    s.get(MetricName.ACCURACY_SCORE.value, {}).get("mean", 1)
                     for s in all_stats.values()
                 ],
                 lower_is_better=False,
@@ -257,14 +257,14 @@ class PerformanceOracle:
             cost_pct = self._rank_percentile(
                 cost_mean,
                 [
-                    s.get(MetricType.COST_PER_REQUEST.value, {}).get("mean", 0)
+                    s.get(MetricName.COST_PER_REQUEST.value, {}).get("mean", 0)
                     for s in all_stats.values()
                 ],
                 lower_is_better=True,
             )
             err_pct = self._rank_percentile(
                 err_mean,
-                [s.get(MetricType.ERROR_RATE.value, {}).get("mean", 0) for s in all_stats.values()],
+                [s.get(MetricName.ERROR_RATE.value, {}).get("mean", 0) for s in all_stats.values()],
                 lower_is_better=True,
             )
 
