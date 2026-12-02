@@ -58,7 +58,22 @@ class ProviderStatus(Enum):
 
 # Rotator task classes now come from the canonical enum; the names this
 # module used (CODING, CHAT, RESEARCH, CREATIVE) are aliases there.
-from core.contracts.canonical_status import TaskType  # noqa: F401
+from core.contracts.canonical_status import (  # noqa: F401
+    TaskType,
+    normalize_task_type,
+)
+
+#: canonical task type -> the preference key used in rotation_config.json.
+#: `general` maps to "chat" because that is the name the config already uses;
+#: renaming the config key would break every deployed rotation_config.json.
+_PREFERENCE_KEY = {
+    TaskType.GENERAL: "chat",
+    TaskType.CODING: "coding",
+    TaskType.REASONING: "reasoning",
+    TaskType.DEBUGGING: "debugging",
+    TaskType.RESEARCH: "research",
+    TaskType.CREATIVE: "creative",
+}
 @dataclass
 class Account:
     """Represents a single API account"""
@@ -719,25 +734,20 @@ class MultiAccountRotator:
         """Get the best provider and account for a specific task"""
         logger.info(f"Looking for provider/account for task: {task_type}")
 
-        # Convert task type to string key
-        if hasattr(task_type, "value"):
-            task_key = task_type.value
-        elif isinstance(task_type, str):
-            task_key = task_type
-        else:
-            task_key = str(task_type)
-
-        # Map enum values to preference keys
-        key_mapping = {
-            "CODING": "coding",
-            "CHAT": "chat",
-            "REASONING": "reasoning",
-            "DEBUGGING": "debugging",
-            "RESEARCH": "research",
-            "CREATIVE": "creative",
-        }
-
-        task_key = key_mapping.get(task_key.upper(), task_key.lower())
+        # Convert the task type to the preference key used by rotation_config.
+        #
+        # Issue #1097 review fix: this used to read `task_type.value` and look it
+        # up in a table keyed by the OLD UPPERCASE member names. Canonicalising
+        # the enum changed `TaskType.CHAT.value` from "chat" to "general", so the
+        # lookup silently fell through and the config key changed underneath the
+        # operator. Normalise first, then map canonical -> the config's own
+        # vocabulary, so "chat" keeps resolving to "chat" exactly as before.
+        try:
+            canonical = normalize_task_type(task_type)
+            task_key = _PREFERENCE_KEY.get(canonical, canonical.value)
+        except Exception:
+            # Unrecognised input keeps the historical best-effort behaviour.
+            task_key = str(getattr(task_type, "value", task_type)).lower()
         logger.info(f"Mapped task key: {task_key}")
 
         if task_key not in self.task_preferences:
