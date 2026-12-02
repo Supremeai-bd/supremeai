@@ -11,7 +11,7 @@ alone — the single place in this policy where nothing was checked.
 
 So a web-slot entry must carry `evidence`: which relay engine was observed, in
 which state, and when. Approval then has two clocks — the operator's `expires_at`
-and the evidence's own age — and the shorter one wins. Evidence is recorded from
+and the evidence's own age — and the shorter one wins. RouteApprovalEvidence is recorded from
 a real relay `/health` read (`observed_at` is the relay's timestamp, not the
 mint time), so an approval cannot outlive the cookie it was approving.
 
@@ -56,7 +56,7 @@ EVIDENCE_STATES = frozenset({"OK", "EXPIRED", "CHALLENGED", "UNKNOWN"})
 RouteIdentity = tuple[str, str, str]
 
 
-class Evidence(NamedTuple):
+class RouteApprovalEvidence(NamedTuple):
     """What the relay said about this engine, as recorded in the approval."""
 
     engine: str
@@ -70,10 +70,10 @@ class Evidence(NamedTuple):
 class ApprovedRoute(NamedTuple):
     identity: RouteIdentity
     models: tuple[str, ...]
-    evidence: Evidence | None = None
+    evidence: RouteApprovalEvidence | None = None
 
 
-def _parse_evidence(provider: str, entry: object) -> tuple[bool, Evidence | None]:
+def _parse_evidence(provider: str, entry: object) -> tuple[bool, RouteApprovalEvidence | None]:
     """`(usable, evidence)` for one entry's `evidence` field.
 
     `usable` is False only for a web slot whose evidence is missing, malformed,
@@ -116,7 +116,7 @@ def _parse_evidence(provider: str, entry: object) -> tuple[bool, Evidence | None
             provider, observed,
         )
         return False, None
-    return True, Evidence(engine, state, observed_at)
+    return True, RouteApprovalEvidence(engine, state, observed_at)
 
 
 def _https_base(url: str) -> str:
@@ -144,7 +144,7 @@ def credential_identity(provider: str, base_url: str, api_key: str) -> RouteIden
 @lru_cache(maxsize=1)
 def _policy(
     raw: str,
-) -> dict[RouteIdentity, tuple[float, tuple[str, ...], tuple[str, ...], Evidence | None]]:
+) -> dict[RouteIdentity, tuple[float, tuple[str, ...], tuple[str, ...], RouteApprovalEvidence | None]]:
     try:
         entries = json.loads(raw)
         if not isinstance(entries, list):
@@ -214,3 +214,4 @@ def approved_route(provider: str, base_url: str, api_key: str, *, vision: bool =
             )
             return None
     return ApprovedRoute(identity, allowed_models, evidence)
+

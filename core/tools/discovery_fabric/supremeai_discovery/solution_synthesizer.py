@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from .trust_engine import Evidence, aggregate
+from .trust_engine import TrustEvidence, aggregate
 
 
 @dataclass
@@ -23,7 +23,7 @@ class SolutionCandidate:
 
 
 def synthesize(problem: str, candidates: list[dict[str, Any]], evidence: list[dict[str, Any]]) -> dict[str, Any]:
-    ev = [Evidence(**x) for x in evidence]
+    ev = [TrustEvidence(**x) for x in evidence]
     trust = aggregate(ev)
     ranked: list[dict[str, Any]] = []
     for i, c in enumerate(candidates):
@@ -41,3 +41,4 @@ def synthesize(problem: str, candidates: list[dict[str, Any]], evidence: list[di
         ranked.append(s.__dict__ | {"score": round(s.score(), 4)})
     ranked.sort(key=lambda x: x["score"], reverse=True)
     return {"problem": problem, "evidence_confidence": trust["confidence"], "evidence_status": trust["status"], "solutions": ranked}
+

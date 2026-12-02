@@ -39,7 +39,7 @@ FORBIDDEN_PARTS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist
 
 
 @dataclass
-class Evidence:
+class PatchEvidence:
     path: str
     reason: str
     excerpt: str
@@ -94,8 +94,8 @@ def discover_files(root: Path) -> list[Path]:
     return out
 
 
-def collect_evidence(root: Path, issue: dict[str, Any]) -> list[Evidence]:
-    evidence: list[Evidence] = []
+def collect_evidence(root: Path, issue: dict[str, Any]) -> list[PatchEvidence]:
+    evidence: list[PatchEvidence] = []
     paths = issue.get("files") or []
     keywords = [str(x).lower() for x in (issue.get("keywords") or [])]
     exact_error = str(issue.get("error") or "").strip()
@@ -133,7 +133,7 @@ def collect_evidence(root: Path, issue: dict[str, Any]) -> list[Evidence]:
     for _, p, reason in scored[:MAX_CONTEXT_FILES]:
         text = read_text(p)
         excerpt = text[:12000]
-        evidence.append(Evidence(str(p.relative_to(root)).replace("\\", "/"), reason, excerpt))
+        evidence.append(PatchEvidence(str(p.relative_to(root)).replace("\\", "/"), reason, excerpt))
     return evidence
 
 
@@ -169,7 +169,7 @@ def detect_verify_commands(root: Path) -> list[str]:
     return list(dict.fromkeys(commands))
 
 
-def build_prompt(issue: dict[str, Any], evidence: list[Evidence], verify_cmds: list[str]) -> str:
+def build_prompt(issue: dict[str, Any], evidence: list[PatchEvidence], verify_cmds: list[str]) -> str:
     payload = {
         "task": "Repair the diagnosed software gap with the smallest safe patch.",
         "issue": issue,
@@ -352,3 +352,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
