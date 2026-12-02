@@ -28,7 +28,9 @@ from core.swarm_pubsub import SwarmPubSub, get_swarm_streamer
 from core.services.config_service import ConfigService
 
 
-class TaskStatus(Enum):
+class SwarmTaskStatus(Enum):
+# Renamed from `TaskStatus` (Issue #1102): auto()-valued integers, a swarm
+# state machine, not the shared string vocabulary.
     """Finite state machine for swarm task lifecycle."""
 
     PENDING = auto()
@@ -48,11 +50,11 @@ class SwarmTask:
     required_agents: int
     consensus_threshold: float
     timeout_seconds: float
-    status: TaskStatus = TaskStatus.PENDING
+    status: SwarmTaskStatus = SwarmTaskStatus.PENDING
     results: tuple[dict[str, Any], ...] = field(default_factory=tuple)
     created_at: float = field(default_factory=time.time)
 
-    def with_status(self, status: TaskStatus) -> SwarmTask:
+    def with_status(self, status: SwarmTaskStatus) -> SwarmTask:
         return SwarmTask(
             task_id=self.task_id,
             payload=self.payload,
@@ -221,18 +223,18 @@ class SwarmCoordinationAgent(BaseSkill):
     @trace_span("swarm.process_task")
     async def _process_task(self, task: SwarmTask) -> None:
         """Execute a single task through the swarm pipeline."""
-        task = task.with_status(TaskStatus.ASSIGNED)
+        task = task.with_status(SwarmTaskStatus.ASSIGNED)
         self._tasks[task.task_id] = task
 
         # Select agents
         selected = self._select_agents(task)
         if len(selected) < task.required_agents:
-            task = task.with_status(TaskStatus.FAILED)
+            task = task.with_status(SwarmTaskStatus.FAILED)
             self._tasks[task.task_id] = task
             return
 
         # Dispatch in parallel
-        task = task.with_status(TaskStatus.RUNNING)
+        task = task.with_status(SwarmTaskStatus.RUNNING)
         self._tasks[task.task_id] = task
 
         coros = [self._dispatch_to_agent(task, agent) for agent in selected]
@@ -252,12 +254,12 @@ class SwarmCoordinationAgent(BaseSkill):
         # Consensus
         consensus = await self._reach_consensus(task)
         if consensus:
-            task = task.with_status(TaskStatus.CONSENSUS)
+            task = task.with_status(SwarmTaskStatus.CONSENSUS)
             self._consensus_cache[task.task_id] = consensus
         elif valid_results:
-            task = task.with_status(TaskStatus.COMPLETED)
+            task = task.with_status(SwarmTaskStatus.COMPLETED)
         else:
-            task = task.with_status(TaskStatus.FAILED)
+            task = task.with_status(SwarmTaskStatus.FAILED)
 
         self._tasks[task.task_id] = task
 
