@@ -26,7 +26,11 @@ from typing import Any
 from core.monitoring.logging_config import logger
 
 
-class Severity(Enum):
+class AuditSeverity(Enum):
+# Renamed from `Severity` (Issue #1102): this is a SECURITY-FINDING scale whose
+# UPPERCASE values are serialized (to_dict) and asserted in tests. Sharing the
+# name with the general severity enum while keeping a different value case is
+# exactly the divergence the sweep exists to remove, so it gets its own name.
     """Security severity levels"""
 
     CRITICAL = "CRITICAL"
@@ -52,7 +56,7 @@ class Vulnerability:
 
     id: str
     type: VulnerabilityType
-    severity: Severity
+    severity: AuditSeverity
     title: str
     description: str
     location: str  # File or package name
@@ -100,7 +104,7 @@ INSECURE_PATTERNS: list[dict[str, Any]] = [
         "id": "SEC001",
         "pattern": r'(?:api[_-]?key|secret|password|token)\s*=\s*["\'][^"\']{8,}["\']',
         "type": VulnerabilityType.SECRET_LEAK,
-        "severity": Severity.CRITICAL,
+        "severity": AuditSeverity.CRITICAL,
         "title": "Hardcoded Secret Detected",
         "description": "A potential API key, secret, or password is hardcoded in source code",
         "remediation": "Move secrets to environment variables or use a secrets manager (Infisical)",
@@ -110,7 +114,7 @@ INSECURE_PATTERNS: list[dict[str, Any]] = [
         "id": "SEC002",
         "pattern": r"print\s*\(\s*(?:os\.environ|os\.getenv|getenv|environ)",
         "type": VulnerabilityType.SECRET_LEAK,
-        "severity": Severity.HIGH,
+        "severity": AuditSeverity.HIGH,
         "title": "Potential Secret Logging",
         "description": "Environment variable being printed which may contain sensitive data",
         "remediation": "Remove debug printing or mask sensitive values",
@@ -121,7 +125,7 @@ INSECURE_PATTERNS: list[dict[str, Any]] = [
         "id": "SEC003",
         "pattern": r"eval\s*\(",
         "type": VulnerabilityType.CODE_PATTERN,
-        "severity": Severity.CRITICAL,
+        "severity": AuditSeverity.CRITICAL,
         "title": "Use of eval()",
         "description": "eval() can execute arbitrary code and is a major security risk",
         "remediation": "Replace with safer alternatives (ast.literal_eval, json.loads)",
@@ -131,7 +135,7 @@ INSECURE_PATTERNS: list[dict[str, Any]] = [
         "id": "SEC004",
         "pattern": r"exec\s*\(",
         "type": VulnerabilityType.CODE_PATTERN,
-        "severity": Severity.CRITICAL,
+        "severity": AuditSeverity.CRITICAL,
         "title": "Use of exec()",
         "description": "exec() can execute arbitrary code and is a major security risk",
         "remediation": "Refactor to avoid dynamic code execution",
@@ -141,7 +145,7 @@ INSECURE_PATTERNS: list[dict[str, Any]] = [
         "id": "SEC005",
         "pattern": r"subprocess\.(call|run|Popen)\s*\([^)]*shell\s*=\s*True",
         "type": VulnerabilityType.CODE_PATTERN,
-        "severity": Severity.HIGH,
+        "severity": AuditSeverity.HIGH,
         "title": "Shell Injection Risk",
         "description": "subprocess call with shell=True is vulnerable to shell injection",
         "remediation": "Use shell=False and pass arguments as list, or use shlex.quote()",
@@ -151,7 +155,7 @@ INSECURE_PATTERNS: list[dict[str, Any]] = [
         "id": "SEC006",
         "pattern": r"pickle\.(loads?|dump)",
         "type": VulnerabilityType.CODE_PATTERN,
-        "severity": Severity.HIGH,
+        "severity": AuditSeverity.HIGH,
         "title": "Insecure Deserialization",
         "description": "pickle can execute arbitrary code during deserialization",
         "remediation": "Use JSON or safer serialization formats",
@@ -162,7 +166,7 @@ INSECURE_PATTERNS: list[dict[str, Any]] = [
         "id": "SEC007",
         "pattern": r'CORS_ORIGINS\s*=\s*["\'][*]',
         "type": VulnerabilityType.CONFIGURATION,
-        "severity": Severity.HIGH,
+        "severity": AuditSeverity.HIGH,
         "title": "Overly Permissive CORS",
         "description": "CORS configured to allow all origins (*)",
         "remediation": "Specify exact allowed origins",
@@ -172,7 +176,7 @@ INSECURE_PATTERNS: list[dict[str, Any]] = [
         "id": "SEC008",
         "pattern": r"DEBUG\s*=\s*True",
         "type": VulnerabilityType.CONFIGURATION,
-        "severity": Severity.MEDIUM,
+        "severity": AuditSeverity.MEDIUM,
         "title": "Debug Mode Enabled",
         "description": "Debug mode may expose sensitive information",
         "remediation": "Disable debug mode in production",
@@ -182,7 +186,7 @@ INSECURE_PATTERNS: list[dict[str, Any]] = [
         "id": "SEC009",
         "pattern": r'(?:ALLOWED_HOSTS|HOSTS)\s*=\s*["\']?\*?',
         "type": VulnerabilityType.CONFIGURATION,
-        "severity": Severity.MEDIUM,
+        "severity": AuditSeverity.MEDIUM,
         "title": "Open Host Header",
         "description": "Host validation disabled or overly permissive",
         "remediation": "Specify allowed hosts explicitly",
@@ -397,7 +401,7 @@ class SecurityAuditor:
                     return Vulnerability(
                         id=vuln_id,
                         type=VulnerabilityType.DEPENDENCY,
-                        severity=Severity.HIGH,
+                        severity=AuditSeverity.HIGH,
                         title=f"Vulnerable Dependency: {dep.name}",
                         description=f"{description} (installed: {dep.version}, affected: {version_range})",
                         location=f"{dep.name}=={dep.version}",
@@ -518,7 +522,7 @@ class SecurityAuditor:
                         Vulnerability(
                             id="SEC010",
                             type=VulnerabilityType.CONFIGURATION,
-                            severity=Severity.MEDIUM,
+                            severity=AuditSeverity.MEDIUM,
                             title="Insecure CORS Default in .env.example",
                             description=".env.example shows wildcard CORS origin",
                             location=".env.example",
@@ -543,7 +547,7 @@ class SecurityAuditor:
                     Vulnerability(
                         id="SEC011",
                         type=VulnerabilityType.SECRET_LEAK,
-                        severity=Severity.HIGH,
+                        severity=AuditSeverity.HIGH,
                         title="Untracked .env File",
                         description=".env file exists but may not be in .gitignore",
                         location=".env",
@@ -560,10 +564,10 @@ class SecurityAuditor:
         Returns:
             Complete audit report as dictionary
         """
-        critical = [v for v in self.vulnerabilities if v.severity == Severity.CRITICAL]
-        high = [v for v in self.vulnerabilities if v.severity == Severity.HIGH]
-        medium = [v for v in self.vulnerabilities if v.severity == Severity.MEDIUM]
-        low = [v for v in self.vulnerabilities if v.severity == Severity.LOW]
+        critical = [v for v in self.vulnerabilities if v.severity == AuditSeverity.CRITICAL]
+        high = [v for v in self.vulnerabilities if v.severity == AuditSeverity.HIGH]
+        medium = [v for v in self.vulnerabilities if v.severity == AuditSeverity.MEDIUM]
+        low = [v for v in self.vulnerabilities if v.severity == AuditSeverity.LOW]
 
         # Score calculation (100 = perfect, deductions for issues)
         score = 100
