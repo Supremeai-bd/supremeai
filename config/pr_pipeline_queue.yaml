@@ -20,12 +20,6 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1108
-    repo: supremeai
-    level: 2
-    lane: bridge
-    status: open
-    reason: "Fixes #1102 duplication ratchet — cancel-স্টর্ম থেকে পুনর্কিউড, তার-ক্রমেই রিবেস+রিরান"
   - pr: 1143
     repo: supremeai
     level: 2
