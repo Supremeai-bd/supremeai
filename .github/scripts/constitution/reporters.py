@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .models import AuditReport, Severity
+from .models import AuditReport, RuleSeverity
 
 
 class ConsoleReporter:
@@ -18,9 +18,9 @@ class ConsoleReporter:
 
         for finding in report.findings:
             symbol = {
-                Severity.BLOCK: "❌",
-                Severity.WARN: "⚠️ ",
-                Severity.INFO: "ℹ️ ",
+                RuleSeverity.BLOCK: "❌",
+                RuleSeverity.WARN: "⚠️ ",
+                RuleSeverity.INFO: "ℹ️ ",
             }.get(finding.severity, "•")
 
             print(f"{symbol} {finding.rule_id}: {finding.message}")
@@ -57,7 +57,7 @@ class GithubStepSummaryReporter:
                     content += f"  - Remediation: {finding.remediation}\n"
             content += "\n"
 
-        warnings = [f for f in report.findings if f.severity == Severity.WARN]
+        warnings = [f for f in report.findings if f.severity == RuleSeverity.WARN]
         if warnings:
             content += "### ⚠️ Warnings\n\n"
             for finding in warnings:
@@ -144,7 +144,7 @@ class SARIFReporter:
         for finding in report.findings:
             result = {
                 "ruleId": finding.rule_id,
-                "level": {Severity.BLOCK: "error", Severity.WARN: "warning", Severity.INFO: "note"}[finding.severity],
+                "level": {RuleSeverity.BLOCK: "error", RuleSeverity.WARN: "warning", RuleSeverity.INFO: "note"}[finding.severity],
                 "message": {"text": finding.message},
                 "locations": [
                     {
