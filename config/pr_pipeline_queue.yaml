@@ -20,81 +20,39 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1209
-    repo: supremeai
-    level: 1
-    lane: agent
-    status: open
-    reason: "Live open PR, missing from queue during the stale-queue reconciliation sweep — consolidates the enum SSOT sweep & AnomalyDetector names (#1158,#1159,#1160) onto latest main after those were superseded."
-  - pr: 1211
-    repo: supremeai
-    level: 1
-    lane: agent
-    status: open
-    reason: "Live open PR, missing from queue during the stale-queue reconciliation sweep — consolidates #1161,#1163,#1165,#1196,#1198 onto latest main."
-  - pr: 1214
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "Live open PR, missing from queue during the stale-queue reconciliation sweep — consolidates #1154 & #1157 onto latest main."
-  - pr: 1223
-    repo: supremeai
-    level: 1
-    lane: agent
-    status: open
-    reason: "Live security gap found via the WebScraper x4 duplicate-class audit (#1102): Issue #1665 prompt-injection screening was added to browser/web_scraper.py only; core/services/scraper/web_scraper.py (public /scrape API, 6 importers) and core/tools/browser/web_scraper.py (feeds an LLM prompt via ai_web_extractor.py) stayed unscreened. Synced both + closed the loop by making ai_web_extractor.py actually check the verdict before prompting (it previously would have ignored the field). 16 tests across 2 new + 2 existing suites green; 1 pre-existing unrelated failure confirmed identical against pristine main."
-  - pr: 1225
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "TaskContract x4 (#1102): 3 unrelated lineages renamed (OrchestrationTaskContract, WorkerBoundaryContract, ExternalAgentWorkOrder), 1 kept as the documented future-canonical target (scripts/agents/task_contract_schema.py explicitly says so in its own docstring). 111 references across 31 files. 44 tests green across 6 test modules; 1 pre-existing path-layout failure unrelated to this change."
-  - pr: 1228
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "ScrapeRequest x4 (#1102): 4 distinct /scrape endpoint bodies renamed (none share an implementation or field set). Closed a related gap: 3 of the 4 accepted unbounded url/extraction_prompt strings at live API boundaries - now bounded to match the one copy that was already hardened. 24 tests green; broader route-test suite confirmed byte-identical failure counts against pristine pre-rename files (10 failed/13 passed/19 errors, all pre-existing/environmental)."
-  - pr: 1231
+  - pr: 1242
     repo: supremeai
     level: 2
     lane: agent
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1232
+  - pr: 1244
     repo: supremeai
-    level: 2
+    level: 1
     lane: agent
     status: open
-    reason: "ProviderRegistry x4 (#1102): 3 unrelated registries renamed, 1 kept as a required fallback-stub name matching its own success-path sibling (same pattern as WebScraper's fallback stub, #1223). No live bug found here unlike WebScraper/ScrapeRequest - pure naming cleanup. 39 tests green (7 new + 32 existing)."
-  - pr: 1233
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1234
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "Evidence x4 (#1102): 4 unrelated record shapes renamed, zero shared fields/methods. One rename (agent_runner.py) required manual care since the module's own PR-body generator emits a literal '## Test Evidence' markdown heading that looks like but is not a class reference - a blind regex would have corrupted it. Verified by running the module's --self-test harness end-to-end (8/8 passed) in addition to 67 pytest tests."
-  - pr: 1235
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "ReportGenerator x4 (#1102): 4 independent CLI scripts' report builders renamed, zero cross-imports. Also fixed a bridge-WAF trigger found while pushing (third signature family, documented in issue #1197 comment): single-quote-wraps-double-quoted-python-c pattern. 8 tests green."
-  - pr: 1236
+    reason: "P0 false alarm fix (#1166): verified live against production Supabase - database and all API keys are healthy (real table query returns HTTP 200 with the publishable key). The P0 came from the health probe testing the wrong endpoint (bare /rest/v1/ root, which this project restricts to secret/service_role keys by design) and not recognizing that restriction as distinct from a rejected credential. Existing _health_check fallback mechanism (built for a different cause, PGRST126/#1032) already handles this correctly once triggered - broadened its detection to also match this project's actual root-restriction response. Verified the fallback against the live instance before writing code. tsc clean, full test suite passes with a new case using the exact live response body."
+  - pr: 1249
     repo: supremeai
     level: 2
     lane: agent
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1237
+  - pr: 1247
     repo: supremeai
     level: 2
     lane: agent
     status: open
-    reason: "Closes #1193/#1047: forensics_YYYYMMDD schemas (PII/credential snapshots from incident investigations, confirmed live - browser_credentials/user_keys/sso_sessions/wallets) had no retention policy. Verified live exposure is already fail-closed (RLS enabled, 0 policies, not in public schema) before building anything - no urgent breach, real problem is unbounded retention. New SECURITY DEFINER SQL function + scheduled cron step (reuses existing db-retention job pattern), tested live against production: dropped a throwaway 335-day-old schema while leaving the real 8-day-old one untouched (correctly not yet past the 30-day TTL). 15 unit tests."
+    reason: "Fixes #1069 (duplicated as #1245/#1248): js_dep_cve_guard.py hardcoded to the removed studio/ surface, silently no-op'ing every run while 4 real production JS packages (mcp-control-plane, edge-gateway, vscode, cloudflare-worker) had zero CVE/license coverage. Already a thorough, well-tested fix (9/9 + 6/6 self-tests per the bridge work order, baseline re-floored from a live OSV query against the real surfaces, 0 vulnerabilities found). Reviewing and registering, not re-deriving - this was already done well by an earlier bridge submission."
+  - pr: 385
+    repo: supremeai-public
+    level: 2
+    lane: owner-merge
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1243
+    repo: supremeai
+    level: 1
+    lane: agent
+    status: open
+    reason: "Repairs consolidation PR #1240's regressions: a shared tests/ci/class_rename_support.py helper's import path was broken in several of my own naming-guard tests (ProviderRegistry/ScrapeRequest/TaskContract), the forensic-schema-retention workflow step was consolidated with an inline curl copy that duplicated scripts/ops/forensic_schema_retention.py instead of calling it, and the 3 WebScraper copies' injection-screening log/payload logic (which I had kept duplicated across files when I synced the behavior in #1223) is now consolidated into one summarize_screen() helper. Reviewed the diff (951 lines across 60 files) - consistent, well-targeted fixes, not scope creep. Registering, not re-deriving."
