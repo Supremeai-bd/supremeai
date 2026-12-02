@@ -164,7 +164,7 @@ class EphemeralToolSynthesizer:
 
                 # Compile and execute within restricted scope
                 compiled_code = compile(script_code, filename=str(temp_script_path), mode="exec")
-                exec(compiled_code, restricted_globals, local_scope)  # nosec B102
+                exec(compiled_code, restricted_globals, local_scope)  # nosec B102  # nosemgrep: supremeai-no-raw-eval -- restricted-namespace sandbox (Issue #704 fail-closed codegen gate; same finding as nosec B102)
 
                 func = local_scope.get(entrypoint_func)
                 if not callable(func):
