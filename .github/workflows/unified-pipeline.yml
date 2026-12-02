@@ -763,14 +763,26 @@ jobs:
     if: failure() && github.event_name == 'pull_request'
     needs: [guardian-preflight, fatal-gate, fast-gate, runtime-readiness, syntax-and-governance-gate, edge-gateway-gate]
     runs-on: ubuntu-24.04
-    timeout-minutes: 2
+    timeout-minutes: 3
     permissions:
       actions: write
+      contents: read
+      pull-requests: read
     steps:
       - name: Cancel remaining jobs in this workflow run
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}" || true
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Wake next waiting eligible PR after Tier 1 failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -c 'import yaml' || python3 -m pip install 'PyYAML==6.0.3'
+          python3 scripts/ci/sync_pr_queue_labels.py --live-queue --no-labels --wake-waiting --repo "${GITHUB_REPOSITORY#*/}" || true
 
   verify-pr:
     name: "PR Verification"
@@ -1943,6 +1955,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      actions: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -2000,6 +2013,7 @@ jobs:
           ' "$next")
           if [ -z "$ordered" ]; then
             echo "Auto-update: কোনো BEHIND open PR নেই — আপডেটের দরকার নেই।"
+            python3 scripts/ci/sync_pr_queue_labels.py --live-queue --no-labels --wake-waiting --repo "${REPO#*/}" || true
             exit 0
           fi
           for pr_num in $ordered; do
@@ -2026,6 +2040,7 @@ jobs:
             sleep 2
           done
           echo "Auto-update সারসংক্ষেপ: updated=$updated failed=$failed processed=$processed"
+          python3 scripts/ci/sync_pr_queue_labels.py --live-queue --no-labels --wake-waiting --repo "${REPO#*/}" || true
 
   sync-collective-ai-knowledge:
     name: "🧠 Collective AI Knowledge Exchange (PR & Cross-AI Sync)"
