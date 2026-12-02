@@ -1845,6 +1845,12 @@ jobs:
           python-version: '3.11'
       - name: Check sync_deployment_config drift
         run: python scripts/ci/sync_deployment_config.py --check
+      # বাংলা মন্তব্য (#1045): render.yaml (IaC) ↔ লাইভ Render কনফিগ ড্রিফট গেট —
+      # healthCheckPath/plan/region/branch/autoDeploy মাঠ-বাই-মাঠ তুলনা; RENDER_API_KEY
+      # না থাকলে সৎ-স্কিপ (note সহ), ড্রিফট হলে fail-closed। আগে এই জব শুধু URL SSOT
+      # যাচাই করত — IaC আর লাইভ সার্ভিস ভিন্ন হলেও নীরবে পাস করত (ইস্যু #1045)।
+      - name: Check render.yaml ↔ live Render config drift
+        run: python scripts/ci/check_render_config_drift.py
 
   sync-public-endpoints:
     name: Sync public endpoints to supremeai-public (Auto-PR)
