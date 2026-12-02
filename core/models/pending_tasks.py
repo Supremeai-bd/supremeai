@@ -22,18 +22,10 @@ from core.degraded_mode import sqlite_fallback_allowed
 DEFAULT_APPROVAL_TTL_SECONDS = 24 * 60 * 60  # 24h approval validity window
 
 
-class TaskType(enum.StrEnum):
-    CODE_PUSH = "CODE_PUSH"
-    NEW_SITE_VISIT = "NEW_SITE_VISIT"
-    SKILL_GENERATION = "SKILL_GENERATION"
-    VPN_SWITCH = "VPN_SWITCH"
-    AUTO_EVOLUTION_PATCH = "AUTO_EVOLUTION_PATCH"
-    # M17 P-D (seven→one): HITLEngine suspend-র canonical mirror —
-    # দ্বৈত-লেখা পর্বে উভয় store-ই সত্য; cutover-এর পরে pending_tasks-ই একমাত্র।
-    HITL_SUSPENSION = "HITL_SUSPENSION"
-
-
-class TaskStatus(enum.StrEnum):
+# Renamed from `TaskType` (Issue #1102): CODE_PUSH / VPN_SWITCH are queued
+# worker jobs, not LLM intents. One declaration, in canonical_status.
+from core.contracts.canonical_status import QueuedTaskType  # noqa: F401
+class ApprovalTaskStatus(enum.StrEnum):
     PENDING = "PENDING"
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
@@ -42,7 +34,7 @@ class TaskStatus(enum.StrEnum):
 
 
 # AUD-4.6: legal transitions out of PENDING (single canonical state machine).
-_ALLOWED_FINAL_STATES = {TaskStatus.APPROVED, TaskStatus.REJECTED, TaskStatus.CANCELLED}
+_ALLOWED_FINAL_STATES = {ApprovalTaskStatus.APPROVED, ApprovalTaskStatus.REJECTED, ApprovalTaskStatus.CANCELLED}
 
 
 class ApprovalStateError(Exception):
@@ -63,9 +55,9 @@ class PayloadTamperedError(ApprovalStateError):
 
 class PendingTask(BaseModel):
     task_id: str
-    task_type: TaskType
+    task_type: QueuedTaskType
     payload: dict
-    status: TaskStatus
+    status: ApprovalTaskStatus
     created_at: str
     resolved_by: str | None = None
     resolved_at: str | None = None
@@ -167,7 +159,7 @@ def _get_conn():
 
 
 def create_pending_task(
-    task_type: TaskType,
+    task_type: QueuedTaskType,
     payload: dict,
     created_by: str = "system",
     tenant_id: str | None = None,
@@ -182,7 +174,7 @@ def create_pending_task(
         task_id=str(uuid.uuid4()),
         task_type=task_type,
         payload=payload,
-        status=TaskStatus.PENDING,
+        status=ApprovalTaskStatus.PENDING,
         created_at=now.isoformat(),
         created_by=created_by,
         tenant_id=tenant_id,
@@ -239,12 +231,12 @@ def list_pending(tenant_id: str | None = None) -> list[PendingTask]:
             SELECT * FROM pending_tasks
             WHERE status = ? AND tenant_id = ? AND (expires_at IS NULL OR expires_at > ?)
             """,
-            (TaskStatus.PENDING, tenant_id, now_iso),
+            (ApprovalTaskStatus.PENDING, tenant_id, now_iso),
         )
     else:
         cursor.execute(
             "SELECT * FROM pending_tasks WHERE status = ? AND (expires_at IS NULL OR expires_at > ?)",
-            (TaskStatus.PENDING, now_iso),
+            (ApprovalTaskStatus.PENDING, now_iso),
         )
     rows = cursor.fetchall()
     conn.close()
@@ -272,7 +264,7 @@ def get_task_by_idempotency(idempotency_key: str) -> PendingTask | None:
 
 def update_task_status(
     task_id: str,
-    status: TaskStatus,
+    status: ApprovalTaskStatus,
     resolved_by: str,
     reason: str | None = None,
     expected_payload_hash: str | None = None,
@@ -335,7 +327,7 @@ def update_task_status(
             resolved_at,
             reason,
             task_id,
-            TaskStatus.PENDING,
+            ApprovalTaskStatus.PENDING,
             tenant_id,
             tenant_id,
         ),
@@ -363,7 +355,7 @@ def mark_execution_started(task_id: str) -> PendingTask | None:
     now = datetime.now(UTC).isoformat()
     cursor.execute(
         "UPDATE pending_tasks SET execution_status = 'running', execution_started_at = ? WHERE task_id = ? AND status = ? AND execution_status = 'pending'",
-        (now, task_id, TaskStatus.APPROVED),
+        (now, task_id, ApprovalTaskStatus.APPROVED),
     )
     if cursor.rowcount == 0:
         conn.close()
@@ -385,12 +377,12 @@ def mark_execution_result(
     cursor.execute(
         "UPDATE pending_tasks SET status = ?, execution_status = ?, execution_finished_at = ?, execution_error = ? WHERE task_id = ? AND status = ? AND execution_status = 'running'",
         (
-            TaskStatus.EXECUTED if success else TaskStatus.APPROVED,
+            ApprovalTaskStatus.EXECUTED if success else ApprovalTaskStatus.APPROVED,
             "succeeded" if success else "failed",
             now,
             error,
             task_id,
-            TaskStatus.APPROVED,
+            ApprovalTaskStatus.APPROVED,
         ),
     )
     if cursor.rowcount == 0:
@@ -414,11 +406,11 @@ def mark_executed(task_id: str, executed_by: str) -> PendingTask | None:
         WHERE task_id = ? AND status = ?
         """,
         (
-            TaskStatus.EXECUTED,
+            ApprovalTaskStatus.EXECUTED,
             executed_by,
             datetime.now(UTC).isoformat(),
             task_id,
-            TaskStatus.APPROVED,
+            ApprovalTaskStatus.APPROVED,
         ),
     )
     if cursor.rowcount == 0:
@@ -438,16 +430,16 @@ def cancel_task(
 ) -> PendingTask | None:
     """Authoritative cancellation scoped to the owning tenant."""
     return update_task_status(
-        task_id, TaskStatus.CANCELLED, cancelled_by, reason, tenant_id=tenant_id
+        task_id, ApprovalTaskStatus.CANCELLED, cancelled_by, reason, tenant_id=tenant_id
     )
 
 
 def row_to_task(row: sqlite3.Row) -> PendingTask:
     return PendingTask(
         task_id=row["task_id"],
-        task_type=TaskType(row["task_type"]),
+        task_type=QueuedTaskType(row["task_type"]),
         payload=json.loads(row["payload"]),
-        status=TaskStatus(row["status"]),
+        status=ApprovalTaskStatus(row["status"]),
         created_at=row["created_at"],
         resolved_by=row["resolved_by"],
         resolved_at=row["resolved_at"],
