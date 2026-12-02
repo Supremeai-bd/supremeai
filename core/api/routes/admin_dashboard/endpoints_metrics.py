@@ -113,7 +113,7 @@ async def get_providers():
     সব provider-এ একই কাল্পনিক latency_history [115,118,120,122,119,121,120],
     rate_limit 90/100, আর api_key_valid: True। অপারেটর ড্যাশবোর্ড ভুল তথ্য দেখাচ্ছিল।
 
-    এখন ProviderRegistry (services/dynamic_ai) থেকে আসল পরিসংখ্যান রিপোর্ট করে:
+    এখন DynamicAiProviderRegistry (services/dynamic_ai) থেকে আসল পরিসংখ্যান রিপোর্ট করে:
     - আসল success/failure কাউন্টার, গড় latency, বর্তমান status
     - কোনো probe ডেটা না থাকলে সৎ "unknown" — ভুয়া "healthy" নয়
     - API key না থাকলে "not_configured"
@@ -193,3 +193,4 @@ async def get_providers():
             }
         )
     return providers
+
