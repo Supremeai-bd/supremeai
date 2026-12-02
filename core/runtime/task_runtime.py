@@ -215,4 +215,3 @@ def get_task_runtime(ai_system: SupremeAIIntegrator | None = None) -> TaskRuntim
         _task_runtime_instance.ai_system = ai_system
         _task_runtime_instance.executor.ai_system = ai_system
     return _task_runtime_instance
-

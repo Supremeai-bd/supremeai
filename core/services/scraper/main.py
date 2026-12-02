@@ -114,4 +114,3 @@ async def recipe(request: RecipeRequest):
 
 
 app.include_router(router)
-

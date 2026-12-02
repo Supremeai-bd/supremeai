@@ -58,4 +58,3 @@ class BudgetGuard:
             raise BudgetExceededError(
                 f"Tool call limit exceeded: {budget.tool_calls_count} > {budget.max_tool_calls}"
             )
-
