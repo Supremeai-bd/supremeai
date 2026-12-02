@@ -38,12 +38,6 @@ queue:
     lane: agent
     status: open
     reason: "Consolidates my own #1255 (learning store Supabase persistence, fixes #1182) plus #1259/#1260 (closure receipts for #1029 sync endpoints and #1189 bridge lifecycle correction) onto latest main. Verified the learning_gate.ts diff carries my fix intact (removes the local-file fs.readFileSync/writeFileSync implementation, replaces with the Supabase REST version)."
-  - pr: 1273
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
   - pr: 1275
     repo: supremeai
     level: 1
@@ -68,3 +62,9 @@ queue:
     lane: agent
     status: open
     reason: "Fixes #1066 (Dependabot critical CVE floors): core/pyproject.toml bumps pillow ^12.3.0 -> ^13.0.0 (5 critical heap-overflow/Ghostscript-RCE CVEs fixed in 13.0.0) and sentence-transformers ^3.3.0 -> ^5.6.0 (CVE-2026-68770/GHSA-jhr6-gm9c-rqjv: trust_remote_code=False bypass allowing arbitrary code execution on local model load; GHSA patched floor is 5.6.0). Both version bumps checked compatible with existing python/torch floors in the same file (python ^3.11, torch ^2.5.0). Single-file, minimal, well-commented diff."
+  - pr: 1273
+    repo: supremeai
+    level: 1
+    lane: agent
+    status: open
+    reason: "Fixes #1090 (DEDUP_DETECT MERGE): folds detect_cross_repo_duplicates.py (482 lines) into detect_new_duplicates.py (673 lines) behind a new --scope {repo,cross-repo,both} flag; old entrypoint becomes a thin deprecation shim that re-exports the engines public surface object-identically (verified by test asserting getattr(shim,name) is getattr(engine,name) for every legacy name) and delegates main() to the cross-repo lane, so ops-maintenance.yml/deep-audit invocations and existing test imports keep working unchanged. repo-scope default behavior preserved exactly (max_new None-sentinel resolves to the old default 0). New tests/test_duplicate_detector_engine_merge.py covers the shim contract, scope-flag defaults, an injected cross-repo clone classified/baseline-diffed/allowlist-checked end-to-end, and same-repo pairs correctly excluded from cross-repo scope. Final deletion of the old file is explicitly left to landing-lane admin discretion rather than done unilaterally."
