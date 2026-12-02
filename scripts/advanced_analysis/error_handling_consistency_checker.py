@@ -909,7 +909,7 @@ class ConsistencyChecker:
 # রিপোর্ট জেনারেটর
 # ──────────────────────────────────────────────
 
-class ReportGenerator:
+class ErrorHandlingReportGenerator:
     """
     বিশ্লেষণের ফলাফল থেকে মার্কডাউন বা JSON রিপোর্ট তৈরি করে।
     """
@@ -1218,7 +1218,7 @@ def main():
         sys.exit(2)
 
     # রিপোর্ট তৈরি
-    reporter = ReportGenerator(checker, severity_only=args.severity_only)
+    reporter = ErrorHandlingReportGenerator(checker, severity_only=args.severity_only)
 
     if args.output_json:
         print(reporter.generate_json())
@@ -1237,4 +1237,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
