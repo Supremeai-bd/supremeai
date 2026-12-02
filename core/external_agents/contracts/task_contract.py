@@ -78,4 +78,3 @@ class ExternalAgentWorkOrder(BaseModel):
     def with_constraints(self, **extra: Any) -> ExternalAgentWorkOrder:
         merged = {**self.constraints, **extra}
         return self.model_copy(update={"constraints": merged})
-

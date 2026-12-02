@@ -25,4 +25,3 @@ async def test_planner_creates_multi_step_plan():
     assert plan.steps[0].status == StepStatus.PENDING
     assert len(task.plan_steps) == 3
     assert "rate_limited_cache" in task.success_criteria[0]
-

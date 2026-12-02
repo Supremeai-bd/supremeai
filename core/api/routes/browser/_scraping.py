@@ -135,4 +135,3 @@ async def extract(url: str, extraction_prompt: str):
 
     extractor = AIWebExtractor()
     return await extractor.extract_data(url, extraction_prompt)
-

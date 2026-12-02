@@ -123,4 +123,3 @@ def test_existing_providers_untouched():
         "openrouter",
     ):
         assert reg.get_provider(existing) is not None, f"existing lane {existing} regressed"
-
