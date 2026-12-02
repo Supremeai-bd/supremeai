@@ -42,16 +42,8 @@ except ImportError:
     HTTP_AVAILABLE = False
 
 
-class Severity(Enum):
-    """Issue severity levels"""
-
-    CRITICAL = "critical"  # System down, immediate action required
-    HIGH = "high"  # Major feature broken
-    MEDIUM = "medium"  # Degraded performance
-    LOW = "low"  # Minor issue, can defer
-    INFO = "info"  # Informational only
-
-
+# critical/high/medium/low/info are all canonical members.
+from core.contracts.canonical import Severity  # noqa: F401
 class IssueCategory(Enum):
     """Categories of detectable issues"""
 
@@ -246,7 +238,9 @@ ERROR_PATTERNS: list[dict[str, Any]] = [
 ]
 
 
-class CircuitBreaker:
+class HealerCircuitBreaker:
+# Renamed from `CircuitBreaker` (Issue #1102): the auto-healer's own gate.
+# Canonical breaker: core/resilience/circuit_breaker.py.
     """
     Circuit breaker pattern implementation.
 
@@ -275,7 +269,7 @@ class CircuitBreaker:
         self.last_failure_time: float | None = None
         self.half_open_calls = 0
 
-        logger.debug(f"CircuitBreaker '{name}' initialized (threshold={failure_threshold})")
+        logger.debug(f"HealerCircuitBreaker '{name}' initialized (threshold={failure_threshold})")
 
     def can_execute(self) -> bool:
         """Check if request should be allowed through"""
@@ -290,7 +284,7 @@ class CircuitBreaker:
             ):
                 self.state = CircuitBreakerState.HALF_OPEN
                 self.half_open_calls = 0
-                logger.info(f"CircuitBreaker '{self.name}' -> HALF_OPEN")
+                logger.info(f"HealerCircuitBreaker '{self.name}' -> HALF_OPEN")
                 return True
             return False
 
@@ -310,7 +304,7 @@ class CircuitBreaker:
                 self.state = CircuitBreakerState.CLOSED
                 self.failure_count = 0
                 self.success_count = 0
-                logger.info(f"CircuitBreaker '{self.name}' -> CLOSED (recovered)")
+                logger.info(f"HealerCircuitBreaker '{self.name}' -> CLOSED (recovered)")
 
         self.failure_count = max(0, self.failure_count - 1)
 
@@ -322,13 +316,13 @@ class CircuitBreaker:
 
         if self.state == CircuitBreakerState.HALF_OPEN:
             self.state = CircuitBreakerState.OPEN
-            logger.warning(f"CircuitBreaker '{self.name}' -> OPEN (half-open test failed)")
+            logger.warning(f"HealerCircuitBreaker '{self.name}' -> OPEN (half-open test failed)")
         elif self.failure_count >= self.failure_threshold:
             old_state = self.state
             self.state = CircuitBreakerState.OPEN
             if old_state != CircuitBreakerState.OPEN:
                 logger.warning(
-                    f"CircuitBreaker '{self.name}' -> OPEN ({self.failure_count} failures)"
+                    f"HealerCircuitBreaker '{self.name}' -> OPEN ({self.failure_count} failures)"
                 )
 
     @property
@@ -342,7 +336,7 @@ class CircuitBreaker:
 
 
 # Domain-scoped alias for canonical disambiguation (#751)
-AutoHealerCircuitBreaker = CircuitBreaker
+AutoHealerCircuitBreaker = HealerCircuitBreaker
 
 
 class RetryPolicy:
@@ -400,7 +394,7 @@ class AutoHealer:
     _instance: Optional["AutoHealer"] = None
 
     def __init__(self):
-        self.circuit_breakers: dict[str, CircuitBreaker] = {}
+        self.circuit_breakers: dict[str, HealerCircuitBreaker] = {}
         self.retry_policies: dict[str, RetryPolicy] = {}
         self.issue_history: list[Issue] = []
         self.fix_history: list[FixResult] = []
@@ -441,10 +435,10 @@ class AutoHealer:
             cls._instance = cls()
         return cls._instance
 
-    def get_circuit_breaker(self, name: str, **kwargs) -> CircuitBreaker:
+    def get_circuit_breaker(self, name: str, **kwargs) -> HealerCircuitBreaker:
         """Get or create circuit breaker"""
         if name not in self.circuit_breakers:
-            self.circuit_breakers[name] = CircuitBreaker(name, **kwargs)
+            self.circuit_breakers[name] = HealerCircuitBreaker(name, **kwargs)
         return self.circuit_breakers[name]
 
     def get_retry_policy(self, name: str, **kwargs) -> RetryPolicy:
