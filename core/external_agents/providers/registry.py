@@ -29,7 +29,7 @@ __all__ = [
     "ChannelPolicy",
     "ExecutionMode",
     "ProviderCapabilities",
-    "ProviderRegistry",
+    "ExternalAgentProviderRegistry",
     "build_default_registry",
 ]
 
@@ -111,7 +111,7 @@ _BUILTIN_MATRIX: dict[AgentProvider, dict] = {
 }
 
 
-class ProviderRegistry:
+class ExternalAgentProviderRegistry:
     """Register / query provider capabilities. Unknown providers fail closed."""
 
     def __init__(self, capabilities: list[ProviderCapabilities] | None = None) -> None:
@@ -153,8 +153,9 @@ class ProviderRegistry:
         return self.get(provider).preferred_mode()
 
 
-def build_default_registry() -> ProviderRegistry:
+def build_default_registry() -> ExternalAgentProviderRegistry:
     """The issue-mandated baseline capability matrix."""
-    return ProviderRegistry(
+    return ExternalAgentProviderRegistry(
         [ProviderCapabilities(provider=p, **spec) for p, spec in _BUILTIN_MATRIX.items()]
     )
+
