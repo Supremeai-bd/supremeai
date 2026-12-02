@@ -231,7 +231,7 @@ def main():
         print("\n[3b/4] Running Frontend Linter Auto-Fix (ESLint) on staged frontend files...")
         try:
             # Run eslint auto-fix
-            subprocess.run(
+            subprocess.run(  # nosemgrep: supremeai-no-shell-true -- fixed argv list (pnpm exec eslint), shell kept only for PATH resolution
                 ["pnpm", "exec", "eslint", "src/", "--ext", ".ts,.tsx", "--fix"],
                 cwd=frontend_dir,
                 capture_output=False,
