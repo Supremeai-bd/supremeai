@@ -94,4 +94,3 @@ class BrowserChannel:
         finally:
             # No orphaned sessions — guaranteed release.
             await self.session_manager.release(session_id)
-

@@ -102,4 +102,3 @@ class ChatGPTProvider:
             assumptions=[str(a) for a in data.get("assumptions", [])],
             provider=self.name,
         )
-

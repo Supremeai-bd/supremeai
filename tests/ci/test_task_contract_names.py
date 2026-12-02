@@ -25,10 +25,9 @@ them onto the canonical envelope can proceed without a name collision getting
 in the way.
 """
 
-import ast
-from pathlib import Path
+
 import pytest
-from tests.ci.class_rename_support import REPO_ROOT as ROOT, SKIP_DIRS as SKIP_PARTS
+from class_rename_support import ROOT, classes_in, modules_declaring
 
 RENAMED = {
     "core/task_contract.py": "OrchestrationTaskContract",
@@ -40,24 +39,9 @@ RENAMED = {
 CANONICAL_FUTURE_ENVELOPE = "scripts/agents/task_contract_schema.py"
 
 
-def _classes(rel: str) -> set[str]:
-    tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
-    return {n.name for n in ast.walk(tree) if isinstance(n, ast.ClassDef)}
-
-
 @pytest.mark.tier1
 def test_task_contract_is_declared_in_exactly_one_place_now():
-    found = []
-    for path in ROOT.rglob("*.py"):
-        if any(p in SKIP_PARTS for p in path.parts):
-            continue
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
-        except (SyntaxError, OSError):
-            continue
-        for node in ast.walk(tree):
-            if isinstance(node, ast.ClassDef) and node.name == "TaskContract":
-                found.append(str(path.relative_to(ROOT)))
+    found = modules_declaring("TaskContract")
     assert found == [CANONICAL_FUTURE_ENVELOPE], (
         f"expected only {CANONICAL_FUTURE_ENVELOPE} to declare TaskContract, found {found}"
     )
@@ -66,7 +50,7 @@ def test_task_contract_is_declared_in_exactly_one_place_now():
 @pytest.mark.tier1
 @pytest.mark.parametrize("rel,name", sorted(RENAMED.items()))
 def test_each_lineage_has_its_own_name(rel, name):
-    classes = _classes(rel)
+    classes = classes_in(rel)
     assert name in classes, f"{name} missing from {rel}"
     assert "TaskContract" not in classes, f"{rel} still declares a bare TaskContract"
 
@@ -80,7 +64,7 @@ def test_the_three_renamed_names_are_distinct():
 def test_the_canonical_future_envelope_still_declares_the_name():
     """Confirms the keep-as-is decision: this file must still be the one true
     home of the bare name `TaskContract`."""
-    assert "TaskContract" in _classes(CANONICAL_FUTURE_ENVELOPE)
+    assert "TaskContract" in classes_in(CANONICAL_FUTURE_ENVELOPE)
 
 
 @pytest.mark.tier1

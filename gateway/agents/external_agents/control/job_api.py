@@ -157,4 +157,3 @@ class ExternalAgentJobAPI:
             if not bg.done():
                 bg.cancel()
         self._tasks.clear()
-
