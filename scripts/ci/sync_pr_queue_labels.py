@@ -88,6 +88,43 @@ def find_duplicate_rank_slots(pr_labels: dict[tuple[str, int], list[str]]) -> di
     return {rank: keys for rank, keys in by_rank.items() if len(keys) > 1}
 
 
+def apply_manual_rank_overrides(
+    entries: list[dict[str, Any]],
+    pr_labels: dict[tuple[str, int], list[str]],
+) -> list[dict[str, Any]]:
+    """ম্যানুয়ালি দেওয়া queue:rank-K লেবেল অনুযায়ী PR-কে K স্লটে বসিয়ে পরেরগুলোকে +1 শিফট করে।"""
+    pinned: list[tuple[int, int, dict[str, Any]]] = []
+    unpinned: list[dict[str, Any]] = []
+    for idx, entry in enumerate(entries):
+        key = (entry["repo"], entry["pr"])
+        ranks = []
+        for lbl in pr_labels.get(key, []):
+            if lbl.startswith(RANK_PREFIX):
+                suffix = lbl[len(RANK_PREFIX):]
+                if suffix.isdigit():
+                    ranks.append(int(suffix))
+        if ranks:
+            pinned.append((min(ranks), idx, entry))
+        else:
+            unpinned.append(entry)
+
+    if not pinned:
+        return entries
+
+    pinned.sort(key=lambda item: (item[0], item[1]))
+    result: list[dict[str, Any] | None] = [None] * len(entries)
+    for target_rank, _, entry in pinned:
+        pos = max(0, min(target_rank - 1, len(entries) - 1))
+        while pos < len(result) and result[pos] is not None:
+            pos += 1
+        if pos >= len(result):
+            pos = next(i for i, v in enumerate(result) if v is None)
+        result[pos] = entry
+
+    unpinned_iter = iter(unpinned)
+    return [slot if slot is not None else next(unpinned_iter) for slot in result]
+
+
 def _gh(args: list[str]) -> str:
     env = dict(os.environ)
     # বাংলা: read-only GitHub transport failure একবার retry; auth/policy/schema error নয়।
@@ -322,6 +359,7 @@ def main() -> int:
     if args.labels_repo:
         pr_labels = {key: labels for key, labels in pr_labels.items() if key[0] == args.labels_repo}
         repos = [args.labels_repo]
+    entries = apply_manual_rank_overrides(entries, pr_labels)
     plan = build_label_plan(entries, pr_labels)
     dupes = find_duplicate_rank_slots(pr_labels)
     for rank, keys in sorted(dupes.items()):
