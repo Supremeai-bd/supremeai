@@ -229,6 +229,25 @@ def test_cli_next_pr_stdout_is_machine_readable_after_stale_drop(monkeypatch, ca
     assert capsys.readouterr().out == "supremeai#10\n"
 
 
+def test_cli_next_pr_top2_emits_top_open_entries_without_bypassing_blocked(monkeypatch, capsys):
+    entries = [
+        {"repo": "supremeai", "pr": 10, "status": "open"},
+        {"repo": "supremeai", "pr": 12, "status": "open"},
+        {"repo": "supremeai", "pr": 15, "status": "open"},
+    ]
+    m = _mock_cli(monkeypatch, entries, {"supremeai": {10, 12, 15}, "supremeai-public": set()}, "--next-pr", "--top", "2")
+    assert m.main() == 0
+    assert capsys.readouterr().out == "supremeai#10\nsupremeai#12\n"
+
+    blocked = [
+        {"repo": "supremeai", "pr": 10, "status": "blocked"},
+        {"repo": "supremeai", "pr": 12, "status": "open"},
+    ]
+    m2 = _mock_cli(monkeypatch, blocked, {"supremeai": {10, 12}, "supremeai-public": set()}, "--next-pr", "--top", "2")
+    assert m2.main() == 0
+    assert capsys.readouterr().out == ""
+
+
 def test_cli_unknown_snapshot_fails_closed(monkeypatch):
     m = _mock_cli(monkeypatch, [{"repo": "supremeai", "pr": 7}],
                   {"supremeai": {7}, "supremeai-public": None}, "--check-pr", "7", "--no-labels")

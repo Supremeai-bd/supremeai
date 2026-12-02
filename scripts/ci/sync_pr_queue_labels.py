@@ -220,6 +220,7 @@ def main() -> int:
     parser.add_argument("--labels-repo", choices=KNOWN_REPOS)
     parser.add_argument("--no-labels", action="store_true")
     parser.add_argument("--next-pr", action="store_true")
+    parser.add_argument("--top", type=int, default=1)
     args = parser.parse_args()
     dry = args.dry_run
     reconcile = not args.no_reconcile
@@ -251,8 +252,10 @@ def main() -> int:
                     print(f"::warning::queue-ফাইল-পুনর্লেখন ব্যর্থ — labels তবুও লাইভ-অনুযায়ী: {exc}")
     head = queue_head(entries)
     if args.next_pr:
-        if head and head.get("status", "open") == "open":
-            print(f"{head['repo']}#{head['pr']}")
+        for entry in entries[:max(1, args.top)]:
+            if entry.get("status", "open") != "open":
+                break
+            print(f"{entry['repo']}#{entry['pr']}")
         return 0
     verdict = 0
     if args.check_pr is not None:

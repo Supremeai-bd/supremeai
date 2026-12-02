@@ -10,29 +10,11 @@ const SENSITIVE_COLUMN_RE =
   /(password|passkey|secret|token|api_?key|private_?key|encrypted|credential|totp|recovery_code|jwt|cookie|session_key|auth_code|key_hash)/i;
 
 const RESERVED_FILTER_KEYS = new Set([
-  "select",
-  "limit",
-  "offset",
-  "order",
-  "columns",
-  "on_conflict",
-  "and",
-  "or",
-  "not.and",
-  "not.or",
+  "select", "limit", "offset", "order", "columns", "on_conflict", "and", "or", "not.and", "not.or",
 ]);
 
 const ALLOWED_FILTER_OPS = new Set([
-  "eq",
-  "neq",
-  "gt",
-  "gte",
-  "lt",
-  "lte",
-  "like",
-  "ilike",
-  "is",
-  "in",
+  "eq", "neq", "gt", "gte", "lt", "lte", "like", "ilike", "is", "in",
 ]);
 
 /**
@@ -40,29 +22,11 @@ const ALLOWED_FILTER_OPS = new Set([
  * জেনেরিক read_table দিয়ে সাধারণ এজেন্ট/কলার এগুলো পড়তে পারবে না।
  */
 export const SENSITIVE_SUPABASE_TABLES: ReadonlySet<string> = new Set([
-  "users",
-  "api_keys",
-  "api_key_events",
-  "api_key_usage",
-  "user_keys",
-  "user_contributed_api_keys",
-  "user_passkeys",
-  "refresh_tokens",
-  "sso_configs",
-  "sso_sessions",
-  "browser_credentials",
-  "target_platform_credentials",
-  "secret_rotations",
-  "supremeai_connections",
-  "mcp_clients",
-  "mcp_tenants",
-  "customers",
-  "credit_wallets",
-  "credit_ledger",
-  "user_wallets",
-  "transaction_ledger",
-  "trading_portfolio",
-  "hitl_approvals",
+  "users", "api_keys", "api_key_events", "api_key_usage", "user_keys", "user_contributed_api_keys",
+  "user_passkeys", "refresh_tokens", "sso_configs", "sso_sessions", "browser_credentials",
+  "target_platform_credentials", "secret_rotations", "supremeai_connections", "mcp_clients",
+  "mcp_tenants", "customers", "credit_wallets", "credit_ledger", "user_wallets",
+  "transaction_ledger", "trading_portfolio", "hitl_approvals",
 ]);
 
 /**
@@ -70,12 +34,8 @@ export const SENSITIVE_SUPABASE_TABLES: ReadonlySet<string> = new Set([
  * নলেজ/স্টেজিং টেবিলেই লেখা যাবে — ক্রেডেনশিয়াল, পলিসি বা ইউজার টেবিলে লেখা সম্পূর্ণ নিষিদ্ধ।
  */
 export const WRITABLE_KNOWLEDGE_TABLES: ReadonlySet<string> = new Set([
-  "best_practices",
-  "ai_decision_candidates",
-  "prompt_candidates",
-  "knowledge_base",
-  "learned_facts",
-  "ecosystem_learning_opportunities",
+  "best_practices", "ai_decision_candidates", "prompt_candidates",
+  "knowledge_base", "learned_facts", "ecosystem_learning_opportunities",
 ]);
 
 /**

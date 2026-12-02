@@ -359,7 +359,7 @@ async function probeServiceHealth(svc: ProviderAccount): Promise<HealthProbe> {
           isWorkerUrl = false;
         }
       }
-      if (isWorkerUrl) {
+      if (isWorkerUrl && svc.url) {
         try {
           let workerRes = await httpRequest(svc.url, {
             timeoutMs: 5000,

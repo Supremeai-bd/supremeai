@@ -36,24 +36,9 @@ function captureTools(registerFn: (server: any) => Promise<void>): Promise<Map<s
   return registerFn(fakeServer).then(() => handlers);
 }
 
-const agentCtx: RequestContext = {
-  role: "agent",
-  authenticated: true,
-  tenantBound: false,
-};
-
-const tenantAgentCtx: RequestContext = {
-  role: "agent",
-  authenticated: true,
-  tenantBound: true,
-  tenantId: "t-bd-01",
-};
-
-const viewerCtx: RequestContext = {
-  role: "viewer",
-  authenticated: true,
-  tenantBound: false,
-};
+const agentCtx: RequestContext = { role: "agent", authenticated: true, tenantBound: false };
+const tenantAgentCtx: RequestContext = { role: "agent", authenticated: true, tenantBound: true, tenantId: "t-bd-01" };
+const viewerCtx: RequestContext = { role: "viewer", authenticated: true, tenantBound: false };
 
 // ১. কন্টেক্সট অনুপস্থিত ও viewer রোলের জন্য fail-closed RBAC যাচাই
 assert.match(assertSupabaseToolAccess("supabase.read_table", "agent") ?? "", /Forbidden/);
@@ -140,28 +125,18 @@ await withMockSupabaseFetch(
   },
   async () => {
     // কন্টেক্সট ছাড়া কল ব্লক + ০ নেটওয়ার্ক রিকোয়েস্ট
-    const noCtxRes = await handlers.get("supabase.read_table")!({
-      accountId: "supabase-primary",
-      table: "audit_logs",
-    });
+    const noCtxRes = await handlers.get("supabase.read_table")!({ accountId: "supabase-primary", table: "audit_logs" });
     assert.equal(noCtxRes.isError, true);
     assert.equal(fetchCount, 0, "Denied call must not issue upstream HTTP request");
 
     // এজেন্ট রোলে সংবেদনশীল users টেবিল ব্লক + ০ নেটওয়ার্ক রিকোয়েস্ট
     await RequestContextStore.run(agentCtx, async () => {
-      const blockedTableRes = await handlers.get("db.inspect")!({
-        action: "read_table",
-        accountId: "supabase-primary",
-        table: "users",
-      });
+      const blockedTableRes = await handlers.get("db.inspect")!({ action: "read_table", accountId: "supabase-primary", table: "users" });
       assert.equal(blockedTableRes.isError, true);
       assert.equal(fetchCount, 0);
 
       // এজেন্ট রোলে auth_users ব্লক + ০ নেটওয়ার্ক রিকোয়েস্ট
-      const blockedAuthRes = await handlers.get("db.inspect")!({
-        action: "auth_users",
-        accountId: "supabase-primary",
-      });
+      const blockedAuthRes = await handlers.get("db.inspect")!({ action: "auth_users", accountId: "supabase-primary" });
       assert.equal(blockedAuthRes.isError, true);
       assert.equal(fetchCount, 0);
     });
@@ -193,19 +168,8 @@ RequestContextStore.run(agentCtx, () => {
   assert.match(toolAccessError("supabase_update") ?? "", /admin|denied|Forbidden/i);
 });
 
-const tenantAdminCtx: RequestContext = {
-  role: "admin",
-  authenticated: true,
-  tenantBound: true,
-  tenantId: "t-admin-42",
-};
-
-const globalAdminCtx: RequestContext = {
-  role: "admin",
-  authenticated: true,
-  tenantBound: false,
-  isGlobalAdmin: true,
-};
+const tenantAdminCtx: RequestContext = { role: "admin", authenticated: true, tenantBound: true, tenantId: "t-admin-42" };
+const globalAdminCtx: RequestContext = { role: "admin", authenticated: true, tenantBound: false, isGlobalAdmin: true };
 
 const knowledgeHandlers = await captureTools(registerKnowledgeTools);
 let writeFetchCount = 0;
@@ -224,11 +188,7 @@ await withMockSupabaseFetch(
   },
   async () => {
     // কন্টেক্সট অনুপস্থিত ও এজেন্ট রোলে রাইট ব্লক — ০ আপস্ট্রিম রিকোয়েস্ট
-    const noCtxInsert = await knowledgeHandlers.get("supabase.insert")!({
-      accountId: "supabase-primary",
-      table: "best_practices",
-      data: { title: "x" },
-    });
+    const noCtxInsert = await knowledgeHandlers.get("supabase.insert")!({ accountId: "supabase-primary", table: "best_practices", data: { title: "x" } });
     assert.equal(noCtxInsert.isError, true);
     assert.equal(writeFetchCount, 0);
 
@@ -236,18 +196,9 @@ await withMockSupabaseFetch(
     assert.equal(writeFetchCount, 0);
 
     await RequestContextStore.run(agentCtx, async () => {
-      const agentInsert = await knowledgeHandlers.get("supabase.insert")!({
-        accountId: "supabase-primary",
-        table: "best_practices",
-        data: { title: "x" },
-      });
+      const agentInsert = await knowledgeHandlers.get("supabase.insert")!({ accountId: "supabase-primary", table: "best_practices", data: { title: "x" } });
       assert.equal(agentInsert.isError, true);
-      const agentUpdate = await knowledgeHandlers.get("supabase.update")!({
-        accountId: "supabase-primary",
-        table: "best_practices",
-        data: { title: "y" },
-        filter: "id=eq.1",
-      });
+      const agentUpdate = await knowledgeHandlers.get("supabase.update")!({ accountId: "supabase-primary", table: "best_practices", data: { title: "y" }, filter: "id=eq.1" });
       assert.equal(agentUpdate.isError, true);
       assert.equal(writeFetchCount, 0, "Agent-role writes must be blocked before upstream call");
     });
@@ -286,14 +237,7 @@ await withMockSupabaseFetch(
 console.log("✅ test_supabase_security (#1082): all generic write RBAC, allowlist & tenant-isolation checks passed!");
 
 // ── ৭. #1031: PostgREST PGRST126 (Root endpoint metadata disabled) হলে কোর টেবিল প্রোব ফলব্যাক যাচাই ──
-const presentTables = new Set([
-  "_health_check",
-  "audit_logs",
-  "agent_sessions",
-  "task_records",
-  "system_incidents",
-  "memories",
-]);
+const presentTables = new Set(["_health_check", "audit_logs", "agent_sessions", "task_records", "system_incidents", "memories"]);
 
 await withMockSupabaseFetch(
   async (input) => {
@@ -369,15 +313,9 @@ try {
 
   // এজেন্ট রোলে `render.get_env_vars` এবং `render.get_env_var_keys` ব্লক থাকতে হবে
   await RequestContextStore.run(agentCtx, async () => {
-    const envRes = await renderHandlers.get("render.get_env_vars")!({
-      accountId: "render-primary",
-      serviceId: "srv-1",
-    });
+    const envRes = await renderHandlers.get("render.get_env_vars")!({ accountId: "render-primary", serviceId: "srv-1" });
     assert.equal(envRes.isError, true);
-    const keysRes = await renderHandlers.get("render.get_env_var_keys")!({
-      accountId: "render-primary",
-      serviceId: "srv-1",
-    });
+    const keysRes = await renderHandlers.get("render.get_env_var_keys")!({ accountId: "render-primary", serviceId: "srv-1" });
     assert.equal(keysRes.isError, true);
   });
 
