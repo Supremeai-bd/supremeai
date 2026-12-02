@@ -12,7 +12,8 @@ import {
   sanitizePostgrestFilter,
   validatePostgrestSelect,
 } from "./src/adapters/supabase/security.js";
-import { readTable } from "./src/adapters/supabase/index.js";
+import { readTable, getDatabaseSchema } from "./src/adapters/supabase/index.js";
+import { probeSchemaParity } from "./src/diagnostics/dependency_graph.js";
 import { insertRow, updateRows } from "./src/adapters/supabase/actions.js";
 import { registerSupabaseTools } from "./src/tools/supabase.tools.js";
 import { registerKnowledgeTools } from "./src/tools/knowledge.tools.js";
@@ -276,3 +277,57 @@ try {
 }
 
 console.log("✅ test_supabase_security (#1082): all generic write RBAC, allowlist & tenant-isolation checks passed!");
+
+// ── ৭. #1031: PostgREST PGRST126 (Root endpoint metadata disabled) হলে কোর টেবিল প্রোব ফলব্যাক যাচাই ──
+try {
+  process.env.SUPABASE_URL = "https://xtvkltzmberxekoamala.supabase.invalid";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "k-1";
+  const presentTables = new Set([
+    "_health_check",
+    "audit_logs",
+    "agent_sessions",
+    "task_records",
+    "system_incidents",
+    "memories",
+  ]);
+  globalThis.fetch = async (input, init) => {
+    const urlStr = String(input);
+    if (urlStr.endsWith("/rest/v1/")) {
+      return new Response(
+        JSON.stringify({ code: "PGRST126", details: null, hint: null, message: "Root endpoint metadata is disabled" }),
+        { status: 404, headers: { "content-type": "application/json" } },
+      );
+    }
+    const m = urlStr.match(/\/rest\/v1\/([a-z0-9_]+)\?/);
+    const tbl = m ? m[1] : "";
+    if (urlStr.includes("limit=0")) {
+      return new Response("[]", {
+        status: presentTables.has(tbl) ? 200 : 404,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    return new Response(JSON.stringify([{ id: "1", event: "ok" }]), {
+      status: presentTables.has(tbl) ? 200 : 404,
+      headers: { "content-type": "application/json" },
+    });
+  };
+
+  const parityCheck = await probeSchemaParity("api", getDatabaseSchema);
+  assert.equal(parityCheck.status, "pass", "PGRST126 must fall back to core table probes and PASS when core domains exist");
+  assert.equal(parityCheck.details?.probeSource, "postgrest_table_probe");
+  assert.equal(parityCheck.details?.rootMetadataDisabled, true);
+
+  // কোনো কোর ডোমেইন আসলেই অনুপস্থিত থাকলে সৎভাবে fail করতে হবে
+  presentTables.delete("audit_logs");
+  const missingCoreParity = await probeSchemaParity("api", getDatabaseSchema);
+  assert.equal(missingCoreParity.status, "fail");
+  assert.deepEqual(missingCoreParity.details?.missingCoreTables, ["audit_logs"]);
+} finally {
+  globalThis.fetch = originalFetch;
+  if (prevUrl === undefined) delete process.env.SUPABASE_URL;
+  else process.env.SUPABASE_URL = prevUrl;
+  if (prevKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  else process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey;
+}
+
+console.log("✅ test_supabase_security (#1031): PGRST126 schema-parity fallback verified!");

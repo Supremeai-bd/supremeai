@@ -342,8 +342,13 @@ export async function probeSchemaParity(
   } catch (err) { console.error(err instanceof Error ? err.name : "error"); }
 
   try {
-    const schema = (await fetchSchema("supabase-primary")) as { tables?: string[] };
+    const schema = (await fetchSchema("supabase-primary")) as {
+      tables?: string[];
+      source?: string;
+      rootMetadataDisabled?: boolean;
+    };
     const tables = schema && Array.isArray(schema.tables) ? schema.tables : [];
+    const probeSource = schema?.source ?? "openapi_root";
 
     if (tables.length === 0) {
       // Supabase reachable, but public schema has 0 exposed tables or credential cannot list schemas.
@@ -396,6 +401,8 @@ export async function probeSchemaParity(
         missingCoreTables: missing,
         tablesSample: tables.slice(0, 10),
         projectRef,
+        probeSource,
+        rootMetadataDisabled: Boolean(schema?.rootMetadataDisabled),
       },
     };
   } catch (err) {
