@@ -297,3 +297,81 @@ def test_ci_failed_rank1_does_not_block_healthy_rank2_and_flight_deck_reports_ov
     assert deck[0]["ci_failed"] is True and deck[0]["overlapping_files"] == ["core/security/input_sanitizer.py"]
     assert deck[1]["ci_failed"] is False
 
+
+def test_rank_compaction_after_rank1_merge_never_inverts_tail_to_head() -> None:
+    m = _load_module()
+    # Rank 1 মার্জের পর অবশিষ্ট [rank-2, rank-3, rank-4] ক্রম ঠিক রেখে [1209, 1211, 1214] হবে (1214 কখনোই 1-এ লাফাবে না)
+    surviving = [
+        {"repo": "supremeai", "pr": 1209},
+        {"repo": "supremeai", "pr": 1211},
+        {"repo": "supremeai", "pr": 1214},
+    ]
+    labels = {
+        ("supremeai", 1209): ["queue:rank-2"],
+        ("supremeai", 1211): ["queue:rank-3"],
+        ("supremeai", 1214): ["queue:rank-4"],
+    }
+    assert [e["pr"] for e in m.apply_manual_rank_overrides(surviving, labels)] == [1209, 1211, 1214]
+
+    # ম্যানুয়ালি শেষের PR-কে rank-1 করলে সেটি সামনে আসবে ও বাকিরা +1 শিফট করবে
+    manual = [{"repo": "supremeai", "pr": 1}, {"repo": "supremeai", "pr": 2}, {"repo": "supremeai", "pr": 3}]
+    manual_labels = {
+        ("supremeai", 1): ["queue:rank-1"],
+        ("supremeai", 2): ["queue:rank-2"],
+        ("supremeai", 3): ["queue:rank-1"],
+    }
+    assert [e["pr"] for e in m.apply_manual_rank_overrides(manual, manual_labels)] == [3, 1, 2]
+
+    # নতুন খোলা লেবেলহীন PR সবসময় বিদ্যমান র‍্যাঙ্কড PR-এর পরেই থাকবে
+    with_new = [{"repo": "supremeai", "pr": 1209}, {"repo": "supremeai", "pr": 1211}, {"repo": "supremeai", "pr": 1299}]
+    with_new_labels = {("supremeai", 1209): ["queue:rank-2"], ("supremeai", 1211): ["queue:rank-3"], ("supremeai", 1299): []}
+    assert [e["pr"] for e in m.apply_manual_rank_overrides(with_new, with_new_labels)] == [1209, 1211, 1299]
+
+    # শুরুতে লেবেলহীন কিউতে একটিকে নির্দিষ্ট স্লটে পিন করলে সেটিই সেই স্লট পাবে
+    partial = [{"repo": "supremeai", "pr": 10}, {"repo": "supremeai", "pr": 20}, {"repo": "supremeai", "pr": 30}]
+    partial_labels = {("supremeai", 10): [], ("supremeai", 20): [], ("supremeai", 30): ["queue:rank-2"]}
+    assert [e["pr"] for e in m.apply_manual_rank_overrides(partial, partial_labels)] == [10, 30, 20]
+
+
+def test_pr_live_meta_retries_transient_unknown_mergeable(monkeypatch) -> None:
+    import json
+    import subprocess
+    m = _load_module()
+    monkeypatch.setattr(m, "_UNKNOWN_MERGEABLE_SLEEP", 0.0)
+    payloads = iter([
+        json.dumps({"files": [{"path": "a.py"}], "mergeable": "UNKNOWN", "statusCheckRollup": []}),
+        json.dumps({"files": [{"path": "a.py"}], "mergeable": "MERGEABLE", "statusCheckRollup": []}),
+    ])
+    monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: next(payloads))
+    files, mergeable, ci_failed = m._pr_live_meta("supremeai", 42)
+    assert files == {"a.py"} and mergeable == "MERGEABLE" and ci_failed is False
+
+
+def test_wake_waiting_reruns_skipped_verification_for_newly_eligible_pr(monkeypatch) -> None:
+    import json
+    import subprocess
+    m = _load_module()
+    entries = [{"repo": "supremeai", "pr": 1209}, {"repo": "supremeai", "pr": 1220}]
+    meta = {
+        ("supremeai", 1209): ({"x.py"}, "CONFLICTING", False),
+        ("supremeai", 1220): ({"x.py"}, "MERGEABLE", False),
+    }
+    monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: meta[(repo, pr)])
+    monkeypatch.setattr(
+        subprocess, "check_output",
+        lambda *a, **kw: json.dumps({
+            "headRefOid": "abc1234",
+            "statusCheckRollup": [
+                {"name": "Tier 1: 4-Level Runner Hierarchy Preflight (<10s)", "status": "COMPLETED", "conclusion": "SUCCESS"},
+                {"name": "PR Verification", "status": "COMPLETED", "conclusion": "SKIPPED"},
+            ],
+        }),
+    )
+    monkeypatch.setattr(m, "_gh", lambda args: json.dumps({"workflow_runs": [{"id": 998877}]}))
+    reruns: list[list[str]] = []
+    monkeypatch.setattr(subprocess, "check_call", lambda cmd, **kw: reruns.append(cmd) or 0)
+    woken = m.wake_waiting_eligible_prs(entries, "supremeai", dry=False)
+    assert woken == [1220]
+    assert reruns == [["gh", "run", "rerun", "998877", "--repo", "Supremeai-bd/supremeai"]]
+
+
