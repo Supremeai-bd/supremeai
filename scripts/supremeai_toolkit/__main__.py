@@ -1,4 +1,8 @@
-"""`python -m supremeai_toolkit` entry — cli.main()-এ হাত দেয়।"""
+"""Entry point for the supremeai_toolkit package (run as python -m).
+
+Adds the scripts/ directory to sys.path so the package runs in module mode,
+then delegates to cli.main().
+"""
 
 # বাংলা মন্তব্য: scripts/ ডিরেক্টরিকে sys.path-এ যোগ করে প্যাকেজ-মোড রান নিশ্চিত করি।
 import sys
