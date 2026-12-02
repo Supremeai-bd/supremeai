@@ -33,7 +33,9 @@ class _ProviderState:
     opened_at: float = 0.0
 
 
-class CircuitBreaker:
+class GatewayCircuitBreaker:
+# Renamed from `CircuitBreaker` (Issue #1102): a Redis-backed breaker for the
+# gateway's provider pool. Canonical breaker: core/resilience/circuit_breaker.py.
     def __init__(
         self,
         failure_threshold: int = 5,
@@ -113,7 +115,7 @@ class CircuitBreaker:
 
 # Module-level singleton (configurable via env at import not needed; callers may
 # instantiate their own).
-default_breaker = CircuitBreaker()
+default_breaker = GatewayCircuitBreaker()
 
 
 def allow(provider: str) -> bool:
