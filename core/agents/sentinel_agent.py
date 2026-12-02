@@ -26,13 +26,8 @@ HEARTBEAT_TTL = 60  # 1 minute
 ALERT_CACHE_TTL = 3600
 
 
-class AlertSeverity(StrEnum):
-    CRITICAL = "critical"
-    HIGH = "high"
-    MEDIUM = "medium"
-    LOW = "low"
-
-
+# critical/high/medium/low are all canonical members.
+from core.contracts.canonical import AlertSeverity  # noqa: F401
 @dataclass(frozen=True)
 class HealthCheck:
     """Health check result."""
