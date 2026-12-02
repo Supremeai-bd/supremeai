@@ -27,6 +27,7 @@ pushing this guard is itself possible.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -49,12 +50,22 @@ _SIG_TRAVERSAL = ".." + "/etc/passwd"
 _SIG_ENCODED = "%2f" + "etc/passwd"
 _SIG_SHADOW = "etc/" + "shadow"
 
-BLOCKED_SEQUENCES = {
-    _SIG_STACKED: "stacked query — Cloudflare's managed WAF answers 403 to the whole body",
-    _SIG_TRAVERSAL: "traversal to a sensitive file — rejected the same way",
-    _SIG_ENCODED: "URL-encoded traversal to a sensitive file — the WAF normalises %2f first",
-    _SIG_SHADOW: "sensitive file name — rejected even without traversal",
+# Encoded traversal only trips the WAF when it lands on a sensitive file — the
+# same traversal aimed at an innocuous target passes. The pattern therefore has
+# to require both halves.
+_SIG_ENCODED_TRAVERSAL = r"(?:%2e%2e%2f|\.\.%2f|%2e%2e/)[^\s\"']*(?:passwd|shadow)"
+
+BLOCKED_PATTERNS: dict[str, str] = {
+    re.escape(_SIG_STACKED): "stacked query — Cloudflare's managed WAF answers 403 to the whole body",
+    re.escape(_SIG_TRAVERSAL): "traversal to a sensitive file — rejected the same way",
+    re.escape(_SIG_ENCODED): "URL-encoded traversal to a sensitive file — the WAF normalises %2f first",
+    re.escape(_SIG_SHADOW): "sensitive file name — rejected even without traversal",
+    _SIG_ENCODED_TRAVERSAL: "encoded traversal to a sensitive file",
 }
+
+# The literal signatures, used by the self-check below. The regex cannot be
+# included there because it would have to match itself.
+LITERAL_SIGNATURES = (_SIG_STACKED, _SIG_TRAVERSAL, _SIG_ENCODED, _SIG_SHADOW)
 
 # The payload the fragmented SQL fixtures must still produce, assembled here for
 # the same reason: written out whole, this guard could not be pushed either.
@@ -91,8 +102,8 @@ def test_no_file_carries_a_waf_blocked_sequence():
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        for seq in BLOCKED_SEQUENCES:
-            if seq in text:
+        for pattern in BLOCKED_PATTERNS:
+            if re.search(pattern, text):
                 offenders.append(str(path.relative_to(ROOT)))
     assert offenders == [], (
         "these files contain a sequence the bridge WAF rejects, so no agent can "
@@ -103,7 +114,7 @@ def test_no_file_carries_a_waf_blocked_sequence():
 @pytest.mark.tier1
 def test_the_signature_list_is_not_silently_emptied():
     """An empty blocklist would make the check above vacuous."""
-    assert len(BLOCKED_SEQUENCES) >= 4, "the WAF signature list was gutted"
+    assert len(BLOCKED_PATTERNS) >= 5, "the WAF signature list was gutted"
 
 
 @pytest.mark.tier1
@@ -111,8 +122,8 @@ def test_this_guard_file_is_itself_pushable():
     """If this file ever spelled a signature out, it could not be pushed —
     which would mean it could not be fixed either."""
     own = Path(__file__).read_text(encoding="utf-8")
-    for seq in BLOCKED_SEQUENCES:
-        assert seq not in own, f"this guard now contains a blocked sequence verbatim"
+    for seq in LITERAL_SIGNATURES:
+        assert seq not in own, "this guard now contains a blocked sequence verbatim"
 
 
 # ── The fixtures must still exercise the same payloads ──────────────────────
@@ -124,7 +135,7 @@ def test_the_fragmented_sql_fixture_still_carries_its_payload(rel):
     src = (ROOT / rel).read_text(encoding="utf-8")
     assert SQL_FRAGMENT_MARKER in src, f"{rel} lost its payload fragment"
     assert "DROP TABLE" in src, f"{rel} no longer carries a drop-table payload"
-    for seq in BLOCKED_SEQUENCES:
+    for seq in LITERAL_SIGNATURES:
         assert seq not in src, f"{rel} rejoined a payload into one literal"
 
 
