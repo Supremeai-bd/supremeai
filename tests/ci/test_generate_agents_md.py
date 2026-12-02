@@ -1,9 +1,4 @@
-"""Tests for scripts/ci/generate_agents_md.py (SSOT -> AGENTS.md renderer).
-
-AGENTS.md is a generated governance document: the drift gate fails when it is
-hand-edited. These tests pin the generator contract so the renderer itself
-cannot silently change how the constitution is rendered.
-"""
+"""Tests for scripts/ci/generate_agents_md.py (SSOT -> AGENTS.md renderer + compact pointers)."""
 
 from __future__ import annotations
 
@@ -48,26 +43,30 @@ def test_render_covers_hard_rules_and_freedoms():
     text = gen.render(MINIMAL_RULES)
     assert "be safe" in text and "stay atomic" in text
     assert "refactor freely" in text
-    # the registry pointer survives so humans know where to edit
     assert ".github/constitution/rules.yml" in text
 
 
 def test_committee_rules_render_and_current_ssot_passes_check():
-    """The committed SSOT must render byte-identical to the committed AGENTS.md."""
+    """# বাংলা মন্তব্য: রুট AGENTS.md ক্যানোনিকাল LF বাইটে অভিন্ন এবং core/vscode পয়েন্টার ১ KB-এর নিচে থাকবে"""
     rules = yaml.safe_load(gen.RULES_PATH.read_text(encoding="utf-8"))
     rendered = gen.render(rules)
-    committed = gen.AGENTS_PATH.read_text(encoding="utf-8")
-    assert rendered == committed, (
-        "AGENTS.md is drifted from .github/constitution/rules.yml — "
-        "run: python3 scripts/ci/generate_agents_md.py"
+    committed_bytes = gen.AGENTS_PATH.read_bytes()
+    assert committed_bytes == rendered.encode("utf-8"), (
+        "AGENTS.md is drifted or has CRLF noise — run: python3 scripts/ci/generate_agents_md.py"
     )
+    for ptr in gen.POINTER_PATHS:
+        expected_ptr = gen.render_pointer(ptr.parent.name).encode("utf-8")
+        assert ptr.read_bytes() == expected_ptr
+        assert len(expected_ptr) < 1024
 
 
 def test_check_mode_exit_code(monkeypatch, tmp_path):
     rules = yaml.safe_load(gen.RULES_PATH.read_text(encoding="utf-8"))
     clean = tmp_path / "AGENTS.md"
-    clean.write_text(gen.render(rules), encoding="utf-8")
+    with open(clean, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(gen.render(rules))
     monkeypatch.setattr(sys, "argv", ["generate_agents_md.py", "--check", "--out", str(clean)])
-    assert gen.main() == 0  # clean render passes
-    clean.write_text(gen.render(rules) + "\n<!-- drift -->", encoding="utf-8")
-    assert gen.main() == 1  # drift detected
+    assert gen.main() == 0
+    with open(clean, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(gen.render(rules) + "\n<!-- drift -->")
+    assert gen.main() == 1
