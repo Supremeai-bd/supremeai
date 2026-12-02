@@ -258,8 +258,36 @@ def queue_head(entries: list[dict]) -> dict | None:
 
 
 FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED"}
+HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:blocked"}
+AUTO_CONFLICT_NOTE_PREFIX = "auto-hold:"
+AUTO_CONFLICT_FIX_NOTE = "auto-hold: merge conflict with base branch — resolve conflict to resume auto-merge"
 _UNKNOWN_MERGEABLE_RETRIES = 3
 _UNKNOWN_MERGEABLE_SLEEP = 2.0
+
+# বাংলা মন্তব্য: tiny_brain_pr_guard.py-এর সুরক্ষিত পাথ SSOT থেকে সরাসরি লোড করা হচ্ছে (ডুপ্লিকেশন শূন্য)।
+def _load_protected_surface() -> tuple[tuple[str, ...], set[str]]:
+    import importlib.util
+    from pathlib import Path
+
+    guard_path = Path(__file__).with_name("tiny_brain_pr_guard.py")
+    spec = importlib.util.spec_from_file_location("_tiny_brain_pr_guard_ssot", guard_path)
+    if spec is None or spec.loader is None:
+        return (), set()
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return tuple(getattr(mod, "PROTECTED_PREFIXES", ())), set(getattr(mod, "PROTECTED_PATHS", ()))
+
+
+_DRAIN_PROTECTED_PREFIXES, _DRAIN_PROTECTED_PATHS = _load_protected_surface()
+
+
+def _touches_protected_surface(files: set[str]) -> bool:
+    for path in files:
+        norm = path.removeprefix("./")
+        if norm in _DRAIN_PROTECTED_PATHS or norm.startswith(_DRAIN_PROTECTED_PREFIXES):
+            return True
+    return False
 
 
 def _pr_live_meta(repo: str, pr_num: int) -> tuple[set[str] | None, str, bool]:
@@ -304,28 +332,183 @@ def _pr_files_and_mergeable(repo: str, pr_num: int) -> tuple[set[str] | None, st
     return files, mergeable
 
 
-def _disjoint_parallel_allowed(entries: list[dict[str, Any]], repo: str, pr_num: int) -> tuple[bool, str]:
-    """Allow Rank 2+ PRs to proceed if MERGEABLE, healthy, and not blocked by a healthy overlapping PR."""
-    if entries and entries[0].get("status", "open") != "open":
+def _cached_live_meta(
+    repo: str,
+    pr_num: int,
+    meta_cache: dict[tuple[str, int], tuple[set[str] | None, str, bool]] | None = None,
+) -> tuple[set[str] | None, str, bool]:
+    key = (repo, int(pr_num))
+    if meta_cache is not None and key in meta_cache:
+        return meta_cache[key]
+    res = _pr_live_meta(repo, int(pr_num))
+    if meta_cache is not None:
+        meta_cache[key] = res
+    return res
+
+
+def quarantine_conflicting_entries(
+    entries: list[dict[str, Any]],
+    meta_cache: dict[tuple[str, int], tuple[set[str] | None, str, bool]] | None = None,
+) -> dict[str, list[str]]:
+    """বাংলা মন্তব্য: কনফ্লিক্ট থাকা যেকোনো PR-কে স্বয়ংক্রিয়ভাবে status='needs-fix' (queue:needs-fix hold)
+    করে হোল্ডে পাঠায়, এবং কনফ্লিক্ট সমাধান হয়ে MERGEABLE হলে স্বয়ংক্রিয় হোল্ড খুলে status='open' করে।
+    ম্যানুয়াল fix_note (যেটি auto-hold: দিয়ে শুরু নয়) কখনোই মোছা হয় না।
+    """
+    quarantined: list[str] = []
+    released: list[str] = []
+    for entry in entries:
+        st = entry.get("status", "open")
+        if st == "blocked":
+            continue
+        repo = str(entry["repo"])
+        pr_num = int(entry["pr"])
+        _, mergeable, _ = _cached_live_meta(repo, pr_num, meta_cache)
+        if mergeable == "CONFLICTING":
+            if st == "open":
+                entry["status"] = "needs-fix"
+                entry["fix_note"] = AUTO_CONFLICT_FIX_NOTE
+                quarantined.append(f"{repo}#{pr_num}")
+        elif mergeable == "MERGEABLE" and st == "needs-fix":
+            note = str(entry.get("fix_note") or "")
+            if note.startswith(AUTO_CONFLICT_NOTE_PREFIX):
+                entry["status"] = "open"
+                entry.pop("fix_note", None)
+                released.append(f"{repo}#{pr_num}")
+    return {"quarantined": quarantined, "released": released}
+
+
+def _disjoint_parallel_allowed(
+    entries: list[dict[str, Any]],
+    repo: str,
+    pr_num: int,
+    pr_labels: dict[tuple[str, int], list[str]] | None = None,
+    meta_cache: dict[tuple[str, int], tuple[set[str] | None, str, bool]] | None = None,
+) -> tuple[bool, str]:
+    """Allow Rank 2+ PRs to proceed continuously even when Rank 1 is held/needs-fix/conflicting."""
+    # বাংলা মন্তব্য: কেবল status=='blocked' সম্পূর্ণ কিউ থামায়; needs-fix (হোল্ড) থাকা PR নিজে থামবে কিন্তু অন্য সুস্থ PR চলবে।
+    if pr_labels and (set(pr_labels.get((repo, pr_num), ())) & {"hold:needs-fix", "queue:blocked"}):
         return False, ""
-    target_files, mergeable, target_failed = _pr_live_meta(repo, pr_num)
+    target_files, mergeable, target_failed = _cached_live_meta(repo, pr_num, meta_cache)
     if target_files is None or mergeable != "MERGEABLE" or target_failed:
         return False, ""
-    for idx, entry in enumerate(entries):
+    for entry in entries:
         st = entry.get("status", "open")
-        if st == "blocked" or (idx == 0 and st != "open"):
+        if st == "blocked":
             return False, ""
         if entry["repo"] == repo and entry["pr"] == pr_num:
             return st == "open", (f"PR {repo}#{pr_num}: Disjoint/non-blocking parallel lane — অনুমোদিত" if st == "open" else "")
+        # বাংলা: needs-fix (হোল্ড) বা অন্য রিপোর এন্ট্রি কখনোই নিচের সুস্থ PR-কে ব্লক করবে না।
         if st != "open" or entry["repo"] != repo:
             continue
-        higher_files, higher_mergeable, higher_failed = _pr_live_meta(entry["repo"], entry["pr"])
+        if pr_labels and (set(pr_labels.get((entry["repo"], int(entry["pr"])), ())) & HOLD_LABELS):
+            continue
+        higher_files, higher_mergeable, higher_failed = _cached_live_meta(entry["repo"], int(entry["pr"]), meta_cache)
         # বাংলা: কনফ্লিক্ট বা CI-ফেইল থাকা উচ্চ-র‍্যাঙ্কের PR যেন পুরো কিউ ফ্রিজ না করে
         if higher_mergeable == "CONFLICTING" or higher_failed:
             continue
         if higher_files is None or (target_files & higher_files):
             return False, ""
     return False, ""
+
+
+def drain_follower_prs(
+    entries: list[dict[str, Any]],
+    repo: str,
+    pr_labels: dict[tuple[str, int], list[str]] | None = None,
+    *,
+    current_pr: int | None = None,
+    dry: bool = False,
+    meta_cache: dict[tuple[str, int], tuple[set[str] | None, str, bool]] | None = None,
+) -> dict[str, list[int]]:
+    """বাংলা মন্তব্য: অতিরিক্ত পাইপলাইন ছাড়াই চলমান PR পাইপলাইন ও main সিঙ্কের সময় Rank 1 বাদে
+    বাকি সুস্থ ও ভেরিফায়েড PR-গুলোকে (Rank 2+) স্বয়ংক্রিয়ভাবে মার্জ/আপডেট করার চেষ্টা করে।
+    ফলে মার্জযোগ্য PR সাথে সাথে কমে যায় এবং কনফ্লিক্টেড PR হোল্ডেই থাকে।
+    """
+    merged: list[int] = []
+    updated: list[int] = []
+    for idx, entry in enumerate(entries):
+        if idx == 0:
+            continue  # Rank 1 বাদ দিয়ে বাকি খোলা PR প্রসেস করা হচ্ছে
+        if entry["repo"] != repo or entry.get("status", "open") != "open":
+            continue
+        pr_num = int(entry["pr"])
+        if current_pr is not None and pr_num == current_pr:
+            continue
+        existing_lbls = set((pr_labels or {}).get((repo, pr_num), ()))
+        if existing_lbls & HOLD_LABELS:
+            continue
+        ok, _ = _disjoint_parallel_allowed(entries, repo, pr_num, pr_labels=pr_labels, meta_cache=meta_cache)
+        if not ok:
+            continue
+        try:
+            raw = subprocess.check_output(
+                [
+                    "gh", "pr", "view", str(pr_num),
+                    "--repo", f"Supremeai-bd/{repo}",
+                    "--json", "headRefOid,isDraft,mergeable,mergeStateStatus,files,statusCheckRollup",
+                ],
+                text=True,
+                stderr=subprocess.DEVNULL,
+                timeout=15,
+            )
+            info = json.loads(raw)
+        except Exception as exc:
+            print(f"::warning::Follower drain যাচাই ব্যর্থ ({repo}#{pr_num}: {exc})", file=sys.stderr)
+            continue
+        if info.get("isDraft") or info.get("mergeable") != "MERGEABLE":
+            continue
+        files = {f["path"] for f in (info.get("files") or []) if isinstance(f, dict) and "path" in f}
+        if _touches_protected_surface(files):
+            continue
+        sha = str(info.get("headRefOid") or "")
+        merge_state = str(info.get("mergeStateStatus") or "")
+        checks = [c for c in (info.get("statusCheckRollup") or []) if isinstance(c, dict)]
+        has_in_progress = any(str(c.get("status") or "") != "COMPLETED" for c in checks)
+        has_failure = any(
+            str(c.get("status") or "") == "COMPLETED"
+            and str(c.get("conclusion") or "").upper() in FAIL_CONCLUSIONS
+            for c in checks
+        )
+        if has_failure:
+            continue
+        verified_ok = any(
+            c.get("name") == "PR Verification"
+            and str(c.get("status") or "") == "COMPLETED"
+            and str(c.get("conclusion") or "").upper() == "SUCCESS"
+            for c in checks
+        )
+        if merge_state == "CLEAN" and sha and checks and not has_in_progress and verified_ok:
+            if dry:
+                merged.append(pr_num)
+                continue
+            rc = subprocess.call(
+                [
+                    "gh", "pr", "merge", str(pr_num),
+                    "--repo", f"Supremeai-bd/{repo}",
+                    "--squash", "--delete-branch",
+                    "--match-head-commit", sha,
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=25,
+            )
+            if rc == 0:
+                merged.append(pr_num)
+                print(f"::notice::Follower auto-drain: PR {repo}#{pr_num} স্বয়ংক্রিয়ভাবে squash-merge সম্পন্ন।")
+        elif merge_state == "BEHIND" and not has_in_progress and not updated:
+            if dry:
+                updated.append(pr_num)
+                continue
+            rc = subprocess.call(
+                ["gh", "pr", "update-branch", str(pr_num), "--repo", f"Supremeai-bd/{repo}"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=20,
+            )
+            if rc == 0:
+                updated.append(pr_num)
+                print(f"::notice::Follower auto-drain: PR {repo}#{pr_num} base ব্রাঞ্চের সাথে আপডেট করা হয়েছে।")
+    return {"merged": merged, "updated": updated}
 
 
 def wake_waiting_eligible_prs(entries: list[dict[str, Any]], repo: str, dry: bool = False) -> list[int]:
@@ -432,29 +615,51 @@ def main() -> int:
         return 1
     if reconcile:
         entries, report = reconcile_entries(entries, live)
-        if report["dropped"] or report["added"] or report["reordered"]:
-            print(f"reconcile: বাদ={report['dropped']} যোগ={report['added']} পুনর্ক্রম={report['reordered']}", file=sys.stderr)
-            if not dry and not args.live_queue:
-                try:
-                    with open(QUEUE_PATH, encoding="utf-8") as stream:
-                        original = stream.read()
-                    with open(QUEUE_PATH, "w", encoding="utf-8") as stream:
-                        stream.write(render_queue_text(original, entries))
-                except OSError as exc:
-                    print(f"::warning::queue-ফাইল-পুনর্লেখন ব্যর্থ — labels তবুও লাইভ-অনুযায়ী: {exc}")
+    else:
+        report = {"dropped": [], "added": [], "reordered": False}
+    meta_cache: dict[tuple[str, int], tuple[set[str] | None, str, bool]] = {}
+    q_report = quarantine_conflicting_entries(entries, meta_cache)
+    if q_report["quarantined"]:
+        print(
+            f"::notice::Auto-hold (queue:needs-fix): কনফ্লিক্ট থাকায় হোল্ডে পাঠানো হয়েছে — {', '.join(q_report['quarantined'])}",
+            file=sys.stderr,
+        )
+    if q_report["released"]:
+        print(
+            f"::notice::Auto-hold released: কনফ্লিক্ট সমাধান হওয়ায় হোল্ড মুক্ত — {', '.join(q_report['released'])}",
+            file=sys.stderr,
+        )
+    if reconcile and (
+        report["dropped"] or report["added"] or report["reordered"]
+        or q_report["quarantined"] or q_report["released"]
+    ):
+        print(
+            f"reconcile: বাদ={report['dropped']} যোগ={report['added']} পুনর্ক্রম={report['reordered']} হোল্ড={q_report['quarantined']}",
+            file=sys.stderr,
+        )
+        if not dry and not args.live_queue:
+            try:
+                with open(QUEUE_PATH, encoding="utf-8") as stream:
+                    original = stream.read()
+                with open(QUEUE_PATH, "w", encoding="utf-8") as stream:
+                    stream.write(render_queue_text(original, entries))
+            except OSError as exc:
+                print(f"::warning::queue-ফাইল-পুনর্লেখন ব্যর্থ — labels তবুও লাইভ-অনুযায়ী: {exc}")
     entries = apply_manual_rank_overrides(entries, pr_labels)
     if args.flight_deck:
         print(json.dumps(build_flight_deck(entries, set(args.files)), ensure_ascii=False, indent=2))
         return 0
     head = queue_head(entries)
     if args.next_pr:
-        for idx, entry in enumerate(entries):
+        for entry in entries:
             st = entry.get("status", "open")
+            if st == "blocked":
+                break
             if st != "open":
-                if idx == 0 or st == "blocked":
-                    break
                 continue
-            _, mergeable, ci_failed = _pr_live_meta(entry["repo"], entry["pr"])
+            if set(pr_labels.get((entry["repo"], int(entry["pr"])), ())) & HOLD_LABELS:
+                continue
+            _, mergeable, ci_failed = _cached_live_meta(entry["repo"], int(entry["pr"]), meta_cache)
             if mergeable == "CONFLICTING" or ci_failed:
                 continue
             print(f"{entry['repo']}#{entry['pr']}")
@@ -467,20 +672,30 @@ def main() -> int:
     verdict = 0
     if args.check_pr is not None:
         repo = args.repo.removeprefix("Supremeai-bd/")
-        allowed = bool(head and (head["repo"], head["pr"]) == (repo, args.check_pr)
-                       and head.get("status", "open") == "open")
+        target_held = bool(set(pr_labels.get((repo, args.check_pr), ())) & {"hold:needs-fix", "queue:blocked"})
+        allowed = bool(
+            not target_held
+            and head
+            and (head["repo"], head["pr"]) == (repo, args.check_pr)
+            and head.get("status", "open") == "open"
+        )
         message = ""
         if allowed:
             message = f"PR {repo}#{args.check_pr}: Rank 1 — অনুমোদিত"
-        else:
-            allowed, message = _disjoint_parallel_allowed(entries, repo, args.check_pr)
-            if not allowed:
-                message = (f"PR {repo}#{args.check_pr}: queue hold — Rank 1 = {head['repo']}#{head['pr']} ({head.get('status', 'open')})"
-                           if head else f"PR {repo}#{args.check_pr}: queue শূন্য")
+        elif not target_held:
+            allowed, message = _disjoint_parallel_allowed(
+                entries, repo, args.check_pr, pr_labels=pr_labels, meta_cache=meta_cache
+            )
+        if not allowed:
+            message = (
+                f"PR {repo}#{args.check_pr}: queue hold — Rank 1 = {head['repo']}#{head['pr']} ({head.get('status', 'open')})"
+                if head else f"PR {repo}#{args.check_pr}: queue শূন্য"
+            )
         print(("::notice::" if allowed else "::error::") + message)
         verdict = 0 if allowed else 1
     if args.no_labels:
         return verdict
+    full_pr_labels = dict(pr_labels)
     repos = sorted({entry["repo"] for entry in entries})
     if args.labels_repo:
         pr_labels = {key: labels for key, labels in pr_labels.items() if key[0] == args.labels_repo}
@@ -501,8 +716,20 @@ def main() -> int:
                 _ensure_label(repo, label, color, dry)
         for (repo, pr), full in plan["set"].items():
             _set_labels(repo, pr, full, dry)
-    if not args.labels_repo and args.check_pr is None:
-        wake_waiting_eligible_prs(entries, args.repo.removeprefix("Supremeai-bd/"), dry=dry)
+            full_pr_labels[(repo, pr)] = list(full)
+    if args.check_pr is None:
+        target_repo = args.labels_repo or args.repo.removeprefix("Supremeai-bd/")
+        env_pr = os.environ.get("PR_NUMBER", "").strip()
+        curr_pr = int(env_pr) if env_pr.isdigit() else None
+        drain_follower_prs(
+            entries,
+            target_repo,
+            pr_labels=full_pr_labels,
+            current_pr=curr_pr,
+            dry=dry,
+            meta_cache=meta_cache,
+        )
+        wake_waiting_eligible_prs(entries, target_repo, dry=dry)
     return verdict
 
 

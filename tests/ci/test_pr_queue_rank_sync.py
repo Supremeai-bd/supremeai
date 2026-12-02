@@ -375,3 +375,130 @@ def test_wake_waiting_reruns_skipped_verification_for_newly_eligible_pr(monkeypa
     assert reruns == [["gh", "run", "rerun", "998877", "--repo", "Supremeai-bd/supremeai"]]
 
 
+def test_conflict_auto_quarantines_to_needs_fix_and_auto_releases_on_fix(monkeypatch) -> None:
+    m = _load_module()
+    entries = [
+        {"repo": "supremeai", "pr": 1209, "status": "open", "reason": "r1"},
+        {"repo": "supremeai", "pr": 1211, "status": "needs-fix", "fix_note": "manual: reviewer requested change", "reason": "r2"},
+        {"repo": "supremeai", "pr": 1220, "status": "open", "reason": "r3"},
+    ]
+    meta = {
+        ("supremeai", 1209): ({"a.py"}, "CONFLICTING", False),
+        ("supremeai", 1211): ({"b.py"}, "MERGEABLE", False),
+        ("supremeai", 1220): ({"c.py"}, "MERGEABLE", False),
+    }
+    monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: meta[(repo, pr)])
+
+    q1 = m.quarantine_conflicting_entries(entries)
+    assert q1 == {"quarantined": ["supremeai#1209"], "released": []}
+    assert entries[0]["status"] == "needs-fix"
+    assert str(entries[0]["fix_note"]).startswith(m.AUTO_CONFLICT_NOTE_PREFIX)
+    # ম্যানুয়াল fix_note অক্ষত থাকবে
+    assert entries[1]["status"] == "needs-fix"
+    assert entries[1]["fix_note"] == "manual: reviewer requested change"
+
+    plan = m.build_label_plan(entries, {("supremeai", 1209): [], ("supremeai", 1211): [], ("supremeai", 1220): []})
+    assert "queue:needs-fix" in plan["set"][("supremeai", 1209)]
+    assert "queue:needs-fix" not in plan["set"][("supremeai", 1220)]
+
+    # কনফ্লিক্ট সমাধান হলে auto-hold স্বয়ংক্রিয়ভাবে মুক্ত হবে
+    meta[("supremeai", 1209)] = ({"a.py"}, "MERGEABLE", False)
+    q2 = m.quarantine_conflicting_entries(entries)
+    assert q2 == {"quarantined": [], "released": ["supremeai#1209"]}
+    assert entries[0]["status"] == "open" and "fix_note" not in entries[0]
+
+
+def test_needs_fix_rank1_goes_on_hold_while_rank2_proceeds_continuously(monkeypatch, capsys) -> None:
+    entries = [
+        {"repo": "supremeai", "pr": 1209, "status": "open"},
+        {"repo": "supremeai", "pr": 1223, "status": "open"},
+    ]
+    live = {"supremeai": {1209, 1223}, "supremeai-public": set()}
+    meta = {
+        ("supremeai", 1209): ({"shared.py"}, "CONFLICTING", False),
+        ("supremeai", 1223): ({"shared.py"}, "MERGEABLE", False),
+    }
+    # ১) কনফ্লিক্টেড Rank 1 নিজে হোল্ডে যাবে (exit 1)
+    m = _mock_cli(monkeypatch, [dict(e) for e in entries], live, "--check-pr", "1209", "--no-labels")
+    monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: meta[(repo, pr)])
+    assert m.main() == 1
+
+    # ২) Rank 2 সেই হোল্ড হওয়া Rank 1-কে বাইপাস করে অনুমোদিত হবে (exit 0)
+    m2 = _mock_cli(monkeypatch, [dict(e) for e in entries], live, "--check-pr", "1223", "--no-labels")
+    monkeypatch.setattr(m2, "_pr_live_meta", lambda repo, pr: meta[(repo, pr)])
+    assert m2.main() == 0
+
+    # ৩) --next-pr হোল্ড হওয়া Rank 1 বাদ দিয়ে সরাসরি সুস্থ Rank 2 নির্বাচন করবে
+    m3 = _mock_cli(monkeypatch, [dict(e) for e in entries], live, "--next-pr")
+    monkeypatch.setattr(m3, "_pr_live_meta", lambda repo, pr: meta[(repo, pr)])
+    capsys.readouterr()
+    assert m3.main() == 0
+    assert capsys.readouterr().out == "supremeai#1223\n"
+
+
+def test_drain_follower_prs_skips_rank1_protected_and_merges_clean_verified_followers(monkeypatch) -> None:
+    import json
+    import subprocess
+    m = _load_module()
+    entries = [
+        {"repo": "supremeai", "pr": 1209, "status": "needs-fix", "fix_note": m.AUTO_CONFLICT_FIX_NOTE},
+        {"repo": "supremeai", "pr": 1220, "status": "open"},  # protected workflow file -> skip merge
+        {"repo": "supremeai", "pr": 1223, "status": "open"},  # CLEAN + PR Verification SUCCESS -> merge!
+        {"repo": "supremeai", "pr": 1225, "status": "open"},  # BEHIND + idle -> update-branch!
+    ]
+    meta = {
+        ("supremeai", 1209): ({"x.py"}, "CONFLICTING", False),
+        ("supremeai", 1220): ({".github/workflows/unified-pipeline.yml"}, "MERGEABLE", False),
+        ("supremeai", 1223): ({"core/services/scraper/web_scraper.py"}, "MERGEABLE", False),
+        ("supremeai", 1225): ({"scripts/agents/task_contract_schema.py"}, "MERGEABLE", False),
+    }
+    monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: meta[(repo, pr)])
+    views = {
+        "1220": {
+            "headRefOid": "sha1220",
+            "isDraft": False,
+            "mergeable": "MERGEABLE",
+            "mergeStateStatus": "CLEAN",
+            "files": [{"path": ".github/workflows/unified-pipeline.yml"}],
+            "statusCheckRollup": [{"name": "PR Verification", "status": "COMPLETED", "conclusion": "SUCCESS"}],
+        },
+        "1223": {
+            "headRefOid": "sha1223",
+            "isDraft": False,
+            "mergeable": "MERGEABLE",
+            "mergeStateStatus": "CLEAN",
+            "files": [{"path": "core/services/scraper/web_scraper.py"}],
+            "statusCheckRollup": [{"name": "PR Verification", "status": "COMPLETED", "conclusion": "SUCCESS"}],
+        },
+        "1225": {
+            "headRefOid": "sha1225",
+            "isDraft": False,
+            "mergeable": "MERGEABLE",
+            "mergeStateStatus": "BEHIND",
+            "files": [{"path": "scripts/agents/task_contract_schema.py"}],
+            "statusCheckRollup": [{"name": "PR Verification", "status": "COMPLETED", "conclusion": "SUCCESS"}],
+        },
+    }
+    monkeypatch.setattr(subprocess, "check_output", lambda cmd, **kw: json.dumps(views[cmd[3]]))
+    calls: list[list[str]] = []
+
+    def _fake_call(cmd: list[str], **kw: object) -> int:
+        calls.append(cmd)
+        return 0
+
+    monkeypatch.setattr(subprocess, "call", _fake_call)
+
+    res = m.drain_follower_prs(entries, "supremeai", pr_labels={}, current_pr=None, dry=False)
+    assert res == {"merged": [1223], "updated": [1225]}
+    assert calls == [
+        [
+            "gh", "pr", "merge", "1223",
+            "--repo", "Supremeai-bd/supremeai",
+            "--squash", "--delete-branch",
+            "--match-head-commit", "sha1223",
+        ],
+        ["gh", "pr", "update-branch", "1225", "--repo", "Supremeai-bd/supremeai"],
+    ]
+
+
+
