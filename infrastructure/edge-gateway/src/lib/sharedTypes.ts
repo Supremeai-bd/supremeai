@@ -9,7 +9,31 @@
  */
 
 export const DEFAULT_MCP_TOWER_ORIGIN = 'https://supremeai-mcp-tower-live.onrender.com';
-export const DEFAULT_MCP_AGENT_KEY = 'federated_bridge_agent';
+// বাংলা মন্তব্য: #1068 ফিক্স — হার্ডকোডেড এজেন্ট কী ফলব্যাক মুছে ক্যানোনিকাল fail-closed টোকেন রেজলভার
+export const MCP_TOWER_TOKEN_ENV_KEYS = [
+  'SUPREMEAI_TOWER_TOKEN',
+  'MCP_TOWER_AGENT_KEY',
+  'MCP_AGENT_KEY',
+] as const;
+
+export function resolveMcpTowerToken(
+  env?: Record<string, string | undefined>
+): string | undefined {
+  if (!env) return undefined;
+  for (const key of MCP_TOWER_TOKEN_ENV_KEYS) {
+    const val = env[key]?.trim();
+    if (val) return val;
+  }
+  return undefined;
+}
+
+export function resolveMcpTowerAgentKey(
+  env?: Record<string, string | undefined>
+): string | undefined {
+  const val = env?.MCP_TOWER_AGENT_KEY?.trim() || env?.MCP_AGENT_KEY?.trim();
+  return val || undefined;
+}
+
 export const DEFAULT_BACKEND_ORIGIN = 'https://supremeai-api-ulw0.onrender.com';
 export const DEFAULT_PUBLIC_API_PROXY_URL = 'https://supremeai-studio.pages.dev';
 export const DEFAULT_WEB_STUDIO_URL = 'https://supremeai-studio.pages.dev';
@@ -50,10 +74,10 @@ export const KNOWN_RENDER_SERVICE_IDS: Record<string, string> = {
 
 export function resolveMcpRpcCandidates(
   originOrUrl?: string,
-  agentKey: string = DEFAULT_MCP_AGENT_KEY
+  agentKey?: string
 ): string[] {
   const raw = (originOrUrl || DEFAULT_MCP_TOWER_ORIGIN).trim().replace(/\/+$/, '');
-  const cleanAgent = (agentKey || DEFAULT_MCP_AGENT_KEY).trim();
+  const cleanAgent = (agentKey || '').trim();
 
   if (/\/agents\/[^/]+\/mcp$/i.test(raw)) {
     const rootOrigin = raw.replace(/\/agents\/[^/]+\/mcp$/i, '');
@@ -61,9 +85,9 @@ export function resolveMcpRpcCandidates(
   }
   if (/\/mcp$/i.test(raw)) {
     const rootOrigin = raw.replace(/\/mcp$/i, '');
-    return [`${rootOrigin}/agents/${cleanAgent}/mcp`, raw];
+    return cleanAgent ? [`${rootOrigin}/agents/${cleanAgent}/mcp`, raw] : [raw];
   }
-  return [`${raw}/agents/${cleanAgent}/mcp`, `${raw}/mcp`];
+  return cleanAgent ? [`${raw}/agents/${cleanAgent}/mcp`, `${raw}/mcp`] : [`${raw}/mcp`];
 }
 
 export function extractMcpOriginFromUrl(url?: string): string {

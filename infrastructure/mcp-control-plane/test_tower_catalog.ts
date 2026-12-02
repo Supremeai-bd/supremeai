@@ -237,16 +237,29 @@ await RequestContextStore.run(guest, async () => {
   await server.close();
 }
 
-// বাংলা মন্তব্য: real registration-এ single-slot নাম বাধ্যতামূলক; অনুমান করে তালিকা খুলবে না।
+// বাংলা মন্তব্য: #1048 ফিক্স — slot.status({}) টেন্যান্ট স্লট তালিকা ফাঁস না করে কলারের নিজের স্লট/স্টোর স্ট্যাটাস দেয় এবং name/slot_name উভয়ই সমর্থন করে।
 {
   const { registerSlotTools } = await import("./src/tools/slot.tools.js");
   const slotServer = new McpServer({ name: "slot-schema-test", version: "1.0.0" });
   await registerSlotTools(slotServer);
   const registered = (slotServer as any)._registeredTools["slot.status"];
   assert.ok(registered, "real slot.status tool must be registered");
-  assert.match(registered.description, /Required: name/);
   assert.match(registered.description, /agent-1/);
+  assert.match(registered.description, /never enumerates tenant slots/);
   assert.match(registered.inputSchema.shape.name.description, /slot_agent-1/);
-  assert.equal(registered.inputSchema.shape.name.isOptional(), false);
+  assert.equal(registered.inputSchema.shape.name.isOptional(), true);
+  assert.equal(registered.inputSchema.shape.slot_name.isOptional(), true);
+
+  const [slotClientTx, slotServerTx] = InMemoryTransport.createLinkedPair();
+  const slotClient = new Client({ name: "slot-status-client", version: "0.0.0" });
+  await Promise.all([slotServer.connect(slotServerTx), slotClient.connect(slotClientTx)]);
+  const emptyCall: any = await slotClient.callTool({ name: "slot.status", arguments: {} });
+  assert.ok(!emptyCall.isError, "slot.status({}) must succeed without Zod error");
+  const parsedEmpty = JSON.parse(emptyCall.content[0].text);
+  assert.equal(parsedEmpty.slot, null);
+  assert.equal(parsedEmpty.slots, undefined, "slot.status({}) must never enumerate tenant slots");
+  assert.equal(typeof parsedEmpty.store?.networkBacked, "boolean");
+  await slotClient.close();
+  await slotServer.close();
 }
 console.log("test_tower_catalog: OK (discovery, describe, invoke, destructive, RBAC, e2e, slot schema)");

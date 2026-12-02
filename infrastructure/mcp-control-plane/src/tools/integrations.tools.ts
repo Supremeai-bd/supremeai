@@ -583,17 +583,26 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
     "sentry.list_issues",
     "List recent unresolved Sentry issues for an organization/project.",
     {
-      organizationSlug: z.string(),
-      projectSlug: z.string(),
+      organizationSlug: z.string().optional().describe("Sentry organization slug (or pass organization_slug / org)"),
+      organization_slug: z.string().optional().describe("Snake_case alias for organizationSlug"),
+      org: z.string().optional().describe("Short alias for organizationSlug"),
+      projectSlug: z.string().optional().describe("Sentry project slug (or pass project_slug / project)"),
+      project_slug: z.string().optional().describe("Snake_case alias for projectSlug"),
+      project: z.string().optional().describe("Short alias for projectSlug"),
     },
     { readOnlyHint: true, idempotentHint: true },
-    async ({ organizationSlug, projectSlug }) => {
+    async ({ organizationSlug, organization_slug, org, projectSlug, project_slug, project }) => {
       try {
         requireAgentOrAbove();
+        const resolvedOrg = (organizationSlug || organization_slug || org || process.env.SENTRY_ORG || "").trim();
+        const resolvedProject = (projectSlug || project_slug || project || process.env.SENTRY_PROJECT || "").trim();
+        if (!resolvedOrg || !resolvedProject) {
+          throw new Error("organizationSlug (or org) and projectSlug (or project) are required");
+        }
         const token = process.env.SENTRY_AUTH_TOKEN;
         if (!token) throw new Error("SENTRY_AUTH_TOKEN not configured");
         const data = await httpJson(
-          `https://sentry.io/api/0/projects/${organizationSlug}/${projectSlug}/issues/?query=is:unresolved`,
+          `https://sentry.io/api/0/projects/${encodeURIComponent(resolvedOrg)}/${encodeURIComponent(resolvedProject)}/issues/?query=is:unresolved`,
           { headers: { Authorization: `Bearer ${token}` } }
         );
         return ok(data);

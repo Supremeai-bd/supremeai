@@ -252,18 +252,29 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
       annotations: { readOnlyHint: true, idempotentHint: true },
       inputSchema: {
         accountId: z.string().optional().describe("The account ID (e.g. 'github-primary')"),
+        account_id: z.string().optional().describe("Snake_case alias for accountId"),
         repo: z.string().optional().describe("Target repository name (e.g. 'supremeai', 'supremeai-skills') or 'Supremeai-bd/<repo>'" + repoDefaultNote()),
-        runId: z.string().describe("The GitHub Actions run ID"),
+        runId: z.string().optional().describe("The GitHub Actions run ID (or pass run_id)"),
+        run_id: z.union([z.string(), z.number()]).optional().describe("Snake_case alias for runId"),
       },
       outputSchema: targetEchoSchema,
     },
-    async ({ accountId, repo, runId }) => {
-      const target = repo || accountId || "github-primary";
-      const targetUrl = repoUrlFor(accountId, repo);
+    async ({ accountId, account_id, repo, runId, run_id }) => {
+      const resolvedAccount = accountId || account_id;
+      const resolvedRunId = (runId ?? (run_id !== undefined ? String(run_id) : "")).trim();
+      const targetUrl = repoUrlFor(resolvedAccount, repo);
+      if (!resolvedRunId) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Error: 'runId' (or 'run_id') is required for github.get_failed_logs" }],
+          structuredContent: describeTarget(targetUrl),
+        };
+      }
+      const target = repo || resolvedAccount || "github-primary";
       const deny = assertRepoReadAccess("github.get_failed_logs", target, targetUrl);
       if (deny) return { isError: true, content: [{ type: "text", text: deny }] };
       try {
-        const logs = await getFailedLogs(target, runId);
+        const logs = await getFailedLogs(target, resolvedRunId);
         return {
           content: [{ type: "text", text: JSON.stringify(logs, null, 2) }],
           structuredContent: describeTarget(targetUrl),
