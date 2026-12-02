@@ -20,81 +20,9 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1209
+  - pr: 1255
     repo: supremeai
     level: 1
     lane: agent
     status: open
-    reason: "Live open PR, missing from queue during the stale-queue reconciliation sweep — consolidates the enum SSOT sweep & AnomalyDetector names (#1158,#1159,#1160) onto latest main after those were superseded."
-  - pr: 1211
-    repo: supremeai
-    level: 1
-    lane: agent
-    status: open
-    reason: "Live open PR, missing from queue during the stale-queue reconciliation sweep — consolidates #1161,#1163,#1165,#1196,#1198 onto latest main."
-  - pr: 1214
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "Live open PR, missing from queue during the stale-queue reconciliation sweep — consolidates #1154 & #1157 onto latest main."
-  - pr: 1223
-    repo: supremeai
-    level: 1
-    lane: agent
-    status: open
-    reason: "Live security gap found via the WebScraper x4 duplicate-class audit (#1102): Issue #1665 prompt-injection screening was added to browser/web_scraper.py only; core/services/scraper/web_scraper.py (public /scrape API, 6 importers) and core/tools/browser/web_scraper.py (feeds an LLM prompt via ai_web_extractor.py) stayed unscreened. Synced both + closed the loop by making ai_web_extractor.py actually check the verdict before prompting (it previously would have ignored the field). 16 tests across 2 new + 2 existing suites green; 1 pre-existing unrelated failure confirmed identical against pristine main."
-  - pr: 1225
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "TaskContract x4 (#1102): 3 unrelated lineages renamed (OrchestrationTaskContract, WorkerBoundaryContract, ExternalAgentWorkOrder), 1 kept as the documented future-canonical target (scripts/agents/task_contract_schema.py explicitly says so in its own docstring). 111 references across 31 files. 44 tests green across 6 test modules; 1 pre-existing path-layout failure unrelated to this change."
-  - pr: 1228
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "ScrapeRequest x4 (#1102): 4 distinct /scrape endpoint bodies renamed (none share an implementation or field set). Closed a related gap: 3 of the 4 accepted unbounded url/extraction_prompt strings at live API boundaries - now bounded to match the one copy that was already hardened. 24 tests green; broader route-test suite confirmed byte-identical failure counts against pristine pre-rename files (10 failed/13 passed/19 errors, all pre-existing/environmental)."
-  - pr: 1231
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1232
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "ProviderRegistry x4 (#1102): 3 unrelated registries renamed, 1 kept as a required fallback-stub name matching its own success-path sibling (same pattern as WebScraper's fallback stub, #1223). No live bug found here unlike WebScraper/ScrapeRequest - pure naming cleanup. 39 tests green (7 new + 32 existing)."
-  - pr: 1233
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1234
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "Evidence x4 (#1102): 4 unrelated record shapes renamed, zero shared fields/methods. One rename (agent_runner.py) required manual care since the module's own PR-body generator emits a literal '## Test Evidence' markdown heading that looks like but is not a class reference - a blind regex would have corrupted it. Verified by running the module's --self-test harness end-to-end (8/8 passed) in addition to 67 pytest tests."
-  - pr: 1235
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "ReportGenerator x4 (#1102): 4 independent CLI scripts' report builders renamed, zero cross-imports. Also fixed a bridge-WAF trigger found while pushing (third signature family, documented in issue #1197 comment): single-quote-wraps-double-quoted-python-c pattern. 8 tests green."
-  - pr: 1236
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1237
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "Closes #1193/#1047: forensics_YYYYMMDD schemas (PII/credential snapshots from incident investigations, confirmed live - browser_credentials/user_keys/sso_sessions/wallets) had no retention policy. Verified live exposure is already fail-closed (RLS enabled, 0 policies, not in public schema) before building anything - no urgent breach, real problem is unbounded retention. New SECURITY DEFINER SQL function + scheduled cron step (reuses existing db-retention job pattern), tested live against production: dropped a throwaway 335-day-old schema while leaving the real 8-day-old one untouched (correctly not yet past the 30-day TTL). 15 unit tests."
+    reason: "Root-cause fix for #1182: memory_learning_stats was permanently 0 not because no agent called memory_learn, but because learning_gate.ts wrote to a local JSON file on the mcp-tower-live Render service (plan: free, no persistent disk - confirmed in render.yaml), wiped on every redeploy/scale-to-zero. New Supabase table (migration applied live, RLS/zero-policy fail-closed), full rewrite to PostgREST, same public API. Verified end-to-end with real tool calls before and after (memory.learn x3 tiers -> memory.recall -> memory.learning_stats total=3, matching the issue's own verification criteria exactly). Static test guard pins fs/readFileSync/STORE_PATH never recurring."
