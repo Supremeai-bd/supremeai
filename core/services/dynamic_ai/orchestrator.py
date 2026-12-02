@@ -599,4 +599,3 @@ async def generate_text(prompt: str, **kwargs) -> GenerationResult:
     """
     orchestrator = await get_ai_orchestrator()
     return await orchestrator.generate(prompt, **kwargs)
-
