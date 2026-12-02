@@ -206,18 +206,8 @@ class TaskPriority(Enum):
     DEFERRED = 4  # Can be delayed indefinitely
 
 
-class TaskStatus(Enum):
-    """Lifecycle states for queued tasks."""
-
-    PENDING = "pending"
-    QUEUED = "queued"
-    RUNNING = "running"
-    COMPLETED = "completed"
-    FAILED = "failed"
-    CANCELLED = "cancelled"
-    TIMEOUT = "timeout"
-
-
+# All members are canonical.
+from core.contracts.canonical import TaskStatus  # noqa: F401
 @dataclass(order=True)
 class QueuedTask:
     """A task in the in-process async queue."""
