@@ -20,15 +20,15 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1286
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
   - pr: 1285
     repo: supremeai
     level: 1
     lane: agent
     status: open
     reason: "36-file consolidation of #1264 (render.yaml IaC drift fix), #1268 (Pillow/sentence-transformers CVE floors), #1270 (CRLF mirror drift ratchet #1101), #1275 (my Supabase plan_store fix #1256, folded via #1283->#1281->#1285), #1281 (DISCARD core/_monitoring_legacy ruling #1087), and #1284. Verified byte-for-byte that my own two prior contributions survived the double-fold intact: external.ts blob hash 570c01b915 and test_github_external_adapter.ts blob hash 3de8acac57 match exactly what I pushed for #1208 (confirming PR #1283, closed via auto-consolidation into #1281 then #1285, was not lost); plan_store.ts/planning.tools.ts/master_diagnose.tools.ts present for #1256. Spot-checked the new #1087 ruling: core/_monitoring_legacy.py becomes a documented facade-compat stub (not a hard delete) so old direct-importers keep working under the .importlinter boundary; core/monitoring/__init__.py facade fixed a real __getattr__ recursion bug (live-sim-proof dated 2026-12-02 in the comment) while resolving the real implementation now in request_metrics.py; tests/test_gateway_private_import_boundary.py updated to match. Also spot-checked the new scripts/ops/teldrive_upload.py + scripts/ci/purge_stale_workflow_runs.py pairing: explicit fail-closed contract (a workflow run log is archived to TelDrive and upload-confirmed before the run is ever deleted; protected-workflow list extended to cover more deploy-critical workflows). Did not line-by-line audit every one of the 36 files given most are restores of PRs I already reviewed in detail in prior turns."
+  - pr: 1286
+    repo: supremeai
+    level: 1
+    lane: agent
+    status: open
+    reason: "Cross-repo .patch file (applied to Supremeai-bd/supremeai-public via the satellite patch mechanism) extending the existing cross-repo issue sync: adds issue_comment (created/edited/deleted) sync with its own loop-prevention marker (cross-repo-comment:src=...), full label mirroring instead of only priority/status planes (with an explicit LOCAL_ONLY_LABELS/LOCAL_ONLY_LABEL_PREFIXES exclusion so queue:/hold:/mirror/duplicate labels never cross repos), real-time labeled/unlabeled delta sync (label_delta parameter avoids race-prone full-union overwrites), a 100% paginated reconcile backfill (--limit 0, was 60), and a push-triggered public-main-push dispatch migrated out of unified-pipeline.yml into the sync workflow (old notify-private-pr-queue job removed, logic merged into cross-repo-issue-sync.yml to avoid duplicate dispatches). Reviewed the full ~900-line patch: consistent with established sanitize_cross_repo_text/claim-marker/duplicate-similarity patterns already in sync_issue_cross_repo.py, GH_TOKEN resolved through the same multi-secret fallback chain used elsewhere, and the push-notify job fails loud (exit 1) rather than silently skipping when no sync token is configured."
