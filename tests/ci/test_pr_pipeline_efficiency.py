@@ -379,3 +379,73 @@ def test_sarif_failure_annotation_preserves_reason_without_source_snippet(tmp_pa
 
 def test_cancelled_runs_do_not_create_a_second_verification_failure():
     assert "!cancelled()" in JOBS["verify-pr"]["if"]
+
+
+@pytest.mark.parametrize("component", ["driver", "extension_index", "extension_name", "extension_guid"])
+@pytest.mark.parametrize("score,expected", [("6.9", 0), ("7.0", 1), ("9.8", 1)])
+def test_structured_sarif_rule_references_keep_security_threshold(tmp_path, component, score, expected):
+    doc = sarif(score)
+    run = doc["runs"][0]
+    result = run["results"][0]
+    result.pop("ruleIndex")
+    result.pop("ruleId")
+    result["rule"] = {"id": "py/example", "index": 0}
+    if component != "driver":
+        rules = run["tool"]["driver"].pop("rules")
+        run["tool"]["extensions"] = [{"name": "queries", "guid": "fixture-guid", "rules": rules}]
+        result["rule"]["toolComponent"] = ({"index": 0, "name": "queries"} if component == "extension_index"
+                                            else {"name": "queries"} if component == "extension_name"
+                                            else {"guid": "fixture-guid"})
+    path = tmp_path / "scan.sarif"
+    path.write_text(json.dumps(doc))
+    code, report = security_gate._evaluate_sarif(path)
+    assert code == expected and not report["errors"], report
+    assert len(report["blocking_findings"]) == expected
+
+
+@pytest.mark.parametrize("case", ["negative_component", "boolean_component", "large_component", "wrong_component_name",
+    "unknown_guid", "ambiguous_name", "conflicting_id", "conflicting_index", "boolean_rule", "wrong_rule_id",
+    "empty_component", "malformed_reference"])
+def test_structured_sarif_corrupt_or_ambiguous_reference_never_passes(tmp_path, case):
+    doc = sarif("0")
+    run = doc["runs"][0]
+    rules = run["tool"]["driver"].pop("rules")
+    run["tool"]["extensions"] = [{"name": "queries", "rules": rules}]
+    result = run["results"][0]
+    result.pop("ruleId")
+    result.pop("ruleIndex")
+    result["rule"] = {"id": "py/example", "index": 0, "toolComponent": {"index": 0, "name": "queries"}}
+    ref = result["rule"]["toolComponent"]
+    if case == "negative_component": ref["index"] = -1
+    if case == "boolean_component": ref["index"] = False
+    if case == "large_component": ref["index"] = 2
+    if case == "wrong_component_name": ref["name"] = "unknown"
+    if case == "unknown_guid": result["rule"]["toolComponent"] = {"guid": "unknown"}
+    if case == "ambiguous_name":
+        run["tool"]["extensions"] *= 2
+        result["rule"]["toolComponent"] = {"name": "queries"}
+    if case == "conflicting_id": result["ruleId"] = "other"
+    if case == "conflicting_index": result["ruleIndex"] = 1
+    if case == "boolean_rule":
+        result["rule"]["index"] = False
+        result["ruleIndex"] = 0
+    if case == "wrong_rule_id": result["rule"]["id"] = "other"
+    if case == "empty_component": result["rule"]["toolComponent"] = {}
+    if case == "malformed_reference": result["rule"] = []
+    path = tmp_path / "scan.sarif"
+    path.write_text(json.dumps(doc))
+    code, report = security_gate._evaluate_sarif(path)
+    assert code == 1 and report["errors"], report
+
+
+def test_same_rule_id_in_different_packs_resolves_only_selected_component(tmp_path):
+    doc = sarif("0")
+    run = doc["runs"][0]
+    run["tool"]["extensions"] = [{"name": "security-pack", "rules": [
+        {"id": "py/example", "properties": {"security-severity": "9"}}]}]
+    run["results"] = [{"rule": {"id": "py/example", "toolComponent": {"index": 0}}}]
+    path = tmp_path / "scan.sarif"
+    path.write_text(json.dumps(doc))
+    code, report = security_gate._evaluate_sarif(path)
+    assert code == 1 and not report["errors"]
+    assert report["blocking_findings"][0]["security_severity"] == 9
