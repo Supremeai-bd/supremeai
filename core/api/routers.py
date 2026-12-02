@@ -283,6 +283,17 @@ ALL_ROUTERS = [
         "is_admin": False,
         "is_critical": False,
     },
+    # বাংলা মন্তব্য (#1194 P0 fix, 2026-12-02): রিয়েল-টাইম ক্রস-ডিভাইস সিঙ্ক হাব মাউন্ট।
+    # ফ্রন্টএন্ড realtimeSync.ts যে `/api/v1/sync/stream` (SSE) ও `/api/v1/sync/state`
+    # (GET/POST) কল করে, সেগুলো Python API-তে আগে মাউন্টই ছিল না (Render লগে
+    # প্রতি ১.৫–৩ সেকেন্ডে 404)। রাউটার নিজস্ব prefix (/sync) সহ আসে — devices.py-র
+    # sibling মাউন্ট-নিয়মে registry prefix "/api/v1"।
+    {
+        "path": "api.routes.sync_realtime",
+        "prefix": "/api/v1",
+        "is_admin": False,
+        "is_critical": False,
+    },
     {
         "path": "api.routes.conversations",
         "prefix": "/api",
