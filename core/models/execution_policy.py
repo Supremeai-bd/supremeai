@@ -15,16 +15,20 @@ class PolicyApplicability(enum.StrEnum):
     per_action = "per_action"
 
 
+# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+PolicyScope = PolicyApplicability
+
+
 class ExecutionPolicy(Base):
     __tablename__ = "execution_policies"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[str] = mapped_column(String(255), index=True, nullable=False)
 
-    scope: Mapped[PolicyApplicability] = mapped_column(
-        Enum(PolicyApplicability, name="policy_scope_enum", create_type=True),
+    scope: Mapped[PolicyScope] = mapped_column(
+        Enum(PolicyScope, name="policy_scope_enum", create_type=True),
         nullable=False,
-        default=PolicyApplicability.global_scope,
+        default=PolicyScope.global_scope,
     )
     scope_ref_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
 
