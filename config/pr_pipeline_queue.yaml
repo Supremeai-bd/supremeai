@@ -20,12 +20,6 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1160
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "Widest duplicate-class cluster (#1102): eight modules declared AnomalyDetector for eight different detectors (bug prediction, adversarial input, performance metrics, data trends, guardian, sentinel, cloud quota, behavioural security). Nothing shared but the name. Each renamed for what it detects; insight_mage re-export updated; three test modules alias the rename so their assertions are unchanged. Duplicate class names 223 to 222. 13 tests including a ratchet that fails if AnomalyDetector is declared again."
   - pr: 1161
     repo: supremeai
     level: 2
