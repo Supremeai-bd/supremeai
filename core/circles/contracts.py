@@ -22,24 +22,10 @@ class CircleName(StrEnum):
     EVOLUTION = "evolution"
 
 
-class RiskLevel(StrEnum):
-    LOW = "low"
-    MEDIUM = "medium"
-    HIGH = "high"
-    CRITICAL = "critical"
-
-
-class ExecutionStatus(StrEnum):
-    ACCEPTED = "accepted"
-    APPROVAL_REQUIRED = "approval_required"
-    RUNNING = "running"
-    SUCCEEDED = "succeeded"
-    FAILED = "failed"
-    REJECTED = "rejected"
-    CANCELLED = "cancelled"
-    UNAVAILABLE = "unavailable"
-
-
+# Duplicate of core/task_contract.py's RiskLevel (identical values). Now one.
+from core.contracts.canonical import RiskLevel  # noqa: F401
+# The canonical ExecutionStatus is already the SSOT.
+from core.contracts.canonical import ExecutionStatus  # noqa: F401
 class ExecutionContext(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -101,7 +87,7 @@ class AuditContext(BaseModel):
     approval_id: str | None = None
 
 
-class ExecutionResult(BaseModel):
+class CircleExecutionResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     execution_id: str
@@ -118,7 +104,7 @@ class ExecutionResult(BaseModel):
 
 
 # Domain-scoped alias for canonical disambiguation (#751)
-CircleExecutionResult = ExecutionResult
+CircleExecutionResult = CircleExecutionResult
 
 
 class EventEnvelope(BaseModel):
