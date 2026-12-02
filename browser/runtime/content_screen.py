@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from typing import Any
 
 from gateway.prompt_injection import detect_injection
 
@@ -183,3 +184,25 @@ def screen_page(html: str | None) -> ScreenResult:
         return _combine(layers)
     except Exception:  # noqa: BLE001
         return ScreenResult(is_injection=False)
+
+
+def summarize_screen(screen: ScreenResult, url: str, log: Any) -> dict[str, Any]:
+    """Shared `injection_screen` payload for every WebScraper copy (Issue #1665 / #1102).
+
+    বাংলা: তিনটি WebScraper (browser/, core/tools/browser/, core/services/scraper/)
+    একই লগ-বার্তা ও একই payload কপি করত — এক জায়গায় রাখা হলো যাতে ক্ষেত্রগুলো
+    (is_injection/score/matched/sources) কখনো ড্রিফট না করে। শুধু রিপোর্ট করে, ব্লক নয়।
+    """
+    if screen.is_injection:
+        log.warning(
+            "Prompt-injection patterns matched on %s (matched=%s, sources=%s)",
+            url,
+            screen.matched,
+            screen.sources,
+        )
+    return {
+        "is_injection": screen.is_injection,
+        "score": screen.score,
+        "matched": list(screen.matched),
+        "sources": list(screen.sources),
+    }

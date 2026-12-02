@@ -19,7 +19,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ops"))
-import forensic_schema_retention as mod  # noqa: E402
+import forensic_schema_retention as mod
 
 
 class TestGetRetentionDays:
