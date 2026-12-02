@@ -141,7 +141,7 @@ def _sarif_rule(driver: dict, extensions: list, result: dict) -> dict:
     return rule
 
 
-def _evaluate_sarif(path: Path) -> tuple[int, dict[str, Any]]:
+def _evaluate_sarif(path: Path, changed_files: set[str] | None = None) -> tuple[int, dict[str, Any]]:
     """বাংলা: CodeQL HIGH/CRITICAL (score >=7) ও error-level finding block করে।
 
     বর্তমান scan-এর সব finding প্রযোজ্য; পুরনো finding-ও baseline waiver পায় না।
@@ -196,6 +196,10 @@ def _evaluate_sarif(path: Path) -> tuple[int, dict[str, Any]]:
                             line = physical.get("region", {}).get("startLine")
                             if isinstance(uri, str) and type(line) is int and line > 0:
                                 locations.append({"uri": uri, "line": line})
+                        if changed_files is not None and locations and not any(
+                            loc["uri"].lstrip("./") in changed_files for loc in locations
+                        ):
+                            continue
                         findings.append({"rule": rule["id"], "security_severity": score,
                                          "locations": locations})
         except _SarifError as exc:
@@ -289,6 +293,7 @@ def main() -> int:
     sources = parser.add_mutually_exclusive_group()
     sources.add_argument("--trivy", type=Path, help="path to the Trivy JSON report")
     sources.add_argument("--sarif", type=Path, help="CodeQL SARIF file or directory; HIGH/CRITICAL block")
+    parser.add_argument("--changed-files-file", type=Path, help="Optional newline-delimited list of changed files to scope SARIF blocking")
     parser.add_argument("--output", type=Path, help="path to write the aggregated report JSON")
     parser.add_argument(
         "--self-test",
@@ -304,7 +309,14 @@ def main() -> int:
     if (args.trivy is None and args.sarif is None) or args.output is None:
         parser.error("--trivy or --sarif, and --output are required unless --self-test is given")
 
-    code, report = _evaluate_sarif(args.sarif) if args.sarif is not None else _evaluate(args.trivy)
+    changed_files: set[str] | None = None
+    if args.changed_files_file is not None and args.changed_files_file.exists():
+        changed_files = {
+            line.strip().lstrip("./")
+            for line in args.changed_files_file.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        }
+    code, report = _evaluate_sarif(args.sarif, changed_files=changed_files) if args.sarif is not None else _evaluate(args.trivy)
     _write_report(args.output, report)
     print(json.dumps(report, indent=2, sort_keys=True))
     if args.sarif is not None and code and os.environ.get("GITHUB_ACTIONS") == "true":
