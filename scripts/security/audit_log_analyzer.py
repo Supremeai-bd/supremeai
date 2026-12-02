@@ -53,14 +53,8 @@ import httpx
 from loguru import logger
 
 
-class AlertSeverity(str, Enum):
-    CRITICAL = "critical"
-    HIGH = "high"
-    MEDIUM = "medium"
-    LOW = "low"
-    INFO = "info"
-
-
+# critical/high/medium/low/info are all canonical members.
+from core.contracts.canonical import AlertSeverity  # noqa: F401
 class AnomalyType(str, Enum):
     BRUTE_FORCE = "brute_force"
     CREDENTIAL_STUFFING = "credential_stuffing"
