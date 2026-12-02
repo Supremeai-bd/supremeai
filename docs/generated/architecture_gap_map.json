@@ -294,6 +294,7 @@
       "scripts\\bots.",
       "scripts\\bridge.",
       "scripts\\ci.",
+      "scripts\\ci\\secrets.",
       "scripts\\core_engine.",
       "scripts\\db.",
       "scripts\\deploy.",
@@ -420,13 +421,13 @@
     ]
   },
   "graph": {
-    "modules": 2241,
-    "edges": 4900,
+    "modules": 2245,
+    "edges": 4909,
     "edge_kinds": {
-      "dispatch": 259,
+      "dispatch": 260,
       "dynamic": 5,
-      "import": 3896,
-      "string": 740
+      "import": 3903,
+      "string": 741
     }
   },
   "entrypoints": {
@@ -459,7 +460,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1739,
+    "reachable": 1743,
     "unreachable": 502,
     "reachable_pct": 77.6
   },
@@ -1206,7 +1207,6 @@
     "scripts.ci.check_ci_failures",
     "scripts.ci.check_hardcoded_deployment_config",
     "scripts.ci.check_mcp_policy_parity",
-    "scripts.ci.check_render_config_drift",
     "scripts.ci.check_required_secrets",
     "scripts.ci.check_service_topology",
     "scripts.ci.check_studio_size_budget",
@@ -1280,6 +1280,7 @@
     "scripts.ci.run_face_tests",
     "scripts.ci.scan_secret_logs",
     "scripts.ci.schedule_render_rechecks",
+    "scripts.ci.secrets",
     "scripts.ci.security_headers_checker",
     "scripts.ci.self_healing_reporter",
     "scripts.ci.service_latency_probe",
