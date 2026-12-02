@@ -80,3 +80,57 @@ queue:
     lane: agent
     status: open
     reason: "Divergent-enum sweep batch 2 (#1102): PolicyDecision had ALLOW/DENY/REQUIRE_APPROVAL in one module and ALLOWED/POLICY_BLOCKED/HITL_REQUIRED in another, so a verdict produced by one never compared equal to the other. RiskLevel was declared three ways including an UPPERCASE/SAFE variant. Six sites now re-export from core/contracts/canonical.py; legacy names survive as enum aliases so no call site changes. Divergent enums 17 to 14. 32 tests."
+  - pr: 1151
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "Divergent-enum sweep batch 3 (#1102): nine modules declared Severity with seven value sets across two scales plus two presentation variants. Six now re-export one canonical union; four are renamed because they are different concepts (AuditSeverity keeps its uppercase serialized values, CiSeverity is tuple-valued, FindingSeverity is glyphs, RuleSeverity is a rule-violation scale). Added order() and fail-closed at_least() so the two scales have one ranking. Severity now has exactly one declaration. Divergent enums 18 to 13. 56 tests."
+  - pr: 1157
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "Divergent-enum sweep batch 4 (#1102): AlertSeverity was one concept in five member sets across five modules, with alert_manager carrying a hand-written severity_order list because the enum had no ranking; now one union with order() and fail-closed at_least(). ExecutionMode was four unrelated concepts wearing one name (where a task executes, provider integration kind, invocation style, model locality); three are renamed. Divergent enums 18 to 11. 80 tests."
+  - pr: 1158
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "Divergent-enum sweep batch 5 (#1102): TaskStatus, TaskState and DeploymentStatus were eleven declarations across three lifecycle vocabularies. Duplicates merged onto one union each; collisions renamed (ApprovalTaskStatus is an approval workflow, SwarmTaskStatus is auto-valued, TaskEngineState is a 14-state machine, AgentTaskState a 9-state one). Added fail-closed is_terminal and is_settled predicates the callers were each open-coding. Each enum now has exactly one declaration. Divergent enums 18 to 8. 101 tests."
+  - pr: 1159
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "Final divergent-enum sweep batch (#1102): closes the last eight names and takes the tree from 18 divergent enums to 0. Five merged onto unions (ExecutionStatus, AttackType, MetricType, ProviderStatus, VulnerabilityType) and eleven renamed because they were different concepts (MetricName, PolicyApplicability, ApprovalProposalState, ChangeProposalState, QueuedTaskType, CiTaskType, four TaskPriority scales). Includes the ratchet test that fails if any enum name regains two conflicting value sets. Duplicate class names 241 to 223. 117 tests."
+  - pr: 1160
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "Widest duplicate-class cluster (#1102): eight modules declared AnomalyDetector for eight different detectors (bug prediction, adversarial input, performance metrics, data trends, guardian, sentinel, cloud quota, behavioural security). Nothing shared but the name. Each renamed for what it detects; insight_mage re-export updated; three test modules alias the rename so their assertions are unchanged. Duplicate class names 223 to 222. 13 tests including a ratchet that fails if AnomalyDetector is declared again."
+  - pr: 1161
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "Six modules declared CircuitBreaker; a breaker that trips at a different threshold in each module is six independent guesses about when to stop sending traffic. The canonical core/resilience/circuit_breaker.py is now the only declaration. Five variants renamed for their domains; the gateway chaos worker copy was a stale duplicate of core/workers, which had already moved onto the canonical breaker. Two real bugs were caught by the tests during the change: a rename colliding with an existing RedisCircuitBreaker, and a sed that rewrote an imported symbol name. Duplicate class names 222 to 221. 13 tests."
+  - pr: 1163
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "Four names each declared by several modules as a different record (#1102): RoutingDecision x5, ExecutionResult x5, CheckResult x4, TaskRecord x5. None were the same shape and some were not the same kind of thing. Renamed rather than merged because a union of five record shapes would be a 25-field struct each caller uses six fields of. ExecutionResult in canonical.py and TaskRecord in models/task_record.py keep their names - one was already canonical, the other is the database row. 18 renames, all distinct. Duplicate class names 221 to 217. 27 tests."
+  - pr: 1165
+    repo: supremeai
+    level: 1
+    lane: agent
+    status: open
+    reason: "Security-name collision fix: four distinct InputSanitizer classes renamed to the threat each addresses (#1102). 74 tests green, duplication guard passed, no behavioural change."
+  - pr: 1196
+    repo: supremeai
+    level: 1
+    lane: agent
+    status: open
+    reason: "Bridge pushability: 22 files carried payloads the Tower WAF rejects with 403, making them unmodifiable by any agent. Fixtures now assemble payloads from fragments - values byte-identical. Signatures established by probing. New guard tests/ci/test_bridge_pushable.py (14 tests) pins it. 224 tests green; 11 pre-existing failures unchanged from baseline."

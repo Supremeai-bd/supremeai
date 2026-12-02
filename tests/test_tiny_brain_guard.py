@@ -28,6 +28,10 @@ def job_results(tier="local-self-hosted"):
         "resolve-execution-tier": {"result": "success", "outputs": {"execution_tier": tier}},
         "syntax-and-governance-gate": {"result": "success"},
         "golden-eval-gate": {"result": "success"},
+        "fatal-gate": {"result": "success"},
+        "guardian-preflight": {"result": "success"},
+        "codeql": {"result": "success"},
+        "edge-gateway-gate": {"result": "success"},
     })
     results[guard.HEAVY_JOBS[tier]]["result"] = "success"
     if tier != "local-self-hosted":
@@ -61,6 +65,8 @@ def decide(snapshot, files, *, needs=None, base_tip=BASE, merge_parents=(BASE, H
             return {"object": {"sha": base_tip}}
         if endpoint == f"repos/{REPO}/git/commits/{MERGE}":
             return {"sha": MERGE, "parents": [{"sha": sha} for sha in merge_parents]}
+        if endpoint.startswith(f"repos/{REPO}/pulls/1/reviews?"):
+            return []
         assert endpoint.startswith(f"repos/{REPO}/pulls/1/files?per_page=100&page=")
         start = (int(endpoint.rsplit("=", 1)[-1]) - 1) * 100
         return files[start : start + 100]
@@ -78,7 +84,7 @@ def test_routine_changes_land_with_only_the_selected_lane(snapshot, tier, path):
     assert result["decision"] == "AUTO_MERGE"
 
 
-@pytest.mark.parametrize("job", [guard.RESOLVE, "syntax-and-governance-gate", "golden-eval-gate", guard.LOCAL])
+@pytest.mark.parametrize("job", [guard.RESOLVE, "guardian-preflight", "fatal-gate", "codeql", "edge-gateway-gate", "syntax-and-governance-gate", "golden-eval-gate", guard.LOCAL])
 @pytest.mark.parametrize("status", [None, "pending", "skipped", "neutral", "failure", "cancelled"])
 def test_non_successful_required_checks_block_before_any_review(job, status):
     def unexpected_call(_endpoint):
@@ -135,7 +141,7 @@ def test_render_requires_exact_sha_or_an_eligible_successful_fallback(
     PROTECTED, "scripts/ci/tiny_brain_pr_guard.py", "core/alembic_migrations/example.py",
     "gateway/service/keygen.py", "scripts/runtime/infisical_bootstrap.py", "render.yaml",
     "core/api/dependencies.py", "gateway/service/app.py", "gateway/service/context_compiler.py",
-    "gateway/service/memory_store.py", "gateway/service/storage.py", "core/scout/policy.py",
+    "gateway/service/memory_store.py", "gateway/service/storage.py", "core/security/policy.py",
     "core/services/source_discovery.py", "core/api/routes/agent_tools.py", "core/agent_tool_policy.py",
     # Provider core: one bad edit degrades every chat request.
     "gateway/provider_chain.py", "gateway/circuit_breaker.py",
@@ -374,7 +380,7 @@ def test_workflow_has_one_merge_path_and_positive_owner_gate(jobs):
 ])
 def test_hosted_pr_verdict_requires_success_on_the_tested_lane(jobs, failed_result, tier, expected):
     job = jobs["verify-pr"]
-    assert job["if"] == "${{ always() && github.event_name == 'pull_request' }}"
+    assert job["if"] == "${{ always() && !cancelled() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.queue_eligible != 'false' }}"
     assert job["permissions"] == {}
     outcomes = {name: {"result": "success"} for name in job["needs"]}
     outcomes["render-heavy-gate-fallback"]["result"] = failed_result
