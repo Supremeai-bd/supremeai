@@ -19,7 +19,7 @@ from core.monitoring.logging_config import logger
 from browser.session_manager import BrowserSessionManager
 from external_agents.contracts.task_contract import TaskContract
 from external_agents.control.policy_engine import PolicyDecision, PolicyEngine
-from external_agents.providers.registry import ExecutionMode, ProviderRegistry
+from external_agents.providers.registry import ExecutionMode, ExternalAgentProviderRegistry
 
 __all__ = ["BrowserChannel"]
 
@@ -29,11 +29,11 @@ class BrowserChannel:
 
     def __init__(
         self,
-        registry: ProviderRegistry | None = None,
+        registry: ExternalAgentProviderRegistry | None = None,
         policy_engine: PolicyEngine | None = None,
         session_manager: BrowserSessionManager | None = None,
     ) -> None:
-        self.registry = registry or ProviderRegistry()
+        self.registry = registry or ExternalAgentProviderRegistry()
         self.policy_engine = policy_engine or PolicyEngine(self.registry)
         # `or` লিখলে ভুল: খালি (0-session) manager falsy (__len__ আছে)।
         self.session_manager = (
@@ -94,3 +94,4 @@ class BrowserChannel:
         finally:
             # No orphaned sessions — guaranteed release.
             await self.session_manager.release(session_id)
+
