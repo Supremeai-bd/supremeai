@@ -11,7 +11,7 @@ input sanitization helpers.
 
 Key Components:
 - `ParameterizedQueryBuilder`: Safe parameterized query construction
-- `InputSanitizer`: Input validation and sanitization
+- `SqlSanitizer`: Input validation and sanitization
 - `QueryInspector`: Detect raw SQL concatenation patterns
 - `SQLAuditor`: Audit codebase for SQL injection vulnerabilities
 """
@@ -122,10 +122,10 @@ class SQLAuditReport:
         }
 
 
-# ── InputSanitizer ────────────────────────────────────────────────────────────
+# ── SqlSanitizer ────────────────────────────────────────────────────────────
 
 
-class InputSanitizer:
+class SqlSanitizer:
     """Input validation and sanitization for database-safe operations.
 
     বাংলা: ডাটাবেজ-নিরাপদ অপারেশনের জন্য ইনপুট ভ্যালিডেশন ও স্যানিটাইজেশন।
@@ -295,10 +295,10 @@ class ParameterizedQueryBuilder:
             Tuple of (query_string, params_list)
         """
         # Sanitize identifiers
-        table_safe = InputSanitizer.sanitize_identifier(table)
+        table_safe = SqlSanitizer.sanitize_identifier(table)
 
         if columns:
-            cols = ", ".join(InputSanitizer.sanitize_identifier(c) for c in columns)
+            cols = ", ".join(SqlSanitizer.sanitize_identifier(c) for c in columns)
         else:
             cols = "*"
 
@@ -309,7 +309,7 @@ class ParameterizedQueryBuilder:
         if where:
             conditions = []
             for col, val in where.items():
-                col_safe = InputSanitizer.sanitize_identifier(col)
+                col_safe = SqlSanitizer.sanitize_identifier(col)
                 if isinstance(val, list | tuple):
                     # IN clause
                     placeholders = ", ".join(["?" for _ in val])
@@ -324,17 +324,17 @@ class ParameterizedQueryBuilder:
 
         # ORDER BY
         if order_by:
-            order_safe = InputSanitizer.sanitize_identifier(order_by.split()[0])
+            order_safe = SqlSanitizer.sanitize_identifier(order_by.split()[0])
             direction = "DESC" if "DESC" in order_by.upper() else "ASC"
             query += f" ORDER BY {order_safe} {direction}"
 
         # LIMIT / OFFSET
         if limit is not None:
             query += " LIMIT ?"
-            params.append(InputSanitizer.sanitize_numeric(limit, 100))
+            params.append(SqlSanitizer.sanitize_numeric(limit, 100))
         if offset is not None:
             query += " OFFSET ?"
-            params.append(InputSanitizer.sanitize_numeric(offset, 0))
+            params.append(SqlSanitizer.sanitize_numeric(offset, 0))
 
         return query, params
 
@@ -352,9 +352,9 @@ class ParameterizedQueryBuilder:
         Returns:
             Tuple of (query_string, params_list)
         """
-        table_safe = InputSanitizer.sanitize_identifier(table)
+        table_safe = SqlSanitizer.sanitize_identifier(table)
 
-        columns = ", ".join(InputSanitizer.sanitize_identifier(c) for c in data)
+        columns = ", ".join(SqlSanitizer.sanitize_identifier(c) for c in data)
         placeholders = ", ".join(["?" for _ in data])
 
         query = f"INSERT INTO {table_safe} ({columns}) VALUES ({placeholders})"
@@ -378,20 +378,20 @@ class ParameterizedQueryBuilder:
         Returns:
             Tuple of (query_string, params_list)
         """
-        table_safe = InputSanitizer.sanitize_identifier(table)
+        table_safe = SqlSanitizer.sanitize_identifier(table)
 
         # SET clause
         set_clauses = []
         params: list[Any] = []
         for col, val in data.items():
-            col_safe = InputSanitizer.sanitize_identifier(col)
+            col_safe = SqlSanitizer.sanitize_identifier(col)
             set_clauses.append(f"{col_safe} = ?")
             params.append(val)
 
         # WHERE clause
         where_clauses = []
         for col, val in where.items():
-            col_safe = InputSanitizer.sanitize_identifier(col)
+            col_safe = SqlSanitizer.sanitize_identifier(col)
             where_clauses.append(f"{col_safe} = ?")
             params.append(val)
 
@@ -415,12 +415,12 @@ class ParameterizedQueryBuilder:
         Returns:
             Tuple of (query_string, params_list)
         """
-        table_safe = InputSanitizer.sanitize_identifier(table)
+        table_safe = SqlSanitizer.sanitize_identifier(table)
 
         where_clauses = []
         params: list[Any] = []
         for col, val in where.items():
-            col_safe = InputSanitizer.sanitize_identifier(col)
+            col_safe = SqlSanitizer.sanitize_identifier(col)
             where_clauses.append(f"{col_safe} = ?")
             params.append(val)
 
@@ -677,7 +677,7 @@ sql_auditor = SQLAuditor()
 query_builder = ParameterizedQueryBuilder()
 
 # Global input sanitizer instance
-input_sanitizer = InputSanitizer()
+input_sanitizer = SqlSanitizer()
 
 
 def safe_execute(cursor, sql: str, params: tuple | list | None = None) -> Any:
@@ -701,7 +701,7 @@ def safe_execute(cursor, sql: str, params: tuple | list | None = None) -> Any:
         sanitized_params: list[Any] = []
         for param in params:
             if isinstance(param, str):
-                sanitized_params.append(InputSanitizer.sanitize_string(param))
+                sanitized_params.append(SqlSanitizer.sanitize_string(param))
             else:
                 sanitized_params.append(param)
         params = tuple(sanitized_params)
@@ -744,7 +744,7 @@ def run_sql_audit(directory: str | None = None) -> dict[str, Any]:
 
 
 __all__ = [
-    "InputSanitizer",
+    "SqlSanitizer",
     "ParameterizedQueryBuilder",
     "QueryInspector",
     "SQLAuditFinding",
@@ -757,3 +757,4 @@ __all__ = [
     "safe_execute",
     "sql_auditor",
 ]
+
