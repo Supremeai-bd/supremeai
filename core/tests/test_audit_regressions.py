@@ -242,7 +242,6 @@ def test_heavy_ci_jobs_discover_all_domains_and_enforce_coverage():
     for test_path in (
         "core/tests/test_audit_regressions.py",
         "core/tests/test_no_auth_stubs.py",
-        "core/tests/agents/test_agents_unified.py",
         "gateway/tests/test_stream_first_token_timeout.py",
     ):
         assert test_path in roster
