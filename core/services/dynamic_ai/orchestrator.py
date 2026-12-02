@@ -35,7 +35,10 @@ except ImportError:
 # defined inside the `except ImportError` branch, so the normal/success
 # import path raised `NameError: name 'TaskType' is not defined` as soon
 # as the class body referencing it was evaluated.
-from core.contracts.canonical_status import TaskType  # noqa: F401
+from core.contracts.canonical_status import (  # noqa: F401
+    TaskType,
+    normalize_task_type,
+)
 try:
     from .learning_engine import LearningEngine
 except ImportError:
@@ -176,7 +179,7 @@ class DynamicAIOrchestrator:
 
         # Detect task type if not provided
         detected_task = (
-            TaskType(task_type) if task_type else self.learning_engine.detect_task_type(prompt)
+            normalize_task_type(task_type) if task_type else self.learning_engine.detect_task_type(prompt)
         )
 
         # Get ranked list of best providers for this task
