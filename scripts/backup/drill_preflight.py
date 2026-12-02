@@ -46,7 +46,8 @@ BLOCKING, INFO = "blocking", "info"
 
 
 @dataclass(frozen=True)
-class CheckResult:
+class DrillCheckResult:
+# Renamed from `CheckResult` (Issue #1102): a backup-drill preflight check.
     check_id: str
     severity: str  # BLOCKING | INFO
     ok: bool
@@ -56,17 +57,17 @@ class CheckResult:
 # ── check implementations (pure — root injectable for self-test) ────────────
 
 
-def check_drill_doc(root: Path) -> CheckResult:
+def check_drill_doc(root: Path) -> DrillCheckResult:
     path = root / DRILL_DOC
     if not path.is_file():
-        return CheckResult("drill_doc", BLOCKING, False, f"{DRILL_DOC} not found")
+        return DrillCheckResult("drill_doc", BLOCKING, False, f"{DRILL_DOC} not found")
     text = path.read_text(encoding="utf-8")
     missing = [m for m in REQUIRED_DOC_MARKERS if m not in text]
     if missing:
-        return CheckResult(
+        return DrillCheckResult(
             "drill_doc", BLOCKING, False, f"{DRILL_DOC} missing markers: {missing}"
         )
-    return CheckResult(
+    return DrillCheckResult(
         "drill_doc",
         BLOCKING,
         True,
@@ -74,13 +75,13 @@ def check_drill_doc(root: Path) -> CheckResult:
     )
 
 
-def check_rollback_crossref(root: Path) -> CheckResult:
+def check_rollback_crossref(root: Path) -> DrillCheckResult:
     path = root / ROLLBACK_DOC
     if path.is_file():
-        return CheckResult(
+        return DrillCheckResult(
             "rollback_crossref", BLOCKING, True, f"{ROLLBACK_DOC} present"
         )
-    return CheckResult(
+    return DrillCheckResult(
         "rollback_crossref",
         BLOCKING,
         False,
@@ -88,29 +89,29 @@ def check_rollback_crossref(root: Path) -> CheckResult:
     )
 
 
-def check_backup_tools(root: Path) -> CheckResult:
+def check_backup_tools(root: Path) -> DrillCheckResult:
     tool_dir = root / BACKUP_TOOL_DIR
     missing = [t for t in EXPECTED_BACKUP_TOOLS if not (tool_dir / t).is_file()]
     if missing:
-        return CheckResult(
+        return DrillCheckResult(
             "backup_tools", BLOCKING, False, f"missing backup tools: {missing}"
         )
-    return CheckResult(
+    return DrillCheckResult(
         "backup_tools", BLOCKING, True, f"{BACKUP_TOOL_DIR} tools present"
     )
 
 
-def check_db_url_presence(root: Path) -> CheckResult:
+def check_db_url_presence(root: Path) -> DrillCheckResult:
     """Presence-only INFO check — env values are NEVER read into output."""
     configured = [name for name in DB_URL_ENV_VARS if os_getenv_nonempty(name)]
     if configured:
-        return CheckResult(
+        return DrillCheckResult(
             "db_url",
             INFO,
             True,
             f"DB URL env present in names={configured} (values never read)",
         )
-    return CheckResult(
+    return DrillCheckResult(
         "db_url",
         INFO,
         True,
@@ -123,7 +124,7 @@ def os_getenv_nonempty(name: str) -> bool:
     return bool(value and value.strip())
 
 
-def run_checks(root: Path = REPO_ROOT) -> list[CheckResult]:
+def run_checks(root: Path = REPO_ROOT) -> list[DrillCheckResult]:
     return [
         check_drill_doc(root),
         check_rollback_crossref(root),
