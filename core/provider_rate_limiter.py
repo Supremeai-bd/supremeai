@@ -24,13 +24,8 @@ from typing import Any
 from core.config import settings
 
 
-class ProviderStatus(StrEnum):
-    AVAILABLE = "available"
-    RATE_LIMITED = "rate_limited"
-    DOWN = "down"
-    UNKNOWN = "unknown"
-
-
+# Union of all three provider-health sets.
+from core.contracts.canonical import ProviderStatus  # noqa: F401
 @dataclass
 class ProviderConfig:
     """Configuration for an AI provider."""

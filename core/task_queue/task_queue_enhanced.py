@@ -47,11 +47,15 @@ class QueueBackend(StrEnum):
     MEMORY = "memory"
 
 
-class TaskPriority(int, Enum):
+class EnhancedQueuePriority(int, Enum):
     LOW = 0
     NORMAL = 1
     HIGH = 2
     CRITICAL = 3
+
+
+# বাংলা মন্তব্য: বিদ্যমান caller-এর compatibility; নতুন class-এর একই identity, আলাদা logic নয়।
+TaskPriority = EnhancedQueuePriority
 
 
 @dataclass
