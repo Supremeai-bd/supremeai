@@ -29,12 +29,33 @@ export interface HitlDecision {
  * বাংলা মন্তব্য: admin-এর নিচের রোলে একটি approval request তৈরি করে HITL-এ পাঠায়।
  * রিটার্ন করা request-টি APPROVED হলে তবেই কলার আসল কাজটি করতে পারবে।
  * admin+ হলে null ফেরত দেয় (তারা নিজেরাই অনুমোদনকারী, তাই দ্বিগুণ বাধা নয়)।
+ *
+ * #1296 রুট-ফিক্স: আগে এই ফাংশন শর্তহীনভাবে নতুন PENDING request বানাত — ফলে
+ * কলার সঠিকভাবে APPROVED id জমা দিলেও হ্যান্ডলার আবার "HITL_APPROVAL_REQUIRED"
+ * ফেরত দিত এবং আসল লেখা (merge/delete) কখনোই চালানো হত না। এখন জমা দেওয়া id
+ * সত্যিই APPROVED এবং একই provider+action-এর হলে null (proceed) ফেরত যায়।
  */
 export async function requestWriteApproval(
   action: "push_file" | "merge_pr",
   metadata: Record<string, unknown>,
+  approvalRequestId?: string,
 ): Promise<HitlDecision | null> {
   if (roleRank(RequestContextStore.getRole()) >= HITL_EXEMPT_RANK) return null;
+
+  // বাংলা মন্তব্য: #1296 — জমা দেওয়া approvalRequestId আগে যাচাই হয়; মিললে
+  // "অনুমোদিত, এগিয়ে যাও" অর্থে null। মিল না পেলে fail-closed: নিচের
+  // নতুন-request পথে যায়, আর কল-সাইটের assertApproved স্পষ্ট ত্রুটি ছুড়ে দেয়।
+  if (approvalRequestId) {
+    const prior = globalApprovalManager.getRequest(approvalRequestId);
+    if (
+      prior &&
+      prior.state === "APPROVED" &&
+      prior.context.provider === "github" &&
+      prior.context.action === action
+    ) {
+      return null;
+    }
+  }
 
   const request = globalApprovalManager.createRequest({ provider: "github", action }, metadata);
   const riskLevel = globalRiskEngine.evaluate({ provider: "github", action });
@@ -62,6 +83,19 @@ export function assertApproved(requestId: string | undefined, action: string): v
     throw new Error(
       `Forbidden: approval request '${requestId}' is ${resolved.state}, not APPROVED. ` +
         `An admin must approve it via 'policy.approve' first.`,
+    );
+  }
+  // বাংলা মন্তব্য: #1296 হার্ডেনিং — অন্য action-এর অনুমোদিত request পুনঃব্যবহার বাধা।
+  // কল-সাইট টুল-নাম ("github.merge_pr") পাঠায়, request-এ সংরক্ষিত action হল
+  // ছোট-নাম ("merge_pr") — তাই "github." প্রিফিক্স ছেঁটে তুলনা করা হয়।
+  if (
+    resolved.context.provider !== "github" ||
+    resolved.context.action !== action.replace(/^github\./, "")
+  ) {
+    throw new Error(
+      `Forbidden: approval request '${requestId}' was issued for ` +
+        `${resolved.context.provider}.${resolved.context.action}, not ${action}. ` +
+        `Request a fresh approval for this exact action.`,
     );
   }
 }
@@ -283,11 +317,13 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         requireAgentOrAbove();
         assertAuthorizedRepo(owner, repo, "github.merge_pr");
 
-        // বাংলা মন্তব্য: PR merge সবচেয়ে বিপজ্জনক লেখা — admin-এর নিচে সবসময় HITL
+        // বাংলা মন্তব্য: PR merge সবচেয়ে বিপজ্জনক লেখা — admin-এর নিচে সবসময় HITL।
+        // #1296: কলারের জমা দেওয়া approvalRequestId এখানেই যায়, যাতে অনুমোদিত id
+        // থাকলে pending ফেরত না এসে আসল merge পর্যন্ত যাওয়া যায়।
         const pending = await requestWriteApproval("merge_pr", {
           owner, repo, pullNumber: pull_number, mergeMethod: merge_method ?? "squash",
           requestedBy: RequestContextStore.getRole(),
-        });
+        }, approvalRequestId);
         if (pending) {
           assertApproved(approvalRequestId, "github.merge_pr");
           return ok({
