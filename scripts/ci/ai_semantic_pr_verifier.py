@@ -157,6 +157,15 @@ def get_diff_text(files: list[str], pr_number: str | None = None) -> str:
         try:
             res = run_cmd(["gh", "pr", "diff", str(pr_number)])
             if res.returncode == 0 and res.stdout.strip():
+                if files and "diff --git " in res.stdout:
+                    wanted = {f.replace("\\", "/").strip().lstrip("/") for f in files}
+                    scoped = [
+                        "diff --git " + chunk
+                        for chunk in res.stdout.split("diff --git ")[1:]
+                        if chunk.splitlines()[0].split(" b/")[-1].strip() in wanted
+                    ]
+                    if scoped:
+                        return "".join(scoped)
                 return res.stdout
         except Exception as exc:
             print(f"::warning::PR diff retrieval failed ({type(exc).__name__})", file=sys.stderr)

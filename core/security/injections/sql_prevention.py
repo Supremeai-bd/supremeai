@@ -26,6 +26,15 @@ from pathlib import Path
 from typing import Any
 
 from core.monitoring.logging_config import logger
+from core.security.input_sanitizer import (
+    DANGEROUS_SQL_KEYWORDS as _DANGEROUS_SQL_KEYWORDS,
+)
+from core.security.input_sanitizer import (
+    InputSanitizer,
+)
+
+# বাংলা মন্তব্য (#1098): `InputSanitizer` এখন একক SSOT `core.security.input_sanitizer` থেকে re-export করা হয়।
+SQLInputSanitizer = InputSanitizer
 
 # ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -50,28 +59,6 @@ _SUSPICIOUS_PATTERNS: list[dict[str, Any]] = [
         "description": "String concat in WHERE clause",
     },
 ]
-
-# SQL keywords that should never appear in user input
-_DANGEROUS_SQL_KEYWORDS: frozenset[str] = frozenset(
-    {
-        "DROP",
-        "DELETE",
-        "TRUNCATE",
-        "ALTER",
-        "CREATE",
-        "INSERT",
-        "UPDATE",
-        "EXEC",
-        "EXECUTE",
-        "UNION",
-        "--",
-        "/*",
-        "*/",
-        "OR 1=1",
-        "OR '1'='1'",
-        'OR "1"="1"',
-    }
-)
 
 
 # ── Data Classes ──────────────────────────────────────────────────────────────
@@ -120,142 +107,6 @@ class SQLAuditReport:
             "findings": [f.to_dict() for f in self.findings],
             "summary": self.summary,
         }
-
-
-# ── InputSanitizer ────────────────────────────────────────────────────────────
-
-
-class InputSanitizer:
-    """Input validation and sanitization for database-safe operations.
-
-    বাংলা: ডাটাবেজ-নিরাপদ অপারেশনের জন্য ইনপুট ভ্যালিডেশন ও স্যানিটাইজেশন।
-    """
-
-    @staticmethod
-    def sanitize_string(value: str, max_length: int = 1000) -> str:
-        """Sanitize a string input for database operations.
-
-        Args:
-            value: Input string to sanitize
-            max_length: Maximum allowed length (default: 1000)
-
-        Returns:
-            Sanitized string
-        """
-        if not isinstance(value, str):
-            value = str(value)
-
-        # Truncate to max length
-        if len(value) > max_length:
-            value = value[:max_length]
-
-        # Remove null bytes
-        value = value.replace("\x00", "")
-
-        # Remove control characters (except common ones)
-        value = re.sub(r"[\x01-\x08\x0B\x0C\x0E-\x1F\x7F]", "", value)
-
-        return value
-
-    @staticmethod
-    def sanitize_identifier(identifier: str) -> str:
-        """Sanitize a database identifier (table name, column name).
-
-        Args:
-            identifier: Identifier to sanitize
-
-        Returns:
-            Sanitized identifier (only alphanumeric and underscore)
-
-        Raises:
-            ValueError: If identifier is empty or contains invalid characters
-        """
-        if not identifier or not isinstance(identifier, str):
-            raise ValueError("Identifier must be a non-empty string")
-
-        # Only allow alphanumeric and underscore
-        sanitized = re.sub(r"[^a-zA-Z0-9_]", "", identifier)
-
-        if not sanitized:
-            raise ValueError(f"Identifier '{identifier}' contains no valid characters")
-
-        if sanitized != identifier:
-            logger.warning(
-                f"Identifier sanitized: '{identifier}' → '{sanitized}'. Invalid characters removed."
-            )
-
-        return sanitized
-
-    @staticmethod
-    def contains_sql_injection(text: str) -> bool:
-        """Check if text contains potential SQL injection patterns.
-
-        Args:
-            text: Text to check
-
-        Returns:
-            True if suspicious SQL patterns detected
-        """
-        if not isinstance(text, str):
-            return False
-
-        text_upper = text.upper()
-
-        # Check for dangerous SQL keywords in user input
-        for keyword in _DANGEROUS_SQL_KEYWORDS:
-            if keyword in text_upper:
-                return True
-
-        # Check for SQL comment injection
-        if "--" in text or "/*" in text or "*/" in text:
-            return True
-
-        # Check for tautology patterns
-        tautology_patterns = [
-            r"OR\s+['\"]?\w+['\"]?\s*=\s*['\"]?\w+['\"]?",
-            r"OR\s+\d+\s*=\s*\d+",
-        ]
-        for pattern in tautology_patterns:
-            if re.search(pattern, text_upper):
-                return True
-
-        return False
-
-    @staticmethod
-    def sanitize_numeric(value: Any, default: int | float = 0) -> int | float:
-        """Sanitize numeric input.
-
-        Args:
-            value: Input value
-            default: Default value if conversion fails
-
-        Returns:
-            Sanitized numeric value
-        """
-        try:
-            if isinstance(value, int | float):
-                return value
-            return float(value)
-        except (ValueError, TypeError):
-            return default
-
-    @staticmethod
-    def sanitize_boolean(value: Any) -> bool:
-        """Sanitize boolean input.
-
-        Args:
-            value: Input value
-
-        Returns:
-            Boolean value
-        """
-        if isinstance(value, bool):
-            return value
-        if isinstance(value, str):
-            return value.lower() in ("true", "1", "yes", "on")
-        if isinstance(value, int | float):
-            return value != 0
-        return False
 
 
 # ── ParameterizedQueryBuilder ────────────────────────────────────────────────
@@ -750,6 +601,7 @@ __all__ = [
     "SQLAuditFinding",
     "SQLAuditReport",
     "SQLAuditor",
+    "SQLInputSanitizer",
     "input_sanitizer",
     "is_safe_query",
     "query_builder",
