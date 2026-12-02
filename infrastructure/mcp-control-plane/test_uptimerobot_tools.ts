@@ -5,41 +5,17 @@
  */
 import assert from "node:assert/strict";
 import { registerIntegrationTools } from "./src/tools/integrations.tools.js";
-import { RequestContextStore, type RequestContext } from "./src/policy/auth.context.js";
+import { type RequestContext } from "./src/policy/auth.context.js";
+import {
+  RequestContextStore,
+  agentCtx,
+  captureTools,
+  jsonResponse,
+  viewerCtx,
+  withMockFetch,
+} from "./test_integration_harness.js";
 
-type ToolHandler = (args: Record<string, unknown>) => Promise<{
-  isError?: boolean;
-  content: Array<{ type: string; text: string }>;
-}>;
-
-function captureTools(registerFn: (server: unknown) => Promise<void>): Promise<Map<string, ToolHandler>> {
-  const handlers = new Map<string, ToolHandler>();
-  const fakeServer = {
-    tool(name: string, ...rest: unknown[]) {
-      const handler = rest[rest.length - 1] as ToolHandler;
-      handlers.set(name, handler);
-    },
-  };
-  return registerFn(fakeServer).then(() => handlers);
-}
-
-async function withMockFetch(mockFetch: typeof fetch, run: () => Promise<void>): Promise<void> {
-  const original = globalThis.fetch;
-  globalThis.fetch = mockFetch;
-  try {
-    await run();
-  } finally {
-    globalThis.fetch = original;
-  }
-}
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-}
-
-const agentCtx: RequestContext = { role: "agent", authenticated: true, tenantBound: false };
 const adminCtx: RequestContext = { role: "admin", authenticated: true, tenantBound: false };
-const viewerCtx: RequestContext = { role: "viewer", authenticated: true, tenantBound: false };
 
 async function run(): Promise<void> {
   console.log("Running UptimeRobot write-tool tests (#1171)...");
