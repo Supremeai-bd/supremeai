@@ -26,12 +26,6 @@ queue:
     lane: agent
     status: open
     reason: "P0 fix (#1250): system_parity_audit compared deployed SHA against raw HEAD, ignoring that the deploy planner (plan_render_deploys.py) is deliberately path-filtered (autoDeploy:false, watch_paths). Verified live: rbac.py at the flagged 'stale' commit already contains my own earlier fix - the service wasn't frozen on old code, just not literally at HEAD. New check reuses the SAME watch_paths config the deployer uses (service_manifest.ts) via the GitHub compare API, fails closed on API failure/truncated diffs. Glob matcher verified byte-for-byte against Python fnmatch.fnmatchcase to guarantee the deployer and auditor can never disagree. 7 tests."
-  - pr: 1268
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
   - pr: 1264
     repo: supremeai
     level: 2
@@ -44,12 +38,6 @@ queue:
     lane: agent
     status: open
     reason: "Consolidates my own #1255 (learning store Supabase persistence, fixes #1182) plus #1259/#1260 (closure receipts for #1029 sync endpoints and #1189 bridge lifecycle correction) onto latest main. Verified the learning_gate.ts diff carries my fix intact (removes the local-file fs.readFileSync/writeFileSync implementation, replaces with the Supabase REST version)."
-  - pr: 1273
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
   - pr: 1275
     repo: supremeai
     level: 1
@@ -68,3 +56,15 @@ queue:
     lane: agent
     status: open
     reason: "Fixes #1101 (CRLF-through mirror drift): .gitattributes now normalizes to LF (`* text=auto eol=lf`, `*.py text eol=lf`) so jscpd/diff tooling stops being blinded by line-ending-only false-100%-changed reports; normalizes the one still-CRLF file (pr_manager.py, 225/225 lines, whitespace-only re-encode verified); adds gateway_agents_mirror_drift_guard.py, a fail-closed normalized-diff-line ratchet over 8 SSOT/consumer pairs in gateway/agents vs core, with a real --self-test (CRLF-twin proves 0 diff, injected real drift proves caught, improvement hint proves ratchet-tightening path) and live baseline recount; wired into run_all_guards.py roster with both --self-test and the live check. Verified in the diff that dead-copy claims were checked against real importers (core/tests/test_workers_phase5.py imports precognitive_watcher.py; agent_runner.py has its own test) before declining to delete, avoiding the #1226 stale-audit mistake."
+  - pr: 1268
+    repo: supremeai
+    level: 1
+    lane: agent
+    status: open
+    reason: "Fixes #1066 (Dependabot critical CVE floors): core/pyproject.toml bumps pillow ^12.3.0 -> ^13.0.0 (5 critical heap-overflow/Ghostscript-RCE CVEs fixed in 13.0.0) and sentence-transformers ^3.3.0 -> ^5.6.0 (CVE-2026-68770/GHSA-jhr6-gm9c-rqjv: trust_remote_code=False bypass allowing arbitrary code execution on local model load; GHSA patched floor is 5.6.0). Both version bumps checked compatible with existing python/torch floors in the same file (python ^3.11, torch ^2.5.0). Single-file, minimal, well-commented diff."
+  - pr: 1273
+    repo: supremeai
+    level: 1
+    lane: agent
+    status: open
+    reason: "Fixes #1090 (DEDUP_DETECT MERGE): folds detect_cross_repo_duplicates.py (482 lines) into detect_new_duplicates.py (673 lines) behind a new --scope {repo,cross-repo,both} flag; old entrypoint becomes a thin deprecation shim that re-exports the engines public surface object-identically (verified by test asserting getattr(shim,name) is getattr(engine,name) for every legacy name) and delegates main() to the cross-repo lane, so ops-maintenance.yml/deep-audit invocations and existing test imports keep working unchanged. repo-scope default behavior preserved exactly (max_new None-sentinel resolves to the old default 0). New tests/test_duplicate_detector_engine_merge.py covers the shim contract, scope-flag defaults, an injected cross-repo clone classified/baseline-diffed/allowlist-checked end-to-end, and same-repo pairs correctly excluded from cross-repo scope. Final deletion of the old file is explicitly left to landing-lane admin discretion rather than done unilaterally."
