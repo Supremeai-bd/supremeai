@@ -334,6 +334,7 @@ def main() -> int:
                         stream.write(render_queue_text(original, entries))
                 except OSError as exc:
                     print(f"::warning::queue-ফাইল-পুনর্লেখন ব্যর্থ — labels তবুও লাইভ-অনুযায়ী: {exc}")
+    entries = apply_manual_rank_overrides(entries, pr_labels)
     head = queue_head(entries)
     if args.next_pr:
         if head and head.get("status", "open") == "open":
