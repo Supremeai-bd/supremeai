@@ -9,7 +9,7 @@ percent / trend। এটি top memory consumers ও memory regression detectio
 
 from __future__ import annotations
 
-import enum
+
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -19,15 +19,21 @@ from pydantic import BaseModel, Field
 from adaptive_engine._store import get_conn, jdump, jload
 
 
-class HealthStatus(enum.StrEnum):
-    HEALTHY = "HEALTHY"
-    DEGRADED = "DEGRADED"
-    WARNING = "WARNING"
-    CRITICAL = "CRITICAL"
-    UNKNOWN = "UNKNOWN"
-    MAINTENANCE = "MAINTENANCE"
-
-
+# ── Canonical vocabulary (Issue #1096) ───────────────────────────────────
+# This module declared its own HealthStatus with UPPERCASE values, which is
+# why the same service could read as `healthy` in one probe and `HEALTHY` in
+# another and never compare equal. It is now the SAME object as the canonical
+# vocabulary.
+#
+# WIRE-FORMAT NOTE: `str(HealthStatus.HEALTHY)` changes from "HEALTHY" to
+# "healthy". That is the fix, not a side effect — the lowercase spelling is
+# what every external consumer (health_routes, health_check, UptimeRobot,
+# Render probes) already used. No frontend reads this field.
+#
+# DB COMPATIBILITY: rows written before this change hold "HEALTHY". The read
+# paths below therefore go through `normalize_health_status()`, whose alias
+# map accepts every legacy spelling, so old rows keep loading.
+from core.contracts.canonical_status import HealthStatus, normalize_health_status  # noqa: F401
 class MemoryInfo(BaseModel):
     """Memory usage snapshot."""
 
@@ -39,13 +45,19 @@ class MemoryInfo(BaseModel):
 
 
 # বাংলা: ROADMAP §41 — severity ordering, composite scoring-এ ব্যবহৃত।
+# বাংলা: ROADMAP §41 — severity ordering, composite scoring-এ ব্যবহৃত।
+#
+# Issue #1096: WARNING and DEGRADED are one canonical member now, as are
+# CRITICAL and UNHEALTHY. Where two legacy levels collapse, the WORSE severity
+# is kept — a monitoring scale must never under-report. The gaps (3, and the
+# jump 2 -> 4) are intentional: they preserve the original relative ordering, so
+# `composite_status()` returns the same member it did before.
 _SEVERITY = {
     HealthStatus.HEALTHY: 0,
     HealthStatus.MAINTENANCE: 1,
     HealthStatus.UNKNOWN: 2,
-    HealthStatus.WARNING: 3,
-    HealthStatus.DEGRADED: 4,
-    HealthStatus.CRITICAL: 5,
+    HealthStatus.DEGRADED: 4,    # was WARNING(3) + DEGRADED(4) -> keep the worse
+    HealthStatus.UNHEALTHY: 5,   # was CRITICAL(5)
 }
 
 
@@ -250,7 +262,7 @@ class HealthAggregator:
         deps = jload(row["dependency_health"], {})
         return UnifiedHealth(
             resource_id=row["resource_id"],
-            status=HealthStatus(row["status"]),
+            status=normalize_health_status(row["status"]),  # accepts legacy "HEALTHY" rows
             availability=float(row["availability"] or 0),
             latency_ms=row["latency_ms"],
             error_rate=row["error_rate"],
@@ -263,7 +275,7 @@ class HealthAggregator:
             startup_memory_mb=row["startup_memory_mb"],
             idle_memory_mb=row["idle_memory_mb"],
             version=row["version"],
-            dependency_health={k: HealthStatus(v) for k, v in deps.items()},
+            dependency_health={k: normalize_health_status(v) for k, v in deps.items()},
             captured_at=row["captured_at"],
             metadata=jload(row["metadata"], {}),
         )
