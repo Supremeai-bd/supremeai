@@ -24,7 +24,7 @@ except ImportError:
     from services.scraper.security import is_safe_url
     from services.scraper.web_scraper import WebScraper
 from fastapi import APIRouter, FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 MAX_CONCURRENCY = int(os.getenv("SCRAPER_MAX_CONCURRENCY", "3"))
 TIMEOUT_SECONDS = int(os.getenv("SCRAPER_TIMEOUT_SECONDS", "45"))
@@ -36,9 +36,12 @@ _scraper = WebScraper()
 _agent = BrowserAgent(headless=True)
 
 
-class ScrapeRequest(BaseModel):
-    url: str
-    extraction_prompt: str | None = None
+class ScraperMicroserviceRequest(BaseModel):
+    # Renamed from `ScrapeRequest` (Issue #1102) and hardened to match
+    # browser/request_models.py's BrowserServiceScrapeRequest, the one copy
+    # of this shape that already bounded its fields.
+    url: str = Field(min_length=1, max_length=2048)
+    extraction_prompt: str | None = Field(default=None, max_length=20_000)
 
 
 @router.get("/health")
@@ -60,7 +63,7 @@ async def health_check():
 
 
 @router.post("/scrape")
-async def scrape(request: ScrapeRequest):
+async def scrape(request: ScraperMicroserviceRequest):
     if not request.url:
         raise HTTPException(status_code=400, detail="URL is required")
     if not is_safe_url(request.url):
@@ -111,3 +114,4 @@ async def recipe(request: RecipeRequest):
 
 
 app.include_router(router)
+
