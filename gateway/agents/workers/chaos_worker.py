@@ -49,7 +49,11 @@ class AuditResult:
         }
 
 
-class CircuitBreaker:
+class ChaosGateBreaker:
+# Renamed from `CircuitBreaker` (Issue #1102): the gateway copy of the chaos
+# worker still carried its own independent breaker while core/workers had
+# already moved onto the canonical one. Renamed so the two are distinguishable
+# and this one no longer looks interchangeable with the resilience breaker.
     """Stateful circuit breaker protecting deployment gates from transient lockouts."""
 
     def __init__(self, failure_threshold: int = 3, cooldown_seconds: int = 300) -> None:
@@ -87,7 +91,7 @@ class NightlyChaosAuditor:
         self.target_url = os.getenv("STAGING_REPLICA_URL", "").rstrip("/")
         if not self.target_url:
             logger.warning("Chaos auditor disabled: STAGING_REPLICA_URL is not configured")
-        self.circuit_breaker = CircuitBreaker(failure_threshold=3, cooldown_seconds=300)
+        self.circuit_breaker = ChaosGateBreaker(failure_threshold=3, cooldown_seconds=300)
         self.stats = {"total_audits": 0, "passed": 0, "failed": 0}
 
     @with_error_bus("chaos_audit_run")
