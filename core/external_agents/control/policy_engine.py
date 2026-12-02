@@ -32,7 +32,7 @@ from external_agents.contracts.task_contract import TaskContract
 from external_agents.providers.registry import (
     ChannelPolicy,
     ExecutionMode,
-    ProviderRegistry,
+    ExternalAgentProviderRegistry,
 )
 
 __all__ = [
@@ -89,7 +89,7 @@ class PolicyEngine:
 
     def __init__(
         self,
-        registry: ProviderRegistry,
+        registry: ExternalAgentProviderRegistry,
         user_config: UserChannelConfig | None = None,
         compliance_checks: list[ComplianceCheck] | None = None,
     ) -> None:
@@ -204,3 +204,4 @@ class PolicyEngine:
             p.value: self.evaluate(p.value, self.registry.preferred_mode(p), task)
             for p in task.allowed_providers
         }
+
