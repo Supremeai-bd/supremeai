@@ -20,12 +20,6 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1165
-    repo: supremeai
-    level: 1
-    lane: agent
-    status: open
-    reason: "Security-name collision fix: four distinct InputSanitizer classes renamed to the threat each addresses (#1102). 74 tests green, duplication guard passed, no behavioural change."
   - pr: 1196
     repo: supremeai
     level: 1
