@@ -1,0 +1,891 @@
+diff --git a/.github/workflows/cross-repo-issue-sync.yml b/.github/workflows/cross-repo-issue-sync.yml
+index 6ce3b8d..d027e05 100644
+--- a/.github/workflows/cross-repo-issue-sync.yml
++++ b/.github/workflows/cross-repo-issue-sync.yml
+@@ -1,7 +1,12 @@
+-name: 'Cross-Repo Issue & Label Sync (Real-Time + Nightly Reconcile)'
++name: 'Cross-Repo Issue, Label, Comment & Mirror Sync (Real-Time + Nightly Reconcile)'
+ 
+ # বাংলা মন্তব্য: ইস্যু #310 (পিয়ার: Supremeai-bd/supremeai#1071) — দুই রেপোর ইস্যু,
+ # প্রায়োরিটি/স্ট্যাটাস লেবেল এবং ক্লেইম স্ট্যাটাস রিয়েল-টাইমে সিঙ্ক করে ডুপ্লিকেট এজেন্ট-কাজ প্রতিরোধ করে।
++# বাংলা মন্তব্য (Bi-Directional Issue & Label Sync Spec): সব লেবেল (টার্গেটে না থাকলে তৈরি করে),
++# issue_comment (created/edited/deleted) এবং ১০০% ইউনিয়ন ব্যাকফিল। লুপ প্রতিরোধ: issue body-তে
++# `cross-repo-sync:pair` মার্কার, কমেন্টে `cross-repo-comment:src` মার্কার ও idempotent diff (ইকো = no-op)।
++# main push → supremeai-কে `public-main-push` dispatch (PR কিউ রিফ্রেশ + public-mirror/ সিঙ্ক)।
++# পুরোনো unified-pipeline-এর notify-private-pr-queue (paths-filtered) এখানে একীভূত — ডুপ্লিকেট dispatch নেই।
+ 
+ on:
+   issues:
+@@ -14,6 +19,14 @@ on:
+       - reopened
+       - assigned
+       - unassigned
++  issue_comment:
++    types:
++      - created
++      - edited
++      - deleted
++  push:
++    branches:
++      - main
+   repository_dispatch:
+     types:
+       - peer-issue-event
+@@ -38,7 +51,8 @@ permissions:
+ concurrency:
+   group: >-
+     cross-repo-issue-sync-${{
+-      github.event_name == 'issues' && format('{0}-{1}', github.repository, github.event.issue.number) ||
++      (github.event_name == 'issues' || github.event_name == 'issue_comment') && format('{0}-{1}', github.repository, github.event.issue.number) ||
++      github.event_name == 'push' && format('mirror-{0}', github.sha) ||
+       github.event_name == 'repository_dispatch' && format('{0}-{1}', github.event.client_payload.source_repo || 'peer', github.event.client_payload.issue_number || github.run_id) ||
+       'reconcile'
+     }}
+@@ -46,9 +60,13 @@ concurrency:
+ 
+ jobs:
+   sync-issues:
+-    name: 'Sync Issue & Priority/Status Labels Across Repos'
++    name: 'Sync Issue, Labels & Comments Across Repos'
++    # বাংলা: PR-এর কমেন্ট (issue_comment PR-এও ফায়ার হয়) এবং push ইভেন্ট এই জবে নয়।
++    if: >-
++      github.event_name != 'push' &&
++      (github.event_name != 'issue_comment' || !github.event.issue.pull_request)
+     runs-on: ubuntu-latest
+-    timeout-minutes: 5
++    timeout-minutes: 30
+     steps:
+       - name: Checkout Repository
+         uses: actions/checkout@v5
+@@ -64,6 +82,12 @@ jobs:
+           EVENT_NAME: ${{ github.event_name }}
+           CURRENT_REPO: ${{ github.repository }}
+           EVENT_ISSUE_NUMBER: ${{ github.event.issue.number || '' }}
++          EVENT_ACTION: ${{ github.event.action || '' }}
++          EVENT_LABEL: ${{ github.event.label.name || '' }}
++          EVENT_COMMENT_ID: ${{ github.event.comment.id || '' }}
++          DISPATCH_ACTION: ${{ github.event.client_payload.action || '' }}
++          DISPATCH_LABEL: ${{ github.event.client_payload.label || '' }}
++          DISPATCH_COMMENT_ID: ${{ github.event.client_payload.comment_id || '' }}
+           DISPATCH_SOURCE_REPO: ${{ github.event.client_payload.source_repo || '' }}
+           DISPATCH_ISSUE_NUMBER: ${{ github.event.client_payload.issue_number || '' }}
+           INPUT_ISSUE_NUMBER: ${{ inputs.issue_number || '' }}
+@@ -75,21 +99,55 @@ jobs:
+             exit 1
+           fi
+ 
+-          if [ "$EVENT_NAME" = "issues" ] && [ -n "$EVENT_ISSUE_NUMBER" ]; then
+-            python3 scripts/ci/sync_issue_cross_repo.py \
+-              --source-repo "$CURRENT_REPO" \
+-              --issue-number "$EVENT_ISSUE_NUMBER" \
+-              --verify
++          # বাংলা: labeled/unlabeled → শুধু ঐ লেবেলের ডেল্টা; comment → কমেন্ট সিঙ্ক; বাকি → পূর্ণ ইস্যু সিঙ্ক।
++          run_event() {
++            local src="$1" num="$2" action="$3" label="$4" comment_id="$5"
++            local args=(--source-repo "$src" --issue-number "$num")
++            if [ -n "$comment_id" ]; then
++              args+=(--comment-id "$comment_id" --comment-action "$action")
++            else
++              args+=(--verify)
++              if [ -n "$label" ] && { [ "$action" = "labeled" ] || [ "$action" = "unlabeled" ]; }; then
++                args+=(--label "$label" --label-action "$action")
++              fi
++            fi
++            python3 scripts/ci/sync_issue_cross_repo.py "${args[@]}"
++          }
++
++          if { [ "$EVENT_NAME" = "issues" ] || [ "$EVENT_NAME" = "issue_comment" ]; } && [ -n "$EVENT_ISSUE_NUMBER" ]; then
++            run_event "$CURRENT_REPO" "$EVENT_ISSUE_NUMBER" "$EVENT_ACTION" "$EVENT_LABEL" "$EVENT_COMMENT_ID"
+           elif [ "$EVENT_NAME" = "repository_dispatch" ] && [ -n "$DISPATCH_SOURCE_REPO" ] && [ -n "$DISPATCH_ISSUE_NUMBER" ]; then
+-            python3 scripts/ci/sync_issue_cross_repo.py \
+-              --source-repo "$DISPATCH_SOURCE_REPO" \
+-              --issue-number "$DISPATCH_ISSUE_NUMBER" \
+-              --verify
++            run_event "$DISPATCH_SOURCE_REPO" "$DISPATCH_ISSUE_NUMBER" "$DISPATCH_ACTION" "$DISPATCH_LABEL" "$DISPATCH_COMMENT_ID"
+           elif [ -n "$INPUT_ISSUE_NUMBER" ]; then
+             python3 scripts/ci/sync_issue_cross_repo.py \
+               --source-repo "$CURRENT_REPO" \
+               --issue-number "$INPUT_ISSUE_NUMBER" \
+               --verify
+           else
+-            python3 scripts/ci/sync_issue_cross_repo.py --reconcile --limit 60
++            # বাংলা: ১০০% ইউনিয়ন ব্যাকফিল (সব ওপেন ইস্যু, লেবেল ও কমেন্টসহ)।
++            python3 scripts/ci/sync_issue_cross_repo.py --reconcile --limit 0
++          fi
++
++  notify-private-main-push:
++    name: 'Notify supremeai (PR queue + public-mirror sync) on Main Push'
++    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
++    runs-on: ubuntu-latest
++    timeout-minutes: 2
++    steps:
++      - name: Dispatch public-main-push to Supremeai-bd/supremeai
++        env:
++          GH_TOKEN: ${{ secrets.ORG_SYNC_TOKEN || secrets.ORGANIZATION_SYNC_TOKEN || secrets.SELF_HEAL_PAT || secrets.OPEN_SYNC_PAT || secrets.SYNC_PAT }}
++          HEAD_SHA: ${{ github.sha }}
++          HEAD_MSG: ${{ github.event.head_commit.message || '' }}
++        run: |
++          set -euo pipefail
++          if [ -z "${GH_TOKEN:-}" ]; then
++            echo "::error::Missing cross-repo token — supremeai public-mirror/ সিঙ্ক হবে না।"
++            exit 1
+           fi
++          # বাংলা: মিরর-বট নিজেই এই কমিট এনেছে ([skip-mirror-sync]) হলেও dispatch হয় — PR কিউ রিফ্রেশ দরকার;
++          # supremeai পাশে কনটেন্ট-সমতা চেক ইকো-লুপকে no-op করে।
++          gh api repos/Supremeai-bd/supremeai/dispatches -X POST \
++            -f event_type=public-main-push \
++            -F "client_payload[sha]=$HEAD_SHA" \
++            -F "client_payload[skip_mirror]=$(case "$HEAD_MSG" in *'[skip-mirror-sync]'*) echo true;; *) echo false;; esac)"
+diff --git a/.github/workflows/unified-pipeline.yml b/.github/workflows/unified-pipeline.yml
+index 29a62a1..4c92448 100644
+--- a/.github/workflows/unified-pipeline.yml
++++ b/.github/workflows/unified-pipeline.yml
+@@ -847,14 +847,3 @@ jobs:
+           echo "### Server Budget Report (A6)" >> "$GITHUB_STEP_SUMMARY"
+           echo "- \`server.ts\` lines: **$LINES**" >> "$GITHUB_STEP_SUMMARY"
+           echo "- Registered route modules (\`src/server/routes/*.ts\`): **$ROUTERS**" >> "$GITHUB_STEP_SUMMARY"
+-
+-  notify-private-pr-queue:
+-    name: Notify SupremeAI PR Queue on Main Push
+-    runs-on: ubuntu-latest
+-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+-    steps:
+-      - name: Dispatch public-main-push to Supremeai-bd/supremeai
+-        env:
+-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+-        run: |
+-          gh api repos/Supremeai-bd/supremeai/dispatches -f event_type=public-main-push || true
+diff --git a/scripts/ci/sync_issue_cross_repo.py b/scripts/ci/sync_issue_cross_repo.py
+index bee47c2..2f2245b 100644
+--- a/scripts/ci/sync_issue_cross_repo.py
++++ b/scripts/ci/sync_issue_cross_repo.py
+@@ -7,6 +7,8 @@ scripts/ci/sync_issue_cross_repo.py — Real-time Cross-Repo Issue & Label Sync
+   এবং `Supremeai-bd/supremeai-public` মিরর) মধ্যে রিয়েল-টাইম ইস্যু সিঙ্ক, প্রায়োরিটি/স্ট্যাটাস লেবেল সিঙ্ক,
+   ক্রস-ভিজিবিলিটি সিক্রেট স্যানিটাইজেশন, দ্বিভাষিক (বাংলা+ইংরেজি) ডুপ্লিকেট শনাক্তকরণ (similarity > 0.86),
+   এবং পরমাণবিক ক্রস-রেপো ক্লেইম যাচাই (409 Conflict) বাস্তবায়ন করে।
++  সম্পূর্ণ লেবেল মিরর (টার্গেটে না থাকলে লেবেল তৈরি), রিয়েল-টাইম labeled/unlabeled ডেল্টা,
++  issue_comment (created/edited/deleted) সিঙ্ক এবং পেজিনেটেড ১০০% ইউনিয়ন ব্যাকফিল (--reconcile --limit 0)।
+ """
+ 
+ from __future__ import annotations
+@@ -29,6 +31,11 @@ PUBLIC_REPO = "Supremeai-bd/supremeai-public"
+ MIRROR_LABEL = "cross-repo-mirror"
+ DUPLICATE_LABEL = "possible-duplicate"
+ DUPLICATE_SIMILARITY_THRESHOLD = 0.86
++# বাংলা: প্রতি-রেপো লোকাল লেবেল — কখনো অন্য রেপোতে ভ্রমণ করে না।
++LOCAL_ONLY_LABELS = frozenset({MIRROR_LABEL, DUPLICATE_LABEL})
++LOCAL_ONLY_LABEL_PREFIXES = ("queue:", "hold:")
++LOCAL_COMMENT_MARKER = "<!-- cross-repo-local -->"
++MAX_PAGES = 50
+ 
+ PRIORITY_LABELS = frozenset(
+     {
+@@ -71,6 +78,9 @@ SYNC_MARKER_RE = re.compile(
+ PEER_HEADER_RE = re.compile(
+     r"Peer:\s*`?(?P<repo>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#(?P<num>\d+)`?"
+ )
++COMMENT_MARKER_RE = re.compile(
++    r"<!--\s*cross-repo-comment:src=(?P<src>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#\d+/c\d+)\s*-->"
++)
+ CLAIM_COMMENT_RE = re.compile(
+     r"(?:<!--\s*claim-marker:agent=(?P<marker_agent>[^\s,>]+)|claimed[_ -]?by[:=]\s*`?(?P<plain_agent>[A-Za-z0-9_.-]+)`?)",
+     re.IGNORECASE,
+@@ -160,8 +170,11 @@ def sanitize_cross_repo_text(text: str | None) -> str:
+ 
+ 
+ def is_synced_plane_label(label: str) -> bool:
++    """বাংলা: লোকাল-অনলি (mirror/duplicate/queue:/hold:) ছাড়া সব লেবেলই সিঙ্ক হয়।"""
+     clean = label.strip()
+-    return clean in PRIORITY_LABELS or clean.startswith("status:")
++    if not clean or clean in LOCAL_ONLY_LABELS:
++        return False
++    return not clean.startswith(LOCAL_ONLY_LABEL_PREFIXES)
+ 
+ 
+ def infer_title_priority_label(title: str | None) -> str | None:
+@@ -178,22 +191,29 @@ def compute_desired_labels(
+     target_existing_labels: list[str],
+     title: str | None = None,
+     add_mirror_label: bool = True,
++    label_delta: tuple[str, str] | None = None,
+ ) -> list[str]:
+-    """শুধু priority plane + status:* plane ভ্রমণ করে; স্থানীয় লেবেল অপরিবর্তিত থাকে।"""
+-    local_target = [
+-        lbl
+-        for lbl in target_existing_labels
+-        if not is_synced_plane_label(lbl) and lbl != MIRROR_LABEL
+-    ]
+-    synced_from_source = [lbl for lbl in source_labels if is_synced_plane_label(lbl)]
+-
+-    has_priority = any(lbl in PRIORITY_LABELS for lbl in synced_from_source)
+-    if not has_priority:
+-        inferred = infer_title_priority_label(title)
+-        if inferred:
+-            synced_from_source.append(inferred)
+-
+-    combined = set(local_target) | set(synced_from_source)
++    """বাংলা: লেবেল মিরর নীতি।
++
++    * label_delta=("add"|"remove", name): রিয়েল-টাইম labeled/unlabeled — শুধু ঐ লেবেলটি যোগ/বাদ;
++      ইকো-ইভেন্ট নো-অপ হয় বলে লুপ/রেস-জনিত লেবেল হারানো অসম্ভব।
++    * অন্যথায় ইউনিয়ন: টার্গেটের বিদ্যমান লেবেল অক্ষত + সোর্সের সব সিঙ্কযোগ্য লেবেল যোগ।
++    """
++    combined = set(target_existing_labels) - {MIRROR_LABEL}
++    if label_delta is not None:
++        op, name = label_delta
++        if is_synced_plane_label(name):
++            if op == "add":
++                combined.add(name)
++            elif op == "remove":
++                combined.discard(name)
++    else:
++        synced_from_source = [lbl for lbl in source_labels if is_synced_plane_label(lbl)]
++        if not any(lbl in PRIORITY_LABELS for lbl in synced_from_source + list(combined)):
++            inferred = infer_title_priority_label(title)
++            if inferred:
++                synced_from_source.append(inferred)
++        combined |= set(synced_from_source)
+     if add_mirror_label or MIRROR_LABEL in target_existing_labels:
+         combined.add(MIRROR_LABEL)
+     return sorted(combined)
+@@ -307,6 +327,20 @@ def _extract_label_names(issue: dict[str, Any]) -> list[str]:
+     return out
+ 
+ 
++def paginate(url: str, api_fn: ApiFn = gh_api_request, per_page: int = 100) -> list[Any]:
++    """বাংলা: GitHub list-endpoint পেজিনেশন (প্রথম ১০০-তে থেমে গেলে পুরোনো পেয়ার হারিয়ে ডুপ্লিকেট হত)।"""
++    sep = "&" if "?" in url else "?"
++    out: list[Any] = []
++    for page in range(1, MAX_PAGES + 1):
++        status, payload = api_fn(f"{url}{sep}per_page={per_page}&page={page}", "GET", None)
++        if status != 200 or not isinstance(payload, list):
++            raise RuntimeError(f"Failed listing {url} (HTTP {status}): {payload}")
++        out.extend(payload)
++        if len(payload) < per_page:
++            break
++    return out
++
++
+ def list_repo_issues(
+     repo: str,
+     state: str = "all",
+@@ -374,6 +408,184 @@ def _fetch_or_lookup_peer(
+     return None
+ 
+ 
++def _get_issue(repo: str, number: int, api_fn: ApiFn) -> dict[str, Any] | None:
++    status, payload = api_fn(f"https://api.github.com/repos/{repo}/issues/{int(number)}", "GET", None)
++    if status != 200 or not isinstance(payload, dict) or "pull_request" in payload:
++        return None
++    return payload
++
++
++def lookup_peer_by_marker(
++    source_issue: dict[str, Any], peer_repo: str, api_fn: ApiFn
++) -> dict[str, Any] | None:
++    """বাংলা: `Peer:` হেডার/মার্কারে ঘোষিত পিয়ার নম্বর সরাসরি GET — লিস্ট-সীমা ছাড়াই নিশ্চিত মিল।
++
++    find_peer_issue-এর অগ্রাধিকার-নিয়ম (হেডার > মার্কার, SSOT-এ non-mirror) হুবহু মানে; খালি লিস্ট
++    দেওয়ায় কেবল ঘোষিত নম্বরই যাচাই হয় (পূর্ণ লিস্টিং fallback কলারের দায়িত্ব)।
++    """
++    if not parse_sync_marker(source_issue.get("body")) and not extract_body_peer_numbers(
++        source_issue.get("body"), peer_repo
++    ):
++        return None
++    return find_peer_issue("", source_issue, peer_repo, [], api_fn=api_fn)
++
++
++def ensure_labels_exist(
++    target_repo: str,
++    wanted: list[str],
++    source_issue: dict[str, Any],
++    api_fn: ApiFn = gh_api_request,
++    cache: dict[str, set[str]] | None = None,
++) -> list[str]:
++    """বাংলা: টার্গেট রেপোতে না থাকা লেবেল আগে সোর্সের রং/বিবরণসহ তৈরি করে; তৈরি হওয়া নাম ফেরত দেয়।"""
++    store = cache if cache is not None else {}
++    if target_repo not in store:
++        names = paginate(f"https://api.github.com/repos/{target_repo}/labels", api_fn)
++        store[target_repo] = {str(x.get("name")) for x in names if isinstance(x, dict)}
++    existing_lower = {n.lower() for n in store[target_repo]}
++    meta = {
++        str(x.get("name")): x
++        for x in source_issue.get("labels") or []
++        if isinstance(x, dict) and x.get("name")
++    }
++    created: list[str] = []
++    for name in wanted:
++        if name.lower() in existing_lower:
++            continue
++        info = meta.get(name, {})
++        payload = {"name": name, "color": str(info.get("color") or "ededed")}
++        if info.get("description"):
++            payload["description"] = str(info["description"])[:100]
++        status, _ = api_fn(f"https://api.github.com/repos/{target_repo}/labels", "POST", payload)
++        if status in (200, 201, 422):  # 422 = ইতিমধ্যে আছে (রেস)
++            store[target_repo].add(name)
++            existing_lower.add(name.lower())
++            created.append(name)
++        else:
++            raise RuntimeError(f"Failed creating label {name!r} in {target_repo} (HTTP {status})")
++    return created
++
++
++def format_comment_marker(repo: str, issue_number: int, comment_id: int) -> str:
++    return f"<!-- cross-repo-comment:src={repo}#{int(issue_number)}/c{int(comment_id)} -->"
++
++
++def is_mirror_exempt_comment(body: str | None) -> bool:
++    """বাংলা: মিরর-কমেন্ট (লুপ প্রতিরোধ), ক্লেইম-মার্কার (দুই রেপোতে আলাদাভাবে লেখা) ও লোকাল বট-নোট সিঙ্ক হয় না।"""
++    text = str(body or "")
++    return bool(COMMENT_MARKER_RE.search(text)) or "claim-marker:" in text or LOCAL_COMMENT_MARKER in text
++
++
++def _mirror_comment_body(source_repo: str, issue_number: int, comment: dict[str, Any]) -> str:
++    author = str((comment.get("user") or {}).get("login") or "unknown")
++    marker = format_comment_marker(source_repo, issue_number, int(comment["id"]))
++    core = sanitize_cross_repo_text(str(comment.get("body") or ""))
++    return f"{marker}\n> 💬 **@{author}** — `{source_repo}#{issue_number}`\n\n{core}".rstrip()
++
++
++def _index_mirror_comments(peer_comments: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
++    out: dict[str, dict[str, Any]] = {}
++    for item in peer_comments:
++        match = COMMENT_MARKER_RE.search(str(item.get("body") or ""))
++        if match:
++            out[match.group("src")] = item
++    return out
++
++
++def sync_comment(
++    source_repo: str,
++    issue_number: int,
++    comment_id: int,
++    action: str,
++    peer_repo: str | None = None,
++    dry_run: bool = False,
++    api_fn: ApiFn = gh_api_request,
++) -> dict[str, Any]:
++    """বাংলা: একটি issue_comment ইভেন্ট (created/edited/deleted) পিয়ার ইস্যুতে প্রতিফলিত করে।"""
++    resolved_peer = peer_repo or resolve_peer_repo(source_repo)
++    source_issue = _get_issue(source_repo, issue_number, api_fn)
++    if source_issue is None:
++        return {"action": "skipped", "reason": "not_an_issue"}
++    peer_issue = lookup_peer_by_marker(source_issue, resolved_peer, api_fn)
++    if peer_issue is None:
++        if action == "deleted":
++            return {"action": "skipped", "reason": "unpaired"}
++        res = sync_single_issue(source_repo, issue_number, peer_repo=resolved_peer, dry_run=dry_run,
++                                detect_duplicates=False, api_fn=api_fn)
++        if dry_run or "peer" not in res:
++            return {"action": "would_pair_then_sync", "issue": res}
++        return {"action": "paired_with_comments", "issue": res}  # নতুন পেয়ারে সব কমেন্ট ব্যাকফিল হয়েছে
++    peer_num = int(peer_issue["number"])
++    src_ref = f"{source_repo}#{int(issue_number)}/c{int(comment_id)}"
++    peer_comments = paginate(
++        f"https://api.github.com/repos/{resolved_peer}/issues/{peer_num}/comments", api_fn
++    )
++    existing = _index_mirror_comments(peer_comments).get(src_ref)
++    base = f"https://api.github.com/repos/{resolved_peer}/issues/comments"
++    if action == "deleted":
++        if existing is None:
++            return {"action": "noop", "ref": src_ref}
++        if not dry_run:
++            api_fn(f"{base}/{int(existing['id'])}", "DELETE", None)
++        return {"action": "deleted", "ref": src_ref}
++    status, comment = api_fn(
++        f"https://api.github.com/repos/{source_repo}/issues/comments/{int(comment_id)}", "GET", None
++    )
++    if status != 200 or not isinstance(comment, dict):
++        return {"action": "skipped", "reason": f"comment_unreadable_{status}"}
++    if is_mirror_exempt_comment(comment.get("body")):
++        return {"action": "skipped", "reason": "mirror_or_local_comment"}
++    body = _mirror_comment_body(source_repo, issue_number, comment)
++    if existing is not None:
++        if str(existing.get("body") or "").strip() == body.strip():
++            return {"action": "noop", "ref": src_ref}
++        if not dry_run:
++            api_fn(f"{base}/{int(existing['id'])}", "PATCH", {"body": body})
++        return {"action": "updated", "ref": src_ref}
++    if not dry_run:
++        api_fn(
++            f"https://api.github.com/repos/{resolved_peer}/issues/{peer_num}/comments",
++            "POST",
++            {"body": body},
++        )
++    return {"action": "created", "ref": src_ref}
++
++
++def backfill_comments(
++    source_repo: str,
++    issue_number: int,
++    peer_repo: str,
++    peer_num: int,
++    dry_run: bool = False,
++    api_fn: ApiFn = gh_api_request,
++) -> int:
++    """বাংলা: সোর্সের যেসব মানব-কমেন্টের মিরর পিয়ারে নেই সেগুলো তৈরি করে (ব্যাকফিল/নতুন পেয়ার)।"""
++    src_comments = paginate(
++        f"https://api.github.com/repos/{source_repo}/issues/{int(issue_number)}/comments", api_fn
++    )
++    peer_comments = paginate(
++        f"https://api.github.com/repos/{peer_repo}/issues/{int(peer_num)}/comments", api_fn
++    )
++    mirrored = _index_mirror_comments(peer_comments)
++    created = 0
++    for comment in src_comments:
++        if not isinstance(comment, dict) or comment.get("id") is None:
++            continue
++        if is_mirror_exempt_comment(comment.get("body")):
++            continue
++        ref = f"{source_repo}#{int(issue_number)}/c{int(comment['id'])}"
++        if ref in mirrored:
++            continue
++        if not dry_run:
++            api_fn(
++                f"https://api.github.com/repos/{peer_repo}/issues/{int(peer_num)}/comments",
++                "POST",
++                {"body": _mirror_comment_body(source_repo, issue_number, comment)},
++            )
++        created += 1
++    return created
++
++
+ def find_peer_issue(
+     source_repo: str,
+     source_issue: dict[str, Any],
+@@ -654,6 +866,7 @@ def detect_and_flag_duplicates(
+                     "POST",
+                     {
+                         "body": (
++                            f"{LOCAL_COMMENT_MARKER}\n"
+                             f"⚠️ সম্ভাব্য ডুপ্লিকেট — `{source_repo}#{src_num}` ↔ "
+                             f"`{peer_repo}#{cand_num}` (similarity `{sim:.2f}`)"
+                         )
+@@ -670,8 +883,13 @@ def sync_single_issue(
+     verify_honest: bool = False,
+     detect_duplicates: bool = True,
+     api_fn: ApiFn = gh_api_request,
++    label_delta: tuple[str, str] | None = None,
++    peer_issues: list[dict[str, Any]] | None = None,
++    label_cache: dict[str, set[str]] | None = None,
++    backfill: bool = False,
+ ) -> dict[str, Any]:
+     resolved_peer = peer_repo or resolve_peer_repo(source_repo)
++    label_cache = label_cache if label_cache is not None else {}
+     status, source_issue = api_fn(
+         f"https://api.github.com/repos/{source_repo}/issues/{issue_number}", "GET", None
+     )
+@@ -682,10 +900,16 @@ def sync_single_issue(
+     if "pull_request" in source_issue:
+         return {"skipped": True, "reason": "pull_request"}
+ 
+-    peer_issues = list_repo_issues(resolved_peer, state="all", api_fn=api_fn)
+-    existing_peer = find_peer_issue(
+-        source_repo, source_issue, resolved_peer, peer_issues, api_fn=api_fn
+-    )
++    existing_peer = lookup_peer_by_marker(source_issue, resolved_peer, api_fn)
++    if existing_peer is None or detect_duplicates:
++        if peer_issues is None:
++            peer_issues = list_repo_issues(resolved_peer, state="all", api_fn=api_fn)
++        if existing_peer is None:
++            existing_peer = find_peer_issue(
++                source_repo, source_issue, resolved_peer, peer_issues, api_fn=api_fn
++            )
++    peer_issues = peer_issues or []
++    comments_backfilled = 0
+ 
+     src_title = sanitize_cross_repo_text(str(source_issue.get("title") or "").strip())
+     raw_core_body = strip_sync_marker(str(source_issue.get("body") or ""))
+@@ -722,6 +946,7 @@ def sync_single_issue(
+                 "peer_repo": resolved_peer,
+                 "labels": provisional_labels,
+             }
++        ensure_labels_exist(resolved_peer, provisional_labels, source_issue, api_fn, label_cache)
+         placeholder_pair = hashlib.sha256(
+             f"{source_repo.lower()}#{issue_number}".encode("utf-8")
+         ).hexdigest()[:12]
+@@ -743,6 +968,7 @@ def sync_single_issue(
+                 f"Failed creating mirror in {resolved_peer} (HTTP {c_status}): {created}"
+             )
+         peer_num = int(created["number"])
++        peer_issues.append(created)
+         pair_id = compute_pair_id(source_repo, issue_number, resolved_peer, peer_num)
+         final_peer_marker = format_sync_marker(
+             pair_id, source_repo, issue_number, resolved_peer, peer_num
+@@ -765,13 +991,28 @@ def sync_single_issue(
+                 "PATCH",
+                 {"body": updated_src_body},
+             )
++        if MIRROR_LABEL not in src_labels:
++            # বাংলা: additive POST (PUT নয়) — সমান্তরাল labeled ইভেন্টের লেবেল মুছে যায় না; ইকো-রাউন্ড-ট্রিপও লাগে না।
++            ensure_labels_exist(source_repo, [MIRROR_LABEL], source_issue, api_fn, label_cache)
++            api_fn(
++                f"https://api.github.com/repos/{source_repo}/issues/{issue_number}/labels",
++                "POST",
++                {"labels": [MIRROR_LABEL]},
++            )
++        comments_backfilled = backfill_comments(
++            source_repo, issue_number, resolved_peer, peer_num, api_fn=api_fn
++        )
+         action_taken = "created"
+     else:
+         peer_num = int(existing_peer["number"])
+         pair_id = compute_pair_id(source_repo, issue_number, resolved_peer, peer_num)
+         peer_existing_labels = _extract_label_names(existing_peer)
+         desired_labels = compute_desired_labels(
+-            src_labels, peer_existing_labels, title=src_title, add_mirror_label=True
++            src_labels,
++            peer_existing_labels,
++            title=src_title,
++            add_mirror_label=True,
++            label_delta=label_delta,
+         )
+         existing_peer_marker = parse_sync_marker(existing_peer.get("body"))
+         if resolved_peer.lower() == SSOT_REPO.lower() and MIRROR_LABEL not in peer_existing_labels:
+@@ -825,6 +1066,8 @@ def sync_single_issue(
+             patch_payload["body"] = desired_body
+         if sorted(peer_existing_labels) != desired_labels:
+             patch_payload["labels"] = desired_labels
++            if not dry_run:
++                ensure_labels_exist(resolved_peer, desired_labels, source_issue, api_fn, label_cache)
+         if str(existing_peer.get("state") or "open") != src_state:
+             patch_payload["state"] = src_state
+             if src_state_reason:
+@@ -843,6 +1086,10 @@ def sync_single_issue(
+             action_taken = "updated"
+         elif patch_payload and dry_run:
+             action_taken = "would_update"
++        if backfill:
++            comments_backfilled = backfill_comments(
++                source_repo, issue_number, resolved_peer, peer_num, dry_run=dry_run, api_fn=api_fn
++            )
+ 
+     duplicates: list[dict[str, Any]] = []
+     if detect_duplicates and src_state == "open":
+@@ -876,29 +1123,39 @@ def sync_single_issue(
+         "source": f"{source_repo}#{issue_number}",
+         "peer": f"{resolved_peer}#{peer_num}",
+         "duplicates": duplicates,
++        "comments_backfilled": comments_backfilled,
+     }
+ 
+ 
+ def reconcile_repos(
+     ssot_repo: str = SSOT_REPO,
+     mirror_repo: str = PUBLIC_REPO,
+-    limit: int = 50,
++    limit: int = 0,
+     dry_run: bool = False,
+     api_fn: ApiFn = gh_api_request,
+ ) -> list[dict[str, Any]]:
++    """বাংলা: ১০০% ইউনিয়ন ব্যাকফিল — দুই রেপোর সব ওপেন ইস্যু (limit=0 মানে সব) পেয়ার, লেবেল ও কমেন্টসহ।"""
+     summary: list[dict[str, Any]] = []
++    label_cache: dict[str, set[str]] = {}
+     for repo, peer in ((ssot_repo, mirror_repo), (mirror_repo, ssot_repo)):
+-        open_issues = list_repo_issues(repo, state="open", per_page=limit, api_fn=api_fn)
+-        for item in open_issues[:limit]:
+-            res = sync_single_issue(
+-                source_repo=repo,
+-                issue_number=int(item["number"]),
+-                peer_repo=peer,
+-                dry_run=dry_run,
+-                verify_honest=not dry_run,
+-                detect_duplicates=True,
+-                api_fn=api_fn,
+-            )
++        open_issues = list_repo_issues(repo, state="open", api_fn=api_fn)
++        peer_cache = list_repo_issues(peer, state="all", api_fn=api_fn)
++        for item in open_issues[:limit] if limit > 0 else open_issues:
++            try:
++                res = sync_single_issue(
++                    source_repo=repo,
++                    issue_number=int(item["number"]),
++                    peer_repo=peer,
++                    dry_run=dry_run,
++                    verify_honest=not dry_run,
++                    detect_duplicates=False,
++                    api_fn=api_fn,
++                    peer_issues=peer_cache,
++                    label_cache=label_cache,
++                    backfill=True,
++                )
++            except RuntimeError as exc:  # বাংলা: একটি ইস্যুর ব্যর্থতায় পুরো ব্যাকফিল থামবে না, তবে লুকানোও হবে না
++                res = {"action": "error", "source": f"{repo}#{item['number']}", "error": str(exc)[:300]}
+             summary.append(res)
+     return summary
+ 
+@@ -911,7 +1168,11 @@ def main(argv: list[str] | None = None) -> int:
+     parser.add_argument("--peer-repo", default="")
+     parser.add_argument("--issue-number", type=int, default=0)
+     parser.add_argument("--reconcile", action="store_true")
+-    parser.add_argument("--limit", type=int, default=50)
++    parser.add_argument("--limit", type=int, default=0, help="0 = সব ওপেন ইস্যু (১০০%% ইউনিয়ন)")
++    parser.add_argument("--label", default="", help="labeled/unlabeled ইভেন্টের লেবেল নাম")
++    parser.add_argument("--label-action", choices=["", "labeled", "unlabeled"], default="")
++    parser.add_argument("--comment-id", type=int, default=0)
++    parser.add_argument("--comment-action", choices=["", "created", "edited", "deleted"], default="")
+     parser.add_argument("--dry-run", action="store_true")
+     parser.add_argument("--verify", action="store_true", help="Fail-honest peer verification")
+     parser.add_argument("--search", default="", help="Cross-repo pre-create search query")
+@@ -938,18 +1199,36 @@ def main(argv: list[str] | None = None) -> int:
+ 
+     if args.reconcile:
+         results = reconcile_repos(limit=args.limit, dry_run=args.dry_run)
+-        print(json.dumps({"reconciled": len(results), "results": results}, ensure_ascii=False))
+-        return 0
++        errors = [r for r in results if r.get("action") == "error"]
++        print(json.dumps({"reconciled": len(results), "errors": len(errors), "results": results}, ensure_ascii=False))
++        return 1 if errors else 0
+ 
+     if args.issue_number <= 0:
+         parser.error("Provide --issue-number, --reconcile, --search, or --claim/--check-claim.")
+ 
++    if args.comment_id and args.comment_action:
++        result = sync_comment(
++            args.source_repo,
++            args.issue_number,
++            args.comment_id,
++            args.comment_action,
++            peer_repo=args.peer_repo or None,
++            dry_run=args.dry_run,
++        )
++        print(json.dumps(result, ensure_ascii=False, indent=2))
++        return 0
++
+     result = sync_single_issue(
+         source_repo=args.source_repo,
+         issue_number=args.issue_number,
+         peer_repo=args.peer_repo or None,
+         dry_run=args.dry_run,
+         verify_honest=args.verify,
++        label_delta=(
++            ("add" if args.label_action == "labeled" else "remove", args.label)
++            if args.label and args.label_action
++            else None
++        ),
+     )
+     print(json.dumps(result, ensure_ascii=False, indent=2))
+     return 0
+diff --git a/scripts/ci/test_sync_issue_cross_repo.py b/scripts/ci/test_sync_issue_cross_repo.py
+index eb0b498..2b9ea05 100644
+--- a/scripts/ci/test_sync_issue_cross_repo.py
++++ b/scripts/ci/test_sync_issue_cross_repo.py
+@@ -3,7 +3,6 @@
+ 
+ from __future__ import annotations
+ 
+-import os
+ import sys
+ import unittest
+ import urllib.parse
+@@ -24,7 +23,28 @@ class InMemoryGitHubApi:
+             sync_mod.PUBLIC_REPO: {},
+         }
+         self.comments: dict[tuple[str, int], list[dict[str, Any]]] = {}
++        self.labels: dict[str, dict[str, dict[str, Any]]] = {}
+         self.patch_calls = 0
++        self.next_comment_id = 1000
++
++    def add_comment(self, repo: str, number: int, body: str, user: str = "human") -> dict[str, Any]:
++        self.next_comment_id += 1
++        entry = {"id": self.next_comment_id, "body": body, "user": {"login": user}}
++        self.comments.setdefault((repo, number), []).append(entry)
++        return entry
++
++    def _find_comment(self, repo: str, cid: int) -> tuple[tuple[str, int], dict[str, Any]] | None:
++        for key, items in self.comments.items():
++            for item in items:
++                if key[0] == repo and int(item.get("id", -1)) == cid:
++                    return key, item
++        return None
++
++    @staticmethod
++    def _page(items: list[Any], url: str) -> list[Any]:
++        query = dict(p.split("=", 1) for p in url.split("?", 1)[1].split("&")) if "?" in url else {}
++        per_page, page = int(query.get("per_page", 100)), int(query.get("page", 1))
++        return items[(page - 1) * per_page : page * per_page]
+ 
+     def add_issue(
+         self,
+@@ -58,6 +78,30 @@ class InMemoryGitHubApi:
+         parts = raw_path.split("/")
+         repo = f"{parts[0]}/{parts[1]}"
+ 
++        if len(parts) == 3 and parts[2] == "labels":
++            store = self.labels.setdefault(repo, {})
++            if method == "GET":
++                return 200, self._page(list(store.values()), url)
++            if method == "POST" and data:
++                if data["name"] in store:
++                    return 422, {"error": "already_exists"}
++                store[data["name"]] = dict(data)
++                return 201, dict(data)
++
++        if len(parts) == 5 and parts[2] == "issues" and parts[3] == "comments":
++            found = self._find_comment(repo, int(parts[4]))
++            if not found:
++                return 404, {"error": "not found"}
++            key, item = found
++            if method == "GET":
++                return 200, item
++            if method == "PATCH" and data:
++                item["body"] = data["body"]
++                return 200, item
++            if method == "DELETE":
++                self.comments[key].remove(item)
++                return 204, {}
++
+         if len(parts) == 3 and parts[2] == "issues":
+             if method == "GET":
+                 state_filter = (qs.get("state", ["open"])[0] or "open").lower()
+@@ -103,15 +147,19 @@ class InMemoryGitHubApi:
+                     issue["state"] = data["state"]
+                 return 200, issue
+ 
++        if len(parts) == 5 and parts[2] == "issues" and parts[4] == "labels" and method == "POST":
++            issue = self.issues[repo][int(parts[3])]
++            names = {x["name"] for x in issue["labels"]} | set((data or {}).get("labels") or [])
++            issue["labels"] = [{"name": n} for n in sorted(names)]
++            return 200, issue["labels"]
++
+         if len(parts) == 5 and parts[2] == "issues" and parts[4] == "comments":
+             num = int(parts[3])
+             key = (repo, num)
+             if method == "GET":
+-                return 200, list(self.comments.get(key, []))
++                return 200, self._page(list(self.comments.get(key, [])), url)
+             if method == "POST" and data:
+-                entry = {"body": str(data.get("body") or "")}
+-                self.comments.setdefault(key, []).append(entry)
+-                return 201, entry
++                return 201, self.add_comment(repo, num, str(data.get("body") or ""), user="sync-bot")
+ 
+         return 500, {"error": f"Unhandled mock route: {method} {url}"}
+ 
+@@ -156,16 +204,31 @@ class SyncIssueCrossRepoTests(unittest.TestCase):
+         self.assertNotIn("sb_secret_", cleaned)
+         self.assertEqual(cleaned.count("[REDACTED_SECRET]"), 3)
+ 
+-    def test_desired_labels_syncs_priority_and_status_only(self) -> None:
++    def test_desired_labels_mirrors_all_but_local_only_labels(self) -> None:
+         desired = sync_mod.compute_desired_labels(
+-            source_labels=["P1-high", "status:unclaimed", "area:ci"],
++            source_labels=["P1-high", "status:unclaimed", "area:ci", "possible-duplicate", "queue:rank-1"],
+             target_existing_labels=["enhancement"],
+             title="[P1] CI গার্ড",
+             add_mirror_label=True,
+         )
+         self.assertEqual(
+             desired,
+-            ["P1-high", "cross-repo-mirror", "enhancement", "status:unclaimed"],
++            ["P1-high", "area:ci", "cross-repo-mirror", "enhancement", "status:unclaimed"],
++        )
++
++    def test_label_delta_add_remove_and_local_labels_never_travel(self) -> None:
++        cur = ["area:ci", "bug", "cross-repo-mirror"]
++        self.assertEqual(
++            sync_mod.compute_desired_labels([], cur, label_delta=("remove", "bug")),
++            ["area:ci", "cross-repo-mirror"],
++        )
++        self.assertEqual(
++            sync_mod.compute_desired_labels([], cur, label_delta=("add", "P0-critical")),
++            ["P0-critical", "area:ci", "bug", "cross-repo-mirror"],
++        )
++        self.assertEqual(
++            sync_mod.compute_desired_labels([], cur, label_delta=("add", "hold:needs-fix")),
++            sorted(cur),
+         )
+ 
+     def test_creates_mirror_idempotently_and_propagates_close(self) -> None:
+@@ -304,5 +367,90 @@ class SyncIssueCrossRepoTests(unittest.TestCase):
+         self.assertEqual(repaired_marker["peer_num"], 333)
+ 
+ 
++class FullMirrorSyncTests(unittest.TestCase):
++    """বাংলা: পূর্ণ লেবেল মিরর, লেবেল তৈরি, কমেন্ট সিঙ্ক, লুপ প্রতিরোধ ও ১০০% ব্যাকফিল।"""
++
++    def _paired(self) -> InMemoryGitHubApi:
++        api = InMemoryGitHubApi()
++        api.add_issue(sync_mod.SSOT_REPO, 7, "Bug A", "body", labels=["area:ci"])
++        api.issues[sync_mod.SSOT_REPO][7]["labels"] = [
++            {"name": "area:ci", "color": "0e8a16", "description": "CI area"}
++        ]
++        sync_mod.sync_single_issue(sync_mod.SSOT_REPO, 7, api_fn=api)
++        return api
++
++    def test_missing_label_is_created_with_source_color_before_mirroring(self) -> None:
++        api = self._paired()
++        created = api.labels[sync_mod.PUBLIC_REPO]["area:ci"]
++        self.assertEqual(created["color"], "0e8a16")
++        self.assertEqual(created["description"], "CI area")
++        names = [x["name"] for x in api.issues[sync_mod.PUBLIC_REPO][1]["labels"]]
++        self.assertIn("area:ci", names)
++
++    def test_unlabeled_delta_propagates_and_echo_is_noop(self) -> None:
++        api = self._paired()
++        api.issues[sync_mod.SSOT_REPO][7]["labels"] = [{"name": "cross-repo-mirror"}]
++        res = sync_mod.sync_single_issue(
++            sync_mod.SSOT_REPO, 7, api_fn=api, label_delta=("remove", "area:ci")
++        )
++        self.assertEqual(res["action"], "updated")
++        self.assertEqual(
++            [x["name"] for x in api.issues[sync_mod.PUBLIC_REPO][1]["labels"]], ["cross-repo-mirror"]
++        )
++        before = api.patch_calls
++        echo = sync_mod.sync_single_issue(
++            sync_mod.PUBLIC_REPO, 1, api_fn=api, label_delta=("remove", "area:ci")
++        )
++        self.assertEqual(echo["action"], "noop")
++        self.assertEqual(api.patch_calls, before)
++
++    def test_comment_created_edited_deleted_and_mirror_comment_never_echoes(self) -> None:
++        api = self._paired()
++        c = api.add_comment(sync_mod.SSOT_REPO, 7, "প্রথম মন্তব্য", user="alice")
++        self.assertEqual(
++            sync_mod.sync_comment(sync_mod.SSOT_REPO, 7, c["id"], "created", api_fn=api)["action"], "created"
++        )
++        mirror = api.comments[(sync_mod.PUBLIC_REPO, 1)][0]
++        self.assertIn("প্রথম মন্তব্য", mirror["body"])
++        self.assertIn("@alice", mirror["body"])
++        echo = sync_mod.sync_comment(sync_mod.PUBLIC_REPO, 1, mirror["id"], "created", api_fn=api)
++        self.assertEqual(echo["reason"], "mirror_or_local_comment")
++        self.assertEqual(len(api.comments[(sync_mod.SSOT_REPO, 7)]), 1)
++        c["body"] = "সম্পাদিত"
++        self.assertEqual(
++            sync_mod.sync_comment(sync_mod.SSOT_REPO, 7, c["id"], "edited", api_fn=api)["action"], "updated"
++        )
++        self.assertIn("সম্পাদিত", api.comments[(sync_mod.PUBLIC_REPO, 1)][0]["body"])
++        api.comments[(sync_mod.SSOT_REPO, 7)].remove(c)
++        self.assertEqual(
++            sync_mod.sync_comment(sync_mod.SSOT_REPO, 7, c["id"], "deleted", api_fn=api)["action"], "deleted"
++        )
++        self.assertEqual(api.comments[(sync_mod.PUBLIC_REPO, 1)], [])
++
++    def test_peer_beyond_first_page_is_found_by_marker_not_duplicated(self) -> None:
++        api = self._paired()
++        for n in range(2, 260):
++            api.add_issue(sync_mod.PUBLIC_REPO, n, f"filler {n}", "x")
++        res = sync_mod.sync_single_issue(sync_mod.SSOT_REPO, 7, api_fn=api, detect_duplicates=False)
++        self.assertEqual(res["peer"], f"{sync_mod.PUBLIC_REPO}#1")
++        self.assertEqual(len(api.issues[sync_mod.PUBLIC_REPO]), 259)
++
++    def test_reconcile_is_full_union_with_comment_backfill(self) -> None:
++        api = InMemoryGitHubApi()
++        for n in range(1, 131):
++            api.add_issue(sync_mod.SSOT_REPO, n, f"ssot issue {n}", f"details {n}")
++        api.add_issue(sync_mod.PUBLIC_REPO, 1, "public only", "pub")
++        api.add_comment(sync_mod.PUBLIC_REPO, 1, "public comment")
++        results = sync_mod.reconcile_repos(api_fn=api)
++        self.assertFalse([r for r in results if r.get("action") == "error"])
++        self.assertEqual(len(api.issues[sync_mod.PUBLIC_REPO]), 131)
++        self.assertEqual(len(api.issues[sync_mod.SSOT_REPO]), 131)
++        ssot_mirror = max(api.issues[sync_mod.SSOT_REPO])
++        self.assertIn("public comment", api.comments[(sync_mod.SSOT_REPO, ssot_mirror)][0]["body"])
++        again = sync_mod.reconcile_repos(api_fn=api)
++        self.assertTrue(all(r.get("action") == "noop" for r in again))
++        self.assertEqual(len(api.comments[(sync_mod.SSOT_REPO, ssot_mirror)]), 1)
++
++
+ if __name__ == "__main__":
+     unittest.main()
