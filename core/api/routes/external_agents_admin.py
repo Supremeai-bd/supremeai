@@ -181,4 +181,3 @@ async def cancel_job(job_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=f"unknown job '{job_id}'")
     cancelled = await api.cancel_web_agent_job(job_id)
     return {"job_id": job_id, "cancelled": cancelled}
-

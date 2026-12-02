@@ -196,4 +196,3 @@ class ModelCapabilityProviderRegistry:
             if model.retired:
                 out[f"model:{model.model}"] = "retired"
         return out
-

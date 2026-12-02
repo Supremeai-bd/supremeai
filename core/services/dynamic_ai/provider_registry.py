@@ -642,4 +642,3 @@ class DynamicAiProviderRegistry:
             }
 
         return summary
-

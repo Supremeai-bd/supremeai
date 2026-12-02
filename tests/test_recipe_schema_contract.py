@@ -86,4 +86,3 @@ def test_scrape_request_requires_url():
         BrowserServiceScrapeRequest(url="")
     with pytest.raises(ValidationError):
         BrowserServiceScrapeRequest(url="https://example.com", unexpected="x")
-
