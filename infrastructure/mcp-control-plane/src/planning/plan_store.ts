@@ -1,71 +1,85 @@
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { httpRequest } from "../lib/http.js";
+import { getSupabaseConfig, supabaseHeaders } from "../adapters/supabase/index.js";
 import type { ExecutionPlan } from "./planner.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const STORE_PATH = path.resolve(__dirname, "../../data/plan_store.json");
+const TABLE = "tower_execution_plans";
+const ACCOUNT_ID = "supabase-primary";
 
-interface StoreShape {
-  plans: ExecutionPlan[];
+interface PlanRow {
+  plan_id: string;
+  status: string;
+  plan: ExecutionPlan;
+  created_at: string;
+  updated_at: string;
 }
 
-function load(): StoreShape {
+function restUrl(path: string): string {
+  const { url } = getSupabaseConfig(ACCOUNT_ID);
+  return `${url}/rest/v1/${path}`;
+}
+
+function headers(extra?: Record<string, string>): Record<string, string> {
+  const { apiKey } = getSupabaseConfig(ACCOUNT_ID);
+  return { ...supabaseHeaders(apiKey), ...(extra ?? {}) };
+}
+
+async function fetchRows(query: string): Promise<PlanRow[]> {
   try {
-    const raw = fs.readFileSync(STORE_PATH, "utf-8");
-    const parsed = JSON.parse(raw) as StoreShape;
-    if (!parsed || !Array.isArray(parsed.plans)) throw new Error("Invalid plan store");
-    return parsed;
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return { plans: [] };
-    // Never silently replace an unreadable or corrupt store with an empty one.
+    const res = await httpRequest<PlanRow[]>(restUrl(`${TABLE}?${query}`), { headers: headers(), retries: 0 });
+    if (!res.ok || !Array.isArray(res.data)) throw new Error("not ok or not an array");
+    return res.data;
+  } catch {
     throw new Error("Plan store unavailable or invalid");
   }
 }
 
-function save(store: StoreShape): void {
-  // Atomic replacement avoids truncating the last good store on a failed write.
-  // This does not provide concurrency control across processes.
-  let temp: string | undefined;
+export async function savePlan(plan: ExecutionPlan): Promise<ExecutionPlan> {
   try {
-    fs.mkdirSync(path.dirname(STORE_PATH), { recursive: true });
-    temp = path.join(fs.mkdtempSync(path.join(path.dirname(STORE_PATH), ".plan-store-")), "store.json");
-    fs.writeFileSync(temp, JSON.stringify(store, null, 2), { encoding: "utf-8", mode: 0o600 });
-    fs.renameSync(temp, STORE_PATH);
+    const res = await httpRequest<PlanRow[]>(restUrl(`${TABLE}?on_conflict=plan_id`), {
+      method: "POST",
+      headers: headers({ Prefer: "resolution=merge-duplicates,return=representation" }),
+      body: [{ plan_id: plan.planId, status: plan.status, plan, updated_at: new Date().toISOString() }],
+      retries: 0,
+    });
+    if (!res.ok || !Array.isArray(res.data) || res.data.length === 0) {
+      throw new Error("empty or failed upsert response");
+    }
+    return res.data[0].plan;
   } catch {
     throw new Error("Plan store write failed");
-  } finally {
-    if (temp) {
-      try { fs.rmSync(path.dirname(temp), { recursive: true, force: true }); }
-      catch { console.error("Plan store temporary cleanup failed"); }
-    }
   }
 }
 
-export function savePlan(plan: ExecutionPlan): ExecutionPlan {
-  const store = load();
-  const idx = store.plans.findIndex((p) => p.planId === plan.planId);
-  if (idx >= 0) store.plans[idx] = plan;
-  else store.plans.push(plan);
-  save(store);
-  return plan;
+export async function getPlan(planId: string): Promise<ExecutionPlan | null> {
+  const rows = await fetchRows(`plan_id=eq.${encodeURIComponent(planId)}&select=plan&limit=1`);
+  return rows[0]?.plan ?? null;
 }
 
-export function getPlan(planId: string): ExecutionPlan | null {
-  const store = load();
-  return store.plans.find((p) => p.planId === planId) ?? null;
+export async function listPlans(limit = 20): Promise<ExecutionPlan[]> {
+  const safeLimit = Math.min(Math.max(1, limit), 100);
+  const rows = await fetchRows(`select=plan&order=created_at.desc&limit=${safeLimit}`);
+  return rows.map((r) => r.plan);
 }
 
-export function listPlans(limit = 20): ExecutionPlan[] {
-  const store = load();
-  return store.plans.slice(-Math.min(Math.max(1, limit), 100)).reverse();
-}
-
-export function updatePlanStatus(planId: string, status: ExecutionPlan["status"]): ExecutionPlan | null {
-  const store = load();
-  const plan = store.plans.find((p) => p.planId === planId);
-  if (!plan) return null;
-  plan.status = status;
-  save(store);
-  return plan;
+export async function updatePlanStatus(
+  planId: string,
+  status: ExecutionPlan["status"],
+): Promise<ExecutionPlan | null> {
+  const existing = await getPlan(planId);
+  if (!existing) return null;
+  const updated: ExecutionPlan = { ...existing, status };
+  try {
+    const res = await httpRequest<PlanRow[]>(restUrl(`${TABLE}?plan_id=eq.${encodeURIComponent(planId)}`), {
+      method: "PATCH",
+      headers: headers({ Prefer: "return=representation" }),
+      body: { status, plan: updated, updated_at: new Date().toISOString() },
+      retries: 0,
+    });
+    if (!res.ok || !Array.isArray(res.data) || res.data.length === 0) {
+      throw new Error("empty or failed update response");
+    }
+    return res.data[0].plan;
+  } catch {
+    throw new Error("Plan store write failed");
+  }
 }
