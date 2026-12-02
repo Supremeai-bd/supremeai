@@ -1,9 +1,21 @@
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { httpRequest } from "../lib/http.js";
+import { getSupabaseConfig, supabaseHeaders } from "../adapters/supabase/index.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const STORE_PATH = path.resolve(__dirname, "../../data/learning_store.json");
+// বাংলা মন্তব্য (#1182, root-fix): এই মডিউল আগে একটি লোকাল JSON ফাইলে
+// (data/learning_store.json) লিখত — infrastructure/mcp-control-plane Render
+// সার্ভিসটি `plan: free` এবং কোনো persistent disk সংযুক্ত নেই (render.yaml
+// যাচাই-করা), তাই প্রতিটি redeploy এবং free-tier scale-to-zero সাইকেলে পুরো
+// কন্টেইনার ফাইলসিস্টেম মুছে যায় — সাথে প্রতিটি রেকর্ড করা learning-ও। এটাই
+// memory_learning_stats চিরকাল শূন্য দেখানোর আসল কারণ (কোনো agent কখনো কল
+// করেনি নয় — যা-ই রেকর্ড হতো তা কেউ দেখার আগেই মুছে যেত)।
+//
+// এখন `public.tower_agent_learnings` (Supabase, RLS চালু + শূন্য policy =
+// service_role-only, এই প্রজেক্টের অন্য প্রতিটি Tower-অভ্যন্তরীণ টেবিলের মতোই)
+// authoritative স্টোর। Supabase কনফিগার না থাকলে সৎ ব্যর্থতা — পুরনো
+// নীরব-ডেটা-লস প্যাটার্নে নীরবে ফিরে যাওয়া হবে না।
+
+const TABLE = "tower_agent_learnings";
+const ACCOUNT_ID = "supabase-primary";
 
 export type MemoryTier = "episodic" | "semantic" | "procedural";
 export type MemoryStatus = "candidate" | "trusted" | "quarantined";
@@ -20,38 +32,59 @@ export interface LearningRecord {
   promotedAt: string | null;
 }
 
-interface StoreShape {
-  records: LearningRecord[];
+/** DB row shape (snake_case) <-> LearningRecord (camelCase). */
+interface LearningRow {
+  id: string;
+  tier: MemoryTier;
+  fact: string;
+  evidence: Record<string, unknown> | null;
+  status: MemoryStatus;
+  verified_by: string | null;
+  contradiction_with: string | null;
+  created_at: string;
+  promoted_at: string | null;
 }
 
-function loadStore(): StoreShape {
-  try {
-    const raw = fs.readFileSync(STORE_PATH, "utf-8");
-    const parsed = JSON.parse(raw) as StoreShape;
-    if (!parsed || !Array.isArray(parsed.records)) throw new Error("Invalid learning store");
-    return parsed;
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException)?.code === "ENOENT") return { records: [] };
-    // A corrupt or unavailable store cannot be treated as no contradictions.
-    throw new Error("Learning store unavailable or invalid");
-  }
+function rowToRecord(row: LearningRow): LearningRecord {
+  return {
+    id: row.id,
+    tier: row.tier,
+    fact: row.fact,
+    evidence: row.evidence ?? {},
+    status: row.status,
+    verifiedBy: row.verified_by,
+    contradictionWith: row.contradiction_with,
+    createdAt: row.created_at,
+    promotedAt: row.promoted_at,
+  };
 }
 
-function saveStore(store: StoreShape): void {
-  let temp: string | undefined;
-  try {
-    fs.mkdirSync(path.dirname(STORE_PATH), { recursive: true });
-    temp = path.join(fs.mkdtempSync(path.join(path.dirname(STORE_PATH), ".learning-store-")), "store.json");
-    fs.writeFileSync(temp, JSON.stringify(store, null, 2), { encoding: "utf-8", mode: 0o600 });
-    fs.renameSync(temp, STORE_PATH);
-  } catch {
-    throw new Error("Learning store write failed");
-  } finally {
-    if (temp) {
-      try { fs.rmSync(path.dirname(temp), { recursive: true, force: true }); }
-      catch { console.error("Learning store temporary cleanup failed"); }
-    }
+function restUrl(path: string): string {
+  const { url } = getSupabaseConfig(ACCOUNT_ID);
+  return `${url.replace(/\/+$/, "")}/rest/v1/${path}`;
+}
+
+function headers(): Record<string, string> {
+  const { apiKey } = getSupabaseConfig(ACCOUNT_ID);
+  return supabaseHeaders(apiKey);
+}
+
+async function fetchRows(query: string): Promise<LearningRow[]> {
+  const res = await httpRequest<LearningRow[]>(restUrl(`${TABLE}?${query}`), { headers: headers() });
+  if (!res.ok) throw new Error(`tower_agent_learnings query failed: HTTP ${res.status}`);
+  return Array.isArray(res.data) ? res.data : [];
+}
+
+async function insertRow(row: Omit<LearningRow, "created_at">): Promise<LearningRow> {
+  const res = await httpRequest<LearningRow[]>(restUrl(TABLE), {
+    method: "POST",
+    headers: { ...headers(), Prefer: "return=representation" },
+    body: row,
+  });
+  if (!res.ok || !Array.isArray(res.data) || res.data.length === 0) {
+    throw new Error(`tower_agent_learnings insert failed: HTTP ${res.status}`);
   }
+  return res.data[0];
 }
 
 const NEGATION_TOKENS = new Set(["not", "never", "no", "avoid", "block", "don't", "dont", "without", "disable", "reject"]);
@@ -83,17 +116,19 @@ function overlap(a: Set<string>, b: Set<string>): number {
  * when (a) a verifier identity is supplied and (b) no contradiction with
  * an existing trusted fact in the same tier is detected.
  */
-export function evaluateLearning(input: {
+export async function evaluateLearning(input: {
   tier: MemoryTier;
   fact: string;
   evidence: Record<string, unknown>;
   verifiedBy: string | null;
-}): { status: MemoryStatus; contradictionWith: string | null; reason: string } {
-  const store = loadStore();
+}): Promise<{ status: MemoryStatus; contradictionWith: string | null; reason: string }> {
   const newTokens = tokenize(input.fact);
-  const sameTierTrusted = store.records.filter((r) => r.tier === input.tier && r.status === "trusted");
+  // বাংলা মন্তব্য: শুধু একই tier-এর trusted রেকর্ড টানা হয় — কন্ট্রাডিকশন-চেক
+  // ছোট, bounded সেট নিয়ে কাজ করে (টেবিল বড় হলেও রাউন্ডট্রিপ সস্তাই থাকে)।
+  const sameTierTrusted = await fetchRows(
+    `select=id,fact&tier=eq.${encodeURIComponent(input.tier)}&status=eq.trusted&limit=500`,
+  );
 
-  // Contradiction detection: same subject (>=3 shared tokens) but opposite polarity.
   let contradictionWith: string | null = null;
   for (const existing of sameTierTrusted) {
     const existingTokens = tokenize(existing.fact);
@@ -116,73 +151,77 @@ export function evaluateLearning(input: {
   return { status: "candidate", contradictionWith: null, reason: "No verifier supplied; stored as candidate (not trusted)." };
 }
 
-export function recordLearning(input: {
+export async function recordLearning(input: {
   tier: MemoryTier;
   fact: string;
   evidence?: Record<string, unknown>;
   verifiedBy?: string | null;
-}): LearningRecord {
-  const gate = evaluateLearning({
+}): Promise<LearningRecord> {
+  const gate = await evaluateLearning({
     tier: input.tier,
     fact: input.fact,
     evidence: input.evidence ?? {},
     verifiedBy: input.verifiedBy ?? null,
   });
 
-  const record: LearningRecord = {
+  const nowPromoted = gate.status === "trusted" ? new Date().toISOString() : null;
+  const row = await insertRow({
     id: `learn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     tier: input.tier,
     fact: input.fact,
     evidence: input.evidence ?? {},
     status: gate.status,
-    verifiedBy: input.verifiedBy ?? null,
-    contradictionWith: gate.contradictionWith,
-    createdAt: new Date().toISOString(),
-    promotedAt: gate.status === "trusted" ? new Date().toISOString() : null,
-  };
+    verified_by: input.verifiedBy ?? null,
+    contradiction_with: gate.contradictionWith,
+    promoted_at: nowPromoted,
+  });
 
-  const store = loadStore();
-  store.records.push(record);
-  saveStore(store);
-  return record;
+  return rowToRecord(row);
 }
 
-export function recallLearnings(input: {
+export async function recallLearnings(input: {
   query?: string;
   tier?: MemoryTier | null;
   status?: MemoryStatus | null;
   limit?: number;
-}): LearningRecord[] {
-  const store = loadStore();
+}): Promise<LearningRecord[]> {
   const limit = Math.min(Math.max(1, input.limit ?? 20), 100);
+  const filters: string[] = [];
+  if (input.tier) filters.push(`tier=eq.${encodeURIComponent(input.tier)}`);
+  if (input.status) filters.push(`status=eq.${encodeURIComponent(input.status)}`);
+  // বাংলা মন্তব্য: টোকেন-ওভারল্যাপ র‍্যাঙ্কিং ইন-মেমরি করা হয় (PostgREST-এ এই
+  // ধরনের স্কোরিং নেই) — তাই প্রার্থী-সেট সার্ভার-সাইড ফিল্টার (tier/status)
+  // করেই টানা হয়, তারপর ক্লায়েন্ট-সাইডে rank + limit।
+  const candidateCap = Math.max(limit * 5, 200);
+  filters.push(`order=created_at.desc`, `limit=${candidateCap}`);
+  const rows = await fetchRows(`select=*&${filters.join("&")}`);
+  let results = rows.map(rowToRecord);
+
   const qTokens = input.query ? tokenize(input.query) : null;
-
-  let results = store.records.filter((r) => {
-    if (input.tier && r.tier !== input.tier) return false;
-    if (input.status && r.status !== input.status) return false;
-    return true;
-  });
-
   if (qTokens && qTokens.size > 0) {
     results = results
       .map((r) => ({ r, score: overlap(qTokens, tokenize(r.fact)) }))
       .filter((x) => x.score > 0)
       .sort((a, b) => b.score - a.score)
       .map((x) => x.r);
-  } else {
-    results = results.slice().reverse();
   }
 
   return results.slice(0, limit);
 }
 
-export function learningStats(): { total: number; byTier: Record<MemoryTier, number>; byStatus: Record<MemoryStatus, number> } {
-  const store = loadStore();
+export async function learningStats(): Promise<{
+  total: number;
+  byTier: Record<MemoryTier, number>;
+  byStatus: Record<MemoryStatus, number>;
+}> {
+  // বাংলা মন্তব্য: শুধু tier/status টানা হয় (fact/evidence নয়) — পরিসংখ্যানের
+  // জন্য পুরো রেকর্ড পেলোডের দরকার নেই, নেটওয়ার্ক-সস্তা থাকে।
+  const rows = await fetchRows(`select=tier,status&limit=10000`);
   const byTier: Record<MemoryTier, number> = { episodic: 0, semantic: 0, procedural: 0 };
   const byStatus: Record<MemoryStatus, number> = { candidate: 0, trusted: 0, quarantined: 0 };
-  for (const r of store.records) {
+  for (const r of rows) {
     byTier[r.tier]++;
     byStatus[r.status]++;
   }
-  return { total: store.records.length, byTier, byStatus };
+  return { total: rows.length, byTier, byStatus };
 }
