@@ -1,10 +1,33 @@
 import { buildAccountRegistry } from "../../registry/account.registry.js";
 import { httpRequest, bearerAuth } from "../../lib/http.js";
 import { pullsEndpoint, pullsQuery } from "../../lib/github_pagination.js";
+import { getGitHubAppInstallationToken } from "./app_token.js";
 
 const DEFAULT_BASE_URL = "https://api.github.com/repos/Supremeai-bd/supremeai";
 
-export function getAccountConfig(accountIdOrRepo?: string): { apiKey: string; baseUrl: string } {
+export interface GitHubAccountConfig {
+  apiKey: string;
+  baseUrl: string;
+  /** বাংলা (#1168): কোন টোকেন-উৎস আসলে ব্যবহৃত হলো — ডায়াগনস্টিক/রেট-লিমিট ডিবাগিং-এর জন্য। */
+  tokenSource: "pat" | "app";
+}
+
+/**
+ * বাংলা (#1168): শুধু base URL রেজলভ করে — কোনো টোকেন লাগে না, তাই সম্পূর্ণ
+ * synchronous থাকে। getAccountConfig() (async, App-token fallback সহ) এবং
+ * guardian/github-api.ts-এর মতো sync-প্রয়োজন কলার (যেমন repo-slug) উভয়েই
+ * এই একই লজিক শেয়ার করে — ডুপ্লিকেশন ছাড়াই।
+ */
+export function resolveGitHubBaseUrl(accountIdOrRepo?: string): string {
+  const target = accountIdOrRepo || "github-primary";
+  const accounts = buildAccountRegistry();
+  const account = accounts.find((a) => (a.id === target || a.displayName.includes(`/${target})`)) && a.provider === "github");
+  if (account?.url) return account.url;
+  const cleanRepo = target.replace(/^github-pay-/, "").replace(/^Supremeai-bd\//i, "");
+  return `https://api.github.com/repos/Supremeai-bd/${cleanRepo}`;
+}
+
+export async function getAccountConfig(accountIdOrRepo?: string): Promise<GitHubAccountConfig> {
   const target = accountIdOrRepo || "github-primary";
   const accounts = buildAccountRegistry();
   const account = accounts.find((a) => (a.id === target || a.displayName.includes(`/${target})`)) && a.provider === "github");
@@ -12,7 +35,7 @@ export function getAccountConfig(accountIdOrRepo?: string): { apiKey: string; ba
   // বাংলা (Task 35): vault-থেকে-লোড-হওয়া PAT-ও ফলব্যাক-চেইনে রাখা হলো —
   // যাতে মূল personal account-এর (org-migration-এর আগের) প্রতিটি রিপো-অ্যাকাউন্ট GITHUB_PAT_PAYKARIBAZARONLINE
   // দিয়েই সক্রিয় হয় (Infisical pullSecretsIntoProcessEnv() রানটাইমে এটি ভরে)।
-  const apiKey =
+  const staticKey =
     (account ? process.env[account.apiKeyRef] : "") ||
     process.env.GITHUB_PAT_PAYKARIBAZARONLINE ||
     process.env.GITHUB_TOKEN ||
@@ -22,14 +45,24 @@ export function getAccountConfig(accountIdOrRepo?: string): { apiKey: string; ba
     process.env.SYNC_PAT ||
     process.env.SELF_HEAL_PAT ||
     "";
+
+  // বাংলা মন্তব্য (#1168): bridge_* টুল app_token.ts-এর GitHub App installation
+  // token ব্যবহার করত (১ ঘণ্টার, স্বয়ংক্রিয় রিফ্রেশ, প্রতি-installation ৫,০০০+
+  // req/hour), কিন্তু এই ১৭টি github_* MCP টুল শুধু স্ট্যাটিক PAT চেইনের উপর
+  // নির্ভরশীল ছিল — PAT মেয়াদোত্তীর্ণ/অনুপস্থিত হলে সরাসরি থ্রো করত, যদিও App
+  // ক্রেডেনশিয়াল সচল থাকতে পারত। এখন PAT অনুপস্থিত থাকলেই (খালি স্ট্রিং) App
+  // টোকেন মিন্টারে ফলব্যাক করে — PAT সবসময় অগ্রাধিকার পায় (explicit override),
+  // App টোকেন নীরব সেফটি-নেট।
+  let apiKey = staticKey;
+  let tokenSource: "pat" | "app" = "pat";
+  if (!apiKey) {
+    apiKey = await getGitHubAppInstallationToken();
+    tokenSource = "app";
+  }
   if (!apiKey) throw new Error(`Missing GitHub Token in env for target: ${target}`);
 
-  let baseUrl = account?.url;
-  if (!baseUrl) {
-    const cleanRepo = target.replace(/^github-pay-/, "").replace(/^Supremeai-bd\//i, "");
-    baseUrl = `https://api.github.com/repos/Supremeai-bd/${cleanRepo}`;
-  }
-  return { apiKey, baseUrl };
+  const baseUrl = resolveGitHubBaseUrl(accountIdOrRepo);
+  return { apiKey, baseUrl, tokenSource };
 }
 
 export function githubHeaders(token: string) {
@@ -42,7 +75,7 @@ export function githubHeaders(token: string) {
 }
 
 export async function getWorkflowRuns(accountId: string, limit = 5): Promise<unknown> {
-  const { apiKey: token, baseUrl } = getAccountConfig(accountId);
+  const { apiKey: token, baseUrl } = await getAccountConfig(accountId);
   const res = await httpRequest(`${baseUrl}/actions/runs?per_page=${limit}`, {
     headers: githubHeaders(token),
   });
@@ -55,7 +88,7 @@ export async function getRepositoryHead(
   accountIdOrRepo: string,
   branch = "main",
 ): Promise<{ repository: string; branch: string; sha: string; url: string }> {
-  const { apiKey: token, baseUrl } = getAccountConfig(accountIdOrRepo);
+  const { apiKey: token, baseUrl } = await getAccountConfig(accountIdOrRepo);
   const encodedBranch = encodeURIComponent(branch);
   const res = await httpRequest(`${baseUrl}/commits/${encodedBranch}`, {
     headers: githubHeaders(token),
@@ -78,7 +111,7 @@ export async function getRepositoryHead(
 }
 
 export async function getFailedLogs(accountId: string, runId: string): Promise<unknown> {
-  const { apiKey: token, baseUrl } = getAccountConfig(accountId);
+  const { apiKey: token, baseUrl } = await getAccountConfig(accountId);
   // Get jobs for the run
   const jobsRes = await httpRequest(`${baseUrl}/actions/runs/${runId}/jobs`, {
     headers: githubHeaders(token),
@@ -118,7 +151,7 @@ export async function getFailedLogs(accountId: string, runId: string): Promise<u
 }
 
 export async function listSecrets(accountId: string): Promise<unknown> {
-  const { apiKey: token, baseUrl } = getAccountConfig(accountId);
+  const { apiKey: token, baseUrl } = await getAccountConfig(accountId);
   const res = await httpRequest(`${baseUrl}/actions/secrets`, {
     headers: githubHeaders(token),
   });
@@ -127,7 +160,7 @@ export async function listSecrets(accountId: string): Promise<unknown> {
 }
 
 export async function readFile(accountId: string, path: string, ref: string = "main"): Promise<unknown> {
-  const { apiKey: token, baseUrl } = getAccountConfig(accountId);
+  const { apiKey: token, baseUrl } = await getAccountConfig(accountId);
   const res = await httpRequest(`${baseUrl}/contents/${path}?ref=${ref}`, {
     headers: githubHeaders(token),
   });
@@ -145,7 +178,7 @@ export async function readFile(accountId: string, path: string, ref: string = "m
 }
 
 export async function searchCode(query: string, repo?: string, limit: number = 10): Promise<unknown> {
-  const { apiKey: token } = getAccountConfig(repo || "github-primary");
+  const { apiKey: token } = await getAccountConfig(repo || "github-primary");
   const q = repo
     ? `${query} repo:Supremeai-bd/${repo.replace(/^Supremeai-bd\//i, "")}`
     : `${query} org:Supremeai-bd`;
@@ -178,7 +211,7 @@ export async function listPullRequests(
   limit: number = 5,
   opts?: { pullNumber?: number; sort?: string; direction?: string },
 ): Promise<unknown> {
-  const { apiKey: token, baseUrl } = getAccountConfig(accountId);
+  const { apiKey: token, baseUrl } = await getAccountConfig(accountId);
   // #3368 / R81: single-PR addressability — the creation-ordered window
   // cannot answer "state of PR N" for any PR outside the newest ~100
   // ranks; REST GET /pulls/{number} can, at any rank (state/merged/
@@ -239,7 +272,7 @@ export async function createIssue(
   body: string,
   labels?: string[]
 ): Promise<{ number: number; htmlUrl: string; title: string }> {
-  const { apiKey: token, baseUrl } = getAccountConfig(accountIdOrRepo);
+  const { apiKey: token, baseUrl } = await getAccountConfig(accountIdOrRepo);
   const res = await httpRequest<{ number?: number; html_url?: string; message?: string }>(`${baseUrl}/issues`, {
     method: "POST",
     headers: {
