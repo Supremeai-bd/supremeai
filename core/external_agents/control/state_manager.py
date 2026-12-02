@@ -28,7 +28,7 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel, Field
 
-from external_agents.contracts.task_contract import TaskContract, TaskState
+from external_agents.contracts.task_contract import ExternalAgentWorkOrder, TaskState
 
 __all__ = [
     "AgentStateManager",
@@ -57,7 +57,7 @@ def default_state_dir() -> Path:
 # ---------------------------------------------------------------------------
 class TaskRecord(BaseModel):
     task_id: str
-    contract: dict[str, Any] = Field(description="Serialised TaskContract")
+    contract: dict[str, Any] = Field(description="Serialised ExternalAgentWorkOrder")
     state: TaskState = TaskState.QUEUED
     worker_id: str | None = None
     job_id: str | None = None
@@ -306,7 +306,7 @@ class AgentStateManager:
         return record
 
     # -- lifecycle -------------------------------------------------------
-    def create_task(self, contract: TaskContract, job_id: str | None = None) -> TaskRecord:
+    def create_task(self, contract: ExternalAgentWorkOrder, job_id: str | None = None) -> TaskRecord:
         record = TaskRecord(
             task_id=contract.task_id, contract=contract.model_dump(mode="json"), job_id=job_id
         )
@@ -410,3 +410,4 @@ class AgentStateManager:
 
     def runs(self, task_id: str) -> list[RunRecord]:
         return self.store.list_runs(task_id)
+
