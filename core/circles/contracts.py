@@ -22,13 +22,8 @@ class CircleName(StrEnum):
     EVOLUTION = "evolution"
 
 
-class RiskLevel(StrEnum):
-    LOW = "low"
-    MEDIUM = "medium"
-    HIGH = "high"
-    CRITICAL = "critical"
-
-
+# Duplicate of core/task_contract.py's RiskLevel (identical values). Now one.
+from core.contracts.canonical import RiskLevel  # noqa: F401
 class ExecutionStatus(StrEnum):
     ACCEPTED = "accepted"
     APPROVAL_REQUIRED = "approval_required"

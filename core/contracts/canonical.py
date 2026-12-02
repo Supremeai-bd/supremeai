@@ -31,9 +31,56 @@ class ApprovalStatus(StrEnum):
 
 
 class PolicyDecision(StrEnum):
+    """Canonical policy verdict (Issue #1102 divergent-enum sweep).
+
+    `core/external_agents/control/policy_engine.py` declared the same concept
+    with different names and different case (ALLOWED / POLICY_BLOCKED /
+    HITL_REQUIRED). Those spellings are kept as enum aliases so that module can
+    re-export this enum with no call-site change, while the canonical values
+    stay lowercase for the wire.
+    """
+
     ALLOW = "allow"
     DENY = "deny"
     REQUIRE_APPROVAL = "require_approval"
+
+    # ── legacy member names, kept as aliases ───────────────────────────────
+    ALLOWED = "allow"              # policy_engine
+    POLICY_BLOCKED = "deny"        # policy_engine
+    HITL_REQUIRED = "require_approval"  # policy_engine
+
+
+class RiskLevel(StrEnum):
+    """Canonical risk vocabulary (Issue #1102 divergent-enum sweep).
+
+    `core/task_contract.py` and `core/circles/contracts.py` both declared this
+    with byte-identical values, so this is a straight duplicate rather than a
+    divergence. Both now re-export this one.
+    """
+
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+    # ── legacy member names, kept as aliases ───────────────────────────────
+    # `scripts/advanced_analysis/migration_safety_diff.py` used UPPERCASE and
+    # spelled the lowest level SAFE rather than LOW — same meaning (no data
+    # loss), different word. Aliases keep that script's call sites intact.
+    SAFE = "low"
+    low = "low"
+    medium = "medium"
+    high = "high"
+    critical = "critical"
+
+    @classmethod
+    def is_high_or_above(cls, value: str) -> bool:
+        """True for HIGH and CRITICAL — the fail-closed threshold helper the
+        callers were each open-coding."""
+        try:
+            return cls(value) in (cls.HIGH, cls.CRITICAL)
+        except ValueError:
+            return False
 
 
 def utc_now() -> datetime:
@@ -227,6 +274,7 @@ class ApprovalRequest:
 
 
 __all__ = [
+    "RiskLevel",
     "ApprovalRequest",
     "ApprovalStatus",
     "ArtifactReference",

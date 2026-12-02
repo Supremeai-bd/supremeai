@@ -46,12 +46,10 @@ __all__ = [
 ComplianceCheck = Callable[[TaskContract, ExecutionMode], tuple[bool, str]]
 
 
-class PolicyDecision(StrEnum):
-    ALLOWED = "ALLOWED"
-    POLICY_BLOCKED = "POLICY_BLOCKED"
-    HITL_REQUIRED = "HITL_REQUIRED"
-
-
+# This module spelled the verdicts ALLOWED / POLICY_BLOCKED / HITL_REQUIRED.
+# Those names are enum aliases on the canonical enum, so call sites are
+# unchanged while the vocabulary becomes one.
+from core.contracts.canonical import PolicyDecision  # noqa: F401
 class PolicyVerdict(BaseModel):
     decision: PolicyDecision
     provider: str
