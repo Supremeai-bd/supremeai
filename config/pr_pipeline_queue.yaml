@@ -20,69 +20,15 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1264
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "Fixes #1262/#1045: render.yaml claimed healthCheckPath=/healthz while the live service runs /readyz (both return 200, confirmed - not an outage, an IaC-truth gap). Aligns IaC to live truth with an explanatory comment, adds a field-level drift gate (scripts/ci/check_render_config_drift.py) comparing healthCheckPath/dockerfilePath/plan/region/branch/autoDeploy against the live Render API, honest-skip without RENDER_API_KEY, fail-closed on malformed IaC, ignores undeclared live-only fields (e.g. ipAllowList) by design. Reviewed the diff: the large unified-pipeline.yml line count is a line-ending/content-sync diff-tool artifact (0.998 similarity via SequenceMatcher, confirmed) - actual change is one new CI step. Ran the script's self-test locally: 4/4 passed; also ran it against the real render.yaml (3 services declared, honest skip without a token, as designed)."
-  - pr: 1265
-    repo: supremeai
-    level: 1
-    lane: agent
-    status: open
-    reason: "Consolidates my own #1255 (learning store Supabase persistence, fixes #1182) plus #1259/#1260 (closure receipts for #1029 sync endpoints and #1189 bridge lifecycle correction) onto latest main. Verified the learning_gate.ts diff carries my fix intact (removes the local-file fs.readFileSync/writeFileSync implementation, replaces with the Supabase REST version)."
-  - pr: 1275
-    repo: supremeai
-    level: 1
-    lane: agent
-    status: open
-    reason: "Fixes #1256 (filed from #1182 follow-up): plan_store.ts had the identical ephemeral-local-file bug as the pre-fix learning store. Migrated to a new Supabase table tower_execution_plans (RLS enabled, zero policies, verified live) via the same getSupabaseConfig/supabaseHeaders helpers; awaited the two caller call sites in planning.tools.ts/master_diagnose.tools.ts (both already inside async functions). Verified in an isolated sandbox against the real plan_store.ts/adapters/supabase/index.ts/lib/http.ts with fetch mocked: fail-closed on network error, non-2xx, malformed body, and empty-array-on-write; a full mocked round trip (save->get->list->updateStatus->re-fetch) proves persistence."
-  - pr: 1271
-    repo: supremeai
-    level: 1
-    lane: agent
-    status: open
-    reason: "76-file PR: re-lands PR #1243 content lost to a history squash (I already reviewed #1243 in a prior turn: fixes a broken class_rename_support.py import, rewires the forensic-retention workflow step to call the real script, consolidates the 3 WebScraper injection-screening copies into summarize_screen()) plus two new well-tested CI scripts I spot-checked directly: pr_queue_consolidation.py (Rank-2 auto-fold with rolling diff-budget base-switching, conflict-hold via queue:fold-conflict/needs-fix labels, fork/dependabot/draft/mirror/opt-out exclusions, never closes a follower without a successful merge or no-op) and public_mirror_sync.py (bi-directional supremeai-public <-> public-mirror/ sync with explicit safety rails: refuses on an empty source tree, refuses a >50% destination delete without --allow-mass-delete, dual loop-prevention via [skip-mirror-sync] tag + byte-equality no-op). Both ship real tests (tests/ci/test_pr_queue_consolidation.py exercises the pure planner plus an actual git-merge conflict scenario with a bare repo, not mocked). Did not line-by-line audit all 76 files given the restore-of-previously-reviewed-work nature of most of the diff."
-  - pr: 1270
-    repo: supremeai
-    level: 1
-    lane: agent
-    status: open
-    reason: "Fixes #1101 (CRLF-through mirror drift): .gitattributes now normalizes to LF (`* text=auto eol=lf`, `*.py text eol=lf`) so jscpd/diff tooling stops being blinded by line-ending-only false-100%-changed reports; normalizes the one still-CRLF file (pr_manager.py, 225/225 lines, whitespace-only re-encode verified); adds gateway_agents_mirror_drift_guard.py, a fail-closed normalized-diff-line ratchet over 8 SSOT/consumer pairs in gateway/agents vs core, with a real --self-test (CRLF-twin proves 0 diff, injected real drift proves caught, improvement hint proves ratchet-tightening path) and live baseline recount; wired into run_all_guards.py roster with both --self-test and the live check. Verified in the diff that dead-copy claims were checked against real importers (core/tests/test_workers_phase5.py imports precognitive_watcher.py; agent_runner.py has its own test) before declining to delete, avoiding the #1226 stale-audit mistake."
-  - pr: 1268
-    repo: supremeai
-    level: 1
-    lane: agent
-    status: open
-    reason: "Fixes #1066 (Dependabot critical CVE floors): core/pyproject.toml bumps pillow ^12.3.0 -> ^13.0.0 (5 critical heap-overflow/Ghostscript-RCE CVEs fixed in 13.0.0) and sentence-transformers ^3.3.0 -> ^5.6.0 (CVE-2026-68770/GHSA-jhr6-gm9c-rqjv: trust_remote_code=False bypass allowing arbitrary code execution on local model load; GHSA patched floor is 5.6.0). Both version bumps checked compatible with existing python/torch floors in the same file (python ^3.11, torch ^2.5.0). Single-file, minimal, well-commented diff."
-  - pr: 1273
-    repo: supremeai
-    level: 1
-    lane: agent
-    status: open
-    reason: "Fixes #1090 (DEDUP_DETECT MERGE): folds detect_cross_repo_duplicates.py (482 lines) into detect_new_duplicates.py (673 lines) behind a new --scope {repo,cross-repo,both} flag; old entrypoint becomes a thin deprecation shim that re-exports the engines public surface object-identically (verified by test asserting getattr(shim,name) is getattr(engine,name) for every legacy name) and delegates main() to the cross-repo lane, so ops-maintenance.yml/deep-audit invocations and existing test imports keep working unchanged. repo-scope default behavior preserved exactly (max_new None-sentinel resolves to the old default 0). New tests/test_duplicate_detector_engine_merge.py covers the shim contract, scope-flag defaults, an injected cross-repo clone classified/baseline-diffed/allowlist-checked end-to-end, and same-repo pairs correctly excluded from cross-repo scope. Final deletion of the old file is explicitly left to landing-lane admin discretion rather than done unilaterally."
-  - pr: 1277
+  - pr: 1286
     repo: supremeai
     level: 2
     lane: agent
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1279
+  - pr: 1285
     repo: supremeai
     level: 1
     lane: agent
     status: open
-    reason: "Addresses #1207 root cause for Render: resolveOwnerId(apiKey, serviceId) was re-fetching GET /v1/services/:id on every single listLogs() call even though serviceId->ownerId is a static mapping for the lifetime of the service. Added a process-lifetime in-memory Map cache keyed by serviceId; halves the network round trips per render_logs call. Verified in an isolated sandbox against the real adapter + http/masking/account-registry code: all 24 pre-existing test_render_logs.ts checks still pass, plus 2 new checks prove a repeat call for the same serviceId makes zero extra owner lookups while a different serviceId still resolves independently (no cross-service cache bleed). Also audited the GitHub adapters getFailedLogs per the issues secondary ask and found no redundant round-trip there (already parallelizes per-job log fetches), so left it unchanged to keep this PR scoped to the verified finding."
-  - pr: 1281
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1283
-    repo: supremeai
-    level: 1
-    lane: agent
-    status: open
-    reason: "Addresses #1208 action item 2 (parallelize github/external.ts file fetches) for the one concrete, verified finding in that broad audit issue: collectRepoHighlights() fetched each selected files content strictly sequentially via readExternalFile(), and readExternalFile() itself redundantly re-called getRepoInfo() (full repo-metadata+license round trip) on every single file even though the caller already resolved it once. Added fetchFileContentOnly() (content-only, no getRepoInfo) and a bounded-concurrency (5-way) worker-pool fetch; readExternalFiles public contract and behavior for its own callers (source.tools.ts) is unchanged. Verified the issues other two claims (GitHub App installation-token caching, Infisical auth/workspace caching) are ALREADY correctly implemented with in-memory TTL caches in the live source -- left those files untouched rather than making speculative changes. New test_github_external_adapter.ts (3/3 passing in an isolated sandbox against the real code, fetch mocked): getRepoInfo resolves exactly once per collection run, file fetches provably overlap in time (release-gated mock proves real concurrency), and readExternalFile regression-checked for both a regular file and a directory listing after the refactor. Wired into package.json test:unit."
+    reason: "36-file consolidation of #1264 (render.yaml IaC drift fix), #1268 (Pillow/sentence-transformers CVE floors), #1270 (CRLF mirror drift ratchet #1101), #1275 (my Supabase plan_store fix #1256, folded via #1283->#1281->#1285), #1281 (DISCARD core/_monitoring_legacy ruling #1087), and #1284. Verified byte-for-byte that my own two prior contributions survived the double-fold intact: external.ts blob hash 570c01b915 and test_github_external_adapter.ts blob hash 3de8acac57 match exactly what I pushed for #1208 (confirming PR #1283, closed via auto-consolidation into #1281 then #1285, was not lost); plan_store.ts/planning.tools.ts/master_diagnose.tools.ts present for #1256. Spot-checked the new #1087 ruling: core/_monitoring_legacy.py becomes a documented facade-compat stub (not a hard delete) so old direct-importers keep working under the .importlinter boundary; core/monitoring/__init__.py facade fixed a real __getattr__ recursion bug (live-sim-proof dated 2026-12-02 in the comment) while resolving the real implementation now in request_metrics.py; tests/test_gateway_private_import_boundary.py updated to match. Also spot-checked the new scripts/ops/teldrive_upload.py + scripts/ci/purge_stale_workflow_runs.py pairing: explicit fail-closed contract (a workflow run log is archived to TelDrive and upload-confirmed before the run is ever deleted; protected-workflow list extended to cover more deploy-critical workflows). Did not line-by-line audit every one of the 36 files given most are restores of PRs I already reviewed in detail in prior turns."
