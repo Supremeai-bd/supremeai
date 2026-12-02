@@ -14,6 +14,62 @@ interface ParityCheck {
   details: Record<string, unknown>;
 }
 
+// বাংলা মন্তব্য (#1250): এই গ্লোব-ম্যাচার Python stdlib-এর fnmatch.fnmatchcase
+// (scripts/ci/plan_render_deploys.py যা ব্যবহার করে) হুবহু আয়না করে — যাচাই করা
+// হয়েছে `fnmatch.translate()` দিয়ে: fnmatch-এ `*` এবং `?` কোনোটাই `/`-কে
+// সীমানা হিসেবে গণ্য করে না (shell glob-এর মতো directory-সচেতন নয়) — `*` সবসময়
+// `.*`-এ অনুবাদ হয়, `gateway/*` ইতিমধ্যে `gateway/a/b/c.py`-এর সাথে মেলে। এই
+// সীমানা-অসচেতনতা ইচ্ছাকৃতভাবে পুনরুৎপাদন করা হয়েছে, যাতে ডিপ্লয়-প্ল্যানার
+// আর প্যারিটি-অডিট কখনো একই ফাইল-পরিবর্তনে দুই ভিন্ন সিদ্ধান্তে না পৌঁছায়।
+export function globToRegExp(pattern: string): RegExp {
+  let out = "";
+  for (const c of pattern) {
+    if (c === "*") out += ".*";
+    else if (c === "?") out += ".";
+    else if (".+^${}()|[]\\".includes(c)) out += `\\${c}`;
+    else out += c;
+  }
+  return new RegExp(`^(?:${out})$`, "s");
+}
+
+export function pathMatchesAnyGlob(filePath: string, patterns: string[]): boolean {
+  return patterns.some((p) => globToRegExp(p).test(filePath));
+}
+
+/**
+ * Changed-file list between two commits via the GitHub compare API — the SAME
+ * question plan_render_deploys.py answers at deploy time (`git diff --name-only
+ * base head`). Returns null (not an empty array) on any failure or truncation,
+ * so the caller can fail CLOSED (keep reporting drift) rather than silently
+ * treat "could not determine" as "nothing relevant changed".
+ */
+export async function fetchChangedFiles(repo: string, token: string, base: string, head: string): Promise<string[] | null> {
+  if (!repo || !token || !base || !head) return null;
+  if (base.toLowerCase() === head.toLowerCase()) return [];
+  try {
+    const res = await httpRequest<{ files?: Array<{ filename: string }>; ahead_by?: number }>(
+      `https://api.github.com/repos/${repo}/compare/${base}...${head}`,
+      {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/vnd.github.v3+json",
+          "User-Agent": "SupremeAI-Control-Tower/1.0",
+        },
+        timeoutMs: 8000,
+        retries: 1,
+      },
+    );
+    if (!res.ok || !Array.isArray(res.data?.files)) return null;
+    // বাংলা মন্তব্য: ৩০০+ ফাইলের ডিফ-এ GitHub-এর compare API ফাইল-তালিকা
+    // ট্রাঙ্কেট করতে পারে — অসম্পূর্ণ তালিকাকে "কিছুই প্রাসঙ্গিক নয়" ভাবা
+    // সাইলেন্ট ফলস-নেগেটিভ হতে পারে, তাই fail-closed: null ফেরত দাও।
+    if (res.data.files.length >= 300) return null;
+    return res.data.files.map((f) => f.filename);
+  } catch {
+    return null;
+  }
+}
+
 export interface ParityAuditResult {
   status: string;
   checks: ParityCheck[];
@@ -51,11 +107,13 @@ async function runParityAudit(): Promise<ParityAuditResult> {
     runtimeUrl: string;
     deployedSha: string | null;
     runtimeSha: string | null;
-    status: "parity_verified" | "drift_detected" | "live_unverified" | "offline";
+    status: "parity_verified" | "drift_detected" | "behind_not_required" | "live_unverified" | "offline";
+    pathRelevance?: "changed" | "none" | "undetermined";
   }> = {};
 
   let anyRenderDrift = false;
   let anyRenderVerified = false;
+  let anyRenderBehindNotRequired = false;
 
   for (const svcName of renderServicesToCheck) {
     const target = resolveServiceTarget(svcName);
@@ -89,7 +147,8 @@ async function runParityAudit(): Promise<ParityAuditResult> {
     }
 
     const observedSha = deployedSha || runtimeSha;
-    let svcStatus: "parity_verified" | "drift_detected" | "live_unverified" | "offline" = "offline";
+    let svcStatus: "parity_verified" | "drift_detected" | "behind_not_required" | "live_unverified" | "offline" = "offline";
+    let pathRelevance: "changed" | "none" | "undetermined" | undefined;
 
     if (observedSha && intendedSha) {
       const matches = observedSha.startsWith(intendedSha.slice(0, 7)) || intendedSha.startsWith(observedSha.slice(0, 7));
@@ -97,8 +156,37 @@ async function runParityAudit(): Promise<ParityAuditResult> {
         svcStatus = "parity_verified";
         anyRenderVerified = true;
       } else {
-        svcStatus = "drift_detected";
-        anyRenderDrift = true;
+        // বাংলা মন্তব্য (#1250 root-fix): raw SHA mismatch মানেই এই সার্ভিসের
+        // জন্য প্রাসঙ্গিক পরিবর্তন মার্জ হয়েছে তা নয় — autoDeploy: false +
+        // path-filtered CI (plan_render_deploys.py)-এর অধীনে একটি সার্ভিস
+        // সঠিকভাবেই redeploy না পেতে পারে যদি main-এ পরের কমিটগুলো তার
+        // watch_paths স্পর্শ না করে। একই fnmatch লজিক (watchPaths) দিয়ে
+        // observedSha..intendedSha-এর প্রকৃত changed-file তালিকা যাচাই করা
+        // হয় — ডিপ্লয়ার ও অডিটর কখনো দুই ভিন্ন সিদ্ধান্তে পৌঁছাবে না।
+        if (target.watchPaths && target.watchPaths.length > 0) {
+          const changed = await fetchChangedFiles(env.github.repo, env.github.token || "", observedSha, intendedSha);
+          if (changed === null) {
+            // Couldn't prove it's safe (API failure, or a diff too large to
+            // trust the file list) — fail-closed, same as before this fix.
+            pathRelevance = "undetermined";
+            svcStatus = "drift_detected";
+            anyRenderDrift = true;
+          } else {
+            const relevant = changed.some((f) => pathMatchesAnyGlob(f, target.watchPaths!));
+            pathRelevance = relevant ? "changed" : "none";
+            if (relevant) {
+              svcStatus = "drift_detected";
+              anyRenderDrift = true;
+            } else {
+              svcStatus = "behind_not_required";
+              anyRenderBehindNotRequired = true;
+            }
+          }
+        } else {
+          // watchPaths অজানা হলে সৎ fail-closed আচরণ — আগের মতোই drift.
+          svcStatus = "drift_detected";
+          anyRenderDrift = true;
+        }
       }
     } else if (observedSha || isLive) {
       svcStatus = "live_unverified";
@@ -111,20 +199,28 @@ async function runParityAudit(): Promise<ParityAuditResult> {
       deployedSha,
       runtimeSha,
       status: svcStatus,
+      ...(pathRelevance ? { pathRelevance } : {}),
     };
   }
 
   checks.push({
     component: "render",
-    status: anyRenderDrift ? "drift_detected" : anyRenderVerified ? "parity_verified" : "configuration_present",
+    // বাংলা মন্তব্য (#1250): behind_not_required (SHA ভিন্ন কিন্তু ঐ সার্ভিসের
+    // watch_paths-এ কোনো পরিবর্তন নেই) সত্যিকারের drift নয় — releaseGate
+    // ব্লক করার কারণ নয়। সম্পূর্ণ স্বচ্ছতা serviceBreakdown-এ থাকে (প্রতিটি
+    // সার্ভিসের নিজস্ব status + pathRelevance), শুধু top-level রোলআপ থেকে
+    // মিথ্যা "drift" সরানো হলো।
+    status: anyRenderDrift ? "drift_detected" : anyRenderVerified || anyRenderBehindNotRequired ? "parity_verified" : "configuration_present",
     details: {
       intendedSha,
       serviceBreakdown: serviceParityResults,
-      summary: anyRenderDrift 
-        ? "Drift detected: One or more Render services are running outdated commit SHAs"
-        : anyRenderVerified 
-        ? "Parity verified across live Render services" 
-        : "Live Render SHA probes inconclusive",
+      summary: anyRenderDrift
+        ? "Drift detected: one or more Render services are behind on a commit that touches their own watched paths"
+        : anyRenderBehindNotRequired
+          ? "No actionable drift: service(s) are behind main's HEAD, but no commit since their deploy touches their watched paths (autoDeploy: false + path-filtered CI correctly skipped them) — see pathRelevance per service"
+          : anyRenderVerified
+            ? "Parity verified across live Render services"
+            : "Live Render SHA probes inconclusive",
     },
   });
 
@@ -277,3 +373,4 @@ export async function registerParityTools(server: McpServer): Promise<void> {
 }
 
 export { runParityAudit };
+
