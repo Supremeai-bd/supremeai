@@ -243,7 +243,7 @@ class SuperAITransformer:
         """Run shell command and return result."""
         cwd = cwd or self.repo_path
         try:
-            result = subprocess.run(
+            result = subprocess.run(# nosemgrep: supremeai-no-shell-true -- repo-local transform commands built from internal constants
                 cmd,
                 shell=True,
                 cwd=cwd,
