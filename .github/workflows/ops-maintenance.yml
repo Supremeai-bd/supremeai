@@ -1368,15 +1368,10 @@ jobs:
           if [ -n "$STAGING" ]; then
             echo "base_url=$STAGING" >> "$GITHUB_OUTPUT"
             echo "mode=remote" >> "$GITHUB_OUTPUT"
-          elif [ -d studio ] && [ -f studio/package.json ]; then
-            echo "mode=local-preview" >> "$GITHUB_OUTPUT"
-            export VITE_USE_RELATIVE_PATH=true
-            pnpm --filter supremeai-studio-client build
-            pnpm --filter supremeai-studio-client exec vite preview --host 127.0.0.1 --port 3000 --strictPort &
-            pnpm exec wait-on http://127.0.0.1:3000 -t 120000
-            echo "base_url=http://127.0.0.1:3000" >> "$GITHUB_OUTPUT"
           else
-            echo "::error::Customer E2E requires an authorized STAGING_URL or a local Studio preview."
+            # বাংলা মন্তব্য: #1069 — studio/ পাবলিক রিপোতে স্থানান্তরিত; স্থানীয়
+            # studio-preview ফলব্যাক আর সম্ভব নয়, তাই সৎ ব্যর্থতাই সঠিক আচরণ।
+            echo "::error::Customer E2E requires an authorized STAGING_URL (the local Studio preview fallback was retired with the studio/ surface, #1069)."
             exit 1
           fi
 
@@ -1886,7 +1881,9 @@ jobs:
       with:
         python-version: '3.11'
     - name: Run silent error detector (regression gate)
-      run: "python3 scripts/ops/detect_silent_errors.py \\\n  --scan-dirs core gateway browser studio infrastructure scripts \\\n  --baseline scripts/ops/silent_errors_baseline.json\
+      # বাংলা মন্তব্য: #1069 — studio/ পাবলিক রিপোতে স্থানান্তরিত; অ-বিদ্যমান ডির
+      # স্ক্যান-লিস্টে রাখা নীরব ফাঁক তৈরি করে, তাই বাদ দেওয়া হলো।
+      run: "python3 scripts/ops/detect_silent_errors.py \\\n  --scan-dirs core gateway browser infrastructure scripts \\\n  --baseline scripts/ops/silent_errors_baseline.json\
         \ \\\n  --fail-on high \\\n  --json silent_errors_report.json \\\n  --markdown silent_errors_summary.md\n"
     - name: Upload report artifacts
       if: always()
@@ -2207,30 +2204,31 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-      - name: Check studio surface presence
-        id: check_studio
+      # বাংলা মন্তব্য: #1069 — studio/ পাবলিক রিপোতে (supremeai-studio) স্থানান্তরিত;
+      # পুরোনো studio-pnpm শাখা কখনোই চলত না (present=false) এবং আসল JS প্লেন
+      # (৪টি প্যাকেজ-ডির) কোনো CVE/লাইসেন্স গার্ড ছাড়াই চলছিল। এখন থেকে
+      # js_dep_cve_guard + license_ssot_guard সরাসরি সেই প্লেন স্ক্যান করবে।
+      - name: Check active JS dependency surface presence
+        id: check_js
         run: |
-          if [ -f studio/pnpm-lock.yaml ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: pnpm/action-setup@v4
-        if: steps.check_studio.outputs.present == 'true'
-        with:
-          package_json_file: studio/package.json
-      - uses: actions/setup-node@v7
-        if: steps.check_studio.outputs.present == 'true'
-        with:
-          node-version: '24'
-          cache: 'pnpm'
-          cache-dependency-path: studio/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-        if: steps.check_studio.outputs.present == 'true'
-        working-directory: studio
+          found=false
+          for d in infrastructure/mcp-control-plane infrastructure/edge-gateway vscode browser/cloudflare-worker; do
+            if [ -f "$d/package.json" ]; then found=true; fi
+          done
+          echo "present=$found" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v6
+        if: steps.check_js.outputs.present == 'true'
         with:
           python-version: '3.11'
+      - name: Install guard dependencies
+        if: steps.check_js.outputs.present == 'true'
+        run: pip install pyyaml
+      - name: JS dependency CVE guard (OSV ratchet, #1913/#1069)
+        if: steps.check_js.outputs.present == 'true'
+        run: python3 scripts/ci/js_dep_cve_guard.py --check
+      - name: License SSOT guard (#1773)
+        if: steps.check_js.outputs.present == 'true'
+        run: python3 scripts/ci/license_ssot_guard.py --check
       - run: pipx install poetry
       - name: Run Dependency Health Checker
         run: python scripts/security/check_dependencies.py
