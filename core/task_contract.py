@@ -17,23 +17,11 @@ from enum import StrEnum
 from typing import Any
 
 
-class TaskStatus(StrEnum):
-    PENDING = "pending"
-    PLANNING = "planning"
-    EXECUTING = "executing"
-    VERIFYING = "verifying"
-    COMPLETED = "completed"
-    FAILED = "failed"
-    ROLLED_BACK = "rolled_back"
-
-
-class RiskLevel(StrEnum):
-    LOW = "low"
-    MEDIUM = "medium"
-    HIGH = "high"
-    CRITICAL = "critical"
-
-
+# pending/planning/executing/... are the canonical members.
+from core.contracts.canonical import TaskStatus  # noqa: F401
+# Both this module and core/circles/contracts.py declared RiskLevel with
+# byte-identical values — a straight duplicate, not a divergence. Now one.
+from core.contracts.canonical import RiskLevel  # noqa: F401
 class VerificationPolicy(StrEnum):
     STRICT = "strict"  # Must pass tests, AST scan & deterministic benchmark
     STANDARD = "standard"  # Must pass schema validation & confidence check
@@ -176,14 +164,8 @@ class TaskContract:
 _ID_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$")
 
 
-class TaskState(StrEnum):
-    QUEUED = "queued"
-    RUNNING = "running"
-    SUCCEEDED = "succeeded"
-    FAILED = "failed"
-    CANCELLED = "cancelled"
-
-
+# queued/running/succeeded/... are the canonical members.
+from core.contracts.canonical import TaskState  # noqa: F401
 @dataclass(frozen=True)
 class TaskEnvelope:
     task_id: str
