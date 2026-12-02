@@ -63,17 +63,8 @@ from core.monitoring.logging_config import logger
 warnings.filterwarnings("ignore")
 
 
-class AttackType(Enum):
-    FGSM = "fgsm"  # Fast Gradient Sign Method
-    PGD = "pgd"  # Projected Gradient Descent
-    CW = "carlini_wagner"  # Carlini & Wagner attack
-    JSMA = "jsma"  # Jacobian-based Saliency Map Attack
-    BIM = "bim"  # Basic Iterative Method
-    MIM = "mim"  # Momentum Iterative Method
-    TEXT_POISONING = "text_poisoning"
-    PROMPT_INJECTION = "prompt_injection"
-
-
+# Union of both attack vocabularies.
+from core.contracts.canonical import AttackType  # noqa: F401
 @dataclass
 class DefenseConfig:
     """Configuration for adversarial defense system."""
@@ -140,7 +131,9 @@ class InputSanitizer:
         return x_smooth
 
 
-class AnomalyDetector:
+class AdversarialAnomalyDetector:
+# Renamed from `AnomalyDetector` (Issue #1102): detects adversarial input
+# against a reference distribution.
     """
     Detects anomalous patterns in inputs that may indicate adversarial examples.
     """
@@ -192,7 +185,7 @@ class AdversarialDetector:
     def __init__(self, config: DefenseConfig):
         self.config = config
         self.input_sanitizer = InputSanitizer()
-        self.anomaly_detector = AnomalyDetector(config)
+        self.anomaly_detector = AdversarialAnomalyDetector(config)
         self.attack_signatures = {}  # Known attack signatures
 
     def detect_perturbation_norm(
