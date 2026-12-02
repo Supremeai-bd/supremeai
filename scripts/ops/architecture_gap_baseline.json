@@ -469,6 +469,7 @@
     "scripts.ops.devops.apply_patch",
     "scripts.ops.download_all_pr_diffs",
     "scripts.ops.find_stub_data",
+    "scripts.ops.forensic_schema_retention",
     "scripts.ops.free_route_policy_tool",
     "scripts.ops.generate_api_health_report",
     "scripts.ops.generate_doc_inventory",
