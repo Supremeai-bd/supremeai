@@ -2,27 +2,57 @@ rules:
   - id: supremeai-no-shell-true
     patterns:
       - pattern: subprocess.$METHOD(..., shell=True, ...)
+    paths:
+      # বাংলা মন্তব্য (#1040): detector/doc/example সারফেসে shell=True ফিক্সচার/ডেমো —
+      # রানটাইম পাথ নয়; নীরব FP-নয়েজ এড়াতে ইস্যুর নির্দেশ মতো exclude।
+      exclude:
+        - "core/pyerrorfix/**"
+        - "core/security/audit/**"
+        - "core/services/ide_trio/**"
+        - "core/examples/**"
+        - "core/tools/gen_knowledge_seed.py"
     message: "Security Risk: shell=True usage is strictly forbidden. Pass command list instead."
     languages: [python]
     severity: ERROR
 
   - id: supremeai-no-raw-eval
+    # বাংলা মন্তব্য (#1040): পুরোনো রুলে দুটি pattern AND ছিল — eval(...) আর exec(...)
+    # কখনোই একসাথে মেলে না, তাই রুলটি বাস্তবে কিছুই ধরত না। এখন structural
+    # pattern-either: bare-name call হলে ধরবে; attribute-call (model.eval(), .exec),
+    # `def eval(` ডেফিনিশন, স্ট্রিং-লিটারাল/ডকস্ট্রিং/কমেন্টের ভেতরের "eval(" টেক্সট —
+    # সব অটো-বাদ (AST ম্যাচ, regex নয়)। ডায়নামিক আর্গুমেন্টের কলই কেবল ফ্ল্যাগ হয়।
     patterns:
-      - pattern: eval(...)
-      - pattern: exec(...)
+      - pattern-either:
+          - pattern: eval($X, ...)
+          - pattern: exec($X, ...)
+      # বাংলা মন্তব্য: ফার্স্ট-আর্গ যদি string/bytes/raw লিটারাল হয় (eval("2+2"),
+      # exec(b"static")) সেটি স্ট্যাটিক — বাদ; f-string ডায়নামিক তাই ধরা হয়।
+      # metavariable-regex = positive match, তাই negative-lookahead দিয়ে "লিটারাল
+      # দিয়ে শুরু না হলে" প্রকাশ করা হয়েছে (semgrep-এর pattern-not literal-arg
+      # ফর্মটি বাস্তবে মেলে না — লাইভ-টেস্টে যাচাইকৃত)।
+      - metavariable-regex:
+          metavariable: $X
+          regex: '^(?![rRbBuU]{0,2}["\x27])'
     message: "Security Risk: eval() / exec() on dynamic code is prohibited in agent routines."
     languages: [python]
     severity: ERROR
 
   - id: supremeai-no-admin-merge-bypass
-    patterns:
-      - pattern: subprocess.$METHOD(..., "--admin", ...)
+    # বাংলা মন্তব্য (#1040): পুরোনো প্যাটার্ন subprocess.$METHOD(..., "--admin", ...)
+    # বাস্তবে কখনো মিলত না — gh pr merge --admin সবসময় command স্ট্রিং বা লিস্টের
+    # ভেতরে থেকে যায় (নেগেটিভ-প্রোবে যাচাইকৃত: ৪টি রূপেই ০ ম্যাচ ছিল)। এখন
+    # pattern-regex: subprocess/os রান-কলের একই লাইনে gh pr merge + --admin একত্রে।
+    pattern-regex: '(?m)^[^\n#]*(?:subprocess\.\w+|os\.system|os\.popen)\([^\n]*gh\s+pr\s+merge[^\n]*--admin'
     message: "Policy Violation: direct 'gh pr merge --admin' bypasses CI status checks and is forbidden."
     languages: [python]
     severity: ERROR
 
   - id: supremeai-no-hardcoded-credentials
-    pattern-regex: '(?i)(GITHUB_READONLY_TOKEN|OPEN_SYNC_PAT|GH_TOKEN|GITHUB_TOKEN|MERGE_PAT|SUPREMEAI_API_KEY|SECRET_KEY|API_KEY)\s*=\s*"[^"]+"'
+    # বাংলা মন্তব্য (#1040): লাইন-শুরু-অ্যাঙ্কর্ড UPPERCASE অ্যাসাইনমেন্ট — ডিটেক্টর
+    # টোকেন-লিস্টের স্ট্রিং ("api_key=", "password=") ও ডকস্ট্রিং FP বাদ; মান যদি
+    # নিজেই lowercase snake_case identifier হয় (env-var NAME কনস্ট্যান্ট,
+    # যেমন API_KEY = "api_key") সেটিও বাদ — আসল সিক্রেট-ম্যাটেরিয়াল ধরাই লক্ষ্য।
+    pattern-regex: '(?m)^\s*[A-Z][A-Z0-9_]*(?:TOKEN|KEY|SECRET|PASSWORD|PAT)\s*=\s*["''](?![_a-z]+["'']\s*(?:#.*)?$)[^"'']+["'']'
     message: "Security Risk: do not hardcode secrets/tokens in source; load from Infisical/env."
     languages: [python]
     severity: ERROR
