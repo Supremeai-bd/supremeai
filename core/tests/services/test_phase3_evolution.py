@@ -187,7 +187,7 @@ async def test_safety_rollback_manager():
 
 @pytest.mark.asyncio
 async def test_distributed_scaling_manager():
-    from scaling.distributed_manager import DistributedScalingManager, TaskPriority
+    from scaling.distributed_manager import ClusterQueuePriority, DistributedScalingManager
 
     scaling_mgr = DistributedScalingManager()
 
@@ -195,7 +195,7 @@ async def test_distributed_scaling_manager():
     task_id = await scaling_mgr.submit_task(
         task_type="code_synthesis",
         payload={"module": "living_engine"},
-        priority=TaskPriority.HIGH,
+        priority=ClusterQueuePriority.HIGH,
     )
     assert task_id.startswith("task_")
 
