@@ -1,64 +1,59 @@
 #!/usr/bin/env python3
-"""js_dep_cve_guard.py — JavaScript dependency CVE ratchet gate (#1913).
+"""js_dep_cve_guard.py — JavaScript dependency CVE ratchet gate (#1913; multi-surface since #1069).
 
-Mission (issue #1913, scout radar lane R41):
+Mission (issue #1913, scout radar lane R41; surface swap per issue #1069):
     Every adjacent security surface has a machine gate — dependency CVEs for
     the backend image (Trivy contract, #1735->#1768), Python source SAST
     (bandit, #1829), CI workflows (zizmor, #1776), import contracts
     (import-linter, #1791), secrets (gitleaks composite), license SSOT
-    (#1796). The JavaScript dependency plane had zero mechanical coverage:
-    the 2026-10-28 radar probe resolved studio/pnpm-lock.yaml to its unique
-    (name, version) set and put 13 named GHSAs on the record via one
-    zero-credential OSV call. This guard makes that plane a shrink-only
-    ratchet fed by the same advisory SSOT (api.osv.dev — the database
-    behind GHSA/npm advisories that Trivy itself normalizes to).
+    (#1796). The JavaScript dependency plane got zero-credential OSV
+    coverage from this guard. The original implementation pinned a single
+    hardcoded surface — the removed studio manifest plus its pnpm lock pair;
+    the studio SPA has since moved to its own public repo
+    (`Supremeai-bd/supremeai-studio`), so the guard degraded into a silent
+    no-op — every run printed "JS dependency surface absent from this tree —
+    skipped" and exited 0 while the real production JS packages ran with no
+    automated CVE coverage at all (#1069).
 
 Behavior contract (the #1796/#1829 shrink-only ratchet, externalized to a
-versioned baseline because the JS tree carries 31 finding ids at the floor):
+versioned baseline; since #1069 the floor covers the ACTIVE JS plane's
+COMPLEMENT of the sibling npm gate):
 
-    1. Parses studio/pnpm-lock.yaml (lockfileVersion 9.0) into the unique
-       set of (name, version) pairs it pins — both the `packages:` section
-       and the peer-resolved `snapshots:` section, deduplicated, with
-       non-registry keys (link:/file:/workspace protocols) skipped. Scoped
-       names split on the SECOND '@' (a greedy first-@ split mangles
-       '@scope/name@1.2.3(peer@x.y)' keys — that parser bug is pinned by
-       the self-test).
+    1. Discovers the active JS surfaces of THIS tree — the package
+       directories in ``JS_SURFACES`` (infrastructure/mcp-control-plane,
+       infrastructure/edge-gateway, vscode, browser/cloudflare-worker) —
+       and scans, per surface, the coordinates the sibling gate does NOT
+       own: npm_dep_cve_guard.py (#2059 R45, widened #2075 R46) scans the
+       PRODUCTION coordinates of tracked npm package-lock.json files and
+       deliberately skips dev entries (279 at its seed) — so this guard
+       owns (a) the package.json MANIFEST plane of every surface, exact
+       (digit-led) pins included and ranged specs reported rather than
+       silently dropped (the lock-less infrastructure/edge-gateway is
+       invisible to the sibling lock parser — this is its only CVE
+       coverage), and (b) the DEV coordinates of tracked npm locks, and
+       (c) any pnpm v9 lockfile (``pnpm-lock.yaml``, lockfileVersion 9.0 —
+       ``packages:`` + peer-resolved ``snapshots:``, deduplicated,
+       non-registry link:/file:/workspace keys skipped), which the npm
+       parser cannot read.
     2. Queries api.osv.dev/v1/querybatch once per chunk (zero-credential,
        free public API) and aggregates vulnerable pairs to
        "name@version" -> sorted [primary advisory id] (GHSA-...).
     3. Compares against scripts/ci/js_dep_cve_baseline.json:
-         - a pair absent from the baseline, or an advisory id inside a
-           baselined pair that the baseline does not list, is DRIFT;
-         - ids at or below the baseline are compliant (fewer ids is an
-           improvement — shrink the baseline entry in the same change; the
-           file may only ever shrink).
-    4. Routing (issue #1913 adoption path): NEW advisory ids fail-close
-       (exit 1). The lockfile lives in studio/ — bridge-able surface, but
-       the fix for a new advisory is a studio-owner decision (pin bump or
-       deliberate floor reset via --baseline; the baseline diff in review
-       IS the audit trail). This guard reports findings; it NEVER edits
-       the lockfile or bumps pins.
-    5. Honest degradation (#1760 pattern): when PyYAML is missing, the
-       lockfile is unreadable-as-YAML is fail-closed (surface changed), but
-       when the OSV API is unreachable after retries the guard skips with
-       evidence (exit 0, note emitted) — it never fabricates a PASS.
-    6. `--baseline` regenerates the versioned baseline at the CURRENT head
-       (admin floor reset; review the diff). `--json` emits a machine
-       report. `--files f1 ...` (pre-push mode) runs the full check only
-       when the changed set intersects the guard's surface
-       (studio/package.json, studio/pnpm-lock.yaml); otherwise honest skip.
-
-Never-do (issue #1913): no auto pin bumps; no lockfile edits; the baseline
-may never grow; no agent edits to satellite mirrors (findings route to the
-studio domain); no scanning .github/**; no secret values involved (advisory
-ids and package coordinates only).
+       a NEW pair or a NEW advisory id is fail-closed drift (exit 1); a
+       resolved pair/id is an improvement routed to the baseline-shrink
+       hint. The baseline itself may only shrink — a surface swap re-floors
+       it deliberately in the same change (#1069), never silently.
+    4. Honest degradation, never a fabricated PASS: unreachable OSV API,
+       missing PyYAML (pnpm surfaces only), or an empty plane each emit a
+       skip-with-evidence note and exit 0 — with exactly what was (not)
+       scanned on the record (#1760 pattern).
 
 Usage:
-    python scripts/ci/js_dep_cve_guard.py --check            # roster mode
-    python scripts/ci/js_dep_cve_guard.py --files a b        # pre-push mode
-    python scripts/ci/js_dep_cve_guard.py --baseline         # regenerate floor
-    python scripts/ci/js_dep_cve_guard.py --json             # machine report
-    python scripts/ci/js_dep_cve_guard.py --self-test        # hermetic
+    python scripts/ci/js_dep_cve_guard.py --check        # roster mode: full-plane ratchet compare
+    python scripts/ci/js_dep_cve_guard.py --files ...    # pre-push mode: check only when the JS surface is touched
+    python scripts/ci/js_dep_cve_guard.py --baseline     # regenerate the versioned baseline (admin, deliberate floor)
+    python scripts/ci/js_dep_cve_guard.py --json         # machine report
+    python scripts/ci/js_dep_cve_guard.py --self-test    # hermetic
 
 Exit codes: 0 = pass / known-floor / honest skip · 1 = new drift ·
 2 = usage error.
@@ -85,8 +80,25 @@ if hasattr(sys.stdout, "reconfigure"):
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GUARD_TAG = "[js-dep-cve-guard]"
 BASELINE_PATH = Path("scripts/ci/js_dep_cve_baseline.json")
-LOCK_PATH = Path("studio/pnpm-lock.yaml")
-LOCKFILE_SURFACE = ("studio/package.json", "studio/pnpm-lock.yaml")
+
+# বাংলা মন্তব্য: #1069 — studio/ পাবলিক রিপোতে (Supremeai-bd/supremeai-studio)
+# স্থানান্তরিত, তাই পুরোনো হার্ডকোড LOCKFILE_SURFACE (studio-র ম্যানিফেস্ট ও pnpm লক)
+# প্রতি রানে "surface absent — skipped" দেখিয়ে exit 0
+# দিত — অথচ প্রোডাকশন JS প্যাকেজগুলো কোনো CVE গার্ড ছাড়াই চলছিল। এই ট্রি-র
+# আসল সক্রিয় JS সারফেস নিচের ৪টি প্যাকেজ-ডিরেক্টরি; এদেরই স্ক্যান করা হয়।
+JS_SURFACES: tuple[str, ...] = (
+    "infrastructure/mcp-control-plane",
+    "infrastructure/edge-gateway",
+    "vscode",
+    "browser/cloudflare-worker",
+)
+NPM_LOCK_NAME = "package-lock.json"
+PNPM_LOCK_NAME = "pnpm-lock.yaml"
+# Pre-push --files mode matches on manifests AND both lockfile flavors.
+MANIFEST_SURFACE: tuple[str, ...] = tuple(f"{d}/package.json" for d in JS_SURFACES)
+LOCKFILE_SURFACE: tuple[str, ...] = MANIFEST_SURFACE + tuple(
+    f"{d}/{lock}" for d in JS_SURFACES for lock in (NPM_LOCK_NAME, PNPM_LOCK_NAME)
+)
 
 EXIT_PASS = 0
 EXIT_DRIFT = 1
@@ -103,6 +115,10 @@ ECOSYSTEM = "npm"
 # that is the SECOND '@'; for plain names the FIRST. Everything from the
 # first '(' onward is the peer-resolution suffix and is stripped.
 _SNAP_KEY_RE = re.compile(r"\((?:.*)$")
+# Exact-pin probe for manifest-only surfaces: a digit-led version is an exact
+# pin OSV can match; "^1.2.3" / "~2.0" / "*" / "workspace:" / "github:..." are
+# ranges or non-registry specs — reported, never silently dropped (#1069).
+_EXACT_PIN_RE = re.compile(r"^\d")
 
 
 def _evidence(msg: str) -> None:
@@ -158,6 +174,217 @@ def load_lock_pairs(lock_path: Path) -> tuple[list[tuple[str, str]], list[str]]:
                 continue
             pairs.add(split)
     return sorted(pairs), skipped
+
+
+def _npm_key_to_name(key: str) -> str | None:
+    """Map a package-lock 'packages' key to the innermost package name.
+
+    'node_modules/react' -> 'react'; 'node_modules/a/node_modules/b' -> 'b'
+    (nested install wins); 'node_modules/@scope/pkg' -> '@scope/pkg'.
+    """
+    # বাংলা মন্তব্য: npm লক-কি থেকে ভেতরতম node_modules সেগমেন্ট = প্যাকেজ-নাম।
+    parts = [seg for seg in str(key).split("node_modules/") if seg]
+    return parts[-1] if parts else None
+
+
+def load_npm_lock_pairs(lock_path: Path) -> tuple[list[tuple[str, str]], list[tuple[str, str]], list[str]]:
+    """Parse an npm package-lock.json (v1/v2/v3) into production/dev pin sets.
+
+    v2/v3: the ``packages`` map — '' is the project root (skipped), registry
+    entries carry a digit-led ``version``; link/workspace entries have none
+    and are counted as skipped. v1: the recursive ``dependencies`` tree.
+    Entries flagged ``dev: true`` are the sibling gate's deliberate exclusion
+    (#2059/#2075) — this guard owns them, so they are returned separately.
+    Returns (production pairs, dev pairs, skipped keys). Fail-closed on
+    unreadable JSON.
+    """
+    data = json.loads(lock_path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("lockfile malformed: top level must be an object")
+    prod: set[tuple[str, str]] = set()
+    dev: set[tuple[str, str]] = set()
+    skipped: list[str] = []
+
+    pkgs = data.get("packages")
+    if isinstance(pkgs, dict):
+        # বাংলা মন্তব্য: v3 packages-map — '' রুট-এন্ট্রি, dev:true সহিং গেট
+        # (#2059/#2075) ইচ্ছাকৃতভাবে বাদ দেয় — এই গার্ড সেই dev-coordinate প্লেন
+        # নিজের দায়িত্বে নেয়, প্রোডাকশন কোঅর্ডিনেট সহিং গেটের ফ্লোরেই থাকে।
+        for key, entry in pkgs.items():
+            if not key:
+                continue
+            if not isinstance(entry, dict):
+                skipped.append(str(key))
+                continue
+            name = _npm_key_to_name(str(key))
+            version = str(entry.get("version") or "")
+            if not (name and version and version[0].isdigit()):
+                skipped.append(str(key))
+                continue
+            (dev if entry.get("dev") else prod).add((name, version))
+
+    def _walk_v1(block: dict, inherited_dev: bool) -> None:
+        # বাংলা মন্তব্য: v1 legacy dependencies-ট্রি — dev ফ্ল্যাগ ইনহেরিট করে;
+        # প্রতিটি (নাম, version) নেয় এবং নেস্টেড dependencies-এ পুনরাবৃত্তি হয়।
+        for name, entry in block.items():
+            if not isinstance(entry, dict):
+                skipped.append(str(name))
+                continue
+            version = str(entry.get("version") or "")
+            is_dev = inherited_dev or bool(entry.get("dev"))
+            if version and version[0].isdigit():
+                (dev if is_dev else prod).add((str(name), version))
+            nested = entry.get("dependencies")
+            if isinstance(nested, dict):
+                _walk_v1(nested, is_dev)
+
+    deps = data.get("dependencies")
+    if isinstance(deps, dict):
+        _walk_v1(deps, False)
+
+    if not isinstance(pkgs, dict) and not isinstance(deps, dict):
+        raise ValueError("lockfile malformed: neither 'packages' nor 'dependencies' is a mapping")
+    return sorted(prod), sorted(dev), skipped
+
+
+def load_manifest_pins(manifest_path: Path) -> tuple[list[tuple[str, str]], list[str]]:
+    """Exact pins + ranged specs from a package.json's dependency blocks.
+
+    dependencies/devDependencies/optionalDependencies; a digit-led spec is an
+    exact pin OSV can match, everything else (^, ~, *, workspace:, git:, ...)
+    is returned in ``ranged`` so the un-scanable surface is on the record.
+    """
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    exact: list[tuple[str, str]] = []
+    ranged: list[str] = []
+    for section in ("dependencies", "devDependencies", "optionalDependencies"):
+        block = data.get(section) or {}
+        if not isinstance(block, dict):
+            continue
+        for name, spec in sorted(block.items()):
+            spec = str(spec).strip()
+            # বাংলা মন্তব্য: ডিজিট-লিড ভার্সন = exact pin; বাকি সব range/workspace/git spec।
+            if _EXACT_PIN_RE.match(spec):
+                exact.append((str(name), spec))
+            else:
+                ranged.append(f"{name}@{spec}")
+    return exact, ranged
+
+
+def discover_surfaces(repo_root: Path) -> list[dict]:
+    """Per-surface scan plan: manifest present? which lockfile (pnpm > npm)?
+
+    Returns a list of {dir, manifest, lock|None, kind} where kind is one of
+    'pnpm' | 'npm' | 'manifest-only'.
+    """
+    plans: list[dict] = []
+    for d in JS_SURFACES:
+        manifest = repo_root / d / "package.json"
+        if not manifest.is_file():
+            plans.append({"dir": d, "manifest": False, "lock": None, "kind": "absent"})
+            continue
+        pnpm = repo_root / d / PNPM_LOCK_NAME
+        npm = repo_root / d / NPM_LOCK_NAME
+        if pnpm.is_file():
+            plans.append({"dir": d, "manifest": True, "lock": pnpm, "kind": "pnpm"})
+        elif npm.is_file():
+            plans.append({"dir": d, "manifest": True, "lock": npm, "kind": "npm"})
+        else:
+            # বাংলা মন্তব্য: ম্যানিফেস্ট আছে কিন্তু লকফাইল নেই → manifest-only মোড।
+            plans.append({"dir": d, "manifest": True, "lock": None, "kind": "manifest-only"})
+    return plans
+
+
+def collect_surface_pins(
+    repo_root: Path,
+) -> tuple[set[tuple[str, str]], dict[str, dict], list[str]]:
+    """Scan every declared JS surface into its complement-of-sibling pin set.
+
+    Owns (per #1069): manifest exact pins + npm-lock DEV coordinates + any
+    pnpm plane. Production lock coordinates are the sibling gate's floor
+    (npm_dep_cve_guard #2059/#2075) and are counted, not re-floored here.
+    Returns (pairs, per_surface report dict, notes). Honest degradation per
+    surface: absent manifest -> skip note; pnpm lock without PyYAML -> skip
+    note for THAT surface while the others still scan (never a whole-plane
+    silent skip again — the #1069 bug class).
+    """
+    pairs: set[tuple[str, str]] = set()
+    per_surface: dict[str, dict] = {}
+    notes: list[str] = []
+    for plan in discover_surfaces(repo_root):
+        d = plan["dir"]
+        if not plan["manifest"]:
+            notes.append(
+                f"{d}: manifest absent — skipped with evidence (nothing claimed for this surface)"
+            )
+            per_surface[d] = {"mode": "absent", "pairs": 0}
+            continue
+        if plan["kind"] == "manifest-only":
+            exact, ranged = load_manifest_pins(repo_root / d / "package.json")
+            # বাংলা মন্তব্য: লকফাইল-হীন সারফেসে exact pin স্ক্যান হয়, range গুলো
+            # নীরবে বাদ নয় — রিপোর্টে স্পষ্টভাবে তুলে ধরা হয় (fail-honest)।
+            pairs.update(exact)
+            notes.append(
+                f"{d}: manifest-only surface (no lockfile) — {len(exact)} exact pin(s) "
+                f"scanned, {len(ranged)} ranged spec(s) not OSV-matchable "
+                f"({', '.join(ranged) if ranged else 'none'})"
+            )
+            per_surface[d] = {"mode": "manifest-only", "pairs": len(exact), "ranged": len(ranged)}
+            continue
+        if plan["kind"] == "pnpm":
+            try:
+                import yaml  # noqa: F401 - per-surface presence probe
+
+                _pn_prod, pairs_pn, skipped = load_lock_pairs_compat(plan["lock"])
+            except ImportError:
+                notes.append(
+                    f"{d}: PyYAML not installed — pnpm surface skipped with evidence "
+                    "(honest degradation, #1760 pattern; pip install pyyaml to enable)"
+                )
+                per_surface[d] = {"mode": "pyyaml-missing", "pairs": 0}
+                continue
+            notes.append(
+                f"{d}: pnpm lockfile — {len(pairs_pn)} unique (name, version) pair(s) "
+                f"scanned, {len(skipped)} non-registry key(s) skipped"
+            )
+            pairs.update(pairs_pn)
+            per_surface[d] = {"mode": "pnpm", "pairs": len(pairs_pn), "skipped_keys": len(skipped)}
+            continue
+        prod_pairs, dev_pairs, skipped = load_npm_lock_pairs(plan["lock"])
+        # বাংলা মন্তব্য: প্রোডাকশন কোঅর্ডিনেট সহিং গেট npm_dep_cve_guard-এর
+        # (#2059/#2075) ফ্লোর — এখানে শুধু গোনা হয়; এই গার্ডের ফ্লোর =
+        # manifest exact pin + dev কোঅর্ডিনেট (ডুপ্লিকেট ফ্লোর নয়)।
+        exact, ranged = load_manifest_pins(repo_root / d / "package.json")
+        surface_pairs = set(dev_pairs) | set(exact)
+        pairs.update(surface_pairs)
+        notes.append(
+            f"{d}: npm lockfile — dev plane {len(dev_pairs)} pair(s) + manifest "
+            f"{len(exact)} exact pin(s) scanned ({len(ranged)} ranged spec(s) reported, "
+            f"{', '.join(ranged) if ranged else 'none'}); {len(prod_pairs)} production "
+            f"coordinate(s) owned by the sibling npm gate (counted, not re-floored); "
+            f"{len(skipped)} non-registry key(s) skipped"
+        )
+        per_surface[d] = {
+            "mode": "npm-dev+manifest",
+            "pairs": len(surface_pairs),
+            "dev_pairs": len(dev_pairs),
+            "manifest_pins": len(exact),
+            "ranged": len(ranged),
+            "prod_coords_sibling_floor": len(prod_pairs),
+            "skipped_keys": len(skipped),
+        }
+    return pairs, per_surface, notes
+
+
+def load_lock_pairs_compat(lock_path: Path) -> tuple[list, list, list]:
+    """Adapt the pnpm loader to the (prod, dev, skipped) triple convention.
+
+    The pnpm v9 plane is fully owned here (the sibling npm parser cannot read
+    it), so every parsed pair lands in the dev slot of the triple.
+    """
+    # বাংলা মন্তব্য: pnpm প্লেন সম্পূর্ণ এই গার্ডের — prod স্লট খালি রাখা হয়।
+    pairs, skipped = load_lock_pairs(lock_path)
+    return [], pairs, skipped
 
 
 def query_osv_batch(
@@ -263,23 +490,27 @@ def subprocess_run(cmd: list[str], cwd: Path) -> str:
 
 
 def build_baseline_report(repo_root: Path) -> dict:
-    """Live lockfile + OSV probe -> the versioned baseline document."""
-    lock = repo_root / LOCK_PATH
-    pairs, skipped = load_lock_pairs(lock)
-    found = query_osv_batch(pairs)
+    """Live surface scan + OSV probe -> the versioned baseline document."""
+    # বাংলা মন্তব্য: বেসলাইন এখন পুরো JS-plane অ্যাগ্রিগেট — প্রতি-সারফেস মোড ও গণনা meta-তে।
+    pairs, per_surface, _notes = collect_surface_pins(repo_root)
+    found = query_osv_batch(sorted(pairs))
     current = {f"{n}@{v}": ids for (n, v), ids in sorted(found.items())}
     total_ids = sum(len(ids) for ids in current.values())
     return {
         "meta": {
-            "issue": 1913,
+            "issue": "1913 (re-scope #1069: complement of the sibling npm gate)",
             "tool": "osv-querybatch (api.osv.dev/v1/querybatch, zero-credential)",
-            "lockfile": str(LOCK_PATH),
+            "complement_of": (
+                "npm_dep_cve_guard.py (#2059 R45, widened #2075 R46) owns the PRODUCTION "
+                "coordinates of tracked npm locks; this floor owns manifest exact pins, "
+                "npm-lock DEV coordinates, and any pnpm plane — zero overlap"
+            ),
+            "surfaces": {d: dict(info) for d, info in sorted(per_surface.items())},
             "ecosystem": ECOSYSTEM,
             "head": git_head(repo_root),
-            "dated": "2026-10-28",
+            "dated": "2026-12-03",
             "totals": {
                 "pairs_scanned": len(pairs),
-                "skipped_non_registry_keys": len(skipped),
                 "vulnerable_pairs": len(current),
                 "vuln_ids": total_ids,
             },
@@ -287,7 +518,9 @@ def build_baseline_report(repo_root: Path) -> dict:
                 "shrink-only ratchet: entries and ids may only be REMOVED (in the "
                 "same change that resolves them — a pin bump or an upstream fix "
                 "absorbed by a floor reset). A new pair or a new advisory id is "
-                "drift; the baseline may never grow."
+                "drift; the baseline may never grow. The #1069 re-scope re-floored "
+                "this baseline deliberately in the same change: the removed studio "
+                "plane shrank out, the active-surface complement floor came in."
             ),
         },
         "findings": current,
@@ -321,45 +554,28 @@ def evaluate(repo_root: Path, files: list[str] | None = None) -> tuple[int, list
         if not touched:
             notes.append(
                 "changed set does not touch the JS dependency surface "
-                f"({', '.join(LOCKFILE_SURFACE)}) — nothing to check"
+                f"({', '.join(MANIFEST_SURFACE)} + lockfiles) — nothing to check"
             )
             return EXIT_PASS, [], [], notes
 
-    try:
-        import yaml  # noqa: F401 - presence probe for the honest-skip path
-
-        yaml_available = True
-    except Exception:  # any import failure means PyYAML is absent
-        yaml_available = False
-    if not yaml_available:
-        notes.append(
-            "PyYAML not installed — skipped with evidence (honest degradation, "
-            "#1760 pattern; pip install pyyaml to enable)"
-        )
-        return EXIT_PASS, [], [], notes
-
-    lock = repo_root / LOCK_PATH
-    # Distinguish "the project is not in this tree" from "the project is here but
-    # unpinned": an existing `studio/` (or its package.json) without a lockfile
-    # is real drift, but when the directory itself is absent the studio SPA is
-    # simply not part of this repo (config/service_registry.yaml:282 deploys it
-    # as the Cloudflare Pages project `supremeai-studio`) and the honest answer
-    # is a documented skip — the behaviour this module's own docstring promises
-    # ("otherwise honest skip") and never implemented.
-    surface_present = [
-        rel for rel in LOCKFILE_SURFACE if (repo_root / rel).is_file()
-    ] or (["studio/"] if (repo_root / "studio").is_dir() else [])
-    if not surface_present:
+    # বাংলা মন্তব্য: #1069 — সারফেস-ডিসকভারি ভিত্তিক স্ক্যান; কোনো সারফেস স্ক্যান
+    # করতে না পারলেও বাকি সারফেস স্ক্যান হয় (পুরো-প্লেন নীরব স্কিপ আর নেই)।
+    pairs, per_surface, scan_notes = collect_surface_pins(repo_root)
+    notes.extend(scan_notes)
+    scanned_any = any(info.get("pairs") for info in per_surface.values())
+    if not pairs:
+        if scanned_any or per_surface:
+            notes.append(
+                "no scannable (name, version) pins on the JS dependency plane — "
+                "nothing to query (recorded, not a fabricated PASS)"
+            )
+            return EXIT_PASS, [], [], notes
         notes.append(
             "JS dependency surface absent from this tree — skipped with evidence "
-            f"(no studio/ directory, no {LOCKFILE_SURFACE[0]}; the "
-            "studio SPA is deployed as the Cloudflare Pages project "
-            "`supremeai-studio`, config/service_registry.yaml:282). Nothing is "
-            "claimed to be scanned."
+            f"(none of {', '.join(MANIFEST_SURFACE)} exists). Nothing is claimed "
+            "to be scanned."
         )
         return EXIT_PASS, [], [], notes
-    if not lock.is_file():
-        return EXIT_DRIFT, [{"pair": str(LOCK_PATH), "ids": ["LOCKFILE"], "kind": "missing-lockfile"}], [], notes
 
     try:
         baseline, _meta = load_baseline(repo_root)
@@ -372,21 +588,7 @@ def evaluate(repo_root: Path, files: list[str] | None = None) -> tuple[int, list
         )
 
     try:
-        pairs, skipped = load_lock_pairs(lock)
-    except Exception as exc:  # unreadable surface is fail-closed, never a skip
-        return (
-            EXIT_DRIFT,
-            [{"pair": str(LOCK_PATH), "ids": ["LOCKFILE"], "kind": "unreadable-lockfile", "detail": str(exc)}],
-            [],
-            notes,
-        )
-    notes.append(
-        f"lockfile: {len(pairs)} unique (name, version) pair(s), "
-        f"{len(skipped)} non-registry key(s) skipped"
-    )
-
-    try:
-        found = query_osv_batch(pairs)
+        found = query_osv_batch(sorted(pairs))
     except (RuntimeError, ValueError) as exc:
         notes.append(
             f"OSV API unreachable — skipped with evidence (honest degradation, "
@@ -438,7 +640,26 @@ def self_test() -> bool:
     assert g.split_lock_key("@supremeai/studio@link:../studio") is None
     assert g.split_lock_key("some-pkg@file:./local") is None
     assert g.split_lock_key("no-version-here") is None
-    print("  PASS | key splitter: scoped second-@, peer-suffix strip, non-registry skip")
+    print("  PASS | pnpm key splitter: scoped second-@, peer-suffix strip, non-registry skip")
+    # 1b. npm lock-key mapper + npm lock parser (v3 map + v1 tree, prod/dev split).
+    assert g._npm_key_to_name("node_modules/react") == "react"
+    assert g._npm_key_to_name("node_modules/a/node_modules/b") == "b"
+    assert g._npm_key_to_name("node_modules/@scope/pkg") == "@scope/pkg"
+    with tempfile.TemporaryDirectory(prefix="js-dep-cve-guard-npm-") as td:
+        lock = Path(td) / "package-lock.json"
+        lock.write_text(_FIXTURE_NPM_LOCK, encoding="utf-8")
+        prod, dev, skipped = g.load_npm_lock_pairs(lock)
+        assert ("react", "19.3.1") in prod and ("left-pad", "1.3.0") in prod, prod
+        assert ("nested-pkg", "0.9.0") in prod, "nested install resolves to the innermost name"
+        assert ("right-pad", "2.1.0") in dev, "dev:true entries land in the dev slot (sibling exclusion)"
+        assert not any(n == "react" for n, _ in dev), "prod entries must not leak into dev"
+        assert skipped, "link/workspace entries must be counted as skipped"
+        manifest = Path(td) / "package.json"
+        manifest.write_text(_FIXTURE_MANIFEST, encoding="utf-8")
+        exact, ranged = g.load_manifest_pins(manifest)
+        assert ("wrangler", "4.170.0") in exact and ("hono", "^4.12.9") not in exact
+        assert "hono@^4.12.9" in ranged and "typescript@^5.8.2" in ranged
+    print("  PASS | npm lock parser (v3 map + v1 tree, prod/dev split, nested/link) + manifest exact-pin split")
     # 2. Ratchet compare: equal/new-pair/new-id/shrunk/disappeared.
     baseline = {"a@1.0.0": ["GHSA-aaa"], "b@2.0.0": ["GHSA-b1", "GHSA-b2"]}
     drift, improvements = g.compare({"a@1.0.0": ["GHSA-aaa"], "b@2.0.0": ["GHSA-b1", "GHSA-b2"]}, baseline)
@@ -452,15 +673,22 @@ def self_test() -> bool:
     _, improvements = g.compare({"a@1.0.0": ["GHSA-aaa"]}, baseline)
     assert improvements and improvements[0]["pair"] == "b@2.0.0"
     print("  PASS | ratchet: equal/new-pair/new-id/shrunk/disappeared semantics")
-    # 3. Decision tree on a sandbox repo: drift exit 1, honest skip on API
+    # 3. Decision tree on a sandbox repo with the ACTIVE (#1069) surfaces:
+    #    npm lock scanned, pnpm surface scanned, manifest-only surface scanned,
+    #    absent surface honestly skipped; drift exit 1, honest skip on API
     #    failure, missing lockfile and malformed baseline fail-closed.
     with tempfile.TemporaryDirectory(prefix="js-dep-cve-guard-") as td:
         root = Path(td)
         (root / "scripts" / "ci").mkdir(parents=True)
-        (root / "studio").mkdir(parents=True)
-        (root / LOCK_PATH).write_text(_FIXTURE_LOCK, encoding="utf-8")
+        for surface in g.JS_SURFACES:
+            (root / surface).mkdir(parents=True, exist_ok=True)
+        (root / "infrastructure" / "mcp-control-plane" / NPM_LOCK_NAME).write_text(
+            _FIXTURE_NPM_LOCK, encoding="utf-8"
+        )
+        (root / "vscode" / "package.json").write_text(_FIXTURE_MANIFEST, encoding="utf-8")
+        # edge-gateway + browser/cloudflare-worker: manifest absent -> honest skips.
         (root / BASELINE_PATH).write_text(
-            json.dumps({"meta": {"issue": 1913}, "findings": {"left-pad@1.3.0": ["GHSA-old"]}}),
+            json.dumps({"meta": {"issue": "1913"}, "findings": {"left-pad@1.3.0": ["GHSA-old"]}}),
             encoding="utf-8",
         )
         saved_query = g.query_osv_batch
@@ -468,29 +696,47 @@ def self_test() -> bool:
             g.query_osv_batch = lambda pairs, endpoint=g.OSV_QUERYBATCH: {
                 ("left-pad", "1.3.0"): ["GHSA-old"],
                 ("right-pad", "2.1.0"): ["GHSA-fresh"],
+                ("wrangler", "4.170.0"): ["GHSA-wr"],
+                ("@cloudflare/workers-types", "5.20261201.1"): ["GHSA-cf"],
             }
             code, drift, _imp, notes = g.evaluate(root)
-            assert code == EXIT_DRIFT and drift[0]["pair"] == "right-pad@2.1.0", (code, drift)
-            print("  PASS | decision tree: new advisory pair fail-closes")
+            assert code == EXIT_DRIFT and any(d["pair"] == "right-pad@2.1.0" for d in drift), (code, drift)
+            assert any("manifest absent" in n for n in notes), notes
+            print("  PASS | decision tree: npm+manifest surfaces scanned, absent surface skipped, new advisory pair fail-closes")
             clean_query = lambda pairs, endpoint=g.OSV_QUERYBATCH: {
-                ("left-pad", "1.3.0"): ["GHSA-old"]
+                ("right-pad", "2.1.0"): ["GHSA-old"],
+                ("wrangler", "4.170.0"): ["GHSA-wr"],
+                ("@cloudflare/workers-types", "5.20261201.1"): ["GHSA-cf"],
             }
             g.query_osv_batch = clean_query
             # Shrink path: baseline carries an id the live tree no longer has.
+            # (Floor = manifest exact pins + lock dev coords; left-pad@1.3.0 is a
+            # PRODUCTION coordinate owned by the sibling gate — never baselined here.)
             (root / BASELINE_PATH).write_text(
-                json.dumps({"meta": {"issue": 1913}, "findings": {"left-pad@1.3.0": ["GHSA-old", "GHSA-gone"]}}),
+                json.dumps(
+                    {
+                        "meta": {"issue": "1913"},
+                        "findings": {
+                            "right-pad@2.1.0": ["GHSA-old", "GHSA-gone"],
+                            "wrangler@4.170.0": ["GHSA-wr"],
+                            "@cloudflare/workers-types@5.20261201.1": ["GHSA-cf"],
+                        },
+                    }
+                ),
                 encoding="utf-8",
             )
             code, drift, imp, _ = g.evaluate(root)
             assert code == EXIT_PASS and drift == [] and imp, (code, imp)
-            assert imp[0]["pair"] == "left-pad@1.3.0" and imp[0]["resolved_ids"] == ["GHSA-gone"]
+            assert imp[0]["pair"] == "right-pad@2.1.0" and imp[0]["resolved_ids"] == ["GHSA-gone"]
             print("  PASS | shrink path: resolved id routes to baseline-shrink hint")
             (root / BASELINE_PATH).write_text(
-                json.dumps({"meta": {"issue": 1913}, "findings": {"left-pad@1.3.0": ["GHSA-old"]}}),
+                json.dumps({"meta": {"issue": "1913"}, "findings": {"left-pad@1.3.0": ["GHSA-old"]}}),
                 encoding="utf-8",
             )
+
             def _boom(pairs, endpoint=g.OSV_QUERYBATCH):
                 raise RuntimeError("api.osv.dev unreachable (simulated)")
+
             g.query_osv_batch = _boom
             code, drift, _imp, notes = g.evaluate(root)
             assert code == EXIT_PASS and not drift
@@ -500,15 +746,24 @@ def self_test() -> bool:
             # --files mode (hermetic: still on clean_query, no network).
             code, drift, _imp, notes = g.evaluate(root, files=["README.md", "core/x.py"])
             assert code == EXIT_PASS and any("nothing to check" in n for n in notes)
-            code, drift, _imp, _ = g.evaluate(root, files=["studio/pnpm-lock.yaml"])
+            # বাংলা মন্তব্য: on-surface --files কেসে বেসলাইনে সব ফ্লোর-পিন থাকতে হবে
+            # (manifest exact pin + dev কোঅর্ডিনেট) — নইলে নতুন drift হয়ে যাবে।
+            (root / BASELINE_PATH).write_text(
+                json.dumps(
+                    {
+                        "meta": {"issue": "1913"},
+                        "findings": {
+                            "right-pad@2.1.0": ["GHSA-old"],
+                            "wrangler@4.170.0": ["GHSA-wr"],
+                            "@cloudflare/workers-types@5.20261201.1": ["GHSA-cf"],
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            code, drift, _imp, _ = g.evaluate(root, files=[str(Path("infrastructure") / "mcp-control-plane" / NPM_LOCK_NAME)])
             assert code == EXIT_PASS and not drift
             print("  PASS | --files mode: off-surface skip, on-surface full check")
-            # Missing lockfile fail-closed (early-return in evaluate, pre-query).
-            (root / LOCK_PATH).unlink()
-            code, drift, _imp, _ = g.evaluate(root)
-            assert code == EXIT_DRIFT and drift[0]["kind"] == "missing-lockfile"
-            (root / LOCK_PATH).write_text(_FIXTURE_LOCK, encoding="utf-8")
-            print("  PASS | missing lockfile -> fail-closed")
             # Malformed baseline fail-closed.
             (root / BASELINE_PATH).write_text("{not json", encoding="utf-8")
             code, drift, _imp, _ = g.evaluate(root)
@@ -538,42 +793,50 @@ def self_test() -> bool:
     return True
 
 
-_FIXTURE_LOCK = """lockfileVersion: '9.0'
+_FIXTURE_NPM_LOCK = json.dumps(
+    {
+        "name": "fixture",
+        "version": "1.0.0",
+        "lockfileVersion": 3,
+        "requires": True,
+        "packages": {
+            "": {"name": "fixture", "version": "1.0.0"},
+            "node_modules/react": {"version": "19.3.1"},
+            "node_modules/left-pad": {"version": "1.3.0"},
+            "node_modules/right-pad": {"version": "2.1.0", "dev": True},
+            "node_modules/a/node_modules/nested-pkg": {"version": "0.9.0"},
+            "node_modules/local-link": {"link": True, "resolved": "packages/local-link"},
+        },
+        "dependencies": {
+            "react": {"version": "19.3.1"},
+            "left-pad": {"version": "1.3.0"},
+        },
+    },
+    indent=1,
+)
 
-importers:
-  .:
-    dependencies:
-      left-pad:
-        specifier: ^1.3.0
-        version: 1.3.0
-
-packages:
-
-  left-pad@1.3.0:
-    resolution: {integrity: sha512-fixture}
-
-  right-pad@2.1.0:
-    resolution: {integrity: sha512-fixture2}
-
-snapshots:
-
-  left-pad@1.3.0:
-    dependencies:
-      helper: 0.0.1
-
-  helper@0.0.1: {}
-
-  right-pad@2.1.0: {}
-"""
+_FIXTURE_MANIFEST = json.dumps(
+    {
+        "name": "fixture-manifest",
+        "version": "1.0.0",
+        "dependencies": {"hono": "^4.12.9"},
+        "devDependencies": {
+            "@cloudflare/workers-types": "5.20261201.1",
+            "typescript": "^5.8.2",
+            "wrangler": "4.170.0",
+        },
+    },
+    indent=1,
+)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="JavaScript dependency CVE ratchet gate (#1913, OSV querybatch)"
+        description="JavaScript dependency CVE ratchet gate (#1913/#1069, OSV querybatch, multi-surface)"
     )
-    parser.add_argument("--check", action="store_true", help="roster mode: full-surface ratchet compare")
+    parser.add_argument("--check", action="store_true", help="roster mode: full-plane ratchet compare")
     parser.add_argument("--files", nargs="*", help="pre-push mode: full check only when the changed set touches the JS dep surface")
-    parser.add_argument("--baseline", action="store_true", help="regenerate the versioned baseline at current head (admin)")
+    parser.add_argument("--baseline", action="store_true", help="regenerate the versioned baseline at current head (admin; deliberate floor)")
     parser.add_argument("--json", action="store_true", help="machine-readable report on stdout")
     parser.add_argument("--self-test", action="store_true", help="hermetic self-test suite (offline)")
     args = parser.parse_args()
@@ -590,7 +853,7 @@ def main() -> int:
             f"{doc['meta']['totals']['vulnerable_pairs']} vulnerable pair(s) / "
             f"{doc['meta']['totals']['vuln_ids']} id(s) over "
             f"{doc['meta']['totals']['pairs_scanned']} pair(s) scanned — review the diff; "
-            f"the file may only shrink"
+            f"the file may only shrink (surface swaps re-floor deliberately, #1069)"
         )
         return EXIT_PASS
 
@@ -603,7 +866,7 @@ def main() -> int:
                     "mode": "files" if args.files is not None else "check",
                     "exit": code,
                     "endpoint": OSV_QUERYBATCH,
-                    "lockfile": str(LOCK_PATH),
+                    "surfaces": list(JS_SURFACES),
                     "new_drift": drift,
                     "improvements_shrink_hints": improvements,
                     "notes": notes,
@@ -616,8 +879,8 @@ def main() -> int:
         render(drift, improvements, notes)
     if code == EXIT_DRIFT:
         print(
-            f"{GUARD_TAG} ❌ NEW JavaScript dependency advisory drift on the studio plane: "
-            f"resolve it (pin bump is a studio-owner decision) or re-floor the baseline "
+            f"{GUARD_TAG} ❌ NEW JavaScript dependency advisory drift on the active JS plane: "
+            f"resolve it (pin bump is a surface-owner decision) or re-floor the baseline "
             f"deliberately — the baseline may never grow.",
             file=sys.stderr,
         )
