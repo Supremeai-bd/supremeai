@@ -63,7 +63,7 @@ FALLBACK_DESC = "gw"
 
 #: Scope key carrying the monotonic start time, so an exception handler can
 #: measure the request even though it sits outside the outer server-error layer.
-SCOPE_KEY = "supremeai.timing_start"
+SCOPE_KEY = "supremeai.timing_start"  # nosemgrep: supremeai-no-hardcoded-credentials -- Server-Timing scope NAME constant, not a secret
 
 
 class ServerTimingMiddleware(HttpHeaderMiddleware):
