@@ -66,6 +66,19 @@ export const SENSITIVE_SUPABASE_TABLES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * বাংলা মন্তব্য (#1082): জেনেরিক রাইট টুল (`supabase.insert` / `supabase.update`) দিয়ে কেবল অনুমোদিত
+ * নলেজ/স্টেজিং টেবিলেই লেখা যাবে — ক্রেডেনশিয়াল, পলিসি বা ইউজার টেবিলে লেখা সম্পূর্ণ নিষিদ্ধ।
+ */
+export const WRITABLE_KNOWLEDGE_TABLES: ReadonlySet<string> = new Set([
+  "best_practices",
+  "ai_decision_candidates",
+  "prompt_candidates",
+  "knowledge_base",
+  "learned_facts",
+  "ecosystem_learning_opportunities",
+]);
+
+/**
  * বাংলা মন্তব্য: fail-closed RBAC গার্ড — RequestContext না থাকলে বা আনঅথেনটিকেটেড হলে সাথে সাথে ব্লক।
  */
 export function assertSupabaseToolAccess(toolName: string, minRole: UserRole): string | null {
@@ -111,6 +124,68 @@ export function assertReadableSupabaseTable(table: string): string {
     }
   }
   return normalized;
+}
+
+/**
+ * বাংলা মন্তব্য (#1082): রাইট অপারেশনের জন্য টেবিল allowlist যাচাই — allowlist-বহির্ভূত যেকোনো টেবিল fail-closed ব্লক।
+ */
+export function assertWritableSupabaseTable(table: string): string {
+  const normalized = validateSupabaseTableName(table);
+  if (!WRITABLE_KNOWLEDGE_TABLES.has(normalized)) {
+    throw new Error(
+      `Forbidden: table '${normalized}' is not in the approved MCP knowledge-staging write allowlist.`,
+    );
+  }
+  return normalized;
+}
+
+/**
+ * বাংলা মন্তব্য (#1082): রাইট পেলোড স্যানিটাইজেশন ও টেন্যান্ট আইসোলেশন —
+ * সংবেদনশীল কলাম লেখা ব্লক করে এবং টেন্যান্ট-বাউন্ড অ্যাডমিনের জন্য নিজস্ব `tenant_id` বাধ্যতামূলক করে।
+ */
+export function prepareTenantIsolatedWritePayload(
+  data: Record<string, unknown>,
+  mode: "insert" | "update",
+): Record<string, unknown> {
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("Write payload must be a non-empty plain JSON object.");
+  }
+  const entries = Object.entries(data);
+  if (entries.length === 0 || entries.length > 64) {
+    throw new Error("Write payload must contain between 1 and 64 column fields.");
+  }
+
+  const sanitized: Record<string, unknown> = {};
+  for (const [col, val] of entries) {
+    if (!IDENTIFIER_RE.test(col)) {
+      throw new Error(`Invalid write payload column identifier '${col}'.`);
+    }
+    if (isSensitiveColumnName(col)) {
+      throw new Error(`Forbidden write payload column '${col}': credential fields cannot be written via generic MCP tools.`);
+    }
+    sanitized[col] = val;
+  }
+
+  const store = RequestContextStore.get();
+  if (store?.tenantBound && !store.isGlobalAdmin) {
+    const tenantId = store.tenantId?.trim();
+    if (!tenantId) {
+      throw new Error("Forbidden: tenant-bound admin context is missing a verified tenantId.");
+    }
+    if ("tenant_id" in sanitized && sanitized.tenant_id !== tenantId) {
+      throw new Error("Forbidden: cross-tenant payload mutation is not permitted.");
+    }
+    if (mode === "insert") {
+      sanitized.tenant_id = tenantId;
+    } else {
+      delete sanitized.tenant_id;
+    }
+  }
+
+  if (Object.keys(sanitized).length === 0) {
+    throw new Error("Write payload has no modifiable fields after tenant-isolation enforcement.");
+  }
+  return sanitized;
 }
 
 /**

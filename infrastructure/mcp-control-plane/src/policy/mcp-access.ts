@@ -257,8 +257,12 @@ export function classifyToolCapability(name: string): McpCapabilityMetadata {
     name.startsWith("infisical_") ||
     name === "github_list_secrets" ||
     name === "render_get_env_vars" ||
-    name === "render_get_env_var_keys"
+    name === "render_get_env_var_keys" ||
+    name === "supabase_insert" ||
+    name === "supabase_update" ||
+    name === "supabase_auth_users"
   ) {
+    // বাংলা মন্তব্য (#1082 ও #1065): service_role কী ব্যবহৃত হওয়ায় জেনেরিক ডাটাবেস রাইট ও auth_users কেবল admin+ রোলে সীমাবদ্ধ।
     return {
       name,
       kind: "tool",

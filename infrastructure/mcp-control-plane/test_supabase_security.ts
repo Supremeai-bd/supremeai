@@ -13,7 +13,10 @@ import {
   validatePostgrestSelect,
 } from "./src/adapters/supabase/security.js";
 import { readTable } from "./src/adapters/supabase/index.js";
+import { insertRow, updateRows } from "./src/adapters/supabase/actions.js";
 import { registerSupabaseTools } from "./src/tools/supabase.tools.js";
+import { registerKnowledgeTools } from "./src/tools/knowledge.tools.js";
+import { classifyToolCapability, toolAccessError } from "./src/policy/mcp-access.js";
 
 type ToolHandler = (args: Record<string, unknown>) => Promise<{
   isError?: boolean;
@@ -165,3 +168,111 @@ try {
 }
 
 console.log("✅ test_supabase_security (#1065): all RBAC, denylist, redaction & filter-injection checks passed!");
+
+// ── ৬. #1082: জেনেরিক Supabase রাইট টুলের কেন্দ্রীয় ও ডিরেক্ট RBAC, টেবিল allowlist ও টেন্যান্ট আইসোলেশন ──
+assert.equal(classifyToolCapability("supabase_insert").dataClassification, "secret");
+assert.equal(classifyToolCapability("supabase_update").dataClassification, "secret");
+assert.match(toolAccessError("supabase_insert") ?? "", /denied|context|authentication/i);
+RequestContextStore.run(agentCtx, () => {
+  assert.match(toolAccessError("supabase_insert") ?? "", /admin|denied|Forbidden/i);
+  assert.match(toolAccessError("supabase_update") ?? "", /admin|denied|Forbidden/i);
+});
+
+const tenantAdminCtx: RequestContext = {
+  role: "admin",
+  authenticated: true,
+  tenantBound: true,
+  tenantId: "t-admin-42",
+};
+
+const globalAdminCtx: RequestContext = {
+  role: "admin",
+  authenticated: true,
+  tenantBound: false,
+  isGlobalAdmin: true,
+};
+
+const knowledgeHandlers = await captureTools(registerKnowledgeTools);
+let writeFetchCount = 0;
+let lastWriteUrl = "";
+let lastWriteBody = "";
+
+try {
+  process.env.SUPABASE_URL = "https://supabase.example.invalid";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "k-1";
+  globalThis.fetch = async (input, init) => {
+    writeFetchCount++;
+    lastWriteUrl = String(input);
+    lastWriteBody = String(init?.body ?? "");
+    return new Response(
+      JSON.stringify([{ id: "bp-1", title: "safe", tenant_id: "t-admin-42", secret_col: "hide" }]),
+      { status: 201, headers: { "content-type": "application/json" } },
+    );
+  };
+
+  // কন্টেক্সট অনুপস্থিত ও এজেন্ট রোলে রাইট ব্লক — ০ আপস্ট্রিম রিকোয়েস্ট
+  const noCtxInsert = await knowledgeHandlers.get("supabase.insert")!({
+    accountId: "supabase-primary",
+    table: "best_practices",
+    data: { title: "x" },
+  });
+  assert.equal(noCtxInsert.isError, true);
+  assert.equal(writeFetchCount, 0);
+
+  await assert.rejects(() => insertRow("supabase-primary", "best_practices", { title: "x" }), /Forbidden/);
+  assert.equal(writeFetchCount, 0);
+
+  await RequestContextStore.run(agentCtx, async () => {
+    const agentInsert = await knowledgeHandlers.get("supabase.insert")!({
+      accountId: "supabase-primary",
+      table: "best_practices",
+      data: { title: "x" },
+    });
+    assert.equal(agentInsert.isError, true);
+    const agentUpdate = await knowledgeHandlers.get("supabase.update")!({
+      accountId: "supabase-primary",
+      table: "best_practices",
+      data: { title: "y" },
+      filter: "id=eq.1",
+    });
+    assert.equal(agentUpdate.isError, true);
+    assert.equal(writeFetchCount, 0, "Agent-role writes must be blocked before upstream call");
+  });
+
+  // অ্যাডমিন রোলেও allowlist-বহির্ভূত টেবিল (users/api_keys) এবং সংবেদনশীল কলাম ব্লক — ০ রিকোয়েস্ট
+  await RequestContextStore.run(globalAdminCtx, async () => {
+    await assert.rejects(() => insertRow("supabase-primary", "users", { email: "a@b.co" }), /allowlist/);
+    await assert.rejects(() => insertRow("supabase-primary", "best_practices", { api_key: "x" }), /credential fields/);
+    await assert.rejects(() => updateRows("supabase-primary", "best_practices", { title: "y" }, ""), /non-empty/);
+    assert.equal(writeFetchCount, 0);
+  });
+
+  // টেন্যান্ট-বাউন্ড অ্যাডমিন: ক্রস-টেন্যান্ট মিউটেশন ব্লক, বৈধ রাইটে নিজস্ব tenant_id বাধ্যতামূলক
+  await RequestContextStore.run(tenantAdminCtx, async () => {
+    await assert.rejects(
+      () => insertRow("supabase-primary", "best_practices", { title: "x", tenant_id: "other-tenant" }),
+      /cross-tenant/,
+    );
+    assert.equal(writeFetchCount, 0);
+
+    const ins = (await insertRow("supabase-primary", "best_practices", { title: "clean" })) as {
+      inserted: number;
+      row: Record<string, unknown>;
+    };
+    assert.equal(writeFetchCount, 1);
+    assert.equal(JSON.parse(lastWriteBody).tenant_id, "t-admin-42");
+    assert.equal(ins.row.secret_col, "[REDACTED]");
+
+    await updateRows("supabase-primary", "best_practices", { title: "updated" }, "id=eq.bp-1");
+    assert.equal(writeFetchCount, 2);
+    assert.match(lastWriteUrl, /id=eq\.bp-1&tenant_id=eq\.t-admin-42/);
+  });
+} finally {
+  globalThis.fetch = originalFetch;
+  if (prevUrl === undefined) delete process.env.SUPABASE_URL;
+  else process.env.SUPABASE_URL = prevUrl;
+  if (prevKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  else process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey;
+}
+
+console.log("✅ test_supabase_security (#1082): all generic write RBAC, allowlist & tenant-isolation checks passed!");

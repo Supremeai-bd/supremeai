@@ -7,6 +7,7 @@ import {
   qdrantUpsert,
 } from "../adapters/qdrant/actions.js";
 import { insertRow, updateRows } from "../adapters/supabase/actions.js";
+import { assertSupabaseToolAccess } from "../adapters/supabase/security.js";
 
 /**
  * Knowledge Store Tools.
@@ -94,14 +95,19 @@ export async function registerKnowledgeTools(server: McpServer): Promise<void> {
 
   server.tool(
     "supabase.insert",
-    "Insert a row into a Supabase table (used to store collected patterns/practices metadata). Writes go through PostgREST with RLS.",
+    "Insert a row into an allowlisted knowledge-staging Supabase table (Admin-only). Server credentials may bypass PostgREST RLS, so Tower enforces fail-closed Admin RBAC, table/column allowlists, and tenant isolation before issuing any request.",
     {
       accountId: z.string().describe("Account id (supabase-primary)"),
-      table: z.string().describe("Table name, e.g. 'best_practices'"),
+      table: z.string().describe("Allowlisted knowledge table name, e.g. 'best_practices'"),
       data: z.record(z.string(), z.unknown()).describe("Row data"),
     },
     { readOnlyHint: false },
     async ({ accountId, table, data }) => {
+      // বাংলা মন্তব্য (#1082): জেনেরিক রাইট টুলে হ্যান্ডলার স্তরেও fail-closed Admin RBAC যাচাই।
+      const denial = assertSupabaseToolAccess("supabase.insert", "admin");
+      if (denial) {
+        return { isError: true, content: [{ type: "text", text: denial }] };
+      }
       try {
         const result = await insertRow(accountId, table, data);
         return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
@@ -114,15 +120,19 @@ export async function registerKnowledgeTools(server: McpServer): Promise<void> {
 
   server.tool(
     "supabase.update",
-    "Update rows in a Supabase table with a PostgREST filter (e.g. 'id=eq.123').",
+    "Update rows in an allowlisted knowledge-staging Supabase table with a validated PostgREST filter (Admin-only). Server credentials may bypass PostgREST RLS, so Tower enforces fail-closed Admin RBAC, table/column allowlists, and tenant isolation before issuing any request.",
     {
       accountId: z.string().describe("Account id (supabase-primary)"),
-      table: z.string().describe("Table name"),
+      table: z.string().describe("Allowlisted knowledge table name"),
       data: z.record(z.string(), z.unknown()).describe("Update payload"),
       filter: z.string().describe("PostgREST filter, e.g. 'id=eq.123'"),
     },
     { readOnlyHint: false },
     async ({ accountId, table, data, filter }) => {
+      const denial = assertSupabaseToolAccess("supabase.update", "admin");
+      if (denial) {
+        return { isError: true, content: [{ type: "text", text: denial }] };
+      }
       try {
         const result = await updateRows(accountId, table, data, filter);
         return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
