@@ -26,6 +26,12 @@ queue:
     lane: agent
     status: open
     reason: "Self-releasing review holds: hold:needs-fix is the only human-set label that stops the landing pipeline and nothing clears it automatically. A hold is bound to the revision it reviewed; it now releases itself when that revision is gone and the new head is green, and fail-closes on every unknown. Restores the queue from a sleeping-admin deadlock without touching the one deliberate gate (production-approval)."
+  - pr: 1147
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "User explicitly requests CI efficiency/early Guardian PR at Rank 2; preserve current Rank 1 PR #1146 and all active review holds; no merge."
   - pr: 1121
     repo: supremeai
     level: 1
