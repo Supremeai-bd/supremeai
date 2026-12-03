@@ -49,7 +49,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-REPO = os.environ.get("GH_REPO", "SaifulHaqueNiloy/supremeai")
+REPO = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
 MAIN_REF = os.environ.get("MERGE_GATE_MAIN_REF", "origin/main")
 
 # branch-protection API না-পেলে fallback — 2026-10 লাইভ-প্রোবে যাচাইকৃত তালিকা।
