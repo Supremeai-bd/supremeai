@@ -70,7 +70,8 @@ async def ensure_api_key_tables() -> None:
                 )
                 """
             )
-            await conn.execute("CREATE INDEX IF NOT EXISTS idx_api_keys_hash ON api_keys(key_hash)")
+            # বাংলা মন্তব্য (#1506): key_hash UNIQUE constraint নিজেই btree index বানায়; আলাদা
+            # idx_api_keys_hash ছিল হুবহু ডুপ্লিকেট (প্রোডে ৩টা একই index) — প্রতিটা write-এ বাড়তি কাজ।
             await conn.execute(
                 "ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS rate_limit_window INTEGER DEFAULT 60"
             )
