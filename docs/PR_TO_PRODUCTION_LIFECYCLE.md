@@ -137,6 +137,14 @@ Draft PR-এ CI checks চলবে, কিন্তু `PR Landing Decision` sk
 [CI verification result — not landing authorization]
 ```
 
+**সিদ্ধান্ত-প্রোটোকল (calibration v2, `PROMPT_VERSION`):** আগে pool-এর প্রথম সাড়া-দেওয়া model-এর একক রায়ই চূড়ান্ত ছিল, তাই একই diff-এ কখনো পাস কখনো ফেল হতো (#1484-এ attempt 1 ফেল, rerun পাস)। এখন:
+
+1. prompt-এ repo-র নিরাপত্তা-মডেল (trusted `ref: main` checkout + PAT বৈধ; PR-head কোড + secret অবৈধ), নির্দিষ্ট rubric ও few-shot উদাহরণ আছে; শুধু আকার/ফাইল-সংখ্যা bloat নয়।
+2. প্রত্যাখ্যান (FAIL) হলে diff-এর কোনো পরিবর্তিত লাইন থেকে হুবহু `evidence` লাগবে — কোড দিয়ে যাচাই হয়; প্রমাণহীন FAIL ভোট নয়।
+3. প্রথম বৈধ রায় অনুমোদন হলে পাস। প্রমাণসহ প্রত্যাখ্যান এলে ভিন্ন provider/model থেকে নিশ্চিতকরণ: ২টি একমত হলে সিদ্ধান্ত, দ্বিমত হলে তৃতীয় রায়ে সংখ্যাগরিষ্ঠ। আর কোনো বৈধ রায় না মিললে প্রত্যাখ্যান বহাল (fail-closed)। একই model-এর অন্য key দ্বিতীয় ভোট নয়।
+4. দুর্বল model (`llama-3.1-8b-instant`) gate-এ ভোট দেয় না — `SEMANTIC_GATE_EXCLUDED_MODELS` দিয়ে বদলানো যায়।
+5. প্রত্যাখ্যানের কারণ `rule at file:line` আকারে log ও `::error` annotation-এ দেখা যায় (কোড বা model-এর লেখা নয়)।
+
 এই যাচাই landing সিদ্ধান্তের একটি ইনপুট। AI কোনও আবশ্যিক check মওকুফ করতে পারে না বা protected environment অনুমোদন করে না। PR-এর line count অথবা model confidence দিয়ে owner review চাওয়া হয় না।
 
 ---
