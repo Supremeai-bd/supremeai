@@ -1765,6 +1765,45 @@ jobs:
           fi
           echo "All selected Render targets are registered."
 
+  sync-ui-source:
+    name: "Sync canonical UI source (private production writer)"
+    needs: [resolve-execution-tier, fatal-gate, syntax-and-governance-gate, edge-gateway-gate]
+    # বাংলা মন্তব্য: PR/branch/rollback কখনো DB লিখবে না; dispatch payload নয় canonical public main-ই source।
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push') ||
+       (github.event_name == 'workflow_dispatch' && inputs.force_deploy == true && inputs.rollback_service == 'none'))
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    concurrency:
+      group: canonical-ui-source-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+      - name: Install existing edge toolchain
+        working-directory: infrastructure/edge-gateway
+        run: npm install --legacy-peer-deps --no-audit --no-fund --no-package-lock
+      - name: Sync and verify canonical English dictionary
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          INFISICAL_HOST: https://app.infisical.com
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+        # বাংলা মন্তব্য: private vault/bootstrap reuse; missing config/migration/readback fail হলে job-ও fail।
+        run: python3 scripts/runtime/infisical_bootstrap.py node infrastructure/edge-gateway/scripts/sync-ui-source.mjs --write
+
   deploy-cloudflare:
     name: "Deploy Cloudflare Edge Mesh (path-filtered)"
     needs: deploy-and-verify
