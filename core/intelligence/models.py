@@ -41,6 +41,28 @@ class RoutingDecision(BaseModel):
     audit_id: str
     created_at: str = Field(default_factory=lambda: datetime.now(UTC).isoformat())
 
+    def to_canonical(self):
+        # বাংলা মন্তব্য (#1100 ফেজ ১): intelligence control-plane সিদ্ধান্ত ক্যানোনিক্যালে।
+        from core.contracts.routing_decision import CanonicalRoutingDecision, normalize_strategy
+
+        classification = (
+            self.classification.value if hasattr(self.classification, "value") else str(self.classification)
+        )
+        budget = self.budget.model_dump() if hasattr(self.budget, "model_dump") else {"raw": str(self.budget)}
+        return CanonicalRoutingDecision(
+            decision_id=self.audit_id,
+            strategy=normalize_strategy("intelligence"),
+            tier=self.tier.value if hasattr(self.tier, "value") else str(self.tier),
+            reason=self.reason,
+            timestamp=self.created_at,
+            details={
+                "classification": classification,
+                "budget": budget,
+                "override_requested": self.override_requested,
+                "override_applied": self.override_applied,
+            },
+        )
+
 
 class VerificationResult(BaseModel):
     status: str

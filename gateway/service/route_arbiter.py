@@ -66,6 +66,21 @@ class RoutingDecision:
     target_latency_ms: float = 1800.0
     allow_stealth_fallback: bool = True
 
+    def to_canonical(self):
+        # বাংলা মন্তব্য (#1100 ফেজ ১): gateway-arbiter সিদ্ধান্ত ক্যানোনিক্যালে —
+        # domain-অবজেক্ট (KeySlot) scalar-প্রতিনিধিত্বে; মূল ক্লাসে lossless থাকে।
+        from core.contracts.routing_decision import CanonicalRoutingDecision, normalize_strategy
+
+        return CanonicalRoutingDecision(
+            strategy=normalize_strategy(self.route_type),
+            provider=self.provider or "",
+            details={
+                "candidate_slot_count": len(self.candidate_slots or []),
+                "target_latency_ms": self.target_latency_ms,
+                "allow_stealth_fallback": self.allow_stealth_fallback,
+            },
+        )
+
 
 class DynamicRouteArbiter:
     """Intelligent multi-tier arbiter selecting best provider and route without static bias."""
