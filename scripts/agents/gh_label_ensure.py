@@ -28,7 +28,7 @@ import subprocess
 import sys
 from functools import lru_cache
 
-DEFAULT_REPO = "SaifulHaqueNiloy/supremeai"
+DEFAULT_REPO = "Supremeai-bd/supremeai"
 
 
 class LabelEnsureError(RuntimeError):

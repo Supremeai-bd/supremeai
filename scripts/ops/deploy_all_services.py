@@ -26,7 +26,7 @@ RENDER_KEYS = {
 }
 
 # --- Service Configurations ---
-REPO_URL = "https://github.com/SaifulHaqueNiloy/supremeai"
+REPO_URL = "https://github.com/Supremeai-bd/supremeai"
 BRANCH = "main"
 
 

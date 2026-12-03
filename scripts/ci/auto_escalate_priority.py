@@ -38,7 +38,7 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-REPO = os.environ.get("GH_REPO", "SaifulHaqueNiloy/supremeai")
+REPO = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
 PRIORITY_ORDER = ["P0-critical", "P1-high", "P2-medium", "P3-low"]
 MIN_P0_THRESHOLD = 1
 MIN_P1_THRESHOLD = 2
