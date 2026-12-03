@@ -5,17 +5,16 @@ export type ToolHandler = (args: Record<string, unknown>) => Promise<{
   content: Array<{ type: string; text: string }>;
 }>;
 
-export function captureTools(
+export async function captureTools(
   registerFn: (server: unknown) => Promise<void>,
 ): Promise<Map<string, ToolHandler>> {
   const handlers = new Map<string, ToolHandler>();
-  const fakeServer = {
-    tool(name: string, ...rest: unknown[]) {
-      const handler = rest[rest.length - 1] as ToolHandler;
-      handlers.set(name, handler);
+  await registerFn({
+    tool(name: string, ...args: unknown[]) {
+      handlers.set(name, args[args.length - 1] as ToolHandler);
     },
-  };
-  return registerFn(fakeServer).then(() => handlers);
+  });
+  return handlers;
 }
 
 export async function withMockFetch(
