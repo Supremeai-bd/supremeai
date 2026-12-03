@@ -32,7 +32,7 @@ if str(ROOT_DIR) not in sys.path:
 from dataclasses import dataclass, field
 from enum import Enum
 
-REPO = os.environ.get("GH_REPO", "SaifulHaqueNiloy/supremeai")
+REPO = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
 STATE_LABEL_PREFIX = "task:"
 TYPE_LABEL_PREFIX = "task-type:"
 
