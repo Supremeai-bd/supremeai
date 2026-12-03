@@ -58,6 +58,7 @@ ALWAYS_RUN = {
 # এটি সচেতনভাবে সংকুচিত: যে guard পুরো ট্রি স্ক্যান করে তার watch root ।/ রাখা
 # মানে সে সবসময় চলবে — সে ক্ষেত্রে ALWAYS_RUN-এ না রেখেও একই ফল।
 WATCH_PATHS: dict[str, tuple[str, ...]] = {
+    "duplication_guard.py": ("core/", "gateway/", "browser/", "scripts/", "tests/test_canonical_status.py"),
     "openapi_breaking_guard.py": ("api-schemas/", "gateway/", "core/"),
     "contract_codegen_guard.py": ("api-schemas/", "core/", "gateway/"),
     "contract_parity_guard.py": ("core/", "gateway/"),
