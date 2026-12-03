@@ -50,7 +50,7 @@ _start_time = time.time()
 # shared free-tier Upstash account, burns the 500k command budget. Cache each
 # probe result for a short, env-tunable TTL so N probes within the window share
 # one command. ``(expires_at_epoch, status)`` tuples.
-_DB_PROBE_CACHE: tuple[float, str] | None = None
+_DB_PROBE_CACHE: tuple[float, str, int | None] | None = None
 _REDIS_PROBE_CACHE: tuple[float, str] | None = None
 
 
@@ -270,18 +270,30 @@ async def _check_database() -> str:
     """
     global _DB_PROBE_CACHE
     now = time.time()
-    if _DB_PROBE_CACHE is not None and _DB_PROBE_CACHE[0] > now:
+    # বাংলা (#1342 root-fix): ক্যাশ এখন engine-identity-aware — ইঞ্জিন সোয়াপ
+    # (sever→recovery drill, redeploy) হলে পুরনো ভেরডিক্ট স্টেল; প্রোব-স্টর্ম
+    # সুরক্ষা অক্ষত রেখে সততা-চুক্তি ("আটকে-থাকা ক্যাশ নেই") দুই দিকেই সত্য।
+    try:
+        from database.session import engine as _probe_engine
+    except (ImportError, AttributeError):
+        _probe_engine = None
+    engine_id = id(_probe_engine) if _probe_engine is not None else None
+    if (
+        _DB_PROBE_CACHE is not None
+        and _DB_PROBE_CACHE[0] > now
+        and _DB_PROBE_CACHE[2] == engine_id
+    ):
         return _DB_PROBE_CACHE[1]
     try:
-        from database.session import engine
-
-        async with engine.connect() as conn:
+        if _probe_engine is None:
+            raise SQLAlchemyError("database engine not initialized (degraded mode)")
+        async with _probe_engine.connect() as conn:
             await conn.execute(text("SELECT 1"))
         status = "healthy"
     except (SQLAlchemyError, OSError, TimeoutError):
         logger.warning("Database health check failed", exc_info=True)
         status = "unhealthy"
-    _DB_PROBE_CACHE = (now + _db_probe_ttl(), status)
+    _DB_PROBE_CACHE = (now + _db_probe_ttl(), status, engine_id)
     return status
 
 
