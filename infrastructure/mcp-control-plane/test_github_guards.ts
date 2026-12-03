@@ -5,13 +5,67 @@ import {
   assertSafeFilePath,
   assertApproved,
   requestWriteApproval,
+  registerIntegrationTools,
 } from "./src/tools/integrations.tools.js";
+import { captureTools, withMockFetch, jsonResponse } from "./test_integration_harness.js";
 import { globalApprovalManager } from "./src/policy/approvals/lifecycle.js";
 import {
   RequestContextStore,
   type RequestContext,
   type UserRole,
 } from "./src/policy/auth.context.js";
+
+async function registeredHandlerTests(): Promise<void> {
+// বাংলা মন্তব্য (#1328): helper নয়, আসল registered handler-এ approval retry যাচাই।
+// সব HTTP stubbed; fixture approval manager-এ resolve হয়, কোনো live merge/delete নয়।
+const handlers = await captureTools(registerIntegrationTools as Parameters<typeof captureTools>[0]);
+const envKeys = ["GITHUB_TOKEN", "GH_TOKEN", "UPTIMEROBOT_API_KEY"] as const;
+const savedEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
+process.env.GITHUB_TOKEN = "offline-fixture-token";
+process.env.UPTIMEROBOT_API_KEY = "offline-fixture-key";
+try {
+  for (const fixture of [
+    { name: "github.merge_pr", provider: "github", action: "merge_pr", args: { owner: "Supremeai-bd", repo: "supremeai", pull_number: 999999 }, url: "https://api.github.com/repos/Supremeai-bd/supremeai/pulls/999999/merge", method: "PUT", body: { merge_method: "squash" } },
+    { name: "uptimerobot.set_monitor_status", provider: "uptimerobot", action: "delete_monitor", args: { monitor_id: 999999, action: "delete" }, url: "https://api.uptimerobot.com/v2/deleteMonitor", method: "POST", body: { api_key: "offline-fixture-key", format: "json", id: 999999 } },
+  ]) {
+    let dispatches = 0;
+    await withMockFetch(async (input, init) => {
+      assert.equal(String(input), fixture.url, "no unexpected endpoint may be reached");
+      assert.equal(init?.method, fixture.method);
+      assert.deepEqual(JSON.parse(String(init?.body)), fixture.body);
+      dispatches++;
+      return jsonResponse({ fixture: "dispatched" });
+    }, async () => {
+      const handler = handlers.get(fixture.name)!;
+      assert.ok(handler, "the real integration tool must be registered");
+      const pending = globalApprovalManager.createRequest({ provider: fixture.provider, action: fixture.action }, {});
+      const rejected = globalApprovalManager.createRequest({ provider: fixture.provider, action: fixture.action }, {});
+      globalApprovalManager.resolveRequest(rejected.id, "REJECTED");
+      const foreignProvider = globalApprovalManager.createRequest({ provider: "foreign-fixture", action: fixture.action }, {});
+      const foreignAction = globalApprovalManager.createRequest({ provider: fixture.provider, action: "foreign-action" }, {});
+      for (const request of [foreignProvider, foreignAction]) globalApprovalManager.resolveRequest(request.id, "APPROVED");
+      for (const id of [undefined, "REQ-offline-forged", pending.id, rejected.id, foreignProvider.id, foreignAction.id]) {
+        const result = await runAs("agent", () => handler({ ...fixture.args, approvalRequestId: id }));
+        assert.equal(result.isError, true, `${fixture.name}: invalid approval must fail closed`);
+        assert.match(result.content[0].text, /requires human approval|not found or expired|not APPROVED|was issued for/);
+        assert.equal(dispatches, 0, "no action HTTP before matching approval");
+      }
+      globalApprovalManager.resolveRequest(pending.id, "APPROVED");
+      const result = await runAs("agent", () => handler({ ...fixture.args, approvalRequestId: pending.id }));
+      assert.equal(result.isError, undefined, result.content[0]?.text);
+      assert.deepEqual(JSON.parse(result.content[0].text), { fixture: "dispatched" });
+      assert.equal(dispatches, 1, "matching approved retry must dispatch exactly once");
+    });
+  }
+  console.log("Registered HITL handlers PASS: invalid approvals blocked; approved agent merge/delete retries dispatch once (offline)");
+} finally {
+  for (const key of envKeys) {
+    if (savedEnv[key] === undefined) delete process.env[key];
+    else process.env[key] = savedEnv[key];
+  }
+}
+
+}
 
 console.log("=== Testing MCP Tower GitHub Security Guards ===");
 
@@ -104,6 +158,7 @@ const runAs = <T>(role: UserRole, fn: () => Promise<T>): Promise<T> =>
 async function hitlTests(): Promise<void> {
   // বাংলা মন্তব্য: HITL অনুমোদন-লিংক HMAC সাইনে MCP_ADMIN_KEY লাগে (signing.ts:32)
   process.env.MCP_ADMIN_KEY ||= "test-only-admin-key-for-hitl-signing";
+  await registeredHandlerTests();
 
 // agent রোলের জন্য approval request তৈরি হয় (admin নয়)
 const agentDecision = await runAs("agent", () =>
