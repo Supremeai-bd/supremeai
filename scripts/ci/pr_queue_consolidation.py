@@ -13,8 +13,9 @@
       – Base নির্বাচনে CI দেখা হয় না: Rank 2 লাল হলেও base থাকে; নিচের সবুজ PR base-এ লাফ দেয় না
         (ক্রমে সে এমনিতেও Rank 2-এর পরে merge হতো — লাফালে শুধু ক্রম ভাঙে, লাভ নেই)।
       – Follower শুধু সবুজ হলে fold (লাল base-এও) — প্রমাণিত-ভাঙা কোড base-কে লাল করবে না (#1293)।
-      – "stale red": fail হওয়া সব check বর্তমান main commit-এর আগে শুরু → দোষ পুরনো main-এর হতে পারে;
-        বাদ না দিয়ে PAT দিয়ে branch update (নতুন main-এ CI re-run), পরের রানে আবার বিচার।
+      – "stale red": fail হওয়া সব check বর্তমান main commit-এর আগে শুরু → fold-যোগ্য নয়, কিন্তু এখানে
+        branch update-ও নয় (মালিকের নিয়ম, ২০২৬-১২-০৩: শুধু Rank-1 update হয়) — নিজের পালা এলে
+        Rank-1 updater (main-push auto-update / queue-advance) তাকে update করে।
       – "fresh red" (বর্তমান main-এর পরেও fail) → fold নয়।
   কোনো নতুন workflow নয় — auto-update-open-prs জবের `sync_pr_queue_labels.py --consolidate` থেকে চলে।
 """
@@ -32,7 +33,6 @@ from typing import Any, Callable
 ORG = "Supremeai-bd"
 DIFF_BUDGET = 90_000
 MAX_FOLDS_PER_RUN = 5
-MAX_REFRESH_PER_RUN = 3
 FOLD_CONFLICT_LABEL = "queue:fold-conflict"
 NEEDS_FIX_LABEL = "queue:needs-fix"
 CONSOLIDATED_LABEL = "queue:consolidated"
@@ -115,31 +115,10 @@ def plan_consolidation(
             base, total = pr, size  # বাংলা: base-এর CI যা-ই হোক (লাল/pending) — ক্রম অটুট (#1369)
             continue
         if info.get("ci", "ok") != "ok":
-            continue  # follower সবুজ প্রমাণিত না হলে fold নয় — stale হলে refresh, পরের রানে আবার দেখা
+            continue  # follower সবুজ প্রমাণিত না হলে fold নয় — stale হলে নিজের পালায় Rank-1 updater সারাবে
         folds.append((base, pr))
         total += size
     return folds
-
-
-def plan_refresh(
-    entries: list[dict[str, Any]],
-    repo: str,
-    meta: dict[int, dict[str, Any]],
-    limit: int = MAX_REFRESH_PER_RUN,
-) -> list[int]:
-    """Pure: যেসব queue PR-এর লাল শুধু পুরনো main-এর ওপর (stale) — branch update করে CI re-run প্রার্থী।
-
-    বাংলা: Rank 1 বাদ (তার আলাদা Rank-1 updater আছে); hold/opt-out/fork ইত্যাদি বাদ; ক্রমানুসারে সর্বোচ্চ limit।
-    """
-    out: list[int] = []
-    for idx, entry in enumerate(entries):
-        if idx == 0 or entry["repo"] != repo or entry.get("status", "open") != "open":
-            continue
-        info = meta.get(int(entry["pr"]))
-        if info is None or is_excluded(info) or info.get("ci") != "stale":
-            continue
-        out.append(int(entry["pr"]))
-    return out[: max(limit, 0)]
 
 
 def main_commit_time(repo: str) -> datetime | None:
@@ -255,25 +234,6 @@ def _api(method: str, path: str, payload: dict[str, Any] | None = None) -> None:
                    text=True, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
 
 
-def update_branch(repo: str, pr: int, head_sha: str | None) -> bool:
-    """বাংলা: GitHub server-side 'Update branch' (main → PR head); PAT-push তাই নতুন main-এ CI চলে।
-
-    expected_head_sha দিয়ে race-safe; conflict/অনুমতি-ত্রুটিতে False (কিছু বদলায় না)।
-    """
-    cmd = ["gh", "api", "-X", "PUT", f"repos/{ORG}/{repo}/pulls/{pr}/update-branch"]
-    if head_sha:
-        cmd += ["-f", f"expected_head_sha={head_sha}"]
-    try:
-        res = subprocess.run(cmd, text=True, capture_output=True, timeout=30, check=False)
-    except (subprocess.SubprocessError, OSError) as exc:
-        print(f"::warning::consolidation: {repo}#{pr} branch update ব্যর্থ ({exc})", file=sys.stderr)
-        return False
-    if res.returncode != 0:
-        print(f"::warning::consolidation: {repo}#{pr} branch update ব্যর্থ (rc={res.returncode}) — "
-              f"{(res.stderr or res.stdout).strip()[:200]}", file=sys.stderr)
-    return res.returncode == 0
-
-
 def _relabel(repo: str, pr: int, labels: list[str]) -> None:
     _api("PUT", f"repos/{ORG}/{repo}/issues/{pr}/labels", {"labels": labels})
 
@@ -290,10 +250,10 @@ def consolidate(
     collector: Callable[[str, list[int]], dict[int, dict[str, Any]]] = collect_meta,
     folder: Callable[[str, str, int, str], str] = fold_branch,
     max_folds: int = MAX_FOLDS_PER_RUN,
-    refresher: Callable[[str, int, str | None], bool] = update_branch,
 ) -> dict[str, list[str]]:
-    """Impure orchestration: plan → fold → close / conflict-hold → stale-red refresh। ব্যর্থতায় ক্লোজ নয় (fail-safe)।"""
-    report: dict[str, list[str]] = {"folded": [], "conflict": [], "error": [], "refreshed": []}
+    """Impure orchestration: plan → fold → close / conflict-hold। ব্যর্থতায় ক্লোজ নয় (fail-safe)।
+    বাংলা: অ-Rank-1 PR-এর branch update এখানে হয় না — শুধু Rank-1 updater-এর কাজ।"""
+    report: dict[str, list[str]] = {"folded": [], "conflict": [], "error": []}
     prs = [int(e["pr"]) for i, e in enumerate(entries) if i and e["repo"] == repo and e.get("status", "open") == "open"]
     if not prs:
         return report
@@ -322,17 +282,6 @@ def consolidate(
             report["conflict"].append(tag)
         else:
             report["error"].append(tag)
-    # বাংলা: fold-base-এ এই রানে push হলে তার CI এমনিতেই নতুন main-এ চলবে — আলাদা update নয় (race এড়াতে)।
-    touched = {base for base, _ in folds}
-    for pr in plan_refresh(entries, repo, meta):
-        if pr in touched:
-            continue
-        tag = f"{repo}#{pr}"
-        if dry:
-            print(f"[dry] refresh stale-red {tag}")
-            report["refreshed"].append(tag)
-        elif refresher(repo, pr, meta[pr].get("head_sha")):
-            report["refreshed"].append(tag)
     for key, items in report.items():
         if items:
             print(f"::notice::consolidation {key}: {', '.join(items)}", file=sys.stderr)

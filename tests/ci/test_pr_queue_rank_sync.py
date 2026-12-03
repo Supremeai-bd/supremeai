@@ -583,7 +583,8 @@ def test_drain_follower_prs_skips_rank1_protected_and_merges_clean_verified_foll
     monkeypatch.setattr(subprocess, "call", _fake_call)
 
     res = m.drain_follower_prs(entries, "supremeai", pr_labels={}, current_pr=None, dry=False)
-    assert res == {"merged": [1223], "updated": [1225]}
+    # বাংলা: BEHIND follower (1225) আর update হয় না — শুধু Rank-1 update হয় (মালিকের নিয়ম)।
+    assert res == {"merged": [1223], "updated": []}
     assert calls == [
         [
             "gh", "pr", "merge", "1223",
@@ -591,7 +592,6 @@ def test_drain_follower_prs_skips_rank1_protected_and_merges_clean_verified_foll
             "--squash", "--delete-branch",
             "--match-head-commit", "sha1223",
         ],
-        ["gh", "pr", "update-branch", "1225", "--repo", "Supremeai-bd/supremeai"],
     ]
 
 

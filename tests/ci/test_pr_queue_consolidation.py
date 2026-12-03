@@ -60,7 +60,7 @@ def test_consolidate_closes_on_success_and_holds_on_conflict(monkeypatch):
         collector=lambda _r, prs: {p: meta[p] for p in prs},
         folder=lambda _r, head, pr, _t: (head == "feat/base") and results[pr],
     )
-    assert report == {"folded": ["supremeai#3→#2"], "conflict": ["supremeai#4→#2"], "error": [], "refreshed": []}
+    assert report == {"folded": ["supremeai#3→#2"], "conflict": ["supremeai#4→#2"], "error": []}
     put = {path: payload["labels"] for method, path, payload in calls if method == "PUT"}
     assert put["repos/Supremeai-bd/supremeai/issues/3/labels"] == ["bug", "queue:consolidated"]
     assert put["repos/Supremeai-bd/supremeai/issues/4/labels"] == ["queue:fold-conflict", "queue:needs-fix"]
@@ -154,39 +154,23 @@ def test_ci_state_separates_stale_red_from_fresh_red():
     assert pqc.ci_state([old]) == "failed"  # main সময় অজানা → stale দাবি নয়
 
 
-def test_stale_red_prs_get_branch_refresh_not_fold(monkeypatch):
-    """বাংলা: stale-red (base বা follower) → update-branch; fresh red / Rank 1 / hold → নয়; এই রানের fold-base নয়।"""
-    monkeypatch.setattr(pqc, "_api", lambda *args, **kwargs: None)
+def test_stale_red_prs_are_not_updated_outside_rank1(monkeypatch):
+    """বাংলা (মালিকের নিয়ম, ২০২৬-১২-০৩): consolidation কখনো অ-Rank-1 PR-এর branch update করে না —
+    stale-red PR fold-ও হয় না, update-ও নয়; নিজের পালায় Rank-1 updater সারায়।"""
+    calls = []
+    monkeypatch.setattr(pqc, "_api", lambda *args, **kwargs: calls.append(args))
     meta = {1: _meta(ci="stale"), 2: _meta(head="feat/base", ci="stale", head_sha="b2"),
-            3: _meta(ci="stale", head_sha="s3"), 4: _meta(ci="failed"), 5: _meta(),
-            6: _meta(ci="stale", labels=["queue:no-consolidate"]), 7: _meta(ci="stale", head_sha="s7")}
-    assert pqc.plan_refresh(_entries(*range(1, 8)), "supremeai", meta) == [2, 3, 7]
-    assert pqc.plan_refresh(_entries(*range(1, 8)), "supremeai", meta, limit=1) == [2]
-    refreshed, folds = [], []
+            3: _meta(ci="stale", head_sha="s3"), 4: _meta(ci="failed"), 5: _meta()}
+    folds = []
     report = pqc.consolidate(
-        _entries(*range(1, 8)), "supremeai",
+        _entries(*range(1, 6)), "supremeai",
         collector=lambda _r, prs: {p: meta[p] for p in prs},
         folder=lambda _r, head, pr, _t: folds.append((head, pr)) or "merged",
-        refresher=lambda _r, pr, sha: refreshed.append((pr, sha)) or True,
     )
     assert folds == [("feat/base", 5)]
-    # 2 এই রানে fold-base (push → CI এমনিতেই নতুন main-এ) → আলাদা update নয়
-    assert refreshed == [(3, "s3"), (7, "s7")]
-    assert report["refreshed"] == ["supremeai#3", "supremeai#7"]
-
-
-def test_update_branch_is_race_safe_and_reports_failure(monkeypatch):
-    calls = []
-
-    class Res:
-        def __init__(self, rc):
-            self.returncode, self.stdout, self.stderr = rc, "", "merge conflict"
-
-    monkeypatch.setattr(pqc.subprocess, "run", lambda cmd, **kw: calls.append(cmd) or Res(0))
-    assert pqc.update_branch("supremeai", 9, "abc") is True
-    assert calls[-1][-2:] == ["-f", "expected_head_sha=abc"] and "pulls/9/update-branch" in calls[-1][4]
-    monkeypatch.setattr(pqc.subprocess, "run", lambda cmd, **kw: Res(1))
-    assert pqc.update_branch("supremeai", 9, "abc") is False
+    assert set(report) == {"folded", "conflict", "error"}
+    assert not any("update-branch" in str(c) for c in calls)
+    assert not hasattr(pqc, "plan_refresh") and not hasattr(pqc, "update_branch")
 
 
 def test_fold_regenerates_stale_generated_index(tmp_path):
@@ -259,10 +243,10 @@ def test_pending_follower_retried_when_green_without_moving_rank1(monkeypatch):
         return pqc.consolidate(entries, "supremeai", collector=lambda repo, prs: {
             p: meta[p] for p in prs}, folder=folder)
 
-    assert tick() == {"folded": [], "conflict": [], "error": [], "refreshed": []}
+    assert tick() == {"folded": [], "conflict": [], "error": []}
     assert not folds and not api_calls
     meta[3]["ci"] = "ok"
-    assert tick() == {"folded": ["supremeai#3→#2"], "conflict": [], "error": [], "refreshed": []}
+    assert tick() == {"folded": ["supremeai#3→#2"], "conflict": [], "error": []}
     assert folds == [("supremeai", "feat/base", 3)]
     closes = [args[1] for args in api_calls if args[0] == "PATCH"]
     assert closes == ["repos/Supremeai-bd/supremeai/pulls/3"]
