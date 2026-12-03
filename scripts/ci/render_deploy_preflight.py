@@ -77,7 +77,7 @@ def account_config() -> list[dict[str, Any]]:
         ("core", "RENDER_PRIMARY_SVC_ID", "RENDER_API_KEY_1"),
         ("worker", "RENDER_WORKER_SVC_ID", "RENDER_API_KEY_2"),
         ("scraper", "RENDER_SCRAPER_SVC_ID", "RENDER_API_KEY_3"),
-        ("mcp", "RENDER_MCP_SVC_ID", "RENDER_API_KEY_4"),
+        ("mcp", "RENDER_MCP_SERVICE_ID", "RENDER_API_PAYKARI"),
     ]
     accounts = []
     for role, svc_env, key_env in node_defs:
@@ -86,6 +86,9 @@ def account_config() -> list[dict[str, Any]]:
         key = os.getenv(key_env)
         if not key and role == "core":
             key_env = "RENDER_API_KEY" if os.getenv("RENDER_API_KEY") else key_env
+        if not key and role == "mcp":
+            # বাংলা মন্তব্য (#1506 A3): registry alias — retired RENDER_API_KEY_4 নয়
+            key_env = "RENDER_API_KEY_PAYKARI" if os.getenv("RENDER_API_KEY_PAYKARI") else key_env
         if svc_id:
             accounts.append({
                 "role": role,

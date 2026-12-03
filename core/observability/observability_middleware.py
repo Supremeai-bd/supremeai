@@ -26,11 +26,30 @@ _PROBE_PATHS = frozenset(
 )
 
 
-def should_persist_request_log(path: str, status_code: int) -> bool:
-    """Return False for successful health-probe hits (metrics-only), True otherwise."""
+# বাংলা মন্তব্য (free-tier waste audit, ২০২৬-১২-০৩ প্রোড ডেটা): হেলথ-প্রোব স্কিপের পরেও
+# evolution_logs-এর ৭ দিনের ১,১০৭ সারির ১,১০১টি (৯৯.৫%) ছিল প্রোব — "GET /release - 200" (৬৮৪,
+# deploy/mesh-parity verifier), "GET / - 200" (২৯৫), "HEAD / - 200" (১২২)। আসল ইউজার রিকোয়েস্ট
+# মাত্র ~৬টি। প্রতিটি সারি Supabase-এ write + PostHog event খরচ করে, তাই এই সফল প্রোবগুলোও
+# metrics-only। ব্যর্থ (>=400) হলে আগের মতোই লগ হবে।
+_PROBE_ONLY_PATHS = frozenset({"/", "/release"})
+# বাংলা মন্তব্য: HEAD-এর response body নেই — এটি সবসময় uptime/reachability প্রোব।
+_PROBE_METHODS = frozenset({"HEAD"})
+
+
+def should_persist_request_log(path: str, status_code: int, method: str = "GET") -> bool:
+    """Return False for successful probe hits (metrics-only), True otherwise.
+
+    A probe is a successful (<400) request to a health path, to ``/`` or
+    ``/release`` (deploy/uptime verifiers), or any successful ``HEAD``.
+    Failed probes stay persisted so outage signals are never lost.
+    """
+    if status_code >= 400:
+        return True
+    if (method or "").upper() in _PROBE_METHODS:
+        return False
     # বাংলা মন্তব্য: query string ও শেষের '/' বাদ দিয়ে তুলনা, যাতে "/health/live/" বা "?x=1" ফসকে না যায়
     clean = (path or "").split("?", 1)[0].rstrip("/") or "/"
-    return not (clean in _PROBE_PATHS and status_code < 400)
+    return clean not in _PROBE_PATHS and clean not in _PROBE_ONLY_PATHS
 
 
 class ObservabilityMiddleware:
@@ -144,7 +163,7 @@ class ObservabilityMiddleware:
 
             # বাংলা মন্তব্য: সফল হেলথ-প্রোব হলে PostHog ও evolution_logs দুটোই স্কিপ —
             # Prometheus মেট্রিক (record_request/record_request_duration) উপরে আগেই রেকর্ড হয়েছে।
-            persist_request_log = should_persist_request_log(path, status_code)
+            persist_request_log = should_persist_request_log(path, status_code, method)
 
             if persist_request_log:
                 try:

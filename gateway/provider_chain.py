@@ -20,7 +20,7 @@ from typing import Any
 import httpx
 
 from .config import Endpoint
-from .service.adaptive_routing import is_valid_secret
+from .service.adaptive_routing import is_shared_pool_key_env, is_valid_secret
 
 # Provider outcomes that justify failing over to the next endpoint.
 FAILOVER_STATUS = frozenset({429, 500, 502, 503, 504})
@@ -256,7 +256,7 @@ async def _default_attempt(endpoint: Endpoint, payload: bytes) -> AttemptResult:
     for pat in scan_prefixes:
         rgx = re.compile(rf"^{pat}(?:_.*)?$", re.IGNORECASE)
         for env_k, env_v in os.environ.items():
-            if rgx.match(env_k) and not any(env_k.upper().endswith(s) for s in ["_MODEL", "_BASE_URL", "_URL"]):
+            if rgx.match(env_k) and is_shared_pool_key_env(env_k):
                 for part in env_v.strip().strip("'\"").split(","):
                     part = part.strip()
                     if is_valid_secret(part) and part not in keys:

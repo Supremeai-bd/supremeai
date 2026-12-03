@@ -61,8 +61,12 @@ def snapshot():
 
 
 def decide(snapshot, files, *, needs=None, base_tip=BASE, merge_parents=(BASE, HEAD), recheck=False,
-           reviews=(), contents=None, compare=None):
+           reviews=(), contents=None, compare=None, timeline=(), public=None):
     def api(endpoint):
+        if endpoint.startswith(f"repos/{REPO}/issues/1/timeline?"):
+            return list(timeline)
+        if public is not None and endpoint.startswith(f"repos/{guard.PUBLIC_REPO}/"):
+            return public(endpoint)
         if endpoint.startswith(f"repos/{REPO}/contents/"):
             import base64
             from urllib.parse import unquote
@@ -531,3 +535,128 @@ def test_hosted_pr_verdict_requires_success_on_the_tested_lane(jobs, failed_resu
     assert result.returncode == expected, result.stderr
     if expected == 0:
         assert MERGE in result.stdout
+
+
+# ── ক: generated ফাইল ও push-এ GitHub-এর স্বয়ংক্রিয় dismissal ────────────────────────────────
+def _auto_dismissal(review_id, *, message=None):
+    return {"event": "review_dismissed", "dismissed_review": {
+        "state": "approved", "review_id": review_id, "dismissal_message": message, "dismissal_commit_id": "e" * 40}}
+
+
+def _same_change_files():
+    files = [{"filename": PROTECTED, "status": "modified", "patch": "@@ -1,1 +1,1 @@\n-old\n+new"}]
+    same = {OTHER: {"files": [{"filename": PROTECTED, "status": "modified", "patch": "@@ -9,1 +9,1 @@\n-old\n+new"}]}}
+    return files, same
+
+
+def test_push_dismissed_approval_survives_when_the_change_is_identical(snapshot):
+    files, same = _same_change_files()
+    reviews = [{**_review(OWNER, OTHER, state="DISMISSED"), "id": 11}]
+    result = decide(snapshot, files, reviews=reviews, compare=same, timeline=[_auto_dismissal(11)])
+    assert result["reason"] == "owner_approved" and result["approved_by"] == OWNER.lower()
+
+
+def test_human_dismissal_or_unknown_timeline_never_counts(snapshot):
+    files, same = _same_change_files()
+    reviews = [{**_review(OWNER, OTHER, state="DISMISSED"), "id": 11}]
+    human = [_auto_dismissal(11, message="not ok")]
+    assert decide(snapshot, files, reviews=reviews, compare=same, timeline=human)["decision"] == "OWNER_REVIEW"
+    assert decide(snapshot, files, reviews=reviews, compare=same, timeline=[])["decision"] == "OWNER_REVIEW"
+
+
+def test_push_dismissed_approval_does_not_cover_new_code(snapshot):
+    files, _ = _same_change_files()
+    changed = {OTHER: {"files": [{"filename": PROTECTED, "status": "modified", "patch": "@@ -1,1 +1,1 @@\n-old\n+evil"}]}}
+    reviews = [{**_review(OWNER, OTHER, state="DISMISSED"), "id": 11}]
+    assert decide(snapshot, files, reviews=reviews, compare=changed,
+                  timeline=[_auto_dismissal(11)])["decision"] == "OWNER_REVIEW"
+
+
+def test_push_dismissed_review_on_head_still_needs_the_fingerprint(snapshot):
+    files, _ = _same_change_files()
+    reviews = [{**_review(OWNER, HEAD, state="DISMISSED"), "id": 11}]
+    assert decide(snapshot, files, reviews=reviews, compare={HEAD: {"files": []}},
+                  timeline=[_auto_dismissal(11)])["decision"] == "OWNER_REVIEW"
+
+
+def test_generated_index_changes_do_not_require_reapproval(snapshot):
+    files, same = _same_change_files()
+    files = [*files, {"filename": "scripts/ops/_INDEX.md", "status": "modified", "patch": "@@ -1 +1 @@\n-a\n+b"},
+             {"filename": "docs/generated/architecture_gap_map.json", "status": "modified", "patch": "@@ -1 +1 @@\n-1\n+2"}]
+    snapshot["changed_files"] = len(files)
+    assert decide(snapshot, files, reviews=[_review(OWNER, OTHER)], compare=same)["reason"] == "owner_approved"
+    assert guard.is_generated_path("docs/generated/x.mmd") and not guard.is_generated_path("docs/INDEX.md")
+
+
+# ── খ: auto-sync PR — public owner-এর Approve-এর provenance ─────────────────────────────────
+PATCH_NAME = "deploy-job-budget.patch"
+PATCH_TEXT = (f"diff --git a/{PROTECTED} b/{PROTECTED}\nindex 1..2 100644\n--- a/{PROTECTED}\n+++ b/{PROTECTED}\n"
+              "@@ -1,2 +1,2 @@\n ctx\n-old\n+new\n")
+PUB_REVIEWED = "f" * 40
+
+
+def _sync_snapshot(snapshot):
+    snapshot["head"]["ref"] = "sync/patch-bb5013990f460762411d5571"
+    snapshot["labels"] = [{"name": "auto-sync"}]
+    snapshot["body"] = (f"- **Source Repo:** `{guard.PUBLIC_REPO}` (`main`)\n- **Applied Patches:**\n  - `{PATCH_NAME}`\n")
+    return snapshot
+
+
+def _public(*, reviewed_text=PATCH_TEXT, reviewer=OWNER, pub_author=AGENT, merged=True):
+    import base64
+
+    def api(endpoint):
+        path = f".patches/private/{PATCH_NAME}"
+        if endpoint == f"repos/{guard.PUBLIC_REPO}/contents/{path}?ref=main":
+            return {"encoding": "base64", "content": base64.b64encode(PATCH_TEXT.encode()).decode()}
+        if endpoint == f"repos/{guard.PUBLIC_REPO}/contents/{path}?ref={PUB_REVIEWED}":
+            return {"encoding": "base64", "content": base64.b64encode(reviewed_text.encode()).decode()}
+        if endpoint.startswith(f"repos/{guard.PUBLIC_REPO}/commits?path="):
+            return [{"sha": "9" * 40}]
+        if endpoint == f"repos/{guard.PUBLIC_REPO}/commits/{'9' * 40}/pulls":
+            return [{"number": 570, "merged_at": "x" if merged else None, "base": {"ref": "main"},
+                     "user": {"login": pub_author}}]
+        if endpoint.startswith(f"repos/{guard.PUBLIC_REPO}/pulls/570/reviews?"):
+            return [{"id": 5, "user": {"login": reviewer}, "state": "APPROVED", "commit_id": PUB_REVIEWED}]
+        raise AssertionError(endpoint)
+    return api
+
+
+SYNC_FILES = [{"filename": PROTECTED, "status": "modified", "patch": "@@ -3,2 +3,2 @@\n ctx\n-old\n+new"}]
+
+
+def test_sync_pr_matching_an_owner_approved_public_patch_lands(snapshot):
+    result = decide(_sync_snapshot(snapshot), SYNC_FILES, public=_public())
+    assert result["decision"] == "AUTO_MERGE"
+    assert result["approved_by"] == f"{OWNER.lower()} via supremeai-public#570"
+
+
+@pytest.mark.parametrize("variant", ["extra_commit", "patch_changed_after_review", "self_approved",
+                                     "agent_reviewer", "unmerged", "no_label", "foreign_author", "wrong_branch"])
+def test_sync_provenance_falls_back_to_normal_hold_on_any_mismatch(snapshot, variant):
+    snap = _sync_snapshot(snapshot)
+    files = SYNC_FILES
+    public = _public()
+    if variant == "extra_commit":
+        files = [{**SYNC_FILES[0], "patch": SYNC_FILES[0]["patch"] + "\n+sneaky"}]
+    elif variant == "patch_changed_after_review":
+        public = _public(reviewed_text=PATCH_TEXT.replace("+new", "+other"))
+    elif variant == "self_approved":
+        public = _public(reviewer=OWNER, pub_author=OWNER)
+    elif variant == "agent_reviewer":
+        public = _public(reviewer=AGENT)
+    elif variant == "unmerged":
+        public = _public(merged=False)
+    elif variant == "no_label":
+        snap["labels"] = []
+    elif variant == "foreign_author":
+        snap["user"] = {"login": "random-contributor"}
+    elif variant == "wrong_branch":
+        snap["head"]["ref"] = "feature/sync-patch"
+    assert decide(snap, files, public=public)["decision"] == "OWNER_REVIEW"
+
+
+def test_patch_to_files_shapes_like_github_and_rejects_binary():
+    files = guard.patch_to_files(PATCH_TEXT + "diff --git a/n.py b/n.py\nnew file mode 100644\n--- /dev/null\n+++ b/n.py\n@@ -0,0 +1 @@\n+x\n")
+    assert [(f["filename"], f["status"]) for f in files] == [(PROTECTED, "modified"), ("n.py", "added")]
+    assert guard.patch_to_files("diff --git a/i.png b/i.png\nBinary files a/i.png and b/i.png differ\n") is None

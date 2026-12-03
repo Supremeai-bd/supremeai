@@ -191,10 +191,13 @@ def fetch_noise_runs(repo: str, token: str, now: datetime, hours: int, limit: in
     """বাংলা: noise workflow-এর পুরোনো success রান (workflow endpoint; ফাইল না থাকলে খালি)।"""
     cut = (now - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
     runs: list[dict[str, Any]] = []
+    # বাংলা (২০২৬-১২-০৩ লাইভ প্রমাণ): GitHub-এর `status=success` filter-এর index কিছু রান বাদ দেয় —
+    # public-এ filter দিয়ে ০টি, filter ছাড়া ৪৯টি পুরোনো success relay রান মিলেছিল; ফলে সেগুলো কখনো মোছা
+    # হতো না। তাই status filter ছাড়া আনা হয়, success/completed বাছাই select_noise() নিজেই করে।
     for workflow in sorted(NOISE_WORKFLOWS):
-        for page in range(1, max(1, (limit + 99) // 100) + 1):
+        for page in range(1, max(1, (limit + 99) // 100) + 2):
             url = (f"{API}/repos/{repo}/actions/workflows/{workflow}/runs"
-                   f"?status=success&created=<{cut}&per_page=100&page={page}")
+                   f"?created=<{cut}&per_page=100&page={page}")
             try:
                 with urllib.request.urlopen(_request(url, token), timeout=30) as resp:
                     batch = json.loads(resp.read().decode("utf-8")).get("workflow_runs", [])
@@ -421,6 +424,19 @@ def purge_workflow_runs(
     return summary
 
 
+def format_notice(summary: dict[str, Any]) -> str:
+    """বাংলা: প্রতি রানে এক লাইনের ::notice — found/archived/deleted গণনা run-এর
+    annotation-এই দেখা যায় (লগ API ছাড়াই; পুরোনো failure জমে থাকলে চোখে পড়ে)।"""
+    level = "warning" if summary.get("errors") else "notice"
+    return (
+        f"::{level} title=Pipeline log cleanup::mode={summary.get('mode')}"
+        f" scanned={summary.get('scanned', 0)} eligible={summary.get('eligible', 0)}"
+        f" archived={summary.get('archived_or_expired', 0)} deleted={summary.get('deleted', 0)}"
+        f" noise={summary.get('noise_deleted', 0)}/{summary.get('noise_eligible', 0)}"
+        f" errors={summary.get('errors', 0)} dry_run={str(bool(summary.get('dry_run'))).lower()}"
+    )
+
+
 def write_step_summary(summary: dict[str, Any], summary_file: str | None = None) -> None:
     target = summary_file or os.environ.get("GITHUB_STEP_SUMMARY")
     if not target:
@@ -473,6 +489,7 @@ def main() -> int:
         noise_only=args.noise_only,
     )
     write_step_summary(summary, args.summary_file)
+    print(format_notice(summary))
     print(json.dumps(summary, ensure_ascii=False))
     return 1 if summary["errors"] else 0
 
