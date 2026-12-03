@@ -162,7 +162,7 @@ class ApplyTests(unittest.TestCase):
         self.assertTrue(result[0]["applied"])
         self.assertEqual([x[0] for x in api.writes], ["PATCH", "POST", "DELETE"])
         self.assertEqual(set(api.writes[0][2]["labels"]), {"status:unclaimed", "no-pr", "P1-high", "queue:hold", life.PENDING_NOTE})
-        self.assertIn("atomic-claim-release:issue=1435", api.writes[1][2]["body"])
+        self.assertIn("atomic-claim-expiry:issue=1435", api.writes[1][2]["body"])
         life.reconcile(api, REPO, NOW, True)
         self.assertEqual(len(api.writes), 3)
 
@@ -201,7 +201,7 @@ class ApplyTests(unittest.TestCase):
         api.events.append(claim_event(life.iso(NOW + life.timedelta(minutes=1))))
         life.reconcile(api, REPO, NOW + life.timedelta(minutes=2), True)
         self.assertIn("status:claimed", api.value["labels"])
-        self.assertIn("ts=2026-12-02T12:30:00Z", api.comments[-1]["body"])
+        self.assertIn("through=2026-12-02T12:00:00Z", api.comments[-1]["body"])
 
     def test_new_pr_or_renewal_during_expiry_aborts_release(self):
         for attr in ["race_pr", "race_claim"]:
