@@ -171,7 +171,7 @@ GitHub-এ **প্রতিটি job আলাদাভাবে** approval �
 | gate (তালিকা) | `rules.yml` / `pr-battery.args` থেকে নিয়ম/টেস্ট **মুছলে** (যোগ করা রুটিন) | |
 | secret | credential, auth, tenant isolation | `core/security/`, auth routes, `keygen.py`, Tower session auth, `.env*` (`.env.example` বাদে) |
 | data | production schema migration | `core/alembic_migrations/`, `infrastructure/supabase/`, `migrations/` |
-| deploy | production deploy/rollback/backup | `render.yaml`, render deploy scripts, `deploy-rollback.yml`, `db-backup.yml` |
+| deploy | production deploy/rollback/backup | `render.yaml`, render deploy scripts, unified-pipeline rollback lane (`rollback_service`), `db-backup.yml` |
 | workflow (diff দেখে) | নতুন secret (ফাইলে আগে নেই), নতুন `write` permission, `pull_request_target`/`workflow_run`, নতুন `environment`, নতুন third-party action, landing/deploy job-এর ভেতরে পরিবর্তন | রুটিন step/script/timeout/version bump → **admin নয়** |
 | bridge | যাচাইহীন bridge submitter | `bridge/*` ব্রাঞ্চ, `bridge:verified-submitter` নেই |
 

@@ -53,6 +53,8 @@ APPROVAL_ALLOWLIST = {
     "deploy-render-services": SCOPING_ENV,   # production RENDER_API_KEY_*, main-only
     "deploy-cloudflare": SCOPING_ENV,        # env-scoped Cloudflare credentials, main-only
     "deploy-vercel": SCOPING_ENV,            # env-scoped Vercel credentials, main-only
+    # বাংলা: আগের deploy-rollback.yml এখন এখানে — dispatch-only (main), PR-এ কখনো চলে না।
+    "rollback": SCOPING_ENV,                  # production RENDER_API_KEY_*, dispatch-only
 }
 
 DEPLOY_JOBS = (
