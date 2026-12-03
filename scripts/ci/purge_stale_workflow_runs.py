@@ -5,13 +5,15 @@ scripts/ci/purge_stale_workflow_runs.py
 Pipeline log retention (`cleanup-pipeline-logs` job in unified-pipeline.yml) with TelDrive archive-before-delete.
 
 # বাংলা মন্তব্য — রিটেনশন নীতি (Pipeline Log Cleanup Spec):
-# ১. success (সবুজ, non-schedule) রান: কখনো মোছা হয় না।
+# ১. success (সবুজ) রান — PR, main push, schedule সব ইভেন্টে: কখনো মোছা হয় না (মালিকের সিদ্ধান্ত #1372)।
 # ২. failure / timed_out / startup_failure রান: ২ দিন পর মোছা হয়।
-# ৩. Nightly / `schedule` ইভেন্টের রান (যেকোনো conclusion): ২ দিন পর মোছা হয়।
+# ৩. Nightly / `schedule` ইভেন্টের অ-success রান: ২ দিন পর মোছা হয়।
 # ৪. বাকি সব (cancelled, skipped, neutral, stale, action_required): সর্বশেষ ১০টি রেখে বাকি সব তাৎক্ষণিক মোছা।
 # ৫. মোছার আগে প্রতিটি রানের লগ-জিপ TelDrive-এ আপলোড; আপলোড নিশ্চিত না হলে ঐ রান মোছা হয় না (fail-closed)।
 #    লগ আগেই মেয়াদোত্তীর্ণ (HTTP 404/410) হলে আর্কাইভের কিছু নেই — মোছা নিরাপদ।
-# ৬. Protected workflows (deploy-rollback, db-backup — এদের artifact-ই ব্যাকআপ) কখনো মোছা হয় না;
+# ৬. push (immediate) মোডেও প্রতি রানে সর্বোচ্চ --aged-batch (ডিফল্ট ২৫) টি ২ দিনের পুরোনো failure রান
+#    মোছা হয় — অনিয়মিত nightly cron-এর ওপর নির্ভর না করে ৫৪৮-রানের backlog ধীরে ধীরে খালি করতে (#1372)।
+# ৭. Protected workflows (deploy-rollback, db-backup — এদের artifact-ই ব্যাকআপ) কখনো মোছা হয় না;
 #    শুধু completed রান বিবেচিত হয়; প্রতি রানে সর্বোচ্চ --max-deletions।
 """
 
@@ -35,6 +37,7 @@ import teldrive_upload
 
 API = "https://api.github.com"
 KEEP_OTHER_DEFAULT = 10
+AGED_BATCH_DEFAULT = 25
 BUNDLE_BYTES = 40 * 1024 * 1024
 FAILURE_CONCLUSIONS = frozenset({"failure", "timed_out", "startup_failure"})
 OTHER_STATUSES = ("cancelled", "skipped", "neutral", "stale", "action_required")
@@ -83,12 +86,13 @@ def classify_run(
     age = now - parse_iso_datetime(str(created_raw))
     event = str(run.get("event") or "")
     conclusion = str(run.get("conclusion") or "")
+    # বাংলা (#1372 মালিকের সিদ্ধান্ত): success লগ কোনো ইভেন্টেই মোছা হবে না — schedule-ও নয়।
+    if conclusion == "success":
+        return "keep", "success runs are retained"
     if event == "schedule":
         if age >= timedelta(days=schedule_days):
             return "delete", f"schedule run older than {schedule_days}d (conclusion={conclusion})"
         return "keep", f"schedule run younger than {schedule_days}d"
-    if conclusion == "success":
-        return "keep", "success runs are retained"
     if conclusion in FAILURE_CONCLUSIONS:
         if age >= timedelta(days=failure_days):
             return "delete", f"{conclusion} run older than {failure_days}d"
@@ -103,8 +107,12 @@ def select_deletions(
     failure_days: int = 2,
     schedule_days: int = 2,
     protected_workflows: set[str] | None = None,
+    max_aged: int | None = None,
 ) -> list[tuple[dict[str, Any], str]]:
-    """বাংলা: ডুপ্লিকেট-মুক্ত; 'other' পুলে নতুনতম keep_other রেখে বাকি তাৎক্ষণিক মোছার তালিকায়।"""
+    """বাংলা: ডুপ্লিকেট-মুক্ত; 'other' পুলে নতুনতম keep_other রেখে বাকি তাৎক্ষণিক মোছার তালিকায়।
+
+    max_aged দিলে বয়স-ভিত্তিক (failure/schedule) মোছা সর্বোচ্চ ততটি — পুরোনোতম আগে (backlog drain)।
+    """
     seen: set[int] = set()
     doomed: list[tuple[dict[str, Any], str]] = []
     others: list[dict[str, Any]] = []
@@ -118,6 +126,9 @@ def select_deletions(
             doomed.append((run, reason))
         elif verdict == "other":
             others.append(run)
+    if max_aged is not None:
+        doomed.sort(key=lambda item: str(item[0].get("created_at") or ""))
+        doomed = doomed[: max(max_aged, 0)]
     others.sort(key=lambda r: str(r.get("created_at") or ""), reverse=True)
     for run in others[keep_other:]:
         doomed.append((run, f"{run.get('conclusion') or 'other'} run beyond newest {keep_other} — immediate"))
@@ -154,14 +165,22 @@ def fetch_runs(repo: str, token: str, query: str, max_pages: int = 3) -> list[di
 
 
 def run_queries(now: datetime, mode: str, failure_days: int, schedule_days: int) -> list[str]:
-    """বাংলা: push-এ শুধু তাৎক্ষণিক পুল; schedule/manual-এ বয়স-ভিত্তিক কোয়েরিও (created:<cutoff)।"""
+    """বাংলা: push-এ তাৎক্ষণিক পুল + বয়স-পেরোনো failure (ছোট batch); schedule/manual-এ schedule কোয়েরিও।
+
+    কোনো মোডেই success-এর কোয়েরি নেই — success লগ কখনো মোছার তালিকায় আসে না (#1372)।
+    """
     queries = [f"status={status}" for status in OTHER_STATUSES]
+    f_cut = (now - timedelta(days=failure_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    queries += [f"status={c}&created=<{f_cut}" for c in sorted(FAILURE_CONCLUSIONS)]
     if mode == "full":
-        f_cut = (now - timedelta(days=failure_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
         s_cut = (now - timedelta(days=schedule_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        queries += [f"status={c}&created=<{f_cut}" for c in sorted(FAILURE_CONCLUSIONS)]
         queries.append(f"event=schedule&status=completed&created=<{s_cut}")
     return queries
+
+
+def query_pages(query: str, mode: str) -> int:
+    """বাংলা: push মোডে বয়স-ভিত্তিক কোয়েরির ১ পেজই যথেষ্ট (batch ছোট) — API খরচ কম রাখতে।"""
+    return 1 if mode == "immediate" and "created=<" in query else 3
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -279,6 +298,7 @@ def purge_workflow_runs(
     schedule_days: int = 2,
     keep_other: int = KEEP_OTHER_DEFAULT,
     max_deletions: int = 200,
+    aged_batch: int = AGED_BATCH_DEFAULT,
     archive: str = "teldrive",
     dry_run: bool = False,
     runs_override: list[dict[str, Any]] | None = None,
@@ -291,8 +311,9 @@ def purge_workflow_runs(
     else:
         runs = []
         for query in run_queries(now, mode, failure_days, schedule_days):
-            runs.extend(fetch_runs(repo, token, query))
-    doomed = select_deletions(runs, now, keep_other, failure_days, schedule_days)[:max_deletions]
+            runs.extend(fetch_runs(repo, token, query, max_pages=query_pages(query, mode)))
+    max_aged = aged_batch if mode == "immediate" else None
+    doomed = select_deletions(runs, now, keep_other, failure_days, schedule_days, max_aged=max_aged)[:max_deletions]
     summary: dict[str, Any] = {
         "mode": mode,
         "scanned": len({int(r["id"]) for r in runs}),
@@ -336,7 +357,7 @@ def write_step_summary(summary: dict[str, Any], summary_file: str | None = None)
     with open(target, "a", encoding="utf-8") as stream:
         stream.write(
             "### 🧹 Pipeline Log Cleanup (TelDrive archive → delete)\n\n| Metric | Value |\n| :--- | :--- |\n"
-            f"{rows}\n\n> success রান সংরক্ষিত; failure/schedule ২ দিন; বাকি সব সর্বশেষ {KEEP_OTHER_DEFAULT}টি রেখে তাৎক্ষণিক।\n"
+            f"{rows}\n\n> success রান (PR/main/schedule) সংরক্ষিত; failure ও অ-success schedule ২ দিন (push-এ প্রতি রানে সর্বোচ্চ {AGED_BATCH_DEFAULT}টি); বাকি সব সর্বশেষ {KEEP_OTHER_DEFAULT}টি রেখে তাৎক্ষণিক।\n"
         )
 
 
@@ -348,6 +369,8 @@ def main() -> int:
     parser.add_argument("--schedule-days", type=int, default=2)
     parser.add_argument("--keep-other", type=int, default=KEEP_OTHER_DEFAULT)
     parser.add_argument("--max-deletions", type=int, default=200)
+    parser.add_argument("--aged-batch", type=int, default=AGED_BATCH_DEFAULT,
+                        help="immediate (push) মোডে প্রতি রানে সর্বোচ্চ কতটি বয়স-পেরোনো failure রান মোছা হবে")
     parser.add_argument("--archive", choices=["teldrive", "none"], default="teldrive")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--summary-file", default=None)
@@ -364,6 +387,7 @@ def main() -> int:
         schedule_days=args.schedule_days,
         keep_other=args.keep_other,
         max_deletions=args.max_deletions,
+        aged_batch=args.aged_batch,
         archive=args.archive,
         dry_run=args.dry_run,
     )
