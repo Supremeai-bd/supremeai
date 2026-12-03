@@ -1,0 +1,65 @@
+"""core/ flat-structure ratchet (#1052 steps 1 + 5): the core/*.py root only shrinks and stays mapped.
+
+বাংলা মন্তব্য: core/-এর রুটে ১৫৭টি .py ফাইল সমতলভাবে পড়ে আছে। বড় রিফ্যাক্টর (ফাইল সরানো) ঝুঁকিপূর্ণ,
+তাই আগে শূন্য-ঝুঁকির দুই ধাপ:
+  • ধাপ ১ — core/README.md-এর "Module map"-এ প্রতিটি রুট-মডিউল সাব-সিস্টেম অনুযায়ী তালিকাভুক্ত।
+  • ধাপ ৫ — র‍্যাচেট: রুট-ফাইল সংখ্যা কখনো বাড়বে না; কমলে CEILING-ও নামাতে হবে (stale নয়)।
+নতুন কোড core/<subsystem>/ সাব-প্যাকেজে যাবে — রুটে নয়।
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+CORE = ROOT / "core"
+README = CORE / "README.md"
+MAP_HEADING = "## Module map"
+
+# বাংলা: ২০২৬-১২-০৩ তারিখের গণনা। শুধু নামবে — কোনো ফাইল সরালে/মুছলে এই সংখ্যাও কমান।
+CEILING = 157
+
+
+def _root_modules() -> set[str]:
+    return {path.name for path in CORE.glob("*.py") if path.is_file()}
+
+
+def _mapped_modules() -> list[str]:
+    text = README.read_text(encoding="utf-8")
+    assert MAP_HEADING in text, "core/README.md-এ 'Module map' সেকশন নেই"
+    section = text.split(MAP_HEADING, 1)[1]
+    return re.findall(r"`([A-Za-z0-9_]+\.py)`", section)
+
+
+def test_core_root_never_grows() -> None:
+    count = len(_root_modules())
+    assert count <= CEILING, (
+        f"core/-এর রুটে {count}টি .py (সীমা {CEILING}) — নতুন মডিউল core/<subsystem>/ সাব-প্যাকেজে রাখুন (#1052)"
+    )
+
+
+def test_ceiling_is_tight() -> None:
+    count = len(_root_modules())
+    assert count >= CEILING, (
+        f"রুট-মডিউল {count}-এ নেমেছে — tests/ci/test_core_flat_ratchet.py-এর CEILING {CEILING} → {count} করুন"
+        " এবং core/README.md map থেকে মুছে যাওয়া ফাইল সরান"
+    )
+
+
+def test_every_root_module_is_mapped_exactly_once() -> None:
+    mapped = _mapped_modules()
+    root = _root_modules()
+    dupes = sorted({name for name in mapped if mapped.count(name) > 1})
+    missing = sorted(root - set(mapped))
+    stale = sorted(set(mapped) - root)
+    assert not dupes, f"map-এ একাধিকবার: {dupes}"
+    assert not missing, f"core/README.md Module map-এ নেই: {missing}"
+    assert not stale, f"map-এ আছে কিন্তু core/-এ নেই (সরান): {stale}"
+
+
+def test_ratchet_is_not_vacuous() -> None:
+    # বাংলা: glob ভুল পাথে চললে ০ ফাইল → সবুজ; তা ঠেকাতে পরিচিত মডিউল থাকা বাধ্যতামূলক।
+    root = _root_modules()
+    assert {"config.py", "main.py", "state_machine.py"} <= root
+    assert len(_mapped_modules()) == len(root)
