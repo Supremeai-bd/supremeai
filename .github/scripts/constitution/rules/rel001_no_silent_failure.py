@@ -6,7 +6,7 @@ import ast
 import re
 from pathlib import Path
 
-from ..models import AuditFinding, RuleCategory, RuleDefinition, Severity
+from ..models import AuditFinding, RuleCategory, RuleDefinition, RuleSeverity
 from .base import BaseRule
 
 
@@ -18,7 +18,7 @@ class NoSilentFailureRule(BaseRule):
         category=RuleCategory.RELIABILITY,
         title="No Silent Failure",
         description="Exception handlers must not silently swallow errors; they must log or re-raise.",
-        severity=Severity.BLOCK,
+        severity=RuleSeverity.BLOCK,
         fixable=False,
         details="Detected: except: pass, except Exception: pass, or catch {} blocks with no logging.",
     )
