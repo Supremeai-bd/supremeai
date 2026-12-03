@@ -24,11 +24,13 @@ const T0 = 1_700_000_000_000; // স্থির ভিত্তি-সময়
 const stepOf = (ms: number) => Math.floor(ms / 1000 / 30);
 const codeAt = (ms: number) => generateTotpCode(SECRET, stepOf(ms));
 
+import assert from "node:assert/strict";
+
 let passed = 0;
-let failed = 0;
 function check(name: string, cond: boolean, detail?: unknown): void {
-  if (cond) { passed++; console.log(`  ✅ ${name}`); }
-  else { failed++; console.error(`  ❌ ${name}${detail !== undefined ? ` — ${JSON.stringify(detail)}` : ""}`); }
+  assert.ok(cond, `${name}${detail !== undefined ? ` — ${JSON.stringify(detail)}` : ""}`);
+  passed++;
+  console.log(`  ✅ ${name}`);
 }
 
 // ১. missing secret → fail-closed, enforcement off
@@ -100,5 +102,4 @@ check("viewer কখনো step-up-এর বিষয় নয় (canAccessCa
 revokeStepUp("cl_admin");
 check("admin grant revoke → গেট আবার বাধা দেবে", hasActiveStepUp("cl_admin", T0 + 600) === false);
 
-console.log(`\n=== #1135 ফেজ ২ step-up: ${passed} passed, ${failed} failed ===`);
-process.exit(failed === 0 ? 0 : 1);
+console.log(`\n=== #1135 ফেজ ২ step-up: ${passed} passed ===`);
