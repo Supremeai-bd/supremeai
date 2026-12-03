@@ -35,7 +35,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-REPO = os.environ.get("GH_REPO", "SaifulHaqueNiloy/supremeai")
+REPO = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
 
 
 def run(cmd: list[str], **kwargs) -> subprocess.CompletedProcess:

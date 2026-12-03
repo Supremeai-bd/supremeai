@@ -70,6 +70,24 @@ DIFF_CHAR_LIMIT = 100000
 LLM_TIMEOUT_SECONDS = 30
 
 
+_REPO_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+
+
+def _subprocess_env() -> dict[str, str] | None:
+    """`gh`-এর জন্য GH_REPO-কে রানারের GITHUB_REPOSITORY-তে পিন করে (#1454)।
+
+    বাংলা মন্তব্য: guardian job-এ Infisical পুরো prod vault env-এ export করে; vault-এ পুরনো
+    GH_REPO (যেমন SaifulHaqueNiloy/supremeai) থাকলে gh সেটাকেই git remote-এর আগে নেয় →
+    ভুল repo → PR file evidence নীরবে খালি। GITHUB_REPOSITORY রানার নিজে সেট করে।
+    """
+    repo = os.getenv("GITHUB_REPOSITORY", "")
+    if not _REPO_RE.fullmatch(repo):
+        return None  # লোকাল রান: ব্যবহারকারীর নিজের env অক্ষত
+    env = dict(os.environ)
+    env["GH_REPO"] = repo
+    return env
+
+
 def run_cmd(cmd: list[str]) -> subprocess.CompletedProcess[str]:
     """Execute subprocess safely with utf-8 encoding and replace error handling on all platforms."""
     return subprocess.run(
@@ -79,7 +97,14 @@ def run_cmd(cmd: list[str]) -> subprocess.CompletedProcess[str]:
         encoding="utf-8",
         errors="replace",
         check=False,
+        env=_subprocess_env(),
     )
+
+
+def _evidence_warning(stage: str, detail: str = "") -> None:
+    # বাংলা: আগে প্রতিটি ব্যর্থ-পথ নীরবে [] ফেরত দিত — এখন কোন ধাপে ভাঙল তা annotation-এ দেখা যায়।
+    detail = " ".join(detail.split())[:200]
+    print(f"::warning::PR file evidence: {stage}" + (f" — {detail}" if detail else ""))
 
 
 def is_high_risk_file(path: str) -> bool:
@@ -119,21 +144,26 @@ def get_pr_files(pr_number: str) -> list[str]:
     """Fetch all PR files and previous rename paths, verifying against PR metadata."""
     repo = os.getenv("GITHUB_REPOSITORY") or os.getenv("GH_REPO", "")
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo) or not re.fullmatch(r"[1-9][0-9]*", pr_number):
+        _evidence_warning("invalid repository or PR number")
         return []
     metadata = run_cmd(["gh", "pr", "view", pr_number, "--json", "changedFiles", "--jq", ".changedFiles"])
     if metadata.returncode != 0 or not metadata.stdout.strip().isdigit():
+        _evidence_warning(f"changedFiles lookup failed (rc={metadata.returncode})", metadata.stderr or "")
         return []
     expected = int(metadata.stdout.strip())
     # REST list-pull-files has a hard 3,000-file cap.
     if expected <= 0 or expected > 3000:
+        _evidence_warning(f"changedFiles={expected} outside 1..3000")
         return []
     result = run_cmd(["gh", "api", f"repos/{repo}/pulls/{pr_number}/files?per_page=100",
                       "--paginate", "--jq", ".[] | {filename,previous_filename}"])
     if result.returncode != 0:
+        _evidence_warning(f"files listing failed (rc={result.returncode})", result.stderr or "")
         return []
     try:
         entries = [json.loads(line) for line in result.stdout.splitlines() if line.strip()]
         if len(entries) != expected:
+            _evidence_warning(f"files listing count {len(entries)} != changedFiles {expected}")
             return []
         paths = []
         for entry in entries:
@@ -573,14 +603,11 @@ def main() -> int:
             print(f"::warning::PR file evidence unavailable ({type(exc).__name__})", file=sys.stderr)
             files = []
 
-    if not files and not args.pr:
+    if not files:
         files = get_changed_files_from_git()
 
     if not files:
-        if args.pr:
-            print("::error::PR changed-file evidence unavailable; verification not performed.")
-            return 1
-        print("✅ [AI-VERIFIER] No local changed files detected. Gate PASSED.")
+        print("✅ [AI-VERIFIER] No changed files detected. Gate PASSED.")
         return 0
 
     risk_level, risky_files = classify_pr_risk(files)

@@ -90,3 +90,87 @@ def test_main_never_fails_on_api_error(monkeypatch, capsys):
     monkeypatch.setattr(csp, "default_fetcher", lambda *a, **k: (500, b"boom"))
     assert csp.main() == 0
     assert "::warning::" in capsys.readouterr().out
+
+
+# ── (#1423) প্ল্যাটফর্ম ইনভেন্টরি — শুধু নাম ────────────────────────────────
+
+def _platform_fetcher(method, url, headers, body):
+    """Synthetic platform APIs — fixtures carry NO secret values anywhere."""
+    import json as _json
+    if "/workers/scripts/supremeai-core-edge/settings" in url:
+        return 200, _json.dumps({"result": {"bindings": [
+            {"type": "secret_text", "name": "CF_WORKER_SECRET"},
+            {"type": "plain_text", "name": "CF_PUBLIC_VAR"},
+            {"type": "secret_text", "name": "CF_API_TOKEN"},
+        ]}}).encode()
+    if "/pages/projects/supremeai-studio" in url:
+        return 200, _json.dumps({"result": {"deployment_configs": {
+            "production": {"env_vars": {"CF_PAGES_KEY": {}}},
+            "preview": {"env_vars": {"CF_PAGES_KEY": {}, "CF_PREVIEW_ONLY": {}}},
+        }}}).encode()
+    if "/v9/projects/prj-vercel/env" in url:
+        return 200, _json.dumps({"envs": [
+            {"key": "VERCEL_A", "target": ["production"]},
+            {"key": "VERCEL_B", "target": ["production"]},
+        ]}).encode()
+    if "/v1/projects/ref-supabase/secrets" in url:
+        return 200, _json.dumps([{"name": "SUPA_FN_A"}, {"name": "SUPA_FN_B"}]).encode()
+    return 404, b"{}"
+
+
+def test_cloudflare_names_only_worker_and_pages():
+    cf = csp.list_cloudflare_secret_names(_platform_fetcher, "t", "acct", "supremeai-core-edge", "supremeai-studio")
+    assert cf["worker"] == ["CF_API_TOKEN", "CF_WORKER_SECRET"]  # plain_text binding বাদ
+    assert cf["pages"] == ["CF_PAGES_KEY", "CF_PREVIEW_ONLY"]
+    assert all("value" not in k.lower() for k in cf["worker"] + cf["pages"])
+
+
+def test_vercel_names_only_and_team_query():
+    calls = []
+
+    def fetch(method, url, headers, body):
+        calls.append(url)
+        return _platform_fetcher(method, url, headers, body)
+
+    keys = csp.list_vercel_secret_names(fetch, "t", "prj-vercel", "team-9")
+    assert keys == ["VERCEL_A", "VERCEL_B"]
+    assert any("teamId=team-9" in u for u in calls)
+
+
+def test_supabase_reads_name_field_only():
+    keys = csp.list_supabase_secret_names(_platform_fetcher, "t", "ref-supabase")
+    assert keys == ["SUPA_FN_A", "SUPA_FN_B"]
+
+
+def test_platform_inventory_honest_skips_without_env(monkeypatch, capsys):
+    for var in ("CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "VERCEL_TOKEN",
+                "VERCEL_PROJECT_ID", "SUPABASE_ACCESS_TOKEN", "SUPABASE_PROJECT_REF"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setattr(sys, "argv", ["check_secret_parity.py", "--platforms", "cloudflare,vercel,supabase"])
+    assert csp.main() == 0
+    out = capsys.readouterr().out
+    assert "honest skip" in out and "cloudflare" in out and "vercel" in out and "supabase" in out
+
+
+def test_platform_inventory_never_fails_ci(monkeypatch, capsys):
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "t")
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "a")
+    monkeypatch.setattr(sys, "argv", ["check_secret_parity.py", "--platforms", "cloudflare"])
+
+    def exploding_fetcher(*a, **k):
+        raise RuntimeError("network down drill")
+
+    monkeypatch.setattr(csp, "default_fetcher", exploding_fetcher)
+    assert csp.main() == 0
+    assert "::warning::" in capsys.readouterr().out
+
+
+def test_platform_inventory_500_is_honest_empty_not_failure(monkeypatch, capsys):
+    """(#1423) HTTP 500 → খালি তালিকা প্রিন্ট (সত্য: কিছু পড়া গেল না), CI সবুজ।"""
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "t")
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "a")
+    monkeypatch.setattr(sys, "argv", ["check_secret_parity.py", "--platforms", "cloudflare"])
+    monkeypatch.setattr(csp, "default_fetcher", lambda *a, **k: (500, b"boom"))
+    assert csp.main() == 0
+    out = capsys.readouterr().out
+    assert "-> []" in out and "::warning::" not in out

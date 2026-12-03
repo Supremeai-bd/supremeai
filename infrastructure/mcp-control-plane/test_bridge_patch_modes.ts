@@ -99,6 +99,8 @@ const NN_DIFF = [
   "+++ b/tail.txt",
   "@@ -1 +1 @@",
   "-last-old-line-no-newline",
+  // বাংলা (#1190): দুই side-এই newline নেই, তাই প্রতিটির নিজস্ব marker চাই।
+  "\\ No newline at end of file",
   "+last-new-line-no-newline",
   "\\ No newline at end of file",
 ].join("\n");

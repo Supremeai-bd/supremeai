@@ -33,7 +33,7 @@ if sys.platform == "win32":
         import logging
         logging.getLogger(__name__).debug("Suppressed exception (%s)", type(exc).__name__)
 
-REPO = os.environ.get("GH_REPO", "SaifulHaqueNiloy/supremeai")
+REPO = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
 
 def run_cmd(cmd):
     """Run a shell command and return (rc, stdout, stderr) with UTF-8 decoding."""

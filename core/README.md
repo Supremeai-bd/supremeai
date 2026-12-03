@@ -22,29 +22,41 @@ Deterministic task DAG planner, agent finite state machine (FSM), role arbiter, 
 - **`DecisionEngine` (`decision_engine.py`):** Determines role specialization (`Coder`, `Scout`, `Auditor`, `Breaker`) and enforces scope-path and risk-tier governance.
 - **`ContextSynthesizer` (`context_synthesizer.py`):** Hierarchical context budgeter enforcing the 3-stage progressive disclosure contract (Discovery < 1000 tokens, Activation < 4000 tokens, Full < 16000 tokens).
 
-## core/ মডিউল মানচিত্র (প্রাথমিক, ইস্যু #1052 ধাপ ১)
+## core/ — যাচাইকৃত সতর্কতা (ইস্যু #1052 ধাপ ১, #1421 থেকে)
 
-> এটি একটি **প্রাথমিক/living ডকুমেন্ট** — `core/`-এর রুটে থাকা ১৫৬টি `.py` ফাইলের
-> মধ্যে যাচাইকৃত সাব-সিস্টেম গ্রুপগুলো এখানে তালিকাভুক্ত করা হলো, নেভিগেশন সহজ করতে।
-> পূর্ণাঙ্গ তালিকা নয় — নতুন ফাইল যোগ হলে বা গ্রুপ শনাক্ত হলে এই টেবিল আপডেট করুন।
-> প্রকৃত ফাইল স্থানান্তর/রিফ্যাক্টর (ধাপ ২-৫) ইচ্ছাকৃতভাবে **এই ধাপে করা হয়নি** —
-> ইস্যু #1052-এর নিজস্ব সতর্কতা অনুযায়ী এটি একটি ঝুঁকিপূর্ণ কাজ এবং P0/P1 শেষ
-> হওয়ার পরে আলাদাভাবে করা উচিত।
+> নিচের **Module map**-এ `core/`-এর রুটের ১৫৭টি `.py` ফাইলের প্রতিটি সাব-সিস্টেম অনুযায়ী আছে
+> (`tests/ci/test_core_flat_ratchet.py` দিয়ে বাধ্যতামূলক)। প্রকৃত ফাইল স্থানান্তর/রিফ্যাক্টর (ধাপ ২–৪)
+> ইচ্ছাকৃতভাবে করা হয়নি — ইস্যু #1052-এর নিজস্ব সতর্কতা অনুযায়ী এটি ঝুঁকিপূর্ণ এবং আলাদাভাবে করা উচিত।
+> মার্জ/মুছে ফেলার আগে এই যাচাইকৃত নোটগুলো পড়ুন:
 
-| সাব-সিস্টেম | ফাইল | নোট |
+- **কনফিগারেশন:** `config_*` পরিবার `core/config/` সাব-প্যাকেজের সবচেয়ে স্পষ্ট প্রার্থী — কিন্তু `core/config/` ইতিমধ্যে একটি **ডেটা ডিরেক্টরি** হিসেবে আছে, তাই নামকরণে owner-সিদ্ধান্ত লাগবে।
+- **পলিসি:** `effective_policy.py` শুধু `action_policy.py` ইমপোর্ট করে, বাকি পলিসি মডিউল একত্রিত করে না (ইস্যু #1085-এ যাচাইকৃত)।
+- **হেলথ:** `health/` সাব-প্যাকেজ (`health_monitor.py`, `self_healer.py`, `proactive_healer.py`) architecturally পৃথক সিস্টেম (ইস্যু #1087-এ যাচাইকৃত)।
+- **ইনটেন্ট/রাউটিং:** `intent_router.py`-তে sync `route()` ও async `route_by_intent()` দুটোই ইচ্ছাকৃত — **মুছবেন না** (ইস্যু #1085; একবার ভুলবশত মুছে regression হয়েছিল)।
+- **ক্যাশ:** `cache/` সাব-প্যাকেজ (`query_cache.py`, `semantic_cache.py`, `predictive_cache_engine.py`, `autocache_proxy.py`, `multi_layer_cache.py`) architecturally পৃথক — অন্ধভাবে merge নয় (ইস্যু #1089)।
+
+**সম্পর্কিত ইস্যু:** #892 (৬ ইমপোর্ট সাইকেল, ৩০ লেয়ার ভায়োলেশন, ৩৪৫ ডেড-কোড প্রার্থী), #1052 (ধাপ ২–৪ ভবিষ্যতে)
+
+## Module map (`core/*.py`, #1052)
+
+`core/` keeps 157 modules flat at its root. This map groups them by subsystem so a
+module can be found without scrolling the whole directory. It is enforced by
+`tests/ci/test_core_flat_ratchet.py`:
+
+- every root module must be listed here;
+- the root count can only **shrink**. Put new code in a sub-package (`core/<subsystem>/`), not at the root.
+
+| Subsystem | Root modules | Sub-packages to prefer for new code |
 |---|---|---|
-| **কনফিগারেশন** | `config.py`, `config_cache.py`, `config_control_plane.py`, `config_fields.py`, `config_parsers.py`, `config_proxy.py`, `config_registry.py`, `config_validation.py`, `config_validator.py` | ৯টি ফাইল — `core/config/` সাব-প্যাকেজের সবচেয়ে স্পষ্ট প্রার্থী (ধাপ ৩ দেখুন) |
-| **ডেটাবেস** | `db.py`, `db_ssl.py` | এর সাথে `database/`, `db_schema_gate.py`-ও সম্পর্কিত |
-| **সিকিউরিটি/সিক্রেট** | `secret_utils.py`, `secret_policy.py`, `otp_router.py` | `security/` সাব-প্যাকেজের সাথেও সম্পর্কিত |
-| **এজেন্ট** | `agent_factory.py`, `agent_registry.py`, `agent_heartbeat.py`, `agent_tool_policy.py`, `agent_chat_loop.py`, `agent_review_workflow.py`, `agent_mailbox.py` | ৭টি ফাইল — `agents/` সাব-প্যাকেজের সাথেও সম্পর্কিত |
-| **মেমরি** | `memory_manager.py` | — |
-| **পলিসি** | `effective_policy.py`, `action_policy.py` (রুটে নয়, `core/action_policy.py` দেখুন), `mcp_policy_schema_generated.py` | `effective_policy.py` শুধু `action_policy.py` ইমপোর্ট করে, বাকি পলিসি মডিউল একত্রিত করে না (ইস্যু #1085-এ যাচাই করা হয়েছে) |
-| **হেলথ** | `health_routes.py`, `health_policy.py`, `health_check.py` | এর সাথে `health/` সাব-প্যাকেজ (`health_monitor.py`, `self_healer.py`, `proactive_healer.py`) সম্পর্কিত — এগুলো architecturally পৃথক সিস্টেম (ইস্যু #1087-এ যাচাই করা হয়েছে) |
-| **ইনটেন্ট/রাউটিং** | `intent_router.py`, `intent_router_v2.py`, `language_router.py` | `intent_router.py`-তে sync `route()` ও async `route_by_intent()` দুটোই ইচ্ছাকৃতভাবে বিদ্যমান — মুছবেন না (ইস্যু #1085-এ যাচাই করা হয়েছে, একবার ভুলবশত মুছে regression হয়েছিল) |
-| **ক্যাশ** | `intelligent_cache.py`, `intelligent_cache_bridge.py` | এর সাথে `cache/` সাব-প্যাকেজ (`query_cache.py`, `semantic_cache.py`, `predictive_cache_engine.py`, `autocache_proxy.py`, `multi_layer_cache.py`) সম্পর্কিত — এগুলো architecturally পৃথক, merge করা ঠিক হবে না (ইস্যু #1089-এ যাচাই করা হয়েছে) |
-| **ওয়ার্কার/সার্ভিস** | `worker.py`, `worker_service.py`, `service_container.py`, `service_registry.py` | — |
-| **কোর ডিসিশন ইঞ্জিন** | `state_machine.py`, `dag_planner.py`, `decision_engine.py`, `context_synthesizer.py` | উপরে "Modules" সেকশনে বিস্তারিত |
-| **অ্যাপ এন্ট্রিপয়েন্ট** | `app.py`, `main.py`, `base.py`, `lifespan.py` | — |
-| **অন্যান্য** | `constants.py`, `version.py`, `search.py`, `degraded_mode.py`, `cost_guard.py`, `universal_rules.py`, `social_growth.py` | শ্রেণীবিন্যাস প্রয়োজন |
-
-**সম্পর্কিত ইস্যু:** #892 (৬ ইমপোর্ট সাইকেল, ৩০ লেয়ার ভায়োলেশন, ৩৪৫ ডেড-কোড প্রার্থী), #1052 (এই ইস্যু — ধাপ ২-৫ ভবিষ্যতে)
+| Configuration & flags | `config.py`, `config_cache.py`, `config_classification.py`, `config_control_plane.py`, `config_fields.py`, `config_parsers.py`, `config_proxy.py`, `config_registry.py`, `config_validation.py`, `config_validator.py`, `constants.py`, `feature_flags.py`, `ld_client.py`, `deployment_fallback_defaults.py`, `logging_config.py` | `core/config/` (data files) |
+| App bootstrap & lifecycle | `__init__.py`, `main.py`, `app.py`, `app_builder.py`, `lifespan.py`, `shutdown.py`, `startup_validator.py`, `selfcheck.py`, `factory.py`, `base.py`, `exceptions.py`, `service_container.py`, `service_registry.py`, `bg_tasks.py`, `worker.py`, `worker_service.py`, `in_process_dispatcher.py`, `scheduled_task_sweep.py`, `release_info.py`, `version.py`, `conftest.py` | `core/api/` |
+| Database & state | `db.py`, `db_ssl.py`, `db_schema_gate.py`, `neon_repository.py`, `state_store.py`, `schema_exporter.py`, `schema_validator.py`, `presence_registry.py`, `connection_registry.py` | `core/database/` |
+| Security, policy & sandboxing | `secret_policy.py`, `secret_utils.py`, `action_policy.py`, `effective_policy.py`, `execution_policy.py`, `task_policy.py`, `health_policy.py`, `mcp_policy.py`, `mcp_policy_schema_generated.py`, `url_policy.py`, `upload_validator.py`, `ip_blocklist_manager.py`, `firebase_auth.py`, `otp_router.py`, `ast_security_scanner.py`, `container_auditor.py`, `microvm_sandbox.py`, `autonoguard_engine.py`, `immune_system.py`, `sentinel_agent.py`, `enum_guard.py`, `admin_god.py`, `universal_rules.py`, `rules_mutator.py` | `core/security/` |
+| Agents & orchestration | `agent_chat_loop.py`, `agent_factory.py`, `agent_heartbeat.py`, `agent_mailbox.py`, `agent_registry.py`, `agent_review_workflow.py`, `agent_supervisor.py`, `agent_tool_policy.py`, `agent_tool_specs.py`, `state_machine.py`, `dag_planner.py`, `decision_engine.py`, `task_contract.py`, `task_router.py`, `tool_loop.py`, `skill_manager.py`, `multi_platform_orchestrator.py`, `kaggle_orchestrator.py`, `swarm_pubsub.py` | `core/agents/` |
+| MCP, tools & capabilities | `mcp_allowlist.py`, `mcp_audit.py`, `mcp_client.py`, `tower_tool_response.py`, `capability_activation.py`, `capability_discovery.py`, `capability_gateway.py`, `execution_adapters.py`, `integration_layer.py`, `marketplace_registry_sync.py`, `target_registry.py` | `core/tools/` |
+| Browser & web sessions | `browser_compat_store.py`, `browser_session_catalog.py`, `browser_session_manager.py`, `browser_session_vault.py`, `playwright_manager.py`, `web_ai_session_bridge.py`, `human_behavior.py`, `http_client.py` | `core/tools/browser/` |
+| Intent, prompting & LLM I/O | `intent.py`, `intent_router.py`, `intent_router_v2.py`, `language_router.py`, `prompt_enhancement_engine.py`, `prompt_handler.py`, `advanced_reasoning.py`, `context_synthesizer.py`, `output_validator.py`, `factual_verifier.py`, `generation_monitor.py` | `core/llm/` |
+| Rate limits, retries & cost | `provider_rate_limiter.py`, `rate_limit.py`, `rate_limit_quota.py`, `retry_budget.py`, `retry_handler.py`, `cost_guard.py` | — |
+| Memory, knowledge & search | `memory_manager.py`, `unified_memory.py`, `knowledge_base.py`, `knowledge_contract.py`, `knowledge_facade.py`, `embeddings.py`, `search.py`, `code_indexer.py`, `markdown_indexer.py`, `intelligent_cache.py`, `intelligent_cache_bridge.py`, `user_profiler.py` | `core/memory/` |
+| Health, observability & reliability | `health_check.py`, `health_routes.py`, `_monitoring_legacy.py`, `reliability_controller.py`, `degraded_mode.py`, `failure_fingerprint.py`, `intelligent_silent_catcher.py`, `request_context.py`, `self_benchmark.py`, `performance_enhancer.py`, `adaptive_optimizer.py`, `maintenance_pipeline.py`, `type_sync_bus.py` | `core/monitoring/`, `core/health/` |
+| Self-improvement & product features | `evolution_module.py`, `feedback_loop.py`, `social_growth.py`, `competitive_kit.py`, `natural_file_presenter.py`, `repo_manager.py`, `code_validator.py`, `analyze_coverage.py` | `core/self_evolution/` |
