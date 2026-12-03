@@ -339,7 +339,7 @@ def to_sarif(findings: list[dict]) -> dict:
                         "partialFingerprints": {"auditKey/v1": f["key"]}})
     return {"version": "2.1.0", "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
             "runs": [{"tool": {"driver": {"name": "supremeai-audit",
-                      "informationUri": "https://github.com/SaifulHaqueNiloy/supremeai",
+                      "informationUri": "https://github.com/Supremeai-bd/supremeai",
                       "rules": list(rules.values())}}, "results": results}]}
 
 class AuditCtx:
