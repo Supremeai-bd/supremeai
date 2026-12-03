@@ -30,7 +30,10 @@ except ImportError:  # pragma: no cover - শুধু pyyaml সত্যিই
 # বাংলা: রিপো রুট এবং ব্যাকএন্ড ডিরেক্টরির পাথ নির্ধারণ
 # __file__ = .../scripts/env_var_reconciler.py → parents[1] = repo root
 REPO_ROOT = Path(__file__).resolve().parents[2]
-BACKEND_DIR = REPO_ROOT / "backend"
+# বাংলা (#1506 B9): পুরনো `backend/` tree rename হয়ে গেছে (core/, gateway/, browser/)।
+# আগে এখানে শুধু REPO_ROOT/"backend" ছিল, তাই টুলটা প্রতিবার "Backend directory not
+# found" দিয়ে exit 2 করত। এখন যতগুলো runtime Python tree আছে সব scan হয়।
+SCAN_DIRS = [REPO_ROOT / name for name in ("core", "gateway", "browser", "scripts")]
 
 # ফাইল পাথ — এগুলো থেকে env var declaration পড়া হবে
 # বাংলা: render.yaml রিপো রুটে নেই, এটা infrastructure/mcp-control-plane/-এ থাকে।
@@ -47,11 +50,9 @@ SECRETS_REGISTRY_YAML = REPO_ROOT / "secrets_registry.yaml"
 BLUEPRINTED_RENDER_TARGETS = {"render-mcp"}
 
 # Pydantic config ফাইল — এগুলো থেকে validation_alias পার্স হবে
-CONFIG_FIELD_FILES = [
-    BACKEND_DIR / "core" / "config_fields.py",
-    BACKEND_DIR / "core" / "config_secrets.py",
-    BACKEND_DIR / "core" / "config.py",
-]
+# বাংলা (#1506 B9): secrets_registry.yaml আর্কাইভ হয়ে গেছে। canonical declaration এখন
+# core/config_classification.py (CONFIG_SPECS + aliases), তাই এটাও declaration source।
+CONFIG_CLASSIFICATION_FILE = REPO_ROOT / "core" / "config_classification.py"
 
 # অতিরিক্ত declaration ফাইল — থাকলে পার্স হবে, না থাকলে এড়িয়ে যাবে
 OPTIONAL_DECLARATION_FILES = [
@@ -65,6 +66,9 @@ EXCLUDE_DIRS = {
     "__pycache__", ".git", ".venv", "venv", "node_modules",
     ".next", "dist", "build", ".mypy_cache", ".pytest_cache",
     ".ruff_cache", "htmlcov", ".tox", "alembic_migrations",
+    # বাংলা (#1506 B9): test-এ monkeypatch/os.environ সেট করলে var "ব্যবহৃত" দেখাত —
+    # তাতে আসল orphan (কোনো runtime consumer নেই) লুকিয়ে যেত।
+    "tests", "test",
 }
 EXCLUDE_FILES = {
     "env_var_reconciler.py",  # বাংলা: নিজেকে স্ক্যান করা হবে না
@@ -452,25 +456,31 @@ def scan_backend_code() -> dict[str, list[dict[str, str]]]:
     all_refs: dict[str, list[dict[str, str]]] = defaultdict(list)
     all_contents: dict[Path, str] = {}
 
-    if not BACKEND_DIR.is_dir():
-        print(f"Error: Backend directory not found: {BACKEND_DIR}", file=sys.stderr)
+    scan_dirs = [d for d in SCAN_DIRS if d.is_dir()]
+    if not scan_dirs:
+        print(
+            "Error: no code directory found (looked for: "
+            + ", ".join(str(d.relative_to(REPO_ROOT)) for d in SCAN_DIRS) + ")",
+            file=sys.stderr,
+        )
         sys.exit(2)
 
     # বাংলা: সব Python ফাইল খুঁজে বের করা
-    for root, dirs, files in os.walk(BACKEND_DIR):
-        # বাংলা: exclude ডিরেক্টরি বাদ দেওয়া
-        dirs[:] = [d for d in dirs if d not in EXCLUDE_DIRS and not d.startswith(".venv")]
-        for fname in files:
-            if not fname.endswith(".py"):
-                continue
-            if fname in EXCLUDE_FILES:
-                continue
-            fpath = Path(root) / fname
-            try:
-                content = fpath.read_text(encoding="utf-8")
-                all_contents[fpath] = content
-            except Exception:
-                continue
+    for scan_dir in scan_dirs:
+        for root, dirs, files in os.walk(scan_dir):
+            # বাংলা: exclude ডিরেক্টরি বাদ দেওয়া
+            dirs[:] = [d for d in dirs if d not in EXCLUDE_DIRS and not d.startswith(".venv")]
+            for fname in files:
+                if not fname.endswith(".py"):
+                    continue
+                if fname in EXCLUDE_FILES or fname.startswith("test_") or fname == "conftest.py":
+                    continue
+                fpath = Path(root) / fname
+                try:
+                    content = fpath.read_text(encoding="utf-8")
+                    all_contents[fpath] = content
+                except Exception:
+                    continue
 
     # বাংলা: প্রথম পাস — সরাসরি string literal references
     for fpath, content in all_contents.items():
@@ -532,6 +542,32 @@ def extract_secrets_registry_vars(
                         "note": entry.get("note", ""),
                     }
     return results
+
+
+def extract_config_classification_vars(path: Path = CONFIG_CLASSIFICATION_FILE) -> set[str]:
+    """বাংলা: core/config_classification.py থেকে canonical নাম + alias (import ছাড়া, AST দিয়ে)।
+
+    `ConfigSpec("NAME", ...)` এর প্রথম positional string আর `aliases=(...)`-এর string-গুলো নেয়।
+    Import করা হয় না, যাতে runtime dependency ছাড়াই টুল চলে।
+    """
+    import ast
+
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError):
+        return set()
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and getattr(node.func, "id", None) == "ConfigSpec"):
+            continue
+        if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+            names.add(node.args[0].value)
+        for kw in node.keywords:
+            if kw.arg == "aliases" and isinstance(kw.value, (ast.Tuple, ast.List)):
+                for elt in kw.value.elts:
+                    if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
+                        names.add(elt.value)
+    return names
 
 
 def extract_infra_yaml_vars(infra_dir: Path) -> set[str]:
@@ -913,6 +949,7 @@ Exit codes:
     for fpath in OPTIONAL_DECLARATION_FILES:
         extra_vars |= extract_from_dotenv_file(fpath)
     extra_vars |= extract_infra_yaml_vars(INFRA_DIR)
+    extra_vars |= extract_config_classification_vars()
 
     # বাংলা: ─── ধাপ ৩: Reconciliation ───
     result = reconcile(code_vars, render_vars, secrets_vars, extra_vars)
