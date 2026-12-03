@@ -1,3 +1,4 @@
+import { wakeIssueLifecycle } from "../lib/issue_lifecycle.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import * as fs from "node:fs";
@@ -17,6 +18,7 @@ import { applyLabelFallback, type VerdictSource } from "../lib/bridge_verdicts.j
 import { issueTitleFor, prTitleFor, prFailureFromHttp, PrFailure } from "../lib/bridge_titles.js"; // #2195
 import {
   parseClaimMarkers,
+  claimStateLabels,
 } from "../lib/claim_markers.js";
 import { RequestContextStore } from "../policy/auth.context.js";
 
@@ -1619,6 +1621,7 @@ export async function registerBridgeTools(server: McpServer): Promise<void> {
           if (prRes.ok && prRes.data) {
             prNumber = prRes.data.number;
             prUrl = prRes.data.html_url;
+            wakeIssueLifecycle();
             // বাংলা মন্তব্য: verified submitter হলে লেবেল — ব্যর্থ হলেও ক্ষতি নেই,
             // কারণ লেবেল না থাকা মানে শুধু মানুষের রিভিউ (fail-closed দিক)।
             if (prNumber && isVerifiedBridgeSubmitter()) {
@@ -1751,7 +1754,10 @@ export async function registerBridgeTools(server: McpServer): Promise<void> {
           return { isError: true, content: [{ type: "text", text: `ISSUE_CLOSED: Issue #${issueNumber} is already closed.` }] };
         }
 
-        const labels = (issueRes.data?.labels || []).map((l) => (l.name || "").toLowerCase());
+        if (!Array.isArray(issueRes.data?.labels)) {
+          return { isError: true, content: [{ type: "text", text: "CLAIM_ERROR: issue label evidence unavailable." }] };
+        }
+        const labels = issueRes.data.labels.map((l) => l.name || "");
         const hadClaimedLabel = labels.includes("status:claimed") || labels.includes("status:in-progress");
 
         // Step 2: Fetch comments to parse active marker
@@ -1759,6 +1765,10 @@ export async function registerBridgeTools(server: McpServer): Promise<void> {
           `https://api.github.com/repos/${repo}/issues/${issueNumber}/comments?per_page=100`,
           { headers, timeoutMs: 15_000 }
         );
+
+        if (!commentsRes.ok || !Array.isArray(commentsRes.data)) {
+          return { isError: true, content: [{ type: "text", text: "CLAIM_ERROR: comment evidence unavailable; no claim granted." }] };
+        }
 
         // Step 2b: parse the claim epoch via the SHARED parser (SSOT).
         // The inline duplicate here ignored release markers — the divergence
@@ -1792,6 +1802,13 @@ export async function registerBridgeTools(server: McpServer): Promise<void> {
         }
 
         if (decision === "NOOP_SELF") {
+          if (!labels.includes("status:claimed") || labels.includes("status:unclaimed") || labels.includes("status:in-progress")) {
+            const repaired = await httpRequest(
+              `https://api.github.com/repos/${repo}/issues/${issueNumber}`,
+              { method: "PATCH", headers, body: { labels: claimStateLabels(labels, true) }, timeoutMs: 15_000 }
+            );
+            if (!repaired.ok) return { isError: true, content: [{ type: "text", text: "LABEL_WRITE_FAILED: self-claim label reconciliation failed." }] };
+          }
           return {
             content: [{
               type: "text",
@@ -1807,13 +1824,13 @@ export async function registerBridgeTools(server: McpServer): Promise<void> {
           };
         }
 
-        // Step 3: Add status:claimed label
+        // Step 3: a single state replacement removes the opposite label too (#1435).
         const addLabelRes = await httpRequest(
-          `https://api.github.com/repos/${repo}/issues/${issueNumber}/labels`,
+          `https://api.github.com/repos/${repo}/issues/${issueNumber}`,
           {
-            method: "POST",
+            method: "PATCH",
             headers,
-            body: { labels: ["status:claimed"] },
+            body: { labels: claimStateLabels(labels, true) },
             timeoutMs: 15_000,
           }
         );
@@ -1847,27 +1864,18 @@ export async function registerBridgeTools(server: McpServer): Promise<void> {
         );
 
         if (!postCommentRes.ok) {
-          // Atomic Rollback: remove status:claimed if we added it
-          if (!hadClaimedLabel) {
-            await httpRequest(
-              `https://api.github.com/repos/${repo}/issues/${issueNumber}/labels/status%3Aclaimed`,
-              { method: "DELETE", headers, timeoutMs: 10_000 }
-            );
-          }
+          // Do not claim success when either plane failed. Roll back only a new label lock.
+          const rollback = !hadClaimedLabel ? await httpRequest(
+            `https://api.github.com/repos/${repo}/issues/${issueNumber}`,
+            { method: "PATCH", headers, body: { labels: claimStateLabels(labels, false) }, timeoutMs: 10_000 }
+          ) : null;
           return {
             isError: true,
-            content: [{ type: "text", text: `COMMENT_WRITE_FAILED: Failed to post claim comment on #${issueNumber} (HTTP ${postCommentRes.status}). Rolled back label.` }],
+            content: [{ type: "text", text: `COMMENT_WRITE_FAILED: claim marker for #${issueNumber} failed (HTTP ${postCommentRes.status}); label rollback=${rollback?.ok ?? "not-attempted"}.` }],
           };
         }
 
-        // Step 5: Remove status:unclaimed if present (best-effort)
-        if (labels.includes("status:unclaimed")) {
-          await httpRequest(
-            `https://api.github.com/repos/${repo}/issues/${issueNumber}/labels/status%3Aunclaimed`,
-            { method: "DELETE", headers, timeoutMs: 10_000 }
-          );
-        }
-
+        wakeIssueLifecycle();
         return {
           content: [{
             type: "text",
@@ -2095,31 +2103,42 @@ export async function registerBridgeTools(server: McpServer): Promise<void> {
         if (!decision.ok) {
           return { isError: true, content: [{ type: "text", text: `${decision.error}: ${decision.detail}` }] };
         }
-        const removeRes = await httpRequest(
-          `https://api.github.com/repos/${repo}/issues/${issueNumber}/labels/status%3Aclaimed`,
-          { method: "DELETE", headers, timeoutMs: 15_000 }
+        const issueRes = await httpRequest<{ labels?: Array<{ name?: string }> }>(
+          `https://api.github.com/repos/${repo}/issues/${issueNumber}`,
+          { headers, timeoutMs: 15_000 }
         );
-        const addUnclaimedRes = await httpRequest(
-          `https://api.github.com/repos/${repo}/issues/${issueNumber}/labels`,
-          { method: "POST", headers, body: { labels: ["status:unclaimed"] }, timeoutMs: 15_000 }
+        if (!issueRes.ok || !Array.isArray(issueRes.data?.labels)) {
+          return { isError: true, content: [{ type: "text", text: "RELEASE_ERROR: current issue labels unavailable." }] };
+        }
+        const releasedLabels = claimStateLabels(issueRes.data.labels.map((label) => label.name || ""), false);
+        const releaseRes = await httpRequest(
+          `https://api.github.com/repos/${repo}/issues/${issueNumber}`,
+          { method: "PATCH", headers, body: { labels: releasedLabels, assignees: [] }, timeoutMs: 15_000 }
         );
+        if (!releaseRes.ok) {
+          return { isError: true, content: [{ type: "text", text: `RELEASE_WRITE_FAILED: no release marker posted (HTTP ${releaseRes.status}).` }] };
+        }
         const nowIso = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
         const releaseMarker = [
           `<!-- atomic-claim-release:issue=${issueNumber},agent=${agent},ts=${nowIso} -->`,
           `**Claim released by Agent (\`${agent}\`)** via Tower \`bridge.work.release\` (#621)${decision.stale ? " — stale lease cleanup" : ""}.`,
           "",
-          "- Status label restored to `status:unclaimed` (best-effort).",
+          "- Status label restored to `status:unclaimed`; claimed/in-progress labels and assignee lock removed.",
         ].join("\n");
-        await httpRequest(
+        const markerRes = await httpRequest(
           `https://api.github.com/repos/${repo}/issues/${issueNumber}/comments`,
           { method: "POST", headers, body: { body: releaseMarker }, timeoutMs: 15_000 }
         );
+        if (!markerRes.ok) {
+          return { isError: true, content: [{ type: "text", text: `RELEASE_MARKER_FAILED: labels released but epoch marker failed (HTTP ${markerRes.status}); retry release to reconcile.` }] };
+        }
+        wakeIssueLifecycle();
         return {
           content: [{
             type: "text",
             text: JSON.stringify({
               success: true, decision: decision.stale ? "RELEASED_STALE" : "RELEASED", issueNumber, agentId: agent,
-              labelRemoved: removeRes.ok, unclaimedRestored: addUnclaimedRes.ok,
+              labelRemoved: releaseRes.ok, unclaimedRestored: releaseRes.ok,
             }, null, 2),
           }],
         };
