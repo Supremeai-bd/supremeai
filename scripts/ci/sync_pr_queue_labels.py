@@ -681,7 +681,14 @@ def main() -> int:
                         help="শুধু queue sync/consolidation; lower-rank merge/update side-effect নয়")
     parser.add_argument("--consolidate", action="store_true",
                         help="Rank 3+ PR → Rank-2 ব্রাঞ্চে auto-consolidate (scripts/ci/pr_queue_consolidation.py)")
+    # বাংলা (#1468): PR preflight আগে একই live queue দুবার লোড করত (sync/drain + --check-pr)।
+    # এই flag-এ এক call-এই verdict + label sync + follower drain/wake। exit code চুক্তি:
+    # 0 = eligible, 1 = WAITING (verified নয়), 2 = evidence/label লেখা ব্যর্থ (step fail-closed)।
+    parser.add_argument("--sync-after-check", action="store_true",
+                        help="--check-pr verdict-এর পর পূর্ণ sync/drain; evidence ব্যর্থ হলে exit 2")
     args = parser.parse_args()
+    if args.sync_after_check and args.check_pr is None:
+        parser.error("--sync-after-check requires --check-pr")
     dry = args.dry_run
     reconcile = not args.no_reconcile
     entries = load_live_queue() if args.live_queue else load_queue()
@@ -700,7 +707,7 @@ def main() -> int:
     # বাংলা: eligibility-তে অসম্পূর্ণ GitHub snapshot দিয়ে stale/fail-open সিদ্ধান্ত নয়।
     if (args.check_pr is not None or args.next_pr or args.wake_waiting) and any(v is None for v in live.values()):
         print("::error::PR queue যাচাই অসম্পূর্ণ — কোনো heavy test/merge অনুমোদিত নয়।", file=sys.stderr)
-        return 1
+        return 2 if args.sync_after_check else 1
     if reconcile:
         entries, report = reconcile_entries(entries, live)
     else:
@@ -783,6 +790,28 @@ def main() -> int:
         verdict = 0 if allowed else 1
     if args.no_labels:
         return verdict
+    if args.sync_after_check:
+        try:
+            _sync_labels_and_drain(args, entries, pr_labels, pr_bodies, meta_cache, live, dry)
+        except (subprocess.SubprocessError, OSError) as exc:
+            # বাংলা: label লেখা ব্যর্থ = অজানা অবস্থা; WAITING (1) বলে চাপা নয়।
+            print(f"::error::PR queue label sync ব্যর্থ ({type(exc).__name__}: {exc})", file=sys.stderr)
+            return 2
+        return verdict
+    _sync_labels_and_drain(args, entries, pr_labels, pr_bodies, meta_cache, live, dry)
+    return verdict
+
+
+def _sync_labels_and_drain(
+    args: argparse.Namespace,
+    entries: list[dict[str, Any]],
+    pr_labels: dict[tuple[str, int], list[str]],
+    pr_bodies: dict[tuple[str, int], str],
+    meta_cache: dict[tuple[str, int], tuple[set[str] | None, str, bool]],
+    live: dict[str, set[int] | None],
+    dry: bool,
+) -> None:
+    """বাংলা: rank label sync, তারপর (check-only call ছাড়া) consolidation/follower drain/wake।"""
     full_pr_labels = dict(pr_labels)
     pr_bodies_full = dict(pr_bodies)  # #1426: peer-hash শনাক্তকরণের জন্য অফিল্টারড বডি-ম্যাপ
     repos = sorted({entry["repo"] for entry in entries})
@@ -806,10 +835,10 @@ def main() -> int:
         for (repo, pr), full in plan["set"].items():
             _set_labels(repo, pr, full, dry)
             full_pr_labels[(repo, pr)] = list(full)
-    if args.check_pr is None:
+    if args.check_pr is None or args.sync_after_check:
         target_repo = args.labels_repo or args.repo.removeprefix("Supremeai-bd/")
         env_pr = os.environ.get("PR_NUMBER", "").strip()
-        curr_pr = int(env_pr) if env_pr.isdigit() else None
+        curr_pr = int(env_pr) if env_pr.isdigit() else args.check_pr
         if args.consolidate:
             from pr_queue_consolidation import consolidate
 
@@ -827,7 +856,6 @@ def main() -> int:
                 meta_cache=meta_cache,
             )
         wake_waiting_eligible_prs(entries, target_repo, dry=dry)
-    return verdict
 
 
 if __name__ == "__main__":

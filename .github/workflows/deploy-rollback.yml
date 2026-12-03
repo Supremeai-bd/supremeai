@@ -53,6 +53,10 @@ jobs:
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
       previous_sha: ${{ steps.previous.outputs.sha }}
+      # বাংলা (#1468): `steps.*` শুধু নিজের job-এ দৃশ্যমান — rollback job-এ resolved SHA
+      # পৌঁছাতে job output বাধ্যতামূলক। আগে cross-job `steps.resolve-sha` ফাঁকা থাকায়
+      # প্রতিটি rollback "Target  is not an ancestor" দিয়ে ১০০% ব্যর্থ হতো।
+      target_sha: ${{ steps.resolve-sha.outputs.resolved }}
     steps:
       - name: Validate dispatch ref and target SHA format
         env:
@@ -129,8 +133,10 @@ jobs:
     needs: resolve-targets
     runs-on: ubuntu-24.04
     timeout-minutes: 25
-    # Approval gate: deployments to production land only after the
-    # environment's required reviewers approve.
+    # বাংলা (#1468): `production` environment-এ এই মুহূর্তে কোনো required reviewer নেই
+    # (protection_rules: []) — তাই এটা নিজে approval gate নয়। reviewer যোগ হলে
+    # প্রতিটি rollback leg অনুমোদনের অপেক্ষা করবে; ততদিন auto-dispatch opt-in
+    # (vars.AUTO_ROLLBACK_ENABLED) — দেখুন unified-pipeline deploy-render-services।
     environment: production
     strategy:
       fail-fast: false
@@ -149,9 +155,14 @@ jobs:
 
       - name: Validate that the target SHA is an ancestor of dispatch main
         env:
-          TARGET_SHA: ${{ steps.resolve-sha.outputs.resolved }}
+          TARGET_SHA: ${{ needs.resolve-targets.outputs.target_sha }}
         run: |
           set -euo pipefail
+          # বাংলা (#1468): ফাঁকা SHA মানে wiring বাগ — অস্পষ্ট "not an ancestor" নয়, স্পষ্ট ত্রুটি।
+          if [ -z "$TARGET_SHA" ]; then
+            echo "::error::Resolved target SHA did not reach the rollback job (resolve-targets output empty)."
+            exit 1
+          fi
           if ! git merge-base --is-ancestor "$TARGET_SHA" HEAD; then
             echo "::error::Target ${TARGET_SHA} is not an ancestor of dispatch main."
             exit 1
@@ -163,7 +174,7 @@ jobs:
         env:
           RENDER_SERVICE_ID: ${{ matrix.service_id }}
           RENDER_HEALTH_PATH: ${{ matrix.health_path }}
-          EXPECTED_SHA: ${{ steps.resolve-sha.outputs.resolved }}
+          EXPECTED_SHA: ${{ needs.resolve-targets.outputs.target_sha }}
           REQUIRE_EXPECTED_SHA: "1"
           RENDER_WAIT_TIMEOUT_SECONDS: "600"
           RENDER_API_KEY: ${{ secrets[matrix.api_key_env] || secrets[matrix.api_key_alias_env] }}
@@ -174,7 +185,7 @@ jobs:
         env:
           RENDER_DEPLOY_ID: ${{ steps.deploy.outputs.deploy_id }}
           RENDER_SERVICE_ID: ${{ matrix.service_id }}
-          EXPECTED_SHA: ${{ steps.resolve-sha.outputs.resolved }}
+          EXPECTED_SHA: ${{ needs.resolve-targets.outputs.target_sha }}
           RELEASE_URL: ${{ steps.deploy.outputs.release_url }}
           RENDER_API_KEY: ${{ secrets[matrix.api_key_env] || secrets[matrix.api_key_alias_env] }}
         run: python scripts/ci/render_deploy_attestation.py
@@ -192,7 +203,7 @@ jobs:
         env:
           SERVICE: ${{ matrix.service }}
           PREVIOUS_SHA: ${{ needs.resolve-targets.outputs.previous_sha }}
-          TARGET_SHA: ${{ steps.resolve-sha.outputs.resolved }}
+          TARGET_SHA: ${{ needs.resolve-targets.outputs.target_sha }}
           REASON: ${{ inputs.reason }}
           OPERATOR: ${{ github.actor }}
           OUTCOME: ${{ job.status }}

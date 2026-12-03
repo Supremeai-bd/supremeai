@@ -78,3 +78,56 @@ def test_guard_itself_is_wired_into_ci() -> None:
     assert raw.count("tests/ci/test_deploy_selfheal_wiring.py") >= 2, (
         "নতুন টেস্ট-ফাইল অবশ্যই unified-pipeline.yml-এর pytest-লিস্টে (উভয় টিয়ার) যুক্ত থাকবে"
     )
+
+
+def test_no_workflow_reads_another_jobs_steps() -> None:
+    """বাংলা (#1468): `steps.<id>` শুধু নিজের job-এ দৃশ্যমান; অন্য job-এর step পড়লে মান
+    নীরবে ফাঁকা হয়। deploy-rollback-এর `steps.resolve-sha` এভাবেই প্রতিটি rollback
+    ("Target  is not an ancestor") ১০০% ব্যর্থ করত — সব workflow-এ এই শ্রেণি নিষিদ্ধ।"""
+    import json
+    import re
+
+    offenders = []
+    for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        for name, job in (_load(path).get("jobs") or {}).items():
+            steps = job.get("steps") or []
+            ids = {step.get("id") for step in steps if isinstance(step, dict) and step.get("id")}
+            blob = json.dumps(steps) + json.dumps(job.get("outputs") or {})
+            for ref in sorted(set(re.findall(r"steps\.([A-Za-z0-9_-]+)\.", blob)) - ids):
+                offenders.append(f"{path.name}:{name}:steps.{ref}")
+    assert not offenders, f"cross-job steps.* references are always empty: {offenders}"
+
+
+def test_rollback_job_receives_resolved_sha_via_job_output() -> None:
+    """বাংলা (#1468): resolved SHA job output হয়ে rollback leg-এ পৌঁছায়; ফাঁকা হলে স্পষ্ট ত্রুটি।"""
+    wf = _load(ROLLBACK)
+    resolve, rollback = wf["jobs"]["resolve-targets"], wf["jobs"]["rollback"]
+    assert resolve["outputs"]["target_sha"] == "${{ steps.resolve-sha.outputs.resolved }}"
+    wanted = "${{ needs.resolve-targets.outputs.target_sha }}"
+    by_name = {step.get("name", ""): step for step in rollback["steps"]}
+    ancestor = by_name["Validate that the target SHA is an ancestor of dispatch main"]
+    assert ancestor["env"]["TARGET_SHA"] == wanted
+    assert '[ -z "$TARGET_SHA" ]' in ancestor["run"]
+    steps = {step["id"]: step for step in rollback["steps"] if "id" in step}
+    assert steps["deploy"]["env"]["EXPECTED_SHA"] == wanted
+    assert steps["attest"]["env"]["EXPECTED_SHA"] == wanted
+
+
+def test_auto_rollback_is_opt_in_pinned_and_uses_rollback_choices() -> None:
+    """বাংলা (#1468): production-এ required reviewer নেই — auto rollback শুধু
+    vars.AUTO_ROLLBACK_ENABLED=='true' হলে; target ব্যর্থ commit-এর ঠিক parent
+    (shallow checkout-এর literal "HEAD~1" নয়); deploy-registry নাম rollback choice-এ ম্যাপ।"""
+    steps = _load(PIPELINE)["jobs"]["deploy-render-services"]["steps"]
+    step = next(s for s in steps if s.get("name") == "Auto-dispatch emergency rollback on deploy/canary failure")
+    run = step["run"]
+    assert step["env"]["AUTO_ROLLBACK_ENABLED"] == "${{ vars.AUTO_ROLLBACK_ENABLED }}"
+    assert '"${AUTO_ROLLBACK_ENABLED:-}" != "true"' in run
+    assert 'target="${CURRENT_SHA}^"' in run
+    assert "HEAD~1" not in run and "2>/dev/null ||" not in run, "dispatch errors must not be masked"
+    assert "scraper) rollback_service=browser" in run
+    assert "mcp) rollback_service=mcp-tower" in run
+    rollback_wf = _load(ROLLBACK)
+    triggers = rollback_wf.get("on", rollback_wf.get(True))  # YAML 1.1: `on` → True
+    options = set(triggers["workflow_dispatch"]["inputs"]["service"]["options"])
+    assert {"api", "core", "brain", "browser", "mcp-tower"} <= options
+    assert '-f service="$rollback_service"' in run

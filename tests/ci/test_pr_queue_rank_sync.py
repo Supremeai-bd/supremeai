@@ -11,6 +11,8 @@ import importlib.util
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 QUEUE = ROOT / "config" / "pr_pipeline_queue.yaml"
 SCRIPT = ROOT / "scripts" / "ci" / "sync_pr_queue_labels.py"
@@ -650,3 +652,49 @@ def test_fixed_pr_reenters_ranked_queue_with_dense_ranks() -> None:
              for key, labels in {**pr_labels, **plan["set"]}.items()}
     assert ranks[("supremeai", 10)], "fix হওয়া PR আবার rank পায়"
     assert sorted(r for v in ranks.values() for r in v) == ["queue:rank-1", "queue:rank-2", "queue:rank-3"]
+
+
+# বাংলা (#1468): PR preflight-এর একক call — verdict, label sync ও follower drain একসাথে।
+def test_sync_after_check_runs_drain_once_and_keeps_verdict(monkeypatch):
+    entries = [{"repo": "supremeai", "pr": 9}, {"repo": "supremeai", "pr": 7}]
+    live = {"supremeai": {7, 9}, "supremeai-public": set()}
+    m = _mock_cli(monkeypatch, entries, live, "--check-pr", "7", "--labels-repo", "supremeai",
+                  "--sync-after-check")
+    monkeypatch.setattr(m, "_ensure_label", lambda *a: None)
+    monkeypatch.setattr(m, "_set_labels", lambda *a: None)
+    monkeypatch.setattr(m, "_disjoint_parallel_allowed", lambda *a, **k: (False, "overlap"))
+    monkeypatch.delenv("PR_NUMBER", raising=False)
+    drained, woken = [], []
+    monkeypatch.setattr(m, "drain_follower_prs", lambda e, repo, **k: drained.append((repo, k["current_pr"])))
+    monkeypatch.setattr(m, "wake_waiting_eligible_prs", lambda e, repo, dry=False: woken.append(repo))
+    assert m.main() == 1  # Rank 2, overlap → WAITING
+    assert drained == [("supremeai", 7)] and woken == ["supremeai"]
+
+
+def test_sync_after_check_unknown_evidence_is_exit_2_not_waiting(monkeypatch):
+    m = _mock_cli(monkeypatch, [{"repo": "supremeai", "pr": 7}],
+                  {"supremeai": {7}, "supremeai-public": None},
+                  "--check-pr", "7", "--no-labels", "--sync-after-check")
+    assert m.main() == 2
+
+
+def test_sync_after_check_label_write_failure_is_exit_2(monkeypatch):
+    import subprocess
+
+    m = _mock_cli(monkeypatch, [{"repo": "supremeai", "pr": 7}],
+                  {"supremeai": {7}, "supremeai-public": set()},
+                  "--check-pr", "7", "--labels-repo", "supremeai", "--sync-after-check")
+    monkeypatch.setattr(m, "_ensure_label", lambda *a: None)
+
+    def boom(*a):
+        raise subprocess.CalledProcessError(1, "gh")
+
+    monkeypatch.setattr(m, "_set_labels", boom)
+    assert m.main() == 2
+
+
+def test_sync_after_check_requires_check_pr(monkeypatch):
+    m = _mock_cli(monkeypatch, [], {"supremeai": set(), "supremeai-public": set()}, "--sync-after-check")
+    with pytest.raises(SystemExit) as exc:
+        m.main()
+    assert exc.value.code == 2
