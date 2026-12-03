@@ -82,7 +82,7 @@ def main():
     p = argparse.ArgumentParser(description="Push HEAD to upstream as a GitHub App bot")
     p.add_argument("--slot", default=os.environ.get("AGENT_SLOT", "agent-3"))
     p.add_argument(
-        "--repo", default=None, help="owner/name (default: SaifulHaqueNiloy/supremeai)"
+        "--repo", default=None, help="owner/name (default: Supremeai-bd/supremeai)"
     )
     p.add_argument("--dry-run", action="store_true")
     a = p.parse_args()
@@ -90,7 +90,7 @@ def main():
     vault = load_vault(VAULT_ENV_PATH)
     creds = fetch_creds(a.slot, vault)
     token = mint_token(creds)
-    owner, name = a.repo.split("/", 1) if a.repo else ("SaifulHaqueNiloy", "supremeai")
+    owner, name = a.repo.split("/", 1) if a.repo else ("Supremeai-bd", "supremeai")
     branch = subprocess.check_output(
         ["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=SCRIPTS_DIR.parent, text=True
     ).strip()
