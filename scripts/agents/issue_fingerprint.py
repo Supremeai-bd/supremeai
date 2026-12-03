@@ -41,7 +41,7 @@ if sys.stdout.encoding != "utf-8":
         pass
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-DEFAULT_REPO = "SaifulHaqueNiloy/supremeai"
+DEFAULT_REPO = "Supremeai-bd/supremeai"
 
 # মার্কার-চুক্তি — বডির প্রথম লাইন (register-এর pfr-fix চুক্তির আদলে, #2983)।
 FINGERPRINT_MARKER_RE = re.compile(r"<!--\s*task-fp:([0-9a-f]{12})\s*-->")

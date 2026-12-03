@@ -105,7 +105,7 @@ MASTER_FEDERATION_GROUPS: tuple[str, ...] = tuple(sorted(set(
 )))
 
 GROUP_LABEL_PREFIX = "group:"
-DEFAULT_REPO = "SaifulHaqueNiloy/supremeai"
+DEFAULT_REPO = "Supremeai-bd/supremeai"
 
 # Legacy/operational group লেবেল — canonical ৮-টার বাইরে কিন্তু প্রথাগতভাবে চালু
 # (pipeline-failures register, autonomy-audit পরিবার, step-N গ্রুপ...)।
