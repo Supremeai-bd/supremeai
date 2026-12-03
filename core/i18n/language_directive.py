@@ -14,9 +14,14 @@ preferred_language) আগে কেবল সংরক্ষিত হতো �
 
 from __future__ import annotations
 
+import asyncio
+import inspect
 import os
+import re
 
 from core.monitoring.logging_config import logger
+
+_LANGUAGE_CODE = re.compile(r"^[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,3}$")
 
 _KILL_SWITCH = "SUPREMEAI_LANGUAGE_LOOP"
 
@@ -40,8 +45,8 @@ def language_loop_enabled() -> bool:
 async def resolve_preferred_language(user_id: str | None) -> str | None:
     """user_preferences থেকে preferred_language — best-effort, অনুপস্থিতে ``None``।
 
-    বাংলা: ERR-H01-এর হোস্টিং-চুক্তি অনুসরণ — মান ``custom_shortcuts._extended``-এ
-    থাকে; পুরনো সারিতে top-level থাকলে সেটিও সম্মানিত।
+    বাংলা: canonical ``preferences.studio_settings.language`` আগে, তারপর voice/legacy JSON।
+    অনুপস্থিত physical preferred_language column select করা যাবে না।
     """
     if not user_id:
         return None
@@ -50,28 +55,35 @@ async def resolve_preferred_language(user_id: str | None) -> str | None:
 
         if not db.client:
             return None
-        res = (
-            await db.client.table("user_preferences")
-            .select("custom_shortcuts, preferred_language")
+        # বাংলা মন্তব্য: Supabase sync client blocking IO worker-এ; async test/client-ও সমর্থিত।
+        res = await asyncio.to_thread(
+            lambda: db.client.table("user_preferences")
+            .select("custom_shortcuts, preferences")
             .eq("user_id", str(user_id))
             .limit(1)
             .execute()
         )
+        if inspect.isawaitable(res):
+            res = await res
         rows = res.data or []
         if not rows:
             return None
         row = rows[0]
         shortcuts = row.get("custom_shortcuts")
         extended = shortcuts.get("_extended") if isinstance(shortcuts, dict) else None
-        lang = None
-        if isinstance(extended, dict):
+        # বাংলা মন্তব্য: Studio-এর canonical preference আগে; legacy _extended কেবল migration fallback।
+        preferences = row.get("preferences")
+        preferences = preferences if isinstance(preferences, dict) else {}
+        studio = preferences.get("studio_settings")
+        voice = preferences.get("voice_tts_config")
+        lang = studio.get("language") if isinstance(studio, dict) else None
+        if not lang and isinstance(voice, dict):
+            lang = voice.get("language")
+        if not lang and isinstance(extended, dict):
             lang = extended.get("preferred_language")
-        if not lang:
-            lang = row.get("preferred_language")
-        if not lang:
-            return None
-        normalized = str(lang).strip().lower()
-        return normalized or None
+        normalized = lang.strip().lower() if isinstance(lang, str) else ""
+        return normalized if _LANGUAGE_CODE.fullmatch(normalized) else None
+
     except Exception as exc:
         logger.warning(
             f"[M19 P-C] preferred_language read failed for {user_id!r}: {exc!r} — "
@@ -93,6 +105,9 @@ def build_language_directive(lang: str | None) -> str | None:
             "Respond in natural, standard Bengali prose. Code, identifiers and "
             "established technical terms may remain in English."
         )
+    # বাংলা মন্তব্য: generic code prompt-এ যাওয়ার আগে syntax validation আবশ্যক।
+    if not _LANGUAGE_CODE.fullmatch(normalized):
+        return None
     return (
         f"Language directive: respond in the user's preferred language ({normalized}) "
         "unless the user explicitly writes in another language."
