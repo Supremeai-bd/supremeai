@@ -1980,6 +1980,13 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
     ),
     ConfigSpec(
+        "MCP_ADMIN_TOTP_SECRET",
+        frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
+        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
+        frozenset({"backend"}),
+        description="Admin/supremeadmin TOTP step-up verification secret for MCP Tower (#1135).",
+    ),
+    ConfigSpec(
         "SUPREMEAI_CREDENTIAL_ENC_KEY",
         frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
         frozenset({ConfigSource.VAULT, ConfigSource.ENV}),

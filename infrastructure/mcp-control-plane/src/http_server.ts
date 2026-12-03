@@ -30,6 +30,7 @@ import {
 } from "./lib/mcp_rate_limit.js";
 import { registerAllTools } from "./tools/index.js";
 import { RequestContextStore, type UserRole } from "./policy/auth.context.js";
+import { verifyStepUpCode } from "./policy/step_up.js";
 import { getServiceDescriptors } from "./service-circles.js";
 import { nowTimestamp, timestampDetails, withTimestamp } from "./lib/timestamps.js";
 import { deriveWatchdog, recordWatchdogAlarm } from "./health/watchdog.js";
@@ -322,6 +323,15 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
     let client = caller.client;
     let tenantId = caller.tenantId;
     const isGlobalAdmin = caller.isGlobalAdmin;
+
+    // বাংলা মন্তব্য (#1135 ফেজ ২): TOTP step-up — হেডারে বৈধ ৬-ডিজিট কোড এলে
+    // এখনই grant জারি (verify + replay-guard); একই রিকোয়েস্টের পরবর্তী
+    // privileged tool-কল এই grant-ই কভার করে। অবৈধ কোড = নীরব-অগ্রাহ্য নয়,
+    // grant নেই — capabilityDenial পরে fail-closed deny করবে।
+    if (client?.id) {
+      const stepUpCode = String(req.headers["x-mcp-step-up"] ?? "").trim();
+      if (stepUpCode) void verifyStepUpCode(client.id, stepUpCode);
+    }
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "no-referrer");
 
