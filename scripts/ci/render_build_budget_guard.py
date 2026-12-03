@@ -22,6 +22,8 @@ from pathlib import Path
 # scripts/lib/ path vanished in the ops/ relocation and crashed this guard at
 # import in every context (the #2811 hardening ride-along).
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ops" / "lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from render_service_keys import resolve_api_key_env  # noqa: E402 — sibling module (#1506 A3)
 from render_client import RenderClient
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -170,7 +172,13 @@ def run_guard(threshold: float = BUILD_MINUTE_THRESHOLD) -> dict[str, dict]:
     for svc_cfg in SERVICES:
         role = svc_cfg["role"]
         name = svc_cfg["name"]
-        key = os.environ.get(svc_cfg["key_env"])
+        # বাংলা (#1506 A3): mcp-র SSOT = registry (RENDER_API_PAYKARI + alias);
+        # hardcoded RENDER_API_KEY_4 ভুল account ছিল। না পেলে সৎ-স্কিপ।
+        if svc_cfg["role"] == "MCP":
+            key_env = resolve_api_key_env("supremeai-mcp-tower") or svc_cfg["key_env"]
+        else:
+            key_env = svc_cfg["key_env"]
+        key = os.environ.get(key_env)
         if not key and svc_cfg.get("fallback_key"):
             key = os.environ.get(svc_cfg["fallback_key"])
 
@@ -178,7 +186,7 @@ def run_guard(threshold: float = BUILD_MINUTE_THRESHOLD) -> dict[str, dict]:
 
         print(f"\n[{role}] {name} (ID: {svc_id})")
         if not key:
-            print(f"  ⚠️ Skipping: Missing API Key ({svc_cfg['key_env']})")
+            print(f"  ⚠️ Skipping: Missing API Key ({key_env})")
             continue
 
         svc_info = get_service_info(key, svc_id)
