@@ -139,7 +139,7 @@ class Deployer:
             rc = self.runner(cmd, workdir, env, None)
             if rc != 0:
                 raise RuntimeError(f"wrangler deploy failed (exit {rc})")
-            synced, failed = 0, []
+            synced, failed_count = 0, 0
             for secret, source in spec.get("secrets", {}).items():
                 value = self.env.get(source)
                 if not value:
@@ -147,11 +147,11 @@ class Deployer:
                 if self.runner(["npx", "wrangler", "secret", "put", secret, *config_args], workdir, env, value) == 0:
                     synced += 1
                 else:
-                    failed.append(secret)
+                    failed_count += 1
             print(f"[{name}@{label}] deployed; secrets synced: {synced}"
-                  + (f"; failed: {', '.join(failed)}" if failed else ""))
-            if failed:
-                annotate("warning", f"{name}@{label}: secret sync failed for {', '.join(failed)}")
+                  + (f"; failed: {failed_count}" if failed_count else ""))
+            if failed_count:
+                annotate("warning", f"{name}@{label}: {failed_count} secret sync(s) failed")
         finally:
             if tmp_config is not None and tmp_config.exists():
                 tmp_config.unlink()
