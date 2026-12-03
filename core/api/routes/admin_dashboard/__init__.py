@@ -68,20 +68,21 @@ USERS_FILE = "data/users.json"
 
 @with_error_bus("load_users")
 def load_users() -> list[dict[str, Any]]:
+    # বাংলা (#1415): demo-identity fabrication বন্ধ — admin-honesty চুক্তি।
+    # আগে: ফাইল অনুপস্থিত হলে admin/God/all + operator1 + viewer1 নামে synthetic
+    # রেকর্ড তৈরি করে ডিস্কে লিখে ফেরত দিত — অর্থাৎ unconfigured deployment-এও
+    # admin dashboard-এ কাল্পনিক God-অভিনেতা দেখাত (fabricated state)। এখন:
+    # ফাইল অনুপস্থিত = কোনো ব্যবহারকারী কনফিগার করা হয়নি → সৎ খালি তালিকা।
+    # প্রথম প্রকৃত user তৈরি করবে POST /admin-api/users (save_users) — কোনো
+    # default credential নয়; admin-auth এই store থেকে নয় (require_admin_token),
+    # তাই খালি তালিকা কোনো লগইন-পথ ভাঙে না, শুধু মিথ্যা identity-প্রদর্শন বন্ধ হয়।
     if not os.path.exists(USERS_FILE):
-        os.makedirs(os.path.dirname(USERS_FILE), exist_ok=True)
-        default_users = [
-            {"username": "admin", "role": "God", "permissions": ["all"]},
-            {
-                "username": "operator1",
-                "role": "Operator",
-                "permissions": ["read", "write"],
-            },
-            {"username": "viewer1", "role": "Viewer", "permissions": ["read"]},
-        ]
-        with open(USERS_FILE, "w") as f:
-            json.dump(default_users, f, indent=4)
-        return default_users
+        logger.warning(
+            "USERS_FILE (%s) missing — no admin users configured; returning empty list "
+            "(demo-identity fallback removed per #1415)",
+            USERS_FILE,
+        )
+        return []
     try:
         with open(USERS_FILE) as f:
             return json.load(f)
