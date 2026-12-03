@@ -297,3 +297,44 @@ def test_noise_only_lane_never_touches_other_runs(monkeypatch):
         archiver=no_archive, deleter=lambda repo, rid, tok: deleted.append(rid) or True)
     assert deleted == [1]
     assert summary["noise_only"] is True and summary["eligible"] == 0 and summary["errors"] == 0
+
+
+def test_noise_fetch_does_not_rely_on_github_status_filter(monkeypatch):
+    """বাংলা (২০২৬-১২-০৩): `status=success` filter-এর index কিছু রান লুকায় — query-তে status নেই,
+    success/completed বাছাই select_noise() করে (in-progress/failure relay রান কখনো মোছা নয়)।"""
+    import io
+    import json as _json
+
+    urls: list[str] = []
+    batch = [
+        _run(1, "success", age_h=5, path="cross-repo-issue-sync.yml"),
+        _run(2, "failure", age_h=5, path="cross-repo-issue-sync.yml"),
+        {**_run(3, "success", age_h=5, path="cross-repo-issue-sync.yml"), "status": "in_progress"},
+    ]
+
+    class _Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def fake_urlopen(req, timeout=30):
+        urls.append(req.full_url)
+        return _Resp(_json.dumps({"workflow_runs": batch}).encode())
+
+    monkeypatch.setattr(purge.urllib.request, "urlopen", fake_urlopen)
+    picked = purge.fetch_noise_runs("o/r", "t", NOW, 1, 500)
+    assert [r["id"] for r in picked] == [1]
+    assert urls and all("status=" not in u and "created=<" in u for u in urls)
+
+
+def test_cleanup_notice_reports_every_phase_count():
+    """বাংলা: annotation-এ found/archived/deleted/noise সব গণনা; error থাকলে warning।"""
+    summary = {"mode": "immediate", "scanned": 40, "eligible": 7, "archived_or_expired": 6,
+               "deleted": 6, "errors": 0, "noise_eligible": 3, "noise_deleted": 3, "dry_run": False}
+    line = purge.format_notice(summary)
+    assert line.startswith("::notice title=Pipeline log cleanup::")
+    for part in ("scanned=40", "eligible=7", "archived=6", "deleted=6", "noise=3/3", "errors=0"):
+        assert part in line
+    assert purge.format_notice({**summary, "errors": 1}).startswith("::warning ")

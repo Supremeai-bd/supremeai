@@ -166,7 +166,7 @@ on:
         default: false
         type: boolean
       run_browser_e2e:
-        description: 'Run real-browser E2E arm (Tier-3, tests/browser -m e2e)'
+        description: 'Run real-browser E2E arm (Tier-3, browser/tests -m e2e)'
         required: false
         default: false
         type: boolean
@@ -1443,7 +1443,7 @@ jobs:
     concurrency:
       group: nightly-ops-browser-e2e
       cancel-in-progress: false
-    name: 🥁 Real-Browser E2E (Tier-3, tests/browser)
+    name: 🥁 Real-Browser E2E (Tier-3, browser/tests)
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
@@ -1454,9 +1454,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # বাংলা (nightly root-fix): suite core/tests/browser থেকে browser/tests-এ
+      # সরেছিল কিন্তু job পুরনো পথ দেখত — প্রতি রাতে "suite missing" লাল।
+      # fail-closed চেক অক্ষত, শুধু পথ সংশোধন।
       - name: Require real-browser test suite
         run: |
-          if [ ! -d core/tests/browser ]; then
+          if [ ! -d browser/tests ]; then
             echo '::error::Real-browser E2E suite is missing; no E2E test was run.'
             exit 1
           fi
@@ -1476,11 +1479,14 @@ jobs:
 
       # বাংলা মন্তব্য (Tier-3): e2e-চিহ্নিত আসল-ব্রাউজার টেস্ট — সেশন-সমান্তরালতা,
       # RSS/orphan-প্রসেস গার্ড, vision-grounding ক্যাসকেড। PR-CI deselect করে।
+      # বাংলা: browser/ মডিউলগুলো core.* import করে — তাই repo root + core PYTHONPATH-এ।
       - name: Run real-browser e2e suite
-        working-directory: ./core
+        working-directory: ./browser
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/core
         run: |
           set -euo pipefail
-          python -m pytest tests/browser -m e2e --no-cov -q --timeout=120 -p no:cacheprovider 2>&1 | tee /tmp/browser_e2e_output.txt
+          python -m pytest tests -m e2e -q --timeout=120 -p no:cacheprovider 2>&1 | tee /tmp/browser_e2e_output.txt
           echo "### 🥁 Real-Browser E2E (Tier-3)" >> "$GITHUB_STEP_SUMMARY"
           tail -n 5 /tmp/browser_e2e_output.txt >> "$GITHUB_STEP_SUMMARY"
 

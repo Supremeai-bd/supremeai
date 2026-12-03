@@ -30,6 +30,26 @@ class TaskQueueOverflowError(RuntimeError):
     """
 
 
+def _default_memory_hold_threshold() -> int:
+    """বাংলা: সিস্টেম RAM ব্যবহার এই শতাংশ ছাড়ালে নতুন task hold (429) — env TASK_QUEUE_MEMORY_HOLD_PCT, default 95
+    (container-এ psutil host RAM দেখে — তাই রক্ষণশীল default)।"""
+    try:
+        return min(100, max(1, int(os.getenv("TASK_QUEUE_MEMORY_HOLD_PCT", "95"))))
+    except (TypeError, ValueError):
+        return 95
+
+
+def _system_memory_pressure(threshold_pct: int) -> bool:
+    """বাংলা: RAM-চাপ আছে কিনা — psutil না থাকলে/পড়া না গেলে False (চাপ অজানা ≠ সেবা বন্ধ)।"""
+    try:
+        import psutil
+
+        return float(psutil.virtual_memory().percent) >= float(threshold_pct)
+    except Exception as exc:  # psutil অনুপস্থিত বা sandbox-এ /proc অপঠ্য
+        logger.debug(f"[TaskQueue] memory probe unavailable: {exc}")
+        return False
+
+
 def _default_local_queue_maxsize() -> int:
     """Bounded local queue capacity — env-overridable, default 100."""
     try:
@@ -141,6 +161,7 @@ class TaskQueue:
         )
         self._worker_task: asyncio.Task | None = None
         self._shutdown_event = asyncio.Event()
+        self._memory_hold_threshold = _default_memory_hold_threshold()
 
         logger.info(
             f"[TaskQueue] Initialized with backend={default_backend.value}, "
@@ -201,6 +222,11 @@ class TaskQueue:
         বাংলা মন্তব্য: Task submit করুন। asyncio.Event তৈরি হবে।
         get_result() এই event-এর জন্য wait করবে।
         """
+        # বাংলা: RAM-চাপে নতুন task ঢোকানো মানে OOM-এর ঝুঁকি — caller 429 দেবে (bounded-queue চুক্তির মতো)।
+        if _system_memory_pressure(self._memory_hold_threshold):
+            raise TaskQueueOverflowError(
+                f"system memory pressure (>= {self._memory_hold_threshold}% RAM) — try again later"
+            )
         async with self._lock:
             await self._evict_oldest_if_needed()
 

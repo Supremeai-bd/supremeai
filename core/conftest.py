@@ -9,6 +9,14 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+# বাংলা (Mission pass^k nightly root-fix): test-auth bypass চুক্তি এখানে —
+# নিচের _alias_core_package("models"/"database") import-এ core.config-এর
+# settings singleton তৈরি হয়ে যায়, tests/conftest.py-র setdefault চলার আগেই।
+# ফলে ALLOW_TEST_AUTH_BYPASS না দেওয়া CI লেনে (ops-maintenance mission-passk)
+# missions API টেস্টগুলো 401 পেত (pass^3=0.6452)। setdefault — স্পষ্ট env মান অক্ষত;
+# production-এ is_bypass_allowed hardcoded False থাকে।
+os.environ.setdefault("ALLOW_TEST_AUTH_BYPASS", "true")
+
 _CORE_DIR = Path(__file__).resolve().parent
 _REPO_ROOT = _CORE_DIR.parent
 for _p in (str(_CORE_DIR), str(_REPO_ROOT)):

@@ -153,3 +153,30 @@ def test_create_source_cleanup_pr_no_token(tmp_path: Path, monkeypatch):
         source_dir=tmp_path,
     )
     assert ok is False
+
+
+def test_one_conflicting_patch_does_not_block_the_rest(tmp_path: Path, monkeypatch, capsys):
+    """বাংলা (#9 register): conflict জানানো হয় ও exit 1, কিন্তু সুস্থ patch তবুও apply হয়।"""
+    import scripts.ci.apply_cross_repo_patch as mod
+
+    target = tmp_path / "target"
+    target.mkdir()
+    for cmd in (["git", "init", "-q", "-b", "main"], ["git", "config", "user.name", "T"],
+                ["git", "config", "user.email", "t@example.com"]):
+        subprocess.run(cmd, cwd=target, check=True, capture_output=True)
+    (target / "a.txt").write_text("one\n", encoding="utf-8")
+    (target / "b.txt").write_text("two\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=target, check=True)
+    subprocess.run(["git", "commit", "-qm", "init"], cwd=target, check=True)
+    patches = tmp_path / "patches"
+    patches.mkdir()
+    (patches / "a-conflict.patch").write_text(
+        "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-zzz\n+yyy\n", encoding="utf-8")
+    (patches / "b-clean.patch").write_text(
+        "diff --git a/b.txt b/b.txt\n--- a/b.txt\n+++ b/b.txt\n@@ -1 +1 @@\n-two\n+TWO\n", encoding="utf-8")
+    monkeypatch.setattr(mod, "is_loop_prevented", lambda *a, **k: False)
+    monkeypatch.setattr("sys.argv", ["x", "--patch-dir", str(patches), "--target-dir", str(target), "--apply"])
+    assert mod.main() == 1
+    assert (target / "b.txt").read_text(encoding="utf-8") == "TWO\n"
+    out = capsys.readouterr().out
+    assert "Conflict for a-conflict.patch" in out and "1 conflicting patch(es): a-conflict.patch" in out

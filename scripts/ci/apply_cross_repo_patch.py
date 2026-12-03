@@ -430,6 +430,10 @@ def main() -> int:
 
     pending: list[Path] = []
     already: list[Path] = []
+    # বাংলা (#9 register, ২০২৬-১২-০৩): একটি drifted/conflicting patch আগে `return 1` করে পুরো batch
+    # থামাত — বাকি সুস্থ patch-এর apply ও already-landed cleanup-ও আটকে main টানা লাল থাকত। এখন conflict
+    # জানানো হয়, বাকিগুলো চলে, শেষে exit 1 (conflict কখনো নীরবে green নয়)।
+    conflicts: list[str] = []
     for p in patches:
         valid, msg = validate_patch(p)
         if valid is None:
@@ -445,12 +449,12 @@ def main() -> int:
             print(f"  [already-landed] {p.name}: reverse-check OK on clean main.")
             already.append(p)
         else:
-            print(f"Conflict error for {p.name}: {check_msg}")
-            return 1
+            print(f"::error::Conflict for {p.name}: {check_msg} — skipped; other patches continue.")
+            conflicts.append(p.name)
 
     if args.dry_run or not (args.apply or args.create_pr):
         print("[read-only] Validation completed; no files/PRs changed.")
-        return 0
+        return 1 if conflicts else 0
 
     for p in pending:
         success, msg = apply_patch(target_dir, p)
@@ -473,6 +477,9 @@ def main() -> int:
                 print("[cleanup-warn] Source cleanup incomplete; inputs retained for retry.")
         except Exception as exc:
             print(f"[cleanup-warn] Source cleanup failed: {exc}")
+    if conflicts:
+        print(f"[apply_cross_repo_patch] Completed with {len(conflicts)} conflicting patch(es): {', '.join(conflicts)}")
+        return 1
     print("[apply_cross_repo_patch] Execution completed successfully.")
     return 0
 

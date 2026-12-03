@@ -1386,7 +1386,9 @@ jobs:
     # for one approval per service leg. Cutting that needs a single-job loop
     # (tracked as a follow-up) or removing the required reviewers.
     environment: production
-    timeout-minutes: 5
+    # বাংলা: job budget ≥ deploy poll (RENDER_WAIT_TIMEOUT_SECONDS 900s) + attestation + canary (≤~5 মিনিট)
+    # — আগে ৫ মিনিট ছিল, তাই ধীর build-এ job মাঝপথে কাটা পড়ত, report/auto-rollback ধাপও চলত না।
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.deploy-and-verify.outputs.matrix) }}

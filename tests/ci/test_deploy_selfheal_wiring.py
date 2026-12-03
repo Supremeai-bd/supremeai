@@ -153,3 +153,19 @@ def test_rollback_dispatch_is_exclusive_lane() -> None:
                  "deploy-cloudflare", "deploy-vercel", "sync-deployment-config-check",
                  "cleanup-pipeline-logs", "public-mirror-sync"):
         assert "inputs.rollback_service == 'none'" in str(jobs[name].get("if", "")), name
+
+
+def test_deploy_job_budget_covers_poll_plus_verification() -> None:
+    """বাংলা: job-এর timeout-minutes অবশ্যই deploy poll + attestation/canary overhead ধারণ করবে —
+    ৫ মিনিটের job-এ ৯০০সে poll কার্যকর ছিল না (ধীর build-এ job কাটা পড়ে report/rollback ধাপ বাদ যেত)."""
+    for job_name in ("deploy-render-services", "rollback", "render-heavy-gate-render-ci"):
+        job = _load(PIPELINE)["jobs"][job_name]
+        waits = [
+            int(step["env"]["RENDER_WAIT_TIMEOUT_SECONDS"])
+            for step in job["steps"]
+            if isinstance(step, dict) and isinstance(step.get("env"), dict)
+            and "RENDER_WAIT_TIMEOUT_SECONDS" in step["env"]
+        ]
+        assert waits, job_name
+        overhead = 300 if job_name != "render-heavy-gate-render-ci" else 120
+        assert int(job["timeout-minutes"]) * 60 >= max(waits) + overhead, (job_name, job["timeout-minutes"], waits)
