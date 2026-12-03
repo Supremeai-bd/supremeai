@@ -100,3 +100,12 @@ def test_untracked_junk_is_never_mirrored_and_check_reports_drift(tmp_path, capt
     _commit_all(public)
     assert pms.main(["check", "--repo-dir", str(private), "--public-dir", str(public)]) == 1
     assert not (private / pms.MIRROR_DIR / "node_modules").exists()
+
+
+def test_unseeded_pull_skip_is_a_visible_warning_not_silent(tmp_path, captured, capsys):
+    """#1371: public-mirror/ সিড না থাকলে প্রতিটি pull নীরব no-op ছিল — এখন ::warning:: annotation।"""
+    public, private = _repos(tmp_path)
+    assert pms.main(["pull", "--repo-dir", str(private), "--public-dir", str(public)]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("::warning::mirror pull: skipped") and "not seeded" in out
+    assert captured == []  # সিড ছাড়া কোনো PR নয়
