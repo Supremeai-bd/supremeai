@@ -165,10 +165,6 @@ const PROVIDER_PROBE_URLS: Record<
     url: 'https://api.cohere.com/v1/models',
     headers: { Authorization: `Bearer ${key}` },
   }),
-  github: (key) => ({
-    url: 'https://models.github.ai/catalog/models',
-    headers: { Authorization: `Bearer ${key}` },
-  }),
 };
 
 /**
