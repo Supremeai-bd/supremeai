@@ -256,7 +256,11 @@ async def _default_attempt(endpoint: Endpoint, payload: bytes) -> AttemptResult:
     for pat in scan_prefixes:
         rgx = re.compile(rf"^{pat}(?:_.*)?$", re.IGNORECASE)
         for env_k, env_v in os.environ.items():
-            if rgx.match(env_k) and not any(env_k.upper().endswith(s) for s in ["_MODEL", "_BASE_URL", "_URL"]):
+            # বাংলা মন্তব্য (#1506 A2): `_DEPLOYMENT_MONITOR` ডেডিকেটেড মনিটর-কি —
+            # user-traffic pool-এ সোষিত হলে একই RPM/TPD প্রতিযোগিতা করে; বাদ।
+            if rgx.match(env_k) and not any(
+                env_k.upper().endswith(s) for s in ["_MODEL", "_BASE_URL", "_URL", "_DEPLOYMENT_MONITOR"]
+            ):
                 for part in env_v.strip().strip("'\"").split(","):
                     part = part.strip()
                     if is_valid_secret(part) and part not in keys:
