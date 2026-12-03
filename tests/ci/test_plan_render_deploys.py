@@ -8,7 +8,9 @@ import pytest
 from scripts.ci import plan_render_deploys as planner
 
 
-_RUNTIME_SERVICES = {"core", "scraper", "mcp", "worker"}
+# বাংলা মন্তব্য (#1502): শুধু native MCP repo-root runtime assets নেয়;
+# Docker core/scraper/worker images-এর context-এর বাইরে bootstrap কপি হয় না।
+_RUNTIME_SERVICES = {"mcp"}
 _BOOTSTRAP = "scripts/runtime/infisical_bootstrap.py"
 
 
@@ -96,3 +98,102 @@ def test_cutover_must_not_reuse_inactive_auxiliary_runner(monkeypatch, capsys):
     with pytest.raises(SystemExit, match="2"):
         planner.main()
     assert "registered to another role" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("service,context", [
+    ("core", "core"), ("scraper", "browser"),
+    ("worker", "core"), ("brain", "core/services/brain"),
+])
+def test_docker_services_watch_only_their_build_context(service, context):
+    # বাংলা মন্তব্য (#1502): sibling image বদলালেই অকারণে rebuild নয়।
+    spec = planner.render_services()[service]
+    assert spec["docker_context"] == context
+    assert spec["watch_paths"] == [context + "/**", "render.yaml"]
+
+
+@pytest.mark.parametrize("pattern", ["core/**", "../worker/**", "/browser/**", "browser-other/**", "**"])
+def test_context_guard_rejects_unrelated_or_escaping_watch_pattern(pattern):
+    with pytest.raises(ValueError, match="watch_paths"):
+        planner.validate_build_contexts({"scraper": {
+            "dockerfile": "browser/Dockerfile", "docker_context": "browser", "watch_paths": [pattern],
+        }})
+
+
+@pytest.mark.parametrize("context", ["../core", "/core", "core/**", ""])
+def test_context_guard_rejects_invalid_context(context):
+    with pytest.raises(ValueError, match="docker_context"):
+        planner.validate_build_contexts({"core": {
+            "dockerfile": "core/Dockerfile", "docker_context": context, "watch_paths": ["core/**"],
+        }})
+
+
+def test_context_guard_rejects_missing_docker_context():
+    with pytest.raises(ValueError, match="docker_context"):
+        planner.validate_build_contexts({"brain": {"dockerfile": "core/services/brain/Dockerfile"}})
+
+
+def test_native_mcp_and_suspended_runner_are_not_misclassified_as_docker():
+    # বাংলা: node build/start rootDir-এর বাইরেও runtime assets নেয়; সেটি কাটা নয়।
+    specs = planner.render_services()
+    planner.validate_build_contexts({n: specs[n] for n in ("mcp", "ci-runner")})
+    assert "scripts/runtime/**" in specs["mcp"]["watch_paths"]
+
+
+def test_registry_loading_enforces_context_guard(monkeypatch):
+    def reject(services):
+        raise ValueError("watch_paths invalid fixture")
+
+    monkeypatch.setattr(planner, "validate_build_contexts", reject)
+    with pytest.raises(ValueError, match="watch_paths"):
+        planner.render_services()
+
+
+@pytest.mark.parametrize("path,expected", [
+    ("core/main.py", {"core", "worker"}),
+    ("core/services/brain/main.py", {"core", "worker", "brain"}),
+    ("core/services/worker/requirements.txt", {"core", "worker"}),
+    ("browser/main.py", {"scraper"}),
+    ("gateway/service/app.py", {"api"}),
+    ("core/requirements.lock", {"core", "worker"}),
+    ("pyproject.toml", set()),
+    ("docs/README.md", set()),
+    ("render.yaml", {"core", "worker", "brain", "scraper", "api", "mcp"}),
+])
+def test_real_build_inputs_still_select_exact_images(monkeypatch, tmp_path, path, expected):
+    for service, spec in planner.render_services().items():
+        monkeypatch.setenv(spec["canonical_service_id_env"], f"srv-{service}")
+    out = tmp_path / "matrix"
+    monkeypatch.setattr(planner, "changed_files", lambda *_: [path])
+    monkeypatch.setattr(sys, "argv", ["planner", "--output", str(out)])
+    assert planner.main() == 0
+    outputs = dict(line.split("=", 1) for line in out.read_text().splitlines())
+    selected = {s["service"] for s in json.loads(outputs["matrix"])["include"]}
+    assert selected == expected
+
+
+@pytest.mark.parametrize("patterns", [None, [], "core/**"])
+def test_context_guard_requires_explicit_watch_list(patterns):
+    with pytest.raises(ValueError, match="watch_paths"):
+        planner.validate_build_contexts({"core": {
+            "dockerfile": "core/Dockerfile", "docker_context": "core", "watch_paths": patterns,
+        }})
+
+
+def test_native_runtime_exception_is_backed_by_blueprint():
+    import yaml
+
+    root = planner.REGISTRY.parents[1]
+    blueprint = yaml.safe_load((root / "render.yaml").read_text())
+    native = next(s for s in blueprint["services"] if s["name"] == "supremeai-mcp-tower-live")
+    spec = planner.render_services()["mcp"]
+    assert spec["runtime"] == native["env"] == "node"
+    assert spec["root_dir"] == native["rootDir"]
+    assert "../../scripts/runtime/infisical_bootstrap.py" in native["startCommand"]
+
+
+def test_worker_tracks_live_core_image_instead_of_orphan_worker_dockerfile():
+    # বাংলা: read-only live Render config-এ worker rootDir=core + Dockerfile।
+    spec = planner.render_services()["worker"]
+    assert spec["dockerfile"] == "core/Dockerfile"
+    assert spec["docker_context"] == "core"
+    assert spec["entrypoint"] == "uvicorn worker:app --host 0.0.0.0 --port 8080"
