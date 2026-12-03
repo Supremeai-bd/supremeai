@@ -41,7 +41,7 @@ from core.utils.api_key_resolver import resolve_numbered_key
 # হার্ডকোড এড়াতে env var দিয়ে override করার সুযোগও রাখা হলো
 # (repo/org variable PROD_REPO_SLUG সেট থাকলে সেটাই ব্যবহার হবে)।
 # ──────────────────────────────────────────────────────────────
-PROD_REPO_SLUG = os.environ.get("PROD_REPO_SLUG", "SaifulHaqueNiloy/supremeai")
+PROD_REPO_SLUG = os.environ.get("PROD_REPO_SLUG", "Supremeai-bd/supremeai")
 
 
 # ──────────────────────────────────────────────────────────────
@@ -216,7 +216,7 @@ def check_secondary_mirror_warning(token: str) -> None:
     """
     if not token:
         print("  ⚠️  [SECONDARY-MIRROR] WARNING: MIRROR_REPO_TOKEN secret is empty or missing in GitHub Secrets.")
-        print("      → Secondary repository (SaifulHaqueNiloy/supremeai) will NOT automatically sync on push.")
+        print("      → Secondary repository (Supremeai-bd/supremeai) will NOT automatically sync on push.")
     else:
         print("  ✅ [SECONDARY-MIRROR] PASS — MIRROR_REPO_TOKEN detected.")
 
