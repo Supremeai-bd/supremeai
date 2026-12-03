@@ -213,6 +213,18 @@ class IntelligentCache:
 
             logging.getLogger(__name__).exception(f"Silenced error: {e}")
 
+    def _get_local(self, key: str, default: Any | None = None) -> Any | None:
+        # বাংলা মন্তব্য (#1089): সব fallback একই TTL এবং hit/miss গণনার পথ নেয়।
+        entry = self._local_cache.get(key)
+        if isinstance(entry, dict) and "value" in entry:
+            deadline = entry.get("expires_at")
+            if deadline is None or time.time() < deadline:
+                self.stats.hits += 1
+                return entry.get("value", default)
+            del self._local_cache[key]
+        self.stats.misses += 1
+        return default
+
     async def get(self, key: str, default: Any | None = None) -> Any | None:
         """
         Get value from cache.
@@ -227,10 +239,7 @@ class IntelligentCache:
         await self.record_predictive_access(key)
 
         if not self.config.enabled or not self._check_circuit_breaker():
-            entry = self._local_cache.get(key)
-            if isinstance(entry, dict) and "value" in entry:
-                return entry.get("value", default)
-            return default
+            return self._get_local(key, default)
 
         try:
             if self._redis_client:
@@ -244,13 +253,7 @@ class IntelligentCache:
             logger.error(f"Redis GET error: {e}")
             self._open_circuit_breaker()
 
-        entry = self._local_cache.get(key)
-        if isinstance(entry, dict) and "value" in entry:
-            self.stats.hits += 1
-            return entry.get("value", default)
-
-        self.stats.misses += 1
-        return default
+        return self._get_local(key, default)
 
     async def set(
         self,
@@ -281,6 +284,8 @@ class IntelligentCache:
         data = {
             "value": value,
             "timestamp": time.time(),
+            # বাংলা মন্তব্য: Redis TTL শেষ হলেও local backup যেন stale result না দেয়।
+            "expires_at": time.time() + actual_ttl,
             "tier": tier.value,
             "metadata": metadata or {},
         }
