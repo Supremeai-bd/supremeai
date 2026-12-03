@@ -26,6 +26,12 @@ paths-ignore:
   - "tools/vscode-extension/test/**"
   - "apps/mobile/test/**"
   - "**/*.generated.*"
+  # বাংলা: public-mirror/ = supremeai-public-এর হুবহু মিরর (scripts/ops/public_mirror_sync.py)।
+  # সেই রিপো নিজের pipeline-এ একই CodeQL "Analyze (javascript-typescript)" চালায় — তাই এখানে
+  # দ্বিতীয়বার scan শুধু duplicate। তাছাড়া এখানে পাওয়া alert এখানে ঠিক করাও যায় না: পরের
+  # sync সেটা মুছে দেয়। ফিক্স হবে supremeai-public-এ। অন্য guard-গুলোও এই path বাদ দেয়
+  # (architecture_gap_guardian, check_config_control_plane, detect_new_duplicates)।
+  - "public-mirror/**"
 
 # বাংলা: query-suite ইচ্ছাকৃতভাবে override করা হয়নি — default suite-ই থাকছে,
 # কারণ লক্ষ্য ছিল শুধু scan scope (path) ছোট করে সময় কমানো, query বাড়িয়ে
