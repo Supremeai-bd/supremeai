@@ -10,7 +10,7 @@ import certifi
 ctx = ssl.create_default_context(cafile=certifi.where())
 
 req = urllib.request.Request(
-    'https://api.github.com/repos/SaifulHaqueNiloy/supremeai/actions/jobs/94460115184/logs',
+    'https://api.github.com/repos/Supremeai-bd/supremeai/actions/jobs/94460115184/logs',
     headers={
         'Accept': 'application/vnd.github.v3+json',
         'Authorization': f'token {GITHUB_TOKEN}'

@@ -42,7 +42,7 @@ def infisical_keys(pid, token):
         data = json.load(r)
     return {s.get("secretKey") for s in data.get("secrets", []) if s.get("secretKey")}
 
-def github_secret_names(token, repo="SaifulHaqueNiloy/supremeai"):
+def github_secret_names(token, repo="Supremeai-bd/supremeai"):
     url = f"https://api.github.com/repos/{repo}/actions/secrets"
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(req, timeout=30) as r:
@@ -280,7 +280,7 @@ rows.sort(key=sortkey)
 lines = []
 lines.append("# SupremeAI — Secrets Audit Report")
 lines.append("")
-lines.append(f"_Generated: {os.path.basename(__file__)} run · repo: SaifulHaqueNiloy/supremeai_")
+lines.append(f"_Generated: {os.path.basename(__file__)} run · repo: Supremeai-bd/supremeai_")
 lines.append("")
 lines.append("## Methodology")
 lines.append("")
