@@ -95,8 +95,8 @@ def chat(
             body = ""
             try:
                 body = exc.read().decode()[:200]
-            except Exception:
-                pass
+            except Exception as parse_exc:  # noqa: BLE001 — বডি অপাঠ্য হলেও error বহন হয়,
+                body = f"<unreadable response body: {parse_exc.__class__.__name__}>"  # নীরব নয়
             code = exc.code
             if code == 401:
                 raise GatewayAuthError(f"invalid key: {body}", 401) from exc
