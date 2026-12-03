@@ -2,7 +2,7 @@
 import ast
 from pathlib import Path
 
-from ..models import RuleCategory, RuleDefinition, Severity
+from ..models import RuleCategory, RuleDefinition, RuleSeverity
 from .base import BaseRule
 
 
@@ -13,7 +13,7 @@ class ErrorObservabilityRule(BaseRule):
             category=RuleCategory.RELIABILITY,
             title="Errors Must Be Observable",
             description="Production-critical exception paths must log, report, or re-raise errors.",
-            severity=Severity.WARN,
+            severity=RuleSeverity.WARN,
         ))
 
     def audit(self, files: list[Path]):

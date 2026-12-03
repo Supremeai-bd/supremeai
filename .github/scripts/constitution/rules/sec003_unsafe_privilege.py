@@ -2,7 +2,7 @@
 import re
 from pathlib import Path
 
-from ..models import RuleCategory, RuleDefinition, Severity
+from ..models import RuleCategory, RuleDefinition, RuleSeverity
 from .base import BaseRule
 
 
@@ -13,7 +13,7 @@ class UnsafePrivilegeElevationRule(BaseRule):
             category=RuleCategory.SECURITY,
             title="No Unsafe Privilege Elevation",
             description="Privilege elevation requires explicit authorization and least-privilege controls.",
-            severity=Severity.BLOCK,
+            severity=RuleSeverity.BLOCK,
         ))
 
     def audit(self, files: list[Path]):

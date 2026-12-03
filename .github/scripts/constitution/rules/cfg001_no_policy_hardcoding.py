@@ -2,7 +2,7 @@
 import re
 from pathlib import Path
 
-from ..models import RuleCategory, RuleDefinition, Severity
+from ..models import RuleCategory, RuleDefinition, RuleSeverity
 from .base import BaseRule
 
 
@@ -13,7 +13,7 @@ class NoPolicyHardcodingRule(BaseRule):
             category=RuleCategory.CONFIGURATION,
             title="Configuration/Policy Over Hardcoding",
             description="Runtime policy values must be sourced from the configuration control plane.",
-            severity=Severity.WARN,
+            severity=RuleSeverity.WARN,
         ))
 
     def audit(self, files: list[Path]):

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from ..models import AuditFinding, RuleCategory, RuleDefinition, Severity
+from ..models import AuditFinding, RuleCategory, RuleDefinition, RuleSeverity
 from .base import BaseRule
 
 
@@ -17,7 +17,7 @@ class NoSecretHardcodingRule(BaseRule):
         category=RuleCategory.SECURITY,
         title="No Secret Hardcoding",
         description="Code must not contain hardcoded API keys, tokens, passwords, or private credentials.",
-        severity=Severity.BLOCK,
+        severity=RuleSeverity.BLOCK,
         fixable=False,
         details="Secrets must be stored in environment variables or secure vaults like Infisical.",
     )
