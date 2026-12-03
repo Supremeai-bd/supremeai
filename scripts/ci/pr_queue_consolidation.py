@@ -208,6 +208,7 @@ def fold_branch(repo: str, base_head: str, follower_pr: int, token: str, remote:
                 return "error"
         if git("merge-base", "--is-ancestor", "refs/remotes/follower", "HEAD").returncode == 0:
             return "noop"
+        _refresh_with_main(url, base_head, git)
         merge = git("merge", "--no-ff", "--no-edit", "-m",
                     f"chore(queue): consolidate #{follower_pr} into {base_head}", "refs/remotes/follower")
         if merge.returncode != 0:
@@ -215,6 +216,25 @@ def fold_branch(repo: str, base_head: str, follower_pr: int, token: str, remote:
             return "conflict"
         _regenerate_indexes(tmp, git)
         return "merged" if git("push", "-q", url, f"HEAD:refs/heads/{base_head}").returncode == 0 else "error"
+
+
+def _refresh_with_main(url: str, base_head: str, git: Callable[..., subprocess.CompletedProcess[str]]) -> bool:
+    """বাংলা (#1515 শিক্ষা): fold-এর আগে base-এ বর্তমান main merge — নইলে fold push-এর CI পুরনো base-এ
+    চলে guardian-এ "behind main" লাল হয়, তারপর Rank-1 updater main merge করে আবার পুরো CI (একটি রান অপচয়)।
+    এখন main + follower এক push-এ → একটি CI রান। main আনা/merge না গেলে (conflict ইত্যাদি) আগের আচরণ:
+    শুধু follower fold, main-sync Rank-1 updater-এর হাতে। ফেরত: main merge হলো কিনা।"""
+    if git("fetch", "-q", "--filter=blob:none", url, "+refs/heads/main:refs/remotes/main").returncode != 0:
+        return False
+    if git("merge-base", "--is-ancestor", "refs/remotes/main", "HEAD").returncode == 0:
+        return False  # base ইতিমধ্যে up-to-date
+    merged = git("merge", "--no-ff", "--no-edit", "-m", f"Merge main into {base_head} (pre-consolidation refresh)",
+                 "refs/remotes/main")
+    if merged.returncode != 0:
+        git("merge", "--abort")
+        print(f"::notice::consolidation: {base_head}-এ main merge conflict — শুধু follower fold (main-sync Rank-1 updater-এর হাতে)",
+              file=sys.stderr)
+        return False
+    return True
 
 
 def _regenerate_indexes(tmp: str, git: Callable[..., subprocess.CompletedProcess[str]]) -> None:

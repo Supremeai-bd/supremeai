@@ -599,3 +599,23 @@ def test_stale_base_refresh_lives_in_trusted_main_push_not_pr_context():
     assert "github.event_name == 'push'" in refresh["if"]
     step = next(s for s in refresh["steps"] if "update-branch" in s.get("run", ""))
     assert "SELF_HEAL_PAT" in step["env"]["GH_TOKEN"] and "--next-pr" in step["run"]
+
+
+
+def test_waiting_pr_run_is_triage_only():
+    """বাংলা (shortest WAITING run): Rank-1 নয় এমন PR-এ শুধু preflight triage (conflict + admin) চলে।
+    preflight ছাড়া কোনো root job (needs নেই) PR-এ চলতে পারবে না; আগে WAITING run-এ cleanup×2,
+    drift check ও warning summary মিলে ৫টি job চলত — এখন ওই ৩টি job queue_eligible-এ বাঁধা।"""
+    gate = "needs.resolve-execution-tier.outputs.queue_eligible == 'true'"
+    roots = [name for name, job in JOBS.items() if not job.get("needs")]
+    for name in roots:
+        cond = " ".join(str(JOBS[name].get("if", "")).split())
+        if name == "resolve-execution-tier":
+            continue
+        assert cond and "pull_request" not in cond, f"{name}: root job WAITING PR run-এ চলতে পারে"
+    for name in ("warning-summary", "sync-deployment-config-check", "cleanup-pipeline-logs"):
+        assert gate in " ".join(str(JOBS[name]["if"]).split()), name
+        assert "resolve-execution-tier" in JOBS[name]["needs"], name
+    # বাংলা: main push/nightly-তে preflight-এর ফল নির্বিশেষে cleanup ও drift check চলে
+    assert str(JOBS["cleanup-pipeline-logs"]["if"]).lstrip().startswith("!cancelled()")
+    assert str(JOBS["sync-deployment-config-check"]["if"]).startswith("!cancelled()")
