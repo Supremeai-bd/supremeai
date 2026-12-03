@@ -169,4 +169,39 @@ export async function registerSupabaseTools(server: McpServer): Promise<void> {
 
   registerSchemaInspect("supabase.schema_inspect");
   registerSchemaInspect("db.schema_inspect");
+
+  server.registerTool(
+    "supabase.update_auth_config",
+    {
+      description: "Read or update non-destructive Supabase Auth config (e.g. password_min_length, security_update_password_require_current_password) via Management API (#1034 / #1419).",
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+      inputSchema: {
+        project_ref: z.string().optional().describe("Supabase project ref (default: xtvkltzmberxekoamala)"),
+        patch: z.record(z.string(), z.unknown()).optional().describe("Optional Auth config fields to PATCH; omit to read current config"),
+      },
+    },
+    async ({ project_ref, patch }) => {
+      const token = process.env.SUPABASE_ACCESS_TOKEN;
+      if (!token) {
+        return { isError: true, content: [{ type: "text" as const, text: "SUPABASE_ACCESS_TOKEN is not configured." }] };
+      }
+      const ref = project_ref || "xtvkltzmberxekoamala";
+      const url = `https://api.supabase.com/v1/projects/${encodeURIComponent(ref)}/config/auth`;
+      const res = await fetch(url, {
+        method: patch ? "PATCH" : "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+          ...(patch ? { "Content-Type": "application/json" } : {}),
+        },
+        ...(patch ? { body: JSON.stringify(patch) } : {}),
+      });
+      if (!res.ok) {
+        const body = await res.text().catch(() => "");
+        return { isError: true, content: [{ type: "text" as const, text: `Supabase Auth API ${res.status}: ${body.slice(0, 300)}` }] };
+      }
+      const data = await res.json();
+      return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] };
+    },
+  );
 }
