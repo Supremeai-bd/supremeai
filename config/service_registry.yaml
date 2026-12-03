@@ -99,16 +99,14 @@ services:
       - STEALTH_WEBHOOK_URL
       - UPSTREAM_WEBHOOK_URL
       - SUPREMEAI_WEB_RELAY_URL
+    # বাংলা মন্তব্য (#1502): image-এর context ছাড়া source change rebuild নয়।
     watch_paths:
       - "browser/**"
-      - "core/**"
       - "render.yaml"
-      - "scripts/lib/**"
-      - "scripts/runtime/**"
-    exclude_paths:
-      - "scripts/lib/render_client.py"
 
   mcp:
+    # বাংলা মন্তব্য (#1502): Render native node; rootDir-এর বাইরেও build/start assets নেয়।
+    runtime: node
     render_name: supremeai-mcp-tower-live
     role: "MCP Control Plane & Governed Agent Single Door"
     platform: render
@@ -174,16 +172,10 @@ services:
       - RENDER_CORE_URL
       - SUPREMEAI_BACKEND_URL
       - USER_BACKEND_URL
+    # বাংলা মন্তব্য (#1502): image-এর context ছাড়া source change rebuild নয়।
     watch_paths:
       - "core/**"
-      - "backend/**"
-      - "requirements*"
-      - "pyproject.toml"
-      - "Dockerfile"
-      - "scripts/lib/**"
-      - "scripts/runtime/**"
-    exclude_paths:
-      - "scripts/lib/render_client.py"
+      - "render.yaml"
 
   worker:
     render_name: supremeai-worker
@@ -193,8 +185,10 @@ services:
     memory_budget_mb: 512
     estimated_ram_mb: 80
     deploy_key: worker
-    dockerfile: core/services/worker/Dockerfile
-    entrypoint: "python core/services/worker/main.py"
+    # বাংলা মন্তব্য (#1502): live worker-ও core/Dockerfile/context ব্যবহার করে।
+    dockerfile: core/Dockerfile
+    docker_context: core
+    entrypoint: "uvicorn worker:app --host 0.0.0.0 --port 8080"
     local_port: 8080
     container_port: 8080
     health_path: /health
@@ -206,13 +200,10 @@ services:
     canonical_api_key_env: RENDER_API_KEY_2
     canonical_url_env: RENDER_WORKER_URL
     url_aliases: []
+    # বাংলা মন্তব্য (#1502): image-এর context ছাড়া source change rebuild নয়।
     watch_paths:
       - "core/**"
-      - "backend/**"
-      - "scripts/lib/**"
-      - "scripts/runtime/**"
-    exclude_paths:
-      - "scripts/lib/render_client.py"
+      - "render.yaml"
 
   brain:
     render_name: supremeai-brain
@@ -224,6 +215,7 @@ services:
     estimated_ram_mb: 95
     deploy_key: brain
     dockerfile: core/services/brain/Dockerfile
+    docker_context: core/services/brain
     entrypoint: "python core/services/brain/main.py"
     local_port: 8080
     container_port: 8080
@@ -237,12 +229,10 @@ services:
     canonical_api_key_env: RENDER_API_KEY_6
     canonical_url_env: RENDER_BRAIN_URL
     url_aliases: []
+    # বাংলা মন্তব্য (#1502): image-এর context ছাড়া source change rebuild নয়।
     watch_paths:
       - "core/services/brain/**"
-      - "core/**"
-      - "scripts/lib/**"
-    exclude_paths:
-      - "scripts/lib/render_client.py"
+      - "render.yaml"
 
   ci-runner:
     render_name: supremeai-ci-runner
