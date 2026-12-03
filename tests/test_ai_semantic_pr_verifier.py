@@ -368,3 +368,46 @@ def test_unavailable_warning_lists_pool_slots_without_values(monkeypatch, capsys
     out = capsys.readouterr().out
     assert "pool: groq:GROQ_API_KEY[m1], openai:OPENAI_API_KEY[m2]" in out
     assert "sekret" not in out and "hush" not in out
+
+
+def test_gh_subprocess_pins_gh_repo_to_runner_repository(monkeypatch):
+    """#1454: Infisical-exported stale GH_REPO must never redirect gh away from the PR's repo."""
+    import subprocess
+
+    from scripts.ci import ai_semantic_pr_verifier as verifier
+    monkeypatch.setenv("GITHUB_REPOSITORY", "Supremeai-bd/supremeai")
+    monkeypatch.setenv("GH_REPO", "SaifulHaqueNiloy/supremeai")
+    seen = {}
+
+    def fake_run(cmd, **kwargs):
+        seen.update(kwargs)
+        return subprocess.CompletedProcess(cmd, 0, "1\n", "")
+
+    monkeypatch.setattr(verifier.subprocess, "run", fake_run)
+    verifier.run_cmd(["gh", "pr", "view", "1"])
+    assert seen["env"]["GH_REPO"] == "Supremeai-bd/supremeai"
+
+
+def test_local_run_without_runner_repository_keeps_caller_env(monkeypatch):
+    import subprocess
+
+    from scripts.ci import ai_semantic_pr_verifier as verifier
+    monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
+    seen = {}
+    monkeypatch.setattr(verifier.subprocess, "run",
+                        lambda cmd, **kw: seen.update(kw) or subprocess.CompletedProcess(cmd, 0, "", ""))
+    verifier.run_cmd(["git", "status"])
+    assert seen["env"] is None
+
+
+def test_pr_file_lookup_failure_is_annotated_not_silent(monkeypatch, capsys):
+    from subprocess import CompletedProcess
+
+    from scripts.ci import ai_semantic_pr_verifier as verifier
+    monkeypatch.setenv("GITHUB_REPOSITORY", "org/repo")
+    monkeypatch.setattr(verifier, "run_cmd", lambda _: CompletedProcess(
+        [], 1, "", "GraphQL: Could not resolve to a Repository with the name 'old/repo'."))
+    assert verifier.get_pr_files("123") == []
+    out = capsys.readouterr().out
+    assert "::warning::PR file evidence: changedFiles lookup failed (rc=1)" in out
+    assert "Could not resolve to a Repository" in out
