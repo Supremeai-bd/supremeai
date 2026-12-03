@@ -88,6 +88,15 @@ fi
 export GH_REPO="${GH_REPO:-Supremeai-bd/supremeai}"
 : "${GH_TOKEN:?GH_TOKEN required -- run: gh auth login}"
 
+# বাংলা (#1383): এক gh edit-এ add+opposite-remove; retry-তেও একই transition।
+update_status_label() {
+  local opposite="status:unclaimed"
+  if [ "$STATUS_LABEL" = "status:unclaimed" ]; then
+    opposite="status:claimed,status:in-progress"
+  fi
+  gh issue edit "$ISSUE_NUMBER" --add-label "$STATUS_LABEL" --remove-label "$opposite"
+}
+
 # ─── Pre-check: already claimed? ────────────────────────────────────────
 echo "🔍 Pre-checking issue #$ISSUE_NUMBER for existing claim..."
 
@@ -195,6 +204,7 @@ if [ "$SKIP_ASSIGN" = "true" ]; then
     # Check if this agent already posted an audit comment (idempotent)
     EXISTING_COMMENTS=$(gh issue view "$ISSUE_NUMBER" --json comments -q '.comments[].body' 2>/dev/null || echo "")
     if echo "$EXISTING_COMMENTS" | grep -q "Atomic Claim.*$AGENT_NAME"; then
+      update_status_label || exit 1
       echo "✅ Issue #$ISSUE_NUMBER already claimed by me ($AGENT_NAME) — idempotent success"
       exit 0
     fi
@@ -207,9 +217,9 @@ else
   if [ -n "$EXISTING_ASSIGNEES" ]; then
     # Check if it's me already (idempotent retry)
     if echo "$EXISTING_ASSIGNEES" | grep -qFx "$AGENT_NAME"; then
+      # বাংলা: status transition সফল হওয়ার পরেই idempotent success বলি।
+      update_status_label 2>/dev/null || exit 1
       echo "✅ Issue #$ISSUE_NUMBER already assigned to me ($AGENT_NAME) — idempotent success"
-      # Ensure status label is present
-      gh issue edit "$ISSUE_NUMBER" --add-label "$STATUS_LABEL" 2>/dev/null || true
       exit 0
     fi
     echo "❌ Issue #$ISSUE_NUMBER already has assignee(s):"
@@ -274,20 +284,11 @@ for a in d.get('assignees', []):
 fi
 fi # SKIP_ASSIGN (STEP 2 CAS verify — human mode only)
 
-# ─── STEP 3: LOCK — add status label + drop stale unclaimed label ─────────
-echo "🔒 Adding status label '$STATUS_LABEL'..."
-gh issue edit "$ISSUE_NUMBER" --add-label "$STATUS_LABEL" 2>&1 | sed 's/^/  /' || {
-  echo "⚠️ Failed to add status label (non-fatal — claim still valid)"
-}
-
-# Issue #1909 fix: an issue that just got claimed must no longer advertise
-# itself as unclaimed. Leaving status:unclaimed on it makes any queue that
-# filters on that label (e.g. next_claimable.sh, #1906) hand the same issue
-# to another agent — double-claim risk. Best-effort removal: the claim
-# (assignee CAS above) is already authoritative even if this fails.
-echo "🧹 Removing stale 'status:unclaimed' label (issue #1909)..."
-gh issue edit "$ISSUE_NUMBER" --remove-label "status:unclaimed" 2>&1 | sed 's/^/  /' || {
-  echo "⚠️ Failed to remove status:unclaimed (non-fatal — claim still valid)"
+# ─── STEP 3: LOCK — বিপরীত status একই transition-এ সরবে ────────────────
+echo "🔒 Updating status label '$STATUS_LABEL'..."
+update_status_label 2>&1 | sed 's/^/  /' || {
+  echo "❌ Status label transition ব্যর্থ — claim সফল বলা যাবে না।"
+  exit 1
 }
 
 # ─── STEP 3.5: POST-VERIFY — TOCTOU hardening (issue #1989) ─────────────
@@ -322,7 +323,7 @@ print('yes' if any(l.get('name') == want for l in d.get('labels', [])) else 'no'
 ")
 if [ "$FINAL_HAS_LABEL" != "yes" ]; then
   echo "⚠️ status label missing after add — retrying once..."
-  gh issue edit "$ISSUE_NUMBER" --add-label "$STATUS_LABEL" 2>/dev/null || true
+  update_status_label 2>/dev/null || exit 1
 fi
 if [ "$SKIP_ASSIGN" = "true" ]; then
   echo "  ✅ Post-verify passed: status label present (bot mode)"

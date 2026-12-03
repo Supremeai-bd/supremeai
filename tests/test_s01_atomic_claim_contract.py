@@ -276,6 +276,94 @@ class LiveTowerContract(unittest.TestCase):
         self.assertTrue(m.startswith("<!-- atomic-claim:issue=456,"))
 
 
+class UnitClaimLabelTransition(unittest.TestCase):
+    """বাংলা (#1383): আসল claim Bash, offline gh; কোনো live claim বা branch update নয়।"""
+
+    def run_shell(self, active="status:in-progress", retry=False, fail=False, other=False):
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            state = root / "state.json"
+            initial = ["area:ci", "status:unclaimed"] + ([active] if retry or other else [])
+            state.write_text(json.dumps({"labels": initial, "edits": []}))
+            programs = {
+                "gh": f"#!{sys.executable}\n" + '''import json, os, sys
+from pathlib import Path
+p = Path(os.environ["FAKE_STATE"])
+s = json.loads(p.read_text())
+a = sys.argv[1:]
+if a[:2] == ["issue", "view"]:
+    fields = a[a.index("--json") + 1]
+    if "-q" not in a:
+        print(json.dumps({"labels": [{"name": n} for n in s["labels"]], "assignees": []}))
+    elif fields == "labels":
+        print("\\n".join(s["labels"]))
+    elif fields == "comments":
+        print("Atomic Claim fixture" if os.environ["RETRY"] == "1" else "Atomic Claim another-agent")
+    else:
+        print("")
+elif a[:2] == ["issue", "edit"]:
+    if os.environ["FAIL_EDIT"] == "1" and "--add-label" in a:
+        sys.exit(1)
+    labels = set(s["labels"])
+    if "--remove-label" in a:
+        labels -= set(a[a.index("--remove-label") + 1].split(","))
+    if "--add-label" in a:
+        labels |= set(a[a.index("--add-label") + 1].split(","))
+    s["labels"] = sorted(labels)
+    s["edits"].append(s["labels"])
+    p.write_text(json.dumps(s))
+elif a[:2] != ["issue", "comment"]:
+    print("[]")
+''',
+                "python3": f"#!{sys.executable}\n" + '''import os, sys
+if len(sys.argv) > 1 and sys.argv[1].endswith(("issue_queue_manager.py", "auto_sync_main.py")):
+    sys.exit(0)
+os.execv(sys.executable, [sys.executable, *sys.argv[1:]])
+''',
+                "sleep": "#!/bin/sh\nexit 0\n",
+            }
+            for name, text in programs.items():
+                path = root / name
+                path.write_text(text)
+                path.chmod(0o755)
+            env = {**os.environ, "PATH": str(root) + os.pathsep + os.environ["PATH"],
+                   "FAKE_STATE": str(state), "RETRY": "1" if retry else "0",
+                   "FAIL_EDIT": "1" if fail else "0", "GH_TOKEN": "offline-fixture", "BRANCH_NAME": ""}
+            result = subprocess.run(["bash", str(HERE.parent / "scripts/ci/atomic_claim.sh"), "1383", "fixture",
+                                     "--skip-assign", "--status-label", active], cwd=root, env=env,
+                                    capture_output=True, text=True, timeout=10)
+            return result, json.loads(state.read_text())
+
+    def test_claim_has_no_intermediate_active_unclaimed_snapshot(self):
+        for active in ("status:claimed", "status:in-progress"):
+            with self.subTest(active=active):
+                result, state = self.run_shell(active)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn(active, state["labels"])
+                self.assertEqual(len(state["edits"]), 1)
+                self.assertTrue(all("status:unclaimed" not in labels for labels in state["edits"]))
+
+    def test_same_agent_retry_repairs_stale_unclaimed(self):
+        for active in ("status:claimed", "status:in-progress"):
+            with self.subTest(active=active):
+                result, state = self.run_shell(active, retry=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn(active, state["labels"])
+                self.assertNotIn("status:unclaimed", state["labels"])
+
+    def test_failed_label_transition_is_not_a_successful_claim(self):
+        result, state = self.run_shell(fail=True)
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(state["labels"], ["area:ci", "status:unclaimed"])
+
+    def test_other_claimant_is_not_relabelled(self):
+        result, state = self.run_shell(other=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(state["edits"], [])
+
+
 def load_and_run():
     suite = unittest.defaultTestLoader.loadTestsFromModule(sys.modules[__name__])
     runner = unittest.TextTestRunner(verbosity=2)
