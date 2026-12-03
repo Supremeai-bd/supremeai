@@ -45,7 +45,7 @@ jobs:
     steps:
       - name: Dispatch peer-issue-event to Supremeai-bd/supremeai-public
         env:
-          GH_TOKEN: ${{ secrets.ORG_SYNC_TOKEN || secrets.ORGANIZATION_SYNC_TOKEN || secrets.SELF_HEAL_PAT || secrets.OPEN_SYNC_PAT || secrets.SYNC_PAT }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.OPEN_SYNC_PAT || secrets.SYNC_PAT }}
           SRC_REPO: ${{ github.repository }}
           ISSUE_NUM: ${{ github.event.issue.number }}
           ISSUE_ACTION: ${{ github.event.action }}
@@ -54,7 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${GH_TOKEN:-}" ]; then
-            echo "::error::Missing cross-repo sync token (ORG_SYNC_TOKEN / ORGANIZATION_SYNC_TOKEN / SELF_HEAL_PAT)."
+            echo "::error::Missing cross-repo sync token (SELF_HEAL_PAT / OPEN_SYNC_PAT / SYNC_PAT)."
             exit 1
           fi
           gh api repos/Supremeai-bd/supremeai-public/dispatches \
