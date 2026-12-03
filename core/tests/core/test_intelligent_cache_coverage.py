@@ -35,7 +35,9 @@ def _stub_predictive(monkeypatch):
 def cache():
     ic._cache_instance = None
     ic.IntelligentCache._instance = None
-    return IntelligentCache(config=CacheConfig(enabled=True))
+    # বাংলা মন্তব্য: unit fixture-এ আসল Redis/DNS নয়; initializer tests আলাদা।
+    with patch.object(IntelligentCache, "_initialize_redis"):
+        return IntelligentCache(config=CacheConfig(enabled=True))
 
 
 @pytest.fixture
@@ -71,20 +73,19 @@ def test_initialize_redis_no_url(monkeypatch):
 
 
 def test_initialize_redis_success(monkeypatch, redis_client):
-    # বাংলা (#4169): intelligent_cache now uses redis_manager.get_managed_client_sync()
-    # instead of redis.from_url(). Mock redis_manager instead.
+    # বাংলা মন্তব্য (#1089): বর্তমান initializer-এর আসল client factory-ই mock করি।
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
     with patch(
-        "core.cache.redis_manager.redis_manager.get_managed_client_sync", return_value=redis_client
+        "core.intelligent_cache.redis.from_url", return_value=redis_client
     ):
         cache = IntelligentCache(config=CacheConfig(enabled=True))
         assert cache._redis_client is redis_client
 
 
 def test_initialize_redis_failure(monkeypatch):
-    # বাংলা (#4169): when redis_manager returns None, cache falls back to None
+    # বাংলা মন্তব্য: Redis connection ব্যর্থ হলে local fallback অক্ষত থাকতে হবে।
     monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
-    with patch("core.cache.redis_manager.redis_manager.get_managed_client_sync", return_value=None):
+    with patch("core.intelligent_cache.redis.from_url", side_effect=ConnectionError("unavailable")):
         cache = IntelligentCache(config=CacheConfig(enabled=True))
     assert cache._redis_client is None
 
@@ -348,3 +349,68 @@ def test_match_pattern():
     )
     inst = ic.IntelligentCache.__new__(ic.IntelligentCache)
     assert inst._match_pattern("abc", "xyz") is False
+
+
+# বাংলা মন্তব্য (#1089): fallback-এও একই TTL ও hit/miss contract প্রযোজ্য।
+@pytest.mark.parametrize("backend", ["local", "circuit_open", "disabled"])
+async def test_local_fallback_expires_at_ttl_boundary(cache, monkeypatch, backend):
+    clock = [1000.0]
+    monkeypatch.setattr(ic.time, "time", lambda: clock[0])
+    await cache.set("ttl-key", "fresh", ttl=5)
+    if backend == "circuit_open":
+        cache._open_circuit_breaker()
+    elif backend == "disabled":
+        cache.config.enabled = False
+    clock[0] = 1004.999
+    assert await cache.get("ttl-key") == "fresh"
+    clock[0] = 1005.0
+    assert await cache.get("ttl-key", "missing") == "missing"
+    assert "ttl-key" not in cache._local_cache
+    assert cache.stats.hits == 1
+    assert cache.stats.misses == 1
+
+
+async def test_expired_local_entry_recomputes_instead_of_reusing_forever(cache, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    clock = [1000.0]
+    monkeypatch.setattr(ic.time, "time", lambda: clock[0])
+    await cache.set("answer", "stale", ttl=1)
+    clock[0] = 1002.0
+    compute = AsyncMock(return_value="fresh")
+    assert await cache.get_or_compute("answer", compute) == "fresh"
+    compute.assert_awaited_once_with()
+    assert cache.stats.total_api_calls_avoided == 0
+
+
+async def test_tier_ttl_and_overwrite_refresh_local_deadline(cache, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(ic.time, "time", lambda: clock[0])
+    cache.config.tier_ttls[ic.CacheTier.HOT] = 5
+    await cache.set("key", "first", tier=ic.CacheTier.HOT)
+    clock[0] = 1004.0
+    await cache.set("key", "updated", ttl=10)
+    clock[0] = 1006.0
+    assert await cache.get("key") == "updated"
+    clock[0] = 1014.0
+    assert await cache.get("key") is None
+
+
+async def test_circuit_fallback_counts_each_lookup_once(cache):
+    await cache.set("falsey", 0)
+    cache._open_circuit_breaker()
+    assert await cache.get("falsey") == 0
+    assert await cache.get("missing") is None
+    assert cache.stats.hits == 1
+    assert cache.stats.misses == 1
+    assert cache.stats.hit_rate == 0.5
+
+
+async def test_redis_failure_then_local_hit_counts_one_hit(cache, redis_client):
+    await cache.set("fallback", False)
+    cache._redis_client = redis_client
+    redis_client.get.side_effect = ConnectionError("redis unavailable")
+    assert await cache.get("fallback") is False
+    assert cache.stats.hits == 1
+    assert cache.stats.misses == 0
+    assert cache._circuit_breaker_open is True
