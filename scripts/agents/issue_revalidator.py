@@ -51,7 +51,7 @@ from scripts.agents.issue_fingerprint import (
     find_recently_closed_duplicate,
 )
 
-REPO = os.environ.get("GH_REPO", "SaifulHaqueNiloy/supremeai")
+REPO = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
 
 # Machine-readable states (#3215 §Revalidation states)
 LIVE = "LIVE"

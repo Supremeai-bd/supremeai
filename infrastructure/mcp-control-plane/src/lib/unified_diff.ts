@@ -73,20 +73,43 @@ export function parseUnifiedDiff(diff: string): ParsedDiff {
   let oldPath: string | null = null;
   let newPath: string | null = null;
   const hunks: DiffHunk[] = [];
+  let gitHeaderSeen = false;
+  let indexSeen = false;
 
   let i = 0;
   while (i < lines.length) {
     const line = lines[i];
     if (line.startsWith("diff --git ")) {
+      // বাংলা (#1190): এক payload এক file; দ্বিতীয় section কখনো প্রথমটির path ঢাকবে না।
+      if (gitHeaderSeen || oldPath !== null || newPath !== null || hunks.length) {
+        throw new Error("multiple file sections are not supported; submit one diff per file");
+      }
+      gitHeaderSeen = true;
+      i += 1;
+      continue;
+    }
+    if (line.startsWith("index ")) {
+      // বাংলা: শুধু standard git metadata, শুধু file headers-এর আগে; blanket ignore নয়।
+      if (!gitHeaderSeen || indexSeen || oldPath !== null || newPath !== null || hunks.length
+          || !/^index [0-9a-f]{4,64}\.\.[0-9a-f]{4,64}(?: 100(?:644|755))?\r?$/.test(line)) {
+        throw new Error("invalid or misplaced git index metadata");
+      }
+      indexSeen = true;
       i += 1;
       continue;
     }
     if (line.startsWith("--- ")) {
+      if (oldPath !== null || newPath !== null || hunks.length) {
+        throw new Error("multiple file headers are not supported; submit one diff per file");
+      }
       oldPath = stripPathPrefix(line.slice(4));
       i += 1;
       continue;
     }
     if (line.startsWith("+++ ")) {
+      if (oldPath === null || newPath !== null || hunks.length) {
+        throw new Error("duplicate or out-of-order +++ file header");
+      }
       newPath = stripPathPrefix(line.slice(4));
       i += 1;
       continue;
@@ -96,12 +119,16 @@ export function parseUnifiedDiff(diff: string): ParsedDiff {
       i += 1;
       let oldSeen = 0;
       let newSeen = 0;
-      let noNewlineOld = false;
-      let noNewlineNew = false;
       while (i < lines.length) {
         const body = lines[i];
-        if (body.startsWith("@@ ") || body.startsWith("diff --git ") || body.startsWith("--- ")) break;
+        // বাংলা: hunk count পূর্ণ হওয়ার আগে '--- ' SQL deletion-ও সাধারণ data।
+        if (body.startsWith("@@ ") || body.startsWith("diff --git ")
+            || (oldSeen === hunk.oldCount && newSeen === hunk.newCount && body.startsWith("--- "))) break;
         if (body.startsWith("\\")) {
+          if (!/^\\ No newline at end of file\r?$/.test(body) || hunk.raw.length === 0
+              || hunk.raw[hunk.raw.length - 1].startsWith("\\")) {
+            throw new Error(`hunk #${hunks.length + 1}: invalid newline marker`);
+          }
           // "\ No newline at end of file" — keep it in raw so the applier
           // can verify EOF-newline semantics on both sides.
           hunk.raw.push(body);
@@ -123,10 +150,10 @@ export function parseUnifiedDiff(diff: string): ParsedDiff {
         }
         i += 1;
       }
-      if (hunk.oldCount !== 0 && oldSeen !== hunk.oldCount) {
+      if (oldSeen !== hunk.oldCount) {
         throw new Error(`hunk #${hunks.length + 1}: old-side line count ${oldSeen} != header ${hunk.oldCount}`);
       }
-      if (hunk.newCount !== 0 && newSeen !== hunk.newCount) {
+      if (newSeen !== hunk.newCount) {
         throw new Error(`hunk #${hunks.length + 1}: new-side line count ${newSeen} != header ${hunk.newCount}`);
       }
       if (oldSeen === 0 && newSeen === 0) {
@@ -149,6 +176,9 @@ export function parseUnifiedDiff(diff: string): ParsedDiff {
   }
   if (hunks.length === 0) {
     throw new Error("diff contains no hunks");
+  }
+  if (oldPath !== "/dev/null" && newPath !== "/dev/null" && oldPath !== newPath) {
+    throw new Error("rename diffs are not supported; submit a same-path edit");
   }
   return { oldPath, newPath, hunks };
 }

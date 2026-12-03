@@ -22,6 +22,7 @@ import argparse
 import base64
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -61,22 +62,56 @@ def _rank_ineligible(entry: dict, labels: "list[str] | tuple[str, ...]") -> bool
     return bool(set(labels) & {"hold:needs-fix", FOLD_CONFLICT_LABEL})
 
 
-def build_label_plan(entries: list[dict], pr_labels: dict[tuple[str, int], list[str]]) -> dict:
+def build_label_plan(
+    entries: list[dict],
+    pr_labels: dict[tuple[str, int], list[str]],
+    pr_bodies: dict[tuple[str, int], str] | None = None,
+) -> dict:
     """plan = ensure_labels + set (full label-set per (repo, pr), atomic PUT)।
 
     pr_labels: {(repo, pr_number): [বর্তমান labels]} — কিউ-বহির্ভূত PR-এর
     স্টেল queue:*-label-ও set-এর মাধ্যমেই সরে (non-queue labels অক্ষত থাকে)।
+
+    বাংলা (#1426): pr_bodies দেওয়া থাকলে cross-repo peer-hash
+    (`cross-repo-sync:pair=<hex>`) দিয়ে peer-group শনাক্ত হয় — একই কাজের
+    private+public প্রতিরূপ গ্লোবাল র‍্যাঙ্ক-ক্রমে **একটিই ইউনিট**: গ্রুপে ঠিক
+    একটি rank থাকবে, canonical private (supremeai) PR-এর উপর; peer-এর
+    queue:rank-* সরে। ফলে দুই repo-মিলিত ক্রম ঘন (1,2,3…), শূন্য-গ্যাপ —
+    mirror-কপি peer-এ একই rank বসালেও পরের sync-এ স্বয়ংক্রিয় স্ট্রিপ
+    (duplicate rank-2/শূন্য rank-1 অসম্ভব)। body-তথ্য অনুপস্থিত হলে প্রতিটি
+    entry স্বতন্ত্র ইউনিট — আগের আচরণ অক্ষত (backward-compat)।
     """
     want: dict[tuple[str, int], set[str]] = {}
     ensure: set[str] = set()
+    pr_bodies = pr_bodies or {}
+
+    # peer-group গঠন — SSOT-ক্রমে entries স্ক্যান করে pair-hash অনুযায়ী দলবদ্ধ।
+    group_of: dict[tuple[str, int], str] = {}
+    groups: dict[str, list[tuple[str, int]]] = {}
+    for entry in entries:
+        key = (entry["repo"], entry["pr"])
+        phash = _pair_hash(pr_bodies.get(key, ""))
+        if phash:
+            gkey = f"pair:{phash}"
+        else:
+            gkey = f"unique:{key[0]}#{key[1]}"
+        group_of[key] = gkey
+        groups.setdefault(gkey, []).append(key)
+    # প্রতি গ্রুপে rank-holder: canonical private repo-র প্রথম সদস্য; না থাকলে প্রথম সদস্য।
+    holders: dict[str, tuple[str, int]] = {
+        gkey: next((k for k in members if k[0] != "supremeai-public"), members[0])
+        for gkey, members in groups.items()
+    }
+
     # বাংলা মন্তব্য (#1386): needs-fix PR কোনো rank-স্লট দখল করবে না — rank শুধু যোগ্য
     # এন্ট্রির মধ্যে ঘনভাবে (1,2,3…) গোনা হয়, তাই নিচের সুস্থ PR উপরে উঠে আসে।
     # fix হয়ে needs-fix সরলে PR আবার যোগ্য হয় এবং পরের sync-এ নিজের কিউ-অবস্থানে rank পায়।
+    # (#1426): peer-সদস্যও rank নয় — গ্রুপ-ইউনিটের rank শুধু holder-এর উপর।
     position = 0
     for entry in entries:
         key = (entry["repo"], entry["pr"])
         existing = pr_labels.get(key, ())
-        if _rank_ineligible(entry, existing):
+        if _rank_ineligible(entry, existing) or holders[group_of[key]] != key:
             want[key] = {lbl for lbl in desired_labels(entry, 0) if not lbl.startswith(RANK_PREFIX)}
             if FOLD_CONFLICT_LABEL in existing:
                 want[key].add(STATUS_LABELS["needs-fix"])  # fold-conflict = needs-fix (আগের আচরণ অক্ষত)
@@ -172,16 +207,39 @@ def _gh(args: list[str]) -> str:
     raise RuntimeError("queue read retry exhausted")
 
 
-def _collect_open_pr_labels(repo: str) -> dict[tuple[str, int], list[str]]:
+def _collect_open_prs(repo: str) -> tuple[dict[tuple[str, int], list[str]], dict[tuple[str, int], str]]:
+    """খোলা PR-এর labels **এবং body** এক gh-কলে সংগ্রহ (#1426)।
+
+    বাংলা: body দরকার cross-repo peer-hash (`cross-repo-sync:pair=<hex>`) শনাক্ত
+    করতে — private ও public peer একই কাজের দুই প্রতিরূপ; গ্লোবাল র‍্যাঙ্ক-ক্রমে
+    তারা একটিই ইউনিট (নিচে build_label_plan দেখুন)।
+    """
     raw = _gh(["api", f"repos/Supremeai-bd/{repo}/pulls?state=open&per_page=100", "--paginate",
-               "--jq", ".[] | {number: .number, labels: [.labels[].name]}"])
-    out: dict[tuple[str, int], list[str]] = {}
+               "--jq", ".[] | {number: .number, labels: [.labels[].name], body: (.body // \"\")}"])
+    labels: dict[tuple[str, int], list[str]] = {}
+    bodies: dict[tuple[str, int], str] = {}
     for line in raw.splitlines():
         if not line.strip():
             continue
         row = json.loads(line)
-        out[(repo, int(row["number"]))] = [str(label) for label in row.get("labels", [])]
-    return out
+        key = (repo, int(row["number"]))
+        labels[key] = [str(label) for label in row.get("labels", [])]
+        bodies[key] = str(row.get("body") or "")
+    return labels, bodies
+
+
+def _collect_open_pr_labels(repo: str) -> dict[tuple[str, int], list[str]]:
+    # বাংলা: পুরনো একক-রিটার্ন চুক্তি — বিদ্যমান কলারদের জন্য পাতলা wrapper।
+    return _collect_open_prs(repo)[0]
+
+
+_PAIR_MARK_RE = re.compile(r"cross-repo-sync:pair=([0-9a-f]{6,16})")
+
+
+def _pair_hash(body: str) -> str | None:
+    """PR-body থেকে cross-repo pair-hash (যেমন `cross-repo-sync:pair=93e3199e6906`)।"""
+    match = _PAIR_MARK_RE.search(body or "")
+    return match.group(1) if match else None
 
 
 def _ensure_label(repo: str, name: str, color: str, dry: bool) -> None:
@@ -627,10 +685,13 @@ def main() -> int:
     reconcile = not args.no_reconcile
     entries = load_live_queue() if args.live_queue else load_queue()
     pr_labels: dict[tuple[str, int], list[str]] = {}
+    pr_bodies: dict[tuple[str, int], str] = {}  # #1426: cross-repo peer-hash শনাক্তকরণের ভিত্তি
     live: dict[str, "set[int] | None"] = {}
     for repo in KNOWN_REPOS:
         try:
-            pr_labels.update(_collect_open_pr_labels(repo))
+            labels_map, bodies_map = _collect_open_prs(repo)
+            pr_labels.update(labels_map)
+            pr_bodies.update(bodies_map)
             live[repo] = {pr for (r, pr) in pr_labels if r == repo}
         except (subprocess.SubprocessError, OSError) as exc:
             print(f"::warning::{repo}: PR-লিস্ট আনা গেল না ({type(exc).__name__}: {exc})", file=sys.stderr)
@@ -722,11 +783,12 @@ def main() -> int:
     if args.no_labels:
         return verdict
     full_pr_labels = dict(pr_labels)
+    pr_bodies_full = dict(pr_bodies)  # #1426: peer-hash শনাক্তকরণের জন্য অফিল্টারড বডি-ম্যাপ
     repos = sorted({entry["repo"] for entry in entries})
     if args.labels_repo:
         pr_labels = {key: labels for key, labels in pr_labels.items() if key[0] == args.labels_repo}
         repos = [args.labels_repo]
-    plan = build_label_plan(entries, pr_labels)
+    plan = build_label_plan(entries, pr_labels, pr_bodies_full)
     dupes = find_duplicate_rank_slots(pr_labels)
     for rank, keys in sorted(dupes.items()):
         prs = ", ".join(f"{r}#{n}" for r, n in keys)
