@@ -169,7 +169,7 @@ def test_single_janitor_covers_both_repos_without_duplicate_backup():
     step = next(s for s in job["steps"] if "purge_stale_workflow_runs.py" in s.get("run", ""))
     assert step["env"]["GH_REPO"] == "${{ matrix.repo }}"
     assert step["env"]["GH_TOKEN"] == (
-        "${{ matrix.repo == github.repository && github.token || secrets.SELF_HEAL_PAT || secrets.ORGANIZATION_SYNC_TOKEN }}")
+        "${{ matrix.repo == github.repository && github.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}")
     assert 'test -n "$GH_TOKEN"' in step["run"]
     assert "--archive none" not in step["run"]
     backup = next(s for s in job["steps"] if "git_history_backup.py" in s.get("run", ""))
