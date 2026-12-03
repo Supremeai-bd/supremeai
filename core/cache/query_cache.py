@@ -6,10 +6,19 @@ Uses Redis for distributed caching with intelligent invalidation.
 
 Author: SuperAI Transformation Patch
 Version: 1.0.0
+
+# বাংলা মন্তব্য (#1487): DEPRECATED — production consumer শূন্য (AST import-walk
+# ভেরিফায়েড, docs/architecture/CACHE_MODULE_OWNERSHIP.md-র reuse-benefit graph)।
+# প্রোডাকশন LLM-ক্যাশিং পথ এখন IntelligentCache (core/intelligent_cache.py) —
+# accounting-owner চুক্তিসহ। এই মডিউল get_cache()/get_or_compute() কল করলে
+# DeprecationWarning জারি হয়; আচরণ অপরিবর্তিত (বিদ্যমান coverage suite গ্রিন)।
+# মডিউল-মুছে ফেলা owner-অনুমোদনের অপেক্ষায় — সে পর্যন্ত নতুন কোড এটি import
+# করবে না; guard: test_cache_metrics_ownership.py::test_query_cache_deprecation_declared
 """
 
 import hashlib
 import json
+import warnings
 from collections.abc import Awaitable, Callable
 from datetime import datetime
 from functools import wraps
@@ -308,7 +317,11 @@ _global_cache: QueryCache | None = None
 
 
 def get_cache() -> QueryCache:
-    """Get or create global cache singleton."""
+    """Get or create global cache singleton.
+
+    # বাংলা (#1487): DEPRECATED — production consumer শূন্য; নতুন কোড
+    # core/intelligent_cache.get_cache() ব্যবহার করবে।
+    """
     global _global_cache
     if _global_cache is None:
         import os
@@ -318,6 +331,12 @@ def get_cache() -> QueryCache:
         redis_url = os.getenv("REDIS_URL", getattr(settings, "redis_url", None))
         enabled = os.getenv("LLM_CACHE_ENABLED", "true").lower() == "true"
         _global_cache = QueryCache(redis_url=redis_url, enabled=enabled)
+    warnings.warn(
+        "core.cache.query_cache প্রোডাকশনে ব্যবহার-বিরত (0 consumer, #1487) — "
+        "core.intelligent_cache.get_cache() ব্যবহার করুন",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     return _global_cache
 
 
