@@ -108,22 +108,23 @@ index 854ab9e..b56da5a 100644
            SOURCE_RUN_ID: ${{ github.run_id }}
 diff --git a/scripts/ci/test_workflow_annotation_summary.py b/scripts/ci/test_workflow_annotation_summary.py
 new file mode 100644
-index 0000000..e1d53a7
+index 0000000..517bdd3
 --- /dev/null
 +++ b/scripts/ci/test_workflow_annotation_summary.py
-@@ -0,0 +1,138 @@
+@@ -0,0 +1,139 @@
 +"""বাংলা: dependency-free tests for the shared, privacy-safe CI reporter."""
++import importlib.util
 +import os
 +import re
-+import sys
 +import tempfile
 +import unittest
 +import urllib.request
 +from pathlib import Path
 +from unittest import mock
 +
-+sys.path.insert(0, os.path.dirname(__file__))
-+import workflow_annotation_summary as summary  # noqa: E402
++SPEC = importlib.util.spec_from_file_location("workflow_annotation_summary", Path(__file__).with_name("workflow_annotation_summary.py"))
++summary = importlib.util.module_from_spec(SPEC)
++SPEC.loader.exec_module(summary)
 +
 +SHA = "a" * 40
 +
