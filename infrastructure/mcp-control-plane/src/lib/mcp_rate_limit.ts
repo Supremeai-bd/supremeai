@@ -323,8 +323,13 @@ export function truncateToolResult(toolName: string, result: unknown): unknown {
   if (originalBytes <= maxBytes) return result;
   const wasError = (result as { isError?: unknown }).isError === true;
 
-  // reserve room for the in-band `_truncation` note
-  const budget = Math.max(1024 + 256, maxBytes - 256);
+  // বাংলা মন্তব্য (#1328): outputSchema-র structuredContent prune/হারানো যাবে না।
+  const structuredContent = (result as { structuredContent?: unknown }).structuredContent;
+  const hasStructuredContent = structuredContent !== undefined;
+  const schemaBytes = hasStructuredContent ? Buffer.byteLength(JSON.stringify(structuredContent), "utf8") : 0;
+  const budget = hasStructuredContent
+    ? Math.max(0, maxBytes - schemaBytes - 1024)
+    : Math.max(1024 + 256, maxBytes - 256);
 
   let parsed: unknown = null;
   try {
@@ -333,7 +338,11 @@ export function truncateToolResult(toolName: string, result: unknown): unknown {
     parsed = null; // unreachable for stringify output; defensive
   }
 
-  const removed = parsed !== null && typeof parsed === "object"
+  // বাংলা মন্তব্য: schema payload অক্ষত রেখে শুধু display payload-তে budget প্রয়োগ।
+  if (hasStructuredContent && parsed !== null && !Array.isArray(parsed) && typeof parsed === "object") {
+    delete (parsed as Record<string, unknown>).structuredContent;
+  }
+  const removed = budget > 0 && parsed !== null && typeof parsed === "object"
     ? pruneToBudget(parsed, budget)
     : null;
 
@@ -352,8 +361,9 @@ export function truncateToolResult(toolName: string, result: unknown): unknown {
     }
     const prunedText = JSON.stringify(parsed);
     if (Buffer.byteLength(prunedText, "utf8") <= maxBytes) {
-      return {
+      const output = {
         content: [{ type: "text", text: prunedText }],
+        ...(hasStructuredContent ? { structuredContent } : {}),
         isError: wasError,
         metadata: {
           truncated: true,
@@ -364,6 +374,7 @@ export function truncateToolResult(toolName: string, result: unknown): unknown {
           mode: "json-prune",
         },
       };
+      if (!hasStructuredContent || Buffer.byteLength(JSON.stringify(output), "utf8") <= maxBytes) return output;
     }
   }
 
@@ -376,9 +387,10 @@ export function truncateToolResult(toolName: string, result: unknown): unknown {
     maxBytes,
     note: "Result exceeded MCP_TOOL_RESULT_MAX_BYTES and could not be pruned under budget; re-query with narrower arguments (lower limit / tighter filters).",
   };
-  return {
+  const output: Record<string, unknown> = {
     content: [{ type: "text", text: JSON.stringify(summary) }],
-    isError: wasError,
+    // বাংলা মন্তব্য: schema response-এর summary পূর্ণ সফল ফল নয়; SDK error path বৈধ।
+    isError: wasError || hasStructuredContent,
     metadata: {
       truncated: true,
       tool: toolName,
@@ -388,5 +400,10 @@ export function truncateToolResult(toolName: string, result: unknown): unknown {
       mode: "wholesale",
     },
   };
+  if (hasStructuredContent) {
+    output.structuredContent = structuredContent;
+    if (Buffer.byteLength(JSON.stringify(output), "utf8") > maxBytes) delete output.structuredContent;
+  }
+  return output;
 }
 
