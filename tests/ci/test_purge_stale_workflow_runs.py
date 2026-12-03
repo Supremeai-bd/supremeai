@@ -31,12 +31,16 @@ def _run(rid: int, conclusion: str, *, event: str = "pull_request", age_h: float
 
 
 def test_success_kept_failure_and_schedule_deleted_after_two_days():
+    """বাংলা (#1372 মালিকের সিদ্ধান্ত): success লগ PR/main/schedule — কোনো ইভেন্টেই মোছা নয়।"""
     assert purge.classify_run(_run(1, "success", age_h=24 * 30), NOW)[0] == "keep"
     assert purge.classify_run(_run(2, "failure", age_h=47), NOW)[0] == "keep"
     assert purge.classify_run(_run(3, "failure", age_h=49), NOW)[0] == "delete"
     assert purge.classify_run(_run(4, "timed_out", age_h=49), NOW)[0] == "delete"
-    assert purge.classify_run(_run(5, "success", event="schedule", age_h=49), NOW)[0] == "delete"
+    assert purge.classify_run(_run(5, "success", event="schedule", age_h=49), NOW)[0] == "keep"
     assert purge.classify_run(_run(6, "success", event="schedule", age_h=10), NOW)[0] == "keep"
+    assert purge.classify_run(_run(8, "success", event="push", age_h=24 * 90), NOW)[0] == "keep"
+    assert purge.classify_run(_run(9, "failure", event="schedule", age_h=49), NOW)[0] == "delete"
+    assert purge.classify_run(_run(10, "cancelled", event="schedule", age_h=49), NOW)[0] == "delete"
     assert purge.classify_run(_run(7, "cancelled"), NOW)[0] == "other"
 
 
@@ -109,11 +113,44 @@ def test_purge_refuses_without_teldrive_and_deletes_only_archived(monkeypatch):
     assert res["deleted"] == 1 and gone == [11]
 
 
-def test_push_mode_queries_only_immediate_pool():
+def test_push_mode_queries_immediate_pool_plus_aged_failures_never_success():
+    """বাংলা (#1372 মালিকের সিদ্ধান্ত): push-এও ২ দিনের পুরোনো failure drain হয়; success কোয়েরি কখনো নয়।"""
     immediate = purge.run_queries(NOW, "immediate", 2, 2)
     full = purge.run_queries(NOW, "full", 2, 2)
-    assert all(q.startswith("status=") and "created" not in q for q in immediate)
+    assert all(q.startswith("status=") for q in immediate)
+    assert not any("event=schedule" in q for q in immediate)
+    assert {q.split("&")[0] for q in immediate if "created=<" in q} == {
+        f"status={c}" for c in purge.FAILURE_CONCLUSIONS}
     assert any("event=schedule" in q for q in full) and any("status=failure&created=<" in q for q in full)
+    assert not any("success" in q for q in immediate + full)
+    # push মোডে বয়স-ভিত্তিক কোয়েরি ১ পেজ (API খরচ সীমিত); full মোডে ৩ পেজ
+    aged = next(q for q in immediate if "created=<" in q)
+    assert purge.query_pages(aged, "immediate") == 1
+    assert purge.query_pages(aged, "full") == 3
+    assert purge.query_pages("status=cancelled", "immediate") == 3
+
+
+def test_push_mode_drains_bounded_oldest_aged_failures_first():
+    """বাংলা: push মোডে aged_batch-এর বেশি পুরোনো failure নয়; পুরোনোতম আগে; success অক্ষত।"""
+    runs = [_run(i, "failure", age_h=48 + i) for i in range(1, 41)]
+    runs += [_run(100 + i, "success", age_h=24 * 30) for i in range(5)]
+    doomed = purge.select_deletions(runs, NOW, max_aged=25)
+    ids = [int(r["id"]) for r, _ in doomed]
+    assert len(ids) == 25
+    assert ids == list(range(40, 15, -1))  # পুরোনোতম (বড় age) আগে
+    assert not any(i >= 100 for i in ids)
+
+
+def test_immediate_purge_caps_aged_batch_but_keeps_other_pool(monkeypatch):
+    """বাংলা: aged cap শুধু বয়স-ভিত্তিক মোছায়; cancelled পুলের নিয়ম অপরিবর্তিত।"""
+    runs = [_run(i, "failure", age_h=48 + i) for i in range(1, 31)]
+    runs += [_run(200 + i, "cancelled", age_h=i) for i in range(1, 13)]
+    runs += [_run(300, "success", event="schedule", age_h=24 * 10)]
+    summary = purge.purge_workflow_runs("o/r", "fake", mode="immediate", aged_batch=5,
+                                        runs_override=runs, dry_run=True)
+    assert summary["eligible"] == 5 + 2
+    full = purge.purge_workflow_runs("o/r", "fake", mode="full", runs_override=runs, dry_run=True)
+    assert full["eligible"] == 30 + 2
 
 
 def test_single_janitor_covers_both_repos_without_duplicate_backup():
