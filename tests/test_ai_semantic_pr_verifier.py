@@ -535,5 +535,5 @@ def test_rejection_annotation_names_the_finding(monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["verifier", "--pr", "7"])
     assert verifier.main() == 1
     out = capsys.readouterr().out
-    assert "::error::AI semantic verification rejected the high-risk PR (llm-verified (groq)): auth-bypass at f.py:3" in out
+    assert "::error::AI semantic verification rejected the high-risk PR: auth-bypass at f.py:3" in out
     assert "Votes: groq/a=REJECT" in out

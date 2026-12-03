@@ -847,8 +847,9 @@ def main() -> int:
             print("::error::AI semantic review incomplete; high-risk PR remains unverified. Review the evidence and limits; no approval was granted.")
         else:
             # বাংলা: annotation API-তে কারণ দেখা যায় (Actions log প্রায়ই পাওয়া যায় না) — শুধু rule + file:line।
-            found = "; ".join(verdict.get("reasons", [])[:4])
-            print(f"::error::AI semantic verification rejected the high-risk PR ({verdict.get('confidence')}): {found}")
+            # CodeQL: confidence/reasons provider বা secret-scan থেকে আসে — annotation-এ শুধু diff-যাচাইকৃত finding।
+            found = "; ".join(f"{f['rule']} at {f['file']}:{f['line']}" for f in verdict.get("findings", [])[:4])
+            print(f"::error::AI semantic verification rejected the high-risk PR: {found or 'see Reasons above'}")
         return 1
 
     print("✅ [AI-VERIFIER] High-risk semantic verification successfully PASSED.")
