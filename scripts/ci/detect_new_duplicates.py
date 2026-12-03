@@ -67,6 +67,9 @@ DEFAULT_IGNORES = (
     "**/*.min.css,"
     "**/generated/**,"
     "**/.github/workflows/**,"
+    # বাংলা: .patches/ = অন্য repo-র জন্য diff (data) — workflow job-ব্লক বারবার থাকে; লক্ষ্য repo-তে
+    # apply হওয়ার পর সেখানেই আসল কোড হিসেবে স্ক্যান হয়। এখানে clone গোনা অর্থহীন।
+    ".patches/**,"
     "**/package-lock.json,"
     "**/*lock.json,"
     "**/*lock.yaml,"
