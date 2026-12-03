@@ -357,7 +357,10 @@ def _load_protected_surface() -> tuple[tuple[str, ...], set[str]]:
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod
     spec.loader.exec_module(mod)
-    return tuple(getattr(mod, "PROTECTED_PREFIXES", ())), set(getattr(mod, "PROTECTED_PATHS", ()))
+    # বাংলা (#1420): guard workflow-কে diff দেখে বিচার করে; drain diff দেখে না, তাই
+    # workflow/action ফাইল drain-এ সবসময় সুরক্ষিত (guard-এর পথেই land করবে)।
+    prefixes = tuple(getattr(mod, "PROTECTED_PREFIXES", ())) + tuple(getattr(mod, "WORKFLOW_PREFIXES", ()))
+    return prefixes, set(getattr(mod, "PROTECTED_PATHS", ()))
 
 
 _DRAIN_PROTECTED_PREFIXES, _DRAIN_PROTECTED_PATHS = _load_protected_surface()

@@ -18,28 +18,35 @@ sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
 import tiny_brain_pr_guard as guard  # noqa: E402
 
 
-def test_protected_prefixes_require_a_human():
+def test_admin_critical_paths_require_a_human():
+    """বাংলা (#1420): শুধু gate / secret / data / deploy path-এ path দেখেই admin।"""
+    for path, category in (
+        ("scripts/ci/tiny_brain_pr_guard.py", "gate"),
+        ("config/owner_approvers.json", "gate"),
+        (".github/workflows/owner-approval.yml", "gate"),
+        ("core/security/vault.py", "secret"),
+        ("gateway/service/keygen.py", "secret"),
+        ("core/alembic_migrations/versions/x.py", "data"),
+        ("render.yaml", "deploy"),
+        (".github/workflows/deploy-rollback.yml", "deploy"),
+    ):
+        assert guard.admin_path_reason(path) == category, path
+        assert guard.is_protected_path(path), f"{path} must need review"
+
+
+def test_routine_surfaces_no_longer_need_a_human():
+    """বাংলা: CI ছোঁয়া, provider core, tests — CI সবুজ হলে auto-merge (owner নির্দেশ)।"""
     for path in (
-        ".github/workflows/unified-pipeline.yml",
-        ".github/constitution/rules.yml",
+        ".github/workflows/unified-pipeline.yml",  # বিষয়বস্তু দেখে, path দেখে নয়
         ".github/scripts/constitution/gates.py",
-        ".github/actions/setup/action.yml",
-        "core/security/vault.py",
-        "core/services/hitl/queue.py",
-        "gateway/middleware/auth.py",
-    ):
-        assert guard.is_protected_path(path), f"{path} must need review"
-
-
-def test_provider_core_paths_are_protected():
-    """A single bad edit here degrades every chat request — human required."""
-    for path in (
         "gateway/provider_chain.py",
-        "gateway/circuit_breaker.py",
-        "gateway/routing_policy.json",
         "gateway/main.py",
+        "infrastructure/mcp-control-plane/src/tools/x.ts",
+        "scripts/ci/sync_pr_queue_labels.py",
+        "tests/test_tiny_brain_guard.py",
+        ".env.example",
     ):
-        assert guard.is_protected_path(path), f"{path} must need review"
+        assert guard.admin_path_reason(path) is None, path
 
 
 def test_secret_files_are_protected_by_suffix():
@@ -58,26 +65,13 @@ def test_ordinary_paths_are_not_protected():
 
 
 def test_match_is_case_insensitive():
-    assert guard.is_protected_path(".GITHUB/WORKFLOWS/x.yml")
+    assert guard.is_protected_path("SCRIPTS/CI/TINY_BRAIN_PR_GUARD.PY")
 
 
-def test_classify_tier_red_yellow_green():
-    # Red tier: protected paths require owner review
-    tier, paths = guard.classify_tier({".github/workflows/unified-pipeline.yml", "docs/README.md"})
-    assert tier == "red"
-    assert ".github/workflows/unified-pipeline.yml" in paths
-
-    # Yellow tier: service or core api paths (safe to merge with canary soak)
-    tier, paths = guard.classify_tier({"core/api/routes/items.py", "gateway/service/custom_helper.py"})
-    assert tier == "yellow"
-    assert "core/api/routes/items.py" in paths
-
-    # Green scope still requires all CI; unclassified CI scripts require review.
-    tier, paths = guard.classify_tier({"docs/README.md", "tests/unit/test_app.py"})
-    assert tier == "green"
-    assert paths == []
-    tier, paths = guard.classify_tier({"scripts/ci/sarif_permission_guard.py"})
-    assert tier == "review" and paths == ["scripts/ci/sarif_permission_guard.py"]
+def test_classify_tier_is_a_path_only_preview():
+    tier, paths = guard.classify_tier({"render.yaml", "docs/README.md"})
+    assert (tier, paths) == ("red", ["render.yaml"])
+    assert guard.classify_tier({".github/workflows/unified-pipeline.yml", "core/api/routes/items.py"}) == ("green", [])
 
 
 def test_tower_session_auth_is_protected():

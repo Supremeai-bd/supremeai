@@ -22,9 +22,10 @@
 #   exactly the evidence the reviewer asked for.
 #
 # WHAT STILL WAITS FOR A HUMAN
-#   Only `production-approval` — protected paths (provider core, auth,
-#   workflows, registry/blueprint). That gate is the protection and is not
-#   touched here. Everything else lands on evidence.
+#   Only admin-critical PRs (`queue:needs-owner-review`: gate, secrets/auth,
+#   data migrations, deploy, privileged workflow changes — #1420). They wait for
+#   an org owner's PR Approve and are not touched here. Everything else lands
+#   on evidence.
 #
 # COST: seconds, no secrets beyond GITHUB_TOKEN with pull-requests:write.
 

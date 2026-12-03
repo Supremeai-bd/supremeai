@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Owner-approval lane: out-of-queue hold, single bundle PR, release on owner Approve (#1420).
+
+বাংলা মন্তব্য — পুরো প্রবাহ:
+  1. trusted-base guard OWNER_REVIEW দিলে `hold`: PR-এ `queue:needs-owner-review`
+     লেবেল (queue:needs-fix-এর মতো queue-এর বাইরে, rank নেই — বাকি queue চলে),
+     কেন admin লাগবে তার তালিকা একটি মন্তব্যে, তারপর `bundle`।
+  2. `bundle`: একাধিক অপেক্ষমাণ admin PR থাকলে সবচেয়ে পুরনোটায় বাকিগুলো fold
+     (pr_queue_consolidation.fold_branch) → একটিই PR, একবার Approve।
+  3. org owner PR-এর "Approve" বাটন চাপলে owner-approval.yml → `approved`:
+     approver allowlist-এ আছে কি না দেখে লেবেল সরায় ও landing আবার চালায়।
+     merge-এর চূড়ান্ত কর্তৃপক্ষ তবুও trusted-base guard (owner_approval যাচাই)।
+এই স্ক্রিপ্ট কখনো merge করে না।
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any, Callable
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import tiny_brain_pr_guard as guard
+
+NEEDS_OWNER_REVIEW = "queue:needs-owner-review"
+CONSOLIDATED = "queue:consolidated"
+HOLD_MARKER = "<!-- owner-approval-hold -->"
+CONFLICT_MARKER = "<!-- owner-bundle-conflict -->"
+# বাংলা: এগুলো থাকলে bundle-এ নেওয়া হয় না (নিজস্ব সমস্যা আগে মিটুক)।
+SKIP_LABELS = {"queue:needs-fix", "hold:needs-fix", "queue:blocked", "queue:fold-conflict", "queue:no-consolidate"}
+LANDING_JOB = "PR Landing Decision"
+MAX_FOLDS = 5
+
+Gh = Callable[..., Any]
+
+
+def gh(*args: str, payload: dict | None = None, check: bool = True) -> Any:
+    cmd = ["gh", "api", *args]
+    if payload is not None:
+        cmd += ["--input", "-"]
+    result = subprocess.run(cmd, input=json.dumps(payload) if payload is not None else None,
+                            text=True, capture_output=True, timeout=60, check=False)
+    if result.returncode != 0:
+        if check:
+            raise RuntimeError(f"gh api {' '.join(args[:3])} failed: {result.stderr.strip()[:200]}")
+        return None
+    # বাংলা: 201/204 খালি body = সফল ({}); ব্যর্থতা = None।
+    return json.loads(result.stdout) if result.stdout.strip() else {}
+
+
+def _labels(pr: dict) -> set[str]:
+    return {str(item.get("name")) for item in pr.get("labels") or [] if isinstance(item, dict)}
+
+
+def _upsert_comment(repo: str, number: int, marker: str, body: str, api: Gh) -> None:
+    comments = api(f"repos/{repo}/issues/{number}/comments?per_page=100", check=False) or []
+    mine = [c for c in comments if marker in str(c.get("body") or "")]
+    if mine:
+        api("-X", "PATCH", f"repos/{repo}/issues/comments/{mine[-1]['id']}", payload={"body": body}, check=False)
+    else:
+        api("-X", "POST", f"repos/{repo}/issues/{number}/comments", payload={"body": body}, check=False)
+
+
+def hold_comment(reasons: list[str], approvers: set[str]) -> str:
+    lines = "\n".join(f"- `{reason}`" for reason in reasons) or "- (advisor hold — বিস্তারিত run summary-তে)"
+    names = ", ".join(f"@{name}" for name in sorted(approvers)) or "(config/owner_approvers.json খালি)"
+    return (f"{HOLD_MARKER}\n### 🔐 Admin approval দরকার — PR queue-এর বাইরে রাখা হলো\n\n"
+            f"CI সবুজ। এই পরিবর্তনগুলো admin-critical (#1420 নীতি):\n{lines}\n\n"
+            f"**করণীয়:** নিচের যেকোনো org owner PR-এর **Files changed → Review changes → Approve** চাপুন: {names}\n"
+            "Approve-এর পর PR নিজে থেকেই queue-তে ফিরে merge হবে। নতুন commit এলে (main merge বাদে) আবার Approve লাগবে।\n"
+            "এর মধ্যে বাকি queue থেমে থাকে না।")
+
+
+def hold(repo: str, number: int, reasons: list[str], *, api: Gh = gh, folder: Callable[..., str] | None = None) -> dict:
+    pr = api(f"repos/{repo}/pulls/{number}")
+    if pr.get("state") != "open":
+        return {"held": False, "reason": "pr_not_open"}
+    for label in _labels(pr):
+        if label.startswith("queue:rank-"):
+            api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{label}", check=False)
+    if NEEDS_OWNER_REVIEW not in _labels(pr):
+        api("-X", "POST", f"repos/{repo}/issues/{number}/labels", payload={"labels": [NEEDS_OWNER_REVIEW]}, check=False)
+    allowed, _ = guard.load_owner_approvers()
+    _upsert_comment(repo, number, HOLD_MARKER, hold_comment(reasons, allowed), api)
+    return {"held": True, "bundle": bundle(repo, api=api, folder=folder)}
+
+
+def bundle_candidates(repo: str, api: Gh) -> list[dict]:
+    issues = api(f"repos/{repo}/issues?state=open&labels={NEEDS_OWNER_REVIEW}&per_page=100", check=False) or []
+    candidates = []
+    for issue in issues:
+        if "pull_request" not in issue:
+            continue
+        pr = api(f"repos/{repo}/pulls/{issue['number']}", check=False)
+        if not pr or pr.get("state") != "open" or pr.get("draft"):
+            continue
+        if str(((pr.get("head") or {}).get("repo") or {}).get("full_name") or "").lower() != repo.lower():
+            continue
+        if _labels(pr) & SKIP_LABELS:
+            continue
+        candidates.append(pr)
+    return sorted(candidates, key=lambda item: int(item["number"]))
+
+
+def bundle(repo: str, *, api: Gh = gh, folder: Callable[..., str] | None = None) -> dict:
+    """বাংলা: সবচেয়ে পুরনো admin PR = host; বাকিগুলো তাতে fold করে বন্ধ। conflict হলে আলাদা থাকে।"""
+    report: dict[str, list[int]] = {"folded": [], "conflict": [], "error": []}
+    candidates = bundle_candidates(repo, api)
+    if len(candidates) < 2:
+        return report
+    if folder is None:
+        from pr_queue_consolidation import fold_branch as folder  # type: ignore[no-redef]
+    host, followers = candidates[0], candidates[1:MAX_FOLDS + 1]
+    host_ref = host["head"]["ref"]
+    short_repo = repo.split("/", 1)[-1]
+    for pr in followers:
+        number = int(pr["number"])
+        result = folder(short_repo, host_ref, number, os.environ.get("GH_TOKEN", ""))
+        if result in {"merged", "noop"}:
+            labels = sorted((_labels(pr) - {NEEDS_OWNER_REVIEW}) | {CONSOLIDATED})
+            labels = [label for label in labels if not label.startswith("queue:rank-")]
+            api("-X", "PUT", f"repos/{repo}/issues/{number}/labels", payload={"labels": labels}, check=False)
+            api("-X", "POST", f"repos/{repo}/issues/{number}/comments", check=False, payload={
+                "body": f"🔀 Admin-approval bundle: এই PR #{host['number']}-এ fold হলো — সেখানে একবার Approve-ই যথেষ্ট।"})
+            api("-X", "PATCH", f"repos/{repo}/pulls/{number}", payload={"state": "closed"}, check=False)
+            report["folded"].append(number)
+        elif result == "conflict":
+            _upsert_comment(repo, number, CONFLICT_MARKER, (
+                f"{CONFLICT_MARKER}\n⚠️ Admin bundle #{host['number']}-এ fold করতে গিয়ে merge conflict — "
+                "এই PR আলাদাভাবেই Approve লাগবে (বা conflict মিটিয়ে push করুন)।"), api)
+            report["conflict"].append(number)
+        else:
+            report["error"].append(number)
+    if report["folded"]:
+        folded = ", ".join(f"#{n}" for n in report["folded"])
+        api("-X", "POST", f"repos/{repo}/issues/{host['number']}/comments", check=False, payload={
+            "body": f"🔀 Admin-approval bundle: {folded} এই PR-এ fold হয়েছে। CI আবার চলবে; তারপর একবার Approve।"})
+    print(f"::notice::owner bundle host=#{host['number']} {json.dumps(report)}")
+    return report
+
+
+def _rerun_landing(repo: str, head_sha: str, api: Gh) -> bool:
+    runs = api(f"repos/{repo}/actions/workflows/unified-pipeline.yml/runs?head_sha={head_sha}&event=pull_request&per_page=5",
+               check=False) or {}
+    for run in runs.get("workflow_runs") or []:
+        jobs = api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100", check=False) or {}
+        for job in jobs.get("jobs") or []:
+            if job.get("name") == LANDING_JOB and job.get("status") == "completed":
+                return api("-X", "POST", f"repos/{repo}/actions/jobs/{job['id']}/rerun", check=False) is not None
+    return False
+
+
+def approved(repo: str, number: int, reviewer: str, *, api: Gh = gh) -> dict:
+    allowed, never = guard.load_owner_approvers()
+    pr = api(f"repos/{repo}/pulls/{number}")
+    login = reviewer.lower()
+    author = str((pr.get("user") or {}).get("login") or "").lower()
+    if login not in allowed or login in never or login == author:
+        print(f"::notice::{reviewer} is not an allowlisted org owner for this PR; approval ignored.")
+        return {"released": False, "reason": "not_an_owner_approver"}
+    if pr.get("state") != "open" or NEEDS_OWNER_REVIEW not in _labels(pr):
+        return {"released": False, "reason": "no_owner_hold"}
+    api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{NEEDS_OWNER_REVIEW}", check=False)
+    main_sha = (api(f"repos/{repo}/git/ref/heads/main").get("object") or {}).get("sha")
+    head_sha = pr["head"]["sha"]
+    if pr["base"]["sha"] != main_sha or pr.get("mergeable_state") == "behind":
+        # বাংলা: main সরে গেছে → branch update (PAT push-এ CI চলে); guard approval-এর ছাপ মিলিয়ে নেবে।
+        api("-X", "PUT", f"repos/{repo}/pulls/{number}/update-branch",
+            payload={"expected_head_sha": head_sha}, check=False)
+        action = "update_branch"
+    else:
+        action = "rerun_landing" if _rerun_landing(repo, head_sha, api) else "await_next_ci"
+    api("-X", "POST", f"repos/{repo}/issues/{number}/comments", check=False, payload={
+        "body": f"✅ @{reviewer} (org owner) Approve করেছেন — admin hold উঠল, PR queue-তে ফিরল (`{action}`)।"})
+    return {"released": True, "action": action}
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=["hold", "bundle", "approved"])
+    parser.add_argument("--repo", default=os.getenv("GITHUB_REPOSITORY", guard.REPO))
+    parser.add_argument("--pr", type=int)
+    parser.add_argument("--reviewer", default=os.getenv("REVIEWER", ""))
+    args = parser.parse_args(argv)
+    if args.command == "bundle":
+        print(json.dumps(bundle(args.repo)))
+        return 0
+    if not args.pr:
+        parser.error("--pr is required")
+    if args.command == "hold":
+        try:
+            reasons = json.loads(os.getenv("ADMIN_REASONS") or "[]")
+        except ValueError:
+            reasons = []
+        if not reasons and os.getenv("HOLD_REASON") and os.getenv("HOLD_REASON") != "owner_approval_required":
+            reasons = [os.environ["HOLD_REASON"]]
+        print(json.dumps(hold(args.repo, args.pr, [str(r) for r in reasons])))
+        return 0
+    print(json.dumps(approved(args.repo, args.pr, args.reviewer)))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

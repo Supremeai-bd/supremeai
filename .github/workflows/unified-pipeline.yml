@@ -74,10 +74,12 @@ concurrency:
 # `environment: production` purely as "scoping/secret context" and that silently
 # converted every pull request into a stack of manual approvals.
 #
-# `environment:` is now allowed in exactly two situations, and both are pinned
-# by tests/ci/test_deploy_environment_split.py:
-#   1. `auto-merge-high-risk` -> `production-approval`: the owner review gate for
-#      protected changes (this approval is the protection, keep it).
+# `environment:` is now allowed in exactly one situation, pinned by
+# tests/ci/test_deploy_environment_split.py:
+#   1. (retired, #1420) Owner approval is no longer an environment gate. An
+#      admin-critical PR is labelled `queue:needs-owner-review`, leaves the
+#      queue, and lands after an org owner presses the PR "Approve" button
+#      (see `owner-review-hold` and .github/workflows/owner-approval.yml).
 #   2. The post-merge deploy path -> `production`: `deploy-and-verify` (resolves
 #      the deploy matrix from `vars.RENDER_*_SERVICE_ID`), `deploy-render-services`
 #      (production `RENDER_API_KEY_*`), `deploy-cloudflare`, `deploy-vercel`.
@@ -87,13 +89,13 @@ concurrency:
 #
 # Everything else — every Tier 1/Tier 2 gate and the landing decision — runs
 # with NO environment and therefore never prompts. Net effect: a pull request
-# needs zero approvals (except the deliberate owner review for protected paths);
+# needs zero approvals (except an owner's PR Approve on admin-critical changes);
 # a merge needs one approval, or none at all once the required reviewers are
 # removed from `production`.
 #
 # To remove the prompts entirely without touching this file: delete the required
-# reviewers from the `production` environment in GitHub. Keep the reviewers on
-# `production-approval` (see the comment above `auto-merge-high-risk`).
+# reviewers from the `production` environment in GitHub. `production-approval`
+# is no longer referenced by any job.
 # =============================================================================
 
 jobs:
@@ -491,7 +493,7 @@ jobs:
 
       - name: Critical Security & Architecture Guards Suite
         run: |
-          pytest -q core/tests/unit_light/test_source_discovery.py gateway/tests/test_source_discovery_proxy.py tests/test_bridge_landing_watchdog.py tests/test_ai_semantic_pr_verifier.py tests/ci/test_workflow_annotation_summary.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py
+          pytest -q core/tests/unit_light/test_source_discovery.py gateway/tests/test_source_discovery_proxy.py tests/test_bridge_landing_watchdog.py tests/test_ai_semantic_pr_verifier.py tests/ci/test_workflow_annotation_summary.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/ci/test_owner_approval.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py
           python scripts/ops/wiring_atlas.py --check
 
       # Core and Gateway changes can break satellite contracts without touching
@@ -890,6 +892,7 @@ jobs:
     outputs:
       decision: ${{ steps.guard.outputs.decision }}
       reason: ${{ steps.guard.outputs.reason }}
+      admin_reasons: ${{ steps.guard.outputs.admin_reasons }}
     steps:
       # Run the policy from the trusted base commit; a PR cannot edit the
       # Python policy it is being evaluated against.
@@ -945,7 +948,8 @@ jobs:
                   return values
 
               before = _read_outputs()
-              if rc == 0 and before.get("decision") == "AUTO_MERGE":
+              # বাংলা: org owner Approve করলে advisor আর hold করতে পারে না (নইলে চিরকাল loop)।
+              if rc == 0 and before.get("decision") == "AUTO_MERGE" and before.get("reason") != "owner_approved":
                   advisor_out = os.path.join(os.environ.get("RUNNER_TEMP", "."), "advisor.json")
                   try:
                       with open(advisor_out, "w", encoding="utf-8") as fh:
@@ -989,38 +993,56 @@ jobs:
               sys.exit("Unsupported trusted base landing guard CLI; no landing authorized.")
           PY
 
-  # The ONLY job in this pipeline using the approval-bearing environment
-  # (`production-approval`, the one with a required reviewer): protected changes
-  # — provider core, auth, workflows, registry/blueprint — stop here for a human.
-  # `production-approval` is the ONLY human stop in the whole pipeline. No other
-  # job may declare it: putting it on a deploy or merge job re-introduces a manual
-  # approval on every merge and stalls auto-deploy. (`production` is a different
-  # thing — it also has required reviewers and is restricted to the two
-  # main-only platform deploys; read the ENVIRONMENT RULE at the top of this file
-  # before adding `environment:` anywhere.)
-  # Invariant pinned by tests/ci/test_deploy_environment_split.py.
-  auto-merge-high-risk:
-    name: "Owner Review (Protected PR)"
+  # বাংলা (#1420): admin approval আর environment gate নয়। OWNER_REVIEW হলে PR
+  # `queue:needs-owner-review` লেবেল পায় — queue:needs-fix-এর মতো queue-এর বাইরে,
+  # rank নেই, বাকি queue চলতেই থাকে। একাধিক এমন PR থাকলে সেগুলো একটি bundle PR-এ
+  # fold হয় → একবার Approve। org owner (config/owner_approvers.json) PR-এর
+  # "Approve" বাটন চাপলে owner-approval.yml লেবেল সরায় ও landing আবার চালায়;
+  # trusted-base guard approval যাচাই করে AUTO_MERGE (reason=owner_approved) দেয়।
+  # এই job কখনো merge করে না; শুধু লেবেল/মন্তব্য/bundle।
+  owner-review-hold:
+    name: "Owner Review Hold (out of queue)"
     if: >-
       !cancelled() && needs.ai-evaluate-and-approve.result == 'success' &&
       needs.ai-evaluate-and-approve.outputs.decision == 'OWNER_REVIEW'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     needs: [ai-evaluate-and-approve]
-    environment: production-approval
-    permissions: {}
+    concurrency:
+      group: owner-review-bundle
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
     steps:
-      - run: echo "Protected changes approved via the production environment."
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: _verifier-base
+          persist-credentials: false
+      - name: Label out of queue, explain why, bundle pending owner reviews
+        working-directory: _verifier-base
+        env:
+          # বাংলা: bundle push-এ CI চালাতে PAT লাগে (GITHUB_TOKEN push CI trigger করে না)।
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HOLD_REASON: ${{ needs.ai-evaluate-and-approve.outputs.reason }}
+          ADMIN_REASONS: ${{ needs.ai-evaluate-and-approve.outputs.admin_reasons }}
+        run: |
+          if [ ! -f scripts/ci/owner_approval.py ]; then
+            echo "::notice::Trusted base predates owner_approval.py (first rollout); owner merges this PR manually."
+            exit 0
+          fi
+          python3 scripts/ci/owner_approval.py hold --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
 
   merge-verified-pr:
     name: "Merge Verified PR"
     if: >-
       always() && !cancelled() && needs.ai-evaluate-and-approve.result == 'success' &&
-      (needs.ai-evaluate-and-approve.outputs.decision == 'AUTO_MERGE' ||
-       (needs.ai-evaluate-and-approve.outputs.decision == 'OWNER_REVIEW' &&
-        needs.auto-merge-high-risk.result == 'success'))
+      needs.ai-evaluate-and-approve.outputs.decision == 'AUTO_MERGE'
     runs-on: ubuntu-24.04
-    needs: [ai-evaluate-and-approve, auto-merge-high-risk]
+    needs: [ai-evaluate-and-approve]
     timeout-minutes: 5
     # Serialize our own landings so one cannot move main during another's recheck.
     concurrency:
@@ -1049,6 +1071,14 @@ jobs:
           else
             echo "🩺 Auto-doctor: no recheck log captured for this run — nothing to prescribe." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Release the owner-review hold after a verified owner approval
+        # বাংলা: owner-approval.yml ব্যর্থ হলেও approved PR queue-তে ফেরে (rank gate-এর আগে)।
+        if: needs.ai-evaluate-and-approve.outputs.reason == 'owner_approved'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUM: ${{ github.event.pull_request.number }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUM/labels/queue:needs-owner-review" || true
 
       - name: Enforce PR queue Rank-1 gate
         # বাংলা: Tier 1-এর পরে queue বদলাতে পারে; একই selector দিয়ে fresh merge-time recheck।
