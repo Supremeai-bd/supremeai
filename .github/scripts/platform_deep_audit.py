@@ -45,8 +45,10 @@ REPO = os.environ.get("GITHUB_REPOSITORY", "SaifulHaqueNiloy/supremeai")
 TRACKER_PREFIX = "[deep-audit]"
 FP_MARK = "deep-audit-fp:"  # issue-তে fingerprint-এর hidden marker
 HTTP_TIMEOUT_DEFAULT = 20
-MIRROR_TARGET_REPO = "paykaribazaronline/supremeai"
-MIRROR_ORIGIN_REPO = "SaifulHaqueNiloy/supremeai"
+# #1339: old mirror target/origin repos are gone (HTTP 404); live pair is
+# supremeai <-> supremeai-public (scripts/ops/public_mirror_sync.py).
+MIRROR_TARGET_REPO = os.environ.get("MIRROR_TARGET_REPO", "Supremeai-bd/supremeai-public")
+MIRROR_ORIGIN_REPO = os.environ.get("MIRROR_ORIGIN_REPO", os.environ.get("GITHUB_REPOSITORY", "Supremeai-bd/supremeai"))
 
 # বাংলা (#25): Google API key-এ HTTP-referrer restriction থাকলে probe-এর referer
 # ফাঁকা (`<empty>`) হলে Google 403 "Requests from referer <empty> are blocked."
