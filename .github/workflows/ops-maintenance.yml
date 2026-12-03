@@ -171,7 +171,7 @@ on:
         default: false
         type: boolean
       run_db_pool_health:
-        description: 'Run DB/pool health probe arm (pgBouncer/quota report)'
+        description: 'Run DB arms: live read-only schema contract + pool health probe'
         required: false
         default: false
         type: boolean
@@ -1492,7 +1492,11 @@ jobs:
     # and exit 2 (setup/connection error) are warnings, so a transient/secret issue
     # never silently reds the nightly bundle. Requires secret DB_SCHEMA_CHECK_URL
     # (Supavisor pooler / IPv4 connection string for the ci_schema_check_ro role).
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    # Cron-pinned (repo convention) + opt-in on dispatch. Reuses run_db_pool_health
+    # because the workflow is at GitHub's 25-input workflow_dispatch limit.
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '0 3 * * *') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.run_db_pool_health == true || inputs.run_all == true))
     concurrency:
       group: nightly-ops-db-schema-contract
       cancel-in-progress: false
@@ -1516,8 +1520,13 @@ jobs:
         run: pip install --quiet psycopg2-binary pyyaml
       - name: Run live schema contract check (read-only)
         run: |
+          # GitHub's default shell is `bash -e`; disable errexit so the exit
+          # code can be mapped instead of aborting the step on exit 3/2.
+          set +e
           python scripts/ci/check_database_schema.py
           code=$?
+          set -e
+          echo "check_database_schema.py exit code: $code"
           if [ "$code" -eq 1 ]; then
             echo "::error::Schema contract drift detected (required/blocking issues)."
             exit 1

@@ -256,9 +256,11 @@ functions:
   exec_sql:
     required: false
     note: >-
-      called at 5 sites (core/api/routes/scheduled_tasks.py:76,
-      deep_research.py:126, branch_conversations.py:79+95,
-      prompt_templates.py:281) but NO in-repo migration defines it — the
-      definition exists only by hand on prod, which is the drift itself.
-      Owner-lane: version a security-definer exec_sql (locked search_path,
-      service_role-only EXECUTE) as a migration; then flip required:true.
+      RE-VERIFIED 2026-12-03 (live read-only audit, prod xtvkltz…): exec_sql does
+      NOT exist in ANY prod schema, and the repo has NO remaining .rpc("exec_sql")
+      callers (the former call sites in scheduled_tasks / deep_research /
+      branch_conversations / prompt_templates now say schema is managed by
+      versioned migrations). This warning is therefore expected and benign.
+      Owner-lane: delete this entry once confirmed nothing external calls it;
+      only re-add (required:true) together with a versioned security-definer
+      migration if a caller is ever reintroduced.
