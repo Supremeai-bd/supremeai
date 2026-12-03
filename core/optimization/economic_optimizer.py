@@ -57,6 +57,24 @@ class RoutingDecision:
     candidates: list[ModelConfig]
     reason: str = ""
 
+    def to_canonical(self):
+        # বাংলা মন্তব্য (#1100 ফেজ ১): খরচ-নীতির সিদ্ধান্ত ক্যানোনিক্যাল স্কিমায়
+        # প্রজেক্ট — পাঁচ রাউটারের সিদ্ধান্ত এখন এক ভাষায় তুলনাযোগ্য।
+        from core.contracts.routing_decision import CanonicalRoutingDecision, normalize_strategy
+
+        return CanonicalRoutingDecision(
+            strategy=normalize_strategy("cheapest"),
+            model=self.model_config.name if self.model_config else "",
+            provider=self.model_config.provider if self.model_config else "",
+            reason=self.reason,
+            estimated_cost_usd=self.estimated_cost_usd,
+            details={
+                "action": self.action,
+                "is_affordable": self.is_affordable,
+                "candidates": [c.name for c in self.candidates],
+            },
+        )
+
 
 class EconomicRouter:
     """
