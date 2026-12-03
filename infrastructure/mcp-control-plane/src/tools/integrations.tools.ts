@@ -64,11 +64,18 @@ export async function requestWriteApproval(
 /**
  * বাংলা মন্তব্য: কলার ইতিমধ্যে একটি অনুমোদিত request উপস্থাপন করেছে কি না যাচাই।
  * fail-closed — requestId না থাকলে বা APPROVED না হলে ব্যর্থ।
+ *
+ * #1296 হার্ডেনিং-এর একটি রিগ্রেশন ঠিক করা হলো এখানে: আগে provider হার্ডকোড করা
+ * ছিল "github" (`resolved.context.provider !== "github"`), ফলে যেকোনো
+ * non-github provider (যেমন uptimerobot.set_monitor_status) genuinely-approved
+ * request দিয়েও সবসময় ব্যর্থ হতো। এখন provider/action আলাদা, স্পষ্ট প্যারামিটার —
+ * কোনো স্ট্রিং-পার্সিং/প্রিফিক্স-ছাঁটা অনুমান নেই।
  */
-export function assertApproved(requestId: string | undefined, action: string): void {
+export function assertApproved(requestId: string | undefined, provider: string, action: string): void {
+  const label = `${provider}.${action}`;
   if (!requestId) {
     throw new Error(
-      `Forbidden: '${action}' requires human approval (HITL). ` +
+      `Forbidden: '${label}' requires human approval (HITL). ` +
         `Call once without approvalRequestId to receive a request ID, approve it via 'policy.approve' (admin role), ` +
         `then retry with approvalRequestId set.`,
     );
@@ -83,16 +90,11 @@ export function assertApproved(requestId: string | undefined, action: string): v
         `An admin must approve it via 'policy.approve' first.`,
     );
   }
-  // বাংলা মন্তব্য: #1296 হার্ডেনিং — অন্য action-এর অনুমোদিত request পুনঃব্যবহার বাধা।
-  // কল-সাইট টুল-নাম ("github.merge_pr") পাঠায়, request-এ সংরক্ষিত action হল
-  // ছোট-নাম ("merge_pr") — তাই "github." প্রিফিক্স ছেঁটে তুলনা করা হয়।
-  if (
-    resolved.context.provider !== "github" ||
-    resolved.context.action !== action.replace(/^github\./, "")
-  ) {
+  // বাংলা মন্তব্য: #1296 হার্ডেনিং — অন্য provider/action-এর অনুমোদিত request পুনঃব্যবহার বাধা।
+  if (resolved.context.provider !== provider || resolved.context.action !== action) {
     throw new Error(
       `Forbidden: approval request '${requestId}' was issued for ` +
-        `${resolved.context.provider}.${resolved.context.action}, not ${action}. ` +
+        `${resolved.context.provider}.${resolved.context.action}, not ${label}. ` +
         `Request a fresh approval for this exact action.`,
     );
   }
@@ -316,14 +318,19 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         assertAuthorizedRepo(owner, repo, "github.merge_pr");
 
         // বাংলা মন্তব্য: PR merge সবচেয়ে বিপজ্জনক লেখা — admin-এর নিচে সবসময় HITL।
-        // #1296: কলারের জমা দেওয়া approvalRequestId এখানেই যায়, যাতে অনুমোদিত id
-        // থাকলে pending ফেরত না এসে আসল merge পর্যন্ত যাওয়া যায়।
+        // #1296 (root-fix, PR #1305-এর call-site বাগ সংশোধন): কলারের জমা দেওয়া
+        // approvalRequestId অবশ্যই ৪র্থ positional parameter-এই যেতে হবে — ৩য়
+        // slot হলো provider ("github")। আগে এখানে approvalRequestId ভুলবশত ৩য়
+        // slot-এ (provider) পাস হচ্ছিল, ফলে request-এর context.provider কলুষিত
+        // হতো আর প্রকৃত approvalRequestId প্যারামিটার সবসময় undefined থাকত —
+        // #1296-এর শর্ট-সার্কিট কখনো ট্রিগার হতো না, অনুমোদনের পরেও রিট্রাই
+        // চিরকাল "HITL_APPROVAL_REQUIRED" ফেরত দিত (লাইভ রিগ্রেশন টেস্টে ধরা পড়েছে)।
         const pending = await requestWriteApproval("merge_pr", {
           owner, repo, pullNumber: pull_number, mergeMethod: merge_method ?? "squash",
           requestedBy: RequestContextStore.getRole(),
-        }, approvalRequestId);
+        }, "github", approvalRequestId);
         if (pending) {
-          assertApproved(approvalRequestId, "github.merge_pr");
+          assertApproved(approvalRequestId, "github", "merge_pr");
           return ok({
             action: "HITL_APPROVAL_REQUIRED",
             requestId: pending.request.id,
@@ -729,13 +736,16 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         if (!key) throw new Error("UPTIMEROBOT_API_KEY not configured");
 
         if (action === "delete") {
+          // বাংলা (#1296): approvalRequestId অবশ্যই ৪র্থ positional-এই যেতে হবে,
+          // নইলে অনুমোদনের পরেও রিট্রাই কখনো আসল delete পর্যন্ত পৌঁছাবে না।
           const pending = await requestWriteApproval(
             "delete_monitor",
             { monitorId: monitor_id, requestedBy: RequestContextStore.getRole() },
             "uptimerobot",
+            approvalRequestId,
           );
           if (pending) {
-            assertApproved(approvalRequestId, "uptimerobot.set_monitor_status(delete)");
+            assertApproved(approvalRequestId, "uptimerobot", "delete_monitor");
             return ok({
               action: "HITL_APPROVAL_REQUIRED",
               requestId: pending.request.id,
