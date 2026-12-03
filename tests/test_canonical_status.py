@@ -405,3 +405,90 @@ def test_severity_ordering_kept_the_worse_level_on_collapse():
     assert sev["DEGRADED"] > sev["UNKNOWN"] > sev["HEALTHY"], sev
     assert sev["UNHEALTHY"] > sev["DEGRADED"], sev
     assert "WARNING" not in sev and "CRITICAL" not in sev, "legacy members still keyed"
+
+
+# বাংলা মন্তব্য (#1102): gate-কে শুধু import নয়, বাস্তব RED/GREEN fixture দিয়ে যাচাই।
+@pytest.fixture
+def canonical_guard_tree(tmp_path):
+    from scripts.ci import duplication_guard
+
+    home = tmp_path / "core/contracts/canonical_status.py"
+    home.parent.mkdir(parents=True)
+    home.write_bytes((ROOT / "core/contracts/canonical_status.py").read_bytes())
+    return duplication_guard, tmp_path, home
+
+
+def test_guard_accepts_facade_import_without_executing_source(canonical_guard_tree):
+    guard, root, _ = canonical_guard_tree
+    source = root / "core/facade.py"
+    source.write_text("from core.contracts.canonical_status import HealthStatus, TaskType\nraise RuntimeError('must not execute')\n")
+    assert guard.check(root) == []
+
+
+@pytest.mark.parametrize("declaration", [
+    "class HealthStatus: pass\n",
+    "if True:\n    class TaskType: pass\n",
+    "def nested():\n    class HealthStatus: pass\n",
+])
+def test_guard_rejects_local_declarations_even_with_valid_canonical_home(canonical_guard_tree, declaration):
+    guard, root, _ = canonical_guard_tree
+    (root / "core/regression.py").write_text(declaration)
+    failures = guard.check(root)
+    assert len(failures) == 1
+    assert "core/regression.py:" in failures[0]
+    assert "must be imported" in failures[0]
+
+
+@pytest.mark.parametrize("replacement", [None, "# class HealthStatus(StrEnum): pass\n", "class HealthStatus: pass\n", "class :\n"])
+def test_guard_missing_or_invalid_home_is_not_a_permanent_exemption(canonical_guard_tree, replacement):
+    guard, root, home = canonical_guard_tree
+    if replacement is None:
+        home.unlink()
+    else:
+        home.write_text(replacement)
+    assert not guard._canonical_home_ok("HealthStatus", [home.relative_to(root).as_posix()], root)
+    assert any("missing or invalid canonical enum HealthStatus" in failure for failure in guard.check(root))
+
+
+def test_guard_does_not_exempt_unknown_name_or_wrong_home(canonical_guard_tree):
+    guard, root, _ = canonical_guard_tree
+    assert not guard._canonical_home_ok("NotAVocabulary", ["core/facade.py"], root)
+    assert not guard._canonical_home_ok("HealthStatus", ["core/facade.py"], root)
+
+
+def test_guard_fails_closed_on_uninspectable_production_file(canonical_guard_tree):
+    guard, root, _ = canonical_guard_tree
+    (root / "core/broken.py").write_text("class broken syntax\n")
+    assert any("cannot inspect source" in failure for failure in guard.check(root))
+
+
+def test_guard_excludes_test_fixture_classes_only(canonical_guard_tree):
+    guard, root, _ = canonical_guard_tree
+    tests = root / "core/tests"
+    tests.mkdir()
+    (tests / "test_fake.py").write_text("class HealthStatus: pass\n")
+    assert guard.check(root) == []
+    (root / "core/real.py").write_text("class HealthStatus: pass\n")
+    assert len(guard.check(root)) == 1
+
+
+def test_guard_cli_blocks_regression_and_is_in_fast_roster(canonical_guard_tree):
+    import subprocess
+    from scripts.ci.run_all_guards import GUARDS, is_fast
+
+    guard, root, _ = canonical_guard_tree
+    script = ROOT / "scripts/ci/duplication_guard.py"
+    assert subprocess.run([sys.executable, str(script), "--check", "--root", str(root)], capture_output=True).returncode == 0
+    (root / "core/regression.py").write_text("class TaskType: pass\n")
+    assert subprocess.run([sys.executable, str(script), "--check", "--root", str(root)], capture_output=True).returncode == 1
+    entry = ["python", "scripts/ci/duplication_guard.py", "--check"]
+    assert entry in GUARDS
+    assert is_fast(entry)
+
+
+def test_guard_rejects_second_definition_inside_canonical_home(canonical_guard_tree):
+    guard, root, home = canonical_guard_tree
+    with home.open("a") as stream:
+        stream.write("\nclass HealthStatus(StrEnum):\n    BROKEN = 'broken'\n")
+    assert not guard._canonical_home_ok("HealthStatus", [home.relative_to(root).as_posix()], root)
+    assert guard.check(root)
