@@ -586,11 +586,13 @@ class SupabaseDB:
             "error_message VARCHAR(1024),"
             "created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()"
             ");",
-            "CREATE INDEX IF NOT EXISTS idx_automation_executions_event_id ON automation_executions (event_id);",
+            # #1506: index names match the model/alembic (`ix_*`); the old `idx_*`
+            # names created a second, identical index next to the alembic one.
+            "CREATE INDEX IF NOT EXISTS ix_automation_executions_event_id ON automation_executions (event_id);",
             "CREATE INDEX IF NOT EXISTS idx_automation_executions_idempotency_key ON automation_executions (idempotency_key);",
-            "CREATE INDEX IF NOT EXISTS idx_automation_executions_workflow_key ON automation_executions (workflow_key);",
-            "CREATE INDEX IF NOT EXISTS idx_automation_executions_status ON automation_executions (status);",
-            "CREATE INDEX IF NOT EXISTS idx_automation_executions_trace_id ON automation_executions (trace_id);",
+            "CREATE INDEX IF NOT EXISTS ix_automation_executions_workflow_key ON automation_executions (workflow_key);",
+            "CREATE INDEX IF NOT EXISTS ix_automation_executions_status ON automation_executions (status);",
+            "CREATE INDEX IF NOT EXISTS ix_automation_executions_trace_id ON automation_executions (trace_id);",
             "CREATE UNIQUE INDEX IF NOT EXISTS uq_automation_workflow_idempotency ON automation_executions (workflow_key, idempotency_key);",
             "CREATE TABLE IF NOT EXISTS automation_execution_attempts ("
             "id VARCHAR(36) PRIMARY KEY,"
