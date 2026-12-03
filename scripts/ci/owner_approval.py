@@ -2,6 +2,7 @@
 """Owner-approval lane: out-of-queue hold, single bundle PR, release on owner Approve (#1420).
 
 বাংলা মন্তব্য — পুরো প্রবাহ:
+  0. `precheck` (PR আসামাত্র, full CI-র আগে): একই admin SSOT; লাগলে early hold।
   1. trusted-base guard OWNER_REVIEW দিলে `hold`: PR-এ `queue:needs-owner-review`
      লেবেল (queue:needs-fix-এর মতো queue-এর বাইরে, rank নেই — বাকি queue চলে),
      কেন admin লাগবে তার তালিকা একটি মন্তব্যে, তারপর `bundle`।
@@ -66,17 +67,21 @@ def _upsert_comment(repo: str, number: int, marker: str, body: str, api: Gh) -> 
         api("-X", "POST", f"repos/{repo}/issues/{number}/comments", payload={"body": body}, check=False)
 
 
-def hold_comment(reasons: list[str], approvers: set[str]) -> str:
+def hold_comment(reasons: list[str], approvers: set[str], *, early: bool = False) -> str:
     lines = "\n".join(f"- `{reason}`" for reason in reasons) or "- (advisor hold — বিস্তারিত run summary-তে)"
     names = ", ".join(f"@{name}" for name in sorted(approvers)) or "(config/owner_approvers.json খালি)"
+    # বাংলা: early = PR আসামাত্র (full CI-র আগে) hold; Approve-এর পর queue-তে ফিরে Rank-1 হলে একবার full CI।
+    status = ("Full CI এখনো চালানো হয়নি — Approve-এর পর Rank-1 হলে একবারই চলবে, সবুজ হলে merge।"
+              if early else "CI সবুজ।")
     return (f"{HOLD_MARKER}\n### 🔐 Admin approval দরকার — PR queue-এর বাইরে রাখা হলো\n\n"
-            f"CI সবুজ। এই পরিবর্তনগুলো admin-critical (#1420 নীতি):\n{lines}\n\n"
+            f"{status} এই পরিবর্তনগুলো admin-critical (#1420 নীতি):\n{lines}\n\n"
             f"**করণীয়:** নিচের যেকোনো org owner PR-এর **Files changed → Review changes → Approve** চাপুন: {names}\n"
             "Approve-এর পর PR নিজে থেকেই queue-তে ফিরে merge হবে। নতুন commit এলে (main merge বাদে) আবার Approve লাগবে।\n"
             "এর মধ্যে বাকি queue থেমে থাকে না।")
 
 
-def hold(repo: str, number: int, reasons: list[str], *, api: Gh = gh, folder: Callable[..., str] | None = None) -> dict:
+def hold(repo: str, number: int, reasons: list[str], *, api: Gh = gh, folder: Callable[..., str] | None = None,
+         early: bool = False, do_bundle: bool = True) -> dict:
     pr = api(f"repos/{repo}/pulls/{number}")
     if pr.get("state") != "open":
         return {"held": False, "reason": "pr_not_open"}
@@ -86,8 +91,36 @@ def hold(repo: str, number: int, reasons: list[str], *, api: Gh = gh, folder: Ca
     if NEEDS_OWNER_REVIEW not in _labels(pr):
         api("-X", "POST", f"repos/{repo}/issues/{number}/labels", payload={"labels": [NEEDS_OWNER_REVIEW]}, check=False)
     allowed, _ = guard.load_owner_approvers()
-    _upsert_comment(repo, number, HOLD_MARKER, hold_comment(reasons, allowed), api)
-    return {"held": True, "bundle": bundle(repo, api=api, folder=folder)}
+    _upsert_comment(repo, number, HOLD_MARKER, hold_comment(reasons, allowed, early=early), api)
+    return {"held": True, "bundle": bundle(repo, api=api, folder=folder) if do_bundle else None}
+
+
+def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
+    """বাংলা: PR আসামাত্র (full CI-র আগে) admin লাগবে কি না — শুধু GitHub API-র diff, PR code চলে না।
+
+    সিদ্ধান্ত landing guard-এর একই SSOT (`guard.admin_reasons` + unverified bridge) থেকে। admin লাগলে
+    এবং এই পরিবর্তনে allowlisted owner-এর Approve না থাকলে → early hold (queue-এর বাইরে)। আর admin না
+    লাগলে (যেমন author admin-path বাদ দিয়েছে) পুরনো hold লেবেল সরে — PR queue-তে ফেরে।
+    bundle এখানে নয় (PR context-এ push-যোগ্য PAT নেই) — main-push auto-update বা landing-hold করে।
+    চূড়ান্ত কর্তৃপক্ষ তবুও landing-এর trusted guard; এখানকার ব্যর্থতা fail-open (পুরনো পথ)।
+    """
+    pr = api(f"repos/{repo}/pulls/{number}")
+    if pr.get("state") != "open":
+        return {"admin": False, "held": False, "reason": "pr_not_open"}
+    head_sha, base_sha = pr["head"]["sha"], pr["base"]["sha"]
+    files = guard._changed_files(f"repos/{repo}/pulls/{number}", pr.get("changed_files"), api)
+    reasons = guard.admin_reasons(files, repo=repo, head_sha=head_sha, api=api)
+    if guard.is_unverified_bridge_pr(pr):
+        reasons.append("bridge_submitter_unverified")
+    if not reasons:
+        if NEEDS_OWNER_REVIEW in _labels(pr):
+            api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{NEEDS_OWNER_REVIEW}", check=False)
+        return {"admin": False, "held": False}
+    approver = guard.owner_approval(pr, files, repo=repo, head_sha=head_sha, base_sha=base_sha, api=api)
+    if approver:
+        return {"admin": True, "held": False, "approved_by": approver}
+    result = hold(repo, number, reasons, api=api, early=True, do_bundle=False)
+    return {"admin": True, "held": bool(result.get("held")), "reasons": reasons}
 
 
 def bundle_candidates(repo: str, api: Gh) -> list[dict]:
@@ -151,6 +184,10 @@ def _rerun_landing(repo: str, head_sha: str, api: Gh) -> bool:
         jobs = api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100", check=False) or {}
         for job in jobs.get("jobs") or []:
             if job.get("name") == LANDING_JOB and job.get("status") == "completed":
+                if job.get("conclusion") == "skipped":
+                    # বাংলা: early hold-এর হালকা (WAITING) run — landing একা rerun করলে আবার skip হয়;
+                    # পুরো run rerun → live queue-check: Rank-1 হলে full CI, নইলে WAITING (পরে auto-wake)।
+                    return api("-X", "POST", f"repos/{repo}/actions/runs/{run['id']}/rerun", check=False) is not None
                 return api("-X", "POST", f"repos/{repo}/actions/jobs/{job['id']}/rerun", check=False) is not None
     return False
 
@@ -182,7 +219,7 @@ def approved(repo: str, number: int, reviewer: str, *, api: Gh = gh) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["hold", "bundle", "approved"])
+    parser.add_argument("command", choices=["hold", "bundle", "approved", "precheck"])
     parser.add_argument("--repo", default=os.getenv("GITHUB_REPOSITORY", guard.REPO))
     parser.add_argument("--pr", type=int)
     parser.add_argument("--reviewer", default=os.getenv("REVIEWER", ""))
@@ -192,6 +229,19 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not args.pr:
         parser.error("--pr is required")
+    if args.command == "precheck":
+        # বাংলা: GITHUB_OUTPUT-এ held=true/false; ব্যর্থতায় held=false (fail-open — landing guard চূড়ান্ত)।
+        try:
+            result = precheck(args.repo, args.pr)
+        except Exception as exc:
+            print(f"::warning::Admin precheck unavailable ({type(exc).__name__}); landing guard decides later.")
+            result = {"admin": False, "held": False, "reason": "precheck_unavailable"}
+        out = os.getenv("GITHUB_OUTPUT")
+        if out:
+            with open(out, "a", encoding="utf-8") as stream:
+                stream.write(f"held={'true' if result.get('held') else 'false'}\n")
+        print(json.dumps(result))
+        return 0
     if args.command == "hold":
         try:
             reasons = json.loads(os.getenv("ADMIN_REASONS") or "[]")

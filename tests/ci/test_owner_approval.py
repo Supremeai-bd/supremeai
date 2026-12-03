@@ -120,3 +120,38 @@ def test_approval_workflow_runs_main_script_only_for_held_prs():
     assert "environment" not in job
     assert job["steps"][0]["with"]["ref"] == "main"
     assert not any("gh pr merge" in step.get("run", "") for step in job["steps"])
+
+
+# বাংলা: PR আসামাত্র (full CI-র আগে) admin precheck — landing guard-এর একই SSOT।
+def _precheck_api(monkeypatch, pr, reasons, approver=None):
+    monkeypatch.setattr(oa.guard, "_changed_files", lambda *a, **k: [{"filename": "x"}])
+    monkeypatch.setattr(oa.guard, "admin_reasons", lambda *a, **k: list(reasons))
+    monkeypatch.setattr(oa.guard, "owner_approval", lambda *a, **k: approver)
+    pr["changed_files"] = 1
+    return FakeApi([pr])
+
+
+def test_precheck_holds_admin_pr_early_without_bundling(monkeypatch):
+    api = _precheck_api(monkeypatch, _pr(5, ["queue:rank-2"]), ["render.yaml: deploy"])
+    result = oa.precheck(REPO, 5, api=api)
+    assert result["held"] is True and result["admin"] is True
+    assert (f"repos/{REPO}/issues/5/labels", {"labels": [oa.NEEDS_OWNER_REVIEW]}) in api.writes("POST")
+    body = next(p["body"] for path, p in api.writes("POST") if path.endswith("/comments"))
+    assert "Full CI এখনো চালানো হয়নি" in body and "CI সবুজ" not in body
+    assert not any("/issues?" in str(args[0]) for args, _ in api.calls)  # bundle নয়
+
+
+def test_precheck_releases_stale_hold_and_respects_existing_approval(monkeypatch):
+    api = _precheck_api(monkeypatch, _pr(5, [oa.NEEDS_OWNER_REVIEW]), [])
+    assert oa.precheck(REPO, 5, api=api) == {"admin": False, "held": False}
+    assert (f"repos/{REPO}/issues/5/labels/{oa.NEEDS_OWNER_REVIEW}", None) in api.writes("DELETE")
+    api = _precheck_api(monkeypatch, _pr(6), ["render.yaml: deploy"], approver="itnjel")
+    assert oa.precheck(REPO, 6, api=api)["held"] is False and not api.writes("POST")
+
+
+def test_approval_of_an_early_held_pr_reruns_the_whole_waiting_run():
+    api = FakeApi([_pr(5, [oa.NEEDS_OWNER_REVIEW])],
+                  runs={"jobs": [{"id": 77, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "skipped"}]})
+    assert oa.approved(REPO, 5, "itnjel", api=api)["action"] == "rerun_landing"
+    assert (f"repos/{REPO}/actions/runs/7/rerun", None) in api.writes("POST")
+    assert (f"repos/{REPO}/actions/jobs/77/rerun", None) not in api.writes("POST")

@@ -45,10 +45,10 @@
 │                                                                              │
 │  [Stage 0: resolve-execution-tier (<10s)]                                    │
 │   └─► sync_pr_queue_labels.py --live-queue --check-pr <N>                    │
-│        ├─ Rank-1 সুস্থ থাকলে -> eligible=true                                │
-│        ├─ Disjoint-file PR হলে -> সমান্তরাল (Parallel) eligible=true         │
-│        └─ উচ্চ-র‍্যাঙ্কের PR CONFLICTING বা CI-FAILED হলে ->                 │
-│           স্বয়ংক্রিয়ভাবে বাইপাস করে পরবর্তী সুস্থ PR-কে eligible=true প্রদান │
+│        ├─ শুধু আসল Rank-1 (effective_head) -> eligible=true (full CI)        │
+│        ├─ বাকিরা হালকা WAITING: conflict/admin হলে queue-এর বাইরে, নইলে rank  │
+│        └─ উচ্চ-র‍্যাঙ্কের PR CONFLICTING বা CI-FAILED হলে -> needs-fix;       │
+│           পরের সুস্থ PR Rank-1 হয়ে queue-advance job-এ full CI-তে জাগে      │
 │                                                                              │
 │  [Tier 1: AI Semantic Verifier]                                              │
 │   └─► ai_semantic_pr_verifier.py --pr <N>                                    │
@@ -63,8 +63,8 @@
 ### সমাধান ১: CI-Failure ও Conflict বাইপাসসহ নন-ব্লকিং কিউ (`scripts/ci/sync_pr_queue_labels.py`)
 - `_pr_live_meta(repo, pr_num)` ফাংশনটি প্রতিটি খোলা PR-এর `files`, `mergeable`, এবং `statusCheckRollup` একসাথে পরিদর্শন করে।
 - কোনো উচ্চ-র‍্যাঙ্কের PR যদি `CONFLICTING` হয় **অথবা** তার সর্বশেষ কমিটে কোনো সম্পন্ন চেক `FAILURE` / `TIMED_OUT` / `ACTION_REQUIRED` হয়:
-  1. `_disjoint_parallel_allowed()` এবং `--next-pr` স্বয়ংক্রিয়ভাবে ওই ভাঙা PR-কে স্কিপ করে (PR-টি ক্লোজ না করেই!)।
-  2. পেছনে থাকা সুস্থ `MERGEABLE` PR সঙ্গে সঙ্গে `eligible=true` পেয়ে টেস্ট ও অটো-মার্জ সম্পন্ন করতে পারে।
+  1. `effective_head()` (`--check-pr` ও `--next-pr` উভয়ের selector) ওই ভাঙা PR-কে স্কিপ করে ও `queue:needs-fix` দেয় (PR-টি ক্লোজ না করেই!)।
+  2. পেছনের সুস্থ `MERGEABLE` PR Rank-1 হয়; `queue-advance` job তাকে full CI-তে জাগায়, সবুজ হলে অটো-মার্জ।
   3. ভাঙা PR-এ এজেন্ট নতুন ফিক্স কমিট পুশ করামাত্র (`headRefOid` বদলে গেলে) সেটি আবার স্বয়ংক্রিয়ভাবে সক্রিয় লেনে ফিরে আসে।
 
 ### সমাধান ২: এজেন্টদের প্রাক-কাজ রাডার — `--flight-deck` (`scripts/ci/sync_pr_queue_labels.py`)
