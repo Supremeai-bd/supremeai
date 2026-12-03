@@ -2,6 +2,7 @@ import asyncio
 import time
 from typing import Any
 
+from core.contracts.canonical_status import is_healthy
 from core.monitoring.logging_config import logger
 from core.services.config_service import ConfigService
 
@@ -34,7 +35,11 @@ class HealthMonitor:
                 logger.warning(f"Could not start metrics server: {exc}")
 
     def register_probe(self, name: str, probe_fn: Any) -> None:
-        """Register a custom health check probe."""
+        """Register a noncritical probe: health dicts expose ``status``.
+
+        Status-less payloads (e.g. Tier8 lifecycle telemetry) are diagnostics,
+        not health evidence. Raw payloads remain visible under ``probes``.
+        """
         # বাংলা মন্তব্য: কাস্টম হেলথ চেক প্রোব রেজিস্টার করার জন্য
         self.probes[name] = probe_fn
 
@@ -102,6 +107,12 @@ class HealthMonitor:
                 probe_results[name] = res
             except Exception as e:
                 probe_results[name] = {"status": "error", "message": str(e)}
+            # বাংলা মন্তব্য (#1087): explicit health failure/UNKNOWN বা exception
+            # aggregate ও gauge-এও দৃশ্যমান; custom probes readiness-critical নয়।
+            # Tier8-এর status-less running/counts payload স্বাস্থ্য-রায় নয়।
+            payload = probe_results[name]
+            if isinstance(payload, dict) and "status" in payload and not is_healthy(payload["status"]):
+                status = "degraded"
 
         result = {
             "status": status,
