@@ -73,6 +73,20 @@ class RoutingDecision:
             "details": self.details,
         }
 
+    def to_canonical(self):
+        # বাংলা মন্তব্য (#1100 ফেজ ১): টিয়ার-শাসনের সিদ্ধান্ত ক্যানোনিক্যাল স্কিমায়।
+        from core.contracts.routing_decision import CanonicalRoutingDecision, normalize_strategy
+
+        return CanonicalRoutingDecision(
+            decision_id=self.decision_id,
+            strategy=normalize_strategy("governance"),
+            provider=self.provider,
+            tier=self.tier.value if hasattr(self.tier, "value") else str(self.tier),
+            reason=self.reason,
+            timestamp=self.timestamp,
+            details=self.to_dict(),
+        )
+
 
 # ─── Tier classification rules ──────────────────────────────────────────────
 
