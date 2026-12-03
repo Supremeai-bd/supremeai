@@ -1,0 +1,174 @@
+"""বাংলা মন্তব্য: #1496 — job expressions-এর offline dispatch truth-table; live dispatch নয়।"""
+
+import ast
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = yaml.safe_load((ROOT / ".github/workflows/ops-maintenance.yml").read_text())
+JOBS = WORKFLOW["jobs"]
+INPUTS = WORKFLOW.get("on", WORKFLOW.get(True))["workflow_dispatch"]["inputs"]
+RESOLVE = "resolve-execution-tier"
+MUTATING = {"script-index-auto-regen", "pr-queue-rank-sync", "apply-agent-rule-proposals", "failure-register"}
+DISABLED = {"dast", "e2e-customer", "load-locust", "db-pool-health"}
+LEGACY = {
+    "run_garak_redteam": "garak-redteam",
+    "run_daily_health_report": "daily-10am-bdt-health-report",
+    "run_ai_safety": "ai-safety", "run_passk": "mission-passk",
+    "run_live_smoke": "live-smoke", "run_db_retention": "db-retention",
+    "run_stale_mutex": "stale-mutex", "run_platform_sweep": "platform-sweep",
+    "run_platform_deep_audit": "platform-deep-audit",
+    "run_docs_garbage_sweep": "docs-garbage-sweep", "run_rate_limit_trend": "rate-limit-trend",
+    "run_branch_retention": "branch-retention", "run_constitution": "constitution",
+    "run_self_audit": "self-audit", "run_silent_error": "silent-error",
+    "run_workflow_runs_retention": "workflow-runs-retention", "run_chaos_suite": "chaos-suite",
+    "run_browser_e2e": "browser-e2e", "run_db_pool_health": "db-schema-contract",
+    "run_opportunistic_audit": "evaluate-opportunistic-audit", "run_test_local_runner": "test-local-runner",
+}
+CRON_COMMON = set("""ai-safety mission-passk platform-sweep vault-synth-check platform-deep-audit
+ graph-health-sweep rate-limit-trend docs-garbage-sweep stale-mutex live-smoke daily-key-health-sweep
+ db-retention chaos-suite browser-e2e db-schema-contract branch-retention guard-roster silent-error
+ constitution self-audit workflow-runs-retention watchdog failure-register kaggle-learning
+ secret-hygiene-guards daily-10am-bdt-health-report redis-quota-monitor garak-redteam tracker-freshness
+ run-guards-registry-check rate-limit-inventory memory-backend-census apply-agent-rule-proposals
+ pr-queue-rank-sync script-index-auto-regen""".split())
+
+
+def enabled(job, *, event="workflow_dispatch", arms="", online=True, main=True, values=None):
+    # বাংলা: শুধু এই expression grammar ব্যাখ্যা করি; eval/shell/network চালাই না।
+    condition = JOBS[job].get("if", True)
+    if isinstance(condition, bool):
+        return condition
+    settings = {key: spec.get("default", "") for key, spec in INPUTS.items()}
+    settings.update(values or {})
+    settings["arms"] = arms
+    replacements = {
+        "github.event_name": event, "github.event.schedule": "0 3 * * *",
+        "github.ref": "refs/heads/main" if main else "refs/heads/rehearsal",
+        "needs.resolve-execution-tier.outputs.is_local_online": "true" if online else "false",
+        "needs.evaluate-opportunistic-audit.outputs.should_run": "false",
+    }
+    for key in sorted(replacements, key=len, reverse=True):
+        condition = condition.replace(key, repr(replacements[key]))
+    condition = re.sub(r"inputs\.(\w+)", lambda m: repr(settings.get(m[1], "")), condition)
+    condition = condition.replace("&&", " and ").replace("||", " or ")
+
+    def visit(node):
+        if isinstance(node, ast.Constant):
+            return node.value
+        if isinstance(node, ast.Name) and node.id in {"true", "false"}:
+            return node.id == "true"
+        if isinstance(node, ast.BoolOp):
+            values = [bool(visit(v)) for v in node.values]
+            return all(values) if isinstance(node.op, ast.And) else any(values)
+        if isinstance(node, ast.Compare) and len(node.ops) == 1:
+            left, right = visit(node.left), visit(node.comparators[0])
+            if isinstance(node.ops[0], ast.Eq):
+                return left == right
+            if isinstance(node.ops[0], ast.NotEq):
+                return left != right
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            args = [visit(a) for a in node.args]
+            if node.func.id == "contains":
+                return str(args[1]).lower() in str(args[0]).lower()
+            if node.func.id == "format":
+                return args[0].format(*args[1:])
+        raise AssertionError(f"বাংলা: unsupported test expression: {ast.dump(node)}")
+
+    return bool(visit(ast.parse(condition, mode="eval").body))
+
+
+def selected(**kwargs):
+    return {job for job in JOBS if enabled(job, **kwargs)}
+
+
+def test_default_dispatch_starts_no_maintenance_arms():
+    assert selected() == {RESOLVE}
+
+
+def test_schema_audit_alone_cannot_trigger_mutating_arms():
+    assert selected(arms="db-schema-contract") == {RESOLVE, "db-schema-contract"}
+
+
+@pytest.mark.parametrize("arm", sorted(MUTATING))
+def test_mutating_arm_requires_exact_explicit_selection(arm):
+    assert selected(arms=arm) == {RESOLVE, arm}
+    for other in ("", "db-schema-contract", "x-" + arm, arm + "-extra", "db-schema-contract, " + arm):
+        assert not enabled(arm, arms=other)
+
+
+def test_multiple_explicit_arms_without_substring_aliasing():
+    assert selected(arms="db-schema-contract,rate-limit-inventory") == {
+        RESOLVE, "db-schema-contract", "rate-limit-inventory",
+    }
+
+
+@pytest.mark.parametrize("legacy,job", LEGACY.items())
+def test_existing_live_boolean_inputs_stay_compatible_without_blast_radius(legacy, job):
+    assert legacy in INPUTS
+    assert selected(values={legacy: True}) == {RESOLVE, job}
+
+
+@pytest.mark.parametrize("online", [True, False])
+def test_deep_audit_uses_only_the_correct_runner_tier(online):
+    chosen = "deep-audit-local" if online else "deep-audit"
+    assert selected(arms="deep-audit", online=online) == {RESOLVE, chosen}
+    assert selected(values={"run_deep_audit": True}, online=online) == {RESOLVE, chosen}
+
+
+@pytest.mark.parametrize("online", [True, False])
+def test_scheduled_cron_coverage_is_unchanged(online):
+    chosen = "deep-audit-local" if online else "deep-audit"
+    assert selected(event="schedule", online=online) == CRON_COMMON | {RESOLVE, chosen}
+
+
+def test_run_all_remains_explicit_full_sweep_not_passive_rehearsal():
+    jobs = selected(values={"run_all": True})
+    assert MUTATING <= jobs
+    assert not (jobs & DISABLED)
+    assert "production-passive-baseline" not in jobs
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_passive_rehearsal_branch_and_run_all_constraints_are_preserved(legacy):
+    kwargs = {"values": {"run_dast": True}} if legacy else {"arms": "production-passive-baseline"}
+    assert not enabled("production-passive-baseline", **kwargs)
+    assert enabled("production-passive-baseline", main=False, **kwargs)
+    kwargs["values"] = {**kwargs.get("values", {}), "run_all": True}
+    assert not enabled("production-passive-baseline", main=False, **kwargs)
+
+
+@pytest.mark.parametrize("job", sorted(DISABLED))
+def test_disabled_arms_cannot_be_resurrected(job):
+    assert JOBS[job]["if"] is False
+    assert not enabled(job, arms=job, values={"run_all": True})
+
+
+def test_input_cap_reclaimed_from_noop_and_no_undeclared_input_references():
+    assert len(INPUTS) <= 25
+    assert INPUTS["arms"]["type"] == "string"
+    assert INPUTS["arms"]["default"] == ""
+    assert "run_load_locust" not in INPUTS
+    refs = set(re.findall(r"inputs\.(\w+)", (ROOT / ".github/workflows/ops-maintenance.yml").read_text()))
+    assert refs <= INPUTS.keys()
+
+
+ARMS = sorted(set(re.findall(r"contains\(format\(',\{0\},', inputs.arms\), ',([^,]+),'\)",
+                            (ROOT / ".github/workflows/ops-maintenance.yml").read_text())))
+
+
+@pytest.mark.parametrize("arm", ARMS)
+def test_every_dispatch_selector_is_isolated(arm):
+    if arm == "production-passive-baseline":
+        assert selected(arms=arm, main=False) == {arm}
+    else:
+        job = "deep-audit-local" if arm == "deep-audit" else arm
+        assert selected(arms=arm) == {RESOLVE, job}
+
+
+@pytest.mark.parametrize("arms", ["all", "run_all", "*", "unknown-arm", "db-schema-contract-extra"])
+def test_unknown_or_wildcard_arms_do_not_broaden_dispatch(arms):
+    assert selected(arms=arms) == {RESOLVE}
