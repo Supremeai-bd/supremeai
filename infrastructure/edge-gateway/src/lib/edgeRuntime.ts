@@ -379,11 +379,49 @@ export function isEmbeddedClientOrigin(origin: string | null | undefined): boole
       return true;
     }
     const hostname = parsed.hostname.toLowerCase();
-    return hostname === 'tauri.localhost' || hostname.endsWith('.tauri.localhost');
+    // বাংলা মন্তব্য: Studio Pages-এর তালিকার সাথে হুবহু মিল (#1034) — Android APK WebView
+    // (`appassets.androidplatform.net`) ও Tauri IPC (`ipc.localhost`) Turnstile রেন্ডার করতে পারে না।
+    return (
+      hostname === 'tauri.localhost' ||
+      hostname.endsWith('.tauri.localhost') ||
+      hostname === 'appassets.androidplatform.net' ||
+      hostname === 'ipc.localhost'
+    );
   } catch (err) {
     console.debug('[edge-gateway] tauri URL check failed:', err);
     return false;
   }
+}
+
+/** Login/register bodies are tiny; anything larger is never parsed for a token. */
+export const MAX_CAPTCHA_BODY_BYTES = 16 * 1024;
+
+/**
+ * Reads `captcha_token` from a JSON request body without consuming the original stream.
+ *
+ * বাংলা মন্তব্য (#1034): Studio Pages প্রক্সি (`functions/api/[[path]].ts`) সবসময়
+ * `X-Turnstile-Token` হেডার মুছে core-edge-এ পাঠায়, কিন্তু বডি অক্ষত রাখে — আর Studio
+ * হেডার ও বডি দুটোতেই একই টোকেন পাঠায়। হেডার না পেলে বডি থেকে পড়লে যাচাই ঠিক একবারই
+ * (core-edge-এ) হয়; নইলে সিক্রেট বসানোমাত্র প্রতিটি ওয়েব লগইন 403 পেত।
+ */
+export async function readBodyCaptchaToken(request: Request): Promise<string> {
+  const contentType = (request.headers.get('Content-Type') || '').toLowerCase();
+  if (!contentType.includes('application/json')) return '';
+  const declared = Number(request.headers.get('Content-Length') || '0');
+  if (Number.isFinite(declared) && declared > MAX_CAPTCHA_BODY_BYTES) return '';
+  try {
+    const text = await request.clone().text();
+    if (text.length > MAX_CAPTCHA_BODY_BYTES) return '';
+    const data: unknown = JSON.parse(text);
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      const value = (data as Record<string, unknown>).captcha_token;
+      if (typeof value === 'string') return value.trim();
+    }
+  } catch (err) {
+    // বাংলা মন্তব্য: ভাঙা JSON = টোকেন নেই → নিচে fail-closed 403; কারণ লগে থাকে, টোকেন/বডি নয়।
+    console.warn('[edge-gateway] captcha body parse failed:', err instanceof Error ? err.name : 'unknown');
+  }
+  return '';
 }
 
 export async function enforceAuthCaptcha(
@@ -393,11 +431,12 @@ export async function enforceAuthCaptcha(
   forwardHeaders: Headers,
   fetchImpl: typeof fetch = fetch
 ): Promise<Response | null> {
-  const token = (request.headers.get(TURNSTILE_TOKEN_HEADER) || '').trim();
+  const headerToken = (request.headers.get(TURNSTILE_TOKEN_HEADER) || '').trim();
   forwardHeaders.delete(TURNSTILE_TOKEN_HEADER);
 
   const secret = (env.TURNSTILE_SECRET_KEY || '').trim();
   if (!secret || !isCaptchaProtectedAuthRoute(request.method, pathname)) return null;
+  const token = headerToken || (await readBodyCaptchaToken(request));
   if (!token && isEmbeddedClientOrigin(request.headers.get('Origin'))) return null;
 
   let ok = false;
