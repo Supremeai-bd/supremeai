@@ -186,7 +186,7 @@ jobs:
         run: |
           git add --renormalize .
           if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run: git add --renormalize . && git commit"
+            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
             git diff --cached --name-only
             exit 1
           fi
@@ -412,7 +412,7 @@ jobs:
         run: |
           git add --renormalize .
           if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run: git add --renormalize . && git commit"
+            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
             git diff --cached --name-only
             exit 1
           fi
@@ -450,7 +450,7 @@ jobs:
         run: |
           git add --renormalize .
           if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run: git add --renormalize . && git commit"
+            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
             git diff --cached --name-only
             exit 1
           fi
@@ -707,7 +707,7 @@ jobs:
         run: |
           git add --renormalize .
           if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run: git add --renormalize . && git commit"
+            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
             git diff --cached --name-only
             exit 1
           fi
@@ -757,7 +757,7 @@ jobs:
         run: |
           git add --renormalize .
           if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run: git add --renormalize . && git commit"
+            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
             git diff --cached --name-only
             exit 1
           fi
@@ -1852,7 +1852,7 @@ jobs:
         run: |
           git add --renormalize .
           if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run: git add --renormalize . && git commit"
+            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
             git diff --cached --name-only
             exit 1
           fi
@@ -1952,7 +1952,7 @@ jobs:
         run: |
           git add --renormalize .
           if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run: git add --renormalize . && git commit"
+            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
             git diff --cached --name-only
             exit 1
           fi
@@ -2114,7 +2114,7 @@ jobs:
         run: |
           git add --renormalize .
           if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run: git add --renormalize . && git commit"
+            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
             git diff --cached --name-only
             exit 1
           fi
@@ -2151,7 +2151,7 @@ jobs:
         run: |
           git add --renormalize .
           if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run: git add --renormalize . && git commit"
+            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
             git diff --cached --name-only
             exit 1
           fi

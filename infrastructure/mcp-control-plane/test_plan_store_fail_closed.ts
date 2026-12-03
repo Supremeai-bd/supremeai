@@ -4,21 +4,7 @@ import { recordLearning } from "./src/learning/learning_gate.js";
 import { savePlan, getPlan, listPlans, updatePlanStatus } from "./src/planning/plan_store.js";
 import type { ExecutionPlan } from "./src/planning/planner.js";
 
-// Exercise the real learning-store persistence path with a simulated unwritable
-// destination. No fixture is written and no actual store is touched.
-const originalRead = fs.readFileSync;
-const originalMkdir = fs.mkdirSync;
-try {
-  fs.readFileSync = (() => { const e = new Error("fixture") as NodeJS.ErrnoException; e.code = "ENOENT"; throw e; }) as typeof fs.readFileSync;
-  fs.mkdirSync = (() => { throw new Error("private fixture"); }) as typeof fs.mkdirSync;
-  assert.throws(() => recordLearning({ tier: "semantic", fact: "fixture" }), /^Error: Learning store write failed$/);
-  fs.readFileSync = (() => "not json") as typeof fs.readFileSync;
-  assert.throws(() => recordLearning({ tier: "semantic", fact: "fixture" }), /^Error: Learning store unavailable or invalid$/);
-} finally {
-  fs.readFileSync = originalRead;
-  fs.mkdirSync = originalMkdir;
-}
-
+// বাংলা মন্তব্য: learning store-ও এখন async PostgREST; নিচে বাস্তব HTTP failure পরীক্ষা হবে।
 // plan_store.ts (#1256) persists to Supabase over PostgREST, not a local file
 // (same architectural fix as #1182/#1255 for the learning store). Prove the
 // fail-closed contract offline by stubbing globalThis.fetch — no network,
@@ -148,6 +134,53 @@ async function runPlanStoreFailClosedTests(): Promise<void> {
       assert.equal(updated?.status, "approved");
       const refetched = await getPlan("fixture-plan");
       assert.equal(refetched?.status, "approved", "a status update must survive a fresh read, not just the in-memory return value");
+    },
+  );
+}
+
+// বাংলা মন্তব্য: পুরনো fs mock নয়—query, insert ও malformed write response-এ rejection চাই।
+await withMockSupabaseFetch(
+  async () => { throw new Error("network down"); },
+  async () => {
+    await assert.rejects(() => recordLearning({ tier: "semantic", fact: "fixture" }), /network down/);
+  },
+);
+await withMockSupabaseFetch(
+  async () => new Response(JSON.stringify({ message: "unavailable" }), { status: 503, headers: { "content-type": "application/json" } }),
+  async () => {
+    await assert.rejects(() => recordLearning({ tier: "semantic", fact: "fixture" }), /tower_agent_learnings query failed: HTTP 503/);
+  },
+);
+for (const failure of ["network", "http"] as const) {
+  let attemptedWrite = false;
+  await withMockSupabaseFetch(
+    async (_input, init) => {
+      if ((init?.method || "GET") === "GET") return new Response("[]", { status: 200 });
+      assert.equal(init?.method, "POST");
+      attemptedWrite = true;
+      if (failure === "network") throw new Error("insert network down");
+      return new Response("unavailable", { status: 503 });
+    },
+    async () => {
+      await assert.rejects(() => recordLearning({ tier: "semantic", fact: "fixture" }), failure === "network" ? /insert network down/ : /tower_agent_learnings insert failed: HTTP 503/);
+      assert.ok(attemptedWrite, "must exercise failed persistence, not just failed gate lookup");
+    },
+  );
+}
+for (const malformed of ["not json", { invalid: true }, []]) {
+  let queried = false;
+  await withMockSupabaseFetch(
+    async (_input, init) => {
+      if ((init?.method || "GET") === "GET") {
+        queried = true;
+        return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+      }
+      assert.equal(init?.method, "POST");
+      assert.ok(queried, "learning gate must query before attempting insert");
+      return new Response(typeof malformed === "string" ? malformed : JSON.stringify(malformed), { status: 201, headers: { "content-type": "application/json" } });
+    },
+    async () => {
+      await assert.rejects(() => recordLearning({ tier: "semantic", fact: "fixture" }), typeof malformed === "string" ? SyntaxError : /tower_agent_learnings insert failed/);
     },
   );
 }

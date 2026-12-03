@@ -120,7 +120,7 @@ assert.equal(adminDecision, null, "admin must not be blocked by HITL");
 
 // requestId ছাড়া → fail-closed
 assert.throws(
-  () => assertApproved(undefined, "github.push_file"),
+  () => assertApproved(undefined, "github", "push_file"),
   /requires human approval \(HITL\)/,
   "must reject a write with no approval request ID",
 );
@@ -128,14 +128,14 @@ assert.throws(
 // PENDING request দিয়ে → fail-closed
 const pendingId = (agentDecision as any).request.id;
 assert.throws(
-  () => assertApproved(pendingId, "github.push_file"),
+  () => assertApproved(pendingId, "github", "push_file"),
   /is PENDING, not APPROVED/,
   "must reject a write whose request is still pending",
 );
 
 // অজানা/মিথ্যা requestId → fail-closed
 assert.throws(
-  () => assertApproved("REQ-forged-id", "github.push_file"),
+  () => assertApproved("REQ-forged-id", "github", "push_file"),
   /not found or expired/,
   "must reject a forged approval request ID",
 );
@@ -143,7 +143,7 @@ assert.throws(
 // admin অনুমোদনের পরেই কেবল অনুমতি
 globalApprovalManager.resolveRequest(pendingId, "APPROVED");
 assert.doesNotThrow(
-  () => assertApproved(pendingId, "github.push_file"),
+  () => assertApproved(pendingId, "github", "push_file"),
   "must allow a write whose request was genuinely approved",
 );
 
@@ -153,7 +153,7 @@ const rejected = await runAs("agent", () =>
 );
 globalApprovalManager.resolveRequest((rejected as any).request.id, "REJECTED");
 assert.throws(
-  () => assertApproved((rejected as any).request.id, "github.merge_pr"),
+  () => assertApproved((rejected as any).request.id, "github", "merge_pr"),
   /is REJECTED, not APPROVED/,
   "must reject a write whose approval was denied",
 );
@@ -172,7 +172,7 @@ assert.notEqual(firstCall, null, "first call must create a pending request");
 
 // (২) এখনো PENDING id জমা দিলে → proceed নয়, fail-closed নতুন request তৈরি হয়
 const retryPending = await runAs("agent", () =>
-  requestWriteApproval("merge_pr", { pullNumber: 1296 }, (firstCall as any).request.id),
+  requestWriteApproval("merge_pr", { pullNumber: 1296 }, "github", (firstCall as any).request.id),
 );
 assert.notEqual(retryPending, null, "a PENDING id must not grant the proceed signal");
 assert.notEqual(
@@ -184,7 +184,7 @@ assert.notEqual(
 // (৩) admin অনুমোদনের পরে সেই id দিয়ে রিট্রাই → null (proceed সিগন্যাল) — মূল #1296 ফিক্স
 globalApprovalManager.resolveRequest((firstCall as any).request.id, "APPROVED");
 const retryApproved = await runAs("agent", () =>
-  requestWriteApproval("merge_pr", { pullNumber: 1296 }, (firstCall as any).request.id),
+  requestWriteApproval("merge_pr", { pullNumber: 1296 }, "github", (firstCall as any).request.id),
 );
 assert.equal(
   retryApproved,
@@ -198,7 +198,7 @@ const pushCall = await runAs("agent", () =>
 );
 globalApprovalManager.resolveRequest((pushCall as any).request.id, "APPROVED");
 const crossAction = await runAs("agent", () =>
-  requestWriteApproval("merge_pr", { pullNumber: 77 }, (pushCall as any).request.id),
+  requestWriteApproval("merge_pr", { pullNumber: 77 }, "github", (pushCall as any).request.id),
 );
 assert.notEqual(
   crossAction,
@@ -206,13 +206,43 @@ assert.notEqual(
   "an APPROVED id from a different action must not grant the proceed signal",
 );
 assert.throws(
-  () => assertApproved((pushCall as any).request.id, "github.merge_pr"),
+  () => assertApproved((pushCall as any).request.id, "github", "merge_pr"),
   /was issued for github\.push_file, not github\.merge_pr/,
   "must reject reusing a foreign action's approved request",
 );
 assert.doesNotThrow(
-  () => assertApproved((pushCall as any).request.id, "github.push_file"),
+  () => assertApproved((pushCall as any).request.id, "github", "push_file"),
   "the same action's approved request still passes (tool-name form)",
+);
+
+// ── 6. #1296 regression (non-github provider) — assertApproved must not
+//     hardcode "github"; a genuinely approved non-github request (e.g.
+//     uptimerobot.set_monitor_status(delete)) must pass, and the short-circuit
+//     in requestWriteApproval must also work for non-github providers. ───────
+console.log("=== Testing #1296 HITL retry proceeds to action (non-github provider) ===");
+
+const urFirstCall = await runAs("agent", () =>
+  requestWriteApproval("delete_monitor", { monitorId: 804077830 }, "uptimerobot"),
+);
+assert.notEqual(urFirstCall, null, "non-github first call must also create a pending request");
+
+globalApprovalManager.resolveRequest((urFirstCall as any).request.id, "APPROVED");
+const urRetryApproved = await runAs("agent", () =>
+  requestWriteApproval("delete_monitor", { monitorId: 804077830 }, "uptimerobot", (urFirstCall as any).request.id),
+);
+assert.equal(
+  urRetryApproved,
+  null,
+  "#1296 (non-github): an APPROVED uptimerobot request must also short-circuit to proceed",
+);
+assert.doesNotThrow(
+  () => assertApproved((urFirstCall as any).request.id, "uptimerobot", "delete_monitor"),
+  "assertApproved must not hardcode provider=\"github\" -- a genuinely approved non-github request must pass",
+);
+assert.throws(
+  () => assertApproved((urFirstCall as any).request.id, "github", "delete_monitor"),
+  /was issued for uptimerobot\.delete_monitor, not github\.delete_monitor/,
+  "an approved request issued for one provider must not validate against a different provider",
 );
 
 console.log("✅ All HITL Approval Gate tests PASSED!");
