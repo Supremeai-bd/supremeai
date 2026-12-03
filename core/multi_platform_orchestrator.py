@@ -100,7 +100,7 @@ class MultiPlatformOrchestrator:
     def parse_ai_output(
         self,
         raw_output: str,
-        repo_name: str = "SaifulHaqueNiloy/supremeai",
+        repo_name: str = "Supremeai-bd/supremeai",
         branch: str = "main",
         source_platform: str = "SupremeAI Autonomous Core",
         white_label: bool = True,
