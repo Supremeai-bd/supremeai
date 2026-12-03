@@ -65,7 +65,9 @@ export async function fetchChangedFiles(repo: string, token: string, base: strin
     // সাইলেন্ট ফলস-নেগেটিভ হতে পারে, তাই fail-closed: null ফেরত দাও।
     if (res.data.files.length >= 300) return null;
     return res.data.files.map((f) => f.filename);
-  } catch {
+  } catch (err) {
+    // বাংলা: fail-closed null বজায়, কিন্তু কারণ লগে (নীরব false-negative নয়)।
+    console.warn(`[parity] compare ${base}...${head} failed: ${err instanceof Error ? err.name : "error"}`);
     return null;
   }
 }
@@ -127,7 +129,8 @@ export async function resolveLastDeployableSha(
     }
     // প্রথম ৩০টি কমিটই skip-ci — অস্বাভাবিক অবস্থা; সিদ্ধান্ত না দিয়ে null।
     return null;
-  } catch {
+  } catch (err) {
+    console.warn(`[parity] last-deployable-sha lookup failed: ${err instanceof Error ? err.name : "error"}`);
     return null;
   }
 }

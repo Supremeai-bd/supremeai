@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from ..models import AuditFinding, RuleCategory, RuleDefinition, Severity
+from ..models import AuditFinding, RuleCategory, RuleDefinition, RuleSeverity
 from .base import BaseRule
 
 
@@ -17,7 +17,7 @@ class BackendAuthFinalRule(BaseRule):
         category=RuleCategory.SECURITY,
         title="Backend Authorization Is Final",
         description="Authorization decisions must be enforced on the backend; client-side checks are insufficient.",
-        severity=Severity.WARN,  # WARN instead of BLOCK; advisor rule
+        severity=RuleSeverity.WARN,  # WARN instead of BLOCK; advisor rule
         fixable=False,
         details="Frontend permission checks must always be validated by the backend.",
     )

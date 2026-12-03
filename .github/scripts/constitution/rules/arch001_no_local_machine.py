@@ -32,7 +32,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from ..models import AuditFinding, RuleCategory, RuleDefinition, Severity
+from ..models import AuditFinding, RuleCategory, RuleDefinition, RuleSeverity
 from .base import BaseRule
 
 # The literal classes this rule polices (same set as before, now applied to
@@ -97,7 +97,7 @@ class NoLocalMachineRule(BaseRule):
         category=RuleCategory.ARCHITECTURE,
         title="No Local-Machine Dependency",
         description="Production code must not reference localhost, 127.0.0.1, or Windows-specific paths.",
-        severity=Severity.BLOCK,
+        severity=RuleSeverity.BLOCK,
         fixable=True,
         details="Detected hardcoded local machine dependencies that would break in cloud environments.",
     )

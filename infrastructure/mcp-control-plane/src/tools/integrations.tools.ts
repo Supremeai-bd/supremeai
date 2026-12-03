@@ -1226,10 +1226,16 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
               for (const label of labels) {
                 await httpJson(`https://api.github.com/repos/${QUEUE_REPO.split("/")[0]}/${e.repo}/labels`, { method: "POST", headers: { ...ghHeaders, "Content-Type": "application/json" }, body: JSON.stringify({ name: label, color: "1d76db" }) });
               }
-            } catch { /* এই-PR-এর label sync ব্যর্থ → পরের-এন্ট্রি */ }
+            } catch (err) {
+              // বাংলা: এই-PR-এর label sync ব্যর্থ → পরের-এন্ট্রি, তবে লগসহ (নীরব নয়)।
+              console.warn(`[pr-queue] label sync failed for ${e.repo}#${e.pr}: ${err instanceof Error ? err.name : "error"}`);
+            }
           }
           labelsSynced = true;
-        } catch { /* বেস্ট-এফোর্ট */ }
+        } catch (err) {
+          // বাংলা: বেস্ট-এফোর্ট — labelsSynced=false থেকেই সৎ ফলাফল যায়, আর কারণ লগে থাকে।
+          console.warn(`[pr-queue] label sync aborted: ${err instanceof Error ? err.name : "error"}`);
+        }
         return ok({
           action, pr, repo: repo ?? "supremeai",
           previousRank: previousRank > 0 ? previousRank : null,

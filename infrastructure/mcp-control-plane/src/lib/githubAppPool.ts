@@ -113,7 +113,9 @@ export class GitHubAppPool {
         app.tokenExpiresAtMs = data.expires_at ? Date.parse(data.expires_at) : now + 55 * 60_000;
         this.cursor = idx;
         return { token: data.token, slot: app.slot };
-      } catch {
+      } catch (err) {
+        // বাংলা: পরের slot-এ যাই, কিন্তু নীরবে নয় — কেবল error-এর নাম (token/PEM কখনো লগ নয়)।
+        console.warn(`[githubAppPool] installation token mint failed for slot ${app.slot}: ${err instanceof Error ? err.name : "error"}`);
         continue;
       }
     }

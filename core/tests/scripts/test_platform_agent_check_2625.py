@@ -135,18 +135,20 @@ class TestModelsClassification:
 class TestMirrorWarnAlert:
     """#2625 চুক্তি ২ — mirror 6-24h WARN ব্যান্ড alert=True (upsert-পাথে ওঠে)।"""
 
-    def _mirror_http(self, hours: float):
+    def _mirror_http(self, hours: float, target: str):
         pushed = (datetime.now(UTC) - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
+        # #1339: key the fake on the module's MIRROR_TARGET_REPO rather than a
+        # hardcoded slug, so the stub follows the probe (assertions unchanged).
         def fake(method, url, *, headers=None, body=None, timeout=12):
-            if url.endswith("/repos/paykaribazaronline/supremeai"):
+            if url.endswith(f"/repos/{target}"):
                 return 200, f'{{"pushed_at": "{pushed}"}}', {}
             return 0, "network-unreachable", {}
 
         return fake
 
     def test_target_12h_is_alert_not_fail(self, pac, monkeypatch):
-        monkeypatch.setattr(pac, "http", self._mirror_http(12.0))
+        monkeypatch.setattr(pac, "http", self._mirror_http(12.0, pac.MIRROR_TARGET_REPO))
         pac.probe_mirror({})  # no gitlab token → gitlab SKIP
         tgt = [
             x for x in pac.results if x["platform"] == "mirror" and x["check"] == "target freshness"
@@ -155,7 +157,7 @@ class TestMirrorWarnAlert:
         assert tgt.get("alert") is True, "WARN ব্যান্ডের alert=True হওয়ার কথা (#2625)"
 
     def test_target_2h_is_pass_no_alert(self, pac, monkeypatch):
-        monkeypatch.setattr(pac, "http", self._mirror_http(2.0))
+        monkeypatch.setattr(pac, "http", self._mirror_http(2.0, pac.MIRROR_TARGET_REPO))
         pac.probe_mirror({})
         tgt = [
             x for x in pac.results if x["platform"] == "mirror" and x["check"] == "target freshness"
@@ -163,7 +165,7 @@ class TestMirrorWarnAlert:
         assert tgt["ok"] is True and not tgt.get("alert")
 
     def test_target_30h_is_fail(self, pac, monkeypatch):
-        monkeypatch.setattr(pac, "http", self._mirror_http(30.0))
+        monkeypatch.setattr(pac, "http", self._mirror_http(30.0, pac.MIRROR_TARGET_REPO))
         pac.probe_mirror({})
         tgt = [
             x for x in pac.results if x["platform"] == "mirror" and x["check"] == "target freshness"
