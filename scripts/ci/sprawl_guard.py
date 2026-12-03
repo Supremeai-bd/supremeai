@@ -121,7 +121,7 @@ def is_root_sprawl_path(filepath: str) -> bool:
     e.g. 'scripts/new_script.py' -> True
          'scripts/ci/sprawl_guard.py' -> False
     """
-    clean = filepath.replace("\\", "/").strip().lstrip("./")
+    clean = filepath.replace("\\", "/").strip().removeprefix("./")
     parts = clean.split("/")
     return len(parts) == 2 and parts[0] == "scripts"
 
