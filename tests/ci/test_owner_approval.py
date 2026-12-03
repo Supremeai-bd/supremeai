@@ -97,10 +97,16 @@ def test_owner_approval_releases_hold_and_reruns_landing():
     assert (f"repos/{REPO}/actions/jobs/77/rerun", None) in api.writes("POST")
 
 
-def test_owner_approval_on_a_stale_base_updates_the_branch():
+def test_owner_approval_on_a_stale_base_never_updates_directly_only_wakes_rank1():
+    """বাংলা (মালিকের নিয়ম): Approve-এর পর approved PR নিজে update হয় না — Rank-1 waker চলে;
+    PR এখন Rank-1 হলে তবেই সেটা update হয়, নইলে নিজের পালার অপেক্ষা।"""
+    woke: list[str] = []
     api = FakeApi([_pr(5, [oa.NEEDS_OWNER_REVIEW], base="o" * 40)])
-    assert oa.approved(REPO, 5, "SaifulHaqueNiloy", api=api)["action"] == "update_branch"
-    assert any(path.endswith("/update-branch") for path, _ in api.writes("PUT"))
+    assert oa.approved(REPO, 5, "SaifulHaqueNiloy", api=api, waker=lambda r: woke.append(r) or True)["action"] == "wake_rank1"
+    assert woke == [REPO] and not api.writes("PUT")
+    api = FakeApi([_pr(6, [oa.NEEDS_OWNER_REVIEW], base="o" * 40)])
+    assert oa.approved(REPO, 6, "SaifulHaqueNiloy", api=api, waker=lambda r: False)["action"] == "await_queue"
+    assert not api.writes("PUT")
 
 
 def test_agent_author_or_unknown_reviewers_never_release():

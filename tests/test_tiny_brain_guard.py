@@ -168,8 +168,10 @@ def test_admin_critical_changes_need_owner_review(snapshot, path, category):
 # বাংলা (#1420): আগে এগুলো red/review ছিল — ৯৬% PR owner-এ যেত। এখন CI সবুজ হলেই land।
 @pytest.mark.parametrize("path", [
     "config/ci/unknown.json", "docs/example.sh", "scripts/ci/new_security_gate.py", "new-area/implementation.py",
-    "gateway/provider_chain.py", "gateway/main.py", "gateway/service/app.py", "core/agent_tool_policy.py",
-    "infrastructure/mcp-control-plane/src/server.ts", ".github/scripts/constitution/gates.py",
+    "gateway/provider_chain.py", "gateway/main.py", "gateway/service/app.py",
+    # বাংলা: core/agent_tool_policy.py আর রুটিন নয় — agent tool access = admin (মালিকের নিয়ম, ২০২৬-১২-০৩)
+    # বাংলা: .github/scripts/constitution/ আর রুটিন নয় — agent-নিয়ম প্রয়োগের engine (মালিকের নিয়ম, ২০২৬-১২-০৩)
+    "infrastructure/mcp-control-plane/src/server.ts",
     "tests/test_tiny_brain_guard.py", ".env.example",
 ])
 def test_routine_paths_land_after_ci_without_owner(snapshot, path):
@@ -660,3 +662,42 @@ def test_patch_to_files_shapes_like_github_and_rejects_binary():
     files = guard.patch_to_files(PATCH_TEXT + "diff --git a/n.py b/n.py\nnew file mode 100644\n--- /dev/null\n+++ b/n.py\n@@ -0,0 +1 @@\n+x\n")
     assert [(f["filename"], f["status"]) for f in files] == [(PROTECTED, "modified"), ("n.py", "added")]
     assert guard.patch_to_files("diff --git a/i.png b/i.png\nBinary files a/i.png and b/i.png differ\n") is None
+
+
+# ── agent: hack-এর কাজে লাগতে পারে এমন পরিবর্তনে সবসময় admin (মালিকের নিয়ম, ২০২৬-১২-০৩) ──────────
+@pytest.mark.parametrize("path", [
+    "AGENTS.md", "core/AGENTS.md", "vscode/AGENTS.md", "CLAUDE.md", ".agents/rules/minimal-elegance.md",
+    ".agents/skills/debugger/SKILL.md", ".kilo/kilo.jsonc", "mcp.json", ".github/copilot-instructions.md",
+    ".githooks/pre-push", "scripts/git/pre-push", ".pre-commit-config.yaml", "core/config/.pre-commit-config.yaml",
+    ".gitleaks.toml", "scripts/ci/run_all_guards.py", "scripts/ops/activate_githooks.py",
+    "infrastructure/mcp-control-plane/src/tools/github.tools.ts",
+    "infrastructure/mcp-control-plane/src/registry/capability.registry.ts",
+    "infrastructure/mcp-control-plane/src/dynamic/tool.registry.ts",
+    "infrastructure/mcp-control-plane/src/actions/executor.ts",
+    "core/agent_tool_policy.py", "core/mcp_allowlist.py", "core/tools/headless_agent_registry.py",
+    ".github/constitution/rules.yml", ".github/constitution/exceptions.yml", "scripts/ci/generate_agents_md.py",
+    ".github/scripts/constitution/gates.py",
+])
+def test_agent_rules_hooks_tower_tools_and_permissions_always_need_owner(snapshot, path):
+    assert guard.admin_path_reason(path) == "agent"
+    assert decide(snapshot, [{"filename": path}])["decision"] == "OWNER_REVIEW"
+
+
+def test_every_script_a_hook_runs_needs_owner_and_the_list_comes_from_trusted_files(tmp_path):
+    """বাংলা: pre-push/pre-commit যা চালায় — guard roster-এর প্রতিটি guard সহ — admin; মন্তব্যে নাম থাকলে নয়।"""
+    (tmp_path / ".githooks").mkdir()
+    (tmp_path / ".githooks/pre-push").write_text(
+        "python3 scripts/ci/new_guard.py\n# scripts/ci/only_mentioned.py\npython3 .github/scripts/x/y.py\n")
+    surface = guard.hook_surface(tmp_path)
+    assert "scripts/ci/new_guard.py" in surface and "scripts/ci/only_mentioned.py" not in surface
+    assert ".github/scripts/x/y.py" in surface and "scripts/x/y.py" not in surface
+    real = guard.hook_surface()
+    assert {"scripts/ci/bandit_sast_guard.py", "scripts/ci/scan_secret_logs.py"} <= real
+    assert guard.admin_path_reason("scripts/ci/bandit_sast_guard.py") == "agent"
+
+
+@pytest.mark.parametrize("path", ["docs/INDEX.md", "core/services/foo.py", "scripts/ci/sync_pr_queue_labels.py",
+                                  "infrastructure/mcp-control-plane/src/health/probe.ts", "tests/test_x.py"])
+def test_ordinary_code_stays_routine(snapshot, path):
+    assert guard.admin_path_reason(path) is None
+    assert decide(snapshot, [{"filename": path}])["decision"] == "AUTO_MERGE"

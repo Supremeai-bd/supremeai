@@ -9,7 +9,8 @@
   2. `bundle`: একাধিক অপেক্ষমাণ admin PR থাকলে সবচেয়ে পুরনোটায় বাকিগুলো fold
      (pr_queue_consolidation.fold_branch) → একটিই PR, একবার Approve।
   3. org owner PR-এর "Approve" বাটন চাপলে owner-approval.yml → `approved`:
-     approver allowlist-এ আছে কি না দেখে লেবেল সরায় ও landing আবার চালায়।
+     approver allowlist-এ আছে কি না দেখে লেবেল সরায় ও landing আবার চালায় (main সরে গেলে
+     নিজে update নয় — Rank-1 waker; শুধু Rank-1 PR-ই update হয়)।
      merge-এর চূড়ান্ত কর্তৃপক্ষ তবুও trusted-base guard (owner_approval যাচাই)।
 এই স্ক্রিপ্ট কখনো merge করে না।
 """
@@ -201,7 +202,20 @@ def _rerun_landing(repo: str, head_sha: str, api: Gh) -> bool:
     return False
 
 
-def approved(repo: str, number: int, reviewer: str, *, api: Gh = gh) -> dict:
+def _wake_rank1(repo: str) -> bool:
+    """বাংলা: trusted main-এর Rank-1 waker — approved PR যদি এখন Rank-1 হয় তবেই update/rerun হয়;
+    নইলে কিছু নয় (নিজের পালায় queue-advance / main-push auto-update জাগাবে)।"""
+    script = Path(__file__).with_name("sync_pr_queue_labels.py")
+    try:
+        done = subprocess.run([sys.executable, str(script), "--live-queue", "--wake-waiting", "--repo", repo],
+                              timeout=180, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0
+
+
+def approved(repo: str, number: int, reviewer: str, *, api: Gh = gh,
+             waker: Callable[[str], bool] = _wake_rank1) -> dict:
     allowed, never = guard.load_owner_approvers()
     pr = api(f"repos/{repo}/pulls/{number}")
     login = reviewer.lower()
@@ -215,10 +229,9 @@ def approved(repo: str, number: int, reviewer: str, *, api: Gh = gh) -> dict:
     main_sha = (api(f"repos/{repo}/git/ref/heads/main").get("object") or {}).get("sha")
     head_sha = pr["head"]["sha"]
     if pr["base"]["sha"] != main_sha or pr.get("mergeable_state") == "behind":
-        # বাংলা: main সরে গেছে → branch update (PAT push-এ CI চলে); guard approval-এর ছাপ মিলিয়ে নেবে।
-        api("-X", "PUT", f"repos/{repo}/pulls/{number}/update-branch",
-            payload={"expected_head_sha": head_sha}, check=False)
-        action = "update_branch"
+        # বাংলা (মালিকের নিয়ম, ২০২৬-১২-০৩): শুধু Rank-1 PR update হয়। তাই এখানে সরাসরি update-branch নয় —
+        # Rank-1 waker চালাই: এই PR এখন Rank-1 হলে সেটাই update করে (full CI), নইলে PR নিজের পালার অপেক্ষায়।
+        action = "wake_rank1" if waker(repo) else "await_queue"
     else:
         action = "rerun_landing" if _rerun_landing(repo, head_sha, api) else "await_next_ci"
     api("-X", "POST", f"repos/{repo}/issues/{number}/comments", check=False, payload={

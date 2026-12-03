@@ -176,11 +176,12 @@ GitHub-এ **প্রতিটি job আলাদাভাবে** approval �
 | শ্রেণি | কখন admin লাগে | উদাহরণ |
 | --- | --- | --- |
 | gate | landing/approval-এর কর্তৃপক্ষ বদলালে | `tiny_brain_pr_guard.py`, `merge_gate.py`, `security_gate.py`, `config/owner_approvers.json`, `owner-approval.yml` |
-| gate (তালিকা) | `rules.yml` / `pr-battery.args` থেকে নিয়ম/টেস্ট **মুছলে** (যোগ করা রুটিন) | |
+| gate (তালিকা) | `pr-battery.args` থেকে টেস্ট **মুছলে** (যোগ করা রুটিন) | `rules.yml` এখন `agent` শ্রেণিতে — যেকোনো পরিবর্তনে admin |
 | secret | credential, auth, tenant isolation | `core/security/`, auth routes, `keygen.py`, Tower session auth, `.env*` (`.env.example` বাদে) |
 | data | production schema migration | `core/alembic_migrations/`, `infrastructure/supabase/`, `migrations/` |
 | deploy | production deploy/rollback/backup | `render.yaml`, render deploy scripts, unified-pipeline rollback lane (`rollback_service`), `db-backup.yml` |
 | workflow (diff দেখে) | নতুন secret (ফাইলে আগে নেই), নতুন `write` permission, `pull_request_target`/`workflow_run`, নতুন `environment`, নতুন third-party action, landing/deploy job-এর ভেতরে পরিবর্তন | রুটিন step/script/timeout/version bump → **admin নয়** |
+| **agent** (মালিকের নিয়ম, ২০২৬-১২-০৩ — সবসময়, diff দেখে নয়) | hack-এর কাজে লাগতে পারে এমন সব: agent-এর নিয়ম/নির্দেশনা (constitution `rules.yml`/`exceptions.yml`, generator ও প্রয়োগ-engine সহ); pre-commit/pre-push hook ও hook যা যা চালায় (প্রতিটি guard — trusted main-এর hook/roster থেকে পড়া তালিকা); Tower-এর tool/tool registry/tool access/action executor; agent-এর permission/tool allowlist/MCP server তালিকা | যেকোনো `AGENTS.md`/`CLAUDE.md`, `.agents/`, `.kilo/`, `mcp.json`, `.githooks/`, `scripts/git/`, `.pre-commit-config.yaml`, `.gitleaks.toml`, `scripts/ci/run_all_guards.py` ও তার সব guard, `mcp-control-plane/src/tools/`, `capability.registry.ts`, `dynamic/tool.registry.ts`, `actions/executor.ts`, `session_admission.ts`, `core/agent_tool_policy.py`, `core/mcp_allowlist.py`, `headless_agent_registry.py`, `rbac.py` |
 | bridge | যাচাইহীন bridge submitter | `bridge/*` ব্রাঞ্চ, `bridge:verified-submitter` নেই |
 
 বাকি সব — docs, tests, `scripts/ci`-এর সাধারণ স্ক্রিপ্ট, provider core, mcp-control-plane — **সব required CI সবুজ হলেই auto-merge**। শেষ ১০০ merged PR-এ পুরনো নিয়মে ৯৬টি owner-এ যেত; এই নিয়মে ~২২টি।
@@ -189,7 +190,10 @@ GitHub-এ **প্রতিটি job আলাদাভাবে** approval �
 1. **PR আসামাত্র (full CI-র আগে)** `resolve-execution-tier`-এর `owner_approval.py precheck` একই SSOT (`admin_reasons`) দিয়ে API-diff যাচাই করে (PR code চলে না)। admin লাগলে ও Approve না থাকলে `queue:needs-owner-review` (rank সরে, queue থামে না) + কারণসহ মন্তব্য; heavy CI চলে না। landing-এর guard `OWNER_REVIEW` → `owner-review-hold` তবুও শেষ নিরাপত্তা-জাল।
 2. একাধিক এমন PR থাকলে সবচেয়ে পুরনোটায় বাকিগুলো fold হয় (`owner_approval.py bundle` — main-push `auto-update-open-prs` ও landing hold থেকে) → **একটিই PR, একবার Approve**। conflict হলে সেটি আলাদা থাকে।
 3. org owner (`config/owner_approvers.json`: itnjel, njelmedia, SaifulHaqueNiloy, supremeaibd, ziaulhaquezia01) PR-এর **Approve** চাপেন। `paykaribazaronline` (agent) ও PR author কখনও গণ্য নন।
-4. `owner-approval.yml` লেবেল সরায় ও landing আবার চালায় (main সরে গেলে branch update)। trusted-base guard approval যাচাই করে: review-এর commit = বর্তমান head, অথবা PR-এর নিজস্ব +/- পরিবর্তন হুবহু এক (main merge approval নষ্ট করে না; নতুন কোড করে)।
+4. `owner-approval.yml` লেবেল সরায় ও landing আবার চালায় (main সরে গেলে নিজে update নয় — Rank-1 waker; PR তখন Rank-1 হলে তবেই update)। trusted-base guard approval যাচাই করে: review-এর commit = বর্তমান head, অথবা PR-এর নিজস্ব +/- পরিবর্তন হুবহু এক (main merge approval নষ্ট করে না; নতুন কোড করে)।
+   - generated ফাইল (`scripts/ops/_INDEX.md`, `docs/generated/*`) এই ছাপে গোনা হয় না → index regen-এ আবার Approve লাগে না।
+   - push-এ GitHub নিজে approval dismiss করলেও (stale-review dismissal) ছাপ হুবহু মিললে approval বহাল; মানুষের dismissal কখনো নয়।
+   - **auto-sync PR (`sync/patch-*`):** public-এ allowlisted non-author owner যে patch Approve করে merge করেছেন, private PR-এর diff সেটার সাথে হুবহু এক ও patch sha256 মিললে আলাদা Approve লাগে না — মন্তব্য: "approved by X via supremeai-public#N"। কিছু না মিললে স্বাভাবিক hold।
 5. PR স্বাভাবিক queue-তে ফেরে ও rank-1 হলে একবার full CI চলে, সবুজ হলে merge হয়।
 
 ## ৫.৩ Rank-1-only full CI (হালকা অপেক্ষা-run)
@@ -198,6 +202,7 @@ GitHub-এ **প্রতিটি job আলাদাভাবে** approval �
 - বাকি PR-এর run হালকা (<৩০ সেকেন্ড, PR code চলে না): **conflict** থাকলে `queue:needs-fix`, **admin** লাগলে `queue:needs-owner-review` (দুটোই queue-এর বাইরে), নইলে rank। লাল CI-র PR-ও স্বয়ংক্রিয় `queue:needs-fix`; fix push করলে ফেরে।
 - **কেন:** main সরলেই landing guard (`pr_base_changed`) পুরনো base-এর CI বাতিল করে — আগের disjoint-parallel lane-এ এক দিনে ১০০ PR run-এর ৪৮টাই ছিল এমন পুনরাবৃত্তি। merge এমনিতেও এক-এক করে হয়, তাই গতি কমে না।
 - **জাগানো (wake):** Rank-1 merge হলে main-push `auto-update-open-prs` পরের Rank-1-কে update করে (full CI)। Rank-1 merge না করে থামলে (লাল/conflict/admin) একই run-এর `queue-advance` job পরের Rank-1-কে জাগায় (BEHIND → update-branch, নইলে অপেক্ষা-run rerun)। Approve-এর পর `owner-approval.yml` একই কাজ করে। nightly sync শেষ fallback।
+- **শুধু Rank-1-এর branch update হয়** (মালিকের নিয়ম): consolidation-এর পুরনো "stale-red refresh", nightly follower drain-এর BEHIND update ও Approve-এর পরের সরাসরি update-branch — তিনটিই বন্ধ; বাকি PR নিজের পালায় update হয়। ব্যতিক্রম শুধু consolidation fold (base-এ follower merge-এর আগে main merge)।
 
 ---
 

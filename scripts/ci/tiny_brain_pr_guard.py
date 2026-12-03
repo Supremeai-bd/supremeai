@@ -100,12 +100,79 @@ DEPLOY_PATHS = {
     "scripts/lib/render_client.py",
 }
 DEPLOY_PREFIXES = ("scripts/deploy/", "scripts/ops/deploy/")
+
+# বাংলা মন্তব্য (মালিকের নিয়ম, ২০২৬-১২-০৩ — "hack-এর কাজে লাগতে পারে এমন সব পরিবর্তনে admin 10000%"):
+#   agent : (১) agent-এর নিয়ম/নির্দেশনা (AGENTS.md, .agents/, agent config ও prompt),
+#           (২) pre-commit / pre-push hook ও hook যা যা চালায় — এগুলো প্রতিটি dev মেশিনে কোড চালায়,
+#           (৩) Tower-এর tool, tool registry, tool access ও action executor,
+#           (৪) agent-এর permission / tool allowlist / MCP server তালিকা।
+# এগুলো দিয়েই gate/নিয়ম চুপচাপ দুর্বল করা যায়, তাই content নয় — path দেখেই সবসময় admin।
+AGENT_PATHS = {
+    ".github/copilot-instructions.md",
+    ".gitleaks.toml",
+    ".pre-commit-config.yaml",
+    "core/agent_tool_policy.py",
+    "core/config/.pre-commit-config.yaml",
+    "core/mcp_allowlist.py",
+    "core/plugins/permission_manager.py",
+    "core/tools/headless_agent_registry.py",
+    "gateway/services/rbac.py",
+    "infrastructure/mcp-control-plane/src/actions/executor.ts",
+    "infrastructure/mcp-control-plane/src/dynamic/tool.registry.ts",
+    "infrastructure/mcp-control-plane/src/lib/session_admission.ts",
+    "infrastructure/mcp-control-plane/src/lib/webhook_signature.ts",
+    "infrastructure/mcp-control-plane/src/registry/capability.registry.ts",
+    "mcp.json",
+    "scripts/ci/generate_agents_md.py",  # বাংলা: AGENTS.md-এর generator — নিয়মের লেখা এটাই বানায়
+    "scripts/ci/run_all_guards.py",
+    "scripts/ops/activate_githooks.py",
+}
+AGENT_PREFIXES = (
+    ".agents/", ".claude/", ".codex/", ".cursor/", ".gemini/", ".githooks/", ".kilo/", ".kiro/", ".windsurf/",
+    ".github/agents/", ".github/instructions/", ".github/prompts/",
+    # বাংলা: agent constitution — rules.yml (AGENTS.md-এর SSOT), exceptions.yml, ও নিয়ম-প্রয়োগের engine।
+    ".github/constitution/", ".github/scripts/constitution/",
+    "infrastructure/mcp-control-plane/src/tools/",
+    "scripts/git/",
+)
+# বাংলা: যেকোনো ফোল্ডারের agent-নির্দেশনা ফাইল (core/AGENTS.md, vscode/AGENTS.md …)।
+AGENT_RULE_FILENAMES = {"agents.md", "claude.md", "gemini.md", ".cursorrules", ".windsurfrules", ".clinerules"}
+# বাংলা: hook যে স্ক্রিপ্টগুলো চালায় — তালিকা trusted base-এর hook/roster ফাইল থেকেই পড়া হয় (PR নিজে বদলাতে পারে না)।
+HOOK_SOURCE_FILES = (
+    ".githooks/pre-push", "scripts/git/pre-push", ".pre-commit-config.yaml",
+    "core/config/.pre-commit-config.yaml", "scripts/ci/run_all_guards.py",
+)
+_HOOK_SCRIPT = re.compile(r"(?<![\w./-])((?:\.github/)?(?:scripts|core|gateway|tools)/[A-Za-z0-9_./-]+\.(?:py|sh|mjs|js|ts))\b")
+_HOOK_SURFACE: frozenset[str] | None = None
+
+
+def hook_surface(root: Path | None = None) -> frozenset[str]:
+    """বাংলা: pre-commit/pre-push যা চালায় (guard roster সহ) — trusted checkout থেকে, cache করা।"""
+    global _HOOK_SURFACE
+    if _HOOK_SURFACE is not None and root is None:
+        return _HOOK_SURFACE
+    base = root or Path(__file__).resolve().parents[2]
+    found: set[str] = set()
+    for rel in HOOK_SOURCE_FILES:
+        try:
+            text = (base / rel).read_text(encoding="utf-8")
+        except OSError:
+            continue
+        for line in text.splitlines():
+            if not line.lstrip().startswith("#"):  # বাংলা: মন্তব্যে নাম থাকলে চলে না — গোনা নয়
+                found.update(m.lower() for m in _HOOK_SCRIPT.findall(line))
+    result = frozenset(found)
+    if root is None:
+        _HOOK_SURFACE = result
+    return result
+
+
 WORKFLOW_PREFIXES = (".github/workflows/", ".github/actions/")
 ENV_TEMPLATES = {".env.example", ".env.sample", ".env.template"}
 
 # বাংলা: পুরনো consumer-দের (sync_pr_queue_labels follower drain) জন্য একই SSOT।
-PROTECTED_PREFIXES = SECRET_PREFIXES + DATA_PREFIXES + DEPLOY_PREFIXES
-PROTECTED_PATHS = GATE_PATHS | GATE_LIST_PATHS | SECRET_PATHS | DEPLOY_PATHS
+PROTECTED_PREFIXES = SECRET_PREFIXES + DATA_PREFIXES + DEPLOY_PREFIXES + AGENT_PREFIXES
+PROTECTED_PATHS = GATE_PATHS | GATE_LIST_PATHS | SECRET_PATHS | DEPLOY_PATHS | AGENT_PATHS
 
 Api = Callable[[str], Any]
 
@@ -271,7 +338,7 @@ def is_unverified_bridge_pr(pr: dict) -> bool:
 
 
 def admin_path_reason(path: str) -> str | None:
-    """বাংলা: path নিজেই admin-critical হলে শ্রেণি (gate/secret/data/deploy), নইলে None।"""
+    """বাংলা: path নিজেই admin-critical হলে শ্রেণি (gate/secret/data/deploy/agent), নইলে None।"""
     low = path.lower()
     name = low.rsplit("/", 1)[-1]
     if low in GATE_PATHS:
@@ -282,6 +349,9 @@ def admin_path_reason(path: str) -> str | None:
         return "data"
     if low in DEPLOY_PATHS or low.startswith(DEPLOY_PREFIXES):
         return "deploy"
+    if (low in AGENT_PATHS or low.startswith(AGENT_PREFIXES) or name in AGENT_RULE_FILENAMES
+            or low in hook_surface()):
+        return "agent"
     return None
 
 
