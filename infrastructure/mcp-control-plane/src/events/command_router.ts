@@ -119,7 +119,12 @@ export function extractLinkedIssues(
     out.push({ repo, number: num });
   };
 
-  const body = (pr.body || "").replace(/```[\s\S]*?```|<!--[\s\S]*?-->/g, "");
+  let body = pr.body || "";
+  let prevBody: string;
+  do {
+    prevBody = body;
+    body = body.replace(/```[\s\S]*?```|<!--[\s\S]*?-->/g, "");
+  } while (body !== prevBody);
   for (const m of body.matchAll(CLOSE_KEYWORD_RE)) {
     push(m[1] && m[2] ? `${m[1]}/${m[2]}` : null, parseInt(m[3], 10));
   }
