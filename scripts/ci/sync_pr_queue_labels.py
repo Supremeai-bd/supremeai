@@ -750,9 +750,53 @@ def build_flight_deck(entries: list[dict[str, Any]], candidate_files: set[str]) 
     return deck
 
 
+def auto_approve_action_required(repo: str = "Supremeai-bd/supremeai") -> int:
+    """(#1411) খোলা PR-গুলোর `action_required` workflow run স্বয়ংক্রিয়ভাবে 'Approve and run'।
+
+    বাংলা: first-time workflow-চালনায় ম্যানুয়াল অনুমোদনের অপেক্ষায় PR আটকে থাকত — এই ধাপ
+    head_sha দিয়ে প্রতিটি খোলা PR-এর runs তালিকা করে `conclusion == "action_required"` হলে
+    Approve API ডাকে (বিদ্যমান `_gh`/workflow GH_TOKEN পথ — নতুন secret surface নয়)।
+
+    Non-fatal চুক্তি: gh/নেটওয়ার্ক/API ব্যর্থতা লগ হয়, sync থামে না ('never stall')।
+    ফেরত: সফলভাবে অনুমোদিত run-সংখ্যা।
+    """
+    approved = 0
+    try:
+        prs = json.loads(_gh(["api", f"repos/{repo}/pulls?state=open&per_page=100"]))
+    except (subprocess.SubprocessError, ValueError, OSError) as exc:
+        print(f"auto-approve: PR list unavailable, skipping ({exc.__class__.__name__})")
+        return 0
+    for pr in prs:
+        num, sha = pr.get("number"), (pr.get("head") or {}).get("sha")
+        if not num or not sha:
+            continue
+        try:
+            payload = json.loads(_gh([
+                "api", f"repos/{repo}/actions/runs?head_sha={sha}&per_page=100",
+            ]))
+            runs = payload.get("workflow_runs") or []
+        except (subprocess.SubprocessError, ValueError, OSError) as exc:
+            print(f"auto-approve: runs list failed for PR #{num} ({exc.__class__.__name__})")
+            continue
+        for run in runs:
+            if run.get("conclusion") != "action_required":
+                continue
+            run_id = run.get("id")
+            try:
+                _gh(["api", "-X", "POST", f"repos/{repo}/actions/runs/{run_id}/approve"])
+                approved += 1
+                print(f"auto-approve: run {run_id} approved (PR #{num})")
+            except subprocess.SubprocessError as exc:
+                # এক run-এর ব্যর্থতা বাকিগুলো আটকাবে না
+                print(f"auto-approve: approve failed for run {run_id} (PR #{num}): {exc}")
+    return approved
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--auto-approve-action-required", action="store_true",
+                        help="(#1411) খোলা PR-গুলোর action_required workflow run auto-approve — non-fatal")
     parser.add_argument("--no-reconcile", action="store_true")
     parser.add_argument("--live-queue", action="store_true")
     parser.add_argument("--check-pr", type=int)
@@ -775,6 +819,10 @@ def main() -> int:
     args = parser.parse_args()
     if args.sync_after_check and args.check_pr is None:
         parser.error("--sync-after-check requires --check-pr")
+    if getattr(args, "auto_approve_action_required", False):
+        # বাংলা (#1411): sync-এর আগেই approve — অনুমোদিত run-গুলো এই পাসেই পুনঃচালু হয়।
+        approved = auto_approve_action_required()
+        print(f"auto-approve: {approved} action_required run(s) approved")
     dry = args.dry_run
     reconcile = not args.no_reconcile
     entries = load_live_queue() if args.live_queue else load_queue()
