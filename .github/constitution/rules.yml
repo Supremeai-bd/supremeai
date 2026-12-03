@@ -306,9 +306,9 @@ living_protocols:
       (`kind`: `decision_record` বা `knowledge_share`) ভ্যালিডেটেড JSON পাঠিয়ে সরাসরি
       `ai_decision_candidates` (`pending_verification`)-এ স্টেজ করতে পারবে।
 
-  owner_action_queue_policy:
-    title: "16. Owner Action Queue Append-Only Policy (#966)"
-    rule: "যেকোনো admin-only বা manual কাজের তালিকা অবশ্যই Owner Action Queue (#966)-এ ডুপ্লিকেট না করে শুধু add (append) করতে হবে। এজেন্টরা #966-এর বিদ্যমান কোনো এন্ট্রি বা স্ট্যাটাস কখনোই edit বা remove করবে না — সেটি শুধু admin-এর কাজ।"
+  right_sized_issue_scope:
+    title: "15. Right-Sized Issue Scope (সুষম আকারের ইস্যু তৈরির নীতি)"
+    rule: "নতুন ইস্যু তৈরির সময় খেয়াল রাখতে হবে যেন তা খুব ছোট/তুচ্ছ (১-২ লাইনের অপ্রয়োজনীয় মাইক্রো-টাস্ক) না হয়, আবার খুব বড় বা মাল্টি-সেশন EPIC-ও না হয়। প্রতিটি ইস্যু এমন সুষম (right-sized) হতে হবে যেন তা ১টি স্বয়ংসম্পূর্ণ, অর্থবহ PR-এ (৩-স্তর ভেরিফিকেশনসহ) নির্বিঘ্নে সম্পন্ন ও মার্জ করা যায়।"
 bootstrap:
   - step: "git fetch origin --prune && cat AGENTS.md"
     note: "সেশন শুরুতে সর্বদা main sync ও AGENTS.md পড়ো — rules পরিবর্তন হয়েছে কিনা দেখো"

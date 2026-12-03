@@ -240,5 +240,37 @@ console.log("[14] skipped metrics are disclosed");
   );
 }
 
+// বাংলা মন্তব্য (#996): exit() identifiers are not disabled-test markers.
+console.log("[15] disabled-test signal respects identifier boundaries");
+{
+  const ordinaryCalls = [
+    "sys.exit(2)", "process.exit(1)", "exit(0)", "atexit(cleanup)",
+    "myxit(task)", "myxdescribe(task)", "submit.skip(task)", "contest.skip(task)",
+    "$xit(task)", "prefix$test.skip(task)", "prefix_xdescribe(task)",
+  ];
+  for (const source of ordinaryCalls) {
+    const patch = ["@@ -1,0 +1,1 @@", `+${source}`].join("\n");
+    const counts = countDiffSignals([file(patch, "scripts/check.py")]);
+    assertEqual(counts.disabled_tests.added, 0, `ordinary call is not test disabling: ${source}`);
+    const evaluation = evaluateEvidence(bundle([file(patch)]));
+    assert(!evaluation.regressedMetrics.includes("disabled_tests"), `no invented disabled-test regression: ${source}`);
+  }
+}
+
+console.log("[16] genuine disabled-test markers still counted in both diff directions");
+{
+  const markers = [
+    "test.skip(important)", "it.skip(important)", "describe.skip(important)",
+    "test.todo(important)", "xit(important)", "xdescribe(important)",
+    "@pytest.mark.skip", "@Ignore", "suite.test.skip(important)",
+  ];
+  for (const marker of markers) {
+    const patch = ["@@ -1,1 +1,1 @@", `-${marker}`, `+${marker}`].join("\n");
+    const counts = countDiffSignals([file(patch, "tests/fixture.test.ts")]);
+    assertEqual(counts.disabled_tests.added, 1, `real added marker retained: ${marker}`);
+    assertEqual(counts.disabled_tests.removed, 1, `real removed marker retained: ${marker}`);
+  }
+}
+
 console.log(`\n=== Guardian tests complete: ${passed} passed, ${failed} failed ===`);
 if (failed > 0) process.exit(1);
