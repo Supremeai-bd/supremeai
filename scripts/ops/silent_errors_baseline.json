@@ -3452,12 +3452,6 @@
       "severity": "medium"
     },
     {
-      "file": "gateway/agents/workers/chaos_worker.py",
-      "line": 113,
-      "type": "suppress-exception",
-      "severity": "medium"
-    },
-    {
       "file": "gateway/dynamic_llm_router.py",
       "line": 30,
       "type": "suppress-exception",
@@ -11086,12 +11080,6 @@
     {
       "file": "gateway/agents/runner/agent_runner.py",
       "line": 471,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "gateway/agents/workers/precognitive_watcher.py",
-      "line": 84,
       "type": "except-no-log",
       "severity": "low"
     },
