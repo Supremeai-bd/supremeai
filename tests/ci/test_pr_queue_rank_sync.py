@@ -35,14 +35,14 @@ def test_rank_plan_assigns_positional_labels_and_status() -> None:
     ]
     pr_labels = {
         ("supremeai", 7): ["bug"],                 # বিদ্যমান non-queue label অক্ষত থাকবে
-        ("supremeai", 9): ["queue:rank-9"],        # স্টেল rank → নতুন rank-2 + needs-fix
+        ("supremeai", 9): ["queue:rank-9"],        # স্টেল rank → সরে, শুধু needs-fix (#1386)
         ("supremeai-public", 5): [],               # cross-repo, লেবেল-শূন্য
     }
     plan = m.build_label_plan(entries, pr_labels)
-    # rank = তালিকা-অবস্থান (dynamic) — 7→rank-1, 9→rank-2 (needs-fix label-সহ), 5→rank-3
+    # rank = যোগ্য-এন্ট্রির ঘন অবস্থান — 7→rank-1, 9→কোনো rank নয় (needs-fix), 5→rank-2 (#1386)
     assert plan["set"][("supremeai", 7)] == ["bug", "queue:rank-1"]
-    assert plan["set"][("supremeai", 9)] == ["queue:needs-fix", "queue:rank-2"]
-    assert plan["set"][("supremeai-public", 5)] == ["queue:rank-3"]  # cross-repo
+    assert plan["set"][("supremeai", 9)] == ["queue:needs-fix"]
+    assert plan["set"][("supremeai-public", 5)] == ["queue:rank-2"]  # cross-repo
     assert "queue:needs-fix" in plan["ensure_labels"]
 
 
@@ -501,4 +501,63 @@ def test_drain_follower_prs_skips_rank1_protected_and_merges_clean_verified_foll
     ]
 
 
+def test_needs_fix_never_holds_rank_slot_and_next_pr_is_promoted() -> None:
+    """#1386 রিগ্রেশন: #1376 (needs-fix) rank-4 আটকে রেখেছিল, #1378 rank-5-এ আটকে ছিল।"""
+    m = _load_module()
+    entries = [
+        {"pr": 1359, "repo": "supremeai"},
+        {"pr": 1367, "repo": "supremeai"},
+        {"pr": 1368, "repo": "supremeai"},
+        {"pr": 1376, "repo": "supremeai", "status": "needs-fix"},
+        {"pr": 1378, "repo": "supremeai"},
+    ]
+    pr_labels = {
+        ("supremeai", 1359): ["queue:rank-1"],
+        ("supremeai", 1367): ["queue:rank-2"],
+        ("supremeai", 1368): ["queue:rank-3"],
+        ("supremeai", 1376): ["queue:needs-fix", "queue:rank-4"],
+        ("supremeai", 1378): ["queue:rank-5"],
+    }
+    plan = m.build_label_plan(entries, pr_labels)
+    assert plan["set"][("supremeai", 1376)] == ["queue:needs-fix"]
+    assert plan["set"][("supremeai", 1378)] == ["queue:rank-4"]
+    assert set(plan["set"]) == {("supremeai", 1376), ("supremeai", 1378)}  # rank 1-3 অপরিবর্তিত
 
+
+def test_manual_hold_label_drops_rank_without_adding_queue_status() -> None:
+    m = _load_module()
+    entries = [{"pr": 1, "repo": "supremeai"}, {"pr": 2, "repo": "supremeai"}]
+    plan = m.build_label_plan(entries, {
+        ("supremeai", 1): ["hold:needs-fix", "queue:rank-1"],
+        ("supremeai", 2): ["queue:rank-2"],
+    })
+    assert plan["set"][("supremeai", 1)] == ["hold:needs-fix"]
+    assert plan["set"][("supremeai", 2)] == ["queue:rank-1"]
+
+
+def test_blocked_entry_keeps_its_rank_slot() -> None:
+    m = _load_module()
+    entries = [{"pr": 1, "repo": "supremeai", "status": "blocked"}, {"pr": 2, "repo": "supremeai"}]
+    plan = m.build_label_plan(entries, {("supremeai", 1): [], ("supremeai", 2): []})
+    assert plan["set"][("supremeai", 1)] == ["queue:blocked", "queue:rank-1"]
+    assert plan["set"][("supremeai", 2)] == ["queue:rank-2"]
+
+
+def test_fixed_pr_reenters_ranked_queue_with_dense_ranks() -> None:
+    m = _load_module()
+    entries = [
+        {"pr": 10, "repo": "supremeai"},  # fix হয়েছে → status open, কিন্তু rank-লেবেল নেই
+        {"pr": 11, "repo": "supremeai"},
+        {"pr": 12, "repo": "supremeai"},
+    ]
+    pr_labels = {
+        ("supremeai", 10): [],
+        ("supremeai", 11): ["queue:rank-1"],
+        ("supremeai", 12): ["queue:rank-2"],
+    }
+    ordered = m.apply_manual_rank_overrides(entries, pr_labels)
+    plan = m.build_label_plan(ordered, pr_labels)
+    ranks = {key: [lbl for lbl in labels if lbl.startswith("queue:rank-")]
+             for key, labels in {**pr_labels, **plan["set"]}.items()}
+    assert ranks[("supremeai", 10)], "fix হওয়া PR আবার rank পায়"
+    assert sorted(r for v in ranks.values() for r in v) == ["queue:rank-1", "queue:rank-2", "queue:rank-3"]

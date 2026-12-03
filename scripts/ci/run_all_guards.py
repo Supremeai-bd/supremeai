@@ -144,6 +144,8 @@ GUARDS: list[list[str]] = [
     ["python", "scripts/ci/check_singleton_inits.py", "--check"],
     # Inventory itself: every guard must have a caller (see the tool's docstring).
     ["python", "scripts/ci/guard_inventory.py", "--check"],
+    # বাংলা মন্তব্য (#1102): token clone gate-এর পাশাপাশি canonical vocabulary-ও অক্ষত রাখি।
+    ["python", "scripts/ci/duplication_guard.py", "--check"],
     # Infisical raw/standard secret-key parity (#1167, landed via #1311): the live
     # run needs Infisical credentials, so only the offline --self-test gates here.
     # বাংলা: কলার না থাকায় architecture_gap_guardian এটিকে unreachable ধরছিল (সব PR লাল)।

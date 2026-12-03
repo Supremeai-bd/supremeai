@@ -1,81 +1,23 @@
 #!/usr/bin/env python3
-"""
-check_required_secrets.py
-Validates the presence of required environment variables/secrets in CI.
-Fails the job if critical keys are missing.
-Prints warnings for missing non-critical keys.
-"""
+"""check_required_secrets.py — DEPRECATED শিম (#1092 ফেজ ২)।
 
-import os
+বাংলা মন্তব্য: আসল লজিক scripts/ci/secrets/guard.py-তে স্থানান্তরিত (run_required_secrets_check)।
+CLI চুক্তি অক্ষত — বিদ্যমান সব কল-সাইট (scripts/ci/run_all_guards.py,
+scripts/ops/pre_deploy_check.sh, scripts/ops/pre_merge_guard.py) পুরনো পাথেই চলবে; bridge
+লেন ফাইল ডিলিট সমর্থন করে না (Issue #1340), তাই "সরানো"র সমতুল্য হলো এই শিম-রূপ।
+"""
+from __future__ import annotations
+
 import sys
+from pathlib import Path
 
-def check_secrets():
-    if sys.stdout.encoding.lower() != 'utf-8':
-        sys.stdout.reconfigure(encoding='utf-8')
+try:
+    import _repo_bootstrap  # noqa: F401  — repo-root import path SSOT (direct-run lane)
+except ModuleNotFoundError:  # package-import lane: scripts/ci এখনো sys.path-এ নেই
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import _repo_bootstrap  # noqa: F401
 
-    # Define phase based on argument
-    phase = sys.argv[1] if len(sys.argv) > 1 else "pre_check"
-
-    if phase == "pre_check":
-        critical_keys = [
-            "INFISICAL_CLIENT_ID",
-            "INFISICAL_CLIENT_SECRET",
-            "INFISICAL_PROJECT_ID",
-            "RENDER_API_KEY",
-            "CLOUDFLARE_API_TOKEN",
-            "CLOUDFLARE_ACCOUNT_ID",
-            "FIREBASE_PROJECT_ID",
-            "GCP_SA_KEY"
-        ]
-        warning_keys = [
-            "RENDER_PRIMARY_SVC_ID"
-        ]
-    elif phase == "post_check_backend":
-        critical_keys = [
-            "RENDER_API_KEY"
-        ]
-        warning_keys = [
-            "RENDER_PRIMARY_SVC_ID",
-            "RENDER_WORKER_SVC_ID",
-            "RENDER_SCRAPER_SVC_ID"
-        ]
-    elif phase == "post_check_cloudflare":
-        critical_keys = [
-            "CLOUDFLARE_API_TOKEN",
-            "CLOUDFLARE_ACCOUNT_ID"
-        ]
-        warning_keys = []
-    else:
-        print(f"Unknown phase: {phase}")
-        sys.exit(1)
-
-    has_critical_failure = False
-
-    print(f"\n🔍 Running secret validation for phase: {phase}...")
-    
-    # Check critical keys
-    for key in critical_keys:
-        val = os.environ.get(key, "").strip()
-        if not val:
-            print(f"🚨 CRITICAL MISSING: {key} is required but missing or empty!")
-            has_critical_failure = True
-        else:
-            print(f"✅ Found: {key}")
-
-    # Check warning keys
-    for key in warning_keys:
-        val = os.environ.get(key, "").strip()
-        if not val:
-            print(f"⚠️ WARNING MISSING: {key} is missing. Some non-critical features may fail.")
-        else:
-            print(f"✅ Found: {key}")
-
-    if has_critical_failure:
-        print("\n❌ Job failed due to missing CRITICAL secrets.")
-        sys.exit(1)
-    else:
-        print(f"\n✅ All critical secrets for {phase} are present.")
-        sys.exit(0)
+from scripts.ci.secrets.guard import run_required_secrets_check  # noqa: E402
 
 if __name__ == "__main__":
-    check_secrets()
+    sys.exit(run_required_secrets_check(sys.argv[1:]))

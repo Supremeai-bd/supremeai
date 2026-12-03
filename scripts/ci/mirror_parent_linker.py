@@ -32,7 +32,7 @@ import re
 import subprocess
 import sys
 
-DEFAULT_REPO = "SaifulHaqueNiloy/supremeai"
+DEFAULT_REPO = "Supremeai-bd/supremeai"
 MARKER = "🪪 Mirror claim issue"
 
 # বাংলা মন্তব্য: conservative mirror-মার্কার — শুধু planner-এর প্রতিষ্ঠিত

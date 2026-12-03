@@ -53,6 +53,14 @@ def desired_labels(entry: dict, position: int) -> set[str]:
     return labels
 
 
+def _rank_ineligible(entry: dict, labels: "list[str] | tuple[str, ...]") -> bool:
+    """needs-fix স্ট্যাটাস, `hold:needs-fix` বা fold-conflict মার্কার থাকলে rank নয় (#1386)।"""
+    # বাংলা: blocked ইচ্ছাকৃতভাবে rank রাখে — blocked এন্ট্রি গোটা কিউ থামায়, তাই অবস্থান দৃশ্যমান থাকা দরকার।
+    if entry.get("status", "open") == "needs-fix":
+        return True
+    return bool(set(labels) & {"hold:needs-fix", FOLD_CONFLICT_LABEL})
+
+
 def build_label_plan(entries: list[dict], pr_labels: dict[tuple[str, int], list[str]]) -> dict:
     """plan = ensure_labels + set (full label-set per (repo, pr), atomic PUT)।
 
@@ -61,9 +69,20 @@ def build_label_plan(entries: list[dict], pr_labels: dict[tuple[str, int], list[
     """
     want: dict[tuple[str, int], set[str]] = {}
     ensure: set[str] = set()
-    for position, entry in enumerate(entries, start=1):
+    # বাংলা মন্তব্য (#1386): needs-fix PR কোনো rank-স্লট দখল করবে না — rank শুধু যোগ্য
+    # এন্ট্রির মধ্যে ঘনভাবে (1,2,3…) গোনা হয়, তাই নিচের সুস্থ PR উপরে উঠে আসে।
+    # fix হয়ে needs-fix সরলে PR আবার যোগ্য হয় এবং পরের sync-এ নিজের কিউ-অবস্থানে rank পায়।
+    position = 0
+    for entry in entries:
         key = (entry["repo"], entry["pr"])
-        want[key] = desired_labels(entry, position)
+        existing = pr_labels.get(key, ())
+        if _rank_ineligible(entry, existing):
+            want[key] = {lbl for lbl in desired_labels(entry, 0) if not lbl.startswith(RANK_PREFIX)}
+            if FOLD_CONFLICT_LABEL in existing:
+                want[key].add(STATUS_LABELS["needs-fix"])  # fold-conflict = needs-fix (আগের আচরণ অক্ষত)
+        else:
+            position += 1
+            want[key] = desired_labels(entry, position)
         ensure |= want[key]
 
     plan: dict = {"ensure_labels": {}, "set": {}}
@@ -71,8 +90,6 @@ def build_label_plan(entries: list[dict], pr_labels: dict[tuple[str, int], list[
         keep = [label for label in existing
                 if not label.startswith(RANK_PREFIX) and label not in STATUS_LABELS.values()]
         wanted = want.get(key, set())
-        if FOLD_CONFLICT_LABEL in existing and key in want:
-            wanted = {STATUS_LABELS["needs-fix"]}
         full = sorted(set(keep) | wanted)
         if full != sorted(existing):
             plan["set"][key] = full
