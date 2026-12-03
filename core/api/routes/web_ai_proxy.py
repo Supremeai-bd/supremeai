@@ -297,7 +297,7 @@ async def enhance_prompt_endpoint(payload: PromptEnhanceRequest):
 
 class OrchestratePlanRequest(BaseModel):
     raw_ai_output: str
-    repo_name: str = "SaifulHaqueNiloy/supremeai"
+    repo_name: str = "Supremeai-bd/supremeai"
     branch: str = "main"
     source_platform: str = "generic_ai"
 

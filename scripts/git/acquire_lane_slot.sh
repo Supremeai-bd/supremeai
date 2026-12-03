@@ -91,7 +91,7 @@ case "$POOL" in
 esac
 
 : "${GH_TOKEN:?GH_TOKEN env var required (gh CLI auth for API calls)}"
-: "${GH_REPO:?GH_REPO env var required (e.g. SaifulHaqueNiloy/supremeai)}"
+: "${GH_REPO:?GH_REPO env var required (e.g. Supremeai-bd/supremeai)}"
 OWNER="${GH_REPO%%/*}"
 REPO="${GH_REPO#*/}"
 command -v "$GH_CMD"  >/dev/null 2>&1 || die "gh command '$GH_CMD' not found"
