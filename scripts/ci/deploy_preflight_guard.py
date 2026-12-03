@@ -335,7 +335,7 @@ def run_step2_secrets(required_keys: list[str] | None = None) -> tuple[bool, lis
         "RENDER_API_KEY_1",
         "RENDER_API_KEY_2",
         "RENDER_API_KEY_3",
-        "RENDER_API_KEY_4",
+        "RENDER_API_PAYKARI",  # #1506 A3: mcp account (the old KEY_4 account is retired)
         "RENDER_API_KEY_5",
     ]
     check_keys = required_keys or default_required
@@ -345,6 +345,8 @@ def run_step2_secrets(required_keys: list[str] | None = None) -> tuple[bool, lis
         val = env.get(key, "").strip()
         if not val and key == "RENDER_API_KEY_5":
             val = (env.get("RENDER_API_KEY_API", "") or env.get("RENDER_API_KEY_5", "") or env.get("RENDER_API_KEY", "")).strip()
+        if not val and key == "RENDER_API_PAYKARI":
+            val = env.get("RENDER_API_KEY_PAYKARI", "").strip()  # registry alias
         if not val:
             # RENDER_API_KEY_5 may be optional if Gateway uses static webhook or direct deploy
             if key == "RENDER_API_KEY_5":
@@ -354,7 +356,8 @@ def run_step2_secrets(required_keys: list[str] | None = None) -> tuple[bool, lis
                 continue
             errors.append(f"Missing required secret or environment variable: '{key}'")
         elif val.startswith("<") and val.endswith(">"):
-            errors.append(f"Secret '{key}' contains unfilled placeholder: '{val}'")
+            # বাংলা: মান কখনো লগ/JSON-এ নয় (CodeQL py/clear-text-logging) — শুধু key নাম।
+            errors.append(f"Secret '{key}' contains an unfilled <placeholder> value")
         else:
             found_keys.append(key)
 

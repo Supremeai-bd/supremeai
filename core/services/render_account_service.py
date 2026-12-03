@@ -35,15 +35,19 @@ class RenderAccountService:
                 logger.error(f"Failed to parse RENDER_ACCOUNTS_JSON: {exc}")
 
         # Fallback to standard 4 nodes if JSON not provided
+        # বাংলা মন্তব্য (#1506 A3): mcp এখন Paykari অ্যাকাউন্টে (`supremeai-mcp-tower-live`, config/service_registry.yaml)।
+        # পুরনো `supremeai-mcp-tower` + RENDER_API_KEY_4 + RENDER_MCP_SVC_ID retired — ওগুলো পড়লে quota/deploy চেক ভুল অ্যাকাউন্ট দেখত।
         accounts = []
         node_defs = [
             ("core", "RENDER_PRIMARY_SVC_ID", "RENDER_API_KEY_1", 450.0, "free"),
             ("worker", "RENDER_WORKER_SVC_ID", "RENDER_API_KEY_2", 450.0, "free"),
             ("scraper", "RENDER_SCRAPER_SVC_ID", "RENDER_API_KEY_3", 450.0, "free"),
-            ("mcp", "RENDER_MCP_SVC_ID", "RENDER_API_KEY_4", 450.0, "free"),
+            ("mcp", "RENDER_MCP_SERVICE_ID", "RENDER_API_PAYKARI", 450.0, "free"),
         ]
         for role, svc_env, key_env, default_cap, plan in node_defs:
             svc_id = os.getenv(svc_env) or os.getenv(svc_env.replace("_SVC_ID", "_SERVICE_ID"))
+            if key_env == "RENDER_API_PAYKARI" and not os.getenv(key_env):
+                key_env = "RENDER_API_KEY_PAYKARI"  # registry alias
             if svc_id:
                 accounts.append(
                     {

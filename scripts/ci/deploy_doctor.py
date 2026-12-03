@@ -20,7 +20,7 @@ Run:
 GitHub Actions env:
   GITHUB_TOKEN, GH_REPO (gh CLI-র জন্য)
   RENDER_API_KEY, RENDER_API_KEY_1..4 (Render API কলের জন্য)
-  RENDER_PRIMARY_SVC_ID, RENDER_WORKER_SVC_ID, RENDER_SCRAPER_SVC_ID, RENDER_MCP_SVC_ID
+  RENDER_PRIMARY_SVC_ID, RENDER_WORKER_SVC_ID, RENDER_SCRAPER_SVC_ID, RENDER_MCP_SERVICE_ID
 """
 
 from __future__ import annotations
@@ -77,11 +77,12 @@ SERVICES = [
         "url": _svc("scraper"),
     },
     {
+        # বাংলা মন্তব্য (#1506 A3): mcp = Paykari অ্যাকাউন্ট (retired KEY_4/SVC_ID নয়)
         "role": "MCP",
-        "name": "supremeai-mcp-tower",
-        "key_env": "RENDER_API_KEY_4",
-        "fallback_key_env": None,
-        "svc_env": "RENDER_MCP_SVC_ID",
+        "name": "supremeai-mcp-tower-live",
+        "key_env": "RENDER_API_PAYKARI",
+        "fallback_key_env": "RENDER_API_KEY_PAYKARI",
+        "svc_env": "RENDER_MCP_SERVICE_ID",
         "url": _svc("mcp"),
     },
 ]

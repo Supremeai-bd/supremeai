@@ -18,10 +18,11 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-# render_client lives at scripts/ops/lib/render_client.py — the historical
-# scripts/lib/ path vanished in the ops/ relocation and crashed this guard at
-# import in every context (the #2811 hardening ride-along).
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ops" / "lib"))
+# render_client has lived at both scripts/lib/ and scripts/ops/lib/ across
+# relocations; a single hard-coded path crashed this guard at import whenever
+# it moved (#2811; again found in #1506 — it is at scripts/lib/ today).
+for _lib in ("ops/lib", "lib"):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / _lib))
 from render_client import RenderClient
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -101,12 +102,14 @@ SERVICES = [
         "default_svc": "srv-dabm7gfqj5pc738jkicg"
     },
     {
+        # বাংলা মন্তব্য (#1506 A3): retired supremeai-mcp-tower (KEY_4, srv-dbv1…) নয় —
+        # live সার্ভিস Paykari অ্যাকাউন্টে; ID শুধু env থেকে (হার্ডকোড retired ID বাদ)।
         "role": "MCP",
-        "name": "supremeai-mcp-tower",
-        "key_env": "RENDER_API_KEY_4",
-        "fallback_key": None,
-        "svc_env": "RENDER_MCP_SVC_ID",
-        "default_svc": "srv-dbv1u0ou01pc73cil0tg"
+        "name": "supremeai-mcp-tower-live",
+        "key_env": "RENDER_API_PAYKARI",
+        "fallback_key": "RENDER_API_KEY_PAYKARI",
+        "svc_env": "RENDER_MCP_SERVICE_ID",
+        "default_svc": None
     }
 ]
 
@@ -177,6 +180,9 @@ def run_guard(threshold: float = BUILD_MINUTE_THRESHOLD) -> dict[str, dict]:
         svc_id = os.environ.get(svc_cfg["svc_env"]) or os.environ.get(svc_cfg["svc_env"].replace("_SVC_ID", "_SERVICE_ID")) or svc_cfg["default_svc"]
 
         print(f"\n[{role}] {name} (ID: {svc_id})")
+        if not svc_id:
+            print(f"  ⚠️ Skipping: Missing service ID ({svc_cfg['svc_env']})")
+            continue
         if not key:
             print(f"  ⚠️ Skipping: Missing API Key ({svc_cfg['key_env']})")
             continue

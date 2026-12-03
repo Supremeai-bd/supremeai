@@ -72,3 +72,17 @@ def test_iter_key_with_aliases_walks_alias_numbered_slots():
     with patch.dict(os.environ, {"GOOGLE_API_KEY_3": "g3"}, clear=True):
         pairs = iter_key_with_aliases("GEMINI_API_KEY", ["GOOGLE_API_KEY"])
     assert pairs == [("GOOGLE_API_KEY_3", "g3")]
+
+
+def test_iter_numbered_keys_includes_slot_1():
+    # বাংলা মন্তব্য: _1 স্লট আগে বাদ পড়ত — শুধু _1 নামে রাখা key অব্যবহৃত থাকত
+    env = {"GITHUB_MODELS_API_KEY_1": "v1"}
+    with patch.dict(os.environ, env, clear=True):
+        assert resolve_numbered_key("GITHUB_MODELS_API_KEY") == "v1"
+    env = {"GEMINI_API_KEY": "b", "GEMINI_API_KEY_1": "v1", "GEMINI_API_KEY_2": "v2"}
+    with patch.dict(os.environ, env, clear=True):
+        assert [n for n, _ in iter_numbered_keys("GEMINI_API_KEY")] == [
+            "GEMINI_API_KEY",
+            "GEMINI_API_KEY_1",
+            "GEMINI_API_KEY_2",
+        ]

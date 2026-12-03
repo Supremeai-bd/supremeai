@@ -476,11 +476,24 @@ def load_owner_approvers(path: Path | None = None) -> tuple[set[str], set[str]]:
     return {str(x).lower() for x in data.get("approvers") or []} - never, never
 
 
+# বাংলা (ক, ২০২৬-১২-০৩): generator-এর তৈরি ফাইল — main merge-এ এগুলো নিজে থেকেই বদলায় (index regen),
+# তাই approval-এর ছাপে গোনা হয় না; এগুলোর বদলে আবার Approve লাগবে না। admin-path বিচার অপরিবর্তিত।
+GENERATED_PATHS = frozenset({"scripts/ops/_INDEX.md"})
+GENERATED_PREFIXES = ("docs/generated/",)
+
+
+def is_generated_path(path: Any) -> bool:
+    norm = str(path or "")
+    return norm in GENERATED_PATHS or norm.startswith(GENERATED_PREFIXES)
+
+
 def _fingerprint(files: list[dict]) -> frozenset | None:
     """বাংলা: PR-এর নিজস্ব পরিবর্তনের ছাপ — শুধু +/- লাইন, context/line number নয়।
-    update-branch (main merge) ছাপ বদলায় না; PR-এর কোড বদলালে বদলায়।"""
+    update-branch (main merge) ছাপ বদলায় না; PR-এর কোড বদলালে বদলায়। generated ফাইল বাদ (ক)।"""
     prints = set()
     for item in files:
+        if is_generated_path(item.get("filename")):
+            continue
         patch = item.get("patch")
         if patch is None and item.get("changes"):
             return None
@@ -490,15 +503,36 @@ def _fingerprint(files: list[dict]) -> frozenset | None:
     return frozenset(prints)
 
 
-def owner_approval(pr: dict, files: list[dict], *, repo: str, head_sha: str, base_sha: str, api: Api,
-                   approvers: tuple[set[str], set[str]] | None = None) -> str | None:
-    """বাংলা: allowlisted org owner-এর সর্বশেষ review APPROVED, এবং সেটি এই head-এ বা
-    একই PR-পরিবর্তনের ছাপে — তাহলে owner login; নইলে None। PR author/agent কখনো নয়।"""
-    allowed, never = approvers or load_owner_approvers()
-    author = str((pr.get("user") or {}).get("login") or "").lower()
+def _push_dismissed_review_ids(repo: str, number: int, api: Api) -> set[int]:
+    """বাংলা (ক): GitHub-এর "dismiss stale approvals on push" যে APPROVED review বাতিল করেছে তার id।
+    স্বয়ংক্রিয় dismissal-এ `dismissal_commit_id` থাকে আর বার্তা থাকে না; মানুষ dismiss করলে বার্তা
+    বাধ্যতামূলক — সেটা কখনো গোনা হয় না। পড়তে ব্যর্থ হলে খালি সেট (fail-closed: বাড়তি approval নয়)।"""
+    ids: set[int] = set()
+    try:
+        for page in range(1, 11):
+            events = api(f"repos/{repo}/issues/{number}/timeline?per_page=100&page={page}")
+            if not isinstance(events, list):
+                return set()
+            for event in events:
+                dismissed = (event or {}).get("dismissed_review") or {}
+                if (event.get("event") == "review_dismissed"
+                        and str(dismissed.get("state") or "").lower() == "approved"
+                        and re.fullmatch(r"[0-9a-f]{40}", str(dismissed.get("dismissal_commit_id") or ""))
+                        and not dismissed.get("dismissal_message")):
+                    ids.add(int(dismissed["review_id"]))
+            if len(events) < 100:
+                break
+    except Exception:
+        return set()
+    return ids
+
+
+def _latest_reviews(repo: str, number: int, api: Api) -> dict[str, dict] | None:
+    """বাংলা: প্রতি reviewer-এর সর্বশেষ সিদ্ধান্ত। push-এ স্বয়ংক্রিয়ভাবে dismissed approval
+    `push_dismissed=True` সহ APPROVED হিসেবে ফেরে — কিন্তু তা শুধু ছাপ/বাইট মিললে গণ্য (head-এ নয়)।"""
     latest: dict[str, dict] = {}
     for page in range(1, 31):
-        reviews = api(f"repos/{repo}/pulls/{pr['number']}/reviews?per_page=100&page={page}")
+        reviews = api(f"repos/{repo}/pulls/{number}/reviews?per_page=100&page={page}")
         if not isinstance(reviews, list):
             return None
         for review in reviews:
@@ -507,12 +541,31 @@ def owner_approval(pr: dict, files: list[dict], *, repo: str, head_sha: str, bas
                 latest[login] = review
         if len(reviews) < 100:
             break
+    if any(r.get("state") == "DISMISSED" for r in latest.values()):
+        auto = _push_dismissed_review_ids(repo, number, api)
+        for login, review in list(latest.items()):
+            if review.get("state") == "DISMISSED" and review.get("id") in auto:
+                latest[login] = {**review, "state": "APPROVED", "push_dismissed": True}
+    return latest
+
+
+def owner_approval(pr: dict, files: list[dict], *, repo: str, head_sha: str, base_sha: str, api: Api,
+                   approvers: tuple[set[str], set[str]] | None = None) -> str | None:
+    """বাংলা: allowlisted org owner-এর সর্বশেষ review APPROVED, এবং সেটি এই head-এ বা
+    একই PR-পরিবর্তনের ছাপে — তাহলে owner login; নইলে None। PR author/agent কখনো নয়।
+    push-এ GitHub নিজে dismiss করলেও ছাপ মিললে বহাল (ক)। auto-sync PR-এ public owner-এর
+    Approve-ই যথেষ্ট, কঠোর provenance মিললে (খ)।"""
+    allowed, never = approvers or load_owner_approvers()
+    author = str((pr.get("user") or {}).get("login") or "").lower()
+    latest = _latest_reviews(repo, pr["number"], api)
+    if latest is None:
+        return None
     current = None
     for login, review in sorted(latest.items()):
         if review.get("state") != "APPROVED" or login not in allowed or login in never or login == author:
             continue
         commit = str(review.get("commit_id") or "")
-        if commit == head_sha:
+        if commit == head_sha and not review.get("push_dismissed"):
             return login
         if not re.fullmatch(r"[0-9a-f]{40}", commit):
             continue
@@ -523,7 +576,141 @@ def owner_approval(pr: dict, files: list[dict], *, repo: str, head_sha: str, bas
             continue
         if _fingerprint(old_files) == current:
             return login
-    return None
+    return sync_provenance_approval(pr, files, repo=repo, api=api, approvers=(allowed, never))
+
+
+# ── খ: auto-sync PR-এর provenance pass-through ─────────────────────────────────────────────
+# বাংলা: public-এ owner যে patch Approve করে merge করেছেন, ঠিক সেটাই private-এ auto-sync PR হয়ে
+# এলে আবার Approve লাগবে না। সব শর্ত একসাথে লাগবে, একটিও না মিললে স্বাভাবিক owner hold:
+#   ১. branch `sync/patch-*`, label `auto-sync`, sync bot-এর খোলা, body-তে source = public repo;
+#   ২. প্রতিটি patch-এর শেষ পরিবর্তনকারী public PR merged এবং allowlisted, non-author owner-এর Approve;
+#   ৩. সেই Approve-এর commit-এ patch আর public main-এর patch বাইট-বাই-বাইট এক (sha256);
+#   ৪. private PR-এর diff (+/- লাইন, generated বাদ) patch-গুলোর সাথে হুবহু এক — বাড়তি commit থাকলে নয়।
+PUBLIC_REPO = "Supremeai-bd/supremeai-public"
+SYNC_BRANCH_PREFIX = "sync/patch-"
+SYNC_LABEL = "auto-sync"
+SYNC_BOT_LOGINS = frozenset({"paykaribazaronline", "github-actions[bot]"})
+PUBLIC_PATCH_DIR = ".patches/private"
+_SYNC_PATCH_RE = re.compile(r"^\s*-\s+`([A-Za-z0-9][A-Za-z0-9._-]*\.(?:patch|diff))`\s*$", re.MULTILINE)
+
+
+def _public_file_bytes(api: Api, path: str, ref: str) -> bytes | None:
+    import base64
+
+    row = api(f"repos/{PUBLIC_REPO}/contents/{path}?ref={ref}")
+    if not isinstance(row, dict) or row.get("encoding") != "base64" or not row.get("content"):
+        return None
+    return base64.b64decode(row["content"])
+
+
+def patch_to_files(text: str) -> list[dict] | None:
+    """বাংলা: unified git patch → GitHub PR-files আকৃতি (filename/status/patch), যাতে একই `_fingerprint`।
+    binary বা অবোধ্য patch → None (fail-closed)।"""
+    files: list[dict] = []
+    current: dict | None = None
+    hunk: list[str] = []
+    for line in text.splitlines():
+        if line.startswith("diff --git "):
+            match = re.fullmatch(r"diff --git a/(\S+) b/(\S+)", line)
+            if not match:
+                return None
+            if current is not None:
+                current["patch"] = "\n".join(hunk)
+            current = {"filename": match.group(2), "status": "modified"}
+            files.append(current)
+            hunk = []
+            continue
+        if current is None:
+            continue
+        if line == "-- ":  # বাংলা: format-patch signature — content নয়
+            break
+        if not hunk:
+            if line.startswith("new file mode"):
+                current["status"] = "added"
+            elif line.startswith("deleted file mode"):
+                current["status"] = "removed"
+            elif line.startswith("rename from "):
+                current["previous_filename"] = line[len("rename from "):]
+                current["status"] = "renamed"
+            elif line.startswith("rename to "):
+                current["filename"] = line[len("rename to "):]
+            elif line.startswith(("Binary files", "GIT binary patch", "copy from ")):
+                return None
+            elif line.startswith("@@"):
+                hunk.append(line)
+            continue
+        hunk.append(line)
+    if current is not None:
+        current["patch"] = "\n".join(hunk)
+    return files or None
+
+
+def _multiset_print(files: list[dict]) -> frozenset | None:
+    """বাংলা: provenance-তুলনার ছাপ — প্রতি ফাইলে +/- লাইনের হুবহু multiset (গণনাসহ, ক্রম বাদ)।
+    কারণ: main merge-এর পর GitHub-এর diff একই লাইনগুলোকে অন্য hunk-ক্রমে দেখায় (পুনরাবৃত্ত context
+    লাইনে git-এর alignment ভিন্ন) — #1539-এ ঠিক এটাই হয়েছিল। প্রতিটি লাইন বাইট-সমান হতেই হবে।"""
+    ordered = _fingerprint(files)
+    if ordered is None:
+        return None
+    return frozenset((name, prev, status, tuple(sorted(lines))) for name, prev, status, lines in ordered)
+
+
+def sync_provenance_approval(pr: dict, files: list[dict], *, repo: str, api: Api,
+                             approvers: tuple[set[str], set[str]]) -> str | None:
+    """বাংলা (খ): সব শর্ত মিললে "owner via supremeai-public#N"; নইলে None (স্বাভাবিক hold)।"""
+    import hashlib
+
+    try:
+        labels = {str(item.get("name")) for item in pr.get("labels") or [] if isinstance(item, dict)}
+        head = pr.get("head") or {}
+        body = str(pr.get("body") or "")
+        if not (str(head.get("ref") or "").startswith(SYNC_BRANCH_PREFIX)
+                and SYNC_LABEL in labels
+                and str((pr.get("user") or {}).get("login") or "").lower() in SYNC_BOT_LOGINS
+                and str((head.get("repo") or {}).get("full_name") or "").lower() == repo.lower()
+                and f"`{PUBLIC_REPO}`" in body):
+            return None
+        names = list(dict.fromkeys(_SYNC_PATCH_RE.findall(body)))
+        current = _multiset_print(files)
+        if not names or current is None:
+            return None
+        allowed, never = approvers
+        expected: list[dict] = []
+        via: list[str] = []
+        for name in names:
+            path = f"{PUBLIC_PATCH_DIR}/{name}"
+            main_bytes = _public_file_bytes(api, path, "main")
+            commits = api(f"repos/{PUBLIC_REPO}/commits?path={path}&sha=main&per_page=1")
+            if main_bytes is None or not isinstance(commits, list) or not commits:
+                return None
+            pulls = api(f"repos/{PUBLIC_REPO}/commits/{commits[0]['sha']}/pulls")
+            public_pr = next((p for p in pulls or [] if p.get("merged_at")
+                              and (p.get("base") or {}).get("ref") == "main"), None)
+            if public_pr is None:
+                return None
+            pub_author = str((public_pr.get("user") or {}).get("login") or "").lower()
+            reviews = _latest_reviews(PUBLIC_REPO, int(public_pr["number"]), api) or {}
+            digest = hashlib.sha256(main_bytes).hexdigest()
+            approver = None
+            for login, review in sorted(reviews.items()):
+                commit = str(review.get("commit_id") or "")
+                if (review.get("state") != "APPROVED" or login not in allowed or login in never
+                        or login == pub_author or not re.fullmatch(r"[0-9a-f]{40}", commit)):
+                    continue
+                approved_bytes = _public_file_bytes(api, path, commit)
+                if approved_bytes is not None and hashlib.sha256(approved_bytes).hexdigest() == digest:
+                    approver = login
+                    break
+            parsed = patch_to_files(main_bytes.decode("utf-8"))
+            if approver is None or parsed is None:
+                return None
+            expected.extend(parsed)
+            via.append(f"{approver} via supremeai-public#{public_pr['number']}")
+        if _multiset_print(expected) != current:
+            return None
+        return ", ".join(dict.fromkeys(via))
+    except Exception:
+        return None
 
 
 def evaluate(

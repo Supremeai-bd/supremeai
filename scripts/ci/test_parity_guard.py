@@ -92,6 +92,11 @@ ALLOWLIST: dict[str, str] = {
     "scripts/ci/resolve_execution_tier.py": "evaluates runner tier (SSOT per docs/PR_TO_PRODUCTION_LIFECYCLE.md); exercised by unified-pipeline.yml",
     "scripts/ci/sync_deployment_config.py": "syncs deployment config from config/service_registry.yaml; exercised with --check",
     "scripts/ci/sync_to_public_repo.py": "inter-repo sync to supremeai-public; requires external git repo path",
+    # বাংলা (২০২৬-১২-০৩ nightly guard-roster লাল): নিজস্ব --self-test fixture-সহ guard, roster/pipeline-এ চলে।
+    "scripts/ci/check_render_config_drift.py": "--self-test fixtures; exercised by unified-pipeline.yml",
+    "scripts/ci/duplication_guard.py": "ratchet against scripts/ops/duplication_baseline.json; run_all_guards --check",
+    "scripts/ci/gateway_agents_mirror_drift_guard.py": "--self-test fixtures; run_all_guards runs self-test + check",
+    "scripts/ci/silent_exception_ratchet.py": "--self-test fixtures; run_all_guards runs self-test + check",
 }
 
 
@@ -119,8 +124,10 @@ def find_test(root: Path, script: Path) -> Path | None:
     if rel in ALLOWLIST:
         return None  # explicitly allowed without a dedicated test
     # search tests/ and skills/tests/
+    # বাংলা: CI script-এর টেস্ট প্রথাগতভাবে tests/ci/-এ থাকে (যেমন test_owner_approval.py) — সেখানেও খোঁজা।
     candidates = [
         root / "tests" / expected_test_name(script),
+        root / "tests" / "ci" / expected_test_name(script),
         root / "skills" / "tests" / expected_test_name(script),
     ]
     for c in candidates:

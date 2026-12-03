@@ -1284,8 +1284,10 @@ jobs:
 
   warning-summary:
     name: "Summarize Workflow Warnings"
-    if: always() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
-    needs: [verify-pr, codeql]
+    # বাংলা (shortest WAITING run): Rank-1 নয় এমন PR-এ শুধু triage (conflict + admin) চলে —
+    # সারাংশ করার মতো কোনো job নেই, তাই এই job-ও নয়। Rank-1/main/nightly-তে আগের মতোই।
+    if: always() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true')
+    needs: [resolve-execution-tier, verify-pr, codeql]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -2317,7 +2319,10 @@ jobs:
 
   sync-deployment-config-check:
     name: Sync deployment config check (SSOT drift)
-    if: (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
+    # বাংলা (shortest WAITING run): WAITING PR-এ drift check নয় — Rank-1 হলে একবার চলে।
+    # !cancelled(): preflight ব্যর্থ/skip হলেও push/dispatch-এ check আগের মতো চলে।
+    needs: [resolve-execution-tier]
+    if: "!cancelled() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -2370,12 +2375,17 @@ jobs:
     #     PR লাল হয় না (step continue-on-error)। fork/dependabot PR-এ চলে না।
     name: "🧹 Pipeline Log Cleanup + TelDrive Backup"
     if: >-
+      !cancelled() && (
       (github.ref == 'refs/heads/main' &&
        (github.event_name == 'push' || github.event_name == 'schedule' ||
         (github.event_name == 'workflow_dispatch' && inputs.rollback_service == 'none'))) ||
       (github.event_name == 'pull_request' &&
        github.event.pull_request.head.repo.full_name == github.repository &&
-       github.actor != 'dependabot[bot]')
+       github.actor != 'dependabot[bot]' &&
+       needs.resolve-execution-tier.outputs.queue_eligible == 'true'))
+    # বাংলা (shortest WAITING run): PR noise lane শুধু Rank-1 run-এ — WAITING PR-এর প্রতিটি push-এ
+    # ২টি cleanup job নয়। main push/nightly-তে noise lane আগের মতোই চলে (preflight-এর ফল নির্বিশেষে)।
+    needs: [resolve-execution-tier]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     # বাংলা: একক janitor দুই repo-র মালিক; এক repo ব্যর্থ হলে অন্যটি বাতিল নয়।
