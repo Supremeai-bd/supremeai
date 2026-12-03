@@ -6,6 +6,13 @@ name: 'Cross-Repo Issue & Comment Event Relay (supremeai → supremeai-public)'
 # যাতে ইঞ্জিন কমেন্ট সিঙ্ক ও লেবেল-ডেল্টা প্রয়োগ করতে পারে (PR কমেন্ট বাদ)।
 
 on:
+  workflow_dispatch:
+    inputs:
+      reconcile:
+        description: "Run full cross-repo issue reconcile"
+        required: false
+        default: true
+        type: boolean
   issues:
     types:
       - opened
