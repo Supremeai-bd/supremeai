@@ -601,6 +601,8 @@ def main() -> int:
     parser.add_argument("--wake-waiting", action="store_true")
     parser.add_argument("--flight-deck", action="store_true")
     parser.add_argument("--files", nargs="*", default=[])
+    parser.add_argument("--no-follower-drain", action="store_true",
+                        help="শুধু queue sync/consolidation; lower-rank merge/update side-effect নয়")
     parser.add_argument("--consolidate", action="store_true",
                         help="Rank 3+ PR → Rank-2 ব্রাঞ্চে auto-consolidate (scripts/ci/pr_queue_consolidation.py)")
     args = parser.parse_args()
@@ -734,14 +736,16 @@ def main() -> int:
             for repo in KNOWN_REPOS:
                 if live.get(repo) is not None:
                     consolidate(entries, repo, dry=dry)
-        drain_follower_prs(
-            entries,
-            target_repo,
-            pr_labels=full_pr_labels,
-            current_pr=curr_pr,
-            dry=dry,
-            meta_cache=meta_cache,
-        )
+        # বাংলা (#1373): main refresh-এর Rank-1-only updater থাকলে hidden follower drain নয়।
+        if not args.no_follower_drain:
+            drain_follower_prs(
+                entries,
+                target_repo,
+                pr_labels=full_pr_labels,
+                current_pr=curr_pr,
+                dry=dry,
+                meta_cache=meta_cache,
+            )
         wake_waiting_eligible_prs(entries, target_repo, dry=dry)
     return verdict
 
