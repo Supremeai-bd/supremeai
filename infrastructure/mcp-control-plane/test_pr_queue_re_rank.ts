@@ -10,6 +10,7 @@ import {
   applyPrQueueOp,
   assertValidEntries,
   parsePrQueue,
+  planQueueLabels,
   serializePrQueue,
   type PrQueueEntry,
 } from "./src/lib/pr_queue.js";
@@ -189,6 +190,20 @@ async function main(): Promise<void> {
   const added2Out = JSON.parse(added2.content[0].text);
   const own = added2Out.queue.find((e: { pr: number }) => e.pr === 1130);
   assert.equal(own.lane, "bridge", "agent-এর explicit lane auto-reconcile-এর জেনেরিক 'agent' দিয়ে ওভাররাইট হয়নি");
+
+  // বাংলা (2026-12-03 বাগ): needs-fix/blocked/admin-hold PR rank পায় না, rank ক্রমিক,
+  // queue:needs-owner-review কখনো মোছে না, পুরনো rank বদলে যায়।
+  const mk = (pr: number, status: PrQueueEntry["status"]): PrQueueEntry =>
+    ({ pr, repo: "supremeai", level: 1, lane: "bridge", status, reason: "t" } as PrQueueEntry);
+  const plan = planQueueLabels(
+    [mk(1, "needs-fix"), mk(2, "open"), mk(3, "open"), mk(4, "blocked"), mk(5, "open")],
+    [["queue:rank-1", "bug"], ["queue:needs-owner-review", "queue:rank-2"], ["queue:rank-9"], [], ["queue:needs-fix"]],
+  );
+  assert.deepEqual(plan[0], ["bug", "queue:needs-fix"], "needs-fix → rank নয়, পুরনো rank মোছে");
+  assert.deepEqual(plan[1], ["queue:needs-owner-review"], "admin-hold অক্ষত, rank নয়");
+  assert.deepEqual(plan[2], ["queue:rank-1"], "প্রথম যোগ্য PR = rank-1 (ফাঁক নেই)");
+  assert.deepEqual(plan[3], ["queue:blocked"], "blocked → rank নয়");
+  assert.deepEqual(plan[4], ["queue:rank-2"], "status open হলে পুরনো needs-fix সরে, পরের rank");
 
   console.log("✅ All pr_queue.re_rank tests PASSED!");
 }
