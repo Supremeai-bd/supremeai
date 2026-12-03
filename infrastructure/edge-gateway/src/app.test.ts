@@ -102,6 +102,112 @@ describe('SupremeAI Private Edge Gateway — Batch 1 (Foundation + Auth/Passkey)
     expect(tauriAllowed.status).toBe(200);
   });
 
+  it('verifies the body captcha_token exactly once when the Studio Pages proxy stripped the Turnstile header (#1034)', async () => {
+    // বাংলা মন্তব্য: Pages প্রক্সি `X-Turnstile-Token` মুছে দেয় কিন্তু বডি রাখে — core-edge-এ সিক্রেট বসানোর পর
+    // ওয়েব লগইন যেন 403 না খায়, আর upstream অক্ষত বডি পায়।
+    const verifiedTokens: string[] = [];
+    let upstreamBody = '';
+    const mockFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('turnstile')) {
+        const token = new URLSearchParams(String(init?.body ?? '')).get('response') ?? '';
+        verifiedTokens.push(token);
+        return new Response(JSON.stringify({ success: token === 'good-token' }), { status: 200 });
+      }
+      upstreamBody = init?.body ? new TextDecoder().decode(init.body as ArrayBuffer) : '';
+      return new Response(JSON.stringify({ access_token: 'ok-tok' }), { status: 200 });
+    });
+    const app = createEdgeGatewayApp({ fetch: mockFetch as unknown as typeof fetch });
+    const env = { TURNSTILE_SECRET_KEY: 'turnstile-verify-key' };
+    const loginBody = JSON.stringify({ email: 'user@supremeai.bd', password: 'pw', captcha_token: 'good-token' });
+
+    const viaPages = await app.request(
+      'https://edge.supremeai.bd/api/v1/auth/login',
+      {
+        method: 'POST',
+        headers: { Origin: 'https://supremeai-studio.pages.dev', 'Content-Type': 'application/json' },
+        body: loginBody,
+      },
+      env
+    );
+    expect(viaPages.status).toBe(200);
+    expect(verifiedTokens).toEqual(['good-token']);
+    expect(JSON.parse(upstreamBody)).toMatchObject({ email: 'user@supremeai.bd', captcha_token: 'good-token' });
+
+    // হেডার থাকলে হেডারই প্রাধান্য পায় (বডির টোকেন দ্বিতীয়বার যাচাই হয় না)
+    verifiedTokens.length = 0;
+    const withHeader = await app.request(
+      'https://edge.supremeai.bd/api/v1/auth/login',
+      {
+        method: 'POST',
+        headers: {
+          Origin: 'https://supremeai-studio.pages.dev',
+          'Content-Type': 'application/json',
+          'X-Turnstile-Token': 'good-token',
+        },
+        body: JSON.stringify({ email: 'user@supremeai.bd', password: 'pw', captcha_token: 'other' }),
+      },
+      env
+    );
+    expect(withHeader.status).toBe(200);
+    expect(verifiedTokens).toEqual(['good-token']);
+
+    // ভুল বডি-টোকেন, ভাঙা JSON ও অতিরিক্ত বড় বডি → fail-closed 403
+    const badToken = await app.request(
+      'https://edge.supremeai.bd/api/v1/auth/register',
+      {
+        method: 'POST',
+        headers: { Origin: 'https://supremeai-studio.pages.dev', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'user@supremeai.bd', password: 'pw', captcha_token: 'forged' }),
+      },
+      env
+    );
+    expect(badToken.status).toBe(403);
+    const malformed = await app.request(
+      'https://edge.supremeai.bd/api/v1/auth/login',
+      {
+        method: 'POST',
+        headers: { Origin: 'https://supremeai-studio.pages.dev', 'Content-Type': 'application/json' },
+        body: '{"captcha_token": "good-token"',
+      },
+      env
+    );
+    expect(malformed.status).toBe(403);
+    const oversized = await app.request(
+      'https://edge.supremeai.bd/api/v1/auth/login',
+      {
+        method: 'POST',
+        headers: { Origin: 'https://supremeai-studio.pages.dev', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ captcha_token: 'good-token', pad: 'x'.repeat(20 * 1024) }),
+      },
+      env
+    );
+    expect(oversized.status).toBe(403);
+  });
+
+  it('exempts Android APK WebView and Tauri IPC origins without a token, matching the Studio Pages list (#1034)', async () => {
+    const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('turnstile')) {
+        return new Response(JSON.stringify({ success: false }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ access_token: 'ok-tok' }), { status: 200 });
+    });
+    const app = createEdgeGatewayApp({ fetch: mockFetch as unknown as typeof fetch });
+    for (const origin of ['https://appassets.androidplatform.net', 'http://ipc.localhost']) {
+      const res = await app.request(
+        'https://edge.supremeai.bd/api/v1/auth/login',
+        {
+          method: 'POST',
+          headers: { Origin: origin, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: 'user@supremeai.bd', password: 'pw' }),
+        },
+        { TURNSTILE_SECRET_KEY: 'turnstile-verify-key' }
+      );
+      expect(res.status, origin).toBe(200);
+    }
+  });
+
   it('issues stateless HMAC-signed WebAuthn passkey authentication & registration challenges and rejects tampered tokens', async () => {
     const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
