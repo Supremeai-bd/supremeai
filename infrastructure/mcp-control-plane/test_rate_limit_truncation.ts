@@ -14,6 +14,10 @@
  */
 
 import assert from "node:assert/strict";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { z } from "zod";
 import { truncateToolResult } from "./src/lib/mcp_rate_limit.js";
 
 const CAP = 4096; // deterministic test budget (env getter re-reads per call)
@@ -178,5 +182,78 @@ ok("array-root result truncates without _truncation injection", () => {
     assert.equal(out.metadata.mode, "json-prune");
   });
 });
+
+// বাংলা মন্তব্য (#1328): বড় workflow response-এ schema echo top-level-এ থাকতে হবে।
+ok("oversized schema result preserves exact structured content and input", () => {
+  withCap(() => {
+    const structuredContent = { targetRepo: "Supremeai-bd/supremeai", targetUrl: "https://api.github.com/repos/Supremeai-bd/supremeai", token: "অ".repeat(180) };
+    const result = { content: [{ type: "text", text: JSON.stringify({ log: "x".repeat(20000) }) }], structuredContent, isError: false };
+    const before = JSON.stringify(result);
+    const out = truncateToolResult("github_workflow_runs", result) as typeof result;
+    assert.deepEqual(out.structuredContent, structuredContent);
+    assert.equal(out.isError, false);
+    assert.equal(JSON.stringify(result), before, "caller-owned input must not mutate");
+    assert.ok(bytesOf(JSON.stringify(out)) <= CAP, "whole wire result fits cap");
+  });
+});
+
+ok("schema wholesale preserves bounded echo and reports incomplete result", () => {
+  withCap(() => {
+    const result = {
+      content: [{ type: "text", text: "payload" }],
+      data: Array.from({ length: 5000 }, (_, id) => ({ id })),
+      structuredContent: { targetRepo: "Supremeai-bd/supremeai" },
+    };
+    const out = truncateToolResult("github_workflow_runs", result) as typeof result & { isError: boolean };
+    assert.deepEqual(out.structuredContent, result.structuredContent);
+    assert.equal(out.isError, true, "summary is not complete actionable data");
+    assert.ok(bytesOf(JSON.stringify(out)) <= CAP);
+  });
+});
+
+ok("unfit schema payload fails honestly rather than corrupting schema fields", () => {
+  withCap(() => {
+    const result = { content: [{ type: "text", text: "payload" }], structuredContent: { exact: "ক".repeat(10000) } };
+    const before = JSON.stringify(result);
+    const out = truncateToolResult("schema_tool", result) as { isError: boolean; structuredContent?: unknown };
+    assert.equal(out.isError, true, "SDK skips success-schema validation only for explicit errors");
+    assert.ok(!out.structuredContent || JSON.stringify(out.structuredContent) === JSON.stringify(result.structuredContent));
+    assert.equal(JSON.stringify(result), before);
+    assert.ok(bytesOf(JSON.stringify(out)) <= CAP);
+  });
+});
+
+// বাংলা মন্তব্য: SDK output validation-সহ আসল request/response path; network লাগে না।
+const oldCap = process.env.MCP_TOOL_RESULT_MAX_BYTES;
+process.env.MCP_TOOL_RESULT_MAX_BYTES = String(CAP);
+const server = new McpServer({ name: "truncation-contract", version: "1.0.0" });
+const client = new Client({ name: "truncation-check", version: "1.0.0" });
+const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+const exact = "অ".repeat(180);
+const cases = [
+  { name: "pruned", data: { content: [{ type: "text" as const, text: JSON.stringify({ log: "x".repeat(20000) }) }], structuredContent: { exact } }, error: false },
+  { name: "wholesale", data: { content: [{ type: "text" as const, text: "payload" }], data: Array.from({ length: 5000 }, (_, id) => ({ id })), structuredContent: { exact } }, error: true },
+  { name: "schema_overflow", data: { content: [{ type: "text" as const, text: "payload" }], structuredContent: { exact: "ক".repeat(10000) } }, error: true },
+];
+try {
+  for (const c of cases) server.registerTool(c.name, {
+    outputSchema: { exact: z.literal(c.data.structuredContent.exact) },
+  }, async () => truncateToolResult(c.name, c.data) as typeof c.data);
+  await server.connect(serverTransport);
+  await client.connect(clientTransport);
+  for (const c of cases) {
+    const out = await client.callTool({ name: c.name });
+    assert.equal(out.isError ?? false, c.error, c.name);
+    if (!c.error) assert.deepEqual(out.structuredContent, c.data.structuredContent);
+    const text = (out.content as { text: string }[])[0].text;
+    assert.ok(!text.includes("Output validation error"), c.name);
+    passed++;
+  }
+} finally {
+  await client.close();
+  await server.close();
+  if (oldCap === undefined) delete process.env.MCP_TOOL_RESULT_MAX_BYTES;
+  else process.env.MCP_TOOL_RESULT_MAX_BYTES = oldCap;
+}
 
 console.log(`\nALL ${passed} CHECKS PASSED (rate-limit truncation contract)`);
