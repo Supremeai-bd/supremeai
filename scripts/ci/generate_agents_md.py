@@ -156,7 +156,10 @@ def render(rules: dict) -> str:
     lines.append("")
     lines.append("---")
     lines.append("")
-    lines.append("## একমাত্র কঠিন নিয়ম (মোট ৩টা, বাকি সব system-এর ভার)")
+    # বাংলা মন্তব্য: আগে "মোট ৩টা" hardcoded ছিল, অথচ তালিকায় ২০+ নিয়ম — সংখ্যা এখন registry থেকেই গোনা হয়,
+    # যাতে নতুন নিয়ম যোগ হলে হেডিং আর কখনো মিথ্যা না বলে।
+    bn_count = str(len(hard_rules)).translate(str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯"))
+    lines.append(f"## একমাত্র কঠিন নিয়ম (মোট {bn_count}টা, বাকি সব system-এর ভার)")
     lines.append("")
     for idx, (_, text) in enumerate(hard_rules.items(), start=1):
         lines.append(f"{idx}. {text}")
