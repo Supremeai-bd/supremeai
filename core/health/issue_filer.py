@@ -19,7 +19,7 @@ listeners নিরাপদ।
 
 Env knobs (সবই optional, ন্যায্য default):
     ISSUE_FILER_ENABLED          default "true"
-    ISSUE_FILER_REPO             default "SaifulHaqueNiloy/supremeai"
+    ISSUE_FILER_REPO             default "Supremeai-bd/supremeai"
     ISSUE_FILER_SEVERITIES       default "CRITICAL,ERROR,HIGH"
     ISSUE_FILER_MIN_INTERVAL_H   default 24 (ঘণ্টা; প্রতি-signature কুলডাউন)
     ISSUE_FILER_DAILY_CAP        default 20 (দৈনিক সর্বোচ্চ ইস্যু)
@@ -45,7 +45,7 @@ from ..messaging.event_bus import ErrorEvent, error_event_bus
 
 # ─── Config (env-driven, import-time snapshot) ─────────────────────────────
 
-_REPO = os.getenv("ISSUE_FILER_REPO", "SaifulHaqueNiloy/supremeai")
+_REPO = os.getenv("ISSUE_FILER_REPO", "Supremeai-bd/supremeai")
 _SEVERITIES = {
     s.strip().upper()
     for s in os.getenv("ISSUE_FILER_SEVERITIES", "CRITICAL,ERROR,HIGH").split(",")
