@@ -265,10 +265,16 @@ def test_queue_wait_is_not_a_failure_or_verification(tmp_path, mode, eligible, r
     fake.write_text("#!/usr/bin/env python3\n" + '''import os, sys
 args = sys.argv[1:]
 mode = os.environ['MODE']
+log = os.environ['CALL_LOG']
+if args[:1] == ['-m']:
+    sys.exit(0)  # pip install — queue helper নয়
+with open(log, 'a') as stream:
+    stream.write(' '.join(args) + chr(10))
+# বাংলা (#1468): --sync-after-check চুক্তি — evidence/label ব্যর্থ = exit 2 (WAITING নয়)।
+if mode in ('offline', 'label_error'):
+    sys.exit(2)
 if '--check-pr' in args:
     sys.exit(0 if mode == 'head' else 1)
-elif '--live-queue' in args and mode in ('offline', 'label_error'):
-    sys.exit(1)
 ''')
     # Use absolute interpreter to avoid recursion through the mocked executable.
     fake.write_text(fake.read_text().replace("#!/usr/bin/env python3", "#!" + sys.executable, 1))
@@ -276,10 +282,14 @@ elif '--live-queue' in args and mode in ('offline', 'label_error'):
     output, summary = tmp_path / "outputs", tmp_path / "summary"
     env = {**os.environ, "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"], "MODE": mode,
            "PR_NUMBER": "1147", "GITHUB_REPOSITORY": "Supremeai-bd/supremeai", "CAN_LABEL": "true",
-           "GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary)}
+           "GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary),
+           "CALL_LOG": str(tmp_path / "calls")}
     result = subprocess.run(["bash", "-eo", "pipefail", "-c", step["run"]], env=env,
                             capture_output=True, text=True, timeout=10, check=False)
     assert (result.returncode != 0) == (rc != 0), result.stderr
+    # বাংলা (#1468): live queue একবারই লোড — verdict + sync একই call-এ।
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert len(calls) == 1 and "--sync-after-check" in calls[0] and "--check-pr 1147" in calls[0], calls
     if eligible is None:
         assert not output.exists(), "unknown evidence must not become queue wait/success"
     else:

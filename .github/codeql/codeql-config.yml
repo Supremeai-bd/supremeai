@@ -25,6 +25,15 @@ paths-ignore:
   - "scripts/testing/**"
   - "tools/vscode-extension/test/**"
   - "apps/mobile/test/**"
+  # বাংলা (#1468): উপরের root-স্তরের test path-এর মতোই nested test ডিরেক্টরি
+  # (core/tests, gateway/tests, core/tools/*/tests, browser/tests ...) — ~159k LOC,
+  # Python scan scope-এর ~23%, আর PR critical path-এর সবচেয়ে বড় অংশ (python analyze)।
+  # ইচ্ছাকৃতভাবে শুধু ডিরেক্টরি-ভিত্তিক: নামভিত্তিক `test_*.py`/`*_test.py` বাদ নয়, কারণ
+  # scripts/advanced_analysis/test_coverage_gap_mapper.py ও
+  # scripts/deploy/disaster_recovery_test.py production tool।
+  - "**/tests/**"
+  - "**/test/**"
+  - "**/conftest.py"
   - "**/*.generated.*"
   # বাংলা: public-mirror/ = supremeai-public-এর হুবহু মিরর (scripts/ops/public_mirror_sync.py)।
   # সেই রিপো নিজের pipeline-এ একই CodeQL "Analyze (javascript-typescript)" চালায় — তাই এখানে

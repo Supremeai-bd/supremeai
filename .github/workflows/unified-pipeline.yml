@@ -139,19 +139,34 @@ jobs:
           if [ "$CAN_LABEL" = true ]; then
             label_args=(--labels-repo "${GITHUB_REPOSITORY#*/}")
           fi
-          python3 scripts/ci/sync_pr_queue_labels.py --live-queue "${label_args[@]}"
           # বাংলা: Rank-1 নয় এমন disjoint-file parallel PR (rank 2+)কেও eligible করা হয় —
           # #1210-এর disjoint-parallel merge logic-টাই এখানেও (test-eligibility gate) প্রয়োগ করা হচ্ছে,
           # যাতে rank-৪-এর বাইরের disjoint PR (যেমন #1215) টেস্ট পায় ও merge হতে পারে।
-          # বাংলা: API failure fail-closed (check-pr exit≠0 → eligible=false)।
-          if python3 scripts/ci/sync_pr_queue_labels.py --live-queue "${label_args[@]}" \
-               --check-pr "$PR_NUMBER" --repo "${GITHUB_REPOSITORY#*/}"; then
-            echo 'eligible=true' >> "$GITHUB_OUTPUT"
+          # বাংলা (#1468): আগে live queue দুবার লোড হতো (sync/drain + --check-pr)। এখন এক call:
+          # verdict → label sync → follower drain/wake। exit 0=eligible, 1=WAITING,
+          # অন্য কিছু (2=evidence/label ব্যর্থ) = step fail-closed — অজানা অবস্থা কখনো wait/success নয়।
+          rc=0
+          if grep -q -- '--sync-after-check' scripts/ci/sync_pr_queue_labels.py; then
+            python3 scripts/ci/sync_pr_queue_labels.py --live-queue "${label_args[@]}" \
+              --check-pr "$PR_NUMBER" --repo "${GITHUB_REPOSITORY#*/}" --sync-after-check || rc=$?
           else
-            echo 'eligible=false' >> "$GITHUB_OUTPUT"
-            printf '%s\n' '## PR queue: WAITING — not verified' \
-              "PR is neither Rank 1 nor disjoint-parallel eligible. No tests or merge approval granted." >> "$GITHUB_STEP_SUMMARY"
+            # বাংলা: rollout-সেতু — trusted base (main) এখনো পুরনো helper হলে আগের দুই-call পথ।
+            python3 scripts/ci/sync_pr_queue_labels.py --live-queue "${label_args[@]}"
+            python3 scripts/ci/sync_pr_queue_labels.py --live-queue "${label_args[@]}" \
+              --check-pr "$PR_NUMBER" --repo "${GITHUB_REPOSITORY#*/}" || rc=1
           fi
+          case "$rc" in
+            0) echo 'eligible=true' >> "$GITHUB_OUTPUT" ;;
+            1)
+              echo 'eligible=false' >> "$GITHUB_OUTPUT"
+              printf '%s\n' '## PR queue: WAITING — not verified' \
+                "PR is neither Rank 1 nor disjoint-parallel eligible. No tests or merge approval granted." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              echo "::error::PR queue evidence unavailable (exit ${rc}) — no tests or merge approval granted."
+              exit "$rc"
+              ;;
+          esac
       - name: Check 4-Level Execution Hierarchy
         id: runner-check
         env:
@@ -1309,6 +1324,12 @@ jobs:
           printf '### Render / %s\n\n- Requested SHA: `%s`\n- Deploy: %s (`%s`)\n- Release attestation: %s\n- Health canary: %s\n' \
             "$SERVICE" "$EXPECTED_SHA" "$DEPLOY" "${DEPLOY_ID:-no deploy ID}" "$ATTESTATION" "$CANARY" >> "$GITHUB_STEP_SUMMARY"
 
+      # বাংলা (#1468): auto rollback opt-in — `production` environment-এ required reviewer
+      # নেই, তাই dispatch মানেই অনুমোদন ছাড়া prod rollback। repo variable
+      # AUTO_ROLLBACK_ENABLED=true না হলে শুধু exact manual command দেখানো হয়।
+      # target = ব্যর্থ commit-এর ঠিক parent (`<sha>^`, rollback lane full history-তে
+      # resolve করে) — shallow checkout-এ `git rev-parse HEAD~1` আগে literal "HEAD~1"
+      # ছাপত, যা পরে dispatch-সময়ের নতুন main HEAD-এর parent হয়ে যেত।
       - name: Auto-dispatch emergency rollback on deploy/canary failure
         if: ${{ failure() && github.ref == 'refs/heads/main' }}
         shell: bash
@@ -1316,18 +1337,38 @@ jobs:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
           SERVICE: ${{ matrix.service }}
           CURRENT_SHA: ${{ github.sha }}
+          AUTO_ROLLBACK_ENABLED: ${{ vars.AUTO_ROLLBACK_ENABLED }}
         run: |
-          # বাংলা মন্তব্য: যদি ক্যানারি বা ডিপ্লয় ফেইল করে, তবে স্বয়ংক্রিয়ভাবে পূর্ববর্তী স্টেবল কমিটে রোলব্যাক ট্রিগার করো
+          set -euo pipefail
           echo "::error::Post-merge deploy or canary failed for ${SERVICE} on commit ${CURRENT_SHA}!"
-          PREV_SHA=$(git rev-parse HEAD~1 2>/dev/null || echo "")
-          if [ -n "$PREV_SHA" ]; then
-            echo "Auto-dispatching emergency rollback to ${PREV_SHA} for service ${SERVICE}..."
-            gh workflow run deploy-rollback.yml \
-              -f service="$SERVICE" \
-              -f target_sha="$PREV_SHA" \
-              -f reason="Automated canary failure rollback for ${SERVICE} on ${CURRENT_SHA}" \
-              --repo "$GITHUB_REPOSITORY" 2>/dev/null || echo "::warning::Automated rollback dispatch submitted."
+          target="${CURRENT_SHA}^"
+          reason="Automated canary failure rollback for ${SERVICE} on ${CURRENT_SHA}"
+          # বাংলা (#1468): deploy registry নাম ≠ rollback choice নাম (scraper→browser, mcp→mcp-tower);
+          # worker/ci-runner-এর rollback lane নেই — ভুল choice পাঠালে dispatch নিজেই ব্যর্থ হতো।
+          case "$SERVICE" in
+            api|core|brain) rollback_service="$SERVICE" ;;
+            scraper) rollback_service=browser ;;
+            mcp) rollback_service=mcp-tower ;;
+            *)
+              echo "::warning::No rollback lane for ${SERVICE}; manual recovery required."
+              exit 0 ;;
+          esac
+          if [ "${AUTO_ROLLBACK_ENABLED:-}" != "true" ]; then
+            {
+              echo "### Rollback NOT auto-dispatched (${SERVICE})"
+              echo ""
+              echo "AUTO_ROLLBACK_ENABLED is not 'true' (production has no required reviewers). To roll back manually:"
+              echo ""
+              echo "\`gh workflow run deploy-rollback.yml -f service=${rollback_service} -f target_sha=${target} -f reason=\"${reason}\"\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
+          echo "Auto-dispatching emergency rollback to ${target} for service ${rollback_service}..."
+          gh workflow run deploy-rollback.yml \
+            -f service="$rollback_service" \
+            -f target_sha="$target" \
+            -f reason="$reason" \
+            --repo "$GITHUB_REPOSITORY"
 
   render-mesh-parity:
     name: "Mesh parity gate — every Render service vs its path-expected SHA"
