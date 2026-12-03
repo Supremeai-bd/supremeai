@@ -1,3 +1,4 @@
+import { wakeIssueLifecycle } from "../lib/issue_lifecycle.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { getWorkflowRuns, getFailedLogs, listSecrets, readFile, listPullRequests, searchCode, createIssue } from "../adapters/github/index.js";
@@ -479,6 +480,7 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
       const targetRepo = repo || "supremeai";
       try {
         const result = await createIssue(targetRepo, title, body, labels);
+        wakeIssueLifecycle();
         return {
           content: [
             {

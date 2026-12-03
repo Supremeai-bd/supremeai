@@ -1,3 +1,4 @@
+import { wakeIssueLifecycle } from "../lib/issue_lifecycle.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { RequestContextStore, roleRank } from "../policy/auth.context.js";
@@ -402,6 +403,7 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
             ...(draft !== undefined ? { draft } : {}),
           }),
         });
+        wakeIssueLifecycle();
         return ok(data);
       } catch (e) {
   console.error(e instanceof Error ? e.name : "error_4");
