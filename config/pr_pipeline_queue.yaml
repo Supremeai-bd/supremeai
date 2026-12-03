@@ -26,21 +26,21 @@ queue:
     lane: agent
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1319
-    repo: supremeai
-    level: 1
-    lane: agent
-    status: open
-    reason: "Fixes a genuine regression in the just-merged #1296 fix (PR #1305, via consolidation #1311): verified by ACTUALLY RUNNING the real test_github_guards.ts against the real integrations.tools.ts in an isolated sandbox (not trusting the prior PRs test-evidence claim), and it fails. Root cause 1: github.merge_pr passed approvalRequestId as the 3rd positional arg to requestWriteApproval(action, metadata, provider=github, approvalRequestId?) -- landing in the provider slot, never reaching the actual 4th approvalRequestId parameter, so the short-circuit never triggers (confirmed live: the HITL notification literally showed Provider: REQ-xyz-id). Root cause 2: assertApproved hardcoded provider !== github, so any non-github HITL tool (my own uptimerobot.set_monitor_status(delete) from #1171) would always be rejected even when genuinely approved. Fixed both: assertApproved now takes an explicit provider parameter instead of hardcoding github; both call sites pass approvalRequestId in the correct 4th slot. Reproduced the failure BEFORE fixing (actual non-null object where null was expected), then verified the fix (all tests pass) plus added a new regression test proving the fix also covers non-github providers (which the original fix never tested). Also reran test_uptimerobot_tools.ts/test_launchdarkly_tools.ts/test_github_app_token_fallback.ts together with the shared test_integration_harness.js to confirm no other breakage."
-  - pr: 1312
-    repo: supremeai
-    level: 1
-    lane: agent
-    status: open
-    reason: "Fixes #1042 (Redis quota-aware chain): adapters/redis/index.ts replaced a previously @ts-ignore-silenced nonexistent redis.info() call with the typed raw-command API (redis.exec<string>(['INFO'])), and critically now distinguishes real quota-exhaustion errors (rethrown so the outer chain can rotate accounts) from genuinely unsupported-command errors (still falls back to the honest placeholder string) -- previously ALL info() errors were swallowed identically, meaning a quota-exhausted account would never trigger rotation. Also separates pingRedis chainSize (configured capacity via buildAccountChain()) from the new attemptedAccountCount (actually probed accounts) for honest reporting, matching the established naming convention. Reviewed the test changes: a new test_helper_contracts.ts adds solid coverage for the shared test_integration_harness.ts/test_fetch_stub.ts helpers (fetch recording/responder, nested/parallel RequestContextStore role isolation, tool capture, mock cleanup on both success and thrown error); test_phase4_6_learning_remediation.ts and test_plan_store_fail_closed.ts were updated to mock the real tower_execution_plans HTTP boundary alongside tower_agent_learnings, confirming my own earlier #1255/#1256 Supabase-persistence work is still correctly covered end-to-end (including a new assertion that a status update is actually persisted in the backing table, not just returned in-memory)."
   - pr: 1327
     repo: supremeai
     level: 1
     lane: agent
     status: open
     reason: "Consolidation of #1312 (redis quota-aware INFO fix) and #1319 (my HITL approval-gate provider-mismatch fix). Verified byte-for-byte that both land intact: integrations.tools.ts blob c9858616c2 and test_github_guards.ts blob c2cc97ff17 match exactly what I pushed for #1319. Also wires test:github-guards into npm test (previously not run in CI, which is how the original #1296 fix regression I found was never caught automatically)."
+  - pr: 1329
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 446
+    repo: supremeai-public
+    level: 1
+    lane: agent
+    status: open
+    reason: "Fixes #1323 (P0, mirrored in supremeai as well): (1) replaced the invalid gemini-4-hydrogen model ID (always 404s, never a real deployed model -- confirmed via forward-compat prefix checks for gemini-3/gemini-4- families with no real default ever set to them) with gemini-2.5-pro, the most capable model confirmed actually working elsewhere in the same repo, across 9+ call sites in media.ts, geminiVision.ts, admin/providers.ts, stream.ts, visionRouting.ts, browser-schedules.ts; (2) moved the GEMINI_API_KEY from an insecure ?key= URL query parameter to the x-goog-api-key header in browser-schedules.ts, matching the pattern already used by every other Gemini call site in this repo; (3) replaced the deprecated gemini-2.0-flash STT fallback with gemini-2.5-pro; (4) fixed the Tauri desktop tray_tunnel.rs quota-killer: replaced a bool return with a PollOutcome enum distinguishing DidWork/Idle/AuthFailed/RequestFailed, added exponential backoff (1.8s -> 30s cap) for idle/failed polls instead of a flat 1.8s forever, with auth failures (401/403) jumping straight to 30s since no token-refresh mechanism exists anywhere in src-tauri/src/auth.rs (confirmed by reading it fully) -- retrying a known-bad token rapidly was pure quota waste. All 7 TS files esbuild-clean; the Rust file verified syntactically valid via a freshly-installed rustfmt --check (only pre-existing unrelated formatting diffs reported, no parse errors) since no Cargo workspace was available for a full build in this sandbox."
