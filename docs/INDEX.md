@@ -48,6 +48,7 @@ The active documents in this repository govern live production operations, archi
 | [`docs/CAPABILITY_REALITY_MATRIX.md`](CAPABILITY_REALITY_MATRIX.md) | What a user can actually ask for today vs. what is only advertised — chat, voice, browser automation, scraping |
 | [`docs/specs/`](specs/) | Active feature specifications (Spec-Driven Development) |
 | [`.agents/`](../.agents/) | Executable agent skills, workflows, and prompts |
+| [`docs/agents/BRIDGE_WAF_SIGNATURES.md`](agents/BRIDGE_WAF_SIGNATURES.md) | Tower-WAF payload families that make a file unpushable via the bridge, plus the fragment workaround (#1197) |
 
 ## Project simplification
 
