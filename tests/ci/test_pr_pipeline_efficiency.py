@@ -578,3 +578,24 @@ def test_main_refresh_can_disable_hidden_follower_drain(monkeypatch, suppress):
     assert len(calls) == (0 if suppress else 1)
     if suppress:
         assert "--no-follower-drain" in commands("auto-update-open-prs")
+
+
+
+def test_stale_base_refresh_lives_in_trusted_main_push_not_pr_context():
+    """বাংলা (PR #1476): `pr_base_changed` হলে PR-context-এ update-branch নয় (read-only token-এ চুপচাপ
+    ব্যর্থ, আর PAT দিলে PR-context-এ secret) — main push-এর auto-update (PAT) BEHIND rank-1 update করে।"""
+    import yaml
+
+    pipeline = ROOT / ".github" / "workflows" / "unified-pipeline.yml"
+    jobs = yaml.safe_load(pipeline.read_text(encoding="utf-8"))["jobs"]
+    guard_run = next(s for s in jobs["ai-evaluate-and-approve"]["steps"] if s.get("id") == "guard")["run"]
+    assert '"pr_base_changed"' in guard_run and '"update-branch"' not in guard_run
+    for name, job in jobs.items():
+        for step in job.get("steps") or []:
+            code = [ln for ln in str(step.get("run", "")).splitlines() if not ln.strip().startswith("#")]
+            if any("update-branch" in ln for ln in code):
+                assert "pull_request" not in str(job.get("if", "")), name
+    refresh = jobs["auto-update-open-prs"]
+    assert "github.event_name == 'push'" in refresh["if"]
+    step = next(s for s in refresh["steps"] if "update-branch" in s.get("run", ""))
+    assert "SELF_HEAL_PAT" in step["env"]["GH_TOKEN"] and "--next-pr" in step["run"]

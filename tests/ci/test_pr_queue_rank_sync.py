@@ -377,6 +377,7 @@ def test_ci_failed_rank1_does_not_block_healthy_rank2_and_flight_deck_reports_ov
         ("supremeai", 1216): ({"core/security/input_sanitizer.py"}, "MERGEABLE", False),
     }
     monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: meta[(repo, pr)])
+    monkeypatch.setattr(m, "_stale_base_only", lambda repo, pr: False)  # আসল ব্যর্থতা (stale base নয়)
     assert m.main() == 0
 
     monkeypatch.setattr(sys, "argv", [str(SCRIPT), "--live-queue", "--next-pr"])
@@ -698,3 +699,34 @@ def test_sync_after_check_requires_check_pr(monkeypatch):
     with pytest.raises(SystemExit) as exc:
         m.main()
     assert exc.value.code == 2
+
+
+def test_stale_base_guardian_failure_does_not_starve_rank1_auto_update(monkeypatch, capsys):
+    """বাংলা (PR #1476 লাইভ deadlock): CI চলাকালীন main এগোলে Guardian `pr_base_changed`-এ লাল হয়;
+    PR BEHIND। এটাকে ci_failed ধরলে main-push auto-update rank-1-কে বাদ দিত → কখনো update হতো না।"""
+    entries = [{"repo": "supremeai", "pr": 1476}, {"repo": "supremeai", "pr": 1477}]
+    live = {"supremeai": {1476, 1477}, "supremeai-public": set()}
+    m = _mock_cli(monkeypatch, entries, live, "--next-pr")
+    monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: (set(), "MERGEABLE", True))
+    monkeypatch.setattr(m, "_stale_base_only", lambda repo, pr: pr == 1476)
+    assert m.main() == 0
+    assert capsys.readouterr().out == "supremeai#1476\n"
+
+
+def test_stale_base_only_requires_behind_and_guardian_as_the_sole_failure(monkeypatch):
+    import json as _json
+
+    m = _load_module()
+
+    def view(state, failing):
+        rollup = [{"name": n, "status": "COMPLETED", "conclusion": "FAILURE"} for n in failing]
+        rollup.append({"name": "PR Verification", "status": "COMPLETED", "conclusion": "CANCELLED"})
+        payload = _json.dumps({"mergeStateStatus": state, "statusCheckRollup": rollup})
+        monkeypatch.setattr(m.subprocess, "check_output", lambda *a, **k: payload)
+        return m._stale_base_only("supremeai", 1)
+
+    assert view("BEHIND", [m.GUARDIAN_CHECK]) is True
+    assert view("CLEAN", [m.GUARDIAN_CHECK]) is False          # base বদলায়নি → আসল guardian block
+    assert view("BEHIND", [m.GUARDIAN_CHECK, "Tier 1: Fast Safety Gate (<30s, cloud fallback)"]) is False
+    monkeypatch.setattr(m.subprocess, "check_output", lambda *a, **k: (_ for _ in ()).throw(OSError("api down")))
+    assert m._stale_base_only("supremeai", 1) is False          # প্রমাণ নেই → fail-closed

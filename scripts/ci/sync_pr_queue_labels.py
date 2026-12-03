@@ -410,6 +410,30 @@ def _pr_live_meta(repo: str, pr_num: int) -> tuple[set[str] | None, str, bool]:
     return files, mergeable, ci_failed
 
 
+GUARDIAN_CHECK = "Tier 1: Guardian review & semantic preflight"
+
+
+def _stale_base_only(repo: str, pr_num: int) -> bool:
+    """বাংলা: PR-এর একমাত্র লাল check Guardian আর PR main-এর পেছনে (BEHIND) — অর্থাৎ CI চলাকালীন
+    main এগোনোয় `pr_base_changed`। এটা আসল ব্যর্থতা নয়: branch update করলেই CI নতুন base-এ চলে।
+    আগে এমন PR `ci_failed` গণ্য হয়ে main-push auto-update থেকে বাদ পড়ত → rank-1 চিরকাল আটকে থাকত।"""
+    try:
+        data = json.loads(subprocess.check_output(
+            ["gh", "pr", "view", str(pr_num), "--repo", f"Supremeai-bd/{repo}",
+             "--json", "mergeStateStatus,statusCheckRollup"],
+            text=True, stderr=subprocess.DEVNULL, timeout=15,
+        ))
+    except Exception:
+        return False  # বাংলা: প্রমাণ না পেলে আগের মতোই failed (fail-closed)
+    failed = {
+        str(c.get("name") or "")
+        for c in data.get("statusCheckRollup") or []
+        if isinstance(c, dict) and str(c.get("status") or "") == "COMPLETED"
+        and str(c.get("conclusion") or "").upper() in FAIL_CONCLUSIONS
+    }
+    return data.get("mergeStateStatus") == "BEHIND" and failed == {GUARDIAN_CHECK}
+
+
 def _pr_files_and_mergeable(repo: str, pr_num: int) -> tuple[set[str] | None, str]:
     """Backward-compatible wrapper returning (files, mergeable)."""
     files, mergeable, _ = _pr_live_meta(repo, pr_num)
@@ -758,6 +782,8 @@ def main() -> int:
             if set(pr_labels.get((entry["repo"], int(entry["pr"])), ())) & HOLD_LABELS:
                 continue
             _, mergeable, ci_failed = _cached_live_meta(entry["repo"], int(entry["pr"]), meta_cache)
+            if ci_failed and _stale_base_only(entry["repo"], int(entry["pr"])):
+                ci_failed = False  # বাংলা: stale base — update করলেই সারবে; বাদ দিলে deadlock
             if mergeable == "CONFLICTING" or ci_failed:
                 continue
             print(f"{entry['repo']}#{entry['pr']}")
