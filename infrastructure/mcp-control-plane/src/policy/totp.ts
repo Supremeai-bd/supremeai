@@ -70,3 +70,42 @@ export function verifyTotp(
   }
   return false;
 }
+
+/** বাংলা মন্তব্য: একই ৩০-সেকেন্ড উইন্ডোতে একই TOTP কোড দ্বিতীয়বার ব্যবহার (replay attack) ঠেকানোর মেমোরি-গার্ড। */
+const usedTotpSteps = new Map<string, number>();
+
+export function resetTotpReplayCacheForTests(): void {
+  usedTotpSteps.clear();
+}
+
+/**
+ * Verifies a 6-digit TOTP code and rejects replays within the same 30s counter step.
+ */
+export function verifyTotpWithReplayProtection(
+  code: string,
+  secretBase32: string,
+  subjectKey = "admin",
+  windowSteps = 1,
+  timeMs = Date.now(),
+): boolean {
+  const cleanCode = code.trim().replace(/\s+/g, "");
+  if (!/^\d{6}$/.test(cleanCode)) return false;
+
+  const currentCounter = Math.floor(timeMs / 1000 / 30);
+  // Prune expired entries older than windowSteps + 1
+  for (const [k, counter] of usedTotpSteps.entries()) {
+    if (counter < currentCounter - windowSteps - 1) usedTotpSteps.delete(k);
+  }
+
+  for (let i = -windowSteps; i <= windowSteps; i++) {
+    const stepCounter = currentCounter + i;
+    const expected = generateTotpCode(secretBase32, stepCounter);
+    if (expected.length === cleanCode.length && timingSafeEqual(Buffer.from(expected), Buffer.from(cleanCode))) {
+      const replayKey = `${subjectKey}:${stepCounter}:${cleanCode}`;
+      if (usedTotpSteps.has(replayKey)) return false;
+      usedTotpSteps.set(replayKey, stepCounter);
+      return true;
+    }
+  }
+  return false;
+}
