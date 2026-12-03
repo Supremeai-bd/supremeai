@@ -61,7 +61,9 @@ export const SIGNAL_RULES: SignalRule[] = [
   },
   {
     name: "disabled_tests",
-    pattern: /(@Ignore\b|@pytest\.mark\.skip|(?:it|test|describe)\.(?:skip|todo)\s*\(|xit\s*\(|xdescribe\s*\()/,
+    // বাংলা মন্তব্য (#996): Python/Node exit() বা submit.skip() নামের suffix
+    // disabled-test marker নয়; JS identifiers-এর $-ও boundary-তে গণ্য।
+    pattern: /(@Ignore\b|@pytest\.mark\.skip|(?<![\w$])(?:it|test|describe)\.(?:skip|todo)\s*\(|(?<![\w$])(?:xit|xdescribe)\s*\()/,
     criticality: 3,
     weight: 2,
   },
