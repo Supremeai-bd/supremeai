@@ -33,41 +33,6 @@ index 976e083..8ee0d51 100644
 +          SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
 +          SOURCE_HEAD_SHA: ${{ github.sha }}
 +        run: python3 scripts/ci/workflow_annotation_summary.py
-diff --git a/.github/workflows/cross-repo-issue-sync.yml b/.github/workflows/cross-repo-issue-sync.yml
-index 245b037..3dab1ff 100644
---- a/.github/workflows/cross-repo-issue-sync.yml
-+++ b/.github/workflows/cross-repo-issue-sync.yml
-@@ -162,3 +162,30 @@ jobs:
-             -f event_type=public-main-push \
-             -F "client_payload[sha]=$HEAD_SHA" \
-             -F "client_payload[skip_mirror]=$(case "$HEAD_MSG" in *'[skip-mirror-sync]'*) echo true;; *) echo false;; esac)"
-+
-+  warning-summary:
-+    name: "Summarize Workflow Warnings"
-+    # বাংলা মন্তব্য (#1493): read-only observer; কোনো deploy/maintenance gate নয়।
-+    if: always()
-+    continue-on-error: true
-+    needs: [sync-issues, notify-private-main-push]
-+    # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
-+    runs-on: ubuntu-24.04
-+    timeout-minutes: 5
-+    permissions:
-+      actions: read
-+      checks: read
-+      contents: read
-+    steps:
-+      - name: Checkout trusted default branch
-+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-+        with:
-+          ref: ${{ github.event.repository.default_branch }}
-+          persist-credentials: false
-+      - name: Summarize source run annotations and log indicators
-+        env:
-+          GH_TOKEN: ${{ github.token }}
-+          SOURCE_RUN_ID: ${{ github.run_id }}
-+          SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
-+          SOURCE_HEAD_SHA: ${{ github.sha }}
-+        run: python3 scripts/ci/workflow_annotation_summary.py
 diff --git a/.github/workflows/unified-pipeline.yml b/.github/workflows/unified-pipeline.yml
 index 854ab9e..b56da5a 100644
 --- a/.github/workflows/unified-pipeline.yml
@@ -223,10 +188,10 @@ index 0000000..517bdd3
 +
 +
 +class WorkflowWiringTests(unittest.TestCase):
-+    def test_all_three_workflows_have_terminal_nonblocking_readonly_reporter(self):
++    def test_reporter_workflows_have_terminal_nonblocking_readonly_reporter(self):
 +        root = Path(__file__).resolve().parents[2]
-+        files = sorted((root / ".github/workflows").glob("*.yml"))
-+        self.assertEqual(len(files), 3)
++        files = [root / ".github/workflows" / name for name in ("apply-dependabot-update.yml", "unified-pipeline.yml")]
++        self.assertNotIn("warning-summary:", (root / ".github/workflows/cross-repo-issue-sync.yml").read_text())  # বাংলা: high-frequency relay — reporter নয় (owner সিদ্ধান্ত)
 +        for path in files:
 +            with self.subTest(workflow=path.name):
 +                text = path.read_text()
