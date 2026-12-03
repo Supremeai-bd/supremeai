@@ -20,22 +20,10 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1312
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
   - pr: 1317
     repo: supremeai
     level: 2
     lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 434
-    repo: supremeai-public
-    level: 2
-    lane: owner-merge
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
   - pr: 1319
@@ -44,3 +32,9 @@ queue:
     lane: agent
     status: open
     reason: "Fixes a genuine regression in the just-merged #1296 fix (PR #1305, via consolidation #1311): verified by ACTUALLY RUNNING the real test_github_guards.ts against the real integrations.tools.ts in an isolated sandbox (not trusting the prior PRs test-evidence claim), and it fails. Root cause 1: github.merge_pr passed approvalRequestId as the 3rd positional arg to requestWriteApproval(action, metadata, provider=github, approvalRequestId?) -- landing in the provider slot, never reaching the actual 4th approvalRequestId parameter, so the short-circuit never triggers (confirmed live: the HITL notification literally showed Provider: REQ-xyz-id). Root cause 2: assertApproved hardcoded provider !== github, so any non-github HITL tool (my own uptimerobot.set_monitor_status(delete) from #1171) would always be rejected even when genuinely approved. Fixed both: assertApproved now takes an explicit provider parameter instead of hardcoding github; both call sites pass approvalRequestId in the correct 4th slot. Reproduced the failure BEFORE fixing (actual non-null object where null was expected), then verified the fix (all tests pass) plus added a new regression test proving the fix also covers non-github providers (which the original fix never tested). Also reran test_uptimerobot_tools.ts/test_launchdarkly_tools.ts/test_github_app_token_fallback.ts together with the shared test_integration_harness.js to confirm no other breakage."
+  - pr: 1312
+    repo: supremeai
+    level: 1
+    lane: agent
+    status: open
+    reason: "Fixes #1042 (Redis quota-aware chain): adapters/redis/index.ts replaced a previously @ts-ignore-silenced nonexistent redis.info() call with the typed raw-command API (redis.exec<string>(['INFO'])), and critically now distinguishes real quota-exhaustion errors (rethrown so the outer chain can rotate accounts) from genuinely unsupported-command errors (still falls back to the honest placeholder string) -- previously ALL info() errors were swallowed identically, meaning a quota-exhausted account would never trigger rotation. Also separates pingRedis chainSize (configured capacity via buildAccountChain()) from the new attemptedAccountCount (actually probed accounts) for honest reporting, matching the established naming convention. Reviewed the test changes: a new test_helper_contracts.ts adds solid coverage for the shared test_integration_harness.ts/test_fetch_stub.ts helpers (fetch recording/responder, nested/parallel RequestContextStore role isolation, tool capture, mock cleanup on both success and thrown error); test_phase4_6_learning_remediation.ts and test_plan_store_fail_closed.ts were updated to mock the real tower_execution_plans HTTP boundary alongside tower_agent_learnings, confirming my own earlier #1255/#1256 Supabase-persistence work is still correctly covered end-to-end (including a new assertion that a status update is actually persisted in the backing table, not just returned in-memory)."
