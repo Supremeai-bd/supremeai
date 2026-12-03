@@ -56,7 +56,7 @@ def to_sarif(result: ScanResult) -> str:
                 "name": i.title[:60],
                 "shortDescription": {"text": i.title},
                 "fullDescription": {"text": i.message},
-                "helpUri": "https://github.com/SaifulHaqueNiloy/supremeai",
+                "helpUri": "https://github.com/Supremeai-bd/supremeai",
                 "defaultConfiguration": {"level": _sarif_level(i.severity)},
                 "properties": {
                     "category": i.category.value,
@@ -117,7 +117,7 @@ def to_sarif(result: ScanResult) -> str:
                     "driver": {
                         "name": "pyerrorfix",
                         "version": "1.0.0",
-                        "informationUri": "https://github.com/SaifulHaqueNiloy/supremeai",
+                        "informationUri": "https://github.com/Supremeai-bd/supremeai",
                         "rules": list(rules.values()),
                     },
                 },
