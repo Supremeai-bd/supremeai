@@ -31,7 +31,7 @@ import subprocess
 import sys
 import urllib.request
 
-REPO = os.environ.get("GH_REPO", "SaifulHaqueNiloy/supremeai")
+REPO = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
 
 VALID_STATES = {"active", "paused", "orphaned", "ready"}
 

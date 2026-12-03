@@ -24,7 +24,7 @@ if str(ROOT_DIR) not in sys.path:
 
 GROUP_BRANCH_PREFIX = "group/"
 HAVE_BRANCH_LABEL_PREFIX = "have-branch:"
-REPO = os.environ.get("GH_REPO", "SaifulHaqueNiloy/supremeai")
+REPO = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
 
 
 def run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess:
