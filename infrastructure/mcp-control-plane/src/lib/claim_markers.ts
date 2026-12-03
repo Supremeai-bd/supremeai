@@ -150,3 +150,10 @@ export function parseClaimMarkers(
   if (epoch.length === 0) return { first: null, latest: null };
   return { first: epoch[0]!, latest: epoch[epoch.length - 1]! };
 }
+
+/** #1435: one complete label payload, never add-then-best-effort-delete. */
+export function claimStateLabels(labels: readonly string[], claimed: boolean): string[] {
+  const managed = new Set(["status:claimed", "status:in-progress", "status:unclaimed"]);
+  return [...new Set([...labels.filter((label) => !managed.has(label)),
+    claimed ? "status:claimed" : "status:unclaimed"])].sort();
+}
