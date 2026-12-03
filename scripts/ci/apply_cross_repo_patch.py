@@ -47,8 +47,21 @@ def find_patches(patch_dir: Path) -> list[Path]:
     return patches
 
 
-def validate_patch(patch_path: Path) -> tuple[bool, str]:
-    """বাংলা মন্তব্য: প্যাচ ফাইলের সাইজ ও প্রাথমিক ফরম্যাট যাচাই করা।"""
+# Issue #1340: bridge lane দিয়ে ফাইল ডিলিট করা যায় না (unified_diff মোড
+# "deletion diff (+++ /dev/null) is not supported" বলে প্রত্যাখ্যান করে) — তাই
+# একটি fully-consumed প্যাচ ফাইল সরাসরি মোছা সম্ভব নয়। এই মার্কার দিয়ে শুরু হওয়া
+# ফাইলকে validate_patch() একটি তৃতীয় অবস্থা (RETIRED) হিসেবে চিহ্নিত করে —
+# hard-fail (INVALID) নয়, honest-skip: main() এটিকে patches তালিকা থেকে বাদ
+# দেয়, pending/already-তে যায় না, কোনো git apply চালানো হয় না।
+RETIRED_PATCH_MARKER = "# RETIRED (bridge lane cannot delete files — see Issue #1340):"
+
+
+def validate_patch(patch_path: Path) -> tuple[bool | None, str]:
+    """বাংলা মন্তব্য: প্যাচ ফাইলের সাইজ ও প্রাথমিক ফরম্যাট যাচাই করা।
+
+    রিটার্ন: (True, ...) বৈধ প্যাচ; (False, ...) ইনভ্যালিড (hard-fail);
+    (None, ...) RETIRED — সম্পূর্ণভাবে consume হয়ে গেছে, honest-skip (fail নয়)।
+    """
     if not patch_path.exists():
         return False, f"Patch file not found: {patch_path}"
     raw = patch_path.read_bytes()
@@ -62,6 +75,8 @@ def validate_patch(patch_path: Path) -> tuple[bool, str]:
         except UnicodeDecodeError:
             continue
     content = content.strip()
+    if content.startswith(RETIRED_PATCH_MARKER):
+        return None, f"{patch_path.name} marked RETIRED; skipping (delete manually when convenient)."
     # Standard diff/patch headers check
     valid_markers = ("diff --git", "--- ", "+++ ", "Index:", "PATCH")
     if not any(marker in content for marker in valid_markers):
@@ -417,6 +432,9 @@ def main() -> int:
     already: list[Path] = []
     for p in patches:
         valid, msg = validate_patch(p)
+        if valid is None:
+            print(f"  [retired] {msg}")
+            continue
         if not valid:
             print(f"Error validating {p.name}: {msg}")
             return 1
