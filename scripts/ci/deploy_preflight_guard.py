@@ -356,7 +356,8 @@ def run_step2_secrets(required_keys: list[str] | None = None) -> tuple[bool, lis
                 continue
             errors.append(f"Missing required secret or environment variable: '{key}'")
         elif val.startswith("<") and val.endswith(">"):
-            errors.append(f"Secret '{key}' contains unfilled placeholder: '{val}'")
+            # বাংলা: মান কখনো লগ/JSON-এ নয় (CodeQL py/clear-text-logging) — শুধু key নাম।
+            errors.append(f"Secret '{key}' contains an unfilled <placeholder> value")
         else:
             found_keys.append(key)
 
