@@ -148,6 +148,43 @@ class TestSyncLifecycle(unittest.TestCase):
         self.submit.assert_called_once()
         self.cleanup.assert_called_once_with("Supremeai-bd/supremeai", [self.patch_file], source_dir=self.source)
 
+    # Issue #1340 — RETIRED প্যাচ গার্ড: bridge lane ফাইল ডিলিট করতে পারে না বলে
+    # fully-consumed প্যাচ ফাইল RETIRED মার্কার দিয়ে চিহ্নিত করে honest-skip করা হয়,
+    # hard-fail নয়, কিন্তু pending সিবলিং প্যাচ স্বাভাবিকভাবেই প্রসেস হতে থাকে।
+    def test_retired_patch_is_skipped_and_sibling_still_processed(self):
+        retired = self.patch_dir / "retired.patch"
+        retired.write_text(
+            "# RETIRED (bridge lane cannot delete files — see Issue #1340):\n"
+            "# already landed; harmless leftover\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(self.cli("--create-pr", actor="github-actions[bot]"), 0)
+        self.assertEqual((self.target / "hello.txt").read_text(), "after\n")
+        self.submit.assert_called_once()
+        # রিটায়ার্ড ফাইল এখনো বিদ্যমান (ম্যানুয়াল ডিলিট দরকার) এবং অপরিবর্তিত
+        self.assertTrue(retired.exists())
+        self.assertIn("RETIRED", retired.read_text())
+
+    def test_retired_patch_alone_is_a_clean_noop(self):
+        self.patch_file.unlink()
+        retired = self.patch_dir / "retired.patch"
+        retired.write_text(
+            "# RETIRED (bridge lane cannot delete files — see Issue #1340):\n"
+            "# already landed; harmless leftover\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(self.cli("--create-pr", actor="github-actions[bot]"), 0)
+        self.submit.assert_not_called()
+        self.cleanup.assert_not_called()
+
+    def test_genuinely_invalid_patch_still_hard_fails(self):
+        # RETIRED-চেক যেন ভুলবশত প্রকৃত ইনভ্যালিড/করাপ্টেড প্যাচকেও silently skip না করে।
+        broken = self.patch_dir / "broken.patch"
+        broken.write_text("this is not a diff at all\n", encoding="utf-8")
+        self.assertEqual(self.cli("--create-pr"), 1)
+        self.submit.assert_not_called()
+        self.cleanup.assert_not_called()
+
     def test_failed_target_pr_does_not_consume_pending_patch(self):
         self.submit.return_value = False
         self.assertEqual(self.cli("--create-pr"), 1)
