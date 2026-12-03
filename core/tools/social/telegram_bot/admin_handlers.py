@@ -122,7 +122,7 @@ class AdminHandlersMixin:
     async def _handle_admin_devops(self, chat_id: int | str) -> None:
         text = (
             "🚀 <b>DevOps, CI/CD & Cloud Infrastructure</b>\n\n"
-            "• 🐙 <b>GitHub Repository:</b> <a href='https://github.com/SaifulHaqueNiloy/supremeai'>SaifulHaqueNiloy/supremeai</a>\n"
+            "• 🐙 <b>GitHub Repository:</b> <a href='https://github.com/Supremeai-bd/supremeai'>Supremeai-bd/supremeai</a>\n"
             "• 🐳 <b>Container Host:</b> Render Cloud Docker\n"
             "• 🌐 <b>Frontend CDN:</b> Vercel Edge Network\n"
             "• 🗄️ <b>Database Engine:</b> Supabase Cloud Postgres (Singapore)\n"
