@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { RedisQuotaExhaustedError, responseIndicatesQuotaExhaustion, runWithAccountChain, type RedisAccountConfig, buildAccountChain } from "../lib/redis_chain.js";
+import { getSupabaseConfig, supabaseHeaders } from "../adapters/supabase/index.js";
 
 export interface PersistedClientRecord {
   id: string;
@@ -254,7 +255,198 @@ function stableJson(records: PersistedClientRecord[]): string {
   return JSON.stringify(records.map(({ lastSeenAt: _lastSeenAt, ...rest }) => rest));
 }
 
+/**
+ * Supabase-backed client registry (#1135 ফেজ P1) — `public.mcp_clients` টেবিলই
+ * client identity/role-এর একক authoritative DB source of truth। Upstash-chain
+ * store-এর সাথে একই চুক্তি (debounced stable/volatile flush, exponential retry,
+ * fail-closed hydration: UNREACHABLE store কখনো খালি দেখাবে না — #48 Invariant 5),
+ * শুধু ব্যাকএন্ড PostgREST। রো-ম্যাপিং snake_case ↔ camelCase; `scopes` jsonb array।
+ *
+ * নির্বাচন: `MCP_CLIENT_REGISTRY_BACKEND=supabase` সেট থাকলেই এই ব্যাকএন্ড চলে —
+ * explicit opt-in (নীরব migration নয়); কনফিগ না থাকলে loadAsync সৎ fail-closed
+ * ("Client registry store unverifiable") — কখনো নীরব-খালি নয়।
+ */
+export class SupabaseClientRegistryStore implements ClientRegistryStore {
+  readonly backend = "supabase-mcp-clients";
+
+  private static readonly STABLE_FLUSH_MS = 5_000;
+  private static readonly VOLATILE_FLUSH_MS = 300_000;
+  private static readonly REST_TIMEOUT_MS = 10_000;
+  private static readonly FLUSH_RETRY_INITIAL_MS = 30_000;
+  private static readonly FLUSH_RETRY_MAX_MS = 300_000;
+
+  private snapshot: PersistedClientRecord[] = [];
+  private lastStableJson = "";
+  private flushTimer: NodeJS.Timeout | null = null;
+  private flushing = false;
+  private flushQueuedAgain = false;
+  private flushRetryTimer: NodeJS.Timeout | null = null;
+  private flushRetryDelayMs = SupabaseClientRegistryStore.FLUSH_RETRY_INITIAL_MS;
+
+  constructor(
+    private readonly accountId: string = "supabase-primary",
+    private readonly table: string = process.env.MCP_CLIENT_REGISTRY_TABLE || "mcp_clients",
+  ) {}
+
+  load(): PersistedClientRecord[] {
+    return this.snapshot.map((record) => ({ ...record, scopes: [...record.scopes] }));
+  }
+
+  /** PostgREST থেকে পূর্ণ রেজিস্ট্রি হাইড্রেট — boot-এ একবার। */
+  async loadAsync(): Promise<PersistedClientRecord[]> {
+    const { url, apiKey } = getSupabaseConfig(this.accountId);
+    try {
+      const res = await fetch(`${url}/rest/v1/${this.table}?select=*`, {
+        headers: supabaseHeaders(apiKey),
+        signal: AbortSignal.timeout(SupabaseClientRegistryStore.REST_TIMEOUT_MS),
+      });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        throw new Error(`PostgREST returned HTTP ${res.status}: ${errText.slice(0, 200)}`);
+      }
+      const parsed: unknown = await res.json();
+      if (!Array.isArray(parsed)) throw new Error("stored registry is not an array");
+      this.snapshot = (parsed as Record<string, unknown>[]).map(rowToRecord);
+      this.lastStableJson = stableJson(this.snapshot);
+      return this.load();
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      console.error(`[client-registry] supabase hydration failed (${reason})`);
+      throw new Error(`Client registry store unverifiable: ${reason}`);
+    }
+  }
+
+  save(records: PersistedClientRecord[]): void {
+    this.snapshot = records.map((record) => ({ ...record, scopes: [...record.scopes] }));
+    const stable = stableJson(this.snapshot);
+    const stableChanged = stable !== this.lastStableJson;
+    if (stableChanged) this.lastStableJson = stable;
+    this.scheduleFlush(stableChanged ? SupabaseClientRegistryStore.STABLE_FLUSH_MS : SupabaseClientRegistryStore.VOLATILE_FLUSH_MS);
+  }
+
+  /** টেস্ট/ops-লেনে অবিলম্বে flush — debounce সাপেক্ষে নয়। */
+  async flushNow(): Promise<void> {
+    this.scheduleFlush(0);
+    if (this.flushTimer) { clearTimeout(this.flushTimer); this.flushTimer = null; }
+    await this.flush();
+  }
+
+  private scheduleFlush(delayMs: number): void {
+    if (this.flushTimer) clearTimeout(this.flushTimer);
+    this.flushTimer = setTimeout(() => {
+      this.flushTimer = null;
+      void this.flush();
+    }, delayMs);
+    this.flushTimer.unref?.();
+  }
+
+  private async flush(): Promise<void> {
+    if (this.flushing) { this.flushQueuedAgain = true; return; }
+    this.flushing = true;
+    let ok = false;
+    try {
+      do {
+        this.flushQueuedAgain = false;
+        const { url, apiKey } = getSupabaseConfig(this.accountId);
+        const body = JSON.stringify(this.snapshot.map(recordToRow));
+        const res = await fetch(`${url}/rest/v1/${this.table}?on_conflict=id`, {
+          method: "POST",
+          headers: { ...supabaseHeaders(apiKey), Prefer: "resolution=merge-duplicates,return=minimal" },
+          body,
+          signal: AbortSignal.timeout(SupabaseClientRegistryStore.REST_TIMEOUT_MS),
+        });
+        if (res.ok || res.status === 201 || res.status === 204) {
+          ok = true;
+        } else {
+          const errText = await res.text().catch(() => "");
+          console.error(`[client-registry] supabase flush failed HTTP ${res.status}: ${errText.slice(0, 200)}`);
+        }
+      } while (this.flushQueuedAgain);
+    } catch (err) {
+      console.error(`[client-registry] supabase flush error: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      this.flushing = false;
+    }
+    // #2588 চুক্তির মতোই: dirty snapshot সৎভাবে পুনঃপ্রচেষ্টা করবে — নীরব-লস নয়।
+    if (!ok) {
+      this.flushRetryDelayMs = Math.min(this.flushRetryDelayMs * 2, SupabaseClientRegistryStore.FLUSH_RETRY_MAX_MS);
+      this.scheduleFlushRetry();
+    } else {
+      this.clearFlushRetry();
+    }
+  }
+
+  private scheduleFlushRetry(): void {
+    if (this.flushRetryTimer) return;
+    this.flushTimer?.unref?.();
+    this.flushRetryTimer = setTimeout(() => {
+      this.flushRetryTimer = null;
+      void this.flush();
+    }, this.flushRetryDelayMs);
+    this.flushRetryTimer.unref?.();
+  }
+
+  private clearFlushRetry(): void {
+    if (this.flushRetryTimer) {
+      clearTimeout(this.flushRetryTimer);
+      this.flushRetryTimer = null;
+      this.flushRetryDelayMs = SupabaseClientRegistryStore.FLUSH_RETRY_INITIAL_MS;
+    }
+  }
+}
+
+/** DB row (snake_case) → PersistedClientRecord (camelCase); অজানা ফিল্ড বাদ। */
+function rowToRecord(row: Record<string, unknown>): PersistedClientRecord {
+  const scopes = Array.isArray(row.scopes) ? (row.scopes as string[]) : [];
+  const record: PersistedClientRecord = {
+    id: String(row.id ?? ""),
+    tenantId: row.tenant_id ? String(row.tenant_id) : undefined,
+    name: String(row.name ?? ""),
+    provider: String(row.provider ?? ""),
+    protocol: String(row.protocol ?? ""),
+    role: String(row.role ?? "viewer"),
+    scopes,
+    createdAt: String(row.created_at ?? ""),
+    updatedAt: String(row.updated_at ?? ""),
+    status: String(row.status ?? "pending"),
+    tokenHash: String(row.token_hash ?? ""),
+  };
+  if (row.tool_profile) record.toolProfile = String(row.tool_profile);
+  if (row.expires_at) record.expiresAt = String(row.expires_at);
+  if (row.last_seen_at) record.lastSeenAt = String(row.last_seen_at);
+  if (row.suspended_reason) record.suspendedReason = String(row.suspended_reason);
+  if (row.rotated_at) record.rotatedAt = String(row.rotated_at);
+  return record;
+}
+
+/** PersistedClientRecord → DB row; undefined ফিল্ড null হয় (PostgREST upsert-চুক্তি)। */
+function recordToRow(record: PersistedClientRecord): Record<string, unknown> {
+  return {
+    id: record.id,
+    tenant_id: record.tenantId ?? null,
+    name: record.name,
+    provider: record.provider,
+    protocol: record.protocol,
+    role: record.role,
+    scopes: record.scopes,
+    tool_profile: record.toolProfile ?? null,
+    created_at: record.createdAt,
+    updated_at: record.updatedAt,
+    expires_at: record.expiresAt ?? null,
+    last_seen_at: record.lastSeenAt ?? null,
+    status: record.status,
+    suspended_reason: record.suspendedReason ?? null,
+    rotated_at: record.rotatedAt ?? null,
+    token_hash: record.tokenHash,
+  };
+}
+
 export function createClientRegistryStore(filePath?: string): ClientRegistryStore {
   if (filePath) return new JsonFileClientRegistryStore(filePath);
+  // বাংলা মন্তব্য (#1135 ফেজ P1): DB SSOT-পথ explicit opt-in — নীরব migration নয়।
+  // default আগের মতোই upstash-chain; `MCP_CLIENT_REGISTRY_BACKEND=supabase` দিলে
+  // mcp_clients টেবিল authoritative (কনফিগ না থাকলে loadAsync সৎ fail-closed)।
+  const backend = (process.env.MCP_CLIENT_REGISTRY_BACKEND || "upstash").toLowerCase();
+  if (backend === "supabase") return new SupabaseClientRegistryStore();
   return new UpstashClientRegistryStore();
 }
