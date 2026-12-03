@@ -58,6 +58,93 @@ def test_rank_plan_clears_stale_labels_and_keeps_others() -> None:
     assert plan["set"][("supremeai", 8)] == ["enhancement"]
 
 
+def test_peer_pair_holds_single_global_rank() -> None:
+    """বাংলা (#1426): cross-repo peer-pair (একই pair-hash) = এক র‍্যাঙ্ক-ইউনিট —
+    ঠিক একটি rank, canonical private-এ; mirror-কপি করা peer-এর duplicate rank
+    স্ট্রিপ; পরের স্বতন্ত্র PR ঘন-পরবর্তী rank পায় (শূন্য গ্যাপ)।"""
+    m = _load_module()
+    pair = "93e3199e6906"
+    entries = [
+        {"pr": 1425, "repo": "supremeai", "status": "open"},
+        {"pr": 509, "repo": "supremeai-public", "status": "open"},
+        {"pr": 12, "repo": "supremeai", "status": "open"},
+    ]
+    pr_labels = {
+        ("supremeai", 1425): ["queue:rank-2"],
+        ("supremeai-public", 509): ["queue:rank-2"],  # mirror-কপি duplicate — সমস্যার প্রমাণ
+        ("supremeai", 12): [],
+    }
+    pr_bodies = {
+        ("supremeai", 1425): f"<!-- cross-repo-sync:pair={pair},src=x -->",
+        ("supremeai-public", 509): f"<!-- cross-repo-sync:pair={pair},src=y -->",
+        ("supremeai", 12): "plain PR body",
+    }
+    plan = m.build_label_plan(entries, pr_labels, pr_bodies)
+    assert plan["set"][("supremeai", 1425)] == ["queue:rank-1"]
+    assert plan["set"][("supremeai-public", 509)] == []  # duplicate rank সরে
+    assert plan["set"][("supremeai", 12)] == ["queue:rank-2"]  # ঘন-পরবর্তী, গ্যাপ নেই
+
+
+def test_pair_rank_follows_private_holder_even_when_public_first() -> None:
+    """SSOT-ক্রমে public peer আগে এলেও holder = canonical private।"""
+    m = _load_module()
+    pair = "abcdef123456"
+    entries = [
+        {"pr": 509, "repo": "supremeai-public", "status": "open"},
+        {"pr": 1425, "repo": "supremeai", "status": "open"},
+    ]
+    pr_bodies = {
+        ("supremeai", 1425): f"<!-- cross-repo-sync:pair={pair} -->",
+        ("supremeai-public", 509): f"<!-- cross-repo-sync:pair={pair} -->",
+    }
+    plan = m.build_label_plan(
+        entries,
+        # mirror-কপি আগেই public peer-এ rank-2 বসিয়ে রেখেছে (observed bug) —
+        # এই sync-ই সেটা স্ট্রিপ করবে (শূন্য-গ্যাপ গ্লোবাল ক্রম)।
+        pr_labels={("supremeai", 1425): [], ("supremeai-public", 509): ["queue:rank-2"]},
+        pr_bodies=pr_bodies,
+    )
+    assert plan["set"][("supremeai", 1425)] == ["queue:rank-1"]
+    assert plan["set"][("supremeai-public", 509)] == []  # duplicate rank সরে
+
+
+def test_public_only_pr_keeps_rank_in_global_sequence() -> None:
+    """public-only PR (private peer খোলা নেই) নিজেই গ্লোবাল ক্রমে rank রাখে।"""
+    m = _load_module()
+    pair = "deadbeef1234"
+    entries = [
+        {"pr": 509, "repo": "supremeai-public", "status": "open"},
+        {"pr": 12, "repo": "supremeai", "status": "open"},
+    ]
+    pr_bodies = {
+        ("supremeai-public", 509): f"<!-- cross-repo-sync:pair={pair} -->",  # peer বন্ধ
+        ("supremeai", 12): "plain PR body",
+    }
+    plan = m.build_label_plan(
+        entries,
+        pr_labels={("supremeai-public", 509): [], ("supremeai", 12): []},
+        pr_bodies=pr_bodies,
+    )
+    assert plan["set"][("supremeai-public", 509)] == ["queue:rank-1"]
+    assert plan["set"][("supremeai", 12)] == ["queue:rank-2"]
+
+
+def test_missing_bodies_keep_legacy_behavior() -> None:
+    """pr_bodies অনুপস্থিত → প্রতিটি entry স্বতন্ত্র (আগের আচরণ অক্ষত)।"""
+    m = _load_module()
+    entries = [
+        {"pr": 1425, "repo": "supremeai"},
+        {"pr": 509, "repo": "supremeai-public"},
+    ]
+    plan = m.build_label_plan(
+        entries,
+        pr_labels={("supremeai", 1425): [], ("supremeai-public", 509): []},
+        pr_bodies=None,
+    )
+    assert plan["set"][("supremeai", 1425)] == ["queue:rank-1"]
+    assert plan["set"][("supremeai-public", 509)] == ["queue:rank-2"]
+
+
 def test_sync_job_wired_in_ops_maintenance() -> None:
     raw = OPS.read_text(encoding="utf-8")
     assert "sync_pr_queue_labels.py" in raw, "ops-maintenance-এ rank-sync জব নেই"
@@ -198,8 +285,10 @@ def _mock_cli(monkeypatch, entries, live, *args):
     def collect(repo):
         if live[repo] is None:
             raise OSError("GitHub unavailable")
-        return {(repo, pr): [] for pr in live[repo]}
-    monkeypatch.setattr(m, "_collect_open_pr_labels", collect)
+        # বাংলা (#1426): seam এখন (labels, bodies) জোড়া ফেরত দেয় — body খালি
+        # (pair-hash নেই) মানে প্রতিটি PR স্বতন্ত্র র‍্যাঙ্ক-ইউনিট (আগের আচরণ)।
+        return {(repo, pr): [] for pr in live[repo]}, {(repo, pr): "" for pr in live[repo]}
+    monkeypatch.setattr(m, "_collect_open_prs", collect)
     return m
 
 
