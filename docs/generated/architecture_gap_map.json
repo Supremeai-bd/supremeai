@@ -421,7 +421,7 @@
     ]
   },
   "graph": {
-    "modules": 2245,
+    "modules": 2246,
     "edges": 4909,
     "edge_kinds": {
       "dispatch": 260,
@@ -461,7 +461,7 @@
   },
   "reachability": {
     "reachable": 1743,
-    "unreachable": 502,
+    "unreachable": 503,
     "reachable_pct": 77.6
   },
   "gaps": {
@@ -1208,6 +1208,7 @@
     "scripts.ci.check_hardcoded_deployment_config",
     "scripts.ci.check_mcp_policy_parity",
     "scripts.ci.check_required_secrets",
+    "scripts.ci.check_secret_parity",
     "scripts.ci.check_service_topology",
     "scripts.ci.check_studio_size_budget",
     "scripts.ci.circle_architecture_gate",

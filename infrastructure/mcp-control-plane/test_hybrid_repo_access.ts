@@ -66,11 +66,11 @@ assert.equal(
 
 // 3. Adapter getAccountConfig resolution
 process.env.GITHUB_TOKEN = process.env.GITHUB_TOKEN || "test-gh-token-dummy";
-const studioConfig = getAccountConfig("supremeai-studio");
+const studioConfig = await getAccountConfig("supremeai-studio");
 assert.equal(studioConfig.baseUrl, "https://api.github.com/repos/Supremeai-bd/supremeai-studio");
 assert.ok(studioConfig.apiKey);
 
-const browserConfig = getAccountConfig("Supremeai-bd/supremeai-browser");
+const browserConfig = await getAccountConfig("Supremeai-bd/supremeai-browser");
 assert.equal(browserConfig.baseUrl, "https://api.github.com/repos/Supremeai-bd/supremeai-browser");
 
 // 4. Satellite classification

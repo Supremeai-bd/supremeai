@@ -614,7 +614,7 @@ export function applyGitHubSnapshot(issues: GitHubIssueSnapshot[], nowMs: number
 /** GitHub REST থেকে open issues টানে (pagination-সহ, PR ফিল্টার applyGitHubSnapshot-এ)। */
 async function fetchOpenIssues(): Promise<GitHubIssueSnapshot[]> {
   const accountId = process.env["TASKS_GITHUB_ACCOUNT"] ?? "github-primary";
-  const { apiKey: token, baseUrl } = getAccountConfig(accountId);
+  const { apiKey: token, baseUrl } = await getAccountConfig(accountId);
   const collected: GitHubIssueSnapshot[] = [];
   for (let page = 1; page <= SYNC_MAX_PAGES; page += 1) {
     const res = await httpRequest<GitHubIssueSnapshot[]>(`${baseUrl}/issues?state=open&per_page=100&page=${page}`, {

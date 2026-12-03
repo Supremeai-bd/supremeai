@@ -205,6 +205,98 @@ async function main(): Promise<void> {
     }
   }
 
+  // ── 5. #1208 honest-cap metadata: appliedLimit / limitClamped / truncated ──
+  console.log("\n=== 5. listLogs honest-cap metadata (#1208) ===");
+  {
+    const savedKey = process.env.RENDER_API_KEY;
+    process.env.RENDER_API_KEY = "test-render-key";
+    const originalFetch = globalThis.fetch;
+    (globalThis as unknown as { fetch: typeof fetch }).fetch = (async (input: unknown) => {
+      const url = String(input);
+      if (url.includes("/services/")) {
+        return new Response(JSON.stringify({ ownerId: "usr-cap-owner" }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.includes("resource=srv-cap-1")) {
+        return new Response(JSON.stringify({ logs: [{ message: "line" }], nextCursor: "cursor-next" }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify([{ log: { message: "line" } }]), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }) as typeof fetch;
+    try {
+      const { listLogs } = await import("./src/adapters/render/index.js");
+      const capped = await listLogs("render-primary", "srv-cap-1", { limit: 500 });
+      check("limit above the API cap surfaces limitClamped: true", capped.limitClamped === true, capped.limitClamped);
+      check("appliedLimit reflects the clamp to 100", capped.appliedLimit === 100, capped.appliedLimit);
+      check("nextCursor present → truncated: true", capped.truncated === true, capped.truncated);
+      const plain = await listLogs("render-primary", "srv-cap-2", { limit: 5 });
+      check(
+        "modest limit is not clamped (honest appliedLimit)",
+        plain.limitClamped === false && plain.appliedLimit === 5,
+        { clamped: plain.limitClamped, applied: plain.appliedLimit },
+      );
+      check("no cursor → truncated: false", plain.truncated === false, plain.truncated);
+      const defaulted = await listLogs("render-primary", "srv-cap-3");
+      check("default appliedLimit = 50", defaulted.appliedLimit === 50, defaulted.appliedLimit);
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (savedKey === undefined) delete process.env.RENDER_API_KEY;
+      else process.env.RENDER_API_KEY = savedKey;
+    }
+  }
+
+  // ── 6. #1208 getServiceHealth build-window truncation signal ─────────────
+  console.log("\n=== 6. getServiceHealth buildWindowTruncated (#1208) ===");
+  {
+    const savedKey = process.env.RENDER_API_KEY;
+    process.env.RENDER_API_KEY = "test-render-key";
+    const originalFetch = globalThis.fetch;
+    const { monthStartUtc } = await import("./src/lib/render_build_window.js");
+    const inMonth = new Date(); // এখন সবসময় চলতি মাসের শুরুর পরে — স্যাচুরেশন হয় না
+    const preMonth = new Date(monthStartUtc(new Date()).getTime() - 24 * 60 * 60 * 1000).toISOString();
+    const fullPage = Array.from({ length: 100 }, (_, i) => ({
+      deploy: {
+        id: `dep-${String(i).padStart(3, "0")}`,
+        status: "live",
+        createdAt: inMonth.toISOString(),
+        finishedAt: new Date(inMonth.getTime() + 60 * 1000).toISOString(),
+      },
+    }));
+    (globalThis as unknown as { fetch: typeof fetch }).fetch = (async (input: unknown) => {
+      const url = String(input);
+      if (url.includes("/deploys")) {
+        if (url.includes("srv-window-capped")) {
+          // প্রতি পেজ পূর্ণ ১০০ আইটেমের চলতি-মাসের ডিপ্লয় — কখনো স্যাচুরেট হয় না
+          return new Response(JSON.stringify(fullPage), { status: 200, headers: { "content-type": "application/json" } });
+        }
+        // শর্ট পেজ + মাস-পূর্ব ডিপ্লয় → প্রথম পেজেই স্যাচুরেট
+        return new Response(JSON.stringify([{ deploy: { id: "dep-old", status: "live", createdAt: preMonth, finishedAt: preMonth } }]), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ id: "srv-x" }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as typeof fetch;
+    try {
+      const { getServiceHealth } = await import("./src/adapters/render/index.js");
+      const capped = (await getServiceHealth("render-primary", "srv-window-capped")) as Record<string, unknown>;
+      check("page-cap exit (window never saturates) → buildWindowTruncated: true", capped.buildWindowTruncated === true, capped.buildWindowTruncated);
+      const complete = (await getServiceHealth("render-primary", "srv-window-ok")) as Record<string, unknown>;
+      check("saturated window → buildWindowTruncated: false", complete.buildWindowTruncated === false, complete.buildWindowTruncated);
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (savedKey === undefined) delete process.env.RENDER_API_KEY;
+      else process.env.RENDER_API_KEY = savedKey;
+    }
+  }
+
   // ── Summary ──────────────────────────────────────────────────────────────
   console.log(`\n=== Summary: ${passed} passed, ${failed} failed ===`);
   if (failed > 0) {

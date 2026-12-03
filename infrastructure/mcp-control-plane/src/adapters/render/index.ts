@@ -65,6 +65,12 @@ export interface RenderLogsResult {
   count: number;
   /** Cursor for the next page, when the API provides one */
   nextCursor: string | null;
+  /** The limit actually sent to the API (after clamping to the 100-entry cap) — #1208 */
+  appliedLimit: number;
+  /** True when the requested limit exceeded the API cap and was clamped — #1208 */
+  limitClamped: boolean;
+  /** True when a nextCursor exists — more pages exist beyond this result — #1208 */
+  truncated: boolean;
   logs: RenderLogEntry[];
 }
 
@@ -243,6 +249,12 @@ export async function listLogs(
   const windowStart = params.get("startTime") as string;
   const windowEnd = params.get("endTime") as string;
 
+  // বাংলা মন্তব্য (#1208): ক্যাপ সম্পর্কে সৎ মেটাডেটা — কলার (CLI-less এজেন্ট) যেন
+  // বুঝতে পারে ডেটা অসম্পূর্ণ কি না। limit clamp আগে নীরবে হত; nextCursor থাকলে
+  // আরও পেজ আছে — সেটিই truncated সিগন্যাল।
+  const requestedLimit = filters.limit;
+  const appliedLimit = Math.min(requestedLimit ?? DEFAULT_LOG_LIMIT, MAX_LOG_LIMIT);
+
   return {
     serviceId,
     ownerId,
@@ -254,6 +266,9 @@ export async function listLogs(
     },
     count: logs.length,
     nextCursor,
+    appliedLimit,
+    limitClamped: requestedLimit !== undefined && requestedLimit > MAX_LOG_LIMIT,
+    truncated: nextCursor !== null,
     logs,
   };
 }
@@ -286,6 +301,10 @@ export async function getServiceHealth(accountId: string, serviceId: string): Pr
   // Try to fetch deploys to calculate last deploy status and monthly free build minutes usage
   let deployStatus = "unknown";
   let monthlyBuildMinutes = 0;
+  // বাংলা মন্তব্য (#1208): বিল্ড-উইন্ডো পেজ-ক্যাপে (BUILD_WINDOW_MAX_PAGES) কাটা পড়লে
+  // মাস-টু-ডেট যোগ অসম্পূর্ণ — #2811 প্রমাণ করেছে কাটা উইন্ডো ভুল "safe posture" দেখায়।
+  // সেটি আর নীরবে লুকানো যাবে না — কলার truncated সত্য পাবে।
+  let buildWindowTruncated = false;
   const FREE_BUILD_MINUTES_LIMIT = 500; // Render Free Tier limit per account: 500 build minutes/month
 
   try {
@@ -298,6 +317,7 @@ export async function getServiceHealth(accountId: string, serviceId: string): Pr
     const monthStart = monthStartUtc(new Date());
     let totalSeconds = 0;
     let after: string | undefined;
+    let windowComplete = false;
     for (let page = 0; page < BUILD_WINDOW_MAX_PAGES; page++) {
       const cursor = after ? `&after=${encodeURIComponent(after)}` : "";
       const deploysRes = await httpRequest(
@@ -310,12 +330,17 @@ export async function getServiceHealth(accountId: string, serviceId: string): Pr
       }
       const summed = sumMonthBuildSeconds(items, monthStart);
       totalSeconds += summed.totalSeconds;
-      if (windowSaturated(items, monthStart)) break;
+      if (windowSaturated(items, monthStart)) { windowComplete = true; break; }
       after = nextCursor(items);
-      if (!after) break;
+      if (!after) { windowComplete = true; break; }
     }
+    buildWindowTruncated = !windowComplete;
     monthlyBuildMinutes = Math.round((totalSeconds / 60) * 10) / 10;
-  } catch (err) { console.error(err instanceof Error ? err.name : "error"); }
+  } catch (err) {
+    console.error(err instanceof Error ? err.name : "error");
+    // বাংলা মন্তব্য (#1208): মাঝপথে ব্যর্থ হলে যোগটি অবশ্যই অসম্পূর্ণ — সৎ সিগন্যাল।
+    buildWindowTruncated = true;
+  }
 
   const freeLimitRemaining = Math.max(0, FREE_BUILD_MINUTES_LIMIT - monthlyBuildMinutes);
   const freeLimitExhausted = monthlyBuildMinutes >= FREE_BUILD_MINUTES_LIMIT;
@@ -324,6 +349,7 @@ export async function getServiceHealth(accountId: string, serviceId: string): Pr
     service: res.data,
     lastDeployStatus: deployStatus,
     monthlyBuildMinutes,
+    buildWindowTruncated,
     freeLimitRemaining,
     freeLimitExhausted,
     freeLimitLimit: FREE_BUILD_MINUTES_LIMIT,

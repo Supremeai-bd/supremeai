@@ -6,7 +6,7 @@
  * GitHub tool. No second credential path is introduced.
  */
 
-import { getAccountConfig, githubHeaders } from "../adapters/github/index.js";
+import { getAccountConfig, githubHeaders, resolveGitHubBaseUrl } from "../adapters/github/index.js";
 import { httpRequest } from "../lib/http.js";
 
 export interface PullRequestEvidence {
@@ -50,10 +50,21 @@ export interface CheckRunEvidence {
 export class GitHubGuardianClient {
   constructor(private readonly accountId: string) {}
 
-  private resolve(): { token: string; apiBase: string; repoSlug: string } {
-    const { apiKey, baseUrl } = getAccountConfig(this.accountId);
-    const repoSlug = baseUrl.replace(/^https?:\/\/api\.github\.com\/repos\//, "").replace(/\/+$/, "");
-    return { token: apiKey, apiBase: baseUrl.replace(/\/+$/, ""), repoSlug };
+  private static repoSlugFromBaseUrl(baseUrl: string): string {
+    return baseUrl.replace(/^https?:\/\/api\.github\.com\/repos\//, "").replace(/\/+$/, "");
+  }
+
+  // বাংলা (#1168): getAccountConfig() এখন async (App-token fallback) — কিন্তু
+  // token resolve করতে না-হলে .repo() সিঙ্ক্রোনাসই থাকতে পারে (base URL
+  // একাই resolveGitHubBaseUrl()-এ সম্পূর্ণ sync), তাই এখানে token-প্রয়োজন
+  // (request) ও token-অপ্রয়োজন (repo slug) পাথ আলাদা করা হলো।
+  private async resolve(): Promise<{ token: string; apiBase: string; repoSlug: string }> {
+    const { apiKey, baseUrl } = await getAccountConfig(this.accountId);
+    return {
+      token: apiKey,
+      apiBase: baseUrl.replace(/\/+$/, ""),
+      repoSlug: GitHubGuardianClient.repoSlugFromBaseUrl(baseUrl),
+    };
   }
 
   private async request<T>(
@@ -61,7 +72,7 @@ export class GitHubGuardianClient {
     method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" = "GET",
     body?: unknown,
   ): Promise<T> {
-    const { token, apiBase } = this.resolve();
+    const { token, apiBase } = await this.resolve();
     const res = await httpRequest<T>(`${apiBase}${path}`, {
       method,
       headers: githubHeaders(token),
@@ -76,9 +87,10 @@ export class GitHubGuardianClient {
     return res.data;
   }
 
-  /** Repository slug, e.g. `owner/name`. */
+  /** Repository slug, e.g. `owner/name`. Synchronous -- derived only from the
+   * account registry's base URL, never requires resolving a token. */
   public repo(): string {
-    return this.resolve().repoSlug;
+    return GitHubGuardianClient.repoSlugFromBaseUrl(resolveGitHubBaseUrl(this.accountId));
   }
 
   /** List open pull requests (most recently updated first). */

@@ -29,15 +29,34 @@ export interface HitlDecision {
  * বাংলা মন্তব্য: admin-এর নিচের রোলে একটি approval request তৈরি করে HITL-এ পাঠায়।
  * রিটার্ন করা request-টি APPROVED হলে তবেই কলার আসল কাজটি করতে পারবে।
  * admin+ হলে null ফেরত দেয় (তারা নিজেরাই অনুমোদনকারী, তাই দ্বিগুণ বাধা নয়)।
+ *
+ * #1296 রুট-ফিক্স: আগে এই ফাংশন শর্তহীনভাবে নতুন PENDING request বানাত — ফলে
+ * কলার সঠিকভাবে APPROVED id জমা দিলেও হ্যান্ডলার আবার "HITL_APPROVAL_REQUIRED"
+ * ফেরত দিত এবং আসল লেখা (merge/delete) কখনোই চালানো হত না। এখন জমা দেওয়া id
+ * সত্যিই APPROVED এবং একই provider+action-এর হলে null (proceed) ফেরত যায়।
  */
 export async function requestWriteApproval(
-  action: "push_file" | "merge_pr",
+  action: string,
   metadata: Record<string, unknown>,
+  provider: string = "github",
+  approvalRequestId?: string,
 ): Promise<HitlDecision | null> {
   if (roleRank(RequestContextStore.getRole()) >= HITL_EXEMPT_RANK) return null;
 
-  const request = globalApprovalManager.createRequest({ provider: "github", action }, metadata);
-  const riskLevel = globalRiskEngine.evaluate({ provider: "github", action });
+  if (approvalRequestId) {
+    const prior = globalApprovalManager.getRequest(approvalRequestId);
+    if (
+      prior &&
+      prior.state === "APPROVED" &&
+      prior.context.provider === provider &&
+      prior.context.action === action
+    ) {
+      return null;
+    }
+  }
+
+  const request = globalApprovalManager.createRequest({ provider, action }, metadata);
+  const riskLevel = globalRiskEngine.evaluate({ provider, action });
   await globalHITLManager.requestApproval(request, riskLevel);
   return { request, riskLevel };
 }
@@ -62,6 +81,19 @@ export function assertApproved(requestId: string | undefined, action: string): v
     throw new Error(
       `Forbidden: approval request '${requestId}' is ${resolved.state}, not APPROVED. ` +
         `An admin must approve it via 'policy.approve' first.`,
+    );
+  }
+  // বাংলা মন্তব্য: #1296 হার্ডেনিং — অন্য action-এর অনুমোদিত request পুনঃব্যবহার বাধা।
+  // কল-সাইট টুল-নাম ("github.merge_pr") পাঠায়, request-এ সংরক্ষিত action হল
+  // ছোট-নাম ("merge_pr") — তাই "github." প্রিফিক্স ছেঁটে তুলনা করা হয়।
+  if (
+    resolved.context.provider !== "github" ||
+    resolved.context.action !== action.replace(/^github\./, "")
+  ) {
+    throw new Error(
+      `Forbidden: approval request '${requestId}' was issued for ` +
+        `${resolved.context.provider}.${resolved.context.action}, not ${action}. ` +
+        `Request a fresh approval for this exact action.`,
     );
   }
 }
@@ -283,11 +315,13 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         requireAgentOrAbove();
         assertAuthorizedRepo(owner, repo, "github.merge_pr");
 
-        // বাংলা মন্তব্য: PR merge সবচেয়ে বিপজ্জনক লেখা — admin-এর নিচে সবসময় HITL
+        // বাংলা মন্তব্য: PR merge সবচেয়ে বিপজ্জনক লেখা — admin-এর নিচে সবসময় HITL।
+        // #1296: কলারের জমা দেওয়া approvalRequestId এখানেই যায়, যাতে অনুমোদিত id
+        // থাকলে pending ফেরত না এসে আসল merge পর্যন্ত যাওয়া যায়।
         const pending = await requestWriteApproval("merge_pr", {
           owner, repo, pullNumber: pull_number, mergeMethod: merge_method ?? "squash",
           requestedBy: RequestContextStore.getRole(),
-        });
+        }, approvalRequestId);
         if (pending) {
           assertApproved(approvalRequestId, "github.merge_pr");
           return ok({
@@ -637,6 +671,104 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
     }
   );
 
+  // বাংলা মন্তব্য (#1171): UptimeRobot-এ শুধু read tool ছিল — কভারেজ-গ্যাপ (৭টি
+  // প্রোডাকশন সারফেসের ১টিই মনিটর করা হচ্ছিল) মানুষ ছাড়া ঠিক করার কোনো পথ ছিল না।
+  // create_monitor খাঁটি সংযোজন (existing monitor-এ কোনো প্রভাব নেই) তাই HITL ছাড়াই,
+  // ঠিক e2b.create_sandbox-এর মতো (destructiveHint: false)।
+  server.tool(
+    "uptimerobot.create_monitor",
+    "Create a new UptimeRobot HTTP(S) monitor. Additive only — never touches an existing monitor.",
+    {
+      friendly_name: z.string().min(1),
+      url: z.string().url(),
+      interval: z.number().int().min(300).default(300).describe("Check interval in seconds (free tier minimum: 300)"),
+    },
+    { readOnlyHint: false, destructiveHint: false },
+    async ({ friendly_name, url, interval }) => {
+      try {
+        requireAgentOrAbove();
+        const key = process.env.UPTIMEROBOT_API_KEY;
+        if (!key) throw new Error("UPTIMEROBOT_API_KEY not configured");
+        const data = await httpJson("https://api.uptimerobot.com/v2/newMonitor", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            api_key: key,
+            format: "json",
+            friendly_name,
+            url,
+            type: 1, // HTTP(S)
+            interval,
+          }),
+        });
+        return ok(data);
+      } catch (e) {
+  console.error(e instanceof Error ? e.name : "error_13b");
+        return err(e);
+      }
+    }
+  );
+
+  // বাংলা মন্তব্য (#1171): স্ট্যাটাস বদল (pause/resume) বিপরীতমুখী হলেও alerting
+  // আচরণ বদলায়, আর delete অপরিবর্তনীয় (ইতিহাস হারায়) — তাই merge_pr-এর মতো
+  // admin-এর নিচে সবসময় HITL। পুরনো/ডেড মনিটর সরাসরি delete না করে আগে pause
+  // করার পরামর্শ দেওয়া হয় (reversible), delete এখনো সম্ভব explicit approval সহ।
+  server.tool(
+    "uptimerobot.set_monitor_status",
+    "Pause, resume, or permanently delete an UptimeRobot monitor. Pause/resume are reversible; delete is not and requires HITL approval.",
+    {
+      monitor_id: z.number().int(),
+      action: z.enum(["pause", "resume", "delete"]),
+      approvalRequestId: z.string().optional().describe("For action=delete: an APPROVED request id from a prior call"),
+    },
+    { readOnlyHint: false, destructiveHint: true },
+    async ({ monitor_id, action, approvalRequestId }) => {
+      try {
+        requireAgentOrAbove();
+        const key = process.env.UPTIMEROBOT_API_KEY;
+        if (!key) throw new Error("UPTIMEROBOT_API_KEY not configured");
+
+        if (action === "delete") {
+          const pending = await requestWriteApproval(
+            "delete_monitor",
+            { monitorId: monitor_id, requestedBy: RequestContextStore.getRole() },
+            "uptimerobot",
+          );
+          if (pending) {
+            assertApproved(approvalRequestId, "uptimerobot.set_monitor_status(delete)");
+            return ok({
+              action: "HITL_APPROVAL_REQUIRED",
+              requestId: pending.request.id,
+              approvalRisk: pending.riskLevel,
+              expiresInMs: pending.request.expiresAtMs - Date.now(),
+              monitorId: monitor_id,
+              instruction:
+                "An admin must approve this request via 'policy.approve'. " +
+                "Then retry this exact call with approvalRequestId set. No monitor was deleted. " +
+                "Consider action='pause' instead — it is reversible and does not require approval.",
+            });
+          }
+          const data = await httpJson("https://api.uptimerobot.com/v2/deleteMonitor", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ api_key: key, format: "json", id: monitor_id }),
+          });
+          return ok(data);
+        }
+
+        const data = await httpJson("https://api.uptimerobot.com/v2/editMonitor", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ api_key: key, format: "json", id: monitor_id, status: action === "pause" ? 0 : 1 }),
+        });
+        return ok(data);
+      } catch (e) {
+  console.error(e instanceof Error ? e.name : "error_13c");
+        return err(e);
+      }
+    }
+  );
+
   // ── E2B Sandbox ──
   server.tool(
     "e2b.create_sandbox",
@@ -893,6 +1025,47 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         return ok(data);
       } catch (e) {
   console.error(e instanceof Error ? e.name : "error_22");
+        return err(e);
+      }
+    }
+  );
+
+  // বাংলা মন্তব্য (#1172): LaunchDarkly-তে ৫টি সংযুক্ত ছিল শুধু ড্যাশবোর্ড-ডেমো
+  // ফ্ল্যাগ (ld-example-*) — একটিও বাস্তব প্রোডাকশন কিল-সুইচ ছিল না, কারণ ফ্ল্যাগ
+  // তৈরির কোনো টুলই ছিল না (শুধু get/toggle, create নয়)। খাঁটি সংযোজন
+  // (বিদ্যমান ফ্ল্যাগে কোনো প্রভাব নেই) তাই uptimerobot.create_monitor-এর মতো
+  // HITL ছাড়াই।
+  server.tool(
+    "launchdarkly.create_flag",
+    "Create a new boolean LaunchDarkly feature flag (kind=boolean, variations true/false). Additive only — never touches an existing flag.",
+    {
+      projectKey: z.string().optional(),
+      key: z.string().min(1),
+      name: z.string().min(1),
+      description: z.string().optional(),
+      tags: z.array(z.string()).optional(),
+    },
+    { readOnlyHint: false, destructiveHint: false },
+    async ({ projectKey, key: flagKey, name, description, tags }) => {
+      try {
+        requireAgentOrAbove();
+        const apiKey = process.env.LAUNCHDARKLY_API_KEY;
+        if (!apiKey) throw new Error("LAUNCHDARKLY_API_KEY not configured");
+        const data = await httpJson(`https://app.launchdarkly.com/api/v2/flags/${projectKey ?? "default"}`, {
+          method: "POST",
+          headers: { Authorization: apiKey, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            key: flagKey,
+            name,
+            ...(description ? { description } : {}),
+            ...(tags && tags.length > 0 ? { tags } : {}),
+            variations: [{ value: true, name: "On" }, { value: false, name: "Off" }],
+            defaults: { onVariation: 0, offVariation: 1 },
+          }),
+        });
+        return ok(data);
+      } catch (e) {
+  console.error(e instanceof Error ? e.name : "error_22b");
         return err(e);
       }
     }
