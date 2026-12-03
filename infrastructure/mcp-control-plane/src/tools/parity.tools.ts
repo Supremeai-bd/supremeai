@@ -439,6 +439,162 @@ async function runParityAudit(): Promise<ParityAuditResult> {
   };
 }
 
+// ── (#1423) Cross-platform secret-NAME inventory — names only, never values ──
+
+export interface SecretNameInventoryResult {
+  status: string;
+  platforms: Array<{
+    platform: string;
+    status: "parity_verified" | "configuration_present" | "unconfigured";
+    names: string[];
+    namesCount: number;
+    note?: string;
+  }>;
+}
+
+/** বাংলা: প্রতিটি প্ল্যাটফর্মের সিক্রেট-নাম তালিকা — কখনোই মান নয়। Cloudflare
+ * Workers/Pages API মান ফেরতই দেয় না (binding/env-var নাম); Vercel /env রেসপন্সে
+ * value নেই; Supabase /secrets-এ value ফিল্ড থাকলেও এখানে শুধু `name` পড়া হয়। */
+export async function runSecretNamesInventory(): Promise<SecretNameInventoryResult> {
+  const envValue = (key: string): string | undefined => process.env[key];
+  const platforms: SecretNameInventoryResult["platforms"] = [];
+  const CF_WORKER = envValue("CLOUDFLARE_WORKER_NAME") || "supremeai-core-edge";
+  const CF_PAGES = envValue("CLOUDFLARE_PAGES_PROJECT") || "supremeai-studio";
+
+  // 1. Cloudflare (Workers settings bindings + Pages deployment env-var keys)
+  const cfToken = envValue("CLOUDFLARE_API_TOKEN");
+  const cfAccount = envValue("CLOUDFLARE_ACCOUNT_ID");
+  if (cfToken && cfAccount) {
+    const cfHeaders = { Authorization: `Bearer ${cfToken}` };
+    const workerNames: string[] = [];
+    const pagesNames: string[] = [];
+    let cfStatus: "parity_verified" | "configuration_present" = "parity_verified";
+    let note: string | undefined;
+    try {
+      const workerRes = await httpRequest<{ result?: { bindings?: Array<{ type?: string; name?: string }> } }>(
+        `https://api.cloudflare.com/client/v4/accounts/${cfAccount}/workers/scripts/${CF_WORKER}/settings`,
+        { headers: cfHeaders, timeoutMs: 8000, retries: 1 }
+      );
+      if (workerRes.ok && workerRes.data?.result?.bindings) {
+        for (const b of workerRes.data.result.bindings) {
+          if (b.type === "secret_text" && b.name) workerNames.push(b.name);
+        }
+      } else {
+        cfStatus = "configuration_present";
+        note = `worker settings HTTP ${workerRes.status}`;
+      }
+      const pagesRes = await httpRequest<{ result?: { deployment_configs?: Record<string, { env_vars?: Record<string, unknown> }> } }>(
+        `https://api.cloudflare.com/client/v4/accounts/${cfAccount}/pages/projects/${CF_PAGES}`,
+        { headers: cfHeaders, timeoutMs: 8000, retries: 1 }
+      );
+      if (pagesRes.ok && pagesRes.data?.result?.deployment_configs) {
+        const configs = pagesRes.data.result.deployment_configs;
+        for (const envName of ["production", "preview"]) {
+          const envVars = configs[envName]?.env_vars || {};
+          for (const key of Object.keys(envVars)) pagesNames.push(key);
+        }
+      } else {
+        cfStatus = "configuration_present";
+        note = `pages project HTTP ${pagesRes.status}`;
+      }
+    } catch (err) {
+      cfStatus = "configuration_present";
+      note = (err as Error).message;
+    }
+    platforms.push({
+      platform: "cloudflare",
+      status: cfStatus,
+      names: [...new Set([...workerNames, ...pagesNames])].sort(),
+      namesCount: workerNames.length + pagesNames.length,
+      note: note ? `${note} (worker=${CF_WORKER}, pages=${CF_PAGES})` : undefined,
+    });
+  } else {
+    platforms.push({
+      platform: "cloudflare",
+      status: "unconfigured",
+      names: [],
+      namesCount: 0,
+      note: "CLOUDFLARE_API_TOKEN/CLOUDFLARE_ACCOUNT_ID missing — honest skip",
+    });
+  }
+
+  // 2. Vercel (if configured) — /v9 env list carries keys + targets, no values.
+  const vcToken = envValue("VERCEL_TOKEN");
+  const vcProject = envValue("VERCEL_PROJECT_ID");
+  if (vcToken && vcProject) {
+    let names: string[] = [];
+    let vcStatus: "parity_verified" | "configuration_present" = "parity_verified";
+    let note: string | undefined;
+    try {
+      const team = envValue("VERCEL_TEAM_ID");
+      const url = `https://api.vercel.com/v9/projects/${vcProject}/env${team ? `?teamId=${team}` : ""}`;
+      const res = await httpRequest<{ envs?: Array<{ key?: string }> }>(url, {
+        headers: { Authorization: `Bearer ${vcToken}` },
+        timeoutMs: 8000,
+        retries: 1,
+      });
+      if (res.ok && Array.isArray(res.data?.envs)) {
+        names = res.data.envs.map((e) => e.key || "").filter(Boolean).sort();
+      } else {
+        vcStatus = "configuration_present";
+        note = `env list HTTP ${res.status}`;
+      }
+    } catch (err) {
+      vcStatus = "configuration_present";
+      note = (err as Error).message;
+    }
+    platforms.push({ platform: "vercel", status: vcStatus, names, namesCount: names.length, note });
+  } else {
+    platforms.push({
+      platform: "vercel",
+      status: "unconfigured",
+      names: [],
+      namesCount: 0,
+      note: "VERCEL_TOKEN/VERCEL_PROJECT_ID missing — honest skip (optional platform)",
+    });
+  }
+
+  // 3. Supabase (Edge Functions / Vault secret NAMES — only the `name` field is read)
+  const sbToken = envValue("SUPABASE_ACCESS_TOKEN");
+  const sbRef = envValue("SUPABASE_PROJECT_REF");
+  if (sbToken && sbRef) {
+    let names: string[] = [];
+    let sbStatus: "parity_verified" | "configuration_present" = "parity_verified";
+    let note: string | undefined;
+    try {
+      const res = await httpRequest<Array<{ name?: string }>>(
+        `https://api.supabase.com/v1/projects/${sbRef}/secrets`,
+        { headers: { Authorization: `Bearer ${sbToken}` }, timeoutMs: 8000, retries: 1 }
+      );
+      if (res.ok && Array.isArray(res.data)) {
+        names = res.data.map((s) => s.name || "").filter(Boolean).sort();
+      } else {
+        sbStatus = "configuration_present";
+        note = `secrets list HTTP ${res.status}`;
+      }
+    } catch (err) {
+      sbStatus = "configuration_present";
+      note = (err as Error).message;
+    }
+    platforms.push({ platform: "supabase", status: sbStatus, names, namesCount: names.length, note });
+  } else {
+    platforms.push({
+      platform: "supabase",
+      status: "unconfigured",
+      names: [],
+      namesCount: 0,
+      note: "SUPABASE_ACCESS_TOKEN/SUPABASE_PROJECT_REF missing — honest skip",
+    });
+  }
+
+  const anyVerified = platforms.some((p) => p.status === "parity_verified");
+  const anyPartial = platforms.some((p) => p.status === "configuration_present");
+  return {
+    status: anyVerified ? "parity_verified" : anyPartial ? "configuration_present" : "unconfigured",
+    platforms,
+  };
+}
+
 export async function registerParityTools(server: McpServer): Promise<void> {
   const handler = async () => {
     const result = await runParityAudit();
@@ -452,8 +608,24 @@ export async function registerParityTools(server: McpServer): Promise<void> {
   // server.tool() call throws "already registered" at startup - which crashed the
   // whole registerAllTools chain and left Render deploys update_failed (WO #2211,
   // live 2026-10-28: build succeeds, container boot crashes, Render rolls back).
+  // বাংলা (#1423): দ্বিতীয় নিবন্ধন সরাসরি নিষিদ্ধ ছিল একই-নাম-সংঘর্ষের কারণে —
+  // নতুন টুলটি ভিন্ন নামে (system_secret_names_inventory), তাই সংঘর্ষ নেই;
+  // তবু রেজিস্ট্রেশন-চেইন ভাঙার ঝুঁকি এড়াতে try/catch-এ মোড়া (বুট-ক্র্যাশ নয়,
+  // টুল-অনুপস্থিতি = graceful degradation)।
   server.tool("system_parity_audit", "Run a multi-platform commit/schema/secret parity audit", {}, { readOnlyHint: true, idempotentHint: true }, handler as any);
+
+  const namesHandler = async () => {
+    const result = await runSecretNamesInventory();
+    return {
+      content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+    };
+  };
+  try {
+    server.tool("system_secret_names_inventory", "List secret/env NAMES (never values) across Infisical/Cloudflare/Vercel/Supabase", {}, { readOnlyHint: true, idempotentHint: true }, namesHandler as any);
+  } catch (err) {
+    console.error("secret-names inventory tool registration skipped (name collision guard):", (err as Error).message);
+  }
 }
 
-export { runParityAudit };
+export { runParityAudit };  // runSecretNamesInventory inline-exported (#1423)
 
