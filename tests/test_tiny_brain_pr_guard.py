@@ -40,10 +40,10 @@ def test_routine_surfaces_no_longer_need_a_human():
     """বাংলা: CI ছোঁয়া, provider core, tests — CI সবুজ হলে auto-merge (owner নির্দেশ)।"""
     for path in (
         ".github/workflows/unified-pipeline.yml",  # বিষয়বস্তু দেখে, path দেখে নয়
-        ".github/scripts/constitution/gates.py",
+        # বাংলা: .github/scripts/constitution/ ও Tower tools/ আর রুটিন নয় — `agent` শ্রেণি (মালিকের নিয়ম, ২০২৬-১২-০৩)
         "gateway/provider_chain.py",
         "gateway/main.py",
-        "infrastructure/mcp-control-plane/src/tools/x.ts",
+        "infrastructure/mcp-control-plane/src/health/x.ts",
         "scripts/ci/sync_pr_queue_labels.py",
         "tests/test_tiny_brain_guard.py",
         ".env.example",
@@ -60,7 +60,8 @@ def test_secret_files_are_protected_by_suffix():
 def test_ordinary_paths_are_not_protected():
     for path in (
         "docs/README.md",
-        "scripts/ci/sarif_permission_guard.py",
+        # বাংলা: scripts/ci/sarif_permission_guard.py pre-push roster-এ চলে → এখন `agent` (admin)
+        "scripts/ci/sync_pr_queue_labels.py",
         "tests/test_sarif_permission_guard.py",
     ):
         assert not guard.is_protected_path(path), f"{path} must not need review"
@@ -105,7 +106,8 @@ def reasons(patch, path=RULES, **extra):
     '@@ -1 +1 @@\n-  enabled: true # পুরনো\n+  enabled: false # নতুন',
 ])
 def test_yaml_modification_still_requires_owner_with_honest_reason(patch):
-    assert reasons(patch) == [f"{RULES}: gate_rules_modified"]
+    # বাংলা: rules.yml এখন সবসময় `agent` (agent-নিয়মের SSOT); বিষয়বস্তুর সৎ কারণও সাথে থাকে।
+    assert reasons(patch) == [f"{RULES}: agent", f"{RULES}: gate_rules_modified"]
 
 
 @pytest.mark.parametrize("patch", [
@@ -122,7 +124,7 @@ def test_yaml_modification_still_requires_owner_with_honest_reason(patch):
     '@@ -1 +1 @@\n-  [one, two]\n+  [one, three]',
 ])
 def test_deletions_and_unknown_changes_remain_fail_closed(patch):
-    assert reasons(patch) == [f"{RULES}: gate_rules_removed"]
+    assert reasons(patch) == [f"{RULES}: agent", f"{RULES}: gate_rules_removed"]
 
 
 @pytest.mark.parametrize("patch", [
@@ -132,8 +134,9 @@ def test_deletions_and_unknown_changes_remain_fail_closed(patch):
     "--- a/.github/constitution/rules.yml\n+++ b/.github/constitution/rules.yml",
     "",
 ])
-def test_pure_additions_and_comments_keep_existing_policy(patch):
-    assert reasons(patch) == []
+def test_pure_additions_and_comments_still_need_owner_as_agent_rules(patch):
+    # বাংলা (মালিকের নিয়ম, ২০২৬-১২-০৩): agent-নিয়মে যোগ করাও admin — শুধু `agent` কারণ, content-কারণ নয়।
+    assert reasons(patch) == [f"{RULES}: agent"]
 
 
 @pytest.mark.parametrize("patch", [None, "@@ -1 +1 @@\n-old_test.py\n+new_test.py"])
@@ -146,4 +149,10 @@ def test_renamed_rules_file_keeps_review():
     assert reasons(
         "@@ -1 +1 @@\n-  enabled: true\n+  enabled: false",
         "config/renamed.yml", previous_filename=RULES, status="renamed",
-    ) == ["config/renamed.yml: gate_rules_modified"]
+    ) == [f"{RULES}: agent", "config/renamed.yml: gate_rules_modified"]
+
+
+def test_guards_that_hooks_run_need_a_human():
+    """বাংলা: pre-push roster-এর guard বদলানো = প্রতিটি dev মেশিনে চলা কোড বদলানো → admin।"""
+    assert guard.admin_path_reason("scripts/ci/sarif_permission_guard.py") == "agent"
+    assert guard.admin_path_reason("infrastructure/mcp-control-plane/src/tools/x.ts") == "agent"

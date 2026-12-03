@@ -1,7 +1,7 @@
 # বাংলা মন্তব্য (#1420): org owner PR-এর "Approve" বাটন চাপলে admin hold তোলে।
 #
 # এটি শুধু trigger — কর্তৃপক্ষ নয়। লেবেল সরিয়ে landing আবার চালায় (বা main সরে
-# গেলে branch update করে CI চালায়); merge হবে কি না সেটি trusted-base
+# গেলে Rank-1 waker — PR এখন Rank-1 হলে তবেই update; শুধু Rank-1 update হয়); merge হবে কি না সেটি trusted-base
 # tiny_brain_pr_guard.py ঠিক করে: allowlisted owner-এর APPROVED review এই head-এ
 # (বা একই PR-পরিবর্তনের ছাপে) না থাকলে আবার OWNER_REVIEW।
 # স্ক্রিপ্ট সবসময় main থেকে চলে; PR নিজের approver তালিকা বদলাতে পারে না
@@ -38,9 +38,12 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+      - name: Install queue parser
+        # বাংলা: main সরে গেলে Rank-1 waker (sync_pr_queue_labels.py) চলে — live queue পড়তে PyYAML।
+        run: python3 -m pip install 'PyYAML==6.0.3'
       - name: Verify owner and release the hold
         env:
-          # বাংলা: update-branch push-এ CI চালাতে PAT; না থাকলে GITHUB_TOKEN (rerun চলবে)।
+          # বাংলা: Rank-1 update-push-এ CI চালাতে PAT; না থাকলে GITHUB_TOKEN (rerun চলবে)।
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REVIEWER: ${{ github.event.review.user.login }}

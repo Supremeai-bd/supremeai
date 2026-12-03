@@ -352,6 +352,9 @@ _UNKNOWN_MERGEABLE_RETRIES = 3
 _UNKNOWN_MERGEABLE_SLEEP = 2.0
 
 # বাংলা মন্তব্য: tiny_brain_pr_guard.py-এর সুরক্ষিত পাথ SSOT থেকে সরাসরি লোড করা হচ্ছে (ডুপ্লিকেশন শূন্য)।
+_ADMIN_PATH_REASON: Any = None
+
+
 def _load_protected_surface() -> tuple[tuple[str, ...], set[str]]:
     import importlib.util
     from pathlib import Path
@@ -366,6 +369,9 @@ def _load_protected_surface() -> tuple[tuple[str, ...], set[str]]:
     # বাংলা (#1420): guard workflow-কে diff দেখে বিচার করে; drain diff দেখে না, তাই
     # workflow/action ফাইল drain-এ সবসময় সুরক্ষিত (guard-এর পথেই land করবে)।
     prefixes = tuple(getattr(mod, "PROTECTED_PREFIXES", ())) + tuple(getattr(mod, "WORKFLOW_PREFIXES", ()))
+    global _ADMIN_PATH_REASON
+    # বাংলা: path-শ্রেণির পুরো SSOT (যেকোনো ফোল্ডারের AGENTS.md, hook-চালিত স্ক্রিপ্ট সহ)।
+    _ADMIN_PATH_REASON = getattr(mod, "admin_path_reason", None)
     return prefixes, set(getattr(mod, "PROTECTED_PATHS", ()))
 
 
@@ -376,6 +382,8 @@ def _touches_protected_surface(files: set[str]) -> bool:
     for path in files:
         norm = path.removeprefix("./")
         if norm in _DRAIN_PROTECTED_PATHS or norm.startswith(_DRAIN_PROTECTED_PREFIXES):
+            return True
+        if _ADMIN_PATH_REASON is not None and _ADMIN_PATH_REASON(norm):
             return True
     return False
 
@@ -585,7 +593,7 @@ def drain_follower_prs(
     meta_cache: dict[tuple[str, int], tuple[set[str] | None, str, bool]] | None = None,
 ) -> dict[str, list[int]]:
     """বাংলা মন্তব্য: অতিরিক্ত পাইপলাইন ছাড়াই চলমান PR পাইপলাইন ও main সিঙ্কের সময় Rank 1 বাদে
-    বাকি সুস্থ ও ভেরিফায়েড PR-গুলোকে (Rank 2+) স্বয়ংক্রিয়ভাবে মার্জ/আপডেট করার চেষ্টা করে।
+    বাকি সুস্থ ও ভেরিফায়েড PR-গুলোকে (Rank 2+) স্বয়ংক্রিয়ভাবে মার্জ করার চেষ্টা করে — branch update নয়।
     ফলে মার্জযোগ্য PR সাথে সাথে কমে যায় এবং কনফ্লিক্টেড PR হোল্ডেই থাকে।
     """
     merged: list[int] = []
@@ -659,19 +667,8 @@ def drain_follower_prs(
             if rc == 0:
                 merged.append(pr_num)
                 print(f"::notice::Follower auto-drain: PR {repo}#{pr_num} স্বয়ংক্রিয়ভাবে squash-merge সম্পন্ন।")
-        elif merge_state == "BEHIND" and not has_in_progress and not updated:
-            if dry:
-                updated.append(pr_num)
-                continue
-            rc = subprocess.call(
-                ["gh", "pr", "update-branch", str(pr_num), "--repo", f"Supremeai-bd/{repo}"],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                timeout=20,
-            )
-            if rc == 0:
-                updated.append(pr_num)
-                print(f"::notice::Follower auto-drain: PR {repo}#{pr_num} base ব্রাঞ্চের সাথে আপডেট করা হয়েছে।")
+        # বাংলা (মালিকের নিয়ম, ২০২৬-১২-০৩): BEHIND follower-এর branch update এখানে নয় — শুধু Rank-1
+        # update হয় (main-push auto-update / queue-advance); বাকিরা নিজের পালায়। `updated` সামঞ্জস্যের জন্য খালি।
     return {"merged": merged, "updated": updated}
 
 
