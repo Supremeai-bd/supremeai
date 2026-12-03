@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 load_dotenv()
-key = os.getenv("RENDER_API_KEY_1") or os.getenv("RENDER_API_KEY") or os.getenv("RENDER_API_KEY_4")
+key = os.getenv("RENDER_API_KEY_1") or os.getenv("RENDER_API_KEY")  # #1506 A3: retired KEY_4 removed
 if not key:
     print("❌ No Render API key found.")
     sys.exit(1)

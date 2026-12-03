@@ -62,6 +62,10 @@ else
 fi
 cd "$REPO_ROOT"
 
+# বাংলা মন্তব্য (#1498): একই read-only advisory; ব্যর্থ হলেও আসল guards চলবে।
+"$PY" scripts/ci/check_ci_failures.py --warn-only || \
+    echo 'PIPELINE_WARNING {"status":"unknown","reason":"warning_process_failed"}'
+
 # --- changed files for this push -------------------------------------------
 # Prefer the upstream of the current branch; fall back to the last commit so a
 # first push on a fresh branch still gets a sane surface.

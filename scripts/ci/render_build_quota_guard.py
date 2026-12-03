@@ -36,13 +36,31 @@ RENDER_MONTHLY_LIMIT_MINUTES = 500.0
 DEPLOY_WINDOW_PAGE_SIZE = 100
 DEPLOY_WINDOW_MAX_PAGES = 12
 
+# বাংলা মন্তব্য (#1506 A3): mcp এখন Paykari অ্যাকাউন্টে (`supremeai-mcp-tower-live`, config/service_registry.yaml)।
+# পুরনো `supremeai-mcp-tower` + RENDER_API_KEY_4 + RENDER_MCP_SVC_ID retired — ওগুলো পড়লে quota/deploy চেক ভুল অ্যাকাউন্ট দেখত।
 SERVICE_ACCOUNT_MAP: dict[str, str] = {
     "supremeai-primary-node": "RENDER_API_KEY_1",
     "supremeai-worker-node": "RENDER_API_KEY_2",
     "supremeai-scraper-node": "RENDER_API_KEY_3",
-    "supremeai-mcp-tower": "RENDER_API_KEY_4",
+    "supremeai-mcp-tower-live": "RENDER_API_PAYKARI",
     "supremeai-api": "RENDER_API_KEY_5",
 }
+
+# Registry aliases (config/service_registry.yaml `api_key_aliases`): tried only
+# when the canonical account key is absent. Never another account's key.
+ACCOUNT_KEY_ALIASES: dict[str, tuple[str, ...]] = {
+    "RENDER_API_KEY_5": ("RENDER_API_KEY_API",),
+    "RENDER_API_PAYKARI": ("RENDER_API_KEY_PAYKARI",),
+}
+
+
+def resolve_account_key(env: dict[str, str], key_var: str) -> str | None:
+    """Return the canonical account key, else its registry alias, else None."""
+    for name in (key_var, *ACCOUNT_KEY_ALIASES.get(key_var, ())):
+        value = (env.get(name) or "").strip()
+        if value:
+            return value
+    return None
 
 
 def load_env(env_path: Path | None = None) -> dict[str, str]:
@@ -371,9 +389,7 @@ def main() -> int:
     has_warning = False
 
     for svc_name, key_var in services_to_check:
-        api_key = env.get(key_var) or (
-            env.get("RENDER_API_KEY_API") if key_var == "RENDER_API_KEY_5" else None
-        )
+        api_key = resolve_account_key(env, key_var)
         if not api_key:
             results.append(
                 {

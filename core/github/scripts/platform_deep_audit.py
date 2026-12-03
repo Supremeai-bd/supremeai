@@ -292,7 +292,7 @@ def probe_upstash(kv: dict) -> list[dict]:
 
 def probe_render(kv: dict) -> list[dict]:
     out = []
-    services = [("tower", "RENDER_MCP_SVC_ID", "RENDER_API_KEY_4"),
+    services = [("tower", "RENDER_MCP_SERVICE_ID", "RENDER_API_PAYKARI"),  # #1506 A3
                 ("primary", "RENDER_PRIMARY_SVC_ID", "RENDER_API_KEY_1"),
                 ("worker", "RENDER_WORKER_SVC_ID", "RENDER_API_KEY_2"),
                 ("scraper", "RENDER_SCRAPER_SVC_ID", "RENDER_API_KEY_3")]

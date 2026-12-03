@@ -14,3 +14,12 @@ repos:
         language: system
         types: [python]
         pass_filenames: true
+      # বাংলা মন্তব্য (#1498): advisory JSON; offline-এ unknown, commit আটকাবে না।
+      - id: pipeline-failure-warning
+        name: pipeline failure warning (non-blocking JSON)
+        entry: python3 scripts/ci/check_ci_failures.py --warn-only
+        language: system
+        pass_filenames: false
+        always_run: true
+        verbose: true
+        stages: [pre-commit]
