@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { recordLearning, recallLearnings, learningStats, evaluateLearning } from "./src/learning/learning_gate.js";
 import { savePlan, getPlan, listPlans, updatePlanStatus } from "./src/planning/plan_store.js";
+import type { ExecutionPlan } from "./src/planning/planner.js";
 import { createCustomPlan } from "./src/planning/planner.js";
 
 // বাংলা মন্তব্য (#1182): এই স্ট্যাটিক গার্ড নিজেই রিগ্রেশন পিন করে — ফাইলটি আর
@@ -33,6 +34,7 @@ interface Row {
 }
 
 const table: Row[] = [];
+const plans = new Map<string, ExecutionPlan>();
 let nextId = 1;
 
 process.env.SUPABASE_URL = "https://supabase.example.invalid";
@@ -41,6 +43,23 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-role-key";
 const originalFetch = globalThis.fetch;
 (globalThis as unknown as { fetch: typeof fetch }).fetch = (async (input: unknown, init?: RequestInit) => {
   const url = new URL(String(input));
+  // বাংলা মন্তব্য: async plan store-এর পৃথক table-ও আসল HTTP boundary দিয়ে পরীক্ষা করি।
+  if (url.pathname === "/rest/v1/tower_execution_plans") {
+    const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    if (init?.method === "POST") {
+      const rows = JSON.parse(String(init.body)) as { plan_id: string; plan: ExecutionPlan }[];
+      for (const row of rows) plans.set(row.plan_id, structuredClone(row.plan));
+      return reply(rows, 201);
+    }
+    const id = url.searchParams.get("plan_id")?.replace(/^eq\./, "");
+    if (init?.method === "PATCH") {
+      assert.ok(id && plans.has(id), "update must target an already persisted plan");
+      const row = JSON.parse(String(init.body)) as { plan: ExecutionPlan };
+      plans.set(id, structuredClone(row.plan));
+    }
+    const rows = [...plans].filter(([key]) => !id || key === id).map(([plan_id, plan]) => ({ plan_id, plan }));
+    return reply(rows.slice(0, Number(url.searchParams.get("limit") || 100)));
+  }
   assert.equal(url.pathname, "/rest/v1/tower_agent_learnings", "learning_gate must only touch its own table");
 
   if (init?.method === "POST") {
@@ -132,18 +151,19 @@ async function runTests() {
   const plan = createCustomPlan("Test plan store persistence", "api", [
     { id: "s1", title: "Step 1", tool: "system.diagnose" },
   ]);
-  savePlan(plan);
+  await savePlan(plan);
 
-  const fetched = getPlan(plan.planId);
+  const fetched = await getPlan(plan.planId);
   assert.ok(fetched);
   assert.equal(fetched?.planId, plan.planId);
   assert.equal(fetched?.status, "draft");
 
-  updatePlanStatus(plan.planId, "completed");
-  const updated = getPlan(plan.planId);
+  await updatePlanStatus(plan.planId, "completed");
+  const updated = await getPlan(plan.planId);
   assert.equal(updated?.status, "completed");
+  assert.equal(plans.get(plan.planId)?.status, "completed", "completed state must be written to the backing table");
 
-  const recentPlans = listPlans(5);
+  const recentPlans = await listPlans(5);
   assert.ok(recentPlans.length > 0);
   assert.ok(recentPlans.some((p) => p.planId === plan.planId));
 
