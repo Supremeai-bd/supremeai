@@ -16,7 +16,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 PIPELINE = ROOT / ".github" / "workflows" / "unified-pipeline.yml"
-ROLLBACK = ROOT / ".github" / "workflows" / "deploy-rollback.yml"
+# বাংলা: rollback lane এখন unified-pipeline-এর `rollback-resolve-targets` + `rollback` job।
+ROLLBACK = PIPELINE
 HEALTH = ROOT / "core" / "health_routes.py"
 
 
@@ -47,11 +48,11 @@ def test_rollback_lane_knows_every_runtime_service() -> None:
     অনুপস্থিত থাকলে পাইপলাইনের অটো-রোলব্যাক dispatch invalid-choice-এ নীরব-ফেইল করে."""
     wf = _load(ROLLBACK)
     dispatch = wf[True]["workflow_dispatch"]  # YAML: `on:` → key True
-    options = dispatch["inputs"]["service"]["options"]
+    options = dispatch["inputs"]["rollback_service"]["options"]
     for service in ("core", "brain"):
         assert service in options, f"rollback choice missing runtime service '{service}'"
     # resolve-targets জবের case-mapping-ও একই সার্ভিস চিনতে হবে
-    resolve_job = wf["jobs"]["resolve-targets"]["steps"]
+    resolve_job = wf["jobs"]["rollback-resolve-targets"]["steps"]
     scripts = [
         (step or {}).get("run", "")
         for step in resolve_job
@@ -101,9 +102,9 @@ def test_no_workflow_reads_another_jobs_steps() -> None:
 def test_rollback_job_receives_resolved_sha_via_job_output() -> None:
     """বাংলা (#1468): resolved SHA job output হয়ে rollback leg-এ পৌঁছায়; ফাঁকা হলে স্পষ্ট ত্রুটি।"""
     wf = _load(ROLLBACK)
-    resolve, rollback = wf["jobs"]["resolve-targets"], wf["jobs"]["rollback"]
+    resolve, rollback = wf["jobs"]["rollback-resolve-targets"], wf["jobs"]["rollback"]
     assert resolve["outputs"]["target_sha"] == "${{ steps.resolve-sha.outputs.resolved }}"
-    wanted = "${{ needs.resolve-targets.outputs.target_sha }}"
+    wanted = "${{ needs.rollback-resolve-targets.outputs.target_sha }}"
     by_name = {step.get("name", ""): step for step in rollback["steps"]}
     ancestor = by_name["Validate that the target SHA is an ancestor of dispatch main"]
     assert ancestor["env"]["TARGET_SHA"] == wanted
@@ -128,6 +129,27 @@ def test_auto_rollback_is_opt_in_pinned_and_uses_rollback_choices() -> None:
     assert "mcp) rollback_service=mcp-tower" in run
     rollback_wf = _load(ROLLBACK)
     triggers = rollback_wf.get("on", rollback_wf.get(True))  # YAML 1.1: `on` → True
-    options = set(triggers["workflow_dispatch"]["inputs"]["service"]["options"])
+    options = set(triggers["workflow_dispatch"]["inputs"]["rollback_service"]["options"])
     assert {"api", "core", "brain", "browser", "mcp-tower"} <= options
-    assert '-f service="$rollback_service"' in run
+    assert '-f rollback_service="$rollback_service"' in run
+    assert "gh workflow run unified-pipeline.yml --ref main" in run
+
+
+def test_rollback_dispatch_is_exclusive_lane() -> None:
+    """বাংলা (deploy-rollback একীভূতকরণ): rollback dispatch-এ শুধু rollback job চলে —
+    preflight/deploy/cleanup/mirror ইত্যাদি skip; rollback নিজস্ব concurrency group-এ (main push-এর
+    পেছনে আটকে না, pending push-কেও cancel না করে); default `none` মানে সাধারণ রান।"""
+    wf = _load(PIPELINE)
+    jobs = wf["jobs"]
+    inputs = wf[True]["workflow_dispatch"]["inputs"]
+    assert inputs["rollback_service"]["default"] == "none"
+    assert "'rollback'" in wf["concurrency"]["group"]
+    lane = "github.event_name == 'workflow_dispatch' && inputs.rollback_service != 'none'"
+    assert jobs["rollback-resolve-targets"]["if"] == lane
+    assert jobs["rollback"]["if"] == lane + " && github.ref == 'refs/heads/main'"
+    assert jobs["rollback"]["needs"] == "rollback-resolve-targets"
+    # needs-chain ছাড়াই (বা always()/!cancelled() দিয়ে) dispatch-এ চলতে পারে এমন job — সবকটিতে guard।
+    for name in ("resolve-execution-tier", "service-health", "warning-summary", "render-mesh-parity",
+                 "deploy-cloudflare", "deploy-vercel", "sync-deployment-config-check",
+                 "cleanup-pipeline-logs", "public-mirror-sync"):
+        assert "inputs.rollback_service == 'none'" in str(jobs[name].get("if", "")), name

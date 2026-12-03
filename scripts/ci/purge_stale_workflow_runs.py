@@ -13,11 +13,14 @@ Pipeline log retention (`cleanup-pipeline-logs` job in unified-pipeline.yml) wit
 #    লগ আগেই মেয়াদোত্তীর্ণ (HTTP 404/410) হলে আর্কাইভের কিছু নেই — মোছা নিরাপদ।
 # ৬. push (immediate) মোডেও প্রতি রানে সর্বোচ্চ --aged-batch (ডিফল্ট ২৫) টি ২ দিনের পুরোনো failure রান
 #    মোছা হয় — অনিয়মিত nightly cron-এর ওপর নির্ভর না করে ৫৪৮-রানের backlog ধীরে ধীরে খালি করতে (#1372)।
-# ৭. Protected workflows (db-backup — এর artifact-ই ব্যাকআপ) কখনো মোছা হয় না; deploy-rollback-এর
-#    কোনো artifact নেই — তার success এমনিতেই থাকে, failure অন্যদের মতো ২ দিন পর (#1472)।
+# ৭. Protected workflows (db-backup — এর artifact-ই ব্যাকআপ) কখনো মোছা হয় না; rollback lane
+#    (এখন unified-pipeline-এ; আগে deploy-rollback.yml)-এর কোনো artifact নেই — success থাকে,
+#    failure অন্যদের মতো ২ দিন পর (#1472)।
 # ৮. Noise workflow (cross-repo issue relay — প্রতি issue/label/comment-এ একটি run, লগ মূল্যহীন):
 #    success রান ১ ঘণ্টা পর archive ছাড়াই মোছা হয়, নিজস্ব budget-এ (মালিকের সিদ্ধান্ত #1472)।
 #    শুধু completed রান বিবেচিত হয়; প্রতি রানে সর্বোচ্চ --max-deletions।
+# ৯. --noise-only (PR ইভেন্টের হালকা lane): শুধু ৮ নম্বর — অন্য কোনো রান fetch/archive/মোছা হয় না।
+#    আলাদা hourly cron নয়; প্রতিটি PR রানেই relay noise পরিষ্কার হয় (মালিকের সিদ্ধান্ত)।
 """
 
 from __future__ import annotations
@@ -349,6 +352,7 @@ def purge_workflow_runs(
     noise_hours: int = NOISE_HOURS_DEFAULT,
     noise_max: int = NOISE_MAX_DEFAULT,
     noise_override: list[dict[str, Any]] | None = None,
+    noise_only: bool = False,
 ) -> dict[str, Any]:
     now = datetime.now(UTC)
     if noise_override is not None:
@@ -357,7 +361,9 @@ def purge_workflow_runs(
         noise = []  # বাংলা: offline/fixture রানে নেটওয়ার্ক নয়
     else:
         noise = fetch_noise_runs(repo, token, now, noise_hours, noise_max)
-    if runs_override is not None:
+    if noise_only:
+        runs = []  # বাংলা: PR lane — বাকি retention main push/nightly-র কাজ
+    elif runs_override is not None:
         runs = runs_override
     else:
         runs = []
@@ -375,6 +381,7 @@ def purge_workflow_runs(
         "noise_eligible": len(noise),
         "noise_deleted": 0,
         "dry_run": dry_run,
+        "noise_only": noise_only,
     }
     if dry_run:
         for run in noise:
@@ -390,6 +397,8 @@ def purge_workflow_runs(
             summary["errors"] += 1
     if summary["noise_deleted"]:
         print(f"🗑️ Deleted {summary['noise_deleted']} noise relay run(s) older than {noise_hours}h (no archive)")
+    if noise_only:
+        return summary
     if archive == "teldrive":
         if doomed and not teldrive_upload.is_configured():
             print("::error::TelDrive not configured — refusing to delete logs without a backup (fail-closed).")
@@ -439,6 +448,8 @@ def main() -> int:
                         help="noise workflow (cross-repo relay)-এর success রান কত ঘণ্টা পর মোছা হবে")
     parser.add_argument("--noise-max", type=int, default=NOISE_MAX_DEFAULT,
                         help="প্রতি রানে সর্বোচ্চ কতটি noise রান মোছা হবে (0 = বন্ধ)")
+    parser.add_argument("--noise-only", action="store_true",
+                        help="শুধু noise lane (relay success > --noise-hours) — PR ইভেন্টের হালকা cleanup")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--summary-file", default=None)
     args = parser.parse_args()
@@ -459,6 +470,7 @@ def main() -> int:
         dry_run=args.dry_run,
         noise_hours=args.noise_hours,
         noise_max=args.noise_max,
+        noise_only=args.noise_only,
     )
     write_step_summary(summary, args.summary_file)
     print(json.dumps(summary, ensure_ascii=False))

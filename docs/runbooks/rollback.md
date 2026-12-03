@@ -54,26 +54,33 @@ Complete all five before dispatching the workflow:
 
 ## 3. How to trigger
 
-GitHub → **Actions** → **Deploy Rollback** → *Run workflow* (branch `main`):
+> বাংলা: আলাদা `deploy-rollback.yml` আর নেই — rollback এখন **SupremeAI Unified CI/CD Pipeline**-এর
+> rollback lane (`rollback-resolve-targets` + `rollback` job)। `rollback_service` ≠ `none` দিলে শুধু
+> rollback job চলে; gate/deploy/cleanup/mirror সব skip, আর রানটা নিজস্ব concurrency group-এ চলে
+> (চলমান main push-এর পেছনে অপেক্ষা করে না)।
+
+GitHub → **Actions** → **SupremeAI Unified CI/CD Pipeline** → *Run workflow* (branch `main`):
 
 | Input | Value |
 | --- | --- |
-| `service` | `api`, `browser`, `mcp-tower`, or `all` |
-| `target_sha` | full 40-char SHA of the known-good commit |
-| `reason` | one line: symptom + why this SHA (audit trail) |
+| `rollback_service` | `api`, `browser`, `mcp-tower`, `core`, `brain`, or `all` (`none` = normal run) |
+| `rollback_target_sha` | full 40-char SHA of the known-good commit |
+| `rollback_reason` | one line: symptom + why this SHA (audit trail, required) |
+
+Leave `force_deploy` unchecked — a rollback dispatch never runs the forward deploy.
 
 CLI equivalent:
 
 ```bash
-gh workflow run deploy-rollback.yml --ref main \
-  -f service=api \
-  -f target_sha=<40-char-sha> \
-  -f reason="5xx spike after <bad-sha>; last known good"
+gh workflow run unified-pipeline.yml --ref main \
+  -f rollback_service=api \
+  -f rollback_target_sha=<40-char-sha> \
+  -f rollback_reason="5xx spike after <bad-sha>; last known good"
 ```
 
 What the run does, per service:
 
-1. Requires the **`production`** environment approval (required reviewers).
+1. Uses the **`production`** environment (approval only if required reviewers are configured there).
 2. Rejects non-`main` dispatches and checks out the exact dispatch revision
    of `main` for all release scripts. The target revision is not executed by CI.
 3. Validates that `target_sha` is an ancestor of that dispatch revision.

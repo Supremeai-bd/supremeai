@@ -165,11 +165,22 @@ def test_single_janitor_covers_both_repos_without_duplicate_backup():
     assert job["strategy"]["matrix"]["repo"] == [
         "Supremeai-bd/supremeai", "Supremeai-bd/supremeai-public"]
     assert job["strategy"]["fail-fast"] is False
-    assert job["concurrency"] == {"group": "ci-log-cleanup-${{ matrix.repo }}", "cancel-in-progress": False}
+    # বাংলা: main/nightly lane per-repo writer lock অক্ষত; শুধু PR noise lane প্রতি রানে আলাদা group।
+    assert job["concurrency"] == {
+        "group": "ci-log-cleanup-${{ matrix.repo }}"
+                 "${{ github.event_name == 'pull_request' && format('-pr-{0}', github.run_id) || '' }}",
+        "cancel-in-progress": False}
     assert "github.ref == 'refs/heads/main'" in job["if"]
     assert "github.event_name == 'schedule'" in job["if"]
-    assert "github.event_name == 'pull_request'" not in job["if"]
+    # বাংলা (মালিকের সিদ্ধান্ত — hourly cron নয়, PR-এ হালকা lane): PR-এ পূর্ণ janitor (archive/delete,
+    # bundle) কখনো নয়; শুধু base-এর script দিয়ে non-blocking `--noise-only`।
     step = next(s for s in job["steps"] if "purge_stale_workflow_runs.py" in s.get("run", ""))
+    assert step["if"] == "github.event_name != 'pull_request'"
+    pr_step = next(s for s in job["steps"] if "--noise-only" in s.get("run", ""))
+    assert pr_step["if"] == "github.event_name == 'pull_request'" and pr_step["continue-on-error"] is True
+    assert "--archive none" in pr_step["run"] and "--mode" not in pr_step["run"]
+    assert "pull_request.base.sha" in job["steps"][0]["with"]["ref"]
+    assert "head.repo.full_name == github.repository" in job["if"]
     assert step["env"]["GH_REPO"] == "${{ matrix.repo }}"
     assert step["env"]["GH_TOKEN"] == (
         "${{ matrix.repo == github.repository && github.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}")
@@ -269,3 +280,20 @@ def test_noise_lane_dry_run_deletes_nothing():
         "o/r", "t", runs_override=[], noise_override=[_run(1, "success", age_h=3, path=RELAY)], dry_run=True,
         deleter=lambda *a: (_ for _ in ()).throw(AssertionError("dry run deleted")))
     assert summary["noise_eligible"] == 1 and summary["noise_deleted"] == 0
+
+
+def test_noise_only_lane_never_touches_other_runs(monkeypatch):
+    """বাংলা (PR-ইভেন্ট lane): --noise-only শুধু relay noise মোছে — অন্য রান fetch/archive/delete নয়।"""
+    deleted: list[int] = []
+    monkeypatch.setattr(purge, "fetch_runs", lambda *a, **k: (_ for _ in ()).throw(AssertionError("fetched other runs")))
+    stale_failure = _run(9, "failure", age_h=24 * 9, path="unified-pipeline.yml")
+
+    def no_archive(*_a):
+        raise AssertionError("noise-only lane must never archive")
+
+    summary = purge.purge_workflow_runs(
+        "o/r", "t", noise_only=True, runs_override=[stale_failure],
+        noise_override=[_run(1, "success", age_h=2, path=RELAY)],
+        archiver=no_archive, deleter=lambda repo, rid, tok: deleted.append(rid) or True)
+    assert deleted == [1]
+    assert summary["noise_only"] is True and summary["eligible"] == 0 and summary["errors"] == 0

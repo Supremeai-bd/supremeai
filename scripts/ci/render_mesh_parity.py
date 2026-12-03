@@ -250,7 +250,7 @@ def main() -> int:
     if blocking:
         summary_lines.append(
             "- **BLOCKED**: redeploy the drifted services to the path-expected commit "
-            "(`gh workflow run deploy-rollback.yml -f service=all -f target_sha=<sha>`) "
+            "(`gh workflow run unified-pipeline.yml --ref main -f rollback_service=all -f rollback_target_sha=<sha> -f rollback_reason=...`) "
             "or re-run this workflow after they land."
         )
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "")
