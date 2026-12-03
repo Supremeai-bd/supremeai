@@ -1,3 +1,4 @@
+import { createI18nRoutes } from './routes/i18n';
 /**
  * বাংলা মন্তব্য: SupremeAI প্রাইভেট এজ গেটওয়ে অ্যাপ (`infrastructure/edge-gateway/src/app.ts`)।
  * Batch 1–5 (Complete Private Edge Gateway): Health, Passkey, TOTP 2FA, Remote MCP Memory, Model Registry,
@@ -73,6 +74,7 @@ export function createEdgeGatewayApp(deps: ApiDeps = {}): Hono<ApiEnv> {
     });
   });
 
+  app.route('/', createI18nRoutes(deps));
   app.route('/', createHealthRoutes());
   app.route('/', createCaptchaConfigRoutes());
   app.route('/', createPasskeyRoutes(deps));

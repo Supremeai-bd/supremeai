@@ -1281,6 +1281,17 @@ def compute_reachability(report: Report) -> Report:
     for edge in report.edges:
         outgoing[edge.src].add(edge.dst)
         incoming[edge.dst].add(edge.src)
+    # বাংলা মন্তব্য: Python dotted import-এ parent __init__.py-ও চলে; শুধু বাস্তব
+    # package initializer যুক্ত করি, sibling বা unrelated subtree নয়। Parent-এর
+    # নিজের import-ও একই BFS-এ চলবে; প্রতিবার graph local হওয়ায় rerun idempotent।
+    for module in report.modules:
+        parent = module.rpartition(".")[0]
+        while parent:
+            path = report.modules.get(parent)
+            if path is not None and path.name == "__init__.py":
+                outgoing[module].add(parent)
+                incoming[parent].add(module)
+            parent = parent.rpartition(".")[0]
     report.incoming = dict(incoming)
 
     # Opaque importers reach their own subtree.
