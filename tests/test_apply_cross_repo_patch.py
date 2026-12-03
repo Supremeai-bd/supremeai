@@ -179,4 +179,4 @@ def test_one_conflicting_patch_does_not_block_the_rest(tmp_path: Path, monkeypat
     assert mod.main() == 1
     assert (target / "b.txt").read_text(encoding="utf-8") == "TWO\n"
     out = capsys.readouterr().out
-    assert "Conflict for a-conflict.patch" in out and "1 conflicting patch(es): a-conflict.patch" in out
+    assert "Conflict for a-conflict.patch" in out and "1 blocked patch(es): a-conflict.patch" in out

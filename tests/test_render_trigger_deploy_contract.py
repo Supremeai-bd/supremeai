@@ -228,3 +228,43 @@ def test_wait_polls_a_recovered_id_instead_of_failing_strict_mode():
     assert any(p.endswith("/deploys/dep-rec1") for p in client.paths), (
         f"the recovered id was never polled: {client.paths}"
     )
+
+
+@pytest.mark.parametrize("case", ["verified", "no-live", "ambiguous", "runtime-drift", "redirect", "unhealthy", "provider-changed", "network"])
+def test_rollback_snapshot_requires_current_service_runtime_and_health(monkeypatch, tmp_path, case):
+    # বাংলা মন্তব্য: no parent/HEAD fallback; সব evidence মিললেই rollback output দেওয়া যায়।
+    import importlib.util
+    import io
+    import json
+    from unittest.mock import Mock
+    spec = importlib.util.spec_from_file_location("rollback_snapshot_contract", CALLER)
+    deploy = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(deploy)
+    sha = "b" * 40
+    record = {"id": "dep-previous", "status": "live", "commit": {"id": sha}}
+    client = Mock()
+    client.list_deploys.return_value = [{"deploy": record}]
+    client.get_deploy.return_value = record
+    if case == "no-live": client.list_deploys.return_value = []
+    if case == "ambiguous": client.list_deploys.return_value *= 2
+    if case == "provider-changed": client.get_deploy.return_value = {**record, "status": "deactivated"}
+    count = 0
+    def probe(request, timeout):
+        nonlocal count
+        count += 1
+        if case == "network": raise OSError("offline")
+        response = io.BytesIO(json.dumps({"commit": "c" * 40 if case == "runtime-drift" else sha}).encode())
+        response.status = 503 if case == "unhealthy" and count == 2 else 200
+        response.geturl = lambda: "https://other.invalid" if case == "redirect" else request.full_url
+        return response
+    monkeypatch.setattr(deploy.urllib.request, "build_opener", lambda *args: Mock(open=probe))
+    output = tmp_path / "outputs"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    deploy.capture_verified_rollback_target(client, "srv-fixture", "https://fixture.onrender.com", "/health")
+    result = output.read_text() if output.exists() else ""
+    if case == "verified":
+        assert f"rollback_target_sha={sha}" in result
+        assert "rollback_deploy_id=dep-previous" in result
+        client.get_deploy.assert_called_once_with("dep-previous", "srv-fixture")
+    else:
+        assert "rollback_target_sha" not in result

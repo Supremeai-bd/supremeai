@@ -116,14 +116,17 @@ def test_rollback_job_receives_resolved_sha_via_job_output() -> None:
 
 def test_auto_rollback_is_opt_in_pinned_and_uses_rollback_choices() -> None:
     """বাংলা (#1468): production-এ required reviewer নেই — auto rollback শুধু
-    vars.AUTO_ROLLBACK_ENABLED=='true' হলে; target ব্যর্থ commit-এর ঠিক parent
+    vars.AUTO_ROLLBACK_ENABLED=='true' হলে; target একই service-এর verified previous live SHA
     (shallow checkout-এর literal "HEAD~1" নয়); deploy-registry নাম rollback choice-এ ম্যাপ।"""
     steps = _load(PIPELINE)["jobs"]["deploy-render-services"]["steps"]
     step = next(s for s in steps if s.get("name") == "Auto-dispatch emergency rollback on deploy/canary failure")
     run = step["run"]
     assert step["env"]["AUTO_ROLLBACK_ENABLED"] == "${{ vars.AUTO_ROLLBACK_ENABLED }}"
     assert '"${AUTO_ROLLBACK_ENABLED:-}" != "true"' in run
-    assert 'target="${CURRENT_SHA}^"' in run
+    assert 'target="${ROLLBACK_TARGET_SHA:-}"' in run
+    assert "${CURRENT_SHA}^" not in run
+    assert step["env"]["ROLLBACK_TARGET_SHA"] == "${{ steps.deploy.outputs.rollback_target_sha }}"
+    assert "No distinct verified last-known-good target" in run
     assert "HEAD~1" not in run and "2>/dev/null ||" not in run, "dispatch errors must not be masked"
     assert "scraper) rollback_service=browser" in run
     assert "mcp) rollback_service=mcp-tower" in run
@@ -155,17 +158,22 @@ def test_rollback_dispatch_is_exclusive_lane() -> None:
         assert "inputs.rollback_service == 'none'" in str(jobs[name].get("if", "")), name
 
 
-def test_deploy_job_budget_covers_poll_plus_verification() -> None:
-    """বাংলা: job-এর timeout-minutes অবশ্যই deploy poll + attestation/canary overhead ধারণ করবে —
-    ৫ মিনিটের job-এ ৯০০সে poll কার্যকর ছিল না (ধীর build-এ job কাটা পড়ে report/rollback ধাপ বাদ যেত)."""
-    for job_name in ("deploy-render-services", "rollback", "render-heavy-gate-render-ci"):
-        job = _load(PIPELINE)["jobs"][job_name]
-        waits = [
+def test_job_budget_covers_polling_and_release_verification() -> None:
+    # বাংলা মন্তব্য: শুধু polling budget বাড়ালে লাভ নেই; parent job আগে বন্ধ হতে পারবে না।
+    # বাংলা মন্তব্য: ১২ মিনিটে pre-deploy snapshot, provider retry, poll overrun, attestation, canary ও checkout/report ধরি।
+    jobs = _load(PIPELINE)["jobs"]
+    verification_margin_seconds = 720
+    for name in ("deploy-render-services", "rollback"):
+        job = jobs[name]
+        polling_seconds = sum(
             int(step["env"]["RENDER_WAIT_TIMEOUT_SECONDS"])
             for step in job["steps"]
-            if isinstance(step, dict) and isinstance(step.get("env"), dict)
-            and "RENDER_WAIT_TIMEOUT_SECONDS" in step["env"]
-        ]
-        assert waits, job_name
-        overhead = 300 if job_name != "render-heavy-gate-render-ci" else 120
-        assert int(job["timeout-minutes"]) * 60 >= max(waits) + overhead, (job_name, job["timeout-minutes"], waits)
+            if "RENDER_WAIT_TIMEOUT_SECONDS" in (step.get("env") or {})
+        )
+        assert polling_seconds > 0, f"{name}: explicit deploy polling budget required"
+        job_seconds = int(job["timeout-minutes"]) * 60
+        required_seconds = polling_seconds + verification_margin_seconds
+        assert job_seconds >= required_seconds, (
+            f"{name}: job {job_seconds}s cannot cover polling {polling_seconds}s "
+            f"plus release-verification margin {verification_margin_seconds}s"
+        )

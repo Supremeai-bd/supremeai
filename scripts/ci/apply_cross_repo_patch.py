@@ -430,18 +430,19 @@ def main() -> int:
 
     pending: list[Path] = []
     already: list[Path] = []
-    # বাংলা (#9 register, ২০২৬-১২-০৩): একটি drifted/conflicting patch আগে `return 1` করে পুরো batch
-    # থামাত — বাকি সুস্থ patch-এর apply ও already-landed cleanup-ও আটকে main টানা লাল থাকত। এখন conflict
-    # জানানো হয়, বাকিগুলো চলে, শেষে exit 1 (conflict কখনো নীরবে green নয়)।
-    conflicts: list[str] = []
+    # বাংলা (#9 register + public atomic-2 মিলিয়ে): একটি invalid/conflicting patch আগে পুরো batch থামাত —
+    # বাকি সুস্থ patch-এর apply ও already-landed cleanup-ও আটকে main টানা লাল থাকত। এখন সমস্যাগ্রস্ত
+    # patch জানানো হয় ও input হিসেবে থেকে যায় (consume নয়), বাকিগুলো চলে, শেষে exit 1 (কখনো নীরবে green নয়)।
+    blocked: list[str] = []
     for p in patches:
         valid, msg = validate_patch(p)
         if valid is None:
             print(f"  [retired] {msg}")
             continue
         if not valid:
-            print(f"Error validating {p.name}: {msg}")
-            return 1
+            print(f"::error::Invalid patch {p.name}: {msg} — skipped; other patches continue.")
+            blocked.append(p.name)
+            continue
         can_apply, check_msg = verify_patch_apply(target_dir, p)
         if can_apply:
             pending.append(p)
@@ -450,11 +451,22 @@ def main() -> int:
             already.append(p)
         else:
             print(f"::error::Conflict for {p.name}: {check_msg} — skipped; other patches continue.")
-            conflicts.append(p.name)
+            blocked.append(p.name)
 
     if args.dry_run or not (args.apply or args.create_pr):
         print("[read-only] Validation completed; no files/PRs changed.")
-        return 1 if conflicts else 0
+        return 1 if blocked else 0
+
+    # বাংলা মন্তব্য: কেবল independently reverse-verified main content cleanup-যোগ্য; conflict input থাকবে।
+    cleanup_failed = False
+    if args.create_pr and already:
+        try:
+            if not create_source_cleanup_pr(args.source_repo, already, source_dir=ROOT):
+                cleanup_failed = True
+                print("[cleanup-error] Source cleanup incomplete; inputs retained for retry.")
+        except Exception as exc:
+            cleanup_failed = True
+            print(f"[cleanup-error] Source cleanup failed; retry required: {exc}")
 
     for p in pending:
         success, msg = apply_patch(target_dir, p)
@@ -469,17 +481,12 @@ def main() -> int:
         ):
             return 1
 
-    # বাংলা মন্তব্য: এই run-এ নতুন apply করা patch এখনো merged নয়; শুধু পূর্বপ্রমাণিত
-    # already তালিকাই consume হবে। --apply/validation কখনো GitHub-এ mutation করবে না।
-    if args.create_pr and already:
-        try:
-            if not create_source_cleanup_pr(args.source_repo, already, source_dir=ROOT):
-                print("[cleanup-warn] Source cleanup incomplete; inputs retained for retry.")
-        except Exception as exc:
-            print(f"[cleanup-warn] Source cleanup failed: {exc}")
-    if conflicts:
-        print(f"[apply_cross_repo_patch] Completed with {len(conflicts)} conflicting patch(es): {', '.join(conflicts)}")
+    if blocked:
+        print(f"[apply_cross_repo_patch] Completed with {len(blocked)} blocked patch(es): {', '.join(blocked)}")
         return 1
+    if cleanup_failed:
+        return 1
+
     print("[apply_cross_repo_patch] Execution completed successfully.")
     return 0
 
