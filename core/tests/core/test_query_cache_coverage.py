@@ -40,9 +40,8 @@ async def test_disabled_cache_short_circuits():
 
 
 async def test_get_redis_connection_failure_disables():
-    # বাংলা (#4169): query_cache now uses redis_manager.get_managed_client_sync()
-    # When it returns None, cache should be disabled.
-    with patch("core.cache.redis_manager.redis_manager.get_managed_client_sync", return_value=None):
+    # বাংলা মন্তব্য (#1089): আসল async factory-র failure-ই exercise করি, অস্তিত্বহীন method নয়।
+    with patch("core.cache.query_cache.aioredis.from_url", side_effect=RedisError("unavailable")):
         cache = QueryCache(redis_url="redis://bad")
         r = await cache._get_redis()
         assert r is None
