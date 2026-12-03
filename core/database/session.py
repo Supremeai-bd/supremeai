@@ -70,8 +70,19 @@ def _build_engine_kwargs(async_url: str) -> dict[str, Any]:
     """বাংলা: async_url-এর ধরণ (sqlite/postgresql) অনুসারে engine kwargs তৈরি করে।"""
     engine_kwargs: dict[str, Any] = {"echo": False}
     if async_url.startswith("sqlite"):
-        engine_kwargs["poolclass"] = StaticPool
         engine_kwargs["connect_args"] = {"check_same_thread": False}
+        if ":memory:" in async_url or async_url.rstrip("/").endswith(":memory:"):
+            # ইন-মেমরি sqlite-এ StaticPool অপরিহার্য — শেয়ার্ড একক কানেকশন
+            # ছাড়া টেবিল/ডেটা কানেকশন-সমাপ্তিতেই মুছে যায়।
+            engine_kwargs["poolclass"] = StaticPool
+        else:
+            # বাংলা (#1342 follow-up): ফাইল-স্থাপিত sqlite (test.db) ক্ষেত্রে
+            # NullPool — StaticPool-এর একক শেয়ার্ড কানেকশনের asyncio লক প্রথম
+            # ব্যবহারকারী ইভেন্ট-লুপে বাঁধে; pytest-asyncio প্রতি-টেস্ট নতুন লুপে
+            # চালায়, তাই পরবর্তী টেস্টের লুপে লক-কনটেনশনে "bound to a different
+            # event loop" RuntimeError (ConcurrentSeal gather) বা idle-hang হয়।
+            # NullPool = প্রতি সেশনে টানা কানেকশন, ক্রস-লুপ নিরাপদ।
+            engine_kwargs["poolclass"] = NullPool
     elif async_url.startswith("postgresql"):
         _role = settings.service_role.lower()
 
