@@ -63,7 +63,7 @@ jobs:
 
       - name: Sweep held pull requests
         env:
-          GH_TOKEN: ${{ secrets.ORG_SYNC_TOKEN || secrets.SELF_HEAL_PAT || github.token }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
         run: |
           set -o pipefail
           python scripts/ci/release_stale_holds.py --repo "$GITHUB_REPOSITORY" \
