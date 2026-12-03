@@ -5,7 +5,9 @@ import {
   assertSafeFilePath,
   assertApproved,
   requestWriteApproval,
+  registerIntegrationTools,
 } from "./src/tools/integrations.tools.js";
+import { captureTools, withMockFetch, jsonResponse } from "./test_integration_harness.js";
 import { globalApprovalManager } from "./src/policy/approvals/lifecycle.js";
 import {
   RequestContextStore,
@@ -120,7 +122,7 @@ assert.equal(adminDecision, null, "admin must not be blocked by HITL");
 
 // requestId ছাড়া → fail-closed
 assert.throws(
-  () => assertApproved(undefined, "github.push_file"),
+  () => assertApproved(undefined, "github", "push_file"),
   /requires human approval \(HITL\)/,
   "must reject a write with no approval request ID",
 );
@@ -128,14 +130,14 @@ assert.throws(
 // PENDING request দিয়ে → fail-closed
 const pendingId = (agentDecision as any).request.id;
 assert.throws(
-  () => assertApproved(pendingId, "github.push_file"),
+  () => assertApproved(pendingId, "github", "push_file"),
   /is PENDING, not APPROVED/,
   "must reject a write whose request is still pending",
 );
 
 // অজানা/মিথ্যা requestId → fail-closed
 assert.throws(
-  () => assertApproved("REQ-forged-id", "github.push_file"),
+  () => assertApproved("REQ-forged-id", "github", "push_file"),
   /not found or expired/,
   "must reject a forged approval request ID",
 );
@@ -143,7 +145,7 @@ assert.throws(
 // admin অনুমোদনের পরেই কেবল অনুমতি
 globalApprovalManager.resolveRequest(pendingId, "APPROVED");
 assert.doesNotThrow(
-  () => assertApproved(pendingId, "github.push_file"),
+  () => assertApproved(pendingId, "github", "push_file"),
   "must allow a write whose request was genuinely approved",
 );
 
@@ -153,7 +155,7 @@ const rejected = await runAs("agent", () =>
 );
 globalApprovalManager.resolveRequest((rejected as any).request.id, "REJECTED");
 assert.throws(
-  () => assertApproved((rejected as any).request.id, "github.merge_pr"),
+  () => assertApproved((rejected as any).request.id, "github", "merge_pr"),
   /is REJECTED, not APPROVED/,
   "must reject a write whose approval was denied",
 );
@@ -172,7 +174,7 @@ assert.notEqual(firstCall, null, "first call must create a pending request");
 
 // (২) এখনো PENDING id জমা দিলে → proceed নয়, fail-closed নতুন request তৈরি হয়
 const retryPending = await runAs("agent", () =>
-  requestWriteApproval("merge_pr", { pullNumber: 1296 }, (firstCall as any).request.id),
+  requestWriteApproval("merge_pr", { pullNumber: 1296 }, "github", (firstCall as any).request.id),
 );
 assert.notEqual(retryPending, null, "a PENDING id must not grant the proceed signal");
 assert.notEqual(
@@ -184,7 +186,7 @@ assert.notEqual(
 // (৩) admin অনুমোদনের পরে সেই id দিয়ে রিট্রাই → null (proceed সিগন্যাল) — মূল #1296 ফিক্স
 globalApprovalManager.resolveRequest((firstCall as any).request.id, "APPROVED");
 const retryApproved = await runAs("agent", () =>
-  requestWriteApproval("merge_pr", { pullNumber: 1296 }, (firstCall as any).request.id),
+  requestWriteApproval("merge_pr", { pullNumber: 1296 }, "github", (firstCall as any).request.id),
 );
 assert.equal(
   retryApproved,
@@ -198,7 +200,7 @@ const pushCall = await runAs("agent", () =>
 );
 globalApprovalManager.resolveRequest((pushCall as any).request.id, "APPROVED");
 const crossAction = await runAs("agent", () =>
-  requestWriteApproval("merge_pr", { pullNumber: 77 }, (pushCall as any).request.id),
+  requestWriteApproval("merge_pr", { pullNumber: 77 }, "github", (pushCall as any).request.id),
 );
 assert.notEqual(
   crossAction,
@@ -206,14 +208,93 @@ assert.notEqual(
   "an APPROVED id from a different action must not grant the proceed signal",
 );
 assert.throws(
-  () => assertApproved((pushCall as any).request.id, "github.merge_pr"),
+  () => assertApproved((pushCall as any).request.id, "github", "merge_pr"),
   /was issued for github\.push_file, not github\.merge_pr/,
   "must reject reusing a foreign action's approved request",
 );
 assert.doesNotThrow(
-  () => assertApproved((pushCall as any).request.id, "github.push_file"),
+  () => assertApproved((pushCall as any).request.id, "github", "push_file"),
   "the same action's approved request still passes (tool-name form)",
 );
+
+// ── 6. #1296 regression (non-github provider) — assertApproved must not
+//     hardcode "github"; a genuinely approved non-github request (e.g.
+//     uptimerobot.set_monitor_status(delete)) must pass, and the short-circuit
+//     in requestWriteApproval must also work for non-github providers. ───────
+console.log("=== Testing #1296 HITL retry proceeds to action (non-github provider) ===");
+
+const urFirstCall = await runAs("agent", () =>
+  requestWriteApproval("delete_monitor", { monitorId: 804077830 }, "uptimerobot"),
+);
+assert.notEqual(urFirstCall, null, "non-github first call must also create a pending request");
+
+globalApprovalManager.resolveRequest((urFirstCall as any).request.id, "APPROVED");
+const urRetryApproved = await runAs("agent", () =>
+  requestWriteApproval("delete_monitor", { monitorId: 804077830 }, "uptimerobot", (urFirstCall as any).request.id),
+);
+assert.equal(
+  urRetryApproved,
+  null,
+  "#1296 (non-github): an APPROVED uptimerobot request must also short-circuit to proceed",
+);
+assert.doesNotThrow(
+  () => assertApproved((urFirstCall as any).request.id, "uptimerobot", "delete_monitor"),
+  "assertApproved must not hardcode provider=\"github\" -- a genuinely approved non-github request must pass",
+);
+assert.throws(
+  () => assertApproved((urFirstCall as any).request.id, "github", "delete_monitor"),
+  /was issued for uptimerobot\.delete_monitor, not github\.delete_monitor/,
+  "an approved request issued for one provider must not validate against a different provider",
+);
+
+// বাংলা মন্তব্য (#1328): helper নয়, আসল registered handler-এ approval retry যাচাই।
+// সব HTTP stubbed; fixture approval manager-এ resolve হয়, কোনো live merge/delete নয়।
+const handlers = await captureTools(registerIntegrationTools as Parameters<typeof captureTools>[0]);
+const envKeys = ["GITHUB_TOKEN", "GH_TOKEN", "UPTIMEROBOT_API_KEY"] as const;
+const savedEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]));
+process.env.GITHUB_TOKEN = "offline-fixture-token";
+process.env.UPTIMEROBOT_API_KEY = "offline-fixture-key";
+try {
+  for (const fixture of [
+    { name: "github.merge_pr", provider: "github", action: "merge_pr", args: { owner: "Supremeai-bd", repo: "supremeai", pull_number: 999999 }, url: "https://api.github.com/repos/Supremeai-bd/supremeai/pulls/999999/merge", method: "PUT", body: { merge_method: "squash" } },
+    { name: "uptimerobot.set_monitor_status", provider: "uptimerobot", action: "delete_monitor", args: { monitor_id: 999999, action: "delete" }, url: "https://api.uptimerobot.com/v2/deleteMonitor", method: "POST", body: { api_key: "offline-fixture-key", format: "json", id: 999999 } },
+  ]) {
+    let dispatches = 0;
+    await withMockFetch(async (input, init) => {
+      assert.equal(String(input), fixture.url, "no unexpected endpoint may be reached");
+      assert.equal(init?.method, fixture.method);
+      assert.deepEqual(JSON.parse(String(init?.body)), fixture.body);
+      dispatches++;
+      return jsonResponse({ fixture: "dispatched" });
+    }, async () => {
+      const handler = handlers.get(fixture.name)!;
+      assert.ok(handler, "the real integration tool must be registered");
+      const pending = globalApprovalManager.createRequest({ provider: fixture.provider, action: fixture.action }, {});
+      const rejected = globalApprovalManager.createRequest({ provider: fixture.provider, action: fixture.action }, {});
+      globalApprovalManager.resolveRequest(rejected.id, "REJECTED");
+      const foreignProvider = globalApprovalManager.createRequest({ provider: "foreign-fixture", action: fixture.action }, {});
+      const foreignAction = globalApprovalManager.createRequest({ provider: fixture.provider, action: "foreign-action" }, {});
+      for (const request of [foreignProvider, foreignAction]) globalApprovalManager.resolveRequest(request.id, "APPROVED");
+      for (const id of [undefined, "REQ-offline-forged", pending.id, rejected.id, foreignProvider.id, foreignAction.id]) {
+        const result = await runAs("agent", () => handler({ ...fixture.args, approvalRequestId: id }));
+        assert.equal(result.isError, true, `${fixture.name}: invalid approval must fail closed`);
+        assert.match(result.content[0].text, /requires human approval|not found or expired|not APPROVED|was issued for/);
+        assert.equal(dispatches, 0, "no action HTTP before matching approval");
+      }
+      globalApprovalManager.resolveRequest(pending.id, "APPROVED");
+      const result = await runAs("agent", () => handler({ ...fixture.args, approvalRequestId: pending.id }));
+      assert.equal(result.isError, undefined, result.content[0]?.text);
+      assert.deepEqual(JSON.parse(result.content[0].text), { fixture: "dispatched" });
+      assert.equal(dispatches, 1, "matching approved retry must dispatch exactly once");
+    });
+  }
+  console.log("Registered HITL handlers PASS: invalid approvals blocked; approved agent merge/delete retries dispatch once (offline)");
+} finally {
+  for (const key of envKeys) {
+    if (savedEnv[key] === undefined) delete process.env[key];
+    else process.env[key] = savedEnv[key];
+  }
+}
 
 console.log("✅ All HITL Approval Gate tests PASSED!");
 }
