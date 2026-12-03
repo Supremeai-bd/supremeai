@@ -10,6 +10,8 @@ blast radius, so each is pinned by name.
 from __future__ import annotations
 
 import sys
+
+import pytest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -81,3 +83,67 @@ def test_tower_session_auth_is_protected():
         "infrastructure/mcp-control-plane/src/lib/session_principal.ts",
     ):
         assert guard.is_protected_path(path), f"{path} must need review"
+
+
+RULES = ".github/constitution/rules.yml"
+
+
+def reasons(patch, path=RULES, **extra):
+    def no_api(endpoint):
+        raise AssertionError(f"বাংলা: reason classification-এ network নিষিদ্ধ: {endpoint}")
+
+    return guard.admin_reasons(
+        [{"filename": path, "patch": patch, **extra}],
+        repo=guard.REPO, head_sha="a" * 40, api=no_api,
+    )
+
+
+@pytest.mark.parametrize("patch", [
+    '@@ -1 +1 @@\n-  rules_version: "3.4"\n+  rules_version: "3.5"',
+    '@@ -1 +1,2 @@\n-  rules_version: "3.4"\n+  rules_version: "3.5"\n+  found_problem_fix_or_file: true',
+    '@@ -1,2 +1,2 @@\n-  severity: WARN\n-  fixable: false\n+  severity: BLOCK\n+  fixable: true',
+    '@@ -1 +1 @@\n-  enabled: true # পুরনো\n+  enabled: false # নতুন',
+])
+def test_yaml_modification_still_requires_owner_with_honest_reason(patch):
+    assert reasons(patch) == [f"{RULES}: gate_rules_modified"]
+
+
+@pytest.mark.parametrize("patch", [
+    None,
+    '@@ -1 +0,0 @@\n-  rule_001: true',
+    '@@ -1 +1 @@\n-  rule_001: true\n+  rule_002: true',
+    '@@ -1,2 +1 @@\n-  rule_001: true\n-  rule_002: true\n+  rule_001: false',
+    '@@ -1 +1 @@\n-  rule_001: true\n+    rule_001: false',
+    # বাংলা: অন্য parent-এর একই leaf key মুছে যাওয়া key-কে ঢাকবে না।
+    '@@ -1,4 +1,4 @@\n first:\n-  enabled: true\n second:\n+  enabled: false',
+    '@@ -1 +1 @@\n-  enabled: true\n@@ -10 +10 @@\n+  enabled: false',
+    # বাংলা: duplicate key-র multiplicity হারালে conservative removal।
+    '@@ -1,2 +1 @@\n-  enabled: true\n-  enabled: false\n+  enabled: true',
+    '@@ -1 +1 @@\n-  [one, two]\n+  [one, three]',
+])
+def test_deletions_and_unknown_changes_remain_fail_closed(patch):
+    assert reasons(patch) == [f"{RULES}: gate_rules_removed"]
+
+
+@pytest.mark.parametrize("patch", [
+    "@@ -1 +1,2 @@\n existing: true\n+new_rule: true",
+    "@@ -1 +1 @@\n-# পুরনো মন্তব্য\n+# নতুন মন্তব্য",
+    "@@ -1 +1 @@\n-\n+ ",
+    "--- a/.github/constitution/rules.yml\n+++ b/.github/constitution/rules.yml",
+    "",
+])
+def test_pure_additions_and_comments_keep_existing_policy(patch):
+    assert reasons(patch) == []
+
+
+@pytest.mark.parametrize("patch", [None, "@@ -1 +1 @@\n-old_test.py\n+new_test.py"])
+def test_battery_manifest_is_not_reinterpreted_as_yaml(patch):
+    path = "config/ci/pr-battery.args"
+    assert reasons(patch, path) == [f"{path}: gate_rules_removed"]
+
+
+def test_renamed_rules_file_keeps_review():
+    assert reasons(
+        "@@ -1 +1 @@\n-  enabled: true\n+  enabled: false",
+        "config/renamed.yml", previous_filename=RULES, status="renamed",
+    ) == ["config/renamed.yml: gate_rules_modified"]

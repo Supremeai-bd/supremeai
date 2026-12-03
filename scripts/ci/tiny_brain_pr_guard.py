@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import time
+from collections import Counter
 from pathlib import Path
 from typing import Any, Callable
 
@@ -398,6 +399,39 @@ def _removes_rules(patch: str | None) -> bool:
                and not line[1:].strip().startswith("#") for line in patch.splitlines())
 
 
+def _rule_change_reason(patch: str | None, *, yaml_keys: bool) -> str | None:
+    if not _removes_rules(patch):
+        return None
+    if patch is None or not yaml_keys:
+        return "gate_rules_removed"
+    # বাংলা মন্তব্য (#1497): একই contiguous edit-এ একই indent/key বদল হলে
+    # removal নয়; তবু owner review চাই। Context/hunk পেরিয়ে key জোড়া নয় —
+    # অন্য parent-এর enabled/title যেন সত্যিকারের deletion-কে ঢাকতে না পারে।
+    removed: Counter = Counter()
+    added: Counter = Counter()
+    for line in [*patch.splitlines(), ""]:
+        if line.startswith(("---", "+++", "\\")):
+            continue
+        if line[:1] not in {"-", "+"}:
+            if removed - added:
+                return "gate_rules_removed"
+            removed.clear()
+            added.clear()
+            continue
+        body = line[1:]
+        if not body.strip() or body.lstrip().startswith("#"):
+            continue
+        key = re.match(r"^( *)([A-Za-z_][\w.-]*):(?:\s|$)", body)
+        if key is None:
+            # বাংলা: scalar/list/quoted-key ambiguity-তে পুরনো conservative reason।
+            if line.startswith("-"):
+                return "gate_rules_removed"
+            continue
+        bucket = removed if line.startswith("-") else added
+        bucket[key.groups()] += 1
+    return "gate_rules_modified"
+
+
 def _head_text(repo: str, path: str, head_sha: str, api: Api) -> str | None:
     import base64
     from urllib.parse import quote
@@ -418,8 +452,13 @@ def admin_reasons(files: list[dict], *, repo: str, head_sha: str, api: Api) -> l
         name = item["filename"]
         low = name.lower()
         if low in GATE_LIST_PATHS or (item.get("previous_filename") or "").lower() in GATE_LIST_PATHS:
-            if _removes_rules(item.get("patch")):
-                reasons.append(f"{name}: gate_rules_removed")
+            if reason := _rule_change_reason(
+                item.get("patch"),
+                yaml_keys=".github/constitution/rules.yml" in {
+                    low, (item.get("previous_filename") or "").lower(),
+                },
+            ):
+                reasons.append(f"{name}: {reason}")
         elif low.startswith(WORKFLOW_PREFIXES) and not admin_path_reason(name):
             head = None if item.get("status") == "removed" else _head_text(repo, name, head_sha, api)
             reasons += [f"{name}: {signal}" for signal in workflow_signals(item.get("patch"), head)]
