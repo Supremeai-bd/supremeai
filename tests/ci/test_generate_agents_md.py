@@ -46,6 +46,13 @@ def test_render_covers_hard_rules_and_freedoms():
     assert ".github/constitution/rules.yml" in text
 
 
+def test_hard_rules_heading_count_tracks_registry():
+    """# বাংলা মন্তব্য: হেডিং-এর সংখ্যা আগে "৩টা" hardcoded ছিল অথচ নিয়ম ২০+ — এখন registry-র len থেকে, বাংলা অঙ্কে"""
+    text = gen.render(MINIMAL_RULES)
+    assert "## একমাত্র কঠিন নিয়ম (মোট ২টা," in text
+    many = dict(MINIMAL_RULES, hard_rules={f"r{i}": f"rule {i}" for i in range(12)})
+    assert "## একমাত্র কঠিন নিয়ম (মোট ১২টা," in gen.render(many)
+
 def test_committee_rules_render_and_current_ssot_passes_check():
     """# বাংলা মন্তব্য: রুট AGENTS.md ক্যানোনিকাল LF বাইটে অভিন্ন এবং core/vscode পয়েন্টার ১ KB-এর নিচে থাকবে"""
     rules = yaml.safe_load(gen.RULES_PATH.read_text(encoding="utf-8"))

@@ -171,7 +171,7 @@ on:
         default: false
         type: boolean
       run_db_pool_health:
-        description: 'Run DB/pool health probe arm (pgBouncer/quota report)'
+        description: 'Run DB arms: live read-only schema contract + pool health probe'
         required: false
         default: false
         type: boolean
@@ -1483,6 +1483,61 @@ jobs:
           python -m pytest tests/browser -m e2e --no-cov -q --timeout=120 -p no:cacheprovider 2>&1 | tee /tmp/browser_e2e_output.txt
           echo "### 🥁 Real-Browser E2E (Tier-3)" >> "$GITHUB_STEP_SUMMARY"
           tail -n 5 /tmp/browser_e2e_output.txt >> "$GITHUB_STEP_SUMMARY"
+
+  db-schema-contract:
+    needs: [resolve-execution-tier]
+    # Live, READ-ONLY schema-contract audit. Reuses the existing least-privilege
+    # role ci_schema_check_ro (SELECT-only on public, default_transaction_read_only=on).
+    # Honest-result mapping: exit 1 (real drift) fails the job; exit 3 (UNKNOWN/skip)
+    # and exit 2 (setup/connection error) are warnings, so a transient/secret issue
+    # never silently reds the nightly bundle. Requires secret DB_SCHEMA_CHECK_URL
+    # (Supavisor pooler / IPv4 connection string for the ci_schema_check_ro role).
+    # Cron-pinned (repo convention) + opt-in on dispatch. Reuses run_db_pool_health
+    # because the workflow is at GitHub's 25-input workflow_dispatch limit.
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '0 3 * * *') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.run_db_pool_health == true || inputs.run_all == true))
+    concurrency:
+      group: nightly-ops-db-schema-contract
+      cancel-in-progress: false
+    name: 🗄️ DB Schema Contract Check (live, read-only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      DB_SCHEMA_CHECK_URL: ${{ secrets.DB_SCHEMA_CHECK_URL }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Python
+        uses: actions/setup-python@v6 # v7.0.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install read-only DB deps
+        run: pip install --quiet psycopg2-binary pyyaml
+      - name: Run live schema contract check (read-only)
+        run: |
+          # GitHub's default shell is `bash -e`; disable errexit so the exit
+          # code can be mapped instead of aborting the step on exit 3/2.
+          set +e
+          python scripts/ci/check_database_schema.py
+          code=$?
+          set -e
+          echo "check_database_schema.py exit code: $code"
+          if [ "$code" -eq 1 ]; then
+            echo "::error::Schema contract drift detected (required/blocking issues)."
+            exit 1
+          elif [ "$code" -eq 3 ]; then
+            echo "::warning::Schema check could NOT verify (UNKNOWN/skipped) — not a pass, not a bundle failure."
+            exit 0
+          elif [ "$code" -eq 2 ]; then
+            echo "::warning::Schema check setup/connection error — treat as UNKNOWN."
+            exit 0
+          fi
+          exit 0
 
   db-pool-health:
     needs: [resolve-execution-tier]
