@@ -59,6 +59,11 @@ FIXTURE_MARKER = "no-secret-logs: fixture-file"
 
 # Canonical High-Risk Secret Token Signatures
 TOKEN_SIGNATURES: list[tuple[str, re.Pattern]] = [
+    # AWS access keys (secret_scanner_policy.py parity gap, Issue #1092) —
+    # shield's entropy/assignment heuristics do not catch bare AKIA-prefixed
+    # keys appearing outside a key=value assignment (e.g. inside a URL or
+    # a raw env dump), so a dedicated structural signature is still needed.
+    ("AWS_ACCESS_KEY", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
     ("GITHUB_TOKEN", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{36,255}\b")),
     ("OPENAI_KEY", re.compile(r"\bsk-(?:proj-)?[A-Za-z0-9_-]{32,128}\b")),
     ("GOOGLE_API_KEY", re.compile(r"\bAIzaSy[A-Za-z0-9_-]{33}\b")),
@@ -221,9 +226,11 @@ def self_test() -> int:
     # source file never carries a static key-header literal.
     pem_head = "-" * 5 + "BEGIN RSA " + "PRIVATE " + "KEY" + "-" * 5
     pem_body = "MII" + "AbCd" * 12
+    aws_key = "AKIA" + "ABCD1234EFGH5678"
     cases = [
         (f"logger.info(f'Logged in with OTP: {{{otp_var}}}')" , True, "LOG_SECRET_INTERPOLATION"),
         (f"const token = '{pats['ghp']}';", True, "GITHUB_TOKEN"),
+        (f"AWS_ACCESS_KEY_ID={aws_key}", True, "AWS_ACCESS_KEY"),
         (f"apiKey = '{pats['aiza']}';", True, "GOOGLE_API_KEY"),
         (f"groqKey = '{pats['gsk']}';", True, "GROQ_API_KEY"),
         ("const mockKey = 'mock_gsk_1234567890abcdefghijklmnopqrstuvwxyz';", False, None),
