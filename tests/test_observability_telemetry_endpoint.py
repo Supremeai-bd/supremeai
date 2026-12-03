@@ -64,6 +64,7 @@ def test_missing_configuration_resolves_to_none(base: str | None, traces: str | 
 def test_init_telemetry_passes_resolved_endpoint_to_exporter(monkeypatch) -> None:
     """init_telemetry must hand OTLPSpanExporter the FULL /v1/traces URL."""
     pytest.importorskip("opentelemetry.sdk.trace")
+    pytest.importorskip("opentelemetry.exporter.otlp.proto.http.trace_exporter")
     import core.observability.telemetry as telemetry_module
 
     monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "https://otlp.example.com/otlp")
