@@ -30,9 +30,10 @@ SERVICES = [
     },
     {
         "role": "controlTower",
-        "id":   os.environ.get("RENDER_MCP_SERVICE_ID", os.environ.get("RENDER_MCP_SVC_ID", "")),
+        "id":   os.environ.get("RENDER_MCP_SERVICE_ID", ""),  # #1506 A3: legacy SVC_ID = retired service
         "url":  os.environ.get("RENDER_MCP_URL",    ""),
-        "key":  os.environ.get("RENDER_API_KEY_4",  os.environ.get("RENDER_API_KEY", "")),
+        # #1506 A3: Paykari account only (retired RENDER_API_KEY_4 / core key never used for mcp)
+        "key":  os.environ.get("RENDER_API_PAYKARI") or os.environ.get("RENDER_API_KEY_PAYKARI", ""),
     },
 ]
 

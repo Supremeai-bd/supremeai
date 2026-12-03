@@ -14,7 +14,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
-from .adaptive_routing import RouteSnapshot, is_valid_secret, route_score
+from .adaptive_routing import RouteSnapshot, is_shared_pool_key_env, is_valid_secret, route_score
 from .providers.web_engines import WEB_ENGINES
 from .free_route_policy import RouteIdentity
 
@@ -152,7 +152,7 @@ class ProviderKeyPool:
             for env_name, env_val in os.environ.items():
                 val = env_val.strip().strip("'\"")
                 if pattern.match(env_name) and is_valid_secret(val):
-                    if "," not in val and not any(env_name.upper().endswith(s) for s in ("_MODEL", "_BASE_URL", "_URL")):
+                    if "," not in val and is_shared_pool_key_env(env_name):
                         if not any(key == val for _, key in found):
                             found.append((env_name, val))
 

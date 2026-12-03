@@ -21,6 +21,24 @@ def is_valid_secret(value: str) -> bool:
     return set(low) != {"x"} and not low.startswith("x*")
 
 
+# বাংলা মন্তব্য (#1506 A2): provider pool দুই জায়গায় wildcard (`^PREFIX(?:_.*)?$`) দিয়ে key খোঁজে —
+# gateway/provider_chain.py ও gateway/service/pool.py। ফলে নির্দিষ্ট কাজের জন্য আলাদা রাখা key
+# (যেমন GROQ_API_KEY_DEPLOYMENT_MONITOR) সাধারণ chat pool-এ ঢুকে ইউজার ট্রাফিকের সাথে একই
+# RPM/TPD কোটা ভাগ করত। config-এর নাম (_MODEL/_URL) ও dedicated key দুটোই pool থেকে বাদ।
+NON_KEY_ENV_SUFFIXES: tuple[str, ...] = ("_MODEL", "_BASE_URL", "_URL")
+DEDICATED_KEY_ENV_SUFFIXES: tuple[str, ...] = ("_MONITOR",)
+
+
+def is_shared_pool_key_env(env_name: str) -> bool:
+    """True when a wildcard-matched env var may join the shared chat key pool.
+
+    Excludes config names (``*_MODEL``, ``*_URL``) and dedicated keys reserved
+    for a single job (``*_MONITOR``, e.g. ``GROQ_API_KEY_DEPLOYMENT_MONITOR``).
+    """
+    upper = (env_name or "").upper()
+    return not upper.endswith(NON_KEY_ENV_SUFFIXES + DEDICATED_KEY_ENV_SUFFIXES)
+
+
 @dataclass(frozen=True)
 class RouteSnapshot:
     """A point-in-time route view used for one selection decision."""
