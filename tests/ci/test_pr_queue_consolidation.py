@@ -160,3 +160,50 @@ def test_fold_regenerates_stale_generated_index(tmp_path):
     index = subprocess.run(["git", "--git-dir", str(remote), "show", "feat/base:scripts/ops/_INDEX.md"],
                            check=True, capture_output=True, text=True).stdout
     assert index.split() == ["a_tool.py", "generate_script_index.py", "z_tool.py"]
+
+
+def test_nightly_retries_consolidation_from_live_queue_with_shared_lock():
+    """বাংলা (#1369): push-এ pending follower nightly-তে নতুন main push ছাড়াই ফের চেষ্টা পায়।"""
+    import shlex
+    import yaml
+
+    workflows = CI.parents[1] / ".github" / "workflows"
+    ops = yaml.safe_load((workflows / "ops-maintenance.yml").read_text())
+    unified = yaml.safe_load((workflows / "unified-pipeline.yml").read_text())
+    job = ops["jobs"]["pr-queue-rank-sync"]
+    assert "github.event_name == 'schedule'" in job["if"]
+    commands = [shlex.split(s["run"]) for s in job["steps"]
+                if "scripts/ci/sync_pr_queue_labels.py" in s.get("run", "")]
+    assert len(commands) == 1
+    assert {"--live-queue", "--consolidate"} <= set(commands[0])
+    assert "--dry-run" not in commands[0]
+    # বাংলা: push/nightly একই branch-এ একসঙ্গে fold বা labels লিখবে না।
+    assert job["concurrency"] == unified["jobs"]["auto-update-open-prs"]["concurrency"]
+    checkout = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@"))
+    assert checkout["with"]["ref"] == "main"
+    assert checkout["with"]["persist-credentials"] is False
+
+
+def test_pending_follower_retried_when_green_without_moving_rank1(monkeypatch):
+    """বাংলা: দুই automation tick-এর বাস্তব orchestrator; live merge/API-তে লেখা নয়।"""
+    entries = _entries(1, 2, 3, 4, 5)
+    meta = {1: _meta(), 2: _meta(head="feat/base"), 3: _meta(ci="pending"),
+            4: _meta(ci="failed"), 5: _meta(labels=["queue:no-consolidate"])}
+    api_calls, folds = [], []
+    monkeypatch.setattr(pqc, "_api", lambda *args: api_calls.append(args))
+
+    def folder(repo, head, follower, token):
+        folds.append((repo, head, follower))
+        return "merged"
+
+    def tick():
+        return pqc.consolidate(entries, "supremeai", collector=lambda repo, prs: {
+            p: meta[p] for p in prs}, folder=folder)
+
+    assert tick() == {"folded": [], "conflict": [], "error": []}
+    assert not folds and not api_calls
+    meta[3]["ci"] = "ok"
+    assert tick() == {"folded": ["supremeai#3→#2"], "conflict": [], "error": []}
+    assert folds == [("supremeai", "feat/base", 3)]
+    closes = [args[1] for args in api_calls if args[0] == "PATCH"]
+    assert closes == ["repos/Supremeai-bd/supremeai/pulls/3"]
