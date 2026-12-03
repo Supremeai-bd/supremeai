@@ -15,6 +15,7 @@
  */
 import {
   parseClaimMarkers,
+  claimStateLabels,
   type ParsedClaimMarker,
 } from "./src/lib/claim_markers.js";
 
@@ -156,6 +157,17 @@ console.log("10. Malformed legacy JSON claim ignored, valid one still parsed");
   check("invalid claimedAt → no marker", v.latest === null);
   const ok = parseClaimMarkers([{ body: CLAIM_LEGACY_JSON, created_at: "2026-10-28T18:44:37Z" }]);
   check("valid legacy JSON claim parses", eqMarker(ok.latest, "zai-cron-agent-478710", 2201, 30));
+}
+
+// #1435: exclusive labels are a single payload and idempotent in both directions.
+for (const input of [[], ["status:unclaimed"], ["status:claimed", "status:unclaimed", "status:in-progress"]]) {
+  for (const claimed of [true, false]) {
+    const output = claimStateLabels([...input, "P1-high", "queue:hold"], claimed);
+    check("one claim-state label", output.filter((x) => x.startsWith("status:")).length === 1);
+    check("correct claim state", output.includes(claimed ? "status:claimed" : "status:unclaimed"));
+    check("preserves unrelated gates", output.includes("P1-high") && output.includes("queue:hold"));
+    check("transition idempotent", JSON.stringify(claimStateLabels(output, claimed)) === JSON.stringify(output));
+  }
 }
 
 if (failures > 0) {
