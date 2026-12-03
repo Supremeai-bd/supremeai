@@ -78,9 +78,6 @@ export function parseSlashCommand(text: string | undefined | null): SlashCommand
 export const CLOSE_KEYWORD_RE =
   /\b(?:close[sd]?|fix(?:es)?|resolve[sd]?)\s+(?:([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+))?#(\d+)\b/gi;
 
-/** Branch-name linkage: contributor/issue-N, bridge-*-issue-N, task-N. */
-export const BRANCH_ISSUE_RE = /(?:^|\/)(?:contributor\/issue-|bridge-[a-z0-9-]*-issue-|task-)(\d+)(?:$|[^0-9])/;
-
 /** Never close more than this many issues from a single PR (runaway guard). */
 export const MAX_LIFECYCLE_ISSUES_PER_EVENT = 10;
 
@@ -107,7 +104,7 @@ export interface PullRequestLike {
 /**
  * Extracts issue numbers a merged PR claims: body closing keywords (same-repo
  * `#N` and cross-repo `owner/repo#N` — cross-repo entries carry their own
- * target and are closed there) plus branch-name linkage. Deduplicated,
+ * target and are closed there). Branch names are not completion evidence. Deduplicated,
  * capped at MAX_LIFECYCLE_ISSUES_PER_EVENT.
  */
 export function extractLinkedIssues(
@@ -122,13 +119,11 @@ export function extractLinkedIssues(
     out.push({ repo, number: num });
   };
 
-  const body = pr.body || "";
+  const body = (pr.body || "").replace(/```[\s\S]*?```|<!--[\s\S]*?-->/g, "");
   for (const m of body.matchAll(CLOSE_KEYWORD_RE)) {
     push(m[1] && m[2] ? `${m[1]}/${m[2]}` : null, parseInt(m[3], 10));
   }
-  const branchRef = pr.head?.ref || "";
-  const bm = BRANCH_ISSUE_RE.exec(branchRef);
-  if (bm) push(null, parseInt(bm[1], 10));
+  // #1435: Refs-only partial work in an issue-N branch must NOT close its Epic.
 
   return out.slice(0, MAX_LIFECYCLE_ISSUES_PER_EVENT);
 }
