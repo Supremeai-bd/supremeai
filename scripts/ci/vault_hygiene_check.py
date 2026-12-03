@@ -207,7 +207,7 @@ def _file_issues(dead_or_missing: list[dict[str, Any]], dry_run: bool) -> list[i
     if dry_run or not dead_or_missing:
         return []
     gh_token = os.environ.get("GITHUB_TOKEN", "")
-    repo = os.environ.get("GH_REPO", "SaifulHaqueNiloy/supremeai")
+    repo = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
     filed: list[int] = []
     for item in dead_or_missing:
         kind = "MISSING" if item["status"] == "MISSING" else f"DEAD ({item.get('error', item.get('http_status'))})"
@@ -292,3 +292,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
