@@ -843,3 +843,40 @@ def test_pipeline_wires_admin_precheck_queue_advance_and_bundle():
     upd = jobs["auto-update-open-prs"]["steps"]
     assert any("owner_approval.py bundle" in s.get("run", "") for s in upd[:-1])
     assert "--next-pr" in upd[-1]["run"]
+
+
+def test_unavailable_live_state_keeps_existing_needs_fix_no_label_flapping(monkeypatch):
+    """বাংলা (#1513 প্রমাণ): live state পড়া না গেলে আগের queue:needs-fix বহাল — rank ↔ needs-fix
+    ওলটপালট নয়। আগে থেকে hold-মুক্ত PR অজানা অবস্থায় hold-এ যায় না (প্রমাণ ছাড়া শাস্তিও নয়)।"""
+    m = _load_module()
+    entries = [{"repo": "supremeai", "pr": 1, "status": "open"}, {"repo": "supremeai", "pr": 2, "status": "open"}]
+    monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: (None, "", False))
+    labels = {("supremeai", 1): ["queue:needs-fix"], ("supremeai", 2): ["queue:rank-2"]}
+    q = m.quarantine_conflicting_entries(entries, None, labels)
+    assert q == {"quarantined": [], "released": []}
+    assert entries[0]["status"] == "needs-fix" and entries[0]["fix_note"] == m.AUTO_UNKNOWN_FIX_NOTE
+    assert entries[1]["status"] == "open"
+    plan = m.build_label_plan(entries, labels)
+    assert "queue:needs-fix" in plan["set"].get(("supremeai", 1), ["queue:needs-fix"])
+    assert not any(lbl.startswith("queue:rank-") for lbl in plan["set"].get(("supremeai", 1), []))
+    assert m.effective_head(entries, "supremeai", labels) is entries[1]
+
+
+def test_unavailable_live_state_without_labels_keeps_legacy_behaviour(monkeypatch):
+    m = _load_module()
+    entries = [{"repo": "supremeai", "pr": 1, "status": "open"}]
+    monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: (None, "", False))
+    m.quarantine_conflicting_entries(entries)
+    assert entries[0]["status"] == "open"
+
+
+def test_pr_live_meta_failure_is_reported_not_silent(monkeypatch, capsys):
+    import subprocess
+    m = _load_module()
+
+    def boom(*a, **kw):
+        raise subprocess.TimeoutExpired(cmd="gh", timeout=30)
+
+    monkeypatch.setattr(subprocess, "check_output", boom)
+    assert m._pr_live_meta("supremeai", 7) == (None, "", False)
+    assert "live PR state" in capsys.readouterr().err
