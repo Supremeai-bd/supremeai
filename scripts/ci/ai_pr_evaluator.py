@@ -391,10 +391,10 @@ def _extract_touching_files(issue_body: str) -> set[str]:
     paths: set[str] = set()
     # backtick-quoted paths: `path/to/file.py` (canonical — atomic_claim.sh format)
     for pm in re.finditer(r"`([^`]+\.[a-zA-Z]\w*)`", section):
-        paths.add(pm.group(1).strip().lstrip("./"))
+        paths.add(pm.group(1).strip().removeprefix("./"))
     # bare paths under bullets: - path/to/file.py (backtick বাদ দিয়ে)
     for pm in re.finditer(r"^\s*[-*]\s+([^\s`]+\.[a-zA-Z]\w*)", section, re.MULTILINE):
-        paths.add(pm.group(1).strip().lstrip("./"))
+        paths.add(pm.group(1).strip().removeprefix("./"))
     return paths
 
 
@@ -418,7 +418,7 @@ def _diff_value_signals(files: list, issues_data: list,
     patch_text = ""
     real_additions = 0
     for f in files or []:
-        path = (f.get("path") or "").strip().lstrip("./")
+        path = (f.get("path") or "").strip().removeprefix("./")
         if path:
             changed_paths.add(path)
         patch_text += "\n" + (f.get("patch") or "")
