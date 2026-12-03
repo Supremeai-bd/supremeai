@@ -60,7 +60,7 @@ def test_consolidate_closes_on_success_and_holds_on_conflict(monkeypatch):
         collector=lambda _r, prs: {p: meta[p] for p in prs},
         folder=lambda _r, head, pr, _t: (head == "feat/base") and results[pr],
     )
-    assert report == {"folded": ["supremeai#3→#2"], "conflict": ["supremeai#4→#2"], "error": []}
+    assert report == {"folded": ["supremeai#3→#2"], "conflict": ["supremeai#4→#2"], "error": [], "refreshed": []}
     put = {path: payload["labels"] for method, path, payload in calls if method == "PUT"}
     assert put["repos/Supremeai-bd/supremeai/issues/3/labels"] == ["bug", "queue:consolidated"]
     assert put["repos/Supremeai-bd/supremeai/issues/4/labels"] == ["queue:fold-conflict", "queue:needs-fix"]
@@ -121,13 +121,72 @@ def test_ci_state_classifies_rollup():
     assert pqc.ci_state(None) == "ok"
 
 
-def test_red_prs_never_fold_and_pending_followers_wait():
-    """বাংলা (#1293 রিগ্রেশন): লাল PR fold নয়, লাল PR base-ও নয়; pending follower পরের রানে।"""
-    meta = {1: _meta(), 2: _meta(ci="failed"), 3: _meta(ci="pending"), 4: _meta(), 5: _meta(ci="failed"), 6: _meta()}
-    # 2 লাল → base নয়; 3 (pending) প্রথম যোগ্য → base; 4,6 সবুজ → fold; 5 লাল → বাদ
-    assert pqc.plan_consolidation(_entries(1, 2, 3, 4, 5, 6), "supremeai", meta) == [(3, 4), (3, 6)]
+def test_red_followers_never_fold_but_red_rank2_stays_base():
+    """বাংলা (#1293 + #1369 মালিকের সিদ্ধান্ত): লাল/pending/stale follower fold নয়; কিন্তু Rank 2 লাল হলেও base —
+    নিচের সবুজ PR base-এ লাফ দেয় না (ক্রমিক queue-তে লাফ শুধু ক্রম ভাঙে)।"""
+    meta = {1: _meta(), 2: _meta(ci="failed"), 3: _meta(ci="pending"), 4: _meta(), 5: _meta(ci="failed"),
+            6: _meta(), 7: _meta(ci="stale")}
+    # 2 লাল কিন্তু Rank 2 → base; 4,6 সবুজ → fold; 3 pending, 5 লাল, 7 stale → এই রানে নয়
+    assert pqc.plan_consolidation(_entries(1, 2, 3, 4, 5, 6, 7), "supremeai", meta) == [(2, 4), (2, 6)]
     meta = {1: _meta(), 2: _meta(), 3: _meta(ci="pending"), 4: _meta(ci="failed")}
     assert pqc.plan_consolidation(_entries(1, 2, 3, 4), "supremeai", meta) == []
+
+
+def test_live_1369_shape_red_rank2_with_green_rank4_folds_in_order():
+    """বাংলা: 13:05Z-এর বাস্তব অবস্থা — #1457 লাল, #1458 লাল, #1459 লাল, #1460 সবুজ → আগে plan [] ছিল।"""
+    meta = {0: _meta(), 1457: _meta(ci="failed"), 1458: _meta(ci="failed"), 1459: _meta(ci="failed"),
+            1460: _meta()}
+    assert pqc.plan_consolidation(_entries(0, 1457, 1458, 1459, 1460), "supremeai", meta) == [(1457, 1460)]
+
+
+def test_ci_state_separates_stale_red_from_fresh_red():
+    """বাংলা: fail হওয়া সব check বর্তমান main-এর আগে শুরু → stale; একটিও পরে/সময় অজানা → failed (fail-safe)।"""
+    from datetime import UTC, datetime
+
+    main_since = datetime(2026, 12, 3, 12, 42, tzinfo=UTC)
+    old = {"status": "COMPLETED", "conclusion": "FAILURE", "startedAt": "2026-12-03T12:39:32Z"}
+    new = {"status": "COMPLETED", "conclusion": "FAILURE", "startedAt": "2026-12-03T12:50:00Z"}
+    untimed = {"status": "COMPLETED", "conclusion": "FAILURE"}
+    ok = {"status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-12-03T12:55:00Z"}
+    assert pqc.ci_state([old, ok], main_since) == "stale"
+    assert pqc.ci_state([old, new], main_since) == "failed"
+    assert pqc.ci_state([old, untimed], main_since) == "failed"
+    assert pqc.ci_state([old]) == "failed"  # main সময় অজানা → stale দাবি নয়
+
+
+def test_stale_red_prs_get_branch_refresh_not_fold(monkeypatch):
+    """বাংলা: stale-red (base বা follower) → update-branch; fresh red / Rank 1 / hold → নয়; এই রানের fold-base নয়।"""
+    monkeypatch.setattr(pqc, "_api", lambda *args, **kwargs: None)
+    meta = {1: _meta(ci="stale"), 2: _meta(head="feat/base", ci="stale", head_sha="b2"),
+            3: _meta(ci="stale", head_sha="s3"), 4: _meta(ci="failed"), 5: _meta(),
+            6: _meta(ci="stale", labels=["queue:no-consolidate"]), 7: _meta(ci="stale", head_sha="s7")}
+    assert pqc.plan_refresh(_entries(*range(1, 8)), "supremeai", meta) == [2, 3, 7]
+    assert pqc.plan_refresh(_entries(*range(1, 8)), "supremeai", meta, limit=1) == [2]
+    refreshed, folds = [], []
+    report = pqc.consolidate(
+        _entries(*range(1, 8)), "supremeai",
+        collector=lambda _r, prs: {p: meta[p] for p in prs},
+        folder=lambda _r, head, pr, _t: folds.append((head, pr)) or "merged",
+        refresher=lambda _r, pr, sha: refreshed.append((pr, sha)) or True,
+    )
+    assert folds == [("feat/base", 5)]
+    # 2 এই রানে fold-base (push → CI এমনিতেই নতুন main-এ) → আলাদা update নয়
+    assert refreshed == [(3, "s3"), (7, "s7")]
+    assert report["refreshed"] == ["supremeai#3", "supremeai#7"]
+
+
+def test_update_branch_is_race_safe_and_reports_failure(monkeypatch):
+    calls = []
+
+    class Res:
+        def __init__(self, rc):
+            self.returncode, self.stdout, self.stderr = rc, "", "merge conflict"
+
+    monkeypatch.setattr(pqc.subprocess, "run", lambda cmd, **kw: calls.append(cmd) or Res(0))
+    assert pqc.update_branch("supremeai", 9, "abc") is True
+    assert calls[-1][-2:] == ["-f", "expected_head_sha=abc"] and "pulls/9/update-branch" in calls[-1][4]
+    monkeypatch.setattr(pqc.subprocess, "run", lambda cmd, **kw: Res(1))
+    assert pqc.update_branch("supremeai", 9, "abc") is False
 
 
 def test_fold_regenerates_stale_generated_index(tmp_path):
@@ -200,10 +259,10 @@ def test_pending_follower_retried_when_green_without_moving_rank1(monkeypatch):
         return pqc.consolidate(entries, "supremeai", collector=lambda repo, prs: {
             p: meta[p] for p in prs}, folder=folder)
 
-    assert tick() == {"folded": [], "conflict": [], "error": []}
+    assert tick() == {"folded": [], "conflict": [], "error": [], "refreshed": []}
     assert not folds and not api_calls
     meta[3]["ci"] = "ok"
-    assert tick() == {"folded": ["supremeai#3→#2"], "conflict": [], "error": []}
+    assert tick() == {"folded": ["supremeai#3→#2"], "conflict": [], "error": [], "refreshed": []}
     assert folds == [("supremeai", "feat/base", 3)]
     closes = [args[1] for args in api_calls if args[0] == "PATCH"]
     assert closes == ["repos/Supremeai-bd/supremeai/pulls/3"]
