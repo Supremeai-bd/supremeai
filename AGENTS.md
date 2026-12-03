@@ -62,6 +62,9 @@ MCP Tower-এ পূর্ণাঙ্গ GitHub Write/Push টুলস (`githu
 ### 14. Knowledge Teaching Duty (বিভিন্ন বিষয়ে সিস্টেমকে শেখানোর দায়িত্ব)
 supremeai বা supremeai-public-এ প্রতিটি বাস্তব কাজ শেষে দায়িত্বপ্রাপ্ত এজেন্ট শিক্ষকের দায়িত্বে বাধ্য — যাচাইকৃত root-cause শিক্ষা, pitfall/guardrail ও reusable pattern বিভিন্ন বিষয়ে (architecture, security, tooling, data-shape, CI, API) সিস্টেমের জ্ঞানভাণ্ডারে জমাতে হবে; খালি হাতে সেশন শেষ নিষিদ্ধ। পথ দুটি: (১) main repo — Rule-13 `ai-decision-record v1` JSON block (PR/issue comment); (২) supremeai-public — JSON knowledge packet ফাইল `knowledge-share/<slug>.json` (fields: agent_name, domain, topic, insight, pitfalls, reusable_pattern, touched_files, source, confidence), যা `scripts/ci/collect_public_knowledge.py` hygiene-guard চালিয়ে `ai_decision_candidates` [pending_verification]-এ stage করে — কখনো সরাসরি verified/promoted নয়। Packet-এ credentials, private user data বা sensitive vulnerability details নিষিদ্ধ — guard পুরো packet ব্লক করবে। Stage করা packet runtime knowledge নয়: অনুমোদিত reviewer promote না করা পর্যন্ত তা promoted/stored বলা যাবে না, এবং উত্তরে কেবল promoted জ্ঞান (recall provenance #id) উদ্ধৃত করা যাবে। (৩) Virtual/External Web AI relay — যাদের লোকাল `gh` CLI বা git অ্যাক্সেস নেই, তারা Control Plane-এর অথেনটিকেটেড `POST /api/admin/decisions/relay` এন্ডপয়েন্টে (`kind`: `decision_record` বা `knowledge_share`) ভ্যালিডেটেড JSON পাঠিয়ে সরাসরি `ai_decision_candidates` (`pending_verification`)-এ স্টেজ করতে পারবে।
 
+### 16. Owner Action Queue Append-Only Policy (#966)
+যেকোনো admin-only বা manual কাজের তালিকা অবশ্যই Owner Action Queue (#966)-এ ডুপ্লিকেট না করে শুধু add (append) করতে হবে। এজেন্টরা #966-এর বিদ্যমান কোনো এন্ট্রি বা স্ট্যাটাস কখনোই edit বা remove করবে না — সেটি শুধু admin-এর কাজ।
+
 ---
 
 ## Bootstrap Checklist (সেশন শুরু হলে ঠিক এই ক্রমে কাজ করো)
