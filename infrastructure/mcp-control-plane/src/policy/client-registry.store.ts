@@ -82,25 +82,99 @@ export class JsonFileClientRegistryStore implements ClientRegistryStore {
  * Read path: `loadAsync()` at boot walks the chain and takes the first
  * reachable account's copy; `load()` returns the last-known snapshot.
  */
-export class UpstashClientRegistryStore implements ClientRegistryStore {
+abstract class BaseDebouncedClientRegistryStore implements ClientRegistryStore {
+  abstract readonly backend: string;
+
+  protected static readonly STABLE_FLUSH_MS = 5_000;
+  protected static readonly VOLATILE_FLUSH_MS = 300_000;
+  protected static readonly REST_TIMEOUT_MS = 10_000;
+  /** #2588: retry cadence after a failed flush (Render sleep / transient outage). */
+  protected static readonly FLUSH_RETRY_INITIAL_MS = 30_000;
+  protected static readonly FLUSH_RETRY_MAX_MS = 300_000;
+
+  protected snapshot: PersistedClientRecord[] = [];
+  protected lastStableJson = "";
+  protected flushTimer: NodeJS.Timeout | null = null;
+  protected flushing = false;
+  protected flushQueuedAgain = false;
+  protected flushRetryTimer: NodeJS.Timeout | null = null;
+  protected flushRetryDelayMs = BaseDebouncedClientRegistryStore.FLUSH_RETRY_INITIAL_MS;
+
+  load(): PersistedClientRecord[] {
+    return this.snapshot.map((record) => ({ ...record, scopes: [...record.scopes] }));
+  }
+
+  abstract loadAsync(): Promise<PersistedClientRecord[]>;
+
+  save(records: PersistedClientRecord[]): void {
+    this.snapshot = records.map((record) => ({ ...record, scopes: [...record.scopes] }));
+    const stable = stableJson(this.snapshot);
+    const stableChanged = stable !== this.lastStableJson;
+    if (stableChanged) this.lastStableJson = stable;
+    // Stable mutations flush fast; lastSeenAt-only churn flushes on the slow cadence.
+    this.scheduleFlush(
+      stableChanged
+        ? BaseDebouncedClientRegistryStore.STABLE_FLUSH_MS
+        : BaseDebouncedClientRegistryStore.VOLATILE_FLUSH_MS,
+    );
+  }
+
+  protected scheduleFlush(delayMs: number): void {
+    if (this.flushTimer) clearTimeout(this.flushTimer);
+    this.flushTimer = setTimeout(() => {
+      this.flushTimer = null;
+      void this.flush();
+    }, delayMs);
+    this.flushTimer.unref?.();
+  }
+
+  protected async flush(): Promise<void> {
+    if (this.flushing) { this.flushQueuedAgain = true; return; }
+    this.flushing = true;
+    let shouldRetry = false;
+    try {
+      do {
+        this.flushQueuedAgain = false;
+        shouldRetry = await this.flushSnapshot();
+      } while (this.flushQueuedAgain);
+    } finally {
+      this.flushing = false;
+    }
+    if (shouldRetry) {
+      this.flushRetryDelayMs = Math.min(this.flushRetryDelayMs * 2, BaseDebouncedClientRegistryStore.FLUSH_RETRY_MAX_MS);
+      this.scheduleFlushRetry();
+    } else {
+      this.clearFlushRetry();
+    }
+  }
+
+  /** বাংলা মন্তব্য: সাবক্লাস স্ন্যাপশট ফ্লাশ করবে; ব্যর্থ হলে এবং রিট্রাইযোগ্য হলে true রিটার্ন করবে। */
+  protected abstract flushSnapshot(): Promise<boolean>;
+
+  protected scheduleFlushRetry(): void {
+    if (this.flushRetryTimer) return;
+    this.flushRetryTimer = setTimeout(() => {
+      this.flushRetryTimer = null;
+      void this.flush();
+    }, this.flushRetryDelayMs);
+    this.flushRetryTimer.unref?.();
+  }
+
+  protected clearFlushRetry(): void {
+    if (this.flushRetryTimer) {
+      clearTimeout(this.flushRetryTimer);
+      this.flushRetryTimer = null;
+    }
+    this.flushRetryDelayMs = BaseDebouncedClientRegistryStore.FLUSH_RETRY_INITIAL_MS;
+  }
+}
+
+export class UpstashClientRegistryStore extends BaseDebouncedClientRegistryStore {
   readonly backend = "upstash-chain";
 
-  private static readonly STABLE_FLUSH_MS = 5_000;
-  private static readonly VOLATILE_FLUSH_MS = 300_000;
-  private static readonly REST_TIMEOUT_MS = 10_000;
-  /** #2588: retry cadence after a failed flush (Render sleep / transient outage). */
-  private static readonly FLUSH_RETRY_INITIAL_MS = 30_000;
-  private static readonly FLUSH_RETRY_MAX_MS = 300_000;
-
-  private snapshot: PersistedClientRecord[] = [];
-  private lastStableJson = "";
-  private flushTimer: NodeJS.Timeout | null = null;
-  private flushing = false;
-  private flushQueuedAgain = false;
-  private flushRetryTimer: NodeJS.Timeout | null = null;
-  private flushRetryDelayMs = UpstashClientRegistryStore.FLUSH_RETRY_INITIAL_MS;
-
-  constructor(private readonly key: string = process.env.MCP_CLIENT_REGISTRY_KEY || "supremeai:mcp:client-registry") {}
+  constructor(private readonly key: string = process.env.MCP_CLIENT_REGISTRY_KEY || "supremeai:mcp:client-registry") {
+    super();
+  }
 
   /** Lazy chain construction — env may be injected after import (Infisical pull in main()). */
   private chain() {
@@ -130,10 +204,6 @@ export class UpstashClientRegistryStore implements ClientRegistryStore {
     const payload = (await res.json()) as { result?: unknown; error?: string };
     if (payload.error) throw new Error(`Upstash error: ${payload.error}`);
     return payload.result;
-  }
-
-  load(): PersistedClientRecord[] {
-    return this.snapshot.map((record) => ({ ...record, scopes: [...record.scopes] }));
   }
 
   async loadAsync(): Promise<PersistedClientRecord[]> {
@@ -176,77 +246,21 @@ export class UpstashClientRegistryStore implements ClientRegistryStore {
     }
   }
 
-  save(records: PersistedClientRecord[]): void {
-    this.snapshot = records.map((record) => ({ ...record, scopes: [...record.scopes] }));
-    const stable = stableJson(this.snapshot);
-    const stableChanged = stable !== this.lastStableJson;
-    if (stableChanged) this.lastStableJson = stable;
-    // Stable mutations flush fast; lastSeenAt-only churn flushes on the slow cadence.
-    this.scheduleFlush(stableChanged ? UpstashClientRegistryStore.STABLE_FLUSH_MS : UpstashClientRegistryStore.VOLATILE_FLUSH_MS);
-  }
-
-  private scheduleFlush(delayMs: number): void {
-    if (this.flushTimer) clearTimeout(this.flushTimer);
-    this.flushTimer = setTimeout(() => {
-      this.flushTimer = null;
-      void this.flush();
-    }, delayMs);
-    this.flushTimer.unref?.();
-  }
-
-  private async flush(): Promise<void> {
-    if (this.flushing) { this.flushQueuedAgain = true; return; }
-    this.flushing = true;
-    let failures: string[] = [];
-    let chainLength = 0;
-    try {
-      do {
-        this.flushQueuedAgain = false;
-        const chain = this.chain();
-        chainLength = chain.length;
-        if (chain.length === 0) return;
-        const body = JSON.stringify(this.snapshot);
-        const results = await Promise.allSettled(
-          chain.map((account) => this.restCall(account, ["SET", this.key, body])),
-        );
-        failures = results
-          .map((r, i) => (r.status === "rejected" ? `${chain[i].label}: ${String(r.reason)}` : null))
-          .filter(Boolean) as string[];
-        if (failures.length > 0) {
-          console.error(`[client-registry] flush partial failure (${failures.length}/${chain.length}): ${failures.join(" | ")}`);
-        }
-      } while (this.flushQueuedAgain);
-    } finally {
-      this.flushing = false;
+  protected async flushSnapshot(): Promise<boolean> {
+    const chain = this.chain();
+    if (chain.length === 0) return false;
+    const body = JSON.stringify(this.snapshot);
+    const results = await Promise.allSettled(
+      chain.map((account) => this.restCall(account, ["SET", this.key, body])),
+    );
+    const failures = results
+      .map((r, i) => (r.status === "rejected" ? `${chain[i].label}: ${String(r.reason)}` : null))
+      .filter(Boolean) as string[];
+    if (failures.length > 0) {
+      console.error(`[client-registry] flush partial failure (${failures.length}/${chain.length}): ${failures.join(" | ")}`);
+      return true;
     }
-    // #2588 persistence reliability: previously a failed flush was only retried
-    // when some LATER mutation called save() again — if nothing else touched the
-    // registry, the snapshot was silently lost on the next restart (the exact
-    // "memory-mode data loss" symptom). Now a dirty snapshot with a reachable
-    // chain keeps retrying with exponential backoff until a clean flush lands.
-    if (failures.length > 0 && chainLength > 0) {
-      this.flushRetryDelayMs = Math.min(this.flushRetryDelayMs * 2, UpstashClientRegistryStore.FLUSH_RETRY_MAX_MS);
-      this.scheduleFlushRetry();
-    } else {
-      this.clearFlushRetry();
-    }
-  }
-
-  private scheduleFlushRetry(): void {
-    if (this.flushRetryTimer) return;
-    this.flushRetryTimer = setTimeout(() => {
-      this.flushRetryTimer = null;
-      void this.flush();
-    }, this.flushRetryDelayMs);
-    this.flushRetryTimer.unref?.();
-  }
-
-  private clearFlushRetry(): void {
-    if (this.flushRetryTimer) {
-      clearTimeout(this.flushRetryTimer);
-      this.flushRetryTimer = null;
-    }
-    this.flushRetryDelayMs = UpstashClientRegistryStore.FLUSH_RETRY_INITIAL_MS;
+    return false;
   }
 }
 
@@ -266,30 +280,14 @@ function stableJson(records: PersistedClientRecord[]): string {
  * explicit opt-in (নীরব migration নয়); কনফিগ না থাকলে loadAsync সৎ fail-closed
  * ("Client registry store unverifiable") — কখনো নীরব-খালি নয়।
  */
-export class SupabaseClientRegistryStore implements ClientRegistryStore {
+export class SupabaseClientRegistryStore extends BaseDebouncedClientRegistryStore {
   readonly backend = "supabase-mcp-clients";
-
-  private static readonly STABLE_FLUSH_MS = 5_000;
-  private static readonly VOLATILE_FLUSH_MS = 300_000;
-  private static readonly REST_TIMEOUT_MS = 10_000;
-  private static readonly FLUSH_RETRY_INITIAL_MS = 30_000;
-  private static readonly FLUSH_RETRY_MAX_MS = 300_000;
-
-  private snapshot: PersistedClientRecord[] = [];
-  private lastStableJson = "";
-  private flushTimer: NodeJS.Timeout | null = null;
-  private flushing = false;
-  private flushQueuedAgain = false;
-  private flushRetryTimer: NodeJS.Timeout | null = null;
-  private flushRetryDelayMs = SupabaseClientRegistryStore.FLUSH_RETRY_INITIAL_MS;
 
   constructor(
     private readonly accountId: string = "supabase-primary",
     private readonly table: string = process.env.MCP_CLIENT_REGISTRY_TABLE || "mcp_clients",
-  ) {}
-
-  load(): PersistedClientRecord[] {
-    return this.snapshot.map((record) => ({ ...record, scopes: [...record.scopes] }));
+  ) {
+    super();
   }
 
   /** PostgREST থেকে পূর্ণ রেজিস্ট্রি হাইড্রেট — boot-এ একবার। */
@@ -316,14 +314,6 @@ export class SupabaseClientRegistryStore implements ClientRegistryStore {
     }
   }
 
-  save(records: PersistedClientRecord[]): void {
-    this.snapshot = records.map((record) => ({ ...record, scopes: [...record.scopes] }));
-    const stable = stableJson(this.snapshot);
-    const stableChanged = stable !== this.lastStableJson;
-    if (stableChanged) this.lastStableJson = stable;
-    this.scheduleFlush(stableChanged ? SupabaseClientRegistryStore.STABLE_FLUSH_MS : SupabaseClientRegistryStore.VOLATILE_FLUSH_MS);
-  }
-
   /** টেস্ট/ops-লেনে অবিলম্বে flush — debounce সাপেক্ষে নয়। */
   async flushNow(): Promise<void> {
     this.scheduleFlush(0);
@@ -331,66 +321,25 @@ export class SupabaseClientRegistryStore implements ClientRegistryStore {
     await this.flush();
   }
 
-  private scheduleFlush(delayMs: number): void {
-    if (this.flushTimer) clearTimeout(this.flushTimer);
-    this.flushTimer = setTimeout(() => {
-      this.flushTimer = null;
-      void this.flush();
-    }, delayMs);
-    this.flushTimer.unref?.();
-  }
-
-  private async flush(): Promise<void> {
-    if (this.flushing) { this.flushQueuedAgain = true; return; }
-    this.flushing = true;
-    let ok = false;
+  protected async flushSnapshot(): Promise<boolean> {
     try {
-      do {
-        this.flushQueuedAgain = false;
-        const { url, apiKey } = getSupabaseConfig(this.accountId);
-        const body = JSON.stringify(this.snapshot.map(recordToRow));
-        const res = await fetch(`${url}/rest/v1/${this.table}?on_conflict=id`, {
-          method: "POST",
-          headers: { ...supabaseHeaders(apiKey), Prefer: "resolution=merge-duplicates,return=minimal" },
-          body,
-          signal: AbortSignal.timeout(SupabaseClientRegistryStore.REST_TIMEOUT_MS),
-        });
-        if (res.ok || res.status === 201 || res.status === 204) {
-          ok = true;
-        } else {
-          const errText = await res.text().catch(() => "");
-          console.error(`[client-registry] supabase flush failed HTTP ${res.status}: ${errText.slice(0, 200)}`);
-        }
-      } while (this.flushQueuedAgain);
+      const { url, apiKey } = getSupabaseConfig(this.accountId);
+      const body = JSON.stringify(this.snapshot.map(recordToRow));
+      const res = await fetch(`${url}/rest/v1/${this.table}?on_conflict=id`, {
+        method: "POST",
+        headers: { ...supabaseHeaders(apiKey), Prefer: "resolution=merge-duplicates,return=minimal" },
+        body,
+        signal: AbortSignal.timeout(BaseDebouncedClientRegistryStore.REST_TIMEOUT_MS),
+      });
+      if (res.ok || res.status === 201 || res.status === 204) {
+        return false;
+      }
+      const errText = await res.text().catch(() => "");
+      console.error(`[client-registry] supabase flush failed HTTP ${res.status}: ${errText.slice(0, 200)}`);
+      return true;
     } catch (err) {
       console.error(`[client-registry] supabase flush error: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      this.flushing = false;
-    }
-    // #2588 চুক্তির মতোই: dirty snapshot সৎভাবে পুনঃপ্রচেষ্টা করবে — নীরব-লস নয়।
-    if (!ok) {
-      this.flushRetryDelayMs = Math.min(this.flushRetryDelayMs * 2, SupabaseClientRegistryStore.FLUSH_RETRY_MAX_MS);
-      this.scheduleFlushRetry();
-    } else {
-      this.clearFlushRetry();
-    }
-  }
-
-  private scheduleFlushRetry(): void {
-    if (this.flushRetryTimer) return;
-    this.flushTimer?.unref?.();
-    this.flushRetryTimer = setTimeout(() => {
-      this.flushRetryTimer = null;
-      void this.flush();
-    }, this.flushRetryDelayMs);
-    this.flushRetryTimer.unref?.();
-  }
-
-  private clearFlushRetry(): void {
-    if (this.flushRetryTimer) {
-      clearTimeout(this.flushRetryTimer);
-      this.flushRetryTimer = null;
-      this.flushRetryDelayMs = SupabaseClientRegistryStore.FLUSH_RETRY_INITIAL_MS;
+      return true;
     }
   }
 }
