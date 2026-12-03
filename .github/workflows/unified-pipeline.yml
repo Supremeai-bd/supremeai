@@ -32,6 +32,11 @@ on:
     - cron: "23 2 * * *"
   workflow_dispatch:
     inputs:
+      force_cloud:
+        description: "Skip the local PC runner and verify on GitHub-hosted runners (auto-dispatched when a local-PC run fails)"
+        required: false
+        default: false
+        type: boolean
       force_deploy:
         description: "Manually re-run and force production deployment"
         required: false
@@ -225,7 +230,7 @@ jobs:
         id: runner-check
         env:
           GH_TOKEN: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.force_deploy)) && (secrets.OPEN_SYNC_PAT || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT) || secrets.GITHUB_TOKEN }}
-          ALLOW_LOCAL_CI: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.force_deploy)) }}
+          ALLOW_LOCAL_CI: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.force_deploy && !inputs.force_cloud)) }}
         run: |
           if [ "$ALLOW_LOCAL_CI" = true ]; then
             python scripts/ci/resolve_execution_tier.py
@@ -644,7 +649,7 @@ jobs:
       - name: Tier 1 — Critical Security & Architecture Guards Suite
         shell: powershell
         run: |
-          pytest -q tests/test_ai_semantic_pr_verifier.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py
+          pytest -q --junitxml=ci-reports/local-tier1.xml tests/test_ai_semantic_pr_verifier.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # বাংলা মন্তব্য: একই basename-এর test modules আলাদা pytest process-এ চালাই।
           pytest -q scripts/ci/test_apply_cross_repo_patch.py tests/test_render_trigger_deploy_contract.py
@@ -715,8 +720,28 @@ jobs:
         shell: powershell
         run: |
           Write-Host "Running full verification battery on local self-hosted runner (0 cloud mins)..."
-          python -m pytest "@config/ci/pr-battery.args"
+          python -m pytest "@config/ci/pr-battery.args" --junitxml=ci-reports/local-tier2.xml
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # বাংলা (#1506 B4): local PC (Windows) job fail করলে আগে শুধু "exit code 1" দেখা যেত —
+      # log blob বাইরে থেকে পড়া যায় না। এখন ব্যর্থ test-গুলো annotation হিসেবে API-তেই দেখা যায়।
+      - name: Surface local test failures as annotations
+        if: failure()
+        shell: python
+        run: |
+          import glob
+          import xml.etree.ElementTree as ET
+          shown = 0
+          for path in sorted(glob.glob("ci-reports/local-tier*.xml")):
+              for case in ET.parse(path).iter("testcase"):
+                  for tag in ("failure", "error"):
+                      el = case.find(tag)
+                      if el is None or shown >= 20:
+                          continue
+                      msg = (el.get("message") or "").replace("\r", " ").replace("\n", " ")[:300]
+                      print(f"::error title=local-pc test {tag}::{case.get('classname')} / {case.get('name')}: {msg}")
+                      shown += 1
+          print(f"{shown} failing test(s) surfaced from local junit reports")
 
       - name: Publish CI Attestation to MCP Tower
         if: always()
@@ -733,6 +758,26 @@ jobs:
           } else {
             Write-Host "Attestation script completed."
           }
+
+  # বাংলা (#1506 B4): local PC online থাকলে nightly battery local-এ চলে (0 cloud mins)।
+  # কিন্তু local fail করলে (Windows-specific ব্যর্থতা বা PC মাঝপথে বন্ধ/runner lost) আগে কোনো
+  # cloud যাচাই-ই হতো না — cloud jobs `is_local_online != 'true'` হলে skip। এখন local ব্যর্থ হলে
+  # একবার cloud-only re-run dispatch হয় (`force_cloud=true` → ALLOW_LOCAL_CI false), loop নয়।
+  local-failure-cloud-rerun:
+    name: "Local PC run failed → re-verify on GitHub-hosted runners"
+    needs: [render-heavy-gate]
+    if: always() && needs.render-heavy-gate.result == 'failure' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.force_cloud))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch cloud-only re-run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run unified-pipeline.yml --repo "$GITHUB_REPOSITORY" --ref main -f force_cloud=true
+          echo "::warning title=local-pc run failed::Local self-hosted battery failed; dispatched one cloud-only re-run (force_cloud=true). Failing tests are annotated on the local job."
 
   render-heavy-gate-render-ci:
     name: "Tier 2: Heavy Test Battery (Render CI Runner - Priority 2)"
@@ -1868,12 +1913,14 @@ jobs:
           KEEPWARM="false"
           EDGE_GW="false"
           PROXY="false"
+          KAGGLE="false"
           # Manual force or explicit cloudflare target always deploys
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && { [ "$FORCE_DEPLOY" = "true" ] || printf '%s\n' "$DEPLOY_TARGETS" | grep -qiE '(^|,)(all|cloudflare|studio)(,|$)'; }; then
             SHOULD_DEPLOY="true"
             KEEPWARM="true"
             EDGE_GW="true"
             PROXY="true"
+            KAGGLE="true"
           elif [ "${{ github.event_name }}" = "push" ]; then
             BASE="${{ github.event.before }}"
             HEAD="${{ github.sha }}"
@@ -1883,8 +1930,15 @@ jobs:
             else
               CHANGED="$(git diff --name-only "$BASE" "$HEAD" 2>/dev/null || true)"
             fi
-            if echo "$CHANGED" | grep -qE '^(studio/|infrastructure/cloudflare|infrastructure/edge-gateway/)'; then
+            if echo "$CHANGED" | grep -qE '^(studio/|infrastructure/cloudflare|infrastructure/edge-gateway/|config/cloudflare_accounts\.json|scripts/deploy/cf_worker_deploy\.py)'; then
               SHOULD_DEPLOY="true"
+            fi
+            # #1506 B5: a placement change re-deploys every Worker to its account.
+            if echo "$CHANGED" | grep -qE '^(config/cloudflare_accounts\.json|scripts/deploy/cf_worker_deploy\.py)$'; then
+              KEEPWARM="true"; EDGE_GW="true"; PROXY="true"; KAGGLE="true"
+            fi
+            if echo "$CHANGED" | grep -qE '^infrastructure/cloudflare-kaggle-shadow/'; then
+              KAGGLE="true"
             fi
             # Per-worker flags: deploy supremeai-core-edge before supremeai-studio
             # whenever edge-gateway or studio-proxy (which binds EDGE_GATEWAY) changes.
@@ -1902,6 +1956,7 @@ jobs:
           echo "keepwarm=$KEEPWARM" >> "$GITHUB_OUTPUT"
           echo "edge_gw=$EDGE_GW" >> "$GITHUB_OUTPUT"
           echo "proxy=$PROXY" >> "$GITHUB_OUTPUT"
+          echo "kaggle=$KAGGLE" >> "$GITHUB_OUTPUT"
           echo "Keep-warm: $KEEPWARM · Core Edge Gateway: $EDGE_GW · Studio proxy: $PROXY"
           echo "Cloudflare deploy needed: $SHOULD_DEPLOY"
 
@@ -1911,78 +1966,59 @@ jobs:
         with:
           node-version: 22
 
+      # #1506 B5: which Cloudflare account hosts each Worker is decided by
+      # config/cloudflare_accounts.json (keep-warm + kaggle-mcp on account 2,
+      # core-edge failover replica on account 3). scripts/deploy/cf_worker_deploy.py
+      # applies it; Infisical supplies the account 2-5 credentials. Keep-warm
+      # falls back to account 1 if account 2 cannot be used, and an old copy is
+      # retired only after the new one's crons are verified.
       - name: Deploy Keep-Warm Worker
         if: steps.cf_changes.outputs.keepwarm == 'true'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CI_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CF_COMMIT_SHA: ${{ github.sha }}
           INFISICAL_HOST: https://app.infisical.com
           INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
           INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
           INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
-        run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            if [ -d infrastructure/cloudflare-render-keepwarm ]; then
-              cd infrastructure/cloudflare-render-keepwarm
-              npx wrangler deploy --var CF_COMMIT_SHA:${{ github.sha }}
-              # Down-alerts: hand the worker the core service token (from Infisical) as a secret.
-              python3 ../../scripts/runtime/infisical_bootstrap.py sh -c 'if [ -n "${SUPREMEAI_API_TOKEN:-}" ]; then printf "%s" "$SUPREMEAI_API_TOKEN" | npx wrangler secret put ALERT_INGEST_TOKEN; else echo "SUPREMEAI_API_TOKEN not in Infisical; keep-warm alerts stay off"; fi' || echo "keep-warm alert token sync skipped"
-            else
-              echo "keepwarm dir not found; skipping"
-            fi
-          else
-            echo "Cloudflare credentials not configured in secrets; skipping keepwarm worker deploy."
-          fi
+          INFISICAL_ALLOW_EMPTY: "1"
+        run: python3 scripts/runtime/infisical_bootstrap.py python3 scripts/deploy/cf_worker_deploy.py deploy supremeai-render-keepwarm --var "CF_COMMIT_SHA:${{ github.sha }}"
+
+      - name: Deploy Kaggle Shadow Worker
+        if: steps.cf_changes.outputs.kaggle == 'true'
+        env:
+          CI_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          INFISICAL_HOST: https://app.infisical.com
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+          INFISICAL_ALLOW_EMPTY: "1"
+        run: python3 scripts/runtime/infisical_bootstrap.py python3 scripts/deploy/cf_worker_deploy.py deploy supremeai-kaggle-mcp
 
       - name: Deploy Core Edge Gateway Worker
         if: steps.cf_changes.outputs.edge_gw == 'true'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CI_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CF_COMMIT_SHA: ${{ github.sha }}
           INFISICAL_HOST: https://app.infisical.com
           INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
           INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
           INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
-        run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            if [ -d infrastructure/edge-gateway ]; then
-              cd infrastructure/edge-gateway
-              npm install --legacy-peer-deps --no-audit --no-fund --no-package-lock
-              npx wrangler deploy --var CF_COMMIT_SHA:${{ github.sha }}
-              python3 ../../scripts/runtime/infisical_bootstrap.py sh -c '
-                for SECRET_NAME in SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY SUPABASE_ANON_KEY AUTH_SECRET JWT_SECRET ADMIN_PASSKEY POOL_ENCRYPTION_KEY TURNSTILE_SECRET_KEY TURNSTILE_SITE_KEY SUPREMEAI_API_TOKEN GEMINI_API_KEY GROQ_API_KEY OPENAI_API_KEY GITHUB_TOKEN; do
-                  VAL="$(printenv "$SECRET_NAME" 2>/dev/null || true)"
-                  if [ -n "$VAL" ]; then
-                    printf "%s" "$VAL" | npx wrangler secret put "$SECRET_NAME" >/dev/null 2>&1 || echo "Skipped secret sync for $SECRET_NAME"
-                  fi
-                done
-              ' || echo "Infisical secret sync for supremeai-core-edge skipped"
-            else
-              echo "edge-gateway dir not found; skipping"
-            fi
-          else
-            echo "Cloudflare credentials not configured in secrets; skipping edge-gateway worker deploy."
-          fi
+          INFISICAL_ALLOW_EMPTY: "1"
+        run: python3 scripts/runtime/infisical_bootstrap.py python3 scripts/deploy/cf_worker_deploy.py deploy supremeai-core-edge --var "CF_COMMIT_SHA:${{ github.sha }}"
 
       - name: Deploy Studio Edge Proxy
         if: steps.cf_changes.outputs.proxy == 'true'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CI_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CF_COMMIT_SHA: ${{ github.sha }}
-        run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            if [ -d infrastructure/cloudflare-studio-proxy ]; then
-              cd infrastructure/cloudflare-studio-proxy
-              npx wrangler deploy --var CF_COMMIT_SHA:${{ github.sha }} || echo "Wrangler proxy deploy skipped or non-blocking"
-            else
-              echo "studio proxy dir not found; skipping"
-            fi
-          else
-            echo "Cloudflare credentials not configured in secrets; skipping proxy deploy."
-          fi
+          INFISICAL_HOST: https://app.infisical.com
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+          INFISICAL_ALLOW_EMPTY: "1"
+        run: python3 scripts/runtime/infisical_bootstrap.py python3 scripts/deploy/cf_worker_deploy.py deploy supremeai-studio --var "CF_COMMIT_SHA:${{ github.sha }}" || echo "::warning::Studio proxy deploy failed (non-blocking)"
 
       - name: Build & Deploy Studio to Cloudflare Pages
         if: steps.cf_changes.outputs.should_deploy == 'true'

@@ -169,6 +169,33 @@ async function triggerHourlyLearningSync() {
   }
 }
 
+/**
+ * #1506 B5 failover: same request against the supremeai-core-edge replica on
+ * another Cloudflare account (URL injected at deploy time from
+ * config/cloudflare_accounts.json). Returns null when unset or unreachable.
+ */
+async function fetchEdgeFailover(env, url, request, body, isBodyless) {
+  const base = env?.EDGE_GATEWAY_FAILOVER_URL;
+  if (!base) return null;
+  const target = new URL(url.pathname + url.search, base);
+  const headers = new Headers(request.headers);
+  headers.set("Host", target.host);
+  headers.set("X-Forwarded-Host", url.host);
+  headers.set("X-Edge-Failover", "1");
+  try {
+    return await fetch(target.toString(), {
+      method: request.method,
+      headers,
+      body: isBodyless ? undefined : body,
+      redirect: "manual",
+      signal: request.signal,
+    });
+  } catch (err) {
+    console.debug("EDGE_GATEWAY failover replica unreachable:", err);
+    return null;
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     resolveOrigin(env);
@@ -190,9 +217,12 @@ export default {
         commit: env?.CF_COMMIT_SHA || env?.GITHUB_SHA || "unknown",
         version: env?.APP_VERSION || "1.0.0",
         keepwarm: {
-          cron: "*/10 * * * *",
+          // Scheduled pings live in the dedicated supremeai-render-keepwarm
+          // Worker (account per config/cloudflare_accounts.json).
+          worker: "supremeai-render-keepwarm",
           targets: RENDER_SERVICES.map((s) => s.name),
         },
+        edgeFailover: Boolean(env?.EDGE_GATEWAY_FAILOVER_URL),
         timestamp: new Date().toISOString()
       }), {
         headers: { "Content-Type": "application/json", ...corsHeaders }
@@ -345,13 +375,27 @@ export default {
             signal: request.signal,
           });
           const edgeResp = await env.EDGE_GATEWAY.fetch(edgeReq);
+          // Replica only for idempotent reads on a 5xx: a POST may already
+          // have run on the primary, so it is never replayed.
+          if (edgeResp.status >= 500 && isBodyless) {
+            const failover = await fetchEdgeFailover(env, url, request, bufferedBody, isBodyless);
+            if (failover && failover.status < 500) {
+              return buildProxyResponse(failover, { ...corsHeaders, "X-Edge-Failover": "replica" });
+            }
+          }
           const isUnmatchedEdgeRoute =
             edgeResp.status === 404 && edgeResp.headers.get("X-Edge-Gateway-Unmatched") === "1";
           if (!isUnmatchedEdgeRoute) {
             return buildProxyResponse(edgeResp, corsHeaders);
           }
         } catch (err) {
-          console.debug("EDGE_GATEWAY service binding fallback to Studio Pages origin:", err);
+          // The binding itself threw (primary Worker down / over quota): the
+          // request never got an answer, so the replica may take it.
+          console.debug("EDGE_GATEWAY service binding failed; trying failover replica:", err);
+          const failover = await fetchEdgeFailover(env, url, request, bufferedBody, isBodyless);
+          if (failover) {
+            return buildProxyResponse(failover, { ...corsHeaders, "X-Edge-Failover": "replica" });
+          }
         }
       }
 
@@ -526,12 +570,11 @@ export default {
     // learning sync would target the module default instead of the configured
     // origin.
     resolveOrigin(env);
-    // 1. Hourly Empirical Learning Sync (24x daily cadence)
-    // Note: Render keep-warm is dedicated to cloudflare-render-keepwarm/worker.js on a 5-min cron SSOT.
-    // Runs at the top of each hour (minute 0-9)
-    const minutes = new Date().getUTCMinutes();
-    if (minutes < 10) {
-      ctx.waitUntil(triggerHourlyLearningSync());
-    }
+    resolveApiOrigin(env);
+    // Hourly Empirical Learning Sync — the only cron is "0 * * * *".
+    // #1506 B5: the old extra "*/10" trigger did no work except at minute 0,
+    // where it fired together with the hourly one and ran the sync twice;
+    // dropping it frees a cron slot on the account.
+    ctx.waitUntil(triggerHourlyLearningSync());
   }
 };
