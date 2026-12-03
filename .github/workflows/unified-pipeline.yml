@@ -52,13 +52,41 @@ on:
         required: false
         default: ""
         type: string
+      # বাংলা (মালিকের সিদ্ধান্ত): আগের আলাদা `deploy-rollback.yml` এখন এই pipeline-এর rollback lane।
+      # rollback_service != none হলে শুধু `rollback-resolve-targets` + `rollback` চলে — বাকি সব job skip;
+      # diff থেকে plan হয় না, SHA build না হলে fail-closed। Runbook: docs/runbooks/rollback.md
+      rollback_service:
+        description: "ROLLBACK lane — Render service to roll back (none = normal run)"
+        required: false
+        default: none
+        type: choice
+        options:
+          - none
+          - api
+          - browser
+          - mcp-tower
+          - core
+          - brain
+          - all
+      rollback_target_sha:
+        description: "ROLLBACK lane — known-good commit SHA or ref (full SHA, HEAD~N, short SHA; resolved against main)"
+        required: false
+        default: ""
+        type: string
+      rollback_reason:
+        description: "ROLLBACK lane — justification (recorded in the audit trail)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: unified-pipeline-${{ github.event.pull_request.number || github.ref }}
+  # বাংলা: rollback dispatch নিজস্ব group-এ (আগের `deploy-rollback`-এর মতো) — চলমান main push রানের
+  # পেছনে অপেক্ষা করে না, আর pending push রানকে cancel-ও করে না।
+  group: unified-pipeline-${{ github.event.pull_request.number || (github.event_name == 'workflow_dispatch' && inputs.rollback_service != 'none' && 'rollback') || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft == true }}
 
 # =============================================================================
@@ -110,7 +138,8 @@ jobs:
       contents: read
       pull-requests: write
     name: "Tier 1: 4-Level Runner Hierarchy Preflight (<10s)"
-    if: github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    # বাংলা: rollback dispatch-এ preflight skip — ফলে সব gate/deploy job-ও skip (needs chain)।
+    if: (github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     outputs:
@@ -187,7 +216,8 @@ jobs:
     needs: [resolve-execution-tier]
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     permissions:
@@ -488,7 +518,6 @@ jobs:
 
       - name: Install minimal dependencies
         run: |
-          python -m pip install --upgrade pip
           pip install -c core/requirements.lock -c gateway/requirements.lock ruff pytest pytest-asyncio pydantic pydantic-settings python-dotenv fastapi httpx pyyaml sqlalchemy redis pyjwt requests aiosqlite defusedxml
 
       - name: Critical Security & Architecture Guards Suite
@@ -520,10 +549,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      # বাংলা (#1466): `pip install --upgrade pip` সরানো (এখানে ও fast/heavy gate-এ) — setup-python-এর pip
+      # যথেষ্ট নতুন; self-upgrade প্রতি job-এ ~৩–৬s download ছিল। ছোট job-এ `cache: pip` ইচ্ছাকৃতভাবে নেই
+      # (১৩৫MB cache restore একটা ০.৭MB wheel-এর চেয়ে ধীর — #1466-এর মাপা ফল)।
       - name: Install readiness dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install pyyaml
+        run: python -m pip install 'PyYAML==6.0.3'
       - name: Verify readiness contract
         run: |
           test -f scripts/ci/readiness_contract.py
@@ -721,10 +751,13 @@ jobs:
 
   render-heavy-gate-fallback:
     name: "Tier 2: Heavy Test Battery (GitHub Ubuntu - Priority 3)"
-    if: always() && !cancelled() && needs.fast-gate.result == 'success' && needs.runtime-readiness.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-render-backend' || (needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner' && needs.render-heavy-gate-render-ci.result == 'failure' && needs.render-heavy-gate-render-ci.outputs.fallback_allowed == 'true'))
+    # বাংলা (#1412): heavy battery `syntax-and-governance-gate`-এর ফলও অপেক্ষা করে — সাম্প্রতিক PR
+    # ব্যর্থতার প্রায় সবই এই gate-এ, আগে heavy battery শুরু হয়ে cancel-এর আগে পর্যন্ত চলত।
+    # সফল পথে খরচ ~০–২৫s (syntax সাধারণত fast/runtime-এর কাছাকাছি শেষ হয়, critical path CodeQL)।
+    if: always() && !cancelled() && needs.fast-gate.result == 'success' && needs.runtime-readiness.result == 'success' && needs.syntax-and-governance-gate.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-render-backend' || (needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner' && needs.render-heavy-gate-render-ci.result == 'failure' && needs.render-heavy-gate-render-ci.outputs.fallback_allowed == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    needs: [resolve-execution-tier, fast-gate, runtime-readiness, render-heavy-gate-render-ci]
+    needs: [resolve-execution-tier, fast-gate, runtime-readiness, syntax-and-governance-gate, render-heavy-gate-render-ci]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -748,7 +781,6 @@ jobs:
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
           python -m pip install -r core/requirements.lock -r gateway/requirements.lock ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock aiosqlite fakeredis "mcp>=1.28.1,<2"
 
       - name: Run Full Unit & Component Guard Battery
@@ -774,7 +806,7 @@ jobs:
     if: (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-emergency'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    needs: [resolve-execution-tier, fast-gate, runtime-readiness]
+    needs: [resolve-execution-tier, fast-gate, runtime-readiness, syntax-and-governance-gate]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -798,7 +830,6 @@ jobs:
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
           python -m pip install -r core/requirements.lock -r gateway/requirements.lock ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock aiosqlite fakeredis "mcp>=1.28.1,<2"
 
       - name: Run Full Unit & Component Guard Battery
@@ -1188,7 +1219,7 @@ jobs:
 
   warning-summary:
     name: "Summarize Workflow Warnings"
-    if: always()
+    if: always() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
     needs: [verify-pr, codeql]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -1389,16 +1420,227 @@ jobs:
               echo ""
               echo "AUTO_ROLLBACK_ENABLED is not 'true' (production has no required reviewers). To roll back manually:"
               echo ""
-              echo "\`gh workflow run deploy-rollback.yml -f service=${rollback_service} -f target_sha=${target} -f reason=\"${reason}\"\`"
+              echo "\`gh workflow run unified-pipeline.yml --ref main -f rollback_service=${rollback_service} -f rollback_target_sha=${target} -f rollback_reason=\"${reason}\"\`"
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           echo "Auto-dispatching emergency rollback to ${target} for service ${rollback_service}..."
-          gh workflow run deploy-rollback.yml \
-            -f service="$rollback_service" \
-            -f target_sha="$target" \
-            -f reason="$reason" \
+          gh workflow run unified-pipeline.yml --ref main \
+            -f rollback_service="$rollback_service" \
+            -f rollback_target_sha="$target" \
+            -f rollback_reason="$reason" \
             --repo "$GITHUB_REPOSITORY"
+
+  # =========================================================================
+  # ROLLBACK LANE (আগে আলাদা `deploy-rollback.yml` ছিল — মালিকের সিদ্ধান্তে এখানে একীভূত)
+  # -------------------------------------------------------------------------
+  # বাংলা: শুধু `workflow_dispatch` + `rollback_service != none`-এ চলে; তখন resolve-execution-tier
+  # skip হওয়ায় বাকি সব gate/deploy job-ও skip। render.yaml-এ autoDeploy false, তাই rollback মানে
+  # একটা known-good SHA deploy। diff থেকে plan হয় না; REQUIRE_EXPECTED_SHA strict — Render "commit
+  # not indexed → branch HEAD" fallback প্রত্যাখ্যাত (নীরবে HEAD deploy rollback না করার চেয়েও খারাপ)।
+  # ব্যবহার: gh workflow run unified-pipeline.yml --ref main -f rollback_service=api \
+  #            -f rollback_target_sha=<sha> -f rollback_reason="..."   (Runbook: docs/runbooks/rollback.md)
+  # =========================================================================
+  rollback-resolve-targets:
+    # hierarchy-exception: manual emergency rollback lane (dispatch-only; never planned from a diff)
+    name: "Rollback: resolve targets"
+    if: github.event_name == 'workflow_dispatch' && inputs.rollback_service != 'none'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # বাংলা: আগের deploy-rollback.yml-এর মতোই environment নেই — non-main dispatch এখানে স্পষ্ট ত্রুটি দেয়।
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+      previous_sha: ${{ steps.previous.outputs.sha }}
+      # বাংলা (#1468): `steps.*` শুধু নিজের job-এ দৃশ্যমান — rollback job-এ resolved SHA
+      # পৌঁছাতে job output বাধ্যতামূলক।
+      target_sha: ${{ steps.resolve-sha.outputs.resolved }}
+    steps:
+      - name: Validate dispatch ref, target SHA and reason
+        env:
+          DISPATCH_REF: ${{ github.ref }}
+          TARGET_SHA: ${{ inputs.rollback_target_sha }}
+          REASON: ${{ inputs.rollback_reason }}
+        run: |
+          set -euo pipefail
+          if [ "$DISPATCH_REF" != refs/heads/main ]; then
+            echo "::error::Dispatch rollbacks from main only."
+            exit 1
+          fi
+          if [ -z "$TARGET_SHA" ]; then
+            echo "::error::rollback_target_sha must not be empty."
+            exit 1
+          fi
+          if [ -z "$REASON" ]; then
+            echo "::error::rollback_reason must not be empty (audit trail)."
+            exit 1
+          fi
+          echo "Target ref accepted for resolution: $TARGET_SHA"
+
+      - name: Record previous SHA (main HEAD at dispatch)
+        id: previous
+        env:
+          GITHUB_SHA_ENV: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          echo "sha=$GITHUB_SHA_ENV" >> "$GITHUB_OUTPUT"
+          echo "Previous SHA (main HEAD at dispatch): $GITHUB_SHA_ENV"
+
+      - name: Checkout canonical registry from dispatch main
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve target ref to full commit SHA
+        id: resolve-sha
+        env:
+          TARGET_SHA: ${{ inputs.rollback_target_sha }}
+        run: |
+          set -euo pipefail
+          RESOLVED=$(git rev-parse "$TARGET_SHA^{commit}" 2>/dev/null || git rev-parse "$TARGET_SHA" 2>/dev/null || true)
+          if [ -z "$RESOLVED" ] || ! printf '%s' "$RESOLVED" | grep -Eq '^[0-9a-fA-F]{40}$'; then
+            echo "::error::rollback_target_sha could not be resolved to a full 40-char commit SHA (got '${TARGET_SHA}')."
+            exit 1
+          fi
+          echo "resolved=$RESOLVED" >> "$GITHUB_OUTPUT"
+          echo "Resolved target SHA: $RESOLVED"
+
+      - name: Install service registry parser
+        run: python -m pip install 'PyYAML==6.0.3'
+
+      - name: Build rollback matrix from the forward deploy registry
+        id: matrix
+        env:
+          SERVICE: ${{ inputs.rollback_service }}
+          RENDER_API_SERVICE_ID: ${{ vars.RENDER_API_SERVICE_ID }}
+          RENDER_SCRAPER_SERVICE_ID: ${{ vars.RENDER_SCRAPER_SERVICE_ID || vars.RENDER_BROWSER_SERVICE_ID }}
+          RENDER_MCP_SERVICE_ID: ${{ vars.RENDER_MCP_SERVICE_ID }}
+          RENDER_BRAIN_SERVICE_ID: ${{ vars.RENDER_BRAIN_SERVICE_ID }}
+          RENDER_CI_RUNNER_SERVICE_ID: ${{ vars.RENDER_CI_RUNNER_SERVICE_ID }}
+        run: |
+          case "$SERVICE" in
+            api) targets=api ;;
+            browser) targets=scraper ;;
+            mcp-tower) targets=mcp ;;
+            core) targets=core ;;
+            brain) targets=brain ;;
+            all) targets=api,scraper,mcp ;;
+            *) echo "::error::Unsupported rollback service."; exit 1 ;;
+          esac
+          python scripts/ci/plan_render_deploys.py --force --targets "$targets" --require-configured
+
+  rollback:
+    # hierarchy-exception: manual emergency rollback lane (dispatch-only; never planned from a diff)
+    name: "Roll back ${{ matrix.service }}"
+    needs: rollback-resolve-targets
+    if: github.event_name == 'workflow_dispatch' && inputs.rollback_service != 'none' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    # বাংলা (#1468): `production`-এ এখন required reviewer নেই — তাই এটা নিজে approval gate নয়।
+    # reviewer যোগ হলে প্রতিটি rollback leg অনুমোদনের অপেক্ষা করবে; auto-dispatch opt-in
+    # (vars.AUTO_ROLLBACK_ENABLED) — দেখুন deploy-render-services।
+    environment: production
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.rollback-resolve-targets.outputs.matrix) }}
+    concurrency:
+      group: render-service-${{ matrix.service_id }}
+      cancel-in-progress: false
+    steps:
+      # The target SHA is data for Render, not executable verification policy.
+      - name: Checkout the main revision that dispatched this workflow
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate that the target SHA is an ancestor of dispatch main
+        env:
+          TARGET_SHA: ${{ needs.rollback-resolve-targets.outputs.target_sha }}
+        run: |
+          set -euo pipefail
+          # বাংলা (#1468): ফাঁকা SHA মানে wiring বাগ — অস্পষ্ট "not an ancestor" নয়, স্পষ্ট ত্রুটি।
+          if [ -z "$TARGET_SHA" ]; then
+            echo "::error::Resolved target SHA did not reach the rollback job (rollback-resolve-targets output empty)."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$TARGET_SHA" HEAD; then
+            echo "::error::Target ${TARGET_SHA} is not an ancestor of dispatch main."
+            exit 1
+          fi
+          echo "Target ${TARGET_SHA} is on main ✓"
+
+      - name: Trigger the rollback deploy and poll to a terminal state
+        id: deploy
+        env:
+          RENDER_SERVICE_ID: ${{ matrix.service_id }}
+          RENDER_HEALTH_PATH: ${{ matrix.health_path }}
+          EXPECTED_SHA: ${{ needs.rollback-resolve-targets.outputs.target_sha }}
+          REQUIRE_EXPECTED_SHA: "1"
+          RENDER_WAIT_TIMEOUT_SECONDS: "600"
+          RENDER_API_KEY: ${{ secrets[matrix.api_key_env] || secrets[matrix.api_key_alias_env] }}
+        run: python scripts/ci/render_trigger_deploy.py
+
+      - name: Verify the rollback landed (source revision, not only health)
+        id: attest
+        env:
+          RENDER_DEPLOY_ID: ${{ steps.deploy.outputs.deploy_id }}
+          RENDER_SERVICE_ID: ${{ matrix.service_id }}
+          EXPECTED_SHA: ${{ needs.rollback-resolve-targets.outputs.target_sha }}
+          RELEASE_URL: ${{ steps.deploy.outputs.release_url }}
+          RENDER_API_KEY: ${{ secrets[matrix.api_key_env] || secrets[matrix.api_key_alias_env] }}
+        run: python scripts/ci/render_deploy_attestation.py
+
+      - name: Canary for the rollback service
+        id: canary
+        if: ${{ !cancelled() && steps.deploy.outputs.health_url != '' }}
+        env:
+          RENDER_SERVICE_NAME: ${{ matrix.service }}
+          RENDER_CANARY_URL: ${{ steps.deploy.outputs.health_url }}
+        run: python scripts/ci/render_canary.py
+
+      - name: Post rollback summary
+        if: always()
+        env:
+          SERVICE: ${{ matrix.service }}
+          PREVIOUS_SHA: ${{ needs.rollback-resolve-targets.outputs.previous_sha }}
+          TARGET_SHA: ${{ needs.rollback-resolve-targets.outputs.target_sha }}
+          REASON: ${{ inputs.rollback_reason }}
+          OPERATOR: ${{ github.actor }}
+          OUTCOME: ${{ job.status }}
+          DEPLOY: ${{ steps.deploy.outputs.deploy_status || steps.deploy.outcome }}
+          DEPLOY_ID: ${{ steps.deploy.outputs.deploy_id }}
+          ATTESTATION: ${{ steps.attest.outputs.release_status || steps.attest.outcome }}
+          CANARY: ${{ steps.canary.outcome }}
+        run: |
+          set -euo pipefail
+          # Keep the summary table intact even if the reason contains pipes/newlines.
+          reason="$(printf '%s' "$REASON" | tr '\n' ' ' | tr '|' '/')"
+
+          {
+            echo "## Rollback: ${SERVICE} (\`${SERVICE}\`)"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Service | \`${SERVICE}\` |"
+            echo "| Previous SHA (main HEAD at dispatch) | \`${PREVIOUS_SHA}\` |"
+            echo "| Rolled back to | \`${TARGET_SHA}\` |"
+            echo "| Reason | ${reason} |"
+            echo "| Operator | @${OPERATOR} |"
+            echo "| Outcome | ${OUTCOME} |"
+            echo ""
+            echo "Database migrations are NOT reverted by this workflow (see docs/runbooks/rollback.md)."
+            echo "- Deploy: $DEPLOY (${DEPLOY_ID:-no deploy ID})"
+            echo "- Release attestation: $ATTESTATION"
+            echo "- Health canary: $CANARY"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "::notice title=Rollback ${SERVICE} (${OUTCOME})::previous=${PREVIOUS_SHA} target=${TARGET_SHA} operator=@${OPERATOR} reason=${reason}"
 
   render-mesh-parity:
     name: "Mesh parity gate — every Render service vs its path-expected SHA"
@@ -1411,7 +1653,7 @@ jobs:
     # are at the release commit their watch_paths last expected. Set the repo
     # variable MESH_PARITY_FAIL_OPEN=1 during the one-time re-sync to downgrade
     # entries to warnings.
-    if: always() && github.ref == 'refs/heads/main'
+    if: always() && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
@@ -1481,7 +1723,7 @@ jobs:
     # and contains() was ALWAYS false: the keep-warm worker and edge proxy never
     # auto-deployed (every run 2026-11-21..27 shows this job "skipped").
     if: |
-      always() && github.ref == 'refs/heads/main' &&
+      always() && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') &&
       (
         github.event_name == 'push' ||
         (github.event_name == 'workflow_dispatch' && inputs.force_deploy == true && (
@@ -1666,7 +1908,7 @@ jobs:
     # human-initiated dispatch.
     if: |
       always() && github.ref == 'refs/heads/main' &&
-      github.event_name == 'workflow_dispatch' && inputs.force_deploy == true &&
+      github.event_name == 'workflow_dispatch' && inputs.force_deploy == true && inputs.rollback_service == 'none' &&
       (
         contains(inputs.target_service, 'all') ||
         contains(inputs.target_service, 'vercel')
@@ -1965,6 +2207,7 @@ jobs:
 
   sync-deployment-config-check:
     name: Sync deployment config check (SSOT drift)
+    if: (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -2012,10 +2255,17 @@ jobs:
     #   • মোছার আগে লগ-জিপ TelDrive-এ আপলোড; আপলোড নিশ্চিত না হলে কিছুই মোছা হয় না (fail-closed)।
     #   • রবিবারের nightly-তে supremeai + supremeai-public-এর পূর্ণ git bundle → TelDrive (squash শুধু ম্যানুয়াল)।
     #   পুরোনো ops-maintenance `workflow-runs-retention` purge ধাপ (success-ও মুছত) সরানো হয়েছে — একক janitor।
+    #   • pull_request (মালিকের সিদ্ধান্ত — আলাদা hourly cron pipeline নয়): হালকা `--noise-only` lane —
+    #     শুধু ১ ঘণ্টার পুরোনো relay success রান মোছে (≤100), trusted base-এর script দিয়ে; ব্যর্থ হলেও
+    #     PR লাল হয় না (step continue-on-error)। fork/dependabot PR-এ চলে না।
     name: "🧹 Pipeline Log Cleanup + TelDrive Backup"
     if: >-
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      (github.ref == 'refs/heads/main' &&
+       (github.event_name == 'push' || github.event_name == 'schedule' ||
+        (github.event_name == 'workflow_dispatch' && inputs.rollback_service == 'none'))) ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       github.actor != 'dependabot[bot]')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     # বাংলা: একক janitor দুই repo-র মালিক; এক repo ব্যর্থ হলে অন্যটি বাতিল নয়।
@@ -2024,7 +2274,9 @@ jobs:
       matrix:
         repo: [Supremeai-bd/supremeai, Supremeai-bd/supremeai-public]
     concurrency:
-      group: ci-log-cleanup-${{ matrix.repo }}
+      # বাংলা: PR lane প্রতি রানে আলাদা group — pending PR job concurrency-তে cancel হয়ে PR রান
+      # "cancelled" দেখাবে না; একই রান দুবার মুছলে 404 = ইতিমধ্যে মোছা (নিরাপদ)।
+      group: ci-log-cleanup-${{ matrix.repo }}${{ github.event_name == 'pull_request' && format('-pr-{0}', github.run_id) || '' }}
       cancel-in-progress: false
     permissions:
       actions: write
@@ -2036,8 +2288,11 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          # বাংলা: PR lane-এ PR-এর নয়, base (main)-এর script চলে — actions:write token PR কোডের হাতে নয়।
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
           persist-credentials: false
       - name: Enforce LF line endings (.gitattributes)
+        if: github.event_name != 'pull_request'
         run: |
           git add --renormalize .
           if ! git diff --cached --quiet; then
@@ -2049,9 +2304,10 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install archive encryption (only when TELDRIVE_ENCRYPTION_KEY is set)
-        if: env.TELDRIVE_ENCRYPTION_KEY != ''
+        if: env.TELDRIVE_ENCRYPTION_KEY != '' && github.event_name != 'pull_request'
         run: python -m pip install -q 'cryptography==50.0.2'
       - name: Archive logs to TelDrive, then delete per retention policy
+        if: github.event_name != 'pull_request'
         env:
           # বাংলা: GITHUB_TOKEN অন্য repo-তে write পারে না; public leg-এ বিদ্যমান PAT চাই।
           GH_TOKEN: ${{ matrix.repo == github.repository && github.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
@@ -2060,6 +2316,15 @@ jobs:
         run: |
           test -n "$GH_TOKEN" || { echo "::error::Cross-repo log cleanup token missing; কোনো log মুছবে না।"; exit 1; }
           python scripts/ci/purge_stale_workflow_runs.py --mode "$MODE" --max-deletions 200
+      - name: Relay noise cleanup (PR lane — success relay runs older than 1h)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ matrix.repo == github.repository && github.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          GH_REPO: ${{ matrix.repo }}
+        run: |
+          test -n "$GH_TOKEN" || { echo "::warning::Cross-repo token missing — PR noise lane skipped."; exit 0; }
+          python scripts/ci/purge_stale_workflow_runs.py --noise-only --noise-max 100 --archive none
       - name: Weekly full-history git bundle (supremeai + supremeai-public) → TelDrive
         if: matrix.repo == github.repository && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
@@ -2087,7 +2352,8 @@ jobs:
     name: "🔁 Public Mirror Sync (supremeai-public ↔ public-mirror/)"
     if: >-
       github.ref == 'refs/heads/main' && (
-        github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+        github.event_name == 'push' ||
+        (github.event_name == 'workflow_dispatch' && inputs.rollback_service == 'none') ||
         (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push' &&
          github.event.client_payload.skip_mirror != 'true'))
     runs-on: ubuntu-latest
