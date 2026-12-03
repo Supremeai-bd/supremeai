@@ -1,3 +1,4 @@
+import { prepareIssueLabels } from "../lib/issue_label_policy.js";
 import { wakeIssueLifecycle } from "../lib/issue_lifecycle.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -1259,9 +1260,19 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
     requireAgentOrAbove();
     const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
     if (!token) throw new Error("GITHUB_TOKEN is not configured");
-    return httpJson(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${issueNum}${suffix}`, {
+    const headers = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "SupremeAI-Control-Tower/1.0" };
+    const baseUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+    if (method === "PATCH" && suffix === "" && payload && typeof payload === "object" && "labels" in payload) {
+      const patch = payload as Record<string, unknown>;
+      if (!Array.isArray(patch.labels)) throw new Error("Issue labels must be an array");
+      // বাংলা: owner-action queue label migration admin review ছাড়া নয়।
+      if (!((repo === "supremeai" && issueNum === 966) || (repo === "supremeai-public" && issueNum === 425))) {
+        patch.labels = await prepareIssueLabels(patch.labels, baseUrl, headers);
+      }
+    }
+    return httpJson(`${baseUrl}/issues/${issueNum}${suffix}`, {
       method,
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "SupremeAI-Control-Tower/1.0" },
+      headers,
       body: JSON.stringify(payload),
     });
   };

@@ -11,13 +11,10 @@
 চুক্তি:
   ensure_labels(["a", "b"]) → প্রতিটি লেবেল existence-check + অনুপস্থিত হলে
   সৃষ্টি (idempotent, race-tolerant) → issue-create-এর জন্য প্রস্তুত তালিকা
-  return। একটি `gh label list` কলে সব existence যাচাই (per-process cache)।
+  return। Paginated gh api দিয়ে সম্পূর্ণ existence যাচাই।
 
-ডিজাইন-সিদ্ধান্ত (founder-নীতি "keep everything dynamic"):
-  - কোনো হার্ডকোড লেবেল-তালিকা নেই — নতুন caller ভবিষ্যতে যে-কোনো লেবেল
-    চাইলে স্বয়ংক্রিয়ভাবে তৈরি হবে; রিপো-র লেবেল-শব্দভান্ডার ব্যবহা-নির্ভর।
-  - Infrastructure-failure (gh missing/token invalid) হলে LabelEnsureError
-    raise — নীরব ডিগ্রেড নয় (যে-বাগ ফিক্স করছি সেটাই নীরবতা ছিল)।
+বাংলা: #1387 migration — known type aliases normalize; অজানা নতুন definition
+policy ছাড়া নয়। Existing machine labels retained; failure caller bypass করবে না।
 """
 
 from __future__ import annotations
@@ -26,7 +23,11 @@ import argparse
 import json
 import subprocess
 import sys
-from functools import lru_cache
+from pathlib import Path
+
+# বাংলা: Tower image-এও একই static policy file; আলাদা runtime registry নয়।
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "infrastructure/mcp-control-plane/sidecars"))
+from issue_label_policy import LabelPolicyError, POLICY, validate_new_labels
 
 DEFAULT_REPO = "Supremeai-bd/supremeai"
 
@@ -35,12 +36,9 @@ class LabelEnsureError(RuntimeError):
     """Label existence যাচাই/সৃষ্টি অবকাঠামোগতভাবে ব্যর্থ — নীরব ডিগ্রেড নিষেধ।"""
 
 
-@lru_cache(maxsize=4)
 def _existing_labels(repo: str) -> frozenset[str]:
-    """রিপোর বর্তমান লেবেল-সেট (per-process cache; এক স্ক্যানে একবারই নেটওয়ার্ক)।"""
-    cmd = ["gh", "label", "list", "--limit", "300", "--json", "name"]
-    if repo:
-        cmd.extend(["--repo", repo])
+    """রিপোর বর্তমান লেবেল-সেট (সম্পূর্ণ paginated read; stale cache নয়)।"""
+    cmd = ["gh", "api", "--paginate", "--slurp", f"repos/{repo}/labels?per_page=100"]
     try:
         res = subprocess.run(
             cmd, capture_output=True, text=True, encoding="utf-8",
@@ -53,10 +51,17 @@ def _existing_labels(repo: str) -> frozenset[str]:
             f"gh label list failed (exit {res.returncode}): {(res.stderr or '')[:200]}"
         )
     try:
-        return frozenset(
-            item["name"] for item in json.loads(res.stdout or "[]") if item.get("name")
-        )
-    except (json.JSONDecodeError, AttributeError) as exc:
+        pages = json.loads(res.stdout)
+        if not isinstance(pages, list) or not pages or not all(isinstance(page, list) for page in pages):
+            raise ValueError("Expected complete paginated label arrays")
+        names = []
+        for page in pages:
+            for item in page:
+                if not isinstance(item, dict) or not isinstance(item.get("name"), str) or not item["name"]:
+                    raise ValueError("Malformed GitHub label definition")
+                names.append(item["name"])
+        return frozenset(names)
+    except (ValueError, TypeError) as exc:
         raise LabelEnsureError(f"gh label list output parse failed: {exc}") from exc
 
 
@@ -64,7 +69,7 @@ def _create_label(label: str, repo: str) -> bool:
     """অনুপস্থিত লেবেল সৃষ্টি। Race-tolerant: সমান্তরাল creator-এ ইতিমধ্যে
     তৈরি হয়ে গেলে ("already exists") সেটা সাফল্যই ধরা হয়।
     Return: True = এই কলে তৈরি হলো বা ইতিমধ্যে আছে।"""
-    cmd = ["gh", "label", "create", label]
+    cmd = ["gh", "label", "create", label, "--color", POLICY["canonical_color"]]
     if repo:
         cmd.extend(["--repo", repo])
     try:
@@ -77,7 +82,7 @@ def _create_label(label: str, repo: str) -> bool:
     if res.returncode == 0:
         return True
     stderr = (res.stderr or "").lower()
-    if "already exists" in stderr:
+    if "already exists" in stderr and label.casefold() in {name.casefold() for name in _existing_labels(repo)}:
         return True  # race-lost কিন্তু লক্ষ্য পূর্ণ — লেবেল এখন আছে
     raise LabelEnsureError(
         f"gh label create '{label}' failed (exit {res.returncode}): {(res.stderr or '')[:200]}"
@@ -91,16 +96,15 @@ def ensure_labels(labels: list[str], repo: str = DEFAULT_REPO) -> list[str]:
     - সব লেবেল ইতিমধ্যে থাকলে কোনো লেখা-কল হয় না (শুধু একটি list-কল)।
     - LabelEnsureError = infrastructure-failure — caller স্পষ্টভাবে সামলাবে।
     """
-    cleaned: list[str] = []
-    for lbl in labels:
-        text = (lbl or "").strip()
-        if text and text not in cleaned:
-            cleaned.append(text)
-    if not cleaned:
+    if not labels:
         return []
     existing = _existing_labels(repo)
+    try:
+        cleaned = validate_new_labels(labels, existing)
+    except LabelPolicyError as exc:
+        raise LabelEnsureError(str(exc)) from exc
     for lbl in cleaned:
-        if lbl not in existing:
+        if lbl.casefold() not in {name.casefold() for name in existing}:
             _create_label(lbl, repo)
     return cleaned
 

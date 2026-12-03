@@ -1,3 +1,4 @@
+import { prepareIssueLabels } from "../../lib/issue_label_policy.js";
 import { buildAccountRegistry } from "../../registry/account.registry.js";
 import { httpRequest, bearerAuth } from "../../lib/http.js";
 import { pullsEndpoint, pullsQuery } from "../../lib/github_pagination.js";
@@ -273,6 +274,7 @@ export async function createIssue(
   labels?: string[]
 ): Promise<{ number: number; htmlUrl: string; title: string }> {
   const { apiKey: token, baseUrl } = await getAccountConfig(accountIdOrRepo);
+  const canonicalLabels = labels ? await prepareIssueLabels(labels, baseUrl, githubHeaders(token)) : undefined;
   const res = await httpRequest<{ number?: number; html_url?: string; message?: string }>(`${baseUrl}/issues`, {
     method: "POST",
     headers: {
@@ -282,7 +284,7 @@ export async function createIssue(
     body: {
       title,
       body,
-      ...(labels && labels.length > 0 ? { labels } : {}),
+      ...(canonicalLabels && canonicalLabels.length > 0 ? { labels: canonicalLabels } : {}),
     },
     timeoutMs: 15_000,
   });

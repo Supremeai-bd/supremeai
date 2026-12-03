@@ -28,7 +28,7 @@ AREA_KEYWORDS = {
 }
 
 TYPE_KEYWORDS = {
-    "bug": ["bug", "broken", "crash", "error", "fail", "500", "404", "traceback"],
+    "type:bug": ["bug", "broken", "crash", "error", "fail", "500", "404", "traceback"],
     "type:dead-code": ["dead", "orphan", "unused", "zero importer", "0 importers"],
     "type:duplication": ["duplicate", "redundant", "competing", "fragmented"],
     "type:security": ["security", "vulnerability", "secret", "credential", "injection", "auth"],

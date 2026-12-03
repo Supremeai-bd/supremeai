@@ -55,10 +55,15 @@ def gh_issue_create(title: str, body: str, labels: list[str]) -> None:
     # করে (৩৩ security-finding silent-loss-এর কারণ)। তাই create-এর আগে
     # shared label-ensure — অনুপস্থিত লেবেল idempotently সৃষ্টি হয়।
     try:
-        from agents.gh_label_ensure import ensure_labels
-        labels = ensure_labels(labels)
+        # বাংলা: core.agents-এর সঙ্গে package-name collision নয়।
+        if __package__:
+            from .gh_label_ensure import ensure_labels
+        else:
+            from gh_label_ensure import ensure_labels
+        labels = ensure_labels(labels, repo=REPO)
     except Exception as exc:
-        print(f"  ⚠️ label-ensure skipped: {exc}")
+        print(f"  ❌ label-ensure blocked issue creation: {exc}")
+        return
     cmd = [
         "gh", "issue", "create",
         "--repo", REPO,
