@@ -85,7 +85,7 @@ fi
 # Required env (GH_TOKEN: explicit env -> gh auth token fallback -> fail)
 : "${GH_TOKEN:=$(gh auth token 2>/dev/null || true)}"
 
-export GH_REPO="${GH_REPO:-SaifulHaqueNiloy/supremeai}"
+export GH_REPO="${GH_REPO:-Supremeai-bd/supremeai}"
 : "${GH_TOKEN:?GH_TOKEN required -- run: gh auth login}"
 
 # ─── Pre-check: already claimed? ────────────────────────────────────────
