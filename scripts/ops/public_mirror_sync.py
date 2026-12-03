@@ -168,6 +168,11 @@ def main(argv: list[str] | None = None) -> int:
     except subprocess.CalledProcessError as exc:
         print(f"::error::mirror sync failed: {exc.cmd[:3]} → {exc.stderr.strip()[:300]}", file=sys.stderr)
         return 1
+    if result.startswith("skipped"):
+        # বাংলা মন্তব্য (#1371): সিড না-হওয়া মিরর প্রতিটি সিঙ্ক নীরবে বাদ দিত (সবুজ চেক, কোনো কাজ নয়) —
+        # এখন ::warning:: annotation, যাতে রান-সারাংশে স্পষ্ট দেখা যায়; exit 0 অক্ষত (সিড owner-সিদ্ধান্ত)।
+        print(f"::warning::mirror {args.direction}: {result}")
+        return 0
     print(f"mirror {args.direction}: {result}")
     return 0
 
