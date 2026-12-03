@@ -6,6 +6,12 @@ from collections import deque
 from core.monitoring.logging_config import logger
 
 
+def _is_error_status(status_code: int) -> bool:
+    """বাংলা: 5xx ও 429 (provider rate-limit) — দুটোই provider-অসুস্থতা; আগে 429 গোনা হতো না,
+    তাই বাস্তব rate-limit storm-এ breaker কখনো খুলত না (core/tests/chaos)।"""
+    return status_code == 429 or 500 <= status_code < 600
+
+
 class PredictiveMetricsTracker:
     """
     ট্রাফিক প্যাটার্ন, লেটেন্সি (p95/p99) এবং এরর রেট (5xx status codes) ট্র্যাক করার জন্য স্লাইডিং উইন্ডো মেট্রিক ট্র্যাকার।
@@ -42,7 +48,7 @@ class PredictiveMetricsTracker:
             self.ewma_latency = (self.alpha * latency_ms) + ((1 - self.alpha) * self.ewma_latency)
 
         # Consecutive errors পর্যবেক্ষণ করা
-        if 500 <= status_code < 600:
+        if _is_error_status(status_code):
             self.consecutive_errors += 1
         else:
             self.consecutive_errors = 0
@@ -81,7 +87,7 @@ class PredictiveMetricsTracker:
         """
         if not self.status_codes:
             return 0.0
-        error_count = sum(1 for _, code in self.status_codes if 500 <= code < 600)
+        error_count = sum(1 for _, code in self.status_codes if _is_error_status(code))
         return (error_count / len(self.status_codes)) * 100.0
 
     def is_anomaly_detected(self) -> bool:

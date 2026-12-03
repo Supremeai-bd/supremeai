@@ -430,15 +430,18 @@ def main() -> int:
 
     pending: list[Path] = []
     already: list[Path] = []
-    blocked = False
+    # বাংলা (#9 register + public atomic-2 মিলিয়ে): একটি invalid/conflicting patch আগে পুরো batch থামাত —
+    # বাকি সুস্থ patch-এর apply ও already-landed cleanup-ও আটকে main টানা লাল থাকত। এখন সমস্যাগ্রস্ত
+    # patch জানানো হয় ও input হিসেবে থেকে যায় (consume নয়), বাকিগুলো চলে, শেষে exit 1 (কখনো নীরবে green নয়)।
+    blocked: list[str] = []
     for p in patches:
         valid, msg = validate_patch(p)
         if valid is None:
             print(f"  [retired] {msg}")
             continue
         if not valid:
-            print(f"Error validating {p.name}: {msg}")
-            blocked = True
+            print(f"::error::Invalid patch {p.name}: {msg} — skipped; other patches continue.")
+            blocked.append(p.name)
             continue
         can_apply, check_msg = verify_patch_apply(target_dir, p)
         if can_apply:
@@ -447,8 +450,8 @@ def main() -> int:
             print(f"  [already-landed] {p.name}: reverse-check OK on clean main.")
             already.append(p)
         else:
-            print(f"Conflict error for {p.name}: {check_msg}")
-            blocked = True
+            print(f"::error::Conflict for {p.name}: {check_msg} — skipped; other patches continue.")
+            blocked.append(p.name)
 
     if args.dry_run or not (args.apply or args.create_pr):
         print("[read-only] Validation completed; no files/PRs changed.")
@@ -464,8 +467,6 @@ def main() -> int:
         except Exception as exc:
             cleanup_failed = True
             print(f"[cleanup-error] Source cleanup failed; retry required: {exc}")
-    if blocked:
-        return 1
 
     for p in pending:
         success, msg = apply_patch(target_dir, p)
@@ -480,6 +481,9 @@ def main() -> int:
         ):
             return 1
 
+    if blocked:
+        print(f"[apply_cross_repo_patch] Completed with {len(blocked)} blocked patch(es): {', '.join(blocked)}")
+        return 1
     if cleanup_failed:
         return 1
 

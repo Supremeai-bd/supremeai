@@ -32,6 +32,7 @@ NEEDS_OWNER_REVIEW = "queue:needs-owner-review"
 CONSOLIDATED = "queue:consolidated"
 HOLD_MARKER = "<!-- owner-approval-hold -->"
 CONFLICT_MARKER = "<!-- owner-bundle-conflict -->"
+PROVENANCE_MARKER = "<!-- owner-approval-provenance -->"
 # বাংলা: এগুলো থাকলে bundle-এ নেওয়া হয় না (নিজস্ব সমস্যা আগে মিটুক)।
 SKIP_LABELS = {"queue:needs-fix", "hold:needs-fix", "queue:blocked", "queue:fold-conflict", "queue:no-consolidate"}
 LANDING_JOB = "PR Landing Decision"
@@ -118,6 +119,14 @@ def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
         return {"admin": False, "held": False}
     approver = guard.owner_approval(pr, files, repo=repo, head_sha=head_sha, base_sha=base_sha, api=api)
     if approver:
+        if " via " in approver:
+            # বাংলা (খ): public-এ owner-এর Approve-ই যথেষ্ট — hold নয়, কে কোথায় Approve করেছেন তা লিখে রাখা।
+            if NEEDS_OWNER_REVIEW in _labels(pr):
+                api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{NEEDS_OWNER_REVIEW}", check=False)
+            _upsert_comment(repo, number, PROVENANCE_MARKER, (
+                f"{PROVENANCE_MARKER}\n✅ approved by {approver}\n\n"
+                "এই auto-sync PR-এর পরিবর্তন public-এ owner-অনুমোদিত patch-এর সাথে হুবহু এক "
+                "(patch sha256 + diff মিলেছে) — এখানে আলাদা Approve লাগবে না। নতুন commit এলে আবার যাচাই হবে।"), api)
         return {"admin": True, "held": False, "approved_by": approver}
     result = hold(repo, number, reasons, api=api, early=True, do_bundle=False)
     return {"admin": True, "held": bool(result.get("held")), "reasons": reasons}

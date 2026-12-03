@@ -155,3 +155,14 @@ def test_approval_of_an_early_held_pr_reruns_the_whole_waiting_run():
     assert oa.approved(REPO, 5, "itnjel", api=api)["action"] == "rerun_landing"
     assert (f"repos/{REPO}/actions/runs/7/rerun", None) in api.writes("POST")
     assert (f"repos/{REPO}/actions/jobs/77/rerun", None) not in api.writes("POST")
+
+
+def test_precheck_provenance_approval_releases_hold_and_says_who(monkeypatch):
+    """বাংলা (খ): public owner-এর Approve-এ auto-sync PR — hold নয়, "approved by X via public#N" মন্তব্য।"""
+    api = _precheck_api(monkeypatch, _pr(8, [oa.NEEDS_OWNER_REVIEW, "auto-sync"]), ["render.yaml: deploy"],
+                        approver="itnjel via supremeai-public#570")
+    result = oa.precheck(REPO, 8, api=api)
+    assert result == {"admin": True, "held": False, "approved_by": "itnjel via supremeai-public#570"}
+    assert (f"repos/{REPO}/issues/8/labels/{oa.NEEDS_OWNER_REVIEW}", None) in api.writes("DELETE")
+    body = next(p["body"] for path, p in api.writes("POST") if path.endswith("/comments"))
+    assert oa.PROVENANCE_MARKER in body and "approved by itnjel via supremeai-public#570" in body

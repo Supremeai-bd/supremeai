@@ -343,6 +343,7 @@ HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:blocked", FOLD_CONFLI
 AUTO_CONFLICT_NOTE_PREFIX = "auto-hold:"
 AUTO_CONFLICT_FIX_NOTE = "auto-hold: merge conflict with base branch — resolve conflict to resume auto-merge"
 AUTO_CI_FIX_NOTE = "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
+AUTO_UNKNOWN_FIX_NOTE = "auto-hold: live PR state unavailable — previous queue:needs-fix kept until it can be re-checked"
 # বাংলা: human/owner hold — effective head নির্ণয়ে এগুলো থাকলে PR বাদ। `queue:needs-fix` লেবেল ইচ্ছাকৃতভাবে
 # নেই: সেটা system-managed, প্রতি sync-এ live অবস্থা (conflict/CI) থেকে নতুন করে status হিসেবে গণনা হয়;
 # fix push-এর পর পুরনো লেবেল থাকলেও PR যেন head হতে পারে।
@@ -394,7 +395,7 @@ def _pr_live_meta(repo: str, pr_num: int) -> tuple[set[str] | None, str, bool]:
                 ],
                 text=True,
                 stderr=subprocess.DEVNULL,
-                timeout=15,
+                timeout=30,  # বাংলা: বড় (bundle) PR-এর files json-এ ১৫s প্রায়ই ছাড়িয়ে যেত → অজানা অবস্থা
             )
             data = json.loads(out)
             files = {f["path"] for f in (data.get("files") or []) if "path" in f}
@@ -408,7 +409,9 @@ def _pr_live_meta(repo: str, pr_num: int) -> tuple[set[str] | None, str, bool]:
             )
             if mergeable != "UNKNOWN" or attempt + 1 >= _UNKNOWN_MERGEABLE_RETRIES:
                 return files, mergeable, ci_failed
-        except Exception:
+        except Exception as exc:
+            # বাংলা: অজানা অবস্থা = (None, "", False); quarantine আগের queue:needs-fix বহাল রাখে।
+            print(f"::warning::{repo}#{pr_num}: live PR state পড়া গেল না ({type(exc).__name__})", file=sys.stderr)
             return None, "", False
         if _UNKNOWN_MERGEABLE_SLEEP > 0:
             time.sleep(_UNKNOWN_MERGEABLE_SLEEP)
@@ -462,11 +465,15 @@ def _cached_live_meta(
 def quarantine_conflicting_entries(
     entries: list[dict[str, Any]],
     meta_cache: dict[tuple[str, int], tuple[set[str] | None, str, bool]] | None = None,
+    pr_labels: dict[tuple[str, int], list[str]] | None = None,
 ) -> dict[str, list[str]]:
     """বাংলা মন্তব্য: কনফ্লিক্ট থাকা যেকোনো PR-কে স্বয়ংক্রিয়ভাবে status='needs-fix' (queue:needs-fix hold)
     করে হোল্ডে পাঠায়, এবং কনফ্লিক্ট সমাধান হয়ে MERGEABLE হলে স্বয়ংক্রিয় হোল্ড খুলে status='open' করে।
     ম্যানুয়াল fix_note (যেটি auto-hold: দিয়ে শুরু নয়) কখনোই মোছা হয় না।
     """
+    # বাংলা — label-flapping fix (#1513 প্রমাণ, ২০২৬-১২-০৩): live state পড়া না গেলে (gh timeout/API
+    # ত্রুটি) লাল-CI PR "সুস্থ" গণ্য হয়ে rank পেত (20:04 rank-1, 20:07 rank-2), পরের সফল পড়ায় আবার
+    # needs-fix — ওলটপালট। এখন অজানা অবস্থায় বর্তমান queue:needs-fix থাকলে hold বহাল (প্রমাণ ছাড়া মুক্তি নয়)।
     quarantined: list[str] = []
     released: list[str] = []
     for entry in entries:
@@ -475,7 +482,12 @@ def quarantine_conflicting_entries(
             continue
         repo = str(entry["repo"])
         pr_num = int(entry["pr"])
-        _, mergeable, ci_failed = _cached_live_meta(repo, pr_num, meta_cache)
+        files, mergeable, ci_failed = _cached_live_meta(repo, pr_num, meta_cache)
+        if files is None and not mergeable:
+            if st == "open" and STATUS_LABELS["needs-fix"] in set((pr_labels or {}).get((repo, pr_num), ())):
+                entry["status"] = "needs-fix"
+                entry["fix_note"] = AUTO_UNKNOWN_FIX_NOTE
+            continue
         if mergeable == "CONFLICTING":
             if st == "open":
                 entry["status"] = "needs-fix"
@@ -799,7 +811,7 @@ def main() -> int:
     else:
         report = {"dropped": [], "added": [], "reordered": False}
     meta_cache: dict[tuple[str, int], tuple[set[str] | None, str, bool]] = {}
-    q_report = quarantine_conflicting_entries(entries, meta_cache)
+    q_report = quarantine_conflicting_entries(entries, meta_cache, pr_labels)
     if q_report["quarantined"]:
         print(
             f"::notice::Auto-hold (queue:needs-fix): কনফ্লিক্ট থাকায় হোল্ডে পাঠানো হয়েছে — {', '.join(q_report['quarantined'])}",

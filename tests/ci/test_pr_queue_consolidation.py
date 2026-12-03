@@ -266,3 +266,45 @@ def test_pending_follower_retried_when_green_without_moving_rank1(monkeypatch):
     assert folds == [("supremeai", "feat/base", 3)]
     closes = [args[1] for args in api_calls if args[0] == "PATCH"]
     assert closes == ["repos/Supremeai-bd/supremeai/pulls/3"]
+
+
+def test_fold_refreshes_stale_base_with_main_in_the_same_push(tmp_path):
+    """বাংলা (#1515): base main-এর পিছনে থাকলে fold-push-এ main-ও ঢোকে — একটি CI রান, guardian-এ behind-main লাল নয়।
+    main merge conflict করলে আগের মতো শুধু follower fold।"""
+    remote, work = tmp_path / "remote.git", tmp_path / "work"
+    subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+    work.mkdir()
+    _git(work, "init", "-q", "-b", "main")
+    (work / "a.txt").write_text("base\n")
+    _git(work, "add", "."), _git(work, "commit", "-qm", "root")
+    root = _git(work, "rev-parse", "HEAD")
+
+    def branch(name: str, ref: str, files: dict[str, str], start: str = root) -> None:
+        _git(work, "checkout", "-q", "-B", name, start)
+        for rel, text in files.items():
+            (work / rel).write_text(text)
+        _git(work, "add", "."), _git(work, "commit", "-qm", name)
+        _git(work, "push", "-q", "-f", str(remote), f"HEAD:{ref}")
+
+    branch("base", "refs/heads/feat/base", {"b.txt": "b\n"})
+    branch("ok", "refs/pull/3/head", {"c.txt": "c\n"})
+    branch("main2", "refs/heads/main", {"m.txt": "new main\n"})  # base-এর পরে main এগিয়েছে
+    url = str(remote)
+    assert pqc.fold_branch("supremeai", "feat/base", 3, "", remote=url) == "merged"
+    files = subprocess.run(["git", "--git-dir", url, "ls-tree", "--name-only", "feat/base"],
+                           check=True, capture_output=True, text=True).stdout.split()
+    assert files == ["a.txt", "b.txt", "c.txt", "m.txt"]
+    main_sha = subprocess.run(["git", "--git-dir", url, "rev-parse", "main"], check=True,
+                              capture_output=True, text=True).stdout.strip()
+    assert subprocess.run(["git", "--git-dir", url, "merge-base", "--is-ancestor", main_sha, "feat/base"], check=False).returncode == 0
+
+    # main base-এর সাথে conflict করলে main বাদ, follower তবুও fold
+    branch("main3", "refs/heads/main", {"b.txt": "clash\n"}, start=main_sha)
+    branch("ok2", "refs/pull/5/head", {"d.txt": "d\n"})
+    assert pqc.fold_branch("supremeai", "feat/base", 5, "", remote=url) == "merged"
+    shown = subprocess.run(["git", "--git-dir", url, "show", "feat/base:b.txt"], check=True,
+                           capture_output=True, text=True).stdout
+    assert shown == "b\n"
+    files = subprocess.run(["git", "--git-dir", url, "ls-tree", "--name-only", "feat/base"],
+                           check=True, capture_output=True, text=True).stdout.split()
+    assert "d.txt" in files

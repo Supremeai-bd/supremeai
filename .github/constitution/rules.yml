@@ -731,6 +731,10 @@ docs_garbage_policy:
     - "docs/S0*.md"
     - "docs/SEQ*.md"
     - "docs/AUTONOMOUS_TRANSIT_PIPELINE.md"
+    # বাংলা (২০২৬-১২-০৩ nightly sweep লাল): engineering runbook ও dated review receipt — স্থায়ী, বৈধ বিভাগ।
+    - "docs/engineering/**"
+    - "docs/reviews/**"
+    - "docs/MULTI_AGENT_PR_PIPELINE_ARCHITECTURE.md"
 
 predecessor_policy:
   group_dependencies:

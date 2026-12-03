@@ -17,7 +17,8 @@ def main() -> int:
         "core": os.getenv("RENDER_API_KEY_1") or os.getenv("RENDER_API_KEY", ""),
         "worker": os.getenv("RENDER_API_KEY_2", ""),
         "scraper": os.getenv("RENDER_API_KEY_3", ""),
-        "mcp": os.getenv("RENDER_API_KEY_4", ""),
+        # বাংলা মন্তব্য (#1506 A3): mcp = Paykari অ্যাকাউন্ট (retired RENDER_API_KEY_4 নয়)
+        "mcp": os.getenv("RENDER_API_PAYKARI") or os.getenv("RENDER_API_KEY_PAYKARI", ""),
     }
 
     print(f"[{datetime.now(timezone.utc).isoformat()}] Starting scheduled Render recheck scan...")
