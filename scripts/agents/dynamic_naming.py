@@ -211,7 +211,7 @@ def main() -> int:
     args = parser.parse_args()
 
     # Fetch issue from GitHub
-    repo = "SaifulHaqueNiloy/supremeai"
+    repo = "Supremeai-bd/supremeai"
     try:
         r = subprocess.run(
             ["gh", "issue", "view", str(args.issue), "--repo", repo,
