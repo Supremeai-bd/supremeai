@@ -41,12 +41,12 @@ from datetime import UTC, datetime
 
 # ── ধ্রুবক ────────────────────────────────────────────────────────────────────
 INFISICAL_HOST = os.environ.get("INFISICAL_HOST", "https://app.infisical.com")
-REPO = os.environ.get("GITHUB_REPOSITORY", "SaifulHaqueNiloy/supremeai")
+REPO = os.environ.get("GITHUB_REPOSITORY", "Supremeai-bd/supremeai")
 TRACKER_PREFIX = "[deep-audit]"
 FP_MARK = "deep-audit-fp:"  # issue-তে fingerprint-এর hidden marker
 HTTP_TIMEOUT_DEFAULT = 20
 MIRROR_TARGET_REPO = "paykaribazaronline/supremeai"
-MIRROR_ORIGIN_REPO = "SaifulHaqueNiloy/supremeai"
+MIRROR_ORIGIN_REPO = "Supremeai-bd/supremeai"
 
 # বাংলা (#25): Google API key-এ HTTP-referrer restriction থাকলে probe-এর referer
 # ফাঁকা (`<empty>`) হলে Google 403 "Requests from referer <empty> are blocked."
@@ -54,7 +54,7 @@ MIRROR_ORIGIN_REPO = "SaifulHaqueNiloy/supremeai"
 # বর্ণনামূলক referer (এই প্রোব যে রিপো থেকে চলে) পাঠানো হয়; key-নির্দিষ্ট
 # referrer-তালিকাভুক্ত হলে তবুও 403 হবে এবং সেটি অ্যাকশনেবল (owner-কে
 # allowlist/নতুন-কী দরকার) — নীরব-পাস নয়, শ্রেণি বদলায় না।
-GOOGLE_PROBE_REFERER = "https://github.com/SaifulHaqueNiloy/supremeai"
+GOOGLE_PROBE_REFERER = "https://github.com/Supremeai-bd/supremeai"
 
 # বাংলা মন্তব্য: পরিচিত AI হোস্ট — যেকোনো *_API_KEY এই হোস্ট-ম্যাপে পড়লে generic models-প্রোব পাবে
 KNOWN_AI_HOSTS = {
