@@ -39,7 +39,19 @@ concurrency:
 jobs:
   relay-issue-event:
     name: 'Relay Issue Event to Cross-Repo Sync Engine'
-    if: github.event_name == 'issues' || !github.event.issue.pull_request
+    # বাংলা (দূষণ কমানো): যে ইভেন্ট পিয়ার-সিঙ্ক ইঞ্জিনে নিশ্চিতভাবে no-op, সেগুলো relay করা হয় না —
+    #   • লোকাল-অনলি লেবেল (cross-repo-mirror, possible-duplicate, queue:*, hold:*) — ইঞ্জিন এগুলো সিঙ্ক করে না,
+    #     অথচ প্রতিটি relay পাবলিকে পূর্ণ ইস্যু-সিঙ্ক (পুরো peer ইস্যু-তালিকা + state) চালাত।
+    #   • `cross-repo-local` বা `cross-repo-comment:src=` (মিরর-ইকো) মার্কারযুক্ত কমেন্ট — ইঞ্জিন skip করে।
+    #   এতে shared PAT-এর API কোটা ও দুই রেপোর Actions রান বাঁচে; সিঙ্ক আচরণ অপরিবর্তিত।
+    if: >-
+      (github.event_name == 'issues' || !github.event.issue.pull_request) &&
+      !((github.event.action == 'labeled' || github.event.action == 'unlabeled') &&
+        (github.event.label.name == 'cross-repo-mirror' || github.event.label.name == 'possible-duplicate' ||
+         startsWith(github.event.label.name, 'queue:') || startsWith(github.event.label.name, 'hold:'))) &&
+      !(github.event_name == 'issue_comment' &&
+        (contains(github.event.comment.body, '<!-- cross-repo-local -->') ||
+         contains(github.event.comment.body, '<!-- cross-repo-comment:src=')))
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
