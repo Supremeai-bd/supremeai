@@ -21,7 +21,7 @@ import type { UserRole } from "./auth.context.js";
 import { roleRank } from "./auth.context.js";
 import { autoRegisterGuestClient, isValidClientName, namedClientFromUrl } from "./auto-register.js";
 import { recordSlotAudit } from "./slot-audit.js";
-import { verifyTotp } from "./totp.js";
+import { verifyTotpWithReplayProtection } from "./totp.js";
 
 /**
  * Verified Slot Architecture (issue #48).
@@ -424,7 +424,7 @@ function viewerFallback(
         // Case 3: Admin / Supremeadmin -> 2nd Step Auth required (Real-time TOTP token or valid slot token).
         const totpSecret = process.env.SUPREMEAI_ADMIN_TOTP_SECRET || process.env.ADMIN_TOTP_SECRET;
         const presentedTotp = (req.headers["x-mcp-totp"] as string | undefined)?.trim();
-        if (totpSecret && presentedTotp && verifyTotp(presentedTotp, totpSecret)) {
+        if (totpSecret && presentedTotp && verifyTotpWithReplayProtection(presentedTotp, totpSecret)) {
           // TOTP Verified -> grant Admin/SupremeAdmin role!
           resolvedRole = existingSlot.role;
           isAuthenticated = true;
