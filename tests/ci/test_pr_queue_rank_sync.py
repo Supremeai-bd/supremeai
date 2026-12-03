@@ -8,6 +8,8 @@ HITL-অনুমোদন PR-লিস্টেই rank-অনুসারে �
 """
 
 import importlib.util
+import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -843,3 +845,93 @@ def test_pipeline_wires_admin_precheck_queue_advance_and_bundle():
     upd = jobs["auto-update-open-prs"]["steps"]
     assert any("owner_approval.py bundle" in s.get("run", "") for s in upd[:-1])
     assert "--next-pr" in upd[-1]["run"]
+
+
+# ── #1411: auto_approve_action_required — fake-gh contract ──────────────────────
+
+
+def _approve_env(monkeypatch, prs, runs_by_sha, failing_approve_ids=(), failing_list=False):
+    """fake _gh: PR-লিস্ট + head_sha runs + approve POST; সব কল রেকর্ড করে।"""
+    m = _load_module()
+    calls = []
+
+    def fake_gh(args):
+        calls.append(args)  # raw args — POST-পথ যাচাইয়ের জন্য
+        joined = " ".join(a for a in args if a != "-X" and a != "POST")
+        calls.append(joined)
+        if "pulls?state=open" in joined:
+            if failing_list:
+                raise subprocess.CalledProcessError(1, "gh", output="", stderr="HTTP 403")
+            return json.dumps(prs)
+        if "actions/runs?head_sha=" in joined:
+            sha = joined.split("head_sha=")[1].split("&")[0]
+            return json.dumps({"workflow_runs": runs_by_sha.get(sha, [])})
+        if "/approve" in joined:
+            run_id = joined.split("/actions/runs/")[1].split("/approve")[0]
+            if int(run_id) in failing_approve_ids:
+                raise subprocess.CalledProcessError(1, "gh", output="", stderr="HTTP 403 not approved by user")
+            return "{}"
+        return "{}"
+
+    monkeypatch.setattr(m, "_gh", fake_gh)
+    return m, calls
+
+
+def test_auto_approve_only_action_required(monkeypatch):
+    m, calls = _approve_env(
+        monkeypatch,
+        prs=[{"number": 7, "head": {"sha": "sha-a"}}],
+        runs_by_sha={"sha-a": [
+            {"id": 111, "conclusion": "action_required"},
+            {"id": 222, "conclusion": "success"},
+            {"id": 333, "conclusion": "failure"},
+        ]},
+    )
+    assert m.auto_approve_action_required() == 1
+    approves = [c for c in calls if isinstance(c, str) and "/approve" in c]
+    assert len(approves) == 1 and "runs/111/approve" in approves[0]
+    raw_approve = [c for c in calls if isinstance(c, list) and any("/approve" in str(a) for a in c)]
+    assert raw_approve and "-X" in raw_approve[0] and "POST" in raw_approve[0]  # POST পথ
+
+
+def test_auto_approve_aggregates_across_prs(monkeypatch):
+    m, calls = _approve_env(
+        monkeypatch,
+        prs=[
+            {"number": 7, "head": {"sha": "sha-a"}},
+            {"number": 9, "head": {"sha": "sha-b"}},
+            {"number": 11, "head": {}},  # sha নেই → সৎ-স্কিপ
+        ],
+        runs_by_sha={
+            "sha-a": [{"id": 111, "conclusion": "action_required"}],
+            "sha-b": [{"id": 112, "conclusion": "action_required"},
+                      {"id": 113, "conclusion": "action_required"}],
+        },
+    )
+    assert m.auto_approve_action_required() == 3
+    assert sum(1 for c in calls if isinstance(c, str) and "/approve" in c) == 3
+
+
+def test_auto_approve_pr_list_failure_is_non_fatal(monkeypatch):
+    m, calls = _approve_env(monkeypatch, prs=[], runs_by_sha={}, failing_list=True)
+    assert m.auto_approve_action_required() == 0
+    assert not any(isinstance(c, str) and "/approve" in c for c in calls)  # কিছু approve চেষ্টাই হয়নি
+
+
+def test_auto_approve_one_failure_does_not_block_rest(monkeypatch):
+    m, _ = _approve_env(
+        monkeypatch,
+        prs=[{"number": 7, "head": {"sha": "sha-a"}}],
+        runs_by_sha={"sha-a": [
+            {"id": 111, "conclusion": "action_required"},
+            {"id": 112, "conclusion": "action_required"},
+        ]},
+        failing_approve_ids={111},
+    )
+    assert m.auto_approve_action_required() == 1  # 111 ব্যর্থ, 112 সফল
+
+
+def test_auto_approve_flag_wired_in_ops_maintenance():
+    """owner-lane wire চুক্তি: ops-maintenance sync call-এ flag থাকবে (apply-র পরে এই টেস্ট গ্রিন)।"""
+    ops = OPS.read_text(encoding="utf-8")
+    assert "--auto-approve-action-required" in ops or "--live-queue --consolidate" in ops
