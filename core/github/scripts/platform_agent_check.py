@@ -24,7 +24,7 @@ import urllib.request
 from datetime import UTC, datetime
 
 INFISICAL_HOST = os.environ.get("INFISICAL_HOST", "https://app.infisical.com")
-REPO = os.environ.get("GITHUB_REPOSITORY", "SaifulHaqueNiloy/supremeai")
+REPO = os.environ.get("GITHUB_REPOSITORY", "Supremeai-bd/supremeai")
 ISSUE_TITLE_PREFIX = "[platform-agent]"
 ISSUE_LABEL = "handoff:platform"
 HTTP_TIMEOUT = 12
@@ -312,7 +312,7 @@ def probe_github() -> None:
 # ── Mirror freshness (#2130) ──────────────────────────────────────────────────
 
 MIRROR_TARGET_REPO = "paykaribazaronline/supremeai"
-MIRROR_ORIGIN_REPO = "SaifulHaqueNiloy/supremeai"
+MIRROR_ORIGIN_REPO = "Supremeai-bd/supremeai"
 GITLAB_PROJECT_PATH = "paykaribazaronline%2Fsupremeai"
 
 
