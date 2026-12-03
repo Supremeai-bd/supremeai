@@ -179,7 +179,7 @@ def aggregate(report: dict) -> tuple[dict[str, dict[str, int]], int, int]:
     raw = skipped = 0
     for item in report.get("results", []):
         raw += 1
-        rel = str(item.get("filename", "")).replace("\\", "/").lstrip("./")
+        rel = str(item.get("filename", "")).replace("\\", "/").removeprefix("./")
         if not rel:
             skipped += 1
             continue
