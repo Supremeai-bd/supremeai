@@ -342,6 +342,11 @@ FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED"}
 HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:blocked", FOLD_CONFLICT_LABEL, NEEDS_OWNER_REVIEW_LABEL}
 AUTO_CONFLICT_NOTE_PREFIX = "auto-hold:"
 AUTO_CONFLICT_FIX_NOTE = "auto-hold: merge conflict with base branch — resolve conflict to resume auto-merge"
+AUTO_CI_FIX_NOTE = "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
+# বাংলা: human/owner hold — effective head নির্ণয়ে এগুলো থাকলে PR বাদ। `queue:needs-fix` লেবেল ইচ্ছাকৃতভাবে
+# নেই: সেটা system-managed, প্রতি sync-এ live অবস্থা (conflict/CI) থেকে নতুন করে status হিসেবে গণনা হয়;
+# fix push-এর পর পুরনো লেবেল থাকলেও PR যেন head হতে পারে।
+HEAD_HOLD_LABELS = {"hold:needs-fix", "queue:blocked", FOLD_CONFLICT_LABEL, NEEDS_OWNER_REVIEW_LABEL}
 _UNKNOWN_MERGEABLE_RETRIES = 3
 _UNKNOWN_MERGEABLE_SLEEP = 2.0
 
@@ -470,11 +475,19 @@ def quarantine_conflicting_entries(
             continue
         repo = str(entry["repo"])
         pr_num = int(entry["pr"])
-        _, mergeable, _ = _cached_live_meta(repo, pr_num, meta_cache)
+        _, mergeable, ci_failed = _cached_live_meta(repo, pr_num, meta_cache)
         if mergeable == "CONFLICTING":
             if st == "open":
                 entry["status"] = "needs-fix"
                 entry["fix_note"] = AUTO_CONFLICT_FIX_NOTE
+                quarantined.append(f"{repo}#{pr_num}")
+        elif ci_failed and not _stale_base_only(repo, pr_num):
+            # বাংলা: লাল CI-এর PR queue-এর বাইরে (needs-fix) — নইলে rank-1 লেবেল তার উপর আটকে
+            # থেকে পরের সুস্থ PR-এর full CI/auto-update চিরকাল আটকে রাখে। stale-base (শুধু Guardian
+            # `pr_base_changed`) ব্যর্থতা নয় — update করলেই সারে।
+            if st == "open":
+                entry["status"] = "needs-fix"
+                entry["fix_note"] = AUTO_CI_FIX_NOTE
                 quarantined.append(f"{repo}#{pr_num}")
         elif mergeable == "MERGEABLE" and st == "needs-fix":
             note = str(entry.get("fix_note") or "")
@@ -483,6 +496,37 @@ def quarantine_conflicting_entries(
                 entry.pop("fix_note", None)
                 released.append(f"{repo}#{pr_num}")
     return {"quarantined": quarantined, "released": released}
+
+
+def effective_head(
+    entries: list[dict[str, Any]],
+    repo: str,
+    pr_labels: dict[tuple[str, int], list[str]] | None = None,
+    meta_cache: dict[tuple[str, int], tuple[set[str] | None, str, bool]] | None = None,
+) -> dict[str, Any] | None:
+    """বাংলা: এই repo-র আসল Rank-1 — একমাত্র PR যে full CI পায়।
+
+    queue-ক্রমে প্রথম এন্ট্রি যা open, human/owner hold-মুক্ত, conflict-মুক্ত ও লাল-CI-মুক্ত
+    (stale-base Guardian লাল বাদে)। অন্য repo-র এন্ট্রি এড়িয়ে যায়; কোথাও `blocked` থাকলে গোটা
+    queue থামে (None)। live meta না পেলে এন্ট্রি বাদ নয় (শুধু ইতিবাচক প্রমাণে বাদ) — ফলে অজানা
+    অবস্থায় head পিছলে নিচের PR-এ যায় না।
+    """
+    for entry in entries:
+        st = entry.get("status", "open")
+        if st == "blocked":
+            return None
+        if st != "open" or entry["repo"] != repo:
+            continue
+        key = (entry["repo"], int(entry["pr"]))
+        if set((pr_labels or {}).get(key, ())) & HEAD_HOLD_LABELS:
+            continue
+        _, mergeable, ci_failed = _cached_live_meta(key[0], key[1], meta_cache)
+        if ci_failed and _stale_base_only(key[0], key[1]):
+            ci_failed = False
+        if mergeable == "CONFLICTING" or ci_failed:
+            continue
+        return entry
+    return None
 
 
 def _disjoint_parallel_allowed(
@@ -619,57 +663,72 @@ def drain_follower_prs(
     return {"merged": merged, "updated": updated}
 
 
-def wake_waiting_eligible_prs(entries: list[dict[str, Any]], repo: str, dry: bool = False) -> list[int]:
-    """বাংলা: আগের র‍্যাঙ্কের PR শেষ/ফেইল হওয়ার পর WAITING অবস্থায় আটকে থাকা যোগ্য PR পুনরায় চালু করে।"""
-    head = queue_head(entries)
-    woken: list[int] = []
-    for entry in entries:
-        if entry["repo"] != repo or entry.get("status", "open") != "open":
-            continue
-        pr_num = int(entry["pr"])
-        _, mergeable, ci_failed = _pr_live_meta(repo, pr_num)
-        if mergeable != "MERGEABLE" or ci_failed:
-            continue
-        is_head = bool(head and (head["repo"], head["pr"]) == (repo, pr_num) and head.get("status", "open") == "open")
-        if not is_head and not _disjoint_parallel_allowed(entries, repo, pr_num)[0]:
-            continue
-        try:
-            raw = subprocess.check_output(
-                ["gh", "pr", "view", str(pr_num), "--repo", f"Supremeai-bd/{repo}", "--json", "headRefOid,statusCheckRollup"],
-                text=True, stderr=subprocess.DEVNULL, timeout=15,
-            )
-            info = json.loads(raw)
-            sha = str(info.get("headRefOid") or "")
-            checks = [c for c in (info.get("statusCheckRollup") or []) if isinstance(c, dict)]
-            if not sha or not checks:
-                continue
-            if any(str(c.get("status") or "") != "COMPLETED" for c in checks):
-                continue
-            if any(str(c.get("conclusion") or "").upper() in FAIL_CONCLUSIONS for c in checks):
-                continue
-            was_held = any(
-                (c.get("name") == "PR Verification") and str(c.get("conclusion") or "").upper() == "SKIPPED"
-                for c in checks
-            )
-            if not was_held:
-                continue
-            runs_raw = _gh(["api", f"repos/Supremeai-bd/{repo}/actions/workflows/unified-pipeline.yml/runs?head_sha={sha}&per_page=5"])
-            runs = json.loads(runs_raw).get("workflow_runs") or []
-            if not runs:
-                continue
-            run_id = runs[0].get("id")
-            if not run_id:
-                continue
+def wake_waiting_eligible_prs(
+    entries: list[dict[str, Any]],
+    repo: str,
+    dry: bool = False,
+    pr_labels: dict[tuple[str, int], list[str]] | None = None,
+    update_behind: bool = True,
+) -> list[int]:
+    """বাংলা: rank-1-only full CI — নতুন head শুধু হালকা (WAITING) run পেয়েছিল; এখন তাকে জাগাও।
+
+    head BEHIND হলে REST update-branch (PAT push → নতুন synchronize → নতুন base-এ full CI), নইলে
+    head SHA-র সর্বশেষ unified run পুরো rerun (live queue-check এবার eligible দেবে)। head-এর কোনো
+    check চলমান থাকলে বা আগেই full CI পেয়ে থাকলে কিছু নয় (idempotent)। read-only token-এ (PR context)
+    দুটোই নীরবে ব্যর্থ হয় — তাই trusted PAT job (queue-advance / main-push auto-update / nightly) চালায়।
+    """
+    head = effective_head(entries, repo, pr_labels)
+    if not head:
+        return []
+    pr_num = int(head["pr"])
+    try:
+        raw = subprocess.check_output(
+            ["gh", "pr", "view", str(pr_num), "--repo", f"Supremeai-bd/{repo}",
+             "--json", "headRefOid,isDraft,mergeStateStatus,statusCheckRollup"],
+            text=True, stderr=subprocess.DEVNULL, timeout=15,
+        )
+        info = json.loads(raw)
+        sha = str(info.get("headRefOid") or "")
+        checks = [c for c in (info.get("statusCheckRollup") or []) if isinstance(c, dict)]
+        if info.get("isDraft") or not sha or not checks:
+            return []
+        if any(str(c.get("status") or "") != "COMPLETED" for c in checks):
+            return []
+        was_held = any(
+            c.get("name") == "PR Verification" and str(c.get("conclusion") or "").upper() == "SKIPPED"
+            for c in checks
+        )
+        behind = info.get("mergeStateStatus") == "BEHIND"
+        # বাংলা: BEHIND head-কে সবসময় update (WAITING হোক বা stale-base লাল); না-BEHIND হলে শুধু WAITING
+        # run-কে rerun — আগেই full CI পাওয়া head-এর ফল landing-ই সামলায়।
+        if not (was_held or behind):
+            return []
+        if behind and not update_behind:
+            return []  # বাংলা: main-push-এ BEHIND Rank-1 update করে পরের "Update only selected Rank-1" step
+        if behind:
             if not dry:
                 subprocess.check_call(
-                    ["gh", "run", "rerun", str(run_id), "--repo", f"Supremeai-bd/{repo}"],
+                    ["gh", "api", "-X", "PUT", f"repos/Supremeai-bd/{repo}/pulls/{pr_num}/update-branch",
+                     "-f", f"expected_head_sha={sha}"],
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
                 )
-            woken.append(pr_num)
-            print(f"::notice::Auto-wake: PR {repo}#{pr_num} (run {run_id}) WAITING অবস্থা থেকে পুনরায় চালু হয়েছে।")
-        except Exception as exc:
-            print(f"::warning::Auto-wake: PR {repo}#{pr_num} যাচাই/রিরান ব্যর্থ ({type(exc).__name__}: {exc})", file=sys.stderr)
-    return woken
+            print(f"::notice::Auto-wake: Rank-1 PR {repo}#{pr_num} main-এর সাথে update — নতুন base-এ full CI চলবে।")
+            return [pr_num]
+        runs_raw = _gh(["api", f"repos/Supremeai-bd/{repo}/actions/workflows/unified-pipeline.yml/runs?head_sha={sha}&per_page=5"])
+        runs = json.loads(runs_raw).get("workflow_runs") or []
+        run_id = runs[0].get("id") if runs else None
+        if not run_id:
+            return []
+        if not dry:
+            subprocess.check_call(
+                ["gh", "run", "rerun", str(run_id), "--repo", f"Supremeai-bd/{repo}"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
+            )
+        print(f"::notice::Auto-wake: Rank-1 PR {repo}#{pr_num} (run {run_id}) WAITING থেকে full CI-তে।")
+        return [pr_num]
+    except Exception as exc:
+        print(f"::warning::Auto-wake: PR {repo}#{pr_num} যাচাই/রিরান ব্যর্থ ({type(exc).__name__}: {exc})", file=sys.stderr)
+        return []
 
 
 def build_flight_deck(entries: list[dict[str, Any]], candidate_files: set[str]) -> list[dict[str, Any]]:
@@ -773,48 +832,32 @@ def main() -> int:
         return 0
     head = queue_head(entries)
     if args.next_pr:
-        for entry in entries:
-            st = entry.get("status", "open")
-            if st == "blocked":
-                break
-            if st != "open":
-                continue
-            if set(pr_labels.get((entry["repo"], int(entry["pr"])), ())) & HOLD_LABELS:
-                continue
-            _, mergeable, ci_failed = _cached_live_meta(entry["repo"], int(entry["pr"]), meta_cache)
-            if ci_failed and _stale_base_only(entry["repo"], int(entry["pr"])):
-                ci_failed = False  # বাংলা: stale base — update করলেই সারবে; বাদ দিলে deadlock
-            if mergeable == "CONFLICTING" or ci_failed:
-                continue
-            print(f"{entry['repo']}#{entry['pr']}")
-            break
+        # বাংলা: main-push auto-update ও PR preflight একই selector (effective_head) — stale base
+        # (শুধু Guardian `pr_base_changed`) ব্যর্থতা নয়, update করলেই সারে; বাদ দিলে deadlock।
+        target = effective_head(entries, args.repo.removeprefix("Supremeai-bd/"), pr_labels, meta_cache)
+        if target:
+            print(f"{target['repo']}#{target['pr']}")
         return 0
     if args.wake_waiting:
         repo = args.repo.removeprefix("Supremeai-bd/")
-        wake_waiting_eligible_prs(entries, repo, dry=dry)
+        wake_waiting_eligible_prs(entries, repo, dry=dry, pr_labels=pr_labels)
         return 0
     verdict = 0
     if args.check_pr is not None:
         repo = args.repo.removeprefix("Supremeai-bd/")
-        target_held = bool(set(pr_labels.get((repo, args.check_pr), ())) & {"hold:needs-fix", "queue:blocked"})
-        allowed = bool(
-            not target_held
-            and head
-            and (head["repo"], head["pr"]) == (repo, args.check_pr)
-            and head.get("status", "open") == "open"
-        )
-        message = ""
+        # বাংলা: শুধু আসল Rank-1 (effective_head) full CI পায়। আগে disjoint-parallel lane-এ প্রায় সব
+        # PR full CI পেত, কিন্তু landing guard (`pr_base_changed`) main সরলেই আবার চালাতে বাধ্য করে —
+        # আজকের ১০০ run-এর ৪৮টাই ছিল এমন পুনরাবৃত্তি। বাকি PR হালকা WAITING run (conflict + admin check)।
+        target = effective_head(entries, repo, pr_labels, meta_cache)
+        allowed = bool(target and (target["repo"], int(target["pr"])) == (repo, args.check_pr))
         if allowed:
             message = f"PR {repo}#{args.check_pr}: Rank 1 — অনুমোদিত"
-        elif not target_held:
-            allowed, message = _disjoint_parallel_allowed(
-                entries, repo, args.check_pr, pr_labels=pr_labels, meta_cache=meta_cache
-            )
-        if not allowed:
-            message = (
-                f"PR {repo}#{args.check_pr}: queue hold — Rank 1 = {head['repo']}#{head['pr']} ({head.get('status', 'open')})"
-                if head else f"PR {repo}#{args.check_pr}: queue শূন্য"
-            )
+        elif target:
+            message = f"PR {repo}#{args.check_pr}: queue-তে অপেক্ষমাণ — Rank 1 = {target['repo']}#{target['pr']}"
+        elif head:
+            message = f"PR {repo}#{args.check_pr}: queue hold — {head['repo']}#{head['pr']} ({head.get('status', 'open')})"
+        else:
+            message = f"PR {repo}#{args.check_pr}: queue শূন্য"
         print(("::notice::" if allowed else "::error::") + message)
         verdict = 0 if allowed else 1
     if args.no_labels:
@@ -884,7 +927,8 @@ def _sync_labels_and_drain(
                 dry=dry,
                 meta_cache=meta_cache,
             )
-        wake_waiting_eligible_prs(entries, target_repo, dry=dry)
+        wake_waiting_eligible_prs(entries, target_repo, dry=dry, pr_labels=full_pr_labels,
+                                  update_behind=not args.no_follower_drain)
 
 
 if __name__ == "__main__":

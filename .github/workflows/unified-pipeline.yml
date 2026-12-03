@@ -156,6 +156,22 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
+      - name: Tier 1 — Admin-approval precheck (API diff only, no PR code)
+        id: admin-precheck
+        # বাংলা: PR আসামাত্র — full CI-র আগে — landing guard-এর একই admin SSOT দিয়ে যাচাই। admin লাগলে ও
+        # owner Approve না থাকলে `queue:needs-owner-review` (queue-এর বাইরে) + কারণসহ মন্তব্য; heavy CI
+        # চলে না। Approve-এর পর owner-approval.yml PR-কে queue-তে ফেরায়। ব্যর্থতায় fail-open (landing
+        # guard তবুও চূড়ান্ত)।
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if ! grep -q '"precheck"' scripts/ci/owner_approval.py 2>/dev/null; then
+            echo 'held=false' >> "$GITHUB_OUTPUT"  # বাংলা: rollout-সেতু — trusted main-এ এখনো precheck নেই
+            exit 0
+          fi
+          python3 scripts/ci/owner_approval.py precheck --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
       - name: Tier 1 — Live PR rank check and automatic rank labels
         id: queue-check
         if: github.event_name == 'pull_request'
@@ -163,16 +179,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           CAN_LABEL: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+          ADMIN_HELD: ${{ steps.admin-precheck.outputs.held }}
         run: |
+          if [ "$ADMIN_HELD" = true ]; then
+            echo 'eligible=false' >> "$GITHUB_OUTPUT"
+            printf '%s\n' '## PR queue: OUT OF QUEUE — admin approval needed' \
+              "Owner Approve-এর পর PR queue-তে ফিরবে; Rank-1 হলে একবার full CI। এখন কোনো heavy test নয়।" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           python3 -m pip install 'PyYAML==6.0.3'
           # বাংলা: fork/Dependabot token read-only; rank যাচাই হবে, label লেখা নয়।
           label_args=(--no-labels)
           if [ "$CAN_LABEL" = true ]; then
             label_args=(--labels-repo "${GITHUB_REPOSITORY#*/}")
           fi
-          # বাংলা: Rank-1 নয় এমন disjoint-file parallel PR (rank 2+)কেও eligible করা হয় —
-          # #1210-এর disjoint-parallel merge logic-টাই এখানেও (test-eligibility gate) প্রয়োগ করা হচ্ছে,
-          # যাতে rank-৪-এর বাইরের disjoint PR (যেমন #1215) টেস্ট পায় ও merge হতে পারে।
+          # বাংলা: শুধু আসল Rank-1 (effective head: open, hold/conflict/লাল-CI-মুক্ত) full CI পায়। বাকিরা
+          # হালকা WAITING run — conflict থাকলে queue:needs-fix, নইলে rank। আগে disjoint-parallel lane-এ প্রায়
+          # সব PR full CI পেত, কিন্তু main সরলেই (`pr_base_changed`) আবার চালাতে হতো — এক দিনে ৪৮% run অপচয়।
           # বাংলা (#1468): আগে live queue দুবার লোড হতো (sync/drain + --check-pr)। এখন এক call:
           # verdict → label sync → follower drain/wake। exit 0=eligible, 1=WAITING,
           # অন্য কিছু (2=evidence/label ব্যর্থ) = step fail-closed — অজানা অবস্থা কখনো wait/success নয়।
@@ -191,7 +214,7 @@ jobs:
             1)
               echo 'eligible=false' >> "$GITHUB_OUTPUT"
               printf '%s\n' '## PR queue: WAITING — not verified' \
-                "PR is neither Rank 1 nor disjoint-parallel eligible. No tests or merge approval granted." >> "$GITHUB_STEP_SUMMARY"
+                "PR is not Rank 1 yet. Conflict/admin checked; full CI runs automatically once it reaches Rank 1." >> "$GITHUB_STEP_SUMMARY"
               ;;
             *)
               echo "::error::PR queue evidence unavailable (exit ${rc}) — no tests or merge approval granted."
@@ -1154,6 +1177,41 @@ jobs:
           } 2>&1 | tee "${{ runner.temp }}/recheck-output.log"
           gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch --match-head-commit "$EXPECTED_HEAD_SHA" 2>&1 | tee -a "${{ runner.temp }}/recheck-output.log"
 
+  queue-advance:
+    # বাংলা: rank-1-only full CI-র পরিপূরক — Rank-1 PR land না করে থামলে (লাল CI, conflict, admin hold,
+    # বা Rank-1 থাকা PR এখন WAITING) পরের Rank-1 আগে শুধু হালকা run পেয়েছিল; তাকে এখনই full CI-তে জাগাও
+    # (BEHIND → REST update-branch, নইলে WAITING run rerun)। main push ছাড়াই queue এগোয়। শুধু trusted
+    # main-এর queue script চলে (PR code নয়); update-push-এ CI চালাতে PAT লাগে। idempotent: head চলমান
+    # বা আগেই full CI পেয়ে থাকলে কিছুই করে না।
+    name: "Queue advance (wake the next Rank-1)"
+    needs: [resolve-execution-tier, merge-verified-pr]
+    if: >-
+      always() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.merge-verified-pr.result != 'success' &&
+      (needs.resolve-execution-tier.outputs.queue_eligible == 'true' ||
+       contains(github.event.pull_request.labels.*.name, 'queue:rank-1'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    concurrency:
+      group: pr-queue-advance
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Wake the next Rank-1 PR into full CI
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+        run: |
+          python3 -m pip install 'PyYAML==6.0.3'
+          python3 scripts/ci/sync_pr_queue_labels.py --live-queue --wake-waiting --repo "$GITHUB_REPOSITORY"
+
   codeql:
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
     name: "Analyze (${{ matrix.language }})"
@@ -1706,6 +1764,45 @@ jobs:
             exit 1
           fi
           echo "All selected Render targets are registered."
+
+  sync-ui-source:
+    name: "Sync canonical UI source (private production writer)"
+    needs: [resolve-execution-tier, fatal-gate, syntax-and-governance-gate, edge-gateway-gate]
+    # বাংলা মন্তব্য: PR/branch/rollback কখনো DB লিখবে না; dispatch payload নয় canonical public main-ই source।
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push') ||
+       (github.event_name == 'workflow_dispatch' && inputs.force_deploy == true && inputs.rollback_service == 'none'))
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    concurrency:
+      group: canonical-ui-source-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+      - name: Install existing edge toolchain
+        working-directory: infrastructure/edge-gateway
+        run: npm install --legacy-peer-deps --no-audit --no-fund --no-package-lock
+      - name: Sync and verify canonical English dictionary
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          INFISICAL_HOST: https://app.infisical.com
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+        # বাংলা মন্তব্য: private vault/bootstrap reuse; missing config/migration/readback fail হলে job-ও fail।
+        run: python3 scripts/runtime/infisical_bootstrap.py node infrastructure/edge-gateway/scripts/sync-ui-source.mjs --write
 
   deploy-cloudflare:
     name: "Deploy Cloudflare Edge Mesh (path-filtered)"
@@ -2523,6 +2620,13 @@ jobs:
         run: |
           # বাংলা: --consolidate = Rank 3+ PR Rank-2 ব্রাঞ্চে merge → follower বন্ধ; কনফ্লিক্টে queue:needs-fix।
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue --consolidate --no-follower-drain
+      - name: Bundle pending admin-approval PRs into one (early holds)
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          # বাংলা: PR আসামাত্র early hold হওয়া admin PR-গুলো PR context-এ bundle হয় না (push-যোগ্য PAT নেই) —
+          # এখানে trusted main থেকে একটিতে fold, তাই owner একবারই Approve করেন। ব্যর্থতা queue থামায় না।
+          python3 scripts/ci/owner_approval.py bundle --repo "$GITHUB_REPOSITORY" || echo "::warning::owner bundle skipped"
       - name: Update only selected Rank-1 PR branch with latest main
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
