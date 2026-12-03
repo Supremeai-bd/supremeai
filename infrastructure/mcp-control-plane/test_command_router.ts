@@ -58,8 +58,8 @@ const pr1 = {
 const linked1 = extractLinkedIssues(pr1);
 const nums1 = linked1.map((l) => `${l.repo || ""}#${l.number}`).sort();
 check(
-  "extract: keywords + cross-repo + branch linkage, deduped",
-  JSON.stringify(nums1) === JSON.stringify(["#12", "#34", "#78", "OtherOrg/other-repo#56"].sort()),
+  "extract: explicit keywords only, cross-repo deduped",
+  JSON.stringify(nums1) === JSON.stringify(["#12", "#34", "OtherOrg/other-repo#56"].sort()),
   nums1.join(", "),
 );
 const linked2 = extractLinkedIssues({
@@ -67,7 +67,8 @@ const linked2 = extractLinkedIssues({
   body: "no keywords here, refs only: Refs #99",
   head: { ref: "bridge-20261016-issue-77-pr-body", repo: null },
 });
-check("extract: Refs-only ignored, bridge-*-issue-N linked", linked2.length === 1 && linked2[0].number === 77);
+check("extract: Refs-only and branch name never authorize closure", linked2.length === 0);
+check("extract: code/comment examples never close issues", extractLinkedIssues({ body: "```\nCloses #123\n```\n<!-- Fixes #99 -->" }).length === 0);
 const linked3 = extractLinkedIssues({
   merged: true,
   body: Array.from({ length: 30 }, (_, i) => `Closes #${i + 1}`).join(", "),
