@@ -477,3 +477,94 @@ def test_manifest_whitespace_cannot_collect_unlisted_tests(tmp_path):
     assert result.returncode == 0, result.stdout + result.stderr
     assert "1 passed" in result.stdout
     assert "UNLISTED_COLLECTION_SENTINEL" not in result.stdout + result.stderr
+
+
+def test_main_push_ignores_housekeeping_but_keeps_governance_and_mirror():
+    """বাংলা (#1373): docs/queue-only push-এ heavy pipeline নয়; PR coverage অক্ষত।"""
+    doc = yaml.safe_load(WORKFLOW.read_text())
+    triggers = doc.get("on", doc.get(True))
+    assert triggers["push"]["paths"] == [
+        "**", "!**/*.md", "!config/pr_pipeline_queue.yaml", "!scripts/ops/_INDEX.md",
+        "**/AGENTS.md", ".github/**", "public-mirror/**"]
+    assert "paths" not in triggers["pull_request"]
+    assert "paths-ignore" not in triggers["pull_request"]
+    assert triggers["repository_dispatch"]["types"] == ["public-main-push"]
+
+
+@pytest.mark.parametrize("selected,first,expected", [
+    ("supremeai#3", {"mergeStateStatus": "BEHIND"}, [3]),
+    ("supremeai#3", {"mergeStateStatus": "CLEAN"}, []),
+    ("supremeai-public#3", {"mergeStateStatus": "BEHIND"}, []),
+    ("", {"mergeStateStatus": "BEHIND"}, []),
+    ("supremeai#3", {"mergeStateStatus": "BEHIND", "mergeable": "CONFLICTING"}, []),
+    ("supremeai#3", {"mergeStateStatus": "BEHIND", "isDraft": True}, []),
+])
+def test_auto_update_real_shell_never_falls_back_to_lower_rank(tmp_path, selected, first, expected):
+    """বাংলা: আসল workflow Bash + fake gh; কোনো live API/branch write নয়।"""
+    job = JOBS["auto-update-open-prs"]
+    step = job["steps"][-1]
+    script = step["run"]
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    calls = tmp_path / "gh.jsonl"
+    rows = [{"number": 3, "headRefOid": "a" * 40, "mergeable": "MERGEABLE", "isDraft": False, **first},
+            {"number": 4, "headRefOid": "b" * 40, "mergeable": "MERGEABLE", "mergeStateStatus": "BEHIND"}]
+    programs = {
+        "python3": f"#!{sys.executable}\n" + '''import os, sys
+if any(a.endswith("sync_pr_queue_labels.py") for a in sys.argv):
+    print(os.environ["SELECTED"])
+else:
+    os.execv(sys.executable, [sys.executable, *sys.argv[1:]])
+''',
+        "gh": f"#!{sys.executable}\n" + '''import os, sys, json
+args = sys.argv[1:]
+with open(os.environ["CALLS"], "a") as f:
+    f.write(json.dumps(args) + "\\n")
+if args[:2] == ["pr", "list"]:
+    print(os.environ["ROWS"])
+elif args[:2] == ["pr", "update-branch"]:
+    pass
+elif args[:1] == ["api"]:
+    print("0")
+else:
+    sys.exit(2)
+''',
+        "sleep": "#!/bin/sh\nexit 0\n",
+    }
+    for name, text in programs.items():
+        path = bindir / name
+        path.write_text(text)
+        path.chmod(0o755)
+    env = {**os.environ, "PATH": str(bindir) + os.pathsep + os.environ["PATH"],
+           "SELECTED": selected, "ROWS": json.dumps(rows), "CALLS": str(calls),
+           "REPO": "Supremeai-bd/supremeai", "GH_TOKEN": "offline-fixture", "MAX_UPDATE": "8"}
+    result = subprocess.run(["bash", "-c", script], cwd=tmp_path, env=env,
+                            capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0, result.stdout + result.stderr
+    history = [json.loads(line) for line in calls.read_text().splitlines()] if calls.exists() else []
+    updated = [int(c[2]) for c in history if c[:2] == ["pr", "update-branch"]]
+    assert updated == expected
+    for call in history:
+        if call[:2] == ["pr", "list"]:
+            assert call[call.index("--label") + 1] == "queue:rank-1"
+
+
+@pytest.mark.parametrize("suppress", [False, True])
+def test_main_refresh_can_disable_hidden_follower_drain(monkeypatch, suppress):
+    """বাংলা: দৃশ্যমান shell সীমিত করলেই নয়, sync CLI-র গোপন follower update-ও বন্ধ।"""
+    from scripts.ci import sync_pr_queue_labels as queue
+
+    entries = [{"repo": "supremeai", "pr": 1}, {"repo": "supremeai", "pr": 2}]
+    monkeypatch.setattr(sys, "argv", ["sync_pr_queue_labels.py", "--live-queue"] + (
+        ["--no-follower-drain"] if suppress else []))
+    monkeypatch.setattr(queue, "load_live_queue", lambda: entries)
+    monkeypatch.setattr(queue, "_collect_open_pr_labels", lambda repo: {
+        (repo, n): [f"queue:rank-{n}"] for n in (1, 2)} if repo == "supremeai" else {})
+    monkeypatch.setattr(queue, "quarantine_conflicting_entries", lambda *args: {"quarantined": [], "released": []})
+    monkeypatch.setattr(queue, "wake_waiting_eligible_prs", lambda *args, **kwargs: [])
+    calls = []
+    monkeypatch.setattr(queue, "drain_follower_prs", lambda *args, **kwargs: calls.append(args))
+    assert queue.main() == 0
+    assert len(calls) == (0 if suppress else 1)
+    if suppress:
+        assert "--no-follower-drain" in commands("auto-update-open-prs")
