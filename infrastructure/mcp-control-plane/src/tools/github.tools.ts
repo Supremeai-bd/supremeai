@@ -688,4 +688,81 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
     async ({ run_id, failed_only, repo }) =>
       triggerWorkflowRunAction(run_id, failed_only ? "rerun-failed-jobs" : "rerun", repo),
   );
+
+  server.registerTool(
+    "github.list_dependabot_alerts",
+    {
+      description: "List open Dependabot security alerts (read-only, #1365 / #1419).",
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+      inputSchema: {
+        repo: z.string().optional().describe("Target repo (default: Supremeai-bd/supremeai)"),
+        per_page: z.number().optional().describe("Max alerts to return (default: 30)"),
+      },
+      outputSchema: targetEchoSchema,
+    },
+    async ({ repo, per_page }) => {
+      const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+      if (!token) return { isError: true, content: [{ type: "text" as const, text: "GITHUB_TOKEN or GH_TOKEN missing." }] };
+      const ownerRepo = repo && repo.includes("/") ? repo : `Supremeai-bd/${repo || "supremeai"}`;
+      const limit = Math.min(Math.max(per_page ?? 30, 1), 100);
+      const res = await fetch(`https://api.github.com/repos/${ownerRepo}/dependabot/alerts?state=open&per_page=${limit}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "SupremeAI-MCP-Tower" },
+      });
+      if (!res.ok) {
+        const body = await res.text().catch(() => "");
+        return { isError: true, content: [{ type: "text" as const, text: `Dependabot API ${res.status}: ${body.slice(0, 300)}` }] };
+      }
+      const alerts = (await res.json()) as Array<{ number: number; security_advisory?: { severity?: string; summary?: string }; dependency?: { package?: { name?: string } } }>;
+      const summary = alerts.map((a) => ({
+        number: a.number,
+        severity: a.security_advisory?.severity,
+        package: a.dependency?.package?.name,
+        summary: a.security_advisory?.summary,
+      }));
+      return {
+        content: [{ type: "text" as const, text: JSON.stringify({ repo: ownerRepo, count: summary.length, alerts: summary }, null, 2) }],
+        structuredContent: { targetRepo: ownerRepo, targetUrl: `https://github.com/${ownerRepo}/security/dependabot` },
+      };
+    },
+  );
+
+  server.registerTool(
+    "github.delete_stale_branches",
+    {
+      description: "Fail-closed cleanup: delete remote branches that are NOT main and have NO open PR (#1061 / #1419).",
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+      inputSchema: {
+        repo: z.string().optional().describe("Target repo (default: Supremeai-bd/supremeai)"),
+        dry_run: z.boolean().optional().describe("If true, list candidates without deleting (default: true)"),
+      },
+      outputSchema: targetEchoSchema,
+    },
+    async ({ repo, dry_run }) => {
+      const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+      if (!token) return { isError: true, content: [{ type: "text" as const, text: "GITHUB_TOKEN or GH_TOKEN missing." }] };
+      const ownerRepo = repo && repo.includes("/") ? repo : `Supremeai-bd/${repo || "supremeai"}`;
+      const headers = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "SupremeAI-MCP-Tower" };
+      const [prsRes, brRes] = await Promise.all([
+        fetch(`https://api.github.com/repos/${ownerRepo}/pulls?state=open&per_page=100`, { headers }),
+        fetch(`https://api.github.com/repos/${ownerRepo}/branches?per_page=100`, { headers }),
+      ]);
+      if (!prsRes.ok || !brRes.ok) {
+        return { isError: true, content: [{ type: "text" as const, text: `GitHub API error: prs=${prsRes.status}, branches=${brRes.status}` }] };
+      }
+      const openHeads = new Set(((await prsRes.json()) as Array<{ head?: { ref?: string } }>).map((p) => p.head?.ref).filter(Boolean));
+      const branches = ((await brRes.json()) as Array<{ name: string }>).map((b) => b.name);
+      const candidates = branches.filter((b) => b !== "main" && !openHeads.has(b));
+      const deleted: string[] = [];
+      if (dry_run === false) {
+        for (const b of candidates) {
+          const del = await fetch(`https://api.github.com/repos/${ownerRepo}/git/refs/heads/${encodeURIComponent(b)}`, { method: "DELETE", headers });
+          if (del.ok) deleted.push(b);
+        }
+      }
+      return {
+        content: [{ type: "text" as const, text: JSON.stringify({ repo: ownerRepo, dry_run: dry_run !== false, candidates, deleted }, null, 2) }],
+        structuredContent: { targetRepo: ownerRepo, targetUrl: `https://github.com/${ownerRepo}/branches` },
+      };
+    },
+  );
 }
