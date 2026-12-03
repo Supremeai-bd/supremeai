@@ -1,0 +1,440 @@
+diff --git a/.github/workflows/apply-dependabot-update.yml b/.github/workflows/apply-dependabot-update.yml
+index 976e083..8ee0d51 100644
+--- a/.github/workflows/apply-dependabot-update.yml
++++ b/.github/workflows/apply-dependabot-update.yml
+@@ -399,3 +399,30 @@ jobs:
+             gh pr edit "$PR" -R "$REPO" --add-label "$l" >/dev/null 2>&1 || true
+           done
+           echo "labelled risk:$RISK"
++
++  warning-summary:
++    name: "Summarize Workflow Warnings"
++    # বাংলা মন্তব্য (#1493): read-only observer; কোনো deploy/maintenance gate নয়।
++    if: always()
++    continue-on-error: true
++    needs: [analyse, auto-merge, flag-for-human]
++    # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
++    runs-on: ubuntu-24.04
++    timeout-minutes: 5
++    permissions:
++      actions: read
++      checks: read
++      contents: read
++    steps:
++      - name: Checkout trusted default branch
++        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
++        with:
++          ref: ${{ github.event.repository.default_branch }}
++          persist-credentials: false
++      - name: Summarize source run annotations and log indicators
++        env:
++          GH_TOKEN: ${{ github.token }}
++          SOURCE_RUN_ID: ${{ github.run_id }}
++          SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
++          SOURCE_HEAD_SHA: ${{ github.sha }}
++        run: python3 scripts/ci/workflow_annotation_summary.py
+diff --git a/.github/workflows/cross-repo-issue-sync.yml b/.github/workflows/cross-repo-issue-sync.yml
+index 245b037..3dab1ff 100644
+--- a/.github/workflows/cross-repo-issue-sync.yml
++++ b/.github/workflows/cross-repo-issue-sync.yml
+@@ -162,3 +162,30 @@ jobs:
+             -f event_type=public-main-push \
+             -F "client_payload[sha]=$HEAD_SHA" \
+             -F "client_payload[skip_mirror]=$(case "$HEAD_MSG" in *'[skip-mirror-sync]'*) echo true;; *) echo false;; esac)"
++
++  warning-summary:
++    name: "Summarize Workflow Warnings"
++    # বাংলা মন্তব্য (#1493): read-only observer; কোনো deploy/maintenance gate নয়।
++    if: always()
++    continue-on-error: true
++    needs: [sync-issues, notify-private-main-push]
++    # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
++    runs-on: ubuntu-24.04
++    timeout-minutes: 5
++    permissions:
++      actions: read
++      checks: read
++      contents: read
++    steps:
++      - name: Checkout trusted default branch
++        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
++        with:
++          ref: ${{ github.event.repository.default_branch }}
++          persist-credentials: false
++      - name: Summarize source run annotations and log indicators
++        env:
++          GH_TOKEN: ${{ github.token }}
++          SOURCE_RUN_ID: ${{ github.run_id }}
++          SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
++          SOURCE_HEAD_SHA: ${{ github.sha }}
++        run: python3 scripts/ci/workflow_annotation_summary.py
+diff --git a/.github/workflows/unified-pipeline.yml b/.github/workflows/unified-pipeline.yml
+index 854ab9e..b56da5a 100644
+--- a/.github/workflows/unified-pipeline.yml
++++ b/.github/workflows/unified-pipeline.yml
+@@ -130,11 +130,15 @@ jobs:
+         run: python3 scripts/ci/update_rank_one_pr.py
+ 
+   warning-summary:
+-    name: 'Summarize Workflow Warnings'
+-    # Issue #996 P0.5 (পয়েন্ট ৫): পুরো রানের annotation এক পাঠযোগ্য সামারিতে।
++    name: "Summarize Workflow Warnings"
++    # বাংলা মন্তব্য (#1493): read-only observer; কোনো deploy/maintenance gate নয়।
+     if: always()
+-    needs: [smart-pr-guard, code-quality, codeql]
+-    runs-on: ubuntu-latest
++    continue-on-error: true
++    needs: [fail-fast-cancel, auto-update-open-prs, smart-pr-guard, ci-twin-parity, code-quality,
++            codeql, build-web, build-desktop-windows, build-android-tauri-apk, build-vscode-vsix,
++            publish-unified-release, deploy-admin-redirect, pr-landing-decision, sync-cross-repo-patches, server-budget-report]
++    # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
++    runs-on: ubuntu-24.04
+     timeout-minutes: 5
+     permissions:
+       actions: read
+@@ -142,11 +146,11 @@ jobs:
+       contents: read
+     steps:
+       - name: Checkout trusted default branch
+-        uses: actions/checkout@v5
++        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+         with:
+           ref: ${{ github.event.repository.default_branch }}
+           persist-credentials: false
+-      - name: Summarize source run annotations
++      - name: Summarize source run annotations and log indicators
+         env:
+           GH_TOKEN: ${{ github.token }}
+           SOURCE_RUN_ID: ${{ github.run_id }}
+diff --git a/scripts/ci/test_workflow_annotation_summary.py b/scripts/ci/test_workflow_annotation_summary.py
+new file mode 100644
+index 0000000..517bdd3
+--- /dev/null
++++ b/scripts/ci/test_workflow_annotation_summary.py
+@@ -0,0 +1,139 @@
++"""বাংলা: dependency-free tests for the shared, privacy-safe CI reporter."""
++import importlib.util
++import os
++import re
++import tempfile
++import unittest
++import urllib.request
++from pathlib import Path
++from unittest import mock
++
++SPEC = importlib.util.spec_from_file_location("workflow_annotation_summary", Path(__file__).with_name("workflow_annotation_summary.py"))
++summary = importlib.util.module_from_spec(SPEC)
++SPEC.loader.exec_module(summary)
++
++SHA = "a" * 40
++
++
++def source_fetch(path, _token):
++    if "/attempts/" in path:
++        yield {"jobs": [{"id": 10, "status": "completed", "conclusion": "success",
++                         "check_run_url": "https://api.github.com/repos/org/repo/check-runs/99"}]}
++    elif "/commits/" in path:
++        yield {"check_runs": []}
++    elif "/check-runs/99/annotations" in path:
++        yield [{"annotation_level": "warning", "message": "SECRET_FIXTURE"}]
++    else:
++        raise AssertionError("Actions job ID must not be used as check-run ID")
++
++
++class ReporterTests(unittest.TestCase):
++    def test_plain_log_counts_without_message_copy(self):
++        text = "WARNING SECRET_FIXTURE\nDeprecationWarning SECRET_FIXTURE\nfalling back SECRET_FIXTURE\nskipping SECRET_FIXTURE"
++        report = summary.report("org/repo", "5", "2", SHA, "token", source_fetch, log_fetch=lambda *_: text)
++        self.assertIn("| Actions job `10` | 1 | 1 | 1 | 1 |", report)
++        self.assertIn("**Total:** 1 warning", report)
++        self.assertIn("job/10", report)
++        self.assertNotIn("job/99", report)
++        self.assertNotIn("SECRET_FIXTURE", report)
++        self.assertNotIn("token", report)
++
++    def test_unavailable_log_is_not_clean(self):
++        def logs(*args):
++            raise RuntimeError("SECRET_FIXTURE")
++        report = summary.report("org/repo", "5", "2", SHA, "token", source_fetch, log_fetch=logs)
++        self.assertIn("INCOMPLETE LOG SCAN", report)
++        self.assertIn("1 unavailable", report)
++        self.assertNotIn("SECRET_FIXTURE", report)
++
++    def test_redirect_has_no_token_and_requires_https(self):
++        req = urllib.request.Request("https://api.github.com/repos/org/repo/actions/jobs/10/logs",
++                                     headers={"Authorization": "Bearer SECRET_FIXTURE"})
++        handler = summary.LogRedirectHandler()
++        redirected = handler.redirect_request(req, None, 302, "Found", {}, "https://logs.blob.core.windows.net/signed")
++        self.assertFalse(any(k.lower() == "authorization" for k in redirected.headers))
++        with self.assertRaises(ValueError):
++            handler.redirect_request(req, None, 302, "Found", {}, "http://example.com/logs")
++
++    def test_download_limits_and_empty_evidence(self):
++        for raw in (b"x" * (summary.MAX_LOG_BYTES + 1), b""):
++            with self.subTest(size=len(raw)):
++                response = mock.MagicMock()
++                response.__enter__.return_value.read.return_value = raw
++                opener = mock.Mock()
++                opener.open.return_value = response
++                with mock.patch.object(summary.urllib.request, "build_opener", return_value=opener):
++                    with self.assertRaises(ValueError):
++                        summary.job_log("org/repo", 10, "token")
++                response.__enter__.return_value.read.assert_called_once_with(summary.MAX_LOG_BYTES + 1)
++                self.assertEqual(opener.open.call_args.kwargs["timeout"], 10)
++
++    def test_deadline_does_not_silently_skip(self):
++        with mock.patch.object(summary.time, "monotonic", side_effect=[0, 100]):
++            logs = mock.Mock(side_effect=AssertionError("Expired deadline"))
++            report = summary.report("org/repo", "5", "2", SHA, "token", source_fetch, log_fetch=logs)
++        logs.assert_not_called()
++        self.assertIn("1 unavailable", report)
++        self.assertIn("INCOMPLETE LOG SCAN", report)
++
++    def test_missing_annotation_link_is_unknown(self):
++        def fetch(path, _token):
++            if "/attempts/" in path:
++                yield {"jobs": [{"id": 10, "status": "in_progress"}]}
++            elif "/commits/" in path:
++                yield {"check_runs": []}
++            else:
++                raise AssertionError("Cannot guess check ID")
++        report = summary.report("org/repo", "5", "2", SHA, "token", fetch, log_fetch=mock.Mock())
++        self.assertIn("INCOMPLETE ANNOTATIONS", report)
++        self.assertIn("1 pending", report)
++
++    def test_main_enables_log_scan(self):
++        with tempfile.TemporaryDirectory() as directory:
++            dest = Path(directory) / "summary"
++            with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(dest)}):
++                with mock.patch.object(summary, "report", return_value="fixture summary\n") as reporter:
++                    self.assertEqual(summary.main(), 0)
++            self.assertIs(reporter.call_args.kwargs["log_fetch"], summary.job_log)
++            self.assertEqual(dest.read_text(), "fixture summary\n")
++
++    def test_api_failure_never_prints_sensitive_exception(self):
++        with tempfile.TemporaryDirectory() as directory:
++            dest = Path(directory) / "summary"
++            with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(dest)}):
++                with mock.patch.object(summary, "report", side_effect=RuntimeError("SECRET_FIXTURE")):
++                    with mock.patch("sys.stderr") as err:
++                        self.assertEqual(summary.main(), 1)
++            self.assertIn("INCOMPLETE", dest.read_text())
++            self.assertNotIn("SECRET_FIXTURE", dest.read_text() + str(err.mock_calls))
++
++
++class WorkflowWiringTests(unittest.TestCase):
++    def test_all_three_workflows_have_terminal_nonblocking_readonly_reporter(self):
++        root = Path(__file__).resolve().parents[2]
++        files = sorted((root / ".github/workflows").glob("*.yml"))
++        self.assertEqual(len(files), 3)
++        for path in files:
++            with self.subTest(workflow=path.name):
++                text = path.read_text()
++                jobs = set(re.findall(r"^  ([A-Za-z0-9_-]+):$", text.split("\njobs:\n", 1)[1], re.M))
++                start = text.index("  warning-summary:\n")
++                following = re.search(r"^  [A-Za-z0-9_-]+:$", text[start + 1:], re.M)
++                end = start + 1 + following.start() if following else len(text)
++                reporter = text[start:end]
++                self.assertIn("    if: always()\n", reporter)
++                self.assertIn("    continue-on-error: true\n", reporter)
++                self.assertIn("    timeout-minutes: 5\n", reporter)
++                dependencies = re.search(r"    needs: \[(.*?)\]", reporter, re.S)[1]
++                self.assertEqual({x.strip() for x in dependencies.split(",")}, jobs - {"warning-summary"})
++                self.assertIn("      actions: read\n      checks: read\n      contents: read\n", reporter)
++                self.assertNotIn("secrets.", reporter)
++                self.assertNotIn("environment:", reporter)
++                self.assertIn("ref: ${{ github.event.repository.default_branch }}", reporter)
++                self.assertIn("persist-credentials: false", reporter)
++                self.assertIn("run: python3 scripts/ci/workflow_annotation_summary.py", reporter)
++                self.assertNotRegex(text[:start] + text[end:], r"needs:.*warning-summary")
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/scripts/ci/workflow_annotation_summary.py b/scripts/ci/workflow_annotation_summary.py
+index 2a2fb54..757aa44 100644
+--- a/scripts/ci/workflow_annotation_summary.py
++++ b/scripts/ci/workflow_annotation_summary.py
+@@ -2,8 +2,8 @@
+ """Summarize completed-run GitHub annotations without copying untrusted messages.
+ 
+ Run only trusted default-branch code, with a read-only token.
+-This reports a snapshot of Actions job annotations plus the same-commit CodeQL check, not
+-arbitrary log warnings, Dependabot, or alerts that GitHub does not expose here.
++Annotations and bounded plain-job-log category counts share this reporter. Raw log
++messages never leave memory; missing evidence is explicitly incomplete, not clean.
+ """
+ from __future__ import annotations
+ 
+@@ -11,10 +11,86 @@ import json
+ import os
+ import re
+ import sys
++import time
+ import urllib.request
++from urllib.parse import urlsplit
+ from collections import Counter
+ 
+ API = "https://api.github.com"
++MAX_LOG_BYTES = 5 * 1024 * 1024
++LOG_SCAN_SECONDS = 60
++LOG_PATTERNS = {
++    "warning": re.compile(r"\bwarn(?:ing)?\b|::warning::", re.I),
++    "deprecation": re.compile(r"deprecat|\b(?:FutureWarning|UserWarning)\b", re.I),
++    "fallback": re.compile(r"\bfall(?:back|ing[ -]+back)\b", re.I),
++    "skip": re.compile(r"\bskip(?:ped|ping)?\b", re.I),
++}
++
++
++class LogRedirectHandler(urllib.request.HTTPRedirectHandler):
++    def redirect_request(self, req, fp, code, msg, headers, newurl):
++        # বাংলা মন্তব্য (#1493): signed log URL-এ GitHub token পাঠানো নিষিদ্ধ।
++        target = urlsplit(newurl)
++        if target.scheme != "https" or not target.hostname or target.username or target.password:
++            raise ValueError("Unsafe log redirect")
++        redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
++        if redirected is not None:
++            redirected.remove_header("Authorization")
++        return redirected
++
++
++def job_log(repo: str, job: int, token: str) -> str:
++    req = urllib.request.Request(
++        f"{API}/repos/{repo}/actions/jobs/{job}/logs",
++        headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
++    )
++    with urllib.request.build_opener(LogRedirectHandler()).open(req, timeout=10) as response:
++        raw = response.read(MAX_LOG_BYTES + 1)
++    if not raw.strip():
++        raise ValueError("Empty log evidence")
++    if len(raw) > MAX_LOG_BYTES:
++        raise ValueError("Log byte limit exceeded")
++    return raw.decode("utf-8", errors="replace")
++
++
++def log_report(repo: str, jobs: list, token: str, fetch) -> list[str]:
++    lines = ["", "## Plain job-log warning indicators", "",
++             "| Source | Warning | Deprecation | Fallback | Skip | Details |",
++             "| --- | ---: | ---: | ---: | ---: | --- |"]
++    scanned = unavailable = skipped = pending = 0
++    deadline = time.monotonic() + LOG_SCAN_SECONDS
++    for job in jobs:
++        if job.get("status") != "completed":
++            pending += 1
++            continue
++        if job.get("conclusion") == "skipped":
++            skipped += 1
++            continue
++        try:
++            if time.monotonic() >= deadline:
++                raise TimeoutError("Log scan deadline")
++            text = fetch(repo, job["id"], token)
++            counts = Counter()
++            for line in text.splitlines():
++                for category, pattern in LOG_PATTERNS.items():
++                    counts[category] += bool(pattern.search(line))
++            scanned += 1
++            # বাংলা: শুধু count ও যাচাইকৃত numeric job link; raw text/path নয়।
++            jid = job["id"]
++            lines.append(f"| Actions job `{jid}` | {counts['warning']} | {counts['deprecation']} | "
++                         f"{counts['fallback']} | {counts['skip']} | "
++                         f"[Open original log](https://github.com/{repo}/actions/runs/{job['_source_run']}/job/{jid}) |")
++        except Exception:
++            # No exception text: API errors and log bodies may contain secrets.
++            unavailable += 1
++    if unavailable or pending:
++        lines += ["", "**INCOMPLETE LOG SCAN:** unavailable or unfinished jobs are NOT zero warnings."]
++    lines += ["", f"Log coverage: {scanned} scanned, {unavailable} unavailable, {pending} pending, {skipped} skipped.",
++              "Heuristic category counts are per matching line, may overlap and are not exhaustive. "
++              "Annotations are counted separately, not added to log counts. Raw messages are never copied. "
++              "Logs may be unavailable until the source job completes; the reporter itself is still running. "
++              "Each log is bounded to 5 MiB; new downloads stop after a 60-second scan budget."]
++    return lines
+ 
+ 
+ def pages(path: str, token: str):
+@@ -37,7 +113,7 @@ def pages(path: str, token: str):
+     raise RuntimeError("Pagination limit reached")
+ 
+ 
+-def report(repo: str, run: str, attempt: str, sha: str, token: str, fetch=pages) -> str:
++def report(repo: str, run: str, attempt: str, sha: str, token: str, fetch=pages, *, log_fetch=None) -> str:
+     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+         raise ValueError("Invalid repository")
+     if not re.fullmatch(r"[1-9][0-9]*", run) or not re.fullmatch(r"[1-9][0-9]*", attempt):
+@@ -57,11 +133,18 @@ def report(repo: str, run: str, attempt: str, sha: str, token: str, fetch=pages)
+     pending_jobs = sum(1 for job in jobs if job.get("status") != "completed")
+     pending_codeql = 0
+     codeql_count = 0
++    missing_checks = 0
+     for job in jobs:
+-        check_id = job.get("id")
+-        if not isinstance(check_id, int) or isinstance(check_id, bool) or check_id <= 0:
++        job_id = job.get("id")
++        if not isinstance(job_id, int) or isinstance(job_id, bool) or job_id <= 0:
+             raise ValueError("Invalid job id")
+-        checks.append((check_id, "Actions job"))
++        job["_source_run"] = run
++        # বাংলা: Actions job.id এবং check_run.id আলাদা API identity।
++        match = re.fullmatch(re.escape(API + root) + r"/check-runs/([1-9][0-9]*)", str(job.get("check_run_url", "")))
++        if match:
++            checks.append((int(match[1]), "Actions job", job_id))
++        else:
++            missing_checks += 1
+     # Security-scanning's CodeQL check is separate from Actions jobs. It is
+     # scoped to the same SHA, not necessarily uniquely attributable to this run.
+     for page in fetch(f"{root}/commits/{sha}/check-runs", token):
+@@ -69,7 +152,7 @@ def report(repo: str, run: str, attempt: str, sha: str, token: str, fetch=pages)
+             if check.get("name") == "CodeQL" and (check.get("app") or {}).get("slug") == "github-advanced-security":
+                 cid = check.get("id")
+                 if isinstance(cid, int) and not isinstance(cid, bool) and cid > 0:
+-                    checks.append((cid, "Same-SHA CodeQL"))
++                    checks.append((cid, "Same-SHA CodeQL", None))
+                     codeql_count += 1
+                     if check.get("status") != "completed":
+                         pending_codeql += 1
+@@ -79,7 +162,7 @@ def report(repo: str, run: str, attempt: str, sha: str, token: str, fetch=pages)
+              "| Source | Warning annotations | Failure annotations | Details |", "| --- | ---: | ---: | --- |"]
+     totals = Counter()
+     seen = set()
+-    for cid, kind in checks:
++    for cid, kind, job_id in checks:
+         if cid in seen:
+             continue
+         seen.add(cid)
+@@ -93,9 +176,11 @@ def report(repo: str, run: str, attempt: str, sha: str, token: str, fetch=pages)
+         if counts:
+             # Link to the original check; do not copy raw messages, file paths,
+             # branch names, or titles into a summary where secrets may be exposed.
+-            check_url = (f"https://github.com/{repo}/actions/runs/{run}/job/{cid}"
++            check_url = (f"https://github.com/{repo}/actions/runs/{run}/job/{job_id}"
+                          if kind == "Actions job" else f"https://github.com/{repo}/runs/{cid}")
+             lines.append(f"| {kind} `{cid}` | {counts['warning']} | {counts['failure']} | [Open original check]({check_url}) |")
++    if missing_checks:
++        lines += ["", f"**INCOMPLETE ANNOTATIONS:** {missing_checks} job(s) had no valid check-run URL; their annotation counts are unknown."]
+     if pending_jobs or pending_codeql:
+         lines += ["", f"**INCOMPLETE SNAPSHOT:** {pending_jobs} job(s) and {pending_codeql} CodeQL check(s) were not completed. "
+                   "This includes the reporter itself when it runs inside the source workflow; later warnings may be missing."]
+@@ -104,8 +189,12 @@ def report(repo: str, run: str, attempt: str, sha: str, token: str, fetch=pages)
+               f"Same-SHA CodeQL checks found: {codeql_count}; not completed: {pending_codeql}.",
+               "Counts are a snapshot; checks still running may add annotations later.", "",
+               "Coverage: source-run job annotations visible at snapshot time and same-SHA CodeQL checks only. "
+-              "Plain log warnings, Dependabot, other commits and inaccessible checks are not included. "
++              "Dependabot, other commits and inaccessible checks are not included. "
+               "Open the original checks for individual messages; this summary does not copy potentially sensitive text."]
++    if log_fetch is not None:
++        lines.extend(log_report(repo, jobs, token, log_fetch))
++    else:
++        lines += ["", "No plain-log scan was requested; annotation counts alone do not cover plain-log warnings."]
+     return "\n".join(lines) + "\n"
+ 
+ 
+@@ -117,7 +206,7 @@ def main() -> int:
+     try:
+         text = report(os.getenv("GITHUB_REPOSITORY", ""), os.getenv("SOURCE_RUN_ID", ""),
+                       os.getenv("SOURCE_RUN_ATTEMPT", ""), os.getenv("SOURCE_HEAD_SHA", ""),
+-                      os.getenv("GH_TOKEN", ""))
++                      os.getenv("GH_TOKEN", ""), log_fetch=job_log)
+     except Exception as exc:
+         # No API responses / exception bodies: they could include credentials.
+         text = ("## Warning and failure annotations\n\n"
