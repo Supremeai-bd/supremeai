@@ -151,12 +151,18 @@ def health():
 
 @app.get("/release")
 def release():
-    from core.release_info import build_release_payload
-
-    # বাংলা মন্তব্য (#1050/#1060 root-fix): স্বাধীন ইমপ্ল → SSOT ডেলিগেশন।
-    return build_release_payload(
-        service=os.getenv("RENDER_SERVICE_NAME") or "supremeai-tiny-brain",
-    )
+    service = os.getenv("RENDER_SERVICE_NAME") or "supremeai-tiny-brain"
+    try:
+        from core.release_info import build_release_payload
+        # বাংলা মন্তব্য (#1050/#1060 root-fix): মনোরিপোতে SSOT ডেলিগেশন; আইসোলেটেড Docker কনটেইনারে ফলব্যাক।
+        return build_release_payload(service=service)
+    except ImportError:
+        return {
+            "service": service,
+            "environment": os.getenv("ENVIRONMENT", "production"),
+            "commit": os.getenv("RENDER_GIT_COMMIT") or os.getenv("GITHUB_SHA") or "",
+            "build_id": os.getenv("RENDER_DEPLOY_ID") or "",
+        }
 
 
 @app.post("/v1/brain/route", response_model=RouteDecision)
