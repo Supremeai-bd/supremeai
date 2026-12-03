@@ -26,29 +26,12 @@ queue:
     lane: agent
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1329
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 446
-    repo: supremeai-public
-    level: 1
-    lane: agent
-    status: open
-    reason: "Fixes #1323 (P0, mirrored in supremeai as well): (1) replaced the invalid gemini-4-hydrogen model ID (always 404s, never a real deployed model -- confirmed via forward-compat prefix checks for gemini-3/gemini-4- families with no real default ever set to them) with gemini-2.5-pro, the most capable model confirmed actually working elsewhere in the same repo, across 9+ call sites in media.ts, geminiVision.ts, admin/providers.ts, stream.ts, visionRouting.ts, browser-schedules.ts; (2) moved the GEMINI_API_KEY from an insecure ?key= URL query parameter to the x-goog-api-key header in browser-schedules.ts, matching the pattern already used by every other Gemini call site in this repo; (3) replaced the deprecated gemini-2.0-flash STT fallback with gemini-2.5-pro; (4) fixed the Tauri desktop tray_tunnel.rs quota-killer: replaced a bool return with a PollOutcome enum distinguishing DidWork/Idle/AuthFailed/RequestFailed, added exponential backoff (1.8s -> 30s cap) for idle/failed polls instead of a flat 1.8s forever, with auth failures (401/403) jumping straight to 30s since no token-refresh mechanism exists anywhere in src-tauri/src/auth.rs (confirmed by reading it fully) -- retrying a known-bad token rapidly was pure quota waste. All 7 TS files esbuild-clean; the Rust file verified syntactically valid via a freshly-installed rustfmt --check (only pre-existing unrelated formatting diffs reported, no parse errors) since no Cargo workspace was available for a full build in this sandbox."
-  - pr: 448
-    repo: supremeai-public
-    level: 2
-    lane: owner-merge
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
   - pr: 450
     repo: supremeai-public
     level: 1
     lane: agent
-    status: open
+    status: needs-fix
+    fix_note: "auto-hold: merge conflict with base branch — resolve conflict to resume auto-merge"
     reason: "Fixes most of #1324 (P0): (1) mirrored the already-correct CDN/OAuth CSP domain list from public/_headers into tauri.conf.json (which had neither the domains nor wasm-unsafe-eval), and added the missing wasm-unsafe-eval to public/_headers too, verified tauri.conf.json stays valid JSON; (2) desktopBridge.ts's two broken fetch() call sites now use the file's own established getGatewayBase() prefix, matching 5+ other call sites already using it; (3) gmailOAuthService.ts now imports and uses the REAL shared resolveApiUrl() from src/config/env.ts (confirmed via its doc comment and its existing use in the sibling gitExportService.ts) instead of a raw relative path; (4) UniversalInboxPanel.tsx's mailto window.open() replaced with location.href (mailto: is a navigation, not a popup, avoiding WebView popup-blocking entirely). Deliberately left gitExportService.ts's GitHub/GitLab OAuth window.open() popup unfixed -- that needs a real Tauri-shell-plus-deep-link redesign I don't have enough visibility into to implement safely; flagged as a separate follow-up rather than guessing. All 4 TS/TSX files esbuild-clean."
   - pr: 1335
     repo: supremeai
@@ -56,9 +39,21 @@ queue:
     lane: agent
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 453
+  - pr: 1344
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 457
     repo: supremeai-public
+    level: 2
+    lane: owner-merge
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1346
+    repo: supremeai
     level: 1
     lane: agent
     status: open
-    reason: "Fixes 2 of 4 bugs in #1321: (1) un-transcribed voice audio (inlineData mimeType audio/*) was being mapped into the OpenAI-compatible image_url content format alongside real images, causing OpenAI/Groq/OpenRouter/DeepSeek to reject it with 400 -- filtered audio out of that one mapping; Gemini's native parts field (built from the same source array) is untouched since Gemini genuinely accepts audio inlineData. (2) streamEndpoint concatenated env.apiBaseUrl directly instead of calling the already-imported resolveApiUrl(), skipping its resolveDefaultApiBaseUrl() fallback -- in a Tauri/APK build this silently became a relative path 404ing against tauri.localhost (same bug class as #1324's desktopBridge.ts/gmailOAuthService.ts fixes in PR #450). Also added AbortSignal.timeout(8000) to functions/api/transcribe.ts's Tier-1 upstream forward, which previously had no timeout and could consume the client's entire 20s budget on a cold Render instance before the Tier-2 STT cascade got a chance to run. Deliberately left the localStorage 5MB overflow (issue item 3) untouched since it is the exact subject of the separate, larger issue #1315 (IndexedDB migration) and shouldn't be half-implemented here. Both files esbuild-clean."
+    reason: "#1340 (CI RED on main) root-caused: the sync-cross-repo-patches job's apply_cross_repo_patch.py hard-fails when a multi-file patch's primary target is already landed but a secondary file within the same patch has independently diverged (both the forward and reverse whole-patch checks fail). Verified the specific stale patch that caused this (.patches/public/issue-sync-comments-labels-backfill.patch) was already resolved/removed independently by the time this PR was built -- main's Unified CI/CD Pipeline is green again (run 47053085008). This PR ships only the durable forward-looking guard: a RETIRED_PATCH_MARKER convention in validate_patch() returning a third state (honest-skip, not hard-fail) for a patch file explicitly marked as fully-consumed-but-undeletable (confirmed via direct testing that the bridge submission lane categorically rejects deletion diffs). Verified with a real local git repo running the actual CLI end-to-end: all 27 pre-existing tests pass unmodified, plus 3 new tests (RETIRED-alongside-pending still processes the pending sibling; RETIRED-alone is a clean no-op; a genuinely invalid non-RETIRED patch still hard-fails, proving the check cannot swallow a real corrupt patch)."
