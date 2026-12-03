@@ -202,8 +202,12 @@ class TestMissionConfigHonesty:
 
         # Issue #567 (BE-16): canonical SUPREMEAI_JWT_SECRET satisfies the
         # report; the deprecated JWT_SECRET alias must not leak in from the
-        # surrounding environment.
-        monkeypatch.setenv("SUPREMEAI_JWT_SECRET", "mission-test-secret-value")
+        # surrounding environment. বাংলা (#1342): validator-এর বর্তমান চুক্তি
+        # ≥64-char — dummy টেস্ট-ভ্যালুও সেই ন্যূনতম মানতে হবে।
+        monkeypatch.setenv(
+            "SUPREMEAI_JWT_SECRET",
+            "mission-test-secret-value-0123456789abcdef-mission-test-secret-value-0123456789abcdef",
+        )
         monkeypatch.delenv("JWT_SECRET", raising=False)
         monkeypatch.setenv("SUPABASE_URL", "https://missiontest.supabase.co")
         monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "mission-service-key")
