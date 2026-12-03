@@ -470,7 +470,7 @@ class RollupEngine:
                     # deprecation path, issue #2042) — and landed member PRs are
                     # CLOSED by now, yet must still shed their queue labels so no
                     # later drain cycle can mistake them for pending work.
-                    repo = os.environ.get("GH_REPO", "SaifulHaqueNiloy/supremeai")
+                    repo = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
                     for label in (QUEUED_LABEL, IN_BATCH_LABEL):
                         self._run_cmd(
                             [
