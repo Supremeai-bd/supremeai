@@ -144,8 +144,9 @@ def fetch_runs(repo: str, token: str, query: str, max_pages: int = 3) -> list[di
             with urllib.request.urlopen(_request(url, token), timeout=30) as resp:
                 batch = json.loads(resp.read().decode("utf-8")).get("workflow_runs", [])
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-            print(f"::warning::runs query '{query}' page {page} failed: {exc}", file=sys.stderr)
-            break
+            # বাংলা (#1372): অসম্পূর্ণ listing-এ destructive plan বা মিথ্যা green নয়।
+            print(f"::error::runs query '{query}' page {page} failed: {exc}", file=sys.stderr)
+            raise
         runs.extend(batch)
         if len(batch) < 100:
             break
@@ -314,6 +315,8 @@ def purge_workflow_runs(
     else:
         safe = {int(run["id"]) for run, _ in doomed}
     summary["archived_or_expired"] = len(safe)
+    # বাংলা: নিরাপদে রেখে দেওয়া unarchived রানও cleanup failure; success দাবি নয়।
+    summary["errors"] += sum(int(run["id"]) not in safe for run, _ in doomed)
     for run, reason in doomed:
         if int(run["id"]) not in safe:
             continue
