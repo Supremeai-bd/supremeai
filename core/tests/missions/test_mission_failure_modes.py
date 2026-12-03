@@ -266,7 +266,12 @@ class TestMissionWebhookForgeryCampaign:
         যায়। রিপ্লে-সংবেদনশীল অংশ: n8n-ধাঁচের পরিবারে timestamp-জানালার বাইরের
         (৩০০s পরে) ক্যাপচার-করা পেলোড প্রত্যাখ্যান হয় — এটাই কোডবেসের প্রকৃত
         anti-replay প্রমাণ।"""
-        import api.routes.n8n_webhooks as hmac_family_mod
+        # বাংলা (#1342 follow-up): patch-টার্গেট অবশ্যই সেই মডিউল-ইনস্ট্যান্স যেটা
+        # অ্যাপ ব্যবহার করে — `_hmac_family_app` `core.api.routes.n8n_webhooks`
+        # থেকে router নেয়; টপ-লেভেল `api.routes.n8n_webhooks` আলাদা
+        # module-instance (dual-import) হলে প্যাচ অ্যাপের secret-গ্লোবালে পৌঁছায়
+        # না → বৈধ স্বাক্ষরও fail-closed 401 হয়ে যেত।
+        import core.api.routes.n8n_webhooks as hmac_family_mod
 
         # মডিউল-লেভেল ধ্রুবক import-সময়ে স্থির হয় — পরীক্ষার জন্য সীম প্রতিস্থাপন।
         monkeypatch.setattr(hmac_family_mod, "N8N_WEBHOOK_SECRET", _HMAC_FAMILY_SECRET)
