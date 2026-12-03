@@ -28,6 +28,7 @@ PENDING_NOTE = "claim:expiry-note-pending"
 # Owner ledger is explicitly protected by AGENTS.md, not an ordinary work item.
 PROTECTED_ISSUES = {("Supremeai-bd/supremeai", 966)}
 CLAIM = re.compile(r"<!--\s*atomic-claim:issue=(\d+),agent=([\w.:-]+),ts=([^,]+),ttl=\d+m\s*-->")
+EXPIRY = re.compile(r"<!--\s*atomic-claim-expiry:issue=(\d+),through=([^,]+?)\s*-->")
 RELEASE = re.compile(r"<!--\s*atomic-claim-release:issue=(\d+),agent=([\w.:-]+),ts=([^,]+?)\s*-->")
 SOURCE = re.compile(r"cross-repo-sync:pair=[^,\s]+,src=([^#\s,]+)#(\d+)")
 # Explicit, standalone work links only; dependency prose/code examples are not links.
@@ -104,13 +105,17 @@ def claim_clock(issue: dict, events: list[dict], comments: list[dict], now: date
     markers = []
     for comment in comments:
         body = comment.get("body") or ""
+        expiry = EXPIRY.search(body)
+        if expiry and int(expiry[1]) == issue["number"]:
+            markers.append((stamp(expiry[2]), True))
+            continue
         match = RELEASE.search(body) or CLAIM.search(body)
         if match and int(match[1]) == issue["number"]:
             server_time = stamp(comment["created_at"])
             marker_time = stamp(match[3])
             markers.append((min(server_time, marker_time), bool(RELEASE.search(body))))
     if markers:
-        latest, released = max(markers, key=lambda item: item[0])
+        latest, released = max(markers, key=lambda item: (item[0], item[1]))
         if not released:
             clocks.append(latest)
     if not clocks:
@@ -276,11 +281,14 @@ def finish_expiry_note(api: GitHub, repo: str, issue: dict) -> None:
     if not pending:
         raise ValueError("pending expiry note has no server clock; retry later")
     released_at = iso(max(pending))
+    # Close only claims old enough for this expiry, not a re-claim arriving in
+    # the same second before an outbox retry. This is a cutoff, not a fake time.
+    expired_through = iso(max(pending) - TTL)
     marker = f"<!-- lifecycle-expiry:{released_at} -->"
     comments = api.call(root + "/comments?per_page=100", pages=True)
     if not any(marker in (c.get("body") or "") for c in comments):
         body = (f"<!-- cross-repo-local -->\n{marker}\n"
-                f"<!-- atomic-claim-release:issue={issue['number']},agent=lifecycle-watchdog,ts={released_at} -->\n"
+                f"<!-- atomic-claim-expiry:issue={issue['number']},through={expired_through} -->\n"
                 "### Claim expired — no open PR\n"
                 f"Released at `{released_at}` after 30 minutes without a linked open PR.\n"
                 "ওই claim-এর claimed/in-progress ও assignee lock সরিয়ে `status:unclaimed` + `no-pr` "
