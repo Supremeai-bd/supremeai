@@ -87,8 +87,8 @@ _LAYER_PREFIXES: list[tuple[str, int]] = [
 
 def classify_layer(path: str) -> int | None:
     """পাথ থেকে টপোলজিক্যাল লেয়ার নম্বর — অজানা পাথে None (audited নয়)।"""
-    # বাংলা: সামান্য নরমালাইজ — ./ ও leading স্ল্যাশ বাদ, সেপারেটর ইউনিফাই
-    norm = path.strip().replace("\\", "/").lstrip("./")
+    # বাংলা: exact ./ prefix বাদ ও সেপারেটর ইউনিফাই; hidden/absolute path ছদ্মনাম নয়।
+    norm = path.strip().replace("\\", "/").removeprefix("./")
     for prefix, layer in _LAYER_PREFIXES:
         if norm.startswith(prefix):
             return layer

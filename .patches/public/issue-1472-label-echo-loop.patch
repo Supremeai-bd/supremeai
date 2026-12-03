@@ -1,3 +1,6 @@
+# RETIRED (bridge lane cannot delete files — see Issue #1340):
+# 2026-12-03, paykaribazaronline: fully consumed — 37/37 added-lines present on supremeai-public main (946a173); raw apply + strict reverse-check both fail on post-landing context drift; run 47174393165 fail-closed. Retired per Rule #10 loop-stop / #1340.
+
 diff --git a/scripts/ci/sync_issue_cross_repo.py b/scripts/ci/sync_issue_cross_repo.py
 index 06e8a1a..74fb415 100644
 --- a/scripts/ci/sync_issue_cross_repo.py
