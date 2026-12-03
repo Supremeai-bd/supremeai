@@ -46,7 +46,7 @@ class UserHandlersMixin:
                 [
                     {
                         "text": "⬇️ Download Desktop (.exe)",
-                        "url": "https://github.com/SaifulHaqueNiloy/supremeai/releases",
+                        "url": "https://github.com/Supremeai-bd/supremeai/releases",
                     }
                 ],
                 [{"text": "🔙 User Dashboard", "callback_data": "user_main_menu"}],
@@ -67,7 +67,7 @@ class UserHandlersMixin:
                 [
                     {
                         "text": "⬇️ Download Extension (.vsix)",
-                        "url": "https://github.com/SaifulHaqueNiloy/supremeai/releases",
+                        "url": "https://github.com/Supremeai-bd/supremeai/releases",
                     }
                 ],
                 [{"text": "🔙 User Dashboard", "callback_data": "user_main_menu"}],
@@ -116,8 +116,8 @@ class UserHandlersMixin:
     async def _handle_latest_build(self, chat_id: int | str) -> None:
         text = (
             "🚀 <b>SupremeAI 2.0 Build Artifacts</b>\n\n"
-            "📦 <b>Desktop App (.exe):</b> <a href='https://github.com/SaifulHaqueNiloy/supremeai/releases'>Download Installer</a>\n"
-            "🧩 <b>VS Code Extension (.vsix):</b> <a href='https://github.com/SaifulHaqueNiloy/supremeai/releases'>Download Extension</a>\n"
+            "📦 <b>Desktop App (.exe):</b> <a href='https://github.com/Supremeai-bd/supremeai/releases'>Download Installer</a>\n"
+            "🧩 <b>VS Code Extension (.vsix):</b> <a href='https://github.com/Supremeai-bd/supremeai/releases'>Download Extension</a>\n"
             "📱 <b>Mobile Client (.apk):</b> In CI Pipeline\n\n"
             "⚡ <i>Built with Zero Infrastructure Cost & 100% Thin Client Architecture.</i>"
         )
