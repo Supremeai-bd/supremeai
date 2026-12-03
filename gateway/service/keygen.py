@@ -15,6 +15,7 @@ import argparse
 import hashlib
 import hmac
 import os
+import re
 import secrets
 import sys
 import time
@@ -44,7 +45,9 @@ def generate_key(
     expired. Keys issued without a TTL keep the legacy 3-segment payload and
     remain valid forever (existing behaviour, unchanged).
     """
-    clean_name = "".join(c for c in client_name if c.isalnum() or c in "-_")[:20] or "client"
+    # বাংলা মন্তব্য: canonical account UUID কখনো truncate নয়; generic client-এর ২০-char cap অপরিবর্তিত।
+    limit = 40 if re.fullmatch(r"usr-[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}", client_name) else 20
+    clean_name = "".join(c for c in client_name if c.isalnum() or c in "-_")[:limit] or "client"
     clean_quota = "".join(c for c in quota if c.isalnum() or c in "-_")[:15] or "standard"
     random_entropy = secrets.token_hex(16)
 

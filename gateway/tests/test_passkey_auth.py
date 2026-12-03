@@ -187,10 +187,10 @@ class TestPasskeyOwnerBinding(unittest.TestCase):
             "/api/auth/passkey/register/options", json={}, headers=self._auth(token)
         )
         self.assertEqual(opts.status_code, 200)
-        # keygen caps client names at 20 chars -> the signed principal is "usr-" + 16 uuid chars.
+        # বাংলা মন্তব্য: পূর্ণ canonical UUID অক্ষত থাকবে; prefix truncation আর account identity নয়।
         self.assertEqual(
             base64.urlsafe_b64decode(opts.json()["user"]["id"] + "==").decode(),
-            "usr-" + supa_uid[:16],
+            supa_uid,
         )
 
     def test_devices_cannot_be_read_or_revoked_across_accounts(self):
