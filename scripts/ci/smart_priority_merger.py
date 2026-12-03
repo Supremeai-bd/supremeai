@@ -684,7 +684,7 @@ def list_open_issues_via_rest(max_pages: int = 3) -> Optional[List[Dict[str, Any
     endpoint read-your-writes consistent — এই ক্লাসের race মূলেই বন্ধ।
     ব্যর্থ হলে None (calling code fail-closed হবে)।
     """
-    repo_slug = os.environ.get("GH_REPO", "SaifulHaqueNiloy/supremeai")
+    repo_slug = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
     collected: List[Dict[str, Any]] = []
     for page in range(1, max_pages + 1):
         batch = run_gh_json([
@@ -1895,3 +1895,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
