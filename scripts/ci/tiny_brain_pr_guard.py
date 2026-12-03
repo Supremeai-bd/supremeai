@@ -454,8 +454,9 @@ def admin_reasons(files: list[dict], *, repo: str, head_sha: str, api: Api) -> l
         if low in GATE_LIST_PATHS or (item.get("previous_filename") or "").lower() in GATE_LIST_PATHS:
             if reason := _rule_change_reason(
                 item.get("patch"),
-                yaml_keys=low.endswith((".yml", ".yaml")) or
-                (item.get("previous_filename") or "").lower().endswith((".yml", ".yaml")),
+                yaml_keys=".github/constitution/rules.yml" in {
+                    low, (item.get("previous_filename") or "").lower(),
+                },
             ):
                 reasons.append(f"{name}: {reason}")
         elif low.startswith(WORKFLOW_PREFIXES) and not admin_path_reason(name):
