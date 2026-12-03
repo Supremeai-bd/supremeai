@@ -67,7 +67,7 @@ class SubprocessGitHubClient(GitHubClientABC):
     """Least-privilege GitHub client — token from env, PR creation via API."""
 
     def __init__(self, repo: str | None = None, token: str | None = None) -> None:
-        self.repo = repo or os.getenv("SUPREMEAI_GITHUB_REPO", "SaifulHaqueNiloy/supremeai")
+        self.repo = repo or os.getenv("SUPREMEAI_GITHUB_REPO", "Supremeai-bd/supremeai")
         self.token = token or os.getenv("GITHUB_TOKEN", "")
 
     def create_pr(self, head: str, base: str, title: str, body: str) -> dict[str, Any]:

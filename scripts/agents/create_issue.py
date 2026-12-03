@@ -216,7 +216,7 @@ def _repo_slug(repo_dir: Path) -> str:
                 return url[len(prefix):].removesuffix(".git")
     except (subprocess.SubprocessError, OSError):
         pass
-    return "SaifulHaqueNiloy/supremeai"
+    return "Supremeai-bd/supremeai"
 
 
 def format_blocker_body(parent_issue: int, description: str, role: str) -> str:
@@ -327,7 +327,7 @@ def create_blocker_issue(
                 pass
             return BlockerIssueResult(
                 new_issue_number=existing,
-                new_issue_url=f"https://github.com/SaifulHaqueNiloy/supremeai/issues/{existing}",
+                new_issue_url=f"https://github.com/{_repo_slug(repo_dir)}/issues/{existing}",
                 parent_issue_number=parent_issue,
                 title=title,
                 role=normalized_role,
@@ -340,7 +340,7 @@ def create_blocker_issue(
     if dry_run:
         return BlockerIssueResult(
             new_issue_number=9999,
-            new_issue_url="https://github.com/SaifulHaqueNiloy/supremeai/issues/9999",
+            new_issue_url="https://github.com/Supremeai-bd/supremeai/issues/9999",
             parent_issue_number=parent_issue,
             title=title,
             role=normalized_role,
@@ -520,7 +520,7 @@ def create_discovery_issue(
     if dry_run:
         return DiscoveryIssueResult(
             new_issue_number=9999,
-            new_issue_url="https://github.com/SaifulHaqueNiloy/supremeai/issues/9999",
+            new_issue_url="https://github.com/Supremeai-bd/supremeai/issues/9999",
             parent_issue_number=parent_issue,
             title=title,
             role=normalized_role,

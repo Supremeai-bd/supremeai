@@ -137,6 +137,14 @@ Draft PR-এ CI checks চলবে, কিন্তু `PR Landing Decision` sk
 [CI verification result — not landing authorization]
 ```
 
+**সিদ্ধান্ত-প্রোটোকল (calibration v2, `PROMPT_VERSION`):** আগে pool-এর প্রথম সাড়া-দেওয়া model-এর একক রায়ই চূড়ান্ত ছিল, তাই একই diff-এ কখনো পাস কখনো ফেল হতো (#1484-এ attempt 1 ফেল, rerun পাস)। এখন:
+
+1. prompt-এ repo-র নিরাপত্তা-মডেল (trusted `ref: main` checkout + PAT বৈধ; PR-head কোড + secret অবৈধ), নির্দিষ্ট rubric ও few-shot উদাহরণ আছে; শুধু আকার/ফাইল-সংখ্যা bloat নয়।
+2. প্রত্যাখ্যান (FAIL) হলে diff-এর কোনো পরিবর্তিত লাইন থেকে হুবহু `evidence` লাগবে — কোড দিয়ে যাচাই হয়; প্রমাণহীন FAIL ভোট নয়।
+3. প্রথম বৈধ রায় অনুমোদন হলে পাস। প্রমাণসহ প্রত্যাখ্যান এলে ভিন্ন provider/model থেকে নিশ্চিতকরণ: ২টি একমত হলে সিদ্ধান্ত, দ্বিমত হলে তৃতীয় রায়ে সংখ্যাগরিষ্ঠ। আর কোনো বৈধ রায় না মিললে প্রত্যাখ্যান বহাল (fail-closed)। একই model-এর অন্য key দ্বিতীয় ভোট নয়।
+4. দুর্বল model (`llama-3.1-8b-instant`) gate-এ ভোট দেয় না — `SEMANTIC_GATE_EXCLUDED_MODELS` দিয়ে বদলানো যায়।
+5. প্রত্যাখ্যানের কারণ `rule at file:line` আকারে log ও `::error` annotation-এ দেখা যায় (কোড বা model-এর লেখা নয়)।
+
 এই যাচাই landing সিদ্ধান্তের একটি ইনপুট। AI কোনও আবশ্যিক check মওকুফ করতে পারে না বা protected environment অনুমোদন করে না। PR-এর line count অথবা model confidence দিয়ে owner review চাওয়া হয় না।
 
 ---
@@ -178,11 +186,18 @@ GitHub-এ **প্রতিটি job আলাদাভাবে** approval �
 বাকি সব — docs, tests, `scripts/ci`-এর সাধারণ স্ক্রিপ্ট, provider core, mcp-control-plane — **সব required CI সবুজ হলেই auto-merge**। শেষ ১০০ merged PR-এ পুরনো নিয়মে ৯৬টি owner-এ যেত; এই নিয়মে ~২২টি।
 
 **প্রবাহ:**
-1. guard `OWNER_REVIEW` → `owner-review-hold` job PR-এ `queue:needs-owner-review` বসায় (rank সরে যায়, queue থামে না) এবং কারণগুলো একটি মন্তব্যে লেখে।
-2. একাধিক এমন PR থাকলে সবচেয়ে পুরনোটায় বাকিগুলো fold হয় (`owner_approval.py bundle`) → **একটিই PR, একবার Approve**। conflict হলে সেটি আলাদা থাকে।
+1. **PR আসামাত্র (full CI-র আগে)** `resolve-execution-tier`-এর `owner_approval.py precheck` একই SSOT (`admin_reasons`) দিয়ে API-diff যাচাই করে (PR code চলে না)। admin লাগলে ও Approve না থাকলে `queue:needs-owner-review` (rank সরে, queue থামে না) + কারণসহ মন্তব্য; heavy CI চলে না। landing-এর guard `OWNER_REVIEW` → `owner-review-hold` তবুও শেষ নিরাপত্তা-জাল।
+2. একাধিক এমন PR থাকলে সবচেয়ে পুরনোটায় বাকিগুলো fold হয় (`owner_approval.py bundle` — main-push `auto-update-open-prs` ও landing hold থেকে) → **একটিই PR, একবার Approve**। conflict হলে সেটি আলাদা থাকে।
 3. org owner (`config/owner_approvers.json`: itnjel, njelmedia, SaifulHaqueNiloy, supremeaibd, ziaulhaquezia01) PR-এর **Approve** চাপেন। `paykaribazaronline` (agent) ও PR author কখনও গণ্য নন।
 4. `owner-approval.yml` লেবেল সরায় ও landing আবার চালায় (main সরে গেলে branch update)। trusted-base guard approval যাচাই করে: review-এর commit = বর্তমান head, অথবা PR-এর নিজস্ব +/- পরিবর্তন হুবহু এক (main merge approval নষ্ট করে না; নতুন কোড করে)।
-5. PR স্বাভাবিক queue-তে ফেরে ও rank-1 হলে merge হয়।
+5. PR স্বাভাবিক queue-তে ফেরে ও rank-1 হলে একবার full CI চলে, সবুজ হলে merge হয়।
+
+## ৫.৩ Rank-1-only full CI (হালকা অপেক্ষা-run)
+
+- **শুধু আসল Rank-1** (প্রতি repo-তে queue-ক্রমে প্রথম open PR যা hold/conflict/লাল-CI-মুক্ত — `effective_head`) full CI পায়।
+- বাকি PR-এর run হালকা (<৩০ সেকেন্ড, PR code চলে না): **conflict** থাকলে `queue:needs-fix`, **admin** লাগলে `queue:needs-owner-review` (দুটোই queue-এর বাইরে), নইলে rank। লাল CI-র PR-ও স্বয়ংক্রিয় `queue:needs-fix`; fix push করলে ফেরে।
+- **কেন:** main সরলেই landing guard (`pr_base_changed`) পুরনো base-এর CI বাতিল করে — আগের disjoint-parallel lane-এ এক দিনে ১০০ PR run-এর ৪৮টাই ছিল এমন পুনরাবৃত্তি। merge এমনিতেও এক-এক করে হয়, তাই গতি কমে না।
+- **জাগানো (wake):** Rank-1 merge হলে main-push `auto-update-open-prs` পরের Rank-1-কে update করে (full CI)। Rank-1 merge না করে থামলে (লাল/conflict/admin) একই run-এর `queue-advance` job পরের Rank-1-কে জাগায় (BEHIND → update-branch, নইলে অপেক্ষা-run rerun)। Approve-এর পর `owner-approval.yml` একই কাজ করে। nightly sync শেষ fallback।
 
 ---
 

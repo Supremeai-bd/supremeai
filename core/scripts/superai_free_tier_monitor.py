@@ -583,7 +583,7 @@ class GitHubActionsChecker:
 
         try:
             token = env_vars.get("GITHUB_TOKEN")
-            repo = env_vars.get("GITHUB_REPOSITORY", "SaifulHaqueNiloy/supremeai")
+            repo = env_vars.get("GITHUB_REPOSITORY", "Supremeai-bd/supremeai")
 
             if token:
                 # Check if repo is public

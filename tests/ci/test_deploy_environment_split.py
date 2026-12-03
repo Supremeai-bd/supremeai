@@ -55,6 +55,7 @@ APPROVAL_ALLOWLIST = {
     "deploy-vercel": SCOPING_ENV,            # env-scoped Vercel credentials, main-only
     # বাংলা: আগের deploy-rollback.yml এখন এখানে — dispatch-only (main), PR-এ কখনো চলে না।
     "rollback": SCOPING_ENV,                  # production RENDER_API_KEY_*, dispatch-only
+    "sync-ui-source": SCOPING_ENV,            # production Cloudflare/Pages credentials, main-only
 }
 
 DEPLOY_JOBS = (

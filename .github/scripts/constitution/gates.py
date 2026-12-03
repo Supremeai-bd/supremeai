@@ -194,8 +194,8 @@ def load_policies(rules_path: Path | None = None) -> dict:
 
 def path_matches(path: str, pattern: str) -> bool:
     """fnmatch-style matcher that also honours trailing `/**` directory globs."""
-    path = path.lstrip("./")
-    pattern = pattern.lstrip("./")
+    path = path.removeprefix("./")
+    pattern = pattern.removeprefix("./")
     if fnmatch.fnmatch(path, pattern):
         return True
     if pattern.endswith("/**"):

@@ -128,7 +128,7 @@ def create_discovery_issue(
     if dry_run:
         return DiscoveryIssueResult(
             new_issue_number=9999,
-            new_issue_url="https://github.com/SaifulHaqueNiloy/supremeai/issues/9999",
+            new_issue_url="https://github.com/Supremeai-bd/supremeai/issues/9999",
             parent_issue_number=parent_issue,
             title=title,
             role=normalized_role,
