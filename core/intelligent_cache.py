@@ -15,6 +15,7 @@ Author: SuperAI Enhancement Patch
 Version: 2.0.0
 """
 
+import asyncio
 import hashlib
 import json
 import time
@@ -311,6 +312,43 @@ class IntelligentCache:
 
         return True  # Stored locally at least
 
+    async def _semantic_lookup(
+        self, prompt: str, task_type: str, user_id: str | None
+    ) -> Any | None:
+        """বাংলা মন্তব্য (#1089): এই মডিউলের docstring বহুদিন ধরে "Semantic similarity
+        detection" ফিচার দাবি করত এবং CacheConfig.similarity_threshold কনফিগ-ফিল্ডও
+        ছিল, কিন্তু কোনো কোড-পাথে সেটা আদৌ ব্যবহার হতো না — সেমান্টিক ডিডুপ কখনো
+        বাস্তবায়িত হয়নি (core/cache/semantic_cache.py-এর সত্যিকারের ChromaDB/Qdrant-ভিত্তিক
+        বাস্তবায়ন আলাদাভাবে রয়ে গিয়েছিল, কখনো এখানে wire হয়নি)। predictive_cache_engine
+        ইতিমধ্যে record_predictive_access()-এ lazy-import প্যাটার্নে wired আছে (#1089
+        আগের ফেজ, PR #1363) — একই প্যাটার্নে semantic_cache-ও এখন wire করা হলো।
+        Deferred/lazy import: semantic_cache মডিউল import হওয়ার সময়েই
+        ExperienceDatabase() কনস্ট্রাক্ট করে (module-level singleton) — top-level
+        import করলে IntelligentCache-এর প্রতিটি importer-এর জন্য এটা eager হয়ে যেত,
+        এমনকি semantic lookup কখনো না চাইলেও।
+        """
+        try:
+            from core.cache.semantic_cache import semantic_cache
+
+            return await semantic_cache.get(prompt, task_type=task_type, user_id=user_id)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.debug(f"Semantic cache lookup skipped: {e}")
+            return None
+
+    async def _semantic_store(
+        self, prompt: str, value: Any, task_type: str, user_id: str | None
+    ) -> None:
+        try:
+            from core.cache.semantic_cache import semantic_cache
+
+            await semantic_cache.set(prompt, value, task_type=task_type, user_id=user_id)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.debug(f"Semantic cache write skipped: {e}")
+
     async def get_or_compute(
         self,
         key: str,
@@ -319,6 +357,9 @@ class IntelligentCache:
         tier: CacheTier = CacheTier.WARM,
         force_refresh: bool = False,
         estimated_cost_usd: float = 0.01,
+        semantic_prompt: str | None = None,
+        semantic_task_type: str = "general",
+        semantic_user_id: str | None = None,
         **compute_kwargs,
     ) -> Any:
         """
@@ -331,6 +372,12 @@ class IntelligentCache:
             tier: Cache tier
             force_refresh: Bypass cache and recompute
             estimated_cost_usd: Estimated cost of computation (for tracking)
+            semantic_prompt: বাংলা (#1089) — ঐচ্ছিক। দিলে exact-match miss-এর পর
+                core/cache/semantic_cache.py দিয়ে কাছাকাছি-অর্থের আগের উত্তর খোঁজা হয়
+                (CacheConfig.similarity_threshold অনুযায়ী); কিছু না দিলে আচরণ অপরিবর্তিত
+                (শুধু exact-match, আগের মতোই)।
+            semantic_task_type: semantic_cache-এর থ্রেশহোল্ড নির্বাচনের জন্য (default "general")।
+            semantic_user_id: semantic_cache-এ ব্যবহারকারী-স্কোপড অনুসন্ধানের জন্য ঐচ্ছিক।
             **compute_kwargs: Arguments to pass to compute_fn
 
         Returns:
@@ -344,6 +391,22 @@ class IntelligentCache:
                     self.stats.total_savings_usd += estimated_cost_usd
                     self.stats.total_api_calls_avoided += 1
                 return cached
+
+            if semantic_prompt:
+                semantic_hit = await self._semantic_lookup(
+                    semantic_prompt, semantic_task_type, semantic_user_id
+                )
+                if semantic_hit is not None:
+                    self.stats.hits += 1
+                    if self.config.cost_tracking_enabled:
+                        self.stats.total_savings_usd += estimated_cost_usd
+                        self.stats.total_api_calls_avoided += 1
+                    # বাংলা: exact-key-এও ব্যাকফিল করা হলো যাতে পরের অনুরোধ সরাসরি exact hit পায়।
+                    await self.set(
+                        key=key, value=semantic_hit, ttl=ttl, tier=tier,
+                        metadata={"source": "semantic_cache"},
+                    )
+                    return semantic_hit
 
         # Compute fresh value
         start_time = time.time()
@@ -376,6 +439,9 @@ class IntelligentCache:
             tier=tier,
             metadata={"computation_time_ms": elapsed_ms, "estimated_cost_usd": estimated_cost_usd},
         )
+
+        if semantic_prompt:
+            await self._semantic_store(semantic_prompt, value, semantic_task_type, semantic_user_id)
 
         return value
 
