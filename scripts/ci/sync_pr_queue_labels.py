@@ -36,6 +36,7 @@ RANK_COLOR = "1d76db"
 STATUS_COLOR = "d93f0b"
 # বাংলা: consolidation-কনফ্লিক্ট মার্কার — থাকলে rank-label সরে, শুধু queue:needs-fix থাকে।
 FOLD_CONFLICT_LABEL = "queue:fold-conflict"
+NEEDS_OWNER_REVIEW_LABEL = "queue:needs-owner-review"
 
 
 def load_queue(path: str = QUEUE_PATH) -> list[dict]:
@@ -59,7 +60,7 @@ def _rank_ineligible(entry: dict, labels: "list[str] | tuple[str, ...]") -> bool
     # বাংলা: blocked ইচ্ছাকৃতভাবে rank রাখে — blocked এন্ট্রি গোটা কিউ থামায়, তাই অবস্থান দৃশ্যমান থাকা দরকার।
     if entry.get("status", "open") == "needs-fix":
         return True
-    return bool(set(labels) & {"hold:needs-fix", FOLD_CONFLICT_LABEL})
+    return bool(set(labels) & {"hold:needs-fix", FOLD_CONFLICT_LABEL, NEEDS_OWNER_REVIEW_LABEL})
 
 
 def build_label_plan(
@@ -338,7 +339,7 @@ def queue_head(entries: list[dict]) -> dict | None:
 
 
 FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED"}
-HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:blocked", FOLD_CONFLICT_LABEL}
+HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:blocked", FOLD_CONFLICT_LABEL, NEEDS_OWNER_REVIEW_LABEL}
 AUTO_CONFLICT_NOTE_PREFIX = "auto-hold:"
 AUTO_CONFLICT_FIX_NOTE = "auto-hold: merge conflict with base branch — resolve conflict to resume auto-merge"
 _UNKNOWN_MERGEABLE_RETRIES = 3
