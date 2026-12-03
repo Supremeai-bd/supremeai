@@ -618,4 +618,74 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
       };
     }
   );
+
+  // বাংলা মন্তব্য: ফর্ক PR ওয়ার্কফ্লো রান approve এবং ব্যর্থ রান rerun করার একক হেল্পার
+  async function triggerWorkflowRunAction(
+    runId: number,
+    action: "approve" | "rerun" | "rerun-failed-jobs",
+    repo?: string,
+  ) {
+    const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
+    if (!token) {
+      return {
+        isError: true,
+        content: [{ type: "text" as const, text: "GITHUB_TOKEN or GH_TOKEN is not configured on MCP Tower." }],
+      };
+    }
+    const targetRepo = repo || "Supremeai-bd/supremeai";
+    const ownerRepo = targetRepo.includes("/") ? targetRepo : `Supremeai-bd/${targetRepo}`;
+    const url = `https://api.github.com/repos/${ownerRepo}/actions/runs/${runId}/${action}`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "User-Agent": "SupremeAI-MCP-Tower",
+      },
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      return {
+        isError: true,
+        content: [{ type: "text" as const, text: `GitHub ${action} failed (${res.status}): ${body.slice(0, 300)}` }],
+      };
+    }
+    return {
+      content: [{
+        type: "text" as const,
+        text: JSON.stringify({ ok: true, repo: ownerRepo, runId, action, status: res.status }, null, 2),
+      }],
+      structuredContent: { targetRepo: ownerRepo, targetUrl: `https://github.com/${ownerRepo}/actions/runs/${runId}` },
+    };
+  }
+
+  server.registerTool(
+    "github.approve_workflow_run",
+    {
+      description: "Approve a pending GitHub Actions workflow run (e.g. fork PR 'Approve and run' gate).",
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+      inputSchema: {
+        run_id: z.number().describe("GitHub Actions workflow run ID"),
+        repo: z.string().optional().describe("Target repo (default: Supremeai-bd/supremeai, or e.g. Supremeai-bd/supremeai-public)"),
+      },
+      outputSchema: targetEchoSchema,
+    },
+    async ({ run_id, repo }) => triggerWorkflowRunAction(run_id, "approve", repo),
+  );
+
+  server.registerTool(
+    "github.rerun_workflow",
+    {
+      description: "Re-run a GitHub Actions workflow run (all jobs or failed jobs only).",
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+      inputSchema: {
+        run_id: z.number().describe("GitHub Actions workflow run ID"),
+        failed_only: z.boolean().optional().describe("If true, re-run only failed jobs (default: false)"),
+        repo: z.string().optional().describe("Target repo (default: Supremeai-bd/supremeai, or e.g. Supremeai-bd/supremeai-public)"),
+      },
+      outputSchema: targetEchoSchema,
+    },
+    async ({ run_id, failed_only, repo }) =>
+      triggerWorkflowRunAction(run_id, failed_only ? "rerun-failed-jobs" : "rerun", repo),
+  );
 }
