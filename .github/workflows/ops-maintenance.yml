@@ -1484,6 +1484,52 @@ jobs:
           echo "### 🥁 Real-Browser E2E (Tier-3)" >> "$GITHUB_STEP_SUMMARY"
           tail -n 5 /tmp/browser_e2e_output.txt >> "$GITHUB_STEP_SUMMARY"
 
+  db-schema-contract:
+    needs: [resolve-execution-tier]
+    # Live, READ-ONLY schema-contract audit. Reuses the existing least-privilege
+    # role ci_schema_check_ro (SELECT-only on public, default_transaction_read_only=on).
+    # Honest-result mapping: exit 1 (real drift) fails the job; exit 3 (UNKNOWN/skip)
+    # and exit 2 (setup/connection error) are warnings, so a transient/secret issue
+    # never silently reds the nightly bundle. Requires secret DB_SCHEMA_CHECK_URL
+    # (Supavisor pooler / IPv4 connection string for the ci_schema_check_ro role).
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    concurrency:
+      group: nightly-ops-db-schema-contract
+      cancel-in-progress: false
+    name: 🗄️ DB Schema Contract Check (live, read-only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      DB_SCHEMA_CHECK_URL: ${{ secrets.DB_SCHEMA_CHECK_URL }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Python
+        uses: actions/setup-python@v6 # v7.0.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install read-only DB deps
+        run: pip install --quiet psycopg2-binary pyyaml
+      - name: Run live schema contract check (read-only)
+        run: |
+          python scripts/ci/check_database_schema.py
+          code=$?
+          if [ "$code" -eq 1 ]; then
+            echo "::error::Schema contract drift detected (required/blocking issues)."
+            exit 1
+          elif [ "$code" -eq 3 ]; then
+            echo "::warning::Schema check could NOT verify (UNKNOWN/skipped) — not a pass, not a bundle failure."
+            exit 0
+          elif [ "$code" -eq 2 ]; then
+            echo "::warning::Schema check setup/connection error — treat as UNKNOWN."
+            exit 0
+          fi
+          exit 0
+
   db-pool-health:
     needs: [resolve-execution-tier]
     # বাংলা মন্তব্য: free tier-এর লিমিট নষ্ট না করার জন্য staging DB pool health প্রোব নিষ্ক্রিয় করা হয়েছে
