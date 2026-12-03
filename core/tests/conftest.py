@@ -45,6 +45,24 @@ _db_session = _importlib.import_module("core.database.session")
 _sys.modules["api.dependencies"] = _api_deps
 _sys.modules["database.session"] = _db_session
 
+# বাংলা (#1342 follow-up): model-family dual-import identity — একই সোর্স-ফাইল
+# (`core/runs/models.py` ইত্যাদি) `runs.models` বনাম `core.runs.models` দুই
+# sys.modules-কি হিসেবে দুইবার execute হয় → দুই ORM-ক্লাস + দুই Base/MetaData
+# (প্রমাণ: `core.runs.models.Run is runs.models.Run` → False)। ফলাফল:
+# ConcurrentSeal-এ session.get() identity-map বিভক্ত হয়ে `run.status=None`
+# (IllegalTransition), আর Run-এর FK `missions` টেবিল Run-এর metadata-তে
+# অনুপস্থিত থেকে NoReferencedTableError দেয়। parent conftest-এর প্যাকেজ-alias
+# শুধু প্যাকেজ-অবজেক্ট বাঁধে — submodule import তবু ফাইল পুনঃexecute করে; তাই
+# এখানে model-family প্রতিটি submodule সরাসরি canonical core.* ইনস্ট্যান্সে
+# বাঁধা হলো (উপরের কার্যকর api.dependencies/database.session প্যাটার্নই)।
+for _canonical, _top in (
+    ("core.models.base", "models.base"),
+    ("core.runs.models", "runs.models"),
+    ("core.missions.models", "missions.models"),
+):
+    _mod = _importlib.import_module(_canonical)
+    _sys.modules[_top] = _mod
+
 
 @pytest_asyncio.fixture
 async def client():
