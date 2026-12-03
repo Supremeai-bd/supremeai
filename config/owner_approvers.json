@@ -1,0 +1,5 @@
+{
+  "_comment": "বাংলা: admin-approval PR কার Approve গণ্য হবে — Supremeai-bd org owner (paykaribazaronline বাদ: এটি agent/automation account, সব PR-এর author)। পরিবর্তন নিজেই admin approval চায় (tiny_brain_pr_guard GATE_PATHS)।",
+  "approvers": ["itnjel", "njelmedia", "SaifulHaqueNiloy", "supremeaibd", "ziaulhaquezia01"],
+  "never_approvers": ["paykaribazaronline", "github-actions[bot]"]
+}

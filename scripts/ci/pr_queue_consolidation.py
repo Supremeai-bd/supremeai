@@ -37,7 +37,8 @@ FOLD_CONFLICT_LABEL = "queue:fold-conflict"
 NEEDS_FIX_LABEL = "queue:needs-fix"
 CONSOLIDATED_LABEL = "queue:consolidated"
 OPT_OUT_LABEL = "queue:no-consolidate"
-OTHER_HOLDS = {"hold:needs-fix", "queue:blocked"}
+# বাংলা (#1420): admin PR routine PR-এ fold হয় না — owner_approval.py-এর নিজস্ব bundle আছে।
+OTHER_HOLDS = {"hold:needs-fix", "queue:blocked", "queue:needs-owner-review"}
 BOT_AUTHORS = {"dependabot", "dependabot[bot]", "app/dependabot"}
 # বাংলা: CI-স্বাস্থ্য — লাল PR কখনো fold নয় (#1293 লাল অবস্থায় #1289-এ fold হয়ে base-কে লাল করেছিল)।
 CI_FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"}

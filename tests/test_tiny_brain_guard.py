@@ -16,7 +16,9 @@ from scripts.ci import tiny_brain_pr_guard as guard
 REPO = "Supremeai-bd/supremeai"
 HEAD, BASE, MERGE, OTHER = (char * 40 for char in "abcd")
 ROOT = Path(__file__).resolve().parents[1]
-PROTECTED = ".github/workflows/unified-pipeline.yml"
+PROTECTED = "scripts/ci/tiny_brain_pr_guard.py"
+OWNER = "SaifulHaqueNiloy"
+AGENT = "paykaribazaronline"
 
 
 def job_results(tier="local-self-hosted"):
@@ -54,11 +56,20 @@ def snapshot():
         "merge_commit_sha": MERGE,
         "changed_files": 1,
         "additions": 5000,
+        "user": {"login": AGENT},
     }
 
 
-def decide(snapshot, files, *, needs=None, base_tip=BASE, merge_parents=(BASE, HEAD), recheck=False):
+def decide(snapshot, files, *, needs=None, base_tip=BASE, merge_parents=(BASE, HEAD), recheck=False,
+           reviews=(), contents=None, compare=None):
     def api(endpoint):
+        if endpoint.startswith(f"repos/{REPO}/contents/"):
+            import base64
+            from urllib.parse import unquote
+            path = unquote(endpoint.split("/contents/", 1)[1].split("?", 1)[0])
+            return {"encoding": "base64", "content": base64.b64encode((contents or {})[path].encode()).decode()}
+        if endpoint.startswith(f"repos/{REPO}/compare/"):
+            return (compare or {})[endpoint.rsplit("...", 1)[-1]]
         if endpoint == f"repos/{REPO}/pulls/1":
             return snapshot
         if endpoint == f"repos/{REPO}/git/ref/heads/main":
@@ -66,7 +77,7 @@ def decide(snapshot, files, *, needs=None, base_tip=BASE, merge_parents=(BASE, H
         if endpoint == f"repos/{REPO}/git/commits/{MERGE}":
             return {"sha": MERGE, "parents": [{"sha": sha} for sha in merge_parents]}
         if endpoint.startswith(f"repos/{REPO}/pulls/1/reviews?"):
-            return []
+            return list(reviews)
         assert endpoint.startswith(f"repos/{REPO}/pulls/1/files?per_page=100&page=")
         start = (int(endpoint.rsplit("=", 1)[-1]) - 1) * 100
         return files[start : start + 100]
@@ -137,27 +148,149 @@ def test_render_requires_exact_sha_or_an_eligible_successful_fallback(
     assert decide(snapshot, [{"filename": "README.md"}], needs=needs)["decision"] == decision
 
 
-@pytest.mark.parametrize("path", [
-    PROTECTED, "scripts/ci/tiny_brain_pr_guard.py", "core/alembic_migrations/example.py",
-    "gateway/service/keygen.py", "scripts/runtime/infisical_bootstrap.py", "render.yaml",
-    "core/api/dependencies.py", "gateway/service/app.py", "gateway/service/context_compiler.py",
-    "gateway/service/memory_store.py", "gateway/service/storage.py", "core/security/policy.py",
-    "core/services/source_discovery.py", "core/api/routes/agent_tools.py", "core/agent_tool_policy.py",
-    # Provider core: one bad edit degrades every chat request.
-    "gateway/provider_chain.py", "gateway/circuit_breaker.py",
-    "gateway/routing_policy.json", "gateway/config.py",
-    "gateway/service/providers/adapters.py", "gateway/service/providers/pool.py",
+@pytest.mark.parametrize(("path", "category"), [
+    (PROTECTED, "gate"), ("config/owner_approvers.json", "gate"), ("scripts/ci/merge_gate.py", "gate"),
+    ("core/alembic_migrations/example.py", "data"), ("infrastructure/supabase/migrations/1.sql", "data"),
+    ("gateway/service/keygen.py", "secret"), ("scripts/runtime/infisical_bootstrap.py", "secret"),
+    ("core/api/dependencies.py", "secret"), ("core/security/policy.py", "secret"), ("deploy/.env.production", "secret"),
+    ("render.yaml", "deploy"), ("scripts/ci/render_trigger_deploy.py", "deploy"),
 ])
-def test_verified_protected_changes_need_owner_review(snapshot, path):
+def test_admin_critical_changes_need_owner_review(snapshot, path, category):
     result = decide(snapshot, [{"filename": path}])
-    assert result == {"decision": "OWNER_REVIEW", "reason": "protected_paths_changed", "paths": [path]}
+    assert result == {"decision": "OWNER_REVIEW", "reason": "owner_approval_required",
+                      "admin_reasons": [f"{path}: {category}"]}
 
 
-# বাংলা মন্তব্য: bridge PR — anonymous submitter-এর কোড মানুষের অনুমোদন ছাড়া land করবে না।
-@pytest.mark.parametrize("path", ["config/ci/unknown.json", "docs/example.sh", "scripts/ci/new_security_gate.py", "new-area/implementation.py"])
-def test_unclassified_paths_require_owner_not_automatic_merge(snapshot, path):
+# বাংলা (#1420): আগে এগুলো red/review ছিল — ৯৬% PR owner-এ যেত। এখন CI সবুজ হলেই land।
+@pytest.mark.parametrize("path", [
+    "config/ci/unknown.json", "docs/example.sh", "scripts/ci/new_security_gate.py", "new-area/implementation.py",
+    "gateway/provider_chain.py", "gateway/main.py", "gateway/service/app.py", "core/agent_tool_policy.py",
+    "infrastructure/mcp-control-plane/src/server.ts", ".github/scripts/constitution/gates.py",
+    "tests/test_tiny_brain_guard.py", ".env.example",
+])
+def test_routine_paths_land_after_ci_without_owner(snapshot, path):
     assert decide(snapshot, [{"filename": path}]) == {
-        "decision": "OWNER_REVIEW", "reason": "unclassified_paths_changed", "paths": [path]}
+        "decision": "AUTO_MERGE", "reason": "required_ci_passed_routine_scope"}
+
+
+WORKFLOW = ".github/workflows/unified-pipeline.yml"
+WORKFLOW_HEAD = """name: x
+on:
+  pull_request:
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo lint
+      - run: echo ${{ secrets.SYNC_PAT }}
+  merge-verified-pr:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: gh pr merge
+  deploy-core:
+    environment: production
+    steps:
+      - run: echo deploy
+"""
+
+
+def _wf(patch, head=WORKFLOW_HEAD):
+    return guard.workflow_signals(patch, head)
+
+
+def test_routine_workflow_edit_needs_no_owner():
+    assert _wf("@@ -8,1 +8,1 @@\n-      - run: echo old\n+      - run: echo lint") == []
+
+
+def test_reusing_a_secret_already_in_the_file_is_routine():
+    assert _wf("@@ -9,0 +9,1 @@\n+      - run: echo ${{ secrets.SYNC_PAT }}",
+               WORKFLOW_HEAD.replace("      - run: echo lint\n", "      - run: echo ${{ secrets.SYNC_PAT }}\n")) == []
+
+
+@pytest.mark.parametrize(("line", "signal"), [
+    ("      - run: echo ${{ secrets.BRAND_NEW }}", "new_secret:BRAND_NEW"),
+    ("    permissions:\n+      contents: write", "new_write_permission:contents"),
+    ("      - uses: evil/action@v1", "new_third_party_action:evil/action"),
+    ("  pull_request_target:", "new_privileged_trigger:pull_request_target"),
+])
+def test_capability_increases_need_owner(line, signal):
+    assert signal in _wf(f"@@ -8,0 +8,2 @@\n+{line}")
+
+
+def test_version_bump_of_existing_action_is_routine():
+    assert _wf("@@ -8,1 +8,1 @@\n-      - uses: some/action@v1\n+      - uses: some/action@v2") == []
+
+
+@pytest.mark.parametrize(("line_no", "job"), [(13, "merge-verified-pr"), (17, "deploy-core")])
+def test_edits_inside_landing_or_deploy_jobs_need_owner(line_no, job):
+    patch = f"@@ -{line_no},1 +{line_no},1 @@\n-      - run: old\n+      - run: new"
+    assert _wf(patch) == [f"sensitive_job_changed:{job}"]
+
+
+def test_missing_workflow_diff_fails_closed_to_owner():
+    assert _wf(None) == ["workflow_diff_unavailable"]
+
+
+def test_workflow_signal_reaches_the_landing_decision(snapshot):
+    files = [{"filename": WORKFLOW, "status": "modified",
+              "patch": "@@ -8,0 +8,1 @@\n+      - run: echo ${{ secrets.BRAND_NEW }}"}]
+    result = decide(snapshot, files, contents={WORKFLOW: WORKFLOW_HEAD})
+    assert result["decision"] == "OWNER_REVIEW"
+    assert result["admin_reasons"] == [f"{WORKFLOW}: new_secret:BRAND_NEW"]
+    files[0]["patch"] = "@@ -8,1 +8,1 @@\n-      - run: echo old\n+      - run: echo lint"
+    assert decide(snapshot, files, contents={WORKFLOW: WORKFLOW_HEAD})["decision"] == "AUTO_MERGE"
+
+
+@pytest.mark.parametrize(("patch", "admin"), [("@@ -1,0 +1,1 @@\n+tests/test_new.py", False),
+                                              ("@@ -1,1 +0,0 @@\n-tests/test_old.py", True)])
+def test_rule_lists_need_owner_only_when_rules_are_removed(snapshot, patch, admin):
+    result = decide(snapshot, [{"filename": "config/ci/pr-battery.args", "patch": patch}])
+    assert (result["decision"] == "OWNER_REVIEW") is admin
+
+
+def _review(login, commit=HEAD, state="APPROVED"):
+    return {"user": {"login": login}, "state": state, "commit_id": commit}
+
+
+def test_org_owner_approval_on_current_head_lands(snapshot):
+    result = decide(snapshot, [{"filename": PROTECTED}], reviews=[_review(OWNER)])
+    assert result == {"decision": "AUTO_MERGE", "reason": "owner_approved", "approved_by": OWNER.lower(),
+                      "admin_reasons": [f"{PROTECTED}: gate"]}
+
+
+@pytest.mark.parametrize("login", [AGENT, "itnjel-impostor", "github-actions[bot]"])
+def test_agent_or_unknown_accounts_never_count_as_owner(snapshot, login):
+    assert decide(snapshot, [{"filename": PROTECTED}], reviews=[_review(login)])["decision"] == "OWNER_REVIEW"
+
+
+def test_pr_author_cannot_self_approve(snapshot):
+    snapshot["user"] = {"login": OWNER}
+    assert decide(snapshot, [{"filename": PROTECTED}], reviews=[_review(OWNER)])["decision"] == "OWNER_REVIEW"
+
+
+def test_dismissed_owner_approval_no_longer_counts(snapshot):
+    reviews = [_review(OWNER), _review(OWNER, state="DISMISSED")]
+    assert decide(snapshot, [{"filename": PROTECTED}], reviews=reviews)["decision"] == "OWNER_REVIEW"
+
+
+def test_approval_survives_update_branch_but_not_new_code(snapshot):
+    patch = "@@ -1,1 +1,1 @@\n-old\n+new"
+    files = [{"filename": PROTECTED, "status": "modified", "patch": patch}]
+    same = {OTHER: {"files": [{"filename": PROTECTED, "status": "modified", "patch": "@@ -9,1 +9,1 @@\n-old\n+new"}]}}
+    changed = {OTHER: {"files": [{"filename": PROTECTED, "status": "modified", "patch": "@@ -1,1 +1,1 @@\n-old\n+evil"}]}}
+    assert decide(snapshot, files, reviews=[_review(OWNER, OTHER)], compare=same)["reason"] == "owner_approved"
+    assert decide(snapshot, files, reviews=[_review(OWNER, OTHER)], compare=changed)["decision"] == "OWNER_REVIEW"
+
+
+def test_owner_approval_also_releases_an_advisor_hold_on_routine_scope(snapshot):
+    result = decide(snapshot, [{"filename": "docs/INDEX.md"}], reviews=[_review(OWNER)])
+    assert result["reason"] == "owner_approved" and result["admin_reasons"] == []
+
+
+def test_approver_allowlist_excludes_the_agent_account():
+    allowed, never = guard.load_owner_approvers()
+    assert AGENT not in allowed and AGENT in never
+    assert {"saifulhaqueniloy", "itnjel", "njelmedia", "supremeaibd", "ziaulhaquezia01"} == allowed
 
 
 @pytest.mark.parametrize("path", ["", "../docs/a.md", "/docs/a.md", "docs//a.md", "docs/./a.md", "docs\\a.md", "docs/a\nmalicious.md"])
@@ -179,7 +312,7 @@ def test_final_branch_metadata_is_used_after_path_pagination(snapshot):
             snapshot["labels"] = []
             return super().__getitem__(position)
     assert decide(snapshot, MovingLabels([{"filename": "core/services/example.py"}])) == {
-        "decision": "OWNER_REVIEW", "reason": "bridge_submitter_unverified"}
+        "decision": "OWNER_REVIEW", "reason": "owner_approval_required", "admin_reasons": ["bridge_submitter_unverified"]}
 
 
 @pytest.mark.parametrize("labels", [None, [], [{"name": "bridge:queued"}], "bridge:verified-submitter"])
@@ -188,7 +321,8 @@ def test_unverified_bridge_pr_needs_owner_review(snapshot, labels):
     if labels is not None:
         snapshot["labels"] = labels
     result = decide(snapshot, [{"filename": "core/services/example.py"}])
-    assert result == {"decision": "OWNER_REVIEW", "reason": "bridge_submitter_unverified"}
+    assert result == {"decision": "OWNER_REVIEW", "reason": "owner_approval_required",
+                      "admin_reasons": ["bridge_submitter_unverified"]}
 
 
 def test_verified_bridge_pr_keeps_routine_auto_merge(snapshot):
@@ -202,7 +336,7 @@ def test_verified_bridge_pr_still_needs_owner_for_protected_paths(snapshot):
     snapshot["head"]["ref"] = "bridge/bridge-20261126-example"
     snapshot["labels"] = [{"name": "bridge:verified-submitter"}]
     result = decide(snapshot, [{"filename": PROTECTED}])
-    assert result["reason"] == "protected_paths_changed"
+    assert result["admin_reasons"] == [f"{PROTECTED}: gate"]
 
 
 def test_non_bridge_branch_ignores_bridge_label_rule(snapshot):
@@ -352,17 +486,20 @@ def test_drafts_skip_landing_but_ready_for_review_runs_it(jobs):
     assert "ready_for_review" in events["pull_request"]["types"]
 
 
-def test_workflow_has_one_merge_path_and_positive_owner_gate(jobs):
-    owner = jobs["auto-merge-high-risk"]
-    assert owner["environment"] == "production-approval"
-    assert owner["permissions"] == {}
-    assert "needs.ai-evaluate-and-approve.result == 'success'" in owner["if"]
-    assert "decision == 'OWNER_REVIEW'" in owner["if"] and "!=" not in owner["if"]
+def test_workflow_has_one_merge_path_and_out_of_queue_owner_hold(jobs):
+    # বাংলা (#1420): owner gate আর environment নয় — OWNER_REVIEW = লেবেল + queue-এর বাইরে।
+    assert "auto-merge-high-risk" not in jobs
+    hold = jobs["owner-review-hold"]
+    assert "environment" not in hold
+    assert "contents" in hold["permissions"] and hold["permissions"]["contents"] == "read"
+    assert "needs.ai-evaluate-and-approve.result == 'success'" in hold["if"]
+    assert "decision == 'OWNER_REVIEW'" in hold["if"] and "!=" not in hold["if"]
+    assert "owner_approval.py hold" in hold["steps"][-1]["run"]
     merge = jobs["merge-verified-pr"]
-    assert set(merge["needs"]) == {"auto-merge-high-risk", "ai-evaluate-and-approve"}
+    assert merge["needs"] == ["ai-evaluate-and-approve"]
     assert "needs.ai-evaluate-and-approve.result == 'success'" in merge["if"]
-    assert "decision == 'AUTO_MERGE'" in merge["if"]
-    assert "needs.auto-merge-high-risk.result == 'success'" in merge["if"]
+    assert "decision == 'AUTO_MERGE'" in merge["if"] and "OWNER_REVIEW" not in merge["if"]
+    assert "admin_reasons" in jobs["ai-evaluate-and-approve"]["outputs"]
     commands = [step.get("run", "") for job in jobs.values() for step in job.get("steps", [])]
     assert not any("--auto-rebase" in command for command in commands)
     merges = [command for command in commands if "gh pr merge" in command]

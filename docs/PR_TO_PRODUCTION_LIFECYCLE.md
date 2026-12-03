@@ -110,9 +110,9 @@ Draft PR-এ CI checks চলবে, কিন্তু `PR Landing Decision` sk
 
 | সিদ্ধান্ত | ফলাফল |
 | --- | --- |
-| `AUTO_MERGE` | যাচাই সফল, পরিবর্তিত paths সুরক্ষিত নীতির আওতায় নয়; কোনও owner prompt নেই। |
+| `AUTO_MERGE` | যাচাই সফল, পরিবর্তন admin-critical নয় (§৫.২) — অথবা admin-critical কিন্তু org owner একই পরিবর্তন Approve করেছেন (`reason=owner_approved`)। |
 | `BLOCKED` | আবশ্যিক CI অসম্পূর্ণ/ব্যর্থ, candidate বদলেছে, অথবা প্রমাণ বা verdict অজানা; কারণ লগে থাকে, অনুমোদন চাওয়া হয় না। |
-| `OWNER_REVIEW` | যাচাই সফল, কিন্তু PR সুরক্ষিত approval, security/data boundary, production migration বা release policy path ছুঁয়েছে; `production-approval` environment-এ owner অনুমোদন লাগে। |
+| `OWNER_REVIEW` | যাচাই সফল, কিন্তু পরিবর্তন admin-critical (§৫.২)। PR `queue:needs-owner-review` পেয়ে queue-এর বাইরে যায়; org owner-এর PR **Approve** লাগে। বাকি queue চলতে থাকে। |
 
 **একটিই merge job।** এটি approval-এর পরেও বর্তমান PR head, `main` tip এবং CI-তে ব্যবহৃত merge revision মিলিয়ে দেখে। `gh pr merge --match-head-commit` মিউটেশনে head শর্তও প্রয়োগ করে। workflow আর CI-এর পর branch update করে না বা `--auto` দিয়ে পরের merge queue করে না। Candidate বদলালে নতুন PR event/run-এ যাচাই করুন; পুরনো run পুনরায় চালালে তার SHA বদলায় না। টার্মিনাল থেকে merge দিয়ে gate পাশ কাটানো নিষিদ্ধ।
 
@@ -150,14 +150,39 @@ GitHub-এ **প্রতিটি job আলাদাভাবে** approval �
 | job | environment | কেন |
 | --- | --- | --- |
 | `fast-gate`, `runtime-readiness`, `syntax-and-governance-gate`, `ai-evaluate-and-approve`, `render-heavy-gate-fallback`, `render-heavy-gate-emergency` | **নেই** | এদের environment-scoped credential দরকার নেই; approval নিলে শুধু প্রতি PR আটকাত |
-| `auto-merge-high-risk` | `production-approval` | এটিই একমাত্র আসল human gate — protected path-এর owner review |
+| `owner-review-hold` | **নেই** | admin-critical PR-কে লেবেল দিয়ে queue-এর বাইরে রাখে ও bundle করে; কখনও থামে না, কখনও merge করে না |
 | `deploy-and-verify`, `deploy-render-services`, `deploy-cloudflare`, `deploy-vercel` | `production` | প্রোডাকশন platform credential / `vars.RENDER_*_SERVICE_ID`; শুধু `main`-এ চলে, PR-এ কখনও নয়। `deploy-render-services` matrix, তাই প্রতি service leg-এ একটি approval |
 
-**একবারের কাজ (manual, GitHub UI):** Settings → Environments → `production` → Required reviewers → দুইজনকেই মুছে Save করুন। এতে বাকি ৩টি deploy job-ও approve ছাড়া চলবে। `production-approval`-এর reviewer **অবশ্যই থাকবে** — সেটাই protected PR-এর সুরক্ষা।
+**একবারের কাজ (manual, GitHub UI):** Settings → Environments → `production` → Required reviewers → মুছে Save করুন, যাতে deploy job-গুলো approve ছাড়া চলে। `production-approval` environment আর কোনও job ব্যবহার করে না (#1420) — admin approval এখন PR-এর Approve বাটন (§৫.২)।
 
 **যদি LLM verdict ফিরিয়ে চান:** `GEMINI_API_KEY` / `GROQ_API_KEY` / `OPENAI_API_KEY` কেবল environment secret হলে `runtime-readiness`-এ সেগুলো খালি আসে এবং verifier deterministic boundary scan-এ নেমে আসে (warning দিয়ে পাশ করে)। চাইলে এই তিনটি **repository** secret হিসেবে যোগ করুন।
 
 **নিয়ম ভাঙলে কেমন দেখায়:** PR check ঘণ্টার পর ঘণ্টা `waiting`-এ বসে থাকে, কোনও error নেই — কারণ GitHub অনুমোদনের অপেক্ষায়। নতুন `environment:` যোগ করার আগে এই টেবিল ও ENVIRONMENT RULE পড়ুন।
+
+---
+
+## ৫.২ কখন admin approval সত্যিই লাগে (#1420)
+
+**নীতি:** অনুমোদন শুধু তখনই, যখন CI নিজে ঝুঁকিটা ধরতে পারে না — অর্থাৎ পরিবর্তনটা নিজেই নিয়ম/ক্ষমতা/প্রোডাকশন ডেটা বদলায়। "CI ফাইল ছুঁয়েছে" বা "অজানা folder" কারণ নয়। SSOT: `scripts/ci/tiny_brain_pr_guard.py` (`admin_reasons`)।
+
+| শ্রেণি | কখন admin লাগে | উদাহরণ |
+| --- | --- | --- |
+| gate | landing/approval-এর কর্তৃপক্ষ বদলালে | `tiny_brain_pr_guard.py`, `merge_gate.py`, `security_gate.py`, `config/owner_approvers.json`, `owner-approval.yml` |
+| gate (তালিকা) | `rules.yml` / `pr-battery.args` থেকে নিয়ম/টেস্ট **মুছলে** (যোগ করা রুটিন) | |
+| secret | credential, auth, tenant isolation | `core/security/`, auth routes, `keygen.py`, Tower session auth, `.env*` (`.env.example` বাদে) |
+| data | production schema migration | `core/alembic_migrations/`, `infrastructure/supabase/`, `migrations/` |
+| deploy | production deploy/rollback/backup | `render.yaml`, render deploy scripts, `deploy-rollback.yml`, `db-backup.yml` |
+| workflow (diff দেখে) | নতুন secret (ফাইলে আগে নেই), নতুন `write` permission, `pull_request_target`/`workflow_run`, নতুন `environment`, নতুন third-party action, landing/deploy job-এর ভেতরে পরিবর্তন | রুটিন step/script/timeout/version bump → **admin নয়** |
+| bridge | যাচাইহীন bridge submitter | `bridge/*` ব্রাঞ্চ, `bridge:verified-submitter` নেই |
+
+বাকি সব — docs, tests, `scripts/ci`-এর সাধারণ স্ক্রিপ্ট, provider core, mcp-control-plane — **সব required CI সবুজ হলেই auto-merge**। শেষ ১০০ merged PR-এ পুরনো নিয়মে ৯৬টি owner-এ যেত; এই নিয়মে ~২২টি।
+
+**প্রবাহ:**
+1. guard `OWNER_REVIEW` → `owner-review-hold` job PR-এ `queue:needs-owner-review` বসায় (rank সরে যায়, queue থামে না) এবং কারণগুলো একটি মন্তব্যে লেখে।
+2. একাধিক এমন PR থাকলে সবচেয়ে পুরনোটায় বাকিগুলো fold হয় (`owner_approval.py bundle`) → **একটিই PR, একবার Approve**। conflict হলে সেটি আলাদা থাকে।
+3. org owner (`config/owner_approvers.json`: itnjel, njelmedia, SaifulHaqueNiloy, supremeaibd, ziaulhaquezia01) PR-এর **Approve** চাপেন। `paykaribazaronline` (agent) ও PR author কখনও গণ্য নন।
+4. `owner-approval.yml` লেবেল সরায় ও landing আবার চালায় (main সরে গেলে branch update)। trusted-base guard approval যাচাই করে: review-এর commit = বর্তমান head, অথবা PR-এর নিজস্ব +/- পরিবর্তন হুবহু এক (main merge approval নষ্ট করে না; নতুন কোড করে)।
+5. PR স্বাভাবিক queue-তে ফেরে ও rank-1 হলে merge হয়।
 
 ---
 
