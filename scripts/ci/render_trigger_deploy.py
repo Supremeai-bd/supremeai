@@ -12,6 +12,8 @@ import os
 import re
 import sys
 import time
+import json
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
@@ -72,6 +74,41 @@ def _service_origin(service: object, svc_id: str) -> str:
     return origin.rstrip("/")
 
 
+class _NoRollbackRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        # বাংলা মন্তব্য: health probe-ও credential-free হলেও redirect দিয়ে LAN/metadata-তে যাবে না।
+        return None
+
+
+def capture_verified_rollback_target(client: RenderClient, svc_id: str, origin: str, health_path: str) -> None:
+    # বাংলা মন্তব্য: commit parent নয়—এই service-এর currently live ID + runtime SHA + health প্রমাণ চাই।
+    try:
+        records = [deploy_record(item) for item in client.list_deploys(svc_id, limit=20)]
+        live = [record for record in records if record.get("status") == "live"]
+        if len(live) != 1:
+            raise ValueError("ambiguous live deployment")
+        record = live[0]
+        sha, deploy_id = deploy_commit(record), record.get("id")
+        if not re.fullmatch(r"[0-9a-f]{40}", sha or "") or not re.fullmatch(r"[A-Za-z0-9_-]+", deploy_id or ""):
+            raise ValueError("missing deployment evidence")
+        for path in ("/release", health_path):
+            url = f"{origin}{path}"
+            with urllib.request.build_opener(_NoRollbackRedirect()).open(urllib.request.Request(url, headers={"User-Agent": "SupremeAI-Rollback-Evidence/1"}), timeout=30) as response:
+                if response.status != 200 or response.geturl() != url:
+                    raise ValueError("runtime probe failed or redirected")
+                if path == "/release":
+                    body = response.read(65_537)
+                    if len(body) > 65_536 or json.loads(body).get("commit") != sha:
+                        raise ValueError("runtime SHA mismatch")
+        # বাংলা মন্তব্য: probe চলাকালে provider বদলালে পুরোনো snapshot rollback authority নয়।
+        current = deploy_record(client.get_deploy(deploy_id, svc_id))
+        if current.get("id") != deploy_id or current.get("status") != "live" or deploy_commit(current) != sha:
+            raise ValueError("deployment changed during verification")
+        _write_output(rollback_target_sha=sha, rollback_deploy_id=deploy_id)
+    except (RenderApiError, OSError, ValueError, TypeError, AttributeError):
+        print("::warning::No verified last-known-good rollback target; automatic rollback will be unavailable.")
+
+
 def main() -> int:
     svc_id = (os.environ.get("RENDER_SERVICE_ID") or os.environ.get("RENDER_SVC_ID", "")).strip()
     api_key = os.environ.get("RENDER_API_KEY", "").strip()
@@ -95,6 +132,8 @@ def main() -> int:
         except (RenderApiError, OSError, ValueError):
             return _unavailable(f"Cannot resolve release target for {svc_id} with its assigned Render credential.")
         _write_output(release_url=f"{origin}/release", health_url=f"{origin}{health_path}")
+        if os.environ.get("CAPTURE_ROLLBACK_TARGET") == "1":
+            capture_verified_rollback_target(client, svc_id, origin, health_path)
 
     #: Why the last attempt failed. Without this the loop's terminal message was
     #: "Render did not return a deploy" for every cause alike — the job failed
