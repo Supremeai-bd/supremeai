@@ -8,13 +8,12 @@ Verifies importability + interface for:
 - learning.store (persistent learning store)
 - learning.loop (observe→analyze→propose loop)
 - cache.semantic_cache (vector similarity cache)
-- cache.autocache_proxy (auto-cache proxy)
+- cache.autocache_proxy — RETIRED (#1089 hard cut): must stay unimportable and unused
 - observability.reasoning_stream (SSE fanout for reasoning steps)
 - resilience.auto_remediation (auto-fix on failures)
 """
 
 from __future__ import annotations
-
 
 
 class TestSecretScannerContract:
@@ -81,11 +80,37 @@ class TestSemanticCacheContract:
         assert SemanticCache is not None
 
 
-class TestAutoCacheProxyContract:
-    def test_importable(self):
-        from core.cache.autocache_proxy import AutoCacheProxy
+class TestRetiredCacheProxyContract:
+    """#1089 (Rule 12 Hard Cut): legacy autocache_proxy মুছে ফেলা হয়েছে — ফিরে আসা চলবে না।"""
 
-        assert AutoCacheProxy is not None
+    def test_module_is_not_resolvable(self):
+        import importlib.util
+
+        assert importlib.util.find_spec("core.cache.autocache_proxy") is None
+
+    def test_no_production_module_imports_it(self):
+        import ast
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[3]
+        offenders = []
+        for base in ("core", "gateway", "browser", "scripts", "infrastructure"):
+            for path in (root / base).rglob("*.py"):
+                if "tests" in path.parts or path.name.startswith("test_"):
+                    continue
+                try:
+                    tree = ast.parse(path.read_text(encoding="utf-8"))
+                except (SyntaxError, UnicodeDecodeError):
+                    continue  # বাংলা: অন্য guard সিনট্যাক্স ধরে; এখানে শুধু import-গ্রাফ
+                for node in ast.walk(tree):
+                    names = []
+                    if isinstance(node, ast.ImportFrom) and node.module:
+                        names = [node.module] + [f"{node.module}.{a.name}" for a in node.names]
+                    elif isinstance(node, ast.Import):
+                        names = [a.name for a in node.names]
+                    if any(n.endswith("autocache_proxy") for n in names):
+                        offenders.append(str(path.relative_to(root)))
+        assert not offenders, f"retired autocache_proxy আবার import হচ্ছে: {offenders}"
 
 
 class TestReasoningStreamContract:
