@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/SaifulHaqueNiloy/supremeai/main/pyerrorfix/rules/schema.json",
+  "$schema": "https://raw.githubusercontent.com/Supremeai-bd/supremeai/main/pyerrorfix/rules/schema.json",
   "rules": {
     "missing-type-hint": { "enabled": true, "severity": "info" },
     "undefined-name":    { "enabled": true, "severity": "error" },
