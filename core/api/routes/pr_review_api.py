@@ -69,10 +69,13 @@ async def github_webhook(request: Request):
     """GitHub থেকে PR webhook রিসিভ করে অটো-রিভিউ ট্রিগার করে।"""
     body = await request.body()
     signature = request.headers.get("X-Hub-Signature-256")
-    # বাংলা মন্তব্য: settings.github_webhook_secret (config_secrets.py-র নতুন lazy
-    # property) — আগে এই অ্যাট্রিবিউট ছিলই না বলে getattr সবসময় None দিত এবং
-    # ভেরিফিকেশন সবসময় স্কিপ হয়ে যেত (silently fail-open)।
-    secret = settings.github_webhook_secret
+    # বাংলা মন্তব্য (#1342 follow-up): canonical cached-secret লুকআপ —
+    # `settings._get_cached_secret("GITHUB_WEBHOOK_SECRET")` (sibling
+    # webhooks_ai.py-র TELEGRAM_WEBHOOK_SECRET প্যাটার্নেরই সমান্তরাল)।
+    # আগে `settings.github_webhook_secret` অ্যাট্রিবিউট ছিলই না →
+    # AttributeError (fail-closed crash); তার আগে getattr সবসময় None দিয়ে
+    # ভেরিফিকেশন নীভে স্কিপ হতো (silently fail-open)।
+    secret = settings._get_cached_secret("GITHUB_WEBHOOK_SECRET")
 
     if not _verify_signature(body, signature, secret):
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
