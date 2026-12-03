@@ -603,11 +603,14 @@ def main() -> int:
             print(f"::warning::PR file evidence unavailable ({type(exc).__name__})", file=sys.stderr)
             files = []
 
-    if not files:
+    if not files and not args.pr:
         files = get_changed_files_from_git()
 
     if not files:
-        print("✅ [AI-VERIFIER] No changed files detected. Gate PASSED.")
+        if args.pr:
+            print("::error::PR changed-file evidence unavailable; verification not performed.")
+            return 1
+        print("✅ [AI-VERIFIER] No local changed files detected. Gate PASSED.")
         return 0
 
     risk_level, risky_files = classify_pr_risk(files)
