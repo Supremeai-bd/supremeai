@@ -139,6 +139,10 @@ GUARDS: list[list[str]] = [
     ["python", "scripts/ci/check_singleton_inits.py", "--check"],
     # Inventory itself: every guard must have a caller (see the tool's docstring).
     ["python", "scripts/ci/guard_inventory.py", "--check"],
+    # Infisical raw/standard secret-key parity (#1167, landed via #1311): the live
+    # run needs Infisical credentials, so only the offline --self-test gates here.
+    # বাংলা: কলার না থাকায় architecture_gap_guardian এটিকে unreachable ধরছিল (সব PR লাল)।
+    ["python", "scripts/ci/check_secret_parity.py", "--self-test"],
     # 2026-11-20: GitHub enforces structural rules that PyYAML does not. A 26th
     # `workflow_dispatch` input (the limit is 25) made GitHub reject the whole of
     # ops-maintenance.yml — zero jobs on push and on the nightly cron, with no
