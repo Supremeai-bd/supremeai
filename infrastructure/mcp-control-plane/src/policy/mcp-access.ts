@@ -1,5 +1,6 @@
 import type { UserRole } from "./auth.context.js";
 import { RequestContextStore, roleRank } from "./auth.context.js";
+import { hasActiveStepUp, isStepUpEnforced } from "./step_up.js";
 import { assertSlotAuthorization } from "./slot-verification.js";
 import { recordSlotAudit } from "./slot-audit.js";
 
@@ -342,9 +343,18 @@ function currentAccessContext(): McpAccessContext | null {
 /** Role/capability evaluation shared by the sync and async gates. */
 function capabilityDenial(toolName: string, context: McpAccessContext): string | null {
   const capability = classifyToolCapability(toolName);
-  if (canAccessCapability(context, capability)) return null;
-  const requiredRole = capability.dataClassification === "secret" ? "admin" : "agent";
-  return `Forbidden: tool '${toolName}' requires ${requiredRole} role or higher (default-deny RBAC). Present a valid MCP Bearer token with a sufficient role.`;
+  if (!canAccessCapability(context, capability)) {
+    const requiredRole = capability.dataClassification === "secret" ? "admin" : "agent";
+    return `Forbidden: tool '${toolName}' requires ${requiredRole} role or higher (default-deny RBAC). Present a valid MCP Bearer token with a sufficient role.`;
+  }
+  // বাংলা মন্তব্য (#1135 ফেজ ২): admin/supremeadmin privileged কলে TOTP step-up —
+  // fail-closed: grant না থাকলে deny; env break-glass key (clientId নেই) হলো
+  // ডকুমেন্টেড recovery lane, step-up-এর বাইপাস নয়।
+  const rank = roleRank(context.mode as UserRole);
+  if (rank >= 2 && isStepUpEnforced() && context.clientId && !hasActiveStepUp(context.clientId)) {
+    return `Forbidden: tool '${toolName}' requires a valid TOTP step-up for admin privilege — send a current 6-digit code via the 'x-mcp-step-up' header (#1135).`;
+  }
+  return null;
 }
 
 /**
