@@ -1007,8 +1007,10 @@ jobs:
                   except Exception as exc:  # fail-open by design
                       print(f"::notice::Advisor unavailable, authority decision stands ({exc})")
               if rc != 0 and _read_outputs().get("reason") == "pr_base_changed":
-                  print("::notice::PR base changed mid-CI; updating PR branch so CI re-runs cleanly.")
-                  subprocess.run(["gh", "pr", "update-branch", os.environ["PR_NUMBER"], "--repo", os.environ["GITHUB_REPOSITORY"]], check=False)
+                  # বাংলা: এখানে update-branch নয় — read-only GITHUB_TOKEN-এ তা চুপচাপ ব্যর্থ হতো, আর PR-context-এ
+                  # PAT দেওয়া নিরাপত্তা-ঝুঁকি। main push-এর `auto-update-open-prs` (trusted, PAT) এই BEHIND
+                  # rank-1 PR-কে update করে; stale-base Guardian-লালকে আর ci_failed ধরা হয় না (--next-pr)।
+                  print("::notice::PR base changed mid-CI; the main-push auto-update refreshes this branch and CI re-runs.")
                   sys.exit(0)
               sys.exit(rc)
 
@@ -2527,6 +2529,8 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           # বাংলা (#1373): selector ও live rank-1 উভয় মিলতে হবে; নিচের PR-এ fallback নয়।
+          # বাংলা: CI চলাকালীন main এগোনোয় Guardian `pr_base_changed`-এ লাল হওয়া (BEHIND) PR-ও এখানে
+          # update হয় — --next-pr এটাকে stale ধরে, failed নয় (আগে বাদ পড়ে rank-1 deadlock হতো, PR #1476)।
           set -uo pipefail
           updated=0; failed=0; processed=0
           next=$(python3 scripts/ci/sync_pr_queue_labels.py --live-queue --next-pr 2>/dev/null || true)
