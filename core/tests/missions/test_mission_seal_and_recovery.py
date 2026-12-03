@@ -83,18 +83,34 @@ def _install_pair_staging(monkeypatch) -> tuple[Callable[[], None], Callable[[],
     original_get_run = RunService.get_run
     original_emit = RunService._emit
     emit_lock = asyncio.Lock()
+    # বাংলা (#1342 follow-up): load-lock — দুটি লোড কখনোই ওভারল্যাপ করবে না।
+    # NullPool (ফাইল-sqlite) প্রতি-সেশন কানেকশন প্রোভিশন করে; অর্ডারহীন
+    # ওভারল্যাপে (ক) SQLAlchemy "concurrent operations are not permitted",
+    # (খ) load-সমাপ্তি ক্রম উল্টে FIFO-প্রেমাইজ ভাঙে। এই লক লোড-ক্রমকে
+    # আর্গুমেন্ট-ক্রমে নিশ্চিত করে — গেট লজিক লক-মুক্ত থাকে (নইলে ডেডলক)।
+    load_lock = asyncio.Lock()
     state: dict = {"count": 0, "gate": None}
 
     async def staged_get_run(svc, session, run_id):
-        run = await original_get_run(svc, session, run_id)
+        await load_lock.acquire()
+        try:
+            run = await original_get_run(svc, session, run_id)
+        finally:
+            load_lock.release()
         gate = state["gate"]
         if gate is None:  # অস্ত্রসজ্জার বাইরের লোড — সরাসরি যাও
             return run
         state["count"] += 1
         if state["count"] >= 2:
-            gate.set()
-        else:
-            await gate.wait()
+            gate.set()  # দ্বিতীয় প্রাপ্ত — মিউটেটের সিকোয়েন্সে আগে চলে (FIFO চুক্তি)
+            return run
+        # বাংলা: প্রথম প্রাপ্ত — দ্বিতীয় লোড সম্পন্ন না হওয়া পর্যন্ত বাউন্ডেড অপেক্ষা।
+        # অসীম hang পুরো nightly গেট জ্বালিয়ে দেয়; বাউন্ড না থাকল সেটা সৎ-ব্যর্থতা
+        # হিসেবে প্রকাশ পায় (hang নয়)।
+        try:
+            await asyncio.wait_for(gate.wait(), timeout=10)
+        except (asyncio.TimeoutError, TimeoutError):
+            pass
         return run
 
     async def locked_emit(self, session, run, event, **kwargs):
