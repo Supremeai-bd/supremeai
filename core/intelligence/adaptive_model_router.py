@@ -33,6 +33,18 @@ class RoutingDecision:
     confidence_score: float
     fallback_chain: list[str]
 
+    def to_canonical(self):
+        # বাংলা মন্তব্য (#1100 ফেজ ১): bandit-সিদ্ধান্ত ক্যানোনিক্যাল স্কিমায়।
+        from core.contracts.routing_decision import CanonicalRoutingDecision, normalize_strategy
+
+        return CanonicalRoutingDecision(
+            strategy=normalize_strategy("adaptive"),
+            model=self.selected_model,
+            reason=self.routing_reason,
+            confidence=self.confidence_score,
+            details={"exploration": self.exploration, "fallback_chain": list(self.fallback_chain)},
+        )
+
 
 class AdaptiveModelRouter:
     """Multi-Armed Bandit / Epsilon-Greedy Adaptive Model Router."""
