@@ -16,6 +16,7 @@ Checks:
 from __future__ import annotations
 
 import ast
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -118,10 +119,30 @@ def audit_rbac_in_routes() -> list[str]:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Static, ADVISORY RLS/RBAC auditor (Traps #9, #10, #35, #47, #49)."
+    )
+    parser.add_argument(
+        "--fail-on-findings",
+        action="store_true",
+        help=(
+            "Exit non-zero when findings exist. OFF by default: the audit is an ADVISORY "
+            "static signal and does not by itself fail the build. Enable only after "
+            "triaging findings (many are heuristic / cross-migration false positives)."
+        ),
+    )
+    args = parser.parse_args()
+
     if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     print("Auditing Row-Level Security (RLS) and Role-Based Access Control (RBAC) (Traps #9, #10, #35, #47, #49)...")
+    print(
+        "NOTE: this is a STATIC, ADVISORY signal. It scans migration source and route "
+        "source for RLS/RBAC declarations; it does NOT verify effective permissions of "
+        "the four verbs, nor run a live user-A vs user-B isolation test. Findings are "
+        "not, by themselves, a security acceptance verdict."
+    )
     sql_issues = audit_sql_migrations()
     rbac_issues = audit_rbac_in_routes()
 
@@ -131,7 +152,11 @@ def main() -> int:
         for issue in all_issues:
             print(f"[WARN] {issue}")
         print(f"\nTotal RLS/RBAC findings: {len(all_issues)}")
-        return 0
+        print(
+            "RESULT: ADVISORY findings present. This script does NOT fail the build "
+            "unless --fail-on-findings is set (recommended only after triage)."
+        )
+        return 1 if args.fail_on_findings else 0
 
     print("[PASS] All database tables enforce RLS and sensitive routes enforce RBAC.")
     return 0

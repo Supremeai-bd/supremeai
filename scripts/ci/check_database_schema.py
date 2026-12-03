@@ -21,6 +21,7 @@ Exit codes:
   0 -> no required (blocking) issues found (warnings are still printed)
   1 -> at least one required table/column/index/function is missing
   2 -> could not connect / contract file missing / other setup error
+  3 -> skipped / could not verify (e.g. IPv6 unreachable in CI): UNKNOWN, NOT a pass
 
 Usage:
   DATABASE_URL=postgresql://... python scripts/ci/check_database_schema.py
@@ -298,15 +299,19 @@ def main() -> int:
         print(f"ERROR: could not connect to database: {exc}", file=sys.stderr)
         if "Network is unreachable" in str(exc) and "supabase" in db_url.lower():
             print("\n⚠️ WARNING: Supabase IPv6 connection blocked by GitHub Actions.", file=sys.stderr)
-            print("Skipping schema check gracefully. To enable this check, set DB_SCHEMA_CHECK_URL to an IPv4 (Supavisor Pooler) string.", file=sys.stderr)
+            print("RESULT: SKIPPED / UNKNOWN — this is NOT a passing audit. The schema", file=sys.stderr)
+            print("contract was NOT verified. To enable this check, set DB_SCHEMA_CHECK_URL", file=sys.stderr)
+            print("to an IPv4 (Supavisor Pooler) connection string.", file=sys.stderr)
             # Write to github step summary if available
             summary_file = os.environ.get("GITHUB_STEP_SUMMARY")
             if summary_file:
                 with open(summary_file, "a") as f:
                     f.write("\n### 🗄️ Database Schema Contract Check\n")
-                    f.write("⚠️ **Skipped**: Supabase direct connection (IPv6) is not supported in GitHub Actions.\n")
-                    f.write("Please update `DB_SCHEMA_CHECK_URL` secret to use the Supavisor Pooler (IPv4) connection string.\n")
-            return 0
+                    f.write("⚠️ **Skipped (UNKNOWN)**: Supabase direct connection (IPv6) is not supported in GitHub Actions.\n")
+                    f.write("The schema contract was NOT verified. Update `DB_SCHEMA_CHECK_URL` secret to use the Supavisor Pooler (IPv4) connection string.\n")
+            # Exit 3 = skipped / could-not-verify (UNKNOWN), explicitly NOT a pass.
+            # Callers must treat this as "not audited", never as a green check.
+            return 3
         return 2
 
     try:
