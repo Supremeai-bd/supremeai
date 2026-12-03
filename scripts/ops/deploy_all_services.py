@@ -31,22 +31,23 @@ REPO_URL = "https://github.com/Supremeai-bd/supremeai"
 BRANCH = "main"
 
 
-def get_owner_id(client: RenderClient, api_key: str) -> str | None:
+def get_owner_id(client: RenderClient, role: str) -> str | None:
+    # বাংলা মন্তব্য: key-এর কোনো অংশই (prefix-ও না) log করা যাবে না — শুধু role।
     try:
         owners = client.list_owners()
         if owners:
             return owners[0]["owner"]["id"]
     except RenderApiError as e:
-        print(f"Failed to fetch owner for key {api_key[:10]}... : {e} {e.body}".rstrip())
+        print(f"Failed to fetch owner for the {role} Render key: HTTP {e.status}")
         return None
-    print(f"Failed to fetch owner for key {api_key[:10]}... : no owners returned")
+    print(f"Failed to fetch owner for the {role} Render key: no owners returned")
     return None
 
 
 def create_or_update_service(role: str, api_key: str) -> dict | None:
     print(f"\n[Processing {role.upper()} service...]")
     client = RenderClient(api_key=api_key)
-    owner_id = get_owner_id(client, api_key)
+    owner_id = get_owner_id(client, role)
     if not owner_id:
         return None
 
