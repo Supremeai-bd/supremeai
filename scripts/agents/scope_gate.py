@@ -96,7 +96,8 @@ def _restricted_internal_files(declared_files: list[str] | None) -> list[str]:
     """declared ∩ internal-layer → restricted list (combined_ecosystem marker-এর অংশ)।"""
     out: list[str] = []
     for f in declared_files or []:
-        clean = str(f).strip().lstrip("./")
+        # বাংলা মন্তব্য (#1495): শুধু ./ prefix বাদ, .github-এর পরিচয় অক্ষত।
+        clean = str(f).strip().removeprefix("./")
         if any(clean.startswith(p) for p in INTERNAL_LAYER_PREFIXES):
             out.append(clean)
     return sorted(set(out))
