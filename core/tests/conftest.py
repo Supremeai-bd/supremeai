@@ -79,3 +79,12 @@ async def client():
     # বাংলা: principal-fixture-রা এখানে override বসায় — টেস্ট-শেষে পরিষ্কার
     # (cross-test bleed বন্ধ; fail-closed hygiene)।
     application.dependency_overrides.clear()
+
+# বাংলা (2026-12-03): token-ওয়ালা sandbox-এ কোনো টেস্ট যেন লাইভ GitHub-এ লিখতে না পারে — শেয়ার্ড নিরাপত্তা-জাল।
+import importlib.util as _ilu
+from pathlib import Path as _Path_nlg
+
+_spec = _ilu.spec_from_file_location("_no_live_github", _Path_nlg(__file__).resolve().parents[2] / "tests" / "fixtures" / "no_live_github.py")
+_mod = _ilu.module_from_spec(_spec)
+_spec.loader.exec_module(_mod)
+_no_live_github_credentials = _mod._no_live_github_credentials

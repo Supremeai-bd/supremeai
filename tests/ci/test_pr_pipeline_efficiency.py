@@ -568,8 +568,14 @@ def test_main_refresh_can_disable_hidden_follower_drain(monkeypatch, suppress):
     monkeypatch.setattr(sys, "argv", ["sync_pr_queue_labels.py", "--live-queue"] + (
         ["--no-follower-drain"] if suppress else []))
     monkeypatch.setattr(queue, "load_live_queue", lambda: entries)
-    monkeypatch.setattr(queue, "_collect_open_pr_labels", lambda repo: {
-        (repo, n): [f"queue:rank-{n}"] for n in (1, 2)} if repo == "supremeai" else {})
+    # বাংলা (2026-12-03 লিক): main() এখন `_collect_open_prs` ডাকে (#1426) — পুরনো
+    # `_collect_open_pr_labels` mock আর কাজ করত না, ফলে token-ওয়ালা sandbox-এ এই টেস্ট
+    # **লাইভ repo-র label** বদলে দিত (needs-fix/needs-owner-review মুছে rank বসাত)।
+    monkeypatch.setattr(queue, "_collect_open_prs", lambda repo: ({
+        (repo, n): [f"queue:rank-{n}"] for n in (1, 2)}, {}) if repo == "supremeai" else ({}, {}))
+    writes = []
+    monkeypatch.setattr(queue, "_set_labels", lambda *args, **kwargs: writes.append(args))
+    monkeypatch.setattr(queue, "_ensure_label", lambda *args, **kwargs: None)
     monkeypatch.setattr(queue, "quarantine_conflicting_entries", lambda *args: {"quarantined": [], "released": []})
     monkeypatch.setattr(queue, "wake_waiting_eligible_prs", lambda *args, **kwargs: [])
     calls = []

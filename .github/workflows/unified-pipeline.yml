@@ -1329,10 +1329,20 @@ jobs:
 
   warning-summary:
     name: "Summarize Workflow Warnings"
+    # বাংলা মন্তব্য (#1493): read-only observer; কোনো deploy/maintenance gate নয়।
     # বাংলা (shortest WAITING run): Rank-1 নয় এমন PR-এ শুধু triage (conflict + admin) চলে —
     # সারাংশ করার মতো কোনো job নেই, তাই এই job-ও নয়। Rank-1/main/nightly-তে আগের মতোই।
     if: always() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true')
-    needs: [resolve-execution-tier, verify-pr, codeql]
+    continue-on-error: true
+    needs: [resolve-execution-tier, service-health, guardian-preflight, fatal-gate, fast-gate,
+            runtime-readiness, render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback, render-heavy-gate-emergency,
+            cancel-on-tier1-fail, verify-pr, ai-evaluate-and-approve, owner-review-hold, merge-verified-pr,
+            queue-advance, codeql, deploy-and-verify, deploy-render-services, rollback-resolve-targets,
+            rollback, render-mesh-parity, no-render-deploy, sync-ui-source, deploy-cloudflare,
+            deploy-vercel, edge-gateway-gate, syntax-and-governance-gate, golden-eval-harness, golden-eval-gate,
+            sync-deployment-config-check, sync-public-endpoints, cleanup-pipeline-logs, public-mirror-sync, sync-cross-repo-patches,
+            regenerate-architecture-gap-baseline, auto-update-open-prs, sync-collective-ai-knowledge]
+    # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -1345,7 +1355,7 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
-      - name: Summarize source run annotations
+      - name: Summarize source run annotations and log indicators
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_RUN_ID: ${{ github.run_id }}
