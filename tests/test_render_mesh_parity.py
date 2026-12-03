@@ -195,3 +195,62 @@ def test_main_ci_runner_auxiliary_skipped(monkeypatch, capsys):
     assert data["blocking"] == 0
     assert data["rows"][0]["status"] == "skipped"
     assert "suspended by owner" in data["rows"][0]["detail"]
+
+
+@pytest.fixture
+def short_history(tmp_path, monkeypatch):
+    # বাংলা মন্তব্য (#1502): isolated local Git fixture; target repo/network/Render নয়।
+    import subprocess
+
+    subprocess.run(["git", "init", "--quiet", "-b", "main", str(tmp_path)], check=True)
+    monkeypatch.chdir(tmp_path)
+
+    def commit(files):
+        for name, body in files.items():
+            path = tmp_path / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(body)
+        subprocess.run(["git", "add", "--all"], check=True)
+        subprocess.run(["git", "-c", "user.name=OfflineFixture", "-c", "user.email=fixture@example.invalid",
+                        "commit", "--quiet", "-m", "offline history fixture"], check=True)
+        return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+
+    return commit
+
+
+def test_squashed_root_commit_is_valid_path_evidence(short_history):
+    root = short_history({"core/services/brain/main.py": "# initial fixture\n"})
+    assert render_mesh_parity.path_expected_commit(["core/services/brain/**"], []) == root
+
+
+def test_unrelated_commit_after_squash_keeps_root_evidence(short_history):
+    root = short_history({"browser/main.py": "# initial fixture\n"})
+    short_history({"docs/note.txt": "unrelated fixture\n"})
+    assert render_mesh_parity.path_expected_commit(["browser/**"], []) == root
+
+
+def test_excluded_file_does_not_hide_other_watched_changes(short_history):
+    short_history({"core/main.py": "# before\n"})
+    newest = short_history({"core/main.py": "# after\n", "core/generated.py": "# excluded fixture\n"})
+    assert render_mesh_parity.path_expected_commit(["core/**"], ["core/generated.py"]) == newest
+
+
+def test_excluded_only_change_does_not_advance_expected_commit(short_history):
+    root = short_history({"core/main.py": "# unchanged\n"})
+    short_history({"core/generated.py": "# excluded fixture\n"})
+    assert render_mesh_parity.path_expected_commit(["core/**"], ["core/generated.py"]) == root
+
+
+def test_history_window_without_evidence_stays_unknown(short_history, monkeypatch):
+    short_history({"browser/main.py": "# outside window\n"})
+    short_history({"docs/note.txt": "no service evidence\n"})
+    monkeypatch.setattr(render_mesh_parity, "LOG_DEPTH", 1)
+    assert render_mesh_parity.path_expected_commit(["browser/**"], []) is None
+
+
+def test_git_diff_failure_is_not_silently_empty_evidence(short_history):
+    import subprocess
+
+    short_history({"browser/main.py": "# valid history\n"})
+    with pytest.raises(subprocess.CalledProcessError):
+        render_mesh_parity.commit_files("nonexistent-fixture-revision")
