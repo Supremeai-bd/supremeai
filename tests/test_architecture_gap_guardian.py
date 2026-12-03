@@ -733,3 +733,56 @@ def test_json_verdict_keys_are_stable_across_repeated_runs(real_report: Report):
     first = build_json(compute_reachability(real_report))
     second = build_json(compute_reachability(real_report))
     assert first == second
+
+
+# বাংলা মন্তব্য: submodule import parent __init__.py চালায়; dead sibling চালায় না।
+def test_imported_submodule_reaches_parent_package_initializers():
+    report = Report(modules={
+        'entry': Path('entry.py'),
+        'pkg': Path('pkg/__init__.py'),
+        'pkg.nested': Path('pkg/nested/__init__.py'),
+        'pkg.nested.runtime': Path('pkg/nested/runtime.py'),
+        'pkg.setup': Path('pkg/setup.py'),
+        'pkg.dead_sibling': Path('pkg/dead_sibling.py'),
+        'orphan': Path('orphan/__init__.py'),
+        'orphan.runtime': Path('orphan/runtime.py'),
+    }, entrypoints_found=['entry'], edges=[
+        Edge('entry', 'pkg.nested.runtime', 'import'),
+        Edge('pkg', 'pkg.setup', 'import'),
+    ])
+    compute_reachability(report)
+    assert report.reachable == {'entry', 'pkg', 'pkg.nested', 'pkg.nested.runtime', 'pkg.setup'}
+    assert report.unreachable == ['orphan', 'orphan.runtime', 'pkg.dead_sibling']
+    assert 'pkg.nested.runtime' in report.incoming['pkg.nested']
+    assert 'pkg' not in report.floating
+    first = build_json(report)
+    assert build_json(compute_reachability(report)) == first
+
+
+def test_dotted_prefix_is_not_automatically_a_package_initializer():
+    report = Report(modules={
+        'pkg': Path('pkg.py'),
+        'pkg.child': Path('pkg/child.py'),
+    }, entrypoints_found=['pkg.child'])
+    compute_reachability(report)
+    assert report.reachable == {'pkg.child'}
+    assert report.unreachable == ['pkg']
+
+
+def test_parent_initializer_imports_match_python_runtime(tmp_path):
+    package = tmp_path / 'sample'
+    package.mkdir()
+    (package / '__init__.py').write_text('from . import setup\n', encoding='utf-8')
+    (package / 'setup.py').write_text('VALUE = 1\n', encoding='utf-8')
+    (package / 'runtime.py').write_text('VALUE = 2\n', encoding='utf-8')
+    output = subprocess.check_output([
+        sys.executable, '-c',
+        "import sample.runtime, sys; print(','.join(sorted(n for n in sys.modules if n.startswith('sample'))))",
+    ], cwd=tmp_path, text=True)
+    assert output.strip().split(',') == ['sample', 'sample.runtime', 'sample.setup']
+    report = Report(modules={
+        'sample': package / '__init__.py',
+        'sample.setup': package / 'setup.py',
+        'sample.runtime': package / 'runtime.py',
+    }, entrypoints_found=['sample.runtime'], edges=[Edge('sample', 'sample.setup', 'import')])
+    assert compute_reachability(report).reachable == {'sample', 'sample.runtime', 'sample.setup'}
