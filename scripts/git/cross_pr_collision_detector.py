@@ -271,7 +271,7 @@ def format_markdown_report(report: CollisionReport) -> str:
         "|---|---|---|---|---|",
     ]
     for col in report.direct_collisions:
-        pr_link = f"[#{col.colliding_pr}](https://github.com/{os.getenv('GITHUB_REPOSITORY', 'SaifulHaqueNiloy/supremeai')}/pull/{col.colliding_pr})" if col.colliding_pr else "N/A"
+        pr_link = f"[#{col.colliding_pr}](https://github.com/{os.getenv('GITHUB_REPOSITORY', 'Supremeai-bd/supremeai')}/pull/{col.colliding_pr})" if col.colliding_pr else "N/A"
         lines.append(
             f"| `{col.file_path}` | `{col.target_branch}` | {pr_link} | `{col.colliding_branch}` | @{col.colliding_author} |"
         )
