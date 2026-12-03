@@ -2007,7 +2007,8 @@ jobs:
     # hierarchy-exception: GitHub Actions API janitor (log download → TelDrive → delete) needs the repo's actions:write token and Telegram vault secrets; must not run on a persistent personal runner
     # বাংলা মন্তব্য (Pipeline Log Cleanup + TelDrive Backup Spec): আলাদা workflow নয় — এই পাইপলাইনেরই job।
     #   • push (main): শুধু তাৎক্ষণিক পুল — cancelled/skipped/neutral/stale, সর্বশেষ ১০টি রেখে।
-    #   • schedule/manual: + failure ও schedule রান (২ দিন পর); success রান কখনো মোছা হয় না।
+    #   • schedule/manual: + failure ও schedule রান (২ দিন পর); success রান থাকে —
+    #     ব্যতিক্রম (#1472): cross-repo relay-এর success রান ১ ঘণ্টা পর archive ছাড়া মোছা (প্রতি রানে ≤500)।
     #   • মোছার আগে লগ-জিপ TelDrive-এ আপলোড; আপলোড নিশ্চিত না হলে কিছুই মোছা হয় না (fail-closed)।
     #   • রবিবারের nightly-তে supremeai + supremeai-public-এর পূর্ণ git bundle → TelDrive (squash শুধু ম্যানুয়াল)।
     #   পুরোনো ops-maintenance `workflow-runs-retention` purge ধাপ (success-ও মুছত) সরানো হয়েছে — একক janitor।

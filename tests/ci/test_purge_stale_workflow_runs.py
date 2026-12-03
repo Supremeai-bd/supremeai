@@ -46,6 +46,9 @@ def test_success_kept_failure_and_schedule_deleted_after_two_days():
 
 def test_protected_workflows_and_active_runs_never_deleted():
     assert purge.classify_run(_run(1, "failure", age_h=999, path="db-backup.yml"), NOW)[0] == "keep"
+    # বাংলা (#1472): deploy-rollback-এর artifact নেই — পুরোনো failure মোছা যায়, success থাকে।
+    assert purge.classify_run(_run(3, "failure", age_h=49, path="deploy-rollback.yml"), NOW)[0] == "delete"
+    assert purge.classify_run(_run(4, "success", age_h=999, path="deploy-rollback.yml"), NOW)[0] == "keep"
     running = dict(_run(2, "failure", age_h=999), status="in_progress")
     assert purge.classify_run(running, NOW)[0] == "keep"
 
@@ -231,3 +234,38 @@ def test_partial_listing_failure_never_archives_or_deletes(monkeypatch):
             archiver=lambda *args: writes.append("archive"),
             deleter=lambda *args: writes.append("delete"))
     assert len(calls) == 2 and writes == []
+
+
+RELAY = "cross-repo-issue-sync.yml"
+
+
+def test_noise_relay_success_runs_older_than_one_hour_are_selected():
+    """বাংলা (#1472 মালিকের সিদ্ধান্ত): relay-এর success লগ মূল্যহীন — ১ ঘণ্টা পর মোছা।"""
+    runs = [_run(1, "success", age_h=2, path=RELAY), _run(2, "success", age_h=0.5, path=RELAY),
+            _run(3, "failure", age_h=5, path=RELAY), _run(4, "success", age_h=5, path="unified-pipeline.yml"),
+            dict(_run(5, "success", age_h=5, path=RELAY), status="in_progress")]
+    assert [r["id"] for r in purge.select_noise(runs, NOW)] == [1]
+    # সাধারণ নীতি অপরিবর্তিত: অন্য workflow-এর success কখনো নয়।
+    assert purge.classify_run(_run(4, "success", age_h=24 * 90, path="unified-pipeline.yml"), NOW)[0] == "keep"
+
+
+def test_noise_lane_deletes_without_archive_and_respects_budget():
+    deleted: list[int] = []
+    noise = [_run(i, "success", age_h=2 + i, path=RELAY) for i in range(1, 8)]
+
+    def no_archive(_repo, _token, doomed):
+        assert not doomed, "noise runs must not be archived"
+        return set()
+
+    summary = purge.purge_workflow_runs(
+        "o/r", "t", runs_override=[], noise_override=noise, noise_max=5,
+        archiver=no_archive, deleter=lambda repo, rid, tok: deleted.append(rid) or True)
+    assert summary["noise_eligible"] == 5 and summary["noise_deleted"] == 5
+    assert len(deleted) == 5 and summary["errors"] == 0
+
+
+def test_noise_lane_dry_run_deletes_nothing():
+    summary = purge.purge_workflow_runs(
+        "o/r", "t", runs_override=[], noise_override=[_run(1, "success", age_h=3, path=RELAY)], dry_run=True,
+        deleter=lambda *a: (_ for _ in ()).throw(AssertionError("dry run deleted")))
+    assert summary["noise_eligible"] == 1 and summary["noise_deleted"] == 0
