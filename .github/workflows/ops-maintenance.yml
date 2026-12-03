@@ -2577,6 +2577,10 @@ jobs:
     name: "PR queue rank label sync (admin approval visibility)"
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    # বাংলা: push-এ pending follower nightly-তে retry; একই branch-এ দুই fold একসঙ্গে নয়।
+    concurrency:
+      group: pr-queue-refresh
+      cancel-in-progress: false
     timeout-minutes: 5
     permissions:
       contents: write
@@ -2584,6 +2588,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          ref: main
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
@@ -2593,7 +2598,7 @@ jobs:
       - name: Sync rank labels from the priority queue (rank_visibility_labels policy)
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.ORGANIZATION_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
-        run: python3 scripts/ci/sync_pr_queue_labels.py
+        run: python3 scripts/ci/sync_pr_queue_labels.py --live-queue --consolidate
       - name: Auto-PR reconciled queue (live open PRs — stale-rank elimination)
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.ORGANIZATION_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
