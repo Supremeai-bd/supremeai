@@ -23,10 +23,14 @@ import os
 import sys
 import urllib.error
 import urllib.parse
+import sys
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from render_service_keys import resolve_api_key_env  # noqa: E402 — sibling module (#1506 A3)
 
 SAFE_BUILD_THRESHOLD_MINUTES = 450.0
 RENDER_MONTHLY_LIMIT_MINUTES = 500.0
@@ -36,12 +40,16 @@ RENDER_MONTHLY_LIMIT_MINUTES = 500.0
 DEPLOY_WINDOW_PAGE_SIZE = 100
 DEPLOY_WINDOW_MAX_PAGES = 12
 
+# বাংলা (#1506 A3): key-env এর SSOT = config/service_registry.yaml
+# (canonical_api_key_env + api_key_aliases); এই dict কেবল চেক-অর্ডার তালিকা।
+# আগে mcp → RENDER_API_KEY_4 hardcoded ছিল — ভুল account; এখন resolver
+# registry-ক্রমে (mcp: PAYKARI → alias) দেখে, না পেলে সৎ-স্কিপ।
 SERVICE_ACCOUNT_MAP: dict[str, str] = {
-    "supremeai-primary-node": "RENDER_API_KEY_1",
-    "supremeai-worker-node": "RENDER_API_KEY_2",
-    "supremeai-scraper-node": "RENDER_API_KEY_3",
-    "supremeai-mcp-tower": "RENDER_API_KEY_4",
-    "supremeai-api": "RENDER_API_KEY_5",
+    "supremeai-primary-node": "core",
+    "supremeai-worker-node": "worker",
+    "supremeai-scraper-node": "scraper",
+    "supremeai-mcp-tower": "mcp",
+    "supremeai-api": "api",
 }
 
 
@@ -357,23 +365,23 @@ def main() -> int:
     # Resolve target services
     services_to_check: list[tuple[str, str]] = []
     if args.service:
-        key_var = SERVICE_ACCOUNT_MAP.get(args.service, "RENDER_API_KEY")
+        key_var = resolve_api_key_env(args.service, env) or f"registry:{args.service}"
         services_to_check.append((args.service, key_var))
     elif args.all:
-        for svc_name, key_var in SERVICE_ACCOUNT_MAP.items():
+        for svc_name in SERVICE_ACCOUNT_MAP:
+            key_var = resolve_api_key_env(svc_name, env) or f"registry:{svc_name}"
             services_to_check.append((svc_name, key_var))
     else:
         # Default: check all
-        for svc_name, key_var in SERVICE_ACCOUNT_MAP.items():
+        for svc_name in SERVICE_ACCOUNT_MAP:
+            key_var = resolve_api_key_env(svc_name, env) or f"registry:{svc_name}"
             services_to_check.append((svc_name, key_var))
 
     results = []
     has_warning = False
 
     for svc_name, key_var in services_to_check:
-        api_key = env.get(key_var) or (
-            env.get("RENDER_API_KEY_API") if key_var == "RENDER_API_KEY_5" else None
-        )
+        api_key = env.get(key_var)  # alias ক্রম resolver-ই মেনেছে (#1506 A3)
         if not api_key:
             results.append(
                 {
