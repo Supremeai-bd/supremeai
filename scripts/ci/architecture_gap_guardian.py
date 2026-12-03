@@ -395,7 +395,12 @@ def _module_from_path_token(token: str, modules: Dict[str, Path]) -> Optional[st
         if resolved:
             return resolved
     if token.endswith(".py"):
-        norm = token.lstrip("./")
+        norm = token.removeprefix("./")
+        # বাংলা মন্তব্য (#1495): graph-এর parent-relative script hints আগের মতো
+        # conservative রাখি; exact ../ segment বাদ, .github dot নয়। এটি runtime
+        # cwd/path-existence বা authorization-এর প্রমাণ নয় — কেবল module hint।
+        while norm.startswith("../"):
+            norm = norm.removeprefix("../")
         resolved = resolve_module(norm[: -len(".py")].replace("/", "."), modules)
         if resolved:
             return resolved
@@ -1145,7 +1150,7 @@ def extract_dispatcher_edges(root: Path, modules: Dict[str, Path]) -> List[Edge]
             for match in re.finditer(
                 r"[\w./-]*(?:scripts|core|gateway|browser|skills|tests)/[\w./-]+\.py", text
             ):
-                token = match.group(0).lstrip("./")
+                token = match.group(0).removeprefix("./")
                 dst = _module_from_path_token(token, modules)
                 if dst:
                     edges.append(Edge(src=src, dst=dst, kind="dispatch"))
