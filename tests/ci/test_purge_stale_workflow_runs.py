@@ -114,3 +114,83 @@ def test_push_mode_queries_only_immediate_pool():
     full = purge.run_queries(NOW, "full", 2, 2)
     assert all(q.startswith("status=") and "created" not in q for q in immediate)
     assert any("event=schedule" in q for q in full) and any("status=failure&created=<" in q for q in full)
+
+
+def test_single_janitor_covers_both_repos_without_duplicate_backup():
+    """বাংলা (#1372): পাবলিকের log cleanup বাদ নয়; একক owner ও per-repo writer lock।"""
+    import yaml
+
+    jobs = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text())["jobs"]
+    job = jobs["cleanup-pipeline-logs"]
+    assert job["strategy"]["matrix"]["repo"] == [
+        "Supremeai-bd/supremeai", "Supremeai-bd/supremeai-public"]
+    assert job["strategy"]["fail-fast"] is False
+    assert job["concurrency"] == {"group": "ci-log-cleanup-${{ matrix.repo }}", "cancel-in-progress": False}
+    assert "github.ref == 'refs/heads/main'" in job["if"]
+    assert "github.event_name == 'schedule'" in job["if"]
+    assert "github.event_name == 'pull_request'" not in job["if"]
+    step = next(s for s in job["steps"] if "purge_stale_workflow_runs.py" in s.get("run", ""))
+    assert step["env"]["GH_REPO"] == "${{ matrix.repo }}"
+    assert step["env"]["GH_TOKEN"] == (
+        "${{ matrix.repo == github.repository && github.token || secrets.SELF_HEAL_PAT || secrets.ORGANIZATION_SYNC_TOKEN }}")
+    assert 'test -n "$GH_TOKEN"' in step["run"]
+    assert "--archive none" not in step["run"]
+    backup = next(s for s in job["steps"] if "git_history_backup.py" in s.get("run", ""))
+    assert "matrix.repo == github.repository" in backup["if"]
+    assert "github.event_name == 'schedule'" in backup["if"]
+
+
+def test_listing_failure_is_not_reported_as_empty_success(monkeypatch):
+    """বাংলা: 403/নেটওয়ার্ক ব্যর্থতায় শূন্য eligible বলে green নয়।"""
+    import pytest
+
+    def denied(*args, **kwargs):
+        raise purge.urllib.error.URLError("HTTP 403 permission denied")
+
+    monkeypatch.setattr(purge.urllib.request, "urlopen", denied)
+    with pytest.raises(purge.urllib.error.URLError):
+        purge.fetch_runs("o/r", "fake", "status=cancelled")
+
+
+def test_unarchived_eligible_run_is_an_error_and_never_deleted(monkeypatch):
+    """বাংলা: ব্যাকআপ ব্যর্থতার কারণে রাখা রানকে সফল cleanup দেখানো নিষিদ্ধ।"""
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "x")
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "y")
+    deleted = []
+    runs = [_run(i, "cancelled", age_h=i) for i in range(1, 13)]
+    summary = purge.purge_workflow_runs("o/r", "fake", runs_override=runs,
+        archiver=lambda _repo, _token, doomed: {11},
+        deleter=lambda _repo, rid, _token: deleted.append(rid) or True)
+    assert deleted == [11]
+    assert summary["eligible"] == 2
+    assert summary["archived_or_expired"] == 1
+    assert summary["errors"] == 1
+
+
+def test_partial_listing_failure_never_archives_or_deletes(monkeypatch):
+    """বাংলা: প্রথম page সফল হলেও পরের page ব্যর্থ হলে কোনো আংশিক destructive plan নয়।"""
+    import pytest
+
+    class Response:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self):
+            import json
+            return json.dumps({"workflow_runs": [_run(i, "cancelled") for i in range(100)]}).encode()
+
+    calls = []
+    def pages(*args, **kwargs):
+        calls.append(args)
+        if len(calls) == 1:
+            return Response()
+        raise purge.urllib.error.URLError("page two unavailable")
+
+    monkeypatch.setattr(purge.urllib.request, "urlopen", pages)
+    writes = []
+    with pytest.raises(purge.urllib.error.URLError):
+        purge.purge_workflow_runs("o/r", "fake",
+            archiver=lambda *args: writes.append("archive"),
+            deleter=lambda *args: writes.append("delete"))
+    assert len(calls) == 2 and writes == []
