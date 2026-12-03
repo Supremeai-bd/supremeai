@@ -149,7 +149,19 @@ def test_rollback_dispatch_is_exclusive_lane() -> None:
     assert jobs["rollback"]["if"] == lane + " && github.ref == 'refs/heads/main'"
     assert jobs["rollback"]["needs"] == "rollback-resolve-targets"
     # needs-chain ছাড়াই (বা always()/!cancelled() দিয়ে) dispatch-এ চলতে পারে এমন job — সবকটিতে guard।
-    for name in ("resolve-execution-tier", "service-health", "warning-summary", "render-mesh-parity",
+    for name in ("resolve-execution-tier", "service-health", "render-mesh-parity",
                  "deploy-cloudflare", "deploy-vercel", "sync-deployment-config-check",
                  "cleanup-pipeline-logs", "public-mirror-sync"):
         assert "inputs.rollback_service == 'none'" in str(jobs[name].get("if", "")), name
+
+
+def test_rollback_warning_observer_is_readonly_and_cannot_gate_rollback() -> None:
+    # বাংলা (#1493): rollback-এও reporting চলবে, কিন্তু production ক্ষমতা/গেট নেই।
+    jobs = _load(PIPELINE)["jobs"]
+    reporter = jobs["warning-summary"]
+    assert reporter["if"] == "always()" and reporter["continue-on-error"] is True
+    assert reporter["permissions"] == {"actions": "read", "checks": "read", "contents": "read"}
+    assert "environment" not in reporter
+    assert reporter["steps"][-1]["run"] == "python3 scripts/ci/workflow_annotation_summary.py"
+    assert "warning-summary" not in jobs["rollback"]["needs"]
+    assert "warning-summary" not in jobs["rollback-resolve-targets"].get("needs", [])
