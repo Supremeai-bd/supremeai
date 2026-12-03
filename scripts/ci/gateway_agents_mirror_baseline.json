@@ -24,16 +24,6 @@
       "max_diff_lines": 14,
       "kind": "mirror"
     },
-    "core/workers/precognitive_watcher.py": {
-      "consumer": "gateway/agents/workers/precognitive_watcher.py",
-      "max_diff_lines": 284,
-      "kind": "watch"
-    },
-    "core/workers/chaos_worker.py": {
-      "consumer": "gateway/agents/workers/chaos_worker.py",
-      "max_diff_lines": 217,
-      "kind": "watch"
-    },
     "core/runner/agent_runner.py": {
       "consumer": "gateway/agents/runner/agent_runner.py",
       "max_diff_lines": 1737,
