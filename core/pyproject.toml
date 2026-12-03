@@ -55,7 +55,11 @@ supabase = "^2.11.0"
 firebase-admin = "^6.5.0"
 qdrant-client = "^1.12.1"
 
-pillow = "^12.3.0"  # CVE fix floor (AUDIT-014)
+# বাংলা মন্তব্য (issue #1066): 13.0.0-এর নিচের Pillow (অর্থাৎ ^12.3.0 রেঞ্জের সব ভার্সন)
+# ৫টি Critical CVE-তে আক্রান্ত — CVE-2026-96639, CVE-2026-112398, CVE-2026-112393,
+# CVE-2026-112900, CVE-2026-112403 (heap buffer overflow / Ghostscript RCE)। NVD/Snyk
+# অনুযায়ী ফিক্স রিলিজ 13.0.0; requires_python >=3.11 — python = "^3.11"-এর সাথে সামঞ্জস্যপূর্ণ।
+pillow = "^13.0.0"  # CVE fix floor (AUDIT-014 -> #1066: 13.0.0 = fix release, 5 critical heap-overflow/RCE CVEs)
 # বাংলা মন্তব্য (M0-A / AUDIT F1): openpyxl প্রোডাকশন কোডে সরাসরি ব্যবহৃত
 # (tools/localization/bengali_ocr_converter.py, tools/localization/local_ocr_extractor.py)
 # কিন্তু pyproject-এ ঘোষিত ছিল না — ফলে fresh install-এ tools OCR suite 8/8 fail করত।
@@ -147,7 +151,11 @@ optional = true
 
 [tool.poetry.group.ml.dependencies]
 torch = "^2.5.0"
-sentence-transformers = "^3.3.0"
+# বাংলা মন্তব্য (issue #1066): CVE-2026-68770 (GHSA-jhr6-gm9c-rqjv) — লোকাল মডেল লোডিং
+# trust_remote_code=False বাইপাস করে স্বেচ্ছাচারী Python এক্সিকিউট করতে পারত (RCE)।
+# GHSA-র Patched versions = 5.6.0; requires_python >=3.10, torch>=1.11 — ml-গ্রুপের
+# torch ^2.5.0-এর সাথে সামঞ্জস্যপূর্ণ।
+sentence-transformers = "^5.6.0"  # CVE-2026-68770 fix floor (GHSA-jhr6-gm9c-rqjv, #1066)
 # Heavy ML dependencies moved here to keep core image size small
 numpy = ">=1.26.4"
 opencv-python-headless = "^4.10.0"

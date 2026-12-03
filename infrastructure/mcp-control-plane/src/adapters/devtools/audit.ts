@@ -21,6 +21,8 @@ export type AuditMeta = {
 export type ConsoleEntry = {
   type: string;
   text: string;
+  /** True when the raw text exceeded the 500-char entry cap — honest truncation (#1208) */
+  textTruncated?: boolean;
   url?: string;
   line?: number;
   column?: number;
@@ -93,17 +95,27 @@ export async function collectConsoleErrors(
       const entries: ConsoleEntry[] = [];
       session.on("Runtime.consoleAPICalled", (p: any) => {
         if (!CONSOLE_TYPES.has(p?.type)) return;
-        const text = (p?.args ?? [])
+        // বাংলা মন্তব্য (#1208): ৫০০-অক্ষর এন্ট্রি-ক্যাপ নীরবে কাটত — এখন কাটা
+        // হলে textTruncated: true যাবে, এজেন্ট জানবে টেক্সট অসম্পূর্ণ।
+        const full = (p?.args ?? [])
           .map((a: any) => a?.value ?? a?.description ?? a?.unserializableValue ?? "")
-          .join(" ")
-          .slice(0, 500);
-        entries.push({ type: p.type, text, url: p?.stackTrace?.callFrames?.[0]?.url, line: p?.stackTrace?.callFrames?.[0]?.lineNumber, ts: new Date().toISOString() });
+          .join(" ");
+        entries.push({
+          type: p.type,
+          text: full.slice(0, 500),
+          textTruncated: full.length > 500,
+          url: p?.stackTrace?.callFrames?.[0]?.url,
+          line: p?.stackTrace?.callFrames?.[0]?.lineNumber,
+          ts: new Date().toISOString(),
+        });
       });
       session.on("Runtime.exceptionThrown", (p: any) => {
         const d = p?.exceptionDetails;
+        const full = String(d?.exception?.description ?? d?.text ?? "uncaught exception");
         entries.push({
           type: "exception",
-          text: String(d?.exception?.description ?? d?.text ?? "uncaught exception").slice(0, 500),
+          text: full.slice(0, 500),
+          textTruncated: full.length > 500,
           url: d?.url,
           line: d?.lineNumber,
           ts: new Date().toISOString(),
@@ -112,7 +124,14 @@ export async function collectConsoleErrors(
       session.on("Log.entryAdded", (p: any) => {
         const e = p?.entry;
         if (e?.level !== "error" && e?.level !== "warning") return;
-        entries.push({ type: `log.${e.level}`, text: String(e.text ?? "").slice(0, 500), url: e?.url, ts: new Date().toISOString() });
+        const full = String(e.text ?? "");
+        entries.push({
+          type: `log.${e.level}`,
+          text: full.slice(0, 500),
+          textTruncated: full.length > 500,
+          url: e?.url,
+          ts: new Date().toISOString(),
+        });
       });
       await session.send("Log.enable", {}, sessionId);
       await navigate(session, sessionId, url, wait);

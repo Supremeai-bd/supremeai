@@ -70,6 +70,68 @@ export async function fetchChangedFiles(repo: string, token: string, base: strin
   }
 }
 
+// বাংলা মন্তব্য (#1054): unified-pipeline.yml-এর regenerate-architecture-gap-baseline
+// job প্রতি main পুশে "[skip ci]" অটো-কমিট বসায় — main-এর HEAD এমন একটি কমিটে
+// চলে যায় যা ইচ্ছাকৃতভাবেই কোনো ডিপ্লয় ট্রিগার করে না। HEAD-কে "intended" SHA
+// ধরলে releaseGate স্থায়ী ভুয়া পজিটিভ হয় (কমিটটি কখনো ডিপ্লয় হবেই না, তাই
+// সার্ভিসের SHA কখনো মিলবে না — issue #1028/#1054-এর লাইভ টাইমলাইন প্রমাণ)।
+// সমাধান (issue #1054-এর প্রতিকার ক): যাচাই-বেসলাইন = শেষ ডিপ্লয়েবল কমিট —
+// main-এর ইতিহাসে প্রথম কমিট যার বার্তায় skip-ci মার্কার নেই।
+export const SKIP_CI_MARKERS: readonly string[] = ["[skip ci]", "[ci skip]", "[no ci]"];
+
+/** বাংলা মন্তব্য: skip-ci মার্কারবিহীন বার্তা = ডিপ্লয়েবল (কেস-অসংবেদী মিল)। */
+export function isDeployableCommitMessage(message: string): boolean {
+  const lower = (message || "").toLowerCase();
+  return !SKIP_CI_MARKERS.some((marker) => lower.includes(marker));
+}
+
+export interface DeployableResolution {
+  sha: string;
+  /** HEAD থেকে ওঠানো-স্থানান্তর পথে যে skip-ci কমিটগুলো পার হয়ে গেছে (short sha) */
+  skippedCommits: string[];
+}
+
+/**
+ * #1054 প্রতিকার ক: HEAD থেকে পিছনে হাঁটে, প্রথম ডিপ্লয়েবল কমিট ফেরত দেয়।
+ * fail-closed নয় — fail-honest: API ব্যর্থ বা প্রথম ৩০টি কমিটই skip-ci হলে null
+ * (কলার আগের মতো HEAD-ই রাখবে — কোনো নতুন ঝুঁকি নয়, পুরোনো আচরণেই নামে)।
+ */
+export async function resolveLastDeployableSha(
+  repo: string,
+  token: string,
+  headSha: string,
+): Promise<DeployableResolution | null> {
+  if (!repo || !headSha) return null;
+  try {
+    const res = await httpRequest<Array<{ sha?: string; commit?: { message?: string } }>>(
+      `https://api.github.com/repos/${repo}/commits?sha=${encodeURIComponent(headSha)}&per_page=30`,
+      {
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          Accept: "application/vnd.github.v3+json",
+          "User-Agent": "SupremeAI-Control-Tower/1.0",
+        },
+        timeoutMs: 8000,
+        retries: 1,
+      },
+    );
+    if (!res.ok || !Array.isArray(res.data)) return null;
+    const skippedCommits: string[] = [];
+    for (const entry of res.data) {
+      const sha = entry?.sha;
+      if (!sha) continue;
+      if (isDeployableCommitMessage(entry?.commit?.message ?? "")) {
+        return { sha, skippedCommits };
+      }
+      skippedCommits.push(sha.slice(0, 7));
+    }
+    // প্রথম ৩০টি কমিটই skip-ci — অস্বাভাবিক অবস্থা; সিদ্ধান্ত না দিয়ে null।
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export interface ParityAuditResult {
   status: string;
   checks: ParityCheck[];
@@ -83,6 +145,10 @@ async function runParityAudit(): Promise<ParityAuditResult> {
 
   // 1. Render & GitHub SHA Parity (Multi-Service Evaluation)
   let intendedSha: string | null = null;
+  // বাংলা মন্তব্য (#1054): স্বচ্ছতার জন্য — কোন HEAD পড়া হলো আর কোন কমিটগুলো
+  // skip-ci হিসেবে পার হয়ে intended-বেসলাইন বানাল, সেটা details-এ যায়।
+  let parityHeadSha: string | null = null;
+  let skippedSkipCiCommits: string[] = [];
   if (env.github.token) {
     try {
       const ghRes = await httpRequest<{ sha?: string }>(
@@ -97,7 +163,19 @@ async function runParityAudit(): Promise<ParityAuditResult> {
           retries: 0,
         }
       );
-      if (ghRes.ok && ghRes.data?.sha) intendedSha = ghRes.data.sha;
+      if (ghRes.ok && ghRes.data?.sha) {
+        parityHeadSha = ghRes.data.sha;
+        // বাংলা মন্তব্য (#1054): HEAD হতে পারে একটি [skip ci] অটো-কমিট যা কখনো
+        // ডিপ্লয় হবে না — যাচাই-বেসলাইন হবে শেষ ডিপ্লয়েবল কমিট। রেজলিউশন
+        // ব্যর্থ হলে আগের মতো HEAD-ই — নতুন কোনো ঝুঁকি নয়।
+        const resolved = await resolveLastDeployableSha(env.github.repo, env.github.token || "", ghRes.data.sha);
+        if (resolved) {
+          intendedSha = resolved.sha;
+          skippedSkipCiCommits = resolved.skippedCommits;
+        } else {
+          intendedSha = ghRes.data.sha;
+        }
+      }
     } catch (err) { console.error("Parity tool operation failed"); }
   }
 
@@ -213,6 +291,8 @@ async function runParityAudit(): Promise<ParityAuditResult> {
     status: anyRenderDrift ? "drift_detected" : anyRenderVerified || anyRenderBehindNotRequired ? "parity_verified" : "configuration_present",
     details: {
       intendedSha,
+      ...(parityHeadSha ? { parityHeadSha } : {}),
+      ...(skippedSkipCiCommits.length > 0 ? { skippedSkipCiCommits } : {}),
       serviceBreakdown: serviceParityResults,
       summary: anyRenderDrift
         ? "Drift detected: one or more Render services are behind on a commit that touches their own watched paths"

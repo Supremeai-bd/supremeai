@@ -209,7 +209,7 @@ export class HealthEngine {
         let token = "";
         let baseUrl = `https://api.github.com/repos/${env.github.repo}`;
         try {
-          const cfg = getAccountConfig("github-primary");
+          const cfg = await getAccountConfig("github-primary");
           token = cfg.apiKey;
           baseUrl = cfg.baseUrl;
         } catch (err) { console.error(err instanceof Error ? err.name : "error"); }

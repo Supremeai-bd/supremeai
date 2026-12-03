@@ -1,7 +1,8 @@
 """core.monitoring package.
 
-Re-exports metrics collector and budget monitor from core._monitoring_legacy
-for backward compatibility with `from core.monitoring import get_metrics_collector`.
+Re-exports the metrics collector and budget monitor — since #1087 (ruling 3)
+the implementation lives in ``core.monitoring.metrics_collector``; the
+``core._monitoring_legacy`` stub remains only as a legacy fallback.
 """
 from __future__ import annotations
 
@@ -13,18 +14,18 @@ _ml: Any = None
 def _load_ml() -> Any:
     global _ml
     if _ml is None:
+        import importlib
+
         try:
-            import _monitoring_legacy as _ml
+            # বাংলা: import_module ব্যবহার বাধ্যতামূলক — `from core.monitoring import
+            # metrics_collector` লিখলে প্যাকেজ __getattr__ নিজেই আবার ট্রিগার হয়ে
+            # recursion করত (live sim proof 2026-12-02)।
+            _ml = importlib.import_module("core.monitoring.request_metrics")
         except ImportError:
             try:
-                from core import _monitoring_legacy as _ml
+                _ml = importlib.import_module("core._monitoring_legacy")
             except ImportError:
-                try:
-                    import importlib
-
-                    _ml = importlib.import_module("core._monitoring_legacy")
-                except ImportError:
-                    _ml = None
+                _ml = None
     return _ml
 
 
@@ -38,4 +39,3 @@ def __getattr__(name: str) -> Any:
 def __dir__() -> list[str]:
     mod = _load_ml()
     return list(mod.__dict__.keys()) if mod is not None else []
-
