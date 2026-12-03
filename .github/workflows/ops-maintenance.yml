@@ -346,7 +346,7 @@ jobs:
         if: failure()
         shell: powershell
         env:
-          DISPATCH_TOKEN: ${{ secrets.OPEN_SYNC_PAT || secrets.MERGE_PAT || secrets.GITHUB_TOKEN }}
+          DISPATCH_TOKEN: ${{ secrets.OPEN_SYNC_PAT || secrets.SELF_HEAL_PAT || secrets.GITHUB_TOKEN }}
         run: |
           $headers = @{ Authorization = "Bearer $env:DISPATCH_TOKEN"; Accept = "application/vnd.github+json" }
           $body = @{ event_type = "federation_ci_failed"; client_payload = @{ repo = "${{ github.repository }}"; workflow_name = "${{ github.workflow }}"; run_id = "${{ github.run_id }}"; html_url = "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"; branch = "${{ github.ref_name }}"; commit_sha = "${{ github.sha }}" } } | ConvertTo-Json -Depth 5
@@ -378,7 +378,7 @@ jobs:
         with:
           tier: ${{ needs.resolve-execution-tier.outputs.execution_tier }}
           supremeai_base_url: ${{ secrets.SUPREMEAI_BASE_URL }}
-          dispatch_token: ${{ secrets.OPEN_SYNC_PAT || secrets.MERGE_PAT || secrets.GITHUB_TOKEN }}
+          dispatch_token: ${{ secrets.OPEN_SYNC_PAT || secrets.SELF_HEAL_PAT || secrets.GITHUB_TOKEN }}
   ai-safety:
     needs: [resolve-execution-tier]
     # #67 Tier 3: dispatch-only (AI safety evaluations on demand)
@@ -2557,7 +2557,7 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     env:
-      GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.ORGANIZATION_SYNC_TOKEN }}
+      GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
     steps:
@@ -2597,11 +2597,11 @@ jobs:
         run: python3 -m pip install 'PyYAML==6.0.3'
       - name: Sync rank labels from the priority queue (rank_visibility_labels policy)
         env:
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.ORGANIZATION_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
         run: python3 scripts/ci/sync_pr_queue_labels.py --live-queue --consolidate
       - name: Auto-PR reconciled queue (live open PRs — stale-rank elimination)
         env:
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.ORGANIZATION_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           if git diff --quiet config/pr_pipeline_queue.yaml; then
@@ -2635,7 +2635,7 @@ jobs:
           python-version: '3.11'
       - name: Regenerate the script index and open an auto-PR when stale
         env:
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.ORGANIZATION_SYNC_TOKEN }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
         run: |
           set -euo pipefail
           python3 scripts/ops/generate_script_index.py

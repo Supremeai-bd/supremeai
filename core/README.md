@@ -33,7 +33,7 @@ Deterministic task DAG planner, agent finite state machine (FSM), role arbiter, 
 - **পলিসি:** `effective_policy.py` শুধু `action_policy.py` ইমপোর্ট করে, বাকি পলিসি মডিউল একত্রিত করে না (ইস্যু #1085-এ যাচাইকৃত)।
 - **হেলথ:** `health/` সাব-প্যাকেজ (`health_monitor.py`, `self_healer.py`, `proactive_healer.py`) architecturally পৃথক সিস্টেম (ইস্যু #1087-এ যাচাইকৃত)।
 - **ইনটেন্ট/রাউটিং:** `intent_router.py`-তে sync `route()` ও async `route_by_intent()` দুটোই ইচ্ছাকৃত — **মুছবেন না** (ইস্যু #1085; একবার ভুলবশত মুছে regression হয়েছিল)।
-- **ক্যাশ:** `cache/` সাব-প্যাকেজ (`query_cache.py`, `semantic_cache.py`, `predictive_cache_engine.py`, `autocache_proxy.py`, `multi_layer_cache.py`) architecturally পৃথক — অন্ধভাবে merge নয় (ইস্যু #1089)।
+- **ক্যাশ:** `cache/` সাব-প্যাকেজ (`query_cache.py`, `semantic_cache.py`, `predictive_cache_engine.py`, `multi_layer_cache.py`) architecturally পৃথক — অন্ধভাবে merge নয় (ইস্যু #1089; অব্যবহৃত `autocache_proxy` Rule 12 Hard Cut-এ মুছে ফেলা হয়েছে)।
 
 **সম্পর্কিত ইস্যু:** #892 (৬ ইমপোর্ট সাইকেল, ৩০ লেয়ার ভায়োলেশন, ৩৪৫ ডেড-কোড প্রার্থী), #1052 (ধাপ ২–৪ ভবিষ্যতে)
 
