@@ -52,6 +52,10 @@ export const ATOMIC_CLAIM_RE =
 export const ATOMIC_CLAIM_RELEASE_RE =
   /<!--\s*atomic-claim-release:issue=(\d+),agent=([A-Za-z0-9_.:-]+),ts=([^,]+?)\s*-->/;
 
+/** Watchdog closes only leases through a cutoff; a delayed note must not close a new claim. */
+export const ATOMIC_CLAIM_EXPIRY_RE =
+  /<!--\s*atomic-claim-expiry:issue=(\d+),through=([^,]+?)\s*-->/;
+
 /**
  * Legacy releases (pre-marker writer) posted this exact prose shape from the
  * same handler — parsing it retroactively heals every stale projection
@@ -70,11 +74,18 @@ export const LEGACY_RELEASE_RE =
 export function parseClaimMarkers(
   comments: ReadonlyArray<{ body?: unknown; created_at?: unknown }>,
 ): ClaimMarkerView {
-  type ClaimEvent = { kind: "claim" | "release"; ts: Date; claim?: ParsedClaimMarker };
+  type ClaimEvent = { kind: "claim" | "release"; ts: Date; claim?: ParsedClaimMarker; cutoff?: boolean };
   const events: ClaimEvent[] = [];
   for (const c of comments ?? []) {
     const body = typeof c?.body === "string" ? c.body : "";
     if (!body) continue;
+
+    const expiry = ATOMIC_CLAIM_EXPIRY_RE.exec(body);
+    if (expiry) {
+      const through = new Date(expiry[2] ?? "");
+      if (!isNaN(through.getTime())) events.push({ kind: "release", ts: through, cutoff: true });
+      continue;
+    }
 
     // Release events first (one marker comment is exactly one event).
     const release = ATOMIC_CLAIM_RELEASE_RE.exec(body);
@@ -132,7 +143,7 @@ export function parseClaimMarkers(
   }
 
   if (events.length === 0) return { first: null, latest: null };
-  events.sort((a, b) => a.ts.getTime() - b.ts.getTime() || 0);
+  events.sort((a, b) => a.ts.getTime() - b.ts.getTime() || Number(!!a.cutoff) - Number(!!b.cutoff));
 
   // Find the last release; everything after it in the current epoch.
   let lastReleaseIdx = -1;
