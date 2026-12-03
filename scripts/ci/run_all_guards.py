@@ -67,6 +67,11 @@ GUARDS: list[list[str]] = [
     # chokepoints FAILs (self-test proves the four fail-closed rules).
     ["python", "scripts/ci/provider_key_growth_guard.py", "--self-test"],
     ["python", "scripts/ci/provider_key_growth_guard.py"],
+    # Issue #1051 step 3: silent-exception ratchet. The nightly detector fails
+    # only on HIGH, so bare `except:` / `except Exception: pass` (MEDIUM) could
+    # grow unchecked. AST count per file, shrink-only committed baseline.
+    ["python", "scripts/ci/silent_exception_ratchet.py", "--self-test"],
+    ["python", "scripts/ci/silent_exception_ratchet.py", "--check"],
     # Unified-key plan K3.1: key-surface minimap — the one-glance generated map
     # (chokepoints / pending-by-dir / unified-key consumers / CI unified lanes).
     # The committed key_surface_minimap.json is refreshed by --save, never hand-edited.
