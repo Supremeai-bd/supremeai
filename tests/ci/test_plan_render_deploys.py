@@ -250,3 +250,55 @@ def test_worker_tracks_live_core_image_instead_of_orphan_worker_dockerfile():
     assert spec["dockerfile"] == "core/Dockerfile"
     assert spec["docker_context"] == "core"
     assert spec["entrypoint"] == "uvicorn worker:app --host 0.0.0.0 --port 8080"
+
+
+def test_edge_gateway_build_uses_a_complete_locked_install():
+    # বাংলা মন্তব্য (#1605): lock শুধু ফাইল হিসেবে নয়, manifest ও CI consumer-সহ পরীক্ষা।
+    import subprocess
+
+    import yaml
+
+    root = planner.REGISTRY.parents[1]
+    edge = root / "infrastructure/edge-gateway"
+    lock_path = edge / "package-lock.json"
+    assert lock_path.is_file(), "edge install needs a committed lockfile"
+    assert subprocess.run(
+        ["git", "check-ignore", "--no-index", "-q", str(lock_path)], cwd=root,
+        check=False,
+    ).returncode == 1, "edge lock must not be ignored"
+    manifest = json.loads((edge / "package.json").read_text())
+    lock = json.loads(lock_path.read_text())
+    assert lock["lockfileVersion"] == 3
+    for key in ("name", "version", "dependencies", "devDependencies"):
+        assert lock["packages"][""][key] == manifest[key]
+    for name, package in lock["packages"].items():
+        if name:
+            assert package["version"], name
+            assert package["resolved"].startswith("https://registry.npmjs.org/"), name
+            assert package["integrity"].startswith("sha512-"), name
+    workflow = yaml.safe_load((root / ".github/workflows/unified-pipeline.yml").read_text())
+    steps = workflow["jobs"]["edge-gateway-gate"]["steps"]
+    setup = next(step for step in steps if step.get("uses", "").startswith("actions/setup-node@"))
+    assert setup["with"]["cache-dependency-path"] == "infrastructure/edge-gateway/package-lock.json"
+    commands = next(step["run"] for step in steps if "npm test" in step.get("run", ""))
+    lines = [line.strip() for line in commands.splitlines()]
+    assert "npm ci --no-audit --no-fund" in lines
+    assert not any(line.startswith("npm install") for line in lines)
+    assert lines.index("npm ci --no-audit --no-fund") < lines.index("npm run typecheck") < lines.index("npm test")
+
+
+def test_brain_image_installs_its_runtime_manifest():
+    # বাংলা মন্তব্য (#1605): পুরনো image-এর direct pins অক্ষত; transitive lock দাবি নয়।
+    brain = planner.REGISTRY.parents[1] / "core/services/brain"
+    manifest = [
+        line.strip() for line in (brain / "requirements.txt").read_text().splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    assert manifest == ["fastapi==0.162.0", "uvicorn==0.54.0", "pydantic==2.14.1"]
+    docker = (brain / "Dockerfile").read_text().splitlines()
+    copy = "COPY --chown=supremeai:supremeai requirements.txt ./"
+    install = "RUN pip install --no-cache-dir -r requirements.txt"
+    assert copy in docker
+    assert install in docker
+    assert docker.index(copy) < docker.index(install) < docker.index("COPY --chown=supremeai:supremeai main.py ./")
+    assert sum("pip install" in line and not line.lstrip().startswith("#") for line in docker) == 1
