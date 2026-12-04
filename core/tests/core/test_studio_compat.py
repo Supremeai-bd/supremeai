@@ -58,7 +58,12 @@ def test_studio_signup_missing_fields(client: TestClient):
     assert resp.status_code == 400
 
 
-def test_studio_get_session_user_no_token_fails_closed(client: TestClient):
+def test_studio_get_session_user_no_token_fails_closed(client: TestClient, monkeypatch):
+    # বাংলা (#1580): conftest-এর ALLOW_TEST_AUTH_BYPASS token-ছাড়া request-কে test-admin বানায়;
+    # fail-closed আচরণ যাচাই করতে সেটি বন্ধ (production-এ `is_bypass_allowed` hardcoded False)।
+    from core.config import settings
+
+    monkeypatch.setattr(type(settings), "is_bypass_allowed", property(lambda self: False))
     resp = client.get("/api/v1/auths/")
     assert resp.status_code in (401, 403)
 
@@ -110,11 +115,32 @@ def test_studio_signout_with_invalid_token_is_tolerated(client: TestClient):
 
 
 def test_auths_index_has_no_mock_operator_fallback():
-    auths_file = os.path.join("studio", "src", "lib", "apis", "auths", "index.ts")
-    assert os.path.exists(auths_file)
-    with open(auths_file, encoding="utf-8") as f:
-        content = f.read()
+    # বাংলা মন্তব্য (#1580): আগে hardcoded `studio/src/lib/apis/auths/index.ts` পড়ত — সেই Studio
+    # frontend আর এই repo-তে নেই (CI-ও `if [ -d studio ]` দিয়ে guard করে), তাই test সবসময় লাল
+    # ছিল। নিরাপত্তা-চুক্তি একই রাখা হলো, কিন্তু এক মৃত path-এর বদলে repo-র **প্রতিটি** tracked
+    # frontend source (ts/tsx/js/jsx/svelte/vue) স্ক্যান — কোথাও privileged mock operator নেই।
+    import subprocess
 
-    assert "supremeai-session-token" not in content, "Privileged mock token must not exist in auths/index.ts"
-    assert "supremeai-operator" not in content, "Hardcoded operator session must not exist in auths/index.ts"
-    assert "Operator login fallback" not in content, "Operator login fallback must be removed"
+    repo_root = Path(__file__).resolve().parents[3]
+    listed = subprocess.run(
+        ["git", "ls-files", "-z", "--", "*.ts", "*.tsx", "*.js", "*.jsx", "*.svelte", "*.vue"],
+        cwd=repo_root,
+        capture_output=True,
+        check=True,
+    ).stdout.decode("utf-8")
+    sources = [p for p in listed.split("\0") if p and "node_modules/" not in p]
+    assert sources, "expected tracked frontend sources to scan"
+
+    forbidden = {
+        "supremeai-session-token": "Privileged mock token must not exist in frontend auth code",
+        "supremeai-operator": "Hardcoded operator session must not exist in frontend auth code",
+        "Operator login fallback": "Operator login fallback must be removed",
+    }
+    offenders = []
+    for rel in sources:
+        path = repo_root / rel
+        if not path.is_file():
+            continue
+        content = path.read_text(encoding="utf-8", errors="ignore")
+        offenders.extend(f"{rel}: {why}" for needle, why in forbidden.items() if needle in content)
+    assert not offenders, offenders

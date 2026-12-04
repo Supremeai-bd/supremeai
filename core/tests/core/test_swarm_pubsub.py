@@ -49,10 +49,10 @@ class TestSwarmPubSubInit:
 
     def test_creates_redis_connection(self):
         """বাংলা মন্তব্য: Redis connection create হয়।"""
-        # বাংলা (#4169): swarm_pubsub now uses redis_manager.get_managed_client_sync()
+        # বাংলা (#1580): production `_get_redis()` → `aioredis.from_url(settings.redis_url)`
         mock_redis = AsyncMock()
         with patch(
-            "core.cache.redis_manager.redis_manager.get_managed_client_sync",
+            "core.swarm_pubsub.aioredis.from_url",
             return_value=mock_redis,
         ):
             pubsub = SwarmPubSub()
@@ -298,10 +298,10 @@ class TestGlobalInstance:
         """বাংলা মন্তব্য: Global instance-এ Redis connection আছে।"""
         from core.swarm_pubsub import swarm_streamer
 
-        # বাংলা (#4169): swarm_pubsub now uses redis_manager.get_managed_client_sync()
+        # বাংলা (#1580): production `_get_redis()` → `aioredis.from_url(settings.redis_url)`
         mock_redis = AsyncMock()
         with patch(
-            "core.cache.redis_manager.redis_manager.get_managed_client_sync",
+            "core.swarm_pubsub.aioredis.from_url",
             return_value=mock_redis,
         ):
             swarm_streamer._redis = None  # force re-init
