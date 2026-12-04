@@ -293,7 +293,7 @@ jobs:
         id: scanner_setup
         if: ${{ !cancelled() }}
         shell: powershell
-        run: pip install pip-audit "bandit[sarif]" httpx loguru pydantic
+        run: pip install pip-audit "bandit[sarif]==1.9.4" httpx loguru pydantic
 
       - name: Auto Vulnerability Scanner (deps + code + SBOM)
         id: vuln_scanner
@@ -1724,10 +1724,8 @@ jobs:
       with:
         python-version: '3.11'
     - name: Install guard dependencies
-      # Measured: the whole 56-guard roster passes in a venv containing exactly
-      # pyyaml, pytest, pyjwt and requests. Keeping this list minimal is what
-      # stops the job from silently becoming a 5-minute install.
-      run: pip install --quiet pyyaml pytest pyjwt requests
+      # বাংলা মন্তব্য (#1608): real SAST scan tool-missing skip হতে পারবে না।
+      run: pip install --quiet pyyaml pytest pyjwt requests bandit==1.9.4
     - name: Record guard environment (failure triage)
       # বাংলা: nightly রোস্টার ২০+ বার পরপর লাল হয়েছে, অথচ লোকালে (একই ৪টি ডিপ,
       # এমনকি shallow clone-এ) ১০৮/১০৮ পাস করে। কারণ নির্ণয়ের জন্য দরকার
@@ -1763,6 +1761,7 @@ jobs:
       # agent-role Bearer token so hollow_read_guard reads real data planes
       # (without it the guard now reports honest AUTH_GATED + warning, not red).
       env:
+        BANDIT_REQUIRE_TOOL: '1'
         MCP_TOWER_TOKEN: ${{ secrets.MCP_TOWER_TOKEN || secrets.MCP_TOWER_AUTH_TOKEN }}
       run: |
         set -o pipefail
