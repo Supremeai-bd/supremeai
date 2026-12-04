@@ -68,7 +68,19 @@ def test_render_projection_counts_keepwarm_targets(policy):
     api = next(r for r in rows if r["scope"] == "render:api")
     # ডিসেম্বর = ৩১ দিন = ৭৪৪ ঘণ্টা; keep-warm সেবাটিকে ২৪/৭ জাগিয়ে রাখে।
     assert api["used"] == 744
-    assert api["level"] == "CRIT"
+    # একটা সেবা সারা মাস চালু থাকলে ৭৪৪ঘ ≤ ৭৫০ঘ — free tier-এ নকশা অনুযায়ীই চলে, তাই OK (owner, 2026-12-04)।
+    assert api["level"] == "OK"
+    assert all(r["level"] == "OK" for r in rows)  # প্রতিটা workspace-এ ১টা always-on সেবা
+
+
+@pytest.mark.parametrize(("always_on", "sleep_capable", "level"), [
+    (0, 0, "OK"), (0, 3, "OK"),   # কেউ জেগে নেই
+    (1, 0, "OK"),                 # ১টা ২৪/৭ = ৭৪৪ঘ, ৭৫০ঘ-এর মধ্যে
+    (1, 1, "WARN"),               # বাকি সেবার জন্য মাত্র ~৬ঘ থাকে
+    (2, 0, "CRIT"), (3, 1, "CRIT"),  # ১-এর বেশি always-on = ১৪৮৮ঘ+ > ৭৫০ঘ
+])
+def test_render_hours_rule_more_than_one_always_on_warns(policy, always_on, sleep_capable, level):
+    assert ftw.render_hours_level(always_on, sleep_capable, policy) == level
 
 
 def test_unused_scan_detects_presence_and_absence(policy, tmp_path):

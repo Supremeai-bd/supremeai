@@ -92,8 +92,37 @@ def level_for(pct: float | None, thresholds: dict) -> str:
     return "OK"
 
 
+def render_hours_level(always_on: int, sleep_capable: int, policy: dict) -> str:
+    """Render free hours are a monthly *capacity*: one always-on service (24 x 31 = 744h)
+    fits the 750h workspace pool by design, so % of the pool is not the signal.
+
+    OK   — at most ``max_always_on`` (1) service is kept awake and nothing else shares the pool.
+    WARN — 1 always-on service plus sleep-capable free services in the same workspace: they
+           share the remaining ~6h, and any wake-up beyond that suspends the whole workspace.
+    CRIT — 2+ always-on services: the projection exceeds the pool (2 x 744h > 750h).
+    """
+    max_on = policy["limits"]["render.instance_hours_workspace_month"].get("max_always_on", 1)
+    if always_on > max_on:
+        return "CRIT"
+    if always_on == max_on and sleep_capable > 0:
+        return "WARN"
+    return "OK"
+
+
+def render_hours_note(always_on: int, sleep_capable: int, month_hours: int, policy: dict) -> str:
+    pool = policy["limits"]["render.instance_hours_workspace_month"]["limit"]
+    level = render_hours_level(always_on, sleep_capable, policy)
+    if level == "CRIT":
+        return (f"Rule: more than 1 always-on service per workspace — {always_on} x {month_hours}h "
+                f"> {pool}h; move all but one to another workspace/key or stop keeping them warm.")
+    if level == "WARN":
+        return (f"Rule: 1 always-on service leaves only {pool - month_hours}h this month for the other "
+                f"{sleep_capable} free service(s) in the same workspace.")
+    return f"Rule: at most 1 always-on service per workspace fits the {pool}h pool (OK by design)."
+
+
 def limit_finding(policy: dict, limit_id: str, scope: str, used: float | None,
-                  source: str, detail: str = "") -> dict:
+                  source: str, detail: str = "", level: str | None = None) -> dict:
     spec = policy["limits"][limit_id]
     pct = None if used is None else round(used * 100.0 / spec["limit"], 1)
     return {
@@ -104,7 +133,7 @@ def limit_finding(policy: dict, limit_id: str, scope: str, used: float | None,
         "limit": spec["limit"],
         "unit": spec["unit"],
         "pct": pct,
-        "level": level_for(pct, policy["thresholds"]),
+        "level": level or level_for(pct, policy["thresholds"]),
         "source": source,
         "detail": detail,
         "on_exceed": spec["on_exceed"],
@@ -214,9 +243,11 @@ def static_render_findings(policy: dict, root: Path, now: dt.datetime) -> list[d
                   f"({', '.join(hot) or 'none'}) x {month_hours}h this month. "
                   "Assumes one Render workspace per API key (unverified without --live).")
         if sleepy:
-            detail += f" Not counted (sleep when idle, hours unknown): {', '.join(sleepy)}."
+            detail += f" Also in this workspace (sleep when idle, hours unknown): {', '.join(sleepy)}."
+        detail += " " + render_hours_note(len(hot), len(sleepy), month_hours, policy)
         findings.append(limit_finding(policy, "render.instance_hours_workspace_month",
-                                      f"render:{label}", len(hot) * month_hours, "static", detail))
+                                      f"render:{label}", len(hot) * month_hours, "static", detail,
+                                      level=render_hours_level(len(hot), len(sleepy), policy)))
     return findings
 
 
@@ -408,9 +439,11 @@ def live_render(policy: dict, env: dict, transport: Transport, now: dt.datetime,
         detail = (f"{len(hot)} free service(s) kept awake 24/7 by keep-warm "
                   f"({', '.join(s.get('name', '?') for s in hot) or 'none'}) x {month_hours}h.")
         if sleepy:
-            detail += f" Not counted (sleep when idle): {', '.join(sleepy)}."
+            detail += f" Also in this workspace (sleep when idle): {', '.join(sleepy)}."
+        detail += " " + render_hours_note(len(hot), len(sleepy), month_hours, policy)
         findings.append(limit_finding(policy, "render.instance_hours_workspace_month", scope,
-                                      len(hot) * month_hours, "live", detail))
+                                      len(hot) * month_hours, "live", detail,
+                                      level=render_hours_level(len(hot), len(sleepy), policy)))
         minutes = 0.0
         try:
             for svc in free:
@@ -499,7 +532,8 @@ def _fmt(value: Any) -> str:
 def to_markdown(report: dict) -> str:
     t = report["thresholds"]
     lines = [f"## Free-tier watch ({report['mode']}, {report['generated_at']})", "",
-             f"Thresholds: WARN ≥ {t['warn_pct']}%, CRIT ≥ {t['crit_pct']}%. "
+             f"Thresholds: WARN ≥ {t['warn_pct']}%, CRIT ≥ {t['crit_pct']}%, except Render instance hours: "
+             "1 always-on service per workspace is OK, 1 + other free services is WARN, 2+ is CRIT. "
              f"Limits verified against official docs on {report['verified_on']}. "
              "Render `key#N` = N-th entry of `render.api_key_envs` in config/free_tier_policy.json.", "",
              "### 1. Limits (crossed or approaching)", "",

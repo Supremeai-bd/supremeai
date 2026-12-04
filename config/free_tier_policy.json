@@ -47,7 +47,9 @@
       "limit": 750,
       "unit": "free instance hours per workspace per month",
       "on_exceed": "ALL free web services in that workspace are suspended until the next month.",
-      "source": "https://render.com/docs/free"
+      "source": "https://render.com/docs/free",
+      "max_always_on": 1,
+      "level_rule": "Capacity rule, not %: 1 always-on service (24h x 31d = 744h) fits by design -> OK; 1 always-on + other free services in the same workspace -> WARN (~6h margin); 2+ always-on -> CRIT."
     },
     "render.pipeline_minutes_month": {
       "limit": 500,
