@@ -819,34 +819,28 @@ async def totp_verify_compat(payload: TotpVerifyCompatRequest, response: Respons
 
 class Verify2FaRequest(BaseModel):
     token: str | None = Field(default=None, description="6-digit TOTP code")
-    biometricSignature: str | None = Field(default=None, description="Biometric/FIDO2 signature")
-    method: str = Field(default="totp", description="Verification method: 'totp' or 'biometric'")
+    biometricSignature: str | None = Field(default=None, description="Legacy biometric input; not supported by this TOTP endpoint")
+    method: str = Field(default="totp", description="Verification method: only totp is supported on this endpoint")
     trustFor7Days: bool = Field(default=True, description="Remember device for 7 days")
     userEmail: str | None = Field(default=None, description="User or admin email")
 
 
 @router.post("/verify-2fa")
 async def verify_2fa_endpoint(payload: Verify2FaRequest) -> dict[str, Any]:
-    """Admin/User 2-Step Verification endpoint.
-    Handles Authenticator TOTP codes and biometric FIDO2 assertions.
-    """
+    """Verify TOTP only; a standalone biometric signature is not a WebAuthn ceremony."""
+    # বাংলা মন্তব্য (#1650): challenge/credential/origin/signature যাচাই ছাড়া trust নয়।
+    if payload.method == "biometric":
+        raise HTTPException(status_code=501, detail="Biometric verification is not supported on this endpoint. Use the dedicated passkey flow.")
+    if payload.method != "totp":
+        raise HTTPException(status_code=400, detail="Unsupported verification method")
+
     import os
     import time
 
-    from api.routes.admin_routes import check_totp
+    from core.security.authentication.rbac import check_totp
 
     now_ms = int(time.time() * 1000)
     trusted_until = (now_ms + (7 * 86400 * 1000)) if payload.trustFor7Days else None
-
-    if payload.method == "biometric":
-        sig = (payload.biometricSignature or "").strip()
-        if not sig:
-            raise HTTPException(status_code=400, detail="Biometric signature is required")
-        return {
-            "verified": True,
-            "trustedUntil": trusted_until,
-            "method": "biometric",
-        }
 
     # Default: TOTP
     code = (payload.token or "").strip()
