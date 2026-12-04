@@ -231,6 +231,47 @@ class Settings(BaseSettings, SettingsFieldsMixin, SettingsValidationMixin):
         return ""
 
     @property
+    def cors_origins(self) -> list[str]:
+        """বাংলা: legacy explicit origins; floor যোগের মালিক এখনও cors_policy।"""
+        from ipaddress import ip_address
+        from urllib.parse import urlsplit
+
+        from core.config_parsers import parse_origin_list
+
+        origins = parse_origin_list(self._get_cached_secret("CORS_ORIGINS"))
+        strict = (self.env or "").strip().lower() in {"production", "prod", "staging"}
+        allowed: list[str] = []
+        for origin in origins:
+            if any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in origin):
+                continue
+            try:
+                url = urlsplit(origin)
+                host = url.hostname
+                _ = url.port  # বাংলা: malformed/out-of-range port-ও reject।
+                if (
+                    url.scheme not in {"http", "https"} or not host or "*" in host
+                    or url.username is not None or url.password is not None
+                    or url.path not in {"", "/"} or url.query or url.fragment
+                ):
+                    continue
+                if strict and url.scheme != "https":
+                    # বাংলা: কেবল explicit legacy loopback; কোনো dev origin default নয়।
+                    try:
+                        loopback = host == "localhost" or ip_address(host).is_loopback
+                    except ValueError:
+                        loopback = False
+                    if not loopback:
+                        continue
+            except ValueError:
+                continue
+            if origin.rstrip("/") not in allowed:
+                allowed.append(origin.rstrip("/"))
+        if origins and not allowed:
+            # বাংলা: raw config/userinfo error/log-এ প্রকাশ নয়; CI bypass নেই।
+            raise RuntimeError("CORS_ORIGINS contains no valid origins")
+        return allowed
+
+    @property
     def supremeai_api_token(self) -> str:
         """Resolve SUPREMEAI_API_TOKEN or SUPREMEAI_API_KEY from environment or secret vault."""
         token = os.getenv("SUPREMEAI_API_TOKEN") or os.getenv("SUPREMEAI_API_KEY") or ""

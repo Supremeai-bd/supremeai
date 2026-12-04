@@ -83,9 +83,10 @@ class TrustedOriginMiddleware(BaseHTTPMiddleware):
     def allowed_origins(self) -> set[str]:
         allowed: set[str] = set()
         allowed = allowed.union(_load_origins("CORS_ORIGINS", USER_DEFAULT_TRUSTED_ORIGINS))
+        # বাংলা মন্তব্য (#1656): app_builder-এর মতো portal+legacy একসাথে;
+        # portal default nonempty হলেও cache-only legacy origin বাদ যাবে না।
         configured_user = list(getattr(settings, "user_cors_origins", None) or [])
-        if not configured_user:
-            configured_user = list(getattr(settings, "cors_origins", None) or [])
+        configured_user += list(getattr(settings, "cors_origins", None) or [])
         allowed = allowed.union(resolve_user_cors_origins(configured_user))
 
         allowed = allowed.union(_load_origins("ADMIN_CORS_ORIGINS", ADMIN_DEFAULT_TRUSTED_ORIGINS))
