@@ -6,6 +6,12 @@ export const labelPolicy = JSON.parse(readFileSync(new URL("../../sidecars/issue
   version: number; human: Record<string, string[]>; aliases: Record<string, string>;
   system_exact: string[]; system_patterns: string[]; canonical_color: string; protected_labels: string[];
 };
+
+/** Phase 3 (B14): DB-backed label-policy override, merged over static SSOT (fail-closed). */
+export async function resolveEffectiveLabelPolicy(): Promise<typeof labelPolicy> {
+  const { resolveLabelPolicy } = await import("../dynamic/config-registry.js");
+  return resolveLabelPolicy(labelPolicy);
+}
 const human = Object.values(labelPolicy.human).flat();
 const canonical = new Map(human.map((name) => [name.toLowerCase(), name]));
 const patterns = labelPolicy.system_patterns.map((pattern) => new RegExp(pattern));
@@ -26,13 +32,15 @@ export function normalizeIssueLabels(labels: readonly string[]): string[] {
   return result;
 }
 
-export function validateNewIssueLabels(labels: readonly string[], existing: ReadonlySet<string>): string[] {
+export function validateNewIssueLabels(labels: readonly string[], existing: ReadonlySet<string>, policy = labelPolicy): string[] {
   const normalized = normalizeIssueLabels(labels);
   const known = new Set([...existing].map((name) => name.toLowerCase()));
-  const rejected = normalized.filter((name) => !known.has(name.toLowerCase()) && !human.includes(name)
-    && !labelPolicy.system_exact.includes(name) && !patterns.some((pattern) => pattern.test(name)));
+  const humanPool = Object.values(policy.human).flat();
+  const polPatterns = policy.system_patterns.map((pattern) => new RegExp(pattern));
+  const rejected = normalized.filter((name) => !known.has(name.toLowerCase()) && !humanPool.includes(name)
+    && !policy.system_exact.includes(name) && !polPatterns.some((pattern) => pattern.test(name)));
   if (rejected.length) throw new Error(`Unapproved new label definitions: ${rejected.join(", ")}`);
-  const types = normalized.filter((name) => labelPolicy.human.type.includes(name));
+  const types = normalized.filter((name) => policy.human.type.includes(name));
   if (types.length > 1) throw new Error(`Conflicting canonical human types: ${types.sort().join(", ")}`);
   return normalized;
 }
@@ -61,12 +69,14 @@ export async function prepareIssueLabels(
     throw new Error("GitHub label inventory pagination cap reached");
   };
   const existing = await readNames();
+  // Phase 3 (B14): DB-backed label-policy override; DB down → static SSOT (fail-closed)
+  const effective = await resolveEffectiveLabelPolicy();
   // বাংলা: শেষ label invalid হলেও প্রথম label তৈরি নয়; সব admission আগে।
-  const normalized = validateNewIssueLabels(labels, existing);
+  const normalized = validateNewIssueLabels(labels, existing, effective);
   for (const name of normalized) {
     if (existing.has(name.toLowerCase())) continue;
     const response = await request(`${baseUrl}/labels`, {
-      method: "POST", headers, body: { name, color: labelPolicy.canonical_color },
+      method: "POST", headers, body: { name, color: effective.canonical_color },
     });
     if (!response.ok) {
       // বাংলা: সব 422 race নয়; readback-এ name না থাকলে validation failure।

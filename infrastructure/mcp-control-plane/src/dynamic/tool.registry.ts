@@ -56,7 +56,43 @@ let lastCacheTime = 0;
 const CACHE_TTL_MS = 60_000; // 1 minute cache
 
 /**
- * Fetch dynamic tools from Supabase database
+ * Normalize a raw tools_registry row into a ToolDefinition.
+ *
+ * বাংলা মন্তব্য (#1694 Phase-1): live টেবিলে স্কেমা drift ছিল —
+ * legacy columns (is_active, metadata) আর কোড চাওয়া columns (enabled, status,
+ * handler_type, handler_config, input_schema, risk_level) মিলিয়ে নেওয়া হয়েছে।
+ * metadata JSONB-থেকে handler config fallback পড়া হয় — সব backend ঠিক চলে।
+ */
+function normalizeToolRow(row: Record<string, unknown>): ToolDefinition | null {
+  const name = typeof row.name === "string" ? row.name.trim() : "";
+  if (!name) return null;
+
+  // enabled: নতুন enabled কলাম → is_active fallback → status fallback
+  const enabledRaw = row.enabled ?? row.is_active ?? true;
+  const status = typeof row.status === "string" ? row.status : null;
+  const enabled = enabledRaw !== false && enabledRaw !== 0 && status !== "disabled";
+
+  // handler metadata: নতুন কলাম থেকে সরাসরি, না হলে metadata JSONB fallback
+  const meta = (row.metadata ?? {}) as Record<string, unknown>;
+  const handlerType = (row.handler_type ?? meta.handler_type ?? "http") as ToolDefinition["handler_type"];
+  const handlerConfig = (row.handler_config ?? meta.handler_config ?? {}) as Record<string, unknown>;
+  const inputSchema = (row.input_schema ?? meta.input_schema ?? { type: "object" }) as Record<string, unknown>;
+  const riskLevel = ((row.risk_level ?? meta.risk_level ?? "R2") as ToolDefinition["risk_level"]);
+
+  return {
+    tool_id: String(row.tool_id ?? row.id ?? name),
+    name,
+    description: typeof row.description === "string" ? row.description : "",
+    input_schema: inputSchema,
+    handler_type: handlerType,
+    handler_config: handlerConfig,
+    risk_level: riskLevel,
+    enabled,
+  };
+}
+
+/**
+ * Fetch dynamic tools from Supabase database (Control-Plane DB Client)
  */
 async function fetchDynamicTools(): Promise<ToolDefinition[]> {
   const now = Date.now();
@@ -65,55 +101,34 @@ async function fetchDynamicTools(): Promise<ToolDefinition[]> {
   }
 
   try {
-    // Dynamic import to avoid circular dependencies
-    const supabaseModule = await import("@supabase/supabase-js").catch(() => null);
-    // বাংলা: নীরব no-op ফাঁদ বন্ধ — অপারেটর SUPABASE_URL/SERVICE_KEY সেট করেছে
-    // কিন্তু optional প্যাকেজটি ইনস্টল না থাকলে আগে নীরবে [] ফিরত হতো; এখন
-    // একটি loud warn দেয় যাতে dynamic tools কেন লোড হচ্ছে না তা দৃশ্যমান হয়।
-    // ডিপেন্ডেন্সি ইচ্ছাকৃতভাবে optional (zero-cost/lightweight নীতি) —
-    // env না থাকলে static tools-ই যথেষ্ট, কোনো ভুয়া ডেটা তৈরি হয় না।
-    if (!supabaseModule) {
-      const configured = Boolean(
-        process.env.SUPABASE_URL &&
-          (process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY),
-      );
-      if (configured) {
-        console.warn(
-          "[tool.registry] SUPABASE_URL/credentials are configured but the optional " +
-            "@supabase/supabase-js package is not installed — dynamic tools will NOT load. " +
-            "Install the package or unset SUPABASE_URL.",
-        );
-      }
-      return [];
-    }
-    const { createClient } = supabaseModule;
-    const supabaseUrl = process.env.SUPABASE_URL;
-    const supabaseKey = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_ANON_KEY;
+    // বাংলা মন্তব্য: Control-Plane DB Client এ নতুন dependency নেই — raw REST ব্যবহার।
+    const supabaseUrl = process.env.CONTROL_PLANE_SUPABASE_URL ?? process.env.SUPABASE_URL;
+    const supabaseKey =
+      process.env.CONTROL_PLANE_SUPABASE_KEY ??
+      process.env.SUPABASE_SERVICE_ROLE_KEY ??
+      process.env.SUPABASE_SERVICE_KEY;
 
     if (!supabaseUrl || !supabaseKey) {
       return [];
     }
 
-    const supabase = createClient(supabaseUrl, supabaseKey) as unknown as {
-      from: (table: string) => {
-        select: (columns: string) => {
-          order: (column: string) => Promise<{ data: (ToolDefinition & { enabled?: boolean; status?: string })[] | null; error: { message: string } | null }>;
-        };
-      };
-    };
+    const res = await fetch(`${supabaseUrl}/rest/v1/tools_registry?select=*&order=name.asc`, {
+      headers: {
+        apikey: supabaseKey,
+        Authorization: `Bearer ${supabaseKey}`,
+      },
+      signal: AbortSignal.timeout(8_000),
+    });
 
-    // বাংলা মন্তব্য: tools_registry টেবিলে enabled কলাম না থাকায় * সিলেক্ট করে ইন-মেমোরি ফিল্টার করা হচ্ছে
-    const { data, error } = await supabase
-      .from("tools_registry")
-      .select("*")
-      .order("name");
-
-    if (error) {
-      console.error("[MCP Dynamic] Failed to fetch tools:", error.message);
+    if (!res.ok) {
+      console.error(`[MCP Dynamic] Failed to fetch tools: HTTP ${res.status}`);
       return [];
     }
 
-    dynamicToolsCache = (data || []).filter((t) => t.enabled !== false && t.status !== "disabled");
+    const rows = ((await res.json()) as Record<string, unknown>[]) ?? [];
+    dynamicToolsCache = rows
+      .map(normalizeToolRow)
+      .filter((t): t is ToolDefinition => t !== null && t.enabled);
     lastCacheTime = now;
     return dynamicToolsCache;
   } catch (err) {
