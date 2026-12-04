@@ -478,3 +478,12 @@ def test_public_failed_download_removes_partial_archive(tmp_path, monkeypatch):
     with pytest.raises(OSError, match="fixture download interrupted"):
         dupes.fetch_public_snapshot("fixture/repo", "main", tmp_path)
     assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("attribute,value", [("sparse", [(0, 1)]), ("size", -1)])
+def test_source_archive_rejects_sparse_or_invalid_size_metadata(tmp_path, attribute, value):
+    with _source_archive([("safe.txt", tarfile.REGTYPE, b"fixture")]) as archive:
+        setattr(archive.getmember("safe.txt"), attribute, value)
+        with pytest.raises(tarfile.TarError):
+            dupes._extract_source_snapshot(archive, tmp_path / "snapshot")
+    assert list(tmp_path.iterdir()) == []

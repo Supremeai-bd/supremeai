@@ -913,7 +913,7 @@ def _extract_source_snapshot(archive: tarfile.TarFile, destination: Path, *, str
     for member in archive.getmembers():
         parts = PurePosixPath(member.name).parts
         if (member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE)
-                or not parts or PurePosixPath(member.name).is_absolute()
+                or member.issparse() or member.size < 0 or not parts or PurePosixPath(member.name).is_absolute()
                 or ".." in parts or "\\" in member.name or "\x00" in member.name
                 or any(":" in part for part in parts) or parts in entries):
             raise tarfile.ExtractError("unsupported source archive member or path")
