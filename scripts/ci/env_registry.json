@@ -1563,10 +1563,9 @@
   },
   "NATS_TOKEN": {
     "canonical": "NATS_TOKEN",
-    "file_count": 2,
+    "file_count": 1,
     "files": [
-      "core/config_classification.py",
-      "core/docker/swarm-worker.Dockerfile"
+      "core/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
