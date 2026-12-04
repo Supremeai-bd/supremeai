@@ -2065,17 +2065,26 @@ async def cp_cron_trigger(cid: str):
 @router.post("/api/auth/verify-2fa")
 async def fe_verify_2fa(request: Request):
     try:
+        body = await request.json()
+    except ValueError:
+        body = {}
+    if not isinstance(body, dict):
+        return JSONResponse(status_code=400, content={"verified": False, "error": "Expected a JSON object"})
+    method = body.get("method", "totp")
+    # বাংলা মন্তব্য (#1650): অজানা/biometric method-কে valid TOTP দিয়েও downgrade নয়।
+    if method != "totp":
+        return JSONResponse(
+            status_code=501 if method == "biometric" else 400,
+            content={"verified": False, "error": "Biometric verification is not supported on this endpoint. Use the dedicated passkey flow." if method == "biometric" else "Unsupported verification method"},
+        )
+
+    try:
         from .admin_auth import check_totp
     except ImportError:
         try:
             from service.admin_auth import check_totp
         except ImportError:
             from gateway.service.admin_auth import check_totp
-
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
 
     code = str(body.get("token") or body.get("otp") or "").strip()
     secret = (

@@ -5,7 +5,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEdgeGatewayApp } from './app';
-import { resetSessionVerifyCache } from './lib/edgeRuntime';
+import { resetEdgeTotpReplayCache, resetSessionVerifyCache } from './lib/edgeRuntime';
 
 describe('SupremeAI Private Edge Gateway — Batch 1 (Foundation + Auth/Passkey)', () => {
   beforeEach(() => {
@@ -877,5 +877,103 @@ describe('SupremeAI Private Edge Gateway — P1.4 probe batch statistics', () =>
     );
     expect(rpcRes).toEqual({ tools: [] });
     expect(seenAuth.every((h) => h === 'Bearer ag_live_secret')).toBe(true);
+  });
+});
+
+// বাংলা মন্তব্য (#1650): unsupported method কখনো TOTP/upstream-এ downgrade নয়।
+describe('verify-2fa method isolation', () => {
+  const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'; // RFC6238 public test vector
+  beforeEach(() => resetEdgeTotpReplayCache());
+
+  it.each(['arbitrary', '', '   ', '{"signature":"forged"}'])(
+    'refuses biometric signature %j before any upstream lookup', async (signature) => {
+      const network = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 503 }));
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(59000);
+      try {
+        const app = createEdgeGatewayApp();
+        for (const remember of [true, false]) {
+          const response = await app.request('https://edge.supremeai.bd/api/auth/verify-2fa', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer fixture-user' },
+            body: JSON.stringify({ method: 'biometric', biometricSignature: signature, token: '287082', trustFor7Days: remember }),
+          }, { ADMIN_TOTP_SECRET: secret });
+          expect(response.status).toBe(501);
+          const body = await response.json() as Record<string, unknown>;
+          expect(body.verified).not.toBe(true);
+          expect(body.trustedUntil).toBeUndefined();
+        }
+        expect(network).not.toHaveBeenCalled();
+      } finally {
+        clock.mockRestore();
+        network.mockRestore();
+      }
+    }
+  );
+
+  it.each(['', 'webauthn', 'password', null, 0])('rejects unknown method %j without forwarding', async (method) => {
+    const network = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 503 }));
+    try {
+      const response = await createEdgeGatewayApp().request('https://edge.supremeai.bd/api/auth/verify-2fa', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer fixture-user' },
+        body: JSON.stringify({ method, token: '287082' }),
+      });
+      expect(response.status).toBe(400);
+      expect((await response.json() as { verified?: boolean }).verified).not.toBe(true);
+      expect(network).not.toHaveBeenCalled();
+    } finally {
+      network.mockRestore();
+    }
+  });
+
+  it('refuses biometric without a code or configured TOTP secret', async () => {
+    const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected network'));
+    try {
+      const response = await createEdgeGatewayApp().request('https://edge.supremeai.bd/api/auth/verify-2fa', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer fixture-user' },
+        body: JSON.stringify({ method: 'biometric', biometricSignature: 'present' }),
+      });
+      expect(response.status).toBe(501);
+      expect(network).not.toHaveBeenCalled();
+    } finally {
+      network.mockRestore();
+    }
+  });
+
+  it.each([null, [], 'invalid'])('rejects nonobject body %j without forwarding', async (body) => {
+    const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected network'));
+    try {
+      const response = await createEdgeGatewayApp().request('https://edge.supremeai.bd/api/auth/verify-2fa', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer fixture-user' },
+        body: JSON.stringify(body),
+      });
+      expect(response.status).toBe(400);
+      expect(network).not.toHaveBeenCalled();
+    } finally {
+      network.mockRestore();
+    }
+  });
+
+  it.each([undefined, 'totp'])('keeps real TOTP verification and replay rejection for %j', async (method) => {
+    const network = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 503 }));
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(59000);
+    try {
+      const app = createEdgeGatewayApp();
+      const send = () => app.request('https://edge.supremeai.bd/api/auth/verify-2fa', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer fixture-user' },
+        body: JSON.stringify({ method, token: '287082', trustFor7Days: true }),
+      }, { ADMIN_TOTP_SECRET: secret });
+      const response = await send();
+      expect(response.status).toBe(200);
+      const body = await response.json() as Record<string, unknown>;
+      expect(body.verified).toBe(true);
+      expect(body.authMethod).toBe('totp');
+      expect(body.trustedUntil).toBe(59000 + 7 * 86400 * 1000);
+      const replay = await send();
+      expect(replay.status).toBe(401);
+      expect((await replay.json() as { verified: boolean }).verified).toBe(false);
+    } finally {
+      clock.mockRestore();
+      network.mockRestore();
+    }
   });
 });
