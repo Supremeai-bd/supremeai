@@ -40,7 +40,7 @@ def test_marketplace_install_sandboxed(monkeypatch):
         def execute_command(self, cmd):
             return {"success": True, "stdout": f"mocked install: {cmd}"}
 
-    monkeypatch.setattr("tools.devops.docker_sandbox.DockerSandbox", FakeSandbox, raising=False)
+    monkeypatch.setattr("core.tools.devops.docker_sandbox.DockerSandbox", FakeSandbox)
     res = agent.install_tool("npm:pdf-parse", "supremeai-worker-01", sandbox=True)
     assert res["success"] is True
     assert res["sandboxed"] is True
@@ -56,7 +56,7 @@ def test_marketplace_install_sandbox_error_is_reported(monkeypatch):
             raise RuntimeError("no docker daemon in unit tests")
 
     monkeypatch.setattr(
-        "tools.devops.docker_sandbox.DockerSandbox", ExplodingSandbox, raising=False
+        "core.tools.devops.docker_sandbox.DockerSandbox", ExplodingSandbox
     )
     res = agent.install_tool("npm:pdf-parse", "supremeai-worker-01", sandbox=True)
     # Fail-closed contract: sandbox failure must NOT be reported as success.

@@ -16,7 +16,9 @@ from types import SimpleNamespace
 import pytest
 from core.tools.code.pre_commit_ai import PreCommitAI
 
-import tools.code.pre_commit_ai as pc
+# বাংলা মন্তব্য (#1580): test যে `core.tools.code.pre_commit_ai.PreCommitAI` চালায় সেই module-ই patch
+# করতে হবে — আগে dual-copy `tools.code.pre_commit_ai` patch হতো, flag পৌঁছাত না।
+pc = sys.modules[PreCommitAI.__module__]
 
 MOCK_AWS_KEY = "".join(["AK", "IA", "IOSFODNN7EXAMPLE"])
 MOCK_PASS_VAR = "pass" + "word"

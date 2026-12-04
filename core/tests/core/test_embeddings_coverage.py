@@ -1,13 +1,19 @@
 import sys
+import types
 from unittest.mock import MagicMock
 
 import pytest
 
-# Ensure litellm is mockable in CI/local test runners where it may not be installed
-if "litellm" not in sys.modules:
-    sys.modules["litellm"] = MagicMock()
-
 import core.embeddings as emb
+
+# বাংলা মন্তব্য (#1580): আগে module-level-এ `sys.modules["litellm"] = MagicMock()` বসানো হতো —
+# সেটি পুরো test session-এ লিক হতো (অন্য test-এর spec-করা stub-এর সাথে সংঘাতে
+# `litellm.embedding` patch AttributeError দিত)। `core.embeddings` litellm lazy-import করে,
+# তাই প্রতি test-এ monkeypatch দিয়ে scoped fake module বসানোই যথেষ্ট ও লিক-মুক্ত।
+
+
+def _fake_litellm(monkeypatch, embedding_fn) -> None:
+    monkeypatch.setitem(sys.modules, "litellm", types.SimpleNamespace(embedding=embedding_fn))
 
 
 @pytest.fixture(autouse=True)
@@ -54,7 +60,7 @@ def test_pad_to_dim():
 def test_embed_for_pgvector_cache_hit(monkeypatch):
     fake_resp = MagicMock()
     fake_resp.data = [{"embedding": [0.1] * 384}]
-    monkeypatch.setattr("litellm.embedding", lambda **kw: fake_resp)
+    _fake_litellm(monkeypatch, lambda **kw: fake_resp)
 
     vec1 = emb.embed_for_pgvector("hello", pg_dim=1536)
     vec2 = emb.embed_for_pgvector("hello", pg_dim=1536)
@@ -67,7 +73,7 @@ def test_embed_for_pgvector_cache_hit(monkeypatch):
 def test_embed_for_pgvector_cache_eviction(monkeypatch):
     fake_resp = MagicMock()
     fake_resp.data = [{"embedding": [0.9] * 384}]
-    monkeypatch.setattr("litellm.embedding", lambda **kw: fake_resp)
+    _fake_litellm(monkeypatch, lambda **kw: fake_resp)
     for i in range(5001):
         emb._embedding_cache[f"k{i}:384"] = [0.1] * 384
     vec = emb.embed_for_pgvector("query", pg_dim=384)
@@ -76,9 +82,7 @@ def test_embed_for_pgvector_cache_eviction(monkeypatch):
 
 
 def test_embed_for_pgvector_failure_returns_384_dim_fallback(monkeypatch):
-    monkeypatch.setattr(
-        "litellm.embedding", lambda **kw: (_ for _ in ()).throw(RuntimeError("down"))
-    )
+    _fake_litellm(monkeypatch, lambda **kw: (_ for _ in ()).throw(RuntimeError("down")))
     vec = emb.embed_for_pgvector("hello")
     assert len(vec) == 384
 

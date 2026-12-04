@@ -8,13 +8,15 @@ import pytest
 
 from core.self_evolution.evolution_engine import EvolutionEngine
 
+# বাংলা মন্তব্য (#1580): engine `core.database.supabase_client.db` lazy-import করে — সেটিই patch (আগে dual-copy)।
+
 
 def _make_engine(monkeypatch=None):
     tmpdir = tempfile.mkdtemp()
     db_path = os.path.join(tmpdir, "evolution.db")
     engine = EvolutionEngine(db_path=db_path)
     if monkeypatch:
-        monkeypatch.setattr("database.supabase_client.db.client", False)
+        monkeypatch.setattr("core.database.supabase_client.db.client", False)
     return engine, db_path, tmpdir
 
 
@@ -67,7 +69,7 @@ def test_evolution_engine_uses_supabase_when_available(monkeypatch):
         }
     ]
 
-    monkeypatch.setattr("database.supabase_client.db", mock_db)
+    monkeypatch.setattr("core.database.supabase_client.db", mock_db)
 
     engine, _, _ = _make_engine()
     result = engine.learn_from_success("supabase_task", "good_approach", "ok")

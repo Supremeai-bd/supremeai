@@ -34,6 +34,9 @@ class FakeInnerClient:
         return True
 
 
+_PKG_ATTR_KEY = "<core.cache:redis_manager attr>"
+
+
 def _snapshot_redis_manager_modules() -> dict:
     """FIX (#2088 fallout): snapshot live sys.modules entries for the module.
 
@@ -47,14 +50,26 @@ def _snapshot_redis_manager_modules() -> dict:
     CI core-unit: 4× "Event loop is closed" rate-limit failures that pass
     in isolation).
     """
-    return {
+    saved = {
         name: mod
         for name, mod in sys.modules.items()
         if name == "core.cache.redis_manager" or name.startswith("core.cache.redis_manager.")
     }
+    # বাংলা (#1580): submodule পুনঃ-import করলে Python প্যাকেজ-অ্যাট্রিবিউট
+    # `core.cache.redis_manager`-কে singleton INSTANCE থেকে নতুন MODULE-এ রিবাইন্ড করে —
+    # শুধু sys.modules restore তা ফেরায় না, ফলে পরের `core.cache.get_cache()` প্রক্সি
+    # (test_minio_client) `module.get_cache` AttributeError পেত। তাই instance-ও snapshot।
+    pkg = sys.modules.get("core.cache")
+    if pkg is not None and "redis_manager" in vars(pkg):
+        saved[_PKG_ATTR_KEY] = vars(pkg)["redis_manager"]
+    return saved
 
 
 def _restore_redis_manager_modules(saved: dict) -> None:
+    saved = dict(saved)
+    pkg_attr = saved.pop(_PKG_ATTR_KEY, None)
+    if pkg_attr is not None and "core.cache" in sys.modules:
+        sys.modules["core.cache"].redis_manager = pkg_attr
     for name in [
         m
         for m in list(sys.modules)
@@ -72,7 +87,7 @@ def manager(monkeypatch):
     # প্যাকেজ নেমস্পেসে `redis_manager` = singleton INSTANCE, তাই module নয়।
     # import_module() সবসময় module অবজেক্ট দেয়।
     saved = _snapshot_redis_manager_modules()
-    for mod_name in list(saved):
+    for mod_name in [k for k in saved if k != _PKG_ATTR_KEY]:
         del sys.modules[mod_name]
     module = importlib.import_module("core.cache.redis_manager")
     mgr = module.SecureRedisManager()
@@ -140,7 +155,7 @@ class TestBudgetTracking:
         monkeypatch.setenv("REDIS_DAILY_LIMIT", "0")
         saved = _snapshot_redis_manager_modules()
         try:
-            for mod_name in list(saved):
+            for mod_name in [k for k in saved if k != _PKG_ATTR_KEY]:
                 del sys.modules[mod_name]
             rm = importlib.import_module("core.cache.redis_manager")
             mgr = rm.SecureRedisManager()

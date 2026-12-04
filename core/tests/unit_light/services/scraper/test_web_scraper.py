@@ -3,10 +3,12 @@ from unittest.mock import patch
 import httpx
 from core.services.scraper.web_scraper import WebScraper
 
+# বাংলা মন্তব্য (#1580): patch target test-এর import করা `core.services.*` module-এ (আগে dual-copy, mock পৌঁছাত না)।
+
 
 def test_fetch_page_blocks_ssrf():
     scraper = WebScraper()
-    with patch("services.scraper.web_scraper.is_safe_url", return_value=False):
+    with patch("core.services.scraper.web_scraper.is_safe_url", return_value=False):
         result = scraper.fetch_page("http://127.0.0.1:8080/secret")  # is_local()
     assert result["success"] is False
     assert "SSRF" in result["error"]
@@ -16,9 +18,9 @@ def test_fetch_page_blocks_ssrf():
 def test_fetch_page_blocks_unsafe_resolved_ip():
     """Issue #511: the resolved-IP gate must run before the first request."""
     with (
-        patch("services.scraper.web_scraper.is_safe_url", return_value=True),
-        patch("services.scraper.web_scraper.is_safe_url_resolved", return_value=False),
-        patch("services.scraper.web_scraper.httpx.get") as mock_get,
+        patch("core.services.scraper.web_scraper.is_safe_url", return_value=True),
+        patch("core.services.scraper.web_scraper.is_safe_url_resolved", return_value=False),
+        patch("core.services.scraper.web_scraper.httpx.get") as mock_get,
     ):
         result = WebScraper().fetch_page("http://rebinding.example/")
 
@@ -46,11 +48,11 @@ def test_fetch_page_blocks_redirect_to_internal_target():
 
     with (
         patch(
-            "services.scraper.web_scraper.is_safe_url",
+            "core.services.scraper.web_scraper.is_safe_url",
             side_effect=lambda u: "169.254" not in u,
         ),
-        patch("services.scraper.web_scraper.is_safe_url_resolved", return_value=True),
-        patch("services.scraper.web_scraper.httpx.get", side_effect=fake_get),
+        patch("core.services.scraper.web_scraper.is_safe_url_resolved", return_value=True),
+        patch("core.services.scraper.web_scraper.httpx.get", side_effect=fake_get),
     ):
         result = WebScraper().fetch_page("http://attacker.example/redir")
 
@@ -72,9 +74,9 @@ def test_fetch_page_parses_html_successfully():
             return None
 
     with (
-        patch("services.scraper.web_scraper.is_safe_url", return_value=True),
-        patch("services.scraper.web_scraper.is_safe_url_resolved", return_value=True),
-        patch("services.scraper.web_scraper.httpx.get", return_value=_FakeResponse()),
+        patch("core.services.scraper.web_scraper.is_safe_url", return_value=True),
+        patch("core.services.scraper.web_scraper.is_safe_url_resolved", return_value=True),
+        patch("core.services.scraper.web_scraper.httpx.get", return_value=_FakeResponse()),
     ):
         result = WebScraper().fetch_page("https://example.com")
 
@@ -87,10 +89,10 @@ def test_fetch_page_parses_html_successfully():
 
 def test_fetch_page_handles_request_error():
     with (
-        patch("services.scraper.web_scraper.is_safe_url", return_value=True),
-        patch("services.scraper.web_scraper.is_safe_url_resolved", return_value=True),
+        patch("core.services.scraper.web_scraper.is_safe_url", return_value=True),
+        patch("core.services.scraper.web_scraper.is_safe_url_resolved", return_value=True),
         patch(
-            "services.scraper.web_scraper.httpx.get",
+            "core.services.scraper.web_scraper.httpx.get",
             side_effect=httpx.RequestError("connection refused"),
         ),
     ):

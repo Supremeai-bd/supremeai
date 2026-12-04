@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import importlib
 from unittest.mock import AsyncMock
 
 import pytest
@@ -164,7 +165,12 @@ async def test_abort_admin_calls_real_cancel_service(bot_handler, monkeypatch):
     # বাংলা: full-suite-এ অন্য টেস্টের env-লিকে is_admin অনিশ্চিত হয় — এখানে বাঁধন।
     monkeypatch.setenv("ADMIN_TELEGRAM_CHAT_ID", "7804133572")
     monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
-    monkeypatch.setattr("database.session.get_db_session_context", fake_ctx)
+    # বাংলা মন্তব্য (#1580): dotted string `database.session` package-attribute হিসেবে resolve হয়,
+    # আর package-এর lazy `__getattr__` সেটিকে session-attribute ধরে AttributeError দেয়। production
+    # যে module থেকে import করে (`database.session`) সেই module object-ই সরাসরি patch।
+    monkeypatch.setattr(
+        importlib.import_module("database.session"), "get_db_session_context", fake_ctx
+    )
     import runs.api as runs_api_mod
 
     monkeypatch.setattr(runs_api_mod.run_service, "cancel", fake_cancel)
@@ -204,7 +210,12 @@ async def test_abort_unknown_run_reports_honestly(bot_handler, monkeypatch):
 
     monkeypatch.setenv("ADMIN_TELEGRAM_CHAT_ID", "7804133572")
     monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
-    monkeypatch.setattr("database.session.get_db_session_context", fake_ctx)
+    # বাংলা মন্তব্য (#1580): dotted string `database.session` package-attribute হিসেবে resolve হয়,
+    # আর package-এর lazy `__getattr__` সেটিকে session-attribute ধরে AttributeError দেয়। production
+    # যে module থেকে import করে (`database.session`) সেই module object-ই সরাসরি patch।
+    monkeypatch.setattr(
+        importlib.import_module("database.session"), "get_db_session_context", fake_ctx
+    )
     import runs.api as runs_api_mod
 
     monkeypatch.setattr(runs_api_mod.run_service, "cancel", fake_cancel)

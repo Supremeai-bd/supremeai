@@ -13,6 +13,8 @@ import pytest
 from core.services.billing.billing_plans import SUBSCRIPTION_PLANS
 from core.tools.tenant_rate_limiter import TenantRateLimiter
 
+# বাংলা মন্তব্য (#1580): patch target test-এর import করা `core.*` module-এ — আগে dual-copy path patch হতো, mock পৌঁছাত না।
+
 
 class TestBillingZeroCost:
     """Tests for zero-cost billing policy."""
@@ -45,7 +47,7 @@ class TestBillingZeroCost:
     async def test_record_usage_free_tier_no_stripe(self, no_redis):
         """Test free tier usage doesn't call Stripe."""
         limiter = TenantRateLimiter(redis_client=None)
-        with patch("tools.tenant_rate_limiter.settings") as mock_settings:
+        with patch("core.tools.tenant_rate_limiter.settings") as mock_settings:
             mock_settings.stripe_api_key = ""
             res = await limiter.record_usage("tenant-1", cost=0.5, tokens=10)
         assert res["status"] == "success"
@@ -56,7 +58,7 @@ class TestBillingZeroCost:
         """Test Stripe is called when API key is configured."""
         limiter = self._limiter_no_redis()
         mock_stripe = MagicMock()
-        with patch("tools.tenant_rate_limiter.settings") as mock_settings:
+        with patch("core.tools.tenant_rate_limiter.settings") as mock_settings:
             mock_settings.stripe_api_key = "sk-test"
             with patch.dict("sys.modules", {"stripe": mock_stripe}):
                 res = await limiter.record_usage("tenant-1", cost=1.5, tokens=10)
@@ -69,7 +71,7 @@ class TestBillingZeroCost:
         limiter = self._limiter_no_redis()
         mock_stripe = MagicMock()
         mock_stripe.InvoiceItem.create.side_effect = Exception("stripe error")
-        with patch("tools.tenant_rate_limiter.settings") as mock_settings:
+        with patch("core.tools.tenant_rate_limiter.settings") as mock_settings:
             mock_settings.stripe_api_key = "sk-test"
             with patch.dict("sys.modules", {"stripe": mock_stripe}):
                 res = await limiter.record_usage("tenant-1", cost=1.5, tokens=10)

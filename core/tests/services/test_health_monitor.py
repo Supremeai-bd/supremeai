@@ -1,12 +1,10 @@
-import sys
-from unittest.mock import MagicMock
-
-sys.modules["psutil"] = MagicMock()
-sys.modules["prometheus_client"] = MagicMock()
-
+# বাংলা মন্তব্য (#1580): আগে এখানে module-level `sys.modules["psutil"/"prometheus_client"] =
+# MagicMock()` ছিল — session-wide লিক: পরের টেস্টে আসল /health memory-check MagicMock psutil
+# পড়ে "unhealthy" 503 দিত (test_health_monitor_routes, test_api_endpoints)। দুটো package-ই
+# core/requirements.lock-এ আছে; এই ফাইলের সব psutil ব্যবহার `patch("psutil.…")` দিয়ে।
 import asyncio
 import time
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from core.health.health_monitor import HealthMonitor

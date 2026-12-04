@@ -8,8 +8,9 @@ from core.tools.code.diagram_to_architecture import DiagramToArchitecture
 
 @pytest.fixture
 def mock_diagram_converter():
+    # বাংলা (#1580): test যে class import করে (core.tools.code.*) সেটিই patch — আগে dual-copy path।
     with patch(
-        "tools.code.diagram_to_architecture.DiagramToArchitecture._encode_image",
+        "core.tools.code.diagram_to_architecture.DiagramToArchitecture._encode_image",
         return_value="fake_base64",
     ):
         yield
