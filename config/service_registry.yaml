@@ -69,6 +69,8 @@ services:
       - "scripts/runtime/infisical_bootstrap.py"
     exclude_paths:
       - "scripts/lib/render_client.py"
+      # বাংলা মন্তব্য (#1502 part 3): root .dockerignore gateway/tests/ বাদ দেয় — image-এ নেই।
+      - "gateway/tests/**"
 
   scraper:
     render_name: supremeai-browser
@@ -100,9 +102,16 @@ services:
       - UPSTREAM_WEBHOOK_URL
       - SUPREMEAI_WEB_RELAY_URL
     # বাংলা মন্তব্য (#1502): image-এর context ছাড়া source change rebuild নয়।
+    # বাংলা মন্তব্য (#1502 part 3): browser/Dockerfile শুধু requirements.txt আর top-level
+    # *.py কপি করে; সাব-ফোল্ডার (tests/, scripts/, ghost_tower/ …), LICENSE,
+    # pyproject.toml image-এ যায় না। fnmatch-এ `*` স্ল্যাশও মেলায়, তাই `browser/*/**` বাদ।
     watch_paths:
-      - "browser/**"
+      - "browser/Dockerfile"
+      - "browser/requirements.txt"
+      - "browser/*.py"
       - "render.yaml"
+    exclude_paths:
+      - "browser/*/**"
 
   mcp:
     # বাংলা মন্তব্য (#1502): Render native node; rootDir-এর বাইরেও build/start assets নেয়।
@@ -176,6 +185,11 @@ services:
     watch_paths:
       - "core/**"
       - "render.yaml"
+    # বাংলা মন্তব্য (#1502 part 3): core/tests/** image-এ কপি হলেও runtime কখনো
+    # পড়ে/চালায় না (Dockerfile-এ test step নেই; ci-runner suspended) — শুধু test
+    # বদলালে core/worker rebuild নয়। mesh parity একই exclude মানে।
+    exclude_paths:
+      - "core/tests/**"
 
   worker:
     render_name: supremeai-worker
@@ -204,6 +218,11 @@ services:
     watch_paths:
       - "core/**"
       - "render.yaml"
+    # বাংলা মন্তব্য (#1502 part 3): core/tests/** image-এ কপি হলেও runtime কখনো
+    # পড়ে/চালায় না (Dockerfile-এ test step নেই; ci-runner suspended) — শুধু test
+    # বদলালে core/worker rebuild নয়। mesh parity একই exclude মানে।
+    exclude_paths:
+      - "core/tests/**"
 
   brain:
     render_name: supremeai-brain

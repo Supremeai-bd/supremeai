@@ -18,11 +18,11 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from core.config import settings
+from core.database.tenant_db import TenantAwareFirestore
 from core.errors.error_bus import with_error_bus
 from core.messaging.event_bus import ErrorContext, ErrorEvent, error_event_bus
 from core.monitoring.logging_config import logger
 from core.self_evolution.fitness_engine import FitnessEngine
-from core.database.tenant_db import TenantAwareFirestore
 
 # শেয়ার্ড ইউটিলিটি — টেস্ট এনভায়রনমেন্ট চেক কেন্দ্রীভূত
 from core.utils.environment import is_test_environment
@@ -65,11 +65,19 @@ async def verify_autonomous_agent_token(
     correlation_id = getattr(request.state, "correlation_id", "unknown")
 
     try:
+        # বাংলা (#1585): AuthMiddleware-এর একই iss/aud যাচাই — আগে audience ছাড়া decode করায়
+        # আসল /login-এর (aud-যুক্ত) প্রতিটি token InvalidAudienceError-এ 401 পেত।
+        from core.security import JWT_AUDIENCE, JWT_ISSUER
+
         payload = jwt.decode(
             credentials.credentials,
             settings.jwt_secret,
             algorithms=["HS256"],
+            audience=JWT_AUDIENCE,
+            issuer=JWT_ISSUER,
         )
+        if payload.get("type") == "refresh":
+            raise jwt.InvalidTokenError("refresh token cannot be used as an access token")
         return payload
 
     except jwt.ExpiredSignatureError as e:

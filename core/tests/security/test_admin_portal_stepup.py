@@ -92,3 +92,66 @@ def test_portal_token_claims():
     assert claims["method"] == ADMIN_PORTAL_METHOD
     assert claims["type"] == "access"
     assert claims["jti"]
+
+
+# ---------------------------------------------------------------------------
+# #1585 follow-up — evolution ও meta-ai-এর বিচ্যুত admin guard কপি → canonical guard
+# ---------------------------------------------------------------------------
+DUPLICATE_GUARD_PATHS = ["/api/v1/evolution/logs", "/api/v1/meta-ai/pool"]
+
+
+@pytest.mark.parametrize("path", DUPLICATE_GUARD_PATHS)
+async def test_former_duplicate_guards_reject_api_key_admin_fallback(client, monkeypatch, path):
+    """বাংলা: আগে SUPREMEAI_API_TOKEN দিলেই admin ধরা হত (DEEP-007-এ canonical থেকে সরানো)।"""
+    monkeypatch.setenv("SUPREMEAI_API_TOKEN", "qa-static-api-token-1585")
+    resp = await client.get(path, headers=_bearer("qa-static-api-token-1585"))
+    assert resp.status_code in (401, 403)
+
+
+@pytest.mark.parametrize("path", DUPLICATE_GUARD_PATHS)
+async def test_former_duplicate_guards_require_portal(client, path):
+    from core.api.routes.auth import create_access_token
+
+    token = create_access_token({"sub": "qa-admin", "role": "admin", "method": "supabase_auth"})
+    resp = await client.get(path, headers=_bearer(token))
+    assert resp.status_code == 403
+
+
+@pytest.mark.parametrize("path", DUPLICATE_GUARD_PATHS)
+async def test_former_duplicate_guards_accept_portal_token(app, client, path):
+    """বাংলা: auth পার হলে DB-তে পৌঁছায় — DB dependency 503 দিয়ে বদলে শুধু auth যাচাই।"""
+    from fastapi import HTTPException
+
+    from core.api.routes.admin_auth import issue_admin_portal_token
+    from database.session import get_db_session
+
+    async def _no_db():
+        raise HTTPException(status_code=503, detail="db not under test")
+
+    app.dependency_overrides[get_db_session] = _no_db
+    resp = await client.get(path, headers=_bearer(issue_admin_portal_token("qa-admin")))
+    assert resp.status_code not in (401, 403), resp.text
+
+
+def test_sso_tokens_use_canonical_issuer():
+    """বাংলা: SSO token-এ exp/jti/iss/aud — আগে মেয়াদহীন ও revoke-অযোগ্য ছিল।"""
+    import inspect
+
+    import core.api.routes.sso as sso
+
+    source = inspect.getsource(sso)
+    assert "jwt.encode(" not in source
+    assert source.count("create_access_token(") >= 2
+
+
+def test_impersonation_claims_pass_middleware_contract():
+    from core.api.routes.admin_dashboard.endpoints_impersonate import build_impersonation_claims
+    from core.config import settings
+    from core.security import JWT_AUDIENCE, JWT_ISSUER
+
+    claims = build_impersonation_claims({"username": "alice"}, "owner")
+    token = jwt.encode(claims, settings.jwt_secret, algorithm="HS256")
+    decoded = jwt.decode(
+        token, settings.jwt_secret, algorithms=["HS256"], audience=JWT_AUDIENCE, issuer=JWT_ISSUER
+    )
+    assert decoded["sub"] == "alice" and decoded["impersonation"] is True

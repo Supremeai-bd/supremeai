@@ -7,6 +7,7 @@ import jwt
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from core.api.routes.auth import create_access_token
 from core.config import settings
 from core.monitoring.logging_config import logger
 
@@ -185,7 +186,9 @@ async def oidc_provider_callback(provider: str, payload: OIDCCallbackRequest):
     }
     if jwt is None:
         raise HTTPException(status_code=503, detail="JWT library is unavailable")
-    access_token = jwt.encode(token_data, settings.jwt_secret, algorithm="HS256")
+    # বাংলা (#1585): canonical issuer — আগে exp/jti/iss/aud ছাড়া token বানাত (মেয়াদহীন, revoke-অযোগ্য,
+    # AuthMiddleware রিজেক্ট করত)। tenant_id = sub, /login-এর সাথে সামঞ্জস্য।
+    access_token = create_access_token({**token_data, "tenant_id": token_data["sub"]})
     return SSOLoginResponse(
         access_token=access_token,
         user_id=token_data["sub"],
@@ -235,7 +238,9 @@ async def saml_login(payload: SAMLAssertionRequest):
     }
     if jwt is None:
         raise HTTPException(status_code=503, detail="JWT library is unavailable")
-    access_token = jwt.encode(token_data, settings.jwt_secret, algorithm="HS256")
+    # বাংলা (#1585): canonical issuer — আগে exp/jti/iss/aud ছাড়া token বানাত (মেয়াদহীন, revoke-অযোগ্য,
+    # AuthMiddleware রিজেক্ট করত)। tenant_id = sub, /login-এর সাথে সামঞ্জস্য।
+    access_token = create_access_token({**token_data, "tenant_id": token_data["sub"]})
     return SSOLoginResponse(
         access_token=access_token,
         user_id=token_data["sub"],
