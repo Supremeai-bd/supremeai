@@ -43,6 +43,7 @@ on:
     # nightly bundle: deep-audit + ai-safety + mission-passk + platform-sweep
     #   + platform-deep-audit + rate-limit-trend + stale-mutex + live-smoke
     #   + db-retention + workflow-runs-retention + e2e-customer  (#2860 cron bundle)
+    #   + free-tier-watch (#1506: free-tier limit warnings + unused free features)
     - cron: "0 3 * * *"
     # Workflow Diet #67 (Tier 1 daily essentials): workflow-runs-retention + db-retention
     #   + live-smoke + stale-mutex + rate-limit-trend + db-pool-health + branch-retention
@@ -158,7 +159,7 @@ on:
       # বাংলা মন্তব্য (#1496): load-locust আগেই disabled; তার no-op input slot পুনঃব্যবহার।
       # সুনির্দিষ্ট comma-delimited job ID, spaces ছাড়া; deep-audit tier স্বয়ংক্রিয়।
       arms:
-        description: 'নির্বাচিত dispatch arm IDs (যেমন db-schema-contract,ai-safety); খালি মানে কোনো arm নয়'
+        description: 'নির্বাচিত dispatch arm IDs (যেমন db-schema-contract,ai-safety,free-tier-watch); খালি মানে কোনো arm নয়'
         required: false
         default: ''
         type: string
@@ -2666,7 +2667,8 @@ jobs:
             failure-register, template-validate, dependency-scan, kaggle-learning, secret-hygiene-guards,
             daily-10am-bdt-health-report, test-local-runner, evaluate-opportunistic-audit, execute-opportunistic-audit-local, execute-opportunistic-audit-cloud-fallback,
             redis-quota-monitor, garak-redteam, tracker-freshness, run-guards-registry-check, rate-limit-inventory,
-            memory-backend-census, apply-agent-rule-proposals, pr-queue-rank-sync, script-index-auto-regen]
+            memory-backend-census, apply-agent-rule-proposals, pr-queue-rank-sync, script-index-auto-regen,
+            free-tier-watch]
     # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
