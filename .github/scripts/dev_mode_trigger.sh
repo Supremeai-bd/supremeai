@@ -22,7 +22,7 @@ set -euo pipefail
 
 CMD="${1:-}"
 REGISTRY="docs/master_docs/AGENT_SLOT_REGISTRY.yaml"
-REPO="${GITHUB_REPOSITORY:-SaifulHaqueNiloy/supremeai}"
+REPO="${GITHUB_REPOSITORY:-Supremeai-bd/supremeai}"
 MAX_DAYS=7
 
 usage() {

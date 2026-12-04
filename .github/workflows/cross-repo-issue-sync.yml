@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       reconcile:
-        description: "Run full cross-repo issue reconcile"
+        description: "Run full cross-repo issue reconcile (false = no-op; the public engine has no partial mode for an issue-less dispatch)"
         required: false
         default: true
         type: boolean
@@ -44,7 +44,10 @@ jobs:
     #     অথচ প্রতিটি relay পাবলিকে পূর্ণ ইস্যু-সিঙ্ক (পুরো peer ইস্যু-তালিকা + state) চালাত।
     #   • `cross-repo-local` বা `cross-repo-comment:src=` (মিরর-ইকো) মার্কারযুক্ত কমেন্ট — ইঞ্জিন skip করে।
     #   এতে shared PAT-এর API কোটা ও দুই রেপোর Actions রান বাঁচে; সিঙ্ক আচরণ অপরিবর্তিত।
+    #   • workflow_dispatch: পাবলিক ইঞ্জিন issue_number-হীন dispatch পেলে পূর্ণ `--reconcile --limit 0` চালায় —
+    #     তাই `reconcile` input false হলে relay-ই হয় না (আগে input অপঠিত ছিল → সবসময় পূর্ণ reconcile; #1580 audit)।
     if: >-
+      (github.event_name != 'workflow_dispatch' || inputs.reconcile) &&
       (github.event_name == 'issues' || !github.event.issue.pull_request) &&
       !((github.event.action == 'labeled' || github.event.action == 'unlabeled') &&
         (github.event.label.name == 'cross-repo-mirror' || github.event.label.name == 'possible-duplicate' ||

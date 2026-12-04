@@ -26,10 +26,16 @@ class _Ctx:
         if isinstance(self._d, dict) and name in self._d:
             val = self._d[name]
             return _Ctx(val) if isinstance(val, dict) else val
-        return None
+        # GitHub expression-এ null-এর property-ও null — অনুপস্থিত object-এ chain ভাঙে না।
+        return _Ctx(None) if self._d is None or isinstance(self._d, dict) else None
 
     def __bool__(self) -> bool:
         return bool(self._d)
+
+    def __eq__(self, other: object) -> bool:
+        return self._d == other if not isinstance(other, _Ctx) else self._d == other._d
+
+    __hash__ = None  # type: ignore[assignment]
 
 
 def _starts_with(a: Any, b: str) -> bool:
@@ -40,7 +46,7 @@ def _contains(a: Any, b: str) -> bool:
     return isinstance(a, str) and b.lower() in a.lower()
 
 
-def _evaluate(expr: str, github: dict[str, Any]) -> bool:
+def _evaluate(expr: str, github: dict[str, Any], inputs: dict[str, Any] | None = None) -> bool:
     # বাংলা: শুধু quote-এর বাইরের অংশ অনুবাদ — '<!--' এর ভেতরের '!' অক্ষত থাকে।
     parts = re.split(r"('[^']*')", " ".join(expr.split()))
     out = []
@@ -51,7 +57,8 @@ def _evaluate(expr: str, github: dict[str, Any]) -> bool:
         part = part.replace("&&", " and ").replace("||", " or ")
         part = re.sub(r"!(?!=)", " not ", part)
         out.append(part.replace("startsWith(", "_starts_with(").replace("contains(", "_contains("))
-    return bool(eval("".join(out), {"_starts_with": _starts_with, "_contains": _contains, "github": _Ctx(github)}))
+    scope = {"_starts_with": _starts_with, "_contains": _contains, "github": _Ctx(github), "inputs": _Ctx(inputs or {})}
+    return bool(eval("".join(out), scope))
 
 
 def _job_if() -> str:
@@ -107,3 +114,21 @@ def test_filter_matches_engine_local_only_contract():
     for token in ("'cross-repo-mirror'", "'possible-duplicate'", "'queue:'", "'hold:'",
                   "'<!-- cross-repo-local -->'", "'<!-- cross-repo-comment:src='"):
         assert token in expr, token
+
+
+def test_manual_dispatch_honours_reconcile_input():
+    """বাংলা (#1580 audit): আগে `reconcile` input অপঠিত ছিল — false দিলেও পাবলিকে পূর্ণ reconcile চলত।"""
+    expr = _job_if()
+    dispatch = {"event_name": "workflow_dispatch", "event": {"inputs": {}}}
+    assert _evaluate(expr, dispatch, {"reconcile": True}) is True
+    assert _evaluate(expr, dispatch, {"reconcile": False}) is False
+    # issue/comment ইভেন্টে input প্রাসঙ্গিক নয় — আগের আচরণ অপরিবর্তিত
+    assert _evaluate(expr, _issues("opened"), {}) is True
+    assert _evaluate(expr, _comment("সাধারণ মন্তব্য"), {}) is True
+
+
+def test_reconcile_input_is_declared_and_read():
+    data = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    inputs = data[True]["workflow_dispatch"]["inputs"]  # PyYAML `on:` → True
+    assert "reconcile" in inputs
+    assert "inputs.reconcile" in WORKFLOW.read_text(encoding="utf-8")

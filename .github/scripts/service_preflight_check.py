@@ -18,7 +18,7 @@ Repo-aware gating (2026-08-04 fix):
   পাওয়া যায়) পড়ে production main repo চিনে নেয়। Main repo ছাড়া অন্য যেকোনো
   repo-তে (staging/mirror/fork সহ) Render ও Vercel-এর fail-কে blocking না
   রেখে warning-only করে দেওয়া হয় — কারণ সেসব repo-তে production deploy job
-  গুলো এমনিতেই `github.repository == 'paykaribazaronline/supremeai'` গার্ড
+  গুলো এমনিতেই `github.repository == 'Supremeai-bd/supremeai'` গার্ড
   দিয়ে বন্ধ থাকে, ফলে সেখানে production credential যাচাই করার কোনো বাস্তব
   মূল্য নেই এবং সেই credential রাখাটাও অপ্রয়োজনীয় ঝুঁকি (attack surface,
   secret duplication/drift)। এতে দুই repo-তেই একই স্ক্রিপ্ট রাখা যায়, কিন্তু
@@ -39,7 +39,7 @@ import urllib.request
 # হার্ডকোড এড়াতে env var দিয়ে override করার সুযোগও রাখা হলো
 # (repo/org variable PROD_REPO_SLUG সেট থাকলে সেটাই ব্যবহার হবে)।
 # ──────────────────────────────────────────────────────────────
-PROD_REPO_SLUG = os.environ.get("PROD_REPO_SLUG", "SaifulHaqueNiloy/supremeai")
+PROD_REPO_SLUG = os.environ.get("PROD_REPO_SLUG", "Supremeai-bd/supremeai")
 
 
 # ──────────────────────────────────────────────────────────────
@@ -184,7 +184,7 @@ def check_secondary_mirror_warning(token: str) -> None:
     """
     if not token:
         print("  ⚠️  [SECONDARY-MIRROR] WARNING: MIRROR_REPO_TOKEN secret is empty or missing in GitHub Secrets.")
-        print("      → Secondary repository (SaifulHaqueNiloy/supremeai) will NOT automatically sync on push.")
+        print("      → Secondary mirror repository will NOT automatically sync on push.")
     else:
         print("  ✅ [SECONDARY-MIRROR] PASS — MIRROR_REPO_TOKEN detected.")
 

@@ -41,7 +41,7 @@ from datetime import datetime, timezone
 
 # ── ধ্রুবক ────────────────────────────────────────────────────────────────────
 INFISICAL_HOST = os.environ.get("INFISICAL_HOST", "https://app.infisical.com")
-REPO = os.environ.get("GITHUB_REPOSITORY", "SaifulHaqueNiloy/supremeai")
+REPO = os.environ.get("GITHUB_REPOSITORY", "Supremeai-bd/supremeai")
 TRACKER_PREFIX = "[deep-audit]"
 FP_MARK = "deep-audit-fp:"  # issue-তে fingerprint-এর hidden marker
 HTTP_TIMEOUT_DEFAULT = 20

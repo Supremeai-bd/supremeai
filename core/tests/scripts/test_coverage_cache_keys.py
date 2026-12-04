@@ -31,7 +31,7 @@ def build_fake_backend(tmp_path: Path) -> Path:
         (backend / pkg).mkdir(parents=True)
         (backend / pkg / "mod.py").write_text(f"# {pkg}\n", encoding="utf-8")
     (backend / "pyproject.toml").write_text("[tool.pytest]\n", encoding="utf-8")
-    (backend / "poetry.lock").write_text("lock-content\n", encoding="utf-8")
+    (backend / "requirements.lock").write_text("lock-content\n", encoding="utf-8")
     tests = backend / "tests"
     tests.mkdir()
     (tests / "conftest.py").write_text("# root conftest\n", encoding="utf-8")
@@ -127,7 +127,7 @@ def test_pyproject_change_invalidates(tmp_path) -> None:
 def test_lock_change_invalidates(tmp_path) -> None:
     backend = build_fake_backend(tmp_path)
     k1 = key_for(backend, "services", "tests/agents")
-    (backend / "poetry.lock").write_text("lock-content-v2\n", encoding="utf-8")
+    (backend / "requirements.lock").write_text("lock-content-v2\n", encoding="utf-8")
     assert key_for(backend, "services", "tests/agents") != k1
 
 
@@ -190,9 +190,9 @@ def test_py_caches_never_enter_hashes(tmp_path) -> None:
     assert key_for(backend, "fast", "tests/api") == k1
 
 
-def test_missing_poetry_lock_hash_is_stable(tmp_path) -> None:
+def test_missing_lock_hash_is_stable(tmp_path) -> None:
     backend = build_fake_backend(tmp_path)
-    (backend / "poetry.lock").unlink()
+    (backend / "requirements.lock").unlink()
     k1 = key_for(backend, "fast", "tests/api")
     k2 = key_for(backend, "fast", "tests/api")
     assert k1 == k2
@@ -208,6 +208,18 @@ def test_missing_poetry_lock_hash_is_stable(tmp_path) -> None:
 # বিষয়বস্তুই আর নেই — অনাথ টেস্ট FileNotFoundError ছুড়ছিল।
 # MEASURED_PACKAGES নিজে বহাল (coverage_cache_keys.compute_all_group_keys
 # এখনো গ্রুপ-স্কোপ হ্যাশে ব্যবহার করে)।
+
+
+def test_live_tree_inputs_are_present() -> None:
+    """বাংলা (#1580 audit): BACKEND_ROOT আগে অস্তিত্বহীন `backend/` দেখাত → সব global input
+    "absent" আর measured_source খালি সেটের হ্যাশ — সোর্স বদলালেও key বদলাত না।"""
+    import hashlib  # noqa: PLC0415
+
+    assert ckey.BACKEND_ROOT.is_dir(), ckey.BACKEND_ROOT
+    comps = ckey.global_component_hashes()
+    absent = [name for name, digest in comps.items() if digest == "absent"]
+    assert not absent, f"global key inputs missing under {ckey.BACKEND_ROOT}: {absent}"
+    assert comps["measured_source"] != hashlib.sha256().hexdigest()
 
 
 def test_real_repo_group_scopes_resolve(tmp_path) -> None:

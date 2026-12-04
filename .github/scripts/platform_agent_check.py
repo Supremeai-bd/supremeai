@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 INFISICAL_HOST = os.environ.get("INFISICAL_HOST", "https://app.infisical.com")
-REPO = os.environ.get("GITHUB_REPOSITORY", "SaifulHaqueNiloy/supremeai")
+REPO = os.environ.get("GITHUB_REPOSITORY", "Supremeai-bd/supremeai")
 ISSUE_TITLE_PREFIX = "[platform-agent]"
 ISSUE_LABEL = "handoff:platform"
 HTTP_TIMEOUT = 12
@@ -45,7 +45,7 @@ def http(method: str, url: str, *, headers: dict | None = None, body: bytes | No
     # #2625: ডিফল্ট UA — CF-1010 জাতীয় WAF বট-ব্লক Python-urllib-কে টার্গেট করে;
     # বর্ণনামূলক UA দিলে কিছু WAF প্রোডিক্ট-কে রেকগনাইজ করে (লাইভ প্রমাণ: এই UA-সহ প্রোব
     # mistral/kaggle 200 পায়; caller-override এখনো সম্ভব)।
-    req.add_header("User-Agent", "SupremeAI-PlatformSweep/2.0 (+https://github.com/SaifulHaqueNiloy/supremeai; agent-11)")
+    req.add_header("User-Agent", "SupremeAI-PlatformSweep/2.0 (+https://github.com/Supremeai-bd/supremeai; agent-11)")
     for key, value in (headers or {}).items():
         req.add_header(key, value)
     try:
