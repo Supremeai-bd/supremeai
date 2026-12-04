@@ -22,28 +22,36 @@ from core.monitoring.logging_config import logger
 from .simulator import SimulationResult, get_impact_simulator
 from .topology import get_topology_mapper
 
+# বাংলা মন্তব্য (#4094 / #1580): আসল HealthChecker/BackupManager মডিউল এখনো নেই। আগের
+# fallback stub সবসময় "সুস্থ" অবস্থা ও একটি নকল backup id ফেরত দিত — জাল সুস্থতা।
+# এখন stub ব্যবহারের চেষ্টাতেই জোরে ব্যর্থ হয়; engine সেটা ধরে "unavailable" হিসেবে চলে।
 try:
     from core.monitoring.health_checker import HealthChecker
 except ImportError:
 
-    class HealthChecker:
-        def check_health(self) -> bool:
-            return True
-
-        async def run_checks(self) -> dict:
-            return {"status": "healthy"}
+    class HealthChecker:  # type: ignore[no-redef]
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            raise RuntimeError(
+                "HealthChecker is not wired (core.monitoring.health_checker missing)"
+            )
 
 
 try:
     from core.backup.backup_manager import BackupManager
 except ImportError:
 
-    class BackupManager:
-        def create_backup(self) -> str:
-            return "mock-backup-id"
+    class BackupManager:  # type: ignore[no-redef]
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            raise RuntimeError("BackupManager is not wired (core.backup.backup_manager missing)")
 
-        def restore_backup(self, backup_id: str) -> bool:
-            return True
+
+def _optional_dependency(factory: Any) -> Any | None:
+    """Construct a collaborator or return None (logged) when it is not wired."""
+    try:
+        return factory()
+    except RuntimeError as exc:
+        logger.warning(f"[RemediationEngine] {exc} — capability disabled, not faked")
+        return None
 
 
 class RemediationAction(Enum):
@@ -104,8 +112,8 @@ class RemediationEngine:
     def __init__(self):
         self.topology_mapper = get_topology_mapper()
         self.impact_simulator = get_impact_simulator()
-        self.health_checker = HealthChecker()  # Assuming this exists
-        self.backup_manager = BackupManager()  # Assuming this exists
+        self.health_checker = _optional_dependency(HealthChecker)
+        self.backup_manager = _optional_dependency(BackupManager)
         self.active_plans: dict[str, RemediationPlan] = {}
         self.execution_history: list[RemediationExecution] = []
         self.monitoring_tasks: list[asyncio.Task] = []
@@ -159,8 +167,8 @@ class RemediationEngine:
                             f"Service {service['name']} ({service['id']}) is in error state"
                         )
                         await self._handle_service_failure(service["id"], service)
-                    elif service["status"] == "unknown":
-                        # Perform additional health check
+                    elif service["status"] == "unknown" and self.health_checker is not None:
+                        # Perform additional health check (বাংলা: checker না থাকলে অনুমান নয় — বাদ)
                         is_healthy = await self.health_checker.check_service_health(service["id"])
                         if not is_healthy:
                             logger.warning(

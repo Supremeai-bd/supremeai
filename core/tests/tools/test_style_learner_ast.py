@@ -12,7 +12,7 @@ async def test_analyze_codebase_ast():
     learner = StyleLearner()
 
     with patch(
-        "brain.model_router.ModelRouter.async_route_and_generate",
+        "core.brain.model_router.ModelRouter.async_route_and_generate",
         new_callable=AsyncMock,
     ) as mock_generate:
         mock_generate.return_value = {
@@ -40,7 +40,7 @@ async def test_generate_with_style():
     learner = StyleLearner()
 
     with patch(
-        "brain.model_router.ModelRouter.async_route_and_generate",
+        "core.brain.model_router.ModelRouter.async_route_and_generate",
         new_callable=AsyncMock,
     ) as mock_generate:
         mock_generate.return_value = {
@@ -60,7 +60,7 @@ async def test_sync_team_style():
     learner = StyleLearner()
 
     with patch(
-        "brain.model_router.ModelRouter.async_route_and_generate",
+        "core.brain.model_router.ModelRouter.async_route_and_generate",
         new_callable=AsyncMock,
     ) as mock_generate:
         mock_generate.return_value = {"text": '{"python": {"naming_convention": "snake_case"}}'}
