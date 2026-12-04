@@ -11,6 +11,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
 
@@ -84,3 +86,75 @@ def test_build_ignores_is_driven_by_registry_entry(tmp_path):
     registry["entries"] = []  # mirror decommissioned → glob disappears
     path.write_text(json.dumps(registry), encoding="utf-8")
     assert "demo/**" not in dupes.build_ignores(path).split(",")
+
+
+def _committed_pair(root):
+    # বাংলা মন্তব্য: আসল Git rename evidence; কোনো basename অনুমান নয়।
+    import subprocess
+
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, check=True)
+
+    git("init", "-q")
+    git("config", "user.name", "Regression Test")
+    git("config", "user.email", "test@example.invalid")
+    for name in ("old.py", "peer.py"):
+        (root / name).write_text("def original():\n    return 42\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-qm", "baseline")
+    return git
+
+
+@pytest.mark.parametrize("baseline_has_clone", [True, False])
+def test_isolated_baseline_reads_git_confirmed_rename(tmp_path, monkeypatch, baseline_has_clone):
+    git = _committed_pair(tmp_path)
+    git("mv", "old.py", "moved.py")
+    clone = dupes.Clone("exact", "python", 2, 10, "moved.py", 1, 2, "peer.py", 1, 2)
+    calls = []
+
+    def scanner(command, cwd):
+        calls.append(command)
+        # বাংলা মন্তব্য: scanner-এ বর্তমান নয়, base-এর আসল bytes-ই পৌঁছাতে হবে।
+        assert (cwd / "moved.py").read_bytes() == git("show", "HEAD:old.py").stdout
+        assert (cwd / "peer.py").read_bytes() == git("show", "HEAD:peer.py").stdout
+
+    monkeypatch.setattr(dupes, "run_command", scanner)
+    monkeypatch.setattr(dupes, "_load_clones", lambda *args: [clone] if baseline_has_clone else [])
+    assert dupes._isolated_clone_exists(
+        iso_parent=tmp_path, root=tmp_path, base_ref="HEAD", clone=clone,
+        jscpd=["jscpd"], args=dupes.parse_args([]),
+    ) is baseline_has_clone
+    assert len(calls) == 1
+
+
+def test_new_file_with_existing_basename_is_not_a_rename(tmp_path, monkeypatch):
+    _committed_pair(tmp_path)
+    nested = tmp_path / "new"
+    nested.mkdir()
+    (nested / "old.py").write_text("def original():\n    return 42\n", encoding="utf-8")
+    clone = dupes.Clone("exact", "python", 2, 10, "new/old.py", 1, 2, "peer.py", 1, 2)
+    calls = []
+    monkeypatch.setattr(dupes, "run_command", lambda *args: calls.append(args))
+    assert not dupes._isolated_clone_exists(
+        iso_parent=tmp_path, root=tmp_path, base_ref="HEAD", clone=clone,
+        jscpd=["jscpd"], args=dupes.parse_args([]),
+    )
+    assert calls == []
+
+
+def test_report_directory_is_absolute_for_both_scanner_worktrees(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(dupes, "_changed_files_against_base", lambda *args: {"source.py"})
+    monkeypatch.setattr(dupes, "resolve_jscpd", lambda *args: ["jscpd"])
+    monkeypatch.setattr(dupes, "_add_baseline_worktree", lambda *args: tmp_path / "base")
+    monkeypatch.setattr(dupes, "_remove_baseline_worktree", lambda *args: None)
+    outputs = []
+
+    def scan(**kwargs):
+        outputs.append(kwargs["output_dir"])
+        return dupes.PassResult(kwargs["name"], [], [])
+
+    monkeypatch.setattr(dupes, "run_pass", scan)
+    assert dupes.main(["--report-dir", "reports"]) == 0
+    assert outputs == [tmp_path / "reports", tmp_path / "reports"]
+    assert (tmp_path / "reports/duplicate-regression-summary.json").is_file()
