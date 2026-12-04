@@ -46,6 +46,7 @@ def flow(tmp_path, monkeypatch):
     monkeypatch.setattr(security, "_ADMIN_REVOCATION_CACHE", collections.OrderedDict())
     redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
     monkeypatch.setattr(redis_manager, "_client", redis)
+    monkeypatch.setattr(redis_manager, "_initialized", True)
 
     def sign_in(credentials):
         # বাংলা: কেবল external identity-provider transport বদল; app role/JWT/authdecision নয়।
@@ -360,3 +361,31 @@ def test_same_refresh_token_has_only_one_concurrent_winner(flow):
         claims["tfid"]
         == jwt.decode(original["refresh_token"], options={"verify_signature": False})["tfid"]
     )
+
+
+def test_admin_login_read_refresh_and_logout_with_real_history_route(flow, monkeypatch):
+    import json
+
+    from core.agents.infrastructure.disaster_recovery_agent import disaster_recovery_agent
+
+    # বাংলা: actual admin handler-এর শুধু Redis transport fake; DR/live backup চালানো নয়।
+    monkeypatch.setenv("ENABLE_DISASTER_RECOVERY_AGENT", "true")
+    history = [{"backup_id": "fixture_verified_backup", "status": "success"}]
+    flow.client.portal.call(
+        flow.redis.set, disaster_recovery_agent.backup_history_key, json.dumps(history)
+    )
+    session = login(flow, ADMIN_EMAIL)
+    path = "/api/admin/infrastructure/disaster-recovery/backups"
+    response = flow.client.get(path, headers=bearer(session["access_token"]))
+    assert response.status_code == 200
+    assert response.json() == {"status": "success", "total_backups": 1, "recent": history}
+    rotated = flow.client.post("/api/v1/auth/refresh", json={})
+    assert rotated.status_code == 200
+    assert flow.client.get(path, headers=bearer(rotated.json()["access_token"])).status_code == 200
+    assert (
+        flow.client.post(
+            "/api/v1/auth/logout", headers=bearer(rotated.json()["access_token"])
+        ).status_code
+        == 200
+    )
+    assert flow.client.get(path, headers=bearer(rotated.json()["access_token"])).status_code == 401
