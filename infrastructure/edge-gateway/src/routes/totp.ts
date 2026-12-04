@@ -11,6 +11,9 @@ import {
 } from '../lib/edgeRuntime';
 
 const TOTP_ISSUER = 'SupremeAI Studio';
+// #1590: authenticator label when the caller sends no userEmail. A neutral
+// label, never a real mailbox — admin identities live only in env/vault.
+const DEFAULT_TOTP_ACCOUNT = 'admin';
 
 async function loadTotpSecretFromPrefs(
   upstreamOrigin: string,
@@ -103,7 +106,7 @@ async function handleTotpSubRoute(context: PagesContext): Promise<Response> {
   if (subPath === 'status' && request.method === 'GET') {
     const userEmail =
       (incomingUrl.searchParams.get('userEmail') || '').trim().toLowerCase() ||
-      'operator@supremeai.bd';
+      DEFAULT_TOTP_ACCOUNT;
     const vaultEntry = await loadTotpSecretFromPrefs(upstreamOrigin, authHeader);
     const enrolled = Boolean(envSecret || vaultEntry?.enrolled);
     const source = envSecret ? 'env' : vaultEntry?.enrolled ? 'user_vault' : 'none';
@@ -151,7 +154,7 @@ async function handleTotpSubRoute(context: PagesContext): Promise<Response> {
       }
     }
 
-    const userEmail = (body.userEmail || 'operator@supremeai.bd').trim().toLowerCase();
+    const userEmail = (body.userEmail || DEFAULT_TOTP_ACCOUNT).trim().toLowerCase();
     const secret = generateEdgeBase32Secret(20);
     await saveTotpToPrefs(upstreamOrigin, authHeader, secret, false);
 

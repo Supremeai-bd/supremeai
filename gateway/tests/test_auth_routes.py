@@ -142,7 +142,7 @@ class TestLoginEndpoint:
         assert resp.status_code == 422
 
     def test_admin_role_assigned_only_if_in_settings_emails(self, client):
-        # বাংলা মন্তব্য: "hacker-admin@gmail.com" ইমেইলে "admin" সাবস্ট্রিং থাকলেও সে যেন এডমিন রোল না পায়, তা নিশ্চিত করার জন্য টেস্ট।
+        # বাংলা মন্তব্য: "hacker-admin@example.com" ইমেইলে "admin" সাবস্ট্রিং থাকলেও সে যেন এডমিন রোল না পায়, তা নিশ্চিত করার জন্য টেস্ট।
         with (
             patch("api.routes.auth.db.client") as mock_supabase_client,
             patch("api.routes.auth.settings.admin_emails", ["admin@supremeai.dev"]),
@@ -155,7 +155,7 @@ class TestLoginEndpoint:
             # Case 1: Substring containing "admin" but not in whitelist should be "user"
             resp = client.post(
                 "/auth/login",
-                json={"username": "hacker-admin@gmail.com", "password": _FAKE_PW},
+                json={"username": "hacker-admin@example.com", "password": _FAKE_PW},
             )
             assert resp.status_code == 200
             assert resp.json()["role"] == "user"
