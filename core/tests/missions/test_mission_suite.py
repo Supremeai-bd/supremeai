@@ -18,16 +18,10 @@ import pytest
 
 
 def _admin_token() -> str:
-    """Mints a valid admin JWT (test env — same secret the backend verifies)."""
-    import jwt
+    """Mints a valid admin JWT via the real admin-portal (step-up) issuer (#1585)."""
+    from core.api.routes.admin_auth import issue_admin_portal_token
 
-    from core.config import settings
-
-    return jwt.encode(
-        {"sub": "mission-admin", "role": "admin", "exp": int(time.time()) + 3600},
-        settings.jwt_secret,
-        algorithm="HS256",
-    )
+    return issue_admin_portal_token("mission-admin")
 
 
 # ---------------------------------------------------------------------------
@@ -159,16 +153,11 @@ class TestMissionAdminSurface:
         assert isinstance(res.json(), list)
 
     def test_stats_requires_admin_role(self):
-        import jwt as pyjwt
-
-        from core.config import settings
+        from core.api.routes.auth import create_access_token
 
         client = self._client()
-        user_token = pyjwt.encode(
-            {"sub": "plain-user", "role": "user", "exp": int(time.time()) + 3600},
-            settings.jwt_secret,
-            algorithm="HS256",
-        )
+        # বাংলা (#1585): আসল /login issuer-এর token (iss/aud সহ) — বৈধ কিন্তু non-admin → 403।
+        user_token = create_access_token({"sub": "plain-user", "role": "user"})
         res = client.get("/api/v1/admin/stats", headers={"Authorization": f"Bearer {user_token}"})
         assert res.status_code == 403
 

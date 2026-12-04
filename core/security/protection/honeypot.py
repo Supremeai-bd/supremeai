@@ -57,6 +57,27 @@ class HoneypotMiddleware:
             "/signup",
         )
 
+    @staticmethod
+    def _strip_multipart_delimiters(body_str: str, headers) -> str:
+        """multipart/form-data-র boundary delimiter লাইন বাদ দেয় (#1585)।
+
+        বাংলা মন্তব্য: শেষ delimiter (`--{boundary}--` + CRLF) strict SQLi signature (`--` + whitespace)-এর
+        সাথে মিলে যেত → প্রতিটি browser file upload 418 + ১ ঘণ্টা IP-ব্লক। শুধু
+        delimiter বাদ যায়; field-এর কনটেন্ট আগের মতোই স্ক্যান হয় (detection দুর্বল নয়)।
+        """
+        content_type = ""
+        for hname, hval in headers or []:
+            if hname == b"content-type":
+                content_type = hval.decode("latin-1", errors="ignore")
+                break
+        if "multipart/form-data" not in content_type.lower():
+            return body_str
+        match = re.search(r'boundary="?([^";\s]+)"?', content_type, re.IGNORECASE)
+        if not match:
+            return body_str
+        delimiter = "--" + match.group(1)
+        return body_str.replace(delimiter + "--", "\n").replace(delimiter, "\n")
+
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             await self.app(scope, receive, send)
@@ -142,7 +163,9 @@ class HoneypotMiddleware:
             await self.app(scope, passthrough_receive, send)
             return
 
-        body_str = body_bytes.decode("utf-8", errors="ignore")
+        body_str = self._strip_multipart_delimiters(
+            body_bytes.decode("utf-8", errors="ignore"), scope.get("headers")
+        )
         query_str = scope.get("query_string", b"").decode("utf-8", errors="ignore")
 
         # FIX (P1, review 2026-09-12): full signature set only on security

@@ -27,6 +27,7 @@ from fastapi import WebSocketDisconnect
 
 from core.config import settings
 from core.messaging.event_bus import ErrorEvent, error_event_bus
+from core.security import JWT_AUDIENCE, JWT_ISSUER
 
 ALG = "HS256"
 
@@ -36,6 +37,9 @@ def make_token(role: str = "admin", expires_in: int = 3600, secret: str | None =
         "sub": "user-1",
         "role": role,
         "exp": datetime.now(UTC) + timedelta(seconds=expires_in),
+        # বাংলা (#1585): আসল issuer-এর মতো iss/aud — socket এখন AuthMiddleware-এর সমান যাচাই করে।
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
     }
     return jwt.encode(payload, secret or settings.jwt_secret, algorithm=ALG)
 
@@ -242,6 +246,25 @@ async def test_listener_survives_unexpected_broadcast_error(manager, monkeypatch
 
 async def test_missing_token_rejected():
     assert await wh.verify_hitl_token(FakeHITLSocket()) is False
+
+
+async def test_legacy_token_without_audience_rejected():
+    """#1585: iss/aud-হীন token (B4-পূর্ব ধাঁচ) আর socket খুলতে পারে না।"""
+    legacy = jwt.encode(
+        {"sub": "user-1", "role": "admin", "exp": datetime.now(UTC) + timedelta(seconds=60)},
+        settings.jwt_secret,
+        algorithm=ALG,
+    )
+    ws = FakeHITLSocket(headers={"Authorization": f"Bearer {legacy}"})
+    assert await wh.verify_hitl_token(ws) is False
+
+
+async def test_admin_portal_token_accepted():
+    """#1585: admin portal (step-up) token — আগে aud-হীন ছিল, এখন iss/aud সহ — socket খোলে।"""
+    from core.api.routes.admin_auth import issue_admin_portal_token
+
+    ws = FakeHITLSocket(headers={"Authorization": f"Bearer {issue_admin_portal_token('qa-admin')}"})
+    assert await wh.verify_hitl_token(ws) is True
 
 
 async def test_bearer_authorization_header_admin_accepted():

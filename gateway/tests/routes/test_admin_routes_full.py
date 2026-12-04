@@ -174,12 +174,18 @@ class TestFirebaseLogin:
         assert body["status"] == "authenticated"
         assert body["uid"] == UID
         assert body["role"] == "admin"
+        from core.security import JWT_AUDIENCE, JWT_ISSUER
+
+        # বাংলা (#1585): portal token এখন AuthMiddleware-এর iss/aud চুক্তি মানে + step-up চিহ্ন বহন করে।
         claims = pyjwt.decode(
             body["token"],
             _ADMIN_SETTINGS.jwt_secret,
             algorithms=["HS256"],
+            audience=JWT_AUDIENCE,
+            issuer=JWT_ISSUER,
         )
         assert claims["role"] == "admin" and claims["uid"] == UID
+        assert claims["method"] == "admin_portal"
 
     async def test_login_provisions_firestore_admin_doc(self, admin_env):
         http, fs, _ = admin_env
