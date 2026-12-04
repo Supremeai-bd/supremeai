@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""platform-agent (agent-11) scheduled sweep — nightly (nightly-ops.yml `0 3 * * *`).
+"""platform-agent (agent-11) scheduled sweep — nightly (nightly-ops.yml `0 21 * * *`).
 
 Rules: AGENTS.md — the Single Door SSOT (`রোল: watcher`; #2841, #1526).
 Probes every connected 3rd-party platform with its REAL API keys (pulled from

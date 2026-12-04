@@ -46,7 +46,7 @@ def enabled(job, *, event="workflow_dispatch", arms="", online=True, main=True, 
     settings.update(values or {})
     settings["arms"] = arms
     replacements = {
-        "github.event_name": event, "github.event.schedule": "0 3 * * *",
+        "github.event_name": event, "github.event.schedule": "0 21 * * *",
         "github.ref": "refs/heads/main" if main else "refs/heads/rehearsal",
         "needs.resolve-execution-tier.outputs.is_local_online": "true" if online else "false",
         "needs.evaluate-opportunistic-audit.outputs.should_run": "false",

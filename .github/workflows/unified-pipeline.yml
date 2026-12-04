@@ -29,7 +29,7 @@ on:
   repository_dispatch:
     types: [public-main-push]
   schedule:
-    - cron: "23 2 * * *"
+    - cron: "0 21 * * *" # 03:00 Asia/Dhaka (owner 2026-12-04: all schedules at BD 3 AM)
   workflow_dispatch:
     inputs:
       force_cloud:
@@ -2495,7 +2495,8 @@ jobs:
         if: matrix.repo == github.repository && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
           GH_TOKEN: ${{ github.token }}
-          WEEKDAY: ${{ github.event_name == 'schedule' && '7' || '0' }}
+          # Cron fires 21:00 UTC = 03:00 BD next day: UTC Saturday (6) = BD Sunday 03:00.
+          WEEKDAY: ${{ github.event_name == 'schedule' && '6' || '0' }}
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/bundles"; mkdir -p "$work"
