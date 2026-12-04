@@ -155,7 +155,7 @@ pytest_full_run_results.txt
 lint-results.json
 *-baseline.json
 !frontend/knip-baseline.json
-!backend/full-suite-baseline.json
+!config/ci/full-suite-baseline.json
 awaits_to_fix.json
 
 # ------------------------------------------------------------------------------

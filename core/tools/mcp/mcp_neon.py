@@ -11,7 +11,14 @@ import os
 from enum import StrEnum
 from typing import Any
 
-import psycopg2
+# বাংলা মন্তব্য (#543 / #1580): psycopg2-binary ইচ্ছাকৃতভাবে ঐচ্ছিক (`mcp-tools` poetry group) —
+# prod image-এ নেই। top-level hard import-এ এই MCP মডিউল import-ই ক্র্যাশ করত, ফলে
+# skill_manager.get_skill (try-এর বাইরে import) ModuleNotFoundError ছুড়ত। এখন সেফ ইমপোর্ট:
+# ড্রাইভার না থাকলে _get_connection() None দেয় (সব tool আগেই "connect failed" পথ সামলায়)।
+try:
+    import psycopg2
+except ImportError:
+    psycopg2 = None
 from pydantic import BaseModel, ConfigDict, Field
 
 from core.config import settings
@@ -48,6 +55,11 @@ def _get_connection(db_url: str | None = None):
     """PostgreSQL কানেকশন পায়।"""
     target_url = db_url or _get_neon_db_url()
     if not target_url or target_url.startswith("sqlite"):
+        return None
+    if psycopg2 is None:
+        logger.warning(
+            "psycopg2 not installed — Neon DB tools disabled (install with `poetry install --with mcp-tools`)"
+        )
         return None
     try:
         conn = psycopg2.connect(target_url)

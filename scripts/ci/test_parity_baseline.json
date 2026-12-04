@@ -101,7 +101,6 @@
     "scripts/ci/docs_garbage_tree_sweep.py",
     "scripts/ci/enforce_circle_boundaries.py",
     "scripts/ci/env_mode_guard.py",
-    "scripts/ci/full_suite_ratchet_gate.py",
     "scripts/ci/generate_agents_md.py",
     "scripts/ci/generate_audit_summary.py",
     "scripts/ci/generate_changelog.py",

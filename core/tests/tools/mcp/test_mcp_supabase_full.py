@@ -2,9 +2,9 @@
 
 The MCP tool functions are decorated with ``FastMCP.tool`` which returns
 the original function, so the underlying coroutines are callable
-directly.  All database access is faked: ``psycopg2.connect`` is
-monkeypatched (see conftest — psycopg2 itself is only an optional
-dependency) and admin authorization is controlled through the
+directly.  All database access is faked: the module-level ``psycopg2``
+binding is swapped for a stub (psycopg2 itself is only an optional
+dependency, #543 — absent in CI and the prod image) and admin authorization is controlled through the
 ``ADMIN_AUTHORIZED`` env var that ``utils.environment.is_admin_authorized``
 reads.
 """
@@ -12,6 +12,7 @@ reads.
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -85,9 +86,9 @@ def _db_url(monkeypatch, url: str | None = "postgresql://u:p@db.example/testdb")
 
 def _connect(monkeypatch, conn: FakeConn | None) -> None:
     if conn is None:
-        monkeypatch.setattr(ms.psycopg2, "connect", lambda *a, **kw: None)
+        monkeypatch.setattr(ms, "psycopg2", SimpleNamespace(connect=lambda *a, **kw: None))
     else:
-        monkeypatch.setattr(ms.psycopg2, "connect", lambda *a, **kw: conn)
+        monkeypatch.setattr(ms, "psycopg2", SimpleNamespace(connect=lambda *a, **kw: conn))
 
 
 def _jq(payload: str) -> dict[str, Any]:
@@ -121,7 +122,14 @@ class TestHelpers:
         def boom(*a, **kw):
             raise RuntimeError("connection refused now")
 
-        monkeypatch.setattr(ms.psycopg2, "connect", boom)
+        monkeypatch.setattr(ms, "psycopg2", SimpleNamespace(connect=boom))
+        assert ms._get_connection() is None
+
+    def test_get_connection_without_driver_returns_none(self, monkeypatch):
+        # #543: psycopg2 optional — prod image-এ ড্রাইভার নেই; import ক্র্যাশ নয়, None।
+        _authorized(monkeypatch)
+        _db_url(monkeypatch, "postgresql://bad")
+        monkeypatch.setattr(ms, "psycopg2", None)
         assert ms._get_connection() is None
 
     def test_handle_db_error_mapping(self):
