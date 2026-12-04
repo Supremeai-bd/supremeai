@@ -2,11 +2,11 @@
   "_meta": {
     "issue": "#1580 Phase 1z",
     "generated_on": "2026-12-04",
-    "main_commit": "b5881f6 (+ #1580 batch 4: 212 -> 193)",
+    "main_commit": "3cc94ba (+ #1743 protected swallow sites: 193 -> 192)",
     "environment": "python 3.11 + core/requirements.lock + gateway/requirements.lock + CI test plugins (setup-backend parity; no psycopg2)",
     "command": "python -m pytest <suite> -o addopts='' -q -rfE -p no:cacheprovider --timeout=60 --continue-on-collection-errors  (suites: core/tests, gateway, tests; from repo root)",
     "counts": {
-      "core": 90,
+      "core": 89,
       "gateway": 58,
       "tests": 45
     },
@@ -25,7 +25,6 @@
     "core/tests/core/test_config_additional.py::test_settings_raises_when_production_secret_missing",
     "core/tests/core/test_core_feature_flags.py::test_all_integration_flags_default_false_without_db",
     "core/tests/core/test_grpc_client.py",
-    "core/tests/core/test_no_silent_exception_swallow.py::test_zero_silent_exception_swallows_in_production_code",
     "core/tests/core/test_proactive_health_guardian.py::test_alert_buffer_bounded",
     "core/tests/core/test_proactive_health_guardian.py::test_ci_probe_skips_without_env",
     "core/tests/core/test_proactive_health_guardian.py::test_guardian_cycle_calls_auto_pr_pipeline_for_critical_automatic",
