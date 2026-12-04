@@ -212,7 +212,7 @@ def test_full_health_belongs_to_the_daily_arm_not_unified():
     workflows = REPO_ROOT / '.github/workflows'
     daily = yaml.safe_load((workflows / 'ops-maintenance.yml').read_text())['jobs']['daily-10am-bdt-health-report']
     quick = yaml.safe_load((workflows / 'unified-pipeline.yml').read_text())['jobs']['service-health']
-    assert "github.event.schedule == '0 3 * * *'" in daily['if']
+    assert "github.event.schedule == '0 21 * * *'" in daily['if']
     assert any('--pipeline-snapshot' in step.get('run', '') for step in daily['steps'])
     assert any('--quick-liveness' in step.get('run', '') for step in quick['steps'])
     assert not any('--pipeline-snapshot' in step.get('run', '') for step in quick['steps'])

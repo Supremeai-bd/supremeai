@@ -247,3 +247,33 @@ export async function pullSecretsIntoProcessEnv(): Promise<{ loaded: number; ski
     return { loaded: 0, skipped: true };
   }
 }
+
+/**
+ * INTERNAL ONLY — the single value-reading path for `infisical.verify_keys` (src/lib/key_probe.ts).
+ * Values stay inside the Tower process: they go into provider auth headers and nowhere else.
+ * Never return the result of this function from a tool (test_infisical_verify_keys.ts pins the
+ * only importer). null = vault not configured/unreachable; the caller then falls back to env.
+ */
+export async function readVaultSecretsForProbe(): Promise<Map<string, string> | null> {
+  const { clientId, clientSecret, projectId, environment, token: directToken } = env.infisical;
+  if (((!clientId || !clientSecret) && !directToken) || !projectId) return null;
+  try {
+    const token = await getAccessToken();
+    const workspaceId = await resolveWorkspaceId(projectId, token);
+    const envSlug = !environment || environment === "production" ? "prod" : environment;
+    const qs = new URLSearchParams({ workspaceId, environment: envSlug, secretPath: "/", includeImports: "true", recursive: "true" });
+    const res = await httpRequest(`${INFISICAL_URL}/api/v3/secrets/raw?${qs}`, {
+      headers: bearerAuth(token), timeoutMs: 15000, retries: 0,
+    });
+    if (!res.ok) return null;
+    const out = new Map<string, string>();
+    for (const s of ((res.data as any)?.secrets ?? []) as Array<Record<string, unknown>>) {
+      const key = String(s.secretKey ?? s.key ?? "").toUpperCase();
+      const value = s.secretValue ?? s.value;
+      if (key && typeof value === "string" && value) out.set(key, value);
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
