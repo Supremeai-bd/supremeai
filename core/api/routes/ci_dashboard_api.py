@@ -274,7 +274,8 @@ async def receive_ci_webhook(payload: WebhookPayload):
     """
     Receive CI summary from GitHub Actions workflow.
 
-    Called by ci_summary_v2.py after generating summary.
+    No in-repo sender since core/github/scripts/ci_summary_v2.py was deleted
+    (#1612); external callers must authenticate as below.
     Expects X-CI-Webhook-Secret header for verification.
     """
     # বাংলা মন্তব্য (Wave-1 security fix): তিনটি দুর্বলতা ঠিক করা হলো —
