@@ -698,7 +698,10 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
       inputSchema: {
         repo: z.string().optional().describe("Target repo (default: Supremeai-bd/supremeai)"),
-        per_page: z.number().optional().describe("Max alerts to return (default: 30)"),
+        // বাংলা মন্তব্য: #1572 — per_page স্কিমা-টেক্সট এখন বাস্তবতার সাথে ওয়েল্ড করা (#2614 S2 drift guard)।
+        per_page: z.number().optional().describe(
+          "GitHub-REST page-size, fully honored (#2614 live-verified): precedence per_page ?? default 30, clamped to GitHub's 1..100 envelope. A param-dropped call degrades to the 30-alert default (e.g. camelCase perPage), not a page-lock — re-probe with per_page=100 before filing an outage",
+        ),
       },
       outputSchema: targetEchoSchema,
     },
@@ -706,7 +709,8 @@ export async function registerGitHubTools(server: McpServer): Promise<void> {
       const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
       if (!token) return { isError: true, content: [{ type: "text" as const, text: "GITHUB_TOKEN or GH_TOKEN missing." }] };
       const ownerRepo = repo && repo.includes("/") ? repo : `Supremeai-bd/${repo || "supremeai"}`;
-      const limit = Math.min(Math.max(per_page ?? 30, 1), 100);
+      // বাংলা মন্তব্য: #1572 — ইনলাইন ক্ল্যাম্প বাদ; resolvePerPage রুটের মধ্য দিয়ে (#2614 S3 wiring), ডিফল্ট ৩০ অক্ষত।
+      const limit = resolvePerPage(per_page, undefined, 30);
       const res = await fetch(`https://api.github.com/repos/${ownerRepo}/dependabot/alerts?state=open&per_page=${limit}`, {
         headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "SupremeAI-MCP-Tower" },
       });
