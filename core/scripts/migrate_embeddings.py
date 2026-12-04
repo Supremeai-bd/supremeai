@@ -31,7 +31,9 @@ async def migrate_embeddings():
 
         supabase = create_client(url, key)
         logger.info("Fetching existing records from ai_memory...")
-        response = await supabase.table("ai_memory").select("id, summary, embedding").execute()
+        response = await asyncio.to_thread(
+            supabase.table("ai_memory").select("id, summary, embedding").execute
+        )
         records = response.data
 
         if not records:
@@ -55,11 +57,11 @@ async def migrate_embeddings():
                     )
                     continue
 
-                await (
+                await asyncio.to_thread(
                     supabase.table("ai_memory")
                     .update({"embedding": new_embedding})
                     .eq("id", record_id)
-                    .execute()
+                    .execute
                 )
                 logger.info(f"[{i + 1}/{len(records)}] Re-encoded record {record_id}.")
             except Exception as exc:

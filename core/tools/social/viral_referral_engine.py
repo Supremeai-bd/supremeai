@@ -1,3 +1,4 @@
+import asyncio
 import contextlib
 import os
 import time
@@ -102,12 +103,12 @@ class ViralReferralEngine:
         record = None
         if db.client:
             try:
-                res = (
-                    await db.service_client.table("referral_codes")
+                res = await asyncio.to_thread(
+                    db.service_client.table("referral_codes")
                     .select("*")
                     .eq("code", referral_code)
                     .eq("status", "active")
-                    .execute()
+                    .execute
                 )
                 rows = res.data
                 if rows:
@@ -145,12 +146,14 @@ class ViralReferralEngine:
         }
         if db.client:
             try:
-                await db.service_client.table("referral_redemptions").insert(redemption).execute()
-                await (
+                await asyncio.to_thread(
+                    db.service_client.table("referral_redemptions").insert(redemption).execute
+                )
+                await asyncio.to_thread(
                     db.service_client.table("referral_codes")
                     .update({"redeemed_count": record.get("redeemed_count", 0) + 1})
                     .eq("code", referral_code)
-                    .execute()
+                    .execute
                 )
             except Exception as exc:
                 logger.debug(f"Referral redemption persistence failed: {exc}")
