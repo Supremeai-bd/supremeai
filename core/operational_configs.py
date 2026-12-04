@@ -54,16 +54,20 @@ _VALID_CATEGORIES = frozenset(DEFAULTS.keys())
 _JSON_PATH = Path(__file__).resolve().parent / "operational_configs.json"
 
 
-def _load_json() -> dict[str, dict[str, Any]]:
-    if _JSON_PATH.exists():
+def load_json_dict(path: Path) -> dict[str, Any]:
+    if path.exists():
         try:
-            with open(_JSON_PATH, encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 data = json.load(f)
             if isinstance(data, dict):
                 return {k: v for k, v in data.items() if not k.startswith("_")}
         except (OSError, json.JSONDecodeError):
             pass
     return {}
+
+
+def _load_json() -> dict[str, dict[str, Any]]:
+    return load_json_dict(_JSON_PATH)
 
 
 def _validate(cfg: dict[str, dict[str, Any]]) -> None:

@@ -137,8 +137,7 @@ function matchRule(name: string, rules: ToolCapabilityRule[]): ToolCapabilityRul
  * Async capability resolver — replaces classifyToolCapability().
  * Reads from DB registry (fail-closed: DB down → seed map).
  */
-export async function getToolCapability(name: string): Promise<McpCapabilityMetadata> {
-  const rules = await loadCapabilityRules();
+function resolveFromRules(name: string, rules: ToolCapabilityRule[]): McpCapabilityMetadata {
   const rule = matchRule(name, rules);
   return {
     name,
@@ -151,22 +150,16 @@ export async function getToolCapability(name: string): Promise<McpCapabilityMeta
   };
 }
 
+export async function getToolCapability(name: string): Promise<McpCapabilityMetadata> {
+  return resolveFromRules(name, await loadCapabilityRules());
+}
+
 /**
  * Sync capability resolver — for call sites that can't await.
  * Uses cached rules (seed after first load, or seed immediately if never loaded).
  */
 export function getToolCapabilitySync(name: string): McpCapabilityMetadata {
-  const rules = _cache ?? SEED_RULES;
-  const rule = matchRule(name, rules);
-  return {
-    name,
-    kind: "tool",
-    access: rule.access,
-    requiredScope: rule.requiredScope ?? undefined,
-    riskLevel: rule.riskLevel,
-    dataClassification: rule.dataClass,
-    approvalRequired: rule.approvalRequired,
-  };
+  return resolveFromRules(name, _cache ?? SEED_RULES);
 }
 
 /** Seed the cache from embedded rules (called at startup). */

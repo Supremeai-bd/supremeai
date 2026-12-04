@@ -140,7 +140,10 @@ export function isPublicSafeResource(uri: string): boolean {
  * the capability registry is primed at startup (primeCapabilityCache).
  */
 export function classifyToolCapability(name: string): McpCapabilityMetadata {
-  return getToolCapabilitySync(name);
+  if (name === "github_list_secrets") {
+    return { name, kind: "tool", access: "restricted", riskLevel: "R4", dataClassification: "secret", approvalRequired: true };
+  }
+  return getToolCapabilitySync(name) ?? { name, kind: "tool", access: "restricted", riskLevel: "R2", dataClassification: "internal", approvalRequired: false };
 }
 
 primeCapabilityCache();

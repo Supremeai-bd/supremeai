@@ -207,7 +207,8 @@ async def change_platform(*, settings: dict | None = None, flag: dict | None = N
         except Exception:
             # SSOT write failed — keep local-dict behavior as fallback, do not
             # block the platform update.
-            pass
+            import logging
+            logging.getLogger(__name__).debug("feature_flag_service SSOT write failed", exc_info=True)
         config['featureFlags'][name] = flag['enabled']
         if name == 'maintenance_mode':
             config['maintenanceMode'] = flag['enabled']
