@@ -179,10 +179,15 @@ def get_current_platform_admin(payload: dict = Depends(get_current_admin)) -> di
     global usage controls must remain restricted to the explicitly configured
     platform administrator identities.
     """
-    subject = str(payload.get("sub") or payload.get("email") or "").strip().lower()
-    configured = {str(email).strip().lower() for email in settings.admin_emails if email}
-    if not subject or subject not in configured:
-        logger.warning("Platform-admin access denied for subject=%s", subject or "unknown")
+    # বাংলা মন্তব্য: login-এর signed sub হলো provider UID, email নয়; দুটোই allowlist-compatible।
+    identities = {
+        value.strip().lower()
+        for key in ("sub", "email")
+        if isinstance(value := payload.get(key), str) and value.strip()
+    }
+    configured = {email.strip().lower() for email in settings.admin_emails if isinstance(email, str)}
+    if not identities.intersection(configured):
+        logger.warning("Platform-admin access denied for non-allowlisted identity")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Platform administrator access required",
