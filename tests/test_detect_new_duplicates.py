@@ -58,7 +58,7 @@ def test_missing_optional_fields_degrade_to_zero_not_crash():
 def test_build_ignores_appends_registry_mirror_globs():
     """#990 Phase 3: mirror ignores now come from mirror_registry.json, not code."""
     globs = dupes.build_ignores().split(",")
-    for mirror in ("browser/url_policy.py", "studio/**", "core/github/**", "scripts/ops/**"):
+    for mirror in ("browser/url_policy.py", "studio/**", "scripts/ops/**"):
         assert mirror in globs, f"registry mirror {mirror} missing from build_ignores()"
     # technical ignores unchanged
     for tech in ("**/archive/**", "**/node_modules/**", "**/*.md", "tests/fixtures/**"):
@@ -312,3 +312,178 @@ def test_cross_repo_invalid_snapshot_retains_online_failure_policy(tmp_path, mon
     assert "SKIPPED" in capsys.readouterr().out
     assert not (tmp_path / "reports/cross-repo-clone-summary.json").exists()
     download.assert_not_called()
+
+
+# বাংলা মন্তব্য (#1619): inert archive data; পুরনো unsafe API পরীক্ষায় নিষিদ্ধ।
+def _source_archive(entries):
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as archive:
+        for name, kind, content in entries:
+            member = tarfile.TarInfo(name)
+            member.type = kind
+            member.mode = 0o7777
+            member.linkname = "safe.txt" if kind in (tarfile.SYMTYPE, tarfile.LNKTYPE) else ""
+            member.size = len(content) if kind in (tarfile.REGTYPE, tarfile.AREGTYPE) else 0
+            archive.addfile(member, io.BytesIO(content) if member.size else None)
+    buffer.seek(0)
+    return tarfile.open(fileobj=buffer, mode="r:")
+
+
+def test_source_archive_preserves_bytes_layout_and_executable_bit(tmp_path):
+    entries = [("repo/", tarfile.DIRTYPE, b""), ("repo/src/tool.sh", tarfile.REGTYPE, b"fixture\n")]
+    destination = tmp_path / "snapshot"
+    with _source_archive(entries) as archive:
+        dupes._extract_source_snapshot(archive, destination, strip_root=True)
+    assert (destination / "src/tool.sh").read_bytes() == b"fixture\n"
+    assert (destination / "src/tool.sh").stat().st_mode & 0o7777 == 0o755
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["snapshot"]
+
+
+@pytest.mark.parametrize("name", ["../escaped.txt", "root/../../escaped.txt", "/escaped.txt", "C:/escaped.txt",
+                                 "root/C:/escaped.txt", "root\\escaped.txt"])
+def test_source_archive_rejects_nonportable_paths_before_file_writes(tmp_path, monkeypatch, name):
+    from unittest.mock import Mock
+
+    destination = tmp_path / "snapshot"
+    with _source_archive([("root/safe.txt", tarfile.REGTYPE, b"safe"), (name, tarfile.REGTYPE, b"inert")]) as archive:
+        extract = Mock(side_effect=AssertionError("invalid archive must fail before reading file content"))
+        monkeypatch.setattr(archive, "extractfile", extract)
+        with pytest.raises(tarfile.TarError):
+            dupes._extract_source_snapshot(archive, destination, strip_root=True)
+        extract.assert_not_called()
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("kind", [tarfile.SYMTYPE, tarfile.LNKTYPE, tarfile.FIFOTYPE, tarfile.CHRTYPE,
+                                 tarfile.BLKTYPE, tarfile.CONTTYPE])
+def test_source_archive_rejects_links_and_special_members(tmp_path, kind):
+    with _source_archive([("root/special", kind, b"inert")]) as archive:
+        with pytest.raises(tarfile.TarError):
+            dupes._extract_source_snapshot(archive, tmp_path / "snapshot", strip_root=True)
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("names", [["a/one.txt", "b/two.txt"], ["one.txt"], [], ["repo/same.txt", "repo/./same.txt"]])
+def test_source_archive_rejects_invalid_public_layouts(tmp_path, names):
+    with _source_archive([(name, tarfile.REGTYPE, b"inert") for name in names]) as archive:
+        with pytest.raises(tarfile.TarError):
+            dupes._extract_source_snapshot(archive, tmp_path / "snapshot", strip_root=True)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_source_archive_failed_copy_never_publishes_partial_tree(tmp_path, monkeypatch):
+    def broken_copy(source, output):
+        output.write(b"partial")
+        raise OSError("fixture disk error")
+
+    monkeypatch.setattr(dupes.shutil, "copyfileobj", broken_copy)
+    with _source_archive([("safe.txt", tarfile.REGTYPE, b"fixture")]) as archive:
+        with pytest.raises(OSError, match="fixture disk error"):
+            dupes._extract_source_snapshot(archive, tmp_path / "snapshot")
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_source_archive_does_not_overwrite_existing_output(tmp_path):
+    destination = tmp_path / "snapshot"
+    destination.mkdir()
+    (destination / "safe.txt").write_bytes(b"existing")
+    with _source_archive([("safe.txt", tarfile.REGTYPE, b"replacement")]) as archive:
+        with pytest.raises((FileExistsError, RuntimeError)):
+            dupes._extract_source_snapshot(archive, destination)
+    assert (destination / "safe.txt").read_bytes() == b"existing"
+
+
+def test_source_archive_rejects_file_directory_conflict_without_partial_output(tmp_path):
+    with _source_archive([("a", tarfile.REGTYPE, b"file"), ("a/b", tarfile.REGTYPE, b"child")]) as archive:
+        with pytest.raises((tarfile.TarError, OSError)):
+            dupes._extract_source_snapshot(archive, tmp_path / "snapshot")
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_snapshot_callers_do_not_use_unfiltered_tar_extraction(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    unsafe = Mock(side_effect=AssertionError("snapshot consumer must not call extractall"))
+    monkeypatch.setattr(tarfile.TarFile, "extractall", unsafe)
+    monkeypatch.setattr(dupes, "_get_json", lambda url: {"sha": "a" * 40})
+    monkeypatch.setattr(dupes.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(_public_snapshot_tarball()))
+    public_work = tmp_path / "public-work"
+    public_work.mkdir()
+    _, public = dupes.fetch_public_snapshot("fixture/repo", "main", public_work)
+    assert (public / "src/safe.txt").is_file()
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _committed_pair(repo)
+    private_work = tmp_path / "private-work"
+    private_work.mkdir()
+    private = dupes.snapshot_private(repo, private_work)
+    assert (private / "old.py").read_bytes() == (repo / "old.py").read_bytes()
+    assert not (private_work / "main-src.tar").exists()
+    unsafe.assert_not_called()
+
+
+def test_source_archive_normalizes_nonexecutable_permissions(tmp_path):
+    with _source_archive([("safe.txt", tarfile.REGTYPE, b"fixture")]) as archive:
+        archive.getmember("safe.txt").mode = 0o6666
+        dupes._extract_source_snapshot(archive, tmp_path / "snapshot")
+    assert (tmp_path / "snapshot/safe.txt").stat().st_mode & 0o7777 == 0o644
+
+
+def test_source_archive_does_not_follow_existing_output_symlink(tmp_path):
+    destination = tmp_path / "snapshot"
+    destination.symlink_to(tmp_path / "absent-output", target_is_directory=True)
+    with _source_archive([("safe.txt", tarfile.REGTYPE, b"fixture")]) as archive:
+        with pytest.raises(FileExistsError):
+            dupes._extract_source_snapshot(archive, destination)
+    assert destination.is_symlink()
+    assert not (tmp_path / "absent-output").exists()
+
+
+def test_source_archive_truncated_body_leaves_no_published_tree(tmp_path):
+    member = tarfile.TarInfo("safe.txt")
+    member.size = 1024
+    payload = member.tobuf() + b"inert"
+    with pytest.raises(tarfile.TarError):
+        with tarfile.open(fileobj=io.BytesIO(payload), mode="r:") as archive:
+            dupes._extract_source_snapshot(archive, tmp_path / "snapshot")
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_public_invalid_archive_removes_download_and_partial_snapshot(tmp_path, monkeypatch):
+    monkeypatch.setattr(dupes, "_get_json", lambda url: {"sha": "a" * 40})
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
+        member = tarfile.TarInfo("root/link")
+        member.type = tarfile.SYMTYPE
+        member.linkname = "safe.txt"
+        archive.addfile(member)
+    monkeypatch.setattr(dupes.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(buffer.getvalue()))
+    with pytest.raises(tarfile.TarError):
+        dupes.fetch_public_snapshot("fixture/repo", "main", tmp_path)
+    assert not (tmp_path / "public-src.tar.gz").exists()
+    assert not (tmp_path / "scan/public").exists()
+    assert not list(tmp_path.glob("scan/source-unpack-*"))
+
+
+def test_public_failed_download_removes_partial_archive(tmp_path, monkeypatch):
+    monkeypatch.setattr(dupes, "_get_json", lambda url: {"sha": "a" * 40})
+    monkeypatch.setattr(dupes.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"inert"))
+
+    def broken_download(source, output):
+        output.write(b"partial")
+        raise OSError("fixture download interrupted")
+
+    monkeypatch.setattr(dupes.shutil, "copyfileobj", broken_download)
+    with pytest.raises(OSError, match="fixture download interrupted"):
+        dupes.fetch_public_snapshot("fixture/repo", "main", tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("attribute,value", [("sparse", [(0, 1)]), ("size", -1)])
+def test_source_archive_rejects_sparse_or_invalid_size_metadata(tmp_path, attribute, value):
+    with _source_archive([("safe.txt", tarfile.REGTYPE, b"fixture")]) as archive:
+        setattr(archive.getmember("safe.txt"), attribute, value)
+        with pytest.raises(tarfile.TarError):
+            dupes._extract_source_snapshot(archive, tmp_path / "snapshot")
+    assert list(tmp_path.iterdir()) == []

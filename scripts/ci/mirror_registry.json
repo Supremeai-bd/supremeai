@@ -25,16 +25,6 @@
       "review_date": "2027-05-31"
     },
     {
-      "id": "in-repo/core-github",
-      "kind": "in-repo",
-      "source_ssot": "core/github/** (canonical governance copy)",
-      "consumer": "core/github/**",
-      "sync_mechanism": "self-canonical (#549) — dup-guard ignore এন্ট্রি ব্যাখ্যাসহ",
-      "proving_test": "tests/test_repo_paths.py",
-      "reason": "governance mirror (#549, plan_duplicate_refactors.py) — single-source সিদ্ধান্ত টেস্টে আটকে আছে",
-      "review_date": "2027-05-31"
-    },
-    {
       "id": "in-repo/scripts-ops-mirror",
       "kind": "in-repo",
       "source_ssot": "scripts/**",

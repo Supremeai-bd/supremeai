@@ -100,8 +100,6 @@ def category(paths: Iterable[str]) -> str:
         return "test mirror"
     if any(p.startswith("examples/") or "/examples/" in p for p in paths):
         return "example mirror"
-    if any(p.startswith(".github/") for p in paths) and any(p.startswith("core/github/") for p in paths):
-        return "governance mirror"
     if any(p.startswith("browser/") for p in paths) and any(p.startswith("core/browser/") for p in paths):
         return "browser/core mirror"
     if any(p.startswith("api-schemas/") for p in paths) and any("gateway/contracts" in p for p in paths):
@@ -149,7 +147,7 @@ def build_file_plans(inventory: dict[str, Any], root: Path, include_archive: boo
         canonical = group[0]
         duplicates = group[1:]
         refs = reference_counts(group, files)
-        if kind in {"contract mirror", "generated/schema mirror", "governance mirror", "browser/core mirror", "skills mirror", "test mirror", "example mirror"}:
+        if kind in {"contract mirror", "generated/schema mirror", "browser/core mirror", "skills mirror", "test mirror", "example mirror"}:
             confidence = "review"
             action = "Choose one SSOT and replace the other copy with generation, sync, or a thin compatibility wrapper; do not delete blindly."
             verification = ["Confirm which path is packaged/deployed.", "Find the generator or synchronization job.", "Add a parity test and document the ownership rule."]
