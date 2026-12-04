@@ -1,7 +1,6 @@
 # Secure billing and transactional routing endpoints
 # বাংলা মন্তব্য: ওয়ালেট ব্যালেন্স চেক, পেমেন্ট টপ-আপ, এবং স্ট্রাইপ/লোকাল পেমেন্ট গেটওয়ে ওয়েবহুক রাউট।
 
-import os
 import uuid
 from decimal import Decimal
 
@@ -329,11 +328,6 @@ async def stripe_webhook(request: Request, session: AsyncSession = Depends(get_d
 
     # Bangla comment: সিক্রেট বা সিগনেচার হেডার মিসিং থাকলে HTTP 400 রিজেক্ট করা হচ্ছে যাতে Stripe ফেইলিয়র সনাক্ত করতে পারে।
     if not STRIPE_WEBHOOK_SECRET or not sig_header:
-        if os.environ.get("ENV") == "test" or os.environ.get("PYTEST_CURRENT_TEST"):
-            logger.warning(
-                "Stripe webhook missing secret or header in test mode. Returning ignored status."
-            )
-            return {"status": "ignored"}
         logger.warning("Stripe webhook rejected: Missing webhook secret or signature header.")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -348,12 +342,17 @@ async def stripe_webhook(request: Request, session: AsyncSession = Depends(get_d
 
     try:
         event = stripe.Webhook.construct_event(payload, sig_header, STRIPE_WEBHOOK_SECRET)
+        # বাংলা মন্তব্য: pinned SDK17-এর Event/StripeObject dict নয়; শুধু verified event normalize।
+        if isinstance(event, stripe.Event):
+            event = event.to_dict()
+        if not isinstance(event, dict) or not isinstance(event.get("type"), str):
+            raise ValueError("Invalid event structure")
     except stripe.SignatureVerificationError as e:
         logger.warning("Invalid Stripe signature detected. Dropping request.")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid signature"
         ) from e
-    except (ValueError, AttributeError) as e:
+    except (ValueError, AttributeError, TypeError, KeyError) as e:
         logger.warning("Invalid Stripe webhook payload")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Payload validation failed"
@@ -362,9 +361,27 @@ async def stripe_webhook(request: Request, session: AsyncSession = Depends(get_d
     user_id: str | None = None
     try:
         if event["type"] == "payment_intent.succeeded":
-            payment_intent = event["data"]["object"]
-            user_id = payment_intent.get("metadata", {}).get("user_id")
-            amount_received = Decimal(str(payment_intent["amount_received"] / 100.0))
+            # বাংলা মন্তব্য: USD wallet-এ শুধু positive integer USD cents; float/FX অনুমান নয়।
+            data = event.get("data")
+            payment_intent = data.get("object") if isinstance(data, dict) else None
+            if not isinstance(payment_intent, dict):
+                raise HTTPException(status_code=400, detail="Invalid payment intent")
+            amount_cents = payment_intent.get("amount_received")
+            payment_id = payment_intent.get("id")
+            metadata = payment_intent.get("metadata", {})
+            if (
+                not isinstance(payment_id, str)
+                or not payment_id.strip()
+                or type(amount_cents) is not int
+                or amount_cents <= 0
+                or payment_intent.get("currency") != "usd"
+                or not isinstance(metadata, dict)
+            ):
+                raise HTTPException(status_code=400, detail="Invalid USD payment intent")
+            user_id = metadata.get("user_id")
+            if user_id is not None and (not isinstance(user_id, str) or not user_id.strip()):
+                raise HTTPException(status_code=400, detail="Invalid payment user reference")
+            amount_received = Decimal(amount_cents) / Decimal(100)
 
             if not user_id:
                 logger.error(f"Payment intent {payment_intent['id']} missing user_id in metadata.")
@@ -449,6 +466,9 @@ async def stripe_webhook(request: Request, session: AsyncSession = Depends(get_d
                 except Exception as exc:
                     logger.debug(f"PostHog subscription capture failed: {exc}")
 
+    except HTTPException:
+        # বাংলা মন্তব্য: validation/404-এর intentional HTTP contract broad catch ঢাকবে না।
+        raise
     except StaleDataError as e:
         logger.critical(
             f"Concurrency Failure on Webhook for user {user_id}. Requires manual intervention."

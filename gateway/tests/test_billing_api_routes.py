@@ -297,17 +297,18 @@ def _stripe_payment_intent_event(intent_id: str, amount_cents: int) -> dict:
             "object": {
                 "id": intent_id,
                 "amount_received": amount_cents,
+                "currency": "usd",  # বাংলা: verified provider currency, USD wallet contract।
                 "metadata": {"user_id": "user-1"},
             }
         },
     }
 
 
-async def test_stripe_webhook_missing_secret_test_mode_returns_ignored(billing_app):
+async def test_stripe_webhook_missing_secret_is_rejected_even_in_test_mode(billing_app):
     client, _factory, _auth = billing_app
     response = await client.post("/api/billing/webhook/stripe", content=b"{}")
-    assert response.status_code == 200
-    assert response.json() == {"status": "ignored"}
+    assert response.status_code == 400
+    assert response.json() == {"detail": "Missing Stripe webhook secret or signature header"}
 
 
 async def test_stripe_webhook_credits_wallet_exactly_once(billing_app, monkeypatch):
@@ -353,7 +354,7 @@ async def test_stripe_webhook_missing_metadata_is_ignored(billing_app, monkeypat
     client, _factory, _auth = billing_app
     event = {
         "type": "payment_intent.succeeded",
-        "data": {"object": {"id": "pi_nometa", "amount_received": 100, "metadata": {}}},
+        "data": {"object": {"id": "pi_nometa", "amount_received": 100, "currency": "usd", "metadata": {}}},
     }
     monkeypatch.setattr(billing_api, "STRIPE_WEBHOOK_SECRET", "whsec_test")
     monkeypatch.setattr(
