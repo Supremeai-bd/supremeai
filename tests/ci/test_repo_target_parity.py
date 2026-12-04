@@ -14,9 +14,7 @@ from __future__ import annotations
 
 import importlib.util
 import inspect
-import os
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -44,13 +42,13 @@ def test_create_group_issue_default_repo_canonical(monkeypatch):
     mod = _load_module("scripts/ci/create_group_issue.py", "create_group_issue_parity")
     monkeypatch.delenv("GH_REPO", raising=False)
     assert mod.DEFAULT_REPO == CANONICAL
+    # বাংলা (#1580): spec_from_file_location-এ লোড মডিউল `importlib.reload` নাম দিয়ে খুঁজে পায় না
+    # ("spec not found") — তাই একই loader দিয়ে পুনরায় execute করা হয় (import-time env read যাচাই)।
     monkeypatch.setenv("GH_REPO", "someone/else-repo")
-    import importlib as _il
-
-    _il.reload(mod)
+    mod = _load_module("scripts/ci/create_group_issue.py", "create_group_issue_parity")
     assert mod.DEFAULT_REPO == "someone/else-repo"
     monkeypatch.delenv("GH_REPO", raising=False)
-    _il.reload(mod)
+    mod = _load_module("scripts/ci/create_group_issue.py", "create_group_issue_parity")
     assert mod.DEFAULT_REPO == CANONICAL
 
 
@@ -167,6 +165,10 @@ _FAMILIES = {
     "env-fallback-arg": re.compile(
         r"""(?:environ\.get|getenv|getattr)\s*\([^)]*SaifulHaqueNiloy"""
     ),
+    # বাংলা (#1580 audit): দ্বিতীয় মৃত repo-slug (HTTP 404) — শুধু GitHub repo-target ধরা হয়;
+    # `paykaribazaronline.workers.dev` (Cloudflare সাবডোমেইন), approver-অ্যাকাউন্ট নাম ও
+    # GitLab `%2F` path এই প্যাটার্নে মেলে না।
+    "legacy-mirror-slug": re.compile(r"""(?:["']|github\.com/)paykaribazaronline/supremeai\b"""),
 }
 
 _SCAN_ROOTS = ["scripts", ".github/scripts", ".github/ISSUE_TEMPLATE", "core", "gateway", "config", "browser"]
@@ -185,31 +187,21 @@ _EXCLUDE_PARTS = {
 _ALLOWLIST = [
     # Historical receipt: issue #480 পুরনো রিপোতেই বাস করে — link rewrite করলে 404 হবে
     ("scripts/audit/generate_route_consumer_inventory.py", "issues/480"),
+    # Google API-key HTTP-referrer restriction এই exact URL-এ বাঁধা থাকতে পারে — এটা repo-target নয়,
+    # probe-এর Referer হেডার; বদলালে Gemini key-probe 403 দিতে পারে (key console-এ আগে যোগ করতে হবে)।
+    (".github/scripts/platform_agent_check.py", '"Referer": "https://github.com/SaifulHaqueNiloy/supremeai"'),
+    (".github/scripts/platform_deep_audit.py", 'GOOGLE_PROBE_REFERER = "https://github.com/SaifulHaqueNiloy/supremeai"'),
 ]
 
 # বাংলা: ব্রিজ-লেন fail-closed প্রোটেক্টেড পাথ (`.github/` ও `*credential*`) — এই ৮টি ফাইলের
 # parity-fix Batch B owner-lane প্যাচ হিসেবে #1485 issue-তে জমা আছে (owner সরাসরি apply করবে)।
 # Shrink-only ratchet (test_bridge_pushable.py কনভেনশন): একটি এন্ট্রির needle আর
 # ফাইলে না পাওয়া গেলে (মানে fix ল্যান্ড হয়েছে) এন্ট্রি মুছতেই হবে, নাহলে ratchet-test FAIL।
-_OWNER_LANE_PENDING = [
-    # .github/ — bridge-protected lane
-    (".github/scripts/dev_mode_trigger.sh",
-     'REPO="${GITHUB_REPOSITORY:-SaifulHaqueNiloy/supremeai}"'),
-    (".github/scripts/platform_agent_check.py",
-     'REPO = os.environ.get("GITHUB_REPOSITORY", "SaifulHaqueNiloy/supremeai")'),
-    (".github/scripts/platform_deep_audit.py",
-     'REPO = os.environ.get("GITHUB_REPOSITORY", "SaifulHaqueNiloy/supremeai")'),
-    (".github/scripts/service_preflight_check.py",
-     'PROD_REPO_SLUG = os.environ.get("PROD_REPO_SLUG", "SaifulHaqueNiloy/supremeai")'),
-    (".github/ISSUE_TEMPLATE/config.yml",
-     "github.com/SaifulHaqueNiloy/supremeai"),
-    (".github/ISSUE_TEMPLATE/agent_task.yml",
-     "github.com/SaifulHaqueNiloy/supremeai"),
-    # *credential* — bridge-protected glob
-    ("scripts/agents/credential_manager.py",
-     'repo: str = "SaifulHaqueNiloy/supremeai"'),
-    ("scripts/agents/dynamic_credential_broker.py",
-     'REPO = os.environ.get("GH_REPO", "SaifulHaqueNiloy/supremeai")'),
+_OWNER_LANE_PENDING: list[tuple[str, str]] = [
+    # বাংলা (#1580 audit, 2026-12-04): Batch B-এর ৮টি owner-lane fix ল্যান্ড হয়েছে
+    # (dev_mode_trigger.sh, platform_agent_check.py, platform_deep_audit.py,
+    # service_preflight_check.py, ISSUE_TEMPLATE/config.yml + agent_task.yml,
+    # credential_manager.py, dynamic_credential_broker.py) — তালিকা খালি, ratchet সম্পূর্ণ।
 ]
 
 

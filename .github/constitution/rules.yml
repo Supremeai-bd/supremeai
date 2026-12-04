@@ -333,77 +333,88 @@ bootstrap:
 # Automated System Gates — system enforcement (Rule 22, #2251).
 # wired=true  → an active CI job BLOCKS on violation today.
 # wired=false → registered contract; enforcement lands in a follow-up issue.
+# বাংলা (#1580 audit, 2026-12-04): নিচের সব gate আগে `wired: true` + `workflow: pr.yml/main.yml/
+# branch-creation-guard.yml` দাবি করত, অথচ ঐ তিনটি workflow এই রিপো বা supremeai-public-এ নেই এবং
+# কোনো workflow `.github/scripts/constitution/gates.py` চালায় না — AGENTS.md এজেন্টদের ভুল বলত যে এগুলো
+# PR আটকায়। সত্য অবস্থা: wired=false (চুক্তি বহাল, নিয়ম মানতেই হবে)। প্রকৃত merge-সুরক্ষা আজ:
+# unified-pipeline.yml → guardian-preflight (tiny_brain_pr_guard) + owner-review-hold/owner-approval.yml +
+# ai-evaluate-and-approve। পুনরায় wire করা মালিকের সিদ্ধান্ত; tests/ci/test_constitution_gate_wiring.py
+# নিশ্চিত করে wired=true কেবল তখনই যখন workflow ফাইলটি আসলেই আছে।
 gates:
   lease_gate:
     title: "Lease Gate"
     blocks_when: "PR head branch লেখকের leased slot-এর বাইরে (bot slot-mismatch), বা mesh lease মেয়াদ শেষ"
-    wired: true
-    workflow: "pr.yml"
+    wired: false
+    workflow: "pr.yml"   # retired workflow — file does not exist (#1580 audit)
+    enforced_by: "Not wired in CI — rule still binding; no workflow runs .github/scripts/constitution/gates.py"
   verification_gate:
     title: "Verification Gate"
     blocks_when: "PR description-এ Test Evidence সেকশন নেই (টেস্ট লগ/কমান্ড আউটপুট ছাড়া PR BLOCK)"
-    wired: true
-    workflow: "pr.yml"
+    wired: false
+    workflow: "pr.yml"   # retired workflow — file does not exist (#1580 audit)
+    enforced_by: "Not wired in CI — rule still binding; no workflow runs .github/scripts/constitution/gates.py"
   scope_gate:
     title: "Scope Gate"
     blocks_when: "claim-এ declare করা 'Touching files:'-এর বাইরের ফাইল PR-এ বদলালে BLOCK"
-    wired: true
-    workflow: "pr.yml"
+    wired: false
+    workflow: "pr.yml"   # retired workflow — file does not exist (#1580 audit)
+    enforced_by: "Not wired in CI — rule still binding; no workflow runs .github/scripts/constitution/gates.py"
   collision_gate:
     title: "Collision Gate"
     blocks_when: "অন্য open PR-এর ফাইলের সাথে direct overlap হলে BLOCK"
-    wired: true
-    workflow: "pr.yml"
+    wired: false
+    workflow: "pr.yml"   # retired workflow — file does not exist (#1580 audit)
+    enforced_by: "Not wired in CI — rule still binding; no workflow runs .github/scripts/constitution/gates.py"
   self_merge_gate:
     title: "Self-Merge Gate"
     blocks_when: "নিজের PR নিজে approve/merge করলে BLOCK"
-    wired: true
-    workflow: "pr.yml"
-    enforced_by: "gates.py run_self_merge_gate (#2397) — self-approval + merged_by==author অডিট"
+    wired: false
+    workflow: "pr.yml"   # retired workflow — file does not exist (#1580 audit)
+    enforced_by: "Not wired in CI — rule still binding; enforcer exists but no workflow runs it: gates.py run_self_merge_gate (#2397) — self-approval + merged_by==author অডিট"
   test_guard_gate:
     title: "Test Guard"
     blocks_when: "test delete/skip/threshold-নামানো হলে BLOCK"
-    wired: true
-    workflow: "pr.yml"
-    enforced_by: "gates.py run_test_guard_gate (#2397) — টেস্ট-ফাইল ডিলিট + skip/xfail যোগ ডিটেকশন; threshold-নামানো follow-up"
+    wired: false
+    workflow: "pr.yml"   # retired workflow — file does not exist (#1580 audit)
+    enforced_by: "Not wired in CI — rule still binding; enforcer exists but no workflow runs it: gates.py run_test_guard_gate (#2397) — টেস্ট-ফাইল ডিলিট + skip/xfail যোগ ডিটেকশন; threshold-নামানো follow-up"
   post_merge_watch:
     title: "Post-Merge Watch"
     blocks_when: "merge-এর ১৫ মিনিটের মধ্যে main লাল হলে (watchdog admin-alert — কোনো অন্ধ auto-revert নয়, revert সিদ্ধান্ত অ্যাডমিনের নাটাইয়ে)"
-    wired: true
-    workflow: "main.yml"
-    enforced_by: "main.yml post-merge watchdog job — ১৫-মিনিট watchdog, লাল হলে admin-alert; auto-revert অ্যাডমিনের নাটাইয়ে"
+    wired: false
+    workflow: "main.yml"   # retired workflow — file does not exist (#1580 audit)
+    enforced_by: "Not wired in CI — rule still binding; the main.yml post-merge watchdog job it relied on no longer exists — admin watches main manually"
   predecessor_gate:
     title: "Predecessor Group Merge Hold Gate"
     blocks_when: "পূর্ববর্তী গ্রুপ (Predecessor Group) সম্পূর্ণ না হলে পরবর্তী গ্রুপের PR queue:hold ছাড়া মার্জ করা নিষিদ্ধ"
-    wired: true
-    workflow: "pr.yml"
-    enforced_by: "gates.py run_predecessor_gate (#2408) — cross-group dependency & hold enforcement"
+    wired: false
+    workflow: "pr.yml"   # retired workflow — file does not exist (#1580 audit)
+    enforced_by: "Not wired in CI — rule still binding; enforcer exists but no workflow runs it: gates.py run_predecessor_gate (#2408) — cross-group dependency & hold enforcement"
   claim_gate:
     title: "Claim Gate (claim-before-work)"
     blocks_when: "PR লেখকের linked issue-এ valid claim (assignee / Atomic Claim comment / group participation) নেই — claim ছাড়া PR BLOCK। supremeai-* এজেন্ট-লেখক কখনো exempt নয় (OWNER association-ও বট-অ্যাকাউন্টকে বাইপাস দেয় না); মানুষ (OWNER/MEMBER/COLLABORATOR) advisory"
-    wired: true
-    workflow: "pr.yml"
-    enforced_by: "gates.py run_claim_gate (#2644) — atomic_claim.sh এর audit-trail comment + assignees + group:<name> sibling claims থেকে claim-evidence যাচাই"
+    wired: false
+    workflow: "pr.yml"   # retired workflow — file does not exist (#1580 audit)
+    enforced_by: "Not wired in CI — rule still binding; enforcer exists but no workflow runs it: gates.py run_claim_gate (#2644) — atomic_claim.sh এর audit-trail comment + assignees + group:<name> sibling claims থেকে claim-evidence যাচাই"
   discovery_gate:
     title: "Discovery Disclosure Gate (Charter Rule #7 flywheel)"
     blocks_when: "PR body-তে discovery-মার্কার (discovered/found/পাওয়া গেছে + bug/vulnerability/root-cause) থাকলে 'Discovery issue: #N' রেফারেন্স বাধ্যতামূলক — মার্কার ছাড়া ফাইল করা discovery কমেন্টেই মরে যেত"
-    wired: true
-    workflow: "pr.yml"
-    enforced_by: "gates.py run_discovery_gate (#2528) — scripts/agents/create_issue.py --type discovery ফাইল করে 'paste into your PR body: Discovery issue: #N' লাইন প্রিন্ট করে; gate-ই সেই চুক্তি এনফোর্স করে (zero-caller স্ক্রিপ্টটির প্লাগ)"
+    wired: false
+    workflow: "pr.yml"   # retired workflow — file does not exist (#1580 audit)
+    enforced_by: "Not wired in CI — rule still binding; enforcer exists but no workflow runs it: gates.py run_discovery_gate (#2528) — scripts/agents/create_issue.py --type discovery ফাইল করে 'paste into your PR body: Discovery issue: #N' লাইন প্রিন্ট করে; gate-ই সেই চুক্তি এনফোর্স করে (zero-caller স্ক্রিপ্টটির প্লাগ)"
 
 
   topological_sequence_gate:
     title: "Topological Sequence Gate (#2682)"
     blocks_when: "PR শুধু Layer 4/5 (API/Frontend) ফাইল বদলায় অথচ নিচের কোনো লেয়ারের (Schemas/Tools/Workers/Core) ফাইল স্পর্শ না করে এবং PR body-তে '## Reflection Evidence' (why + alternatives_rejected) না থাকলে BLOCK — অন্ধ UI/API-প্রথম কোডিং নিষিদ্ধ"
-    wired: true
-    workflow: "pr.yml"
-    enforced_by: "scripts/ci/audit_suite.py audit_topological_sequence (#2682) — topological dependency checker; PR Gate-এ পৃথক স্টেপ"
+    wired: false
+    workflow: "pr.yml"   # retired workflow — file does not exist (#1580 audit)
+    enforced_by: "Not wired in CI — rule still binding; enforcer exists but no workflow runs it: scripts/ci/audit_suite.py audit_topological_sequence (#2682) — topological dependency checker; PR Gate-এ পৃথক স্টেপ"
   branch_creation_gate:
     title: "Branch Creation Guard (no-branch-without-claim)"
     blocks_when: "এজেন্ট-actor এমন branch তৈরি করলে যাতে issue-number নেই, বা issue বন্ধ/অনুপস্থিত, বা actor-এর সেই issue-তে Atomic Claim/assignee নেই — branch-ই delete + issue-এ ব্যাখ্যা-কমেন্ট (self-heal; মানুষ-actor advisory-allow, বিদ্যমান branch grandfathered)"
-    wired: true
-    workflow: "branch-creation-guard.yml"
-    enforced_by: "branch_creation_guard.py (#2907) — on:create workflow; gates.py-র extract_claim_agents + claim_matches (#2891 identity-fix সহ) রিইউজ; policy SSOT rules.yml → branch_creation_policy"
+    wired: false
+    workflow: "branch-creation-guard.yml"   # retired workflow — file does not exist (#1580 audit)
+    enforced_by: "Not wired in CI — rule still binding; enforcer exists but no workflow runs it: branch_creation_guard.py (#2907) — on:create workflow; gates.py-র extract_claim_agents + claim_matches (#2891 identity-fix সহ) রিইউজ; policy SSOT rules.yml → branch_creation_policy"
 
 self_merge_policy:
   block_self_approval: true

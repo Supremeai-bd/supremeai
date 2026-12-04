@@ -11,10 +11,10 @@ Cache key contract (all components must capture every input that can
 change a group's `.coverage` output):
 
   key = bcov-v1-<group>-sha256(
-      measured_source_hash    # backend/{core,api,services,tools,runs,memory}/**
-      + pyproject_hash        # backend/pyproject.toml (pytest/addopts/cov config)
-      + lock_hash             # backend/poetry.lock (dependency versions)
-      + root_conftest_hash    # backend/tests/conftest.py (global fixtures)
+      measured_source_hash    # core/{api,services,tools,runs,memory}/**
+      + pyproject_hash        # core/pyproject.toml (pytest/addopts/cov config)
+      + lock_hash             # core/requirements.lock (dependency versions)
+      + root_conftest_hash    # core/tests/conftest.py (global fixtures)
       + group_scope_hash      # the group's resolved test-file set (incl.
   )                           #   any conftest.py inside those dirs)
 
@@ -28,7 +28,9 @@ Honesty properties (DO NOT weaken):
 - The hash covers file CONTENTS, not mtimes → stable across checkouts.
 
 Non-goals: this module never reads or writes the cache itself; it only
-computes keys. ci.yml's actions/cache steps own persistence.
+computes keys. NOTE (#1580 audit): no workflow currently runs a --cov
+matrix (the old ci.yml was retired), so nothing consumes these keys today;
+`--all` also needs the retired planner `plan_backend_test_groups`.
 
 Usage (planner job):
   python scripts/ci/coverage_cache_keys.py --all --json-out keys.json
@@ -46,9 +48,11 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-BACKEND_ROOT = REPO_ROOT / "backend"
+# বাংলা (#1580 audit): `backend/` রিনেম হয়ে `core/` হয়েছে — পুরনো পাথে সব input "absent" হ্যাশ
+# হতো, ফলে সোর্স বদলালেও key বদলাত না (cache stale-reuse ঝুঁকি)। core/tests/scripts/test_coverage_cache_keys.py লক করে।
+BACKEND_ROOT = REPO_ROOT / "core"
 
-# MUST mirror the pytest --cov list in ci.yml (coverage gate tiers match
+# MUST mirror the pytest --cov list of any future coverage job (coverage gate tiers match
 # coverage_policy.yaml globs against these packages). Adding a package to
 # --cov without adding it here = stale cached numerators. A unit test locks
 # the equivalence.
@@ -58,7 +62,7 @@ MEASURED_PACKAGES = ("core", "api", "services", "tools", "runs", "memory")
 # configuration shared by all groups).
 GLOBAL_INPUT_FILES = (
     Path("pyproject.toml"),
-    Path("poetry.lock"),
+    Path("requirements.lock"),
     Path("tests") / "conftest.py",
 )
 

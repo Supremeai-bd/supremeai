@@ -8,6 +8,8 @@
 # memory added 2026-09-15 (PR-CI measurement integrity): backend/memory/ was
 # a measurement blind spot — CI's --cov list never included it. This local
 # source list mirrors the CI contract (see ci.yml pytest --cov comment).
+# NOTE (#1580 audit): ci.yml is retired and no workflow runs --cov today, so
+# this is a local-only measurement config until a coverage job is re-wired.
 source = core
        api
        tools

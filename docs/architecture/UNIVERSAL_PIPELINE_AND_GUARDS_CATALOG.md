@@ -2,9 +2,9 @@
 
 > **Document Type:** Architecture & Operational Specification  
 > **Target Repositories Audited:**  
-> 1. `SaifulHaqueNiloy/supremeai` (Upstream Monorepo SSOT)  
-> 2. `Supremeai-bd/supremeai` (Task Board SSOT & Embassy)  
-> 3. `Supremeai-bd/supremeai` (Active Unified Monorepo)
+> 1. `Supremeai-bd/supremeai` — the single unified monorepo (code SSOT, task board & embassy).  
+>    The former upstream `SaifulHaqueNiloy/supremeai` and mirror `paykaribazaronline/supremeai` no longer exist (HTTP 404; #1339, #1580 audit).  
+> 2. `Supremeai-bd/supremeai-public` — public mirror (cross-repo issue sync peer).
 
 ---
 
@@ -40,7 +40,7 @@ flowchart TD
 
 ---
 
-## 📋 2. Comprehensive Inventory from `SaifulHaqueNiloy/supremeai`
+## 📋 2. Comprehensive Inventory from `Supremeai-bd/supremeai`
 
 ### A. PR Gate (`.github/workflows/pr.yml`)
 * **Auto-add Label:** `has-pr` tag injection on linked issues.
