@@ -2745,7 +2745,7 @@ jobs:
     needs: [resolve-execution-tier, deep-audit-local, deep-audit, ai-safety, mission-passk,
             platform-sweep, vault-synth-check, platform-deep-audit, graph-health-sweep, rate-limit-trend,
             docs-garbage-sweep, stale-mutex, live-smoke, daily-key-health-sweep, db-retention,
-            e2e-customer, load-locust, chaos-suite, browser-e2e, db-schema-contract,
+            e2e-customer, load-locust, chaos-suite, full-suite-ratchet, browser-e2e, db-schema-contract,
             db-pool-health, branch-retention, guard-roster, silent-error, dast,
             production-passive-baseline, constitution, self-audit, workflow-runs-retention, watchdog,
             failure-register, template-validate, dependency-scan, kaggle-learning, secret-hygiene-guards,
