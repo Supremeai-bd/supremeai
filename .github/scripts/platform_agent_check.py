@@ -377,7 +377,8 @@ def probe_ai_providers(sec: dict) -> None:
         # বাংলা (#25): Google key-এ HTTP-referrer restriction হলে referer ফাঁকা
         # প্রোব 403 "Requests from referer <empty> are blocked." পায় (BOT_PROTECTION
         # নয় — key-config)। সৎ, বর্ণনামূলক referer (এই প্রোবের origin) পাঠানো হয়।
-        models("gemini", f"https://generativelanguage.googleapis.com/v1beta/models?key={gemini}", gemini,
+        # বাংলা মন্তব্য (#1595 follow-up): key শুধু x-goog-api-key header-এ — URL-এ নয়।
+        models("gemini", "https://generativelanguage.googleapis.com/v1beta/models", gemini,
                {"x-goog-api-key": gemini, "Referer": "https://github.com/SaifulHaqueNiloy/supremeai"}, '"models"')
     else:
         record("gemini", "models list", None, "key not in vault")
