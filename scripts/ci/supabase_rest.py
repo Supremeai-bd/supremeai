@@ -15,6 +15,11 @@ import urllib.request
 import _repo_bootstrap  # noqa: F401 — স্ট্যান্ডঅ্যালোন-রান bootstrap (single-path helper, live: ops-maintenance auto-PR জব 2026-12-01)
 
 from scripts.ci.ai_knowledge_exchange import is_clean_knowledge_payload
+from scripts.ci.ai_memory_write_guard import (
+    AI_MEMORY_TABLE,
+    assert_ai_memory_write_allowed,
+    is_memory_write_target,
+)
 
 
 def rest_upsert(
@@ -31,6 +36,13 @@ def rest_upsert(
     if not is_clean_knowledge_payload(json.dumps(row, ensure_ascii=False)):
         print(f"::warning::Blocked unsafe payload for Supabase table {table}", file=sys.stderr)
         return False
+    # বাংলা মন্তব্য: #1561 — verified AI memory-তে লেখা কেবল অনুমোদিত পাইপলাইনের হাতে; অজানা caller fail-closed ব্লক।
+    if table == AI_MEMORY_TABLE:
+        try:
+            assert_ai_memory_write_allowed()
+        except PermissionError as err:
+            print(f"::warning::Blocked unapproved write into {table}: {err}", file=sys.stderr)
+            return False
     endpoint = f"{url.rstrip('/')}/rest/v1/{urllib.parse.quote(table)}?on_conflict={on_conflict}"
     req = urllib.request.Request(
         endpoint,
@@ -67,6 +79,9 @@ def rest_json(
     Raises urllib.error.HTTPError / OSError on failure - callers map errors
     to their own context (HTTPException for routes, warnings for CI jobs).
     """
+    # বাংলা মন্তব্য: #1561 — verified AI memory-তে POST/PATCH/PUT কেবল অনুমোদিত লেখকের জন্য; GET (read) মুক্ত।
+    if is_memory_write_target(path, method):
+        assert_ai_memory_write_allowed()
     req = urllib.request.Request(
         f"{url.rstrip('/')}/rest/v1/{path}",
         data=json.dumps(payload).encode() if payload is not None else None,
