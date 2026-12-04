@@ -4,7 +4,7 @@
  * target in structuredContent, while the TextContent block stays byte-
  * identical (R65 dual-emission discipline). Network-free battery:
  *   1. describeTarget unit (parse /repos/<owner>/<repo>/, strip .git, fallback)
- *   2. tools/list outputSchema advertisement (9 github tools; nullable pair
+ *   2. tools/list outputSchema advertisement (every github tool; nullable pair
  *      on the org-wide search surface)
  *   3. error-path receipt: a context-less call stays isError text-only and
  *      exempt from output validation
@@ -51,7 +51,14 @@ await RequestContextStore.run(anon, async () => {
   const list = await client.listTools();
   const tools = list.tools ?? [];
   const github = tools.filter((t) => t.name.startsWith("github_"));
-  assert.equal(github.length, 9, `expected 9 github tools, got ${github.length}`);
+  // বাংলা মন্তব্য (#1596): hard-coded সংখ্যা (9) নতুন github tool যোগ হতেই পচে গিয়েছিল
+  // (এখন 14)। আসল R66 চুক্তি — প্রতিটা github_* tool targetRepo/targetUrl echo করবে।
+  assert.ok(github.length >= 9, `expected at least the 9 original github tools, got ${github.length}`);
+  for (const t of github) {
+    const os = (t as { outputSchema?: { properties?: Record<string, unknown> } }).outputSchema;
+    assert.ok(os?.properties?.targetRepo && os?.properties?.targetUrl,
+      `${t.name} must advertise outputSchema {targetRepo, targetUrl} (R66 option A)`);
+  }
 
   type OS = { required?: string[]; properties?: Record<string, { type?: unknown }> };
   const schemaOf = (wire: string): OS => {
@@ -78,7 +85,7 @@ await RequestContextStore.run(anon, async () => {
     const nullable = Array.isArray(t) ? t.includes("null") : t === ["string", "null"];
     assert.ok(nullable, `${wire}.targetRepo must be nullable (org-wide sentinel), got ${JSON.stringify(t)}`);
   }
-  console.log("[2] outputSchema advertisement OK (9 tools; required echoes + nullable search pair)");
+  console.log(`[2] outputSchema advertisement OK (${github.length} tools; required echoes + nullable search pair)`);
 
   // ─── 3. error-path receipt: text-only, validation-exempt ────────────────
   const r = (await client.callTool({ name: "github_read_file", arguments: { path: "package.json" } })) as {
