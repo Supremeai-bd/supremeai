@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 from typing import Any
@@ -257,7 +258,7 @@ class StyleLearner:
             from core.database.supabase_client import db
 
             if db.client:
-                await (
+                await asyncio.to_thread(
                     db.client.table("user_preferences")
                     .upsert(
                         {
@@ -265,7 +266,7 @@ class StyleLearner:
                             "custom_shortcuts": style,
                         }
                     )
-                    .execute()
+                    .execute
                 )
                 return
         except Exception as persist_err:
