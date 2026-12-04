@@ -1,4 +1,12 @@
+import { z } from "zod";
 import { RequestContextStore } from "../policy/auth.context.js";
+
+export const DYNAMIC_WRITE_COMMON_FIELDS = {
+  priority: z.number().int().min(0).max(100000).optional().describe("Override priority (default 100)"),
+  enabled: z.boolean().optional().describe("Runtime switch (default true)"),
+  description: z.string().max(512).nullish(),
+  adminToken: z.string().optional(),
+};
 
 /** Shared admin-scope check for Control-Plane dynamic MCP tools. */
 export function requireAdminScope(adminToken?: string): { ok: boolean; actor?: string } {

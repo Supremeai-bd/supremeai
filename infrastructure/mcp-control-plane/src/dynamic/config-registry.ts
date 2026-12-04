@@ -13,7 +13,7 @@
  *   format · C4 UNIQUE (config_type, config_key) · C6 audit logging · C11
  *   kill-switch · C13 idempotent writes.
  */
-import { upsertDynamicRecord } from "./store-helpers.js";
+import { getDynamicHealthStatus, mapCommonMeta, toCommonRow, upsertDynamicRecord } from "./store-helpers.js";
 import { z } from "zod";
 import {
   getControlPlaneHealth,
@@ -79,16 +79,10 @@ function policyEnabled(): boolean {
 // ── Row mapping (snake_case ↔ camelCase) ─────────────────────────────────────
 function mapConfigRow(row: Record<string, unknown>): ConfigEntry {
   return {
-    id: String(row.id ?? ""),
+    ...mapCommonMeta(row),
     configType: String(row.config_type ?? "") as ConfigType,
     configKey: String(row.config_key ?? ""),
     configValue: (row.config_value ?? {}) as Record<string, unknown>,
-    priority: Number(row.priority ?? 0),
-    enabled: Boolean(row.enabled),
-    description: (row.description as string | null) ?? null,
-    updatedBy: (row.updated_by as string | null) ?? null,
-    createdAt: String(row.created_at ?? ""),
-    updatedAt: String(row.updated_at ?? ""),
   };
 }
 
@@ -103,14 +97,10 @@ function toSupabaseRow(entry: {
   updatedBy: string | null;
 }): Record<string, unknown> {
   return {
-    ...(entry.id ? { id: entry.id } : {}),
+    ...toCommonRow(entry),
     config_type: entry.configType,
     config_key: entry.configKey,
     config_value: entry.configValue,
-    priority: entry.priority,
-    enabled: entry.enabled,
-    description: entry.description,
-    updated_by: entry.updatedBy,
   };
 }
 
@@ -309,12 +299,4 @@ export async function resolveToolAnnotations(
 }
 
 // ── Health ───────────────────────────────────────────────────────────────────
-export async function getConfigRegistryHealth() {
-  const health = await getControlPlaneHealth();
-  return {
-    ssotAvailable: health.ssotAvailable,
-    cacheAvailable: health.cacheAvailable,
-    denyMode: health.denyMode,
-    enabled: policyEnabled(),
-  };
-}
+export const getConfigRegistryHealth = () => getDynamicHealthStatus(policyEnabled);

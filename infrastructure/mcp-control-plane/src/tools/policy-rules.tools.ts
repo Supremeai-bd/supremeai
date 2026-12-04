@@ -20,7 +20,7 @@ import {
   getPolicyRulesHealth,
   type PolicyRuleType,
 } from "../dynamic/policy-rules.js";
-import { requireAdminScope } from "./admin-scope.js";
+import { DYNAMIC_WRITE_COMMON_FIELDS, mcpJsonOk, mcpTextError, requireAdminScope } from "./admin-scope.js";
 
 const RULE_TYPES = [
   "provider", "service_circle", "capability", "remediation",
@@ -82,10 +82,7 @@ export async function registerPolicyRulesTools(server: McpServer): Promise<void>
       rule_type: z.enum(RULE_TYPES),
       rule_id: z.string().min(1).max(128).regex(/^[a-zA-Z0-9._:\-\/]+$/, "rule_id: letters, digits, . _ : - / only"),
       config: z.record(z.string(), z.unknown()).default({}).describe("Rule config payload (shape depends on rule_type)"),
-      priority: z.number().int().min(0).max(100000).optional().describe("Override priority (default 100)"),
-      enabled: z.boolean().optional().describe("Runtime switch (default true)"),
-      description: z.string().max(512).nullish(),
-      adminToken: z.string().optional(),
+      ...DYNAMIC_WRITE_COMMON_FIELDS,
     },
     { readOnlyHint: false },
     async (args) => {

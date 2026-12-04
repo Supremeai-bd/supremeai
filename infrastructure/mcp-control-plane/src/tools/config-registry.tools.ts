@@ -17,7 +17,7 @@ import {
   getConfigRegistryHealth,
   type ConfigType,
 } from "../dynamic/config-registry.js";
-import { mcpJsonOk, mcpTextError, requireAdminScope } from "./admin-scope.js";
+import { DYNAMIC_WRITE_COMMON_FIELDS, mcpJsonOk, mcpTextError, requireAdminScope } from "./admin-scope.js";
 
 const CONFIG_TYPES = [
   "label_policy", "docs_source", "notify_channel",
@@ -79,10 +79,7 @@ export async function registerConfigRegistryTools(server: McpServer): Promise<vo
       config_type: z.enum(CONFIG_TYPES),
       config_key: z.string().min(1).max(128).regex(/^[a-zA-Z0-9._:\-\/]+$/, "config_key: letters, digits, . _ : - / only"),
       config_value: z.record(z.string(), z.unknown()).default({}).describe("Config value payload (shape depends on config_type)"),
-      priority: z.number().int().min(0).max(100000).optional().describe("Override priority (default 100)"),
-      enabled: z.boolean().optional().describe("Runtime switch (default true)"),
-      description: z.string().max(512).nullish(),
-      adminToken: z.string().optional(),
+      ...DYNAMIC_WRITE_COMMON_FIELDS,
     },
     { readOnlyHint: false },
     async (args) => {
