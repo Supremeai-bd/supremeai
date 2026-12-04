@@ -1335,7 +1335,7 @@ jobs:
     if: always() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true')
     continue-on-error: true
     needs: [resolve-execution-tier, service-health, guardian-preflight, fatal-gate, fast-gate,
-            runtime-readiness, render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback, render-heavy-gate-emergency,
+            runtime-readiness, render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback, render-heavy-gate-emergency, local-failure-cloud-rerun,
             cancel-on-tier1-fail, verify-pr, ai-evaluate-and-approve, owner-review-hold, merge-verified-pr,
             queue-advance, codeql, deploy-and-verify, deploy-render-services, rollback-resolve-targets,
             rollback, render-mesh-parity, no-render-deploy, sync-ui-source, deploy-cloudflare,
