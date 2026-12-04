@@ -128,7 +128,8 @@
     "test:client-registry-supabase-store": "tsx test_client_registry_supabase_store.ts",
     "test:step-up": "tsx test_step_up.ts && tsx test_totp_replay.ts",
     "test:issue-label-policy": "tsx test_issue_label_policy.ts",
-    "test:tool-policy": "tsx test_tool_access_policy.ts"
+    "test:tool-policy": "tsx test_tool_access_policy.ts",
+    "test:policy-rules": "tsx test_policy_rules.ts"
   },
   "keywords": [
     "mcp",
