@@ -13,6 +13,7 @@
  *   format · C4 UNIQUE (config_type, config_key) · C6 audit logging · C11
  *   kill-switch · C13 idempotent writes.
  */
+import { upsertDynamicRecord } from "./store-helpers.js";
 import { z } from "zod";
 import {
   getControlPlaneHealth,
@@ -148,9 +149,6 @@ export async function setConfigEntry(
   if (!parsed.success) return { ok: false, error: `invalid input: ${parsed.error.message}` };
   const v = parsed.data;
 
-  const health = await getControlPlaneHealth();
-  if (!health.ssotAvailable) return { ok: false, error: "SSOT unavailable (fail-closed)" };
-
   const existing = await getConfigEntry(v.configType, v.configKey);
   const row = toSupabaseRow({
     configType: v.configType,
@@ -162,26 +160,27 @@ export async function setConfigEntry(
     updatedBy: actor,
   });
 
-  let result: { ok: boolean; error?: string; entry?: ConfigEntry };
-  if (existing) {
-    const ok = await supabaseInsert("config_registry", { ...row, id: existing.id });
-    result = ok
-      ? { ok: true, entry: { ...existing, configValue: row.config_value as Record<string, unknown>, priority: row.priority as number, enabled: row.enabled as boolean, description: row.description as string | null, updatedBy: actor } }
-      : { ok: false, error: "update failed" };
-  } else {
-    const ok = await supabaseInsert("config_registry", row);
-    result = ok
-      ? { ok: true, entry: { id: "", configType: v.configType, configKey: v.configKey, configValue: row.config_value as Record<string, unknown>, priority: row.priority as number, enabled: row.enabled as boolean, description: row.description as string | null, updatedBy: actor, createdAt: "", updatedAt: "" } }
-      : { ok: false, error: "create failed" };
-  }
-
-  if (result.ok) {
-    await recordControlPlaneAudit("config_registry.set", actor, {
-      entry: `${v.configType}:${v.configKey}`,
-      fingerprint: auditFingerprint(JSON.stringify(v.configValue)),
-    });
-  }
-  return result;
+  return upsertDynamicRecord<ConfigEntry>({
+    table: "config_registry",
+    auditEvent: "config_registry.set",
+    auditEntry: `${v.configType}:${v.configKey}`,
+    auditPayload: v.configValue,
+    actor,
+    existingId: existing?.id,
+    row,
+    buildEntry: () => ({
+      id: existing?.id ?? "",
+      configType: v.configType,
+      configKey: v.configKey,
+      configValue: row.config_value as Record<string, unknown>,
+      priority: row.priority as number,
+      enabled: row.enabled as boolean,
+      description: row.description as string | null,
+      updatedBy: actor,
+      createdAt: existing?.createdAt ?? "",
+      updatedAt: existing?.updatedAt ?? "",
+    }),
+  });
 }
 
 /** Delete a config entry by (type, key). */

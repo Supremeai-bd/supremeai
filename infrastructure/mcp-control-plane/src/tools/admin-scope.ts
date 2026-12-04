@@ -6,3 +6,12 @@ export function requireAdminScope(adminToken?: string): { ok: boolean; actor?: s
   if (adminToken) return { ok: true, actor: "tenant-admin" };
   return { ok: false };
 }
+
+export const mcpTextError = (text: string) => ({
+  isError: true as const,
+  content: [{ type: "text" as const, text }],
+});
+
+export const mcpJsonOk = (data: unknown) => ({
+  content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
+});

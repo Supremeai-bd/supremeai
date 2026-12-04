@@ -90,7 +90,7 @@ export async function registerPolicyRulesTools(server: McpServer): Promise<void>
     { readOnlyHint: false },
     async (args) => {
       const scope = requireAdminScope(args.adminToken);
-      if (!scope.ok) return { isError: true, content: [{ type: "text", text: "Admin scope required." }] };
+      if (!scope.ok) return mcpTextError("Admin scope required.");
       const result = await setPolicyRule(
         {
           ruleType: args.rule_type as PolicyRuleType,
@@ -102,10 +102,8 @@ export async function registerPolicyRulesTools(server: McpServer): Promise<void>
         },
         scope.actor ?? "admin",
       );
-      if (!result.ok) return { isError: true, content: [{ type: "text", text: `Failed: ${result.error}` }] };
-      return {
-        content: [{ type: "text", text: JSON.stringify({ ok: true, rule: result.rule }, null, 2) }],
-      };
+      if (!result.ok) return mcpTextError(`Failed: ${result.error}`);
+      return mcpJsonOk({ ok: true, rule: result.rule });
     }
   );
 

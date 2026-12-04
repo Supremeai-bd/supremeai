@@ -17,7 +17,7 @@ import {
   getConfigRegistryHealth,
   type ConfigType,
 } from "../dynamic/config-registry.js";
-import { requireAdminScope } from "./admin-scope.js";
+import { mcpJsonOk, mcpTextError, requireAdminScope } from "./admin-scope.js";
 
 const CONFIG_TYPES = [
   "label_policy", "docs_source", "notify_channel",
@@ -87,7 +87,7 @@ export async function registerConfigRegistryTools(server: McpServer): Promise<vo
     { readOnlyHint: false },
     async (args) => {
       const scope = requireAdminScope(args.adminToken);
-      if (!scope.ok) return { isError: true, content: [{ type: "text", text: "Admin scope required." }] };
+      if (!scope.ok) return mcpTextError("Admin scope required.");
       const result = await setConfigEntry(
         {
           configType: args.config_type as ConfigType,
@@ -99,10 +99,8 @@ export async function registerConfigRegistryTools(server: McpServer): Promise<vo
         },
         scope.actor ?? "admin",
       );
-      if (!result.ok) return { isError: true, content: [{ type: "text", text: `Failed: ${result.error}` }] };
-      return {
-        content: [{ type: "text", text: JSON.stringify({ ok: true, entry: result.entry }, null, 2) }],
-      };
+      if (!result.ok) return mcpTextError(`Failed: ${result.error}`);
+      return mcpJsonOk({ ok: true, entry: result.entry });
     }
   );
 
