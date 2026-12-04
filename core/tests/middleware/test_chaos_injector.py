@@ -277,3 +277,152 @@ class TestChaosEngineFaultTypes:
 
         assert "rate_limit_429" in CHAOS_FAULT_TYPES
         assert "memory_pressure" in CHAOS_FAULT_TYPES
+
+
+@pytest.fixture
+def engine(monkeypatch):
+    """বাংলা মন্তব্য (#1654): প্রতিটি drill আলাদা opt-in instance, live side-effect নয়।"""
+    from core.resilience.chaos_engine import ChaosEngine
+
+    monkeypatch.setenv("ENV", "local")
+    monkeypatch.setenv("ENABLE_CHAOS_MODE", "true")
+    return ChaosEngine()
+
+
+@pytest.mark.parametrize("env", ["production", "prod", "PRODUCTION", " Production "])
+async def test_engine_production_off_switch_survives_env_transition(engine, monkeypatch, env):
+    from unittest.mock import Mock
+
+    from core.resilience import chaos_engine as module
+
+    monkeypatch.setenv("ENV", env)
+    rng = Mock(side_effect=AssertionError("production must not sample"))
+    monkeypatch.setattr(module.random, "random", rng)
+    for fault in (None, "latency", "memory_pressure", "invalid"):
+        await engine.inject_fault(fault)
+    rng.assert_not_called()
+
+
+@pytest.mark.parametrize("flag", [None, "false", "1"])
+async def test_engine_requires_explicit_enable_flag(monkeypatch, flag):
+    from core.resilience.chaos_engine import ChaosEngine
+
+    monkeypatch.setenv("ENV", "local")
+    if flag is None:
+        monkeypatch.delenv("ENABLE_CHAOS_MODE", raising=False)
+    else:
+        monkeypatch.setenv("ENABLE_CHAOS_MODE", flag)
+    instance = ChaosEngine()
+    assert instance.enabled is False
+    await instance.inject_fault("memory_pressure")
+
+
+@pytest.mark.parametrize(
+    ("fault", "error", "message"),
+    [
+        ("timeout", TimeoutError, "Timeout"),
+        ("cache_evict", ConnectionError, "Redis"),
+        ("llm_down", ConnectionError, "LLM"),
+        ("rate_limit_429", ConnectionError, "429"),
+        ("memory_pressure", MemoryError, "memory"),
+    ],
+)
+async def test_engine_explicit_fault_is_deterministic(engine, monkeypatch, fault, error, message):
+    from unittest.mock import Mock
+
+    from core.resilience import chaos_engine as module
+
+    rng = Mock(side_effect=AssertionError("explicit fault must not sample"))
+    monkeypatch.setattr(module.random, "random", rng)
+    monkeypatch.setattr(module.random, "choice", rng)
+    with pytest.raises(error, match=message):
+        await engine.inject_fault(fault)
+    rng.assert_not_called()
+
+
+async def test_engine_explicit_latency_awaits_only_synthetic_delay(engine, monkeypatch):
+    from core.resilience import chaos_engine as module
+
+    delay = AsyncMock()
+    monkeypatch.setattr(module.asyncio, "sleep", delay)
+    await engine.inject_fault("latency")
+    delay.assert_awaited_once_with(2)
+
+
+async def test_engine_latency_preserves_cancellation(engine, monkeypatch):
+    import asyncio
+
+    from core.resilience import chaos_engine as module
+
+    monkeypatch.setattr(module.asyncio, "sleep", AsyncMock(side_effect=asyncio.CancelledError))
+    with pytest.raises(asyncio.CancelledError):
+        await engine.inject_fault("latency")
+
+
+@pytest.mark.parametrize("name", ["", "typo", "RATE_LIMIT_429"])
+async def test_engine_unknown_explicit_fault_does_not_sample(engine, monkeypatch, name):
+    from unittest.mock import Mock
+
+    from core.resilience import chaos_engine as module
+
+    rng = Mock(side_effect=AssertionError("unknown fault must not sample"))
+    monkeypatch.setattr(module.random, "random", rng)
+    with pytest.raises(ValueError, match="Unknown chaos fault type"):
+        await engine.inject_fault(name)
+    rng.assert_not_called()
+
+
+@pytest.mark.parametrize("sample", [0.05001, 0.5, 1.0])
+async def test_engine_legacy_random_noop_above_probability(engine, monkeypatch, sample):
+    from unittest.mock import Mock
+
+    from core.resilience import chaos_engine as module
+
+    monkeypatch.setattr(module.random, "random", lambda: sample)
+    choose = Mock(side_effect=AssertionError("nonselected call must not choose a fault"))
+    monkeypatch.setattr(module.random, "choice", choose)
+    await engine.inject_fault()
+    choose.assert_not_called()
+
+
+@pytest.mark.parametrize("sample", [0.0, 0.05])
+async def test_engine_legacy_sampling_pool_excludes_new_explicit_only_faults(engine, monkeypatch, sample):
+    from unittest.mock import Mock
+
+    from core.resilience import chaos_engine as module
+
+    monkeypatch.setattr(module.random, "random", lambda: sample)
+    choose = Mock(return_value="latency")
+    monkeypatch.setattr(module.random, "choice", choose)
+    delay = AsyncMock()
+    monkeypatch.setattr(module.asyncio, "sleep", delay)
+    await engine.inject_fault()
+    assert set(choose.call_args.args[0]) == {"latency", "timeout", "cache_evict", "llm_down"}
+    delay.assert_awaited_once_with(2)
+
+
+@pytest.mark.parametrize("fault", ["timeout", "cache_evict", "llm_down"])
+@pytest.mark.parametrize("probe_name", ["probe_redis_direct", "probe_redis_rest", "probe_external_api"])
+async def test_engine_real_health_probe_reports_simulated_failure_without_io(engine, monkeypatch, fault, probe_name):
+    from unittest.mock import Mock
+
+    from core.health import health_probes
+    from core.resilience import chaos_engine as module
+
+    monkeypatch.setattr(module.random, "random", lambda: 0.0)
+    monkeypatch.setattr(module.random, "choice", lambda choices: fault)
+    monkeypatch.setattr(health_probes, "chaos_engine", engine)
+    ping = AsyncMock()
+    monkeypatch.setattr(health_probes, "redis_manager", SimpleNamespace(client=SimpleNamespace(ping=ping)))
+    monkeypatch.setattr(health_probes, "_resolve_probe_secret", lambda key: "fixture")
+    http = Mock(side_effect=AssertionError("drill must fail before network"))
+    monkeypatch.setattr(health_probes.httpx, "AsyncClient", http)
+    if probe_name == "probe_external_api":
+        result = await health_probes.probe_external_api("https://fixture.invalid")
+    else:
+        result = await getattr(health_probes, probe_name)()
+    assert result["status"] == "down"
+    assert result["latency"] is None
+    assert result["reason"]
+    ping.assert_not_called()
+    http.assert_not_called()
