@@ -439,3 +439,54 @@ class TestEdgeBranches:
             ):
                 mw._log_threat_intelligence("4.4.4.4", "p", "/e")
         assert len(calls) == 0
+
+
+# ---------------------------------------------------------------------------
+# #1585 — multipart boundary false-positive (প্রতিটি browser upload 418 + IP-ব্লক হত)
+# ---------------------------------------------------------------------------
+_BOUNDARY = "----WebKitFormBoundary7MA4YWxkTrZu0gW"
+
+
+def _multipart(field_value: bytes) -> tuple[bytes, list]:
+    body = (
+        f"--{_BOUNDARY}\r\n".encode()
+        + b'Content-Disposition: form-data; name="file"; filename="a.png"\r\n'
+        + b"Content-Type: image/png\r\n\r\n"
+        + field_value
+        + f"\r\n--{_BOUNDARY}--\r\n".encode()
+    )
+    headers = [(b"content-type", f"multipart/form-data; boundary={_BOUNDARY}".encode())]
+    return body, headers
+
+
+@pytest.mark.asyncio
+class TestMultipartBoundary:
+    async def test_browser_upload_is_not_flagged(self, mutator, prod_env, app):
+        """বাংলা: শেষ delimiter `--{boundary}--\\r\\n` আর SQLi হিসেবে ধরা পড়বে না।"""
+        mw = make_middleware(app, mutator)
+        body, headers = _multipart(b"\x89PNG\r\n\x1a\n\x00\x00")
+        scope = make_scope(path="/api/chat/upload/", method="POST", headers=headers)
+        receive = AsyncMock(side_effect=[{"type": "http.request", "body": body, "more_body": False}])
+        await mw(scope, receive, AsyncMock())
+        mutator.block_ip.assert_not_called()
+        assert len(app.calls) == 1
+
+    async def test_sqli_inside_multipart_field_still_blocked(
+        self, mutator, prod_env, app, monkeypatch
+    ):
+        """বাংলা: শুধু delimiter বাদ যায় — field-এর ভেতরের SQLi এখনো 418 (detection দুর্বল নয়)।"""
+        mw = make_middleware(app, mutator)
+        monkeypatch.setattr(mw, "_persist_threat_intel", MagicMock())
+        monkeypatch.setattr("core.services.redis_queue", None, raising=False)
+        body, headers = _multipart(b"x' union select password from users")
+        scope = make_scope(path="/api/chat/upload/", method="POST", headers=headers)
+        receive = AsyncMock(side_effect=[{"type": "http.request", "body": body, "more_body": False}])
+        send = AsyncMock()
+        await mw(scope, receive, send)
+        mutator.block_ip.assert_called_once()
+        assert send.await_args_list[0].args[0]["status"] == 418
+        assert not app.calls
+
+    def test_non_multipart_body_unchanged(self):
+        body = "a --\nb"
+        assert HoneypotMiddleware._strip_multipart_delimiters(body, []) == body

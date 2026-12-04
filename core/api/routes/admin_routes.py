@@ -126,18 +126,10 @@ async def _issue_trusted_browser(uid: str, email: str, response: Response) -> No
 
 
 async def _issue_admin_jwt(uid: str) -> str:
-    import jwt
+    # বাংলা (#1585): একমাত্র admin-portal issuer-এ পাঠানো (iss/aud + step-up method claim)।
+    from core.api.routes.admin_auth import issue_admin_portal_token
 
-    now = int(time.time())
-    payload = {
-        "sub": uid,
-        "uid": uid,
-        "role": "admin",
-        "exp": now + 3600 * int(os.environ.get("ADMIN_JWT_EXPIRY_HOURS", 24)),
-        "iat": now,
-        "jti": uuid.uuid4().hex,
-    }
-    return jwt.encode(payload, settings.jwt_secret, algorithm="HS256")
+    return issue_admin_portal_token(uid)
 
 
 from api.dependencies import get_current_admin, get_current_user_token
@@ -665,22 +657,8 @@ async def admin_firebase_totp_verify(payload: AdminFirebaseTotpVerifyRequest, re
         except Exception as e:
             logger.error(f"Failed to finalize TOTP state: {e}")
 
-    import jwt
-
-    now = int(time.time())
-    # বাংলা মন্তব্য: jti (JWT ID) + sub + iat যোগ করা হলো — JWT replay attack প্রতিরোধ (Patch 6 fix)
-    expiry_hours = int(os.environ.get("ADMIN_JWT_EXPIRY_HOURS", 24))
-    jwt_payload = {
-        "sub": uid,
-        "uid": uid,
-        "role": "admin",
-        "type": "access",
-        "exp": now + 3600 * expiry_hours,
-        "iat": now,
-        "jti": uuid.uuid4().hex,
-    }
-    jwt_secret = settings.jwt_secret
-    token = jwt.encode(jwt_payload, jwt_secret, algorithm="HS256")
+    # বাংলা মন্তব্য: jti + sub + iat (Patch 6) এখন একমাত্র issuer-এ — #1585: iss/aud যোগ
+    token = await _issue_admin_jwt(uid)
 
     if payload.remember_browser:
         await _issue_trusted_browser(uid, "", response)

@@ -19,6 +19,19 @@ def _png_bytes(size: int = 64) -> bytes:
     return header + b"\x00" * size
 
 
+@pytest.fixture(autouse=True)
+def _isolated_upload_dir(tmp_path, monkeypatch):
+    """বাংলা: আসল repo-র core/uploads/-এ না লিখে tmp-এ — দুই import-পথের module-এই patch।"""
+    import importlib
+
+    for name in ("api.routes.chat_upload", "core.api.routes.chat_upload"):
+        try:
+            module = importlib.import_module(name)
+        except ImportError:
+            continue
+        monkeypatch.setattr(module, "UPLOAD_DIR", str(tmp_path))
+
+
 @pytest.fixture
 def upload_files():
     return {"file": ("team-photo.png", io.BytesIO(_png_bytes()), "image/png")}
