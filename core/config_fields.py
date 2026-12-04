@@ -92,6 +92,9 @@ class SettingsFieldsMixin:
     openai_api_key: str = Field(default="", validation_alias="OPENAI_API_KEY")
     deepseek_api_key: str = Field(default="", validation_alias="DEEPSEEK_API_KEY")
     nvidia_api_key: str = Field(default="", validation_alias="NVIDIA_API_KEY")
+    # বাংলা মন্তব্য (#1580): llm_gateway registry ও model_router `settings.mistral_api_key` পড়ে —
+    # ফিল্ড না থাকায় env-এ key থাকলেও mistral নিষ্ক্রিয় দেখাত।
+    mistral_api_key: str = Field(default="", validation_alias="MISTRAL_API_KEY")
     ci_webhook_secret: str = Field(
         default="",
         validation_alias=AliasChoices("CI_WEBHOOK_SECRET"),

@@ -3,13 +3,13 @@
   "generated_at": "2026-12-04T01:34:25.585153+00:00",
   "plan_ref": "owner-unified-key-plan K1.1 (chat 2026-11-30); chokepoints = K1.5 guard seed",
   "totals": {
-    "files_with_provider_keys": 89,
+    "files_with_provider_keys": 88,
     "roles": {
-      "send": 50,
+      "send": 49,
       "config": 23,
       "read": 16
     },
-    "pending_migration": 65,
+    "pending_migration": 64,
     "chokepoint_files": 2
   },
   "files": [
@@ -176,20 +176,6 @@
         "gemini",
         "groq",
         "openai"
-      ],
-      "chokepoint": false
-    },
-    {
-      "path": "core/github/scripts/platform_deep_audit.py",
-      "role": "send",
-      "providers": [
-        "cerebras",
-        "deepseek",
-        "gemini",
-        "groq",
-        "mistral",
-        "openai",
-        "openrouter"
       ],
       "chokepoint": false
     },
@@ -932,7 +918,6 @@
     "core/config_validator.py",
     "core/engine/self_reflection.py",
     "core/github/scripts/platform_agent_check.py",
-    "core/github/scripts/platform_deep_audit.py",
     "core/github/scripts/pr_helper/ai_fix_generator.py",
     "core/health_check.py",
     "core/llm/top_ai_detector.py",

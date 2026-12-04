@@ -76,8 +76,12 @@ def temp_users_file(tmp_path, monkeypatch):
 
 @pytest.fixture
 def temp_cost_caps_file(tmp_path, monkeypatch):
-    """Redirect COST_CAPS_FILE to a temp directory."""
-    import api.routes.admin_dashboard as mod
+    """Redirect COST_CAPS_FILE to a temp directory.
+
+    বাংলা মন্তব্য (#1580): টেস্ট যে module থেকে function import করে (`core.api...`)
+    সেটাই patch — আগে টপ-লেভেল কপি patch হতো, ফলে আসল `data/cost_caps.json` পড়া/লেখা হতো।
+    """
+    import core.api.routes.admin_dashboard as mod
 
     caps_file = str(tmp_path / "cost_caps.json")
     monkeypatch.setattr(mod, "COST_CAPS_FILE", caps_file)
@@ -198,7 +202,7 @@ class TestUserCRUD:
 class TestGetCosts:
     def test_get_costs_no_report_file(self, tmp_path, monkeypatch):
         """CostAuditor returns no text_report → returns unavailable message."""
-        with patch("api.routes.admin_dashboard.CostAuditor") as mock_cls:
+        with patch("core.api.routes.admin_dashboard.CostAuditor") as mock_cls:
             mock_auditor = MagicMock()
             mock_auditor.generate_report.return_value = {
                 "text_report": str(tmp_path / "nonexistent.md")
@@ -212,7 +216,7 @@ class TestGetCosts:
         """CostAuditor returns a valid report path → reads and returns content."""
         report_file = tmp_path / "cost_report.md"
         report_file.write_text("# Cost Report\nSome content")
-        with patch("api.routes.admin_dashboard.CostAuditor") as mock_cls:
+        with patch("core.api.routes.admin_dashboard.CostAuditor") as mock_cls:
             mock_auditor = MagicMock()
             mock_auditor.generate_report.return_value = {"text_report": str(report_file)}
             mock_cls.return_value = mock_auditor
@@ -222,7 +226,7 @@ class TestGetCosts:
 
     def test_get_costs_exception(self):
         """CostAuditor raises → returns error status."""
-        with patch("api.routes.admin_dashboard.CostAuditor") as mock_cls:
+        with patch("core.api.routes.admin_dashboard.CostAuditor") as mock_cls:
             mock_auditor = MagicMock()
             mock_auditor.generate_report.side_effect = RuntimeError("DB error")
             mock_cls.return_value = mock_auditor
@@ -301,7 +305,10 @@ class TestGetMetrics:
         """All API keys set → all providers active."""
         from core.config import settings
 
-        monkeypatch.setattr(settings, "_get_cached_secret", lambda k: "key1")
+        # বাংলা মন্তব্য (#1580): LLM key এখন plain Settings ফিল্ড (#1602) — `_get_cached_secret`
+        # patch আর প্রভাব ফেলে না; তাই ফিল্ডগুলোই সরাসরি সেট।
+        for field in ("openrouter_api_key", "gemini_api_key", "groq_api_key", "deepseek_api_key"):
+            monkeypatch.setattr(settings, field, "key1")
         result = get_metrics()
         assert "openrouter" in result["active_providers"]
         assert "gemini" in result["active_providers"]
@@ -316,7 +323,8 @@ class TestGetMetrics:
         """No API keys → falls back to ollama."""
         from core.config import settings
 
-        monkeypatch.setattr(settings, "_get_cached_secret", lambda k: "")
+        for field in ("openrouter_api_key", "gemini_api_key", "groq_api_key", "deepseek_api_key"):
+            monkeypatch.setattr(settings, field, "")
         result = get_metrics()
         assert result["active_providers"] == ["ollama"]
         assert result["model_call_distribution"] == {"ollama": 100}
@@ -324,17 +332,14 @@ class TestGetMetrics:
     def test_metrics_psutil_failure(self, monkeypatch):
         """psutil fails → honest None values (Wave-1: no fabricated fallbacks)."""
         from core.config import settings
-        from core.observability.metrics_registry import reset_window_metrics
-
         # #2558 (order-dependence): একই pytest প্রসেসে আগের টেস্টগুলোর
         # instrumented request-গুলো module-level rolling window-এ জমে থাকে —
         # "idle process = honest 0.0" প্রিমিস যাচাই করতে হলে state রিসেট দরকার।
-        reset_window_metrics()
-        monkeypatch.setattr(
-            settings,
-            "_get_cached_secret",
-            lambda k: "key1" if k == "OPENROUTER_API_KEY" else "",
-        )
+        # বাংলা মন্তব্য (#1580): `reset_window_metrics` হেল্পার আর নেই — নিচের fresh-state swap
+        # (`_window_events` = নতুন deque) একই রিসেট hermetic ভাবে করে।
+        monkeypatch.setattr(settings, "openrouter_api_key", "key1")
+        for field in ("gemini_api_key", "groq_api_key", "deepseek_api_key"):
+            monkeypatch.setattr(settings, field, "")
         # ISOLATION FIX (#2551 gate, full-tier red 36586150660 attempt 1+2):
         # ফুল স্যুটে এই টেস্টের আগে ~১৮০০টি টেস্ট চলে — আগের endpoint-টেস্টের
         # ObservabilityMiddleware রেকর্ড করা রিয়েল ট্রাফিক শেয়ার্ড গ্লোবালে
@@ -499,7 +504,7 @@ class TestCodebaseExport:
     async def test_export_success(self):
         """Export succeeds → returns markdown."""
         with patch(
-            "api.routes.admin_dashboard.export_codebase_to_markdown",
+            "core.api.routes.admin_dashboard.export_codebase_to_markdown",
             new_callable=AsyncMock,
         ) as mock_export:
             mock_export.return_value = "# Codebase\nSome markdown"
@@ -512,7 +517,7 @@ class TestCodebaseExport:
         """Export fails → raises HTTPException 500."""
         # বাংলা মন্তব্য: admin_dashboard এ সরাসরি import করা হয়েছে, তাই local namespace patch করতে হবে।
         with patch(
-            "api.routes.admin_dashboard.export_codebase_to_markdown",
+            "core.api.routes.admin_dashboard.export_codebase_to_markdown",
             new_callable=AsyncMock,
         ) as mock_export:
             mock_export.side_effect = RuntimeError("Export failed")
@@ -740,7 +745,7 @@ class TestLogsStream:
 
     def test_logs_stream_log_generator_cancellation(self, tmp_path):
         """Log generator handles CancelledError."""
-        import api.routes.admin_dashboard as mod
+        import core.api.routes.admin_dashboard as mod
 
         async def mock_generator():
             yield "data: test\n\n"

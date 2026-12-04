@@ -11,8 +11,9 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+# বাংলা মন্তব্য (#1580): ORM মডেল একটিই কপি (`core.runs.models`) — দ্বৈত টেবিল-ঘোষণা এড়াতে।
+from core.runs.models import Run
 from runs.bridges import observe_mcp_run
-from runs.models import Run
 from runs.service import RunService
 
 

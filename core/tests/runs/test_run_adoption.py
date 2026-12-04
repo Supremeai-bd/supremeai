@@ -11,10 +11,9 @@ from __future__ import annotations
 
 from typing import Any
 
+import core.database.session as db_session  # বাংলা: run_scope যে কপি ডাকে (core.*)
 import pytest
 from core.runs.run_scope import observe_run
-
-import database.session as db_session
 
 
 class FakeService:
@@ -95,7 +94,7 @@ async def test_observe_run_happy_path_full_lifecycle(
 
     monkeypatch.setenv("SUPREMEAI_RUN_FABRIC_UNIVERSAL", "true")
     monkeypatch.setattr(db_session, "get_db_session_context", lambda: cm)
-    monkeypatch.setattr("runs.service.RunService", lambda: service)
+    monkeypatch.setattr("core.runs.service.RunService", lambda: service)
 
     async with observe_run(
         run_type="tool", user_id="u1", title="tool:web", source_ref="web"
@@ -120,7 +119,7 @@ async def test_observe_run_host_exception_propagates_and_settles_failed(
 
     monkeypatch.setenv("SUPREMEAI_RUN_FABRIC_UNIVERSAL", "true")
     monkeypatch.setattr(db_session, "get_db_session_context", lambda: cm)
-    monkeypatch.setattr("runs.service.RunService", lambda: service)
+    monkeypatch.setattr("core.runs.service.RunService", lambda: service)
 
     with pytest.raises(RuntimeError, match="host broke"):
         async with observe_run(run_type="code", title="c") as ctx:
