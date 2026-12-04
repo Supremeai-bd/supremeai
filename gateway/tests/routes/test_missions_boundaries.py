@@ -70,8 +70,11 @@ async def missions_env(monkeypatch):
     ``missions.get_db_session_context``; point that at the same engine so the
     stream reads the same data the endpoints write.
     """
-    from missions.models import Mission, MissionTraceEvent
-    from models.base import Base
+    from core.missions.models import (  # বাংলা: route-এর একই module (dual-import → table দুবার)
+        Mission,
+        MissionTraceEvent,
+    )
+    from core.models.base import Base
 
     engine = create_async_engine(
         "sqlite+aiosqlite://",
@@ -97,6 +100,12 @@ async def missions_env(monkeypatch):
             yield session
 
     import api.routes.missions as missions_module
+
+    # বাংলা মন্তব্য: এই ফাইল হাতে-চালানো state-machine boundary যাচাই করে; start-এর
+    # পর background auto-executor (নিজস্ব test আছে: test_missions_autonomous.py)
+    # সমান্তরালে state বদলালে boundary assertion race করে — documented
+    # production toggle দিয়ে এখানে বন্ধ।
+    monkeypatch.setenv("MISSIONS_AUTONOMOUS_EXECUTION", "false")
 
     app = _make_app()
     app.dependency_overrides[get_db_session] = _override_session
@@ -279,7 +288,7 @@ async def test_fail_reason_from_body_and_default(missions_env):
 async def test_repair_exhaustion_409_over_http(missions_env):
     """After MAX_REPAIRS rotations the next repair request is a 409 — the
     mission is terminally failed."""
-    from missions.state_machine import MAX_REPAIRS
+    from core.missions.state_machine import MAX_REPAIRS
 
     http, install = missions_env
     mid = await _create(http, install, options=("a", "b"))
@@ -295,6 +304,28 @@ async def test_repair_exhaustion_409_over_http(missions_env):
     exhausted = await http.post(f"/api/v1/missions/{mid}/repair")
     assert exhausted.status_code == 409, exhausted.text
     assert "repair" in exhausted.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_start_spawns_autonomous_executor_exactly_once(missions_env, monkeypatch):
+    """একটি start = একটি executor। আগে _transition ও start_mission দুজনেই spawn
+    করত → প্রতি start-এ দুটো background executor (দ্বিগুণ LLM খরচ + trace seq race)।"""
+    import api.routes.missions as missions_module
+
+    http, install = missions_env
+    monkeypatch.setenv("MISSIONS_AUTONOMOUS_EXECUTION", "true")
+    spawned: list[str] = []
+
+    def _record(coro):
+        spawned.append(coro.cr_frame.f_locals.get("mission_id", "?"))
+        coro.close()  # বাংলা: আসল executor চালানো নয় — শুধু গণনা
+
+    monkeypatch.setattr(missions_module, "spawn", _record)
+    mid = await _create(http, install)
+    await http.post(f"/api/v1/missions/{mid}/approve")
+    started = await http.post(f"/api/v1/missions/{mid}/start")
+    assert started.status_code == 200, started.text
+    assert spawned == [mid]
 
 
 # ----------------------------------------------------------------- trace -----

@@ -190,7 +190,7 @@ class TestDispatch:
     async def test_invalid_token_401(self, commands_env):
         http, *_ = commands_env
         app = http._transport.app
-        app.dependency_overrides[get_current_user_token] = dict
+        app.dependency_overrides[get_current_user_token] = lambda: {"role": "user"}  # বাংলা: sub-হীন payload (`dict` class-এর signature নেই)
         try:
             resp = await http.post("/api/commands/execute", json={"command": "/help"})
         finally:

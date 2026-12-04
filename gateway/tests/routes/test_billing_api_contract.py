@@ -131,7 +131,7 @@ class TestWalletBalanceRetrievalContract:
         """
         # Given
         client, _factory, _auth, app = billing_app
-        app.dependency_overrides[get_current_user_token] = dict
+        app.dependency_overrides[get_current_user_token] = lambda: {"role": "user"}  # বাংলা: sub-হীন payload (`dict` class-এর signature নেই)
 
         # When
         response = await client.get("/api/billing/wallet")
@@ -475,7 +475,7 @@ class TestCheckoutSessionContract:
         """
         # Given
         client, _factory, _auth, app = billing_app
-        app.dependency_overrides[get_current_user_token] = dict
+        app.dependency_overrides[get_current_user_token] = lambda: {"role": "user"}  # বাংলা: sub-হীন payload (`dict` class-এর signature নেই)
 
         # When
         response = await client.post(

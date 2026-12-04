@@ -26,10 +26,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.dependencies import get_current_user_token
+from core.bg_tasks import spawn
 from core.missions.models import Mission, MissionTraceEvent
 from core.missions.schemas import MissionCreate, MissionOut, TraceEventOut, TransitionRequest
 from core.missions.service import MissionNotFound, MissionService
-from core.bg_tasks import spawn
 from core.missions.state_machine import STATES, IllegalTransition
 from core.monitoring.logging_config import logger
 from database.session import get_db_session, get_db_session_context
@@ -243,9 +243,10 @@ async def _transition(
         if operation == "approve":
             return await mission_service.approve(session, mission.id, actor=actor)
         if operation == "start":
-            started = await mission_service.start(session, mission.id, actor=actor)
-            _spawn_autonomous_executor(str(mission.id))
-            return started
+            # বাংলা মন্তব্য: executor এখানে নয় — start_mission commit-এর পরে একবারই
+            # spawn করে। আগে এখানেও spawn হতো → প্রতি start-এ দুটো executor (দ্বিগুণ
+            # LLM খরচ, trace seq UNIQUE race), আর এটা commit-এর আগে চলত।
+            return await mission_service.start(session, mission.id, actor=actor)
         if operation == "advance":
             return await mission_service.advance_phase(session, mission.id, actor=actor)
         if operation == "fail":

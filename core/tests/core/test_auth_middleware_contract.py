@@ -18,11 +18,15 @@ the CI-combined coverage because its tests were deselected on PRs (overall
 tier) — it is now critical-tiered together with these branch tests.
 """
 
+import time
+import uuid
+
 import jwt
 import pytest
 
 import core.security.authentication.auth_middleware as auth_mw
 from core.config import settings
+from core.security import JWT_AUDIENCE, JWT_ISSUER
 from core.security.authentication.auth_middleware import (
     AuthMiddleware,
     verify_admin_session_fail_closed,
@@ -70,7 +74,16 @@ def _bearer(value: str) -> list:
 
 
 def _encode(payload: dict) -> str:
-    return jwt.encode(payload, settings.jwt_secret, algorithm="HS256")
+    # বাংলা মন্তব্য: middleware এখন exp/iss/aud/jti বাধ্যতামূলক যাচাই করে (#1588) —
+    # আসল access token-এর মতো claim দাও; test-এর নিজস্ব claim (jti ইত্যাদি) override করে।
+    claims = {
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
+        "exp": int(time.time()) + 900,
+        "jti": uuid.uuid4().hex,
+        **payload,
+    }
+    return jwt.encode(claims, settings.jwt_secret, algorithm="HS256")
 
 
 @pytest.fixture
@@ -105,7 +118,7 @@ async def test_query_token_url_encoded_value(no_test_env):
     """Percent-encoded query token values are unquoted before JWT decode."""
     from urllib.parse import quote
 
-    token = jwt.encode({"sub": "encoded-user"}, settings.jwt_secret, algorithm="HS256")
+    token = _encode({"sub": "encoded-user"})
     sent, scope = await _run(
         _scope(
             path="/api/v1/alerts/stream",
@@ -149,8 +162,10 @@ async def test_valid_jwt_attaches_user_and_state(no_test_env):
     token = _encode({"sub": "u-9", "role": "editor", "tenant_id": "tenant-9", "type": "access"})
     sent, scope = await _run(_scope(headers=_bearer(token)))
     assert sent[-1]["type"] == "downstream.called"
+    # বাংলা মন্তব্য: middleware scope-এ email-ও যুক্ত করে (token-এ না থাকলে None)।
     assert scope["user"] == {
         "sub": "u-9",
+        "email": None,
         "role": "editor",
         "tenant_id": "tenant-9",
     }

@@ -433,7 +433,7 @@ class TestHistoryAndReport:
     async def test_history_invalid_token_401(self, research_env):
         http, *_ = research_env
         app = http._transport.app
-        app.dependency_overrides[get_current_user_token] = dict
+        app.dependency_overrides[get_current_user_token] = lambda: {"role": "user"}  # বাংলা: sub-হীন payload (`dict` class-এর signature নেই)
         try:
             resp = await http.get("/api/research/history")
         finally:

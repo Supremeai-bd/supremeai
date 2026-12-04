@@ -108,7 +108,7 @@ async def test_wallet_bootstrap_single_row(billing_app):
 async def test_wallet_invalid_token_returns_401(billing_app):
     client, _factory, _auth = billing_app
     # Rebind the override to a token payload without a subject.
-    client._transport.app.dependency_overrides[get_current_user_token] = dict
+    client._transport.app.dependency_overrides[get_current_user_token] = lambda: {"role": "user"}  # বাংলা: sub-হীন payload (`dict` class-এর signature নেই)
     response = await client.get("/api/billing/wallet")
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid token"
@@ -116,7 +116,7 @@ async def test_wallet_invalid_token_returns_401(billing_app):
 
 async def test_history_invalid_token_returns_401(billing_app):
     client, _factory, _auth = billing_app
-    client._transport.app.dependency_overrides[get_current_user_token] = dict
+    client._transport.app.dependency_overrides[get_current_user_token] = lambda: {"role": "user"}  # বাংলা: sub-হীন payload (`dict` class-এর signature নেই)
     response = await client.get("/api/billing/history")
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid token"
@@ -232,7 +232,7 @@ async def test_add_funds_happy_path_uses_origin_header(billing_app):
 
 async def test_add_funds_invalid_token_returns_401(billing_app):
     client, _factory, _auth = billing_app
-    client._transport.app.dependency_overrides[get_current_user_token] = dict
+    client._transport.app.dependency_overrides[get_current_user_token] = lambda: {"role": "user"}  # বাংলা: sub-হীন payload (`dict` class-এর signature নেই)
     response = await client.post(
         "/api/billing/add-funds",
         params={"amount": 25.5},
