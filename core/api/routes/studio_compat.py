@@ -246,7 +246,7 @@ async def studio_sign_out(
         _token_from_header_or_cookie,
     )
     from core.monitoring.logging_config import logger
-    from core.security import revoke_token
+    from core.security import JWT_AUDIENCE, JWT_ISSUER, revoke_token
 
     _clear_auth_cookies(response)
     token = await _token_from_header_or_cookie(request, None)
@@ -258,7 +258,15 @@ async def studio_sign_out(
         if not raw_token or jwt is None:
             return
         try:
-            payload = jwt.decode(raw_token, _get_secret_key(), algorithms=[ALGORITHM])
+            # বাংলা (#1585): audience ছাড়া decode করলে aud-যুক্ত প্রতিটি token ভাঙত → signout-এ
+            # revoke নীরবে বাদ পড়ত (stolen token logout-এর পরেও বৈধ থাকত)।
+            payload = jwt.decode(
+                raw_token,
+                _get_secret_key(),
+                algorithms=[ALGORITHM],
+                audience=JWT_AUDIENCE,
+                issuer=JWT_ISSUER,
+            )
         except Exception:
             return
         jti = payload.get("jti")

@@ -10,6 +10,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from core.config import settings
 from core.monitoring.logging_config import logger
+from core.security import JWT_AUDIENCE, JWT_ISSUER
 
 # বাংলা মন্তব্য (JWT-COOKIE-MIGRATION): auto_error=False করা হলো যাতে
 # Authorization header না থাকলে exception না ছুঁড়ে httpOnly cookie
@@ -17,6 +18,38 @@ from core.monitoring.logging_config import logger
 security = HTTPBearer(auto_error=False)
 
 ACCESS_COOKIE_NAME = "supreme_access_token"
+
+# বাংলা মন্তব্য (#1585, owner নীতি "শুধু step-up"): admin dashboard route শুধু admin portal
+# login (admin_routes: admin_users role-চেক + TOTP নীতি) থেকে ইস্যু করা token নেবে।
+# `/login` (password-only) admin token-এ method="supabase_auth" থাকে → 403। claim-টা
+# সার্ভার-সই করা, তাই ইউজার নিজে বসাতে পারে না।
+ADMIN_PORTAL_METHOD = "admin_portal"
+
+
+def issue_admin_portal_token(uid: str) -> str:
+    """Admin portal (step-up) access token — একমাত্র issuer (admin_routes দুই জায়গা থেকে ডাকে).
+
+    বাংলা: আগে এই token-এ `iss`/`aud` ছিল না, তাই AuthMiddleware (B4: iss/aud বাধ্যতামূলক)
+    সেটা রিজেক্ট করত — admin dashboard-এ কোনো token-ই ঢুকত না।
+    """
+    import os
+    import time
+    import uuid
+
+    now = int(time.time())
+    payload = {
+        "sub": uid,
+        "uid": uid,
+        "role": "admin",
+        "type": "access",
+        "method": ADMIN_PORTAL_METHOD,
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
+        "exp": now + 3600 * int(os.environ.get("ADMIN_JWT_EXPIRY_HOURS", 24)),
+        "iat": now,
+        "jti": uuid.uuid4().hex,
+    }
+    return jwt.encode(payload, settings.jwt_secret, algorithm="HS256")
 
 
 async def require_admin_token(
@@ -32,9 +65,22 @@ async def require_admin_token(
         raise HTTPException(status_code=401, detail="Authentication required.")
     try:
         jwt_secret = settings.jwt_secret
-        decoded = jwt.decode(token, jwt_secret, algorithms=["HS256"])
+        # বাংলা (#1585): AuthMiddleware-এর একই iss/aud/exp/jti যাচাই — আগে audience ছাড়া
+        # decode করায় aud-যুক্ত প্রতিটি token InvalidAudienceError-এ 401 পেত।
+        decoded = jwt.decode(
+            token,
+            jwt_secret,
+            algorithms=["HS256"],
+            audience=JWT_AUDIENCE,
+            issuer=JWT_ISSUER,
+            options={"require": ["exp", "iss", "aud", "jti"]},
+        )
+        if decoded.get("type") == "refresh":
+            raise HTTPException(status_code=401, detail="Refresh token cannot be used here.")
         if decoded.get("role") != "admin":
             raise HTTPException(status_code=403, detail="Forbidden: User does not have admin role.")
+        if decoded.get("method") != ADMIN_PORTAL_METHOD:
+            raise HTTPException(status_code=403, detail="Forbidden: admin portal sign-in required.")
 
         jti = decoded.get("jti")
         if jti:
