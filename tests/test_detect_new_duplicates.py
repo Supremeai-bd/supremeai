@@ -11,8 +11,6 @@ import json
 import sys
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
 
@@ -105,8 +103,7 @@ def _committed_pair(root):
     return git
 
 
-@pytest.mark.parametrize("baseline_has_clone", [True, False])
-def test_isolated_baseline_reads_git_confirmed_rename(tmp_path, monkeypatch, baseline_has_clone):
+def test_isolated_baseline_reads_git_confirmed_rename(tmp_path, monkeypatch):
     git = _committed_pair(tmp_path)
     git("mv", "old.py", "moved.py")
     clone = dupes.Clone("exact", "python", 2, 10, "moved.py", 1, 2, "peer.py", 1, 2)
@@ -119,12 +116,13 @@ def test_isolated_baseline_reads_git_confirmed_rename(tmp_path, monkeypatch, bas
         assert (cwd / "peer.py").read_bytes() == git("show", "HEAD:peer.py").stdout
 
     monkeypatch.setattr(dupes, "run_command", scanner)
-    monkeypatch.setattr(dupes, "_load_clones", lambda *args: [clone] if baseline_has_clone else [])
-    assert dupes._isolated_clone_exists(
-        iso_parent=tmp_path, root=tmp_path, base_ref="HEAD", clone=clone,
-        jscpd=["jscpd"], args=dupes.parse_args([]),
-    ) is baseline_has_clone
-    assert len(calls) == 1
+    for baseline_has_clone in (True, False):
+        monkeypatch.setattr(dupes, "_load_clones", lambda *args: [clone] if baseline_has_clone else [])
+        assert dupes._isolated_clone_exists(
+            iso_parent=tmp_path, root=tmp_path, base_ref="HEAD", clone=clone,
+            jscpd=["jscpd"], args=dupes.parse_args([]),
+        ) is baseline_has_clone
+    assert len(calls) == 2
 
 
 def test_new_file_with_existing_basename_is_not_a_rename(tmp_path, monkeypatch):
