@@ -257,7 +257,7 @@ services:
 
   cloudflare:
     render_name: cloudflare-studio-proxy
-    role: "Studio Edge Proxy, CORS Rewriter & 10m Keep-Warm Cron"
+    role: "Studio Edge Proxy, CORS Rewriter & Hourly Learning-Sync Cron"
     platform: cloudflare
     deploy_key: cloudflare
     entrypoint: "infrastructure/cloudflare-studio-proxy/src/index.js"

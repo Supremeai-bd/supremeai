@@ -743,8 +743,10 @@ def probe_github_mirror(kv: dict) -> list[dict]:
 
 
 KEEPWARM_WORKER = "supremeai-render-keepwarm"
-KEEPWARM_URL = os.environ.get(
-    "KEEPWARM_URL", "https://supremeai-render-keepwarm.paykaribazaronline.workers.dev")
+# Explicit override only; otherwise the URL is derived from the account that
+# actually hosts the worker (config/cloudflare_accounts.json, #1506 B5).
+KEEPWARM_URL = os.environ.get("KEEPWARM_URL", "")
+LEGACY_KEEPWARM_URL = "https://supremeai-render-keepwarm.paykaribazaronline.workers.dev"
 
 
 def _annotate(level: str, msg: str) -> None:
@@ -755,11 +757,12 @@ def _annotate(level: str, msg: str) -> None:
         print(f"::{level} title=deep-audit keepwarm::{clean}")
 
 
-def probe_keepwarm_live() -> list[dict]:
+def probe_keepwarm_live(base_url: str = "") -> list[dict]:
     """বাংলা মন্তব্য: Cloudflare keep-warm worker সত্যিই চলছে কিনা লাইভ যাচাই (কোনো secret লাগে না) —
     (১) worker /health ডিপ্লয়-কমিট, (২) /trigger দিয়ে ৬ Render টার্গেটে আসল ping।"""
     out = []
-    st, body = retry(lambda: http("GET", f"{KEEPWARM_URL}/health"))
+    base_url = base_url or KEEPWARM_URL or LEGACY_KEEPWARM_URL
+    st, body = retry(lambda: http("GET", f"{base_url}/health"))
     data = _jbody(st, body)
     if st == 200 and isinstance(data, dict):
         commit = str(data.get("commit", "unknown"))[:12]
@@ -770,7 +773,7 @@ def probe_keepwarm_live() -> list[dict]:
         out.append(mk("keepwarm", "worker[health]", False, f"HTTP {st}", category=cat, note=note))
         _annotate("error", f"worker[health] HTTP {st}")
         return out
-    st, body = http("GET", f"{KEEPWARM_URL}/trigger", timeout=40)
+    st, body = http("GET", f"{base_url}/trigger", timeout=40)
     data = _jbody(st, body)
     services = data.get("services") if isinstance(data, dict) else None
     if isinstance(services, list):
@@ -794,36 +797,76 @@ def probe_keepwarm_live() -> list[dict]:
     return out
 
 
+def _cf_lib():
+    """Repo-local shared Cloudflare account helpers (scripts/lib/cloudflare_accounts.py)."""
+    lib = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "scripts", "lib")
+    if lib not in sys.path:
+        sys.path.insert(0, lib)
+    import cloudflare_accounts  # noqa: PLC0415
+    return cloudflare_accounts
+
+
+def _keepwarm_placement() -> tuple[dict, list[str]]:
+    """বাংলা মন্তব্য: keep-warm কোন account-এ থাকার কথা (home, তারপর fallback)।"""
+    config = _cf_lib().load_config()
+    spec = config["workers"].get(KEEPWARM_WORKER, {})
+    labels = [spec.get("account", "primary")]
+    if spec.get("fallback_account"):
+        labels.append(spec["fallback_account"])
+    return config, labels
+
+
+def _cf_get_json(url: str, headers: dict) -> tuple[int, dict]:
+    st, data = retry(lambda: jget(url, headers))
+    return st, data if isinstance(data, dict) else {}
+
+
 def probe_keepwarm(kv: dict) -> list[dict]:
-    """বাংলা মন্তব্য: লাইভ worker যাচাই + Cloudflare API-তে cron schedule সংযুক্ত আছে কিনা।"""
-    out = probe_keepwarm_live()
-    acct = kv.get("CLOUDFLARE_ACCOUNT_ID", "")
-    tok = kv.get("CLOUDFLARE_API_TOKEN", "")
-    email, gk = kv.get("CLOUDFLARE_EMAIL", ""), kv.get("CLOUDFLARE_GLOBAL_API_KEY", "")
-    headers = {"Authorization": f"Bearer {tok}"} if tok else (
-        {"X-Auth-Email": email, "X-Auth-Key": gk} if email and gk else None)
-    if not acct or not headers:
-        out.append(mk("keepwarm", "cron[schedule]", None,
-                      "CLOUDFLARE_ACCOUNT_ID/API credentials নেই — cron যাচাই বাদ", category="CONFIG_MISSING"))
-        return out
-    st, sch = retry(lambda: jget(
-        f"https://api.cloudflare.com/client/v4/accounts/{acct}/workers/scripts/{KEEPWARM_WORKER}/schedules",
-        headers))
-    result = sch.get("result") if isinstance(sch, dict) else None
-    crons = [s.get("cron") for s in (result or {}).get("schedules", []) if isinstance(s, dict)] \
-        if isinstance(result, dict) else []
-    if st == 200 and crons:
-        out.append(mk("keepwarm", "cron[schedule]", True, "crons=" + ",".join(map(str, crons))))
-        _annotate("notice", f"cron[schedule] HTTP 200 attached_triggers={len(crons)}")
-    elif st == 200:
-        out.append(mk("keepwarm", "cron[schedule]", False, "worker-এ কোনো cron trigger সংযুক্ত নেই",
+    """বাংলা মন্তব্য: worker যে account-এ আছে সেখান থেকে cron schedule যাচাই, তারপর লাইভ ping।
+    home account-এ না পেলে fallback দেখা হয় — fallback-এ চললে move অসম্পূর্ণ বলে রিপোর্ট।"""
+    out: list[dict] = []
+    try:
+        config, labels = _keepwarm_placement()
+        resolve_account = _cf_lib().resolve_account
+    except Exception as exc:  # noqa: BLE001 - reported as a finding, never silent
+        out.append(mk("keepwarm", "placement", False, f"config/cloudflare_accounts.json unreadable: {type(exc).__name__}",
+                      category="CONFIG_MISSING"))
+        return out + probe_keepwarm_live()
+    crons: list = []
+    host_label, host_url, last_status = None, "", 0
+    for label in labels:
+        account = resolve_account(config, label, kv)
+        if not account.usable:
+            continue
+        base = f"https://api.cloudflare.com/client/v4/accounts/{account.account_id}/workers"
+        last_status, sch = _cf_get_json(f"{base}/scripts/{KEEPWARM_WORKER}/schedules", account.headers)
+        result = sch.get("result") if isinstance(sch.get("result"), dict) else {}
+        if last_status == 200:
+            crons = [s.get("cron") for s in result.get("schedules", []) if isinstance(s, dict)]
+            st_sub, sub = _cf_get_json(f"{base}/subdomain", account.headers)
+            subdomain = (sub.get("result") or {}).get("subdomain") if st_sub == 200 else None
+            host_label = label
+            host_url = f"https://{KEEPWARM_WORKER}.{subdomain}.workers.dev" if subdomain else ""
+            break
+    if host_label is None:
+        detail = ("কোনো account-এর credential নেই — cron যাচাই বাদ" if not last_status
+                  else f"worker {labels} কোনো account-এ পাওয়া যায়নি (HTTP {last_status})")
+        out.append(mk("keepwarm", "cron[schedule]", None if not last_status else False, detail,
+                      category="CONFIG_MISSING" if not last_status else "SETTINGS_RISK"))
+        return out + probe_keepwarm_live()
+    if host_label != labels[0]:
+        out.append(mk("keepwarm", "placement", False,
+                      f"keep-warm চলছে fallback account '{host_label}'-এ, home '{labels[0]}'-এ নয় (move অসম্পূর্ণ)",
                       category="SETTINGS_RISK"))
-        _annotate("error", "cron[schedule] HTTP 200 attached_triggers=0")
+        _annotate("warning", f"placement fallback={host_label} home={labels[0]}")
+    if crons:
+        out.append(mk("keepwarm", "cron[schedule]", True, f"account={host_label} crons=" + ",".join(map(str, crons))))
+        _annotate("notice", f"cron[schedule] HTTP 200 account={host_label} attached_triggers={len(crons)}")
     else:
-        _annotate("warning", f"cron[schedule] HTTP {int(st)}")
-        cat, note = classify("keepwarm", "cron[schedule]", st, json.dumps(sch))
-        out.append(mk("keepwarm", "cron[schedule]", False, f"HTTP {st}", category=cat, note=note))
-    return out
+        out.append(mk("keepwarm", "cron[schedule]", False, f"worker-এ ({host_label}) কোনো cron trigger সংযুক্ত নেই",
+                      category="SETTINGS_RISK"))
+        _annotate("error", f"cron[schedule] HTTP 200 account={host_label} attached_triggers=0")
+    return out + probe_keepwarm_live(KEEPWARM_URL or host_url)
 
 
 PROBES = [probe_upstash, probe_render, probe_supabase, probe_cloudflare,

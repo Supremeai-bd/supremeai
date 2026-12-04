@@ -72,7 +72,6 @@ async def trio_status() -> dict[str, Any]:
                 "OPENROUTER_API_KEY",
                 "GROQ_API_KEY",
                 "MISTRAL_API_KEY",
-                "GITHUB_MODELS_API_KEY",
             )
         )
         return {

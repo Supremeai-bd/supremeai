@@ -88,18 +88,6 @@ export const POOL_PROVIDER_MANIFESTS: PoolProviderManifest[] = [
     description: 'Broad access to all open-weights models tagged :free.',
   },
   {
-    id: 'github',
-    name: 'GitHub Models (Node Dev)',
-    badge: 'GPT-4o & Claude Free',
-    category: 'developer_account',
-    logo: '💻',
-    gmailAuthUrl: 'https://github.com/settings/personal-access-tokens/new',
-    keyPattern: '^(ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{82})$',
-    bonusTokensPerDay: 100000,
-    speedBadge: 'Smart Models',
-    description: 'Azure AI backed playground with 150 requests/day for GitHub developers.',
-  },
-  {
     id: 'mistral',
     name: 'Mistral AI (Node Dev)',
     badge: 'Codestral & Small',
