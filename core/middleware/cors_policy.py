@@ -13,10 +13,14 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from collections.abc import Iterable
 
 from core.config_parsers import parse_origin_list
+
+# বাংলা (#1743): stdlib logging — dependency-free নীতি অটুট; শুধু debug-স্তরে কারণ রাখা।
+_logger = logging.getLogger(__name__)
 
 
 def _vault_origin_env(env_var: str) -> str:
@@ -37,6 +41,7 @@ def _vault_origin_env(env_var: str) -> str:
             return ""
         return settings.get_secret(env_var) or ""
     except Exception:  # pragma: no cover — defensive: boot must never crash here
+        _logger.debug("CORS vault origin lookup failed for %s", env_var, exc_info=True)
         return ""
 
 
@@ -94,6 +99,7 @@ def _registry_frontend_origin() -> str:
 
         return (service_endpoint("frontend", with_path=False) or "").rstrip("/")
     except Exception:  # noqa: BLE001 - optional enrichment, never fatal
+        _logger.debug("frontend service_endpoint enrichment unavailable", exc_info=True)
         return ""
 
 

@@ -63,6 +63,8 @@ def _get_token_from_query(scope: ASGIScope) -> str | None:
     try:
         query = qs.decode("utf-8", errors="replace")
     except Exception:
+        # বাংলা (#1743): টোকেন/কোয়েরি মান লগ নয় — শুধু ব্যর্থতার ধরন (fail-closed: None)।
+        logger.debug("SSE query-string decode failed; no query token accepted", exc_info=True)
         return None
     for part in query.split("&"):
         if "=" not in part:
