@@ -18,6 +18,7 @@ from unittest.mock import patch
 
 import pytest
 from core.monitoring.metrics_collector import _HISTOGRAM_WINDOW, MetricsCollector
+from core.security.protection import safe_http as _safe_http
 from fastapi import HTTPException
 
 # ---------------------------------------------------------------------------
@@ -112,6 +113,13 @@ def _issue_valid_ticket():
     return _issue_ticket()
 
 
+def _pinned_public_dns():
+    """বাংলা মন্তব্য (#1580): transport এখন pinned-IP `safe_http` — DNS public IP-তে ফেক।"""
+    return patch.object(
+        _safe_http.socket, "getaddrinfo", return_value=[(2, 1, 6, "", ("93.184.215.14", 443))]
+    )
+
+
 def test_render_proxy_over_5mb_aborts_502():
     """Acceptance: >5MB upstream 502 দেয় — chunk loop সাথে সাথে abort।"""
     from core.api.routes.browser import _render_proxy
@@ -119,10 +127,19 @@ def test_render_proxy_over_5mb_aborts_502():
     big_chunk = b"x" * (64 * 1024)
 
     class FakeResp:
-        headers = {"Content-Type": "application/octet-stream"}
+        status = 200
 
         def __init__(self):
             self._reads = 0
+
+        def getheader(self, name, default=None):
+            return "application/octet-stream" if name.lower() == "content-type" else default
+
+        def getheaders(self):
+            return [("Content-Type", "application/octet-stream")]
+
+        def close(self):
+            pass
 
         def read(self, n=-1):
             # ৫ মেগাবাইটের বেশি দেওয়ার মতো অফুরন্ত upstream — লুপের
@@ -136,7 +153,7 @@ def test_render_proxy_over_5mb_aborts_502():
             return False
 
     t = _issue_valid_ticket()
-    with patch.object(_render_proxy.urllib.request, "urlopen", return_value=FakeResp()):
+    with _pinned_public_dns(), patch.object(_safe_http, "_send", return_value=FakeResp()):
         with pytest.raises(HTTPException) as exc:
             _render_proxy.render_proxy(url="https://example.com/big", ticket=t)
     assert exc.value.status_code == 502
@@ -150,7 +167,16 @@ def test_render_proxy_small_body_still_proxies():
     reads = iter([b"small-body", b""])
 
     class FakeResp:
-        headers = {"Content-Type": "text/plain"}
+        status = 200
+
+        def getheader(self, name, default=None):
+            return "text/plain" if name.lower() == "content-type" else default
+
+        def getheaders(self):
+            return [("Content-Type", "text/plain")]
+
+        def close(self):
+            pass
 
         def read(self, n=-1):
             return next(reads)
@@ -162,7 +188,7 @@ def test_render_proxy_small_body_still_proxies():
             return False
 
     t = _issue_valid_ticket()
-    with patch.object(_render_proxy.urllib.request, "urlopen", return_value=FakeResp()):
+    with _pinned_public_dns(), patch.object(_safe_http, "_send", return_value=FakeResp()):
         r = _render_proxy.render_proxy(url="https://example.com/big", ticket=t)
     assert r.status_code == 200
     assert r.body == b"small-body"

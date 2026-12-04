@@ -12,9 +12,24 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from core.api.deps import get_current_user_token
-from core.api.routes.browser import router
 from core.browser_session_catalog import SavedBrowserSession, browser_session_catalog
 from core.browser_session_manager import session_manager
+
+from . import router  # বাংলা মন্তব্য (#1580): relative — যে প্যাকেজ-কপি লোড হয় তার router-এই রুট বসে
+
+
+async def _reject_blocked_landing(page) -> None:
+    """Redirect-এর পর পেজ blocked গন্তব্যে থামলে তা খালি করে 400 (internal কনটেন্ট দেখানো নয়)।
+
+    বাংলা মন্তব্য (#1580): Playwright route-guard redirect hop দেখে না — তাই চূড়ান্ত URL যাচাই।
+    """
+    import asyncio
+
+    from core.security.protection.safe_http import url_is_public
+
+    if not await asyncio.to_thread(url_is_public, page.url):
+        await page.goto("about:blank")
+        raise HTTPException(status_code=400, detail="Navigation ended on a blocked destination")
 
 
 class AutomationSessionRequest(BaseModel):
@@ -201,6 +216,7 @@ async def execute_automation_action(
         if not req.url or not is_safe_url(req.url):
             raise HTTPException(status_code=400, detail="Unsafe or invalid URL")
         await page.goto(req.url, wait_until="domcontentloaded", timeout=30_000)
+        await _reject_blocked_landing(page)
     elif action == "click":
         if not req.selector:
             raise HTTPException(status_code=422, detail="selector is required")
@@ -379,6 +395,7 @@ async def execute_scheduled_task(
     results: list[dict[str, Any]] = []
     try:
         await session.page.goto(payload.url, wait_until="domcontentloaded", timeout=30_000)
+        await _reject_blocked_landing(session.page)
         results.append({"action": "navigate", "url": session.page.url, "success": True})
 
         for act in payload.actions:
