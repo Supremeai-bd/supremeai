@@ -101,14 +101,67 @@ def test_cutover_must_not_reuse_inactive_auxiliary_runner(monkeypatch, capsys):
 
 
 @pytest.mark.parametrize("service,context", [
-    ("core", "core"), ("scraper", "browser"),
-    ("worker", "core"), ("brain", "core/services/brain"),
+    ("core", "core"), ("worker", "core"), ("brain", "core/services/brain"),
 ])
 def test_docker_services_watch_only_their_build_context(service, context):
     # বাংলা মন্তব্য (#1502): sibling image বদলালেই অকারণে rebuild নয়।
     spec = planner.render_services()[service]
     assert spec["docker_context"] == context
     assert spec["watch_paths"] == [context + "/**", "render.yaml"]
+
+
+def test_scraper_watches_only_files_its_dockerfile_copies():
+    # বাংলা মন্তব্য (#1502 part 3): browser/Dockerfile = requirements.txt + top-level *.py।
+    spec = planner.render_services()["scraper"]
+    assert spec["docker_context"] == "browser"
+    assert spec["watch_paths"] == ["browser/Dockerfile", "browser/requirements.txt", "browser/*.py", "render.yaml"]
+    assert spec["exclude_paths"] == ["browser/*/**"]
+    dockerfile = (planner.REGISTRY.parents[1] / "browser/Dockerfile").read_text()
+    copies = [line.split()[-2] for line in dockerfile.splitlines() if line.startswith("COPY")]
+    assert copies == ["requirements.txt", "*.py"]
+
+
+@pytest.mark.parametrize("path,expected", [
+    # বাংলা মন্তব্য (#1502 part 3): image-এ না যাওয়া/runtime-এ না চলা test → rebuild নয়।
+    ("gateway/tests/test_app.py", set()),
+    ("core/tests/test_main.py", set()),
+    ("core/tests/fixtures/sample.json", set()),
+    ("browser/tests/test_main.py", set()),
+    ("browser/ghost_tower/launch_manual_login.py", set()),
+    ("browser/pyproject.toml", set()),
+    ("browser/LICENSE", set()),
+    # বাস্তব build input এখনো ঠিক image বাছে।
+    ("browser/server.py", {"scraper"}),
+    ("browser/requirements.txt", {"scraper"}),
+    ("browser/Dockerfile", {"scraper"}),
+    ("gateway/service/admin_auth.py", {"api"}),
+    ("core/test_helpers.py", {"core", "worker"}),
+    ("core/services/brain/tests_note.py", {"core", "worker", "brain"}),
+])
+def test_dockerignored_or_unused_test_paths_do_not_rebuild(monkeypatch, tmp_path, path, expected):
+    for service, spec in planner.render_services().items():
+        monkeypatch.setenv(spec["canonical_service_id_env"], f"srv-{service}")
+    out = tmp_path / "matrix"
+    monkeypatch.setattr(planner, "changed_files", lambda *_: [path])
+    monkeypatch.setattr(sys, "argv", ["planner", "--output", str(out)])
+    assert planner.main() == 0
+    outputs = dict(line.split("=", 1) for line in out.read_text().splitlines())
+    assert {s["service"] for s in json.loads(outputs["matrix"])["include"]} == expected
+
+
+def test_api_test_exclusion_is_backed_by_root_dockerignore():
+    root = planner.REGISTRY.parents[1]
+    ignored = {line.strip() for line in (root / ".dockerignore").read_text().splitlines()}
+    assert "gateway/tests/" in ignored
+    assert "gateway/tests/**" in planner.render_services()["api"]["exclude_paths"]
+
+
+def test_core_tests_are_not_executed_by_the_image():
+    # বাংলা: core/.dockerignore tests রাখে, কিন্তু Dockerfile-এ কোনো test step নেই।
+    dockerfile = (planner.REGISTRY.parents[1] / "core/Dockerfile").read_text()
+    assert "pytest" not in dockerfile and "tests/" not in dockerfile
+    for name in ("core", "worker"):
+        assert planner.render_services()[name]["exclude_paths"] == ["core/tests/**"]
 
 
 @pytest.mark.parametrize("pattern", ["core/**", "../worker/**", "/browser/**", "browser-other/**", "**"])
