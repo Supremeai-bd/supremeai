@@ -11,7 +11,7 @@ from scripts.ops import daily_key_verifier
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("status_code,expected", [(200, True), (401, False), (403, False), (429, None), (500, None)])
+@pytest.mark.parametrize("status_code,expected", [(200, True), (401, False), (400, None), (403, None), (429, None), (500, None)])
 async def test_ping_httpx_responses(status_code, expected):
     # বাংলা মন্তব্য: httpx রেসপন্স স্ট্যাটাস কোড (200 বনাম 401) প্যারামিটারাইজড যাচাই
     mock_client = AsyncMock()
@@ -23,6 +23,35 @@ async def test_ping_httpx_responses(status_code, expected):
         mock_httpx.AsyncClient.return_value = mock_client
         res = await daily_key_verifier._ping("groq", "gsk_test")
         assert res is expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status_code,expected", [(200, True), (400, False), (401, False), (403, None), (429, None)])
+async def test_ping_gemini_key_in_header_not_url(status_code, expected):
+    # বাংলা মন্তব্য (#1595): Gemini ভুল key-তে 400 দেয়; 403 (WAF/permission) অজানা।
+    # key কখনো URL-এ নয় — httpx INFO log-এ request URL ছাপা হয়।
+    mock_client = AsyncMock()
+    mock_client.get.return_value = Mock(status_code=status_code)
+    mock_client.__aenter__.return_value = mock_client
+    mock_client.__aexit__.return_value = None
+
+    with patch.object(daily_key_verifier, "httpx") as mock_httpx:
+        mock_httpx.AsyncClient.return_value = mock_client
+        res = await daily_key_verifier._ping("gemini", "AIza-test-key")
+    assert res is expected
+    url = mock_client.get.call_args.args[0]
+    headers = mock_client.get.call_args.kwargs["headers"]
+    assert "AIza-test-key" not in url
+    assert headers == {"x-goog-api-key": "AIza-test-key"}
+
+
+@pytest.mark.asyncio
+async def test_ping_urllib_waf_403_is_inconclusive():
+    # বাংলা মন্তব্য (#1595): CI runner-এ groq/cerebras CF-1010 403 দেয় — key invalid নয়।
+    import urllib.error
+    with patch.object(daily_key_verifier, "httpx", None):
+        with patch("urllib.request.urlopen", side_effect=urllib.error.HTTPError("url", 403, "Forbidden", {}, None)):
+            assert await daily_key_verifier._ping("cerebras", "csk-test") is None
 
 
 @pytest.mark.asyncio
