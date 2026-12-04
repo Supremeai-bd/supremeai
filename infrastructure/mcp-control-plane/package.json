@@ -118,7 +118,7 @@
     "test:ssot-tools": "python3 sidecars/memory/test_ssot_tools.py",
     "test:plan-store-fail-closed": "tsx test_plan_store_fail_closed.ts",
     "test:github-external-adapter": "tsx test_github_external_adapter.ts",
-    "test:supabase-security": "tsx test_supabase_security.ts",
+    "test:supabase-security": "tsx test_supabase_security.ts && tsx test_render_env_names_only.ts",
     "test:supabase-root-restriction": "tsx test_supabase_root_restriction_detection.ts",
     "test:uptimerobot-tools": "tsx test_uptimerobot_tools.ts",
     "test:launchdarkly-tools": "tsx test_launchdarkly_tools.ts",
