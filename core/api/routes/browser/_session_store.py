@@ -15,8 +15,9 @@ from typing import Any
 from fastapi import HTTPException
 from pydantic import BaseModel
 
-from core.api.routes.browser import router
 from core.state_store import durable_state
+
+from . import router  # বাংলা মন্তব্য (#1580): relative — যে প্যাকেজ-কপি লোড হয় তার router-এই রুট বসে
 
 # ──────────────────────────────────────────────
 # বাংলা মন্তব্য: সেশন স্টোর — Firestore-ভিত্তিক সেশন সিঙ্ক (VaultPage-এর মত ব্যাকএন্ড API কল)

@@ -28,7 +28,8 @@ from typing import Any
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = BACKEND_DIR.parent
-DEFAULT_SOURCE = REPO_ROOT / "knowledge" / "coldstart_knowledge_seed_comprehensive.json"
+# বাংলা মন্তব্য (#1580): seed ফাইল `core/knowledge/`-এ — রুট `knowledge/` নেই (ডিফল্ট পথ অচল ছিল)।
+DEFAULT_SOURCE = BACKEND_DIR / "knowledge" / "coldstart_knowledge_seed_comprehensive.json"
 MANIFEST_VERSION = "coldstart-adapter-v1"
 
 # বাংলা: coldstart seed শিক্ষামূলক concept/pattern/fact — কোনো risk ক্ষেত্রই নেই;

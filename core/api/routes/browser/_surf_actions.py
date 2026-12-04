@@ -25,7 +25,7 @@ apps/, packages/, shared/, or backend/tests (rg scan evidence on issue #1240).
 from fastapi import HTTPException
 from pydantic import BaseModel
 
-from core.api.routes.browser import router
+from . import router  # বাংলা মন্তব্য (#1580): relative — যে প্যাকেজ-কপি লোড হয় তার router-এই রুট বসে
 
 _REAL_AUTOMATION = (
     "Legacy surf endpoints are retired (issue #1240): they reported fabricated "

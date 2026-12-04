@@ -14,11 +14,12 @@ from pathlib import Path
 # ── Fixtures ──────────────────────────────────────────────────────────
 
 # Resolve project root from this test file location (works regardless of cwd)
-# tests/core/test_mcp_policy.py → tests/core/ → tests/ → backend/ → project root
+# core/tests/core/test_mcp_policy.py → core/tests/core/ → core/tests/ → core/
+# বাংলা মন্তব্য: পুরনো `backend/core/` লেআউট আর নেই — module এখন `core/`-এ।
 TEST_FILE = Path(__file__).resolve()
-PROJECT_ROOT = TEST_FILE.parents[3]
-POLICY_PATH = PROJECT_ROOT / "backend" / "core" / "mcp_policy.py"
-AUDIT_PATH = PROJECT_ROOT / "backend" / "core" / "mcp_audit.py"
+CORE_DIR = TEST_FILE.parents[2]
+POLICY_PATH = CORE_DIR / "mcp_policy.py"
+AUDIT_PATH = CORE_DIR / "mcp_audit.py"
 
 
 def _load_policy_module():
@@ -175,7 +176,7 @@ def test_schema_snapshot_matches_canonical_schema():
     import json
 
     snapshot_mod = _load_policy_module()
-    schema_path = PROJECT_ROOT / "config" / "mcp_policy_schema.json"
+    schema_path = CORE_DIR / "config" / "mcp_policy_schema.json"
     canonical = json.loads(schema_path.read_text(encoding="utf-8"))
     generated = snapshot_mod.schema_info()
     assert generated["schema_version"] == canonical["schema_version"]

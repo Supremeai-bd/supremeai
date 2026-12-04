@@ -14,8 +14,11 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from runs.models import RunType
-from runs.state_machine import STATES
+# বাংলা মন্তব্য (#1580): প্যাকেজের বাকি মডিউলের মতো `core.runs.*` — টপ-লেভেল `runs.models`
+# লোড হলে `runs` টেবিল দ্বিতীয়বার ঘোষিত হয় (extend_existing), ফলে `Run.status`-এর
+# ডিফল্ট flush-এর পর অবজেক্টে আসে না → transition-এ "unknown current run state: None"।
+from core.runs.models import RunType
+from core.runs.state_machine import STATES
 
 
 class RunCreate(BaseModel):
