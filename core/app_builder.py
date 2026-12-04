@@ -468,7 +468,10 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
     # 60s-TTL ticket issued via POST /api/browser/render-ticket (header-authed,
     # on `browser_router` itself). This dependency-free router only serves
     # GET /render with a valid consumed ticket; SSRF hardening unchanged.
-    from core.api.routes.browser._render_proxy import render_public_router
+    # বাংলা মন্তব্য (#1580): ticket issuer (`/render-ticket`) উপরের `api.routes.browser`
+    # কপির router-এ; consumer-কেও একই কপি থেকে নিতে হবে — নইলে দুই আলাদা `_TICKETS`
+    # dict-এ issue/consume হয়ে প্রতিটি /render 401 হতো।
+    from api.routes.browser._render_proxy import render_public_router
 
     app.include_router(render_public_router)
 
@@ -478,7 +481,7 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
     # package (#2258: ported there when the legacy double-mounted
     # api/routes/browser_routes.py module was retired) — mounted here
     # explicitly because the package's main router is user-token gated.
-    from core.api.routes.browser import public_router as browser_public_router
+    from api.routes.browser import public_router as browser_public_router  # বাংলা: একই কপি
 
     app.include_router(browser_public_router)
 
