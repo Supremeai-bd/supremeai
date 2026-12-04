@@ -40,3 +40,4 @@ tests/test_memory_graph.py
 tests/test_studio_origin_migration.py
 tests/ci/test_ai_memory_write_guard.py
 tests/test_2fa_fail_closed.py
+core/tests/middleware/test_chaos_injector.py
