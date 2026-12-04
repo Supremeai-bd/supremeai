@@ -27,20 +27,17 @@ def mock_env_vars(monkeypatch):
 
     for k, v in env_vars.items():
         monkeypatch.setenv(k, v)
-        try:
-            if hasattr(settings, k.lower()):
-                setattr(settings, k.lower(), v)
-            elif hasattr(settings, k):
-                setattr(settings, k, v)
-            # Handle extra fields properly if Pydantic model allows it
-            elif getattr(settings.model_config, "extra", "ignore") == "allow":
-                setattr(settings, k.lower(), v)
-        except asyncio.CancelledError:
-            raise
-        except Exception as e:
-            import logging
-
-            logging.getLogger(__name__).exception(f"Silenced error: {e}")
+        # বাংলা মন্তব্য (#1580): আগে সরাসরি setattr(settings, ...) — global settings-এ মান থেকে যেত,
+        # ফলে এই ফাইলের পরের সব টেস্ট `supabase_database_url = postgres://localhost/mydb` পেত
+        # (missions/runs-এর ২৭টা টেস্ট "expected sqlite test engine" লাল)। monkeypatch টেস্ট-শেষে ফেরায়।
+        for name in (k.lower(), k):
+            if hasattr(settings, name):
+                try:
+                    monkeypatch.setattr(settings, name, v)
+                except (AttributeError, TypeError, ValueError):
+                    # read-only property — env var-ই যথেষ্ট
+                    pass
+                break
 
 
 # বাংলা মন্তব্য: cloud_deploy_mcp টেস্টস
