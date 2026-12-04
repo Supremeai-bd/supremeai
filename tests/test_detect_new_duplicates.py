@@ -122,7 +122,7 @@ def test_isolated_baseline_reads_git_confirmed_rename(tmp_path, monkeypatch):
 
     monkeypatch.setattr(dupes, "run_command", scanner)
     for baseline_has_clone in (True, False):
-        monkeypatch.setattr(dupes, "_load_clones", lambda *args: [clone] if baseline_has_clone else [])
+        monkeypatch.setattr(dupes, "_load_clones", lambda *args, _has=baseline_has_clone: [clone] if _has else [])  # বাংলা মন্তব্য: B023 — default-arg binding
         assert dupes._isolated_clone_exists(
             iso_parent=tmp_path, root=tmp_path, base_ref="HEAD", clone=clone,
             jscpd=["jscpd"], args=dupes.parse_args([]),
