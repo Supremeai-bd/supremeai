@@ -17,7 +17,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
+import time
 from typing import Any
 
 from core.monitoring.logging_config import logger
@@ -39,6 +41,35 @@ _DB_FLAG_NAMES: dict[str, str] = {
 }
 
 _TRUTHY: frozenset[str] = frozenset({"1", "true", "yes", "on"})
+
+# Phase 0: per-process cache TTL (seconds). বাংলা: আগে cache-এর কোনো TTL ছিল না —
+# admin toggle শুধু যে worker-এ POST এসেছে সেখানেই reset হতো, বাকি সব worker
+# restart পর্যন্ত পুরনো মান দেখত। এখন সর্বোচ্চ staleness = TTL (MCP control plane-এর
+# 60s cache-এর সাথে মিলিয়ে)। 0 দিলে cache বন্ধ।
+_DEFAULT_CACHE_TTL_SECONDS = 60.0
+_CACHE_MAX_ENTRIES = 4096
+
+
+def _cache_ttl_seconds() -> float:
+    raw = os.getenv("SUPREMEAI_FLAG_CACHE_TTL_SECONDS", "").strip()
+    if not raw:
+        return _DEFAULT_CACHE_TTL_SECONDS
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        return _DEFAULT_CACHE_TTL_SECONDS
+
+
+def rollout_bucket(flag: str, user_id: str | None) -> int:
+    """Deterministic 0-99 bucket — stable across processes and restarts.
+
+    বাংলা: Python-এর built-in ``hash()`` প্রতি process-এ random salt (PYTHONHASHSEED)
+    ব্যবহার করে, তাই একই user এক worker-এ ON আর আরেক worker-এ OFF পেত। এখন
+    ``supabase_client.is_feature_enabled``-এর মতো একই sha256 ``"{flag}:{user}"`` scheme।
+    """
+    subject = f"{flag}:{user_id}" if user_id else flag
+    return int(hashlib.sha256(subject.encode()).hexdigest(), 16) % 100
+
 
 # Canonical runtime feature_name keys (feature_flags DB table) — the single
 # naming source the admin UI and the runtime must share (issue #1818 bug 3).
@@ -97,7 +128,10 @@ class FeatureFlags:
     Never raises — when DB unreachable and no env-var, default is False (free path).
     """
 
-    _cache: dict[str, bool] = {}
+    # Key = (flag_name, user_id) → (result, expires_at monotonic). Per-user key:
+    # আগে key ছিল শুধু flag_name, ফলে প্রথম user-এর allowed_users/rollout ফলাফল
+    # সবার জন্য cache হয়ে যেত।
+    _cache: dict[Any, Any] = {}
 
     def mem0_enabled(self, user_id: str | None = None) -> bool:
         """True when the premium Mem0 memory layer should be used."""
@@ -120,9 +154,12 @@ class FeatureFlags:
         return self._check(OPENHANDS_FLAG, user_id)
 
     def _check(self, flag_name: str, user_id: str | None = None) -> bool:
-        """Two-tier check: env-var → DB, cache result."""
-        if flag_name in self._cache:
-            return self._cache[flag_name]
+        """Two-tier check: env-var → DB, cache result per (flag, user) with TTL."""
+        cache_key = (flag_name, user_id)
+        now = time.monotonic()
+        cached = self._cache.get(cache_key)
+        if isinstance(cached, tuple) and cached[1] > now:
+            return cached[0]
         # Issue #1818 bug-2 fix — documented "env-var first" contract, now
         # actually honored: an EXPLICIT env value (true or false) is final;
         # the DB tier is consulted only when the env var is unset/blank.
@@ -131,7 +168,11 @@ class FeatureFlags:
             result = env_result
         else:
             result = _db_flag(flag_name, user_id) is True
-        self._cache[flag_name] = result
+        ttl = _cache_ttl_seconds()
+        if ttl > 0:
+            if len(self._cache) >= _CACHE_MAX_ENTRIES:
+                self._cache.clear()
+            self._cache[cache_key] = (result, now + ttl)
         return result
 
     def reset_cache(self) -> None:
@@ -161,8 +202,7 @@ class FeatureFlags:
             return True
         if pct <= 0:
             return False
-        bucket = abs(hash(user_id or flag)) % 100
-        return bucket < pct
+        return rollout_bucket(flag, user_id) < pct
 
     def is_advanced_enabled(self, flag: str, user_id: str | None = None) -> bool:
         return self.is_enabled(flag, user_id)
@@ -191,4 +231,5 @@ __all__ = [
     "OPENHANDS_FLAG",
     "FeatureFlags",
     "feature_flags",
+    "rollout_bucket",
 ]
