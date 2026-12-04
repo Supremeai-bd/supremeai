@@ -7,6 +7,7 @@ real task-backed implementation without changing the chat contract.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from core.orchestration.conversation_orchestrator import ConversationCommand
@@ -99,7 +100,7 @@ async def artifact_handler(command: ConversationCommand) -> dict[str, Any]:
         "content": str(content),
         "conversation_id": command.conversation_id,
     }
-    response = await get_db().client.table("artifacts").insert(row).execute()
+    response = await asyncio.to_thread(get_db().client.table("artifacts").insert(row).execute)
     if not response.data:
         raise RuntimeError("Artifact persistence returned no record")
     return {
