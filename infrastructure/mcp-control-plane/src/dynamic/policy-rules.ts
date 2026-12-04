@@ -274,31 +274,27 @@ export interface ApprovalRuleConfig {
   approvalRequiredRisk: string;
 }
 
-// ── Provider resolver (B5) ───────────────────────────────────────────────────
-export async function resolveProviders<T extends { name: string }>(
-  staticProviders: T[],
+async function resolvePolicyOverrides<T>(
+  ruleType: PolicyRuleType,
+  staticItems: T[],
+  getKey: (item: T) => string,
 ): Promise<T[]> {
-  const overrides = await listPolicyRules("provider");
-  if (overrides.length === 0) return staticProviders;
+  const overrides = await listPolicyRules(ruleType);
+  if (overrides.length === 0) return staticItems;
   const byId = new Map(overrides.map((o) => [o.ruleId, o]));
-  return staticProviders.map((p) => {
-    const o = byId.get(p.name);
-    return o ? ({ ...p, ...o.config } as T) : p;
+  return staticItems.map((item) => {
+    const o = byId.get(getKey(item));
+    return o ? ({ ...item, ...o.config } as T) : item;
   });
 }
 
+// ── Provider resolver (B5) ───────────────────────────────────────────────────
+export const resolveProviders = <T extends { name: string }>(staticProviders: T[]): Promise<T[]> =>
+  resolvePolicyOverrides("provider", staticProviders, (p) => p.name);
+
 // ── Service circle resolver (B6) ─────────────────────────────────────────────
-export async function resolveServiceCircles<T extends { provider: string }>(
-  staticDescriptors: T[],
-): Promise<T[]> {
-  const overrides = await listPolicyRules("service_circle");
-  if (overrides.length === 0) return staticDescriptors;
-  const byId = new Map(overrides.map((o) => [o.ruleId, o]));
-  return staticDescriptors.map((d) => {
-    const o = byId.get(d.provider);
-    return o ? ({ ...d, ...o.config } as T) : d;
-  });
-}
+export const resolveServiceCircles = <T extends { provider: string }>(staticDescriptors: T[]): Promise<T[]> =>
+  resolvePolicyOverrides("service_circle", staticDescriptors, (d) => d.provider);
 
 // ── Capability resolver (B7) ────────────────────────────────────────────────
 export async function resolveCapabilityRequirements(

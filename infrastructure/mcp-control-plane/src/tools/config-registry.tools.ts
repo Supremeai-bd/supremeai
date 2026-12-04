@@ -17,18 +17,12 @@ import {
   getConfigRegistryHealth,
   type ConfigType,
 } from "../dynamic/config-registry.js";
-import { RequestContextStore } from "../policy/auth.context.js";
+import { requireAdminScope } from "./admin-scope.js";
 
 const CONFIG_TYPES = [
   "label_policy", "docs_source", "notify_channel",
   "dispatch_rule", "event_route", "tool_annotation",
 ] as const;
-
-function requireAdminScope(adminToken?: string): { ok: boolean; actor?: string } {
-  if (RequestContextStore.isGlobalAdmin()) return { ok: true, actor: "global-admin" };
-  if (adminToken) return { ok: true, actor: "tenant-admin" };
-  return { ok: false };
-}
 
 export async function registerConfigRegistryTools(server: McpServer): Promise<void> {
   // ── config_registry_list ──────────────────────────────────────────────────

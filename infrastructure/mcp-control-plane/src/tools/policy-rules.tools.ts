@@ -20,18 +20,12 @@ import {
   getPolicyRulesHealth,
   type PolicyRuleType,
 } from "../dynamic/policy-rules.js";
-import { RequestContextStore } from "../policy/auth.context.js";
+import { requireAdminScope } from "./admin-scope.js";
 
 const RULE_TYPES = [
   "provider", "service_circle", "capability", "remediation",
   "tier", "signal", "improvement", "autonomy", "approval",
 ] as const;
-
-function requireAdminScope(adminToken?: string): { ok: boolean; actor?: string } {
-  if (RequestContextStore.isGlobalAdmin()) return { ok: true, actor: "global-admin" };
-  if (adminToken) return { ok: true, actor: "tenant-admin" };
-  return { ok: false };
-}
 
 export async function registerPolicyRulesTools(server: McpServer): Promise<void> {
   // ── policy_rule_list ──────────────────────────────────────────────────────

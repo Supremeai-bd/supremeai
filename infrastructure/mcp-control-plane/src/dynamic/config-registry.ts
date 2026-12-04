@@ -263,82 +263,41 @@ export async function resolveLabelPolicy(
   return first ? (first.configValue as unknown as LabelPolicyConfig) : staticPolicy;
 }
 
-// ── B17: Docs source resolver ────────────────────────────────────────────────
-export async function resolveDocsSources(
-  staticSources: DocsSourceConfig[],
-): Promise<DocsSourceConfig[]> {
-  const overrides = await listConfigEntries("docs_source");
-  if (overrides.length === 0) return staticSources;
+async function resolveConfigOverrides<T>(
+  configType: ConfigType,
+  staticItems: T[],
+  getKey: (item: T) => string,
+): Promise<T[]> {
+  const overrides = await listConfigEntries(configType);
+  if (overrides.length === 0) return staticItems;
   const byKey = new Map(overrides.map((o) => [o.configKey, o]));
-  // merge: DB overrides replace by configKey; new keys appended
-  const merged = staticSources.map((s) => {
-    const o = byKey.get(s.name);
-    return o ? ({ ...s, ...(o.configValue as unknown as Partial<DocsSourceConfig>) } as DocsSourceConfig) : s;
+  const merged = staticItems.map((item) => {
+    const o = byKey.get(getKey(item));
+    return o ? ({ ...item, ...(o.configValue as unknown as Partial<T>) } as T) : item;
   });
   for (const o of overrides) {
-    if (!staticSources.some((s) => s.name === o.configKey)) {
-      merged.push(o.configValue as unknown as DocsSourceConfig);
+    if (!staticItems.some((item) => getKey(item) === o.configKey)) {
+      merged.push(o.configValue as unknown as T);
     }
   }
   return merged;
 }
+
+// ── B17: Docs source resolver ────────────────────────────────────────────────
+export const resolveDocsSources = (staticSources: DocsSourceConfig[]): Promise<DocsSourceConfig[]> =>
+  resolveConfigOverrides("docs_source", staticSources, (s) => s.name);
 
 // ── B18: Notify channel resolver ────────────────────────────────────────────
-export async function resolveNotifyChannels(
-  staticChannels: NotifyChannelConfig[],
-): Promise<NotifyChannelConfig[]> {
-  const overrides = await listConfigEntries("notify_channel");
-  if (overrides.length === 0) return staticChannels;
-  const byKey = new Map(overrides.map((o) => [o.configKey, o]));
-  const merged = staticChannels.map((c) => {
-    const o = byKey.get(c.provider);
-    return o ? ({ ...c, ...(o.configValue as unknown as Partial<NotifyChannelConfig>) } as NotifyChannelConfig) : c;
-  });
-  for (const o of overrides) {
-    if (!staticChannels.some((c) => c.provider === o.configKey)) {
-      merged.push(o.configValue as unknown as NotifyChannelConfig);
-    }
-  }
-  return merged;
-}
+export const resolveNotifyChannels = (staticChannels: NotifyChannelConfig[]): Promise<NotifyChannelConfig[]> =>
+  resolveConfigOverrides("notify_channel", staticChannels, (c) => c.provider);
 
 // ── B20: Dispatch rule resolver ─────────────────────────────────────────────
-export async function resolveDispatchRules(
-  staticRules: DispatchRuleConfig[],
-): Promise<DispatchRuleConfig[]> {
-  const overrides = await listConfigEntries("dispatch_rule");
-  if (overrides.length === 0) return staticRules;
-  const byKey = new Map(overrides.map((o) => [o.configKey, o]));
-  const merged = staticRules.map((r) => {
-    const o = byKey.get(r.role);
-    return o ? ({ ...r, ...(o.configValue as unknown as Partial<DispatchRuleConfig>) } as DispatchRuleConfig) : r;
-  });
-  for (const o of overrides) {
-    if (!staticRules.some((r) => r.role === o.configKey)) {
-      merged.push(o.configValue as unknown as DispatchRuleConfig);
-    }
-  }
-  return merged;
-}
+export const resolveDispatchRules = (staticRules: DispatchRuleConfig[]): Promise<DispatchRuleConfig[]> =>
+  resolveConfigOverrides("dispatch_rule", staticRules, (r) => r.role);
 
 // ── B21: Event route resolver ──────────────────────────────────────────────
-export async function resolveEventRoutes(
-  staticRoutes: EventRouteConfig[],
-): Promise<EventRouteConfig[]> {
-  const overrides = await listConfigEntries("event_route");
-  if (overrides.length === 0) return staticRoutes;
-  const byKey = new Map(overrides.map((o) => [o.configKey, o]));
-  const merged = staticRoutes.map((r) => {
-    const o = byKey.get(r.event);
-    return o ? ({ ...r, ...(o.configValue as unknown as Partial<EventRouteConfig>) } as EventRouteConfig) : r;
-  });
-  for (const o of overrides) {
-    if (!staticRoutes.some((r) => r.event === o.configKey)) {
-      merged.push(o.configValue as unknown as EventRouteConfig);
-    }
-  }
-  return merged;
-}
+export const resolveEventRoutes = (staticRoutes: EventRouteConfig[]): Promise<EventRouteConfig[]> =>
+  resolveConfigOverrides("event_route", staticRoutes, (r) => r.event);
 
 // ── B22: Tool annotation resolver ──────────────────────────────────────────
 export async function resolveToolAnnotations(

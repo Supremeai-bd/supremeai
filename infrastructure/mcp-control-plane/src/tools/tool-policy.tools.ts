@@ -20,13 +20,7 @@ import {
   type ControlPlaneScopeType,
   type PolicyEffect,
 } from "../dynamic/control-plane-db.js";
-import { RequestContextStore } from "../policy/auth.context.js";
-
-function requireAdminScope(adminToken?: string): { ok: boolean; actor?: string } {
-  if (RequestContextStore.isGlobalAdmin()) return { ok: true, actor: "global-admin" };
-  if (adminToken) return { ok: true, actor: "tenant-admin" };
-  return { ok: false };
-}
+import { requireAdminScope } from "./admin-scope.js";
 
 export async function registerToolPolicyTools(server: McpServer): Promise<void> {
   // ── tool_policy_list ─────────────────────────────────────────────────────
