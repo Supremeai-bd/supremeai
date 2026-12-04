@@ -49,7 +49,7 @@ INITIAL_SEED_CUSTOMERS: list[dict[str, Any]] = [
     {
         "id": "cust_001",
         "name": "ziaul haq",
-        "email": "ziaulhaquezia01@gmail.com",
+        "email": "owner@example.invalid",
         "tier": "Pro",
         "status": "active",
         "mrr": 29.0,
@@ -97,7 +97,7 @@ INITIAL_SEED_CUSTOMERS: list[dict[str, Any]] = [
     {
         "id": "cust_004",
         "name": "Tanvir Ahmed",
-        "email": "tanvir.dev@gmail.com",
+        "email": "owner@example.invalid",
         "tier": "Pro",
         "status": "active",
         "mrr": 29.0,
