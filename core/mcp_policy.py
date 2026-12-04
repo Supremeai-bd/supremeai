@@ -290,3 +290,26 @@ def is_tool_allowed(tool_name: str) -> bool:
     """Quick check: is this tool auto-allowed (R0/R1)?"""
     decision, _ = evaluate_tool(tool_name)
     return decision == "ALLOW"
+
+
+def schema_info() -> dict[str, object]:
+    """চলমান policy-র schema পরিচয় (Law #19 — observable)।
+
+    বাংলা মন্তব্য (#1580): এই Python ইঞ্জিন হাতে-লেখা mirror; canonical উৎস
+    `config/mcp_policy_schema.json` → generated snapshot
+    (`core/mcp_policy_schema_generated.py`)। এখানে সেই snapshot-এর version/hash/
+    provider তালিকা এবং *চলমান* tool-map-এর আকার দেখানো হয় — read-only তথ্য,
+    কোনো risk/decision আচরণ বদলায় না।
+    """
+    from core.mcp_policy_schema_generated import (  # noqa: PLC0415 — লেজি, হালকা import
+        PROVIDER_RULES,
+        SCHEMA_HASH,
+        SCHEMA_VERSION,
+    )
+
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "schema_hash": SCHEMA_HASH,
+        "providers": list(PROVIDER_RULES),
+        "tools": len(TOOL_PROVIDER_ACTION),
+    }
