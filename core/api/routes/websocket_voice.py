@@ -171,9 +171,7 @@ async def handle_intent(transcript: str, websocket: WebSocket, start_time: float
 
     if not transcript_clean:
         intent = "empty_audio"
-        answer_parts = [
-            "I couldn't hear anything in that recording — please try speaking again."
-        ]
+        answer_parts = ["I couldn't hear anything in that recording — please try speaking again."]
         for word in answer_parts[0].split(" "):
             await _send_frame(
                 websocket,
@@ -213,9 +211,7 @@ async def handle_intent(transcript: str, websocket: WebSocket, start_time: float
                 )
             elif etype in ("thought", "tool_call", "tool_result"):
                 if etype == "tool_call":
-                    tool_calls.append(
-                        {"step": event.get("step"), "tool": event.get("tool")}
-                    )
+                    tool_calls.append({"step": event.get("step"), "tool": event.get("tool")})
                 # বাংলা: লুপ-অগ্রগতি সততার সাথে UI-তে — ভয়েস উত্তরের আগেই
                 # "টুল চলছে" বোঝা যায়, ভান নয়।
                 await _send_frame(websocket, {"type": "agent_event", "event": event})
@@ -262,10 +258,10 @@ async def handle_intent(transcript: str, websocket: WebSocket, start_time: float
             latency_ms=latency_ms,
         )
         try:
-            await (
+            await asyncio.to_thread(
                 db.client.table("voice_interactions")
                 .insert(log_entry.dict(exclude_none=True))
-                .execute()
+                .execute
             )
         except Exception as db_err:
             logger.info(f"⚠️ [DB Logging Error]: {db_err}")
