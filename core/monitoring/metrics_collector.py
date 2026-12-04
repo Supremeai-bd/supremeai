@@ -17,13 +17,18 @@ Features:
 
 import asyncio
 import time
-from collections import defaultdict
+from collections import defaultdict, deque
 from enum import Enum
 from typing import Any
 
 
 # counter/gauge/histogram/summary are canonical.
 from core.contracts.canonical import MetricType  # noqa: F401
+# বাংলা মন্তব্য (#1580): histogram/db-query সিরিজ bounded — আগে list অসীম বাড়ত (দীর্ঘ-চলমান
+# প্রসেসে memory leak); শেষ N observation-ই রাখা হয় (ধ্রুবক আগে ফাইলের শেষে অব্যবহৃত পড়ে ছিল)।
+_HISTOGRAM_WINDOW = 512
+
+
 class MetricsCollector:
     """Central metrics collection system for SupremeAI 2.0."""
 
@@ -33,7 +38,8 @@ class MetricsCollector:
         self._start_times: dict[str, float] = {}
         self._request_counts = defaultdict(int)
         self._error_counts = defaultdict(int)
-        self._db_query_times = []
+        self._db_query_times: deque[float] = deque(maxlen=_HISTOGRAM_WINDOW)
+        self._db_query_total = 0  # বাংলা: সর্বমোট গণনা — window-এর len নয় (সৎ query_count)
         self._cache_stats = {"hits": 0, "misses": 0}
         self._ai_costs = defaultdict(float)
         self._security_events = defaultdict(int)
@@ -68,7 +74,7 @@ class MetricsCollector:
 
         async with self._lock:
             if key not in self._metrics:
-                self._metrics[key] = []
+                self._metrics[key] = deque(maxlen=_HISTOGRAM_WINDOW)
             self._metrics[key].append(value)
 
     async def start_timer(self, timer_id: str):
@@ -104,6 +110,7 @@ class MetricsCollector:
         labels = {"operation": operation, "success": str(success)}
         await self.observe_histogram("db_query_duration_seconds", duration, labels)
         self._db_query_times.append(duration)
+        self._db_query_total += 1
 
     async def record_cache_hit(self):
         """Record a cache hit."""
@@ -199,7 +206,7 @@ class MetricsCollector:
         avg_time = sum(self._db_query_times) / len(self._db_query_times)
         return {
             "avg_query_time": avg_time,
-            "query_count": len(self._db_query_times),
+            "query_count": self._db_query_total,
             "slow_queries": len([t for t in self._db_query_times if t > 1.0]),  # >1s is slow
         }
 
@@ -283,6 +290,4 @@ async def end_operation_timer(
 ):
     """End timing an operation and record the duration."""
     return await metrics_collector.stop_timer(operation_id, metric_name, labels)
-
-_HISTOGRAM_WINDOW = 512
 

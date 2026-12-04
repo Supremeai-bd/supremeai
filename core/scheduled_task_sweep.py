@@ -132,7 +132,9 @@ async def _claim_task(client: Any, task_id: str, prev_last_run: Any, now_iso: st
         query = query.is_("last_run_at", None)
     else:
         query = query.eq("last_run_at", prev_last_run)
-    resp = await query.execute()
+    # বাংলা মন্তব্য (#1580): supabase-py v2 client SYNC — `await ...execute()` TypeError দিত
+    # (#1473-এর একই শ্রেণি); তাই thread-এ চালানো হয়, event loop-ও ব্লক হয় না।
+    resp = await asyncio.to_thread(query.execute)
     return bool(resp.data)
 
 
@@ -242,13 +244,13 @@ async def sweep_due_tasks_once(now: datetime | None = None) -> dict[str, Any]:
         os.getenv("SCHEDULED_TASK_SWEEP_STALE_CLAIM_SECONDS", str(DEFAULT_STALE_CLAIM_SECONDS))
     )
 
-    rows_resp = await (
+    rows_resp = await asyncio.to_thread(
         client.table("scheduled_tasks")
         .select("*")
         .eq("is_active", True)
         .order("scheduled_time", desc=False)  # বয়স্ক-due-আগে (ক্যাচআপ শৃঙ্খলা)
         .limit(SWEEP_BATCH_LIMIT)
-        .execute()
+        .execute
     )
     rows = list(rows_resp.data or [])
     stats["scanned"] = len(rows)
@@ -324,11 +326,11 @@ async def sweep_due_tasks_once(now: datetime | None = None) -> dict[str, Any]:
         if task.get("schedule_type") == "once":
             # বাংলা: once-টাস্ক সফল হোক বা সৎভাবে ব্যর্থ — একবার নির্বাহ-চেষ্টা সম্পন্ন;
             # consume না করলে এটি প্রতি sweep-এ বারবার চলত (লুপিং-খরচ)।
-            await (
+            await asyncio.to_thread(
                 client.table("scheduled_tasks")
                 .update({"is_active": False, "updated_at": datetime.now(UTC).isoformat()})
                 .eq("id", task["id"])
-                .execute()
+                .execute
             )
             stats["once_consumed"] += 1
 

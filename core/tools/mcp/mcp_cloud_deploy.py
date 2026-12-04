@@ -1,8 +1,11 @@
 """
 MCP Server for Cloud Deployment Integration in SupremeAI 2.0.
 
-এই সার্ভারটি এজেন্টকে Render, Railway, Oracle Cloud-এ সরাসরে
-কোড ডিপ্লয় ও লগ মনিটর করার ক্ষমতা দেয়।
+এই সার্ভারটি এজেন্টকে Render-এ সরাসরি কোড ডিপ্লয় ও লগ মনিটর করার ক্ষমতা দেয়।
+
+বাংলা মন্তব্য (#1580, #3077): Railway/Oracle প্রোভাইডার সরানো — তাদের URL
+(`back-end.railway.app/v2`, `containerengine.<region>.oraclecloud.com/api/v1`)
+আসল API নয়; কোনো caller ছিল না, আর অস্তিত্বহীন host-এ bearer token পাঠাত।
 """
 
 import json
@@ -34,38 +37,10 @@ def _get_render_api_key() -> str:
     return getattr(settings, "render_api_key", "") or os.environ.get("RENDER_API_KEY", "")
 
 
-def _get_railway_token() -> str:
-    # বাংলা মন্তব্য: settings-এ না থাকলে os.environ থেকে RAILWAY_TOKEN চেক করা হবে
-    return getattr(settings, "railway_token", "") or os.environ.get("RAILWAY_TOKEN", "")
-
-
-def _get_oracle_api_key() -> str:
-    # বাংলা মন্তব্য: settings-এ না থাকলে os.environ থেকে ORACLE_CLOUD_API_KEY চেক করা হবে
-    return getattr(settings, "oracle_cloud_api_key", "") or os.environ.get(
-        "ORACLE_CLOUD_API_KEY", ""
-    )
-
-
-def _get_oracle_region() -> str:
-    region = getattr(settings, "oracle_region", "us-phoenix-1") or getattr(
-        settings, "oracle_region", "us-phoenix-1"
-    )
-    if not region:
-        return "us-phoenix-1"
-    if not re.match(r"^[a-z0-9\-]+$", region):
-        logger.error(
-            f"Invalid ORACLE_REGION format: '{region}'. It should only contain lowercase letters, numbers, and hyphens."
-        )
-        return "us-phoenix-1"
-    return region
-
-
 class CloudProvider(StrEnum):
     """সমর্থিত ক্লাউড প্রোভাইডার।"""
 
     RENDER = "render"
-    RAILWAY = "railway"
-    ORACLE = "oracle"
 
 
 class ResponseFormat(StrEnum):
@@ -158,20 +133,6 @@ async def cloud_deploy_service(params: DeployServiceInput) -> str:
         api_url = "https://api.render.com/v1/services"
         headers = {"Authorization": f"Bearer {render_api_key}"}
 
-    elif params.provider == CloudProvider.RAILWAY:
-        railway_token = _get_railway_token()
-        if not railway_token:
-            return json_error("RAILWAY_TOKEN not configured")
-        api_url = "https://back-end.railway.app/v2/services"
-        headers = {"Authorization": f"Bearer {railway_token}"}
-
-    elif params.provider == CloudProvider.ORACLE:
-        oracle_key = _get_oracle_api_key()
-        if not oracle_key:
-            return json_error("ORACLE_CLOUD_API_KEY not configured")
-        api_url = f"https://containerengine.{_get_oracle_region()}.oraclecloud.com/api/v1/deploy"
-        headers = {"Authorization": f"Bearer {oracle_key}"}
-
     try:
         async with httpx.AsyncClient(timeout=60.0) as client:
             response = await client.post(
@@ -232,20 +193,6 @@ async def cloud_get_deployment_logs(params: GetLogsInput) -> str:
             return json_error("RENDER_API_KEY not configured")
         api_url = f"https://api.render.com/v1/services/{params.service_name}/logs"
         headers = {"Authorization": f"Bearer {render_api_key}"}
-
-    elif params.provider == CloudProvider.RAILWAY:
-        railway_token = _get_railway_token()
-        if not railway_token:
-            return json_error("RAILWAY_TOKEN not configured")
-        api_url = f"https://back-end.railway.app/v2/services/{params.service_name}/logs"
-        headers = {"Authorization": f"Bearer {railway_token}"}
-
-    elif params.provider == CloudProvider.ORACLE:
-        oracle_key = _get_oracle_api_key()
-        if not oracle_key:
-            return json_error("ORACLE_CLOUD_API_KEY not configured")
-        api_url = f"https://logging.{_get_oracle_region()}.oraclecloud.com/api/v1/logs"
-        headers = {"Authorization": f"Bearer {oracle_key}"}
 
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
@@ -310,27 +257,6 @@ async def cloud_list_services() -> str:
                         )
         except Exception as e:
             logger.error(f"Failed to list services from Render: {e}")
-
-    railway_token = _get_railway_token()
-    if railway_token:
-        try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
-                response = await client.get(
-                    "https://back-end.railway.app/v2/services",
-                    headers={"Authorization": f"Bearer {railway_token}"},
-                )
-                if response.status_code == 200:
-                    for svc in response.json():
-                        services.append(
-                            {
-                                "provider": "railway",
-                                "name": svc.get("name"),
-                                "status": svc.get("status"),
-                                "url": svc.get("url", ""),
-                            }
-                        )
-        except Exception as e:
-            logger.error(f"Failed to list services from Railway: {e}")
 
     return json.dumps({"services": services, "count": len(services)}, ensure_ascii=False)
 
