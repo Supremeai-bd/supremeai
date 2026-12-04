@@ -42,11 +42,19 @@ MAX_ACTIVE_KEYS = 10
 MAX_SUBMISSIONS_PER_DAY = 5
 
 
-def _status_result(status: int | None) -> bool | None:
-    # বাংলা মন্তব্য: শুধু স্পষ্ট authentication failure invalid; rate limit/outage অজানা।
+# বাংলা মন্তব্য (#1595): Tower-এর key_probe.ts-এর সাথে একই নিয়ম — শুধু স্পষ্ট auth
+# rejection invalid। 403 প্রায়ই CI egress-এর WAF (CF-1010, platform sweep #2625), তাই
+# অজানা; নইলে রাতের run বৈধ user key-কে invalid করে বোনাস কেটে নেয়। Gemini ভুল key-তে
+# 400 (API_KEY_INVALID) দেয়, তাই সেখানে 400-ও invalid।
+_INVALID_STATUSES: dict[str, frozenset[int]] = {"gemini": frozenset({400, 401})}
+_DEFAULT_INVALID = frozenset({401})
+
+
+def _status_result(status: int | None, provider: str = "") -> bool | None:
+    # বাংলা মন্তব্য: শুধু স্পষ্ট authentication failure invalid; 403/rate limit/outage অজানা।
     if status == 200:
         return True
-    if status in (401, 403):
+    if status in _INVALID_STATUSES.get(provider, _DEFAULT_INVALID):
         return False
     return None
 
@@ -54,7 +62,8 @@ def _status_result(status: int | None) -> bool | None:
 async def _ping(provider: str, api_key: str) -> bool | None:
     p = provider.lower().strip()
     urls = {
-        "gemini": f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}",
+        # বাংলা মন্তব্য (#1595): key header-এ, URL-এ নয় — httpx-এর INFO request log-এ যেন না যায়।
+        "gemini": "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
         "groq": "https://api.groq.com/openai/v1/models",
         "openrouter": "https://openrouter.ai/api/v1/auth/key",
         "cerebras": "https://api.cerebras.ai/v1/models",
@@ -64,7 +73,7 @@ async def _ping(provider: str, api_key: str) -> bool | None:
     }
     headers = {"Authorization": f"Bearer {api_key}"}
     if p == "gemini":
-        headers = {}
+        headers = {"x-goog-api-key": api_key}
     # বাংলা মন্তব্য: মেটাডেটা পিং দিয়ে ভ্যালিডেশন — কঠোরভাবে 200 OK রিকোয়ার্ড (Fail-Closed)
     url = urls.get(p)
     if not url:
@@ -74,15 +83,15 @@ async def _ping(provider: str, api_key: str) -> bool | None:
         if httpx is not None:
             async with httpx.AsyncClient(timeout=8.0) as client:
                 resp = await client.get(url, headers=headers)
-                return _status_result(resp.status_code)
+                return _status_result(resp.status_code, p)
         # বাংলা মন্তব্য: httpx ইনস্টল না থাকলে স্ট্যান্ডার্ড লাইব্রেরি urllib দিয়ে কলব্যাক
         def _urllib_ping() -> bool | None:
             req = urllib.request.Request(url, headers=headers)
             try:
                 with urllib.request.urlopen(req, timeout=8.0) as resp:
-                    return _status_result(getattr(resp, "status", None) or getattr(resp, "code", None))
+                    return _status_result(getattr(resp, "status", None) or getattr(resp, "code", None), p)
             except urllib.error.HTTPError as he:
-                return _status_result(he.code)
+                return _status_result(he.code, p)
             except (urllib.error.URLError, OSError):
                 return None
 
