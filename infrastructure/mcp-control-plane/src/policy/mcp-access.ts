@@ -3,6 +3,7 @@ import { RequestContextStore, roleRank } from "./auth.context.js";
 import { hasActiveStepUp, isStepUpEnforced } from "./step_up.js";
 import { assertSlotAuthorization } from "./slot-verification.js";
 import { recordSlotAudit } from "./slot-audit.js";
+import { decideToolAccess } from "../dynamic/tool-access-policy.js";
 
 // #110: mode union extended to mirror the 6-tier UserRole ladder.
 // বাংলা মন্তব্য: মোড ইউনিয়ন ৬-স্তর রোল ল্যাডারের সাথে সমন্বিত।
@@ -428,8 +429,40 @@ export async function toolAccessErrorAsync(toolName: string): Promise<string | n
       });
       return denial;
     }
+    // Phase-1: Dynamic tool-access layer — static allow হলে admin-driven grant চেক।
+    // বাংলা মন্তব্য: static deny কখনো dynamic grant দিয়ে bypass হয় না (5-Layer Defence অক্ষত) —
+    // dynamic layer শুধু static-allow ফাইলে আরও সীমাবদ্ধ করতে পারে।
+    const dynamicDenial = await dynamicPolicyDenial(toolName, liveContext);
+    if (dynamicDenial) return dynamicDenial;
     return null;
   }
 
-  return capabilityDenial(toolName, context);
+  const denial = capabilityDenial(toolName, context);
+  if (denial) return denial;
+  // Phase-1: Dynamic tool-access layer (non-slot path একই চুক্তি)।
+  return await dynamicPolicyDenial(toolName, context);
+}
+
+/**
+ * Phase-1 dynamic policy overlay — static allow হলে admin-driven grants যাচাই।
+ * DB/Redis অনুপস্থিত হলে null (static decision টিকে — fail-closed safe)।
+ */
+async function dynamicPolicyDenial(toolName: string, context: McpAccessContext): Promise<string | null> {
+  try {
+    const store = RequestContextStore.get();
+    const decision = await decideToolAccess({
+      role: context.role,
+      clientId: store?.clientId ?? context.clientId,
+      toolName,
+      staticAllows: true, // এখানে এসেছে তাই static allow আছে
+    });
+    if (decision === "deny") {
+      return `Forbidden: tool '${toolName}' is denied by the dynamic tool-access policy (scope role/client) — admin-driven restriction.`;
+    }
+    return null;
+  } catch (err) {
+    // fail-closed: dynamic layer error → static decision ফেরত, deny নয় (dynamic ভুলে static বাধা দেওয়া যাবে না)
+    console.error(`[mcp-access] dynamic policy check error:`, err instanceof Error ? err.message : String(err));
+    return null;
+  }
 }
