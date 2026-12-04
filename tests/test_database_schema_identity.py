@@ -75,7 +75,7 @@ def test_dedicated_readonly_main_retains_real_schema_diff_exit_codes(monkeypatch
     for tables, expected in [(set(), 1), ({"required_fixture"}, 0)]:
         conn = connection()
         monkeypatch.setattr(checker, "psycopg2", SimpleNamespace(connect=Mock(return_value=conn)))
-        monkeypatch.setattr(checker, "fetch_live_schema", lambda _: (tables, {}, set(), set()))
+        monkeypatch.setattr(checker, "fetch_live_schema", lambda _, _tables=tables: (_tables, {}, set(), set()))  # বাংলা মন্তব্য: B023 — default-arg binding, একই iteration-এ ডাকা হয়
         assert checker.main() == expected
         conn.close.assert_called_once()
 
