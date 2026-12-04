@@ -180,3 +180,45 @@ def test_one_conflicting_patch_does_not_block_the_rest(tmp_path: Path, monkeypat
     assert (target / "b.txt").read_text(encoding="utf-8") == "TWO\n"
     out = capsys.readouterr().out
     assert "Conflict for a-conflict.patch" in out and "1 blocked patch(es): a-conflict.patch" in out
+
+
+def test_token_push_env_replaces_checkout_header_without_putting_token_in_argv(monkeypatch):
+    """বাংলা (main Sync-লাল root-fix): checkout-এর read-only header আগে খালি, তারপর PAT header।"""
+    import base64
+
+    import scripts.ci.apply_cross_repo_patch as mod
+
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.pager")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "cat")
+    env = mod.token_push_env("PAT_FIXTURE")
+    assert env["GIT_CONFIG_COUNT"] == "3"
+    assert env["GIT_CONFIG_KEY_0"] == "core.pager"  # caller's config is preserved
+    assert env["GIT_CONFIG_KEY_1"] == env["GIT_CONFIG_KEY_2"] == "http.https://github.com/.extraheader"
+    assert env["GIT_CONFIG_VALUE_1"] == ""  # reset — checkout's persisted GITHUB_TOKEN header is dropped
+    expected = base64.b64encode(b"x-access-token:PAT_FIXTURE").decode()
+    assert env["GIT_CONFIG_VALUE_2"] == f"AUTHORIZATION: basic {expected}"
+
+
+def test_cleanup_push_uses_the_pat_env_and_never_the_bare_checkout_token(tmp_path: Path, monkeypatch):
+    """বাংলা: cleanup branch push-এ PAT env যায়; token কখনো argv-তে নয় (log/exception-এ ফাঁস নয়)।"""
+    import scripts.ci.apply_cross_repo_patch as mod
+
+    patch = tmp_path / ".patches" / "public" / "x.patch"
+    patch.parent.mkdir(parents=True)
+    patch.write_text("diff --git a/a b/a\n")
+    monkeypatch.setenv("GH_TOKEN", "PAT_FIXTURE")
+    monkeypatch.setattr(mod, "sync_pr_state", lambda *a, **k: "new")
+    calls = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append((cmd, kwargs.get("env")))
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(mod.subprocess, "run", fake_run)
+    assert mod.create_source_cleanup_pr("Supremeai-bd/supremeai", [patch], source_dir=tmp_path) is True
+    push = [(c, e) for c, e in calls if c[:2] == ["git", "push"]]
+    assert len(push) == 1
+    _cmd, env = push[0]
+    assert env is not None and env["GIT_CONFIG_VALUE_" + str(int(env["GIT_CONFIG_COUNT"]) - 1)].startswith("AUTHORIZATION: basic ")
+    assert all("PAT_FIXTURE" not in part for c, _ in calls for part in c)
