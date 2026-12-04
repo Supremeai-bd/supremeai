@@ -1,4 +1,4 @@
-"""Regression battery for scripts/ci/release_stale_holds.py.
+"""Regression battery for infrastructure/mcp-control-plane/sidecars/release_stale_holds.py.
 
 The script exists because `hold:needs-fix` blocked #1121 after every review
 point was fixed, CI was 33/33 green, and a human had APPROVED — a stale label
@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts" / "ci" / "release_stale_holds.py"
+SCRIPT = ROOT / "infrastructure" / "mcp-control-plane" / "sidecars" / "release_stale_holds.py"
 
 
 def _load():
@@ -168,3 +168,42 @@ def test_hold_label_constant_matches_the_pipeline_gate():
 @pytest.mark.tier1
 def test_self_test_passes():
     assert rsh.self_test() == 0
+
+
+# ── Runs on the Tower, not an Actions cron (owner 2026-12-04) ───────────────
+
+@pytest.mark.tier1
+def test_sweep_is_stdlib_only_because_the_tower_image_has_no_gh():
+    src = SCRIPT.read_text(encoding="utf-8")
+    assert "subprocess" not in src and '"gh"' not in src
+    assert "api.github.com" in src
+
+
+@pytest.mark.tier1
+def test_partial_pagination_is_refused_not_treated_as_complete(monkeypatch):
+    calls = []
+
+    def fake(method, path, body=None):
+        calls.append(path)
+        return [{"number": 1, "pull_request": {}}], {"Link": '<https://api.github.com/next>; rel="next"'}
+
+    monkeypatch.setattr(rsh, "_request", fake)
+    with pytest.raises(RuntimeError, match="partial"):
+        rsh.held_prs("o/r")
+    assert len(calls) == rsh.MAX_PAGES
+
+
+@pytest.mark.tier1
+def test_held_prs_ignores_plain_issues(monkeypatch):
+    monkeypatch.setattr(rsh, "_request", lambda m, p, b=None: (
+        [{"number": 7, "pull_request": {}}, {"number": 8}], {}))
+    assert rsh.held_prs("o/r") == [7]
+
+
+@pytest.mark.tier1
+def test_no_actions_cron_owns_the_sweep_any_more():
+    assert not (ROOT / ".github" / "workflows" / "stale-hold-release.yml").exists()
+    wf = (ROOT / ".github" / "workflows" / "ops-maintenance.yml").read_text(encoding="utf-8")
+    assert "sidecars/release_stale_holds.py" in wf, "nightly recovery net missing"
+    tower = ROOT / "infrastructure" / "mcp-control-plane" / "src"
+    assert "startStaleHoldWatchdog();" in (tower / "index.ts").read_text(encoding="utf-8")

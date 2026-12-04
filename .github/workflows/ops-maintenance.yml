@@ -975,7 +975,7 @@ jobs:
 
   stale-mutex:
     needs: [resolve-execution-tier]
-    # Recovery only; Tower's always-on watchdog owns normal expiry (#1435).
+    # Recovery only; Tower's always-on watchdogs own normal claim expiry (#1435) and stale-hold release.
     if: >-
       (github.event_name == 'workflow_dispatch' && (inputs.run_stale_mutex == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',stale-mutex,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
     concurrency:
@@ -1006,6 +1006,13 @@ jobs:
           set -euo pipefail
           test -n "$GH_TOKEN" || { echo '::error::Lifecycle sync PAT missing'; exit 1; }
           python infrastructure/mcp-control-plane/sidecars/issue_lifecycle.py --apply
+      - name: Release stale review holds (recovery net; Tower watchdog owns normal release)
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.OPEN_SYNC_PAT || secrets.SYNC_PAT }}
+        run: |
+          set -euo pipefail
+          python infrastructure/mcp-control-plane/sidecars/release_stale_holds.py --self-test
+          python infrastructure/mcp-control-plane/sidecars/release_stale_holds.py --repo "$GITHUB_REPOSITORY"
 
   live-smoke:
     needs: [resolve-execution-tier]

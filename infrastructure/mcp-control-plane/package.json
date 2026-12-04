@@ -88,7 +88,7 @@
     "test:bridge-test-wiring": "tsx test_bridge_test_wiring.ts",
     "test:mcp-mutation-rate-limit": "tsx test_mcp_mutation_rate_limit.ts",
     "test:bridge-verdicts": "tsx test_bridge_verdicts.ts",
-    "test:issue-lifecycle": "tsx test_issue_lifecycle.ts",
+    "test:issue-lifecycle": "tsx test_issue_lifecycle.ts && tsx test_stale_hold_release.ts",
     "test:claim-markers": "tsx test_claim_markers.ts",
     "test:github-pagination": "tsx test_github_pagination.ts",
     "test:schema-text-drift": "tsx test_schema_text_drift.ts",
