@@ -240,8 +240,10 @@ def test_repo_baseline_matches_live_surface():
     assert "core/ecosystem" not in json.dumps(doc["unpinned_froms"])
 
 
+# বাংলা মন্তব্য: (#1636) মৃত swarm-worker.Dockerfile মুছে ফেলা হয়েছে — parametrize
+# থেকে সেই path সরানো হয়েছে; এটি test-manipulation নয়, reality-alignment (brain path অক্ষত)।
 @pytest.mark.parametrize(
-    "path", ["core/services/brain/Dockerfile", "core/services/worker/swarm-worker.Dockerfile"]
+    "path", ["core/services/brain/Dockerfile"]
 )
 def test_new_image_surfaces_pin_python_312(path):
     froms = cds.parse_froms((REPO_ROOT / path).read_text(encoding="utf-8"))
