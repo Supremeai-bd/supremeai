@@ -16,7 +16,13 @@ type ToolHandler = (args: Record<string, unknown>) => Promise<{
 function captureTools(registerFn: (server: any) => Promise<void>): Promise<Map<string, ToolHandler>> {
  const handlers = new Map<string, ToolHandler>();
  const fakeServer = {
+  // বাংলা মন্তব্য: #1572 — ফেক-সার্ভার এখন .tool() ও .registerTool() দুই API-ই ক্যাপচার করে
+  // (registerSupabaseTools-এর supabase.update_auth_config নতুন registerTool কন্ট্র্যাক্ট ব্যবহার করে)।
   tool(name: string, ...rest: unknown[]) {
+   const handler = rest[rest.length - 1] as ToolHandler;
+   handlers.set(name, handler);
+  },
+  registerTool(name: string, ...rest: unknown[]) {
    const handler = rest[rest.length - 1] as ToolHandler;
    handlers.set(name, handler);
   },
