@@ -34,7 +34,6 @@ ACCOUNT_MAP_FILES = (
     "scripts/ops/deploy_all_services.py",
     "scripts/ops/update_cors_hosts.py",
     "scripts/devops/check_render_status.py",
-    "core/github/scripts/platform_agent_check.py",
     ".github/scripts/platform_agent_check.py",
     ".github/scripts/platform_deep_audit.py",
 )
