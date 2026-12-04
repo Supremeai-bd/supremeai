@@ -247,10 +247,8 @@ class SettingsFieldsMixin:
             return "http://localhost:3000"  # is_local() guarded dev portal URL
         return ""
 
-    # CORS origins is implemented as a dynamic @property on SettingsSecretsMixin
-    # (see config_secrets.py). It must NOT be redeclared as a static Field here —
-    # a static Field on this mixin would shadow the property in the MRO and
-    # silently disable env-driven CORS validation (incl. STRICT_CORS_TEST bypass).
+    # বাংলা মন্তব্য (#1656): legacy cors_origins Settings-এর dynamic getter;
+    # static Field দিলে env/cache resolution shadow হবে। Portal fields নিচে আলাদা।
 
     # DERIVED from middleware/cors_policy.py, not copied. This block used to say
     # "kept in sync with cors_policy.py defaults" and then list a hand-typed

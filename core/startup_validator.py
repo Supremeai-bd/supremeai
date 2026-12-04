@@ -110,8 +110,8 @@ class StartupValidator:
 
             # 6. CORS validation for production
             if settings.env == "production":
-                # CORS is owned by middleware/cors_policy.py. Do not read the
-                # removed legacy Settings.cors_origins attribute here.
+                # বাংলা মন্তব্য (#1656): effective floor cors_policy-এর মালিকানায়;
+                # legacy getter কেবল explicit config, তাই startup verdict resolver-এ।
                 cors_origins = resolve_user_cors_origins(None)
                 cls._validation_results["cors_origins"] = bool(cors_origins)
                 if not cors_origins:
