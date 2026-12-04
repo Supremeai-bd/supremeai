@@ -84,7 +84,7 @@ function loadConfig(): ControlPlaneConfig {
 // Supabase REST (raw fetch — কোনো নতুন dependency নেই)
 // ──────────────────────────────────────────────────────────────────────────────
 
-async function supabaseSelect<T>(
+export async function supabaseSelect<T>(
   table: string,
   columns = "*",
   extraWhere?: string
@@ -113,7 +113,7 @@ async function supabaseSelect<T>(
   }
 }
 
-async function supabaseInsert(
+export async function supabaseInsert(
   table: string,
   row: Record<string, unknown>
 ): Promise<boolean> {
@@ -126,7 +126,7 @@ async function supabaseInsert(
         apikey: cfg.supabaseKey,
         Authorization: `Bearer ${cfg.supabaseKey}`,
         "Content-Type": "application/json",
-        Prefer: "return=minimal",
+        Prefer: "resolution=merge-duplicates,return=minimal",
       },
       body: JSON.stringify(row),
       signal: AbortSignal.timeout(8_000),
@@ -142,7 +142,7 @@ async function supabaseInsert(
   }
 }
 
-async function supabaseDelete(
+export async function supabaseDelete(
   table: string,
   filter: string
 ): Promise<boolean> {
