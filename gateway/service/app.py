@@ -1730,6 +1730,22 @@ async def issue_guest_trial_token(request: Request):
     return response
 
 
+def _env_admin_emails() -> set[str]:
+    """#1590: admin allowlist comes ONLY from env/vault (Infisical).
+
+    Union of SUPREMEAI_ADMIN_LOGIN_EMAIL, ADMIN_EMAILS and ADMIN_EMAIL (each may
+    be comma-separated). No address is hardcoded in source; when none is set
+    the allowlist is empty and the whitelist path is fail-closed.
+    """
+    emails: set[str] = set()
+    for var in ("SUPREMEAI_ADMIN_LOGIN_EMAIL", "ADMIN_EMAILS", "ADMIN_EMAIL"):
+        for item in os.getenv(var, "").split(","):
+            item = item.strip().lower()
+            if item:
+                emails.add(item)
+    return emails
+
+
 @app.post("/api/v1/auth/login")
 @app.post("/api/auth/login")
 @app.post("/auth/login")
@@ -1769,13 +1785,7 @@ async def studio_auth_login(request: Request):
                 env_pass = os.getenv("SUPREMEAI_ADMIN_PASSWORD", "").strip()
                 return bool(env_pass) and hmac.compare_digest(pw, env_pass)
 
-    authorized_admin_emails = {
-        os.getenv("SUPREMEAI_ADMIN_LOGIN_EMAIL", "").strip().lower(),
-        "niloyjoy7@gmail.com",
-        "paykaribazaronline@gmail.com",
-        "operator@supremeai.bd",
-    }
-    authorized_admin_emails.discard("")
+    authorized_admin_emails = _env_admin_emails()
 
     # FIX(auth 2026-10-24): fail-closed credential check. Previously ANY email with
     # ANY password of >=6 chars produced a session, and the admin password had a
@@ -1803,7 +1813,7 @@ async def studio_auth_login(request: Request):
             "permissions": perms,
             "user": {
                 "id": user_id,
-                "email": email or admin_email or "niloyjoy7@gmail.com",
+                "email": email or admin_email or "",
                 "name": name,
                 "role": role,
             },
@@ -1995,13 +2005,7 @@ async def studio_auth_me(request: Request):
     if meta:
         client = str(meta.get("client") or "user")
         quota = str(meta.get("quota") or "")
-        authorized_admin_emails = {
-            os.getenv("SUPREMEAI_ADMIN_LOGIN_EMAIL", "").strip().lower(),
-            "niloyjoy7@gmail.com",
-            "paykaribazaronline@gmail.com",
-            "operator@supremeai.bd",
-        }
-        authorized_admin_emails.discard("")
+        authorized_admin_emails = _env_admin_emails()
 
         is_admin_session = (
             client in {"studio-admin", "admin", "usr-admin-primary"}
@@ -2009,7 +2013,7 @@ async def studio_auth_me(request: Request):
             or client.lower() in authorized_admin_emails
         )
         if is_admin_session:
-            admin_email = os.getenv("SUPREMEAI_ADMIN_LOGIN_EMAIL", "").strip().lower() or "niloyjoy7@gmail.com"
+            admin_email = os.getenv("SUPREMEAI_ADMIN_LOGIN_EMAIL", "").strip().lower() or next(iter(sorted(authorized_admin_emails)), "")
             return {
                 "authenticated": True,
                 "user_id": "usr-admin-primary",

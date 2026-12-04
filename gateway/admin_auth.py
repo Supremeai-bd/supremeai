@@ -8,10 +8,8 @@ from __future__ import annotations
 try:
     from gateway.service.admin_auth import *
     from gateway.service.admin_auth import (
-        DEFAULT_ADMIN_EMAIL,
         DEFAULT_ADMIN_UID,
         DEFAULT_TRUSTED_BROWSER_DAYS,
-        PRIMARY_OWNER_EMAIL,
         TRUSTED_BROWSER_COOKIE,
         build_provisioning_uri,
         check_totp,

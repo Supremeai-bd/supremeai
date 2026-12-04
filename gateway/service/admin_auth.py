@@ -52,8 +52,6 @@ router = APIRouter(prefix="/api/admin", tags=["admin-auth"])
 DEFAULT_JWT_EXPIRY_HOURS = 24
 DEFAULT_TRUSTED_BROWSER_DAYS = 7
 TRUSTED_BROWSER_COOKIE = "supreme_admin_trusted_browser"
-DEFAULT_ADMIN_EMAIL = "admin@supremeai.com"
-PRIMARY_OWNER_EMAIL = "niloyjoy7@gmail.com"
 DEFAULT_ADMIN_UID = "admin-root-001"
 
 # In-memory registry for trusted browser sessions (multi-tier persistence)
@@ -529,6 +527,21 @@ def _get_admin_emails() -> set[str]:
     return emails
 
 
+def primary_admin_email() -> str:
+    """#1590: the admin identity used when a flow needs ONE address (TOTP, a
+    trusted-browser token without an email claim). Env/vault only:
+    ADMIN_EMAIL, else the first entry of ADMIN_EMAILS, else
+    SUPREMEAI_ADMIN_LOGIN_EMAIL. Empty string when unconfigured — never a
+    hardcoded address.
+    """
+    for var in ("ADMIN_EMAIL", "ADMIN_EMAILS", "SUPREMEAI_ADMIN_LOGIN_EMAIL"):
+        for item in os.environ.get(var, "").split(","):
+            item = item.strip().lower()
+            if item:
+                return item
+    return ""
+
+
 def _verify_password(provided_password: str) -> bool:
     """Verify admin password against environment variables."""
     # 1. Plaintext password check from env
@@ -858,7 +871,7 @@ async def admin_login(
     if trusted_token:
         claims = verify_trusted_browser_token(trusted_token)
         if claims:
-            trusted_email = (claims.get("email") or "").strip() or DEFAULT_ADMIN_EMAIL
+            trusted_email = (claims.get("email") or "").strip() or primary_admin_email()
             token = issue_admin_jwt(
                 uid=DEFAULT_ADMIN_UID, email=trusted_email, role="admin",
                 expiry_hours=DEFAULT_TRUSTED_BROWSER_DAYS * 24,
@@ -873,7 +886,8 @@ async def admin_login(
                 samesite=samesite,
                 path="/",
             )
-            logger.info("Trusted browser re-entry (code-free) for admin: %s", trusted_email)
+            # #1590: never log the admin identity (env/vault-sourced).
+            logger.info("Trusted browser re-entry (code-free) for admin")
             return {
                 "status": "trusted_browser",
                 "uid": DEFAULT_ADMIN_UID,
@@ -922,9 +936,9 @@ async def admin_login(
         claims = verify_trusted_browser_token(trusted_token)
         if claims:
             token_email = (claims.get("email") or "").lower().strip()
-            if not token_email or token_email == clean_email or clean_email in allowed_emails or clean_email == DEFAULT_ADMIN_EMAIL:
+            if not token_email or token_email == clean_email or clean_email in allowed_emails:
                 is_trusted = True
-                logger.info("Trusted browser verified for admin: %s", clean_email)
+                logger.info("Trusted browser verified for admin")
 
     if is_trusted:
         # Issue 7-day token for trusted browser login
@@ -1037,7 +1051,7 @@ async def admin_totp_verify(
             detail="OTP must be exactly 6 digits.",
         )
 
-    email = os.environ.get("ADMIN_EMAIL", DEFAULT_ADMIN_EMAIL)
+    email = primary_admin_email()
     secret = _resolve_totp_secret(email)
     if not secret:
         # Check fallback global vault secret (offloaded: never block the loop)

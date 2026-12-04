@@ -1769,6 +1769,21 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
 
         if failed:
             return 1
+
+        # বাংলা মন্তব্য: কমিটেড আর্টিফ্যাক্ট বাসি হলে শুধু warning দেখাও (fail নয়)
+        stale_artifacts: list[str] = []
+        expected_mmd = render_mermaid(report)
+        expected_json = json.dumps(payload, indent=2) + "\n"
+        if not OUT_MMD.exists() or OUT_MMD.read_text(encoding="utf-8") != expected_mmd:
+            stale_artifacts.append(str(OUT_MMD.relative_to(ROOT)))
+        if not OUT_JSON.exists() or OUT_JSON.read_text(encoding="utf-8") != expected_json:
+            stale_artifacts.append(str(OUT_JSON.relative_to(ROOT)))
+        if stale_artifacts:
+            print(
+                f"\nWARNING: stale generated artifact(s): {', '.join(stale_artifacts)} "
+                "— run `python scripts/ci/architecture_gap_guardian.py --write` to refresh."
+            )
+
         if still_broken:
             print(
                 f"\nOK: no NEW dangling references and no new unreachable modules "
