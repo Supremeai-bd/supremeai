@@ -360,7 +360,7 @@ def test_scan_report_only_semantics() -> None:
             encoding="utf-8",
         )
         (root / "core" / "docker").mkdir(parents=True)
-        (root / "core" / "docker" / "swarm-worker.Dockerfile").write_text(
+        (root / "core" / "docker" / "sandbox-worker.Dockerfile").write_text(
             "RUN pip install --upgrade pip && \\\n"
             "    pip install --no-cache-dir nats-py pydantic litellm langchain\n",
             encoding="utf-8",
@@ -377,7 +377,7 @@ def test_scan_report_only_semantics() -> None:
         blind = {(s["file"], s["line"]) for s in doc["sites"]
                  if s["class"] == "inline-unpinned"}
         assert blind == {("gateway/Dockerfile", 1),
-                         ("core/docker/swarm-worker.Dockerfile", 1)}, blind
+                         ("core/docker/sandbox-worker.Dockerfile", 1)}, blind
         (root / "gateway" / "Dockerfile").chmod(0)
         try:
             doc2 = guard.scan_inline_pip_installs(root)
