@@ -1718,7 +1718,10 @@ async def cp_overview():
         "activeTakeoversCount": 0,
         "unclaimedBridgeCount": 0,
         "latestGithubCommit": {
-            "sha": git_sha[:7],
+            # বাংলা মন্তব্য (#1580): অজানা হলে খালি স্ট্রিং নয় — সৎ marker "unknown" ও স্পষ্ট
+            # `provenanceMissing` flag, যাতে UI জাল/খালি SHA-কে আসল ভেবে না দেখায়।
+            "sha": git_sha[:7] or "unknown",
+            "provenanceMissing": not git_sha,
             "message": "SupremeAI Production Gateway Release",
             "author": "SupremeAI",
             "date": now_iso,

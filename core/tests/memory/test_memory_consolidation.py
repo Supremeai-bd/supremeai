@@ -20,7 +20,7 @@ pytestmark = pytest.mark.memory
 
 
 def _make_pg_service() -> CascadeMemoryService:
-    with patch("services.memory_service.pooled_pg") as mock_pg:
+    with patch.object(memory_service_module, "pooled_pg") as mock_pg:
         mock_pg.is_available.return_value = True
         service = CascadeMemoryService()
     assert service._use_pg

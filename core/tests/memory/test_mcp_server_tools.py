@@ -23,7 +23,7 @@ import types as _stdlib_types
 import pytest
 from core.memory.mcp_server import KnowledgeGraph, _check_policy, _dispatch, build_server
 
-import memory.mcp_server as mcp_server
+import core.memory.mcp_server as mcp_server  # বাংলা (#1580): উপরের import-এর একই module-কপি — নইলে monkeypatch অন্য কপিতে পড়ে
 
 pytestmark = pytest.mark.memory
 

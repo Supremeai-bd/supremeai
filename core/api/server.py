@@ -324,7 +324,7 @@ async def evolution_status(
 
     stats = ai_integrator.auto_evolution.get_statistics()
     return EvolutionStatusResponse(
-        is_running=stats.get("is_running", True),
+        is_running=stats.get("is_running", False),  # বাংলা (#4094): অজানা = False, অনুমিত True নয়
         total_cycles=stats.get("total_cycles", 0),
         successful_cycles=stats.get("successful_cycles", 0),
         recent_cycles=stats.get("recent_cycles", []),

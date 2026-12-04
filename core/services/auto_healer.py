@@ -337,6 +337,12 @@ class CircuitBreaker:
 AutoHealerCircuitBreaker = CircuitBreaker
 
 
+# বাংলা মন্তব্য (#2708): auto-fix hardening-এর ঊর্ধ্বসীমা — বারবার একই ইস্যুতে runaway নয়।
+_MAX_HARDENED_RETRIES = 6
+_MAX_HARDENED_DELAY = 120.0
+_MAX_BACKOFF_BASE_DELAY = 8.0
+
+
 class RetryPolicy:
     """Configurable retry policy with exponential backoff"""
 
@@ -578,6 +584,7 @@ class AutoHealer:
 
             # Record result
             self.fix_history.append(result)
+            await self._persist_healing_event(issue, result)
 
             if result.success:
                 issue.resolved = True
@@ -598,44 +605,69 @@ class AutoHealer:
             logger.error(f"[AUTO-HEALER] Auto-fix error: {e}")
             return FixResult(success=False, issue_id=issue.id, fix_applied="error", message=str(e))
 
-    async def _fix_rate_limit(self, issue: Issue) -> FixResult:
-        """Apply rate limit fix (enable/increase caching)"""
-        # This would integrate with your cache system
+    async def _persist_healing_event(self, issue: Issue, result: FixResult) -> None:
+        """issue+fix জোড়া canonical memory-তে — fail-soft (healing পথ কখনো ভাঙে না)।"""
         try:
-            # ROOT-CAUSE FIX: services.intelligent_cache ছিল একটা পুরনো/স্টেল
-            # কপি — core.intelligent_cache-এ MEMLEAK-002 বাউন্ডেড-LRU ফিক্স
-            # ও predictive cache engine যোগ হয়েছিল কিন্তু এই একমাত্র importer
-            # সেটা কখনো পায়নি। canonical মডিউল থেকে import করা হলো।
-            # FIX (import): 'backend.core.*' prefix never resolves at runtime
-            # (process runs from backend/ cwd). Canonical module is core.intelligent_cache.
+            from services.memory_service import save_healing_event
+
+            await save_healing_event(
+                component=issue.source or "unknown",
+                category=issue.category.value,
+                fix_applied=result.fix_applied,
+                success=result.success,
+                title=issue.title,
+                message=result.message,
+                issue_id=issue.id,
+            )
+        except Exception as exc:  # noqa: BLE001 — persistence is best-effort by contract
+            logger.warning(f"[AUTO-HEALER] healing history persist failed: {exc}")
+
+    async def _fix_rate_limit(self, issue: Issue) -> FixResult:
+        """Arm real exponential backoff for the throttled source (and validate the cache).
+
+        বাংলা মন্তব্য (#2708): আগে "Reduced cache TTL" বলত অথচ কিছুই বদলাত না (মিথ্যা)।
+        এখন source-এর RetryPolicy-র base_delay সত্যিই বাড়ানো হয়; বার্তা ঠিক সেটাই বলে।
+        """
+        source = issue.source or "default"
+        policy = self.get_retry_policy(source)
+        policy.base_delay = min(policy.base_delay * 2, _MAX_BACKOFF_BASE_DELAY)
+        try:
             from core.intelligent_cache import get_cache
 
             get_cache()
-
-            # Reduce TTL to allow faster cache refresh
-            # In real implementation, you'd adjust cache settings dynamically
-
-            return FixResult(
-                success=True,
-                issue_id=issue.id,
-                fix_applied="cache_ttl_reduced",
-                message="Reduced cache TTL to decrease API call frequency",
-            )
+            fix_applied = "cache_validated_backoff_armed"
+            cache_note = "response cache reachable"
         except ImportError:
-            return FixResult(
-                success=True,
-                issue_id=issue.id,
-                fix_applied="retry_with_backoff",
-                message="Will use exponential backoff for retries",
-            )
-
-    async def _fix_timeout(self, issue: Issue) -> FixResult:
-        """Apply timeout fix"""
+            fix_applied = "retry_with_backoff"
+            cache_note = "response cache unavailable"
         return FixResult(
             success=True,
             issue_id=issue.id,
-            fix_applied="increased_timeout",
-            message="Increased request timeout and enabled async processing",
+            fix_applied=fix_applied,
+            message=(
+                f"Exponential backoff armed for '{source}' "
+                f"(base_delay={policy.base_delay:g}s, max_retries={policy.max_retries}); {cache_note}"
+            ),
+        )
+
+    async def _fix_timeout(self, issue: Issue) -> FixResult:
+        """Harden the per-source retry policy (bounded) — a verifiable state change.
+
+        বাংলা মন্তব্য (#2708): আগে কিছু না করেই "Increased request timeout" বলত। এখন প্রতি
+        source-এর RetryPolicy-তে max_retries +1 ও max_delay ×2 (ক্যাপসহ — runaway নিষিদ্ধ)।
+        """
+        source = issue.source or "default"
+        policy = self.get_retry_policy(source)
+        policy.max_retries = min(policy.max_retries + 1, _MAX_HARDENED_RETRIES)
+        policy.max_delay = min(policy.max_delay * 2, _MAX_HARDENED_DELAY)
+        return FixResult(
+            success=True,
+            issue_id=issue.id,
+            fix_applied="retry_policy_hardened",
+            message=(
+                f"Retry policy for '{source}' hardened: "
+                f"max_retries={policy.max_retries}, max_delay={policy.max_delay:g}s"
+            ),
         )
 
     async def _fix_dependency(self, issue: Issue) -> FixResult:

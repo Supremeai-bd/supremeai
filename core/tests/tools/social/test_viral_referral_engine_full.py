@@ -18,7 +18,7 @@ from typing import Any
 import pytest
 from core.tools.social.viral_referral_engine import FRAUD_INDICATOR_THRESHOLD, ViralReferralEngine
 
-import tools.social.viral_referral_engine as vre
+import core.tools.social.viral_referral_engine as vre  # বাংলা (#1580): উপরের import-এর একই module-কপি
 
 # ──────────────────────────────── fake objects ────────────────────────────────
 
@@ -113,7 +113,9 @@ class FakeSupabase:
 @pytest.fixture
 def engine(monkeypatch, tmp_path) -> ViralReferralEngine:
     """Engine in LOCAL mode with its JSON store inside tmp_path."""
-    from core.database.supabase_client import db
+    db = (
+        vre.db
+    )  # বাংলা (#1580): engine যে `db` singleton ব্যবহার করে ঠিক সেটিই (module-কপি ভিন্ন হলে patch বৃথা)
 
     monkeypatch.setattr(db, "client", None, raising=False)
     monkeypatch.setattr(db, "service_client", None, raising=False)
@@ -124,7 +126,9 @@ def engine(monkeypatch, tmp_path) -> ViralReferralEngine:
 
 
 def _db_mode(monkeypatch, handlers: dict[str, Any]) -> FakeSupabase:
-    from core.database.supabase_client import db
+    db = (
+        vre.db
+    )  # বাংলা (#1580): engine যে `db` singleton ব্যবহার করে ঠিক সেটিই (module-কপি ভিন্ন হলে patch বৃথা)
 
     fake = FakeSupabase(handlers)
     monkeypatch.setattr(db, "client", fake, raising=False)
