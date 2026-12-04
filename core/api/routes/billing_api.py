@@ -1,8 +1,9 @@
 # Secure billing and transactional routing endpoints
 # বাংলা মন্তব্য: ওয়ালেট ব্যালেন্স চেক, পেমেন্ট টপ-আপ, এবং স্ট্রাইপ/লোকাল পেমেন্ট গেটওয়ে ওয়েবহুক রাউট।
 
+import logging
 import uuid
-from decimal import Decimal
+from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 
 import httpx
 
@@ -11,7 +12,7 @@ try:
 except ImportError:
     stripe = None
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm.exc import StaleDataError
@@ -55,23 +56,47 @@ SSLCOMMERZ_STORE_ID = getattr(settings, "sslcommerz_store_id", None)
 SSLCOMMERZ_STORE_PASSWORD = getattr(settings, "sslcommerz_store_password", None)
 
 
+class _PaymentQueryLogFilter(logging.Filter):
+    """বাংলা: official GET validation protocol-এর credentials httpx URL-log-এ নয়।"""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if "store_passwd=" in record.getMessage():
+            record.msg = "Payment validation HTTP request (credential query redacted)"
+            record.args = ()
+        return True
+
+
+_httpx_logger = logging.getLogger("httpx")
+if not any(type(item).__name__ == "_PaymentQueryLogFilter" for item in _httpx_logger.filters):
+    _httpx_logger.addFilter(_PaymentQueryLogFilter())
+
+
 async def _verify_sslcommerz_transaction(val_id: str) -> dict | None:
-    """SSLCommerz Validation API server-to-server validation"""
+    """বাংলা: official GET validation API; provider outage ≠ invalid customer payment।"""
     if not SSLCOMMERZ_STORE_ID or not SSLCOMMERZ_STORE_PASSWORD:
-        logger.critical("SSLCommerz credentials not configured — cannot verify transactions.")
-        return None
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        resp = await client.get(
-            SSLCOMMERZ_VALIDATION_URL,
-            params={
-                "val_id": val_id,
-                "store_id": SSLCOMMERZ_STORE_ID,
-                "store_passwd": SSLCOMMERZ_STORE_PASSWORD,
-                "format": "json",
-            },
-        )
-    resp.raise_for_status()
-    data = resp.json()
+        raise HTTPException(status_code=503, detail="Payment validation unavailable")
+    password = SSLCOMMERZ_STORE_PASSWORD
+    if isinstance(password, SecretStr):
+        password = password.get_secret_value()
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(
+                SSLCOMMERZ_VALIDATION_URL,
+                params={
+                    "val_id": val_id,
+                    "store_id": SSLCOMMERZ_STORE_ID,
+                    "store_passwd": password,
+                    "format": "json",
+                },
+            )
+        resp.raise_for_status()
+        data = resp.json()
+        if not isinstance(data, dict):
+            raise ValueError("Invalid provider response")
+    except (httpx.HTTPError, ValueError) as exc:
+        # বাংলা মন্তব্য: exception URL-এ credential থাকতে পারে; type ছাড়া detail log নয়।
+        logger.warning("SSLCommerz validation unavailable ({})", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Payment validation unavailable") from None
     return data if data.get("status") in ("VALID", "VALIDATED") else None
 
 
@@ -341,7 +366,11 @@ async def stripe_webhook(request: Request, session: AsyncSession = Depends(get_d
         )
 
     try:
-        event = stripe.Webhook.construct_event(payload, sig_header, STRIPE_WEBHOOK_SECRET)
+        # বাংলা মন্তব্য: Settings SecretStr masked রাখে; SDK boundary-তেই কেবল unwrap।
+        secret = STRIPE_WEBHOOK_SECRET
+        if isinstance(secret, SecretStr):
+            secret = secret.get_secret_value()
+        event = stripe.Webhook.construct_event(payload, sig_header, secret)
         # বাংলা মন্তব্য: pinned SDK17-এর Event/StripeObject dict নয়; শুধু verified event normalize।
         if isinstance(event, stripe.Event):
             event = event.to_dict()
@@ -497,28 +526,67 @@ async def sslcommerz_webhook_listener(
     """
     Asynchronously processes local currency MFS payments success logs from SSLCommerz securely.
     """
+    val_id = None
     try:
-        payload = await request.json()
+        # বাংলা মন্তব্য: provider IPN form-encoded; existing JSON clients-ও সমর্থিত।
+        content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        try:
+            if content_type == "application/json":
+                payload = await request.json()
+            elif content_type == "application/x-www-form-urlencoded":
+                payload = dict(await request.form())
+            else:
+                raise ValueError("Unsupported callback encoding")
+        except (ValueError, UnicodeDecodeError):
+            raise HTTPException(status_code=400, detail="Invalid callback payload") from None
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=400, detail="Invalid callback payload")
         val_id = payload.get("val_id")
-
-        if not val_id:
+        if not isinstance(val_id, str) or not val_id.strip():
             raise HTTPException(status_code=400, detail="Missing val_id")
+
+        # বাংলা: conversion unavailable হলে provider quota/credential I/O-ও খরচ নয়।
+        try:
+            exchange_rate = Decimal(str(settings.bdt_exchange_rate))
+            if not exchange_rate.is_finite() or exchange_rate <= 0:
+                raise ValueError("Invalid configured FX")
+        except (InvalidOperation, ValueError):
+            raise HTTPException(status_code=503, detail="Payment conversion rate unavailable") from None
 
         verified = await _verify_sslcommerz_transaction(val_id)
         if not verified:
             logger.warning(f"SSLCommerz webhook rejected — val_id {val_id} could not be verified.")
             raise HTTPException(status_code=400, detail="Transaction could not be verified.")
 
+        if verified.get("val_id") != val_id or verified.get("currency") != "BDT":
+            raise HTTPException(status_code=400, detail="Invalid verified BDT transaction")
         user_id = verified.get("value_a")
-        if not user_id:
+        if not isinstance(user_id, str) or not user_id.strip():
             raise HTTPException(
                 status_code=400,
                 detail="Missing user reference in verified transaction.",
             )
 
-        amount_bdt = float(verified.get("amount", 0))
-        exchange_rate = float(getattr(settings, "bdt_exchange_rate", "0.0085"))
-        amount_usd = Decimal(str(round(amount_bdt * exchange_rate, 6)))
+        raw_amount = verified.get("amount")
+        try:
+            if not isinstance(raw_amount, (str, int, float)) or isinstance(raw_amount, bool):
+                raise ValueError("Invalid amount type")
+            amount_bdt = Decimal(str(raw_amount))
+            # বাংলা মন্তব্য: BDT পয়সা ২ ঘর; wallet Numeric(10,6)-এ explicit half-even।
+            if (
+                not amount_bdt.is_finite()
+                or amount_bdt <= 0
+                or amount_bdt != amount_bdt.quantize(Decimal("0.01"))
+            ):
+                raise ValueError("Invalid BDT amount")
+        except (InvalidOperation, ValueError):
+            raise HTTPException(status_code=400, detail="Invalid verified BDT amount") from None
+        try:
+            amount_usd = (amount_bdt * exchange_rate).quantize(Decimal("0.000001"), rounding=ROUND_HALF_EVEN)
+            if amount_usd <= 0:
+                raise ValueError("Below wallet precision")
+        except (InvalidOperation, ValueError):
+            raise HTTPException(status_code=400, detail="Amount outside wallet precision") from None
 
         # idempotency check: `val_id` has unique mapping to `transaction_id` in ledger for SSLCommerz
         async with session.begin():
@@ -580,7 +648,7 @@ async def sslcommerz_webhook_listener(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"SSLCommerz Webhook processing failed: {e!s}")
+        logger.error("SSLCommerz webhook processing failed ({})", type(e).__name__)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Internal server error",

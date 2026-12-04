@@ -14,6 +14,7 @@ import pytest
 from core.security.authentication.auth_middleware import AuthMiddleware
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -54,7 +55,7 @@ def signature(raw, *, timestamp=None, secret=SECRET):
 
 @pytest.fixture
 def ledger(tmp_path, monkeypatch):
-    monkeypatch.setattr(billing, "STRIPE_WEBHOOK_SECRET", SECRET)
+    monkeypatch.setattr(billing, "STRIPE_WEBHOOK_SECRET", SecretStr(SECRET))
     monkeypatch.setattr(billing.settings, "allow_test_auth_bypass", False)
     monkeypatch.setenv("ALLOW_TEST_AUTH_BYPASS", "false")
     engine = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'billing.sqlite'}")

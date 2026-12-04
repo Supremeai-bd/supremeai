@@ -1,6 +1,7 @@
 """Pydantic field declarations for SupremeAI settings."""
 
 import os
+from decimal import Decimal
 from typing import Annotated, ClassVar
 
 from pydantic import AliasChoices, Field, SecretStr
@@ -68,6 +69,12 @@ class SettingsFieldsMixin:
     stripe_webhook_secret: SecretStr | None = Field(
         default=None,
         validation_alias=AliasChoices("STRIPE_WEBHOOK_SECRET"),
+    )
+    # বাংলা মন্তব্য: SSLCommerz optional; credentials/explicit FX ছাড়া payment credit fail-closed।
+    sslcommerz_store_id: str | None = Field(default=None, validation_alias="SSLCOMMERZ_STORE_ID")
+    sslcommerz_store_password: SecretStr | None = Field(default=None, validation_alias="SSLCOMMERZ_STORE_PASSWORD")
+    bdt_exchange_rate: Decimal | None = Field(
+        default=None, validation_alias="BDT_EXCHANGE_RATE", gt=0, allow_inf_nan=False
     )
     hf_api_key: str = Field(
         default="",

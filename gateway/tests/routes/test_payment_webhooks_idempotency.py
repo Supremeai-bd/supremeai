@@ -47,8 +47,10 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 # শেয়ার্ড ফিক্সচার
 # ============================================================
 @pytest_asyncio.fixture
-async def billing_app():
+async def billing_app(monkeypatch):
     """Minimal FastAPI app + in-memory sqlite session + overridable auth."""
+    # বাংলা: test-only operator quote; production-এ কোনো অনুমিত FX default নেই।
+    monkeypatch.setattr(billing_api.settings, "bdt_exchange_rate", Decimal("0.0085"))
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as conn:
         await conn.run_sync(
@@ -546,7 +548,7 @@ class TestSSLCommerzWebhookIdempotency:
         await client.get("/api/billing/wallet")  # $5
         _patch_sslcommerz_verified(
             monkeypatch,
-            {"status": "VALID", "value_a": "user-webhook-1", "amount": "1000", "val_id": "v-idem"},
+            {"status": "VALID", "currency": "BDT", "value_a": "user-webhook-1", "amount": "1000", "val_id": "v-idem"},
         )
 
         # When: প্রথম ডেলিভারি
