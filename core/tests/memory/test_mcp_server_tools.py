@@ -18,12 +18,14 @@ stdio/SSE transport (main()) নেটওয়ার্ক-বাউন্ড �
 
 import asyncio
 import json
+import sys
 import types as _stdlib_types
 
 import pytest
 from core.memory.mcp_server import KnowledgeGraph, _check_policy, _dispatch, build_server
 
-import core.memory.mcp_server as mcp_server  # বাংলা (#1580): উপরের import-এর একই module-কপি — নইলে monkeypatch অন্য কপিতে পড়ে
+# বাংলা (#1580): উপরের import-এর ঠিক একই module object — নইলে monkeypatch অন্য কপিতে পড়ে।
+mcp_server = sys.modules[build_server.__module__]
 
 pytestmark = pytest.mark.memory
 

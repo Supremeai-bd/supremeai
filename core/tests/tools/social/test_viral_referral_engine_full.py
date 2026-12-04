@@ -11,6 +11,7 @@ Two modes are exercised for every persistence path:
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -18,7 +19,9 @@ from typing import Any
 import pytest
 from core.tools.social.viral_referral_engine import FRAUD_INDICATOR_THRESHOLD, ViralReferralEngine
 
-import core.tools.social.viral_referral_engine as vre  # বাংলা (#1580): উপরের import-এর একই module-কপি
+# বাংলা (#1580): engine-এর ঠিক নিজের module object — full-suite aliasing-এ `import a.b.c as x`
+# ভিন্ন কপি দিতে/ভাঙতে পারে, তাই class-এর `__module__` থেকে নেওয়া।
+vre = sys.modules[ViralReferralEngine.__module__]
 
 # ──────────────────────────────── fake objects ────────────────────────────────
 
