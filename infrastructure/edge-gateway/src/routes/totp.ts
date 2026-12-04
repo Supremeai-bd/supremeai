@@ -285,12 +285,24 @@ async function handleVerify2faRoute(context: PagesContext): Promise<Response> {
     );
   }
 
-  const body = (await request.json().catch(() => ({}))) as {
+  const parsed: unknown = await request.json().catch(() => ({}));
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return jsonEdgeResponse({ success: false, verified: false, error: 'Expected a JSON object' }, 400, request, undefined, env);
+  }
+  const body = parsed as {
     token?: string;
     method?: string;
     trustFor7Days?: boolean;
     userEmail?: string;
   };
+  const method = body.method === undefined ? 'totp' : body.method;
+  // বাংলা মন্তব্য (#1650): unsupported biometric কখনো vault/upstream/TOTP যাচাইয়ে যায় না।
+  if (method !== 'totp') {
+    return jsonEdgeResponse(
+      { success: false, verified: false, error: method === 'biometric' ? 'Biometric verification is not supported on this endpoint. Use the dedicated passkey flow.' : 'Unsupported verification method' },
+      method === 'biometric' ? 501 : 400, request, undefined, env
+    );
+  }
   const code = String(body.token || '').trim();
   if (!code || !/^\d{6}$/.test(code)) {
     return jsonEdgeResponse(

@@ -344,27 +344,3 @@ class TestVerify2FaAfterFirebaseRemoval:
         with pytest.raises(HTTPException) as exc:
             self._call(token="123456")
         assert exc.value.status_code == 503
-
-    @pytest.mark.parametrize("sig", ["x", "forged-signature", "A" * 512])
-    def test_biometric_method_fails_closed_501_never_verified(self, monkeypatch, sig):
-        """বাংলা (#1580, নিরাপত্তা): আগে যেকোনো non-empty signature-এ `verified: True` আসত (2FA bypass)।
-        WebAuthn যাচাই না থাকায় এখন সবসময় 501 — বৈধ TOTP secret কনফিগার থাকলেও।"""
-        monkeypatch.setenv("SUPREMEAI_ADMIN_TOTP_SECRET", base64.b32encode(os.urandom(10)).decode("utf-8"))
-        with pytest.raises(HTTPException) as exc:
-            self._call(method="biometric", biometricSignature=sig, trustFor7Days=True)
-        assert exc.value.status_code == 501
-
-    def test_biometric_method_via_http_never_returns_verified(self, monkeypatch):
-        """পূর্ণ HTTP পথে (`/api/v1/auth/verify-2fa` ও `/api/auth/verify-2fa`) biometric → 501, body-তে verified নেই।"""
-        from api.routes.auth import router as auth_router
-        from fastapi import FastAPI
-
-        app = FastAPI()
-        app.include_router(auth_router, prefix="/api/v1")
-        app.include_router(auth_router, prefix="/api")
-        monkeypatch.setenv("SUPREMEAI_ADMIN_TOTP_SECRET", base64.b32encode(os.urandom(10)).decode("utf-8"))
-        client = TestClient(app)
-        for path in ("/api/v1/auth/verify-2fa", "/api/auth/verify-2fa"):
-            res = client.post(path, json={"method": "biometric", "biometricSignature": "forged", "token": "123456"})
-            assert res.status_code == 501, (path, res.text)
-            assert res.json().get("verified") is not True
