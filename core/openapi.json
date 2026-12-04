@@ -10662,7 +10662,7 @@
           "CI Dashboard"
         ],
         "summary": "Receive Ci Webhook",
-        "description": "Receive CI summary from GitHub Actions workflow.\n\nCalled by ci_summary_v2.py after generating summary.\nExpects X-CI-Webhook-Secret header for verification.",
+        "description": "Receive CI summary from GitHub Actions workflow.\n\nNo in-repo sender since core/github/scripts/ci_summary_v2.py was deleted\n(#1612); external callers must authenticate as below.\nExpects X-CI-Webhook-Secret header for verification.",
         "operationId": "receive_ci_webhook_api_ci_webhook_post",
         "requestBody": {
           "content": {

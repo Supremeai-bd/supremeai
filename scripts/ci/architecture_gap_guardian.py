@@ -783,9 +783,10 @@ def compute_third_party_heads(root: Optional[Path] = None) -> Set[str]:
     changed the committed ``docs/generated/architecture_gap_map.json``. A tool
     whose output depends on the local venv cannot be a CI gate.
 
-    Import shadowing is why this matters: ``core/github/`` exists, so the name
-    ``github`` is ambiguous. ``from github import Github`` is PyGithub (external),
-    while ``from github.constitution import ...`` is ours. Resolving the ambiguity
+    Import shadowing is why this matters: when a repo directory shares its name
+    with an installed package, the name is ambiguous. The historical case was
+    ``core/github/`` (deleted in #1612): ``from github import Github`` is PyGithub
+    (external), while ``from github.constitution import ...`` was ours. Resolving the ambiguity
     by filesystem alone produced 60 false dangling references, including
     ``core.api.routes.dock_integrations -> github.Github`` where ``github`` is
     simply not installed in the analysis environment.
@@ -858,7 +859,7 @@ def _is_first_party_reference(dotted: str) -> bool:
 
     A name is first-party when its root is a directory (or module) in this repo.
     Third-party and stdlib roots are excluded, and a root that is BOTH ours and
-    installed externally (``core.github`` vs PyGithub) is resolved in favour of
+    installed externally (historically ``core.github`` vs PyGithub) is resolved in favour of
     ours only when the full name exists — otherwise it is ambiguous and dropped
     rather than reported as a breakage we cannot prove.
     """

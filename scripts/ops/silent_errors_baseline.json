@@ -122,12 +122,6 @@
       "severity": "high"
     },
     {
-      "file": "core/github/scripts/constitution/rules/rel001_no_silent_failure.py",
-      "line": 86,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
       "file": "core/observability/correlation_bridge.py",
       "line": 28,
       "type": "except-pass",
@@ -2483,18 +2477,6 @@
       "file": "core/external_agents/providers/registry.py",
       "line": 143,
       "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "core/github/scripts/constitution/gates.py",
-      "line": 118,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "core/github/scripts/constitution/rules/rel001_no_silent_failure.py",
-      "line": 84,
-      "type": "except-pass",
       "severity": "medium"
     },
     {
@@ -8716,36 +8698,6 @@
     {
       "file": "core/factual_verifier.py",
       "line": 272,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/check-render-quota.py",
-      "line": 53,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/check-render-quota.py",
-      "line": 63,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/check-render-quota.py",
-      "line": 75,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/service_preflight_check.py",
-      "line": 55,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/service_preflight_check.py",
-      "line": 57,
       "type": "except-no-log",
       "severity": "low"
     },
