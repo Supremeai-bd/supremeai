@@ -2312,6 +2312,10 @@ jobs:
           # বাংলা মন্তব্য: repo allowlist + branch guard + HITL গেট ভাঙলে এখানেই ধরা পড়বে।
           # আগে এই টেস্ট ফাইল ছিল কিন্তু CI-তে কখনো চলত না — তাই গার্ড ভাঙলেও সবুজ দেখাত।
           npm run test:github-guards
+          # বাংলা মন্তব্য (#1596): পুরো Tower unit battery (~১১৫ স্ক্রিপ্টের বেশিরভাগ) আগে CI-তে
+          # কখনো চলত না — লাল টেস্ট লুকিয়ে ছিল। hermetic preload লাইভ fetch বন্ধ রাখে
+          # (production Render instance জাগানো নয়)।
+          NODE_OPTIONS="--import ./scripts/test-no-network.mjs" npm run test:ci
 
 
   # =========================================================================
