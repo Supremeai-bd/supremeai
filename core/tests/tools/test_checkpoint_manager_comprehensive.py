@@ -7,6 +7,9 @@ import pytest
 from core.degraded_mode import SQLiteFallbackDisabledError
 from core.tools.checkpoint_manager import CheckpointManager
 
+# বাংলা মন্তব্য (#1580): সব patch target `core.tools.checkpoint_manager.*` — test যে class চালায়
+# সেই module; আগে dual-copy `tools.checkpoint_manager` patch হতো, তাই mode সবসময় "sqlite" থাকত।
+
 
 class TestCheckpointManagerComprehensive:
     @pytest.fixture
@@ -76,13 +79,13 @@ class TestCheckpointManagerComprehensive:
     def test_disabled_fail_closed_mode(self):
         # Simulate fail-closed production environment where SQLite fallback is refused
         with (
-            patch("tools.checkpoint_manager.pooled_pg.is_available", return_value=False),
-            patch("tools.checkpoint_manager.get_firestore_db", return_value=None),
+            patch("core.tools.checkpoint_manager.pooled_pg.is_available", return_value=False),
+            patch("core.tools.checkpoint_manager.get_firestore_db", return_value=None),
             patch(
-                "tools.checkpoint_manager.require_sqlite_allowed",
+                "core.tools.checkpoint_manager.require_sqlite_allowed",
                 side_effect=SQLiteFallbackDisabledError("Refused"),
             ),
-            patch("tools.checkpoint_manager.is_test_environment", return_value=False),
+            patch("core.tools.checkpoint_manager.is_test_environment", return_value=False),
         ):
             mgr = CheckpointManager(db_path=None)
             assert mgr.mode == "disabled"
@@ -106,12 +109,12 @@ class TestCheckpointManagerComprehensive:
     def test_pg_mode_simulation(self):
         # Test postgres mode logic with mocked pooled_pg and batcher
         with (
-            patch("tools.checkpoint_manager.pooled_pg.is_available", return_value=True),
-            patch("tools.checkpoint_manager.pooled_pg.execute_ddl"),
-            patch("tools.checkpoint_manager.is_test_environment", return_value=False),
+            patch("core.tools.checkpoint_manager.pooled_pg.is_available", return_value=True),
+            patch("core.tools.checkpoint_manager.pooled_pg.execute_ddl"),
+            patch("core.tools.checkpoint_manager.is_test_environment", return_value=False),
         ):
             mock_batcher = MagicMock()
-            with patch("tools.checkpoint_manager.CheckpointManager._batcher", mock_batcher):
+            with patch("core.tools.checkpoint_manager.CheckpointManager._batcher", mock_batcher):
                 mgr = CheckpointManager(db_path=None)
                 assert mgr.mode == "pg"
 
@@ -123,12 +126,12 @@ class TestCheckpointManagerComprehensive:
                 # Load calls pooled_pg.query and batcher.flush
                 with (
                     patch(
-                        "tools.checkpoint_manager.pooled_pg.query",
+                        "core.tools.checkpoint_manager.pooled_pg.query",
                         return_value=[
                             ("pg-task-1", 2, '{"key": "val"}', "2026-09-07T00:00:00Z", False)
                         ],
                     ),
-                    patch("tools.checkpoint_manager.pooled_pg.execute") as mock_exec,
+                    patch("core.tools.checkpoint_manager.pooled_pg.execute") as mock_exec,
                 ):
                     cp = mgr.load("pg-task-1")
                     assert cp is not None

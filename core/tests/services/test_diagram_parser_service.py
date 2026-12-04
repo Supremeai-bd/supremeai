@@ -158,7 +158,7 @@ async def test_to_infrastructure_success():
         MagicMock(label="Backend"),
     ]
     edges = []
-    with patch("services.diagram_parser_service.ModelRouter") as mock_router_cls:
+    with patch("core.services.diagram_parser_service.ModelRouter") as mock_router_cls:
         mock_router = AsyncMock()
         mock_router_cls.return_value = mock_router
         # Phase-2.1 (#2249): facade dict contract key is "text"
@@ -175,10 +175,13 @@ async def test_to_infrastructure_success():
 
 @pytest.mark.anyio
 async def test_to_infrastructure_failure_returns_error():
-    svc = DiagramParserService()
-    with patch("services.diagram_parser_service.ModelRouter") as mock_router_cls:
+    # বাংলা মন্তব্য (#1580): service-কে patch-এর ভেতরে বানাতে হবে (constructor-এ ModelRouter()
+    # তৈরি হয়), আর target `core.services.*` — আগে বাইরে বানানো + dual-copy path হওয়ায় আসল
+    # router চলত, mock কখনো পৌঁছাত না।
+    with patch("core.services.diagram_parser_service.ModelRouter") as mock_router_cls:
         mock_router = AsyncMock()
         mock_router_cls.return_value = mock_router
+        svc = DiagramParserService()
         mock_router.async_route_and_generate.side_effect = RuntimeError("LLM down")
 
         result = await svc.to_infrastructure([], [])

@@ -99,9 +99,15 @@ def format_webhook_events_block(rows: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
-def block_from_rows(rows: list[dict[str, Any]]) -> ContextBlock | None:
-    """নির্বাচন + রেন্ডার → budgeted MEMORY ContextBlock; খালি হলে None।"""
-    chosen = select_events(rows)
+def block_from_rows(
+    rows: list[dict[str, Any]], *, now: datetime | None = None
+) -> ContextBlock | None:
+    """নির্বাচন + রেন্ডার → budgeted MEMORY ContextBlock; খালি হলে None।
+
+    বাংলা (#1580): `now` select_events-এ পাস হয় (টেস্ট determinism) — না দিলে আগের মতোই
+    বাস্তব ঘড়ি।
+    """
+    chosen = select_events(rows, now=now)
     if not chosen:
         return None
     text = (
@@ -202,7 +208,7 @@ def _self_test() -> int:
     assert len(chosen) == 2, f"expected 2 events, got {len(chosen)}"
     assert "old.event" not in str(chosen) and "non-stealth" not in str(chosen)
     assert "ci.failure" in format_webhook_events_block(chosen)  # critical আগে
-    block = block_from_rows(rows)
+    block = block_from_rows(rows, now=ref)  # বাংলা (#1580): স্থির ref — time-bomb নয়
     assert block is not None and block.section == Section.MEMORY and block.block_id == _BLOCK_ID
     assert block_from_rows([]) is None
     print("webhook_events self-test: PASS (select=2, critical-first, stealth-only, block=MEMORY)")

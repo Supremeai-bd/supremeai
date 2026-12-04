@@ -217,6 +217,10 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
                 healer = None
 
         async with app_lifespan(app):
+            # বাংলা মন্তব্য (#1580): shutdown-এ set_liveness(False) হয়, কিন্তু startup-এ True-তে
+            # ফেরানো হতো না — একই process-এ দ্বিতীয় app lifecycle (in-process restart/টেস্ট)
+            # শুরু থেকেই /health/live-এ 503 "dead" দিত। এখন প্রতিটি startup নিজেই liveness দাবি করে।
+            set_liveness(True)
             yield
 
         logger.debug("\n🛑 SupremeAI shutting down...")

@@ -107,6 +107,11 @@ def test_task_type_enum_values():
 
 
 def test_task_type_membership():
-    assert len(TaskType) == 7
+    # বাংলা মন্তব্য (#1580): classifier-এর নিজস্ব 7-সদস্যের enum আর নেই — TaskType এখন canonical
+    # enum (core/contracts/canonical_status.py, 13 সদস্য)। চুক্তি: classifier যা ফেরাতে পারে
+    # (7টি) সব canonical-এর সদস্য, এবং canonical enum-এর প্রতিটি সদস্য বৈধ TaskType।
+    classifier_types = {TaskType.general, *IntentClassifier.KEYWORDS}
+    assert len(classifier_types) == 7
+    assert classifier_types <= set(TaskType)
     for t in TaskType:
         assert isinstance(t, TaskType)

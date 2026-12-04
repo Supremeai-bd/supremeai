@@ -14,13 +14,15 @@ import pytest
 import core.security.intelligence.behavioral_analyzer as ba_module
 from core.security.intelligence.behavioral_analyzer import (
     AnomalyAlert,
-    AnomalyDetector,
     BehavioralAnalyzer,
+    BehavioralAnomalyDetector,
     BehaviorEvent,
     BehaviorTracker,
     get_analyzer,
 )
 
+# বাংলা মন্তব্য (#1580): `AnomalyDetector` → `BehavioralAnomalyDetector` নামান্তর (Issue #1102) —
+# পুরোনো নামে import-এ পুরো ফাইল collection-error হচ্ছিল।
 pytestmark = pytest.mark.security
 
 
@@ -153,7 +155,7 @@ class TestAnomalyDetector:
         return tracker
 
     def test_init_thresholds(self):
-        detector = AnomalyDetector(BehaviorTracker())
+        detector = BehavioralAnomalyDetector(BehaviorTracker())
         assert detector.ip_churn_threshold == 5
         assert detector.unusual_hour_threshold == 2
 
@@ -162,7 +164,7 @@ class TestAnomalyDetector:
         tracker = self._tracker_with_events(
             [make_event(ip=f"10.0.0.{i}", ts=now - i) for i in range(3)]
         )
-        detector = AnomalyDetector(tracker)
+        detector = BehavioralAnomalyDetector(tracker)
         assert detector.detect_ip_churn("u1", "10.0.0.9") is None
 
     def test_detect_ip_churn_over_threshold_alerts(self):
@@ -170,7 +172,7 @@ class TestAnomalyDetector:
         tracker = self._tracker_with_events(
             [make_event(ip=f"10.0.0.{i}", ts=now - i) for i in range(7)]
         )
-        detector = AnomalyDetector(tracker)
+        detector = BehavioralAnomalyDetector(tracker)
         alert = detector.detect_ip_churn("u1", "10.0.0.99")
         assert isinstance(alert, AnomalyAlert)
         assert alert.anomaly_type == "ip_churn"
@@ -185,15 +187,15 @@ class TestAnomalyDetector:
         tracker = self._tracker_with_events(
             [make_event(ip=f"10.0.0.{i}", ts=now - i) for i in range(12)]
         )
-        alert = AnomalyDetector(tracker).detect_ip_churn("u1", "10.0.0.99")
+        alert = BehavioralAnomalyDetector(tracker).detect_ip_churn("u1", "10.0.0.99")
         assert alert.confidence == 1.0
 
     def test_detect_unusual_time_no_profile_none(self):
-        assert AnomalyDetector(BehaviorTracker()).detect_unusual_time("ghost") is None
+        assert BehavioralAnomalyDetector(BehaviorTracker()).detect_unusual_time("ghost") is None
 
     def test_detect_unusual_time_few_events_none(self):
         tracker = self._tracker_with_events([make_event() for _ in range(4)])
-        assert AnomalyDetector(tracker).detect_unusual_time("u1") is None
+        assert BehavioralAnomalyDetector(tracker).detect_unusual_time("u1") is None
 
     def test_detect_unusual_time_zero_stddev_none(self):
         # All events at the same hour -> std_dev == 0 -> no alert
@@ -201,7 +203,7 @@ class TestAnomalyDetector:
         base = ba_module.time.time() - 3600 * 48
         events = [make_event(ts=base + i * 3600 * 24) for i in range(5)]
         tracker = self._tracker_with_events(events)
-        assert AnomalyDetector(tracker).detect_unusual_time("u1") is None
+        assert BehavioralAnomalyDetector(tracker).detect_unusual_time("u1") is None
 
     def test_detect_unusual_time_anomaly_alerts(self):
         # Typical activity at noon (avg ~12, small stddev); "now" is 3 AM -> far
@@ -214,7 +216,7 @@ class TestAnomalyDetector:
             make_event(ts=ts_at_hour(13, days_ago=1)),
         ]
         tracker = self._tracker_with_events(events)
-        alert = AnomalyDetector(tracker).detect_unusual_time("u1")
+        alert = BehavioralAnomalyDetector(tracker).detect_unusual_time("u1")
         assert isinstance(alert, AnomalyAlert)
         assert alert.anomaly_type == "unusual_time"
         assert alert.severity == "medium"
@@ -233,21 +235,21 @@ class TestAnomalyDetector:
             make_event(ts=ts_at_hour(3, days_ago=1)),
         ]
         tracker = self._tracker_with_events(events)
-        assert AnomalyDetector(tracker).detect_unusual_time("u1") is None
+        assert BehavioralAnomalyDetector(tracker).detect_unusual_time("u1") is None
 
     def test_detect_rapid_actions_below_threshold_none(self):
         now = ba_module.time.time()
         tracker = self._tracker_with_events(
             [make_event(action="query", ts=now - i) for i in range(10)]
         )
-        assert AnomalyDetector(tracker).detect_rapid_actions("u1", "query") is None
+        assert BehavioralAnomalyDetector(tracker).detect_rapid_actions("u1", "query") is None
 
     def test_detect_rapid_actions_over_threshold_alerts(self):
         now = ba_module.time.time()
         tracker = self._tracker_with_events(
             [make_event(action="query", ts=now - i) for i in range(12)]
         )
-        alert = AnomalyDetector(tracker).detect_rapid_actions("u1", "query")
+        alert = BehavioralAnomalyDetector(tracker).detect_rapid_actions("u1", "query")
         assert isinstance(alert, AnomalyAlert)
         assert alert.anomaly_type == "rapid_actions"
         assert alert.severity == "high"
@@ -262,14 +264,14 @@ class TestAnomalyDetector:
         events += [make_event(action="query", ts=now - 3600) for i in range(5)]
         tracker = self._tracker_with_events(events)
         # Only 8 same-action events inside the 60s window -> below threshold
-        assert AnomalyDetector(tracker).detect_rapid_actions("u1", "query") is None
+        assert BehavioralAnomalyDetector(tracker).detect_rapid_actions("u1", "query") is None
 
     def test_detect_new_user_pattern_no_profile_none(self):
-        assert AnomalyDetector(BehaviorTracker()).detect_new_user_pattern("ghost") is None
+        assert BehavioralAnomalyDetector(BehaviorTracker()).detect_new_user_pattern("ghost") is None
 
     def test_detect_new_user_pattern_few_events_alerts(self):
         tracker = self._tracker_with_events([make_event(), make_event()])
-        alert = AnomalyDetector(tracker).detect_new_user_pattern("u1")
+        alert = BehavioralAnomalyDetector(tracker).detect_new_user_pattern("u1")
         assert isinstance(alert, AnomalyAlert)
         assert alert.anomaly_type == "new_user"
         assert alert.severity == "low"
@@ -278,7 +280,7 @@ class TestAnomalyDetector:
 
     def test_detect_new_user_pattern_established_user_none(self):
         tracker = self._tracker_with_events([make_event() for _ in range(3)])
-        assert AnomalyDetector(tracker).detect_new_user_pattern("u1") is None
+        assert BehavioralAnomalyDetector(tracker).detect_new_user_pattern("u1") is None
 
 
 class TestBehavioralAnalyzer:
@@ -395,7 +397,7 @@ class TestBehavioralAnalyzer:
 
     def test_get_stats(self):
         """DOCUMENTED BUG (not fixed — tests-only policy): get_stats() reads
-        self.ip_churn_threshold which only exists on AnomalyDetector, so the
+        self.ip_churn_threshold which only exists on BehavioralAnomalyDetector, so the
         method always raises AttributeError. This test pins the current
         (broken) behaviour; if the source is ever fixed to read
         self.detector.ip_churn_threshold, update this test to assert the

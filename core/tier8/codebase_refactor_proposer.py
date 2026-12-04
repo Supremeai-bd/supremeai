@@ -343,13 +343,69 @@ class CodebaseRefactorProposer(BaseSkill):
 
                     logging.getLogger(__name__).debug(f"Failed to unlink temp artifact: {e}")
 
+    async def _route_to_approval(self, proposal: ImprovementProposal) -> bool:
+        """Submit one dry-run-passed proposal to ApprovalWorkflow (#2529).
+
+        বাংলা মন্তব্য: আগে প্রস্তাব শুধু feedback-এ লগ হয়ে হারিয়ে যেত — কোনো মানুষ তা দেখত না।
+        এখন admin approval queue-তে যায় (auto-apply কখনোই নয়)। cooldown = একই প্রস্তাব আগেই
+        pending/সদ্য-সিদ্ধান্তপ্রাপ্ত → routed গণ্য। অন্য যেকোনো ব্যর্থতায় False → caller
+        আগের log-only fallback চালায়।
+        Returns True when the proposal reached (or is already in) the approval queue.
+        """
+        import inspect
+        import logging
+
+        try:
+            from core.adaptive_engine.approval_workflow import (
+                ApprovalProposal,
+                ProposalCooldownError,
+                ProposalKind,
+                get_approval_workflow,
+            )
+        except ImportError:
+            return False
+
+        approval = ApprovalProposal(
+            kind=ProposalKind.LEARNING_PROPOSAL,
+            title=f"tier8 refactor: {proposal.weakness_type} in {proposal.target_file}",
+            description=proposal.rationale,
+            risk_level=proposal.severity,
+            dedup_key=f"tier8-refactor:{proposal.weakness_type}:{proposal.target_file}",
+            payload={
+                "proposal_id": proposal.proposal_id,
+                "target_file": proposal.target_file,
+                "weakness_type": proposal.weakness_type,
+                "severity": proposal.severity,
+                "confidence": proposal.confidence,
+                "suggested_patch": proposal.suggested_patch,
+                "dry_run_passed": proposal.dry_run_passed,
+            },
+            proposed_by="tier8.codebase_refactor_proposer",
+        )
+        try:
+            result = get_approval_workflow().propose(approval)
+            if inspect.isawaitable(result):
+                await result
+        except ProposalCooldownError:
+            return True
+        except Exception as e:
+            logging.getLogger(__name__).warning(
+                f"tier8 proposal {proposal.proposal_id} approval routing failed "
+                f"({type(e).__name__}); falling back to feedback log"
+            )
+            return False
+        return True
+
     async def _apply_approved(self) -> None:
         """Apply proposals that passed dry-run and have high confidence."""
         approved = [
             p for p in self._proposals if p.dry_run_passed and p.confidence >= self._min_confidence
         ]
         for proposal in approved:
-            # Log only — never auto-apply without human review
+            # Never auto-apply: route to the human approval gate (#2529); the
+            # log-only feedback path remains the fallback when routing fails.
+            if await self._route_to_approval(proposal):
+                continue
             await self._feedback.record_suggestion_feedback(  # type: ignore
                 agent="self_improvement",
                 suggestion=proposal.suggested_patch,

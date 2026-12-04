@@ -14,6 +14,13 @@ class Intent:
     requires_vision: bool = False
 
 
+# Tie-break priority: enum order, except the generic catch-all REASONING is moved
+# just ahead of ADMIN (which keeps its existing last place).
+_TIE_BREAK_ORDER: tuple[TaskType, ...] = tuple(
+    t for t in TaskType if t not in (TaskType.REASONING, TaskType.ADMIN)
+) + (TaskType.REASONING, TaskType.ADMIN)
+
+
 class IntentClassifier:
     KEYWORDS = {
         TaskType.coding: [
@@ -81,7 +88,10 @@ class IntentClassifier:
                     scores[task_type] += 1
         if max(scores.values()) == 0:
             return Intent(task_type=TaskType.general, confidence=0.5)
-        best = max(scores, key=lambda t: scores[t])
+        # বাংলা মন্তব্য (#1580): সমান score-এ আগে enum-ক্রম জিতত — generic `reasoning` ("analyze",
+        # "plan") enum-এ আগে থাকায় "analyze the sentiment ..." sentiment-এর বদলে reasoning হতো।
+        # এখন tie-এ নির্দিষ্ট domain অগ্রাধিকার পায়; `admin` আগের মতোই শেষে (gating আচরণ অপরিবর্তিত)।
+        best = max(_TIE_BREAK_ORDER, key=lambda t: scores[t])
         total = sum(scores.values())
         confidence = scores[best] / total
         return Intent(
