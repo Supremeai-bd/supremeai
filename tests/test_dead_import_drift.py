@@ -90,8 +90,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # verified dead four ways: AST Name-load zero (this scanner), zero non-import
 # whole-word refs (the single textual hit is a strftime literal "%S UTC", not a
 # name), zero consumers beyond the gateway/routes star-facade pair
-# (`from core.api.routes.X import *  # noqa: F401, F403`), and zero gateway-side
-# uses of the forwarded name (word-boundary scan over all 11 facades). FastAPI/
+# (`from core.api.routes.X import *` with an inline F401/F403 suppression), and
+# zero gateway-side uses of the forwarded name (word-boundary scan over all 11 facades). FastAPI/
 # pydantic/project-name leftovers in the same block (Query, PolicyRule,
 # DecisionResult, AgentRegistry, Depends, Response, ...) deliberately NOT touched
 # here — higher re-export/string-annotation risk, separate slice.

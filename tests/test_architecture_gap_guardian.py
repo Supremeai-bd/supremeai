@@ -363,8 +363,7 @@ def test_scan_roots_are_discovered_not_listed():
 
 
 def test_path_roots_are_derived_from_the_tree():
-    from scripts.ci.architecture_gap_guardian import compute_path_roots
-
+    # বাংলা মন্তব্য: F811 — module-top import আগেই আছে; ডুপ্লিকেট local import বাদ (Rule 12 Hard Cut)।
     roots = compute_path_roots(ROOT)
     assert "" in roots
     # core/ is a sys.path root at runtime; 521 `import api.*` refs depend on it.
@@ -416,8 +415,7 @@ def test_non_python_services_are_skipped_not_failed():
     their Dockerfile directory, so a synthetic single-module map would report
     them as gaps for the wrong reason.
     """
-    from scripts.ci.architecture_gap_guardian import derive_entrypoints, discover_modules
-
+    # বাংলা মন্তব্য: F811 — derive_entrypoints/discover_modules module-top-এ imported; ডুপ্লিকেট বাদ।
     modules = discover_modules(ROOT)
     skipped: list[str] = []
     found, unresolved = derive_entrypoints(ROOT, modules, skipped)
@@ -483,8 +481,7 @@ def test_unverified_bucket_only_holds_unimportable_packages(real_report: Report)
     on its first run — ``browser.session.close`` (a capability id, not a module)
     and ``api.routes.health`` (ours, resolvable via the core/ sys.path root).
     """
-    from scripts.ci.architecture_gap_guardian import compute_first_party_heads
-
+    # বাংলা মন্তব্য: F811 — compute_first_party_heads module-top-এ imported; ডুপ্লিকেট বাদ।
     # Oracle = the repository, not the ambient interpreter. Using
     # importlib.util.find_spec() here was wrong twice over: it varies by venv,
     # and it changes mid-suite when another test appends to sys.path (measured:
