@@ -2128,11 +2128,11 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: infrastructure/edge-gateway/package.json
+          cache-dependency-path: infrastructure/edge-gateway/package-lock.json
       - name: Typecheck + test edge-gateway
         run: |
           cd infrastructure/edge-gateway
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run typecheck
           npm test
 
