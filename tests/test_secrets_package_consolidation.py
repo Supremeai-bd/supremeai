@@ -15,8 +15,8 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from scripts.ci import build_secret_registry as r_shim  # noqa: E402
 from scripts.ci import secret_naming_guard as g_shim  # noqa: E402
-from scripts.ci.secrets import guard as g_engine  # noqa: E402
-from scripts.ci.secrets import registry as r_engine  # noqa: E402
+from scripts.ci.secret_tools import guard as g_engine  # noqa: E402
+from scripts.ci.secret_tools import registry as r_engine  # noqa: E402
 
 
 def test_naming_shim_reexports_engine_objects():

@@ -467,11 +467,21 @@ def _isolated_clone_exists(
     new we therefore re-scan just that pair at the base ref, in isolation, and
     trust only that result.
     """
+    # বাংলা মন্তব্য: Git-প্রমাণিত rename-এ পুরনো blob পড়ি; basename অনুমান নয়।
+    rename_diff = subprocess.run(
+        ["git", "diff", "--name-status", "--find-renames", "--diff-filter=R", "-z", base_ref, "--"],
+        cwd=root, capture_output=True, text=True, check=False,
+    )
+    if rename_diff.returncode != 0:
+        raise RuntimeError("cannot verify baseline rename provenance")
+    fields = rename_diff.stdout.split("\0")
+    renamed_from = dict(zip(fields[2::3], fields[1::3]))
     pair_dir = Path(tempfile.mkdtemp(prefix="pair-", dir=iso_parent))
     try:
         for rel in (clone.file_a, clone.file_b):
+            base_path = renamed_from.get(rel, rel)
             res = subprocess.run(
-                ["git", "show", f"{base_ref}:{rel}"],
+                ["git", "show", f"{base_ref}:{base_path}"],
                 cwd=root,
                 capture_output=True,
                 check=False,
@@ -649,7 +659,8 @@ def _run_repo_scope(args: argparse.Namespace) -> int:
         print(f"[duplicate-regression] ERROR: {exc}", file=sys.stderr)
         return 2
 
-    report_dir = args.report_dir
+    # বাংলা মন্তব্য: দুই worktree-র cwd আলাদা, তাই report root একক absolute path।
+    report_dir = args.report_dir.resolve() if args.report_dir is not None else None
     temporary = None
     if report_dir is None:
         temporary = tempfile.TemporaryDirectory(prefix="jscpd-duplicate-regression-")

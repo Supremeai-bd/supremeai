@@ -31,7 +31,7 @@ except ModuleNotFoundError:  # package-import lane: scripts/ci এখনো sys.
     sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent.parent))
     import _repo_bootstrap  # noqa: F401
 
-from scripts.ci.secrets._common import (  # noqa: E402
+from scripts.ci.secret_tools._common import (  # noqa: E402
     DEFAULT_REGISTRY as REGISTRY,
     build_alias_map,
     load_canonical_registry as load_registry,
