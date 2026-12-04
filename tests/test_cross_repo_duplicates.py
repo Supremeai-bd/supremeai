@@ -514,3 +514,20 @@ def test_explicit_baseline_update_still_uses_verified_current_pairs(monkeypatch,
     assert invoke(["--update-baseline"]) == 0
     assert baseline.read_bytes() == before
     assert not any(path.exists() for path in owned)
+
+
+def test_second_pass_requires_its_own_fresh_report(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(canonical_engine, "resolve_jscpd", lambda *a, **k: ["fixture-scanner"])
+
+    def scanner(command, **kwargs):
+        if command[command.index("--report-name") + 1] == "xr-exact":
+            for kind in ("exact", "ast"):
+                (tmp_path / f"xr-{kind}.json").write_text('{"duplicates": []}')
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(canonical_engine.subprocess, "run", scanner)
+    with pytest.raises(RuntimeError):
+        canonical_engine.run_jscpd(tmp_path, tmp_path, 10, 30, 0.8)
+    assert not list(tmp_path.glob("xr-*.json"))

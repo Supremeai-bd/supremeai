@@ -918,6 +918,8 @@ def run_jscpd(scan_root: Path, out_dir: Path, min_lines: int, min_tokens: int, s
         out_dir.mkdir(parents=True, exist_ok=True)
         clones: list[dict[str, Any]] = []
         for kind, report in zip(("exact", "ast"), reports, strict=True):
+            # বাংলা: আগের pass ভুলে অন্য pass-এর report লিখলেও তা fresh নয়।
+            report.unlink(missing_ok=True)
             command = [
                 *command_prefix,
                 str(scan_root),
