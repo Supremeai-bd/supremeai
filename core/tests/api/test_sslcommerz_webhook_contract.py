@@ -54,10 +54,10 @@ def ssl(ledger, monkeypatch):
             else json.dumps(state.body).encode(),
         )
 
-    def client(**kwargs):
-        return real_client(transport=httpx.MockTransport(provider), **kwargs)
-
-    monkeypatch.setattr(billing.httpx, "AsyncClient", client)
+    # বাংলা (#2719): billing এখন process-wide shared client নেয় — accessor-টাই offline transport-এ বদলাই
+    # (per-call timeout=10.0 কল-সাইটে থাকে; shared singleton স্পর্শ হয় না)।
+    offline_client = real_client(transport=httpx.MockTransport(provider))
+    monkeypatch.setattr(billing, "get_shared_async_client", lambda: offline_client)
     return state
 
 

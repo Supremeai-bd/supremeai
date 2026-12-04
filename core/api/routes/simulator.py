@@ -161,6 +161,7 @@ def _use_redis() -> bool:
             return False
         return True
     except Exception:
+        logger.debug("_use_redis: exception suppressed", exc_info=True)
         return False
 
 

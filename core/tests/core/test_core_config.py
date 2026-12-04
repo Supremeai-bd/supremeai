@@ -34,7 +34,8 @@ def test_settings_supabase_configuration():
     ):
         settings = Settings()
         assert settings.supabase_url == "https://test.supabase.co"
-        assert settings.supabase_key == "test-supabase-key"
+        # #1580: supabase_key এখন SecretStr (secret hygiene) — মান unwrap করে তুলনা।
+        assert settings.supabase_key.get_secret_value() == "test-supabase-key"
 
 
 def test_settings_debug_mode_validation():

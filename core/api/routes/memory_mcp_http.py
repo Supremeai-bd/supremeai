@@ -66,6 +66,7 @@ def _mcp_admin_key() -> str:
             return ""
         return settings.get_secret("MCP_ADMIN_KEY") or ""
     except Exception:  # pragma: no cover — defensive, boot must never crash
+        logger.debug("_mcp_admin_key: exception suppressed", exc_info=True)
         return ""
 
 

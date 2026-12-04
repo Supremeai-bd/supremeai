@@ -344,6 +344,7 @@ def test_settings_ci_webhook_secret():
 
 def test_settings_redis_url():
     """Test Redis URL configuration."""
-    with patch.dict(os.environ, {"REDIS_URL": "redis://<your-redis-url>"}):
+    # #1580: validator placeholder (`redis://<your-redis-url>`) reject করে — host:port আকৃতি চাই।
+    with patch.dict(os.environ, {"REDIS_URL": "redis://localhost:6379"}):
         settings = Settings()
-        assert settings.redis_url == "redis://<your-redis-url>"
+        assert settings.redis_url == "redis://localhost:6379"

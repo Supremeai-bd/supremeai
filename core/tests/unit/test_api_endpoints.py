@@ -210,8 +210,19 @@ class TestAuthenticationEndpoints:
         self,
         client: AsyncClient,
         sample_user_registration_data,
+        monkeypatch,
     ):
-        """Test refreshing access token."""
+        """Test refreshing access token.
+
+        বাংলা (#1580): refresh rotation durable single-use (Redis SET NX) ছাড়া token mint করে না
+        — Redis না থাকলে fail-closed 503 (সঠিক নিরাপত্তা আচরণ)। তাই টেস্টে আসল Redis-প্রোটোকল
+        store (fakeredis) দিই — test_login_chat_admin_flow (#1667)-এর একই প্যাটার্ন।
+        """
+        import fakeredis.aioredis
+        from core.cache.redis_manager import redis_manager
+
+        monkeypatch.setattr(redis_manager, "_client", fakeredis.aioredis.FakeRedis(decode_responses=True))
+        monkeypatch.setattr(redis_manager, "_initialized", True)
         # Register and login
         await client.post("/api/v1/auth/register", json=sample_user_registration_data)
 

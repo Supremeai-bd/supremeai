@@ -47,6 +47,7 @@ def _client() -> Any | None:
         client = getattr(db, "client", None)
         return client
     except Exception:  # pragma: no cover - degraded environments
+        logger.debug("_client: exception suppressed", exc_info=True)
         return None
 
 

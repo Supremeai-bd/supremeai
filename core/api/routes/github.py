@@ -17,6 +17,7 @@ except ImportError:
         from service_container import global_http_client
     except ImportError:
         global_http_client = None
+from core.http_client import get_shared_async_client
 from tools.devops.github_agent import GitHubAgent, get_user_github_token
 from tools.repo_discovery_agent import RepoDiscoveryAgent
 
@@ -215,28 +216,18 @@ async def list_connected_repos(
 
     # FIX (perf): reuse shared httpx.AsyncClient from lifespan (50 keep-alive conns)
     # CONNLEAK-001 FIX: Fallback client was never closed → FD exhaustion.
-    # Now: use async with for fallback client so it's always closed.
-    client = global_http_client
-    _fallback_client = None
-    if client is None:
-        import httpx
-
-        _fallback_client = httpx.AsyncClient(timeout=10.0)
-        client = _fallback_client
-    try:
-        resp = await client.get(
-            f"{GITHUB_API_BASE}/repos/{repo}",
-            headers={
-                "Authorization": f"Bearer {agent.token}",
-                "Accept": "application/vnd.github.v3+json",
-            },
-            timeout=10.0,
-        )
-        resp.raise_for_status()
-        data = resp.json()
-    finally:
-        if _fallback_client:
-            await _fallback_client.aclose()
+    # #2719: per-request fallback client (pool churn + CONNLEAK-001 risk) → process-wide shared client.
+    client = global_http_client or get_shared_async_client()
+    resp = await client.get(
+        f"{GITHUB_API_BASE}/repos/{repo}",
+        headers={
+            "Authorization": f"Bearer {agent.token}",
+            "Accept": "application/vnd.github.v3+json",
+        },
+        timeout=10.0,
+    )
+    resp.raise_for_status()
+    data = resp.json()
     return [
         {
             "id": str(data["id"]),
@@ -268,26 +259,17 @@ async def list_repo_commits(
 
     # FIX (perf): reuse shared httpx.AsyncClient from lifespan (same as /repos endpoint above)
     # CONNLEAK-001 FIX: Fallback client was never closed → FD exhaustion.
-    client = global_http_client
-    _fallback_client = None
-    if client is None:
-        import httpx
-
-        _fallback_client = httpx.AsyncClient(timeout=10.0)
-        client = _fallback_client
-    try:
-        resp = await client.get(
-            f"{GITHUB_API_BASE}/repos/{repo}/commits?per_page={limit}",
-            headers={
-                "Authorization": f"Bearer {agent.token}",
-                "Accept": "application/vnd.github.v3+json",
-            },
-            timeout=10.0,
-        )
-        resp.raise_for_status()
-    finally:
-        if _fallback_client:
-            await _fallback_client.aclose()
+    # #2719: per-request fallback client (pool churn + CONNLEAK-001 risk) → process-wide shared client.
+    client = global_http_client or get_shared_async_client()
+    resp = await client.get(
+        f"{GITHUB_API_BASE}/repos/{repo}/commits?per_page={limit}",
+        headers={
+            "Authorization": f"Bearer {agent.token}",
+            "Accept": "application/vnd.github.v3+json",
+        },
+        timeout=10.0,
+    )
+    resp.raise_for_status()
     return [
         {
             "hash": c["sha"][:7],

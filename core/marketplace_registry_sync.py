@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import logging
 import os
 import tempfile
 import urllib.error
@@ -20,6 +21,8 @@ import urllib.request
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
+
+_logger = logging.getLogger(__name__)
 
 REGISTRY_BASE = "https://registry.modelcontextprotocol.io"
 SERVERS_PATH = "/v0/servers"          # /v0 verified live 2026-10-30 (scout R80); /v0.1 also serves
@@ -288,6 +291,7 @@ def load_cache(cache_path: str) -> dict[str, Any] | None:
             doc = json.load(fh)
         return doc if isinstance(doc, dict) and isinstance(doc.get("rows"), list) else None
     except Exception:
+        _logger.debug("load_cache: exception suppressed", exc_info=True)
         return None
 
 

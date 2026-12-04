@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
 from core.api.dependencies import get_current_user_token
+
+_logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["studio-compat"])
 
@@ -268,6 +271,7 @@ async def studio_sign_out(
                 issuer=JWT_ISSUER,
             )
         except Exception:
+            _logger.debug("_revoke: exception suppressed", exc_info=True)
             return
         jti = payload.get("jti")
         if not jti:

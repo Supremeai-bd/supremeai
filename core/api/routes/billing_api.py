@@ -20,6 +20,7 @@ from starlette.concurrency import run_in_threadpool
 
 from api.dependencies import get_current_user_token
 from core.config import settings
+from core.http_client import get_shared_async_client
 from core.llm.token_deductor import TokenDeductor
 from core.monitoring.logging_config import logger
 from database.session import get_db_session
@@ -80,16 +81,17 @@ async def _verify_sslcommerz_transaction(val_id: str) -> dict | None:
     if isinstance(password, SecretStr):
         password = password.get_secret_value()
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.get(
-                SSLCOMMERZ_VALIDATION_URL,
-                params={
-                    "val_id": val_id,
-                    "store_id": SSLCOMMERZ_STORE_ID,
-                    "store_passwd": password,
-                    "format": "json",
-                },
-            )
+        client = get_shared_async_client()
+        resp = await client.get(
+            SSLCOMMERZ_VALIDATION_URL,
+            params={
+                "val_id": val_id,
+                "store_id": SSLCOMMERZ_STORE_ID,
+                "store_passwd": password,
+                "format": "json",
+            },
+            timeout=10.0,
+        )
         resp.raise_for_status()
         data = resp.json()
         if not isinstance(data, dict):
