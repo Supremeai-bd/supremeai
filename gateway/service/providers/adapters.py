@@ -23,6 +23,8 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from ...model_registry import resolve_model_from_env
+
 from ..free_route_policy import CATALOG_REQUIRED, approved_route
 from .web_engines import provider_configs as _web_provider_configs
 
@@ -107,7 +109,7 @@ PROVIDER_CONFIGS: Dict[str, Dict[str, Any]] = {
     },
     "groq": {
         "base_url": os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
-        "default_model": os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
+        "default_model": resolve_model_from_env("GROQ_MODEL", "groq"),
     },
     "openrouter": {
         "base_url": os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"),
@@ -115,7 +117,7 @@ PROVIDER_CONFIGS: Dict[str, Dict[str, Any]] = {
     },
     "openai": {
         "base_url": os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1"),
-        "default_model": os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
+        "default_model": resolve_model_from_env("OPENAI_MODEL", "openai"),
     },
     "mistral": {
         "base_url": os.getenv("MISTRAL_BASE_URL", "https://api.mistral.ai/v1"),
