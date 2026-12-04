@@ -7,10 +7,10 @@
     "scripts/ci/ai_pr_evaluator.py",
     "scripts/ci/ai_semantic_pr_verifier.py"
   ],
-  "generated_at": "2026-11-29T23:24:41.212128+00:00",
+  "generated_at": "2026-12-04T05:14:10.981421+00:00",
   "pending_by_top_dir": {
     "browser": 1,
-    "core": 36,
+    "core": 32,
     "gateway": 4,
     "infrastructure": 2,
     "scripts": 23
@@ -18,22 +18,22 @@
   "schema": "key-surface-minimap/1",
   "totals": {
     "chokepoint_files": 2,
-    "files_with_provider_keys": 87,
-    "pending_migration": 66,
+    "files_with_provider_keys": 86,
+    "pending_migration": 62,
     "roles": {
-      "config": 20,
-      "read": 17,
-      "send": 50
+      "config": 23,
+      "read": 16,
+      "send": 47
     }
   },
   "trend": {
-    "baseline_files": 87,
-    "baseline_pending": 66,
-    "live_files": 87,
-    "live_pending": 66
+    "baseline_files": 86,
+    "baseline_pending": 62,
+    "live_files": 86,
+    "live_pending": 62
   },
   "unified_key_consumers": {
-    "count": 27,
+    "count": 26,
     "declared": [
       "gateway webhook ingest",
       "gateway alert ingest",
@@ -46,7 +46,6 @@
       "core/api/routes/mesh_tasks.py",
       "core/config.py",
       "core/config_classification.py",
-      "core/github/scripts/supreme_ci.py",
       "core/scripts/devops/ai_log_analyzer.py",
       "core/security/secret_vault.py",
       "core/utils/api_key_resolver.py",

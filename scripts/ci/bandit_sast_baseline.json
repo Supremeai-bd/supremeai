@@ -265,9 +265,6 @@
   "core/github/scripts/ci_error_report.py": {
    "B310": 1
   },
-  "core/github/scripts/ci_smart_summary.py": {
-   "B310": 1
-  },
   "core/github/scripts/clean_action_logs.py": {
    "B310": 3
   },
@@ -344,13 +341,6 @@
   "core/github/scripts/enforce_24h_gap.py": {
    "B310": 1
   },
-  "core/github/scripts/platform_agent_check.py": {
-   "B310": 1
-  },
-  "core/github/scripts/pr_helper/ai_fix_generator.py": {
-   "B110": 1,
-   "B310": 1
-  },
   "core/github/scripts/pr_helper/auto_fix_engine.py": {
    "B404": 1,
    "B603": 1,
@@ -378,12 +368,6 @@
   },
   "core/github/scripts/service_preflight_check.py": {
    "B310": 1
-  },
-  "core/github/scripts/supreme_ci.py": {
-   "B310": 4,
-   "B404": 1,
-   "B603": 3,
-   "B607": 2
   },
   "core/github/scripts/verify-render-deploy.py": {
    "B310": 1
