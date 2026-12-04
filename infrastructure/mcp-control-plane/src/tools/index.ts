@@ -14,6 +14,7 @@ import { registerAITools } from "./ai.tools.js";
 import { registerNotifyTools } from "./notify.tools.js";
 import { registerMiscTools } from "./misc.tools.js";
 import { registerPolicyTools } from "./policy.tools.js";
+import { registerToolPolicyTools } from "./tool-policy.tools.js";
 import { registerActionTools } from "./action.tools.js";
 import { registerAutonomyTools } from "./autonomy.tools.js";
 import { registerDynamicTools } from "../dynamic/tool.registry.js";
@@ -79,6 +80,8 @@ export async function registerAllTools(
   await registerSystemSummaryTools(server);
   await registerArchitectureGapTools(server);
   await registerPolicyTools(server);
+  // ── Dynamic Tool Access System (Phase 1) — admin-driven policy tools
+  await registerToolPolicyTools(server);
   await registerActionTools(server);
   await registerAutonomyTools(server);
 
