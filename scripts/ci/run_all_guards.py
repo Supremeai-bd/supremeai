@@ -229,6 +229,11 @@ GUARDS: list[list[str]] = [
     ["python", "scripts/ci/hollow_read_guard.py"],
     ["python", "scripts/ci/runner_hierarchy_guard.py"],
     ["python", "scripts/ci/sprawl_guard.py"],
+    # Issue #1561: ai_verified_memories direct-write guard — runtime choke-point
+    # (supabase_rest) + static scan SSOT। self-test চুক্তি-প্রমাণ; --check PR-তেই
+    # নতুন direct write-path ব্লক করে (দুই SSOT লেখকের বাইরে)।
+    ["python", "scripts/ci/ai_memory_write_guard.py", "--self-test"],
+    ["python", "scripts/ci/ai_memory_write_guard.py", "--check"],
 ]
 
 

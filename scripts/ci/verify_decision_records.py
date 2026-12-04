@@ -33,6 +33,7 @@ if str(REPO_ROOT) not in sys.path:
 import _repo_bootstrap  # noqa: F401 — স্ট্যান্ডঅ্যালোন-রান bootstrap (single-path helper, live: ops-maintenance auto-PR জব 2026-12-01)
 
 from scripts.ci.ai_knowledge_exchange import is_clean_knowledge_payload
+from scripts.ci.ai_memory_write_guard import assert_ai_memory_write_allowed
 from scripts.ci.ai_semantic_pr_verifier import _get_api_providers, call_llm_provider
 from scripts.ci.decision_records import CandidateError, _record_blocks
 from scripts.ci.supabase_rest import rest_upsert
@@ -183,6 +184,9 @@ def _store(
     }
     ok = _rest_upsert(url, key, "ai_decision_candidates", row, on_conflict="record_sha256")
     if ok and verdict == "database":
+        # বাংলা মন্তব্য: #1561 — ai_verified_memories লেখা এই স্ক্রিপ্টের অনুমোদিত পথ;
+        # choke-point guard-ও কল-স্ট্যাক থেকে একই মীমাংসা করে (fail-closed, দ্বিগুণ স্তর)।
+        assert_ai_memory_write_allowed(__file__)
         memory = {
             "record_sha256": sha,
             "task_family": pattern.get("task_family"),
