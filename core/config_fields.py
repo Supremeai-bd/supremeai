@@ -500,10 +500,7 @@ class SettingsFieldsMixin:
             "/api/admin/login",
             "/api/admin/totp-setup",
             "/api/admin/totp-verify",
-            "/api/admin/firebase-auth",
-            "/api/admin/firebase-login",
-            "/api/admin/firebase-totp-setup",
-            "/api/admin/firebase-totp-verify",
+            # বাংলা (#1580): Firebase admin-login path-গুলো সরানো (রুট নেই) — public allowlist সংকুচিত।
             "/api/v1/health",
             "/api/v1/health/",
             # AUDIT FIX (final-test): the liveness/readiness probes are exposed

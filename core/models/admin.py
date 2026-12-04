@@ -5,19 +5,7 @@ SupremeAI 2.0 — Admin Pydantic Models
 
 from pydantic import BaseModel, Field
 
-
-class AdminFirebaseLoginRequest(BaseModel):
-    id_token: str = Field(..., description="Firebase ID token")
-
-
-class AdminFirebaseTotpSetupRequest(BaseModel):
-    id_token: str = Field(..., description="Firebase ID token")
-
-
-class AdminFirebaseTotpVerifyRequest(BaseModel):
-    id_token: str = Field(..., description="Firebase ID token")
-    otp: str = Field(..., description="TOTP MFA OTP code")
-    remember_browser: bool = Field(default=False, description="Trust this browser for seven days")
+# বাংলা মন্তব্য (#1580): Firebase login/TOTP request model সরানো — সংশ্লিষ্ট endpoint আর নেই।
 
 
 class AdminEasyLoginRequest(BaseModel):
