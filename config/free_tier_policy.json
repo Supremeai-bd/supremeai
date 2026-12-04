@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "description": "Free-tier limits and unused-benefit catalogue read by scripts/monitoring/free_tier_watch.py (#1506 follow-up). Every limit carries the official source URL and the date it was last checked; update both together. Cloudflare accounts and Worker placement come from config/cloudflare_accounts.json. Globs use fnmatch semantics ('*' also matches '/').",
+  "verified_on": "2026-12-03",
+  "thresholds": {
+    "warn_pct": 70,
+    "crit_pct": 90
+  },
+  "limits": {
+    "cloudflare.workers_requests_day": {
+      "limit": 100000,
+      "unit": "requests/day (per account, resets 00:00 UTC)",
+      "on_exceed": "Worker requests start failing until 00:00 UTC.",
+      "source": "https://developers.cloudflare.com/workers/platform/limits/"
+    },
+    "cloudflare.cron_triggers_account": {
+      "limit": 5,
+      "unit": "cron triggers per account",
+      "on_exceed": "Deploy of a 6th cron trigger is rejected.",
+      "source": "https://developers.cloudflare.com/workers/platform/limits/"
+    },
+    "cloudflare.workers_per_account": {
+      "limit": 100,
+      "unit": "Worker scripts per account",
+      "on_exceed": "New Worker uploads are rejected.",
+      "source": "https://developers.cloudflare.com/workers/platform/limits/"
+    },
+    "cloudflare.kv_reads_day": {
+      "limit": 100000,
+      "unit": "KV reads/day",
+      "on_exceed": "KV reads error until 00:00 UTC.",
+      "source": "https://developers.cloudflare.com/workers/platform/pricing/"
+    },
+    "cloudflare.kv_writes_day": {
+      "limit": 1000,
+      "unit": "KV writes+deletes+lists/day",
+      "on_exceed": "KV writes error until 00:00 UTC.",
+      "source": "https://developers.cloudflare.com/workers/platform/pricing/"
+    },
+    "cloudflare.pages_builds_month": {
+      "limit": 500,
+      "unit": "Pages builds/month (per account)",
+      "on_exceed": "Further Pages builds are refused for the month.",
+      "source": "https://developers.cloudflare.com/pages/platform/limits/"
+    },
+    "render.instance_hours_workspace_month": {
+      "limit": 750,
+      "unit": "free instance hours per workspace per month",
+      "on_exceed": "ALL free web services in that workspace are suspended until the next month.",
+      "source": "https://render.com/docs/free",
+      "max_always_on": 1,
+      "level_rule": "Capacity rule, not %: 1 always-on service (24h x 31d = 744h) fits by design -> OK; 1 always-on + other free services in the same workspace -> WARN (~6h margin); 2+ always-on -> CRIT."
+    },
+    "render.pipeline_minutes_month": {
+      "limit": 500,
+      "unit": "build pipeline minutes per workspace per month",
+      "on_exceed": "Builds stop for the rest of the month (no payment method on file).",
+      "source": "https://render.com/docs/build-pipeline"
+    },
+    "supabase.db_size_mb": {
+      "limit": 500,
+      "unit": "MB database size",
+      "on_exceed": "Project goes read-only.",
+      "source": "https://supabase.com/pricing"
+    },
+    "supabase.storage_mb": {
+      "limit": 1024,
+      "unit": "MB file storage",
+      "on_exceed": "Uploads are refused.",
+      "source": "https://supabase.com/pricing"
+    }
+  },
+  "render": {
+    "keepwarm_worker": "infrastructure/cloudflare-render-keepwarm/worker.js",
+    "service_registry": "config/service_registry.yaml",
+    "api_key_envs": [
+      "RENDER_API_KEY_1",
+      "RENDER_API_KEY_2",
+      "RENDER_API_KEY_3",
+      "RENDER_API_KEY_5",
+      "RENDER_API_KEY_6",
+      "RENDER_API_PAYKARI",
+      "RENDER_API_KEY_PAYKARI",
+      "RENDER_API_KEY_7"
+    ]
+  },
+  "supabase": {
+    "db_url_envs": [
+      "DB_SCHEMA_CHECK_URL"
+    ]
+  },
+  "blind_spots": [
+    {
+      "id": "github.actions_minutes",
+      "detail": "GitHub Actions minutes for private repos: the billing API answers 403 for the workflow token.",
+      "owner_action": "Check Settings > Billing manually, or give a fine-grained token 'Plan: read' and expose it as GH_BILLING_TOKEN."
+    },
+    {
+      "id": "supabase.egress_mau_inactivity",
+      "detail": "Supabase egress (5 GB), MAU (50k) and the 7-day inactivity pause have no read-only API without a management token.",
+      "owner_action": "Check the Supabase usage page. Whether the daily db-retention arm's direct DB queries count as activity for the pause timer is not verified."
+    }
+  ],
+  "unused_features": [
+    {
+      "id": "cloudflare.r2",
+      "title": "Cloudflare R2 object storage",
+      "free_allowance": "10 GB-month, 1M Class A + 10M Class B ops/month, zero egress",
+      "benefit": "Off-site copy of DB dumps and build artifacts; today backups go only to Telegram.",
+      "globs": [
+        "*wrangler.toml",
+        "infrastructure/*.js",
+        "infrastructure/*.ts",
+        "core/*.py",
+        "scripts/*.py"
+      ],
+      "pattern": "r2_buckets|R2Bucket|\\.r2\\.cloudflarestorage\\.com"
+    },
+    {
+      "id": "cloudflare.d1",
+      "title": "Cloudflare D1 (edge SQLite)",
+      "free_allowance": "5M rows read/day, 100k rows written/day, 5 GB, 10 databases",
+      "benefit": "Edge read-cache for config/catalog data; less Supabase egress and a fallback while Supabase is paused or down.",
+      "globs": [
+        "*wrangler.toml",
+        "infrastructure/*.js",
+        "infrastructure/*.ts"
+      ],
+      "pattern": "d1_databases|D1Database"
+    },
+    {
+      "id": "cloudflare.queues",
+      "title": "Cloudflare Queues",
+      "free_allowance": "10k operations/day, 24h retention",
+      "benefit": "Buffer webhooks and background jobs at the edge, so a sleeping Render worker does not drop them.",
+      "globs": [
+        "*wrangler.toml",
+        "infrastructure/*.js",
+        "infrastructure/*.ts"
+      ],
+      "pattern": "\\[\\[queues\\.|MessageBatch"
+    },
+    {
+      "id": "cloudflare.workers_ai",
+      "title": "Cloudflare Workers AI",
+      "free_allowance": "10,000 Neurons/day (requests error past the cap on Free)",
+      "benefit": "Last-resort LLM/embedding fallback in the provider pool when Groq/Cerebras/OpenRouter free quotas run out.",
+      "globs": [
+        "*wrangler.toml",
+        "infrastructure/*.js",
+        "infrastructure/*.ts",
+        "core/llm/*.py",
+        "gateway/*.py"
+      ],
+      "pattern": "^\\[ai\\]|env\\.AI\\.run|/ai/run/@cf/"
+    },
+    {
+      "id": "cloudflare.hyperdrive",
+      "title": "Cloudflare Hyperdrive",
+      "free_allowance": "100k queries/day",
+      "benefit": "Pooled, cached Postgres connections from the edge Worker to Supabase.",
+      "globs": [
+        "*wrangler.toml",
+        "infrastructure/*.ts",
+        "infrastructure/*.js"
+      ],
+      "pattern": "hyperdrive"
+    },
+    {
+      "id": "cloudflare.durable_objects",
+      "title": "Cloudflare Durable Objects (SQLite)",
+      "free_allowance": "100k requests/day, 13k GB-s/day",
+      "benefit": "Exact per-user rate-limit counters and session state at the edge.",
+      "globs": [
+        "*wrangler.toml",
+        "infrastructure/*.ts",
+        "infrastructure/*.js"
+      ],
+      "pattern": "durable_objects|DurableObject"
+    },
+    {
+      "id": "cloudflare.zero_trust_access",
+      "title": "Cloudflare Zero Trust Access",
+      "free_allowance": "Up to 50 users",
+      "benefit": "SSO gate in front of admin/MCP endpoints, in addition to the app's own auth.",
+      "globs": [
+        "infrastructure/*.ts",
+        "infrastructure/*.js",
+        "core/*.py",
+        "gateway/*.py"
+      ],
+      "pattern": "Cf-Access-Jwt-Assertion|cf-access-authenticated"
+    },
+    {
+      "id": "cloudflare.email_routing",
+      "title": "Cloudflare Email Routing / Email Workers",
+      "free_allowance": "Free custom-domain forwarding and Email Workers",
+      "benefit": "Forward admin@/alerts@ addresses, or turn inbound mail into issues without a mail provider.",
+      "globs": [
+        "infrastructure/*.ts",
+        "infrastructure/*.js",
+        "*wrangler.toml"
+      ],
+      "pattern": "async email\\(|ForwardableEmailMessage|EmailMessage"
+    },
+    {
+      "id": "cloudflare.tunnel",
+      "title": "Cloudflare Tunnel",
+      "free_allowance": "Free",
+      "benefit": "Stable ingress to the local-PC runner/webhooks without ngrok.",
+      "globs": [
+        "infrastructure/*.js",
+        "scripts/*.sh",
+        "scripts/*.py",
+        ".github/workflows/*.yml"
+      ],
+      "pattern": "cloudflared"
+    },
+    {
+      "id": "cloudflare.kv",
+      "title": "Cloudflare Workers KV",
+      "free_allowance": "100k reads/day, 1k writes/day, 1 GB",
+      "benefit": "Edge cache for hot read-mostly data.",
+      "globs": [
+        "*wrangler.toml"
+      ],
+      "pattern": "kv_namespaces"
+    }
+  ]
+}
