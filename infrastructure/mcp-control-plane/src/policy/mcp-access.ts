@@ -254,6 +254,20 @@ export function classifyToolCapability(name: string): McpCapabilityMetadata {
       approvalRequired: false,
     };
   }
+  // বাংলা মন্তব্য (owner 2026-12-04): infisical_verify_keys agent-দের জন্য খোলা — এটি কখনো value,
+  // prefix, দৈর্ঘ্য বা provider body ফেরত দেয় না (key_probe.ts, report-wide leak scan); শুধু valid/invalid রায়।
+  // Admin value দেখতে চাইলে সরাসরি Infisical dashboard ব্যবহার করবেন। বাকি infisical_* admin-only থাকে।
+  if (name === "infisical_verify_keys") {
+    return {
+      name,
+      kind: "tool",
+      access: "restricted",
+      requiredScope: undefined,
+      riskLevel: "R1",
+      dataClassification: "internal",
+      approvalRequired: false,
+    };
+  }
   if (
     name.startsWith("infisical_") ||
     name === "github_list_secrets" ||

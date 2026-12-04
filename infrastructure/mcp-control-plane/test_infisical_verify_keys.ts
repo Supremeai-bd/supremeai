@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { verifyKeys, specFor, assertNoValueLeak, secretMetadataOnly, _resetKeyProbeCache, MAX_KEYS_PER_CALL } from "./src/lib/key_probe.js";
 import { RequestContextStore, type RequestContext } from "./src/policy/auth.context.js";
 import { registerInfisicalTools } from "./src/tools/infisical.tools.js";
+import { canAccessCapability, classifyToolCapability } from "./src/policy/mcp-access.js";
 
 // Synthetic, credential-shaped placeholders (none are live secrets).
 const VAULT = new Map<string, string>([
@@ -96,6 +97,21 @@ await registerInfisicalTools({ tool(name: string, ...rest: unknown[]) { handlers
 const anon = await RequestContextStore.run({ role: "public" } as unknown as RequestContext, () => handlers.get("infisical.verify_keys")!({ keys: ["GROQ_API_KEY"] }));
 assert.equal(anon.isError, true);
 assert.match(anon.content[0].text, /Forbidden/);
+
+// Access policy (owner 2026-12-04): agents may verify; every other infisical_* stays admin-only.
+const ctx = (mode: string) => ({ mode, authenticated: true, scopes: [] as string[] }) as any;
+const verifyCap = classifyToolCapability("infisical_verify_keys");
+assert.equal(verifyCap.dataClassification, "internal");
+assert.equal(canAccessCapability(ctx("agent"), verifyCap), true, "agents must be able to test keys");
+assert.equal(canAccessCapability(ctx("viewer"), verifyCap), false);
+assert.equal(canAccessCapability({ mode: "public_viewer", authenticated: false, scopes: [] } as any, verifyCap), false);
+for (const other of ["infisical_get_secret", "infisical_set_secret", "infisical_list_secret_keys", "infisical_audit_secrets"]) {
+  assert.equal(canAccessCapability(ctx("agent"), classifyToolCapability(other)), false, `${other} must stay admin-only`);
+}
+_resetKeyProbeCache();
+const asAgent = await RequestContextStore.run({ role: "agent" } as unknown as RequestContext, () => handlers.get("infisical.verify_keys")!({ keys: ["SMTP_PASS"] }));
+assert.notEqual(asAgent.isError, true, "agent call must pass the handler role gate");
+assert.ok(!asAgent.content[0].text.includes("hunter2"));
 
 // infisical.get_secret: metadata only.
 const meta = secretMetadataOnly({ secret: { secretKey: "SMTP_PASS", secretValue: "hunter2hunter2x", version: 4, type: "shared", updatedAt: "2026-12-01" } }, "SMTP_PASS", "prod", "/");
