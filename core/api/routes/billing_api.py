@@ -16,6 +16,7 @@ from pydantic import BaseModel, SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm.exc import StaleDataError
+from starlette.concurrency import run_in_threadpool
 
 from api.dependencies import get_current_user_token
 from core.config import settings
@@ -461,39 +462,72 @@ async def stripe_webhook(request: Request, session: AsyncSession = Depends(get_d
 
             logger.success(f"Successfully credited ${amount_received} to user {user_id}")
 
-        elif event["type"] == "checkout.session.completed":
-            session_obj = event["data"]["object"]
-            user_id = session_obj.get("client_reference_id")
-            subscription_id = session_obj.get("subscription")
-            price_id = session_obj.get("metadata", {}).get("price_id", "")
-            logger.info(f"Subscription completed for user {user_id}: {subscription_id}")
+        elif event["type"] in (
+            "checkout.session.completed", "checkout.session.async_payment_succeeded"
+        ):
+            data = event.get("data")
+            checkout = data.get("object") if isinstance(data, dict) else None
+            if not isinstance(checkout, dict):
+                raise HTTPException(status_code=400, detail="Invalid checkout session")
+            mode = checkout.get("mode")
+            # বাংলা: একই webhook-এর payment/setup checkout subscription entitlement নয়।
+            if mode in ("payment", "setup"):
+                return {"status": "ignored", "reason": "not a subscription checkout"}
+            if mode != "subscription" or checkout.get("status") != "complete":
+                raise HTTPException(status_code=400, detail="Invalid subscription checkout")
+            payment_status = checkout.get("payment_status")
+            # বাংলা: delayed method-এর completed ≠ paid; async success-এ grant হবে।
+            # Stripe17 Session.payment_status contract: paid/unpaid/no_payment_required।
+            if payment_status == "unpaid":
+                return {"status": "ignored", "reason": "awaiting payment"}
+            if payment_status not in ("paid", "no_payment_required"):
+                raise HTTPException(status_code=400, detail="Invalid checkout payment status")
+            user_id = checkout.get("client_reference_id")
+            subscription_id = checkout.get("subscription")
+            metadata = checkout.get("metadata")
+            price_id = metadata.get("price_id") if isinstance(metadata, dict) else None
+            if (
+                any(not isinstance(value, str) or not value.strip()
+                    for value in (user_id, subscription_id, price_id))
+                or "/" in user_id
+            ):
+                raise HTTPException(status_code=400, detail="Invalid subscription references")
 
-            db = get_firestore_client()
-            if db and user_id:
-                try:
-                    db.collection("admin_users").document(user_id).update(
-                        {
-                            "subscription_status": "active",
-                            "subscription_id": subscription_id,
-                            "plan_id": price_id,
-                        }
-                    )
-                except Exception as e:
-                    logger.error(f"Failed to update user subscription status in Firestore: {e}")
+            def persist_entitlement():
+                # বাংলা: sync SDK discovery/write দুটোই worker-এ; update fail হলে ack নয়।
+                db = get_firestore_client()
+                if db is None:
+                    raise RuntimeError("Subscription store unavailable")
+                # বাংলা: additive credit নয়, একই fields set; ambiguous timeout/replay safe।
+                db.collection("admin_users").document(user_id).update(
+                    {
+                        "subscription_status": "active",
+                        "subscription_id": subscription_id,
+                        "plan_id": price_id,
+                    }
+                )
 
-                try:
-                    from core.observability.posthog_client import posthog_client
+            try:
+                await run_in_threadpool(persist_entitlement)
+            except Exception:
+                # বাংলা: provider-এর durable retry চালু রাখতে non2xx; storage detail নয়।
+                logger.error("Subscription persistence failed; webhook delivery must retry")
+                raise HTTPException(
+                    status_code=503,
+                    detail="Subscription persistence unavailable; retry delivery",
+                ) from None
 
-                    posthog_client.capture(
-                        distinct_id=user_id or "anonymous",
-                        event="subscription_completed",
-                        properties={
-                            "subscription_id": subscription_id,
-                            "price_id": price_id,
-                        },
-                    )
-                except Exception as exc:
-                    logger.debug(f"PostHog subscription capture failed: {exc}")
+            try:
+                from core.observability.posthog_client import posthog_client
+
+                posthog_client.capture(
+                    distinct_id=user_id,
+                    event="subscription_completed",
+                    properties={"subscription_id": subscription_id, "price_id": price_id},
+                )
+            except Exception:
+                # বাংলা: durable entitlement সফল হলে optional telemetry retry বাধাবে না।
+                logger.debug("PostHog subscription capture unavailable")
 
     except HTTPException:
         # বাংলা মন্তব্য: validation/404-এর intentional HTTP contract broad catch ঢাকবে না।
