@@ -7,7 +7,7 @@
     "scripts/ci/ai_pr_evaluator.py",
     "scripts/ci/ai_semantic_pr_verifier.py"
   ],
-  "generated_at": "2026-12-04T05:14:10.981421+00:00",
+  "generated_at": "2026-12-04T05:17:47.529466+00:00",
   "pending_by_top_dir": {
     "browser": 1,
     "core": 32,
@@ -18,18 +18,18 @@
   "schema": "key-surface-minimap/1",
   "totals": {
     "chokepoint_files": 2,
-    "files_with_provider_keys": 86,
+    "files_with_provider_keys": 85,
     "pending_migration": 62,
     "roles": {
-      "config": 23,
+      "config": 22,
       "read": 16,
       "send": 47
     }
   },
   "trend": {
-    "baseline_files": 86,
+    "baseline_files": 85,
     "baseline_pending": 62,
-    "live_files": 86,
+    "live_files": 85,
     "live_pending": 62
   },
   "unified_key_consumers": {

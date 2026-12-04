@@ -88,7 +88,6 @@ def test_order_of_an_unknown_value_is_not_a_real_rank():
     "core/config_validator.py",
     "core/pyerrorfix/core/issue.py",
     "scripts/devops/config/models.py",
-    "core/scripts/superai_free_tier_monitor.py",
     "core/services/auto_healer.py",
     "scripts/advanced_analysis/error_handling_consistency_checker.py",
 ])

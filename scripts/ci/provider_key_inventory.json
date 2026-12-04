@@ -3,10 +3,10 @@
   "generated_at": "2026-12-04T01:34:25.585153+00:00",
   "plan_ref": "owner-unified-key-plan K1.1 (chat 2026-11-30); chokepoints = K1.5 guard seed",
   "totals": {
-    "files_with_provider_keys": 86,
+    "files_with_provider_keys": 85,
     "roles": {
       "send": 47,
-      "config": 23,
+      "config": 22,
       "read": 16
     },
     "pending_migration": 62,
@@ -241,15 +241,6 @@
       "role": "send",
       "providers": [
         "gemini"
-      ],
-      "chokepoint": false
-    },
-    {
-      "path": "core/scripts/superai_free_tier_monitor.py",
-      "role": "config",
-      "providers": [
-        "groq",
-        "openai"
       ],
       "chokepoint": false
     },
