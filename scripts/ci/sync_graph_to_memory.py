@@ -6,7 +6,7 @@
 ফ্ল্যাগ কোডের ভেতরে সংযুক্ত ছিল না এবং উবুন্টু CI-তে `graphify` CLI না থাকায় exit 2 দিয়ে ফেল করত।
 এখন এটি পুরো সিস্টেমের একক Graph Intelligence SSOT হিসেবে কাজ করে:
   ১. `load_or_build_graph()`: `graphify-out/graph.json` থাকলে সরাসরি পড়ে, আর না থাকলে
-     stdlib Python AST দিয়ে মুহূর্তের মধ্যে নির্ভুল fallback dependency graph তৈরি করে (CI-safe)।
+     stdlib Python AST দিয়ে সতর্ক fallback dependency graph তৈরি করে (CI-safe)।
   ২. `analyze_blast_radius()`: যেকোনো `Touching files:` তালিকার জন্য 1-hop dependents,
      transitive blast count, impacted pytest ফাইলসমূহ, layer violations এবং import cycles বের করে।
   ৩. `audit_graph_health()`: পুরো রিপোর God nodes, circular import cycles, layer violations
@@ -22,6 +22,7 @@ import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -98,7 +99,14 @@ def build_stdlib_fallback_graph(
     nodes: list[dict[str, Any]] = []
     links: list[dict[str, Any]] = []
     module_index: dict[str, str] = {}
-    py_files: list[tuple[str, Path]] = []
+    aliases: dict[str, set[str]] = defaultdict(set)
+    discovered: dict[str, Path] = {}
+    diagnostics: list[dict[str, Any]] = []
+    import_edges: set[tuple[str, str]] = set()
+
+    def module_name(rel: str) -> str:
+        dotted = rel[:-3].replace("/", ".")
+        return dotted.removesuffix(".__init__")
 
     for dname in scan_dirs:
         base = root / dname
@@ -108,15 +116,30 @@ def build_stdlib_fallback_graph(
             if "__pycache__" in fpath.parts:
                 continue
             rel = _normalize_rel_path(str(fpath.relative_to(root)))
-            py_files.append((rel, fpath))
-            mod_dotted = rel[:-3].replace("/", ".")
-            if mod_dotted.endswith(".__init__"):
-                mod_dotted = mod_dotted[: -len(".__init__")]
-            module_index[mod_dotted] = rel
-            if mod_dotted.startswith("core."):
-                module_index[mod_dotted[len("core.") :]] = rel
-            elif mod_dotted.startswith("gateway."):
-                module_index[mod_dotted[len("gateway.") :]] = rel
+            discovered[rel] = fpath
+
+    # বাংলা মন্তব্য: canonical নাম আগে; package initializer Python-এর মতো অগ্রাধিকার পায়।
+    py_files = sorted(discovered.items())
+    for rel, _ in py_files:
+        dotted = module_name(rel)
+        if dotted not in module_index or rel.endswith("/__init__.py"):
+            module_index[dotted] = rel
+    for dotted, rel in sorted(module_index.items()):
+        if dotted.startswith(("core.", "gateway.")):
+            aliases[dotted.split(".", 1)[1]].add(rel)
+
+    def resolve(module: str, source: str, line: int, relative: bool) -> tuple[str | None, bool]:
+        if module in module_index:
+            return module_index[module], False
+        # বাংলা মন্তব্য: relative import কখনো অন্য layer-এর stripped alias-এ যাবে না।
+        candidates = sorted(aliases.get(module, ())) if not relative else []
+        if len(candidates) == 1:
+            return candidates[0], False
+        if len(candidates) > 1:
+            diagnostics.append({"source_file": source, "line": line, "module": module,
+                                "reason": "ambiguous-alias", "candidates": candidates})
+            return None, True
+        return None, False
 
     for rel, fpath in py_files:
         file_node_id = f"file:{rel}"
@@ -152,28 +175,43 @@ def build_stdlib_fallback_graph(
                 links.append({"source": file_node_id, "target": sym_id, "relation": "contains"})
 
         for node in ast.walk(tree):
-            target_mods: list[str] = []
             if isinstance(node, ast.Import):
-                target_mods.extend(alias.name for alias in node.names if alias.name)
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                target_mods.append(node.module)
-                for alias in node.names:
-                    if alias.name and alias.name != "*":
-                        target_mods.append(f"{node.module}.{alias.name}")
-            for cand in target_mods:
-                resolved_rel = module_index.get(cand)
-                if resolved_rel and resolved_rel != rel:
-                    links.append(
-                        {
-                            "source": file_node_id,
-                            "target": f"file:{resolved_rel}",
-                            "relation": "imports",
-                        }
-                    )
+                target_mods = [alias.name for alias in node.names]
+                relative = False
+            elif isinstance(node, ast.ImportFrom):
+                relative = node.level > 0
+                base_module = node.module or ""
+                if relative:
+                    package = module_name(rel).split(".")
+                    if not rel.endswith("/__init__.py"):
+                        package = package[:-1]
+                    if node.level > len(package):
+                        diagnostics.append({"source_file": rel, "line": node.lineno,
+                                            "module": "." * node.level + base_module,
+                                            "reason": "relative-beyond-top-level", "candidates": []})
+                        continue
+                    anchor = package[:len(package) - node.level + 1]
+                    base_module = ".".join(anchor + ([base_module] if base_module else []))
+                resolved, ambiguous = resolve(base_module, rel, node.lineno, relative)
+                if resolved and resolved != rel:
+                    import_edges.add((rel, resolved))
+                if ambiguous:
+                    continue
+                target_mods = [f"{base_module}.{alias.name}" for alias in node.names if alias.name != "*"]
+            else:
+                continue
+            for candidate in target_mods:
+                resolved, _ = resolve(candidate, rel, node.lineno, relative)
+                if resolved and resolved != rel:
+                    import_edges.add((rel, resolved))
 
+    # বাংলা মন্তব্য: repeated imports ও scan-order যেন graph evidence বদলাতে না পারে।
+    links.extend({"source": f"file:{source}", "target": f"file:{target}", "relation": "imports"}
+                 for source, target in sorted(import_edges))
     return {
         "directed": True,
         "provenance": "stdlib-ast-fallback",
+        "import_diagnostics": diagnostics,
         "nodes": nodes,
         "links": links,
     }
@@ -380,6 +418,9 @@ def analyze_blast_radius(
         "layer_violations": layer_violations,
         "import_cycles": touching_cycles,
         "graph_provenance": graph.get("provenance", "graph.json"),
+        "import_diagnostics_available": "import_diagnostics" in graph,
+        "import_diagnostic_count": len(graph.get("import_diagnostics") or []),
+        "import_diagnostics": graph.get("import_diagnostics") or [],
     }
 
 
@@ -435,6 +476,9 @@ def audit_graph_health(graph: dict[str, Any], root: Path = ROOT) -> dict[str, An
         "god_nodes": gods,
         "surprises": surprises,
         "graph_provenance": graph.get("provenance", "graph.json"),
+        "import_diagnostics_available": "import_diagnostics" in graph,
+        "import_diagnostic_count": len(graph.get("import_diagnostics") or []),
+        "import_diagnostics": graph.get("import_diagnostics") or [],
     }
 
 
@@ -526,17 +570,20 @@ def self_test() -> int:
     payload = format_entities_for_memory(dummy_graph, "core")
     assert payload["entity_count"] == 5 and payload["relation_count"] == 4
 
-    blast = analyze_blast_radius(dummy_graph, ["core/brain/model_router.py"], root=Path("."))
-    assert blast["direct_dependent_count"] == 1
-    assert "gateway/routes/chat.py" in blast["direct_dependents"]
-    assert "tests/test_model_router.py" in blast["impacted_tests"]
-    assert "pytest tests/test_model_router.py" == blast["recommended_pytest_cmd"]
+    # বাংলা মন্তব্য: self-test fixture-এ caller-এর বাস্তব tests/ কখনো স্ক্যান নয়।
+    with TemporaryDirectory(prefix="graph-self-test-") as directory:
+        fixture_root = Path(directory)
+        blast = analyze_blast_radius(dummy_graph, ["core/brain/model_router.py"], root=fixture_root)
+        assert blast["direct_dependent_count"] == 1
+        assert "gateway/routes/chat.py" in blast["direct_dependents"]
+        assert "tests/test_model_router.py" in blast["impacted_tests"]
+        assert "pytest tests/test_model_router.py" == blast["recommended_pytest_cmd"]
 
-    cyc_blast = analyze_blast_radius(dummy_graph, ["core/a.py"], root=Path("."))
-    assert len(cyc_blast["import_cycles"]) == 1
+        cyc_blast = analyze_blast_radius(dummy_graph, ["core/a.py"], root=fixture_root)
+        assert len(cyc_blast["import_cycles"]) == 1
 
-    health = audit_graph_health(dummy_graph, root=Path("."))
-    assert health["import_cycle_count"] == 1
+        health = audit_graph_health(dummy_graph, root=fixture_root)
+        assert health["import_cycle_count"] == 1
     return 0
 
 
