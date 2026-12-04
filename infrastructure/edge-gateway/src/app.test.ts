@@ -750,17 +750,29 @@ describe('SupremeAI Private Edge Gateway — P1.4 probe batch statistics', () =>
   });
 
   it('includes probeStats in the providers list payload', async () => {
-    const app = createEdgeGatewayApp();
+    // বাংলা মন্তব্য: আগে mock fetch ছাড়া এই টেস্ট vault-খালি fallback-এ লাইভ Render ব্যাকএন্ডে
+    // (`/api/admin/providers`, 8s timeout) সত্যিকারের নেটওয়ার্ক কল করত — Render ঘুমিয়ে থাকলে
+    // vitest-এর 5s সীমা পেরিয়ে CI flaky হতো (PR #1649-এ Edge-Gateway TS Gate)। এখন hermetic:
+    // upstream fetch mock করা, তাই ফল নির্ধারিত (সবসময় 200) এবং কোনো বাইরের কল নেই।
+    const mockFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.endsWith('/api/admin/providers')) return Response.json({ providers: [] });
+      return new Response('unexpected upstream call in unit test', { status: 599 });
+    });
+    const app = createEdgeGatewayApp({ fetch: mockFetch as unknown as typeof fetch });
     const env = { ADMIN_KEY: 'unit-test-admin-passkey-32-chars!!' };
     const res = await app.request(
       'https://edge.supremeai.bd/api/admin/providers',
       { headers: { 'X-Admin-Token': env.ADMIN_KEY } },
       env
     );
-    expect([200, 503]).toContain(res.status);
-    if (res.status === 200) {
-      const body = (await res.json()) as { probeStats?: Record<string, number> };
-      expect(body.probeStats).toEqual({ attempted: 0, deferredSubrequestLimit: 0, cacheSkipped: 0, concurrency: 6 });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { probeStats?: Record<string, number>; source?: string };
+    expect(body.probeStats).toEqual({ attempted: 0, deferredSubrequestLimit: 0, cacheSkipped: 0, concurrency: 6 });
+    expect(body.source).toBe('none');
+    expect(mockFetch).toHaveBeenCalled();
+    for (const [input] of mockFetch.mock.calls) {
+      expect(String(input instanceof Request ? input.url : input)).toMatch(/\/api\/admin\/providers$/);
     }
   });
 
