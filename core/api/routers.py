@@ -225,12 +225,9 @@ ALL_ROUTERS = [
     {"path": "tools.comment_thread_ai", "prefix": "/api", "is_admin": False, "is_critical": False},
     {"path": "api.routes.mobile_bff", "prefix": "", "is_admin": False, "is_critical": False},
     {"path": "api.routes.payments", "prefix": "", "is_admin": False, "is_critical": False},
-    # RESTORE-AND-WIRE (2026-09-14): admin auth endpoints (firebase-login, TOTP
-    # setup/verify/recover, trusted browsers, free-tier controls) were previously
-    # unmounted — yet core/config_fields.py public-path allowlist and
-    # tests/api/test_admin_routes.py both EXPECT these routes to exist.
-    # Endpoints enforce their own admin auth internally; login itself must be
-    # reachable pre-authentication, hence is_admin=False.
+    # বাংলা মন্তব্য (#1580): এই router-এ আর login নেই (Firebase admin-login পথ সরানো)। বাকি
+    # ১৭টি endpoint প্রত্যেকে নিজস্ব `Depends(get_current_admin)` বহন করে; auth-semantics
+    # অপরিবর্তিত রাখতে router-level flag (is_admin=False) যেমন ছিল তেমনই।
     # Issue #683 Section 1: moved from core.admin_routes → api.routes.admin_routes
     # (core must never import api; the admin router imports api.dependencies).
     {"path": "api.routes.admin_routes", "prefix": "", "is_admin": False, "is_critical": True},

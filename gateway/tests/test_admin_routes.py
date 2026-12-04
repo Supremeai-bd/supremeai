@@ -13,66 +13,35 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 
-class TestHelperFunctions:
-    """Tests for admin route helper functions — rewritten for Firebase auth (#1010).
+class TestRemovedFirebaseHelpers:
+    """বাংলা (#1580): Firebase admin-login helper-গুলো (trusted-browser key, mock-token gate,
+    `_ensure_admin_authorized`) feature-সহ সরানো হয়েছে — সেগুলো যেন ফিরে না আসে তা পিন করা।"""
 
-    Old tests tested _hash_password/_verify_password/_get_admin_credentials which
-    were removed when migrating to Firebase auth. New tests cover the actual
-    helper functions that exist in admin_routes.py today.
-    """
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "_trusted_browser_key",
+            "_mock_token_allowed",
+            "_reject_mock_token",
+            "_ensure_admin_authorized",
+            "_issue_admin_jwt",
+            "admin_firebase_login",
+            "admin_firebase_totp_setup",
+            "admin_firebase_totp_recover",
+            "admin_firebase_totp_verify",
+        ],
+    )
+    def test_helper_removed(self, name):
+        import api.routes.admin_routes as ar
 
-    def test_trusted_browser_key_is_deterministic(self):
-        """_trusted_browser_key returns same key for same token."""
-        from api.routes.admin_routes import _trusted_browser_key
+        assert not hasattr(ar, name)
 
-        key1 = _trusted_browser_key("token-abc-123")
-        key2 = _trusted_browser_key("token-abc-123")
-        assert key1 == key2
-        assert isinstance(key1, str)
-        assert len(key1) > 0
+    def test_check_totp_reexport_still_points_at_rbac_ssot(self):
+        """`check_totp`/`verify_totp_code` backward-compatible re-export অটুট (cloud_sandbox ব্যবহার করে)।"""
+        from api.routes.admin_routes import check_totp, verify_totp_code
 
-    def test_trusted_browser_key_differs_for_different_tokens(self):
-        """Different tokens produce different keys."""
-        from api.routes.admin_routes import _trusted_browser_key
-
-        key1 = _trusted_browser_key("token-A")
-        key2 = _trusted_browser_key("token-B")
-        assert key1 != key2
-
-    def test_mock_token_allowed_returns_bool(self):
-        """_mock_token_allowed returns a boolean."""
-        from api.routes.admin_routes import _mock_token_allowed
-
-        result = _mock_token_allowed()
-        assert isinstance(result, bool)
-
-    def test_ensure_admin_authorized_raises_for_empty_uid(self):
-        """_ensure_admin_authorized raises HTTPException for empty uid."""
-        from api.routes.admin_routes import _ensure_admin_authorized
-        from fastapi import HTTPException
-
-        with pytest.raises(HTTPException) as exc_info:
-            _ensure_admin_authorized("", "test@example.com")
-        assert exc_info.value.status_code in (401, 403)
-
-    def test_ensure_admin_authorized_raises_for_empty_email(self):
-        """_ensure_admin_authorized raises HTTPException for empty email when uid is non-admin."""
-        from api.routes.admin_routes import _ensure_admin_authorized
-        from fastapi import HTTPException
-
-        with pytest.raises(HTTPException) as exc_info:
-            _ensure_admin_authorized("non-admin-uid", "")
-        assert exc_info.value.status_code in (401, 403)
-
-    def test_reject_mock_token_raises_when_mock_not_allowed(self):
-        """_reject_mock_token raises HTTPException when mock tokens are not allowed."""
-        from api.routes.admin_routes import _mock_token_allowed, _reject_mock_token
-        from fastapi import HTTPException
-
-        # Only test the raise behavior if mock is not allowed
-        if not _mock_token_allowed():
-            with pytest.raises(HTTPException):
-                _reject_mock_token()
+        assert check_totp.__module__.endswith("security.authentication.rbac")
+        assert verify_totp_code is check_totp
 
 
 class TestVerifyTotpCode:
@@ -151,74 +120,26 @@ class TestAdminRoutes:
         response = client.get("/health/aggregated")
         assert response.status_code == 200
 
-    def test_admin_firebase_login_no_token(self, client):
-        """Firebase login with no token returns 422."""
-        response = client.post("/api/admin/firebase-login", json={})
-        assert response.status_code == 422
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "/api/admin/firebase-login",
+            "/api/admin/firebase-totp-setup",
+            "/api/admin/firebase-totp-recover",
+            "/api/admin/firebase-totp-verify",
+            "/api/v1/auth/totp/verify",
+        ],
+    )
+    def test_removed_firebase_login_paths_not_mounted(self, path):
+        """বাংলা (#1580): সরানো Firebase admin-login রুটগুলো পূর্ণ app-এ আর mounted নেই।"""
+        from core.app import app as fastapi_app
+        from gateway.tests.api._route_introspection import app_effective_routes
 
-    def test_admin_firebase_login_mock_token_non_production(self, client):
-        """মক ফায়ারবেস টোকেন লগইন non-production (TOTP required by default unless trusted browser)."""
-        with patch("core.config.settings.env", "local"):
-            response = client.post(
-                "/api/admin/firebase-login", json={"id_token": "mock-test-token"}
-            )
-            assert response.status_code in [200, 403]
-            if response.status_code == 200:
-                data = response.json()
-                # With TOTP enforced by default, initial login prompts for TOTP setup/verification
-                assert data.get("status") in [
-                    "totp_setup_required",
-                    "otp_required",
-                    "trusted_browser",
-                    "authenticated",
-                ]
-
-    def test_admin_firebase_login_trusted_browser_bypasses_totp(self, client):
-        """Trusted browser (Remember me for 7 days) TOTP বাইপাস করে সরাসরি টোকেন দেয়।"""
-        with (
-            patch("core.config.settings.env", "local"),
-            patch("api.routes.admin_routes._trusted_browser_uid", return_value="mock-admin-uid"),
-        ):
-            response = client.post(
-                "/api/admin/firebase-login", json={"id_token": "mock-test-token"}
-            )
-            assert response.status_code in [200, 403]
-            if response.status_code == 200:
-                data = response.json()
-                assert data.get("status") == "trusted_browser"
-                assert "token" in data
-
-    def test_admin_firebase_login_mock_token_production(self, client):
-        """মক টোকেন প্রোডাকশন নিষিদ্ধ."""
-        # বাংলা মন্তব্য: প্রোডাকশনে JWT সিক্রেট পেতে _get_cached_secret এবং রেট লিমিটার বাইপাস করতে acquire মক করা হচ্ছে।
-        from core.config import settings
-
-        orig_secret = settings._get_cached_secret
-
-        def mock_secret(key):
-            if key == "SUPREMEAI_JWT_SECRET":
-                return "a" * 64
-            return orig_secret(key)
-
-        with (
-            patch("core.config.settings.env", "production"),
-            patch.object(settings, "_get_cached_secret", side_effect=mock_secret),
-            patch("middleware.rate_limiter.AsyncRateLimiter.acquire", return_value=True),
-        ):
-            response = client.post(
-                "/api/admin/firebase-login", json={"id_token": "mock-test-token"}
-            )
-            assert response.status_code == 403
-
-    def test_admin_firebase_totp_setup_no_token(self, client):
-        """TOTP setup missing token returns 422."""
-        response = client.post("/api/admin/firebase-totp-setup", json={})
-        assert response.status_code == 422
-
-    def test_admin_firebase_totp_verify_no_token(self, client):
-        """TOTP verify missing token returns 422."""
-        response = client.post("/api/admin/firebase-totp-verify", json={})
-        assert response.status_code == 422
+        mounted = {getattr(r, "path", None) for r in app_effective_routes(fastapi_app)}
+        # বাংলা: vacuous-pass রোধ — একই router-এর জীবিত endpoint ও verify-2fa mounted থাকতেই হবে।
+        assert "/admin/cloud-distribution" in mounted
+        assert any(p and p.endswith("/auth/verify-2fa") for p in mounted)
+        assert path not in mounted
 
     def test_cloud_distribution(self, client):
         """Cloud distribution endpoint."""
@@ -384,3 +305,42 @@ class TestGetCurrentAdminGuard:
         payload = {"role": "admin", "sub": "admin@example.com"}
         result = get_current_admin(payload)
         assert result == payload
+
+
+class TestVerify2FaAfterFirebaseRemoval:
+    """বাংলা (#1580): `verify-2fa` এখন `check_totp` সরাসরি rbac SSOT থেকে নেয় (আগে সরানো
+    admin_routes-এর Firebase মডিউলের মাধ্যমে)। আচরণ অপরিবর্তিত কিনা তা পিন করা।"""
+
+    @staticmethod
+    def _otp(secret: str) -> str:
+        key = base64.b32decode(secret.upper())
+        h = hmac.new(key, struct.pack(">Q", int(time.time() // 30)), hashlib.sha1).digest()
+        o = h[19] & 15
+        return f"{(struct.unpack('>I', h[o : o + 4])[0] & 0x7FFFFFFF) % 1000000:06d}"
+
+    def _call(self, **kw):
+        import asyncio
+
+        from api.routes.auth import Verify2FaRequest, verify_2fa_endpoint
+
+        return asyncio.run(verify_2fa_endpoint(Verify2FaRequest(**kw)))
+
+    def test_valid_totp_code_verifies(self, monkeypatch):
+        secret = base64.b32encode(os.urandom(10)).decode("utf-8")
+        monkeypatch.setenv("SUPREMEAI_ADMIN_TOTP_SECRET", secret)
+        res = self._call(token=self._otp(secret), trustFor7Days=False)
+        assert res == {"verified": True, "trustedUntil": None, "method": "totp"}
+
+    def test_wrong_totp_code_rejected_400(self, monkeypatch):
+        secret = base64.b32encode(os.urandom(10)).decode("utf-8")
+        monkeypatch.setenv("SUPREMEAI_ADMIN_TOTP_SECRET", secret)
+        bad = f"{(int(self._otp(secret)) + 1) % 1000000:06d}"
+        with pytest.raises(HTTPException) as exc:
+            self._call(token=bad)
+        assert exc.value.status_code == 400
+
+    def test_missing_secret_fails_closed_503(self, monkeypatch):
+        monkeypatch.delenv("SUPREMEAI_ADMIN_TOTP_SECRET", raising=False)
+        with pytest.raises(HTTPException) as exc:
+            self._call(token="123456")
+        assert exc.value.status_code == 503
