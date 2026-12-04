@@ -44,8 +44,15 @@ import urllib.parse
 import urllib.request
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any, Iterable, Sequence
+
+# বাংলা: standalone ও package import একই bootstrap/শেয়ার্ড extractor ব্যবহার করে।
+if __package__ in (None, ""):
+    import _repo_bootstrap  # noqa: F401
+else:
+    from scripts.ci import _repo_bootstrap  # noqa: F401
+from scripts.lib.archive_safety import extract_regular_archive as _extract_source_snapshot
 
 # Technical (non-mirror) ignores: vendored/build/lock/generated trees where
 # jscpd similarity is meaningless. INTENTIONAL MIRROR ignores are NOT listed
@@ -948,57 +955,6 @@ def run_jscpd(scan_root: Path, out_dir: Path, min_lines: int, min_tokens: int, s
     finally:
         if not complete:
             _invalidate_scan_artifacts(reports)
-
-
-def _extract_source_snapshot(archive: tarfile.TarFile, destination: Path, *, strip_root: bool = False) -> None:
-    """বাংলা মন্তব্য (#1619): source files/dirs মাত্র; private staging ছাড়া archive লেখে না।"""
-    if destination.exists() or destination.is_symlink():
-        raise FileExistsError("snapshot output already exists")
-    entries = {}
-    for member in archive.getmembers():
-        parts = PurePosixPath(member.name).parts
-        if (member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE)
-                or member.issparse() or member.size < 0 or not parts or PurePosixPath(member.name).is_absolute()
-                or ".." in parts or "\\" in member.name or "\x00" in member.name
-                or any(":" in part for part in parts) or parts in entries):
-            raise tarfile.ExtractError("unsupported source archive member or path")
-        entries[parts] = member
-    if not entries:
-        raise tarfile.ExtractError("empty source archive")
-    if strip_root and (len({parts[0] for parts in entries}) != 1 or any(
-        len(parts) == 1 and not member.isdir() for parts, member in entries.items()
-    )):
-        raise tarfile.ExtractError("public snapshot must have one directory wrapper")
-    # বাংলা মন্তব্য: file/dir conflict-ও bytes copy হওয়ার আগেই reject।
-    for parts in entries:
-        if any(parts[:index] in entries and not entries[parts[:index]].isdir()
-               for index in range(1, len(parts))):
-            raise tarfile.ExtractError("source archive file/directory conflict")
-
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    staging = Path(tempfile.mkdtemp(prefix="source-unpack-", dir=destination.parent))
-    try:
-        for parts, member in entries.items():
-            relative = parts[1:] if strip_root else parts
-            if not relative:
-                continue
-            target = staging.joinpath(*relative)
-            if member.isdir():
-                target.mkdir(parents=True, exist_ok=True)
-            else:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                source = archive.extractfile(member)
-                if source is None:
-                    raise tarfile.ExtractError("source archive file content unavailable")
-                with source, target.open("xb") as output:
-                    shutil.copyfileobj(source, output)
-                # বাংলা মন্তব্য: source executable bit রাখি; uid/gid/setuid নয়।
-                target.chmod(0o755 if member.mode & 0o111 else 0o644)
-        if destination.exists() or destination.is_symlink():
-            raise FileExistsError("snapshot output already exists")
-        staging.rename(destination)
-    finally:
-        shutil.rmtree(staging, ignore_errors=True)
 
 
 def fetch_public_snapshot(repo: str, ref: str, workdir: Path) -> tuple[str, Path]:
