@@ -120,15 +120,6 @@ def test_pydantic_checker_keeps_its_glyph_values():
     assert "🔴" in src and "🟡" in src and "🟢" in src
 
 
-@pytest.mark.tier1
-def test_ci_summary_keeps_its_tuple_values():
-    """ci_summary_v2's values are (glyph, code, colour) tuples."""
-    rel = "core/github/scripts/ci_summary_v2.py"
-    assert _declares(rel, "CiSeverity")
-    assert not _declares(rel, "Severity")
-    assert '"P0"' in _src(rel) and '"P4"' in _src(rel)
-
-
 # ── Only one Severity declaration survives ──────────────────────────────────
 
 @pytest.mark.tier1

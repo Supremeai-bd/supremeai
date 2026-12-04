@@ -193,14 +193,6 @@ EXCEPTION_SPECS: list[tuple[str, str, tuple[str, ...] | None]] = [
     # render.yaml service names -> https://<name>.onrender.com: a template,
     # not a host. `supremeai-primary-node` is escaped in a regex, not pinned.
     ("scripts/ops/pre_merge_guard.py", r"<name>\.onrender\.com|primary-node\.onrender", None),
-    # PROJECT-DERIVED Firebase host: f"https://{FIREBASE_PROJECT_ID}.web.app".
-    # NOTE the path correction: this exemption named
-    # `.github/scripts/ci_summary_v2.py`, but the file lives in
-    # `core/github/scripts/`. The exemption therefore applied to NOTHING and
-    # the violation it was written for was reported unexempted. Stale
-    # exception paths are silent — the guard now warns when a target is
-    # missing rather than skipping quietly.
-    ("core/github/scripts/ci_summary_v2.py", r"\.web\.app", None),
     # Zero-hardcode ALLOWED_HOSTS derivation (#298): the ONLY sanctioned
     # .onrender.com usage — building the REAL per-service hostname
     # "{RENDER_SERVICE_NAME}.onrender.com". The bare-apex fallback this policy

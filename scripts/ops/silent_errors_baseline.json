@@ -2492,12 +2492,6 @@
       "severity": "medium"
     },
     {
-      "file": "core/github/scripts/ci_summary_v2.py",
-      "line": 270,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
       "file": "core/github/scripts/constitution/gates.py",
       "line": 118,
       "type": "except-pass",
@@ -2512,18 +2506,6 @@
     {
       "file": "core/github/scripts/platform_agent_check.py",
       "line": 323,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "core/github/scripts/platform_deep_audit.py",
-      "line": 197,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "core/github/scripts/platform_deep_audit.py",
-      "line": 255,
       "type": "except-return-default",
       "severity": "medium"
     },
@@ -8798,36 +8780,6 @@
       "severity": "low"
     },
     {
-      "file": "core/github/scripts/platform_deep_audit.py",
-      "line": 186,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/platform_deep_audit.py",
-      "line": 188,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/platform_deep_audit.py",
-      "line": 205,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/platform_deep_audit.py",
-      "line": 524,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/platform_deep_audit.py",
-      "line": 682,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "core/github/scripts/pr_helper/ai_fix_generator.py",
       "line": 179,
       "type": "except-no-log",
@@ -8854,12 +8806,6 @@
     {
       "file": "core/github/scripts/pr_helper/ai_fix_generator.py",
       "line": 724,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/pr_helper/dependabot_classify.py",
-      "line": 56,
       "type": "except-no-log",
       "severity": "low"
     },
