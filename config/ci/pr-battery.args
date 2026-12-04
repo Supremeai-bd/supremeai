@@ -48,3 +48,5 @@ core/tests/database/test_storage_client_transfer.py
 core/tests/agents/test_disaster_recovery_consumers.py
 core/tests/api/test_login_chat_admin_flow.py
 core/tests/api/test_stripe_webhook_contract.py
+core/tests/api/test_sslcommerz_webhook_contract.py
+tests/test_dependency_health_checker.py

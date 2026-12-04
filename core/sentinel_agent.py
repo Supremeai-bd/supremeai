@@ -243,6 +243,7 @@ class SentinelAgent:
 
             return bool(getattr(get_orchestrator(), "_initialized", False))
         except Exception:
+            logger.debug("SentinelAgent._zero_cost_ready: exception suppressed", exc_info=True)
             return False
 
     async def _resilient_probe(self) -> None:

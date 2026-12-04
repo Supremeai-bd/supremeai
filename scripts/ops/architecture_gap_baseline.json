@@ -19,7 +19,7 @@
     "gateway.service.app",
     "scripts.runtime.infisical_bootstrap"
   ],
-  "_count": 565,
+  "_count": 564,
   "unreachable_modules": [
     "browser.browser_agent",
     "browser.browser_session_manager",
@@ -242,7 +242,6 @@
     "scripts.ci.federation_dispatch",
     "scripts.ci.federation_satellite_sync",
     "scripts.ci.frontend_performance_guard",
-    "scripts.ci.full_suite_ratchet_gate",
     "scripts.ci.generate_changelog",
     "scripts.ci.generate_domain_dependency_graph",
     "scripts.ci.generate_gateway_keys",

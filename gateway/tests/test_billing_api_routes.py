@@ -49,8 +49,10 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 
 @pytest_asyncio.fixture
-async def billing_app():
+async def billing_app(monkeypatch):
     """Minimal app + real sqlite session + overridable auth payload."""
+    # বাংলা: test-only operator quote; production-এ কোনো অনুমিত FX default নেই।
+    monkeypatch.setattr(billing_api.settings, "bdt_exchange_rate", Decimal("0.0085"))
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     async with engine.begin() as conn:
         await conn.run_sync(
@@ -397,7 +399,7 @@ async def test_sslcommerz_webhook_unverifiable_transaction_returns_400(billing_a
 
 async def test_sslcommerz_webhook_missing_user_reference_returns_400(billing_app, monkeypatch):
     client, _factory, _auth = billing_app
-    _patch_sslcommerz_verified(monkeypatch, {"status": "VALID", "amount": "1000"})
+    _patch_sslcommerz_verified(monkeypatch, {"status": "VALID", "currency": "BDT", "val_id": "v-1", "amount": "1000"})
     response = await client.post("/api/billing/webhook/sslcommerz", json={"val_id": "v-1"})
     assert response.status_code == 400
     assert "Missing user reference" in response.json()["detail"]
@@ -407,7 +409,7 @@ async def test_sslcommerz_webhook_credits_wallet_exactly_once(billing_app, monke
     client, factory, _auth = billing_app
     _patch_sslcommerz_verified(
         monkeypatch,
-        {"status": "VALID", "value_a": "user-1", "amount": "1000", "val_id": "v-1"},
+        {"status": "VALID", "currency": "BDT", "value_a": "user-1", "amount": "1000", "val_id": "v-1"},
     )
 
     await client.get("/api/billing/wallet")  # bootstrap $5 wallet

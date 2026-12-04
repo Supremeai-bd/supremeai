@@ -146,4 +146,5 @@ class LangfuseAdapter(AIObservabilityProvider):
         try:
             return self._langfuse.auth_check()
         except Exception:
+            logger.debug("LangfuseAdapter.health_check: exception suppressed", exc_info=True)
             return False

@@ -72,9 +72,8 @@ class TestDetectTaskType:
         assert result in {t.value for t in TaskType}
 
     def test_code_generation_keywords(self, engine):
-        assert engine.detect_task_type("write a python function to sort a list") == (
-            "code_generation"
-        )
+        # #1580: canonical vocabulary (legacy "code_generation" is an alias of CODING="coding").
+        assert engine.detect_task_type("write a python function to sort a list") == TaskType.CODING.value
 
     def test_summarization_keywords(self, engine):
         assert engine.detect_task_type("please summarize this article") == "summarization"

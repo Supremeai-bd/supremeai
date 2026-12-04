@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+
+_logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -30,6 +33,7 @@ def freshness_from_iso(value: str | None) -> float:
         days = max(0, (datetime.now(UTC) - t).days)
         return max(0.05, 1 - min(days, 3650) / 3650)
     except Exception:
+        _logger.debug("freshness_from_iso: exception suppressed", exc_info=True)
         return 0.4
 
 

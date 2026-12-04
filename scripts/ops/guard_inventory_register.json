@@ -1,7 +1,7 @@
 {
   "_comment": "Guards with no caller, frozen with a reason. Every entry here is a rule nobody enforces. Removing an entry (after wiring the guard) is the desired direction.",
   "_note": "Each entry is a rule nobody enforces. Prefer wiring the guard into run_all_guards.py over adding it here.",
-  "_count": 38,
+  "_count": 37,
   "known_orphans": {
     "audit_broad_exceptions.py": "report-only audit; no-arg run writes a gitignored ci-reports/ artifact and no read-only mode exists",
     "audit_definition_shadowing.py": "report-only audit; no-arg run writes a gitignored ci-reports/ artifact and no read-only mode exists",
@@ -18,7 +18,6 @@
     "circle_architecture_gate.py": "crashes: its forbidden-rules file is absent",
     "coverage_quality_gate.py": "crashes: imports loguru, which is not in the guard dependency set",
     "federation_ci_watchdog.py": "live check needs `gh`; the self-test exercises the contract offline",
-    "full_suite_ratchet_gate.py": "genuinely broken or needs arguments/config absent on a bare runner; not adopted",
     "generate_gateway_keys.py": "generator: a no-arg run is its production path (writes keys)",
     "generate_mcp_policy.py": "genuinely broken or needs arguments/config absent on a bare runner; not adopted",
     "generate_route_client_inventory.py": "generator that writes an inventory; never a gate",

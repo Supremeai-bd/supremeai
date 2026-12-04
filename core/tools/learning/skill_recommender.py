@@ -264,6 +264,7 @@ class HeuristicScorer:
             await self.cache.set(cache_key, score, ttl=RECOMMENDATION_CACHE_TTL)
             return score
         except Exception:
+            logger.debug("HeuristicScorer._semantic_similarity: exception suppressed", exc_info=True)
             return 0.0
 
     def _get_skill_name(self, skill_id: str) -> str:

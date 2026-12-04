@@ -300,5 +300,6 @@ class RenderPreflightService:
                         )
                         results.append(res)
             except Exception:
+                logger.debug("RenderPreflightService.run_scheduled_rechecks: exception suppressed", exc_info=True)
                 continue
         return results

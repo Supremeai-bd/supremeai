@@ -11,6 +11,9 @@ try:
     from core.database.supabase_client import db
 except ImportError:
     db = None
+import logging
+
+_logger = logging.getLogger(__name__)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Issue #706 — Redis dual-path config drift.
@@ -70,6 +73,7 @@ def _resolve_probe_secret(key: str) -> str:
 
         return (settings._get_cached_secret(key) or "").strip()
     except Exception:  # noqa: BLE001 — a probe must never crash its caller
+        _logger.debug("_resolve_probe_secret: exception suppressed", exc_info=True)
         return ""
 
 

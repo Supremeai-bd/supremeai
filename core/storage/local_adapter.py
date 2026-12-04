@@ -1,8 +1,11 @@
+import logging
 from datetime import datetime
 from pathlib import Path
 from typing import BinaryIO
 
 from .models import StorageFile, StorageResult
+
+_logger = logging.getLogger(__name__)
 
 
 class LocalStorageAdapter:
@@ -65,6 +68,7 @@ class LocalStorageAdapter:
                 last_modified=datetime.fromtimestamp(stat.st_mtime),
             )
         except Exception:
+            _logger.debug("LocalStorageAdapter.get: exception suppressed", exc_info=True)
             return None
 
     async def delete(self, bucket: str, key: str) -> bool:
@@ -74,6 +78,7 @@ class LocalStorageAdapter:
                 path.unlink()
                 return True
             except Exception:
+                _logger.debug("LocalStorageAdapter.delete: exception suppressed", exc_info=True)
                 return False
         return False
 

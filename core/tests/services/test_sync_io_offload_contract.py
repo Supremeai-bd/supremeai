@@ -113,7 +113,10 @@ async def test_research_search_offloads_blocking_urlopen(monkeypatch):
 
     monkeypatch.setattr(ResearchAssistant, "search", blocking_search)
 
-    task = asyncio.create_task(research_search(ResearchRequest(query="quantum decoherence")))
+    # বাংলা (#1580): রুটের default এখন "auto" (news → web SSOT); arXiv offload-চুক্তি তাই স্পষ্ট source-এ।
+    task = asyncio.create_task(
+        research_search(ResearchRequest(query="quantum decoherence", source="arxiv"))
+    )
     await gate.release_when_blocked(task)
     result = await asyncio.wait_for(task, timeout=3.0)
     # বাংলা মন্তব্য: রুট সৎ প্রতিক্রিয়া-শেপ {count, results, source} — ব্লক-মুক্ত সম্পন্নই চুক্তি

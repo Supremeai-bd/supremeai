@@ -484,6 +484,7 @@ class CascadeMemoryService:
                 stored_vector = json.loads(row.get("embedding") or "[]")
                 score = self._cosine_similarity(embedding, stored_vector)
             except Exception:
+                logger.debug("CascadeMemoryService._consolidate_into_existing: exception suppressed", exc_info=True)
                 continue  # বিকৃত embedding-সারি প্রার্থী নয় — অন্যান্য সারি দেখা চলছে
             if score > best_score:
                 best_id, best_score, best_row = row.get("id"), score, row

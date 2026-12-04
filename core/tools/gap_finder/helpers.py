@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 import re
 from collections.abc import Iterable
@@ -7,6 +8,8 @@ from pathlib import Path
 
 from .config import TEXT_EXTENSIONS
 from .models import Finding
+
+_logger = logging.getLogger(__name__)
 
 
 def relpath(root: Path, path: Path) -> str:
@@ -92,6 +95,7 @@ def read_text(path: Path, limit: int = 2_000_000) -> str | None:
             data = data[:limit]
         return data.decode("utf-8", errors="replace")
     except Exception:
+        _logger.debug("read_text: exception suppressed", exc_info=True)
         return None
 
 

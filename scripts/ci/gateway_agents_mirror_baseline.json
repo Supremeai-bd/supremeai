@@ -6,7 +6,7 @@
   "pairs": {
     "core/external_agents/control/state_manager.py": {
       "consumer": "gateway/agents/external_agents/control/state_manager.py",
-      "max_diff_lines": 8,
+      "max_diff_lines": 3,
       "kind": "mirror"
     },
     "core/external_agents/verification/pr_manager.py": {

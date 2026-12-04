@@ -60,7 +60,7 @@ RECOMMENDED_OLLAMA_MODELS = [
         size_gb=7.5,
         specialty="Code generation & explanation",
         parameters="13B",
-        recommended_for=["code_generation", "code_review", "debugging"],
+        recommended_for=["coding", "review", "debugging"],  # canonical TaskType values (#1580)
         not_recommended_for=["chat", "creative writing"],
     ),
     OllamaModel(
@@ -146,6 +146,7 @@ class OllamaFallback:
                 response = await client.get(f"{self.base_url}/api/tags")
                 return response.status_code == 200
         except Exception:
+            logger.debug("OllamaFallback._check_ollama_running: exception suppressed", exc_info=True)
             return False
 
     async def _start_ollama(self) -> bool:

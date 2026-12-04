@@ -46,6 +46,28 @@ class ConfigSpec:
 
 
 CONFIG_SPECS: tuple[ConfigSpec, ...] = (
+    # বাংলা মন্তব্য: operator-provisioned payment settings; default FX/secret অনুমান নয়।
+    ConfigSpec(
+        "SSLCOMMERZ_STORE_ID",
+        frozenset({ConfigClass.OPTIONAL}),
+        frozenset({ConfigSource.ENV, ConfigSource.VAULT}),
+        frozenset({"backend"}),
+        description="SSLCommerz merchant store identifier; unset হলে payment validation unavailable।",
+    ),
+    ConfigSpec(
+        "SSLCOMMERZ_STORE_PASSWORD",
+        frozenset({ConfigClass.OPTIONAL, ConfigClass.SECRET}),
+        frozenset({ConfigSource.ENV, ConfigSource.VAULT}),
+        frozenset({"backend"}),
+        description="SSLCommerz validation credential; secure vault/env-এ রাখুন; provider GET query logs redact করা হয়।",
+    ),
+    ConfigSpec(
+        "BDT_EXCHANGE_RATE",
+        frozenset({ConfigClass.OPTIONAL}),
+        frozenset({ConfigSource.ENV}),
+        frozenset({"backend"}),
+        description="Operator-approved USD per BDT conversion rate; finite positive decimal, live market quote নয়; unset হলে SSLCommerz wallet credit 503।",
+    ),
     # বাংলা মন্তব্য (#1660): DR deployment metadata একমাত্র configuration SSOT-তেই।
     ConfigSpec(
         "DR_BACKUP_DESTINATION",

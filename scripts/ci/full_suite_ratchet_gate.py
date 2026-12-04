@@ -2,8 +2,9 @@
 """#2893 — Cross-tier full-suite ratchet gate (PR Gate-এর full-backend-suite job-এর সিদ্ধান্ত-মস্তিষ্ক)।
 
 চুক্তি (knip-baseline র্যাচেট-মতবাদ অনুসরণ — pr.yml-এর Frontend dead-code ratchet প্যাটার্ন):
-- backend/full-suite-baseline.txt = main-এর known-red স্ন্যাপশট (২০২৬-১০-০২, HEAD 2fe47d42
-  বেসলাইন রানে প্রমাণিত: ১৭ failed + ২ collection-error, ~৮,৪০০ টেস্ট অন্যথায় সবুজ)।
+- config/ci/full-suite-baseline.json = main-এর known-red স্ন্যাপশট (`tests`, `core/tests`,
+  `gateway` — তিন suite; #1580 Phase 1z: পুরোনো মৃত `backend/` path থেকে monorepo-তে পুনর্বাঁধা)।
+  রিফ্রেশ: nightly job-এর `full-suite-current.json` artifact (`--write-current`) কমিট করুন।
 - baseline-এর ভেতরে ফেইল → PASS (স্বীকৃত ঋণ; আলাদা ইস্যুতে নামবে)
 - baseline-এর বাইরে নতুন ফেইল → BLOCK — নতুন stale assertion লাল main-এ যাবে না
   (issue #2893-এর মূল উদ্দেশ্য: "merge → red → fix" চক্র বন্ধ)।
@@ -17,9 +18,13 @@ fail-closed নীতি (কোনো silent-swallow নয়):
 - output ফাইল অনুপস্থিত/অপাঠযোগ্য → BLOCK
 
 পার্সিং চুক্তি: কেবল pytest short-summary লাইন — `FAILED <node-id>[ - msg]` /
-`ERROR <node-id>` (ঠিক একটি স্পেস + node-id `tests/` প্রিফিক্সড)। caplog-এর
-`ERROR    logger:...` স্টাইল নয়েজ-লাইন (multi-space / non-tests টোকেন) বাদ —
-false-positive র্যাচেট-ব্লক আটকায়।
+`ERROR <node-id>` (ঠিক একটি স্পেস + `.py`-পাথ node-id; repo-root থেকে চালালে
+`core/tests/…`, `gateway/…/tests/…`, `tests/…` — তাই suite-গুলোর id অনন্য)। caplog-এর
+`ERROR    logger:...` স্টাইল নয়েজ-লাইন (multi-space / `.py`-হীন টোকেন) বাদ —
+false-positive র্যাচেট-ব্লক আটকায়। parametrize id-তে স্পেস থাকলেও পুরো id ধরা হয়।
+
+একাধিক suite: প্রতিটি output ফাইলের সাথে নিজ `--pytest-rc` (একই ক্রমে) — প্রতিটি জোড়া আলাদাভাবে
+fail-closed যাচাই হয়, তারপর ফেইল-সেট একত্র করে baseline-এর সাথে তুলনা।
 
 I/O subprocess (pytest) এই গেটের ভেতরে চলে না — job নিজে pytest চালিয়ে output ফাইল +
 rc এখানে দেয়; তাই স্যান্ডবক্সে pytest ছাড়াই চুক্তি টেস্টযোগ্য (main(argv)-injectable)।
@@ -33,8 +38,13 @@ import re
 import sys
 from pathlib import Path
 
-# short-summary লাইন: `FAILED tests/... - msg` বা `ERROR tests/...` (ঠিক ১ স্পেস)।
-_SUMMARY_LINE_RE = re.compile(r"^(?:FAILED|ERROR) (tests/\S+)(?: - .*)?$")
+# short-summary লাইন: `FAILED <path>.py::<test> - msg` বা `ERROR <path>.py` (ঠিক ১ স্পেস)।
+# node-id lazily মেলে — প্রথম ` - ` (message বিভাজক) বা লাইন-শেষ পর্যন্ত, তাই
+# parametrize id-র স্পেস (`test_x[a b]`) কাটা পড়ে না।
+_SUMMARY_LINE_RE = re.compile(r"^(?:FAILED|ERROR) (\S+\.py(?:::.+?)?)(?: - .*)?$")
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_BASELINE = _REPO_ROOT / "config" / "ci" / "full-suite-baseline.json"
 
 _ANALYZABLE_RCS = {0, 1}
 
@@ -70,42 +80,69 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="#2893 full-suite ratchet gate — baseline-এর বাইরে নতুন ফেইলে PR block।"
     )
-    parser.add_argument("output_file", help="pytest-এর পূর্ণ stdout/stderr ক্যাপচার ফাইল")
+    parser.add_argument(
+        "output_file", nargs="+", help="pytest-এর পূর্ণ stdout/stderr ক্যাপচার ফাইল (suite প্রতি একটি)"
+    )
     parser.add_argument(
         "--pytest-rc",
         type=int,
+        action="append",
         required=True,
-        help="pytest প্রসেসের exit code (job থেকে সরাসরি)",
+        help="pytest প্রসেসের exit code — প্রতিটি output ফাইলের জন্য একটি, একই ক্রমে",
     )
     parser.add_argument(
         "--baseline",
-        default="full-suite-baseline.json",
-        help="known-red স্ন্যাপশট (ডিফল্ট: backend/full-suite-baseline.json, backend cwd থেকে)",
+        default=str(DEFAULT_BASELINE),
+        help="known-red স্ন্যাপশট (ডিফল্ট: config/ci/full-suite-baseline.json, repo-root-নোঙর)",
+    )
+    parser.add_argument(
+        "--write-current",
+        default=None,
+        help="পর্যবেক্ষিত ফেইল-সেট baseline-ফরম্যাটে এখানে লেখো (রিফ্রেশ artifact; সিদ্ধান্ত বদলায় না)",
     )
     args = parser.parse_args(argv)
 
-    out_path = Path(args.output_file)
-    if not out_path.is_file():
-        print("❌ র্যাচেট গেট: output ফাইল অনুপস্থিত — fail-closed (infra অসঙ্গতি)।")
-        print(f"   প্রত্যাশিত ফাইল: {out_path}")
+    if len(args.pytest_rc) != len(args.output_file):
+        print(
+            f"❌ র্যাচেট গেট: {len(args.output_file)}টি output ফাইল কিন্তু {len(args.pytest_rc)}টি"
+            " --pytest-rc — জোড়া-অসঙ্গতি, fail-closed।"
+        )
         return 1
 
-    if args.pytest_rc not in _ANALYZABLE_RCS:
-        print("❌ র্যাচেট গেট: pytest rc=" + str(args.pytest_rc) + " — suite চলেইনি/infra ব্যর্থতা, fail-closed।")
-        print("   (rc 2=usage, 3=internal, 4=file-not-found, 5=no-collected — কোনোটাই ফেইল-সেট বিশ্লেষণযোগ্য নয়।)")
-        return 1
+    failures: set[str] = set()
+    all_green = True
+    for output_file, pytest_rc in zip(args.output_file, args.pytest_rc, strict=True):
+        out_path = Path(output_file)
+        if not out_path.is_file():
+            print("❌ র্যাচেট গেট: output ফাইল অনুপস্থিত — fail-closed (infra অসঙ্গতি)।")
+            print(f"   প্রত্যাশিত ফাইল: {out_path}")
+            return 1
 
-    output_text = out_path.read_text(encoding="utf-8", errors="replace")
-    failures = parse_failure_node_ids(output_text)
+        if pytest_rc not in _ANALYZABLE_RCS:
+            print(f"❌ র্যাচেট গেট: {out_path.name}: pytest rc={pytest_rc} — suite চলেইনি/infra ব্যর্থতা, fail-closed।")
+            print("   (rc 2=usage, 3=internal, 4=file-not-found, 5=no-collected — কোনোটাই ফেইল-সেট বিশ্লেষণযোগ্য নয়।)")
+            return 1
 
-    if args.pytest_rc == 1 and not failures:
-        print("❌ র্যাচেট গেট: rc=1 অথচ শূন্য ফেইল-লাইন — পার্স-অসঙ্গতি, fail-closed।")
-        return 1
-    if args.pytest_rc == 0 and failures:
-        print("❌ র্যাচেট গেট: rc=0 অথচ FAILED লাইন উপস্থিত — out/RC অসঙ্গতি, fail-closed।")
-        for node in sorted(failures):
-            print(f"   {node}")
-        return 1
+        output_text = out_path.read_text(encoding="utf-8", errors="replace")
+        suite_failures = parse_failure_node_ids(output_text)
+
+        if pytest_rc == 1 and not suite_failures:
+            print(f"❌ র্যাচেট গেট: {out_path.name}: rc=1 অথচ শূন্য ফেইল-লাইন — পার্স-অসঙ্গতি, fail-closed।")
+            return 1
+        if pytest_rc == 0 and suite_failures:
+            print(f"❌ র্যাচেট গেট: {out_path.name}: rc=0 অথচ FAILED লাইন উপস্থিত — out/RC অসঙ্গতি, fail-closed।")
+            for node in sorted(suite_failures):
+                print(f"   {node}")
+            return 1
+        failures |= suite_failures
+        all_green = all_green and pytest_rc == 0
+
+    if args.write_current:
+        Path(args.write_current).write_text(
+            json.dumps({"known_red": sorted(failures)}, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        print(f"📝 বর্তমান ফেইল-সেট ({len(failures)}) লেখা হলো: {args.write_current}")
 
     try:
         baseline = load_baseline(Path(args.baseline))
@@ -118,10 +155,8 @@ def main(argv: list[str] | None = None) -> int:
     stale = baseline - failures
 
     if new:
-        print(
-            f"❌ র্যাচেট গেট (#2893): baseline-এর বাইরে {len(new)}টি নতুন ফেইল — PR BLOCK।"
-        )
-        print("   নতুন stale assertion লাল main-এ merge হবে না — এই PR-এই ঠিক করুন:")
+        print(f"❌ র্যাচেট গেট (#2893): baseline-এর বাইরে {len(new)}টি নতুন ফেইল — BLOCK।")
+        print("   নতুন লাল known-red ঋণে মিশবে না — কারণ খুঁজে ঠিক করুন (skip/delete নয়):")
         for node in sorted(new):
             print(f"   {node}")
         return 1
@@ -133,9 +168,9 @@ def main(argv: list[str] | None = None) -> int:
         )
         for node in sorted(stale):
             print(f"   {node}")
-        print("   full-suite-baseline.json থেকে এগুলো সরিয়ে ঋণ কমান।")
+        print("   config/ci/full-suite-baseline.json থেকে এগুলো সরিয়ে ঋণ কমান।")
 
-    if args.pytest_rc == 0:
+    if all_green:
         print("✅ র্যাচেট গেট: পূর্ণ suite সবুজ — কোনো ফেইল নেই।")
     else:
         print(

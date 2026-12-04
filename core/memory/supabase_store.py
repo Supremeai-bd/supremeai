@@ -15,6 +15,9 @@ try:
     from core.memory.sqlite_store import SQLiteMemoryStore
 except ImportError:
     from memory.sqlite_store import SQLiteMemoryStore
+import logging
+
+_logger = logging.getLogger(__name__)
 
 
 class SupabaseStore(SQLiteMemoryStore):
@@ -80,6 +83,7 @@ class SupabaseStore(SQLiteMemoryStore):
             hostname = parsed.hostname or ""
             return hostname.endswith("supabase.co") or "supabase" in hostname.lower()
         except Exception:
+            _logger.debug("SupabaseStore._is_supabase_url: exception suppressed", exc_info=True)
             return False
 
     def _verify_pgvector_schema(self, client) -> bool:
