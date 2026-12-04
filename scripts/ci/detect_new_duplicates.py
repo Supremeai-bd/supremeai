@@ -40,6 +40,7 @@ import sys
 import tarfile
 import tempfile
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime
@@ -906,13 +907,21 @@ def run_jscpd(scan_root: Path, out_dir: Path, min_lines: int, min_tokens: int, s
 
 def fetch_public_snapshot(repo: str, ref: str, workdir: Path) -> tuple[str, Path]:
     """Anonymous GitHub metadata + codeload tarball → workdir/public/। (সৎ ব্যর্থতায় exception)।"""
-    meta = _get_json(f"https://api.github.com/repos/{repo}")
-    branch = str(meta.get("default_branch") or ref or "main")
-    head = _get_json(f"https://api.github.com/repos/{repo}/commits/{branch}")
-    sha = str(head.get("sha") or "")
-    if not sha:
-        raise RuntimeError(f"public head sha unavailable for {repo}")
-    tar_url = f"https://codeload.github.com/{repo}/tar.gz/refs/heads/{branch}"
+    # বাংলা মন্তব্য (#1615): explicit ref আগে; branch/tag API-তে এক path segment।
+    selected_ref = ref
+    if not selected_ref:
+        meta = _get_json(f"https://api.github.com/repos/{repo}")
+        if not isinstance(meta, dict):
+            raise RuntimeError(f"public default branch metadata unavailable for {repo}")
+        selected_ref = str(meta.get("default_branch") or "main")
+    encoded_ref = urllib.parse.quote(selected_ref, safe="")
+    head = _get_json(f"https://api.github.com/repos/{repo}/commits/{encoded_ref}")
+    sha = head.get("sha") if isinstance(head, dict) else None
+    # বাংলা মন্তব্য: GitHub commit API-র full SHA-1 object id; short ref নয়।
+    if not isinstance(sha, str) or re.fullmatch(r"[0-9a-f]{40}", sha) is None:
+        raise RuntimeError(f"public commit SHA unavailable or invalid for {repo}")
+    # বাংলা মন্তব্য: metadata lookup-এর পরে branch নড়লেও একই commit download/report।
+    tar_url = f"https://codeload.github.com/{repo}/tar.gz/{sha}"
     dest = workdir / "public-src.tar.gz"
     with urllib.request.urlopen(tar_url, timeout=60) as resp, dest.open("wb") as fh:
         shutil.copyfileobj(resp, fh)
