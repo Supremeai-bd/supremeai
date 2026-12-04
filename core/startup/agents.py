@@ -47,6 +47,21 @@ def _build_orchestrator_tick_loop(orchestrator):
     return _orchestrator_tick_loop
 
 
+def _build_disaster_recovery_loop(agent):
+    """বাংলা মন্তব্য: failed result-ও supervisor-এ failure; verified artifact ছাড়া healthy cycle নয়।"""
+    async def run() -> None:
+        await agent.initialize_recovery_plans()
+        while True:
+            result = await agent.create_backup(backup_type="incremental")
+            if result.status != "success":
+                raise RuntimeError("DR backup was not successful")
+            verification = await agent.verify_backup_integrity(result.backup_id)
+            if verification.get("status") != "verified":
+                raise RuntimeError("DR integrity verification failed")
+            await asyncio.sleep(21600)  # বাংলা: বিদ্যমান ছয় ঘণ্টার cadence অক্ষত।
+    return run
+
+
 async def start_background_services(app):
     # ── Start background agents via centralized Supervisor ────────────────────
     from core.cache.multi_layer_cache import start_swarm_cache_invalidator
@@ -573,18 +588,9 @@ async def start_background_services(app):
         if os.getenv("ENABLE_DISASTER_RECOVERY_AGENT", "false").lower() == "true":
             from core.agents.infrastructure.disaster_recovery_agent import disaster_recovery_agent
 
-            async def _disaster_recovery_loop() -> None:
-                await disaster_recovery_agent.initialize_recovery_plans()
-                while True:
-                    try:
-                        await disaster_recovery_agent.create_backup(backup_type="incremental")
-                    except Exception as _e:
-                        logger.warning(f"⚠️ disaster-recovery backup cycle failed: {_e}")
-                    await asyncio.sleep(21600)  # 6-hour cycle
-
             await agent_supervisor.start_agent(
                 "disaster-recovery",
-                lambda: _disaster_recovery_loop(),
+                _build_disaster_recovery_loop(disaster_recovery_agent),
                 health_check_interval=1800,  # 30-min
                 max_restarts=3,
                 restart_delay=120.0,

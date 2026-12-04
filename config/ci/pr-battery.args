@@ -45,3 +45,4 @@ core/tests/core/test_cors_settings_compat.py
 core/tests/agents/test_disaster_recovery_durability.py
 core/tests/agents/test_disaster_recovery_regression.py
 core/tests/database/test_storage_client_transfer.py
+core/tests/agents/test_disaster_recovery_consumers.py
