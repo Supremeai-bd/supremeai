@@ -196,6 +196,18 @@ async def change_platform(*, settings: dict | None = None, flag: dict | None = N
         name = flag.get('name')
         if not isinstance(name, str) or name not in config['featureFlags'] or not isinstance(flag.get('enabled'), bool):
             raise HTTPException(422, 'Unknown flag or invalid enabled value.')
+        # Phase 2 SSOT: canonical flags route through the unified service so
+        # admin toggles persist to the feature_flags table (one system, not
+        # three). Non-canonical platform flags stay in the local dict.
+        try:
+            from core.feature_flag_service import RUNTIME_FLAG_NAMES
+            if name in RUNTIME_FLAG_NAMES:
+                from core.feature_flag_service import set_flag
+                set_flag(name, flag['enabled'])
+        except Exception:
+            # SSOT write failed — keep local-dict behavior as fallback, do not
+            # block the platform update.
+            pass
         config['featureFlags'][name] = flag['enabled']
         if name == 'maintenance_mode':
             config['maintenanceMode'] = flag['enabled']

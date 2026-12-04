@@ -30,7 +30,8 @@ export type ConfigType =
   | "notify_channel"
   | "dispatch_rule"
   | "event_route"
-  | "tool_annotation";
+  | "tool_annotation"
+  | "tool_profile";
 
 export interface ConfigEntry {
   id: string;
@@ -49,7 +50,7 @@ export interface ConfigEntry {
 const ConfigSetInputSchema = z.object({
   configType: z.enum([
     "label_policy", "docs_source", "notify_channel",
-    "dispatch_rule", "event_route", "tool_annotation",
+    "dispatch_rule", "event_route", "tool_annotation", "tool_profile",
   ]),
   configKey: z
     .string()
@@ -66,7 +67,7 @@ export type ConfigSetInput = z.infer<typeof ConfigSetInputSchema>;
 const ClearInputSchema = z.object({
   configType: z.enum([
     "label_policy", "docs_source", "notify_channel",
-    "dispatch_rule", "event_route", "tool_annotation",
+    "dispatch_rule", "event_route", "tool_annotation", "tool_profile",
   ]),
   configKey: z.string().min(1).max(128),
 });
@@ -296,6 +297,41 @@ export async function resolveToolAnnotations(
   const overrides = await listConfigEntries("tool_annotation");
   const entry = overrides.find((o) => o.configKey === toolName);
   return entry ? (entry.configValue as unknown as ToolAnnotationConfig) : staticAnnotations;
+}
+
+// ── B23/Rule 12: Tool profile resolver (TOOL_PROFILES → DB-backed) ───────────
+export interface ToolProfileConfig {
+  tools: string[];
+}
+
+let _toolProfileCache: Record<string, readonly string[]> | null = null;
+
+export async function resolveToolProfiles(
+  staticProfiles: Record<string, readonly string[]>,
+): Promise<Record<string, readonly string[]>> {
+  const overrides = await listConfigEntries("tool_profile");
+  if (overrides.length === 0) {
+    _toolProfileCache = staticProfiles;
+    return staticProfiles;
+  }
+  const merged: Record<string, readonly string[]> = { ...staticProfiles };
+  for (const o of overrides) {
+    const cfg = o.configValue as unknown as ToolProfileConfig;
+    if (cfg?.tools) merged[o.configKey] = cfg.tools;
+  }
+  _toolProfileCache = merged;
+  return merged;
+}
+
+/** Sync resolver — for call sites that can't await (cached, fail-closed to static). */
+export function getToolProfilesSync(
+  staticProfiles: Record<string, readonly string[]>,
+): Record<string, readonly string[]> {
+  return _toolProfileCache ?? staticProfiles;
+}
+
+export function primeToolProfileCache(staticProfiles: Record<string, readonly string[]>): void {
+  _toolProfileCache = staticProfiles;
 }
 
 // ── Health ───────────────────────────────────────────────────────────────────

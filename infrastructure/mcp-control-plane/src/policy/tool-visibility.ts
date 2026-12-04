@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { RequestContextStore } from "./auth.context.js";
+import { getToolProfilesSync, primeToolProfileCache } from "../dynamic/config-registry.js";
 import { toolAccessError } from "./mcp-access.js";
 
 /**
@@ -222,6 +223,8 @@ export const TOOL_PROFILES: Record<ToolProfile, readonly string[]> = {
   catalog: CATALOG_PROFILE_TOOLS,
 };
 
+primeToolProfileCache(TOOL_PROFILES);
+
 export function isValidToolProfile(value: unknown): value is ToolProfile {
   return value === "standard" || value === "chatgpt" || value === "readonly" || value === "catalog";
 }
@@ -272,7 +275,8 @@ export function toolListAccessError(toolName: string): string | null {
   // Layer 3 — the client's exposure profile (absent = full surface).
   const profile = profileForCurrentContext();
   if (!profile) return null;
-  if (!TOOL_PROFILES[profile].includes(toolName)) {
+  const dbProfiles = getToolProfilesSync(TOOL_PROFILES);
+  if (!dbProfiles[profile].includes(toolName)) {
     return `Hidden: tool '${toolName}' is not part of the '${profile}' tool surface for this client.`;
   }
   return null;
