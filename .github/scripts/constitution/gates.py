@@ -68,6 +68,16 @@ DEFAULT_TEST_GUARD_POLICY = {
     "deleted_test_files": "block",
     "added_skip_markers": "block",
     "allow_deleted_paths": [],
+    # বাংলা (#1580 rules-reorg): skip-marker স্ট্রিংকে টেস্ট-ডেটা হিসেবে রাখা গেট-টেস্টগুলো।
+    "allow_skip_marker_paths": [],
+    # API/patch না পেলে সিদ্ধান্ত — guardian-preflight-এ fail-closed (block)।
+    "api_unavailable": "block",
+    "missing_patch": "block",
+    # বাংলা (#1580 rules-reorg ধাপ ২): threshold-নামানো / ratchet-baseline বাড়ানো / --deselect যোগ।
+    "lowered_thresholds": "block",
+    "ratchet_baselines": [],
+    # owner (config/owner_approvers.json) বর্তমান head-এ Approve দিলে Test Guard ব্যতিক্রম মানে (rules.yml-এ চালু)।
+    "owner_override": False,
 }
 DEFAULT_PREDECESSOR_POLICY = {
     "group_dependencies": {
@@ -75,6 +85,10 @@ DEFAULT_PREDECESSOR_POLICY = {
     },
     "hold_label": "queue:hold",
     "group_branch_prefix": "group/",
+    # বাংলা (#1580 rules-reorg ধাপ ২): বর্তমান queue `queue:hold` মানে না (sync_pr_queue_labels.HOLD_LABELS)
+    # — তাই rules.yml-এ false: predecessor খোলা থাকলে লেবেল থাকুক বা না থাকুক BLOCK।
+    "hold_satisfies_gate": True,
+    "api_unavailable": "advisory",
 }
 
 # Claim Gate (#2644 — claim-before-work, "No Claim, No PR").
@@ -667,56 +681,257 @@ TEST_PATH_RE = re.compile(
     r"(?:^|/)(?:tests?/|[^/]*_test\.py$|test_[^/]*\.py$|[^/]*\.test\.[jt]sx?$|[^/]*\.spec\.[jt]sx?$)",
     re.IGNORECASE,
 )
-SKIP_MARKER_RE = re.compile(
-    r"^\+.*(pytest\.skip\(|pytest\.mark\.skip|@pytest\.mark\.xfail|unittest\.skip|it\.skip\(|describe\.skip\()",
+# বাংলা (#1580 rules-reorg): টেস্ট নিষ্ক্রিয় করার টোকেন — pytest/unittest/vitest/jest।
+# `pytest.importorskip` ইচ্ছাকৃতভাবে বাদ (ঐচ্ছিক dependency-র বৈধ প্যাটার্ন)।
+SKIP_TOKEN_RE = re.compile(
+    r"(pytest\.skip\(|pytest\.mark\.skip|pytest\.mark\.xfail|pytest\.xfail\(|unittest\.skip"
+    r"|\.skipTest\(|\b(?:it|describe|test)\.(?:skip|only|todo)\(|\bx(?:it|describe|test)\()",
     re.IGNORECASE,
+)
+# পুরনো নাম (diff-লাইন সংস্করণ) — বহিরাগত caller-দের জন্য বহাল।
+SKIP_MARKER_RE = re.compile(r"^\+.*" + SKIP_TOKEN_RE.pattern, re.IGNORECASE)
+_COMMENT_PREFIXES = ("#", "//", "*", "/*")
+
+
+def _skip_lines(patch: str, sign: str) -> list[str]:
+    """বাংলা: patch-এর `sign` (+/-) লাইনগুলোর মধ্যে skip-টোকেনওয়ালা কোড-লাইন (কমেন্ট বাদ), normalized।"""
+    out: list[str] = []
+    for line in patch.splitlines():
+        if not line.startswith(sign) or line.startswith(sign * 3):
+            continue
+        body = line[1:].strip()
+        if not body or body.startswith(_COMMENT_PREFIXES):
+            continue
+        if SKIP_TOKEN_RE.search(body):
+            out.append(" ".join(body.split()))
+    return out
+
+
+def _allowed(path: str, patterns: list) -> bool:
+    return any(path_matches(path, str(p)) for p in patterns or [])
+
+
+def evaluate_test_guard(files: list, policy: dict) -> tuple[bool, str]:
+    """Test Guard-এর বিশুদ্ধ (offline) সিদ্ধান্ত — (pass?, কারণ)।
+
+    বাংলা: (১) টেস্ট ফাইল ডিলিট, বা টেস্ট-পাথ থেকে নন-টেস্ট পাথে rename (= কার্যত ডিলিট);
+    (২) নতুন skip/xfail/only — "নেট নতুন": যোগ হওয়া skip-লাইন থেকে একই PR-এ মুছে ফেলা হুবহু
+    skip-লাইন বাদ (ফাইলের ভেতরে/মধ্যে সরানো = নতুন নয়), কমেন্ট-লাইন বাদ; (৩) টেস্ট ফাইলের
+    patch অনুপস্থিত (GitHub বড় diff-এ patch দেয় না) → যাচাই অসম্ভব → policy অনুযায়ী block।
+    ব্যতিক্রম শুধু rules.yml-এর allowlist-এ (protected path → owner approval লাগে)।
+    """
+    allow_deleted = policy.get("allow_deleted_paths") or []
+    allow_skip = policy.get("allow_skip_marker_paths") or []
+    deleted: list[str] = []
+    for f in files:
+        fn = f.get("filename", "")
+        prev = f.get("previous_filename") or ""
+        if f.get("status") == "removed" and TEST_PATH_RE.search(fn) and not _allowed(fn, allow_deleted):
+            deleted.append(fn)
+        elif (f.get("status") == "renamed" and prev and TEST_PATH_RE.search(prev)
+              and not TEST_PATH_RE.search(fn) and not _allowed(prev, allow_deleted)):
+            deleted.append(f"{prev} -> {fn}")
+    if deleted and policy.get("deleted_test_files", "block") == "block":
+        return False, "test file(s) deleted: " + ", ".join(deleted[:5])
+
+    added: list[tuple[str, str]] = []
+    removed: list[str] = []
+    unverifiable: list[str] = []
+    for f in files:
+        fn = f.get("filename", "")
+        patch = f.get("patch")
+        # বাংলা: শুধু টেস্ট-পাথের (allowlist-বাহিরে) মুছে ফেলা skip-লাইনই "সরানো" হিসেবে গণ্য —
+        # নইলে নন-টেস্ট/allowlisted ফাইল থেকে মুছে আসল টেস্টে নতুন skip ঢোকানো যেত।
+        if not TEST_PATH_RE.search(fn) or _allowed(fn, allow_skip):
+            continue
+        if f.get("status") == "removed":
+            removed.extend(_skip_lines(patch or "", "-"))
+            continue
+        if patch is None:
+            if int(f.get("additions") or 0) > 0:
+                unverifiable.append(fn)
+            continue
+        removed.extend(_skip_lines(patch, "-"))
+        added.extend((fn, line) for line in _skip_lines(patch, "+"))
+    pool = list(removed)
+    net_new: list[str] = []
+    for fn, line in added:
+        if line in pool:
+            pool.remove(line)
+        else:
+            net_new.append(f"{fn}: {line[:60]}")
+    if net_new and policy.get("added_skip_markers", "block") == "block":
+        return False, "skip/xfail marker(s) added to tests: " + "; ".join(net_new[:3])
+    if unverifiable and policy.get("missing_patch", "block") == "block":
+        return False, "test diff unavailable from API (too large) — cannot verify: " + ", ".join(unverifiable[:3])
+    weakened = weakened_test_standards(files, policy)
+    if weakened and policy.get("lowered_thresholds", "block") == "block":
+        return False, "test standard weakened: " + "; ".join(weakened[:3])
+    touched = sum(1 for f in files if TEST_PATH_RE.search(f.get("filename", "")))
+    return True, f"{touched} test file(s) touched, none manipulated"
+
+
+# বাংলা (#1580 rules-reorg ধাপ ২): টেস্ট-মান দুর্বল করার অন্য পথ — threshold নামানো/সরানো,
+# shrink-only known-red baseline বাড়ানো, `--deselect` দিয়ে টেস্ট বাদ।
+THRESHOLD_KEY_RE = re.compile(
+    r"\b(fail[_-]under|cov[_-]fail[_-]under|min[_-]?coverage|coverage[_-]?threshold)\b\s*[=:]\s*[\"']?(\d+(?:\.\d+)?)",
+    re.IGNORECASE,
+)
+JS_THRESHOLD_RE = re.compile(r"\b(lines|branches|functions|statements)\s*:\s*(\d+(?:\.\d+)?)")
+JS_COVERAGE_CONFIG_RE = re.compile(r"(?:^|/)(?:(?:vitest|jest|vite)\.config\.[cm]?[jt]s|package\.json)$")
+# baseline-এর তালিকা-এন্ট্রি: লাইনে শুধু একটি JSON string (কোনো `"key": ...` নয়) — nodeid বা মডিউল-পাথ।
+KNOWN_RED_LINE_RE = re.compile(r'^\s*"[^"]+",?\s*$')
+DESELECT_RE = re.compile(r"--deselect\b")
+# শুধু টেস্ট-রানার/coverage কনফিগ — সোর্স কোড বা টেস্ট-ফিক্সচারে একই শব্দ থাকলে false-positive নয়।
+STANDARDS_CONFIG_RE = re.compile(
+    r"(?:^|/)(?:pyproject\.toml|setup\.cfg|tox\.ini|pytest\.ini|\.coveragerc|codecov\.ya?ml|Makefile|package\.json"
+    r"|(?:vitest|jest|vite)\.config\.[cm]?[jt]s)$|\.(?:args|sh)$|^\.github/workflows/.+\.ya?ml$"
 )
 
 
-def run_test_guard_gate(pr_number: int, policy: dict) -> int:
-    """Test Guard — constitution registry wired by #2397 (was wired=false).
+def _code_lines(patch: str, sign: str) -> list[str]:
+    out = []
+    for line in (patch or "").splitlines():
+        # বাংলা: শুধু unified-diff হেডার ("--- a/…", "+++ b/…") বাদ — "---deselect" এর মতো আসল লাইন নয়।
+        if line.startswith(sign) and not re.match(r"^(?:---|\+\+\+) (?:a/|b/|/dev/null)", line):
+            body = line[1:].strip()
+            if body and not body.startswith(_COMMENT_PREFIXES):
+                out.append(body)
+    return out
 
-    # বাংলা মন্তব্য: টেস্ট-ম্যানিপুলেশন ধরা: (১) টেস্ট ফাইল ডিলিট (allowlist-বাহিরে),
-    # (২) diff-এ নতুন skip/xfail marker যোগ। টেস্ট থ্রেশহোল্ড কমানো পরবর্তী
-    # hardening-এ (follow-up)। allow_deleted_paths policy-তে স্বীকৃত ব্যতিক্রম।
+
+def _threshold_values(fn: str, lines: list[str]) -> dict:
+    vals: dict = {}
+    js = bool(JS_COVERAGE_CONFIG_RE.search(fn))
+    for body in lines:
+        found = [(m.group(1).lower().replace("-", "_"), float(m.group(2))) for m in THRESHOLD_KEY_RE.finditer(body)]
+        if js:
+            found += [(f"coverage.{m.group(1)}", float(m.group(2))) for m in JS_THRESHOLD_RE.finditer(body)]
+        for key, val in found:
+            vals.setdefault(key, []).append(val)
+    return vals
+
+
+def weakened_test_standards(files: list, policy: dict) -> list[str]:
+    """বাংলা: threshold নামানো/সরানো, ratchet baseline বৃদ্ধি ও নেট-নতুন --deselect — ফাইন্ডিং তালিকা।
+
+    শুধু STANDARDS_CONFIG_RE-ফাইল (pyproject/setup.cfg/workflow/*.args/vitest config …) দেখা হয়।
+    threshold: একই ফাইল+key-তে নতুন মান < পুরনো সর্বোচ্চ মান → নামানো; key মুছে গেলে অন্য কোনো ফাইলে
+    সমান-বা-বেশি মানে না এলে → সরানো। baseline: rules.yml-এর ratchet_baselines-এ known-red এন্ট্রি
+    নেট বাড়লে। deselect: PR জুড়ে যোগ হওয়া `--deselect` মুছে-ফেলার চেয়ে বেশি হলে।
     """
-    try:
-        files = gh_api(f"repos/{_repo()}/pulls/{pr_number}/files?per_page=100") or []
-    except Exception as err:  # noqa: BLE001 — CI cannot hard-depend on API uptime
-        print(f"::warning::test guard check unavailable ({err}) — advisory pass")
-        return gate_result("Test Guard", True, "advisory pass (API unavailable)")
-
-    allow = set(policy.get("allow_deleted_paths") or [])
-    deleted_tests = [
-        f["filename"] for f in files
-        if f.get("status") == "removed" and TEST_PATH_RE.search(f.get("filename", ""))
-        and f["filename"] not in allow
-    ]
-    if deleted_tests and policy.get("deleted_test_files", "block") == "block":
-        return gate_result(
-            "Test Guard", False,
-            "test file(s) deleted: " + ", ".join(deleted_tests[:5]),
-        )
-
-    skip_added = []
+    findings: list[str] = []
+    removed: dict = {}
+    added: dict = {}
+    deselect_net = 0
+    baselines = set(policy.get("ratchet_baselines") or [])
     for f in files:
         fn = f.get("filename", "")
-        if f.get("status") == "removed" or not TEST_PATH_RE.search(fn):
+        patch = f.get("patch") or ""
+        if fn in baselines and f.get("patch") is None and int(f.get("additions") or 0) > 0:
+            findings.append(f"{fn}: ratchet baseline diff unavailable from API — cannot verify it did not grow")
             continue
-        for line in (f.get("patch") or "").splitlines():
-            if SKIP_MARKER_RE.match(line):
-                skip_added.append(f"{fn}: {line[1:].strip()[:60]}")
-                if len(skip_added) >= 5:
-                    break
-        if len(skip_added) >= 5:
-            break
-    if skip_added and policy.get("added_skip_markers", "block") == "block":
-        return gate_result(
-            "Test Guard", False,
-            "skip/xfail marker(s) added to tests: " + "; ".join(skip_added[:3]),
-        )
-    touched = sum(1 for f in files if TEST_PATH_RE.search(f.get("filename", "")))
-    return gate_result("Test Guard", True, f"{touched} test file(s) touched, none manipulated")
+        if fn in baselines:
+            grew = (sum(1 for b in patch.splitlines() if b.startswith("+") and KNOWN_RED_LINE_RE.match(b[1:]))
+                    - sum(1 for b in patch.splitlines() if b.startswith("-") and KNOWN_RED_LINE_RE.match(b[1:])))
+            if grew > 0:
+                findings.append(f"{fn}: known-red baseline grew by {grew} (shrink-only ratchet)")
+            continue
+        if not STANDARDS_CONFIG_RE.search(fn):
+            continue
+        minus, plus = _code_lines(patch, "-"), _code_lines(patch, "+")
+        if f.get("status") != "removed":
+            for key, vals in _threshold_values(fn, plus).items():
+                added[(fn, key)] = min(vals)
+        for key, vals in _threshold_values(fn, minus).items():
+            removed[(fn, key)] = max(vals)
+        deselect_net += sum(1 for b in plus if DESELECT_RE.search(b)) - sum(1 for b in minus if DESELECT_RE.search(b))
+    for (fn, key), old in sorted(removed.items()):
+        new = added.get((fn, key))
+        if new is None:
+            if not any(k == key and v >= old for (_, k), v in added.items()):
+                findings.append(f"{fn}: {key} {old:g} removed")
+        elif new < old:
+            findings.append(f"{fn}: {key} lowered {old:g} -> {new:g}")
+    if deselect_net > 0:
+        findings.append(f"{deselect_net} new --deselect test exclusion(s)")
+    return findings
+
+
+def _owner_approvers() -> tuple[set, set]:
+    """বাংলা: trusted base-এর config/owner_approvers.json (tiny_brain_pr_guard-এর একই উৎস); না পেলে কেউ নয়।"""
+    path = Path(__file__).resolve().parents[3] / "config" / "owner_approvers.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set(), set()
+    never = {str(x).lower() for x in data.get("never_approvers") or []}
+    return {str(x).lower() for x in data.get("approvers") or []} - never, never
+
+
+def owner_override_login(pr_number: int, api=None) -> str | None:
+    """বাংলা: বর্তমান head commit-এ owner-এর সর্বশেষ review APPROVED হলে তার login (PR লেখক কখনো নয়)।
+
+    stale approval (পুরনো commit-এ) গণ্য নয় — ব্যতিক্রম ঠিক যে diff দেখা হয়েছে তার জন্যই। যেকোনো
+    API ত্রুটিতে None (fail-closed)।
+    """
+    api = api or gh_api
+    allowed, never = _owner_approvers()
+    if not allowed:
+        return None
+    try:
+        pr = api(f"repos/{_repo()}/pulls/{pr_number}") or {}
+        reviews = api(f"repos/{_repo()}/pulls/{pr_number}/reviews?per_page=100") or []
+    except Exception as err:  # noqa: BLE001 — override শুধু প্রমাণ পেলে; নইলে block বহাল
+        print(f"::warning::owner-override evidence unavailable ({err})")
+        return None
+    if not isinstance(pr, dict) or not isinstance(reviews, list):
+        return None
+    head = (pr.get("head") or {}).get("sha", "")
+    author = str((pr.get("user") or {}).get("login") or "").lower()
+    latest: dict = {}
+    for review in reviews:
+        login = str((review.get("user") or {}).get("login") or "").lower()
+        if review.get("state") in {"APPROVED", "CHANGES_REQUESTED", "DISMISSED"} and login:
+            latest[login] = review
+    for login, review in sorted(latest.items()):
+        if (review.get("state") == "APPROVED" and login in allowed and login not in never
+                and login != author and head and review.get("commit_id") == head):
+            return login
+    return None
+
+
+def _pr_files(pr_number: int, max_pages: int = 30) -> list:
+    """বাংলা: PR-এর সব ফাইল — paginated (GitHub সীমা ৩০০০ ফাইল); আগে শুধু প্রথম ১০০টা দেখা হতো।"""
+    files: list = []
+    for page in range(1, max_pages + 1):
+        batch = gh_api(f"repos/{_repo()}/pulls/{pr_number}/files?per_page=100&page={page}") or []
+        files.extend(batch)
+        if len(batch) < 100:
+            return files
+    raise RuntimeError(f"PR #{pr_number} has more files than the API can list ({len(files)}+)")
+
+
+def run_test_guard_gate(pr_number: int, policy: dict) -> int:
+    """Test Guard — unified-pipeline guardian-preflight-এ wired (#1580 rules-reorg; enforcer #2397)।
+
+    # বাংলা মন্তব্য: টেস্ট-ম্যানিপুলেশন ধরা — বিস্তারিত evaluate_test_guard-এ। API না পেলে
+    # policy.api_unavailable (ডিফল্ট block) — এটি merge-পথের gate, তাই fail-closed।
+    """
+    try:
+        files = _pr_files(pr_number)
+    except Exception as err:  # noqa: BLE001 — সিদ্ধান্ত policy-চালিত, নীচে স্পষ্ট
+        if policy.get("api_unavailable", "block") == "block":
+            return gate_result("Test Guard", False, f"PR files unavailable ({err}) — fail-closed")
+        print(f"::warning::test guard check unavailable ({err}) — advisory pass")
+        return gate_result("Test Guard", True, "advisory pass (API unavailable)")
+    ok, reason = evaluate_test_guard(files, policy)
+    if not ok and policy.get("owner_override", False):
+        owner = owner_override_login(pr_number)
+        if owner:
+            print(f"::notice::Test Guard exception approved by owner @{owner} on the current head: {reason}")
+            return gate_result("Test Guard", True, f"owner-approved exception (@{owner}): {reason}")
+    return gate_result("Test Guard", ok, reason)
 
 
 # ─────────────────────── Discovery Disclosure Gate (#2528) ───────────────────────
@@ -899,6 +1114,9 @@ def check_predecessor_hold(
 
     hold_label = policy.get("hold_label", "queue:hold")
     if pred_unmerged:
+        if not policy.get("hold_satisfies_gate", True):
+            # বাংলা: queue `queue:hold` মানে না — লেবেল দিয়ে নয়, predecessor শেষ হওয়া পর্যন্ত merge BLOCK।
+            return False, f"predecessor group '{pred}' not yet merged to main — wait until it lands"
         if has_hold_label:
             return True, f"predecessor group '{pred}' in-flight; PR correctly held by '{hold_label}'"
         return False, f"predecessor group '{pred}' not yet merged to main — PR must carry '{hold_label}' label"
@@ -945,7 +1163,9 @@ def run_predecessor_gate(
                     if l.startswith("group:"):
                         group_name = l[len("group:"):].strip()
                         break
-        except Exception as err:
+        except Exception as err:  # noqa: BLE001 — সিদ্ধান্ত policy-চালিত, নীচে স্পষ্ট
+            if pol.get("api_unavailable", "advisory") == "block":
+                return gate_result("Predecessor Gate", False, f"PR metadata unavailable ({err}) — fail-closed")
             print(f"::warning::API fetch failed ({err}) — advisory pass")
             return gate_result("Predecessor Gate", True, "advisory pass (API unavailable)")
 
@@ -960,17 +1180,20 @@ def run_predecessor_gate(
     # Check if predecessor group is unmerged
     pred_unmerged = False
     try:
-        open_prs = api(f"repos/{_repo()}/pulls?state=open&per_page=100") or []
+        # বাংলা (#1580 rules-reorg ধাপ ২): আগে প্রথম ১০০টি খোলা PR-এ খুঁজত (pagination নেই) — ১০০+ PR-এ
+        # predecessor চোখ এড়াত। এখন সরাসরি head-ফিল্টার।
+        owner = _repo().split("/")[0]
+        open_prs = api(f"repos/{_repo()}/pulls?state=open&head={owner}:{group_prefix}{pred}&per_page=100") or []
         for p in open_prs:
             h_ref = (p.get("head") or {}).get("ref", "")
-            if h_ref == f"group/{pred}":
+            if h_ref == f"{group_prefix}{pred}":
                 pred_unmerged = True
                 break
         if not pred_unmerged:
             open_issues = api(f"repos/{_repo()}/issues?state=open&labels=group:{pred}&per_page=100") or []
             if open_issues:
                 pred_unmerged = True
-    except Exception as err:
+    except Exception as err:  # noqa: BLE001 — অজানা হলে in-flight ধরা (fail-closed)
         print(f"::warning::could not check predecessor group status ({err}) — assuming in-flight")
         pred_unmerged = True
 
@@ -1320,7 +1543,9 @@ def main() -> int:
 
     policies = load_policies(Path(args.rules))
     failures: list = []
-    needs_ctx = args.gate in ("verification", "all", "scope", "claim", "self_merge", "test_guard", "predecessor", "admin_approval") or (
+    # বাংলা (#1580 rules-reorg ধাপ ২): discovery-ও PR body চায় — আগে তালিকায় ছিল না, তাই --pr দিলেও খালি body-তে
+    # সবসময় পাস করত।
+    needs_ctx = args.gate in ("verification", "all", "scope", "claim", "self_merge", "test_guard", "predecessor", "admin_approval", "discovery") or (
         args.gate == "lease" and not (args.author and args.branch)
     )
     if needs_ctx and args.pr:
