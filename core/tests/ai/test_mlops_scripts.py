@@ -53,8 +53,10 @@ class TestBiasDetector:
 
 
 class TestModelDriftDetector:
-    def test_drift_detection_workflow(self):
+    def test_drift_detection_workflow(self, monkeypatch):
         with tempfile.TemporaryDirectory() as tmpdir:
+            # বাংলা মন্তব্য (#1642): baseline persistence-ও tempcwd-তে; repo/legacy artefact নয়।
+            monkeypatch.chdir(tmpdir)
             db_path = os.path.join(tmpdir, "test_drift.db")
             detector = ModelDriftDetector(db_path=db_path)
             features = np.random.randn(100, 5)

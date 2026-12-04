@@ -11,7 +11,10 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parent.parent.parent / "backend"))
 import json
 import logging
-import pickle
+import os
+import re
+import tempfile
+import zipfile
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime
@@ -172,26 +175,69 @@ class ModelDriftDetector:
             details={'baseline_accuracy': baseline_accuracy, 'current_accuracy': current_accuracy}
         )
 
+    def _baseline_path(self, model_id: str) -> Path:
+        """বাংলা মন্তব্য (#1642): model id কোনো filesystem path নয়; symlink follow নয়।"""
+        if not isinstance(model_id, str) or re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", model_id) is None:
+            raise ValueError("model_id must be a single portable filename identifier")
+        directory = Path("baselines")
+        path = directory / f"{model_id}_baseline.npz"
+        if directory.is_symlink() or path.is_symlink():
+            raise ValueError("baseline directory/file must not be a symlink")
+        return path
+
+    @staticmethod
+    def _numeric_baseline(features: np.ndarray, predictions: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        # বাংলা: object/structured/string dtype-তে pickle বা non-numeric state ঢুকতে পারে।
+        arrays = (np.asarray(features), np.asarray(predictions))
+        if any(array.dtype.kind not in "biufc" for array in arrays):
+            raise ValueError("baseline features/predictions must have numeric non-object dtypes")
+        return arrays
+
     def save_baseline(self, model_id: str, features: np.ndarray, predictions: np.ndarray):
-        """Save baseline statistics for a model."""
+        """বাংলা: non-pickle NPZ; পুরনো pickle regenerate করতে --update-baseline ব্যবহার করুন।"""
+        path = self._baseline_path(model_id)
+        features, predictions = self._numeric_baseline(features, predictions)
+        timestamp = datetime.now()
+        path.parent.mkdir(mode=0o700, exist_ok=True)
+        temporary: Path | None = None
+        try:
+            # বাংলা: একই filesystem-এ private temp; write failure-এ valid baseline অক্ষত।
+            with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".baseline-", suffix=".npz", delete=False) as output:
+                temporary = Path(output.name)
+                np.savez(output, schema_version=np.array(1), features=features,
+                         predictions=predictions, timestamp=np.array(timestamp.isoformat()))
+            os.replace(temporary, path)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+        # বাংলা: disk publish সফল হওয়ার পরেই memory update; partial success নয়।
         self.baseline_stats[model_id] = {
-            'features': features,
-            'predictions': predictions,
-            'timestamp': datetime.now()
+            'features': features, 'predictions': predictions, 'timestamp': timestamp,
         }
-        # Save to disk
-        baseline_path = Path(f"baselines/{model_id}_baseline.pkl")
-        baseline_path.parent.mkdir(exist_ok=True)
-        with open(baseline_path, 'wb') as f:
-            pickle.dump(self.baseline_stats[model_id], f)
 
     def load_baseline(self, model_id: str) -> dict | None:
-        """Load baseline statistics for a model."""
-        baseline_path = Path(f"baselines/{model_id}_baseline.pkl")
-        if baseline_path.exists():
-            with open(baseline_path, 'rb') as f:
-                return pickle.load(f)
-        return None
+        """বাংলা: versioned numeric data মাত্র; legacy pickle কখনো execute/migrate নয়।"""
+        path = self._baseline_path(model_id)
+        if not path.exists():
+            legacy = path.with_suffix(".pkl")
+            if legacy.exists() or legacy.is_symlink():
+                raise ValueError("Legacy pickle baseline is unsupported; regenerate with --update-baseline from trusted data")
+            return None
+        try:
+            with np.load(path, allow_pickle=False) as stored:
+                required = {"schema_version", "features", "predictions", "timestamp"}
+                if len(stored.files) != len(required) or set(stored.files) != required:
+                    raise ValueError("invalid baseline fields")
+                version, timestamp = stored["schema_version"], stored["timestamp"]
+                if version.shape != () or version.dtype.kind not in "iu" or version.item() != 1:
+                    raise ValueError("unsupported baseline schema version")
+                if timestamp.shape != () or timestamp.dtype.kind != "U":
+                    raise ValueError("invalid baseline timestamp")
+                features, predictions = self._numeric_baseline(stored["features"], stored["predictions"])
+                return {'features': features, 'predictions': predictions,
+                        'timestamp': datetime.fromisoformat(timestamp.item())}
+        except (ValueError, TypeError, EOFError, OSError, zipfile.BadZipFile) as exc:
+            raise ValueError("Invalid numeric baseline archive; regenerate with --update-baseline") from exc
 
     def log_drift(self, model_id: str, result: DriftResult):
         """Log drift detection result to database."""
