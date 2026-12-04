@@ -42,9 +42,17 @@ def build_impersonation_claims(
 ) -> dict[str, Any]:
     """Short-lived, revocable claims for a non-privileged target user."""
     issued_at = int(now if now is not None else time.time())
+    # বাংলা (#1585): sub/iss/aud/type — নইলে AuthMiddleware (B4: iss/aud বাধ্যতামূলক) token রিজেক্ট করত,
+    # অর্থাৎ impersonation কখনো কাজ করত না।
+    from core.security import JWT_AUDIENCE, JWT_ISSUER
+
     return {
+        "sub": target["username"],
         "uid": target["username"],
         "role": target.get("role") or "user",
+        "type": "access",
+        "iss": JWT_ISSUER,
+        "aud": JWT_AUDIENCE,
         "impersonator": impersonator,
         "impersonation": True,
         "iat": issued_at,
