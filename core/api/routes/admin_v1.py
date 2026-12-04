@@ -291,10 +291,10 @@ async def admin_feature_flags_v1(admin: dict = Depends(get_current_admin)) -> di
 async def admin_feature_flags_create_v1(
     payload: dict[str, Any], admin: dict = Depends(get_current_admin)
 ) -> dict[str, Any]:
-    """Alias of POST /admin-api/feature-flags (upsert)."""
-    from api.routes.admin_dashboard.endpoints_flags import create_feature_flag
+    """Alias of POST /admin-api/feature-flags (upsert, validated + audited)."""
+    from api.routes.admin_dashboard.endpoints_flags import _actor_from, upsert_feature_flag
 
-    return create_feature_flag(payload)
+    return upsert_feature_flag(payload, actor=_actor_from(admin))
 
 
 @router.get("/admin/audit")
