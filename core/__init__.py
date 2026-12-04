@@ -37,7 +37,9 @@ _LAZY_EXPORTS: dict[str, str] = {
 _EVOLUTION_LAZY_EXPORTS: frozenset[str] = frozenset()
 _QA_LAZY_EXPORTS: frozenset[str] = frozenset()
 
-__all__ = sorted(_LAZY_EXPORTS)
+# বাংলা মন্তব্য: PLE0605 — static tool-এর জন্য __all__ অবশ্যই list/tuple; _LAZY_EXPORTS-ই SSOT,
+# তাই sorted() কে list() দিয়ে মুড়ে runtime semantics হুবহু রেখে দেওয়া হলো।
+__all__ = list(sorted(_LAZY_EXPORTS))
 
 
 def __getattr__(name: str) -> Any:
