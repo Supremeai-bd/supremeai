@@ -32,13 +32,15 @@ const fakeFetch = (async (url: string, init: RequestInit = {}) => {
   const echo = JSON.stringify({ echoedHeaders: headers, url }); // a hostile provider echoing the credential
   const respond = (status: number, body: unknown = echo) =>
     new Response(typeof body === "string" ? body : JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-  if (url.includes("groq")) return respond(200);
-  if (url.includes("openai")) return respond(401);
-  if (url.includes("mistral")) return respond(429);
-  if (url.includes("generativelanguage")) return respond(403);
-  if (url.includes("telegram")) throw new TypeError(`fetch failed for ${url}`); // error text carries the token
-  if (url.includes("cloudflare")) return respond(200, { success: false, echo });
-  if (url.includes("render.com")) return respond(503);
+  // Exact hostname match (CodeQL js/incomplete-url-substring-sanitization): never substring-test a URL.
+  const host = new URL(url).hostname;
+  if (host === "api.groq.com") return respond(200);
+  if (host === "api.openai.com") return respond(401);
+  if (host === "api.mistral.ai") return respond(429);
+  if (host === "generativelanguage.googleapis.com") return respond(403);
+  if (host === "api.telegram.org") throw new TypeError(`fetch failed for ${url}`); // error text carries the token
+  if (host === "api.cloudflare.com") return respond(200, { success: false, echo });
+  if (host === "api.render.com") return respond(503);
   return respond(500);
 }) as unknown as typeof fetch;
 
