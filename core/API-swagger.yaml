@@ -23,6 +23,72 @@ paths:
           content:
             application/json:
               schema: {}
+  /api/admin/firebase-login:
+    post:
+      summary: Admin Firebase Login
+      operationId: admin_firebase_login_api_admin_firebase_login_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminFirebaseLoginRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/admin/firebase-totp-setup:
+    post:
+      summary: Admin Firebase Totp Setup
+      operationId: admin_firebase_totp_setup_api_admin_firebase_totp_setup_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminFirebaseTotpSetupRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/admin/firebase-totp-verify:
+    post:
+      summary: Admin Firebase Totp Verify
+      operationId: admin_firebase_totp_verify_api_admin_firebase_totp_verify_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminFirebaseTotpVerifyRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /admin/cloud-distribution:
     get:
       summary: Cloud Distribution
@@ -7747,6 +7813,41 @@ components:
       required:
       - message
       title: ActionStreamRequest
+    AdminFirebaseLoginRequest:
+      properties:
+        id_token:
+          type: string
+          title: Id Token
+          description: Firebase ID token
+      type: object
+      required:
+      - id_token
+      title: AdminFirebaseLoginRequest
+    AdminFirebaseTotpSetupRequest:
+      properties:
+        id_token:
+          type: string
+          title: Id Token
+          description: Firebase ID token
+      type: object
+      required:
+      - id_token
+      title: AdminFirebaseTotpSetupRequest
+    AdminFirebaseTotpVerifyRequest:
+      properties:
+        id_token:
+          type: string
+          title: Id Token
+          description: Firebase ID token
+        otp:
+          type: string
+          title: Otp
+          description: TOTP MFA OTP code
+      type: object
+      required:
+      - id_token
+      - otp
+      title: AdminFirebaseTotpVerifyRequest
     AgentStatsResponse:
       properties:
         agent_name:
