@@ -9,41 +9,61 @@ SupremeAI 2.0 প্রজেক্টের জন্য একটি স্ব
 এবং অন্যান্য সমস্যা খুঁজে বের করে।
 
 ব্যবহার:
-python scripts/quality/check_dependencies.py
+python scripts/security/check_dependencies.py
 """
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).parent.parent.parent
 
-def run_command(command: str, working_dir: Path) -> bool:
-    """একটি নির্দিষ্ট ডিরেক্টরিতে একটি শেল কমান্ড চালায় এবং সফল হয়েছে কিনা তা রিটার্ন করে।"""
+# বাংলা: workflow budget15মিনিট; প্রতিটি local check সর্বোচ্চ2মিনিট, hang নয়।
+COMMAND_TIMEOUT_SECONDS = 120
+
+
+def run_command(command: list[str], working_dir: Path) -> bool:
+    """বাংলা: trusted argv চালায়; missing tool/process failure কখনো সফল scan নয়।"""
+    if (
+        not isinstance(command, list)
+        or not command
+        or any(not isinstance(arg, str) for arg in command)
+        or not command[0].strip()
+    ):
+        print("❌ কমান্ডটি non-empty argv list হতে হবে; shell string নিষিদ্ধ।")
+        return False
+    executable = shutil.which(command[0])
+    if executable is None:
+        print(f"❌ প্রয়োজনীয় tool পাওয়া যায়নি: {command[0]}")
+        return False
     print(f"\n📂 ডিরেক্টরি: {working_dir}")
-    print(f"🚀 কমান্ড চালানো হচ্ছে: {command}")
-    print("-" * 40)
+    print(f"🚀 argv চালানো হচ্ছে: {command!r}")
     try:
-        # shell=True ব্যবহার করা হচ্ছে কারণ pnpm এবং poetry সরাসরি এক্সিকিউটেবল হতে পারে
+        # বাংলা: executable path-এ space বা args-এ shell syntax হলেও literal থাকবে।
         process = subprocess.run(
-            command,
-            shell=True,
+            [executable, *command[1:]],
+            shell=False,
             check=True,
             capture_output=True,
             text=True,
             cwd=working_dir,
+            timeout=COMMAND_TIMEOUT_SECONDS,
         )
         print(process.stdout)
         print("✅ কমান্ড সফলভাবে সম্পন্ন হয়েছে।")
         return True
-    except subprocess.CalledProcessError as e:
-        print("❌ কমান্ড ব্যর্থ হয়েছে।")
-        print(f"Return Code: {e.returncode}")
-        print("\n--- STDOUT ---")
-        print(e.stdout)
-        print("\n--- STDERR ---")
-        print(e.stderr)
-        return False
+    except subprocess.CalledProcessError as exc:
+        print(f"❌ কমান্ড ব্যর্থ হয়েছে (exit {exc.returncode})।")
+        print(exc.stdout)
+        print(exc.stderr)
+    except subprocess.TimeoutExpired:
+        print("❌ কমান্ডের সময়সীমা শেষ; check অসম্পূর্ণ।")
+    except OSError:
+        # বাংলা: PATH resolution-এর পর tool সরে যাওয়া/permission/cwd error-ও failure।
+        print("❌ কমান্ড চালানো যায়নি; tool/working directory পরীক্ষা করুন।")
+    return False
+
 
 def main():
     """মূল ফাংশন যা প্রজেক্টের সকল dependency স্ক্যান করে।"""
@@ -61,7 +81,7 @@ def main():
     # ট্র্যাকিংয়ে (issue #3704), false-RED CI-signal নয়।
     studio_dir = PROJECT_ROOT / "studio"
     if studio_dir.is_dir() and (studio_dir / "package.json").exists():
-        if not run_command("pnpm audit --prod", studio_dir):
+        if not run_command(["pnpm", "audit", "--prod"], studio_dir):
             print("\n🚨 Node.js ইকোসিস্টেমে নিরাপত্তা ঝুঁকি পাওয়া গেছে!")
             overall_success = False
     else:
@@ -72,13 +92,13 @@ def main():
     print("🐍 Python (Poetry) ecosystem স্ক্যান করা হচ্ছে...")
     backend_dir = PROJECT_ROOT / "core"
     # `poetry check` কমান্ডটি pyproject.toml এবং poetry.lock ফাইলের মধ্যে অসামঞ্জস্য পরীক্ষা করে।
-    if not run_command("poetry check", backend_dir):
+    if not run_command(["poetry", "check"], backend_dir):
         print("\n🚨 Poetry dependency-তে অসামঞ্জস্য পাওয়া গেছে!")
         overall_success = False
 
     print("\n" + "="*60)
     if overall_success:
-        print("✅ অভিনন্দন! সকল dependency স্ক্যান সফল হয়েছে এবং কোনো ঝুঁকি পাওয়া যায়নি।")
+        print("✅ অভিনন্দন! চালানো dependency checks সফল; Poetry check শুধু configuration consistency, CVE scan নয়।")
     else:
         print("❌ স্ক্যান ব্যর্থ হয়েছে। উপরে উল্লিখিত সমস্যাগুলো সমাধান করুন।")
         sys.exit(1) # CI/CD পাইপলাইনে ব্যর্থতা রিপোর্ট করার জন্য
