@@ -274,12 +274,12 @@ class TestStorageAndEndpoints(unittest.TestCase):
     @patch.dict(os.environ, {
         "SUPREMEAI_ADMIN_PASSWORD": "password123",
         # 2026-11-24: no default admin email in source anymore — tests must opt in.
-        "SUPREMEAI_ADMIN_LOGIN_EMAIL": "niloyjoy7@gmail.com",
+        "SUPREMEAI_ADMIN_LOGIN_EMAIL": "owner-admin@example.invalid",
         "SUPREMEAI_MASTER_KEY": "test-master-key-32-bytes-supersecret-token",
     })
     def test_08_auth_login_and_register(self):
         # 1. Login with username field (what studio authStore sends)
-        r_username = self.client.post("/api/v1/auth/login", json={"username": "niloyjoy7@gmail.com", "password": "password123"})
+        r_username = self.client.post("/api/v1/auth/login", json={"username": "owner-admin@example.invalid", "password": "password123"})
         self.assertEqual(r_username.status_code, 200)
         data = r_username.json()
         self.assertIn("access_token", data)
@@ -288,7 +288,7 @@ class TestStorageAndEndpoints(unittest.TestCase):
         self.assertIn("permissions", data)
 
         # 2. Login with email field
-        r_email = self.client.post("/api/v1/auth/login", json={"email": "niloyjoy7@gmail.com", "password": "password123"})
+        r_email = self.client.post("/api/v1/auth/login", json={"email": "owner-admin@example.invalid", "password": "password123"})
         self.assertEqual(r_email.status_code, 200)
 
         # 3. User registration — unique email per run so re-runs do not 409.
