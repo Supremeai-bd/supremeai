@@ -46,6 +46,49 @@ class ConfigSpec:
 
 
 CONFIG_SPECS: tuple[ConfigSpec, ...] = (
+    # বাংলা মন্তব্য (#1660): DR deployment metadata একমাত্র configuration SSOT-তেই।
+    ConfigSpec(
+        "DR_BACKUP_DESTINATION",
+        frozenset({ConfigClass.OPTIONAL}),
+        frozenset({ConfigSource.ENV}),
+        frozenset({"backend", "infra"}),
+        description="Off-container DR destination: s3://bucket/prefix বা supabase-storage://bucket/prefix; unset হলে backup fail-closed।",
+    ),
+    ConfigSpec(
+        "DR_BACKUP_ENCRYPTION_KEY",
+        frozenset({ConfigClass.OPTIONAL, ConfigClass.SECRET}),
+        frozenset({ConfigSource.ENV, ConfigSource.VAULT}),
+        frozenset({"backend", "infra"}),
+        description="ঐচ্ছিক DR Fernet URL-safe base64 32-byte key; restore-এর জন্য পৃথক secure vault-এ রাখুন, passphrase নয়।",
+    ),
+    ConfigSpec(
+        "DR_STAGING_DIR",
+        frozenset({ConfigClass.OPTIONAL}),
+        frozenset({ConfigSource.ENV}),
+        frozenset({"backend", "infra"}),
+        description="DR private temporary staging directory; durable backup destination নয়।",
+    ),
+    ConfigSpec(
+        "DR_ALLOW_EPHEMERAL_BACKUP",
+        frozenset({ConfigClass.OPTIONAL}),
+        frozenset({ConfigSource.ENV}),
+        frozenset({"backend", "infra"}),
+        description="শুধু explicit true + non-production ENV-এ local debug backup; production/prod/staging-এ অকার্যকর।",
+    ),
+    ConfigSpec(
+        "DR_BACKUP_RETENTION_DAYS",
+        frozenset({ConfigClass.OPTIONAL}),
+        frozenset({ConfigSource.ENV}),
+        frozenset({"backend", "infra"}),
+        description="Standalone local DR residue retention days; remote artifact deletion করে না।",
+    ),
+    ConfigSpec(
+        "DR_BACKUP_MAX_BYTES",
+        frozenset({ConfigClass.OPTIONAL}),
+        frozenset({ConfigSource.ENV}),
+        frozenset({"backend", "infra"}),
+        description="DR artifact/decompressed ZIP safety ceiling bytes; default 512 MiB, provider quota নয়।",
+    ),
     # ── Chat latency / relay tuning (2026-11-20 latency work) ──────────────
     # Registered so these can never become "read in code but undocumented" —
     # the class that left 700 vars out of .env.example before the env-SSOT
