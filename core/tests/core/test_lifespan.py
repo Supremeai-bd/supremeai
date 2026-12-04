@@ -172,12 +172,11 @@ class TestAppLifespan:
             # The HTTP client used in shutdown will be the one returned by httpx.AsyncClient()
             mock_http_client = mocks["httpx_client"].return_value
 
-            mock_pool = AsyncMock()
-            mock_pool.close = AsyncMock()
-            mock_get_pool = stack.enter_context(
-                patch("core.shutdown.get_db_pool", new_callable=AsyncMock)
+            # বাংলা মন্তব্য (#1580): shutdown এখন `get_db_pool().close()` নয়, lazy-import করা
+            # `core.database.pgbouncer_pool.dispose_db_pool()` ডাকে — সেই আসল target mock।
+            mock_dispose = stack.enter_context(
+                patch("core.database.pgbouncer_pool.dispose_db_pool", new_callable=AsyncMock)
             )
-            mock_get_pool.return_value = mock_pool
 
             mock_orch = MagicMock()
             mock_orch.stop = AsyncMock()
@@ -186,6 +185,7 @@ class TestAppLifespan:
             await _run_lifespan(mock_app)
 
             mock_http_client.aclose.assert_called_once()
+            mock_dispose.assert_awaited_once()
 
     @pytest.mark.anyio
     async def test_shutdown_cancels_background_tasks(self):
@@ -204,12 +204,11 @@ class TestAppLifespan:
                 )
             )
 
-            mock_pool = AsyncMock()
-            mock_pool.close = AsyncMock()
-            mock_get_pool = stack.enter_context(
-                patch("core.shutdown.get_db_pool", new_callable=AsyncMock)
+            # বাংলা মন্তব্য (#1580): shutdown এখন `get_db_pool().close()` নয়, lazy-import করা
+            # `core.database.pgbouncer_pool.dispose_db_pool()` ডাকে — সেই আসল target mock।
+            stack.enter_context(
+                patch("core.database.pgbouncer_pool.dispose_db_pool", new_callable=AsyncMock)
             )
-            mock_get_pool.return_value = mock_pool
 
             mock_orch = MagicMock()
             mock_orch.stop = AsyncMock()
@@ -228,6 +227,11 @@ class TestAppLifespan:
 
         with contextlib.ExitStack() as stack:
             _apply_common_patches(stack)
+            # বাংলা মন্তব্য (#1580): DB URL না দিলে `settings.supabase_database_url` None —
+            # তখন startup-এ `"sqlite" in None` TypeError হয়ে db "optional_offline" হতো, যা
+            # এই teardown-চুক্তির সাথে অসম্পর্কিত। deterministic startup-এর জন্য SQLite URL।
+            mock_settings_services = stack.enter_context(patch("core.startup.services.settings"))
+            mock_settings_services.supabase_database_url = "sqlite+aiosqlite:///:memory:"
 
             # shutdown.py uses `from core.cache.redis_manager import redis_manager`
             mock_redis_shutdown = stack.enter_context(patch("core.shutdown.redis_manager"))
@@ -236,7 +240,7 @@ class TestAppLifespan:
             # ISOLATION/CONTRACT FIX (#2551, run 36595123376): মডুলারাইজড
             # lifespan রি-ফ্যাক্টরের পর থেকে shutdown পথ আর subsystem_status
             # লেখে না — status এখন startup-time snapshot (লেখক: core/startup/
-            # services.py:108 ও api/server.py:46)। init_db_pool সফল মক হওয়ায়
+            # services.py:108 ও api/server.py:46)। SQLite URL-এ pool init skip হওয়ায়
             # db-র সঠিক মান "up"। এই টেস্টের বাস্তব চুক্তি: teardown-এর
             # redis-exception লাইফস্প্যান ক্র্যাশ করায় না + startup-status
             # অক্ষত থাকে। (আগের assertion shutdown-time db-"down" আশা করত —
