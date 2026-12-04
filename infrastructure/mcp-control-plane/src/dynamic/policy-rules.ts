@@ -13,6 +13,7 @@
  *   format · C4 UNIQUE (rule_type, rule_id) · C6 audit logging · C11 kill-switch
  *   (MCP_TOOL_POLICY_ENABLED=off) · C13 idempotent writes.
  */
+import { mapCommonMeta } from "./store-helpers.js";
 import { z } from "zod";
 import {
   getControlPlaneHealth,
@@ -50,16 +51,10 @@ export interface PolicyRule {
 /** Map a raw Supabase row (snake_case) to the PolicyRule interface (camelCase). */
 function mapPolicyRow(row: Record<string, unknown>): PolicyRule {
   return {
-    id: String(row.id ?? ""),
+    ...mapCommonMeta(row),
     ruleType: String(row.rule_type ?? "") as PolicyRuleType,
     ruleId: String(row.rule_id ?? ""),
     config: (row.config ?? {}) as Record<string, unknown>,
-    priority: Number(row.priority ?? 0),
-    enabled: Boolean(row.enabled),
-    description: (row.description as string | null) ?? null,
-    updatedBy: (row.updated_by as string | null) ?? null,
-    createdAt: String(row.created_at ?? ""),
-    updatedAt: String(row.updated_at ?? ""),
   };
 }
 

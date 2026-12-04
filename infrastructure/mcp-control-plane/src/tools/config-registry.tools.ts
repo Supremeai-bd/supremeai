@@ -17,7 +17,7 @@ import {
   getConfigRegistryHealth,
   type ConfigType,
 } from "../dynamic/config-registry.js";
-import { DYNAMIC_WRITE_COMMON_FIELDS, mcpJsonOk, mcpTextError, requireAdminScope } from "./admin-scope.js";
+import { commonWriteOpts, DYNAMIC_WRITE_COMMON_FIELDS, mcpJsonOk, mcpTextError, requireAdminScope } from "./admin-scope.js";
 
 const CONFIG_TYPES = [
   "label_policy", "docs_source", "notify_channel",
@@ -90,9 +90,7 @@ export async function registerConfigRegistryTools(server: McpServer): Promise<vo
           configType: args.config_type as ConfigType,
           configKey: args.config_key,
           configValue: args.config_value ?? {},
-          priority: args.priority ?? 100,
-          enabled: args.enabled ?? true,
-          description: args.description ?? null,
+          ...commonWriteOpts(args),
         },
         scope.actor ?? "admin",
       );

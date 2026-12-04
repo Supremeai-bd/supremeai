@@ -23,3 +23,13 @@ export const mcpTextError = (text: string) => ({
 export const mcpJsonOk = (data: unknown) => ({
   content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
 });
+
+export const commonWriteOpts = (args: {
+  priority?: number;
+  enabled?: boolean;
+  description?: string | null;
+}) => ({
+  priority: args.priority ?? 100,
+  enabled: args.enabled ?? true,
+  description: args.description ?? null,
+});

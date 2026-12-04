@@ -20,7 +20,7 @@ import {
   getPolicyRulesHealth,
   type PolicyRuleType,
 } from "../dynamic/policy-rules.js";
-import { DYNAMIC_WRITE_COMMON_FIELDS, mcpJsonOk, mcpTextError, requireAdminScope } from "./admin-scope.js";
+import { commonWriteOpts, DYNAMIC_WRITE_COMMON_FIELDS, mcpJsonOk, mcpTextError, requireAdminScope } from "./admin-scope.js";
 
 const RULE_TYPES = [
   "provider", "service_circle", "capability", "remediation",
@@ -93,9 +93,7 @@ export async function registerPolicyRulesTools(server: McpServer): Promise<void>
           ruleType: args.rule_type as PolicyRuleType,
           ruleId: args.rule_id,
           config: args.config ?? {},
-          priority: args.priority ?? 100,
-          enabled: args.enabled ?? true,
-          description: args.description ?? null,
+          ...commonWriteOpts(args),
         },
         scope.actor ?? "admin",
       );
