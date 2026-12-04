@@ -246,7 +246,8 @@ class ReferenceAndTransportTests(unittest.TestCase):
             def read(self):
                 return self.body
         for body in [b'{}', b'not json']:
-            api = life.GitHub(token="offline-test-token", opener=lambda *a, **k: Response(body))
+            # বাংলা মন্তব্য: B023 — default-arg binding; opener একই iteration-এ synchronously ডাকা হয়, তাই behavior অপরিবর্তিত।
+            api = life.GitHub(token="offline-test-token", opener=lambda *a, _body=body, **k: Response(_body))
             with self.assertRaises(ValueError):
                 api.call("test", pages=True)
 
