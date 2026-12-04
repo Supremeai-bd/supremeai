@@ -1,7 +1,14 @@
+import json
 import unittest
 
+import pytest
+
 from scripts.ci.sync_graph_to_memory import (
+    analyze_blast_radius,
+    audit_graph_health,
+    build_stdlib_fallback_graph,
     format_entities_for_memory,
+    load_or_build_graph,
     query_symbol,
     self_test,
     trace_node_relations,
@@ -32,6 +39,186 @@ class TestSyncGraphToMemory(unittest.TestCase):
         payload = format_entities_for_memory(graph, "studio")
         self.assertEqual(payload["entity_count"], 2)
         self.assertEqual(payload["relation_count"], 1)
+
+
+# বাংলা মন্তব্য: বাস্তব tmp-repo দিয়ে resolver যাচাই; runtime project import নয়।
+def _fixture_graph(tmp_path, files, scan_dirs=("core", "gateway", "scripts", "tests")):
+    for name, source in files.items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(source, encoding="utf-8")
+    return build_stdlib_fallback_graph(tmp_path, scan_dirs=scan_dirs)
+
+
+def _imports(graph, source):
+    return {edge["target"].removeprefix("file:") for edge in graph["links"]
+            if edge["relation"] == "imports" and edge["source"] == f"file:{source}"}
+
+
+@pytest.mark.parametrize("source,statement,target", [
+    ("core/pkg/use.py", "from .sibling import value", "core/pkg/sibling.py"),
+    ("core/pkg/use.py", "from ..config import value", "core/config.py"),
+    ("core/pkg/use.py", "from .. import config", "core/config.py"),
+    ("core/pkg/use.py", "from . import sibling", "core/pkg/sibling.py"),
+    ("core/pkg/__init__.py", "from . import sibling", "core/pkg/sibling.py"),
+    ("core/pkg/deep/use.py", "from ...config import value", "core/config.py"),
+])
+def test_relative_imports_use_the_importers_package(tmp_path, source, statement, target):
+    graph = _fixture_graph(tmp_path, {
+        "core/config.py": "value = 1", "gateway/config.py": "value = 2",
+        "core/pkg/sibling.py": "value = 3", "gateway/sibling.py": "value = 4",
+        source: statement,
+    })
+    assert _imports(graph, source) == {target}
+
+
+def test_relative_missing_module_never_falls_back_to_another_layer(tmp_path):
+    graph = _fixture_graph(tmp_path, {
+        "core/pkg/use.py": "from .config import value",
+        "gateway/config.py": "value = 2",
+    })
+    assert _imports(graph, "core/pkg/use.py") == set()
+
+
+def test_relative_import_beyond_top_level_is_not_guessed(tmp_path):
+    graph = _fixture_graph(tmp_path, {
+        "core/use.py": "from ...config import value",
+        "gateway/config.py": "value = 2",
+    })
+    assert _imports(graph, "core/use.py") == set()
+    assert graph["import_diagnostics"][0]["reason"] == "relative-beyond-top-level"
+
+
+def test_canonical_module_wins_over_a_stripped_alias(tmp_path):
+    graph = _fixture_graph(tmp_path, {
+        "core/use.py": "import core.config",
+        "core/config.py": "value = 1",
+        "gateway/core/config.py": "value = 2",
+    })
+    assert _imports(graph, "core/use.py") == {"core/config.py"}
+    assert graph["import_diagnostics"] == []
+
+
+def test_ambiguous_alias_reports_candidates_without_an_edge(tmp_path):
+    graph = _fixture_graph(tmp_path, {
+        "core/use.py": "from config import value",
+        "core/config.py": "value = 1", "gateway/config.py": "value = 2",
+    })
+    assert _imports(graph, "core/use.py") == set()
+    assert graph["import_diagnostics"] == [{
+        "source_file": "core/use.py", "line": 1, "module": "config",
+        "reason": "ambiguous-alias", "candidates": ["core/config.py", "gateway/config.py"],
+    }]
+
+
+def test_unique_legacy_alias_still_resolves(tmp_path):
+    graph = _fixture_graph(tmp_path, {
+        "tests/test_use.py": "from brain.router import Router",
+        "core/brain/router.py": "class Router: pass",
+    })
+    assert _imports(graph, "tests/test_use.py") == {"core/brain/router.py"}
+
+
+def test_explicit_cross_layer_imports_remain_real_findings(tmp_path):
+    graph = _fixture_graph(tmp_path, {
+        "core/use.py": "import gateway.config\nfrom scripts.tool import run",
+        "gateway/config.py": "value = 1", "scripts/tool.py": "def run(): pass",
+    })
+    report = audit_graph_health(graph, tmp_path)
+    assert report["layer_violations"] == [
+        "core/use.py -> gateway/config.py", "core/use.py -> scripts/tool.py",
+    ]
+
+
+def test_repeated_imports_produce_only_one_file_edge(tmp_path):
+    graph = _fixture_graph(tmp_path, {
+        "core/use.py": "import core.config\nfrom core.config import a, b\nimport core.config",
+        "core/config.py": "a = b = 1",
+    })
+    edges = [edge for edge in graph["links"] if edge["relation"] == "imports"]
+    assert edges == [{"source": "file:core/use.py", "target": "file:core/config.py", "relation": "imports"}]
+
+
+def test_scan_order_does_not_change_graph_or_ambiguity(tmp_path):
+    files = {
+        "core/use.py": "import config", "core/config.py": "value = 1",
+        "gateway/config.py": "value = 2", "scripts/use.py": "import core.config",
+    }
+    forward = _fixture_graph(tmp_path, files)
+    reverse = build_stdlib_fallback_graph(tmp_path, scan_dirs=("tests", "scripts", "gateway", "core", "core"))
+    assert forward == reverse
+
+
+def test_package_initializer_has_python_precedence_over_same_name_file(tmp_path):
+    graph = _fixture_graph(tmp_path, {
+        "core/use.py": "import core.config",
+        "core/config.py": "value = 1", "core/config/__init__.py": "value = 2",
+    })
+    assert _imports(graph, "core/use.py") == {"core/config/__init__.py"}
+
+
+def test_relative_cycles_are_detected(tmp_path):
+    graph = _fixture_graph(tmp_path, {
+        "core/a.py": "from . import b", "core/b.py": "from . import a",
+    })
+    assert audit_graph_health(graph, tmp_path)["import_cycles"] == [["core/a.py", "core/b.py"]]
+
+
+def test_reports_keep_ambiguity_visible(tmp_path):
+    graph = _fixture_graph(tmp_path, {
+        "core/use.py": "import config", "core/config.py": "value = 1", "gateway/config.py": "value = 2",
+    })
+    for report in (audit_graph_health(graph, tmp_path), analyze_blast_radius(graph, ["core/use.py"], tmp_path)):
+        assert report["import_diagnostic_count"] == 1
+        assert report["import_diagnostics"] == graph["import_diagnostics"]
+
+
+def test_self_test_is_independent_of_callers_test_tree(tmp_path, monkeypatch):
+    extra = tmp_path / "tests/test_extra_model_router.py"
+    extra.parent.mkdir()
+    extra.write_text("", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert self_test() == 0
+
+
+def test_package_and_explicit_child_imports_are_both_preserved(tmp_path):
+    graph = _fixture_graph(tmp_path, {
+        "core/use.py": "from core.pkg import child\nfrom core.pkg import *",
+        "core/pkg/__init__.py": "value = 1", "core/pkg/child.py": "value = 2",
+    })
+    assert _imports(graph, "core/use.py") == {"core/pkg/__init__.py", "core/pkg/child.py"}
+
+
+def test_cached_graph_without_diagnostics_is_not_reported_as_verified(tmp_path):
+    graph = {"nodes": [], "links": [], "provenance": "cached-graph"}
+    for report in (audit_graph_health(graph, tmp_path), analyze_blast_radius(graph, [], tmp_path)):
+        assert report["import_diagnostics_available"] is False
+    assert "import_diagnostics" not in graph
+
+
+def test_ambiguous_package_cannot_guess_from_a_unique_child(tmp_path):
+    graph = _fixture_graph(tmp_path, {
+        "core/use.py": "from pkg import child",
+        "core/pkg/__init__.py": "", "gateway/pkg/__init__.py": "",
+        "core/pkg/child.py": "value = 1",
+    })
+    assert _imports(graph, "core/use.py") == set()
+    assert graph["import_diagnostics"][0]["module"] == "pkg"
+
+
+def test_existing_cached_graph_is_loaded_without_fallback_rebuild(tmp_path, monkeypatch):
+    path = tmp_path / "graphify-out/graph.json"
+    path.parent.mkdir()
+    cached = {"nodes": [{"id": "cached"}], "links": [], "provenance": "fixture-cache"}
+    path.write_text(json.dumps(cached), encoding="utf-8")
+    import scripts.ci.sync_graph_to_memory as engine
+
+    def unexpected_rebuild(*args, **kwargs):
+        raise AssertionError("বাংলা মন্তব্য: cached graph lifecycle বদলানো যাবে না")
+
+    monkeypatch.setattr(engine, "build_stdlib_fallback_graph", unexpected_rebuild)
+    assert load_or_build_graph(tmp_path) == cached
+    assert json.loads(path.read_text(encoding="utf-8")) == cached
 
 
 if __name__ == "__main__":
