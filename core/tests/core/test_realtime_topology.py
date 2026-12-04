@@ -13,18 +13,19 @@ from typing import Any
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-BACKEND = REPO_ROOT / "backend"
+# বাংলা মন্তব্য (#1580): পুরনো `backend/{api,core}` লেআউট এখন `core/` — `backend/core/*`
+# সরাসরি `core/*`-এ, `backend/api` → `core/api`।
+CORE_DIR = Path(__file__).resolve().parents[2]
 
 
 class TestVoiceTransport:
     def test_orphan_sse_file_deleted(self):
-        assert not (BACKEND / "api" / "routes" / "stream_voice_sse.py").exists(), (
+        assert not (CORE_DIR / "api" / "routes" / "stream_voice_sse.py").exists(), (
             "stream_voice_sse had zero consumers — orphan must stay deleted"
         )
 
     def test_routers_no_longer_register_voice_sse(self):
-        routers = (BACKEND / "api" / "routers.py").read_text(encoding="utf-8")
+        routers = (CORE_DIR / "api" / "routers.py").read_text(encoding="utf-8")
         active = [
             line
             for line in routers.splitlines()
@@ -33,7 +34,7 @@ class TestVoiceTransport:
         assert active == [], "stream_voice_sse must not be registered"
 
     def test_live_ws_voice_still_mounted(self):
-        routers = (BACKEND / "api" / "routers.py").read_text(encoding="utf-8")
+        routers = (CORE_DIR / "api" / "routers.py").read_text(encoding="utf-8")
         ws_registered = any(
             '"path": "api.routes.websocket_voice"' in line and not line.strip().startswith("#")
             for line in routers.splitlines()
@@ -43,20 +44,23 @@ class TestVoiceTransport:
 
 class TestZombieAgentManager:
     def test_websocket_agent_module_deleted(self):
-        assert not (BACKEND / "api" / "routes" / "websocket_agent.py").exists()
+        assert not (CORE_DIR / "api" / "routes" / "websocket_agent.py").exists()
 
     def test_no_runtime_references_remain(self):
         offenders: list[str] = []
-        scan_roots = [BACKEND / "core", BACKEND / "api" / "routes"]
+        scan_roots = [CORE_DIR, CORE_DIR / "api" / "routes"]
         for root in scan_roots:
             for py in root.rglob("*.py"):
+                # বাংলা মন্তব্য: core/ এখন tests-ও ধারণ করে — runtime কোড-ই স্ক্যানের বিষয়।
+                if (CORE_DIR / "tests") in py.parents:
+                    continue
                 for line in py.read_text(encoding="utf-8").splitlines():
                     if "websocket_agent" in line and not line.strip().startswith("#"):
                         offenders.append(f"{py.name}: {line.strip()[:60]}")
         assert offenders == [], f"zombie references remain: {offenders}"
 
     def test_commandcenter_reports_no_fake_ws_metric(self):
-        cc = (BACKEND / "api" / "routes" / "commandcenter" / "__init__.py").read_text(
+        cc = (CORE_DIR / "api" / "routes" / "commandcenter" / "__init__.py").read_text(
             encoding="utf-8"
         )
         assert "active_connections" not in cc, "structurally-always-zero metric must stay removed"
@@ -102,7 +106,7 @@ class TestTaskCompletionNotifications:
         assert "task:t-1" in captured and json.loads(captured["task:t-1"])["status"] == "completed"
 
     def test_task_queue_sources_publish_to_pubsub_not_ws(self):
-        text = (BACKEND / "core" / "queue" / "task_queue.py").read_text(encoding="utf-8")
+        text = (CORE_DIR / "task_queue" / "task_queue.py").read_text(encoding="utf-8")
         assert "websocket_agent" not in text
         assert "dashboard_events" in text
         assert "global_pubsub" in text

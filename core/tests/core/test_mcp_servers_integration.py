@@ -215,7 +215,7 @@ class TestMCPServerSync:
             "mcp_workspace",
         ]
         for server in servers:
-            spec = importlib.util.find_spec(f"tools.mcp.{server}")
+            spec = importlib.util.find_spec(f"core.tools.mcp.{server}")
             assert spec is not None, f"tools.{server} module not found"
 
     def test_mcp_servers_have_fastmcp_instance(self):
@@ -265,7 +265,10 @@ class TestMCPServerSync:
 
     def test_mcp_servers_run(self):
         """MCP সার্ভারগুলো run() মেথড কল করলে রান হয় কিনা যাচাই।"""
-        from core.tools import mcp_cloud_deploy, mcp_supabase
+        # বাংলা মন্তব্য: canonical `core.tools.mcp.*` — `core.tools`-এর lazy alias
+        # `tools.mcp.*` কপি import করে `core.tools.mcp` attribute বদলে দিত, ফলে পরের
+        # টেস্টের string-patch ভুল module-এ পড়ত (order-dependent লাল)।
+        from core.tools.mcp import mcp_cloud_deploy, mcp_supabase
 
         with patch.object(mcp_cloud_deploy.mcp, "run") as mock_run_cloud:
             mcp_cloud_deploy.mcp.run()
@@ -673,7 +676,7 @@ class TestSupabaseMCPExtended:
     @pytest.mark.asyncio
     async def test_execute_sql_missing_db_url(self, monkeypatch):
         """Execute SQL এ ডাটাবেস URL না থাকলে ব্যর্থ হয়।"""
-        monkeypatch.setattr("tools.mcp.mcp_supabase._get_supabase_db_url", lambda: "")
+        monkeypatch.setattr("core.tools.mcp.mcp_supabase._get_supabase_db_url", lambda: "")
         from core.tools.mcp.mcp_supabase import (
             ExecuteQueryInput,
             ResponseFormat,
@@ -710,7 +713,7 @@ class TestSupabaseMCPExtended:
             supabase_execute_sql,
         )
 
-        with patch("tools.mcp.mcp_supabase._get_connection") as mock_conn:
+        with patch("core.tools.mcp.mcp_supabase._get_connection") as mock_conn:
             mock_cursor = MagicMock()
             mock_cursor.fetchall.return_value = []
             mock_cursor.description = []
@@ -735,7 +738,7 @@ class TestSupabaseMCPExtended:
             supabase_execute_sql,
         )
 
-        with patch("tools.mcp.mcp_supabase._get_connection") as mock_conn:
+        with patch("core.tools.mcp.mcp_supabase._get_connection") as mock_conn:
             mock_cursor = MagicMock()
             mock_cursor.fetchall.return_value = [(1, "test"), (2, "test2")]
             mock_cursor.description = [("id",), ("name",)]
@@ -767,7 +770,7 @@ class TestSupabaseMCPExtended:
         monkeypatch.setenv("ADMIN_AUTHORIZED", "true")
         from core.tools.mcp.mcp_supabase import CreateTableInput, supabase_create_table
 
-        with patch("tools.mcp.mcp_supabase._get_connection") as mock_conn:
+        with patch("core.tools.mcp.mcp_supabase._get_connection") as mock_conn:
             mock_conn.return_value = MagicMock(
                 cursor=MagicMock(), commit=MagicMock(), close=MagicMock()
             )
@@ -782,7 +785,7 @@ class TestSupabaseMCPExtended:
     @pytest.mark.asyncio
     async def test_run_migration_missing_db_url(self, monkeypatch):
         """Run Migration এ ডাটাবেস URL না থাকলে ব্যর্থ হয়।"""
-        monkeypatch.setattr("tools.mcp.mcp_supabase._get_supabase_db_url", lambda: "")
+        monkeypatch.setattr("core.tools.mcp.mcp_supabase._get_supabase_db_url", lambda: "")
         from core.tools.mcp.mcp_supabase import MigrationInput, supabase_run_migration
 
         params = MigrationInput(
@@ -800,7 +803,7 @@ class TestSupabaseMCPExtended:
         monkeypatch.setenv("ADMIN_AUTHORIZED", "true")
         from core.tools.mcp.mcp_supabase import MigrationInput, supabase_run_migration
 
-        with patch("tools.mcp.mcp_supabase._get_connection") as mock_conn:
+        with patch("core.tools.mcp.mcp_supabase._get_connection") as mock_conn:
             mock_cursor = MagicMock()
             mock_cursor.fetchone.return_value = [1]
             mock_conn.return_value = MagicMock(
@@ -834,7 +837,7 @@ class TestSupabaseMCPExtended:
     @pytest.mark.asyncio
     async def test_list_tables_missing_db_url(self, monkeypatch):
         """List Tables এ ডাটাবেস URL না থাকলে ব্যর্থ হয়।"""
-        monkeypatch.setattr("tools.mcp.mcp_supabase._get_supabase_db_url", lambda: "")
+        monkeypatch.setattr("core.tools.mcp.mcp_supabase._get_supabase_db_url", lambda: "")
         from core.tools.mcp.mcp_supabase import supabase_list_tables
 
         result = await supabase_list_tables()
@@ -846,7 +849,7 @@ class TestSupabaseMCPExtended:
         """List Tables সফল হয়।"""
         from core.tools.mcp.mcp_supabase import supabase_list_tables
 
-        with patch("tools.mcp.mcp_supabase._get_connection") as mock_conn:
+        with patch("core.tools.mcp.mcp_supabase._get_connection") as mock_conn:
             mock_cursor = MagicMock()
             mock_cursor.fetchall.return_value = [
                 ("users", "BASE TABLE"),
@@ -992,13 +995,16 @@ class TestHelperFunctions:
 
         assert _check_admin_auth() is False
 
-    def test_check_admin_auth_default(self):
+    def test_check_admin_auth_default(self, monkeypatch):
         """অ্যাডমিন অথেন্টিকেশন ডিফল্টভাবে False।"""
-        import os
+        from core.config import Settings, settings
 
-        # যদি ভ্যারিয়েবল না থাকে
-        if "ADMIN_AUTHORIZED" in os.environ:
-            del os.environ["ADMIN_AUTHORIZED"]
+        # বাংলা মন্তব্য: env নেই + settings ডিফল্ট (autouse fixture settings-এও "true"
+        # বসায়; আগে raw `del os.environ` পরের টেস্টে লিক করত)।
+        monkeypatch.delenv("ADMIN_AUTHORIZED", raising=False)
+        monkeypatch.setattr(
+            settings, "admin_authorized", Settings.model_fields["admin_authorized"].default
+        )
 
         from core.tools.mcp.mcp_cloud_deploy import _check_admin_auth
 
@@ -1560,7 +1566,7 @@ class TestInputValidation:
             supabase_execute_sql,
         )
 
-        with patch("tools.mcp.mcp_supabase._get_connection") as mock_conn:
+        with patch("core.tools.mcp.mcp_supabase._get_connection") as mock_conn:
             mock_cursor = MagicMock()
             mock_cursor.fetchall.return_value = [(1, "Alice"), (2, "Bob")]
             mock_cursor.description = [("id",), ("name",)]
@@ -1583,7 +1589,7 @@ class TestInputValidation:
             supabase_execute_sql,
         )
 
-        with patch("tools.mcp.mcp_supabase._get_connection") as mock_conn:
+        with patch("core.tools.mcp.mcp_supabase._get_connection") as mock_conn:
             mock_cursor = MagicMock()
             mock_cursor.fetchall.return_value = []
             mock_cursor.description = []
@@ -1605,7 +1611,7 @@ class TestInputValidation:
             supabase_execute_sql,
         )
 
-        with patch("tools.mcp.mcp_supabase._get_connection") as mock_conn:
+        with patch("core.tools.mcp.mcp_supabase._get_connection") as mock_conn:
             mock_cursor = MagicMock()
             mock_cursor.rowcount = 1
             mock_cursor.description = None
@@ -1630,7 +1636,7 @@ class TestInputValidation:
             supabase_execute_sql,
         )
 
-        with patch("tools.mcp.mcp_supabase._get_connection") as mock_conn:
+        with patch("core.tools.mcp.mcp_supabase._get_connection") as mock_conn:
             mock_cursor = MagicMock()
             mock_cursor.fetchall.return_value = [(1,)]
             mock_cursor.description = [("id",)]
@@ -1654,7 +1660,7 @@ class TestInputValidation:
             supabase_execute_sql,
         )
 
-        with patch("tools.mcp.mcp_supabase._get_connection") as mock_conn:
+        with patch("core.tools.mcp.mcp_supabase._get_connection") as mock_conn:
             mock_conn.return_value = None
 
             params = ExecuteQueryInput(query="SELECT 1", response_format=ResponseFormat.JSON)
@@ -1671,7 +1677,7 @@ class TestInputValidation:
             supabase_execute_sql,
         )
 
-        with patch("tools.mcp.mcp_supabase._get_connection") as mock_conn:
+        with patch("core.tools.mcp.mcp_supabase._get_connection") as mock_conn:
             mock_cursor = MagicMock()
             mock_cursor.execute.side_effect = Exception("syntax error at line 1")
             mock_conn.return_value = MagicMock(cursor=lambda: mock_cursor, close=MagicMock())
@@ -1691,7 +1697,7 @@ class TestInputValidation:
             supabase_execute_sql,
         )
 
-        with patch("tools.mcp.mcp_supabase._get_connection") as mock_conn:
+        with patch("core.tools.mcp.mcp_supabase._get_connection") as mock_conn:
             mock_conn.return_value = None
 
             params = ExecuteQueryInput(query="SELECT 1", response_format=ResponseFormat.JSON)
@@ -1708,7 +1714,7 @@ class TestInputValidation:
             supabase_execute_sql,
         )
 
-        with patch("tools.mcp.mcp_supabase._get_connection") as mock_conn:
+        with patch("core.tools.mcp.mcp_supabase._get_connection") as mock_conn:
             mock_cursor = MagicMock()
             mock_cursor.fetchall.return_value = []
             mock_cursor.description = []
@@ -1732,7 +1738,7 @@ class TestInputValidation:
 
         rows = [(i, f"name{i}") for i in range(150)]
 
-        with patch("tools.mcp.mcp_supabase._get_connection") as mock_conn:
+        with patch("core.tools.mcp.mcp_supabase._get_connection") as mock_conn:
             mock_cursor = MagicMock()
             mock_cursor.fetchall.return_value = rows
             mock_cursor.description = [("id",), ("name",)]
@@ -1751,7 +1757,7 @@ class TestInputValidation:
         monkeypatch.setenv("ADMIN_AUTHORIZED", "true")
         from core.tools.mcp.mcp_supabase import CreateTableInput, supabase_create_table
 
-        with patch("tools.mcp.mcp_supabase._get_connection") as mock_conn:
+        with patch("core.tools.mcp.mcp_supabase._get_connection") as mock_conn:
             mock_conn.return_value = MagicMock(
                 cursor=MagicMock(), commit=MagicMock(), close=MagicMock()
             )
@@ -1767,7 +1773,7 @@ class TestInputValidation:
         monkeypatch.setenv("ADMIN_AUTHORIZED", "true")
         from core.tools.mcp.mcp_supabase import MigrationInput, supabase_run_migration
 
-        with patch("tools.mcp.mcp_supabase._get_connection") as mock_conn:
+        with patch("core.tools.mcp.mcp_supabase._get_connection") as mock_conn:
             mock_cursor = MagicMock()
             mock_cursor.fetchone.return_value = [1]
             mock_conn.return_value = MagicMock(
@@ -1786,7 +1792,7 @@ class TestInputValidation:
         """মাইগ্রেশন সফল হলে DOWN SQL এক্সিকিউট হয় না।"""
         from core.tools.mcp.mcp_supabase import MigrationInput, supabase_run_migration
 
-        with patch("tools.mcp.mcp_supabase._get_connection") as mock_conn:
+        with patch("core.tools.mcp.mcp_supabase._get_connection") as mock_conn:
             mock_cursor = MagicMock()
             mock_cursor.fetchone.return_value = None
             mock_conn.return_value = MagicMock(
@@ -1941,7 +1947,7 @@ class TestNeonMCPExtended:
         mock_cur.fetchall.return_value = [(1, "Test Item")]
         mock_conn.cursor.return_value = mock_cur
 
-        with patch("tools.mcp.mcp_neon._get_connection", return_value=mock_conn):
+        with patch("core.tools.mcp.mcp_neon._get_connection", return_value=mock_conn):
             result = await neon_execute_sql(
                 ExecuteQueryInput(query="SELECT * FROM items;", response_format=ResponseFormat.JSON)
             )

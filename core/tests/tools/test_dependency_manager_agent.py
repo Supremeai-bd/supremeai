@@ -26,7 +26,7 @@ from unittest.mock import AsyncMock
 import pytest
 from core.tools.code.dependency_manager_agent import DependencyManagerAgent
 
-import tools.code.dependency_manager_agent as dma_module
+dma_module = sys.modules[DependencyManagerAgent.__module__]  # বাংলা মন্তব্য (#1580): class-এর নিজস্ব module — পূর্ণ suite-এ `core.tools` alias হলেও একই অবজেক্ট
 
 # --------------------------------------------------------------------------- #
 # Harness                                                                     #
