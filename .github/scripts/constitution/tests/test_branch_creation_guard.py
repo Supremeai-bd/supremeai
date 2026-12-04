@@ -760,7 +760,12 @@ class PolicySsotTests(unittest.TestCase):
         self.assertTrue(bcp.get("require_claim"))
         gate = (data.get("gates") or {}).get("branch_creation_gate")
         self.assertEqual(gate.get("workflow"), "branch-creation-guard.yml")
-        self.assertTrue(gate.get("wired"))
+        # বাংলা (#1580 audit): branch-creation-guard.yml এই রিপোতে নেই (Workflow Diet #67-এ
+        # create-trigger অবসর; নিচের WorkflowWiringTests-ও ফাইল না থাকলে fixture ব্যবহার করে) —
+        # তাই gate সৎভাবে wired=false। ফাইল ফিরে এলে wired=true করা যাবে; সেই চুক্তি
+        # tests/ci/test_constitution_gate_wiring.py যাচাই করে।
+        wired = bool(gate.get("wired"))
+        self.assertEqual(wired, WORKFLOW.is_file())
 
     def test_load_branch_policy_merges_rules_over_default(self):
         pol = guard.load_branch_policy(RULES)

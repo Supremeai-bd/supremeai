@@ -32,7 +32,7 @@ class WorkspaceCommand(BaseModel):
 
 class PRRequest(BaseModel):
     user_id: str
-    repo_name: str  # e.g., "paykaribazaronline/supremeai"
+    repo_name: str  # e.g., "Supremeai-bd/supremeai"
     file_path: str
     code: str
     prompt: str

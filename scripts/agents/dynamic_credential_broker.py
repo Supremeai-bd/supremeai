@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
-REPO = os.environ.get("GH_REPO", "SaifulHaqueNiloy/supremeai")
+REPO = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
 
 # Role -> vault keys that role is allowed to access
 # ROOT FIX (#2923): task-wise scoping - watcher gets CLOUDFLARE/RENDER keys,

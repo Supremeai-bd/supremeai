@@ -40,7 +40,7 @@ class SyncGuardAgent:
         audit_report = {"status": "SYNC_OK", "issues": [], "timestamp": self._get_timestamp()}
 
         # 1. Check Infrastructure Blueprint Sync
-        infra_status = await check_infrastructure_drift("github.com/paykaribazaronline/supremeai")
+        infra_status = await check_infrastructure_drift("github.com/Supremeai-bd/supremeai")
         if infra_status["status"] != "matched":
             audit_report["status"] = "SYNC_FAILED"
             audit_report["issues"].append("Infrastructure Blueprint Drift Detected.")
