@@ -41,7 +41,7 @@ class TestChatAPI:
 
     def test_chat_prompt_normalization(self):
         """Test prompt normalization functionality."""
-        from api.core.prompt_handler import normalize_prompt
+        from core.prompt_handler import normalize_prompt
 
         normalized = normalize_prompt("  hello world  ")
         # normalize_prompt doesn't strip whitespace - it returns as-is
@@ -49,7 +49,7 @@ class TestChatAPI:
 
     def test_prompt_normalization_with_list(self):
         """Test prompt normalization with list input."""
-        from api.core.prompt_handler import normalize_prompt
+        from core.prompt_handler import normalize_prompt
 
         result = normalize_prompt([{"content": "Hello"}])
         assert isinstance(result, str)
@@ -57,14 +57,14 @@ class TestChatAPI:
 
     def test_prompt_normalization_empty_list(self):
         """Test prompt normalization with empty list."""
-        from api.core.prompt_handler import normalize_prompt
+        from core.prompt_handler import normalize_prompt
 
         result = normalize_prompt([])
         assert result == ""
 
     def test_estimate_tokens(self):
         """Test token estimation."""
-        from api.core.prompt_handler import estimate_tokens
+        from core.prompt_handler import estimate_tokens
 
         tokens = estimate_tokens("Hello, world!")
         assert isinstance(tokens, int)
@@ -72,7 +72,7 @@ class TestChatAPI:
 
     def test_format_unified_chat_prompt(self):
         """Test unified chat prompt formatting."""
-        from api.core.prompt_handler import format_unified_chat_prompt
+        from core.prompt_handler import format_unified_chat_prompt
 
         formatted = format_unified_chat_prompt(
             message="What is 2+2?", history=[{"user": "Hi"}, {"assistant": "Hello!"}]
@@ -86,7 +86,7 @@ class TestImmuneSystemScannerChat:
 
     def test_sql_injection_blocked(self):
         """Test SQL injection patterns are blocked."""
-        from api.core.immune_system import ImmuneSystemScanner
+        from core.immune_system import ImmuneSystemScanner
 
         scanner = ImmuneSystemScanner()
 
@@ -100,7 +100,7 @@ class TestImmuneSystemScannerChat:
 
     def test_dangerous_import_blocked(self):
         """Test dangerous imports are blocked."""
-        from api.core.immune_system import ImmuneSystemScanner
+        from core.immune_system import ImmuneSystemScanner
 
         scanner = ImmuneSystemScanner()
 
@@ -111,7 +111,7 @@ class TestImmuneSystemScannerChat:
 
     def test_eval_blocked(self):
         """Test eval is blocked."""
-        from api.core.immune_system import ImmuneSystemScanner
+        from core.immune_system import ImmuneSystemScanner
 
         scanner = ImmuneSystemScanner()
 
@@ -126,7 +126,7 @@ class TestChatMultilingual:
 
     def test_bangla_language_detection(self):
         """Test Bangla language detection in chat."""
-        from api.core.language_router import LanguageRouter
+        from core.language_router import LanguageRouter
 
         router = LanguageRouter()
 
@@ -136,7 +136,7 @@ class TestChatMultilingual:
 
     def test_english_language_detection(self):
         """Test English language detection in chat."""
-        from api.core.language_router import LanguageRouter
+        from core.language_router import LanguageRouter
 
         router = LanguageRouter()
 
@@ -146,7 +146,7 @@ class TestChatMultilingual:
 
     def test_language_specific_response_format(self):
         """Test language-specific response formatting."""
-        from api.core.language_router import LanguageRouter
+        from core.language_router import LanguageRouter
 
         router = LanguageRouter()
 
