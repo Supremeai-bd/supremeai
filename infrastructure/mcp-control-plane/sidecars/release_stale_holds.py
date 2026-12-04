@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
 """
-scripts/ci/release_stale_holds.py — self-releasing review holds (Issue #1121 review).
+infrastructure/mcp-control-plane/sidecars/release_stale_holds.py — self-releasing review holds (Issue #1121 review).
+
+RUNS ON
+    The MCP Tower watchdog (src/lib/stale_hold_release.ts): woken by PR/CI webhooks and a
+    periodic tick, so a stale hold is released minutes after its fix goes green instead of
+    waiting for a 6-hourly Actions cron (owner 2026-12-04). The nightly ops-maintenance
+    `stale-mutex` arm runs it once as a recovery net while the Tower is down.
+    stdlib only (no `gh` binary in the Tower image); the token arrives via GH_TOKEN.
 
 THE PROBLEM
     `hold:needs-fix` is the only human-set label that stops the landing pipeline.
@@ -46,9 +53,9 @@ WHY NOT SIMPLY DELETE THE LABEL
     what happened and re-hold if they disagree.
 
 USAGE
-    python scripts/ci/release_stale_holds.py            # act
-    python scripts/ci/release_stale_holds.py --dry-run  # report only
-    python scripts/ci/release_stale_holds.py --self-test
+    python infrastructure/mcp-control-plane/sidecars/release_stale_holds.py            # act
+    python infrastructure/mcp-control-plane/sidecars/release_stale_holds.py --dry-run  # report only
+    python infrastructure/mcp-control-plane/sidecars/release_stale_holds.py --self-test
 
 EXIT  0 = nothing to do or all releases succeeded · 1 = a release failed · 2 = usage/IO
 """
@@ -59,8 +66,10 @@ import argparse
 import json
 import os
 import re
-import subprocess
 import sys
+import urllib.error
+import urllib.parse
+import urllib.request
 from dataclasses import dataclass
 
 HOLD_LABEL = "hold:needs-fix"
@@ -120,30 +129,69 @@ def decide(
     )
 
 
-# ── GitHub plumbing ─────────────────────────────────────────────────────────
+# ── GitHub plumbing (stdlib REST; the Tower image has no `gh`) ──────────────
 
-def _gh(args: list[str], *, check: bool = True) -> str:
-    proc = subprocess.run(["gh", *args], capture_output=True, text=True)
-    if check and proc.returncode != 0:
-        raise RuntimeError(f"gh {' '.join(args[:3])} failed: {proc.stderr.strip()[:200]}")
-    return proc.stdout
+API = "https://api.github.com"
+MAX_PAGES = 10
 
 
-def gh_json(args: list[str]):
-    out = _gh(args)
-    return json.loads(out) if out.strip() else None
+def _request(method: str, path: str, body: dict | None = None) -> tuple[object, dict]:
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if not token:
+        raise RuntimeError("GH_TOKEN missing")
+    url = path if path.startswith("https://") else f"{API}/{path.lstrip('/')}"
+    req = urllib.request.Request(
+        url,
+        method=method,
+        data=None if body is None else json.dumps(body).encode(),
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "supremeai-stale-hold-release",
+            **({"Content-Type": "application/json"} if body is not None else {}),
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:  # noqa: S310 — fixed api.github.com host
+            raw = resp.read()
+            return (json.loads(raw) if raw.strip() else None), dict(resp.headers)
+    except urllib.error.HTTPError as exc:
+        # Status only: response bodies are not echoed into logs.
+        raise RuntimeError(f"GitHub {method} {url.split('?')[0].removeprefix(API)} -> HTTP {exc.code}") from None
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"GitHub {method} unreachable: {exc.reason}") from None
+
+
+def _next_link(headers: dict) -> str | None:
+    for part in (headers.get("Link") or headers.get("link") or "").split(","):
+        if 'rel="next"' in part:
+            return part[part.find("<") + 1:part.find(">")]
+    return None
+
+
+def _paged(path: str, key: str | None = None) -> list[dict]:
+    """All pages, or an exception — a partial read is never treated as complete."""
+    items: list[dict] = []
+    url: str | None = path
+    for _ in range(MAX_PAGES):
+        data, headers = _request("GET", url)  # type: ignore[arg-type]
+        page = (data or {}).get(key, []) if key else (data or [])
+        if not isinstance(page, list):
+            raise RuntimeError(f"unexpected payload for {path.split('?')[0]}")
+        items.extend(page)
+        url = _next_link(headers)
+        if not url:
+            return items
+    raise RuntimeError(f"more than {MAX_PAGES} pages for {path.split('?')[0]}; refusing a partial view")
 
 
 def reviewed_sha_from_comments(repo: str, pr: int) -> str | None:
     """Recover the revision the reviewer inspected, from the hold's own comment."""
-    comments = gh_json([
-        "api", f"repos/{repo}/issues/{pr}/comments?per_page=100",
-        "--jq", "[.[] | {body: .body, user: .user.login, at: .created_at}]",
-    ]) or []
-    reviews = gh_json([
-        "api", f"repos/{repo}/pulls/{pr}/reviews?per_page=100",
-        "--jq", "[.[] | {body: .body, user: .user.login, at: .submitted_at}]",
-    ]) or []
+    comments = [{"body": c.get("body"), "at": c.get("created_at")}
+                for c in _paged(f"repos/{repo}/issues/{pr}/comments?per_page=100")]
+    reviews = [{"body": r.get("body"), "at": r.get("submitted_at")}
+               for r in _paged(f"repos/{repo}/pulls/{pr}/reviews?per_page=100")]
     # Newest first: the most recent hold statement is the authoritative one.
     for item in sorted(comments + reviews, key=lambda c: c.get("at") or "", reverse=True):
         body = item.get("body") or ""
@@ -158,20 +206,20 @@ def reviewed_sha_from_comments(repo: str, pr: int) -> str | None:
     return None
 
 
+def head_sha(repo: str, pr: int) -> str | None:
+    data, _ = _request("GET", f"repos/{repo}/pulls/{pr}")
+    return ((data or {}).get("head") or {}).get("sha")  # type: ignore[union-attr]
+
+
 def head_checks(repo: str, sha: str) -> list[dict]:
-    data = gh_json([
-        "api", f"repos/{repo}/commits/{sha}/check-runs?per_page=100",
-        "--jq", "[.check_runs[] | {name: .name, status: .status, conclusion: .conclusion}]",
-    ])
-    return data or []
+    runs = _paged(f"repos/{repo}/commits/{sha}/check-runs?per_page=100", key="check_runs")
+    return [{"name": r.get("name"), "status": r.get("status"), "conclusion": r.get("conclusion")} for r in runs]
 
 
 def held_prs(repo: str) -> list[int]:
-    data = gh_json([
-        "pr", "list", "--repo", repo, "--state", "open",
-        "--label", HOLD_LABEL, "--limit", "100", "--json", "number",
-    ]) or []
-    return [p["number"] for p in data]
+    label = urllib.parse.quote(HOLD_LABEL)
+    issues = _paged(f"repos/{repo}/issues?state=open&labels={label}&per_page=100")
+    return [i["number"] for i in issues if "pull_request" in i]
 
 
 def release(repo: str, pr: int, decision: Decision, *, dry: bool) -> bool:
@@ -181,15 +229,15 @@ def release(repo: str, pr: int, decision: Decision, *, dry: bool) -> bool:
         f"- The hold was written against a specific revision; that revision is no "
         f"longer the head, and every check on the current head is green.\n"
         f"- Re-apply `{HOLD_LABEL}` if you disagree — nothing else was changed.\n\n"
-        f"_Automatic, by `scripts/ci/release_stale_holds.py`. A hold blocks the "
+        f"_Automatic, by the MCP Tower stale-hold watchdog (`sidecars/release_stale_holds.py`). A hold blocks the "
         f"landing pipeline, so a stale one is a deadlock, not a safety net._"
     )
     if dry:
         print(f"    would release #{pr}: {decision.reason}")
         return True
     try:
-        _gh(["pr", "comment", str(pr), "--repo", repo, "--body", body])
-        _gh(["pr", "edit", str(pr), "--repo", repo, "--remove-label", HOLD_LABEL])
+        _request("POST", f"repos/{repo}/issues/{pr}/comments", {"body": body})
+        _request("DELETE", f"repos/{repo}/issues/{pr}/labels/{urllib.parse.quote(HOLD_LABEL)}")
     except RuntimeError as exc:
         print(f"    ::error title=Stale hold release failed::#{pr}: {exc}")
         return False
@@ -237,7 +285,7 @@ def self_test() -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Release review holds whose revision is gone")
-    ap.add_argument("--repo", default="Supremeai-Bd/supremeai")
+    ap.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY") or "Supremeai-bd/supremeai")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
@@ -255,8 +303,7 @@ def main() -> int:
     released = failed = 0
     for pr in prs:
         try:
-            head = gh_json(["pr", "view", str(pr), "--repo", args.repo, "--json", "headRefOid",
-                            "--jq", ".headRefOid"])
+            head = head_sha(args.repo, pr)
             reviewed = reviewed_sha_from_comments(args.repo, pr)
             checks = head_checks(args.repo, head) if head else []
         except (RuntimeError, json.JSONDecodeError) as exc:

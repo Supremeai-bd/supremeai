@@ -5,7 +5,7 @@
 # Job envelope stays in ops-maintenance.yml (NOT valid inside composite runs:):
 #   needs:
 #   - resolve-execution-tier
-#   if: (github.event_name == 'workflow_dispatch' && inputs.run_live_smoke == true) || (github.event_name == 'schedule' && (github.event.schedule == '0 3 * * *' || github.event.schedule == '0 3 * * 1'))
+#   if: (github.event_name == 'workflow_dispatch' && inputs.run_live_smoke == true) || (github.event_name == 'schedule' && (github.event.schedule == '0 21 * * *' || github.event.schedule == '0 3 * * 1'))
 #   concurrency:
 #     group: qa-live-smoke
 #     cancel-in-progress: false
