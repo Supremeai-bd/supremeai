@@ -91,10 +91,13 @@ def test_gate_status_renders_honest_enforcement_column():
               "workflow": "pr-claim-gate.yml", "repo": "Supremeai-bd/supremeai-public"},
         "d": {"title": "D", "blocks_when": "x", "status": "planned", "wired": False,
               "workflow": "unified-pipeline.yml", "planned": "later"},
+        "e": {"title": "E", "blocks_when": "x", "status": "advisory", "wired": False,
+              "workflow": "unified-pipeline.yml", "job": "guardian-preflight"},
     }
     text = gen.render(rules)
     assert "| A | x | CI (unified-pipeline.yml → guardian-preflight) |" in text
     assert "| B | x | Superseded → Rank-1 queue |" in text
     assert "| C | x | শুধু public repo (Supremeai-bd/supremeai-public: pr-claim-gate.yml) |" in text
     assert "| D | x | Planned — later |" in text
+    assert "| E | x | Advisory — warning only (unified-pipeline.yml → guardian-preflight) |" in text
     assert text.count("| CI (") == 1

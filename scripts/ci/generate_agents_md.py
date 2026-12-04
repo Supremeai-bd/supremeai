@@ -130,7 +130,7 @@ def render(rules: dict) -> str:
         lines.append(f"| {title} | {blocks} | {_gate_enforcement(gate)} |")
     lines.append("")
     lines.append(
-        "_Enforcement: **CI** = এই repo আজই আটকায় · **Superseded** = নতুন ব্যবস্থা কাজটা করে · "
+        "_Enforcement: **CI** = এই repo আজই আটকায় · **Advisory** = CI warning দেয়, আটকায় না · **Superseded** = নতুন ব্যবস্থা কাজটা করে · "
         "**public repo** = শুধু supremeai-public-এ চলে · **Planned** = নিয়ম বহাল, CI পরে। "
         "কোনো অবস্থাতেই নিয়ম ভাঙা চলবে না।_"
     )
@@ -184,6 +184,8 @@ def _gate_enforcement(gate: dict) -> str:
     if status == "enforced" or (status is None and gate.get("wired")):
         job = gate.get("job")
         return f"CI ({workflow} → {job})" if job else f"CI ({workflow})"
+    if status == "advisory":
+        return f"Advisory — warning only ({workflow} → {gate.get('job')})"
     if status == "superseded":
         return "Superseded → " + str(gate.get("superseded_by", "")).replace("|", "\\|")
     if status == "public_only":

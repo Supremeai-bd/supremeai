@@ -376,6 +376,29 @@ jobs:
         run: |
           "$TG_PYTHON" -m pip install --disable-pip-version-check --quiet pyyaml
           "$TG_PYTHON" .github/scripts/constitution/gates.py test_guard --pr "$PR_NUMBER"
+      - name: Predecessor Gate — group merge order (constitution predecessor_gate)
+        if: github.event_name == 'pull_request'
+        working-directory: _verifier-base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PYTHONPATH: .github/scripts
+          TG_PYTHON: ${{ steps.test-guard-python.outputs.python-path }}
+        run: |
+          "$TG_PYTHON" .github/scripts/constitution/gates.py predecessor --pr "$PR_NUMBER"
+      - name: Advisory gates — Test Evidence + Discovery disclosure (warn-only)
+        if: github.event_name == 'pull_request'
+        working-directory: _verifier-base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PYTHONPATH: .github/scripts
+          TG_PYTHON: ${{ steps.test-guard-python.outputs.python-path }}
+          # warn mode: gate_result emits ::warning and exits 0 — reviewer hint, never a merge blocker.
+          SYSTEM_GATES_MODE: warn
+        run: |
+          "$TG_PYTHON" .github/scripts/constitution/gates.py verification --pr "$PR_NUMBER"
+          "$TG_PYTHON" .github/scripts/constitution/gates.py discovery --pr "$PR_NUMBER"
       - name: Load active LLM keys from Infisical
         if: github.event_name == 'pull_request'
         continue-on-error: true
