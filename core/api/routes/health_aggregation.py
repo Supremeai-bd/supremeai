@@ -595,18 +595,41 @@ async def check_dependencies():
     }
 
 
+def _registered_probe_urls() -> dict[str, str]:
+    """Normalized URL → registry-owned URL string for every configured probe target."""
+    urls = [svc["url"] for svc in SERVICE_REGISTRY if svc.get("url")]
+    urls += [cfg["url"] for cfg in LLM_PROVIDERS.values() if cfg.get("url")]
+    return {u.strip().rstrip("/"): u for u in urls}
+
+
 @router.post("/test-service")
 async def test_specific_service(service_url: str = Query(...)):
     """
     Test a specific service URL for connectivity.
     Useful for ad-hoc debugging from admin panel.
+
+    Only URLs already registered in SERVICE_REGISTRY / LLM_PROVIDERS can be probed.
     """
+    # বাংলা মন্তব্য (SSRF, CodeQL py/full-ssrf): আগে যেকোনো ইউজার-দেওয়া URL fetch হতো —
+    # ভেতরের নেটওয়ার্ক/metadata endpoint (169.254.169.254 ইত্যাদি) প্রোব করা যেত। এখন কেবল
+    # কনফিগার-করা সার্ভিস URL অনুমোদিত, এবং fetch হয় রেজিস্ট্রির নিজস্ব স্ট্রিং দিয়ে (ইউজার ইনপুট নয়)।
+    allowed = _registered_probe_urls()
+    target_url = allowed.get(service_url.strip().rstrip("/"))
+    if target_url is None:
+        return {
+            "success": False,
+            "url": service_url,
+            "error": "URL is not a registered service; only SERVICE_REGISTRY / LLM_PROVIDERS URLs can be tested",
+            "allowed_urls": sorted(allowed.values()),
+            "response_time_ms": 0.0,
+        }
+
     start_time = datetime.now()
 
     try:
         client = get_shared_async_client()
         response = await client.get(
-            service_url,
+            target_url,
             headers={"User-Agent": "SupremeAI-Admin-Test/1.0"},
             timeout=10.0,
         )
