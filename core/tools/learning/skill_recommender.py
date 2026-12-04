@@ -448,7 +448,7 @@ class SkillRecommender:
                     res = (
                         db.service_client.table("tools_registry")
                         .select("*")
-                        .eq("id", item["skill_id"])
+                        .eq("tool_id", item["skill_id"])
                         .execute()
                     )
                     if res.data:

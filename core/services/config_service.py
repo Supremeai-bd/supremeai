@@ -9,9 +9,19 @@ try:
 except ImportError:
     select = AsyncSession = Session = None  # type: ignore
 
-from core.monitoring.logging_config import logger
 from core.models.system_config import SystemConfig
+from core.monitoring.logging_config import logger
+from core.services.config_errors import UnknownConfigKey
 from core.services.config_registry import get_definition, validate_value
+
+_MISSING = object()
+
+
+def _to_json_value(value: object) -> object:
+    """Registry may normalize lists to tuples — JSONB wants lists."""
+    if isinstance(value, tuple):
+        return [_to_json_value(v) for v in value]
+    return value
 
 
 class ConfigService:
@@ -117,3 +127,74 @@ class ConfigService:
         except Exception as e:
             logger.error(f"DB error fetching config sync {key}: {e}")
             return default
+
+    # ------------------------------------------------------------------ writes
+    # বাংলা: Phase 0 — আগে ConfigService শুধু পড়তে পারত; লেখার কোনো পথ ছিল না, তাই
+    # admin PUT-এর পরেও Redis-এ পুরনো মান ৩০০ সেকেন্ড পর্যন্ত থেকে যেত এবং process-local
+    # last-known-good চিরকাল পুরনো থাকত। এখন write = validate → atomic RPC
+    # (version bump + config_audit) → invalidate।
+
+    @classmethod
+    def validate_for_write(cls, key: str, value: object) -> object:
+        """Registry validation, fail closed: unknown keys are rejected."""
+        if get_definition(key) is None:
+            raise UnknownConfigKey(
+                f"Unknown configuration key: {key} — declare it in core/services/config_registry.py"
+            )
+        return validate_value(key, value)
+
+    @classmethod
+    async def invalidate(cls, key: str, new_value: object = _MISSING) -> None:
+        """Drop the L1 Redis entry and refresh/drop the L3 snapshot for ``key``.
+
+        Cross-process note: other workers' L3 snapshot is only consulted when
+        Redis *and* the DB are unavailable, and their L1 is the same shared
+        Redis — so deleting the Redis key is what makes the change visible
+        fleet-wide on the next read.
+        """
+        if new_value is _MISSING:
+            cls._last_known_good.pop(key, None)
+        else:
+            cls._last_known_good[key] = new_value
+        try:
+            from core.optimization.optimized_redis_client import get_redis_client
+
+            redis = await get_redis_client()
+            if redis:
+                await redis.execute_with_retry("delete", f"{cls.CACHE_PREFIX}{key}")
+        except Exception as e:
+            logger.warning(f"Redis invalidation failed for config {key}: {e}")
+
+    @classmethod
+    async def set_config(
+        cls,
+        key: str,
+        value: object,
+        *,
+        actor: str,
+        expected_version: int | None = None,
+        writer=None,
+    ) -> dict:
+        """Validate, persist atomically (version bump + audit), then invalidate.
+
+        ``writer`` defaults to ``database.supabase_client.db.set_config``; it must
+        accept ``(key, value, category, *, actor, expected_version, description)``
+        and raise ``core.services.config_errors`` types on failure.
+        """
+        validated = cls.validate_for_write(key, value)
+        definition = get_definition(key)
+        if writer is None:
+            from database.supabase_client import db as supabase_db
+
+            writer = supabase_db.set_config
+        result = await asyncio.to_thread(
+            writer,
+            key,
+            _to_json_value(validated),
+            definition.category,
+            actor=actor,
+            expected_version=expected_version,
+            description=definition.description,
+        )
+        await cls.invalidate(key, validated)
+        return result or {}
