@@ -13,9 +13,6 @@
     "core/services/scraper/Dockerfile": [
       "python:3.12-slim"
     ],
-    "core/services/worker/Dockerfile": [
-      "python:3.12-slim"
-    ],
     "gateway/Dockerfile": [
       "python:3.12-slim"
     ],
