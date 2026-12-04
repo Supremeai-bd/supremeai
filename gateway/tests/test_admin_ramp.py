@@ -691,6 +691,12 @@ class TestBrandingAndConfigs:
 
 
 class TestInfrastructureAgents:
+    @pytest.fixture(autouse=True)
+    def platform_identity(self, monkeypatch):
+        # বাংলা মন্তব্য (#1660): global DR-এর জন্য বাস্তব configured platform identity; dependency bypass নয়।
+        from core.api.dependencies import settings
+        monkeypatch.setattr(settings, "admin_emails", [ADMIN["sub"]])
+
     ALL_ENV = {
         "ENABLE_MEMORY_AUGMENT": "memory_augment",
         "ENABLE_AUTOSCALING_AGENT": "auto_scaling",
@@ -813,7 +819,7 @@ class TestInfrastructureAgents:
         )
         install_sysmodule(
             monkeypatch,
-            "agents.infrastructure.disaster_recovery_agent",
+            "core.agents.infrastructure.disaster_recovery_agent",
             disaster_recovery_agent=agent,
         )
         return agent
@@ -847,10 +853,11 @@ class TestInfrastructureAgents:
         assert resp.status_code == 200
         assert resp.json() == {"status": "success", "total_backups": 0, "recent": []}
 
-        # malformed JSON → generic exception arm → 500
+        # বাংলা: malformed history-ও unavailable; raw parser/provider error leak নয়।
         fake_redis._store["dr:backup_history"] = "{not json"
         resp = client.get("/api/admin/infrastructure/disaster-recovery/backups")
-        assert resp.status_code == 500
+        assert resp.status_code == 503
+        assert resp.json()["detail"] == "Disaster recovery service unavailable"
 
     def test_manual_backup_disabled_503(self, client, monkeypatch):
         monkeypatch.delenv("ENABLE_DISASTER_RECOVERY_AGENT", raising=False)
@@ -872,7 +879,7 @@ class TestInfrastructureAgents:
             timestamp=datetime(2026, 9, 15, 12, 0, 0),
             size_bytes=2048,
             location="/tmp/b9",
-            status="completed",
+            status="success",
             verification_hash="abc",
             components_backed_up=["db"],
             duration_seconds=1.5,
@@ -883,17 +890,19 @@ class TestInfrastructureAgents:
         )
         assert resp.status_code == 200
         body = resp.json()
+        assert body["status"] == body["backup_status"] == "success"
         assert body["backup_id"] == "b-9"
         assert body["timestamp"] == "2026-09-15T12:00:00"
         assert body["size_bytes"] == 2048
         agent.create_backup.assert_awaited_once_with(backup_type="incremental")
 
-    def test_manual_backup_failure_500(self, client, monkeypatch):
+    def test_manual_backup_failure_503(self, client, monkeypatch):
         monkeypatch.setenv("ENABLE_DISASTER_RECOVERY_AGENT", "true")
         agent = self._install_dr_agent(monkeypatch)
         agent.create_backup = AsyncMock(side_effect=RuntimeError("disk full"))
         resp = client.post("/api/admin/infrastructure/disaster-recovery/backup")
-        assert resp.status_code == 500
+        assert resp.status_code == 503
+        assert resp.json()["detail"] == "Disaster recovery service unavailable"
 
     def test_backup_schedule_disabled_503(self, client, monkeypatch):
         monkeypatch.delenv("ENABLE_DISASTER_RECOVERY_AGENT", raising=False)
@@ -1065,7 +1074,8 @@ class TestInfrastructureAgents:
 
         agent.get_backup_schedule_recommendations = boom
         resp = client.get("/api/admin/infrastructure/disaster-recovery/schedule")
-        assert resp.status_code == 500
+        assert resp.status_code == 503
+        assert resp.json()["detail"] == "Disaster recovery service unavailable"
 
     def test_auto_scaling_http_exception_passthrough(self, client, monkeypatch):
         monkeypatch.setenv("ENABLE_AUTOSCALING_AGENT", "true")

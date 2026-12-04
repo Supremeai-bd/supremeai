@@ -7,17 +7,26 @@ import asyncio
 import hashlib
 import json
 import os
+import re
+import shutil
+import stat
+import tempfile
+import time
 import zipfile
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
+from urllib.parse import urlsplit
 
 from core.cache.redis_manager import redis_manager
 from core.config import settings
 from core.llm.token_deductor import TokenDeductor
 from core.monitoring.logging_config import logger
 from core.utils.background_tasks import track_task
+
+# বাংলা মন্তব্য: এটি শুধু private staging, backup destination নয়।
+DR_STAGING_DIR = os.getenv("DR_STAGING_DIR", os.path.join(tempfile.gettempdir(), "supremeai-dr"))
 
 
 @dataclass
@@ -52,6 +61,7 @@ class DisasterRecoveryAgent:
 
     def __init__(self):
         self.name = "Disaster Recovery Agent"
+        self.durable_destination = self._parse_durable_destination()
         self.token_deductor = TokenDeductor()
         self.backup_history_key = "disaster_recovery:backup_history"
         self.recovery_history_key = "disaster_recovery:recovery_history"
@@ -151,6 +161,163 @@ class DisasterRecoveryAgent:
             return defaults
         return [p.strip() for p in val.split(",") if p.strip()]
 
+    @staticmethod
+    def _parse_durable_destination(location: str | None = None) -> dict[str, str] | None:
+        """বাংলা: credential/query/path escape নয়; explicit object-storage destination মাত্র।"""
+        raw = os.getenv("DR_BACKUP_DESTINATION", "") if location is None else location
+        try:
+            url = urlsplit(raw)
+            if (url.scheme not in {"s3", "supabase-storage"} or not url.netloc
+                    or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", url.netloc)
+                    or url.query or url.fragment or "%" in raw or "\\" in raw
+                    or any(c.isspace() for c in raw)):
+                return None
+            prefix = url.path.strip("/")
+            if url.path not in {"", "/", "/" + prefix, "/" + prefix + "/"}:
+                return None
+            if any(p in {"", ".", ".."} or ":" in p for p in prefix.split("/")) and prefix:
+                return None
+            return {"scheme": url.scheme, "bucket": url.netloc, "prefix": prefix}
+        except ValueError:
+            return None
+
+    def is_backup_destination_durable(self) -> bool:
+        return bool(self.durable_destination)
+
+    @staticmethod
+    def _allow_local_backup() -> bool:
+        # বাংলা: production-এ escape hatch দিয়েও ephemeral success নয়।
+        return (os.getenv("DR_ALLOW_EPHEMERAL_BACKUP", "").lower() == "true"
+                and os.getenv("ENV", "production").lower() in {"local", "development", "dev", "test", "testing"})
+
+    @staticmethod
+    def _encryption_key() -> bytes | None:
+        key = os.getenv("DR_BACKUP_ENCRYPTION_KEY", "")
+        if not key:
+            return None
+        from cryptography.fernet import Fernet
+        try:
+            encoded = key.encode("ascii")
+            Fernet(encoded)
+        except (ValueError, UnicodeError) as exc:
+            raise ValueError("Invalid DR encryption key") from exc
+        return encoded
+
+    @staticmethod
+    def _artifact_limit() -> int:
+        # বাংলা: quota নয়, Fernet/ZIP-এর memory/decompression safety ceiling; operator overrideযোগ্য।
+        limit = int(os.getenv("DR_BACKUP_MAX_BYTES", str(512 * 1024 * 1024)))
+        if limit <= 0:
+            raise ValueError("Invalid DR artifact size limit")
+        return limit
+
+    @staticmethod
+    def _private_staging() -> Path:
+        path = Path(DR_STAGING_DIR)
+        if path.is_symlink():
+            raise ValueError("DR staging cannot be a symlink")
+        path.mkdir(parents=True, exist_ok=True, mode=0o700)
+        return path
+
+    @staticmethod
+    def _storage_client(destination: dict[str, str]):
+        # বাংলা: বিদ্যমান provider abstraction reuse; import কেবল backup/restore অনুরোধে।
+        from database.storage_client import StorageClient
+        client = StorageClient(provider="s3" if destination["scheme"] == "s3" else "supabase")
+        client.bucket_name = destination["bucket"]
+        return client
+
+    async def _transfer(self, client, method: str, *args: str) -> None:
+        # বাংলা: cancel হলেও worker-thread থামে না; আগে worker শেষ, তারপর caller cleanup।
+        worker = asyncio.create_task(asyncio.to_thread(getattr(client, method), *args))
+        try:
+            result = await asyncio.shield(worker)
+        except asyncio.CancelledError:
+            try:
+                await worker
+            finally:
+                raise
+        if not isinstance(result, dict) or result.get("status") != "success":
+            raise RuntimeError("DR storage transfer failed")
+
+    async def _materialize_durable_artifact(
+        self, location: str, expected_hash: str | None, backup_id: str, expected_size: int | None = None,
+    ) -> str:
+        destination = self._parse_durable_destination(location)
+        configured = self.durable_destination
+        if not destination or not configured:
+            raise ValueError("not a durable artifact")
+        prefix = configured["prefix"]
+        if (destination["scheme"] != configured["scheme"]
+                or destination["bucket"] != configured["bucket"]
+                or not destination["prefix"].startswith(prefix + "/" if prefix else "")):
+            raise ValueError("DR artifact outside configured destination")
+        if not expected_hash or not re.fullmatch(r"[a-f0-9]{64}", expected_hash):
+            raise ValueError("DR artifact requires a SHA256 checksum")
+        # বাংলা: backup_id কখনো local path তৈরি করে না; প্রতিবার exclusive random file।
+        fd, path = tempfile.mkstemp(prefix="dr-read-", suffix=".zip", dir=self._private_staging())
+        os.close(fd)
+        try:
+            client = self._storage_client(destination)
+            await self._transfer(client, "download_file", destination["prefix"], path)
+            if expected_size is not None and os.path.getsize(path) != expected_size:
+                raise ValueError("DR artifact size mismatch")
+            if os.path.getsize(path) > self._artifact_limit():
+                raise ValueError("DR artifact exceeds size limit")
+            if await self._generate_file_hash(path) != expected_hash:
+                raise RuntimeError("DR artifact checksum mismatch")
+            if location.endswith(".enc"):
+                from cryptography.fernet import Fernet
+                key = self._encryption_key()
+                if key is None:
+                    raise ValueError("DR encryption key required")
+                Path(path).write_bytes(Fernet(key).decrypt(Path(path).read_bytes()))
+            self._validate_archive(path)
+            return path
+        except BaseException:
+            Path(path).unlink(missing_ok=True)
+            raise
+
+    def apply_local_retention(self, retention_days: int | None = None) -> int:
+        days = int(os.getenv("DR_BACKUP_RETENTION_DAYS", "30")) if retention_days is None else retention_days
+        if days <= 0:
+            raise ValueError("DR retention must be positive")
+        cutoff = time.time() - days * 86400
+        removed = 0
+        for path in self._private_staging().iterdir():
+            # বাংলা: operation directory নয়; retention-window-পেরোনো standalone residue মাত্র।
+            if (not path.is_symlink() and path.is_file() and path.suffix in {".zip", ".enc"}
+                    and path.stat().st_mtime < cutoff):
+                path.unlink()
+                removed += 1
+        return removed
+
+    @staticmethod
+    def _archive_parts(name: str) -> tuple[str, ...]:
+        parts = PurePosixPath(name).parts
+        if (not parts or name.startswith("/")
+                or any(p in {"", ".", ".."} for p in name.rstrip("/").split("/")) or "\\" in name
+                or "\x00" in name or any(":" in part for part in parts)):
+            raise ValueError("Unsafe DR archive path")
+        return parts
+
+    def _validate_archive(self, path: str) -> None:
+        with zipfile.ZipFile(path) as archive:
+            entries = {}
+            total = 0
+            for member in archive.infolist():
+                parts = self._archive_parts(member.filename)
+                mode = member.external_attr >> 16
+                if parts in entries or stat.S_ISLNK(mode) or stat.S_IFMT(mode) not in {0, stat.S_IFREG, stat.S_IFDIR}:
+                    raise ValueError("Unsupported DR archive member")
+                entries[parts] = member.is_dir()
+                total += member.file_size
+            if any(parts[:i] in entries and not entries[parts[:i]]
+                   for parts in entries for i in range(1, len(parts))):
+                raise ValueError("DR archive file/directory conflict")
+            if not entries or total > self._artifact_limit() or archive.testzip() is not None:
+                raise ValueError("Invalid DR archive structure or CRC")
+
     async def initialize_recovery_plans(self):
         """Initialize disaster recovery plans in Redis."""
         try:
@@ -183,81 +350,67 @@ class DisasterRecoveryAgent:
             BackupResult containing backup information
         """
         start_time = datetime.utcnow()
-
+        backup_id = f"backup_{int(start_time.timestamp())}_{os.urandom(4).hex()}"
         try:
-            backup_id = f"backup_{int(start_time.timestamp())}_{os.urandom(4).hex()}"
-
-            # Determine which components to back up
+            destination = self.durable_destination
+            local_allowed = self._allow_local_backup()
+            if not destination and not local_allowed:
+                raise ValueError("DR requires a durable backup destination")
+            if location_override and not local_allowed:
+                raise ValueError("Local override requires explicit non-production permission")
             if components is None:
-                if backup_type == "full":
-                    components = list(self.critical_components.keys())
-                elif backup_type == "config_only":
-                    components = ["configuration"]
-                elif backup_type == "data_only":
-                    components = ["database", "user_data"]
+                components = {"config_only": ["configuration"], "data_only": ["database", "user_data"]}.get(
+                    backup_type, list(self.critical_components))
+            if any(comp not in self.critical_components for comp in components):
+                raise ValueError("Unknown backup component")
+            # বাংলা: requested component-এর বাস্তব files archive builder-এই যাচাই হয়।
+            with tempfile.TemporaryDirectory(prefix="dr-backup-", dir=self._private_staging()) as work:
+                backup_path = str(Path(work) / f"{backup_id}.zip")
+                await self._create_backup_archive(backup_path, components)
+                self._validate_archive(backup_path)
+                key = self._encryption_key()
+                if key:
+                    from cryptography.fernet import Fernet
+                    if os.path.getsize(backup_path) > self._artifact_limit():
+                        raise ValueError("DR artifact exceeds size limit")
+                    encrypted_path = backup_path + ".enc"
+                    Path(encrypted_path).write_bytes(Fernet(key).encrypt(Path(backup_path).read_bytes()))
+                    backup_path = encrypted_path
+                verification_hash = await self._generate_file_hash(backup_path)
+                size_bytes = os.path.getsize(backup_path)
+                if size_bytes > self._artifact_limit():
+                    raise ValueError("DR artifact exceeds size limit")
+                if destination and not location_override:
+                    remote_key = "/".join(filter(None, [destination["prefix"], Path(backup_path).name]))
+                    client = self._storage_client(destination)
+                    await self._transfer(client, "upload_file", backup_path, remote_key)
+                    location = f"{destination['scheme']}://{destination['bucket']}/{remote_key}"
+                    verified = await self._materialize_durable_artifact(location, verification_hash, backup_id)
+                    Path(verified).unlink()
                 else:
-                    components = list(self.critical_components.keys())
-
-            # Filter to only valid components
-            valid_components = [comp for comp in components if comp in self.critical_components]
-
-            logger.info(f"Starting backup {backup_id} for components: {valid_components}")
-
-            backup_location = location_override or getattr(settings, "BACKUP_LOCATION", "/backups/")
-            backup_path = os.path.join(backup_location, f"{backup_id}.zip")
-
-            # Create backup archive
-            size_bytes = await self._create_backup_archive(backup_path, valid_components)
-
-            # Generate verification hash
-            verification_hash = await self._generate_file_hash(backup_path)
-
-            # Record backup completion
-            duration = (datetime.utcnow() - start_time).total_seconds()
-
-            backup_result = BackupResult(
-                backup_id=backup_id,
-                timestamp=start_time,
-                size_bytes=size_bytes,
-                location=backup_path,
-                status="success",
-                verification_hash=verification_hash,
-                components_backed_up=valid_components,
-                duration_seconds=duration,
-            )
-
-            # Store backup result in history
-            await self._store_backup_result(backup_result)
-
-            # Update system state
-            await self._update_system_state(
-                {
-                    "last_backup": start_time.isoformat(),
-                    "backup_size": size_bytes,
-                    "backup_location": backup_path,
-                }
-            )
-
-            logger.info(f"Backup completed successfully: {backup_id}, size: {size_bytes} bytes")
-            return backup_result
-
-        except Exception as e:
-            logger.error(f"Error creating backup: {e}")
-            duration = (datetime.utcnow() - start_time).total_seconds()
-
-            backup_result = BackupResult(
-                backup_id=f"backup_{int(start_time.timestamp())}_failed",
-                timestamp=start_time,
-                size_bytes=0,
-                location="",
-                status="failed",
-                verification_hash="",
-                components_backed_up=components or [],
-                duration_seconds=duration,
-            )
-
-            await self._store_backup_result(backup_result)
-            return backup_result
+                    logger.warning("DR explicit non-production local backup; NOT disaster-durable")
+                    local = Path(location_override or getattr(settings, "BACKUP_LOCATION", "/backups/"))
+                    local.mkdir(parents=True, exist_ok=True)
+                    target = local / Path(backup_path).name
+                    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                    with os.fdopen(fd, "wb") as output, open(backup_path, "rb") as source:
+                        shutil.copyfileobj(source, output)
+                    location = str(target)
+                result = BackupResult(backup_id, start_time, size_bytes, location, "success",
+                                      verification_hash, components, (datetime.utcnow() - start_time).total_seconds())
+                if destination and not location_override:
+                    await self._publish_backup_metadata(result, work)
+            await self._store_backup_result(result)
+            await self._update_system_state({"last_backup": start_time.isoformat(), "backup_size": size_bytes,
+                                             "backup_location": location})
+            return result
+        except Exception as exc:
+            # বাংলা: provider/path/key/rawexception-এ secret থাকতে পারে; typeমাত্র লগ।
+            logger.error(f"DR backup failed ({type(exc).__name__})")
+            result = BackupResult(backup_id, start_time, 0, "", "failed", "", [],
+                                  (datetime.utcnow() - start_time).total_seconds())
+            await self._store_backup_result(result)
+            return result
 
     async def restore_from_backup(
         self,
@@ -278,6 +431,7 @@ class DisasterRecoveryAgent:
         """
         start_time = datetime.utcnow()
 
+        materialized = None
         try:
             recovery_id = f"recovery_{int(start_time.timestamp())}_{os.urandom(4).hex()}"
 
@@ -289,7 +443,7 @@ class DisasterRecoveryAgent:
             logger.info(f"Starting recovery {recovery_id} from backup {backup_id}")
 
             # Determine components to restore
-            if components:
+            if components is not None:
                 restore_components = components
             else:
                 plans = await self._get_recovery_plans()
@@ -297,17 +451,22 @@ class DisasterRecoveryAgent:
                 if plan_info:
                     restore_components = plan_info["components"]
                 else:
-                    restore_components = list(self.critical_components.keys())
+                    raise ValueError("Unknown DR recovery plan")
 
             # Validate components exist in backup
             available_components = backup_info.get("components_backed_up", [])
             valid_components = [comp for comp in restore_components if comp in available_components]
 
+            if not restore_components or len(valid_components) != len(restore_components):
+                raise ValueError("Requested recovery components unavailable")
+            materialized = await self._materialize_durable_artifact(
+                backup_info["location"], backup_info.get("verification_hash"), backup_id, backup_info["size_bytes"])
+
             # Restore components in priority order
             restored_components = []
             for component in self.recovery_priority_order:
                 if component in valid_components:
-                    success = await self._restore_component(component, backup_info["location"])
+                    success = await self._restore_component(component, materialized)
                     if success:
                         restored_components.append(component)
 
@@ -320,7 +479,7 @@ class DisasterRecoveryAgent:
                 backup_id=backup_id,
                 status="success"
                 if len(restored_components) == len(valid_components)
-                else "partial",
+                else "partial" if restored_components else "failed",
                 recovered_components=restored_components,
                 duration_seconds=duration,
                 notes=f"Restored {len(restored_components)} of {len(valid_components)} components",
@@ -329,14 +488,12 @@ class DisasterRecoveryAgent:
             # Store recovery result in history
             await self._store_recovery_result(recovery_result)
 
-            # Update system state
-            await self._update_system_state(
-                {
-                    "last_recovery": start_time.isoformat(),
-                    "recovery_id": recovery_id,
-                    "recovered_components": restored_components,
-                }
-            )
+            # বাংলা: কোনো file ফেরত না এলে last_recovery সফল বলে advance নয়।
+            if restored_components:
+                await self._update_system_state(
+                    {"last_recovery": start_time.isoformat(), "recovery_id": recovery_id,
+                     "recovered_components": restored_components}
+                )
 
             logger.info(
                 f"Recovery completed: {recovery_id}, restored {len(restored_components)} components"
@@ -344,7 +501,7 @@ class DisasterRecoveryAgent:
             return recovery_result
 
         except Exception as e:
-            logger.error(f"Error during recovery: {e}")
+            logger.error(f"DR recovery failed ({type(e).__name__})")
             duration = (datetime.utcnow() - start_time).total_seconds()
 
             recovery_result = RecoveryResult(
@@ -354,77 +511,108 @@ class DisasterRecoveryAgent:
                 status="failed",
                 recovered_components=[],
                 duration_seconds=duration,
-                notes=f"Recovery failed: {e!s}",
+                notes=f"Recovery failed ({type(e).__name__})",
             )
 
             await self._store_recovery_result(recovery_result)
             return recovery_result
+        finally:
+            if materialized is not None:
+                Path(materialized).unlink(missing_ok=True)
 
     async def _create_backup_archive(self, archive_path: str, components: list[str]) -> int:
-        """Create a backup archive for specified components."""
-        try:
-            os.makedirs(os.path.dirname(archive_path), exist_ok=True)
-
-            with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as zipf:
-                for component in components:
-                    if component in self.critical_components:
-                        comp_info = self.critical_components[component]
-                        paths = comp_info["paths"]
-
-                        for path_str in paths:
-                            path = Path(path_str)
-                            if path.exists():
-                                if path.is_file():
-                                    # Add single file
-                                    zipf.write(str(path), f"{component}/{path.name}")
-                                elif path.is_dir():
-                                    # Add directory contents
-                                    for file_path in path.rglob("*"):
-                                        if file_path.is_file():
-                                            arc_name = f"{component}/{file_path.relative_to(path)}"
-                                            zipf.write(str(file_path), arc_name)
-
-            # Return file size
-            return os.path.getsize(archive_path)
-        except Exception as e:
-            logger.error(f"Error creating backup archive: {e}")
-            raise
+        """বাংলা: প্রত্যেক configured root-এর index রাখি; file/dir ও multiroot হারাবে না।"""
+        manifest = {}
+        os.makedirs(os.path.dirname(archive_path), exist_ok=True)
+        with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
+            for component in components:
+                # বাংলা: SQL dump বলে live DB bytes copy করা মিথ্যা নিশ্চয়তা; native DB job পৃথক।
+                if self.critical_components[component].get("backup_method", "file_copy") not in {"archive", "file_copy"}:
+                    raise ValueError("DR component requires a native backup adapter")
+                roots = {}
+                for index, raw in enumerate(self.critical_components[component]["paths"]):
+                    if not raw or "://" in raw:
+                        continue
+                    root = Path(raw)
+                    if any(parent.is_symlink() for parent in [root, *root.parents]):
+                        raise ValueError("Symlink backup source refused")
+                    if not root.exists():
+                        continue
+                    if root == Path(archive_path) or root in Path(archive_path).parents:
+                        raise ValueError("DR archive cannot include its staging directory")
+                    files = [root] if root.is_file() else sorted(root.rglob("*"))
+                    written = 0
+                    for source in files:
+                        if source.is_symlink():
+                            raise ValueError("Symlink backup source refused")
+                        if source.is_dir():
+                            continue
+                        if not source.is_file():
+                            raise ValueError("Non-regular backup source")
+                        relative = source.name if root.is_file() else source.relative_to(root).as_posix()
+                        self._archive_parts(relative)
+                        archive.write(source, f"{component}/{index}/{relative}")
+                        written += 1
+                    if written:
+                        roots[str(index)] = "file" if root.is_file() else "directory"
+                if not roots:
+                    raise ValueError("No supported files for requested backup component")
+                manifest[component] = roots
+            if not manifest:
+                raise ValueError("Empty backup refused")
+            archive.writestr("dr-manifest.json", json.dumps({"version": 1, "components": manifest}))
+        return os.path.getsize(archive_path)
 
     async def _restore_component(self, component: str, backup_path: str) -> bool:
-        """Restore a specific component from backup."""
+        """বাংলা: সব target preflight-এর পরে wrapper ছাড়া private atomic-file publish।"""
         try:
-            if component not in self.critical_components:
-                logger.warning(f"Unknown component: {component}")
+            info = self.critical_components[component]
+            if info["restore_method"] not in {"file_copy", "extract"}:
+                # বাংলা: skip/sql_restore কখনো file-copy success হিসেবে গণনা নয়।
                 return False
-
-            comp_info = self.critical_components[component]
-            restore_method = comp_info["restore_method"]
-
-            if restore_method == "skip":
-                logger.info(f"Skipping restoration of {component} (restore_method: skip)")
-                return True
-
-            # Extract component from backup
-            with zipfile.ZipFile(backup_path, "r") as zipf:
-                # Get all files for this component
-                comp_files = [f for f in zipf.namelist() if f.startswith(f"{component}/")]
-
-                if not comp_files:
-                    logger.warning(f"No files found for component {component} in backup")
-                    return False
-
-                # Extract files to destination
-                dest_path = comp_info["paths"][0]  # Use first path as destination
-                os.makedirs(dest_path, exist_ok=True)
-
-                for file_in_zip in comp_files:
-                    zipf.extract(file_in_zip, dest_path)
-
-            logger.info(f"Successfully restored component: {component}")
+            self._validate_archive(backup_path)
+            with zipfile.ZipFile(backup_path) as archive:
+                manifest = json.loads(archive.read("dr-manifest.json"))
+                if manifest.get("version") != 1:
+                    raise ValueError("Unsupported DR manifest")
+                roots = manifest["components"][component]
+                targets = []
+                for member in archive.infolist():
+                    parts = self._archive_parts(member.filename)
+                    if parts[0] != component or member.is_dir():
+                        continue
+                    if len(parts) < 3 or parts[1] not in roots or not parts[1].isdigit():
+                        raise ValueError("Invalid DR root mapping")
+                    raw = info["paths"][int(parts[1])]
+                    if not raw or "://" in raw:
+                        raise ValueError("Unsupported restore target")
+                    root = Path(raw).absolute()
+                    kind = roots[parts[1]]
+                    if kind == "file" and (len(parts) != 3 or root.is_dir()):
+                        raise ValueError("Invalid DR file target")
+                    if kind not in {"file", "directory"}:
+                        raise ValueError("Invalid DR root kind")
+                    target = root if kind == "file" else root.joinpath(*parts[2:])
+                    if any(parent.is_symlink() for parent in [target, *target.parents]):
+                        raise ValueError("Symlink restore target refused")
+                    if target.is_dir() or any(parent.exists() and not parent.is_dir() for parent in target.parents):
+                        raise ValueError("DR target conflict")
+                    targets.append((member, target))
+                if not targets or len({target for _, target in targets}) != len(targets):
+                    raise ValueError("Empty or conflicting DR component")
+                for member, target in targets:
+                    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+                    fd, temp = tempfile.mkstemp(prefix=".dr-", dir=target.parent)
+                    try:
+                        with os.fdopen(fd, "wb") as output, archive.open(member) as source:
+                            shutil.copyfileobj(source, output)
+                        os.chmod(temp, 0o700 if (member.external_attr >> 16) & 0o111 else 0o600)
+                        os.replace(temp, target)
+                    finally:
+                        Path(temp).unlink(missing_ok=True)
             return True
-
-        except Exception as e:
-            logger.error(f"Error restoring component {component}: {e}")
+        except Exception as exc:
+            logger.error(f"DR component restore failed ({type(exc).__name__})")
             return False
 
     async def _generate_file_hash(self, file_path: str) -> str:
@@ -437,22 +625,57 @@ class DisasterRecoveryAgent:
                     sha256_hash.update(byte_block)
             return sha256_hash.hexdigest()
         except Exception as e:
-            logger.error(f"Error generating file hash: {e}")
-            return ""
+            logger.error(f"DR hash failed ({type(e).__name__})")
+            raise
+
+    @staticmethod
+    def _backup_payload(result: BackupResult) -> dict[str, Any]:
+        payload = asdict(result)
+        payload["timestamp"] = result.timestamp.isoformat()
+        return payload
+
+    async def _publish_backup_metadata(self, result: BackupResult, work: str) -> None:
+        """বাংলা: Redis হারালেও backup_id দিয়ে trusted configured bucket থেকে recovery সম্ভব।"""
+        destination = self.durable_destination
+        client = self._storage_client(destination)
+        key = "/".join(filter(None, [destination["prefix"], result.backup_id + ".json"]))
+        path = Path(work) / "metadata.json"
+        data = json.dumps(self._backup_payload(result), sort_keys=True).encode()
+        path.write_bytes(data)
+        await self._transfer(client, "upload_file", str(path), key)
+        await self._transfer(client, "download_file", key, str(path))
+        if path.read_bytes() != data:
+            raise RuntimeError("DR metadata read-back mismatch")
+
+    async def _load_durable_backup_info(self, backup_id: str) -> dict[str, Any] | None:
+        if not self.durable_destination or not re.fullmatch(r"backup_[0-9]+_[a-f0-9]{8}", backup_id):
+            return None
+        try:
+            destination = self.durable_destination
+            key = "/".join(filter(None, [destination["prefix"], backup_id + ".json"]))
+            with tempfile.TemporaryDirectory(prefix="dr-catalog-", dir=self._private_staging()) as work:
+                path = Path(work) / "metadata.json"
+                await self._transfer(self._storage_client(destination), "download_file", key, str(path))
+                if path.stat().st_size > self._artifact_limit():
+                    raise ValueError("DR metadata exceeds limit")
+                info = json.loads(path.read_bytes())
+            base = f"{destination['scheme']}://{destination['bucket']}/"
+            artifact = base + "/".join(filter(None, [destination["prefix"], backup_id + ".zip"]))
+            if (info.get("backup_id") != backup_id or info.get("status") != "success"
+                    or info.get("location") not in {artifact, artifact + ".enc"}
+                    or not re.fullmatch(r"[a-f0-9]{64}", info.get("verification_hash", ""))
+                    or type(info.get("size_bytes")) is not int or info["size_bytes"] <= 0
+                    or not isinstance(info.get("components_backed_up"), list)):
+                raise ValueError("Invalid DR catalog record")
+            return info
+        except Exception as exc:
+            logger.error(f"DR catalog unavailable ({type(exc).__name__})")
+            return None
 
     async def _store_backup_result(self, result: BackupResult):
         """Store backup result in Redis."""
         try:
-            result_data = {
-                "backup_id": result.backup_id,
-                "timestamp": result.timestamp.isoformat(),
-                "size_bytes": result.size_bytes,
-                "location": result.location,
-                "status": result.status,
-                "verification_hash": result.verification_hash,
-                "components_backed_up": result.components_backed_up,
-                "duration_seconds": result.duration_seconds,
-            }
+            result_data = self._backup_payload(result)
 
             # Get existing backups
             existing_backups = await redis_manager.get(self.backup_history_key)
@@ -514,21 +737,15 @@ class DisasterRecoveryAgent:
             logger.error(f"Error storing recovery result: {e}")
 
     async def _get_backup_info(self, backup_id: str) -> dict[str, Any] | None:
-        """Get information about a specific backup."""
+        """বাংলা: fast Redis history; cache-loss-এ durable catalog fallback।"""
         try:
-            existing_backups = await redis_manager.get(self.backup_history_key)
-            if not existing_backups:
-                return None
-
-            backups_list = json.loads(existing_backups)
-            for backup in backups_list:
-                if backup["backup_id"] == backup_id:
-                    return backup
-
-            return None
-        except Exception as e:
-            logger.error(f"Error getting backup info: {e}")
-            return None
+            existing = await redis_manager.get(self.backup_history_key)
+            for info in json.loads(existing or "[]"):
+                if info["backup_id"] == backup_id:
+                    return info
+        except Exception as exc:
+            logger.warning(f"DR cache unavailable ({type(exc).__name__})")
+        return await self._load_durable_backup_info(backup_id)
 
     async def _get_recovery_plans(self) -> dict[str, Any]:
         """Get current recovery plans."""
@@ -621,47 +838,25 @@ class DisasterRecoveryAgent:
         Returns:
             Dictionary with verification results
         """
+        materialized = None
         try:
-            backup_info = await self._get_backup_info(backup_id)
-            if not backup_info:
-                return {"status": "not_found", "message": f"Backup {backup_id} not found"}
-
-            backup_path = backup_info["location"]
-            stored_hash = backup_info["verification_hash"]
-
-            # Recalculate hash
-            current_hash = await self._generate_file_hash(backup_path)
-
-            # Verify file structure
-            try:
-                with zipfile.ZipFile(backup_path, "r") as zipf:
-                    file_list = zipf.namelist()
-                    is_valid_structure = len(file_list) > 0
-            except zipfile.BadZipFile:
-                is_valid_structure = False
-
-            verification_result = {
-                "backup_id": backup_id,
-                "status": "verified"
-                if (stored_hash == current_hash and is_valid_structure)
-                else "corrupted",
-                "hash_match": stored_hash == current_hash,
-                "structure_valid": is_valid_structure,
-                "file_count": len(file_list) if is_valid_structure else 0,
-                "size_match": os.path.getsize(backup_path) == backup_info["size_bytes"],
-                "timestamp": datetime.utcnow().isoformat(),
-            }
-
-            return verification_result
-
-        except Exception as e:
-            logger.error(f"Error verifying backup integrity: {e}")
-            return {
-                "backup_id": backup_id,
-                "status": "error",
-                "message": str(e),
-                "timestamp": datetime.utcnow().isoformat(),
-            }
+            info = await self._get_backup_info(backup_id)
+            if not info:
+                return {"backup_id": backup_id, "status": "not_found"}
+            materialized = await self._materialize_durable_artifact(
+                info["location"], info.get("verification_hash"), backup_id, info["size_bytes"])
+            with zipfile.ZipFile(materialized) as archive:
+                count = len(archive.namelist())
+            return {"backup_id": backup_id, "status": "verified", "hash_match": True,
+                    "structure_valid": True, "file_count": count, "size_match": True,
+                    "timestamp": datetime.utcnow().isoformat()}
+        except Exception as exc:
+            logger.error(f"DR verification failed ({type(exc).__name__})")
+            return {"backup_id": backup_id, "status": "corrupted", "hash_match": False,
+                    "structure_valid": False, "size_match": False}
+        finally:
+            if materialized is not None:
+                Path(materialized).unlink(missing_ok=True)
 
 
 # Global instance

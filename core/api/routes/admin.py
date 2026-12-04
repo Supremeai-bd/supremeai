@@ -683,7 +683,7 @@ async def performance_summary(
 @router.get("/infrastructure/disaster-recovery/backups")
 async def backup_history(
     limit: int = 20,
-    admin_user: dict = Depends(get_current_admin),
+    admin_user: dict = Depends(get_current_platform_admin),
 ):
     """Backup history — সাম্প্রতিক backups-এর তালিকা (Redis থেকে)।"""
     if not _agent_enabled("ENABLE_DISASTER_RECOVERY_AGENT"):
@@ -692,7 +692,7 @@ async def backup_history(
             detail="DisasterRecoveryAgent disabled. Set ENABLE_DISASTER_RECOVERY_AGENT=true to enable.",
         )
     try:
-        from agents.infrastructure.disaster_recovery_agent import disaster_recovery_agent
+        from core.agents.infrastructure.disaster_recovery_agent import disaster_recovery_agent
 
         raw = await redis_manager.get(disaster_recovery_agent.backup_history_key)
         backups = json.loads(raw) if raw else []
@@ -704,14 +704,14 @@ async def backup_history(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ backup history failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"DR backup history failed ({type(e).__name__})")
+        raise HTTPException(status_code=503, detail="Disaster recovery service unavailable") from e
 
 
 @router.post("/infrastructure/disaster-recovery/backup")
 async def trigger_manual_backup(
     backup_type: str = "full",
-    admin_user: dict = Depends(get_current_admin),
+    admin_user: dict = Depends(get_current_platform_admin),
 ):
     """Manual backup trigger — admin চাইলে এখনই backup তৈরি করতে পারে।"""
     if not _agent_enabled("ENABLE_DISASTER_RECOVERY_AGENT"):
@@ -725,9 +725,12 @@ async def trigger_manual_backup(
             detail="backup_type must be one of: full, incremental, config_only",
         )
     try:
-        from agents.infrastructure.disaster_recovery_agent import disaster_recovery_agent
+        from core.agents.infrastructure.disaster_recovery_agent import disaster_recovery_agent
 
         result = await disaster_recovery_agent.create_backup(backup_type=backup_type)
+        # বাংলা মন্তব্য (#1660): failed/partial artifact-কে HTTP success বলা যাবে না।
+        if result.status != "success":
+            raise HTTPException(status_code=503, detail="Backup could not be verified and published")
         return {
             "status": "success",
             "backup_id": result.backup_id,
@@ -742,13 +745,13 @@ async def trigger_manual_backup(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ manual backup failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"DR manual backup failed ({type(e).__name__})")
+        raise HTTPException(status_code=503, detail="Disaster recovery service unavailable") from e
 
 
 @router.get("/infrastructure/disaster-recovery/schedule")
 async def backup_schedule_recommendations(
-    admin_user: dict = Depends(get_current_admin),
+    admin_user: dict = Depends(get_current_platform_admin),
 ):
     """Backup schedule recommendations — full/incremental frequency + retention পরামর্শ।"""
     if not _agent_enabled("ENABLE_DISASTER_RECOVERY_AGENT"):
@@ -757,14 +760,14 @@ async def backup_schedule_recommendations(
             detail="DisasterRecoveryAgent disabled. Set ENABLE_DISASTER_RECOVERY_AGENT=true to enable.",
         )
     try:
-        from agents.infrastructure.disaster_recovery_agent import disaster_recovery_agent
+        from core.agents.infrastructure.disaster_recovery_agent import disaster_recovery_agent
 
         return await disaster_recovery_agent.get_backup_schedule_recommendations()
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"❌ schedule recommendations failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.error(f"DR schedule recommendations failed ({type(e).__name__})")
+        raise HTTPException(status_code=503, detail="Disaster recovery service unavailable") from e
 
 
 @router.get("/infrastructure/auto-scaling/status")
