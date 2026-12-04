@@ -1030,9 +1030,8 @@ class SettingsValidationMixin:
                 )
         return v
 
-    # NOTE: "cors_origins" itself is a dynamic @property (config_secrets.py), not a
-    # pydantic field, so it must NOT appear in field_validator() below — Pydantic
-    # would raise a schema error for validating a non-existent field.
+    # বাংলা মন্তব্য (#1656): legacy cors_origins core/config.py-এর dynamic getter;
+    # Pydantic field-validator শুধু portal fields-এ; non-field getter-এ নয়।
     @field_validator("user_cors_origins", "admin_cors_origins", mode="before")
     @classmethod
     def parse_cors_origins(cls, v, info: ValidationInfo):
