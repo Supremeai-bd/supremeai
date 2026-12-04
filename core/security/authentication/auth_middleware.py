@@ -14,10 +14,9 @@ import jwt
 from core.config import settings
 from core.monitoring.logging_config import logger
 from core.security import JWT_AUDIENCE, JWT_ISSUER
+from core.utils.environment import is_test_environment
 from jwt import ExpiredSignatureError
 from jwt import PyJWTError as JWTError
-
-from core.utils.environment import is_test_environment
 
 ASGIScope = dict[str, Any]
 ASGISend = Callable[[dict[str, Any]], Awaitable[None]]
@@ -414,7 +413,8 @@ class AuthMiddleware:
         #   * admin/master_admin tokens → FAIL-CLOSED (Redis ডাউন হলে রিজেক্ট)
         #   * regular user tokens      → fail-open  (Redis blip-এ লক-আউট নয়)
         jti = payload.get("jti")
-        if jti and not is_test_environment():
+        # বাংলা মন্তব্য: pytest উপস্থিতি security check বন্ধ করে না; শুধু explicit bypass পারে।
+        if jti and not is_test_auth_bypassed:
             token_is_admin = payload.get("role") in ("admin", "master_admin")
             try:
                 from core.security import is_token_revoked
