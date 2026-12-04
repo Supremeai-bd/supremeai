@@ -318,7 +318,6 @@ firebase.json
 !/render.yaml
 !/requirements*.txt
 !/requirements*.lock
-!/config/ci/full-test-requirements.txt
 !/ruff.toml
 !/pytest.ini
 !/VERSION

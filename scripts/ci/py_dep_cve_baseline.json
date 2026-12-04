@@ -1,10 +1,5 @@
 {
  "findings": {
-  "core/client/supreme-node/requirements.txt:pytest@8.4.2": [
-   "CVE-2025-71176",
-   "GHSA-6w46-j5rx-g56g",
-   "PYSEC-2026-1845"
-  ],
   "core/pyproject.toml:filelock@3.32.7": [
    "CVE-2026-112907",
    "CVE-2026-112913",
@@ -140,10 +135,10 @@
   "surface": "requirements*.txt (any tracked depth) + pyproject.toml [tool.poetry.dependencies] main group (any tracked depth)",
   "tool": "pip-audit (PyPA, Apache-2.0) requirements mode --format json; PyPI Advisory DB / OSV SSOT, zero-credential",
   "totals": {
-   "manifests_scanned": 15,
-   "resolved_vulnerable_deps": 6,
-   "vuln_ids": 119,
-   "vulnerable_pairs": 6
+   "manifests_scanned": 11,
+   "resolved_vulnerable_deps": 5,
+   "vuln_ids": 116,
+   "vulnerable_pairs": 5
   }
  }
 }

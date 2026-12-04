@@ -2,19 +2,21 @@
 # MESH-3 (issue #941)
 # PC-1 (Dev Rig) এবং PC-2 (Headless Tester) এ ইনস্টল করতে হবে।
 # Install: python3 -m pip install -r requirements.txt
+# #1597: exact pins (reproducible node installs). Bump deliberately; py_dep_cve_guard
+# audits these pins. pytest 9.2.0 clears CVE-2025-71176 (8.4.2 was baselined).
 
 # WebSocket transport — Tower-এর সাথে persistent connection
-websockets>=12.0,<14.0
+websockets==13.1
 
 # HTTP client — heartbeat POST এবং ollama /api/generate call করতে
-httpx>=0.27,<1.0
+httpx==0.28.1
 
 # YAML config লোড করার জন্য
-PyYAML>=6.0,<7.0
+PyYAML==6.0.3
 
 # সিস্টেম load (cpu/mem/active_tasks) রিপোর্ট করতে
-psutil>=5.9,<7.0
+psutil==6.1.1
 
 # টেস্ট dependencies (production-এ optional)
-pytest>=7.4,<9.0
-pytest-asyncio>=0.23,<1.0
+pytest==9.2.0
+pytest-asyncio==1.5.0

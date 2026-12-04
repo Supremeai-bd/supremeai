@@ -204,7 +204,7 @@ def test_registry_loading_enforces_context_guard(monkeypatch):
 @pytest.mark.parametrize("path,expected", [
     ("core/main.py", {"core", "worker"}),
     ("core/services/brain/main.py", {"core", "worker", "brain"}),
-    ("core/services/worker/requirements.txt", {"core", "worker"}),
+    ("core/services/worker/main.py", {"core", "worker"}),
     ("browser/main.py", {"scraper"}),
     ("gateway/service/app.py", {"api"}),
     ("core/requirements.lock", {"core", "worker"}),

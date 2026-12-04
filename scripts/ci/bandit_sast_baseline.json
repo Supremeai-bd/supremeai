@@ -384,9 +384,6 @@
   "core/sandbox/file_isolation_gate.py": {
    "B108": 1
   },
-  "core/scripts/superai_free_tier_monitor.py": {
-   "B108": 8
-  },
   "core/secret_policy.py": {
    "B105": 2
   },

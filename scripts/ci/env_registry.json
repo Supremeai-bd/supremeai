@@ -1026,14 +1026,12 @@
   },
   "GOOGLE_AI_API_KEY": {
     "canonical": "GOOGLE_AI_API_KEY",
-    "file_count": 1,
-    "files": [
-      "core/scripts/superai_free_tier_monitor.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
-    "refs": 1
+    "refs": 0
   },
   "GOOGLE_API_KEY": {
     "canonical": "GOOGLE_API_KEY",
@@ -2971,14 +2969,12 @@
   },
   "TOGETHER_AI_API_KEY": {
     "canonical": "TOGETHER_AI_API_KEY",
-    "file_count": 1,
-    "files": [
-      "core/scripts/superai_free_tier_monitor.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
-    "refs": 1
+    "refs": 0
   },
   "TOGETHER_API_KEY": {
     "canonical": "TOGETHER_API_KEY",
@@ -3192,14 +3188,12 @@
   },
   "UPSTASH_TOKEN": {
     "canonical": "UPSTASH_TOKEN",
-    "file_count": 1,
-    "files": [
-      "core/scripts/superai_free_tier_monitor.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
-    "refs": 4
+    "refs": 0
   },
   "UPSTREAM_WEBHOOK_SECRET": {
     "canonical": "UPSTREAM_WEBHOOK_SECRET",
