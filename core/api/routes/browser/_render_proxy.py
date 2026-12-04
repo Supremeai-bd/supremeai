@@ -17,10 +17,9 @@ from urllib.parse import urlparse
 
 from fastapi import APIRouter, HTTPException, Response
 
+from core.api.routes.browser import router
 from core.config_parsers import parse_origin_list
 from core.monitoring.logging_config import logger
-
-from . import router  # বাংলা মন্তব্য (#1580): relative — যে প্যাকেজ-কপি লোড হয় তার router-এই রুট বসে
 
 # বাংলা মন্তব্য: ইন-অ্যাপ ব্রাউজার proxy (public) — বাহিরের সাইট X-Frame-Options/frame-ancestors দিয়ে
 # iframe ব্লক করে, তাই সার্ভার-সাইড ফেচ করে iframe-এ রেন্ডার করা হয়। SSRF প্রতিরোধ জরুরি।

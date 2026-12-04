@@ -25,8 +25,8 @@ import httpx
 from fastapi import HTTPException, Response
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from . import router  # বাংলা মন্তব্য (#1580): relative — যে প্যাকেজ-কপি লোড হয় তার router-এই রুট বসে
-from ._render_proxy import _host_is_blocked
+from core.api.routes.browser import router
+from core.api.routes.browser._render_proxy import _host_is_blocked
 
 # বাংলা মন্তব্য: #2511 SSRF ফিক্স — crown-jewel fetch/render surface গুলো এখন canonical
 # guard (`_render_proxy._host_is_blocked`) reuse করে: DNS resolve fail-closed, loopback /
@@ -220,7 +220,7 @@ def browse_session(body: BrowseSessionRequest):
     (same store backing GET/PUT/DELETE /sessions), so the returned id is
     actually resolvable.
     """
-    from ._session_store import SESSIONS
+    from core.api.routes.browser._session_store import SESSIONS
 
     session_id = f"sess_{uuid.uuid4().hex[:16]}"
     now = datetime.now(UTC).isoformat()

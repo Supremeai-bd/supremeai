@@ -12,9 +12,8 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from core.api.deps import get_current_user_token
-
-from . import router  # বাংলা মন্তব্য (#1580): relative — যে প্যাকেজ-কপি লোড হয় তার router-এই রুট বসে
-from ._tasks import GoalRequest
+from core.api.routes.browser import router
+from core.api.routes.browser._tasks import GoalRequest
 
 
 class SemanticClickRequest(BaseModel):
@@ -89,7 +88,6 @@ async def run_autonomous_goal(req: GoalRequest, user: dict = Depends(get_current
     cannot be launched it answers 503 instead of pretending to work.
     """
     from browser.autonomous_browser import AutonomousBrowserAgent
-
     from core.browser_session_manager import session_manager
 
     # Owner identity: ``get_current_user_token`` returns a dict — use its ``sub``

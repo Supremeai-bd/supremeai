@@ -6,9 +6,8 @@ Split out of the former single-module api/routes/browser.py verbatim.
 from fastapi import Depends, HTTPException
 
 from core.api.deps import get_current_user_token
-
-from . import router  # বাংলা মন্তব্য (#1580): relative — যে প্যাকেজ-কপি লোড হয় তার router-এই রুট বসে
-from ._state import BROWSER_STATUS, RECENT_ACTIVITIES
+from core.api.routes.browser import router
+from core.api.routes.browser._state import BROWSER_STATUS, RECENT_ACTIVITIES
 
 
 @router.get("/surf/status")
