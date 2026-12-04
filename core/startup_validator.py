@@ -52,7 +52,8 @@ class StartupValidator:
             # 3. API keys validation (at least one LLM provider)
             def _configured_secret(attribute: str, *env_names: str) -> str:
                 value = getattr(settings, attribute, None)
-                if value is None:
+                # বাংলা মন্তব্য: field-এর default "" — খালি হলেও env (late vault load) দেখো।
+                if not value:
                     value = next((os.getenv(name) for name in env_names if os.getenv(name)), None)
                 if hasattr(value, "get_secret_value"):
                     value = value.get_secret_value()

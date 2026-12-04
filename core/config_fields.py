@@ -77,6 +77,21 @@ class SettingsFieldsMixin:
         default="",
         validation_alias="ROUTEME_API_KEY",
     )
+    # বাংলা মন্তব্য: LLM provider key field — llm_gateway/registry.py-র
+    # provider→attr ম্যাপ, performance_enhancer, admin metrics, health_check ও
+    # startup_validator এই নামগুলোই পড়ে, কিন্তু Settings-এ field ছিল না →
+    # AttributeError (model ছাড়া acompletion = mission auto-executor সবসময় FAILED)।
+    # hf_api_key-এর মতোই plain str; একাধিক key (comma/_N) rotation আগের মতোই
+    # registry pool env থেকে করে — এখানে শুধু base মান।
+    gemini_api_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+    )
+    openrouter_api_key: str = Field(default="", validation_alias="OPENROUTER_API_KEY")
+    groq_api_key: str = Field(default="", validation_alias="GROQ_API_KEY")
+    openai_api_key: str = Field(default="", validation_alias="OPENAI_API_KEY")
+    deepseek_api_key: str = Field(default="", validation_alias="DEEPSEEK_API_KEY")
+    nvidia_api_key: str = Field(default="", validation_alias="NVIDIA_API_KEY")
     ci_webhook_secret: str = Field(
         default="",
         validation_alias=AliasChoices("CI_WEBHOOK_SECRET"),

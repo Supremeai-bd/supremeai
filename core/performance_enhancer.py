@@ -293,17 +293,28 @@ class PerformanceOptimizer:
 
         বাংলা: নির্দিষ্ট একটি প্রোভাইডারের জন্য সেটিংস থেকে API key পায়।
         """
-        provider_keys = {
-            "anthropic": settings.openrouter_api_key,
-            "openai": settings.openai_api_key,
-            "google": settings.gemini_api_key,
-            "deepseek": settings.deepseek_api_key,
-            "groq": settings.groq_api_key,
-            "openrouter": settings.openrouter_api_key,
-            "huggingface": settings.hf_api_key,
-            "nvidia": settings.nvidia_api_key,
+        # বাংলা মন্তব্য: provider → (settings attr, env base)। field খালি হলে
+        # (vault পরে env-এ key বসালে) registry pool-এর মতোই env/_N থেকে পড়ো।
+        provider_sources = {
+            "anthropic": ("openrouter_api_key", "OPENROUTER_API_KEY"),
+            "openai": ("openai_api_key", "OPENAI_API_KEY"),
+            "google": ("gemini_api_key", "GEMINI_API_KEY"),
+            "deepseek": ("deepseek_api_key", "DEEPSEEK_API_KEY"),
+            "groq": ("groq_api_key", "GROQ_API_KEY"),
+            "openrouter": ("openrouter_api_key", "OPENROUTER_API_KEY"),
+            "huggingface": ("hf_api_key", "HF_API_KEY"),
+            "nvidia": ("nvidia_api_key", "NVIDIA_API_KEY"),
         }
-        return provider_keys.get(provider, "")
+        source = provider_sources.get(provider)
+        if source is None:
+            return ""
+        attr, env_base = source
+        value = getattr(settings, attr, "") or ""
+        if value:
+            return str(value)
+        from core.utils.api_key_resolver import resolve_numbered_key
+
+        return resolve_numbered_key(env_base) or ""
 
     async def handle_failure(
         self, error_type: str, error_message: str, context: dict[str, Any]
