@@ -92,7 +92,10 @@ def test_admin_origin_floor_survives_stale_env(monkeypatch):
         "ADMIN_CORS_ORIGINS",
     )
 
-    assert "https://supremeai-admin.web.app" in floor
+    # বাংলা (#1580): Firebase Hosting admin console (supremeai-admin.web.app) 2026-10-25-এ retired;
+    # admin এখন Studio SPA-র /admin রুটে — floor সেটিই, আর মৃত origin আর advertise হয় না।
+    assert "https://supremeai-studio.pages.dev" in floor
+    assert "https://supremeai-admin.web.app" not in floor
     assert "https://old-admin.example.com" in floor
 
 
@@ -112,7 +115,8 @@ def test_resolve_user_origins_cannot_evict_production_floor():
 
 def test_production_frontend_origins_are_safe_defaults(monkeypatch):
     """Issues #1483/#1484/#1455 regression guard: the deployed user portal
-    (https://supremeai-a.web.app) and admin console (https://supremeai-admin.web.app)
+    (https://supremeai-a.web.app) and admin console (Studio SPA /admin at https://supremeai-studio.pages.dev — the
+    Firebase admin host supremeai-admin.web.app was retired 2026-10-25)
     must be preflight-able even when USER_CORS_ORIGINS / ADMIN_CORS_ORIGINS fail to
     sync to the host. The module-level defaults are the last line of defense.
 
@@ -126,7 +130,9 @@ def test_production_frontend_origins_are_safe_defaults(monkeypatch):
     monkeypatch.delenv("CORS_ORIGINS", raising=False)
     monkeypatch.delenv("ADMIN_CORS_ORIGINS", raising=False)
     assert "https://supremeai-a.web.app" in cors_policy.DEFAULT_USER_ALLOWED_ORIGINS
-    assert "https://supremeai-admin.web.app" in cors_policy.DEFAULT_ADMIN_ALLOWED_ORIGINS
+    # বাংলা (#1580): retired Firebase admin host নয় — Studio SPA admin console-ই production floor।
+    assert "https://supremeai-studio.pages.dev" in cors_policy.DEFAULT_ADMIN_ALLOWED_ORIGINS
+    assert "https://supremeai-admin.web.app" not in cors_policy.DEFAULT_ADMIN_ALLOWED_ORIGINS
     # The loader (env → vault-cache → default) must land on the production
     # defaults in a clean environment — this is the last-line-of-defense path.
     user_resolved = cors_policy._load_origins(
@@ -138,4 +144,5 @@ def test_production_frontend_origins_are_safe_defaults(monkeypatch):
     assert user_resolved, "user fallback must not be empty"
     assert admin_resolved, "admin fallback must not be empty"
     assert "https://supremeai-a.web.app" in user_resolved
-    assert "https://supremeai-admin.web.app" in admin_resolved
+    assert "https://supremeai-studio.pages.dev" in admin_resolved
+    assert "https://supremeai-admin.web.app" not in admin_resolved

@@ -322,13 +322,13 @@ class TestClientID:
     def test_ip_fallback(self):
         rl = RateLimiter()
         req = _fake_request(user=None)
-        with patch("utils.client_ip.get_client_ip", return_value="8.8.8.8"):
+        with patch("core.utils.client_ip.get_client_ip", return_value="8.8.8.8"):
             assert rl._get_client_id(req) == "ip:8.8.8.8"
 
     def test_unknown_ip_uses_session_hash(self):
         rl = RateLimiter()
         req = _fake_request(user=None, headers={"user-agent": "UA"})
-        with patch("utils.client_ip.get_client_ip", return_value="unknown"):
+        with patch("core.utils.client_ip.get_client_ip", return_value="unknown"):
             cid = rl._get_client_id(req)
         assert cid.startswith("ip:unknown:")
 
