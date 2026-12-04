@@ -68,6 +68,11 @@ DEFAULT_TEST_GUARD_POLICY = {
     "deleted_test_files": "block",
     "added_skip_markers": "block",
     "allow_deleted_paths": [],
+    # বাংলা (#1580 rules-reorg): skip-marker স্ট্রিংকে টেস্ট-ডেটা হিসেবে রাখা গেট-টেস্টগুলো।
+    "allow_skip_marker_paths": [],
+    # API/patch না পেলে সিদ্ধান্ত — guardian-preflight-এ fail-closed (block)।
+    "api_unavailable": "block",
+    "missing_patch": "block",
 }
 DEFAULT_PREDECESSOR_POLICY = {
     "group_dependencies": {
@@ -667,56 +672,119 @@ TEST_PATH_RE = re.compile(
     r"(?:^|/)(?:tests?/|[^/]*_test\.py$|test_[^/]*\.py$|[^/]*\.test\.[jt]sx?$|[^/]*\.spec\.[jt]sx?$)",
     re.IGNORECASE,
 )
-SKIP_MARKER_RE = re.compile(
-    r"^\+.*(pytest\.skip\(|pytest\.mark\.skip|@pytest\.mark\.xfail|unittest\.skip|it\.skip\(|describe\.skip\()",
+# বাংলা (#1580 rules-reorg): টেস্ট নিষ্ক্রিয় করার টোকেন — pytest/unittest/vitest/jest।
+# `pytest.importorskip` ইচ্ছাকৃতভাবে বাদ (ঐচ্ছিক dependency-র বৈধ প্যাটার্ন)।
+SKIP_TOKEN_RE = re.compile(
+    r"(pytest\.skip\(|pytest\.mark\.skip|pytest\.mark\.xfail|pytest\.xfail\(|unittest\.skip"
+    r"|\.skipTest\(|\b(?:it|describe|test)\.(?:skip|only|todo)\(|\bx(?:it|describe|test)\()",
     re.IGNORECASE,
 )
+# পুরনো নাম (diff-লাইন সংস্করণ) — বহিরাগত caller-দের জন্য বহাল।
+SKIP_MARKER_RE = re.compile(r"^\+.*" + SKIP_TOKEN_RE.pattern, re.IGNORECASE)
+_COMMENT_PREFIXES = ("#", "//", "*", "/*")
+
+
+def _skip_lines(patch: str, sign: str) -> list[str]:
+    """বাংলা: patch-এর `sign` (+/-) লাইনগুলোর মধ্যে skip-টোকেনওয়ালা কোড-লাইন (কমেন্ট বাদ), normalized।"""
+    out: list[str] = []
+    for line in patch.splitlines():
+        if not line.startswith(sign) or line.startswith(sign * 3):
+            continue
+        body = line[1:].strip()
+        if not body or body.startswith(_COMMENT_PREFIXES):
+            continue
+        if SKIP_TOKEN_RE.search(body):
+            out.append(" ".join(body.split()))
+    return out
+
+
+def _allowed(path: str, patterns: list) -> bool:
+    return any(path_matches(path, str(p)) for p in patterns or [])
+
+
+def evaluate_test_guard(files: list, policy: dict) -> tuple[bool, str]:
+    """Test Guard-এর বিশুদ্ধ (offline) সিদ্ধান্ত — (pass?, কারণ)।
+
+    বাংলা: (১) টেস্ট ফাইল ডিলিট, বা টেস্ট-পাথ থেকে নন-টেস্ট পাথে rename (= কার্যত ডিলিট);
+    (২) নতুন skip/xfail/only — "নেট নতুন": যোগ হওয়া skip-লাইন থেকে একই PR-এ মুছে ফেলা হুবহু
+    skip-লাইন বাদ (ফাইলের ভেতরে/মধ্যে সরানো = নতুন নয়), কমেন্ট-লাইন বাদ; (৩) টেস্ট ফাইলের
+    patch অনুপস্থিত (GitHub বড় diff-এ patch দেয় না) → যাচাই অসম্ভব → policy অনুযায়ী block।
+    ব্যতিক্রম শুধু rules.yml-এর allowlist-এ (protected path → owner approval লাগে)।
+    """
+    allow_deleted = policy.get("allow_deleted_paths") or []
+    allow_skip = policy.get("allow_skip_marker_paths") or []
+    deleted: list[str] = []
+    for f in files:
+        fn = f.get("filename", "")
+        prev = f.get("previous_filename") or ""
+        if f.get("status") == "removed" and TEST_PATH_RE.search(fn) and not _allowed(fn, allow_deleted):
+            deleted.append(fn)
+        elif (f.get("status") == "renamed" and prev and TEST_PATH_RE.search(prev)
+              and not TEST_PATH_RE.search(fn) and not _allowed(prev, allow_deleted)):
+            deleted.append(f"{prev} -> {fn}")
+    if deleted and policy.get("deleted_test_files", "block") == "block":
+        return False, "test file(s) deleted: " + ", ".join(deleted[:5])
+
+    added: list[tuple[str, str]] = []
+    removed: list[str] = []
+    unverifiable: list[str] = []
+    for f in files:
+        fn = f.get("filename", "")
+        patch = f.get("patch")
+        # বাংলা: শুধু টেস্ট-পাথের (allowlist-বাহিরে) মুছে ফেলা skip-লাইনই "সরানো" হিসেবে গণ্য —
+        # নইলে নন-টেস্ট/allowlisted ফাইল থেকে মুছে আসল টেস্টে নতুন skip ঢোকানো যেত।
+        if not TEST_PATH_RE.search(fn) or _allowed(fn, allow_skip):
+            continue
+        if f.get("status") == "removed":
+            removed.extend(_skip_lines(patch or "", "-"))
+            continue
+        if patch is None:
+            if int(f.get("additions") or 0) > 0:
+                unverifiable.append(fn)
+            continue
+        removed.extend(_skip_lines(patch, "-"))
+        added.extend((fn, line) for line in _skip_lines(patch, "+"))
+    pool = list(removed)
+    net_new: list[str] = []
+    for fn, line in added:
+        if line in pool:
+            pool.remove(line)
+        else:
+            net_new.append(f"{fn}: {line[:60]}")
+    if net_new and policy.get("added_skip_markers", "block") == "block":
+        return False, "skip/xfail marker(s) added to tests: " + "; ".join(net_new[:3])
+    if unverifiable and policy.get("missing_patch", "block") == "block":
+        return False, "test diff unavailable from API (too large) — cannot verify: " + ", ".join(unverifiable[:3])
+    touched = sum(1 for f in files if TEST_PATH_RE.search(f.get("filename", "")))
+    return True, f"{touched} test file(s) touched, none manipulated"
+
+
+def _pr_files(pr_number: int, max_pages: int = 30) -> list:
+    """বাংলা: PR-এর সব ফাইল — paginated (GitHub সীমা ৩০০০ ফাইল); আগে শুধু প্রথম ১০০টা দেখা হতো।"""
+    files: list = []
+    for page in range(1, max_pages + 1):
+        batch = gh_api(f"repos/{_repo()}/pulls/{pr_number}/files?per_page=100&page={page}") or []
+        files.extend(batch)
+        if len(batch) < 100:
+            return files
+    raise RuntimeError(f"PR #{pr_number} has more files than the API can list ({len(files)}+)")
 
 
 def run_test_guard_gate(pr_number: int, policy: dict) -> int:
-    """Test Guard — constitution registry wired by #2397 (was wired=false).
+    """Test Guard — unified-pipeline guardian-preflight-এ wired (#1580 rules-reorg; enforcer #2397)।
 
-    # বাংলা মন্তব্য: টেস্ট-ম্যানিপুলেশন ধরা: (১) টেস্ট ফাইল ডিলিট (allowlist-বাহিরে),
-    # (২) diff-এ নতুন skip/xfail marker যোগ। টেস্ট থ্রেশহোল্ড কমানো পরবর্তী
-    # hardening-এ (follow-up)। allow_deleted_paths policy-তে স্বীকৃত ব্যতিক্রম।
+    # বাংলা মন্তব্য: টেস্ট-ম্যানিপুলেশন ধরা — বিস্তারিত evaluate_test_guard-এ। API না পেলে
+    # policy.api_unavailable (ডিফল্ট block) — এটি merge-পথের gate, তাই fail-closed।
     """
     try:
-        files = gh_api(f"repos/{_repo()}/pulls/{pr_number}/files?per_page=100") or []
-    except Exception as err:  # noqa: BLE001 — CI cannot hard-depend on API uptime
+        files = _pr_files(pr_number)
+    except Exception as err:  # noqa: BLE001 — সিদ্ধান্ত policy-চালিত, নীচে স্পষ্ট
+        if policy.get("api_unavailable", "block") == "block":
+            return gate_result("Test Guard", False, f"PR files unavailable ({err}) — fail-closed")
         print(f"::warning::test guard check unavailable ({err}) — advisory pass")
         return gate_result("Test Guard", True, "advisory pass (API unavailable)")
-
-    allow = set(policy.get("allow_deleted_paths") or [])
-    deleted_tests = [
-        f["filename"] for f in files
-        if f.get("status") == "removed" and TEST_PATH_RE.search(f.get("filename", ""))
-        and f["filename"] not in allow
-    ]
-    if deleted_tests and policy.get("deleted_test_files", "block") == "block":
-        return gate_result(
-            "Test Guard", False,
-            "test file(s) deleted: " + ", ".join(deleted_tests[:5]),
-        )
-
-    skip_added = []
-    for f in files:
-        fn = f.get("filename", "")
-        if f.get("status") == "removed" or not TEST_PATH_RE.search(fn):
-            continue
-        for line in (f.get("patch") or "").splitlines():
-            if SKIP_MARKER_RE.match(line):
-                skip_added.append(f"{fn}: {line[1:].strip()[:60]}")
-                if len(skip_added) >= 5:
-                    break
-        if len(skip_added) >= 5:
-            break
-    if skip_added and policy.get("added_skip_markers", "block") == "block":
-        return gate_result(
-            "Test Guard", False,
-            "skip/xfail marker(s) added to tests: " + "; ".join(skip_added[:3]),
-        )
-    touched = sum(1 for f in files if TEST_PATH_RE.search(f.get("filename", "")))
-    return gate_result("Test Guard", True, f"{touched} test file(s) touched, none manipulated")
+    ok, reason = evaluate_test_guard(files, policy)
+    return gate_result("Test Guard", ok, reason)
 
 
 # ─────────────────────── Discovery Disclosure Gate (#2528) ───────────────────────

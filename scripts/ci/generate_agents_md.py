@@ -127,11 +127,13 @@ def render(rules: dict) -> str:
     for gid, gate in gates.items():
         title = gate.get("title", gid)
         blocks = (gate.get("blocks_when", "") or "").replace("|", "\\|")
-        if gate.get("wired"):
-            enforcement = f"CI ({gate.get('workflow', 'workflow')})"
-        else:
-            enforcement = (gate.get("enforced_by", "follow-up") or "follow-up").split("(")[0].strip()
-        lines.append(f"| {title} | {blocks} | {enforcement} |")
+        lines.append(f"| {title} | {blocks} | {_gate_enforcement(gate)} |")
+    lines.append("")
+    lines.append(
+        "_Enforcement: **CI** = এই repo আজই আটকায় · **Superseded** = নতুন ব্যবস্থা কাজটা করে · "
+        "**public repo** = শুধু supremeai-public-এ চলে · **Planned** = নিয়ম বহাল, CI পরে। "
+        "কোনো অবস্থাতেই নিয়ম ভাঙা চলবে না।_"
+    )
     lines.append("")
 
     if review_protocol and review_protocol.get("rubric"):
@@ -170,6 +172,25 @@ def render(rules: dict) -> str:
     lines.append("> **এই file-টি registry থেকে GENERATED — হাতে এডিট করবে না।**")
     lines.append("")
     return "\n".join(lines)
+
+
+def _gate_enforcement(gate: dict) -> str:
+    """বাংলা (#1580 rules-reorg): gate-এর `status` থেকে AGENTS.md-র Enforcement কলাম।
+
+    status না থাকলে পুরনো আচরণ (wired → CI, নইলে enforced_by-এর প্রথম অংশ) — পুরনো fixture-সামঞ্জস্য।
+    """
+    status = gate.get("status")
+    workflow = gate.get("workflow", "workflow")
+    if status == "enforced" or (status is None and gate.get("wired")):
+        job = gate.get("job")
+        return f"CI ({workflow} → {job})" if job else f"CI ({workflow})"
+    if status == "superseded":
+        return "Superseded → " + str(gate.get("superseded_by", "")).replace("|", "\\|")
+    if status == "public_only":
+        return f"শুধু public repo ({gate.get('repo', 'supremeai-public')}: {workflow})"
+    if status == "planned":
+        return "Planned — " + str(gate.get("planned", "follow-up")).replace("|", "\\|")
+    return (gate.get("enforced_by", "follow-up") or "follow-up").split("(")[0].strip()
 
 
 def main() -> int:

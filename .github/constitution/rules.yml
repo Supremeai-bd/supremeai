@@ -331,90 +331,106 @@ bootstrap:
     note: "স্বাধীন কাজের ক্ষেত্রে বা সম্পূর্ণ গ্রুপের কাজ শেষ হলে একক PR খোলো এবং অবিলম্বে has-pr লেবেল দাও"
 
 # Automated System Gates — system enforcement (Rule 22, #2251).
-# wired=true  → an active CI job BLOCKS on violation today.
-# wired=false → registered contract; enforcement lands in a follow-up issue.
-# বাংলা (#1580 audit, 2026-12-04): নিচের সব gate আগে `wired: true` + `workflow: pr.yml/main.yml/
-# branch-creation-guard.yml` দাবি করত, অথচ ঐ তিনটি workflow এই রিপো বা supremeai-public-এ নেই এবং
-# কোনো workflow `.github/scripts/constitution/gates.py` চালায় না — AGENTS.md এজেন্টদের ভুল বলত যে এগুলো
-# PR আটকায়। সত্য অবস্থা: wired=false (চুক্তি বহাল, নিয়ম মানতেই হবে)। প্রকৃত merge-সুরক্ষা আজ:
-# unified-pipeline.yml → guardian-preflight (tiny_brain_pr_guard) + owner-review-hold/owner-approval.yml +
-# ai-evaluate-and-approve। পুনরায় wire করা মালিকের সিদ্ধান্ত; tests/ci/test_constitution_gate_wiring.py
-# নিশ্চিত করে wired=true কেবল তখনই যখন workflow ফাইলটি আসলেই আছে।
+# status: enforced → this repo's CI BLOCKS on violation today (wired=true, `enforcer` runs in `workflow`).
+#         superseded / public_only / planned → not run by this repo's CI (wired=false); see each entry.
+# বাংলা ইতিহাস (#1580 audit → rules-reorg, 2026-12-04): আগে ১২টি gate-ই `wired: true` + অস্তিত্বহীন
+# pr.yml/main.yml দাবি করত (কেউ gates.py চালাত না)। মালিকের সিদ্ধান্তে প্রতিটির সৎ অবস্থা নিচে।
 gates:
+  # বাংলা (#1580 rules-reorg, owner 2026-12-04): প্রতিটি gate-এর `status` —
+  #   enforced    = এই repo-র CI আসলেই চালায় (`enforcer` স্ট্রিং workflow-এ থাকতে হবে)
+  #   superseded  = বর্তমান সিস্টেমের ভালো ব্যবস্থা জায়গা নিয়েছে (`superseded_by`)
+  #   public_only = শুধু Supremeai-bd/supremeai-public-এ চলে (বাইরের এজেন্টদের claim-শৃঙ্খলা)
+  #   planned     = নিয়ম বহাল, enforcement পরিকল্পিত (`planned`)
+  # চুক্তি লক: tests/ci/test_constitution_gate_wiring.py। AGENTS.md-র টেবিল এখান থেকে জেনারেট হয়।
   lease_gate:
     title: "Lease Gate"
     blocks_when: "PR head branch লেখকের leased slot-এর বাইরে (bot slot-mismatch), বা mesh lease মেয়াদ শেষ"
+    status: superseded
     wired: false
-    workflow: "pr.yml"   # retired workflow — file does not exist (#1580 audit)
-    enforced_by: "Not wired in CI — rule still binding; no workflow runs .github/scripts/constitution/gates.py"
+    workflow: "ops-maintenance.yml"
+    superseded_by: "Tower claim-expiry watchdog (#1435) + scripts/ci/claim_lease.py + ops-maintenance 'Reconcile issue claims' — lease মেয়াদ নিজে থেকেই রিলিজ হয়"
   verification_gate:
     title: "Verification Gate"
     blocks_when: "PR description-এ Test Evidence সেকশন নেই (টেস্ট লগ/কমান্ড আউটপুট ছাড়া PR BLOCK)"
+    status: planned
     wired: false
-    workflow: "pr.yml"   # retired workflow — file does not exist (#1580 audit)
-    enforced_by: "Not wired in CI — rule still binding; no workflow runs .github/scripts/constitution/gates.py"
+    workflow: "unified-pipeline.yml"
+    planned: "ai-evaluate-and-approve checklist-এ advisory হিসেবে — CI নিজেই Rank-1-এ পুরো টেস্ট চালায়, তাই PR body-র Test Evidence আর merge-ব্লকার নয়"
   scope_gate:
     title: "Scope Gate"
     blocks_when: "claim-এ declare করা 'Touching files:'-এর বাইরের ফাইল PR-এ বদলালে BLOCK"
+    status: public_only
     wired: false
-    workflow: "pr.yml"   # retired workflow — file does not exist (#1580 audit)
-    enforced_by: "Not wired in CI — rule still binding; no workflow runs .github/scripts/constitution/gates.py"
+    workflow: "pr-claim-gate.yml"
+    repo: "Supremeai-bd/supremeai-public"
+    enforcer: "scripts/ci/pr_claim_gate.py"
   collision_gate:
     title: "Collision Gate"
     blocks_when: "অন্য open PR-এর ফাইলের সাথে direct overlap হলে BLOCK"
+    status: superseded
     wired: false
-    workflow: "pr.yml"   # retired workflow — file does not exist (#1580 audit)
-    enforced_by: "Not wired in CI — rule still binding; no workflow runs .github/scripts/constitution/gates.py"
+    workflow: "unified-pipeline.yml"
+    superseded_by: "Rank-1 PR queue (একবারে একটি PR full CI + merge) + auto-update-open-prs + merge-revision verification (verify-pr); public repo-তে pr-claim-gate.yml-ও চালায়"
   self_merge_gate:
     title: "Self-Merge Gate"
     blocks_when: "নিজের PR নিজে approve/merge করলে BLOCK"
+    status: superseded
     wired: false
-    workflow: "pr.yml"   # retired workflow — file does not exist (#1580 audit)
-    enforced_by: "Not wired in CI — rule still binding; enforcer exists but no workflow runs it: gates.py run_self_merge_gate (#2397) — self-approval + merged_by==author অডিট"
+    workflow: "unified-pipeline.yml"
+    superseded_by: "tiny_brain_pr_guard.owner_approval (PR লেখকের নিজের approval গণ্য নয়) + merge শুধু pipeline-এর merge-verified-pr bot করে"
   test_guard_gate:
     title: "Test Guard"
     blocks_when: "test delete/skip/threshold-নামানো হলে BLOCK"
-    wired: false
-    workflow: "pr.yml"   # retired workflow — file does not exist (#1580 audit)
-    enforced_by: "Not wired in CI — rule still binding; enforcer exists but no workflow runs it: gates.py run_test_guard_gate (#2397) — টেস্ট-ফাইল ডিলিট + skip/xfail যোগ ডিটেকশন; threshold-নামানো follow-up"
+    status: enforced
+    wired: true
+    workflow: "unified-pipeline.yml"
+    job: "guardian-preflight"
+    enforcer: "constitution/gates.py test_guard"
+    enforced_by: "unified-pipeline guardian-preflight → .github/scripts/constitution/gates.py test_guard (trusted base, fail-closed) — টেস্ট-ফাইল ডিলিট/নন-টেস্টে rename + নেট-নতুন skip/xfail/only; threshold-নামানো follow-up"
   post_merge_watch:
     title: "Post-Merge Watch"
     blocks_when: "merge-এর ১৫ মিনিটের মধ্যে main লাল হলে (watchdog admin-alert — কোনো অন্ধ auto-revert নয়, revert সিদ্ধান্ত অ্যাডমিনের নাটাইয়ে)"
+    status: superseded
     wired: false
-    workflow: "main.yml"   # retired workflow — file does not exist (#1580 audit)
-    enforced_by: "Not wired in CI — rule still binding; the main.yml post-merge watchdog job it relied on no longer exists — admin watches main manually"
+    workflow: "unified-pipeline.yml"
+    superseded_by: "merge-এর আগেই merge revision টেস্ট (verify-pr) + deploy-and-verify + render-mesh-parity + rollback lane + Tower federated CI watcher"
   predecessor_gate:
     title: "Predecessor Group Merge Hold Gate"
     blocks_when: "পূর্ববর্তী গ্রুপ (Predecessor Group) সম্পূর্ণ না হলে পরবর্তী গ্রুপের PR queue:hold ছাড়া মার্জ করা নিষিদ্ধ"
+    status: planned
     wired: false
-    workflow: "pr.yml"   # retired workflow — file does not exist (#1580 audit)
-    enforced_by: "Not wired in CI — rule still binding; enforcer exists but no workflow runs it: gates.py run_predecessor_gate (#2408) — cross-group dependency & hold enforcement"
+    workflow: "unified-pipeline.yml"
+    planned: "group-ভিত্তিক কাজ চালু থাকলে Rank-1 queue gate-এ (gates.py run_predecessor_gate) যুক্ত করা — আপাতত queue:hold লেবেল ও rank ক্রম আংশিক ঢাকে"
   claim_gate:
     title: "Claim Gate (claim-before-work)"
     blocks_when: "PR লেখকের linked issue-এ valid claim (assignee / Atomic Claim comment / group participation) নেই — claim ছাড়া PR BLOCK। supremeai-* এজেন্ট-লেখক কখনো exempt নয় (OWNER association-ও বট-অ্যাকাউন্টকে বাইপাস দেয় না); মানুষ (OWNER/MEMBER/COLLABORATOR) advisory"
+    status: public_only
     wired: false
-    workflow: "pr.yml"   # retired workflow — file does not exist (#1580 audit)
-    enforced_by: "Not wired in CI — rule still binding; enforcer exists but no workflow runs it: gates.py run_claim_gate (#2644) — atomic_claim.sh এর audit-trail comment + assignees + group:<name> sibling claims থেকে claim-evidence যাচাই"
+    workflow: "pr-claim-gate.yml"
+    repo: "Supremeai-bd/supremeai-public"
+    enforcer: "scripts/ci/pr_claim_gate.py"
   discovery_gate:
     title: "Discovery Disclosure Gate (Charter Rule #7 flywheel)"
     blocks_when: "PR body-তে discovery-মার্কার (discovered/found/পাওয়া গেছে + bug/vulnerability/root-cause) থাকলে 'Discovery issue: #N' রেফারেন্স বাধ্যতামূলক — মার্কার ছাড়া ফাইল করা discovery কমেন্টেই মরে যেত"
+    status: planned
     wired: false
-    workflow: "pr.yml"   # retired workflow — file does not exist (#1580 audit)
-    enforced_by: "Not wired in CI — rule still binding; enforcer exists but no workflow runs it: gates.py run_discovery_gate (#2528) — scripts/agents/create_issue.py --type discovery ফাইল করে 'paste into your PR body: Discovery issue: #N' লাইন প্রিন্ট করে; gate-ই সেই চুক্তি এনফোর্স করে (zero-caller স্ক্রিপ্টটির প্লাগ)"
-
-
+    workflow: "unified-pipeline.yml"
+    planned: "ai-evaluate-and-approve checklist-এ advisory হিসেবে (gates.py run_discovery_gate-এর মার্কার-লজিক পুনর্ব্যবহার)"
   topological_sequence_gate:
     title: "Topological Sequence Gate (#2682)"
     blocks_when: "PR শুধু Layer 4/5 (API/Frontend) ফাইল বদলায় অথচ নিচের কোনো লেয়ারের (Schemas/Tools/Workers/Core) ফাইল স্পর্শ না করে এবং PR body-তে '## Reflection Evidence' (why + alternatives_rejected) না থাকলে BLOCK — অন্ধ UI/API-প্রথম কোডিং নিষিদ্ধ"
+    status: superseded
     wired: false
-    workflow: "pr.yml"   # retired workflow — file does not exist (#1580 audit)
-    enforced_by: "Not wired in CI — rule still binding; enforcer exists but no workflow runs it: scripts/ci/audit_suite.py audit_topological_sequence (#2682) — topological dependency checker; PR Gate-এ পৃথক স্টেপ"
+    workflow: "unified-pipeline.yml"
+    superseded_by: "ai-evaluate-and-approve + ai_semantic_pr_verifier (high-risk semantic review) — লেয়ার-ক্রমের যান্ত্রিক নিয়মের চেয়ে বাস্তব ঝুঁকি-পর্যালোচনা"
   branch_creation_gate:
     title: "Branch Creation Guard (no-branch-without-claim)"
     blocks_when: "এজেন্ট-actor এমন branch তৈরি করলে যাতে issue-number নেই, বা issue বন্ধ/অনুপস্থিত, বা actor-এর সেই issue-তে Atomic Claim/assignee নেই — branch-ই delete + issue-এ ব্যাখ্যা-কমেন্ট (self-heal; মানুষ-actor advisory-allow, বিদ্যমান branch grandfathered)"
+    status: public_only
     wired: false
-    workflow: "branch-creation-guard.yml"   # retired workflow — file does not exist (#1580 audit)
-    enforced_by: "Not wired in CI — rule still binding; enforcer exists but no workflow runs it: branch_creation_guard.py (#2907) — on:create workflow; gates.py-র extract_claim_agents + claim_matches (#2891 identity-fix সহ) রিইউজ; policy SSOT rules.yml → branch_creation_policy"
+    workflow: "branch-creation-guard.yml"
+    repo: "Supremeai-bd/supremeai-public"
+    enforcer: "scripts/ci/branch_creation_guard.py"
 
 self_merge_policy:
   block_self_approval: true
@@ -636,6 +652,14 @@ test_guard_policy:
   # merge-train retirement (#3206 Phase 1, from PR #3138 audit) মুছে ফেলেছে।
   allow_deleted_paths:
     - tests/test_merge_train_rollup.py
+  # বাংলা (#1580 rules-reorg): skip/xfail স্ট্রিং যেখানে টেস্ট-ডেটা (ডিটেক্টরের নিজের টেস্ট) — আসল skip নয়।
+  # এই তালিকা protected path-এ (rules.yml) — যোগ করতে owner approval লাগে।
+  allow_skip_marker_paths:
+    - tests/test_s07_pr_evaluator.py
+    - .github/scripts/constitution/tests/test_test_guard_gate.py
+  # guardian-preflight-এ fail-closed: API বা patch না পেলে BLOCK (যাচাই-অসম্ভব ≠ পাস)।
+  api_unavailable: block
+  missing_patch: block
 
 # Pipeline Failure Register v2 policy (#2928+#2935 — ডায়নামিক ট্র্যাকিং + এক-গ্রুপ-
 # প্রতি-ব্যর্থতা-ইস্যু)। বাংলা: (১) অ্যাডমিন-নির্দেশ "any new pipeline added we
