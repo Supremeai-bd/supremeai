@@ -19,7 +19,9 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]  # repo root (tests/core/ → tests → backend → root)
-BACKEND = Path(__file__).resolve().parents[2]  # backend/
+BACKEND = (
+    Path(__file__).resolve().parents[2]
+)  # core/ (বাংলা #1580: পুরনো backend/ লেআউট থেকে path হালনাগাদ)
 sys.path.insert(0, str(BACKEND))
 
 
@@ -48,9 +50,9 @@ def test_remediation_stubs_fail_loud_on_use():
 
 def test_remediation_module_text_has_no_fabricated_healthy():
     """স্টাবের `check_health → True` / `mock-backup-id` আর ফাইলে নেই (greppable guard)।"""
-    src = (
-        BACKEND / "core" / "self_evolution" / "digital_twin" / "remediation_engine.py"
-    ).read_text(encoding="utf-8")
+    src = (BACKEND / "self_evolution" / "digital_twin" / "remediation_engine.py").read_text(
+        encoding="utf-8"
+    )
     assert "mock-backup-id" not in src
     assert 'return {"status": "healthy"}' not in src
 
@@ -58,7 +60,7 @@ def test_remediation_module_text_has_no_fabricated_healthy():
 # ───────────────────────────────────────────── 3: intent_router dead branch
 def test_intent_router_dead_unified_router_branch_removed():
     """`core.unified_router` (কখনোই land করেনি) আর ফাইলে referenced হয় না।"""
-    src = (BACKEND / "core" / "intent_router.py").read_text(encoding="utf-8")
+    src = (BACKEND / "intent_router.py").read_text(encoding="utf-8")
     assert "unified_router" not in src
     assert "route_by_intent" not in src
 

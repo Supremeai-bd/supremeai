@@ -671,12 +671,12 @@ async def admin_firebase_totp_verify(payload: AdminFirebaseTotpVerifyRequest, re
 @router.get("/admin/cloud-distribution")
 def cloud_distribution(_admin: dict = Depends(get_current_admin)):
     return {
-        "distribution": service_container.parallel_router.get_distribution_stats(),
+        "distribution": services.parallel_router.get_distribution_stats(),
         "total_requests": sum(
-            p["current_requests"] for p in service_container.parallel_router.PROVIDERS.values()
+            p["current_requests"] for p in services.parallel_router.PROVIDERS.values()
         ),
         "active_providers": sum(
-            1 for p in service_container.parallel_router.PROVIDERS.values() if p["status"] == "active"
+            1 for p in services.parallel_router.PROVIDERS.values() if p["status"] == "active"
         ),
         "strategy": "parallel_active_active",
         "rebalance_interval": "1 hour",

@@ -1005,6 +1005,41 @@ async def save_memory(
         return {"success": False, "error": str(exc)}
 
 
+async def save_healing_event(
+    *,
+    component: str,
+    category: str,
+    fix_applied: str,
+    success: bool,
+    title: str = "",
+    message: str = "",
+    issue_id: str = "",
+) -> dict[str, Any]:
+    """AutoHealer-এর issue+fix জোড়া canonical memory writer (`save_memory`)-এ লেখে।
+
+    বাংলা মন্তব্য (#2708 / #1580): নতুন storage নয় — বিদ্যমান `save_memory` পথ
+    (Supabase → cascade fallback, SSOT dual-write) পুনর্ব্যবহার; কেবল healing-এর জন্য
+    সুনির্দিষ্ট session/task/metadata আকার।
+    """
+    outcome = "fixed" if success else "failed"
+    summary = f"[healing:{category}] {component}: {title or issue_id} -> {fix_applied} ({outcome})"
+    if message:
+        summary = f"{summary} — {message}"
+    return await save_memory(
+        session_id=f"healing:{component}",
+        summary=summary[:2000],
+        task_type="healing",
+        agent_type="auto_healer",
+        metadata={
+            "component": component,
+            "category": category,
+            "fix_applied": fix_applied,
+            "success": success,
+            "issue_id": issue_id,
+        },
+    )
+
+
 async def recall_memories(
     *,
     task_description: str,
