@@ -1,4 +1,8 @@
-fastapi>=0.115.0
-httpx>=0.27.0
-uvicorn>=0.30.0
-huggingface_hub<1.0
+# HF Space (sdk: gradio, sdk_version 5.0.0 in README.md) installs this file on build.
+# #1597: exact pins, resolved together with gradio[oauth]==5.0.0 on Python 3.10.
+# huggingface_hub MUST stay <1.0: gradio 5.0.0 imports HfFolder, removed in 1.0.
+# Do not delete this file — without it the build would resolve huggingface_hub>=1.0.
+fastapi==0.162.5
+httpx==0.28.1
+uvicorn==0.54.0
+huggingface_hub==0.36.2
