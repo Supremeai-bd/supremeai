@@ -42,6 +42,7 @@ import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import defaultdict
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -292,10 +293,16 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     # একটি deprecation shim (scripts/ci/detect_cross_repo_duplicates.py)।
     parser.add_argument(
         "--scope",
-        choices=("repo", "cross-repo", "both"),
+        choices=("repo", "cross-repo", "both", "similarity"),
         default="repo",
         help="repo (same-repo gate, default) | cross-repo (public-peer watcher) | both.",
     )
+    parser.add_argument("--scan-root", type=Path, default=Path(__file__).resolve().parents[2],
+                        help="similarity scope source root (offline, advisory-only).")
+    parser.add_argument("--similarity-changed-only", action="store_true",
+                        help="Only pairs/groups touching base-ref changed files; not a new-clone verdict.")
+    parser.add_argument("--similarity-max-pairs", type=int, default=20000,
+                        help="Comparison budget; exhausted coverage is PARTIAL, never clean.")
     parser.add_argument(
         "--public-repo",
         default=DEFAULT_PUBLIC_REPO,
@@ -1239,6 +1246,122 @@ def _run_cross_repo_scope(args: argparse.Namespace) -> int:
             _invalidate_scan_artifacts(artifacts)
 
 
+def build_similarity_report(root: Path, *, min_lines: int = 8, threshold: float = 0.9,
+                            max_pairs: int = 20000, changed: set[str] | None = None,
+                            registry: dict | None = None) -> dict:
+    """বাংলা: existing Python AST + exact-file producer reuse; scores কখনো delete authority নয়।"""
+    from scripts.advanced_analysis import duplicate_logic_detector as logic
+    from scripts.quality import self_audit_scan as audit
+
+    if not root.is_dir() or min_lines < 1 or not 0 < threshold <= 1 or max_pairs < 1:
+        raise ValueError("invalid similarity scan configuration")
+    if registry is not None and not isinstance(registry, dict):
+        raise ValueError("invalid mirror registry")
+    entries = (registry or {}).get("entries", [])
+    if not isinstance(entries, list) or any(not isinstance(entry, dict) for entry in entries):
+        raise ValueError("invalid mirror registry")
+    errors, funcs, normalized = [], [], defaultdict(list)
+    imports = {}
+    structural_needed = changed is None or any(
+        path.endswith(".py") and not logic.is_test_file(path) for path in changed
+    )
+    files = list(audit.iter_files(root, (".py",), errors=errors)) if structural_needed else []
+    for path in files:
+        if logic.is_test_file(str(path.relative_to(root))):
+            continue
+        info = {}
+        extracted, _ = logic.extract_functions_from_file(str(path), min_lines, errors=errors,
+                                                        module_info=info)
+        rel = path.relative_to(root).as_posix()
+        imports[rel] = set(info.get("imports", []))
+        if info.get("normalized_hash"):
+            normalized[info["normalized_hash"]].append(rel)
+        for func in extracted:
+            func.file = rel
+        funcs.extend(extracted)
+    edges, stats = logic.indexed_similarity_pairs(funcs, threshold, max_pairs=max_pairs, changed=changed)
+    candidates = []
+    for i, j, score in edges:
+        a, b = funcs[i], funcs[j]
+        reasons = ["human_review_required", "binding_normalization_not_behavior_proof"]
+        if Path(a.file).parent != Path(b.file).parent:
+            reasons.append("different_contexts")
+        if any(part in {"auth", "security", "authentication", "authorization"}
+               for path in (a.file, b.file) for part in Path(path).parts):
+            reasons.append("security_boundary_review")
+        matches = []
+        for entry in entries:
+            consumer, source = entry.get("consumer", ""), entry.get("source_ssot", "")
+            if (entry.get("kind") == "in-repo" and consumer and source
+                and any(fnmatch.fnmatchcase(x, consumer) and fnmatch.fnmatchcase(y, source)
+                        for x, y in ((a.file, b.file), (b.file, a.file)))):
+                date = entry.get("review_date", "")
+                matches.append({"id": entry.get("id"), "reason": entry.get("reason"),
+                                "review_date": date, "review_overdue": not date or date < _date_today()})
+        ia, ib = imports.get(a.file, set()), imports.get(b.file, set())
+        candidates.append({
+            "a": {"path": a.file, "name": a.qname, "line": a.line, "end_line": a.end_line},
+            "b": {"path": b.file, "name": b.qname, "line": b.line, "end_line": b.end_line},
+            "structural_fingerprint_equal": a.structural_hash == b.structural_hash,
+            "dimensions": {"ordered_shingle_weighted_jaccard": round(score, 6),
+                           "module_import_jaccard": len(ia & ib) / len(ia | ib) if ia | ib else None,
+                           "semantic": None, "behavior": None},
+            "intentional_registry": matches, "review_reasons": reasons,
+            "action": "review_only", "automatic_consolidation_allowed": False,
+        })
+    candidates.sort(key=lambda c: (-c["dimensions"]["ordered_shingle_weighted_jaccard"],
+                                   c["a"]["path"], c["a"]["line"], c["b"]["path"], c["b"]["line"]))
+    exact = [] if changed == set() else audit.scan_duplicates(root, errors=errors)
+    def relevant(group):
+        return len(group) > 1 and (changed is None or bool(set(group) & changed))
+    for error in errors:
+        path = Path(error["path"])
+        error["path"] = path.relative_to(root).as_posix()
+    return {
+        "schema": "similarity-advisory/1", "advisory_only": True,
+        "source": "working_tree_not_attested_release",
+        "languages": {"structural": ["Python"], "exact": list(audit.SRC_EXTS)},
+        "scan_status": "PARTIAL" if errors or stats["budget_exhausted"] else "COMPLETE",
+        "scope": "touching_changed_files" if changed is not None else "full_source",
+        "change_verdict": "candidate_only_not_new_regression",
+        "ranking_scope": "compared_pairs_only_not_global_top",
+        "coverage": {"python_files_discovered": len(files), **stats, "errors": errors,
+                     "lexical_scopes": "nested scopes kept literal (conservative false negatives)",
+                     "excluded": "tests for structural; caches/build/vendor/symlinks for all"},
+        "parameters": {"min_lines": min_lines, "threshold": threshold,
+                       "exact_file_min_bytes": 50, "threshold_calibrated": False},
+        "semantic_analysis": {"status": "NOT_COMPUTED", "reason": "Phase 1–2 offline structural evidence only"},
+        "exact_files": [group for group in exact if relevant(group)],
+        "normalized_python_files": [group for group in normalized.values() if relevant(group)],
+        "candidates": candidates,
+    }
+
+
+def _run_similarity_scope(args: argparse.Namespace) -> int:
+    # বাংলা: owned report আগে invalidate; config/git/scan failure stale PASS রাখে না।
+    output = (args.report_dir or Path(".cache/similarity-advisory")) / "similarity-summary.json"
+    try:
+        output.unlink(missing_ok=True)
+        root = args.scan_root.resolve()
+        changed = None
+        if args.similarity_changed_only:
+            changed = _changed_files_against_base(args.base_ref or default_base_ref(), root)
+            if changed is None:
+                raise ValueError("changed-file evidence unavailable")
+        report = build_similarity_report(
+            root, min_lines=args.min_lines, threshold=args.similarity, max_pairs=args.similarity_max_pairs,
+            changed=changed, registry=json.loads(MIRROR_REGISTRY_PATH.read_text(encoding="utf-8")),
+        )
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"[similarity-advisory] {report['scan_status']}: {len(report['candidates'])} candidate pairs; "
+              f"semantic=NOT_COMPUTED; report={output}")
+        return 2 if report["scan_status"] == "PARTIAL" else 0
+    except (OSError, ValueError) as exc:
+        print(f"[similarity-advisory] ERROR: {type(exc).__name__}; no complete evidence", file=sys.stderr)
+        return 2
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Scope dispatcher (#1090): এক ইঞ্জিন, দুই স্কোপ।
 
@@ -1246,6 +1369,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     public-peer clone watch; both = দুটোই চালিয়ে সর্বোচ্চ exit code।
     """
     args = parse_args(argv)
+    if args.scope == "similarity":
+        return _run_similarity_scope(args)
     if not 0 < args.similarity <= 1:
         # বাংলা: cross-repo config rejection-ও পুরনো owned evidence invalidate করে।
         if args.scope in ("cross-repo", "both"):
