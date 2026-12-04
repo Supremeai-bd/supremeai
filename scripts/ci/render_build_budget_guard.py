@@ -23,6 +23,11 @@ from pathlib import Path
 # it moved (#2811; again found in #1506 — it is at scripts/lib/ today).
 for _lib in ("ops/lib", "lib"):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / _lib))
+# বাংলা মন্তব্য (#1534): কি-রেজলভ এখন registry SSOT (config/service_registry.yaml)
+# থেকে — scripts/ci/render_service_keys.py একমাত্র রেজলভার; canonical → aliases
+# ক্রমানুসারে প্রথম non-empty, না পেলে None — অন্য রোলের কি-তে fallback কখনো নয়।
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from render_service_keys import resolve_api_key_env, resolve_api_key
 from render_client import RenderClient
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -78,37 +83,40 @@ def sum_month_build_seconds(deploys, month_start):
 
 SERVICES = [
     {
-        "role": "Core",
+        # বাংলা মন্তব্য (#1534): key_env/fallback_key জোড়া সরে গেছে — কি-নাম ও alias
+        # একমাত্র registry SSOT এ (DRY); role দিয়ে resolve_api_key কল হয়।
+        "role": "core",
         "name": "supremeai-primary-node",
-        "key_env": "RENDER_API_KEY_1",
-        "fallback_key": "RENDER_API_KEY",
         "svc_env": "RENDER_PRIMARY_SVC_ID",
         "default_svc": "srv-dau7c9ek1f9s73almn0g"
     },
     {
-        "role": "Worker",
+        "role": "worker",
         "name": "supremeai-worker-node",
-        "key_env": "RENDER_API_KEY_2",
-        "fallback_key": None,
         "svc_env": "RENDER_WORKER_SVC_ID",
         "default_svc": "srv-dabm7evqj5pc738jkf30"
     },
     {
-        "role": "Scraper",
+        "role": "scraper",
         "name": "supremeai-scraper-node",
-        "key_env": "RENDER_API_KEY_3",
-        "fallback_key": None,
         "svc_env": "RENDER_SCRAPER_SVC_ID",
         "default_svc": "srv-dabm7gfqj5pc738jkicg"
     },
     {
         # বাংলা মন্তব্য (#1506 A3): retired supremeai-mcp-tower (KEY_4, srv-dbv1…) নয় —
         # live সার্ভিস Paykari অ্যাকাউন্টে; ID শুধু env থেকে (হার্ডকোড retired ID বাদ)।
-        "role": "MCP",
+        # কি এখন SSOT: registry services.mcp → RENDER_API_PAYKARI (alias KEY_PAYKARI)।
+        "role": "mcp",
         "name": "supremeai-mcp-tower-live",
-        "key_env": "RENDER_API_PAYKARI",
-        "fallback_key": "RENDER_API_KEY_PAYKARI",
         "svc_env": "RENDER_MCP_SERVICE_ID",
+        "default_svc": None
+    },
+    {
+        # বাংলা মন্তব্য (#1534): brain সার্ভিসও এখন বাজেট কভারে (registry services.brain
+        # → RENDER_API_KEY_6); ID শুধু env (হার্ডকোড নয়) — না থাকলে সৎ-স্কিপ।
+        "role": "brain",
+        "name": "supremeai-brain-node",
+        "svc_env": "RENDER_BRAIN_SERVICE_ID",
         "default_svc": None
     }
 ]
@@ -173,9 +181,10 @@ def run_guard(threshold: float = BUILD_MINUTE_THRESHOLD) -> dict[str, dict]:
     for svc_cfg in SERVICES:
         role = svc_cfg["role"]
         name = svc_cfg["name"]
-        key = os.environ.get(svc_cfg["key_env"])
-        if not key and svc_cfg.get("fallback_key"):
-            key = os.environ.get(svc_cfg["fallback_key"])
+        # বাংলা মন্তব্য (#1534): SSOT রেজলভ — canonical → aliases; key_env হলো যে
+        # env-নাম থেকে এল (দৃশ্যমানতা), না পেলে None → সৎ-স্কিপ (ভুল কি নয়)।
+        key_env = resolve_api_key_env(os.environ, role)
+        key = resolve_api_key(os.environ, role)
 
         svc_id = os.environ.get(svc_cfg["svc_env"]) or os.environ.get(svc_cfg["svc_env"].replace("_SVC_ID", "_SERVICE_ID")) or svc_cfg["default_svc"]
 
@@ -184,7 +193,7 @@ def run_guard(threshold: float = BUILD_MINUTE_THRESHOLD) -> dict[str, dict]:
             print(f"  ⚠️ Skipping: Missing service ID ({svc_cfg['svc_env']})")
             continue
         if not key:
-            print(f"  ⚠️ Skipping: Missing API Key ({svc_cfg['key_env']})")
+            print(f"  ⚠️ Skipping: Missing API Key ({key_env or 'registry ' + role + ' → None'})")
             continue
 
         svc_info = get_service_info(key, svc_id)
