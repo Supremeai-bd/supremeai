@@ -171,7 +171,7 @@ def test_execute_approved_routes_by_prefix(skills_dir) -> None:
 
 @pytest.fixture()
 def skills_dir(tmp_path, monkeypatch):
-    import services.hitl.dispatch as dispatch
+    import core.services.hitl.dispatch as dispatch  # বাংলা: code-under-test-এর একই module object — নইলে patch মিস করে আসল skills/-এ লিখত
 
     target = tmp_path / "skills"
     target.mkdir()
@@ -278,7 +278,7 @@ def test_approve_missing_record_is_loud() -> None:
 
 def test_skills_dir_stays_inside_backend_layout() -> None:
     # realpath-guard চুক্তি: canonical dir backend/skills — module-layout ভাঙলে টেস্ট ধরবে
-    import services.hitl.dispatch as dispatch
+    import core.services.hitl.dispatch as dispatch  # বাংলা: code-under-test-এর একই module object — নইলে patch মিস করে আসল skills/-এ লিখত
 
     real = os.path.realpath(dispatch._skills_dir())
     backend_root = os.path.realpath(
