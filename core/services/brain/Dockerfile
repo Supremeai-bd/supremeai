@@ -16,8 +16,9 @@ WORKDIR /app
 # Audit 2026-11-19 (#6): never run as root.
 RUN addgroup --system supremeai && adduser --system supremeai --ingroup supremeai
 
-# Runtime deps only — exact pinned closure (matches browser/requirements.txt)
-RUN pip install --no-cache-dir "fastapi==0.162.0" "uvicorn==0.54.0" "pydantic==2.14.1"
+# বাংলা মন্তব্য (#1605): runtime manifest-ই direct dependency pins-এর একমাত্র উৎস।
+COPY --chown=supremeai:supremeai requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY --chown=supremeai:supremeai main.py ./
 

@@ -34,6 +34,7 @@ deterministic — the same pattern as the guard's own --self-test.
 
 from __future__ import annotations
 
+import importlib
 import json
 import subprocess
 import sys
@@ -46,7 +47,7 @@ BASELINE = "scripts/ci/bandit_sast_baseline.json"
 TAG = "[bandit-sast-guard]"
 
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
-import bandit_sast_guard as guard
+guard = importlib.import_module("bandit_sast_guard")
 
 # --------------------------------------------------------------------------- #
 # Wiring SSOT: the live roster and the live hook carry the guard               #
@@ -227,6 +228,153 @@ def test_guard_self_test_suite_passes() -> None:
         cwd=REPO_ROOT, capture_output=True, text=True, timeout=120, check=False,
     )
     assert r.returncode == 0, f"guard --self-test failed:\n{r.stdout}\n{r.stderr}"
+
+
+# বাংলা মন্তব্য (#1608): source text নয়, scanner coverage/verdict-ই evidence।
+def _evaluate_fixture(report=None, *, version="1.9.4", error=None, require_tool=False):
+    from unittest.mock import patch
+
+    with tempfile.TemporaryDirectory(prefix="bandit-evidence-test-") as td:
+        root = _sandbox_repo(Path(td), {})
+        with patch.object(guard, "bandit_version", return_value=version), patch.object(
+            guard, "run_bandit_json", return_value=report, side_effect=error,
+        ):
+            return guard.evaluate(root, **({"require_tool": True} if require_tool else {}))
+
+
+def test_partial_scanner_errors_fail_closed_without_source_leak():
+    result = _evaluate_fixture({"results": [], "errors": [{"reason": "PRIVATE_SOURCE_CANARY"}]})
+    code, drift, _, notes = result
+    assert code == 1 and drift[0]["test_id"] == "SCAN_ERROR", result
+    assert "scan_status=SCAN_FAIL" in notes
+    assert "PRIVATE_SOURCE_CANARY" not in json.dumps(result)
+
+
+def test_malformed_scanner_reports_fail_closed():
+    for report in (None, [], {}, {"results": None}, {"results": "wrong"},
+                   {"results": [None]}, {"results": [{}]},
+                   {"results": [], "errors": "wrong"}):
+        result = _evaluate_fixture(report)
+        assert result[0] == 1 and result[1][0]["test_id"] == "SCAN_ERROR", result
+
+
+def test_scanner_process_errors_fail_closed_without_traceback_or_snippets():
+    for error in (RuntimeError("PRIVATE_SOURCE_CANARY"), OSError("PRIVATE_SOURCE_CANARY"),
+                  subprocess.TimeoutExpired("PRIVATE_SOURCE_CANARY", 1)):
+        result = _evaluate_fixture(error=error)
+        assert result[0] == 1 and result[1][0]["test_id"] == "SCAN_ERROR", result
+        assert "PRIVATE_SOURCE_CANARY" not in json.dumps(result)
+
+
+def test_required_tool_missing_or_wrong_version_fails_closed():
+    for version in (None, "unknown", "1.0.0"):
+        result = _evaluate_fixture({"results": []}, version=version, require_tool=True)
+        assert result[0] == 1 and result[1][0]["test_id"] == "TOOL", result
+        assert "scan_status=SCAN_FAIL" in result[3]
+
+
+def test_scan_statuses_distinguish_clean_failure_and_optional_skip():
+    clean = _evaluate_fixture({"results": []}, require_tool=True)
+    fail = _evaluate_fixture({"results": [{"filename": "scripts/new.py", "test_id": "B602"}]})
+    skip = _evaluate_fixture(version=None)
+    assert clean[0] == 0 and "scan_status=SCAN_PASS" in clean[3], clean
+    assert fail[0] == 1 and "scan_status=SCAN_FAIL" in fail[3], fail
+    assert skip[0] == 0 and "scan_status=TOOL_MISSING_SKIP" in skip[3], skip
+
+
+def test_skipped_scan_text_never_claims_ratchet_clean():
+    import contextlib
+    import io
+
+    skip = _evaluate_fixture(version=None)
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        guard.render(skip[1], skip[2], [], skip[3])
+    assert "TOOL_MISSING_SKIP" in out.getvalue()
+    assert "ratchet clean" not in out.getvalue()
+
+
+def test_cli_machine_status_and_required_flag():
+    import contextlib
+    import io
+    from unittest.mock import patch
+
+    for required, expected_code, status in ((False, 0, "TOOL_MISSING_SKIP"), (True, 1, "SCAN_FAIL")):
+        out, err = io.StringIO(), io.StringIO()
+        argv = ["bandit_sast_guard.py", "--json"] + (["--require-tool"] if required else [])
+        with patch.object(sys, "argv", argv), patch.object(guard, "bandit_version", return_value=None):
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = guard.main()
+        assert code == expected_code
+        assert json.loads(out.getvalue())["scan_status"] == status
+
+
+def test_empty_changed_set_skips_without_scanning_whole_tree():
+    from unittest.mock import patch
+
+    with tempfile.TemporaryDirectory(prefix="bandit-empty-files-") as td:
+        root = _sandbox_repo(Path(td), {})
+        with patch.object(guard, "bandit_version", return_value="1.9.4"), patch.object(guard, "run_bandit_json") as run:
+            result = guard.evaluate(root, files=[])
+            assert result[0] == 0 and "scan_status=SCAN_SKIPPED" in result[3], result
+            run.assert_not_called()
+
+
+def test_process_failure_and_bad_json_do_not_leak_scanner_output():
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    for returncode, stdout in ((2, "PRIVATE_SOURCE_CANARY"), (0, "PRIVATE_SOURCE_CANARY")):
+        proc = SimpleNamespace(returncode=returncode, stdout=stdout, stderr="PRIVATE_SOURCE_CANARY")
+        with patch.object(guard.shutil, "which", return_value="bandit"), patch.object(
+            guard.subprocess, "run", return_value=proc,
+        ):
+            try:
+                guard.run_bandit_json(["scripts"], REPO_ROOT)
+            except RuntimeError as exc:
+                assert "PRIVATE_SOURCE_CANARY" not in str(exc)
+            else:
+                raise AssertionError("invalid scanner execution was accepted")
+
+
+def test_nightly_environment_requires_tool_without_duplicate_scan():
+    import contextlib
+    import io
+    from unittest.mock import patch
+
+    out = io.StringIO()
+    with patch.dict("os.environ", {"BANDIT_REQUIRE_TOOL": "1"}), patch.object(
+        sys, "argv", ["bandit_sast_guard.py", "--json"],
+    ), patch.object(guard, "bandit_version", return_value=None):
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            assert guard.main() == 1
+    assert json.loads(out.getvalue())["scan_status"] == "SCAN_FAIL"
+
+
+def test_cli_empty_files_has_explicit_skipped_mode():
+    import contextlib
+    import io
+    from unittest.mock import patch
+
+    out = io.StringIO()
+    with patch.object(sys, "argv", ["bandit_sast_guard.py", "--json", "--files"]), patch.object(
+        guard, "bandit_version", return_value="1.9.4",
+    ), patch.object(guard, "run_bandit_json") as run:
+        with contextlib.redirect_stdout(out):
+            assert guard.main() == 0
+        run.assert_not_called()
+    result = json.loads(out.getvalue())
+    assert result["mode"] == "files" and result["scan_status"] == "SCAN_SKIPPED"
+
+
+def test_nightly_requires_the_pinned_real_scan():
+    workflow = (REPO_ROOT / ".github/workflows/ops-maintenance.yml").read_text()
+    roster = workflow.split("\n  guard-roster:\n", 1)[1].split("\n  silent-error:\n", 1)[0]
+    assert 'bandit==1.9.4' in roster
+    run_step = roster.split("    - name: Run every guard\n", 1)[1].split("\n    - name:", 1)[0]
+    assert "BANDIT_REQUIRE_TOOL: '1'" in run_step
+    assert "python scripts/ci/run_all_guards.py --full" in roster
+    assert 'pip install pip-audit "bandit[sarif]==1.9.4"' in workflow
 
 
 # --------------------------------------------------------------------------- #

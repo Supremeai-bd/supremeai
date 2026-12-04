@@ -42,6 +42,9 @@ versioned baseline because the Python surface carries ~919 finding pairs):
        installed the guard skips with evidence (exit 0, note emitted) — it
        never fabricates a PASS. A tool-version mismatch is reported as a
        note, not a failure (the baseline provenance records the pin).
+    # বাংলা মন্তব্য (#1608): --require-tool exact pin ছাড়া fail-closed;
+    # SCAN_PASS/SCAN_FAIL/TOOL_MISSING_SKIP/SCAN_SKIPPED text+JSON-এ পৃথক।
+    # Partial errors, malformed output ও process failure কখনো clean নয়।
     5. `--baseline` regenerates the versioned baseline at the CURRENT head
        (admin action for the landing/floor reset; the diff of the baseline
        file in review IS the audit trail). `--json` emits a machine report.
@@ -68,6 +71,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -160,12 +164,12 @@ def run_bandit_json(paths: list[str], cwd: Path) -> dict:
     # bandit exits 1 when findings exist — that is not a scan failure.
     if proc.returncode not in (0, 1):
         raise RuntimeError(
-            f"bandit exited {proc.returncode}: {(proc.stderr or '')[:400]}"
+            f"bandit exited {proc.returncode}; stderr/source suppressed"
         )
     try:
         return json.loads(proc.stdout)
     except json.JSONDecodeError as exc:
-        raise RuntimeError(f"bandit produced unparseable JSON: {exc}") from exc
+        raise RuntimeError("bandit produced unparseable JSON; output suppressed") from exc
 
 
 def aggregate(report: dict) -> tuple[dict[str, dict[str, int]], int, int]:
@@ -175,9 +179,19 @@ def aggregate(report: dict) -> tuple[dict[str, dict[str, int]], int, int]:
     (aggregates, raw_count, skipped_count). Bandit emits repo-CWD-relative
     POSIX paths already; normalize defensively anyway.
     """
+    # বাংলা মন্তব্য (#1608): আংশিক coverage বা malformed report কখনো clean নয়।
+    if not isinstance(report, dict) or not isinstance(report.get("results"), list):
+        raise ValueError("scanner results must be a list")
+    errors = report.get("errors", [])
+    if not isinstance(errors, list) or errors:
+        raise ValueError("scanner errors prevent a complete scan")
     agg: dict[str, dict[str, int]] = {}
     raw = skipped = 0
-    for item in report.get("results", []):
+    for item in report["results"]:
+        if (not isinstance(item, dict) or not isinstance(item.get("filename"), str)
+                or not isinstance(item.get("test_id"), str)
+                or not item["test_id"]):
+            raise ValueError("malformed scanner finding")
         raw += 1
         rel = str(item.get("filename", "")).replace("\\", "/").removeprefix("./")
         if not rel:
@@ -268,41 +282,59 @@ def build_baseline_report(repo_root: Path) -> dict:
     }
 
 
-def evaluate(repo_root: Path, files: list[str] | None = None) -> tuple[int, list[dict], list[dict], list[str]]:
-    """Single decision tree. Returns (exit, drift, improvements, notes)."""
+def evaluate(
+    repo_root: Path, files: list[str] | None = None, *, require_tool: bool = False,
+) -> tuple[int, list[dict], list[dict], list[str]]:
+    """বাংলা মন্তব্য: পুরনো four-item API রেখে notes-এ নির্দিষ্ট scan status।"""
     notes: list[str] = []
+
+    def outcome(status: str, code: int, drift: list[dict], report_only: list[dict]):
+        return code, drift, report_only, [f"scan_status={status}", *notes]
+
+    def failure(test_id: str, detail: str):
+        return outcome("SCAN_FAIL", EXIT_DRIFT, [{
+            "path": str(BASELINE_PATH), "test_id": test_id, "baseline": 0,
+            "current": 0, "surface": "meta", "detail": detail,
+        }], [])
+
     version = bandit_version()
     if version is None:
         notes.append(
             f"bandit not installed — skipped with evidence (honest degradation, "
             f"#1760 pattern; pip install bandit=={PINNED_BANDIT} to enable)"
         )
-        return EXIT_PASS, [], [], notes
+        if require_tool:
+            return failure("TOOL", "required pinned scanner is unavailable")
+        return outcome("TOOL_MISSING_SKIP", EXIT_PASS, [], [])
+    if require_tool and version != PINNED_BANDIT:
+        return failure("TOOL", "required scanner version does not match the pin")
     if version not in (PINNED_BANDIT, "unknown"):
         notes.append(f"bandit version {version} != pinned {PINNED_BANDIT} — proceeding with evidence note")
     try:
         baseline, _meta = load_baseline(repo_root)
-    except (FileNotFoundError, ValueError) as exc:
-        return EXIT_DRIFT, [{"path": str(BASELINE_PATH), "test_id": "BASELINE", "baseline": 0, "current": 0, "surface": "meta", "detail": str(exc)}], [], notes
+    except (OSError, ValueError):
+        return failure("BASELINE", "baseline missing, unreadable or malformed")
 
-    if files:
+    if files is not None:
         targets = [f for f in files if f.endswith(".py") and in_scan_targets(Path(f).as_posix())]
-        if not targets:
-            notes.append("no scanned-surface .py files in the changed set — nothing to scan")
-            return EXIT_PASS, [], [], notes
-        report = run_bandit_json(targets, repo_root)
     else:
-        existing = [t for t in SCAN_TARGETS if (repo_root / t).is_dir()]
-        report = run_bandit_json(list(existing), repo_root)
-
-    current, raw, skipped = aggregate(report)
+        targets = [t for t in SCAN_TARGETS if (repo_root / t).is_dir()]
+    if not targets:
+        notes.append("no scanned-surface .py files in the changed set — nothing to scan")
+        return outcome("SCAN_SKIPPED", EXIT_PASS, [], [])
+    try:
+        report = run_bandit_json(targets, repo_root)
+        current, raw, skipped = aggregate(report)
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        # বাংলা মন্তব্য (#1608): exception text-এ source/credential থাকতে পারে।
+        return failure("SCAN_ERROR", f"scanner failed ({type(exc).__name__}); output suppressed")
     notes.append(f"scan: {raw} raw finding(s), {skipped} excluded by the guard predicate")
     drift, _improvements, _ = compare(current, baseline)
     enforced = [d for d in drift if d["path"].startswith(ENFORCED_PREFIXES)]
     report_only = [d for d in drift if not d["path"].startswith(ENFORCED_PREFIXES)]
     if enforced:
-        return EXIT_DRIFT, enforced, report_only, notes
-    return EXIT_PASS, [], drift, notes
+        return outcome("SCAN_FAIL", EXIT_DRIFT, enforced, report_only)
+    return outcome("SCAN_PASS", EXIT_PASS, [], report_only)
 
 
 def render(drift: list[dict], report_only: list[dict], improvements: list[dict], notes: list[str]) -> None:
@@ -323,7 +355,7 @@ def render(drift: list[dict], report_only: list[dict], improvements: list[dict],
             f"IMPROVED (shrink the baseline entry in the same change) | {imp['path']} | "
             f"{imp['test_id']} | {imp['baseline']} -> {imp['current']}"
         )
-    if not drift and not report_only and not improvements:
+    if "scan_status=SCAN_PASS" in notes and not drift and not report_only and not improvements:
         _evidence("ratchet clean: no new or grown findings on the scanned surface")
 
 
@@ -435,6 +467,10 @@ def main() -> int:
         description="Python source static-security ratchet gate (#1809, bandit)"
     )
     parser.add_argument("--check", action="store_true", help="roster mode: full-surface ratchet compare")
+    parser.add_argument(
+        "--require-tool", action="store_true", default=os.getenv("BANDIT_REQUIRE_TOOL") == "1",
+        help="fail closed without the exact pinned scanner (also BANDIT_REQUIRE_TOOL=1)",
+    )
     parser.add_argument("--files", nargs="*", help="pre-push mode: scan only these files")
     parser.add_argument("--baseline", action="store_true", help="regenerate the versioned baseline at current head (admin)")
     parser.add_argument("--json", action="store_true", help="machine-readable report on stdout")
@@ -455,14 +491,15 @@ def main() -> int:
         )
         return EXIT_PASS
 
-    code, drift, report_only, notes = evaluate(REPO_ROOT, files=args.files or None)
+    code, drift, report_only, notes = evaluate(REPO_ROOT, files=args.files, require_tool=args.require_tool)
     if args.json:
         print(
             json.dumps(
                 {
                     "guard": "bandit_sast_guard",
-                    "mode": "files" if args.files else "check",
+                    "mode": "files" if args.files is not None else "check",
                     "exit": code,
+                    "scan_status": notes[0].removeprefix("scan_status="),
                     "pinned_bandit": PINNED_BANDIT,
                     "enforced_prefixes": list(ENFORCED_PREFIXES),
                     "new_drift": drift,
@@ -477,8 +514,8 @@ def main() -> int:
         render(drift, report_only, [], notes)
     if code == EXIT_DRIFT:
         print(
-            f"{GUARD_TAG} ❌ NEW Python-source security drift under {list(ENFORCED_PREFIXES)}: "
-            f"fix it or extend the surface responsibly — the baseline may never grow.",
+            f"{GUARD_TAG} SCAN_FAIL: source drift or incomplete verification; "
+            "inspect the structured evidence — the baseline may never grow.",
             file=sys.stderr,
         )
     return code
