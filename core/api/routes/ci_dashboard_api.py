@@ -169,13 +169,6 @@ class CISummaryModel(BaseModel):
     prediction: dict[str, Any] | None = None
 
 
-class WebhookPayload(BaseModel):
-    """Incoming webhook payload from GitHub Actions"""
-
-    secret: str  # For verification
-    summary: CISummaryModel
-
-
 # ══════════════════════════════════════════════════════════════════════════════
 # IN-MEMORY STORAGE (Replace with DB in production)
 # ══════════════════════════════════════════════════════════════════════════════
@@ -265,55 +258,6 @@ async def _broadcast_to_websockets(event_type: str, data: dict[str, Any]):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# WEBHOOK ENDPOINT (Receives data from GitHub Actions)
-# ══════════════════════════════════════════════════════════════════════════════
-
-
-@router.post("/webhook")
-async def receive_ci_webhook(payload: WebhookPayload):
-    """
-    Receive CI summary from GitHub Actions workflow.
-
-    No in-repo sender since core/github/scripts/ci_summary_v2.py was deleted
-    (#1612); external callers must authenticate as below.
-    Expects X-CI-Webhook-Secret header for verification.
-    """
-    # বাংলা মন্তব্য (Wave-1 security fix): তিনটি দুর্বলতা ঠিক করা হলো —
-    # (১) আগে secret unset থাকলে fail-open হতো (যেকোনো কলার CI ডেটা ঢোকাতে পারত),
-    # এখন n8n/cdc-র মতো কঠোর fail-closed: secret না থাকলে উঁচু লগ + 401;
-    # (২) আগে raw os.environ.get() ব্যবহার হতো যা Settings-এর Single Source of
-    # Truth bypass করত — এখন settings.ci_webhook_secret (config_secrets.py);
-    # (৩) আগে plain != তুলনা ছিল — timing attack এড়াতে constant-time compare।
-    expected_secret = settings._get_cached_secret("CI_WEBHOOK_SECRET")
-    if not expected_secret:
-        logger.error(
-            "CI_WEBHOOK_SECRET is not configured! "
-            "Rejecting all CI hook submissions under fail-closed policy."
-        )
-        raise HTTPException(status_code=401, detail="CI webhook secret not configured")
-
-    provided_secret = str(payload.secret or "")
-    if not hmac.compare_digest(provided_secret.encode("utf-8"), expected_secret.encode("utf-8")):
-        logger.warning("CI hook submission rejected: invalid secret")
-        raise HTTPException(status_code=401, detail="Invalid webhook secret")
-
-    # Store the summary
-    summary = payload.summary
-    _store_summary(summary)
-
-    # Broadcast to WebSocket clients
-    await _broadcast_to_websockets("summary_updated", summary.dict())
-
-    return {
-        "status": "received",
-        "run_id": summary.run_id,
-        "run_number": summary.run_number,
-        "grade": summary.metrics.grade,
-        "score": summary.metrics.score,
-        "stored_at": datetime.utcnow().isoformat(),
-    }
-
-
 # ══════════════════════════════════════════════════════════════════════════════
 # REST API ENDPOINTS
 # ══════════════════════════════════════════════════════════════════════════════
