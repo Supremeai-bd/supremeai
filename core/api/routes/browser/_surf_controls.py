@@ -15,7 +15,8 @@ from fastapi import Depends
 from pydantic import BaseModel, ConfigDict
 
 from core.api.routes.admin_dashboard import require_admin_token
-from core.api.routes.browser import router
+
+from . import router  # বাংলা মন্তব্য (#1580): relative — যে প্যাকেজ-কপি লোড হয় তার router-এই রুট বসে
 
 PAUSED_STATE: dict[str, Any] = {"paused": False}
 
