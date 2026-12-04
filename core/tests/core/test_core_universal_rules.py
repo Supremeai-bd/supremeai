@@ -60,7 +60,9 @@ def test_check_code_completeness(engine):
 
 def test_get_provider_for_task(engine):
     assert engine.get_provider_for_task("bn", "chat") == "moonshot"
-    assert engine.get_provider_for_task("en", "code") == "deepseek"
+    # বাংলা (#1580): default rules-এ `provider_routing.code_provider` এখন "groq" (universal_rules.py
+    # default block) — পুরনো "deepseek" প্রত্যাশা stale ছিল।
+    assert engine.get_provider_for_task("en", "code") == "groq"
     assert engine.get_provider_for_task("en", "private") == "ollama"
     assert engine.get_provider_for_task("en", "chat") == "together_ai"
 

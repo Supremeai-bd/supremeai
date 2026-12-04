@@ -65,9 +65,13 @@ def test_get_plans():
 
 def test_create_checkout_session_mock():
     # The endpoint validates the raw key shape before calling Stripe; provide
-    # a test-mode key via the env-backed secret cache so the (autouse-mocked)
-    # Stripe SDK path is exercised. stripe_api_key is a read-only property.
-    with patch.dict(os.environ, {"STRIPE_API_KEY": "sk_test_dummy_key"}):
+    # a test-mode key so the (autouse-mocked) Stripe SDK path is exercised.
+    # বাংলা মন্তব্য (#1580): `stripe_api_key` এখন সাধারণ Settings field (config_fields.py) — শুধু
+    # construction-এ env পড়ে; পরে os.environ বদলালে কিছুই হয় না। তাই endpoint যে settings
+    # object পড়ে (`core.config.settings`) তার field-ই patch।
+    from pydantic import SecretStr
+
+    with patch.object(settings, "stripe_api_key", SecretStr("sk_test_dummy_key")):
         resp = client.post(
             "/payments/checkout",
             json={

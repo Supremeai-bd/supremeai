@@ -404,6 +404,8 @@ def make_juice(ratio: float):
 
 @pytest.mark.asyncio
 async def test_token_juice_compresses_bulky_html(monkeypatch):
+    # বাংলা মন্তব্য (#1580): completion.py `core.engine.compression.token_juice` ও `core.api.deps`
+    # থেকে lazy-import করে — এই ফাইলের patch target-গুলো সেই core.* module-এ (আগে dual-copy)।
     gw = make_gateway()
     monkeypatch.setattr(
         completion_mod,
@@ -412,7 +414,7 @@ async def test_token_juice_compresses_bulky_html(monkeypatch):
             token_juice_enabled=True, enable_evolution_learning=False, llm_cost_per_token=0.00001
         ),
     )
-    monkeypatch.setattr("engine.compression.token_juice.TokenJuice", lambda: make_juice(ratio=0.5))
+    monkeypatch.setattr("core.engine.compression.token_juice.TokenJuice", lambda: make_juice(ratio=0.5))
 
     await gw.acompletion(prompt=LONG_HTML)
 
@@ -432,7 +434,7 @@ async def test_token_juice_skips_low_compression_ratio(monkeypatch):
             token_juice_enabled=True, enable_evolution_learning=False, llm_cost_per_token=0.00001
         ),
     )
-    monkeypatch.setattr("engine.compression.token_juice.TokenJuice", lambda: make_juice(ratio=0.1))
+    monkeypatch.setattr("core.engine.compression.token_juice.TokenJuice", lambda: make_juice(ratio=0.1))
 
     await gw.acompletion(prompt=LONG_HTML)
 
@@ -452,7 +454,7 @@ async def test_token_juice_crash_never_breaks_call(monkeypatch):
         ),
     )
     broken = MagicMock(side_effect=RuntimeError("juicer exploded"))
-    monkeypatch.setattr("engine.compression.token_juice.TokenJuice", broken)
+    monkeypatch.setattr("core.engine.compression.token_juice.TokenJuice", broken)
 
     result = await gw.acompletion(prompt=LONG_HTML)
     assert result["success"] is True
@@ -478,7 +480,7 @@ async def test_token_juice_ignores_short_content(monkeypatch):
         ),
     )
     juice = MagicMock()
-    monkeypatch.setattr("engine.compression.token_juice.TokenJuice", lambda: juice)
+    monkeypatch.setattr("core.engine.compression.token_juice.TokenJuice", lambda: juice)
 
     await gw.acompletion(prompt="short")
     juice.detect_content_type.assert_not_called()
@@ -674,7 +676,7 @@ async def test_success_records_observability_and_fitness(monkeypatch):
         usage={"prompt_tokens": 10, "completion_tokens": 5}
     )
     fitness = SimpleNamespace(track_execution=MagicMock())
-    monkeypatch.setattr("api.deps.get_fitness_engine", lambda: fitness)
+    monkeypatch.setattr("core.api.deps.get_fitness_engine", lambda: fitness)
 
     result = await gw.acompletion(prompt="hi", task_type="summarize", tenant_id="t-9")
 
@@ -700,7 +702,7 @@ async def test_fitness_engine_failure_never_breaks_success(monkeypatch):
     fitness = SimpleNamespace(
         track_execution=MagicMock(side_effect=RuntimeError("metrics db down"))
     )
-    monkeypatch.setattr("api.deps.get_fitness_engine", lambda: fitness)
+    monkeypatch.setattr("core.api.deps.get_fitness_engine", lambda: fitness)
 
     result = await gw.acompletion(prompt="hi")
     assert result["success"] is True

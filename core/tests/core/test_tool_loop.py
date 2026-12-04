@@ -8,13 +8,17 @@
 
 from __future__ import annotations
 
+import importlib
 from typing import Any
 
 import pytest
 
-import tools.agent_tools as agent_tools_module
 from brain.reasoning_orchestrator import ReasoningOrchestrator
 from core.tool_loop import agent_tools_enabled, execute_tool_decision
+
+# বাংলা মন্তব্য (#1580): `core.tool_loop` রেজিস্ট্রি পড়ে `core.tools.agent_tools` থেকে — আগে test
+# dual-copy `tools.agent_tools` patch করত, তাই fake tool পৌঁছাত না, আসল search_database চলত।
+agent_tools_module = importlib.import_module("core.tools.agent_tools")
 
 
 def _install_fake_tools(monkeypatch: pytest.MonkeyPatch, fns: list[Any]) -> None:

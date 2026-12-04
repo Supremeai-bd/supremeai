@@ -124,7 +124,8 @@ class TestAggregationCycle:
 
 class TestStartupWiring:
     def test_supervisor_agent_registered(self):
-        source = (Path(__file__).resolve().parents[2] / "core" / "startup" / "agents.py").read_text(
+        # বাংলা (#1580): parents[2] = `core/` package নিজেই (আগে `core/core/...` খুঁজত)।
+        source = (Path(__file__).resolve().parents[2] / "startup" / "agents.py").read_text(
             encoding="utf-8"
         )
         assert "usage-metrics-aggregator" in source

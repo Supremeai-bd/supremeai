@@ -59,11 +59,16 @@ async def test_worker_notification_failure_does_not_report_purge_success(cache_p
     assert exc.value.status_code == 503
 
 
-def test_legacy_probe_endpoint_stays_admin_only_and_never_dispatches():
+def test_legacy_probe_endpoint_stays_admin_only_and_never_dispatches(monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
     from core.api.routes.admin_routing import get_current_admin, router
+    from core.config import settings
+
+    # বাংলা মন্তব্য (#1580): conftest-এর ALLOW_TEST_AUTH_BYPASS token-হীন request-কে test-admin
+    # বানায় — তখন 401-এর বদলে endpoint-এর 503 আসত, অর্থাৎ admin-gate আসলে যাচাই হতো না।
+    monkeypatch.setattr(type(settings), "is_bypass_allowed", property(lambda self: False))
 
     app = FastAPI()
     app.include_router(router)

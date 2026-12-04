@@ -4,6 +4,9 @@ from unittest.mock import patch
 
 from core.services.render_account_service import RenderAccountService
 
+# বাংলা মন্তব্য (#1580): patch target `core.services.render_account_service.*` — test যে class চালায়
+# সেই module-এর `db`; আগে dual-copy `services.render_account_service` patch হতো (mock পৌঁছাত না)।
+
 
 class TestRenderAccountService(unittest.TestCase):
     def test_calculate_monthly_usage_minutes(self):
@@ -24,7 +27,7 @@ class TestRenderAccountService(unittest.TestCase):
         minutes = RenderAccountService.calculate_monthly_usage_minutes(deploys)
         self.assertAlmostEqual(minutes, 15.0, places=1)
 
-    @patch("services.render_account_service.db")
+    @patch("core.services.render_account_service.db")
     def test_get_status_overview_fail_closed(self, mock_db):
         mock_db.get_render_account_states.return_value = []
         with patch.object(
@@ -38,7 +41,7 @@ class TestRenderAccountService(unittest.TestCase):
             self.assertFalse(overview["deployment_allowed"])
             self.assertEqual(overview["accounts"][0]["status"], "unknown")
 
-    @patch("services.render_account_service.db")
+    @patch("core.services.render_account_service.db")
     def test_get_status_overview_ready(self, mock_db):
         mock_db.get_render_account_states.return_value = [
             {
@@ -60,7 +63,7 @@ class TestRenderAccountService(unittest.TestCase):
             self.assertTrue(overview["deployment_allowed"])
             self.assertEqual(overview["accounts"][0]["status"], "ready")
 
-    @patch("services.render_account_service.db")
+    @patch("core.services.render_account_service.db")
     def test_cooldown_recheck_date_set(self, mock_db):
         mock_db.get_render_account_states.return_value = []
         with (
@@ -78,7 +81,7 @@ class TestRenderAccountService(unittest.TestCase):
                 ],
             ),
             patch.dict("os.environ", {"TEST_KEY": "dummy_secret"}),
-            patch("services.render_account_service.render_get_json", return_value=[]),
+            patch("core.services.render_account_service.render_get_json", return_value=[]),
             patch.object(
                 RenderAccountService, "calculate_monthly_usage_minutes", return_value=460.0
             ),

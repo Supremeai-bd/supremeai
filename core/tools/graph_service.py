@@ -29,6 +29,16 @@ class GraphService:
             or (isinstance(self.password, str) and self.password.startswith("mock_"))
         )
 
+        if not self.dry_run and AsyncGraphDatabase is None:
+            # বাংলা মন্তব্য (#1580): credential আছে কিন্তু `neo4j` driver package নেই — আগে
+            # `None.driver(...)` AttributeError-এ constructor crash করত। এখন জোরালো error log দিয়ে
+            # (নীরব নয়) বাকি অ-কনফিগার্ড পথের মতোই dry-run-এ নামে।
+            logger.error(
+                "NEO4J credentials are configured but the 'neo4j' driver package is not installed; "
+                "GraphService falls back to dry-run mode."
+            )
+            self.dry_run = True
+
         if self.dry_run:
             logger.warning(
                 "NEO4J_URI/NEO4J_USER/NEO4J_PASSWORD missing or mock credentials detected. "

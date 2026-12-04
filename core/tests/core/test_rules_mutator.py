@@ -5,7 +5,8 @@ from core.rules_mutator import RulesMutator
 
 def test_is_ip_blocked_when_redis_not_configured(monkeypatch):
     rm = RulesMutator()
-    from core import services
+    # বাংলা মন্তব্য (#1580): IPBlocklistManager `core.service_container.redis_queue` পড়ে — সেটিই patch।
+    from core import service_container as services
 
     monkeypatch.setattr(services, "redis_queue", MagicMock(configured=False), raising=False)
     assert rm.is_ip_blocked("1.2.3.4") is False
@@ -27,7 +28,8 @@ def test_block_and_release_ip(monkeypatch):
     redis.get = MagicMock(side_effect=get)
     redis.set = MagicMock(side_effect=set)
 
-    from core import services
+    # বাংলা মন্তব্য (#1580): IPBlocklistManager `core.service_container.redis_queue` পড়ে — সেটিই patch।
+    from core import service_container as services
 
     monkeypatch.setattr(services, "redis_queue", redis, raising=False)
 

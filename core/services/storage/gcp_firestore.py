@@ -33,6 +33,9 @@ try:
 except Exception:
     FIRESTORE_AVAILABLE = False
 
+# google-cloud-firestore: `Query.DESCENDING = "DESCENDING"` (SDK-independent constant).
+_FIRESTORE_DESCENDING = "DESCENDING"
+
 
 class GCPFirestoreVerificationQueue:
     """Firestore-backed verification queue with SQLite local fallback."""
@@ -211,7 +214,9 @@ class GCPFirestoreVerificationQueue:
             rows = (
                 self.client.collection(str(self.collection_name))
                 .where("status", "==", "pending")
-                .order_by("priority", direction=firestore.Query.DESCENDING)
+                # বাংলা মন্তব্য (#1580): `firestore.Query.DESCENDING` == "DESCENDING" — SDK ছাড়া
+                # inject করা client-এ (DI/test) NameError হতো; string constant একই আচরণ দেয়।
+                .order_by("priority", direction=_FIRESTORE_DESCENDING)
                 .limit(limit)
                 .stream()
             )

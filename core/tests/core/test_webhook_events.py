@@ -94,7 +94,9 @@ def test_block_builds_budgeted_memory_block_and_assembles():
         _row(1, "critical", "webhook:acme-bot", "ci.failure — job failed on main"),
         _row(2, "info", "webhook:acme-bot", "build.done — nightly ok"),
     ]
-    block = block_from_rows(rows)
+    # বাংলা (#1580): স্থির REF-এর সাপেক্ষে সারি — `now=REF` না দিলে 24h জানালা পেরিয়ে
+    # (2026-12-01 থেকে) টেস্ট time-bomb-এর মতো লাল হতো।
+    block = block_from_rows(rows, now=REF)
     assert block is not None
     assert block.section == Section.MEMORY
     assert block.block_id == "webhook-events"
@@ -110,8 +112,8 @@ def test_block_builds_budgeted_memory_block_and_assembles():
 
 
 def test_block_none_for_empty_or_out_of_window():
-    assert block_from_rows([]) is None
-    assert block_from_rows([_row(48, "critical", "webhook:bot", "old — x")], ) is None
+    assert block_from_rows([], now=REF) is None
+    assert block_from_rows([_row(48, "critical", "webhook:bot", "old — x")], now=REF) is None
 
 
 def test_kill_switch(monkeypatch):

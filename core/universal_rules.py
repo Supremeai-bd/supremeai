@@ -100,7 +100,11 @@ class UniversalRulesEngine:
     def __init__(self, rules_path: str | None = None):
         if rules_path is None:
             # Default location - এজেন্ট রুলসের ডিফল্ট লোকেশন
-            base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            # বাংলা মন্তব্য (#1580): এই ফাইল এখন `core/` package-এর root-এ — backend root = এর
+            # নিজের ডিরেক্টরি। আগে দুই ধাপ উপরে উঠে repo root-এর `data/` (container-এ `/app` থেকে
+            # filesystem root `/data/`, unprivileged user-এর লেখার বাইরে) বেছে নিত; অন্য সব runtime
+            # store-এর মতো (`core/data/`, container-এ `/app/data/`) এখানেও সেটিই।
+            base_dir = os.path.dirname(os.path.abspath(__file__))
             self.rules_path = os.path.join(base_dir, "data", "admin_rules.json")
         else:
             self.rules_path = rules_path
@@ -377,7 +381,7 @@ class UniversalRulesEngine:
         # বাংলা বা reasoning → Moonshot
         if task_lang == "bn" or task_type == "reasoning":
             return routing.get("bangla_provider", "moonshot")
-        # Code বা Math → DeepSeek
+        # Code বা Math → code_provider (default: Groq)
         if task_type in ("code", "math", "technical"):
             return routing.get("code_provider", "groq")
         # Private/Offline → Ollama

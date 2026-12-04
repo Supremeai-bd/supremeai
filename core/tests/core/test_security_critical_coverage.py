@@ -37,7 +37,24 @@ class TestDecodeJWT:
 
         with patch("core.security.authentication.auth_middleware.settings") as mock_settings:
             mock_settings.jwt_secret = "test-secret-key-for-testing-only-not-real"
-            token = _make_jwt({"sub": "user1", "role": "admin", "type": "access"})
+            # বাংলা (#1580): _decode_jwt এখন exp/iss/aud/jti বাধ্যতামূলক করে (hardened contract) —
+            # valid token-এ সেগুলো থাকতেই হবে; আগের claim-হীন token ঠিকভাবেই reject হতো।
+            import time
+            import uuid
+
+            from core.security import JWT_AUDIENCE, JWT_ISSUER
+
+            token = _make_jwt(
+                {
+                    "sub": "user1",
+                    "role": "admin",
+                    "type": "access",
+                    "exp": int(time.time()) + 300,
+                    "iss": JWT_ISSUER,
+                    "aud": JWT_AUDIENCE,
+                    "jti": uuid.uuid4().hex,
+                }
+            )
             result = _decode_jwt(token)
             assert result is not None
             assert result.get("sub") == "user1"

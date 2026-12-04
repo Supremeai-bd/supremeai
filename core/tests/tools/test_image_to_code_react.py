@@ -8,8 +8,9 @@ from core.tools.code.image_to_code import ImageToCode
 
 @pytest.fixture
 def mock_image_to_code():
+    # বাংলা (#1580): test যে class import করে (core.tools.code.*) সেটিই patch — আগে dual-copy path।
     with patch(
-        "tools.image_to_code.ImageToCode._encode_image_file",
+        "core.tools.code.image_to_code.ImageToCode._encode_image_file",
         return_value="dummy_base64",
     ):
         yield
