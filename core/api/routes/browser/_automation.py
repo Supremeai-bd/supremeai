@@ -6,6 +6,7 @@ generic per-session action executor. Routes register on the shared
 ``router`` in the original file order (see package ``__init__.py``).
 """
 
+import logging
 from typing import Any, Literal
 
 from fastapi import Depends, HTTPException
@@ -16,6 +17,8 @@ from core.browser_session_catalog import SavedBrowserSession, browser_session_ca
 from core.browser_session_manager import session_manager
 
 from . import router  # বাংলা মন্তব্য (#1580): relative — যে প্যাকেজ-কপি লোড হয় তার router-এই রুট বসে
+
+_logger = logging.getLogger(__name__)
 
 
 async def _reject_blocked_landing(page) -> None:
@@ -209,6 +212,7 @@ async def execute_automation_action(
         try:
             return await page.title()
         except Exception:  # noqa: BLE001 — title is metadata, never fail the action
+            _logger.debug("_page_title: exception suppressed", exc_info=True)
             return ""
     if action not in session.allowed_actions:
         raise HTTPException(status_code=403, detail="Action is not allowed for this session")

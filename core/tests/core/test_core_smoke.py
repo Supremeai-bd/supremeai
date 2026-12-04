@@ -1,3 +1,4 @@
+import os
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -13,10 +14,11 @@ def test_setup_logging_runs():
 def test_config_validators_basic():
     from core.config import Settings
 
-    s = Settings(env="test")
-    # Default CORS origins are localhost dev URLs (127.0.0.1 is not in the
-    # default set; the cors_origins property is env-driven, not a field).
-    assert "localhost" in " ".join(s.cors_origins)  # is_local()
+    # #1580: dev-origin floor এখন core.middleware.cors_policy-র মালিকানা; Settings.cors_origins
+    # শুধু explicit CORS_ORIGINS — non-strict env-এ localhost origin validator পেরোয় কিনা যাচাই।
+    with patch.dict(os.environ, {"CORS_ORIGINS": "http://localhost:3000"}):
+        s = Settings(env="test")
+        assert "http://localhost:3000" in s.cors_origins
     # ensure debug remains a bool
     assert isinstance(s.debug, bool)
 

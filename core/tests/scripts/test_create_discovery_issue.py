@@ -46,40 +46,32 @@ def test_create_discovery_issue_dry_run():
 
 
 def test_create_discovery_issue_label_fallback(monkeypatch):
-    """Verify that if initial gh issue create fails due to a missing label, it retries with fallback.
+    """Late label failure must FAIL CLOSED — no retry that strips labels.
 
-    #3278: এখন create-এর আগে label-ensure pre-flight চলে (প্রথম subprocess-কল
-    = `gh label list`) — মক-সিকোয়েন্স সেই অনুযায়ী; fallback-লেবেলেও
-    canonical P-label।"""
+    বাংলা (#1580 retarget): production আগে label-error-এ `status:unclaimed + severity`
+    দিয়ে retry করত; এখন label-ensure pre-flight (`gh api --paginate --slurp
+    repos/<repo>/labels`) আগে চলে, আর create-এর পরের label-ব্যর্থতায় type/security
+    metadata বাদ দিয়ে retry নিষিদ্ধ (create_issue.py: "late label failure-এ … retry নয়")।
+    তাই চুক্তি: ঠিক একটি create-কল, success=False, সব canonical লেবেল অক্ষত, error সৎ।"""
     calls = []
+    existing = ["type:discovery", "status:unclaimed", "discovered-by:coder", "P2-medium"]
 
     def mock_run(cmd, **kwargs):
         calls.append(cmd)
-        # label-ensure pre-flight (#3278): লেবেল-তালিকা — সব existing ধরা হোক
-        if "label" in cmd and "list" in cmd:
+        if cmd[:2] == ["gh", "api"] and any("labels" in part for part in cmd):
             mock_res = MagicMock()
             mock_res.returncode = 0
-            labels_json = [
-                {"name": "type:discovery"},
-                {"name": "status:unclaimed"},
-                {"name": "discovered-by:coder"},
-                {"name": "P2-medium"},
-            ]
-            mock_res.stdout = json.dumps(labels_json)
+            mock_res.stdout = json.dumps([[{"name": name} for name in existing]])  # --slurp pages
             mock_res.stderr = ""
             return mock_res
-        issue_creates = [c for c in calls if "issue" in c and "create" in c]
-        if len(issue_creates) == 1:
+        if "issue" in cmd and "create" in cmd:
             raise subprocess.CalledProcessError(
                 returncode=1,
                 cmd=cmd,
                 output="",
                 stderr="could not add label: 'type:unknown' not found",
             )
-        # পরবর্তী issue-create সফল
-        mock_res = MagicMock()
-        mock_res.stdout = "https://github.com/SaifulHaqueNiloy/supremeai/issues/9988\n"
-        return mock_res
+        raise AssertionError(f"unexpected subprocess call: {cmd}")
 
     monkeypatch.setattr(subprocess, "run", mock_run)
 
@@ -93,11 +85,12 @@ def test_create_discovery_issue_label_fallback(monkeypatch):
     )
 
     issue_create_calls = [c for c in calls if "issue" in c and "create" in c]
-    assert len(issue_create_calls) == 2
-    assert res.success is True
-    assert res.new_issue_number == 9988
-    # #3278: fallback-এও canonical P-label — bare severity নয়
-    assert res.labels == ["status:unclaimed", "P2-medium"]
+    assert len(issue_create_calls) == 1, "no label-stripping retry after a late label failure"
+    assert res.success is False
+    assert res.new_issue_number == 0
+    assert "type:unknown" in res.error
+    # #3278: canonical P-label + type/discovered-by metadata কখনো ফেলে দেওয়া হয় না
+    assert res.labels == existing
 
 
 def test_check_duplicates_gh_missing_no_unbound_local(monkeypatch):

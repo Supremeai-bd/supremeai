@@ -155,6 +155,7 @@ async def _redis():
 
         return await redis_manager.get_client_async()
     except Exception:  # noqa: BLE001
+        logger.debug("_redis: exception suppressed", exc_info=True)
         return None
 
 

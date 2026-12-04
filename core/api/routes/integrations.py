@@ -5,7 +5,6 @@ import time
 from typing import Literal
 from urllib.parse import urlencode
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
@@ -100,6 +99,7 @@ def _verify_oauth_state(state: str, user_id: str) -> bool:
             return False
         return state_user == str(user_id)
     except Exception:
+        logger.debug("_verify_oauth_state: exception suppressed", exc_info=True)
         return False
 
 
@@ -173,10 +173,10 @@ async def github_callback(
     }
     headers = {"Accept": "application/json"}
 
-    async with httpx.AsyncClient(timeout=15.0) as client:
-        # ⏱️ FIX: explicit timeout — default timeout infinite হলে serverless function hang করে বিল বাড়ায়
-        response = await client.post(token_url, json=payload, headers=headers, timeout=30.0)
-        data = response.json()
+    client = get_shared_async_client()
+    # ⏱️ FIX: explicit timeout — default timeout infinite হলে serverless function hang করে বিল বাড়ায়
+    response = await client.post(token_url, json=payload, headers=headers, timeout=30.0)
+    data = response.json()
 
     access_token = data.get("access_token")
     if not access_token:
@@ -229,6 +229,7 @@ from typing import Any  # noqa: E402  (endpoint-local import block bottom)
 
 from pydantic import BaseModel, Field  # noqa: E402
 
+from core.http_client import get_shared_async_client
 from services.integration_discovery import IntegrationDiscoveryService  # noqa: E402
 
 

@@ -378,6 +378,7 @@ class GovernanceAgent:
             # For demonstration, return 'user' as default
             return "user"
         except Exception:
+            logger.debug("GovernanceAgent._get_user_role: exception suppressed", exc_info=True)
             return "user"
 
     @with_error_bus("_get_user_permissions")

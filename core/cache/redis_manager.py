@@ -174,6 +174,7 @@ class SecureRedisManager:
 
             return (settings._get_cached_secret(key) or "").strip()
         except Exception:  # noqa: BLE001 — resolver must never break init
+            logger.debug("SecureRedisManager._resolve_secret: exception suppressed", exc_info=True)
             return ""
 
     def _collect_federation_urls(self) -> list[str]:

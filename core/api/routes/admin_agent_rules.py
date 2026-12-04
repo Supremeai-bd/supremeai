@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import urllib.error
 import urllib.request
@@ -23,6 +24,8 @@ from pydantic import BaseModel, Field
 from scripts.ci.supabase_rest import rest_json
 
 from api.dependencies import get_current_admin
+
+_logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/admin-api/agent-rules", tags=["agent-rules"])
 
@@ -73,6 +76,7 @@ def _rules_version() -> str | None:
         data = yaml.safe_load(RULES_PATH.read_text(encoding="utf-8")) or {}
         return str((data.get("constitution") or {}).get("rules_version") or "") or None
     except Exception:
+        _logger.debug("_rules_version: exception suppressed", exc_info=True)
         return None
 
 

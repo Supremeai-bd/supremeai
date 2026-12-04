@@ -227,6 +227,7 @@ class Settings(BaseSettings, SettingsFieldsMixin, SettingsValidationMixin):
             if isinstance(cache, dict):
                 return str(cache.get(key, "") or "").strip()
         except Exception:  # noqa: BLE001
+            logger.debug("Settings._get_cached_secret: exception suppressed", exc_info=True)
             return ""
         return ""
 

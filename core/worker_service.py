@@ -89,6 +89,7 @@ def _is_safe_scrape_url(url: str) -> bool:
     try:
         return bool(is_safe_url(url))
     except Exception:  # noqa: BLE001 - any guard error rejects the URL
+        logger.debug("_is_safe_scrape_url: exception suppressed", exc_info=True)
         return False
 
 
@@ -287,6 +288,7 @@ def _redis_url() -> str | None:
 
         return getattr(settings, "redis_url", None)
     except Exception:
+        logger.debug("_redis_url: exception suppressed", exc_info=True)
         return None
 
 
@@ -458,6 +460,7 @@ def _use_durable_idempotency() -> bool:
             or getattr(settings, "database_url", None)
         )
     except Exception:
+        logger.debug("_use_durable_idempotency: exception suppressed", exc_info=True)
         return False
 
 

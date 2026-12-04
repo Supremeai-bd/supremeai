@@ -18,21 +18,23 @@ tests/services/dynamic_ai/test_learning_engine_shim.py — DO NOT break):
 
 from __future__ import annotations
 
+from core.contracts.canonical_status import TaskType
 from core.learning import get_learning_store
 from core.monitoring.logging_config import logger
 
-# বাংলা মন্তব্য (ROOT-CAUSE FIX 2): কীওয়ার্ড-ভিত্তিক হালকা task detector।
-# এখানে `.orchestrator` মডিউলের `TaskType`-কে import করা যাবে না (circular
-# import: orchestrator.py -> .learning_engine -> orchestrator.py)। তাই এখানে
-# শুধু ম্যাচিং স্ট্রিং ভ্যালু রিটার্ন করা হয় (orchestrator.TaskType একটি
-# StrEnum, তাই এই প্লেইন স্ট্রিং-গুলোর সাথে `==`/dict-lookup স্বাভাবিকভাবেই
-# কাজ করবে)।
-_TASK_KEYWORDS: dict[str, tuple[str, ...]] = {
-    "code_generation": ("code", "function", "python", "javascript", "script", "implement"),
-    "code_review": ("review", "refactor", "bug", "debug", "fix"),
-    "reasoning": ("why", "explain", "analyze", "reason", "prove", "calculate"),
-    "creative_writing": ("story", "poem", "write a", "creative", "essay"),
-    "summarization": ("summarize", "summary", "tl;dr", "shorten"),
+# বাংলা মন্তব্য (ROOT-CAUSE FIX 2 → #1580): কীওয়ার্ড-ভিত্তিক হালকা task detector।
+# `.orchestrator` import করা যাবে না (circular), কিন্তু canonical vocabulary
+# `core.contracts.canonical_status` dependency-free — সেখান থেকেই নেওয়া হয়।
+# আগে এখানে legacy স্ট্রিং ("code_generation", "creative_writing", ...) ফেরত যেত;
+# TaskType canonical হওয়ার পর সেগুলো আর কোনো member-এর value নয় ("coding",
+# "creative", ...), তাই orchestrator-এর task_specialty_map lookup সবসময় miss করত
+# এবং local-fallback পথে `detected_task.value` AttributeError ছুড়ত।
+_TASK_KEYWORDS: dict[TaskType, tuple[str, ...]] = {
+    TaskType.CODING: ("code", "function", "python", "javascript", "script", "implement"),
+    TaskType.REVIEW: ("review", "refactor", "bug", "debug", "fix"),
+    TaskType.REASONING: ("why", "explain", "analyze", "reason", "prove", "calculate"),
+    TaskType.CREATIVE: ("story", "poem", "write a", "creative", "essay"),
+    TaskType.SUMMARIZATION: ("summarize", "summary", "tl;dr", "shorten"),
 }
 
 
@@ -62,8 +64,8 @@ class LearningEngine:
         lowered = (prompt or "").lower()
         for task_type, keywords in _TASK_KEYWORDS.items():
             if any(keyword in lowered for keyword in keywords):
-                return task_type
-        return "general"
+                return task_type.value
+        return TaskType.GENERAL.value
 
     async def get_best_providers_for_task(
         self, prompt: str, available_providers: list, context: dict | None = None

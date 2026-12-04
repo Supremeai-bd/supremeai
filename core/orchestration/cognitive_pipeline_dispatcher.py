@@ -8,6 +8,9 @@ from pathlib import Path
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
+import logging
+
+_logger = logging.getLogger(__name__)
 
 
 class CognitiveIntent(StrEnum):
@@ -524,6 +527,7 @@ async def _record_dispatch_task(intent: CognitiveIntent, payload: dict[str, Any]
         )
         return str(record.task_id) if record else None
     except Exception:
+        _logger.debug("_record_dispatch_task: exception suppressed", exc_info=True)
         return None
 
 

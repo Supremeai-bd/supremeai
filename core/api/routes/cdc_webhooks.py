@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from core.config import settings
 from core.errors.error_bus import with_error_bus
+from core.http_client import get_shared_async_client
 from core.monitoring.logging_config import logger
 
 router = APIRouter(prefix="/cdc", tags=["cdc"])
@@ -56,17 +57,16 @@ async def _delete_from_vector_db(user_id: str, doc_id: str | None = None) -> Non
     if not PINECONE_API_KEY or not PINECONE_HOST:
         return
     try:
-        import httpx
-
         vector_id = f"{user_id}:{doc_id}" if doc_id else user_id
 
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            await client.request(
-                "DELETE",
-                f"https://{PINECONE_HOST}/vectors/delete",
-                headers={"Api-Key": PINECONE_API_KEY},
-                json={"ids": [vector_id]},
-            )
+        client = get_shared_async_client()
+        await client.request(
+            "DELETE",
+            f"https://{PINECONE_HOST}/vectors/delete",
+            headers={"Api-Key": PINECONE_API_KEY},
+            json={"ids": [vector_id]},
+            timeout=10.0,
+        )
         logger.info(f"CDC: Deleted vector {vector_id} from Pinecone")
     except Exception as e:
         logger.error(f"CDC vector deletion failed: {e}")

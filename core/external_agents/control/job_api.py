@@ -13,6 +13,7 @@ callers never block on long-running agent work.
 from __future__ import annotations
 
 import asyncio
+import logging
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
@@ -22,6 +23,8 @@ from pydantic import BaseModel, Field
 
 from external_agents.contracts.task_contract import ExternalAgentWorkOrder, TaskState
 from external_agents.control.state_manager import AgentStateManager, TaskRecord
+
+_logger = logging.getLogger(__name__)
 
 __all__ = ["AgentJob", "ExternalAgentJobAPI", "WorkerFn"]
 
@@ -114,6 +117,7 @@ class ExternalAgentJobAPI:
         try:
             self.state_manager.cancel(job.task_id, reason="cancelled via job api")
         except Exception:
+            _logger.debug("ExternalAgentJobAPI.cancel_web_agent_job: exception suppressed", exc_info=True)
             return False
         job.state = TaskState.CANCELLED
         job.finished_at = _utcnow()
