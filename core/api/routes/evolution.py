@@ -6,16 +6,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
 from api.dependencies import get_fitness_engine, get_tenant_db
 from api.deps import get_current_user_token
-from core.config import settings
+from api.routes.admin_auth import require_admin_token
 from core.monitoring.logging_config import logger
 from core.self_evolution.agent_breeder import AgentBreeder, BreederConfig
 from core.self_evolution.auto_skill_creator import AutoSkillCreator
@@ -46,24 +44,10 @@ class SwarmGraph(BaseModel):
 
 router = APIRouter(prefix="/evolution", tags=["self-evolution-engine"])
 
-security = HTTPBearer()
-
-
-def require_admin_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
-    token = credentials.credentials
-    try:
-        jwt_secret = settings.jwt_secret
-        decoded = jwt.decode(token, jwt_secret, algorithms=["HS256"])
-        if decoded.get("role") != "admin":
-            raise HTTPException(status_code=403, detail="Forbidden: User does not have admin role.")
-        return decoded
-    except Exception as e:
-        expected = getattr(settings, "supremeai_api_token", None) or ""
-        if expected and secrets.compare_digest(token, expected):
-            return {"uid": "admin", "role": "admin"}
-        raise HTTPException(
-            status_code=401, detail=f"Invalid Admin Authorization Token: {e!s}"
-        ) from e
+# বাংলা মন্তব্য (#1585): এখানে canonical guard-এর একটা বিচ্যুত কপি ছিল — audience ছাড়া decode
+# (aud-যুক্ত প্রতিটি token 401), exception টেক্সট response-এ লিক, আর SUPREMEAI_API_TOKEN দিয়ে
+# সরাসরি admin fallback (DEEP-007-এ canonical থেকে যেটা সরানো হয়েছিল)। এখন একমাত্র guard:
+# admin_auth.require_admin_token (owner নীতি — শুধু admin portal step-up token)।
 
 
 @router.get("/logs")

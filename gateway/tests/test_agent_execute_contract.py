@@ -20,13 +20,10 @@ import importlib
 from collections.abc import Iterator
 from unittest.mock import patch
 
-import jwt as pyjwt
 import pytest
 from api.routes import agent as agent_route
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
-from core.config import settings
 
 PROMPT = "fix the failing login test and verify the build"
 
@@ -41,7 +38,10 @@ def client() -> Iterator[TestClient]:
 
 @pytest.fixture()
 def auth_headers() -> dict[str, str]:
-    token = pyjwt.encode({"sub": "integration-test"}, settings.jwt_secret, algorithm="HS256")
+    # বাংলা (#1585): আসল /login issuer (exp/jti/iss/aud) — verify_autonomous_agent_token এখন এগুলো যাচাই করে।
+    from core.api.routes.auth import create_access_token
+
+    token = create_access_token({"sub": "integration-test", "role": "user"})
     return {"Authorization": f"Bearer {token}"}
 
 

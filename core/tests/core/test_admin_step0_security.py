@@ -42,8 +42,18 @@ def _run(coro):
 
 def test_impersonation_token_expires_in_15_minutes(users_file):
     res = _run(imp.impersonate_user("alice", current_admin={"uid": "owner"}))
-    claims = jwt.decode(res["impersonation_token"], settings.jwt_secret, algorithms=["HS256"])
-    assert claims["uid"] == "alice"
+    from core.security import JWT_AUDIENCE, JWT_ISSUER
+
+    # বাংলা (#1585): token এখন AuthMiddleware-এর iss/aud চুক্তি মানে — না মানলে impersonation অচল।
+    claims = jwt.decode(
+        res["impersonation_token"],
+        settings.jwt_secret,
+        algorithms=["HS256"],
+        audience=JWT_AUDIENCE,
+        issuer=JWT_ISSUER,
+    )
+    assert claims["uid"] == "alice" and claims["sub"] == "alice"
+    assert claims["type"] == "access"
     assert claims["impersonation"] is True
     assert claims["impersonator"] == "owner"
     assert claims["exp"] - claims["iat"] == 15 * 60
