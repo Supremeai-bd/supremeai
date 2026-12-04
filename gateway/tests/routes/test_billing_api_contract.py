@@ -299,6 +299,7 @@ class TestAddFundsContract:
                 "object": {
                     "id": "pi_contract_topup",
                     "amount_received": 2500,  # $25.00
+                    "currency": "usd",  # বাংলা: verified provider currency, USD wallet contract।
                     "metadata": {"user_id": "user-contract-1"},
                 }
             },
@@ -593,6 +594,7 @@ class TestBalanceNeverNegativeContract:
                 "object": {
                     "id": "pi_nonneg",
                     "amount_received": 100,  # $1.00 credit
+                    "currency": "usd",  # বাংলা: verified provider currency, USD wallet contract।
                     "metadata": {"user_id": "user-contract-1"},
                 }
             },

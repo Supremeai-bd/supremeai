@@ -159,6 +159,7 @@ def test_stripe_webhook_adds_credit(mock_db_session):
                 "object": {
                     "id": "pi_test_12345",
                     "amount_received": 1000,  # 1000 cents = $10.00
+                    "currency": "usd",  # বাংলা: verified provider currency, USD wallet contract।
                     "metadata": {"user_id": "default_user_session"},
                 }
             },

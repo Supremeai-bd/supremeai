@@ -88,6 +88,7 @@ def _stripe_payment_intent_event(
             "object": {
                 "id": intent_id,
                 "amount_received": amount_cents,
+                "currency": "usd",  # বাংলা: verified provider currency, USD wallet contract।
                 "metadata": {"user_id": user_id},
             }
         },
@@ -180,10 +181,7 @@ class TestStripeWebhookSignatureVerification:
         # Given
         client, _factory, _auth, _app = billing_app
         monkeypatch.setattr(billing_api, "STRIPE_WEBHOOK_SECRET", "whsec_test")
-        # বাংলা: test env-এ PYTEST_CURRENT_TEST সেট থাকে যার ফলে missing-header
-        # path 200 {"status":"ignored"} রিটার্ন করে। সে ক্ষেত্রেও আইডেম্পোটেন্সি
-        # কন্ট্র্যাক্ট সফল — কোনো ক্রেডিট হয় না। আমরা এখানে ENV=production সেট করে
-        # আসল 400 path-টি টেস্ট করছি।
+        # বাংলা: production পরিবেশেও একই missing-signature 400 contract যাচাই।
         import os
 
         old_env = os.environ.get("ENV")
@@ -207,20 +205,12 @@ class TestStripeWebhookSignatureVerification:
             else:
                 os.environ["ENV"] = old_env
 
-    async def test_missing_webhook_secret_test_mode_returns_ignored(self, billing_app):
-        """Given: STRIPE_WEBHOOK_SECRET unset, test env।
-        When: POST /api/billing/webhook/stripe।
-        Then: 200 {"status":"ignored"} — test env bypass।
-        """
-        # Given: STRIPE_WEBHOOK_SECRET unset (test env)
+    async def test_missing_webhook_secret_is_rejected_even_in_test_mode(self, billing_app):
+        """বাংলা: test env-ও payment authentication-এর missing-secret exception নয়।"""
         client, _factory, _auth, _app = billing_app
-
-        # When
         response = await client.post("/api/billing/webhook/stripe", content=b"{}")
-
-        # Then: test env-এ নীরব bypass
-        assert response.status_code == 200
-        assert response.json() == {"status": "ignored"}
+        assert response.status_code == 400
+        assert response.json() == {"detail": "Missing Stripe webhook secret or signature header"}
 
 
 # ============================================================
@@ -273,7 +263,7 @@ class TestPaymentSuccessEventParsing:
         # বাংলা: metadata খালি — user_id ম্যাপ করা যাচ্ছে না
         event = {
             "type": "payment_intent.succeeded",
-            "data": {"object": {"id": "pi_nometa", "amount_received": 100, "metadata": {}}},
+            "data": {"object": {"id": "pi_nometa", "amount_received": 100, "currency": "usd", "metadata": {}}},
         }
         monkeypatch.setattr(
             billing_api.stripe.Webhook, "construct_event", MagicMock(return_value=event)
@@ -448,6 +438,7 @@ class TestPaymentFailedEventHandling:
                 "object": {
                     "id": "pi_failed_1",
                     "amount_received": 0,  # ব্যর্থ পেমেন্ট
+                    "currency": "usd",  # বাংলা: verified provider currency, USD wallet contract।
                     "metadata": {"user_id": "user-webhook-1"},
                 }
             },
