@@ -194,6 +194,8 @@ context_export/
 learning_data/
 backend/learning_data/
 backend/uploads/
+# chat_upload.UPLOAD_DIR (backend→core rename-এর পর আসল পথ) — ইউজারের আপলোড কখনো commit নয়
+core/uploads/
 .scribe_cache.json
 .bug_prophet_cache.json
 .refactor_wiz_cache.json

@@ -61,7 +61,10 @@ def operator_auth_headers() -> dict[str, str]:
 
 @pytest.fixture
 def admin_auth_headers() -> dict[str, str]:
-    return bearer_headers("qa-admin@supremeai.com", "admin")
+    """আসল admin portal (step-up) login-এর token — owner নীতি #1585: admin route শুধু এটাই নেয়।"""
+    from core.api.routes.admin_auth import issue_admin_portal_token
+
+    return {"Authorization": f"Bearer {issue_admin_portal_token('qa-admin@supremeai.com')}"}
 
 
 @pytest.fixture
