@@ -79,7 +79,7 @@ def canonical_db(tmp_path, monkeypatch: pytest.MonkeyPatch):
 def engine(tmp_path, monkeypatch: pytest.MonkeyPatch) -> HITLEngine:
     # বাংলা: skill-executor-এর লেখা-পথও টেস্ট-বিচ্ছিন্ন — বাস্তব skills/
     # ডিরেক্টরিতে কোনো ফাইল যেন না লেখা হয় (dispatch-টেস্ট-চুক্তি)।
-    import services.hitl.dispatch as dispatch
+    import core.services.hitl.dispatch as dispatch  # বাংলা: code-under-test-এর একই module object — নইলে patch মিস করে আসল skills/-এ লিখত
 
     target = tmp_path / "skills"
     target.mkdir()

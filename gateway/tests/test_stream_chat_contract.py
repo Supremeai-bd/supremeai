@@ -187,7 +187,8 @@ def test_post_stream_chat_sse_with_message_alias(mock_streaming_gateway, auth_he
 
 
 @pytest.mark.parametrize("path", ["/api/chat/stream", "/api/v1/stream/chat"])
-def test_invalid_bearer_is_rejected(path):
+def test_invalid_bearer_is_rejected(path, no_auth_bypass):
+    # বাংলা: conftest test-bypass চালু রাখে; আসল প্রত্যাখ্যান-চুক্তি তাই bypass বন্ধ করে যাচাই।
     response = client.post(path, json={"prompt": "hello"}, headers={"Authorization": "Bearer invalid-token"})
     assert response.status_code == 401
 

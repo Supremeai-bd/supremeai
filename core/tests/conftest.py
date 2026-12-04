@@ -23,8 +23,6 @@ from __future__ import annotations
 
 import os
 
-import pytest_asyncio
-
 # বাংলা: test-mode AuthMiddleware bypass চুক্তি — conftest লোডেই সেট
 # (import-order নিরপেক্ষ; core.app import হওয়ার আগেই কার্যকর)।
 os.environ.setdefault("ALLOW_TEST_AUTH_BYPASS", "true")
@@ -64,27 +62,26 @@ for _canonical, _top in (
     _sys.modules[_top] = _mod
 
 
-@pytest_asyncio.fixture
-async def client():
-    """আসল অ্যাপের উপর httpx AsyncClient (ASGITransport) — missions/runs API টেস্টের শেয়ার্ড প্রবেশপথ।"""
-    from httpx import ASGITransport, AsyncClient
-
-    from core.app import app as application
-
-    async with AsyncClient(
-        transport=ASGITransport(app=application),
-        base_url="http://testserver",
-    ) as http:
-        yield http
-    # বাংলা: principal-fixture-রা এখানে override বসায় — টেস্ট-শেষে পরিষ্কার
-    # (cross-test bleed বন্ধ; fail-closed hygiene)।
-    application.dependency_overrides.clear()
-
-# বাংলা (2026-12-03): token-ওয়ালা sandbox-এ কোনো টেস্ট যেন লাইভ GitHub-এ লিখতে না পারে — শেয়ার্ড নিরাপত্তা-জাল।
+# বাংলা: শেয়ার্ড fixture মডিউল (tests/fixtures/) file-path দিয়ে লোড — (১) token-ওয়ালা sandbox-এ কোনো
+# টেস্ট যেন লাইভ GitHub-এ লিখতে না পারে, (২) app/client/*auth_headers চুক্তি (DRY, এক জায়গায়)।
 import importlib.util as _ilu
 from pathlib import Path as _Path_nlg
 
-_spec = _ilu.spec_from_file_location("_no_live_github", _Path_nlg(__file__).resolve().parents[2] / "tests" / "fixtures" / "no_live_github.py")
-_mod = _ilu.module_from_spec(_spec)
-_spec.loader.exec_module(_mod)
-_no_live_github_credentials = _mod._no_live_github_credentials
+_FIXTURES = _Path_nlg(__file__).resolve().parents[2] / "tests" / "fixtures"
+
+
+def _load_fixture_module(name: str):
+    spec = _ilu.spec_from_file_location(f"_shared_{name}", _FIXTURES / f"{name}.py")
+    module = _ilu.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_no_live_github_credentials = _load_fixture_module("no_live_github")._no_live_github_credentials
+_api = _load_fixture_module("api_client")
+app = _api.app
+client = _api.client
+auth_headers = _api.auth_headers
+operator_auth_headers = _api.operator_auth_headers
+admin_auth_headers = _api.admin_auth_headers
+no_auth_bypass = _api.no_auth_bypass
