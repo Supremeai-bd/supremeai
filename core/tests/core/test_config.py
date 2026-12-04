@@ -73,8 +73,7 @@ def test_env_override(mock_fetch):
 
     # Reset the secret cache via the mixin's sanctioned private-state accessor
     # (the old settings._cached_secrets.clear() broke on pydantic PrivateAttr).
-    settings._get_private_state()["_cached_secrets"].clear()
-    settings._get_private_state()["_secrets_batch_loaded"] = False
+    settings._cached_secrets.clear()
     s = Settings()
     assert s.PROJECT_NAME == "TestApp"
     assert s.env == "production"

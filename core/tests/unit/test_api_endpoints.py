@@ -53,6 +53,9 @@ class TestHealthEndpoints:
         assert "status" in data or "financial_metrics" in data or "runtime_telemetry" in data
 
 
+# বাংলা মন্তব্য: register/login আসল Supabase provider-এ যায় — টেস্টে in-memory fake
+# (tests/fixtures/api_client.py) পুরো ক্লাসে বসানো; নেটওয়ার্ক বা prod DB ছোঁয় না।
+@pytest.mark.usefixtures("mock_supabase_db_client")
 class TestAuthenticationEndpoints:
     """Test authentication-related endpoints."""
 

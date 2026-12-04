@@ -1,5 +1,6 @@
 import { prepareIssueLabels } from "../lib/issue_label_policy.js";
 import { wakeIssueLifecycle } from "../lib/issue_lifecycle.js";
+import { secretMetadataOnly } from "../lib/key_probe.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { RequestContextStore, roleRank } from "../policy/auth.context.js";
@@ -447,7 +448,7 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
   // ── Infisical: Get, Set & List Secret Keys ──
   server.tool(
     "infisical.get_secret",
-    "Read a single secret value from Infisical v3 API.",
+    "Read a single secret's METADATA (exists, hasValue, version, timestamps) from Infisical. The value is never returned (owner policy 2026-12-04); use infisical.verify_keys to test a credential.",
     {
       secretName: z.string(),
       environment: z.string().optional(),
@@ -470,7 +471,8 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         const data = await httpJson(`https://app.infisical.com/api/v3/secrets/raw/${encodeURIComponent(secretName)}?${qs}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        return ok(data);
+        // বাংলা মন্তব্য: value Tower-এর বাইরে যায় না — শুধু metadata (owner policy 2026-12-04)।
+        return ok(secretMetadataOnly(data, secretName, env, path));
       } catch (e) {
   console.error(e instanceof Error ? e.name : "error_6");
         return err(e);

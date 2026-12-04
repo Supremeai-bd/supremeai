@@ -13,7 +13,7 @@ name: "💾 Nightly DB Backup (encrypted)"
 
 on:
   schedule:
-    - cron: "30 20 * * *" # 02:30 Asia/Dhaka — lowest traffic window
+    - cron: "0 21 * * *" # 03:00 Asia/Dhaka — lowest traffic window (owner 2026-12-04: all schedules at BD 3 AM)
   workflow_dispatch:
 
 permissions:
