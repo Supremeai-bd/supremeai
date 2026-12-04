@@ -18,35 +18,35 @@ import urllib.request
 ACCOUNTS = [
     {
         "role": "primary",
-        "email": os.getenv("CLOUDFLARE_EMAIL", "paykaribazaronline@gmail.com"),
+        "email": os.getenv("CLOUDFLARE_EMAIL"),  # vault/env only — no hardcoded personal email
         "global_key": os.getenv("CLOUDFLARE_GLOBAL_API_KEY"),
         "account_id": os.getenv("CLOUDFLARE_ACCOUNT_ID"),  # #3322 fix: no hardcoded default
         "worker_name": "supremeai-worker",
     },
     {
         "role": "secondary",
-        "email": os.getenv("CLOUDFLARE_SECONDARY_EMAIL", "niloyjoy7@gmail.com"),
+        "email": os.getenv("CLOUDFLARE_SECONDARY_EMAIL"),  # vault/env only — no hardcoded personal email
         "global_key": os.getenv("CLOUDFLARE_SECONDARY_GLOBAL_API_KEY"),
         "account_id": os.getenv("CLOUDFLARE_SECONDARY_ACCOUNT_ID"),  # #3322 fix: no hardcoded default
         "worker_name": "supremeai-worker-secondary",
     },
     {
         "role": "tertiary",
-        "email": os.getenv("CLOUDFLARE_TERTIARY_EMAIL", "ziaulhaquezia01@gmail.com"),
+        "email": os.getenv("CLOUDFLARE_TERTIARY_EMAIL"),  # vault/env only — no hardcoded personal email
         "global_key": os.getenv("CLOUDFLARE_TERTIARY_GLOBAL_API_KEY"),
         "account_id": os.getenv("CLOUDFLARE_TERTIARY_ACCOUNT_ID"),  # #3322 fix: no hardcoded default
         "worker_name": "supremeai-worker-tertiary",
     },
     {
         "role": "quaternary",
-        "email": os.getenv("CLOUDFLARE_QUATERNARY_EMAIL", "njelmedia@gmail.com"),
+        "email": os.getenv("CLOUDFLARE_QUATERNARY_EMAIL"),  # vault/env only — no hardcoded personal email
         "global_key": os.getenv("CLOUDFLARE_QUATERNARY_GLOBAL_API_KEY"),
         "account_id": os.getenv("CLOUDFLARE_QUATERNARY_ACCOUNT_ID"),  # #3322 fix: no hardcoded default
         "worker_name": "supremeai-worker-quaternary",
     },
     {
         "role": "quinary",
-        "email": os.getenv("CLOUDFLARE_QUINARY_EMAIL", "itnjel@gmail.com"),
+        "email": os.getenv("CLOUDFLARE_QUINARY_EMAIL"),  # vault/env only — no hardcoded personal email
         "global_key": os.getenv("CLOUDFLARE_QUINARY_GLOBAL_API_KEY"),
         "account_id": os.getenv("CLOUDFLARE_QUINARY_ACCOUNT_ID"),  # #3322 fix: no hardcoded default
         "worker_name": "supremeai-worker-quinary",
@@ -71,7 +71,7 @@ def ensure_kv_namespace(account: dict) -> str | None:
     account_id = account["account_id"]
     email = account["email"]
     key = account["global_key"]
-    if not key or not account_id:
+    if not key or not account_id or not email:
         print(f"⚠️ [{account['role']}] Missing credentials, skipping KV creation.")
         return None
 
@@ -101,7 +101,7 @@ def create_or_verify_deploy_token(account: dict) -> str | None:
     account_id = account["account_id"]
     email = account["email"]
     key = account["global_key"]
-    if not key or not account_id:
+    if not key or not account_id or not email:
         return None
 
     # Fetch available permission groups
@@ -150,9 +150,10 @@ def main():
 
     for acc in ACCOUNTS:
         role = acc["role"]
-        print(f"\n--- Processing {role.upper()} Account ({acc['email']}) ---")
-        if not acc["global_key"]:
-            print(f"⚠️ Global API Key for {role} not present in env. Skipping live calls.")
+        # Role label only: the account email is personal data and stays out of logs.
+        print(f"\n--- Processing {role.upper()} Account ---")
+        if not acc["global_key"] or not acc["email"]:
+            print(f"⚠️ Global API key or account email for {role} not present in vault/env. Skipping live calls.")
             continue
 
         kv_id = ensure_kv_namespace(acc)
