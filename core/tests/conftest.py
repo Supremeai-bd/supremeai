@@ -85,3 +85,6 @@ auth_headers = _api.auth_headers
 operator_auth_headers = _api.operator_auth_headers
 admin_auth_headers = _api.admin_auth_headers
 no_auth_bypass = _api.no_auth_bypass
+generate_test_emails = _api.generate_test_emails
+sample_user_registration_data = _api.sample_user_registration_data
+mock_supabase_db_client = _api.mock_supabase_db_client
