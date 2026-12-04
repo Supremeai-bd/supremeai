@@ -78,6 +78,11 @@ class BrowserSessionManager:
             if storage_state:
                 context_opts["storage_state"] = storage_state
             context = await browser.new_context(**context_opts)
+            # বাংলা মন্তব্য (#1580): সেশনের সব পেজের প্রতিটি request blocked গন্তব্যে (internal/
+            # metadata/private IP) গেলে abort — navigate/click/স্ক্রিপ্টেড fetch সবই এর আওতায়।
+            from core.security.protection.safe_http import guard_playwright_route_async
+
+            await context.route("**/*", guard_playwright_route_async)
             page = await context.new_page()
             session = BrowserSession(
                 id=f"bs_{uuid.uuid4().hex}",

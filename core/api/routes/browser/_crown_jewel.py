@@ -14,6 +14,7 @@ position because route registration order determines which handler wins for
 ``/tasks/{id}/...`` paths (see _tasks.py docstring).
 """
 
+import http.client
 import importlib.util
 import re
 import uuid
@@ -25,8 +26,15 @@ import httpx
 from fastapi import HTTPException, Response
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from core.api.routes.browser import router
-from core.api.routes.browser._render_proxy import _host_is_blocked
+from core.security.protection.safe_http import (
+    BlockedDestinationError,
+    fetch_public,
+    guard_playwright_route_sync,
+    url_is_public,
+)
+
+from . import router  # বাংলা মন্তব্য (#1580): relative — যে প্যাকেজ-কপি লোড হয় তার router-এই রুট বসে
+from ._render_proxy import _host_is_blocked
 
 # বাংলা মন্তব্য: #2511 SSRF ফিক্স — crown-jewel fetch/render surface গুলো এখন canonical
 # guard (`_render_proxy._host_is_blocked`) reuse করে: DNS resolve fail-closed, loopback /
@@ -220,7 +228,7 @@ def browse_session(body: BrowseSessionRequest):
     (same store backing GET/PUT/DELETE /sessions), so the returned id is
     actually resolvable.
     """
-    from core.api.routes.browser._session_store import SESSIONS
+    from ._session_store import SESSIONS
 
     session_id = f"sess_{uuid.uuid4().hex[:16]}"
     now = datetime.now(UTC).isoformat()
@@ -349,19 +357,24 @@ def security_scan(body: SecurityScanRequest):
     if not _parsed_scan.hostname or _host_is_blocked(_parsed_scan.hostname):
         raise HTTPException(status_code=400, detail="Blocked or unresolvable host.")
 
+    # বাংলা মন্তব্য (#1580): আগে httpx `follow_redirects=True` — প্রথম hostname চেকের পর
+    # redirect/DNS-rebind দিয়ে internal হোস্টে যাওয়া যেত (CodeQL py/full-ssrf)। এখন
+    # `fetch_public` প্রতিটি hop যাচাই করে pinned IP-তে connect করে; শুধু header লাগে।
     try:
-        resp = httpx.get(
+        upstream = fetch_public(
             url,
-            follow_redirects=True,
-            timeout=15.0,
             headers={"User-Agent": "SupremeAI-SecurityScan/1.0"},
+            timeout=15.0,
+            read_body=False,
         )
-    except httpx.HTTPError as exc:
+    except BlockedDestinationError as exc:
+        raise HTTPException(status_code=400, detail="Blocked or unresolvable host.") from exc
+    except (OSError, http.client.HTTPException) as exc:
         raise HTTPException(
             status_code=502, detail=f"Security scan could not reach {url}: {exc}"
         ) from exc
 
-    return _scan_headers(str(resp.url), resp.headers)
+    return _scan_headers(upstream.url, httpx.Headers(upstream.headers))
 
 
 @router.post("/screenshot")
@@ -399,10 +412,18 @@ def capture_screenshot(body: ScreenshotRequest):
             browser = p.chromium.launch(headless=True)
             try:
                 page = browser.new_page(viewport={"width": 1280, "height": 800})
+                # বাংলা মন্তব্য (#1580): পেজের প্রতিটি request (subresource/JS fetch/নতুন
+                # navigation) blocked গন্তব্যে গেলে abort; redirect-এর পর চূড়ান্ত URL-ও যাচাই —
+                # internal পেজের ছবি কখনো ফেরত যাবে না।
+                page.route("**/*", guard_playwright_route_sync)
                 page.goto(url, wait_until="networkidle", timeout=30000)
+                if not url_is_public(page.url):
+                    raise BlockedDestinationError("navigation ended on a blocked destination")
                 png_bytes: bytes = page.screenshot(full_page=body.full_page)
             finally:
                 browser.close()
+    except BlockedDestinationError as exc:
+        raise HTTPException(status_code=400, detail="Blocked or unresolvable host.") from exc
     except Exception as exc:  # noqa: BLE001 — honest error propagation
         raise HTTPException(status_code=503, detail=f"Screenshot capture failed: {exc}") from exc
 
