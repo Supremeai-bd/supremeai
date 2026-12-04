@@ -1436,6 +1436,84 @@ jobs:
           echo "### 💉 Chaos Resilience Suite (Tier-2)" >> "$GITHUB_STEP_SUMMARY"
           tail -n 5 /tmp/chaos_output.txt >> "$GITHUB_STEP_SUMMARY"
 
+  # বাংলা মন্তব্য (#1580 Phase 1z): CI কোথাও পুরো suite চালাত না (PR-এ শুধু বাছাই করা ফাইল),
+  # তাই লাল টেস্ট নীরবে জমত (753)। এই arm রাতে তিনটি suite (core/tests, gateway, tests)
+  # চালায় এবং config/ci/full-suite-baseline.json-এর known-red ঋণের বাইরে নতুন ফেইলে লাল হয়।
+  # baseline-ভুক্ত টেস্ট সবুজ হলে শুধু advisory warning। রিফ্রেশ: `full-suite-current`
+  # artifact-এর JSON কমিট করুন। deps = setup-backend (core lock) + gateway lock — unified-pipeline-এর
+  # backend test install-এর সমতুল্য। আলাদা workflow নয়; একক nightly bundle-এর arm।
+  full-suite-ratchet:
+    needs: [resolve-execution-tier]
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',full-suite-ratchet,')))
+    concurrency:
+      group: nightly-ops-full-suite-ratchet
+      cancel-in-progress: false
+    name: 🧮 Full-suite known-red ratchet (core + gateway + tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Backend Environment
+        uses: ./.github/actions/setup-backend
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          install-browser-deps: "false"
+          mode: prepare
+
+      - name: Install gateway lock (full-suite parity)
+        run: python -m pip install --prefer-binary -r gateway/requirements.lock
+
+      - name: Run full suites
+        run: |
+          set -uo pipefail
+          for suite in core/tests gateway tests; do
+            name="$(echo "$suite" | tr '/' '_')"
+            python -m pytest "$suite" -o addopts="" -q -rfE -p no:cacheprovider \
+              --timeout=60 --continue-on-collection-errors > "/tmp/fs_${name}.txt" 2>&1
+            echo "$?" > "/tmp/fs_${name}.rc"
+            echo "${suite}: rc=$(cat "/tmp/fs_${name}.rc") — $(tail -n 1 "/tmp/fs_${name}.txt")"
+          done
+
+      - name: Known-red ratchet gate
+        run: |
+          set -uo pipefail
+          python scripts/ci/full_suite_ratchet_gate.py \
+            /tmp/fs_core_tests.txt /tmp/fs_gateway.txt /tmp/fs_tests.txt \
+            --pytest-rc "$(cat /tmp/fs_core_tests.rc)" \
+            --pytest-rc "$(cat /tmp/fs_gateway.rc)" \
+            --pytest-rc "$(cat /tmp/fs_tests.rc)" \
+            --write-current /tmp/full-suite-current.json 2>&1 | tee /tmp/fs_gate.txt
+          rc="${PIPESTATUS[0]}"
+          {
+            echo "### 🧮 Full-suite known-red ratchet (#1580 Phase 1z)"
+            for name in core_tests gateway tests; do
+              echo "- \`${name}\`: $(tail -n 1 "/tmp/fs_${name}.txt")"
+            done
+            echo '```'
+            head -n 60 /tmp/fs_gate.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+
+      - name: Upload full-suite outputs (baseline refresh evidence)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: full-suite-current
+          path: |
+            /tmp/full-suite-current.json
+            /tmp/fs_*.txt
+            /tmp/fs_*.rc
+          retention-days: 14
+          if-no-files-found: warn
+
   browser-e2e:
     needs: [resolve-execution-tier]
     # #67 Tier 2: weekly Sun off-peak (was daily)
