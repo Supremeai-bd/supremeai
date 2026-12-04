@@ -31,7 +31,6 @@ PROVIDER_MANIFEST = [
     {"id": "cerebras", "name": "Cerebras LPU", "bonus": 100000, "pattern": r"^csk-[a-z0-9]{32,}$", "console": "https://cloud.cerebras.ai/"},
     {"id": "sambanova", "name": "SambaNova Cloud", "bonus": 100000, "pattern": r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", "console": "https://cloud.sambanova.ai/"},
     {"id": "openrouter", "name": "OpenRouter", "bonus": 100000, "pattern": r"^sk-or-v1-[a-f0-9]{64}$", "console": "https://openrouter.ai/keys"},
-    {"id": "github", "name": "GitHub Models", "bonus": 100000, "pattern": r"^(ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{82})$", "console": "https://github.com/settings/tokens"},
     {"id": "mistral", "name": "Mistral AI", "bonus": 100000, "pattern": r"^[A-Za-z0-9]{32}$", "console": "https://console.mistral.ai/api-keys/"},
     {"id": "cohere", "name": "Cohere", "bonus": 100000, "pattern": r"^[A-Za-z0-9]{40}$", "console": "https://dashboard.cohere.com/api-keys"},
 ]
@@ -66,7 +65,6 @@ async def _validate(provider: str, api_key: str) -> bool:
         "sambanova": "https://api.sambanova.ai/v1/models",
         "mistral": "https://api.mistral.ai/v1/models",
         "cohere": "https://api.cohere.com/v1/models",
-        "github": "https://models.github.ai/catalog/models",
     }
     url = urls.get(p)
     if not url:

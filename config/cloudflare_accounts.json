@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "description": "CI_CLOUDFLARE_API_TOKEN is the repo secret re-exported by deploy jobs so it keeps priority over the Infisical copy. SSOT for the 5 Cloudflare free accounts and where each Worker lives (#1506 B5). Read by scripts/deploy/cf_worker_deploy.py (CI deploy), scripts/monitoring/free_tier_watch.py (limits/unused) and .github/scripts/platform_deep_audit.py (keep-warm probe). Account IDs and keys are never stored here, only the env names that carry them (Infisical / repo secrets).",
+  "accounts": [
+    {
+      "label": "primary",
+      "account_id_env": "CLOUDFLARE_ACCOUNT_ID",
+      "token_envs": ["CI_CLOUDFLARE_API_TOKEN", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_WORKERS_API_TOKEN"],
+      "email_env": "CLOUDFLARE_EMAIL",
+      "global_key_env": "CLOUDFLARE_GLOBAL_API_KEY"
+    },
+    {
+      "label": "secondary",
+      "account_id_env": "CLOUDFLARE_SECONDARY_ACCOUNT_ID",
+      "token_envs": [],
+      "email_env": "CLOUDFLARE_SECONDARY_EMAIL",
+      "global_key_env": "CLOUDFLARE_SECONDARY_GLOBAL_API_KEY"
+    },
+    {
+      "label": "tertiary",
+      "account_id_env": "CLOUDFLARE_TERTIARY_ACCOUNT_ID",
+      "token_envs": [],
+      "email_env": "CLOUDFLARE_TERTIARY_EMAIL",
+      "global_key_env": "CLOUDFLARE_TERTIARY_GLOBAL_API_KEY"
+    },
+    {
+      "label": "quaternary",
+      "account_id_env": "CLOUDFLARE_QUATERNARY_ACCOUNT_ID",
+      "token_envs": [],
+      "email_env": "CLOUDFLARE_QUATERNARY_EMAIL",
+      "global_key_env": "CLOUDFLARE_QUATERNARY_GLOBAL_API_KEY"
+    },
+    {
+      "label": "quinary",
+      "account_id_env": "CLOUDFLARE_QUINARY_ACCOUNT_ID",
+      "token_envs": [],
+      "email_env": "CLOUDFLARE_QUINARY_EMAIL",
+      "global_key_env": "CLOUDFLARE_QUINARY_GLOBAL_API_KEY"
+    }
+  ],
+  "workers": {
+    "supremeai-render-keepwarm": {
+      "dir": "infrastructure/cloudflare-render-keepwarm",
+      "account": "secondary",
+      "fallback_account": "primary",
+      "retire_from": ["primary"],
+      "secrets": {"ALERT_INGEST_TOKEN": "SUPREMEAI_API_TOKEN"},
+      "note": "Moved off primary to free cron slots (option A). If the secondary deploy fails it falls back to primary so Render keep-warm never stops."
+    },
+    "supremeai-kaggle-mcp": {
+      "dir": "infrastructure/cloudflare-kaggle-shadow",
+      "account": "secondary",
+      "retire_from": ["primary"],
+      "require_env": ["KAGGLE_ACCOUNTS_JSON", "SHADOW_REGISTER_SECRET"],
+      "kv_namespaces": {"SHADOW_STATE": "supremeai-kaggle-shadow-state"},
+      "self_url_var": "WORKER_PUBLIC_URL",
+      "secrets": {"KAGGLE_ACCOUNTS_JSON": "KAGGLE_ACCOUNTS_JSON", "SHADOW_REGISTER_SECRET": "SHADOW_REGISTER_SECRET"},
+      "note": "Kaggle Shadow is disabled (phone verification unavailable); it deploys only when its secrets exist."
+    },
+    "supremeai-core-edge": {
+      "dir": "infrastructure/edge-gateway",
+      "account": "primary",
+      "replicas": ["tertiary"],
+      "npm_install": true,
+      "secrets": {
+        "SUPABASE_URL": "SUPABASE_URL",
+        "SUPABASE_SERVICE_ROLE_KEY": "SUPABASE_SERVICE_ROLE_KEY",
+        "SUPABASE_ANON_KEY": "SUPABASE_ANON_KEY",
+        "AUTH_SECRET": "AUTH_SECRET",
+        "JWT_SECRET": "JWT_SECRET",
+        "ADMIN_PASSKEY": "ADMIN_PASSKEY",
+        "POOL_ENCRYPTION_KEY": "POOL_ENCRYPTION_KEY",
+        "TURNSTILE_SECRET_KEY": "TURNSTILE_SECRET_KEY",
+        "TURNSTILE_SITE_KEY": "TURNSTILE_SITE_KEY",
+        "SUPREMEAI_API_TOKEN": "SUPREMEAI_API_TOKEN",
+        "GEMINI_API_KEY": "GEMINI_API_KEY",
+        "GROQ_API_KEY": "GROQ_API_KEY",
+        "OPENAI_API_KEY": "OPENAI_API_KEY",
+        "GITHUB_TOKEN": "GITHUB_TOKEN"
+      },
+      "note": "Failover copy on tertiary (option B); the studio proxy falls back to it when the EDGE_GATEWAY binding throws or answers 5xx."
+    },
+    "supremeai-studio": {
+      "dir": "infrastructure/cloudflare-studio-proxy",
+      "account": "primary",
+      "replica_url_vars": {"EDGE_GATEWAY_FAILOVER_URL": "supremeai-core-edge@tertiary"}
+    }
+  }
+}
