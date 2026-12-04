@@ -877,32 +877,75 @@ def diff_baseline(baseline: dict[str, Any], pairs: list[dict[str, Any]]) -> list
     return [p for p in pairs if (p["repo_a"], p["path_a"], p["repo_b"], p["path_b"], p["kind"]) not in known]
 
 
+def _raw_cross_repo_reports(out_dir: Path) -> list[Path]:
+    return [out_dir / f"xr-{kind}.json" for kind in ("exact", "ast")]
+
+
+def _invalidate_scan_artifacts(paths: list[Path]) -> None:
+    """বাংলা মন্তব্য (#1627): কেবল ঘোষিত output unlink; directory/অন্য ফাইল নয়।"""
+    error: OSError | None = None
+    for path in paths:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError as exc:
+            error = exc
+    if error is not None:
+        raise error  # cleanup ব্যর্থ হলে report-only PASS-ও গ্রহণযোগ্য নয়।
+
+
+def _validate_scan_artifacts(outputs: list[Path], inputs: list[Path]) -> None:
+    """বাংলা মন্তব্য: cleanup-এর আগেই input/output alias ও file-parent conflict রোধ।"""
+    for i, output in enumerate(outputs):
+        if output.is_symlink() or output.is_dir():
+            raise ValueError(f"Artifact must be a regular file path: {output}")
+        resolved = output.resolve()
+        for other in [*inputs, *outputs[:i]]:
+            target = other.resolve()
+            if (resolved == target or resolved in target.parents or target in resolved.parents
+                    or (output.exists() and other.exists() and output.samefile(other))):
+                raise ValueError(f"Conflicting artifact/input paths: {output} and {other}")
+
+
 def run_jscpd(scan_root: Path, out_dir: Path, min_lines: int, min_tokens: int, similarity: float) -> list[dict[str, Any]]:
-    """jscpd এক-ইঞ্জিন wrapper (#1090): আবিষ্কার শেয়ার্ড resolve_jscpd-তে —
-    same-repo ও cross-repo স্কোপ এখন আর আলাদা আবিষ্কার-লজিক বহন করে না।"""
-    command_prefix = resolve_jscpd("jscpd", allow_npx=True)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    clones: list[dict[str, Any]] = []
-    for kind in ("exact", "ast"):
-        report = out_dir / f"xr-{kind}.json"
-        command = [
-            *command_prefix,
-            str(scan_root),
-            "--reporters", "json",
-            "--output", str(out_dir),
-            "--report-name", f"xr-{kind}",
-            "--min-lines", str(min_lines),
-            "--min-tokens", str(min_tokens),
-            "--ignore", XR_DEFAULT_IGNORES,
-            "--kind", kind,
-            "--similarity", str(similarity),
-        ]
-        subprocess.run(command, cwd=str(scan_root), check=False, capture_output=True, text=True)
-        if not report.exists():
-            raise RuntimeError(f"jscpd did not produce {report.name}")
-        payload = json.loads(report.read_text(encoding="utf-8"))
-        clones.extend(_clone_from_jscpd(item, kind) for item in payload.get("duplicates", []))
-    return clones
+    """বাংলা: shared resolver; প্রতিবার fresh দুই report, ব্যর্থ হলে কোনোটিই evidence নয়।"""
+    # বাংলা: subprocess scan_root-এ চলে; relative output যেন সেখানে হারিয়ে না যায়।
+    out_dir = out_dir.absolute()
+    reports = _raw_cross_repo_reports(out_dir)
+    complete = False
+    try:
+        _invalidate_scan_artifacts(reports)
+        command_prefix = resolve_jscpd("jscpd", allow_npx=True)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        clones: list[dict[str, Any]] = []
+        for kind, report in zip(("exact", "ast"), reports, strict=True):
+            command = [
+                *command_prefix,
+                str(scan_root),
+                "--reporters", "json",
+                "--output", str(out_dir),
+                "--report-name", f"xr-{kind}",
+                "--min-lines", str(min_lines),
+                "--min-tokens", str(min_tokens),
+                "--ignore", XR_DEFAULT_IGNORES,
+                "--kind", kind,
+                "--similarity", str(similarity),
+            ]
+            result = subprocess.run(command, cwd=str(scan_root), check=False, capture_output=True, text=True)
+            # বাংলা: 1 = clone threshold; 2+/signal fatal, JSON থাকলেও valid scan নয়।
+            if result.returncode not in (0, 1) or not report.is_file():
+                raise RuntimeError(f"jscpd failed to produce fresh {report.name} (exit {result.returncode})")
+            try:
+                payload = json.loads(report.read_text(encoding="utf-8"))
+                if not isinstance(payload, dict) or not isinstance(payload.get("duplicates"), list):
+                    raise ValueError("expected a duplicates array")
+                clones.extend(_clone_from_jscpd(item, kind) for item in payload["duplicates"])
+            except (ValueError, TypeError, KeyError, AttributeError) as exc:
+                raise RuntimeError(f"Invalid jscpd report {report.name}: {exc}") from exc
+        complete = True
+        return clones
+    finally:
+        if not complete:
+            _invalidate_scan_artifacts(reports)
 
 
 def _extract_source_snapshot(archive: tarfile.TarFile, destination: Path, *, strip_root: bool = False) -> None:
@@ -1122,24 +1165,37 @@ def render_summary_markdown(
 def _run_cross_repo_scope(args: argparse.Namespace) -> int:
     """বাংলা (#1090): cross-repo স্কোপ — পুরনো detect_cross_repo_duplicates.main()-এর
     নির্ভিক্ত বহন; report-only default (--max-new unset) অক্ষত।"""
-    if not _ORG_RE.match(args.public_repo):
-        print(f"::error::Refusing non-organization repo: {args.public_repo}", file=sys.stderr)
-        return 2
-
     root = Path.cwd().resolve()
     report_dir = args.report_dir or Path(tempfile.mkdtemp(prefix="xr-clones-"))
-    report_dir.mkdir(parents=True, exist_ok=True)
-
-    baseline: dict[str, Any] = {"pairs": []}
-    if args.baseline.exists():
-        baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
-
-    entries, expired = load_allowlist(args.allowlist)
-    for warning in expired:
-        print(f"::warning::[cross-repo-clones] allowlist entry EXPIRED — treat as disallowed: {warning}", file=sys.stderr)
-
-    workdir = Path(tempfile.mkdtemp(prefix="xr-work-"))
+    artifacts = [report_dir / "cross-repo-clone-summary.json", *_raw_cross_repo_reports(report_dir)]
+    if args.inventory_out:
+        artifacts.append(args.inventory_out)
     try:
+        _validate_scan_artifacts(artifacts, [args.baseline, args.allowlist])
+    except (ValueError, OSError) as exc:
+        print(f"::error::[cross-repo-clones] {exc}", file=sys.stderr)
+        return 2
+
+    complete = False
+    workdir: Path | None = None
+    try:
+        _invalidate_scan_artifacts(artifacts)
+        if not _ORG_RE.match(args.public_repo):
+            print(f"::error::Refusing non-organization repo: {args.public_repo}", file=sys.stderr)
+            return 2
+        if not 0 < args.similarity <= 1:
+            print("--similarity must be > 0 and <= 1", file=sys.stderr)
+            return 2
+        report_dir.mkdir(parents=True, exist_ok=True)
+        baseline: dict[str, Any] = {"pairs": []}
+        if args.baseline.exists():
+            baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
+
+        entries, expired = load_allowlist(args.allowlist)
+        for warning in expired:
+            print(f"::warning::[cross-repo-clones] allowlist entry EXPIRED — treat as disallowed: {warning}", file=sys.stderr)
+
+        workdir = Path(tempfile.mkdtemp(prefix="xr-work-"))
         try:
             public_sha, _public_tree = fetch_public_snapshot(args.public_repo, args.public_ref, workdir)
             snapshot_private(root, workdir)
@@ -1207,6 +1263,8 @@ def _run_cross_repo_scope(args: argparse.Namespace) -> int:
             print(f"  NEW {p['kind']} {p['lines']}L: {p['repo_a']}:{p['path_a']} ↔ {p['repo_b']}:{p['path_b']}")
             print(f"::warning file={p['path_a']},line={p['start_a']}::new cross-repo clone with {p['repo_b']}:{p['path_b']} ({p['lines']} lines)")
 
+        # বাংলা মন্তব্য (#1627): verified threshold failure-ও fresh evidence রাখে।
+        complete = True
         if args.max_new is not None and len(candidate_new) > args.max_new:
             print(
                 "[cross-repo-clones] FAILED: new cross-repo clone pairs exceed --max-new; "
@@ -1217,7 +1275,10 @@ def _run_cross_repo_scope(args: argparse.Namespace) -> int:
         print("[cross-repo-clones] report-only PASS" if args.max_new is None else "[cross-repo-clones] PASS")
         return 0
     finally:
-        shutil.rmtree(workdir, ignore_errors=True)
+        if workdir is not None:
+            shutil.rmtree(workdir, ignore_errors=True)
+        if not complete:
+            _invalidate_scan_artifacts(artifacts)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -1228,6 +1289,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     """
     args = parse_args(argv)
     if not 0 < args.similarity <= 1:
+        # বাংলা: cross-repo config rejection-ও পুরনো owned evidence invalidate করে।
+        if args.scope in ("cross-repo", "both"):
+            return _run_cross_repo_scope(args)
         print("--similarity must be > 0 and <= 1", file=sys.stderr)
         return 2
     rc = 0
