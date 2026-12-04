@@ -339,7 +339,8 @@ def seed_tools():
     for tool_id, name, file_path, category, description, cost_per_call in TOOLS:
         records.append(
             {
-                "id": tool_id,
+                # Phase 0: live PK = tool_id (`id` কলাম নেই — আগে seed PGRST204-এ fail করত)
+                "tool_id": tool_id,
                 "name": name,
                 "file_path": file_path,
                 "category": category,
@@ -351,7 +352,7 @@ def seed_tools():
         )
 
     try:
-        db.service_client.table("tools_registry").upsert(records).execute()
+        db.service_client.table("tools_registry").upsert(records, on_conflict="tool_id").execute()
         logger.success(f"✅ Seeded {len(records)} tools successfully.")
         return True
     except Exception as e:
