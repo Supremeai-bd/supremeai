@@ -660,9 +660,11 @@ async def stream_chat_completion_events(
                         # partial text, which is the whole reason this path exists.
                         buffered: list[str] = []
 
-                        async def _tee(source=response.aiter_lines()):
+                        # বাংলা মন্তব্য: B023 — buf default-arg-এ bind করা হলো; একই list object,
+                        # _tee() একই iteration-এ consume হয়, তাই behavior হুবহু অপরিবর্তিত।
+                        async def _tee(source=response.aiter_lines(), buf=buffered):
                             async for raw_line in source:
-                                buffered.append(raw_line)
+                                buf.append(raw_line)
                                 yield raw_line
 
                         seen = 0
