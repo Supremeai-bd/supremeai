@@ -2,13 +2,13 @@
   "_meta": {
     "issue": "#1580 Phase 1z",
     "generated_on": "2026-12-04",
-    "main_commit": "3cc94ba (+ #1743 protected swallow sites: 193 -> 192)",
+    "main_commit": "3cc94ba (+ #1743 protected swallow sites: 193 -> 192; + rules-reorg-2 stale entry: 192 -> 191)",
     "environment": "python 3.11 + core/requirements.lock + gateway/requirements.lock + CI test plugins (setup-backend parity; no psycopg2)",
     "command": "python -m pytest <suite> -o addopts='' -q -rfE -p no:cacheprovider --timeout=60 --continue-on-collection-errors  (suites: core/tests, gateway, tests; from repo root)",
     "counts": {
       "core": 89,
       "gateway": 58,
-      "tests": 45
+      "tests": 44
     },
     "policy": "known-red debt only shrinks: new failures outside this list fail the nightly full-suite-ratchet arm; refresh from its full-suite-current artifact. Never add a test here to silence a new regression."
   },
@@ -161,7 +161,6 @@
     "gateway/tests/test_web_session_fleet.py::test_web_session_adapter_generate",
     "gateway/tests/test_webhooks_ai.py",
     "tests/api/test_sync_realtime.py::test_stream_emits_retry_and_connected",
-    "tests/ci/test_repo_target_parity.py::test_create_group_issue_default_repo_canonical",
     "tests/test_autonomy_brain_wiring.py::TestAutonomyBrainWiring::test_build_autonomy_brain_plan_handles_auditor_role",
     "tests/test_bridge_splitbrain_guard.py::test_live_monorepo_studio_namespace_is_legit_workspace",
     "tests/test_ci_guards.py::test_claim_guard_behavior_matrix",

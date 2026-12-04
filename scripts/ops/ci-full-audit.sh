@@ -1,10 +1,20 @@
 #!/usr/bin/env bash
+# SupremeAI weekly full CI audit (.github/actions/deep-audit → ops-maintenance deep-audit). Non-blocking:
+# findings land in ci-reports/ (errors.txt / warnings.txt / summary.txt); the script always exits 0.
+#
+# বাংলা (#1580 audit N2): আগে এটি অন্য repo-লেআউটের টেমপ্লেট ছিল — backend/ + poetry + frontend/ + pnpm,
+# যার কোনোটিই এই monorepo-তে নেই, তাই প্রতি সপ্তাহে "Missing required file: package.json"/"Poetry is not
+# installed"-এর মতো মিথ্যা error দিত। এখন আসল লেআউট: Python সার্ভিস core/ + gateway/ (pip lock ফাইল),
+# প্রোডাকশন ইমেজ gateway/Dockerfile (render.yaml supremeai-api, context = repo root, port 8787)।
+# টেস্ট/coverage/pip-audit এখানে চালানো হয় না — সেগুলো unified-pipeline, nightly full-suite-ratchet ও
+# deep-audit-এর নিজস্ব scanner-এর দায়িত্ব (dedup ledger, ops-maintenance.yml)।
 
 set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-BACKEND_DIR="${ROOT_DIR}/backend"
-FRONTEND_DIR="${ROOT_DIR}/frontend"
+PYTHON_SERVICES=(core gateway)
+PRODUCTION_DOCKERFILE="gateway/Dockerfile"
+PRODUCTION_PORT="8787"
 REPORT_DIR="${ROOT_DIR}/ci-reports"
 
 mkdir -p "${REPORT_DIR}"
@@ -57,11 +67,13 @@ log "START" "SupremeAI full CI audit started"
 
 check_required_files() {
   local files=(
-    "package.json"
-    "pnpm-lock.yaml"
-    "backend/pyproject.toml"
-    "backend/poetry.lock"
-    ".github/workflows/ci.yml"
+    "ruff.toml"
+    "core/pyproject.toml"
+    "core/requirements.lock"
+    "gateway/requirements.lock"
+    "gateway/Dockerfile"
+    "render.yaml"
+    ".github/workflows/unified-pipeline.yml"
   )
 
   for file in "${files[@]}"; do
@@ -129,9 +141,9 @@ check_secrets() {
       ':!.env.example' \
       ':!docs/**' \
       ':!README.md' \
-      ':!backend/examples/**' \
-      ':!backend/tests/**' \
-      ':!backend/tools/learning/**' \
+      ':!examples/**' \
+      ':!tests/**' \
+      ':!**/tests/**' \
       >/tmp/secret-scan.txt 2>/dev/null; then
       cat /tmp/secret-scan.txt
       found=1
@@ -169,10 +181,10 @@ check_dangerous_patterns() {
   if git grep -n -I -E \
     'verify_signature[[:space:]]*:[[:space:]]*False|ssl[[:space:]]*=[[:space:]]*False|verify[[:space:]]*=[[:space:]]*False' \
     -- '*.py' '*.ts' '*.tsx' '*.js' '*.jsx' \
-    ':!backend/examples/**' \
+    ':!examples/**' \
     ':!**/tests/**' \
     ':!scripts/quality/regression_scanner.py' \
-    ':!scripts/ci-full-audit.sh' \
+    ':!scripts/ops/ci-full-audit.sh' \
     ':!.github/scripts/**' \
     >/tmp/dangerous-security-patterns.txt 2>/dev/null; then
     cat /tmp/dangerous-security-patterns.txt
@@ -254,47 +266,28 @@ else
 fi
 
 # ------------------------------------------------------------
-# 7. Python backend checks
+# 7. Python service checks (core/ + gateway/)
 # ------------------------------------------------------------
 
 check_backend_files() {
-  [[ -d "${BACKEND_DIR}" ]] &&
-    [[ -f "${BACKEND_DIR}/pyproject.toml" ]] &&
-    [[ -f "${BACKEND_DIR}/poetry.lock" ]]
+  local svc failed=0
+  for svc in "${PYTHON_SERVICES[@]}"; do
+    if [[ ! -d "${ROOT_DIR}/${svc}" || ! -f "${ROOT_DIR}/${svc}/requirements.lock" ]]; then
+      echo "Missing Python service or its lock file: ${svc}/requirements.lock"
+      failed=1
+    fi
+  done
+  [[ "${failed}" -eq 0 ]]
 }
 
-run_check "Backend structure" check_backend_files
+run_check "Python service structure (core + gateway lock files)" check_backend_files
 
-if command_exists poetry; then
-  run_check "Poetry lock consistency" \
-    bash -c "cd '${BACKEND_DIR}' && poetry check --lock"
-
-  run_check "Backend dependency audit" \
-    bash -c "cd '${BACKEND_DIR}' && poetry run pip-audit"
-
-  run_check "Backend Ruff lint" \
-    bash -c "cd '${BACKEND_DIR}' && poetry run ruff check ."
-
-  run_check "Backend Ruff format check" \
-    bash -c "cd '${BACKEND_DIR}' && poetry run ruff format --check ."
-
-  run_check "Backend type check" \
-    bash -c "cd '${BACKEND_DIR}' && poetry run mypy core api tools ws workers"
-
-  run_check "Backend tests with coverage" \
-    bash -c "cd '${BACKEND_DIR}' && poetry run pytest --cov=core --cov=api --cov=tools --cov=ws --cov=workers --cov-report=term-missing --cov-report=xml --cov-fail-under=80"
-
-  if [[ -n "${SUPABASE_DATABASE_URL_WRITER:-}" ]]; then
-    run_check "Database migration upgrade" \
-      bash -c "cd '${BACKEND_DIR}' && poetry run alembic upgrade head"
-
-    run_check "Database migration consistency" \
-      bash -c "cd '${BACKEND_DIR}' && poetry run alembic check"
-  else
-    error "SUPABASE_DATABASE_URL_WRITER is not configured"
-  fi
+if command_exists ruff; then
+  # Same fatal-error selection as unified-pipeline (syntax errors / undefined names), repo-root ruff.toml.
+  run_check "Python fatal-error lint (ruff E9,F63,F7,F82)" \
+    ruff check core/ gateway/ scripts/ci/ --select E9,F63,F7,F82 --exclude core/tests/
 else
-  error "Poetry is not installed"
+  warning "ruff is not installed; Python fatal-error lint skipped"
 fi
 
 # ------------------------------------------------------------
@@ -306,9 +299,9 @@ check_sqlite_fallback() {
 
   if git grep -n -I -E \
     'sqlite:///|aiosqlite|use_sqlite|SQLite fallback|fallback.*sqlite' \
-    -- backend \
-    ':!backend/tests/**' \
-    ':!backend/migrations/**' \
+    -- core gateway \
+    ':!**/tests/**' \
+    ':!**/migrations/**' \
     >/tmp/sqlite-runtime.txt 2>/dev/null; then
     cat /tmp/sqlite-runtime.txt
     found=1
@@ -320,64 +313,20 @@ check_sqlite_fallback() {
 run_check "No SQLite fallback in production runtime" check_sqlite_fallback
 
 # ------------------------------------------------------------
-# 9. Frontend checks
+# 9-10. JavaScript surfaces
 # ------------------------------------------------------------
+# বাংলা: এই repo-তে root package.json / frontend/ নেই — JS প্যাকেজগুলো (vscode/, infrastructure/*, browser/*)
+# নিজ নিজ workflow-তে বিল্ড/টেস্ট হয়। ভবিষ্যতে root pnpm workspace এলে চেকগুলো আপনিই চালু হবে।
 
-if [[ -d "${FRONTEND_DIR}" ]]; then
+if [[ -f "${ROOT_DIR}/package.json" && -f "${ROOT_DIR}/pnpm-lock.yaml" ]]; then
   if command_exists pnpm; then
-    run_check "Frontend dependency lock consistency" \
-      pnpm install --frozen-lockfile --ignore-scripts
-
-    run_check "Frontend lint" \
-      pnpm --dir "${FRONTEND_DIR}" lint
-
-    run_check "Frontend type check" \
-      pnpm --dir "${FRONTEND_DIR}" typecheck
-
-    run_check "Frontend tests" \
-      pnpm --dir "${FRONTEND_DIR}" test -- --run
-
-    # VITE_USER_BACKEND is required by the vite production build (fail-fast guard).
-    # Resolved from config/service_registry.yaml so the build cannot bake in a
-    # retired host: this literal said `supremeai-primary-node`, but the live
-    # service is `supremeai-primary-node-5xso`, so every CI-built frontend was
-    # being pointed at a dead backend. VITE_USER_BACKEND still wins if set.
-    VITE_USER_BACKEND="$(
-      "${PYTHON:-python3}" - <<'PYEOF_URL'
-import sys
-from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
-from repo_paths import service_endpoint
-print(service_endpoint("core", with_path=False) or "")
-PYEOF_URL
-    )"
-    if [ -z "${VITE_USER_BACKEND}" ]; then
-      error "no core service URL: set VITE_USER_BACKEND or add `core` to config/service_registry.yaml"
-      exit 1
-    fi
-    run_check "Frontend production build" \
-      env VITE_USER_BACKEND="${VITE_USER_BACKEND}" \
-      pnpm --dir "${FRONTEND_DIR}" build
+    run_check "Root dependency lock consistency" pnpm install --frozen-lockfile --ignore-scripts
+    run_check "Root dependency audit" pnpm audit --audit-level=high
   else
-    error "pnpm is not installed"
+    error "root pnpm workspace exists but pnpm is not installed"
   fi
 else
-  warning "Frontend directory does not exist"
-fi
-
-# ------------------------------------------------------------
-# 10. Root project checks
-# ------------------------------------------------------------
-
-if command_exists pnpm; then
-  run_check "Root formatting check" \
-    pnpm exec prettier --check \
-      "**/*.{ts,tsx,js,jsx,json,md,yml,yaml}" \
-      --ignore-path .gitignore
-
-  run_check "Root dependency audit" pnpm audit --audit-level=high
-else
-  error "pnpm is not installed"
+  log "INFO" "No root pnpm workspace; JS packages are checked by their own workflows"
 fi
 
 # ------------------------------------------------------------
@@ -385,11 +334,12 @@ fi
 # ------------------------------------------------------------
 
 if command_exists docker; then
-  run_check "Backend Docker image build" \
+  # render.yaml supremeai-api: dockerfilePath gateway/Dockerfile, dockerContext "." (repo root)
+  run_check "Production Docker image build (${PRODUCTION_DOCKERFILE})" \
     docker build --pull --no-cache \
-      -f "${BACKEND_DIR}/Dockerfile" \
+      -f "${ROOT_DIR}/${PRODUCTION_DOCKERFILE}" \
       -t supremeai-backend:ci \
-      "${BACKEND_DIR}"
+      "${ROOT_DIR}"
 
   run_check "Docker image vulnerability scan" \
     docker run --rm \
@@ -400,8 +350,8 @@ if command_exists docker; then
   run_check "Docker image runs as non-root" \
     bash -c "docker inspect supremeai-backend:ci --format '{{.Config.User}}' | grep -v '^$'"
 
-  run_check "Docker image exposes port 8080" \
-    bash -c "docker inspect supremeai-backend:ci --format '{{json .Config.ExposedPorts}}' | grep -q '8080'"
+  run_check "Docker image exposes port ${PRODUCTION_PORT}" \
+    bash -c "docker inspect supremeai-backend:ci --format '{{json .Config.ExposedPorts}}' | grep -q '${PRODUCTION_PORT}'"
 else
   warning "Docker is not installed; Docker checks skipped"
 fi
@@ -452,12 +402,12 @@ if [[ -n "${SUPREMEAI_BASE_URL:-}" ]] && command_exists curl; then
   run_check "Live health endpoint" \
     curl --fail --silent --show-error \
       --max-time 15 \
-      "${SUPREMEAI_BASE_URL}/api/v1/health/live"
+      "${SUPREMEAI_BASE_URL}/healthz"
 
   run_check "Live readiness endpoint" \
     curl --fail --silent --show-error \
       --max-time 15 \
-      "${SUPREMEAI_BASE_URL}/api/v1/health/ready"
+      "${SUPREMEAI_BASE_URL}/readyz"
 else
   warning "SUPREMEAI_BASE_URL is not configured; live health checks skipped"
 fi
