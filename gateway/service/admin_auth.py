@@ -886,7 +886,8 @@ async def admin_login(
                 samesite=samesite,
                 path="/",
             )
-            logger.info("Trusted browser re-entry (code-free) for admin: %s", trusted_email)
+            # #1590: never log the admin identity (env/vault-sourced).
+            logger.info("Trusted browser re-entry (code-free) for admin")
             return {
                 "status": "trusted_browser",
                 "uid": DEFAULT_ADMIN_UID,
@@ -937,7 +938,7 @@ async def admin_login(
             token_email = (claims.get("email") or "").lower().strip()
             if not token_email or token_email == clean_email or clean_email in allowed_emails:
                 is_trusted = True
-                logger.info("Trusted browser verified for admin: %s", clean_email)
+                logger.info("Trusted browser verified for admin")
 
     if is_trusted:
         # Issue 7-day token for trusted browser login
