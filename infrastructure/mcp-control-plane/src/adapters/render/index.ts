@@ -1,6 +1,6 @@
 import { buildAccountRegistry } from "../../registry/account.registry.js";
 import { httpRequest, bearerAuth } from "../../lib/http.js";
-import { maskSecretValue, redactSecretsInText } from "../../lib/masking.js";
+import { redactSecretsInText } from "../../lib/masking.js";
 import {
   BUILD_WINDOW_MAX_PAGES,
   BUILD_WINDOW_PAGE_SIZE,
@@ -409,8 +409,7 @@ export async function getDeployLogs(accountId: string, serviceId: string): Promi
 }
 
 export async function getEnvVarKeys(accountId: string, serviceId: string): Promise<string[]> {
-  const envVars = (await getServiceEnvVars(accountId, serviceId)) as Array<{ key: string; value: string }>;
-  return envVars.map((item) => item.key).filter((k): k is string => typeof k === "string");
+  return (await getServiceEnvVars(accountId, serviceId, true)) as string[];
 }
 
 /**
@@ -457,28 +456,46 @@ export async function getLatestDeploy(
   };
 }
 
-export async function getServiceEnvVars(accountId: string, serviceId: string, keysOnly: boolean = false): Promise<unknown> {
+/** Name-only view of one Render env var. The value never leaves this adapter. */
+export interface RenderEnvVarName {
+  key: string;
+  /** True when Render holds a non-empty value for the key (the value itself is not returned). */
+  hasValue: boolean;
+}
+
+/**
+ * Lists a service's env var NAMES (never values).
+ *
+ * Owner policy (2026-12-04): Tower tools must not expose vault/env values. The
+ * earlier version returned values through maskSecretValue(), a key-name +
+ * value-shape heuristic; real secret shapes passed it unmasked (e.g. *_PASS,
+ * *_PWD, BASIC_AUTH, Slack/Discord webhook URLs, Telegram bot tokens, Google
+ * "AIza" keys, session cookies). Agents that need a credential must use a
+ * server-side tool that uses it on their behalf, not read it.
+ */
+export async function getServiceEnvVars(
+  accountId: string,
+  serviceId: string,
+  keysOnly: boolean = false,
+): Promise<RenderEnvVarName[] | string[]> {
   const apiKey = getApiKey(accountId);
-  const res = await httpRequest(`${BASE_URL}/services/${serviceId}/env-vars?limit=50`, {
+  // Render caps `limit` at 100; 50 silently truncated larger services.
+  const res = await httpRequest(`${BASE_URL}/services/${encodeURIComponent(serviceId)}/env-vars?limit=100`, {
     headers: bearerAuth(apiKey),
   });
-  // Read-Only: env var values are masked by KEY NAME *and* by VALUE SHAPE
-  // (#695). URLs with embedded credentials, bcrypt/argon hashes, JWTs,
-  // high-entropy hex/base64 tokens and connection strings are masked even when
-  // the variable's key name does not contain key/secret/token.
   if (!res.ok || !Array.isArray(res.data)) {
     const errorMsg =
       res.data && typeof res.data === "object" && "message" in (res.data as Record<string, unknown>)
         ? String((res.data as Record<string, unknown>).message)
         : `Failed to fetch env vars (HTTP ${res.status})`;
-    throw new Error(`Render API error: ${errorMsg}`);
+    throw new Error(`Render API error: ${redactSecretsInText(errorMsg)}`);
   }
-  const items = res.data as any[];
-  const mapped = items.map((item: any) => ({
-    key: item.envVar?.key,
-    value: item.envVar?.value ? maskSecretValue(String(item.envVar.key ?? ""), String(item.envVar.value)) : "",
-  }));
-  if (keysOnly) return mapped.map((m) => m.key).filter((k): k is string => typeof k === "string");
-  return mapped;
+  const names: RenderEnvVarName[] = [];
+  for (const item of res.data as any[]) {
+    const key = item?.envVar?.key;
+    if (typeof key !== "string" || key === "") continue;
+    names.push({ key, hasValue: typeof item.envVar.value === "string" && item.envVar.value !== "" });
+  }
+  return keysOnly ? names.map((n) => n.key) : names;
 }
 
