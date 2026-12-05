@@ -56,6 +56,18 @@ class ToolUpdate(BaseModel):
     )
 
 
+def _tools_table():
+    """tools_registry is a Control-Plane table — route through the shared seam
+    (dedicated CONTROL_PLANE_SUPABASE_URL when set, else service_role/primary)."""
+    from core.services.config_errors import ConfigBackendUnavailable
+    from database.control_plane_client import control_plane_handle
+
+    try:
+        return control_plane_handle(db).table("tools_registry")
+    except ConfigBackendUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
 def _with_status_mirrors(data: dict) -> dict:
     """Keep legacy `enabled`/`is_active` in sync with canonical `status`
     (the MCP control plane filters on `enabled !== false`)."""
@@ -79,7 +91,7 @@ async def list_tools(
     # AUDIT FIX (2026-11-13): sync-Supabase await bug (Issue #1473 pattern) —
     # the query builder must NOT be awaited; the deferred .execute() runs in a
     # worker thread instead.
-    query = db.service_client.table("tools_registry").select("*").eq("status", status)
+    query = _tools_table().select("*").eq("status", status)
     if category:
         query = query.eq("category", category)
     res = await asyncio.to_thread(lambda: query.range(offset, offset + limit - 1).execute())
@@ -92,7 +104,7 @@ async def create_tool(payload: ToolCreate):
         raise HTTPException(status_code=503, detail="Database not configured")
     data = _with_status_mirrors(payload.model_dump())
     res = await asyncio.to_thread(
-        lambda: db.service_client.table("tools_registry").insert(data).execute()
+        lambda: _tools_table().insert(data).execute()
     )
     return {"status": "success", "tool": res.data[0] if res.data else data}
 
@@ -108,7 +120,7 @@ async def update_tool(tool_id: str, payload: ToolUpdate):
     data["updated_at"] = datetime.now(UTC).isoformat()
     res = await asyncio.to_thread(
         lambda: (
-            db.service_client.table("tools_registry").update(data).eq("tool_id", tool_id).execute()
+            _tools_table().update(data).eq("tool_id", tool_id).execute()
         )
     )
     if not res.data:
@@ -122,7 +134,7 @@ async def delete_tool(tool_id: str):
         raise HTTPException(status_code=503, detail="Database not configured")
     await asyncio.to_thread(
         lambda: (
-            db.service_client.table("tools_registry")
+            _tools_table()
             .update(
                 _with_status_mirrors(
                     {"status": "archived", "updated_at": datetime.now(UTC).isoformat()}

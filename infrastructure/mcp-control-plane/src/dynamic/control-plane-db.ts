@@ -10,7 +10,9 @@
  *  - Upstash Redis থেকে ১–২ms-এ cache read; admin write → সাথে সাথে cache invalidate (write-through)।
  *  - **Fail-Closed:** Supabase + Redis দুটো unreachable হলে deny mode — নিরাপদ default।
  *
- * Tables: system_configs (SSOT), tools_registry (fixed), tool_access_policy, audit_logs
+ * Tables: system_configs (compat VIEW over canonical `system_config` — 20261205 migration;
+ *         writes are versioned + audited into `config_audit` by trigger), tools_registry,
+ *         tool_access_policy, audit_logs
  *
  * বাংলা মন্তব্য: এই client কোনো sensitive value ফেরত দেয় না — শুধু policy/config metadata ও grants।
  */
@@ -52,7 +54,7 @@ const WRITE_THROUGH_INVALIDATE = true;
 // Config
 // ──────────────────────────────────────────────────────────────────────────────
 
-interface ControlPlaneConfig {
+export interface ControlPlaneConfig {
   supabaseUrl: string | null;
   supabaseKey: string | null;
   redisUrl: string | null;
@@ -61,23 +63,35 @@ interface ControlPlaneConfig {
   policyEnabled: boolean;
 }
 
-function loadConfig(): ControlPlaneConfig {
-  const policyEnabled =
-    (process.env.MCP_TOOL_POLICY_ENABLED ?? "on").trim().toLowerCase() !== "off";
-  return {
-    // বাংলা মন্তব্য: CONTROL_PLANE_* প্রাইমারি Supabase-এর ওপর উচ্চ প্রায়োরিটি —
-    // পরে env বদলেই ২য় অ্যাকাউন্টে নেওয়া যায়, কোড বদলাতে হবে না।
-    supabaseUrl: process.env.CONTROL_PLANE_SUPABASE_URL ?? process.env.SUPABASE_URL ?? null,
-    supabaseKey:
-      process.env.CONTROL_PLANE_SUPABASE_KEY ??
-      process.env.SUPABASE_SERVICE_ROLE_KEY ??
-      process.env.SUPABASE_SERVICE_KEY ??
-      null,
-    redisUrl: process.env.UPSTASH_REDIS_REST_URL ?? process.env.CONTROL_PLANE_REDIS_URL ?? null,
-    redisToken:
-      process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.CONTROL_PLANE_REDIS_TOKEN ?? null,
-    policyEnabled,
-  };
+function envValue(env: NodeJS.ProcessEnv, name: string): string | null {
+  const v = (env[name] ?? "").trim();
+  return v ? v : null;
+}
+
+/**
+ * Resolve Control-Plane connection settings (exported for tests).
+ *
+ * বাংলা মন্তব্য: CONTROL_PLANE_* প্রাইমারি Supabase-এর ওপর উচ্চ প্রায়োরিটি — পরে env
+ * বদলেই ২য় অ্যাকাউন্টে নেওয়া যায়, কোড বদলাতে হবে না (Python-এর
+ * core/database/control_plane_client.py একই নিয়ম মানে)।
+ * Fail-closed: CONTROL_PLANE_SUPABASE_URL সেট কিন্তু CONTROL_PLANE_SUPABASE_KEY নেই →
+ * primary service-role key অন্য project-এ কখনো পাঠানো হয় না (key = null → deny mode)।
+ * Redis URL+token সবসময় একই উৎস থেকে জোড়ায় আসে (mixed pair = ভুল token)।
+ */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): ControlPlaneConfig {
+  const policyEnabled = (env.MCP_TOOL_POLICY_ENABLED ?? "on").trim().toLowerCase() !== "off";
+  const cpUrl = envValue(env, "CONTROL_PLANE_SUPABASE_URL");
+  const cpKey = envValue(env, "CONTROL_PLANE_SUPABASE_KEY");
+  const supabaseUrl = cpUrl ?? envValue(env, "SUPABASE_URL");
+  const supabaseKey = cpUrl
+    ? cpKey
+    : cpKey ?? envValue(env, "SUPABASE_SERVICE_ROLE_KEY") ?? envValue(env, "SUPABASE_SERVICE_KEY");
+  const cpRedisUrl = envValue(env, "CONTROL_PLANE_REDIS_URL");
+  const redisUrl = cpRedisUrl ?? envValue(env, "UPSTASH_REDIS_REST_URL");
+  const redisToken = cpRedisUrl
+    ? envValue(env, "CONTROL_PLANE_REDIS_TOKEN")
+    : envValue(env, "UPSTASH_REDIS_REST_TOKEN");
+  return { supabaseUrl, supabaseKey, redisUrl, redisToken, policyEnabled };
 }
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -113,14 +127,29 @@ export async function supabaseSelect<T>(
   }
 }
 
+/**
+ * Upsert helper. `onConflict` MUST go in the query string — PostgREST treats every
+ * body key as a column, so `{ on_conflict: ... }` in the row 400s (PGRST204) and the
+ * write silently fails. বাংলা: conflict target সবসময় URL param, body-তে কখনো নয়।
+ */
+export function supabaseUpsertUrl(baseUrl: string, table: string, onConflict?: string): string {
+  const q = onConflict ? `?on_conflict=${encodeURIComponent(onConflict)}` : "";
+  return `${baseUrl}/rest/v1/${table}${q}`;
+}
+
 export async function supabaseInsert(
   table: string,
-  row: Record<string, unknown>
+  row: Record<string, unknown>,
+  opts: { onConflict?: string } = {}
 ): Promise<boolean> {
   const cfg = loadConfig();
   if (!cfg.supabaseUrl || !cfg.supabaseKey) return false;
+  if (Object.prototype.hasOwnProperty.call(row, "on_conflict")) {
+    console.error(`[control-plane-db] ${table}: on_conflict must be passed via opts.onConflict, not the row body`);
+    return false;
+  }
   try {
-    const res = await fetch(`${cfg.supabaseUrl}/rest/v1/${table}`, {
+    const res = await fetch(supabaseUpsertUrl(cfg.supabaseUrl, table, opts.onConflict), {
       method: "POST",
       headers: {
         apikey: cfg.supabaseKey,
@@ -296,8 +325,7 @@ export async function setSystemConfig(
     config_value: value,
     description,
     updated_by: updatedBy,
-    on_conflict: "config_key",
-  });
+  }, { onConflict: "config_key" });
   if (!ok) return { ok: false, error: "Supabase write failed" };
   configCache.delete(key);
   await redisDel(`cp:config:${key}`);
@@ -385,8 +413,7 @@ export async function setToolAccessGrant(
     effect,
     priority: 100,
     updated_by: updatedBy,
-    on_conflict: "scope_type,scope_value,tool_name",
-  });
+  }, { onConflict: "scope_type,scope_value,tool_name" });
   if (!ok) return { ok: false, error: "Supabase write failed" };
   await invalidatePolicyCache();
   invalidateControlPlaneHealth();

@@ -52,11 +52,13 @@ Phase 0-এ foundation-এর ৪টা bug ঠিক হয়েছে:
 
 **Zero-code migration contract:**
 
-1. **One client seam.** Every control-plane read/write goes through `SupabaseDB.set_config` / `set_feature_flag` (the RPC writers) and `ConfigService` (the reader). Next step: a `ControlPlaneClient` that resolves its connection in this order:
-   1. `CONTROL_PLANE_SUPABASE_URL` / `CONTROL_PLANE_SUPABASE_SERVICE_KEY`, or `CONTROL_PLANE_DATABASE_URL`.
-   2. Fallback: the app DB (today's behaviour).
+1. **One client seam: `core/database/control_plane_client.py` (`control_plane_handle`, landed on 2026-12-05).** Every Python control-plane read and write goes through it. That covers `SupabaseDB.set_config`/`set_feature_flag`/`get_config`/`is_feature_enabled`/`get_configs_by_category`, the flags admin, the `tools_registry` route and seed, `skill_recommender`, and `feature_flag_service`. The TS side follows the same rule (`control-plane-db.ts` `loadConfig`). Resolution order:
+   1. `CONTROL_PLANE_SUPABASE_URL` + `CONTROL_PLANE_SUPABASE_KEY` → a dedicated project (the 2nd account).
+   2. Only `CONTROL_PLANE_SUPABASE_KEY` set → a dedicated key on the primary URL.
+   3. Neither set → primary Supabase `service_client` (today's behaviour).
+   4. **Fail-closed:** URL set but key missing → `ConfigBackendUnavailable` (503). The primary service-role key is never sent to a different project.
 
-   > ⚠ v1 correction: these `CONTROL_PLANE_*` env vars do **not** exist anywhere in the codebase yet. Phase 1 adds them.
+   > The env name is `CONTROL_PLANE_SUPABASE_KEY` (the canonical name in `config_classification.py`). The earlier `…_SERVICE_KEY` wording in this doc was wrong. Redis: when `CONTROL_PLANE_REDIS_URL` is set it is used with `CONTROL_PLANE_REDIS_TOKEN`, as a pair; it is never mixed with the Upstash token.
 2. **Self-contained migrations.** `core/database/migrations/20261204_control_plane_config_phase0.sql` does not depend on any app-schema table. That is why it uses its own `config_audit` and not `audit_logs`. It is `CREATE … IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS` throughout, and it was proven idempotent by a second run on prod.
 3. **Write path = RPC.** `public.config_set` and `public.config_flag_set` are granted to `service_role` only. EXECUTE is revoked from `PUBLIC`, `anon` and `authenticated`.
 4. **Agent isolation, enforced by credentials and not by convention.** Agents never receive the control-plane service key. Runtime gets a read-only role, or reads through `ConfigService` → Redis.
@@ -80,10 +82,12 @@ Phase 0-এ foundation-এর ৪টা bug ঠিক হয়েছে:
   2. `config_set` RPC: row lock → `expected_version` check → upsert, `version+1` → `config_audit` row.
   3. `invalidate()`: delete the Redis key and refresh L3.
   4. On a version mismatch, return HTTP 409.
-- **⚠ Fork: `system_configs` (plural).** This table also exists live (0 rows; `config_key`/`config_value`; `service_role` policy). Open PR **#1695** (issue #1694, a different agent) reads and writes it from the TS MCP control plane (`control-plane-db.ts`, `system_config_*` tools) and audits to `audit_logs`. That makes **two KV tables**, which breaks the "one generic table" rule (user point 3).
-  - **Recommendation (owner decision #1):** keep `system_config` (singular) canonical. Python already depends on it heavily (`ConfigService`, ORM, alembic, 16 importers), and it now has `version`, `is_active`, the atomic RPC and `config_audit`. Then replace `system_configs` with an **updatable view** (`config_key = key`, `config_value = value`), so #1695's TS code keeps working unchanged and every write lands in one table.
-  - **Alternative:** make `system_configs` canonical and migrate the Python side.
-  - Neither PR should merge both shapes without this decision.
+- **✅ Fork resolved (2026-12-05, `20261205_control_plane_kv_unify.sql`, applied live).** `system_config` (singular) is canonical. `system_configs` (plural, from #1695) is now an **auto-updatable view** (`security_invoker`, `config_key = key`, `config_value = value`):
+  - The TS `select` and upsert (`?on_conflict=config_key`) work unchanged, and every write lands in one table.
+  - **Version bump + `config_audit` + `pg_notify('config_changed', 'system_config:<key>')` now live in triggers.** The same rule applies on every path: RPC, view, ORM or direct SQL. `config_set` no longer writes its own audit row, so there is no double audit.
+  - TS `recordControlPlaneAudit` still writes action-level events to `audit_logs`. Config **value** history is in `config_audit` (single source).
+  - Reversible: `DROP VIEW system_configs` and re-run the old `CREATE TABLE`. The table had 0 rows; the migration would have copied any rows first.
+  - `config_registry` (#1699, typed `config_type` rows: label_policy/docs_source/…) is not a generic KV. It is a typed policy table, so it stays separate.
 
 ### 3.2 Relational tables (only where identity/joins are real)
 
@@ -244,10 +248,10 @@ The migration is `control_plane_config_phase0`, verified after apply:
 
 ## 10. Owner decisions pending
 
-1. **KV table fork (blocking):** `system_config` (Python, this branch) vs `system_configs` (TS, PR #1695). Recommended: `system_config` canonical, with `system_configs` turned into an updatable compatibility view (§3.1). PR #1695's audit also goes to `audit_logs`, while this branch uses `config_audit`. Pick one sink.
+1. ~~**KV table fork**~~ → **resolved by default** with the recommended option (§3.1, compatibility view; reversible). If the owner prefers the alternative (`system_configs` canonical), only the view and triggers need reversing.
 2. AES-256-GCM provider vs Fernet (AES-128) vs `supabase_vault` for `api_key_vault`.
 3. The three flag-accessor tests (`browser_use_enabled`/`openhands_enabled` "retired") are still red, as before Phase 0. Product decision: retire the accessors or update the tests?
-4. Read access for `system_config`: RLS is on with no policies, so `SupabaseDB.get_config` only works with a service key. Decide whether the runtime gets a read-only role or keeps going through `ConfigService` (SQLAlchemy).
+4. Read access for `system_config`: RLS is on with no policies. As of 2026-12-05, `SupabaseDB` reads go through the seam (service_role), so they work today. The decision is still open: should the runtime get a separate read-only role (least privilege) before the 2nd-account cutover?
 
 ## 11. v1 corrections (kept for traceability)
 
