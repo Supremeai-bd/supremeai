@@ -975,22 +975,32 @@ class SupabaseDB:
 
     # --- System Config ---
     def get_config(self, key: str) -> Any | None:
-        res = self.client.table("system_config").select("value").eq("key", key).execute()
+        client = self._control_plane_reader()
+        if client is None:
+            return None
+        res = client.table("system_config").select("value").eq("key", key).execute()
         if res.data:
             return res.data[0].get("value")
         return None
 
     def _control_plane_writer(self):
-        """service_role client preferred (RLS-on control-plane tables have no
-        anon/authenticated write policy); honest error when none exists."""
-        client = getattr(self, "service_client", None) or self.client
-        if client is None:
-            from core.services.config_errors import ConfigBackendUnavailable
+        """Client that owns control-plane tables (database/control_plane_client.py):
+        dedicated CONTROL_PLANE_SUPABASE_URL when configured, else service_role
+        (RLS-on control-plane tables have no anon/authenticated policy), else the
+        primary client. Honest ``ConfigBackendUnavailable`` when none exists."""
+        from database.control_plane_client import control_plane_handle
 
-            raise ConfigBackendUnavailable(
-                "Supabase client unavailable — config/flag write cannot be persisted"
-            )
-        return client
+        return control_plane_handle(self)
+
+    def _control_plane_reader(self):
+        """Same routing as the writer; reads degrade to ``None`` instead of raising."""
+        from core.services.config_errors import ConfigBackendUnavailable
+
+        try:
+            return self._control_plane_writer()
+        except ConfigBackendUnavailable as exc:
+            logger.warning(f"[control-plane] read skipped: {exc}")
+            return None
 
     @staticmethod
     def _raise_control_plane_error(rpc_name: str, exc: Exception):
@@ -1071,8 +1081,11 @@ class SupabaseDB:
 
     # --- Feature Flags ---
     def is_feature_enabled(self, feature_name: str, user_id: str | None = None) -> bool:
+        client = self._control_plane_reader()
+        if client is None:
+            return False
         res = (
-            self.client.table("feature_flags")
+            client.table("feature_flags")
             .select("*")
             .eq("feature_name", feature_name)
             .execute()
@@ -1169,10 +1182,11 @@ class SupabaseDB:
             return None
 
     def get_configs_by_category(self, category: str) -> list[dict]:
-        if not self.client:
+        client = self._control_plane_reader()
+        if client is None:
             return []
         try:
-            res = self.client.table("system_config").select("*").eq("category", category).execute()
+            res = client.table("system_config").select("*").eq("category", category).execute()
             return res.data or []  # type: ignore
         except Exception as e:
             logger.exception(f"Supabase operation error: {e}")
