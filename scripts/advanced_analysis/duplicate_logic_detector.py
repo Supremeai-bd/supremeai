@@ -542,9 +542,10 @@ def indexed_similarity_pairs(funcs: list[FuncInfo], threshold: float, *, max_pai
     lengths = [sum(counter.values()) for counter in counters]
     frequencies = Counter(token for counter in counters for token in counter)
     postings: dict[tuple, list[int]] = defaultdict(list)
+    changed_postings: dict[tuple, list[int]] = defaultdict(list)
     pairs = []
     stats = {"functions": len(funcs), "pairs_compared": 0, "budget_exhausted": False,
-             "algorithm": "weighted-jaccard-prefix-join", "max_pairs": max_pairs}
+             "algorithm": "weighted-jaccard-prefix-join", "max_pairs": max_pairs, "posting_hits": 0}
     for i, counter in enumerate(counters):
         # বাংলা: binary-float product যেমন .07*100 > 7; boundary recall যেন না হারায়।
         prefix_len = lengths[i] - math.ceil(math.nextafter(threshold * lengths[i], -math.inf)) + 1
@@ -555,13 +556,15 @@ def indexed_similarity_pairs(funcs: list[FuncInfo], threshold: float, *, max_pai
             if len(prefix) >= prefix_len:
                 break
         seen = set()
+        # বাংলা: untouched query-তে শুধু changed posting; পুরোনো-পুরোনো quadratic traversal নয়।
+        is_changed = changed is not None and funcs[i].file in changed
+        query = postings if changed is None or is_changed else changed_postings
         for token in prefix:
-            for j in postings[token]:
+            for j in query.get(token, ()):
+                stats["posting_hits"] += 1
                 if j in seen:
                     continue
                 seen.add(j)
-                if changed is not None and funcs[i].file not in changed and funcs[j].file not in changed:
-                    continue
                 if min(lengths[i], lengths[j]) / max(lengths[i], lengths[j]) < threshold:
                     continue
                 if stats["pairs_compared"] >= max_pairs:
@@ -573,6 +576,8 @@ def indexed_similarity_pairs(funcs: list[FuncInfo], threshold: float, *, max_pai
                     pairs.append((j, i, score))
         for token in prefix:
             postings[token].append(i)
+            if is_changed:
+                changed_postings[token].append(i)
     return pairs, stats
 
 

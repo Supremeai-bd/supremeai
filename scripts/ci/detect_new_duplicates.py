@@ -395,15 +395,14 @@ def clone_from_json(item: dict[str, Any], kind: str) -> Clone:
     )
 
 
+def _git_output(root: Path, *args: str, text: bool = True) -> subprocess.CompletedProcess:
+    """বাংলা: existing diff ও advisory inventory একই shell-free Git runner reuse করে।"""
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=text, check=False)
+
+
 def _changed_files_against_base(base_ref: str, root: Path) -> set[str] | None:
     for diff_spec in (f"{base_ref}...HEAD", base_ref):
-        res = subprocess.run(
-            ["git", "diff", "--name-only", diff_spec],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        res = _git_output(root, "diff", "--name-only", diff_spec)
         if res.returncode == 0:
             return {
                 _norm(line.strip())
@@ -1337,6 +1336,34 @@ def build_similarity_report(root: Path, *, min_lines: int = 8, threshold: float 
     }
 
 
+def _similarity_changed_files(base_ref: str, root: Path) -> set[str] | None:
+    """বাংলা: working-tree evidence-এ committed/staged/unstaged/untracked সব পরিবর্তন।"""
+    def git(*args):
+        return _git_output(root, *args, text=False)
+
+    top = git("rev-parse", "--show-toplevel")
+    if top.returncode:
+        return None
+    repo = Path(os.fsdecode(top.stdout.rstrip(b"\r\n"))).resolve()
+    committed = git("diff", "--no-relative", "--name-only", "-z", f"{base_ref}...HEAD", "--")
+    if committed.returncode:
+        committed = git("diff", "--no-relative", "--name-only", "-z", base_ref, "--")
+    worktree = git("diff", "--no-relative", "--name-only", "-z", "HEAD", "--")
+    untracked = git("ls-files", "--full-name", "--others", "--exclude-standard", "-z")
+    if any(result.returncode for result in (committed, worktree, untracked)):
+        return None
+    changed = set()
+    for result in (committed, worktree, untracked):
+        for raw in result.stdout.split(b"\0"):
+            if raw:
+                try:
+                    relative = (repo / os.fsdecode(raw)).relative_to(root)
+                except ValueError:
+                    continue
+                changed.add(relative.as_posix())
+    return changed
+
+
 def _run_similarity_scope(args: argparse.Namespace) -> int:
     # বাংলা: owned report আগে invalidate; config/git/scan failure stale PASS রাখে না।
     output = (args.report_dir or Path(".cache/similarity-advisory")) / "similarity-summary.json"
@@ -1345,13 +1372,16 @@ def _run_similarity_scope(args: argparse.Namespace) -> int:
         root = args.scan_root.resolve()
         changed = None
         if args.similarity_changed_only:
-            changed = _changed_files_against_base(args.base_ref or default_base_ref(), root)
+            changed = _similarity_changed_files(args.base_ref or default_base_ref(), root)
             if changed is None:
                 raise ValueError("changed-file evidence unavailable")
         report = build_similarity_report(
             root, min_lines=args.min_lines, threshold=args.similarity, max_pairs=args.similarity_max_pairs,
             changed=changed, registry=json.loads(MIRROR_REGISTRY_PATH.read_text(encoding="utf-8")),
         )
+        if changed is not None:
+            report["coverage"]["changed_file_basis"] = "committed_staged_unstaged_untracked"
+            report["coverage"]["changed_paths"] = len(changed)
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"[similarity-advisory] {report['scan_status']}: {len(report['candidates'])} candidate pairs; "

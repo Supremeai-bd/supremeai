@@ -269,7 +269,7 @@ def test_cli_report_exit_and_stale_output_invalidation(tmp_path):
 
 
 def test_unknown_git_diff_is_not_full_scan_or_empty_clean(tmp_path, monkeypatch):
-    monkeypatch.setattr(engine, "_changed_files_against_base", lambda *args: None)
+    monkeypatch.setattr(engine, "_similarity_changed_files", lambda *args: None)
     assert engine.main(["--scope", "similarity", "--similarity-changed-only", "--scan-root", str(tmp_path),
                         "--report-dir", str(tmp_path / "out")]) == 2
     assert not (tmp_path / "out/similarity-summary.json").exists()
@@ -380,3 +380,119 @@ def test_measured_similarity_cost_stays_out_of_tier1_and_has_own_base_parent():
     assert step["if"] == "github.event_name == 'pull_request'"
     checkout = next(s for s in heavy if s.get("uses", "").startswith("actions/checkout@"))
     assert checkout["with"]["fetch-depth"] >= 2
+
+
+def git_fixture(root, *args):
+    import subprocess
+
+    return subprocess.run(["git", "-C", str(root), *args], check=True,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout
+
+
+def initialized_repository(root):
+    root.mkdir(exist_ok=True)
+    git_fixture(root, "init", "-q")
+    git_fixture(root, "config", "user.email", "fixture@example.invalid")
+    git_fixture(root, "config", "user.name", "Similarity Fixture")
+    write(root, "a.py", source())
+    write(root, "b.py", "def distinct(value):\n    return value - 917\n")
+    git_fixture(root, "add", ".")
+    git_fixture(root, "commit", "-qm", "fixture baseline")
+    return git_fixture(root, "rev-parse", "HEAD").decode().strip()
+
+
+@pytest.mark.parametrize("edit_kind", ["unstaged", "staged", "untracked", "committed"])
+def test_changed_only_includes_actual_working_tree_edits(tmp_path, edit_kind):
+    root = tmp_path / "repo"
+    base = initialized_repository(root)
+    name = "new.py" if edit_kind == "untracked" else "b.py"
+    write(root, name, source("renamed", "item"))
+    if edit_kind in {"staged", "committed"}:
+        git_fixture(root, "add", name)
+    if edit_kind == "committed":
+        git_fixture(root, "commit", "-qm", "introduce advisory clone")
+    out = tmp_path / "report"
+    assert engine.main(["--scope", "similarity", "--scan-root", str(root),
+                        "--similarity-changed-only", "--base-ref", base, "--min-lines", "3",
+                        "--report-dir", str(out)]) == 0
+    report = json.loads((out / "similarity-summary.json").read_text())
+    assert len(report["candidates"]) == 1
+    assert {report["candidates"][0][side]["path"] for side in ("a", "b")} == {"a.py", name}
+
+
+def test_changed_only_subdirectory_paths_and_newline_names(tmp_path):
+    root = tmp_path / "repo"
+    base = initialized_repository(root)
+    write(root, "scope/a.py", source())
+    git_fixture(root, "add", ".")
+    git_fixture(root, "commit", "-qm", "nested corpus")
+    # বাংলা: baseline-এ nested corpus আছে; quoted/newline path-ও raw Git NUL stream-এ অক্ষত।
+    base = git_fixture(root, "rev-parse", "HEAD").decode().strip()
+    write(root, "scope/new\nবাংলা.py", source("renamed"))
+    write(root, "outside.py", source("outside"))
+    out = tmp_path / "report"
+    assert engine.main(["--scope", "similarity", "--scan-root", str(root / "scope"),
+                        "--similarity-changed-only", "--base-ref", base, "--min-lines", "3",
+                        "--report-dir", str(out)]) == 0
+    report = json.loads((out / "similarity-summary.json").read_text())
+    assert len(report["candidates"]) == 1
+    assert {report["candidates"][0][s]["path"] for s in ("a", "b")} == {"a.py", "new\nবাংলা.py"}
+
+
+def test_changed_only_git_inventory_failure_invalidates_old_report(tmp_path, monkeypatch):
+    root = tmp_path / "repo"
+    base = initialized_repository(root)
+    out = tmp_path / "report"
+    write(out, "similarity-summary.json", '{"scan_status":"COMPLETE"}')
+    real_run = engine.subprocess.run
+
+    def fail_untracked(args, **kwargs):
+        if "ls-files" in args:
+            import subprocess
+            return subprocess.CompletedProcess(args, 128, stdout=b"", stderr=b"failed")
+        return real_run(args, **kwargs)
+
+    monkeypatch.setattr(engine.subprocess, "run", fail_untracked)
+    assert engine.main(["--scope", "similarity", "--scan-root", str(root),
+                        "--similarity-changed-only", "--base-ref", base,
+                        "--report-dir", str(out)]) == 2
+    assert not (out / "similarity-summary.json").exists()
+
+
+def test_changed_join_never_enumerates_unchanged_to_unchanged_postings():
+    funcs = fake_functions(["identical"] * 500)
+    pairs, stats = logic.indexed_similarity_pairs(funcs, .9, changed={"499.py"})
+    assert len(pairs) == 499
+    assert stats["pairs_compared"] == 499
+    assert stats["posting_hits"] == 499
+    assert stats["budget_exhausted"] is False
+
+
+@pytest.mark.parametrize("threshold", [.3, .5, .8, 1.0])
+def test_changed_join_matches_filtered_full_pairs_for_every_position(threshold):
+    rng = random.Random(73)
+    funcs = fake_functions([" ".join(rng.choices("abcdef", k=12)) for _ in range(20)])
+    full, stats = logic.indexed_similarity_pairs(funcs, threshold, max_pairs=10000)
+    assert not stats["budget_exhausted"]
+    for changed in ({"0.py"}, {"19.py"}, {"0.py", "9.py", "19.py"}, set()):
+        pairs, stats = logic.indexed_similarity_pairs(funcs, threshold, max_pairs=10000, changed=changed)
+        assert pairs == [pair for pair in full if funcs[pair[0]].file in changed
+                         or funcs[pair[1]].file in changed]
+        assert not stats["budget_exhausted"]
+
+
+def test_changed_inventory_honors_ignore_and_nested_git_relative_config(tmp_path):
+    root = tmp_path / "repo"
+    initialized_repository(root)
+    write(root, ".gitignore", "*.ignored.py\n")
+    write(root, "nested/a.py", source())
+    git_fixture(root, "add", ".")
+    git_fixture(root, "commit", "-qm", "nested baseline")
+    base = git_fixture(root, "rev-parse", "HEAD").decode().strip()
+    git_fixture(root, "config", "diff.relative", "true")
+    write(root, "nested/a.py", source("changed"))
+    write(root, "nested/b.py", source("untracked"))
+    write(root, "nested/noise.ignored.py", source())
+    write(root, "outside.py", source())
+    assert engine._similarity_changed_files(base, root / "nested") == {"a.py", "b.py"}
+    assert engine._similarity_changed_files("missing-reference", root / "nested") is None
