@@ -137,29 +137,16 @@ runs:
       python scripts/security/find_dead_code.py || echo "[WARN] Dead code detected"
 
       '
-  - name: Setup PNPM (SSOT from package.json)
-    uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320
-  - name: Setup Node
-    uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-    with:
-      node-version: ${{ env.NODE_VERSION }}
-      cache: pnpm
-      cache-dependency-path: pnpm-lock.yaml
+  # বাংলা (#1580 audit N2): PNPM/Node setup সরানো — এই repo-তে root package.json/pnpm-lock.yaml নেই, তাই
+  # pnpm/action-setup ("no pnpm version") ও setup-node-এর pnpm cache (lock অনুপস্থিত) full audit-এর আগেই ভাঙত।
+  # ci-full-audit.sh root pnpm workspace না পেলে JS চেক নিজেই বাদ দেয়।
   - name: Install Audit Prerequisites
     shell: bash
     run: 'sudo apt-get update
 
       sudo apt-get install -y yamllint curl
 
-      python -m pip install ''poetry==2.4.1''
-
-      corepack enable
-
-      # #3265: explicit pnpm@pin সরানো — bare `corepack prepare --activate`
-
-      # root package.json-এর `packageManager` (SSOT) থেকে সংস্করণ নেয়।
-
-      corepack prepare --activate
+      python -m pip install ''ruff==0.14.14''
 
       # বাংলা মন্তব্য (#2524): mutable main-branch curl|bash → pinned release + sha256 যাচাই।
 

@@ -1,0 +1,9 @@
+{
+  "_comment": "AI Routing SSOT (Phase 3) — task type → provider + model category. Merged over DEFAULT_ROUTING in ai_routing.py.",
+  "general": {"provider": "openai", "category": "default"},
+  "coding": {"provider": "openai", "category": "coding"},
+  "fast": {"provider": "groq", "category": "fast"},
+  "vision": {"provider": "openai", "category": "vision"},
+  "research": {"provider": "anthropic", "category": "default"},
+  "summarize": {"provider": "google", "category": "fast"}
+}

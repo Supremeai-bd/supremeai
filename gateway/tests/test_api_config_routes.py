@@ -1,7 +1,7 @@
 # tests/test_api_config_routes.py
 """Tests for API config routes."""
 
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -15,6 +15,17 @@ from api.routes.config_routes import (
     update_config_by_key,
 )
 from fastapi import HTTPException, Response
+
+from core.services.config_errors import ConfigBackendUnavailable
+from core.services.config_service import ConfigService
+
+
+@pytest.fixture(autouse=True)
+def _no_redis_invalidation():
+    # বাংলা: Phase 0 — PUT সফল হলে ConfigService.invalidate Redis key মুছে দেয়;
+    # unit test-এ আসল Redis নেই, তাই invalidate stub করা হলো (call যাচাই করা যায়)।
+    with patch.object(ConfigService, "invalidate", new=AsyncMock()) as inv:
+        yield inv
 
 
 @pytest.mark.asyncio
@@ -48,13 +59,22 @@ async def test_get_config_by_key_not_found():
 
 
 @pytest.mark.asyncio
-async def test_update_config_by_key_success():
-    """Test updating config by key with valid admin token."""
-    with patch.object(db, "set_config") as mock_set_config:
-        test_value = {"some": "data"}
-        data = await update_config_by_key("test_key", value=test_value, admin={"role": "admin"})
+async def test_update_config_by_key_success(_no_redis_invalidation):
+    """Registered key: validated → persisted with category/actor → cache invalidated."""
+    with patch.object(
+        db, "set_config", return_value={"version": 2, "previous_version": 1}
+    ) as mock_set_config:
+        data = await update_config_by_key(
+            "runtime.max_concurrency", value=10, admin={"role": "admin", "sub": "owner"}
+        )
         assert data["status"] == "success"
-        mock_set_config.assert_called_once_with("test_key", test_value)
+        assert data["version"] == 2
+        assert data["previous_version"] == 1
+        args, kwargs = mock_set_config.call_args
+        assert args[:3] == ("runtime.max_concurrency", 10, "runtime")
+        assert kwargs["actor"] == "owner"
+        assert kwargs["expected_version"] is None
+    _no_redis_invalidation.assert_awaited_once_with("runtime.max_concurrency", 10)
 
 
 def test_config_db_client_wrapper_initialization():
@@ -71,10 +91,13 @@ def test_config_db_client_wrapper_get_config():
 
 
 def test_config_db_client_wrapper_set_config():
-    """Test set_config method of config DB client wrapper."""
+    """Without a DB backend the write must fail loudly (was a silent no-op success)."""
     wrapper = _ConfigDBClientWrapper()
-    result = wrapper.set_config("test_key", "test_value")
-    assert result is None
+    with (
+        patch.object(_ConfigDBClientWrapper, "_backend", staticmethod(lambda: None)),
+        pytest.raises(ConfigBackendUnavailable),
+    ):
+        wrapper.set_config("runtime.max_concurrency", 5)
 
 
 def test_config_router_prefix_and_tags():
@@ -85,22 +108,35 @@ def test_config_router_prefix_and_tags():
 
 @pytest.mark.asyncio
 async def test_update_config_by_key_with_various_types():
-    """Test updating config by key with various data types."""
-    test_cases = [
-        ("string_key", "string_value"),
-        ("number_key", 42),
-        ("float_key", 3.14),
-        ("bool_key", True),
-        ("list_key", [1, 2, 3]),
-        ("dict_key", {"nested": "value"}),
-        ("null_key", None),
+    """Every registry value type round-trips; wrong types/bounds are rejected (422)."""
+    accepted = [
+        ("system.maintenance_message", "down for upgrade", "down for upgrade"),
+        ("runtime.retry_count", 4, 4),
+        ("retry_budget_refill_rate", 2.5, 2.5),
+        ("feature.chat", True, True),
+        # tuple-typed keys accept JSON lists and are stored as JSON lists
+        ("navigation.user", ["chat", "settings"], ["chat", "settings"]),
+        ("model_registry", {"nested": "value"}, {"nested": "value"}),
     ]
-
-    for key, value in test_cases:
-        with patch.object(db, "set_config") as mock_set_config:
+    for key, value, stored in accepted:
+        with patch.object(db, "set_config", return_value={"version": 1}) as mock_set_config:
             data = await update_config_by_key(key, value=value, admin={"role": "admin"})
             assert data["status"] == "success"
-            mock_set_config.assert_called_once_with(key, value)
+            assert mock_set_config.call_args.args[:2] == (key, stored)
+
+    rejected = [
+        ("runtime.retry_count", None),  # null
+        ("runtime.retry_count", True),  # bool is not an int here
+        ("runtime.retry_count", 11),  # above maximum
+        ("feature.chat", "yes"),  # wrong type
+        ("model_registry", [1, 2, 3]),  # list for a dict key
+    ]
+    for key, value in rejected:
+        with patch.object(db, "set_config") as mock_set_config:
+            with pytest.raises(HTTPException) as exc_info:
+                await update_config_by_key(key, value=value, admin={"role": "admin"})
+            assert exc_info.value.status_code == 422
+            mock_set_config.assert_not_called()
 
 
 @pytest.mark.asyncio
@@ -124,7 +160,7 @@ async def test_get_config_by_key_special_characters():
 
 @pytest.mark.asyncio
 async def test_update_config_by_key_special_characters():
-    """Test updating config by key with special characters."""
+    """Unregistered keys (any spelling) fail closed with 422 and never reach the DB."""
     special_keys = [
         "test-key",
         "test_key",
@@ -136,9 +172,11 @@ async def test_update_config_by_key_special_characters():
 
     for key in special_keys:
         with patch.object(db, "set_config") as mock_set_config:
-            data = await update_config_by_key(key, value="test_value", admin={"role": "admin"})
-            assert data["status"] == "success"
-            mock_set_config.assert_called_once_with(key, "test_value")
+            with pytest.raises(HTTPException) as exc_info:
+                await update_config_by_key(key, value="test_value", admin={"role": "admin"})
+            assert exc_info.value.status_code == 422
+            assert "config_registry" in exc_info.value.detail
+            mock_set_config.assert_not_called()
 
 
 @pytest.mark.asyncio

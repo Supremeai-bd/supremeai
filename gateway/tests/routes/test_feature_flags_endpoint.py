@@ -57,6 +57,16 @@ class _FakeDB:
         self.client = type("RawClient", (), {})()
         self.client.table = lambda _name: self.table_obj
 
+    def set_feature_flag(self, name, *, actor="system", **fields):
+        # Phase 0: writes go through the atomic config_flag_set RPC wrapper.
+        row = {"feature_name": name, "updated_by": actor}
+        if fields.get("enabled") is not None:
+            row["enabled"] = fields["enabled"]
+        if fields.get("rollout") is not None:
+            row["rollout_percentage"] = fields["rollout"]
+        self.table_obj.upserts.append(row)
+        return row
+
 
 @pytest.fixture()
 def admin_auth():

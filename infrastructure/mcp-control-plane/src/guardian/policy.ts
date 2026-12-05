@@ -45,6 +45,43 @@ export const TIER_AUTHORITY: Record<ChangeTier, MergeAuthority> = {
   TIER3: "HITL_REQUIRED",
 };
 
+/**
+ * Phase 2 (B9): merge DB-backed tier overrides over static TIER_RULES.
+ * DB rules with the same rule_id replace the static entry; new rule_ids are added.
+ * Invalid regex sources are skipped (guard — never crash classification).
+ * DB down → empty overrides → static rules returned (fail-closed).
+ */
+export function buildMergedTierRules(
+  overrides: Record<string, { tier: ChangeTier; pattern: string }>,
+): TierRule[] {
+  const merged: TierRule[] = [];
+  const seen = new Set<string>();
+  for (const base of TIER_RULES) {
+    const o = overrides[base.name];
+    if (o) {
+      try {
+        const re = new RegExp(o.pattern);
+        merged.push({ name: base.name, tier: o.tier, pattern: re });
+        seen.add(base.name);
+        continue;
+      } catch {
+        // invalid regex — keep static (guard)
+      }
+    }
+    merged.push(base);
+    seen.add(base.name);
+  }
+  for (const [id, o] of Object.entries(overrides)) {
+    if (seen.has(id)) continue;
+    try {
+      merged.push({ name: id, tier: o.tier, pattern: new RegExp(o.pattern) });
+    } catch {
+      // invalid regex — skip (guard)
+    }
+  }
+  return merged;
+}
+
 const TIER_RANK: Record<ChangeTier, number> = { TIER1: 1, TIER2: 2, TIER3: 3 };
 
 export interface TierClassification {
@@ -60,13 +97,16 @@ export interface TierClassification {
  * Classify a PR by blast radius. Files that no rule recognises still classify as
  * Tier 2 (reviewable) rather than being treated as harmless documentation.
  */
-export function classifyChangeTier(files: string[]): TierClassification {
+export function classifyChangeTier(
+  files: string[],
+  tierRules: TierRule[] = TIER_RULES,
+): TierClassification {
   let tier: ChangeTier = "TIER1";
   let matchedRule: string | null = null;
   const matchedFiles: string[] = [];
 
   for (const file of files) {
-    const rule = TIER_RULES.find((candidate) => candidate.pattern.test(file));
+    const rule = tierRules.find((candidate) => candidate.pattern.test(file));
     if (!rule) continue;
     // The PR's tier is the most consequential tier among all matched files, so
     // the first match always establishes the baseline and later matches can only

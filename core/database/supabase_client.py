@@ -125,12 +125,20 @@ def _supabase_retry_decorator(func: Callable) -> Callable:
     return wrapper
 
 
+# Phase 0: control-plane writers must NOT go through the retry wrapper — it
+# swallows the final exception and returns None, which turned every failed
+# config write into a silent "success" (and would blindly re-run a
+# version-checked write). They raise typed core.services.config_errors instead.
+_CONTROL_PLANE_WRITERS = frozenset({"set_config", "set_feature_flag"})
+
+
 def _apply_retries_to_public_methods(cls):
     for attr_name, attr_value in vars(cls).items():
         if (
             callable(attr_value)
             and not attr_name.startswith("_")
             and attr_name not in ("get_bootstrap_statements", "bootstrap_schema")
+            and attr_name not in _CONTROL_PLANE_WRITERS
         ):
             setattr(cls, attr_name, _supabase_retry_decorator(attr_value))
     return cls
@@ -220,13 +228,20 @@ class SupabaseDB:
             "processed_at TIMESTAMP WITH TIME ZONE"
             ");",
             "CREATE INDEX IF NOT EXISTS idx_outbox_events_unprocessed ON outbox_events (id) WHERE processed_at IS NULL;",
+            # Phase 0: canonical shape = live prod schema +
+            # core/database/migrations/20261204_control_plane_config_phase0.sql
+            # (আগে এখানে SERIAL id + TEXT value ছিল — ORM/ConfigService-এর সাথে সাংঘর্ষিক)।
             "CREATE TABLE IF NOT EXISTS system_config ("
-            "id SERIAL PRIMARY KEY,"
-            "key TEXT NOT NULL UNIQUE,"
-            "value TEXT,"
-            "category TEXT,"
-            "created_at TIMESTAMP WITH TIME ZONE NOT NULL,"
-            "updated_at TIMESTAMP WITH TIME ZONE"
+            "key VARCHAR(255) PRIMARY KEY,"
+            "value JSONB NOT NULL,"
+            "description TEXT,"
+            "category VARCHAR(100) NOT NULL DEFAULT 'general',"
+            "id UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),"
+            "is_active BOOLEAN NOT NULL DEFAULT true,"
+            "version INTEGER NOT NULL DEFAULT 1,"
+            "created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),"
+            "updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),"
+            "updated_by TEXT"
             ");",
             "CREATE TABLE IF NOT EXISTS skills ("
             "id UUID PRIMARY KEY DEFAULT gen_random_uuid(),"
@@ -263,13 +278,14 @@ class SupabaseDB:
             "updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()"
             ");",
             "CREATE TABLE IF NOT EXISTS feature_flags ("
-            "id SERIAL PRIMARY KEY,"
-            "feature_name TEXT NOT NULL UNIQUE,"
+            "feature_name TEXT PRIMARY KEY,"
             "enabled BOOLEAN DEFAULT FALSE,"
+            "rollout_percentage INTEGER DEFAULT 0 CHECK (rollout_percentage BETWEEN 0 AND 100),"
             "allowed_users TEXT[],"
-            "rollout_percentage INTEGER DEFAULT 100,"
-            "created_at TIMESTAMP WITH TIME ZONE NOT NULL,"
-            "updated_at TIMESTAMP WITH TIME ZONE"
+            "description TEXT,"
+            "created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),"
+            "updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),"
+            "updated_by TEXT"
             ");",
             "CREATE TABLE IF NOT EXISTS github_repos ("
             "id SERIAL PRIMARY KEY,"
@@ -327,18 +343,31 @@ class SupabaseDB:
             "cost_incurred NUMERIC DEFAULT 0.0,"
             "created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()"
             ");",
+            # Phase 0: PK = tool_id (live prod), MCP columns included.
             "CREATE TABLE IF NOT EXISTS tools_registry ("
-            "id TEXT PRIMARY KEY,"
+            "tool_id TEXT PRIMARY KEY,"
             "name TEXT NOT NULL,"
+            "description TEXT,"
+            "version TEXT DEFAULT '1.0.0',"
+            "is_active BOOLEAN DEFAULT true,"
+            "metadata JSONB DEFAULT '{}'::jsonb,"
             "file_path TEXT,"
             "category TEXT,"
-            "dependencies TEXT[],"
-            "cost_per_call NUMERIC DEFAULT 0.0,"
-            "description TEXT,"
-            "config_schema JSONB,"
-            "status TEXT DEFAULT 'active',"
-            "created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),"
-            "updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()"
+            "dependencies TEXT[] NOT NULL DEFAULT '{}',"
+            "cost_per_call NUMERIC,"
+            "success_rate NUMERIC,"
+            "avg_latency_ms INTEGER,"
+            "total_calls INTEGER DEFAULT 0,"
+            "input_schema JSONB,"
+            "handler_type TEXT CHECK (handler_type IN ('http','stdio','webhook')),"
+            "handler_config JSONB,"
+            "risk_level TEXT CHECK (risk_level IN ('R0','R1','R2','R3','R4','R5','R6')),"
+            "enabled BOOLEAN,"
+            "status TEXT NOT NULL DEFAULT 'active' "
+            "CHECK (status IN ('active','disabled','archived')),"
+            "created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),"
+            "updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),"
+            "updated_by TEXT"
             ");",
             "CREATE TABLE IF NOT EXISTS markdown_exports ("
             "id SERIAL PRIMARY KEY,"
@@ -951,10 +980,94 @@ class SupabaseDB:
             return res.data[0].get("value")
         return None
 
-    def set_config(self, key: str, value: Any, category: str = "general"):
-        self.client.table("system_config").upsert(
-            {"key": key, "value": value, "category": category}
-        ).execute()
+    def _control_plane_writer(self):
+        """service_role client preferred (RLS-on control-plane tables have no
+        anon/authenticated write policy); honest error when none exists."""
+        client = getattr(self, "service_client", None) or self.client
+        if client is None:
+            from core.services.config_errors import ConfigBackendUnavailable
+
+            raise ConfigBackendUnavailable(
+                "Supabase client unavailable — config/flag write cannot be persisted"
+            )
+        return client
+
+    @staticmethod
+    def _raise_control_plane_error(rpc_name: str, exc: Exception):
+        from core.services.config_errors import (
+            ConfigBackendUnavailable,
+            ConfigVersionConflict,
+            ConfigWriteError,
+        )
+
+        code = str(getattr(exc, "code", "") or "")
+        message = str(getattr(exc, "message", "") or exc)
+        if code == "40001" or "version conflict" in message:
+            raise ConfigVersionConflict(message) from exc
+        if code in {"PGRST202", "42883"}:
+            raise ConfigBackendUnavailable(
+                f"RPC public.{rpc_name} missing — apply "
+                "core/database/migrations/20261204_control_plane_config_phase0.sql"
+            ) from exc
+        raise ConfigWriteError(f"{rpc_name} failed: {message}") from exc
+
+    def set_config(
+        self,
+        key: str,
+        value: Any,
+        category: str | None = None,
+        *,
+        actor: str = "system",
+        expected_version: int | None = None,
+        description: str | None = None,
+    ) -> dict:
+        """Persist one config value atomically via ``public.config_set``.
+
+        বাংলা: Phase 0 — আগে সরাসরি upsert হতো (version bump নেই, audit নেই, আর
+        category সবসময় "general"-এ overwrite হতো)। এখন একটা RPC call-এ row lock →
+        optimistic version check → upsert + version+1 → config_audit row, সব atomic।
+        Validation (registry) caller-এর দায়িত্ব — ConfigService.set_config দেখুন।
+        """
+        client = self._control_plane_writer()
+        params = {
+            "p_key": key,
+            "p_value": value,
+            "p_category": category,
+            "p_actor": actor,
+            "p_expected_version": expected_version,
+            "p_description": description,
+        }
+        try:
+            res = client.rpc("config_set", params).execute()
+        except Exception as exc:
+            self._raise_control_plane_error("config_set", exc)
+        return res.data if isinstance(res.data, dict) else {"key": key, "raw": res.data}
+
+    def set_feature_flag(
+        self,
+        name: str,
+        *,
+        enabled: bool | None = None,
+        rollout: int | None = None,
+        allowed_users: list[str] | None = None,
+        description: str | None = None,
+        actor: str = "system",
+    ) -> dict:
+        """Upsert a flag atomically via ``public.config_flag_set`` (+ audit row)."""
+        client = self._control_plane_writer()
+        params = {
+            "p_name": name,
+            "p_enabled": enabled,
+            "p_rollout": rollout,
+            "p_allowed_users": allowed_users,
+            "p_description": description,
+            "p_actor": actor,
+        }
+        try:
+            res = client.rpc("config_flag_set", params).execute()
+        except Exception as exc:
+            self._raise_control_plane_error("config_flag_set", exc)
+        return res.data if isinstance(res.data, dict) else {"feature_name": name}
 
     # --- Feature Flags ---
     def is_feature_enabled(self, feature_name: str, user_id: str | None = None) -> bool:
@@ -1761,4 +1874,3 @@ def reset_db_singleton() -> None:
 
 
 db = SupabaseDB()
-

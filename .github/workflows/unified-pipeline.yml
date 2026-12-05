@@ -355,6 +355,50 @@ jobs:
           if report["decision"] != "READY_FOR_CHECKS":
               raise SystemExit("Guardian blocked before heavy CI: " + report["reason"])
           PYCODE
+      # বাংলা (#1580 rules-reorg, owner 2026-12-04): constitution gates.test_guard_gate — টেস্ট-ফাইল ডিলিট
+      # (বা নন-টেস্ট পাথে rename) ও নেট-নতুন skip/xfail/only BLOCK। trusted base-এর gates.py + rules.yml
+      # (allowlist protected path-এ), শুধু PR metadata API পড়ে — candidate কোড চলে না; fail-closed।
+      # update-environment: false — পরের ধাপগুলোর system python3 অপরিবর্তিত থাকে (PATH-এ ঢোকে না)।
+      - id: test-guard-python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        if: github.event_name == 'pull_request'
+        with:
+          python-version: '3.12'
+          update-environment: false
+      - name: Test Guard — no test deletion or new skip/xfail (constitution test_guard_gate)
+        if: github.event_name == 'pull_request'
+        working-directory: _verifier-base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PYTHONPATH: .github/scripts
+          TG_PYTHON: ${{ steps.test-guard-python.outputs.python-path }}
+        run: |
+          "$TG_PYTHON" -m pip install --disable-pip-version-check --quiet pyyaml
+          "$TG_PYTHON" .github/scripts/constitution/gates.py test_guard --pr "$PR_NUMBER"
+      - name: Predecessor Gate — group merge order (constitution predecessor_gate)
+        if: github.event_name == 'pull_request'
+        working-directory: _verifier-base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PYTHONPATH: .github/scripts
+          TG_PYTHON: ${{ steps.test-guard-python.outputs.python-path }}
+        run: |
+          "$TG_PYTHON" .github/scripts/constitution/gates.py predecessor --pr "$PR_NUMBER"
+      - name: Advisory gates — Test Evidence + Discovery disclosure (warn-only)
+        if: github.event_name == 'pull_request'
+        working-directory: _verifier-base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PYTHONPATH: .github/scripts
+          TG_PYTHON: ${{ steps.test-guard-python.outputs.python-path }}
+          # warn mode: gate_result emits ::warning and exits 0 — reviewer hint, never a merge blocker.
+          SYSTEM_GATES_MODE: warn
+        run: |
+          "$TG_PYTHON" .github/scripts/constitution/gates.py verification --pr "$PR_NUMBER"
+          "$TG_PYTHON" .github/scripts/constitution/gates.py discovery --pr "$PR_NUMBER"
       - name: Load active LLM keys from Infisical
         if: github.event_name == 'pull_request'
         continue-on-error: true
