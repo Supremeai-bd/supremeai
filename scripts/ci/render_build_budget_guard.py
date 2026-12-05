@@ -18,17 +18,15 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-# render_client has lived at both scripts/lib/ and scripts/ops/lib/ across
-# relocations; a single hard-coded path crashed this guard at import whenever
-# it moved (#2811; again found in #1506 — it is at scripts/lib/ today).
-for _lib in ("ops/lib", "lib"):
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / _lib))
-# বাংলা মন্তব্য (#1534): কি-রেজলভ এখন registry SSOT (config/service_registry.yaml)
-# থেকে — scripts/ci/render_service_keys.py একমাত্র রেজলভার; canonical → aliases
-# ক্রমানুসারে প্রথম non-empty, না পেলে None — অন্য রোলের কি-তে fallback কখনো নয়।
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from render_service_keys import resolve_api_key_env, resolve_api_key
-from render_client import RenderClient
+# বাংলা: standalone/importlib ও package উভয় entrypoint-এ একই resolver/client reuse।
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from render_client import RenderClient
+    from render_service_keys import resolve_api_key, resolve_api_key_env
+else:
+    from scripts.ci.render_service_keys import resolve_api_key, resolve_api_key_env
+    from scripts.lib.render_client import RenderClient
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")

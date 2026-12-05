@@ -54,7 +54,9 @@ SERVICE_ROLE_MAP: dict[str, str] = {
 # থাকে; importlib/টেস্ট থেকে লোডে নিচের ইমপোর্ট ব্যর্থ হত — তাই নিরাপদ পথ-যোগ।
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-from render_service_keys import resolve_api_key, resolve_api_key_env
+    from render_service_keys import resolve_api_key, resolve_api_key_env
+else:
+    from scripts.ci.render_service_keys import resolve_api_key, resolve_api_key_env
 
 
 def load_env(env_path: Path | None = None) -> dict[str, str]:

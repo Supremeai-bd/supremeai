@@ -1,21 +1,9 @@
 #!/usr/bin/env python3
 """render_service_keys.py — Render কি-রেজলভ SSOT (#1506 A3, ফিক্স ইস্যু #1534)।
 
-# বাংলা মন্তব্য: আগে কি-নাম একাধিক জায়গায় হার্ডকোড ছিল (quota/budget guard, রেন্ডার
-# ওয়ার্কফ্লো) — এক জায়গা আপডেট হলে অন্য পুরনো থেকে যেত এবং ভুল অ্যাকাউন্টে চেক
-# চলত (#1506: mcp কি ভুলভাবে RENDER_API_KEY_4 → মৃত অ্যাকাউন্ট)। তাই এখন
-# config/service_registry.yaml একমাত্র উৎস (SSOT): প্রতিটি রোলের
-# canonical_api_key_env → api_key_aliases ক্রমানুসারে খোঁজা হয় এবং প্রথম
-# non-empty ভ্যালু নেওয়া হয়। কোথাও পাওয়া না গেলে None — কখনোই অন্য রোলের কি-তে
-# fallback নয় (ভুল অ্যাকাউন্টে quota/deploy চেক চলার রুট-কজ এটাই)।
-
-Zero-credential-safe: শুধু env-ডিকশনারি ও রিপো-র রেজিস্ট্রি ফাইল পড়ে; নেটওয়ার্ক
-কল নেই। PyYAML অনুপস্থিত বা রেজিস্ট্রি অপাঠযোগ্য হলে fail-closed (None) — আচরণ-
-আটকানো নয়, সৎ-স্কিপ পথ।
-
-Usage:
-    python scripts/ci/render_service_keys.py --role mcp --json
-    python scripts/ci/render_service_keys.py --all --json
+বাংলা: registry canonical → aliases; absent/malformed হলে None, অন্য account নয়।
+শুধু local env/registry পড়ে; CLI key-value প্রকাশ করে না।
+Usage: python scripts/ci/render_service_keys.py --role mcp --json
 """
 
 from __future__ import annotations
@@ -45,11 +33,13 @@ def load_registry(path: Path | None = None) -> dict[str, dict[str, Any]]:
     try:
         with target.open("r", encoding="utf-8") as f:
             data = yaml.safe_load(f) or {}
-    except Exception as exc:  # noqa: BLE001 — রেজিস্ট্রি-ব্যর্থতা কখনো ভুল কি দেবে না
+    except (OSError, UnicodeError, yaml.YAMLError) as exc:
         print(
-            f"[render_service_keys] registry load failed ({exc}) — রেজলভ fail-closed (None)",
+            f"[render_service_keys] registry load failed ({type(exc).__name__}) — রেজলভ fail-closed (None)",
             file=sys.stderr,
         )
+        return {}
+    if not isinstance(data, dict):
         return {}
     services = data.get("services") or {}
     return services if isinstance(services, dict) else {}
@@ -69,12 +59,14 @@ def resolve_api_key_env(
     svc = services.get((role or "").strip().lower())
     if not isinstance(svc, dict):
         return None
-    names: list[str] = []
     canonical = svc.get("canonical_api_key_env")
-    if canonical:
-        names.append(str(canonical))
-    for alias in svc.get("api_key_aliases") or []:
-        names.append(str(alias))
+    aliases = svc.get("api_key_aliases", [])
+    # বাংলা: malformed alias-কে character-list বা coercion দিয়ে অন্য account key বানানো নয়।
+    if canonical is not None and not isinstance(canonical, str):
+        return None
+    if not isinstance(aliases, list) or any(not isinstance(alias, str) for alias in aliases):
+        return None
+    names = ([canonical] if canonical else []) + aliases
     for name in names:
         if (env.get(name) or "").strip():
             return name
@@ -100,7 +92,7 @@ def main() -> int:
     ap.add_argument("--json", action="store_true", help="JSON আউটপুট")
     args = ap.parse_args()
 
-    env = {**os.environ, **_load_dotenv()}
+    env = {**_load_dotenv(), **os.environ}
     services = load_registry()
 
     if args.role:
@@ -143,8 +135,9 @@ def _load_dotenv() -> dict[str, str]:
                 if line and not line.startswith("#") and "=" in line:
                     k, v = line.split("=", 1)
                     env.setdefault(k.strip(), v.strip().strip('"').strip("'"))
-    except Exception:  # noqa: BLE001 — .env পড়া ব্যর্থ হলে চুপচাপ env-অনলি
-        pass
+    except OSError as exc:
+        # বাংলা: env-only fallback দৃশ্যমান; exception message-এ credential থাকতে পারে।
+        print(f"[render_service_keys] dotenv unavailable ({type(exc).__name__})", file=sys.stderr)
     return env
 
 
