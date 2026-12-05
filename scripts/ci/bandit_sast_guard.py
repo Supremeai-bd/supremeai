@@ -595,14 +595,20 @@ def render(drift: list[dict], report_only: list[dict], improvements: list[dict],
         _evidence(f"note | {note}")
     for d in report_only:
         reloc = d.get("reloc_class")
-        suffix = f" | {reloc} from {d['reloc_from']}" if reloc in ("reloc_candidate", "reloc_grown", "reloc_ambiguous") else (f" | {reloc}" if reloc else "")
+        # বাংলা: ambiguous source-এর একক origin নেই; class রাখি, origin অনুমান নয়।
+        suffix = f" | {reloc}" if reloc else ""
+        if reloc in ("reloc_candidate", "reloc_grown", "reloc_ambiguous") and d.get("reloc_from"):
+            suffix += f" from {d['reloc_from']}"
         _evidence(
             f"SATELLITE-DRIFT (report-only, routes to {d['surface']}) | {d['path']} | "
             f"{d['test_id']} | baseline {d['baseline']} -> current {d['current']}" + suffix
         )
     for d in drift:
         reloc = d.get("reloc_class")
-        suffix = f" | {reloc} from {d['reloc_from']}" if reloc in ("reloc_candidate", "reloc_grown", "reloc_ambiguous") else (f" | {reloc}" if reloc else "")
+        # বাংলা: ambiguous source-এর একক origin নেই; class রাখি, origin অনুমান নয়।
+        suffix = f" | {reloc}" if reloc else ""
+        if reloc in ("reloc_candidate", "reloc_grown", "reloc_ambiguous") and d.get("reloc_from"):
+            suffix += f" from {d['reloc_from']}"
         _evidence(
             f"NEW-DRIFT (fail-closed) | {d['path']} | {d['test_id']} | "
             f"baseline {d['baseline']} -> current {d['current']}" + suffix
@@ -810,10 +816,12 @@ def self_test() -> bool:
         _check(counts["reloc_candidate"] == 1 and counts["reloc_ambiguous"] == 1, f"classification counts wrong: {counts}")
         grown = [{"path": "scripts/new/old_one.py", "test_id": "B602", "baseline": 0, "current": 3}]
         counts2 = g.classify_drift_relocations(current_f, grown, baseline_f, root)
-        _check(grown[0].get("reloc_class") == "reloc_grown", f"grown misclassified: {grown[0]}")
+        _check(grown[0].get("reloc_class") == "reloc_grown" and counts2["reloc_grown"] == 1,
+               f"grown misclassified: {grown[0]}")
         lonely = [{"path": "scripts/elsewhere.py", "test_id": "B101", "baseline": 0, "current": 1}]
         counts3 = g.classify_drift_relocations(current_f, lonely, baseline_f, root)
-        _check(lonely[0].get("reloc_class") == "untriaged", f"no-candidate must be untriaged: {lonely[0]}")
+        _check(lonely[0].get("reloc_class") == "untriaged" and counts3["untriaged"] == 1,
+               f"no-candidate must be untriaged: {lonely[0]}")
         print("  PASS | relocation classification: candidate/ambiguous/grown/untriaged (advisory only)")
     # 8. Manifest validation (#1598): সৎ ম্যানিফেস্ট পাস, অসঙ্গতি fail-closed।
     with tempfile.TemporaryDirectory(prefix="bandit-reloc-manifest-") as td:

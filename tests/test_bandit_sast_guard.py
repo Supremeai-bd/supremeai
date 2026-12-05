@@ -579,3 +579,36 @@ if __name__ == "__main__":
             print(f"FAIL | {fn.__name__}: {exc}")
     print(f"\n{len(fns) - failed}/{len(fns)} tests passed")
     sys.exit(1 if failed else 0)
+
+
+def test_ambiguous_relocation_without_unique_origin_renders_both_routes(capsys):
+    # বাংলা: একাধিক absent source হলে classifier ইচ্ছাকৃতভাবেই reloc_from দেয় না।
+    from copy import deepcopy
+
+    row = {"path": "scripts/new/shared.py", "test_id": "B603", "baseline": 0,
+           "current": 1, "surface": "scripts", "reloc_class": "reloc_ambiguous"}
+    before = deepcopy(row)
+    guard.render([row], [dict(row, surface="browser", path="browser/shared.py")], [],
+                 ["scan_status=SCAN_FAIL"])
+    text = capsys.readouterr().out
+    assert "NEW-DRIFT (fail-closed)" in text and "SATELLITE-DRIFT" in text
+    assert text.count("reloc_ambiguous") == 2
+    assert " from " not in text and "ratchet clean" not in text
+    assert row == before
+
+
+def test_text_cli_ambiguous_origin_preserves_json_failure_verdict(monkeypatch, capsys):
+    row = {"path": "scripts/new/shared.py", "test_id": "B603", "baseline": 0,
+           "current": 1, "surface": "scripts", "reloc_class": "reloc_ambiguous"}
+    monkeypatch.setattr(guard, "evaluate", lambda *a, **k:
+                        (guard.EXIT_DRIFT, [row], [], ["scan_status=SCAN_FAIL"]))
+    for options in ([], ["--json"]):
+        monkeypatch.setattr(sys, "argv", ["bandit_sast_guard.py", "--check", *options])
+        assert guard.main() == guard.EXIT_DRIFT
+        output = capsys.readouterr()
+        assert "SCAN_FAIL" in output.err and "Traceback" not in output.err
+        if options:
+            parsed = json.loads(output.out)
+            assert parsed["new_drift"] == [row] and parsed["scan_status"] == "SCAN_FAIL"
+        else:
+            assert "reloc_ambiguous" in output.out and "ratchet clean" not in output.out
