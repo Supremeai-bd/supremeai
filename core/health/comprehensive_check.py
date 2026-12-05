@@ -148,6 +148,33 @@ class ComprehensiveHealthChecker:
                 details={"error": str(e), "connected": False},
             )
 
+    async def _ping_supabase_rest(
+        self, start_time: float, message: str, response_time_ms: float | None = None
+    ) -> HealthCheckResult | None:
+        """Shared Supabase REST ping fallback when SQLAlchemy engine is unavailable."""
+        supa_url = getattr(settings, "supabase_url", "")
+        supa_key = unwrap_secret(getattr(settings, "supabase_key", ""))
+        if not (supa_url and supa_key):
+            return None
+        try:
+            async with httpx.AsyncClient(timeout=4) as client:
+                r = await client.get(
+                    f"{supa_url}/rest/v1/",
+                    headers={"apikey": supa_key, "Authorization": f"Bearer {supa_key}"},
+                )
+                if r.status_code in (200, 404):
+                    return HealthCheckResult(
+                        status=HealthStatus.HEALTHY,
+                        message=message,
+                        response_time_ms=(
+                            response_time_ms if response_time_ms is not None else (time.time() - start_time) * 1000
+                        ),
+                        details={"connected": True, "type": "supabase/rest"},
+                    )
+        except Exception as rest_err:
+            logger.debug(f"Supabase REST ping fallback error: {rest_err}")
+        return None
+
     async def check_database(self) -> HealthCheckResult:
         """বাংলা: আসল ডেটাবেস পিং — `SELECT 1` দিয়ে।
 
@@ -165,25 +192,11 @@ class ComprehensiveHealthChecker:
             engine = session_module._engine_instance
 
             if engine is None:
-                # Direct Supabase REST ping fallback if raw engine is not initialized (e.g. REST-only mode or pooler unconfigured)
-                supa_url = getattr(settings, "supabase_url", "")
-                supa_key = unwrap_secret(getattr(settings, "supabase_key", ""))
-                if supa_url and supa_key:
-                    try:
-                        async with httpx.AsyncClient(timeout=4) as client:
-                            r = await client.get(
-                                f"{supa_url}/rest/v1/",
-                                headers={"apikey": supa_key, "Authorization": f"Bearer {supa_key}"},
-                            )
-                            if r.status_code in (200, 404):
-                                return HealthCheckResult(
-                                    status=HealthStatus.HEALTHY,
-                                    message="Supabase REST API OK (database engine uninitialized)",
-                                    response_time_ms=(time.time() - start_time) * 1000,
-                                    details={"connected": True, "type": "supabase/rest"},
-                                )
-                    except Exception as rest_err:
-                        logger.debug(f"Supabase REST ping fallback error: {rest_err}")
+                rest_res = await self._ping_supabase_rest(
+                    start_time, "Supabase REST API OK (database engine uninitialized)"
+                )
+                if rest_res is not None:
+                    return rest_res
 
                 return HealthCheckResult(
                     status=HealthStatus.UNHEALTHY,
@@ -215,24 +228,9 @@ class ComprehensiveHealthChecker:
             )
         except Exception as e:
             # Direct Supabase REST ping fallback
-            try:
-                supa_url = getattr(settings, "supabase_url", "")
-                supa_key = unwrap_secret(getattr(settings, "supabase_key", ""))
-                if supa_url and supa_key:
-                    async with httpx.AsyncClient(timeout=4) as client:
-                        r = await client.get(
-                            f"{supa_url}/rest/v1/",
-                            headers={"apikey": supa_key, "Authorization": f"Bearer {supa_key}"},
-                        )
-                        if r.status_code in (200, 404):
-                            return HealthCheckResult(
-                                status=HealthStatus.HEALTHY,
-                                message="Supabase REST API OK",
-                                response_time_ms=50.0,
-                                details={"connected": True, "type": "supabase/rest"},
-                            )
-            except Exception as rest_err:
-                logger.debug(f"Supabase REST ping fallback error: {rest_err}")
+            rest_res = await self._ping_supabase_rest(start_time, "Supabase REST API OK", response_time_ms=50.0)
+            if rest_res is not None:
+                return rest_res
             logger.error(f"Database health check failed: {e}")
             return HealthCheckResult(
                 status=HealthStatus.UNHEALTHY,
