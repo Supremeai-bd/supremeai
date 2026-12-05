@@ -49,10 +49,7 @@ def _client():
     fastapi = pytest.importorskip("fastapi")
     from fastapi.testclient import TestClient
 
-    try:
-        from gateway.service import frontend_compat as fc
-    except ImportError as exc:  # pragma: no cover - gateway deps optional in light lanes
-        pytest.skip(f"gateway import unavailable: {exc}")
+    from gateway.service import frontend_compat as fc
     app = fastapi.FastAPI()
     app.include_router(fc.router)
     app.dependency_overrides[fc.require_github_admin] = lambda: None
