@@ -136,7 +136,24 @@ def get_retry(name: str) -> int:
 
 
 def all_configs() -> dict[str, dict[str, Any]]:
-    return {c: dict(vals) for c, vals in _registry().items()}
+    """বাংলা মন্তব্য: কার্যকর মান (env override সহ) — আগে কাঁচা registry ফেরত দিত, ফলে অ্যাডমিন
+    Ops Config-এ সেভ করার পর রিলোডে পুরনো মান দেখাত, যদিও get_config() নতুন মান ব্যবহার করত।"""
+    return {c: {k: get_config(c, k) for k in vals} for c, vals in _registry().items()}
+
+
+def coerce_override(category: str, key: str, value: Any) -> int | float:
+    """বাংলা মন্তব্য: অ্যাডমিন override-এর মান যাচাই করে key-এর নিজস্ব টাইপে রূপান্তর।
+
+    bool বাদ (Python-এ True একটি int), ঋণাত্মক বাদ, আর int key-তে ভগ্নাংশ বাদ — আগে
+    `2.5` env-এ বসত, get_config()-এর int("2.5") নীরবে ব্যর্থ হয়ে পুরনো মান ফিরত অথচ
+    endpoint `updated: True` বলত। অজানা category/key → ValueError (get_config থেকে)।
+    """
+    current = get_config(category, key)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+        raise ValueError("Value must be a non-negative number")
+    if isinstance(current, int) and not float(value).is_integer():
+        raise ValueError(f"{category}.{key} must be a whole number")
+    return type(current)(value)
 
 
 def invalidate_cache() -> None:
