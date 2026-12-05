@@ -36,31 +36,27 @@ RENDER_MONTHLY_LIMIT_MINUTES = 500.0
 DEPLOY_WINDOW_PAGE_SIZE = 100
 DEPLOY_WINDOW_MAX_PAGES = 12
 
-# বাংলা মন্তব্য (#1506 A3): mcp এখন Paykari অ্যাকাউন্টে (`supremeai-mcp-tower-live`, config/service_registry.yaml)।
-# পুরনো `supremeai-mcp-tower` + RENDER_API_KEY_4 + RENDER_MCP_SVC_ID retired — ওগুলো পড়লে quota/deploy চেক ভুল অ্যাকাউন্ট দেখত।
-SERVICE_ACCOUNT_MAP: dict[str, str] = {
-    "supremeai-primary-node": "RENDER_API_KEY_1",
-    "supremeai-worker-node": "RENDER_API_KEY_2",
-    "supremeai-scraper-node": "RENDER_API_KEY_3",
-    "supremeai-mcp-tower-live": "RENDER_API_PAYKARI",
-    "supremeai-api": "RENDER_API_KEY_5",
+# বাংলা মন্তব্য (#1506 A3, #1534): সার্ভিস-নাম → registry-রোল ম্যাপ এখানেই; কি-নাম ও
+# alias আর এখানে হার্ডকোড নয় — একমাত্র উৎস config/service_registry.yaml (SSOT)
+# এবং scripts/ci/render_service_keys.py একমাত্র রেজলভার। আগে এখানে দুটি ডুপ্লিকেট
+# ম্যাপ (SERVICE_ACCOUNT_MAP + ACCOUNT_KEY_ALIASES) ছিল — registry আপডেট হলে এই
+# ফাইলেও হাতে মেলাতে হত; ভুল অ্যাকাউন্টে চেক চলার রুট-কজ সেটাই। পুরনো
+# `supremeai-mcp-tower` + RENDER_API_KEY_4 + RENDER_MCP_SVC_ID retired।
+SERVICE_ROLE_MAP: dict[str, str] = {
+    "supremeai-primary-node": "core",
+    "supremeai-worker-node": "worker",
+    "supremeai-scraper-node": "scraper",
+    "supremeai-mcp-tower-live": "mcp",
+    "supremeai-api": "api",
 }
 
-# Registry aliases (config/service_registry.yaml `api_key_aliases`): tried only
-# when the canonical account key is absent. Never another account's key.
-ACCOUNT_KEY_ALIASES: dict[str, tuple[str, ...]] = {
-    "RENDER_API_KEY_5": ("RENDER_API_KEY_API",),
-    "RENDER_API_PAYKARI": ("RENDER_API_KEY_PAYKARI",),
-}
-
-
-def resolve_account_key(env: dict[str, str], key_var: str) -> str | None:
-    """Return the canonical account key, else its registry alias, else None."""
-    for name in (key_var, *ACCOUNT_KEY_ALIASES.get(key_var, ())):
-        value = (env.get(name) or "").strip()
-        if value:
-            return value
-    return None
+# বাংলা মন্তব্য (#1534): guard-স্ক্রিপ্ট হিসেবে সরাসরি চালালে script-dir sys.path[0]
+# থাকে; importlib/টেস্ট থেকে লোডে নিচের ইমপোর্ট ব্যর্থ হত — তাই নিরাপদ পথ-যোগ।
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from render_service_keys import resolve_api_key, resolve_api_key_env
+else:
+    from scripts.ci.render_service_keys import resolve_api_key, resolve_api_key_env
 
 
 def load_env(env_path: Path | None = None) -> dict[str, str]:
@@ -375,28 +371,37 @@ def main() -> int:
     # Resolve target services
     services_to_check: list[tuple[str, str]] = []
     if args.service:
-        key_var = SERVICE_ACCOUNT_MAP.get(args.service, "RENDER_API_KEY")
-        services_to_check.append((args.service, key_var))
+        # বাংলা মন্তব্য (#1534): অজানা সার্ভিসে কোনো কি-অনুমান নয় — role None →
+        # রেজলভ None → সৎ-স্কিপ পথ (আগের "RENDER_API_KEY" ডিফল্ট ভুল-অ্যাকাউন্ট ঝুঁকি ছিল)।
+        role = SERVICE_ROLE_MAP.get(args.service)
+        services_to_check.append((args.service, role))
     elif args.all:
-        for svc_name, key_var in SERVICE_ACCOUNT_MAP.items():
-            services_to_check.append((svc_name, key_var))
+        for svc_name, role in SERVICE_ROLE_MAP.items():
+            services_to_check.append((svc_name, role))
     else:
         # Default: check all
-        for svc_name, key_var in SERVICE_ACCOUNT_MAP.items():
-            services_to_check.append((svc_name, key_var))
+        for svc_name, role in SERVICE_ROLE_MAP.items():
+            services_to_check.append((svc_name, role))
 
     results = []
     has_warning = False
 
-    for svc_name, key_var in services_to_check:
-        api_key = resolve_account_key(env, key_var)
+    for svc_name, role in services_to_check:
+        # বাংলা মন্তব্য (#1534): কি-রেজলভ SSOT registry থেকে (canonical → aliases);
+        # key_var = যে env-নাম থেকে এল — audit/log দৃশ্যমানতায় ব্যবহৃত।
+        key_var = resolve_api_key_env(env, role)
+        api_key = resolve_api_key(env, role)
         if not api_key:
             results.append(
                 {
                     "service": svc_name,
                     "account_key_var": key_var,
                     "warning": False,
-                    "notice": f"API key '{key_var}' not configured in current environment. Ready for configuration.",
+                    "notice": (
+                        f"API key for role '{role}' not configured in current environment. Ready for configuration."
+                        if role
+                        else f"Service '{svc_name}' has no registry role mapping — skip (no wrong-account fallback)."
+                    ),
                 }
             )
             continue

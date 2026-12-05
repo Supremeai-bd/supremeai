@@ -64,20 +64,29 @@ def _load(rel: str):
 
 def test_quota_guard_mcp_uses_registry_account() -> None:
     guard = _load("scripts/ci/render_build_quota_guard.py")
-    assert guard.SERVICE_ACCOUNT_MAP[MCP["render_name"]] in MCP_KEYS
-    # alias is used only when canonical is absent; another account's key never is
-    assert guard.resolve_account_key({"RENDER_API_KEY_PAYKARI": "alias"}, "RENDER_API_PAYKARI") == "alias"
-    assert guard.resolve_account_key({"RENDER_API_PAYKARI": "canon", "RENDER_API_KEY_PAYKARI": "alias"}, "RENDER_API_PAYKARI") == "canon"
-    assert guard.resolve_account_key({"RENDER_API_KEY": "core", "RENDER_API_KEY_4": "retired"}, "RENDER_API_PAYKARI") is None
+    # বাংলা মন্তব্য (#1534): guard এখন SSOT রেজলভার ব্যবহার করে — হার্ডকোড কি-ম্যাপ নয়।
+    # চুক্তি অপরিবর্তিত: mcp সার্ভিস registry-রোল থেকে Paykari কি পায়; alias কেবল
+    # canonical অনুপস্থিত হলে; অন্য অ্যাকাউন্টের কি কখনো নয়।
+    assert guard.SERVICE_ROLE_MAP[MCP["render_name"]] == "mcp"
+    rsk = _load("scripts/ci/render_service_keys.py")
+    assert rsk.resolve_api_key_env({"RENDER_API_KEY_PAYKARI": "alias"}, "mcp") == "RENDER_API_KEY_PAYKARI"
+    assert rsk.resolve_api_key({"RENDER_API_PAYKARI": "canon", "RENDER_API_KEY_PAYKARI": "alias"}, "mcp") == "canon"
+    assert rsk.resolve_api_key({"RENDER_API_KEY": "core", "RENDER_API_KEY_4": "retired"}, "mcp") is None
 
 
 def test_budget_guard_mcp_entry_matches_registry() -> None:
     guard = _load("scripts/ci/render_build_budget_guard.py")
-    entry = next(s for s in guard.SERVICES if s["role"] == "MCP")
+    entry = next(s for s in guard.SERVICES if s["role"] == "mcp")
     assert entry["name"] == MCP["render_name"]
-    assert {entry["key_env"], entry["fallback_key"]} <= MCP_KEYS
+    # বাংলা মন্তব্য (#1534): key_env/fallback_key জোড়া সরে গেছে — কি এখন SSOT
+    # রেজলভার থেকে আসে; তাই চুক্তি যাচাই: কেবল canonical/alias সেটে রেজলভ হয়।
+    assert "key_env" not in entry and "fallback_key" not in entry
     assert entry["svc_env"] == MCP["canonical_service_id_env"]
     assert entry["default_svc"] is None
+    rsk = _load("scripts/ci/render_service_keys.py")
+    assert rsk.resolve_api_key({"RENDER_API_PAYKARI": "canon"}, "mcp") == "canon"
+    assert rsk.resolve_api_key({"RENDER_API_KEY_PAYKARI": "alias"}, "mcp") == "alias"
+    assert rsk.resolve_api_key({"RENDER_API_KEY_4": "retired"}, "mcp") is None
 
 
 def test_runtime_account_service_binds_mcp_to_paykari(monkeypatch) -> None:

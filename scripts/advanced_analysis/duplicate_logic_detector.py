@@ -12,11 +12,14 @@ import argparse
 import ast
 import copy
 import hashlib
+import io
+import math
 import json
 import os
 import sys
 import textwrap
-from collections import defaultdict
+import tokenize
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -31,7 +34,8 @@ EXCLUDED_DIRS = {
     ".git",
     ".mypy_cache",
     ".pytest_cache",
-    ".ruff_cache",
+    ".ruff_cache", "archive", "_archive", "dist", "build", "coverage",
+    ".cache", ".arena", ".local", ".next", ".venv_ci", "public-mirror",
 }
 
 EXCLUDED_SUFFIXES = {"_test.py", "_tests.py", "test_.py", "tests.py"}
@@ -180,113 +184,61 @@ class ClassInfo:
 
 
 class ASTNormalizer(ast.NodeTransformer):
-    """
-    AST নোডকে স্ট্রাকচারালি নরমালাইজ করে — ভেরিয়েবলের নাম, স্ট্রিং লিটারেল,
-    ডকস্ট্রিং ইত্যাদি প্লেসহোল্ডার দিয়ে প্রতিস্থাপন করে যাতে শুধু যুক্তিগত কাঠামো থাকে।
-    """
+    """বাংলা: local binding alpha-rename; API/literal/security boundary অক্ষত।"""
 
-    # ভেরিয়েবল নামের জন্য কাউন্টার
-    _name_counter: dict[str, int] = {}
+    def __init__(self):
+        self.names: dict[str, str] = {}
 
-    def _reset(self) -> None:
-        ASTNormalizer._name_counter = {}
-
-    def _anon_name(self, kind: str = "var") -> str:
-        """একটি বেনামী প্লেসহোল্ডার নাম তৈরি করে (প্রতি ধরনে ইউনিক)।"""
-        count = ASTNormalizer._name_counter.get(kind, 0)
-        ASTNormalizer._name_counter[kind] = count + 1
-        return f"_{kind}_{count}"
-
-    def visit_Name(self, node: ast.Name) -> ast.Name:
-        """সকল ভেরিয়েবল/ফাংশন নাম প্লেসহোল্ডারে পরিবর্তন করে।"""
-        node.id = self._anon_name("v")
-        self.generic_visit(node)
+    def visit_Name(self, node):
+        node.id = self.names.get(node.id, node.id)
         return node
 
-    def visit_arg(self, node: ast.arg) -> ast.arg:
-        """প্যারামিটারের নাম প্লেসহোল্ডারে পরিবর্তন করে।"""
-        node.arg = self._anon_name("p")
-        self.generic_visit(node)
-        return node
-
-    def visit_Constant(self, node: ast.Constant) -> ast.Constant:
-        """স্ট্রিং, সংখ্যা ইত্যাদি লিটারেল নরমালাইজ করে।"""
-        if isinstance(node.value, str):
-            node.value = "__STR__"
-        elif isinstance(node.value, (int, float)):
-            node.value = 0
-        elif isinstance(node.value, bytes):
-            node.value = b"__BYTES__"
-        self.generic_visit(node)
-        return node
-
-    def visit_FunctionDef(self, node: ast.FunctionDef) -> ast.FunctionDef:
-        """ফাংশন নাম প্লেসহোল্ডারে পরিবর্তন, ডকস্ট্রিং সরিয়ে দেয়।"""
-        node.name = self._anon_name("func")
-        # ডকস্ট্রিং অপসারণ
-        if (
-            node.body
-            and isinstance(node.body[0], ast.Expr)
-            and isinstance(node.body[0].value, ast.Constant)
-            and isinstance(node.body[0].value.value, str)
-        ):
+    def visit_FunctionDef(self, node):
+        self.names = {}
+        original_name = node.name
+        node.name = "@function"
+        if ast.get_docstring(node, clean=False) is not None:
             node.body = node.body[1:]
-        # ডেকোরেটর সরিয়ে দেয়
-        node.decorator_list = []
-        self.generic_visit(node)
+        # বাংলা: nested lexical scopes-এর binding অনুমান নয়; conservative exact-only।
+        nested = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda,
+                  ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+        if any(isinstance(child, nested) for stmt in node.body for child in ast.walk(stmt)):
+            return node
+        args = node.args
+        params = [*args.posonlyargs, *args.args, *args.kwonlyargs]
+        if args.vararg:
+            params.append(args.vararg)
+        if args.kwarg:
+            params.append(args.kwarg)
+        external = {name for child in ast.walk(node)
+                    if isinstance(child, (ast.Global, ast.Nonlocal)) for name in child.names}
+        bound = [arg.arg for arg in params]
+        bound.extend(child.id for child in ast.walk(node)
+                     if isinstance(child, ast.Name) and isinstance(child.ctx, ast.Store))
+        # বাংলা: invalid-identifier namespace বাস্তব global/local নামের সঙ্গে collide করে না।
+        for name in bound:
+            if name not in external and name not in self.names:
+                self.names[name] = f"@local{len(self.names)}"
+        self.names.setdefault(original_name, "@function")
+        for arg in params:
+            arg.arg = self.names.get(arg.arg, arg.arg)
+        # defaults/annotations/decorators outer scope-এ evaluated; সেগুলো rename নয়।
+        node.body = [self.visit(stmt) for stmt in node.body]
+        self.names = {}
         return node
 
     visit_AsyncFunctionDef = visit_FunctionDef
 
-    def visit_ClassDef(self, node: ast.ClassDef) -> ast.ClassDef:
-        """ক্লাস নাম ও বেস ক্লাস নরমালাইজ করে।"""
-        node.name = self._anon_name("cls")
-        node.decorator_list = []
-        self.generic_visit(node)
-        return node
 
-    def visit_Attribute(self, node: ast.Attribute) -> ast.Attribute:
-        """অ্যাট্রিবিউট নাম প্লেসহোল্ডারে পরিবর্তন করে।"""
-        node.attr = self._anon_name("attr")
-        self.generic_visit(node)
-        return node
-
-    def visit_Import(self, node: ast.Import) -> ast.Import:
-        """ইম্পোর্ট স্টেটমেন্ট উপেক্ষা করে (খালি বডিতে রূপান্তর)।"""
-        return ast.Pass()
-
-    def visit_ImportFrom(self, node: ast.ImportFrom) -> ast.ImportFrom:
-        """ইম্পোর্ট-ফ্রম স্টেটমেন্ট উপেক্ষা করে।"""
-        return ast.Pass()
-
-    def visit_keyword(self, node: ast.keyword) -> ast.keyword:
-        """কীওয়ার্ড আর্গুমেন্টের নাম প্লেসহোল্ডারে পরিবর্তন।"""
-        node.arg = self._anon_name("kw")
-        self.generic_visit(node)
-        return node
-
-
-def normalize_ast(node: ast.AST) -> str:
-    """
-    AST নোড নরমালাইজ করে এবং একটি স্ট্রাকচারাল হ্যাশ রিটার্ন করে।
-    একই যুক্তিগত কাঠামোর ভিন্ন ভেরিয়েবল-নামের কোড একই হ্যাশ পাবে।
-    """
-    normalizer = ASTNormalizer()
-    normalizer._reset()
-    normalized = normalizer.visit(node)
-    # ast.unparse ব্যবহার করে স্ট্রিং আউটপুট
-    try:
-        source = ast.unparse(normalized)
-    except Exception:
-        source = ast.dump(normalized)
-    # সাদা জায়গা নরমালাইজ
-    source = " ".join(source.split())
-    return source
+def normalize_ast(node: ast.AST, *, copy_node: bool = True) -> str:
+    """বাংলা: default-এ input অক্ষত; copy_node=False কেবল extractor-এর owned tree-তে।"""
+    normalized = ASTNormalizer().visit(copy.deepcopy(node) if copy_node else node)
+    return ast.dump(normalized, annotate_fields=True, include_attributes=False)
 
 
 def compute_structural_hash(source: str) -> str:
     """নরমালাইজড উৎস থেকে SHA-২৫৬ হ্যাশের প্রথম ১৬ অক্ষর রিটার্ন করে।"""
-    return hashlib.sha256(source.encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha256(source.encode("utf-8")).hexdigest()
 
 
 def is_test_file(filepath: str) -> bool:
@@ -319,7 +271,7 @@ def extract_source_lines(source: str, start_line: int, end_line: int) -> list[st
 def get_param_info(func_node: ast.FunctionDef) -> tuple[int, list[str]]:
     """ফাংশনের প্যারামিটার সংখ্যা ও নাম বের করে (self/cls বাদ দিয়ে)।"""
     params = []
-    for arg in func_node.args.args:
+    for arg in [*func_node.args.posonlyargs, *func_node.args.args, *func_node.args.kwonlyargs]:
         if arg.arg not in ("self", "cls"):
             params.append(arg.arg)
     # *args, **kwargs যোগ
@@ -356,24 +308,30 @@ def get_end_line(node: ast.AST, source_lines: list[str]) -> int:
     return max_line
 
 
-def extract_functions_from_file(filepath: str) -> tuple[list[FuncInfo], list[ClassInfo]]:
+def extract_functions_from_file(
+    filepath: str, min_lines: int = 1, *, errors: list | None = None, module_info: dict | None = None
+) -> tuple[list[FuncInfo], list[ClassInfo]]:
     """
     একটি পাইথন ফাইল থেকে সকল ফাংশন ও ক্লাসের তথ্য বের করে।
     ফাংশন, অ্যাসিঙ্ক ফাংশন এবং ক্লাস মেথড সব অন্তর্ভুক্ত।
     """
+    if min_lines < 1:
+        raise ValueError("min_lines must be positive")
     try:
-        with open(filepath, encoding="utf-8", errors="replace") as f:
-            source = f.read()
-    except OSError as e:
-        print(f"  ⚠ ফাইল পড়তে সমস্যা: {filepath}: {e}", file=sys.stderr)
-        return [], []
-
-    try:
+        with tokenize.open(filepath) as handle:
+            source = handle.read()
         tree = ast.parse(source, filename=filepath)
-    except SyntaxError:
-        # সিনট্যাক্স ত্রুটি থাকলে এড়িয়ে যাওয়া
+    except (OSError, SyntaxError, UnicodeError, LookupError) as exc:
+        if errors is not None:
+            errors.append({"path": filepath, "kind": type(exc).__name__})
         return [], []
-
+    if module_info is not None:
+        module_info["normalized_hash"] = hashlib.sha256(ast.dump(tree).encode()).hexdigest()
+        module_info["imports"] = sorted({
+            name for child in ast.walk(tree)
+            for name in ([alias.name for alias in child.names] if isinstance(child, ast.Import)
+                         else [child.module or "."] if isinstance(child, ast.ImportFrom) else [])
+        })
     source_lines = source.splitlines()
     funcs: list[FuncInfo] = []
     classes: list[ClassInfo] = []
@@ -385,12 +343,12 @@ def extract_functions_from_file(filepath: str) -> tuple[list[FuncInfo], list[Cla
         param_count, param_names = get_param_info(node)
         doc, doc_len = has_docstring(node)
         end_ln = get_end_line(node, source_lines)
-        body_lines = extract_source_lines(source, node.lineno, end_ln)
+        body_lines = source_lines[node.lineno - 1:end_ln]
         body_line_count = end_ln - node.lineno + 1
 
-        # নরমালাইজ কপি ব্যবহার করে যাতে মূল নোড নষ্ট না হয়
-        node_copy = copy.deepcopy(node)
-        normalized = normalize_ast(node_copy)
+        if body_line_count < min_lines:
+            return
+        normalized = normalize_ast(node, copy_node=False)
         struct_hash = compute_structural_hash(normalized)
 
         is_method = class_name is not None
@@ -453,12 +411,13 @@ def collect_all_py_files(root: str) -> list[str]:
     py_files = []
     for dirpath, dirnames, filenames in os.walk(root):
         # বাদ দেওয়ার ডিরেক্টরি ফিল্টার
-        dirnames[:] = [d for d in dirnames if d not in EXCLUDED_DIRS]
+        dirnames[:] = sorted(d for d in dirnames if d not in EXCLUDED_DIRS
+                            and not d.startswith(".venv") and not Path(dirpath, d).is_symlink())
         for fname in sorted(filenames):
             if not fname.endswith(".py"):
                 continue
             fpath = os.path.join(dirpath, fname)
-            if is_test_file(fpath):
+            if Path(fpath).is_symlink() or is_test_file(fpath):
                 continue
             py_files.append(fpath)
     return py_files
@@ -548,87 +507,90 @@ def detect_similar_class_structure(
     return results
 
 
-def line_overlap_ratio(lines_a: list[str], lines_b: list[str]) -> float:
-    """
-    দুটি লাইন তালিকার মধ্যে সাবস্ট্রিং ভিত্তিক ওভারল্যাপ অনুপাত বের করে।
-    প্রতিটি লাইন নরমালাইজ করে (ট্রিম, ছোট হাতের) তুলনা করা হয়।
-    """
-    if not lines_a or not lines_b:
-        return 0.0
+def token_shingles(source: str, width: int = 3) -> Counter:
+    """বাংলা: ordered token shingles-এর multiplicity; token-set order/frequency হারায় না।"""
+    tokens = [t.string for t in tokenize.generate_tokens(io.StringIO(source).readline)
+              if t.type not in (tokenize.ENDMARKER, tokenize.NEWLINE, tokenize.NL,
+                                tokenize.INDENT, tokenize.DEDENT, tokenize.COMMENT)]
+    # বাংলা: full digest-এ internable compact feature; raw source shingles index-এ নয়।
+    return Counter(hashlib.sha256(repr(tokens[i:i + width]).encode()).digest()
+                   for i in range(max(1, len(tokens) - width + 1)))
 
-    norm_a = [line.strip().lower() for line in lines_a if line.strip()]
-    norm_b = [line.strip().lower() for line in lines_b if line.strip()]
 
-    if not norm_a or not norm_b:
-        return 0.0
+def shingle_similarity(a: Counter, b: Counter) -> float:
+    smaller, larger = (a, b) if len(a) <= len(b) else (b, a)
+    shared = sum(min(count, larger.get(token, 0)) for token, count in smaller.items())
+    total = sum(a.values()) + sum(b.values()) - shared
+    return shared / total if total else 0.0
 
-    # ছোট তালিকাটি বড় তালিকার মধ্যে সাবস্ট্রিং কিনা যাচাই
-    shorter, longer = (norm_a, norm_b) if len(norm_a) <= len(norm_b) else (norm_b, norm_a)
 
-    # স্লাইডিং উইন্ডো দিয়ে সর্বোচ্চ ম্যাচ খোঁজা
-    max_matches = 0
-    window_size = len(shorter)
-
-    for i in range(len(longer) - window_size + 1):
-        window = longer[i : i + window_size]
-        matches = sum(1 for a, b in zip(shorter, window) if a == b)
-        max_matches = max(max_matches, matches)
-
-    # ছোট ফাংশনের ক্ষেত্রে সরাসরি তুলনাও করা হয়
-    if len(norm_a) == len(norm_b):
-        direct_matches = sum(1 for a, b in zip(norm_a, norm_b) if a == b)
-        max_matches = max(max_matches, direct_matches)
-
-    # ছোট তালিকার দৈর্ঘ্যের সাপেক্ষে অনুপাত
-    return max_matches / len(shorter) if shorter else 0.0
+def indexed_similarity_pairs(funcs: list[FuncInfo], threshold: float, *, max_pairs: int = 20000,
+                             changed: set[str] | None = None) -> tuple[list[tuple], dict]:
+    """বাংলা: exact weighted-Jaccard prefix join; worst-case budget হলে PARTIAL, clean নয়।"""
+    if not 0 < threshold <= 1 or max_pairs < 1:
+        raise ValueError("invalid threshold/pair budget")
+    # বাংলা: repeated full digests একবার intern; per-function index compact integer keys।
+    feature_ids = {}
+    counters = []
+    for func in funcs:
+        compact = Counter()
+        for token, count in token_shingles(func.normalized_source).items():
+            identifier = feature_ids.setdefault(token, len(feature_ids))
+            compact[identifier] = count
+        counters.append(compact)
+    # বাংলা: শুধু rare prefix occurrence expand; full multiset copies memory-তে নয়।
+    lengths = [sum(counter.values()) for counter in counters]
+    frequencies = Counter(token for counter in counters for token in counter)
+    postings: dict[tuple, list[int]] = defaultdict(list)
+    changed_postings: dict[tuple, list[int]] = defaultdict(list)
+    pairs = []
+    stats = {"functions": len(funcs), "pairs_compared": 0, "budget_exhausted": False,
+             "algorithm": "weighted-jaccard-prefix-join", "max_pairs": max_pairs, "posting_hits": 0}
+    for i, counter in enumerate(counters):
+        # বাংলা: binary-float product যেমন .07*100 > 7; boundary recall যেন না হারায়।
+        prefix_len = lengths[i] - math.ceil(math.nextafter(threshold * lengths[i], -math.inf)) + 1
+        prefix = []
+        for token in sorted(counter, key=lambda token: (frequencies[token], token)):
+            remaining = prefix_len - len(prefix)
+            prefix.extend((token, n) for n in range(min(counter[token], remaining)))
+            if len(prefix) >= prefix_len:
+                break
+        seen = set()
+        # বাংলা: untouched query-তে শুধু changed posting; পুরোনো-পুরোনো quadratic traversal নয়।
+        is_changed = changed is not None and funcs[i].file in changed
+        query = postings if changed is None or is_changed else changed_postings
+        for token in prefix:
+            for j in query.get(token, ()):
+                stats["posting_hits"] += 1
+                if j in seen:
+                    continue
+                seen.add(j)
+                if min(lengths[i], lengths[j]) / max(lengths[i], lengths[j]) < threshold:
+                    continue
+                if stats["pairs_compared"] >= max_pairs:
+                    stats["budget_exhausted"] = True
+                    return pairs, stats
+                stats["pairs_compared"] += 1
+                score = shingle_similarity(counters[i], counters[j])
+                if score >= threshold:
+                    pairs.append((j, i, score))
+        for token in prefix:
+            postings[token].append(i)
+            if is_changed:
+                changed_postings[token].append(i)
+    return pairs, stats
 
 
 def detect_substring_body_similarity(
     funcs: list[FuncInfo], min_lines: int, threshold: float
 ) -> list[list[FuncInfo]]:
-    """
-    কৌশল ৪: সাবস্ট্রিং বডি সাদৃশ্য।
-    একটি ফাংশনের বডি অন্যটির প্রায় সাবস্ট্রিং হলে (>৮০% ওভারল্যাপ)।
-    লাইন-সংখ্যার বাকেট গ্রুপিং করে O(N^2) ওভারহেড এড়ানো হয়েছে।
-    """
-    # শুধু ন্যূনতম লাইনের ফাংশন
+    """বাংলা: legacy API-ও একই indexed engine ব্যবহার করে; greedy group-drop নয়।"""
     candidates = [f for f in funcs if f.body_line_count >= min_lines]
-    if not candidates:
-        return []
-
-    # লাইন সংখ্যার ভিত্তিতে সাজানো
-    candidates.sort(key=lambda f: f.body_line_count)
-
-    seen_pairs: set[tuple[str, str]] = set()
-    results: list[list[FuncInfo]] = []
-
-    # স্লাইডিং উইন্ডো: শুধুমাত্র কাছাকাছি দৈর্ঘ্যের ফাংশনগুলো তুলনা করা (দৈর্ঘ্যের অনুপাত threshold-এর নিচে হলে সম্ভব নয়)
-    for i in range(len(candidates)):
-        a = candidates[i]
-        len_a = a.body_line_count
-        max_len = int(len_a / threshold) if threshold > 0 else len_a
-
-        for j in range(i + 1, len(candidates)):
-            b = candidates[j]
-            if b.body_line_count > max_len:
-                # b অনেক বেশি দীর্ঘ — আর কোনো ম্যাচ সম্ভব নয়
-                break
-
-            if a.file == b.file:
-                continue
-            if a.structural_hash == b.structural_hash:
-                continue
-
-            pair_key = tuple(sorted((a.qname + a.file, b.qname + b.file)))
-            if pair_key in seen_pairs:
-                continue
-
-            overlap = line_overlap_ratio(a.body_lines, b.body_lines)
-            if overlap >= threshold:
-                seen_pairs.add(pair_key)
-                results.append([a, b])
-
-    return results
+    pairs, stats = indexed_similarity_pairs(candidates, threshold)
+    if stats["budget_exhausted"]:
+        raise RuntimeError("similarity budget exhausted; use canonical advisory report for coverage")
+    return [[candidates[i], candidates[j]] for i, j, _ in pairs
+            if candidates[i].structural_hash != candidates[j].structural_hash]
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -683,11 +645,11 @@ def severity_for_group(
         if len(names) > 1:
             return (
                 "🔴",
-                "অভিন্ন যুক্তি, ভিন্ন নাম — সম্ভবত কপি-পেস্ট",
+                "অভিন্ন normalized structure, ভিন্ন নাম — context review প্রয়োজন",
             )
         return (
             "🔴",
-            "অভিন্ন স্ট্রাকচারাল হ্যাশ — একই যুক্তি পুনরায় লেখা",
+            "অভিন্ন স্ট্রাকচারাল হ্যাশ — behavior equivalence-এর প্রমাণ নয়",
         )
     elif strategy == "similar_signature":
         return (
@@ -752,6 +714,8 @@ def make_func_duplicate_report(
         })
 
     return {
+        "canonical_is_heuristic": True,
+        "automatic_consolidation_allowed": False,
         "severity": emoji,
         "severity_label": description,
         "strategy": strategy,
@@ -809,6 +773,8 @@ def make_class_duplicate_report(group: list[ClassInfo]) -> dict[str, Any]:
         })
 
     return {
+        "canonical_is_heuristic": True,
+        "automatic_consolidation_allowed": False,
         "severity": "🟡",
         "severity_label": "সদৃশ ক্লাস কাঠামো — একই মেথড নাম ও সংখ্যা",
         "strategy": "similar_class",
@@ -845,7 +811,7 @@ def _append_importer_line(
     test = entry.get("test", 0)
     soft = entry.get("soft", 0)
     if prod == 0 and test == 0:
-        marker = "🗑️  0 importer — মুছার উপযুক্ত (soft ref থাকলে যাচাই করুন)"
+        marker = "⚠️  0 static importer — runtime/entrypoint/soft reference যাচাই প্রয়োজন; deletion evidence নয়"
     elif prod == 0:
         marker = f"⚠️  0 prod / {test} test importer — test আপডেট দরকার"
     else:
@@ -862,6 +828,7 @@ def format_text_report(results: dict[str, Any]) -> str:
     lines.append("═" * 70)
     lines.append("  SupremeAI ডুপ্লিকেট লজিক সনাক্তকরণ প্রতিবেদন")
     lines.append("  Duplicate Logic Detection Report")
+    lines.append("  canonical কেবল heuristic; context/consumer/regression evidence ছাড়া merge/delete নয়।")
     lines.append("═" * 70)
     lines.append("")
 
@@ -1012,7 +979,7 @@ def main() -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=textwrap.dedent("""
         উদাহরণ:
-          %(prog)s                              # ডিফল্ট: backend/ স্ক্যান
+          %(prog)s                              # ডিফল্ট: core/ স্ক্যান
           %(prog)s --json                       # JSON আউটপুট
           %(prog)s --min-lines 10               # ১০+ লাইনের ফাংশন শুধু
           %(prog)s --threshold 0.9              # ৯০%% ওভারল্যাপ প্রয়োজন
@@ -1040,8 +1007,8 @@ def main() -> int:
     parser.add_argument(
         "--path",
         type=str,
-        default=os.path.join(REPO_ROOT, "backend"),
-        help="স্ক্যান করার রুট পথ (ডিফল্ট: backend/)",
+        default=os.path.join(REPO_ROOT, "core"),
+        help="স্ক্যান করার রুট পথ (ডিফল্ট: core/)",
     )
     parser.add_argument(
         "--importer-audit",
@@ -1093,7 +1060,10 @@ def main() -> int:
 
     scan_root = args.path
     min_lines = args.min_lines
-    threshold = max(0.0, min(1.0, args.threshold))
+    threshold = args.threshold
+    if min_lines < 1 or not 0 < threshold <= 1:
+        print("Invalid min-lines/threshold", file=sys.stderr)
+        return 2
 
     # ── ধাপ ১: ফাইল সংগ্রহ ──────────────────────────────────────────
     if not os.path.isdir(scan_root):
@@ -1109,20 +1079,23 @@ def main() -> int:
     # ── ধাপ ২: ফাংশন ও ক্লাস বের করা ────────────────────────────────
     all_funcs: list[FuncInfo] = []
     all_classes: list[ClassInfo] = []
+    diagnostics = []
     parse_errors = 0
 
     for i, fpath in enumerate(py_files, 1):
         if i % 200 == 0:
             print(f"   প্রক্রিয়াকরণ: {i}/{len(py_files)}...", file=sys.stderr)
         try:
-            funcs, classes = extract_functions_from_file(fpath)
+            funcs, classes = extract_functions_from_file(fpath, min_lines=min_lines, errors=diagnostics)
             all_funcs.extend(funcs)
             all_classes.extend(classes)
         except Exception:
             parse_errors += 1
 
+    parse_errors += len(diagnostics)
+
     # ন্যূনতম লাইন ফিল্টার (কিছু কৌশলে প্রযোজ্য)
-    funcs_for_hash = all_funcs  # হ্যাশ ম্যাচে সব ফাংশন
+    funcs_for_hash = all_funcs  # বাংলা: extraction-এই সব strategy-র min-lines প্রযোজ্য
     funcs_for_sig = [f for f in all_funcs if f.body_line_count >= min_lines]
 
     print(f"   বিশ্লেষিত ফাংশন: {len(all_funcs)}, ক্লাস: {len(all_classes)}", file=sys.stderr)
@@ -1140,9 +1113,9 @@ def main() -> int:
     similar_class_groups = detect_similar_class_structure(all_classes)
 
     print("   কৌশল ৪: সাবস্ট্রিং বডি সাদৃশ্য...", file=sys.stderr)
-    substring_groups = detect_substring_body_similarity(
-        all_funcs, min_lines, threshold
-    )
+    pairs, similarity_stats = indexed_similarity_pairs(funcs_for_sig, threshold)
+    substring_groups = [[funcs_for_sig[i], funcs_for_sig[j]] for i, j, _ in pairs
+                        if funcs_for_sig[i].structural_hash != funcs_for_sig[j].structural_hash]
 
     # ── ধাপ ৪: রিপোর্ট তৈরি ────────────────────────────────────────
     # সব ডুপ্লিকেটের মোট সংখ্যা
@@ -1180,6 +1153,10 @@ def main() -> int:
             importer_counts[fpath] = {"prod": prod, "test": test, "soft": soft}
 
     results = {
+        "advisory_only": True,
+        "automatic_consolidation_allowed": False,
+        "scan_status": "PARTIAL" if parse_errors or similarity_stats["budget_exhausted"] else "COMPLETE",
+        "similarity_index": similarity_stats,
         "files_scanned": len(py_files),
         "functions_analyzed": len(all_funcs),
         "classes_analyzed": len(all_classes),
@@ -1215,7 +1192,7 @@ def main() -> int:
     )
 
     # বেরিয়া কোড
-    if parse_errors > 0 and total_duplicate_count == 0:
+    if parse_errors > 0 or similarity_stats["budget_exhausted"]:
         return 2
     if total_duplicate_count > 0:
         return 1

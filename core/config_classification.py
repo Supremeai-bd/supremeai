@@ -336,10 +336,21 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         frozenset({"backend"}),
     ),
     ConfigSpec(
+        "CONTROL_PLANE_SUPABASE_URL",
+        frozenset({ConfigClass.OPTIONAL}),
+        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
+        frozenset({"backend", "mcp"}),
+        description=(
+            "Dedicated Control-Plane Supabase URL (2nd account). Unset → primary Supabase; "
+            "set → CONTROL_PLANE_SUPABASE_KEY is mandatory (fail-closed)."
+        ),
+    ),
+    ConfigSpec(
         "CONTROL_PLANE_SUPABASE_KEY",
         frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
         frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
-        frozenset({"mcp"}),
+        frozenset({"backend", "mcp"}),
+        required_when="CONTROL_PLANE_SUPABASE_URL is set",
         description="Dedicated Control-Plane Supabase service-role key (#1694).",
     ),
     ConfigSpec(
@@ -1910,6 +1921,16 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
         frozenset({"backend"}),
         description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
+    ),
+    ConfigSpec(
+        "CONTROL_PLANE_REDIS_URL",
+        frozenset({ConfigClass.OPTIONAL}),
+        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
+        frozenset({"mcp"}),
+        description=(
+            "Dedicated Control-Plane Redis REST URL; when set it pairs with "
+            "CONTROL_PLANE_REDIS_TOKEN (never mixed with UPSTASH_REDIS_REST_TOKEN)."
+        ),
     ),
     ConfigSpec(
         "CONTROL_PLANE_REDIS_TOKEN",

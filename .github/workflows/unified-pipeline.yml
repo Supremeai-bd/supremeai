@@ -879,6 +879,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          fetch-depth: 2 # বাংলা: tested merge-এর base parent changed-only diff-এর জন্য যথেষ্ট।
       - name: Enforce LF line endings (.gitattributes)
         run: |
           git add --renormalize .
@@ -904,6 +905,20 @@ jobs:
         run: |
           echo "Running the isolated GitHub Ubuntu verification battery (Priority 3)..."
           python -m pytest "@config/ci/pr-battery.args"
+
+      # বাংলা: measured scan Tier2-তে; Tier1-এর <30s budget অক্ষত, zero-new gate অপরিবর্তিত।
+      - name: Advisory Python similarity evidence
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: python scripts/ci/detect_new_duplicates.py --scope similarity --similarity-changed-only --base-ref "${{ github.event.pull_request.base.sha }}" --report-dir similarity-pr
+      - name: Upload similarity advisory
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: similarity-pr
+          path: similarity-pr/similarity-summary.json
+          retention-days: 3
+          if-no-files-found: warn
 
       - name: Publish CI Attestation to MCP Tower
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}

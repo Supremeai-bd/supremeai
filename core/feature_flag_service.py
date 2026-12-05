@@ -55,14 +55,10 @@ def set_flag(name: str, enabled: bool) -> dict[str, Any]:
 
         if not db:
             raise RuntimeError("Supabase client not initialized")
-        db.client.table("feature_flags").upsert(
-            {
-                "feature_name": name,
-                "enabled": bool(enabled),
-                "rollout_percentage": 100,
-            },
-            on_conflict="feature_name",
-        ).execute()
+        # Atomic config_flag_set RPC (row lock + config_audit row), routed to the
+        # Control-Plane DB — the old raw upsert skipped the audit trail and
+        # always clobbered rollout_percentage back to 100.
+        db.set_feature_flag(name, enabled=bool(enabled), actor="feature_flag_service")
     except Exception as exc:
         logger.warning(f"[feature_flag_service] persist failed for '{name}': {exc}")
         raise

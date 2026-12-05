@@ -2063,6 +2063,20 @@ jobs:
         python-version: '3.11'
     - name: Run offline self-audit scan
       run: "python3 scripts/quality/self_audit_scan.py \\\n  --path . \\\n  --json self_audit_report.json \\\n  --fail-on-syntax-error\n"
+    # বাংলা: full-source advisory, নতুন workflow/gate বা automatic cleanup নয়।
+    - name: Full similarity advisory
+      if: always()
+      continue-on-error: true
+      run: python scripts/ci/detect_new_duplicates.py --scope similarity --report-dir similarity-weekly
+    - name: Upload full similarity advisory
+      if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      with:
+        name: similarity-weekly
+        path: similarity-weekly/similarity-summary.json
+        retention-days: 3
+        if-no-files-found: warn
+
     timeout-minutes: 30
 
   workflow-runs-retention:

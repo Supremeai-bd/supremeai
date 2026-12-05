@@ -1,21 +1,16 @@
 -- Migration: control_plane_dynamic_tools.sql
 -- Phase 1 — Dynamic Tool Access System (Control-Plane DB SSOT)
--- Description: system_configs (key-value SSOT), tool_access_policy (admin grants),
---              tools_registry schema fix (Phase-1 columns).
+-- Description: tool_access_policy (admin grants), tools_registry schema fix (Phase-1 columns).
+--              system_configs → view over system_config (see 20261205 migration).
 
 -- ============================================================================
--- 1. system_configs — general key-value configuration SSOT
+-- 1. system_configs — এখন আর আলাদা টেবিল নয়।
+--    বাংলা মন্তব্য: একই কাজের দুটো KV টেবিল (system_config + system_configs) ছিল।
+--    core/database/migrations/20261205_control_plane_kv_unify.sql `system_configs`-কে
+--    canonical `system_config`-এর উপর auto-updatable VIEW বানায় (config_key/config_value
+--    কলাম অক্ষত, TS upsert on_conflict=config_key চলে; version + config_audit trigger-এ)।
+--    এখানে টেবিল বানালে view-এর সাথে সংঘর্ষ হতো, তাই সরানো হলো।
 -- ============================================================================
-CREATE TABLE IF NOT EXISTS public.system_configs (
-    config_key    TEXT PRIMARY KEY,
-    config_value  JSONB NOT NULL DEFAULT '{}'::jsonb,
-    description   TEXT,
-    updated_by    TEXT,
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-COMMENT ON TABLE public.system_configs IS 'Control-Plane key-value configuration SSOT (Dynamic Tool Access Phase 1)';
 
 -- ============================================================================
 -- 2. tool_access_policy — admin-driven dynamic tool grants (SSOT)
@@ -62,14 +57,21 @@ ALTER TABLE public.tools_registry
 -- ============================================================================
 -- 4. RLS enable (fail-closed — service_role ছাড়া কেউ লিখতে পারবে না)
 -- ============================================================================
-ALTER TABLE public.system_configs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tool_access_policy ENABLE ROW LEVEL SECURITY;
 
 -- service_role-এর জন্য সর্বোচ্চ প্রবেশাধিকার (Control-Plane DB Client দিয়ে চলে)
-CREATE POLICY IF NOT EXISTS system_configs_service_role_all
-    ON public.system_configs AS PERMISSIVE FOR ALL TO service_role USING (true) WITH CHECK (true);
-
-CREATE POLICY IF NOT EXISTS tool_access_policy_service_role_all
-    ON public.tool_access_policy AS PERMISSIVE FOR ALL TO service_role USING (true) WITH CHECK (true);
+-- PostgreSQL-এ `CREATE POLICY IF NOT EXISTS` নেই (syntax error) — idempotent DO block।
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'tool_access_policy'
+      AND policyname = 'tool_access_policy_service_role_all'
+  ) THEN
+    CREATE POLICY tool_access_policy_service_role_all
+      ON public.tool_access_policy AS PERMISSIVE FOR ALL TO service_role
+      USING (true) WITH CHECK (true);
+  END IF;
+END $$;
 
 -- tools_registry-এ নতুন columns-এ RLS আগে থেকে আছে; service_role প্রবেশাধিকার অক্ষত
