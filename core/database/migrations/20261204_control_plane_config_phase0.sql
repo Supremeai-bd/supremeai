@@ -8,8 +8,8 @@
 --     `id` + `dependencies` লিখত → প্রতিটা insert PGRST204-এ fail (টেবিলে ০ row)।
 --   * feature_flags — `id`/`created_at`/`updated_at` নেই, অথচ admin endpoint সেগুলো লিখত।
 -- এই migration live schema-কেই canonical ধরে শুধু additive/backfill পরিবর্তন করে, আর
--- atomic write+audit-এর জন্য দুটো RPC (`config_set`, `config_flag_set`) ও append-only
--- `config_audit` টেবিল যোগ করে।
+-- atomic write+audit-এর জন্য `config_flag_set` RPC ও append-only `config_audit` টেবিল
+-- যোগ করে (`config_set` এখন 20261205_control_plane_kv_unify.sql-এ — single source)।
 --
 -- Portability: এই ফাইল fresh Control-Plane DB-তেও (২য় account, CONTROL_PLANE_SUPABASE_URL)
 -- হুবহু চলবে — প্রতিটা টেবিল CREATE IF NOT EXISTS, প্রতিটা কলাম ADD IF NOT EXISTS।
@@ -144,77 +144,9 @@ ALTER TABLE public.config_audit ENABLE ROW LEVEL SECURITY;
 REVOKE UPDATE, DELETE, TRUNCATE ON public.config_audit FROM PUBLIC, anon, authenticated;
 
 -- ─────────────────────────────────────────────────────────────── config_set RPC
--- Atomic: row lock → optimistic version check → upsert + version bump → audit row.
-CREATE OR REPLACE FUNCTION public.config_set(
-  p_key              text,
-  p_value            jsonb,
-  p_category         text    DEFAULT NULL,
-  p_actor            text    DEFAULT 'system',
-  p_expected_version integer DEFAULT NULL,
-  p_description      text    DEFAULT NULL
-) RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY INVOKER
-SET search_path = public, pg_temp
-AS $$
-DECLARE
-  v_found       boolean;
-  v_old_value   jsonb;
-  v_old_version integer;
-  v_old_cat     text;
-  v_new_version integer;
-  v_actor       text := coalesce(nullif(trim(p_actor), ''), 'system');
-BEGIN
-  IF p_key IS NULL OR length(trim(p_key)) = 0 THEN
-    RAISE EXCEPTION 'config key is required' USING ERRCODE = '22023';
-  END IF;
-  IF p_value IS NULL THEN
-    RAISE EXCEPTION 'config value is required (use JSON null explicitly)' USING ERRCODE = '22023';
-  END IF;
-
-  SELECT value, version, category INTO v_old_value, v_old_version, v_old_cat
-  FROM public.system_config WHERE key = p_key FOR UPDATE;
-  v_found := FOUND;
-
-  IF p_expected_version IS NOT NULL
-     AND coalesce(v_old_version, 0) <> p_expected_version THEN
-    RAISE EXCEPTION 'config version conflict for %: expected %, current %',
-      p_key, p_expected_version, coalesce(v_old_version, 0)
-      USING ERRCODE = '40001';
-  END IF;
-
-  IF v_found THEN
-    v_new_version := coalesce(v_old_version, 0) + 1;
-    UPDATE public.system_config
-       SET value = p_value,
-           category = coalesce(p_category, category),
-           description = coalesce(p_description, description),
-           version = v_new_version,
-           is_active = true,
-           updated_at = now(),
-           updated_by = v_actor
-     WHERE key = p_key;
-  ELSE
-    v_new_version := 1;
-    INSERT INTO public.system_config (key, value, category, description, version, is_active, updated_by)
-    VALUES (p_key, p_value, coalesce(p_category, 'general'), p_description, 1, true, v_actor);
-  END IF;
-
-  INSERT INTO public.config_audit
-    (table_name, record_key, action, actor, old_value, new_value, old_version, new_version)
-  VALUES
-    ('system_config', p_key, CASE WHEN v_found THEN 'update' ELSE 'create' END,
-     v_actor, v_old_value, p_value, v_old_version, v_new_version);
-
-  RETURN jsonb_build_object(
-    'key', p_key,
-    'version', v_new_version,
-    'previous_version', v_old_version,
-    'created', NOT v_found,
-    'category', coalesce(p_category, v_old_cat, 'general')
-  );
-END;
-$$;
+-- Single source: core/database/migrations/20261205_control_plane_kv_unify.sql
+-- (trigger-based version/audit/notify + one upsert). এই ফাইলের আগের IF/ELSE সংস্করণ
+-- prod-এ superseded; fresh Control-Plane DB-তে দুটো ফাইল ক্রমানুসারে চালালে একই final state।
 
 -- ─────────────────────────────────────────────────────────────── config_flag_set RPC
 CREATE OR REPLACE FUNCTION public.config_flag_set(
@@ -275,9 +207,7 @@ END;
 $$;
 
 -- Writes only through service_role (backend). anon/authenticated কখনো সরাসরি নয়।
-REVOKE ALL ON FUNCTION public.config_set(text, jsonb, text, text, integer, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.config_flag_set(text, boolean, integer, text[], text, text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.config_set(text, jsonb, text, text, integer, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.config_flag_set(text, boolean, integer, text[], text, text) TO service_role;
 
 COMMIT;
