@@ -1,0 +1,38 @@
+{
+  "_comment": "Model Registry SSOT (Phase 2) — edit here to change model selection, no code changes. Merged over DEFAULT_REGISTRY in model_registry.py.",
+  "openai": {
+    "default": "gpt-4o-mini",
+    "fast": "gpt-4o-mini",
+    "coding": "gpt-4o",
+    "vision": "gpt-4o",
+    "fallback": ["gpt-4o-mini", "gpt-4o", "gpt-3.5-turbo"]
+  },
+  "anthropic": {
+    "default": "claude-3-5-sonnet-20241022",
+    "fast": "claude-3-haiku",
+    "coding": "claude-3-5-sonnet-20241022",
+    "vision": "claude-3-5-sonnet-20241022",
+    "fallback": ["claude-3-5-sonnet-20241022", "claude-3-haiku"]
+  },
+  "google": {
+    "default": "gemini-2.5-flash",
+    "fast": "gemini-2.0-flash",
+    "coding": "gemini-2.5-pro",
+    "vision": "gemini-2.5-pro",
+    "fallback": ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-pro"]
+  },
+  "groq": {
+    "default": "llama-3.1-8b-instant",
+    "fast": "llama-3.1-8b-instant",
+    "coding": "llama-3.1-70b",
+    "vision": "llama-3.1-70b",
+    "fallback": ["llama-3.1-8b-instant", "llama-3.1-70b"]
+  },
+  "mistral": {
+    "default": "mixtral-8x7b",
+    "fast": "mixtral-8x7b",
+    "coding": "mixtral-8x7b",
+    "vision": "mixtral-8x7b",
+    "fallback": ["mixtral-8x7b"]
+  }
+}

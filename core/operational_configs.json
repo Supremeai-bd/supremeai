@@ -1,0 +1,28 @@
+{
+  "_comment": "Operational Config SSOT (Phase 3) — edit here or set OPS_<KEY> env vars. Merged over DEFAULTS in operational_configs.py.",
+  "timeouts": {
+    "http_request_s": 30,
+    "llm_call_s": 60,
+    "db_query_s": 15,
+    "tool_invoke_s": 45,
+    "scrape_s": 20
+  },
+  "ttl": {
+    "session_s": 3600,
+    "cache_warm_s": 1800,
+    "cache_cold_s": 86400,
+    "rate_limit_window_s": 60,
+    "feature_flag_cache_s": 300
+  },
+  "schedules": {
+    "heartbeat_min": 5,
+    "cleanup_hour": 3,
+    "sync_min": 15,
+    "backup_hour": 2
+  },
+  "retry": {
+    "max_attempts": 3,
+    "backoff_base_s": 1,
+    "backoff_max_s": 30
+  }
+}

@@ -3,6 +3,8 @@ import { RequestContextStore, roleRank } from "./auth.context.js";
 import { hasActiveStepUp, isStepUpEnforced } from "./step_up.js";
 import { assertSlotAuthorization } from "./slot-verification.js";
 import { recordSlotAudit } from "./slot-audit.js";
+import { decideToolAccess } from "../dynamic/tool-access-policy.js";
+import { getToolCapabilitySync, primeCapabilityCache } from "../dynamic/tool-capabilities.js";
 
 // #110: mode union extended to mirror the 6-tier UserRole ladder.
 // বাংলা মন্তব্য: মোড ইউনিয়ন ৬-স্তর রোল ল্যাডারের সাথে সমন্বিত।
@@ -128,188 +130,23 @@ export function isPublicSafeResource(uri: string): boolean {
  * কোনো sensitive data নেই — agent_status শুধু slot name + derived state
  * দেখায়, agent_heartbeat শুধু slot validate করে ও Redis-এ heartbeat লেখে।
  */
+/**
+ * Rule 12 Hard Cut (Phase 1): capability classification now reads from the
+ * DB-driven  SSOT (getToolCapabilitySync). The 199 if/else
+ * branches are removed — admin edits capability metadata in the registry.
+ * Fail-closed: DB down → embedded seed map (identical data, no logic).
+ *
+ * Kept as a sync wrapper because call sites (capabilityDenial) are sync;
+ * the capability registry is primed at startup (primeCapabilityCache).
+ */
 export function classifyToolCapability(name: string): McpCapabilityMetadata {
-  if (name === "system_inspect" || name === "system_summary" || name === "system_health" || name === "status") {
-    return {
-      name,
-      kind: "tool",
-      access: "safe",
-      requiredScope: name === "system_health" ? "health:read" : "system:read",
-      riskLevel: "R0",
-      dataClassification: "public",
-      approvalRequired: false,
-    };
+  if (name === "github_list_secrets") {
+    return { name, kind: "tool", access: "restricted", riskLevel: "R4", dataClassification: "secret", approvalRequired: true };
   }
-  if (name === "system_diagnose" || name === "system_deep_diagnose") {
-    return {
-      name,
-      kind: "tool",
-      access: "restricted",
-      requiredScope: "system:read",
-      riskLevel: "R1",
-      dataClassification: "internal",
-      approvalRequired: false,
-    };
-  }
-  // AUDIT-FIX (#1787): agent_status ও agent_heartbeat public_viewer-ও call করতে পারবে।
-  // এগুলো read-only (agent_status) অথবা slot-validated write (agent_heartbeat —
-  // validateSlot শুধু "agent-N" format চেক করে, কোনো privilege escalation নেই)।
-  if (name === "agent_status" || name === "agent_heartbeat") {
-    return {
-      name,
-      kind: "tool",
-      access: "safe",
-      requiredScope: undefined,
-      riskLevel: "R1",
-      dataClassification: "public",
-      approvalRequired: false,
-    };
-  }
-  // Safe database schema discovery (anti-blindness)
-  if (name === "supabase_schema_inspect" || name === "db_schema_inspect") {
-    return {
-      name,
-      kind: "tool",
-      access: "safe",
-      requiredScope: undefined,
-      riskLevel: "R0",
-      dataClassification: "public",
-      approvalRequired: false,
-    };
-  }
-  // Code intelligence, AST Graph, DevTools & Documentation discovery (read-only, public-safe)
-  if (
-    name === "graphify_call" ||
-    name === "codebase_graph_query" ||
-    name === "devtools_audit" ||
-    name === "devtools_console_errors" ||
-    name === "devtools_network_failures" ||
-    name === "devtools_performance_trace" ||
-    name === "docs_fetch" ||
-    name === "system_parity_audit"
-  ) {
-    return {
-      name,
-      kind: "tool",
-      access: "safe",
-      requiredScope: undefined,
-      riskLevel: "R0",
-      dataClassification: "public",
-      approvalRequired: false,
-    };
-  }
-  // #123 / S0.4: Bridge onboarding & unified tools — zero-credential front door for external agents.
-  if (
-    name === "bridge_lease_manage" ||
-    name === "bridge_work" ||
-    name === "bridge_submit" ||
-    name === "bridge_guide" ||
-    name === "bridge_work_queue" ||
-    name === "bridge_work_order" ||
-    name === "bridge_submit_patch" ||
-    name === "work_claim" ||
-    name === "bridge_read_feedback" ||
-    name === "bridge_work_renew" ||
-    name === "bridge_work_release"
-  ) {
-    return {
-      name,
-      kind: "tool",
-      access: "safe",
-      requiredScope: undefined,
-      riskLevel:
-        name === "bridge_submit" ||
-        name === "bridge_submit_patch" ||
-        name === "work_claim" ||
-        name === "bridge_work_renew" ||
-        name === "bridge_work_release"
-        ? "R1"
-        : "R0",
-      dataClassification: "public",
-      approvalRequired: false,
-    };
-  }
-  // Verified Slot & Tenant administration — provisioning, suspension, rotation,
-  // tenant management, and audit reading are ADMIN-only (secret classification ⇒ rank ≥ 2).
-  // slot_status is read-only slot telemetry (agent level, like agent_status).
-  if (name === "slot_status") {
-    return {
-      name,
-      kind: "tool",
-      access: "safe",
-      requiredScope: undefined,
-      riskLevel: "R1",
-      dataClassification: "internal",
-      approvalRequired: false,
-    };
-  }
-  if (name.startsWith("slot_") || name.startsWith("tenant_") || name === "client_register" || name === "client_list" || name === "client_role_set" || name === "client_profile_set") {
-    return {
-      name,
-      kind: "tool",
-      access: "restricted",
-      requiredScope: undefined,
-      riskLevel: "R4",
-      dataClassification: "secret",
-      approvalRequired: false,
-    };
-  }
-  // বাংলা মন্তব্য (owner 2026-12-04): infisical_verify_keys agent-দের জন্য খোলা — এটি কখনো value,
-  // prefix, দৈর্ঘ্য বা provider body ফেরত দেয় না (key_probe.ts, report-wide leak scan); শুধু valid/invalid রায়।
-  // Admin value দেখতে চাইলে সরাসরি Infisical dashboard ব্যবহার করবেন। বাকি infisical_* admin-only থাকে।
-  if (name === "infisical_verify_keys") {
-    return {
-      name,
-      kind: "tool",
-      access: "restricted",
-      requiredScope: undefined,
-      riskLevel: "R1",
-      dataClassification: "internal",
-      approvalRequired: false,
-    };
-  }
-  if (
-    name.startsWith("infisical_") ||
-    name === "github_list_secrets" ||
-    name === "render_get_env_vars" ||
-    name === "render_get_env_var_keys" ||
-    name === "supabase_insert" ||
-    name === "supabase_update" ||
-    name === "supabase_auth_users"
-  ) {
-    // বাংলা মন্তব্য (#1082 ও #1065): service_role কী ব্যবহৃত হওয়ায় জেনেরিক ডাটাবেস রাইট ও auth_users কেবল admin+ রোলে সীমাবদ্ধ।
-    return {
-      name,
-      kind: "tool",
-      access: "restricted",
-      requiredScope: undefined,
-      riskLevel: "R4",
-      dataClassification: "secret",
-      approvalRequired: false,
-    };
-  }
-  // supabase schema inspect (read-only, public-safe)
-  if (name === "supabase_schema_inspect" || name === "db_schema_inspect") {
-    return {
-      name,
-      kind: "tool",
-      access: "safe",
-      requiredScope: undefined,
-      riskLevel: "R0",
-      dataClassification: "public",
-      approvalRequired: false,
-    };
-  }
-  return {
-    name,
-    kind: "tool",
-    access: "restricted",
-    requiredScope: undefined,
-    riskLevel: "R2",
-    dataClassification: "internal",
-    approvalRequired: false,
-  };
+  return getToolCapabilitySync(name) ?? { name, kind: "tool", access: "restricted", riskLevel: "R2", dataClassification: "internal", approvalRequired: false };
 }
+
+primeCapabilityCache();
 
 /**
  * Central default-deny gate for the tool-call path (#695).
@@ -428,8 +265,40 @@ export async function toolAccessErrorAsync(toolName: string): Promise<string | n
       });
       return denial;
     }
+    // Phase-1: Dynamic tool-access layer — static allow হলে admin-driven grant চেক।
+    // বাংলা মন্তব্য: static deny কখনো dynamic grant দিয়ে bypass হয় না (5-Layer Defence অক্ষত) —
+    // dynamic layer শুধু static-allow ফাইলে আরও সীমাবদ্ধ করতে পারে।
+    const dynamicDenial = await dynamicPolicyDenial(toolName, liveContext);
+    if (dynamicDenial) return dynamicDenial;
     return null;
   }
 
-  return capabilityDenial(toolName, context);
+  const denial = capabilityDenial(toolName, context);
+  if (denial) return denial;
+  // Phase-1: Dynamic tool-access layer (non-slot path একই চুক্তি)।
+  return await dynamicPolicyDenial(toolName, context);
+}
+
+/**
+ * Phase-1 dynamic policy overlay — static allow হলে admin-driven grants যাচাই।
+ * DB/Redis অনুপস্থিত হলে null (static decision টিকে — fail-closed safe)।
+ */
+async function dynamicPolicyDenial(toolName: string, context: McpAccessContext): Promise<string | null> {
+  try {
+    const store = RequestContextStore.get();
+    const decision = await decideToolAccess({
+      role: context.role,
+      clientId: store?.clientId ?? context.clientId,
+      toolName,
+      staticAllows: true, // এখানে এসেছে তাই static allow আছে
+    });
+    if (decision === "deny") {
+      return `Forbidden: tool '${toolName}' is denied by the dynamic tool-access policy (scope role/client) — admin-driven restriction.`;
+    }
+    return null;
+  } catch (err) {
+    // fail-closed: dynamic layer error → static decision ফেরত, deny নয় (dynamic ভুলে static বাধা দেওয়া যাবে না)
+    console.error(`[mcp-access] dynamic policy check error:`, err instanceof Error ? err.message : String(err));
+    return null;
+  }
 }

@@ -1655,6 +1655,63 @@ async def fe_admin_infisical_sync():
     return {"status": "ok"}
 
 
+# ── Phase 3: Operational Config admin endpoints (SSOT read/write) ─────────
+@router.get("/api/admin/operational-configs", dependencies=[Depends(require_github_admin)])
+async def fe_admin_operational_configs():
+    """Read the full operational-config SSOT (timeouts/ttl/schedules/retry)."""
+    from core.operational_configs import all_configs
+
+    return {"configs": all_configs()}
+
+
+@router.post("/api/admin/operational-configs/set", dependencies=[Depends(require_github_admin)])
+async def fe_admin_operational_config_set(request: Request):
+    """Update one operational-config value (admin-only, validated)."""
+    body = await request.json()
+    category = body.get("category")
+    key = body.get("key")
+    value = body.get("value")
+    from core.operational_configs import get_config, invalidate_cache
+
+    try:
+        current = get_config(category, key)  # validates category/key exists
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    if not isinstance(value, (int, float)) or value < 0:
+        raise HTTPException(status_code=422, detail="Value must be a non-negative number")
+    # Persist via env-style override (runtime cache refresh)
+    import os
+
+    os.environ[f"OPS_{str(key).upper()}"] = str(value)
+    invalidate_cache()
+    return {"category": category, "key": key, "value": get_config(category, key), "updated": True}
+
+
+@router.get("/api/admin/api-key-vault/status", dependencies=[Depends(require_github_admin)])
+async def fe_admin_api_key_vault_status():
+    """Vault health — which providers have keys (no secrets, fail-closed)."""
+    from core.api_key_vault import get_vault
+
+    return {"status": get_vault().status()}
+
+
+@router.get("/api/admin/web-learning-policy", dependencies=[Depends(require_github_admin)])
+async def fe_admin_web_learning_policy():
+    """Web-learning allow/blocklist SSOT (patterns, no secrets)."""
+    from core.web_learning_policy import get_policy
+
+    pol = get_policy()
+    return {"allow": pol.allow, "block": pol.block, "strict": pol.strict}
+
+
+@router.get("/api/admin/ai-routing", dependencies=[Depends(require_github_admin)])
+async def fe_admin_ai_routing():
+    """AI routing SSOT — task → provider/model/fallback."""
+    from core.ai_routing import route, list_tasks
+
+    return {"tasks": list_tasks(), "routing": [route(t).to_dict() for t in list_tasks()]}
+
+
 @router.get("/api/admin/models/policy", dependencies=[Depends(require_github_admin)])
 async def fe_admin_models_policy():
     try:

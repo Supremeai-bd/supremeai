@@ -1,0 +1,144 @@
+"""Phase 3 — Operational Config SSOT (timeouts, TTLs, schedules).
+
+Consolidates scattered operational constants (timeouts, cache TTLs, schedule
+intervals, retry budgets) into ONE validated, env-overridable SSOT. Mirrors
+the control-plane ``system_configs`` / ``config_registry`` doctrine:
+fail-closed (unknown key → default), zod-style validation, env override.
+
+Categories:
+  - timeouts:      per-operation timeouts (seconds)
+  - ttl:           cache / session TTLs (seconds)
+  - schedules:     cron-like interval overrides
+  - retry:         retry budgets (attempts, backoff)
+
+Edit ``operational_configs.json`` or set env vars (OPS_<KEY>) to change.
+"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+# ── Embedded defaults (SSOT seed) ───────────────────────────────────────────
+DEFAULTS: dict[str, dict[str, Any]] = {
+    "timeouts": {
+        "http_request_s": 30,
+        "llm_call_s": 60,
+        "db_query_s": 15,
+        "tool_invoke_s": 45,
+        "scrape_s": 20,
+    },
+    "ttl": {
+        "session_s": 3600,
+        "cache_warm_s": 1800,
+        "cache_cold_s": 86400,
+        "rate_limit_window_s": 60,
+        "feature_flag_cache_s": 300,
+    },
+    "schedules": {
+        "heartbeat_min": 5,
+        "cleanup_hour": 3,
+        "sync_min": 15,
+        "backup_hour": 2,
+    },
+    "retry": {
+        "max_attempts": 3,
+        "backoff_base_s": 1,
+        "backoff_max_s": 30,
+    },
+}
+
+_VALID_CATEGORIES = frozenset(DEFAULTS.keys())
+
+_JSON_PATH = Path(__file__).resolve().parent / "operational_configs.json"
+
+
+def load_json_dict(path: Path) -> dict[str, Any]:
+    if path.exists():
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                return {k: v for k, v in data.items() if not k.startswith("_")}
+        except (OSError, json.JSONDecodeError):
+            pass
+    return {}
+
+
+def _load_json() -> dict[str, dict[str, Any]]:
+    return load_json_dict(_JSON_PATH)
+
+
+def _validate(cfg: dict[str, dict[str, Any]]) -> None:
+    for cat, vals in cfg.items():
+        if cat not in _VALID_CATEGORIES:
+            raise ValueError(f"Unknown operational category: {cat!r}")
+        if not isinstance(vals, dict):
+            raise ValueError(f"Category {cat!r} must be a dict")
+        for k, v in vals.items():
+            if not isinstance(v, (int, float)) or v < 0:
+                raise ValueError(f"Invalid value {v!r} for {cat}.{k}")
+
+
+def _build() -> dict[str, dict[str, Any]]:
+    merged = {c: dict(vals) for c, vals in DEFAULTS.items()}
+    for cat, vals in _load_json().items():
+        if cat not in merged:
+            merged[cat] = {}
+        merged[cat].update(vals)
+    _validate(merged)
+    return merged
+
+
+_CACHE: dict[str, dict[str, Any]] | None = None
+
+
+def _registry() -> dict[str, dict[str, Any]]:
+    global _CACHE
+    if _CACHE is None:
+        _CACHE = _build()
+    return _CACHE
+
+
+def get_config(category: str, key: str | None = None) -> Any:
+    """Resolve one value or a whole category. Env override: OPS_<UPPER_KEY>."""
+    registry = _registry()
+    if category not in registry:
+        raise ValueError(f"Unknown operational category: {category!r}")
+    if key is None:
+        return dict(registry[category])
+    if key not in registry[category]:
+        raise ValueError(f"Unknown key {key!r} in {category!r}")
+    env_val = os.environ.get(f"OPS_{key.upper()}")
+    if env_val is not None:
+        try:
+            return type(registry[category][key])(env_val)
+        except (ValueError, TypeError):
+            return registry[category][key]
+    return registry[category][key]
+
+
+def get_timeout(name: str) -> int:
+    return int(get_config("timeouts", name))
+
+
+def get_ttl(name: str) -> int:
+    return int(get_config("ttl", name))
+
+
+def get_schedule(name: str) -> int:
+    return int(get_config("schedules", name))
+
+
+def get_retry(name: str) -> int:
+    return int(get_config("retry", name))
+
+
+def all_configs() -> dict[str, dict[str, Any]]:
+    return {c: dict(vals) for c, vals in _registry().items()}
+
+
+def invalidate_cache() -> None:
+    global _CACHE
+    _CACHE = None

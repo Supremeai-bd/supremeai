@@ -336,6 +336,13 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         frozenset({"backend"}),
     ),
     ConfigSpec(
+        "CONTROL_PLANE_SUPABASE_KEY",
+        frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
+        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
+        frozenset({"mcp"}),
+        description="Dedicated Control-Plane Supabase service-role key (#1694).",
+    ),
+    ConfigSpec(
         "SUPABASE_SERVICE_ROLE_KEY",
         frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
         frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
@@ -1903,6 +1910,13 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
         frozenset({"backend"}),
         description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
+    ),
+    ConfigSpec(
+        "CONTROL_PLANE_REDIS_TOKEN",
+        frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
+        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
+        frozenset({"mcp"}),
+        description="Dedicated Control-Plane Redis/Upstash token (#1694).",
     ),
     ConfigSpec(
         "RESEND_API_KEY",

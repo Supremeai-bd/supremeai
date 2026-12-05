@@ -99,8 +99,10 @@ class QuotaEnforcer:
         if pricing_path:
             self.pricing_path = Path(pricing_path)
         else:
-            default = Path(__file__).resolve().parents[3] / "backend" / "config" / "pricing_tiers.json"
-            self.pricing_path = default
+            # SSOT: single shared loader resolves the real core/config file
+            # (was silently broken: pointed at non-existent backend/config).
+            from core.services.billing.pricing_tiers_ssot import pricing_tiers_path
+            self.pricing_path = pricing_tiers_path()
 
         self.pricing_tiers = self._load_pricing_tiers()
         self.db_session: Any = None

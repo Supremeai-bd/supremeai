@@ -2,6 +2,7 @@ import { IncidentAlert } from "../health/incident.js";
 import { builtInRules } from "./rules.js";
 import { globalActionExecutor } from "../actions/executor.js";
 import { globalKillSwitch } from "./killswitch.js";
+import { resolveAutonomyThreshold } from "../dynamic/policy-rules.js";
 
 export class RemediationEngine {
   private autoExecuteThreshold = 0.95;
@@ -10,8 +11,11 @@ export class RemediationEngine {
 
   /**
    * Evaluates an incident against all rules and attempts to auto-fix.
+   * Autonomy threshold is DB-backed (Phase 2, B12) with static 0.95 fallback (fail-closed).
    */
   public async evaluateAndFix(incident: IncidentAlert): Promise<void> {
+    // Phase 2 (B12): resolve DB-backed auto-execute threshold; DB down → 0.95 fallback
+    const threshold = await resolveAutonomyThreshold(this.autoExecuteThreshold);
     if (!globalKillSwitch.isAutonomyEnabled()) {
       console.log(`[REMEDIATION] Ignored incident ${incident.id} because Autonomy is DISABLED.`);
       return;
@@ -41,8 +45,8 @@ export class RemediationEngine {
         this.lastRemediated.set(incident.provider, Date.now());
 
         // 3. Execute based on confidence
-        if (rule.confidence >= this.autoExecuteThreshold) {
-           console.log(`[REMEDIATION] Confidence >= ${this.autoExecuteThreshold}. Attempting AUTO-FIX...`);
+        if (rule.confidence >= threshold) {
+           console.log(`[REMEDIATION] Confidence >= ${threshold}. Attempting AUTO-FIX...`);
 
            // SECURITY (#698): high confidence no longer bypasses HITL via the
            // removed "SYS-AUTO-FIX" override magic string. The plan goes through
@@ -51,7 +55,7 @@ export class RemediationEngine {
            const res = await globalActionExecutor.execute(plan);
            console.log(`[REMEDIATION] Auto-Fix Result:`, res);
         } else {
-           console.log(`[REMEDIATION] Confidence < ${this.autoExecuteThreshold}. Triggering manual execution pipeline...`);
+           console.log(`[REMEDIATION] Confidence < ${threshold}. Triggering manual execution pipeline...`);
            const res = await globalActionExecutor.execute(plan);
            console.log(`[REMEDIATION] Execution pipelined:`, res);
         }
