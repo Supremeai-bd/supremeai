@@ -80,6 +80,17 @@ def _require_db():
     return db
 
 
+def _flags_table(db):
+    """feature_flags lives in the Control-Plane DB — route via the shared seam
+    (dedicated CONTROL_PLANE_SUPABASE_URL when set, else service_role/primary)."""
+    from database.control_plane_client import control_plane_handle
+
+    try:
+        return control_plane_handle(db).table("feature_flags")
+    except ConfigBackendUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
 def _row_to_flag(row: dict) -> dict:
     return {
         # feature_name IS the primary key (no numeric id column in prod).
@@ -120,7 +131,7 @@ def get_feature_flags():
     """
     db = _require_db()
     try:
-        res = db.client.table("feature_flags").select("*").execute()
+        res = _flags_table(db).select("*").execute()
     except Exception as exc:
         logger.warning(f"[feature-flags] table read failed: {exc}")
         raise HTTPException(
@@ -193,7 +204,7 @@ def update_feature_flag(
     db = _require_db()
     try:
         existing = (
-            db.client.table("feature_flags")
+            _flags_table(db)
             .select("feature_name")
             .eq("feature_name", flag_id)
             .execute()

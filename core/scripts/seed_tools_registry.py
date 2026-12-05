@@ -352,7 +352,11 @@ def seed_tools():
         )
 
     try:
-        db.service_client.table("tools_registry").upsert(records, on_conflict="tool_id").execute()
+        from database.control_plane_client import control_plane_handle
+
+        control_plane_handle(db).table("tools_registry").upsert(
+            records, on_conflict="tool_id"
+        ).execute()
         logger.success(f"✅ Seeded {len(records)} tools successfully.")
         return True
     except Exception as e:

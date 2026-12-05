@@ -89,7 +89,11 @@ def test_group_b_tables_never_use_rls_bound_client(relative_path, tables):
         # ALL occurrences of "table(\"<table>\")" in the file, minus a
         # tolerated `.table("evolution_logs")` inside comments/docstrings.
         all_occurrences = source.count(f'.table("{table}")')
-        safe_occurrences = source.count(f'.service_client.table("{table}")')
+        # Control-Plane seam (database/control_plane_client.py) is service-role
+        # by construction — pinned by test_control_plane_seam_is_service_role_first.
+        safe_occurrences = source.count(f'.service_client.table("{table}")') + source.count(
+            f'control_plane_handle(db).table("{table}")'
+        )
         assert all_occurrences > 0, (
             f'expected at least one .table("{table}") call in {relative_path}; '
             "update GROUP_B_CALL_SITES if the code moved"
@@ -101,6 +105,23 @@ def test_group_b_tables_never_use_rls_bound_client(relative_path, tables):
             "(see migrations/legacy/17_enable_rls.sql + 18_fix_missing_rls_policies.sql) -- "
             "any write through the plain .client will fail with 42501 in production."
         )
+
+
+def test_control_plane_seam_is_service_role_first():
+    """The seam accepted above must keep reaching control-plane tables through a
+    service-role client: the dedicated CONTROL_PLANE_SUPABASE_KEY client, else
+    ``service_client``; the bare ``.client`` is only the last resort that
+    SupabaseDB.__init__ itself aliases when no service key exists."""
+    source = _source_of("database/control_plane_client.py")
+    tree = ast.parse(source)
+    handle_src = None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == "control_plane_handle":
+            handle_src = ast.get_source_segment(source, node)
+    assert handle_src is not None, "control_plane_handle not found"
+    assert 'getattr(db, "service_client", None) or getattr(db, "client", None)' in handle_src
+    assert handle_src.index('"dedicated"') < handle_src.index('"service_client"')
+    assert 'target.mode == "misconfigured"' in handle_src
 
 
 def test_client_and_service_client_are_independent_attributes():
