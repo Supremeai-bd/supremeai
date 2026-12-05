@@ -17,172 +17,157 @@ from core.monitoring.logging_config import logger
 ALL_ROUTERS = [
     # ---- Core & User Routes ----
     # Phase 1: formerly orphaned feature routes are now centrally registered.
-    {"path": "api.routes.artifacts", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.kernel_dispatch", "prefix": "", "is_admin": False, "is_critical": True},
-    {"path": "api.routes.task_gateway", "prefix": "", "is_admin": False, "is_critical": True},
-    {"path": "api.routes.browser", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.artifacts", "prefix": "", "is_critical": False},
+    {"path": "api.routes.kernel_dispatch", "prefix": "", "is_critical": True},
+    {"path": "api.routes.task_gateway", "prefix": "", "is_critical": True},
+    {"path": "api.routes.browser", "prefix": "", "is_critical": False},
     {
         "path": "api.routes.branch_conversations",
         "prefix": "",
-        "is_admin": False,
         "is_critical": False,
     },
     {
         "path": "api.routes.browser_action_registry",
         "prefix": "",
-        "is_admin": False,
         "is_critical": False,
     },
-    {"path": "api.routes.chat_export", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.chat_search", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.chat_upload", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.chat_export", "prefix": "", "is_critical": False},
+    {"path": "api.routes.chat_search", "prefix": "", "is_critical": False},
+    {"path": "api.routes.chat_upload", "prefix": "", "is_critical": False},
     # ERR-B01 (defect register 2026-09-15): Project Spaces CRUD — real backend
     # for the formerly-static /projects page. Own APIRouter prefix (/api/v1/projects).
-    {"path": "api.routes.projects", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.projects", "prefix": "", "is_critical": False},
     {
         "path": "api.routes.code_dependency_graph",
         "prefix": "",
-        "is_admin": False,
         "is_critical": False,
     },
-    {"path": "api.routes.deep_research", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.prompt_templates", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.reasoning", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.deep_research", "prefix": "", "is_critical": False},
+    {"path": "api.routes.prompt_templates", "prefix": "", "is_critical": False},
+    {"path": "api.routes.reasoning", "prefix": "", "is_critical": False},
     # Core API → Cognitive dispatcher: authenticated pipeline entry point.
-    {"path": "api.routes.cognitive_pipeline", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.scheduled_tasks", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.share", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.slash_commands", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.memory", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.cognitive_pipeline", "prefix": "", "is_critical": False},
+    {"path": "api.routes.scheduled_tasks", "prefix": "", "is_critical": False},
+    {"path": "api.routes.share", "prefix": "", "is_critical": False},
+    {"path": "api.routes.slash_commands", "prefix": "", "is_critical": False},
+    {"path": "api.routes.memory", "prefix": "", "is_critical": False},
     {
         "path": "api.routes.unified_memory_api",
         "prefix": "",
-        "is_admin": False,
         "is_critical": False,
     },
-    {"path": "api.routes.task", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.capabilities", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.task", "prefix": "", "is_critical": False},
+    {"path": "api.routes.capabilities", "prefix": "", "is_critical": False},
     # FCC (Federated Capability Circles): topology/health are user-gated,
     # POST /dispatch enforces admin auth inside the router itself.
-    {"path": "api.routes.circles", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.social_growth", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.markdown", "prefix": "/api/v1", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.simulator", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.stream", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.media", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.graph", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.circles", "prefix": "", "is_critical": False},
+    {"path": "api.routes.social_growth", "prefix": "", "is_critical": False},
+    {"path": "api.routes.markdown", "prefix": "/api/v1", "is_critical": False},
+    {"path": "api.routes.simulator", "prefix": "", "is_critical": False},
+    {"path": "api.routes.stream", "prefix": "", "is_critical": False},
+    {"path": "api.routes.media", "prefix": "", "is_critical": False},
+    {"path": "api.routes.graph", "prefix": "", "is_critical": False},
     {
         "path": "api.routes.marketplace_endpoints",
         "prefix": "",
-        "is_admin": False,
         "is_critical": False,
     },
-    {"path": "api.routes.auth", "prefix": "/api/v1", "is_admin": False, "is_critical": True},
-    {"path": "api.routes.auth", "prefix": "/api", "is_admin": False, "is_critical": True},
-    {"path": "api.routes.studio_compat", "prefix": "/api/v1", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.studio_compat", "prefix": "/api", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.onboarding", "prefix": "/api/v1", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.auth", "prefix": "/api/v1", "is_critical": True},
+    {"path": "api.routes.auth", "prefix": "/api", "is_critical": True},
+    {"path": "api.routes.studio_compat", "prefix": "/api/v1", "is_critical": False},
+    {"path": "api.routes.studio_compat", "prefix": "/api", "is_critical": False},
+    {"path": "api.routes.onboarding", "prefix": "/api/v1", "is_critical": False},
     {
         "path": "api.routes.localization",
         "prefix": "/api/v1",
-        "is_admin": False,
         "is_critical": False,
     },
-    {"path": "api.routes.analytics", "prefix": "/api/v1", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.email", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.github", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.gitlab", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.config_routes", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.cognitive", "prefix": "/api/v1", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.analytics", "prefix": "/api/v1", "is_critical": False},
+    {"path": "api.routes.email", "prefix": "", "is_critical": False},
+    {"path": "api.routes.github", "prefix": "", "is_critical": False},
+    {"path": "api.routes.gitlab", "prefix": "", "is_critical": False},
+    {"path": "api.routes.config_routes", "prefix": "", "is_critical": False},
+    {"path": "api.routes.cognitive", "prefix": "/api/v1", "is_critical": False},
     {
         "path": "api.routes.cache_predictions",
         "prefix": "/api/v1",
-        "is_admin": False,
         "is_critical": False,
     },
     {
         "path": "api.routes.healing_stats",
         "prefix": "/api/v1",
-        "is_admin": False,
         "is_critical": False,
     },
-    {"path": "api.routes.repos", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.repos", "prefix": "", "is_critical": False},
     # ERR-H07 two-surface agent contract (drift-guarded by
     # backend/tests/api/test_agent_execute_contract.py):
     #   api.routes.agents → /api/agents        (USER token, read-only catalog/status)
     #   api.routes.agent  → /api/v1/agents     (INTEGRATION JWT, canonical execution)
-    {"path": "api.routes.agents", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.agent", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.agents", "prefix": "", "is_critical": False},
+    {"path": "api.routes.agent", "prefix": "", "is_critical": False},
     {
         "path": "agents.code_vulnerability_scanner_agent",
         "prefix": "",
         "is_admin": True,
         "is_critical": False,
     },
-    {"path": "api.routes.tools_registry", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.skills", "prefix": "/api", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.files", "prefix": "/api", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.usage_metrics", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.sso", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.api_keys", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.ci_webhooks", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.merge_learning", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.n8n_webhooks", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.tools_registry", "prefix": "", "is_critical": False},
+    {"path": "api.routes.skills", "prefix": "/api", "is_critical": False},
+    {"path": "api.routes.files", "prefix": "/api", "is_critical": False},
+    {"path": "api.routes.usage_metrics", "prefix": "", "is_critical": False},
+    {"path": "api.routes.sso", "prefix": "", "is_critical": False},
+    {"path": "api.routes.api_keys", "prefix": "", "is_critical": False},
+    {"path": "api.routes.ci_webhooks", "prefix": "", "is_critical": False},
+    {"path": "api.routes.merge_learning", "prefix": "", "is_critical": False},
+    {"path": "api.routes.n8n_webhooks", "prefix": "", "is_critical": False},
     {
         "path": "api.routes.task_workspace",
         "prefix": "/api/v1",
-        "is_admin": False,
         "is_critical": False,
     },
 
     # R10 FIX: SSE stream for the /chat route (lightweight HTTP transport)
-    {"path": "api.routes.stream_chat_sse", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.stream_chat_sse", "prefix": "", "is_critical": False},
     {
         "path": "api.routes.agent_workspace",
         "prefix": "/api/v1",
-        "is_admin": False,
         "is_critical": False,
     },
     {
         "path": "api.routes.integrations",
         "prefix": "/api/v1",
-        "is_admin": False,
         "is_critical": False,
     },
-    {"path": "api.routes.admin_v1", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.admin_v1", "prefix": "", "is_critical": False},
     {
         "path": "api.routes.agent_action",
         "prefix": "/api/v1",
-        "is_admin": False,
         "is_critical": False,
     },
-    # {"path": "api.routes.websocket_hitl", "prefix": "", "is_admin": False, "is_critical": False},
+    # {"path": "api.routes.websocket_hitl", "prefix": "", "is_critical": False},
     # R10 FIX: SSE stream for the HITL route
-    {"path": "api.routes.stream_hitl_sse", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.syncguard", "prefix": "/api/v1", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.stream_hitl_sse", "prefix": "", "is_critical": False},
+    {"path": "api.routes.syncguard", "prefix": "/api/v1", "is_critical": False},
     {
         "path": "api.routes.session_stream",
         "prefix": "/api",
-        "is_admin": False,
         "is_critical": False,
     },
     {
         "path": "api.routes.realtime_dashboard",
         "prefix": "",
-        "is_admin": False,
         "is_critical": False,
     },
-    {"path": "api.routes.ci_dashboard_api", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.living_engine", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.scraper", "prefix": "/api/v1", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.kaggle", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.ci_dashboard_api", "prefix": "", "is_critical": False},
+    {"path": "api.routes.living_engine", "prefix": "", "is_critical": False},
+    {"path": "api.routes.scraper", "prefix": "/api/v1", "is_critical": False},
+    {"path": "api.routes.kaggle", "prefix": "", "is_critical": False},
     {
         "path": "api.routes.dock_integrations",
         "prefix": "/api",
-        "is_admin": False,
         "is_critical": False,
     },
-    # {"path": "api.routes.websocket_voice", "prefix": "", "is_admin": False, "is_critical": False},
+    # {"path": "api.routes.websocket_voice", "prefix": "", "is_critical": False},
     # #1832: stream_voice_sse removed — zero consumers (feature_parity_baseline
     # listed it as an orphan endpoint); the live voice transport is the
     # re-mounted websocket_voice below (CommandCenter connects /ws/voice).
@@ -194,43 +179,40 @@ ALL_ROUTERS = [
     #   - session_takeover  → WS /ws/session/{id}/takeover — ScreencastViewer,
     #                          sessionCockpitStore
     #   - websocket_voice   → WS /ws/voice — CommandCenter voice realtime
-    {"path": "api.routes.events", "prefix": "/api", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.session_takeover", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.websocket_voice", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.events", "prefix": "/api", "is_critical": False},
+    {"path": "api.routes.session_takeover", "prefix": "", "is_critical": False},
+    {"path": "api.routes.websocket_voice", "prefix": "", "is_critical": False},
     {
         "path": "tools.collaborative_editor",
         "prefix": "/api/v1",
-        "is_admin": False,
         "is_critical": False,
     },
-    {"path": "tools.code.image_to_code", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "tools.code.image_to_code", "prefix": "", "is_critical": False},
     {
         "path": "tools.learning.style_learner",
         "prefix": "/api",
-        "is_admin": False,
         "is_critical": False,
     },
     # Mount-hygiene (2026-09-15): the api.routes.codeflow entry used to sit
     # here, but codeflow.py is a legacy re-export shim that re-exports the SAME
     # router object as api.routes.code_dependency_graph (registry entry above)
     # — mounting both double-registered every /api/codeflow route.
-    {"path": "api.routes.feedback", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.feedback", "prefix": "", "is_critical": False},
     {
         "path": "tools.media.multilingual_tts",
         "prefix": "/api",
-        "is_admin": False,
         "is_critical": False,
     },
-    {"path": "api.routes.voice", "prefix": "/api/voice", "is_admin": False, "is_critical": False},
-    {"path": "tools.comment_thread_ai", "prefix": "/api", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.mobile_bff", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.payments", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.voice", "prefix": "/api/voice", "is_critical": False},
+    {"path": "tools.comment_thread_ai", "prefix": "/api", "is_critical": False},
+    {"path": "api.routes.mobile_bff", "prefix": "", "is_critical": False},
+    {"path": "api.routes.payments", "prefix": "", "is_critical": False},
     # বাংলা মন্তব্য (#1580): এই router-এ আর login নেই (Firebase admin-login পথ সরানো)। বাকি
     # ১৭টি endpoint প্রত্যেকে নিজস্ব `Depends(get_current_admin)` বহন করে; auth-semantics
     # অপরিবর্তিত রাখতে router-level flag (is_admin=False) যেমন ছিল তেমনই।
     # Issue #683 Section 1: moved from core.admin_routes → api.routes.admin_routes
     # (core must never import api; the admin router imports api.dependencies).
-    {"path": "api.routes.admin_routes", "prefix": "", "is_admin": False, "is_critical": True},
+    {"path": "api.routes.admin_routes", "prefix": "", "is_critical": True},
     # RESTORE-AND-WIRE (2026-09-14): /api/v1/gateway proxy (rate-limited
     # forward + capability dispatch) restored and mounted; admin flag adds
     # router-level get_current_user_token to every endpoint (its /forward
@@ -249,35 +231,30 @@ ALL_ROUTERS = [
     {
         "path": "api.routes.maintenance",
         "prefix": "/api/v1",
-        "is_admin": False,
         "is_critical": False,
     },
-    {"path": "api.routes.sandbox_api", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.pr_review_api", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.v1.telemetry", "prefix": "/api", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.sandbox_api", "prefix": "", "is_critical": False},
+    {"path": "api.routes.pr_review_api", "prefix": "", "is_critical": False},
+    {"path": "api.v1.telemetry", "prefix": "/api", "is_critical": False},
     {
         "path": "tools.social.telegram_bot.router",
         "prefix": "/api/v1",
-        "is_admin": False,
         "is_critical": False,
     },
-    {"path": "api.routes.keys", "prefix": "/api/v1", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.keys", "prefix": "/api/v1", "is_critical": False},
     {
         "path": "api.routes.conversations",
         "prefix": "/api/v1",
-        "is_admin": False,
         "is_critical": False,
     },
     {
         "path": "api.routes.inbox",
         "prefix": "/api/v1",
-        "is_admin": False,
         "is_critical": False,
     },
     {
         "path": "api.routes.devices",
         "prefix": "/api/v1",
-        "is_admin": False,
         "is_critical": False,
     },
     # বাংলা মন্তব্য (#1194 P0 fix, 2026-12-02): রিয়েল-টাইম ক্রস-ডিভাইস সিঙ্ক হাব মাউন্ট।
@@ -288,19 +265,17 @@ ALL_ROUTERS = [
     {
         "path": "api.routes.sync_realtime",
         "prefix": "/api/v1",
-        "is_admin": False,
         "is_critical": False,
     },
     {
         "path": "api.routes.conversations",
         "prefix": "/api",
-        "is_admin": False,
         "is_critical": False,
     },
     # ---- Critical Routes ----
-    {"path": "api.routes.llm_gateway_routes", "prefix": "", "is_admin": False, "is_critical": True},
-    {"path": "api.routes.knowledge", "prefix": "/api", "is_admin": False, "is_critical": True},
-    {"path": "api.routes.billing_api", "prefix": "", "is_admin": False, "is_critical": True},
+    {"path": "api.routes.llm_gateway_routes", "prefix": "", "is_critical": True},
+    {"path": "api.routes.knowledge", "prefix": "/api", "is_critical": True},
+    {"path": "api.routes.billing_api", "prefix": "", "is_critical": True},
     # ---- Admin & Health Routes ----
     {
         # #1833: the router carries its own /admin-api prefix — a previous
@@ -308,12 +283,11 @@ ALL_ROUTERS = [
         # that no docstring or frontend consumer ever called.
         "path": "api.routes.health_aggregation",
         "prefix": "",
-        "is_admin": False,
         "is_critical": False,
     },
-    {"path": "api.routes.health", "prefix": "/api/v1", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.public_config", "prefix": "/api", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.preferences", "prefix": "/api", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.health", "prefix": "/api/v1", "is_critical": False},
+    {"path": "api.routes.public_config", "prefix": "/api", "is_critical": False},
+    {"path": "api.routes.preferences", "prefix": "/api", "is_critical": False},
     {"path": "api.routes.simulator_admin", "prefix": "", "is_admin": True, "is_critical": False},
     # site_actions re-exports browser_action_registry's admin-gated router;
     # the canonical entry above already mounts the same endpoints.
@@ -326,7 +300,7 @@ ALL_ROUTERS = [
     {"path": "api.routes.evolution", "prefix": "/api/v1", "is_admin": True, "is_critical": False},
     # Issue #446: SSE bridge the EvolutionForge DebateOverlay has always called
     # (router module declares its own /api/v1/swarm prefix).
-    {"path": "api.routes.swarm_stream", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.swarm_stream", "prefix": "", "is_critical": False},
     {
         "path": "api.routes.agent_breeding",
         "prefix": "/api/v1",
@@ -366,10 +340,10 @@ ALL_ROUTERS = [
     # CI FIX: Also register individual Tier-S modules directly so the API
     # contract diff analyzer can discover their @router decorators.
     # (tier_s_routes.py uses a tuple list, not @router decorators in-file.)
-    {"path": "api.routes.ecosystem", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.ecosystem", "prefix": "", "is_critical": False},
     {"path": "api.routes.ecosystem_admin", "prefix": "", "is_admin": True, "is_critical": False},
-    {"path": "api.routes.global_memory", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.zero_cost", "prefix": "/api/v1", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.global_memory", "prefix": "", "is_critical": False},
+    {"path": "api.routes.zero_cost", "prefix": "/api/v1", "is_critical": False},
     # AUD-3.5 / Phase 4: the HITL approval REST surface was previously never
     # mounted (dead end: events were visible but could never be decided). The
     # router itself enforces verify_admin_session_fail_closed on every route.
@@ -391,9 +365,9 @@ ALL_ROUTERS = [
     # the WS endpoint; admin routing flag additionally applies the token dependency.
     {"path": "api.routes.service_topology", "prefix": "", "is_admin": True, "is_critical": False},
     # Canonical browser-facing broker for service discovery and health.
-    {"path": "api.routes.control_plane", "prefix": "", "is_admin": False, "is_critical": True},
+    {"path": "api.routes.control_plane", "prefix": "", "is_critical": True},
     # MCP Control Tower live telemetry proxy (frontend AdminMcpTowerView).
-    {"path": "api.routes.mcp_tower", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.mcp_tower", "prefix": "", "is_critical": False},
     {
         "path": "api.routes.intelligence_insights",
         "prefix": "",
@@ -404,7 +378,6 @@ ALL_ROUTERS = [
     {
         "path": "api.routes.workspace_capabilities",
         "prefix": "",
-        "is_admin": False,
         "is_critical": False,
     },
     # Admin Command Center aggregated metrics, controls and submodules
@@ -413,8 +386,8 @@ ALL_ROUTERS = [
     {"path": "api.routes.crawler_admin", "prefix": "", "is_admin": True, "is_critical": False},
     # Universal Zero-Complexity Interface (Phase 1): modular connection engine +
     # execution-mode self-service. All routes auth-guarded; no secrets handled.
-    {"path": "api.routes.connections", "prefix": "", "is_admin": False, "is_critical": True},
-    {"path": "api.routes.access", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.connections", "prefix": "", "is_critical": True},
+    {"path": "api.routes.access", "prefix": "", "is_critical": False},
     # ── AUDIT-WIRE FIX (isolated-routes audit): এই ১২টি রাউটার মডিউল বিদ্যমান,
     # import-যাচাইকৃত এবং সঠিক 'router' attribute সহ — কিন্তু রে���িস্ট্রিতে ছিল না
     # বলে তাদের ২৪+ এন্ডপয়েন���ট প্রোডাকশনে 404 দিত। এখন মাউন্ট করা হলো।
@@ -422,34 +395,32 @@ ALL_ROUTERS = [
     # ImageUploadButton/ChatSearchDialog এভendpoints কল করে।
     # মাউন্ট-নোট: এই মডিউলগুলোর প্রতিটির নিজস্ব APIRouter prefix আছে, তাই
     # রেজিস্ট্রি prefix অবশ্যই "" (নইলে URL দ্বিগুণ হয়ে যায়)।
-    {"path": "api.routes.chat", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.chat", "prefix": "", "is_critical": False},
     # Audit item ⑯: governed tool surface for chat (flag-gated, default OFF;
     # the loop itself stays in core.tool_loop). Own /api/agent prefix ⇒ "".
-    {"path": "api.routes.agent_tools", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.agent_tools", "prefix": "", "is_critical": False},
     # Blueprint pillar 1 (personal executive): UserMemoryGraph + morning
     # briefing. Own /api/memory prefix ⇒ "" (same mount rule as agent_tools).
-    {"path": "api.routes.memory_graph", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.advanced_router", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.agent_tasks", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.async_task_router", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.cdc_webhooks", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.hybrid_search", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.ide_trio", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.mcp_marketplace", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.memory_graph", "prefix": "", "is_critical": False},
+    {"path": "api.routes.advanced_router", "prefix": "", "is_critical": False},
+    {"path": "api.routes.agent_tasks", "prefix": "", "is_critical": False},
+    {"path": "api.routes.async_task_router", "prefix": "", "is_critical": False},
+    {"path": "api.routes.cdc_webhooks", "prefix": "", "is_critical": False},
+    {"path": "api.routes.hybrid_search", "prefix": "", "is_critical": False},
+    {"path": "api.routes.ide_trio", "prefix": "", "is_critical": False},
+    {"path": "api.routes.mcp_marketplace", "prefix": "", "is_critical": False},
     {
         "path": "api.routes.plugin_submissions",
         "prefix": "",
-        "is_admin": False,
         "is_critical": False,
     },
-    {"path": "api.routes.plugins", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.plugins", "prefix": "", "is_critical": False},
     {"path": "api.routes.selector_healing", "prefix": "", "is_admin": True, "is_critical": False},
-    {"path": "api.routes.webhooks_ai", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.webhooks_ai", "prefix": "", "is_critical": False},
     # #1802: GitHub webhook ingest for event-driven orchestration (own prefix /api/webhooks)
     {
         "path": "api.routes.webhooks_github",
         "prefix": "",
-        "is_admin": False,
         "is_critical": False,
     },
     # ── AUDIT-WIRE FIX 2 (backend/frontend parity audit, 2026-09-11): এই ৭টি মডিউলের
@@ -465,7 +436,6 @@ ALL_ROUTERS = [
     {
         "path": "tools.code.diagram_to_architecture",
         "prefix": "",
-        "is_admin": False,
         "is_critical": False,
     },
     # Issue #449 wire-next: services/diagram_parser_service.py defined a full
@@ -475,27 +445,24 @@ ALL_ROUTERS = [
     {
         "path": "services.diagram_parser_service",
         "prefix": "",
-        "is_admin": False,
         "is_critical": False,
     },
-    {"path": "tools.code.voice_coder", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "tools.code.voice_coder", "prefix": "", "is_critical": False},
     {
         "path": "tools.code.ai_pair_programmer",
         "prefix": "",
-        "is_admin": False,
         "is_critical": False,
     },
-    {"path": "tools.self_planner", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "tools.self_planner", "prefix": "", "is_critical": False},
     {
         "path": "services.video_to_code_pipeline",
         "prefix": "",
-        "is_admin": False,
         "is_critical": False,
     },
     # Mount-hygiene (2026-09-15): vulnerability_prophet.py is a legacy re-export
     # shim for agents.code_vulnerability_scanner_agent (registry entry above);
     # listing both mounted the same /security/vulnerabilities routes twice.
-    {"path": "ws.command_center", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "ws.command_center", "prefix": "", "is_critical": False},
     # ── AUDIT-WIRE FIX 3 (Task 7-c/7-d mount repair, 2026-09-15): PR #304 (missions)
     # এবং PR #305 (mcp_hub) নিজ নিজ APIRouter সহ রাউটার মডিউল ship করেছিল, কিন্তু
     # এই রেজিস্ট্রিতে register হয়নি — ফলে তাদের সব এন্ডপয়েন্ট প্রোডাকশনে 404 দিত
@@ -506,33 +473,33 @@ ALL_ROUTERS = [
     # get_current_user_token) থেকে derive করে — কোনো public write surface নেই;
     # missions নিজস্ব _is_admin চেক এবং mcp_hub নিজস্ব scope/role enforcement
     # রাউট-লেভেলেই এনফোর্স করে, তাই sibling tool-router প্যাটার্ন (is_admin=False)।
-    {"path": "api.routes.missions", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.mcp_hub", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.missions", "prefix": "", "is_critical": False},
+    {"path": "api.routes.mcp_hub", "prefix": "", "is_critical": False},
     # ── M1 Canonical Run fabric (roadmap M1 / PR-chain #341 → M1-B → M1-C):
     # runs রাউটার নিজস্ব prefix (/api/v1/runs) সহ আসে, তাই registry prefix ""।
     # identity verified JWT থেকে derive হয় (get_current_user_token); ownership
     # enforcement রাউট-লেভেলেই (foreign run → 404, missions parity)।
-    {"path": "runs.api", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "runs.api", "prefix": "", "is_critical": False},
     # ── MESH-1 (#939): Tower presence endpoint — multi-agent mesh foundation
     # (Phase A, P1-high)। রাউটার নিজস্ব prefix (/api/v1/nodes) সহ আসে, তাই
     # registry prefix "" (নইলে URL দ্বিগুণ হয়ে যায়)। এই endpoints presence
     # state ছাড়া আর কিছু স্পর্শ করে না — একটি follow-up issue (MESH-3) auth যোগ
     # করবে; আপাতত pre-auth heartbeat support করা হয়েছে যাতে একটি fresh agent
     # প্রথম কলেই registration করতে পারে। নতুন file: backend/core/presence_registry.py
-    {"path": "api.routes.mesh", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.mesh", "prefix": "", "is_critical": False},
     # ── MESH-6 (#926, P0): Tower-native Task Queue — /api/v1/mesh/tasks/*
     # রাউটার নিজস্ব prefix (/api/v1/mesh/tasks) সহ আসে, তাই registry prefix ""।
     # Core: backend/core/task_router.py (CAS claim + lease + Zero Zombie reap)।
-    {"path": "api.routes.mesh_tasks", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.mesh_tasks", "prefix": "", "is_critical": False},
     # ── MESH-3 (#927, P1-high): Agent Mailbox — agent↔agent direct + pub/sub
     # messaging (/api/v1/mesh/messages/*, /subscriptions)। Core নিজস্ব prefix
     # সহ আসে, তাই registry prefix ""। Core: backend/core/agent_mailbox.py।
-    {"path": "api.routes.mesh_mailbox", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.mesh_mailbox", "prefix": "", "is_critical": False},
     # ── #1150 Phase 1: Agent Registry — admin-defined roles + AI provider per
     # agent (/api/v1/agents/*)। রাউটার নিজস্ব prefix সহ আসে, তাই registry prefix
     # ""। Reads are inert (no privileged resource); writes are admin-only.
-    {"path": "api.routes.agent_registry", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "integrations.github_webhook", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.agent_registry", "prefix": "", "is_critical": False},
+    {"path": "integrations.github_webhook", "prefix": "", "is_critical": False},
     # ── Wiring fix: previously-defined but unmounted admin routers ──
     {"path": "api.routes.admin_decisions", "prefix": "", "is_admin": True, "is_critical": False},
     {"path": "api.routes.admin_evaluation", "prefix": "", "is_admin": True, "is_critical": False},
@@ -540,18 +507,18 @@ ALL_ROUTERS = [
     {"path": "api.routes.admin_agent_rules", "prefix": "", "is_admin": True, "is_critical": False},
     {"path": "api.routes.admin_policies", "prefix": "", "is_admin": True, "is_critical": False},
     {"path": "api.routes.admin_routing", "prefix": "", "is_admin": True, "is_critical": False},
-    {"path": "api.routes.web_ai_proxy", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.customers", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.webhooks_outbound", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.live_broadcaster", "prefix": "", "is_admin": False, "is_critical": False},
-    {"path": "api.routes.admin_swarm_queue", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.web_ai_proxy", "prefix": "", "is_critical": False},
+    {"path": "api.routes.customers", "prefix": "", "is_critical": False},
+    {"path": "api.routes.webhooks_outbound", "prefix": "", "is_critical": False},
+    {"path": "api.routes.live_broadcaster", "prefix": "", "is_critical": False},
+    {"path": "api.routes.admin_swarm_queue", "prefix": "", "is_critical": False},
     {"path": "orchestration.periodic_task_scheduler", "prefix": "", "is_admin": True, "is_critical": False},
     # Audit fix (2026-11-24): user-contributed API key pool (pool.py) had a real,
     # fully-guarded router (strict provider key validation + Fernet encryption +
     # 5/day cap) but no registry entry — every /pool endpoint 404'd in production.
     # Own prefix /pool ⇒ registry prefix "". JWT user dependency is enforced
     # route-level (verify_token_dependency), so is_admin=False per sibling pattern.
-    {"path": "api.routes.pool", "prefix": "", "is_admin": False, "is_critical": False},
+    {"path": "api.routes.pool", "prefix": "", "is_critical": False},
 ]
 
 
@@ -579,8 +546,8 @@ def register_all_routers(app: FastAPI) -> None:
     for router_def in ALL_ROUTERS:
         path = router_def["path"]
         prefix = router_def["prefix"]
-        is_admin = router_def["is_admin"]
-        is_critical = router_def["is_critical"]
+        is_admin = router_def.get("is_admin", False)
+        is_critical = router_def.get("is_critical", False)
 
         # OOM FIX: Service modularization based on SUPREMEAI_SERVICE_ROLE
         is_scraper_route = "scraper" in path or "browser" in path
