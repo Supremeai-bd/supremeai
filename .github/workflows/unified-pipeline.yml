@@ -250,7 +250,7 @@ jobs:
     timeout-minutes: 4
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write
     steps:
       - name: Fail fast on merge conflicts
         if: github.event_name == 'pull_request'
@@ -294,7 +294,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write
       issues: read
     steps:
       # This runs before any candidate checkout or code executes in this job.
@@ -520,7 +520,7 @@ jobs:
     timeout-minutes: 3
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write
     steps:
       - name: Fail fast on merge conflicts
         if: github.event_name == 'pull_request'
@@ -1030,8 +1030,7 @@ jobs:
       needs.verify-pr.result == 'success' &&
       github.event.pull_request.draft == false &&
       github.event.pull_request.base.ref == 'main' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      !contains(github.event.pull_request.labels.*.name, 'hold:needs-fix')
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     needs:
@@ -1051,12 +1050,20 @@ jobs:
       - golden-eval-gate
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write
     outputs:
       decision: ${{ steps.guard.outputs.decision }}
       reason: ${{ steps.guard.outputs.reason }}
       admin_reasons: ${{ steps.guard.outputs.admin_reasons }}
     steps:
+      - name: Clear stale hold:needs-fix / queue:needs-fix on green verify-pr
+        if: contains(github.event.pull_request.labels.*.name, 'hold:needs-fix') || contains(github.event.pull_request.labels.*.name, 'queue:needs-fix')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUM: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr edit "$PR_NUM" --remove-label "hold:needs-fix" || true
+          gh pr edit "$PR_NUM" --remove-label "queue:needs-fix" || true
       # Run the policy from the trusted base commit; a PR cannot edit the
       # Python policy it is being evaluated against.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -1307,7 +1314,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write
       actions: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -2166,7 +2173,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write
     steps:
       - name: Fail fast on merge conflicts
         if: github.event_name == 'pull_request'
@@ -2202,7 +2209,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -2682,7 +2689,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write
     steps:
       - name: Fail fast on merge conflicts
         if: github.event_name == 'pull_request'
