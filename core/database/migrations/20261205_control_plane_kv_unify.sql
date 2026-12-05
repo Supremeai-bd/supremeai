@@ -79,68 +79,43 @@ CREATE TRIGGER system_config_audit
   AFTER INSERT OR UPDATE OR DELETE ON public.system_config
   FOR EACH ROW EXECUTE FUNCTION public.system_config_audit();
 
--- ─────────────────────────────────────────── 3. config_set RPC (audit moved to trigger)
+-- ─────────────────────────────────────────── 3. config_set RPC (single upsert)
+-- Phase 0-র IF/ELSE (UPDATE বা INSERT + হাতে version+1 + নিজের audit INSERT) আর দরকার
+-- নেই: version bump BEFORE trigger-এ, audit/notify AFTER trigger-এ। RPC-র কাজ এখন শুধু
+-- input যাচাই → row lock → optimistic version check → একটা upsert। Signature অপরিবর্তিত
+-- (Python SupabaseDB.set_config একই params পাঠায়), return shape অপরিবর্তিত।
 CREATE OR REPLACE FUNCTION public.config_set(
-  p_key              text,
-  p_value            jsonb,
-  p_category         text    DEFAULT NULL,
-  p_actor            text    DEFAULT 'system',
-  p_expected_version integer DEFAULT NULL,
-  p_description      text    DEFAULT NULL
-) RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY INVOKER
-SET search_path = public, pg_temp
-AS $$
+  p_key text, p_value jsonb, p_category text DEFAULT NULL, p_actor text DEFAULT 'system',
+  p_expected_version integer DEFAULT NULL, p_description text DEFAULT NULL
+) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_temp AS $$
 DECLARE
-  v_found       boolean;
-  v_old_version integer;
-  v_old_cat     text;
-  v_new_version integer;
-  v_actor       text := coalesce(nullif(trim(p_actor), ''), 'system');
+  cur   public.system_config%ROWTYPE;
+  saved public.system_config%ROWTYPE;
 BEGIN
-  IF p_key IS NULL OR length(trim(p_key)) = 0 THEN
-    RAISE EXCEPTION 'config key is required' USING ERRCODE = '22023';
-  END IF;
-  IF p_value IS NULL THEN
-    RAISE EXCEPTION 'config value is required (use JSON null explicitly)' USING ERRCODE = '22023';
+  IF coalesce(trim(p_key), '') = '' OR p_value IS NULL THEN
+    RAISE EXCEPTION 'config key and value are required (JSON null must be explicit)'
+      USING ERRCODE = '22023';
   END IF;
 
-  SELECT version, category INTO v_old_version, v_old_cat
-  FROM public.system_config WHERE key = p_key FOR UPDATE;
-  v_found := FOUND;
-
-  IF p_expected_version IS NOT NULL
-     AND coalesce(v_old_version, 0) <> p_expected_version THEN
+  SELECT * INTO cur FROM public.system_config WHERE key = p_key FOR UPDATE;
+  IF p_expected_version IS NOT NULL AND coalesce(cur.version, 0) <> p_expected_version THEN
     RAISE EXCEPTION 'config version conflict for %: expected %, current %',
-      p_key, p_expected_version, coalesce(v_old_version, 0)
-      USING ERRCODE = '40001';
+      p_key, p_expected_version, coalesce(cur.version, 0) USING ERRCODE = '40001';
   END IF;
 
-  IF v_found THEN
-    v_new_version := coalesce(v_old_version, 0) + 1;
-    UPDATE public.system_config
-       SET value = p_value,
-           category = coalesce(p_category, category),
-           description = coalesce(p_description, description),
-           version = v_new_version,
-           is_active = true,
-           updated_by = v_actor
-     WHERE key = p_key;
-  ELSE
-    v_new_version := 1;
-    INSERT INTO public.system_config (key, value, category, description, version, is_active, updated_by)
-    VALUES (p_key, p_value, coalesce(p_category, 'general'), p_description, 1, true, v_actor);
-  END IF;
-  -- config_audit row + pg_notify: system_config_audit trigger (একই transaction)।
+  INSERT INTO public.system_config AS t (key, value, category, description, is_active, updated_by)
+  VALUES (p_key, p_value, coalesce(p_category, 'general'), p_description, true,
+          coalesce(nullif(trim(p_actor), ''), 'system'))
+  ON CONFLICT (key) DO UPDATE
+     SET value = EXCLUDED.value,
+         category = coalesce(p_category, t.category),
+         description = coalesce(p_description, t.description),
+         is_active = true,
+         updated_by = EXCLUDED.updated_by
+  RETURNING * INTO saved;
 
-  RETURN jsonb_build_object(
-    'key', p_key,
-    'version', v_new_version,
-    'previous_version', v_old_version,
-    'created', NOT v_found,
-    'category', coalesce(p_category, v_old_cat, 'general')
-  );
+  RETURN jsonb_build_object('key', saved.key, 'version', saved.version,
+    'previous_version', cur.version, 'created', cur.key IS NULL, 'category', saved.category);
 END;
 $$;
 REVOKE ALL ON FUNCTION public.config_set(text, jsonb, text, text, integer, text) FROM PUBLIC, anon, authenticated;
