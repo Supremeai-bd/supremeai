@@ -517,8 +517,8 @@ export default {
     if (!isAsset && request.method === "GET" && response.headers.get("content-type")?.includes("text/html")) {
       let html = await response.text();
       const umamiId = env?.UMAMI_WEBSITE_ID || DEFAULT_UMAMI_WEBSITE_ID;
-      const umamiTag = umamiId ? `<script defer src="https://cloud.umami.is/script.js" data-website-id="${umamiId}"></script>` : "";
-      const script = `<script>(function(){var o=window.fetch;window.fetch=function(u,init){try{if(typeof u==="string"&&u.indexOf("supremeai-api-ulw0.onrender.com")!==-1){u=u.replace("https://supremeai-api-ulw0.onrender.com",window.location.origin);}else if(u instanceof Request&&u.url.indexOf("supremeai-api-ulw0.onrender.com")!==-1){u=new Request(u.url.replace("https://supremeai-api-ulw0.onrender.com",window.location.origin),u);} } catch (err) { console.debug(err); }return o(u,init);};})();</script>`;
+      const umamiTag = umamiId ? `<script defer src="https://cloud.umami.is/script.js" data-website-id="${umamiId}">\x3c/script>` : "";
+      const script = `<script>(function(){var o=window.fetch;window.fetch=function(u,init){try{if(typeof u==="string"&&u.indexOf("supremeai-api-ulw0.onrender.com")!==-1){u=u.replace("https://supremeai-api-ulw0.onrender.com",window.location.origin);}else if(u instanceof Request&&u.url.indexOf("supremeai-api-ulw0.onrender.com")!==-1){u=new Request(u.url.replace("https://supremeai-api-ulw0.onrender.com",window.location.origin),u);} } catch (err) { console.debug(err); }return o(u,init);};})();\x3c/script>`;
       html = html.replace("</head>", `${umamiTag}${script}</head>`);
       const headers = new Headers(response.headers);
       headers.set("Content-Length", String(new TextEncoder().encode(html).length));

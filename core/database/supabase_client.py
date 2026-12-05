@@ -1016,8 +1016,8 @@ class SupabaseDB:
             raise ConfigVersionConflict(message) from exc
         if code in {"PGRST202", "42883"}:
             raise ConfigBackendUnavailable(
-                f"RPC public.{rpc_name} missing — apply "
-                "core/database/migrations/20261204_control_plane_config_phase0.sql"
+                f"RPC public.{rpc_name} missing — apply core/database/migrations/"
+                "20261204_control_plane_config_phase0.sql then 20261205_control_plane_kv_unify.sql"
             ) from exc
         raise ConfigWriteError(f"{rpc_name} failed: {message}") from exc
 

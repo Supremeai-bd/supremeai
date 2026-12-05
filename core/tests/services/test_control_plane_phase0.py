@@ -30,6 +30,7 @@ from fastapi import HTTPException
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MIGRATION = REPO_ROOT / "core/database/migrations/20261204_control_plane_config_phase0.sql"
+KV_UNIFY_MIGRATION = REPO_ROOT / "core/database/migrations/20261205_control_plane_kv_unify.sql"
 
 
 # ─────────────────────────────────────────────────────────── ConfigService writes
@@ -388,10 +389,19 @@ def test_migration_is_idempotent_and_locked_down():
     assert not re.search(r"ADD COLUMN (?!IF NOT EXISTS)", code)
     assert not re.search(r"CREATE (UNIQUE )?INDEX (?!IF NOT EXISTS)", code)
     assert "CREATE FUNCTION" not in code  # always CREATE OR REPLACE
+    # RPC lockdown holds across the control-plane migration set: config_set's single
+    # source moved to 20261205_control_plane_kv_unify.sql (trigger-based version/audit).
+    rpc_code = code + "\n" + "\n".join(
+        line
+        for line in KV_UNIFY_MIGRATION.read_text(encoding="utf-8").splitlines()
+        if not line.lstrip().startswith("--")
+    )
+    assert "CREATE FUNCTION" not in rpc_code
     for fn in ("config_set", "config_flag_set"):
+        assert len(re.findall(rf"CREATE OR REPLACE FUNCTION public\.{fn}\(", rpc_code)) == 1
         assert re.search(
-            rf"REVOKE ALL ON FUNCTION public\.{fn}\(.*FROM PUBLIC, anon, authenticated", code
+            rf"REVOKE ALL ON FUNCTION public\.{fn}\(.*FROM PUBLIC, anon, authenticated", rpc_code
         )
-        assert re.search(rf"GRANT EXECUTE ON FUNCTION public\.{fn}\(.*TO service_role", code)
+        assert re.search(rf"GRANT EXECUTE ON FUNCTION public\.{fn}\(.*TO service_role", rpc_code)
     # portable to a fresh Control-Plane DB: no dependency on app-schema tables
     assert "audit_logs" not in code
