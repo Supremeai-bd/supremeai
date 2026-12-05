@@ -23,8 +23,6 @@ from __future__ import annotations
 
 import os
 
-import pytest_asyncio
-
 # বাংলা: test-mode AuthMiddleware bypass চুক্তি — conftest লোডেই সেট
 # (import-order নিরপেক্ষ; core.app import হওয়ার আগেই কার্যকর)।
 os.environ.setdefault("ALLOW_TEST_AUTH_BYPASS", "true")
@@ -64,18 +62,59 @@ for _canonical, _top in (
     _sys.modules[_top] = _mod
 
 
-@pytest_asyncio.fixture
-async def client():
-    """আসল অ্যাপের উপর httpx AsyncClient (ASGITransport) — missions/runs API টেস্টের শেয়ার্ড প্রবেশপথ।"""
-    from httpx import ASGITransport, AsyncClient
+# বাংলা: শেয়ার্ড fixture মডিউল (tests/fixtures/) file-path দিয়ে লোড — (১) token-ওয়ালা sandbox-এ কোনো
+# টেস্ট যেন লাইভ GitHub-এ লিখতে না পারে, (২) app/client/*auth_headers চুক্তি (DRY, এক জায়গায়)।
+import importlib.util as _ilu
+from pathlib import Path as _Path_nlg
 
-    from core.app import app as application
+_FIXTURES = _Path_nlg(__file__).resolve().parents[2] / "tests" / "fixtures"
 
-    async with AsyncClient(
-        transport=ASGITransport(app=application),
-        base_url="http://testserver",
-    ) as http:
-        yield http
-    # বাংলা: principal-fixture-রা এখানে override বসায় — টেস্ট-শেষে পরিষ্কার
-    # (cross-test bleed বন্ধ; fail-closed hygiene)।
-    application.dependency_overrides.clear()
+
+def _load_fixture_module(name: str):
+    spec = _ilu.spec_from_file_location(f"_shared_{name}", _FIXTURES / f"{name}.py")
+    module = _ilu.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_no_live_github_credentials = _load_fixture_module("no_live_github")._no_live_github_credentials
+_api = _load_fixture_module("api_client")
+app = _api.app
+client = _api.client
+auth_headers = _api.auth_headers
+operator_auth_headers = _api.operator_auth_headers
+admin_auth_headers = _api.admin_auth_headers
+no_auth_bypass = _api.no_auth_bypass
+generate_test_emails = _api.generate_test_emails
+sample_user_registration_data = _api.sample_user_registration_data
+mock_supabase_db_client = _api.mock_supabase_db_client
+
+
+import pytest as _pytest
+
+
+def _health_registry_guard():
+    hr = _sys.modules.get("core.health_routes")
+    saved = list(hr._checks) if hr is not None else []
+    yield
+    hr = _sys.modules.get("core.health_routes")
+    if hr is not None:
+        hr._checks[:] = saved
+        hr.reset_health_cache()
+
+
+@_pytest.fixture(autouse=True)
+def _isolate_health_check_registry():
+    """বাংলা (#1580): app lifespan প্রতিবার `register_check("database"/"memory")` গ্লোবাল
+    `core.health_routes._checks`-এ যোগ করে। আগের কোনো টেস্ট lifespan চালালে সেই চেক (CI-তে
+    DB নেই → ব্যর্থ) পরের lifespan-হীন `TestClient(app)` টেস্টে leak করে /health-কে 503
+    বানাত (অর্ডার-নির্ভর red)। প্রতিটি টেস্টের পর রেজিস্ট্রি আগের অবস্থায় ফেরানো ও TTL
+    cache খালি করা হয় — শুধু মডিউল ইতিমধ্যে লোড থাকলে (অতিরিক্ত import খরচ নেই)।"""
+    yield from _health_registry_guard()
+
+
+@_pytest.fixture(autouse=True, scope="module")
+def _isolate_health_check_registry_module():
+    """বাংলা: module-scoped lifespan fixture (যেমন test_studio_compat-এর `with TestClient(app)`)
+    function-স্তরের snapshot-এর আগেই চলে — তাই মডিউল-স্তরেও একই গার্ড।"""
+    yield from _health_registry_guard()

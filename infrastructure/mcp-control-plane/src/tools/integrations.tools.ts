@@ -1,3 +1,6 @@
+import { prepareIssueLabels } from "../lib/issue_label_policy.js";
+import { wakeIssueLifecycle } from "../lib/issue_lifecycle.js";
+import { secretMetadataOnly } from "../lib/key_probe.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { RequestContextStore, roleRank } from "../policy/auth.context.js";
@@ -5,7 +8,7 @@ import { globalApprovalManager, type ApprovalRequest } from "../policy/approvals
 import { globalHITLManager } from "../policy/approvals/hitl.js";
 import { globalRiskEngine } from "../policy/risk.engine.js";
 import { assertBranchWriteAllowed, claimBranch } from "../lib/branch_claim.js"; // #1099 multi-agent branch-ownership guard
-import { applyPrQueueOp, assertValidEntries, parsePrQueue, serializePrQueue, reconcileLiveQueue, QUEUE_PATH, QUEUE_REPO, KNOWN_REPOS } from "../lib/pr_queue.js"; // rank-changer core (pr_pipeline_policy.agent_re_rank_via_mcp)
+import { applyPrQueueOp, assertValidEntries, parsePrQueue, serializePrQueue, reconcileLiveQueue, planQueueLabels, QUEUE_PATH, QUEUE_REPO, KNOWN_REPOS } from "../lib/pr_queue.js"; // rank-changer core (pr_pipeline_policy.agent_re_rank_via_mcp)
 
 // বাংলা মন্তব্য: agent, admin ও supremeadmin রোলের জন্য অনুমতি যাচাই।
 function requireAgentOrAbove(): void {
@@ -402,6 +405,7 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
             ...(draft !== undefined ? { draft } : {}),
           }),
         });
+        wakeIssueLifecycle();
         return ok(data);
       } catch (e) {
   console.error(e instanceof Error ? e.name : "error_4");
@@ -444,7 +448,7 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
   // ── Infisical: Get, Set & List Secret Keys ──
   server.tool(
     "infisical.get_secret",
-    "Read a single secret value from Infisical v3 API.",
+    "Read a single secret's METADATA (exists, hasValue, version, timestamps) from Infisical. The value is never returned (owner policy 2026-12-04); use infisical.verify_keys to test a credential.",
     {
       secretName: z.string(),
       environment: z.string().optional(),
@@ -467,7 +471,8 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         const data = await httpJson(`https://app.infisical.com/api/v3/secrets/raw/${encodeURIComponent(secretName)}?${qs}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        return ok(data);
+        // বাংলা মন্তব্য: value Tower-এর বাইরে যায় না — শুধু metadata (owner policy 2026-12-04)।
+        return ok(secretMetadataOnly(data, secretName, env, path));
       } catch (e) {
   console.error(e instanceof Error ? e.name : "error_6");
         return err(e);
@@ -1209,22 +1214,33 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         await httpJson(queueUrl, { method: "PUT", headers: { ...ghHeaders, "Content-Type": "application/json" }, body: JSON.stringify(putBody) });
         const newRank = next.findIndex((e) => e.pr === pr && e.repo === (repo ?? "supremeai")) + 1;
         // ৪) বেস্ট-এফোর্ট queue:rank-N label sync (rank-দৃশ্যমানতা; per-PR ব্যর্থতা গোটা-অপ ভাঙবে না)
+        // বাংলা: আগে সব label পড়ি, তারপর planQueueLabels — needs-fix/blocked/admin-hold PR rank পায় না,
+        // queue:needs-owner-review কখনো মোছে না, rank ক্রমিক (CI sync-এর সাথে একই নিয়ম)।
         let labelsSynced = false;
         try {
+          const org = QUEUE_REPO.split("/")[0];
+          const existing: Array<string[] | null> = []; // null = পড়া ব্যর্থ
+          for (const e of next) {
+            try {
+              const got = await httpJson(`https://api.github.com/repos/${org}/${e.repo}/issues/${e.pr}/labels`, { headers: ghHeaders }) as Array<{ name?: unknown }>;
+              existing.push(Array.isArray(got) ? got.map((l) => (typeof l?.name === "string" ? l.name : "")).filter(Boolean) : []);
+            } catch {
+              existing.push(null);
+            }
+          }
+          const planned = planQueueLabels(next, existing.map((x) => x ?? []));
           for (let i = 0; i < next.length; i += 1) {
             const e = next[i];
-            const labels = [`queue:rank-${i + 1}`];
-            if (e.status === "needs-fix") labels.push("queue:needs-fix");
-            if (e.status === "blocked") labels.push("queue:blocked");
-            const issueLabelsUrl = `https://api.github.com/repos/${QUEUE_REPO.split("/")[0]}/${e.repo}/issues/${e.pr}/labels`;
+            const issueLabelsUrl = `https://api.github.com/repos/${org}/${e.repo}/issues/${e.pr}/labels`;
             try {
-              const existing = await httpJson(issueLabelsUrl, { headers: ghHeaders }) as Array<{ name?: unknown }>;
-              const keep = Array.isArray(existing)
-                ? existing.map((l) => (typeof l?.name === "string" ? l.name : "")).filter((n) => n && !n.startsWith("queue:"))
-                : [];
-              await httpJson(issueLabelsUrl, { method: "PUT", headers: { ...ghHeaders, "Content-Type": "application/json" }, body: JSON.stringify({ labels: [...keep, ...labels] }) });
-              for (const label of labels) {
-                await httpJson(`https://api.github.com/repos/${QUEUE_REPO.split("/")[0]}/${e.repo}/labels`, { method: "POST", headers: { ...ghHeaders, "Content-Type": "application/json" }, body: JSON.stringify({ name: label, color: "1d76db" }) });
+              // বাংলা: label পড়া ব্যর্থ হলে (existing খালি) লেখা নয় — নইলে অজানা hold label মুছে যেত।
+              if (existing[i] === null) {
+                console.warn(`[pr-queue] labels unreadable for ${e.repo}#${e.pr} — skip write`);
+                continue;
+              }
+              await httpJson(issueLabelsUrl, { method: "PUT", headers: { ...ghHeaders, "Content-Type": "application/json" }, body: JSON.stringify({ labels: planned[i] }) });
+              for (const label of planned[i].filter((n) => n.startsWith("queue:"))) {
+                await httpJson(`https://api.github.com/repos/${org}/${e.repo}/labels`, { method: "POST", headers: { ...ghHeaders, "Content-Type": "application/json" }, body: JSON.stringify({ name: label, color: "1d76db" }) });
               }
             } catch (err) {
               // বাংলা: এই-PR-এর label sync ব্যর্থ → পরের-এন্ট্রি, তবে লগসহ (নীরব নয়)।
@@ -1257,9 +1273,19 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
     requireAgentOrAbove();
     const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
     if (!token) throw new Error("GITHUB_TOKEN is not configured");
-    return httpJson(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues/${issueNum}${suffix}`, {
+    const headers = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "SupremeAI-Control-Tower/1.0" };
+    const baseUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+    if (method === "PATCH" && suffix === "" && payload && typeof payload === "object" && "labels" in payload) {
+      const patch = payload as Record<string, unknown>;
+      if (!Array.isArray(patch.labels)) throw new Error("Issue labels must be an array");
+      // বাংলা: owner-action queue label migration admin review ছাড়া নয়।
+      if (!((repo === "supremeai" && issueNum === 966) || (repo === "supremeai-public" && issueNum === 425))) {
+        patch.labels = await prepareIssueLabels(patch.labels, baseUrl, headers);
+      }
+    }
+    return httpJson(`${baseUrl}/issues/${issueNum}${suffix}`, {
       method,
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "SupremeAI-Control-Tower/1.0" },
+      headers,
       body: JSON.stringify(payload),
     });
   };

@@ -39,7 +39,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_TASKS_DIR = Path(os.environ.get("WEB_AGENT_TASKS", str(REPO_ROOT / ".browser_tasks")))
-REPO = os.environ.get("GH_REPO", "SaifulHaqueNiloy/supremeai")
+REPO = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
 
 
 def fetch_issue_context(issue_number: int, repo: str = REPO) -> Dict[str, str]:

@@ -52,7 +52,8 @@ class StartupValidator:
             # 3. API keys validation (at least one LLM provider)
             def _configured_secret(attribute: str, *env_names: str) -> str:
                 value = getattr(settings, attribute, None)
-                if value is None:
+                # বাংলা মন্তব্য: field-এর default "" — খালি হলেও env (late vault load) দেখো।
+                if not value:
                     value = next((os.getenv(name) for name in env_names if os.getenv(name)), None)
                 if hasattr(value, "get_secret_value"):
                     value = value.get_secret_value()
@@ -109,8 +110,8 @@ class StartupValidator:
 
             # 6. CORS validation for production
             if settings.env == "production":
-                # CORS is owned by middleware/cors_policy.py. Do not read the
-                # removed legacy Settings.cors_origins attribute here.
+                # বাংলা মন্তব্য (#1656): effective floor cors_policy-এর মালিকানায়;
+                # legacy getter কেবল explicit config, তাই startup verdict resolver-এ।
                 cors_origins = resolve_user_cors_origins(None)
                 cls._validation_results["cors_origins"] = bool(cors_origins)
                 if not cors_origins:

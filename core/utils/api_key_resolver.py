@@ -14,14 +14,18 @@ MAX_NUMBERED_KEY_INDEX = 12
 
 
 def iter_numbered_keys(base: str, max_n: int = MAX_NUMBERED_KEY_INDEX) -> list[tuple[str, str]]:
-    """Return (env_name, value) pairs for base and base_2..base_max_n, in order.
+    """Return (env_name, value) pairs for base and base_1..base_max_n, in order.
 
     Values are whitespace-stripped; duplicate values across slots are removed so
     a caller never retries the same key under a different env name.
     """
     pairs: list[tuple[str, str]] = []
     seen: set[str] = set()
-    for name in [base] + [f"{base}_{i}" for i in range(2, max_n + 1)]:
+    # বাংলা মন্তব্য (free-tier idle audit): আগে _1 স্লট বাদ পড়ত (range(2, …)), অথচ
+    # llm_gateway/registry.py (_1.._14) ও gateway/provider_chain.py (যেকোনো suffix) _1 পড়ে।
+    # ফলে শুধু `<BASE>_1` নামে রাখা key (যেমন GITHUB_MODELS_API_KEY_1) এই resolver-এ
+    # অদৃশ্য — প্রভিশন করা free key অব্যবহৃত পড়ে থাকত। dedupe থাকায় base==_1 হলেও দ্বিগুণ হয় না।
+    for name in [base] + [f"{base}_{i}" for i in range(1, max_n + 1)]:
         val = os.environ.get(name, "").strip()
         if val and val not in seen:
             pairs.append((name, val))
@@ -30,7 +34,7 @@ def iter_numbered_keys(base: str, max_n: int = MAX_NUMBERED_KEY_INDEX) -> list[t
 
 
 def resolve_numbered_key(base: str, max_n: int = MAX_NUMBERED_KEY_INDEX) -> str | None:
-    """Return the first non-empty value among base and base_2..base_max_n."""
+    """Return the first non-empty value among base and base_1..base_max_n."""
     for _, val in iter_numbered_keys(base, max_n):
         return val
     return None

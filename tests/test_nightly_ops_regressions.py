@@ -80,6 +80,22 @@ def test_nightly_points_to_current_suites_and_registry():
     assert 'exit 1' in next(s['run'] for s in jobs['browser-e2e']['steps'] if s.get('name') == 'Require real-browser test suite')
 
 
+def test_browser_e2e_targets_existing_suite():
+    """বাংলা: browser-e2e job যে suite চালায় সেটি repo-তে আসলেই থাকতে হবে
+    (core/tests/browser → browser/tests স্থানান্তরের পরে প্রতি রাতে লাল ছিল)।"""
+    workflow = yaml.safe_load((ROOT / '.github/workflows/ops-maintenance.yml').read_text(encoding='utf-8'))
+    steps = workflow['jobs']['browser-e2e']['steps']
+    require = next(s['run'] for s in steps if s.get('name') == 'Require real-browser test suite')
+    run = next(s for s in steps if s.get('name') == 'Run real-browser e2e suite')
+    assert 'browser/tests' in require
+    assert run['working-directory'] == './browser'
+    assert 'pytest tests -m e2e' in run['run']
+    assert '/core' in run['env']['PYTHONPATH']
+    suite = ROOT / 'browser' / 'tests'
+    assert suite.is_dir()
+    assert any('pytest.mark.e2e' in f.read_text(encoding='utf-8') for f in suite.glob('test_*.py'))
+
+
 def test_mission_harness_rejects_partial_xml_on_infrastructure_error(monkeypatch, tmp_path):
     from scripts.ci import mission_passk
     import pytest

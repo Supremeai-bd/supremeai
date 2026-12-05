@@ -53,6 +53,9 @@ class TestHealthEndpoints:
         assert "status" in data or "financial_metrics" in data or "runtime_telemetry" in data
 
 
+# বাংলা মন্তব্য: register/login আসল Supabase provider-এ যায় — টেস্টে in-memory fake
+# (tests/fixtures/api_client.py) পুরো ক্লাসে বসানো; নেটওয়ার্ক বা prod DB ছোঁয় না।
+@pytest.mark.usefixtures("mock_supabase_db_client")
 class TestAuthenticationEndpoints:
     """Test authentication-related endpoints."""
 
@@ -207,8 +210,19 @@ class TestAuthenticationEndpoints:
         self,
         client: AsyncClient,
         sample_user_registration_data,
+        monkeypatch,
     ):
-        """Test refreshing access token."""
+        """Test refreshing access token.
+
+        বাংলা (#1580): refresh rotation durable single-use (Redis SET NX) ছাড়া token mint করে না
+        — Redis না থাকলে fail-closed 503 (সঠিক নিরাপত্তা আচরণ)। তাই টেস্টে আসল Redis-প্রোটোকল
+        store (fakeredis) দিই — test_login_chat_admin_flow (#1667)-এর একই প্যাটার্ন।
+        """
+        import fakeredis.aioredis
+        from core.cache.redis_manager import redis_manager
+
+        monkeypatch.setattr(redis_manager, "_client", fakeredis.aioredis.FakeRedis(decode_responses=True))
+        monkeypatch.setattr(redis_manager, "_initialized", True)
         # Register and login
         await client.post("/api/v1/auth/register", json=sample_user_registration_data)
 

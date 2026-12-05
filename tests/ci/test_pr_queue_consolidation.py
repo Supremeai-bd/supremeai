@@ -121,13 +121,56 @@ def test_ci_state_classifies_rollup():
     assert pqc.ci_state(None) == "ok"
 
 
-def test_red_prs_never_fold_and_pending_followers_wait():
-    """বাংলা (#1293 রিগ্রেশন): লাল PR fold নয়, লাল PR base-ও নয়; pending follower পরের রানে।"""
-    meta = {1: _meta(), 2: _meta(ci="failed"), 3: _meta(ci="pending"), 4: _meta(), 5: _meta(ci="failed"), 6: _meta()}
-    # 2 লাল → base নয়; 3 (pending) প্রথম যোগ্য → base; 4,6 সবুজ → fold; 5 লাল → বাদ
-    assert pqc.plan_consolidation(_entries(1, 2, 3, 4, 5, 6), "supremeai", meta) == [(3, 4), (3, 6)]
+def test_red_followers_never_fold_but_red_rank2_stays_base():
+    """বাংলা (#1293 + #1369 মালিকের সিদ্ধান্ত): লাল/pending/stale follower fold নয়; কিন্তু Rank 2 লাল হলেও base —
+    নিচের সবুজ PR base-এ লাফ দেয় না (ক্রমিক queue-তে লাফ শুধু ক্রম ভাঙে)।"""
+    meta = {1: _meta(), 2: _meta(ci="failed"), 3: _meta(ci="pending"), 4: _meta(), 5: _meta(ci="failed"),
+            6: _meta(), 7: _meta(ci="stale")}
+    # 2 লাল কিন্তু Rank 2 → base; 4,6 সবুজ → fold; 3 pending, 5 লাল, 7 stale → এই রানে নয়
+    assert pqc.plan_consolidation(_entries(1, 2, 3, 4, 5, 6, 7), "supremeai", meta) == [(2, 4), (2, 6)]
     meta = {1: _meta(), 2: _meta(), 3: _meta(ci="pending"), 4: _meta(ci="failed")}
     assert pqc.plan_consolidation(_entries(1, 2, 3, 4), "supremeai", meta) == []
+
+
+def test_live_1369_shape_red_rank2_with_green_rank4_folds_in_order():
+    """বাংলা: 13:05Z-এর বাস্তব অবস্থা — #1457 লাল, #1458 লাল, #1459 লাল, #1460 সবুজ → আগে plan [] ছিল।"""
+    meta = {0: _meta(), 1457: _meta(ci="failed"), 1458: _meta(ci="failed"), 1459: _meta(ci="failed"),
+            1460: _meta()}
+    assert pqc.plan_consolidation(_entries(0, 1457, 1458, 1459, 1460), "supremeai", meta) == [(1457, 1460)]
+
+
+def test_ci_state_separates_stale_red_from_fresh_red():
+    """বাংলা: fail হওয়া সব check বর্তমান main-এর আগে শুরু → stale; একটিও পরে/সময় অজানা → failed (fail-safe)।"""
+    from datetime import UTC, datetime
+
+    main_since = datetime(2026, 12, 3, 12, 42, tzinfo=UTC)
+    old = {"status": "COMPLETED", "conclusion": "FAILURE", "startedAt": "2026-12-03T12:39:32Z"}
+    new = {"status": "COMPLETED", "conclusion": "FAILURE", "startedAt": "2026-12-03T12:50:00Z"}
+    untimed = {"status": "COMPLETED", "conclusion": "FAILURE"}
+    ok = {"status": "COMPLETED", "conclusion": "SUCCESS", "startedAt": "2026-12-03T12:55:00Z"}
+    assert pqc.ci_state([old, ok], main_since) == "stale"
+    assert pqc.ci_state([old, new], main_since) == "failed"
+    assert pqc.ci_state([old, untimed], main_since) == "failed"
+    assert pqc.ci_state([old]) == "failed"  # main সময় অজানা → stale দাবি নয়
+
+
+def test_stale_red_prs_are_not_updated_outside_rank1(monkeypatch):
+    """বাংলা (মালিকের নিয়ম, ২০২৬-১২-০৩): consolidation কখনো অ-Rank-1 PR-এর branch update করে না —
+    stale-red PR fold-ও হয় না, update-ও নয়; নিজের পালায় Rank-1 updater সারায়।"""
+    calls = []
+    monkeypatch.setattr(pqc, "_api", lambda *args, **kwargs: calls.append(args))
+    meta = {1: _meta(ci="stale"), 2: _meta(head="feat/base", ci="stale", head_sha="b2"),
+            3: _meta(ci="stale", head_sha="s3"), 4: _meta(ci="failed"), 5: _meta()}
+    folds = []
+    report = pqc.consolidate(
+        _entries(*range(1, 6)), "supremeai",
+        collector=lambda _r, prs: {p: meta[p] for p in prs},
+        folder=lambda _r, head, pr, _t: folds.append((head, pr)) or "merged",
+    )
+    assert folds == [("feat/base", 5)]
+    assert set(report) == {"folded", "conflict", "error"}
+    assert not any("update-branch" in str(c) for c in calls)
+    assert not hasattr(pqc, "plan_refresh") and not hasattr(pqc, "update_branch")
 
 
 def test_fold_regenerates_stale_generated_index(tmp_path):
@@ -207,3 +250,45 @@ def test_pending_follower_retried_when_green_without_moving_rank1(monkeypatch):
     assert folds == [("supremeai", "feat/base", 3)]
     closes = [args[1] for args in api_calls if args[0] == "PATCH"]
     assert closes == ["repos/Supremeai-bd/supremeai/pulls/3"]
+
+
+def test_fold_refreshes_stale_base_with_main_in_the_same_push(tmp_path):
+    """বাংলা (#1515): base main-এর পিছনে থাকলে fold-push-এ main-ও ঢোকে — একটি CI রান, guardian-এ behind-main লাল নয়।
+    main merge conflict করলে আগের মতো শুধু follower fold।"""
+    remote, work = tmp_path / "remote.git", tmp_path / "work"
+    subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+    work.mkdir()
+    _git(work, "init", "-q", "-b", "main")
+    (work / "a.txt").write_text("base\n")
+    _git(work, "add", "."), _git(work, "commit", "-qm", "root")
+    root = _git(work, "rev-parse", "HEAD")
+
+    def branch(name: str, ref: str, files: dict[str, str], start: str = root) -> None:
+        _git(work, "checkout", "-q", "-B", name, start)
+        for rel, text in files.items():
+            (work / rel).write_text(text)
+        _git(work, "add", "."), _git(work, "commit", "-qm", name)
+        _git(work, "push", "-q", "-f", str(remote), f"HEAD:{ref}")
+
+    branch("base", "refs/heads/feat/base", {"b.txt": "b\n"})
+    branch("ok", "refs/pull/3/head", {"c.txt": "c\n"})
+    branch("main2", "refs/heads/main", {"m.txt": "new main\n"})  # base-এর পরে main এগিয়েছে
+    url = str(remote)
+    assert pqc.fold_branch("supremeai", "feat/base", 3, "", remote=url) == "merged"
+    files = subprocess.run(["git", "--git-dir", url, "ls-tree", "--name-only", "feat/base"],
+                           check=True, capture_output=True, text=True).stdout.split()
+    assert files == ["a.txt", "b.txt", "c.txt", "m.txt"]
+    main_sha = subprocess.run(["git", "--git-dir", url, "rev-parse", "main"], check=True,
+                              capture_output=True, text=True).stdout.strip()
+    assert subprocess.run(["git", "--git-dir", url, "merge-base", "--is-ancestor", main_sha, "feat/base"], check=False).returncode == 0
+
+    # main base-এর সাথে conflict করলে main বাদ, follower তবুও fold
+    branch("main3", "refs/heads/main", {"b.txt": "clash\n"}, start=main_sha)
+    branch("ok2", "refs/pull/5/head", {"d.txt": "d\n"})
+    assert pqc.fold_branch("supremeai", "feat/base", 5, "", remote=url) == "merged"
+    shown = subprocess.run(["git", "--git-dir", url, "show", "feat/base:b.txt"], check=True,
+                           capture_output=True, text=True).stdout
+    assert shown == "b\n"
+    files = subprocess.run(["git", "--git-dir", url, "ls-tree", "--name-only", "feat/base"],
+                           check=True, capture_output=True, text=True).stdout.split()
+    assert "d.txt" in files

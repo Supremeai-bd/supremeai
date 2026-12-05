@@ -7,14 +7,19 @@ import pytest
 
 import core.db as core_db
 
+# বাংলা (#1580): conftest-এর autouse fixture monkeypatch আগে সেটআপ করে, তাই টেস্টের
+# `monkeypatch.setattr(core_db, "get_engine", lambda: None)` এই fixture-এর teardown-এর
+# পরে undo হয় — আসল lru_cache ফাংশনটিই রেফারেন্সে রেখে সেটির cache সাফ করি।
+_REAL_GET_ENGINE = core_db.get_engine
+
 
 @pytest.fixture(autouse=True)
 def _reset_db():
-    core_db.get_engine.cache_clear()
+    _REAL_GET_ENGINE.cache_clear()
     core_db._engine = None
     core_db._async_session_factory = None
     yield
-    core_db.get_engine.cache_clear()
+    _REAL_GET_ENGINE.cache_clear()
     core_db._engine = None
     core_db._async_session_factory = None
 

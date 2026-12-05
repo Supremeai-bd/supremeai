@@ -6,6 +6,7 @@
  * factory explicit opt-in (`MCP_CLIENT_REGISTRY_BACKEND=supabase`)।
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 process.env.SUPABASE_URL = "https://stub-project.supabase.co";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "stub-service-role-key";
@@ -232,6 +233,22 @@ const regressions: Array<[string, () => Promise<void>]> = [
 for (const [name, run] of regressions) {
   try { await run(); check(name, true); } catch (error) { check(name, false, String(error)); }
 }
+
+// বাংলা (#1135): fresh CREATE যথেষ্ট নয় — পুরোনো registry-ও নিরাপদে reconcile হবে।
+const ddl = readFileSync(new URL("../../core/database/supabase/mcp_clients_registry.sql", import.meta.url), "utf8")
+  .replace(/--[^\n]*/g, "");
+check("registry migration is atomic", /^\s*BEGIN;/i.test(ddl) && /COMMIT;\s*$/i.test(ddl));
+for (const [column, type] of [["tool_profile", "TEXT"], ["suspended_reason", "TEXT"], ["rotated_at", "TIMESTAMPTZ"]]) {
+  check(`existing registry adds ${column} idempotently`, new RegExp(`ADD COLUMN IF NOT EXISTS ${column}\\s+${type}`, "i").test(ddl));
+}
+for (const column of ["role", "status"]) {
+  check(`existing registry gets validated ${column} constraint`,
+    ddl.includes(`ADD CONSTRAINT mcp_clients_${column}_check`) && ddl.includes(`VALIDATE CONSTRAINT mcp_clients_${column}_check`));
+}
+check("registry public roles lose table-level privileges including TRUNCATE",
+  /REVOKE ALL PRIVILEGES ON TABLE public\.mcp_clients FROM PUBLIC, anon, authenticated/i.test(ddl));
+check("only service role receives registry DML", /GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public\.mcp_clients TO service_role/i.test(ddl));
+check("reconciliation does not rewrite or delete existing identities", !/\b(?:DELETE FROM|TRUNCATE|UPDATE public\.mcp_clients|DROP TABLE)\b/i.test(ddl));
 
 (globalThis as unknown as { fetch: typeof fetch }).fetch = originalFetch;
 console.log(`\n=== #1135 P1 supabase store: ${passed} passed, ${failed} failed ===`);

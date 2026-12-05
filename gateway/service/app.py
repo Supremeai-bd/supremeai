@@ -119,11 +119,9 @@ try:
         delete_conversation,
         get_conversation,
         get_user_by_email,
-        get_user_preferences,
         list_conversations,
         save_conversation,
         save_guest_token,
-        save_user_preferences,
         verify_guest_token,
         verify_user_password,
     )
@@ -135,11 +133,9 @@ except ImportError:
             delete_conversation,
             get_conversation,
             get_user_by_email,
-            get_user_preferences,
             list_conversations,
             save_conversation,
             save_guest_token,
-            save_user_preferences,
             verify_guest_token,
             verify_user_password,
         )
@@ -149,13 +145,17 @@ except ImportError:
         delete_conversation = None  # type: ignore[assignment]
         get_conversation = None  # type: ignore[assignment]
         get_user_by_email = None  # type: ignore[assignment]
-        get_user_preferences = None  # type: ignore[assignment]
         list_conversations = None  # type: ignore[assignment]
         save_conversation = None  # type: ignore[assignment]
         save_guest_token = None  # type: ignore[assignment]
-        save_user_preferences = None  # type: ignore[assignment]
         verify_guest_token = None  # type: ignore[assignment]
         verify_user_password = None  # type: ignore[assignment]
+
+# বাংলা মন্তব্য: account preference এক canonical adapter-এ; missing import-এ fake success নয়।
+from .preference_store import (
+    PreferenceStoreUnavailable, PreferenceValidationError,
+    get_user_preferences, save_user_preferences,
+)
 
 # ── Provider-Agnostic Context Compiler, Response Guard & Canonical Memory ──
 try:
@@ -730,6 +730,16 @@ async def _prometheus_metrics(request: Request):
 
 
 _start_otlp_pusher()
+
+
+@app.exception_handler(PreferenceStoreUnavailable)
+async def _preference_store_unavailable(request: Request, exc: PreferenceStoreUnavailable):
+    return JSONResponse(status_code=503, content={"detail": "Account preference storage is temporarily unavailable.", "persisted": False})
+
+
+@app.exception_handler(PreferenceValidationError)
+async def _preference_validation_error(request: Request, exc: PreferenceValidationError):
+    return JSONResponse(status_code=400, content={"detail": str(exc), "persisted": False})
 
 
 @app.exception_handler(Exception)
@@ -1720,6 +1730,22 @@ async def issue_guest_trial_token(request: Request):
     return response
 
 
+def _env_admin_emails() -> set[str]:
+    """#1590: admin allowlist comes ONLY from env/vault (Infisical).
+
+    Union of SUPREMEAI_ADMIN_LOGIN_EMAIL, ADMIN_EMAILS and ADMIN_EMAIL (each may
+    be comma-separated). No address is hardcoded in source; when none is set
+    the allowlist is empty and the whitelist path is fail-closed.
+    """
+    emails: set[str] = set()
+    for var in ("SUPREMEAI_ADMIN_LOGIN_EMAIL", "ADMIN_EMAILS", "ADMIN_EMAIL"):
+        for item in os.getenv(var, "").split(","):
+            item = item.strip().lower()
+            if item:
+                emails.add(item)
+    return emails
+
+
 @app.post("/api/v1/auth/login")
 @app.post("/api/auth/login")
 @app.post("/auth/login")
@@ -1759,13 +1785,7 @@ async def studio_auth_login(request: Request):
                 env_pass = os.getenv("SUPREMEAI_ADMIN_PASSWORD", "").strip()
                 return bool(env_pass) and hmac.compare_digest(pw, env_pass)
 
-    authorized_admin_emails = {
-        os.getenv("SUPREMEAI_ADMIN_LOGIN_EMAIL", "").strip().lower(),
-        "niloyjoy7@gmail.com",
-        "paykaribazaronline@gmail.com",
-        "operator@supremeai.bd",
-    }
-    authorized_admin_emails.discard("")
+    authorized_admin_emails = _env_admin_emails()
 
     # FIX(auth 2026-10-24): fail-closed credential check. Previously ANY email with
     # ANY password of >=6 chars produced a session, and the admin password had a
@@ -1793,7 +1813,7 @@ async def studio_auth_login(request: Request):
             "permissions": perms,
             "user": {
                 "id": user_id,
-                "email": email or admin_email or "niloyjoy7@gmail.com",
+                "email": email or admin_email or "",
                 "name": name,
                 "role": role,
             },
@@ -1985,13 +2005,7 @@ async def studio_auth_me(request: Request):
     if meta:
         client = str(meta.get("client") or "user")
         quota = str(meta.get("quota") or "")
-        authorized_admin_emails = {
-            os.getenv("SUPREMEAI_ADMIN_LOGIN_EMAIL", "").strip().lower(),
-            "niloyjoy7@gmail.com",
-            "paykaribazaronline@gmail.com",
-            "operator@supremeai.bd",
-        }
-        authorized_admin_emails.discard("")
+        authorized_admin_emails = _env_admin_emails()
 
         is_admin_session = (
             client in {"studio-admin", "admin", "usr-admin-primary"}
@@ -1999,7 +2013,7 @@ async def studio_auth_me(request: Request):
             or client.lower() in authorized_admin_emails
         )
         if is_admin_session:
-            admin_email = os.getenv("SUPREMEAI_ADMIN_LOGIN_EMAIL", "").strip().lower() or "niloyjoy7@gmail.com"
+            admin_email = os.getenv("SUPREMEAI_ADMIN_LOGIN_EMAIL", "").strip().lower() or next(iter(sorted(authorized_admin_emails)), "")
             return {
                 "authenticated": True,
                 "user_id": "usr-admin-primary",
@@ -4072,7 +4086,7 @@ async def get_preferences(
 ):
     """Retrieve stored user preferences (including hidden tool cards, pinned tools, theme)."""
     user_id = _extract_user_id(request)
-    prefs = get_user_preferences(user_id=user_id) if get_user_preferences else {"user_id": user_id, "preferences": {}}
+    prefs = await asyncio.to_thread(get_user_preferences, user_id=user_id)
     return prefs
 
 
@@ -4090,8 +4104,8 @@ async def update_preferences(
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
 
     user_id = _extract_user_id(request)
-    res = save_user_preferences(user_id=user_id, patch_data=body) if save_user_preferences else {"user_id": user_id, "preferences": body}
-    return {"status": "ok", "user_preferences": res}
+    res = await asyncio.to_thread(save_user_preferences, user_id=user_id, patch_data=body)
+    return {"status": "ok", "persisted": res["persisted"], "user_preferences": res}
 
 
 @app.delete("/api/v1/user/preferences/tool-card/{tool_id}")
@@ -4104,8 +4118,8 @@ async def hide_tool_card(
     """Persistently hides/removes a tool card from the user's dashboard."""
     user_id = _extract_user_id(request)
     patch = {"action": "hide_tool", "tool_id": tool_id}
-    res = save_user_preferences(user_id=user_id, patch_data=patch) if save_user_preferences else {"user_id": user_id}
-    return {"status": "ok", "action": "hidden", "tool_id": tool_id, "user_preferences": res}
+    res = await asyncio.to_thread(save_user_preferences, user_id=user_id, patch_data=patch)
+    return {"status": "ok", "action": "hidden", "tool_id": tool_id, "persisted": res["persisted"], "user_preferences": res}
 
 
 @app.delete("/api/v1/user/preferences/tool-card/{tool_id}/restore")
@@ -4118,8 +4132,8 @@ async def restore_tool_card(
     """Restores a previously hidden tool card in the user's dashboard."""
     user_id = _extract_user_id(request)
     patch = {"action": "unhide_tool", "tool_id": tool_id}
-    res = save_user_preferences(user_id=user_id, patch_data=patch) if save_user_preferences else {"user_id": user_id}
-    return {"status": "ok", "action": "restored", "tool_id": tool_id, "user_preferences": res}
+    res = await asyncio.to_thread(save_user_preferences, user_id=user_id, patch_data=patch)
+    return {"status": "ok", "action": "restored", "tool_id": tool_id, "persisted": res["persisted"], "user_preferences": res}
 
 
 @app.get("/api/v1/telemetry/latency")

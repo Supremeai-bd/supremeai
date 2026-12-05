@@ -88,7 +88,6 @@ def test_order_of_an_unknown_value_is_not_a_real_rank():
     "core/config_validator.py",
     "core/pyerrorfix/core/issue.py",
     "scripts/devops/config/models.py",
-    "core/scripts/superai_free_tier_monitor.py",
     "core/services/auto_healer.py",
     "scripts/advanced_analysis/error_handling_consistency_checker.py",
 ])
@@ -118,15 +117,6 @@ def test_pydantic_checker_keeps_its_glyph_values():
     assert not _declares(rel, "Severity")
     src = _src(rel)
     assert "🔴" in src and "🟡" in src and "🟢" in src
-
-
-@pytest.mark.tier1
-def test_ci_summary_keeps_its_tuple_values():
-    """ci_summary_v2's values are (glyph, code, colour) tuples."""
-    rel = "core/github/scripts/ci_summary_v2.py"
-    assert _declares(rel, "CiSeverity")
-    assert not _declares(rel, "Severity")
-    assert '"P0"' in _src(rel) and '"P4"' in _src(rel)
 
 
 # ── Only one Severity declaration survives ──────────────────────────────────

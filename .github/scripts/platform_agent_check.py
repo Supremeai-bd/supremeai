@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""platform-agent (agent-11) scheduled sweep — nightly (nightly-ops.yml `0 3 * * *`).
+"""platform-agent (agent-11) scheduled sweep — nightly (nightly-ops.yml `0 21 * * *`).
 
 Rules: AGENTS.md — the Single Door SSOT (`রোল: watcher`; #2841, #1526).
 Probes every connected 3rd-party platform with its REAL API keys (pulled from
@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 INFISICAL_HOST = os.environ.get("INFISICAL_HOST", "https://app.infisical.com")
-REPO = os.environ.get("GITHUB_REPOSITORY", "SaifulHaqueNiloy/supremeai")
+REPO = os.environ.get("GITHUB_REPOSITORY", "Supremeai-bd/supremeai")
 ISSUE_TITLE_PREFIX = "[platform-agent]"
 ISSUE_LABEL = "handoff:platform"
 HTTP_TIMEOUT = 12
@@ -45,7 +45,7 @@ def http(method: str, url: str, *, headers: dict | None = None, body: bytes | No
     # #2625: ডিফল্ট UA — CF-1010 জাতীয় WAF বট-ব্লক Python-urllib-কে টার্গেট করে;
     # বর্ণনামূলক UA দিলে কিছু WAF প্রোডিক্ট-কে রেকগনাইজ করে (লাইভ প্রমাণ: এই UA-সহ প্রোব
     # mistral/kaggle 200 পায়; caller-override এখনো সম্ভব)।
-    req.add_header("User-Agent", "SupremeAI-PlatformSweep/2.0 (+https://github.com/SaifulHaqueNiloy/supremeai; agent-11)")
+    req.add_header("User-Agent", "SupremeAI-PlatformSweep/2.0 (+https://github.com/Supremeai-bd/supremeai; agent-11)")
     for key, value in (headers or {}).items():
         req.add_header(key, value)
     try:
@@ -377,7 +377,8 @@ def probe_ai_providers(sec: dict) -> None:
         # বাংলা (#25): Google key-এ HTTP-referrer restriction হলে referer ফাঁকা
         # প্রোব 403 "Requests from referer <empty> are blocked." পায় (BOT_PROTECTION
         # নয় — key-config)। সৎ, বর্ণনামূলক referer (এই প্রোবের origin) পাঠানো হয়।
-        models("gemini", f"https://generativelanguage.googleapis.com/v1beta/models?key={gemini}", gemini,
+        # বাংলা মন্তব্য (#1595 follow-up): key শুধু x-goog-api-key header-এ — URL-এ নয়।
+        models("gemini", "https://generativelanguage.googleapis.com/v1beta/models", gemini,
                {"x-goog-api-key": gemini, "Referer": "https://github.com/SaifulHaqueNiloy/supremeai"}, '"models"')
     else:
         record("gemini", "models list", None, "key not in vault")

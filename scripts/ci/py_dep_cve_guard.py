@@ -1086,7 +1086,7 @@ def self_test() -> bool:
             encoding="utf-8",
         )
         (root / "core" / "docker").mkdir(parents=True)
-        (root / "core" / "docker" / "swarm-worker.Dockerfile").write_text(
+        (root / "core" / "docker" / "sandbox-worker.Dockerfile").write_text(
             "RUN pip install --upgrade pip && \\\n"
             "    pip install --no-cache-dir nats-py pydantic litellm langchain\n",
             encoding="utf-8",
@@ -1108,7 +1108,7 @@ def self_test() -> bool:
         blind = {(s["file"], s["line"]) for s in doc["sites"]
                  if s["class"] == "inline-unpinned"}
         if not (blind == {("gateway/Dockerfile", 1),
-                         ("core/docker/swarm-worker.Dockerfile", 1)}):
+                         ("core/docker/sandbox-worker.Dockerfile", 1)}):
             raise AssertionError(blind)
         (root / "gateway" / "Dockerfile").chmod(0)
         try:

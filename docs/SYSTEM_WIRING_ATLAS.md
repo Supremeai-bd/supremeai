@@ -75,7 +75,7 @@ Separate Governed Control Plane:
 | `scraper` | `supremeai-browser` (`supremeai-scraper-node`) | `browser/Dockerfile` → `main:app` (`browser/server.py`) | `8788` / `8080` (`$PORT`) | `/health` | `RENDER_SCRAPER_SERVICE_ID`<br>`RENDER_API_KEY_3` | **~30 MB / 512 MB** *(Pure HTTP, No Chromium)* |
 | `mcp` | `supremeai-mcp-tower` | `infrastructure/mcp-control-plane/Dockerfile` → `dist/index.js` | `3771` / `3771` (`$PORT`) | `/health`, `/mcp` | `RENDER_MCP_SERVICE_ID`<br>`RENDER_API_KEY_4` | **~90 MB / 512 MB** |
 | `core` | `supremeai-primary` (`-5xso`) | `core/Dockerfile` → `python main.py` | `8000` / `8080` (`$PORT`) | `/health`, `/health/live`, `/health/ready` | `RENDER_CORE_SERVICE_ID`<br>`RENDER_API_KEY` (`_1`) | **~140 MB / 512 MB** |
-| `worker` | `supremeai-worker` | `core/services/worker/Dockerfile` → `main.py` | `8080` / `8080` (`$PORT`) | `/health` | `RENDER_WORKER_SERVICE_ID`<br>`RENDER_API_KEY_2` | **~80 MB / 512 MB** |
+| `worker` | `supremeai-worker` | `core/Dockerfile` (context `core`) → `uvicorn worker:app` | `8080` / `8080` (`$PORT`) | `/health` | `RENDER_WORKER_SERVICE_ID`<br>`RENDER_API_KEY_2` | **~80 MB / 512 MB** |
 | `brain` | `supremeai-brain` | `core/services/brain/Dockerfile` → `main.py` | `8080` / `8080` (`$PORT`) | `/health` | `RENDER_BRAIN_SERVICE_ID`<br>`RENDER_API_KEY_6` | **~95 MB / 512 MB** |
 | `ci-runner` | `supremeai-ci-runner` | Remote CI verification runner | Managed | `/health` | `RENDER_CI_RUNNER_SERVICE_ID`<br>`RENDER_API_KEY_PAYKARI` (`_7`) | **~110 MB / 512 MB** |
 | `cloudflare` | `cloudflare-studio-proxy` | `infrastructure/cloudflare-studio-proxy/src/index.js` | Edge | `/cf-health`, `/cf-keepwarm` | `CLOUDFLARE_WORKER_URL`<br>`CLOUDFLARE_API_TOKEN` | **0 MB** *(Serverless Edge)* |

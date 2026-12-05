@@ -29,9 +29,14 @@ on:
   repository_dispatch:
     types: [public-main-push]
   schedule:
-    - cron: "23 2 * * *"
+    - cron: "0 21 * * *" # 03:00 Asia/Dhaka (owner 2026-12-04: all schedules at BD 3 AM)
   workflow_dispatch:
     inputs:
+      force_cloud:
+        description: "Skip the local PC runner and verify on GitHub-hosted runners (auto-dispatched when a local-PC run fails)"
+        required: false
+        default: false
+        type: boolean
       force_deploy:
         description: "Manually re-run and force production deployment"
         required: false
@@ -52,13 +57,41 @@ on:
         required: false
         default: ""
         type: string
+      # বাংলা (মালিকের সিদ্ধান্ত): আগের আলাদা `deploy-rollback.yml` এখন এই pipeline-এর rollback lane।
+      # rollback_service != none হলে শুধু `rollback-resolve-targets` + `rollback` চলে — বাকি সব job skip;
+      # diff থেকে plan হয় না, SHA build না হলে fail-closed। Runbook: docs/runbooks/rollback.md
+      rollback_service:
+        description: "ROLLBACK lane — Render service to roll back (none = normal run)"
+        required: false
+        default: none
+        type: choice
+        options:
+          - none
+          - api
+          - browser
+          - mcp-tower
+          - core
+          - brain
+          - all
+      rollback_target_sha:
+        description: "ROLLBACK lane — known-good commit SHA or ref (full SHA, HEAD~N, short SHA; resolved against main)"
+        required: false
+        default: ""
+        type: string
+      rollback_reason:
+        description: "ROLLBACK lane — justification (recorded in the audit trail)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: unified-pipeline-${{ github.event.pull_request.number || github.ref }}
+  # বাংলা: rollback dispatch নিজস্ব group-এ (আগের `deploy-rollback`-এর মতো) — চলমান main push রানের
+  # পেছনে অপেক্ষা করে না, আর pending push রানকে cancel-ও করে না।
+  group: unified-pipeline-${{ github.event.pull_request.number || (github.event_name == 'workflow_dispatch' && inputs.rollback_service != 'none' && 'rollback') || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft == true }}
 
 # =============================================================================
@@ -74,10 +107,12 @@ concurrency:
 # `environment: production` purely as "scoping/secret context" and that silently
 # converted every pull request into a stack of manual approvals.
 #
-# `environment:` is now allowed in exactly two situations, and both are pinned
-# by tests/ci/test_deploy_environment_split.py:
-#   1. `auto-merge-high-risk` -> `production-approval`: the owner review gate for
-#      protected changes (this approval is the protection, keep it).
+# `environment:` is now allowed in exactly one situation, pinned by
+# tests/ci/test_deploy_environment_split.py:
+#   1. (retired, #1420) Owner approval is no longer an environment gate. An
+#      admin-critical PR is labelled `queue:needs-owner-review`, leaves the
+#      queue, and lands after an org owner presses the PR "Approve" button
+#      (see `owner-review-hold` and .github/workflows/owner-approval.yml).
 #   2. The post-merge deploy path -> `production`: `deploy-and-verify` (resolves
 #      the deploy matrix from `vars.RENDER_*_SERVICE_ID`), `deploy-render-services`
 #      (production `RENDER_API_KEY_*`), `deploy-cloudflare`, `deploy-vercel`.
@@ -87,13 +122,13 @@ concurrency:
 #
 # Everything else — every Tier 1/Tier 2 gate and the landing decision — runs
 # with NO environment and therefore never prompts. Net effect: a pull request
-# needs zero approvals (except the deliberate owner review for protected paths);
+# needs zero approvals (except an owner's PR Approve on admin-critical changes);
 # a merge needs one approval, or none at all once the required reviewers are
 # removed from `production`.
 #
 # To remove the prompts entirely without touching this file: delete the required
-# reviewers from the `production` environment in GitHub. Keep the reviewers on
-# `production-approval` (see the comment above `auto-merge-high-risk`).
+# reviewers from the `production` environment in GitHub. `production-approval`
+# is no longer referenced by any job.
 # =============================================================================
 
 jobs:
@@ -108,7 +143,8 @@ jobs:
       contents: read
       pull-requests: write
     name: "Tier 1: 4-Level Runner Hierarchy Preflight (<10s)"
-    if: github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    # বাংলা: rollback dispatch-এ preflight skip — ফলে সব gate/deploy job-ও skip (needs chain)।
+    if: (github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     outputs:
@@ -125,6 +161,22 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
+      - name: Tier 1 — Admin-approval precheck (API diff only, no PR code)
+        id: admin-precheck
+        # বাংলা: PR আসামাত্র — full CI-র আগে — landing guard-এর একই admin SSOT দিয়ে যাচাই। admin লাগলে ও
+        # owner Approve না থাকলে `queue:needs-owner-review` (queue-এর বাইরে) + কারণসহ মন্তব্য; heavy CI
+        # চলে না। Approve-এর পর owner-approval.yml PR-কে queue-তে ফেরায়। ব্যর্থতায় fail-open (landing
+        # guard তবুও চূড়ান্ত)।
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if ! grep -q '"precheck"' scripts/ci/owner_approval.py 2>/dev/null; then
+            echo 'held=false' >> "$GITHUB_OUTPUT"  # বাংলা: rollout-সেতু — trusted main-এ এখনো precheck নেই
+            exit 0
+          fi
+          python3 scripts/ci/owner_approval.py precheck --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
       - name: Tier 1 — Live PR rank check and automatic rank labels
         id: queue-check
         if: github.event_name == 'pull_request'
@@ -132,31 +184,53 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           CAN_LABEL: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+          ADMIN_HELD: ${{ steps.admin-precheck.outputs.held }}
         run: |
+          if [ "$ADMIN_HELD" = true ]; then
+            echo 'eligible=false' >> "$GITHUB_OUTPUT"
+            printf '%s\n' '## PR queue: OUT OF QUEUE — admin approval needed' \
+              "Owner Approve-এর পর PR queue-তে ফিরবে; Rank-1 হলে একবার full CI। এখন কোনো heavy test নয়।" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           python3 -m pip install 'PyYAML==6.0.3'
           # বাংলা: fork/Dependabot token read-only; rank যাচাই হবে, label লেখা নয়।
           label_args=(--no-labels)
           if [ "$CAN_LABEL" = true ]; then
             label_args=(--labels-repo "${GITHUB_REPOSITORY#*/}")
           fi
-          python3 scripts/ci/sync_pr_queue_labels.py --live-queue "${label_args[@]}"
-          # বাংলা: Rank-1 নয় এমন disjoint-file parallel PR (rank 2+)কেও eligible করা হয় —
-          # #1210-এর disjoint-parallel merge logic-টাই এখানেও (test-eligibility gate) প্রয়োগ করা হচ্ছে,
-          # যাতে rank-৪-এর বাইরের disjoint PR (যেমন #1215) টেস্ট পায় ও merge হতে পারে।
-          # বাংলা: API failure fail-closed (check-pr exit≠0 → eligible=false)।
-          if python3 scripts/ci/sync_pr_queue_labels.py --live-queue "${label_args[@]}" \
-               --check-pr "$PR_NUMBER" --repo "${GITHUB_REPOSITORY#*/}"; then
-            echo 'eligible=true' >> "$GITHUB_OUTPUT"
+          # বাংলা: শুধু আসল Rank-1 (effective head: open, hold/conflict/লাল-CI-মুক্ত) full CI পায়। বাকিরা
+          # হালকা WAITING run — conflict থাকলে queue:needs-fix, নইলে rank। আগে disjoint-parallel lane-এ প্রায়
+          # সব PR full CI পেত, কিন্তু main সরলেই (`pr_base_changed`) আবার চালাতে হতো — এক দিনে ৪৮% run অপচয়।
+          # বাংলা (#1468): আগে live queue দুবার লোড হতো (sync/drain + --check-pr)। এখন এক call:
+          # verdict → label sync → follower drain/wake। exit 0=eligible, 1=WAITING,
+          # অন্য কিছু (2=evidence/label ব্যর্থ) = step fail-closed — অজানা অবস্থা কখনো wait/success নয়।
+          rc=0
+          if grep -q -- '--sync-after-check' scripts/ci/sync_pr_queue_labels.py; then
+            python3 scripts/ci/sync_pr_queue_labels.py --live-queue "${label_args[@]}" \
+              --check-pr "$PR_NUMBER" --repo "${GITHUB_REPOSITORY#*/}" --sync-after-check || rc=$?
           else
-            echo 'eligible=false' >> "$GITHUB_OUTPUT"
-            printf '%s\n' '## PR queue: WAITING — not verified' \
-              "PR is neither Rank 1 nor disjoint-parallel eligible. No tests or merge approval granted." >> "$GITHUB_STEP_SUMMARY"
+            # বাংলা: rollout-সেতু — trusted base (main) এখনো পুরনো helper হলে আগের দুই-call পথ।
+            python3 scripts/ci/sync_pr_queue_labels.py --live-queue "${label_args[@]}"
+            python3 scripts/ci/sync_pr_queue_labels.py --live-queue "${label_args[@]}" \
+              --check-pr "$PR_NUMBER" --repo "${GITHUB_REPOSITORY#*/}" || rc=1
           fi
+          case "$rc" in
+            0) echo 'eligible=true' >> "$GITHUB_OUTPUT" ;;
+            1)
+              echo 'eligible=false' >> "$GITHUB_OUTPUT"
+              printf '%s\n' '## PR queue: WAITING — not verified' \
+                "PR is not Rank 1 yet. Conflict/admin checked; full CI runs automatically once it reaches Rank 1." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              echo "::error::PR queue evidence unavailable (exit ${rc}) — no tests or merge approval granted."
+              exit "$rc"
+              ;;
+          esac
       - name: Check 4-Level Execution Hierarchy
         id: runner-check
         env:
-          GH_TOKEN: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.force_deploy)) && (secrets.OPEN_SYNC_PAT || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.OPEN_DISPATCH_TOKEN) || secrets.GITHUB_TOKEN }}
-          ALLOW_LOCAL_CI: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.force_deploy)) }}
+          GH_TOKEN: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.force_deploy)) && (secrets.OPEN_SYNC_PAT || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT) || secrets.GITHUB_TOKEN }}
+          ALLOW_LOCAL_CI: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.force_deploy && !inputs.force_cloud)) }}
         run: |
           if [ "$ALLOW_LOCAL_CI" = true ]; then
             python scripts/ci/resolve_execution_tier.py
@@ -170,7 +244,8 @@ jobs:
     needs: [resolve-execution-tier]
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     permissions:
@@ -280,6 +355,50 @@ jobs:
           if report["decision"] != "READY_FOR_CHECKS":
               raise SystemExit("Guardian blocked before heavy CI: " + report["reason"])
           PYCODE
+      # বাংলা (#1580 rules-reorg, owner 2026-12-04): constitution gates.test_guard_gate — টেস্ট-ফাইল ডিলিট
+      # (বা নন-টেস্ট পাথে rename) ও নেট-নতুন skip/xfail/only BLOCK। trusted base-এর gates.py + rules.yml
+      # (allowlist protected path-এ), শুধু PR metadata API পড়ে — candidate কোড চলে না; fail-closed।
+      # update-environment: false — পরের ধাপগুলোর system python3 অপরিবর্তিত থাকে (PATH-এ ঢোকে না)।
+      - id: test-guard-python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        if: github.event_name == 'pull_request'
+        with:
+          python-version: '3.12'
+          update-environment: false
+      - name: Test Guard — no test deletion or new skip/xfail (constitution test_guard_gate)
+        if: github.event_name == 'pull_request'
+        working-directory: _verifier-base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PYTHONPATH: .github/scripts
+          TG_PYTHON: ${{ steps.test-guard-python.outputs.python-path }}
+        run: |
+          "$TG_PYTHON" -m pip install --disable-pip-version-check --quiet pyyaml
+          "$TG_PYTHON" .github/scripts/constitution/gates.py test_guard --pr "$PR_NUMBER"
+      - name: Predecessor Gate — group merge order (constitution predecessor_gate)
+        if: github.event_name == 'pull_request'
+        working-directory: _verifier-base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PYTHONPATH: .github/scripts
+          TG_PYTHON: ${{ steps.test-guard-python.outputs.python-path }}
+        run: |
+          "$TG_PYTHON" .github/scripts/constitution/gates.py predecessor --pr "$PR_NUMBER"
+      - name: Advisory gates — Test Evidence + Discovery disclosure (warn-only)
+        if: github.event_name == 'pull_request'
+        working-directory: _verifier-base
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PYTHONPATH: .github/scripts
+          TG_PYTHON: ${{ steps.test-guard-python.outputs.python-path }}
+          # warn mode: gate_result emits ::warning and exits 0 — reviewer hint, never a merge blocker.
+          SYSTEM_GATES_MODE: warn
+        run: |
+          "$TG_PYTHON" .github/scripts/constitution/gates.py verification --pr "$PR_NUMBER"
+          "$TG_PYTHON" .github/scripts/constitution/gates.py discovery --pr "$PR_NUMBER"
       - name: Load active LLM keys from Infisical
         if: github.event_name == 'pull_request'
         continue-on-error: true
@@ -471,12 +590,13 @@ jobs:
 
       - name: Install minimal dependencies
         run: |
-          python -m pip install --upgrade pip
           pip install -c core/requirements.lock -c gateway/requirements.lock ruff pytest pytest-asyncio pydantic pydantic-settings python-dotenv fastapi httpx pyyaml sqlalchemy redis pyjwt requests aiosqlite defusedxml
 
       - name: Critical Security & Architecture Guards Suite
         run: |
-          pytest -q core/tests/unit_light/test_source_discovery.py gateway/tests/test_source_discovery_proxy.py tests/test_bridge_landing_watchdog.py tests/test_ai_semantic_pr_verifier.py tests/ci/test_workflow_annotation_summary.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py
+          pytest -q core/tests/unit_light/test_source_discovery.py gateway/tests/test_source_discovery_proxy.py tests/test_bridge_landing_watchdog.py tests/test_ai_semantic_pr_verifier.py tests/ci/test_workflow_annotation_summary.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/ci/test_owner_approval.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py
+          # বাংলা মন্তব্য: একই basename-এর test modules আলাদা pytest process-এ চালাই।
+          pytest -q scripts/ci/test_apply_cross_repo_patch.py tests/test_render_trigger_deploy_contract.py
           python scripts/ops/wiring_atlas.py --check
 
       # Core and Gateway changes can break satellite contracts without touching
@@ -503,10 +623,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      # বাংলা (#1466): `pip install --upgrade pip` সরানো (এখানে ও fast/heavy gate-এ) — setup-python-এর pip
+      # যথেষ্ট নতুন; self-upgrade প্রতি job-এ ~৩–৬s download ছিল। ছোট job-এ `cache: pip` ইচ্ছাকৃতভাবে নেই
+      # (১৩৫MB cache restore একটা ০.৭MB wheel-এর চেয়ে ধীর — #1466-এর মাপা ফল)।
       - name: Install readiness dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install pyyaml
+        run: python -m pip install 'PyYAML==6.0.3'
       - name: Verify readiness contract
         run: |
           test -f scripts/ci/readiness_contract.py
@@ -572,7 +693,10 @@ jobs:
       - name: Tier 1 — Critical Security & Architecture Guards Suite
         shell: powershell
         run: |
-          pytest -q tests/test_ai_semantic_pr_verifier.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py
+          pytest -q --junitxml=ci-reports/local-tier1.xml tests/test_ai_semantic_pr_verifier.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # বাংলা মন্তব্য: একই basename-এর test modules আলাদা pytest process-এ চালাই।
+          pytest -q scripts/ci/test_apply_cross_repo_patch.py tests/test_render_trigger_deploy_contract.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/ops/wiring_atlas.py --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -640,8 +764,28 @@ jobs:
         shell: powershell
         run: |
           Write-Host "Running full verification battery on local self-hosted runner (0 cloud mins)..."
-          python -m pytest "@config/ci/pr-battery.args"
+          python -m pytest "@config/ci/pr-battery.args" --junitxml=ci-reports/local-tier2.xml
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # বাংলা (#1506 B4): local PC (Windows) job fail করলে আগে শুধু "exit code 1" দেখা যেত —
+      # log blob বাইরে থেকে পড়া যায় না। এখন ব্যর্থ test-গুলো annotation হিসেবে API-তেই দেখা যায়।
+      - name: Surface local test failures as annotations
+        if: failure()
+        shell: python
+        run: |
+          import glob
+          import xml.etree.ElementTree as ET
+          shown = 0
+          for path in sorted(glob.glob("ci-reports/local-tier*.xml")):
+              for case in ET.parse(path).iter("testcase"):
+                  for tag in ("failure", "error"):
+                      el = case.find(tag)
+                      if el is None or shown >= 20:
+                          continue
+                      msg = (el.get("message") or "").replace("\r", " ").replace("\n", " ")[:300]
+                      print(f"::error title=local-pc test {tag}::{case.get('classname')} / {case.get('name')}: {msg}")
+                      shown += 1
+          print(f"{shown} failing test(s) surfaced from local junit reports")
 
       - name: Publish CI Attestation to MCP Tower
         if: always()
@@ -658,6 +802,26 @@ jobs:
           } else {
             Write-Host "Attestation script completed."
           }
+
+  # বাংলা (#1506 B4): local PC online থাকলে nightly battery local-এ চলে (0 cloud mins)।
+  # কিন্তু local fail করলে (Windows-specific ব্যর্থতা বা PC মাঝপথে বন্ধ/runner lost) আগে কোনো
+  # cloud যাচাই-ই হতো না — cloud jobs `is_local_online != 'true'` হলে skip। এখন local ব্যর্থ হলে
+  # একবার cloud-only re-run dispatch হয় (`force_cloud=true` → ALLOW_LOCAL_CI false), loop নয়।
+  local-failure-cloud-rerun:
+    name: "Local PC run failed → re-verify on GitHub-hosted runners"
+    needs: [render-heavy-gate]
+    if: always() && needs.render-heavy-gate.result == 'failure' && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.force_cloud))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch cloud-only re-run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run unified-pipeline.yml --repo "$GITHUB_REPOSITORY" --ref main -f force_cloud=true
+          echo "::warning title=local-pc run failed::Local self-hosted battery failed; dispatched one cloud-only re-run (force_cloud=true). Failing tests are annotated on the local job."
 
   render-heavy-gate-render-ci:
     name: "Tier 2: Heavy Test Battery (Render CI Runner - Priority 2)"
@@ -704,14 +868,18 @@ jobs:
 
   render-heavy-gate-fallback:
     name: "Tier 2: Heavy Test Battery (GitHub Ubuntu - Priority 3)"
-    if: always() && !cancelled() && needs.fast-gate.result == 'success' && needs.runtime-readiness.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-render-backend' || (needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner' && needs.render-heavy-gate-render-ci.result == 'failure' && needs.render-heavy-gate-render-ci.outputs.fallback_allowed == 'true'))
+    # বাংলা (#1412): heavy battery `syntax-and-governance-gate`-এর ফলও অপেক্ষা করে — সাম্প্রতিক PR
+    # ব্যর্থতার প্রায় সবই এই gate-এ, আগে heavy battery শুরু হয়ে cancel-এর আগে পর্যন্ত চলত।
+    # সফল পথে খরচ ~০–২৫s (syntax সাধারণত fast/runtime-এর কাছাকাছি শেষ হয়, critical path CodeQL)।
+    if: always() && !cancelled() && needs.fast-gate.result == 'success' && needs.runtime-readiness.result == 'success' && needs.syntax-and-governance-gate.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-render-backend' || (needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner' && needs.render-heavy-gate-render-ci.result == 'failure' && needs.render-heavy-gate-render-ci.outputs.fallback_allowed == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    needs: [resolve-execution-tier, fast-gate, runtime-readiness, render-heavy-gate-render-ci]
+    needs: [resolve-execution-tier, fast-gate, runtime-readiness, syntax-and-governance-gate, render-heavy-gate-render-ci]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+          fetch-depth: 2 # বাংলা: tested merge-এর base parent changed-only diff-এর জন্য যথেষ্ট।
       - name: Enforce LF line endings (.gitattributes)
         run: |
           git add --renormalize .
@@ -731,13 +899,26 @@ jobs:
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
           python -m pip install -r core/requirements.lock -r gateway/requirements.lock ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock aiosqlite fakeredis "mcp>=1.28.1,<2"
 
       - name: Run Full Unit & Component Guard Battery
         run: |
           echo "Running the isolated GitHub Ubuntu verification battery (Priority 3)..."
           python -m pytest "@config/ci/pr-battery.args"
+
+      # বাংলা: measured scan Tier2-তে; Tier1-এর <30s budget অক্ষত, zero-new gate অপরিবর্তিত।
+      - name: Advisory Python similarity evidence
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: python scripts/ci/detect_new_duplicates.py --scope similarity --similarity-changed-only --base-ref "${{ github.event.pull_request.base.sha }}" --report-dir similarity-pr
+      - name: Upload similarity advisory
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: similarity-pr
+          path: similarity-pr/similarity-summary.json
+          retention-days: 3
+          if-no-files-found: warn
 
       - name: Publish CI Attestation to MCP Tower
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
@@ -757,7 +938,7 @@ jobs:
     if: (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-emergency'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    needs: [resolve-execution-tier, fast-gate, runtime-readiness]
+    needs: [resolve-execution-tier, fast-gate, runtime-readiness, syntax-and-governance-gate]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -781,7 +962,6 @@ jobs:
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
           python -m pip install -r core/requirements.lock -r gateway/requirements.lock ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock aiosqlite fakeredis "mcp>=1.28.1,<2"
 
       - name: Run Full Unit & Component Guard Battery
@@ -809,7 +989,7 @@ jobs:
   # =========================================================================
   cancel-on-tier1-fail:
     name: "Fail-Fast: Cancel Run on Tier 1 Failure"
-    if: failure() && github.event_name == 'pull_request'
+    if: always() && github.event_name == 'pull_request' && contains(join(needs.*.result, ','), 'failure')
     needs: [guardian-preflight, fatal-gate, fast-gate, runtime-readiness, syntax-and-governance-gate, edge-gateway-gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -875,6 +1055,7 @@ jobs:
     outputs:
       decision: ${{ steps.guard.outputs.decision }}
       reason: ${{ steps.guard.outputs.reason }}
+      admin_reasons: ${{ steps.guard.outputs.admin_reasons }}
     steps:
       # Run the policy from the trusted base commit; a PR cannot edit the
       # Python policy it is being evaluated against.
@@ -930,7 +1111,8 @@ jobs:
                   return values
 
               before = _read_outputs()
-              if rc == 0 and before.get("decision") == "AUTO_MERGE":
+              # বাংলা: org owner Approve করলে advisor আর hold করতে পারে না (নইলে চিরকাল loop)।
+              if rc == 0 and before.get("decision") == "AUTO_MERGE" and before.get("reason") != "owner_approved":
                   advisor_out = os.path.join(os.environ.get("RUNNER_TEMP", "."), "advisor.json")
                   try:
                       with open(advisor_out, "w", encoding="utf-8") as fh:
@@ -957,8 +1139,10 @@ jobs:
                   except Exception as exc:  # fail-open by design
                       print(f"::notice::Advisor unavailable, authority decision stands ({exc})")
               if rc != 0 and _read_outputs().get("reason") == "pr_base_changed":
-                  print("::notice::PR base changed mid-CI; updating PR branch so CI re-runs cleanly.")
-                  subprocess.run(["gh", "pr", "update-branch", os.environ["PR_NUMBER"], "--repo", os.environ["GITHUB_REPOSITORY"]], check=False)
+                  # বাংলা: এখানে update-branch নয় — read-only GITHUB_TOKEN-এ তা চুপচাপ ব্যর্থ হতো, আর PR-context-এ
+                  # PAT দেওয়া নিরাপত্তা-ঝুঁকি। main push-এর `auto-update-open-prs` (trusted, PAT) এই BEHIND
+                  # rank-1 PR-কে update করে; stale-base Guardian-লালকে আর ci_failed ধরা হয় না (--next-pr)।
+                  print("::notice::PR base changed mid-CI; the main-push auto-update refreshes this branch and CI re-runs.")
                   sys.exit(0)
               sys.exit(rc)
 
@@ -974,38 +1158,56 @@ jobs:
               sys.exit("Unsupported trusted base landing guard CLI; no landing authorized.")
           PY
 
-  # The ONLY job in this pipeline using the approval-bearing environment
-  # (`production-approval`, the one with a required reviewer): protected changes
-  # — provider core, auth, workflows, registry/blueprint — stop here for a human.
-  # `production-approval` is the ONLY human stop in the whole pipeline. No other
-  # job may declare it: putting it on a deploy or merge job re-introduces a manual
-  # approval on every merge and stalls auto-deploy. (`production` is a different
-  # thing — it also has required reviewers and is restricted to the two
-  # main-only platform deploys; read the ENVIRONMENT RULE at the top of this file
-  # before adding `environment:` anywhere.)
-  # Invariant pinned by tests/ci/test_deploy_environment_split.py.
-  auto-merge-high-risk:
-    name: "Owner Review (Protected PR)"
+  # বাংলা (#1420): admin approval আর environment gate নয়। OWNER_REVIEW হলে PR
+  # `queue:needs-owner-review` লেবেল পায় — queue:needs-fix-এর মতো queue-এর বাইরে,
+  # rank নেই, বাকি queue চলতেই থাকে। একাধিক এমন PR থাকলে সেগুলো একটি bundle PR-এ
+  # fold হয় → একবার Approve। org owner (config/owner_approvers.json) PR-এর
+  # "Approve" বাটন চাপলে owner-approval.yml লেবেল সরায় ও landing আবার চালায়;
+  # trusted-base guard approval যাচাই করে AUTO_MERGE (reason=owner_approved) দেয়।
+  # এই job কখনো merge করে না; শুধু লেবেল/মন্তব্য/bundle।
+  owner-review-hold:
+    name: "Owner Review Hold (out of queue)"
     if: >-
       !cancelled() && needs.ai-evaluate-and-approve.result == 'success' &&
       needs.ai-evaluate-and-approve.outputs.decision == 'OWNER_REVIEW'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     needs: [ai-evaluate-and-approve]
-    environment: production-approval
-    permissions: {}
+    concurrency:
+      group: owner-review-bundle
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
     steps:
-      - run: echo "Protected changes approved via the production environment."
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: _verifier-base
+          persist-credentials: false
+      - name: Label out of queue, explain why, bundle pending owner reviews
+        working-directory: _verifier-base
+        env:
+          # বাংলা: bundle push-এ CI চালাতে PAT লাগে (GITHUB_TOKEN push CI trigger করে না)।
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HOLD_REASON: ${{ needs.ai-evaluate-and-approve.outputs.reason }}
+          ADMIN_REASONS: ${{ needs.ai-evaluate-and-approve.outputs.admin_reasons }}
+        run: |
+          if [ ! -f scripts/ci/owner_approval.py ]; then
+            echo "::notice::Trusted base predates owner_approval.py (first rollout); owner merges this PR manually."
+            exit 0
+          fi
+          python3 scripts/ci/owner_approval.py hold --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
 
   merge-verified-pr:
     name: "Merge Verified PR"
     if: >-
       always() && !cancelled() && needs.ai-evaluate-and-approve.result == 'success' &&
-      (needs.ai-evaluate-and-approve.outputs.decision == 'AUTO_MERGE' ||
-       (needs.ai-evaluate-and-approve.outputs.decision == 'OWNER_REVIEW' &&
-        needs.auto-merge-high-risk.result == 'success'))
+      needs.ai-evaluate-and-approve.outputs.decision == 'AUTO_MERGE'
     runs-on: ubuntu-24.04
-    needs: [ai-evaluate-and-approve, auto-merge-high-risk]
+    needs: [ai-evaluate-and-approve]
     timeout-minutes: 5
     # Serialize our own landings so one cannot move main during another's recheck.
     concurrency:
@@ -1034,6 +1236,14 @@ jobs:
           else
             echo "🩺 Auto-doctor: no recheck log captured for this run — nothing to prescribe." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Release the owner-review hold after a verified owner approval
+        # বাংলা: owner-approval.yml ব্যর্থ হলেও approved PR queue-তে ফেরে (rank gate-এর আগে)।
+        if: needs.ai-evaluate-and-approve.outputs.reason == 'owner_approved'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUM: ${{ github.event.pull_request.number }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUM/labels/queue:needs-owner-review" || true
 
       - name: Enforce PR queue Rank-1 gate
         # বাংলা: Tier 1-এর পরে queue বদলাতে পারে; একই selector দিয়ে fresh merge-time recheck।
@@ -1075,6 +1285,41 @@ jobs:
               --head-sha "$EXPECTED_HEAD_SHA" --base-sha "$EXPECTED_BASE_SHA" --merge-sha "$TESTED_MERGE_SHA"
           } 2>&1 | tee "${{ runner.temp }}/recheck-output.log"
           gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch --match-head-commit "$EXPECTED_HEAD_SHA" 2>&1 | tee -a "${{ runner.temp }}/recheck-output.log"
+
+  queue-advance:
+    # বাংলা: rank-1-only full CI-র পরিপূরক — Rank-1 PR land না করে থামলে (লাল CI, conflict, admin hold,
+    # বা Rank-1 থাকা PR এখন WAITING) পরের Rank-1 আগে শুধু হালকা run পেয়েছিল; তাকে এখনই full CI-তে জাগাও
+    # (BEHIND → REST update-branch, নইলে WAITING run rerun)। main push ছাড়াই queue এগোয়। শুধু trusted
+    # main-এর queue script চলে (PR code নয়); update-push-এ CI চালাতে PAT লাগে। idempotent: head চলমান
+    # বা আগেই full CI পেয়ে থাকলে কিছুই করে না।
+    name: "Queue advance (wake the next Rank-1)"
+    needs: [resolve-execution-tier, merge-verified-pr]
+    if: >-
+      always() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.merge-verified-pr.result != 'success' &&
+      (needs.resolve-execution-tier.outputs.queue_eligible == 'true' ||
+       contains(github.event.pull_request.labels.*.name, 'queue:rank-1'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    concurrency:
+      group: pr-queue-advance
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Wake the next Rank-1 PR into full CI
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+        run: |
+          python3 -m pip install 'PyYAML==6.0.3'
+          python3 scripts/ci/sync_pr_queue_labels.py --live-queue --wake-waiting --repo "$GITHUB_REPOSITORY"
 
   codeql:
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
@@ -1143,8 +1388,20 @@ jobs:
 
   warning-summary:
     name: "Summarize Workflow Warnings"
-    if: always()
-    needs: [verify-pr, codeql]
+    # বাংলা মন্তব্য (#1493): read-only observer; কোনো deploy/maintenance gate নয়।
+    # বাংলা (shortest WAITING run): Rank-1 নয় এমন PR-এ শুধু triage (conflict + admin) চলে —
+    # সারাংশ করার মতো কোনো job নেই, তাই এই job-ও নয়। Rank-1/main/nightly-তে আগের মতোই।
+    if: always() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true')
+    continue-on-error: true
+    needs: [resolve-execution-tier, service-health, guardian-preflight, fatal-gate, fast-gate,
+            runtime-readiness, render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback, render-heavy-gate-emergency, local-failure-cloud-rerun,
+            cancel-on-tier1-fail, verify-pr, ai-evaluate-and-approve, owner-review-hold, merge-verified-pr,
+            queue-advance, codeql, deploy-and-verify, deploy-render-services, rollback-resolve-targets,
+            rollback, render-mesh-parity, no-render-deploy, sync-ui-source, deploy-cloudflare,
+            deploy-vercel, edge-gateway-gate, syntax-and-governance-gate, golden-eval-harness, golden-eval-gate,
+            sync-deployment-config-check, sync-public-endpoints, cleanup-pipeline-logs, public-mirror-sync, sync-cross-repo-patches,
+            regenerate-architecture-gap-baseline, auto-update-open-prs, sync-collective-ai-knowledge]
+    # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -1157,7 +1414,7 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
-      - name: Summarize source run annotations
+      - name: Summarize source run annotations and log indicators
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_RUN_ID: ${{ github.run_id }}
@@ -1250,7 +1507,8 @@ jobs:
     # for one approval per service leg. Cutting that needs a single-job loop
     # (tracked as a follow-up) or removing the required reviewers.
     environment: production
-    timeout-minutes: 5
+    # বাংলা মন্তব্য: ১৫ মিনিট polling + trigger retry/attestation/canary; parent job আগে বন্ধ নয়।
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.deploy-and-verify.outputs.matrix) }}
@@ -1266,6 +1524,7 @@ jobs:
       - name: Trigger and poll the exact source revision
         id: deploy
         env:
+          CAPTURE_ROLLBACK_TARGET: ${{ vars.AUTO_ROLLBACK_ENABLED == 'true' && '1' || '0' }}
           EXPECTED_SHA: ${{ github.sha }}
           REQUIRE_EXPECTED_SHA: "1"
           RENDER_AUXILIARY: ${{ matrix.service == 'ci-runner' && '1' || '0' }}
@@ -1309,6 +1568,10 @@ jobs:
           printf '### Render / %s\n\n- Requested SHA: `%s`\n- Deploy: %s (`%s`)\n- Release attestation: %s\n- Health canary: %s\n' \
             "$SERVICE" "$EXPECTED_SHA" "$DEPLOY" "${DEPLOY_ID:-no deploy ID}" "$ATTESTATION" "$CANARY" >> "$GITHUB_STEP_SUMMARY"
 
+      # বাংলা (#1468): auto rollback opt-in — `production` environment-এ required reviewer
+      # নেই, তাই dispatch মানেই অনুমোদন ছাড়া prod rollback। repo variable
+      # AUTO_ROLLBACK_ENABLED=true না হলে শুধু exact manual command দেখানো হয়।
+      # বাংলা মন্তব্য: target একই service-এর pre-deploy live ID, runtime SHA ও health snapshot থেকে আসে।
       - name: Auto-dispatch emergency rollback on deploy/canary failure
         if: ${{ failure() && github.ref == 'refs/heads/main' }}
         shell: bash
@@ -1316,18 +1579,255 @@ jobs:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
           SERVICE: ${{ matrix.service }}
           CURRENT_SHA: ${{ github.sha }}
+          ROLLBACK_TARGET_SHA: ${{ steps.deploy.outputs.rollback_target_sha }}
+          AUTO_ROLLBACK_ENABLED: ${{ vars.AUTO_ROLLBACK_ENABLED }}
         run: |
-          # বাংলা মন্তব্য: যদি ক্যানারি বা ডিপ্লয় ফেইল করে, তবে স্বয়ংক্রিয়ভাবে পূর্ববর্তী স্টেবল কমিটে রোলব্যাক ট্রিগার করো
+          set -euo pipefail
           echo "::error::Post-merge deploy or canary failed for ${SERVICE} on commit ${CURRENT_SHA}!"
-          PREV_SHA=$(git rev-parse HEAD~1 2>/dev/null || echo "")
-          if [ -n "$PREV_SHA" ]; then
-            echo "Auto-dispatching emergency rollback to ${PREV_SHA} for service ${SERVICE}..."
-            gh workflow run deploy-rollback.yml \
-              -f service="$SERVICE" \
-              -f target_sha="$PREV_SHA" \
-              -f reason="Automated canary failure rollback for ${SERVICE} on ${CURRENT_SHA}" \
-              --repo "$GITHUB_REPOSITORY" 2>/dev/null || echo "::warning::Automated rollback dispatch submitted."
+          # বাংলা মন্তব্য: missing/invalid evidence হলে কোনো parent/HEAD fallback নয়।
+          target="${ROLLBACK_TARGET_SHA:-}"
+          if ! printf '%s' "$target" | grep -Eq '^[0-9a-f]{40}$' || [ "$target" = "$CURRENT_SHA" ]; then
+            echo "::warning::No distinct verified last-known-good target; manual recovery required."
+            exit 0
           fi
+          reason="Automated canary failure rollback for ${SERVICE} on ${CURRENT_SHA}"
+          # বাংলা (#1468): deploy registry নাম ≠ rollback choice নাম (scraper→browser, mcp→mcp-tower);
+          # worker/ci-runner-এর rollback lane নেই — ভুল choice পাঠালে dispatch নিজেই ব্যর্থ হতো।
+          case "$SERVICE" in
+            api|core|brain) rollback_service="$SERVICE" ;;
+            scraper) rollback_service=browser ;;
+            mcp) rollback_service=mcp-tower ;;
+            *)
+              echo "::warning::No rollback lane for ${SERVICE}; manual recovery required."
+              exit 0 ;;
+          esac
+          if [ "${AUTO_ROLLBACK_ENABLED:-}" != "true" ]; then
+            {
+              echo "### Rollback NOT auto-dispatched (${SERVICE})"
+              echo ""
+              echo "AUTO_ROLLBACK_ENABLED is not 'true' (production has no required reviewers). To roll back manually:"
+              echo ""
+              echo "\`gh workflow run unified-pipeline.yml --ref main -f rollback_service=${rollback_service} -f rollback_target_sha=${target} -f rollback_reason=\"${reason}\"\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "Auto-dispatching emergency rollback to ${target} for service ${rollback_service}..."
+          gh workflow run unified-pipeline.yml --ref main \
+            -f rollback_service="$rollback_service" \
+            -f rollback_target_sha="$target" \
+            -f rollback_reason="$reason" \
+            --repo "$GITHUB_REPOSITORY"
+
+  # =========================================================================
+  # ROLLBACK LANE (আগে আলাদা `deploy-rollback.yml` ছিল — মালিকের সিদ্ধান্তে এখানে একীভূত)
+  # -------------------------------------------------------------------------
+  # বাংলা: শুধু `workflow_dispatch` + `rollback_service != none`-এ চলে; তখন resolve-execution-tier
+  # skip হওয়ায় বাকি সব gate/deploy job-ও skip। render.yaml-এ autoDeploy false, তাই rollback মানে
+  # একটা known-good SHA deploy। diff থেকে plan হয় না; REQUIRE_EXPECTED_SHA strict — Render "commit
+  # not indexed → branch HEAD" fallback প্রত্যাখ্যাত (নীরবে HEAD deploy rollback না করার চেয়েও খারাপ)।
+  # ব্যবহার: gh workflow run unified-pipeline.yml --ref main -f rollback_service=api \
+  #            -f rollback_target_sha=<sha> -f rollback_reason="..."   (Runbook: docs/runbooks/rollback.md)
+  # =========================================================================
+  rollback-resolve-targets:
+    # hierarchy-exception: manual emergency rollback lane (dispatch-only; never planned from a diff)
+    name: "Rollback: resolve targets"
+    if: github.event_name == 'workflow_dispatch' && inputs.rollback_service != 'none'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # বাংলা: আগের deploy-rollback.yml-এর মতোই environment নেই — non-main dispatch এখানে স্পষ্ট ত্রুটি দেয়।
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+      previous_sha: ${{ steps.previous.outputs.sha }}
+      # বাংলা (#1468): `steps.*` শুধু নিজের job-এ দৃশ্যমান — rollback job-এ resolved SHA
+      # পৌঁছাতে job output বাধ্যতামূলক।
+      target_sha: ${{ steps.resolve-sha.outputs.resolved }}
+    steps:
+      - name: Validate dispatch ref, target SHA and reason
+        env:
+          DISPATCH_REF: ${{ github.ref }}
+          TARGET_SHA: ${{ inputs.rollback_target_sha }}
+          REASON: ${{ inputs.rollback_reason }}
+        run: |
+          set -euo pipefail
+          if [ "$DISPATCH_REF" != refs/heads/main ]; then
+            echo "::error::Dispatch rollbacks from main only."
+            exit 1
+          fi
+          if [ -z "$TARGET_SHA" ]; then
+            echo "::error::rollback_target_sha must not be empty."
+            exit 1
+          fi
+          if [ -z "$REASON" ]; then
+            echo "::error::rollback_reason must not be empty (audit trail)."
+            exit 1
+          fi
+          echo "Target ref accepted for resolution: $TARGET_SHA"
+
+      - name: Record previous SHA (main HEAD at dispatch)
+        id: previous
+        env:
+          GITHUB_SHA_ENV: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          echo "sha=$GITHUB_SHA_ENV" >> "$GITHUB_OUTPUT"
+          echo "Previous SHA (main HEAD at dispatch): $GITHUB_SHA_ENV"
+
+      - name: Checkout canonical registry from dispatch main
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Resolve target ref to full commit SHA
+        id: resolve-sha
+        env:
+          TARGET_SHA: ${{ inputs.rollback_target_sha }}
+        run: |
+          set -euo pipefail
+          RESOLVED=$(git rev-parse "$TARGET_SHA^{commit}" 2>/dev/null || git rev-parse "$TARGET_SHA" 2>/dev/null || true)
+          if [ -z "$RESOLVED" ] || ! printf '%s' "$RESOLVED" | grep -Eq '^[0-9a-fA-F]{40}$'; then
+            echo "::error::rollback_target_sha could not be resolved to a full 40-char commit SHA (got '${TARGET_SHA}')."
+            exit 1
+          fi
+          echo "resolved=$RESOLVED" >> "$GITHUB_OUTPUT"
+          echo "Resolved target SHA: $RESOLVED"
+
+      - name: Install service registry parser
+        run: python -m pip install 'PyYAML==6.0.3'
+
+      - name: Build rollback matrix from the forward deploy registry
+        id: matrix
+        env:
+          SERVICE: ${{ inputs.rollback_service }}
+          RENDER_API_SERVICE_ID: ${{ vars.RENDER_API_SERVICE_ID }}
+          RENDER_SCRAPER_SERVICE_ID: ${{ vars.RENDER_SCRAPER_SERVICE_ID || vars.RENDER_BROWSER_SERVICE_ID }}
+          RENDER_MCP_SERVICE_ID: ${{ vars.RENDER_MCP_SERVICE_ID }}
+          RENDER_BRAIN_SERVICE_ID: ${{ vars.RENDER_BRAIN_SERVICE_ID }}
+          RENDER_CI_RUNNER_SERVICE_ID: ${{ vars.RENDER_CI_RUNNER_SERVICE_ID }}
+        run: |
+          case "$SERVICE" in
+            api) targets=api ;;
+            browser) targets=scraper ;;
+            mcp-tower) targets=mcp ;;
+            core) targets=core ;;
+            brain) targets=brain ;;
+            all) targets=api,scraper,mcp ;;
+            *) echo "::error::Unsupported rollback service."; exit 1 ;;
+          esac
+          python scripts/ci/plan_render_deploys.py --force --targets "$targets" --require-configured
+
+  rollback:
+    # hierarchy-exception: manual emergency rollback lane (dispatch-only; never planned from a diff)
+    name: "Roll back ${{ matrix.service }}"
+    needs: rollback-resolve-targets
+    if: github.event_name == 'workflow_dispatch' && inputs.rollback_service != 'none' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    # বাংলা (#1468): `production`-এ এখন required reviewer নেই — তাই এটা নিজে approval gate নয়।
+    # reviewer যোগ হলে প্রতিটি rollback leg অনুমোদনের অপেক্ষা করবে; auto-dispatch opt-in
+    # (vars.AUTO_ROLLBACK_ENABLED) — দেখুন deploy-render-services।
+    environment: production
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.rollback-resolve-targets.outputs.matrix) }}
+    concurrency:
+      group: render-service-${{ matrix.service_id }}
+      cancel-in-progress: false
+    steps:
+      # The target SHA is data for Render, not executable verification policy.
+      - name: Checkout the main revision that dispatched this workflow
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate that the target SHA is an ancestor of dispatch main
+        env:
+          TARGET_SHA: ${{ needs.rollback-resolve-targets.outputs.target_sha }}
+        run: |
+          set -euo pipefail
+          # বাংলা (#1468): ফাঁকা SHA মানে wiring বাগ — অস্পষ্ট "not an ancestor" নয়, স্পষ্ট ত্রুটি।
+          if [ -z "$TARGET_SHA" ]; then
+            echo "::error::Resolved target SHA did not reach the rollback job (rollback-resolve-targets output empty)."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$TARGET_SHA" HEAD; then
+            echo "::error::Target ${TARGET_SHA} is not an ancestor of dispatch main."
+            exit 1
+          fi
+          echo "Target ${TARGET_SHA} is on main ✓"
+
+      - name: Trigger the rollback deploy and poll to a terminal state
+        id: deploy
+        env:
+          RENDER_SERVICE_ID: ${{ matrix.service_id }}
+          RENDER_HEALTH_PATH: ${{ matrix.health_path }}
+          EXPECTED_SHA: ${{ needs.rollback-resolve-targets.outputs.target_sha }}
+          REQUIRE_EXPECTED_SHA: "1"
+          RENDER_WAIT_TIMEOUT_SECONDS: "600"
+          RENDER_API_KEY: ${{ secrets[matrix.api_key_env] || secrets[matrix.api_key_alias_env] }}
+        run: python scripts/ci/render_trigger_deploy.py
+
+      - name: Verify the rollback landed (source revision, not only health)
+        id: attest
+        env:
+          RENDER_DEPLOY_ID: ${{ steps.deploy.outputs.deploy_id }}
+          RENDER_SERVICE_ID: ${{ matrix.service_id }}
+          EXPECTED_SHA: ${{ needs.rollback-resolve-targets.outputs.target_sha }}
+          RELEASE_URL: ${{ steps.deploy.outputs.release_url }}
+          RENDER_API_KEY: ${{ secrets[matrix.api_key_env] || secrets[matrix.api_key_alias_env] }}
+        run: python scripts/ci/render_deploy_attestation.py
+
+      - name: Canary for the rollback service
+        id: canary
+        if: ${{ !cancelled() && steps.deploy.outputs.health_url != '' }}
+        env:
+          RENDER_SERVICE_NAME: ${{ matrix.service }}
+          RENDER_CANARY_URL: ${{ steps.deploy.outputs.health_url }}
+        run: python scripts/ci/render_canary.py
+
+      - name: Post rollback summary
+        if: always()
+        env:
+          SERVICE: ${{ matrix.service }}
+          PREVIOUS_SHA: ${{ needs.rollback-resolve-targets.outputs.previous_sha }}
+          TARGET_SHA: ${{ needs.rollback-resolve-targets.outputs.target_sha }}
+          REASON: ${{ inputs.rollback_reason }}
+          OPERATOR: ${{ github.actor }}
+          OUTCOME: ${{ job.status }}
+          DEPLOY: ${{ steps.deploy.outputs.deploy_status || steps.deploy.outcome }}
+          DEPLOY_ID: ${{ steps.deploy.outputs.deploy_id }}
+          ATTESTATION: ${{ steps.attest.outputs.release_status || steps.attest.outcome }}
+          CANARY: ${{ steps.canary.outcome }}
+        run: |
+          set -euo pipefail
+          # Keep the summary table intact even if the reason contains pipes/newlines.
+          reason="$(printf '%s' "$REASON" | tr '\n' ' ' | tr '|' '/')"
+
+          {
+            echo "## Rollback: ${SERVICE} (\`${SERVICE}\`)"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Service | \`${SERVICE}\` |"
+            echo "| Previous SHA (main HEAD at dispatch) | \`${PREVIOUS_SHA}\` |"
+            echo "| Rolled back to | \`${TARGET_SHA}\` |"
+            echo "| Reason | ${reason} |"
+            echo "| Operator | @${OPERATOR} |"
+            echo "| Outcome | ${OUTCOME} |"
+            echo ""
+            echo "Database migrations are NOT reverted by this workflow (see docs/runbooks/rollback.md)."
+            echo "- Deploy: $DEPLOY (${DEPLOY_ID:-no deploy ID})"
+            echo "- Release attestation: $ATTESTATION"
+            echo "- Health canary: $CANARY"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          echo "::notice title=Rollback ${SERVICE} (${OUTCOME})::previous=${PREVIOUS_SHA} target=${TARGET_SHA} operator=@${OPERATOR} reason=${reason}"
 
   render-mesh-parity:
     name: "Mesh parity gate — every Render service vs its path-expected SHA"
@@ -1340,7 +1840,7 @@ jobs:
     # are at the release commit their watch_paths last expected. Set the repo
     # variable MESH_PARITY_FAIL_OPEN=1 during the one-time re-sync to downgrade
     # entries to warnings.
-    if: always() && github.ref == 'refs/heads/main'
+    if: always() && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
@@ -1392,6 +1892,45 @@ jobs:
           fi
           echo "All selected Render targets are registered."
 
+  sync-ui-source:
+    name: "Sync canonical UI source (private production writer)"
+    needs: [resolve-execution-tier, fatal-gate, syntax-and-governance-gate, edge-gateway-gate]
+    # বাংলা মন্তব্য: PR/branch/rollback কখনো DB লিখবে না; dispatch payload নয় canonical public main-ই source।
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push') ||
+       (github.event_name == 'workflow_dispatch' && inputs.force_deploy == true && inputs.rollback_service == 'none'))
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    concurrency:
+      group: canonical-ui-source-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+      - name: Install existing edge toolchain
+        working-directory: infrastructure/edge-gateway
+        run: npm install --legacy-peer-deps --no-audit --no-fund --no-package-lock
+      - name: Sync and verify canonical English dictionary
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          INFISICAL_HOST: https://app.infisical.com
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+        # বাংলা মন্তব্য: private vault/bootstrap reuse; missing config/migration/readback fail হলে job-ও fail।
+        run: python3 scripts/runtime/infisical_bootstrap.py node infrastructure/edge-gateway/scripts/sync-ui-source.mjs --write
+
   deploy-cloudflare:
     name: "Deploy Cloudflare Edge Mesh (path-filtered)"
     needs: deploy-and-verify
@@ -1410,7 +1949,7 @@ jobs:
     # and contains() was ALWAYS false: the keep-warm worker and edge proxy never
     # auto-deployed (every run 2026-11-21..27 shows this job "skipped").
     if: |
-      always() && github.ref == 'refs/heads/main' &&
+      always() && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') &&
       (
         github.event_name == 'push' ||
         (github.event_name == 'workflow_dispatch' && inputs.force_deploy == true && (
@@ -1443,12 +1982,14 @@ jobs:
           KEEPWARM="false"
           EDGE_GW="false"
           PROXY="false"
+          KAGGLE="false"
           # Manual force or explicit cloudflare target always deploys
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && { [ "$FORCE_DEPLOY" = "true" ] || printf '%s\n' "$DEPLOY_TARGETS" | grep -qiE '(^|,)(all|cloudflare|studio)(,|$)'; }; then
             SHOULD_DEPLOY="true"
             KEEPWARM="true"
             EDGE_GW="true"
             PROXY="true"
+            KAGGLE="true"
           elif [ "${{ github.event_name }}" = "push" ]; then
             BASE="${{ github.event.before }}"
             HEAD="${{ github.sha }}"
@@ -1458,8 +1999,15 @@ jobs:
             else
               CHANGED="$(git diff --name-only "$BASE" "$HEAD" 2>/dev/null || true)"
             fi
-            if echo "$CHANGED" | grep -qE '^(studio/|infrastructure/cloudflare|infrastructure/edge-gateway/)'; then
+            if echo "$CHANGED" | grep -qE '^(studio/|infrastructure/cloudflare|infrastructure/edge-gateway/|config/cloudflare_accounts\.json|scripts/deploy/cf_worker_deploy\.py)'; then
               SHOULD_DEPLOY="true"
+            fi
+            # #1506 B5: a placement change re-deploys every Worker to its account.
+            if echo "$CHANGED" | grep -qE '^(config/cloudflare_accounts\.json|scripts/deploy/cf_worker_deploy\.py)$'; then
+              KEEPWARM="true"; EDGE_GW="true"; PROXY="true"; KAGGLE="true"
+            fi
+            if echo "$CHANGED" | grep -qE '^infrastructure/cloudflare-kaggle-shadow/'; then
+              KAGGLE="true"
             fi
             # Per-worker flags: deploy supremeai-core-edge before supremeai-studio
             # whenever edge-gateway or studio-proxy (which binds EDGE_GATEWAY) changes.
@@ -1477,6 +2025,7 @@ jobs:
           echo "keepwarm=$KEEPWARM" >> "$GITHUB_OUTPUT"
           echo "edge_gw=$EDGE_GW" >> "$GITHUB_OUTPUT"
           echo "proxy=$PROXY" >> "$GITHUB_OUTPUT"
+          echo "kaggle=$KAGGLE" >> "$GITHUB_OUTPUT"
           echo "Keep-warm: $KEEPWARM · Core Edge Gateway: $EDGE_GW · Studio proxy: $PROXY"
           echo "Cloudflare deploy needed: $SHOULD_DEPLOY"
 
@@ -1486,78 +2035,59 @@ jobs:
         with:
           node-version: 22
 
+      # #1506 B5: which Cloudflare account hosts each Worker is decided by
+      # config/cloudflare_accounts.json (keep-warm + kaggle-mcp on account 2,
+      # core-edge failover replica on account 3). scripts/deploy/cf_worker_deploy.py
+      # applies it; Infisical supplies the account 2-5 credentials. Keep-warm
+      # falls back to account 1 if account 2 cannot be used, and an old copy is
+      # retired only after the new one's crons are verified.
       - name: Deploy Keep-Warm Worker
         if: steps.cf_changes.outputs.keepwarm == 'true'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CI_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CF_COMMIT_SHA: ${{ github.sha }}
           INFISICAL_HOST: https://app.infisical.com
           INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
           INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
           INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
-        run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            if [ -d infrastructure/cloudflare-render-keepwarm ]; then
-              cd infrastructure/cloudflare-render-keepwarm
-              npx wrangler deploy --var CF_COMMIT_SHA:${{ github.sha }}
-              # Down-alerts: hand the worker the core service token (from Infisical) as a secret.
-              python3 ../../scripts/runtime/infisical_bootstrap.py sh -c 'if [ -n "${SUPREMEAI_API_TOKEN:-}" ]; then printf "%s" "$SUPREMEAI_API_TOKEN" | npx wrangler secret put ALERT_INGEST_TOKEN; else echo "SUPREMEAI_API_TOKEN not in Infisical; keep-warm alerts stay off"; fi' || echo "keep-warm alert token sync skipped"
-            else
-              echo "keepwarm dir not found; skipping"
-            fi
-          else
-            echo "Cloudflare credentials not configured in secrets; skipping keepwarm worker deploy."
-          fi
+          INFISICAL_ALLOW_EMPTY: "1"
+        run: python3 scripts/runtime/infisical_bootstrap.py python3 scripts/deploy/cf_worker_deploy.py deploy supremeai-render-keepwarm --var "CF_COMMIT_SHA:${{ github.sha }}"
+
+      - name: Deploy Kaggle Shadow Worker
+        if: steps.cf_changes.outputs.kaggle == 'true'
+        env:
+          CI_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          INFISICAL_HOST: https://app.infisical.com
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+          INFISICAL_ALLOW_EMPTY: "1"
+        run: python3 scripts/runtime/infisical_bootstrap.py python3 scripts/deploy/cf_worker_deploy.py deploy supremeai-kaggle-mcp
 
       - name: Deploy Core Edge Gateway Worker
         if: steps.cf_changes.outputs.edge_gw == 'true'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CI_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CF_COMMIT_SHA: ${{ github.sha }}
           INFISICAL_HOST: https://app.infisical.com
           INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
           INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
           INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
-        run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            if [ -d infrastructure/edge-gateway ]; then
-              cd infrastructure/edge-gateway
-              npm install --legacy-peer-deps --no-audit --no-fund --no-package-lock
-              npx wrangler deploy --var CF_COMMIT_SHA:${{ github.sha }}
-              python3 ../../scripts/runtime/infisical_bootstrap.py sh -c '
-                for SECRET_NAME in SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY SUPABASE_ANON_KEY AUTH_SECRET JWT_SECRET ADMIN_PASSKEY POOL_ENCRYPTION_KEY TURNSTILE_SECRET_KEY TURNSTILE_SITE_KEY SUPREMEAI_API_TOKEN GEMINI_API_KEY GROQ_API_KEY OPENAI_API_KEY GITHUB_TOKEN; do
-                  VAL="$(printenv "$SECRET_NAME" 2>/dev/null || true)"
-                  if [ -n "$VAL" ]; then
-                    printf "%s" "$VAL" | npx wrangler secret put "$SECRET_NAME" >/dev/null 2>&1 || echo "Skipped secret sync for $SECRET_NAME"
-                  fi
-                done
-              ' || echo "Infisical secret sync for supremeai-core-edge skipped"
-            else
-              echo "edge-gateway dir not found; skipping"
-            fi
-          else
-            echo "Cloudflare credentials not configured in secrets; skipping edge-gateway worker deploy."
-          fi
+          INFISICAL_ALLOW_EMPTY: "1"
+        run: python3 scripts/runtime/infisical_bootstrap.py python3 scripts/deploy/cf_worker_deploy.py deploy supremeai-core-edge --var "CF_COMMIT_SHA:${{ github.sha }}"
 
       - name: Deploy Studio Edge Proxy
         if: steps.cf_changes.outputs.proxy == 'true'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CI_CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CF_COMMIT_SHA: ${{ github.sha }}
-        run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            if [ -d infrastructure/cloudflare-studio-proxy ]; then
-              cd infrastructure/cloudflare-studio-proxy
-              npx wrangler deploy --var CF_COMMIT_SHA:${{ github.sha }} || echo "Wrangler proxy deploy skipped or non-blocking"
-            else
-              echo "studio proxy dir not found; skipping"
-            fi
-          else
-            echo "Cloudflare credentials not configured in secrets; skipping proxy deploy."
-          fi
+          INFISICAL_HOST: https://app.infisical.com
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+          INFISICAL_ALLOW_EMPTY: "1"
+        run: python3 scripts/runtime/infisical_bootstrap.py python3 scripts/deploy/cf_worker_deploy.py deploy supremeai-studio --var "CF_COMMIT_SHA:${{ github.sha }}" || echo "::warning::Studio proxy deploy failed (non-blocking)"
 
       - name: Build & Deploy Studio to Cloudflare Pages
         if: steps.cf_changes.outputs.should_deploy == 'true'
@@ -1595,7 +2125,7 @@ jobs:
     # human-initiated dispatch.
     if: |
       always() && github.ref == 'refs/heads/main' &&
-      github.event_name == 'workflow_dispatch' && inputs.force_deploy == true &&
+      github.event_name == 'workflow_dispatch' && inputs.force_deploy == true && inputs.rollback_service == 'none' &&
       (
         contains(inputs.target_service, 'all') ||
         contains(inputs.target_service, 'vercel')
@@ -1657,11 +2187,11 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: infrastructure/edge-gateway/package.json
+          cache-dependency-path: infrastructure/edge-gateway/package-lock.json
       - name: Typecheck + test edge-gateway
         run: |
           cd infrastructure/edge-gateway
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm run typecheck
           npm test
 
@@ -1841,6 +2371,10 @@ jobs:
           # বাংলা মন্তব্য: repo allowlist + branch guard + HITL গেট ভাঙলে এখানেই ধরা পড়বে।
           # আগে এই টেস্ট ফাইল ছিল কিন্তু CI-তে কখনো চলত না — তাই গার্ড ভাঙলেও সবুজ দেখাত।
           npm run test:github-guards
+          # বাংলা মন্তব্য (#1596): পুরো Tower unit battery (~১১৫ স্ক্রিপ্টের বেশিরভাগ) আগে CI-তে
+          # কখনো চলত না — লাল টেস্ট লুকিয়ে ছিল। hermetic preload লাইভ fetch বন্ধ রাখে
+          # (production Render instance জাগানো নয়)।
+          NODE_OPTIONS="--import ./scripts/test-no-network.mjs" npm run test:ci
 
 
   # =========================================================================
@@ -1894,6 +2428,10 @@ jobs:
 
   sync-deployment-config-check:
     name: Sync deployment config check (SSOT drift)
+    # বাংলা (shortest WAITING run): WAITING PR-এ drift check নয় — Rank-1 হলে একবার চলে।
+    # !cancelled(): preflight ব্যর্থ/skip হলেও push/dispatch-এ check আগের মতো চলে।
+    needs: [resolve-execution-tier]
+    if: "!cancelled() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -1927,7 +2465,7 @@ jobs:
       - name: Sync canonical endpoints to supremeai-public
         if: env.GH_TOKEN != ''
         env:
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.ORGANIZATION_SYNC_TOKEN }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
         run: |
           git clone "https://x-access-token:${GH_TOKEN}@github.com/Supremeai-bd/supremeai-public.git" ../supremeai-public
           python scripts/ci/sync_to_public_repo.py --target-dir ../supremeai-public --apply --create-pr
@@ -1936,14 +2474,27 @@ jobs:
     # hierarchy-exception: GitHub Actions API janitor (log download → TelDrive → delete) needs the repo's actions:write token and Telegram vault secrets; must not run on a persistent personal runner
     # বাংলা মন্তব্য (Pipeline Log Cleanup + TelDrive Backup Spec): আলাদা workflow নয় — এই পাইপলাইনেরই job।
     #   • push (main): শুধু তাৎক্ষণিক পুল — cancelled/skipped/neutral/stale, সর্বশেষ ১০টি রেখে।
-    #   • schedule/manual: + failure ও schedule রান (২ দিন পর); success রান কখনো মোছা হয় না।
+    #   • schedule/manual: + failure ও schedule রান (২ দিন পর); success রান থাকে —
+    #     ব্যতিক্রম (#1472): cross-repo relay-এর success রান ১ ঘণ্টা পর archive ছাড়া মোছা (প্রতি রানে ≤500)।
     #   • মোছার আগে লগ-জিপ TelDrive-এ আপলোড; আপলোড নিশ্চিত না হলে কিছুই মোছা হয় না (fail-closed)।
     #   • রবিবারের nightly-তে supremeai + supremeai-public-এর পূর্ণ git bundle → TelDrive (squash শুধু ম্যানুয়াল)।
     #   পুরোনো ops-maintenance `workflow-runs-retention` purge ধাপ (success-ও মুছত) সরানো হয়েছে — একক janitor।
+    #   • pull_request (মালিকের সিদ্ধান্ত — আলাদা hourly cron pipeline নয়): হালকা `--noise-only` lane —
+    #     শুধু ১ ঘণ্টার পুরোনো relay success রান মোছে (≤100), trusted base-এর script দিয়ে; ব্যর্থ হলেও
+    #     PR লাল হয় না (step continue-on-error)। fork/dependabot PR-এ চলে না।
     name: "🧹 Pipeline Log Cleanup + TelDrive Backup"
     if: >-
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      !cancelled() && (
+      (github.ref == 'refs/heads/main' &&
+       (github.event_name == 'push' || github.event_name == 'schedule' ||
+        (github.event_name == 'workflow_dispatch' && inputs.rollback_service == 'none'))) ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       github.actor != 'dependabot[bot]' &&
+       needs.resolve-execution-tier.outputs.queue_eligible == 'true'))
+    # বাংলা (shortest WAITING run): PR noise lane শুধু Rank-1 run-এ — WAITING PR-এর প্রতিটি push-এ
+    # ২টি cleanup job নয়। main push/nightly-তে noise lane আগের মতোই চলে (preflight-এর ফল নির্বিশেষে)।
+    needs: [resolve-execution-tier]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     # বাংলা: একক janitor দুই repo-র মালিক; এক repo ব্যর্থ হলে অন্যটি বাতিল নয়।
@@ -1952,7 +2503,9 @@ jobs:
       matrix:
         repo: [Supremeai-bd/supremeai, Supremeai-bd/supremeai-public]
     concurrency:
-      group: ci-log-cleanup-${{ matrix.repo }}
+      # বাংলা: PR lane প্রতি রানে আলাদা group — pending PR job concurrency-তে cancel হয়ে PR রান
+      # "cancelled" দেখাবে না; একই রান দুবার মুছলে 404 = ইতিমধ্যে মোছা (নিরাপদ)।
+      group: ci-log-cleanup-${{ matrix.repo }}${{ github.event_name == 'pull_request' && format('-pr-{0}', github.run_id) || '' }}
       cancel-in-progress: false
     permissions:
       actions: write
@@ -1964,8 +2517,11 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          # বাংলা: PR lane-এ PR-এর নয়, base (main)-এর script চলে — actions:write token PR কোডের হাতে নয়।
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
           persist-credentials: false
       - name: Enforce LF line endings (.gitattributes)
+        if: github.event_name != 'pull_request'
         run: |
           git add --renormalize .
           if ! git diff --cached --quiet; then
@@ -1977,22 +2533,33 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install archive encryption (only when TELDRIVE_ENCRYPTION_KEY is set)
-        if: env.TELDRIVE_ENCRYPTION_KEY != ''
+        if: env.TELDRIVE_ENCRYPTION_KEY != '' && github.event_name != 'pull_request'
         run: python -m pip install -q 'cryptography==50.0.2'
       - name: Archive logs to TelDrive, then delete per retention policy
+        if: github.event_name != 'pull_request'
         env:
           # বাংলা: GITHUB_TOKEN অন্য repo-তে write পারে না; public leg-এ বিদ্যমান PAT চাই।
-          GH_TOKEN: ${{ matrix.repo == github.repository && github.token || secrets.SELF_HEAL_PAT || secrets.ORGANIZATION_SYNC_TOKEN }}
+          GH_TOKEN: ${{ matrix.repo == github.repository && github.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
           GH_REPO: ${{ matrix.repo }}
           MODE: ${{ github.event_name == 'push' && 'immediate' || 'full' }}
         run: |
           test -n "$GH_TOKEN" || { echo "::error::Cross-repo log cleanup token missing; কোনো log মুছবে না।"; exit 1; }
           python scripts/ci/purge_stale_workflow_runs.py --mode "$MODE" --max-deletions 200
+      - name: Relay noise cleanup (PR lane — success relay runs older than 1h)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ matrix.repo == github.repository && github.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          GH_REPO: ${{ matrix.repo }}
+        run: |
+          test -n "$GH_TOKEN" || { echo "::warning::Cross-repo token missing — PR noise lane skipped."; exit 0; }
+          python scripts/ci/purge_stale_workflow_runs.py --noise-only --noise-max 100 --archive none
       - name: Weekly full-history git bundle (supremeai + supremeai-public) → TelDrive
         if: matrix.repo == github.repository && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
           GH_TOKEN: ${{ github.token }}
-          WEEKDAY: ${{ github.event_name == 'schedule' && '7' || '0' }}
+          # Cron fires 21:00 UTC = 03:00 BD next day: UTC Saturday (6) = BD Sunday 03:00.
+          WEEKDAY: ${{ github.event_name == 'schedule' && '6' || '0' }}
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/bundles"; mkdir -p "$work"
@@ -2015,7 +2582,8 @@ jobs:
     name: "🔁 Public Mirror Sync (supremeai-public ↔ public-mirror/)"
     if: >-
       github.ref == 'refs/heads/main' && (
-        github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+        github.event_name == 'push' ||
+        (github.event_name == 'workflow_dispatch' && inputs.rollback_service == 'none') ||
         (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push' &&
          github.event.client_payload.skip_mirror != 'true'))
     runs-on: ubuntu-latest
@@ -2055,14 +2623,14 @@ jobs:
       - name: Sync
         if: steps.dir.outputs.direction != ''
         env:
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.ORGANIZATION_SYNC_TOKEN }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
           DIRECTION: ${{ steps.dir.outputs.direction }}
           SEED_FLAG: ${{ github.event_name == 'workflow_dispatch' && '--allow-seed' || '' }}
           SOURCE_SHA: ${{ github.event.client_payload.sha || github.sha }}
         run: |
           set -euo pipefail
           if [ -z "${GH_TOKEN:-}" ]; then
-            echo "::error::SELF_HEAL_PAT / ORGANIZATION_SYNC_TOKEN missing — mirror sync needs a PAT (GITHUB_TOKEN pushes do not trigger CI)."
+            echo "::error::SELF_HEAL_PAT / SYNC_PAT missing — mirror sync needs a PAT (GITHUB_TOKEN pushes do not trigger CI)."
             exit 1
           fi
           pub="$RUNNER_TEMP/supremeai-public"
@@ -2090,7 +2658,7 @@ jobs:
       - name: Apply patches to supremeai-public
         if: env.GH_TOKEN != ''
         env:
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.ORGANIZATION_SYNC_TOKEN }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
         run: |
           # বাংলা মন্তব্য: শুধুমাত্র .patches/public ডিরেক্টরিতে .patch/.diff ফাইল থাকলেই এক্সিকিউট হবে
           PATCH_COUNT=$(find .patches/public -maxdepth 1 -name '*.patch' -o -name '*.diff' 2>/dev/null | wc -l)
@@ -2183,12 +2751,21 @@ jobs:
         run: |
           # বাংলা: --consolidate = Rank 3+ PR Rank-2 ব্রাঞ্চে merge → follower বন্ধ; কনফ্লিক্টে queue:needs-fix।
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue --consolidate --no-follower-drain
+      - name: Bundle pending admin-approval PRs into one (early holds)
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          # বাংলা: PR আসামাত্র early hold হওয়া admin PR-গুলো PR context-এ bundle হয় না (push-যোগ্য PAT নেই) —
+          # এখানে trusted main থেকে একটিতে fold, তাই owner একবারই Approve করেন। ব্যর্থতা queue থামায় না।
+          python3 scripts/ci/owner_approval.py bundle --repo "$GITHUB_REPOSITORY" || echo "::warning::owner bundle skipped"
       - name: Update only selected Rank-1 PR branch with latest main
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
           # বাংলা (#1373): selector ও live rank-1 উভয় মিলতে হবে; নিচের PR-এ fallback নয়।
+          # বাংলা: CI চলাকালীন main এগোনোয় Guardian `pr_base_changed`-এ লাল হওয়া (BEHIND) PR-ও এখানে
+          # update হয় — --next-pr এটাকে stale ধরে, failed নয় (আগে বাদ পড়ে rank-1 deadlock হতো, PR #1476)।
           set -uo pipefail
           updated=0; failed=0; processed=0
           next=$(python3 scripts/ci/sync_pr_queue_labels.py --live-queue --next-pr 2>/dev/null || true)

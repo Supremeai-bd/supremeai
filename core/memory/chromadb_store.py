@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import threading
 import uuid
 from typing import Any
 
@@ -36,6 +37,10 @@ class ChromaDBStore:
         self.db_path = db_path
         self.collection_name = collection_name
         self._fallback_docs: dict[str, dict[str, Any]] = {}
+        # বাংলা মন্তব্য (#1580): fallback dict-এ একাধিক থ্রেড একসাথে লেখে/পড়ে (query-র iteration,
+        # json.dump) — lock ছাড়া "dictionary changed size during iteration" ক্র্যাশ ও ফাইলে
+        # interleaved write হতো। RLock: save নিজেই lock নেয়, add/delete-এর ভেতর থেকেও ডাকা হয়।
+        self._fallback_lock = threading.RLock()
         self._client = None
         self._collection = None
         self._init_chroma()
@@ -65,17 +70,19 @@ class ChromaDBStore:
         if os.path.exists(path):
             try:
                 with open(path, encoding="utf-8") as f:
-                    self._fallback_docs = json.load(f)
+                    loaded = json.load(f)
             except Exception as e:
                 logger.warning(f"Failed to load fallback docs: {e}")
-                self._fallback_docs = {}
+                loaded = {}
+            with self._fallback_lock:
+                self._fallback_docs = loaded
 
     def _save_fallback(self) -> None:
         if self.db_path == ":memory:":
             return
         os.makedirs(self.db_path, exist_ok=True)
         path = os.path.join(self.db_path, "fallback_docs.json")
-        with open(path, "w", encoding="utf-8") as f:
+        with self._fallback_lock, open(path, "w", encoding="utf-8") as f:
             json.dump(self._fallback_docs, f, indent=2, ensure_ascii=False)
 
     # ------------------------------------------------------------------
@@ -126,16 +133,19 @@ class ChromaDBStore:
                 return
             except Exception as e:
                 logger.warning(f"ChromaDB upsert failed, falling back to local storage: {e}")
+        entries: dict[str, dict[str, Any]] = {}
         for doc in documents:
             doc_id = doc.get("id") or str(uuid.uuid4())
             text = doc.get("text") or doc.get("content") or ""
             metadata = doc.get("metadata") or {}
-            self._fallback_docs[doc_id] = {
+            entries[doc_id] = {
                 "text": text,
                 "metadata": metadata,
                 "vector": self._get_vector(text),
             }
-        self._save_fallback()
+        with self._fallback_lock:
+            self._fallback_docs.update(entries)
+            self._save_fallback()
 
     def add_document_incremental(
         self, doc_id: str, text: str, metadata: dict[str, Any] | None = None
@@ -163,10 +173,13 @@ class ChromaDBStore:
             except Exception as e:
                 logger.debug(f"Failed to check existing hash in chromadb: {e}")
 
-        elif doc_id in self._fallback_docs:
-            old_hash = self._fallback_docs[doc_id].get("metadata", {}).get("content_hash")
-            if old_hash == content_hash:
-                return False
+        else:
+            with self._fallback_lock:
+                existing_doc = self._fallback_docs.get(doc_id)
+            if existing_doc is not None:
+                old_hash = existing_doc.get("metadata", {}).get("content_hash")
+                if old_hash == content_hash:
+                    return False
 
         self.add_document(doc_id=doc_id, text=text, metadata=meta)
         return True
@@ -189,8 +202,10 @@ class ChromaDBStore:
             except Exception as e:
                 logger.warning(f"ChromaDB query failed, falling back to TF-IDF: {e}")
         query_vector = self._get_vector(query_text)
+        with self._fallback_lock:
+            snapshot = list(self._fallback_docs.items())
         scored = []
-        for doc_id, doc_data in self._fallback_docs.items():
+        for doc_id, doc_data in snapshot:
             score = self._cosine_similarity(query_vector, doc_data["vector"])
             scored.append((doc_id, score, doc_data))
         scored.sort(key=lambda x: x[1], reverse=True)
@@ -203,8 +218,9 @@ class ChromaDBStore:
                 return
             except Exception as e:
                 logger.warning(f"ChromaDB delete failed, falling back to local: {e}")
-        self._fallback_docs.pop(doc_id, None)
-        self._save_fallback()
+        with self._fallback_lock:
+            self._fallback_docs.pop(doc_id, None)
+            self._save_fallback()
 
     def count(self) -> int:
         if self._collection is not None:
@@ -213,7 +229,8 @@ class ChromaDBStore:
             except Exception as e:
                 logger.warning(f"ChromaDB count failed: {e}")
                 return -1  # -1 indicates failure, 0 means empty - distinct states
-        return len(self._fallback_docs)
+        with self._fallback_lock:
+            return len(self._fallback_docs)
 
     def get_document(self, doc_id: str) -> dict[str, Any] | None:
         if self._collection is not None:
@@ -227,4 +244,5 @@ class ChromaDBStore:
                     }
             except Exception as e:
                 logger.warning(f"ChromaDB get_document failed for {doc_id}: {e}")
-        return self._fallback_docs.get(doc_id)
+        with self._fallback_lock:
+            return self._fallback_docs.get(doc_id)

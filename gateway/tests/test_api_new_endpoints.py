@@ -221,7 +221,17 @@ def test_config_endpoint_admin_control(monkeypatch):
             else None
         ),
     )
-    monkeypatch.setattr(config_route.db, "set_config", lambda key, value, category="general": None)
+    writes = []
+    monkeypatch.setattr(
+        config_route.db,
+        "set_config",
+        lambda key, value, category=None, **kw: writes.append((key, value, kw)) or {"version": 1},
+    )
+
+    async def _no_invalidate(*_a, **_k):
+        return None
+
+    monkeypatch.setattr(config_route.ConfigService, "invalidate", _no_invalidate)
 
     from api.routes.admin_dashboard import require_admin_token
 
@@ -239,6 +249,10 @@ def test_config_endpoint_admin_control(monkeypatch):
     )
     assert resp.status_code == 200
     assert resp.json()["status"] == "success"
+    assert writes and writes[0][:2] == (
+        "marketplace.resource_sources",
+        ["awesome-python", "ossinsight"],
+    )
 
     app.dependency_overrides.clear()
 

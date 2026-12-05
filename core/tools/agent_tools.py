@@ -536,6 +536,7 @@ def _safe_workspace_path(path: str):
     try:
         resolved = (_WORKSPACE_ROOT / path).resolve()
     except Exception:
+        logger.debug("_safe_workspace_path: exception suppressed", exc_info=True)
         return None
     if str(resolved) != str(_WORKSPACE_ROOT) and not str(resolved).startswith(str(_WORKSPACE_ROOT) + os.sep):
         return None

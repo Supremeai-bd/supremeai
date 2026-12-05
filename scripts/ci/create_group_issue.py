@@ -44,7 +44,7 @@ if sys.platform == "win32":
         logging.getLogger(__name__).debug("Suppressed exception (%s)", type(exc).__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_REPO = os.environ.get("GH_REPO", "SaifulHaqueNiloy/supremeai")
+DEFAULT_REPO = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
 
 BODY_TEMPLATE = """## {formatted_title}
 

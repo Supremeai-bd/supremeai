@@ -32,7 +32,8 @@ from pathlib import Path
 
 SKIP_DIRS = {
     "node_modules", ".git", "venv", "__pycache__", ".venv", ".venv_ci",
-    "archive", "dist", "build", ".turbo", ".pytest_cache",
+    "archive", "_archive", "dist", "build", ".turbo", ".pytest_cache",
+    ".cache", ".arena", ".local", ".next", "coverage", "public-mirror",
 }
 CODE_EXTS = (".py",)
 SRC_EXTS = (".py", ".ts", ".tsx", ".js", ".jsx")
@@ -43,18 +44,21 @@ SECRET_RE = re.compile(
 )
 
 
-def iter_files(root: Path, exts: tuple[str, ...]):
+def iter_files(root: Path, exts: tuple[str, ...], *, errors: list | None = None):
     try:
-        for p in root.iterdir():
-            if p.name in SKIP_DIRS:
+        for p in sorted(root.iterdir()):
+            # বাংলা: symlink traversal নয়—cycle/outside-source escape বন্ধ।
+            if p.name in SKIP_DIRS or p.name.startswith(".venv") or p.is_symlink():
                 continue
             if p.is_dir():
-                yield from iter_files(p, exts)
+                yield from iter_files(p, exts, errors=errors)
             elif p.suffix in exts:
                 yield p
-    except Exception as e:
-        import logging
-        logging.getLogger(__name__).exception(f"Silenced error: {e}")
+    except OSError as exc:
+        if errors is not None:
+            errors.append({"path": str(root), "kind": type(exc).__name__})
+        else:
+            print(f"Unreadable source directory: {root}", file=sys.stderr)
 
 
 def scan_python(root: Path) -> dict:
@@ -131,18 +135,20 @@ def scan_python(root: Path) -> dict:
     }
 
 
-def scan_duplicates(root: Path) -> list[list[str]]:
+def scan_duplicates(root: Path, *, errors: list | None = None) -> list[list[str]]:
     hashes: dict[str, list[str]] = defaultdict(list)
-    for path in iter_files(root, SRC_EXTS):
+    for path in iter_files(root, SRC_EXTS, errors=errors):
         try:
             data = path.read_bytes()
-        except Exception as e:
-            # বাংলা: ফাইল পড়া না গেলে অডিট থেকে চুপচাপ বাদ না দিয়ে stderr-এ জানিয়ে দিন
-            print(f"  ⚠️  Skipped (unreadable): {path.relative_to(root)}: {e}", file=sys.stderr)
+        except OSError as exc:
+            if errors is not None:
+                errors.append({"path": str(path), "kind": type(exc).__name__})
+            else:
+                print(f"Unreadable duplicate input: {path.relative_to(root)}", file=sys.stderr)
             continue
         if len(data) < 50:
             continue
-        h = hashlib.md5(data).hexdigest()
+        h = hashlib.sha256(data).hexdigest()
         hashes[h].append(str(path.relative_to(root)))
     return [v for v in hashes.values() if len(v) > 1]
 

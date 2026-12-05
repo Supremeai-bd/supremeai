@@ -42,7 +42,7 @@ python3 - "$LANE" "$LIMIT" <<'PY'
 import json, os, subprocess, sys
 
 lane, limit = sys.argv[1], int(sys.argv[2])
-repo = os.environ.get("GH_REPO", "SaifulHaqueNiloy/supremeai")
+repo = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
 
 RANK = {"P0-critical": 0, "P1-high": 1, "P2-medium": 2, "P3-low": 3}
 

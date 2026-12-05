@@ -12,9 +12,10 @@ The rule these tests now enforce:
 * **No PR-reachable job may declare an `environment`.** Anything that can fire on
   `pull_request` must be machine-decidable. This is the regression that made the
   gate unlivable, and it is silent — CI just sits in `waiting`.
-* `production-approval` (the approval-bearing environment reserved for the owner
-  path) is used by exactly one job: `auto-merge-high-risk`. Moving it re-gates
-  deploys/merges, or un-gates protected changes.
+* `production-approval` is used by **no** job (#1420). Owner approval is the PR
+  "Approve" button by an org owner, verified by the trusted-base guard; the
+  waiting PR sits outside the queue (`queue:needs-owner-review`) so it never
+  stalls the run or the queue.
 * `production` may only be declared by main-only platform deploys that consume
   environment-scoped credentials — clicking approve once per deploy is a
   deliberate cost, clicking approve per PR is not.
@@ -24,9 +25,10 @@ Two failures stay silent until production:
 1. **Deploys re-gated.** Putting `production-approval` on a deploy or merge job
    re-introduces a manual approval on every merge, so auto-deploy stalls and
    the queue backs up.
-2. **Protected merges ungated.** Moving `auto-merge-high-risk` off
-   `production-approval` means a protected PR (provider core, auth, workflows,
-   registry/blueprint) lands on a green CI signal alone.
+2. **Admin-critical merges ungated.** `merge-verified-pr` running on an
+   `OWNER_REVIEW` decision would land a gate/secret/data/deploy change on a green
+   CI signal alone; it may only follow `AUTO_MERGE` (the guard issues
+   `AUTO_MERGE`/`owner_approved` only after a verified org-owner approval).
 
 Upstream owns the exact environment names (`tests/test_tiny_brain_guard.py`
 asserts the gate's name), so this suite asserts the *relationship* between them
@@ -41,17 +43,19 @@ import pytest
 import yaml
 
 PIPELINE = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "unified-pipeline.yml"
-GATE_JOB = "auto-merge-high-risk"
+GATE_JOB = "owner-review-hold"
 APPROVAL_ENV = "production-approval"
 SCOPING_ENV = "production"
 
 # The complete set of jobs that may pause for a human, and why.
 APPROVAL_ALLOWLIST = {
-    GATE_JOB: APPROVAL_ENV,                  # owner review for protected changes
     "deploy-and-verify": SCOPING_ENV,        # vars.RENDER_*_SERVICE_ID, main-only
     "deploy-render-services": SCOPING_ENV,   # production RENDER_API_KEY_*, main-only
     "deploy-cloudflare": SCOPING_ENV,        # env-scoped Cloudflare credentials, main-only
     "deploy-vercel": SCOPING_ENV,            # env-scoped Vercel credentials, main-only
+    # বাংলা: আগের deploy-rollback.yml এখন এখানে — dispatch-only (main), PR-এ কখনো চলে না।
+    "rollback": SCOPING_ENV,                  # production RENDER_API_KEY_*, dispatch-only
+    "sync-ui-source": SCOPING_ENV,            # production Cloudflare/Pages credentials, main-only
 }
 
 DEPLOY_JOBS = (
@@ -78,14 +82,18 @@ def test_pipeline_parses(jobs):
     assert "ai-evaluate-and-approve" in jobs
 
 
-def test_only_the_owner_gate_uses_the_approval_environment(jobs):
-    gated = {name: spec.get("environment") for name, spec in jobs.items()
-             if spec.get("environment") == APPROVAL_ENV}
-    assert gated == {GATE_JOB: APPROVAL_ENV}, (
-        f"`{APPROVAL_ENV}` carries the required reviewer; gating a deploy or "
-        "merge job with it stalls auto-deploy, and un-gating the owner path "
-        "lets protected changes land on CI signal alone"
+def test_no_job_uses_the_approval_environment(jobs):
+    gated = sorted(name for name, spec in jobs.items() if spec.get("environment") == APPROVAL_ENV)
+    assert gated == [], (
+        f"`{APPROVAL_ENV}` paused every protected run at 'Review deployments' and "
+        "blocked the queue; owner approval is the PR Approve button now (#1420)"
     )
+
+
+def test_merge_job_only_follows_auto_merge(jobs):
+    condition = jobs["merge-verified-pr"]["if"]
+    assert "decision == 'AUTO_MERGE'" in condition
+    assert "OWNER_REVIEW" not in condition
 
 
 def test_only_allowlisted_jobs_may_pause_for_a_human(jobs):
@@ -106,9 +114,8 @@ def test_scoping_environment_stays_on_the_main_only_deploy_path(jobs):
 
     `production` is used as credential scoping, not as a review gate. Because it
     also carries required reviewers, any job using it that can fire on a pull
-    request turns that PR into a "Review deployments" prompt. The owner gate is
-    the one deliberate exception — it *is* the reviewer, and it only runs for
-    OWNER_REVIEW decisions.
+    request turns that PR into a "Review deployments" prompt. There is no
+    exception any more: owner approval is a PR review, not an environment.
     """
     offenders = []
     for name, spec in jobs.items():
@@ -137,9 +144,12 @@ def test_gate_job_only_runs_for_owner_review(jobs):
     assert "AUTO_MERGE" not in condition
 
 
-def test_gate_job_cannot_merge_or_push(jobs):
-    """The approval gate is a reviewer ping, not a machine — no write scope."""
-    assert jobs[GATE_JOB].get("permissions") == {}
+def test_gate_job_cannot_merge(jobs):
+    """The hold job labels/comments/bundles; it never merges and never pauses."""
+    spec = jobs[GATE_JOB]
+    assert "environment" not in spec
+    assert spec["permissions"].get("contents") == "read"
+    assert not any("gh pr merge" in step.get("run", "") for step in spec["steps"])
 
 
 def test_environment_rule_is_documented_in_the_workflow(pipeline_text):

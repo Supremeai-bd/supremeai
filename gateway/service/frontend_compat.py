@@ -1655,6 +1655,62 @@ async def fe_admin_infisical_sync():
     return {"status": "ok"}
 
 
+# ── Phase 3: Operational Config admin endpoints (SSOT read/write) ─────────
+@router.get("/api/admin/operational-configs", dependencies=[Depends(require_github_admin)])
+async def fe_admin_operational_configs():
+    """Read the full operational-config SSOT (timeouts/ttl/schedules/retry)."""
+    from core.operational_configs import all_configs
+
+    return {"configs": all_configs()}
+
+
+@router.post("/api/admin/operational-configs/set", dependencies=[Depends(require_github_admin)])
+async def fe_admin_operational_config_set(request: Request):
+    """Update one operational-config value (admin-only, validated)."""
+    body = await request.json()
+    category = body.get("category")
+    key = body.get("key")
+    value = body.get("value")
+    from core.operational_configs import coerce_override, get_config, invalidate_cache
+
+    try:
+        # বাংলা মন্তব্য: category/key যাচাই + টাইপ-সঠিক মান (bool/ঋণাত্মক/int-key-এ ভগ্নাংশ → 422)।
+        coerced = coerce_override(str(category), str(key), value)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    # Runtime override for this process only (resets on restart; not shared across instances).
+    import os
+
+    os.environ[f"OPS_{str(key).upper()}"] = str(coerced)
+    invalidate_cache()
+    return {"category": category, "key": key, "value": get_config(category, key), "updated": True}
+
+
+@router.get("/api/admin/api-key-vault/status", dependencies=[Depends(require_github_admin)])
+async def fe_admin_api_key_vault_status():
+    """Vault health — which providers have keys (no secrets, fail-closed)."""
+    from core.api_key_vault import get_vault
+
+    return {"status": get_vault().status()}
+
+
+@router.get("/api/admin/web-learning-policy", dependencies=[Depends(require_github_admin)])
+async def fe_admin_web_learning_policy():
+    """Web-learning allow/blocklist SSOT (patterns, no secrets)."""
+    from core.web_learning_policy import get_policy
+
+    pol = get_policy()
+    return {"allow": pol.allow, "block": pol.block, "strict": pol.strict}
+
+
+@router.get("/api/admin/ai-routing", dependencies=[Depends(require_github_admin)])
+async def fe_admin_ai_routing():
+    """AI routing SSOT — task → provider/model/fallback."""
+    from core.ai_routing import route, list_tasks
+
+    return {"tasks": list_tasks(), "routing": [route(t).to_dict() for t in list_tasks()]}
+
+
 @router.get("/api/admin/models/policy", dependencies=[Depends(require_github_admin)])
 async def fe_admin_models_policy():
     try:
@@ -1718,7 +1774,10 @@ async def cp_overview():
         "activeTakeoversCount": 0,
         "unclaimedBridgeCount": 0,
         "latestGithubCommit": {
-            "sha": git_sha[:7],
+            # বাংলা মন্তব্য (#1580): অজানা হলে খালি স্ট্রিং নয় — সৎ marker "unknown" ও স্পষ্ট
+            # `provenanceMissing` flag, যাতে UI জাল/খালি SHA-কে আসল ভেবে না দেখায়।
+            "sha": git_sha[:7] or "unknown",
+            "provenanceMissing": not git_sha,
             "message": "SupremeAI Production Gateway Release",
             "author": "SupremeAI",
             "date": now_iso,
@@ -2062,17 +2121,26 @@ async def cp_cron_trigger(cid: str):
 @router.post("/api/auth/verify-2fa")
 async def fe_verify_2fa(request: Request):
     try:
+        body = await request.json()
+    except ValueError:
+        body = {}
+    if not isinstance(body, dict):
+        return JSONResponse(status_code=400, content={"verified": False, "error": "Expected a JSON object"})
+    method = body.get("method", "totp")
+    # বাংলা মন্তব্য (#1650): অজানা/biometric method-কে valid TOTP দিয়েও downgrade নয়।
+    if method != "totp":
+        return JSONResponse(
+            status_code=501 if method == "biometric" else 400,
+            content={"verified": False, "error": "Biometric verification is not supported on this endpoint. Use the dedicated passkey flow." if method == "biometric" else "Unsupported verification method"},
+        )
+
+    try:
         from .admin_auth import check_totp
     except ImportError:
         try:
             from service.admin_auth import check_totp
         except ImportError:
             from gateway.service.admin_auth import check_totp
-
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
 
     code = str(body.get("token") or body.get("otp") or "").strip()
     secret = (

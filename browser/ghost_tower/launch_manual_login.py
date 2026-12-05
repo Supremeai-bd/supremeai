@@ -43,7 +43,7 @@ def main():
     print("=================================================================")
     print(f"Isolated Profile: {profile_dir}")
     print("Opening Microsoft Edge now...")
-    print("1. Log in with your email (itnjel@gmail.com) and password.")
+    print("1. Log in with the admin account email (stored in the vault) and password.")
     print("2. Choose SMS, WhatsApp, or Google Authenticator if 2FA appears.")
     print("3. Once you see the Gemini chat interface, you can close Edge.")
     print("Your session will be saved permanently for all future AI requests!")

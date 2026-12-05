@@ -12,7 +12,9 @@ import pytest
 
 pytest.importorskip("core.tier8.codebase_refactor_proposer")
 
-from adaptive_engine.approval_workflow import ProposalCooldownError
+# বাংলা (#1580): production `core.adaptive_engine.approval_workflow` lazy-import করে — dual-copy
+# `adaptive_engine.*` patch/exception class সেখানে পৌঁছায় না, তাই core.* লক্ষ্য।
+from core.adaptive_engine.approval_workflow import ProposalCooldownError
 from core.tier8.codebase_refactor_proposer import (
     CodebaseRefactorProposer,
     ImprovementProposal,
@@ -64,7 +66,7 @@ def _patched_workflow(
     wf.propose = AsyncMock(
         side_effect=ProposalCooldownError("cooldown") if raise_cooldown else None
     )
-    import adaptive_engine.approval_workflow as aw
+    import core.adaptive_engine.approval_workflow as aw
 
     monkeypatch.setattr(aw, "get_approval_workflow", lambda: wf)
     return wf
@@ -120,7 +122,7 @@ async def test_routing_failure_falls_back_to_feedback(monkeypatch):
     """propose() অন্য কারণে ব্যর্থ → আগের log-only fallback আচরণ অক্ষুণ্ণ।"""
     wf = MagicMock()
     wf.propose = AsyncMock(side_effect=RuntimeError("db down"))
-    import adaptive_engine.approval_workflow as aw
+    import core.adaptive_engine.approval_workflow as aw
 
     monkeypatch.setattr(aw, "get_approval_workflow", lambda: wf)
     p = _proposal(dry_run_passed=True)

@@ -91,7 +91,7 @@ GH = gh_bin()
 
 def gh_run(args: List[str], check: bool = True) -> str:
     env = dict(os.environ)
-    env.setdefault("GH_REPO", "SaifulHaqueNiloy/supremeai")
+    env.setdefault("GH_REPO", "Supremeai-bd/supremeai")
     res = subprocess.run([GH] + args, capture_output=True, text=True, env=env, timeout=120)
     if check and res.returncode != 0:
         raise RuntimeError(f"gh {' '.join(args)} failed: {res.stderr.strip()}")

@@ -1,0 +1,77 @@
+# বাংলা মন্তব্য (#1420): org owner PR-এর "Approve" বাটন চাপলে admin hold তোলে।
+#
+# এটি শুধু trigger — কর্তৃপক্ষ নয়। লেবেল সরিয়ে landing আবার চালায় (বা main সরে
+# গেলে Rank-1 waker — PR এখন Rank-1 হলে তবেই update; শুধু Rank-1 update হয়); merge হবে কি না সেটি trusted-base
+# tiny_brain_pr_guard.py ঠিক করে: allowlisted owner-এর APPROVED review এই head-এ
+# (বা একই PR-পরিবর্তনের ছাপে) না থাকলে আবার OWNER_REVIEW।
+# স্ক্রিপ্ট সবসময় main থেকে চলে; PR নিজের approver তালিকা বদলাতে পারে না
+# (config/owner_approvers.json ও এই ফাইল নিজেই admin-critical gate path)।
+
+name: Owner Approval
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions: {}
+
+concurrency:
+  group: owner-approval-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  release-owner-hold:
+    name: "Release owner hold on approval"
+    if: >-
+      github.event.review.state == 'approved' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'queue:needs-owner-review')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Install queue parser
+        # বাংলা: main সরে গেলে Rank-1 waker (sync_pr_queue_labels.py) চলে — live queue পড়তে PyYAML।
+        run: python3 -m pip install 'PyYAML==6.0.3'
+      - name: Verify owner and release the hold
+        env:
+          # বাংলা: Rank-1 update-push-এ CI চালাতে PAT; না থাকলে GITHUB_TOKEN (rerun চলবে)।
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REVIEWER: ${{ github.event.review.user.login }}
+        run: python3 scripts/ci/owner_approval.py approved --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
+
+  warning-summary:
+    name: "Summarize Workflow Warnings"
+    # বাংলা মন্তব্য (#1493): read-only observer; কোনো deploy/maintenance gate নয়।
+    if: always()
+    continue-on-error: true
+    needs: [release-owner-hold]
+    # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    steps:
+      - name: Checkout trusted default branch
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Summarize source run annotations and log indicators
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
+          SOURCE_HEAD_SHA: ${{ github.sha }}
+        run: python3 scripts/ci/workflow_annotation_summary.py

@@ -3,6 +3,14 @@ import { resolveServiceTarget, resolveServiceIdentity, loadAuthoritativeServices
 import { pingRedis } from "./src/adapters/redis/index.js";
 import { probeServiceDependencies, probeSchemaParity } from "./src/diagnostics/dependency_graph.js";
 
+// বাংলা মন্তব্য (#1596): hermetic — CI-তে production URL ping করে free Render instance
+// জাগানো নয়। লাইভ যাচাই চাইলে CANONICAL_RESOLVER_LIVE=1।
+if (!process.env.CANONICAL_RESOLVER_LIVE) {
+  globalThis.fetch = (async () => {
+    throw new TypeError("network disabled in hermetic test");
+  }) as typeof fetch;
+}
+
 async function runTests() {
   console.log("Running Canonical Resolver & Diagnostic Fidelity Verification...");
 
@@ -40,10 +48,19 @@ async function runTests() {
   assert.ok(catalog.brain, "catalog must contain brain");
 
   // 4. Redis normalized probe
-  const redisRes = await pingRedis();
-  assert.ok(redisRes.status === "healthy" || redisRes.status === "fail", "Redis ping status must be healthy or fail");
-  assert.ok(typeof redisRes.probe === "string", "Redis probe must be a string");
-  assert.ok(typeof redisRes.latencyMs === "number", "Redis latencyMs must be a number");
+  // বাংলা মন্তব্য (#1596): CI/offline-এ Redis credential নেই — তখন pingRedis-এর একমাত্র
+  // গ্রহণযোগ্য আচরণ স্পষ্ট "No Redis configuration" error; অন্য যেকোনো error এখনো লাল।
+  let redisConfigured = true;
+  try {
+    const redisRes = await pingRedis();
+    assert.ok(redisRes.status === "healthy" || redisRes.status === "fail", "Redis ping status must be healthy or fail");
+    assert.ok(typeof redisRes.probe === "string", "Redis probe must be a string");
+    assert.ok(typeof redisRes.latencyMs === "number", "Redis latencyMs must be a number");
+  } catch (err) {
+    assert.match(String((err as Error).message), /No Redis configuration found/);
+    redisConfigured = false;
+    console.log("[4] Redis not configured — live ping assertions skipped (documented env-skip)");
+  }
 
   // 5. Dependency graph resolution for backend-api
   const depReport = await probeServiceDependencies("backend-api");
@@ -54,7 +71,9 @@ async function runTests() {
 
   const redisDep = depReport.dependencies.find((d) => d.id === "redis");
   assert.ok(redisDep, "redis must be in backend-api dependencies");
-  assert.notEqual(redisDep.error, "Redis ping failed", "redis probe must not fail when PONG is returned");
+  if (redisConfigured) {
+    assert.notEqual(redisDep.error, "Redis ping failed", "redis probe must not fail when PONG is returned");
+  }
 
   // 6. Supabase schema parity does not falsely report migration breach when unverified
   const schemaParity = await probeSchemaParity("api");

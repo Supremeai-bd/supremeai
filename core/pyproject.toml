@@ -228,6 +228,8 @@ minversion = "6.0"
 testpaths = ["tests"]
 # বাংলা মন্তব্য: লোকাল রানে coverage threshold-এর কারণে টেস্ট "পাস" সত্ত্বেও ফেইল করার ঝুঁকি
 # এড়াতে --cov-fail-under সরানো হলো; CI নিজেই threshold এনফোর্স করে (supreme-core-ci.yml)।
+# NOTE (#1580 audit): supreme-core-ci.yml / ci.yml are retired and no workflow runs --cov today,
+# so [tool.coverage.report] fail_under=80 is not enforced anywhere (owner decision pending).
 addopts = "-ra -v --tb=short --strict-markers --strict-config"
 python_files = ["test_*.py", "*_test.py"]
 python_classes = ["Test*"]

@@ -13,6 +13,7 @@ Reuse Before Creation)। প্রতিটি এন্ডপয়েন্�
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from typing import Any
 
@@ -21,6 +22,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from api.dependencies import get_current_admin
 from api.routes.admin_auth import admin_rate_limit, require_admin_token
 from core.agent_registry import get_agent_registry
+
+_logger = logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/api/v1",
@@ -113,6 +116,7 @@ async def admin_stats_v1(admin: dict = Depends(get_current_admin)) -> dict[str, 
                 if rec.created_at.timestamp() >= day_ago:
                     recent += 1
             except Exception:
+                _logger.debug("admin_stats_v1: exception suppressed", exc_info=True)
                 continue
         stats["crawler_crawls_24h"] = recent
     except Exception as exc:
@@ -287,10 +291,10 @@ async def admin_feature_flags_v1(admin: dict = Depends(get_current_admin)) -> di
 async def admin_feature_flags_create_v1(
     payload: dict[str, Any], admin: dict = Depends(get_current_admin)
 ) -> dict[str, Any]:
-    """Alias of POST /admin-api/feature-flags (upsert)."""
-    from api.routes.admin_dashboard.endpoints_flags import create_feature_flag
+    """Alias of POST /admin-api/feature-flags (upsert, validated + audited)."""
+    from api.routes.admin_dashboard.endpoints_flags import _actor_from, upsert_feature_flag
 
-    return create_feature_flag(payload)
+    return upsert_feature_flag(payload, actor=_actor_from(admin))
 
 
 @router.get("/admin/audit")

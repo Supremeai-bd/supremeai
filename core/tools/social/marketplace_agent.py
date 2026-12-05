@@ -110,7 +110,10 @@ class MarketplaceAgent:
 
         if sandbox:
             try:
-                from tools.devops.docker_sandbox import DockerSandbox
+                # বাংলা মন্তব্য (#1580): canonical `core.tools.*` — top-level `tools` প্যাকেজ
+                # import-ক্রম অনুযায়ী core.tools-এর alias হয় (core/tools/__init__.py), তখন
+                # `tools.devops.docker_sandbox` অসংগতভাবে resolve হয়ে sandbox install ভাঙত।
+                from core.tools.devops.docker_sandbox import DockerSandbox
 
                 sb = DockerSandbox(image="python:3.11-slim")
                 result = sb.execute_command(install_cmd)

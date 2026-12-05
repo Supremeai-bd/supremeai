@@ -83,7 +83,13 @@ def test_reboot_rejects_missing_controls_and_unknown_service(client, monkeypatch
         monkeypatch.delenv(env, raising=False)
     assert client.post("/api/mcp-tower/reboot", json={"serviceId": "render-core"}).status_code == 503
     assert client.post("/api/mcp-tower/reboot", json={"serviceId": "other"}).status_code == 404
-    assert client.post("/api/mcp-tower/reboot-all").status_code == 501
+    # বাংলা (#1580): reboot-all এখন বাস্তবায়িত (আগের 501 "unsupported" নকশা নয়) — controls না
+    # থাকলে প্রতি-সার্ভিস সৎ ব্যর্থতা দেয়; কোনো সার্ভিসকে ভুয়া "accepted" বলা চলবে না।
+    rb_all = client.post("/api/mcp-tower/reboot-all")
+    assert rb_all.status_code == 200
+    body = rb_all.json()
+    assert body["restarted"] == 0 and body["total"] == len(body["results"]) > 0
+    assert all(r["restart_status"] == "failed" for r in body["results"])
     fetch.assert_not_awaited()
 
 
@@ -120,7 +126,17 @@ def test_reboot_failure_is_redacted_and_not_retried(client, monkeypatch):
     fetch.assert_not_awaited()
 
 
-def test_reboot_requires_real_admin_dependency(client):
+def _disable_test_auth_bypass(monkeypatch):
+    """বাংলা (#1580): conftest ALLOW_TEST_AUTH_BYPASS=true দেয়, ফলে token-ছাড়া request-ও test-admin
+    হয়ে যায় — auth-gate টেস্টে সেটি বন্ধ করতে হবে, নইলে টেস্ট আসল dependency যাচাই করে না।
+    (production-এ `is_bypass_allowed` hardcoded False।)"""
+    from core.config import settings
+
+    monkeypatch.setattr(type(settings), "is_bypass_allowed", property(lambda self: False))
+
+
+def test_reboot_requires_real_admin_dependency(client, monkeypatch):
+    _disable_test_auth_bypass(monkeypatch)
     client.app.dependency_overrides.pop(tower.get_current_admin)
     client.app.dependency_overrides.pop(tower.get_current_user_token)
     response = client.post("/api/mcp-tower/reboot-all")
@@ -158,7 +174,8 @@ def test_notification_transport_failure_is_redacted_and_stops(client, monkeypatc
     assert calls == ["initialize", "notifications/initialized"]
 
 
-def test_non_admin_cannot_restart_even_with_service_id(client):
+def test_non_admin_cannot_restart_even_with_service_id(client, monkeypatch):
+    _disable_test_auth_bypass(monkeypatch)
     client.app.dependency_overrides.pop(tower.get_current_admin)
     client.app.dependency_overrides.pop(tower.get_current_user_token)
     assert client.post("/api/mcp-tower/reboot", json={"serviceId": "render-core"}).status_code in (401, 403)

@@ -14,7 +14,8 @@ def mock_redis(monkeypatch):
     queue.get.return_value = None
     queue.incr.return_value = 1
 
-    from core import services
+    # বাংলা মন্তব্য (#1580): IPBlocklistManager `core.service_container.redis_queue` পড়ে — সেটিই patch।
+    from core import service_container as services
 
     monkeypatch.setattr(services, "redis_queue", queue, raising=True)
     return queue

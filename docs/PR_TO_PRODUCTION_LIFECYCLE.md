@@ -110,9 +110,9 @@ Draft PR-এ CI checks চলবে, কিন্তু `PR Landing Decision` sk
 
 | সিদ্ধান্ত | ফলাফল |
 | --- | --- |
-| `AUTO_MERGE` | যাচাই সফল, পরিবর্তিত paths সুরক্ষিত নীতির আওতায় নয়; কোনও owner prompt নেই। |
+| `AUTO_MERGE` | যাচাই সফল, পরিবর্তন admin-critical নয় (§৫.২) — অথবা admin-critical কিন্তু org owner একই পরিবর্তন Approve করেছেন (`reason=owner_approved`)। |
 | `BLOCKED` | আবশ্যিক CI অসম্পূর্ণ/ব্যর্থ, candidate বদলেছে, অথবা প্রমাণ বা verdict অজানা; কারণ লগে থাকে, অনুমোদন চাওয়া হয় না। |
-| `OWNER_REVIEW` | যাচাই সফল, কিন্তু PR সুরক্ষিত approval, security/data boundary, production migration বা release policy path ছুঁয়েছে; `production-approval` environment-এ owner অনুমোদন লাগে। |
+| `OWNER_REVIEW` | যাচাই সফল, কিন্তু পরিবর্তন admin-critical (§৫.২)। PR `queue:needs-owner-review` পেয়ে queue-এর বাইরে যায়; org owner-এর PR **Approve** লাগে। বাকি queue চলতে থাকে। |
 
 **একটিই merge job।** এটি approval-এর পরেও বর্তমান PR head, `main` tip এবং CI-তে ব্যবহৃত merge revision মিলিয়ে দেখে। `gh pr merge --match-head-commit` মিউটেশনে head শর্তও প্রয়োগ করে। workflow আর CI-এর পর branch update করে না বা `--auto` দিয়ে পরের merge queue করে না। Candidate বদলালে নতুন PR event/run-এ যাচাই করুন; পুরনো run পুনরায় চালালে তার SHA বদলায় না। টার্মিনাল থেকে merge দিয়ে gate পাশ কাটানো নিষিদ্ধ।
 
@@ -137,6 +137,14 @@ Draft PR-এ CI checks চলবে, কিন্তু `PR Landing Decision` sk
 [CI verification result — not landing authorization]
 ```
 
+**সিদ্ধান্ত-প্রোটোকল (calibration v2, `PROMPT_VERSION`):** আগে pool-এর প্রথম সাড়া-দেওয়া model-এর একক রায়ই চূড়ান্ত ছিল, তাই একই diff-এ কখনো পাস কখনো ফেল হতো (#1484-এ attempt 1 ফেল, rerun পাস)। এখন:
+
+1. prompt-এ repo-র নিরাপত্তা-মডেল (trusted `ref: main` checkout + PAT বৈধ; PR-head কোড + secret অবৈধ), নির্দিষ্ট rubric ও few-shot উদাহরণ আছে; শুধু আকার/ফাইল-সংখ্যা bloat নয়।
+2. প্রত্যাখ্যান (FAIL) হলে diff-এর কোনো পরিবর্তিত লাইন থেকে হুবহু `evidence` লাগবে — কোড দিয়ে যাচাই হয়; প্রমাণহীন FAIL ভোট নয়।
+3. প্রথম বৈধ রায় অনুমোদন হলে পাস। প্রমাণসহ প্রত্যাখ্যান এলে ভিন্ন provider/model থেকে নিশ্চিতকরণ: ২টি একমত হলে সিদ্ধান্ত, দ্বিমত হলে তৃতীয় রায়ে সংখ্যাগরিষ্ঠ। আর কোনো বৈধ রায় না মিললে প্রত্যাখ্যান বহাল (fail-closed)। একই model-এর অন্য key দ্বিতীয় ভোট নয়।
+4. দুর্বল model (`llama-3.1-8b-instant`) gate-এ ভোট দেয় না — `SEMANTIC_GATE_EXCLUDED_MODELS` দিয়ে বদলানো যায়।
+5. প্রত্যাখ্যানের কারণ `rule at file:line` আকারে log ও `::error` annotation-এ দেখা যায় (কোড বা model-এর লেখা নয়)।
+
 এই যাচাই landing সিদ্ধান্তের একটি ইনপুট। AI কোনও আবশ্যিক check মওকুফ করতে পারে না বা protected environment অনুমোদন করে না। PR-এর line count অথবা model confidence দিয়ে owner review চাওয়া হয় না।
 
 ---
@@ -150,14 +158,51 @@ GitHub-এ **প্রতিটি job আলাদাভাবে** approval �
 | job | environment | কেন |
 | --- | --- | --- |
 | `fast-gate`, `runtime-readiness`, `syntax-and-governance-gate`, `ai-evaluate-and-approve`, `render-heavy-gate-fallback`, `render-heavy-gate-emergency` | **নেই** | এদের environment-scoped credential দরকার নেই; approval নিলে শুধু প্রতি PR আটকাত |
-| `auto-merge-high-risk` | `production-approval` | এটিই একমাত্র আসল human gate — protected path-এর owner review |
+| `owner-review-hold` | **নেই** | admin-critical PR-কে লেবেল দিয়ে queue-এর বাইরে রাখে ও bundle করে; কখনও থামে না, কখনও merge করে না |
 | `deploy-and-verify`, `deploy-render-services`, `deploy-cloudflare`, `deploy-vercel` | `production` | প্রোডাকশন platform credential / `vars.RENDER_*_SERVICE_ID`; শুধু `main`-এ চলে, PR-এ কখনও নয়। `deploy-render-services` matrix, তাই প্রতি service leg-এ একটি approval |
 
-**একবারের কাজ (manual, GitHub UI):** Settings → Environments → `production` → Required reviewers → দুইজনকেই মুছে Save করুন। এতে বাকি ৩টি deploy job-ও approve ছাড়া চলবে। `production-approval`-এর reviewer **অবশ্যই থাকবে** — সেটাই protected PR-এর সুরক্ষা।
+**একবারের কাজ (manual, GitHub UI):** Settings → Environments → `production` → Required reviewers → মুছে Save করুন, যাতে deploy job-গুলো approve ছাড়া চলে। `production-approval` environment আর কোনও job ব্যবহার করে না (#1420) — admin approval এখন PR-এর Approve বাটন (§৫.২)।
 
 **যদি LLM verdict ফিরিয়ে চান:** `GEMINI_API_KEY` / `GROQ_API_KEY` / `OPENAI_API_KEY` কেবল environment secret হলে `runtime-readiness`-এ সেগুলো খালি আসে এবং verifier deterministic boundary scan-এ নেমে আসে (warning দিয়ে পাশ করে)। চাইলে এই তিনটি **repository** secret হিসেবে যোগ করুন।
 
 **নিয়ম ভাঙলে কেমন দেখায়:** PR check ঘণ্টার পর ঘণ্টা `waiting`-এ বসে থাকে, কোনও error নেই — কারণ GitHub অনুমোদনের অপেক্ষায়। নতুন `environment:` যোগ করার আগে এই টেবিল ও ENVIRONMENT RULE পড়ুন।
+
+---
+
+## ৫.২ কখন admin approval সত্যিই লাগে (#1420)
+
+**নীতি:** অনুমোদন শুধু তখনই, যখন CI নিজে ঝুঁকিটা ধরতে পারে না — অর্থাৎ পরিবর্তনটা নিজেই নিয়ম/ক্ষমতা/প্রোডাকশন ডেটা বদলায়। "CI ফাইল ছুঁয়েছে" বা "অজানা folder" কারণ নয়। SSOT: `scripts/ci/tiny_brain_pr_guard.py` (`admin_reasons`)।
+
+| শ্রেণি | কখন admin লাগে | উদাহরণ |
+| --- | --- | --- |
+| gate | landing/approval-এর কর্তৃপক্ষ বদলালে | `tiny_brain_pr_guard.py`, `merge_gate.py`, `security_gate.py`, `config/owner_approvers.json`, `owner-approval.yml` |
+| gate (তালিকা) | `pr-battery.args` থেকে টেস্ট **মুছলে** (যোগ করা রুটিন) | `rules.yml` এখন `agent` শ্রেণিতে — যেকোনো পরিবর্তনে admin |
+| secret | credential, auth, tenant isolation | `core/security/`, auth routes, `keygen.py`, Tower session auth, `.env*` (`.env.example` বাদে) |
+| data | production schema migration | `core/alembic_migrations/`, `infrastructure/supabase/`, `migrations/` |
+| deploy | production deploy/rollback/backup | `render.yaml`, render deploy scripts, unified-pipeline rollback lane (`rollback_service`), `db-backup.yml` |
+| workflow (diff দেখে) | নতুন secret (ফাইলে আগে নেই), নতুন `write` permission, `pull_request_target`/`workflow_run`, নতুন `environment`, নতুন third-party action, landing/deploy job-এর ভেতরে পরিবর্তন | রুটিন step/script/timeout/version bump → **admin নয়** |
+| **agent** (মালিকের নিয়ম, ২০২৬-১২-০৩ — সবসময়, diff দেখে নয়) | hack-এর কাজে লাগতে পারে এমন সব: agent-এর নিয়ম/নির্দেশনা (constitution `rules.yml`/`exceptions.yml`, generator ও প্রয়োগ-engine সহ); pre-commit/pre-push hook ও hook যা যা চালায় (প্রতিটি guard — trusted main-এর hook/roster থেকে পড়া তালিকা); Tower-এর tool/tool registry/tool access/action executor; agent-এর permission/tool allowlist/MCP server তালিকা | যেকোনো `AGENTS.md`/`CLAUDE.md`, `.agents/`, `.kilo/`, `mcp.json`, `.githooks/`, `scripts/git/`, `.pre-commit-config.yaml`, `.gitleaks.toml`, `scripts/ci/run_all_guards.py` ও তার সব guard, `mcp-control-plane/src/tools/`, `capability.registry.ts`, `dynamic/tool.registry.ts`, `actions/executor.ts`, `session_admission.ts`, `core/agent_tool_policy.py`, `core/mcp_allowlist.py`, `headless_agent_registry.py`, `rbac.py` |
+| bridge | যাচাইহীন bridge submitter | `bridge/*` ব্রাঞ্চ, `bridge:verified-submitter` নেই |
+
+বাকি সব — docs, tests, `scripts/ci`-এর সাধারণ স্ক্রিপ্ট, provider core, mcp-control-plane — **সব required CI সবুজ হলেই auto-merge**। শেষ ১০০ merged PR-এ পুরনো নিয়মে ৯৬টি owner-এ যেত; এই নিয়মে ~২২টি।
+
+**প্রবাহ:**
+1. **PR আসামাত্র (full CI-র আগে)** `resolve-execution-tier`-এর `owner_approval.py precheck` একই SSOT (`admin_reasons`) দিয়ে API-diff যাচাই করে (PR code চলে না)। admin লাগলে ও Approve না থাকলে `queue:needs-owner-review` (rank সরে, queue থামে না) + কারণসহ মন্তব্য; heavy CI চলে না। landing-এর guard `OWNER_REVIEW` → `owner-review-hold` তবুও শেষ নিরাপত্তা-জাল।
+2. একাধিক এমন PR থাকলে সবচেয়ে পুরনোটায় বাকিগুলো fold হয় (`owner_approval.py bundle` — main-push `auto-update-open-prs` ও landing hold থেকে) → **একটিই PR, একবার Approve**। conflict হলে সেটি আলাদা থাকে।
+3. org owner (`config/owner_approvers.json`: itnjel, njelmedia, SaifulHaqueNiloy, supremeaibd, ziaulhaquezia01) PR-এর **Approve** চাপেন। `paykaribazaronline` (agent) ও PR author কখনও গণ্য নন।
+4. `owner-approval.yml` লেবেল সরায় ও landing আবার চালায় (main সরে গেলে নিজে update নয় — Rank-1 waker; PR তখন Rank-1 হলে তবেই update)। trusted-base guard approval যাচাই করে: review-এর commit = বর্তমান head, অথবা PR-এর নিজস্ব +/- পরিবর্তন হুবহু এক (main merge approval নষ্ট করে না; নতুন কোড করে)।
+   - generated ফাইল (`scripts/ops/_INDEX.md`, `docs/generated/*`) এই ছাপে গোনা হয় না → index regen-এ আবার Approve লাগে না।
+   - push-এ GitHub নিজে approval dismiss করলেও (stale-review dismissal) ছাপ হুবহু মিললে approval বহাল; মানুষের dismissal কখনো নয়।
+   - **auto-sync PR (`sync/patch-*`):** public-এ allowlisted non-author owner যে patch Approve করে merge করেছেন, private PR-এর diff সেটার সাথে হুবহু এক ও patch sha256 মিললে আলাদা Approve লাগে না — মন্তব্য: "approved by X via supremeai-public#N"। কিছু না মিললে স্বাভাবিক hold।
+5. PR স্বাভাবিক queue-তে ফেরে ও rank-1 হলে একবার full CI চলে, সবুজ হলে merge হয়।
+
+## ৫.৩ Rank-1-only full CI (হালকা অপেক্ষা-run)
+
+- **শুধু আসল Rank-1** (প্রতি repo-তে queue-ক্রমে প্রথম open PR যা hold/conflict/লাল-CI-মুক্ত — `effective_head`) full CI পায়।
+- বাকি PR-এর run হালকা (<৩০ সেকেন্ড, PR code চলে না): **conflict** থাকলে `queue:needs-fix`, **admin** লাগলে `queue:needs-owner-review` (দুটোই queue-এর বাইরে), নইলে rank। লাল CI-র PR-ও স্বয়ংক্রিয় `queue:needs-fix`; fix push করলে ফেরে।
+- **কেন:** main সরলেই landing guard (`pr_base_changed`) পুরনো base-এর CI বাতিল করে — আগের disjoint-parallel lane-এ এক দিনে ১০০ PR run-এর ৪৮টাই ছিল এমন পুনরাবৃত্তি। merge এমনিতেও এক-এক করে হয়, তাই গতি কমে না।
+- **জাগানো (wake):** Rank-1 merge হলে main-push `auto-update-open-prs` পরের Rank-1-কে update করে (full CI)। Rank-1 merge না করে থামলে (লাল/conflict/admin) একই run-এর `queue-advance` job পরের Rank-1-কে জাগায় (BEHIND → update-branch, নইলে অপেক্ষা-run rerun)। Approve-এর পর `owner-approval.yml` একই কাজ করে। nightly sync শেষ fallback।
+- **শুধু Rank-1-এর branch update হয়** (মালিকের নিয়ম): consolidation-এর পুরনো "stale-red refresh", nightly follower drain-এর BEHIND update ও Approve-এর পরের সরাসরি update-branch — তিনটিই বন্ধ; বাকি PR নিজের পালায় update হয়। ব্যতিক্রম শুধু consolidation fold (base-এ follower merge-এর আগে main merge)।
 
 ---
 

@@ -19,6 +19,7 @@ import { handleAdminAlertsRoute } from '../lib/adminAlerts';
 import { handleWebhookIngest } from '../lib/webhookIngest';
 import { handleAdminPackagesRoute } from '../lib/creditPackages';
 import { handleAdminGitHubRoute } from '../lib/githubPullActions';
+import { handleAdminIntegrationsRoute } from '../lib/integrationRegistry';
 import { Hono } from 'hono';
 import { handleAlertIngest } from '../lib/adminAlerts';
 import { handlePublicPackagesRoute } from '../lib/creditPackages';
@@ -265,6 +266,10 @@ async function handleAdminRequest(
 
   const ghRoute = await handleAdminGitHubRoute(path, request, env, audit, fetchImpl);
   if (ghRoute) return ghRoute;
+
+  // বাংলা মন্তব্য: Universal Account Registry — একাধিক অ্যাকাউন্ট, permission matrix ও unified search।
+  const integrations = await handleAdminIntegrationsRoute(path, request, env, audit, fetchImpl);
+  if (integrations) return integrations;
 
   // 1b. বাংলা মন্তব্য: Render-এ যেগুলো স্টাব (providers, vault, customers, connections) —
   // সেগুলো edge-এ আসল উৎস (Infisical, Supabase Auth, লাইভ প্রোব) থেকে।

@@ -2,6 +2,7 @@ import asyncio
 import time
 from typing import Any
 
+from core.contracts.canonical_status import is_healthy
 from core.monitoring.logging_config import logger
 from core.services.config_service import ConfigService
 
@@ -16,6 +17,11 @@ except ImportError:
 class HealthMonitor:
     """
     Monitors system health with Prometheus metrics export for Grafana dashboards.
+
+    বাংলা মন্তব্য (#1087 রায় ১): এটিই সিস্টেমের একক হেলথ public API — get_health_monitor()
+    singleton। ভারী comprehensive চেক (ComprehensiveHealthChecker) এখন এই API-র "ভেতরে":
+    ``monitor.comprehensive`` / ``await monitor.check_all()`` দিয়ে একই সত্য-উৎস থেকে
+    প্রশ্ন করতে হয়। আলাদা কোনো সমান্তরাল এন্ট্রিপয়েন্ট আর নেই।
     """
 
     def __init__(self, metrics_port: int = 9090):
@@ -25,6 +31,8 @@ class HealthMonitor:
         self.metrics_port = metrics_port
         # বাংলা মন্তব্য: কাস্টম প্রোবস রেজিস্টার করার জন্য ডিকশনারি
         self.probes: dict[str, Any] = {}
+        # বাংলা মন্তব্য (#1087): ভারী চেকার lazy — import-চক্র ও অপ্রয়োজনীয় init এড়াতে
+        self._comprehensive: Any = None
         if _PROMETHEUS_AVAILABLE:
             self._setup_metrics()
             try:
@@ -33,8 +41,26 @@ class HealthMonitor:
             except OSError as exc:
                 logger.warning(f"Could not start metrics server: {exc}")
 
+    @property
+    def comprehensive(self) -> Any:
+        """বাংলা মন্তব্য: একক public API-র ভেতরের ভারী comprehensive চেকার (#1087 রায় ১)।"""
+        if self._comprehensive is None:
+            # বাংলা মন্তব্য: প্রক্রিয়াব্যাপী একই singleton পুনঃব্যবহার — আলাদা ইনস্ট্যান্স = আলাদা সত্য-উৎস নয়
+            from core.health.comprehensive_check import health_checker
+
+            self._comprehensive = health_checker
+        return self._comprehensive
+
+    async def check_all(self) -> dict[str, Any]:
+        """বাংলা মন্তব্য: পূর্ণ সিস্টেম হেলথ — একই সত্য-উৎস থেকে delegation (#1087 রায় ১)।"""
+        return await self.comprehensive.check_all()
+
     def register_probe(self, name: str, probe_fn: Any) -> None:
-        """Register a custom health check probe."""
+        """Register a noncritical probe: health dicts expose ``status``.
+
+        Status-less payloads (e.g. Tier8 lifecycle telemetry) are diagnostics,
+        not health evidence. Raw payloads remain visible under ``probes``.
+        """
         # বাংলা মন্তব্য: কাস্টম হেলথ চেক প্রোব রেজিস্টার করার জন্য
         self.probes[name] = probe_fn
 
@@ -102,6 +128,12 @@ class HealthMonitor:
                 probe_results[name] = res
             except Exception as e:
                 probe_results[name] = {"status": "error", "message": str(e)}
+            # বাংলা মন্তব্য (#1087): explicit health failure/UNKNOWN বা exception
+            # aggregate ও gauge-এও দৃশ্যমান; custom probes readiness-critical নয়।
+            # Tier8-এর status-less running/counts payload স্বাস্থ্য-রায় নয়।
+            payload = probe_results[name]
+            if isinstance(payload, dict) and "status" in payload and not is_healthy(payload["status"]):
+                status = "degraded"
 
         result = {
             "status": status,

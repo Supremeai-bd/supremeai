@@ -3,6 +3,7 @@ docs/AUTONOMY_LOOP_CONTRACT.md
 docs/CAPABILITY_REALITY_MATRIX.md
 docs/CODEBASE_AUDIT_CHECKLIST.md
 docs/DATABASE_AUDIT_CHECKLIST.md
+docs/DEEP_AUDIT_2026-11-28.md
 docs/DISASTER_RECOVERY_RUNBOOK.md
 docs/ENVIRONMENT_SECRETS_RUNBOOK.md
 docs/LOOP_ALIGNMENT.md
@@ -15,6 +16,7 @@ docs/PROJECT_SIMPLIFICATION_MASTER_PLAN.md
 docs/PR_TO_PRODUCTION_LIFECYCLE.md
 docs/SCOUT_RADAR_INDEX.md
 docs/SECURITY.md
+docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md
 docs/SUPREMEAI_UNIFIED_CHAT_PIPELINE_SSOT.md
 docs/SYSTEM_WIRING_ATLAS.md
 docs/operations/2026-11-19-provider-core-hardening.md
@@ -22,7 +24,6 @@ docs/operations/RENDER_BANDWIDTH_ANALYSIS.md
 docs/operations/manual-rollout-checklist.md
 docs/operations/root-release-gate.md
 docs/operations/zero-cost-capacity.md
-docs/reviews/2026-11-19-provider-readiness-review.md
 docs/runbooks/rollback.md
 docs/runbooks/tenant_dogfood_runbook.md
 docs/runbooks/web_surfaces.md

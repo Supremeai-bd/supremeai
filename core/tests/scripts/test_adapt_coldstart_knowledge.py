@@ -15,7 +15,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 REPO_ROOT = BACKEND_DIR.parent
 ADAPTER_PATH = BACKEND_DIR / "scripts" / "adapt_coldstart_knowledge.py"
 IMPORTER_PATH = BACKEND_DIR / "scripts" / "import_knowledge_base.py"
-SOURCE_PATH = REPO_ROOT / "knowledge" / "coldstart_knowledge_seed_comprehensive.json"
+SOURCE_PATH = BACKEND_DIR / "knowledge" / "coldstart_knowledge_seed_comprehensive.json"
 
 
 def _load(name: str, path: Path):

@@ -96,7 +96,10 @@ class MockAsyncSession:
 
 
 @pytest.fixture
-def mock_db_session():
+def mock_db_session(monkeypatch):
+    from api.routes import billing_api
+    # বাংলা: offline fixture-র explicit operator rate, production fallback নয়।
+    monkeypatch.setattr(billing_api.settings, "bdt_exchange_rate", Decimal("0.0085"))
     session = MockAsyncSession()
     # Override FastAPI dependency
     app.dependency_overrides[get_db_session] = lambda: session
@@ -159,6 +162,7 @@ def test_stripe_webhook_adds_credit(mock_db_session):
                 "object": {
                     "id": "pi_test_12345",
                     "amount_received": 1000,  # 1000 cents = $10.00
+                    "currency": "usd",  # বাংলা: verified provider currency, USD wallet contract।
                     "metadata": {"user_id": "default_user_session"},
                 }
             },
@@ -191,6 +195,7 @@ def test_sslcommerz_webhook_adds_credit(mock_db_session):
     verified_response = {
         "status": "VALID",
         "val_id": "mock_val_id_12345",
+        "currency": "BDT",
         "amount": "1000.00",
         "value_a": "default_user_session",
     }

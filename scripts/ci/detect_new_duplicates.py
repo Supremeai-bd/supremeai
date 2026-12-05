@@ -40,11 +40,20 @@ import sys
 import tarfile
 import tempfile
 import urllib.error
+import urllib.parse
 import urllib.request
+from collections import defaultdict
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Iterable, Sequence
+
+# বাংলা: standalone ও package import একই bootstrap/শেয়ার্ড extractor ব্যবহার করে।
+if __package__ in (None, ""):
+    import _repo_bootstrap  # noqa: F401
+else:
+    from scripts.ci import _repo_bootstrap  # noqa: F401
+from scripts.lib.archive_safety import extract_regular_archive as _extract_source_snapshot
 
 # Technical (non-mirror) ignores: vendored/build/lock/generated trees where
 # jscpd similarity is meaningless. INTENTIONAL MIRROR ignores are NOT listed
@@ -67,6 +76,9 @@ DEFAULT_IGNORES = (
     "**/*.min.css,"
     "**/generated/**,"
     "**/.github/workflows/**,"
+    # বাংলা: .patches/ = অন্য repo-র জন্য diff (data) — workflow job-ব্লক বারবার থাকে; লক্ষ্য repo-তে
+    # apply হওয়ার পর সেখানেই আসল কোড হিসেবে স্ক্যান হয়। এখানে clone গোনা অর্থহীন।
+    ".patches/**,"
     "**/package-lock.json,"
     "**/*lock.json,"
     "**/*lock.yaml,"
@@ -281,10 +293,16 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     # একটি deprecation shim (scripts/ci/detect_cross_repo_duplicates.py)।
     parser.add_argument(
         "--scope",
-        choices=("repo", "cross-repo", "both"),
+        choices=("repo", "cross-repo", "both", "similarity"),
         default="repo",
         help="repo (same-repo gate, default) | cross-repo (public-peer watcher) | both.",
     )
+    parser.add_argument("--scan-root", type=Path, default=Path(__file__).resolve().parents[2],
+                        help="similarity scope source root (offline, advisory-only).")
+    parser.add_argument("--similarity-changed-only", action="store_true",
+                        help="Only pairs/groups touching base-ref changed files; not a new-clone verdict.")
+    parser.add_argument("--similarity-max-pairs", type=int, default=20000,
+                        help="Comparison budget; exhausted coverage is PARTIAL, never clean.")
     parser.add_argument(
         "--public-repo",
         default=DEFAULT_PUBLIC_REPO,
@@ -377,15 +395,14 @@ def clone_from_json(item: dict[str, Any], kind: str) -> Clone:
     )
 
 
+def _git_output(root: Path, *args: str, text: bool = True) -> subprocess.CompletedProcess:
+    """বাংলা: existing diff ও advisory inventory একই shell-free Git runner reuse করে।"""
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=text, check=False)
+
+
 def _changed_files_against_base(base_ref: str, root: Path) -> set[str] | None:
     for diff_spec in (f"{base_ref}...HEAD", base_ref):
-        res = subprocess.run(
-            ["git", "diff", "--name-only", diff_spec],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        res = _git_output(root, "diff", "--name-only", diff_spec)
         if res.returncode == 0:
             return {
                 _norm(line.strip())
@@ -464,11 +481,21 @@ def _isolated_clone_exists(
     new we therefore re-scan just that pair at the base ref, in isolation, and
     trust only that result.
     """
+    # বাংলা মন্তব্য: Git-প্রমাণিত rename-এ পুরনো blob পড়ি; basename অনুমান নয়।
+    rename_diff = subprocess.run(
+        ["git", "diff", "--name-status", "--find-renames", "--diff-filter=R", "-z", base_ref, "--"],
+        cwd=root, capture_output=True, text=True, check=False,
+    )
+    if rename_diff.returncode != 0:
+        raise RuntimeError("cannot verify baseline rename provenance")
+    fields = rename_diff.stdout.split("\0")
+    renamed_from = dict(zip(fields[2::3], fields[1::3]))
     pair_dir = Path(tempfile.mkdtemp(prefix="pair-", dir=iso_parent))
     try:
         for rel in (clone.file_a, clone.file_b):
+            base_path = renamed_from.get(rel, rel)
             res = subprocess.run(
-                ["git", "show", f"{base_ref}:{rel}"],
+                ["git", "show", f"{base_ref}:{base_path}"],
                 cwd=root,
                 capture_output=True,
                 check=False,
@@ -646,7 +673,8 @@ def _run_repo_scope(args: argparse.Namespace) -> int:
         print(f"[duplicate-regression] ERROR: {exc}", file=sys.stderr)
         return 2
 
-    report_dir = args.report_dir
+    # বাংলা মন্তব্য: দুই worktree-র cwd আলাদা, তাই report root একক absolute path।
+    report_dir = args.report_dir.resolve() if args.report_dir is not None else None
     temporary = None
     if report_dir is None:
         temporary = tempfile.TemporaryDirectory(prefix="jscpd-duplicate-regression-")
@@ -862,58 +890,105 @@ def diff_baseline(baseline: dict[str, Any], pairs: list[dict[str, Any]]) -> list
     return [p for p in pairs if (p["repo_a"], p["path_a"], p["repo_b"], p["path_b"], p["kind"]) not in known]
 
 
+def _raw_cross_repo_reports(out_dir: Path) -> list[Path]:
+    return [out_dir / f"xr-{kind}.json" for kind in ("exact", "ast")]
+
+
+def _invalidate_scan_artifacts(paths: list[Path]) -> None:
+    """বাংলা মন্তব্য (#1627): কেবল ঘোষিত output unlink; directory/অন্য ফাইল নয়।"""
+    error: OSError | None = None
+    for path in paths:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError as exc:
+            error = exc
+    if error is not None:
+        raise error  # cleanup ব্যর্থ হলে report-only PASS-ও গ্রহণযোগ্য নয়।
+
+
+def _validate_scan_artifacts(outputs: list[Path], inputs: list[Path]) -> None:
+    """বাংলা মন্তব্য: cleanup-এর আগেই input/output alias ও file-parent conflict রোধ।"""
+    for i, output in enumerate(outputs):
+        if output.is_symlink() or output.is_dir():
+            raise ValueError(f"Artifact must be a regular file path: {output}")
+        resolved = output.resolve()
+        for other in [*inputs, *outputs[:i]]:
+            target = other.resolve()
+            if (resolved == target or resolved in target.parents or target in resolved.parents
+                    or (output.exists() and other.exists() and output.samefile(other))):
+                raise ValueError(f"Conflicting artifact/input paths: {output} and {other}")
+
+
 def run_jscpd(scan_root: Path, out_dir: Path, min_lines: int, min_tokens: int, similarity: float) -> list[dict[str, Any]]:
-    """jscpd এক-ইঞ্জিন wrapper (#1090): আবিষ্কার শেয়ার্ড resolve_jscpd-তে —
-    same-repo ও cross-repo স্কোপ এখন আর আলাদা আবিষ্কার-লজিক বহন করে না।"""
-    command_prefix = resolve_jscpd("jscpd", allow_npx=True)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    clones: list[dict[str, Any]] = []
-    for kind in ("exact", "ast"):
-        report = out_dir / f"xr-{kind}.json"
-        command = [
-            *command_prefix,
-            str(scan_root),
-            "--reporters", "json",
-            "--output", str(out_dir),
-            "--report-name", f"xr-{kind}",
-            "--min-lines", str(min_lines),
-            "--min-tokens", str(min_tokens),
-            "--ignore", XR_DEFAULT_IGNORES,
-            "--kind", kind,
-            "--similarity", str(similarity),
-        ]
-        subprocess.run(command, cwd=str(scan_root), check=False, capture_output=True, text=True)
-        if not report.exists():
-            raise RuntimeError(f"jscpd did not produce {report.name}")
-        payload = json.loads(report.read_text(encoding="utf-8"))
-        clones.extend(_clone_from_jscpd(item, kind) for item in payload.get("duplicates", []))
-    return clones
+    """বাংলা: shared resolver; প্রতিবার fresh দুই report, ব্যর্থ হলে কোনোটিই evidence নয়।"""
+    # বাংলা: subprocess scan_root-এ চলে; relative output যেন সেখানে হারিয়ে না যায়।
+    out_dir = out_dir.absolute()
+    reports = _raw_cross_repo_reports(out_dir)
+    complete = False
+    try:
+        _invalidate_scan_artifacts(reports)
+        command_prefix = resolve_jscpd("jscpd", allow_npx=True)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        clones: list[dict[str, Any]] = []
+        for kind, report in zip(("exact", "ast"), reports, strict=True):
+            # বাংলা: আগের pass ভুলে অন্য pass-এর report লিখলেও তা fresh নয়।
+            report.unlink(missing_ok=True)
+            command = [
+                *command_prefix,
+                str(scan_root),
+                "--reporters", "json",
+                "--output", str(out_dir),
+                "--report-name", f"xr-{kind}",
+                "--min-lines", str(min_lines),
+                "--min-tokens", str(min_tokens),
+                "--ignore", XR_DEFAULT_IGNORES,
+                "--kind", kind,
+                "--similarity", str(similarity),
+            ]
+            result = subprocess.run(command, cwd=str(scan_root), check=False, capture_output=True, text=True)
+            # বাংলা: 1 = clone threshold; 2+/signal fatal, JSON থাকলেও valid scan নয়।
+            if result.returncode not in (0, 1) or not report.is_file():
+                raise RuntimeError(f"jscpd failed to produce fresh {report.name} (exit {result.returncode})")
+            try:
+                payload = json.loads(report.read_text(encoding="utf-8"))
+                if not isinstance(payload, dict) or not isinstance(payload.get("duplicates"), list):
+                    raise ValueError("expected a duplicates array")
+                clones.extend(_clone_from_jscpd(item, kind) for item in payload["duplicates"])
+            except (ValueError, TypeError, KeyError, AttributeError) as exc:
+                raise RuntimeError(f"Invalid jscpd report {report.name}: {exc}") from exc
+        complete = True
+        return clones
+    finally:
+        if not complete:
+            _invalidate_scan_artifacts(reports)
 
 
 def fetch_public_snapshot(repo: str, ref: str, workdir: Path) -> tuple[str, Path]:
     """Anonymous GitHub metadata + codeload tarball → workdir/public/। (সৎ ব্যর্থতায় exception)।"""
-    meta = _get_json(f"https://api.github.com/repos/{repo}")
-    branch = str(meta.get("default_branch") or ref or "main")
-    head = _get_json(f"https://api.github.com/repos/{repo}/commits/{branch}")
-    sha = str(head.get("sha") or "")
-    if not sha:
-        raise RuntimeError(f"public head sha unavailable for {repo}")
-    tar_url = f"https://codeload.github.com/{repo}/tar.gz/refs/heads/{branch}"
+    # বাংলা মন্তব্য (#1615): explicit ref আগে; branch/tag API-তে এক path segment।
+    selected_ref = ref
+    if not selected_ref:
+        meta = _get_json(f"https://api.github.com/repos/{repo}")
+        if not isinstance(meta, dict):
+            raise RuntimeError(f"public default branch metadata unavailable for {repo}")
+        selected_ref = str(meta.get("default_branch") or "main")
+    encoded_ref = urllib.parse.quote(selected_ref, safe="")
+    head = _get_json(f"https://api.github.com/repos/{repo}/commits/{encoded_ref}")
+    sha = head.get("sha") if isinstance(head, dict) else None
+    # বাংলা মন্তব্য: GitHub commit API-র full SHA-1 object id; short ref নয়।
+    if not isinstance(sha, str) or re.fullmatch(r"[0-9a-f]{40}", sha) is None:
+        raise RuntimeError(f"public commit SHA unavailable or invalid for {repo}")
+    # বাংলা মন্তব্য: metadata lookup-এর পরে branch নড়লেও একই commit download/report।
+    tar_url = f"https://codeload.github.com/{repo}/tar.gz/{sha}"
     dest = workdir / "public-src.tar.gz"
-    with urllib.request.urlopen(tar_url, timeout=60) as resp, dest.open("wb") as fh:
-        shutil.copyfileobj(resp, fh)
     public_tree = workdir / "scan" / "public"
-    public_tree.mkdir(parents=True, exist_ok=True)
-    with tarfile.open(dest, "r:gz") as tf:
-        tf.extractall(public_tree)
-    dest.unlink()
-    # tarball-এ top-level dir (<repo>-<ref>/) থাকে — ভেতরের কনটেন্ট এক লেভেল
-    # ওপরে তুললে pair-পাথ পরিষ্কার থাকে (functions/_lib/x.ts — নয়
-    # supremeai-public-main/functions/_lib/x.ts)।
-    inner = next(p for p in public_tree.iterdir() if p.is_dir())
-    for child in inner.iterdir():
-        shutil.move(str(child), str(public_tree / child.name))
-    inner.rmdir()
+    try:
+        with urllib.request.urlopen(tar_url, timeout=60) as resp, dest.open("wb") as fh:
+            shutil.copyfileobj(resp, fh)
+        with tarfile.open(dest, "r:gz") as archive:
+            _extract_source_snapshot(archive, public_tree, strip_root=True)
+    finally:
+        dest.unlink(missing_ok=True)
     return sha, public_tree
 
 
@@ -925,14 +1000,15 @@ def _get_json(url: str) -> dict[str, Any]:
 def snapshot_private(root: Path, workdir: Path) -> Path:
     """`git archive HEAD` → workdir/scan/main/ (working-copy নয় — deterministic)।"""
     dest = workdir / "main-src.tar"
-    res = subprocess.run(["git", "archive", "HEAD", "-o", str(dest)], cwd=str(root), capture_output=True, text=True, check=False)
-    if res.returncode != 0:
-        raise RuntimeError(f"git archive failed: {res.stderr.strip()}")
     main_tree = workdir / "scan" / "main"
-    main_tree.mkdir(parents=True, exist_ok=True)
-    with tarfile.open(dest, "r") as tf:
-        tf.extractall(main_tree)
-    dest.unlink()
+    try:
+        res = subprocess.run(["git", "archive", "HEAD", "-o", str(dest)], cwd=str(root), capture_output=True, text=True, check=False)
+        if res.returncode != 0:
+            raise RuntimeError(f"git archive failed: {res.stderr.strip()}")
+        with tarfile.open(dest, "r") as archive:
+            _extract_source_snapshot(archive, main_tree)
+    finally:
+        dest.unlink(missing_ok=True)
     return main_tree
 
 
@@ -1053,24 +1129,37 @@ def render_summary_markdown(
 def _run_cross_repo_scope(args: argparse.Namespace) -> int:
     """বাংলা (#1090): cross-repo স্কোপ — পুরনো detect_cross_repo_duplicates.main()-এর
     নির্ভিক্ত বহন; report-only default (--max-new unset) অক্ষত।"""
-    if not _ORG_RE.match(args.public_repo):
-        print(f"::error::Refusing non-organization repo: {args.public_repo}", file=sys.stderr)
-        return 2
-
     root = Path.cwd().resolve()
     report_dir = args.report_dir or Path(tempfile.mkdtemp(prefix="xr-clones-"))
-    report_dir.mkdir(parents=True, exist_ok=True)
-
-    baseline: dict[str, Any] = {"pairs": []}
-    if args.baseline.exists():
-        baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
-
-    entries, expired = load_allowlist(args.allowlist)
-    for warning in expired:
-        print(f"::warning::[cross-repo-clones] allowlist entry EXPIRED — treat as disallowed: {warning}", file=sys.stderr)
-
-    workdir = Path(tempfile.mkdtemp(prefix="xr-work-"))
+    artifacts = [report_dir / "cross-repo-clone-summary.json", *_raw_cross_repo_reports(report_dir)]
+    if args.inventory_out:
+        artifacts.append(args.inventory_out)
     try:
+        _validate_scan_artifacts(artifacts, [args.baseline, args.allowlist])
+    except (ValueError, OSError) as exc:
+        print(f"::error::[cross-repo-clones] {exc}", file=sys.stderr)
+        return 2
+
+    complete = False
+    workdir: Path | None = None
+    try:
+        _invalidate_scan_artifacts(artifacts)
+        if not _ORG_RE.match(args.public_repo):
+            print(f"::error::Refusing non-organization repo: {args.public_repo}", file=sys.stderr)
+            return 2
+        if not 0 < args.similarity <= 1:
+            print("--similarity must be > 0 and <= 1", file=sys.stderr)
+            return 2
+        report_dir.mkdir(parents=True, exist_ok=True)
+        baseline: dict[str, Any] = {"pairs": []}
+        if args.baseline.exists():
+            baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
+
+        entries, expired = load_allowlist(args.allowlist)
+        for warning in expired:
+            print(f"::warning::[cross-repo-clones] allowlist entry EXPIRED — treat as disallowed: {warning}", file=sys.stderr)
+
+        workdir = Path(tempfile.mkdtemp(prefix="xr-work-"))
         try:
             public_sha, _public_tree = fetch_public_snapshot(args.public_repo, args.public_ref, workdir)
             snapshot_private(root, workdir)
@@ -1138,6 +1227,8 @@ def _run_cross_repo_scope(args: argparse.Namespace) -> int:
             print(f"  NEW {p['kind']} {p['lines']}L: {p['repo_a']}:{p['path_a']} ↔ {p['repo_b']}:{p['path_b']}")
             print(f"::warning file={p['path_a']},line={p['start_a']}::new cross-repo clone with {p['repo_b']}:{p['path_b']} ({p['lines']} lines)")
 
+        # বাংলা মন্তব্য (#1627): verified threshold failure-ও fresh evidence রাখে।
+        complete = True
         if args.max_new is not None and len(candidate_new) > args.max_new:
             print(
                 "[cross-repo-clones] FAILED: new cross-repo clone pairs exceed --max-new; "
@@ -1148,7 +1239,157 @@ def _run_cross_repo_scope(args: argparse.Namespace) -> int:
         print("[cross-repo-clones] report-only PASS" if args.max_new is None else "[cross-repo-clones] PASS")
         return 0
     finally:
-        shutil.rmtree(workdir, ignore_errors=True)
+        if workdir is not None:
+            shutil.rmtree(workdir, ignore_errors=True)
+        if not complete:
+            _invalidate_scan_artifacts(artifacts)
+
+
+def build_similarity_report(root: Path, *, min_lines: int = 8, threshold: float = 0.9,
+                            max_pairs: int = 20000, changed: set[str] | None = None,
+                            registry: dict | None = None) -> dict:
+    """বাংলা: existing Python AST + exact-file producer reuse; scores কখনো delete authority নয়।"""
+    from scripts.advanced_analysis import duplicate_logic_detector as logic
+    from scripts.quality import self_audit_scan as audit
+
+    if not root.is_dir() or min_lines < 1 or not 0 < threshold <= 1 or max_pairs < 1:
+        raise ValueError("invalid similarity scan configuration")
+    if registry is not None and not isinstance(registry, dict):
+        raise ValueError("invalid mirror registry")
+    entries = (registry or {}).get("entries", [])
+    if not isinstance(entries, list) or any(not isinstance(entry, dict) for entry in entries):
+        raise ValueError("invalid mirror registry")
+    errors, funcs, normalized = [], [], defaultdict(list)
+    imports = {}
+    structural_needed = changed is None or any(
+        path.endswith(".py") and not logic.is_test_file(path) for path in changed
+    )
+    files = list(audit.iter_files(root, (".py",), errors=errors)) if structural_needed else []
+    for path in files:
+        if logic.is_test_file(str(path.relative_to(root))):
+            continue
+        info = {}
+        extracted, _ = logic.extract_functions_from_file(str(path), min_lines, errors=errors,
+                                                        module_info=info)
+        rel = path.relative_to(root).as_posix()
+        imports[rel] = set(info.get("imports", []))
+        if info.get("normalized_hash"):
+            normalized[info["normalized_hash"]].append(rel)
+        for func in extracted:
+            func.file = rel
+        funcs.extend(extracted)
+    edges, stats = logic.indexed_similarity_pairs(funcs, threshold, max_pairs=max_pairs, changed=changed)
+    candidates = []
+    for i, j, score in edges:
+        a, b = funcs[i], funcs[j]
+        reasons = ["human_review_required", "binding_normalization_not_behavior_proof"]
+        if Path(a.file).parent != Path(b.file).parent:
+            reasons.append("different_contexts")
+        if any(part in {"auth", "security", "authentication", "authorization"}
+               for path in (a.file, b.file) for part in Path(path).parts):
+            reasons.append("security_boundary_review")
+        matches = []
+        for entry in entries:
+            consumer, source = entry.get("consumer", ""), entry.get("source_ssot", "")
+            if (entry.get("kind") == "in-repo" and consumer and source
+                and any(fnmatch.fnmatchcase(x, consumer) and fnmatch.fnmatchcase(y, source)
+                        for x, y in ((a.file, b.file), (b.file, a.file)))):
+                date = entry.get("review_date", "")
+                matches.append({"id": entry.get("id"), "reason": entry.get("reason"),
+                                "review_date": date, "review_overdue": not date or date < _date_today()})
+        ia, ib = imports.get(a.file, set()), imports.get(b.file, set())
+        candidates.append({
+            "a": {"path": a.file, "name": a.qname, "line": a.line, "end_line": a.end_line},
+            "b": {"path": b.file, "name": b.qname, "line": b.line, "end_line": b.end_line},
+            "structural_fingerprint_equal": a.structural_hash == b.structural_hash,
+            "dimensions": {"ordered_shingle_weighted_jaccard": round(score, 6),
+                           "module_import_jaccard": len(ia & ib) / len(ia | ib) if ia | ib else None,
+                           "semantic": None, "behavior": None},
+            "intentional_registry": matches, "review_reasons": reasons,
+            "action": "review_only", "automatic_consolidation_allowed": False,
+        })
+    candidates.sort(key=lambda c: (-c["dimensions"]["ordered_shingle_weighted_jaccard"],
+                                   c["a"]["path"], c["a"]["line"], c["b"]["path"], c["b"]["line"]))
+    exact = [] if changed == set() else audit.scan_duplicates(root, errors=errors)
+    def relevant(group):
+        return len(group) > 1 and (changed is None or bool(set(group) & changed))
+    for error in errors:
+        path = Path(error["path"])
+        error["path"] = path.relative_to(root).as_posix()
+    return {
+        "schema": "similarity-advisory/1", "advisory_only": True,
+        "source": "working_tree_not_attested_release",
+        "languages": {"structural": ["Python"], "exact": list(audit.SRC_EXTS)},
+        "scan_status": "PARTIAL" if errors or stats["budget_exhausted"] else "COMPLETE",
+        "scope": "touching_changed_files" if changed is not None else "full_source",
+        "change_verdict": "candidate_only_not_new_regression",
+        "ranking_scope": "compared_pairs_only_not_global_top",
+        "coverage": {"python_files_discovered": len(files), **stats, "errors": errors,
+                     "lexical_scopes": "nested scopes kept literal (conservative false negatives)",
+                     "excluded": "tests for structural; caches/build/vendor/symlinks for all"},
+        "parameters": {"min_lines": min_lines, "threshold": threshold,
+                       "exact_file_min_bytes": 50, "threshold_calibrated": False},
+        "semantic_analysis": {"status": "NOT_COMPUTED", "reason": "Phase 1–2 offline structural evidence only"},
+        "exact_files": [group for group in exact if relevant(group)],
+        "normalized_python_files": [group for group in normalized.values() if relevant(group)],
+        "candidates": candidates,
+    }
+
+
+def _similarity_changed_files(base_ref: str, root: Path) -> set[str] | None:
+    """বাংলা: working-tree evidence-এ committed/staged/unstaged/untracked সব পরিবর্তন।"""
+    def git(*args):
+        return _git_output(root, *args, text=False)
+
+    top = git("rev-parse", "--show-toplevel")
+    if top.returncode:
+        return None
+    repo = Path(os.fsdecode(top.stdout.rstrip(b"\r\n"))).resolve()
+    committed = git("diff", "--no-relative", "--name-only", "-z", f"{base_ref}...HEAD", "--")
+    if committed.returncode:
+        committed = git("diff", "--no-relative", "--name-only", "-z", base_ref, "--")
+    worktree = git("diff", "--no-relative", "--name-only", "-z", "HEAD", "--")
+    untracked = git("ls-files", "--full-name", "--others", "--exclude-standard", "-z")
+    if any(result.returncode for result in (committed, worktree, untracked)):
+        return None
+    changed = set()
+    for result in (committed, worktree, untracked):
+        for raw in result.stdout.split(b"\0"):
+            if raw:
+                try:
+                    relative = (repo / os.fsdecode(raw)).relative_to(root)
+                except ValueError:
+                    continue
+                changed.add(relative.as_posix())
+    return changed
+
+
+def _run_similarity_scope(args: argparse.Namespace) -> int:
+    # বাংলা: owned report আগে invalidate; config/git/scan failure stale PASS রাখে না।
+    output = (args.report_dir or Path(".cache/similarity-advisory")) / "similarity-summary.json"
+    try:
+        output.unlink(missing_ok=True)
+        root = args.scan_root.resolve()
+        changed = None
+        if args.similarity_changed_only:
+            changed = _similarity_changed_files(args.base_ref or default_base_ref(), root)
+            if changed is None:
+                raise ValueError("changed-file evidence unavailable")
+        report = build_similarity_report(
+            root, min_lines=args.min_lines, threshold=args.similarity, max_pairs=args.similarity_max_pairs,
+            changed=changed, registry=json.loads(MIRROR_REGISTRY_PATH.read_text(encoding="utf-8")),
+        )
+        if changed is not None:
+            report["coverage"]["changed_file_basis"] = "committed_staged_unstaged_untracked"
+            report["coverage"]["changed_paths"] = len(changed)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"[similarity-advisory] {report['scan_status']}: {len(report['candidates'])} candidate pairs; "
+              f"semantic=NOT_COMPUTED; report={output}")
+        return 2 if report["scan_status"] == "PARTIAL" else 0
+    except (OSError, ValueError) as exc:
+        print(f"[similarity-advisory] ERROR: {type(exc).__name__}; no complete evidence", file=sys.stderr)
+        return 2
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -1158,7 +1399,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     public-peer clone watch; both = দুটোই চালিয়ে সর্বোচ্চ exit code।
     """
     args = parse_args(argv)
+    if args.scope == "similarity":
+        return _run_similarity_scope(args)
     if not 0 < args.similarity <= 1:
+        # বাংলা: cross-repo config rejection-ও পুরনো owned evidence invalidate করে।
+        if args.scope in ("cross-repo", "both"):
+            return _run_cross_repo_scope(args)
         print("--similarity must be > 0 and <= 1", file=sys.stderr)
         return 2
     rc = 0

@@ -122,7 +122,7 @@ class AdminHandlersMixin:
     async def _handle_admin_devops(self, chat_id: int | str) -> None:
         text = (
             "🚀 <b>DevOps, CI/CD & Cloud Infrastructure</b>\n\n"
-            "• 🐙 <b>GitHub Repository:</b> <a href='https://github.com/SaifulHaqueNiloy/supremeai'>SaifulHaqueNiloy/supremeai</a>\n"
+            "• 🐙 <b>GitHub Repository:</b> <a href='https://github.com/Supremeai-bd/supremeai'>Supremeai-bd/supremeai</a>\n"
             "• 🐳 <b>Container Host:</b> Render Cloud Docker\n"
             "• 🌐 <b>Frontend CDN:</b> Vercel Edge Network\n"
             "• 🗄️ <b>Database Engine:</b> Supabase Cloud Postgres (Singapore)\n"
@@ -237,10 +237,14 @@ class AdminHandlersMixin:
             return
 
         try:
+            # বাংলা মন্তব্য (#1580): `run_service` আসলে `core.runs.service.RunService` — সেটি
+            # `core.runs.*`-এর exception ছোড়ে। আগে dual-copy `runs.service`/`runs.state_machine`-এর
+            # (ভিন্ন) class ধরা হতো, তাই অজানা run_id/অবৈধ transition কখনো সৎ বার্তা পেত না,
+            # generic "Abort ব্যর্থ" শাখায় পড়ত। এখন যে class ছোড়া হয় ঠিক সেটিই ধরা হয়।
+            from core.runs.service import RunNotFound
+            from core.runs.state_machine import IllegalTransition
             from database.session import get_db_session_context
             from runs.api import run_service  # বাংলা: singleton এখানেই সংজ্ঞায়িত
-            from runs.service import RunNotFound
-            from runs.state_machine import IllegalTransition
 
             async with get_db_session_context() as session:
                 updated = await run_service.cancel(

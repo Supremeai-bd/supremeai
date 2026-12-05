@@ -36,7 +36,7 @@ from pathlib import Path
 
 # #3088: universal fingerprint-dedup — title-keyword নয়, সেমান্টিক জাল (both lanes)।
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gh_label_ensure import LabelEnsureError, ensure_labels  # #3278
+from gh_label_ensure import ensure_labels  # #3278
 from issue_fingerprint import duplicate_guard, fingerprint, prepend_marker
 
 if sys.stdout.encoding != "utf-8":
@@ -216,7 +216,7 @@ def _repo_slug(repo_dir: Path) -> str:
                 return url[len(prefix):].removesuffix(".git")
     except (subprocess.SubprocessError, OSError):
         pass
-    return "SaifulHaqueNiloy/supremeai"
+    return "Supremeai-bd/supremeai"
 
 
 def format_blocker_body(parent_issue: int, description: str, role: str) -> str:
@@ -327,7 +327,7 @@ def create_blocker_issue(
                 pass
             return BlockerIssueResult(
                 new_issue_number=existing,
-                new_issue_url=f"https://github.com/SaifulHaqueNiloy/supremeai/issues/{existing}",
+                new_issue_url=f"https://github.com/{_repo_slug(repo_dir)}/issues/{existing}",
                 parent_issue_number=parent_issue,
                 title=title,
                 role=normalized_role,
@@ -340,7 +340,7 @@ def create_blocker_issue(
     if dry_run:
         return BlockerIssueResult(
             new_issue_number=9999,
-            new_issue_url="https://github.com/SaifulHaqueNiloy/supremeai/issues/9999",
+            new_issue_url="https://github.com/Supremeai-bd/supremeai/issues/9999",
             parent_issue_number=parent_issue,
             title=title,
             role=normalized_role,
@@ -349,28 +349,15 @@ def create_blocker_issue(
             success=True,
         )
 
-    cmd = [
-        "gh",
-        "issue",
-        "create",
-        "--title",
-        title,
-        "--body",
-        formatted_body,
-    ]
-    for lbl in labels:
-        cmd.extend(["--label", lbl])
-
     try:
+        # বাংলা: blocker-এর extra labels-ও discovery lane-এর একই policy মেনে চলে।
+        labels = ensure_labels(labels)
+        cmd = ["gh", "issue", "create", "--title", title, "--body", formatted_body]
+        for lbl in labels:
+            cmd.extend(["--label", lbl])
         res = subprocess.run(
-            cmd,
-            cwd=str(repo_dir),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            check=True,
-            timeout=30,
+            cmd, cwd=str(repo_dir), capture_output=True, text=True,
+            encoding="utf-8", errors="replace", check=True, timeout=30,
         )
         url = res.stdout.strip()
         # URL থেকে ইস্যু-নম্বর পার্স (https://github.com/.../issues/1786 -> 1786)
@@ -533,7 +520,7 @@ def create_discovery_issue(
     if dry_run:
         return DiscoveryIssueResult(
             new_issue_number=9999,
-            new_issue_url="https://github.com/SaifulHaqueNiloy/supremeai/issues/9999",
+            new_issue_url="https://github.com/Supremeai-bd/supremeai/issues/9999",
             parent_issue_number=parent_issue,
             title=title,
             role=normalized_role,
@@ -567,25 +554,10 @@ def create_discovery_issue(
         )
 
     try:
-        # #3278: pre-flight label-ensure — অনুপস্থিত লেবেল (যেমন discovered-by:planner)
-        # পুরো create-মৃত্যু ঘটায়; shared helper idempotently সৃষ্টি করে।
-        # infra-failure হলে warning-skip — fallback-path এখনো label-ত্রুটি ধরবে।
-        try:
-            labels = ensure_labels(labels)
-        except LabelEnsureError as exc:
-            print(f"⚠️ [label-ensure] skipped: {exc}", file=sys.stderr)
-        try:
-            res = _execute_create(labels)
-        except subprocess.CalledProcessError as exc:
-            # লেবেল-জনিত ব্যর্থতা হলে safe স্ট্যান্ডার্ড-লেবেলে ফলব্যাক
-            err_msg = exc.stderr or str(exc)
-            if "label" in err_msg.lower():
-                # #3278: fallback-এও canonical P-label — bare severity নয়
-                safe_fallback_labels = ["status:unclaimed", priority_label]
-                res = _execute_create(safe_fallback_labels)
-                labels = safe_fallback_labels
-            else:
-                raise
+        # বাংলা: policy/lookup ব্যর্থ হলে পুরোনো labels নিয়ে write bypass নয়।
+        labels = ensure_labels(labels)
+        # বাংলা: late label failure-এ type/security metadata বাদ দিয়ে retry নয়।
+        res = _execute_create(labels)
         url = res.stdout.strip()
         try:
             issue_num = int(url.rsplit("/", 1)[-1])

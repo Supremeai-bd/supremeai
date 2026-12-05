@@ -99,6 +99,7 @@ def _validate_image_header(content: bytes, mime_type: str) -> bool:
         try:
             tree = ET.fromstring(content)
         except Exception:
+            logger.debug("_validate_image_header: exception suppressed", exc_info=True)
             return False
         for elem in list(tree.iter()):
             tag_name = elem.tag.split("}")[-1].lower() if "}" in elem.tag else elem.tag.lower()

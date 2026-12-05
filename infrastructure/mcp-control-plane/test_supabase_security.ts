@@ -20,6 +20,12 @@ function captureTools(registerFn: (server: any) => Promise<void>): Promise<Map<s
    const handler = rest[rest.length - 1] as ToolHandler;
    handlers.set(name, handler);
   },
+  // supabase.tools.ts uses the newer registerTool(name, config, cb) API; without it this
+  // harness crashed before any Supabase/Render RBAC assertion ran.
+  registerTool(name: string, ...rest: unknown[]) {
+   const handler = rest[rest.length - 1] as ToolHandler;
+   handlers.set(name, handler);
+  },
  };
  return registerFn(fakeServer).then(() => handlers);
 }

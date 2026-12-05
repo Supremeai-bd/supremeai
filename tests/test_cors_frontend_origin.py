@@ -171,7 +171,8 @@ def test_production_disables_default_localhost_origin_regex():
 
     sec_md = (REPO_ROOT / "SECURITY.md").read_text(encoding="utf-8")
     assert "2.5.x" in sec_md
-    assert "niloyjoy7@gmail.com" not in sec_md
+    # #1590: no personal mailbox may be published in SECURITY.md.
+    assert not __import__("re").search(r"[A-Za-z0-9._%+-]+@gmail\.com", sec_md)
 
 
 if __name__ == "__main__":

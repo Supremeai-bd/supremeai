@@ -11,6 +11,8 @@ import importlib.util
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 QUEUE = ROOT / "config" / "pr_pipeline_queue.yaml"
 SCRIPT = ROOT / "scripts" / "ci" / "sync_pr_queue_labels.py"
@@ -56,6 +58,93 @@ def test_rank_plan_clears_stale_labels_and_keeps_others() -> None:
     plan = m.build_label_plan(entries, pr_labels)
     assert plan["set"][("supremeai", 7)] == ["bug", "queue:rank-1"]
     assert plan["set"][("supremeai", 8)] == ["enhancement"]
+
+
+def test_peer_pair_holds_single_global_rank() -> None:
+    """বাংলা (#1426): cross-repo peer-pair (একই pair-hash) = এক র‍্যাঙ্ক-ইউনিট —
+    ঠিক একটি rank, canonical private-এ; mirror-কপি করা peer-এর duplicate rank
+    স্ট্রিপ; পরের স্বতন্ত্র PR ঘন-পরবর্তী rank পায় (শূন্য গ্যাপ)।"""
+    m = _load_module()
+    pair = "93e3199e6906"
+    entries = [
+        {"pr": 1425, "repo": "supremeai", "status": "open"},
+        {"pr": 509, "repo": "supremeai-public", "status": "open"},
+        {"pr": 12, "repo": "supremeai", "status": "open"},
+    ]
+    pr_labels = {
+        ("supremeai", 1425): ["queue:rank-2"],
+        ("supremeai-public", 509): ["queue:rank-2"],  # mirror-কপি duplicate — সমস্যার প্রমাণ
+        ("supremeai", 12): [],
+    }
+    pr_bodies = {
+        ("supremeai", 1425): f"<!-- cross-repo-sync:pair={pair},src=x -->",
+        ("supremeai-public", 509): f"<!-- cross-repo-sync:pair={pair},src=y -->",
+        ("supremeai", 12): "plain PR body",
+    }
+    plan = m.build_label_plan(entries, pr_labels, pr_bodies)
+    assert plan["set"][("supremeai", 1425)] == ["queue:rank-1"]
+    assert plan["set"][("supremeai-public", 509)] == []  # duplicate rank সরে
+    assert plan["set"][("supremeai", 12)] == ["queue:rank-2"]  # ঘন-পরবর্তী, গ্যাপ নেই
+
+
+def test_pair_rank_follows_private_holder_even_when_public_first() -> None:
+    """SSOT-ক্রমে public peer আগে এলেও holder = canonical private।"""
+    m = _load_module()
+    pair = "abcdef123456"
+    entries = [
+        {"pr": 509, "repo": "supremeai-public", "status": "open"},
+        {"pr": 1425, "repo": "supremeai", "status": "open"},
+    ]
+    pr_bodies = {
+        ("supremeai", 1425): f"<!-- cross-repo-sync:pair={pair} -->",
+        ("supremeai-public", 509): f"<!-- cross-repo-sync:pair={pair} -->",
+    }
+    plan = m.build_label_plan(
+        entries,
+        # mirror-কপি আগেই public peer-এ rank-2 বসিয়ে রেখেছে (observed bug) —
+        # এই sync-ই সেটা স্ট্রিপ করবে (শূন্য-গ্যাপ গ্লোবাল ক্রম)।
+        pr_labels={("supremeai", 1425): [], ("supremeai-public", 509): ["queue:rank-2"]},
+        pr_bodies=pr_bodies,
+    )
+    assert plan["set"][("supremeai", 1425)] == ["queue:rank-1"]
+    assert plan["set"][("supremeai-public", 509)] == []  # duplicate rank সরে
+
+
+def test_public_only_pr_keeps_rank_in_global_sequence() -> None:
+    """public-only PR (private peer খোলা নেই) নিজেই গ্লোবাল ক্রমে rank রাখে।"""
+    m = _load_module()
+    pair = "deadbeef1234"
+    entries = [
+        {"pr": 509, "repo": "supremeai-public", "status": "open"},
+        {"pr": 12, "repo": "supremeai", "status": "open"},
+    ]
+    pr_bodies = {
+        ("supremeai-public", 509): f"<!-- cross-repo-sync:pair={pair} -->",  # peer বন্ধ
+        ("supremeai", 12): "plain PR body",
+    }
+    plan = m.build_label_plan(
+        entries,
+        pr_labels={("supremeai-public", 509): [], ("supremeai", 12): []},
+        pr_bodies=pr_bodies,
+    )
+    assert plan["set"][("supremeai-public", 509)] == ["queue:rank-1"]
+    assert plan["set"][("supremeai", 12)] == ["queue:rank-2"]
+
+
+def test_missing_bodies_keep_legacy_behavior() -> None:
+    """pr_bodies অনুপস্থিত → প্রতিটি entry স্বতন্ত্র (আগের আচরণ অক্ষত)।"""
+    m = _load_module()
+    entries = [
+        {"pr": 1425, "repo": "supremeai"},
+        {"pr": 509, "repo": "supremeai-public"},
+    ]
+    plan = m.build_label_plan(
+        entries,
+        pr_labels={("supremeai", 1425): [], ("supremeai-public", 509): []},
+        pr_bodies=None,
+    )
+    assert plan["set"][("supremeai", 1425)] == ["queue:rank-1"]
+    assert plan["set"][("supremeai-public", 509)] == ["queue:rank-2"]
 
 
 def test_sync_job_wired_in_ops_maintenance() -> None:
@@ -198,8 +287,10 @@ def _mock_cli(monkeypatch, entries, live, *args):
     def collect(repo):
         if live[repo] is None:
             raise OSError("GitHub unavailable")
-        return {(repo, pr): [] for pr in live[repo]}
-    monkeypatch.setattr(m, "_collect_open_pr_labels", collect)
+        # বাংলা (#1426): seam এখন (labels, bodies) জোড়া ফেরত দেয় — body খালি
+        # (pair-hash নেই) মানে প্রতিটি PR স্বতন্ত্র র‍্যাঙ্ক-ইউনিট (আগের আচরণ)।
+        return {(repo, pr): [] for pr in live[repo]}, {(repo, pr): "" for pr in live[repo]}
+    monkeypatch.setattr(m, "_collect_open_prs", collect)
     return m
 
 
@@ -242,7 +333,9 @@ def test_cli_labels_only_current_repo_even_when_held(monkeypatch):
     writes = []
     monkeypatch.setattr(m, "_ensure_label", lambda repo, *a: writes.append(repo))
     monkeypatch.setattr(m, "_set_labels", lambda repo, *a: writes.append(repo))
-    assert m.main() == 1
+    # বাংলা: effective head প্রতি-repo — অন্য repo-র (owner-merge) open PR এই repo-র Rank-1-কে আটকায় না;
+    # শুধু `blocked` গোটা queue থামায় (test_cli_cross_repo_blocked_head_cannot_be_bypassed)।
+    assert m.main() == 0
     assert writes and set(writes) == {"supremeai"}
 
 
@@ -286,6 +379,7 @@ def test_ci_failed_rank1_does_not_block_healthy_rank2_and_flight_deck_reports_ov
         ("supremeai", 1216): ({"core/security/input_sanitizer.py"}, "MERGEABLE", False),
     }
     monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: meta[(repo, pr)])
+    monkeypatch.setattr(m, "_stale_base_only", lambda repo, pr: False)  # আসল ব্যর্থতা (stale base নয়)
     assert m.main() == 0
 
     monkeypatch.setattr(sys, "argv", [str(SCRIPT), "--live-queue", "--next-pr"])
@@ -489,7 +583,8 @@ def test_drain_follower_prs_skips_rank1_protected_and_merges_clean_verified_foll
     monkeypatch.setattr(subprocess, "call", _fake_call)
 
     res = m.drain_follower_prs(entries, "supremeai", pr_labels={}, current_pr=None, dry=False)
-    assert res == {"merged": [1223], "updated": [1225]}
+    # বাংলা: BEHIND follower (1225) আর update হয় না — শুধু Rank-1 update হয় (মালিকের নিয়ম)।
+    assert res == {"merged": [1223], "updated": []}
     assert calls == [
         [
             "gh", "pr", "merge", "1223",
@@ -497,7 +592,6 @@ def test_drain_follower_prs_skips_rank1_protected_and_merges_clean_verified_foll
             "--squash", "--delete-branch",
             "--match-head-commit", "sha1223",
         ],
-        ["gh", "pr", "update-branch", "1225", "--repo", "Supremeai-bd/supremeai"],
     ]
 
 
@@ -561,3 +655,228 @@ def test_fixed_pr_reenters_ranked_queue_with_dense_ranks() -> None:
              for key, labels in {**pr_labels, **plan["set"]}.items()}
     assert ranks[("supremeai", 10)], "fix হওয়া PR আবার rank পায়"
     assert sorted(r for v in ranks.values() for r in v) == ["queue:rank-1", "queue:rank-2", "queue:rank-3"]
+
+
+# বাংলা (#1468): PR preflight-এর একক call — verdict, label sync ও follower drain একসাথে।
+def test_sync_after_check_runs_drain_once_and_keeps_verdict(monkeypatch):
+    entries = [{"repo": "supremeai", "pr": 9}, {"repo": "supremeai", "pr": 7}]
+    live = {"supremeai": {7, 9}, "supremeai-public": set()}
+    m = _mock_cli(monkeypatch, entries, live, "--check-pr", "7", "--labels-repo", "supremeai",
+                  "--sync-after-check")
+    monkeypatch.setattr(m, "_ensure_label", lambda *a: None)
+    monkeypatch.setattr(m, "_set_labels", lambda *a: None)
+    monkeypatch.setattr(m, "_disjoint_parallel_allowed", lambda *a, **k: (False, "overlap"))
+    monkeypatch.delenv("PR_NUMBER", raising=False)
+    drained, woken = [], []
+    monkeypatch.setattr(m, "drain_follower_prs", lambda e, repo, **k: drained.append((repo, k["current_pr"])))
+    monkeypatch.setattr(m, "wake_waiting_eligible_prs", lambda e, repo, dry=False, **k: woken.append(repo))
+    assert m.main() == 1  # Rank 2, overlap → WAITING
+    assert drained == [("supremeai", 7)] and woken == ["supremeai"]
+
+
+def test_sync_after_check_unknown_evidence_is_exit_2_not_waiting(monkeypatch):
+    m = _mock_cli(monkeypatch, [{"repo": "supremeai", "pr": 7}],
+                  {"supremeai": {7}, "supremeai-public": None},
+                  "--check-pr", "7", "--no-labels", "--sync-after-check")
+    assert m.main() == 2
+
+
+def test_sync_after_check_label_write_failure_is_exit_2(monkeypatch):
+    import subprocess
+
+    m = _mock_cli(monkeypatch, [{"repo": "supremeai", "pr": 7}],
+                  {"supremeai": {7}, "supremeai-public": set()},
+                  "--check-pr", "7", "--labels-repo", "supremeai", "--sync-after-check")
+    monkeypatch.setattr(m, "_ensure_label", lambda *a: None)
+
+    def boom(*a):
+        raise subprocess.CalledProcessError(1, "gh")
+
+    monkeypatch.setattr(m, "_set_labels", boom)
+    assert m.main() == 2
+
+
+def test_sync_after_check_requires_check_pr(monkeypatch):
+    m = _mock_cli(monkeypatch, [], {"supremeai": set(), "supremeai-public": set()}, "--sync-after-check")
+    with pytest.raises(SystemExit) as exc:
+        m.main()
+    assert exc.value.code == 2
+
+
+def test_stale_base_guardian_failure_does_not_starve_rank1_auto_update(monkeypatch, capsys):
+    """বাংলা (PR #1476 লাইভ deadlock): CI চলাকালীন main এগোলে Guardian `pr_base_changed`-এ লাল হয়;
+    PR BEHIND। এটাকে ci_failed ধরলে main-push auto-update rank-1-কে বাদ দিত → কখনো update হতো না।"""
+    entries = [{"repo": "supremeai", "pr": 1476}, {"repo": "supremeai", "pr": 1477}]
+    live = {"supremeai": {1476, 1477}, "supremeai-public": set()}
+    m = _mock_cli(monkeypatch, entries, live, "--next-pr")
+    monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: (set(), "MERGEABLE", True))
+    monkeypatch.setattr(m, "_stale_base_only", lambda repo, pr: pr == 1476)
+    assert m.main() == 0
+    assert capsys.readouterr().out == "supremeai#1476\n"
+
+
+def test_stale_base_only_requires_behind_and_guardian_as_the_sole_failure(monkeypatch):
+    import json as _json
+
+    m = _load_module()
+
+    def view(state, failing):
+        rollup = [{"name": n, "status": "COMPLETED", "conclusion": "FAILURE"} for n in failing]
+        rollup.append({"name": "PR Verification", "status": "COMPLETED", "conclusion": "CANCELLED"})
+        payload = _json.dumps({"mergeStateStatus": state, "statusCheckRollup": rollup})
+        monkeypatch.setattr(m.subprocess, "check_output", lambda *a, **k: payload)
+        return m._stale_base_only("supremeai", 1)
+
+    assert view("BEHIND", [m.GUARDIAN_CHECK]) is True
+    assert view("CLEAN", [m.GUARDIAN_CHECK]) is False          # base বদলায়নি → আসল guardian block
+    assert view("BEHIND", [m.GUARDIAN_CHECK, "Tier 1: Fast Safety Gate (<30s, cloud fallback)"]) is False
+    monkeypatch.setattr(m.subprocess, "check_output", lambda *a, **k: (_ for _ in ()).throw(OSError("api down")))
+    assert m._stale_base_only("supremeai", 1) is False          # প্রমাণ নেই → fail-closed
+
+
+# ---------------------------------------------------------------------------
+# বাংলা: Rank-1-only full CI — শুধু আসল Rank-1 (effective_head) heavy CI পায়; বাকিরা হালকা WAITING।
+# ---------------------------------------------------------------------------
+def test_only_effective_head_gets_full_ci_even_for_disjoint_rank2(monkeypatch):
+    entries = [{"repo": "supremeai", "pr": 1}, {"repo": "supremeai", "pr": 2}]
+    live = {"supremeai": {1, 2}, "supremeai-public": set()}
+    meta = {("supremeai", 1): ({"a.py"}, "MERGEABLE", False), ("supremeai", 2): ({"b.py"}, "MERGEABLE", False)}
+    m = _mock_cli(monkeypatch, entries, live, "--check-pr", "2", "--no-labels")
+    monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: meta[(repo, pr)])
+    assert m.main() == 1  # disjoint হলেও Rank-2 → WAITING (আগে disjoint lane-এ full CI পেত)
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), "--live-queue", "--check-pr", "1", "--no-labels"])
+    assert m.main() == 0
+
+
+def test_effective_head_skips_holds_conflicts_red_ci_and_other_repos_but_blocked_stops(monkeypatch):
+    m = _load_module()
+    meta = {
+        ("supremeai-public", 5): (set(), "MERGEABLE", False),
+        ("supremeai", 1): (set(), "MERGEABLE", False),
+        ("supremeai", 2): (set(), "CONFLICTING", False),
+        ("supremeai", 3): (set(), "MERGEABLE", True),
+        ("supremeai", 4): (set(), "MERGEABLE", False),
+    }
+    monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: meta[(repo, pr)])
+    monkeypatch.setattr(m, "_stale_base_only", lambda repo, pr: False)
+    entries = [{"repo": "supremeai-public", "pr": 5}] + [{"repo": "supremeai", "pr": n} for n in (1, 2, 3, 4)]
+    labels = {("supremeai", 1): ["queue:needs-owner-review"]}
+    assert m.effective_head(entries, "supremeai", labels)["pr"] == 4
+    # বাংলা: system-managed `queue:needs-fix` লেবেল (fix push-এর পর পুরনো) head হওয়া আটকায় না
+    assert m.effective_head(entries, "supremeai", {("supremeai", 1): ["queue:needs-fix"]})["pr"] == 1
+    # stale base (শুধু Guardian লাল, BEHIND) — লাল নয়
+    monkeypatch.setattr(m, "_stale_base_only", lambda repo, pr: pr == 3)
+    assert m.effective_head(entries, "supremeai", labels)["pr"] == 3
+    entries.insert(0, {"repo": "supremeai-public", "pr": 9, "status": "blocked"})
+    assert m.effective_head(entries, "supremeai", labels) is None
+
+
+def test_red_ci_pr_is_auto_quarantined_but_stale_base_is_not(monkeypatch):
+    m = _load_module()
+    entries = [{"repo": "supremeai", "pr": 1, "status": "open"}, {"repo": "supremeai", "pr": 2, "status": "open"}]
+    monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: (set(), "MERGEABLE", True))
+    monkeypatch.setattr(m, "_stale_base_only", lambda repo, pr: pr == 2)
+    assert m.quarantine_conflicting_entries(entries)["quarantined"] == ["supremeai#1"]
+    assert entries[0]["status"] == "needs-fix" and entries[0]["fix_note"] == m.AUTO_CI_FIX_NOTE
+    assert entries[1]["status"] == "open"
+
+
+def _wake_fixture(monkeypatch, m, state, checks):
+    import json
+    import subprocess
+
+    monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: (set(), "MERGEABLE", False))
+    monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: json.dumps(
+        {"headRefOid": "f" * 40, "isDraft": False, "mergeStateStatus": state, "statusCheckRollup": checks}))
+    monkeypatch.setattr(m, "_gh", lambda args: json.dumps({"workflow_runs": [{"id": 4242}]}))
+    calls: list[list[str]] = []
+    monkeypatch.setattr(subprocess, "check_call", lambda cmd, **kw: calls.append(cmd) or 0)
+    return calls
+
+
+HELD = [{"name": "PR Verification", "status": "COMPLETED", "conclusion": "SKIPPED"}]
+
+
+def test_wake_updates_a_behind_head_and_reruns_a_current_one(monkeypatch):
+    m = _load_module()
+    entries = [{"repo": "supremeai", "pr": 7}, {"repo": "supremeai", "pr": 8}]
+    calls = _wake_fixture(monkeypatch, m, "BEHIND", HELD)
+    assert m.wake_waiting_eligible_prs(entries, "supremeai") == [7]
+    assert calls == [["gh", "api", "-X", "PUT", "repos/Supremeai-bd/supremeai/pulls/7/update-branch",
+                      "-f", "expected_head_sha=" + "f" * 40]]
+    # main-push-এ BEHIND update পরের step-এর কাজ — wake কিছু করে না
+    calls = _wake_fixture(monkeypatch, m, "BEHIND", HELD)
+    assert m.wake_waiting_eligible_prs(entries, "supremeai", update_behind=False) == [] and calls == []
+    calls = _wake_fixture(monkeypatch, m, "CLEAN", HELD)
+    assert m.wake_waiting_eligible_prs(entries, "supremeai") == [7]
+    assert calls == [["gh", "run", "rerun", "4242", "--repo", "Supremeai-bd/supremeai"]]
+
+
+def test_wake_is_idempotent_for_running_or_already_verified_heads(monkeypatch):
+    m = _load_module()
+    entries = [{"repo": "supremeai", "pr": 7}]
+    running = HELD + [{"name": "x", "status": "IN_PROGRESS", "conclusion": None}]
+    verified = [{"name": "PR Verification", "status": "COMPLETED", "conclusion": "SUCCESS"}]
+    for checks in (running, verified, []):
+        calls = _wake_fixture(monkeypatch, m, "CLEAN", checks)
+        assert m.wake_waiting_eligible_prs(entries, "supremeai") == [] and calls == []
+
+
+def test_pipeline_wires_admin_precheck_queue_advance_and_bundle():
+    import yaml
+    jobs = yaml.safe_load(PIPELINE.read_text())["jobs"]
+    steps = jobs["resolve-execution-tier"]["steps"]
+    ids = [s.get("id") for s in steps]
+    assert ids.index("admin-precheck") < ids.index("queue-check")
+    pre = steps[ids.index("admin-precheck")]
+    assert pre["env"]["GH_TOKEN"] == "${{ github.token }}" and "owner_approval.py precheck" in pre["run"]
+    assert "head.repo.full_name == github.repository" in pre["if"]
+    check = steps[ids.index("queue-check")]
+    assert check["env"]["ADMIN_HELD"] == "${{ steps.admin-precheck.outputs.held }}"
+    assert check["run"].index("ADMIN_HELD") < check["run"].index("--check-pr")
+    adv = jobs["queue-advance"]
+    assert adv["needs"] == ["resolve-execution-tier", "merge-verified-pr"]
+    assert adv["if"].startswith("always()") and "needs.merge-verified-pr.result != 'success'" in adv["if"]
+    assert adv["steps"][0]["with"]["ref"] == "main"  # trusted main; PR code কখনো নয়
+    wake = adv["steps"][-1]
+    assert "--wake-waiting" in wake["run"] and "SELF_HEAL_PAT" in wake["env"]["GH_TOKEN"]
+    upd = jobs["auto-update-open-prs"]["steps"]
+    assert any("owner_approval.py bundle" in s.get("run", "") for s in upd[:-1])
+    assert "--next-pr" in upd[-1]["run"]
+
+
+def test_unavailable_live_state_keeps_existing_needs_fix_no_label_flapping(monkeypatch):
+    """বাংলা (#1513 প্রমাণ): live state পড়া না গেলে আগের queue:needs-fix বহাল — rank ↔ needs-fix
+    ওলটপালট নয়। আগে থেকে hold-মুক্ত PR অজানা অবস্থায় hold-এ যায় না (প্রমাণ ছাড়া শাস্তিও নয়)।"""
+    m = _load_module()
+    entries = [{"repo": "supremeai", "pr": 1, "status": "open"}, {"repo": "supremeai", "pr": 2, "status": "open"}]
+    monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: (None, "", False))
+    labels = {("supremeai", 1): ["queue:needs-fix"], ("supremeai", 2): ["queue:rank-2"]}
+    q = m.quarantine_conflicting_entries(entries, None, labels)
+    assert q == {"quarantined": [], "released": []}
+    assert entries[0]["status"] == "needs-fix" and entries[0]["fix_note"] == m.AUTO_UNKNOWN_FIX_NOTE
+    assert entries[1]["status"] == "open"
+    plan = m.build_label_plan(entries, labels)
+    assert "queue:needs-fix" in plan["set"].get(("supremeai", 1), ["queue:needs-fix"])
+    assert not any(lbl.startswith("queue:rank-") for lbl in plan["set"].get(("supremeai", 1), []))
+    assert m.effective_head(entries, "supremeai", labels) is entries[1]
+
+
+def test_unavailable_live_state_without_labels_keeps_legacy_behaviour(monkeypatch):
+    m = _load_module()
+    entries = [{"repo": "supremeai", "pr": 1, "status": "open"}]
+    monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: (None, "", False))
+    m.quarantine_conflicting_entries(entries)
+    assert entries[0]["status"] == "open"
+
+
+def test_pr_live_meta_failure_is_reported_not_silent(monkeypatch, capsys):
+    import subprocess
+    m = _load_module()
+
+    def boom(*a, **kw):
+        raise subprocess.TimeoutExpired(cmd="gh", timeout=30)
+
+    monkeypatch.setattr(subprocess, "check_output", boom)
+    assert m._pr_live_meta("supremeai", 7) == (None, "", False)
+    assert "live PR state" in capsys.readouterr().err

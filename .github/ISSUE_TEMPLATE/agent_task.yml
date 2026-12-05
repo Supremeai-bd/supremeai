@@ -11,7 +11,7 @@ body:
       value: |
         ### 🇧🇩 SupremeAI Autonomous Agent Task Guidelines
         > **বাংলা টিম নোটিউট:** কোডের সমস্ত লজিকে `# বাংলা মন্তব্য:` বাধ্যতামূলক। প্রতিটি এজেন্টের কাজ সুনির্দিষ্ট ফাইলের মধ্যে সীমাবদ্ধ থাকবে (`Touching files:` ইনভেরিয়েন্ট)।
-        > **সংবিধান:** [AGENTS.md](https://github.com/SaifulHaqueNiloy/supremeai/blob/main/AGENTS.md)-এর ৯৯.৯৯% বাস্তবায়ন অটোনমি ও ০.০১% নাটাই নীতি কঠোরভাবে প্রযোজ্য।
+        > **সংবিধান:** [AGENTS.md](https://github.com/Supremeai-bd/supremeai/blob/main/AGENTS.md)-এর ৯৯.৯৯% বাস্তবায়ন অটোনমি ও ০.০১% নাটাই নীতি কঠোরভাবে প্রযোজ্য।
 
   - type: dropdown
     id: priority

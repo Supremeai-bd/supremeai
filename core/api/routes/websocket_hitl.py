@@ -8,7 +8,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 from core.config import settings
 from core.messaging.event_bus import ErrorEvent, error_event_bus
 from core.monitoring.logging_config import logger
-from core.security import ALGORITHM
+from core.security import ALGORITHM, JWT_AUDIENCE, JWT_ISSUER
 
 router = APIRouter(prefix="/ws/hitl", tags=["hitl"])
 
@@ -129,7 +129,17 @@ async def verify_hitl_token(websocket: WebSocket) -> bool:
         # a 1008 policy-violation close). Wire the canonical core.security
         # ALGORITHM constant ("HS256") instead — the same constant the auth
         # middleware and token issuer use.
-        payload = jwt.decode(token, settings.jwt_secret, algorithms=[ALGORITHM])
+        # বাংলা (#1585): AuthMiddleware-এর একই iss/aud যাচাই — websocket middleware-এর বাইরে, তাই
+        # এখানেই; নইলে aud-যুক্ত (login/admin portal) সব token InvalidAudienceError-এ 1008 পেত।
+        payload = jwt.decode(
+            token,
+            settings.jwt_secret,
+            algorithms=[ALGORITHM],
+            audience=JWT_AUDIENCE,
+            issuer=JWT_ISSUER,
+        )
+        if payload.get("type") == "refresh":
+            raise jwt.InvalidTokenError("refresh token cannot open the HITL socket")
         role = payload.get("role", "").lower()
 
         # হার্ডকোডেড রোলের বদলে কনফিগারেশন থেকে রোল নেয়া যেতে পারে (আপাতত settings.allowed_hitl_roles ব্যবহার করা হচ্ছে, না থাকলে ডিফল্ট)

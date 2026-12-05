@@ -54,6 +54,39 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+# বাংলা মন্তব্য (#1634): direct CLI-তেও repo-root bootstrap-এর SSOT reuse।
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ci"))
+import _repo_bootstrap  # noqa: E402,F401
+from scripts.lib.archive_safety import extract_regular_archive, relative_archive_parts  # noqa: E402
+
+
+def _validate_backup_metadata(backup_id: str, manifest: dict, selected: list[str] | None = None) -> None:
+    """বাংলা: registry metadata-ও extraction-এর বাইরের path পড়া/restore করার অনুমতি নয়।"""
+    parts = relative_archive_parts(backup_id)
+    if len(parts) != 1 or parts[0] != backup_id:
+        raise ValueError("backup id must be one plain path component")
+    if not isinstance(manifest, dict) or manifest.get("backup_id") != backup_id:
+        raise ValueError("backup manifest id mismatch")
+    known = {"db", "database", "env", "source", "redis", "logs", "config"}
+    components = manifest.get("components")
+    if (not isinstance(components, list) or not all(isinstance(c, str) and c in known for c in components)
+            or (selected is not None and (not isinstance(selected, list)
+                or not all(isinstance(c, str) and c in known for c in selected)))):
+        raise ValueError("invalid backup components")
+    files = manifest.get("files")
+    if not isinstance(files, dict):
+        raise ValueError("backup files must be a mapping")
+    for filename in files:
+        relative_archive_parts(filename)
+
+
+def _unpack_backup(archive_path: str, temp_dir: Path, backup_id: str, compression: bool) -> Path:
+    """বাংলা: wrapper validate ও private file policy; source helper-এর কোনো unsafe fallback নেই।"""
+    destination = temp_dir / "payload"
+    with tarfile.open(archive_path, 'r:gz' if compression else 'r:') as archive:
+        extract_regular_archive(archive, destination, strip_root=True, expected_root=backup_id, private=True)
+    return destination
+
 # Setup logging
 logging.basicConfig(
     level=logging.INFO,
@@ -826,9 +859,14 @@ class SuperAIBackupManager:
             conn.close()
             return False
 
-        manifest = json.loads(backup_row[7])  # manifest_json
-        archive_path = backup_row[8]  # file_path
         conn.close()
+        try:
+            manifest = json.loads(backup_row[7])  # manifest_json
+            _validate_backup_metadata(backup_id, manifest, components)
+        except (ValueError, TypeError) as exc:
+            logger.error(f"Invalid backup metadata: {exc}")
+            return False
+        archive_path = backup_row[8]  # file_path
 
         if not archive_path or not os.path.exists(archive_path):
             logger.error(f"Archive not found: {archive_path}")
@@ -847,10 +885,7 @@ class SuperAIBackupManager:
         temp_dir = Path(tempfile.mkdtemp(prefix=f"superai_restore_{backup_id}_"))
 
         try:
-            with tarfile.open(archive_path, 'r:gz' if self.config.compression else 'r:') as tar:
-                tar.extractall(temp_dir)
-
-            extracted_dir = temp_dir / backup_id
+            extracted_dir = _unpack_backup(archive_path, temp_dir, backup_id, self.config.compression)
 
             # Verify integrity
             if not self._verify_backup_integrity(extracted_dir, manifest):
@@ -873,17 +908,17 @@ class SuperAIBackupManager:
                         logger.info(f"✅ Restored: {component}")
                     else:
                         logger.warning(f"⚠️  Issues restoring: {component}")
-
-            # Cleanup
-            shutil.rmtree(temp_dir, ignore_errors=True)
+                        return False
 
             logger.info(f"Restore complete! Restored: {restored_components}")
             return True
 
         except Exception as e:
             logger.error(f"Restore failed: {e}")
-            shutil.rmtree(temp_dir, ignore_errors=True)
             return False
+        finally:
+            # বাংলা: hash mismatch/early return-ও sensitive staging ফেলে যায় না।
+            shutil.rmtree(temp_dir, ignore_errors=True)
 
     def _verify_backup_integrity(self, extracted_dir: Path, manifest: dict) -> bool:
         """Verify SHA256 hashes of backup files."""
@@ -894,7 +929,7 @@ class SuperAIBackupManager:
         for filename, expected_hash in expected_files.items():
             file_path = extracted_dir / filename
 
-            if not file_path.exists():
+            if not file_path.is_file():
                 logger.warning(f"Missing file: {filename}")
                 failed += 1
                 continue
@@ -912,42 +947,50 @@ class SuperAIBackupManager:
         logger.info(f"Integrity check: {verified} verified, {failed} failed")
         return failed == 0
 
+    def _restore_destination(self, relative: str) -> Path:
+        """বাংলা: trusted project root-এর নিচেও existing symlink traversal নিষিদ্ধ।"""
+        destination = self.config.project_root.resolve()
+        for part in relative_archive_parts(relative):
+            destination = destination / part
+            if destination.is_symlink():
+                raise ValueError("restore destination contains a symlink")
+        # বাংলা: copy2 যেন special file-এ না লেখে বা existing hardlink দিয়ে বাইরে বদল না আনে।
+        if destination.exists() and (not destination.is_file() or destination.stat().st_nlink != 1):
+            raise ValueError("restore destination must be a single-link regular file")
+        return destination
+
+    def _restore_files(self, source: Path) -> None:
+        # বাংলা: component-এর সব destination validate হওয়ার আগে কোনো copy নয়।
+        plan = [(path, self._restore_destination(path.relative_to(source).as_posix()))
+                for path in source.rglob('*') if path.is_file()]
+        for path, destination in plan:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, destination)
+
     def _restore_component(self, component: str, source_dir: Path) -> bool:
         """Restore a specific component."""
-        target = self.config.project_root
-
         try:
             if component == 'env':
                 # Restore .env file carefully
                 env_file = source_dir / '.env'
                 if env_file.exists():
                     # Backup existing .env first
-                    existing_env = target / '.env'
+                    existing_env = self._restore_destination('.env')
+                    prior_env = self._restore_destination('.env.pre_restore_backup')
                     if existing_env.exists():
-                        shutil.copy2(existing_env, target / '.env.pre_restore_backup')
+                        shutil.copy2(existing_env, prior_env)
 
-                    shutil.copy2(env_file, target / '.env')
+                    shutil.copy2(env_file, existing_env)
                     logger.info("Environment file restored (old version backed up)")
 
             elif component == 'source':
                 # Restore uncommitted changes
                 changes_dir = source_dir / 'uncommitted_changes'
                 if changes_dir.exists():
-                    for file_path in changes_dir.rglob('*'):
-                        if file_path.is_file():
-                            rel = file_path.relative_to(changes_dir)
-                            dest = target / rel
-                            dest.parent.mkdir(parents=True, exist_ok=True)
-                            shutil.copy2(file_path, dest)
+                    self._restore_files(changes_dir)
 
             elif component == 'config':
-                # Restore config files
-                for config_file in source_dir.rglob('*'):
-                    if config_file.is_file():
-                        rel = config_file.relative_to(source_dir)
-                        dest = target / rel
-                        dest.parent.mkdir(parents=True, exist_ok=True)
-                        shutil.copy2(config_file, dest)
+                self._restore_files(source_dir)
 
             elif component == 'redis':
                 # Import Redis data
@@ -1006,19 +1049,20 @@ class SuperAIBackupManager:
             return {'valid': False, 'error': 'Backup not found'}
 
         archive_path = row[0]
-        manifest = json.loads(row[1])
+        try:
+            manifest = json.loads(row[1])
+            _validate_backup_metadata(backup_id, manifest)
+        except (ValueError, TypeError) as exc:
+            return {'valid': False, 'error': str(exc)}
 
-        if not os.path.exists(archive_path):
+        if not archive_path or not os.path.exists(archive_path):
             return {'valid': False, 'error': 'Archive file missing'}
 
         # Extract and verify
         temp_dir = Path(tempfile.mkdtemp(prefix=f"superai_verify_{backup_id}_"))
 
         try:
-            with tarfile.open(archive_path, 'r:gz' if self.config.compression else 'r:') as tar:
-                tar.extractall(temp_dir)
-
-            extracted_dir = temp_dir / backup_id
+            extracted_dir = _unpack_backup(archive_path, temp_dir, backup_id, self.config.compression)
             valid = self._verify_backup_integrity(extracted_dir, manifest)
 
             return {

@@ -27,6 +27,7 @@ from core.cache import get_cache
 from core.config_cache import config_cache
 from core.errors.error_bus import with_error_bus
 from core.monitoring.logging_config import logger
+from database.control_plane_client import control_plane_handle
 from database.supabase_client import db
 
 # ── Constants ────────────────────────────────────────────────────────────────
@@ -264,6 +265,7 @@ class HeuristicScorer:
             await self.cache.set(cache_key, score, ttl=RECOMMENDATION_CACHE_TTL)
             return score
         except Exception:
+            logger.debug("HeuristicScorer._semantic_similarity: exception suppressed", exc_info=True)
             return 0.0
 
     def _get_skill_name(self, skill_id: str) -> str:
@@ -445,9 +447,9 @@ class SkillRecommender:
             for item in scored:
                 try:
                     res = (
-                        db.service_client.table("tools_registry")
+                        control_plane_handle(db).table("tools_registry")
                         .select("*")
-                        .eq("id", item["skill_id"])
+                        .eq("tool_id", item["skill_id"])
                         .execute()
                     )
                     if res.data:

@@ -13,7 +13,7 @@ name: "💾 Nightly DB Backup (encrypted)"
 
 on:
   schedule:
-    - cron: "30 20 * * *" # 02:30 Asia/Dhaka — lowest traffic window
+    - cron: "0 21 * * *" # 03:00 Asia/Dhaka — lowest traffic window (owner 2026-12-04: all schedules at BD 3 AM)
   workflow_dispatch:
 
 permissions:
@@ -80,3 +80,30 @@ jobs:
           python scripts/runtime/infisical_bootstrap.py python scripts/ops/send_alert.py
           --severity critical --source db-backup --title "Nightly DB backup failed"
           --body "$RUN_URL" --dedupe db-backup-failed
+
+  warning-summary:
+    name: "Summarize Workflow Warnings"
+    # বাংলা মন্তব্য (#1493): read-only observer; কোনো deploy/maintenance gate নয়।
+    if: always()
+    continue-on-error: true
+    needs: [backup]
+    # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    steps:
+      - name: Checkout trusted default branch
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Summarize source run annotations and log indicators
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
+          SOURCE_HEAD_SHA: ${{ github.sha }}
+        run: python3 scripts/ci/workflow_annotation_summary.py

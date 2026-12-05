@@ -46,6 +46,8 @@ REFRESH_TOKEN_EXPIRE_DAYS = 7
 ACCESS_COOKIE_NAME = "supreme_access_token"
 REFRESH_COOKIE_NAME = "supreme_refresh_token"
 CSRF_COOKIE_NAME = "supreme_csrf_token"
+# বাংলা মন্তব্য: router registry-র canonical mount; /auth path-এ cookie browser পাঠায় না।
+AUTH_COOKIE_PATH = f"{settings.API_V1_STR}/auth"
 
 
 def _set_auth_cookies(response: Response, access_token: str, refresh_token: str | None) -> None:
@@ -76,7 +78,7 @@ def _set_auth_cookies(response: Response, access_token: str, refresh_token: str 
             httponly=True,
             secure=secure,
             samesite="lax",
-            path="/auth",
+            path=AUTH_COOKIE_PATH,
         )
     response.set_cookie(
         key=CSRF_COOKIE_NAME,
@@ -92,7 +94,8 @@ def _set_auth_cookies(response: Response, access_token: str, refresh_token: str 
 def _clear_auth_cookies(response: Response) -> None:
     for name, path in (
         (ACCESS_COOKIE_NAME, "/"),
-        (REFRESH_COOKIE_NAME, "/auth"),
+        (REFRESH_COOKIE_NAME, AUTH_COOKIE_PATH),
+        (REFRESH_COOKIE_NAME, "/auth"),  # বাংলা: পুরোনো deployment-এর cookie-ও সরবে।
         (CSRF_COOKIE_NAME, "/"),
     ):
         response.delete_cookie(key=name, path=path)
@@ -154,7 +157,7 @@ def create_refresh_token(data: dict) -> str:
             "iat": now,
             "type": "refresh",
             # বাংলা মন্তব্য: Token family ID — সব refresh token একই family-এ থাকবে
-            # stolen token শনাক্ত করতে reuse detection-এ ব্যবহৃত হয়
+            # বাংলা মন্তব্য: correlation অক্ষত; single-use guard প্রতিটি signed JTI-তে চলে।
             "tfid": data.get("tfid") or f"tfid-{_uuid.uuid4().hex[:12]}",
             "jti": f"jti-{_uuid.uuid4().hex[:16]}",
             # বাংলা মন্তব্য (B4): refresh token-এও একই issuer/audience —
@@ -539,87 +542,38 @@ async def refresh_token_endpoint(body: RefreshRequest, request: Request, respons
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Token is not a refresh token"
         )
 
-    # বাংলা মন্তব্য: Refresh token rotation - পুরানো refresh token ব্ল্যাকলিস্ট করা
-    # একবার ব্যবহৃত refresh token আর ব্যবহার করা যাবে না (replay attack প্রতিরোধ)
+    # বাংলা মন্তব্য: family নয়, প্রতিটি JTI একবার ব্যবহারযোগ্য; নতুন rotated token বৈধ থাকে।
+    # Redis SET NX একই token-এর concurrent refresh-এও কেবল একজনকে জিততে দেয়।
     refresh_jti = payload.get("jti")
-    if refresh_jti:
-        try:
-            # Token এর expiration time বের করা
-            exp_timestamp = payload.get("exp")
-            await revoke_token(refresh_jti, exp=exp_timestamp)
-            logger.info(f"Old refresh token rotated and blacklisted: {refresh_jti[:20]}...")
-        except Exception as e:
-            # rotation ব্যর্থ হলেও login বন্ধ করা হচ্ছে না, শুধু লগ করা
-            logger.warning(f"Failed to rotate refresh token: {e}")
+    subject = payload.get("sub")
+    if not isinstance(refresh_jti, str) or not refresh_jti or not isinstance(subject, str) or not subject:
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
+    client = redis_manager.client
+    if client is None:
+        raise HTTPException(status_code=503, detail="Session rotation temporarily unavailable")
+    try:
+        if await is_token_revoked(refresh_jti, is_admin=payload.get("role") in ("admin", "master_admin")):
+            raise HTTPException(status_code=401, detail="Refresh token has been revoked")
+        if await client.get(f"user_revoked:{subject}"):
+            raise HTTPException(status_code=401, detail="Session has been revoked")
+        ttl = max(1, int(payload["exp"]) - int(datetime.now(UTC).timestamp()))
+        consumed = await client.set(f"refresh_used:{refresh_jti}", "1", ex=ttl, nx=True)
+        if not consumed:
+            raise HTTPException(status_code=401, detail="Refresh token already used")
+        await revoke_token(refresh_jti, exp=int(payload["exp"]))
+    except HTTPException:
+        raise
+    except Exception as exc:
+        # বাংলা মন্তব্য: durable single-use যাচাই ছাড়া token mint নয়; outage-এ fail-closed।
+        logger.warning("Refresh rotation storage unavailable: %s", type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Session rotation temporarily unavailable") from exc
 
-    # বাংলা মন্তব্য: Token family বজায় রাখা - stolen token detection-এর জন্য
-    token_family = payload.get("tfid")
-    # FIX (final-test 2026-09-13): refresh-এ tenant_id ক্যারি-ওভার — না হলে
-    # refresh-পরবর্তী access token দিয়ে tenant endpoints আবার 401 করত।
     token_data = {
-        "sub": payload.get("sub", "unknown"),
+        "sub": subject,
         "role": payload.get("role", "viewer"),
         "email": payload.get("email"),
         "method": payload.get("method", "supabase_auth"),
-        "tenant_id": payload.get("tenant_id") or payload.get("sub", "unknown"),
-    }
-    if token_family:
-        token_data["tfid"] = token_family
-
-    # বাংলা মন্তব্য: Token Family Tracking — stolen refresh token শনাক্তকরণ
-    # যদি রোটেট করা token আবার আসে, তাহলে সেটি stolen হয়েছে বলে ধরা হবে
-    if token_family:
-        try:
-            from core.cache.redis_manager import redis_manager
-
-            if redis_manager.client:
-                family_key = f"refresh_family:{token_family}"
-                is_reuse = await redis_manager.client.get(family_key)
-                if is_reuse:
-                    # বাংলা মন্তব্য: Token reuse detected! পুরো family revoke করা
-                    logger.critical(
-                        f"Refresh token reuse detected for family {token_family}. "
-                        f"Possible token theft. Revoking entire token family."
-                    )
-                    # পুরো user-এর সব session revoke করা
-                    user_sub = payload.get("sub", "")
-                    await redis_manager.client.setex(
-                        f"user_revoked:{user_sub}",
-                        int(timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS).total_seconds()),
-                        "1",
-                    )
-                    raise HTTPException(
-                        status_code=status.HTTP_401_UNAUTHORIZED,
-                        detail="Token reuse detected. All sessions revoked.",
-                    )
-                # এই token use হয়েছে হিসেবে চিহ্নিত করা
-                await redis_manager.client.setex(
-                    family_key,
-                    int(timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS).total_seconds()),
-                    "used",
-                )
-        except HTTPException:
-            raise
-        except Exception as e:
-            logger.warning(f"Token family tracking failed: {e}")
-
-    # বাংলা মন্তব্য: Refresh Token Rotation — পুরনো refresh token ব্ল্যাকলিস্টে যোগ করা
-    # যাতে একবার ব্যবহৃত refresh token আর ব্যবহার করা না যায় (replay attack প্রতিরোধ)
-    if refresh_jti:
-        try:
-            await revoke_token(refresh_jti, REFRESH_TOKEN_EXPIRE_DAYS * 86400)
-            logger.info(f"Old refresh token {refresh_jti[:8]}... blacklisted (rotation)")
-        except Exception as e:
-            logger.warning(f"Failed to blacklist old refresh token: {e}")
-
-    token_data = {
-        "sub": payload.get("sub", "unknown"),
-        "role": payload.get("role", "viewer"),
-        "email": payload.get("email"),
-        "method": payload.get("method", "supabase_auth"),
-        # FIX (final-test 2026-09-13): rotation-এ tenant_id অবশ্যই অব্যাহত থাকবে।
-        "tenant_id": payload.get("tenant_id") or payload.get("sub", "unknown"),
-        # বাংলা মন্তব্য: Token family ID একই রাখা — rotation-এ family অব্যাহত থাকে
+        "tenant_id": payload.get("tenant_id") or subject,
         "tfid": payload.get("tfid", ""),
     }
     new_access = create_access_token(token_data)
@@ -770,83 +724,34 @@ async def set_user_role(
     raise HTTPException(status_code=404, detail=f"user not found: {user_id}")
 
 
-# ---------------------------------------------------------------------------
-# Issue #1476 — TOTP verify compatibility endpoint
-# ---------------------------------------------------------------------------
-
-
-class TotpVerifyCompatRequest(BaseModel):
-    """Contract for POST /api/v1/auth/totp/verify.
-
-    Accepts both field spellings the audit contract and the admin dashboard
-    use (``totp_code`` / ``otp``) plus the Firebase ID token that identifies
-    the admin whose TOTP secret is being checked.
-    """
-
-    id_token: str = Field(..., description="Firebase ID token")
-    totp_code: str | None = Field(default=None, description="6-digit TOTP code")
-    otp: str | None = Field(default=None, description="alias of totp_code")
-    remember_browser: bool = Field(default=False, description="Trust this browser for seven days")
-
-
-@router.post("/totp/verify")
-async def totp_verify_compat(payload: TotpVerifyCompatRequest, response: Response) -> Any:
-    """Issue #1476: TOTP verification was only reachable at
-    /api/admin/firebase-totp-verify, so /api/v1/auth/totp/verify answered 404
-    and the audit contract flagged TOTP 2FA as unregistered. This alias
-    delegates to the very same handler (same lockout counters, same JWT
-    minting) after mapping the alternate field spelling — no second
-    verification path to keep secure, just a second URL for the same one."""
-    from api.routes.admin_routes import admin_firebase_totp_verify
-    from models.admin import AdminFirebaseTotpVerifyRequest
-
-    code = (payload.totp_code or payload.otp or "").strip()
-    if not code:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="totp_code is required",
-        )
-
-    return await admin_firebase_totp_verify(
-        AdminFirebaseTotpVerifyRequest(
-            id_token=payload.id_token,
-            otp=code,
-            remember_browser=payload.remember_browser,
-        ),
-        response,
-    )
+# বাংলা মন্তব্য (#1580): `/api/v1/auth/totp/verify` (#1476 alias) সরানো — এটি Firebase ID token
+# নিয়ে সরানো `firebase-totp-verify` handler-এ delegate করত (prod-এ সবসময় 401, caller নেই)।
 
 
 class Verify2FaRequest(BaseModel):
     token: str | None = Field(default=None, description="6-digit TOTP code")
-    biometricSignature: str | None = Field(default=None, description="Biometric/FIDO2 signature")
-    method: str = Field(default="totp", description="Verification method: 'totp' or 'biometric'")
+    biometricSignature: str | None = Field(default=None, description="Legacy biometric input; not supported by this TOTP endpoint")
+    method: str = Field(default="totp", description="Verification method: only totp is supported on this endpoint")
     trustFor7Days: bool = Field(default=True, description="Remember device for 7 days")
     userEmail: str | None = Field(default=None, description="User or admin email")
 
 
 @router.post("/verify-2fa")
 async def verify_2fa_endpoint(payload: Verify2FaRequest) -> dict[str, Any]:
-    """Admin/User 2-Step Verification endpoint.
-    Handles Authenticator TOTP codes and biometric FIDO2 assertions.
-    """
+    """Verify TOTP only; a standalone biometric signature is not a WebAuthn ceremony."""
+    # বাংলা মন্তব্য (#1650): challenge/credential/origin/signature যাচাই ছাড়া trust নয়।
+    if payload.method == "biometric":
+        raise HTTPException(status_code=501, detail="Biometric verification is not supported on this endpoint. Use the dedicated passkey flow.")
+    if payload.method != "totp":
+        raise HTTPException(status_code=400, detail="Unsupported verification method")
+
     import os
     import time
 
-    from api.routes.admin_routes import check_totp
+    from core.security.authentication.rbac import check_totp  # বাংলা (#1580): সরাসরি SSOT
 
     now_ms = int(time.time() * 1000)
     trusted_until = (now_ms + (7 * 86400 * 1000)) if payload.trustFor7Days else None
-
-    if payload.method == "biometric":
-        sig = (payload.biometricSignature or "").strip()
-        if not sig:
-            raise HTTPException(status_code=400, detail="Biometric signature is required")
-        return {
-            "verified": True,
-            "trustedUntil": trusted_until,
-            "method": "biometric",
-        }
 
     # Default: TOTP
     code = (payload.token or "").strip()

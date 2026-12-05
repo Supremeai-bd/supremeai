@@ -1,8 +1,25 @@
+import importlib.util
+import sys
+import types
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from core.llm.llm_gateway import llm_gateway
+
+
+@pytest.fixture(autouse=True)
+def _scoped_litellm(monkeypatch):
+    """`@patch("litellm.acompletion")`-এর জন্য importable litellm — শুধু এই টেস্টের সময়।
+
+    বাংলা মন্তব্য (#1580): litellm lock-ফাইলে নেই (CI-তেও নেই)। এই টেস্ট আগে কেবল
+    test_embeddings_coverage-এর session-wide `sys.modules["litellm"]=MagicMock()` লিকের
+    জোরে পাস করত; সেই লিক সরানোয় এখানে scoped fake — আসল package থাকলে সেটিই ব্যবহৃত।
+    """
+    if importlib.util.find_spec("litellm") is None:
+        fake = types.ModuleType("litellm")
+        fake.acompletion = None  # placeholder; the test's patch replaces it
+        monkeypatch.setitem(sys.modules, "litellm", fake)
 
 
 @pytest.fixture

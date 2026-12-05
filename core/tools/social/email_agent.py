@@ -164,6 +164,7 @@ class EmailAgent:
                 else ""
             )
         except Exception:
+            logger.debug("EmailAgent._extract_body: exception suppressed", exc_info=True)
             return ""
 
     def extract_otp(self, email_body: str) -> str:

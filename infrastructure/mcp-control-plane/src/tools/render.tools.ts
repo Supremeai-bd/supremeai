@@ -184,11 +184,11 @@ export async function registerRenderTools(server: McpServer): Promise<void> {
 
   server.tool(
     "render.get_env_vars",
-    "List environment variable keys and values for a Render service (Read-Only). Values are masked when they look like secrets; use render.get_env_var_keys for a keys-only view.",
+    "List environment variable NAMES for a Render service, each with `hasValue` (Read-Only). Values are NEVER returned (owner policy: Tower does not expose env/vault values).",
     {
       accountId: z.string().describe("The account ID (e.g. render-primary)"),
       serviceId: z.string().describe("The Render service ID (e.g. srv-abc12345)"),
-      keysOnly: z.boolean().optional().describe("When true, return only the set of KEY names (no values)"),
+      keysOnly: z.boolean().optional().describe("When true, return a plain list of KEY names instead of {key, hasValue} objects"),
     },
     { readOnlyHint: true, idempotentHint: true },
     async ({ accountId, serviceId, keysOnly }) => {

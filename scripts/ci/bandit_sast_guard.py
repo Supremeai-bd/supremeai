@@ -42,10 +42,31 @@ versioned baseline because the Python surface carries ~919 finding pairs):
        installed the guard skips with evidence (exit 0, note emitted) — it
        never fabricates a PASS. A tool-version mismatch is reported as a
        note, not a failure (the baseline provenance records the pin).
+    # বাংলা মন্তব্য (#1608): --require-tool exact pin ছাড়া fail-closed;
+    # SCAN_PASS/SCAN_FAIL/TOOL_MISSING_SKIP/SCAN_SKIPPED text+JSON-এ পৃথক।
+    # Partial errors, malformed output ও process failure কখনো clean নয়।
     5. `--baseline` regenerates the versioned baseline at the CURRENT head
        (admin action for the landing/floor reset; the diff of the baseline
        file in review IS the audit trail). `--json` emits a machine report.
        `--files f1 f2 ...` (pre-push mode) scans only the named files.
+    6. Relocation doctrine (#1598): a pure file move keeps each finding's
+       (basename, rule, count) identity. The guard NEVER auto-forgives drift
+       by matching basenames at compare time — compare stays strictly
+       path-exact. Instead:
+         - every drift pair is annotated with an advisory `reloc_class`
+           (reloc_candidate / reloc_ambiguous / reloc_grown / untriaged)
+           for triage visibility, without changing pass/fail;
+         - `--reconcile-relocations` computes a strict file-move plan from
+           live pinned-scanner evidence (old path absent on disk, exactly
+           one absent-baseline candidate AND one current heir per basename,
+           identical rule-set, per-rule counts never grow) and `--apply`
+           rewrites the baseline path keys + records a `meta.relocations`
+           proof manifest (the baseline diff in review IS the audit trail);
+         - the manifest itself is validated fail-closed on every run: any
+           inconsistency (old path back on disk, basename mismatch,
+           duplicate mapping, count drift vs baseline) is a BASELINE error.
+       Ambiguous basenames (two absent candidates or two current heirs) are
+       never auto-resolved and stay visible as drift.
 
 Never-do (issue #1809): no auto-fix mode (findings are triage inputs, not
 auto-patches); the baseline may never grow; no agent edits to core/, browser/
@@ -56,6 +77,8 @@ Usage:
     python scripts/ci/bandit_sast_guard.py --check            # roster mode
     python scripts/ci/bandit_sast_guard.py --files a.py b.py  # pre-push mode
     python scripts/ci/bandit_sast_guard.py --baseline         # regenerate floor
+    python scripts/ci/bandit_sast_guard.py --reconcile-relocations            # plan only
+    python scripts/ci/bandit_sast_guard.py --reconcile-relocations --apply    # plan + write
     python scripts/ci/bandit_sast_guard.py --json             # machine report
     python scripts/ci/bandit_sast_guard.py --self-test        # hermetic
 
@@ -67,7 +90,9 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import datetime
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -148,6 +173,18 @@ def bandit_version() -> str | None:
     return "unknown"
 
 
+def _git_head(repo_root: Path) -> str:
+    """বাংলা মন্তব্য (#1598): head provenance প্রোব — best-effort; ব্যর্থতা নীরবে চাপা নয়,
+    রেকর্ড হয়। DRY: build_baseline_report ও apply_relocation_plan একই প্রোব ব্যবহার করে।"""
+    try:
+        return subprocess.run(
+            ["git", "log", "-1", "--format=%h %ad", "--date=short"],
+            cwd=repo_root, capture_output=True, text=True, timeout=30, check=False,
+        ).stdout.strip() or "unknown"
+    except subprocess.SubprocessError as exc:
+        return f"unknown (git probe failed: {exc.__class__.__name__})"
+
+
 def run_bandit_json(paths: list[str], cwd: Path) -> dict:
     """Invoke bandit and return the parsed JSON report. Raises on hard failure."""
     exe = shutil.which("bandit")
@@ -160,12 +197,12 @@ def run_bandit_json(paths: list[str], cwd: Path) -> dict:
     # bandit exits 1 when findings exist — that is not a scan failure.
     if proc.returncode not in (0, 1):
         raise RuntimeError(
-            f"bandit exited {proc.returncode}: {(proc.stderr or '')[:400]}"
+            f"bandit exited {proc.returncode}; stderr/source suppressed"
         )
     try:
         return json.loads(proc.stdout)
     except json.JSONDecodeError as exc:
-        raise RuntimeError(f"bandit produced unparseable JSON: {exc}") from exc
+        raise RuntimeError("bandit produced unparseable JSON; output suppressed") from exc
 
 
 def aggregate(report: dict) -> tuple[dict[str, dict[str, int]], int, int]:
@@ -175,11 +212,21 @@ def aggregate(report: dict) -> tuple[dict[str, dict[str, int]], int, int]:
     (aggregates, raw_count, skipped_count). Bandit emits repo-CWD-relative
     POSIX paths already; normalize defensively anyway.
     """
+    # বাংলা মন্তব্য (#1608): আংশিক coverage বা malformed report কখনো clean নয়।
+    if not isinstance(report, dict) or not isinstance(report.get("results"), list):
+        raise ValueError("scanner results must be a list")
+    errors = report.get("errors", [])
+    if not isinstance(errors, list) or errors:
+        raise ValueError("scanner errors prevent a complete scan")
     agg: dict[str, dict[str, int]] = {}
     raw = skipped = 0
-    for item in report.get("results", []):
+    for item in report["results"]:
+        if (not isinstance(item, dict) or not isinstance(item.get("filename"), str)
+                or not isinstance(item.get("test_id"), str)
+                or not item["test_id"]):
+            raise ValueError("malformed scanner finding")
         raw += 1
-        rel = str(item.get("filename", "")).replace("\\", "/").lstrip("./")
+        rel = str(item.get("filename", "")).replace("\\", "/").removeprefix("./")
         if not rel:
             skipped += 1
             continue
@@ -193,6 +240,220 @@ def aggregate(report: dict) -> tuple[dict[str, dict[str, int]], int, int]:
         agg.setdefault(rel, {})
         agg[rel][tid] = agg[rel].get(tid, 0) + 1
     return agg, raw, skipped
+
+
+def validate_relocation_manifest(baseline_doc: dict, repo_root: Path) -> list[str]:
+    """#1598: meta.relocations ম্যানিফেস্ট যাচাই — fail-closed।
+
+    প্রতিটি entry-এর চুক্তি: basename-preserving move, পুরনো path ডিস্কে
+    অনুপস্থিত, নতুন path ডিস্কে বিদ্যমান, নতুন path-এর baseline entry
+    manifest-এর rule/count-এর সাথে হুবহু মিলবে, duplicate ম্যাপিং নিষিদ্ধ।
+    ম্যানিফেস্ট অনুপস্থিত = লিগ্যাসি baseline — বৈধ।
+    চেইন-মুভ (একই ফাইল দ্বিতীয়বার মুভ) প্রথম entry-র `to` মুছে দেয় — সেক্ষেত্রে
+    admin-অনুমোদিত manifest consolidation ছাড়া fail-closedই থাকবে (সৎ অবস্থা)।
+    """
+    errors: list[str] = []
+    relocs = baseline_doc.get("meta", {}).get("relocations")
+    if relocs is None:
+        return errors
+    if not isinstance(relocs, list):
+        return ["meta.relocations must be a list"]
+    findings = baseline_doc.get("findings", {})
+    if not isinstance(findings, dict):
+        return ["baseline findings must be an object"]
+    seen_from: set[str] = set()
+    seen_to: set[str] = set()
+    for i, entry in enumerate(relocs):
+        if not isinstance(entry, dict):
+            errors.append(f"relocations[{i}] must be an object")
+            continue
+        frm = entry.get("from")
+        to = entry.get("to")
+        rules = entry.get("rules")
+        if not isinstance(frm, str) or not isinstance(to, str) or not isinstance(rules, dict):
+            errors.append(f"relocations[{i}] malformed (from/to/rules required)")
+            continue
+        if frm == to:
+            errors.append(f"relocations[{i}]: from == to ({frm})")
+        if os.path.basename(frm) != os.path.basename(to):
+            errors.append(f"relocations[{i}]: basename identity mismatch ({frm} -> {to})")
+        if not in_scan_targets(frm) or not in_scan_targets(to):
+            errors.append(f"relocations[{i}]: path outside scan targets ({frm} -> {to})")
+        if (repo_root / frm).exists():
+            errors.append(f"relocations[{i}]: old path still exists on disk: {frm}")
+        if not (repo_root / to).is_file():
+            errors.append(f"relocations[{i}]: new path missing on disk: {to}")
+        if frm in seen_from:
+            errors.append(f"relocations[{i}]: duplicate from mapping: {frm}")
+        if to in seen_to:
+            errors.append(f"relocations[{i}]: duplicate to mapping: {to}")
+        seen_from.add(frm)
+        seen_to.add(to)
+        bl_to = findings.get(to)
+        if not isinstance(bl_to, dict):
+            errors.append(f"relocations[{i}]: baseline has no entry at new path: {to}")
+        else:
+            for rule, cnt in sorted(rules.items()):
+                if bl_to.get(rule) != cnt:
+                    errors.append(
+                        f"relocations[{i}]: baseline[{to}][{rule}]={bl_to.get(rule)} != manifest {cnt}"
+                    )
+    return errors
+
+
+def classify_drift_relocations(
+    current: dict[str, dict[str, int]],
+    drift: list[dict],
+    baseline: dict[str, dict[str, int]],
+    repo_root: Path,
+) -> dict[str, int]:
+    """#1598 acceptance-1: প্রতিটি drift pair-এ advisory relocation শ্রেণি যোগ করে।
+
+    শ্রেণি: reloc_candidate (এক absent candidate + এক heir + rule/count হুবহু মেলে),
+    reloc_ambiguous (একাধিক absent candidate বা একাধিক current heir),
+    reloc_grown (candidate আছে কিন্তু count বেড়েছে), untriaged (candidate নেই)।
+    এটি শুধু দৃশ্যমানতা — pass/fail আচরণ অপরিবর্তিত (কখনো auto-forgive নয়)।
+    """
+    absent_by_base: dict[str, list[str]] = {}
+    for p in baseline:
+        if not (repo_root / p).exists():
+            absent_by_base.setdefault(p.rsplit("/", 1)[-1], []).append(p)
+    heirs_by_base: dict[str, list[str]] = {}
+    for p in current:
+        heirs_by_base.setdefault(p.rsplit("/", 1)[-1], []).append(p)
+    counts = {"reloc_candidate": 0, "reloc_ambiguous": 0, "reloc_grown": 0, "untriaged": 0}
+    for d in drift:
+        base = d["path"].rsplit("/", 1)[-1]
+        candidates = absent_by_base.get(base, [])
+        # বাংলা মন্তব্য (#1598): basename-এর সব current claimant গণ্য — একাধিক
+        # claimant মানেই basename-level ambiguity (ফাইল-লেভেল সত্য)।
+        heirs = heirs_by_base.get(base, [])
+        old = candidates[0] if len(candidates) == 1 else None
+        if len(candidates) > 1 or len(heirs) > 1:
+            d["reloc_class"] = "reloc_ambiguous"
+            if old:
+                d["reloc_from"] = old
+            counts["reloc_ambiguous"] += 1
+        elif old is None:
+            d["reloc_class"] = "untriaged"
+            counts["untriaged"] += 1
+        else:
+            old_counts = baseline.get(old, {})
+            tid = d["test_id"]
+            if tid in old_counts and old_counts[tid] == d["current"]:
+                d["reloc_class"] = "reloc_candidate"
+                d["reloc_from"] = old
+                counts["reloc_candidate"] += 1
+            elif tid in old_counts:
+                d["reloc_class"] = "reloc_grown"
+                d["reloc_from"] = old
+                counts["reloc_grown"] += 1
+            else:
+                d["reloc_class"] = "untriaged"
+                counts["untriaged"] += 1
+    return counts
+
+
+def compute_relocation_plan(
+    current: dict[str, dict[str, int]],
+    baseline: dict[str, dict[str, int]],
+    repo_root: Path,
+) -> dict:
+    """#1598: strict file-move identity প্ল্যান — কখনো basename-গ্লোবাল-ম্যাচ নয়।
+
+    ইউনিট হলো ফাইল-মুভ (pair নয়)। একটি absent baseline path তখনই clean move,
+    যখন: ঠিক ১টি absent candidate ও ঠিক ১টি current heir (basename প্রতি),
+    heir টি baseline-এ নেই (নইলে মুভ কভারেজ বাড়িয়ে দিতে পারে), rule-set হুবহু এক,
+    এবং প্রতিটি rule-এর current count <= old count। ০ heir = dead path (shrink);
+    একাধিক candidate/heir = ambiguous (কখনো স্বয়ংক্রিয়ভাবে মেলানো হয় না)।
+    """
+    abs_by_base: dict[str, list[str]] = {}
+    for p in baseline:
+        if not (repo_root / p).exists():
+            abs_by_base.setdefault(p.rsplit("/", 1)[-1], []).append(p)
+    cur_by_base: dict[str, list[str]] = {}
+    for p in current:
+        cur_by_base.setdefault(p.rsplit("/", 1)[-1], []).append(p)
+    moves: list[dict] = []
+    dead: list[str] = []
+    ambiguous: list[dict] = []
+    unresolved: list[dict] = []
+    for base, old_paths in sorted(abs_by_base.items()):
+        heirs = cur_by_base.get(base, [])
+        if not heirs:
+            dead.extend(sorted(old_paths))
+            continue
+        if len(old_paths) > 1 or len(heirs) > 1:
+            ambiguous.append({"basename": base, "old_paths": sorted(old_paths), "current": sorted(heirs)})
+            continue
+        old, new = old_paths[0], heirs[0]
+        if new in baseline:
+            unresolved.append({"from": old, "to": new, "reason": "new path already baselined — move would risk growth"})
+            continue
+        old_rules, new_rules = baseline[old], current[new]
+        if set(old_rules) == set(new_rules) and all(new_rules[r] <= old_rules[r] for r in old_rules):
+            moves.append({"from": old, "to": new, "rules": dict(sorted(new_rules.items())), "old_rules": dict(sorted(old_rules.items()))})
+        else:
+            unresolved.append({"from": old, "to": new, "reason": "rule-set or count mismatch (not a clean identity)"})
+    return {"moves": moves, "dead": sorted(dead), "ambiguous": ambiguous, "unresolved": unresolved}
+
+
+def apply_relocation_plan(repo_root: Path, plan: dict) -> dict:
+    """#1598: প্ল্যান প্রয়োগ — baseline path-key remap + meta.relocations ম্যানিফেস্ট।
+
+    Shrink-only doctrine অক্ষত: প্রতিটি moved entry-এর counts পুরনো entry-এর
+    চেয়ে বেশি হতে পারে না; dead entry শুধু সরানো হয়; মোট pair কখনো বাড়ে না।
+    লেখার ফরম্যাট --baseline লেখকের সাথে হুবহু এক (indent=1, sort_keys, LF)।
+    """
+    path = repo_root / BASELINE_PATH
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    findings = doc.get("findings")
+    if not isinstance(findings, dict):
+        raise ValueError("baseline malformed: 'findings' must be an object")
+    meta = doc.setdefault("meta", {})
+    manifest = meta.setdefault("relocations", [])
+    if not isinstance(manifest, list):
+        raise ValueError("baseline malformed: meta.relocations must be a list")
+    old_totals = {
+        "findings_in_baseline": sum(sum(c.values()) for c in findings.values()),
+        "files": len(findings),
+        "pairs": sum(len(c) for c in findings.values()),
+    }
+    today = datetime.date.today().isoformat()
+    for m in plan.get("moves", []):
+        findings.pop(m["from"], None)
+        findings[m["to"]] = dict(m["rules"])
+        manifest.append(
+            {
+                "from": m["from"],
+                "to": m["to"],
+                "rules": dict(m["rules"]),
+                "reconciled": today,
+                "evidence": (
+                    "strict identity (#1598): old path absent on disk, unique basename "
+                    "candidate+heir, identical rule-set, per-rule counts never grow"
+                ),
+            }
+        )
+    for p in plan.get("dead", []):
+        findings.pop(p, None)
+    meta["reconciled_dated"] = today
+    meta["head"] = _git_head(repo_root)
+    meta["totals"] = {
+        "findings_in_baseline": sum(sum(c.values()) for c in findings.values()),
+        "files": len(findings),
+        "pairs": sum(len(c) for c in findings.values()),
+    }
+    if meta["totals"]["pairs"] > old_totals["pairs"] or meta["totals"]["findings_in_baseline"] > old_totals["findings_in_baseline"]:
+        # বাংলা মন্তব্য (#1598): floor কখনো বাড়ে না — এটি ঘটলে লেখাই নিষিদ্ধ।
+        raise ValueError("floor-preservation violated: reconcile would grow the baseline")
+    path.write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return {
+        "old_totals": old_totals,
+        "new_totals": meta["totals"],
+        "manifest_entries_added": len(plan.get("moves", [])),
+        "dead_removed": len(plan.get("dead", [])),
+    }
 
 
 def compare(
@@ -230,16 +491,7 @@ def build_baseline_report(repo_root: Path) -> dict:
     report = run_bandit_json(existing, repo_root)
     agg, _raw, _skipped = aggregate(report)
     total = sum(sum(counts.values()) for counts in agg.values())
-    head = "unknown"
-    try:
-        head = subprocess.run(
-            ["git", "log", "-1", "--format=%h %ad", "--date=short"],
-            cwd=repo_root, capture_output=True, text=True, timeout=30, check=False,
-        ).stdout.strip() or "unknown"
-    except subprocess.SubprocessError as exc:
-        # provenance is best-effort — but never a silent swallow (B110-clean):
-        # the failure itself becomes the recorded evidence.
-        head = f"unknown (git probe failed: {exc.__class__.__name__})"
+    head = _git_head(repo_root)
     return {
         "meta": {
             "issue": 1809,
@@ -268,63 +520,184 @@ def build_baseline_report(repo_root: Path) -> dict:
     }
 
 
-def evaluate(repo_root: Path, files: list[str] | None = None) -> tuple[int, list[dict], list[dict], list[str]]:
-    """Single decision tree. Returns (exit, drift, improvements, notes)."""
+def evaluate(
+    repo_root: Path, files: list[str] | None = None, *, require_tool: bool = False,
+) -> tuple[int, list[dict], list[dict], list[str]]:
+    """বাংলা মন্তব্য: পুরনো four-item API রেখে notes-এ নির্দিষ্ট scan status।"""
     notes: list[str] = []
+
+    def outcome(status: str, code: int, drift: list[dict], report_only: list[dict]):
+        return code, drift, report_only, [f"scan_status={status}", *notes]
+
+    def failure(test_id: str, detail: str):
+        return outcome("SCAN_FAIL", EXIT_DRIFT, [{
+            "path": str(BASELINE_PATH), "test_id": test_id, "baseline": 0,
+            "current": 0, "surface": "meta", "detail": detail,
+        }], [])
+
     version = bandit_version()
     if version is None:
         notes.append(
             f"bandit not installed — skipped with evidence (honest degradation, "
             f"#1760 pattern; pip install bandit=={PINNED_BANDIT} to enable)"
         )
-        return EXIT_PASS, [], [], notes
+        if require_tool:
+            return failure("TOOL", "required pinned scanner is unavailable")
+        return outcome("TOOL_MISSING_SKIP", EXIT_PASS, [], [])
+    if require_tool and version != PINNED_BANDIT:
+        return failure("TOOL", "required scanner version does not match the pin")
     if version not in (PINNED_BANDIT, "unknown"):
         notes.append(f"bandit version {version} != pinned {PINNED_BANDIT} — proceeding with evidence note")
     try:
         baseline, _meta = load_baseline(repo_root)
-    except (FileNotFoundError, ValueError) as exc:
-        return EXIT_DRIFT, [{"path": str(BASELINE_PATH), "test_id": "BASELINE", "baseline": 0, "current": 0, "surface": "meta", "detail": str(exc)}], [], notes
+    except (OSError, ValueError):
+        return failure("BASELINE", "baseline missing, unreadable or malformed")
+    # বাংলা মন্তব্য (#1598): relocation ম্যানিফেস্ট অসঙ্গত হলে fail-closed —
+    # প্রমাণ-ম্যানিফেস্ট ভুল হলে পুরো floor-ই অবিশ্বস্ত।
+    try:
+        manifest_errors = validate_relocation_manifest({"meta": _meta, "findings": baseline}, repo_root)
+    except OSError:
+        manifest_errors = ["relocation manifest probe failed on disk access"]
+    if manifest_errors:
+        return failure("BASELINE", "relocation manifest inconsistent (fail-closed)")
 
-    if files:
+    if files is not None:
         targets = [f for f in files if f.endswith(".py") and in_scan_targets(Path(f).as_posix())]
-        if not targets:
-            notes.append("no scanned-surface .py files in the changed set — nothing to scan")
-            return EXIT_PASS, [], [], notes
-        report = run_bandit_json(targets, repo_root)
     else:
-        existing = [t for t in SCAN_TARGETS if (repo_root / t).is_dir()]
-        report = run_bandit_json(list(existing), repo_root)
-
-    current, raw, skipped = aggregate(report)
+        targets = [t for t in SCAN_TARGETS if (repo_root / t).is_dir()]
+    if not targets:
+        notes.append("no scanned-surface .py files in the changed set — nothing to scan")
+        return outcome("SCAN_SKIPPED", EXIT_PASS, [], [])
+    try:
+        report = run_bandit_json(targets, repo_root)
+        current, raw, skipped = aggregate(report)
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        # বাংলা মন্তব্য (#1608): exception text-এ source/credential থাকতে পারে।
+        return failure("SCAN_ERROR", f"scanner failed ({type(exc).__name__}); output suppressed")
     notes.append(f"scan: {raw} raw finding(s), {skipped} excluded by the guard predicate")
     drift, _improvements, _ = compare(current, baseline)
     enforced = [d for d in drift if d["path"].startswith(ENFORCED_PREFIXES)]
     report_only = [d for d in drift if not d["path"].startswith(ENFORCED_PREFIXES)]
+    # বাংলা মন্তব্য (#1598): advisory relocation শ্রেণিবিন্যাস — শুধু দৃশ্যমানতা,
+    # pass/fail রাউটিং এর পরেই হয়; কখনো auto-forgive নয়।
+    reloc_counts = classify_drift_relocations(current, drift, baseline, repo_root)
+    notes.append(
+        "relocation classification: "
+        + ", ".join(f"{v} {k}" for k, v in sorted(reloc_counts.items()))
+    )
     if enforced:
-        return EXIT_DRIFT, enforced, report_only, notes
-    return EXIT_PASS, [], drift, notes
+        return outcome("SCAN_FAIL", EXIT_DRIFT, enforced, report_only)
+    return outcome("SCAN_PASS", EXIT_PASS, [], report_only)
 
 
 def render(drift: list[dict], report_only: list[dict], improvements: list[dict], notes: list[str]) -> None:
     for note in notes:
         _evidence(f"note | {note}")
     for d in report_only:
+        reloc = d.get("reloc_class")
+        # বাংলা: ambiguous source-এর একক origin নেই; class রাখি, origin অনুমান নয়।
+        suffix = f" | {reloc}" if reloc else ""
+        if reloc in ("reloc_candidate", "reloc_grown", "reloc_ambiguous") and d.get("reloc_from"):
+            suffix += f" from {d['reloc_from']}"
         _evidence(
             f"SATELLITE-DRIFT (report-only, routes to {d['surface']}) | {d['path']} | "
-            f"{d['test_id']} | baseline {d['baseline']} -> current {d['current']}"
+            f"{d['test_id']} | baseline {d['baseline']} -> current {d['current']}" + suffix
         )
     for d in drift:
+        reloc = d.get("reloc_class")
+        # বাংলা: ambiguous source-এর একক origin নেই; class রাখি, origin অনুমান নয়।
+        suffix = f" | {reloc}" if reloc else ""
+        if reloc in ("reloc_candidate", "reloc_grown", "reloc_ambiguous") and d.get("reloc_from"):
+            suffix += f" from {d['reloc_from']}"
         _evidence(
             f"NEW-DRIFT (fail-closed) | {d['path']} | {d['test_id']} | "
-            f"baseline {d['baseline']} -> current {d['current']}"
+            f"baseline {d['baseline']} -> current {d['current']}" + suffix
         )
     for imp in improvements:
         _evidence(
             f"IMPROVED (shrink the baseline entry in the same change) | {imp['path']} | "
             f"{imp['test_id']} | {imp['baseline']} -> {imp['current']}"
         )
-    if not drift and not report_only and not improvements:
+    if "scan_status=SCAN_PASS" in notes and not drift and not report_only and not improvements:
         _evidence("ratchet clean: no new or grown findings on the scanned surface")
+
+
+def run_reconcile(repo_root: Path, *, apply: bool = False, as_json: bool = False) -> int:
+    """#1598: --reconcile-relocations — pinned স্ক্যানারের লাইভ প্রমাণ থেকে strict
+    file-move প্ল্যান। প্রমাণহীন reconcile নিষিদ্ধ: pinned bandit না থাকলে
+    fail-closed (কখনো TOOL_MISSING_SKIP-এ reconcile করা যাবে না)। --apply ছাড়া
+    শুধু প্ল্যান রিপোর্ট হয় (read-only) — baseline লেখা হয় না।
+    """
+    version = bandit_version()
+    if version != PINNED_BANDIT:
+        _evidence(
+            f"RECONCILE-REFUSED | pinned bandit {PINNED_BANDIT} required, "
+            f"found {version or 'none'} — no evidence-based reconcile without the exact scanner"
+        )
+        return EXIT_DRIFT
+    try:
+        baseline, meta = load_baseline(repo_root)
+        manifest_errors = validate_relocation_manifest({"meta": meta, "findings": baseline}, repo_root)
+        if manifest_errors:
+            for err in manifest_errors:
+                _evidence(f"MANIFEST-ERROR | {err}")
+            return EXIT_DRIFT
+        targets = [t for t in SCAN_TARGETS if (repo_root / t).is_dir()]
+        if not targets:
+            _evidence("RECONCILE-REFUSED | no scan targets present")
+            return EXIT_DRIFT
+        report = run_bandit_json(targets, repo_root)
+        current, raw, skipped = aggregate(report)
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        # বাংলা মন্তব্য (#1608 প্যাটার্ন): exception text-এ source/credential থাকতে পারে।
+        _evidence(f"RECONCILE-ERROR | scanner/baseline failed ({type(exc).__name__}); output suppressed")
+        return EXIT_DRIFT
+    plan = compute_relocation_plan(current, baseline, repo_root)
+    summary = {
+        "guard": "bandit_sast_guard",
+        "mode": "reconcile-apply" if apply else "reconcile-plan",
+        "pinned_bandit": PINNED_BANDIT,
+        "scan": {"raw": raw, "skipped": skipped},
+        "plan": {
+            "moves": plan["moves"],
+            "dead": plan["dead"],
+            "ambiguous": plan["ambiguous"],
+            "unresolved": plan["unresolved"],
+        },
+    }
+    if apply:
+        result = apply_relocation_plan(repo_root, plan)
+        summary["applied"] = result
+        _evidence(
+            f"RECONCILE-APPLIED | moves {result['manifest_entries_added']} | "
+            f"dead-removed {result['dead_removed']} | pairs {result['old_totals']['pairs']} -> {result['new_totals']['pairs']} | "
+            f"findings {result['old_totals']['findings_in_baseline']} -> {result['new_totals']['findings_in_baseline']} | "
+            "manifest recorded in meta.relocations — review the baseline diff"
+        )
+    else:
+        _evidence(
+            f"RECONCILE-PLAN | moves {len(plan['moves'])} | dead {len(plan['dead'])} | "
+            f"ambiguous {len(plan['ambiguous'])} | unresolved {len(plan['unresolved'])} "
+            "(read-only; rerun with --apply to write the baseline)"
+        )
+        for m in plan["moves"]:
+            _evidence(f"  MOVE | {m['from']} -> {m['to']} | rules {json.dumps(m['rules'], sort_keys=True)}")
+        for p in plan["dead"]:
+            _evidence(f"  DEAD | {p}")
+        for a in plan["ambiguous"]:
+            _evidence(
+                f"  AMBIGUOUS | basename {a['basename']} | old {a['old_paths']} | current {a['current']} — never auto-resolved"
+            )
+    if as_json:
+        print(json.dumps(summary, indent=2, ensure_ascii=False))
+    return EXIT_PASS
+
+
+def _check(cond: bool, msg: str) -> None:
+    # বাংলা মন্তব্য (#1598): নতুন self-test চেকে assert ব্যবহার করলে B101 drift বাড়ে;
+    # raise-ভিত্তিক চেক একই ব্যর্থতা-আচরণ দেয়, ratchet floor অক্ষত থাকে।
+    if not cond:
+        raise AssertionError(f"[self-test] {msg}")
 
 
 def self_test() -> bool:
@@ -426,7 +799,101 @@ def self_test() -> bool:
         meta = json.loads(bl_path.read_text(encoding="utf-8")).get("meta", {})
         assert meta.get("tool") == "bandit" and meta.get("tool_version") == PINNED_BANDIT
         assert meta.get("doctrine", "").startswith("shrink-only")
-    print("[self-test] bandit SAST guard self-tests PASSED (6 test cases)!")
+    print("  PASS | baseline provenance sanity (when run inside the repo)")
+    # 7. Relocation classification (#1598): candidate/ambiguous/grown/untriaged.
+    with tempfile.TemporaryDirectory(prefix="bandit-reloc-class-") as td:
+        root = Path(td)
+        # old path ডিস্কে নেই (absent candidate); basename identity অক্ষত।
+        baseline_f = {"scripts/ops/old_one.py": {"B602": 2}, "scripts/ops/old_two.py": {"B602": 1}}
+        current_f = {"scripts/new/old_one.py": {"B602": 2}, "scripts/x/old_two.py": {"B602": 1}, "scripts/y/old_two.py": {"B602": 1}}
+        drift = [
+            {"path": "scripts/new/old_one.py", "test_id": "B602", "baseline": 0, "current": 2},
+            {"path": "scripts/x/old_two.py", "test_id": "B602", "baseline": 0, "current": 1},
+        ]
+        counts = g.classify_drift_relocations(current_f, drift, baseline_f, root)
+        _check(drift[0].get("reloc_class") == "reloc_candidate" and drift[0].get("reloc_from") == "scripts/ops/old_one.py", f"candidate misclassified: {drift[0]}")
+        _check(drift[1].get("reloc_class") == "reloc_ambiguous", f"two-heir basename must be ambiguous: {drift[1]}")
+        _check(counts["reloc_candidate"] == 1 and counts["reloc_ambiguous"] == 1, f"classification counts wrong: {counts}")
+        grown = [{"path": "scripts/new/old_one.py", "test_id": "B602", "baseline": 0, "current": 3}]
+        counts2 = g.classify_drift_relocations(current_f, grown, baseline_f, root)
+        _check(grown[0].get("reloc_class") == "reloc_grown" and counts2["reloc_grown"] == 1,
+               f"grown misclassified: {grown[0]}")
+        lonely = [{"path": "scripts/elsewhere.py", "test_id": "B101", "baseline": 0, "current": 1}]
+        counts3 = g.classify_drift_relocations(current_f, lonely, baseline_f, root)
+        _check(lonely[0].get("reloc_class") == "untriaged" and counts3["untriaged"] == 1,
+               f"no-candidate must be untriaged: {lonely[0]}")
+        print("  PASS | relocation classification: candidate/ambiguous/grown/untriaged (advisory only)")
+    # 8. Manifest validation (#1598): সৎ ম্যানিফেস্ট পাস, অসঙ্গতি fail-closed।
+    with tempfile.TemporaryDirectory(prefix="bandit-reloc-manifest-") as td:
+        root = Path(td)
+        (root / "scripts" / "ci").mkdir(parents=True)
+        # new path ডিস্কে আছে, old path নেই — basename-preserving বৈধ ম্যানিফেস্ট।
+        (root / "scripts" / "new").mkdir(parents=True)
+        (root / "scripts" / "new" / "thing.py").write_text("x = 1\n", encoding="utf-8")
+        doc = {
+            "meta": {"relocations": [{"from": "scripts/ops/thing.py", "to": "scripts/new/thing.py", "rules": {"B602": 2}}]},
+            "findings": {"scripts/new/thing.py": {"B602": 2}},
+        }
+        _check(g.validate_relocation_manifest(doc, root) == [], "valid manifest must pass")
+        # পুরনো path ডিস্কে ফিরে এলে ব্যর্থ।
+        (root / "scripts" / "ops").mkdir(parents=True)
+        (root / "scripts" / "ops" / "thing.py").write_text("y = 2\n", encoding="utf-8")
+        errs = g.validate_relocation_manifest(doc, root)
+        _check(any("still exists on disk" in e for e in errs), f"old path on disk must fail: {errs}")
+        (root / "scripts" / "ops" / "thing.py").unlink()
+        # basename mismatch ব্যর্থ।
+        bad = {"meta": {"relocations": [{"from": "scripts/ops/thing.py", "to": "scripts/renamed.py", "rules": {"B602": 2}}]}, "findings": {"scripts/renamed.py": {"B602": 2}}}
+        _check(any("basename identity mismatch" in e for e in g.validate_relocation_manifest(bad, root)), "basename mismatch must fail")
+        # baseline-এ নতুন path না থাকলে ব্যর্থ।
+        noent = {"meta": {"relocations": [{"from": "scripts/ops/thing.py", "to": "scripts/new/thing.py", "rules": {"B602": 2}}]}, "findings": {}}
+        _check(any("no entry at new path" in e for e in g.validate_relocation_manifest(noent, root)), "missing new-path entry must fail")
+        # count অসঙ্গতি ব্যর্থ।
+        badcnt = {"meta": {"relocations": [{"from": "scripts/ops/thing.py", "to": "scripts/new/thing.py", "rules": {"B602": 5}}]}, "findings": {"scripts/new/thing.py": {"B602": 2}}}
+        _check(any("!= manifest" in e for e in g.validate_relocation_manifest(badcnt, root)), "count mismatch must fail")
+        # duplicate from ব্যর্থ।
+        (root / "scripts" / "alt").mkdir(parents=True)
+        (root / "scripts" / "alt" / "thing.py").write_text("z = 3\n", encoding="utf-8")
+        dup = {"meta": {"relocations": [{"from": "scripts/ops/thing.py", "to": "scripts/new/thing.py", "rules": {"B602": 2}}, {"from": "scripts/ops/thing.py", "to": "scripts/alt/thing.py", "rules": {"B602": 2}}]}, "findings": {"scripts/new/thing.py": {"B602": 2}, "scripts/alt/thing.py": {"B602": 2}}}
+        _check(any("duplicate from" in e for e in g.validate_relocation_manifest(dup, root)), "duplicate from must fail")
+        print("  PASS | manifest validation: disk/basename/entry/count/duplicate fail-closed")
+    # 9. Reconcile plan + apply (#1598): strict identity, refusal, floor preservation.
+    with tempfile.TemporaryDirectory(prefix="bandit-reloc-plan-") as td:
+        root = Path(td)
+        (root / "scripts" / "ci").mkdir(parents=True)
+        baseline_f = {
+            "scripts/ops/moved.py": {"B602": 2},    # clean move প্রার্থী (basename অক্ষত)
+            "scripts/grown.py": {"B101": 1},         # count বেড়েছে → unresolved
+            "scripts/one/twin.py": {"B101": 1},      # একই basename-এর দুই candidate → ambiguous
+            "scripts/two/twin.py": {"B101": 1},
+            "scripts/gone.py": {"B101": 3},          # heir নেই → dead
+        }
+        current_f = {
+            "scripts/newdir/moved.py": {"B602": 2},
+            "scripts/grown.py": {"B101": 4},
+            "scripts/amb/twin.py": {"B101": 1},
+        }
+        plan = g.compute_relocation_plan(current_f, baseline_f, root)
+        _check(len(plan["moves"]) == 1 and plan["moves"][0]["from"] == "scripts/ops/moved.py" and plan["moves"][0]["to"] == "scripts/newdir/moved.py", f"clean move plan wrong: {plan['moves']}")
+        _check(plan["dead"] == ["scripts/gone.py"], f"dead detection wrong: {plan['dead']}")
+        _check(len(plan["ambiguous"]) == 1 and plan["ambiguous"][0]["basename"] == "twin.py", f"ambiguous detection wrong: {plan['ambiguous']}")
+        _check(len(plan["unresolved"]) == 1 and plan["unresolved"][0]["from"] == "scripts/grown.py", f"unresolved detection wrong: {plan['unresolved']}")
+        # apply: baseline ফাইলে লেখা হয়, ম্যানিফেস্ট রেকর্ড হয়, floor কমে/সমান থাকে।
+        (root / BASELINE_PATH).write_text(json.dumps({"meta": {"issue": 1809, "tool": "bandit", "tool_version": PINNED_BANDIT}, "findings": baseline_f}), encoding="utf-8")
+        result = g.apply_relocation_plan(root, plan)
+        after = json.loads((root / BASELINE_PATH).read_text(encoding="utf-8"))
+        _check("scripts/ops/moved.py" not in after["findings"] and after["findings"].get("scripts/newdir/moved.py") == {"B602": 2}, f"apply remap wrong: {after['findings'].get('scripts/newdir/moved.py')}")
+        _check("scripts/gone.py" not in after["findings"], "dead entry must be removed")
+        _check(after["meta"]["relocations"][0]["from"] == "scripts/ops/moved.py" and after["meta"]["relocations"][0]["to"] == "scripts/newdir/moved.py", "manifest record wrong")
+        _check(result["new_totals"]["pairs"] <= result["old_totals"]["pairs"], f"floor must not grow: {result}")
+        # improved move-ও বৈধ (counts শুধু কমে)।
+        plan2 = g.compute_relocation_plan({"scripts/better/better.py": {"B101": 1}}, {"scripts/worse/better.py": {"B101": 3}}, root)
+        _check(len(plan2["moves"]) == 1 and plan2["moves"][0]["rules"] == {"B101": 1}, f"improved move wrong: {plan2['moves']}")
+        # heir baseline-এ থাকলে unresolved (গ্রো ঝুঁকি)।
+        (root / "scripts" / "exists.py").write_text("e = 1\n", encoding="utf-8")
+        plan3 = g.compute_relocation_plan({"scripts/exists.py": {"B101": 1}}, {"scripts/oldx/exists.py": {"B101": 1}, "scripts/exists.py": {"B101": 5}}, root)
+        _check(len(plan3["moves"]) == 0 and plan3["unresolved"] and "already baselined" in plan3["unresolved"][0]["reason"], f"baselined heir must be unresolved: {plan3}")
+        print("  PASS | reconcile plan: strict identity, dead/ambiguous/unresolved, apply + floor preservation")
+    print("[self-test] bandit SAST guard self-tests PASSED (9 test cases)!")
     return True
 
 
@@ -435,14 +902,29 @@ def main() -> int:
         description="Python source static-security ratchet gate (#1809, bandit)"
     )
     parser.add_argument("--check", action="store_true", help="roster mode: full-surface ratchet compare")
+    parser.add_argument(
+        "--require-tool", action="store_true", default=os.getenv("BANDIT_REQUIRE_TOOL") == "1",
+        help="fail closed without the exact pinned scanner (also BANDIT_REQUIRE_TOOL=1)",
+    )
     parser.add_argument("--files", nargs="*", help="pre-push mode: scan only these files")
     parser.add_argument("--baseline", action="store_true", help="regenerate the versioned baseline at current head (admin)")
+    parser.add_argument(
+        "--reconcile-relocations", action="store_true",
+        help="#1598: strict file-move plan from live pinned-scan evidence (pinned tool required)",
+    )
+    parser.add_argument(
+        "--apply", action="store_true",
+        help="with --reconcile-relocations: write the reconciled baseline + meta.relocations manifest",
+    )
     parser.add_argument("--json", action="store_true", help="machine-readable report on stdout")
     parser.add_argument("--self-test", action="store_true", help="hermetic self-test suite (offline)")
     args = parser.parse_args()
 
     if args.self_test:
         return EXIT_PASS if self_test() else EXIT_DRIFT
+
+    if args.reconcile_relocations:
+        return run_reconcile(REPO_ROOT, apply=args.apply, as_json=args.json)
 
     if args.baseline:
         doc = build_baseline_report(REPO_ROOT)
@@ -455,16 +937,23 @@ def main() -> int:
         )
         return EXIT_PASS
 
-    code, drift, report_only, notes = evaluate(REPO_ROOT, files=args.files or None)
+    code, drift, report_only, notes = evaluate(REPO_ROOT, files=args.files, require_tool=args.require_tool)
     if args.json:
+        reloc_summary: dict[str, int] = {}
+        for entry in (*drift, *report_only):
+            cls = entry.get("reloc_class")
+            if cls:
+                reloc_summary[cls] = reloc_summary.get(cls, 0) + 1
         print(
             json.dumps(
                 {
                     "guard": "bandit_sast_guard",
-                    "mode": "files" if args.files else "check",
+                    "mode": "files" if args.files is not None else "check",
                     "exit": code,
+                    "scan_status": notes[0].removeprefix("scan_status="),
                     "pinned_bandit": PINNED_BANDIT,
                     "enforced_prefixes": list(ENFORCED_PREFIXES),
+                    "relocation_classification": reloc_summary,
                     "new_drift": drift,
                     "satellite_drift_report_only": report_only,
                     "notes": notes,
@@ -477,8 +966,8 @@ def main() -> int:
         render(drift, report_only, [], notes)
     if code == EXIT_DRIFT:
         print(
-            f"{GUARD_TAG} ❌ NEW Python-source security drift under {list(ENFORCED_PREFIXES)}: "
-            f"fix it or extend the surface responsibly — the baseline may never grow.",
+            f"{GUARD_TAG} SCAN_FAIL: source drift or incomplete verification; "
+            "inspect the structured evidence — the baseline may never grow.",
             file=sys.stderr,
         )
     return code

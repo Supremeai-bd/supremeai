@@ -51,7 +51,7 @@ Output (ci_failures.json):
 
 Usage:
   python ci_failure_collector.py \\
-    --repo SaifulHaqueNiloy/supremeai \\
+    --repo Supremeai-bd/supremeai \\
     --pr 1046 \\
     --token "$GH_TOKEN" \\
     --output-json ci_failures.json
@@ -478,7 +478,7 @@ def collect_failures(
 def main() -> int:
     parser = argparse.ArgumentParser(description="PR Helper — CI Failure Collector (#1034)")
     parser.add_argument(
-        "--repo", required=True, help="owner/repo (e.g. SaifulHaqueNiloy/supremeai)"
+        "--repo", required=True, help="owner/repo (e.g. Supremeai-bd/supremeai)"
     )
     parser.add_argument("--pr", type=int, required=True, help="PR number")
     parser.add_argument(

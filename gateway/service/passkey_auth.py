@@ -30,7 +30,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel
 
 try:
-    from gateway.service.auth_identity import extract_token
+    from gateway.service.auth_identity import extract_token, resolve_user_id_from_token, is_registered_user_id
     from gateway.service.keygen import generate_key, verify_key
     from gateway.service.passkey_store import (
         PasskeyConflict,
@@ -49,7 +49,7 @@ try:
         parse_authenticator_data,
     )
 except ImportError:  # pragma: no cover - flat deploy layout
-    from service.auth_identity import extract_token  # type: ignore[no-redef]
+    from service.auth_identity import extract_token, resolve_user_id_from_token, is_registered_user_id  # type: ignore[no-redef]
     from service.keygen import generate_key, verify_key  # type: ignore[no-redef]
     from service.passkey_store import (  # type: ignore[no-redef]
         PasskeyConflict,
@@ -70,15 +70,8 @@ except ImportError:  # pragma: no cover - flat deploy layout
 
 logger = logging.getLogger("supremeai.passkey_auth")
 
-# Registered-account principals minted by the gateway login routes:
-#   studio-admin                 -> usr-admin-primary
-#   usr-usr-<12 hex>             -> usr-<12 hex>          (gateway users table)
-#   usr-<uuid prefix>            -> usr-<uuid prefix>     (Supabase GoTrue fallback;
-#                                   keygen caps client names at 20 chars, so the
-#                                   signed principal is the first 16 uuid chars)
-_GATEWAY_USER_RE = re.compile(r"usr-(usr-[a-f0-9]{12})")
+# বাংলা মন্তব্য: canonical owner shared identity resolver থেকে; পুরোনো signed prefix কেবল legacy passkey compatibility।
 _SUPABASE_USER_RE = re.compile(r"(usr-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{2})")
-_GATEWAY_OWNER_RE = re.compile(r"usr-[a-f0-9]{12}")
 ADMIN_OWNER = "usr-admin-primary"
 
 router = APIRouter(prefix="/api/auth/passkey", tags=["passkey-auth"])
@@ -124,17 +117,12 @@ def _b64url_decode(s: str) -> bytes:
 def _owner_from_keygen_token(token: str) -> Optional[str]:
     """Map a keygen-signed session token to its stable registered user id."""
     try:
+        return resolve_user_id_from_token(token, require_registered=True)
+    except HTTPException:
+        # বাংলা মন্তব্য: existing truncated passkey credentials rebind নয়; পুরোনো owner-তেই সীমিত।
         claims = verify_key(token) or {}
-    except Exception:  # noqa: BLE001 - malformed credential == no principal
-        return None
-    client = str(claims.get("client") or "").strip()
-    if client == "studio-admin":
-        return ADMIN_OWNER
-    for pattern in (_GATEWAY_USER_RE, _SUPABASE_USER_RE):
-        match = pattern.fullmatch(client)
-        if match:
-            return match[1]
-    return None
+        match = _SUPABASE_USER_RE.fullmatch(str(claims.get("client") or ""))
+        return match[1] if match else None
 
 
 def _resolve_passkey_owner(request: Request) -> Optional[str]:
@@ -164,7 +152,7 @@ def _mint_passkey_session(owner: str) -> Tuple[str, str]:
         client, quota, role, ttl = "studio-admin", "unlimited", "admin", ADMIN_SESSION_TTL_SECONDS
     elif _SUPABASE_USER_RE.fullmatch(owner):
         client, quota, role, ttl = owner, "standard", "user", USER_SESSION_TTL_SECONDS
-    elif _GATEWAY_OWNER_RE.fullmatch(owner):
+    elif is_registered_user_id(owner):
         client, quota, role, ttl = f"usr-{owner}", "standard", "user", USER_SESSION_TTL_SECONDS
     else:
         raise HTTPException(status_code=401, detail="This passkey is not linked to a registered account.")

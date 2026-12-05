@@ -18,9 +18,13 @@ import ast
 import unittest
 from pathlib import Path
 
+# বাংলা মন্তব্য (#1580): এই ফাইল `core/tests/`-এ — parent.parent নিজেই `core/` package। আগে
+# `core/core/circles/...` খুঁজত: governance test FileNotFoundError দিত, আর CENTERS_DIR-এর glob
+# খালি হওয়ায় center-boundary test-গুলো কিছুই না দেখে "পাস" করত (নীরব ফাঁক)। এখন আসল ডিরেক্টরি।
 BACKEND_ROOT = Path(__file__).resolve().parent.parent
-CENTERS_DIR = BACKEND_ROOT / "core" / "circles" / "centers"
-GOVERNANCE_CORE = BACKEND_ROOT / "core" / "circles" / "governance_core.py"
+CENTERS_DIR = BACKEND_ROOT / "circles" / "centers"
+GOVERNANCE_CORE = BACKEND_ROOT / "circles" / "governance_core.py"
+assert CENTERS_DIR.is_dir(), f"FCC centers directory missing: {CENTERS_DIR}"
 
 _CENTER_MODULES = {
     path.stem for path in CENTERS_DIR.glob("*.py") if path.name not in {"__init__.py", "base.py"}

@@ -13,6 +13,8 @@
 """
 from __future__ import annotations
 
+import asyncio  # বাংলা মন্তব্য: F821 — string annotation "asyncio.Queue" যাচাইয়ের জন্য; __import__ hack আর দরকার নেই
+
 import time
 
 import pytest
@@ -115,7 +117,7 @@ def test_stream_emits_retry_and_connected():
 def test_post_broadcasts_to_active_subscriber():
     sync_realtime._envelopes.clear()
     sync_realtime._subscribers.clear()
-    queue: "asyncio.Queue" = __import__("asyncio").Queue(maxsize=32)
+    queue: "asyncio.Queue" = asyncio.Queue(maxsize=32)  # বাংলা মন্তব্য: __import__ hack বাদ — সরাসরি asyncio.Queue (Rule 12 Hard Cut)
     sync_realtime._subscribers["user-a"] = [queue]
     res = TestClient(_make_app({"sub": "user-a"})).post(
         "/api/v1/sync/state", json=_envelope(domain="tabs")

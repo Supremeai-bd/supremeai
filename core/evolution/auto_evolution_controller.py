@@ -313,6 +313,8 @@ class AutoEvolutionController:
         return {
             **self.stats,
             "current_state": self.current_state.value,
+            # বাংলা মন্তব্য (#4094): আসল state থেকে — `/status` আর অনুমিত True দেখায় না।
+            "is_running": self.current_state != EvolutionState.IDLE,
             "cycles_completed": len(self.evolution_history),
             "baseline_health": self.baseline_health.overall_score if self.baseline_health else 0.94,
             # Issue #1699 observability

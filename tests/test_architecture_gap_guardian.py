@@ -363,8 +363,7 @@ def test_scan_roots_are_discovered_not_listed():
 
 
 def test_path_roots_are_derived_from_the_tree():
-    from scripts.ci.architecture_gap_guardian import compute_path_roots
-
+    # বাংলা মন্তব্য: F811 — module-top import আগেই আছে; ডুপ্লিকেট local import বাদ (Rule 12 Hard Cut)।
     roots = compute_path_roots(ROOT)
     assert "" in roots
     # core/ is a sys.path root at runtime; 521 `import api.*` refs depend on it.
@@ -416,8 +415,7 @@ def test_non_python_services_are_skipped_not_failed():
     their Dockerfile directory, so a synthetic single-module map would report
     them as gaps for the wrong reason.
     """
-    from scripts.ci.architecture_gap_guardian import derive_entrypoints, discover_modules
-
+    # বাংলা মন্তব্য: F811 — derive_entrypoints/discover_modules module-top-এ imported; ডুপ্লিকেট বাদ।
     modules = discover_modules(ROOT)
     skipped: list[str] = []
     found, unresolved = derive_entrypoints(ROOT, modules, skipped)
@@ -483,8 +481,7 @@ def test_unverified_bucket_only_holds_unimportable_packages(real_report: Report)
     on its first run — ``browser.session.close`` (a capability id, not a module)
     and ``api.routes.health`` (ours, resolvable via the core/ sys.path root).
     """
-    from scripts.ci.architecture_gap_guardian import compute_first_party_heads
-
+    # বাংলা মন্তব্য: F811 — compute_first_party_heads module-top-এ imported; ডুপ্লিকেট বাদ।
     # Oracle = the repository, not the ambient interpreter. Using
     # importlib.util.find_spec() here was wrong twice over: it varies by venv,
     # and it changes mid-suite when another test appends to sys.path (measured:
@@ -733,3 +730,56 @@ def test_json_verdict_keys_are_stable_across_repeated_runs(real_report: Report):
     first = build_json(compute_reachability(real_report))
     second = build_json(compute_reachability(real_report))
     assert first == second
+
+
+# বাংলা মন্তব্য: submodule import parent __init__.py চালায়; dead sibling চালায় না।
+def test_imported_submodule_reaches_parent_package_initializers():
+    report = Report(modules={
+        'entry': Path('entry.py'),
+        'pkg': Path('pkg/__init__.py'),
+        'pkg.nested': Path('pkg/nested/__init__.py'),
+        'pkg.nested.runtime': Path('pkg/nested/runtime.py'),
+        'pkg.setup': Path('pkg/setup.py'),
+        'pkg.dead_sibling': Path('pkg/dead_sibling.py'),
+        'orphan': Path('orphan/__init__.py'),
+        'orphan.runtime': Path('orphan/runtime.py'),
+    }, entrypoints_found=['entry'], edges=[
+        Edge('entry', 'pkg.nested.runtime', 'import'),
+        Edge('pkg', 'pkg.setup', 'import'),
+    ])
+    compute_reachability(report)
+    assert report.reachable == {'entry', 'pkg', 'pkg.nested', 'pkg.nested.runtime', 'pkg.setup'}
+    assert report.unreachable == ['orphan', 'orphan.runtime', 'pkg.dead_sibling']
+    assert 'pkg.nested.runtime' in report.incoming['pkg.nested']
+    assert 'pkg' not in report.floating
+    first = build_json(report)
+    assert build_json(compute_reachability(report)) == first
+
+
+def test_dotted_prefix_is_not_automatically_a_package_initializer():
+    report = Report(modules={
+        'pkg': Path('pkg.py'),
+        'pkg.child': Path('pkg/child.py'),
+    }, entrypoints_found=['pkg.child'])
+    compute_reachability(report)
+    assert report.reachable == {'pkg.child'}
+    assert report.unreachable == ['pkg']
+
+
+def test_parent_initializer_imports_match_python_runtime(tmp_path):
+    package = tmp_path / 'sample'
+    package.mkdir()
+    (package / '__init__.py').write_text('from . import setup\n', encoding='utf-8')
+    (package / 'setup.py').write_text('VALUE = 1\n', encoding='utf-8')
+    (package / 'runtime.py').write_text('VALUE = 2\n', encoding='utf-8')
+    output = subprocess.check_output([
+        sys.executable, '-c',
+        "import sample.runtime, sys; print(','.join(sorted(n for n in sys.modules if n.startswith('sample'))))",
+    ], cwd=tmp_path, text=True)
+    assert output.strip().split(',') == ['sample', 'sample.runtime', 'sample.setup']
+    report = Report(modules={
+        'sample': package / '__init__.py',
+        'sample.setup': package / 'setup.py',
+        'sample.runtime': package / 'runtime.py',
+    }, entrypoints_found=['sample.runtime'], edges=[Edge('sample', 'sample.setup', 'import')])
+    assert compute_reachability(report).reachable == {'sample', 'sample.runtime', 'sample.setup'}

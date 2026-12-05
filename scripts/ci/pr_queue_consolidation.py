@@ -9,6 +9,14 @@
     (sync_pr_queue_labels.build_label_plan এই মার্কার মানে)। প্রতি রানে আবার চেষ্টা — সমাধান হলে fold।
   • Rolling base: base-এর মোট diff + follower diff > ~90,000 অক্ষর হলে সেই follower নতুন base।
   • বাদ: fork PR, Dependabot, draft, mirror/* auto-sync PR, `queue:no-consolidate` opt-out, অন্য hold।
+  • CI নীতি (মালিকের সিদ্ধান্ত, #1369 — ক্রমিক queue):
+      – Base নির্বাচনে CI দেখা হয় না: Rank 2 লাল হলেও base থাকে; নিচের সবুজ PR base-এ লাফ দেয় না
+        (ক্রমে সে এমনিতেও Rank 2-এর পরে merge হতো — লাফালে শুধু ক্রম ভাঙে, লাভ নেই)।
+      – Follower শুধু সবুজ হলে fold (লাল base-এও) — প্রমাণিত-ভাঙা কোড base-কে লাল করবে না (#1293)।
+      – "stale red": fail হওয়া সব check বর্তমান main commit-এর আগে শুরু → fold-যোগ্য নয়, কিন্তু এখানে
+        branch update-ও নয় (মালিকের নিয়ম, ২০২৬-১২-০৩: শুধু Rank-1 update হয়) — নিজের পালা এলে
+        Rank-1 updater (main-push auto-update / queue-advance) তাকে update করে।
+      – "fresh red" (বর্তমান main-এর পরেও fail) → fold নয়।
   কোনো নতুন workflow নয় — auto-update-open-prs জবের `sync_pr_queue_labels.py --consolidate` থেকে চলে।
 """
 
@@ -19,6 +27,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from datetime import datetime
 from typing import Any, Callable
 
 ORG = "Supremeai-bd"
@@ -28,7 +37,8 @@ FOLD_CONFLICT_LABEL = "queue:fold-conflict"
 NEEDS_FIX_LABEL = "queue:needs-fix"
 CONSOLIDATED_LABEL = "queue:consolidated"
 OPT_OUT_LABEL = "queue:no-consolidate"
-OTHER_HOLDS = {"hold:needs-fix", "queue:blocked"}
+# বাংলা (#1420): admin PR routine PR-এ fold হয় না — owner_approval.py-এর নিজস্ব bundle আছে।
+OTHER_HOLDS = {"hold:needs-fix", "queue:blocked", "queue:needs-owner-review"}
 BOT_AUTHORS = {"dependabot", "dependabot[bot]", "app/dependabot"}
 # বাংলা: CI-স্বাস্থ্য — লাল PR কখনো fold নয় (#1293 লাল অবস্থায় #1289-এ fold হয়ে base-কে লাল করেছিল)।
 CI_FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"}
@@ -36,10 +46,25 @@ CI_FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILU
 REGENERATORS = (("scripts/ops/generate_script_index.py", "scripts/ops/_INDEX.md"),)
 
 
-def ci_state(checks: list[dict[str, Any]] | None) -> str:
-    """Pure: statusCheckRollup → "failed" | "pending" | "ok" (SKIPPED/CANCELLED/NEUTRAL ≠ ব্যর্থ)।"""
+def _parse_ts(value: Any) -> datetime | None:
+    try:
+        return datetime.fromisoformat(str(value)) if value else None
+    except ValueError:
+        return None
+
+
+def ci_state(checks: list[dict[str, Any]] | None, main_since: datetime | None = None) -> str:
+    """Pure: statusCheckRollup → "failed" | "stale" | "pending" | "ok" (SKIPPED/CANCELLED/NEUTRAL ≠ ব্যর্থ)।
+
+    বাংলা: main_since (বর্তমান main commit-এর সময়) দিলে — fail হওয়া সব check তার আগে শুরু হলে "stale"।
+    কোনো check-এর সময় অজানা হলে fail-safe "failed"।
+    """
     rows = [c for c in checks or [] if isinstance(c, dict)]
-    if any(str(c.get("conclusion") or c.get("state") or "").upper() in CI_FAIL_CONCLUSIONS for c in rows):
+    failing = [c for c in rows if str(c.get("conclusion") or c.get("state") or "").upper() in CI_FAIL_CONCLUSIONS]
+    if failing:
+        starts = [_parse_ts(c.get("startedAt")) for c in failing]
+        if main_since is not None and all(t is not None and t < main_since for t in starts):
+            return "stale"
         return "failed"
     if any(str(c.get("status") or "COMPLETED").upper() != "COMPLETED" for c in rows):
         return "pending"
@@ -47,7 +72,10 @@ def ci_state(checks: list[dict[str, Any]] | None) -> str:
 
 
 def is_excluded(meta: dict[str, Any]) -> bool:
-    """Fork / Dependabot / draft / mirror bot / opt-out PR কখনো consolidate হয় না।"""
+    """Fork / Dependabot / draft / mirror bot / opt-out / hold PR কখনো consolidate হয় না।
+
+    বাংলা: CI এখানে দেখা হয় না — base-এ CI অপ্রাসঙ্গিক, follower-এর CI plan_consolidation দেখে।
+    """
     labels = set(meta.get("labels") or ())
     head = str(meta.get("head") or "")
     return bool(
@@ -58,7 +86,6 @@ def is_excluded(meta: dict[str, Any]) -> bool:
         or OPT_OUT_LABEL in labels
         or labels & OTHER_HOLDS
         or (NEEDS_FIX_LABEL in labels and FOLD_CONFLICT_LABEL not in labels)
-        or meta.get("ci") == "failed"
     )
 
 
@@ -85,13 +112,27 @@ def plan_consolidation(
         if base is None or total + size > budget:
             if conflicted:
                 continue  # কনফ্লিক্টেড PR base হবে না
-            base, total = pr, size  # base-এর CI pending হতে পারে (fold-এর পর পুনঃচলমান) — লাল নয়
+            base, total = pr, size  # বাংলা: base-এর CI যা-ই হোক (লাল/pending) — ক্রম অটুট (#1369)
             continue
         if info.get("ci", "ok") != "ok":
-            continue  # follower-এর CI সবুজ প্রমাণিত না হলে এই রানে fold নয় — পরের রানে আবার দেখা হবে
+            continue  # follower সবুজ প্রমাণিত না হলে fold নয় — stale হলে নিজের পালায় Rank-1 updater সারাবে
         folds.append((base, pr))
         total += size
     return folds
+
+
+def main_commit_time(repo: str) -> datetime | None:
+    """বাংলা: বর্তমান main HEAD-এর committer সময়; না পেলে None (তখন stale-চিহ্ন বন্ধ — fail-safe)।"""
+    try:
+        raw = subprocess.check_output(
+            ["gh", "api", f"repos/{ORG}/{repo}/commits/main", "--jq", ".commit.committer.date"],
+            text=True, stderr=subprocess.PIPE, timeout=30,
+        )
+    except (subprocess.SubprocessError, OSError) as exc:
+        print(f"::warning::consolidation: {repo} main commit সময় আনা গেল না — stale-red শনাক্তকরণ বন্ধ ({exc})",
+              file=sys.stderr)
+        return None
+    return _parse_ts(raw.strip())
 
 
 def _gh_json(args: list[str]) -> Any:
@@ -100,11 +141,12 @@ def _gh_json(args: list[str]) -> Any:
 
 def collect_meta(repo: str, prs: list[int]) -> dict[int, dict[str, Any]]:
     meta: dict[int, dict[str, Any]] = {}
+    main_since = main_commit_time(repo) if prs else None
     for pr in prs:
         try:
             row = _gh_json([
                 "pr", "view", str(pr), "--repo", f"{ORG}/{repo}",
-                "--json", "headRefName,isCrossRepository,isDraft,author,labels,statusCheckRollup",
+                "--json", "headRefName,headRefOid,isCrossRepository,isDraft,author,labels,statusCheckRollup",
             ])
             diff = subprocess.check_output(
                 ["gh", "pr", "diff", str(pr), "--repo", f"{ORG}/{repo}"],
@@ -115,12 +157,13 @@ def collect_meta(repo: str, prs: list[int]) -> dict[int, dict[str, Any]]:
             continue
         meta[pr] = {
             "head": row.get("headRefName"),
+            "head_sha": row.get("headRefOid"),
             "fork": bool(row.get("isCrossRepository")),
             "draft": bool(row.get("isDraft")),
             "author": (row.get("author") or {}).get("login", ""),
             "labels": [lbl.get("name") for lbl in row.get("labels") or []],
             "size": len(diff),
-            "ci": ci_state(row.get("statusCheckRollup")),
+            "ci": ci_state(row.get("statusCheckRollup"), main_since),
         }
     return meta
 
@@ -144,6 +187,7 @@ def fold_branch(repo: str, base_head: str, follower_pr: int, token: str, remote:
                 return "error"
         if git("merge-base", "--is-ancestor", "refs/remotes/follower", "HEAD").returncode == 0:
             return "noop"
+        _refresh_with_main(url, base_head, git)
         merge = git("merge", "--no-ff", "--no-edit", "-m",
                     f"chore(queue): consolidate #{follower_pr} into {base_head}", "refs/remotes/follower")
         if merge.returncode != 0:
@@ -151,6 +195,25 @@ def fold_branch(repo: str, base_head: str, follower_pr: int, token: str, remote:
             return "conflict"
         _regenerate_indexes(tmp, git)
         return "merged" if git("push", "-q", url, f"HEAD:refs/heads/{base_head}").returncode == 0 else "error"
+
+
+def _refresh_with_main(url: str, base_head: str, git: Callable[..., subprocess.CompletedProcess[str]]) -> bool:
+    """বাংলা (#1515 শিক্ষা): fold-এর আগে base-এ বর্তমান main merge — নইলে fold push-এর CI পুরনো base-এ
+    চলে guardian-এ "behind main" লাল হয়, তারপর Rank-1 updater main merge করে আবার পুরো CI (একটি রান অপচয়)।
+    এখন main + follower এক push-এ → একটি CI রান। main আনা/merge না গেলে (conflict ইত্যাদি) আগের আচরণ:
+    শুধু follower fold, main-sync Rank-1 updater-এর হাতে। ফেরত: main merge হলো কিনা।"""
+    if git("fetch", "-q", "--filter=blob:none", url, "+refs/heads/main:refs/remotes/main").returncode != 0:
+        return False
+    if git("merge-base", "--is-ancestor", "refs/remotes/main", "HEAD").returncode == 0:
+        return False  # base ইতিমধ্যে up-to-date
+    merged = git("merge", "--no-ff", "--no-edit", "-m", f"Merge main into {base_head} (pre-consolidation refresh)",
+                 "refs/remotes/main")
+    if merged.returncode != 0:
+        git("merge", "--abort")
+        print(f"::notice::consolidation: {base_head}-এ main merge conflict — শুধু follower fold (main-sync Rank-1 updater-এর হাতে)",
+              file=sys.stderr)
+        return False
+    return True
 
 
 def _regenerate_indexes(tmp: str, git: Callable[..., subprocess.CompletedProcess[str]]) -> None:
@@ -188,14 +251,16 @@ def consolidate(
     folder: Callable[[str, str, int, str], str] = fold_branch,
     max_folds: int = MAX_FOLDS_PER_RUN,
 ) -> dict[str, list[str]]:
-    """Impure orchestration: plan → fold → close / conflict-hold। কিছুই ব্যর্থ হলে ক্লোজ নয় (fail-safe)।"""
+    """Impure orchestration: plan → fold → close / conflict-hold। ব্যর্থতায় ক্লোজ নয় (fail-safe)।
+    বাংলা: অ-Rank-1 PR-এর branch update এখানে হয় না — শুধু Rank-1 updater-এর কাজ।"""
     report: dict[str, list[str]] = {"folded": [], "conflict": [], "error": []}
     prs = [int(e["pr"]) for i, e in enumerate(entries) if i and e["repo"] == repo and e.get("status", "open") == "open"]
     if not prs:
         return report
     meta = collector(repo, prs)
     token = os.environ.get("GH_TOKEN", "")
-    for base, follower in plan_consolidation(entries, repo, meta)[:max_folds]:
+    folds = plan_consolidation(entries, repo, meta)[:max_folds]
+    for base, follower in folds:
         tag = f"{repo}#{follower}→#{base}"
         if dry:
             print(f"[dry] consolidate {tag}")

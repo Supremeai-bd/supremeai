@@ -153,3 +153,72 @@ def test_create_source_cleanup_pr_no_token(tmp_path: Path, monkeypatch):
         source_dir=tmp_path,
     )
     assert ok is False
+
+
+def test_one_conflicting_patch_does_not_block_the_rest(tmp_path: Path, monkeypatch, capsys):
+    """বাংলা (#9 register): conflict জানানো হয় ও exit 1, কিন্তু সুস্থ patch তবুও apply হয়।"""
+    import scripts.ci.apply_cross_repo_patch as mod
+
+    target = tmp_path / "target"
+    target.mkdir()
+    for cmd in (["git", "init", "-q", "-b", "main"], ["git", "config", "user.name", "T"],
+                ["git", "config", "user.email", "t@example.com"]):
+        subprocess.run(cmd, cwd=target, check=True, capture_output=True)
+    (target / "a.txt").write_text("one\n", encoding="utf-8")
+    (target / "b.txt").write_text("two\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=target, check=True)
+    subprocess.run(["git", "commit", "-qm", "init"], cwd=target, check=True)
+    patches = tmp_path / "patches"
+    patches.mkdir()
+    (patches / "a-conflict.patch").write_text(
+        "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-zzz\n+yyy\n", encoding="utf-8")
+    (patches / "b-clean.patch").write_text(
+        "diff --git a/b.txt b/b.txt\n--- a/b.txt\n+++ b/b.txt\n@@ -1 +1 @@\n-two\n+TWO\n", encoding="utf-8")
+    monkeypatch.setattr(mod, "is_loop_prevented", lambda *a, **k: False)
+    monkeypatch.setattr("sys.argv", ["x", "--patch-dir", str(patches), "--target-dir", str(target), "--apply"])
+    assert mod.main() == 1
+    assert (target / "b.txt").read_text(encoding="utf-8") == "TWO\n"
+    out = capsys.readouterr().out
+    assert "Conflict for a-conflict.patch" in out and "1 blocked patch(es): a-conflict.patch" in out
+
+
+def test_token_push_env_replaces_checkout_header_without_putting_token_in_argv(monkeypatch):
+    """বাংলা (main Sync-লাল root-fix): checkout-এর read-only header আগে খালি, তারপর PAT header।"""
+    import base64
+
+    import scripts.ci.apply_cross_repo_patch as mod
+
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.pager")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", "cat")
+    env = mod.token_push_env("PAT_FIXTURE")
+    assert env["GIT_CONFIG_COUNT"] == "3"
+    assert env["GIT_CONFIG_KEY_0"] == "core.pager"  # caller's config is preserved
+    assert env["GIT_CONFIG_KEY_1"] == env["GIT_CONFIG_KEY_2"] == "http.https://github.com/.extraheader"
+    assert env["GIT_CONFIG_VALUE_1"] == ""  # reset — checkout's persisted GITHUB_TOKEN header is dropped
+    expected = base64.b64encode(b"x-access-token:PAT_FIXTURE").decode()
+    assert env["GIT_CONFIG_VALUE_2"] == f"AUTHORIZATION: basic {expected}"
+
+
+def test_cleanup_push_uses_the_pat_env_and_never_the_bare_checkout_token(tmp_path: Path, monkeypatch):
+    """বাংলা: cleanup branch push-এ PAT env যায়; token কখনো argv-তে নয় (log/exception-এ ফাঁস নয়)।"""
+    import scripts.ci.apply_cross_repo_patch as mod
+
+    patch = tmp_path / ".patches" / "public" / "x.patch"
+    patch.parent.mkdir(parents=True)
+    patch.write_text("diff --git a/a b/a\n")
+    monkeypatch.setenv("GH_TOKEN", "PAT_FIXTURE")
+    monkeypatch.setattr(mod, "sync_pr_state", lambda *a, **k: "new")
+    calls = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append((cmd, kwargs.get("env")))
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(mod.subprocess, "run", fake_run)
+    assert mod.create_source_cleanup_pr("Supremeai-bd/supremeai", [patch], source_dir=tmp_path) is True
+    push = [(c, e) for c, e in calls if c[:2] == ["git", "push"]]
+    assert len(push) == 1
+    _cmd, env = push[0]
+    assert env is not None and env["GIT_CONFIG_VALUE_" + str(int(env["GIT_CONFIG_COUNT"]) - 1)].startswith("AUTHORIZATION: basic ")
+    assert all("PAT_FIXTURE" not in part for c, _ in calls for part in c)

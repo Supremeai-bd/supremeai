@@ -265,10 +265,16 @@ def test_queue_wait_is_not_a_failure_or_verification(tmp_path, mode, eligible, r
     fake.write_text("#!/usr/bin/env python3\n" + '''import os, sys
 args = sys.argv[1:]
 mode = os.environ['MODE']
+log = os.environ['CALL_LOG']
+if args[:1] == ['-m']:
+    sys.exit(0)  # pip install — queue helper নয়
+with open(log, 'a') as stream:
+    stream.write(' '.join(args) + chr(10))
+# বাংলা (#1468): --sync-after-check চুক্তি — evidence/label ব্যর্থ = exit 2 (WAITING নয়)।
+if mode in ('offline', 'label_error'):
+    sys.exit(2)
 if '--check-pr' in args:
     sys.exit(0 if mode == 'head' else 1)
-elif '--live-queue' in args and mode in ('offline', 'label_error'):
-    sys.exit(1)
 ''')
     # Use absolute interpreter to avoid recursion through the mocked executable.
     fake.write_text(fake.read_text().replace("#!/usr/bin/env python3", "#!" + sys.executable, 1))
@@ -276,10 +282,14 @@ elif '--live-queue' in args and mode in ('offline', 'label_error'):
     output, summary = tmp_path / "outputs", tmp_path / "summary"
     env = {**os.environ, "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"], "MODE": mode,
            "PR_NUMBER": "1147", "GITHUB_REPOSITORY": "Supremeai-bd/supremeai", "CAN_LABEL": "true",
-           "GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary)}
+           "GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary),
+           "CALL_LOG": str(tmp_path / "calls")}
     result = subprocess.run(["bash", "-eo", "pipefail", "-c", step["run"]], env=env,
                             capture_output=True, text=True, timeout=10, check=False)
     assert (result.returncode != 0) == (rc != 0), result.stderr
+    # বাংলা (#1468): live queue একবারই লোড — verdict + sync একই call-এ।
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert len(calls) == 1 and "--sync-after-check" in calls[0] and "--check-pr 1147" in calls[0], calls
     if eligible is None:
         assert not output.exists(), "unknown evidence must not become queue wait/success"
     else:
@@ -558,8 +568,14 @@ def test_main_refresh_can_disable_hidden_follower_drain(monkeypatch, suppress):
     monkeypatch.setattr(sys, "argv", ["sync_pr_queue_labels.py", "--live-queue"] + (
         ["--no-follower-drain"] if suppress else []))
     monkeypatch.setattr(queue, "load_live_queue", lambda: entries)
-    monkeypatch.setattr(queue, "_collect_open_pr_labels", lambda repo: {
-        (repo, n): [f"queue:rank-{n}"] for n in (1, 2)} if repo == "supremeai" else {})
+    # বাংলা (2026-12-03 লিক): main() এখন `_collect_open_prs` ডাকে (#1426) — পুরনো
+    # `_collect_open_pr_labels` mock আর কাজ করত না, ফলে token-ওয়ালা sandbox-এ এই টেস্ট
+    # **লাইভ repo-র label** বদলে দিত (needs-fix/needs-owner-review মুছে rank বসাত)।
+    monkeypatch.setattr(queue, "_collect_open_prs", lambda repo: ({
+        (repo, n): [f"queue:rank-{n}"] for n in (1, 2)}, {}) if repo == "supremeai" else ({}, {}))
+    writes = []
+    monkeypatch.setattr(queue, "_set_labels", lambda *args, **kwargs: writes.append(args))
+    monkeypatch.setattr(queue, "_ensure_label", lambda *args, **kwargs: None)
     monkeypatch.setattr(queue, "quarantine_conflicting_entries", lambda *args: {"quarantined": [], "released": []})
     monkeypatch.setattr(queue, "wake_waiting_eligible_prs", lambda *args, **kwargs: [])
     calls = []
@@ -568,3 +584,44 @@ def test_main_refresh_can_disable_hidden_follower_drain(monkeypatch, suppress):
     assert len(calls) == (0 if suppress else 1)
     if suppress:
         assert "--no-follower-drain" in commands("auto-update-open-prs")
+
+
+
+def test_stale_base_refresh_lives_in_trusted_main_push_not_pr_context():
+    """বাংলা (PR #1476): `pr_base_changed` হলে PR-context-এ update-branch নয় (read-only token-এ চুপচাপ
+    ব্যর্থ, আর PAT দিলে PR-context-এ secret) — main push-এর auto-update (PAT) BEHIND rank-1 update করে।"""
+    import yaml
+
+    pipeline = ROOT / ".github" / "workflows" / "unified-pipeline.yml"
+    jobs = yaml.safe_load(pipeline.read_text(encoding="utf-8"))["jobs"]
+    guard_run = next(s for s in jobs["ai-evaluate-and-approve"]["steps"] if s.get("id") == "guard")["run"]
+    assert '"pr_base_changed"' in guard_run and '"update-branch"' not in guard_run
+    for name, job in jobs.items():
+        for step in job.get("steps") or []:
+            code = [ln for ln in str(step.get("run", "")).splitlines() if not ln.strip().startswith("#")]
+            if any("update-branch" in ln for ln in code):
+                assert "pull_request" not in str(job.get("if", "")), name
+    refresh = jobs["auto-update-open-prs"]
+    assert "github.event_name == 'push'" in refresh["if"]
+    step = next(s for s in refresh["steps"] if "update-branch" in s.get("run", ""))
+    assert "SELF_HEAL_PAT" in step["env"]["GH_TOKEN"] and "--next-pr" in step["run"]
+
+
+
+def test_waiting_pr_run_is_triage_only():
+    """বাংলা (shortest WAITING run): Rank-1 নয় এমন PR-এ শুধু preflight triage (conflict + admin) চলে।
+    preflight ছাড়া কোনো root job (needs নেই) PR-এ চলতে পারবে না; আগে WAITING run-এ cleanup×2,
+    drift check ও warning summary মিলে ৫টি job চলত — এখন ওই ৩টি job queue_eligible-এ বাঁধা।"""
+    gate = "needs.resolve-execution-tier.outputs.queue_eligible == 'true'"
+    roots = [name for name, job in JOBS.items() if not job.get("needs")]
+    for name in roots:
+        cond = " ".join(str(JOBS[name].get("if", "")).split())
+        if name == "resolve-execution-tier":
+            continue
+        assert cond and "pull_request" not in cond, f"{name}: root job WAITING PR run-এ চলতে পারে"
+    for name in ("warning-summary", "sync-deployment-config-check", "cleanup-pipeline-logs"):
+        assert gate in " ".join(str(JOBS[name]["if"]).split()), name
+        assert "resolve-execution-tier" in JOBS[name]["needs"], name
+    # বাংলা: main push/nightly-তে preflight-এর ফল নির্বিশেষে cleanup ও drift check চলে
+    assert str(JOBS["cleanup-pipeline-logs"]["if"]).lstrip().startswith("!cancelled()")
+    assert str(JOBS["sync-deployment-config-check"]["if"]).startswith("!cancelled()")

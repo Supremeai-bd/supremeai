@@ -22,6 +22,7 @@ if str(ROOT) not in sys.path:
 
 import _repo_bootstrap  # noqa: F401 — স্ট্যান্ডঅ্যালোন-রান bootstrap (single-path helper, live: ops-maintenance auto-PR জব 2026-12-01)
 
+from scripts.ci.ai_memory_write_guard import assert_ai_memory_write_allowed
 from scripts.ci.decision_records import collect_document
 from scripts.ci.ingest_pr_knowledge import post_to_supabase
 
@@ -100,6 +101,9 @@ def promote_candidate(
     url = supabase_url if supabase_url is not None else os.environ.get("SUPABASE_URL", "")
     key = supabase_key if supabase_key is not None else os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
     if url and key:
+        # বাংলা মন্তব্য: #1561 — promotion শুধু অনুমোদিত reviewer-অনুমোদিত পথে;
+        # লেখার আগে guard fail-closed যাচাই করে (choke-point স্তরেও একই চেক আছে)।
+        assert_ai_memory_write_allowed(__file__)
         if not post_fn(url, key, "ai_verified_memories", memory_row):
             raise RuntimeError("Failed to promote candidate into ai_verified_memories")
     return memory_row

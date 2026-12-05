@@ -28,11 +28,14 @@ async def test_graph_service_dry_run():
 @pytest.mark.anyio
 async def test_graph_service_real_connection():
     # বাংলা মন্তব্য: ক্রেডেনশিয়াল থাকলে AsyncGraphDatabase ড্রাইভার কল হচ্ছে কিনা তা যাচাই করা।
-    with patch("tools.graph_service.AsyncGraphDatabase.driver") as mock_driver:
+    # বাংলা (#1580): `neo4j` package না থাকলে `AsyncGraphDatabase` None — তাই `.driver` attribute নয়,
+    # পুরো symbol patch করে fake driver factory দেওয়া হয় (package থাকুক বা না থাকুক কাজ করে)।
+    with patch("core.tools.graph_service.AsyncGraphDatabase") as mock_graph_db:
+        mock_driver = mock_graph_db.driver
         mock_instance = AsyncMock()
         mock_driver.return_value = mock_instance
 
-        with patch("tools.graph_service.settings") as mock_settings:
+        with patch("core.tools.graph_service.settings") as mock_settings:
             mock_settings.neo4j_uri = "bolt://localhost:7687"  # is_local()
             mock_settings.neo4j_user = "neo4j"
             mock_settings.neo4j_password = "real_secret_pass"
@@ -62,3 +65,17 @@ async def test_graph_service_real_connection():
 
             await service.close()
             mock_instance.close.assert_called_once()
+
+
+def test_graph_service_missing_driver_package_degrades_loudly(monkeypatch):
+    # বাংলা মন্তব্য (#1580): credential আছে কিন্তু neo4j package নেই → crash নয়, dry-run।
+    import sys
+
+    monkeypatch.setattr(sys.modules[GraphService.__module__], "AsyncGraphDatabase", None)
+    with patch("core.tools.graph_service.settings") as mock_settings:
+        mock_settings.neo4j_uri = "bolt://localhost:7687"  # is_local()
+        mock_settings.neo4j_user = "neo4j"
+        mock_settings.neo4j_password = "real_secret_pass"
+        service = GraphService()
+    assert service.dry_run is True
+    assert service.driver is None

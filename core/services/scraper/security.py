@@ -39,6 +39,9 @@ except ImportError:  # flat standalone layout: url_policy.py sits next to this f
         ip_is_blocked,
         parse_url,
     )
+import logging
+
+_logger = logging.getLogger(__name__)
 
 
 def _is_private_ip(hostname: str) -> bool:
@@ -96,6 +99,7 @@ def is_safe_url(url: str) -> bool:
         # private prefixes and IP literals (see core/url_policy.py).
         return not host_literal_is_blocked(hostname)
     except Exception:  # noqa: BLE001
+        _logger.debug("is_safe_url: exception suppressed", exc_info=True)
         return False
 
 

@@ -1,6 +1,7 @@
 """Full-coverage tests for tools/mcp/mcp_neon.py (Task 7-f).
 
-DB access faked via the shared fake ``psycopg2`` module (conftest) and
+DB access faked by swapping the module-level ``psycopg2`` binding for a
+stub (the driver is optional, #543 — absent in CI and the prod image) and
 Neon REST API access faked by monkeypatching ``httpx.AsyncClient`` with
 an in-memory stub — no real network anywhere.
 """
@@ -8,6 +9,7 @@ an in-memory stub — no real network anywhere.
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -103,9 +105,9 @@ def _admin(monkeypatch, on: bool = True) -> None:
 
 def _connect(monkeypatch, conn: FakeConn | None) -> None:
     if conn is None:
-        monkeypatch.setattr(mn.psycopg2, "connect", lambda *a, **kw: None)
+        monkeypatch.setattr(mn, "psycopg2", SimpleNamespace(connect=lambda *a, **kw: None))
     else:
-        monkeypatch.setattr(mn.psycopg2, "connect", lambda *a, **kw: conn)
+        monkeypatch.setattr(mn, "psycopg2", SimpleNamespace(connect=lambda *a, **kw: conn))
 
 
 @pytest.fixture
@@ -162,7 +164,14 @@ class TestHelpers:
         def boom(*a, **kw):
             raise RuntimeError("connection refused")
 
-        monkeypatch.setattr(mn.psycopg2, "connect", boom)
+        monkeypatch.setattr(mn, "psycopg2", SimpleNamespace(connect=boom))
+        assert mn._get_connection() is None
+
+    def test_get_connection_without_driver_returns_none(self, monkeypatch):
+        # #543: psycopg2 optional — prod image-এ ড্রাইভার নেই; import ক্র্যাশ নয়, None।
+        _admin(monkeypatch)
+        monkeypatch.setenv("NEON_DATABASE_URL", "postgresql://bad")
+        monkeypatch.setattr(mn, "psycopg2", None)
         assert mn._get_connection() is None
 
     def test_handle_db_error_mapping(self):

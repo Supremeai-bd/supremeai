@@ -197,7 +197,7 @@ def _evaluate_sarif(path: Path, changed_files: set[str] | None = None) -> tuple[
                             if isinstance(uri, str) and type(line) is int and line > 0:
                                 locations.append({"uri": uri, "line": line})
                         if changed_files is not None and locations and not any(
-                            loc["uri"].lstrip("./") in changed_files for loc in locations
+                            loc["uri"].removeprefix("./") in changed_files for loc in locations
                         ):
                             continue
                         findings.append({"rule": rule["id"], "security_severity": score,
@@ -312,7 +312,7 @@ def main() -> int:
     changed_files: set[str] | None = None
     if args.changed_files_file is not None and args.changed_files_file.exists():
         changed_files = {
-            line.strip().lstrip("./")
+            line.strip().removeprefix("./")
             for line in args.changed_files_file.read_text(encoding="utf-8").splitlines()
             if line.strip()
         }

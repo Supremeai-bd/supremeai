@@ -23,6 +23,8 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from ...model_registry import resolve_model_from_env
+
 from ..free_route_policy import CATALOG_REQUIRED, approved_route
 from .web_engines import provider_configs as _web_provider_configs
 
@@ -107,7 +109,7 @@ PROVIDER_CONFIGS: Dict[str, Dict[str, Any]] = {
     },
     "groq": {
         "base_url": os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
-        "default_model": os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
+        "default_model": resolve_model_from_env("GROQ_MODEL", "groq"),
     },
     "openrouter": {
         "base_url": os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"),
@@ -115,7 +117,7 @@ PROVIDER_CONFIGS: Dict[str, Dict[str, Any]] = {
     },
     "openai": {
         "base_url": os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1"),
-        "default_model": os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
+        "default_model": resolve_model_from_env("OPENAI_MODEL", "openai"),
     },
     "mistral": {
         "base_url": os.getenv("MISTRAL_BASE_URL", "https://api.mistral.ai/v1"),
@@ -660,9 +662,11 @@ async def stream_chat_completion_events(
                         # partial text, which is the whole reason this path exists.
                         buffered: list[str] = []
 
-                        async def _tee(source=response.aiter_lines()):
+                        # বাংলা মন্তব্য: B023 — buf default-arg-এ bind করা হলো; একই list object,
+                        # _tee() একই iteration-এ consume হয়, তাই behavior হুবহু অপরিবর্তিত।
+                        async def _tee(source=response.aiter_lines(), buf=buffered):
                             async for raw_line in source:
-                                buffered.append(raw_line)
+                                buf.append(raw_line)
                                 yield raw_line
 
                         seen = 0

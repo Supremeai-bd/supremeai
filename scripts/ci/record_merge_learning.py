@@ -182,7 +182,7 @@ def main() -> None:
         print("error: GH_TOKEN required", file=sys.stderr)
         sys.exit(1)
 
-    pr = gh_api(f"/repos/{os.environ.get('GH_REPO', 'SaifulHaqueNiloy/supremeai')}/pulls/{args.pr}", token)
+    pr = gh_api(f"/repos/{os.environ.get('GH_REPO', 'Supremeai-bd/supremeai')}/pulls/{args.pr}", token)
     if not pr.get("merged_at"):
         # Open (not-yet-merged) PR is a legitimate state for the workflow_dispatch
         # backfill/recovery arm: a bot or human may dispatch against a PR's head
@@ -199,3 +199,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

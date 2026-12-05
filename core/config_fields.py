@@ -1,6 +1,7 @@
 """Pydantic field declarations for SupremeAI settings."""
 
 import os
+from decimal import Decimal
 from typing import Annotated, ClassVar
 
 from pydantic import AliasChoices, Field, SecretStr
@@ -69,6 +70,12 @@ class SettingsFieldsMixin:
         default=None,
         validation_alias=AliasChoices("STRIPE_WEBHOOK_SECRET"),
     )
+    # বাংলা মন্তব্য: SSLCommerz optional; credentials/explicit FX ছাড়া payment credit fail-closed।
+    sslcommerz_store_id: str | None = Field(default=None, validation_alias="SSLCOMMERZ_STORE_ID")
+    sslcommerz_store_password: SecretStr | None = Field(default=None, validation_alias="SSLCOMMERZ_STORE_PASSWORD")
+    bdt_exchange_rate: Decimal | None = Field(
+        default=None, validation_alias="BDT_EXCHANGE_RATE", gt=0, allow_inf_nan=False
+    )
     hf_api_key: str = Field(
         default="",
         validation_alias=AliasChoices("HF_API_KEY", "HUGGINGFACE_API_KEY"),
@@ -77,6 +84,24 @@ class SettingsFieldsMixin:
         default="",
         validation_alias="ROUTEME_API_KEY",
     )
+    # বাংলা মন্তব্য: LLM provider key field — llm_gateway/registry.py-র
+    # provider→attr ম্যাপ, performance_enhancer, admin metrics, health_check ও
+    # startup_validator এই নামগুলোই পড়ে, কিন্তু Settings-এ field ছিল না →
+    # AttributeError (model ছাড়া acompletion = mission auto-executor সবসময় FAILED)।
+    # hf_api_key-এর মতোই plain str; একাধিক key (comma/_N) rotation আগের মতোই
+    # registry pool env থেকে করে — এখানে শুধু base মান।
+    gemini_api_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+    )
+    openrouter_api_key: str = Field(default="", validation_alias="OPENROUTER_API_KEY")
+    groq_api_key: str = Field(default="", validation_alias="GROQ_API_KEY")
+    openai_api_key: str = Field(default="", validation_alias="OPENAI_API_KEY")
+    deepseek_api_key: str = Field(default="", validation_alias="DEEPSEEK_API_KEY")
+    nvidia_api_key: str = Field(default="", validation_alias="NVIDIA_API_KEY")
+    # বাংলা মন্তব্য (#1580): llm_gateway registry ও model_router `settings.mistral_api_key` পড়ে —
+    # ফিল্ড না থাকায় env-এ key থাকলেও mistral নিষ্ক্রিয় দেখাত।
+    mistral_api_key: str = Field(default="", validation_alias="MISTRAL_API_KEY")
     ci_webhook_secret: str = Field(
         default="",
         validation_alias=AliasChoices("CI_WEBHOOK_SECRET"),
@@ -229,10 +254,8 @@ class SettingsFieldsMixin:
             return "http://localhost:3000"  # is_local() guarded dev portal URL
         return ""
 
-    # CORS origins is implemented as a dynamic @property on SettingsSecretsMixin
-    # (see config_secrets.py). It must NOT be redeclared as a static Field here —
-    # a static Field on this mixin would shadow the property in the MRO and
-    # silently disable env-driven CORS validation (incl. STRICT_CORS_TEST bypass).
+    # বাংলা মন্তব্য (#1656): legacy cors_origins Settings-এর dynamic getter;
+    # static Field দিলে env/cache resolution shadow হবে। Portal fields নিচে আলাদা।
 
     # DERIVED from middleware/cors_policy.py, not copied. This block used to say
     # "kept in sync with cors_policy.py defaults" and then list a hand-typed
@@ -482,10 +505,7 @@ class SettingsFieldsMixin:
             "/api/admin/login",
             "/api/admin/totp-setup",
             "/api/admin/totp-verify",
-            "/api/admin/firebase-auth",
-            "/api/admin/firebase-login",
-            "/api/admin/firebase-totp-setup",
-            "/api/admin/firebase-totp-verify",
+            # বাংলা (#1580): Firebase admin-login path-গুলো সরানো (রুট নেই) — public allowlist সংকুচিত।
             "/api/v1/health",
             "/api/v1/health/",
             # AUDIT FIX (final-test): the liveness/readiness probes are exposed

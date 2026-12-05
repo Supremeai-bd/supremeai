@@ -14,7 +14,7 @@
  */
 
 import assert from "node:assert/strict";
-import { applyUnifiedDiff } from "./src/lib/unified_diff.js";
+import { applyUnifiedDiff, parseUnifiedDiff } from "./src/lib/unified_diff.js";
 
 interface GoldenCase {
   name: string;
@@ -26,6 +26,35 @@ interface GoldenCase {
 const h = (body: string[]) => ["--- a/file.txt", "+++ b/file.txt", "@@ -1,3 +1,3 @@", ...body].join("\n");
 
 const GOLDEN: GoldenCase[] = [
+  {
+    // বাংলা: transport metadata CRLF হলেও hunk bytes কখনো normalize নয়।
+    name: "CRLF git metadata and SQL hunk preserve exact bytes",
+    base: "-- old\r\nkeep\r\n",
+    diff: ["diff --git a/f b/f\r", "index 123abcd..456abcd 100644\r", "--- a/f\r", "+++ b/f\r", "@@ -1,2 +1,2 @@\r", "--- old\r", "+-- new\r", " keep\r", ""].join("\n"),
+    expected: "-- new\r\nkeep\r\n",
+  },
+
+  {
+    // বাংলা (#1190): সাধারণ git diff-এর metadata হাতে strip করতে হবে না।
+    name: "standard git diff index header accepted",
+    base: "before\n",
+    diff: ["diff --git a/f b/f", "index 123abcd..456abcd 100644", "--- a/f", "+++ b/f", "@@ -1 +1 @@", "-before", "+after", ""].join("\n"),
+    expected: "after\n",
+  },
+  {
+    // বাংলা: deletion-এর '-' + SQL '-- ' কখনো নতুন file header নয়।
+    name: "SQL comment and header-looking additions remain hunk data",
+    base: "-- old comment\nkeep\n",
+    diff: ["--- a/f", "+++ b/f", "@@ -1,2 +1,3 @@", "--- old comment", "+-- new comment", "+++ heading", " keep", ""].join("\n"),
+    expected: "-- new comment\n++ heading\nkeep\n",
+  },
+  {
+    name: "index metadata without file mode accepted",
+    base: "before\n",
+    diff: ["diff --git a/f b/f", "index 123abcd..456abcd", "--- a/f", "+++ b/f", "@@ -1 +1 @@", "-before", "+after"].join("\n"),
+    expected: "after\n",
+  },
+
   {
     // Diff ADDS a trailing newline: marker after the last "-" line only.
     name: "adds trailing newline at EOF",
@@ -89,6 +118,43 @@ interface GuardCase {
 
 const GUARDS: GuardCase[] = [
   {
+    name: "multiple git file sections rejected",
+    base: "a\n",
+    diff: ["diff --git a/f b/f", "--- a/f", "+++ b/f", "@@ -1 +1 @@", "-a", "+b", "diff --git a/g b/g", "--- a/g", "+++ b/g", "@@ -1 +1 @@", "-b", "+c"].join("\n"),
+    errorFragment: "multiple file",
+  },
+  {
+    name: "multiple bare file headers rejected",
+    base: "a\nz\n",
+    diff: ["--- a/f", "+++ b/f", "@@ -1 +1 @@", "-a", "+b", "--- a/g", "+++ b/g", "@@ -2 +2 @@", "-z", "+Z"].join("\n"),
+    errorFragment: "multiple file",
+  },
+  {
+    name: "malformed index metadata rejected",
+    base: "a\n",
+    diff: ["diff --git a/f b/f", "index arbitrary payload", "--- a/f", "+++ b/f", "@@ -1 +1 @@", "-a", "+b"].join("\n"),
+    errorFragment: "index metadata",
+  },
+  {
+    name: "late metadata rejected",
+    base: "a\n",
+    diff: ["--- a/f", "+++ b/f", "index 123abcd..456abcd 100644", "@@ -1 +1 @@", "-a", "+b"].join("\n"),
+    errorFragment: "index metadata",
+  },
+  {
+    name: "rename headers rejected",
+    base: "a\n",
+    diff: ["--- a/f", "+++ b/g", "@@ -1 +1 @@", "-a", "+b"].join("\n"),
+    errorFragment: "rename",
+  },
+  {
+    name: "unknown backslash marker rejected",
+    base: "a\n",
+    diff: ["--- a/f", "+++ b/f", "@@ -1 +1 @@", "-a", "+b", "\\ arbitrary marker"].join("\n"),
+    errorFragment: "newline marker",
+  },
+
+  {
     name: "creation diff rejected",
     base: "x\n",
     diff: ["--- /dev/null", "+++ b/f", "@@ -0,0 +1,1 @@", "+x"].join("\n"),
@@ -129,7 +195,16 @@ const GUARDS: GuardCase[] = [
   },
 ];
 
+// বাংলা: pre-push parser-ও শূন্য-count মিথ্যা header reject করবে, শুধু applier নয়।
 let passed = 0;
+for (const [header, body] of [
+  ["@@ -0,0 +1,1 @@", "-a\n+b"],
+  ["@@ -1,1 +0,0 @@", "-a\n+b"],
+]) {
+  assert.throws(() => parseUnifiedDiff(`--- a/f\n+++ b/f\n${header}\n${body}\n`), /line count/);
+  passed++;
+}
+
 for (const c of GOLDEN) {
   const result = applyUnifiedDiff(c.base, c.diff);
   assert.equal(result.result, c.expected, `golden case '${c.name}': exact output drift`);

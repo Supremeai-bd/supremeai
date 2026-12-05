@@ -25,10 +25,12 @@ class _FakeRouter:
         return {"text": "ok"}
 
 
-def _install_fake_model_router():
+def _install_fake_model_router(monkeypatch):
+    # বাংলা (#1580): monkeypatch.setitem — টেস্ট শেষে আসল brain.model_router ফিরিয়ে দেয়;
+    # সরাসরি sys.modules লেখায় fake মডিউল পুরো সেশনে leak করত (auto_test_generator red)।
     fake_module = types.ModuleType("brain.model_router")
     fake_module.ModelRouter = _FakeRouter
-    sys.modules["brain.model_router"] = fake_module
+    monkeypatch.setitem(sys.modules, "brain.model_router", fake_module)
 
 
 def _run(coro):
@@ -62,11 +64,11 @@ def test_propagates_fetch_failure_unchanged():
 
 
 @pytest.mark.unit
-def test_clean_page_without_injection_screen_field_still_proceeds():
+def test_clean_page_without_injection_screen_field_still_proceeds(monkeypatch):
     """A scraper copy with screening unavailable (screen_page=None) omits the
     key entirely — the guard must treat 'missing' the same as 'not flagged',
     not refuse by default."""
-    _install_fake_model_router()
+    _install_fake_model_router(monkeypatch)
     extractor = AIWebExtractor()
     clean_page = {"success": True, "url": "http://x", "title": "t", "content": "hello world"}
     with patch.object(extractor.scraper, "fetch_page", return_value=clean_page):
@@ -76,8 +78,8 @@ def test_clean_page_without_injection_screen_field_still_proceeds():
 
 
 @pytest.mark.unit
-def test_clean_page_with_explicit_false_flag_still_proceeds():
-    _install_fake_model_router()
+def test_clean_page_with_explicit_false_flag_still_proceeds(monkeypatch):
+    _install_fake_model_router(monkeypatch)
     extractor = AIWebExtractor()
     clean_page = {
         "success": True, "url": "http://x", "title": "t", "content": "hello world",

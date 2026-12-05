@@ -58,7 +58,6 @@ BASELINE_ROOT_SCRIPTS: Set[str] = {
     "feature_parity_baseline.json",
     "feature_parity_sentinel.py",
     "find_stub_data.py",
-    "free-tier-health-check.sh",
     "generate_api_health_report.py",
     "generate_doc_inventory.py",
     "generate_openapi.py",
@@ -121,7 +120,7 @@ def is_root_sprawl_path(filepath: str) -> bool:
     e.g. 'scripts/new_script.py' -> True
          'scripts/ci/sprawl_guard.py' -> False
     """
-    clean = filepath.replace("\\", "/").strip().lstrip("./")
+    clean = filepath.replace("\\", "/").strip().removeprefix("./")
     parts = clean.split("/")
     return len(parts) == 2 and parts[0] == "scripts"
 

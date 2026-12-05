@@ -395,7 +395,12 @@ def _module_from_path_token(token: str, modules: Dict[str, Path]) -> Optional[st
         if resolved:
             return resolved
     if token.endswith(".py"):
-        norm = token.lstrip("./")
+        norm = token.removeprefix("./")
+        # বাংলা মন্তব্য (#1495): graph-এর parent-relative script hints আগের মতো
+        # conservative রাখি; exact ../ segment বাদ, .github dot নয়। এটি runtime
+        # cwd/path-existence বা authorization-এর প্রমাণ নয় — কেবল module hint।
+        while norm.startswith("../"):
+            norm = norm.removeprefix("../")
         resolved = resolve_module(norm[: -len(".py")].replace("/", "."), modules)
         if resolved:
             return resolved
@@ -778,9 +783,10 @@ def compute_third_party_heads(root: Optional[Path] = None) -> Set[str]:
     changed the committed ``docs/generated/architecture_gap_map.json``. A tool
     whose output depends on the local venv cannot be a CI gate.
 
-    Import shadowing is why this matters: ``core/github/`` exists, so the name
-    ``github`` is ambiguous. ``from github import Github`` is PyGithub (external),
-    while ``from github.constitution import ...`` is ours. Resolving the ambiguity
+    Import shadowing is why this matters: when a repo directory shares its name
+    with an installed package, the name is ambiguous. The historical case was
+    ``core/github/`` (deleted in #1612): ``from github import Github`` is PyGithub
+    (external), while ``from github.constitution import ...`` was ours. Resolving the ambiguity
     by filesystem alone produced 60 false dangling references, including
     ``core.api.routes.dock_integrations -> github.Github`` where ``github`` is
     simply not installed in the analysis environment.
@@ -853,7 +859,7 @@ def _is_first_party_reference(dotted: str) -> bool:
 
     A name is first-party when its root is a directory (or module) in this repo.
     Third-party and stdlib roots are excluded, and a root that is BOTH ours and
-    installed externally (``core.github`` vs PyGithub) is resolved in favour of
+    installed externally (historically ``core.github`` vs PyGithub) is resolved in favour of
     ours only when the full name exists — otherwise it is ambiguous and dropped
     rather than reported as a breakage we cannot prove.
     """
@@ -1145,7 +1151,7 @@ def extract_dispatcher_edges(root: Path, modules: Dict[str, Path]) -> List[Edge]
             for match in re.finditer(
                 r"[\w./-]*(?:scripts|core|gateway|browser|skills|tests)/[\w./-]+\.py", text
             ):
-                token = match.group(0).lstrip("./")
+                token = match.group(0).removeprefix("./")
                 dst = _module_from_path_token(token, modules)
                 if dst:
                     edges.append(Edge(src=src, dst=dst, kind="dispatch"))
@@ -1281,6 +1287,17 @@ def compute_reachability(report: Report) -> Report:
     for edge in report.edges:
         outgoing[edge.src].add(edge.dst)
         incoming[edge.dst].add(edge.src)
+    # বাংলা মন্তব্য: Python dotted import-এ parent __init__.py-ও চলে; শুধু বাস্তব
+    # package initializer যুক্ত করি, sibling বা unrelated subtree নয়। Parent-এর
+    # নিজের import-ও একই BFS-এ চলবে; প্রতিবার graph local হওয়ায় rerun idempotent।
+    for module in report.modules:
+        parent = module.rpartition(".")[0]
+        while parent:
+            path = report.modules.get(parent)
+            if path is not None and path.name == "__init__.py":
+                outgoing[module].add(parent)
+                incoming[parent].add(module)
+            parent = parent.rpartition(".")[0]
     report.incoming = dict(incoming)
 
     # Opaque importers reach their own subtree.
@@ -1752,6 +1769,21 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
 
         if failed:
             return 1
+
+        # বাংলা মন্তব্য: কমিটেড আর্টিফ্যাক্ট বাসি হলে শুধু warning দেখাও (fail নয়)
+        stale_artifacts: list[str] = []
+        expected_mmd = render_mermaid(report)
+        expected_json = json.dumps(payload, indent=2) + "\n"
+        if not OUT_MMD.exists() or OUT_MMD.read_text(encoding="utf-8") != expected_mmd:
+            stale_artifacts.append(str(OUT_MMD.relative_to(ROOT)))
+        if not OUT_JSON.exists() or OUT_JSON.read_text(encoding="utf-8") != expected_json:
+            stale_artifacts.append(str(OUT_JSON.relative_to(ROOT)))
+        if stale_artifacts:
+            print(
+                f"\nWARNING: stale generated artifact(s): {', '.join(stale_artifacts)} "
+                "— run `python scripts/ci/architecture_gap_guardian.py --write` to refresh."
+            )
+
         if still_broken:
             print(
                 f"\nOK: no NEW dangling references and no new unreachable modules "

@@ -197,7 +197,7 @@ customer_ux:
 
 constitution:
   name: "SupremeAI — AGENTS.md (Universal Operating Constitution & Agent Bootstrap — Unified v3.1)"
-  rules_version: "3.4"
+  rules_version: "3.5"
   model: "kite-and-spool"
   philosophy_quote: "যতই ঘুড়ি উড়াও রাতে, নাটাই তো আমার হাতে।"
   philosophy_line: "Agent-কে ঘুড়ির মতো স্বাধীনভাবে উড়তে দাও; কিন্তু নাটাই সবসময় SupremeAI Admin / Control Plane-এর হাতে থাকবে।"
@@ -206,10 +206,12 @@ constitution:
   # a GENERATED file — the next regeneration would have deleted them. They are
   # rules, so they belong here.
   operator_creed:
-    - "Fastest, lightest, secure, zero-cost — and actually used. Every feature must earn its place."
-    - "Single source of logic: the same job always follows the same code path. A justified exception ships with a comment explaining why it exists."
-    - "Find a problem → fix it at the root. No over-engineering."
-    - "Never hoard defensive copies 'in case something breaks'. Fixing it a hundred times beats creating one layer of speculative waste."
+    - "Free-Tier, Dynamic & High Performance: পরিবর্তনশীল quota/config live API বা dynamic policy থেকে নিতে হবে (API unavailable হলে অনুমান নয়—UNKNOWN/safe fallback); প্রয়োজনীয় protocol constants-এর কারণ ও source স্পষ্ট থাকবে।"
+    - "Lightweight, DRY & Compatible: কোডবেস অযথা বড় না করা, ডুপ্লিকেট না করা, একই কাজের জন্য এক নিয়ম (ব্যতিক্রমে # বাংলা মন্তব্য:); compatible, supported ও security-patched stable সংস্করণ ব্যবহার।"
+    - "Beneficial-First Cleanup & Practical Resilience: ডিলিট করার আগে beneficial কি না যাচাই করে reuse করা; বাস্তব failure-risk অনুযায়ী বিদ্যমান fallback ও backup-ready থাকা।"
+    - "Root-Cause, Bounded Autonomy & No Infinite Stalls: ভবিষ্যতে যাতে আর না ঘটে সেজন্য রুট থেকে (guard/test সহ) ফিক্স; ঘোষিত scope-এ idempotent recovery এবং lease expiry ও ownership যাচাই করে recover করা।"
+    - "5-Layer Defense-in-Depth: (১) Rules → (২) Deterministic Hard Guards (authoritative) → (৩) LLM Intelligence → (৪) Tiny AI Gatekeeper (hard denial override নয়) → (৫) Multi-Step Verified Admin।"
+    - "Maximize Existing & Post-Deploy Smoke Check: যা আছে তা আরও ভালোভাবে ব্যবহার, যা নেই তা যুক্ত করে কাজে লাগানো এবং deploy-এর পর আসল লাইভ ফ্লো যাচাই করা।"
 
 living_protocols:
   # ── #4205 (admin-approved 2026-10-08): legacy group-branch lifecycle retired —
@@ -242,8 +244,8 @@ living_protocols:
     title: "8. Architecture Preservation & DRY 3-Pipeline Law (একক ৩-পাইপলাইন ও রিইউজিবিলিটি নীতি)"
     rule: "সিস্টেমের বিদ্যমান আর্কিটেকচার যেমন আছে হুবহু তেমন অক্ষত ও অপরিবর্তিত থাকবে যদি না পরিবর্তন একান্তই অপরিহার্য (Preserve architecture intact until it is must)। সিআই/সিডি ফ্র্যাগমেন্টেশন ও ফাইল স্প্রল বন্ধ করে DRY (Don't Repeat Yourself) ও Reusable কাঠামোর ৩টি একক পাইপলাইন বলবৎ থাকবে: (১) PR-এ থাকবে ১টি গেট (PR Gate — স্কোপ, লিজ, ভেরিফিকেশন ও পলিসি গার্ড), (২) Merge Train-এ থাকবে ১টি (Train Gate — ব্যাচ রোলআপ, সিকোয়েন্স ও ডিপেন্ডেন্সি হোল্ড), এবং (৩) Main-এ মার্জের পর থাকবে ১টি (Main CI/CD — টেস্ট, বিল্ড, পোস্ট-মার্জ রিলিজ ও জানিটর)। ডুপ্লিকেট রান বা বিক্ষিপ্ত ট্রিগার সম্পূর্ণ নিষিদ্ধ।"
   strict_sequential_priority:
-    title: "9. Strict Sequential Priority Resolution (অগ্রাধিকার অনুযায়ী একক-PR ফিক্স ও মার্জ নীতি — সম্পূর্ণ বাস্তবভিত্তিক)"
-    rule: "গ্রুপ বা স্বাধীন যেকোনো কাজের ক্ষেত্রে সমান্তরাল একাধিক PR নিয়ে টানাটানি এবং মাঝপথে `queue:hold`-এ PR জমিয়ে রাখা সম্পূর্ণ নিষিদ্ধ। একই গ্রুপের সব ইস্যু persistent issue branch-এ ক্রমানুসারে একের পর এক এজেন্ট সম্পন্ন করবে; PR তৈরি হবে কেবল READY ট্রানজিশনে (integration boundary — Persistent Branch Lifecycle দ্রষ্টব্য)। আর কিউতে থাকা সমস্ত ওপেন PR সর্বদা সর্বোচ্চ প্রায়োরিটি (Rank 1 / P0) অনুযায়ী এক-একটি করে মূল্যায়ন করা হবে: লোকাল ও CI টেস্ট ১০০% গ্রিন নিশ্চিত করে সরাসরি `main`-এ মার্জ সম্পন্ন করতে হবে এবং তারপরই কেবল পরবর্তী অধস্তন PR-এ হাত দেওয়া যাবে (Strict Sequential Priority Resolution)। এটি সিআই জ্যাম, ব্রাঞ্চ ড্রিফট, ডেডলক ও ক্রস-PR কনফ্লিক্ট চিরতরে নির্মূল করে সর্বোচ্চ গতি ও কার্যকারিতা নিশ্চিত করে। **PR Diff Size Limit:** প্রতিটি PR-এর diff অবশ্যই **১,০০,০০০ (100,000) অক্ষরের নিচে** রাখতে হবে (AI semantic verifier সীমা অনুযায়ী); পরিবর্তন এর চেয়ে বড় হলে একটি বড় PR না খুলে সেটিকে একাধিক ছোট, স্বয়ংসম্পূর্ণ অ্যাটমিক PR-এ ভাগ করে ক্রমানুসারে মার্জ করতে হবে।"
+    title: "9. Parallel PR Submission & Rank-Based Auto-Merge Queue (সমান্তরাল PR ও র‍্যাংক-ভিত্তিক অটো-মার্জ নীতি)"
+    rule: "এজেন্টরা নিজের কাজ শেষ করে যেকোনো সময় স্বাধীনভাবে শাখা ব্রাঞ্চে পুশ ও PR খুলতে পারবে — কিউতে অন্য PR ওপেন থাকলেও এজেন্ট নিজের PR জমা দেওয়া আটকে রাখবে না। একই গ্রুপের সব ইস্যু persistent issue branch-এ ক্রমানুসারে সম্পন্ন করে READY ট্রানজিশনে PR তৈরি হবে। কিউতে আসা সমস্ত ওপেন PR-এর ক্রম ও প্রায়োরিটি স্বয়ংক্রিয়ভাবে Rank সিস্টেম (`queue:rank-1`, `queue:rank-2`, ...) ও অটো-মার্জ কিউ পরিচালনা করবে: শুধু `queue:rank-1` PR-টি full CI পাস করে সরাসরি `main`-এ মার্জ হবে এবং মার্জ হওয়া মাত্রই পরবর্তী `queue:rank-2` স্বয়ংক্রিয়ভাবে `queue:rank-1` হয়ে জাগ্রত হবে। **PR Diff Size Limit:** প্রতিটি PR-এর diff অবশ্যই **১,০০,০০০ (100,000) অক্ষরের নিচে** রাখতে হবে (AI semantic verifier সীমা অনুযায়ী); পরিবর্তন এর চেয়ে বড় হলে একটি বড় PR না খুলে সেটিকে একাধিক ছোট, স্বয়ংসম্পূর্ণ অ্যাটমিক PR-এ ভাগ করে জমা দিতে হবে।"
   cross_repo_patch_protocol:
     title: "10. Bi-Directional Cross-Repo Patch Protocol (উভয় রিপোতে স্বয়ংক্রিয় প্যাচ ও পিআর নীতি)"
     rule: "যদি কোনো এজেন্ট একটি রিপোতে (যেমন supremeai বা supremeai-public) কাজ করার সময় লক্ষ্য করে যে অপর রিপোতেও সঙ্গতিপূর্ণ পরিবর্তন প্রয়োজন, তবে জটিল কোনো ম্যানুয়াল ধাপ ছাড়াই সরাসরি হেল্পার স্ক্রিপ্ট `python scripts/ci/create_cross_repo_patch.py --target <public|private> --slug <slug>` ব্যবহার করে স্ট্যান্ডার্ড git diff/patch তৈরি করবে, যা `.patches/<target>/<slug>.patch` (supremeai থেকে `.patches/public/*.patch`, supremeai-public থেকে `.patches/private/*.patch`) ফাইলে সংরক্ষিত হবে এবং ক্লেইমে 'Touching files:' হিসেবে ঘোষণা করবে। (অথবা সরাসরি `bridge_submit_patch`-এ `repo: \"supremeai-public\"` দিয়েও পাবলিক রিপোতে PR খোলা যাবে।) সোর্স রিপোর PR মার্জ হওয়া মাত্রই অটোমেটেড সিআই স্ক্রিপ্ট (`apply_cross_repo_patch.py`) টার্গেট রিপোতে স্বয়ংক্রিয়ভাবে নতুন ব্রাঞ্চ তৈরি করে প্যাচ অ্যাপ্লাই করবে এবং 'auto-sync' লেবেলযুক্ত PR ওপেন করবে। সার্কুলার লুপ প্রতিরোধে বটের তৈরি PR-এ এই অটোমেশন নিষ্ক্রিয় থাকবে **শুধু তখনই, যখন প্যাচ ফাইলটি ইতিমধ্যে টার্গেট রিপোতে merge হয়ে `.patches/` থেকে মুছে ফেলা হয়েছে** — অর্থাৎ লুপ বন্ধের আসল নিয়ম হলো: merge শেষে ইনপুট প্যাচ মুছে ফেলা। (`github.actor != 'github-actions[bot]'` শর্তটি 2026-11-23-এ সরানো হয়েছে, কারণ স্ক্রিপ্ট কখনো সরাসরি main-এ push করে না — সবসময় নতুন ব্রাঞ্চ ও PR খোলে।) ⚠️ **অবশিষ্ট ঝুঁকি:** প্যাচ ফাইলটি merge-এর পরেও `.patches/`-এ থেকে গেলে প্রতিটি পরবর্তী push-এ আবার sync চেষ্টা হবে (একই ব্রাঞ্চ-নামে force-push হয়ে আগের PR আপডেট হবে)। তাই merge-এর পর প্যাচ মোছা বাধ্যতামূলক। **Public-Thin Core-Private Rule:** `supremeai-public` সর্বদা কেবল thin UI ও thin Edge Relay হিসেবে থাকবে — কোনো নতুন core, admin, auth, বা AI বিজনেস লজিক কখনোই `supremeai-public`-এ যোগ করা যাবে না; এমন কোনো পরিবর্তন প্রয়োজন হলে `create_cross_repo_patch.py --target private` (বা `.patches/private/*.patch`) ব্যবহার করে সরাসরি প্রাইভেট `supremeai` রিপোতে যোগ করতে হবে। একইভাবে ইতিপূর্বে ভুলবশত কোনো প্রাইভেট/অ্যাডমিন/AI বিজনেস লজিক `supremeai-public`-এ যোগ হয়ে থাকলে তা `supremeai`-তে স্থানান্তর করে `supremeai-public` থেকে মুছে ফেলতে হবে, এবং `supremeai`-তে কোনো পাবলিক UI/ক্লায়েন্ট-অনলি কোড থাকলে তা `create_cross_repo_patch.py --target public` দিয়ে `supremeai-public`-এ পাঠিয়ে `supremeai` থেকে স্থায়ীভাবে মুছে ফেলতে হবে।"
@@ -252,7 +254,7 @@ living_protocols:
     rule: "MCP Tower-এ পূর্ণাঙ্গ GitHub Write/Push টুলস (`github_push_file`, `bridge_submit_patch`, `github_merge_pr`, `guardian_act`) সক্রিয়। তবে `main`-এ অন্ধ পুশ সম্পূর্ণ নিষিদ্ধ (fail-closed: main branch direct-push blocked)। সমস্ত কোড পরিবর্তন শাখা ব্রাঞ্চ (`agent/<issue>-slug`) বা ব্রিজ ওয়ার্ক অর্ডারে পুশ হবে এবং ৩-স্তর ভেরিফিকেশন ও CI Gate পাস করে মার্জ হবে। Progressive Disclosure (`tool-visibility.ts`)-এর কারণে অনেক টুল `tools/list`-এ লুকানো থাকে—নাম জানতে `tower_catalog` / `tower_describe` ও কল করতে `tower_invoke` (বা সরাসরি `tools/call`) ব্যবহার করো। `bridge_submit_patch` শুধু `supremeai` টার্গেট করে; `supremeai-public`-এ পুশ করতে `github_push_file` + `github_merge_pr`-এ `repo: \"supremeai-public\"` দাও। এছাড়া এপিআই টেস্টিংয়ের জন্য Hoppscotch (`api-schemas/hoppscotch/`) এবং লাইভ ট্র্যাফিক মনিটরিংয়ে Umami Analytics ক্লাউড এজ-এ কনফিগার করা।"
   no_compromise_hard_cut:
     title: "12. No-Compromise Hard Cut (জিরো-ওয়েস্ট ও রুট-ক্লিনআপ নীতি)"
-    rule: "অপ্রয়োজনীয়, ডুপ্লিকেট, স্ট্যাটিক বা ডেড কোড/ট্যাব/ফ্ল্যাগ/অপশন 'পাছে কিছু ভেঙে যায়' ভেবে ডিফেন্সিভ কপি বা সাব-ট্যাব হিসেবে রেখে দেওয়া সম্পূর্ণ নিষিদ্ধ। একবারে সাহস করে রুট থেকে কেটে (Hard Cut) বাদ দিতে হবে এবং যে কয়টা ইম্পোর্ট বা টেস্ট ভাঙে, সেগুলো সাথে সাথে ফিক্স ও ভেরিফাই করতে হবে। শুধু তখনই কোড রাখা বা ওয়্যার করা যাবে, যখন তার ব্যাকএন্ড/স্টোর ক্যাপাবিলিটি সত্যিকারের ব্যবহৃত ও কার্যকর।"
+    rule: "অপ্রয়োজনীয়, ডুপ্লিকেট, স্ট্যাটিক বা ডেড কোড/ট্যাব/ফ্ল্যাগ/অপশন 'পাছে কিছু ভেঙে যায়' ভেবে ডিফেন্সিভ কপি বা সাব-ট্যাব হিসেবে রেখে দেওয়া সম্পূর্ণ নিষিদ্ধ। একবারে সাহস করে রুট থেকে কেটে (Hard Cut) বাদ দিতে হবে এবং যে কয়টা ইম্পোর্ট বা টেস্ট ভাঙে, সেগুলো সাথে সাথে ফিক্স ও ভেরিফাই করতে হবে। শুধু তখনই কোড রাখা বা ওয়্যার করা যাবে, যখন তার ব্যাকএন্ড/স্টোর ক্যাপাবিলিটি সত্যিকারের ব্যবহৃত ও কার্যকর। তাৎক্ষণিক ভাঙনের ভয়ে (short-term safe play) অপ্রয়োজনীয় জটিলতা রেখে দিলে দীর্ঘমেয়াদে সিস্টেম অচল হয়ে পড়ে; তাই যা রাখা সত্যিই লাভজনক তা রেখে, যা বাদ দেওয়া দরকার তা এখনই কেটে দিয়ে যা ভাঙে তা সাথে সাথেই ফিক্স ও ভেরিফাই করে নেওয়া বাধ্যতামূলক।"
   ai_decision_evidence:
     title: "13. AI Decision Evidence & Safe Learning (এআই সিদ্ধান্তের প্রমাণ)"
     rule: >-
@@ -306,6 +308,12 @@ living_protocols:
       (`kind`: `decision_record` বা `knowledge_share`) ভ্যালিডেটেড JSON পাঠিয়ে সরাসরি
       `ai_decision_candidates` (`pending_verification`)-এ স্টেজ করতে পারবে।
 
+  learn_from_mistakes:
+    title: "17. Learn From Mistakes & Systemic Prevention (ভুল থেকে শেখা ও স্থায়ী প্রতিরোধ)"
+    rule: "শুধু নিয়ম লিখে রাখাই যথেষ্ট নয়—প্রতিটি ভুল বা ব্যর্থতা থেকে শিখতে হবে: কীভাবে ও কেন ভুল হলো তা বিশ্লেষণ করে কোড, CI গার্ড বা অটোমেটেড চেক বসাতে হবে যাতে ভবিষ্যতে একই ভুল আর কখনো না ঘটে।"
+  right_sized_issue_scope:
+    title: "15. Right-Sized Issue Scope & Partial-Fix Tracking (সুষম ইস্যু ও আংশিক ফিক্স নীতি)"
+    rule: "নতুন ইস্যু তৈরির সময় খেয়াল রাখতে হবে যেন তা খুব ছোট/তুচ্ছ (১-২ লাইনের অপ্রয়োজনীয় মাইক্রো-টাস্ক) না হয়, আবার খুব বড় বা মাল্টি-সেশন EPIC-ও না হয়। প্রতিটি ইস্যু এমন সুষম (right-sized) হতে হবে যেন তা ১টি স্বয়ংসম্পূর্ণ, অর্থবহ PR-এ (৩-স্তর ভেরিফিকেশনসহ) নির্বিঘ্নে সম্পন্ন ও মার্জ করা যায়। কোনো বড় ইস্যুর আংশিক ফিক্স করলে: (১) ফিক্স করা অংশের জন্য নতুন atomic issue ও PR জমা দিতে হবে, এবং (২) পুরোনো ইস্যুটি ডিলিট না করে শুধু বাকি (unfinished) অংশটুকু রেখে update করতে হবে।"
 bootstrap:
   - step: "git fetch origin --prune && cat AGENTS.md"
     note: "সেশন শুরুতে সর্বদা main sync ও AGENTS.md পড়ো — rules পরিবর্তন হয়েছে কিনা দেখো"
@@ -323,79 +331,112 @@ bootstrap:
     note: "স্বাধীন কাজের ক্ষেত্রে বা সম্পূর্ণ গ্রুপের কাজ শেষ হলে একক PR খোলো এবং অবিলম্বে has-pr লেবেল দাও"
 
 # Automated System Gates — system enforcement (Rule 22, #2251).
-# wired=true  → an active CI job BLOCKS on violation today.
-# wired=false → registered contract; enforcement lands in a follow-up issue.
+# status: enforced → this repo's CI BLOCKS on violation today (wired=true, `enforcer` runs in `workflow`).
+#         superseded / public_only / planned → not run by this repo's CI (wired=false); see each entry.
+# বাংলা ইতিহাস (#1580 audit → rules-reorg, 2026-12-04): আগে ১২টি gate-ই `wired: true` + অস্তিত্বহীন
+# pr.yml/main.yml দাবি করত (কেউ gates.py চালাত না)। মালিকের সিদ্ধান্তে প্রতিটির সৎ অবস্থা নিচে।
 gates:
+  # বাংলা (#1580 rules-reorg, owner 2026-12-04): প্রতিটি gate-এর `status` —
+  #   enforced    = এই repo-র CI আসলেই চালায় (`enforcer` স্ট্রিং workflow-এ থাকতে হবে)
+  #   superseded  = বর্তমান সিস্টেমের ভালো ব্যবস্থা জায়গা নিয়েছে (`superseded_by`)
+  #   public_only = শুধু Supremeai-bd/supremeai-public-এ চলে (বাইরের এজেন্টদের claim-শৃঙ্খলা)
+  #   planned     = নিয়ম বহাল, enforcement পরিকল্পিত (`planned`)
+  # চুক্তি লক: tests/ci/test_constitution_gate_wiring.py। AGENTS.md-র টেবিল এখান থেকে জেনারেট হয়।
   lease_gate:
     title: "Lease Gate"
     blocks_when: "PR head branch লেখকের leased slot-এর বাইরে (bot slot-mismatch), বা mesh lease মেয়াদ শেষ"
-    wired: true
-    workflow: "pr.yml"
+    status: superseded
+    wired: false
+    workflow: "ops-maintenance.yml"
+    superseded_by: "Tower claim-expiry watchdog (#1435) + scripts/ci/claim_lease.py + ops-maintenance 'Reconcile issue claims' — lease মেয়াদ নিজে থেকেই রিলিজ হয়"
   verification_gate:
     title: "Verification Gate"
-    blocks_when: "PR description-এ Test Evidence সেকশন নেই (টেস্ট লগ/কমান্ড আউটপুট ছাড়া PR BLOCK)"
-    wired: true
-    workflow: "pr.yml"
+    blocks_when: "PR description-এ Test Evidence সেকশন নেই (টেস্ট লগ/কমান্ড আউটপুট ছাড়া) — advisory: warning annotation"
+    status: advisory
+    wired: false
+    workflow: "unified-pipeline.yml"
+    job: "guardian-preflight"
+    enforcer: "constitution/gates.py verification"
+    advisory_reason: "CI নিজেই merge revision-এ পুরো টেস্ট চালায় — PR body-র Test Evidence প্রমাণ নয়, শুধু রিভিউয়ার-সহায়ক; তাই SYSTEM_GATES_MODE=warn (merge-ব্লকার নয়)"
   scope_gate:
     title: "Scope Gate"
     blocks_when: "claim-এ declare করা 'Touching files:'-এর বাইরের ফাইল PR-এ বদলালে BLOCK"
-    wired: true
-    workflow: "pr.yml"
+    status: public_only
+    wired: false
+    workflow: "pr-claim-gate.yml"
+    repo: "Supremeai-bd/supremeai-public"
+    enforcer: "scripts/ci/pr_claim_gate.py"
   collision_gate:
     title: "Collision Gate"
     blocks_when: "অন্য open PR-এর ফাইলের সাথে direct overlap হলে BLOCK"
-    wired: true
-    workflow: "pr.yml"
+    status: superseded
+    wired: false
+    workflow: "unified-pipeline.yml"
+    superseded_by: "Rank-1 PR queue (একবারে একটি PR full CI + merge) + auto-update-open-prs + merge-revision verification (verify-pr); public repo-তে pr-claim-gate.yml-ও চালায়"
   self_merge_gate:
     title: "Self-Merge Gate"
     blocks_when: "নিজের PR নিজে approve/merge করলে BLOCK"
-    wired: true
-    workflow: "pr.yml"
-    enforced_by: "gates.py run_self_merge_gate (#2397) — self-approval + merged_by==author অডিট"
+    status: superseded
+    wired: false
+    workflow: "unified-pipeline.yml"
+    superseded_by: "tiny_brain_pr_guard.owner_approval (PR লেখকের নিজের approval গণ্য নয়) + merge শুধু pipeline-এর merge-verified-pr bot করে"
   test_guard_gate:
     title: "Test Guard"
-    blocks_when: "test delete/skip/threshold-নামানো হলে BLOCK"
+    blocks_when: "test delete/skip/threshold-নামানো/known-red baseline বাড়ানো/--deselect যোগ হলে BLOCK (owner বর্তমান head-এ Approve দিলে ব্যতিক্রম)"
+    status: enforced
     wired: true
-    workflow: "pr.yml"
-    enforced_by: "gates.py run_test_guard_gate (#2397) — টেস্ট-ফাইল ডিলিট + skip/xfail যোগ ডিটেকশন; threshold-নামানো follow-up"
+    workflow: "unified-pipeline.yml"
+    job: "guardian-preflight"
+    enforcer: "constitution/gates.py test_guard"
+    enforced_by: "unified-pipeline guardian-preflight → .github/scripts/constitution/gates.py test_guard (trusted base, fail-closed) — টেস্ট-ফাইল ডিলিট/নন-টেস্টে rename + নেট-নতুন skip/xfail/only + coverage threshold নামানো/সরানো (fail_under, --cov-fail-under, vitest/jest thresholds) + ratchet_baselines-এ known-red বৃদ্ধি + নেট-নতুন --deselect; config/owner_approvers.json-এর বর্তমান-head Approve = ব্যতিক্রম"
   post_merge_watch:
     title: "Post-Merge Watch"
     blocks_when: "merge-এর ১৫ মিনিটের মধ্যে main লাল হলে (watchdog admin-alert — কোনো অন্ধ auto-revert নয়, revert সিদ্ধান্ত অ্যাডমিনের নাটাইয়ে)"
-    wired: true
-    workflow: "main.yml"
-    enforced_by: "main.yml post-merge watchdog job — ১৫-মিনিট watchdog, লাল হলে admin-alert; auto-revert অ্যাডমিনের নাটাইয়ে"
+    status: superseded
+    wired: false
+    workflow: "unified-pipeline.yml"
+    superseded_by: "merge-এর আগেই merge revision টেস্ট (verify-pr) + deploy-and-verify + render-mesh-parity + rollback lane + Tower federated CI watcher"
   predecessor_gate:
     title: "Predecessor Group Merge Hold Gate"
-    blocks_when: "পূর্ববর্তী গ্রুপ (Predecessor Group) সম্পূর্ণ না হলে পরবর্তী গ্রুপের PR queue:hold ছাড়া মার্জ করা নিষিদ্ধ"
+    blocks_when: "পূর্ববর্তী গ্রুপ (খোলা group/<pred> PR বা খোলা group:<pred> issue) সম্পূর্ণ না হলে পরবর্তী গ্রুপের PR-এর CI লাল — predecessor land করার পর re-run। queue:hold একা যথেষ্ট নয় (queue এই লেবেল মানে না)"
+    status: enforced
     wired: true
-    workflow: "pr.yml"
-    enforced_by: "gates.py run_predecessor_gate (#2408) — cross-group dependency & hold enforcement"
+    workflow: "unified-pipeline.yml"
+    job: "guardian-preflight"
+    enforcer: "constitution/gates.py predecessor"
+    enforced_by: "unified-pipeline guardian-preflight → .github/scripts/constitution/gates.py predecessor (trusted base) — group-বিহীন/নির্ভরতা-বিহীন PR-এ তাৎক্ষণিক পাস; predecessor-স্ট্যাটাস অজানা হলে in-flight ধরা (fail-closed)"
   claim_gate:
     title: "Claim Gate (claim-before-work)"
     blocks_when: "PR লেখকের linked issue-এ valid claim (assignee / Atomic Claim comment / group participation) নেই — claim ছাড়া PR BLOCK। supremeai-* এজেন্ট-লেখক কখনো exempt নয় (OWNER association-ও বট-অ্যাকাউন্টকে বাইপাস দেয় না); মানুষ (OWNER/MEMBER/COLLABORATOR) advisory"
-    wired: true
-    workflow: "pr.yml"
-    enforced_by: "gates.py run_claim_gate (#2644) — atomic_claim.sh এর audit-trail comment + assignees + group:<name> sibling claims থেকে claim-evidence যাচাই"
+    status: public_only
+    wired: false
+    workflow: "pr-claim-gate.yml"
+    repo: "Supremeai-bd/supremeai-public"
+    enforcer: "scripts/ci/pr_claim_gate.py"
   discovery_gate:
     title: "Discovery Disclosure Gate (Charter Rule #7 flywheel)"
-    blocks_when: "PR body-তে discovery-মার্কার (discovered/found/পাওয়া গেছে + bug/vulnerability/root-cause) থাকলে 'Discovery issue: #N' রেফারেন্স বাধ্যতামূলক — মার্কার ছাড়া ফাইল করা discovery কমেন্টেই মরে যেত"
-    wired: true
-    workflow: "pr.yml"
-    enforced_by: "gates.py run_discovery_gate (#2528) — scripts/agents/create_issue.py --type discovery ফাইল করে 'paste into your PR body: Discovery issue: #N' লাইন প্রিন্ট করে; gate-ই সেই চুক্তি এনফোর্স করে (zero-caller স্ক্রিপ্টটির প্লাগ)"
-
-
+    blocks_when: "PR body-তে discovery-মার্কার (discovered/found/পাওয়া গেছে + bug/vulnerability/root-cause) থাকলে 'Discovery issue: #N' রেফারেন্স বাধ্যতামূলক — মার্কার ছাড়া ফাইল করা discovery কমেন্টেই মরে যেত — advisory: warning annotation"
+    status: advisory
+    wired: false
+    workflow: "unified-pipeline.yml"
+    job: "guardian-preflight"
+    enforcer: "constitution/gates.py discovery"
+    advisory_reason: "মার্কার-রেজেক্স সাধারণ prose-এ false-positive দিতে পারে — তাই SYSTEM_GATES_MODE=warn: রেফারেন্স না থাকলে warning annotation, merge-ব্লকার নয়"
   topological_sequence_gate:
     title: "Topological Sequence Gate (#2682)"
     blocks_when: "PR শুধু Layer 4/5 (API/Frontend) ফাইল বদলায় অথচ নিচের কোনো লেয়ারের (Schemas/Tools/Workers/Core) ফাইল স্পর্শ না করে এবং PR body-তে '## Reflection Evidence' (why + alternatives_rejected) না থাকলে BLOCK — অন্ধ UI/API-প্রথম কোডিং নিষিদ্ধ"
-    wired: true
-    workflow: "pr.yml"
-    enforced_by: "scripts/ci/audit_suite.py audit_topological_sequence (#2682) — topological dependency checker; PR Gate-এ পৃথক স্টেপ"
+    status: superseded
+    wired: false
+    workflow: "unified-pipeline.yml"
+    superseded_by: "ai-evaluate-and-approve + ai_semantic_pr_verifier (high-risk semantic review) — লেয়ার-ক্রমের যান্ত্রিক নিয়মের চেয়ে বাস্তব ঝুঁকি-পর্যালোচনা"
   branch_creation_gate:
     title: "Branch Creation Guard (no-branch-without-claim)"
     blocks_when: "এজেন্ট-actor এমন branch তৈরি করলে যাতে issue-number নেই, বা issue বন্ধ/অনুপস্থিত, বা actor-এর সেই issue-তে Atomic Claim/assignee নেই — branch-ই delete + issue-এ ব্যাখ্যা-কমেন্ট (self-heal; মানুষ-actor advisory-allow, বিদ্যমান branch grandfathered)"
-    wired: true
+    status: public_only
+    wired: false
     workflow: "branch-creation-guard.yml"
-    enforced_by: "branch_creation_guard.py (#2907) — on:create workflow; gates.py-র extract_claim_agents + claim_matches (#2891 identity-fix সহ) রিইউজ; policy SSOT rules.yml → branch_creation_policy"
+    repo: "Supremeai-bd/supremeai-public"
+    enforcer: "scripts/ci/branch_creation_guard.py"
 
 self_merge_policy:
   block_self_approval: true
@@ -617,6 +658,22 @@ test_guard_policy:
   # merge-train retirement (#3206 Phase 1, from PR #3138 audit) মুছে ফেলেছে।
   allow_deleted_paths:
     - tests/test_merge_train_rollup.py
+  # বাংলা (#1580 rules-reorg): skip/xfail স্ট্রিং যেখানে টেস্ট-ডেটা (ডিটেক্টরের নিজের টেস্ট) — আসল skip নয়।
+  # এই তালিকা protected path-এ (rules.yml) — যোগ করতে owner approval লাগে।
+  allow_skip_marker_paths:
+    - tests/test_s07_pr_evaluator.py
+    - .github/scripts/constitution/tests/test_test_guard_gate.py
+  # guardian-preflight-এ fail-closed: API বা patch না পেলে BLOCK (যাচাই-অসম্ভব ≠ পাস)।
+  api_unavailable: block
+  missing_patch: block
+  # বাংলা (#1580 rules-reorg ধাপ ২): টেস্ট-মান দুর্বল করার বাকি পথ — coverage threshold নামানো/সরানো,
+  # shrink-only known-red baseline বাড়ানো, নেট-নতুন `--deselect`।
+  lowered_thresholds: block
+  ratchet_baselines:
+    - config/ci/full-suite-baseline.json
+  # owner (config/owner_approvers.json, PR লেখক নয়) বর্তমান head-এ Approve দিলে ব্যতিক্রম — বৈধ baseline
+  # বৃদ্ধি (নতুন dependency-র জন্য red) বা পরিকল্পিত threshold-পরিবর্তন।
+  owner_override: true
 
 # Pipeline Failure Register v2 policy (#2928+#2935 — ডায়নামিক ট্র্যাকিং + এক-গ্রুপ-
 # প্রতি-ব্যর্থতা-ইস্যু)। বাংলা: (১) অ্যাডমিন-নির্দেশ "any new pipeline added we
@@ -728,12 +785,20 @@ docs_garbage_policy:
     - "docs/S0*.md"
     - "docs/SEQ*.md"
     - "docs/AUTONOMOUS_TRANSIT_PIPELINE.md"
+    # বাংলা (২০২৬-১২-০৩ nightly sweep লাল): engineering runbook ও dated review receipt — স্থায়ী, বৈধ বিভাগ।
+    - "docs/engineering/**"
+    - "docs/reviews/**"
+    - "docs/MULTI_AGENT_PR_PIPELINE_ARCHITECTURE.md"
 
 predecessor_policy:
   group_dependencies:
     foundation-closeout: pipeline-governance
   hold_label: "queue:hold"
   group_branch_prefix: "group/"
+  # বাংলা (#1580 rules-reorg ধাপ ২): queue `queue:hold` মানে না (sync_pr_queue_labels.HOLD_LABELS) — লেবেলে পাস
+  # দিলে queue PR merge করে ফেলত। তাই predecessor খোলা থাকলে লেবেল থাকুক বা না থাকুক BLOCK।
+  hold_satisfies_gate: false
+  api_unavailable: "advisory"
 
 # ── #3088: canonical governance model — taxonomy + fingerprint + contract ──
 group_taxonomy:
@@ -846,6 +911,7 @@ hard_rules:
   pr_pipeline_cascade: "PR-পাইপলাইন ক্যাসকেড শৃঙ্খলা (Lowest-First Cascade): একাধিক খোলা PR-এ সর্বাপেক্ষা প্রাচীনতম/নিম্নতম নম্বরের PR আগে সমাধান-মার্জ-ক্লোজ করতে হবে — পরবর্তী প্রতিটি PR তখন অটো-ব্রাঞ্চ-আপডেট + একবার CI-রিরান পায়, সব-একসাথে-রিরানের রানটাইম-অপচয় বন্ধ। পুরনো PR-এ সমস্যা পেলে আগে সেটি ঠিক; নতুন-কাজের পরিবর্তন পুরনো PR-এ খাপে গেলে পুরনো PR-ব্রাঞ্চেই এক-পাসে push বাধ্যতামূলক। স্টেল-ব্রাঞ্চ main-কনটেন্টে সিঙ্ক করে neutralize-যোগ্য; মার্জ-রিগ্রেশন-ধারী স্টেল PR মার্জ নিষিদ্ধ।"
   issue_hygiene_bundle_first: "ইস্যু-স্বাস্থ্যবিধি ও বান্ডেল-প্রথম (Issue Hygiene & Bundle-First): নতুন ইস্যু তৈরি শেষ-অবলম্বন — আগে বিদ্যমান খোলা ইস্যুতে বান্ডেল-যোগ্যতা যাচাই। নতুন ফাইল-করা ইস্যু অসম্পূর্ণ-অবস্থায় অন্য এজেন্টের হাতে যাওয়া রোধে: ফাইল → সাথে-সাথে claim (work_claim) → ইস্যু-সমৃদ্ধকরণ → তারপর কাজ-চালিয়ে-যাওয়া অথবা unclaim (bridge_work_release)। প্রতি-সেশনে খোলা-ইস্যু-বোর্ড পুনঃগণনা ও obsolete/ডুপ্লিকেট চিহ্নিতকরণ শৃঙ্খলা-অংশ।"
   owner_action_queue_protocol: "অনার অ্যাকশন কিউ প্রোটোকল (Owner Action Queue Protocol): admin-এর জন্য একটিমাত্র dedicated action document থাকবে — GitHub Issue #966 (marker: owner-action-queue v1), রিপোতে আলাদা কোনো queue-file তৈরি নিষিদ্ধ। AI agents সেখানে শুধু admin-এর জন্য নতুন task যোগ করতে পারবে (Pending সেকশনে, ইউনিক id: OA-NNN সহ, added_by ও date বাধ্যতামূলক) — duplicate task একই id বা একই বিষয়ে নিষিদ্ধ, এবং কোনো agent কখনো status: done মার্ক করতে বা বিদ্যমান entry এডিট করতে পারবে না। কেবল admin নিজের কাজ শেষ করে entry-টি Done সেকশনে সরিয়ে status: done + done_by: admin দেবেন। scripts/ci/owner_action_queue_guard.py ফরম্যাট, ইউনিক আইডি ও এই অনুমতি-সীমা lint করে।"
+  found_problem_fix_or_file: "কাজের সময় পাওয়া সমস্যা — ঠিক করো, নয়তো ইস্যু করো (Found-Problem: Fix or File): কাজের মাঝে কোনো বাগ, ঝুঁকি, ভুল ডক বা ভাঙা গার্ড চোখে পড়লে উপেক্ষা করা নিষিদ্ধ। ছোট, নিরাপদ ও চলতি কাজের স্কোপে খাপ খেলে সাথে সাথে root-এ ঠিক করো (Touching Files-এ ঘোষণা করে, ৩-স্তর যাচাইসহ)। স্কোপের বাইরে, ঝুঁকিপূর্ণ বা admin-সিদ্ধান্ত-সাপেক্ষ হলে ঠিক না করে একই সেশনেই ইস্যু ফাইল করো (আগে বিদ্যমান খোলা ইস্যুতে বান্ডেল-যাচাই — issue_hygiene_bundle_first), যাতে থাকবে প্রমাণ (file:line বা কমান্ড-আউটপুট), প্রভাব ও প্রস্তাবিত ফিক্স; তারপর PR/রিপোর্টে সেই ইস্যু-লিংক দাও। শুধু চ্যাটে বা মনে রেখে 'পরে দেখব' বলা নিষিদ্ধ।"
 freedoms:
   - "সমাধানের বাস্তবসম্মত অ্যাপ্রোচ ও ডিজাইন প্যাটার্ন নিজে বেছে নাও।"
   - "১ম এজেন্টের সাজেশনের সাথে নিজের কোড অ্যানালাইসিস মিলিয়ে সবচেয়ে সেরা সমাধান বেছে নেওয়ার পূর্ণ স্বাধীনতা কোডারের রয়েছে।"
@@ -1059,7 +1125,8 @@ scope_policy:
 # Verification Gate policy.
 verification_policy:
   min_evidence_chars: 40
-  section_names: ["Test Evidence", "Tests", "পরীক্ষা", "টেস্ট এভিডেন্স"]
+  # বাংলা (#1580 rules-reorg ধাপ ২): "Verification"/"যাচাই" শিরোনামও (বাস্তব PR-গুলো এভাবেই লেখে) — advisory গেট।
+  section_names: ["Test Evidence", "Tests", "পরীক্ষা", "টেস্ট এভিডেন্স", "Verification", "যাচাই"]
   output_markers:
     ["passed", "PASSED", "ok.", "OK (", " All tests passed", "✓", "✔", "pytest", "vitest", "unittest", "bun test"]
 

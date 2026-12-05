@@ -48,11 +48,14 @@ import {
 } from "./improvement.js";
 import {
   assessRemediation,
+  buildMergedTierRules,
   classifyChangeTier,
   type MergeAuthority,
   type RemediationAssessment,
   type TierClassification,
+  type TierRule,
 } from "./policy.js";
+import { resolveTierOverrides, resolveImprovementPolicy } from "../dynamic/policy-rules.js";
 import { nowTimestamp } from "../lib/timestamps.js";
 
 export interface GuardianPrRef {
@@ -109,6 +112,7 @@ function deltaFrom(files: PullRequestFileEvidence[], scopePrefixes: string[]): S
 export function evaluateEvidence(
   bundle: EvidenceBundle,
   policy: ImprovementPolicy = DEFAULT_IMPROVEMENT_POLICY,
+  tierRules?: TierRule[],
 ): GuardianEvaluation {
   const { pr, files } = bundle;
   const scopePrefixes = bundle.scopePrefixes ?? [];
@@ -118,7 +122,7 @@ export function evaluateEvidence(
   const report = buildRegressionReport(outcomes, policy);
   const score = computeImprovementScore(outcomes, policy);
   const remediation = assessRemediation(report.regressedMetrics);
-  const tier = classifyChangeTier(files.map((f) => f.filename));
+  const tier = classifyChangeTier(files.map((f) => f.filename), tierRules);
 
   const reasons: string[] = [
     `Evaluated ${files.length} changed file(s): +${pr.additions}/-${pr.deletions} lines; metrics derived from the diff only.`,
@@ -257,7 +261,12 @@ export class GuardianService {
 
   async evaluatePullRequest(prNumber: number, opts: EvaluateOptions = {}): Promise<GuardianEvaluation> {
     const bundle = await this.gatherEvidence(prNumber, opts);
-    return evaluateEvidence(bundle, opts.policy ?? DEFAULT_IMPROVEMENT_POLICY);
+    // Phase 2 (B9): resolve DB-backed tier overrides; DB down → static TIER_RULES (fail-closed)
+    // Phase 2 (B11): resolve DB-backed improvement policy; DB down → static default (fail-closed)
+    const improvementPolicy = opts.policy ?? await resolveImprovementPolicy(DEFAULT_IMPROVEMENT_POLICY);
+    const tierOverrides = await resolveTierOverrides();
+    const tierRules = buildMergedTierRules(tierOverrides);
+    return evaluateEvidence(bundle, improvementPolicy, tierRules);
   }
 
   /**

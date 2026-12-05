@@ -21,6 +21,7 @@ Exit codes:
   0 -> no required (blocking) issues found (warnings are still printed)
   1 -> at least one required table/column/index/function is missing
   2 -> could not connect / contract file missing / other setup error
+  3 -> skipped / could not verify (e.g. IPv6 unreachable in CI): UNKNOWN, NOT a pass
 
 Usage:
   DATABASE_URL=postgresql://... python scripts/ci/check_database_schema.py
@@ -100,7 +101,7 @@ def get_db_url() -> str:
 
 def verify_readonly_identity(conn) -> None:
     """Fail loudly (not just quietly proceed) if this connection is not what
-    we expect: a genuinely read-only session, ideally under the dedicated
+    we expect: a genuinely read-only session under the dedicated
     ci_schema_check_ro role. This is a safety check so a misconfigured
     DB_SCHEMA_CHECK_URL secret can never accidentally point this job at a
     privileged/writable credential.
@@ -122,11 +123,13 @@ def verify_readonly_identity(conn) -> None:
 
     if current_user != "ci_schema_check_ro":
         print(
-            f"WARNING: connected as '{current_user}', not the dedicated "
-            "'ci_schema_check_ro' role. This still works because the session "
-            "is enforced read-only, but using a dedicated least-privilege "
-            "role is strongly recommended (set DB_SCHEMA_CHECK_URL)."
+            "ERROR: DB_SCHEMA_CHECK_URL must use the dedicated "
+            "'ci_schema_check_ro' role. A read-only transaction does not "
+            "make an administrative credential least-privilege.",
+            file=sys.stderr,
         )
+        # বাংলা মন্তব্য (#1492): session flag দিয়ে privileged identity বৈধ হয় না।
+        sys.exit(2)
 
 
 def fetch_live_schema(
@@ -291,23 +294,26 @@ def main() -> int:
     contract = load_contract()
     db_url = get_db_url()
 
+    conn = None
     try:
         conn = psycopg2.connect(db_url, connect_timeout=10)
         conn.set_session(readonly=True, autocommit=True)
     except Exception as exc:
-        print(f"ERROR: could not connect to database: {exc}", file=sys.stderr)
-        if "Network is unreachable" in str(exc) and "supabase" in db_url.lower():
-            print("\n⚠️ WARNING: Supabase IPv6 connection blocked by GitHub Actions.", file=sys.stderr)
-            print("Skipping schema check gracefully. To enable this check, set DB_SCHEMA_CHECK_URL to an IPv4 (Supavisor Pooler) string.", file=sys.stderr)
-            # Write to github step summary if available
-            summary_file = os.environ.get("GITHUB_STEP_SUMMARY")
-            if summary_file:
-                with open(summary_file, "a") as f:
-                    f.write("\n### 🗄️ Database Schema Contract Check\n")
-                    f.write("⚠️ **Skipped**: Supabase direct connection (IPv6) is not supported in GitHub Actions.\n")
-                    f.write("Please update `DB_SCHEMA_CHECK_URL` secret to use the Supavisor Pooler (IPv4) connection string.\n")
-            return 0
-        return 2
+        if conn is not None:
+            conn.close()
+        # বাংলা মন্তব্য (#1492): exception body-তে DSN/credential থাকতে পারে;
+        # শুধু type ও স্থির UNKNOWN কারণ দেখাই, কখনো raw error text নয়।
+        ipv6 = "Network is unreachable" in str(exc) and "supabase" in db_url.lower()
+        reason = ("Supabase IPv6 connection unavailable; use the IPv4 pooler for the dedicated read-only role."
+                  if ipv6 else "Database connection/read-only session setup failed.")
+        print(f"ERROR: {reason} ({type(exc).__name__})", file=sys.stderr)
+        print("RESULT: UNKNOWN — schema contract was NOT verified; this is NOT a pass.", file=sys.stderr)
+        summary_file = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary_file:
+            with open(summary_file, "a", encoding="utf-8") as stream:
+                stream.write("\n### 🗄️ Database Schema Contract Check\n")
+                stream.write(f"**UNKNOWN**: {reason} Schema contract NOT verified; NOT a passing audit.\n")
+        return 3 if ipv6 else 2
 
     try:
         verify_readonly_identity(conn)

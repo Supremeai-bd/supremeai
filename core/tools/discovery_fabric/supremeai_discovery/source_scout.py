@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import time
@@ -11,6 +12,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote_plus
 from urllib.request import Request, urlopen
+
+_logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -142,6 +145,7 @@ def _freshness(updated_at: str | None) -> float:
         days = max(0, (datetime.now(UTC) - ts).days)
         return max(0.05, 1.0 - min(days, 3650) / 3650)
     except Exception:
+        _logger.debug("_freshness: exception suppressed", exc_info=True)
         return 0.35
 
 

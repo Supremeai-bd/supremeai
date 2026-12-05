@@ -395,68 +395,21 @@ class TestPayloadAndTenantValidation:
 
 
 class TestAdminRoutesMockTokenPolicy:
-    """admin_routes.py-র _mock_token_allowed + _MOCK_TOKEN_ALLOWED_ENVS contract।"""
+    """বাংলা (#1580): admin_routes.py-র mock-token gate (`_mock_token_allowed`,
+    `_reject_mock_token`, `_MOCK_TOKEN_ALLOWED_ENVS`) Firebase admin-login-এর সাথে সরানো হয়েছে —
+    এই gate শুধু `mock-` Firebase ID token-এর জন্য ছিল। এখন `mock-` bypass surface-ই নেই;
+    পুরোনো policy টেস্টের বদলে তা যেন ফিরে না আসে সেটি পিন করা হলো।"""
 
-    def test_mock_token_allowed_in_test_env(self, monkeypatch):
-        """Given settings.env='test', When _mock_token_allowed called,
-        Then True — test env allow-listed।"""
-        # Given
+    def test_mock_token_gate_removed_with_firebase_login(self):
+        import inspect
+
         from api.routes import admin_routes
 
-        monkeypatch.setattr(admin_routes.settings, "env", "test", raising=False)
-        # When
-        result = admin_routes._mock_token_allowed()
-        # Then
-        assert result is True
-
-    def test_mock_token_blocked_in_production(self, monkeypatch):
-        """Given settings.env='production', When _mock_token_allowed called,
-        Then False — production fail-closed।"""
-        from api.routes import admin_routes
-
-        monkeypatch.setattr(admin_routes.settings, "env", "production", raising=False)
-        assert admin_routes._mock_token_allowed() is False
-
-    def test_mock_token_blocked_in_staging(self, monkeypatch):
-        """Given settings.env='staging', When _mock_token_allowed called,
-        Then False — staging also fail-closed। Boundary: staging ঠিক যেমন prod।"""
-        from api.routes import admin_routes
-
-        monkeypatch.setattr(admin_routes.settings, "env", "staging", raising=False)
-        assert admin_routes._mock_token_allowed() is False
-
-    def test_mock_token_blocked_when_env_unknown(self, monkeypatch):
-        """Given settings.env='unknown_env', When _mock_token_allowed called,
-        Then False — unknown env fail-closed (only explicit allow-list works)।"""
-        from api.routes import admin_routes
-
-        # বাংলা: getattr(settings, 'env', 'local') or 'local' — empty string
-        # default হয়ে 'local' চলে যায়, তাই সত্যিকারের unknown env দিয়ে টেস্ট করছি।
-        monkeypatch.setattr(admin_routes.settings, "env", "unknown_env", raising=False)
-        result = admin_routes._mock_token_allowed()
-        # 'unknown_env' allow-list-এ নেই → False
-        assert result is False
-
-    def test_reject_mock_token_raises_403(self, monkeypatch):
-        """Given production env, When _reject_mock_token called,
-        Then HTTPException 403 raised।"""
-        from api.routes import admin_routes
-
-        monkeypatch.setattr(admin_routes.settings, "env", "production", raising=False)
-        with pytest.raises(HTTPException) as exc:
-            admin_routes._reject_mock_token()
-        assert exc.value.status_code == 403
-        assert "Mock tokens" in exc.value.detail
-
-    def test_mock_token_allowed_envs_is_frozenset(self):
-        """Given admin_routes module, When _MOCK_TOKEN_ALLOWED_ENVS inspected,
-        Then frozenset — immutable policy।"""
-        from api.routes import admin_routes
-
-        assert isinstance(admin_routes._MOCK_TOKEN_ALLOWED_ENVS, frozenset)
-        # Boundary: allow-list must include all local/test envs
-        for env in ("local", "dev", "development", "test", "testing", "ci"):
-            assert env in admin_routes._MOCK_TOKEN_ALLOWED_ENVS, env
+        for gone in ("_mock_token_allowed", "_reject_mock_token", "_MOCK_TOKEN_ALLOWED_ENVS"):
+            assert not hasattr(admin_routes, gone), gone
+        src = inspect.getsource(admin_routes)
+        assert 'startswith("mock-")' not in src
+        assert "startswith('mock-')" not in src
 
 
 # ---------------------------------------------------------------------------

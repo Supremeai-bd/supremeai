@@ -27,6 +27,41 @@ from core.api.routes.browser._render_proxy import (
 )
 
 
+class _FakeUpstream:
+    """http.client.HTTPResponse-এর ন্যূনতম রূপ — safe_http-এর `_send` boundary-তে বসে।"""
+
+    def __init__(self, body: bytes, content_type: str, status: int = 200):
+        self.status = status
+        self._headers = [("Content-Type", content_type)]
+        self._chunks = [body, b""]
+
+    def getheader(self, name, default=None):
+        return next((v for k, v in self._headers if k.lower() == name.lower()), default)
+
+    def getheaders(self):
+        return list(self._headers)
+
+    def read(self, _n=-1):
+        return self._chunks.pop(0) if self._chunks else b""
+
+    def close(self):
+        pass
+
+
+def _public_upstream(body: bytes, content_type: str):
+    """বাংলা মন্তব্য (#1580): transport এখন pinned-IP `safe_http` — DNS (public IP) ও `_send` ফেক।"""
+    from contextlib import ExitStack
+
+    from core.security.protection import safe_http
+
+    stack = ExitStack()
+    stack.enter_context(
+        patch.object(safe_http.socket, "getaddrinfo", return_value=[(2, 1, 6, "", ("93.184.215.14", 443))])
+    )
+    stack.enter_context(patch.object(safe_http, "_send", return_value=_FakeUpstream(body, content_type)))
+    return stack
+
+
 class TestTicketLifecycle:
     def test_issue_ticket_is_random_and_unconsumed(self):
         t1 = _issue_ticket()
@@ -63,10 +98,7 @@ class TestRenderProxyAuth:
 
     def test_render_with_reused_ticket_401_after_first_success(self):
         t = _issue_ticket()
-        with patch.object(_render_proxy.urllib.request, "urlopen") as urlopen_mock:
-            ctx = urlopen_mock.return_value.__enter__.return_value
-            ctx.headers = {"Content-Type": "text/html"}
-            ctx.read.side_effect = [b"<html><head></head><body>ok</body></html>", b""]
+        with _public_upstream(b"<html><head></head><body>ok</body></html>", "text/html"):
             resp = render_proxy(url="https://example.com", ticket=t)
             assert resp.status_code == 200
         # second use of the SAME ticket → 401 (single-use enforced)
@@ -76,10 +108,7 @@ class TestRenderProxyAuth:
 
     def test_render_with_valid_ticket_returns_proxied_html(self):
         t = _issue_ticket()
-        with patch.object(_render_proxy.urllib.request, "urlopen") as urlopen_mock:
-            ctx = urlopen_mock.return_value.__enter__.return_value
-            ctx.headers = {"Content-Type": "text/html; charset=utf-8"}
-            ctx.read.side_effect = [b"<html><head></head><body>hello</body></html>", b""]
+        with _public_upstream(b"<html><head></head><body>hello</body></html>", "text/html; charset=utf-8"):
             resp = render_proxy(url="https://example.com", ticket=t)
         assert resp.status_code == 200
         # framing contract (P6) preserved

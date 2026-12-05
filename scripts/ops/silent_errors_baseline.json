@@ -122,18 +122,6 @@
       "severity": "high"
     },
     {
-      "file": "core/github/scripts/constitution/rules/rel001_no_silent_failure.py",
-      "line": 86,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "core/github/scripts/pr_helper/ai_fix_generator.py",
-      "line": 438,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
       "file": "core/observability/correlation_bridge.py",
       "line": 28,
       "type": "except-pass",
@@ -2492,54 +2480,6 @@
       "severity": "medium"
     },
     {
-      "file": "core/github/scripts/ci_summary_v2.py",
-      "line": 270,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "core/github/scripts/constitution/gates.py",
-      "line": 118,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "core/github/scripts/constitution/rules/rel001_no_silent_failure.py",
-      "line": 84,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "core/github/scripts/platform_agent_check.py",
-      "line": 323,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "core/github/scripts/platform_deep_audit.py",
-      "line": 197,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "core/github/scripts/platform_deep_audit.py",
-      "line": 255,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "core/github/scripts/pr_helper/ai_fix_generator.py",
-      "line": 455,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "core/github/scripts/pr_helper/ai_fix_generator.py",
-      "line": 518,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
       "file": "core/governance/policy_rules.py",
       "line": 109,
       "type": "except-continue",
@@ -3449,12 +3389,6 @@
       "file": "gateway/agents/runner_service.py",
       "line": 174,
       "type": "create-task-unref",
-      "severity": "medium"
-    },
-    {
-      "file": "gateway/agents/workers/chaos_worker.py",
-      "line": 113,
-      "type": "suppress-exception",
       "severity": "medium"
     },
     {
@@ -8768,126 +8702,6 @@
       "severity": "low"
     },
     {
-      "file": "core/github/scripts/check-render-quota.py",
-      "line": 53,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/check-render-quota.py",
-      "line": 63,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/check-render-quota.py",
-      "line": 75,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/platform_agent_check.py",
-      "line": 49,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/platform_agent_check.py",
-      "line": 51,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/platform_agent_check.py",
-      "line": 384,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/platform_deep_audit.py",
-      "line": 186,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/platform_deep_audit.py",
-      "line": 188,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/platform_deep_audit.py",
-      "line": 205,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/platform_deep_audit.py",
-      "line": 524,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/platform_deep_audit.py",
-      "line": 682,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/pr_helper/ai_fix_generator.py",
-      "line": 179,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/pr_helper/ai_fix_generator.py",
-      "line": 185,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/pr_helper/ai_fix_generator.py",
-      "line": 192,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/pr_helper/ai_fix_generator.py",
-      "line": 196,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/pr_helper/ai_fix_generator.py",
-      "line": 724,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/pr_helper/dependabot_classify.py",
-      "line": 56,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/service_preflight_check.py",
-      "line": 55,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/service_preflight_check.py",
-      "line": 57,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/github/scripts/supreme_ci.py",
-      "line": 61,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "core/governance/policy_rules.py",
       "line": 85,
       "type": "except-no-log",
@@ -11086,12 +10900,6 @@
     {
       "file": "gateway/agents/runner/agent_runner.py",
       "line": 471,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "gateway/agents/workers/precognitive_watcher.py",
-      "line": 84,
       "type": "except-no-log",
       "severity": "low"
     },

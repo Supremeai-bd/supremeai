@@ -55,18 +55,33 @@ from core.api.routes.admin_dashboard import (
 
 @pytest.fixture
 def temp_users_file(tmp_path, monkeypatch):
-    """Redirect USERS_FILE to a temp directory."""
+    """Redirect USERS_FILE to a temp directory.
+
+    বাংলা (#1415): একই সোর্স-ফাইল টপ-লেভেল `api.routes.admin_dashboard` ও
+    `core.api.routes.admin_dashboard` — দুই আলাদা module-instance হয়ে
+    execute হয় (dual-import; প্রমাণ: `a is b` → False)। আগে ফিক্সচার শুধু
+    টপ-লেভেল ইনস্ট্যান্স patch করত, কিন্তু core-ইনস্ট্যান্স থেকে import করা
+    load_users আসল `data/users.json` পড়ত — টেস্টগুলো নীরবে শেয়ার্ড রিয়েল
+    state নিয়ে চলত। এখন দুই ইনস্ট্যান্সই টেম্প-পাথে বাঁধা হয়।
+    """
     import api.routes.admin_dashboard as mod
 
     users_file = str(tmp_path / "users.json")
     monkeypatch.setattr(mod, "USERS_FILE", users_file)
+    import core.api.routes.admin_dashboard as cmod
+
+    monkeypatch.setattr(cmod, "USERS_FILE", users_file)
     return users_file
 
 
 @pytest.fixture
 def temp_cost_caps_file(tmp_path, monkeypatch):
-    """Redirect COST_CAPS_FILE to a temp directory."""
-    import api.routes.admin_dashboard as mod
+    """Redirect COST_CAPS_FILE to a temp directory.
+
+    বাংলা মন্তব্য (#1580): টেস্ট যে module থেকে function import করে (`core.api...`)
+    সেটাই patch — আগে টপ-লেভেল কপি patch হতো, ফলে আসল `data/cost_caps.json` পড়া/লেখা হতো।
+    """
+    import core.api.routes.admin_dashboard as mod
 
     caps_file = str(tmp_path / "cost_caps.json")
     monkeypatch.setattr(mod, "COST_CAPS_FILE", caps_file)
@@ -86,13 +101,13 @@ def temp_env_file(tmp_path, monkeypatch):
 
 
 class TestLoadSaveUsers:
-    def test_load_users_creates_default(self, temp_users_file):
-        """File doesn't exist → creates default users and returns them."""
+    def test_load_users_missing_file_is_honest_empty(self, temp_users_file):
+        """বাংলা (#1415): ফাইল অনুপস্থিত → সৎ খালি তালিকা; demo-identity
+        fabrication নেই ও ডিস্কে কিছু লেখা হয় না (আগে admin/God/all + operator1
+        + viewer1 নিজে থেকে তৈরি হয়ে ফাইলে লিখে যেত)।"""
         users = load_users()
-        assert len(users) == 3
-        assert users[0]["username"] == "admin"
-        assert users[1]["role"] == "Operator"
-        assert os.path.exists(temp_users_file)
+        assert users == []
+        assert not os.path.exists(temp_users_file)  # কোনো fabricated file নয়
 
     def test_load_users_existing_file(self, temp_users_file):
         """File exists → loads from file."""
@@ -122,11 +137,29 @@ class TestLoadSaveUsers:
 
 
 class TestUserCRUD:
+    @staticmethod
+    def _seed_users(users_file: str, users: list[dict]) -> None:
+        """বাংলা (#1415): fabrication বাদ — টেস্ট নিজের প্রয়োজনীয় user-তালিকা
+        স্পষ্টভাবে লিখে নেয় (আগে demo-default ফাঁকি থেকে 'admin' পেত)।"""
+        with open(users_file, "w") as f:
+            json.dump(users, f)
+
     def test_get_users(self, temp_users_file):
-        """get_users returns loaded users."""
+        """get_users returns exactly the configured users (seeded explicitly)."""
+        self._seed_users(
+            temp_users_file,
+            [
+                {"username": "admin", "role": "God", "permissions": ["all"]},
+                {"username": "viewer1", "role": "Viewer", "permissions": ["read"]},
+            ],
+        )
         result = get_users()
-        assert len(result) == 3
+        assert len(result) == 2
         assert result[0]["username"] == "admin"
+
+    def test_get_users_unconfigured_is_empty(self, temp_users_file):
+        """বাংলা (#1415): unconfigured store → সৎ খালি তালিকা (demo নয়)।"""
+        assert get_users() == []
 
     def test_create_user_new(self, temp_users_file):
         """Creating a new user adds them."""
@@ -139,6 +172,7 @@ class TestUserCRUD:
 
     def test_create_user_updates_existing(self, temp_users_file):
         """Creating an existing user updates them."""
+        self._seed_users(temp_users_file, [{"username": "admin", "role": "God", "permissions": ["all"]}])
         user = UserUpdate(username="admin", role="SuperAdmin", permissions=["all", "delete"])
         result = create_user(user)
         assert result["status"] == "success"
@@ -149,6 +183,7 @@ class TestUserCRUD:
 
     def test_delete_user_found(self, temp_users_file):
         """Deleting an existing user succeeds."""
+        self._seed_users(temp_users_file, [{"username": "admin", "role": "God", "permissions": ["all"]}])
         result = delete_user("admin")
         assert result["status"] == "success"
         users = load_users()
@@ -167,7 +202,7 @@ class TestUserCRUD:
 class TestGetCosts:
     def test_get_costs_no_report_file(self, tmp_path, monkeypatch):
         """CostAuditor returns no text_report → returns unavailable message."""
-        with patch("api.routes.admin_dashboard.CostAuditor") as mock_cls:
+        with patch("core.api.routes.admin_dashboard.CostAuditor") as mock_cls:
             mock_auditor = MagicMock()
             mock_auditor.generate_report.return_value = {
                 "text_report": str(tmp_path / "nonexistent.md")
@@ -181,7 +216,7 @@ class TestGetCosts:
         """CostAuditor returns a valid report path → reads and returns content."""
         report_file = tmp_path / "cost_report.md"
         report_file.write_text("# Cost Report\nSome content")
-        with patch("api.routes.admin_dashboard.CostAuditor") as mock_cls:
+        with patch("core.api.routes.admin_dashboard.CostAuditor") as mock_cls:
             mock_auditor = MagicMock()
             mock_auditor.generate_report.return_value = {"text_report": str(report_file)}
             mock_cls.return_value = mock_auditor
@@ -191,7 +226,7 @@ class TestGetCosts:
 
     def test_get_costs_exception(self):
         """CostAuditor raises → returns error status."""
-        with patch("api.routes.admin_dashboard.CostAuditor") as mock_cls:
+        with patch("core.api.routes.admin_dashboard.CostAuditor") as mock_cls:
             mock_auditor = MagicMock()
             mock_auditor.generate_report.side_effect = RuntimeError("DB error")
             mock_cls.return_value = mock_auditor
@@ -270,7 +305,10 @@ class TestGetMetrics:
         """All API keys set → all providers active."""
         from core.config import settings
 
-        monkeypatch.setattr(settings, "_get_cached_secret", lambda k: "key1")
+        # বাংলা মন্তব্য (#1580): LLM key এখন plain Settings ফিল্ড (#1602) — `_get_cached_secret`
+        # patch আর প্রভাব ফেলে না; তাই ফিল্ডগুলোই সরাসরি সেট।
+        for field in ("openrouter_api_key", "gemini_api_key", "groq_api_key", "deepseek_api_key"):
+            monkeypatch.setattr(settings, field, "key1")
         result = get_metrics()
         assert "openrouter" in result["active_providers"]
         assert "gemini" in result["active_providers"]
@@ -285,7 +323,8 @@ class TestGetMetrics:
         """No API keys → falls back to ollama."""
         from core.config import settings
 
-        monkeypatch.setattr(settings, "_get_cached_secret", lambda k: "")
+        for field in ("openrouter_api_key", "gemini_api_key", "groq_api_key", "deepseek_api_key"):
+            monkeypatch.setattr(settings, field, "")
         result = get_metrics()
         assert result["active_providers"] == ["ollama"]
         assert result["model_call_distribution"] == {"ollama": 100}
@@ -293,17 +332,14 @@ class TestGetMetrics:
     def test_metrics_psutil_failure(self, monkeypatch):
         """psutil fails → honest None values (Wave-1: no fabricated fallbacks)."""
         from core.config import settings
-        from core.observability.metrics_registry import reset_window_metrics
-
         # #2558 (order-dependence): একই pytest প্রসেসে আগের টেস্টগুলোর
         # instrumented request-গুলো module-level rolling window-এ জমে থাকে —
         # "idle process = honest 0.0" প্রিমিস যাচাই করতে হলে state রিসেট দরকার।
-        reset_window_metrics()
-        monkeypatch.setattr(
-            settings,
-            "_get_cached_secret",
-            lambda k: "key1" if k == "OPENROUTER_API_KEY" else "",
-        )
+        # বাংলা মন্তব্য (#1580): `reset_window_metrics` হেল্পার আর নেই — নিচের fresh-state swap
+        # (`_window_events` = নতুন deque) একই রিসেট hermetic ভাবে করে।
+        monkeypatch.setattr(settings, "openrouter_api_key", "key1")
+        for field in ("gemini_api_key", "groq_api_key", "deepseek_api_key"):
+            monkeypatch.setattr(settings, field, "")
         # ISOLATION FIX (#2551 gate, full-tier red 36586150660 attempt 1+2):
         # ফুল স্যুটে এই টেস্টের আগে ~১৮০০টি টেস্ট চলে — আগের endpoint-টেস্টের
         # ObservabilityMiddleware রেকর্ড করা রিয়েল ট্রাফিক শেয়ার্ড গ্লোবালে
@@ -468,7 +504,7 @@ class TestCodebaseExport:
     async def test_export_success(self):
         """Export succeeds → returns markdown."""
         with patch(
-            "api.routes.admin_dashboard.export_codebase_to_markdown",
+            "core.api.routes.admin_dashboard.export_codebase_to_markdown",
             new_callable=AsyncMock,
         ) as mock_export:
             mock_export.return_value = "# Codebase\nSome markdown"
@@ -481,7 +517,7 @@ class TestCodebaseExport:
         """Export fails → raises HTTPException 500."""
         # বাংলা মন্তব্য: admin_dashboard এ সরাসরি import করা হয়েছে, তাই local namespace patch করতে হবে।
         with patch(
-            "api.routes.admin_dashboard.export_codebase_to_markdown",
+            "core.api.routes.admin_dashboard.export_codebase_to_markdown",
             new_callable=AsyncMock,
         ) as mock_export:
             mock_export.side_effect = RuntimeError("Export failed")
@@ -709,7 +745,7 @@ class TestLogsStream:
 
     def test_logs_stream_log_generator_cancellation(self, tmp_path):
         """Log generator handles CancelledError."""
-        import api.routes.admin_dashboard as mod
+        import core.api.routes.admin_dashboard as mod
 
         async def mock_generator():
             yield "data: test\n\n"
@@ -718,3 +754,112 @@ class TestLogsStream:
         with patch.object(mod, "StreamingResponse") as mock_sr:
             mock_sr.return_value = MagicMock()
             logs_stream()
+
+
+# ── reset_tenant_usage_bridge honesty (#1415) ───────────────────────────
+
+
+class TestTenantResetHonesty:
+    """বাংলা (#1415): tenant usage reset-এর admin-honesty চুক্তি — backend
+    unconfigured/delete-ব্যর্থতায় explicit non-success (503); success শুধুই
+    আসল তিন-কি delete সফল হলে; unauthorized আগেই ব্লকড।"""
+
+    @staticmethod
+    def _app(admin_override: bool = True):
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+
+        # সার্ভ করা অ্যাপ-পথের একই ইনস্ট্যান্স (endpoints_users যেখান থেকে
+        # router/import নেয় — টপ-লেভেল package) — dual-import প্যাচ-মিস এড়াতে।
+        from api.routes.admin_auth import require_admin_token
+        from api.routes.admin_dashboard import router
+
+        app = FastAPI()
+        app.include_router(router)
+        if admin_override:
+            app.dependency_overrides[require_admin_token] = lambda: {
+                "role": "admin",
+                "sub": "audit-tester",
+            }
+        return TestClient(app)
+
+    @staticmethod
+    def _fake_queue(*, configured: bool = True, delete=None):
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock
+
+        return SimpleNamespace(configured=configured, delete=delete or MagicMock())
+
+    def test_reset_unauthorized_blocked(self):
+        """No admin token → 401 (auth boundary; reset path unreachable)."""
+        client = self._app(admin_override=False)
+        resp = client.post("/admin-api/tenants/tenant-x/reset")
+        assert resp.status_code == 401
+
+    def test_reset_unconfigured_backend_is_non_success(self, monkeypatch):
+        """configured=False → 503 non-success (আগে fabricated success ছিল);
+        কোনো delete কলই হয় না।"""
+        from types import SimpleNamespace
+
+        monkeypatch.setattr(
+            "core.services.redis_queue",
+            SimpleNamespace(configured=False, delete=MagicMock()),
+            raising=False,
+        )
+        client = self._app()
+        resp = client.post("/admin-api/tenants/tenant-y/reset")
+        assert resp.status_code == 503
+        assert "not performed" in resp.json()["detail"]
+        from core.services import redis_queue as rq
+
+        assert rq.delete.call_count == 0
+
+    def test_reset_missing_backend_is_non_success(self, monkeypatch):
+        """redis_queue অনুপস্থিত → 503 (আগে silent fall-through success ছিল)।"""
+        monkeypatch.setattr("core.services.redis_queue", None, raising=False)
+        client = self._app()
+        resp = client.post("/admin-api/tenants/tenant-z/reset")
+        assert resp.status_code == 503
+
+    def test_reset_delete_failure_is_non_success(self, monkeypatch):
+        """delete RuntimeError → 503 + পর্যবেক্ষণযোগ্য partial state (আগে
+        exception swallow করে success ছিল)।"""
+        calls: list[str] = []
+
+        def failing_delete(key: str):
+            calls.append(key)
+            if len(calls) >= 2:
+                raise RuntimeError("redis offline drill")
+
+        monkeypatch.setattr(
+            "core.services.redis_queue",
+            self._fake_queue(delete=failing_delete),
+            raising=False,
+        )
+        client = self._app()
+        resp = client.post("/admin-api/tenants/tenant-p/reset")
+        assert resp.status_code == 503
+        assert len(calls) == 2  # প্রথম কি delete হয়েছে (idempotent retry-safe)
+
+    def test_reset_happy_path_actually_deletes(self, monkeypatch):
+        """configured backend + সফল delete → 200 success; ঠিক তিনটি কাউন্টার-কি।"""
+        calls: list[str] = []
+
+        def recording_delete(key: str):
+            calls.append(key)
+
+        monkeypatch.setattr(
+            "core.services.redis_queue",
+            self._fake_queue(delete=recording_delete),
+            raising=False,
+        )
+        client = self._app()
+        resp = client.post("/admin-api/tenants/tenant-ok/reset")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["status"] == "success"
+        assert "tenant-ok" in body["message"]
+        assert len(calls) == 3
+        assert any(":rpd" in k for k in calls)
+        assert any(k.endswith(":tokens") for k in calls)
+        assert any(k.endswith(":cost") for k in calls)

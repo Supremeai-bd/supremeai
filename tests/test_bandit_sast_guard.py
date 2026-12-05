@@ -34,6 +34,7 @@ deterministic — the same pattern as the guard's own --self-test.
 
 from __future__ import annotations
 
+import importlib
 import json
 import subprocess
 import sys
@@ -46,7 +47,7 @@ BASELINE = "scripts/ci/bandit_sast_baseline.json"
 TAG = "[bandit-sast-guard]"
 
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
-import bandit_sast_guard as guard
+guard = importlib.import_module("bandit_sast_guard")
 
 # --------------------------------------------------------------------------- #
 # Wiring SSOT: the live roster and the live hook carry the guard               #
@@ -229,6 +230,339 @@ def test_guard_self_test_suite_passes() -> None:
     assert r.returncode == 0, f"guard --self-test failed:\n{r.stdout}\n{r.stderr}"
 
 
+# বাংলা মন্তব্য (#1608): source text নয়, scanner coverage/verdict-ই evidence।
+def _evaluate_fixture(report=None, *, version="1.9.4", error=None, require_tool=False):
+    from unittest.mock import patch
+
+    with tempfile.TemporaryDirectory(prefix="bandit-evidence-test-") as td:
+        root = _sandbox_repo(Path(td), {})
+        with patch.object(guard, "bandit_version", return_value=version), patch.object(
+            guard, "run_bandit_json", return_value=report, side_effect=error,
+        ):
+            return guard.evaluate(root, **({"require_tool": True} if require_tool else {}))
+
+
+def test_partial_scanner_errors_fail_closed_without_source_leak():
+    result = _evaluate_fixture({"results": [], "errors": [{"reason": "PRIVATE_SOURCE_CANARY"}]})
+    code, drift, _, notes = result
+    assert code == 1 and drift[0]["test_id"] == "SCAN_ERROR", result
+    assert "scan_status=SCAN_FAIL" in notes
+    assert "PRIVATE_SOURCE_CANARY" not in json.dumps(result)
+
+
+def test_malformed_scanner_reports_fail_closed():
+    for report in (None, [], {}, {"results": None}, {"results": "wrong"},
+                   {"results": [None]}, {"results": [{}]},
+                   {"results": [], "errors": "wrong"}):
+        result = _evaluate_fixture(report)
+        assert result[0] == 1 and result[1][0]["test_id"] == "SCAN_ERROR", result
+
+
+def test_scanner_process_errors_fail_closed_without_traceback_or_snippets():
+    for error in (RuntimeError("PRIVATE_SOURCE_CANARY"), OSError("PRIVATE_SOURCE_CANARY"),
+                  subprocess.TimeoutExpired("PRIVATE_SOURCE_CANARY", 1)):
+        result = _evaluate_fixture(error=error)
+        assert result[0] == 1 and result[1][0]["test_id"] == "SCAN_ERROR", result
+        assert "PRIVATE_SOURCE_CANARY" not in json.dumps(result)
+
+
+def test_required_tool_missing_or_wrong_version_fails_closed():
+    for version in (None, "unknown", "1.0.0"):
+        result = _evaluate_fixture({"results": []}, version=version, require_tool=True)
+        assert result[0] == 1 and result[1][0]["test_id"] == "TOOL", result
+        assert "scan_status=SCAN_FAIL" in result[3]
+
+
+def test_scan_statuses_distinguish_clean_failure_and_optional_skip():
+    clean = _evaluate_fixture({"results": []}, require_tool=True)
+    fail = _evaluate_fixture({"results": [{"filename": "scripts/new.py", "test_id": "B602"}]})
+    skip = _evaluate_fixture(version=None)
+    assert clean[0] == 0 and "scan_status=SCAN_PASS" in clean[3], clean
+    assert fail[0] == 1 and "scan_status=SCAN_FAIL" in fail[3], fail
+    assert skip[0] == 0 and "scan_status=TOOL_MISSING_SKIP" in skip[3], skip
+
+
+def test_skipped_scan_text_never_claims_ratchet_clean():
+    import contextlib
+    import io
+
+    skip = _evaluate_fixture(version=None)
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        guard.render(skip[1], skip[2], [], skip[3])
+    assert "TOOL_MISSING_SKIP" in out.getvalue()
+    assert "ratchet clean" not in out.getvalue()
+
+
+def test_cli_machine_status_and_required_flag():
+    import contextlib
+    import io
+    from unittest.mock import patch
+
+    for required, expected_code, status in ((False, 0, "TOOL_MISSING_SKIP"), (True, 1, "SCAN_FAIL")):
+        out, err = io.StringIO(), io.StringIO()
+        argv = ["bandit_sast_guard.py", "--json"] + (["--require-tool"] if required else [])
+        with patch.object(sys, "argv", argv), patch.object(guard, "bandit_version", return_value=None):
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = guard.main()
+        assert code == expected_code
+        assert json.loads(out.getvalue())["scan_status"] == status
+
+
+def test_empty_changed_set_skips_without_scanning_whole_tree():
+    from unittest.mock import patch
+
+    with tempfile.TemporaryDirectory(prefix="bandit-empty-files-") as td:
+        root = _sandbox_repo(Path(td), {})
+        with patch.object(guard, "bandit_version", return_value="1.9.4"), patch.object(guard, "run_bandit_json") as run:
+            result = guard.evaluate(root, files=[])
+            assert result[0] == 0 and "scan_status=SCAN_SKIPPED" in result[3], result
+            run.assert_not_called()
+
+
+def test_process_failure_and_bad_json_do_not_leak_scanner_output():
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    for returncode, stdout in ((2, "PRIVATE_SOURCE_CANARY"), (0, "PRIVATE_SOURCE_CANARY")):
+        proc = SimpleNamespace(returncode=returncode, stdout=stdout, stderr="PRIVATE_SOURCE_CANARY")
+        with patch.object(guard.shutil, "which", return_value="bandit"), patch.object(
+            guard.subprocess, "run", return_value=proc,
+        ):
+            try:
+                guard.run_bandit_json(["scripts"], REPO_ROOT)
+            except RuntimeError as exc:
+                assert "PRIVATE_SOURCE_CANARY" not in str(exc)
+            else:
+                raise AssertionError("invalid scanner execution was accepted")
+
+
+def test_nightly_environment_requires_tool_without_duplicate_scan():
+    import contextlib
+    import io
+    from unittest.mock import patch
+
+    out = io.StringIO()
+    with patch.dict("os.environ", {"BANDIT_REQUIRE_TOOL": "1"}), patch.object(
+        sys, "argv", ["bandit_sast_guard.py", "--json"],
+    ), patch.object(guard, "bandit_version", return_value=None):
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            assert guard.main() == 1
+    assert json.loads(out.getvalue())["scan_status"] == "SCAN_FAIL"
+
+
+def test_cli_empty_files_has_explicit_skipped_mode():
+    import contextlib
+    import io
+    from unittest.mock import patch
+
+    out = io.StringIO()
+    with patch.object(sys, "argv", ["bandit_sast_guard.py", "--json", "--files"]), patch.object(
+        guard, "bandit_version", return_value="1.9.4",
+    ), patch.object(guard, "run_bandit_json") as run:
+        with contextlib.redirect_stdout(out):
+            assert guard.main() == 0
+        run.assert_not_called()
+    result = json.loads(out.getvalue())
+    assert result["mode"] == "files" and result["scan_status"] == "SCAN_SKIPPED"
+
+
+def test_nightly_requires_the_pinned_real_scan():
+    workflow = (REPO_ROOT / ".github/workflows/ops-maintenance.yml").read_text()
+    roster = workflow.split("\n  guard-roster:\n", 1)[1].split("\n  silent-error:\n", 1)[0]
+    assert 'bandit==1.9.4' in roster
+    run_step = roster.split("    - name: Run every guard\n", 1)[1].split("\n    - name:", 1)[0]
+    assert "BANDIT_REQUIRE_TOOL: '1'" in run_step
+    assert "python scripts/ci/run_all_guards.py --full" in roster
+    assert 'pip install pip-audit "bandit[sarif]==1.9.4"' in workflow
+
+
+# --------------------------------------------------------------------------- #
+# #1598 relocation doctrine: classification, manifest, reconcile               #
+# --------------------------------------------------------------------------- #
+
+def test_relocation_classification_is_advisory_only() -> None:
+    # বাংলা মন্তব্য (#1598): শ্রেণিবিন্যাস শুধু দৃশ্যমানতা যোগ করে — compare-এর
+    # কড়া path-exact সিদ্ধান্ত কখনো বদলায় না (auto-forgive নিষিদ্ধ)।
+    baseline = {"scripts/ops/old_one.py": {"B602": 2}, "scripts/ops/old_two.py": {"B602": 1}}
+    current = {
+        "scripts/new/old_one.py": {"B602": 2},
+        "scripts/x/old_two.py": {"B602": 1},
+        "scripts/y/old_two.py": {"B602": 1},
+    }
+    with tempfile.TemporaryDirectory(prefix="bandit-reloc-pytest-") as td:
+        drift = [
+            {"path": "scripts/new/old_one.py", "test_id": "B602", "baseline": 0, "current": 2},
+            {"path": "scripts/x/old_two.py", "test_id": "B602", "baseline": 0, "current": 1},
+            {"path": "scripts/elsewhere.py", "test_id": "B101", "baseline": 0, "current": 1},
+        ]
+        counts = guard.classify_drift_relocations(current, drift, baseline, Path(td))
+        assert drift[0]["reloc_class"] == "reloc_candidate" and drift[0]["reloc_from"] == "scripts/ops/old_one.py"
+        assert drift[1]["reloc_class"] == "reloc_ambiguous", "দুই current heir — basename ambiguity"
+        assert drift[2]["reloc_class"] == "untriaged"
+        assert counts == {"reloc_candidate": 1, "reloc_ambiguous": 1, "reloc_grown": 0, "untriaged": 1}, counts
+
+
+def test_relocation_manifest_validation_fail_closed() -> None:
+    with tempfile.TemporaryDirectory(prefix="bandit-manifest-pytest-") as td:
+        root = Path(td)
+        (root / "scripts" / "new").mkdir(parents=True)
+        (root / "scripts" / "new" / "thing.py").write_text("x = 1\n", encoding="utf-8")
+        # লিগ্যাসি baseline (ম্যানিফেস্ট অনুপস্থিত) — বৈধ।
+        assert guard.validate_relocation_manifest({"meta": {}, "findings": {}}, root) == []
+        # সৎ ম্যানিফেস্ট — বৈধ।
+        good = {
+            "meta": {"relocations": [{"from": "scripts/ops/thing.py", "to": "scripts/new/thing.py", "rules": {"B602": 2}}]},
+            "findings": {"scripts/new/thing.py": {"B602": 2}},
+        }
+        assert guard.validate_relocation_manifest(good, root) == []
+        # পুরনো path ডিস্কে ফিরে এলে fail-closed।
+        (root / "scripts" / "ops").mkdir(parents=True)
+        (root / "scripts" / "ops" / "thing.py").write_text("y = 2\n", encoding="utf-8")
+        assert any("still exists on disk" in e for e in guard.validate_relocation_manifest(good, root))
+        (root / "scripts" / "ops" / "thing.py").unlink()
+        # basename mismatch — fail-closed (গ্লোবাল basename match কখনো নয়)।
+        bad_base = {
+            "meta": {"relocations": [{"from": "scripts/ops/thing.py", "to": "scripts/renamed.py", "rules": {"B602": 2}}]},
+            "findings": {"scripts/renamed.py": {"B602": 2}},
+        }
+        assert any("basename identity mismatch" in e for e in guard.validate_relocation_manifest(bad_base, root))
+        # count অসঙ্গতি — fail-closed।
+        bad_cnt = {
+            "meta": {"relocations": [{"from": "scripts/ops/thing.py", "to": "scripts/new/thing.py", "rules": {"B602": 5}}]},
+            "findings": {"scripts/new/thing.py": {"B602": 2}},
+        }
+        assert any("!= manifest" in e for e in guard.validate_relocation_manifest(bad_cnt, root))
+
+
+def test_inconsistent_manifest_fails_closed_in_evaluate() -> None:
+    # বাংলা মন্তব্য (#1598): অসঙ্গত ম্যানিফেস্ট = অবিশ্বস্ত floor → BASELINE ব্যর্থতা।
+    from unittest.mock import patch
+
+    with tempfile.TemporaryDirectory(prefix="bandit-manifest-eval-") as td:
+        root = _sandbox_repo(Path(td), {"scripts/new.py": {"B602": 2}})
+        data = json.loads((root / BASELINE).read_text(encoding="utf-8"))
+        data["meta"]["relocations"] = [{"from": "scripts/ops/thing.py", "to": "scripts/new.py", "rules": {"B602": 9}}]
+        (root / BASELINE).write_text(json.dumps(data), encoding="utf-8")
+        with patch.object(guard, "bandit_version", return_value="1.9.4"), patch.object(
+            guard, "run_bandit_json", return_value={"results": [{"filename": "scripts/new.py", "test_id": "B602"}]}
+        ):
+            code, drift, _ro, _notes = guard.evaluate(root)
+        assert code == 1 and drift and drift[0]["test_id"] == "BASELINE", (code, drift)
+
+
+def test_reconcile_plan_strict_identity_and_refusals() -> None:
+    with tempfile.TemporaryDirectory(prefix="bandit-plan-pytest-") as td:
+        root = Path(td)
+        (root / "scripts" / "ci").mkdir(parents=True)
+        baseline = {
+            "scripts/ops/moved.py": {"B602": 2},
+            "scripts/grown.py": {"B101": 1},
+            "scripts/one/twin.py": {"B101": 1},
+            "scripts/two/twin.py": {"B101": 1},
+            "scripts/gone.py": {"B101": 3},
+        }
+        current = {
+            "scripts/newdir/moved.py": {"B602": 2},
+            "scripts/grown.py": {"B101": 4},
+            "scripts/amb/twin.py": {"B101": 1},
+        }
+        plan = guard.compute_relocation_plan(current, baseline, root)
+        assert len(plan["moves"]) == 1
+        move = plan["moves"][0]
+        assert move["from"] == "scripts/ops/moved.py" and move["to"] == "scripts/newdir/moved.py"
+        assert move["rules"] == {"B602": 2} and move["old_rules"] == {"B602": 2}
+        assert plan["dead"] == ["scripts/gone.py"], "heir-বিহীন path = dead entry (shrink)"
+        assert [a["basename"] for a in plan["ambiguous"]] == ["twin.py"], "একই basename-এ দুই candidate — কখনো মেলানো হয় না"
+        assert plan["unresolved"] and plan["unresolved"][0]["from"] == "scripts/grown.py"
+        # improved move (counts শুধু কমে) বৈধ।
+        plan2 = guard.compute_relocation_plan({"scripts/better/better.py": {"B101": 1}}, {"scripts/worse/better.py": {"B101": 3}}, root)
+        assert len(plan2["moves"]) == 1 and plan2["moves"][0]["rules"] == {"B101": 1}
+        # heir baseline-এ থাকলে refuse — মুভ কভারেজ বাড়িয়ে দিতে পারে।
+        (root / "scripts" / "exists.py").write_text("e = 1\n", encoding="utf-8")
+        plan3 = guard.compute_relocation_plan(
+            {"scripts/exists.py": {"B101": 1}},
+            {"scripts/oldx/exists.py": {"B101": 1}, "scripts/exists.py": {"B101": 5}},
+            root,
+        )
+        assert not plan3["moves"] and "already baselined" in plan3["unresolved"][0]["reason"], plan3
+
+
+def test_reconcile_apply_records_manifest_and_preserves_floor() -> None:
+    with tempfile.TemporaryDirectory(prefix="bandit-apply-pytest-") as td:
+        root = Path(td)
+        (root / "scripts" / "ci").mkdir(parents=True)
+        (root / "scripts" / "newdir").mkdir(parents=True)
+        (root / "scripts" / "newdir" / "moved.py").write_text("x = 1\n", encoding="utf-8")
+        baseline = {"scripts/ops/moved.py": {"B602": 2}, "scripts/gone.py": {"B101": 3}}
+        (root / BASELINE).write_text(
+            json.dumps({"meta": {"issue": 1809, "tool": "bandit", "tool_version": guard.PINNED_BANDIT}, "findings": baseline}),
+            encoding="utf-8",
+        )
+        plan = guard.compute_relocation_plan(
+            {"scripts/newdir/moved.py": {"B602": 2}}, baseline, root
+        )
+        result = guard.apply_relocation_plan(root, plan)
+        after = json.loads((root / BASELINE).read_text(encoding="utf-8"))
+        # পুরনো entry সরে, নতুন path-এ চলতি counts (old-এর চেয়ে বেশি নয়)।
+        assert "scripts/ops/moved.py" not in after["findings"]
+        assert after["findings"]["scripts/newdir/moved.py"] == {"B602": 2}
+        # dead entry সরে (shrink-only)।
+        assert "scripts/gone.py" not in after["findings"]
+        # প্রমাণ-ম্যানিফেস্ট রেকর্ড হয়।
+        manifest = after["meta"]["relocations"]
+        assert manifest and manifest[0]["from"] == "scripts/ops/moved.py" and manifest[0]["to"] == "scripts/newdir/moved.py"
+        assert manifest[0]["rules"] == {"B602": 2}
+        # floor-preservation invariant: মোট pair/count কখনো বাড়ে না।
+        assert result["new_totals"]["pairs"] <= result["old_totals"]["pairs"], result
+        assert result["new_totals"]["findings_in_baseline"] <= result["old_totals"]["findings_in_baseline"], result
+        # apply-পরবর্তী baseline বৈধ ম্যানিফেস্ট বহন করে।
+        assert guard.validate_relocation_manifest(after, root) == []
+
+
+def test_reconcile_requires_pinned_scanner() -> None:
+    # প্রমাণহীন reconcile নিষিদ্ধ — pinned স্ক্যানার ছাড়া কখনো apply হয় না।
+    from unittest.mock import patch
+
+    for version in (None, "unknown", "1.0.0"):
+        with tempfile.TemporaryDirectory(prefix="bandit-reconcile-tool-") as td:
+            root = _sandbox_repo(Path(td), {})
+            with patch.object(guard, "bandit_version", return_value=version):
+                code = guard.run_reconcile(root, apply=True, as_json=False)
+            assert code == 1, f"version {version} must refuse reconcile"
+
+
+def test_reconcile_plan_only_never_writes_baseline() -> None:
+    from unittest.mock import patch
+
+    with tempfile.TemporaryDirectory(prefix="bandit-reconcile-ro-") as td:
+        root = _sandbox_repo(Path(td), {"scripts/ops/moved.py": {"B602": 2}})
+        before = (root / BASELINE).read_text(encoding="utf-8")
+        with patch.object(guard, "bandit_version", return_value="1.9.4"), patch.object(
+            guard, "run_bandit_json", return_value={"results": [{"filename": "scripts/newdir/moved.py", "test_id": "B602"}]}
+        ):
+            code = guard.run_reconcile(root, apply=False, as_json=False)
+        assert code == 0
+        assert (root / BASELINE).read_text(encoding="utf-8") == before, "plan-only মোড baseline লেখে না"
+
+
+def test_reconcile_apply_resolves_relocated_drift_in_sandbox() -> None:
+    # বাংলা মন্তব্য (#1598): end-to-end sandbox — মুভ → reconcile-apply → ওই ফাইলের
+    # drift আর থাকে না; অন্য ফাইলের আসল drift দৃশ্যমানই থাকে (কখনো suppress নয়)।
+    from unittest.mock import patch
+
+    with tempfile.TemporaryDirectory(prefix="bandit-reconcile-e2e-") as td:
+        root = _sandbox_repo(Path(td), {"scripts/ops/moved.py": {"B602": 2}})
+        (root / "scripts" / "newdir").mkdir(parents=True)
+        (root / "scripts" / "newdir" / "moved.py").write_text("x = 1\n", encoding="utf-8")
+        with patch.object(guard, "bandit_version", return_value="1.9.4"), patch.object(
+            guard, "run_bandit_json", return_value={"results": [{"filename": "scripts/newdir/moved.py", "test_id": "B602"}]}
+        ):
+            assert guard.run_reconcile(root, apply=True, as_json=False) == 0
+            code, drift, _ro, _notes = guard.evaluate(root)
+        assert code == 0 and not drift, (code, drift)
+
+
 # --------------------------------------------------------------------------- #
 # stdlib plain runner (no pytest required)                                     #
 # --------------------------------------------------------------------------- #
@@ -245,3 +579,36 @@ if __name__ == "__main__":
             print(f"FAIL | {fn.__name__}: {exc}")
     print(f"\n{len(fns) - failed}/{len(fns)} tests passed")
     sys.exit(1 if failed else 0)
+
+
+def test_ambiguous_relocation_without_unique_origin_renders_both_routes(capsys):
+    # বাংলা: একাধিক absent source হলে classifier ইচ্ছাকৃতভাবেই reloc_from দেয় না।
+    from copy import deepcopy
+
+    row = {"path": "scripts/new/shared.py", "test_id": "B603", "baseline": 0,
+           "current": 1, "surface": "scripts", "reloc_class": "reloc_ambiguous"}
+    before = deepcopy(row)
+    guard.render([row], [dict(row, surface="browser", path="browser/shared.py")], [],
+                 ["scan_status=SCAN_FAIL"])
+    text = capsys.readouterr().out
+    assert "NEW-DRIFT (fail-closed)" in text and "SATELLITE-DRIFT" in text
+    assert text.count("reloc_ambiguous") == 2
+    assert " from " not in text and "ratchet clean" not in text
+    assert row == before
+
+
+def test_text_cli_ambiguous_origin_preserves_json_failure_verdict(monkeypatch, capsys):
+    row = {"path": "scripts/new/shared.py", "test_id": "B603", "baseline": 0,
+           "current": 1, "surface": "scripts", "reloc_class": "reloc_ambiguous"}
+    monkeypatch.setattr(guard, "evaluate", lambda *a, **k:
+                        (guard.EXIT_DRIFT, [row], [], ["scan_status=SCAN_FAIL"]))
+    for options in ([], ["--json"]):
+        monkeypatch.setattr(sys, "argv", ["bandit_sast_guard.py", "--check", *options])
+        assert guard.main() == guard.EXIT_DRIFT
+        output = capsys.readouterr()
+        assert "SCAN_FAIL" in output.err and "Traceback" not in output.err
+        if options:
+            parsed = json.loads(output.out)
+            assert parsed["new_drift"] == [row] and parsed["scan_status"] == "SCAN_FAIL"
+        else:
+            assert "reloc_ambiguous" in output.out and "ratchet clean" not in output.out

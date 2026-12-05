@@ -2,7 +2,7 @@
 name: ✨ Feature / Enhancement Request
 description: Propose a new feature, optimization, or architectural enhancement
 title: "feat(scope): brief feature title"
-labels: ["enhancement", "P2-medium", "status:unclaimed"]
+labels: ["type:feature", "P2-medium", "status:unclaimed"]
 body:
   - type: markdown
     attributes:

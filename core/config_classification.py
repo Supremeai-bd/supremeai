@@ -46,6 +46,71 @@ class ConfigSpec:
 
 
 CONFIG_SPECS: tuple[ConfigSpec, ...] = (
+    # বাংলা মন্তব্য: operator-provisioned payment settings; default FX/secret অনুমান নয়।
+    ConfigSpec(
+        "SSLCOMMERZ_STORE_ID",
+        frozenset({ConfigClass.OPTIONAL}),
+        frozenset({ConfigSource.ENV, ConfigSource.VAULT}),
+        frozenset({"backend"}),
+        description="SSLCommerz merchant store identifier; unset হলে payment validation unavailable।",
+    ),
+    ConfigSpec(
+        "SSLCOMMERZ_STORE_PASSWORD",
+        frozenset({ConfigClass.OPTIONAL, ConfigClass.SECRET}),
+        frozenset({ConfigSource.ENV, ConfigSource.VAULT}),
+        frozenset({"backend"}),
+        description="SSLCommerz validation credential; secure vault/env-এ রাখুন; provider GET query logs redact করা হয়।",
+    ),
+    ConfigSpec(
+        "BDT_EXCHANGE_RATE",
+        frozenset({ConfigClass.OPTIONAL}),
+        frozenset({ConfigSource.ENV}),
+        frozenset({"backend"}),
+        description="Operator-approved USD per BDT conversion rate; finite positive decimal, live market quote নয়; unset হলে SSLCommerz wallet credit 503।",
+    ),
+    # বাংলা মন্তব্য (#1660): DR deployment metadata একমাত্র configuration SSOT-তেই।
+    ConfigSpec(
+        "DR_BACKUP_DESTINATION",
+        frozenset({ConfigClass.OPTIONAL}),
+        frozenset({ConfigSource.ENV}),
+        frozenset({"backend", "infra"}),
+        description="Off-container DR destination: s3://bucket/prefix বা supabase-storage://bucket/prefix; unset হলে backup fail-closed।",
+    ),
+    ConfigSpec(
+        "DR_BACKUP_ENCRYPTION_KEY",
+        frozenset({ConfigClass.OPTIONAL, ConfigClass.SECRET}),
+        frozenset({ConfigSource.ENV, ConfigSource.VAULT}),
+        frozenset({"backend", "infra"}),
+        description="ঐচ্ছিক DR Fernet URL-safe base64 32-byte key; restore-এর জন্য পৃথক secure vault-এ রাখুন, passphrase নয়।",
+    ),
+    ConfigSpec(
+        "DR_STAGING_DIR",
+        frozenset({ConfigClass.OPTIONAL}),
+        frozenset({ConfigSource.ENV}),
+        frozenset({"backend", "infra"}),
+        description="DR private temporary staging directory; durable backup destination নয়।",
+    ),
+    ConfigSpec(
+        "DR_ALLOW_EPHEMERAL_BACKUP",
+        frozenset({ConfigClass.OPTIONAL}),
+        frozenset({ConfigSource.ENV}),
+        frozenset({"backend", "infra"}),
+        description="শুধু explicit true + non-production ENV-এ local debug backup; production/prod/staging-এ অকার্যকর।",
+    ),
+    ConfigSpec(
+        "DR_BACKUP_RETENTION_DAYS",
+        frozenset({ConfigClass.OPTIONAL}),
+        frozenset({ConfigSource.ENV}),
+        frozenset({"backend", "infra"}),
+        description="Standalone local DR residue retention days; remote artifact deletion করে না।",
+    ),
+    ConfigSpec(
+        "DR_BACKUP_MAX_BYTES",
+        frozenset({ConfigClass.OPTIONAL}),
+        frozenset({ConfigSource.ENV}),
+        frozenset({"backend", "infra"}),
+        description="DR artifact/decompressed ZIP safety ceiling bytes; default 512 MiB, provider quota নয়।",
+    ),
     # ── Chat latency / relay tuning (2026-11-20 latency work) ──────────────
     # Registered so these can never become "read in code but undocumented" —
     # the class that left 700 vars out of .env.example before the env-SSOT
@@ -269,6 +334,24 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         frozenset({ConfigClass.SECRET, ConfigClass.REQUIRED}),
         frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
         frozenset({"backend"}),
+    ),
+    ConfigSpec(
+        "CONTROL_PLANE_SUPABASE_URL",
+        frozenset({ConfigClass.OPTIONAL}),
+        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
+        frozenset({"backend", "mcp"}),
+        description=(
+            "Dedicated Control-Plane Supabase URL (2nd account). Unset → primary Supabase; "
+            "set → CONTROL_PLANE_SUPABASE_KEY is mandatory (fail-closed)."
+        ),
+    ),
+    ConfigSpec(
+        "CONTROL_PLANE_SUPABASE_KEY",
+        frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
+        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
+        frozenset({"backend", "mcp"}),
+        required_when="CONTROL_PLANE_SUPABASE_URL is set",
+        description="Dedicated Control-Plane Supabase service-role key (#1694).",
     ),
     ConfigSpec(
         "SUPABASE_SERVICE_ROLE_KEY",
@@ -1840,6 +1923,23 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
     ),
     ConfigSpec(
+        "CONTROL_PLANE_REDIS_URL",
+        frozenset({ConfigClass.OPTIONAL}),
+        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
+        frozenset({"mcp"}),
+        description=(
+            "Dedicated Control-Plane Redis REST URL; when set it pairs with "
+            "CONTROL_PLANE_REDIS_TOKEN (never mixed with UPSTASH_REDIS_REST_TOKEN)."
+        ),
+    ),
+    ConfigSpec(
+        "CONTROL_PLANE_REDIS_TOKEN",
+        frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
+        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
+        frozenset({"mcp"}),
+        description="Dedicated Control-Plane Redis/Upstash token (#1694).",
+    ),
+    ConfigSpec(
         "RESEND_API_KEY",
         frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
         frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
@@ -2238,6 +2338,41 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         frozenset({ConfigSource.ENV, ConfigSource.VAULT}),
         frozenset({"infra", "security"}),
         description="Quinary Cloudflare global API key for DNS/edge pool federation.",
+    ),
+    ConfigSpec(
+        "CLOUDFLARE_EMAIL",
+        frozenset({ConfigClass.OPTIONAL, ConfigClass.SECRET}),
+        frozenset({ConfigSource.ENV, ConfigSource.VAULT}),
+        frozenset({"infra", "security"}),
+        description="Primary Cloudflare account email paired with its global API key (personal data: vault only, never logged).",
+    ),
+    ConfigSpec(
+        "CLOUDFLARE_SECONDARY_EMAIL",
+        frozenset({ConfigClass.OPTIONAL, ConfigClass.SECRET}),
+        frozenset({ConfigSource.ENV, ConfigSource.VAULT}),
+        frozenset({"infra", "security"}),
+        description="Secondary Cloudflare account email paired with its global API key (personal data: vault only, never logged).",
+    ),
+    ConfigSpec(
+        "CLOUDFLARE_TERTIARY_EMAIL",
+        frozenset({ConfigClass.OPTIONAL, ConfigClass.SECRET}),
+        frozenset({ConfigSource.ENV, ConfigSource.VAULT}),
+        frozenset({"infra", "security"}),
+        description="Tertiary Cloudflare account email paired with its global API key (personal data: vault only, never logged).",
+    ),
+    ConfigSpec(
+        "CLOUDFLARE_QUATERNARY_EMAIL",
+        frozenset({ConfigClass.OPTIONAL, ConfigClass.SECRET}),
+        frozenset({ConfigSource.ENV, ConfigSource.VAULT}),
+        frozenset({"infra", "security"}),
+        description="Quaternary Cloudflare account email paired with its global API key (personal data: vault only, never logged).",
+    ),
+    ConfigSpec(
+        "CLOUDFLARE_QUINARY_EMAIL",
+        frozenset({ConfigClass.OPTIONAL, ConfigClass.SECRET}),
+        frozenset({ConfigSource.ENV, ConfigSource.VAULT}),
+        frozenset({"infra", "security"}),
+        description="Quinary Cloudflare account email paired with its global API key (personal data: vault only, never logged).",
     ),
     ConfigSpec(
         "CLOUDFLARE_SECONDARY_ACCOUNT_ID",

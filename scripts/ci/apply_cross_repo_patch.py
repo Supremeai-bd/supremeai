@@ -17,6 +17,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -149,6 +150,31 @@ def is_already_applied(target_dir: Path, patch_path: Path) -> bool:
         return False
 
 
+_GITHUB_AUTH_HEADER_KEY = "http.https://github.com/.extraheader"
+
+
+def token_push_env(token: str) -> dict[str, str]:
+    """বাংলা মন্তব্য: source repo-তে push PAT (GH_TOKEN) দিয়ে — checkout-এর read-only GITHUB_TOKEN দিয়ে নয়।
+
+    কারণ: unified-pipeline-এ workflow-level `contents: read`, আর actions/checkout সেই token
+    `http.https://github.com/.extraheader`-এ রেখে দেয় — ফলে cleanup branch push 403 খেত এবং
+    c4a1c9f থেকে main-এর Sync job টানা লাল ছিল। এখানে env-config দিয়ে (git ≥ 2.31) আগে
+    ওই header-list খালি করা হয়, তারপর PAT header বসে। token কখনো argv/URL-এ যায় না, তাই
+    CalledProcessError-এর বার্তায় বা log-এ ফাঁস হয় না।
+    """
+    basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+    env = dict(os.environ)
+    n = int(env.get("GIT_CONFIG_COUNT") or 0)
+    env.update({
+        "GIT_CONFIG_COUNT": str(n + 2),
+        f"GIT_CONFIG_KEY_{n}": _GITHUB_AUTH_HEADER_KEY,
+        f"GIT_CONFIG_VALUE_{n}": "",  # empty value resets checkout's persisted header
+        f"GIT_CONFIG_KEY_{n + 1}": _GITHUB_AUTH_HEADER_KEY,
+        f"GIT_CONFIG_VALUE_{n + 1}": f"AUTHORIZATION: basic {basic}",
+    })
+    return env
+
+
 def create_source_cleanup_pr(
     source_repo: str,
     applied_patches: list[Path],
@@ -203,7 +229,7 @@ def create_source_cleanup_pr(
     )
     try:
         subprocess.run(["git", "commit", "-m", commit_msg], cwd=src, check=True)
-        subprocess.run(["git", "push", "-u", "origin", branch_name], cwd=src, check=True)
+        subprocess.run(["git", "push", "-u", "origin", branch_name], cwd=src, check=True, env=token_push_env(token))
     except subprocess.CalledProcessError as exc:
         print(f"  [cleanup-error] git commit/push failed: {exc}")
         return False
@@ -430,14 +456,19 @@ def main() -> int:
 
     pending: list[Path] = []
     already: list[Path] = []
+    # বাংলা (#9 register + public atomic-2 মিলিয়ে): একটি invalid/conflicting patch আগে পুরো batch থামাত —
+    # বাকি সুস্থ patch-এর apply ও already-landed cleanup-ও আটকে main টানা লাল থাকত। এখন সমস্যাগ্রস্ত
+    # patch জানানো হয় ও input হিসেবে থেকে যায় (consume নয়), বাকিগুলো চলে, শেষে exit 1 (কখনো নীরবে green নয়)।
+    blocked: list[str] = []
     for p in patches:
         valid, msg = validate_patch(p)
         if valid is None:
             print(f"  [retired] {msg}")
             continue
         if not valid:
-            print(f"Error validating {p.name}: {msg}")
-            return 1
+            print(f"::error::Invalid patch {p.name}: {msg} — skipped; other patches continue.")
+            blocked.append(p.name)
+            continue
         can_apply, check_msg = verify_patch_apply(target_dir, p)
         if can_apply:
             pending.append(p)
@@ -445,12 +476,23 @@ def main() -> int:
             print(f"  [already-landed] {p.name}: reverse-check OK on clean main.")
             already.append(p)
         else:
-            print(f"Conflict error for {p.name}: {check_msg}")
-            return 1
+            print(f"::error::Conflict for {p.name}: {check_msg} — skipped; other patches continue.")
+            blocked.append(p.name)
 
     if args.dry_run or not (args.apply or args.create_pr):
         print("[read-only] Validation completed; no files/PRs changed.")
-        return 0
+        return 1 if blocked else 0
+
+    # বাংলা মন্তব্য: কেবল independently reverse-verified main content cleanup-যোগ্য; conflict input থাকবে।
+    cleanup_failed = False
+    if args.create_pr and already:
+        try:
+            if not create_source_cleanup_pr(args.source_repo, already, source_dir=ROOT):
+                cleanup_failed = True
+                print("[cleanup-error] Source cleanup incomplete; inputs retained for retry.")
+        except Exception as exc:
+            cleanup_failed = True
+            print(f"[cleanup-error] Source cleanup failed; retry required: {exc}")
 
     for p in pending:
         success, msg = apply_patch(target_dir, p)
@@ -465,14 +507,12 @@ def main() -> int:
         ):
             return 1
 
-    # বাংলা মন্তব্য: এই run-এ নতুন apply করা patch এখনো merged নয়; শুধু পূর্বপ্রমাণিত
-    # already তালিকাই consume হবে। --apply/validation কখনো GitHub-এ mutation করবে না।
-    if args.create_pr and already:
-        try:
-            if not create_source_cleanup_pr(args.source_repo, already, source_dir=ROOT):
-                print("[cleanup-warn] Source cleanup incomplete; inputs retained for retry.")
-        except Exception as exc:
-            print(f"[cleanup-warn] Source cleanup failed: {exc}")
+    if blocked:
+        print(f"[apply_cross_repo_patch] Completed with {len(blocked)} blocked patch(es): {', '.join(blocked)}")
+        return 1
+    if cleanup_failed:
+        return 1
+
     print("[apply_cross_repo_patch] Execution completed successfully.")
     return 0
 

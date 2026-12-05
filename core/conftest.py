@@ -9,6 +9,14 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+# বাংলা (Mission pass^k nightly root-fix): test-auth bypass চুক্তি এখানে —
+# নিচের _alias_core_package("models"/"database") import-এ core.config-এর
+# settings singleton তৈরি হয়ে যায়, tests/conftest.py-র setdefault চলার আগেই।
+# ফলে ALLOW_TEST_AUTH_BYPASS না দেওয়া CI লেনে (ops-maintenance mission-passk)
+# missions API টেস্টগুলো 401 পেত (pass^3=0.6452)। setdefault — স্পষ্ট env মান অক্ষত;
+# production-এ is_bypass_allowed hardcoded False থাকে।
+os.environ.setdefault("ALLOW_TEST_AUTH_BYPASS", "true")
+
 _CORE_DIR = Path(__file__).resolve().parent
 _REPO_ROOT = _CORE_DIR.parent
 for _p in (str(_CORE_DIR), str(_REPO_ROOT)):
@@ -96,6 +104,23 @@ def mock_async_redis():
         mock_instance.get.set_result(None)
         mock_redis_constructor.return_value = mock_instance
         yield mock_instance
+
+
+@pytest.fixture(autouse=True)
+def _reset_process_liveness():
+    """Restore the process-wide liveness flag after every test.
+
+    বাংলা (#1580): `with TestClient(create_app())` lifespan shutdown-এ
+    `set_liveness(False)` করে — module-global তাই পরের যেকোনো টেস্টে (যারা lifespan
+    ছাড়া health router mount করে) /health/live 503 "dead" দিত (test_api_endpoints,
+    health_monitor_routes, observability_probe — ক্রম-নির্ভর লাল)। module লোড না হলে
+    import করা হয় না।
+    """
+    yield
+    for name in ("core.health_routes", "health_routes"):
+        mod = sys.modules.get(name)
+        if mod is not None and hasattr(mod, "set_liveness"):
+            mod.set_liveness(True)
 
 
 @pytest.fixture(autouse=True)

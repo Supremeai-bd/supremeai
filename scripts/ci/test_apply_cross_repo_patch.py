@@ -1,6 +1,7 @@
 # বাংলা মন্তব্য: শুধু অস্থায়ী git repo ও mocked gh দিয়ে Rule 10 lifecycle যাচাই; নেটওয়ার্ক/push নয়।
 from __future__ import annotations
 
+import base64
 import contextlib
 import importlib.util
 import io
@@ -129,7 +130,7 @@ class TestSyncLifecycle(unittest.TestCase):
     def test_cleanup_failure_never_deletes_input_in_the_caller(self):
         self.land_patch()
         self.cleanup.return_value = False
-        self.assertEqual(self.cli("--create-pr"), 0)
+        self.assertEqual(self.cli("--create-pr"), 1)
         self.assertTrue(self.patch_file.exists())
         self.submit.assert_not_called()
 
@@ -147,43 +148,6 @@ class TestSyncLifecycle(unittest.TestCase):
         self.assertEqual(self.cli("--create-pr"), 0)
         self.submit.assert_called_once()
         self.cleanup.assert_called_once_with("Supremeai-bd/supremeai", [self.patch_file], source_dir=self.source)
-
-    # Issue #1340 — RETIRED প্যাচ গার্ড: bridge lane ফাইল ডিলিট করতে পারে না বলে
-    # fully-consumed প্যাচ ফাইল RETIRED মার্কার দিয়ে চিহ্নিত করে honest-skip করা হয়,
-    # hard-fail নয়, কিন্তু pending সিবলিং প্যাচ স্বাভাবিকভাবেই প্রসেস হতে থাকে।
-    def test_retired_patch_is_skipped_and_sibling_still_processed(self):
-        retired = self.patch_dir / "retired.patch"
-        retired.write_text(
-            "# RETIRED (bridge lane cannot delete files — see Issue #1340):\n"
-            "# already landed; harmless leftover\n",
-            encoding="utf-8",
-        )
-        self.assertEqual(self.cli("--create-pr", actor="github-actions[bot]"), 0)
-        self.assertEqual((self.target / "hello.txt").read_text(), "after\n")
-        self.submit.assert_called_once()
-        # রিটায়ার্ড ফাইল এখনো বিদ্যমান (ম্যানুয়াল ডিলিট দরকার) এবং অপরিবর্তিত
-        self.assertTrue(retired.exists())
-        self.assertIn("RETIRED", retired.read_text())
-
-    def test_retired_patch_alone_is_a_clean_noop(self):
-        self.patch_file.unlink()
-        retired = self.patch_dir / "retired.patch"
-        retired.write_text(
-            "# RETIRED (bridge lane cannot delete files — see Issue #1340):\n"
-            "# already landed; harmless leftover\n",
-            encoding="utf-8",
-        )
-        self.assertEqual(self.cli("--create-pr", actor="github-actions[bot]"), 0)
-        self.submit.assert_not_called()
-        self.cleanup.assert_not_called()
-
-    def test_genuinely_invalid_patch_still_hard_fails(self):
-        # RETIRED-চেক যেন ভুলবশত প্রকৃত ইনভ্যালিড/করাপ্টেড প্যাচকেও silently skip না করে।
-        broken = self.patch_dir / "broken.patch"
-        broken.write_text("this is not a diff at all\n", encoding="utf-8")
-        self.assertEqual(self.cli("--create-pr"), 1)
-        self.submit.assert_not_called()
-        self.cleanup.assert_not_called()
 
     def test_failed_target_pr_does_not_consume_pending_patch(self):
         self.submit.return_value = False
@@ -252,6 +216,40 @@ class TestSyncLifecycle(unittest.TestCase):
         run.assert_not_called()
         self.assertTrue(self.patch_file.exists())
 
+    def run_cleanup(self, push_error=False):
+        def runner(command, **kwargs):
+            if command[:2] == ["git", "push"] and push_error:
+                raise subprocess.CalledProcessError(128, command)
+            return subprocess.CompletedProcess(command, 0)
+
+        out = io.StringIO()
+        with patch.dict(os.environ, {"GH_TOKEN": "pat-secret-123"}), patch.object(sync.subprocess, "check_output", return_value="[]"), patch.object(sync.subprocess, "run", side_effect=runner) as run, contextlib.redirect_stdout(out):
+            ok = CREATE_CLEANUP_PR("Supremeai-bd/source", [self.patch_file], source_dir=self.source)
+        return ok, run.call_args_list, out.getvalue()
+
+    def test_cleanup_push_uses_pat_header_not_checkout_token(self):
+        # বাংলা মন্তব্য: checkout-এর read-only GITHUB_TOKEN extraheader-এ push 403 খেত — public #704।
+        ok, calls, _ = self.run_cleanup()
+        self.assertTrue(ok)
+        pushes = [c for c in calls if c.args[0][:2] == ["git", "push"]]
+        self.assertEqual(len(pushes), 1)
+        argv, env = pushes[0].args[0], pushes[0].kwargs.get("env") or {}
+        self.assertNotIn("--force", argv)
+        self.assertFalse(any("pat-secret-123" in part for part in argv))
+        n = int(env.get("GIT_CONFIG_COUNT", "0"))
+        pairs = [(env.get(f"GIT_CONFIG_KEY_{i}"), env.get(f"GIT_CONFIG_VALUE_{i}")) for i in range(n)]
+        key = "http.https://github.com/.extraheader"
+        self.assertEqual(pairs[-2], (key, ""))
+        basic = base64.b64encode(b"x-access-token:pat-secret-123").decode()
+        self.assertEqual(pairs[-1], (key, f"AUTHORIZATION: basic {basic}"))
+        self.assertTrue(any(c.args[0][:3] == ["gh", "pr", "create"] for c in calls))
+
+    def test_cleanup_push_failure_never_leaks_token_or_opens_pr(self):
+        ok, calls, output = self.run_cleanup(push_error=True)
+        self.assertFalse(ok)
+        self.assertNotIn("pat-secret-123", output)
+        self.assertFalse(any(c.args[0][:3] == ["gh", "pr", "create"] for c in calls))
+
     def test_legacy_open_pr_blocks_a_second_branch(self):
         with patch.object(sync.subprocess, "check_output", side_effect=["[]", json.dumps([{"number": 107, "state": "OPEN"}])]), patch.object(sync.subprocess, "run") as run, contextlib.redirect_stdout(io.StringIO()):
             state = sync.sync_pr_state(self.target, "Supremeai-bd/target", "sync/patch-hash", legacy_branch="sync/patch-old")
@@ -301,6 +299,52 @@ class TestSyncLifecycle(unittest.TestCase):
         self.assertNotIn("--force", pushes[0])
         self.assertNotIn("--force-with-lease", pushes[0])
         self.assertTrue(any(cmd[:3] == ["gh", "pr", "create"] for cmd in commands))
+
+
+    def test_conflict_does_not_starve_independently_landed_cleanup(self):
+        self.land_patch()
+        conflict = self.patch_dir / "conflict.patch"
+        conflict.write_text("diff --git a/hello.txt b/hello.txt\n--- a/hello.txt\n+++ b/hello.txt\n@@ -1 +1 @@\n-unrelated\n+other\n")
+        self.assertEqual(self.cli("--create-pr"), 1)
+        self.cleanup.assert_called_once_with("Supremeai-bd/supremeai", [self.patch_file], source_dir=self.source)
+        self.submit.assert_not_called()
+        self.assertTrue(conflict.exists())
+        self.assertEqual((self.target / "hello.txt").read_text(), "after\n")
+
+    def test_conflicted_dry_run_never_requests_cleanup(self):
+        self.land_patch()
+        with patch.object(sync, "verify_patch_apply", return_value=(False, "conflict")), patch.object(sync, "is_already_applied", return_value=False):
+            self.assertEqual(self.cli("--dry-run"), 1)
+        self.cleanup.assert_not_called()
+
+    def test_failed_new_pr_still_cleans_proven_landed_sibling(self):
+        self.land_patch()
+        pending = self.patch_dir / "second.patch"
+        pending.write_text("diff --git a/new.txt b/new.txt\nnew file mode 100644\n--- /dev/null\n+++ b/new.txt\n@@ -0,0 +1 @@\n+new\n")
+        self.submit.return_value = False
+        self.assertEqual(self.cli("--create-pr"), 1)
+        self.cleanup.assert_called_once_with("Supremeai-bd/supremeai", [self.patch_file], source_dir=self.source)
+        self.assertTrue(pending.exists())
+
+    def test_cleanup_failure_is_retryable_nonzero_without_consuming_inputs(self):
+        self.land_patch()
+        self.cleanup.return_value = False
+        self.assertEqual(self.cli("--create-pr"), 1)
+        self.assertTrue(self.patch_file.exists())
+        self.cleanup.return_value = True
+        self.assertEqual(self.cli("--create-pr"), 0)
+        self.assertEqual(self.cleanup.call_count, 2)
+        self.submit.assert_not_called()
+
+    def test_cleanup_exception_is_nonzero_without_starving_pending_pr(self):
+        self.land_patch()
+        pending = self.patch_dir / "second.patch"
+        pending.write_text("diff --git a/new.txt b/new.txt\nnew file mode 100644\n--- /dev/null\n+++ b/new.txt\n@@ -0,0 +1 @@\n+new\n")
+        self.cleanup.side_effect = RuntimeError("temporary GitHub failure")
+        self.assertEqual(self.cli("--create-pr"), 1)
+        self.submit.assert_called_once()
+        self.assertTrue(pending.exists())
+        self.assertTrue(self.patch_file.exists())
 
 
 if __name__ == "__main__":

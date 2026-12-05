@@ -28,9 +28,31 @@ TOPOLOGY_FILES = {
 }
 
 
+def validate_build_contexts(services: dict) -> None:
+    # বাংলা মন্তব্য (#1502): Docker context-এর বাইরের source এই image-এ ঢুকতে
+    # পারে না। Blueprint ব্যতিক্রম; native node ও suspended runner Docker নয়।
+    for name, spec in services.items():
+        if not spec.get("dockerfile") or spec.get("runtime") == "node":
+            continue
+        context = spec.get("docker_context", "")
+        if (not isinstance(context, str) or not context or context.startswith("/")
+                or ".." in context.split("/") or any(c in context for c in "*?[]")):
+            raise ValueError(f"{name}: invalid or missing docker_context")
+        context = context.removeprefix("./").rstrip("/") or "."
+        patterns = spec.get("watch_paths")
+        if not isinstance(patterns, list) or not patterns:
+            raise ValueError(f"{name}: watch_paths must be a nonempty list")
+        for pattern in patterns:
+            if (not isinstance(pattern, str) or pattern.startswith("/") or ".." in pattern.split("/")
+                    or (context != "." and pattern != "render.yaml" and not pattern.startswith(context + "/"))):
+                raise ValueError(f"{name}: watch_paths outside docker_context: {pattern!r}")
+
+
 def render_services() -> dict:
     services = yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))["services"]
-    return {name: spec for name, spec in services.items() if spec["platform"] == "render"}
+    targets = {name: spec for name, spec in services.items() if spec["platform"] == "render"}
+    validate_build_contexts(targets)
+    return targets
 
 
 def changed_files(base: str, head: str) -> list[str]:

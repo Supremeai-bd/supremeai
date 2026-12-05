@@ -82,8 +82,10 @@ def env_first(*names: str) -> str:
 
 def commit_files(commit: str) -> list[str]:
     out = subprocess.run(
-        ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", "--first-parent", commit],
-        capture_output=True, text=True, check=False,
+        # বাংলা মন্তব্য (#1502): squash/root commit-ও source evidence; diff ব্যর্থ
+        # হলে empty result বানিয়ে পুরনো revision-কে expected বলা যাবে না।
+        ["git", "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "--first-parent", commit],
+        capture_output=True, text=True, check=True,
     )
     return [line.strip() for line in out.stdout.splitlines() if line.strip()]
 
@@ -96,7 +98,8 @@ def path_expected_commit(watch: list[str], exclude: list[str]) -> str | None:
     ).stdout.split()
     for commit in log:
         files = commit_files(commit)
-        if files and path_hit(files, watch) and not path_hit(files, exclude):
+        # বাংলা: exclusion প্রতি file-এ; একটি excluded sibling পুরো commit মুছবে না।
+        if any(path_hit([path], watch) and not path_hit([path], exclude) for path in files):
             return commit
     return None
 
@@ -250,7 +253,7 @@ def main() -> int:
     if blocking:
         summary_lines.append(
             "- **BLOCKED**: redeploy the drifted services to the path-expected commit "
-            "(`gh workflow run deploy-rollback.yml -f service=all -f target_sha=<sha>`) "
+            "(`gh workflow run unified-pipeline.yml --ref main -f rollback_service=all -f rollback_target_sha=<sha> -f rollback_reason=...`) "
             "or re-run this workflow after they land."
         )
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "")

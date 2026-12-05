@@ -5,11 +5,17 @@
 
 from __future__ import annotations
 
+import sys
+
 import pytest
 from fastapi import HTTPException, status
 
 from core.api.dependencies import get_current_platform_admin
 from core.database.tenant_db import TenantAwareFirestore
+
+# বাংলা মন্তব্য (#1580): `get_current_platform_admin` যে module-এর `settings` পড়ে সেটিই patch —
+# আগে dotted string `api.dependencies.settings...` dual-copy/package-attribute-এ ভেঙে যেত।
+_deps_settings = sys.modules[get_current_platform_admin.__module__].settings
 
 
 class TestMultiTenantIsolation:
@@ -17,14 +23,14 @@ class TestMultiTenantIsolation:
 
     def test_platform_admin_rejects_project_admin(self, monkeypatch):
         """Project admins must not access cross-tenant controls."""
-        monkeypatch.setattr("api.dependencies.settings.admin_emails", ["platform@example.com"])
+        monkeypatch.setattr(_deps_settings, "admin_emails", ["platform@example.com"])
         with pytest.raises(HTTPException) as exc_info:
             get_current_platform_admin({"sub": "project@example.com", "role": "admin"})
         assert exc_info.value.status_code == status.HTTP_403_FORBIDDEN
 
     def test_platform_admin_accepts_configured_identity(self, monkeypatch):
         """Configured platform identities may access cross-tenant controls."""
-        monkeypatch.setattr("api.dependencies.settings.admin_emails", ["platform@example.com"])
+        monkeypatch.setattr(_deps_settings, "admin_emails", ["platform@example.com"])
         assert (
             get_current_platform_admin({"sub": "platform@example.com", "role": "admin"})["sub"]
             == "platform@example.com"

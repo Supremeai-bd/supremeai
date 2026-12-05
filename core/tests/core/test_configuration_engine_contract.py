@@ -85,13 +85,11 @@ def _fresh_settings(**env_overrides):
     # Apply any env overrides provided
     for k, v in env_overrides.items():
         os.environ[k] = v
-    # Construct fresh instance — _get_private_state is instance method
+    # Construct fresh instance (secret cache is per-instance: Settings._cached_secrets)
     s = Settings()
     # Clear cached secrets after construction (in case post-construction
     # reads cached anything from a previous instance)
-    state = s._get_private_state()
-    state["_cached_secrets"].clear()
-    state["_secrets_batch_loaded"] = False
+    s._cached_secrets.clear()
     return s
 
 
@@ -171,8 +169,7 @@ class TestOptionalEnvWithDefault:
         # Reset secret cache (mixin's sanctioned accessor)
         from core.config import settings as _settings_singleton
 
-        _settings_singleton._get_private_state()["_cached_secrets"].clear()
-        _settings_singleton._get_private_state()["_secrets_batch_loaded"] = False
+        _settings_singleton._cached_secrets.clear()
         # When
         s = Settings()
         # Then
@@ -189,8 +186,7 @@ class TestOptionalEnvWithDefault:
         monkeypatch.setenv("ENV", "test")
         from core.config import settings as _settings_singleton
 
-        _settings_singleton._get_private_state()["_cached_secrets"].clear()
-        _settings_singleton._get_private_state()["_secrets_batch_loaded"] = False
+        _settings_singleton._cached_secrets.clear()
         s = Settings()
         assert s.env == "test"
 
@@ -202,8 +198,7 @@ class TestOptionalEnvWithDefault:
         monkeypatch.setenv("PORT", "9000")
         from core.config import settings as _settings_singleton
 
-        _settings_singleton._get_private_state()["_cached_secrets"].clear()
-        _settings_singleton._get_private_state()["_secrets_batch_loaded"] = False
+        _settings_singleton._cached_secrets.clear()
         s = Settings()
         assert s.port == 9000
 
@@ -218,8 +213,7 @@ class TestOptionalEnvWithDefault:
         monkeypatch.setenv("DEBUG", "true")
         from core.config import settings as _settings_singleton
 
-        _settings_singleton._get_private_state()["_cached_secrets"].clear()
-        _settings_singleton._get_private_state()["_secrets_batch_loaded"] = False
+        _settings_singleton._cached_secrets.clear()
         s = Settings()
         assert s.debug is True
 
@@ -244,8 +238,7 @@ class TestConfigValidationInvalidValue:
         monkeypatch.setenv("ENV", "invalid_env")
         from core.config import settings as _settings_singleton
 
-        _settings_singleton._get_private_state()["_cached_secrets"].clear()
-        _settings_singleton._get_private_state()["_secrets_batch_loaded"] = False
+        _settings_singleton._cached_secrets.clear()
         with pytest.raises((ValidationError, ValueError)):
             Settings()
 
@@ -260,8 +253,7 @@ class TestConfigValidationInvalidValue:
         monkeypatch.setenv("PORT", "abc")
         from core.config import settings as _settings_singleton
 
-        _settings_singleton._get_private_state()["_cached_secrets"].clear()
-        _settings_singleton._get_private_state()["_secrets_batch_loaded"] = False
+        _settings_singleton._cached_secrets.clear()
         with pytest.raises((ValidationError, ValueError)):
             Settings()
 
@@ -276,8 +268,7 @@ class TestConfigValidationInvalidValue:
         monkeypatch.setenv("MAX_COST_PER_TASK", "abc")
         from core.config import settings as _settings_singleton
 
-        _settings_singleton._get_private_state()["_cached_secrets"].clear()
-        _settings_singleton._get_private_state()["_secrets_batch_loaded"] = False
+        _settings_singleton._cached_secrets.clear()
         with pytest.raises((ValidationError, ValueError)):
             Settings()
 
@@ -361,8 +352,7 @@ class TestEnvironmentSpecificConfig:
         monkeypatch.setenv("ENV", "TEST")
         from core.config import settings as _settings_singleton
 
-        _settings_singleton._get_private_state()["_cached_secrets"].clear()
-        _settings_singleton._get_private_state()["_secrets_batch_loaded"] = False
+        _settings_singleton._cached_secrets.clear()
         s = Settings()
         assert s.env == "test"
 
@@ -373,8 +363,7 @@ class TestEnvironmentSpecificConfig:
         monkeypatch.setenv("ENV", "local")
         from core.config import settings as _settings_singleton
 
-        _settings_singleton._get_private_state()["_cached_secrets"].clear()
-        _settings_singleton._get_private_state()["_secrets_batch_loaded"] = False
+        _settings_singleton._cached_secrets.clear()
         s = Settings()
         assert s.is_local() is True
 
@@ -392,8 +381,7 @@ class TestEnvironmentSpecificConfig:
         monkeypatch.setenv("ENV", "local")
         from core.config import settings as _settings_singleton
 
-        _settings_singleton._get_private_state()["_cached_secrets"].clear()
-        _settings_singleton._get_private_state()["_secrets_batch_loaded"] = False
+        _settings_singleton._cached_secrets.clear()
         s = Settings()
         assert s.is_local() is True
 
@@ -404,8 +392,7 @@ class TestEnvironmentSpecificConfig:
         monkeypatch.setenv("ENV", "production")
         from core.config import settings as _settings_singleton
 
-        _settings_singleton._get_private_state()["_cached_secrets"].clear()
-        _settings_singleton._get_private_state()["_secrets_batch_loaded"] = False
+        _settings_singleton._cached_secrets.clear()
         s = Settings()
         assert s.is_local() is False
 
@@ -417,8 +404,7 @@ class TestEnvironmentSpecificConfig:
         monkeypatch.setenv("ENV", "test")
         from core.config import settings as _settings_singleton
 
-        _settings_singleton._get_private_state()["_cached_secrets"].clear()
-        _settings_singleton._get_private_state()["_secrets_batch_loaded"] = False
+        _settings_singleton._cached_secrets.clear()
         s = Settings()
         assert s.env == "test"
 
@@ -429,8 +415,7 @@ class TestEnvironmentSpecificConfig:
         monkeypatch.setenv("ENV", "staging")
         from core.config import settings as _settings_singleton
 
-        _settings_singleton._get_private_state()["_cached_secrets"].clear()
-        _settings_singleton._get_private_state()["_secrets_batch_loaded"] = False
+        _settings_singleton._cached_secrets.clear()
         s = Settings()
         assert s.env == "staging"
 
@@ -443,8 +428,7 @@ class TestEnvironmentSpecificConfig:
         monkeypatch.setenv("ALLOW_TEST_AUTH_BYPASS", "true")
         from core.config import settings as _settings_singleton
 
-        _settings_singleton._get_private_state()["_cached_secrets"].clear()
-        _settings_singleton._get_private_state()["_secrets_batch_loaded"] = False
+        _settings_singleton._cached_secrets.clear()
         s = Settings()
         assert s.is_bypass_allowed is False
 
@@ -457,8 +441,7 @@ class TestEnvironmentSpecificConfig:
         monkeypatch.setenv("ALLOW_TEST_AUTH_BYPASS", "true")
         from core.config import settings as _settings_singleton
 
-        _settings_singleton._get_private_state()["_cached_secrets"].clear()
-        _settings_singleton._get_private_state()["_secrets_batch_loaded"] = False
+        _settings_singleton._cached_secrets.clear()
         s = Settings()
         assert s.is_bypass_allowed is True
 
@@ -471,8 +454,7 @@ class TestEnvironmentSpecificConfig:
         monkeypatch.delenv("ALLOW_TEST_AUTH_BYPASS", raising=False)
         from core.config import settings as _settings_singleton
 
-        _settings_singleton._get_private_state()["_cached_secrets"].clear()
-        _settings_singleton._get_private_state()["_secrets_batch_loaded"] = False
+        _settings_singleton._cached_secrets.clear()
         s = Settings()
         assert s.is_bypass_allowed is False
 
@@ -485,8 +467,7 @@ class TestEnvironmentSpecificConfig:
         monkeypatch.setenv("ALLOW_TEST_ORIGIN_BYPASS", "true")
         from core.config import settings as _settings_singleton
 
-        _settings_singleton._get_private_state()["_cached_secrets"].clear()
-        _settings_singleton._get_private_state()["_secrets_batch_loaded"] = False
+        _settings_singleton._cached_secrets.clear()
         s = Settings()
         assert s.is_origin_bypass_allowed is False
 
@@ -504,8 +485,7 @@ class TestEnvironmentSpecificConfig:
         # explicit DEBUG=true PROHIBITED → ValueError raised (fail-fast)।
         from core.config import settings as _settings_singleton
 
-        _settings_singleton._get_private_state()["_cached_secrets"].clear()
-        _settings_singleton._get_private_state()["_secrets_batch_loaded"] = False
+        _settings_singleton._cached_secrets.clear()
         with pytest.raises((ValidationError, ValueError)):
             Settings()
 
@@ -518,8 +498,7 @@ class TestEnvironmentSpecificConfig:
         monkeypatch.setenv("DEBUG", "false")
         from core.config import settings as _settings_singleton
 
-        _settings_singleton._get_private_state()["_cached_secrets"].clear()
-        _settings_singleton._get_private_state()["_secrets_batch_loaded"] = False
+        _settings_singleton._cached_secrets.clear()
         s = Settings()
         assert s.debug is False
 

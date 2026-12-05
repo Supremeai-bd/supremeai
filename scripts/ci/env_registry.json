@@ -492,15 +492,14 @@
   },
   "DASHBOARD_API_KEY": {
     "canonical": "DASHBOARD_API_KEY",
-    "file_count": 2,
+    "file_count": 1,
     "files": [
-      "core/config_classification.py",
-      "core/github/scripts/ci_summary_v2.py"
+      "core/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
-    "refs": 2
+    "refs": 1
   },
   "DASHSCOPE_API_KEY": {
     "canonical": "DASHSCOPE_API_KEY",
@@ -969,27 +968,25 @@
   },
   "GITLAB_PAT": {
     "canonical": "GITLAB_PAT",
-    "file_count": 2,
+    "file_count": 1,
     "files": [
-      ".github/scripts/platform_agent_check.py",
-      "core/github/scripts/platform_agent_check.py"
+      ".github/scripts/platform_agent_check.py"
     ],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
-    "refs": 2
+    "refs": 1
   },
   "GITLAB_PROJECT_ACCESS_TOKEN": {
     "canonical": "GITLAB_PROJECT_ACCESS_TOKEN",
-    "file_count": 2,
+    "file_count": 1,
     "files": [
-      ".github/scripts/platform_agent_check.py",
-      "core/github/scripts/platform_agent_check.py"
+      ".github/scripts/platform_agent_check.py"
     ],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
-    "refs": 2
+    "refs": 1
   },
   "GITLAB_TOKEN": {
     "canonical": "GITLAB_TOKEN",
@@ -1017,27 +1014,24 @@
   },
   "GLOBAL_API_KEY": {
     "canonical": "GLOBAL_API_KEY",
-    "file_count": 3,
+    "file_count": 2,
     "files": [
       ".github/scripts/platform_agent_check.py",
-      ".github/scripts/platform_deep_audit.py",
-      "core/github/scripts/platform_agent_check.py"
+      ".github/scripts/platform_deep_audit.py"
     ],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
-    "refs": 5
+    "refs": 4
   },
   "GOOGLE_AI_API_KEY": {
     "canonical": "GOOGLE_AI_API_KEY",
-    "file_count": 1,
-    "files": [
-      "core/scripts/superai_free_tier_monitor.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
-    "refs": 1
+    "refs": 0
   },
   "GOOGLE_API_KEY": {
     "canonical": "GOOGLE_API_KEY",
@@ -1174,15 +1168,14 @@
   },
   "INFISICAL_TOKEN": {
     "canonical": "INFISICAL_TOKEN",
-    "file_count": 2,
+    "file_count": 1,
     "files": [
-      "core/config_classification.py",
-      "core/github/scripts/supreme_ci.py"
+      "core/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
-    "refs": 58
+    "refs": 57
   },
   "INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET": {
     "canonical": "INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET",
@@ -1570,10 +1563,9 @@
   },
   "NATS_TOKEN": {
     "canonical": "NATS_TOKEN",
-    "file_count": 2,
+    "file_count": 1,
     "files": [
-      "core/config_classification.py",
-      "core/docker/swarm-worker.Dockerfile"
+      "core/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2290,15 +2282,14 @@
   },
   "RENDER_STAGING_SERVICE_ID": {
     "canonical": "RENDER_STAGING_SERVICE_ID",
-    "file_count": 2,
+    "file_count": 1,
     "files": [
-      ".github/scripts/trigger_render_deploy.py",
-      "core/github/scripts/trigger_render_deploy.py"
+      ".github/scripts/trigger_render_deploy.py"
     ],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
-    "refs": 2
+    "refs": 1
   },
   "RENDER_SVC_ID": {
     "canonical": "RENDER_SVC_ID",
@@ -2352,16 +2343,15 @@
   },
   "REST_TOKEN": {
     "canonical": "REST_TOKEN",
-    "file_count": 3,
+    "file_count": 2,
     "files": [
       ".github/scripts/platform_agent_check.py",
-      ".github/scripts/platform_deep_audit.py",
-      "core/github/scripts/platform_agent_check.py"
+      ".github/scripts/platform_deep_audit.py"
     ],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
-    "refs": 4
+    "refs": 3
   },
   "ROUTEME_API_KEY": {
     "canonical": "ROUTEME_API_KEY",
@@ -2978,14 +2968,12 @@
   },
   "TOGETHER_AI_API_KEY": {
     "canonical": "TOGETHER_AI_API_KEY",
-    "file_count": 1,
-    "files": [
-      "core/scripts/superai_free_tier_monitor.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
-    "refs": 1
+    "refs": 0
   },
   "TOGETHER_API_KEY": {
     "canonical": "TOGETHER_API_KEY",
@@ -3199,14 +3187,12 @@
   },
   "UPSTASH_TOKEN": {
     "canonical": "UPSTASH_TOKEN",
-    "file_count": 1,
-    "files": [
-      "core/scripts/superai_free_tier_monitor.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
-    "refs": 4
+    "refs": 0
   },
   "UPSTREAM_WEBHOOK_SECRET": {
     "canonical": "UPSTREAM_WEBHOOK_SECRET",
@@ -3410,16 +3396,15 @@
   },
   "XAI_API_KEY": {
     "canonical": "XAI_API_KEY",
-    "file_count": 3,
+    "file_count": 2,
     "files": [
       ".github/scripts/platform_deep_audit.py",
-      "core/github/scripts/platform_deep_audit.py",
       "gateway/dynamic_llm_router.py"
     ],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
-    "refs": 3
+    "refs": 2
   },
   "ZAI_API_KEY": {
     "canonical": "ZAI_API_KEY",

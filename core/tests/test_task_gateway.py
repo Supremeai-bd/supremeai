@@ -29,7 +29,9 @@ async def test_task_gateway_lifecycle():
         await conn.run_sync(TaskRecord.__table__.create, checkfirst=True)
 
     transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as client:
+    # বাংলা মন্তব্য (#1580): TrustedOriginMiddleware Host allowlist-এ শুধু Starlette-এর
+    # স্ট্যান্ডার্ড "testserver" test-escape আছে; "test" host ঠিকভাবেই 403 পায়।
+    async with AsyncClient(transport=transport, base_url="http://testserver") as client:
         # 1. Test submit task
         submit_res = await client.post(
             "/api/v1/tasks",

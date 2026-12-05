@@ -7,6 +7,7 @@ import os
 import time
 from typing import Any
 
+from core.http_client import get_shared_async_client
 from core.monitoring.logging_config import logger
 from core.utils.api_key_resolver import resolve_numbered_key
 
@@ -161,8 +162,6 @@ class VoiceService:
         self, audio_bytes: bytes, filename: str, api_key: str
     ) -> dict[str, Any]:
         """Real Groq Whisper API call (same provider/contract as websocket_voice)."""
-        import httpx
-
         url = "https://api.groq.com/openai/v1/audio/transcriptions"
         headers = {"Authorization": f"Bearer {api_key}"}
         mime = _sniff_audio_mime(filename)
@@ -171,8 +170,8 @@ class VoiceService:
         data = {"model": "whisper-large-v3", "response_format": "json"}
 
         started = time.monotonic()
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            response = await client.post(url, headers=headers, files=files, data=data)
+        client = get_shared_async_client()
+        response = await client.post(url, headers=headers, files=files, data=data, timeout=30.0)
         latency_ms = int((time.monotonic() - started) * 1000)
 
         if response.status_code != 200:
@@ -211,8 +210,6 @@ class VoiceService:
         self, audio_bytes: bytes, filename: str, api_key: str
     ) -> dict[str, Any]:
         """Real OpenAI Whisper API call (dynamic fallback)."""
-        import httpx
-
         url = "https://api.openai.com/v1/audio/transcriptions"
         headers = {"Authorization": f"Bearer {api_key}"}
         mime = _sniff_audio_mime(filename)
@@ -221,8 +218,8 @@ class VoiceService:
         data = {"model": "whisper-1", "response_format": "json"}
 
         started = time.monotonic()
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            response = await client.post(url, headers=headers, files=files, data=data)
+        client = get_shared_async_client()
+        response = await client.post(url, headers=headers, files=files, data=data, timeout=30.0)
         latency_ms = int((time.monotonic() - started) * 1000)
 
         if response.status_code != 200:
@@ -265,8 +262,6 @@ class VoiceService:
         """Real Gemini audio transcription call (Issue #466 cascade position 3)."""
         import base64
 
-        import httpx
-
         model_name = "gemini-flash-lite-latest"
         mime = _sniff_audio_mime(filename)
         audio_b64 = base64.b64encode(audio_bytes).decode("ascii")
@@ -296,8 +291,8 @@ class VoiceService:
         }
 
         started = time.monotonic()
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            response = await client.post(url, json=payload)
+        client = get_shared_async_client()
+        response = await client.post(url, json=payload, timeout=30.0)
         latency_ms = int((time.monotonic() - started) * 1000)
 
         if response.status_code != 200:
@@ -340,14 +335,12 @@ class VoiceService:
         self, audio_bytes: bytes, filename: str, api_key: str
     ) -> dict[str, Any]:
         """Real Hugging Face Whisper inference API call (dynamic fallback)."""
-        import httpx
-
         url = "https://api-inference.huggingface.co/models/openai/whisper-large-v3"
         headers = {"Authorization": f"Bearer {api_key}"}
 
         started = time.monotonic()
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            response = await client.post(url, headers=headers, content=audio_bytes)
+        client = get_shared_async_client()
+        response = await client.post(url, headers=headers, content=audio_bytes, timeout=30.0)
         latency_ms = int((time.monotonic() - started) * 1000)
 
         if response.status_code != 200:
@@ -469,15 +462,13 @@ class VoiceService:
 
     async def _tts_with_elevenlabs(self, text: str, lang: str, api_key: str) -> dict[str, Any]:
         """Real TTS via ElevenLabs (requires ELEVENLABS_API_KEY)."""
-        import httpx
-
         voice_id = os.getenv("ELEVENLABS_VOICE_ID", "21m00Tcm4TlvDq8ikWAM")
         url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
         headers = {"xi-api-key": api_key, "Content-Type": "application/json"}
         payload = {"text": text, "model_id": "eleven_multilingual_v2"}
 
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            response = await client.post(url, headers=headers, json=payload)
+        client = get_shared_async_client()
+        response = await client.post(url, headers=headers, json=payload, timeout=60.0)
         if response.status_code != 200:
             return {
                 "status": "error",

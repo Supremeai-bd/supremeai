@@ -13,7 +13,9 @@ from types import SimpleNamespace
 
 import pytest
 
-import core.monitoring as mon
+# বাংলা মন্তব্য: `core.monitoring` এখন lazy facade (#1087) — singleton `_collector` ও
+# decorator আসলে `request_metrics`-এ থাকে, তাই সেখানেই patch করতে হয়।
+import core.monitoring.request_metrics as mon
 from core.monitoring import (
     Alert,
     AlertSeverity,
@@ -115,17 +117,14 @@ class TestMetricsCollector:
 
     def test_percentiles(self, collector):
         assert collector.get_percentile("missing", 0.5) == 0.0
-        # KNOWN BUG (current behavior): the interpolation index `c = f + 1` is
-        # never clamped, so ANY list where k lands exactly on the last index
-        # (single value, or percentile=1.0) raises IndexError.
+        # বাংলা মন্তব্য: #1087 ruling 3-এ interpolation guard ঠিক হয়েছে — আগে এখানে
+        # IndexError "KNOWN BUG" হিসেবে pin করা ছিল; এখন সঠিক মান যাচাই।
         collector._histograms["m"] = [10.0]
-        with pytest.raises(IndexError):
-            collector.get_percentile("m", 0.5)
+        assert collector.get_percentile("m", 0.5) == pytest.approx(10.0)
         collector._histograms["m"] = [1.0, 2.0, 3.0, 4.0]
         # interpolation between index 1 and 2 at p50 works
         assert collector.get_percentile("m", 0.5) == pytest.approx(2.5)
-        with pytest.raises(IndexError):
-            collector.get_percentile("m", 1.0)
+        assert collector.get_percentile("m", 1.0) == pytest.approx(4.0)
 
     def test_summary_and_prometheus(self, collector):
         collector.record_request(_metric(status_code=500, duration_ms=100.0))
@@ -151,11 +150,10 @@ class TestMetricsCollector:
         collector._requests = [old, _metric(request_id="new")]
         collector.cleanup_old_metrics()
         assert [r.request_id for r in collector._requests] == ["new"]
-        # KNOWN BUG (current behavior): the histogram-trim branch writes to the
-        # misspelled `self._histagrams` attribute → AttributeError at runtime.
-        collector._histograms["response_time_ms"] = [1.0] * 1001
-        with pytest.raises(AttributeError):
-            collector.cleanup_old_metrics()
+        # বাংলা মন্তব্য: #1087-এ `_histagrams` বানান-ভুল ঠিক — trim এখন সত্যিই শেষ ১০০০টা রাখে।
+        collector._histograms["response_time_ms"] = [0.0] + [1.0] * 1000
+        collector.cleanup_old_metrics()
+        assert collector._histograms["response_time_ms"] == [1.0] * 1000
 
 
 class TestSingleton:

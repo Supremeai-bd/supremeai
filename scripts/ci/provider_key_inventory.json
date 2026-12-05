@@ -1,15 +1,15 @@
 {
   "schema": "provider-key-inventory/1",
-  "generated_at": "2026-11-29T21:27:03.746629+00:00",
+  "generated_at": "2026-12-04T01:34:25.585153+00:00",
   "plan_ref": "owner-unified-key-plan K1.1 (chat 2026-11-30); chokepoints = K1.5 guard seed",
   "totals": {
-    "files_with_provider_keys": 87,
+    "files_with_provider_keys": 85,
     "roles": {
-      "send": 50,
-      "config": 20,
-      "read": 17
+      "send": 47,
+      "config": 22,
+      "read": 16
     },
-    "pending_migration": 66,
+    "pending_migration": 62,
     "chokepoint_files": 2
   },
   "files": [
@@ -149,22 +149,12 @@
       "chokepoint": false
     },
     {
-      "path": "core/config_validation.py",
+      "path": "core/config_validator.py",
       "role": "send",
       "providers": [
         "gemini",
         "groq",
         "openai",
-        "openrouter"
-      ],
-      "chokepoint": false
-    },
-    {
-      "path": "core/config_validator.py",
-      "role": "read",
-      "providers": [
-        "gemini",
-        "groq",
         "openrouter"
       ],
       "chokepoint": false
@@ -175,41 +165,6 @@
       "providers": [
         "gemini",
         "groq"
-      ],
-      "chokepoint": false
-    },
-    {
-      "path": "core/github/scripts/platform_agent_check.py",
-      "role": "send",
-      "providers": [
-        "cerebras",
-        "gemini",
-        "groq",
-        "openai"
-      ],
-      "chokepoint": false
-    },
-    {
-      "path": "core/github/scripts/platform_deep_audit.py",
-      "role": "send",
-      "providers": [
-        "cerebras",
-        "deepseek",
-        "gemini",
-        "groq",
-        "mistral",
-        "openai",
-        "openrouter"
-      ],
-      "chokepoint": false
-    },
-    {
-      "path": "core/github/scripts/pr_helper/ai_fix_generator.py",
-      "role": "send",
-      "providers": [
-        "gemini",
-        "mistral",
-        "openai"
       ],
       "chokepoint": false
     },
@@ -286,15 +241,6 @@
       "role": "send",
       "providers": [
         "gemini"
-      ],
-      "chokepoint": false
-    },
-    {
-      "path": "core/scripts/superai_free_tier_monitor.py",
-      "role": "config",
-      "providers": [
-        "groq",
-        "openai"
       ],
       "chokepoint": false
     },
@@ -534,9 +480,18 @@
       "chokepoint": false
     },
     {
+      "path": "gateway/service/adaptive_routing.py",
+      "role": "config",
+      "providers": [
+        "groq"
+      ],
+      "chokepoint": false
+    },
+    {
       "path": "gateway/service/frontend_compat.py",
       "role": "send",
       "providers": [
+        "gemini",
         "groq",
         "openai"
       ],
@@ -603,10 +558,39 @@
       "chokepoint": false
     },
     {
+      "path": "infrastructure/mcp-control-plane/src/lib/key_probe.ts",
+      "role": "config",
+      "providers": [
+        "cerebras",
+        "cohere",
+        "deepseek",
+        "gemini",
+        "groq",
+        "hf",
+        "mistral",
+        "openai",
+        "openrouter",
+        "together"
+      ],
+      "chokepoint": false
+    },
+    {
       "path": "infrastructure/mcp-control-plane/src/lib/semantic_cache.ts",
       "role": "read",
       "providers": [
         "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "infrastructure/mcp-control-plane/test_infisical_verify_keys.ts",
+      "role": "config",
+      "providers": [
+        "cohere",
+        "gemini",
+        "groq",
+        "mistral",
+        "openai"
       ],
       "chokepoint": false
     },
@@ -901,12 +885,8 @@
     "core/api/routes/kaggle.py",
     "core/brain/model_router.py",
     "core/config_fields.py",
-    "core/config_validation.py",
     "core/config_validator.py",
     "core/engine/self_reflection.py",
-    "core/github/scripts/platform_agent_check.py",
-    "core/github/scripts/platform_deep_audit.py",
-    "core/github/scripts/pr_helper/ai_fix_generator.py",
     "core/health_check.py",
     "core/llm/top_ai_detector.py",
     "core/mcp_allowlist.py",

@@ -18,11 +18,15 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-# render_client lives at scripts/ops/lib/render_client.py — the historical
-# scripts/lib/ path vanished in the ops/ relocation and crashed this guard at
-# import in every context (the #2811 hardening ride-along).
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ops" / "lib"))
-from render_client import RenderClient
+# বাংলা: standalone/importlib ও package উভয় entrypoint-এ একই resolver/client reuse।
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from render_client import RenderClient
+    from render_service_keys import resolve_api_key, resolve_api_key_env
+else:
+    from scripts.ci.render_service_keys import resolve_api_key, resolve_api_key_env
+    from scripts.lib.render_client import RenderClient
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
@@ -77,36 +81,41 @@ def sum_month_build_seconds(deploys, month_start):
 
 SERVICES = [
     {
-        "role": "Core",
+        # বাংলা মন্তব্য (#1534): key_env/fallback_key জোড়া সরে গেছে — কি-নাম ও alias
+        # একমাত্র registry SSOT এ (DRY); role দিয়ে resolve_api_key কল হয়।
+        "role": "core",
         "name": "supremeai-primary-node",
-        "key_env": "RENDER_API_KEY_1",
-        "fallback_key": "RENDER_API_KEY",
         "svc_env": "RENDER_PRIMARY_SVC_ID",
         "default_svc": "srv-dau7c9ek1f9s73almn0g"
     },
     {
-        "role": "Worker",
+        "role": "worker",
         "name": "supremeai-worker-node",
-        "key_env": "RENDER_API_KEY_2",
-        "fallback_key": None,
         "svc_env": "RENDER_WORKER_SVC_ID",
         "default_svc": "srv-dabm7evqj5pc738jkf30"
     },
     {
-        "role": "Scraper",
+        "role": "scraper",
         "name": "supremeai-scraper-node",
-        "key_env": "RENDER_API_KEY_3",
-        "fallback_key": None,
         "svc_env": "RENDER_SCRAPER_SVC_ID",
         "default_svc": "srv-dabm7gfqj5pc738jkicg"
     },
     {
-        "role": "MCP",
-        "name": "supremeai-mcp-tower",
-        "key_env": "RENDER_API_KEY_4",
-        "fallback_key": None,
-        "svc_env": "RENDER_MCP_SVC_ID",
-        "default_svc": "srv-dbv1u0ou01pc73cil0tg"
+        # বাংলা মন্তব্য (#1506 A3): retired supremeai-mcp-tower (KEY_4, srv-dbv1…) নয় —
+        # live সার্ভিস Paykari অ্যাকাউন্টে; ID শুধু env থেকে (হার্ডকোড retired ID বাদ)।
+        # কি এখন SSOT: registry services.mcp → RENDER_API_PAYKARI (alias KEY_PAYKARI)।
+        "role": "mcp",
+        "name": "supremeai-mcp-tower-live",
+        "svc_env": "RENDER_MCP_SERVICE_ID",
+        "default_svc": None
+    },
+    {
+        # বাংলা মন্তব্য (#1534): brain সার্ভিসও এখন বাজেট কভারে (registry services.brain
+        # → RENDER_API_KEY_6); ID শুধু env (হার্ডকোড নয়) — না থাকলে সৎ-স্কিপ।
+        "role": "brain",
+        "name": "supremeai-brain-node",
+        "svc_env": "RENDER_BRAIN_SERVICE_ID",
+        "default_svc": None
     }
 ]
 
@@ -170,15 +179,19 @@ def run_guard(threshold: float = BUILD_MINUTE_THRESHOLD) -> dict[str, dict]:
     for svc_cfg in SERVICES:
         role = svc_cfg["role"]
         name = svc_cfg["name"]
-        key = os.environ.get(svc_cfg["key_env"])
-        if not key and svc_cfg.get("fallback_key"):
-            key = os.environ.get(svc_cfg["fallback_key"])
+        # বাংলা মন্তব্য (#1534): SSOT রেজলভ — canonical → aliases; key_env হলো যে
+        # env-নাম থেকে এল (দৃশ্যমানতা), না পেলে None → সৎ-স্কিপ (ভুল কি নয়)।
+        key_env = resolve_api_key_env(os.environ, role)
+        key = resolve_api_key(os.environ, role)
 
         svc_id = os.environ.get(svc_cfg["svc_env"]) or os.environ.get(svc_cfg["svc_env"].replace("_SVC_ID", "_SERVICE_ID")) or svc_cfg["default_svc"]
 
         print(f"\n[{role}] {name} (ID: {svc_id})")
+        if not svc_id:
+            print(f"  ⚠️ Skipping: Missing service ID ({svc_cfg['svc_env']})")
+            continue
         if not key:
-            print(f"  ⚠️ Skipping: Missing API Key ({svc_cfg['key_env']})")
+            print(f"  ⚠️ Skipping: Missing API Key ({key_env or 'registry ' + role + ' → None'})")
             continue
 
         svc_info = get_service_info(key, svc_id)

@@ -13,9 +13,9 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import api.routes.scheduled_tasks as st_module
 import pytest
 
+import core.api.routes.scheduled_tasks as st_module  # বাংলা: sweep যে module ডাকে (core.*) সেটাই patch
 from core.scheduled_task_sweep import compute_due, sweep_due_tasks_once
 
 # ---------------------------------------------------------------------------
@@ -79,7 +79,9 @@ class FakeQuery:
             return row.get(column) is None
         raise AssertionError(f"unknown filter kind {kind}")
 
-    async def execute(self) -> FakeResult:
+    # বাংলা মন্তব্য (#1580): বাস্তব supabase-py v2-এর মতোই SYNC — async ফেক production-এর
+    # `await ...execute()` বাগ লুকিয়ে রাখত।
+    def execute(self) -> FakeResult:
         rows = self._store.setdefault(self._table, [])
         if self._op == "insert":
             created: list[dict[str, Any]] = []
@@ -373,9 +375,6 @@ async def test_sweep_reports_db_unavailable_honestly(monkeypatch: pytest.MonkeyP
 
 def _make_sqlite_runs_ctx(monkeypatch):
     """বাস্তব RunService-এর সাথে in-memory sqlite runs fabric — integration সত্য।"""
-    from missions.models import Mission, MissionTraceEvent
-    from models.base import Base
-    from runs.models import Run, RunEvent
     from sqlalchemy import event as sa_event
     from sqlalchemy.ext.asyncio import (
         AsyncSession,
@@ -383,6 +382,10 @@ def _make_sqlite_runs_ctx(monkeypatch):
         create_async_engine,
     )
     from sqlalchemy.pool import StaticPool
+    from sqlalchemy.schema import CreateTable
+
+    from core.missions.models import Mission, MissionTraceEvent
+    from core.runs.models import Run, RunEvent
 
     engine = create_async_engine(
         "sqlite+aiosqlite://",
@@ -402,31 +405,34 @@ def _make_sqlite_runs_ctx(monkeypatch):
     async def fake_ctx():
         if not maker_holder:
             async with engine.begin() as conn:
-                await conn.run_sync(
-                    lambda sc: Base.metadata.create_all(
-                        sc,
-                        tables=[
-                            Mission.__table__,
-                            MissionTraceEvent.__table__,
-                            Run.__table__,
-                            RunEvent.__table__,
-                        ],
-                    )
-                )
+                # বাংলা মন্তব্য (#1580): পূর্ণ suite-এ `runs.models` ও `core.runs.models` দুই কপিই
+                # লোড হয়; `extend_existing=True`-এ একই টেবিলে ডুপ্লিকেট Index জমে, তাই
+                # `create_all` একই index দু'বার বানাতে গিয়ে ভাঙে। এই টেস্টে কেবল টেবিল লাগে।
+                def _create_tables(sc):
+                    for tbl in (
+                        Mission.__table__,
+                        MissionTraceEvent.__table__,
+                        Run.__table__,
+                        RunEvent.__table__,
+                    ):
+                        sc.execute(CreateTable(tbl, if_not_exists=True))
+
+                await conn.run_sync(_create_tables)
             maker_holder["maker"] = async_sessionmaker(
                 engine, expire_on_commit=False, class_=AsyncSession
             )
         async with maker_holder["maker"]() as session:
             yield session
 
-    monkeypatch.setattr("database.session.get_db_session_context", fake_ctx)
+    monkeypatch.setattr("core.database.session.get_db_session_context", fake_ctx)
     return engine, maker_holder
 
 
 @pytest.mark.asyncio
 async def test_sweep_execution_observed_as_run_in_real_fabric(fake_db, fast_llm, monkeypatch):
-    from runs.models import Run
     from sqlalchemy import select
+
+    from core.runs.models import Run
 
     _engine, _holder = _make_sqlite_runs_ctx(monkeypatch)
     now = datetime.now(UTC)
@@ -451,7 +457,7 @@ async def test_sweep_execution_observed_as_run_in_real_fabric(fake_db, fast_llm,
 
 
 async def _current_ctx():
-    import database.session as db_session_mod
+    import core.database.session as db_session_mod
 
     return db_session_mod.get_db_session_context
 
@@ -465,7 +471,7 @@ async def test_run_observation_failure_does_not_block_execution(fake_db, fast_ll
         raise RuntimeError("runs fabric unavailable")
         yield  # pragma: no cover
 
-    monkeypatch.setattr("database.session.get_db_session_context", broken_ctx)
+    monkeypatch.setattr("core.database.session.get_db_session_context", broken_ctx)
     now = datetime.now(UTC)
     fake_db.store["scheduled_tasks"] = [
         _task_row(schedule_type="once", scheduled_time=_iso(now - timedelta(minutes=5)))

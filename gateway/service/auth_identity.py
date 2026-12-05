@@ -20,6 +20,11 @@ except ImportError:
         from service.keygen import verify_key  # type: ignore[no-redef]
 
 
+def is_registered_user_id(user_id: str) -> bool:
+    # বাংলা মন্তব্য: verified identity resolver-এর canonical account shapes; guest/service নয়।
+    return bool(re.fullmatch(r"(?:usr-admin-primary|usr-[a-f0-9]{12}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})", user_id))
+
+
 def extract_token(request: Request) -> str:
     """Extract auth token from Authorization: Bearer or X-SupremeAI-Key header."""
     auth = request.headers.get("authorization", "").strip()
@@ -81,6 +86,10 @@ def resolve_user_id_from_token(token: str, require_registered: bool = False) -> 
     match = re.fullmatch(r"usr-(usr-[a-f0-9]{12})", client)
     if match:
         return match[1]
+    # বাংলা মন্তব্য: Supabase login এই signed usr-UUID principal দেয়; token entropy নয় account ID স্থির।
+    match = re.fullmatch(r"usr-([a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12})", client)
+    if match:
+        return match[1].lower()
     if require_registered:
         raise HTTPException(401, "Sign in with a registered Studio account.")
     entropy = str(claims.get("entropy") or "")

@@ -74,7 +74,7 @@ class TestAuthMiddleware:
         from core.config import settings
         from core.security.secret_vault import secret_vault
 
-        cache_dict = settings._get_private_state()["_cached_secrets"]
+        cache_dict = settings._cached_secrets
         monkeypatch.setitem(cache_dict, "SUPREMEAI_API_KEY", "test-token")
         monkeypatch.setitem(secret_vault._cache, "SUPREMEAI_API_KEY", "test-token")
 
@@ -98,7 +98,7 @@ class TestAuthMiddleware:
         from core.security.secret_vault import secret_vault
 
         # বাংলা মন্তব্য: explicit cache set করা হচ্ছে এবং bypass নিষ্ক্রিয় করা হচ্ছে
-        cache_dict = settings._get_private_state()["_cached_secrets"]
+        cache_dict = settings._cached_secrets
         monkeypatch.setitem(cache_dict, "SUPREMEAI_API_KEY", "test-token")
         monkeypatch.setitem(secret_vault._cache, "SUPREMEAI_API_KEY", "test-token")
 
@@ -128,7 +128,7 @@ class TestAuthMiddleware:
         from core.security.secret_vault import secret_vault
 
         # বাংলা মন্তব্য: empty token দিয়ে set করা হচ্ছে যাতে API token check fail হয়
-        cache_dict = settings._get_private_state()["_cached_secrets"]
+        cache_dict = settings._cached_secrets
         monkeypatch.setitem(cache_dict, "SUPREMEAI_API_KEY", "test-token")
         monkeypatch.setitem(secret_vault._cache, "SUPREMEAI_API_KEY", "test-token")
 

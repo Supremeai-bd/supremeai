@@ -104,4 +104,10 @@ class TestM3ArchiveGuard:
                 f"reintroduce without updating the decision (and this guard)"
             )
             module_name = ".".join(rel.with_suffix("").parts)
-            assert importlib.util.find_spec(module_name) is None, module_name
+            # বাংলা (#1580): parent package-ও মুছে গেলে find_spec ModuleNotFoundError ছোড়ে —
+            # সেটিও "deleted থাকল"-এর প্রমাণ, ব্যর্থতা নয়।
+            try:
+                spec = importlib.util.find_spec(module_name)
+            except ModuleNotFoundError:
+                spec = None
+            assert spec is None, module_name

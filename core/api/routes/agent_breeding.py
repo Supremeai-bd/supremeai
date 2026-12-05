@@ -17,18 +17,15 @@ Endpoints:
 
 from __future__ import annotations
 
-import secrets
 import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-import jwt
 from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.config import settings
+from api.routes.admin_auth import require_admin_token
 from core.monitoring.logging_config import logger
 from core.self_evolution.agent_breeder import AgentBreeder, BreederConfig
 from core.self_evolution.performance_oracle import OracleConfig, PerformanceOracle
@@ -37,7 +34,6 @@ from models.meta_ai import AgentGenome, BreedingPool, MetricName
 
 router = APIRouter(prefix="/meta-ai", tags=["layer-6-agent-breeding"])
 
-security = HTTPBearer()
 
 
 # ────────────────────────────────
@@ -45,27 +41,9 @@ security = HTTPBearer()
 # ────────────────────────────────
 
 
-def _require_admin(credentials: HTTPAuthorizationCredentials) -> dict[str, Any]:
-    token = credentials.credentials
-    try:
-        payload = jwt.decode(token, settings.jwt_secret, algorithms=["HS256"])
-        if payload.get("role") != "admin":
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Admin role required",
-            )
-        return payload
-    except HTTPException:
-        raise
-    except Exception as e:
-        # Fallback: check supremeai token
-        expected = getattr(settings, "supremeai_api_token", None) or ""
-        if expected and secrets.compare_digest(token.encode(), expected.encode()):
-            return {"uid": "admin", "role": "admin"}
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Invalid admin auth: {e}",
-        ) from e
+# বাংলা মন্তব্য (#1585): এখানে canonical admin guard-এর তৃতীয় বিচ্যুত কপি ছিল (audience ছাড়া
+# decode, exception লিক, SUPREMEAI_API_TOKEN দিয়ে admin fallback — DEEP-007-এ সরানো)। এখন সব
+# route canonical admin_auth.require_admin_token নেয় (owner নীতি: শুধু admin portal step-up)।
 
 
 # ────────────────────────────────
@@ -133,12 +111,11 @@ class PoolResponse(BaseModel):
 async def run_breeding_cycle(
     request: BreedRequest,
     db: AsyncSession = Depends(get_db_session),
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    _admin: dict = Depends(require_admin_token),
 ) -> BreedResponse:
     """
     Run a full breeding cycle: select parents → breed → evaluate → promote.
     """
-    _require_admin(credentials)
 
     breeder = AgentBreeder(db, config=BreederConfig.from_settings())
 
@@ -197,10 +174,9 @@ async def run_breeding_cycle(
 @router.get("/pool", response_model=PoolResponse)
 async def list_breeding_pools(
     db: AsyncSession = Depends(get_db_session),
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    _admin: dict = Depends(require_admin_token),
 ) -> PoolResponse:
     """List breeding pools."""
-    _require_admin(credentials)
     from sqlalchemy import select
 
     result = await db.execute(select(BreedingPool))
@@ -224,10 +200,9 @@ async def list_breeding_pools(
 async def create_breeding_pool(
     request: PoolCreateRequest,
     db: AsyncSession = Depends(get_db_session),
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    _admin: dict = Depends(require_admin_token),
 ) -> dict[str, Any]:
     """Create or update breeding pool."""
-    _require_admin(credentials)
     from sqlalchemy import select
 
     # Check if pool exists
@@ -257,10 +232,9 @@ async def create_breeding_pool(
 async def record_performance_metric(
     request: MetricRecordRequest,
     db: AsyncSession = Depends(get_db_session),
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    _admin: dict = Depends(require_admin_token),
 ) -> MetricRecordResponse:
     """Record performance metrics."""
-    _require_admin(credentials)
     oracle = PerformanceOracle(db, config=OracleConfig.from_settings())
     metric = await oracle.record_metric(
         agent_name=request.agent_name,
@@ -277,10 +251,9 @@ async def get_agent_stats(
     agent: str,
     lookback_hours: int | None = None,
     db: AsyncSession = Depends(get_db_session),
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    _admin: dict = Depends(require_admin_token),
 ) -> AgentStatsResponse:
     """Get agent performance stats."""
-    _require_admin(credentials)
     oracle = PerformanceOracle(db, config=OracleConfig.from_settings())
     stats = await oracle.get_agent_stats(agent_name=agent, lookback_hours=lookback_hours)
     return AgentStatsResponse(agent_name=agent, stats=stats)
@@ -290,10 +263,9 @@ async def get_agent_stats(
 async def get_weakest_links(
     agent_names: str | None = None,  # Comma separated
     db: AsyncSession = Depends(get_db_session),
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    _admin: dict = Depends(require_admin_token),
 ) -> WeakestLinkResponse:
     """Identify and list weakest links."""
-    _require_admin(credentials)
     oracle = PerformanceOracle(db, config=OracleConfig.from_settings())
     names_list = [n.strip() for n in agent_names.split(",")] if agent_names else None
     reports = await oracle.identify_weakest_links(names_list)
@@ -321,10 +293,9 @@ async def get_weakest_links(
 async def acknowledge_weakest_link(
     id: uuid.UUID,
     db: AsyncSession = Depends(get_db_session),
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    _admin: dict = Depends(require_admin_token),
 ) -> dict[str, Any]:
     """Acknowledge weakest link report."""
-    _require_admin(credentials)
     oracle = PerformanceOracle(db, config=OracleConfig.from_settings())
     success = await oracle.acknowledge_report(id)
     if not success:
@@ -337,10 +308,9 @@ async def get_top_performers(
     limit: int = 5,
     lookback_hours: int | None = None,
     db: AsyncSession = Depends(get_db_session),
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    _admin: dict = Depends(require_admin_token),
 ) -> TopPerformerResponse:
     """Get top-N performing agents."""
-    _require_admin(credentials)
     oracle = PerformanceOracle(db, config=OracleConfig.from_settings())
     performers = await oracle.get_top_performers(limit=limit, lookback_hours=lookback_hours)
     return TopPerformerResponse(top_performers=performers)

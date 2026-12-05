@@ -13,6 +13,8 @@
 """
 
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -81,3 +83,35 @@ def test_guard_itself_is_wired_into_ci() -> None:
     assert raw.count("tests/ci/test_scripts_import_bootstrap.py") >= 2, (
         "গার্ড-টেস্ট অবশ্যই unified-pipeline.yml-এর pytest-লিস্টে (উভয় টিয়ার) যুক্ত থাকবে"
     )
+
+
+def test_ci_modules_do_not_shadow_the_python_standard_library() -> None:
+    """বাংলা মন্তব্য: সরাসরি CLI ও pytest import-order-এ stdlib shadow নিষিদ্ধ।"""
+    names = {path.stem for path in CI_DIR.glob("*.py")}
+    names.update(path.name for path in CI_DIR.iterdir()
+                 if path.is_dir() and (path / "__init__.py").is_file())
+    assert not (collisions := names & sys.stdlib_module_names), (
+        f"scripts/ci stdlib shadow: {sorted(collisions)} — প্যাকেজ/মডিউলের নাম বদলাও"
+    )
+
+
+def test_fresh_process_resolves_stdlib_secrets_from_ci_directory() -> None:
+    """বাংলা মন্তব্য: pytest-এর আগেই cache হওয়া secrets যেন বাগ ঢাকতে না পারে।"""
+    result = subprocess.run(
+        [sys.executable, "-c",
+         "from secrets import token_hex, token_urlsafe; "
+         "assert len(token_hex(8)) == 16; assert token_urlsafe(8)"],
+        cwd=CI_DIR, capture_output=True, text=True, timeout=30, check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_gateway_key_cli_help_works_outside_repository(tmp_path) -> None:
+    """বাংলা মন্তব্য: --help কোনো key লেখে না; বাস্তব direct-run import যাচাই করে।"""
+    result = subprocess.run(
+        [sys.executable, str(CI_DIR / "generate_gateway_keys.py"), "--help"],
+        cwd=tmp_path, capture_output=True, text=True, timeout=30, check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Generate SupremeAI gateway client keys" in result.stdout
+    assert list(tmp_path.iterdir()) == []

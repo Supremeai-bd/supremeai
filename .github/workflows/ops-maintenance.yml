@@ -7,18 +7,18 @@
 #
 # Migration map (old file → job here, all job bodies verbatim):
 #   scheduled-deep-audit.yml deep-audit              -> deep-audit        (0 3 * * 0, #67 Tier 2 weekly)
-#   scheduled-deep-audit.yml nightly-ai-safety-audit -> ai-safety         (0 3 * * *)
+#   scheduled-deep-audit.yml nightly-ai-safety-audit -> ai-safety         (0 21 * * *)
 #   scheduled-deep-audit.yml mission-reliability-gate + passk-gate        (MERGED — one suite
 #     run, gate ≥0.8 + always-published scoreboard artifact; was 2 jobs / 6 suite executions)
 #                                                       -> mission-passk   (dispatch-only, #67 Tier 3)
-#   qa-live-smoke.yml live-smoke                      -> live-smoke        (0 3 * * *)
-#   db-retention.yml prune                            -> db-retention      (0 3 * * *)
+#   qa-live-smoke.yml live-smoke                      -> live-smoke        (0 21 * * *)
+#   db-retention.yml prune                            -> db-retention      (0 21 * * *)
 #   platform-agent-check.yml sweep (was */3)          -> platform-sweep    (dispatch-only, #67 Tier 3)
-#   rate-limit-monitor.yml check-rate-limit (hourly)  -> rate-limit-trend  (0 3 * * *)
-#   stale-mutex-cleanup.yml release-stale-mutexes     -> stale-mutex       (0 3 * * *)
+#   rate-limit-monitor.yml check-rate-limit (hourly)  -> rate-limit-trend  (0 21 * * *)
+#   stale-mutex-cleanup.yml release-stale-mutexes     -> stale-mutex       (0 21 * * *)
 #   e2e-suites.yml customer suite (schedule arm; PR/dispatch arms stay in e2e-suites.yml
 #     until Phase E #1857)                            -> e2e-customer      (0 3 * * 0, #67 Tier 2 weekly)
-#   branch-retention-cleanup.yml cleanup              -> branch-retention  (0 3 * * *, #67 Tier 1 daily)
+#   branch-retention-cleanup.yml cleanup              -> branch-retention  (0 21 * * *, #67 Tier 1 daily)
 #   dast-zap.yml dast-gate                            -> dast              (0 3 * * 0, #67 Tier 2 weekly)
 #   constitution-governance.yml validate (weekly)     -> constitution      (0 3 * * 0, #67 Tier 2 weekly)
 #   audit-release.yml self-audit (weekly arm)         -> self-audit        (0 3 * * 0)
@@ -43,16 +43,17 @@ on:
     # nightly bundle: deep-audit + ai-safety + mission-passk + platform-sweep
     #   + platform-deep-audit + rate-limit-trend + stale-mutex + live-smoke
     #   + db-retention + workflow-runs-retention + e2e-customer  (#2860 cron bundle)
-    - cron: "0 3 * * *"
+    #   + free-tier-watch (#1506: free-tier limit warnings + unused free features)
+    - cron: "0 21 * * *" # 03:00 Asia/Dhaka (owner 2026-12-04: all schedules at BD 3 AM)
     # Workflow Diet #67 (Tier 1 daily essentials): workflow-runs-retention + db-retention
     #   + live-smoke + stale-mutex + rate-limit-trend + db-pool-health + branch-retention
-    # weekly bundle (Sun 03:00 off-peak, Tier 2 heavy): deep-audit + platform-deep-audit
+    # weekly bundle (Sun 03:00 BD off-peak, Tier 2 heavy): deep-audit + platform-deep-audit
     #   + docs-garbage-sweep + e2e-customer + load-locust + chaos-suite + browser-e2e
     #   + silent-error + dast + constitution + self-audit
     # (Mon 17 3 * * 1 cron retired by #67 — its arms moved to Sunday Tier 2 / daily Tier 1)
-    # Daily health report shares the 03:00 UTC nightly bundle (09:00 Bangladesh).
+    # Daily health report shares the 21:00 UTC nightly bundle (03:00 Bangladesh).
     # Redis Quota & Burn-rate Monitor (every 30 min at :13/:43 UTC)
-    # Weekly LLM Red-Team Garak sweep (Mon 03:00 UTC)
+    # LLM Red-Team Garak sweep rides the same 21:00 UTC nightly bundle (03:00 Bangladesh)
   workflow_dispatch:
     inputs:
       run_all:
@@ -155,23 +156,25 @@ on:
         default: false
         type: boolean
       # ── ৩-স্তর টেস্টিং প্ল্যান (Phase 4): নতুন টেস্টিং আর্মগুলোর ডিসপ্যাচ ইনপুট ──
-      run_load_locust:
-        description: 'Run Locust load-test arm (Tier-1, 100 VU × 15m vs staging)'
+      # বাংলা মন্তব্য (#1496): load-locust আগেই disabled; তার no-op input slot পুনঃব্যবহার।
+      # সুনির্দিষ্ট comma-delimited job ID, spaces ছাড়া; deep-audit tier স্বয়ংক্রিয়।
+      arms:
+        description: 'নির্বাচিত dispatch arm IDs (যেমন db-schema-contract,ai-safety,free-tier-watch); খালি মানে কোনো arm নয়'
         required: false
-        default: false
-        type: boolean
+        default: ''
+        type: string
       run_chaos_suite:
         description: 'Run chaos resilience suite arm (Tier-2, -m chaos)'
         required: false
         default: false
         type: boolean
       run_browser_e2e:
-        description: 'Run real-browser E2E arm (Tier-3, tests/browser -m e2e)'
+        description: 'Run real-browser E2E arm (Tier-3, browser/tests -m e2e)'
         required: false
         default: false
         type: boolean
       run_db_pool_health:
-        description: 'Run DB/pool health probe arm (pgBouncer/quota report)'
+        description: 'Run DB arms: live read-only schema contract + pool health probe'
         required: false
         default: false
         type: boolean
@@ -235,9 +238,8 @@ jobs:
     needs: [resolve-execution-tier]
     # Local-first (Zero Cloud Waste): run weekly deep-audit on self-hosted PC when online.
     if: >-
-        needs.resolve-execution-tier.outputs.is_local_online == 'true' &&
-        ((github.event_name == 'workflow_dispatch' && (inputs.run_deep_audit == true || inputs.run_all == true)) ||
-         ((github.event_name == 'schedule' && github.event.schedule == '0 3 * * *') || (github.event_name == 'workflow_dispatch' && inputs.run_all == true)))
+      needs.resolve-execution-tier.outputs.is_local_online == 'true' && ((github.event_name == 'workflow_dispatch' && (inputs.run_deep_audit == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',deep-audit,')))) ||
+      ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',deep-audit,')))))
     concurrency:
       group: nightly-ops-deep-audit
       cancel-in-progress: false
@@ -291,7 +293,7 @@ jobs:
         id: scanner_setup
         if: ${{ !cancelled() }}
         shell: powershell
-        run: pip install pip-audit "bandit[sarif]" httpx loguru pydantic
+        run: pip install pip-audit "bandit[sarif]==1.9.4" httpx loguru pydantic
 
       - name: Auto Vulnerability Scanner (deps + code + SBOM)
         id: vuln_scanner
@@ -346,7 +348,7 @@ jobs:
         if: failure()
         shell: powershell
         env:
-          DISPATCH_TOKEN: ${{ secrets.OPEN_SYNC_PAT || secrets.MERGE_PAT || secrets.GITHUB_TOKEN }}
+          DISPATCH_TOKEN: ${{ secrets.OPEN_SYNC_PAT || secrets.SELF_HEAL_PAT || secrets.GITHUB_TOKEN }}
         run: |
           $headers = @{ Authorization = "Bearer $env:DISPATCH_TOKEN"; Accept = "application/vnd.github+json" }
           $body = @{ event_type = "federation_ci_failed"; client_payload = @{ repo = "${{ github.repository }}"; workflow_name = "${{ github.workflow }}"; run_id = "${{ github.run_id }}"; html_url = "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"; branch = "${{ github.ref_name }}"; commit_sha = "${{ github.sha }}" } } | ConvertTo-Json -Depth 5
@@ -357,9 +359,8 @@ jobs:
     # Cloud fallback only: runs when local PC is NOT online (Zero Cloud Waste invariant).
     # #67 Tier 2: weekly Sun off-peak (was daily)
     if: >-
-        needs.resolve-execution-tier.outputs.is_local_online != 'true' &&
-        ((github.event_name == 'workflow_dispatch' && (inputs.run_deep_audit == true || inputs.run_all == true)) ||
-         ((github.event_name == 'schedule' && github.event.schedule == '0 3 * * *') || (github.event_name == 'workflow_dispatch' && inputs.run_all == true)))
+      needs.resolve-execution-tier.outputs.is_local_online != 'true' && ((github.event_name == 'workflow_dispatch' && (inputs.run_deep_audit == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',deep-audit,')))) ||
+      ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',deep-audit,')))))
     concurrency:
       group: nightly-ops-deep-audit
       cancel-in-progress: false
@@ -378,11 +379,12 @@ jobs:
         with:
           tier: ${{ needs.resolve-execution-tier.outputs.execution_tier }}
           supremeai_base_url: ${{ secrets.SUPREMEAI_BASE_URL }}
-          dispatch_token: ${{ secrets.OPEN_SYNC_PAT || secrets.MERGE_PAT || secrets.GITHUB_TOKEN }}
+          dispatch_token: ${{ secrets.OPEN_SYNC_PAT || secrets.SELF_HEAL_PAT || secrets.GITHUB_TOKEN }}
   ai-safety:
     needs: [resolve-execution-tier]
     # #67 Tier 3: dispatch-only (AI safety evaluations on demand)
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_ai_safety == true || inputs.run_all == true))
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_ai_safety == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',ai-safety,'))))
     concurrency:
       group: nightly-ops-ai-safety
       cancel-in-progress: false
@@ -427,7 +429,8 @@ jobs:
   mission-passk:
     needs: [resolve-execution-tier]
     # #67 Tier 3: dispatch-only (PassK benchmarks on demand)
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_passk == true || inputs.run_all == true))
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_passk == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',mission-passk,'))))
     concurrency:
       group: nightly-ops-mission-passk
       cancel-in-progress: false
@@ -570,7 +573,8 @@ jobs:
     needs: [resolve-execution-tier]
     name: 🧹 Platform Sweep (nightly, dispatch-only)
     # #67 Tier 3: dispatch-only (deep platform sweeps on demand)
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_platform_sweep == true || inputs.run_all == true))
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_platform_sweep == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',platform-sweep,'))))
     concurrency:
       group: platform-agent-sweep
       cancel-in-progress: false
@@ -618,7 +622,7 @@ jobs:
     # hard cap, so this arm has NO dispatch toggle — Tier-1 daily schedule only
     # (lightweight API probe, 5-min timeout).
     name: 🧪 Infisical RAW Vault Synthetic Check (#72)
-    if: github.event_name == 'schedule' && (github.event.schedule == '0 3 * * *' || github.event.schedule == '0 3 * * *') # #67 Tier 1 daily
+    if: github.event_name == 'schedule' && github.event.schedule == '0 21 * * *' # #67 Tier 1 daily
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -649,9 +653,8 @@ jobs:
     name: 🧠 Platform Deep-Audit (vault-driven discovery + auto-issue)
     # #67 Tier 2: weekly Sun off-peak (was daily)
     if: >-
-        github.ref == 'refs/heads/main' &&
-        ((github.event_name == 'workflow_dispatch' && (inputs.run_platform_deep_audit == true || inputs.run_all == true)) ||
-         ((github.event_name == 'schedule' && github.event.schedule == '0 3 * * *') || (github.event_name == 'workflow_dispatch' && inputs.run_all == true)))
+      github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && (inputs.run_platform_deep_audit == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',platform-deep-audit,')))) ||
+      ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',platform-deep-audit,')))))
     concurrency:
       group: platform-deep-audit
       cancel-in-progress: false
@@ -707,8 +710,7 @@ jobs:
     name: 🕸️ Graph Health & Dead-Code Sweep (weekly)
     # No dispatch toggle — see the 25-input hard-cap note near run_docs_garbage_sweep.
     if: >-
-        github.ref == 'refs/heads/main' &&
-        (github.event_name == 'schedule' && github.event.schedule == '0 3 * * *') || (github.event_name == 'workflow_dispatch' && inputs.run_all == true)
+      github.ref == 'refs/heads/main' && (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',graph-health-sweep,')))
     concurrency:
       group: graph-health-sweep
       cancel-in-progress: false
@@ -789,8 +791,7 @@ jobs:
     needs: [resolve-execution-tier]
     name: 📊 Rate Limit Trend Snapshot (daily)
     if: >-
-        (github.event_name == 'workflow_dispatch' && (inputs.run_rate_limit_trend == true || inputs.run_all == true)) ||
-        (github.event_name == 'schedule' && (github.event.schedule == '0 3 * * *' || github.event.schedule == '0 3 * * *'))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_rate_limit_trend == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',rate-limit-trend,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
     concurrency:
       group: rate-limit-monitor
       cancel-in-progress: false
@@ -932,8 +933,7 @@ jobs:
     name: 🧹 Docs Garbage Tree Sweep (daily, #4176)
     # #67 Tier 2: weekly Sun off-peak (was daily)
     if: >-
-        (github.event_name == 'workflow_dispatch' && (inputs.run_docs_garbage_sweep == true || inputs.run_all == true)) ||
-        ((github.event_name == 'schedule' && github.event.schedule == '0 3 * * *') || (github.event_name == 'workflow_dispatch' && inputs.run_all == true))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_docs_garbage_sweep == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',docs-garbage-sweep,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',docs-garbage-sweep,'))))
     concurrency:
       group: docs-garbage-sweep
       cancel-in-progress: false
@@ -975,152 +975,49 @@ jobs:
 
   stale-mutex:
     needs: [resolve-execution-tier]
+    # Recovery only; Tower's always-on watchdogs own normal claim expiry (#1435) and stale-hold release.
     if: >-
-        (github.event_name == 'workflow_dispatch' && (inputs.run_stale_mutex == true || inputs.run_all == true)) ||
-        (github.event_name == 'schedule' && (github.event.schedule == '0 3 * * *' || github.event.schedule == '0 3 * * *'))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_stale_mutex == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',stale-mutex,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
     concurrency:
-      group: stale-mutex-cleanup
+      group: issue-lifecycle-state
       cancel-in-progress: false
     permissions:
       contents: read
       issues: write
       pull-requests: read
-    name: 🔓 Release Stale Mutex Locks
+    name: 🔓 Reconcile issue claims and PR state
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    env:
-      GH_REPO: ${{ github.repository }}
-      GH_TOKEN: ${{ github.token }}
-      STALE_HOURS: "24"
-      DRY_RUN: "false"
     steps:
-      - name: Ensure in-progress label exists (self-healing, issue #903)
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Offline lifecycle contracts (stdlib only)
+        run: python -m unittest discover -s tests/ci -p test_issue_lifecycle.py -v
+      - name: Reconcile authoritative state (both repos use this implementation)
+        env:
+          # Cross-repo sweep needs the existing sync PAT; a repository token cannot read the peer.
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.OPEN_SYNC_PAT || secrets.SYNC_PAT }}
         run: |
           set -euo pipefail
-          # Idempotent: if the label already exists (color e3b341) gh errors
-          # out, which we swallow; --force updates color/description if changed.
-          gh label create "status:in-progress" \
-            --color "e3b341" \
-            --description "Work currently claimed and in progress by an agent (canonical active-work lock)" \
-            --force 2>/dev/null || true
-
-      - name: Find in-progress issues without open PRs
-        id: find
+          test -n "$GH_TOKEN" || { echo '::error::Lifecycle sync PAT missing'; exit 1; }
+          python infrastructure/mcp-control-plane/sidecars/issue_lifecycle.py --apply
+      - name: Release stale review holds (recovery net; Tower watchdog owns normal release)
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.OPEN_SYNC_PAT || secrets.SYNC_PAT }}
         run: |
           set -euo pipefail
-          echo "🔍 Looking for stale in-progress issues (>$STALE_HOURS h without PR)"
-
-          # Get all open issues with status:in-progress label
-          ISSUES_JSON=$(gh issue list --label "status:in-progress" --state open \
-            --json number,title,createdAt,updatedAt,labels --limit 100)
-          # issue #1321: gh খালি/অ-JSON output দিলে পুরো workflow লাল হয়ে যেত —
-          # maintenance job-এর নীতি: চুপচাপ পাস নয়, স্পষ্ট ওয়ার্নিং দিয়ে সঠিক exit।
-          if [ -z "$(echo "$ISSUES_JSON" | tr -d '[:space:]')" ]; then
-            echo "::warning::gh issue list returned empty output — treating as 0 in-progress claims (input honesty preserved)"
-            echo "[]" > /tmp/issues_json
-          else
-            echo "$ISSUES_JSON" > /tmp/issues_json
-          fi
-
-          python3 - /tmp/issues_json << 'PYEOF'
-          import json, os, subprocess, sys
-          from datetime import datetime, timezone, timedelta
-
-          raw = open(sys.argv[1]).read().strip()
-          try:
-              issues = json.loads(raw) if raw else []
-          except json.JSONDecodeError:
-              # issue #1321: malformed gh output — স্পষ্ট সতর্কবার্তা, crash নয়
-              print("::warning::gh issue list returned non-JSON output — treating as 0 in-progress claims")
-              issues = []
-          stale_hours = int(os.environ.get('STALE_HOURS', '24'))
-          dry_run = os.environ.get('DRY_RUN', 'false') == 'true'
-          now = datetime.now(timezone.utc)
-          cutoff = now - timedelta(hours=stale_hours)
-
-          stale_count = 0
-          released_count = 0
-
-          for issue in issues:
-              num = issue['number']
-              title = issue['title']
-              updated = datetime.fromisoformat(issue['updatedAt'].replace('Z', '+00:00'))
-
-              # Skip if updated within stale_hours
-              if updated > cutoff:
-                  continue
-
-              # Check if any open PR references this issue number in its title or body
-              # gh pr list --search "issue #N" or "fixes #N"
-              try:
-                  pr_check = subprocess.run(
-                      ['gh', 'pr', 'list', '--state', 'open',
-                       '--search', f'"{num}" in:title,body',
-                       '--json', 'number', '--limit', '1'],
-                      capture_output=True, text=True, timeout=15
-                  )
-                  prs = json.loads(pr_check.stdout) if pr_check.stdout.strip() else []
-              except Exception:
-                  prs = []
-
-              if prs:
-                  # Open PR exists — not stale, skip
-                  continue
-
-              # Stale! No PR + older than cutoff
-              stale_count += 1
-              print(f"  🟡 Issue #{num} ({title[:50]}) — stale since {updated.isoformat()}")
-
-              if dry_run:
-                  print(f"     (dry-run — would release)")
-                  continue
-
-              # Remove the status:in-progress label
-              try:
-                  subprocess.run(
-                      ['gh', 'issue', 'edit', str(num), '--remove-label', 'status:in-progress'],
-                      check=True, capture_output=True, text=True, timeout=15
-                  )
-                  released_count += 1
-                  print(f"     ✅ released mutex")
-
-                  # Post a comment explaining
-                  comment_body = f"""### 🔓 Stale Mutex Released (GAP-03)
-
-          এই issue-টি {stale_hours}+ ঘণ্টা ধরে `status:in-progress` ছিল, কিন্তু কোনো open PR নেই।
-          সম্ভবত এজেন্ট ক্র্যাশ হয়েছে বা সংযোগ বিচ্ছিন্ন হয়েছে।
-
-          **Mutex released:** {now.isoformat()}
-
-          এই issue এখন অন্য এজেন্ট ধরতে পারবে।
-
-          _Automated by stale-mutex-cleanup.yml (GAP-03 fix)_"""
-                  subprocess.run(
-                      ['gh', 'issue', 'comment', str(num), '--body', comment_body],
-                      check=True, capture_output=True, text=True, timeout=15
-                  )
-              except subprocess.CalledProcessError as e:
-                  print(f"     ⚠️ failed: {e.stderr[:100] if e.stderr else 'unknown'}")
-
-          print(f"\n📊 Summary: {stale_count} stale issues found, {released_count} released")
-          PYEOF
-
-      - name: Summary
-        if: always()
-        run: |
-          echo "## 🔓 Stale Mutex Cleanup Summary" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Run at: $(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> $GITHUB_STEP_SUMMARY
-          echo "Stale threshold: ${STALE_HOURS} hours" >> $GITHUB_STEP_SUMMARY
-          echo "Dry-run: ${DRY_RUN}" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "See job logs for details." >> $GITHUB_STEP_SUMMARY
+          python infrastructure/mcp-control-plane/sidecars/release_stale_holds.py --self-test
+          python infrastructure/mcp-control-plane/sidecars/release_stale_holds.py --repo "$GITHUB_REPOSITORY"
 
   live-smoke:
     needs: [resolve-execution-tier]
     if: >-
-        (github.event_name == 'workflow_dispatch' && (inputs.run_live_smoke == true || inputs.run_all == true)) ||
-        (github.event_name == 'schedule' && (github.event.schedule == '0 3 * * *' || github.event.schedule == '0 3 * * *'))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_live_smoke == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',live-smoke,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
     concurrency:
       group: qa-live-smoke
       cancel-in-progress: false
@@ -1146,9 +1043,8 @@ jobs:
     needs: [resolve-execution-tier]
     name: Daily Key Health Sweep
     if: >-
-      github.ref == 'refs/heads/main' &&
-      ((github.event_name == 'schedule' && github.event.schedule == '0 3 * * *') ||
-       (github.event_name == 'workflow_dispatch' && inputs.run_all == true))
+      github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',daily-key-health-sweep,'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -1179,8 +1075,7 @@ jobs:
     needs: [resolve-execution-tier]
     name: 🗑️ DB Retention Prune (logs + learning store)
     if: >-
-        (github.event_name == 'workflow_dispatch' && (inputs.run_db_retention == true || inputs.run_all == true)) ||
-        (github.event_name == 'schedule' && (github.event.schedule == '0 3 * * *' || github.event.schedule == '0 3 * * *'))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_db_retention == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',db-retention,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
     concurrency:
       group: db-retention
       cancel-in-progress: false
@@ -1506,8 +1401,7 @@ jobs:
     needs: [resolve-execution-tier]
     # #67 Tier 2: weekly Sun off-peak (was daily)
     if: >-
-        (github.event_name == 'workflow_dispatch' && (inputs.run_chaos_suite == true || inputs.run_all == true)) ||
-        ((github.event_name == 'schedule' && github.event.schedule == '0 3 * * *') || (github.event_name == 'workflow_dispatch' && inputs.run_all == true))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_chaos_suite == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',chaos-suite,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',chaos-suite,'))))
     concurrency:
       group: nightly-ops-chaos-suite
       cancel-in-progress: false
@@ -1542,16 +1436,93 @@ jobs:
           echo "### 💉 Chaos Resilience Suite (Tier-2)" >> "$GITHUB_STEP_SUMMARY"
           tail -n 5 /tmp/chaos_output.txt >> "$GITHUB_STEP_SUMMARY"
 
+  # বাংলা মন্তব্য (#1580 Phase 1z): CI কোথাও পুরো suite চালাত না (PR-এ শুধু বাছাই করা ফাইল),
+  # তাই লাল টেস্ট নীরবে জমত (753)। এই arm রাতে তিনটি suite (core/tests, gateway, tests)
+  # চালায় এবং config/ci/full-suite-baseline.json-এর known-red ঋণের বাইরে নতুন ফেইলে লাল হয়।
+  # baseline-ভুক্ত টেস্ট সবুজ হলে শুধু advisory warning। রিফ্রেশ: `full-suite-current`
+  # artifact-এর JSON কমিট করুন। deps = setup-backend (core lock) + gateway lock — unified-pipeline-এর
+  # backend test install-এর সমতুল্য। আলাদা workflow নয়; একক nightly bundle-এর arm।
+  full-suite-ratchet:
+    needs: [resolve-execution-tier]
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',full-suite-ratchet,')))
+    concurrency:
+      group: nightly-ops-full-suite-ratchet
+      cancel-in-progress: false
+    name: 🧮 Full-suite known-red ratchet (core + gateway + tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Backend Environment
+        uses: ./.github/actions/setup-backend
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          install-browser-deps: "false"
+          mode: prepare
+
+      - name: Install gateway lock (full-suite parity)
+        run: python -m pip install --prefer-binary -r gateway/requirements.lock
+
+      - name: Run full suites
+        run: |
+          set -uo pipefail
+          for suite in core/tests gateway tests; do
+            name="$(echo "$suite" | tr '/' '_')"
+            python -m pytest "$suite" -o addopts="" -q -rfE -p no:cacheprovider \
+              --timeout=60 --continue-on-collection-errors > "/tmp/fs_${name}.txt" 2>&1
+            echo "$?" > "/tmp/fs_${name}.rc"
+            echo "${suite}: rc=$(cat "/tmp/fs_${name}.rc") — $(tail -n 1 "/tmp/fs_${name}.txt")"
+          done
+
+      - name: Known-red ratchet gate
+        run: |
+          set -uo pipefail
+          python scripts/ci/full_suite_ratchet_gate.py \
+            /tmp/fs_core_tests.txt /tmp/fs_gateway.txt /tmp/fs_tests.txt \
+            --pytest-rc "$(cat /tmp/fs_core_tests.rc)" \
+            --pytest-rc "$(cat /tmp/fs_gateway.rc)" \
+            --pytest-rc "$(cat /tmp/fs_tests.rc)" \
+            --write-current /tmp/full-suite-current.json 2>&1 | tee /tmp/fs_gate.txt
+          rc="${PIPESTATUS[0]}"
+          {
+            echo "### 🧮 Full-suite known-red ratchet (#1580 Phase 1z)"
+            for name in core_tests gateway tests; do
+              echo "- \`${name}\`: $(tail -n 1 "/tmp/fs_${name}.txt")"
+            done
+            echo '```'
+            head -n 60 /tmp/fs_gate.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+
+      - name: Upload full-suite outputs (baseline refresh evidence)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: full-suite-current
+          path: |
+            /tmp/full-suite-current.json
+            /tmp/fs_*.txt
+            /tmp/fs_*.rc
+          retention-days: 14
+          if-no-files-found: warn
+
   browser-e2e:
     needs: [resolve-execution-tier]
     # #67 Tier 2: weekly Sun off-peak (was daily)
     if: >-
-        (github.event_name == 'workflow_dispatch' && (inputs.run_browser_e2e == true || inputs.run_all == true)) ||
-        ((github.event_name == 'schedule' && github.event.schedule == '0 3 * * *') || (github.event_name == 'workflow_dispatch' && inputs.run_all == true))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_browser_e2e == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',browser-e2e,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',browser-e2e,'))))
     concurrency:
       group: nightly-ops-browser-e2e
       cancel-in-progress: false
-    name: 🥁 Real-Browser E2E (Tier-3, tests/browser)
+    name: 🥁 Real-Browser E2E (Tier-3, browser/tests)
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
@@ -1562,9 +1533,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # বাংলা (nightly root-fix): suite core/tests/browser থেকে browser/tests-এ
+      # সরেছিল কিন্তু job পুরনো পথ দেখত — প্রতি রাতে "suite missing" লাল।
+      # fail-closed চেক অক্ষত, শুধু পথ সংশোধন।
       - name: Require real-browser test suite
         run: |
-          if [ ! -d core/tests/browser ]; then
+          if [ ! -d browser/tests ]; then
             echo '::error::Real-browser E2E suite is missing; no E2E test was run.'
             exit 1
           fi
@@ -1584,13 +1558,70 @@ jobs:
 
       # বাংলা মন্তব্য (Tier-3): e2e-চিহ্নিত আসল-ব্রাউজার টেস্ট — সেশন-সমান্তরালতা,
       # RSS/orphan-প্রসেস গার্ড, vision-grounding ক্যাসকেড। PR-CI deselect করে।
+      # বাংলা: browser/ মডিউলগুলো core.* import করে — তাই repo root + core PYTHONPATH-এ।
       - name: Run real-browser e2e suite
-        working-directory: ./core
+        working-directory: ./browser
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/core
         run: |
           set -euo pipefail
-          python -m pytest tests/browser -m e2e --no-cov -q --timeout=120 -p no:cacheprovider 2>&1 | tee /tmp/browser_e2e_output.txt
+          python -m pytest tests -m e2e -q --timeout=120 -p no:cacheprovider 2>&1 | tee /tmp/browser_e2e_output.txt
           echo "### 🥁 Real-Browser E2E (Tier-3)" >> "$GITHUB_STEP_SUMMARY"
           tail -n 5 /tmp/browser_e2e_output.txt >> "$GITHUB_STEP_SUMMARY"
+
+  db-schema-contract:
+    needs: [resolve-execution-tier]
+    # Live, READ-ONLY schema-contract audit. Reuses the existing least-privilege
+    # role ci_schema_check_ro (SELECT-only on public, default_transaction_read_only=on).
+    # Honest-result mapping: exit 1 (real drift) fails the job; exit 3 (UNKNOWN/skip)
+    # and exit 2 (setup/connection error) are warnings, so a transient/secret issue
+    # never silently reds the nightly bundle. Requires secret DB_SCHEMA_CHECK_URL
+    # (Supavisor pooler / IPv4 connection string for the ci_schema_check_ro role).
+    # Cron-pinned (repo convention) + opt-in on dispatch. Reuses run_db_pool_health
+    # because the workflow is at GitHub's 25-input workflow_dispatch limit.
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_db_pool_health == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',db-schema-contract,'))))
+    concurrency:
+      group: nightly-ops-db-schema-contract
+      cancel-in-progress: false
+    name: 🗄️ DB Schema Contract Check (live, read-only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      DB_SCHEMA_CHECK_URL: ${{ secrets.DB_SCHEMA_CHECK_URL }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Python
+        uses: actions/setup-python@v6 # v7.0.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install read-only DB deps
+        run: pip install --quiet psycopg2-binary pyyaml
+      - name: Run live schema contract check (read-only)
+        run: |
+          # GitHub's default shell is `bash -e`; disable errexit so the exit
+          # code can be mapped instead of aborting the step on exit 3/2.
+          set +e
+          python scripts/ci/check_database_schema.py
+          code=$?
+          set -e
+          echo "check_database_schema.py exit code: $code"
+          if [ "$code" -eq 1 ]; then
+            echo "::error::Schema contract drift detected (required/blocking issues)."
+            exit 1
+          elif [ "$code" -eq 3 ]; then
+            echo "::warning::Schema check could NOT verify (UNKNOWN/skipped) — not a pass, not a bundle failure."
+            exit 0
+          elif [ "$code" -eq 2 ]; then
+            echo "::warning::Schema check setup/connection error — treat as UNKNOWN."
+            exit 0
+          fi
+          exit 0
 
   db-pool-health:
     needs: [resolve-execution-tier]
@@ -1683,8 +1714,7 @@ jobs:
     name: 🌿 Branch Retention Cleanup
     # #67 Tier 1: daily storage tidy (was Mon weekly)
     if: >-
-        (github.event_name == 'workflow_dispatch' && (inputs.run_branch_retention == true || inputs.run_all == true)) ||
-        (github.event_name == 'schedule' && (github.event.schedule == '0 3 * * *' || github.event.schedule == '0 3 * * *'))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_branch_retention == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',branch-retention,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
     concurrency:
       group: branch-retention-cleanup
       cancel-in-progress: false
@@ -1758,7 +1788,8 @@ jobs:
     # made GitHub reject the ENTIRE file ("you may only define up to 25 inputs"),
     # which surfaced as a run with ZERO jobs on both push and schedule. Keep this
     # job reachable without an input so the count can never be exceeded again.
-    if: (github.event_name == 'schedule' && github.event.schedule == '0 3 * * *') || (github.event_name == 'workflow_dispatch' && inputs.run_all == true)
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',guard-roster,')))
     name: "🛡️ Guard Roster (full, nightly)"
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -1771,10 +1802,8 @@ jobs:
       with:
         python-version: '3.11'
     - name: Install guard dependencies
-      # Measured: the whole 56-guard roster passes in a venv containing exactly
-      # pyyaml, pytest, pyjwt and requests. Keeping this list minimal is what
-      # stops the job from silently becoming a 5-minute install.
-      run: pip install --quiet pyyaml pytest pyjwt requests
+      # বাংলা মন্তব্য (#1608): real SAST scan tool-missing skip হতে পারবে না।
+      run: pip install --quiet pyyaml pytest pyjwt requests bandit==1.9.4
     - name: Record guard environment (failure triage)
       # বাংলা: nightly রোস্টার ২০+ বার পরপর লাল হয়েছে, অথচ লোকালে (একই ৪টি ডিপ,
       # এমনকি shallow clone-এ) ১০৮/১০৮ পাস করে। কারণ নির্ণয়ের জন্য দরকার
@@ -1810,6 +1839,7 @@ jobs:
       # agent-role Bearer token so hollow_read_guard reads real data planes
       # (without it the guard now reports honest AUTH_GATED + warning, not red).
       env:
+        BANDIT_REQUIRE_TOOL: '1'
         MCP_TOWER_TOKEN: ${{ secrets.MCP_TOWER_TOKEN || secrets.MCP_TOWER_AUTH_TOKEN }}
       run: |
         set -o pipefail
@@ -1853,8 +1883,7 @@ jobs:
     needs: [resolve-execution-tier]
     # #67 Tier 2: weekly Sun off-peak (was Mon)
     if: >-
-        (github.event_name == 'workflow_dispatch' && (inputs.run_silent_error == true || inputs.run_all == true)) ||
-        ((github.event_name == 'schedule' && github.event.schedule == '0 3 * * *') || (github.event_name == 'workflow_dispatch' && inputs.run_all == true))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_silent_error == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',silent-error,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',silent-error,'))))
     name: 🤫 Silent Error Scan
     runs-on: ubuntu-24.04
     steps:
@@ -1955,7 +1984,8 @@ jobs:
   production-passive-baseline:
     # Manual, branch-only rehearsal: not scheduled and never enabled by run_all.
     # Legacy full/API ZAP job above stays disabled and staging-only.
-    if: github.event_name == 'workflow_dispatch' && inputs.run_dast == true && inputs.run_all != true && github.ref != 'refs/heads/main'
+    if: >-
+      github.event_name == 'workflow_dispatch' && (inputs.run_dast == true || contains(format(',{0},', inputs.arms), ',production-passive-baseline,')) && inputs.run_all != true && github.ref != 'refs/heads/main'
     name: "Production ZAP passive root inspection (no spider)"
     runs-on: ubuntu-24.04
     timeout-minutes: 8
@@ -1993,8 +2023,7 @@ jobs:
     needs: [resolve-execution-tier]
     # #67 Tier 2: weekly Sun off-peak (was Mon)
     if: >-
-        (github.event_name == 'workflow_dispatch' && (inputs.run_constitution == true || inputs.run_all == true)) ||
-        ((github.event_name == 'schedule' && github.event.schedule == '0 3 * * *') || (github.event_name == 'workflow_dispatch' && inputs.run_all == true))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_constitution == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',constitution,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',constitution,'))))
     concurrency:
       group: nightly-ops-constitution
       cancel-in-progress: true
@@ -2023,8 +2052,7 @@ jobs:
   self-audit:
     needs: [resolve-execution-tier]
     if: >-
-        (github.event_name == 'workflow_dispatch' && (inputs.run_self_audit == true || inputs.run_all == true)) ||
-        ((github.event_name == 'schedule' && github.event.schedule == '0 3 * * *') || (github.event_name == 'workflow_dispatch' && inputs.run_all == true))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_self_audit == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',self-audit,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',self-audit,'))))
     name: 🔍 Weekly Self-Audit Scan
     runs-on: ubuntu-24.04
     steps:
@@ -2035,13 +2063,26 @@ jobs:
         python-version: '3.11'
     - name: Run offline self-audit scan
       run: "python3 scripts/quality/self_audit_scan.py \\\n  --path . \\\n  --json self_audit_report.json \\\n  --fail-on-syntax-error\n"
+    # বাংলা: full-source advisory, নতুন workflow/gate বা automatic cleanup নয়।
+    - name: Full similarity advisory
+      if: always()
+      continue-on-error: true
+      run: python scripts/ci/detect_new_duplicates.py --scope similarity --report-dir similarity-weekly
+    - name: Upload full similarity advisory
+      if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      with:
+        name: similarity-weekly
+        path: similarity-weekly/similarity-summary.json
+        retention-days: 3
+        if-no-files-found: warn
+
     timeout-minutes: 30
 
   workflow-runs-retention:
     needs: [resolve-execution-tier]
     if: >-
-        (github.event_name == 'workflow_dispatch' && (inputs.run_workflow_runs_retention == true || inputs.run_all == true)) ||
-        (github.event_name == 'schedule' && (github.event.schedule == '0 3 * * *' || github.event.schedule == '0 3 * * *'))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_workflow_runs_retention == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',workflow-runs-retention,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
     name: 🧹 Workflow Runs Retention & Purge
     concurrency:
       group: nightly-ops-workflow-runs-retention
@@ -2084,10 +2125,11 @@ jobs:
     name: "⏰ Schedule Watchdog (cron self-heal)"
     # 2026-11-24 fix: the watchdog existed only behind workflow_dispatch, so
     # dead/dropped crons were never re-armed automatically (GitHub drops and
-    # delays scheduled events under load — observed: the 03:00 UTC bundle ran
+    # delays scheduled events under load — observed: the then-03:00 UTC bundle ran
     # 9h late and the 30-min redis cron went silent for 12+ hours). The
     # watchdog now rides the daily bundle and self-heals the schedule.
-    if: github.event_name == 'workflow_dispatch' || ((github.event_name == 'schedule' && github.event.schedule == '0 3 * * *') || (github.event_name == 'workflow_dispatch' && inputs.run_all == true))
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',watchdog,'))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',watchdog,'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -2120,7 +2162,8 @@ jobs:
   failure-register:
     needs: [resolve-execution-tier]
     name: "📋 Pipeline Failure Register (auto-maintained ledger)"
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',failure-register,')))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -2149,7 +2192,8 @@ jobs:
   template-validate:
     needs: [resolve-execution-tier]
     name: "📝 Issue Template Conformance"
-    if: github.event_name == 'workflow_dispatch'
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',template-validate,')))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -2174,7 +2218,8 @@ jobs:
   dependency-scan:
     needs: [resolve-execution-tier]
     name: "🩺 Dependency Health Scan"
-    if: github.event_name == 'workflow_dispatch'
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',dependency-scan,')))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -2213,8 +2258,7 @@ jobs:
   kaggle-learning:
     needs: [resolve-execution-tier]
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'schedule' && (github.event.schedule == '0 3 * * *' || github.event.schedule == '0 3 * * *'))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',kaggle-learning,'))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
     name: "🧠 Kaggle Empirical Learning"
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -2259,7 +2303,8 @@ jobs:
   secret-hygiene-guards:
     # Read-only: no privileged runner probe is needed for candidate rehearsals.
     name: "Secret and Naming Hygiene Guards"
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',secret-hygiene-guards,'))) || github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -2286,8 +2331,7 @@ jobs:
     # Read-only: no privileged runner probe is needed for candidate rehearsals.
     name: "🩺 Full fleet health & release gate report"
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_daily_health_report == true || inputs.run_all == true)) ||
-      ((github.event_name == 'schedule' && github.event.schedule == '0 3 * * *') || (github.event_name == 'workflow_dispatch' && inputs.run_all == true))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_daily_health_report == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',daily-10am-bdt-health-report,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',daily-10am-bdt-health-report,'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -2341,8 +2385,7 @@ jobs:
     needs: [resolve-execution-tier]
     name: "Verify Local Self-Hosted Runner on Windows PC"
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_test_local_runner == true || inputs.run_all == true)) &&
-      needs.resolve-execution-tier.outputs.is_local_online == 'true'
+      (github.event_name == 'workflow_dispatch' && (inputs.run_test_local_runner == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',test-local-runner,')))) && needs.resolve-execution-tier.outputs.is_local_online == 'true'
     runs-on: [self-hosted, local-pc]
     timeout-minutes: 5
     steps:
@@ -2371,7 +2414,7 @@ jobs:
     needs: [resolve-execution-tier]
     name: "Evaluate 24h+ Opportunistic Audit Window"
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_opportunistic_audit == true || inputs.run_all == true))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_opportunistic_audit == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',evaluate-opportunistic-audit,'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -2430,8 +2473,7 @@ jobs:
   redis-quota-monitor:
     name: "Redis Quota & Burn-Rate Monitor"
     if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.run_all == true) ||
-      (github.event_name == 'schedule' && (github.event.schedule == '0 3 * * *' || github.event.schedule == '0 3 * * *'))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',redis-quota-monitor,'))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -2478,12 +2520,62 @@ jobs:
           echo "monitor exit $code (0=no alert, 1=warn sent, 2=crit sent) — delivery channel is Telegram"
           exit 0
 
+  # #1506 follow-up: two-axis free-tier watch — (1) limits crossed/approaching
+  # (WARN ≥70%, CRIT ≥90%) and (2) beneficial free features left unused.
+  # Policy + official limit sources: config/free_tier_policy.json. Warnings are
+  # annotations + step summary; Telegram only when the limit-warning set
+  # changes (or weekly). The job never fails on a warning — exit 3 = broken run.
+  free-tier-watch:
+    name: "Free-Tier Watch (limits + unused benefits)"
+    if: >-
+      github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',free-tier-watch,'))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - name: Restore alert state
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.supremeai/free_tier_watch_state.json
+          key: ftw-state-${{ github.run_id }}
+          restore-keys: |
+            ftw-state-
+      - name: Run free-tier watch (live)
+        env:
+          # Infisical supplies the CF accounts 2-5 / Render keys; repo secrets are the fallback.
+          INFISICAL_HOST: https://app.infisical.com
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+          INFISICAL_ALLOW_EMPTY: "1"
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RENDER_API_KEY_1: ${{ secrets.RENDER_API_KEY_1 }}
+          RENDER_API_KEY_2: ${{ secrets.RENDER_API_KEY_2 }}
+          RENDER_API_KEY_3: ${{ secrets.RENDER_API_KEY_3 }}
+          RENDER_API_PAYKARI: ${{ secrets.RENDER_API_PAYKARI || secrets.RENDER_API_KEY_PAYKARI }}
+          DB_SCHEMA_CHECK_URL: ${{ secrets.DB_SCHEMA_CHECK_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: >-
+          python scripts/runtime/infisical_bootstrap.py
+          python scripts/monitoring/free_tier_watch.py --live --annotate
+          --summary "$GITHUB_STEP_SUMMARY"
+          --telegram-state ~/.supremeai/free_tier_watch_state.json
+
   garak-redteam:
     name: "Weekly LLM red-team lane (garak toolchain + probe inventory)"
     # hierarchy-exception: weekly garak red-team schedule lane (isolated toolchain validation)
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_garak_redteam == true || inputs.run_all == true)) ||
-      (github.event_name == 'schedule' && (github.event.schedule == '0 3 * * *' || github.event.schedule == '0 3 * * *'))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_garak_redteam == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',garak-redteam,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -2506,7 +2598,8 @@ jobs:
   tracker-freshness:
     name: Tracker Freshness Check
     runs-on: ubuntu-latest
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',tracker-freshness,')))
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -2517,7 +2610,8 @@ jobs:
   run-guards-registry-check:
     name: Guard Inventory Wiring Check
     runs-on: ubuntu-latest
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',run-guards-registry-check,')))
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -2530,7 +2624,8 @@ jobs:
   rate-limit-inventory:
     name: Rate Limit Inventory (B4)
     runs-on: ubuntu-latest
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',rate-limit-inventory,')))
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -2541,7 +2636,8 @@ jobs:
   memory-backend-census:
     name: Memory Backend Census (B5)
     runs-on: ubuntu-latest
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',memory-backend-census,')))
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -2554,10 +2650,11 @@ jobs:
     name: Apply admin rule proposals from Supabase (Auto-PR)
     # বাংলা মন্তব্য: admin dashboard -> agent_rule_updates (proposed) -> rules.yml edit + auto-PR।
     # প্রতি proposal একটি PR; advisory - কোনো proposal না থাকলে clean exit।
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',apply-agent-rule-proposals,')))
     runs-on: ubuntu-latest
     env:
-      GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.ORGANIZATION_SYNC_TOKEN }}
+      GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
     steps:
@@ -2575,7 +2672,8 @@ jobs:
 
   pr-queue-rank-sync:
     name: "PR queue rank label sync (admin approval visibility)"
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',pr-queue-rank-sync,')))
     runs-on: ubuntu-latest
     # বাংলা: push-এ pending follower nightly-তে retry; একই branch-এ দুই fold একসঙ্গে নয়।
     concurrency:
@@ -2597,11 +2695,11 @@ jobs:
         run: python3 -m pip install 'PyYAML==6.0.3'
       - name: Sync rank labels from the priority queue (rank_visibility_labels policy)
         env:
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.ORGANIZATION_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
         run: python3 scripts/ci/sync_pr_queue_labels.py --live-queue --consolidate
       - name: Auto-PR reconciled queue (live open PRs — stale-rank elimination)
         env:
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.ORGANIZATION_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           if git diff --quiet config/pr_pipeline_queue.yaml; then
@@ -2620,7 +2718,8 @@ jobs:
 
   script-index-auto-regen:
     name: "Auto-regenerate script index (auto-PR on staleness)"
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',script-index-auto-regen,')))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -2635,7 +2734,7 @@ jobs:
           python-version: '3.11'
       - name: Regenerate the script index and open an auto-PR when stale
         env:
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.ORGANIZATION_SYNC_TOKEN }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
         run: |
           set -euo pipefail
           python3 scripts/ops/generate_script_index.py
@@ -2651,3 +2750,40 @@ jobs:
           git commit -m "chore(scripts): regenerate script index (auto) [skip ci]"
           git push origin "$BR"
           gh pr create --base main --head "$BR" --title "chore: regenerate script index (auto)" --body "Auto-generated by script-index-auto-regen (ops-maintenance). Tier-1 STALE gate যেন খোলা PR আটকে না রাখে।" || echo "::warning::auto-PR create skipped (branch/PR may already exist)"
+
+  warning-summary:
+    name: "Summarize Workflow Warnings"
+    # বাংলা মন্তব্য (#1493): read-only observer; কোনো deploy/maintenance gate নয়।
+    if: always()
+    continue-on-error: true
+    needs: [resolve-execution-tier, deep-audit-local, deep-audit, ai-safety, mission-passk,
+            platform-sweep, vault-synth-check, platform-deep-audit, graph-health-sweep, rate-limit-trend,
+            docs-garbage-sweep, stale-mutex, live-smoke, daily-key-health-sweep, db-retention,
+            e2e-customer, load-locust, chaos-suite, full-suite-ratchet, browser-e2e, db-schema-contract,
+            db-pool-health, branch-retention, guard-roster, silent-error, dast,
+            production-passive-baseline, constitution, self-audit, workflow-runs-retention, watchdog,
+            failure-register, template-validate, dependency-scan, kaggle-learning, secret-hygiene-guards,
+            daily-10am-bdt-health-report, test-local-runner, evaluate-opportunistic-audit, execute-opportunistic-audit-local, execute-opportunistic-audit-cloud-fallback,
+            redis-quota-monitor, garak-redteam, tracker-freshness, run-guards-registry-check, rate-limit-inventory,
+            memory-backend-census, apply-agent-rule-proposals, pr-queue-rank-sync, script-index-auto-regen,
+            free-tier-watch]
+    # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    steps:
+      - name: Checkout trusted default branch
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Summarize source run annotations and log indicators
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.run_id }}
+          SOURCE_RUN_ATTEMPT: ${{ github.run_attempt }}
+          SOURCE_HEAD_SHA: ${{ github.sha }}
+        run: python3 scripts/ci/workflow_annotation_summary.py
