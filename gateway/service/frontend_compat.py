@@ -1671,18 +1671,17 @@ async def fe_admin_operational_config_set(request: Request):
     category = body.get("category")
     key = body.get("key")
     value = body.get("value")
-    from core.operational_configs import get_config, invalidate_cache
+    from core.operational_configs import coerce_override, get_config, invalidate_cache
 
     try:
-        current = get_config(category, key)  # validates category/key exists
+        # বাংলা মন্তব্য: category/key যাচাই + টাইপ-সঠিক মান (bool/ঋণাত্মক/int-key-এ ভগ্নাংশ → 422)।
+        coerced = coerce_override(str(category), str(key), value)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
-    if not isinstance(value, (int, float)) or value < 0:
-        raise HTTPException(status_code=422, detail="Value must be a non-negative number")
-    # Persist via env-style override (runtime cache refresh)
+    # Runtime override for this process only (resets on restart; not shared across instances).
     import os
 
-    os.environ[f"OPS_{str(key).upper()}"] = str(value)
+    os.environ[f"OPS_{str(key).upper()}"] = str(coerced)
     invalidate_cache()
     return {"category": category, "key": key, "value": get_config(category, key), "updated": True}
 
