@@ -70,6 +70,7 @@ class FuncInfo:
         "file",
         "has_docstring",
         "is_method",
+        "interface_hash",
         "line",
         "name",
         "normalized_source",
@@ -95,6 +96,7 @@ class FuncInfo:
         docstring_length: int,
         is_method: bool = False,
         class_name: str | None = None,
+        interface_hash: str | None = None,
     ):
         self.file = file
         self.line = line
@@ -110,6 +112,7 @@ class FuncInfo:
         self.docstring_length = docstring_length
         self.is_method = is_method
         self.class_name = class_name
+        self.interface_hash = interface_hash
         self.qname = f"{class_name}.{name}" if class_name else name
 
     def centrality_score(self) -> float:
@@ -351,6 +354,12 @@ def extract_functions_from_file(
 
         if body_line_count < min_lines:
             return
+        # বাংলা (#1102): normalization AST বদলায়; raw declaration-এর hash আগে নিই, source প্রকাশ নয়।
+        declaration = [node.name, isinstance(node, ast.AsyncFunctionDef), class_name is not None,
+                       ast.dump(node.args), ast.dump(node.returns) if node.returns else None,
+                       [ast.dump(item) for item in node.decorator_list],
+                       [ast.dump(item) for item in getattr(node, "type_params", [])]]
+        interface_hash = hashlib.sha256(json.dumps(declaration).encode()).hexdigest()
         normalized = normalize_ast(node, copy_node=False)
         struct_hash = compute_structural_hash(normalized)
 
@@ -370,6 +379,7 @@ def extract_functions_from_file(
             docstring_length=doc_len,
             is_method=is_method,
             class_name=class_name,
+            interface_hash=interface_hash,
         )
         funcs.append(info)
 
@@ -571,20 +581,24 @@ def _load_similarity_checkpoint(checkpoint: dict, fingerprint: str, count: int, 
 def indexed_similarity_pairs(funcs: list[FuncInfo], threshold: float, *, max_pairs: int = 20000,
                              max_posting_hits: int = DEFAULT_MAX_POSTING_HITS,
                              changed: set[str] | None = None, resume: dict | None = None,
-                             input_identity: str = "") -> tuple[list[tuple], dict]:
+                             input_identity: str = "", basis: str = "body") -> tuple[list[tuple], dict]:
     """বাংলা: bounded batch join; local checkpoint-এ cumulative pairs, scores deletion authority নয়।"""
     if (not 0 < threshold <= 1 or type(max_pairs) is not int or max_pairs < 1
-            or type(max_posting_hits) is not int or max_posting_hits < 1):
+            or type(max_posting_hits) is not int or max_posting_hits < 1 or basis not in ("body", "interface")):
         raise ValueError("invalid threshold/pair/posting budget")
     # বাংলা: engine/source/scope বদলালে cursor stale; budget বদলানো নিরাপদ operational option।
     identity = hashlib.sha256(Path(__file__).read_bytes())
     identity.update(json.dumps([threshold, sorted(changed) if changed is not None else None,
-                                input_identity], sort_keys=True).encode())
+                                input_identity, basis], sort_keys=True).encode())
     feature_ids, counters = {}, []
     for func in funcs:
-        identity.update(json.dumps([func.file, func.normalized_source]).encode())
+        interface_hash = getattr(func, "interface_hash", None)
+        identity.update(json.dumps([func.file, func.normalized_source, interface_hash]).encode())
+        # বাংলা: exact declaration-কে এক feature ধরি; একই bounded/resumable join, semantic score নয়।
+        features = (token_shingles(func.normalized_source) if basis == "body"
+                    else Counter({interface_hash: 1}) if interface_hash else Counter())
         compact = Counter()
-        for token, count in token_shingles(func.normalized_source).items():
+        for token, count in features.items():
             identifier = feature_ids.setdefault(token, len(feature_ids))
             compact[identifier] = count
         counters.append(compact)
@@ -597,7 +611,9 @@ def indexed_similarity_pairs(funcs: list[FuncInfo], threshold: float, *, max_pai
     postings: dict[tuple, list[int]] = defaultdict(list)
     changed_postings: dict[tuple, list[int]] = defaultdict(list)
     stats = {"functions": len(funcs), "pairs_compared": prior[0], "budget_exhausted": False,
-             "algorithm": "weighted-jaccard-prefix-join", "max_pairs": max_pairs, "posting_hits": prior[1],
+             "algorithm": "weighted-jaccard-prefix-join" if basis == "body" else "exact-declared-interface-prefix-join",
+             "interface_functions_missing": sum(not getattr(f, "interface_hash", None) for f in funcs),
+             "max_pairs": max_pairs, "posting_hits": prior[1],
              "max_posting_hits": max_posting_hits, "stop_reason": None, "functions_indexed": 0,
              "batch_pairs_compared": 0, "batch_posting_hits": 0, "batches": prior[2] + 1,
              "checkpoint": None, "input_fingerprint": fingerprint}
