@@ -265,7 +265,11 @@ def load_json(path, what):
 
 
 def http_call(endpoint, prompt, session_id=None, token=None, sleep=time.sleep):
-    """Return (response_text, latency_ms, cost_usd, cached).
+    """Return (response_text, latency_ms, cost_usd, cached, backend_success).
+
+    backend_success is the endpoint's own ``success`` flag (None when absent):
+    /api/chat/get_completion answers ``success: false`` with a canned apology
+    when no provider produced an answer — scored honestly, but reported.
 
     Transient failures (network, timeout, 5xx) are retried; anything still
     failing — or 401/403 — raises NotMeasured: the run cannot measure quality.
@@ -309,7 +313,8 @@ def http_call(endpoint, prompt, session_id=None, token=None, sleep=time.sleep):
     latency_ms = int((time.time() - t0) * 1000)
     resp = data.get("response", "")
     cost = float(data.get("cost_usd", 0.0))
-    return resp, latency_ms, cost, data.get("cached") is True
+    success = data.get("success")
+    return resp, latency_ms, cost, data.get("cached") is True, success if isinstance(success, bool) else None
 
 
 def _retry_after_s(err) -> float:
@@ -351,11 +356,47 @@ def write_summary_md(path, report):
         lines += ["", f"Latency p50 {report['latency_ms_p50']} ms · p95 {report['latency_ms_p95']} ms"]
     if report.get("cached_excluded"):
         lines.append(f"Cached (excluded): {len(report['cached_excluded'])}")
+    diag = diagnostics(report)
+    if diag:
+        lines += ["", f"> ⚠️ {diag}"]
     failed = report["failed_cases"]
     if failed:
         lines += ["", f"Failed ({len(failed)}): " + ", ".join(f"`{r['id']}`" for r in failed[:30])]
     with open(path, "a", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
+
+
+def diagnostics(report) -> str:
+    """One honest line when the answers look like a backend fallback, not a model."""
+    scored = report.get("scored") or 0
+    unsuccessful = len(report.get("backend_unsuccessful") or [])
+    identical = report.get("identical_answers_max") or 0
+    if not scored:
+        return ""
+    parts = []
+    if unsuccessful:
+        parts.append(f"backend success=false on {unsuccessful}/{scored} answers (canned fallback, no model answer)")
+    if identical >= max(5, scored // 2):
+        parts.append(f"{identical}/{scored} answers are identical")
+    if not parts:
+        return ""
+    return "; ".join(parts) + " — check that a provider key is configured for the backend."
+
+
+def emit_annotations(report):
+    """Headline as GitHub annotations — visible in PR checks and via the API (no log download)."""
+    cats = sorted(report["per_category"].items(), key=lambda kv: (kv[1]["accuracy"] is None, kv[1]["accuracy"] or 0))
+    per = " · ".join(f"{k} {v['passed']}/{v['scored']}" for k, v in cats)
+    lat = ""
+    if report.get("latency_ms_p50") is not None:
+        lat = f" · p50 {report['latency_ms_p50']} ms"
+    print(
+        f"::notice title=Golden eval (live) {report['verdict']}::accuracy {report['accuracy']:.1%} "
+        f"({report['passed']}/{report['scored']}, threshold {report['threshold']:.0%}) · {per}{lat}"
+    )
+    diag = diagnostics(report)
+    if diag:
+        print(f"::warning title=Golden eval answers look like a fallback::{diag}")
 
 
 def self_test():
@@ -449,6 +490,7 @@ def main():
             not_measured(str(e))
     per_cat, results, no_fixture, cached_excluded = {}, [], [], []
     latencies, costs = [], []
+    backend_unsuccessful, response_counts = [], {}
     interval = min_interval_s() if args.provider == "http" else 0.0
     last_sent = None
     for c in selected:
@@ -465,7 +507,7 @@ def main():
                     time.sleep(interval - gap)
             last_sent = time.monotonic()
             try:
-                response, lat_ms, cost, cached = http_call(endpoint, prompt, session_id, token)
+                response, lat_ms, cost, cached, backend_ok = http_call(endpoint, prompt, session_id, token)
             except NotMeasured as e:
                 not_measured(f"case {cid}: {e}")
             except Exception as e:
@@ -476,6 +518,10 @@ def main():
             if cached:
                 cached_excluded.append(cid)
                 continue
+            if backend_ok is False:
+                backend_unsuccessful.append(cid)
+            key = norm(response or "")
+            response_counts[key] = response_counts.get(key, 0) + 1
         if isinstance(lat_ms, int):
             latencies.append(lat_ms)
         if cost is not None:
@@ -511,6 +557,11 @@ def main():
         "per_category": {k: {**v, "accuracy": round(v["passed"] / v["scored"], 4) if v["scored"] else None}
                          for k, v in per_cat.items()},
         "failed_cases": [r for r in results if not r["passed"]],
+        # Honest diagnostics (live only): how many answers the backend itself
+        # flagged success=false (canned fallback, no model answer), and the
+        # size of the largest group of identical answers.
+        "backend_unsuccessful": backend_unsuccessful,
+        "identical_answers_max": max(response_counts.values()) if response_counts else 0,
     }
 
     print(f"provider={args.provider} coverage={report['coverage']} threshold={threshold} "
@@ -526,6 +577,8 @@ def main():
         print(json.dumps(report, ensure_ascii=False, indent=1))
     if args.summary_md:
         write_summary_md(args.summary_md, report)
+    if args.provider == "http" and os.environ.get("GITHUB_ACTIONS") == "true":
+        emit_annotations(report)
     print(VERDICT_PASS if verdict else VERDICT_FAIL)
     sys.exit(0 if verdict else 1)
 

@@ -248,7 +248,7 @@ def test_transient_5xx_is_retried_then_succeeds():
     server, log = _serve_auth_and_chat(chat_statuses=[503, 502])
     endpoint = f"http://127.0.0.1:{server.server_port}/api/chat/get_completion"
     try:
-        text, _lat, _cost, cached = run_eval.http_call(
+        text, _lat, _cost, cached, _ok = run_eval.http_call(
             endpoint, "hi", "s1", "t", sleep=lambda _s: None
         )
     finally:
@@ -315,7 +315,7 @@ def test_rate_limit_waits_retry_after_then_succeeds():
     endpoint = f"http://127.0.0.1:{server.server_port}/api/chat/get_completion"
     waits: list[float] = []
     try:
-        text, _lat, _cost, _cached = run_eval.http_call(endpoint, "hi", "s1", "t", sleep=waits.append)
+        text, _lat, _cost, _cached, _ok = run_eval.http_call(endpoint, "hi", "s1", "t", sleep=waits.append)
     finally:
         server.shutdown()
     assert text
@@ -375,3 +375,39 @@ def test_live_run_is_paced(monkeypatch):
     assert proc.returncode in (0, 1), proc.stderr
     assert len([e for e in log if e["path"].startswith("/api/chat")]) == 3
     assert elapsed >= 0.8, "3 requests at >=0.4 s spacing take >=0.8 s"
+
+
+# ── fallback diagnostics (2026-12-06 dispatch run 47694559412: 100/100 answers in ~0.34 s) ──
+
+
+def test_fallback_answers_are_flagged_in_report_and_annotations():
+    apology = "দুঃখিত, এই মুহূর্তে আপনার প্রশ্নের উত্তর দিতে পারছি না।"
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802
+            self.rfile.read(int(self.headers["Content-Length"]))
+            data = json.dumps({"success": False, "response": apology, "cached": False}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *_a):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        proc = _run_raw(server, {"SUPREME_EVAL_TOKEN": "t", "GITHUB_ACTIONS": "true"}, limit=6)
+    finally:
+        server.shutdown()
+    assert proc.returncode == 1
+    assert "::notice title=Golden eval (live) FAIL::accuracy 0.0% (0/6" in proc.stdout
+    assert "backend success=false on 6/6 answers" in proc.stdout
+    assert "6/6 answers are identical" in proc.stdout
+
+
+def test_diagnostics_quiet_for_real_varied_answers():
+    report = {"scored": 10, "backend_unsuccessful": [], "identical_answers_max": 1}
+    assert run_eval.diagnostics(report) == ""
