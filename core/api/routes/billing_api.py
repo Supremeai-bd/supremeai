@@ -439,8 +439,14 @@ async def stripe_webhook(request: Request, session: AsyncSession = Depends(get_d
                         "message": "Transaction already credited via Stripe.",
                     }
 
+                # D-1 fix (#2733): wallet read-modify-write-এ row lock বাধ্যতামূলক —
+                # ledger pre-check কেবল একই transaction_id-র replay আটকায়; দুটি
+                # ভিন্ন concurrent transaction একই wallet row-তে পড়লে lock ছাড়া
+                # lost update হয় (under-credit)। SSLCommerz pattern-এর হুবহু মিরর।
                 result = await session.execute(
-                    select(UserWallet).where(UserWallet.user_id == user_id)
+                    select(UserWallet)
+                    .where(UserWallet.user_id == user_id)
+                    .with_for_update(nowait=False)
                 )
                 wallet = result.scalars().first()
 

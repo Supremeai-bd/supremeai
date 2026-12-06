@@ -54,6 +54,24 @@ class TestContextCompiler:
         )
         assert knobs_chat["temperature"] == 0.4
 
+    def test_sampling_knobs_creative_gets_loop_breaking_penalties(self):
+        # বাংলা মন্তব্য (quality-guard, source-side): creative/chat মোডে হালকা
+        # frequency/presence penalty — দীর্ঘ বাংলা গদ্যে repetition loop উৎসেই কমে।
+        knobs_chat = resolve_sampling_knobs(
+            messages=[{"role": "user", "content": "একটা ছোট গল্প লিখো গরু নিয়ে"}],
+            mode="chat",
+        )
+        assert knobs_chat["frequency_penalty"] == 0.3
+        assert knobs_chat["presence_penalty"] == 0.1
+
+        # Logic/code mode must stay fully deterministic — penalties are 0.
+        knobs_logic = resolve_sampling_knobs(
+            messages=[{"role": "user", "content": "debug this python error in gateway route"}],
+            mode="logic",
+        )
+        assert knobs_logic["frequency_penalty"] == 0.0
+        assert knobs_logic["presence_penalty"] == 0.0
+
     def test_compile_chat_context_injects_anchor_and_recent_history(self):
         compiled = compile_chat_context(
             messages=[

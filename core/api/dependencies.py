@@ -257,6 +257,24 @@ async def verify_idempotency(request: Request) -> None:
         return
 
     if redis_manager.client is None:
+        # D-3 fix (#2733): critical mutating path-এ Redis ডাউন = fail-closed 503
+        # (duplicate billing/mutation ঝুঁকি); অন্য পথে fail-open অটুট। settings
+        # কল-টাইমে resolve করা হয় — টেস্ট patch("core.config.settings") কাজ করে।
+        try:
+            from core.config import settings as _d3_settings
+
+            critical_paths = list(getattr(_d3_settings, "idempotency_critical_paths", None) or [])
+        except Exception:  # noqa: BLE001 - config failure must not open critical paths silently
+            critical_paths = []
+        if request.url.path in critical_paths:
+            logger.critical(
+                "[Idempotency Dep] Redis unavailable on critical path %s — failing closed (503).",
+                request.url.path,
+            )
+            raise HTTPException(
+                status_code=503,
+                detail="Idempotency store unavailable — critical mutating endpoint refuses unguarded execution.",
+            )
         return
 
     # বাংলা মন্তব্য: ক্যাশে আগের রেসপন্স আছে কিনা চেক করা হচ্ছে
