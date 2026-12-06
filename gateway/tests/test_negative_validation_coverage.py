@@ -87,6 +87,9 @@ class TestMalformedAuthHeaders:
             and "/docs" not in r.path
             and "/redoc" not in r.path
             and "/openapi" not in r.path
+            # বাংলা মন্তব্য (#1729): /release ইচ্ছাকৃতভাবে public liveness-identity
+            # প্রোব (redacted, no secrets) — bad Bearer-এও 200 সঠিক চুক্তি।
+            and "/release" not in r.path
             and r.path != "/"
         ]
         for route in protected_routes[:5]:

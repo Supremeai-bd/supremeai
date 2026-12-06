@@ -75,6 +75,22 @@ class IdempotencyMiddleware:
 
         redis = await self._get_redis()
         if not redis:
+            # D-3 fix (#2733): critical mutating path-এ idempotency store না
+            # থাকলে fail-closed — একই mutation দুইবার execute হওয়া বিলিং/ওয়ালেট
+            # দুর্ঘটনার চেয়ে খারাপ নয়, কিন্তু unguarded duplicate আরও খারাপ।
+            # অন্য সব পথে availability-first fail-open (আগের আচরণ অটুট)।
+            if any(p in path for p in settings.idempotency_critical_paths):
+                logger.critical(
+                    f"Redis unavailable on critical mutating path '{path}' — failing closed (503)."
+                )
+                response = JSONResponse(
+                    status_code=503,
+                    content={
+                        "detail": "Idempotency store unavailable — critical mutating endpoint refuses unguarded execution."
+                    },
+                )
+                await response(scope, receive, send)
+                return
             await self.app(scope, receive, send)
             return
 

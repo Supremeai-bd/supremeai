@@ -152,6 +152,11 @@ def install_sysmodule(monkeypatch, name, **attrs):
 
 @pytest.fixture
 def client(monkeypatch):
+    # বাংলা মন্তব্য: cache quick-action-এ platform-admin allowlist যাচাই চলে —
+    # টেস্ট-প্রিন্সিপাল "admin-ramp" allowlist-এ যোগ (auth hardening অটুট)।
+    from core.config import settings
+
+    monkeypatch.setattr(settings, "admin_emails", ["admin-ramp"])
     # permissive god-layer default (real AdminGodLayer.enforce raises PermissionError
     # under test constitutional rules); NOTE: set_rule/enforce are SYNC calls in the
     # route bodies (no await) — must be MagicMock, not AsyncMock
@@ -283,7 +288,7 @@ class TestQuickActions:
         monkeypatch.setattr(ar, "redis_manager", fake)
         resp = client.post("/api/admin/actions/cache")
         assert resp.status_code == 200
-        assert "Deleted 0 keys" in resp.json()["message"]
+        assert "Deleted 0 Redis keys" in resp.json()["message"]
         redis_client.delete.assert_not_awaited()
 
     def test_cache_action_redis_unavailable_503(self, client, monkeypatch):

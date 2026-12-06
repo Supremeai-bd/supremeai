@@ -10,6 +10,18 @@ from core.app import app
 client = TestClient(app)
 
 
+@pytest.fixture(autouse=True)
+def _platform_admin_allowlist(monkeypatch):
+    # বাংলা মন্তব্য: quick-action "cache" সঠিকভাবেই platform-admin allowlist
+    # (get_current_platform_admin) যাচাই করে — টেস্ট-প্রিন্সিপাল allowlist-এ না
+    # থাকলে 403 আসে (auth hardening সঠিক আচরণ)। repo-র নিজস্ব প্যাটার্ন
+    # (core/tests/api/test_login_chat_admin_flow.py) অনুযায়ী টেস্ট আইডেনটিটি
+    # allowlist-এ যোগ করা হলো — প্রোডাকশন গেট অটুট থাকে।
+    from core.config import settings
+
+    monkeypatch.setattr(settings, "admin_emails", ["admin_test", "test_admin@supremeai.com"])
+
+
 @pytest.fixture
 def mock_admin_token():
     with patch("api.dependencies.get_current_user_token") as mock:
@@ -151,7 +163,9 @@ def test_quick_actions_success(
                 return _gen()
 
             mock_redis_client.scan_iter = _fake_scan_iter
-            mock_redis_client.delete = AsyncMock(return_value=1)
+            # বাংলা মন্তব্য: D-4 batching চুক্তি — delete(*batch) বাস্তব Redis-এর
+            # মতো ডিলিট-করা কী-সংখ্যা ফেরত দেয় (পুরোনো per-key return 1 মক স্টেল)।
+            mock_redis_client.delete = AsyncMock(side_effect=lambda *keys: len(keys))
             mock_redis_manager.client = mock_redis_client
 
             # DB session mock for backup
@@ -177,7 +191,7 @@ def test_quick_actions_success(
                 "/api/admin/actions/cache", headers={"Authorization": "Bearer dummy"}
             )
             assert response.status_code == 200
-            assert "Deleted 6 keys" in response.json()["message"]
+            assert "Deleted 6 Redis keys" in response.json()["message"]
 
             # Test backup action
             response = client.post(

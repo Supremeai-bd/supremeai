@@ -180,6 +180,10 @@ def _compute_overall(results: list[HealthResult]) -> HealthStatus:
 
 @router.get("")
 @router.get("/full")
+# বাংলা মন্তব্য: /health/aggregated ছিল পিন করা app-contract (test_app_contract.py)
+# কিন্তু রাউট ছিল না → 404। /health/full-ই aggregated ভিউ (সব registered check
+# চালিয়ে overall) — এখানে সৎ alias; নতুন semantics আবিষ্কার নয়।
+@router.get("/aggregated")
 async def get_full_health(response: Response) -> dict[str, Any]:
     """Full health check — runs ALL registered checks.
 

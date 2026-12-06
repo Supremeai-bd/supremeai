@@ -89,7 +89,9 @@ async def deep_health_check(response: Response):
         else ("not_configured" if redis_status == "not_configured" else "disabled")
     )
     persistence_mode = (
-        "healthy" if db_status == "healthy" else ("degraded" if db_degraded() else "unavailable")
+        "healthy"
+        if db_status == "healthy"
+        else ("degraded" if (db_status == "not_configured" or db_degraded()) else "unavailable")
     )
 
     scraper_url = (
@@ -180,6 +182,10 @@ async def readiness_check():
             detail=f"Schema incompatible — not ready ({schema_reason})",
         )
 
+    # বাংলা মন্তব্য: /ready-তে engine-না-থাকা ("not_configured") ইচ্ছাকৃতভাবে
+    # "unavailable"-পথেই যায় — role policy (db_failure_readiness) সিদ্ধান্ত নেয়
+    # (production core fail-closed থাকে); deep /health-এ কেবল প্রদর্শন-শব্দার্থ
+    # বদলেছে (not_configured → degraded), readiness fail-closed অপরিবর্তিত।
     persistence_mode = (
         "healthy" if db_ok == "healthy" else ("degraded" if db_degraded() else "unavailable")
     )
@@ -286,7 +292,12 @@ async def _check_database() -> str:
         return _DB_PROBE_CACHE[1]
     try:
         if _probe_engine is None:
-            raise SQLAlchemyError("database engine not initialized (degraded mode)")
+            # বাংলা মন্তব্য: engine না-থাকা (REST-only degraded boot / খালি dev
+            # অ্যাপ) আর engine থাকা কিন্তু unreachable — দুটি আলাদা অবস্থা।
+            # "configured-but-down" হলেই কেবল "unhealthy"; না-থাকা হলে সৎ
+            # "not_configured" ফেরত যায়, যাতে deep /health ওটাকে 'degraded'
+            # দেখায়, 'unavailable' নয় (orchestrator/dashboard শব্দার্থ সঠিক)।
+            return "not_configured"
         async with _probe_engine.connect() as conn:
             await conn.execute(text("SELECT 1"))
         status = "healthy"
