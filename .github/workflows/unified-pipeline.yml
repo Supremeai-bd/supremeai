@@ -2467,7 +2467,10 @@ jobs:
           SUPREME_EVAL_TOKEN: ${{ secrets.SUPREME_EVAL_TOKEN }}
         run: |
           if [ -z "$SUPREME_EVAL_ENDPOINT" ]; then
-            echo "SUPREME_EVAL_ENDPOINT is not configured — skipping live golden eval gate."
+            # বাংলা: skip সবুজ থাকে (secret না থাকায় PR আটকানো যায় না), কিন্তু নীরব নয় —
+            # "মান মাপা হয়নি" annotation + summary-তে স্পষ্ট লেখা থাকে (gate status সৎ রাখা)।
+            echo "::warning title=Live golden eval NOT measured::SUPREME_EVAL_ENDPOINT is not configured — model quality was not measured on this run. Set SUPREME_EVAL_ENDPOINT=https://<core-api>/api/chat/get_completion and SUPREME_EVAL_TOKEN."
+            echo "### ⚠️ Live golden eval: NOT MEASURED (SUPREME_EVAL_ENDPOINT not configured)" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           python evals/golden/run_eval.py --provider http --min-accuracy 0.90

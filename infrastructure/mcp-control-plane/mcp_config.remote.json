@@ -1,10 +1,11 @@
 {
   "mcpServers": {
     "github-reader": {
-      "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "-e", "GITHUB_PERSONAL_ACCESS_TOKEN", "-e", "GITHUB_READ_ONLY", "ghcr.io/github/github-mcp-server"],
       "env": {
-        "GITHUB_PERSONAL_ACCESS_TOKEN": "<GITHUB_READONLY_TOKEN_FROM_INFISICAL>"
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "<GITHUB_READONLY_TOKEN_FROM_INFISICAL>",
+        "GITHUB_READ_ONLY": "1"
       }
     },
     "supremeai-control-tower": {
