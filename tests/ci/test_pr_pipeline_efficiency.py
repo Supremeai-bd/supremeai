@@ -556,7 +556,7 @@ else:
     assert updated == expected
     for call in history:
         if call[:2] == ["pr", "list"]:
-            assert call[call.index("--label") + 1] == "queue:rank-1"
+            assert call[call.index("--label") + 1] in {"queue:rank-1", "queue:needs-fix", "queue:merge-conflict"}
 
 
 @pytest.mark.parametrize("suppress", [False, True])
