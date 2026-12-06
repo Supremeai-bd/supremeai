@@ -211,8 +211,8 @@ jobs:
           # বাংলা (#996): step PR-only; action env-এ bind করি, bash-এ Actions expression নয়।
           if [ "${EVENT_ACTION:-}" = "synchronize" ] && [ "$CAN_LABEL" = true ]; then
             # বাংলা (PR অটোমেশন ধাপ ২): fix push-এ পুরোনো hold লেবেল সরে — ধাপ ১ থেকে আবার শুরু।
-            # merge-conflict/ci-failed-ও সরে (নইলে sync-এর অপেক্ষায় আটকে থাকে); owner-hold সরে না (Approve লাগে)।
-            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "queue:needs-fix" --remove-label "queue:ci-failed" --remove-label "queue:merge-conflict" >/dev/null 2>&1 || true
+            # বাংলা: fold-conflict-ও নতুন revision-এ পুনর্যাচাই পায়; owner/manual hold সরে না।
+            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "queue:needs-fix" --remove-label "queue:ci-failed" --remove-label "queue:merge-conflict" --remove-label "queue:fold-conflict" >/dev/null 2>&1 || true
           fi
           rc=0
           if grep -q -- '--sync-after-check' scripts/ci/sync_pr_queue_labels.py; then
