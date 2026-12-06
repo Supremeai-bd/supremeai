@@ -625,3 +625,18 @@ def test_waiting_pr_run_is_triage_only():
     # বাংলা: main push/nightly-তে preflight-এর ফল নির্বিশেষে cleanup ও drift check চলে
     assert str(JOBS["cleanup-pipeline-logs"]["if"]).lstrip().startswith("!cancelled()")
     assert str(JOBS["sync-deployment-config-check"]["if"]).startswith("!cancelled()")
+
+
+def test_live_golden_eval_runs_after_the_render_deploy():
+    # বাংলা: main push-এ eval deploy-এর আগে চললে পুরনো build মাপে (run 47689396398:
+    # eval 19:07, core deploy শেষ 19:10 → stale HTTP 500)। PR/schedule-এ deploy skipped,
+    # তাই !cancelled() ছাড়া eval কখনো চলবে না।
+    gate = JOBS["golden-eval-gate"]
+    assert "deploy-render-services" in gate["needs"]
+    assert "golden-eval-harness" in gate["needs"]
+    assert "!cancelled()" in gate["if"]
+    assert "needs.golden-eval-harness.result == 'success'" in gate["if"]
+    step = next(s for s in gate["steps"] if s.get("name", "").startswith("Live golden eval"))
+    assert step["env"]["DEPLOY_RESULT"] == "${{ needs.deploy-render-services.result }}"
+    assert '"$DEPLOY_RESULT" = "failure"' in step["run"]
+    assert "::error title=Live golden eval config error::" in step["run"]
