@@ -342,14 +342,10 @@ class TestFrontendBaselineRegistry:
     গেলে সেটা silent হবে না।
     """
 
-    # বাংলা (M17 honest-skip): frontend/ satellite supremeai-studio repo-র বাসা —
-    # এই checkout-এ না থাকলে সৎ skip (CI-র frontend job ওখানেই চলে)।
     def test_apiclient_baseline_suite_exists(self):
         from pathlib import Path
 
         root = Path(__file__).resolve().parents[3]
-        if not (root / "frontend" / "package.json").exists():
-            pytest.skip("satellite frontend/ repo absent in this checkout — baseline suite lives there")
         assert (root / "frontend" / "src" / "services" / "apiClient.ts").is_file()
         assert (root / "frontend" / "src" / "services" / "apiClient.test.ts").is_file()
 
@@ -357,7 +353,5 @@ class TestFrontendBaselineRegistry:
         from pathlib import Path
 
         root = Path(__file__).resolve().parents[3]
-        if not (root / "frontend" / "package.json").exists():
-            pytest.skip("satellite frontend/ repo absent in this checkout — runner contract lives there")
         pkg = json.loads((root / "frontend" / "package.json").read_text(encoding="utf-8"))
         assert pkg["scripts"]["test"] == "vitest run"
