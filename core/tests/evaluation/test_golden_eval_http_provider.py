@@ -293,3 +293,23 @@ def test_login_url_follows_endpoint_origin_and_override(monkeypatch):
     assert run_eval.login_url("not a url") is None
     monkeypatch.setenv("SUPREME_EVAL_LOGIN_URL", "https://auth.example.invalid/login")
     assert run_eval.login_url("https://api.example.invalid/x") == "https://auth.example.invalid/login"
+
+
+def test_core_middleware_accepts_core_jwt_and_rejects_wrong_issuer_audience():
+    import jwt as pyjwt
+    from core.config import settings
+    from core.security import create_access_token
+    from core.security.authentication.auth_middleware import _decode_jwt
+
+    core_token = create_access_token({"sub": "eval-bot@supremeai.local", "role": "user"})
+    claims = _decode_jwt(core_token)
+    assert claims is not None
+    assert claims["sub"] == "eval-bot@supremeai.local"
+
+    base_claims = dict(claims)
+    secret = settings.jwt_secret
+    wrong_iss = pyjwt.encode({**base_claims, "iss": "supabase"}, secret, algorithm="HS256")
+    assert _decode_jwt(wrong_iss) is None
+
+    wrong_aud = pyjwt.encode({**base_claims, "aud": "authenticated"}, secret, algorithm="HS256")
+    assert _decode_jwt(wrong_aud) is None
