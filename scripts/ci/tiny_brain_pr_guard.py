@@ -196,7 +196,8 @@ def ci_block_reason(needs: dict | None, merge_sha: str) -> str | None:
     def not_successful(jobs: tuple[str, ...]) -> str | None:
         return next((f"ci_not_success:{job}" for job in jobs if result(job) != "success"), None)
 
-    reason = not_successful((RESOLVE, "guardian-preflight", "fatal-gate", "codeql", "edge-gateway-gate", "syntax-and-governance-gate", "golden-eval-gate"))
+    # বাংলা (#1775): PR-এ harness বাধ্যতামূলক; live deployment eval শুধু post-deploy/nightly।
+    reason = not_successful((RESOLVE, "guardian-preflight", "fatal-gate", "codeql", "edge-gateway-gate", "syntax-and-governance-gate", "golden-eval-harness"))
     if reason:
         return reason
     tier = needs[RESOLVE].get("outputs", {}).get("execution_tier")

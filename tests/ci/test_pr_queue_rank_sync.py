@@ -1217,3 +1217,141 @@ def test_unchanged_auto_failure_is_idempotent(monkeypatch):
     monkeypatch.setattr(m, "_pr_live_meta", lambda *a: ({"a.py"}, "MERGEABLE", True))
     monkeypatch.setattr(m, "_stale_base_only", lambda *a: False)
     assert m.quarantine_conflicting_entries([entry]) == {"quarantined": [], "released": []}
+
+
+@pytest.mark.parametrize("variant,refresh,reruns", [
+    ("eligible", True, 0), ("rank10", True, 0), ("retry_event", False, 0), ("live_retry", False, 0),
+    ("missing_live_attempt", False, 0), ("verified", False, 0), ("no_push_token", False, 0),
+    ("stale_head", False, 0), ("closed", False, 0), ("fork", False, 0), ("draft", False, 0),
+    ("wrong_base", False, 0), ("owner_hold", False, 0), ("manual_hold", False, 0),
+    ("ci_hold", False, 0), ("no_rank", False, 0), ("rank1_label", False, 0),
+    ("ambiguous_source", False, 0), ("missing_source", False, 0), ("api_failure", False, 0),
+    ("invalid_head", False, 0), ("rank1_wake", False, 1),
+    ("live_running", False, 0), ("live_failed", False, 0), ("live_cancelled", False, 0),
+    ("live_wrong_event", False, 0), ("live_wrong_head", False, 0), ("live_unknown", False, 0),
+])
+def test_completed_waiting_run_refreshes_queue_only_with_current_trusted_evidence(tmp_path, variant, refresh, reruns):
+    """বাংলা: আসল workflow shell ও jq selector; GitHub network/push/rerun সম্পূর্ণ fixture।"""
+    import json
+    import os
+    import subprocess
+
+    import yaml
+
+    workflow = yaml.safe_load((PIPELINE.parent / "rank1-wake-on-complete.yml").read_text())
+    job = workflow["jobs"]["wake-rank1-if-skipped"]
+    source = {"number": 8, "state": "open", "draft": False, "base": {"ref": "main"},
+              "head": {"sha": "a" * 40, "repo": {"full_name": "fixture/repo"}},
+              "labels": [{"name": "queue:rank-3"}]}
+    if variant == "rank10":
+        source["labels"] = [{"name": "queue:rank-10"}]
+    elif variant == "stale_head":
+        source["head"]["sha"] = "c" * 40
+    elif variant == "closed":
+        source["state"] = "closed"
+    elif variant == "fork":
+        source["head"]["repo"]["full_name"] = "fork/repo"
+    elif variant == "draft":
+        source["draft"] = True
+    elif variant == "wrong_base":
+        source["base"]["ref"] = "other"
+    elif variant in {"owner_hold", "manual_hold", "ci_hold"}:
+        source["labels"].append({"name": {"owner_hold": "queue:needs-owner-review",
+                                          "manual_hold": "hold:manual", "ci_hold": "queue:ci-failed"}[variant]})
+    elif variant == "no_rank":
+        source["labels"] = []
+    elif variant == "rank1_label":
+        source["labels"] = [{"name": "queue:rank-1"}]
+    run = {"status": "completed", "conclusion": "success", "event": "pull_request", "head_sha": "a" * 40,
+           "run_attempt": 2 if variant == "live_retry" else 1,
+           "pull_requests": [] if variant == "missing_source" else [{"number": 8}]}
+    if variant == "live_running":
+        run["status"] = "in_progress"
+    elif variant == "live_failed":
+        run["conclusion"] = "failure"
+    elif variant == "live_cancelled":
+        run["conclusion"] = "cancelled"
+    elif variant == "live_wrong_event":
+        run["event"] = "push"
+    elif variant == "live_wrong_head":
+        run["head_sha"] = "b" * 40
+    elif variant == "live_unknown":
+        run.pop("status")
+    if variant == "missing_live_attempt":
+        run["run_attempt"] = None
+    if variant == "ambiguous_source":
+        run["pull_requests"].append({"number": 9})
+    (tmp_path / "run.json").write_text(json.dumps(run))
+    (tmp_path / "source.json").write_text(json.dumps(source))
+    calls = tmp_path / "calls"
+    fake = tmp_path / "gh"
+    fake.write_text("#!" + sys.executable + "\n" +
+                    "import json, os, pathlib, subprocess, sys\n"
+                    "a=sys.argv[1:]\n"
+                    "with open(os.environ['CALL_LOG'],'a') as f: f.write(json.dumps(a)+'\\n')\n"
+                    "if a[:1]==['api']:\n"
+                    "    if '/pulls/' in a[1]:\n"
+                    "        if os.environ['VARIANT']=='api_failure': raise SystemExit(1)\n"
+                    "        value=json.loads(pathlib.Path('source.json').read_text())\n"
+                    "    else: value=json.loads(pathlib.Path('run.json').read_text())\n"
+                    "elif a[:2]==['run','view']: value={'jobs':[{'name':'PR Verification','conclusion':os.environ['PV']}]}\n"
+                    "elif a[:2]==['pr','list']: value=[{'headRefOid':os.environ['RANK_SHA'],'labels':[]}]\n"
+                    "elif a[:2]==['run','rerun']: raise SystemExit(0)\n"
+                    "else: raise SystemExit(99)\n"
+                    "r=subprocess.run(['jq','-r',a[a.index('--jq')+1]],input=json.dumps(value),text=True,check=False)\n"
+                    "raise SystemExit(r.returncode)\n")
+    fake.chmod(0o755)
+    output = tmp_path / "outputs"
+    env = {**os.environ, "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"], "REPO": "fixture/repo",
+           "RUN_ID": "7", "RUN_ATTEMPT": "2" if variant == "retry_event" else "1",
+           "HEAD_SHA": "invalid" if variant == "invalid_head" else "a" * 40,
+           "RANK_SHA": ("a" if variant == "rank1_wake" else "b") * 40,
+           "CAN_CONSOLIDATE": "false" if variant == "no_push_token" else "true",
+           "GITHUB_OUTPUT": str(output), "CALL_LOG": str(calls), "VARIANT": variant,
+           "PV": "success" if variant == "verified" else "skipped"}
+    done = subprocess.run(["bash", "-euo", "pipefail", "-c", job["steps"][0]["run"]], env=env,
+                          cwd=tmp_path, capture_output=True, text=True, timeout=10, check=False)
+    assert done.returncode == 0, done.stderr
+    assert (output.read_text().strip() if output.exists() else "") == ("refresh=true" if refresh else "")
+    commands = [json.loads(line) for line in calls.read_text().splitlines()] if calls.exists() else []
+    assert sum(c[:2] == ["run", "rerun"] for c in commands) == reruns
+    assert not any(c[:2] in (["pr", "merge"], ["pr", "close"]) for c in commands)
+
+
+def test_completed_queue_refresh_reuses_trusted_engine_lock_and_bounded_landing_guards(tmp_path):
+    import os
+    import shlex
+    import subprocess
+
+    import yaml
+
+    workflow = yaml.safe_load((PIPELINE.parent / "rank1-wake-on-complete.yml").read_text())
+    unified = yaml.safe_load(PIPELINE.read_text())
+    ops = yaml.safe_load(OPS.read_text())
+    job = workflow["jobs"]["wake-rank1-if-skipped"]
+    assert job["concurrency"] == unified["jobs"]["auto-update-open-prs"]["concurrency"]
+    assert job["concurrency"] == ops["jobs"]["pr-queue-rank-sync"]["concurrency"]
+    assert "conclusion == 'success'" in job["if"] and "run_attempt == 1" in job["if"]
+    assert job["permissions"] == {"contents": "read", "actions": "write", "pull-requests": "read"}
+    steps = job["steps"]
+    assert steps[0]["id"] == "completion"
+    assert "CAN_CONSOLIDATE" in steps[0]["env"]
+    for step in steps[1:]:
+        assert step["if"] == "steps.completion.outputs.refresh == 'true'"
+    checkout = next(s for s in steps if s.get("uses", "").startswith("actions/checkout@"))
+    assert checkout["with"] == {"ref": "main", "persist-credentials": False}
+    tick = steps[-1]
+    assert tick["env"]["GH_TOKEN"] == "${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}"
+    # বাংলা: আসল runner command execute; stub python শুধু argv ধরে, কোনো live queue mutation নয়।
+    python = tmp_path / "python3"
+    python.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$ARGV"\n')
+    python.chmod(0o755)
+    output = tmp_path / "argv"
+    result = subprocess.run(["bash", "-euo", "pipefail", "-c", tick["run"]], cwd=tmp_path,
+                            env={**os.environ, "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
+                                 "REPO": "Supremeai-bd/supremeai", "ARGV": str(output)},
+                            check=False, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert output.read_text().splitlines() == ["scripts/ci/sync_pr_queue_labels.py", "--live-queue", "--consolidate",
+                                               "--no-follower-drain", "--labels-repo", "supremeai", "--repo", "supremeai"]
+    assert "--check-pr" not in shlex.split(tick["run"])

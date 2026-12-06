@@ -29,7 +29,7 @@ def job_results(tier="local-self-hosted"):
     results.update({
         "resolve-execution-tier": {"result": "success", "outputs": {"execution_tier": tier}},
         "syntax-and-governance-gate": {"result": "success"},
-        "golden-eval-gate": {"result": "success"},
+        "golden-eval-harness": {"result": "success"},
         "fatal-gate": {"result": "success"},
         "guardian-preflight": {"result": "success"},
         "codeql": {"result": "success"},
@@ -101,7 +101,7 @@ def test_routine_changes_land_with_only_the_selected_lane(snapshot, tier, path):
     assert result["decision"] == "AUTO_MERGE"
 
 
-@pytest.mark.parametrize("job", [guard.RESOLVE, "guardian-preflight", "fatal-gate", "codeql", "edge-gateway-gate", "syntax-and-governance-gate", "golden-eval-gate", guard.LOCAL])
+@pytest.mark.parametrize("job", [guard.RESOLVE, "guardian-preflight", "fatal-gate", "codeql", "edge-gateway-gate", "syntax-and-governance-gate", "golden-eval-harness", guard.LOCAL])
 @pytest.mark.parametrize("status", [None, "pending", "skipped", "neutral", "failure", "cancelled"])
 def test_non_successful_required_checks_block_before_any_review(job, status):
     def unexpected_call(_endpoint):
@@ -868,3 +868,28 @@ def test_incomplete_review_or_dismissal_history_is_not_an_approval():
     assert guard._latest_reviews(REPO, 1, lambda _: reviews) is None
     timeline = [_auto_dismissal(1)] * 100
     assert guard._push_dismissed_review_ids(REPO, 1, lambda _: timeline) == set()
+
+
+@pytest.mark.parametrize("live_result", ["skipped", "failure", "cancelled", None])
+def test_pr_landing_requires_candidate_harness_not_postdeploy_live_eval(live_result):
+    """বাংলা (#1775): deployed পুরোনো কোডের live eval নয়, candidate harness success চাই।"""
+    evidence = job_results()
+    evidence["golden-eval-gate"] = {"result": live_result}
+    assert guard.ci_block_reason(evidence, MERGE) is None
+
+
+@pytest.mark.parametrize("harness_result", ["skipped", "failure", "cancelled", "unknown", None])
+def test_live_eval_success_cannot_replace_missing_candidate_harness(harness_result):
+    evidence = job_results()
+    evidence["golden-eval-gate"] = {"result": "success"}
+    evidence["golden-eval-harness"] = {"result": harness_result}
+    assert guard.ci_block_reason(evidence, MERGE) == "ci_not_success:golden-eval-harness"
+
+
+def test_pr_eval_policy_is_atomic_across_verification_landing_and_live_gate(jobs):
+    """বাংলা: workflow policy/needs/authoritative guard একসাথে না বদলালে regression।"""
+    for job in ("verify-pr", "ai-evaluate-and-approve"):
+        assert "golden-eval-harness" in jobs[job]["needs"]
+        assert "golden-eval-gate" not in jobs[job]["needs"]
+    assert "github.event_name != 'pull_request'" in jobs["golden-eval-gate"]["if"]
+    assert "deploy-render-services" in jobs["golden-eval-gate"]["needs"]
