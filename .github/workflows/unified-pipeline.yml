@@ -181,7 +181,7 @@ jobs:
         id: queue-check
         if: github.event_name == 'pull_request'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           CAN_LABEL: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
           ADMIN_HELD: ${{ steps.admin-precheck.outputs.held }}
@@ -1296,7 +1296,6 @@ jobs:
     if: >-
       always() && github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      needs.merge-verified-pr.result != 'success' &&
       (needs.resolve-execution-tier.outputs.queue_eligible == 'true' ||
        contains(github.event.pull_request.labels.*.name, 'queue:rank-1'))
     runs-on: ubuntu-24.04
