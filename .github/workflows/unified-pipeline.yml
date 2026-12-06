@@ -2453,7 +2453,8 @@ jobs:
   golden-eval-gate:
     name: "G-GoldenEval — 90% quality regression gate (#1362)"
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # 100 live LLM calls (sequential) + Render free-tier cold start (~1 min) + retries.
+    timeout-minutes: 25
     needs: [golden-eval-harness]
     steps:
       # Candidate fixture mechanics run in the separate unprivileged job.
@@ -2461,19 +2462,43 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
-      - name: Live golden eval (90% threshold, fail-closed)
+      - name: Live golden eval (90% quality threshold; infra outage = warning)
+        # বাংলা (owner 2026-12-06): PR, nightly schedule (03:00 BD) আর manual "Run workflow"
+        # — তিনটাই এই একই job। token প্রতি run-এ নতুন mint হয় (non-admin eval user-এর
+        # password grant), কারণ Supabase access token ১ ঘণ্টায় মরে যায়। মান ৯০%-এর নিচে
+        # নামলে fail; Render ঘুমিয়ে থাকা/login ব্যর্থ = "NOT MEASURED" warning, PR আটকায় না।
         env:
           SUPREME_EVAL_ENDPOINT: ${{ secrets.SUPREME_EVAL_ENDPOINT }}
           SUPREME_EVAL_TOKEN: ${{ secrets.SUPREME_EVAL_TOKEN }}
+          SUPREME_EVAL_EMAIL: ${{ secrets.SUPREME_EVAL_EMAIL }}
+          SUPREME_EVAL_PASSWORD: ${{ secrets.SUPREME_EVAL_PASSWORD }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          if [ -z "$SUPREME_EVAL_ENDPOINT" ]; then
-            # বাংলা: skip সবুজ থাকে (secret না থাকায় PR আটকানো যায় না), কিন্তু নীরব নয় —
-            # "মান মাপা হয়নি" annotation + summary-তে স্পষ্ট লেখা থাকে (gate status সৎ রাখা)।
-            echo "::warning title=Live golden eval NOT measured::SUPREME_EVAL_ENDPOINT is not configured — model quality was not measured on this run. Set SUPREME_EVAL_ENDPOINT=https://<core-api>/api/chat/get_completion and SUPREME_EVAL_TOKEN."
-            echo "### ⚠️ Live golden eval: NOT MEASURED (SUPREME_EVAL_ENDPOINT not configured)" >> "$GITHUB_STEP_SUMMARY"
+          not_measured() {
+            echo "::warning title=Live golden eval NOT measured::$1"
+            echo "### ⚠️ Live golden eval: NOT MEASURED — $1" >> "$GITHUB_STEP_SUMMARY"
             exit 0
+          }
+          if [ -z "$SUPREME_EVAL_ENDPOINT" ]; then
+            not_measured "SUPREME_EVAL_ENDPOINT is not configured (https://<core-api>/api/chat/get_completion)."
           fi
-          python evals/golden/run_eval.py --provider http --min-accuracy 0.90
+          if [ -z "$SUPREME_EVAL_TOKEN" ] && { [ -z "$SUPREME_EVAL_EMAIL" ] || [ -z "$SUPREME_EVAL_PASSWORD" ] || [ -z "$SUPABASE_ANON_KEY" ]; }; then
+            not_measured "no eval credentials (set SUPREME_EVAL_EMAIL + SUPREME_EVAL_PASSWORD + SUPABASE_ANON_KEY)."
+          fi
+          # The scorer comes from the trusted base checkout; until this contract lands on
+          # main, a base runner without NOT_MEASURED/minting support must not block PRs.
+          if ! grep -q "GOLDEN_EVAL_VERDICT=NOT_MEASURED" evals/golden/run_eval.py; then
+            not_measured "base-branch run_eval.py predates live auth support."
+          fi
+          set +e
+          python evals/golden/run_eval.py --provider http --min-accuracy 0.90 --summary-md "$GITHUB_STEP_SUMMARY"
+          rc=$?
+          set -e
+          if [ "$rc" -eq 3 ]; then
+            not_measured "eval infrastructure unavailable (see log: login / endpoint / 5xx)."
+          fi
+          exit "$rc"
 
   sync-deployment-config-check:
     name: Sync deployment config check (SSOT drift)

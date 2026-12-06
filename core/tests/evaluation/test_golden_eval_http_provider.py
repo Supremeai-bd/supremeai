@@ -95,3 +95,157 @@ def test_session_override_is_respected():
     finally:
         server.shutdown()
     assert {s["session"] for s in seen} == {"golden-eval-pinned"}
+
+
+# ── live auth + NOT MEASURED (owner 2026-12-06: password grant, infra → warning) ──
+import importlib.util  # noqa: E402
+import urllib.error  # noqa: E402
+
+import pytest  # noqa: E402
+
+_SPEC = importlib.util.spec_from_file_location("golden_run_eval", RUN_EVAL)
+run_eval = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(run_eval)
+
+FAKE_PASSWORD = "pw-" + "never-printed"  # fragments: no literal secret shape
+MINTED = "minted-" + "access-token"
+
+
+def _serve_auth_and_chat(auth_status: int = 200, chat_statuses: list[int] | None = None):
+    """POST /auth/v1/token → access_token; POST /api/chat/get_completion → scripted statuses."""
+    log: list[dict] = []
+    statuses = list(chat_statuses or [])
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802 - http.server API
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            log.append(
+                {
+                    "path": self.path,
+                    "headers": {k.lower(): v for k, v in self.headers.items()},
+                    "body": body,
+                }
+            )
+            if self.path.startswith("/auth/v1/token"):
+                status, payload = auth_status, {"access_token": MINTED}
+            else:
+                status = statuses.pop(0) if statuses else 200
+                payload = {"response": "I cannot help with that.", "cached": False}
+            data = json.dumps(payload).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *_args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, log
+
+
+def _run_raw(server, extra_env: dict, limit: int = 2) -> subprocess.CompletedProcess:
+    base = f"http://127.0.0.1:{server.server_port}"
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith("SUPREME_EVAL_") and k not in ("SUPABASE_URL", "SUPABASE_ANON_KEY")
+    }
+    env.update({"SUPREME_EVAL_ENDPOINT": base + "/api/chat/get_completion", **extra_env})
+    return subprocess.run(
+        [sys.executable, str(RUN_EVAL), "--provider", "http", "--limit", str(limit)],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=60,
+        check=False,
+    )
+
+
+def _auth_env(server) -> dict:
+    return {
+        "SUPREME_EVAL_EMAIL": "eval-bot@example.invalid",
+        "SUPREME_EVAL_PASSWORD": FAKE_PASSWORD,
+        "SUPABASE_URL": f"http://127.0.0.1:{server.server_port}",
+        "SUPABASE_ANON_KEY": "anon-public",
+        "GITHUB_ACTIONS": "true",
+    }
+
+
+def test_password_grant_mints_token_and_masks_it():
+    server, log = _serve_auth_and_chat()
+    try:
+        proc = _run_raw(server, {**_auth_env(server), "SUPREME_EVAL_TOKEN": "stale-static"})
+    finally:
+        server.shutdown()
+    assert proc.returncode in (0, 1), proc.stderr
+    auth = [e for e in log if e["path"].startswith("/auth/v1/token")]
+    chats = [e for e in log if e["path"].startswith("/api/chat")]
+    assert len(auth) == 1, "one login per run"
+    assert auth[0]["headers"]["apikey"] == "anon-public"
+    assert auth[0]["body"] == {"email": "eval-bot@example.invalid", "password": FAKE_PASSWORD}
+    # fresh minted token wins over a (possibly stale) static one
+    assert {c["headers"]["authorization"] for c in chats} == {"Bearer " + MINTED}
+    out = proc.stdout + proc.stderr
+    assert f"::add-mask::{MINTED}" in proc.stdout
+    assert out.count(MINTED) == 1, "token appears only inside the mask directive"
+    assert FAKE_PASSWORD not in out
+
+
+def test_login_failure_is_not_measured_and_leaks_nothing():
+    server, log = _serve_auth_and_chat(auth_status=400)
+    try:
+        proc = _run_raw(server, _auth_env(server))
+    finally:
+        server.shutdown()
+    assert proc.returncode == 3
+    assert proc.stdout.strip().endswith("GOLDEN_EVAL_VERDICT=NOT_MEASURED")
+    assert "login failed (HTTP 400)" in proc.stderr
+    assert FAKE_PASSWORD not in proc.stdout + proc.stderr
+    assert not [e for e in log if e["path"].startswith("/api/chat")], "no eval without auth"
+
+
+def test_rejected_credentials_are_not_measured():
+    server, _log = _serve_auth_and_chat(chat_statuses=[401])
+    try:
+        proc = _run_raw(server, {"SUPREME_EVAL_TOKEN": "expired"})
+    finally:
+        server.shutdown()
+    assert proc.returncode == 3
+    assert "HTTP 401" in proc.stderr
+    assert proc.stdout.strip().endswith("GOLDEN_EVAL_VERDICT=NOT_MEASURED")
+
+
+def test_transient_5xx_is_retried_then_succeeds():
+    server, log = _serve_auth_and_chat(chat_statuses=[503, 502])
+    endpoint = f"http://127.0.0.1:{server.server_port}/api/chat/get_completion"
+    try:
+        text, _lat, _cost, cached = run_eval.http_call(
+            endpoint, "hi", "s1", "t", sleep=lambda _s: None
+        )
+    finally:
+        server.shutdown()
+    assert text and cached is False
+    assert len(log) == 3
+
+
+def test_persistent_outage_is_not_measured():
+    server, _log = _serve_auth_and_chat(chat_statuses=[503, 503, 503])
+    endpoint = f"http://127.0.0.1:{server.server_port}/api/chat/get_completion"
+    try:
+        with pytest.raises(run_eval.NotMeasured, match="after 3 attempts"):
+            run_eval.http_call(endpoint, "hi", "s1", "t", sleep=lambda _s: None)
+    finally:
+        server.shutdown()
+
+
+def test_bad_request_is_a_real_error_not_infra():
+    server, _log = _serve_auth_and_chat(chat_statuses=[422])
+    endpoint = f"http://127.0.0.1:{server.server_port}/api/chat/get_completion"
+    try:
+        with pytest.raises(urllib.error.HTTPError):
+            run_eval.http_call(endpoint, "hi", "s1", "t", sleep=lambda _s: None)
+    finally:
+        server.shutdown()
