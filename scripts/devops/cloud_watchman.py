@@ -120,8 +120,8 @@ class GCPClient:
 
     def _get_access_token(self) -> str:
         try:
-            import subprocess
-            result = subprocess.run(["gcloud", "auth", "print-access-token"], capture_output=True, text=True, timeout=10)
+            import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
+            result = subprocess.run(["gcloud", "auth", "print-access-token"], capture_output=True, text=True, timeout=10)  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
             if result.returncode == 0:
                 return result.stdout.strip()
         except Exception as e:

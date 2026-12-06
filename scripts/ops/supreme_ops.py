@@ -21,7 +21,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -117,7 +117,7 @@ def run_cookies(action: str) -> int:
         print(f"[SupremeOps] Missing Ghost Tower script: {script_path}")
         return 2
     print(f"=== [SupremeOps] Ghost Tower cookies {action} ({script}) ===")
-    completed = subprocess.run(  # noqa: S603 - fixed script path, current interpreter
+    completed = subprocess.run(  # noqa: S603 - fixed script path, current interpreter  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         [sys.executable, str(script_path)],
         cwd=str(GHOST_TOWER_DIR),
         check=False,

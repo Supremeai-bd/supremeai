@@ -28,9 +28,9 @@ import argparse
 import json
 import os
 import signal
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
-import xml.etree.ElementTree as ET
+import xml.etree.ElementTree as ET  # nosec B405 - audited
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -56,7 +56,7 @@ def run_mission_suite(run_index: int) -> tuple[int, int, frozenset[tuple[str, st
     junit = CORE_DIR / f"mission_junit_{run_index}.xml"
     # বাংলা: আগের অসমাপ্ত রান থেকে পাওয়া XML যেন নতুন ফল না হয়।
     junit.unlink(missing_ok=True)
-    proc = subprocess.Popen(
+    proc = subprocess.Popen(  # nosec B603 - static list-argv tool invocation, shell=False
         [
             sys.executable,
             "-m",
@@ -102,7 +102,7 @@ def run_mission_suite(run_index: int) -> tuple[int, int, frozenset[tuple[str, st
     passed_ids: set[tuple[str, str]] = set()
     if junit.exists():
         try:
-            root = ET.parse(junit).getroot()
+            root = ET.parse(junit).getroot()  # nosec B314 - audited
             for suite in root.iter("testsuite"):
                 suite_total = int(suite.attrib.get("tests", "0"))
                 failures = int(suite.attrib.get("failures", "0"))

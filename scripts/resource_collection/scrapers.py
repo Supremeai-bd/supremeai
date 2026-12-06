@@ -134,7 +134,7 @@ class AwesomeListScraper(BaseResourceScraper):
         """Fetch README.md from GitHub"""
         try:
             self.logger.info(f"Fetching README from {self.readme_url}")
-            with urllib.request.urlopen(self.readme_url) as response:
+            with urllib.request.urlopen(self.readme_url) as response:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 return response.read().decode('utf-8')
         except urllib.error.URLError as e:
             self.logger.error(f"Failed to fetch README: {e}")

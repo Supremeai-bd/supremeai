@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import argparse
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -38,7 +38,7 @@ import os
 def run_check(check: Check) -> tuple[int, str]:
     command = [sys.executable, *check.command]
     env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
-    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, check=False)
+    result = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, check=False)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     output = (result.stdout + "\n" + result.stderr).strip()
     return result.returncode, output
 

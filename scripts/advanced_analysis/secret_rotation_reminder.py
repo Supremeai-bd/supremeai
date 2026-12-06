@@ -30,7 +30,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -267,7 +267,7 @@ def get_git_last_modified(filepath: Path) -> datetime | None:
     (যেমন git checkout বা rebase-এর সময়)।
     """
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "log", "-1", "--format=%aI", "--", str(filepath)],
             capture_output=True,
             text=True,

@@ -20,7 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 from typing import Any, Callable
@@ -46,7 +46,7 @@ def gh(*args: str, payload: dict | None = None, check: bool = True) -> Any:
     cmd = ["gh", "api", *args]
     if payload is not None:
         cmd += ["--input", "-"]
-    result = subprocess.run(cmd, input=json.dumps(payload) if payload is not None else None,
+    result = subprocess.run(cmd, input=json.dumps(payload) if payload is not None else None,  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
                             text=True, capture_output=True, timeout=60, check=False)
     if result.returncode != 0:
         if check:
@@ -207,7 +207,7 @@ def _wake_rank1(repo: str) -> bool:
     নইলে কিছু নয় (নিজের পালায় queue-advance / main-push auto-update জাগাবে)।"""
     script = Path(__file__).with_name("sync_pr_queue_labels.py")
     try:
-        done = subprocess.run([sys.executable, str(script), "--live-queue", "--wake-waiting", "--repo", repo],
+        done = subprocess.run([sys.executable, str(script), "--live-queue", "--wake-waiting", "--repo", repo],  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
                               timeout=180, check=False)
     except (OSError, subprocess.SubprocessError):
         return False

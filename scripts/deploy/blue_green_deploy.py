@@ -9,7 +9,7 @@ import json
 import logging
 import os
 import shlex
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import time
 from dataclasses import dataclass
 from datetime import datetime
@@ -105,7 +105,7 @@ class BlueGreenDeployer:
             # Execute deployment
             proc = subprocess.run(
                 deploy_cmd,
-                shell=False,
+                shell=False,  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
                 capture_output=True,
                 text=True,
                 timeout=self.deployment_timeout
@@ -193,7 +193,7 @@ class BlueGreenDeployer:
 
             proc = subprocess.run(
                 switch_cmd,
-                shell=False,
+                shell=False,  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
                 capture_output=True,
                 text=True,
                 timeout=60

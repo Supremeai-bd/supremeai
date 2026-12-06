@@ -21,7 +21,7 @@ import inspect
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import threading
 import time
@@ -67,7 +67,7 @@ DISPATCH_JOURNAL_RETENTION_SECONDS = ORPHAN_RELEASE_MINUTES * 60.0
 
 def run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess:
     """Run a repository command through the injectable subprocess seam."""
-    return subprocess.run(cmd, **kwargs)
+    return subprocess.run(cmd, **kwargs)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
 
 def inject_strategic_memory(issue_number: int, task: dict[str, Any]) -> None:
@@ -393,7 +393,7 @@ def _lsremote_ref_exists(ref: str) -> bool | None:
         return None
     url = f"https://github.com/{UPSTREAM_REPO}.git"
     try:
-        proc = subprocess.run(
+        proc = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "ls-remote", "--exit-code", url, f"refs/heads/{ref}"],
             capture_output=True, text=True, timeout=STALE_INCIDENT_PROBE_TIMEOUT_S,
         )
@@ -458,7 +458,7 @@ def _incident_stale_note(
     # exists, and the numeric "<n>/merge" merge-check refs keep their recorded
     # main-scoped decision (GLM Agent 07) untouched.
     ref_token = title_match.group("ref")
-    if ref_token != "main" and not _MERGE_REF_RE.match(ref_token):
+    if ref_token != "main" and not _MERGE_REF_RE.match(ref_token):  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
         probe = _lsremote_ref_exists if remote_probe is None else remote_probe
         try:
             exists = probe(ref_token)
@@ -486,7 +486,7 @@ def _incident_stale_note(
                     "User-Agent": "supremeai-agent-loop-stale-incident-probe",
                 },
             )
-            with urllib.request.urlopen(req, timeout=STALE_INCIDENT_PROBE_TIMEOUT_S) as resp:
+            with urllib.request.urlopen(req, timeout=STALE_INCIDENT_PROBE_TIMEOUT_S) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 payload = json.loads(resp.read().decode("utf-8"))
             return list(payload.get("workflow_runs") or [])
 
@@ -842,7 +842,7 @@ def _rest_merged_landing_prs(per_page: int) -> list[dict[str, Any]]:
             "User-Agent": "supremeai-agent-loop-landing-receipt-probe",
         },
     )
-    with urllib.request.urlopen(req, timeout=PREMISE_PROBE_TIMEOUT_S) as resp:
+    with urllib.request.urlopen(req, timeout=PREMISE_PROBE_TIMEOUT_S) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         payload = json.loads(resp.read().decode("utf-8"))
     return list(payload if isinstance(payload, list) else [])
 
@@ -966,7 +966,7 @@ def _tower_merged_landing_prs(
                 req = urllib.request.Request(
                     f"{base}/mcp", data=json.dumps(payload).encode(), headers=hdrs, method="POST"
                 )
-                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                     return resp.headers.get("mcp-session-id") or sid or "", resp.read().decode(
                         "utf-8", errors="replace"
                     )
@@ -1406,7 +1406,7 @@ def _receipt_covered_note(
                 if created is not None and (now - created) >= ttl_s:
                     continue  # stale receipt: coverage stranded, demotion expires
                 demoters.append(f"#{row.get('number')}")
-            except Exception:
+            except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
                 continue
         if not demoters:
             return None
@@ -2568,7 +2568,7 @@ def _tower_board_rows(timeout_s: float = 20.0) -> tuple[list[dict[str, Any]], st
                 req = urllib.request.Request(
                     f"{base}/mcp", data=json.dumps(payload).encode(), headers=hdrs, method="POST"
                 )
-                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                     return resp.headers.get("mcp-session-id") or sid or "", resp.read().decode("utf-8", errors="replace")
 
             # 1) initialize (handshake) 2) initialized notification 3) tools/call
@@ -2821,7 +2821,7 @@ def _tower_mcp_init_session() -> str:
             req = urllib.request.Request(
                 f"{base}/mcp", data=json.dumps(payload).encode(), headers=h, method="POST"
             )
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 return resp.headers.get("mcp-session-id") or sid or "", resp.read().decode("utf-8", errors="replace")
 
         new_sid, _ = _post({
@@ -2881,7 +2881,7 @@ def _tower_tool_roster_gate(tool_name: str, timeout_s: float = 20.0) -> str | No
             req = urllib.request.Request(
                 f"{base}/mcp", data=json.dumps(payload).encode(), headers=hdrs, method="POST"
             )
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 return (
                     resp.headers.get("mcp-session-id") or sid or "",
                     resp.read().decode("utf-8", errors="replace"),
@@ -3010,7 +3010,7 @@ def _tower_open_prs(limit: int = 30, timeout_s: float = 25.0) -> tuple[list[dict
                 req = urllib.request.Request(
                     f"{base}/mcp", data=json.dumps(payload).encode(), headers=hdrs, method="POST"
                 )
-                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                     return resp.headers.get("mcp-session-id") or sid or "", resp.read().decode("utf-8", errors="replace")
 
             init_id = "cal-pr-fallback-1"
@@ -3324,7 +3324,7 @@ def _tower_workflow_run_census(
                         req = urllib.request.Request(
                             f"{base}/mcp", data=req_data, headers=hdrs, method="POST"
                         )
-                        with urllib.request.urlopen(req, timeout=timeout) as resp:
+                        with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                             return resp.headers.get("mcp-session-id") or sid or "", resp.read().decode("utf-8", errors="replace")
                     except urllib.error.HTTPError as exc:
                         if exc.code == 429:
@@ -3463,7 +3463,7 @@ def _tower_issue_hydrate(number: int | str, timeout_s: float = 75.0) -> dict[str
                 req = urllib.request.Request(
                     f"{base}/mcp", data=json.dumps(payload).encode(), headers=hdrs, method="POST"
                 )
-                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                     return resp.headers.get("mcp-session-id") or sid or "", resp.read().decode("utf-8", errors="replace")
 
             sid, _ = _post({
@@ -3556,7 +3556,7 @@ def run_cmd(
 ) -> tuple[int, str, str]:
     target_cwd = cwd or REPO_ROOT
     try:
-        p = subprocess.run(
+        p = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             cmd,
             cwd=target_cwd,
             capture_output=True,
@@ -3943,7 +3943,7 @@ def build_autonomy_brain_plan(
 
         issue_tokens = max(64, (len(title or "") + len(body or "")) // 4)
         policy = {
-            "token_budget": 16000,
+            "token_budget": 16000,  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
             "base_priority": 1.0,
             "decay_factor": 0.85,
             "strategy": scs.STRATEGY,
@@ -4609,7 +4609,7 @@ def run_dispatch_cycle(args: argparse.Namespace) -> int:
         board_error = "offline mode (--offline/OFFLINE env): board query honestly skipped"
     else:
         try:
-            p = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True, errors="replace")
+            p = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True, errors="replace")  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
             if p.returncode != 0:
                 board_unavailable = True
                 board_error = (p.stderr or "").strip() or f"gh exit code {p.returncode}"
@@ -4704,7 +4704,7 @@ def run_dispatch_cycle(args: argparse.Namespace) -> int:
                     "--json", "number,title,labels,state,body",
                 ]
                 try:
-                    vp = subprocess.run(v_cmd, cwd=REPO_ROOT, capture_output=True, text=True, errors="replace")
+                    vp = subprocess.run(v_cmd, cwd=REPO_ROOT, capture_output=True, text=True, errors="replace")  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
                     if vp.returncode != 0:
                         note = f"gh issue view {issue_val} failed: {(vp.stderr or '').strip() or vp.returncode}"
                     else:

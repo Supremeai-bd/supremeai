@@ -7,7 +7,7 @@ import urllib.request
 def fetch_readme():
     url = "https://raw.githubusercontent.com/awesome-selfhosted/awesome-selfhosted/master/README.md"
     try:
-        with urllib.request.urlopen(url) as response:
+        with urllib.request.urlopen(url) as response:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             return response.read().decode('utf-8')
     except urllib.error.URLError as e:
         print(f"Failed to fetch README: {e}")

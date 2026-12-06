@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -72,7 +72,7 @@ class BlockerIssueResult:
 
 
 def _gh_available() -> bool:
-    return subprocess.run(["gh", "--version"], capture_output=True).returncode == 0
+    return subprocess.run(["gh", "--version"], capture_output=True).returncode == 0  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
 
 def find_existing_blocker(title: str, repo_dir: Path = ROOT_DIR) -> int | None:
@@ -84,7 +84,7 @@ def find_existing_blocker(title: str, repo_dir: Path = ROOT_DIR) -> int | None:
     if not _gh_available():
         return None
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             [
                 "gh",
                 "issue",
@@ -142,7 +142,7 @@ def append_living_observation(
         f"_Automated by scripts/agents/create_issue.py — duplicate প্রতিরোধ, context এক জায়গায়।_"
     )
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "issue", "comment", str(issue_number),
              "--body", observation, "--repo", _repo_slug(repo_dir)],
             capture_output=True, text=True, timeout=30, check=False,
@@ -188,7 +188,7 @@ def append_alternative_solution(
     """#3211 AC-4: বিদ্যমান issue-তে Alternative Solutions Table অ্যাপেন্ড।"""
     table = format_alternative_solutions_ledger(approach_a, approach_b, recommendation)
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "issue", "comment", str(issue_number),
              "--body", table, "--repo", _repo_slug(repo_dir)],
             capture_output=True, text=True, timeout=30, check=False,
@@ -205,7 +205,7 @@ def append_alternative_solution(
 def _repo_slug(repo_dir: Path) -> str:
     """owner/name নিষ্কাশন — gh --repo এর জন্য (git remote থেকে, echo-নিরাপদ)।"""
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "config", "--get", "remote.origin.url"],
             capture_output=True, text=True, timeout=10, check=False,
             cwd=str(repo_dir),
@@ -308,7 +308,7 @@ def create_blocker_issue(
             )
             # প্যারেন্ট যেন জানে সে blocked — আইডেম্পোটেন্ট কমেন্ট।
             try:
-                subprocess.run(
+                subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                     [
                         "gh",
                         "issue",
@@ -355,7 +355,7 @@ def create_blocker_issue(
         cmd = ["gh", "issue", "create", "--title", title, "--body", formatted_body]
         for lbl in labels:
             cmd.extend(["--label", lbl])
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             cmd, cwd=str(repo_dir), capture_output=True, text=True,
             encoding="utf-8", errors="replace", check=True, timeout=30,
         )
@@ -371,7 +371,7 @@ def create_blocker_issue(
         if issue_num is not None:
             comment_body = format_parent_comment(issue_num, title, normalized_role)
             try:
-                subprocess.run(
+                subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                     ["gh", "issue", "comment", str(parent_issue), "--body", comment_body],
                     cwd=str(repo_dir),
                     capture_output=True,
@@ -542,7 +542,7 @@ def create_discovery_issue(
         ]
         for lbl in active_labels:
             current_cmd.extend(["--label", lbl])
-        return subprocess.run(
+        return subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             current_cmd,
             cwd=str(repo_dir),
             capture_output=True,
@@ -610,7 +610,7 @@ def check_duplicates(title: str, repo_dir: Path = ROOT_DIR) -> list[dict]:
         return []
 
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             [
                 "gh",
                 "issue",

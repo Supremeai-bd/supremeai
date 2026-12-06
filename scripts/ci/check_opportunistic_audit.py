@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import time
 import urllib.request
@@ -62,7 +62,7 @@ def _get_candidate_tokens() -> list[str]:
     # Local development fallback via GitHub CLI if available
     if not tokens:
         try:
-            out = subprocess.check_output(["gh", "auth", "token"], text=True, stderr=subprocess.DEVNULL).strip()
+            out = subprocess.check_output(["gh", "auth", "token"], text=True, stderr=subprocess.DEVNULL).strip()  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
             if out:
                 tokens.append(out)
         except (OSError, subprocess.CalledProcessError, UnicodeError):
@@ -91,7 +91,7 @@ def is_local_runner_online(timeout: float = 4.0) -> bool:
         )
         print(f"::debug::Probing GitHub runners API with candidate token #{idx}", file=sys.stderr)
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 data = json.loads(resp.read().decode())
             for runner in data.get("runners", []):
                 labels = [lbl.get("name") for lbl in runner.get("labels", [])]

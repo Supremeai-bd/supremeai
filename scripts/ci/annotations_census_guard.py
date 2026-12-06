@@ -143,7 +143,7 @@ def _post(url: str, payload: dict[str, Any], session_id: str | None) -> tuple[in
         headers["mcp-session-id"] = session_id
     req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:
+        with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             return resp.status, resp.read().decode("utf-8", errors="replace"), resp.headers.get("mcp-session-id")
     except urllib.error.HTTPError as exc:
         return exc.code, str(exc.read().decode("utf-8", errors="replace")), None

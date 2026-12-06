@@ -38,7 +38,7 @@ from __future__ import annotations
 
 import argparse
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -122,7 +122,7 @@ def check_ref(index_base: str, index_ref: str, test_ref: str) -> dict:
 
 
 def _git_show(ref: str, path: str) -> str:
-    r = subprocess.run(["git", "show", f"{ref}:{path}"], cwd=REPO_ROOT,
+    r = subprocess.run(["git", "show", f"{ref}:{path}"], cwd=REPO_ROOT,  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
                        capture_output=True, text=True, check=False)
     if r.returncode != 0:
         raise RuntimeError(f"git show {ref}:{path} failed: {r.stderr.strip()[:120]}")

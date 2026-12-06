@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -35,7 +35,7 @@ BACKEND_ROOT = REPO_ROOT / "backend"
 
 
 def _run(cmd: list[str], cwd: Path) -> tuple[int, str]:
-    result = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=180)
+    result = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=180)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     return result.returncode, result.stdout + result.stderr
 
 
@@ -43,7 +43,7 @@ def _ts_dump() -> dict:
     """টাওয়ারের parity harness চালিয়ে JSON ফলাফল সংগ্রহ।"""
     # stdout আলাদা রাখি: npx-এর প্রথম-রান npm notice stderr-তে যায়, তাই
     # JSON কেবল stdout থেকেই parse করতে হবে (noise false-fail ঠেকায়)।
-    result = subprocess.run(
+    result = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["npx", "tsx", str(TOWER_DUMP.relative_to(TOWER_DIR))],
         cwd=TOWER_DIR, capture_output=True, text=True, timeout=180,
     )
@@ -90,7 +90,7 @@ for case in cases:
 print(json.dumps({{"engine": "python", "results": results}}))
 """
     payload = json.dumps([{k: v for k, v in c.items() if k in ("provider", "action", "tool")} for c in ts_cases])
-    result = subprocess.run(
+    result = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
         [sys.executable, "-c", harness],
         input=payload, capture_output=True, text=True, timeout=120,
         cwd=REPO_ROOT,
@@ -123,7 +123,7 @@ def main() -> int:
         "from core.mcp_policy_schema_generated import SCHEMA_HASH as h, SCHEMA_VERSION as v; "
         "print(h, v)"
     )
-    result = subprocess.run([sys.executable, "-c", py_harness], capture_output=True, text=True, cwd=REPO_ROOT)
+    result = subprocess.run([sys.executable, "-c", py_harness], capture_output=True, text=True, cwd=REPO_ROOT)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     if result.returncode != 0:
         print("❌ Python schema snapshot import failed:", result.stderr[-500:], file=sys.stderr)
         return 2

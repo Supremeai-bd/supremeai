@@ -46,7 +46,7 @@ import logging
 import os
 import shutil
 import sqlite3
-import subprocess
+import subprocess  # nosec B404 - pg_dump/git/redis-cli static argv invocations only
 import sys
 import tarfile
 import tempfile
@@ -218,7 +218,7 @@ class SuperAIBackupManager:
     def _generate_backup_id(self) -> str:
         """Generate unique backup ID."""
         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-        random_suffix = hashlib.md5(str(os.urandom(8)).encode()).hexdigest()[:6]
+        random_suffix = hashlib.md5(str(os.urandom(8)).encode()).hexdigest()[:6]  # nosec B324 - md5 as backup-file id collision suffix, not security hash
         return f"superai_{timestamp}_{random_suffix}"
 
     def _calculate_file_hash(self, filepath: Path) -> str:
@@ -385,7 +385,7 @@ class SuperAIBackupManager:
                     ['pg_dump', db_url, '-f', str(output_file)],
                     capture_output=True,
                     timeout=120
-                )
+                )  # nosec B603 B607 - static list-argv tool invocation from owner config, shell=False
 
                 if result.returncode == 0 and output_file.exists():
                     file_hash = self._calculate_file_hash(output_file)
@@ -483,7 +483,7 @@ class SuperAIBackupManager:
                     cwd=self.config.project_root,
                     capture_output=True,
                     text=True
-                )
+                )  # nosec B603 B607 - static list-argv tool invocation from owner config, shell=False
                 commit_hash = result.stdout.strip()
 
                 # Save git info
@@ -494,14 +494,14 @@ class SuperAIBackupManager:
                         cwd=self.config.project_root,
                         capture_output=True,
                         text=True
-                    ).stdout.strip(),
+                    ).stdout.strip(),  # nosec B603 B607 - static list-argv tool invocation from owner config, shell=False
                     'timestamp': datetime.now().isoformat(),
                     'remote_url': subprocess.run(
                         ['git', 'remote', 'get-url', 'origin'],
                         cwd=self.config.project_root,
                         capture_output=True,
                         text=True
-                    ).stdout.strip() or 'N/A'
+                    ).stdout.strip() or 'N/A'  # nosec B603 B607 - static list-argv tool invocation from owner config, shell=False
                 }
 
                 git_info_file = source_dir / 'git_info.json'
@@ -515,7 +515,7 @@ class SuperAIBackupManager:
                     cwd=self.config.project_root,
                     capture_output=True,
                     text=True
-                )
+                )  # nosec B603 B607 - static list-argv tool invocation from owner config, shell=False
 
                 changed_files = [f for f in diff_result.stdout.strip().split('\n') if f]
 
@@ -538,7 +538,7 @@ class SuperAIBackupManager:
                         cwd=self.config.project_root,
                         capture_output=True,
                         text=True
-                    )
+                    )  # nosec B603 B607 - static list-argv tool invocation from owner config, shell=False
 
                     diff_file = changes_dir / 'changes.diff'
                     with open(diff_file, 'w') as f:

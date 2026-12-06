@@ -509,7 +509,7 @@ class BrowserConsoleDetective:
                 headers={'User-Agent': 'Mozilla/5.0 (Detective Bot)'}
             )
 
-            with urllib.request.urlopen(req, timeout=15) as response:
+            with urllib.request.urlopen(req, timeout=15) as response:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 html = response.read().decode('utf-8', errors='ignore')
 
             # Extract inline scripts and look for error patterns

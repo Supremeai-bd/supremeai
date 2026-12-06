@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 import shutil
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import tempfile
 from pathlib import Path
 
@@ -24,13 +24,13 @@ def apply_safely(root: Path, patch_file: Path, output: Path) -> dict:
     with tempfile.TemporaryDirectory(prefix="supremeai-repair-") as directory:
         workspace = Path(directory) / "workspace"
         shutil.copytree(root, workspace, ignore=shutil.ignore_patterns(".git", "node_modules", "__pycache__"))
-        check = subprocess.run(["git", "apply", "--check", str(patch_file)], cwd=workspace, capture_output=True, text=True)
+        check = subprocess.run(["git", "apply", "--check", str(patch_file)], cwd=workspace, capture_output=True, text=True)  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         if check.returncode:
             return {"status": "blocked", "reason": "patch does not apply cleanly", "details": check.stderr.strip()}
-        applied = subprocess.run(["git", "apply", str(patch_file)], cwd=workspace, capture_output=True, text=True)
+        applied = subprocess.run(["git", "apply", str(patch_file)], cwd=workspace, capture_output=True, text=True)  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         if applied.returncode:
             return {"status": "blocked", "reason": "patch application failed", "details": applied.stderr.strip()}
-        diff = subprocess.run(["git", "diff", "--no-ext-diff"], cwd=workspace, check=True, capture_output=True, text=True).stdout
+        diff = subprocess.run(["git", "diff", "--no-ext-diff"], cwd=workspace, check=True, capture_output=True, text=True).stdout  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         output.write_text(diff, encoding="utf-8")
     return {"status": "pass", "paths": paths, "output": str(output)}
 

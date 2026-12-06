@@ -18,7 +18,7 @@ import argparse
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -81,7 +81,7 @@ def fetch_open_prs(repo_dir: Path = ROOT_DIR) -> List[dict]:
     unauthenticated instead of raising.
     """
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "pr", "list", "--state", "open", "--json", ROLLUP_PR_JSON_FIELDS],
             cwd=str(repo_dir),
             capture_output=True,
@@ -254,7 +254,7 @@ class RollupEngine:
         # encoding/errors are explicit: Windows defaults to cp1252, which raises
         # UnicodeDecodeError inside subprocess' reader thread (leaving stdout=None)
         # the moment a PR title/body contains non-ASCII text.
-        return subprocess.run(
+        return subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             cmd,
             cwd=self.repo_dir,
             capture_output=True,

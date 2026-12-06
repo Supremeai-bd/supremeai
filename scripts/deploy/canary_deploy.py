@@ -7,7 +7,7 @@ Priority: 🟡 Medium
 
 import json
 import logging
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import time
 from dataclasses import dataclass
 from datetime import datetime
@@ -183,7 +183,7 @@ class CanaryDeployer:
             # Set traffic percentage
             cmd = self._build_traffic_shift_command(percentage)
             # বাংলা মন্তব্য: shell=False ব্যবহার করা হলো এবং কমান্ডটি লিস্ট অব আর্গুমেন্ট হিসেবে পাস করা হচ্ছে।
-            proc = subprocess.run(cmd, shell=False, capture_output=True, text=True, timeout=60)
+            proc = subprocess.run(cmd, shell=False, capture_output=True, text=True, timeout=60)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
             if proc.returncode != 0:
                 step.error_message = proc.stderr
@@ -222,7 +222,7 @@ class CanaryDeployer:
             # Route all traffic back to stable
             cmd = self._build_traffic_shift_command(0)
             # বাংলা মন্তব্য: shell=False ব্যবহার করা হলো এবং কমান্ডটি লিস্ট অব আর্গুমেন্ট হিসেবে পাস করা হচ্ছে।
-            proc = subprocess.run(cmd, shell=False, capture_output=True, text=True, timeout=60)
+            proc = subprocess.run(cmd, shell=False, capture_output=True, text=True, timeout=60)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
             if proc.returncode == 0:
                 logger.warning("Canary rollback successful")
@@ -274,7 +274,7 @@ class CanaryDeployer:
                         # বাংলা মন্তব্য: shell=False ব্যবহার করা হলো এবং কমান্ডটি লিস্ট অব আর্গুমেন্ট হিসেবে পাস করা হচ্ছে।
                         proc = subprocess.run(
                             self._build_promote_command(),
-                            shell=False,
+                            shell=False,  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
                             capture_output=True,
                             text=True,
                             timeout=60

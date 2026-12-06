@@ -18,7 +18,7 @@ import argparse
 import ast
 import json
 import shutil
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -222,7 +222,7 @@ def load_or_build_graph(root: Path = ROOT, refresh: bool = False) -> dict[str, A
     if refresh:
         graphify = shutil.which("graphify")
         if graphify:
-            subprocess.run(
+            subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
                 [graphify, "extract", ".", "--code-only", "--output", str(root)],
                 cwd=root,
                 text=True,
@@ -562,28 +562,28 @@ def self_test() -> int:
         ],
     }
     matches = query_symbol(dummy_graph, "modelrouter")
-    assert len(matches) == 1 and matches[0]["label"] == "ModelRouter"
+    assert len(matches) == 1 and matches[0]["label"] == "ModelRouter"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     rels = trace_node_relations(dummy_graph, "gw_chat")
-    assert len(rels) == 1 and rels[0]["relation"] == "calls"
+    assert len(rels) == 1 and rels[0]["relation"] == "calls"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     payload = format_entities_for_memory(dummy_graph, "core")
-    assert payload["entity_count"] == 5 and payload["relation_count"] == 4
+    assert payload["entity_count"] == 5 and payload["relation_count"] == 4  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # বাংলা মন্তব্য: self-test fixture-এ caller-এর বাস্তব tests/ কখনো স্ক্যান নয়।
     with TemporaryDirectory(prefix="graph-self-test-") as directory:
         fixture_root = Path(directory)
         blast = analyze_blast_radius(dummy_graph, ["core/brain/model_router.py"], root=fixture_root)
-        assert blast["direct_dependent_count"] == 1
-        assert "gateway/routes/chat.py" in blast["direct_dependents"]
-        assert "tests/test_model_router.py" in blast["impacted_tests"]
-        assert "pytest tests/test_model_router.py" == blast["recommended_pytest_cmd"]
+        assert blast["direct_dependent_count"] == 1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert "gateway/routes/chat.py" in blast["direct_dependents"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert "tests/test_model_router.py" in blast["impacted_tests"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert "pytest tests/test_model_router.py" == blast["recommended_pytest_cmd"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
         cyc_blast = analyze_blast_radius(dummy_graph, ["core/a.py"], root=fixture_root)
-        assert len(cyc_blast["import_cycles"]) == 1
+        assert len(cyc_blast["import_cycles"]) == 1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
         health = audit_graph_health(dummy_graph, root=fixture_root)
-        assert health["import_cycle_count"] == 1
+        assert health["import_cycle_count"] == 1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     return 0
 
 
@@ -642,7 +642,7 @@ def main(argv: list[str] | None = None) -> int:
     graphify = shutil.which("graphify")
     generated = ROOT / "graphify-out" / "graph.json"
     if graphify:
-        extract = subprocess.run(
+        extract = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             [graphify, "extract", ".", "--code-only", "--output", str(ROOT)],
             cwd=ROOT,
             text=True,

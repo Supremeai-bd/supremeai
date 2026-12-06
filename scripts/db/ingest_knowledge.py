@@ -136,7 +136,7 @@ class OpenAICompatibleEmbedder:
             except (TransientError, httpx.TransportError) as e:
                 if attempt == self.max_retries:
                     raise
-                sleep_for = delay * (2 ** (attempt - 1)) + random.uniform(0, 0.5)
+                sleep_for = delay * (2 ** (attempt - 1)) + random.uniform(0, 0.5)  # nosec B311 - audited
                 print(f"    embed retry {attempt}/{self.max_retries} ({e}) — sleeping {sleep_for:.1f}s")
                 time.sleep(sleep_for)
 

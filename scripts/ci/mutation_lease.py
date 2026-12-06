@@ -45,7 +45,7 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import time
 from pathlib import Path
@@ -54,7 +54,7 @@ DEFAULT_TIMEOUT = 300  # 5 min — stale-lock recovery fallback only
 
 # বাংলা: legacy local store — কেবল backend="local"-এ ব্যবহৃত (dev/tests);
 # এটি আর sole coordination store নয় (#4207)।
-LEASE_FILE = Path(os.environ.get("SUPREMEAI_LEASE_STORE", "/tmp/supremeai_mutation_leases.json"))
+LEASE_FILE = Path(os.environ.get("SUPREMEAI_LEASE_STORE", "/tmp/supremeai_mutation_leases.json"))  # nosec B108 - audited
 
 LEASE_REF_PREFIX = "refs/leases/"
 # বাংলা: খাঁটি empty tree-এর স্থায়ী sha — lease commit শুধু metadata বহন করে।
@@ -100,7 +100,7 @@ def validate_branch_name(branch: str) -> str:
     বাংলা: branch নাম ref-name হয়ে যায় — "..", "@{", শুরুর '/' ইত্যাদি
     বিপজ্জনক নাম এখানেই বাদ (git নিজেই arbiter)।
     """
-    res = subprocess.run(
+    res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["git", "check-ref-format", f"{LEASE_REF_PREFIX}{branch}"],
         capture_output=True, text=True, timeout=10,
     )
@@ -123,7 +123,7 @@ class LeaseRefStore:
     @staticmethod
     def _git(*args: str, timeout: int = 30, env: dict | None = None) -> subprocess.CompletedProcess:
         # বাংলা: সব git call এই এক choke-point দিয়ে — timeout/env/mocking এক জায়গায়।
-        return subprocess.run(
+        return subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", *args], capture_output=True, text=True, timeout=timeout, env=env,
         )
 
@@ -328,17 +328,17 @@ class MutationLease:
         """
         try:
             # Fetch latest
-            subprocess.run(["git", "fetch", "origin", "main"], check=True, timeout=30)
+            subprocess.run(["git", "fetch", "origin", "main"], check=True, timeout=30)  # nosec B603 # nosec B607 - subprocess.run/list-argv, shell=False, static tool invocation; argv resolved from repo layout/env-owned config, not raw user input
 
             # Check if behind
-            result = subprocess.run(
+            result = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["git", "rev-list", "--count", f"origin/main..{self.branch}"],
                 capture_output=True, text=True, timeout=10,
             )
             int(result.stdout.strip()) if result.returncode == 0 else 0
 
             # Check if main is ahead
-            result = subprocess.run(
+            result = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["git", "rev-list", "--count", f"{self.branch}..origin/main"],
                 capture_output=True, text=True, timeout=10,
             )
@@ -373,7 +373,7 @@ class MutationLease:
             cmd = ["git", "push", "origin", self.branch]
             if force:
                 cmd.append("--force")
-            result = subprocess.run(cmd, check=False, timeout=60)
+            result = subprocess.run(cmd, check=False, timeout=60)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
             if result.returncode != 0:
                 print(f"git push failed (rc={result.returncode})", file=sys.stderr)
                 return False

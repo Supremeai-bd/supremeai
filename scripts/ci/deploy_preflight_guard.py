@@ -26,7 +26,7 @@ import hashlib
 import json
 import os
 import py_compile
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 from typing import Any
@@ -84,7 +84,7 @@ def _script_index_freshness() -> list[str]:
         # Mirror layouts without the ops index tree: nothing to guard here.
         return errors
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             [sys.executable, str(gen), "--check"],
             cwd=REPO_ROOT,
             capture_output=True,
@@ -102,7 +102,7 @@ def _script_index_freshness() -> list[str]:
         errors.append("scripts/ops/generate_script_index.py --check timed out (60s)")
     # #4471 layer 2: committed-blob check — immune to regen-first CI mutation.
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             [sys.executable, str(gen), "--check-committed"],
             cwd=REPO_ROOT,
             capture_output=True,
@@ -294,7 +294,7 @@ def run_step1_syntax(targets: list[Path] | None = None) -> tuple[bool, list[str]
     ruff_dirs = [d for d in (REPO_ROOT / "gateway", REPO_ROOT / "core") if d.is_dir()]
     if ruff_dirs:
         try:
-            result = subprocess.run(
+            result = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
                 ["ruff", "check", "--select=E9,F63,F7,F82"] + [str(d) for d in ruff_dirs],
                 capture_output=True,
                 text=True,
@@ -505,17 +505,17 @@ def run_self_test() -> int:
 
     # Test Step 1 with this script itself
     s1_pass, s1_err = run_step1_syntax([Path(__file__)])
-    assert s1_pass is True, f"Self syntax check failed: {s1_err}"
+    assert s1_pass is True, f"Self syntax check failed: {s1_err}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Test Step 2 with mocked environment
-    os.environ["MOCK_SECRET_TEST"] = "valid_secret_token_123"
+    os.environ["MOCK_SECRET_TEST"] = "valid_secret_token_123"  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
     s2_pass, _ = run_step2_secrets(["MOCK_SECRET_TEST"])
-    assert s2_pass is True, "Step 2 mock secrets check failed"
+    assert s2_pass is True, "Step 2 mock secrets check failed"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Test Step 2 failure handling
     s2_fail, s2_errs = run_step2_secrets(["NONEXISTENT_KEY_XYZ_999"])
-    assert s2_fail is False, "Step 2 should fail on missing key"
-    assert len(s2_errs) == 1
+    assert s2_fail is False, "Step 2 should fail on missing key"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert len(s2_errs) == 1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     print("deploy_preflight_guard self-test: PASS (deterministic exit 0)")
     return 0

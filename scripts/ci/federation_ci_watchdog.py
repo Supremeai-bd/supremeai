@@ -25,7 +25,7 @@ import argparse
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import urllib.error
 import urllib.request
@@ -295,7 +295,7 @@ def get_default_token() -> str:
         if val and val.strip():
             return val.strip()
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "auth", "token"], capture_output=True, text=True, check=False
         )
         if res.returncode == 0 and res.stdout.strip():
@@ -330,7 +330,7 @@ def gh_api(
     req = urllib.request.Request(url, data=body_bytes, headers=headers, method=method)
 
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             content = resp.read().decode("utf-8", errors="replace")
             return resp.status, json.loads(content) if content.strip() else {}
     except urllib.error.HTTPError as e:
@@ -916,23 +916,23 @@ def self_test() -> int:
     print("[self-test] Running Federation CI Watchdog offline contract test...")
 
     # 1. Repos registry verification
-    assert len(FEDERATION_REPOS) == 12, (
+    assert len(FEDERATION_REPOS) == 12, (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         f"Expected 12 federation repos (including open, excluding supremeai + archive), got {len(FEDERATION_REPOS)}"
     )
-    assert "Supremeai-bd/supremeai" in FEDERATION_REPOS
-    assert "Supremeai-bd/supremeai-command" in FEDERATION_REPOS
-    assert "Supremeai-bd/supremeai-skills" in FEDERATION_REPOS
-    assert "Supremeai-bd/supremeai-studio" in FEDERATION_REPOS
-    assert "Supremeai-bd/supremeai" not in FEDERATION_REPOS
+    assert "Supremeai-bd/supremeai" in FEDERATION_REPOS  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "Supremeai-bd/supremeai-command" in FEDERATION_REPOS  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "Supremeai-bd/supremeai-skills" in FEDERATION_REPOS  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "Supremeai-bd/supremeai-studio" in FEDERATION_REPOS  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "Supremeai-bd/supremeai" not in FEDERATION_REPOS  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 2. Short name mapping
-    assert repo_short_name("Supremeai-bd/supremeai") == "monorepo"
-    assert repo_short_name("Supremeai-bd/supremeai-command") == "command"
-    assert repo_short_name("Supremeai-bd/supremeai-skills") == "skills"
+    assert repo_short_name("Supremeai-bd/supremeai") == "monorepo"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert repo_short_name("Supremeai-bd/supremeai-command") == "command"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert repo_short_name("Supremeai-bd/supremeai-skills") == "skills"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 3. Marker generation
     marker = build_mirror_marker("Supremeai-bd/supremeai-command", 123456)
-    assert (
+    assert (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         marker
         == "<!-- MIRROR_RUN: Supremeai-bd/supremeai-command/actions/runs/123456 -->"
     )
@@ -941,7 +941,7 @@ def self_test() -> int:
     title = build_issue_title(
         "CI Pipeline", "Supremeai-bd/supremeai-command", "main", 123456
     )
-    assert title == "fix(ci): [command] CI Pipeline failed on main (Run #123456)"
+    assert title == "fix(ci): [command] CI Pipeline failed on main (Run #123456)"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     body = build_issue_body(
         repo="Supremeai-bd/supremeai-command",
@@ -952,29 +952,29 @@ def self_test() -> int:
         commit_sha="abcdef123456",
         error_summary="tests/test_command.py: FAILED",
     )
-    assert "Supremeai-bd/supremeai-command" in body
-    assert "P0-critical" in body
-    assert "agent-orchestration" in body
-    assert marker in body
-    assert "tests/test_command.py: FAILED" in body
+    assert "Supremeai-bd/supremeai-command" in body  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "P0-critical" in body  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "agent-orchestration" in body  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert marker in body  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "tests/test_command.py: FAILED" in body  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # #2512: the protected-path routing note ships in every incident body —
     # agents must see the admin-only boundary before burning a claim+TTL on
     # a `.github/`-root-caused lane (the #2511 structural-block class).
-    assert "Protected-Path Routing Note" in body
-    assert "admin-only" in body
+    assert "Protected-Path Routing Note" in body  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "admin-only" in body  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     labels = build_issue_labels("Supremeai-bd/supremeai-command")
-    assert "ci-failed" in labels
-    assert "status:unclaimed" in labels
-    assert "P0-critical" in labels
-    assert "status:runway" in labels  # S09 label-bridge -> ci-fixer dispatch
-    assert "area:ci" in labels
-    assert "repo:command" in labels
+    assert "ci-failed" in labels  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "status:unclaimed" in labels  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "P0-critical" in labels  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "status:runway" in labels  # S09 label-bridge -> ci-fixer dispatch  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "area:ci" in labels  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "repo:command" in labels  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # PR references resolve work orders; a bare anchor reference is filtered later
     # by the direct-child check before any write.
-    assert linked_issue_numbers("Closes #749\nRefs #1200") == [749, 1200]
-    assert linked_issue_numbers("No linked issue") == []
+    assert linked_issue_numbers("Closes #749\nRefs #1200") == [749, 1200]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert linked_issue_numbers("No linked issue") == []  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 5. Dedup scan: PRs are excluded, real mirror issues are found
     fake_items = [
@@ -989,27 +989,27 @@ def self_test() -> int:
         },
         {"number": 702, "body": "no marker"},
     ]
-    assert (
+    assert (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         find_mirror_in_items(fake_items, "Supremeai-bd/supremeai-command", 123456)
         == 701
     )
-    assert (
+    assert (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         find_mirror_in_items(fake_items, "Supremeai-bd/supremeai-command", 111111)
         is None
     )
 
     # 6. Recency gate: fresh/stale/malformed boundaries
     now = datetime(2026, 10, 18, 12, 0, 0, tzinfo=timezone.utc)
-    assert is_fresh_run("2026-10-18T11:00:00Z", now, 24) is True
-    assert is_fresh_run("2026-10-16T11:00:00Z", now, 24) is False
-    assert is_fresh_run("", now, 24) is False
-    assert is_fresh_run("not-a-date", now, 24) is False
+    assert is_fresh_run("2026-10-18T11:00:00Z", now, 24) is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert is_fresh_run("2026-10-16T11:00:00Z", now, 24) is False  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert is_fresh_run("", now, 24) is False  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert is_fresh_run("not-a-date", now, 24) is False  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 7. Anchor Hub resolution contract
     if get_anchor_issue_number is not None:
         for r in FEDERATION_REPOS:
             anc = get_anchor_issue_number(r)
-            assert anc is not None and 749 <= anc <= 762, (
+            assert anc is not None and 749 <= anc <= 762, (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
                 f"Repo {r} must map to a valid anchor hub, got {anc}"
             )
 
@@ -1026,14 +1026,14 @@ def self_test() -> int:
         },  # PR: never a mirror
         {"number": 913, "id": 9004, "body": None},  # empty body
     ]
-    assert find_loose_mirrors(board, set()) == [910]
-    assert find_loose_mirrors(board, None) == [910]
-    assert find_loose_mirrors([], set()) == []
-    assert find_loose_mirrors(None, set()) == []
+    assert find_loose_mirrors(board, set()) == [910]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert find_loose_mirrors(board, None) == [910]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert find_loose_mirrors([], set()) == []  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert find_loose_mirrors(None, set()) == []  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # db-id based exclusion: the linked child (id 9001) is not loose; an
     # item without an id always counts loose (idempotent relink makes the
     # over-count safe, the under-count would leave drift).
-    assert find_loose_mirrors(board, {9001}) == []
+    assert find_loose_mirrors(board, {9001}) == []  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 9. Sub-issue endpoint contract pin (snake_case; hyphen 404s live)
     try:
@@ -1044,15 +1044,15 @@ def self_test() -> int:
         except ImportError:
             _ssp = None
     if _ssp is not None:
-        assert _ssp == "sub_issues", (
+        assert _ssp == "sub_issues", (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             f"sub-issue endpoint must be snake_case 'sub_issues', got {_ssp!r}"
         )
 
     # 10. Auto-resolution contract
     marker_text = "prefix <!-- MIRROR_RUN: Supremeai-bd/supremeai-api/actions/runs/555123 --> suffix"
     parsed_info = parse_mirror_marker(marker_text)
-    assert parsed_info == ("Supremeai-bd/supremeai-api", 555123)
-    assert parse_mirror_marker("no marker present") is None
+    assert parsed_info == ("Supremeai-bd/supremeai-api", 555123)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert parse_mirror_marker("no marker present") is None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     sample_runs = [
         {"id": 555120, "head_branch": "main", "status": "completed", "conclusion": "success"},
@@ -1065,23 +1065,23 @@ def self_test() -> int:
     # Failing run doesn't resolve
     # Newer green run on main (555126 > 555123) resolves!
     resolved = is_run_resolved(555123, sample_runs, branch="main")
-    assert resolved is not None and resolved["id"] == 555126
-    assert is_run_resolved(999999, sample_runs, branch="main") is None
+    assert resolved is not None and resolved["id"] == 555126  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert is_run_resolved(999999, sample_runs, branch="main") is None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 11. Lane-honest classification (#1764): production vs PR-lane
-    assert classify_failure_lane("main") == "production"
-    assert classify_failure_lane("  main  ") == "production"
-    assert classify_failure_lane("1763/merge") == "pr-lane"
-    assert classify_failure_lane("feature/some-work") == "pr-lane"
-    assert classify_failure_lane("") == "pr-lane"  # fail-safe: never cry wolf
-    assert pr_number_from_merge_ref("1763/merge") == 1763
-    assert pr_number_from_merge_ref("feature/x") is None
-    assert pr_number_from_merge_ref("main") is None
+    assert classify_failure_lane("main") == "production"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert classify_failure_lane("  main  ") == "production"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert classify_failure_lane("1763/merge") == "pr-lane"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert classify_failure_lane("feature/some-work") == "pr-lane"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert classify_failure_lane("") == "pr-lane"  # fail-safe: never cry wolf  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert pr_number_from_merge_ref("1763/merge") == 1763  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert pr_number_from_merge_ref("feature/x") is None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert pr_number_from_merge_ref("main") is None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Production lane keeps the legacy P0 contract (default branch param).
     prod_labels = build_issue_labels("Supremeai-bd/supremeai-command")
-    assert "P0-critical" in prod_labels
-    assert "P2-medium" not in prod_labels
+    assert "P0-critical" in prod_labels  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "P2-medium" not in prod_labels  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     prod_body = build_issue_body(
         repo="Supremeai-bd/supremeai-command",
         workflow_name="CI Pipeline",
@@ -1090,15 +1090,15 @@ def self_test() -> int:
         branch="main",
         commit_sha="abcdef123456",
     )
-    assert "P0-critical (Production CI failure / blocker)" in prod_body
-    assert "Lane Classification (PR-lane)" not in prod_body
+    assert "P0-critical (Production CI failure / blocker)" in prod_body  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "Lane Classification (PR-lane)" not in prod_body  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # PR-lane files honestly: P2-medium, never P0-critical, lane note present.
     pr_labels = build_issue_labels("Supremeai-bd/supremeai", branch="1763/merge")
-    assert "P2-medium" in pr_labels
-    assert "P0-critical" not in pr_labels
-    assert "status:runway" in pr_labels  # ci-fixer triage routing unchanged
-    assert "repo:open" in pr_labels
+    assert "P2-medium" in pr_labels  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "P0-critical" not in pr_labels  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "status:runway" in pr_labels  # ci-fixer triage routing unchanged  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "repo:open" in pr_labels  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     pr_body = build_issue_body(
         repo="Supremeai-bd/supremeai",
         workflow_name="CI — Open Unified Pipeline",
@@ -1107,11 +1107,11 @@ def self_test() -> int:
         branch="1763/merge",
         commit_sha="554e5015734f",
     )
-    assert "P2-medium (PR-lane CI failure" in pr_body
-    assert "P0-critical" not in pr_body
-    assert "PR #1763" in pr_body  # merge-ref resolves to a human-readable lane
-    assert "Lane Classification (PR-lane)" in pr_body
-    assert "not a tracked-branch production blocker" in pr_body
+    assert "P2-medium (PR-lane CI failure" in pr_body  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "P0-critical" not in pr_body  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "PR #1763" in pr_body  # merge-ref resolves to a human-readable lane  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "Lane Classification (PR-lane)" in pr_body  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "not a tracked-branch production blocker" in pr_body  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     print("✅ [self-test] All 11 contract assertion groups passed!")
     return 0

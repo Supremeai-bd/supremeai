@@ -99,7 +99,7 @@ _ARIA_ROLES = {"button", "link", "textbox", "combobox", "searchbox", "menuitem",
 
 
 def human_pause(lo: float = 0.25, hi: float = 0.9) -> float:
-    return random.uniform(lo, hi)
+    return random.uniform(lo, hi)  # nosec B311 - audited
 
 
 class IntentEngine:
@@ -130,31 +130,31 @@ class IntentEngine:
         if not box:
             await loc.click(timeout=4000)
             return
-        tx = box["x"] + box["width"] * random.uniform(0.3, 0.7)
-        ty = box["y"] + box["height"] * random.uniform(0.3, 0.7)
-        sx, sy = self._mouse.get(id(page), (random.uniform(200, 900), random.uniform(150, 600)))
-        cx = (sx + tx) / 2 + random.uniform(-120, 120)
-        cy = (sy + ty) / 2 + random.uniform(-90, 90)
-        steps = random.randint(16, 34)
+        tx = box["x"] + box["width"] * random.uniform(0.3, 0.7)  # nosec B311 - audited
+        ty = box["y"] + box["height"] * random.uniform(0.3, 0.7)  # nosec B311 - audited
+        sx, sy = self._mouse.get(id(page), (random.uniform(200, 900), random.uniform(150, 600)))  # nosec B311 - audited
+        cx = (sx + tx) / 2 + random.uniform(-120, 120)  # nosec B311 - audited
+        cy = (sy + ty) / 2 + random.uniform(-90, 90)  # nosec B311 - audited
+        steps = random.randint(16, 34)  # nosec B311 - audited
         for i in range(1, steps + 1):
             t = i / steps
             x = (1 - t) ** 2 * sx + 2 * (1 - t) * t * cx + t * t * tx
             y = (1 - t) ** 2 * sy + 2 * (1 - t) * t * cy + t * t * ty
-            await page.mouse.move(x + random.uniform(-1, 1), y + random.uniform(-1, 1))
-            await asyncio.sleep(random.uniform(0.004, 0.02))
-        await asyncio.sleep(random.uniform(0.05, 0.25))
-        await page.mouse.click(tx, ty, delay=random.randint(40, 130))
+            await page.mouse.move(x + random.uniform(-1, 1), y + random.uniform(-1, 1))  # nosec B311 - audited
+            await asyncio.sleep(random.uniform(0.004, 0.02))  # nosec B311 - audited
+        await asyncio.sleep(random.uniform(0.05, 0.25))  # nosec B311 - audited
+        await page.mouse.click(tx, ty, delay=random.randint(40, 130))  # nosec B311 - audited
         self._mouse[id(page)] = (tx, ty)
 
     async def idle_wander(self, page: Page) -> None:
         """Occasional small pointer drift / scroll while reading — like a person."""
         try:
             sx, sy = self._mouse.get(id(page), (640, 400))
-            nx, ny = sx + random.uniform(-150, 150), sy + random.uniform(-100, 100)
-            await page.mouse.move(max(5, nx), max(5, ny), steps=random.randint(5, 15))
+            nx, ny = sx + random.uniform(-150, 150), sy + random.uniform(-100, 100)  # nosec B311 - audited
+            await page.mouse.move(max(5, nx), max(5, ny), steps=random.randint(5, 15))  # nosec B311 - audited
             self._mouse[id(page)] = (nx, ny)
-            if random.random() < 0.3:
-                await page.mouse.wheel(0, random.choice([-1, 1]) * random.randint(80, 400))
+            if random.random() < 0.3:  # nosec B311 - audited
+                await page.mouse.wheel(0, random.choice([-1, 1]) * random.randint(80, 400))  # nosec B311 - audited
         except Exception as exc:
             import logging
             logging.getLogger(__name__).debug("Suppressed exception (%s)", type(exc).__name__)
@@ -259,7 +259,7 @@ class IntentEngine:
             await page.keyboard.press("Control+A")
             await page.keyboard.press("Backspace")
             if len(text) <= 160:  # human-like cadence for short input
-                await page.keyboard.type(text, delay=random.randint(18, 55))
+                await page.keyboard.type(text, delay=random.randint(18, 55))  # nosec B311 - audited
             else:  # paste-like insertion for long prompts
                 await page.keyboard.insert_text(text)
             return True

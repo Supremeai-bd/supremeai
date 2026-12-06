@@ -17,7 +17,7 @@ python scripts/quality/find_dead_code.py
 `vulture = "^2.3"`
 """
 
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -60,7 +60,7 @@ def main():
             "--exclude", ",".join(EXCLUDE_PATTERNS),
         ] + [str(p) for p in SCAN_PATHS]
 
-        result = subprocess.run(command, capture_output=True, text=True, check=False)
+        result = subprocess.run(command, capture_output=True, text=True, check=False)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
         if result.returncode == 0:
             print("✅ অভিনন্দন! কোনো অব্যবহৃত কোড পাওয়া যায়নি।")

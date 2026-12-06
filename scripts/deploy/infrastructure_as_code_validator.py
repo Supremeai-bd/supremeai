@@ -8,7 +8,7 @@ Priority: 🟡 Medium
 import json
 import logging
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
@@ -154,7 +154,7 @@ class InfrastructureAsCodeValidator:
         try:
             if iac_type == IaCType.TERRAFORM:
                 # Check if terraform is available
-                result = subprocess.run(
+                result = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                     ['terraform', 'validate', str(file_path.parent)],
                     capture_output=True,
                     text=True,
@@ -164,7 +164,7 @@ class InfrastructureAsCodeValidator:
 
             elif iac_type == IaCType.CLOUDFORMATION:
                 # Check if cfn-lint is available
-                result = subprocess.run(
+                result = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                     ['cfn-lint', str(file_path)],
                     capture_output=True,
                     text=True,

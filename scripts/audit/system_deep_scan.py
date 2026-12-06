@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -47,7 +47,7 @@ def read(path: str) -> str:
 def _git_tracked() -> list[str]:
     """Tracked files, relative to ROOT. Falls back to a filesystem walk."""
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "-C", ROOT, "ls-files"],
             capture_output=True,
             text=True,

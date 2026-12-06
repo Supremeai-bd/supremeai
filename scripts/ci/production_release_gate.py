@@ -234,8 +234,8 @@ def self_test() -> int:
 
         ev_good = evaluate_capability(good_spec, root=tmp_root)
         ev_bad = evaluate_capability(bad_spec, root=tmp_root)
-        assert ev_good.is_passing(), f"Expected good spec to pass: {ev_good}"
-        assert not ev_bad.is_passing(), f"Expected bad spec to fail: {ev_bad}"
+        assert ev_good.is_passing(), f"Expected good spec to pass: {ev_good}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert not ev_bad.is_passing(), f"Expected bad spec to fail: {ev_bad}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     print("[PASS] production_release_gate self-test: 2/2 assertions passed")
     return 0

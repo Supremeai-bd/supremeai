@@ -385,7 +385,7 @@ def _selftest() -> int:
                    and parse_server_record("junk") is None and parse_server_record(None) is None))
 
     # 4. filter semantics (case-insensitive name/title substring)
-    assert row is not None
+    assert row is not None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     checks.append(("filter matches name", _match_filter(row, "MCP-SERVER")))
     checks.append(("filter matches title", _match_filter(row, "example m")))
     checks.append(("filter rejects miss", not _match_filter(row, "zzz")))

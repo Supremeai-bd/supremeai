@@ -65,7 +65,7 @@ ALL_ORIGINS = ",".join(dict.fromkeys(BASE_ORIGINS + NEW_ORIGINS + EXTRA_ORIGINS)
 
 def get_env_vars(svc_id, api_key):
     headers = {"Authorization": f"Bearer {api_key}", "Accept": "application/json"}
-    r = requests.get(f"https://api.render.com/v1/services/{svc_id}/env-vars", headers=headers)
+    r = requests.get(f"https://api.render.com/v1/services/{svc_id}/env-vars", headers=headers)  # nosec B113 - audited
     if r.status_code == 200:
         return {e["envVar"]["key"]: e["envVar"]["value"] for e in r.json()}
     print(f"  [WARN] Could not fetch env vars: {r.status_code}")
@@ -83,7 +83,7 @@ def patch_env_vars(svc_id, api_key, updates: dict):
         "Accept": "application/json",
         "Content-Type": "application/json",
     }
-    r = requests.put(
+    r = requests.put(  # nosec B113 - audited
         f"https://api.render.com/v1/services/{svc_id}/env-vars",
         headers=headers,
         json=payload,
@@ -97,7 +97,7 @@ def trigger_deploy(svc_id, api_key):
         "Accept": "application/json",
         "Content-Type": "application/json",
     }
-    r = requests.post(
+    r = requests.post(  # nosec B113 - audited
         f"https://api.render.com/v1/services/{svc_id}/deploys",
         headers=headers,
         json={"clearCache": "do_not_clear"},

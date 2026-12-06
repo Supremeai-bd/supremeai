@@ -23,7 +23,7 @@ def main() -> None:
     interval = int(os.getenv("KEEPALIVE_INTERVAL_SECONDS", "600"))
     while True:
         try:
-            with urllib.request.urlopen(url, timeout=10) as resp:
+            with urllib.request.urlopen(url, timeout=10) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 print(f"[keepalive] {url} -> {resp.status}")
         except Exception as exc:  # noqa: BLE001
             print(f"[keepalive] {url} failed: {exc}")

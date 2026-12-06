@@ -117,7 +117,9 @@ def classify(local_text: str, tower_text: str) -> tuple[str, str]:
 
 def git_blob_sha(data: bytes) -> str:
     """Git blob object id, pure python (no subprocess, zero-write)."""
-    return hashlib.sha1(b"blob %d\x00" % len(data) + data).hexdigest()
+    # বাংলা মন্তব্য: git blob object-id হিসাব করা — SHA1 এখানে git-এর কন্টেন্ট-অ্যাড্রেসিং
+    # কনট্রাক্ট, সিকিউরিটি হ্যাশ নয়; usedforsecurity=False দিয়ে ইন্টেন্ট স্পষ্ট।
+    return hashlib.sha1(b"blob %d\x00" % len(data) + data, usedforsecurity=False).hexdigest()  # nosec B324 - git content-addressing contract, not a security hash
 
 
 def _load_tower_client():
@@ -150,10 +152,12 @@ def run_self_test() -> int:
             failures.append(name)
         print(f"  [{status}] {name}: {got} — {detail}")
     # classifier sanity: simulate_strip never widens text
-    assert len(simulate_strip("a [main] b")) < len("a [main] b")
+    # বাংলা মন্তব্য: self-test sanity assertions — guard-the-guard হারমেটিক ফিক্সচার,
+    # untrusted input নেই; প্রাক্সিডেন্স guard-এর নিজের self-test-ই (B101 nosec)।
+    assert len(simulate_strip("a [main] b")) < len("a [main] b")  # nosec B101 - hermetic self-test sanity fixture
     # blob sha sanity against a known-good git value shape
     sha = git_blob_sha(b"hello\n")
-    assert re.fullmatch(r"[0-9a-f]{40}", sha), sha
+    assert re.fullmatch(r"[0-9a-f]{40}", sha), sha  # nosec B101 - hermetic self-test sanity fixture
     # fixture sanity (offline): the self-test is hermetic, so it must not depend
     # on an uncommitted fixture file (scripts/ci/fixtures/ is gitignored). Use the
     # canonical tracked fixture when present; otherwise synthesise a temp one that
@@ -171,7 +175,7 @@ def run_self_test() -> int:
             tmp_name = tmp.name
         fx_text = Path(tmp_name).read_text(encoding="utf-8")
         Path(tmp_name).unlink(missing_ok=True)
-    assert SUSPECT.search(fx_text), "fixture carries no suspect spans"
+    assert SUSPECT.search(fx_text), "fixture carries no suspect spans"  # nosec B101 - hermetic self-test sanity fixture
     if failures:
         print(f"SELF-TEST FAIL: {len(failures)} case(s): {failures}")
         return 1

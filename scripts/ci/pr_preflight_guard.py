@@ -7,7 +7,7 @@ import json as _json
 import os
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -24,7 +24,7 @@ VERIFY_SIG_RE = re.compile(r"(3[- ]?Tier|Test Evidence)", re.IGNORECASE)
 # Six active domain prefixes for Federation boundary check
 DOMAIN_PREFIXES = ("studio/", "gateway/", "core/", "browser/", "vscode/", "scripts/", "tests/", "docs/", ".agents/", ".github/")
 
-def run(cmd): return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+def run(cmd): return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
 def check_branch(branch):
     if branch in ("main","master"): return []

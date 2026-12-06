@@ -21,7 +21,7 @@ import hashlib
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 from typing import Any
@@ -56,7 +56,7 @@ PROMPT_TEMPLATE = (
 
 
 def _gh_get(endpoint: str) -> Any:
-    result = subprocess.run(
+    result = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["gh", "api", "--method", "GET", endpoint], check=False, capture_output=True, text=True, timeout=30
     )
     if result.returncode != 0:

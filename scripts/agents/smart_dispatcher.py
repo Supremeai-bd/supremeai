@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -63,7 +63,7 @@ class SmartDispatcher:
     def _gh_cli(self, *args: str) -> str:
         """Run gh CLI command."""
         try:
-            r = subprocess.run(
+            r = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["gh", *args, "--repo", self.repo],
                 capture_output=True, text=True, timeout=15, check=False,
             )
@@ -86,14 +86,14 @@ class SmartDispatcher:
             # the current HEAD's state: reporting RED from unfiltered history
             # would be an unverified claim (U2), so treat as not-red (a false
             # green only means agents keep working; a false red starves them).
-            sha_r = subprocess.run(
+            sha_r = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["gh", "api", f"repos/{self.repo}/commits/main", "--jq", ".sha"],
                 capture_output=True, text=True, timeout=15, check=False,
             )
             main_sha = sha_r.stdout.strip() if sha_r.returncode == 0 else ""
             if not main_sha:
                 return None
-            r = subprocess.run(
+            r = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["gh", "run", "list", "--repo", self.repo, "--branch", "main",
                  "--status", "failure", "--limit", "30", "--json",
                  "databaseId,name,headSha,url"],
@@ -113,7 +113,7 @@ class SmartDispatcher:
     def _check_security_alerts(self) -> dict | None:
         """Check for open P0-critical security issues."""
         try:
-            r = subprocess.run(
+            r = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["gh", "issue", "list", "--repo", self.repo, "--state", "open",
                  "--label", "P0-critical", "--label", "type:security",
                  "--json", "number,title", "--limit", "3"],
@@ -170,7 +170,7 @@ class SmartDispatcher:
 
         for kw in keywords[:2]:
             try:
-                r = subprocess.run(
+                r = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                     ["gh", "issue", "list", "--repo", self.repo, "--state", "closed",
                      "--search", f"{kw} alternatives_rejected", "--json", "number,title",
                      "--limit", "3"],
@@ -192,7 +192,7 @@ class SmartDispatcher:
     def _count_blocking_relationships(self, issue_number: int) -> int:
         """Layer 4: count how many other issues depend on this one."""
         try:
-            r = subprocess.run(
+            r = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["gh", "issue", "list", "--repo", self.repo, "--state", "open",
                  "--search", f"#{issue_number} blocked-by", "--json", "number",
                  "--limit", "20"],
@@ -222,7 +222,7 @@ class SmartDispatcher:
     def _check_fail_count(self, issue_number: int) -> int:
         """Layer 5: count how many times agents failed on this issue."""
         try:
-            r = subprocess.run(
+            r = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["gh", "issue", "view", str(issue_number), "--repo", self.repo,
                  "--json", "comments", "--jq", ".comments[].body"],
                 capture_output=True, text=True, timeout=10, check=False,
@@ -277,7 +277,7 @@ class SmartDispatcher:
 
         # Fetch open issues
         try:
-            r = subprocess.run(
+            r = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["gh", "issue", "list", "--repo", self.repo, "--state", "open",
                  "--json", "number,title,labels,createdAt", "--limit", "30"],
                 capture_output=True, text=True, timeout=15, check=False,

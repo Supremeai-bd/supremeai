@@ -30,7 +30,7 @@ import json
 import os
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import urllib.request
 
@@ -106,7 +106,7 @@ def _subprocess_env() -> dict[str, str] | None:
 
 def run_cmd(cmd: list[str]) -> subprocess.CompletedProcess[str]:
     """Execute subprocess safely with utf-8 encoding and replace error handling on all platforms."""
-    return subprocess.run(
+    return subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
         cmd,
         capture_output=True,
         text=True,
@@ -143,7 +143,7 @@ def get_changed_files_from_git() -> list[str]:
             res = run_cmd(["git", "diff", "--name-only", f"{base}...HEAD"])
             if res.returncode == 0 and res.stdout.strip():
                 return [f.strip() for f in res.stdout.splitlines() if f.strip()]
-        except Exception:
+        except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
             continue
     # Fallback to local unstaged/staged git diff
     try:
@@ -235,7 +235,7 @@ def get_diff_text(files: list[str], pr_number: str | None = None) -> str:
                 if res.returncode == 0 and res.stdout.strip():
                     diff_text = res.stdout
                     break
-            except Exception:
+            except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
                 continue
         if diff_text:
             break
@@ -488,7 +488,7 @@ def call_llm_provider(provider: dict[str, str], prompt: str) -> str | None:
             headers=headers,
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=LLM_TIMEOUT_SECONDS) as resp:
+        with urllib.request.urlopen(req, timeout=LLM_TIMEOUT_SECONDS) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             data = json.loads(resp.read().decode("utf-8"))
 
         if provider["name"] == "gemini":

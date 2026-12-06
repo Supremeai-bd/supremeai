@@ -25,7 +25,7 @@ def check(url: str, *, timeout: float = 8.0, expect_keys: list[str] | None = Non
     expect_values = expect_values or []
     try:
         req = urllib.request.Request(url, headers={"Accept": "application/json"}, method="GET")
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             status = resp.status
             raw = resp.read(65536)
     except urllib.error.HTTPError as exc:

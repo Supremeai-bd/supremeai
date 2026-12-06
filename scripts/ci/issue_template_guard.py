@@ -189,39 +189,39 @@ def _self_test() -> int:
         "OpenAPI valid; tests pass.",
     }
     v = validate_issue(good)
-    assert v["verdict"] == "pass", v
-    assert v["labels_to_add"] == ["status:unclaimed", "bridge:queued"]
+    assert v["verdict"] == "pass", v  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert v["labels_to_add"] == ["status:unclaimed", "bridge:queued"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     v2 = validate_issue({**good, "title": "feat: [P0] shield"})
-    assert v2["verdict"] == "pass", v2
+    assert v2["verdict"] == "pass", v2  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Priority bracket alone still passes when subject is real.
     v3 = validate_issue({**good, "title": "[P2] refund flow"})
-    assert v3["verdict"] == "pass", v3
+    assert v3["verdict"] == "pass", v3  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Invalid cases.
     r1 = validate_issue({**good, "title": "asdf"})
-    assert r1["verdict"] == "reject" and any(
+    assert r1["verdict"] == "reject" and any(  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         "neither conventional" in r for r in r1["reasons"]
     ), r1
     r2 = validate_issue({**good, "title": "fix: asdf"})
-    assert r2["verdict"] == "reject" and any(
+    assert r2["verdict"] == "reject" and any(  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         "placeholder" in r for r in r2["reasons"]
     ), r2
     r3 = validate_issue({**good, "body": "short"})
-    assert r3["verdict"] == "reject" and any("too short" in r for r in r3["reasons"]), (
+    assert r3["verdict"] == "reject" and any("too short" in r for r in r3["reasons"]), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         r3
     )
     long_unstructured = "x" * 60
     r4 = validate_issue({**good, "body": long_unstructured})
-    assert r4["verdict"] == "reject" and any("lacks" in r for r in r4["reasons"]), r4
+    assert r4["verdict"] == "reject" and any("lacks" in r for r in r4["reasons"]), r4  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # Reject plan shape: label + close not_planned + comment.
-    assert r1["close"] == {"state": "closed", "reason": "not_planned"}
-    assert r1["labels_to_add"] == ["invalid"] and r1["comment"]
+    assert r1["close"] == {"state": "closed", "reason": "not_planned"}  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert r1["labels_to_add"] == ["invalid"] and r1["comment"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Bot bypass passes without labels.
     b = validate_issue({**good, "title": "asdf", "author": "dependabot[bot]"})
-    assert (
+    assert (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         b["verdict"] == "pass"
         and b["labels_to_add"] == []
         and b["reasons"] == ["bot_bypass:dependabot[bot]"]
@@ -230,16 +230,16 @@ def _self_test() -> int:
     # Fail-closed on malformed payloads.
     for bad in (None, {}, {"number": 1}, {"title": 7, "body": "x"}):
         out = validate_issue(bad)
-        assert out["verdict"] == "reject", (bad, out)
+        assert out["verdict"] == "reject", (bad, out)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Section markers recognized case-insensitively.
     v4 = validate_issue(
         {**good, "body": "task contract: deliver the guard plus offline self-tests."}
     )
-    assert v4["verdict"] == "pass", v4
+    assert v4["verdict"] == "pass", v4  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # Routine green sentry rejected
     sentry_rej = validate_issue({**good, "title": "[P2] guard(platform): sentry pass 12:00Z — 7/8 alive"})
-    assert sentry_rej["verdict"] == "reject" and any("routine green sentry" in r for r in sentry_rej["reasons"]), sentry_rej
+    assert sentry_rej["verdict"] == "reject" and any("routine green sentry" in r for r in sentry_rej["reasons"]), sentry_rej  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("self-test OK: issue_template_guard")
     return 0
 

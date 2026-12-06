@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 from collections import Counter
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
@@ -127,7 +127,7 @@ def _syntax_check(path: Path, suffix: str, text: str) -> tuple[bool | None, str]
             return False, f"line {e.lineno}: {e.msg}"
     if suffix == ".sh":
         try:
-            proc = subprocess.run(
+            proc = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["bash", "-n"], input=text, capture_output=True, text=True, timeout=15
             )
             if proc.returncode == 0:
@@ -184,7 +184,7 @@ def _unique_symbols(text: str, token_counter: Counter, self_counter: Counter) ->
 def _last_commit_days(repo: Path, rel: str) -> int | None:
     """git last-commit বয়স (দিনে) — freshness প্রমাণ; git না চললে None।"""
     try:
-        out = subprocess.run(
+        out = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "log", "-1", "--format=%cI", "--", rel],
             cwd=str(repo), capture_output=True, text=True, timeout=20, check=True,
         )

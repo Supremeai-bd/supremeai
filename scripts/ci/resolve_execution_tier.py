@@ -47,7 +47,7 @@ def is_render_ci_worker_available() -> bool:
             f"https://api.render.com/v1/services/{svc_id}",
             headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
         )
-        with urllib.request.urlopen(req, timeout=PROBE_TIMEOUT_S) as resp:
+        with urllib.request.urlopen(req, timeout=PROBE_TIMEOUT_S) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             if resp.status >= 400:
                 return False
             data = json.loads(resp.read().decode())

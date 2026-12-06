@@ -414,7 +414,7 @@ def parse_backend_routes(
 
         try:
             text = mod_file.read_text(encoding="utf-8", errors="ignore")
-        except Exception:
+        except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
             continue
 
         # বাংলা: AST parse করে router variable খোঁজা — APIRouter(prefix="...")
@@ -613,7 +613,7 @@ def parse_frontend_calls() -> list[FrontendCall]:
     for ts_file in ts_files:
         try:
             text = ts_file.read_text(encoding="utf-8", errors="ignore")
-        except Exception:
+        except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
             continue
 
         lines = text.splitlines()

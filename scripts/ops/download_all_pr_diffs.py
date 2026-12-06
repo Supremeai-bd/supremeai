@@ -12,7 +12,7 @@ Features:
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import time
 import urllib.error
@@ -33,7 +33,7 @@ MAX_WORKERS = 8
 def get_token() -> str:
     umbrella = r"C:\Users\N\AppData\Local\Temp\supremeai-umbrella"
     if os.path.exists(umbrella):
-        res = subprocess.run(["git", "remote", "get-url", "origin"], cwd=umbrella, capture_output=True, text=True)
+        res = subprocess.run(["git", "remote", "get-url", "origin"], cwd=umbrella, capture_output=True, text=True)# nosec B603 B607 - static list-argv tool call, shell=False  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         url = res.stdout.strip()
         if "@" in url:
             return url.split("@")[0].split(":")[-1]
@@ -43,7 +43,7 @@ TOKEN = get_token()
 
 def get_prs_from_local_git() -> dict[int, str]:
     """Extract PR numbers and commit SHAs directly from local git log."""
-    res = subprocess.run(["git", "log", "--format=%H %s"], capture_output=True, text=True, errors="replace")
+    res = subprocess.run(["git", "log", "--format=%H %s"], capture_output=True, text=True, errors="replace")# nosec B603 B607 - static list-argv tool call, shell=False  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     pr_map = {}
     for line in res.stdout.splitlines():
         parts = line.split(" ", 1)
@@ -67,7 +67,7 @@ def get_latest_remote_merged_prs() -> list[int]:
         url = f"https://api.github.com/repos/{REPO}/pulls?state=closed&per_page=100&page={page}"
         req = urllib.request.Request(url, headers=headers)
         try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
+            with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 data = json.loads(resp.read().decode())
                 if not data:
                     break
@@ -83,7 +83,7 @@ def download_diff_for_pr(pr_num: int, sha: str = "") -> tuple[int, bool, str]:
     
     # 1. Try local git show if commit SHA is known
     if sha:
-        git_res = subprocess.run(["git", "show", sha], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        git_res = subprocess.run(["git", "show", sha], stdout=subprocess.PIPE, stderr=subprocess.PIPE)# nosec B603 B607 - static list-argv tool call, shell=False  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         if git_res.returncode == 0 and len(git_res.stdout) > 0:
             with open(out_file, "wb") as f:
                 f.write(git_res.stdout)
@@ -98,7 +98,7 @@ def download_diff_for_pr(pr_num: int, sha: str = "") -> tuple[int, bool, str]:
     req = urllib.request.Request(url, headers=headers)
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(req, timeout=25) as resp:
+            with urllib.request.urlopen(req, timeout=25) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 content = resp.read()
                 if content:
                     with open(out_file, "wb") as f:

@@ -335,9 +335,9 @@ class SuperAILoadTester:
 
             try:
                 if ctx:
-                    response = urllib.request.urlopen(req, timeout=self.config.timeout_seconds, context=ctx)
+                    response = urllib.request.urlopen(req, timeout=self.config.timeout_seconds, context=ctx)  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 else:
-                    response = urllib.request.urlopen(req, timeout=self.config.timeout_seconds)
+                    response = urllib.request.urlopen(req, timeout=self.config.timeout_seconds)  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
 
                 status_code = response.getcode()
                 response_data = response.read()

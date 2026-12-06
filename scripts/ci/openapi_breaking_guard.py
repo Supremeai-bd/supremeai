@@ -45,7 +45,7 @@ import contextlib
 import os
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tempfile
 from pathlib import Path
@@ -85,7 +85,7 @@ def run_cmd(
         if env is not None:
             merged_env = dict(os.environ)
             merged_env.update(env)
-        p = subprocess.run(
+        p = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             cmd,
             cwd=str(cwd) if cwd else None,
             capture_output=True,
@@ -309,29 +309,29 @@ def evaluate(
 
 def self_test() -> bool:
     print("[self-test] Running openapi breaking guard tests...")
-    import subprocess as sp
+    import subprocess as sp  # nosec B404 - subprocess import for static list-argv tool invocation only
 
     min_ver = _version_tuple(OASDIFF_MIN_VERSION)
-    assert min_ver == (1, 15, 0), f"pin SSOT malformed: {min_ver}"
-    assert _version_at_least((1, 15, 0), (1, 15, 0)), "equal version must satisfy pin"
-    assert _version_at_least((1, 16, 2), (1, 15, 0)), "newer version must satisfy pin"
-    assert not _version_at_least((1, 9, 4), (1, 15, 0)), "older version must fail pin"
-    assert _version_tuple("oasdiff version 1.15.0") == (1, 15, 0)
-    assert _version_tuple("no digits here") is None
+    assert min_ver == (1, 15, 0), f"pin SSOT malformed: {min_ver}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert _version_at_least((1, 15, 0), (1, 15, 0)), "equal version must satisfy pin"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert _version_at_least((1, 16, 2), (1, 15, 0)), "newer version must satisfy pin"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert not _version_at_least((1, 9, 4), (1, 15, 0)), "older version must fail pin"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert _version_tuple("oasdiff version 1.15.0") == (1, 15, 0)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert _version_tuple("no digits here") is None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("  PASS | version pin parsing + comparison")
 
     # Case A: engagement gate — contract not in changed set.
     code, ev = evaluate(Path("/nonexistent"), changed_files=["README.md", "docs/x.md"])
-    assert code == EXIT_PASS and any("not touched" in e for e in ev), (code, ev)
+    assert code == EXIT_PASS and any("not touched" in e for e in ev), (code, ev)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("  PASS | not-touched engagement gate")
 
     # Case B: honest skip when the binary is absent (no PATH at all).
     code, ev = evaluate(Path("/nonexistent"), changed_files=[CONTRACT_FILE])
-    assert code == EXIT_PASS, (code, ev)
+    assert code == EXIT_PASS, (code, ev)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # (on this machine oasdiff may or may not exist; both outcomes are honest:
     # skip evidence, or a clean/failing scan against /nonexistent git — which
     # resolve_base_ref already short-circuits as skip. Assert skip-shaped.)
-    assert any("skip" in e.lower() for e in ev), (code, ev)
+    assert any("skip" in e.lower() for e in ev), (code, ev)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("  PASS | environment trouble degrades to honest skip (exit 0)")
 
     # Case C/D/E: stub differ on PATH — breaking / clean / crash semantics.
@@ -348,8 +348,8 @@ def self_test() -> bool:
         "#!/usr/bin/env python3\nprint('~~ breaking: response property removed')\nraise SystemExit(1)\n",
     )
     code, ev = run_oasdiff_breaking("a: 1\n", "a: 2\n", "stub 1.15.0", env)
-    assert code == EXIT_BREAKING, (code, ev)
-    assert any("FAILED-CLOSED" in e for e in ev), ev
+    assert code == EXIT_BREAKING, (code, ev)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert any("FAILED-CLOSED" in e for e in ev), ev  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     shutil.rmtree(d, ignore_errors=True)
     print("  PASS | breaking change -> fail-closed exit 1")
 
@@ -358,7 +358,7 @@ def self_test() -> bool:
         "clean", "#!/usr/bin/env python3\nprint('No breaking changes')\nraise SystemExit(0)\n"
     )
     code, ev = run_oasdiff_breaking("a: 1\n", "a: 1\n", "stub 1.15.0", env)
-    assert code == EXIT_PASS and any("CLEAN" in e for e in ev), (code, ev)
+    assert code == EXIT_PASS and any("CLEAN" in e for e in ev), (code, ev)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     shutil.rmtree(d, ignore_errors=True)
     print("  PASS | clean scan -> exit 0")
 
@@ -367,7 +367,7 @@ def self_test() -> bool:
         "crash", "#!/usr/bin/env python3\nimport sys\nsys.exit(127)\n"
     )
     code, ev = run_oasdiff_breaking("a: 1\n", "a: 2\n", "stub 1.15.0", env)
-    assert code == EXIT_PASS and any("honest skip" in e for e in ev), (code, ev)
+    assert code == EXIT_PASS and any("honest skip" in e for e in ev), (code, ev)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     shutil.rmtree(d, ignore_errors=True)
     print("  PASS | differ crash -> honest skip (never fabricated pass)")
 
@@ -375,8 +375,8 @@ def self_test() -> bool:
     with tempfile.TemporaryDirectory(prefix="oasdiff-guard-git-") as td:
         repo = Path(td)
         def git(*args: str) -> None:
-            r = sp.run(["git", *args], cwd=repo, capture_output=True, text=True)
-            assert r.returncode == 0, (args, r.stderr)
+            r = sp.run(["git", *args], cwd=repo, capture_output=True, text=True)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input
+            assert r.returncode == 0, (args, r.stderr)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         git("init", "-q")
         git("config", "user.email", "guard@example.invalid")
         git("config", "user.name", "Guard Self-Test")
@@ -385,20 +385,20 @@ def self_test() -> bool:
         cfile.write_text("openapi: 3.1.0\ninfo:\n  title: t\n  version: 1.0.0\npaths: {}\n", encoding="utf-8")
         git("add", "-A")
         git("commit", "-qm", "base")
-        base_sha = sp.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
+        base_sha = sp.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input
         # revision WITHOUT trailer: no approval found
         cfile.write_text("openapi: 3.1.0\ninfo:\n  title: t\n  version: 1.1.0\npaths: {}\n", encoding="utf-8")
         git("commit", "-aqm", "bump")
-        assert find_approval(repo, base_sha, "HEAD") is None
+        assert find_approval(repo, base_sha, "HEAD") is None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         # revision WITH trailer: approval surfaced verbatim
         git("commit", "--allow-empty", "-qm", "intentional break\n\ncontract-break-approved: admin @ops (ticket #99)")
         approval = find_approval(repo, base_sha, "HEAD")
-        assert approval and APPROVAL_TRAILER in approval and "admin @ops" in approval, approval
-        assert file_changed_in_range(repo, CONTRACT_FILE, base_sha, "HEAD~1")
+        assert approval and APPROVAL_TRAILER in approval and "admin @ops" in approval, approval  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert file_changed_in_range(repo, CONTRACT_FILE, base_sha, "HEAD~1")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         blob, how = read_blob(repo, base_sha, CONTRACT_FILE)
-        assert blob is not None and "version: 1.0.0" in blob and how == "git"
+        assert blob is not None and "version: 1.0.0" in blob and how == "git"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         blob2, _ = read_blob(repo, "HEAD", CONTRACT_FILE)
-        assert blob2 is not None and "version: 1.1.0" in blob2
+        assert blob2 is not None and "version: 1.1.0" in blob2  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         print("  PASS | sandbox git: trailer escape hatch + committed-blob reads")
 
     # G: roster/hook wiring (SSOT-extraction style — assert the LIVE files).
@@ -408,11 +408,11 @@ def self_test() -> bool:
     roster = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
     if roster.is_file():
         text = roster.read_text(encoding="utf-8")
-        assert "scripts/ci/openapi_breaking_guard.py" in text, "guard missing from roster"
+        assert "scripts/ci/openapi_breaking_guard.py" in text, "guard missing from roster"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     hook = REPO_ROOT / ".githooks" / "pre-push"
     if hook.is_file():
         htext = hook.read_text(encoding="utf-8")
-        assert "run_all_guards" in htext, "pre-push must delegate the guard roster to run_all_guards (SSOT)"
+        assert "run_all_guards" in htext, "pre-push must delegate the guard roster to run_all_guards (SSOT)"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("  PASS | roster + pre-push wiring present (when run inside the repo)")
 
     print("[self-test] openapi breaking guard self-tests PASSED (7 test cases)!")

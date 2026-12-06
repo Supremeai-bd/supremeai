@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -79,7 +79,7 @@ class FileVerdict:
 def _repo_git_files(repo: Path) -> list[str]:
     """git ls-files — ট্র্যাকড ফাইল মাত্র (untracked noise বাদ)।"""
     try:
-        out = subprocess.run(
+        out = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "ls-files"], cwd=str(repo), capture_output=True, text=True, timeout=60, check=True
         )
         return [l.strip() for l in out.stdout.splitlines() if l.strip()]

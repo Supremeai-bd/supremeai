@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 from typing import List, Set, Tuple
@@ -151,7 +151,7 @@ def check_changed_files(files: List[dict]) -> Tuple[bool, List[str]]:
 def get_pr_files(pr_number: int) -> List[dict]:
     """বাংলা মন্তব্য: gh CLI দিয়ে পিআরে পরিবর্তিত ফাইল ও তাদের স্ট্যাটাস ফেচ করা।"""
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "pr", "view", str(pr_number), "--json", "files"],
             cwd=str(REPO_ROOT),
             capture_output=True,
@@ -177,7 +177,7 @@ def get_pr_files(pr_number: int) -> List[dict]:
 
 def get_git_tracked_files() -> Set[str]:
     """বাংলা মন্তব্য: গিট ট্র্যাকিংয়ে থাকা সমস্ত scripts/ ফাইলের তালিকা ফেচ করা।"""
-    res = subprocess.run(
+    res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["git", "ls-files", "scripts/"],
         cwd=str(REPO_ROOT),
         capture_output=True,
@@ -195,7 +195,7 @@ def get_git_diff_files(base_ref: str = "origin/main") -> List[dict]:
     out: List[dict] = []
     try:
         # ১. কমিট হওয়া diff (base_ref এর সাপেক্ষে)
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "diff", "--name-status", f"{base_ref}...HEAD"],
             cwd=str(REPO_ROOT),
             capture_output=True,
@@ -212,7 +212,7 @@ def get_git_diff_files(base_ref: str = "origin/main") -> List[dict]:
                     out.append({"filename": path, "status": status})
 
         # ২. আনকমিটেড বা আনট্র্যাকড ফাইল
-        st_res = subprocess.run(
+        st_res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "status", "--porcelain"],
             cwd=str(REPO_ROOT),
             capture_output=True,

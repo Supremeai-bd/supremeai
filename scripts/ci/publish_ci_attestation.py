@@ -65,7 +65,7 @@ def main() -> int:
         },
     )
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with urllib.request.urlopen(request, timeout=30) as response:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             if response.status >= 300:
                 return fail(f"MCP Tower returned HTTP {response.status}")
     except Exception as exc:

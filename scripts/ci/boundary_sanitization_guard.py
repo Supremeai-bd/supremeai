@@ -49,7 +49,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tempfile
 from collections.abc import Sequence
@@ -408,7 +408,7 @@ def scan_file(repo_root: Path, rel: str) -> list[str]:
 def _git_tracked_files(repo_root: Path) -> list[str]:
     """Tracked file list via git; any git failure is an operational error."""
     try:
-        proc = subprocess.run(
+        proc = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "ls-files", "-z"],
             cwd=str(repo_root),
             capture_output=True,
@@ -487,7 +487,7 @@ def cmd_files(repo_root: Path, requested: Sequence[str]) -> int:
 
 def cmd_base_head(repo_root: Path, base: str, head: str) -> int:
     for rev in (base, head):
-        probe = subprocess.run(
+        probe = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "rev-parse", "--verify", rev],
             cwd=str(repo_root),
             capture_output=True,
@@ -496,7 +496,7 @@ def cmd_base_head(repo_root: Path, base: str, head: str) -> int:
         )
         if probe.returncode != 0:
             raise RuntimeError(f"--base/--head revision not resolvable: {rev!r}")
-    proc = subprocess.run(
+    proc = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["git", "diff", "--name-only", f"{base}..{head}"],
         cwd=str(repo_root),
         capture_output=True,

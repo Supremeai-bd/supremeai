@@ -23,7 +23,7 @@ import base64
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import time
 from typing import Any
@@ -206,7 +206,7 @@ def _gh(args: list[str]) -> str:
     ))
     for attempt in range(2):
         try:
-            return subprocess.check_output(["gh", *args], text=True, env=env,
+            return subprocess.check_output(["gh", *args], text=True, env=env,  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
                                            stderr=subprocess.PIPE, timeout=25)
         except subprocess.CalledProcessError as exc:
             transient = any(marker in (exc.stderr or "").lower() for marker in (
@@ -262,7 +262,7 @@ def _ensure_label(repo: str, name: str, color: str, dry: bool) -> None:
     if dry:
         print(f"[dry] ensure label {repo}:{name}")
         return
-    subprocess.run(
+    subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["gh", "api", "-X", "POST", f"repos/Supremeai-bd/{repo}/labels",
          "-f", f"name={name}", "-f", f"color={color}"],
         check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -274,7 +274,7 @@ def _set_labels(repo: str, pr: int, labels: list[str], dry: bool) -> None:
         print(f"[dry] set {repo}#{pr} → {labels}")
         return
     body = json.dumps({"labels": labels})
-    subprocess.run(
+    subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["gh", "api", "-X", "PUT", f"repos/Supremeai-bd/{repo}/issues/{pr}/labels", "--input", "-"],
         check=True, input=body, text=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
@@ -410,7 +410,7 @@ def _pr_live_meta(repo: str, pr_num: int) -> tuple[set[str] | None, str, bool]:
     ci_failed = False
     for attempt in range(max(1, _UNKNOWN_MERGEABLE_RETRIES)):
         try:
-            out = subprocess.check_output(
+            out = subprocess.check_output(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 [
                     "gh", "pr", "view", str(pr_num),
                     "--repo", f"Supremeai-bd/{repo}",
@@ -449,7 +449,7 @@ def _stale_base_only(repo: str, pr_num: int) -> bool:
     main এগোনোয় `pr_base_changed`। এটা আসল ব্যর্থতা নয়: branch update করলেই CI নতুন base-এ চলে।
     আগে এমন PR `ci_failed` গণ্য হয়ে main-push auto-update থেকে বাদ পড়ত → rank-1 চিরকাল আটকে থাকত।"""
     try:
-        data = json.loads(subprocess.check_output(
+        data = json.loads(subprocess.check_output(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "pr", "view", str(pr_num), "--repo", f"Supremeai-bd/{repo}",
              "--json", "mergeStateStatus,statusCheckRollup"],
             text=True, stderr=subprocess.DEVNULL, timeout=15,
@@ -644,7 +644,7 @@ def drain_follower_prs(
         if not ok:
             continue
         try:
-            raw = subprocess.check_output(
+            raw = subprocess.check_output(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 [
                     "gh", "pr", "view", str(pr_num),
                     "--repo", f"Supremeai-bd/{repo}",
@@ -684,7 +684,7 @@ def drain_follower_prs(
             if dry:
                 merged.append(pr_num)
                 continue
-            rc = subprocess.call(
+            rc = subprocess.call(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 [
                     "gh", "pr", "merge", str(pr_num),
                     "--repo", f"Supremeai-bd/{repo}",
@@ -722,7 +722,7 @@ def wake_waiting_eligible_prs(
         return []
     pr_num = int(head["pr"])
     try:
-        raw = subprocess.check_output(
+        raw = subprocess.check_output(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "pr", "view", str(pr_num), "--repo", f"Supremeai-bd/{repo}",
              "--json", "headRefOid,isDraft,mergeStateStatus,statusCheckRollup"],
             text=True, stderr=subprocess.DEVNULL, timeout=15,
@@ -747,7 +747,7 @@ def wake_waiting_eligible_prs(
             return []  # বাংলা: main-push-এ BEHIND Rank-1 update করে পরের "Update only selected Rank-1" step
         if behind:
             if not dry:
-                subprocess.check_call(
+                subprocess.check_call(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                     ["gh", "api", "-X", "PUT", f"repos/Supremeai-bd/{repo}/pulls/{pr_num}/update-branch",
                      "-f", f"expected_head_sha={sha}"],
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
@@ -760,7 +760,7 @@ def wake_waiting_eligible_prs(
         if not run_id:
             return []
         if not dry:
-            subprocess.check_call(
+            subprocess.check_call(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["gh", "run", "rerun", str(run_id), "--repo", f"Supremeai-bd/{repo}"],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
             )

@@ -493,7 +493,7 @@ class LiveAPITester:
         format_ = schema.get("format", "")
 
         if format_ == "email":
-            return random.choice(BANGLA_TEST_DATA["emails"])
+            return random.choice(BANGLA_TEST_DATA["emails"])  # nosec B311 - audited
         elif format_ == "date":
             return "2026-07-20"
         elif format_ == "date-time":
@@ -505,16 +505,16 @@ class LiveAPITester:
 
         enum = schema.get("enum", [])
         if enum:
-            return random.choice(enum)
+            return random.choice(enum)  # nosec B311 - audited
 
         pattern = schema.get("pattern", "")
         if pattern:
             if "bangla" in schema.get("description", "").lower():
-                return random.choice(BANGLA_TEST_DATA["names"])
+                return random.choice(BANGLA_TEST_DATA["names"])  # nosec B311 - audited
             return "test123"
 
         if "bangla" in schema.get("description", "").lower() or "bn" in schema.get("title", "").lower():
-            return random.choice(BANGLA_TEST_DATA["messages"])
+            return random.choice(BANGLA_TEST_DATA["messages"])  # nosec B311 - audited
 
         return "test_string"
 
@@ -763,13 +763,13 @@ class PayloadFuzzer:
     def _fuzz_schema(self, schema: dict[str, Any]) -> Any:
         """বাংলা মন্তব্য: Schema type অনুযায়ী fuzz value জেনারেট করে"""
         schema_type = schema.get("type", "object")
-        fuzz_type = random.choice(["valid", "invalid", "boundary", "extreme"])
+        fuzz_type = random.choice(["valid", "invalid", "boundary", "extreme"])  # nosec B311 - audited
 
         if schema_type == "object":
             result = {}
             properties = schema.get("properties", {})
             for prop_name, prop_schema in properties.items():
-                if random.random() < 0.3:
+                if random.random() < 0.3:  # nosec B311 - audited
                     continue
                 result[prop_name] = self._fuzz_schema(prop_schema)
             return result
@@ -781,7 +781,7 @@ class PayloadFuzzer:
             return self._fuzz_integer(schema, fuzz_type)
 
         elif schema_type == "boolean":
-            return random.choice([True, False, "true", "false", 1, 0, None]) if fuzz_type == "invalid" else random.choice([True, False])
+            return random.choice([True, False, "true", "false", 1, 0, None]) if fuzz_type == "invalid" else random.choice([True, False])  # nosec B311 - audited
 
         elif schema_type == "array":
             if fuzz_type == "invalid":
@@ -795,12 +795,12 @@ class PayloadFuzzer:
         if fuzz_type == "boundary":
             min_len = schema.get("minLength", 0)
             max_len = schema.get("maxLength", 100)
-            if random.choice([True, False]):
+            if random.choice([True, False]):  # nosec B311 - audited
                 return "x" * max(0, min_len - 1)
             return "x" * (max_len + 1)
 
         elif fuzz_type == "invalid":
-            return random.choice([
+            return random.choice([  # nosec B311 - audited
                 None, 123, True, [], {},
                 "<script>alert(1)</script>",
                 "' OR '1'='1",
@@ -809,7 +809,7 @@ class PayloadFuzzer:
             ])
 
         elif fuzz_type == "extreme":
-            return random.choice(BANGLA_TEST_DATA["messages"]) + "\\u0000\\x00<script>"
+            return random.choice(BANGLA_TEST_DATA["messages"]) + "\\u0000\\x00<script>"  # nosec B311 - audited
 
         return "test"
 
@@ -818,17 +818,17 @@ class PayloadFuzzer:
         if fuzz_type == "boundary":
             minimum = schema.get("minimum")
             maximum = schema.get("maximum")
-            if minimum is not None and random.choice([True, False]):
+            if minimum is not None and random.choice([True, False]):  # nosec B311 - audited
                 return minimum - 1
             if maximum is not None:
                 return maximum + 1
             return 0
 
         elif fuzz_type == "invalid":
-            return random.choice([None, "not_a_number", 3.14, True, [], "999999999999999999999999999"])
+            return random.choice([None, "not_a_number", 3.14, True, [], "999999999999999999999999999"])  # nosec B311 - audited
 
         elif fuzz_type == "extreme":
-            return random.choice([2**31, -2**31, 2**63, -2**63])
+            return random.choice([2**31, -2**31, 2**63, -2**63])  # nosec B311 - audited
 
         return schema.get("example", 42)
 

@@ -50,7 +50,7 @@ from __future__ import annotations
 import argparse
 import ast
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -390,7 +390,7 @@ def _load_committed_index() -> Optional[str]:
     still covers that context.
     """
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 B607 - subprocess.run with static list-argv tool invocation (repo-owned tools, no user input)
             ["git", "-C", str(REPO_ROOT), "show", "HEAD:./scripts/ops/_INDEX.md"],
             cwd=REPO_ROOT,
             capture_output=True,

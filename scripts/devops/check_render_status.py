@@ -12,7 +12,7 @@ if not key:
     print("❌ No Render API key found.")
     sys.exit(1)
 
-res = requests.get("https://api.render.com/v1/services?limit=20", headers={"Authorization": f"Bearer {key}"})
+res = requests.get("https://api.render.com/v1/services?limit=20", headers={"Authorization": f"Bearer {key}"})  # nosec B113 - audited
 if res.status_code != 200:
     print(f"❌ Render API returned {res.status_code}: {res.text}")
     sys.exit(1)

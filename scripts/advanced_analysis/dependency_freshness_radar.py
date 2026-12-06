@@ -21,7 +21,7 @@ Dependency Freshness Radar — SupremeAI Codebase
 
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -163,7 +163,7 @@ def categorize_dep(name: str) -> str:
 def run_git(args: list[str], timeout: int = 15) -> str:
     """git কমান্ড চালায় ও আউটপুট রিটার্ন করে। ত্রুটি হলে খালি স্ট্রিং দেয়।"""
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             ["git", "-C", str(REPO_ROOT)] + args,
             capture_output=True,
             text=True,

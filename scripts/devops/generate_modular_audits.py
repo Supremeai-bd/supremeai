@@ -37,7 +37,7 @@ Key upgrades over v2.0:
 
 import argparse
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -484,7 +484,7 @@ def _get_git_log(filepath: Path, root_path: Path) -> str:
     """বাংলা মন্তব্য: ফাইলের সর্বশেষ ৩টি git commit সংক্ষিপ্তভাবে দেখায়।"""
     try:
         rel = str(filepath.relative_to(root_path)).replace("\\", "/")
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "log", "--oneline", "-3", "--", rel],
             capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=root_path, timeout=5,
         )

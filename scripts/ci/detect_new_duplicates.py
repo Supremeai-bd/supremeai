@@ -35,7 +35,7 @@ import json
 import os
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tarfile
 import tempfile
@@ -366,8 +366,11 @@ def resolve_jscpd(command: str, allow_npx: bool) -> list[str]:
 
 def run_command(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     print("[duplicate-regression] $", " ".join(command))
+    # বাংলা মন্তব্য: Windows-এ jscpd হলো npm .cmd shim — .cmd ফাইল সরাসরি
+    # CreateProcess-এ চালানো যায় না, তাই shell=True অপরিহার্য; command সম্পূর্ণ
+    # আভ্যন্তরীণভাবে গঠিত (নিচের _resolve_command, user input নেই)।
     use_shell = sys.platform == "win32"
-    return subprocess.run(command, cwd=cwd, text=True, check=False, shell=use_shell)
+    return subprocess.run(command, cwd=cwd, text=True, check=False, shell=use_shell)  # nosec B602 - internal jscpd argv; shell=True required for Windows npm .cmd shims
 
 
 def _norm(path_str: str) -> str:
@@ -397,7 +400,7 @@ def clone_from_json(item: dict[str, Any], kind: str) -> Clone:
 
 def _git_output(root: Path, *args: str, text: bool = True) -> subprocess.CompletedProcess:
     """বাংলা: existing diff ও advisory inventory একই shell-free Git runner reuse করে।"""
-    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=text, check=False)
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=text, check=False)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
 
 def _changed_files_against_base(base_ref: str, root: Path) -> set[str] | None:
@@ -482,7 +485,7 @@ def _isolated_clone_exists(
     trust only that result.
     """
     # বাংলা মন্তব্য: Git-প্রমাণিত rename-এ পুরনো blob পড়ি; basename অনুমান নয়।
-    rename_diff = subprocess.run(
+    rename_diff = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["git", "diff", "--name-status", "--find-renames", "--diff-filter=R", "-z", base_ref, "--"],
         cwd=root, capture_output=True, text=True, check=False,
     )
@@ -494,7 +497,7 @@ def _isolated_clone_exists(
     try:
         for rel in (clone.file_a, clone.file_b):
             base_path = renamed_from.get(rel, rel)
-            res = subprocess.run(
+            res = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["git", "show", f"{base_ref}:{base_path}"],
                 cwd=root,
                 capture_output=True,
@@ -613,7 +616,7 @@ def write_summary(path: Path, base_ref: str, results: Iterable[PassResult]) -> N
 def _add_baseline_worktree(base_ref: str, root: Path) -> Path:
     parent = Path(tempfile.mkdtemp(prefix="jscpd-baseline-"))
     wt_path = parent / "wt"
-    res = subprocess.run(
+    res = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["git", "worktree", "add", "--detach", str(wt_path), base_ref],
         cwd=root,
         capture_output=True,
@@ -629,7 +632,7 @@ def _add_baseline_worktree(base_ref: str, root: Path) -> Path:
 
 
 def _remove_baseline_worktree(wt_path: Path, root: Path) -> None:
-    subprocess.run(
+    subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["git", "worktree", "remove", "--force", str(wt_path)],
         cwd=root,
         capture_output=True,
@@ -945,7 +948,7 @@ def run_jscpd(scan_root: Path, out_dir: Path, min_lines: int, min_tokens: int, s
                 "--kind", kind,
                 "--similarity", str(similarity),
             ]
-            result = subprocess.run(command, cwd=str(scan_root), check=False, capture_output=True, text=True)
+            result = subprocess.run(command, cwd=str(scan_root), check=False, capture_output=True, text=True)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
             # বাংলা: 1 = clone threshold; 2+/signal fatal, JSON থাকলেও valid scan নয়।
             if result.returncode not in (0, 1) or not report.is_file():
                 raise RuntimeError(f"jscpd failed to produce fresh {report.name} (exit {result.returncode})")
@@ -983,7 +986,7 @@ def fetch_public_snapshot(repo: str, ref: str, workdir: Path) -> tuple[str, Path
     dest = workdir / "public-src.tar.gz"
     public_tree = workdir / "scan" / "public"
     try:
-        with urllib.request.urlopen(tar_url, timeout=60) as resp, dest.open("wb") as fh:
+        with urllib.request.urlopen(tar_url, timeout=60) as resp, dest.open("wb") as fh:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             shutil.copyfileobj(resp, fh)
         with tarfile.open(dest, "r:gz") as archive:
             _extract_source_snapshot(archive, public_tree, strip_root=True)
@@ -993,7 +996,7 @@ def fetch_public_snapshot(repo: str, ref: str, workdir: Path) -> tuple[str, Path
 
 
 def _get_json(url: str) -> dict[str, Any]:
-    with urllib.request.urlopen(url, timeout=30) as resp:
+    with urllib.request.urlopen(url, timeout=30) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         return json.loads(resp.read().decode("utf-8"))
 
 
@@ -1002,7 +1005,7 @@ def snapshot_private(root: Path, workdir: Path) -> Path:
     dest = workdir / "main-src.tar"
     main_tree = workdir / "scan" / "main"
     try:
-        res = subprocess.run(["git", "archive", "HEAD", "-o", str(dest)], cwd=str(root), capture_output=True, text=True, check=False)
+        res = subprocess.run(["git", "archive", "HEAD", "-o", str(dest)], cwd=str(root), capture_output=True, text=True, check=False)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         if res.returncode != 0:
             raise RuntimeError(f"git archive failed: {res.stderr.strip()}")
         with tarfile.open(dest, "r") as archive:

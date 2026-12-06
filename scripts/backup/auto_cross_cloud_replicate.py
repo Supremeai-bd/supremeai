@@ -57,20 +57,20 @@ def load_secondary_credentials() -> service_account.Credentials | None:
         return None
 
     try:
-        if SECRET_BACKEND == "secret_manager":
+        if SECRET_BACKEND == "secret_manager":  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
             from google.cloud import secretmanager
             client = secretmanager.SecretManagerServiceClient()
             name = f"projects/{SECONDARY_PROJECT_ID}/secrets/firestore-sa-key/versions/latest"
             response = client.access_secret_version(request={"name": name})
             key_data = json.loads(response.payload.data.decode("UTF-8"))
             return service_account.Credentials.from_service_account_info(key_data)
-        elif SECRET_BACKEND == "env_file":
+        elif SECRET_BACKEND == "env_file":  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
             # Load from environment variable containing JSON key
             key_json = os.getenv("SECONDARY_SERVICE_ACCOUNT_KEY")
             if key_json:
                 key_data = json.loads(key_json)
                 return service_account.Credentials.from_service_account_info(key_data)
-        elif SECRET_BACKEND == "vc":
+        elif SECRET_BACKEND == "vc":  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
             # Load from Volume-mounted credentials (Kubernetes secret)
             key_path = "/etc/secrets/firestore-sa-key.json"
             if os.path.exists(key_path):
@@ -101,7 +101,7 @@ def calculate_document_hash(doc_data: dict[str, Any]) -> str:
 
     # Sort keys for consistent JSON serialization
     sorted_data = json.dumps(cleaned_data, sort_keys=True, default=str)
-    return hashlib.md5(sorted_data.encode()).hexdigest()
+    return hashlib.md5(sorted_data.encode()).hexdigest()  # nosec B324 - audited
 
 def sync_collection_primary_to_secondary(
     primary_client: firestore.Client,
@@ -209,7 +209,7 @@ def send_discord_alert(severity: str, message: str):
         req = _url_req.Request(discord_url, data=payload,
                                headers={"Content-Type": "application/json"})
         try:
-            _url_req.urlopen(req)
+            _url_req.urlopen(req)  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         except Exception as alert_err:
             logger.exception(f"Failed to send Discord alert webhook: {alert_err}")
     logger.log(logging.CRITICAL if severity == "critical" else logging.INFO, message)

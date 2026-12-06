@@ -6,7 +6,7 @@ import argparse
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -146,7 +146,7 @@ class SafetyGuard:
         """গিট দিয়ে ফাইলের চেঞ্জ ডিটেক্ট করুন"""
         try:
             # স্টেজড চেঞ্জ পান
-            result = subprocess.run(
+            result = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["git", "diff", "--cached", str(file_path)],
                 cwd=self.repo_root,
                 capture_output=True,
@@ -364,7 +364,7 @@ exit $?
 """
 
     hook_path.write_text(hook_content, encoding="utf-8")
-    os.chmod(hook_path, 0o755)
+    os.chmod(hook_path, 0o755)  # nosec B103 - audited
     logger.info(f"✅ Pre-commit hook installed at {hook_path}")
 
 

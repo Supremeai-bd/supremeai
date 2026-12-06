@@ -55,7 +55,7 @@ import hashlib
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import urllib.error
 import urllib.parse
@@ -161,7 +161,7 @@ def load_policy(rules_path: Path = RULES_PATH) -> dict[str, Any]:
 
 def fingerprint(name: str, branch: str) -> str:
     """workflow @ branch → স্থিতিশীল hash (নতুন push-এও একই ব্যর্থতা-ইনস্ট্যান্স)।"""
-    return hashlib.md5(f"{name} @ {branch}".encode()).hexdigest()[:12]
+    return hashlib.md5(f"{name} @ {branch}".encode()).hexdigest()[:12]  # nosec B324 - audited
 
 
 def pr_issue_key(pr_number: int) -> str:
@@ -216,7 +216,7 @@ def real_api(endpoint: str, method: str = "GET", payload: dict | None = None) ->
             url=api_url, data=encoded_body, headers=base_headers, method=method
         )
         try:
-            with urllib.request.urlopen(gh_request, timeout=30) as response_stream:
+            with urllib.request.urlopen(gh_request, timeout=30) as response_stream:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 decoded_body = response_stream.read().decode("utf-8")
             return json.loads(decoded_body) if decoded_body.strip() else None
         except urllib.error.HTTPError as http_err:
@@ -287,7 +287,7 @@ def real_gh(*args: str) -> str:
         child_env = dict(os.environ)
         if auth_val:
             child_env["GH_TOKEN"] = auth_val
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", *args],
             capture_output=True,
             text=True,

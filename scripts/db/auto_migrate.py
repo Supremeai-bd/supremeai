@@ -9,7 +9,7 @@ Can be used at startup or as part of a CI/CD pipeline.
 """
 
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -31,7 +31,7 @@ def run_migrations() -> None:
     # Run the migration command
     try:
         print("Running database migrations...")
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["alembic", "upgrade", "head"],
             check=True,
             capture_output=True,

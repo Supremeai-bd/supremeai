@@ -103,43 +103,43 @@ def _self_test() -> int:
 
     # পাস: অপরিবর্তিত / shrink (pending মাইগ্রেট হয়ে কমেছে; চোকপয়েন্ট অক্ষত)
     ok, fails = check_growth(base, clone())
-    assert ok, fails
+    assert ok, fails  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     shrunk = clone()
     shrunk["files"] = [f for f in shrunk["files"] if f["chokepoint"]]
     shrunk["totals"] = {"files_with_provider_keys": 1, "pending_migration": 0, "roles": {"send": 1}}
     shrunk["pending_migration_paths"] = []
     ok, fails = check_growth(base, shrunk)
-    assert ok, f"shrink must pass: {fails}"
+    assert ok, f"shrink must pass: {fails}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # নিয়ম ১: নতুন call-site
     grown = clone()
     grown["files"].append({"path": "new/b.py", "role": "send", "providers": [], "chokepoint": False})
     ok, fails = check_growth(base, grown)
-    assert not ok and any("NEW key call-site" in f for f in fails)
+    assert not ok and any("NEW key call-site" in f for f in fails)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # নিয়ম ২: pending বৃদ্ধি
     grown = clone()
     grown["totals"]["pending_migration"] = 2
     ok, fails = check_growth(base, grown)
-    assert not ok and any("pending_migration grew" in f for f in fails)
+    assert not ok and any("pending_migration grew" in f for f in fails)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # নিয়ম ৩: chokepoint drift
     grown = clone()
     grown["files"] = [f for f in grown["files"] if not f["chokepoint"]]
     grown["files"].append({"path": "other/c.py", "role": "send", "providers": [], "chokepoint": True})
     ok, fails = check_growth(base, grown)
-    assert not ok and any("chokepoint set drifted" in f for f in fails)
+    assert not ok and any("chokepoint set drifted" in f for f in fails)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # নিয়ম ৪: মোট বৃদ্ধি (নতুন config-ফাইলও গণনায় পড়ে)
     grown = clone()
     grown["totals"]["files_with_provider_keys"] = 3
     ok, fails = check_growth(base, grown)
-    assert not ok and any("grew" in f for f in fails)
+    assert not ok and any("grew" in f for f in fails)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # run_guard fail-closed: অনুপস্থিত baseline
     with tempfile.TemporaryDirectory() as tmp:
         ok, fails = run_guard(Path(tmp), Path(tmp) / "absent.json")
-        assert not ok and "baseline missing" in fails[0]
+        assert not ok and "baseline missing" in fails[0]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     print("provider_key_growth_guard self-test: PASS (4 rules fail-closed + shrink passes)")
     return 0

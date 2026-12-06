@@ -25,7 +25,7 @@ def get_json(url: str, token: str) -> dict:
         "User-Agent": "SupremeAI-CI-Preflight/1.0",
     }
     req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=15) as res:
+    with urllib.request.urlopen(req, timeout=15) as res:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         return json.loads(res.read().decode("utf-8"))
 
 

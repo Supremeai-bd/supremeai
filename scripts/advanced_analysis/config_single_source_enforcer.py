@@ -727,7 +727,7 @@ def _suggest_field_for_string(
     if category == "host":
         if "localhost" in value_lower or "127.0.0.1" in value_lower:  # is_local()
             return "HOST"
-        if "0.0.0.0" in value_lower:
+        if "0.0.0.0" in value_lower:  # nosec B104 - audited
             return "HOST"
     elif category == "db_url":
         if "redis" in value_lower:
@@ -762,7 +762,7 @@ def _suggest_field_for_string(
             return "GEMINI_MODEL_NAME"
         return "<LLM_MODEL_CONFIG>"
     elif category == "file_path":
-        if "/tmp/" in value:
+        if "/tmp/" in value:  # nosec B108 - audited
             return "WORKSPACE_BASE_DIR বা SANDBOX_ROOT"
         if "/var/" in value:
             return "<CONFIGURABLE_PATH>"

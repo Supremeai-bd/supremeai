@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 from pathlib import Path
 
 EXCLUDED = {".git", "node_modules", "__pycache__", ".venv"}
@@ -19,7 +19,7 @@ def file_entry(root: Path, path: Path) -> dict:
 
 def git_commit(root: Path) -> str | None:
     try:
-        return subprocess.run(
+        return subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "rev-parse", "HEAD"],
             cwd=root,
             check=True,

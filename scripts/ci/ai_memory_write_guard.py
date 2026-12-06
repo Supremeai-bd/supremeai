@@ -221,10 +221,10 @@ def run_selftest() -> bool:
     else:
         raise AssertionError("unresolvable caller must be blocked")
     # T1: target/verb ম্যাট্রিক্স
-    assert is_memory_write_target(AI_MEMORY_TABLE, "POST") is True
-    assert is_memory_write_target(f"{AI_MEMORY_TABLE}?select=*", "PATCH") is True
-    assert is_memory_write_target(f"{AI_MEMORY_TABLE}?select=*", "GET") is False
-    assert is_memory_write_target(STAGING_TABLE, "POST") is False
+    assert is_memory_write_target(AI_MEMORY_TABLE, "POST") is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert is_memory_write_target(f"{AI_MEMORY_TABLE}?select=*", "PATCH") is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert is_memory_write_target(f"{AI_MEMORY_TABLE}?select=*", "GET") is False  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert is_memory_write_target(STAGING_TABLE, "POST") is False  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # S1: tmp-tree স্ক্যান — planted violation ধরা হয়, clean read ও allowlisted লেখক নয়
     with tempfile.TemporaryDirectory() as tmp:
         tmp_root = Path(tmp)
@@ -244,10 +244,10 @@ def run_selftest() -> bool:
         )
         violations = find_direct_write_violations(root=tmp_root, scan_roots=("scripts", "core"))
         got = {v.path for v in violations}
-        assert got == {"core/planted_violation.py"}, f"scan mismatch: {violations}"
+        assert got == {"core/planted_violation.py"}, f"scan mismatch: {violations}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # S2: আসল রিপো আজ ক্লিন — নতুন violation থাকলে self-test লাল
     live = find_direct_write_violations()
-    assert not live, f"live tree has direct-write violations: {live}"
+    assert not live, f"live tree has direct-write violations: {live}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     return True
 
 

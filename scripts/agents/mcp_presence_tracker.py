@@ -42,7 +42,7 @@ def get_mcp_clients() -> list[dict]:
             headers={"Authorization": f"Bearer {tower_token}"} if tower_token else {},
         )
         import urllib.error
-        with urllib.request.urlopen(req, timeout=5) as resp:
+        with urllib.request.urlopen(req, timeout=5) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             data = json.loads(resp.read())
             return data.get("clients", [])
     except Exception:

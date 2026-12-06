@@ -17,7 +17,7 @@ def main() -> int:
             continue
         try:
             rec = json.loads(line)
-        except Exception:
+        except ValueError:  # nosec B112 - skip malformed JSONL line
             continue
         counts[rec.get("skill", "?")] += 1
     for skill, n in sorted(counts.items(), key=lambda kv: -kv[1]):

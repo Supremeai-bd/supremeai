@@ -16,7 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import shlex
-import subprocess
+import subprocess  # nosec B404 - shell=False with shlex.split argv list
 import time
 from pathlib import Path
 from typing import Any
@@ -38,7 +38,7 @@ def load_intent(path: Path) -> dict[str, Any] | None:
 def _run_cmd(cmd: str, cwd: Path, timeout: int = 300) -> tuple[int, str]:
     try:
         args = shlex.split(cmd) if isinstance(cmd, str) else cmd
-        p = subprocess.run(
+        p = subprocess.run(  # nosec B603 - shell=False with shlex.split argv list
             args, cwd=cwd, shell=False, capture_output=True, timeout=timeout, check=False
         )
         return p.returncode, (p.stderr or b"").decode("utf-8", errors="replace")[:200]

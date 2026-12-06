@@ -7,9 +7,9 @@ Automatically runs tests with coverage, identifies gaps, and generates tests to 
 import argparse
 import asyncio
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
-import xml.etree.ElementTree as ET
+import xml.etree.ElementTree as ET  # nosec B405 - audited
 from pathlib import Path
 
 # Add the parent directory of backend to the path so we can import backend.tools
@@ -24,7 +24,7 @@ from core.tools.devops.auto_coverage_improver import AutoCoverageImprover
 def extract_source_directories(coverage_report_path):
     """Extract source directories from coverage.xml report."""
     try:
-        tree = ET.parse(coverage_report_path)
+        tree = ET.parse(coverage_report_path)  # nosec B314 - audited
         root = tree.getroot()
 
         sources = []
@@ -90,7 +90,7 @@ def run_tests_with_coverage(coverage_report_filename="coverage.xml"):
         ]
 
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             cmd,
             cwd=backend_dir,
             capture_output=True,

@@ -49,7 +49,7 @@ def _http_probe(url: str) -> dict:
     start = time.monotonic()
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "supremeai-evidence-probe/1.0"})
-        with urllib.request.urlopen(req, timeout=PROBE_TIMEOUT_S) as resp:
+        with urllib.request.urlopen(req, timeout=PROBE_TIMEOUT_S) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             body = resp.read(512).decode("utf-8", errors="replace")
             return {
                 "ok": 200 <= resp.status < 300,

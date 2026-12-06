@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import argparse
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -150,7 +150,7 @@ def create_issue(title: str, body: str, labels: list[str], dry_run: bool = False
         print("--------------------------\n")
         return "dry-run-url"
 
-    res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     if res.returncode != 0:
         print(f"❌ Error creating issue: {res.stderr}", file=sys.stderr)
         sys.exit(res.returncode)

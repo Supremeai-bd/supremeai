@@ -254,7 +254,7 @@ def urgent_bypass(items) -> tuple:
 def self_test() -> bool:
     # schedule invariants (issue #514 Tier 4 — verbatim order)
     assert_no_overlap()
-    assert [s.satellite for s in ROLLING_SCHEDULE] == (
+    assert [s.satellite for s in ROLLING_SCHEDULE] == (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         [
             "open",
             "studio",
@@ -269,7 +269,7 @@ def self_test() -> bool:
             "sdk",
         ]
     )
-    assert [s.minute for s in ROLLING_SCHEDULE] == list(range(0, 110, 10))
+    assert [s.minute for s in ROLLING_SCHEDULE] == list(range(0, 110, 10))  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     try:
         assert_no_overlap((ROLLING_SCHEDULE[0], ROLLING_SCHEDULE[0]))
         raise AssertionError("duplicate schedule must be rejected")
@@ -289,11 +289,11 @@ def self_test() -> bool:
         pass
 
     # canonical repo names (incl. the issue's supremeai-infra alias)
-    assert full_repo_name("open") == "Supremeai-bd/supremeai"
-    assert full_repo_name("studio") == "Supremeai-bd/supremeai-studio"
-    assert full_repo_name("infra") == "Supremeai-bd/supremeai-infrastructure"
-    assert full_repo_name("supremeai-infra") == "Supremeai-bd/supremeai-infrastructure"
-    assert full_repo_name(" SDK ") == "Supremeai-bd/supremeai-sdk"
+    assert full_repo_name("open") == "Supremeai-bd/supremeai"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert full_repo_name("studio") == "Supremeai-bd/supremeai-studio"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert full_repo_name("infra") == "Supremeai-bd/supremeai-infrastructure"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert full_repo_name("supremeai-infra") == "Supremeai-bd/supremeai-infrastructure"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert full_repo_name(" SDK ") == "Supremeai-bd/supremeai-sdk"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     for bad in ("core", "", "unknown", "Supremeai-bd/supremeai"):
         try:
             full_repo_name(bad)
@@ -303,19 +303,19 @@ def self_test() -> bool:
 
     # deterministic slot resolution — fixed epoch math, cycle wrap exact
     epoch = _dt.datetime(1970, 1, 1, tzinfo=_dt.timezone.utc)
-    assert active_slot(epoch).satellite == "open"  # minute 0 of cycle 0
+    assert active_slot(epoch).satellite == "open"  # minute 0 of cycle 0  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     t10 = epoch + _dt.timedelta(minutes=10)
-    assert active_slot(t10).satellite == "studio"
+    assert active_slot(t10).satellite == "studio"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     t109 = epoch + _dt.timedelta(minutes=109)
-    assert active_slot(t109).satellite == "sdk"  # last slot of the cycle
+    assert active_slot(t109).satellite == "sdk"  # last slot of the cycle  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     t110 = epoch + _dt.timedelta(minutes=110)
-    assert active_slot(t110).satellite == "open"  # exact wrap
+    assert active_slot(t110).satellite == "open"  # exact wrap  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     t115 = epoch + _dt.timedelta(minutes=115)
-    assert active_slot(t115).satellite == "open"  # 5 min into the wrapped open slot
+    assert active_slot(t115).satellite == "open"  # 5 min into the wrapped open slot  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     t120 = epoch + _dt.timedelta(minutes=120)
-    assert active_slot(t120).satellite == "studio"  # second slot of the next cycle
+    assert active_slot(t120).satellite == "studio"  # second slot of the next cycle  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     naive = _dt.datetime(1970, 1, 1, 0, 30)  # intentional naive datetime for fallback test
-    assert active_slot(naive).satellite == "api"  # naive == UTC, minute 30
+    assert active_slot(naive).satellite == "api"  # naive == UTC, minute 30  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     try:
         active_slot("now")
         raise AssertionError("non-datetime must be rejected")
@@ -324,8 +324,8 @@ def self_test() -> bool:
 
     # slot bounds
     start, end = slot_bounds(t115)
-    assert (end - start).total_seconds() == SLOT_MINUTES * 60
-    assert start <= t115.replace(tzinfo=_dt.timezone.utc) < end or (
+    assert (end - start).total_seconds() == SLOT_MINUTES * 60  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert start <= t115.replace(tzinfo=_dt.timezone.utc) < end or (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         start <= t115.replace(tzinfo=_dt.timezone.utc) + _dt.timedelta(seconds=1) <= end
     )
 
@@ -343,8 +343,8 @@ def self_test() -> bool:
         parents=parents,
         commit_files=commit_files,
     )
-    assert plan.target == "Supremeai-bd/supremeai"
-    assert plan.shas == (head, mid)
+    assert plan.target == "Supremeai-bd/supremeai"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert plan.shas == (head, mid)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # conflict → fail closed
     try:
         plan_consolidation(
@@ -396,8 +396,8 @@ def self_test() -> bool:
             self.urgent = urgent
 
     picked = urgent_bypass([_Item(True), _Item(False), _Item(True)])
-    assert len(picked) == 2 and all(i.urgent for i in picked)
-    assert urgent_bypass([]) == ()
+    assert len(picked) == 2 and all(i.urgent for i in picked)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert urgent_bypass([]) == ()  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     print("self-test OK — staggered_rolling_train (issue #514 Tier 4)")
     return True

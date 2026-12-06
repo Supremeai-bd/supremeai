@@ -100,7 +100,7 @@ def scan_used_keys(root: str) -> set[str]:
             try:
                 with open(path, 'r', encoding='utf-8', errors='ignore') as fh:
                     content = fh.read()
-            except Exception:
+            except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
                 continue
             for rx in REGEXES:
                 for m in rx.findall(content):

@@ -258,15 +258,15 @@ def self_test() -> bool:
 
     # D1 decisions
     d = quarantine_decision(admin, 42)
-    assert not d.allowed and d.code == DENIAL_CODE
-    assert d.execution_lane == LANE_ADMIN
-    assert d.message == (
+    assert not d.allowed and d.code == DENIAL_CODE  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert d.execution_lane == LANE_ADMIN  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert d.message == (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         "CLAIM_DENIED_ADMIN_ONLY: Issue #42 is strictly "
         "reserved for human Admin execution. Autonomous "
         "bots cannot claim."
     ), d.message
     ok = quarantine_decision(swarm, 43)
-    assert ok.allowed and ok.code == GRANT_CODE and ok.execution_lane == LANE_SWARM
+    assert ok.allowed and ok.code == GRANT_CODE and ok.execution_lane == LANE_SWARM  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Fail-closed casing variants
     for variant in (
@@ -274,7 +274,7 @@ def self_test() -> bool:
         "AUTHORITY:ADMIN-ONLY",
         " authority:admin-only ",
     ):
-        assert not quarantine_decision([variant], 44).allowed, variant
+        assert not quarantine_decision([variant], 44).allowed, variant  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # D2 pick-next filter
     queue = [
@@ -285,45 +285,45 @@ def self_test() -> bool:
         {"number": 4},
     ]
     eligible, quarantined = filter_pick_next(queue)
-    assert [c["number"] for c in eligible] == [1]
-    assert {q["candidate"]["number"] for q in quarantined} == {2, 3, "bad", 4}
-    assert any(q["reason"] == ADMIN_ONLY_LABEL for q in quarantined)
-    assert any(q["reason"] == "malformed" for q in quarantined)
-    assert filter_pick_next([]) == ([], [])
+    assert [c["number"] for c in eligible] == [1]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert {q["candidate"]["number"] for q in quarantined} == {2, 3, "bad", 4}  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert any(q["reason"] == ADMIN_ONLY_LABEL for q in quarantined)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert any(q["reason"] == "malformed" for q in quarantined)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert filter_pick_next([]) == ([], [])  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # D3 queue marking
-    assert work_queue_marking(admin) == {
+    assert work_queue_marking(admin) == {  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         "claimable": False,
         "executionLane": LANE_ADMIN,
     }
-    assert work_queue_marking(swarm) == {"claimable": True, "executionLane": LANE_SWARM}
+    assert work_queue_marking(swarm) == {"claimable": True, "executionLane": LANE_SWARM}  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # D4 CI claim gate
     blocked, msg = ci_claim_gate(True, admin, 42)
-    assert not blocked and "CI CLAIM GATE" in msg and "42" in msg
-    assert ci_claim_gate(False, admin, 42)[0] is True  # admin's own PR
-    assert ci_claim_gate(True, swarm, 43)[0] is True  # not admin-only
-    assert ci_claim_gate(True, None)[0] is True  # no labels
+    assert not blocked and "CI CLAIM GATE" in msg and "42" in msg  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert ci_claim_gate(False, admin, 42)[0] is True  # admin's own PR  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert ci_claim_gate(True, swarm, 43)[0] is True  # not admin-only  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert ci_claim_gate(True, None)[0] is True  # no labels  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Malformed labels fail closed
     captured: list[str] = []
     for bad in ("authority:admin-only", {"a": 1}, 7):
         try:
             is_admin_only(bad)  # type: ignore[arg-type]
-            assert False, bad
+            assert False, bad  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         except ValueError as exc:
             captured.append(str(exc))
-    assert len(captured) == 3 and all("labels" in c for c in captured)
+    assert len(captured) == 3 and all("labels" in c for c in captured)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Domain-scope check
     dd = domain_scope_decision("studio", ["studio", "vscode"], 7)
-    assert dd.allowed and dd.code == GRANT_CODE
+    assert dd.allowed and dd.code == GRANT_CODE  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     dd2 = domain_scope_decision("core", ["studio"], 8)
-    assert not dd2.allowed and dd2.code == DOMAIN_MISMATCH_CODE
-    assert domain_scope_decision(None, ["studio"], 9).code == DOMAIN_MISMATCH_CODE
-    assert extract_domain_from_labels(["domain:studio", "P1-high"]) == "studio"
-    assert extract_domain_from_labels(["repo:core"]) == "core"
-    assert extract_domain_from_labels(["enhancement"]) is None
+    assert not dd2.allowed and dd2.code == DOMAIN_MISMATCH_CODE  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert domain_scope_decision(None, ["studio"], 9).code == DOMAIN_MISMATCH_CODE  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert extract_domain_from_labels(["domain:studio", "P1-high"]) == "studio"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert extract_domain_from_labels(["repo:core"]) == "core"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert extract_domain_from_labels(["enhancement"]) is None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     return True
 
 

@@ -7,7 +7,7 @@ import argparse
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import time
 from collections import Counter
 from pathlib import Path
@@ -178,7 +178,7 @@ Api = Callable[[str], Any]
 
 
 def read_api(endpoint: str) -> Any:
-    result = subprocess.run(
+    result = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["gh", "api", "--method", "GET", endpoint],
         check=True, capture_output=True, text=True, timeout=20,
     )

@@ -34,7 +34,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -64,7 +64,7 @@ except Exception:  # pragma: no cover - standalone fallback keeps parity with SS
 
 def run_cmd(args: list[str]) -> tuple[int, str, str]:
     try:
-        res = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        res = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace")  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     except OSError as e:  # gh binary missing — the #1 sandbox failure mode; clean fail-closed, no traceback
         return 127, "", str(e)
     return res.returncode, res.stdout, res.stderr
@@ -200,15 +200,15 @@ def main() -> int:
 
     if args.self_test:
         test_dt = parse_iso_utc("2026-10-26T12:00:00Z")
-        assert test_dt.year == 2026 and test_dt.month == 10
+        assert test_dt.year == 2026 and test_dt.month == 10  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         t0 = parse_iso_utc("2026-10-26T00:00:00Z")
         row = {"number": 900, "title": "t", "updatedAt": "2026-10-25T20:00:00Z"}
         anchor = {"number": 749, "title": "a", "updatedAt": "2026-10-01T00:00:00Z"}
         bad = {"number": 901, "title": "b", "updatedAt": "garbage"}
         plan = collect_expired([row, anchor, bad, {"number": "x"}], t0, 3.0, {749})
-        assert [p["number"] for p in plan] == [900], f"collect_expired plan drifted: {plan}"
+        assert [p["number"] for p in plan] == [900], f"collect_expired plan drifted: {plan}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         if "_SSOT_TTL_HOURS" in globals():
-            assert DEFAULT_TTL_HOURS == int(_SSOT_TTL_HOURS), "DEFAULT_TTL_HOURS must mirror claim_thresholds.CLAIM_IDLE_RELEASE_HOURS"
+            assert DEFAULT_TTL_HOURS == int(_SSOT_TTL_HOURS), "DEFAULT_TTL_HOURS must mirror claim_thresholds.CLAIM_IDLE_RELEASE_HOURS"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         print("✅ claim_ttl_expirer self-test passed.")
         return 0
 

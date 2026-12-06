@@ -393,7 +393,7 @@ def _mcp_post(url, payload, session_id=None, timeout=90, token=None):
     req = urllib.request.Request(
         url, data=json.dumps(payload).encode("utf-8"), headers=headers
     )
-    resp = urllib.request.urlopen(req, timeout=timeout)
+    resp = urllib.request.urlopen(req, timeout=timeout)  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
     return resp.read().decode("utf-8"), resp.headers.get("mcp-session-id")
 
 
@@ -464,7 +464,7 @@ def send_telegram(message, token, chat_id, timeout=15):
         {"chat_id": chat_id, "text": message[:4096], "disable_web_page_preview": True}
     ).encode("utf-8")
     req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
-    resp = urllib.request.urlopen(req, timeout=timeout)
+    resp = urllib.request.urlopen(req, timeout=timeout)  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
     data = json.loads(resp.read().decode("utf-8"))
     if not data.get("ok"):
         raise RuntimeError("telegram send failed: %s" % json.dumps(data)[:200])

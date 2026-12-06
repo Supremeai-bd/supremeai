@@ -15,7 +15,7 @@ Usage:
 import argparse
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 
 # Keyword → label mapping
@@ -47,7 +47,7 @@ PRIORITY_KEYWORDS = {
 def fetch_issue(issue_num: int) -> dict:
     repo = os.environ.get("GH_REPO", "")
     os.environ.get("GH_TOKEN", "")
-    result = subprocess.run(
+    result = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["gh", "api", f"repos/{repo}/issues/{issue_num}"],
         capture_output=True, text=True, timeout=30
     )
@@ -103,7 +103,7 @@ def route_issue(issue: dict, dry_run: bool = False) -> list[str]:
         os.environ.get("GH_REPO", "")
         for label in labels_to_add:
             if label not in existing_labels:
-                subprocess.run(
+                subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                     ["gh", "issue", "edit", str(issue["number"]),
                      "--add-label", label],
                     capture_output=True, timeout=10
@@ -132,7 +132,7 @@ def ensure_sequence(issue: dict, labels_applied: list[str]) -> None:
 
     qm = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                       "issue_queue_manager.py")
-    result = subprocess.run(
+    result = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
         [sys.executable, qm, "allocate", "--issue", str(issue["number"])],
         capture_output=True, text=True, timeout=120
     )

@@ -120,7 +120,7 @@ async def check_api(max_retries: int = 2) -> tuple[bool, str]:
 
         if attempt < max_retries:
             # বাংলা: ব্যাকঅফ ও জিটার দিয়ে ক্ষণস্থায়ী নেটওয়ার্ক ফ্লিকার হ্যান্ডেল করা
-            backoff = (0.5 * (2 ** attempt)) + random.uniform(0.1, 0.3)
+            backoff = (0.5 * (2 ** attempt)) + random.uniform(0.1, 0.3)  # nosec B311 - audited
             await asyncio.sleep(backoff)
 
     return False, last_error

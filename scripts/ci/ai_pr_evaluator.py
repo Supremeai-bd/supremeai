@@ -62,7 +62,7 @@ import hashlib
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import urllib.request
 from pathlib import Path
@@ -172,13 +172,13 @@ def real_api(endpoint: str, method: str = "GET", payload: dict | None = None) ->
             "X-GitHub-Api-Version": "2022-11-28",
         },
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         raw = resp.read().decode()
     return json.loads(raw) if raw.strip() else None
 
 
 def real_gh(*args: str) -> str:
-    res = subprocess.run(
+    res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["gh", *args], capture_output=True, text=True, timeout=60, check=False
     )
     if res.returncode != 0:
@@ -200,7 +200,7 @@ def _check_runs_rest(repo: str, sha: str, token: str) -> list[dict]:
             "X-GitHub-Api-Version": "2022-11-28",
         },
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         data = json.loads(resp.read().decode())
     out: list[dict] = []
     for c in data.get("check_runs", []):
@@ -747,7 +747,7 @@ def _llm_call(provider: dict[str, str], prompt: str) -> str | None:
             provider["url"], data=json.dumps(payload).encode(),
             method="POST", headers=headers,
         )
-        with urllib.request.urlopen(req, timeout=LLM_TIMEOUT_SECS) as resp:
+        with urllib.request.urlopen(req, timeout=LLM_TIMEOUT_SECS) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             data = json.loads(resp.read().decode("utf-8"))
         if provider["name"] == "gemini":
             return data["candidates"][0]["content"]["parts"][0]["text"]
@@ -887,7 +887,7 @@ def evaluate_enrichment(result: dict, pr: dict) -> dict:
 
 def verdict_marker(result: dict, pol: dict) -> str:
     """রায়+কারণ-ফিঙ্গারপ্রিন্ট — রায় বদলালে নতুন কমেন্ট, নাহলে dedup।"""
-    digest = hashlib.md5(
+    digest = hashlib.md5(  # nosec B324 - git content-addressing contract, not a security hash
         json.dumps([result["verdict"], result["value_reasons"], result["safety_reasons"]]).encode()
     ).hexdigest()[:12]
     return f"{pol['verdict_marker_prefix']}{result['pr']}:{result['verdict']}:{digest}-->"

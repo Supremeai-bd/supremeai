@@ -6,13 +6,13 @@ import argparse
 import hashlib
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 from datetime import UTC, datetime
 from pathlib import Path
 
 
 def git_value(root: Path, *args: str) -> str:
-    result = subprocess.run(
+    result = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["git", *args],
         cwd=root,
         check=True,

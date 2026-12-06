@@ -222,7 +222,7 @@ def _default_schema_path() -> str:
 
 def _sample_inputs() -> tuple[dict, list[dict]]:
     """spec §6-এর ক্যানোনিকাল নমুনা (task #29, budget 6000) — নথির সাথে হুবহু তুলনার ভিত্তি।"""
-    policy = {"token_budget": 6000, "base_priority": 1.0, "decay_factor": 0.8, "strategy": STRATEGY}
+    policy = {"token_budget": 6000, "base_priority": 1.0, "decay_factor": 0.8, "strategy": STRATEGY}  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
     items = [
         {"kind": "constitution-doc", "label": "AGENTS.md — core constitution", "tokens": 600},
         {"kind": "constitution-doc", "label": "docs/AGENT_LOOP_SPEC.md — loop contract", "tokens": 300},
@@ -290,7 +290,7 @@ def self_test() -> int:
         except ContextSelectorError:
             check(f"negative rejected: {name}", True)
 
-    expect_error("R2 budget < constitution", {**policy, "token_budget": 500}, items)
+    expect_error("R2 budget < constitution", {**policy, "token_budget": 500}, items)  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
     expect_error("bad strategy", {**policy, "strategy": "greedy_knapsack"}, items)
     expect_error("decay_factor 0", {**policy, "decay_factor": 0}, items)
     expect_error("base_priority 1.5", {**policy, "base_priority": 1.5}, items)

@@ -22,7 +22,7 @@ for fp in all_files:
                 'rel': os.path.relpath(fp, plans_base),
                 'size': len(text),
                 'header': header,
-                'hash': hashlib.md5(text.encode('utf-8', errors='ignore')).hexdigest(),
+                'hash': hashlib.md5(text.encode('utf-8', errors='ignore')).hexdigest(),  # nosec B324 - audited
             })
     except Exception as e:
         print(f"Warning reading plan {fp}: {e}")

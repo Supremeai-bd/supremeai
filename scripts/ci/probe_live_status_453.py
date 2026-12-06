@@ -73,7 +73,7 @@ def _fetch(url: str, method: str = "GET", origin: str | None = None,
     req = urllib.request.Request(url, headers=headers, method=method)
     t0 = time.monotonic()
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             body = resp.read(65536).decode("utf-8", "replace")
             return {
                 "ok": True,
@@ -159,7 +159,7 @@ def run_probe(gateway_url: str, cors_origins: list[str], timeout: int) -> dict:
         "gateway_url": gateway_url,
         "checks": [],
         "failures": [],
-        "pass": None,
+        "pass": None,  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
         "metrics": {},
     }
 

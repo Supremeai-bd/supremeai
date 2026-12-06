@@ -242,7 +242,7 @@ class UsageReporter:
                     "transactions": 0,
                     "topups": 0,
                     "byoc": 0,
-                    "token_usage": 0,
+                    "token_usage": 0,  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
                 }
             bd = breakdown[day]
             bd["transactions"] += 1

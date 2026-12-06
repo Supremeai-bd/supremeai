@@ -29,7 +29,7 @@ def probe(name: str, url: str, attempts: int, timeout: float) -> dict:
                     "Accept": "application/json",
                 },
             )
-            with urlopen(req, timeout=timeout) as response:
+            with urlopen(req, timeout=timeout) as response:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 response.read(512)
                 status = response.status
             samples.append(round((time.perf_counter() - started) * 1000, 2))

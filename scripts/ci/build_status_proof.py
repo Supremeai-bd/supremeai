@@ -13,7 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,7 +23,7 @@ def run_missions(backend_dir: Path) -> tuple[int | None, str]:
     """বাংলা: mission suite চালিয়ে (passed, summary-line) ফেরত দেয়।"""
     env = {**os.environ, "DATABASE_URL": "sqlite+aiosqlite:///./test.db"}
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             [sys.executable, "-m", "pytest", "tests/missions/", "-q", "--no-cov"],
             cwd=backend_dir,
             env=env,
@@ -52,7 +52,7 @@ def run_missions(backend_dir: Path) -> tuple[int | None, str]:
 
 def git_sha() -> str:
     try:
-        return subprocess.run(
+        return subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
         ).stdout.strip()[:12]
     except subprocess.CalledProcessError:

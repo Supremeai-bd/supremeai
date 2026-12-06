@@ -65,7 +65,7 @@ if cf_token:
         headers={"Authorization": f"Bearer {cf_token}"},
     )
     try:
-        with urllib.request.urlopen(req) as res:
+        with urllib.request.urlopen(req) as res:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             data = json.loads(res.read().decode())
         if data.get("success") and len(data["result"]) > 0:
             new_vars["CLOUDFLARE_ZONE_ID"] = data["result"][0]["id"]
@@ -81,7 +81,7 @@ if render_token:
         headers={"Authorization": f"Bearer {render_token}", "Accept": "application/json"},
     )
     try:
-        with urllib.request.urlopen(req) as res:
+        with urllib.request.urlopen(req) as res:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             data = json.loads(res.read().decode())
         for item in data:
             svc = item["service"]

@@ -29,7 +29,7 @@ import argparse
 import os
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 from typing import NamedTuple
@@ -696,7 +696,7 @@ def auto_fix_cleanup(dry_run: bool = False) -> int:
     if critical_triggered:
         print("  ⚡ Running git gc --auto --prune=now ...")
         try:
-            result = subprocess.run(
+            result = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["git", "gc", "--auto", "--prune=now"],
                 cwd=ROOT,
                 capture_output=True,

@@ -17,7 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 from typing import Set
@@ -56,7 +56,7 @@ def get_open_pr_head_branches() -> Set[str] | None:
     also "unknown", not "empty".
     """
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "pr", "list", "--state", "open", "--limit", "300", "--json", "headRefName"],
             cwd=str(REPO_ROOT),
             capture_output=True,
@@ -78,9 +78,9 @@ def get_open_pr_head_branches() -> Set[str] | None:
 
 def get_remote_branches() -> Set[str] | None:
     """Return candidate remote branches, or None when enumeration fails."""
-    subprocess.run(["git", "fetch", "origin", "--prune"], cwd=str(REPO_ROOT), check=False)
+    subprocess.run(["git", "fetch", "origin", "--prune"], cwd=str(REPO_ROOT), check=False)  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "branch", "-r"],
             cwd=str(REPO_ROOT),
             capture_output=True,
@@ -146,11 +146,11 @@ def main() -> int:
         chunk = to_delete[i:i + batch_size]
         logger.info("Deleting batch %d-%d of %d...", i + 1, min(i + batch_size, len(to_delete)), len(to_delete))
         cmd = ["git", "push", "origin", "--delete"] + chunk
-        res = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True)
+        res = subprocess.run(cmd, cwd=str(REPO_ROOT), capture_output=True, text=True)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         if res.returncode != 0:
             logger.warning("Batch deletion warning: %s", res.stderr.strip()[:200])
 
-    subprocess.run(["git", "fetch", "origin", "--prune"], cwd=str(REPO_ROOT), check=False)
+    subprocess.run(["git", "fetch", "origin", "--prune"], cwd=str(REPO_ROOT), check=False)  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     logger.info("Stale branch cleanup complete. Remote tracking branches pruned.")
     return 0
 

@@ -14,7 +14,7 @@
 from __future__ import annotations
 
 import shutil
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 
 
@@ -29,7 +29,7 @@ def main() -> int:
             "(একই গেট CI-তে কর্তৃপক্ষ হিসেবে চলবে; এটি silent skip নয়, স্তর-বিভাজন)"
         )
         return 0
-    result = subprocess.run(args, check=False)
+    result = subprocess.run(args, check=False)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     return result.returncode
 
 

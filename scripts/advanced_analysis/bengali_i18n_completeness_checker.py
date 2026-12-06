@@ -379,7 +379,7 @@ def scan_backend_bangla_strings(backend_path: Path) -> list[dict[str, Any]]:
             continue
         try:
             content = py_file.read_text(encoding="utf-8")
-        except Exception:
+        except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
             continue
         # কমেন্ট সরান
         no_cmt = re.sub(r"#.*$", "", content, flags=re.MULTILINE)

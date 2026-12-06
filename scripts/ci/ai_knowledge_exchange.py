@@ -162,7 +162,7 @@ def _http_json(
     if body_bytes is not None and "Content-Type" not in req_headers:
         req_headers["Content-Type"] = "application/json"
     req_obj = urllib.request.Request(url=url, data=body_bytes, headers=req_headers, method=method)
-    with urllib.request.urlopen(req_obj, timeout=timeout) as resp:
+    with urllib.request.urlopen(req_obj, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         raw = resp.read().decode("utf-8", errors="replace")
     return json.loads(raw) if raw.strip() else None
 

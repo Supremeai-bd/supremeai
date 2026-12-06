@@ -53,9 +53,9 @@ def build() -> dict:
     # Try git ls-files first for absolute consistency across CI and local environments
     candidate_paths: list[Path] = []
     try:
-        import subprocess
+        import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
         cmd = ["git", "ls-files"] + target_dirs
-        res = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, check=True)
+        res = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, check=True)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         for line in res.stdout.splitlines():
             line = line.strip()
             if line:

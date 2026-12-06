@@ -54,7 +54,7 @@ import argparse
 import hashlib
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -207,7 +207,7 @@ def fetch_live_rows(repo: str) -> list:
         "--limit", "200", "--json", "number,title,createdAt,url",
     ]
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             cmd, capture_output=True, text=True, encoding="utf-8",
             errors="replace", check=False, timeout=90,
         )

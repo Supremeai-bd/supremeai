@@ -24,7 +24,7 @@ import ast
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from datetime import datetime, timezone
 
@@ -84,7 +84,7 @@ os.makedirs(OUT, exist_ok=True)
 
 def tracked_files() -> list[str]:
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "-C", ROOT, "ls-files"],
             capture_output=True,
             text=True,

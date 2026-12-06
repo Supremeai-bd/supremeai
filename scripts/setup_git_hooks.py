@@ -5,7 +5,7 @@ Run once per clone/agent worktree:
     python scripts/setup_git_hooks.py
 """
 import shutil
-import subprocess
+import subprocess  # nosec B404 - static git config command only
 import sys
 from pathlib import Path
 
@@ -23,6 +23,6 @@ try:
 except Exception as exc:
     import logging
     logging.getLogger(__name__).debug("Suppressed exception (%s)", type(exc).__name__)
-subprocess.run(["git", "config", "core.hooksPath", str(dst_dir)], check=True, cwd=root)
+subprocess.run(["git", "config", "core.hooksPath", str(dst_dir)], check=True, cwd=root)  # nosec B603 B607 - static git config command
 print("Git hooks installed:", dst)
 print("Hooks active: pre-push (behind-main check + zero-regression gate)")

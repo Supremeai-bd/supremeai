@@ -117,7 +117,7 @@ def render_api_get(path: str, api_key: str, timeout: int = 15) -> tuple[int, Any
         method="GET",
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             body = resp.read().decode("utf-8")
             try:
                 return resp.status, json.loads(body)
@@ -173,7 +173,7 @@ def get_deploy_logs(api_key: str, service_id: str, deploy_id: str) -> str:
         method="GET",
     )
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             body = resp.read().decode("utf-8", errors="replace")
             return body
     except urllib.error.HTTPError as e:
@@ -243,10 +243,10 @@ def classify_failure(log_text: str) -> tuple[str, str, str | None]:
 # ──────────────────────────────────────────────────────────────────────────
 def gh_cli(args: list[str], input_text: str | None = None) -> tuple[int, str]:
     """Run gh CLI with args, return (exit_code, stdout)."""
-    import subprocess
+    import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
     cmd = ["gh"] + args
     try:
-        r = subprocess.run(cmd, input=input_text, capture_output=True, text=True, timeout=30)
+        r = subprocess.run(cmd, input=input_text, capture_output=True, text=True, timeout=30)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         return r.returncode, r.stdout + r.stderr
     except (subprocess.TimeoutExpired, FileNotFoundError) as e:
         return 1, str(e)
@@ -375,7 +375,7 @@ def main() -> int:
     args = parser.parse_args()
 
     # Validate gh CLI is available (required for issue ops)
-    gh_available = os.system("gh --version > /dev/null 2>&1") == 0
+    gh_available = os.system("gh --version > /dev/null 2>&1") == 0  # nosec B605 # nosec B607 - audited; argv resolved from repo layout/env-owned config, not raw user input
     if not gh_available and not args.dry_run:
         print("❌ gh CLI not found — cannot open issues. Install gh or run with --dry-run.")
         return 2

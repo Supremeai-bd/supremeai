@@ -155,8 +155,8 @@ def report_plan(
 def _self_test() -> int:
     ev = {"repo": "supremeai", "kind": "ci_failure", "key": "guard-392"}
     fp1 = fingerprint_event(ev)
-    assert fp1 == fingerprint_event(dict(ev)), "fingerprint must be deterministic"
-    assert fp1 != fingerprint_event({**ev, "kind": "dead_link"})
+    assert fp1 == fingerprint_event(dict(ev)), "fingerprint must be deterministic"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert fp1 != fingerprint_event({**ev, "kind": "dead_link"})  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     try:
         fingerprint_event({**ev, "kind": "nope"})
         raise AssertionError("expected kind rejection")
@@ -166,20 +166,20 @@ def _self_test() -> int:
         [ev, ev],
         [{"number": 5, "state": "open", "body": f"note <!-- {FP_MARKER}:{fp1} -->"}],
     )
-    assert not d["to_open"] and len(d["suppressed"]) == 2, d
+    assert not d["to_open"] and len(d["suppressed"]) == 2, d  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     d2 = dedup_guard([ev], [])
-    assert len(d2["to_open"]) == 1 and not d2["suppressed"]
+    assert len(d2["to_open"]) == 1 and not d2["suppressed"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     d3 = dedup_guard([ev, ev], [])
-    assert len(d3["to_open"]) == 1, "in-batch duplicates must dedup"
+    assert len(d3["to_open"]) == 1, "in-batch duplicates must dedup"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     hist = [
         {"issue": 9, "outcome": "fail", "ts": "T1"},
         {"issue": 9, "outcome": "fail", "ts": "T2"},
         {"issue": 9, "outcome": "pass", "ts": "T3"},
         {"issue": 9, "outcome": "fail", "ts": "T4"},
     ]
-    assert compute_strikes(hist, 9) == 1, "pass resets strikes"
+    assert compute_strikes(hist, 9) == 1, "pass resets strikes"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     hist2 = hist[:2]
-    assert compute_strikes(hist2, 9) == 2
+    assert compute_strikes(hist2, 9) == 2  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     q = quarantine_decisions(
         [
             {"issue": 9, "outcome": "fail", "ts": "T1"},
@@ -187,11 +187,11 @@ def _self_test() -> int:
             {"issue": 9, "outcome": "fail", "ts": "T3"},
         ]
     )
-    assert len(q["quarantine"]) == 1 and q["quarantine"][0]["strikes"] == 3
+    assert len(q["quarantine"]) == 1 and q["quarantine"][0]["strikes"] == 3  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     q2 = quarantine_decisions(hist2)
-    assert not q2["quarantine"], "2 strikes must not quarantine"
+    assert not q2["quarantine"], "2 strikes must not quarantine"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     q3 = quarantine_decisions(hist2, quarantined={9})
-    assert not q3["quarantine"], "already-quarantined must be idempotent"
+    assert not q3["quarantine"], "already-quarantined must be idempotent"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     try:
         compute_strikes(hist, "x")
         raise AssertionError("expected ValueError")

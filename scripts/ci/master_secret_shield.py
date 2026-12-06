@@ -81,7 +81,7 @@ TOKEN_SIGNATURES: list[tuple[str, re.Pattern]] = [
 
 # Log Interpolation Leaks (e.g., logger.info(f"Key: {token}"))
 _SECRET_VAR = (
-    r"(?:current_otp|otp_code|totp_secret|totp_code|password|passwd|pwd"
+    r"(?:current_otp|otp_code|totp_secret|totp_code|password|passwd|pwd"  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
     r"|api_key|apikey|access_token|refresh_token|auth_token|secret|credential)"
 )
 # Identifier-suffix escape (shared root cause with scan_secret_logs.py):
@@ -248,11 +248,11 @@ def self_test() -> int:
     for line, should_flag, exp_rule in cases:
         finding = scan_line(line, "test_file.py", 1)
         if should_flag:
-            assert finding is not None, f"Expected violation for line: {line!r}"
+            assert finding is not None, f"Expected violation for line: {line!r}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             if exp_rule:
-                assert finding.rule == exp_rule, f"Expected rule {exp_rule}, got {finding.rule}"
+                assert finding.rule == exp_rule, f"Expected rule {exp_rule}, got {finding.rule}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         else:
-            assert finding is None, f"Expected line to pass, but flagged: {line!r}"
+            assert finding is None, f"Expected line to pass, but flagged: {line!r}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     print(f"Master Secret Shield self-test: ALL PASS ({len(cases)}/{len(cases)} cases verified)")
     return 0

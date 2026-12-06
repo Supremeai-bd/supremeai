@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import argparse
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -35,7 +35,7 @@ if sys.stdout.encoding != "utf-8":
 
 def run_git(args: list[str], check: bool = False, capture: bool = True) -> subprocess.CompletedProcess:
     """Run a git command in repository root."""
-    return subprocess.run(
+    return subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
         ["git"] + args,
         cwd=ROOT_DIR,
         capture_output=capture,

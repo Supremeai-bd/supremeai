@@ -107,7 +107,7 @@ import json
 import os
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tempfile
 from collections import Counter
@@ -351,7 +351,7 @@ def invariant_d(root: Path, bases: set[int]) -> tuple[list[dict], bool]:
       shrink-only ratchet শুধু ভবিষ্যৎ unregistered landing-এ ফায়ার করবে।
     """
     try:
-        proc = subprocess.run(
+        proc = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "log", f"-n{SUBJECT_WINDOW}", "--format=%s"],
             cwd=str(root), capture_output=True, text=True, timeout=10,
             # বাংলা মন্তব্য: Windows-এ cp1252 default-এ বাংলা কমিট-মেসেজ ডিকোডে UnicodeDecodeError
@@ -997,7 +997,7 @@ def self_test() -> bool:
         root = tree({INDEX_REL: index(53, [1, 52])})
 
         def git(*a: str) -> None:
-            subprocess.run(["git", *a], cwd=str(root), capture_output=True, text=True, check=False)
+            subprocess.run(["git", *a], cwd=str(root), capture_output=True, text=True, check=False)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
         git("init", "-q")
         git("config", "user.email", "hermetic@example")
@@ -1099,7 +1099,7 @@ def self_test() -> bool:
         return p
 
     def cli_exit(qf: Path) -> int:
-        return subprocess.run(
+        return subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             [sys.executable, str(Path(__file__).resolve()),
              "--board-sweep", "--queue-file", str(qf), "--token", "97"],
             capture_output=True, text=True, timeout=60).returncode
@@ -1244,11 +1244,11 @@ def _git_head_provenance(root: Path) -> str:
     gate's load-bearing fields are floor/pointer only.
     """
     try:
-        head = subprocess.run(
+        head = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "rev-parse", "--short", "HEAD"], cwd=str(root),
             capture_output=True, text=True, timeout=10,
         )
-        subj = subprocess.run(
+        subj = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "log", "-1", "--format=%s"], cwd=str(root),
             capture_output=True, text=True, timeout=10,
         )

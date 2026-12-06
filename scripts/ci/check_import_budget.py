@@ -7,7 +7,7 @@ Enforces module import time budget (<5s gate) to prevent import-time side effect
 
 from __future__ import annotations
 
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import time
 
@@ -27,7 +27,7 @@ def main() -> int:
     has_error = False
     for mod in MODULES_TO_CHECK:
         start = time.perf_counter()
-        proc = subprocess.run(
+        proc = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             [sys.executable, "-c", f"import sys; sys.path.insert(0, 'backend'); import {mod}"],
             capture_output=True,
             text=True,

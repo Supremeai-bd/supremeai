@@ -44,7 +44,7 @@ def _repo_is_private(token: str, repo: str) -> bool | None:
                 "User-Agent": "SupremeAI-quota-guard",
             },
         )
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             payload = json.load(resp)
         return bool(payload.get("private"))
     except Exception as exc:  # noqa: BLE001 — যাচাই-ব্যর্থতা আসল হিসাব আটকাবে না
@@ -93,7 +93,7 @@ def main() -> int:
             "User-Agent": "SupremeAI-quota-guard",
         },
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         payload = json.load(resp)
 
     minutes = sum(

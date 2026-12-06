@@ -107,7 +107,7 @@ def api(method: str, path: str, token: str, body: dict | None = None) -> tuple[i
         method=method,
     )
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             payload = json.load(resp) if resp.status != 204 else {}
             return resp.status, payload
     except urllib.error.HTTPError as exc:
@@ -208,7 +208,7 @@ def main() -> int:
             try:
                 base = last_dt or (now - dt.timedelta(days=400))
                 due = cron_next(cron, base)
-            except Exception:
+            except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
                 continue
             if next_due is None or due < next_due:
                 next_due = due

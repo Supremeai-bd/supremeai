@@ -90,7 +90,7 @@ def main() -> int:
                 continue
             try:
                 content = p.read_text(encoding="utf-8")
-            except Exception:
+            except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
                 continue
             for pattern in GATE_A_PATTERNS:
                 if pattern.search(content):
@@ -104,7 +104,7 @@ def main() -> int:
             continue
         try:
             content = f.read_text(encoding="utf-8")
-        except Exception:
+        except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
             continue
         for literal in GATE_A_LITERAL_STRINGS:
             if literal in content:

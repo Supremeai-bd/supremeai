@@ -23,7 +23,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 
 MARKER_OPEN = "<!-- owner-action-queue v1 -->"
@@ -120,7 +120,7 @@ def lint_queue(body: str) -> list[str]:
 
 
 def _fetch_issue_body(issue: int) -> str:
-    result = subprocess.run(
+    result = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["gh", "api", f"repos/{REPO}/issues/{issue}", "--jq", ".body"],
         capture_output=True,
         text=True,

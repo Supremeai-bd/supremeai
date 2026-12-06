@@ -11,13 +11,13 @@ Fast Secret Scanner for Pre-commit Hook
 বাংলা: শুধুমাত্র সাধারণ সিক্রেট প্যাটার্ন চেক করে - দ্রুত স্ক্যানের জন্য
 """
 
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 
 
 def get_staged_files() -> list[str]:
     """Get list of staged files for commit."""
     try:
-        result = subprocess.run(['git', 'diff', '--cached', '--name-only'],
+        result = subprocess.run(['git', 'diff', '--cached', '--name-only'],  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
                                 capture_output=True, text=True, check=True)
         return result.stdout.strip().split('\n') if result.stdout.strip() else []
     except subprocess.CalledProcessError:
@@ -50,7 +50,7 @@ def fast_secret_scan(file_paths: list[str]) -> tuple[bool, list[tuple[str, int, 
                     if re.search(pattern, line):
                         findings.append((file_path, line_num, description))
 
-        except Exception:
+        except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
             # Skip binary files or unreadable files
             continue
 
@@ -179,7 +179,7 @@ def get_staged_files() -> list[Path]:
         List of staged file paths
     """
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "diff", "--cached", "--name-only", "--diff-filter=ACMR"],
             capture_output=True,
             text=True,

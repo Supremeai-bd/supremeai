@@ -52,7 +52,7 @@ Usage
 from __future__ import annotations
 
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -166,7 +166,7 @@ def alias_evidence() -> list[tuple[str, bool, bool]]:
 def _tracked_python(file_glob: str = "*.py") -> list[Path]:
     """Tracked files under ``scripts/`` — git is the SSOT for "real" files."""
     try:
-        out = subprocess.run(
+        out = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "ls-files", "scripts"],
             cwd=REPO_ROOT, capture_output=True, text=True, check=True,
         ).stdout

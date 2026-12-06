@@ -21,7 +21,7 @@ import argparse
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import time
 
@@ -37,7 +37,7 @@ REPO = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
 
 def run_cmd(cmd):
     """Run a shell command and return (rc, stdout, stderr) with UTF-8 decoding."""
-    res = subprocess.run(
+    res = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
         cmd,
         capture_output=True,
         text=True,

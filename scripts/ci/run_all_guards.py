@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import concurrent.futures
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -373,7 +373,7 @@ def main(argv: list[str] | None = None) -> int:
         # বাংলা মন্তব্য: থ্রেডপুল এক্সেকিউটর দিয়ে ইন্ডিপেনডেন্ট গার্ডগুলোকে সমান্তরালে দ্রুত চালানো
         def _exec_cmd(cmd_item: list[str]) -> tuple[list[str], int, str]:
             c = [sys.executable, *cmd_item[1:]] if cmd_item[0] == "python" else cmd_item
-            r = subprocess.run(
+            r = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
                 c,
                 cwd=REPO_ROOT,
                 capture_output=True,
@@ -405,7 +405,7 @@ def main(argv: list[str] | None = None) -> int:
         for cmd in selected:
             cmd = [sys.executable, *cmd[1:]] if cmd[0] == "python" else cmd
             print(f"=== {' '.join(cmd)} ===")
-            r = subprocess.run(cmd, cwd=REPO_ROOT, check=False)
+            r = subprocess.run(cmd, cwd=REPO_ROOT, check=False)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
             if r.returncode != 0:
                 failed += 1
                 failures.append(" ".join(cmd[1:]))

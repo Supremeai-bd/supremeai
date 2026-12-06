@@ -6,7 +6,7 @@ does not execute. It never mutates state; exit code is non-zero on any failure.
 """
 from __future__ import annotations
 
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -29,7 +29,7 @@ FACE_TESTS = [
 
 def main() -> int:
     cmd = [sys.executable, "-m", "pytest", "-q", *FACE_TESTS]
-    proc = subprocess.run(cmd, cwd=REPO_ROOT, text=True, encoding="utf-8", errors="replace")
+    proc = subprocess.run(cmd, cwd=REPO_ROOT, text=True, encoding="utf-8", errors="replace")  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     return proc.returncode
 
 

@@ -122,12 +122,12 @@ def self_test() -> bool:
     """
 
     valid_violations = check_app_code_splitting(valid_snippet)
-    assert not valid_violations, f"Self-test failed on valid snippet: {valid_violations}"
+    assert not valid_violations, f"Self-test failed on valid snippet: {valid_violations}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     invalid_violations = check_app_code_splitting(invalid_snippet)
-    assert len(invalid_violations) >= 3, f"Self-test expected multiple violations on invalid snippet, got {len(invalid_violations)}"
-    assert any("GuestRoute" in v for v in invalid_violations), "Self-test failed to detect GuestRoute violation"
-    assert any("UserDashboard" in v for v in invalid_violations), "Self-test failed to detect eager UserDashboard import"
+    assert len(invalid_violations) >= 3, f"Self-test expected multiple violations on invalid snippet, got {len(invalid_violations)}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert any("GuestRoute" in v for v in invalid_violations), "Self-test failed to detect GuestRoute violation"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert any("UserDashboard" in v for v in invalid_violations), "Self-test failed to detect eager UserDashboard import"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     return True
 

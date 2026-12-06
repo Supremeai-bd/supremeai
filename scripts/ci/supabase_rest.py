@@ -56,7 +56,7 @@ def rest_upsert(
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             return resp.status in (200, 201)
     except urllib.error.HTTPError as err:
         body = err.read().decode("utf-8", errors="replace")
@@ -93,6 +93,6 @@ def rest_json(
         },
         method=method,
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         body = resp.read().decode("utf-8", errors="replace")
         return json.loads(body) if body.strip() else []

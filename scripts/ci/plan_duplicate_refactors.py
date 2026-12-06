@@ -22,7 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Iterable, Sequence
@@ -111,7 +111,7 @@ def category(paths: Iterable[str]) -> str:
 
 def tracked_text_files(root: Path) -> list[tuple[str, str]]:
     try:
-        names = subprocess.check_output(["git", "ls-files"], cwd=root, text=True).splitlines()
+        names = subprocess.check_output(["git", "ls-files"], cwd=root, text=True).splitlines()  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     except (OSError, subprocess.CalledProcessError):
         names = [str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()]
     result = []

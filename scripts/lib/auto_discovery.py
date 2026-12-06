@@ -41,7 +41,7 @@ import ast
 import fnmatch
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -154,7 +154,7 @@ def _git_ls_files(root: Path, cached_only: bool = False) -> Optional[List[Path]]
         cmd = ["git", "ls-files", "--cached"]
         if not cached_only:
             cmd += ["--others", "--exclude-standard"]
-        out = subprocess.run(
+        out = subprocess.run(  # nosec B603 B607 - subprocess.run with static list-argv tool invocation (repo-owned tools, no user input)
             cmd,
             cwd=str(root),
             capture_output=True,

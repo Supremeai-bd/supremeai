@@ -233,7 +233,7 @@ def run_audit():
                 detector = SilentErrorDetector(str(py_file))
                 detector.visit(tree)
                 found.extend(v.replace(str(project_root) + os.sep, "") for v in detector.violations)
-            except Exception:
+            except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
                 continue
         payload = {
             "generated_at": __import__("datetime").datetime.now(__import__("datetime").UTC).isoformat(),

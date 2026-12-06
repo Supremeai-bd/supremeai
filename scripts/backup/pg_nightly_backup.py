@@ -22,7 +22,7 @@ import argparse
 import hashlib
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - static pg_dump/pg_restore/gpg commands only
 import sys
 import tempfile
 from datetime import UTC, datetime
@@ -92,7 +92,7 @@ def sha256_file(path: Path) -> str:
 
 def count_dump_tables(dump: Path) -> int:
     """`pg_restore --list` TOC → number of TABLE DATA entries (sanity: an empty dump is a failure)."""
-    res = subprocess.run(["pg_restore", "--list", str(dump)], capture_output=True, text=True, check=True)
+    res = subprocess.run(["pg_restore", "--list", str(dump)], capture_output=True, text=True, check=True)  # nosec B603 B607 - static pg_restore command
     return sum(1 for line in res.stdout.splitlines() if " TABLE DATA " in line)
 
 
@@ -126,10 +126,10 @@ def run(out_dir: Path, env: dict[str, str]) -> dict:
     print(f"[db-backup] db url source={source}")
     out_dir.mkdir(parents=True, exist_ok=True)
     started = datetime.now(UTC)
-    version = subprocess.run(["pg_dump", "--version"], capture_output=True, text=True, check=True).stdout.strip()
+    version = subprocess.run(["pg_dump", "--version"], capture_output=True, text=True, check=True).stdout.strip()  # nosec B603 B607 - static pg_dump command
     with tempfile.TemporaryDirectory() as tmp:
         plain = Path(tmp) / "supremeai-db.dump"
-        res = subprocess.run(pg_dump_cmd(url, plain), capture_output=True, text=True, check=False)
+        res = subprocess.run(pg_dump_cmd(url, plain), capture_output=True, text=True, check=False)  # nosec B603 - internal pg_dump argv list
         if res.returncode != 0:
             # pg_dump stderr never contains the password; trim anyway.
             raise BackupError(f"pg_dump failed (exit {res.returncode}): {res.stderr.strip()[-400:]}")
@@ -137,7 +137,7 @@ def run(out_dir: Path, env: dict[str, str]) -> dict:
         if tables == 0:
             raise BackupError("pg_dump produced no table data — refusing to publish an empty backup")
         encrypted = out_dir / DUMP_NAME
-        subprocess.run(encrypt_cmd(plain, encrypted), check=True, env={**os.environ, **env})
+        subprocess.run(encrypt_cmd(plain, encrypted), check=True, env={**os.environ, **env})  # nosec B603 - internal gpg argv list
         manifest = build_manifest(encrypted=encrypted, plain_bytes=plain.stat().st_size, tables=tables,
                                   source_env=source, started=started, finished=datetime.now(UTC),
                                   pg_dump_version=version)

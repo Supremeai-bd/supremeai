@@ -7,7 +7,7 @@ import argparse
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -57,8 +57,8 @@ def render_services() -> dict:
 
 def changed_files(base: str, head: str) -> list[str]:
     if not base or set(base) == {"0"}:
-        base = subprocess.check_output(["git", "rev-parse", f"{head}^"], text=True).strip()
-    return subprocess.check_output(["git", "diff", "--name-only", base, head], text=True).splitlines()
+        base = subprocess.check_output(["git", "rev-parse", f"{head}^"], text=True).strip()  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
+    return subprocess.check_output(["git", "diff", "--name-only", base, head], text=True).splitlines()  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
 
 def resolve_service_id(spec: dict) -> str:

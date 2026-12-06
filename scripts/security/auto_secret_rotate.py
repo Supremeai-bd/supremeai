@@ -76,7 +76,7 @@ def main() -> None:
     secret_ids_str = os.getenv("SECRET_IDS", "")
     if not secret_ids_str:
         logger.info("[INFO] SECRET_IDS environment variable is not set. Defaulting to rotatable security tokens.")
-        secret_ids_str = "API_KEY_SIGNING_SECRET"
+        secret_ids_str = "API_KEY_SIGNING_SECRET"  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
 
     secret_ids = [sid.strip() for sid in secret_ids_str.split(",") if sid.strip()]
 

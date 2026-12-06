@@ -25,7 +25,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 from typing import Callable, Mapping
@@ -51,7 +51,7 @@ class SkipAccount(RuntimeError):
 
 
 def default_runner(cmd: list[str], cwd: Path, env: dict, stdin: str | None) -> int:
-    return subprocess.run(cmd, cwd=cwd, env=env, input=stdin, text=True,
+    return subprocess.run(cmd, cwd=cwd, env=env, input=stdin, text=True,  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
                           stdout=None if stdin is None else subprocess.DEVNULL,
                           stderr=None if stdin is None else subprocess.DEVNULL).returncode
 

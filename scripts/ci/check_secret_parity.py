@@ -57,7 +57,7 @@ Fetcher = Callable[[str, str, dict[str, str] | None, bytes | None], tuple[int, b
 def default_fetcher(method: str, url: str, headers: dict[str, str] | None, body: bytes | None) -> tuple[int, bytes]:
     req = urllib.request.Request(url, data=body, method=method, headers=headers or {})
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310 (fixed https host)
+        with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310 (fixed https host)  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             return resp.status, resp.read()
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read()
@@ -182,18 +182,18 @@ def self_test() -> int:
         return 404, b"{}"
 
     result = check_parity(fake_fetcher, "cid", "csecret", "proj", "prod")
-    assert result["rawCount"] == 3, result
-    assert result["standardCount"] == 1, result
-    assert result["onlyInRaw"] == ["B", "C"], result
-    assert result["onlyInStandard"] == [], result
-    assert result["parity"] is False, result
-    assert any("universal-auth/login" in u for _, u in calls), "auth must be attempted"
-    assert any("/api/v1/workspace" in u for _, u in calls), "slug must resolve via workspace lookup"
+    assert result["rawCount"] == 3, result  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert result["standardCount"] == 1, result  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert result["onlyInRaw"] == ["B", "C"], result  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert result["onlyInStandard"] == [], result  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert result["parity"] is False, result  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert any("universal-auth/login" in u for _, u in calls), "auth must be attempted"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert any("/api/v1/workspace" in u for _, u in calls), "slug must resolve via workspace lookup"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # UUID project id skips the workspace-lookup round trip entirely.
     calls.clear()
     check_parity(fake_fetcher, "cid", "csecret", "0a1b2c3d-0000-0000-0000-000000000000", "prod")
-    assert not any("/api/v1/workspace" in u for _, u in calls), "a UUID project id must not trigger a workspace lookup"
+    assert not any("/api/v1/workspace" in u for _, u in calls), "a UUID project id must not trigger a workspace lookup"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # বাংলা (#1423): প্ল্যাটফর্ম ইনভেন্টরি — শুধু নাম, মান কখনো নয় (ফিক্সচারেও মান নেই)।
     def platform_fetcher(method: str, url: str, headers: dict[str, str] | None, body: bytes | None) -> tuple[int, bytes]:
@@ -221,13 +221,13 @@ def self_test() -> int:
         return 404, b"{}"
 
     cf = list_cloudflare_secret_names(platform_fetcher, "cf-tok", "acct-1", "supremeai-core-edge", "supremeai-studio")
-    assert cf["worker"] == ["CF_API_TOKEN", "CF_WORKER_SECRET"], cf
-    assert cf["pages"] == ["CF_PAGES_KEY", "CF_PREVIEW_ONLY"], cf
+    assert cf["worker"] == ["CF_API_TOKEN", "CF_WORKER_SECRET"], cf  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert cf["pages"] == ["CF_PAGES_KEY", "CF_PREVIEW_ONLY"], cf  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     vc = list_vercel_secret_names(platform_fetcher, "v-tok", "prj-vercel", "team-1")
-    assert vc == ["VERCEL_A", "VERCEL_B"], vc
+    assert vc == ["VERCEL_A", "VERCEL_B"], vc  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     sb = list_supabase_secret_names(platform_fetcher, "sb-tok", "ref-supabase")
-    assert sb == ["SUPA_FN_A", "SUPA_FN_B"], sb
-    assert all("value" not in str(x) for x in (cf, vc, sb)), "নাম-তালিকায় কোনো মান-ফিল্ড নয়"
+    assert sb == ["SUPA_FN_A", "SUPA_FN_B"], sb  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert all("value" not in str(x) for x in (cf, vc, sb)), "নাম-তালিকায় কোনো মান-ফিল্ড নয়"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     print("SELF-TEST OK")
     return 0

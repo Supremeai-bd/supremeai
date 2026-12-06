@@ -179,11 +179,13 @@ def trace_to_resource_spans(trace: AgentTrace | dict[str, Any]) -> dict[str, Any
 
 
 def _post_otlp(doc: dict[str, Any], endpoint: str) -> dict[str, Any]:
+    if not endpoint.startswith(("https://", "http://")):
+        raise ValueError("OTLP endpoint must use http:// or https://")
     data = json.dumps(doc, ensure_ascii=False, default=str).encode("utf-8")
     req = urllib.request.Request(
         endpoint, data=data, method="POST",
         headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=10) as resp:  # endpoint is operator-configured
+    with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310 - scheme validated above
         return {"exported": True, "sink": "http", "status": resp.status,
                 "endpoint": endpoint, "spans": _count_spans(doc)}
 

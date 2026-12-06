@@ -165,13 +165,13 @@ def _self_test() -> int:
             "token = os.environ['SUPREMEAI_API_KEY']\n", encoding="utf-8"
         )
         mm = build_minimap(root, root / "scripts" / "ci" / "provider_key_inventory.json")
-        assert mm["schema"] == "key-surface-minimap/1"
-        assert mm["totals"]["files_with_provider_keys"] == 2
-        assert mm["pending_by_top_dir"].get("core") == 1
-        assert "core/unified.py" in mm["unified_key_consumers"]["files_referencing"]
-        assert mm["unified_key_consumers"]["count"] == 1
+        assert mm["schema"] == "key-surface-minimap/1"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert mm["totals"]["files_with_provider_keys"] == 2  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert mm["pending_by_top_dir"].get("core") == 1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert "core/unified.py" in mm["unified_key_consumers"]["files_referencing"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert mm["unified_key_consumers"]["count"] == 1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         md = render_markdown(mm)
-        assert "Key-Surface Minimap" in md and "core" in md and "SUPREMEAI_API_KEY" in md
+        assert "Key-Surface Minimap" in md and "core" in md and "SUPREMEAI_API_KEY" in md  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("key_surface_minimap self-test: PASS (schema, pending-by-dir, unified scan, render)")
     return 0
 

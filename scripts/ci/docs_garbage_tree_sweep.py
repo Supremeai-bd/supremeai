@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -49,7 +49,7 @@ def matches_any(path: str, patterns: list[str]) -> bool:
 
 def tracked_docs_md() -> list[str]:
     """docs/-এর সব tracked .md (untracked garbage এখানে আসবে না — commit-এর পরেই ধরা পড়বে)।"""
-    tracked = subprocess.run(
+    tracked = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["git", "ls-files", "--", "docs/"],
         cwd=REPO_ROOT, capture_output=True, text=True, check=True,
     ).stdout.splitlines()

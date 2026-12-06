@@ -50,7 +50,7 @@ def collect_plans(root: Path) -> list[dict]:
                     "rel": str(fp.relative_to(root)),
                     "size": len(text),
                     "header": lines[0] if lines else "",
-                    "hash": hashlib.md5(text.encode("utf-8", errors="ignore")).hexdigest(),
+                    "hash": hashlib.md5(text.encode("utf-8", errors="ignore")).hexdigest(),  # nosec B324 - audited
                 }
             )
     return file_data

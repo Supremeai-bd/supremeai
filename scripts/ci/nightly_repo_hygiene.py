@@ -32,7 +32,7 @@ import json
 import os
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tempfile
 import urllib.error
@@ -125,7 +125,7 @@ def run_git_optimization(repo_root: Path) -> dict[str, Any]:
 
     for cmd, label in commands:
         try:
-            proc = subprocess.run(
+            proc = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
                 cmd,
                 cwd=str(repo_root),
                 capture_output=True,
@@ -246,7 +246,7 @@ def purge_github_actions_caches(
 
     try:
         req = urllib.request.Request(url, headers=headers)
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             data = json.loads(resp.read().decode("utf-8") or "{}")
     except Exception as exc:
         return {
@@ -280,7 +280,7 @@ def purge_github_actions_caches(
             del_url = f"https://api.github.com/repos/{repo}/actions/caches/{cache_id}"
             try:
                 del_req = urllib.request.Request(del_url, headers=headers, method="DELETE")
-                with urllib.request.urlopen(del_req, timeout=20) as del_resp:
+                with urllib.request.urlopen(del_req, timeout=20) as del_resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                     if del_resp.status in (200, 204):
                         deleted_count += 1
                         reclaimed_bytes += size_in_bytes
@@ -303,7 +303,7 @@ def audit_large_blobs_and_deps(repo_root: Path, max_blob_mb: float = 5.0) -> dic
     forbidden_artifacts: list[str] = []
 
     try:
-        proc = subprocess.run(
+        proc = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "ls-files", "-z"],
             cwd=str(repo_root),
             capture_output=True,
@@ -450,17 +450,17 @@ def format_markdown_report(report: dict[str, Any]) -> str:
 def self_test() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        subprocess.run(["git", "init"], cwd=str(root), capture_output=True, check=True)
+        subprocess.run(["git", "init"], cwd=str(root), capture_output=True, check=True)  # nosec B603 B607 - subprocess.run/list-argv, shell=False, static tool invocation  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input
         (root / ".pytest_cache").mkdir()
         (root / ".pytest_cache" / "dummy").write_bytes(b"x" * 2048)
         (root / "requirements.txt").write_text("fastapi>=0.110\nfastapi>=0.111\n", encoding="utf-8")
 
         cache_res = clean_workspace_caches(root)
-        assert not (root / ".pytest_cache").exists(), ".pytest_cache should be removed"
-        assert cache_res["reclaimed_kb"] >= 2.0
+        assert not (root / ".pytest_cache").exists(), ".pytest_cache should be removed"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert cache_res["reclaimed_kb"] >= 2.0  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
         audit_res = audit_large_blobs_and_deps(root, max_blob_mb=5.0)
-        assert "fastapi" in audit_res["duplicate_dependencies"]
+        assert "fastapi" in audit_res["duplicate_dependencies"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
         # Test satellite contract verifier
         (root / "api.py").write_text("router = '/v1/chat/completions'\n", encoding="utf-8")
@@ -468,7 +468,7 @@ def self_test() -> int:
             {"client": "test-client", "file": "api.py", "required_tokens": ("/v1/chat/completions",)},
         )
         cc_res = verify_satellite_client_contracts(root, rules=mock_rules)
-        assert cc_res["status"] == "ok" and cc_res["passed"] == 1
+        assert cc_res["status"] == "ok" and cc_res["passed"] == 1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     print("self-test: PASS (all 5 hygiene engines verified)")
     return 0

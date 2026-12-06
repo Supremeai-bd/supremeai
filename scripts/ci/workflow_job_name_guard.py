@@ -39,8 +39,8 @@ def self_test():
     open(bp, "w").write(bad)
     v_good = check_file(gp)
     v_bad = check_file(bp)
-    assert v_good == [], v_good
-    assert v_bad == [(bp, "b")], v_bad
+    assert v_good == [], v_good  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert v_bad == [(bp, "b")], v_bad  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("self-test: PASS (2/2)")
     return 0
 

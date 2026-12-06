@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
+import subprocess  # nosec B404 - trusted static argv list only
 import sys
 import time
 from datetime import datetime, timezone
@@ -61,7 +61,7 @@ def query_mcp_tower_health() -> dict[str, Any] | None:
         return None
 
     try:
-        proc = subprocess.run(
+        proc = subprocess.run(  # nosec B603 - trusted static argv list
             [sys.executable, str(client_script), "call", "system_health"],
             capture_output=True,
             text=True,
@@ -185,7 +185,7 @@ def _create_canonical_issue(finding: dict[str, Any]) -> None:
     )
 
     try:
-        subprocess.run(
+        subprocess.run(  # nosec B603 - trusted static argv list
             [
                 sys.executable,
                 str(create_issue_script),

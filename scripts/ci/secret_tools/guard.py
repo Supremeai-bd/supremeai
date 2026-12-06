@@ -67,7 +67,7 @@ def scan(alias_map):
                     continue
                 try:
                     lines = open(p, encoding="utf-8", errors="replace").read().splitlines()
-                except Exception:
+                except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
                     continue
                 for i, line in enumerate(lines, 1):
                     for alias, canon in alias_map.items():
@@ -79,7 +79,7 @@ def scan(alias_map):
 def self_test():
     reg = {"families": {"X": {"canonical": {"CANON": ["ALIAS1"]}}}}
     amap = build_alias_map(reg)
-    assert amap == {"ALIAS1": "CANON"}, amap
+    assert amap == {"ALIAS1": "CANON"}, amap  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("self-test: PASS (1/1)")
     return 0
 

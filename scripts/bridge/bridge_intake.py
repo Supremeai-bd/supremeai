@@ -24,7 +24,7 @@ from __future__ import annotations
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - internal git commands only
 import sys
 import tempfile
 import urllib.error
@@ -140,7 +140,7 @@ def gh(method: str, path: str, token: str, payload: dict | None = None) -> tuple
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=45) as resp:
+        with urllib.request.urlopen(req, timeout=45) as resp:  # nosec B310 - GitHub API URL
             raw = resp.read().decode()
             return resp.status, (json.loads(raw) if raw else {})
     except urllib.error.HTTPError as exc:
@@ -192,7 +192,7 @@ def gh_paged(path: str, token: str, max_pages: int = 10) -> list[dict]:
             },
         )
         try:
-            with urllib.request.urlopen(req, timeout=45) as resp:
+            with urllib.request.urlopen(req, timeout=45) as resp:  # nosec B310 - GitHub API URL
                 body = json.loads(resp.read().decode() or "[]")
                 items.extend(body if isinstance(body, list) else [])
                 url = _next_link(resp.headers.get("Link", ""))
@@ -228,7 +228,7 @@ def gh_first_page(path: str, token: str) -> tuple[list[dict], bool]:
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=45) as resp:
+        with urllib.request.urlopen(req, timeout=45) as resp:  # nosec B310 - GitHub API URL
             body = json.loads(resp.read().decode() or "[]")
             items = body if isinstance(body, list) else []
             has_more = _next_link(resp.headers.get("Link", "")) is not None
@@ -265,7 +265,7 @@ def gh_paged_bounded(path: str, token: str, max_pages: int = 5) -> tuple[list[di
             },
         )
         try:
-            with urllib.request.urlopen(req, timeout=45) as resp:
+            with urllib.request.urlopen(req, timeout=45) as resp:  # nosec B310 - GitHub API URL
                 body = json.loads(resp.read().decode() or "[]")
                 items.extend(body if isinstance(body, list) else [])
                 url = _next_link(resp.headers.get("Link", ""))
@@ -508,7 +508,7 @@ def build_pr_body(wo: dict, task_id: str, intake_issue: int, public_url: str, ag
 # ---------------------------------------------------------------------------
 
 def run(cmd: list[str], cwd: str | None = None, check: bool = True) -> subprocess.CompletedProcess:
-    proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)  # nosec B603 - internal git argv list
     if check and proc.returncode != 0:
         raise BridgeError(f"git {' '.join(cmd[:3])}… rc={proc.returncode}: {(proc.stderr or proc.stdout)[-300:]}")
     return proc

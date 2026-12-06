@@ -27,7 +27,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 
-PROBE_TOKEN_ENV = "GITHUB_PROBE_TOKEN"
+PROBE_TOKEN_ENV = "GITHUB_PROBE_TOKEN"  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
 USER_AGENT = "supremeai-token-rotation-verify (issue #1234)"
 MASKED = "***masked***"
 
@@ -54,7 +54,7 @@ def probe_github(token: str, fetcher=None) -> ProbeResult:
         def fetcher(url: str, headers: dict[str, str]) -> tuple[int, str]:
             req = urllib.request.Request(url, headers=headers)
             try:
-                with urllib.request.urlopen(req, timeout=15) as resp:
+                with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                     return resp.status, resp.read().decode("utf-8", errors="replace")
             except urllib.error.HTTPError as exc:
                 return exc.code, exc.read().decode("utf-8", errors="replace")
@@ -162,7 +162,7 @@ def self_test() -> int:
         failures.append("network error must map to INCONCLUSIVE")
 
     # 5. token material must never appear in verdict/detail output
-    secret = "ghp_SUPERSECRET1234567890"
+    secret = "ghp_SUPERSECRET1234567890"  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
     for fetcher in (
         lambda url, headers: (401, "nope"),
         lambda url, headers: (200, "nope"),

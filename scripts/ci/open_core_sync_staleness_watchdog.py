@@ -179,7 +179,7 @@ def _fetch_head(repo: str, branch: str, timeout: float = 30.0):
     req.add_header("Accept", "application/vnd.github+json")
     req.add_header("User-Agent", USER_AGENT)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             data = json.loads(resp.read().decode("utf-8"))
         head = _head_from_commit_payload(data)
         if head:

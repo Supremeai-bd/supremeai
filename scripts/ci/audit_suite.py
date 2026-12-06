@@ -34,7 +34,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -329,7 +329,7 @@ def topological_task_gate(
 
 def _fetch_pr_files_and_body(pr_number: int) -> tuple[list[str], str | None]:
     """gh CLI দিয়ে PR-এর changed files + body সংগ্রহ (CI ও লোকাল উভয়ে)।"""
-    files_res = subprocess.run(
+    files_res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["gh", "pr", "view", str(pr_number), "--json", "files,body",
          "--jq", r'{body: .body, files: [.files[].path]}'],
         capture_output=True, text=True, timeout=60,

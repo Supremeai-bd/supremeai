@@ -16,7 +16,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 from typing import Any
@@ -54,7 +54,7 @@ def _propose_rules_edit(rules_text: str, rule_key: str, rule_text: str) -> str:
 
 
 def _run(cmd: list[str], cwd: Path = REPO_ROOT) -> str:
-    result = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, check=True)
+    result = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, check=True)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     return result.stdout.strip()
 
 

@@ -101,7 +101,7 @@ class TowerClient:
         last_err: Exception | None = None
         for attempt in range(self.retries + 1):
             try:
-                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                with urllib.request.urlopen(req, timeout=self.timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                     sid = resp.headers.get("Mcp-Session-Id")
                     if sid and not self.session:
                         self.session = sid

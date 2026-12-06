@@ -21,7 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from dataclasses import dataclass, field
 
@@ -66,7 +66,7 @@ class CollisionReport:
 def get_current_branch() -> str:
     """Get the current checked-out branch name."""
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 B607 - subprocess.run with static list-argv tool invocation (repo-owned tools, no user input)
             ["git", "rev-parse", "--abbrev-ref", "HEAD"],
             cwd=ROOT_DIR,
             capture_output=True,
@@ -82,7 +82,7 @@ def get_changed_files_for_branch(branch: str, base: str = "origin/main") -> list
     """Get list of files modified in a branch relative to base."""
     try:
         # Ensure base exists
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 B607 - subprocess.run with static list-argv tool invocation (repo-owned tools, no user input)
             ["git", "diff", "--name-only", f"{base}...{branch}"],
             cwd=ROOT_DIR,
             capture_output=True,
@@ -102,7 +102,7 @@ def get_changed_files_for_branch(branch: str, base: str = "origin/main") -> list
 def fetch_open_prs() -> list[dict]:
     """Fetch active open pull requests from GitHub via gh CLI."""
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 B607 - subprocess.run with static list-argv tool invocation (repo-owned tools, no user input)
             [
                 "gh",
                 "pr",
@@ -133,7 +133,7 @@ def fetch_open_prs() -> list[dict]:
 def fetch_remote_agent_branches() -> list[str]:
     """Fallback when gh is not available: find remote agent-* branches."""
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 B607 - subprocess.run with static list-argv tool invocation (repo-owned tools, no user input)
             ["git", "branch", "-r", "--list", "origin/agent-*"],
             cwd=ROOT_DIR,
             capture_output=True,

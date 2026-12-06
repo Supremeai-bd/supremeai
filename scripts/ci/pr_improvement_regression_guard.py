@@ -35,7 +35,7 @@ import sys
 from datetime import datetime, timezone
 
 # --- Single sources of truth (imported by the test suite; never copy) ------
-PASS = "PASS"
+PASS = "PASS"  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
 FAIL = "FAIL"
 
 ASSERTION_RE = re.compile(
@@ -473,22 +473,22 @@ def _self_test() -> int:
         ]
     )
     r = evaluate(good)
-    assert r["verdict"] == PASS, r
-    assert r["stats"]["assertions_added"] == 1, r
+    assert r["verdict"] == PASS, r  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert r["stats"]["assertions_added"] == 1, r  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Tier 1 case 2: cosmetic churn (comments/whitespace only) -> FAIL
     churn = req(
         [cf("scripts/ci/guard.py", ["# a new shiny comment", "x = 1  "], ["x = 1"])]
     )
     r = evaluate(churn)
-    assert r["verdict"] == FAIL and any(
+    assert r["verdict"] == FAIL and any(  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         v["check"] == "rejection_of_cosmetic_churn" for v in r["violations"]
     ), r
 
     # rename-only diff also fails as churn
     ren = req([cf("scripts/ci/guard.py", ["total = count + 1"], ["sum_ = count + 1"])])
     r = evaluate(ren)
-    assert r["verdict"] == FAIL, r
+    assert r["verdict"] == FAIL, r  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Tier 1 case 3: test suppression -> FAIL
     sup = req(
@@ -500,7 +500,7 @@ def _self_test() -> int:
         ]
     )
     r = evaluate(sup)
-    assert r["verdict"] == FAIL and any(
+    assert r["verdict"] == FAIL and any(  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         v["check"] == "zero_test_suppression" for v in r["violations"]
     ), r
 
@@ -515,21 +515,21 @@ def _self_test() -> int:
         ]
     )
     r = evaluate(dele)
-    assert r["verdict"] == FAIL, r
+    assert r["verdict"] == FAIL, r  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Tier 1 case 4: out-of-scope file -> FAIL
     leak = req(
         [cf("scripts/ci/guard.py", ["assert True"])], declared=["scripts/ci/other.py"]
     )
     r = evaluate(leak)
-    assert r["verdict"] == FAIL and any(
+    assert r["verdict"] == FAIL and any(  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         v["check"] == "scope_contract_alignment" for v in r["violations"]
     ), r
 
     # hard-protected path fails even when declared
     hard = req([cf(".github/workflows/pipeline.yml", ["+ tweak"])])
     r = evaluate(hard)
-    assert r["verdict"] == FAIL and any(
+    assert r["verdict"] == FAIL and any(  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         v["check"] == "zero_scope_leakage" for v in r["violations"]
     ), r
 
@@ -541,7 +541,7 @@ def _self_test() -> int:
         ]
     )
     r = evaluate(dep)
-    assert r["verdict"] == FAIL and any(
+    assert r["verdict"] == FAIL and any(  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         v["check"] == "zero_dependency_bloat" for v in r["violations"]
     ), r
 
@@ -553,7 +553,7 @@ def _self_test() -> int:
         ]
     )
     r = evaluate(pip)
-    assert r["verdict"] == FAIL, r
+    assert r["verdict"] == FAIL, r  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # public API removal without migration note -> FAIL
     api = req(
@@ -563,7 +563,7 @@ def _self_test() -> int:
         ]
     )
     r = evaluate(api)
-    assert r["verdict"] == FAIL and any(
+    assert r["verdict"] == FAIL and any(  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         v["check"] == "backward_compatibility" for v in r["violations"]
     ), r
     # ...but allowed with a migration note naming the symbol
@@ -575,7 +575,7 @@ def _self_test() -> int:
         migration_notes=["old_check replaced by new_check (#486)"],
     )
     r = evaluate(api2)
-    assert r["verdict"] == PASS, r
+    assert r["verdict"] == PASS, r  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # ...and relocation (name re-added) is fine
     api3 = req(
         [
@@ -587,7 +587,7 @@ def _self_test() -> int:
             cf("tests/test_guard.py", ["assert True"]),
         ]
     )
-    assert evaluate(api3)["verdict"] == PASS
+    assert evaluate(api3)["verdict"] == PASS  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # schema contract: api-schemas touched without verification -> FAIL
     sch = req(
@@ -597,7 +597,7 @@ def _self_test() -> int:
         ]
     )
     r = evaluate(sch)
-    assert r["verdict"] == FAIL and any(
+    assert r["verdict"] == FAIL and any(  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         v["check"] == "contract_schema_validation" for v in r["violations"]
     ), r
     sch2 = req(
@@ -607,19 +607,19 @@ def _self_test() -> int:
         ],
         schema_validation="verified",
     )
-    assert evaluate(sch2)["verdict"] == PASS
+    assert evaluate(sch2)["verdict"] == PASS  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # no test gain and no fixed failing test -> FAIL; with fixed list -> PASS
     nt = req([cf("scripts/ci/guard.py", ["def f():\n    return 1"])])
     r = evaluate(nt)
-    assert r["verdict"] == FAIL and any(
+    assert r["verdict"] == FAIL and any(  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         v["check"] == "positive_test_gain" for v in r["violations"]
     ), r
     nt2 = req(
         [cf("scripts/ci/guard.py", ["def f():\n    return 1"])],
         fixed_failing_tests=["tests/test_guard.py::test_f"],
     )
-    assert evaluate(nt2)["verdict"] == PASS
+    assert evaluate(nt2)["verdict"] == PASS  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # fail-closed malformed inputs
     for bad in (

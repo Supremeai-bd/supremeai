@@ -8,7 +8,7 @@ Priority: 🔴 High
 import json
 import logging
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import time
 from dataclasses import dataclass
 from datetime import datetime
@@ -93,7 +93,7 @@ class DisasterRecoveryTester:
         try:
             # Check security group configurations (no shell — pass argv list)
             try:
-                proc = subprocess.run(
+                proc = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                     ["terraform", "show", "-json"],
                     capture_output=True, text=True, timeout=30,
                 )

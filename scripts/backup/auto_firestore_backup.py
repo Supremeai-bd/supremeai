@@ -58,7 +58,7 @@ def send_alert(severity: str, message: str):
         req = _url_req.Request(DISCORD_WEBHOOK_URL, data=payload,
                                headers={"Content-Type": "application/json"})
         try:
-            _url_req.urlopen(req)
+            _url_req.urlopen(req)  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         except Exception as e:
             logger.warning(f"Failed to send Discord alert: {e}")
     log_level = logging.CRITICAL if severity == "critical" else logging.INFO

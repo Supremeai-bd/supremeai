@@ -58,11 +58,13 @@ def post(url: str, payload: dict, session_id: str | None, timeout: float):
     }
     if session_id:
         headers["Mcp-Session-Id"] = session_id
+    if not url.startswith(("https://", "http://")):
+        return 0, None, "invalid URL scheme"
     req = urllib.request.Request(
         url, data=json.dumps(payload).encode(), headers=headers, method="POST"
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - scheme validated above
             body = resp.read().decode()
             return resp.status, resp.headers.get("Mcp-Session-Id"), body
     except urllib.error.HTTPError as exc:

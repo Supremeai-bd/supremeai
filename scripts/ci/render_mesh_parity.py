@@ -36,7 +36,7 @@ import fnmatch
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import time
 from pathlib import Path
@@ -81,7 +81,7 @@ def env_first(*names: str) -> str:
 
 
 def commit_files(commit: str) -> list[str]:
-    out = subprocess.run(
+    out = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         # বাংলা মন্তব্য (#1502): squash/root commit-ও source evidence; diff ব্যর্থ
         # হলে empty result বানিয়ে পুরনো revision-কে expected বলা যাবে না।
         ["git", "diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "--first-parent", commit],
@@ -92,7 +92,7 @@ def commit_files(commit: str) -> list[str]:
 
 def path_expected_commit(watch: list[str], exclude: list[str]) -> str | None:
     """Newest commit on first-parent main that touched any watch_path (minus excludes)."""
-    log = subprocess.run(
+    log = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["git", "log", f"--max-count={LOG_DEPTH}", "--first-parent", "--format=%H"],
         capture_output=True, text=True, check=True,
     ).stdout.split()
@@ -109,7 +109,7 @@ def path_hit(files: list[str], patterns: list[str]) -> bool:
 
 
 def is_ancestor(older: str, newer: str) -> bool:
-    out = subprocess.run(
+    out = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["git", "merge-base", "--is-ancestor", older, newer],
         capture_output=True, text=True, check=False,
     )
@@ -130,7 +130,7 @@ def latest_live(client: RenderClient, svc_id: str) -> tuple[dict | None, str]:
 
 
 def main() -> int:
-    head = subprocess.run(
+    head = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
     ).stdout.strip()
 

@@ -90,7 +90,7 @@ def fetch_account_services(api_key: str) -> list[dict[str, Any]]:
             "User-Agent": "SupremeAI-Quota-Guard/1.0",
         },
     )
-    with urllib.request.urlopen(req, timeout=12) as resp:
+    with urllib.request.urlopen(req, timeout=12) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         data = json.loads(resp.read().decode())
         return [item.get("service", {}) for item in data]
 
@@ -149,7 +149,7 @@ def _fetch_deploys_page(
             "User-Agent": "SupremeAI-Quota-Guard/1.0",
         },
     )
-    with urllib.request.urlopen(req, timeout=12) as resp:
+    with urllib.request.urlopen(req, timeout=12) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         data = json.loads(resp.read().decode())
         return list(data) if isinstance(data, list) else []
 
@@ -241,7 +241,7 @@ def set_render_autodeploy(service_id: str, api_key: str, enabled: bool) -> bool:
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=12) as resp:
+        with urllib.request.urlopen(req, timeout=12) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             return resp.status == 200
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         print(f"Failed to toggle autoDeploy: {e}", file=sys.stderr)
@@ -254,24 +254,24 @@ def run_self_test() -> int:
 
     # Under threshold check
     res_ok = evaluate_deployment_mode(245.5, threshold=450.0)
-    assert res_ok["mode"] == "RENDER_NATIVE_AUTODEPLOY", (
+    assert res_ok["mode"] == "RENDER_NATIVE_AUTODEPLOY", (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         f"Expected native deploy, got {res_ok}"
     )
-    assert res_ok["allow_render_native_build"] is True
-    assert res_ok["warning"] is False
+    assert res_ok["allow_render_native_build"] is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert res_ok["warning"] is False  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Over threshold check
     res_over = evaluate_deployment_mode(452.1, threshold=450.0)
-    assert res_over["mode"] == "GITHUB_ACTIONS_BUILD_AND_PUSH", (
+    assert res_over["mode"] == "GITHUB_ACTIONS_BUILD_AND_PUSH", (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         f"Expected GH actions, got {res_over}"
     )
-    assert res_over["allow_render_native_build"] is False
-    assert res_over["warning"] is True
+    assert res_over["allow_render_native_build"] is False  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert res_over["warning"] is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Exact threshold boundary check
     res_exact = evaluate_deployment_mode(450.0, threshold=450.0)
-    assert res_exact["mode"] == "GITHUB_ACTIONS_BUILD_AND_PUSH"
-    assert res_exact["allow_render_native_build"] is False
+    assert res_exact["mode"] == "GITHUB_ACTIONS_BUILD_AND_PUSH"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert res_exact["allow_render_native_build"] is False  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # ── #2811 window class: a month-window sum must not truncate ──
     month_start = datetime(2026, 10, 1, tzinfo=timezone.utc)
@@ -294,15 +294,15 @@ def run_self_test() -> int:
     # counted only the newest 50 (50.0 min); the saturated window counts all.
     deploys_120 = [_dep(f"2026-10-15T00:{i // 60:02d}:{i % 60:02d}:00Z", 60.0) for i in range(120)]
     total, count, sat = sum_month_build_seconds(deploys_120, month_start)
-    assert round(total / 60.0, 2) == 120.0, f"expected 120.0, got {total / 60.0}"
-    assert count == 120
-    assert sat is False
+    assert round(total / 60.0, 2) == 120.0, f"expected 120.0, got {total / 60.0}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert count == 120  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert sat is False  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Pre-month deploys are excluded and flag saturation (the stop rule).
     deploys_mixed = [_dep("2026-09-20T10:00:00Z", 600.0)] + deploys_120
     total_m, count_m, sat_m = sum_month_build_seconds(deploys_mixed, month_start)
-    assert count_m == 120 and round(total_m / 60.0, 2) == 120.0
-    assert sat_m is True
+    assert count_m == 120 and round(total_m / 60.0, 2) == 120.0  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert sat_m is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Calendar boundary: a deploy started exactly at month_start counts;
     # one second earlier does not.
@@ -313,7 +313,7 @@ def run_self_test() -> int:
         ],
         month_start,
     )
-    assert count_b == 1 and round(total_b / 60.0, 2) == 1.0 and sat_b is True
+    assert count_b == 1 and round(total_b / 60.0, 2) == 1.0 and sat_b is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Junk / missing timestamps never crash or count; degenerate durations
     # (0s, negative clock-skew) add 0 seconds but remain deploy records —
@@ -329,7 +329,7 @@ def run_self_test() -> int:
         ],
         month_start,
     )
-    assert count_j == 3 and round(total_j, 2) == 30.0 and sat_j is False
+    assert count_j == 3 and round(total_j, 2) == 30.0 and sat_j is False  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     print("render_build_quota_guard self-test: PASS (deterministic exit 0)")
     return 0

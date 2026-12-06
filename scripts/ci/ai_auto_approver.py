@@ -57,7 +57,7 @@ def real_api(endpoint: str, method: str = "GET", payload: dict | None = None) ->
             "X-GitHub-Api-Version": "2022-11-28",
         },
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310 - GitHub API URL
         raw = resp.read().decode()
     return json.loads(raw) if raw.strip() else None
 

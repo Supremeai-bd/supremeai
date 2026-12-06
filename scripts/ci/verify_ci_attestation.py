@@ -73,7 +73,7 @@ def main() -> int:
 
     req = urllib.request.Request(full_url, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             if resp.status != 200:
                 return fail(f"MCP Tower returned HTTP {resp.status} for attestation query")
             body = json.loads(resp.read().decode("utf-8"))

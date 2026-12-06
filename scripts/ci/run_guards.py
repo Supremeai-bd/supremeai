@@ -32,7 +32,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -164,7 +164,7 @@ def _matches(changed: list[str], watch: tuple[str, ...]) -> bool:
 
 def changed_from_git(base: str = "origin/main") -> list[str]:
     """git diff থেকে changed files (local dev সুবিধা)।"""
-    out = subprocess.run(
+    out = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["git", "diff", "--name-only", f"{base}...HEAD"],
         capture_output=True, text=True, check=False,
     )
@@ -213,7 +213,7 @@ def main(argv: list[str] | None = None) -> int:
     failed: list[str] = []
     for cmd in selected:
         run = [sys.executable, *cmd[1:]] if cmd[0] == "python" else cmd
-        r = subprocess.run(run, cwd=REPO_ROOT, check=False)
+        r = subprocess.run(run, cwd=REPO_ROOT, check=False)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         if r.returncode != 0:
             failed.append(" ".join(cmd[1:]))
             print(f"FAIL (exit {r.returncode}): {' '.join(cmd[1:])}")

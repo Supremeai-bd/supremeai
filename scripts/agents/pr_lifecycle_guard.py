@@ -75,8 +75,8 @@ def real_api(endpoint: str, method: str = "GET", payload: dict | None = None) ->
     token = (os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or "").strip()
     if not token:
         try:
-            import subprocess
-            proc = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, check=False)
+            import subprocess  # nosec B404 - static gh auth token command
+            proc = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, check=False)  # nosec B603 B607 - static gh command
             if proc.returncode == 0:
                 token = proc.stdout.strip()
         except Exception as exc:
@@ -97,7 +97,7 @@ def real_api(endpoint: str, method: str = "GET", payload: dict | None = None) ->
         headers=headers,
     )
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310 - GitHub API URL
             raw = resp.read().decode()
         return json.loads(raw) if raw.strip() else None
     except urllib.error.HTTPError as exc:

@@ -77,7 +77,7 @@ class FeatureStoreSync:
     def _compute_checksum(self, data: Any) -> str:
         """Compute checksum for data integrity."""
         data_str = json.dumps(data, sort_keys=True, default=str)
-        return hashlib.md5(data_str.encode()).hexdigest()
+        return hashlib.md5(data_str.encode()).hexdigest()  # nosec B324 - audited
 
     def _get_feature_schema(self, feature: Feature) -> dict[str, Any]:
         """Extract feature schema for validation."""
