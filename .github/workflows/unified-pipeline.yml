@@ -1292,12 +1292,10 @@ jobs:
     # main-এর queue script চলে (PR code নয়); update-push-এ CI চালাতে PAT লাগে। idempotent: head চলমান
     # বা আগেই full CI পেয়ে থাকলে কিছুই করে না।
     name: "Queue advance (wake the next Rank-1)"
-    needs: [resolve-execution-tier, merge-verified-pr]
+    needs: [auto-update-open-prs]
     if: >-
-      always() && github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      (needs.resolve-execution-tier.outputs.queue_eligible == 'true' ||
-       contains(github.event.pull_request.labels.*.name, 'queue:rank-1'))
+      always() && github.event_name == 'push' &&
+      github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     concurrency:

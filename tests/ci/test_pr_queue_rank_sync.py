@@ -835,8 +835,8 @@ def test_pipeline_wires_admin_precheck_queue_advance_and_bundle():
     assert check["env"]["ADMIN_HELD"] == "${{ steps.admin-precheck.outputs.held }}"
     assert check["run"].index("ADMIN_HELD") < check["run"].index("--check-pr")
     adv = jobs["queue-advance"]
-    assert adv["needs"] == ["resolve-execution-tier", "merge-verified-pr"]
-    assert adv["if"].startswith("always()") and "queue:rank-1" in adv["if"]
+    assert adv["needs"] == ["auto-update-open-prs"]
+    assert adv["if"].startswith("always()") and "refs/heads/main" in adv["if"]
     assert adv["steps"][0]["with"]["ref"] == "main"  # trusted main; PR code কখনো নয়
     wake = adv["steps"][-1]
     assert "--wake-waiting" in wake["run"] and "SELF_HEAL_PAT" in wake["env"]["GH_TOKEN"]
