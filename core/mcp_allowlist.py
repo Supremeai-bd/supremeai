@@ -1,4 +1,4 @@
-"""This module defines and manages a centralized allowlist for various "Master Control Program" (MCP) servers and their associated tools within the SupremeAI ecosystem. It provides comprehensive configuration details for launching and interacting with a diverse set of external AI agents and tools (e.g., GitHub, Slack, Gemini CLI, OpenHands, etc.), including their execution commands, required environment variables, and explicitly whitelisted API paths and functionalities. The module also offers utility functions to validate server access and precisely determine which specific tools are permitted for each server, thereby ensuring secure, controlled, and auditable interaction with external capabilities across the SupremeAI platform.
+"""This module defines and manages a centralized allowlist for various "Master Control Program" (MCP) servers and their associated tools within the SupremeAI ecosystem. It provides comprehensive configuration details for launching and interacting with a diverse set of external AI agents and tools (e.g., GitHub, Slack, Gemini CLI, Cline, etc.), including their execution commands, required environment variables, and explicitly whitelisted API paths and functionalities. The module also offers utility functions to validate server access and precisely determine which specific tools are permitted for each server, thereby ensuring secure, controlled, and auditable interaction with external capabilities across the SupremeAI platform.
 
 Key Components:
 - `get_mcp_servers()`: Provides a comprehensive dictionary of all whitelisted MCP servers, including their execution commands, environment variables, and explicitly allowed API paths and tools.
@@ -69,22 +69,9 @@ def get_mcp_servers() -> dict[str, Any]:
             "allowed_paths": ["/api/v1/gateway"],
             "allowed_tools": ["read_file", "write_file", "run_command", "search_web"],
         },
-        # bangla: ওপেন-সোর্স Devin বিকল্প
-        "openhands": {
-            "command": "uvx",
-            "args": ["openhands-mcp-server"],
-            "env": {
-                "OPENHANDS_API_KEY": os.getenv("OPENHANDS_API_KEY", ""),
-            },
-            "allowed_paths": ["/api/v1/gateway"],
-            "allowed_tools": [
-                "browse_web",
-                "execute_command",
-                "read_file",
-                "write_file",
-                "search_code",
-            ],
-        },
+        # OpenHands entry retired (#1748): `openhands-mcp-server` PyPI/npm-এ নেই — uvx কখনো
+        # চালাতে পারত না, আর নামটা যে-কেউ register করে secret-সহ চালিয়ে নিতে পারত
+        # (slopsquatting)। বিকল্প: browser/autonomous_browser.py + নিচের coding agent-রা।
         # bangla: হেডলেস মোডে অটোনোমাস কোডিং এজেন্ট
         "cline-cli": {
             "command": "npx",

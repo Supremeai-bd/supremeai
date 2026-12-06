@@ -51,25 +51,9 @@ def get_headless_agent_configs() -> dict[str, dict[str, Any]]:
             ],
             "mcp_servers": ["filesystem"],
         },
-        # bangla: ওপেন-সোর্স Devin বিকল্প, MIT লাইসেন্স, Docker স্যান্ডবক্স ব্যবহার করে
-        "openhands": {
-            "description": "OpenHands (Open-Source Devin Alternative)",
-            "command": "uvx",
-            "args": ["openhands-mcp-server"],
-            "env": {
-                "OPENHANDS_API_KEY": getattr(settings, "openhands_api_key", ""),
-            },
-            "startup_timeout": 20,
-            "allowed_tools": [
-                "browse_web",
-                "execute_command",
-                "read_file",
-                "write_file",
-                "search_code",
-            ],
-            "mcp_servers": ["filesystem", "github"],
-            "python_sdk": True,
-        },
+        # OpenHands entry retired (#1748): `openhands-mcp-server` PyPI/npm-এ নেই — uvx কখনো
+        # চালাতে পারত না, আর নামটা যে-কেউ register করে secret-সহ চালিয়ে নিতে পারত
+        # (slopsquatting)। বিকল্প: browser/autonomous_browser.py + নিচের coding agent-রা।
         # bangla: অটোনোমাস কোডিং এজেন্ট, ৬১K+ গিটহাব স্টার, CLI/হেডলেস মোড
         "cline-cli": {
             "description": "Cline CLI in headless mode - Autonomous coding agent",

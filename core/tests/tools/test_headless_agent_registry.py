@@ -21,7 +21,8 @@ def test_get_configs_fallback_returns_dict():
         configs = headless_agent_registry.get_headless_agent_configs()
         assert isinstance(configs, dict)
         assert "gemini-cli" in configs
-        assert "openhands" in configs
+        # OpenHands retired (#1748): phantom `openhands-mcp-server` package — absence is the contract
+        assert "openhands" not in configs
 
 
 def test_get_configs_db_error_falls_back():

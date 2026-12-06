@@ -1734,13 +1734,6 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
     ),
     ConfigSpec(
-        "OPENHANDS_API_KEY",
-        frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
-        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
-        frozenset({"backend"}),
-        description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
-    ),
-    ConfigSpec(
         "OPENROUTER_API_KEY",
         frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
         frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
