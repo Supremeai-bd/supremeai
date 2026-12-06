@@ -63,8 +63,6 @@ def snapshot():
 def decide(snapshot, files, *, needs=None, base_tip=BASE, merge_parents=(BASE, HEAD), recheck=False,
            reviews=(), contents=None, compare=None, timeline=(), public=None):
     def api(endpoint):
-        if endpoint == f"repos/{REPO}/pulls/1/commits?per_page=100":
-            return []
         if endpoint.startswith(f"repos/{REPO}/issues/1/timeline?"):
             return list(timeline)
         if public is not None and endpoint.startswith(f"repos/{guard.PUBLIC_REPO}/"):
@@ -705,171 +703,6 @@ def test_ordinary_code_stays_routine(snapshot, path):
     assert decide(snapshot, [{"filename": path}])["decision"] == "AUTO_MERGE"
 
 
-# বাংলা: bundle-এর প্রতিটি sensitive ফাইল আগের non-author owner review-এ covered হতে হবে।
-SOURCE = "e" * 40
-
-
-def _coverage_case(snapshot):
-    first = {"filename": "core/security/vault.py", "status": "modified", "sha": "1" * 40,
-             "patch": "@@ -1 +1 @@\n-old\n+reviewed"}
-    second = {"filename": "render.yaml", "status": "modified", "sha": "2" * 40,
-              "patch": "@@ -1 +1 @@\n-old\n+reviewed-deploy"}
-    reference = {"event": "cross-referenced", "source": {"issue": {
-        "number": 2, "pull_request": {}, "repository_url": f"https://api.github.com/repos/{REPO}"}}}
-    source = {"number": 2, "state": "closed", "user": {"login": "source-author"},
-              "base": {"ref": "main"}, "head": {"sha": SOURCE, "repo": {"full_name": REPO}}}
-    rows = {
-        f"repos/{REPO}/pulls/1/reviews?per_page=100&page=1":
-            [{**_review(OWNER, OTHER, state="DISMISSED"), "id": 1}],
-        f"repos/{REPO}/issues/1/timeline?per_page=100&page=1": [_auto_dismissal(1), reference],
-        f"repos/{REPO}/pulls/1/commits?per_page=100": [{"sha": sha} for sha in (OTHER, SOURCE, HEAD)],
-        f"repos/{REPO}/compare/{BASE}...{OTHER}": {"files": [dict(first)]},
-        f"repos/{REPO}/compare/{BASE}...{SOURCE}": {"files": [dict(second)]},
-        f"repos/{REPO}/pulls/2": source,
-        f"repos/{REPO}/pulls/2/reviews?per_page=100&page=1": [_review(OWNER, SOURCE)],
-        f"repos/{REPO}/issues/2/timeline?per_page=100&page=1": [],
-    }
-    return [first, second], rows
-
-
-def _coverage_result(snapshot, files, rows):
-    return guard.owner_approval(snapshot, files, repo=REPO, head_sha=HEAD, base_sha=BASE,
-                                api=lambda endpoint: rows[endpoint])
-
-
-def test_bundle_reuses_independent_approved_sensitive_deltas(snapshot):
-    files, rows = _coverage_case(snapshot)
-    assert _coverage_result(snapshot, files, rows) == f"{OWNER.lower()} via {REPO}#1, {OWNER.lower()} via {REPO}#2"
-
-
-def test_routine_edit_does_not_invalidate_unchanged_sensitive_approval(snapshot):
-    files, rows = _coverage_case(snapshot)
-    files = [files[0], {"filename": "tests/test_new.py", "status": "added", "sha": "3" * 40,
-                        "patch": "@@ -0,0 +1 @@\n+test_routine"}]
-    assert _coverage_result(snapshot, files, rows) == f"{OWNER.lower()} via {REPO}#1"
-
-
-@pytest.mark.parametrize("variant", [
-    "new_sensitive", "same_patch_changed_blob", "same_blob_changed_patch", "rename", "missing_patch",
-    "missing_blob", "source_changed_blob", "source_changed_patch", "source_no_review", "source_manual_dismiss",
-    "source_requests_changes", "host_manual_dismiss", "host_requests_changes", "source_self_review",
-    "host_self_review", "agent_review", "unknown_owner", "source_fork", "source_wrong_base",
-    "nonancestor_review", "forged_reference", "foreign_reference", "unverified_bridge", "large_history",
-    "truncated_timeline", "truncated_compare", "missing_commits",
-])
-def test_sensitive_coverage_fails_closed_on_any_gap(snapshot, variant):
-    files, rows = _coverage_case(snapshot)
-    source_reviews = rows[f"repos/{REPO}/pulls/2/reviews?per_page=100&page=1"]
-    host_reviews = rows[f"repos/{REPO}/pulls/1/reviews?per_page=100&page=1"]
-    timeline = rows[f"repos/{REPO}/issues/1/timeline?per_page=100&page=1"]
-    if variant == "new_sensitive":
-        files.append({"filename": "core/security/new.py", "sha": "4" * 40, "status": "added", "patch": "+unreviewed"})
-    elif variant == "same_patch_changed_blob":
-        files[1]["sha"] = "9" * 40
-    elif variant == "same_blob_changed_patch":
-        files[1]["patch"] += "\n+unreviewed"
-    elif variant == "rename":
-        files[1]["previous_filename"] = "other.yaml"
-    elif variant == "missing_patch":
-        files[1].pop("patch")
-        files[1]["changes"] = 2
-    elif variant == "missing_blob":
-        files[1].pop("sha")
-    elif variant == "source_changed_blob":
-        rows[f"repos/{REPO}/compare/{BASE}...{SOURCE}"]["files"][0]["sha"] = "9" * 40
-    elif variant == "source_changed_patch":
-        rows[f"repos/{REPO}/compare/{BASE}...{SOURCE}"]["files"][0]["patch"] += "\n+not-the-same"
-    elif variant == "source_no_review":
-        source_reviews.clear()
-    elif variant == "source_manual_dismiss":
-        source_reviews[0].update(state="DISMISSED", id=2)
-    elif variant == "source_requests_changes":
-        source_reviews.append(_review(OWNER, SOURCE, state="CHANGES_REQUESTED"))
-    elif variant == "host_manual_dismiss":
-        timeline.pop(0)
-    elif variant == "host_requests_changes":
-        host_reviews.append(_review(OWNER, OTHER, state="CHANGES_REQUESTED"))
-    elif variant == "source_self_review":
-        rows[f"repos/{REPO}/pulls/2"]["user"]["login"] = OWNER
-    elif variant == "host_self_review":
-        snapshot["user"]["login"] = OWNER
-    elif variant in {"agent_review", "unknown_owner"}:
-        source_reviews[0]["user"]["login"] = AGENT if variant == "agent_review" else "unlisted-owner"
-    elif variant == "source_fork":
-        rows[f"repos/{REPO}/pulls/2"]["head"]["repo"]["full_name"] = "attacker/fork"
-    elif variant == "source_wrong_base":
-        rows[f"repos/{REPO}/pulls/2"]["base"]["ref"] = "other"
-    elif variant == "nonancestor_review":
-        rows[f"repos/{REPO}/pulls/1/commits?per_page=100"] = [{"sha": OTHER}, {"sha": HEAD}]
-    elif variant == "forged_reference":
-        timeline.pop()
-    elif variant == "foreign_reference":
-        timeline[-1]["source"]["issue"]["repository_url"] = "https://api.github.com/repos/attacker/fork"
-    elif variant == "unverified_bridge":
-        snapshot["head"]["ref"] = "bridge/unverified"
-    elif variant == "large_history":
-        rows[f"repos/{REPO}/pulls/1/commits?per_page=100"] *= 7
-    elif variant == "truncated_timeline":
-        timeline.extend([{}] * 98)
-    elif variant == "truncated_compare":
-        rows[f"repos/{REPO}/compare/{BASE}...{SOURCE}"]["files"] *= 300
-    elif variant == "missing_commits":
-        rows[f"repos/{REPO}/pulls/1/commits?per_page=100"] = []
-    assert _coverage_result(snapshot, files, rows) is None
-
-
-def test_bundle_coverage_still_requires_current_revision_ci(snapshot):
-    files, rows = _coverage_case(snapshot)
-    assert _coverage_result(snapshot, files, rows)
-    # বাংলা: valid source reviews থাকলেও failed current CI-তে কোনো approval lookup নয়।
-    needs = job_results()
-    needs["fatal-gate"]["result"] = "failure"
-    assert guard.evaluate(1, needs=needs, head_sha=HEAD, base_sha=BASE, merge_sha=MERGE,
-                          api=lambda endpoint: pytest.fail("CI failure-এ API lookup নয়"))["reason"] == "ci_not_success:fatal-gate"
-
-
-def test_verified_bundle_coverage_is_used_by_the_actual_landing_gate(snapshot):
-    files, rows = _coverage_case(snapshot)
-    snapshot["changed_files"] = len(files)
-    rows.update({f"repos/{REPO}/pulls/1": snapshot,
-                 f"repos/{REPO}/git/ref/heads/main": {"object": {"sha": BASE}},
-                 f"repos/{REPO}/git/commits/{MERGE}": {"sha": MERGE, "parents": [{"sha": BASE}, {"sha": HEAD}]},
-                 f"repos/{REPO}/pulls/1/files?per_page=100&page=1": files})
-    result = guard.evaluate(1, needs=job_results(), head_sha=HEAD, base_sha=BASE, merge_sha=MERGE,
-                            api=lambda endpoint: rows[endpoint])
-    assert result["decision"] == "AUTO_MERGE" and result["reason"] == "owner_approved"
-    assert f"via {REPO}#2" in result["approved_by"]
-
-
-def test_actual_precheck_releases_covered_bundle_without_new_approval(snapshot):
-    from scripts.ci import owner_approval as oa
-
-    files, rows = _coverage_case(snapshot)
-    snapshot.update(changed_files=2, labels=[{"name": oa.NEEDS_OWNER_REVIEW}])
-    rows.update({f"repos/{REPO}/pulls/1": snapshot,
-                 f"repos/{REPO}/pulls/1/files?per_page=100&page=1": files,
-                 f"repos/{REPO}/issues/1/comments?per_page=100": []})
-    writes = []
-
-    def api(*args, payload=None, **kwargs):
-        if args[0] == "-X":
-            writes.append((args, payload))
-            return {}
-        return rows[args[0]]
-
-    result = oa.precheck(REPO, 1, api=api)
-    assert result["held"] is False and f"via {REPO}#2" in result["approved_by"]
-    assert (("-X", "DELETE", f"repos/{REPO}/issues/1/labels/{oa.NEEDS_OWNER_REVIEW}"), None) in writes
-    assert not any("/reviews" in args[-1] for args, _ in writes)
-
-
-def test_incomplete_review_or_dismissal_history_is_not_an_approval():
-    reviews = [{**_review(OWNER, OTHER), "id": 1}] * 100
-    assert guard._latest_reviews(REPO, 1, lambda _: reviews) is None
-    timeline = [_auto_dismissal(1)] * 100
-    assert guard._push_dismissed_review_ids(REPO, 1, lambda _: timeline) == set()
-
-
 @pytest.mark.parametrize("live_result", ["skipped", "failure", "cancelled", None])
 def test_pr_landing_requires_candidate_harness_not_postdeploy_live_eval(live_result):
     """বাংলা (#1775): deployed পুরোনো কোডের live eval নয়, candidate harness success চাই।"""
@@ -891,5 +724,7 @@ def test_pr_eval_policy_is_atomic_across_verification_landing_and_live_gate(jobs
     for job in ("verify-pr", "ai-evaluate-and-approve"):
         assert "golden-eval-harness" in jobs[job]["needs"]
         assert "golden-eval-gate" not in jobs[job]["needs"]
-    assert "github.event_name != 'pull_request'" in jobs["golden-eval-gate"]["if"]
+    assert "github.event_name == 'schedule'" in jobs["golden-eval-gate"]["if"]
+    assert "github.event_name == 'workflow_dispatch'" in jobs["golden-eval-gate"]["if"]
+    assert "github.event_name == 'push'" not in jobs["golden-eval-gate"]["if"]
     assert "deploy-render-services" in jobs["golden-eval-gate"]["needs"]

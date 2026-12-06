@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
 import yaml
+import pytest
 
 from scripts.ci import owner_approval as oa
 
@@ -67,8 +67,7 @@ def test_several_admin_prs_fold_into_the_oldest_one():
     prs = [_pr(9, [oa.NEEDS_OWNER_REVIEW]), _pr(4, [oa.NEEDS_OWNER_REVIEW]), _pr(6, [oa.NEEDS_OWNER_REVIEW])]
     folded = []
     api = FakeApi(prs)
-    report = oa.bundle(REPO, api=api, folder=lambda repo, ref, n, tok: folded.append((ref, n)) or "merged",
-                       checker=lambda *a, **k: {"held": True})
+    report = oa.bundle(REPO, api=api, folder=lambda repo, ref, n, tok: folded.append((ref, n)) or "merged")
     assert folded == [("branch-4", 6), ("branch-4", 9)]
     assert report["folded"] == [6, 9]
     closed = [path for path, p in api.writes("PATCH") if p == {"state": "closed"}]
@@ -78,14 +77,13 @@ def test_several_admin_prs_fold_into_the_oldest_one():
 def test_bundle_skips_needs_fix_drafts_and_single_prs():
     prs = [_pr(4, [oa.NEEDS_OWNER_REVIEW]), _pr(6, [oa.NEEDS_OWNER_REVIEW, "queue:needs-fix"]),
            _pr(8, [oa.NEEDS_OWNER_REVIEW], draft=True)]
-    report = oa.bundle(REPO, api=FakeApi(prs), folder=lambda *a: (_ for _ in ()).throw(AssertionError("no fold")),
-                       checker=lambda *a, **k: {"held": True})
+    report = oa.bundle(REPO, api=FakeApi(prs), folder=lambda *a: (_ for _ in ()).throw(AssertionError("no fold")))
     assert report == {"folded": [], "conflict": [], "error": []}
 
 
 def test_fold_conflict_keeps_the_pr_open_for_its_own_approval():
     api = FakeApi([_pr(4, [oa.NEEDS_OWNER_REVIEW]), _pr(6, [oa.NEEDS_OWNER_REVIEW])])
-    report = oa.bundle(REPO, api=api, folder=lambda *a: "conflict", checker=lambda *a, **k: {"held": True})
+    report = oa.bundle(REPO, api=api, folder=lambda *a: "conflict")
     assert report["conflict"] == [6]
     assert not [p for _, p in api.writes("PATCH") if p == {"state": "closed"}]
 
@@ -288,74 +286,3 @@ def test_api_failure_unknown_status_does_not_echo_transport_detail():
     error = oa.GitHubAPIError(("repos/private/pulls/5",), "sensitive transport detail")
     assert "GET:api" in str(error) and "unknown" in str(error)
     assert "sensitive" not in str(error)
-
-
-def test_precheck_releases_same_pr_verified_approval_not_only_public_provenance(monkeypatch):
-    api = _precheck_api(monkeypatch, _pr(8, [oa.NEEDS_OWNER_REVIEW, "hold:needs-fix"]),
-                        ["render.yaml: deploy"], approver="itnjel")
-    assert oa.precheck(REPO, 8, api=api) == {"admin": True, "held": False, "approved_by": "itnjel"}
-    assert api.writes("DELETE") == [(f"repos/{REPO}/issues/8/labels/{oa.NEEDS_OWNER_REVIEW}", None)]
-    assert not api.writes("POST")
-
-
-def test_bundle_provenance_comment_does_not_claim_public_origin(monkeypatch):
-    api = _precheck_api(monkeypatch, _pr(8, [oa.NEEDS_OWNER_REVIEW]), ["render.yaml: deploy"],
-                        approver=f"itnjel via {REPO}#7")
-    assert oa.precheck(REPO, 8, api=api)["held"] is False
-    body = next(p["body"] for path, p in api.writes("POST") if path.endswith("/comments"))
-    assert f"via {REPO}#7" in body and "admin-sensitive" in body
-    assert "public-এ" not in body
-
-
-def test_hold_comment_only_requires_new_approval_for_new_sensitive_changes():
-    text = oa.hold_comment(["render.yaml: deploy"], {"itnjel"})
-    assert "নতুন sensitive পরিবর্তনে লাগবে" in text
-    assert "নতুন commit এলে (main merge বাদে) আবার Approve" not in text
-
-
-def test_existing_main_push_bundle_path_recovers_even_a_single_approved_hold(monkeypatch):
-    api = _precheck_api(monkeypatch, _pr(8, [oa.NEEDS_OWNER_REVIEW]), ["render.yaml: deploy"],
-                        approver=f"itnjel via {REPO}#7")
-    wakes = []
-    report = oa.bundle(REPO, api=api, waker=lambda r: wakes.append(r) or True,
-                       folder=lambda *args: pytest.fail("verified hold recovery-তে fold নয়"))
-    assert report == {"folded": [], "conflict": [], "error": [], "released": [8]}
-    assert api.writes("DELETE") == [(f"repos/{REPO}/issues/8/labels/{oa.NEEDS_OWNER_REVIEW}", None)]
-    assert wakes == [REPO]
-    assert not api.writes("PUT")
-
-
-def test_bundle_recovery_unknown_evidence_never_folds_releases_or_wakes():
-    api = FakeApi([_pr(5, [oa.NEEDS_OWNER_REVIEW]), _pr(6, [oa.NEEDS_OWNER_REVIEW])])
-
-    def unavailable(*args, **kwargs):
-        raise RuntimeError("fixture unavailable")
-
-    report = oa.bundle(REPO, api=api, checker=unavailable,
-                       folder=lambda *a: pytest.fail("unknown approval fold নয়"),
-                       waker=lambda *a: pytest.fail("unknown approval wake নয়"))
-    assert report == {"folded": [], "conflict": [], "error": [5, 6]}
-    assert not api.writes("DELETE") and not api.writes("PATCH")
-
-
-def test_bundle_recovery_is_bounded_without_folding_unchecked_prs():
-    api = FakeApi([_pr(n, [oa.NEEDS_OWNER_REVIEW]) for n in range(1, 10)])
-    checked = []
-    report = oa.bundle(REPO, api=api, checker=lambda r, n, **kw: checked.append(n) or {"held": False},
-                       waker=lambda *a: True, folder=lambda *a: pytest.fail("unchecked fold নয়"))
-    assert checked == list(range(1, oa.MAX_FOLDS + 2))
-    assert report["released"] == checked and not report["folded"]
-
-
-def test_head_change_during_approval_lookup_preserves_the_hold(monkeypatch):
-    pr = _pr(8, [oa.NEEDS_OWNER_REVIEW])
-    api = _precheck_api(monkeypatch, pr, ["render.yaml: deploy"], approver="itnjel")
-
-    def race(*args, **kwargs):
-        pr["head"]["sha"] = "f" * 40
-        return "itnjel"
-
-    monkeypatch.setattr(oa.guard, "owner_approval", race)
-    with pytest.raises(RuntimeError, match="approval_candidate_changed"):
-        oa.precheck(REPO, 8, api=api)
-    assert not api.writes("DELETE")

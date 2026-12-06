@@ -1,26 +1,11 @@
 #!/usr/bin/env python3
-"""
-scripts/ci/purge_stale_workflow_runs.py
-=======================================
-Pipeline log retention (`cleanup-pipeline-logs` job in unified-pipeline.yml) with TelDrive archive-before-delete.
+"""Whole-run retention (#996): bounded history, protected evidence, TelDrive before DELETE.
 
-# বাংলা মন্তব্য — রিটেনশন নীতি (Pipeline Log Cleanup Spec):
-# ১. success (সবুজ) রান — PR, main push, schedule সব ইভেন্টে: কখনো মোছা হয় না (মালিকের সিদ্ধান্ত #1372)।
-# ২. failure / timed_out / startup_failure রান: ২ দিন পর মোছা হয়।
-# ৩. Nightly / `schedule` ইভেন্টের অ-success রান: ২ দিন পর মোছা হয়।
-# ৪. বাকি সব (cancelled, skipped, neutral, stale, action_required): সর্বশেষ ১০টি রেখে বাকি সব তাৎক্ষণিক মোছা।
-# ৫. মোছার আগে প্রতিটি রানের লগ-জিপ TelDrive-এ আপলোড; আপলোড নিশ্চিত না হলে ঐ রান মোছা হয় না (fail-closed)।
-#    লগ আগেই মেয়াদোত্তীর্ণ (HTTP 404/410) হলে আর্কাইভের কিছু নেই — মোছা নিরাপদ।
-# ৬. push (immediate) মোডেও প্রতি রানে সর্বোচ্চ --aged-batch (ডিফল্ট ২৫) টি ২ দিনের পুরোনো failure রান
-#    মোছা হয় — অনিয়মিত nightly cron-এর ওপর নির্ভর না করে ৫৪৮-রানের backlog ধীরে ধীরে খালি করতে (#1372)।
-# ৭. Protected workflows (db-backup — এর artifact-ই ব্যাকআপ) কখনো মোছা হয় না; rollback lane
-#    (এখন unified-pipeline-এ; আগে deploy-rollback.yml)-এর কোনো artifact নেই — success থাকে,
-#    failure অন্যদের মতো ২ দিন পর (#1472)।
-# ৮. Noise workflow (cross-repo issue relay — প্রতি issue/label/comment-এ একটি run, লগ মূল্যহীন):
-#    success রান ১ ঘণ্টা পর archive ছাড়াই মোছা হয়, নিজস্ব budget-এ (মালিকের সিদ্ধান্ত #1472)।
-#    শুধু completed রান বিবেচিত হয়; প্রতি রানে সর্বোচ্চ --max-deletions।
-# ৯. --noise-only (PR ইভেন্টের হালকা lane): শুধু ৮ নম্বর — অন্য কোনো রান fetch/archive/মোছা হয় না।
-#    আলাদা hourly cron নয়; প্রতিটি PR রানেই relay noise পরিষ্কার হয় (মালিকের সিদ্ধান্ত)।
+বাংলা: owner-এর নতুন নীতি পুরোনো keep-all-success (#1372) বদলায়। প্রতি PR/workflow
+failed 10, প্রতি schedule/workflow 2 + last success, main success 10। Merged PR-এর
+final-head success, current open head/hold, backup/manual ও live artifacts protected।
+Updated-at quiet grace 48h; metadata unknown হলে keep। সব attempt ও manifest archive
+না হলে delete নয়; PR noise-only lane-এর পূর্বানুমোদিত relay exception অপরিবর্তিত।
 """
 
 from __future__ import annotations
@@ -29,6 +14,7 @@ import argparse
 import io
 import json
 import os
+import re
 import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tarfile
@@ -46,7 +32,11 @@ KEEP_OTHER_DEFAULT = 10
 AGED_BATCH_DEFAULT = 25
 BUNDLE_BYTES = 40 * 1024 * 1024
 FAILURE_CONCLUSIONS = frozenset({"failure", "timed_out", "startup_failure"})
-OTHER_STATUSES = ("cancelled", "skipped", "neutral", "stale", "action_required")
+KEEP_NIGHTLY = 2
+QUIET_HOURS = 48
+PR_EVENTS = {"pull_request", "pull_request_target", "pull_request_review"}
+KNOWN_CONCLUSIONS = FAILURE_CONCLUSIONS | {"success", "cancelled", "skipped", "neutral", "stale", "action_required"}
+KEEP_LABELS = {"retention:keep", "keep-ci-logs", "incident", "security-incident", "queue:needs-owner-review"}
 DEFAULT_PROTECTED_WORKFLOWS: set[str] = {
     "db-backup.yml",
     "08-production-preflight.yml",
@@ -57,7 +47,7 @@ DEFAULT_PROTECTED_WORKFLOWS: set[str] = {
 # বাংলা (#1472): শুধু event relay — success লগে কোনো তথ্য নেই; ১ ঘণ্টা পর archive ছাড়া মোছা।
 NOISE_WORKFLOWS: frozenset[str] = frozenset({"cross-repo-issue-sync.yml"})
 NOISE_HOURS_DEFAULT = 1
-NOISE_MAX_DEFAULT = 500
+NOISE_MAX_DEFAULT = 100
 
 
 def get_github_token() -> str:
@@ -72,76 +62,107 @@ def get_github_token() -> str:
 
 
 def parse_iso_datetime(dt_str: str) -> datetime:
-    return datetime.fromisoformat(dt_str).astimezone(UTC)
+    value = datetime.fromisoformat(dt_str)
+    if value.tzinfo is None:
+        raise ValueError("timezone missing")
+    return value.astimezone(UTC)
 
 
-def classify_run(
-    run: dict[str, Any],
-    now: datetime,
-    failure_days: int = 2,
-    schedule_days: int = 2,
-    protected_workflows: set[str] | None = None,
-) -> tuple[str, str]:
-    """Returns (verdict, reason); verdict ∈ {"keep", "delete", "other"} ("other" = keep-newest-N pool)."""
+def classify_run(run: dict[str, Any], now: datetime, protected_workflows: set[str] | None = None) -> tuple[str, str]:
+    """বাংলা: আগে hard protection; count planner কোনো unknown evidence-কে delete বলে না।"""
     protected = DEFAULT_PROTECTED_WORKFLOWS if protected_workflows is None else protected_workflows
-    if run.get("status") != "completed":
-        return "keep", f"status '{run.get('status')}' is not completed"
-    workflow_file = str(run.get("path") or "").split("/")[-1].split("@")[0]
-    if workflow_file in protected or str(run.get("name") or "") in protected:
-        return "keep", f"protected workflow '{workflow_file or run.get('name')}'"
-    created_raw = run.get("created_at") or run.get("run_started_at")
-    if not created_raw:
-        return "keep", "missing created_at"
-    age = now - parse_iso_datetime(str(created_raw))
-    event = str(run.get("event") or "")
-    conclusion = str(run.get("conclusion") or "")
-    # বাংলা (#1372 মালিকের সিদ্ধান্ত): success লগ কোনো ইভেন্টেই মোছা হবে না — schedule-ও নয়।
-    if conclusion == "success":
-        return "keep", "success runs are retained"
-    if event == "schedule":
-        if age >= timedelta(days=schedule_days):
-            return "delete", f"schedule run older than {schedule_days}d (conclusion={conclusion})"
-        return "keep", f"schedule run younger than {schedule_days}d"
-    if conclusion in FAILURE_CONCLUSIONS:
-        if age >= timedelta(days=failure_days):
-            return "delete", f"{conclusion} run older than {failure_days}d"
-        return "keep", f"{conclusion} run younger than {failure_days}d"
-    return "other", f"{conclusion or 'no-conclusion'} run"
+    if (run.get("status") != "completed" or run.get("conclusion") not in KNOWN_CONCLUSIONS
+            or not re.fullmatch(r"[0-9a-f]{40}", str(run.get("head_sha", "")))
+            or not isinstance(run.get("run_attempt"), int) or not 1 <= run["run_attempt"] <= 50):
+        return "keep", "active or unknown result"
+    workflow = str(run.get("path") or "").split("/")[-1].split("@")[0]
+    if not workflow.endswith((".yml", ".yaml")) or workflow in protected:
+        return "keep", "protected or unknown workflow"
+    try:
+        quiet_since = max(parse_iso_datetime(run[k]) for k in ("created_at", "updated_at"))
+    except (KeyError, TypeError, ValueError):
+        return "keep", "missing/invalid quiet timestamp"
+    if now - quiet_since < timedelta(hours=QUIET_HOURS):
+        return "keep", "48h quiet grace"
+    event = run.get("event")
+    if event in {"workflow_dispatch", "repository_dispatch", "release"} or run.get("_current_main"):
+        return "keep", "manual/release/dispatch or current main evidence"
+    if event == "schedule" and workflow == "ops-maintenance.yml" and not isinstance(run.get("_jobs"), list):
+        return "keep", "weekly/sub-arm job evidence unknown"
+    if event in PR_EVENTS:
+        pr = run.get("_pr")
+        if not isinstance(pr, dict) or pr.get("state") not in {"open", "closed"}:
+            return "keep", "PR mapping unknown"
+        labels = {x.get("name") for x in pr.get("labels", []) if isinstance(x, dict)}
+        if labels & KEEP_LABELS or any(str(x).startswith("hold:") for x in labels):
+            return "keep", "PR hold/incident evidence"
+        if pr["state"] == "open" and run.get("head_sha") == pr.get("head", {}).get("sha"):
+            return "keep", "open PR current head"
+        if pr["state"] == "closed" and pr.get("merged_at") and run.get("head_sha") == pr.get("head", {}).get("sha") and run["conclusion"] == "success":
+            return "final", "merged PR final-head success"
+    elif event == "push" and run.get("head_branch") != "main":
+        return "keep", "tag/non-main push may carry release evidence"
+    elif event not in {"push", "schedule", "workflow_run", "issues", "issue_comment", "create"}:
+        return "keep", "unknown event"
+    return "pool", "completed retention pool"
 
 
-def select_deletions(
-    runs: list[dict[str, Any]],
-    now: datetime,
-    keep_other: int = KEEP_OTHER_DEFAULT,
-    failure_days: int = 2,
-    schedule_days: int = 2,
-    protected_workflows: set[str] | None = None,
-    max_aged: int | None = None,
-) -> list[tuple[dict[str, Any], str]]:
-    """বাংলা: ডুপ্লিকেট-মুক্ত; 'other' পুলে নতুনতম keep_other রেখে বাকি তাৎক্ষণিক মোছার তালিকায়।
-
-    max_aged দিলে বয়স-ভিত্তিক (failure/schedule) মোছা সর্বোচ্চ ততটি — পুরোনোতম আগে (backlog drain)।
-    """
-    seen: set[int] = set()
-    doomed: list[tuple[dict[str, Any], str]] = []
-    others: list[dict[str, Any]] = []
-    for run in runs:
-        run_id = int(run["id"])
-        if run_id in seen:
+def select_deletions(runs: list[dict[str, Any]], now: datetime, keep_other: int = KEEP_OTHER_DEFAULT,
+                     protected_workflows: set[str] | None = None, max_aged: int | None = None) -> list[tuple[dict[str, Any], str]]:
+    """বাংলা: newest-first counts-এ young/protected রানও আছে; অসম্পূর্ণ পুরোনো tail শুধু বেশি রাখে।"""
+    rows = {int(r["id"]): r for r in runs}
+    rows = sorted(rows.values(), key=lambda r: (str(r.get("created_at", "")), int(r["id"])), reverse=True)
+    counts: dict[tuple, int] = {}
+    successes: set[tuple] = set()
+    final: set[tuple] = set()
+    failures: set[tuple] = set()
+    doomed = []
+    job_seen, job_success, anchors = set(), set(), set()
+    for run in rows:
+        if run.get("status") != "completed":
             continue
-        seen.add(run_id)
-        verdict, reason = classify_run(run, now, failure_days, schedule_days, protected_workflows)
-        if verdict == "delete":
-            doomed.append((run, reason))
-        elif verdict == "other":
-            others.append(run)
-    if max_aged is not None:
-        doomed.sort(key=lambda item: str(item[0].get("created_at") or ""))
-        doomed = doomed[: max(max_aged, 0)]
-    others.sort(key=lambda r: str(r.get("created_at") or ""), reverse=True)
-    for run in others[keep_other:]:
-        doomed.append((run, f"{run.get('conclusion') or 'other'} run beyond newest {keep_other} — immediate"))
-    return doomed
+        # বাংলা: nightly umbrella-এর weekly/sub-arm last success/unresolved failure হারানো নয়।
+        for job in run.get("_jobs", []):
+            key = (run.get("path"), job.get("name"))
+            result = job.get("conclusion")
+            if job.get("status") != "completed" or result not in {"success", "failure", "timed_out"}:
+                continue
+            if (result == "success" and key not in job_success) or (result != "success" and key not in job_seen):
+                anchors.add(run["id"])
+            job_seen.add(key)
+            if result == "success":
+                job_success.add(key)
+    for run in rows:
+        verdict, reason = classify_run(run, now, protected_workflows)
+        if reason in {"active or unknown result", "missing/invalid quiet timestamp", "PR mapping unknown", "weekly/sub-arm job evidence unknown"}:
+            continue  # বাংলা: unknown row latest-success/failure floor-এর প্রমাণও নয়।
+        pr = run.get("_pr") or {}
+        scope = (run.get("path"), run.get("event"), pr.get("number") if run.get("event") in PR_EVENTS else run.get("head_branch"))
+        success = run.get("conclusion") == "success"
+        # বাংলা: non-completed ফল count/last-success anchor হতে পারে না।
+        if run.get("status") != "completed" or run.get("conclusion") not in KNOWN_CONCLUSIONS:
+            continue
+        nightly = run.get("event") == "schedule"
+        bucket = (*scope, "all" if nightly else ("success" if success else ("failure" if run["conclusion"] in FAILURE_CONCLUSIONS else "other")))
+        counts[bucket] = counts.get(bucket, 0) + 1
+        latest_success = success and scope not in successes
+        unresolved = not success and scope not in successes and scope not in failures
+        if not success:
+            failures.add(scope)
+        if success:
+            successes.add(scope)
+        if verdict == "final":
+            if scope not in final:
+                final.add(scope)
+                continue
+        elif verdict == "keep":
+            continue
+        limit = KEEP_NIGHTLY if nightly else (keep_other if not success or run.get("event") == "push" else 1)
+        if run["id"] in anchors or latest_success or (nightly and unresolved) or counts[bucket] <= limit:
+            continue
+        doomed.append((run, f"{reason}; beyond newest {limit}"))
+    doomed.reverse()  # বাংলা: bounded drain-এ oldest প্রথম; latest anchors কখনো নয়।
+    return doomed if max_aged is None else doomed[:max(0, max_aged)]
 
 
 def _request(url: str, token: str, method: str = "GET") -> urllib.request.Request:
@@ -156,13 +177,16 @@ def _request(url: str, token: str, method: str = "GET") -> urllib.request.Reques
     )
 
 
-def fetch_runs(repo: str, token: str, query: str, max_pages: int = 3) -> list[dict[str, Any]]:
+def fetch_runs(repo: str, token: str, query: str, max_pages: int = 3, *, workflow_id: int | None = None) -> list[dict[str, Any]]:
     runs: list[dict[str, Any]] = []
     for page in range(1, max_pages + 1):
-        url = f"{API}/repos/{repo}/actions/runs?{query}&per_page=100&page={page}"
+        endpoint = f"actions/workflows/{workflow_id}/runs" if workflow_id is not None else "actions/runs"
+        url = f"{API}/repos/{repo}/{endpoint}?{query}&per_page=100&page={page}"
         try:
             with urllib.request.urlopen(_request(url, token), timeout=30) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
-                batch = json.loads(resp.read().decode("utf-8")).get("workflow_runs", [])
+                batch = json.loads(resp.read().decode("utf-8"))["workflow_runs"]
+                if not isinstance(batch, list):
+                    raise ValueError("invalid run listing")
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
             # বাংলা (#1372): অসম্পূর্ণ listing-এ destructive plan বা মিথ্যা green নয়।
             print(f"::error::runs query '{query}' page {page} failed: {exc}", file=sys.stderr)
@@ -173,18 +197,85 @@ def fetch_runs(repo: str, token: str, query: str, max_pages: int = 3) -> list[di
     return runs
 
 
-def run_queries(now: datetime, mode: str, failure_days: int, schedule_days: int) -> list[str]:
-    """বাংলা: push-এ তাৎক্ষণিক পুল + বয়স-পেরোনো failure (ছোট batch); schedule/manual-এ schedule কোয়েরিও।
+def get_json(repo: str, token: str, path: str) -> Any:
+    with urllib.request.urlopen(_request(f"{API}/repos/{repo}/{path}", token), timeout=30) as resp:  # nosec B310
+        return json.loads(resp.read())
 
-    কোনো মোডেই success-এর কোয়েরি নেই — success লগ কখনো মোছার তালিকায় আসে না (#1372)।
-    """
-    queries = [f"status={status}" for status in OTHER_STATUSES]
-    f_cut = (now - timedelta(days=failure_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    queries += [f"status={c}&created=<{f_cut}" for c in sorted(FAILURE_CONCLUSIONS)]
-    if mode == "full":
-        s_cut = (now - timedelta(days=schedule_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        queries.append(f"event=schedule&status=completed&created=<{s_cut}")
-    return queries
+
+def read_pr(repo: str, token: str, number: int) -> dict:
+    pr = get_json(repo, token, f"pulls/{number}")
+    if (not isinstance(pr, dict) or pr.get("number") != number or pr.get("state") not in {"open", "closed"}
+            or pr.get("base", {}).get("repo", {}).get("full_name") != repo or pr.get("base", {}).get("ref") != "main"
+            or not re.fullmatch(r"[0-9a-f]{40}", str(pr.get("head", {}).get("sha", "")))
+            or not isinstance(pr.get("labels"), list) or "merged_at" not in pr):
+        raise ValueError("incomplete PR evidence")
+    return pr
+
+
+def collect_runs(repo: str, token: str, mode: str) -> list[dict]:
+    """বাংলা: প্রতি workflow newest window—relay flood যেন nightly/CI history আড়াল না করে।"""
+    listing = get_json(repo, token, "actions/workflows?per_page=100")
+    workflows = listing["workflows"]
+    main = get_json(repo, token, "git/ref/heads/main")["object"]["sha"]
+    if not isinstance(workflows, list) or listing.get("total_count") != len(workflows) or len(workflows) >= 100 or not re.fullmatch(r"[0-9a-f]{40}", str(main)):
+        raise ValueError("incomplete workflow/main evidence")
+    runs = []
+    for workflow in workflows:
+        if str(workflow.get("path", "")).endswith((".yml", ".yaml")):
+            runs.extend(fetch_runs(repo, token, "", max_pages=1 if mode == "immediate" else 3,
+                                   workflow_id=int(workflow["id"])))
+    prs, commits = {}, {}
+    budget = 100  # বাংলা: per-tick evidence API budget; beyond budget unknown→keep, অনুমান নয়।
+    for run in runs:
+        run["_current_main"] = run.get("event") in {"push", "schedule"} and run.get("head_sha") == main
+        if run.get("event") == "schedule" and str(run.get("path", "")).endswith("/ops-maintenance.yml") and budget:
+            jobs = get_json(repo, token, f"actions/runs/{int(run['id'])}/jobs?per_page=100")
+            budget -= 1
+            if isinstance(jobs.get("jobs"), list) and jobs.get("total_count") == len(jobs["jobs"]):
+                run["_jobs"] = jobs["jobs"]
+        if run.get("event") not in PR_EVENTS:
+            continue
+        refs = run.get("pull_requests") or []
+        if not refs and run.get("event") == "pull_request" and budget and re.fullmatch(r"[0-9a-f]{40}", str(run.get("head_sha", ""))):
+            sha = run["head_sha"]
+            if sha not in commits:
+                commits[sha] = get_json(repo, token, f"commits/{sha}/pulls?per_page=100")
+                budget -= 1
+            refs = commits[sha]
+        if not isinstance(refs, list) or len(refs) != 1 or not isinstance(refs[0].get("number"), int):
+            continue
+        number = refs[0]["number"]
+        if number not in prs and budget:
+            prs[number] = read_pr(repo, token, number)
+            budget -= 1
+        if number in prs:
+            run["_pr"] = prs[number]
+    return runs
+
+
+def revalidate_run(repo: str, token: str, run: dict) -> bool:
+    """বাংলা: archive-এর আগে এবং DELETE-এর ঠিক আগে live retry/head/hold/artifact যাচাই।"""
+    current = get_json(repo, token, f"actions/runs/{int(run['id'])}")
+    if any(current.get(k) != run.get(k) for k in ("id", "status", "conclusion", "head_sha", "run_attempt", "updated_at", "event", "path")):
+        return False
+    if not isinstance(current.get("run_attempt"), int) or current["run_attempt"] < 1:
+        return False
+    if current.get("event") in {"push", "schedule"}:
+        main = get_json(repo, token, "git/ref/heads/main")["object"]["sha"]
+        if not re.fullmatch(r"[0-9a-f]{40}", str(main)) or current.get("head_sha") == main:
+            return False
+    if run.get("event") in PR_EVENTS:
+        current["_pr"] = read_pr(repo, token, run["_pr"]["number"])
+        if current["_pr"] != run["_pr"]:
+            return False  # বাংলা: review/head/state/label বদলালে নতুন tick-এ নতুন plan।
+    if "_jobs" in run:
+        current["_jobs"] = run["_jobs"]
+    if not select_noise([current], datetime.now(UTC)) and classify_run(current, datetime.now(UTC))[0] not in {"pool", "final"}:
+        return False
+    artifacts = get_json(repo, token, f"actions/runs/{int(run['id'])}/artifacts?per_page=100")
+    # বাংলা: artifact export/restore-proof নেই; তাই live artifact থাকলে whole-run delete নয়।
+    return (isinstance(artifacts.get("artifacts"), list) and artifacts.get("total_count") == len(artifacts["artifacts"])
+            and all(a.get("expired") is True for a in artifacts["artifacts"]))
 
 
 def fetch_noise_runs(repo: str, token: str, now: datetime, hours: int, limit: int) -> list[dict[str, Any]]:
@@ -200,7 +291,9 @@ def fetch_noise_runs(repo: str, token: str, now: datetime, hours: int, limit: in
                    f"?created=<{cut}&per_page=100&page={page}")
             try:
                 with urllib.request.urlopen(_request(url, token), timeout=30) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
-                    batch = json.loads(resp.read().decode("utf-8")).get("workflow_runs", [])
+                    batch = json.loads(resp.read().decode("utf-8"))["workflow_runs"]
+                if not isinstance(batch, list):
+                    raise ValueError("invalid run listing")
             except urllib.error.HTTPError as exc:
                 if exc.code == 404:
                     break
@@ -217,18 +310,14 @@ def select_noise(runs: list[dict[str, Any]], now: datetime, hours: int = NOISE_H
     for run in runs:
         workflow_file = str(run.get("path") or "").split("/")[-1].split("@")[0]
         created = run.get("created_at")
+        updated = run.get("updated_at")
         if (int(run["id"]) in seen or workflow_file not in NOISE_WORKFLOWS or run.get("status") != "completed"
-                or run.get("conclusion") != "success" or not created
-                or now - parse_iso_datetime(str(created)) < timedelta(hours=hours)):
+                or run.get("conclusion") != "success" or not created or not updated
+                or now - max(parse_iso_datetime(str(created)), parse_iso_datetime(str(updated))) < timedelta(hours=hours)):
             continue
         seen.add(int(run["id"]))
         picked.append(run)
     return picked
-
-
-def query_pages(query: str, mode: str) -> int:
-    """বাংলা: push মোডে বয়স-ভিত্তিক কোয়েরির ১ পেজই যথেষ্ট (batch ছোট) — API খরচ কম রাখতে।"""
-    return 1 if mode == "immediate" and "created=<" in query else 3
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -236,11 +325,11 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def download_run_logs(repo: str, run_id: int, token: str) -> bytes | None:
+def download_run_logs(repo: str, run_id: int, token: str, attempt: int) -> bytes | None:
     """Log zip bytes; None = logs already gone (404/410). Raises on other failures (fail-closed)."""
     opener = urllib.request.build_opener(_NoRedirect)
     try:
-        with opener.open(_request(f"{API}/repos/{repo}/actions/runs/{run_id}/logs", token), timeout=60) as resp:
+        with opener.open(_request(f"{API}/repos/{repo}/actions/runs/{run_id}/attempts/{attempt}/logs", token), timeout=60) as resp:
             return resp.read()
     except urllib.error.HTTPError as exc:
         if exc.code in (404, 410):
@@ -264,7 +353,7 @@ def archive_runs(
 ) -> set[int]:
     """Uploads log zips to TelDrive in tar.gz bundles; returns run ids that are safe to delete."""
     safe: set[int] = set()
-    pending: list[tuple[int, str, bytes]] = []
+    pending: list[tuple[int, str, dict[int, bytes | None]]] = []
 
     def flush() -> None:
         if not pending:
@@ -272,10 +361,12 @@ def archive_runs(
         buf = io.BytesIO()
         with tarfile.open(fileobj=buf, mode="w:gz") as tar:
             manifest = []
-            for run_id, meta, blob in pending:
-                info = tarfile.TarInfo(f"run-{run_id}.zip")
-                info.size = len(blob)
-                tar.addfile(info, io.BytesIO(blob))
+            for run_id, meta, blobs in pending:
+                for attempt, blob in blobs.items():
+                    if blob is not None:
+                        info = tarfile.TarInfo(f"run-{run_id}/attempt-{attempt}.zip")
+                        info.size = len(blob)
+                        tar.addfile(info, io.BytesIO(blob))
                 manifest.append(json.loads(meta))
             data = json.dumps(manifest, ensure_ascii=False, indent=1).encode()
             info = tarfile.TarInfo("manifest.json")
@@ -284,27 +375,35 @@ def archive_runs(
         ids = [rid for rid, _, _ in pending]
         name = f"{repo.split('/')[-1]}-ci-logs-{min(ids)}-{max(ids)}.tar.gz"
         try:
-            uploader(buf.getvalue(), name, f"CI logs {repo} runs={len(ids)}")
+            receipts = uploader(buf.getvalue(), name, f"CI logs {repo} runs={len(ids)}")
+            if not isinstance(receipts, list) or not receipts or not all(
+                isinstance(r, dict) and isinstance(r.get("message_id"), int) and r["message_id"] > 0
+                and re.fullmatch(r"[0-9a-f]{64}", str(r.get("sha256", ""))) for r in receipts
+            ):
+                raise teldrive_upload.TelDriveError("archive receipt missing or invalid")
         except teldrive_upload.TelDriveError as exc:
             print(f"::warning::TelDrive upload failed for {len(ids)} runs — not deleting them: {exc}")
         else:
             safe.update(ids)
+            print(f"::notice::Archive receipt runs={ids}: {json.dumps(receipts)}")
         pending.clear()
 
     size = 0
     for run, reason in doomed:
         run_id = int(run["id"])
         try:
-            blob = downloader(repo, run_id, token)
-        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            attempts = run.get("run_attempt")
+            if not isinstance(attempts, int) or not 1 <= attempts <= 50:
+                raise ValueError("invalid attempt evidence")
+            blobs = {attempt: downloader(repo, run_id, token, attempt) for attempt in range(1, attempts + 1)}
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
             print(f"::warning::log download failed for run {run_id} — kept: {exc}")
-            continue
-        if blob is None:
-            safe.add(run_id)
             continue
         meta = json.dumps(
             {
                 "id": run_id,
+                "path": run.get("path"),
+                "url": run.get("html_url"),
                 "name": run.get("name"),
                 "event": run.get("event"),
                 "conclusion": run.get("conclusion"),
@@ -312,10 +411,15 @@ def archive_runs(
                 "sha": run.get("head_sha"),
                 "created_at": run.get("created_at"),
                 "reason": reason,
+                "run_attempt": attempts,
+                "updated_at": run.get("updated_at"),
+                "pull_requests": run.get("pull_requests"),
+                "pr_number": (run.get("_pr") or {}).get("number"),
+                "attempt_logs": {str(a): "expired/unavailable" if b is None else "archived" for a, b in blobs.items()},
             }
         )
-        pending.append((run_id, meta, blob))
-        size += len(blob)
+        pending.append((run_id, meta, blobs))
+        size += sum(len(b) for b in blobs.values() if b is not None)
         if size >= bundle_bytes:
             flush()
             size = 0
@@ -342,10 +446,8 @@ def purge_workflow_runs(
     token: str,
     *,
     mode: str = "full",
-    failure_days: int = 2,
-    schedule_days: int = 2,
     keep_other: int = KEEP_OTHER_DEFAULT,
-    max_deletions: int = 200,
+    max_deletions: int = 50,
     aged_batch: int = AGED_BATCH_DEFAULT,
     archive: str = "teldrive",
     dry_run: bool = False,
@@ -356,8 +458,13 @@ def purge_workflow_runs(
     noise_max: int = NOISE_MAX_DEFAULT,
     noise_override: list[dict[str, Any]] | None = None,
     noise_only: bool = False,
+    validator: Any = revalidate_run,
 ) -> dict[str, Any]:
     now = datetime.now(UTC)
+    if keep_other < KEEP_OTHER_DEFAULT or max_deletions < 0 or aged_batch < 0 or noise_max < 0 or noise_hours < 1:
+        raise ValueError("retention floor is 10; deletion budgets nonnegative; relay grace >=1h")
+    if archive != "teldrive" and not noise_only and not dry_run:
+        raise ValueError("archive bypass is only allowed for the relay-only lane")
     if noise_override is not None:
         noise = select_noise(noise_override, now, noise_hours)[:noise_max]
     elif runs_override is not None or noise_max <= 0:
@@ -369,11 +476,11 @@ def purge_workflow_runs(
     elif runs_override is not None:
         runs = runs_override
     else:
-        runs = []
-        for query in run_queries(now, mode, failure_days, schedule_days):
-            runs.extend(fetch_runs(repo, token, query, max_pages=query_pages(query, mode)))
+        runs = collect_runs(repo, token, mode)
     max_aged = aged_batch if mode == "immediate" else None
-    doomed = select_deletions(runs, now, keep_other, failure_days, schedule_days, max_aged=max_aged)[:max_deletions]
+    noise_ids = {int(r["id"]) for r in noise}
+    doomed = [(r, why) for r, why in select_deletions(runs, now, keep_other)
+              if int(r["id"]) not in noise_ids][:min(max_deletions, max_aged) if max_aged is not None else max_deletions]
     summary: dict[str, Any] = {
         "mode": mode,
         "scanned": len({int(r["id"]) for r in runs}),
@@ -386,6 +493,18 @@ def purge_workflow_runs(
         "dry_run": dry_run,
         "noise_only": noise_only,
     }
+    def unchanged(run: dict) -> bool:
+        try:
+            return validator(repo, token, run)
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError, TypeError) as exc:
+            summary["errors"] += 1
+            print(f"::warning::run {run['id']} evidence unavailable ({type(exc).__name__}) — kept")
+            return False
+
+    noise = [run for run in noise if unchanged(run)]
+    doomed = [(run, reason) for run, reason in doomed if unchanged(run)]
+    summary["deferred"] = summary["eligible"] + summary["noise_eligible"] - len(doomed) - len(noise)
+    summary["eligible"], summary["noise_eligible"] = len(doomed), len(noise)
     if dry_run:
         for run in noise:
             print(f"[DRY-RUN] would delete noise #{run['id']} ({run.get('name')}) — success relay run > {noise_hours}h")
@@ -394,7 +513,7 @@ def purge_workflow_runs(
         return summary
     # বাংলা: noise লগ archive হয় না (মূল্যহীন) — TelDrive না থাকলেও এই lane চলে।
     for run in noise:
-        if deleter(repo, int(run["id"]), token):
+        if unchanged(run) and deleter(repo, int(run["id"]), token):
             summary["noise_deleted"] += 1
         else:
             summary["errors"] += 1
@@ -405,7 +524,7 @@ def purge_workflow_runs(
     if archive == "teldrive":
         if doomed and not teldrive_upload.is_configured():
             print("::error::TelDrive not configured — refusing to delete logs without a backup (fail-closed).")
-            summary["errors"] = len(doomed)
+            summary["errors"] += len(doomed)
             return summary
         safe = archiver(repo, token, doomed)
     else:
@@ -416,7 +535,7 @@ def purge_workflow_runs(
     for run, reason in doomed:
         if int(run["id"]) not in safe:
             continue
-        if deleter(repo, int(run["id"]), token):
+        if unchanged(run) and deleter(repo, int(run["id"]), token):
             summary["deleted"] += 1
             print(f"🗑️ Deleted #{run['id']} ({run.get('name')} @ {run.get('head_branch')}) — {reason}")
         else:
@@ -433,7 +552,7 @@ def format_notice(summary: dict[str, Any]) -> str:
         f" scanned={summary.get('scanned', 0)} eligible={summary.get('eligible', 0)}"
         f" archived={summary.get('archived_or_expired', 0)} deleted={summary.get('deleted', 0)}"
         f" noise={summary.get('noise_deleted', 0)}/{summary.get('noise_eligible', 0)}"
-        f" errors={summary.get('errors', 0)} dry_run={str(bool(summary.get('dry_run'))).lower()}"
+        f" deferred={summary.get('deferred', 0)} errors={summary.get('errors', 0)} dry_run={str(bool(summary.get('dry_run'))).lower()}"
     )
 
 
@@ -445,7 +564,7 @@ def write_step_summary(summary: dict[str, Any], summary_file: str | None = None)
     with open(target, "a", encoding="utf-8") as stream:
         stream.write(
             "### 🧹 Pipeline Log Cleanup (TelDrive archive → delete)\n\n| Metric | Value |\n| :--- | :--- |\n"
-            f"{rows}\n\n> cross-repo relay-এর success রান {NOISE_HOURS_DEFAULT} ঘণ্টা পর archive ছাড়া মোছা; বাকি success রান (PR/main/schedule) সংরক্ষিত; failure ও অ-success schedule ২ দিন (push-এ প্রতি রানে সর্বোচ্চ {AGED_BATCH_DEFAULT}টি); বাকি সব সর্বশেষ {KEEP_OTHER_DEFAULT}টি রেখে তাৎক্ষণিক।\n"
+            f"{rows}\n\n> Whole-run DELETE (artifacts included): PR failures ≥10/workflow, nightly ≥2 + last success, main successes ≥10; 48h grace; final merged/current-head/holds/backups/manual/live artifacts protected. All attempts + manifest → TelDrive before deletion. Relay success >1h is the existing no-archive exception.\n"
         )
 
 
@@ -453,12 +572,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Pipeline log retention with TelDrive archive-before-delete")
     parser.add_argument("--repo", default=os.environ.get("GH_REPO") or os.environ.get("GITHUB_REPOSITORY", "Supremeai-bd/supremeai"))
     parser.add_argument("--mode", choices=["full", "immediate"], default="full")
-    parser.add_argument("--failure-days", "--min-age-days", type=int, default=2, dest="failure_days")
-    parser.add_argument("--schedule-days", type=int, default=2)
-    parser.add_argument("--keep-other", type=int, default=KEEP_OTHER_DEFAULT)
-    parser.add_argument("--max-deletions", type=int, default=200)
+    parser.add_argument("--keep-other", type=int, default=KEEP_OTHER_DEFAULT, help="per-PR/workflow failure & main-success floor (minimum 10)")
+    parser.add_argument("--max-deletions", type=int, default=50)
     parser.add_argument("--aged-batch", type=int, default=AGED_BATCH_DEFAULT,
-                        help="immediate (push) মোডে প্রতি রানে সর্বোচ্চ কতটি বয়স-পেরোনো failure রান মোছা হবে")
+                        help="immediate (push) tick-এর whole-run deletion budget")
     parser.add_argument("--archive", choices=["teldrive", "none"], default="teldrive")
     parser.add_argument("--noise-hours", type=int, default=NOISE_HOURS_DEFAULT,
                         help="noise workflow (cross-repo relay)-এর success রান কত ঘণ্টা পর মোছা হবে")
@@ -477,8 +594,6 @@ def main() -> int:
         args.repo,
         token,
         mode=args.mode,
-        failure_days=args.failure_days,
-        schedule_days=args.schedule_days,
         keep_other=args.keep_other,
         max_deletions=args.max_deletions,
         aged_batch=args.aged_batch,

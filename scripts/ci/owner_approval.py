@@ -91,7 +91,7 @@ def hold_comment(reasons: list[str], approvers: set[str], *, early: bool = False
     return (f"{HOLD_MARKER}\n### 🔐 Admin approval দরকার — PR queue-এর বাইরে রাখা হলো\n\n"
             f"{status} এই পরিবর্তনগুলো admin-critical (#1420 নীতি):\n{lines}\n\n"
             f"**করণীয়:** নিচের যেকোনো org owner PR-এর **Files changed → Review changes → Approve** চাপুন: {names}\n"
-            "Approve-এর পর PR নিজে থেকেই queue-তে ফিরে merge হবে। অনুমোদিত admin-sensitive পরিবর্তন একই থাকলে আবার Approve লাগবে না; নতুন sensitive পরিবর্তনে লাগবে।\n"
+            "Approve-এর পর PR নিজে থেকেই queue-তে ফিরে merge হবে। নতুন commit এলে (main merge বাদে) আবার Approve লাগবে।\n"
             "এর মধ্যে বাকি queue থেমে থাকে না।")
 
 
@@ -135,19 +135,14 @@ def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
         return {"admin": False, "held": False}
     approver = guard.owner_approval(pr, files, repo=repo, head_sha=head_sha, base_sha=base_sha, api=api)
     if approver:
-        current = api(f"repos/{repo}/pulls/{number}")
-        if ((current.get("head") or {}).get("sha") != head_sha
-                or (current.get("base") or {}).get("sha") != base_sha or current.get("state") != "open"):
-            raise RuntimeError("approval_candidate_changed")
-        # বাংলা: একই-PR পুরোনো verified approval হলেও stale owner label সরাতে হবে।
-        if NEEDS_OWNER_REVIEW in _labels(pr):
-            api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{NEEDS_OWNER_REVIEW}")
         if " via " in approver:
-            # বাংলা: public বা bundle-source verified approval-এর provenance স্পষ্ট রাখি।
+            # বাংলা (খ): public-এ owner-এর Approve-ই যথেষ্ট — hold নয়, কে কোথায় Approve করেছেন তা লিখে রাখা।
+            if NEEDS_OWNER_REVIEW in _labels(pr):
+                api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{NEEDS_OWNER_REVIEW}")
             _upsert_comment(repo, number, PROVENANCE_MARKER, (
                 f"{PROVENANCE_MARKER}\n✅ approved by {approver}\n\n"
-                "বর্তমান admin-sensitive পরিবর্তন আগের owner-অনুমোদিত source-এর সাথে মিলেছে "
-                "(প্রযোজ্য diff/blob provenance যাচাই হয়েছে) — আবার Approve নয়; নতুন commit-এ পুনর্যাচাই হবে।"), api)
+                "এই auto-sync PR-এর পরিবর্তন public-এ owner-অনুমোদিত patch-এর সাথে হুবহু এক "
+                "(patch sha256 + diff মিলেছে) — এখানে আলাদা Approve লাগবে না। নতুন commit এলে আবার যাচাই হবে।"), api)
         return {"admin": True, "held": False, "approved_by": approver}
     result = hold(repo, number, reasons, api=api, early=True, do_bundle=False)
     return {"admin": True, "held": bool(result.get("held")), "reasons": reasons}
@@ -170,30 +165,10 @@ def bundle_candidates(repo: str, api: Gh) -> list[dict]:
     return sorted(candidates, key=lambda item: int(item["number"]))
 
 
-def bundle(repo: str, *, api: Gh = gh, folder: Callable[..., str] | None = None,
-           checker: Callable[..., dict] | None = None, waker: Callable[[str], bool] | None = None) -> dict:
+def bundle(repo: str, *, api: Gh = gh, folder: Callable[..., str] | None = None) -> dict:
     """বাংলা: সবচেয়ে পুরনো admin PR = host; বাকিগুলো তাতে fold করে বন্ধ। conflict হলে আলাদা থাকে।"""
     report: dict[str, list[int]] = {"folded": [], "conflict": [], "error": []}
     candidates = bundle_candidates(repo, api)
-    # বাংলা: policy rollout বা routine push-এর পরে আগের verified approval-ও hold মুক্ত করে।
-    # বিদ্যমান main-push bundle trigger-এই bounded recovery; নতুন workflow নয়।
-    waiting = []
-    for pr in candidates[:MAX_FOLDS + 1]:
-        number = int(pr["number"])
-        try:
-            verdict = (checker or precheck)(repo, number, api=api)
-        except (RuntimeError, ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError):
-            report["error"].append(number)
-            continue  # বাংলা: unknown approval-এ fold/release কোনোটিই নয়।
-        if verdict.get("held") is True:
-            waiting.append(pr)
-        elif verdict.get("held") is False:
-            report.setdefault("released", []).append(number)
-        else:
-            report["error"].append(number)
-    if report.get("released"):
-        (waker or _wake_rank1)(repo)  # বাংলা: শুধু আসল Rank-1 update/rerun পাবে।
-    candidates = waiting
     if len(candidates) < 2:
         return report
     if folder is None:
@@ -222,7 +197,7 @@ def bundle(repo: str, *, api: Gh = gh, folder: Callable[..., str] | None = None,
     if report["folded"]:
         folded = ", ".join(f"#{n}" for n in report["folded"])
         api("-X", "POST", f"repos/{repo}/issues/{host['number']}/comments", check=False, payload={
-            "body": f"🔀 Admin-approval bundle: {folded} এই PR-এ fold হয়েছে। CI আবার চলবে; আগের sensitive approval মিললে আবার Approve নয়।"})
+            "body": f"🔀 Admin-approval bundle: {folded} এই PR-এ fold হয়েছে। CI আবার চলবে; তারপর একবার Approve।"})
     print(f"::notice::owner bundle host=#{host['number']} {json.dumps(report)}")
     return report
 
