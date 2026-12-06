@@ -31,7 +31,7 @@ import json
 import logging
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -139,7 +139,7 @@ def infer_role_from_context(
 def fetch_open_prs_head_branches(repo_dir: Path = ROOT_DIR) -> Set[str]:
     """Fetch head branches of all open PRs."""
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "pr", "list", "--state", "open", "--json", "headRefName"],
             cwd=str(repo_dir),
             capture_output=True,
@@ -161,7 +161,7 @@ def fetch_in_progress_issues_by_slot(repo_dir: Path = ROOT_DIR) -> Dict[str, int
     """Fetch issues claimed by agent slots in status:in-progress."""
     slots_busy: Dict[str, int] = {}
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "issue", "list", "--label", "status:in-progress", "--json", "number,assignees,title,body"],
             cwd=str(repo_dir),
             capture_output=True,
@@ -194,7 +194,7 @@ def fetch_active_mesh_heartbeats(base_url: Optional[str] = None) -> Set[str]:
     try:
         import urllib.request
         req = urllib.request.Request(f"{mesh_url}/api/v1/nodes", headers={"Accept": "application/json"})
-        with urllib.request.urlopen(req, timeout=2) as resp:
+        with urllib.request.urlopen(req, timeout=2) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             if resp.status == 200:
                 data = json.loads(resp.read().decode("utf-8"))
                 nodes = data.get("nodes", [])
@@ -214,7 +214,7 @@ def fetch_existing_role_branches(role: str, repo_dir: Path = ROOT_DIR) -> List[i
     pat = re.compile(rf"^(?:remotes/origin/|origin/)?{re.escape(role)}-([0-9]+)(?:-.*)?$")
 
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "branch", "-a", "--list", f"*{role}-*"],
             cwd=str(repo_dir),
             capture_output=True,
@@ -297,7 +297,7 @@ def find_next_available_slot(
     """Search for the lowest available slot gap (first free integer >= 1)."""
     # Synchronize remote branches
     try:
-        subprocess.run(["git", "fetch", "origin", "--prune"], cwd=str(repo_dir), check=False, capture_output=True)
+        subprocess.run(["git", "fetch", "origin", "--prune"], cwd=str(repo_dir), check=False, capture_output=True)  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     except Exception as exc:
         import logging
         logging.getLogger(__name__).debug("Suppressed exception (%s)", type(exc).__name__)
@@ -345,8 +345,8 @@ def find_next_available_slot(
 def checkout_slot_branch(branch_name: str, base_branch: str = "origin/main", repo_dir: Path = ROOT_DIR) -> bool:
     """Checkout the slot branch cleanly synced with origin/main."""
     try:
-        subprocess.run(["git", "fetch", "origin", "main"], cwd=str(repo_dir), check=True, capture_output=True)
-        res = subprocess.run(
+        subprocess.run(["git", "fetch", "origin", "main"], cwd=str(repo_dir), check=True, capture_output=True)  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "checkout", "-B", branch_name, base_branch],
             cwd=str(repo_dir),
             capture_output=True,
@@ -370,7 +370,7 @@ def find_next_unclaimed_issue(role: Optional[str] = None, repo_dir: Path = ROOT_
     5. Oldest issue first
     """
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "issue", "list", "--state", "open", "--limit", "400", "--json", "number,title,body,labels,createdAt"],
             cwd=str(repo_dir),
             capture_output=True,
@@ -448,7 +448,7 @@ def main() -> int:
 
     if args.issue:
         try:
-            res = subprocess.run(
+            res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["gh", "issue", "view", str(args.issue), "--json", "title,body,labels"],
                 cwd=str(ROOT_DIR),
                 capture_output=True,

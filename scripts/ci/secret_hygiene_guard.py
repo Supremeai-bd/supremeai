@@ -103,7 +103,7 @@ def self_test():
     for line in open(p, encoding="utf-8"):
         if re.search(r"TEST_ONLY_", line):
             bad = True
-    assert bad, "should detect TEST_ONLY_"
+    assert bad, "should detect TEST_ONLY_"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("self-test: PASS (1/1)")
     return 0
 

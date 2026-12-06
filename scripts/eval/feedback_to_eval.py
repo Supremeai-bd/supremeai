@@ -185,16 +185,16 @@ def main(argv: list[str] | None = None) -> int:
 
 def _self_test() -> int:
     # PII redaction
-    assert sanitize("email me at a@b.com or call 555-123-4567") == "email me at [EMAIL] or call [PHONE]"
-    assert "[TOKEN]" in sanitize("Bearer abc.def_123")
+    assert sanitize("email me at a@b.com or call 555-123-4567") == "email me at [EMAIL] or call [PHONE]"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "[TOKEN]" in sanitize("Bearer abc.def_123")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # truncation
     long = "x" * 3000
-    assert sanitize(long, 10).endswith("...[truncated]")
+    assert sanitize(long, 10).endswith("...[truncated]")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # negative detection
-    assert is_negative({"rating": "down"})
-    assert is_negative({"correction": "fix"})
-    assert is_negative({"report": "bug"})
-    assert not is_negative({"rating": "up"})
+    assert is_negative({"rating": "down"})  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert is_negative({"correction": "fix"})  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert is_negative({"report": "bug"})  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert not is_negative({"rating": "up"})  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # conversion + dedup
     recs = [
         {"feedback_id": "1", "rating": "down", "prompt": "p", "response": "r", "task_type": "ci_fix"},
@@ -202,13 +202,13 @@ def _self_test() -> int:
         {"rating": "up", "prompt": "good"},  # skipped
     ]
     cases = convert(recs)
-    assert len(cases) == 1
-    assert cases[0]["sanitized"] is True
-    assert "negative_feedback" in cases[0]["tags"]
+    assert len(cases) == 1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert cases[0]["sanitized"] is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "negative_feedback" in cases[0]["tags"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # PII in feedback must be redacted in output
     recs2 = [{"feedback_id": "2", "rating": "down", "prompt": "contact x@y.com", "response": "ok"}]
     c2 = convert(recs2)[0]
-    assert "[EMAIL]" in c2["prompt"] and "x@y.com" not in c2["prompt"]
+    assert "[EMAIL]" in c2["prompt"] and "x@y.com" not in c2["prompt"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("[self-test] feedback_to_eval: all probes passed")
     return 0
 

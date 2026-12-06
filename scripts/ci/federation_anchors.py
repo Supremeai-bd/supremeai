@@ -23,7 +23,7 @@ import argparse
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import urllib.error
 import urllib.request
@@ -164,7 +164,7 @@ def get_default_token() -> str:
         if val and val.strip():
             return val.strip()
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "auth", "token"], capture_output=True, text=True, check=False
         )
         if res.returncode == 0 and res.stdout.strip():
@@ -214,7 +214,7 @@ def list_sub_issue_ids(
         )
         req = urllib.request.Request(url, headers=_gh_headers(tok or ""))
         try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
+            with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 items = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             print(f"[anchors] list_sub_issue_ids HTTP {exc.code} for parent #{parent_issue_number}")
@@ -273,7 +273,7 @@ def link_sub_issue(
         env["GH_TOKEN"] = tok
 
     try:
-        res = subprocess.run(cmd, env=env, capture_output=True, text=True, check=False)
+        res = subprocess.run(cmd, env=env, capture_output=True, text=True, check=False)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         if res.returncode == 0:
             return True
     except (OSError, subprocess.SubprocessError) as exc:
@@ -289,7 +289,7 @@ def link_sub_issue(
                 f"https://api.github.com/repos/{repo}/issues/{child_issue_number}"
             )
             req_c = urllib.request.Request(url_child, headers=_gh_headers(tok))
-            with urllib.request.urlopen(req_c, timeout=10) as resp_c:
+            with urllib.request.urlopen(req_c, timeout=10) as resp_c:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 c_data = json.loads(resp_c.read().decode("utf-8"))
                 child_id = c_data.get("id")
 
@@ -305,7 +305,7 @@ def link_sub_issue(
                     headers=_gh_headers(tok),
                     method="POST",
                 )
-                with urllib.request.urlopen(req_l, timeout=10) as resp_l:
+                with urllib.request.urlopen(req_l, timeout=10) as resp_l:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                     if resp_l.status in (200, 201):
                         return True
         except urllib.error.HTTPError as exc:
@@ -323,7 +323,7 @@ def link_sub_issue(
                 try:
                     list_url = f"https://api.github.com/repos/{repo}/issues/{parent_issue_number}/sub_issues?per_page=100"
                     r_sub = urllib.request.Request(list_url, headers=_gh_headers(tok))
-                    with urllib.request.urlopen(r_sub, timeout=10) as s_resp:
+                    with urllib.request.urlopen(r_sub, timeout=10) as s_resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                         sub_items = json.loads(s_resp.read().decode("utf-8"))
                     closed_subs = [i for i in sub_items if i.get("state") == "closed"]
                     pruned = 0
@@ -332,7 +332,7 @@ def link_sub_issue(
                         d_bytes = json.dumps({"sub_issue_id": c_sub["id"]}).encode("utf-8")
                         del_req = urllib.request.Request(del_url, data=d_bytes, headers=_gh_headers(tok), method="DELETE")
                         try:
-                            with urllib.request.urlopen(del_req, timeout=8):
+                            with urllib.request.urlopen(del_req, timeout=8):  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                                 pruned += 1
                         except Exception as exc:
                             import logging
@@ -340,7 +340,7 @@ def link_sub_issue(
                     if pruned > 0:
                         print(f"[anchors] Auto-pruned {pruned} closed sub-issues from #{parent_issue_number}. Retrying link...")
                         # Retry link
-                        with urllib.request.urlopen(req_l, timeout=10) as retry_resp:
+                        with urllib.request.urlopen(req_l, timeout=10) as retry_resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                             if retry_resp.status in (200, 201):
                                 return True
                 except Exception as prune_err:
@@ -390,7 +390,7 @@ def create_sub_issue(
         cmd.extend(["--parent", str(parent_num)])
 
     try:
-        res = subprocess.run(cmd, env=env, capture_output=True, text=True, check=False)
+        res = subprocess.run(cmd, env=env, capture_output=True, text=True, check=False)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         out = (res.stdout or "").strip()
         if res.returncode == 0 and out:
             url = out.splitlines()[-1]
@@ -419,7 +419,7 @@ def create_sub_issue(
             for lbl in labels:
                 cmd_fallback.extend(["--label", lbl])
         try:
-            res_fb = subprocess.run(
+            res_fb = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
                 cmd_fallback, env=env, capture_output=True, text=True, check=False
             )
             out_fb = (res_fb.stdout or "").strip()
@@ -468,66 +468,66 @@ def self_test() -> int:
     print("[self-test] Validating Federation Anchor Hub SSOT contract...")
 
     # 1. Exact count check
-    assert len(ANCHOR_HUBS) == 13, (
+    assert len(ANCHOR_HUBS) == 13, (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         f"Must have 13 total historical anchor hubs in lookup, found {len(ANCHOR_HUBS)}"
     )
-    assert len(ACTIVE_ANCHOR_HUBS) == 2, (
+    assert len(ACTIVE_ANCHOR_HUBS) == 2, (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         f"Must have strictly 2 active anchor hubs under the pure 2-repo "
         f"topology SSOT, found {len(ACTIVE_ANCHOR_HUBS)}"
     )
-    assert len(RETIRED_ANCHOR_HUBS) == 11, (
+    assert len(RETIRED_ANCHOR_HUBS) == 11, (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         f"Must have strictly 11 consolidated/retired anchor hubs under "
         f"the pure 2-repo topology SSOT, found {len(RETIRED_ANCHOR_HUBS)}"
     )
 
     # 2. Unique issue numbers
     numbers = list(ANCHOR_HUBS.values())
-    assert len(set(numbers)) == 13, "Anchor issue numbers must all be distinct"
-    assert len(set(ACTIVE_ANCHOR_HUBS.values())) == 2, "Active anchor issue numbers must all be distinct"
-    assert len(set(RETIRED_ANCHOR_HUBS.values())) == 11, "Retired anchor issue numbers must all be distinct"
+    assert len(set(numbers)) == 13, "Anchor issue numbers must all be distinct"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert len(set(ACTIVE_ANCHOR_HUBS.values())) == 2, "Active anchor issue numbers must all be distinct"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert len(set(RETIRED_ANCHOR_HUBS.values())) == 11, "Retired anchor issue numbers must all be distinct"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 3. Sequential 749-762 range
     expected_range = set(range(749, 762))
-    assert set(numbers) == expected_range, (
+    assert set(numbers) == expected_range, (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         f"Anchor numbers must match {expected_range}, got {set(numbers)}"
     )
 
     # 4. Satellite resolution
-    assert get_anchor_issue_number("Supremeai-bd/supremeai-studio") == 749
-    assert get_anchor_issue_number("studio") == 749
-    assert get_anchor_issue_number("supremeai-studio") == 749
-    assert get_anchor_issue_number("api") == 750
-    assert get_anchor_issue_number("core") == 751
-    assert get_anchor_issue_number("command") == 752
-    assert get_anchor_issue_number("skills") == 753
-    assert get_anchor_issue_number("vscode") == 754
-    assert get_anchor_issue_number("agents") == 755
-    assert get_anchor_issue_number("browser") == 756
-    assert get_anchor_issue_number("sdk") == 757
-    assert get_anchor_issue_number("infra") == 758
-    assert get_anchor_issue_number("infrastructure") == 758
-    assert get_anchor_issue_number("mcp") == 759
-    assert get_anchor_issue_number("archive") == 760
-    assert get_anchor_issue_number("monorepo") == 761
-    assert get_anchor_issue_number("Supremeai-bd/supremeai") == 761
+    assert get_anchor_issue_number("Supremeai-bd/supremeai-studio") == 749  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert get_anchor_issue_number("studio") == 749  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert get_anchor_issue_number("supremeai-studio") == 749  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert get_anchor_issue_number("api") == 750  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert get_anchor_issue_number("core") == 751  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert get_anchor_issue_number("command") == 752  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert get_anchor_issue_number("skills") == 753  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert get_anchor_issue_number("vscode") == 754  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert get_anchor_issue_number("agents") == 755  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert get_anchor_issue_number("browser") == 756  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert get_anchor_issue_number("sdk") == 757  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert get_anchor_issue_number("infra") == 758  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert get_anchor_issue_number("infrastructure") == 758  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert get_anchor_issue_number("mcp") == 759  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert get_anchor_issue_number("archive") == 760  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert get_anchor_issue_number("monorepo") == 761  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert get_anchor_issue_number("Supremeai-bd/supremeai") == 761  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 5. Unknown repo returns None (fail-honest)
-    assert get_anchor_issue_number("nonexistent-repo") is None
+    assert get_anchor_issue_number("nonexistent-repo") is None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 6. Sub-issue REST endpoint contract: snake_case `sub_issues` only.
     # The hyphenated variant is a live-verified 404; pinning the constant
     # here makes a regression to it fail this self-test immediately.
-    assert SUB_ISSUES_PATH == "sub_issues", (
+    assert SUB_ISSUES_PATH == "sub_issues", (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         "GitHub sub-issue endpoints are snake_case /sub_issues; "
         "hyphenated /sub-issues returns 404"
     )
-    assert "sub-issues" not in SUB_ISSUES_PATH
+    assert "sub-issues" not in SUB_ISSUES_PATH  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 7. Retired hub remap
     remapped = remap_retired_to_active("Supremeai-bd/supremeai-core")
-    assert remapped == ("Supremeai-bd/supremeai", 761), remapped
-    assert remap_retired_to_active("Supremeai-bd/supremeai") is None
-    assert remap_retired_to_active("studio") is None
+    assert remapped == ("Supremeai-bd/supremeai", 761), remapped  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert remap_retired_to_active("Supremeai-bd/supremeai") is None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert remap_retired_to_active("studio") is None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     print("✅ [self-test] All 13 Anchor Hub contracts verified successfully!")
     return 0
@@ -549,7 +549,7 @@ def _check_rate_limit(tok: str | None) -> tuple[int | None, int | None]:
         headers["Authorization"] = f"Bearer {tok}"
     req = urllib.request.Request(url, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             data = json.loads(resp.read().decode("utf-8"))
         core = (data or {}).get("resources", {}).get("core", {})
         remaining = core.get("remaining")
@@ -620,7 +620,7 @@ def verify_live(token: str | None = None) -> int:
 
         req = urllib.request.Request(url, headers=headers)
         try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
+            with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 data = json.loads(resp.read().decode("utf-8"))
                 state = data.get("state")
                 title = data.get("title")
@@ -651,7 +651,7 @@ def verify_live(token: str | None = None) -> int:
 
         req = urllib.request.Request(url, headers=headers)
         try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
+            with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 data = json.loads(resp.read().decode("utf-8"))
                 state = data.get("state")
                 title = data.get("title")

@@ -70,7 +70,7 @@ def main():
     )
 
     try:
-        with urllib.request.urlopen(req) as response:
+        with urllib.request.urlopen(req) as response:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             if response.status == 201:
                 print("✅ Successfully created GitHub Issue for vulnerabilities.")
             else:

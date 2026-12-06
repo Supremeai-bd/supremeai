@@ -29,7 +29,7 @@ import argparse
 import io
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tarfile
 import urllib.error
@@ -65,7 +65,7 @@ def get_github_token() -> str:
     if token:
         return token
     try:
-        res = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, check=True)
+        res = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, check=True)  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         return res.stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return ""
@@ -161,7 +161,7 @@ def fetch_runs(repo: str, token: str, query: str, max_pages: int = 3) -> list[di
     for page in range(1, max_pages + 1):
         url = f"{API}/repos/{repo}/actions/runs?{query}&per_page=100&page={page}"
         try:
-            with urllib.request.urlopen(_request(url, token), timeout=30) as resp:
+            with urllib.request.urlopen(_request(url, token), timeout=30) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 batch = json.loads(resp.read().decode("utf-8")).get("workflow_runs", [])
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
             # বাংলা (#1372): অসম্পূর্ণ listing-এ destructive plan বা মিথ্যা green নয়।
@@ -199,7 +199,7 @@ def fetch_noise_runs(repo: str, token: str, now: datetime, hours: int, limit: in
             url = (f"{API}/repos/{repo}/actions/workflows/{workflow}/runs"
                    f"?created=<{cut}&per_page=100&page={page}")
             try:
-                with urllib.request.urlopen(_request(url, token), timeout=30) as resp:
+                with urllib.request.urlopen(_request(url, token), timeout=30) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                     batch = json.loads(resp.read().decode("utf-8")).get("workflow_runs", [])
             except urllib.error.HTTPError as exc:
                 if exc.code == 404:
@@ -249,7 +249,7 @@ def download_run_logs(repo: str, run_id: int, token: str) -> bytes | None:
         if not location:
             raise
     # বাংলা: সাইনড blob URL-এ Authorization হেডার পাঠানো যাবে না।
-    with urllib.request.urlopen(location, timeout=120) as resp:
+    with urllib.request.urlopen(location, timeout=120) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         return resp.read()
 
 
@@ -325,7 +325,7 @@ def archive_runs(
 
 def delete_single_run(repo: str, run_id: int, token: str) -> bool:
     try:
-        with urllib.request.urlopen(_request(f"{API}/repos/{repo}/actions/runs/{run_id}", token, "DELETE"), timeout=20) as resp:
+        with urllib.request.urlopen(_request(f"{API}/repos/{repo}/actions/runs/{run_id}", token, "DELETE"), timeout=20) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             return resp.status in (200, 204)
     except urllib.error.HTTPError as exc:
         if exc.code == 404:

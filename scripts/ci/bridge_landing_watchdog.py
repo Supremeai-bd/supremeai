@@ -578,7 +578,7 @@ def _deepen_main(depth: int, git_bin: str) -> bool:
 
 def _gh_close(num: int | str, comment: str) -> subprocess.CompletedProcess:
     """One gh close attempt (live-mode IO; token comes from the caller's env)."""
-    return subprocess.run(  # nosec B603 — list-argv, no shell, pinned gh close
+    return subprocess.run(  # nosec B603 B607 — list-argv, no shell, pinned gh close  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input
         ["gh", "issue", "close", str(num), "--comment", comment],
         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
     )
@@ -1025,13 +1025,13 @@ def self_test() -> list[tuple[str, bool, str]]:
 
     # queue limit ladder (deploy-window consumer, #2115/#2123)
     def _r2(name, arguments):
-        assert arguments.get("limit") == 200, arguments
+        assert arguments.get("limit") == 200, arguments  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         return json.dumps({"workOrders": [{"number": 1}]})
 
     def _prer2(name, arguments):
         if arguments.get("limit") == 200:
             return "MCP error -32602: Too big: expected number to be <=50"
-        assert arguments.get("limit") == 50, arguments
+        assert arguments.get("limit") == 50, arguments  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         return json.dumps({"workOrders": [{"number": 1}, {"number": 2}]})
 
     def _dead(name, arguments):
@@ -1075,7 +1075,7 @@ def self_test() -> list[tuple[str, bool, str]]:
               "labels": ["bridge:rejected"]}]
 
     def _fake_fetch(url):
-        assert "labels=bridge%3Arejected" in url, url
+        assert "labels=bridge%3Arejected" in url, url  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         return {1: page1, 2: page2}[int(url.rsplit("page=", 1)[1].split("&")[0])]
 
     rows = _fetch_rejected_rows(fetch_json=_fake_fetch)
@@ -1177,7 +1177,7 @@ def self_test() -> list[tuple[str, bool, str]]:
               "labels": ["bridge:queued"]}]
 
     def _fake_queued(url):
-        assert "labels=bridge%3Aqueued" in url, url
+        assert "labels=bridge%3Aqueued" in url, url  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         return qpage  # short page -> single-page enumeration
 
     qrows = _fetch_label_rows(QUEUED_LABEL, fetch_json=_fake_queued)
@@ -1336,7 +1336,7 @@ def cleanup_stale_holds(apply: bool = False) -> list[int]:
         pr_num = int(m.group(1))
         try:
             pr = _fetch_label_rows  # unused; check via gh
-            out = subprocess.run(
+            out = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["gh", "pr", "view", str(pr_num), "--repo", "Supremeai-bd/supremeai", "--json", "state,mergedAt"],
                 capture_output=True, text=True, check=False, timeout=30,
             )

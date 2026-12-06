@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 import argparse
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
@@ -34,7 +34,7 @@ HEADER_MARK = (
 
 def collect_subjects(days: int) -> list[str]:
     since = (datetime.now(UTC) - timedelta(days=days)).strftime("%Y-%m-%d")
-    result = subprocess.run(
+    result = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["git", "log", f"--since={since}", "--pretty=%s"],
         capture_output=True,
         text=True,

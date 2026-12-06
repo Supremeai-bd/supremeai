@@ -28,7 +28,7 @@ import argparse
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -75,7 +75,7 @@ def fetch_remote_tracker(url: str) -> Path:
     req = urllib.request.Request(raw)
     if token:
         req.add_header("Authorization", f"Bearer {token}")
-    data = urllib.request.urlopen(req, timeout=30).read()
+    data = urllib.request.urlopen(req, timeout=30).read()  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
     tmp = Path(os.environ.get("RUNNER_TEMP", ".")) / "_tracker_freshness_remote.md"
     tmp.write_bytes(data)
     return tmp
@@ -129,7 +129,7 @@ def _gh(args: list[str]) -> str:
     token = env.get("GH_TOKEN") or env.get("GITHUB_TOKEN")
     if not token:
         raise RuntimeError("GH_TOKEN নেই — gh auth login করো বা GH_TOKEN সেট করো")
-    out = subprocess.check_output(
+    out = subprocess.check_output(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["gh", *args], text=True, stderr=subprocess.STDOUT, env=env, timeout=60
     )
     return out

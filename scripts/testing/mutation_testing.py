@@ -39,7 +39,7 @@ import hashlib
 import importlib.util
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tempfile
 import time
@@ -350,7 +350,7 @@ class MutantExecutor:
                 mutant_code = Path(mutant.source_file).read_text(encoding="utf-8")
                 original_file.write_text(mutant_code, encoding="utf-8")
 
-                result = subprocess.run(
+                result = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
                     self.test_command,
                     capture_output=True,
                     text=True,

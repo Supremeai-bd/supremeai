@@ -111,7 +111,7 @@ def api_request(path: str, token: str, method: str = "GET") -> dict[str, Any] | 
         method=method,
     )
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             data = resp.read()
             return json.loads(data.decode("utf-8"))
     except urllib.error.HTTPError as e:
@@ -178,10 +178,10 @@ def main() -> int:
     user = env.get("GITLAB_USER", "paykaribazaronline")
 
     if args.self_test:
-        assert len(PROPRIETARY_REPOSITORIES) == 9, (
+        assert len(PROPRIETARY_REPOSITORIES) == 9, (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             "Must track 9 proprietary repositories"
         )
-        assert all("name" in r and "tier" in r for r in PROPRIETARY_REPOSITORIES)
+        assert all("name" in r and "tier" in r for r in PROPRIETARY_REPOSITORIES)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         print("[PASS] gitlab_mirror_sync self-test passed.")
         return 0
 

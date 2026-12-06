@@ -28,7 +28,7 @@ import argparse
 import hashlib
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -83,7 +83,7 @@ def fingerprint(
         normalize_token(p)
         for p in (primary_group, problem, affected_scope, root_cause_class)
     )
-    return hashlib.md5(parts.encode("utf-8")).hexdigest()[:12]
+    return hashlib.md5(parts.encode("utf-8")).hexdigest()[:12]  # nosec B324 - audited
 
 
 def marker(fp: str) -> str:
@@ -112,7 +112,7 @@ def _gh_issues(state: str, label: str | None, limit: int, repo_dir: Path) -> lis
     ]
     if label:
         args.extend(["--label", label])
-    res = subprocess.run(
+    res = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
         args, cwd=str(repo_dir), capture_output=True, text=True,
         encoding="utf-8", errors="replace", timeout=40,
     )

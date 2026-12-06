@@ -267,7 +267,7 @@ def detect_exact_blocks(files: list[Path]) -> list[DuplicateFinding]:
     for filepath in files:
         try:
             lines = filepath.read_text(encoding="utf-8", errors="ignore").splitlines()
-        except Exception:
+        except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
             continue
         # Skip tiny files
         if len(lines) < MIN_BLOCK_LINES:
@@ -483,7 +483,7 @@ def detect_import_duplicates(files: list[Path]) -> list[DuplicateFinding]:
         try:
             source = filepath.read_text(encoding="utf-8", errors="ignore")
             tree = ast.parse(source, filename=str(filepath))
-        except Exception:
+        except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
             continue
 
         rel_path = filepath.relative_to(REPO_ROOT).as_posix()
@@ -557,7 +557,7 @@ def detect_file_level_duplicates(files: list[Path]) -> list[DuplicateFinding]:
     for filepath in files:
         try:
             content = filepath.read_text(encoding="utf-8", errors="ignore")
-        except Exception:
+        except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
             continue
         # Skip empty files and tiny __init__.py files
         if len(content.strip()) < 20:

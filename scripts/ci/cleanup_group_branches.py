@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 from typing import Any
@@ -28,7 +28,7 @@ REPO = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
 
 
 def run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess:
-    return subprocess.run(
+    return subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
         cmd,
         capture_output=True,
         text=True,

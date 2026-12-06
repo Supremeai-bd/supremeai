@@ -338,7 +338,7 @@ def upsert_rows(
     conflict_list = ", ".join(conflict_cols)
     set_list = ", ".join(f"{c} = EXCLUDED.{c}" for c in update_cols)
     sql = (
-        f"INSERT INTO {table} ({col_list}) VALUES ({placeholders}) "
+        f"INSERT INTO {table} ({col_list}) VALUES ({placeholders}) "  # nosec B608 - audited
         f"ON CONFLICT ({conflict_list}) DO UPDATE SET {set_list}"
     )
     sql = _params(sql, flavor)

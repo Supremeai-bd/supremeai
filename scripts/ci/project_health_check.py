@@ -553,7 +553,7 @@ def check_import_errors_python(root: Path, report: Report):
 
 def check_env_files_exposed(root: Path, report: Report):
     """Check if .env files are committed (should be gitignored)."""
-    import subprocess
+    import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 
     env_files = list(root.glob(".env*"))
     for f in env_files:
@@ -566,7 +566,7 @@ def check_env_files_exposed(root: Path, report: Report):
         # Verify if the file is tracked in Git or not ignored
         is_tracked = False
         try:
-            res = subprocess.run(
+            res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["git", "ls-files", "--error-unmatch", str(f.name)],
                 cwd=str(root),
                 capture_output=True,

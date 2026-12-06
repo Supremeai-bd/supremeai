@@ -13,7 +13,7 @@ python scripts/security/check_dependencies.py
 """
 
 import shutil
-import subprocess
+import subprocess  # nosec B404 - static audit tools with shell=False only
 import sys
 from pathlib import Path
 
@@ -41,7 +41,7 @@ def run_command(command: list[str], working_dir: Path) -> bool:
     print(f"🚀 argv চালানো হচ্ছে: {command!r}")
     try:
         # বাংলা: executable path-এ space বা args-এ shell syntax হলেও literal থাকবে।
-        process = subprocess.run(
+        process = subprocess.run(  # nosec B603 - resolved executable with shell=False
             [executable, *command[1:]],
             shell=False,
             check=True,

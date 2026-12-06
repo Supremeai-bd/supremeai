@@ -255,7 +255,7 @@ class LinkValidator:
             try:
                 req = urllib.request.Request(url, method=method,
                                              headers={"User-Agent": "supremeai-link-validator/1.0"})
-                with urllib.request.urlopen(req, timeout=self.remote_timeout) as resp:
+                with urllib.request.urlopen(req, timeout=self.remote_timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                     status = resp.status
                 if status < 400:
                     return

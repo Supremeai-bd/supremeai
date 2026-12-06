@@ -39,7 +39,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -194,7 +194,7 @@ def _compile_patterns() -> list[tuple[str, re.Pattern[str], str]]:
 
 def tracked_files(repo_root: Path) -> list[str]:
     """git ls-files — the tracked universe the guard scans (fail-closed)."""
-    proc = subprocess.run(
+    proc = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["git", "ls-files", "-z"],
         cwd=str(repo_root),
         capture_output=True,

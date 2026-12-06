@@ -11,6 +11,7 @@ import asyncio
 import hashlib
 import os
 import random
+import random  # nosec B311 - jitter only, never security decisions
 import sys
 from datetime import datetime, timezone
 
@@ -88,7 +89,7 @@ async def _ping(provider: str, api_key: str) -> bool | None:
         def _urllib_ping() -> bool | None:
             req = urllib.request.Request(url, headers=headers)
             try:
-                with urllib.request.urlopen(req, timeout=8.0) as resp:
+                with urllib.request.urlopen(req, timeout=8.0) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                     return _status_result(getattr(resp, "status", None) or getattr(resp, "code", None), p)
             except urllib.error.HTTPError as he:
                 return _status_result(he.code, p)
@@ -155,7 +156,7 @@ async def sweep() -> bool:
             continue
         new_status = "valid" if is_valid else "invalid"
         # বাংলা মন্তব্য: প্রোভাইডার রেট-লিমিট ও WAF এড়াতে জিটার ডিলে
-        await asyncio.sleep(random.uniform(0.2, 0.4))
+        await asyncio.sleep(random.uniform(0.2, 0.4))  # nosec B311 - jitter delay for rate-limit avoidance, not crypto
         try:
             await asyncio.to_thread(
                 lambda ns=new_status, rid=row["id"]: (

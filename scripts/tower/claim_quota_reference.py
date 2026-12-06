@@ -240,59 +240,59 @@ def _self_test() -> int:
     # spec test 1: clean board, A claims 900 -> GRANT_NEW (Success)
     board = snap([row(900, "agent-a", labels=[]), row(901, "agent-b", labels=[])])
     d = enforce_quota(board, 900, "agent-a", mid)
-    assert d.granted and d.code == "GRANT_NEW", d
+    assert d.granted and d.code == "GRANT_NEW", d  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # A now holds 900 live; claiming 902 must fail closed
     board = snap(
         [row(900, "agent-a"), row(901, "agent-b"), row(902, "agent-c", labels=[])]
     )
     d = enforce_quota(board, 902, "agent-a", mid)
-    assert not d.granted and d.code == AGENT_CONCURRENCY_LIMIT_REACHED, d
-    assert d.blocking_issue == 900 and d.active_claims == (900,)
+    assert not d.granted and d.code == AGENT_CONCURRENCY_LIMIT_REACHED, d  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert d.blocking_issue == 900 and d.active_claims == (900,)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     payload = rejection_payload("agent-a", 900)
-    assert payload == {
+    assert payload == {  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         "isError": True,
         "code": AGENT_CONCURRENCY_LIMIT_REACHED,
         "message": MESSAGE_TEMPLATE.format(agent="agent-a", issue=900),
     }
-    assert (
+    assert (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         "Issue #900" in payload["message"]
         and "Submit patch or release" in payload["message"]
     )
     # different agent still granted (spec test 3)
     d = enforce_quota(board, 902, "agent-c", mid)
-    assert d.granted
+    assert d.granted  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # lease expiry frees the slot
     d = enforce_quota(board, 902, "agent-a", late)
-    assert d.granted and d.active_claims == ()
+    assert d.granted and d.active_claims == ()  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # closed issue frees the slot
     board2 = snap([row(900, "agent-a", state="closed"), row(902, "agent-c", labels=[])])
-    assert enforce_quota(board2, 902, "agent-a", mid).granted
+    assert enforce_quota(board2, 902, "agent-a", mid).granted  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # submitted-and-verified WO frees the slot
     board3 = snap(
         [row(900, "agent-a", wo_verified=True), row(902, "agent-c", labels=[])]
     )
-    assert enforce_quota(board3, 902, "agent-a", mid).granted
+    assert enforce_quota(board3, 902, "agent-a", mid).granted  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # queued WO does NOT free the slot
     board4 = snap(
         [row(900, "agent-a", wo_verified=False), row(902, "agent-c", labels=[])]
     )
-    assert not enforce_quota(board4, 902, "agent-a", mid).granted
+    assert not enforce_quota(board4, 902, "agent-a", mid).granted  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # renewal of own held issue never blocked, even at the cap
     board5 = snap([row(900, "agent-a"), row(902, "agent-c", labels=[])])
     d = enforce_quota(board5, 900, "agent-a", mid)
-    assert d.granted and d.code == "GRANT_NEW"
+    assert d.granted and d.code == "GRANT_NEW"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # NOOP_SELF bypasses the scan
     d = enforce_quota(board5, 902, "agent-a", mid, target_decision="NOOP_SELF")
-    assert d.granted and d.code == "NOOP_SELF"
+    assert d.granted and d.code == "NOOP_SELF"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # deterministic blocking anchor: lowest issue number
     board6 = snap(
         [row(910, "agent-a"), row(905, "agent-a"), row(920, "agent-b", labels=[])]
     )
     d = enforce_quota(board6, 920, "agent-a", mid)
-    assert d.blocking_issue == 905 and d.active_claims == (905, 910)
+    assert d.blocking_issue == 905 and d.active_claims == (905, 910)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # max_active knob (ops-tunable; default 1 per task #479)
-    assert not enforce_quota(board6, 920, "agent-a", mid, max_active=2).granted
-    assert enforce_quota(board6, 920, "agent-a", mid, max_active=3).granted
+    assert not enforce_quota(board6, 920, "agent-a", mid, max_active=2).granted  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert enforce_quota(board6, 920, "agent-a", mid, max_active=3).granted  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # fail-closed garbage
     for bad in ({}, {"issues": "x"}, {"issues": [{"number": "z"}]}):
         try:

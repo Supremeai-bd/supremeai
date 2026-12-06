@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import time
 from datetime import datetime
@@ -153,7 +153,7 @@ def get_deploy_evidence(candidate_sha: str) -> dict:
             "Authorization": f"token {token}",
             "Accept": "application/vnd.github+json",
         })
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with urllib.request.urlopen(req, timeout=30) as r:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             runs = json.loads(r.read()).get("workflow_runs", [])
     except Exception as e:
         detail = str(e)[:120]
@@ -194,7 +194,7 @@ def get_deploy_evidence(candidate_sha: str) -> dict:
 
 
 def run(cmd: list[str]) -> tuple[int, str, str]:
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=False)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=False)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     return r.returncode, r.stdout.strip(), r.stderr.strip()
 
 
@@ -220,7 +220,7 @@ def get_ci_status(sha: str) -> dict:
         "Accept": "application/vnd.github+json",
     })
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with urllib.request.urlopen(req, timeout=30) as r:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             data = json.loads(r.read())
         runs = data.get("check_runs", [])
         failures = [r for r in runs if r.get("conclusion") == "failure"]
@@ -249,7 +249,7 @@ def get_open_p0_p1_issues() -> list[dict]:
     })
     p0 = []
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with urllib.request.urlopen(req, timeout=30) as r:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             p0 = json.loads(r.read())
     except Exception as exc:
         import logging
@@ -261,7 +261,7 @@ def get_open_p0_p1_issues() -> list[dict]:
     })
     p1 = []
     try:
-        with urllib.request.urlopen(req2, timeout=30) as r:
+        with urllib.request.urlopen(req2, timeout=30) as r:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             p1 = json.loads(r.read())
     except Exception as exc:
         import logging

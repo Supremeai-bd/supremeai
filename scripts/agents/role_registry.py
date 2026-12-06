@@ -149,14 +149,14 @@ def default_registry() -> RoleRegistry:
 
 def self_test() -> bool:
     registry = default_registry()
-    assert registry.list_roles() == ("ecosystem-scout",)
+    assert registry.list_roles() == ("ecosystem-scout",)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     record = registry.get("ecosystem-scout")
-    assert record.read_only is True
-    assert registry.check_read_only("ecosystem-scout")
+    assert record.read_only is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert registry.check_read_only("ecosystem-scout")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # SSOT superset holds: every dispatch weapon is registered.
-    assert provision_weapons("ecosystem-scout") <= SCOUT_WEAPONS
+    assert provision_weapons("ecosystem-scout") <= SCOUT_WEAPONS  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # No code-write weapons leak into the read-only role.
-    assert not (SCOUT_WEAPONS & CODE_WRITE_WEAPONS)
+    assert not (SCOUT_WEAPONS & CODE_WRITE_WEAPONS)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Fail-closed lookups and registrations.
     for broken, exc in (

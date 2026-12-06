@@ -27,9 +27,12 @@ import argparse
 import asyncio
 import io
 import os
-import subprocess
+# বাংলা মন্তব্য: subprocess শুধু static venv-pytest argv list-এর জন্য (নিচে nosec প্রমাণ দেখো)।
+import subprocess  # nosec B404 - static venv python/pytest argv list only
 import sys
-import xml.etree.ElementTree as ET
+# বাংলা মন্তব্য: ET শুধু pytest-জেনারেট করা repo-owned coverage XML পার্স করে —
+# untrusted XML নয় (B405/B314 nosec প্রমাণ নিচে)।
+import xml.etree.ElementTree as ET  # nosec B405 - local pytest-generated coverage XML only
 from pathlib import Path
 from typing import Any
 
@@ -115,7 +118,8 @@ def run_pytest_on_file(test_file_path: str) -> dict[str, Any]:
     ]
     bprint(f"  Running command: {' '.join(cmd)}", YELLOW)
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120, check=False)
+        # বাংলা মন্তব্য: argv list সম্পূর্ণ static — venv python + pytest flags, কোনো shell নয়।
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=120, check=False)  # nosec B603 - resolved venv python, static argv list, shell=False
         return {
             "returncode": proc.returncode,
             "stdout": proc.stdout,
@@ -128,7 +132,8 @@ def run_pytest_on_file(test_file_path: str) -> dict[str, Any]:
 
 def parse_coverage_from_xml(xml_path: str) -> tuple[float, int, int]:
     try:
-        tree = ET.parse(xml_path)
+        # বাংলা মন্তব্য: xml_path pytest নিজে তৈরি করা local coverage artifact — untrusted source নয়।
+        tree = ET.parse(xml_path)  # nosec B314 - local pytest-generated coverage XML, repo-owned artifact
         root = tree.getroot()
         line_rate = float(root.attrib.get("line-rate", 0))
         lines_covered = int(root.attrib.get("lines-covered", 0))

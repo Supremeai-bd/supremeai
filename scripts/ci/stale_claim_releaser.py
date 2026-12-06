@@ -196,8 +196,8 @@ def _self_test() -> int:
     ]
     for claimed, now, ttl, want in cases:
         got = is_stale(parse_ts(claimed), parse_ts(now), ttl)
-        assert got is want, f"is_stale({claimed},{now},{ttl}) = {got}, want {want}"
-    assert (
+        assert got is want, f"is_stale({claimed},{now},{ttl}) = {got}, want {want}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         parse_atomic_claims(
             [
                 {
@@ -225,9 +225,9 @@ def _self_test() -> int:
         ]
     }
     plan = release_plan(snap, parse_ts("2026-10-17T05:31:00Z"))
-    assert len(plan["releases"]) == 1 and plan["releases"][0]["agent"] == "a"
+    assert len(plan["releases"]) == 1 and plan["releases"][0]["agent"] == "a"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     plan2 = release_plan(snap, parse_ts("2026-10-17T05:29:00Z"))
-    assert not plan2["releases"] and plan2["keeps"][0]["reason"] == "lease_active"
+    assert not plan2["releases"] and plan2["keeps"][0]["reason"] == "lease_active"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     try:
         release_plan({"issues": [{"number": "x"}]}, t0)
         raise AssertionError("expected ValueError for bad number")

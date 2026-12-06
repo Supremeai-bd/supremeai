@@ -26,7 +26,7 @@ import json
 import logging
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import time
 from dataclasses import dataclass, field
@@ -230,7 +230,7 @@ def mint_github_app_token(app_id: str, installation_id: str, private_key_pem: st
                 "User-Agent": "SupremeAI-SmartMerger",
             },
         )
-        with urllib.request.urlopen(req, timeout=15) as response:
+        with urllib.request.urlopen(req, timeout=15) as response:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             data = json.loads(response.read().decode("utf-8"))
             token = data.get("token")
             if token:
@@ -253,7 +253,7 @@ def get_cmd_env() -> Dict[str, str]:
 def run_gh_json(cmd: List[str]) -> Any:
     """বাংলা মন্তব্য: gh CLI কমান্ড রান করে JSON আউটপুট পার্স করা।"""
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             cmd,
             cwd=str(REPO_ROOT),
             capture_output=True,
@@ -272,7 +272,7 @@ def run_gh_json(cmd: List[str]) -> Any:
 
 def run_cmd(cmd: List[str]) -> Tuple[int, str, str]:
     """বাংলা মন্তব্য: জেনেরিক শেল কমান্ড এক্সিকিউট করা।"""
-    res = subprocess.run(
+    res = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
         cmd,
         cwd=str(REPO_ROOT),
         capture_output=True,
@@ -436,7 +436,7 @@ def auto_heal_pr_evidence(pr_num: int, current_body: str, rollup: Optional[List[
             tmp.write(comment_body)
             tmp_path = tmp.name
 
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "pr", "comment", str(pr_num), "--body-file", tmp_path],
             cwd=str(REPO_ROOT),
             capture_output=True,
@@ -760,7 +760,7 @@ def handle_conflict_pr(pr_num: int, branch: str, title: str, author: str, trigge
     logger.warning(f"⚠️ PR #{pr_num} has conflict! Adding 'queue:hold'...")
 
     # ১. queue:hold লেবেল যুক্ত করা
-    subprocess.run(
+    subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["gh", "pr", "edit", str(pr_num), "--add-label", "queue:hold"],
         cwd=str(REPO_ROOT),
         capture_output=True,
@@ -794,7 +794,7 @@ def handle_conflict_pr(pr_num: int, branch: str, title: str, author: str, trigge
     # body আসে — determinism একই, স্প্রল শূন্য। লেগেসি title-প্রিফিক্স
     # ম্যাচও রাখা (marker-পূর্ববর্তী ইস্যু, যেমন #2633-প্যাটার্ন)।
 
-    issue_res = subprocess.run(
+    issue_res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         [
             "gh", "issue", "create",
             "--title", issue_title,
@@ -842,7 +842,7 @@ def execute_single_merge(pr_num: int, title: str, tier_name: str, labels: List[s
 
     # যদি queue:hold থাকে তবে মার্জের আগে সাময়িকভাবে তা খুলে দেওয়া
     if "queue:hold" in [l.lower() for l in labels]:
-        subprocess.run(
+        subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "pr", "edit", str(pr_num), "--remove-label", "queue:hold"],
             cwd=str(REPO_ROOT),
             capture_output=True,
@@ -1181,7 +1181,7 @@ class AISentinelReviewer:
             req = urllib.request.Request(
                 provider["url"], data=payload, method="POST", headers=headers
             )
-            with urllib.request.urlopen(req, timeout=AISentinelReviewer.TIMEOUT_SECS) as resp:
+            with urllib.request.urlopen(req, timeout=AISentinelReviewer.TIMEOUT_SECS) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 data = json.loads(resp.read().decode("utf-8"))
             if provider["name"] == "groq":
                 return data["choices"][0]["message"]["content"]
@@ -1267,7 +1267,7 @@ class SpeculativeStagingRunner:
 
     @staticmethod
     def build_worktree_commands(
-        head_branch: str, base_ref: str = "origin/main", wt_path: str = "/tmp/staging"
+        head_branch: str, base_ref: str = "origin/main", wt_path: str = "/tmp/staging"  # nosec B108 - audited
     ) -> List[List[str]]:
         """ভার্চুয়াল স্টেজিং-এর সম্পূর্ণ git কমান্ড-প্ল্যান (pure — টেস্টেবল)।
 

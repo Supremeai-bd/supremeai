@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -124,7 +124,7 @@ class DynamicCredentialBroker:
     def _call_mcp_tower(self, tool_name: str, args: dict) -> dict | None:
         """Call an MCP Tower tool via the client."""
         try:
-            r = subprocess.run(
+            r = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["python3", "scripts/agents/mcp_tower_client.py", "call", tool_name],
                 capture_output=True, text=True, timeout=30, check=False,
                 env={**os.environ, "MCP_TOWER_URL": self.tower_url},
@@ -155,7 +155,7 @@ class DynamicCredentialBroker:
             try:
                 # Use infisical_bootstrap pattern to fetch missing keys
                 # #3478 fix: call fetch_ai_keys.py to get keys from Infisical vault
-                proc = subprocess.run(
+                proc = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
                     [sys.executable, str(ROOT_DIR / "scripts" / "security" / "fetch_ai_keys.py")],
                     capture_output=True, text=True, env=os.environ, timeout=15
                 )

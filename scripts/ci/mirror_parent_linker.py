@@ -29,7 +29,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 
 DEFAULT_REPO = "Supremeai-bd/supremeai"
@@ -43,7 +43,7 @@ MIRROR_REF_RE = re.compile(r"root-cause\s+(?:fix\s+)?(?:for\s+)?#(\d+)", re.IGNO
 def _default_runner(cmd: list[str], **kw):
     # বাংলা মন্তব্য: রানটাইম runner — subprocess.run-এর চেয়ে বেশি কিছু নয়;
     # টেস্টে এটি fake runner দিয়ে প্রতিস্থাপিত হয় (I/O মুক্ত চুক্তি-টেস্ট)।
-    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
 
 def extract_parent_ref(title: str, body: str) -> int | None:

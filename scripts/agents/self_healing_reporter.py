@@ -41,7 +41,7 @@ import argparse
 import hashlib
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 
 DEFAULT_REPO = "Supremeai-bd/supremeai"
@@ -134,7 +134,7 @@ def is_ci_failure_issue(title: str, labels: list[str]) -> bool:
 
 def _run(cmd: list[str], timeout: int = 30) -> tuple[int, str, str]:
     try:
-        p = subprocess.run(
+        p = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             cmd, capture_output=True, text=True, timeout=timeout, check=False
         )
         return p.returncode, p.stdout, p.stderr
@@ -242,14 +242,14 @@ def self_test() -> int:
     t = healing_title(
         DEFAULT_REPO, 480, ["Stale-Base Guard", "Knowledge Sharing Guard"]
     )
-    assert t == (
+    assert t == (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         f"fix({DEFAULT_REPO}): [ci-failure] Heal PR #480 checks "
         "(Knowledge Sharing Guard, Stale-Base Guard)"
     ), t
-    assert TITLE_RE.match(t)
-    assert priority_for_failure(True) == P0 and priority_for_failure(False) == P1
+    assert TITLE_RE.match(t)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert priority_for_failure(True) == P0 and priority_for_failure(False) == P1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     labels = healing_labels(DEFAULT_REPO, P0)
-    assert labels == ["bridge:queued", "P0-critical", f"repo:{DEFAULT_REPO}", "area:ci"]
+    assert labels == ["bridge:queued", "P0-critical", f"repo:{DEFAULT_REPO}", "area:ci"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     issue = build_healing_issue(
         {
             "repo": DEFAULT_REPO,
@@ -261,18 +261,18 @@ def self_test() -> int:
             "log_snippet": "error: branch is stale\n",
         }
     )
-    assert issue["labels"][1] == P0
+    assert issue["labels"][1] == P0  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     for needle in ("feat/x", "abc1234", "Stale-Base Guard", "healing-fp:"):
-        assert needle in issue["body"], needle
+        assert needle in issue["body"], needle  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     fp1 = dedup_fingerprint(DEFAULT_REPO, 480)
     fp2 = dedup_fingerprint("Supremeai-bd/supremeai-infra", 480)
     fp3 = dedup_fingerprint(DEFAULT_REPO, 484)
-    assert fp1 == dedup_fingerprint(DEFAULT_REPO, 480), "must be deterministic"
-    assert len({fp1, fp2, fp3}) == 3, "must be collision-free across pairs"
-    assert is_ci_failure_issue("[ci-failure] heal", []) and is_ci_failure_issue(
+    assert fp1 == dedup_fingerprint(DEFAULT_REPO, 480), "must be deterministic"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert len({fp1, fp2, fp3}) == 3, "must be collision-free across pairs"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert is_ci_failure_issue("[ci-failure] heal", []) and is_ci_failure_issue(  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         "x", ["area:ci"]
     )
-    assert not is_ci_failure_issue("feat: new dashboard", ["enhancement"])
+    assert not is_ci_failure_issue("feat: new dashboard", ["enhancement"])  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print(
         "self-test: 6/6 scenario groups PASS (title, priority, labels, payload, fingerprint, classifier)"
     )

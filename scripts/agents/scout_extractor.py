@@ -551,10 +551,10 @@ def self_test() -> bool:
     source = "\n".join(lines)
 
     slice_ = extract_python_slice(source, "evidence_fingerprint")
-    assert slice_.language == "python"
-    assert slice_.line_count == 35, slice_.line_count
-    assert slice_.budget_ok
-    assert slice_.imports_needed == ("hashlib",)
+    assert slice_.language == "python"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert slice_.line_count == 35, slice_.line_count  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert slice_.budget_ok  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert slice_.imports_needed == ("hashlib",)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Fail-closed extraction.
     for breaker, exc in (
@@ -595,19 +595,19 @@ def self_test() -> bool:
         + ["  return out;", "}", "", "export const noise = 1;"]
     )
     ts_slice = extract_typescript_slice(ts_source, "semanticFilter")
-    assert ts_slice.language == "typescript"
-    assert ts_slice.line_count == 24, ts_slice.line_count
-    assert ts_slice.source_segment.startswith("export function semanticFilter")
-    assert ts_slice.source_segment.rstrip().endswith("}")
+    assert ts_slice.language == "typescript"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert ts_slice.line_count == 24, ts_slice.line_count  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert ts_slice.source_segment.startswith("export function semanticFilter")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert ts_slice.source_segment.rstrip().endswith("}")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Stub generation + standalone verification.
     stub = generate_adaptation_stub(slice_, "morluto/rea", "MIT")
-    assert "github.com/morluto/rea" in stub and "MIT" in stub
+    assert "github.com/morluto/rea" in stub and "MIT" in stub  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     verify_stub_standalone(stub)
     ns: dict = {}
-    exec(compile(stub, "<stub>", "exec"), ns)  # noqa: S102 — স্থানীয় self-test fixture
-    assert ns["evidence_fingerprint"](b"abc").startswith("0x") is False
-    assert len(ns["evidence_fingerprint"](b"abc")) == 64
+    exec(compile(stub, "<stub>", "exec"), ns)  # noqa: S102 — স্থানীয় self-test fixture  # nosec B102 - audited
+    assert ns["evidence_fingerprint"](b"abc").startswith("0x") is False  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert len(ns["evidence_fingerprint"](b"abc")) == 64  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Foreign dependency rejection.
     try:
@@ -645,7 +645,7 @@ def self_test() -> bool:
         "src/ledger/evidence_record.ts",
         "// standalone ts stub with no imports\nconst ok = true;\n",
     )
-    assert patch.new_file is True and patch.byte_size > 0
+    assert patch.new_file is True and patch.byte_size > 0  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     for bad in (
         ("unknown-sat", "a.ts", "x"),
         ("supremeai", "/abs/path.ts", "x"),
@@ -660,10 +660,10 @@ def self_test() -> bool:
 
     # Blueprints: both live benchmarks present and valid.
     names = {b.benchmark for b in BENCHMARK_BLUEPRINTS}
-    assert names == {"REA Evidence Ledger", "Moli Semantic Tree"}, names
+    assert names == {"REA Evidence Ledger", "Moli Semantic Tree"}, names  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     for blueprint in BENCHMARK_BLUEPRINTS:
         validate_blueprint(blueprint)
-        assert True
+        assert True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     try:
         validate_blueprint(
             AdoptionBlueprint("", "r", "MIT", "g", "w", "h", "python", ("z",), ("p",))

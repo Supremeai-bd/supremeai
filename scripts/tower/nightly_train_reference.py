@@ -318,14 +318,14 @@ def self_test() -> bool:
             raise SystemExit(f"tower boundary failed open: {bad}")
         except TowerBoundaryViolation:
             pass
-    assert assert_tower_target("Supremeai-bd/supremeai-studio") == STUDIO_SATELLITE
+    assert assert_tower_target("Supremeai-bd/supremeai-studio") == STUDIO_SATELLITE  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # 2-repo consolidation: PUBLIC_EMBASSY now IS the monorepo
     # (Supremeai-bd/supremeai), which the #492 boundary above already asserts
     # raises. The old `== PUBLIC_EMBASSY` passthrough is stale from when the
     # embassy was a separate `supremeai-open` repo — the monorepo must never be
     # a direct tower target, so there is no embassy passthrough to assert here.
     for sat in CANONICAL_SATELLITES:
-        assert assert_tower_target(f"Supremeai-bd/supremeai-{sat}")
+        assert assert_tower_target(f"Supremeai-bd/supremeai-{sat}")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     try:
         assert_tower_target("Supremeai-bd/unknown-repo")
         raise SystemExit("satellite allowlist failed open")
@@ -355,14 +355,14 @@ def self_test() -> bool:
         "multi_model_fallback_probe",
         "cross_boundary_contracts",
     ):
-        assert is_heavy_suite(suite), suite
+        assert is_heavy_suite(suite), suite  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         try:
             assert_suite_allowed(suite, "daytime_satellite")
             raise SystemExit(f"heavy-suite gate failed open: {suite}")
         except ScheduleError:
             pass
         assert_suite_allowed(suite, "nightly_train")  # allowed at night
-    assert not is_heavy_suite("unit_ledger")
+    assert not is_heavy_suite("unit_ledger")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert_suite_allowed("unit_ledger", "daytime_satellite")
 
     # Ingest: all 11, fail-closed.
@@ -372,7 +372,7 @@ def self_test() -> bool:
         for i, s in enumerate(CANONICAL_SATELLITES)
     )
     heads = tuple(SatelliteHead(s, "b" * 40) for s in CANONICAL_SATELLITES)
-    assert len(ingest_heads(heads)) == 11
+    assert len(ingest_heads(heads)) == 11  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     for broken in (
         heads[:10],  # missing one
         heads + (SatelliteHead("open", "b" * 40),),  # duplicate
@@ -387,28 +387,28 @@ def self_test() -> bool:
 
     # Parity: 100% vs drift with P0 incident.
     run = ConsolidationRun(run_date="20261018", satellite_heads=heads)
-    assert run.tag == "nightly-20261018"
+    assert run.tag == "nightly-20261018"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     expected = {s: "b" * 40 for s in CANONICAL_SATELLITES}
     records = verify_parity(run, expected)
-    assert full_parity(records)
+    assert full_parity(records)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     drifted_heads = tuple(
         SatelliteHead("api", "c" * 40) if s == "api" else h
         for s, h in ((h.satellite, h) for h in heads)
     )
     run2 = ConsolidationRun(run_date="20261018", satellite_heads=drifted_heads)
     records2 = verify_parity(run2, expected)
-    assert not full_parity(records2)
+    assert not full_parity(records2)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     api_record = next(r for r in records2 if r.satellite == "api")
-    assert api_record.verdict == "DRIFT" and api_record.p0_incident
-    assert api_record.isolated_commit == "c" * 40
+    assert api_record.verdict == "DRIFT" and api_record.p0_incident  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert api_record.isolated_commit == "c" * 40  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Heartbeat: regression path lists incidents + broadcast targets.
     heartbeat = build_heartbeat("20261018", records2)
-    assert heartbeat["parity"] == "REGRESSION"
-    assert heartbeat["incidents"][0]["severity"] == "P0-critical"
-    assert heartbeat["broadcast_targets"] == (PUBLIC_EMBASSY, STUDIO_SATELLITE)
+    assert heartbeat["parity"] == "REGRESSION"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert heartbeat["incidents"][0]["severity"] == "P0-critical"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert heartbeat["broadcast_targets"] == (PUBLIC_EMBASSY, STUDIO_SATELLITE)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     clean = build_heartbeat("20261018", records)
-    assert clean["parity"] == "100%"
+    assert clean["parity"] == "100%"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     for broken in (
         lambda: build_heartbeat("202610", records),
         lambda: build_heartbeat("2026-10-18", records),

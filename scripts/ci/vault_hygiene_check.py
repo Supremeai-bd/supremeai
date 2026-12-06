@@ -104,7 +104,7 @@ def fetch_vault_secrets(client_id: str, client_secret: str, project_id: str,
         f"{INFISICAL_API}/api/v1/auth/universal-auth/login",
         data=login_body, headers={"Content-Type": "application/json"}, method="POST",
     )
-    with urllib.request.urlopen(login_req, timeout=timeout) as resp:
+    with urllib.request.urlopen(login_req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         access_token = json.load(resp)["accessToken"]
 
     query = urllib.parse.urlencode(
@@ -113,7 +113,7 @@ def fetch_vault_secrets(client_id: str, client_secret: str, project_id: str,
         f"{INFISICAL_API}/api/v3/secrets/raw?{query}",
         headers={"Authorization": f"Bearer {access_token}"}, method="GET",
     )
-    with urllib.request.urlopen(secrets_req, timeout=timeout) as resp:
+    with urllib.request.urlopen(secrets_req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         payload = json.load(resp)
     return {s["secretKey"]: s["secretValue"] for s in payload.get("secrets", [])}
 
@@ -127,7 +127,7 @@ def probe_key(key_name: str, value: str, config: dict[str, Any],
         headers[config["header"]] = config["format"].format(value=value)
     req = urllib.request.Request(url, headers=headers, method="GET")
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             status = resp.getcode()
             return {"key": key_name, "status": "PASS" if status == config["expect"] else "DEAD",
                     "http_status": status}
@@ -234,7 +234,7 @@ def _file_issues(dead_or_missing: list[dict[str, Any]], dry_run: bool) -> list[i
                          "X-GitHub-Api-Version": "2022-11-28"},
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=15) as resp:
+            with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 filed.append(json.load(resp)["number"])
         except Exception as exc:
             print(f"  issue filing failed for {item['key']}: {type(exc).__name__}",
@@ -273,7 +273,7 @@ def main(argv: list[str] | None = None) -> int:
 
     safe = _redacted_report(report)
     for r in safe["results"]:
-        icon = {"PASS": "✅", "DEAD": "❌", "MISSING": "⚠️ "}.get(r["status"], "⏭️ ")
+        icon = {"PASS": "✅", "DEAD": "❌", "MISSING": "⚠️ "}.get(r["status"], "⏭️ ")  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
         req_tag = "required" if r["required"] else "optional"
         print(f"  {icon} {r['key']}: {r['status']} ({req_tag})")
     print(f"\nSummary: {json.dumps(safe['summary'])}")

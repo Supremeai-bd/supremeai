@@ -204,7 +204,7 @@ def main() -> int:
     """CLI: generate branch + PR title from issue."""
     import argparse
     import json
-    import subprocess
+    import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 
     parser = argparse.ArgumentParser(description="Dynamic Naming (#2925)")
     parser.add_argument("--issue", type=int, required=True, help="Issue number")
@@ -213,7 +213,7 @@ def main() -> int:
     # Fetch issue from GitHub
     repo = "Supremeai-bd/supremeai"
     try:
-        r = subprocess.run(
+        r = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "issue", "view", str(args.issue), "--repo", repo,
              "--json", "number,title,labels"],
             capture_output=True, text=True, timeout=15, check=False,

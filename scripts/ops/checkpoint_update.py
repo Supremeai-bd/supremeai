@@ -15,7 +15,7 @@ Setup as git pre-commit hook:
 
 import argparse
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 from datetime import datetime, timezone
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -27,14 +27,14 @@ def get_git_changed_files() -> list[str]:
     """সর্বশেষ staged বা unstaged পরিবর্তিত ফাইলের তালিকা বের করে।"""
     try:
         # Staged files (about to be committed)
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "diff", "--cached", "--name-only"],
             capture_output=True, text=True, cwd=ROOT_DIR
         )
         staged = [f for f in result.stdout.strip().split("\n") if f]
 
         # Recently modified files (last commit)
-        result2 = subprocess.run(
+        result2 = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "diff", "HEAD~1", "--name-only"],
             capture_output=True, text=True, cwd=ROOT_DIR
         )

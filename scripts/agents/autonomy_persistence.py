@@ -595,17 +595,17 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         store_path = Path(tmp) / "selftest.sqlite3"
         with AutonomyPersistence(store_path, clock=lambda: 1234.5) as store:
-            assert store.load_router_document(_MINIMAL_ROUTER_DOC) == 3
-            assert store.load_permission_scopes(_MINIMAL_SCOPES) == 3
+            assert store.load_router_document(_MINIMAL_ROUTER_DOC) == 3  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+            assert store.load_permission_scopes(_MINIMAL_SCOPES) == 3  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             route = store.route_for_tier(3)
-            assert route.primary.model == "gpt-4o"
-            assert len(route.fallback_cascade) == 2
-            assert route.fallback_cascade[0].provider == "anthropic"
+            assert route.primary.model == "gpt-4o"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+            assert len(route.fallback_cascade) == 2  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+            assert route.fallback_cascade[0].provider == "anthropic"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             scope = store.scope("secret-rotation")
-            assert scope.actions == ("rotate_secrets",) and scope.requires_mfa is True
-            assert store.meta("contract:router") == ROUTER_CONTRACT
+            assert scope.actions == ("rotate_secrets",) and scope.requires_mfa is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+            assert store.meta("contract:router") == ROUTER_CONTRACT  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             snap = store.snapshot()
-            assert len(snap["routes"]) == 3 and len(snap["scopes"]) == 3
+            assert len(snap["routes"]) == 3 and len(snap["scopes"]) == 3  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             # atomicity: a rejected load must leave the previous state intact
             bad = json.loads(json.dumps(_MINIMAL_ROUTER_DOC))
             bad["routing_table"][1]["tier"] = 9
@@ -614,10 +614,10 @@ def self_test() -> int:
                 raise AssertionError("invalid tier must be rejected")
             except ValidationError:
                 pass
-            assert store.route_for_tier(2).primary.model == "claude-sonnet-4-5"
+            assert store.route_for_tier(2).primary.model == "claude-sonnet-4-5"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         # read-only reopen sees the same rows
         with AutonomyPersistence(store_path, read_only=True) as ro:
-            assert ro.route_for_tier(1).tier_name == "trivial"
+            assert ro.route_for_tier(1).tier_name == "trivial"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             try:
                 ro.load_router_document(_MINIMAL_ROUTER_DOC)
                 raise AssertionError("read-only write must be refused")

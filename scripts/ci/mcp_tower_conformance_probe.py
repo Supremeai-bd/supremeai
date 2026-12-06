@@ -84,7 +84,7 @@ def probe_version(url: str, version: str, timeout: int = 15) -> Dict[str, Any]:
     status = 0
     report = {"offeredVersion": version, "ok": False}
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             status = resp.status
             sid = resp.headers.get("Mcp-Session-Id")
             body = resp.read().decode("utf-8")
@@ -123,7 +123,7 @@ def probe_version(url: str, version: str, timeout: int = 15) -> Dict[str, Any]:
                 headers["MCP-Protocol-Version"] = echoed_version
             close = urllib.request.Request(url, method="DELETE", headers=headers)
             try:
-                with urllib.request.urlopen(close, timeout=timeout):
+                with urllib.request.urlopen(close, timeout=timeout):  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                     report["sessionClosed"] = True
             except (OSError, HTTPException, ValueError):
                 report["sessionClosed"] = False
@@ -160,9 +160,9 @@ def run_self_test() -> int:
 
     # 1. Payload structure test
     payload = build_initialize_payload("2026-07-28")
-    assert payload["jsonrpc"] == "2.0"
-    assert payload["method"] == "initialize"
-    assert payload["params"]["protocolVersion"] == "2026-07-28"
+    assert payload["jsonrpc"] == "2.0"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert payload["method"] == "initialize"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert payload["params"]["protocolVersion"] == "2026-07-28"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 2. Capability analysis test
     caps = {
@@ -171,12 +171,12 @@ def run_self_test() -> int:
         "prompts": {"listChanged": True}
     }
     analysis = analyze_capabilities(caps)
-    assert analysis["tools"] is True
-    assert analysis["resources"] is True
-    assert analysis["prompts"] is True
-    assert analysis["tasks"] is False
-    assert analysis["elicitation"] is False
-    assert analysis["sampling"] is False
+    assert analysis["tools"] is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert analysis["resources"] is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert analysis["prompts"] is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert analysis["tasks"] is False  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert analysis["elicitation"] is False  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert analysis["sampling"] is False  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     print("  PASS initialize payload construction (2/2)")
     print("  PASS capability matrix gap analyzer (2/2)")

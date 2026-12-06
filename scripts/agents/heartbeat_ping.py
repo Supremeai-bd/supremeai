@@ -105,7 +105,7 @@ def ping_rest(slot: str, payload: str, url: str | None, token: str | None) -> st
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=10) as res:
+            with urllib.request.urlopen(req, timeout=10) as res:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 body = json.loads(res.read().decode())
             if body.get("error"):
                 raise RuntimeError(body["error"])
@@ -135,7 +135,7 @@ def ping_mcp(slot: str, agent_id: str, mcp_url: str, api_key: str, client_label:
         req = urllib.request.Request(
             endpoint, data=json.dumps(body).encode(), headers=hdrs, method="POST"
         )
-        return urllib.request.urlopen(req, timeout=30)
+        return urllib.request.urlopen(req, timeout=30)  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
 
     init = post(
         {

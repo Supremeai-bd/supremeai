@@ -130,19 +130,19 @@ def normalize_queue(issues: list, applied_label: str | None = None) -> dict:
 
 def _self_test() -> int:
     q = build_queue_query()
-    assert q["applied_label"] is None and "labels=" not in q["url"], q
-    assert "page=1" in q["url"] and "per_page=100" in q["url"], q
+    assert q["applied_label"] is None and "labels=" not in q["url"], q  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "page=1" in q["url"] and "per_page=100" in q["url"], q  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     q2 = build_queue_query("")
-    assert q2["applied_label"] is None, "empty label must mean all-open"
+    assert q2["applied_label"] is None, "empty label must mean all-open"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     q3 = build_queue_query("   ")
-    assert q3["applied_label"] is None, "whitespace label must mean all-open"
+    assert q3["applied_label"] is None, "whitespace label must mean all-open"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     q4 = build_queue_query("bridge:queued")
-    assert "labels=bridge%3Aqueued" in q4["url"], q4
-    assert q4["applied_label"] == "bridge:queued"
+    assert "labels=bridge%3Aqueued" in q4["url"], q4  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert q4["applied_label"] == "bridge:queued"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     q5 = build_queue_query(None, page=3)
-    assert "page=3" in q5["url"] and q5["page"] == 3, q5
+    assert "page=3" in q5["url"] and q5["page"] == 3, q5  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     q0 = build_queue_query(None, page=0)
-    assert q0["page"] == 1, "page must clamp to 1"
+    assert q0["page"] == 1, "page must clamp to 1"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     rows = [
         {"number": 3, "title": "c", "state": "open", "labels": []},
         {"number": 1, "title": "a", "state": "open", "labels": []},
@@ -150,10 +150,10 @@ def _self_test() -> int:
         {"number": 0, "title": "closed", "state": "closed", "labels": []},
     ]
     norm = normalize_queue(rows)
-    assert [w["number"] for w in norm["workOrders"]] == [3, 1], norm
-    assert norm["label"] is None and norm["count"] == 2
+    assert [w["number"] for w in norm["workOrders"]] == [3, 1], norm  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert norm["label"] is None and norm["count"] == 2  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     norm2 = normalize_queue(rows, applied_label="x")
-    assert norm2["label"] == "x"
+    assert norm2["label"] == "x"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     d = {
         "number": 5,
         "title": "dict-label",
@@ -161,25 +161,26 @@ def _self_test() -> int:
         "labels": [{"name": "status:unclaimed"}],
     }
     nd = normalize_queue([d])
-    assert nd["workOrders"][0]["labels"] == ["status:unclaimed"]
+    assert nd["workOrders"][0]["labels"] == ["status:unclaimed"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Pagination contract (#2115/#2123)
     full = [{"number": i} for i in range(200, 100, -1)]   # 100 rows -> full page
     tail = [{"number": i} for i in range(100, 90, -1)]    # 10 rows -> short page
     pages = fetch_all_pages(lambda p: full if p == 1 else (tail if p == 2 else []))
-    assert len(pages) == 2, f"must stop at first short page, got {len(pages)}"
+    assert len(pages) == 2, f"must stop at first short page, got {len(pages)}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     over = fetch_all_pages(lambda p: full, max_pages=QUEUE_MAX_PAGES)
-    assert len(over) == QUEUE_MAX_PAGES, "cap must bound a saturated feed"
+    assert len(over) == QUEUE_MAX_PAGES, "cap must bound a saturated feed"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     merged = merge_pages(pages)
-    assert len(merged) == 110, merged and len(merged)
+    assert len(merged) == 110, merged and len(merged)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     dup = merge_pages([[{"number": 7}, {"number": 8}], [{"number": 8}, {"number": 9}]])
-    assert [r["number"] for r in dup] == [7, 8, 9], dup
+    assert [r["number"] for r in dup] == [7, 8, 9], dup  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     old = {"number": 1912, "state": "open", "labels": [{"name": "status:unclaimed"}]}
     single_page = normalize_queue(merge_pages([full[:90]]))
     paged = normalize_queue(merge_pages([full[:90], [old]]))
-    assert not any(w["number"] == 1912 for w in single_page["workOrders"])
+    assert not any(w["number"] == 1912 for w in single_page["workOrders"])  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    # বাংলা মন্তব্য: self-test sanity assert — হারমেটিক ফিক্সচার (B101 nosec প্রমাণ)।
     assert any(w["number"] == 1912 for w in paged["workOrders"]), \
-        "the #1912-class drop must be impossible under pagination"
+        "the #1912-class drop must be impossible under pagination"  # nosec B101 - hermetic self-test sanity assert
     print("self-test OK: work_queue_query_reference r2 (pagination-complete)")
     return 0
 

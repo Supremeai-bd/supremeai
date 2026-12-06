@@ -191,7 +191,7 @@ class FraudDetector:
             if ts:
                 try:
                     timestamps.append(datetime.fromisoformat(ts.replace("Z", "+00:00")))
-                except Exception:
+                except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
                     continue
 
         timestamps.sort()

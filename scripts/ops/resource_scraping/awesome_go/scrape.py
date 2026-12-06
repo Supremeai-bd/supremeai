@@ -8,14 +8,14 @@ def fetch_readme():
     # Try the awesome-go GitHub repo
     url = "https://raw.githubusercontent.com/avelino/awesome-go/master/README.md"
     try:
-        with urllib.request.urlopen(url) as response:
+        with urllib.request.urlopen(url) as response:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             return response.read().decode('utf-8')
     except urllib.error.URLError as e:
         print(f"Failed to fetch README from {url}: {e}")
         # Try alternative URL
         url2 = "https://raw.githubusercontent.com/awesome-go/awesome-go/master/README.md"
         try:
-            with urllib.request.urlopen(url2) as response:
+            with urllib.request.urlopen(url2) as response:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 return response.read().decode('utf-8')
         except urllib.error.URLError as e2:
             print(f"Failed to fetch README from {url2}: {e2}")

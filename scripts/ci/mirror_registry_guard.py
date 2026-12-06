@@ -243,7 +243,7 @@ def _self_test() -> int:
         }
         allowlist = {"allowlist": [{"glob": "supremeai:b/**", "reason": "demo", "expiry": "2099-01-01"}]}
         problems = lint_registry(valid, allowlist, root)
-        assert not problems, f"valid registry must lint clean: {problems}"
+        assert not problems, f"valid registry must lint clean: {problems}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
         broken = {
             "schema": "mirror-registry/1",
@@ -261,12 +261,12 @@ def _self_test() -> int:
         problems = lint_registry(broken, {"allowlist": [{"glob": "supremeai:other/**"}]}, root)
         text = "\n".join(problems)
         for needle in ("kind must be", "duplicate id", "needs proving_test", "needs expiry", "not covered", "increases"):
-            assert needle in text, f"self-test missing failure mode {needle!r}: {text}"
+            assert needle in text, f"self-test missing failure mode {needle!r}: {text}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
         missing_file = dict(valid)
         missing_file["entries"] = [dict(valid["entries"][0], proving_test="tests/does_not_exist.py")]
         problems = lint_registry(missing_file, allowlist, root)
-        assert any("does not exist" in p for p in problems), problems
+        assert any("does not exist" in p for p in problems), problems  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
         try:
             _load_json(root / "nope.json")

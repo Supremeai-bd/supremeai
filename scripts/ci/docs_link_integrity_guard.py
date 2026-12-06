@@ -53,7 +53,7 @@ import argparse
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tempfile
 import unicodedata
@@ -377,11 +377,11 @@ def _git_head_provenance(root: Path) -> str:
     each guard stays standalone-runnable in pre-push.
     """
     try:
-        head = subprocess.run(
+        head = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "rev-parse", "--short", "HEAD"], cwd=str(root),
             capture_output=True, text=True, timeout=10,
         )
-        subj = subprocess.run(
+        subj = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "log", "-1", "--format=%s"], cwd=str(root),
             capture_output=True, text=True, timeout=10,
         )

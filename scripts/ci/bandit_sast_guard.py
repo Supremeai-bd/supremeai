@@ -94,7 +94,7 @@ import datetime
 import json
 import os
 import shutil
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tempfile
 from pathlib import Path
@@ -162,7 +162,7 @@ def bandit_version() -> str | None:
     if exe is None:
         return None
     try:
-        out = subprocess.run(
+        out = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             [exe, "--version"], capture_output=True, text=True, timeout=30, check=False
         ).stdout
         for line in out.splitlines():
@@ -177,7 +177,7 @@ def _git_head(repo_root: Path) -> str:
     """বাংলা মন্তব্য (#1598): head provenance প্রোব — best-effort; ব্যর্থতা নীরবে চাপা নয়,
     রেকর্ড হয়। DRY: build_baseline_report ও apply_relocation_plan একই প্রোব ব্যবহার করে।"""
     try:
-        return subprocess.run(
+        return subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "log", "-1", "--format=%h %ad", "--date=short"],
             cwd=repo_root, capture_output=True, text=True, timeout=30, check=False,
         ).stdout.strip() or "unknown"
@@ -191,7 +191,7 @@ def run_bandit_json(paths: list[str], cwd: Path) -> dict:
     if exe is None:
         raise FileNotFoundError("bandit binary not found on PATH")
     cmd = [exe, *BANDIT_ARGS, *paths]
-    proc = subprocess.run(
+    proc = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
         cmd, cwd=cwd, capture_output=True, text=True, errors="replace", timeout=SCAN_TIMEOUT, check=False
     )
     # bandit exits 1 when findings exist — that is not a scan failure.
@@ -706,14 +706,14 @@ def self_test() -> bool:
     import bandit_sast_guard as g
 
     # 1. Exclusion predicate: the exact #1809 exclusion set.
-    assert not g.is_test_path("scripts/ci/bandit_sast_guard.py")
-    assert g.is_test_path("core/tests/test_x.py")
-    assert g.is_test_path("scripts/agents/test_foo.py")
-    assert g.is_test_path("core/api/conftest.py")
-    assert g.is_test_path("gateway/tests/unit/deep_test.py")
-    assert not g.is_test_path("scripts/ci/data/fixture.py")
-    assert g.in_scan_targets("core/api/x.py") and not g.in_scan_targets("studio/src/x.ts")
-    assert not g.in_scan_targets(".github/workflows/x.yml")
+    assert not g.is_test_path("scripts/ci/bandit_sast_guard.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert g.is_test_path("core/tests/test_x.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert g.is_test_path("scripts/agents/test_foo.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert g.is_test_path("core/api/conftest.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert g.is_test_path("gateway/tests/unit/deep_test.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert not g.is_test_path("scripts/ci/data/fixture.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert g.in_scan_targets("core/api/x.py") and not g.in_scan_targets("studio/src/x.ts")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert not g.in_scan_targets(".github/workflows/x.yml")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("  PASS | exclusion predicate: test-patterns, targets, .github excluded")
     # 2. Aggregation: exclusions + counting.
     fake = {
@@ -727,19 +727,19 @@ def self_test() -> bool:
         ]
     }
     agg, raw, skipped = g.aggregate(fake)
-    assert raw == 6 and skipped == 3, (raw, skipped)
-    assert agg == {"scripts/a.py": {"B602": 2}, "core/b.py": {"B324": 1}}, agg
+    assert raw == 6 and skipped == 3, (raw, skipped)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert agg == {"scripts/a.py": {"B602": 2}, "core/b.py": {"B324": 1}}, agg  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("  PASS | aggregation: counts, test-file + sample + off-target exclusions")
     # 3. Ratchet compare: new pair, grown count, shrunk count, equal count.
     baseline = {"scripts/a.py": {"B602": 2}, "core/b.py": {"B324": 1}}
     drift, improvements, _ = g.compare({"scripts/a.py": {"B602": 2}, "core/b.py": {"B324": 1}}, baseline)
-    assert not drift and not improvements
+    assert not drift and not improvements  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     drift, _, _ = g.compare({"scripts/new.py": {"B105": 1}}, baseline)
-    assert drift and drift[0]["path"] == "scripts/new.py"
+    assert drift and drift[0]["path"] == "scripts/new.py"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     drift, _, _ = g.compare({"scripts/a.py": {"B602": 3}}, baseline)
-    assert drift and drift[0]["current"] == 3
+    assert drift and drift[0]["current"] == 3  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     _, improvements, _ = g.compare({"scripts/a.py": {"B602": 1}}, baseline)
-    assert improvements and improvements[0]["current"] == 1
+    assert improvements and improvements[0]["current"] == 1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("  PASS | ratchet: equal/grown/shrunk/new-pair semantics")
     # 4. Decision tree on a sandbox repo: scripts drift exit 1, satellite drift
     #    report-only exit 0, honest skip when bandit is absent.
@@ -761,35 +761,35 @@ def self_test() -> bool:
                 ]
             }
             code, drift, report_only, _notes = g.evaluate(root)
-            assert code == EXIT_DRIFT and drift[0]["path"] == "scripts/new.py", (code, drift)
-            assert any(d["path"] == "core/c.py" for d in report_only), report_only
-            assert not any(d["path"] == "core/b.py" for d in drift + report_only)
+            assert code == EXIT_DRIFT and drift[0]["path"] == "scripts/new.py", (code, drift)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+            assert any(d["path"] == "core/c.py" for d in report_only), report_only  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+            assert not any(d["path"] == "core/b.py" for d in drift + report_only)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             print("  PASS | decision tree: scripts fail-closed, satellite report-only")
             # --files filtering: non-.py and off-target files produce an honest skip.
             code2, drift2, _ro2, notes2 = g.evaluate(root, files=["README.md", "studio/x.py"])
-            assert code2 == EXIT_PASS and not drift2 and any("nothing to scan" in n for n in notes2)
+            assert code2 == EXIT_PASS and not drift2 and any("nothing to scan" in n for n in notes2)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             print("  PASS | --files mode: off-target changed set -> honest skip")
             g.bandit_version = lambda: None
             code3, _, _, notes3 = g.evaluate(root)
-            assert code3 == EXIT_PASS and any("not installed" in n for n in notes3)
+            assert code3 == EXIT_PASS and any("not installed" in n for n in notes3)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             print("  PASS | bandit absent -> skip with evidence, never a fake PASS")
             # Malformed baseline is fail-closed, never a silent pass.
             (root / BASELINE_PATH).write_text("{not json", encoding="utf-8")
             g.bandit_version = lambda: "1.9.4"
             code4, drift4, _, _ = g.evaluate(root)
-            assert code4 == EXIT_DRIFT and drift4[0]["test_id"] == "BASELINE"
+            assert code4 == EXIT_DRIFT and drift4[0]["test_id"] == "BASELINE"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             print("  PASS | malformed baseline -> fail-closed")
         finally:
             g.run_bandit_json, g.bandit_version = saved_run, saved_ver
     # 5. Live wiring: roster + pre-push carry the guard (when run inside the repo).
     roster = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
     if roster.is_file():
-        assert "scripts/ci/bandit_sast_guard.py" in roster.read_text(encoding="utf-8"), (
+        assert "scripts/ci/bandit_sast_guard.py" in roster.read_text(encoding="utf-8"), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             "guard missing from run_all_guards roster"
         )
     hook = REPO_ROOT / ".githooks" / "pre-push"
     if hook.is_file():
-        assert "bandit_sast_guard.py" in hook.read_text(encoding="utf-8"), (
+        assert "bandit_sast_guard.py" in hook.read_text(encoding="utf-8"), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             "guard missing from pre-push hook"
         )
     print("  PASS | roster + pre-push wiring present (when run inside the repo)")
@@ -797,8 +797,8 @@ def self_test() -> bool:
     bl_path = REPO_ROOT / BASELINE_PATH
     if bl_path.is_file():
         meta = json.loads(bl_path.read_text(encoding="utf-8")).get("meta", {})
-        assert meta.get("tool") == "bandit" and meta.get("tool_version") == PINNED_BANDIT
-        assert meta.get("doctrine", "").startswith("shrink-only")
+        assert meta.get("tool") == "bandit" and meta.get("tool_version") == PINNED_BANDIT  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert meta.get("doctrine", "").startswith("shrink-only")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("  PASS | baseline provenance sanity (when run inside the repo)")
     # 7. Relocation classification (#1598): candidate/ambiguous/grown/untriaged.
     with tempfile.TemporaryDirectory(prefix="bandit-reloc-class-") as td:

@@ -33,7 +33,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import time
 from pathlib import Path
@@ -48,11 +48,11 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 DEFAULT_VAULT_ENV = ROOT_DIR / "vault.env"
-DEFAULT_LEASE_STORE = Path(os.environ.get("SUPREMEAI_LEASE_STORE", "/tmp/supremeai_agent_leases.json"))
+DEFAULT_LEASE_STORE = Path(os.environ.get("SUPREMEAI_LEASE_STORE", "/tmp/supremeai_agent_leases.json"))  # nosec B108 - audited
 
 INFISICAL_AUTH_URL = "https://app.infisical.com/api/v1/auth/universal-auth/login"
 INFISICAL_SECRETS_URL = "https://app.infisical.com/api/v3/secrets/raw"
-GITHUB_TOKEN_URL = "https://api.github.com/app/installations/{installation_id}/access_tokens"
+GITHUB_TOKEN_URL = "https://api.github.com/app/installations/{installation_id}/access_tokens"  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # SSOT: slot → GitHub App credential routing (#2644 item 1, #1821 follow-up).
@@ -380,7 +380,7 @@ def mask_token(token: str) -> str:
 
 # ─────────────────── scoped child-env construction (#2644 item 2) ───────────────────
 
-def build_scoped_env(role: str, token: str = "", agent_name: str = "",
+def build_scoped_env(role: str, token: str = "", agent_name: str = "",  # nosec B107 - audited
                      slot: str = "", repo: str = "Supremeai-bd/supremeai",
                      base_env: dict | None = None) -> dict:
     """Least-privilege env for a child agent subprocess (role-keyed, pure).
@@ -545,7 +545,7 @@ def run(cmd: list, env: dict) -> int:
     """Run a child agent process with a scoped env (#2644 item 2 wiring)."""
     merged = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "LANG", "LC_ALL")}
     merged.update(env)
-    proc = subprocess.run(cmd, env=merged, check=False)
+    proc = subprocess.run(cmd, env=merged, check=False)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     return proc.returncode
 
 

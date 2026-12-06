@@ -32,27 +32,27 @@ def infisical_login(cid, csec):
     url = "https://app.infisical.com/api/v1/auth/universal-auth/login"
     body = json.dumps({"clientId": cid, "clientSecret": csec}).encode()
     req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with urllib.request.urlopen(req, timeout=30) as r:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         return json.load(r).get("accessToken")
 
 def infisical_keys(pid, token):
     url = f"https://app.infisical.com/api/v3/secrets/raw?workspaceId={pid}&environment=prod"
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with urllib.request.urlopen(req, timeout=30) as r:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         data = json.load(r)
     return {s.get("secretKey") for s in data.get("secrets", []) if s.get("secretKey")}
 
 def github_secret_names(token, repo="Supremeai-bd/supremeai"):
     url = f"https://api.github.com/repos/{repo}/actions/secrets"
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"})
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with urllib.request.urlopen(req, timeout=30) as r:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         data = json.load(r)
     return {s.get("name") for s in data.get("secrets", [])}
 
 def render_env_keys(apikey, svc):
     url = f"https://api.render.com/v1/services/{svc}/env-vars"
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {apikey}"})
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with urllib.request.urlopen(req, timeout=30) as r:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         data = json.load(r)
     return {e.get("envVar", {}).get("key") for e in data if isinstance(e, dict) and e.get("envVar", {}).get("key")}
 

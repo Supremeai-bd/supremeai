@@ -46,7 +46,7 @@ def _login() -> str:
         data=body,
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with urllib.request.urlopen(req, timeout=30) as r:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         return json.loads(r.read())["accessToken"]
 
 
@@ -55,7 +55,7 @@ def _get_json(url: str, token: str) -> tuple[int, dict]:
     last_exc: Exception | None = None
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(req, timeout=30) as r:
+            with urllib.request.urlopen(req, timeout=30) as r:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 return r.status, json.loads(r.read())
         except Exception as exc:
             last_exc = exc

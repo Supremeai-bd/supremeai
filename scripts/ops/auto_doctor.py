@@ -185,32 +185,32 @@ def self_test() -> int:
         "JSX elements cannot have multiple attributes with the same name."
     )
     p1 = doctor.diagnose_log(ts_fixture)
-    assert len(p1) == 1
-    assert p1[0].category == "TYPESCRIPT"
-    assert p1[0].target_line == 359
-    assert "TS17001" in p1[0].root_cause
+    assert len(p1) == 1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert p1[0].category == "TYPESCRIPT"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert p1[0].target_line == 359  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "TS17001" in p1[0].root_cause  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Case 2: ModuleNotFoundError
     py_fixture = "E   ModuleNotFoundError: No module named 'core.accessibility'"
     p2 = doctor.diagnose_log(py_fixture)
-    assert len(p2) == 1
-    assert p2[0].category == "PYTHON"
-    assert "core.accessibility" in p2[0].root_cause
+    assert len(p2) == 1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert p2[0].category == "PYTHON"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "core.accessibility" in p2[0].root_cause  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Case 3: Bridge multi-repo rejection
     bridge_fixture = (
         "order spans multiple target repos — one order per target (bridge v2 routing rule)"
     )
     p3 = doctor.diagnose_log(bridge_fixture)
-    assert len(p3) == 1
-    assert p3[0].category == "BRIDGE_REJECTION"
-    assert p3[0].healable is True
+    assert len(p3) == 1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert p3[0].category == "BRIDGE_REJECTION"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert p3[0].healable is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Case 4: Redis quota
     redis_fixture = "Response: ERR max daily request limit exceeded (DAILY_QUOTA_EXCEEDED)"
     p4 = doctor.diagnose_log(redis_fixture)
-    assert len(p4) == 1
-    assert p4[0].category == "CLOUD_DEPLOY"
+    assert len(p4) == 1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert p4[0].category == "CLOUD_DEPLOY"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     print("AutoDoctor self-test: ALL PASS (4/4 diagnostic fixtures accurately resolved)")
     return 0

@@ -9,14 +9,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 
 REPO = os.environ.get("GITHUB_REPOSITORY") or "Supremeai-bd/supremeai"
 
 
 def _gh(args: list[str]) -> tuple[int, str]:
     try:
-        res = subprocess.run(["gh"] + args, capture_output=True, text=True, timeout=60)
+        res = subprocess.run(["gh"] + args, capture_output=True, text=True, timeout=60)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         return res.returncode, (res.stdout or "") + (res.stderr or "")
     except Exception as exc:
         return 1, str(exc)

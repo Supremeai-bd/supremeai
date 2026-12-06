@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -62,7 +62,7 @@ def push(token, owner, name, branch, dry=False):
     if dry:
         log("git", f"[DRY-RUN] would push {branch} -> {owner}/{name}")
         return True, "dry-run"
-    r = subprocess.run(
+    r = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["git", "push", url, f"HEAD:refs/heads/{branch}"],
         cwd=SCRIPTS_DIR.parent,
         capture_output=True,
@@ -91,7 +91,7 @@ def main():
     creds = fetch_creds(a.slot, vault)
     token = mint_token(creds)
     owner, name = a.repo.split("/", 1) if a.repo else ("Supremeai-bd", "supremeai")
-    branch = subprocess.check_output(
+    branch = subprocess.check_output(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=SCRIPTS_DIR.parent, text=True
     ).strip()
     ok, msg = push(token, owner, name, branch, dry=a.dry_run)

@@ -178,15 +178,15 @@ def _self_test() -> int:
         )
         inv = build_inventory(root, now=_dt.datetime(2026, 1, 1, tzinfo=_dt.UTC))
         by_path = {f["path"]: f for f in inv["files"]}
-        assert by_path["core/config_classification.py"]["role"] == "config", by_path
-        assert by_path["core/reader.py"]["role"] == "read"
-        assert by_path["core/sender.py"]["role"] == "send"
-        assert "plain.py" not in by_path, "key-হীন ফাইল রিপোর্টে আসবে না"
-        assert by_path["core/llm/llm_gateway/registry.py"]["chokepoint"] is True
-        assert inv["totals"]["pending_migration"] == 2, inv["totals"]
-        assert set(inv["pending_migration_paths"]) == {"core/reader.py", "core/sender.py"}
+        assert by_path["core/config_classification.py"]["role"] == "config", by_path  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert by_path["core/reader.py"]["role"] == "read"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert by_path["core/sender.py"]["role"] == "send"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert "plain.py" not in by_path, "key-হীন ফাইল রিপোর্টে আসবে না"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert by_path["core/llm/llm_gateway/registry.py"]["chokepoint"] is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert inv["totals"]["pending_migration"] == 2, inv["totals"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert set(inv["pending_migration_paths"]) == {"core/reader.py", "core/sender.py"}  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         # providers attribute check
-        assert by_path["core/sender.py"]["providers"] == ["groq"]
+        assert by_path["core/sender.py"]["providers"] == ["groq"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("OK")
     return 0
 

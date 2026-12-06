@@ -98,7 +98,7 @@ def check_targets(targets: list[dict[str, Any]], *, strict: bool = False) -> int
         for attempt in range(1, max_attempts + 1):
             try:
                 request = urllib.request.Request(url, headers={"User-Agent": "SupremeAI-Canary/2.0"})
-                with urllib.request.urlopen(request, timeout=45) as response:
+                with urllib.request.urlopen(request, timeout=45) as response:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                     if response.status != 200:
                         raise RuntimeError(f"HTTP {response.status}")
                     if strict and response.geturl() != url:

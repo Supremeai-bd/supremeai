@@ -9,14 +9,14 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 from datetime import UTC, datetime
 from pathlib import Path
 
 
 def command_ok(root: Path, *args: str) -> bool:
     try:
-        subprocess.run(
+        subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             list(args), cwd=root, check=True, capture_output=True, text=True
         )
     except (OSError, subprocess.CalledProcessError):
@@ -34,7 +34,7 @@ def build(root: Path) -> dict[str, object]:
         "schema_version": "1.0",
         "generated_at": datetime.now(UTC).isoformat(),
         "production_mutation_performed": False,
-        "secret_values_read": False,
+        "secret_values_read": False,  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
         "tasks": {
             "deployment_command_owner_approval": {
                 "status": "manual_pending",

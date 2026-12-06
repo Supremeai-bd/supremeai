@@ -43,7 +43,7 @@ def call(
     for attempt in range(retries):
         try:
             req = urllib.request.Request(url, data=data, headers=headers, method=method)
-            with urllib.request.urlopen(req, timeout=timeout) as response:
+            with urllib.request.urlopen(req, timeout=timeout) as response:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 return json.load(response)  # type: ignore[return-value]
         except urllib.error.HTTPError as exc:
             body = exc.read().decode(errors="replace")

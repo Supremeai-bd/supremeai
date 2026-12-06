@@ -94,7 +94,7 @@ class RenderClient:
             # stalls the deploy job until the workflow-level timeout with no
             # indication of which request stalled. Dropped in e24921b92d36
             # alongside the typing rewrite; restored.
-            with urllib.request.urlopen(req, timeout=20) as response:
+            with urllib.request.urlopen(req, timeout=20) as response:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 payload = response.read().decode()
             return json.loads(payload) if payload else None
         except urllib.error.HTTPError as exc:  # non-2xx

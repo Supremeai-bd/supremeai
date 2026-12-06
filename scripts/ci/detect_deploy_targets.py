@@ -42,7 +42,7 @@ import argparse
 import fnmatch
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -190,7 +190,7 @@ def _norm(path: str) -> str:
 
 
 def changed_paths(base: str, head: str) -> list[str]:
-    out = subprocess.run(
+    out = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["git", "diff", "--name-only", f"{base}...{head}"],
         capture_output=True,
         text=True,

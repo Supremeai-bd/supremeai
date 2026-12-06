@@ -479,7 +479,7 @@ def scan_backend_code() -> dict[str, list[dict[str, str]]]:
                 try:
                     content = fpath.read_text(encoding="utf-8")
                     all_contents[fpath] = content
-                except Exception:
+                except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
                     continue
 
     # বাংলা: প্রথম পাস — সরাসরি string literal references

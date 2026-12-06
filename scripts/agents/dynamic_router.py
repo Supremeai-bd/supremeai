@@ -437,8 +437,8 @@ def _self_test() -> int:
     # R1 — fixture loads and passes fail-closed validation (acceptance 1).
     def r1() -> None:
         parsed = validate_config(config)
-        assert set(parsed["routes"]) == {1, 2, 3}
-        assert parsed["defaults"] == {"unclassifiable_task": "reject", "unknown_provider": "reject"}
+        assert set(parsed["routes"]) == {1, 2, 3}  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert parsed["defaults"] == {"unclassifiable_task": "reject", "unknown_provider": "reject"}  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         for bad in (
             {**config, "schema_version": "9.9"},
             {**config, "routing_table": config["routing_table"][:2]},
@@ -454,11 +454,11 @@ def _self_test() -> int:
 
     # R2 — deterministic classification bounds (fixture example_signals).
     def r2() -> None:
-        assert classify(3999) == 1
-        assert classify(4000) == 2
-        assert classify(60001) == 3
-        assert classify(1000, subsystems_touched=3) == 3
-        assert classify(1000, priority_tag="P1-high") == 3
+        assert classify(3999) == 1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert classify(4000) == 2  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert classify(60001) == 3  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert classify(1000, subsystems_touched=3) == 3  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert classify(1000, priority_tag="P1-high") == 3  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         for bad in (-1, None, "5000"):
             try:
                 classify(bad)  # type: ignore[arg-type]
@@ -470,10 +470,10 @@ def _self_test() -> int:
     def r3() -> None:
         parsed = validate_config(config)
         chain, ledger = resolve_chain(1, parsed["routes"], {"groq": "degraded"})
-        assert chain[0]["provider"] != "groq", "degraded primary must sink"
-        assert any(e["event"] == "reordered" for e in ledger)
+        assert chain[0]["provider"] != "groq", "degraded primary must sink"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert any(e["event"] == "reordered" for e in ledger)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         chain2, _ = resolve_chain(1, parsed["routes"], {"groq": "down"})
-        assert all(e["provider"] != "groq" for e in chain2)
+        assert all(e["provider"] != "groq" for e in chain2)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         # out-of-enum fleet entries are anomalies: plan_task rejects (fail-honest)
         try:
             plan_task(config, 20000, health={"not-a-provider": "healthy"})
@@ -490,7 +490,7 @@ def _self_test() -> int:
     def r4() -> None:
         plan = plan_task(config, estimated_input_tokens=20000)  # tier 2 chain
         providers = [e["provider"] for e in plan.ordered_chain]
-        assert providers == ["anthropic", "openai", "deepseek"], providers
+        assert providers == ["anthropic", "openai", "deepseek"], providers  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         calls: list[str] = []
 
         def flaky(endpoint):
@@ -498,9 +498,9 @@ def _self_test() -> int:
             return (len(calls) >= 3, "simulated 429" if len(calls) < 3 else "ok")
 
         result = execute(plan, flaky)
-        assert result.served_by and len(result.attempts) == 3
-        assert [a["outcome"] for a in result.attempts] == ["failed", "failed", "success"]
-        assert "simulated 429" in result.attempts[0]["detail"], "no silent transitions"
+        assert result.served_by and len(result.attempts) == 3  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert [a["outcome"] for a in result.attempts] == ["failed", "failed", "success"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert "simulated 429" in result.attempts[0]["detail"], "no silent transitions"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
         def always_down(endpoint):
             return (False, "provider unreachable")
@@ -510,8 +510,9 @@ def _self_test() -> int:
             raise AssertionError("exhaustion must raise")
         except RoutingExhaustedError as exc:
             for provider in providers:
+                # বাংলা মন্তব্য: self-test sanity assert — হারমেটিক ফিক্সচার, untrusted input নেই।
                 assert provider in str(exc), \
-                    f"exhaustion ledger missing {provider} (must carry FULL ledger)"
+                    f"exhaustion ledger missing {provider} (must carry FULL ledger)"  # nosec B101 - hermetic self-test sanity assert
 
     # R5 — budget rules: context promotion (custom config; the canonical
     # fixture's primary ctx 128k exceeds its 120k per-task ceiling, so the
@@ -522,16 +523,16 @@ def _self_test() -> int:
         small_primary["routing_table"][0]["primary"]["max_context_tokens"] = 3000
         plan = plan_task(small_primary, estimated_input_tokens=3500)
         head_ctx = plan.ordered_chain[0].get("max_context_tokens") or 0
-        assert head_ctx >= 3500, "chain head must admit the oversized task"
-        assert any(e["event"] == "promoted" for e in plan.ledger)
+        assert head_ctx >= 3500, "chain head must admit the oversized task"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert any(e["event"] == "promoted" for e in plan.ledger)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
         capped = plan_task(config, estimated_input_tokens=5000,
                            estimated_output_tokens=99999)
-        assert capped.output_cap is not None and capped.output_cap > 0
+        assert capped.output_cap is not None and capped.output_cap > 0  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
         floored = plan_task(config, estimated_input_tokens=5000, budget_remaining_usd=0.01)
-        assert floored.output_cap is not None
-        assert any(e["when"] == "budget_remaining_below_floor" for e in floored.ledger)
+        assert floored.output_cap is not None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert any(e["when"] == "budget_remaining_below_floor" for e in floored.ledger)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
         try:
             plan_task(config, estimated_input_tokens=500000)
@@ -543,8 +544,8 @@ def _self_test() -> int:
     def r6() -> None:
         p1 = plan_task(config, 20000, health={"groq": "degraded"})
         p2 = plan_task(config, 20000, health={"groq": "degraded"})
-        assert json.dumps(p1.to_dict(), sort_keys=True) == json.dumps(p2.to_dict(), sort_keys=True)
-        assert p1.plan_id.startswith("plan-")
+        assert json.dumps(p1.to_dict(), sort_keys=True) == json.dumps(p2.to_dict(), sort_keys=True)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert p1.plan_id.startswith("plan-")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     for name, fn in (
         ("R1 fixture-faithful config validation", r1),

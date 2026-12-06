@@ -4,7 +4,7 @@ Reads values from .env, pushes via infisical CLI, reports success/failure withou
 """
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 
 
 # Load credentials from vault.env (gitignored) or environment variables.
@@ -52,7 +52,7 @@ for k in keys:
         continue
     e = dict(os.environ)
     e.update(AUTH)
-    r = subprocess.run(
+    r = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["infisical", "secrets", "set", f"{k}={val}",
          "--projectId", PROJECT, "--env", ENV, "--silent"],
         capture_output=True, text=True, env=e,

@@ -528,7 +528,7 @@ def _valid_dossier(**overrides: Any) -> EcosystemDossier:
         "comparative_analysis": ComparativeAnalysis(
             superior_capabilities=("streaming pagination under 10 MiB frames",),
             supremeai_advantages=("zero-dep python runtime",),
-            token_and_resource_impact="30% token reduction on ledger dumps",
+            token_and_resource_impact="30% token reduction on ledger dumps",  # nosec B106 - audited
         ),
         "surgical_extraction": SurgicalExtraction(
             exact_components_needed=("EvidenceRecord interface + sha256 fingerprint",),
@@ -565,9 +565,9 @@ def self_test() -> bool:
     d = _valid_dossier()
     validate_dossier(d)
     md = render_dossier_markdown(d)
-    assert "কতটুকু দরকার" in md and "কীভাবে দরকার" in md
-    assert "adapted from: github.com/example/org-repo" in md and "MIT" in md
-    assert d.verdict == "EXTRACT_PATTERNS_ONLY"
+    assert "কতটুকু দরকার" in md and "কীভাবে দরকার" in md  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "adapted from: github.com/example/org-repo" in md and "MIT" in md  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert d.verdict == "EXTRACT_PATTERNS_ONLY"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Fail-closed matrix.
     bad_cases = (
@@ -628,7 +628,7 @@ def self_test() -> bool:
             pass
 
     # Provenance hygiene.
-    assert "github.com/example/org-repo" in provenance_header("example/org-repo", "MIT")
+    assert "github.com/example/org-repo" in provenance_header("example/org-repo", "MIT")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     try:
         provenance_header("", "MIT")
         raise SystemExit("provenance failed open")
@@ -642,7 +642,7 @@ def self_test() -> bool:
         )
         for p in PHASES
     )
-    assert run_methodology(chain) == "dossier.md"
+    assert run_methodology(chain) == "dossier.md"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     for broken in (
         tuple(PhaseEvidence(p, ("f",)) for p in PHASES[1:]),
         tuple(PhaseEvidence(p, ("f",)) for p in reversed(PHASES)),
@@ -675,9 +675,9 @@ def self_test() -> bool:
             readme_headline="evidence ledger",
         )
     )
-    assert d2.target.tech_stack[0] == "node:24"
-    assert any(dep == "dep:zod" for dep in d2.target.tech_stack)
-    assert d2.verdict == "MONITOR"
+    assert d2.target.tech_stack[0] == "node:24"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert any(dep == "dep:zod" for dep in d2.target.tech_stack)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert d2.verdict == "MONITOR"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     validate_dossier(d2)
     for broken_inputs in (
         ScoutInputs(repository=""),

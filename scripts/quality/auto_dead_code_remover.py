@@ -20,7 +20,7 @@ import json
 import logging
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -61,7 +61,7 @@ def run_vulture() -> str:
     cmd.extend(["--pythonpath", "."])
 
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             cmd,
             capture_output=True,
             text=True,
@@ -98,7 +98,7 @@ def run_radon_cc() -> str:
             logger.warning(f"Directory {directory} does not exist, skipping")
 
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             cmd,
             capture_output=True,
             text=True,
@@ -134,7 +134,7 @@ def run_radon_mi() -> str:
             logger.warning(f"Directory {directory} does not exist, skipping")
 
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             cmd,
             capture_output=True,
             text=True,
@@ -335,7 +335,7 @@ def create_github_issue(report_content: str) -> bool:
     github_repo = os.getenv("GITHUB_REPOSITORY")
     try:
         # Check if gh is available
-        subprocess.run(["gh", "--version"], capture_output=True, check=True)
+        subprocess.run(["gh", "--version"], capture_output=True, check=True)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input
 
         # Create issue
         title = f"Code Quality Report: {datetime.now().strftime('%Y-%m-%d')}"
@@ -351,7 +351,7 @@ def create_github_issue(report_content: str) -> bool:
             cmd.extend(["--repo", github_repo])
 
         # Create issue
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             cmd,
             capture_output=True,
             text=True,

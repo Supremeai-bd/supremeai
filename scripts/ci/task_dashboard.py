@@ -18,7 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from collections import defaultdict
 from datetime import UTC, datetime
@@ -151,7 +151,7 @@ def fetch_tasks_by_state(state: TaskState | None = None, repo_dir: Path = ROOT_D
 
 
 def run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess:
-    return subprocess.run(
+    return subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
         cmd,
         capture_output=True,
         text=True,

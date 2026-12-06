@@ -70,7 +70,7 @@ def _fetch_access_token(client_id: str, client_secret: str) -> str | None:
         headers={"Content-Type": "application/json"},
     )
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             body = json.loads(resp.read())
             return body.get("accessToken")
     except (urllib.error.URLError, urllib.error.HTTPError, json.JSONDecodeError, TimeoutError) as e:
@@ -90,7 +90,7 @@ def _fetch_secrets(access_token: str, project_id: str) -> dict[str, str]:
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             body = json.loads(resp.read())
             # Infisical returns {"secrets": [{"secretKey": "...", "secretValue": "..."}, ...]}
             secrets = {}

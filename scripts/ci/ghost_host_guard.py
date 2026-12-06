@@ -44,7 +44,7 @@ Stdlib-only, offline, deterministic. Exit codes: 0 pass, 1 findings,
 from __future__ import annotations
 
 import argparse
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tempfile
 from dataclasses import dataclass
@@ -132,7 +132,7 @@ def has_banner(text: str, marker: str = BANNER_MARKER) -> bool:
 def list_tracked_files(root: Path) -> list[str]:
     """Tracked files via git (respects ignores); fs-walk fallback."""
     try:
-        r = subprocess.run(
+        r = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "ls-files", "-z"],
             cwd=root, capture_output=True, timeout=60, check=True,
         )

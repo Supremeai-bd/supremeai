@@ -85,7 +85,7 @@ EXPIRED = "EXPIRED"
 CHALLENGED = "CHALLENGED"
 UNKNOWN = "UNKNOWN"
 
-_SECRET_MARKER = "***"
+_SECRET_MARKER = "***"  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
 
 
 def mask(_value: str) -> str:
@@ -187,7 +187,7 @@ def probe_endpoint(endpoint: str, key: str, timeout: float = 10.0) -> dict:
     )
     started = time.monotonic()
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             elapsed = int((time.monotonic() - started) * 1000)
             return {"status": classify(response.status), "latency_ms": elapsed,
                     "detail": f"HTTP {response.status}"}
@@ -262,7 +262,7 @@ def _self_test() -> int:
     check("classify: 429 challenged", classify(429) == CHALLENGED)
     check("classify: 500 unknown", classify(500) == UNKNOWN)
 
-    secret = "sk-do-not-print-123456"
+    secret = "sk-do-not-print-123456"  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
     env = {"GEMINI_API_KEY": secret, "BLAZE_SESSION_JWT": secret}
     rows = keyed_report(env, live=False) + web_report(env)
     rendered = render(rows, as_json=False) + render(rows, as_json=True)

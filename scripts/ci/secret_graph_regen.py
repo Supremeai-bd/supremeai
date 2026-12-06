@@ -64,9 +64,9 @@ def self_test():
     ap = os.path.join(d, "audit.txt")
     open(ap, "w").write("FOO_KEY  (refs: 2)\n  - a.py:1\n  - b.py:2\n")
     data = parse_audit(ap)
-    assert "FOO_KEY" in data and len(data["FOO_KEY"]["files"]) == 2
+    assert "FOO_KEY" in data and len(data["FOO_KEY"]["files"]) == 2  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     nodes, edges = build_graph(data)
-    assert len(nodes) == 3 and len(edges) == 2
+    assert len(nodes) == 3 and len(edges) == 2  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("self-test: PASS (1/1)")
     return 0
 

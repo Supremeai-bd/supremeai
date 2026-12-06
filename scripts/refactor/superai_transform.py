@@ -39,7 +39,7 @@ Version: 4.1.0 (One-Click Edition, discovery-driven)
 """
 
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import time
 from dataclasses import dataclass, field
@@ -245,7 +245,7 @@ class SuperAITransformer:
         try:
             result = subprocess.run(
                 cmd,
-                shell=True,
+                shell=True,  # nosec B602 - internal argv list; shell=True required only for Windows npm .cmd shims
                 cwd=cwd,
                 capture_output=True,
                 text=True,

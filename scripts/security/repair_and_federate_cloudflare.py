@@ -62,7 +62,7 @@ def cf_api_request(url: str, email: str, global_key: str, method: str = "GET", p
     }
     body = json.dumps(payload).encode("utf-8") if payload is not None else None
     req = urllib.request.Request(url, data=body, headers=headers, method=method)
-    with urllib.request.urlopen(req, timeout=15) as resp:
+    with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         return json.loads(resp.read().decode("utf-8"))
 
 

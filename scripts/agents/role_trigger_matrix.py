@@ -753,13 +753,13 @@ def validate_visual_finding(finding: VisualFinding) -> None:
 def self_test() -> bool:
     """Offline invariants. Returns True, or raises AssertionError."""
     # Directory shape: 8 roles, bijective events, paradigm partition.
-    assert len(ROLE_CONTRACTS) == 8, len(ROLE_CONTRACTS)
-    assert len(EVENT_INDEX) == 8
-    assert set(EVENT_INDEX) == {c.trigger.event_type for c in ROLE_CONTRACTS.values()}
+    assert len(ROLE_CONTRACTS) == 8, len(ROLE_CONTRACTS)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert len(EVENT_INDEX) == 8  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert set(EVENT_INDEX) == {c.trigger.event_type for c in ROLE_CONTRACTS.values()}  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     task_roles = {r for r, c in ROLE_CONTRACTS.items() if c.paradigm == TASK_DRIVEN}
     time_roles = {r for r, c in ROLE_CONTRACTS.items() if c.paradigm == TIME_DRIVEN}
-    assert task_roles == {"coder", "ci-fixer", "task-auditor"}, task_roles
-    assert time_roles == {
+    assert task_roles == {"coder", "ci-fixer", "task-auditor"}, task_roles  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert time_roles == {  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         "ecosystem-scout",
         "federation-auditor",
         "human-eye",
@@ -769,34 +769,34 @@ def self_test() -> bool:
 
     # Triad completeness.
     for contract in ROLE_CONTRACTS.values():
-        assert contract.responsibility
-        assert contract.must_follow and contract.must_not
-        assert contract.weapons
-        assert contract.forbidden_operations
-        assert contract.paradigm in PARADIGMS
-        assert contract.trigger.event_type in EVENT_INDEX
+        assert contract.responsibility  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert contract.must_follow and contract.must_not  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert contract.weapons  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert contract.forbidden_operations  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert contract.paradigm in PARADIGMS  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert contract.trigger.event_type in EVENT_INDEX  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Dispatch: happy paths.
     ok = dispatch(DispatchSignal("event:task.claimed", frozenset({"status:claimed"})))
-    assert ok.decision == DECISION_DISPATCH and ok.role_id == "coder"
+    assert ok.decision == DECISION_DISPATCH and ok.role_id == "coder"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     ok = dispatch(
         DispatchSignal(
             "event:pr.ci_failed", payload={"pr_number": 42, "checks_state": "failing"}
         )
     )
-    assert ok.decision == DECISION_DISPATCH and ok.role_id == "ci-fixer"
+    assert ok.decision == DECISION_DISPATCH and ok.role_id == "ci-fixer"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     ok = dispatch(
         DispatchSignal(
             "event:schedule.ecosystem_scan",
             payload={"schedule_kind": "cron", "schedule_expr": "0 9 * * 1"},
         )
     )
-    assert ok.decision == DECISION_DISPATCH and ok.role_id == "ecosystem-scout"
+    assert ok.decision == DECISION_DISPATCH and ok.role_id == "ecosystem-scout"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Dispatch: fail-closed paths.
-    assert dispatch(DispatchSignal("event:unknown")).reason == "UNKNOWN_EVENT"
-    assert dispatch(DispatchSignal("event:task.claimed")).reason == "LABEL_GATE"
-    assert (
+    assert dispatch(DispatchSignal("event:unknown")).reason == "UNKNOWN_EVENT"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert dispatch(DispatchSignal("event:task.claimed")).reason == "LABEL_GATE"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         dispatch(
             DispatchSignal(
                 "event:pr.ci_failed",
@@ -805,7 +805,7 @@ def self_test() -> bool:
         ).reason
         == "PAYLOAD_MISMATCH"
     )
-    assert (
+    assert (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         dispatch(
             DispatchSignal(
                 "event:schedule.visual_review",
@@ -814,7 +814,7 @@ def self_test() -> bool:
         ).reason
         == "SCHEDULE_GATE"
     )
-    assert (
+    assert (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         dispatch(
             DispatchSignal(
                 "event:provider.health_alert", payload={"alert_state": "healthy"}
@@ -824,22 +824,22 @@ def self_test() -> bool:
     )
 
     # Label plane: exact-match with priority, deny otherwise.
-    assert (
+    assert (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         dispatch_from_labels(["status:runway", "status:claimed"]).role_id == "ci-fixer"
     )
-    assert (
+    assert (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         dispatch_from_labels(["gate:pre-landing", "status:claimed"]).role_id
         == "task-auditor"
     )
-    assert dispatch_from_labels(["status:claimed"]).role_id == "coder"
-    assert dispatch_from_labels(["P1-high", "area:ci"]).reason == "NO_TRIGGER"
-    assert dispatch_from_labels([]).reason == "NO_TRIGGER"
+    assert dispatch_from_labels(["status:claimed"]).role_id == "coder"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert dispatch_from_labels(["P1-high", "area:ci"]).reason == "NO_TRIGGER"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert dispatch_from_labels([]).reason == "NO_TRIGGER"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # RBAC: least privilege holds.
-    assert provision_weapons("coder") == ROLE_CONTRACTS["coder"].weapons
-    assert authorize("coder", "write_to_file")
-    assert not authorize("coder", "pr_review_approve_block")
-    assert not authorize("nonexistent-role", "write_to_file")
+    assert provision_weapons("coder") == ROLE_CONTRACTS["coder"].weapons  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert authorize("coder", "write_to_file")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert not authorize("coder", "pr_review_approve_block")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert not authorize("nonexistent-role", "write_to_file")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     read_only_roles = (
         "task-auditor",
         "ecosystem-scout",
@@ -848,8 +848,8 @@ def self_test() -> bool:
         "platform-guardian",
     )
     for role in read_only_roles:
-        assert not (provision_weapons(role) & CODE_WRITE_WEAPONS), role
-    assert not (
+        assert not (provision_weapons(role) & CODE_WRITE_WEAPONS), role  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert not (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         provision_weapons("rules-breaker")
         & {"replace_file_content", "multi_replace_file_content", "write_to_file"}
     )
@@ -878,7 +878,7 @@ def self_test() -> bool:
             philosophy_verdict=CORE_PHILOSOPHY_FILTERS[0],
         )
 
-    assert validate_scout_batch([_proposal(i) for i in range(MIN_SCOUT_PROPOSALS)])
+    assert validate_scout_batch([_proposal(i) for i in range(MIN_SCOUT_PROPOSALS)])  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     try:
         validate_scout_batch([_proposal(i) for i in range(MIN_SCOUT_PROPOSALS - 1)])
         raise SystemExit("scout minimum failed open")
@@ -943,16 +943,16 @@ def self_test() -> bool:
         pass
 
     # Keyword deprecation tombstones.
-    assert KEYWORD_MATCHING_DEPRECATED is True
-    assert set(DispatchSignal.__dataclass_fields__) == {
+    assert KEYWORD_MATCHING_DEPRECATED is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert set(DispatchSignal.__dataclass_fields__) == {  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         "event_type",
         "labels",
         "payload",
     }
-    assert not hasattr(sys.modules[__name__], "classify_task_role"), (
+    assert not hasattr(sys.modules[__name__], "classify_task_role"), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         "deprecated keyword API must not exist on the matrix module"
     )
-    assert not hasattr(sys.modules[__name__], "classify_from_text")
+    assert not hasattr(sys.modules[__name__], "classify_from_text")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     return True
 

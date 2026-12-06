@@ -41,7 +41,7 @@ import argparse
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
@@ -79,7 +79,7 @@ def gh_bin() -> str:
     for candidate in (os.environ.get("GH_BIN"), "gh", os.path.expanduser("~/bin/gh")):
         if candidate and os.path.isfile(candidate) and os.access(candidate, os.X_OK):
             return candidate
-    found = subprocess.run(["which", "gh"], capture_output=True, text=True).stdout.strip()
+    found = subprocess.run(["which", "gh"], capture_output=True, text=True).stdout.strip()  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     if found:
         return found
     print("error: gh CLI not found (install github cli or set GH_BIN)", file=sys.stderr)
@@ -92,7 +92,7 @@ GH = gh_bin()
 def gh_run(args: List[str], check: bool = True) -> str:
     env = dict(os.environ)
     env.setdefault("GH_REPO", "Supremeai-bd/supremeai")
-    res = subprocess.run([GH] + args, capture_output=True, text=True, env=env, timeout=120)
+    res = subprocess.run([GH] + args, capture_output=True, text=True, env=env, timeout=120)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     if check and res.returncode != 0:
         raise RuntimeError(f"gh {' '.join(args)} failed: {res.stderr.strip()}")
     return res.stdout

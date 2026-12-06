@@ -40,7 +40,7 @@ def login() -> str:
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=15) as resp:
+    with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         data = json.loads(resp.read().decode("utf-8"))
         return data.get("accessToken")
 
@@ -67,7 +67,7 @@ def delete_secret(token: str, secret_name: str) -> bool:
         method="DELETE",
     )
     try:
-        with urllib.request.urlopen(req, timeout=15):
+        with urllib.request.urlopen(req, timeout=15):  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             print(f"✅ Successfully deleted {secret_name} from Infisical ({ENVIRONMENT}).")
             return True
     except urllib.error.HTTPError as err:

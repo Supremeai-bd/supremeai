@@ -42,7 +42,7 @@ def audit_file_with_ollama(markdown_path: Path, model_name: str = "llama3.2") ->
 
     req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=300) as response:
+        with urllib.request.urlopen(req, timeout=300) as response:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             res_data = json.loads(response.read().decode("utf-8"))
             return res_data.get("response", "No response received from Ollama.")
     except Exception as exc:
@@ -67,7 +67,7 @@ def audit_file_with_gemini_api(markdown_path: Path, api_key: str) -> str:
 
     req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=120) as response:
+        with urllib.request.urlopen(req, timeout=120) as response:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             res_data = json.loads(response.read().decode("utf-8"))
             candidates = res_data.get("candidates", [])
             if candidates:

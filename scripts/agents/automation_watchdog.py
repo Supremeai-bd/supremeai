@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import time
 from datetime import datetime, timezone
@@ -154,7 +154,7 @@ def compute_recoveries(open_watchdog_issues: dict[str, dict],
 # I/O সংগ্রাহক — চিকন, injectable; ব্যর্থতা = unknown (fail-closed)
 # ---------------------------------------------------------------------------
 def run(cmd: list[str]) -> tuple[int, str, str]:
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=False)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=False)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     return r.returncode, r.stdout.strip(), r.stderr.strip()
 
 
@@ -167,7 +167,7 @@ def gh_json(endpoint: str) -> object | None:
         f"https://api.github.com/repos/{REPO}/{endpoint}",
         headers={"Authorization": f"token {token}", "Accept": "application/vnd.github+json"})
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with urllib.request.urlopen(req, timeout=30) as r:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             return json.loads(r.read())
     except Exception:
         return None

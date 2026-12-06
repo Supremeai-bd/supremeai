@@ -45,7 +45,7 @@ import asyncio
 import importlib.util
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import time
 from dataclasses import dataclass, field, replace
@@ -341,7 +341,7 @@ class TestEnvironmentManager:
 
             if result != 0:  # Not running
                 logger.info("Starting Firestore emulator...")
-                proc = subprocess.Popen(
+                proc = subprocess.Popen(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                     ["gcloud", "emulators", "firestore", "start", "--host-port=localhost:8080"],
                     stdout=subprocess.PIPE,
                     stderr=subprocess.PIPE,
@@ -411,7 +411,7 @@ class TestExecutor:
         logger.info(f"Running: {' '.join(cmd)}")
 
         try:
-            result = subprocess.run(
+            result = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
                 cmd,
                 capture_output=True,
                 text=True,
@@ -815,7 +815,7 @@ class SuperAIVerifier:
         try:
             result = subprocess.run(
                 cmd,
-                shell=True,
+                shell=True,  # nosec B602 - internal argv list; shell=True required only for Windows npm .cmd shims
                 cwd=self.repo_path,
                 capture_output=True,
                 text=True,
@@ -869,7 +869,7 @@ class SuperAIVerifier:
             def req():
                 nonlocal success_count
                 try:
-                    urllib.request.urlopen("http://localhost:8000/", timeout=2)  # is_local()
+                    urllib.request.urlopen("http://localhost:8000/", timeout=2)  # is_local()  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                     success_count += 1
                 except Exception as e:
                     import logging

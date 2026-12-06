@@ -16,7 +16,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import time
 import zipfile
@@ -112,7 +112,7 @@ def get_git_filtered_files(project_dir: Path) -> list[Path]:
     """Uses git to list all tracked and untracked files that are NOT ignored by .gitignore."""
     try:
         cmd = ["git", "ls-files", "--cached", "--others", "--exclude-standard"]
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             cmd,
             cwd=str(project_dir),
             capture_output=True,
@@ -156,10 +156,10 @@ def get_git_commit_info(project_dir: Path) -> dict[str, str]:
     """Retrieves commit metadata."""
     info = {"commit": "N/A", "message": "Manual Desktop Backup", "author": "Local User", "branch": "main"}
     try:
-        commit = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=project_dir, text=True).strip()
-        branch = subprocess.check_output(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=project_dir, text=True).strip()
-        msg = subprocess.check_output(["git", "log", "-1", "--pretty=%B"], cwd=project_dir, text=True).strip()
-        author = subprocess.check_output(["git", "log", "-1", "--pretty=%an"], cwd=project_dir, text=True).strip()
+        commit = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=project_dir, text=True).strip()  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input
+        branch = subprocess.check_output(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=project_dir, text=True).strip()  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input
+        msg = subprocess.check_output(["git", "log", "-1", "--pretty=%B"], cwd=project_dir, text=True).strip()  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input
+        author = subprocess.check_output(["git", "log", "-1", "--pretty=%an"], cwd=project_dir, text=True).strip()  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input
         info.update({"commit": commit, "branch": branch, "message": msg.splitlines()[0] if msg else "N/A", "author": author})
     except Exception as e:
         import logging
@@ -176,7 +176,7 @@ def get_git_diff_info(project_dir: Path) -> dict[str, Any]:
         "files_changed_count": 0,
     }
     try:
-        subprocess.check_call(["git", "rev-parse", "HEAD~1"], cwd=project_dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.check_call(["git", "rev-parse", "HEAD~1"], cwd=project_dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input
         diff_target = "HEAD~1"
     except Exception:
         diff_target = None
@@ -191,9 +191,9 @@ def get_git_diff_info(project_dir: Path) -> dict[str, Any]:
             diff_cmd = ["git", "show", "--pretty=format:", "HEAD"]
             files_cmd = ["git", "show", "--pretty=format:", "--name-only", "HEAD"]
 
-        stat_out = subprocess.check_output(stat_cmd, cwd=project_dir, encoding="utf-8", errors="replace").strip()
-        raw_diff_out = subprocess.check_output(diff_cmd, cwd=project_dir, encoding="utf-8", errors="replace").strip()
-        files_out = subprocess.check_output(files_cmd, cwd=project_dir, encoding="utf-8", errors="replace").strip()
+        stat_out = subprocess.check_output(stat_cmd, cwd=project_dir, encoding="utf-8", errors="replace").strip()  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
+        raw_diff_out = subprocess.check_output(diff_cmd, cwd=project_dir, encoding="utf-8", errors="replace").strip()  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
+        files_out = subprocess.check_output(files_cmd, cwd=project_dir, encoding="utf-8", errors="replace").strip()  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
         changed = [f.strip() for f in files_out.splitlines() if f.strip()]
         diff_data["has_diff"] = bool(changed)

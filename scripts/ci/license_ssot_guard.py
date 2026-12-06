@@ -381,28 +381,28 @@ def self_test() -> bool:
     print("[self-test] Running license SSOT guard tests...")
     # 1. SSOT parse: happy path + sanity floors.
     mapping, why = parse_ssot(SSOT_FIXTURE)
-    assert mapping is not None, why
-    assert mapping["supremeai"] == "MIT" and mapping["supremeai-core"] == "PROPRIETARY"
-    assert len(mapping) == 11, f"expected 11 declared repos, got {len(mapping)}"
+    assert mapping is not None, why  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert mapping["supremeai"] == "MIT" and mapping["supremeai-core"] == "PROPRIETARY"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert len(mapping) == 11, f"expected 11 declared repos, got {len(mapping)}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("  PASS | §2.3 parse: 3 MIT + 8 PROPRIETARY")
     # 2. Unparseable SSOT must be fail-closed, never a silent pass.
-    assert parse_ssot("no bullets here")[0] is None
+    assert parse_ssot("no bullets here")[0] is None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     ambiguous = SSOT_FIXTURE.replace("`supremeai-core`, ", "").replace(
         "`supremeai-core`", "`supremeai-core`"
     )
     broken = SSOT_FIXTURE.replace("- **Proprietary", "- **SomethingElse")
-    assert parse_ssot(broken)[0] is None
+    assert parse_ssot(broken)[0] is None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     both = SSOT_FIXTURE.replace("`supremeai`", "`supremeai`")
-    assert parse_ssot(both)[0] is None, "a repo in both bullets must fail the parse"
+    assert parse_ssot(both)[0] is None, "a repo in both bullets must fail the parse"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     del ambiguous
     print("  PASS | unparseable/dual-declared SSOT -> fail-closed")
     # 3. License expression validation.
-    assert license_tokens("MIT") == ["MIT"]
-    assert license_tokens("MIT OR Apache-2.0") == ["MIT", "Apache-2.0"]
-    assert license_tokens("(MIT OR Apache-2.0)") is None
-    assert license_tokens("WTFPL") is None
-    assert license_tokens("") is None
-    assert license_tokens("LicenseRef-Proprietary") == ["LicenseRef-Proprietary"]
+    assert license_tokens("MIT") == ["MIT"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert license_tokens("MIT OR Apache-2.0") == ["MIT", "Apache-2.0"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert license_tokens("(MIT OR Apache-2.0)") is None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert license_tokens("WTFPL") is None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert license_tokens("") is None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert license_tokens("LicenseRef-Proprietary") == ["LicenseRef-Proprietary"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("  PASS | SPDX allowlist: valid/compound/parenthesized/unknown/LicenseRef")
     # 4. Sandbox repo: detection of every finding class + honest skips.
     with tempfile.TemporaryDirectory(prefix="license-ssot-guard-") as td:
@@ -426,13 +426,13 @@ def self_test() -> bool:
         (root / "package.json").write_text('{"name":"root"}', encoding="utf-8")
         findings, notes = classify_findings(root, mapping)
         by_key = {(f["code"], f["path"]) for f in findings}
-        assert ("PACKAGE_LICENSE_MISSING", "vscode/package.json") in by_key, by_key
-        assert ("LICENSE_FILE_ABSENT", "vscode") in by_key, by_key
-        assert ("LICENSE_FILE_ABSENT", "core") in by_key, by_key
-        assert ("MODEL_CONTRADICTION", "gateway/LICENSE") in by_key, by_key
-        assert ("PACKAGE_LICENSE_MISSING", "package.json") in by_key, by_key
-        assert not any(f["code"] == "MAPPING_DRIFT" for f in findings), findings
-        assert any("absent on disk" in n for n in notes), notes  # browser/infra honest skips
+        assert ("PACKAGE_LICENSE_MISSING", "vscode/package.json") in by_key, by_key  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert ("LICENSE_FILE_ABSENT", "vscode") in by_key, by_key  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert ("LICENSE_FILE_ABSENT", "core") in by_key, by_key  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert ("MODEL_CONTRADICTION", "gateway/LICENSE") in by_key, by_key  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert ("PACKAGE_LICENSE_MISSING", "package.json") in by_key, by_key  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert not any(f["code"] == "MAPPING_DRIFT" for f in findings), findings  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert any("absent on disk" in n for n in notes), notes  # browser/infra honest skips  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         print("  PASS | sandbox scan: missing/absent/contradiction + honest skips")
         # 5. Decision tree: all findings inside baseline -> exit 0 (report-only).
         import license_ssot_guard as guard_mod
@@ -445,29 +445,29 @@ def self_test() -> bool:
         try:
             guard_mod.KNOWN_DRIFTS = baseline_sandbox
             code, f2, _ = guard_mod.evaluate(root)
-            assert code == EXIT_PASS and len(f2) == len(by_key), (code, f2)
+            assert code == EXIT_PASS and len(f2) == len(by_key), (code, f2)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             # A NEW finding (not baselined) -> exit 1 even in report-only mode.
             (root / "examples").mkdir()
             (root / "examples" / "package.json").write_text('{"name":"e"}', encoding="utf-8")
             code3, f3, _ = guard_mod.evaluate(root)
-            assert code3 == EXIT_DRIFT, (code3, f3)
-            assert any(f["path"] == "examples/package.json" for f in f3), f3
+            assert code3 == EXIT_DRIFT, (code3, f3)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+            assert any(f["path"] == "examples/package.json" for f in f3), f3  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             # --strict flips known drifts to fail-closed too.
             (root / "examples" / "package.json").unlink()
             code4, f4, _ = guard_mod.evaluate(root, strict=True)
-            assert code4 == EXIT_DRIFT and len(f4) == len(by_key), (code4, len(f4))
+            assert code4 == EXIT_DRIFT and len(f4) == len(by_key), (code4, len(f4))  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         finally:
             guard_mod.KNOWN_DRIFTS = saved
         print("  PASS | ratchet: baseline report-only, new drift exit 1, strict exit 1")
     # 6. Live wiring: roster + pre-push carry the guard (SSOT-extraction style).
     roster = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
     if roster.is_file():
-        assert "scripts/ci/license_ssot_guard.py" in roster.read_text(encoding="utf-8"), (
+        assert "scripts/ci/license_ssot_guard.py" in roster.read_text(encoding="utf-8"), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             "guard missing from run_all_guards roster"
         )
     hook = REPO_ROOT / ".githooks" / "pre-push"
     if hook.is_file():
-        assert "license_ssot_guard.py" in hook.read_text(encoding="utf-8"), (
+        assert "license_ssot_guard.py" in hook.read_text(encoding="utf-8"), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             "guard missing from pre-push hook"
         )
     print("  PASS | roster + pre-push wiring present (when run inside the repo)")

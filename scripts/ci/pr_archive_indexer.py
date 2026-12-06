@@ -19,7 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -59,7 +59,7 @@ def save_index(data: Dict[str, Any]) -> None:
 def fetch_pr_diff(pr_num: int) -> str:
     """Fetch PR unified diff via gh CLI with UTF-8 safe decoding."""
     try:
-        proc = subprocess.run(
+        proc = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "pr", "diff", str(pr_num)],
             capture_output=True,
             check=False,
@@ -117,7 +117,7 @@ def parse_pr_details(pr_data: Dict[str, Any], diff_text: str = "") -> Dict[str, 
 def index_pr(pr_num: int, include_diff: bool = True) -> bool:
     print(f"[*] Fetching metadata for PR #{pr_num}...")
     try:
-        proc = subprocess.run(
+        proc = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "pr", "view", str(pr_num), "--json", "number,title,state,body,author,files"],
             capture_output=True,
             check=False,
@@ -155,7 +155,7 @@ def index_pr(pr_num: int, include_diff: bool = True) -> bool:
 def sync_merged_prs(limit: int = 20, include_diff: bool = True) -> int:
     """Batch fetch and index recently merged PRs with UTF-8 safe decoding."""
     print(f"[*] Fetching last {limit} merged PRs from repository...")
-    proc = subprocess.run(
+    proc = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["gh", "pr", "list", "--state", "merged", "--limit", str(limit), "--json", "number,title"],
         capture_output=True,
         check=False,
@@ -196,7 +196,7 @@ def search_diffs(query: str) -> None:
                         snippet = "\n".join(lines[max(0, i - 1):min(len(lines), i + 2)])
                         print(f"  {snippet}\n")
                         break
-        except Exception:
+        except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
             continue
     if matches_found == 0:
         print("No matches found in archived diffs.")
@@ -240,12 +240,12 @@ def run_self_test() -> int:
     sample_diff = "diff --git a/core/sample.py b/core/sample.py\n--- a/core/sample.py\n+++ b/core/sample.py\n@@ -1 +1 @@\n-old_error_code\n+new_fixed_code\n"
 
     record = parse_pr_details(sample_pr, sample_diff)
-    assert record["pr_number"] == 9999, "Failed PR number parse"
-    assert record["agent_identity"] == "synthetic-test-bot", "Failed agent identity parse"
-    assert record["reflection_why"] == "testing archive mechanism", "Failed why parse"
-    assert record["has_verification_signature"] is True, "Failed signature detection"
-    assert "core/sample.py" in record["touched_files"], "Failed touched files parse"
-    assert record["diff_path"] == "diffs/pr_9999.diff", "Failed diff path recording"
+    assert record["pr_number"] == 9999, "Failed PR number parse"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert record["agent_identity"] == "synthetic-test-bot", "Failed agent identity parse"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert record["reflection_why"] == "testing archive mechanism", "Failed why parse"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert record["has_verification_signature"] is True, "Failed signature detection"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "core/sample.py" in record["touched_files"], "Failed touched files parse"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert record["diff_path"] == "diffs/pr_9999.diff", "Failed diff path recording"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     print("[self-test] PASS - All parsing, diff tracking & contract invariants verified.")
     return 0

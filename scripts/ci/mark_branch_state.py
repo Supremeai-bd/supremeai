@@ -27,7 +27,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import urllib.request
 
@@ -50,7 +50,7 @@ def get_gh_token() -> str:
     token = os.environ.get("GH_TOKEN", "").strip()
     if not token:
         try:
-            result = subprocess.run(
+            result = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["gh", "auth", "token"], capture_output=True, text=True, timeout=10
             )
             token = result.stdout.strip() if result.returncode == 0 else ""
@@ -78,7 +78,7 @@ def api_call(method: str, path: str, token: str, data: dict | None = None) -> di
         method=method,
     )
     try:
-        with urllib.request.urlopen(req) as resp:
+        with urllib.request.urlopen(req) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             return json.loads(resp.read())
     except urllib.error.HTTPError as e:
         body = e.read().decode()
@@ -168,7 +168,7 @@ def discover_branch(issue_number: int, token: str | None = None) -> str | None:
         Branch name if found, None otherwise.
     """
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "ls-remote", "--heads", "origin", f"agent/{issue_number}-*"],
             capture_output=True, text=True, timeout=15,
         )

@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -241,7 +241,7 @@ class GroupLookupReport:
 
 
 def _run_gh(args: list[str], repo_dir: Path = ROOT_DIR) -> str:
-    res = subprocess.run(
+    res = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
         args, cwd=str(repo_dir), capture_output=True, text=True,
         encoding="utf-8", errors="replace", timeout=30,
     )

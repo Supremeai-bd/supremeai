@@ -683,10 +683,6 @@
   "gateway/services/worker/main.py": {
    "B104": 1
   },
-  "infrastructure/mcp-control-plane/scripts/runtime/infisical_bootstrap.py": {
-   "B310": 1,
-   "B606": 1
-  },
   "infrastructure/mcp-control-plane/sidecars/memory/graph_store.py": {
    "B110": 1
   },
@@ -1550,12 +1546,6 @@
    "B404": 1,
    "B603": 1
   },
-  "scripts/ops/pre_push_hook.py": {
-   "B110": 2,
-   "B404": 1,
-   "B603": 6,
-   "B607": 5
-  },
   "scripts/ops/redis_quota_monitor.py": {
    "B310": 2
   },
@@ -1567,11 +1557,6 @@
   },
   "scripts/ops/resource_scraping/awesome_selfhosted/scrape.py": {
    "B310": 1
-  },
-  "scripts/ops/runtime/infisical_bootstrap.py": {
-   "B310": 1,
-   "B404": 1,
-   "B606": 1
   },
   "scripts/ops/safety_guard.py": {
    "B103": 1,
@@ -1586,10 +1571,6 @@
    "B112": 2,
    "B404": 1,
    "B603": 2
-  },
-  "scripts/ops/security/check_dependencies.py": {
-   "B404": 1,
-   "B602": 1
   },
   "scripts/ops/security/delete_vault_duplicate_render_keys.py": {
    "B310": 2
@@ -1707,9 +1688,9 @@
    "core/examples/sample_buggy.py (labeled teaching sample)",
    "paths outside the scan targets"
   ],
-  "head": "82f8875 2026-12-05",
+  "head": "18f4e7c11 2026-12-06",
   "issue": 1809,
-  "reconciled_dated": "2026-12-04",
+  "reconciled_dated": "2026-12-06",
   "relocations": [
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
@@ -2334,9 +2315,9 @@
   "tool": "bandit",
   "tool_version": "1.9.4",
   "totals": {
-   "files": 434,
-   "findings_in_baseline": 2228,
-   "pairs": 829
+   "files": 430,
+   "findings_in_baseline": 2207,
+   "pairs": 818
   }
  }
 }

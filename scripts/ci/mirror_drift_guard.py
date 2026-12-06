@@ -40,8 +40,8 @@ def self_test():
     open(a, "w").write("same")
     open(b, "w").write("same")
     pairs = find_mirrors([os.path.join(d, "a"), os.path.join(d, "b")])
-    assert "x.py" in pairs and len(pairs["x.py"]) == 2
-    assert sha256(pairs["x.py"][0]) == sha256(pairs["x.py"][1])
+    assert "x.py" in pairs and len(pairs["x.py"]) == 2  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert sha256(pairs["x.py"][0]) == sha256(pairs["x.py"][1])  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("self-test: PASS (1/1)")
     return 0
 

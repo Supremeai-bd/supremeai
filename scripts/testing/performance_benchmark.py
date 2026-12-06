@@ -246,7 +246,7 @@ class APIBenchmark(BenchmarkBase):
 
     ENDPOINTS = {
         "health": {"method": "GET", "path": "/health", "body": None},
-        "auth_login": {"method": "POST", "path": "/api/v1/auth/login", "body": {"email": "test@test.com", "password": "test123"}},
+        "auth_login": {"method": "POST", "path": "/api/v1/auth/login", "body": {"email": "test@test.com", "password": "test123"}},  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
         "chat": {"method": "POST", "path": "/api/v1/chat", "body": {"message": "Hello, how are you?", "session_id": "test-session"}},
         "tenant_info": {"method": "GET", "path": "/api/v1/tenant/info", "body": None},
         "skills_list": {"method": "GET", "path": "/api/v1/skills", "body": None},

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 from typing import Any
@@ -35,7 +35,7 @@ def find_repo_root(start: Path | None = None) -> Path:
 
 def discover_py_files(root: Path) -> list[Path]:
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 B607 - subprocess.run with static list-argv tool invocation (repo-owned tools, no user input)
             ["git", "-C", str(root), "ls-files", "*.py"],
             capture_output=True, text=True, check=False,
         )

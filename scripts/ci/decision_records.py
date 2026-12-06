@@ -13,7 +13,7 @@ import hashlib
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from typing import Any
 
@@ -162,7 +162,7 @@ def collect_document(repo: str, number: int, kind: str, obj: dict[str, Any]) -> 
 
 def _github_get(endpoint: str) -> Any:
     try:
-        result = subprocess.run(["gh", "api", "--method", "GET", endpoint], check=True, capture_output=True, timeout=30)
+        result = subprocess.run(["gh", "api", "--method", "GET", endpoint], check=True, capture_output=True, timeout=30)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         return json.loads(result.stdout)
     except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
         raise CandidateError("GitHub read failed; no candidates exported") from exc

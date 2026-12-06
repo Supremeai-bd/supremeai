@@ -37,7 +37,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -216,7 +216,7 @@ def revalidate(ctx: dict) -> RevalidationVerdict:
 
 
 def _gh(*args: str, timeout: int = 30) -> str:
-    res = subprocess.run(
+    res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["gh", *args], capture_output=True, text=True,
         encoding="utf-8", errors="replace", timeout=timeout,
     )

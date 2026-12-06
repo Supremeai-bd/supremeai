@@ -25,7 +25,7 @@ import hashlib
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 from pathlib import Path
 from typing import Any
 
@@ -184,7 +184,7 @@ def scope_gate_preflight(
     labels = list((task or {}).get("labels") or [])
     body = ""
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "issue", "view", str(issue_number), "--json", "body", "--jq", ".body"],
             capture_output=True, text=True, timeout=30,
         )

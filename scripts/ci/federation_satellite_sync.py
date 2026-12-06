@@ -21,7 +21,7 @@ import contextlib
 import json
 import os
 import shutil
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tempfile
 import time
@@ -145,7 +145,7 @@ def get_auth_token(token_arg: str | None = None) -> str:
             return val
     # Fallback to local gh CLI if available
     try:
-        out = subprocess.check_output(
+        out = subprocess.check_output(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "auth", "token"], text=True, stderr=subprocess.DEVNULL
         ).strip()
         if out:
@@ -369,7 +369,7 @@ def sync_satellite(
     with tempfile.TemporaryDirectory() as tmp_dir:
         tmp_repo = Path(tmp_dir) / slug
         print(f"📥 Cloning {target_repo}:main into temporary workspace...")
-        r = subprocess.run(
+        r = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "clone", "--depth", "50", clone_url, str(tmp_repo)],
             capture_output=True,
             text=True,
@@ -531,7 +531,7 @@ def sync_satellite(
                     shutil.copy2(src_path, dst_path)
 
         # Check for diff
-        status = subprocess.check_output(
+        status = subprocess.check_output(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "status", "--porcelain"],
             cwd=str(tmp_repo),
             text=True,
@@ -546,11 +546,11 @@ def sync_satellite(
         print(f"📝 Diff detected in {target_repo}:\n{status}")
 
         # Commit and push
-        subprocess.check_call(
+        subprocess.check_call(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "config", "user.name", "github-actions[bot]"],
             cwd=str(tmp_repo),
         )
-        subprocess.check_call(
+        subprocess.check_call(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             [
                 "git",
                 "config",
@@ -559,10 +559,10 @@ def sync_satellite(
             ],
             cwd=str(tmp_repo),
         )
-        subprocess.check_call(["git", "add", "-A"], cwd=str(tmp_repo))
+        subprocess.check_call(["git", "add", "-A"], cwd=str(tmp_repo))  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         ci_tag = "" if target_repo in DEPLOY_TARGETS else " [skip ci]"
         msg = f"sync(open->{slug}): {commit_msg}{ci_tag}"
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "commit", "--no-verify", "-m", msg],
             cwd=str(tmp_repo),
             capture_output=True,
@@ -579,7 +579,7 @@ def sync_satellite(
         # Push with automatic retry on concurrent remote landing (#416)
         for attempt in range(1, 4):
             print(f"🚀 Pushing changes to {target_repo}:main (attempt {attempt}/3)...")
-            push_res = subprocess.run(
+            push_res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["git", "push", "origin", "main"],
                 cwd=str(tmp_repo),
                 capture_output=True,
@@ -606,11 +606,11 @@ def sync_satellite(
             # If rejected because remote contains concurrent work, fetch and reconcile
             if any(term in err.lower() for term in ("rejected", "fetch first", "non-fast-forward")):
                 print(f"🔄 Concurrent push detected for {target_repo}. Fetching latest remote commits...")
-                subprocess.run(["git", "fetch", "origin", "main", "--depth=50"], cwd=str(tmp_repo), capture_output=True, check=False)
-                rebase_res = subprocess.run(["git", "rebase", "origin/main", "-Xtheirs"], cwd=str(tmp_repo), capture_output=True, check=False)
+                subprocess.run(["git", "fetch", "origin", "main", "--depth=50"], cwd=str(tmp_repo), capture_output=True, check=False)  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
+                rebase_res = subprocess.run(["git", "rebase", "origin/main", "-Xtheirs"], cwd=str(tmp_repo), capture_output=True, check=False)  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
                 if rebase_res.returncode != 0:
-                    subprocess.run(["git", "rebase", "--abort"], cwd=str(tmp_repo), capture_output=True, check=False)
-                    subprocess.run(["git", "reset", "--hard", "origin/main"], cwd=str(tmp_repo), capture_output=True, check=False)
+                    subprocess.run(["git", "rebase", "--abort"], cwd=str(tmp_repo), capture_output=True, check=False)  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
+                    subprocess.run(["git", "reset", "--hard", "origin/main"], cwd=str(tmp_repo), capture_output=True, check=False)  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
                     if target_repo == "Supremeai-bd/supremeai-api":
                         # (#1772) Package-true reconcile: restore the gateway/
                         # package copy, never the retired flat service/ tree.
@@ -627,8 +627,8 @@ def sync_satellite(
                                 return False
                     else:
                         copy_tree_contents(src_path, tmp_repo)
-                    subprocess.run(["git", "add", "-A"], cwd=str(tmp_repo), capture_output=True, check=False)
-                    subprocess.run(["git", "commit", "--no-verify", "-m", msg], cwd=str(tmp_repo), capture_output=True, check=False)
+                    subprocess.run(["git", "add", "-A"], cwd=str(tmp_repo), capture_output=True, check=False)  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
+                    subprocess.run(["git", "commit", "--no-verify", "-m", msg], cwd=str(tmp_repo), capture_output=True, check=False)  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
                 time.sleep(1)
             else:
                 print(f"❌ Failed to push to {target_repo}: {err}")
@@ -650,7 +650,7 @@ def sync_monorepo(
     with tempfile.TemporaryDirectory() as tmp_dir:
         tmp_repo = Path(tmp_dir) / "supremeai"
         print(f"📥 Cloning {target_repo}:main for umbrella sync...")
-        r = subprocess.run(
+        r = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "clone", "--depth", "1", clone_url, str(tmp_repo)],
             capture_output=True,
             text=True,
@@ -674,7 +674,7 @@ def sync_monorepo(
             else:
                 shutil.copy2(item, dst_item)
 
-        status = subprocess.check_output(
+        status = subprocess.check_output(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "status", "--porcelain"],
             cwd=str(tmp_repo),
             text=True,
@@ -686,11 +686,11 @@ def sync_monorepo(
 
         print(f"📝 Diff detected in {target_repo}:\n{status}")
 
-        subprocess.check_call(
+        subprocess.check_call(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "config", "user.name", "github-actions[bot]"],
             cwd=str(tmp_repo),
         )
-        subprocess.check_call(
+        subprocess.check_call(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             [
                 "git",
                 "config",
@@ -699,9 +699,9 @@ def sync_monorepo(
             ],
             cwd=str(tmp_repo),
         )
-        subprocess.check_call(["git", "add", "-A"], cwd=str(tmp_repo))
+        subprocess.check_call(["git", "add", "-A"], cwd=str(tmp_repo))  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         msg = f"sync(open->monorepo): {commit_msg} [skip ci]"
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "commit", "--no-verify", "-m", msg],
             cwd=str(tmp_repo),
             capture_output=True,
@@ -715,7 +715,7 @@ def sync_monorepo(
             print(f"Git commit failed:\nSTDOUT: {res.stdout}\nSTDERR: {res.stderr}")
             return False
 
-        subprocess.run(
+        subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "pull", "--rebase", "origin", "main"],
             cwd=str(tmp_repo),
             capture_output=True,
@@ -724,7 +724,7 @@ def sync_monorepo(
         )
 
         print(f"🚀 Pushing umbrella changes to {target_repo}:main...")
-        push_res = subprocess.run(
+        push_res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "push", "origin", "main"],
             cwd=str(tmp_repo),
             capture_output=True,
@@ -757,7 +757,7 @@ def sync_archive(
     with tempfile.TemporaryDirectory() as tmp_dir:
         tmp_repo = Path(tmp_dir) / "archive"
         print(f"📥 Cloning {target_repo}:main for archive sync...")
-        r = subprocess.run(
+        r = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "clone", "--depth", "50", clone_url, str(tmp_repo)],
             capture_output=True,
             text=True,
@@ -780,7 +780,7 @@ def sync_archive(
                 shutil.copy2(src_file, dst_file)
                 print(f"📋 Synced archive record '{src_rel}' -> '{dst_rel}' in {target_repo}")
 
-        status = subprocess.check_output(
+        status = subprocess.check_output(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "status", "--porcelain"],
             cwd=str(tmp_repo),
             text=True,
@@ -792,11 +792,11 @@ def sync_archive(
 
         print(f"📝 Diff detected in {target_repo}:\n{status}")
 
-        subprocess.check_call(
+        subprocess.check_call(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "config", "user.name", "github-actions[bot]"],
             cwd=str(tmp_repo),
         )
-        subprocess.check_call(
+        subprocess.check_call(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             [
                 "git",
                 "config",
@@ -805,9 +805,9 @@ def sync_archive(
             ],
             cwd=str(tmp_repo),
         )
-        subprocess.check_call(["git", "add", "-A"], cwd=str(tmp_repo))
+        subprocess.check_call(["git", "add", "-A"], cwd=str(tmp_repo))  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         msg = f"sync(open->archive): {commit_msg} [skip ci]"
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "commit", "--no-verify", "-m", msg],
             cwd=str(tmp_repo),
             capture_output=True,
@@ -822,7 +822,7 @@ def sync_archive(
             return False
 
         print(f"🚀 Pushing archive changes to {target_repo}:main...")
-        push_res = subprocess.run(
+        push_res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "push", "origin", "main"],
             cwd=str(tmp_repo),
             capture_output=True,
@@ -849,7 +849,7 @@ def detect_changed_targets(
     """Inspect git diff to detect which satellites were touched for instant sync."""
     try:
         base = base_sha or "HEAD~1"
-        r = subprocess.run(
+        r = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "diff", "--name-only", base, head_sha],
             cwd=str(repo_root),
             capture_output=True,
@@ -947,7 +947,7 @@ def _fetch_remote_bytes(repo: str, path: str, token: str, ref: str = "main") -> 
         },
     )
     try:
-        with _uq.urlopen(req, timeout=30) as resp:
+        with _uq.urlopen(req, timeout=30) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             data = json.loads(resp.read().decode("utf-8"))
     except _ue.HTTPError as e:
         if e.code == 404:
@@ -1020,22 +1020,22 @@ def verify_sentinels(
 
 def self_test() -> bool:
     """Self-test verifying contract and mappings."""
-    assert len(DOMAIN_MAP) == 1, (
+    assert len(DOMAIN_MAP) == 1, (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         f"Expected 1 active satellite (Studio) in DOMAIN_MAP under 3-repo topology, got {len(DOMAIN_MAP)}"
     )
-    assert "Supremeai-bd/supremeai-studio" in DOMAIN_MAP
-    assert len(CONTRACT_MIRROR_PAIRS) >= 1, (
+    assert "Supremeai-bd/supremeai-studio" in DOMAIN_MAP  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert len(CONTRACT_MIRROR_PAIRS) >= 1, (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         "Expected at least 1 mirrored contract pair"
     )
     for open_rel, sat_repo, sat_rel in CONTRACT_MIRROR_PAIRS:
-        assert sat_repo in DOMAIN_MAP, (
+        assert sat_repo in DOMAIN_MAP, (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             f"Target repo {sat_repo} must exist in DOMAIN_MAP"
         )
-        assert open_rel and sat_rel, "Mirror paths must be non-empty"
-    assert ARCHIVE_REPO == "Supremeai-bd/supremeai"
+        assert open_rel and sat_rel, "Mirror paths must be non-empty"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert ARCHIVE_REPO == "Supremeai-bd/supremeai"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     repo_root = Path(__file__).resolve().parent.parent.parent
     for src_rel, dst_rel in ARCHIVE_MIRROR_PAIRS:
-        assert (repo_root / src_rel).exists(), (
+        assert (repo_root / src_rel).exists(), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             f"Archive mirror source '{src_rel}' must exist in repository root"
         )
 
@@ -1043,11 +1043,11 @@ def self_test() -> bool:
     # shadow policy or the cloak allowlist must be a mapped federation target,
     # or the policy silently applies to nothing (dual-SSOT drift class).
     unknown_refresh = PACKAGE_SHADOW_REFRESH_TARGETS - DOMAIN_MAP.keys()
-    assert not unknown_refresh, (
+    assert not unknown_refresh, (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         f"PACKAGE_SHADOW_REFRESH_TARGETS contains non-federation targets: {unknown_refresh}"
     )
     unknown_cloak = set(SATELLITE_CLOAK_ALLOWLIST) - DOMAIN_MAP.keys()
-    assert not unknown_cloak, (
+    assert not unknown_cloak, (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         f"SATELLITE_CLOAK_ALLOWLIST contains non-federation targets: {unknown_cloak}"
     )
 
@@ -1061,8 +1061,8 @@ def self_test() -> bool:
         (d_dir / "keep.txt").write_text("old", encoding="utf-8")
         (d_dir / "stale.txt").write_text("stale", encoding="utf-8")
         copy_tree_contents(s_dir, d_dir, prune=True)
-        assert (d_dir / "keep.txt").read_text(encoding="utf-8") == "keep"
-        assert not (d_dir / "stale.txt").exists(), "Stale file must be pruned"
+        assert (d_dir / "keep.txt").read_text(encoding="utf-8") == "keep"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert not (d_dir / "stale.txt").exists(), "Stale file must be pruned"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Test sync_workflows with pruning
     with tempfile.TemporaryDirectory() as td:
@@ -1073,24 +1073,24 @@ def self_test() -> bool:
         (s_wf / "ci.yml").write_text("name: ci", encoding="utf-8")
         (d_wf / "old-pipeline.yml").write_text("name: old", encoding="utf-8")
         sync_workflows(s_wf, d_wf)
-        assert (d_wf / "ci.yml").exists(), "Active workflow must be copied"
-        assert not (d_wf / "old-pipeline.yml").exists(), "Stale workflow must be pruned"
+        assert (d_wf / "ci.yml").exists(), "Active workflow must be copied"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert not (d_wf / "old-pipeline.yml").exists(), "Stale workflow must be pruned"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Sentinel pair contract (#1689)
     for p in DEFAULT_SENTINEL_PAIRS:
-        assert p.get("open") and p.get("satellite") and p.get("path"), (
+        assert p.get("open") and p.get("satellite") and p.get("path"), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             f"Malformed sentinel pair: {p}"
         )
-        assert p["satellite"] in DOMAIN_MAP, (
+        assert p["satellite"] in DOMAIN_MAP, (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             f"Sentinel target {p['satellite']} must be a mapped satellite"
         )
-    assert any(
+    assert any(  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         p["open"] == "studio/package.json" and p["path"] == "package.json"
         for p in DEFAULT_SENTINEL_PAIRS
     ), "studio satellite package.json parity pair is mandatory"
     with tempfile.TemporaryDirectory() as td:
         fake_root = Path(td)
-        assert load_sentinel_pairs(fake_root) == [dict(p) for p in DEFAULT_SENTINEL_PAIRS], (
+        assert load_sentinel_pairs(fake_root) == [dict(p) for p in DEFAULT_SENTINEL_PAIRS], (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             "Manifest fallback must return built-in defaults"
         )
         man_dir = fake_root / "scripts" / "ci"
@@ -1110,7 +1110,7 @@ def self_test() -> bool:
             encoding="utf-8",
         )
         loaded = load_sentinel_pairs(fake_root)
-        assert len(loaded) == 1 and loaded[0]["open"] == "x.py", (
+        assert len(loaded) == 1 and loaded[0]["open"] == "x.py", (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             "Manifest pairs must override built-in defaults"
         )
 

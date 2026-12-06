@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -68,7 +68,7 @@ class BlockerIssueResult:
 
 
 def _gh_available() -> bool:
-    return subprocess.run(["gh", "--version"], capture_output=True).returncode == 0
+    return subprocess.run(["gh", "--version"], capture_output=True).returncode == 0  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
 
 def find_existing_blocker(title: str, repo_dir: Path = ROOT_DIR) -> Optional[int]:
@@ -83,7 +83,7 @@ def find_existing_blocker(title: str, repo_dir: Path = ROOT_DIR) -> Optional[int
     if not _gh_available():
         return None
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             [
                 "gh", "issue", "list",
                 "--state", "open",
@@ -180,7 +180,7 @@ def create_blocker_issue(
             )
             # Make sure the parent still knows it is blocked (idempotent comment).
             try:
-                subprocess.run(
+                subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                     ["gh", "issue", "comment", str(parent_issue), "--body",
                      f"⚠️ Blocked by prerequisite issue #{existing} (already tracked — duplicate suppressed, #1997)."],
                     cwd=str(repo_dir), capture_output=True, text=True, check=False, timeout=20,
@@ -225,7 +225,7 @@ def create_blocker_issue(
         cmd.extend(["--label", lbl])
 
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             cmd,
             cwd=str(repo_dir),
             capture_output=True,
@@ -248,7 +248,7 @@ def create_blocker_issue(
         if issue_num is not None:
             comment_body = format_parent_comment(issue_num, title, normalized_role)
             try:
-                subprocess.run(
+                subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                     ["gh", "issue", "comment", str(parent_issue), "--body", comment_body],
                     cwd=str(repo_dir),
                     capture_output=True,

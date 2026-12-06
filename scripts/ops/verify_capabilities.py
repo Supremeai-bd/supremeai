@@ -65,8 +65,8 @@ def test_self_evolving():
     from core.self_evolution.self_evolution_agent import SelfEvolutionAgent
 
     agent = SelfEvolutionAgent(interval_seconds=300)
-    assert hasattr(agent, "_tick"), "SelfEvolutionAgent missing _tick method"
-    assert hasattr(agent, "fitness_engine"), "SelfEvolutionAgent missing fitness_engine attr"
+    assert hasattr(agent, "_tick"), "SelfEvolutionAgent missing _tick method"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert hasattr(agent, "fitness_engine"), "SelfEvolutionAgent missing fitness_engine attr"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     return f"type={type(agent).__name__}, has _tick + fitness_engine"
 
 
@@ -82,7 +82,7 @@ def test_auto_learning():
         context={"phase": "verify", "test": "smoke"},
     )
     result_id = ed.record_experience(exp)
-    assert isinstance(result_id, int) and result_id > 0, f"record_experience returned {result_id}"
+    assert isinstance(result_id, int) and result_id > 0, f"record_experience returned {result_id}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     return f"persisted experience id={result_id}"
 
 
@@ -103,7 +103,7 @@ def test_sse_streaming():
     from api.routes.stream_chat_sse import _event_stream
 
     gen = _event_stream(prompt="test", user_id="verify", task_type="chat")
-    assert hasattr(gen, "__aiter__"), f"expected async generator, got {type(gen).__name__}"
+    assert hasattr(gen, "__aiter__"), f"expected async generator, got {type(gen).__name__}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     return f"type={type(gen).__name__}"
 
 
@@ -112,8 +112,8 @@ def test_auto_healer():
     from services.auto_healer import AutoHealer, get_healer
 
     healer = get_healer()
-    assert isinstance(healer, AutoHealer), f"expected AutoHealer, got {type(healer).__name__}"
-    assert hasattr(healer, "start_monitoring"), "AutoHealer missing start_monitoring"
+    assert isinstance(healer, AutoHealer), f"expected AutoHealer, got {type(healer).__name__}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert hasattr(healer, "start_monitoring"), "AutoHealer missing start_monitoring"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     return f"type={type(healer).__name__}"
 
 
@@ -125,7 +125,7 @@ def test_intent_router():
         return await intent_router_v2.route("write a python function")
 
     result = asyncio.run(_route())
-    assert result.action_type == "code_generate", f"expected code_generate, got {result.action_type}"
+    assert result.action_type == "code_generate", f"expected code_generate, got {result.action_type}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     return f"action_type={result.action_type}, confidence={result.confidence}"
 
 
@@ -139,10 +139,10 @@ def test_prompt_action_dataclass():
         PromptAction as PA2,
     )
 
-    assert PromptAction is PA2, "PromptAction mismatch between modules"
-    assert ACTION_PATTERNS is AP2, "ACTION_PATTERNS mismatch between modules"
+    assert PromptAction is PA2, "PromptAction mismatch between modules"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert ACTION_PATTERNS is AP2, "ACTION_PATTERNS mismatch between modules"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     expected_keys = {"code_generate", "ide_open", "video_edit", "research", "deploy", "settings_change"}
-    assert set(ACTION_PATTERNS.keys()) == expected_keys, f"keys: {set(ACTION_PATTERNS.keys())}"
+    assert set(ACTION_PATTERNS.keys()) == expected_keys, f"keys: {set(ACTION_PATTERNS.keys())}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     return f"{len(ACTION_PATTERNS)} action patterns, PromptAction consistent across modules"
 
 

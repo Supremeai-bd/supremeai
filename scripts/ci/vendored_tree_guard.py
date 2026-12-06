@@ -195,7 +195,7 @@ def self_test() -> bool:
             AddedFile("docs/S11_SURGICAL_ADOPTION_SPEC.md", 8000),
         ]
     )
-    assert clean.exit_code == EXIT_CLEAN and not clean.violations
+    assert clean.exit_code == EXIT_CLEAN and not clean.violations  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     cases: tuple[tuple[list[AddedFile], str], ...] = (
         ([AddedFile("vendor/lib/foo.py", 100)], "R1"),
@@ -216,9 +216,9 @@ def self_test() -> bool:
     )
     for files, rule in cases:
         verdict = guard_added_files(files)
-        assert verdict.exit_code == EXIT_VIOLATION, (rule, verdict)
-        assert any(v.startswith(rule) for v in verdict.violations), (rule, verdict)
-        assert verdict.offending_paths
+        assert verdict.exit_code == EXIT_VIOLATION, (rule, verdict)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert any(v.startswith(rule) for v in verdict.violations), (rule, verdict)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert verdict.offending_paths  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Boundary: exactly at the limits is clean.
     edge_files = [AddedFile("ok.bin", VENDORED_FILE_MAX_BYTES)]
@@ -227,10 +227,10 @@ def self_test() -> bool:
     ]
     edge_files.append(AddedFile("tail.py", 400 * 1024))  # ≤ per-file cap
     edge = guard_added_files(edge_files)
-    assert edge.exit_code == EXIT_CLEAN, edge
+    assert edge.exit_code == EXIT_CLEAN, edge  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Empty PR is clean.
-    assert guard_added_files([]).exit_code == EXIT_CLEAN
+    assert guard_added_files([]).exit_code == EXIT_CLEAN  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     return True
 
 

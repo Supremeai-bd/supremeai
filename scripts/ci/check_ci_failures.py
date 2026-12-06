@@ -15,7 +15,7 @@ from __future__ import annotations
 import sys
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import time
 from urllib.parse import quote
 from pathlib import Path
@@ -34,7 +34,7 @@ def warning_client(seconds: float = 5):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise TimeoutError("warning deadline")
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "api", "--method", "GET", endpoint],
             capture_output=True, text=True, check=True, timeout=remaining,
         )
@@ -103,7 +103,7 @@ def warn_only() -> int:
     # বাংলা: এক JSON/লাইন; hook advisory-র জন্য আলাদা API/token/cache/CI job নয়।
     try:
         branches = ["main"]
-        current = subprocess.run(
+        current = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "symbolic-ref", "--quiet", "--short", "HEAD"],
             capture_output=True, text=True, timeout=1,
         )

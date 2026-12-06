@@ -14,7 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 from typing import Any
@@ -33,7 +33,7 @@ UPSTREAM_REPO = "Supremeai-bd/supremeai"
 def run_cmd(args: list[str], cwd: Path | None = None) -> tuple[int, str, str]:
     """Execute a CLI command with explicit UTF-8 encoding."""
     try:
-        proc = subprocess.run(
+        proc = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             args,
             capture_output=True,
             text=True,

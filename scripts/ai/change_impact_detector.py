@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -34,7 +34,7 @@ CATEGORY_POINTS = {
 
 def git_changed_files(root: Path, base: str = "") -> list[str]:
     command = ["git", "diff", "--name-only", "--diff-filter=ACMRT", base or "HEAD"]
-    result = subprocess.run(command, cwd=root, check=True, capture_output=True, text=True)
+    result = subprocess.run(command, cwd=root, check=True, capture_output=True, text=True)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     return sorted(line.strip() for line in result.stdout.splitlines() if line.strip())
 
 

@@ -74,7 +74,7 @@ def main() -> int:
         request = urllib.request.Request(
             release_url, headers={"User-Agent": "SupremeAI-Deploy-Attestor/1.0"}
         )
-        with urllib.request.urlopen(request, timeout=45) as response:
+        with urllib.request.urlopen(request, timeout=45) as response:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             if response.status != 200 or response.geturl() != release_url:
                 return report("unverified", "Configured runtime release endpoint did not answer directly with HTTP 200")
             payload = json.loads(response.read(64 * 1024).decode("utf-8"))

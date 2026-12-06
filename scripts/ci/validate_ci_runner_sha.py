@@ -31,7 +31,7 @@ while time.monotonic() < deadline:
         headers={"Authorization": "Bearer " + RENDER_API_KEY, "Accept": "application/json"},
     )
     try:
-        with urllib.request.urlopen(req, timeout=20) as r:
+        with urllib.request.urlopen(req, timeout=20) as r:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             d = json.loads(r.read().decode())
         deploys = d if isinstance(d, list) else d.get("deploys", d.get("items", []))
         if deploys:

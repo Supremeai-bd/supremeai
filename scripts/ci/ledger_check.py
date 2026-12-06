@@ -38,7 +38,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from datetime import date as _date
 from pathlib import Path
@@ -181,7 +181,7 @@ def check_append_only(old_lines: list[str], new_lines: list[str], v: Violations)
 def _git_lines(base_ref: str) -> list[str]:
     """Old ledger content from git, or [] if the file did not exist at base."""
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "show", f"{base_ref}:{LEDGER_PATH}"],
             capture_output=True,
             text=True,

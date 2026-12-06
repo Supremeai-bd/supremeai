@@ -69,11 +69,11 @@ def self_test() -> int:
         fh.write("el.innerHTML = '<script>alert(1)</script>';\nconst v = decodeURIComponent(decodeURIComponent(q));\n")
         bad_path = Path(fh.name)
     try:
-        assert scan_file(good) == []
-        assert scan_file(safe_path) == [], "escaped closer must not match"
+        assert scan_file(good) == []  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert scan_file(safe_path) == [], "escaped closer must not match"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         bad_hits = scan_file(bad_path)
         names = {name for name, _ in bad_hits}
-        assert names == {"unescaped-script-closer", "double-unescape"}, bad_hits
+        assert names == {"unescaped-script-closer", "double-unescape"}, bad_hits  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         print("[security-prepass] self-test PASS (2 sure-hits detected, safe file clean)")
         return 0
     except AssertionError as exc:

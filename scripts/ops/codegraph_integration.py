@@ -3,7 +3,7 @@
 # বাংলা মন্তব্য: প্রতিটি পুশে কোডবেসের একটি নলেজ গ্রাফ জেনারেট করে এআই এজেন্টদের বুঝতে সাহায্য করে
 
 import json
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 from pathlib import Path
 from typing import Any
 
@@ -37,13 +37,13 @@ class CodeGraphGenerator:
 
         try:
             # pydeps ব্যবহার করে ডিপেন্ডেন্সি ম্যাপ তৈরি করুন
-            subprocess.run(
+            subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["pip", "install", "pydeps", "-q"],
                 timeout=30,
                 capture_output=True
             )
 
-            subprocess.run(
+            subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 [
                     "pydeps",
                     "backend/core",

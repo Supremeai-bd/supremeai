@@ -33,7 +33,7 @@ Difference from create_blocker_issue.py:
 from __future__ import annotations
 
 import argparse
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -150,7 +150,7 @@ def create_discovery_issue(
         ]
         for lbl in active_labels:
             current_cmd.extend(["--label", lbl])
-        return subprocess.run(
+        return subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             current_cmd,
             cwd=str(repo_dir),
             capture_output=True,
@@ -223,7 +223,7 @@ def check_duplicates(title: str, repo_dir: Path = ROOT_DIR) -> list[dict]:
     Searches open issues for titles containing key words from the given title.
     Returns a list of potential duplicates.
     """
-    import subprocess
+    import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 
     # Extract significant words from title (4+ chars, lowercase)
     words = [w.lower().strip(".,;:()[]{}\"'") for w in title.split() if len(w) >= 4]
@@ -231,7 +231,7 @@ def check_duplicates(title: str, repo_dir: Path = ROOT_DIR) -> list[dict]:
         return []
 
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             [
                 "gh",
                 "issue",

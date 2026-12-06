@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tempfile
 from datetime import datetime
@@ -124,7 +124,7 @@ def plan_consolidation(
 def main_commit_time(repo: str) -> datetime | None:
     """বাংলা: বর্তমান main HEAD-এর committer সময়; না পেলে None (তখন stale-চিহ্ন বন্ধ — fail-safe)।"""
     try:
-        raw = subprocess.check_output(
+        raw = subprocess.check_output(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "api", f"repos/{ORG}/{repo}/commits/main", "--jq", ".commit.committer.date"],
             text=True, stderr=subprocess.PIPE, timeout=30,
         )
@@ -136,7 +136,7 @@ def main_commit_time(repo: str) -> datetime | None:
 
 
 def _gh_json(args: list[str]) -> Any:
-    return json.loads(subprocess.check_output(["gh", *args], text=True, stderr=subprocess.PIPE, timeout=30))
+    return json.loads(subprocess.check_output(["gh", *args], text=True, stderr=subprocess.PIPE, timeout=30))  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
 
 def collect_meta(repo: str, prs: list[int]) -> dict[int, dict[str, Any]]:
@@ -148,7 +148,7 @@ def collect_meta(repo: str, prs: list[int]) -> dict[int, dict[str, Any]]:
                 "pr", "view", str(pr), "--repo", f"{ORG}/{repo}",
                 "--json", "headRefName,headRefOid,isCrossRepository,isDraft,author,labels,statusCheckRollup",
             ])
-            diff = subprocess.check_output(
+            diff = subprocess.check_output(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["gh", "pr", "diff", str(pr), "--repo", f"{ORG}/{repo}"],
                 text=True, stderr=subprocess.DEVNULL, timeout=60,
             )
@@ -174,7 +174,7 @@ def fold_branch(repo: str, base_head: str, follower_pr: int, token: str, remote:
     ident = ["-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com"]
     with tempfile.TemporaryDirectory() as tmp:
         def git(*args: str) -> subprocess.CompletedProcess[str]:
-            return subprocess.run(["git", "-C", tmp, *ident, *args], text=True, capture_output=True, timeout=300, check=False)
+            return subprocess.run(["git", "-C", tmp, *ident, *args], text=True, capture_output=True, timeout=300, check=False)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
         steps = [
             ("init", "-q"),
@@ -222,7 +222,7 @@ def _regenerate_indexes(tmp: str, git: Callable[..., subprocess.CompletedProcess
     for generator, output in REGENERATORS:
         if not os.path.isfile(os.path.join(tmp, generator)):
             continue
-        subprocess.run([sys.executable, generator], cwd=tmp, check=False, capture_output=True, timeout=180)
+        subprocess.run([sys.executable, generator], cwd=tmp, check=False, capture_output=True, timeout=180)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         changed |= bool(git("status", "--porcelain", "--", output).stdout.strip())
     if changed:
         git("commit", "-q", "-a", "-m", "chore(queue): regenerate generated indexes after consolidation")
@@ -230,7 +230,7 @@ def _regenerate_indexes(tmp: str, git: Callable[..., subprocess.CompletedProcess
 
 def _api(method: str, path: str, payload: dict[str, Any] | None = None) -> None:
     cmd = ["gh", "api", "-X", method, path]
-    subprocess.run(cmd + (["--input", "-"] if payload else []), input=json.dumps(payload) if payload else None,
+    subprocess.run(cmd + (["--input", "-"] if payload else []), input=json.dumps(payload) if payload else None,  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
                    text=True, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
 
 

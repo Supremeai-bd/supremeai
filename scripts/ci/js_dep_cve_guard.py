@@ -70,7 +70,7 @@ import argparse
 import contextlib
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tempfile
 import time
@@ -186,7 +186,7 @@ def query_osv_batch(
                     headers={"Content-Type": "application/json"},
                     method="POST",
                 )
-                with urllib.request.urlopen(req, timeout=OSV_TIMEOUT) as resp:
+                with urllib.request.urlopen(req, timeout=OSV_TIMEOUT) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                     response = json.loads(resp.read().decode("utf-8"))
                 last_error = None
                 break
@@ -256,7 +256,7 @@ def git_head(repo_root: Path) -> str:
 
 
 def subprocess_run(cmd: list[str], cwd: Path) -> str:
-    proc = subprocess.run(
+    proc = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
         cmd, cwd=cwd, capture_output=True, text=True, timeout=30, check=False
     )
     return proc.stdout
@@ -428,29 +428,29 @@ def self_test() -> bool:
     import js_dep_cve_guard as g
 
     # 1. The load-bearing scoped-name splitter (radar premise + parser-bug pin).
-    assert g.split_lock_key("@dnd-kit/core@6.3.1(react-dom@19.3.1)(react@19.3.1)") == (
+    assert g.split_lock_key("@dnd-kit/core@6.3.1(react-dom@19.3.1)(react@19.3.1)") == (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         "@dnd-kit/core",
         "6.3.1",
     ), "scoped keys must split on the SECOND '@', version before the first '('"
-    assert g.split_lock_key("react@19.3.1") == ("react", "19.3.1")
-    assert g.split_lock_key("@scope/pkg@1.2.3-beta.4(peer@2.0.0)") == ("@scope/pkg", "1.2.3-beta.4")
-    assert g.split_lock_key("vite@7.3.7(@types/node@24.19.2)") == ("vite", "7.3.7")
-    assert g.split_lock_key("@supremeai/studio@link:../studio") is None
-    assert g.split_lock_key("some-pkg@file:./local") is None
-    assert g.split_lock_key("no-version-here") is None
+    assert g.split_lock_key("react@19.3.1") == ("react", "19.3.1")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert g.split_lock_key("@scope/pkg@1.2.3-beta.4(peer@2.0.0)") == ("@scope/pkg", "1.2.3-beta.4")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert g.split_lock_key("vite@7.3.7(@types/node@24.19.2)") == ("vite", "7.3.7")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert g.split_lock_key("@supremeai/studio@link:../studio") is None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert g.split_lock_key("some-pkg@file:./local") is None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert g.split_lock_key("no-version-here") is None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("  PASS | key splitter: scoped second-@, peer-suffix strip, non-registry skip")
     # 2. Ratchet compare: equal/new-pair/new-id/shrunk/disappeared.
     baseline = {"a@1.0.0": ["GHSA-aaa"], "b@2.0.0": ["GHSA-b1", "GHSA-b2"]}
     drift, improvements = g.compare({"a@1.0.0": ["GHSA-aaa"], "b@2.0.0": ["GHSA-b1", "GHSA-b2"]}, baseline)
-    assert not drift and not improvements
+    assert not drift and not improvements  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     drift, _ = g.compare({"c@3.0.0": ["GHSA-ccc"]}, baseline)
-    assert drift and drift[0]["kind"] == "new-pair"
+    assert drift and drift[0]["kind"] == "new-pair"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     drift, _ = g.compare({"a@1.0.0": ["GHSA-aaa", "GHSA-new"]}, baseline)
-    assert drift and drift[0]["kind"] == "new-id" and drift[0]["ids"] == ["GHSA-new"]
+    assert drift and drift[0]["kind"] == "new-id" and drift[0]["ids"] == ["GHSA-new"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     _, improvements = g.compare({"a@1.0.0": ["GHSA-aaa"], "b@2.0.0": ["GHSA-b1"]}, baseline)
-    assert improvements and improvements[0]["resolved_ids"] == ["GHSA-b2"]
+    assert improvements and improvements[0]["resolved_ids"] == ["GHSA-b2"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     _, improvements = g.compare({"a@1.0.0": ["GHSA-aaa"]}, baseline)
-    assert improvements and improvements[0]["pair"] == "b@2.0.0"
+    assert improvements and improvements[0]["pair"] == "b@2.0.0"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("  PASS | ratchet: equal/new-pair/new-id/shrunk/disappeared semantics")
     # 3. Decision tree on a sandbox repo: drift exit 1, honest skip on API
     #    failure, missing lockfile and malformed baseline fail-closed.
@@ -470,7 +470,7 @@ def self_test() -> bool:
                 ("right-pad", "2.1.0"): ["GHSA-fresh"],
             }
             code, drift, _imp, notes = g.evaluate(root)
-            assert code == EXIT_DRIFT and drift[0]["pair"] == "right-pad@2.1.0", (code, drift)
+            assert code == EXIT_DRIFT and drift[0]["pair"] == "right-pad@2.1.0", (code, drift)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             print("  PASS | decision tree: new advisory pair fail-closes")
             clean_query = lambda pairs, endpoint=g.OSV_QUERYBATCH: {
                 ("left-pad", "1.3.0"): ["GHSA-old"]
@@ -482,8 +482,8 @@ def self_test() -> bool:
                 encoding="utf-8",
             )
             code, drift, imp, _ = g.evaluate(root)
-            assert code == EXIT_PASS and drift == [] and imp, (code, imp)
-            assert imp[0]["pair"] == "left-pad@1.3.0" and imp[0]["resolved_ids"] == ["GHSA-gone"]
+            assert code == EXIT_PASS and drift == [] and imp, (code, imp)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+            assert imp[0]["pair"] == "left-pad@1.3.0" and imp[0]["resolved_ids"] == ["GHSA-gone"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             print("  PASS | shrink path: resolved id routes to baseline-shrink hint")
             (root / BASELINE_PATH).write_text(
                 json.dumps({"meta": {"issue": 1913}, "findings": {"left-pad@1.3.0": ["GHSA-old"]}}),
@@ -493,38 +493,38 @@ def self_test() -> bool:
                 raise RuntimeError("api.osv.dev unreachable (simulated)")
             g.query_osv_batch = _boom
             code, drift, _imp, notes = g.evaluate(root)
-            assert code == EXIT_PASS and not drift
-            assert any("OSV API unreachable" in n for n in notes), notes
+            assert code == EXIT_PASS and not drift  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+            assert any("OSV API unreachable" in n for n in notes), notes  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             print("  PASS | OSV unreachable -> skip with evidence, never a fake PASS")
             g.query_osv_batch = clean_query
             # --files mode (hermetic: still on clean_query, no network).
             code, drift, _imp, notes = g.evaluate(root, files=["README.md", "core/x.py"])
-            assert code == EXIT_PASS and any("nothing to check" in n for n in notes)
+            assert code == EXIT_PASS and any("nothing to check" in n for n in notes)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             code, drift, _imp, _ = g.evaluate(root, files=["studio/pnpm-lock.yaml"])
-            assert code == EXIT_PASS and not drift
+            assert code == EXIT_PASS and not drift  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             print("  PASS | --files mode: off-surface skip, on-surface full check")
             # Missing lockfile fail-closed (early-return in evaluate, pre-query).
             (root / LOCK_PATH).unlink()
             code, drift, _imp, _ = g.evaluate(root)
-            assert code == EXIT_DRIFT and drift[0]["kind"] == "missing-lockfile"
+            assert code == EXIT_DRIFT and drift[0]["kind"] == "missing-lockfile"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             (root / LOCK_PATH).write_text(_FIXTURE_LOCK, encoding="utf-8")
             print("  PASS | missing lockfile -> fail-closed")
             # Malformed baseline fail-closed.
             (root / BASELINE_PATH).write_text("{not json", encoding="utf-8")
             code, drift, _imp, _ = g.evaluate(root)
-            assert code == EXIT_DRIFT and drift[0]["ids"] == ["BASELINE"]
+            assert code == EXIT_DRIFT and drift[0]["ids"] == ["BASELINE"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
             print("  PASS | malformed baseline -> fail-closed")
         finally:
             g.query_osv_batch = saved_query
     # 4. Live wiring: roster + pre-push carry the guard (when run inside the repo).
     roster = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
     if roster.is_file():
-        assert "scripts/ci/js_dep_cve_guard.py" in roster.read_text(encoding="utf-8"), (
+        assert "scripts/ci/js_dep_cve_guard.py" in roster.read_text(encoding="utf-8"), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             "guard missing from run_all_guards roster"
         )
     hook = REPO_ROOT / ".githooks" / "pre-push"
     if hook.is_file():
-        assert "js_dep_cve_guard.py" in hook.read_text(encoding="utf-8"), (
+        assert "js_dep_cve_guard.py" in hook.read_text(encoding="utf-8"), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             "guard missing from pre-push hook"
         )
     print("  PASS | roster + pre-push wiring present (when run inside the repo)")
@@ -532,8 +532,8 @@ def self_test() -> bool:
     bl_path = REPO_ROOT / BASELINE_PATH
     if bl_path.is_file():
         meta = json.loads(bl_path.read_text(encoding="utf-8")).get("meta", {})
-        assert "osv" in str(meta.get("tool", "")), "baseline must record the OSV SSOT"
-        assert meta.get("doctrine", "").startswith("shrink-only")
+        assert "osv" in str(meta.get("tool", "")), "baseline must record the OSV SSOT"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert meta.get("doctrine", "").startswith("shrink-only")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("[self-test] JS dependency CVE guard self-tests PASSED (5 test cases)!")
     return True
 

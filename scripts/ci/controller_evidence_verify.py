@@ -15,7 +15,7 @@ import argparse
 import hashlib
 import json
 import shlex
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 from typing import Any
@@ -36,7 +36,7 @@ def _run(
 ) -> tuple[int, str, str]:
     try:
         p = subprocess.run(
-            cmd, cwd=cwd, capture_output=True, timeout=timeout, check=False, shell=shell
+            cmd, cwd=cwd, capture_output=True, timeout=timeout, check=False, shell=shell  # nosec B602 - internal argv list; shell=True required only for Windows npm .cmd shims
         )
         return (
             p.returncode,

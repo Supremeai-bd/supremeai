@@ -411,9 +411,9 @@ def self_test() -> bool:
         ),
     }
     graph = build_graph(sources)
-    assert any(n.id == "file:scripts/agents/loop.py" for n in graph.nodes)
-    assert any(n.type == "god_node" and n.id.endswith("#run") for n in graph.nodes)
-    assert any(
+    assert any(n.id == "file:scripts/agents/loop.py" for n in graph.nodes)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert any(n.type == "god_node" and n.id.endswith("#run") for n in graph.nodes)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert any(  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         e.relation == "enforces" and e.confidence == "explicit" for e in graph.edges
     )
 
@@ -451,9 +451,9 @@ def self_test() -> bool:
 
     # 1-hop resolution within budget.
     resolution = graph.resolve_context("file:docs/AGENT_LOOP_SPEC.md")
-    assert resolution.budget_ok, resolution.tokens_estimate
+    assert resolution.budget_ok, resolution.tokens_estimate  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # Anchor advisory: ref GATEWAY.md#auth resolves to the file-level node.
-    assert any(
+    assert any(  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         e.target == "file:docs/GATEWAY.md" and e.relation == "enforces"
         for e in resolution.edges
     ) or any(nb.id == "file:docs/GATEWAY.md" for nb in resolution.neighbors)
@@ -484,29 +484,29 @@ def self_test() -> bool:
     )
     slim_resolution = slim_graph.resolve_context(f"file:{big_rule}")
     ratio = benchmark_savings(raw, slim_resolution)
-    assert ratio > MIN_TOKEN_SAVINGS_RATIO, ratio
+    assert ratio > MIN_TOKEN_SAVINGS_RATIO, ratio  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # Incremental: touch 1 file -> exactly 1 node update, others verbatim.
     cache = IncrementalCache()
     cache.commit(sources)  # raw content in; hashing is internal
-    assert cache.changed_files(sources) == ()
+    assert cache.changed_files(sources) == ()  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     new_sources = dict(sources)
     new_sources["scripts/agents/loop.py"] = (
         '"""Agent loop v2."""\nimport json\n\n'
         'def run():\n    """Run the loop faster."""\n    return json.loads(\'{}\')\n'
     )
     changed = cache.changed_files(new_sources)
-    assert changed == ("scripts/agents/loop.py",), changed
+    assert changed == ("scripts/agents/loop.py",), changed  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     new_graph, rebuilt = incremental_update(
         graph, cache, "scripts/agents/loop.py", new_sources["scripts/agents/loop.py"]
     )
-    assert rebuilt == 1, rebuilt
+    assert rebuilt == 1, rebuilt  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     before = {n.id: n.sha256 for n in graph.nodes}
     after = {n.id: n.sha256 for n in new_graph.nodes}
     untouched = [k for k in before if not k.startswith("file:scripts/agents/loop.py")]
-    assert all(before[k] == after[k] for k in untouched), "full re-index leaked"
+    assert all(before[k] == after[k] for k in untouched), "full re-index leaked"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     updated = next(n for n in new_graph.nodes if n.id == "file:scripts/agents/loop.py")
-    assert "v2" in updated.summary
+    assert "v2" in updated.summary  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     try:
         incremental_update(graph, cache, "brand/new.py", "x = 1\n")
         raise SystemExit("incremental bootstrap gate failed open")

@@ -22,7 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import time
 from datetime import datetime
@@ -45,7 +45,7 @@ REPO = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
 def fetch_issue_context(issue_number: int, repo: str = REPO) -> Dict[str, str]:
     """Fetch title, body, and labels for an issue via gh CLI."""
     try:
-        r = subprocess.run(
+        r = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "issue", "view", str(issue_number), "--repo", repo, "--json", "title,body,labels"],
             capture_output=True, text=True, timeout=15, check=False,
         )

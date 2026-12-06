@@ -355,7 +355,7 @@ def _tower_rpc(tower_url: str, session, payload: dict, timeout: float = 30.0,
     if token:
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(tower_url, data=json.dumps(payload).encode(), headers=headers, method="POST")
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         return resp.headers.get("mcp-session-id"), resp.read().decode()
 
 

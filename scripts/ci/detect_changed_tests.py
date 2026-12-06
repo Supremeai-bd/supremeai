@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import argparse
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -15,7 +15,7 @@ TESTS_DIR = BACKEND_DIR / "tests"
 def get_git_diff_files(base: str | None = None) -> list[str]:
     try:
         if base and base.strip():
-            verify = subprocess.run(
+            verify = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["git", "rev-parse", "--verify", base],
                 cwd=str(ROOT),
                 capture_output=True,
@@ -25,7 +25,7 @@ def get_git_diff_files(base: str | None = None) -> list[str]:
                 base = None
         if not base:
             for candidate in ["origin/main", "origin/develop", "HEAD~1"]:
-                res = subprocess.run(
+                res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                     ["git", "rev-parse", "--verify", candidate],
                     cwd=str(ROOT),
                     capture_output=True,
@@ -39,10 +39,10 @@ def get_git_diff_files(base: str | None = None) -> list[str]:
             return []
 
         cmd = ["git", "diff", "--name-only", f"{base}...HEAD"]
-        res = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
+        res = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         if res.returncode != 0:
             cmd = ["git", "diff", "--name-only", base]
-            res = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
+            res = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
         if res.returncode == 0:
             return [line.strip() for line in res.stdout.splitlines() if line.strip()]

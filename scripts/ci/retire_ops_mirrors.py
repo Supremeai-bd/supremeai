@@ -57,7 +57,7 @@ import argparse
 import json
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tempfile
 from pathlib import Path
@@ -84,7 +84,7 @@ def _is_tracked(root: Path, path: Path) -> bool:
         return True
     try:
         rel = path.relative_to(root).as_posix()
-        proc = subprocess.run(
+        proc = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "ls-files", "--error-unmatch", rel],
             cwd=root, capture_output=True, text=True, timeout=30,
         )
@@ -248,24 +248,24 @@ def self_test() -> int:
 
         data = plan(tmp)
         deletes = set(data["delete"])
-        assert "scripts/ops/sub/a.py" in deletes, data["delete"]
-        assert "scripts/ops/sub/wired.py" in deletes, data["delete"]
-        assert "scripts/sub/opswired.py" in deletes, data["delete"]
-        assert "scripts/ops/sub/solo.py" not in deletes, "ops-only must never be deleted"
-        assert "scripts/sub/a.py" not in deletes
-        assert "scripts/sub/wired.py" not in deletes
-        assert any("solo.py" in p for p in data["ops_only"]), data["ops_only"]
+        assert "scripts/ops/sub/a.py" in deletes, data["delete"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert "scripts/ops/sub/wired.py" in deletes, data["delete"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert "scripts/sub/opswired.py" in deletes, data["delete"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert "scripts/ops/sub/solo.py" not in deletes, "ops-only must never be deleted"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert "scripts/sub/a.py" not in deletes  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert "scripts/sub/wired.py" not in deletes  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert any("solo.py" in p for p in data["ops_only"]), data["ops_only"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
         removed = apply_plan(tmp, data)
-        assert removed == 3, removed
-        assert not (tmp / "scripts" / "ops" / "sub" / "a.py").exists()
-        assert (tmp / "scripts" / "ops" / "sub" / "solo.py").exists()
-        assert (tmp / "scripts" / "sub" / "a.py").exists()
+        assert removed == 3, removed  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert not (tmp / "scripts" / "ops" / "sub" / "a.py").exists()  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert (tmp / "scripts" / "ops" / "sub" / "solo.py").exists()  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert (tmp / "scripts" / "sub" / "a.py").exists()  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
         # Reference-boundary correctness: scripts/x.py must not match scripts/ops/x.py
-        assert is_referenced("python scripts/x.py", "scripts/x.py")
-        assert not is_referenced("python scripts/x.py", "scripts/ops/x.py")
-        assert is_referenced("python scripts/ops/x.py", "scripts/ops/x.py")
+        assert is_referenced("python scripts/x.py", "scripts/x.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert not is_referenced("python scripts/x.py", "scripts/ops/x.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert is_referenced("python scripts/ops/x.py", "scripts/ops/x.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         print("retire_ops_mirrors self-test: PASS")
         return 0
     finally:

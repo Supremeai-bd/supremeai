@@ -158,10 +158,10 @@ def self_test() -> bool:
             b"class GatewayUnavailable(GatewayError): pass\n"
             b'def chat(messages, model="test", base_url=None): return {}\n'
         )
-        assert not check_lf_endings(clean_py), (
+        assert not check_lf_endings(clean_py), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             "Clean LF file must pass line-ending check"
         )
-        assert not check_gateway_client_ast(clean_py), (
+        assert not check_gateway_client_ast(clean_py), (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             "Clean symbols file must pass AST check"
         )
 
@@ -169,7 +169,7 @@ def self_test() -> bool:
         crlf_py = t_root / "crlf.py"
         crlf_py.write_bytes(b"def chat():\r\n    pass\r\n")
         errs = check_lf_endings(crlf_py)
-        assert len(errs) == 1 and "CRLF line endings detected" in errs[0], (
+        assert len(errs) == 1 and "CRLF line endings detected" in errs[0], (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             "CRLF must be flagged"
         )
 
@@ -177,7 +177,7 @@ def self_test() -> bool:
         missing_py = t_root / "missing.py"
         missing_py.write_bytes(b"def chat(): pass\n")
         errs = check_gateway_client_ast(missing_py)
-        assert len(errs) == 1 and "Missing required contract symbols" in errs[0], (
+        assert len(errs) == 1 and "Missing required contract symbols" in errs[0], (  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
             "Missing symbol must be caught"
         )
 

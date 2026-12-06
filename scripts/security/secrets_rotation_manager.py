@@ -58,11 +58,11 @@ class SecretType(str, Enum):
     JWT_SIGNING = "jwt_signing_key"
     FIREBASE_SERVICE_ACCOUNT = "firebase_service_account"
     STRIPE_LIVE_KEY = "stripe_live_key"
-    STRIPE_WEBHOOK_SECRET = "stripe_webhook_secret"
+    STRIPE_WEBHOOK_SECRET = "stripe_webhook_secret"  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
     RESEND_API_KEY = "resend_api_key"
     DISCORD_WEBHOOK = "discord_webhook_url"
     SUPABASE_SERVICE_KEY = "supabase_service_key"  # noscan: env var name, not secret value
-    REDIS_PASSWORD = "redis_password"  # noscan: env var name, not secret value
+    REDIS_PASSWORD = "redis_password"  # noscan: env var name, not secret value  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
     OPENAI_API_KEY = "openai_api_key"  # noscan: env var name, not secret value
     ADMIN_API_KEY = "admin_api_key"
     ENCRYPTION_KEY = "encryption_key"

@@ -96,7 +96,7 @@ def fetch_live_services(api_key: str) -> list[dict]:
     req = urllib.request.Request(
         RENDER_API, headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"}
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         return json.loads(resp.read().decode("utf-8"))
 
 
@@ -167,12 +167,12 @@ def _self_test() -> bool:
             "serviceDetails": {"healthCheckPath": "/readyz", "dockerfilePath": "gateway/Dockerfile",
                                "plan": "free", "region": "singapore"}}
     drift = compare_service(declared, live)
-    assert [(d["field"], d["render_yaml"], d["live"]) for d in drift] == [
+    assert [(d["field"], d["render_yaml"], d["live"]) for d in drift] == [  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         ("healthCheckPath", "/healthz", "/readyz")], drift
     print("  PASS | field compare: autoDeploy bool↔no normalized, healthCheckPath drift caught")
     # 2. Undeclared live-only fields (e.g. ipAllowList) are NOT drift.
     live2 = dict(live, serviceDetails=dict(live["serviceDetails"], ipAllowList=[{"cidrBlock": "0.0.0.0/0"}]))
-    assert compare_service(declared, live2) == drift
+    assert compare_service(declared, live2) == drift  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("  PASS | undeclared live-only fields never flag drift")
     # 3. Honest skip without RENDER_API_KEY.
     with tempfile.TemporaryDirectory() as td:
@@ -182,12 +182,12 @@ def _self_test() -> bool:
             encoding="utf-8",
         )
         code, d2, notes = evaluate(root, None)
-        assert code == EXIT_PASS and not d2 and any("RENDER_API_KEY not set" in n for n in notes)
+        assert code == EXIT_PASS and not d2 and any("RENDER_API_KEY not set" in n for n in notes)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         print("  PASS | no token -> honest skip with evidence, exit 0")
         # 4. Malformed IaC is fail-closed.
         (root / "render.yaml").write_text("services: [broken", encoding="utf-8")
         code, d3, _ = evaluate(root, None)
-        assert code == EXIT_DRIFT and d3 and d3[0]["field"] == "render.yaml"
+        assert code == EXIT_DRIFT and d3 and d3[0]["field"] == "render.yaml"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         print("  PASS | unreadable render.yaml -> fail-closed drift")
     print("[self-test] render config drift gate self-tests PASSED (4 test cases)!")
     return True

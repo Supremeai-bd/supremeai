@@ -28,8 +28,10 @@ def _send_http_request(
     hdrs = {"Content-Type": "application/json"}
     if auth_bearer:
         hdrs["Authorization"] = f"Bearer {auth_bearer}"
+    if not target_url.startswith(("https://", "http://")):
+        raise ValueError("Invalid Infisical URL scheme")
     req = urllib.request.Request(target_url, data=encoded, headers=hdrs, method=http_method)
-    with urllib.request.urlopen(req, timeout=DEFAULT_TIMEOUT) as resp:
+    with urllib.request.urlopen(req, timeout=DEFAULT_TIMEOUT) as resp:  # nosec B310 - scheme validated above
         return json.loads(resp.read().decode("utf-8"))
 
 
@@ -123,7 +125,7 @@ def main() -> int:
         )
         return 1
 
-    os.execvp(sys.argv[1], sys.argv[1:])
+    os.execvp(sys.argv[1], sys.argv[1:])  # nosec B606 - intentional process replacement for entrypoint
     return 0
 
 

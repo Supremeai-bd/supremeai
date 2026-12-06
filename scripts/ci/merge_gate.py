@@ -44,7 +44,7 @@ import argparse
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 from typing import Any
@@ -117,7 +117,7 @@ class Gateway:
             return self._gh_fn(*args)
         err = ""
         try:
-            res = subprocess.run(
+            res = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
                 self._gh_command(*args),
                 capture_output=True, text=True, timeout=60, check=False,
             )
@@ -135,7 +135,7 @@ class Gateway:
             raise RuntimeError(f"gh {' '.join(args[:2])}… failed: {err[:200]}")
         # বাংলা মন্তব্য: fallback retry-তে gh-র জন্য GH_TOKEN env-ওভাররাইড —
         # প্রক্সি-প্রসেসে মূল env দূষিত হয় না (শুধু এই subprocess-এ)।
-        res2 = subprocess.run(
+        res2 = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             self._gh_command(*args),
             capture_output=True, text=True, timeout=60, check=False,
             env={**os.environ, "GH_TOKEN": fb},
@@ -149,7 +149,7 @@ class Gateway:
     def git(self, *args: str) -> str:
         if self._git_fn is not None:
             return self._git_fn(*args)
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", *args], capture_output=True, text=True, timeout=120, check=False,
         )
         if res.returncode != 0:
@@ -159,7 +159,7 @@ class Gateway:
     def run(self, cmd: list[str]) -> str:
         if self._run_fn is not None:
             return self._run_fn(cmd)
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             cmd, capture_output=True, text=True, timeout=120, check=False,
         )
         if res.returncode != 0:

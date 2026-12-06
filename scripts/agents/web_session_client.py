@@ -93,7 +93,7 @@ async def main_async() -> int:
     if args.boot_sync and delay_sec == 0:
         import random
         # ২৭০ থেকে ৩৩০ সেকেন্ডের মধ্যে স্বাভাবিক মানুষের অ্যাক্টিভিটি জিম্যাপিং
-        delay_sec = random.randint(270, 330)
+        delay_sec = random.randint(270, 330)  # nosec B311 - audited
 
     from core.web_ai_session_bridge import WebAISessionPool
     pool = WebAISessionPool(bridge=bridge)

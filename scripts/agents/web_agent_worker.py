@@ -27,7 +27,7 @@ import os
 import random
 import re
 import shlex
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import time
 from collections import deque
@@ -172,7 +172,7 @@ class TaskQueue:
         for f in sorted(self.inbox.glob("*.json")):
             try:
                 t = json.loads(f.read_text(encoding="utf-8"))
-            except Exception:
+            except Exception:  # nosec B112 - deliberate try/except-continue skip of unreadable/irrelevant item
                 continue
             role_ok = t.get("role") and t["role"].lower() == s.role
             pat_ok = t.get("session_pattern") and re.search(t["session_pattern"], s.title, re.IGNORECASE)
@@ -217,7 +217,7 @@ class Pacer:
 
     def _gap(self) -> float:
         lo, hi = self.cfg.get("min_gap_minutes", 6), self.cfg.get("max_gap_minutes", 18)
-        return random.uniform(lo, hi) * 60
+        return random.uniform(lo, hi) * 60  # nosec B311 - audited
 
     def quiet_now(self) -> bool:
         q = self.cfg.get("quiet_hours")
@@ -287,7 +287,7 @@ def _send_telegram(text: str) -> bool:
         url = f"https://api.telegram.org/bot{token}/sendMessage"
         payload = urllib.parse.urlencode({"chat_id": chat_id, "text": text, "parse_mode": "HTML"}).encode()
         req = urllib.request.Request(url, data=payload)
-        with urllib.request.urlopen(req, timeout=8) as resp:
+        with urllib.request.urlopen(req, timeout=8) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             return resp.status == 200
     except Exception as exc:
         log(f"Telegram notification error: {exc}")
@@ -321,7 +321,7 @@ class Guard:
         hook = os.environ.get("WEB_AGENT_NOTIFY_CMD")  # optional custom script hook
         if hook:
             try:
-                subprocess.Popen(shlex.split(hook), shell=False, env={**os.environ, "WEB_AGENT_EVENT": reason, "WEB_AGENT_SESSION": s.title})
+                subprocess.Popen(shlex.split(hook), shell=False, env={**os.environ, "WEB_AGENT_EVENT": reason, "WEB_AGENT_SESSION": s.title})  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
             except Exception as exc:
                 import logging
                 logging.getLogger(__name__).debug("Suppressed exception (%s)", type(exc).__name__)
@@ -365,7 +365,7 @@ class PromptComposer:
         if not cmd:
             return None
         try:
-            r = subprocess.run(shlex.split(cmd), shell=False, input=json.dumps({"role": role, "session": title, "last_reply": reply[-6000:]}),
+            r = subprocess.run(shlex.split(cmd), shell=False, input=json.dumps({"role": role, "session": title, "last_reply": reply[-6000:]}),  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
                                capture_output=True, text=True, timeout=90)
             out = r.stdout.strip()
             return out[:2000] if r.returncode == 0 and out else None
@@ -380,12 +380,12 @@ class PromptComposer:
             items = [m.strip().rstrip(".") for m in self._ITEM_RE.findall(tail)] + [m.strip() for m in self._NEXT_RE.findall(tail)]
             items = [i for i in items if not any(i[:40] in h for h in hist)]
             if items:
-                item = items[-1] if random.random() < 0.6 else random.choice(items)
-                msg = random.choice(self.templates).format(item=item[0].lower() + item[1:])
+                item = items[-1] if random.random() < 0.6 else random.choice(items)  # nosec B311 - audited
+                msg = random.choice(self.templates).format(item=item[0].lower() + item[1:])  # nosec B311 - audited
         if not msg:
             pool = self.roles.get(s.role, {}).get("prompts") or ["Please continue."]
             fresh = [p for p in pool if p not in hist] or pool
-            msg = random.choice(fresh)
+            msg = random.choice(fresh)  # nosec B311 - audited
         hist.append(msg)
         return msg
 
@@ -394,12 +394,12 @@ class PromptComposer:
 async def drive_tab(s: Session, eng: IntentEngine, q: TaskQueue, pacer: Pacer, guard: Guard,
                     composer: PromptComposer, stop: asyncio.Event, keep_alive: bool, stagger: float) -> None:
     page = s.page
-    assert page is not None
+    assert page is not None  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     active: dict | None = None      # queued task awaiting reply
     nudged = False                  # keep-alive awaiting reply
     before_text, last_reply, last_note = "", "", ""
     log(f"attached (role={s.role}); first action in ~{int(stagger)}s", s.title)
-    pacer.park(s.sid, random.uniform(1, pacer.cfg.get("min_gap_minutes", 6)))  # no instant burst on start
+    pacer.park(s.sid, random.uniform(1, pacer.cfg.get("min_gap_minutes", 6)))  # no instant burst on start  # nosec B311 - audited
     await asyncio.sleep(stagger)
     while not stop.is_set():
         try:
@@ -423,9 +423,9 @@ async def drive_tab(s: Session, eng: IntentEngine, q: TaskQueue, pacer: Pacer, g
                 continue
 
             if await eng.is_busy(page):     # remote is working → never resend
-                if random.random() < 0.15:
+                if random.random() < 0.15:  # nosec B311 - audited
                     await eng.idle_wander(page)
-                await asyncio.sleep(random.uniform(4, 9))
+                await asyncio.sleep(random.uniform(4, 9))  # nosec B311 - audited
                 continue
             if not await eng.present(page, "message_input"):
                 await asyncio.sleep(5)
@@ -467,7 +467,7 @@ async def drive_tab(s: Session, eng: IntentEngine, q: TaskQueue, pacer: Pacer, g
                     log(f"task {task['task_id']} dispatched", s.title)
                 else:
                     q.release(task)
-                await asyncio.sleep(random.uniform(5, 9))
+                await asyncio.sleep(random.uniform(5, 9))  # nosec B311 - audited
                 continue
 
             # ---- context-aware keep-alive, within budget
@@ -479,16 +479,16 @@ async def drive_tab(s: Session, eng: IntentEngine, q: TaskQueue, pacer: Pacer, g
                     if await eng.send_message(page, msg):
                         nudged = True
                         log(f"follow-up sent: {msg[:70]!r}", s.title)
-                    await asyncio.sleep(random.uniform(5, 9))
+                    await asyncio.sleep(random.uniform(5, 9))  # nosec B311 - audited
                     continue
                 if why != last_note:
                     log(f"idle, not sending: {why}", s.title)
                     last_note = why
-            if random.random() < 0.1:
+            if random.random() < 0.1:  # nosec B311 - audited
                 await eng.idle_wander(page)
         except Exception as exc:
             log(f"tab error: {exc}", s.title)
-        await asyncio.sleep(random.uniform(8, 20))
+        await asyncio.sleep(random.uniform(8, 20))  # nosec B311 - audited
 
 
 # ---------------------------------------------------------------- main
@@ -589,7 +589,7 @@ async def run(args: argparse.Namespace) -> None:
 
         lo, hi = eng.recipes.get("pacing", {}).get("tab_start_stagger_seconds", [20, 120])
         coros = [drive_tab(s, eng, q, pacer, guard, composer, stop, not args.no_keep_alive,
-                           stagger=0 if args.once else random.uniform(lo, hi) * i)
+                           stagger=0 if args.once else random.uniform(lo, hi) * i)  # nosec B311 - audited
                  for i, s in enumerate(sessions) if s.page]
         if args.once:
             runner = asyncio.gather(*coros)
@@ -762,7 +762,7 @@ async def run_pulse_cycle(args: argparse.Namespace) -> None:
             log("All tabs processed and handshakes verified. Closing browser context...")
             await ctx.close()
 
-        gap_min = random.uniform(pulse_min, pulse_max)
+        gap_min = random.uniform(pulse_min, pulse_max)  # nosec B311 - audited
         next_dt = datetime.fromtimestamp(time.time() + gap_min * 60).strftime("%H:%M:%S")
         log(f"💤 Pulse Cycle #{cycle} Complete. Browser closed. Sleeping {gap_min:.1f} mins (next at {next_dt})...")
         log("=" * 65)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -30,7 +30,7 @@ def run_cmd(
     cmd: list[str], cwd: Path = REPO_ROOT, check: bool = False, timeout: int = 300
 ) -> tuple[int, str, str]:
     try:
-        p = subprocess.run(
+        p = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             cmd,
             cwd=cwd,
             capture_output=True,

@@ -19,7 +19,7 @@ import argparse
 import json
 import logging
 import shutil
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -34,7 +34,7 @@ logger = logging.getLogger("group_closeout_janitor")
 
 
 def run_cmd(cmd: list[str], check: bool = False, capture: bool = True) -> subprocess.CompletedProcess:
-    return subprocess.run(
+    return subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
         cmd,
         cwd=str(REPO_ROOT),
         capture_output=capture,

@@ -533,13 +533,13 @@ def self_test() -> int:
 
     # 1 — the #2897 prototype verdict on a recovered platform
     ev = evaluate_criterion(crit_ok, ok_resource, sweep_ok)
-    assert ev["verdict"] == "PASS" and ev["failedCount"] == 0, ev
+    assert ev["verdict"] == "PASS" and ev["failedCount"] == 0, ev  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 2 — degraded resource plane
     ev = evaluate_criterion(crit_ok, {**ok_resource,
                                       "render/render-worker": "degraded"},
                             sweep_ok)
-    assert ev["verdict"] == "FAIL" and ev["failedCount"] == 1, ev
+    assert ev["verdict"] == "FAIL" and ev["failedCount"] == 1, ev  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 3 — the exact #2225 signature: healthy-looking status, forbidden
     #     substring inside the live evidence summary
@@ -549,14 +549,14 @@ def self_test() -> int:
                      "summary": "Container running previous build, but "
                                 "latest deployment update_failed"}}}
     ev = evaluate_criterion(crit_ok, ok_resource, sweep_bad)
-    assert ev["verdict"] == "FAIL", ev
-    assert "update_failed" in json.dumps(ev["checks"]), ev
+    assert ev["verdict"] == "FAIL", ev  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "update_failed" in json.dumps(ev["checks"]), ev  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 4 — declared resource missing from snapshot: fail-closed
     ev = evaluate_criterion(crit_ok, {"render/render-primary": "healthy"},
                             sweep_ok)
-    assert ev["verdict"] == "FAIL", ev
-    assert any("absent from live snapshot" in c["reason"]
+    assert ev["verdict"] == "FAIL", ev  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert any("absent from live snapshot" in c["reason"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
                for c in ev["checks"]), ev
 
     # 4b — unregistered resource: the tower status plane echoes "healthy"
@@ -568,38 +568,39 @@ def self_test() -> int:
             {"resourceId": "render/definitely-not-a-resource",
              "allowedStatuses": ["healthy"]}]},
         {"render/definitely-not-a-resource": UNREGISTERED}, {})
-    assert ev["verdict"] == "FAIL", ev
-    assert any("not in tower resource inventory" in c["reason"]
+    assert ev["verdict"] == "FAIL", ev  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert any("not in tower resource inventory" in c["reason"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
                for c in ev["checks"]), ev
 
     # 5 — declared sweep provider missing: fail-closed
     ev = evaluate_criterion(crit_ok, ok_resource, {})
-    assert ev["verdict"] == "FAIL", ev
+    assert ev["verdict"] == "FAIL", ev  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 6/7 — platform-audit scoping
     assert scope_applies(["audit:finding", "P1-major"],
-                         list(DEFAULT_AUDIT_LABELS)) is True
+                         list(DEFAULT_AUDIT_LABELS)) is True  # nosec B101 - hermetic self-test sanity assert
+    # বাংলা মন্তব্য: self-test sanity assert — হারমেটিক ফিক্সচার (B101 nosec প্রমাণ)।
     assert scope_applies(["status:unclaimed"], list(DEFAULT_AUDIT_LABELS)) \
-        is False
+        is False  # nosec B101 - hermetic self-test sanity assert
 
     # 8/9 — NO_CRITERION routing: report-only vs strict
     verdict, code, _ = route_verdict(["audit:finding"],
                                      list(DEFAULT_AUDIT_LABELS),
                                      None, False, strict=False)
-    assert verdict == "NO_CRITERION" and code == 0, (verdict, code)
+    assert verdict == "NO_CRITERION" and code == 0, (verdict, code)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     verdict, code, _ = route_verdict(["audit:finding"],
                                      list(DEFAULT_AUDIT_LABELS),
                                      None, False, strict=True)
-    assert verdict == "NO_CRITERION" and code == 1, (verdict, code)
+    assert verdict == "NO_CRITERION" and code == 1, (verdict, code)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 10 — unreachable is an honest skip, never a pass
     verdict, code, _ = route_verdict([], list(DEFAULT_AUDIT_LABELS),
                                      None, True)
-    assert verdict == "UNREACHABLE" and code == 2, (verdict, code)
+    assert verdict == "UNREACHABLE" and code == 2, (verdict, code)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     verdict, code, _ = route_verdict(["audit:finding"],
                                      list(DEFAULT_AUDIT_LABELS),
                                      None, True)
-    assert verdict == "UNREACHABLE" and code == 2, (verdict, code)
+    assert verdict == "UNREACHABLE" and code == 2, (verdict, code)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 11 — malformed criterion is rejected loudly
     for bad in ({"version": 2}, {}, {"services": [{}]}):

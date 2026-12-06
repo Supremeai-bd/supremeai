@@ -79,8 +79,8 @@ def self_test() -> int:
         non_test_path = Path(fh.name)
     try:
         hits = scan_file(fixture_path, today)
-        assert len(hits) == 1 and hits[0][1] == old_date, hits  # near date stays silent
-        assert scan_file(non_test_path, today) == []
+        assert len(hits) == 1 and hits[0][1] == old_date, hits  # near date stays silent  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+        assert scan_file(non_test_path, today) == []  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         print("[test-date-guard] self-test PASS (aged fixture flagged, near + non-test silent)")
         return 0
     except AssertionError as exc:

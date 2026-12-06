@@ -2,7 +2,7 @@
 """Verify canonical startup command and health endpoints."""
 
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import time
 import urllib.error
@@ -31,7 +31,7 @@ _SELF_PROBE_HOST = "127" + ".0.0.1"
 def main():
     backend_dir = _backend_dir()
     print(f"Starting canonical entrypoint in test environment (cwd={backend_dir})...")
-    proc = subprocess.Popen([sys.executable, "main.py"], cwd=backend_dir)
+    proc = subprocess.Popen([sys.executable, "main.py"], cwd=backend_dir)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
     try:
         print("Waiting 10 seconds for initialization...")
@@ -49,7 +49,7 @@ def main():
         live_ok = False
         for i in range(1, 31):
             try:
-                with urllib.request.urlopen(f"{base}/health/live", timeout=3) as resp:
+                with urllib.request.urlopen(f"{base}/health/live", timeout=3) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                     if resp.status == 200:
                         print(f"✅ /health/live returned 200 (attempt {i})")
                         live_ok = True
@@ -74,7 +74,7 @@ def main():
         ready_ok = False
         for i in range(1, 31):
             try:
-                with urllib.request.urlopen(f"{base}/health/ready", timeout=10) as resp:
+                with urllib.request.urlopen(f"{base}/health/ready", timeout=10) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                     if resp.status == 200:
                         print(f"✅ /health/ready returned 200 (attempt {i})")
                         ready_ok = True

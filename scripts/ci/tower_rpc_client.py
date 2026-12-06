@@ -103,7 +103,7 @@ def rpc(
                 headers=headers,
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 sid = resp.headers.get("Mcp-Session-Id") or sid
                 body = resp.read().decode("utf-8", errors="replace")
                 ctype = resp.headers.get("Content-Type") or ""

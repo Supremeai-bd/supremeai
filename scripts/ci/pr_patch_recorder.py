@@ -33,7 +33,7 @@ import argparse
 import json
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -93,7 +93,7 @@ def run_command(cmd: List[str], cwd: Optional[Path] = None, timeout: int = 30) -
         return 127, "", f"Tool '{tool}' not found in PATH"
 
     try:
-        proc = subprocess.run(
+        proc = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             cmd,
             cwd=cwd or REPO_ROOT,
             capture_output=True,
@@ -374,14 +374,14 @@ def self_test() -> bool:
 
     # 1. Sanitize filename test
     slug = sanitize_filename("fix(studio): fix guest chat & auth (Refs #749)")
-    assert "fix_studio_fix_guest_chat" in slug, f"Unexpected slug: {slug}"
+    assert "fix_studio_fix_guest_chat" in slug, f"Unexpected slug: {slug}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 2. Domain detection test
     domains = detect_domains(["studio/src/App.tsx", "studio/package.json"])
-    assert domains == ["studio"], f"Expected ['studio'], got {domains}"
+    assert domains == ["studio"], f"Expected ['studio'], got {domains}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     multi_domains = detect_domains(["studio/src/App.tsx", "gateway/src/index.ts"])
-    assert set(multi_domains) == {"studio", "api"}, f"Expected multi-domains, got {multi_domains}"
+    assert set(multi_domains) == {"studio", "api"}, f"Expected multi-domains, got {multi_domains}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 3. Patch formatting and warning detection test
     mock_meta = {
@@ -398,16 +398,16 @@ def self_test() -> bool:
         ],
     }
     content, warnings = format_patch_content(mock_meta, "diff --git a/test b/test\n+hello\n")
-    assert "# SupremeAI PR Patch: #9999" in content
-    assert any("Multi-domain violation" in w for w in warnings), "Expected multi-domain warning"
-    assert any("Missing issue reference" in w for w in warnings), "Expected issue ref warning"
+    assert "# SupremeAI PR Patch: #9999" in content  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert any("Multi-domain violation" in w for w in warnings), "Expected multi-domain warning"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert any("Missing issue reference" in w for w in warnings), "Expected issue ref warning"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 4. Ephemeral directory writing & pruning test
     test_patches_dir = REPO_ROOT / "patches_test_ephemeral"
     test_patches_dir.mkdir(parents=True, exist_ok=True)
     test_file = test_patches_dir / "pr_9999_test.patch"
     test_file.write_text(content, encoding="utf-8")
-    assert test_file.exists()
+    assert test_file.exists()  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     test_file.unlink()
     test_patches_dir.rmdir()
 

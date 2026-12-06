@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 SECRET_VAR = (
-    r"(current_otp|otp_code|totp_secret|totp_code|password|passwd|pwd"
+    r"(current_otp|otp_code|totp_secret|totp_code|password|passwd|pwd"  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
     r"|api_key|apikey|access_token|refresh_token|auth_token|secret|credential)"
 )
 # Negative lookahead: reject the match when the interpolated token is the

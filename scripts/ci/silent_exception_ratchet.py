@@ -37,7 +37,7 @@ import ast
 import contextlib
 import io
 import json
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tempfile
 from pathlib import Path
@@ -92,7 +92,7 @@ def count_silent_sites(source: str) -> int:
 
 
 def tracked_python_files(root: Path) -> list[str]:
-    out = subprocess.run(
+    out = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["git", "-C", str(root), "ls-files", "-z", "--", "*.py"],
         capture_output=True,
         check=True,
@@ -192,42 +192,42 @@ def run_check(root: Path, baseline_path: Path) -> int:
 def _self_test() -> int:
     """Hermetic contract proof: detection rules + every ratchet branch."""
     # ১. শনাক্তকরণ নিয়ম
-    assert count_silent_sites("try:\n    x()\nexcept:\n    log()\n") == 1, "bare except always counts"
-    assert count_silent_sites("try:\n    x()\nexcept Exception:\n    pass\n") == 1
-    assert count_silent_sites("try:\n    x()\nexcept BaseException as e:\n    ...\n") == 1
-    assert count_silent_sites("try:\n    x()\nexcept (ValueError, Exception):\n    'why'\n") == 1
-    assert count_silent_sites("try:\n    x()\nexcept Exception:\n    logger.debug('s', exc_info=True)\n") == 0
-    assert count_silent_sites("try:\n    x()\nexcept ValueError:\n    pass\n") == 0, "narrow catch is a decision"
-    assert count_silent_sites("try:\n    x()\nexcept Exception:\n    raise\n") == 0
-    assert count_silent_sites("s = 'except:\\n    pass'\n# except: pass\n") == 0, "strings/comments never match"
-    assert count_silent_sites(
+    assert count_silent_sites("try:\n    x()\nexcept:\n    log()\n") == 1, "bare except always counts"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert count_silent_sites("try:\n    x()\nexcept Exception:\n    pass\n") == 1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert count_silent_sites("try:\n    x()\nexcept BaseException as e:\n    ...\n") == 1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert count_silent_sites("try:\n    x()\nexcept (ValueError, Exception):\n    'why'\n") == 1  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert count_silent_sites("try:\n    x()\nexcept Exception:\n    logger.debug('s', exc_info=True)\n") == 0  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert count_silent_sites("try:\n    x()\nexcept ValueError:\n    pass\n") == 0, "narrow catch is a decision"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert count_silent_sites("try:\n    x()\nexcept Exception:\n    raise\n") == 0  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert count_silent_sites("s = 'except:\\n    pass'\n# except: pass\n") == 0, "strings/comments never match"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert count_silent_sites(  # nosec B101 - hermetic self-test sanity assert (no untrusted input)
         "try:\n    a()\nexcept:\n    pass\ntry:\n    b()\nexcept Exception:\n    pass\n"
     ) == 2
 
     # ২. টেস্ট-পাথ স্কোপ
-    assert is_test_path("core/tests/x.py") and is_test_path("a/test_x.py") and is_test_path("conftest.py")
-    assert is_test_path("a/x_test.py") and not is_test_path("core/testing_utils.py")
+    assert is_test_path("core/tests/x.py") and is_test_path("a/test_x.py") and is_test_path("conftest.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert is_test_path("a/x_test.py") and not is_test_path("core/testing_utils.py")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # ৩. র‍্যাচেট শাখা
     base = {"a.py": 2}
-    assert compare(base, {"a.py": 2}) == ([], [])
+    assert compare(base, {"a.py": 2}) == ([], [])  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     fails, imp = compare(base, {"a.py": 1})
-    assert not fails and imp == ["a.py: 2 -> 1"], "shrink passes and is reported"
+    assert not fails and imp == ["a.py: 2 -> 1"], "shrink passes and is reported"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     fails, _ = compare(base, {"a.py": 3})
-    assert fails and "baseline 2" in fails[0], "growth in a baselined file fails"
+    assert fails and "baseline 2" in fails[0], "growth in a baselined file fails"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     fails, _ = compare(base, {"a.py": 2, "b.py": 1})
-    assert fails and "new file" in fails[0], "new offending file fails"
+    assert fails and "new file" in fails[0], "new offending file fails"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # ৪. এন্ড-টু-এন্ড: অস্থায়ী git রিপো + fail-closed baseline
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        subprocess.run(["git", "init", "-q", str(root)], check=True)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         (root / "pkg").mkdir()
         (root / "pkg" / "m.py").write_text("try:\n    x()\nexcept:\n    pass\n", encoding="utf-8")
         (root / "pkg" / "test_m.py").write_text("try:\n    x()\nexcept:\n    pass\n", encoding="utf-8")
         (root / "bad.py").write_text("def (:\n", encoding="utf-8")
-        subprocess.run(["git", "-C", str(root), "add", "."], check=True)
-        assert scan(root) == {"pkg/m.py": 1}, "test files and unparseable files are skipped"
+        subprocess.run(["git", "-C", str(root), "add", "."], check=True)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
+        assert scan(root) == {"pkg/m.py": 1}, "test files and unparseable files are skipped"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
         def quiet_check(bl_path: Path) -> int:
             # বাংলা মন্তব্য: ইচ্ছাকৃত fail-কেসের `::error::` CI-তে ভুয়া annotation বানাবে; তাই চেপে রাখি।
@@ -235,17 +235,17 @@ def _self_test() -> int:
                 return run_check(root, bl_path)
 
         missing = root / "absent.json"
-        assert quiet_check(missing) == 1, "missing baseline fails closed"
+        assert quiet_check(missing) == 1, "missing baseline fails closed"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         corrupt = root / "corrupt.json"
         corrupt.write_text("{not json", encoding="utf-8")
-        assert quiet_check(corrupt) == 1, "corrupt baseline fails closed"
+        assert quiet_check(corrupt) == 1, "corrupt baseline fails closed"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
         bl = root / "baseline.json"
         write_baseline(bl, scan(root))
-        assert quiet_check(bl) == 0
+        assert quiet_check(bl) == 0  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
         (root / "pkg" / "n.py").write_text("try:\n    y()\nexcept Exception:\n    pass\n", encoding="utf-8")
-        subprocess.run(["git", "-C", str(root), "add", "."], check=True)
-        assert quiet_check(bl) == 1, "a new silent site must fail"
+        subprocess.run(["git", "-C", str(root), "add", "."], check=True)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
+        assert quiet_check(bl) == 1, "a new silent site must fail"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     print("silent_exception_ratchet self-test: PASS (detection + 4 ratchet branches + fail-closed baseline)")
     return 0

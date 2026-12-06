@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -40,7 +40,7 @@ def _existing_labels(repo: str) -> frozenset[str]:
     """রিপোর বর্তমান লেবেল-সেট (সম্পূর্ণ paginated read; stale cache নয়)।"""
     cmd = ["gh", "api", "--paginate", "--slurp", f"repos/{repo}/labels?per_page=100"]
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             cmd, capture_output=True, text=True, encoding="utf-8",
             errors="replace", timeout=30, check=False,
         )
@@ -73,7 +73,7 @@ def _create_label(label: str, repo: str) -> bool:
     if repo:
         cmd.extend(["--repo", repo])
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             cmd, capture_output=True, text=True, encoding="utf-8",
             errors="replace", timeout=30, check=False,
         )

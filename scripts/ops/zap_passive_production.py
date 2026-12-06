@@ -12,7 +12,7 @@ import ipaddress
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import time
 from pathlib import Path
@@ -86,7 +86,7 @@ def request(origin: str, cors: bool) -> tuple[int, dict[str, str]]:
         cmd += ["--header", "Origin: https://zap-test.invalid"]
     cmd += ["--", origin]
     # curl does not follow redirects without --location; no request body or credentials.
-    result = subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=35)
+    result = subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=35)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     headers, sep, status = result.stdout.rpartition("\nZAP_HTTP_STATUS:")
     if not sep or not re.fullmatch(r"[1-5][0-9][0-9]", status):
         raise RuntimeError("No HTTP response received")

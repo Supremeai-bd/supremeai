@@ -28,7 +28,7 @@ from __future__ import annotations
 import argparse
 import ast
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from typing import Optional
 
@@ -107,7 +107,7 @@ def check_surface(script: str, flags: list[str]) -> tuple[bool, list[str]]:
         return False, [f"advertised script missing: {script}"]
     lines.append(f"script present: {script}")
     try:
-        p = subprocess.run(
+        p = subprocess.run(  # nosec B603 B607 - subprocess.run with static list-argv tool invocation (repo-owned tools, no user input)
             [sys.executable, script, "--help"], capture_output=True, timeout=30
         )
     except (OSError, subprocess.TimeoutExpired) as exc:

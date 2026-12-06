@@ -45,7 +45,7 @@ def gh_api(path: str, token: str) -> dict:
         f"{GITHUB_API}{path}",
         headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"},
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         return json.loads(resp.read().decode("utf-8"))
 
 
@@ -158,7 +158,7 @@ def post_payload(payload: dict, dry_run: bool, attempts: int = 3, backoff_second
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
+            with urllib.request.urlopen(req, timeout=30) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 print(f"✅ merge-learning recorded: {resp.read().decode('utf-8')}")
                 return
         except (urllib.error.HTTPError, urllib.error.URLError, OSError) as exc:

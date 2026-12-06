@@ -11,7 +11,7 @@ import json
 import os
 import re
 import shlex
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Iterable
@@ -86,7 +86,7 @@ def text_files() -> Iterable[tuple[Path, str]]:
 
 def run(name: str, command: list[str], timeout: int = 300, required: bool = False) -> None:
     try:
-        proc = subprocess.run(
+        proc = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             command,
             cwd=ROOT,
             capture_output=True,

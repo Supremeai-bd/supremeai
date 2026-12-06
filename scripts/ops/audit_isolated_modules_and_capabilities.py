@@ -12,7 +12,7 @@ import importlib.util
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -298,7 +298,7 @@ def smoke_import(dotted: str, root: Path, timeout: int = 15):
     code = (f"import sys, importlib; sys.path.insert(0, {str(root)!r}); "
             f"importlib.import_module({dotted!r})")
     try:
-        p = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=timeout)
+        p = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=timeout)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     except subprocess.TimeoutExpired:
         return False, "TimeoutExpired"
     if p.returncode == 0: return True, ""

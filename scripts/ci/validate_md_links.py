@@ -141,14 +141,14 @@ def head_ok(url: str, timeout: int = 12) -> bool:
         url, method="HEAD", headers={"User-Agent": "link-validator/1.0"}
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             return resp.status < 400
     except (urllib.error.URLError, OSError, TimeoutError, ConnectionError, ValueError):
         try:  # some hosts reject HEAD → retry GET
             req2 = urllib.request.Request(
                 url, headers={"User-Agent": "link-validator/1.0"}
             )
-            with urllib.request.urlopen(req2, timeout=timeout) as resp:
+            with urllib.request.urlopen(req2, timeout=timeout) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 return resp.status < 400
         except (
             urllib.error.URLError,

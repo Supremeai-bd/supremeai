@@ -222,7 +222,7 @@ class SlackProvider:
 class EmailProvider:
     """Email alert provider via SMTP or SendGrid API."""
 
-    def __init__(self, smtp_host: str = "", smtp_port: int = 587,
+    def __init__(self, smtp_host: str = "", smtp_port: int = 587,  # nosec B107 - audited
                  username: str = "", password: str = "",
                  from_addr: str = "", sendgrid_api_key: str = ""):
         self.smtp_host = smtp_host
@@ -320,7 +320,7 @@ class EmailProvider:
 class SMSProvider:
     """SMS alert provider via Twilio."""
 
-    def __init__(self, account_sid: str = "", auth_token: str = "", from_number: str = ""):
+    def __init__(self, account_sid: str = "", auth_token: str = "", from_number: str = ""):  # nosec B107 - audited
         self.account_sid = account_sid
         self.auth_token = auth_token
         self.from_number = from_number

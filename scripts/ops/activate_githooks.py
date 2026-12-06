@@ -40,7 +40,7 @@ from __future__ import annotations
 
 import argparse
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from typing import Optional
 
@@ -52,7 +52,7 @@ EXPECTED_MODE_BITS = "755"
 def run(cmd: list[str], cwd: Optional[str] = None) -> tuple[int, str, str]:
     """একটি কমান্ড চালিয়ে (rc, stdout, stderr) দেয়; ব্যতিক্রম rc তে রূপান্তর।"""
     try:
-        p = subprocess.run(cmd, cwd=cwd, capture_output=True, timeout=15)
+        p = subprocess.run(cmd, cwd=cwd, capture_output=True, timeout=15)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         return (
             p.returncode,
             p.stdout.decode("utf-8", errors="replace").strip(),

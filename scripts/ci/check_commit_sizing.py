@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -37,7 +37,7 @@ def _limit(name: str, default: int) -> int:
 
 def _stat(rev: str) -> tuple[int, int, str]:
     """Return (insertions+deletions, files, short_id+subject) for one commit."""
-    numstat = subprocess.run(
+    numstat = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
         ["git", "show", "--format=%h %s", "--numstat", rev],
         capture_output=True,
         text=True,
@@ -83,7 +83,7 @@ def main() -> int:
     elif len(sys.argv) > 1:
         # local mode: --range BASE..HEAD
         rev_range = sys.argv[sys.argv.index("--range") + 1] if "--range" in sys.argv else ""
-        revs = subprocess.run(
+        revs = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "rev-list", rev_range],
             capture_output=True,
             text=True,

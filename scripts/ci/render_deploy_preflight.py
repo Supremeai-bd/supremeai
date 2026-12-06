@@ -29,7 +29,7 @@ def get_json(url: str, key: str | None = None) -> Any:
     import urllib.request
 
     request = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(request, timeout=15) as response:
+    with urllib.request.urlopen(request, timeout=15) as response:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
         return json.loads(response.read().decode("utf-8"))
 
 

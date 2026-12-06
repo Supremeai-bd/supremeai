@@ -294,7 +294,7 @@ class TestRunner:
 
     async def run_tests(self, test_file: str) -> dict[str, Any]:
         """বাংলা মন্তব্য: pytest দিয়ে টেস্ট রান করে রেজাল্ট রিটার্ন করে"""
-        import subprocess
+        import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 
         cmd = [
             sys.executable, "-m", "pytest",
@@ -307,7 +307,7 @@ class TestRunner:
         ]
 
         try:
-            result = subprocess.run(
+            result = subprocess.run(  # nosec B603 B607 - subprocess.run with static list-argv tool invocation (repo-owned tools, no user input)
                 cmd,
                 capture_output=True,
                 text=True,

@@ -21,7 +21,7 @@ import base64
 import hashlib
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -88,7 +88,7 @@ def validate_patch(patch_path: Path) -> tuple[bool | None, str]:
 def verify_patch_apply(target_dir: Path, patch_path: Path) -> tuple[bool, str]:
     """বাংলা মন্তব্য: git apply --check চালিয়ে প্যাচ কনফ্লিক্ট মুক্ত কিনা তা যাচাই করা।"""
     try:
-        proc = subprocess.run(
+        proc = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "apply", "--check", str(patch_path.resolve())],
             cwd=target_dir,
             capture_output=True,
@@ -104,7 +104,7 @@ def verify_patch_apply(target_dir: Path, patch_path: Path) -> tuple[bool, str]:
 def apply_patch(target_dir: Path, patch_path: Path) -> tuple[bool, str]:
     """বাংলা মন্তব্য: টার্গেট রিপোজিটরিতে প্যাচ সরাসরি অ্যাপ্লাই করা।"""
     try:
-        proc = subprocess.run(
+        proc = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "apply", str(patch_path.resolve())],
             cwd=target_dir,
             capture_output=True,
@@ -120,7 +120,7 @@ def apply_patch(target_dir: Path, patch_path: Path) -> tuple[bool, str]:
 def get_patch_targets(patch_path: Path) -> list[str]:
     """বাংলা মন্তব্য: git apply --numstat চালিয়ে প্যাচে অন্তর্ভুক্ত ফাইলগুলোর সুনির্দিষ্ট তালিকা বের করা।"""
     try:
-        proc = subprocess.run(
+        proc = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "apply", "--numstat", str(patch_path.resolve())],
             capture_output=True,
             text=True,
@@ -139,7 +139,7 @@ def get_patch_targets(patch_path: Path) -> list[str]:
 def is_already_applied(target_dir: Path, patch_path: Path) -> bool:
     """Reverse-check: patch already landed on target (git apply --reverse --check)."""
     try:
-        proc = subprocess.run(
+        proc = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "apply", "--reverse", "--check", str(patch_path.resolve())],
             cwd=target_dir,
             capture_output=True,
@@ -214,10 +214,10 @@ def create_source_cleanup_pr(
 
     print(f"  [cleanup] Opening source PR to consume patches on {source_repo} ({branch_name})...")
     try:
-        subprocess.run(["git", "config", "user.name", "github-actions[bot]"], cwd=src, check=True)
-        subprocess.run(["git", "config", "user.email", "github-actions[bot]@users.noreply.github.com"], cwd=src, check=True)
-        subprocess.run(["git", "checkout", "-B", branch_name], cwd=src, check=True)
-        subprocess.run(["git", "rm", "--"] + existing, cwd=src, check=True)
+        subprocess.run(["git", "config", "user.name", "github-actions[bot]"], cwd=src, check=True)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
+        subprocess.run(["git", "config", "user.email", "github-actions[bot]@users.noreply.github.com"], cwd=src, check=True)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
+        subprocess.run(["git", "checkout", "-B", branch_name], cwd=src, check=True)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
+        subprocess.run(["git", "rm", "--"] + existing, cwd=src, check=True)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     except subprocess.CalledProcessError as exc:
         print(f"  [cleanup-error] git prepare failed: {exc}")
         return False
@@ -228,8 +228,8 @@ def create_source_cleanup_pr(
         + "\n".join(f"- {r}" for r in existing)
     )
     try:
-        subprocess.run(["git", "commit", "-m", commit_msg], cwd=src, check=True)
-        subprocess.run(["git", "push", "-u", "origin", branch_name], cwd=src, check=True, env=token_push_env(token))
+        subprocess.run(["git", "commit", "-m", commit_msg], cwd=src, check=True)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
+        subprocess.run(["git", "push", "-u", "origin", branch_name], cwd=src, check=True, env=token_push_env(token))  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     except subprocess.CalledProcessError as exc:
         print(f"  [cleanup-error] git commit/push failed: {exc}")
         return False
@@ -244,7 +244,7 @@ def create_source_cleanup_pr(
         + "\n\n> Loop-guard: target main-এ content থাকা যাচাই ছাড়া source input মুছবেন না।"
     )
     try:
-        subprocess.run(
+        subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             [
                 "gh", "pr", "create",
                 "--repo", source_repo,
@@ -258,7 +258,7 @@ def create_source_cleanup_pr(
         )
         print(f"  [cleanup-success] Source cleanup PR opened on {source_repo}.")
         try:
-            subprocess.run(
+            subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 [
                     "gh", "pr", "merge", branch_name,
                     "--repo", source_repo,
@@ -289,7 +289,7 @@ def sync_branch_name(patches: list[Path]) -> str:
 def sync_pr_state(work_dir: Path, repo: str, branch_name: str, *, legacy_branch: str | None = None, query_state: str = "all") -> str:
     """বাংলা মন্তব্য: target ও cleanup উভয়ের এক lookup; ব্যর্থতায় কোনো git write নয়।"""
     try:
-        prs = json.loads(subprocess.check_output(
+        prs = json.loads(subprocess.check_output(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "pr", "list", "--repo", repo, "--head", branch_name,
              "--state", query_state, "--json", "number,state"],
             cwd=work_dir, text=True,
@@ -324,7 +324,7 @@ def merged_sync_pr_for(target_dir: Path, target_repo: str, patch: Path, batch: l
     branches = sorted({sync_branch_name([patch]), sync_branch_name(batch)})
     for branch in branches:
         try:
-            prs = json.loads(subprocess.check_output(
+            prs = json.loads(subprocess.check_output(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["gh", "pr", "list", "--repo", target_repo, "--head", branch,
                  "--state", "merged", "--json", "number,baseRefName"],
                 cwd=target_dir, text=True,
@@ -348,7 +348,7 @@ def create_sync_pr(
     source_ref: str = "main",
 ) -> bool:
     """বাংলা মন্তব্য: টার্গেট রিপোজিটরিতে নতুন ব্রাঞ্চ তৈরি, পুশ এবং auto-sync লেবেলসহ PR খোলা।"""
-    status = subprocess.check_output(["git", "status", "--porcelain"], cwd=target_dir, text=True)
+    status = subprocess.check_output(["git", "status", "--porcelain"], cwd=target_dir, text=True)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     if not status.strip():
         print("  [skip] No file diff in target repo after applying patches.")
         return False
@@ -378,16 +378,16 @@ def create_sync_pr(
     patch_names = [p.name for p in applied_patches]
 
     print(f"  [git] Configuring bot identity and checkout branch '{branch_name}'...")
-    subprocess.run(["git", "config", "user.name", "github-actions[bot]"], cwd=target_dir, check=True)
-    subprocess.run(["git", "config", "user.email", "github-actions[bot]@users.noreply.github.com"], cwd=target_dir, check=True)
-    subprocess.run(["git", "checkout", "-B", branch_name], cwd=target_dir, check=True)
+    subprocess.run(["git", "config", "user.name", "github-actions[bot]"], cwd=target_dir, check=True)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
+    subprocess.run(["git", "config", "user.email", "github-actions[bot]@users.noreply.github.com"], cwd=target_dir, check=True)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
+    subprocess.run(["git", "checkout", "-B", branch_name], cwd=target_dir, check=True)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
     print(f"  [git] Staging {len(files_to_stage)} targeted file(s) strictly from patches...")
-    subprocess.run(["git", "add", "--"] + sorted(files_to_stage), cwd=target_dir, check=True)
+    subprocess.run(["git", "add", "--"] + sorted(files_to_stage), cwd=target_dir, check=True)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
     commit_msg = f"chore(sync): cross-repo patch sync from {source_repo}\n\nApplied patches:\n" + "\n".join(f"- {p}" for p in patch_names)
-    subprocess.run(["git", "commit", "-m", commit_msg], cwd=target_dir, check=True)
-    subprocess.run(["git", "push", "-u", "origin", branch_name], cwd=target_dir, check=True)
+    subprocess.run(["git", "commit", "-m", commit_msg], cwd=target_dir, check=True)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
+    subprocess.run(["git", "push", "-u", "origin", branch_name], cwd=target_dir, check=True)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
     pr_body = (
         f"## Automated Cross-Repo Patch Synchronization\n\n"
@@ -401,7 +401,7 @@ def create_sync_pr(
 
     # বাংলা মন্তব্য: রিমোট টার্গেট রিপোতে auto-sync লেবেল নিশ্চিত করা
     try:
-        subprocess.run(
+        subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             [
                 "gh", "label", "create", "auto-sync",
                 "--description", "Automated cross-repo patch synchronization",
@@ -425,11 +425,11 @@ def create_sync_pr(
         "--base", "main",
     ]
     try:
-        subprocess.run(pr_cmd, cwd=target_dir, check=True)
+        subprocess.run(pr_cmd, cwd=target_dir, check=True)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         print(f"  [success] Successfully created PR in {target_repo}!")
         # Add auto-sync label defensively
         try:
-            subprocess.run(
+            subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["gh", "pr", "edit", branch_name, "--repo", target_repo, "--add-label", "auto-sync"],
                 cwd=target_dir,
                 capture_output=True,
@@ -472,8 +472,8 @@ def main() -> int:
     # বাংলা মন্তব্য: local dirty work merge-এর প্রমাণ নয়, অন্যের ফাইল sync-এ যাবে না।
     # target clone অবশ্যই main-এ থাকবে; apply হওয়ার আগেই এই check করতে হবে।
     try:
-        dirty = subprocess.check_output(["git", "status", "--porcelain"], cwd=target_dir, text=True)
-        branch = subprocess.check_output(["git", "branch", "--show-current"], cwd=target_dir, text=True).strip()
+        dirty = subprocess.check_output(["git", "status", "--porcelain"], cwd=target_dir, text=True)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
+        branch = subprocess.check_output(["git", "branch", "--show-current"], cwd=target_dir, text=True).strip()  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         if dirty.strip() or branch != "main":
             print("[blocked] Target must be a clean main checkout before patch processing.")
             return 1

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tempfile
 from datetime import datetime, timezone
@@ -26,7 +26,7 @@ import teldrive_upload
 
 
 def git(repo: Path, *args: str) -> str:
-    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout.strip()
+    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True).stdout.strip()# nosec B603 B607 - static list-argv tool call, shell=False  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
 
 def ensure_full_history(repo: Path) -> None:
@@ -76,7 +76,7 @@ def squash(repo: Path, label: str, branch: str, remote: str, push: bool, confirm
     if not confirmed:
         print("::error::--push requires --confirm-history-rewrite", file=sys.stderr)
         return 2
-    return subprocess.call(command)
+    return subprocess.call(command)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
 
 def main(argv: list[str] | None = None) -> int:

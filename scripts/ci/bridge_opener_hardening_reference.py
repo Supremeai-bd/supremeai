@@ -156,7 +156,7 @@ def _self_test() -> int:
         "prefix Reflection: tail",
     ]
     for body in variants:
-        assert has_reflection_evidence(body), body
+        assert has_reflection_evidence(body), body  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     for body in (
         "",
         None,
@@ -164,7 +164,7 @@ def _self_test() -> int:
         "Reflections: plural noun",
         "Reflection\t\n",
     ):
-        assert not has_reflection_evidence(body), repr(body)
+        assert not has_reflection_evidence(body), repr(body)  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # fix 3: lossless section transfer
     wo = (
@@ -174,32 +174,32 @@ def _self_test() -> int:
         "## Rollback\nrevert"
     )
     out = extract_evidence_sections(wo)
-    assert "## Test Evidence" in out and "- a: 1" in out and "- b: 2" in out
-    assert "## Reflection Evidence (why + alternatives_rejected)" in out
-    assert "- **why:** speed" in out and "- **alternatives_rejected:** slow path" in out
-    assert "## Rollback" not in out and "revert" not in out
-    assert out.index("## Test Evidence") < out.index("## Reflection Evidence")
+    assert "## Test Evidence" in out and "- a: 1" in out and "- b: 2" in out  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "## Reflection Evidence (why + alternatives_rejected)" in out  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "- **why:** speed" in out and "- **alternatives_rejected:** slow path" in out  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert "## Rollback" not in out and "revert" not in out  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert out.index("## Test Evidence") < out.index("## Reflection Evidence")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # heading ends the previous section
-    assert "\n### Task ID" not in out
+    assert "\n### Task ID" not in out  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # missing sections -> empty string, PR body shape unchanged
-    assert extract_evidence_sections("no sections at all") == ""
-    assert extract_evidence_sections("") == ""
-    assert extract_evidence_sections(None) == ""
+    assert extract_evidence_sections("no sections at all") == ""  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert extract_evidence_sections("") == ""  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert extract_evidence_sections(None) == ""  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # evidence-first ordering also works
     wo2 = "## Reflection Evidence\n- **why:** only\n\n## Tail\nx"
-    assert extract_evidence_sections(wo2) == "## Reflection Evidence\n- **why:** only"
+    assert extract_evidence_sections(wo2) == "## Reflection Evidence\n- **why:** only"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # fix 4: base verdicts + plans
-    assert fresh_base_verdict("ahead") == "fresh"
-    assert fresh_base_verdict("identical") == "fresh"
-    assert fresh_base_verdict("behind") == "stale"
-    assert fresh_base_verdict("diverged") == "stale"
-    assert fresh_base_verdict(None) == "unknown"
-    assert rebase_plan("b", "fresh", None) == {"branch": "b", "action": "none"}
+    assert fresh_base_verdict("ahead") == "fresh"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert fresh_base_verdict("identical") == "fresh"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert fresh_base_verdict("behind") == "stale"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert fresh_base_verdict("diverged") == "stale"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert fresh_base_verdict(None) == "unknown"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert rebase_plan("b", "fresh", None) == {"branch": "b", "action": "none"}  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     p = rebase_plan("b", "stale", True)
-    assert p["action"] == "rebase_and_push" and len(p["commands"]) == 3
-    assert rebase_plan("b", "stale", False)["reason"] == "stale-base-conflict"
-    assert rebase_plan("b", "unknown", None)["action"] == "skip"
+    assert p["action"] == "rebase_and_push" and len(p["commands"]) == 3  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert rebase_plan("b", "stale", False)["reason"] == "stale-base-conflict"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert rebase_plan("b", "unknown", None)["action"] == "skip"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # fix 1: concurrency detection (#479 enforcement cross-check)
     events = [
@@ -223,9 +223,9 @@ def _self_test() -> int:
         },
     ]
     flagged = detect_concurrent_claims(events, "2026-10-17T06:10:00Z")
-    assert flagged == [{"agent": "a", "active_claims": [900, 901], "limit": 1}], flagged
+    assert flagged == [{"agent": "a", "active_claims": [900, 901], "limit": 1}], flagged  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # expired lease does not count
-    assert detect_concurrent_claims(events, "2026-10-17T06:40:00Z") == []
+    assert detect_concurrent_claims(events, "2026-10-17T06:40:00Z") == []  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # closed issues do not count
     closed = events + [
         {
@@ -236,7 +236,7 @@ def _self_test() -> int:
             "state": "closed",
         }
     ]
-    assert detect_concurrent_claims(closed, "2026-10-17T06:10:00Z") == flagged
+    assert detect_concurrent_claims(closed, "2026-10-17T06:10:00Z") == flagged  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # deterministic ascending agents
     two = events + [
         {
@@ -247,7 +247,7 @@ def _self_test() -> int:
         }
     ]
     got = [f["agent"] for f in detect_concurrent_claims(two, "2026-10-17T06:10:00Z")]
-    assert got == ["a", "b"], got
+    assert got == ["a", "b"], got  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # fail-closed inputs
     for bad_now in ("", "not-a-time", None, "2026-10-17 06:00:00"):

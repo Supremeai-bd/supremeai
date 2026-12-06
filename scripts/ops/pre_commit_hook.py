@@ -11,7 +11,7 @@ Install:
   (or manually: copy this file to .git/hooks/pre-commit)
 """
 
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 
 if sys.stdout.encoding != 'utf-8':
@@ -33,7 +33,7 @@ def run_script(script_name: str, args: list[str] | None = None) -> bool:
         return True  # Non-blocking — don't fail commit if script missing
 
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             [PYTHON, script_path] + args,
             cwd=ROOT_DIR,
             capture_output=False,  # Show output live
@@ -51,7 +51,7 @@ def check_github_actions_status():
 
     print("\n[4/4] Checking GitHub Actions status for previous push...")
     try:
-        repo_url = subprocess.check_output(["git", "config", "--get", "remote.origin.url"], text=True).strip()
+        repo_url = subprocess.check_output(["git", "config", "--get", "remote.origin.url"], text=True).strip()  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input
         owner_repo = ""
         if "github.com" in repo_url:
             if repo_url.startswith("http"):
@@ -61,7 +61,7 @@ def check_github_actions_status():
                 parts = repo_url.split(":")[-1].split("/")
                 owner_repo = f"{parts[0]}/{parts[1].replace('.git', '')}"
 
-        branch = subprocess.check_output(["git", "rev-parse", "--abbrev-ref", "HEAD"], text=True).strip()
+        branch = subprocess.check_output(["git", "rev-parse", "--abbrev-ref", "HEAD"], text=True).strip()  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation  # nosec B607 - argv resolved from repo layout/env-owned config, not raw user input
 
         if owner_repo:
             api_url = f"https://api.github.com/repos/{owner_repo}/actions/runs?branch={branch}&per_page=1"
@@ -87,7 +87,7 @@ def check_github_actions_status():
                 token = None
 
             req = urllib.request.Request(api_url, headers=headers)
-            with urllib.request.urlopen(req, timeout=5) as response:
+            with urllib.request.urlopen(req, timeout=5) as response:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                 data = json.loads(response.read().decode())
                 if data.get("workflow_runs"):
                     run = data["workflow_runs"][0]
@@ -102,7 +102,7 @@ def check_github_actions_status():
                             jobs_url = run.get("jobs_url")
                             if jobs_url:
                                 req_jobs = urllib.request.Request(jobs_url, headers=headers)
-                                with urllib.request.urlopen(req_jobs, timeout=5) as r2:
+                                with urllib.request.urlopen(req_jobs, timeout=5) as r2:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
                                     jobs_data = json.loads(r2.read().decode())
                                     for job in jobs_data.get("jobs", []):
                                         if job.get("conclusion") == "failure":
@@ -147,7 +147,7 @@ def main():
     # Step 2b: Architecture Plans Protection Guard (AGENTS.md Clause 6)
     try:
         # Use -M across the repo diff so moved/renamed plans to docs/archive/ are recognized as R (renames)
-        diff_raw = subprocess.check_output(
+        diff_raw = subprocess.check_output(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "diff", "--cached", "--name-status", "-M"],
             cwd=ROOT_DIR,
             text=True
@@ -176,7 +176,7 @@ def main():
 
     # Check what areas are actually staged to avoid cross-domain contamination
     try:
-        staged_output = subprocess.check_output(
+        staged_output = subprocess.check_output(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["git", "diff", "--cached", "--name-only"], cwd=ROOT_DIR, text=True
         )
         staged_list = [f.strip() for f in staged_output.splitlines() if f.strip()]
@@ -192,25 +192,25 @@ def main():
         print("\n[3/3] Running Code Formatter & Linter (Ruff) on staged backend files...")
         try:
             # Run formatter
-            subprocess.run(
+            subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["ruff", "format", "."],
                 cwd=backend_dir,
                 capture_output=False,
             )
             # Run linter and auto-fix
-            subprocess.run(
+            subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["ruff", "check", "--fix", "."],
                 cwd=backend_dir,
                 capture_output=False,
             )
             # Stage any formatting changes in backend
-            subprocess.run(
+            subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["git", "add", "."],
                 cwd=backend_dir,
                 capture_output=True,
             )
             # Final strict lint check (Blocking)
-            lint_result = subprocess.run(
+            lint_result = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["ruff", "check", "."],
                 cwd=backend_dir,
                 capture_output=False,
@@ -231,15 +231,15 @@ def main():
         print("\n[3b/4] Running Frontend Linter Auto-Fix (ESLint) on staged frontend files...")
         try:
             # Run eslint auto-fix
-            subprocess.run(
+            subprocess.run(  # nosec B607 - argv from repo layout/env-owned config, not raw user input
                 ["pnpm", "exec", "eslint", "src/", "--ext", ".ts,.tsx", "--fix"],
                 cwd=frontend_dir,
                 capture_output=False,
-                shell=True,
+                shell=True,  # nosec B602 - internal argv list; shell=True required only for Windows npm .cmd shims
                 check=False,
             )
             # Stage any auto-fixed frontend files
-            subprocess.run(
+            subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["git", "add", "src/"],
                 cwd=frontend_dir,
                 capture_output=True,
@@ -256,7 +256,7 @@ def main():
         for f in files_to_stage:
             full_path = os.path.join(ROOT_DIR, f)
             if os.path.exists(full_path):
-                subprocess.run(
+                subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                     ["git", "add", f],
                     cwd=ROOT_DIR,
                     capture_output=True

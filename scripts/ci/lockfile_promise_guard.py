@@ -36,7 +36,7 @@ from __future__ import annotations
 import argparse
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tempfile
 from pathlib import Path
@@ -147,7 +147,7 @@ def check_freshness(repo_root: Path, txt_rel: str, lock_rel: str) -> tuple[str, 
         # upstream version. This guard compiles to a fresh temp path, i.e. it
         # always resolves the newest set — so regeneration must use --upgrade to
         # mean the same thing, or A3 is unsatisfiable by construction.
-        proc = subprocess.run(
+        proc = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
             [uv, "pip", "compile", str(txt), "-o", str(out), "--quiet",
              "--upgrade", "--python-platform", LOCK_PLATFORM],
             cwd=str(repo_root), capture_output=True, text=True, timeout=180,
