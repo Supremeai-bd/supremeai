@@ -141,7 +141,7 @@ jobs:
     # বাংলা: runner/dependency install-এর আগেই live Rank-1 gate; PR code নয়, trusted main।
     permissions:
       contents: read
-      pull-requests: write
+      pull-requests: read
     name: "Tier 1: 4-Level Runner Hierarchy Preflight (<10s)"
     # বাংলা: rollback dispatch-এ preflight skip — ফলে সব gate/deploy job-ও skip (needs chain)।
     if: (github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
@@ -1030,8 +1030,7 @@ jobs:
       needs.verify-pr.result == 'success' &&
       github.event.pull_request.draft == false &&
       github.event.pull_request.base.ref == 'main' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      !contains(github.event.pull_request.labels.*.name, 'hold:needs-fix')
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     needs:
@@ -1178,7 +1177,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
-      pull-requests: write
+      pull-requests: read
       issues: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
