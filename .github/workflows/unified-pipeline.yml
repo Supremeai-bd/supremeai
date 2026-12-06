@@ -205,7 +205,9 @@ jobs:
           # verdict → label sync → follower drain/wake। exit 0=eligible, 1=WAITING,
           # অন্য কিছু (2=evidence/label ব্যর্থ) = step fail-closed — অজানা অবস্থা কখনো wait/success নয়।
           if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.action }}" = "synchronize" ] && [ "$CAN_LABEL" = true ]; then
-            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "queue:needs-fix" >/dev/null 2>&1 || true
+            # বাংলা (PR অটোমেশন ধাপ ২): fix push-এ পুরোনো hold লেবেল সরে — ধাপ ১ থেকে আবার শুরু।
+            # merge-conflict-ও সরে (নইলে sync-এর অপেক্ষায় আটকে থাকে); owner-hold সরে না (Approve লাগে)।
+            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "queue:needs-fix" --remove-label "queue:merge-conflict" >/dev/null 2>&1 || true
           fi
           rc=0
           if grep -q -- '--sync-after-check' scripts/ci/sync_pr_queue_labels.py; then
@@ -1018,6 +1020,32 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}" || true
 
+  # বাংলা (PR অটোমেশন ধাপ ২): heavy CI (codeql / render-heavy / golden-eval) ফেইল করলেও
+  # সাথে সাথে `queue:needs-fix` বসে — পরের sync-এর অপেক্ষা নয়। cancel-on-tier1-fail শুধু
+  # Tier 1 দেখে; এই job heavy জবগুলো দেখে একই label sync করে (run তখন শেষের পথে, cancel দরকার নেই)।
+  sync-needs-fix-on-heavy-fail:
+    name: "Sync queue:needs-fix on Heavy CI Failure"
+    if: always() && github.event_name == 'pull_request' && contains(join(needs.*.result, ','), 'failure')
+    needs: [codeql, render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback, render-heavy-gate-emergency, golden-eval-gate, golden-eval-harness, local-failure-cloud-rerun]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Checkout main for queue label sync
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Sync queue:needs-fix label on heavy failure
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+        run: |
+          python3 -m pip install --quiet PyYAML==6.0.3
+          python3 scripts/ci/sync_pr_queue_labels.py --live-queue || true
+
   verify-pr:
     name: "PR Verification"
     if: ${{ always() && !cancelled() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.queue_eligible != 'false' }}
@@ -1311,7 +1339,7 @@ jobs:
     name: "Queue advance (wake the next Rank-1)"
     needs: [auto-update-open-prs]
     if: >-
-      always() && github.event_name == 'push' &&
+      always() && (github.event_name == 'push' || github.event_name == 'schedule') &&
       github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
@@ -1408,7 +1436,7 @@ jobs:
     continue-on-error: true
     needs: [resolve-execution-tier, service-health, guardian-preflight, fatal-gate, fast-gate,
             runtime-readiness, render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback, render-heavy-gate-emergency, local-failure-cloud-rerun,
-            cancel-on-tier1-fail, verify-pr, ai-evaluate-and-approve, owner-review-hold, merge-verified-pr,
+            cancel-on-tier1-fail, sync-needs-fix-on-heavy-fail, verify-pr, ai-evaluate-and-approve, owner-review-hold, merge-verified-pr,
             queue-advance, codeql, deploy-and-verify, deploy-render-services, rollback-resolve-targets,
             rollback, render-mesh-parity, no-render-deploy, sync-ui-source, deploy-cloudflare,
             deploy-vercel, edge-gateway-gate, syntax-and-governance-gate, golden-eval-harness, golden-eval-gate,
@@ -2737,7 +2765,9 @@ jobs:
   auto-update-open-prs:
     name: Auto-Update Open PRs on Main Push
     runs-on: ubuntu-latest
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push')
+    # বাংলা (PR অটোমেশন ধাপ ৪): docs-only merge-এ push.paths ফিল্টারে workflow চলে না —
+    # Rank-1 BEHIND আটকে থাকত। nightly schedule-এও queue refresh হয় (সর্বোচ্চ ২৪ ঘণ্টা দেরি)।
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push')
     concurrency:
       group: pr-queue-refresh
       cancel-in-progress: false
