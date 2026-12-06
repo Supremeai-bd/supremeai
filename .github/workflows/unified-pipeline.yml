@@ -916,13 +916,14 @@ jobs:
           echo "Running the isolated GitHub Ubuntu verification battery (Priority 3)..."
           python -m pytest "@config/ci/pr-battery.args"
 
-      # বাংলা: measured scan Tier2-তে; Tier1-এর <30s budget অক্ষত, zero-new gate অপরিবর্তিত।
+      # বাংলা: advisory similarity স্ক্যানটি PR-এর critical path-এ ~৬৮ সেকেন্ড নিত কিন্তু merge আটকাত না;
+      # তাই এটি শুধু nightly schedule ও manual workflow_dispatch-এ চালানো হচ্ছে (শূন্য regression)।
       - name: Advisory Python similarity evidence
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         continue-on-error: true
-        run: python scripts/ci/detect_new_duplicates.py --scope similarity --similarity-changed-only --base-ref "${{ github.event.pull_request.base.sha }}" --report-dir similarity-pr
+        run: python scripts/ci/detect_new_duplicates.py --scope similarity --report-dir similarity-pr
       - name: Upload similarity advisory
-        if: always() && github.event_name == 'pull_request'
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: similarity-pr
