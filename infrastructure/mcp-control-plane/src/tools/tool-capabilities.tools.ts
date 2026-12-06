@@ -17,7 +17,7 @@ import {
   recordControlPlaneAudit,
 } from "../dynamic/control-plane-db.js";
 import { invalidateCapabilityCache } from "../dynamic/tool-capabilities.js";
-import { requireAdminScope } from "./admin-scope.js";
+import { DYNAMIC_WRITE_COMMON_FIELDS, mcpTextError, requireAdminScope } from "./admin-scope.js";
 
 const TABLE = "tool_capabilities";
 
@@ -55,14 +55,12 @@ export async function registerToolCapabilitiesTools(server: McpServer): Promise<
       data_class: z.enum(["public", "internal", "secret"]),
       required_scope: z.string().max(128).optional(),
       approval_required: z.boolean().optional(),
-      priority: z.number().int().min(0).max(100000).optional(),
-      description: z.string().max(512).optional(),
-      adminToken: z.string().optional(),
+      ...DYNAMIC_WRITE_COMMON_FIELDS,
     },
     { readOnlyHint: false },
     async (args) => {
       const scope = requireAdminScope(args.adminToken);
-      if (!scope.ok) return { isError: true, content: [{ type: "text", text: "Admin scope required." }] };
+      if (!scope.ok) return mcpTextError("Admin scope required.");
       const row: Record<string, unknown> = {
         pattern_type: args.pattern_type,
         pattern: args.pattern,
