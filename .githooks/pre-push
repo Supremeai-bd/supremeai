@@ -137,4 +137,11 @@ else
     echo "skip: no test file changed"
 fi
 
+echo "== 19. MCP CONTROL-PLANE WIRING GUARD =="
+if printf '%s\n' "$CHANGED" | grep -qE '^infrastructure/mcp-control-plane/.*\.ts$'; then
+    ( cd infrastructure/mcp-control-plane && npm run test:wiring-guard )
+else
+    echo "skip: mcp-control-plane TS unchanged"
+fi
+
 echo "pre-push: all guard sections passed"
