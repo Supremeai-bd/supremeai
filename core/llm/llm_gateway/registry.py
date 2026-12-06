@@ -34,6 +34,11 @@ _MODEL_KEY_MAP: dict[str, str] = {
     "v0": "v0_api_key",
     "mistral": "mistral_api_key",
     "kilo": "kilo_api_key",
+    "cerebras": "CEREBRAS_API_KEY",
+    "cohere": "COHERE_API_KEY",
+    "bai": "BAI_API_KEY",
+    "bynara": "BYNARA_API_KEY",
+    "routeme": "ROUTEME_API_KEY",
 }
 
 # Provider → OpenAI-compatible base URL. When a model's provider appears here,

@@ -1,7 +1,7 @@
 """Regression tests for _ProviderKeyPool plural/comma-split discovery and ApiKeyVault google->GEMINI_API_KEY alias."""
 
 from core.api_key_vault import ApiKeyVault
-from core.llm.llm_gateway.registry import _ProviderKeyPool
+from core.llm.llm_gateway.registry import _MODEL_KEY_MAP, _ProviderKeyPool
 
 
 def test_provider_key_pool_discovers_plural_api_keys_and_dedups(monkeypatch):
@@ -53,3 +53,18 @@ def test_api_key_vault_google_falls_back_to_gemini_and_prefers_google(monkeypatc
     vault2 = ApiKeyVault()
     monkeypatch.setattr(vault2, "resolve_from_supabase_vault", lambda _p, _s="primary": None)
     assert vault2.resolve("google").key == "google-secret-override"
+
+
+def test_model_key_map_includes_infisical_providers_and_cohere_numbered_keys(monkeypatch):
+    for name in ("cerebras", "cohere", "bai", "bynara", "routeme"):
+        assert name in _MODEL_KEY_MAP
+
+    for name in list(
+        ("COHERE_API_KEYS", "COHERE_API_KEY", "COHERE_KEY", "COHERE")
+        + tuple(f"COHERE_API_KEY_{i}" for i in range(1, 15))
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    monkeypatch.setenv("COHERE_API_KEY_2", "cohere-2")
+    monkeypatch.setenv("COHERE_API_KEY_3", "cohere-3")
+    assert _ProviderKeyPool._keys_for(None, provider="cohere") == ["cohere-2", "cohere-3"]
