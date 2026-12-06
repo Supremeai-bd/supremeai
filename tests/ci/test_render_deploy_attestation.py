@@ -132,8 +132,9 @@ def test_release_workflows_pin_the_deploy_id_and_keep_rollback_verifier_current(
         assert steps["canary"]["env"]["RENDER_CANARY_URL"] == "${{ steps.deploy.outputs.health_url }}"
         assert "!cancelled()" in steps["canary"]["if"]  # run even after this job's deploy or SHA step fails
         for name in ("deploy", "attest"):
-            # One assigned credential, no Supabase/provider/Vault/PAT env.
-            assert [key for key, value in steps[name]["env"].items() if "secrets" in value] == ["RENDER_API_KEY"]
+            # Assigned credentials only, no Supabase/provider/Vault/PAT env.
+            expected_secrets = ["RENDER_API_KEY"] if name == "deploy" else ["RENDER_API_KEY", "ORIGIN_VERIFY_KEY"]
+            assert [key for key, value in steps[name]["env"].items() if "secrets" in value] == expected_secrets
             assert steps[name]["env"]["RENDER_API_KEY"] == "${{ secrets[matrix.api_key_env] || secrets[matrix.api_key_alias_env] }}"
         assert not any("secrets" in value for value in steps["canary"]["env"].values())
     assert "verify-render-services" not in unified["jobs"]

@@ -29,7 +29,7 @@ def _load():
 CREDS = {"INFISICAL_CLIENT_ID": "cid", "INFISICAL_CLIENT_SECRET": "csec"}
 
 
-def test_provider_keys_from_infisical_win_other_names_only_fill_gaps():
+def test_only_llm_provider_keys_are_hydrated_and_infisical_wins_for_them():
     loader = _load()
     env = {
         **CREDS,
@@ -46,7 +46,10 @@ def test_provider_keys_from_infisical_win_other_names_only_fill_gaps():
         "KILO_API_KEY": "k1",
         "EMPTY_ONE": "filled",
         "NEW_FLAG": "x",
-        "SUPREMEAI_API_KEY": "vault-api-token",  # not an LLM provider key → gap-fill only
+        "SUPREMEAI_API_KEY": "vault-api-token",
+        # 2026-12-06 21:14 UTC regression: gap-filling this switched OriginShield
+        # on and every direct request (eval-bot signin) got 403.
+        "ORIGIN_VERIFY_KEY": "shield-secret",
     }
     seen = {}
 
@@ -55,13 +58,13 @@ def test_provider_keys_from_infisical_win_other_names_only_fill_gaps():
         return secrets
 
     summary = loader.hydrate_environ(env, fetch=fetch)
-    assert env["PORT"] == "8080"
-    assert env["DATABASE_URL"] == "postgres://container"
     assert env["OPENROUTER_API_KEY"] == "vault-key"
     assert env["GEMINI_API_KEY_2"] == "g2" and env["KILO_API_KEY"] == "k1"
-    assert env["EMPTY_ONE"] == "filled" and env["NEW_FLAG"] == "x"
-    assert env["SUPREMEAI_API_KEY"] == "vault-api-token"
-    assert summary == {"status": "ok", "loaded": 8, "filled": 3, "provider_keys": 3}
+    assert env["PORT"] == "8080" and env["DATABASE_URL"] == "postgres://container"
+    assert env["EMPTY_ONE"] == ""
+    for name in ("NEW_FLAG", "SUPREMEAI_API_KEY", "ORIGIN_VERIFY_KEY"):
+        assert name not in env, f"{name} must never be hydrated"
+    assert summary == {"status": "ok", "loaded": 9, "filled": 0, "provider_keys": 3}
     assert seen == {"token": None, "client_id": "cid", "client_secret": "csec"}
     assert loader.LAST_HYDRATION == summary
 

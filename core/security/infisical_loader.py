@@ -150,8 +150,11 @@ def fetch_raw_infisical_secrets(
 
 # LLM provider credentials the core gateway reads from the process env
 # (core/llm/llm_gateway/registry.py: settings attr + ${PROVIDER}_API_KEY[_N]).
-# For these names Infisical — the secret SSOT — wins over a stale container
-# value; every other name only fills a gap (PORT/ENV/DATABASE_URL… untouched).
+# ONLY these names are hydrated, and Infisical (the secret SSOT) wins for them.
+# Nothing else is copied: the first version also gap-filled every other name,
+# which switched on ORIGIN_VERIFY_KEY → OriginShield 403'd every direct call
+# (eval-bot signin 403, 2026-12-06 21:14 UTC). Behaviour flags and security
+# switches must stay owned by the container env.
 LLM_PROVIDER_PREFIXES = (
     "ANTHROPIC", "CEREBRAS", "COHERE", "DEEPSEEK", "GEMINI", "GITHUB_MODELS", "GOOGLE",
     "GROQ", "HF", "HUGGINGFACE", "KILO", "MISTRAL", "MOONSHOT", "NVIDIA", "OLLAMA",
@@ -203,18 +206,13 @@ def _hydrate(environ=None, fetch=None) -> dict[str, Any]:
     if not secrets:
         summary.update(status="empty", reason="Infisical returned no secrets")
         return summary
-    filled = provider = 0
+    provider = 0
     for name, value in secrets.items():
-        if not name or value is None or str(value) == "":
+        if not name or value is None or str(value) == "" or not is_llm_provider_key(name):
             continue
-        if is_llm_provider_key(name):
-            if env.get(name) != value:
-                env[name] = str(value)
-            provider += 1
-        elif name not in env or env.get(name, "") == "":
-            env[name] = str(value)
-            filled += 1
-    summary.update(status="ok", loaded=len(secrets), filled=filled, provider_keys=provider)
+        env[name] = str(value)
+        provider += 1
+    summary.update(status="ok", loaded=len(secrets), filled=0, provider_keys=provider)
     return summary
 
 
