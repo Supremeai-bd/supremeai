@@ -43,6 +43,23 @@ class VaultKey:
 class ApiKeyVault:
     """Dynamic API key vault — resolve, rotate, status. Never logs key material."""
 
+    def resolve_from_supabase_vault(self, provider: str, slot: str = "primary") -> str | None:
+        """Resolve secret from Supabase Vault (vault.decrypted_secrets) if configured."""
+        try:
+            from core.database.control_plane_client import get_control_plane_client
+
+            client = get_control_plane_client()
+            if client is None:
+                return None
+            secret_name = f"{provider}_{slot}_api_key"
+            resp = client.table("decrypted_secrets").select("decrypted_secret").eq("name", secret_name).limit(1).execute()
+            rows = getattr(resp, "data", None) or []
+            if rows and isinstance(rows[0], dict) and rows[0].get("decrypted_secret"):
+                return str(rows[0]["decrypted_secret"])
+        except Exception as exc:
+            logger.debug(f"[api-key-vault] supabase_vault lookup skipped: {exc}")
+        return None
+
     def __init__(self) -> None:
         # slot → active key (rotated at runtime)
         self._active: dict[tuple[str, str], str] = {}
@@ -64,6 +81,10 @@ class ApiKeyVault:
         cache_key = (provider, slot)
         if cache_key in self._active:
             return VaultKey(provider, slot, self._active[cache_key], "env")
+        vault_val = self.resolve_from_supabase_vault(provider, slot)
+        if vault_val:
+            self._active[cache_key] = vault_val
+            return VaultKey(provider, slot, vault_val, "supabase_vault")
         env_val = self._env_key(provider, slot)
         if env_val:
             self._active[cache_key] = env_val
