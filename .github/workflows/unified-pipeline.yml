@@ -913,7 +913,7 @@ jobs:
       - name: Run Full Unit & Component Guard Battery
         run: |
           echo "Running the isolated GitHub Ubuntu verification battery (Priority 3)..."
-          python -m pytest -n auto --dist worksteal "@config/ci/pr-battery.args"
+          python -m pytest "@config/ci/pr-battery.args" -n auto --dist worksteal
 
       # বাংলা: advisory similarity স্ক্যানটি PR-এর critical path-এ ~৬৮ সেকেন্ড নিত কিন্তু merge আটকাত না;
       # তাই এটি শুধু nightly schedule ও manual workflow_dispatch-এ চালানো হচ্ছে (শূন্য regression)।
