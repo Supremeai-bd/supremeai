@@ -2,7 +2,8 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from core.config import settings
-from core.services.config_registry import safe_defaults
+from core.database.control_plane_client import effective_config
+from core.services.system_modes import is_maintenance_like
 from utils.branding import MODEL_DISPLAY, PROVIDER_DISPLAY
 
 router = APIRouter(
@@ -26,7 +27,8 @@ class PublicConfigResponse(BaseModel):
 
 @router.get("", response_model=PublicConfigResponse)
 async def get_public_config():
-    defaults = safe_defaults(public_only=True)
+    # বাংলা: registry default-এর উপর validated Control-Plane মান (PUT /config এখন সত্যিই কাজ করে)
+    defaults = effective_config(public_only=True)
     features = {
         "selfHealing": bool(defaults.get("feature.self_healing", False)),
         "costGuard": bool(defaults.get("feature.cost_guard", True)),
@@ -52,7 +54,7 @@ async def get_public_config():
             "statusPageUrl": defaults.get("branding.status_page_url", ""),
         },
         navigation=list(defaults.get("navigation.user", [])),
-        maintenanceMode=bool(defaults.get("system.maintenance_mode", False)),
+        maintenanceMode=is_maintenance_like(),
         degradedMessage=str(defaults.get("system.degraded_message", "")),
         limits={
             "dailyUsage": defaults.get("limits.daily_usage", 1000),

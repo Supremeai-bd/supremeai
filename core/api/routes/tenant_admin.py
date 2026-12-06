@@ -19,6 +19,7 @@ from pydantic import BaseModel
 
 from api.dependencies import get_current_platform_admin
 from core.monitoring.logging_config import logger
+from core.services.plans_ssot import CODE_TIER_LIMITS, tier_limits
 
 router = APIRouter(
     prefix="/admin-api/tenant-limits",
@@ -58,29 +59,14 @@ class TenantLimitUpdate(BaseModel):
     notes: str | None = None
 
 
-# Tier defaults (match frontend TIER_LIMITS)
-TIER_DEFAULTS: dict[str, dict[str, int]] = {
-    "free": {
-        "requests_per_minute": 20,
-        "max_tokens_per_day": 50_000,
-        "max_concurrent_sessions": 2,
-    },
-    "starter": {
-        "requests_per_minute": 60,
-        "max_tokens_per_day": 200_000,
-        "max_concurrent_sessions": 5,
-    },
-    "pro": {
-        "requests_per_minute": 200,
-        "max_tokens_per_day": 1_000_000,
-        "max_concurrent_sessions": 20,
-    },
-    "enterprise": {
-        "requests_per_minute": 999,
-        "max_tokens_per_day": 9_999_999,
-        "max_concurrent_sessions": 100,
-    },
-}
+# Tier defaults — SSOT is core/services/plans_ssot.py (code limits → pricing JSON →
+# Control-Plane `plans.catalog`). `TIER_DEFAULTS` stays as the static code baseline.
+TIER_DEFAULTS: dict[str, dict[str, int]] = CODE_TIER_LIMITS
+
+
+def _tier_defaults() -> dict[str, dict[str, int]]:
+    """Live tier limits (control-plane overrides applied, code limits as fallback)."""
+    return tier_limits()
 
 
 # ── DB helpers ────────────────────────────────────────────────────────────────
@@ -219,9 +205,10 @@ async def list_tenants(include_usage: bool = True):
     tenants = await _db_list_tenants()
 
     # Add default tier limits where missing
+    tier_defaults = _tier_defaults()
     for t in tenants:
         tier = t.get("billing_tier", "free")
-        defaults = TIER_DEFAULTS.get(tier, TIER_DEFAULTS["free"])
+        defaults = tier_defaults.get(tier, tier_defaults["free"])
         for k, v in defaults.items():
             if t.get(k) is None:
                 t[k] = v
@@ -239,7 +226,7 @@ async def list_tenants(include_usage: bool = True):
         "total": len(tenants),
         "tenants": tenants,
         "usages": list(usage_map.values()),
-        "tier_defaults": TIER_DEFAULTS,
+        "tier_defaults": tier_defaults,
     }
 
 
@@ -250,8 +237,9 @@ async def create_tenant(payload: TenantLimitCreate):
     if existing:
         raise HTTPException(status_code=409, detail=f"Tenant '{payload.tenant_id}' already exists")
 
-    tier = payload.billing_tier if payload.billing_tier in TIER_DEFAULTS else "free"
-    defaults = TIER_DEFAULTS[tier]
+    tier_defaults = _tier_defaults()
+    tier = payload.billing_tier if payload.billing_tier in tier_defaults else "free"
+    defaults = tier_defaults[tier]
 
     record = {
         "tenant_id": payload.tenant_id,
@@ -305,9 +293,10 @@ async def update_tenant(tenant_id: str, payload: TenantLimitUpdate):
     # If tier changed, apply new defaults (unless overridden explicitly)
     if "billing_tier" in updates:
         new_tier = updates["billing_tier"]
-        if new_tier not in TIER_DEFAULTS:
+        tier_defaults = _tier_defaults()
+        if new_tier not in tier_defaults:
             raise HTTPException(status_code=400, detail=f"Invalid tier: {new_tier}")
-        defaults = TIER_DEFAULTS[new_tier]
+        defaults = tier_defaults[new_tier]
         for k, v in defaults.items():
             if k not in updates:
                 updates[k] = v
@@ -398,7 +387,7 @@ async def reset_usage(tenant_id: str):
 @router.get("/tiers/defaults")
 async def get_tier_defaults():
     """Return the default limits for each billing tier."""
-    return {"status": "success", "tiers": TIER_DEFAULTS}
+    return {"status": "success", "tiers": _tier_defaults()}
 
 
 # Include secondary router for full compatibility

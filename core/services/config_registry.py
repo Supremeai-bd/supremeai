@@ -132,6 +132,31 @@ REGISTRY: dict[str, ConfigDefinition] = {
         "Degraded-mode message",
         public=True,
     ),
+    # বাংলা: root meta-profile (blueprint v2 §5) — core/services/system_modes.py পড়ে।
+    # `system.maintenance_mode=true` (legacy) এখনো "maintenance" হিসেবে মানা হয়।
+    "system_modes.active": ConfigDefinition(
+        "system_modes.active",
+        str,
+        "normal",
+        "system",
+        "Operational mode: normal | degraded | maintenance | lockdown",
+        allowed_values=("normal", "degraded", "maintenance", "lockdown"),
+        public=True,
+    ),
+    "plans.catalog": ConfigDefinition(
+        "plans.catalog",
+        dict,
+        None,
+        "limits",
+        "Per-plan overrides {plan: {price_usd, requests_per_minute, ...}} (core/services/plans_ssot.py)",
+    ),
+    "ai_models.catalog": ConfigDefinition(
+        "ai_models.catalog",
+        dict,
+        None,
+        "provider",
+        "Model alias catalog {alias: {id, provider, tier}} (core/services/ai_models_catalog.py)",
+    ),
     # --- Branding (public) ---
     "branding.product_name": ConfigDefinition(
         "branding.product_name", str, "SupremeAI", "branding", "Product name", public=True

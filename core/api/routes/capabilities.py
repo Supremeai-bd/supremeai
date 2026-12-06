@@ -191,7 +191,10 @@ async def execute(
     if result.status.value == "rejected":
         raise HTTPException(status_code=403, detail=result.error_message or "Capability rejected")
     return result.model_dump(mode="json")
-from core.services.config_registry import safe_defaults as _safe_defaults
+
+
+from core.database.control_plane_client import effective_config as _effective_config
+from core.services.system_modes import is_maintenance_like as _is_maintenance_like
 
 
 class _CapabilityStatus(BaseModel):
@@ -208,6 +211,7 @@ class _CapabilitiesStatusResponse(BaseModel):
 def _browser_available() -> bool:
     try:
         import playwright  # noqa: F401
+
         return True
     except ImportError:
         return False
@@ -221,7 +225,7 @@ async def capability_status() -> _CapabilitiesStatusResponse:
     dashboard, smoke tests and release checks. State is one of:
     live | degraded | unavailable | planned | deprecated.
     """
-    defaults = _safe_defaults(public_only=True)
+    defaults = _effective_config(public_only=True)
     features = {
         "chat": bool(defaults.get("feature.chat", True)),
         "research": bool(defaults.get("feature.research", True)),
@@ -229,17 +233,21 @@ async def capability_status() -> _CapabilitiesStatusResponse:
         "browser": bool(defaults.get("feature.browser", False)),
         "billing": bool(defaults.get("feature.billing", True)),
     }
-    maintenance = bool(defaults.get("system.maintenance_mode", False))
+    maintenance = _is_maintenance_like()
 
     caps: dict[str, _CapabilityStatus] = {}
 
     def _simple(name: str, feat: bool, requires_auth: bool) -> None:
         if maintenance:
-            caps[name] = _CapabilityStatus(state="degraded", requires_auth=requires_auth, reason_code="MAINTENANCE_MODE")
+            caps[name] = _CapabilityStatus(
+                state="degraded", requires_auth=requires_auth, reason_code="MAINTENANCE_MODE"
+            )
         elif feat:
             caps[name] = _CapabilityStatus(state="live", requires_auth=requires_auth)
         else:
-            caps[name] = _CapabilityStatus(state="unavailable", requires_auth=requires_auth, reason_code="FEATURE_DISABLED")
+            caps[name] = _CapabilityStatus(
+                state="unavailable", requires_auth=requires_auth, reason_code="FEATURE_DISABLED"
+            )
 
     _simple("chat", features["chat"], False)
     _simple("research", features["research"], True)
@@ -250,9 +258,13 @@ async def capability_status() -> _CapabilitiesStatusResponse:
     if not features["browser"]:
         caps["browser"] = _CapabilityStatus(state="planned", reason_code="FEATURE_DISABLED")
     elif not _browser_available():
-        caps["browser"] = _CapabilityStatus(state="unavailable", requires_auth=True, reason_code="BROWSER_RUNTIME_MISSING")
+        caps["browser"] = _CapabilityStatus(
+            state="unavailable", requires_auth=True, reason_code="BROWSER_RUNTIME_MISSING"
+        )
     elif maintenance:
-        caps["browser"] = _CapabilityStatus(state="degraded", requires_auth=True, reason_code="MAINTENANCE_MODE")
+        caps["browser"] = _CapabilityStatus(
+            state="degraded", requires_auth=True, reason_code="MAINTENANCE_MODE"
+        )
     else:
         caps["browser"] = _CapabilityStatus(state="live", requires_auth=True)
 
