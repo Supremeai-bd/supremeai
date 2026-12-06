@@ -303,6 +303,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
                         help="Only pairs/groups touching base-ref changed files; not a new-clone verdict.")
     parser.add_argument("--similarity-max-pairs", type=int, default=20000,
                         help="Comparison budget; exhausted coverage is PARTIAL, never clean.")
+    parser.add_argument("--similarity-max-posting-hits", type=int, default=None,
+                        help="Prefix-join posting traversal budget (including rejected/repeated hits); "
+                             "default from similarity engine, not a whole-scan time/memory limit. Exhaustion is PARTIAL.")
     parser.add_argument(
         "--public-repo",
         default=DEFAULT_PUBLIC_REPO,
@@ -1250,12 +1253,17 @@ def _run_cross_repo_scope(args: argparse.Namespace) -> int:
 
 def build_similarity_report(root: Path, *, min_lines: int = 8, threshold: float = 0.9,
                             max_pairs: int = 20000, changed: set[str] | None = None,
-                            registry: dict | None = None) -> dict:
+                            registry: dict | None = None,
+                            max_posting_hits: int | None = None) -> dict:
     """বাংলা: existing Python AST + exact-file producer reuse; scores কখনো delete authority নয়।"""
     from scripts.advanced_analysis import duplicate_logic_detector as logic
     from scripts.quality import self_audit_scan as audit
 
-    if not root.is_dir() or min_lines < 1 or not 0 < threshold <= 1 or max_pairs < 1:
+    # বাংলা (#1102): default engine-এর একক উৎসে; repo/cross-repo CLI-তে AST engine import নয়।
+    if max_posting_hits is None:
+        max_posting_hits = logic.DEFAULT_MAX_POSTING_HITS
+    if (not root.is_dir() or min_lines < 1 or not 0 < threshold <= 1
+            or max_pairs < 1 or max_posting_hits < 1):
         raise ValueError("invalid similarity scan configuration")
     if registry is not None and not isinstance(registry, dict):
         raise ValueError("invalid mirror registry")
@@ -1281,7 +1289,9 @@ def build_similarity_report(root: Path, *, min_lines: int = 8, threshold: float 
         for func in extracted:
             func.file = rel
         funcs.extend(extracted)
-    edges, stats = logic.indexed_similarity_pairs(funcs, threshold, max_pairs=max_pairs, changed=changed)
+    edges, stats = logic.indexed_similarity_pairs(
+        funcs, threshold, max_pairs=max_pairs, max_posting_hits=max_posting_hits, changed=changed,
+    )
     candidates = []
     for i, j, score in edges:
         a, b = funcs[i], funcs[j]
@@ -1380,7 +1390,8 @@ def _run_similarity_scope(args: argparse.Namespace) -> int:
                 raise ValueError("changed-file evidence unavailable")
         report = build_similarity_report(
             root, min_lines=args.min_lines, threshold=args.similarity, max_pairs=args.similarity_max_pairs,
-            changed=changed, registry=json.loads(MIRROR_REGISTRY_PATH.read_text(encoding="utf-8")),
+            max_posting_hits=args.similarity_max_posting_hits, changed=changed,
+            registry=json.loads(MIRROR_REGISTRY_PATH.read_text(encoding="utf-8")),
         )
         if changed is not None:
             report["coverage"]["changed_file_basis"] = "committed_staged_unstaged_untracked"
