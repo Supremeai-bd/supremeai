@@ -2820,10 +2820,13 @@ jobs:
             if [ -n "$r1_num" ]; then
               r1_sha=$(gh pr view "$r1_num" --repo "$REPO" --json headRefOid --jq '.headRefOid' 2>/dev/null || true)
               if [ -n "$r1_sha" ]; then
-                r1_run=$(gh run list --repo "$REPO" --commit "$r1_sha" --limit 1 --json databaseId,status,conclusion --jq '.[0] | select(.status == "completed" and .conclusion != "success") | .databaseId' 2>/dev/null || true)
+                r1_run=$(gh run list --repo "$REPO" --commit "$r1_sha" --limit 1 --json databaseId,status --jq '.[0] | select(.status == "completed") | .databaseId' 2>/dev/null || true)
                 if [ -n "$r1_run" ]; then
-                  gh run rerun "$r1_run" --repo "$REPO" >/dev/null 2>&1 && \
-                    echo "Auto-update: Rank-1 PR #$r1_num-এর রান $r1_run অটোমেটিক rerun শুরু হয়েছে।" || true
+                  pv_conc=$(gh run view "$r1_run" --repo "$REPO" --json jobs --jq '.jobs[] | select(.name == "PR Verification") | .conclusion' 2>/dev/null || true)
+                  if [ -n "$pv_conc" ] && [ "$pv_conc" != "success" ]; then
+                    gh run rerun "$r1_run" --repo "$REPO" >/dev/null 2>&1 && \
+                      echo "Auto-update: Rank-1 PR #$r1_num-এর রান $r1_run (PR Verification=$pv_conc) অটোমেটিক rerun শুরু হয়েছে।" || true
+                  fi
                 fi
               fi
             fi
@@ -2856,7 +2859,7 @@ jobs:
               elif [ "$lbl" = "queue:needs-fix" ]; then
                 nf_sha=$(gh pr view "$nf_pr" --repo "$REPO" --json headRefOid --jq '.headRefOid' 2>/dev/null || true)
                 if [ -n "$nf_sha" ]; then
-                  failed_run=$(gh run list --repo "$REPO" --commit "$nf_sha" --status failure --limit 1 --json databaseId --jq '.[0].databaseId' 2>/dev/null || true)
+                  failed_run=$(gh run list --repo "$REPO" --commit "$nf_sha" --limit 5 --json databaseId,conclusion --jq '[.[] | select(.conclusion == "failure" or .conclusion == "cancelled")][0].databaseId' 2>/dev/null || true)
                   if [ -n "$failed_run" ]; then
                     gh run rerun "$failed_run" --failed --repo "$REPO" >/dev/null 2>&1 && \
                       echo "Auto-update: queue:needs-fix PR #$nf_pr-এর failed job (run $failed_run) rerun শুরু হয়েছে।" || true
