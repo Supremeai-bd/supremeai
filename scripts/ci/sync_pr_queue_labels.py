@@ -858,9 +858,9 @@ def main() -> int:
             f"reconcile: বাদ={report['dropped']} যোগ={report['added']} পুনর্ক্রম={report['reordered']} হোল্ড={q_report['quarantined']}",
             file=sys.stderr,
         )
-        # বাংলা (GAP-9 fix): --live-queue + --consolidate (auto-update-open-prs context) এ reconcile
-        # পরিবর্তন YAML-এ write-back করো। PR preflight-এ শুধু label sync হয়, YAML write নয় —
-        # সেখানে auto-update-open-prs commit+push step YAML ঠিক করে দেয়।
+        # বাংলা (#996): --consolidate-এ local snapshot লিখি; main-refresh শুধু live labels চালায়।
+        # স্থায়ী YAML snapshot existing ops-maintenance/pr-queue-rank-sync Auto-PR-এ যায়।
+        # PR preflight-এ YAML write নয়; প্রতিটি selector trusted order + live PR reconcile করে।
         if not dry and args.consolidate:
             try:
                 with open(QUEUE_PATH, encoding="utf-8") as stream:
