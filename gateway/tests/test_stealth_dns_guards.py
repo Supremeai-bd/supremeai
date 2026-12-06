@@ -55,13 +55,21 @@ def check(name: str, cond: bool, evidence: str = "") -> None:
 # module object (split-brain singletons: telemetry collector, adapters state) the
 # moment any file puts the gateway/ dir on sys.path — order-dependent suite reds.
 # Satellite repos (no gateway/ package) fall back to the bare layout.
-os.environ["STEALTH_WEBHOOK_URL"] = "https://dead-host.invalid/v1/chat/completions"
-try:
-    from gateway.service import app as appmod
-    from gateway.service.providers import adapters as ad
-except ImportError:  # satellite layout: repo root IS the gateway package dir
-    import service.app as appmod
-    from service.providers import adapters as ad
+# বাংলা (M17): import-time env সেট করা হত যাতে app.py-র import-কৃত
+# STEALTH_WEBHOOK_URL global অ-খালি থাকে — কিন্তু এটি পুরো pytest-প্রসেসের
+# os.environ দূষিত করত (পরের টেস্ট যেমন web_session_fleet-এর env-gate ভাঙত)।
+# patch.dict দিয়ে স্কোপ করলে ইমপোর্ট-চুক্তি অক্ষত থাকে, পরিবেশ পরিষ্কার থাকে।
+from unittest.mock import patch as _patch_env
+
+with _patch_env.dict(
+    "os.environ", {"STEALTH_WEBHOOK_URL": "https://dead-host.invalid/v1/chat/completions"}
+):
+    try:
+        from gateway.service import app as appmod
+        from gateway.service.providers import adapters as ad
+    except ImportError:  # satellite layout: repo root IS the gateway package dir
+        import service.app as appmod
+        from service.providers import adapters as ad
 
 
 # ── G1..G4 normalize_stealth_url ────────────────────────────────────────────

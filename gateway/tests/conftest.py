@@ -18,6 +18,17 @@ for _p in (_gw, _repo, _core):
         sys.path.remove(str(_p))
     sys.path.insert(0, str(_p))
 
+# বাংলা মন্তব্য (M17 root-cause): pytest pythonpath একসাথে repo root ও core/ দেয় —
+# ফলে `core.X` ও flat `X` দুই আলাদা module object হয়ে dual-tree (route-shadow,
+# monkeypatch নিঃশব্দে অকার্যকর) হত। conftest-ই টেস্ট-প্রসেসের প্রথম কোড — এখানেই
+# unifier ইনস্টল করলে সব subtree (api, adaptive_engine, middleware, …) এক নামস্থানে।
+try:
+    from core.api import _install_twin_finder
+
+    _install_twin_finder()
+except Exception:  # noqa: BLE001 - conftest must never break collection
+    pass
+
 
 
 

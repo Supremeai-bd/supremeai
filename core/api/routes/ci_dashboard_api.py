@@ -258,6 +258,50 @@ async def _broadcast_to_websockets(event_type: str, data: dict[str, Any]):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
+# CI WEBHOOK INGEST — POST /api/ci/webhook (docstring-promised, previously
+# missing entirely: tests imported receive_ci_webhook/WebhookPayload that never
+# existed in production — born-broken collection errors)
+# ══════════════════════════════════════════════════════════════════════════════
+
+
+class WebhookPayload(BaseModel):
+    """GitHub Actions → SupremeAI CI report envelope (secret + summary)."""
+
+    secret: str
+    summary: CISummaryModel
+
+
+@router.post("/webhook")
+async def receive_ci_webhook(payload: WebhookPayload) -> dict[str, Any]:
+    """Receive a CI run report — fail-closed secret verification.
+
+    বাংলা মন্তব্য: pr_review_api-র মতোই কঠোর fail-closed — secret কনফিগার না
+    থাকলে বা অমিল হলে 401; মিললে summary সত্যিই store + broadcast হয়।
+    """
+    expected = settings._get_cached_secret("CI_WEBHOOK_SECRET")
+    if not expected:
+        logger.error("CI_WEBHOOK_SECRET is not configured — rejecting CI webhook (fail-closed)")
+        raise HTTPException(status_code=401, detail="CI webhook secret is not configured")
+
+    if not hmac.compare_digest(payload.secret.encode("utf-8"), expected.encode("utf-8")):
+        logger.warning("CI webhook rejected: invalid secret")
+        raise HTTPException(status_code=401, detail="Invalid CI webhook secret")
+
+    _store_summary(payload.summary)
+    await _broadcast_to_websockets(
+        "summary",
+        {
+            "run_id": payload.summary.run_id,
+            "run_number": payload.summary.run_number,
+            "repository": payload.summary.repository,
+            "branch": payload.summary.branch,
+            "duration_seconds": payload.summary.duration_seconds,
+        },
+    )
+    return {"status": "received", "run_id": payload.summary.run_id}
+
+
+# ══════════════════════════════════════════════════════════════════════════════
 # ══════════════════════════════════════════════════════════════════════════════
 # REST API ENDPOINTS
 # ══════════════════════════════════════════════════════════════════════════════

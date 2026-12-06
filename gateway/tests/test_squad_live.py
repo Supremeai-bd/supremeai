@@ -1,20 +1,25 @@
 import os
 from pathlib import Path
 
+import pytest
+
 from service.pool import squad
 
 
 def test_discovery():
+    env_file = Path(r"f:\supremeai\.env")
+    if not env_file.exists():
+        # বাংলা: এটি developer-মেশিনের live key-discovery প্রিন্ট-টেস্ট। CI/স্যান্ডবক্সে
+        # f:\ .env থাকে না — পরিবেশ নষ্ট না করে সৎ skip (env-gated integration)।
+        pytest.skip("live squad discovery needs developer-machine .env (f:\\supremeai\\.env)")
     old_env = dict(os.environ)
     try:
-        env_file = Path(r"f:\supremeai\.env")
-        if env_file.exists():
-            with open(env_file, "r", encoding="utf-8", errors="ignore") as f:
-                for line in f:
-                    line = line.strip()
-                    if "=" in line and not line.startswith("#"):
-                        k, v = line.split("=", 1)
-                        os.environ[k.strip()] = v.strip().strip("'\"")
+        with open(env_file, "r", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                line = line.strip()
+                if "=" in line and not line.startswith("#"):
+                    k, v = line.split("=", 1)
+                    os.environ[k.strip()] = v.strip().strip("'\"")
 
         squad.reload_squad()
         stats = squad.stats()

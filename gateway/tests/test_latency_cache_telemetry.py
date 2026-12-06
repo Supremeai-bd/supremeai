@@ -44,9 +44,16 @@ def test_squad_stats_includes_avg_latency(monkeypatch):
     assert stats["providers"]["groq"]["avg_latency_ms"] == 120.0
 
 
-def test_telemetry_latency_endpoint():
+def test_telemetry_latency_endpoint(monkeypatch):
+    # বাংলা: audit P1-7 — operator telemetry auth-gated। অননুমোদিত কল 401,
+    # বৈধ X-SupremeAI-Key হলে 200 + aggregate counters (key material নেই)।
+    monkeypatch.setenv("SUPREMEAI_API_KEY", "test-operator-key")
     client = TestClient(app)
-    resp = client.get("/api/v1/telemetry/latency")
+    assert client.get("/api/v1/telemetry/latency").status_code == 401
+    resp = client.get(
+        "/api/v1/telemetry/latency",
+        headers={"X-SupremeAI-Key": "test-operator-key"},
+    )
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "ok"
