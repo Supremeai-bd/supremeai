@@ -1054,7 +1054,7 @@ jobs:
   verify-pr:
     name: "PR Verification"
     if: ${{ always() && !cancelled() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.queue_eligible != 'false' }}
-    needs: [guardian-preflight, fatal-gate, codeql, resolve-execution-tier, fast-gate, runtime-readiness, render-heavy-gate-fallback, syntax-and-governance-gate, golden-eval-gate, edge-gateway-gate]
+    needs: [guardian-preflight, fatal-gate, codeql, resolve-execution-tier, fast-gate, runtime-readiness, render-heavy-gate-fallback, syntax-and-governance-gate, golden-eval-harness, edge-gateway-gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}
@@ -2457,12 +2457,11 @@ jobs:
     runs-on: ubuntu-24.04
     # 100 live LLM calls (sequential) + Render free-tier cold start (~1 min) + retries.
     timeout-minutes: 25
-    # বাংলা: main push-এ eval আগে deploy-এর সমান্তরালে চলত, তাই পুরনো build মাপত
-    # (run 47689396398: eval 19:07, core deploy শেষ 19:10 → stale 500)। এখন Render
-    # deploy শেষ হওয়ার পর চলে। PR/schedule/dispatch-এ deploy job skipped →
-    # !cancelled() দিয়ে eval আগের মতোই চলে।
+    # বাংলা: PR-এ শুধু দ্রুত golden-eval-harness (~10s) চলে; ১০০টি লাইভ LLM কলের golden-eval-gate
+    # শুধু post-deploy (push to main), nightly (schedule) ও manual (workflow_dispatch)-এ চলে,
+    # কারণ PR-এর কোড তখনো live deploy হয়নি এবং এতে PR মার্জ ১০-২০ মিনিট আটকে থাকত।
     needs: [golden-eval-harness, deploy-render-services]
-    if: ${{ !cancelled() && needs.golden-eval-harness.result == 'success' }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.golden-eval-harness.result == 'success' }}
     steps:
       # Candidate fixture mechanics run in the separate unprivileged job.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
