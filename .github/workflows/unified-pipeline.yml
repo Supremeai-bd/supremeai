@@ -1296,7 +1296,6 @@ jobs:
     if: >-
       always() && github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      needs.merge-verified-pr.result != 'success' &&
       (needs.resolve-execution-tier.outputs.queue_eligible == 'true' ||
        contains(github.event.pull_request.labels.*.name, 'queue:rank-1'))
     runs-on: ubuntu-24.04
