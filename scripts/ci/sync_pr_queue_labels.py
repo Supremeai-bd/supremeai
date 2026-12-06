@@ -32,6 +32,7 @@ QUEUE_PATH = "config/pr_pipeline_queue.yaml"
 RANK_PREFIX = "queue:rank-"
 STATUS_LABELS = {
     "needs-fix": "queue:needs-fix",
+    "ci-failed": "queue:ci-failed",
     "merge-conflict": "queue:merge-conflict",
     "blocked": "queue:blocked",
 }
@@ -58,6 +59,10 @@ def desired_labels(entry: dict, position: int) -> set[str]:
         note = str(entry.get("fix_note") or "")
         if note == AUTO_CONFLICT_FIX_NOTE:
             labels.add(STATUS_LABELS["merge-conflict"])
+        elif note == AUTO_CI_FIX_NOTE:
+            labels.add(STATUS_LABELS["ci-failed"])
+        elif note == AUTO_UNKNOWN_FIX_NOTE:
+            labels.add(STATUS_LABELS["needs-fix"])
         else:
             labels.add(STATUS_LABELS["needs-fix"])
     elif status in STATUS_LABELS:
@@ -349,7 +354,7 @@ def queue_head(entries: list[dict]) -> dict | None:
 
 
 FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED"}
-HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:merge-conflict", "queue:blocked", FOLD_CONFLICT_LABEL, NEEDS_OWNER_REVIEW_LABEL}
+HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:ci-failed", "queue:merge-conflict", "queue:blocked", FOLD_CONFLICT_LABEL, NEEDS_OWNER_REVIEW_LABEL}
 AUTO_CONFLICT_NOTE_PREFIX = "auto-hold:"
 AUTO_CONFLICT_FIX_NOTE = "auto-hold: merge conflict with base branch — resolve conflict to resume auto-merge"
 AUTO_CI_FIX_NOTE = "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
@@ -503,7 +508,7 @@ def quarantine_conflicting_entries(
         files, mergeable, ci_failed = _cached_live_meta(repo, pr_num, meta_cache)
         if files is None and not mergeable:
             existing_labels = set((pr_labels or {}).get((repo, pr_num), ()))
-            if st == "open" and (STATUS_LABELS["needs-fix"] in existing_labels or STATUS_LABELS["merge-conflict"] in existing_labels):
+            if st == "open" and (STATUS_LABELS["needs-fix"] in existing_labels or STATUS_LABELS["ci-failed"] in existing_labels or STATUS_LABELS["merge-conflict"] in existing_labels):
                 entry["status"] = "needs-fix"
                 entry["fix_note"] = AUTO_UNKNOWN_FIX_NOTE
             continue
@@ -560,6 +565,18 @@ def effective_head(
         if mergeable == "CONFLICTING" or ci_failed:
             continue
         return entry
+    # বাংলা (GAP-11 fix): YAML-এ এন্ট্রি নেই কিন্তু PR-টিতে queue:rank-1 লাবেল আছে →
+    # YAML স্টেল হলে এই fallback প্রাথমিক Rank-1 ফেরত দেয়, পুরো queue হাঁটা থামে না।
+    if pr_labels:
+        for (r, n), labels in pr_labels.items():
+            if r != repo or "queue:rank-1" not in labels:
+                continue
+            if set(labels) & HEAD_HOLD_LABELS:
+                continue
+            _, mergeable, ci_failed = _cached_live_meta(r, n, meta_cache)
+            if mergeable == "CONFLICTING" or ci_failed:
+                continue
+            return {"repo": r, "pr": n, "rank": 1, "status": "open"}
     return None
 
 
@@ -841,7 +858,10 @@ def main() -> int:
             f"reconcile: বাদ={report['dropped']} যোগ={report['added']} পুনর্ক্রম={report['reordered']} হোল্ড={q_report['quarantined']}",
             file=sys.stderr,
         )
-        if not dry and not args.live_queue:
+        # বাংলা (GAP-9 fix): --live-queue + --consolidate (auto-update-open-prs context) এ reconcile
+        # পরিবর্তন YAML-এ write-back করো। PR preflight-এ শুধু label sync হয়, YAML write নয় —
+        # সেখানে auto-update-open-prs commit+push step YAML ঠিক করে দেয়।
+        if not dry and args.consolidate:
             try:
                 with open(QUEUE_PATH, encoding="utf-8") as stream:
                     original = stream.read()
