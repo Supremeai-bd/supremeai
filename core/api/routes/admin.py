@@ -78,6 +78,37 @@ async def update_constitutional_rule(
         ) from e
 
 
+
+# ── D-4 cache-purge contract (#2733/#2830) — module-level SSOT ────────────────
+# বাংলা মন্তব্য: user_session:* এখানে ইচ্ছাকৃতভাবে নেই — ওটা লাইভ tenant state,
+# cache নয়; admin "clear cache" এক ক্লিকে সব ইউজারের সেশন মুছে ফেলা ছিল আসল
+# বাগ (test_integrity_hardening_2733.py D-4 এই চুক্তি পিন করে)। বড় কী-সেট
+# ৫০০-ব্যাচে ডিলিট — মেমরি-বাউন্ডেড flush, এক-নিমেষে পুরো বাফার নয়।
+_CACHE_PURGE_PATTERNS = (
+    "bhasha_bot:*",
+    "user_profile:*",
+    "semantic_cache:*",
+    "cache:*",
+    "health:*",
+)
+_PURGE_BATCH_SIZE = 500
+
+
+async def _purge_cache_patterns(redis_client) -> int:
+    """SCAN-ভিত্তিক (কখনো KEYS নয়) purge; ৫০০-ব্যাচে মেমরি-বাউন্ডেড ডিলিট।"""
+    total = 0
+    batch: list[str] = []
+    for pattern in _CACHE_PURGE_PATTERNS:
+        async for key in redis_client.scan_iter(match=pattern):
+            batch.append(key)
+            if len(batch) >= _PURGE_BATCH_SIZE:
+                total += await redis_client.delete(*batch)
+                batch.clear()
+    if batch:
+        total += await redis_client.delete(*batch)
+    return total
+
+
 @router.post("/actions/{action_type}")
 async def trigger_quick_action(action_type: str, admin_user: dict = Depends(get_current_admin)):
     """Trigger 1-click Quick Actions from Dashboard"""
@@ -108,32 +139,34 @@ async def trigger_quick_action(action_type: str, admin_user: dict = Depends(get_
         redis_client = redis_manager.client
         if redis_client:
             # সেশন ও ওটিপি কী সুরক্ষিত রাখতে শুধুমাত্র সাধারণ ক্যাশ প্যাটার্নগুলো স্ক্যান করে ডিলেট করা হচ্ছে
-            patterns = [
-                "bhasha_bot:*",
-                "user_profile:*",
-                "user_session:*",
-                "semantic_cache:*",
-                "cache:*",
-                "health:*",
-            ]
             total_deleted = 0
             from core.cache.multi_layer_cache import invalidate_session_cache
             from core.swarm_pubsub import swarm_streamer
 
             try:
-                for pattern in patterns:
-                    async for key in redis_client.scan_iter(match=pattern):
-                        total_deleted += await redis_client.delete(key)
+                total_deleted = await _purge_cache_patterns(redis_client)
                 invalidate_session_cache(all_scopes=True)
+            except Exception:
+                logger.exception("Cache purge failed")
+                _admin_action_audit("failed - cache purge incomplete")
+                raise HTTPException(status_code=503, detail="Cache purge incomplete") from None
+            # বাংলা মন্তব্য: worker-notification broadcast হলো best-effort —
+            # purge সফল হওয়ার পরে broadcast ব্যর্থ হলে অ্যাকশন 503 করা ভুল ছিল:
+            # primary effect (cache purge) ইতিমধ্যে সম্পন্ন, 503 দিলে operator
+            # ভুল করে আবার purge চালাত। সৎ message সহ 200 — ব্যর্থতা লগে দৃশ্যমান।
+            notification_note = "active worker invalidation requested."
+            try:
                 await swarm_streamer.broadcast("CACHE_INVALIDATE_REQUESTED", {"scope": "global"})
             except Exception:
-                logger.exception("Cache purge or invalidation notification failed")
-                _admin_action_audit("failed - cache purge or notification incomplete")
-                raise HTTPException(status_code=503, detail="Cache purge or worker notification incomplete") from None
+                logger.warning(
+                    "Worker invalidation broadcast failed after successful cache purge",
+                    exc_info=True,
+                )
+                notification_note = "purge completed; worker invalidation broadcast FAILED (best-effort, workers may serve stale cache until next invalidation)."
             _admin_action_audit("success")
             return {
                 "status": "success",
-                "message": f"Deleted {total_deleted} Redis keys; active worker invalidation requested.",
+                "message": f"Deleted {total_deleted} Redis keys; {notification_note}",
                 "audit_id": audit_id,
             }
         else:

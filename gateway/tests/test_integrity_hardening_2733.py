@@ -26,10 +26,11 @@ def test_d1_stripe_topup_uses_row_lock():
     """Stripe পথে wallet select-এ with_for_update থাকতে হবে (SSLCommerz-এর মতো)।"""
     from pathlib import Path
 
-    # বাংলা মন্তব্য: cwd-নিরপেক্ষ — tests/api/x.py → parents[2] = backend/।
-    src = (Path(__file__).resolve().parents[2] / "api" / "routes" / "billing_api.py").read_text(
-        encoding="utf-8"
-    )
+    # বাংলা মন্তব্য: বর্তমান monorepo layout — billing_api.py এখন core/api/routes/-এ;
+    # পুরোনো parents[2]/"api" পাথ মৃত ছিল (backend/ layout)।
+    src = (
+        Path(__file__).resolve().parents[2] / "core" / "api" / "routes" / "billing_api.py"
+    ).read_text(encoding="utf-8")
     # Stripe handler region: payment_intent.succeeded branch — locate its select
     marker = (
         src.find('"payment_intent.succeeded"')
