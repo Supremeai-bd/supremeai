@@ -24,11 +24,30 @@ from urllib.parse import urlsplit
 import httpx
 
 from ...model_registry import resolve_model_from_env
+from ..response_guard import is_degenerate_repetition
 
 from ..free_route_policy import CATALOG_REQUIRED, approved_route
 from .web_engines import provider_configs as _web_provider_configs
 
 logger = logging.getLogger("supremeai.adapters")
+
+
+def _completion_text(data: Any) -> str:
+    """First textual content of an OpenAI-shaped completion (message or legacy text).
+
+    বাংলা মন্তব্য: quality guard কেবল টেক্সট পরীক্ষা করে — tool-call-only
+    response-এ টেক্সট না থাকলে খালি স্ট্রিং দেয়, যা লুপ নয়। কখনো raise করে না।
+    """
+    try:
+        choices = data.get("choices") if isinstance(data, dict) else None
+        if choices and isinstance(choices[0], dict):
+            msg = choices[0].get("message")
+            if isinstance(msg, dict):
+                return str(msg.get("content") or "")
+            return str(choices[0].get("text") or "")
+    except Exception:  # noqa: BLE001 - the guard must never fail a completion
+        return ""
+    return ""
 
 
 def _default_referer() -> str:
@@ -435,6 +454,18 @@ async def forward_chat_completion(
 
                 # Success path (2xx)
                 if 200 <= status_code < 300:
+                    # বাংলা মন্তব্য (quality-guard): 2xx মানেই ব্যবহারযোগ্য নয় —
+                    # ছোট মডেলের repetition loop ("গরু গরু গরু…") 200 নিয়েই আসে।
+                    # এমন response-কে quality failure ধরে পরের অনুমোদিত মডেলে
+                    # cascade করি; সব মডেল লুপ দিলে 502 ফেরত যায়, যেন কলার
+                    # (app.py-র squad failover) স্লট-স্তরে অন্য provider বেছে নেয়।
+                    if is_degenerate_repetition(_completion_text(data)):
+                        logger.warning(
+                            f"[{provider}] Model {model_name} produced a degenerate repetition loop; cascading to next model."
+                        )
+                        last_status = 502
+                        last_data = {"error": f"Degenerate repetition loop detected from model {model_name}"}
+                        continue
                     if slot and hasattr(slot, "supported_models"):
                         slot.supported_models.add(model_name)
                         slot.preferred_model = model_name

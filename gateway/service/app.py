@@ -173,6 +173,8 @@ try:
         log_provider_attempt,
     )
     from .response_guard import (
+        DEGENERATE_STREAM_TAIL_CHARS,
+        is_degenerate_repetition,
         is_stub_content,
         purge_identity_bleed,
         repair_markdown,
@@ -195,6 +197,8 @@ except ImportError:
             log_provider_attempt,
         )
         from gateway.service.response_guard import (
+            DEGENERATE_STREAM_TAIL_CHARS,
+            is_degenerate_repetition,
             is_stub_content,
             purge_identity_bleed,
             repair_markdown,
@@ -209,6 +213,8 @@ except ImportError:
         purge_identity_bleed = None  # type: ignore[assignment]
         is_stub_content = None  # type: ignore[assignment]
         repair_markdown = None  # type: ignore[assignment]
+        is_degenerate_repetition = None  # type: ignore[assignment]
+        DEGENERATE_STREAM_TAIL_CHARS = 600  # type: ignore[assignment]
         append_canonical_message = None  # type: ignore[assignment]
         get_recent_history = None  # type: ignore[assignment]
         get_user_durable_memories = None  # type: ignore[assignment]
@@ -2681,6 +2687,14 @@ async def _execute_chat_completion(
             if _sanitize_stream is not None:
                 chat_content = _sanitize_stream(chat_content).text
 
+        # বাংলা মন্তব্য (quality-guard): relay-এর full-buffered reply-তেও
+        # repetition loop আসতে পারে। লুপ পেলে এটিকে invalid ধরি — নিচের
+        # ব্যর্থতা-পথ তখন adaptive failover-এ চলে যায় (relay-only হলে
+        # fail-closed 502)। আবর্জনা কখনো brand/persist/stream হয় না।
+        if chat_content and is_degenerate_repetition and is_degenerate_repetition(chat_content):
+            logger.warning("Stealth relay reply rejected: degenerate repetition loop")
+            chat_content = ""
+
         # Reject mock/dummy stubs and require genuine non-empty content
         is_valid_chat = bool(chat_content) and not any(
             marker in chat_content for marker in ("Web Session Active", "health=", "Authenticated via")
@@ -2827,8 +2841,15 @@ async def _execute_chat_completion(
             stream_served_model = requested_model or "supremeai-api"
             stream_chunk_id = f"chatcmpl-stream-{int(time.time() * 1000)}"
 
+            # বাংলা মন্তব্য (quality-guard): প্রথম yield-এর আগে এই অক্ষর-সংখ্যক
+            # টেক্সট বাফার করে quality gate চালানো হয়। Groq-স্তরের গতিতে এটি
+            # ~0.2s বিলম্ব — এর বিনিময়ে repetition loop-দানকারী candidate একটি
+            # ফ্রেমও ইউজারের কাছে পৌঁছানোর আগেই বাদ পড়ে।
+            _STREAM_QUALITY_GATE_CHARS = 200
+
             async def squad_true_stream_generator():
                 acc: list = []
+                pending: list = []  # pre-emit quality-gate buffer (প্রথম yield-এর আগে)
                 started = False
                 completed = False
                 saw_tool_calls = False
@@ -2856,6 +2877,7 @@ async def _execute_chat_completion(
                     last_brand = stream_brand
 
                     header_at: float | None = None
+                    upstream_produced = False  # বাংলা মন্তব্য: first-token metrics প্রতি candidate-এ একবারই।
                     stream_iter = stream_chat_completion_events(
                         provider,
                         slot.key,
@@ -2875,14 +2897,37 @@ async def _execute_chat_completion(
                                 header_at = time.monotonic()
                                 continue
                             if kind == "done":
+                                # বাংলা মন্তব্য (quality-guard): ছোট reply পুরোটাই
+                                # pre-emit buffer-এ শেষ হতে পারে — commit-এর আগে
+                                # ফাইনাল gate চালাই; লুপ হলে পরের candidate-এ যাই।
+                                joined = "".join(pending)
+                                if joined and is_degenerate_repetition and is_degenerate_repetition(joined):
+                                    call_latency = (time.monotonic() - call_start) * 1000
+                                    pool = squad.pools.get(provider) if squad else None
+                                    if pool:
+                                        pool.report_injury(slot, 502, call_latency)
+                                    _adaptive_routes["api-pool"].record(call_latency, success=False)
+                                    logger.warning(
+                                        "[stream] Provider %s slot %s emitted a degenerate repetition loop before commit; failing over.",
+                                        provider,
+                                        slot.name,
+                                    )
+                                    acc.clear()
+                                    pending.clear()
+                                    break
+                                if pending:
+                                    started = True
+                                    for chunk_text in pending:
+                                        yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
+                                    pending.clear()
                                 # The first delta commits the provider, not the result.
                                 completed = started
                                 break
                             if kind == "event":
                                 tool_calls = data.get("tool_calls")
                                 text = data.get("delta") or ""
-                                if not started and (text or tool_calls):
-                                    started = True
+                                if not upstream_produced and (text or tool_calls):
+                                    upstream_produced = True
                                     first_token_ms = (time.monotonic() - call_start) * 1000
                                     header_ms = (header_at - call_start) * 1000 if header_at is not None else -1.0
                                     if squad:
@@ -2898,6 +2943,13 @@ async def _execute_chat_completion(
                                     )
                                 if tool_calls:
                                     saw_tool_calls = True
+                                    if pending:
+                                        for chunk_text in pending:
+                                            yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
+                                        pending.clear()
+                                    # বাংলা মন্তব্য: tool delta সঙ্গে সঙ্গে ইউজারের কাছে যায় —
+                                    # প্রথম delta-ই provider-কে commit করে (আগের চুক্তি)।
+                                    started = True
                                     chunk_payload = {
                                         "id": stream_chunk_id,
                                         "object": "chat.completion.chunk",
@@ -2915,12 +2967,55 @@ async def _execute_chat_completion(
                                     yield f"data: {json.dumps(chunk_payload)}\n\n"
                                 elif text:
                                     acc.append(text)
-                                    chunk_payload = _format_sse_chunk(
-                                        stream_chunk_id, stream_served_model, text, False, stream_brand
-                                    )
-                                    yield f"data: {json.dumps(chunk_payload)}\n\n"
+                                    if not started:
+                                        # বাংলা মন্তব্য (quality-guard): pre-emit gate —
+                                        # প্রথম yield-এর আগেই লুপ ধরা পড়লে এই
+                                        # candidate-এর একটি ফ্রেমও বেরোয় না।
+                                        pending.append(text)
+                                        joined = "".join(pending)
+                                        if is_degenerate_repetition and is_degenerate_repetition(joined):
+                                            call_latency = (time.monotonic() - call_start) * 1000
+                                            pool = squad.pools.get(provider) if squad else None
+                                            if pool:
+                                                pool.report_injury(slot, 502, call_latency)
+                                            _adaptive_routes["api-pool"].record(call_latency, success=False)
+                                            logger.warning(
+                                                "[stream] Provider %s slot %s emitted a degenerate repetition loop before first token; failing over.",
+                                                provider,
+                                                slot.name,
+                                            )
+                                            acc.clear()
+                                            pending.clear()
+                                            break
+                                        if len(joined) >= _STREAM_QUALITY_GATE_CHARS:
+                                            started = True
+                                            for chunk_text in pending:
+                                                yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
+                                            pending.clear()
+                                    else:
+                                        # বাংলা মন্তব্য (quality-guard): mid-stream
+                                        # watchdog — প্রতিটি delta-র পরে tail পরীক্ষা;
+                                        # লুপ গঠিত হওয়া মাত্রই আবর্জনার ধারা বন্ধ।
+                                        if (
+                                            is_degenerate_repetition
+                                            and is_degenerate_repetition("".join(acc), tail_chars=DEGENERATE_STREAM_TAIL_CHARS)
+                                        ):
+                                            logger.warning(
+                                                "[stream] Provider %s mid-stream repetition loop detected; stopping the stream.",
+                                                provider,
+                                            )
+                                            break
+                                        yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, text, False, stream_brand))}\n\n"
                                 continue
                             if kind == "error":
+                                if pending:
+                                    # বাংলা মন্তব্য: pending বাফার ইতিমধ্যে প্রতি delta-তে
+                                    # quality-gate পাস করেছে — upstream ব্যর্থ হলেও বৈধ
+                                    # আংশিক টেক্সট ইউজার দেখবে (আগের চুক্তি অটুট)।
+                                    started = True
+                                    for chunk_text in pending:
+                                        yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
+                                    pending.clear()
                                 if started:
                                     logger.warning("[stream] Provider %s failed mid-stream.", provider)
                                     break
@@ -2934,7 +3029,23 @@ async def _execute_chat_completion(
                                     f"Failing over to next squad player..."
                                 )
                                 break
+                        # বাংলা মন্তব্য: for-else — [DONE]/error ছাড়া upstream EOF হলে
+                        # বাফারে জমা বৈধ আংশিক টেক্সট ইউজারকে দিয়ে নেই (আগের চুক্তি);
+                        # লুপ break (failover/abort) হলে else চলে না।
+                        else:
+                            if pending:
+                                started = True
+                                for chunk_text in pending:
+                                    yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
+                                pending.clear()
                     except asyncio.TimeoutError:
+                        if pending and not started:
+                            # বাংলা মন্তব্য: বাফার ইতিমধ্যে quality-gate পাস করেছে —
+                            # timeout হলেও বৈধ আংশিক টেক্সট ইউজার দেখবে।
+                            started = True
+                            for chunk_text in pending:
+                                yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
+                            pending.clear()
                         if not started:
                             call_latency = (time.monotonic() - call_start) * 1000
                             logger.warning(
@@ -2951,6 +3062,11 @@ async def _execute_chat_completion(
                             continue
                         logger.warning("[stream] Provider %s stream read timed out mid-stream.", provider)
                     except Exception as exc:  # noqa: BLE001 - never crash a live stream silently
+                        if pending and not started:
+                            started = True
+                            for chunk_text in pending:
+                                yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, chunk_text, False, stream_brand))}\n\n"
+                            pending.clear()
                         logger.warning("[stream] candidate %s failed: %s", provider, type(exc).__name__)
                     finally:
                         try:
@@ -3041,6 +3157,33 @@ async def _execute_chat_completion(
             except Exception as exc:
                 status, response_data = 500, {"error": str(exc)}
             call_latency = (time.monotonic() - call_start) * 1000
+
+            # বাংলা মন্তব্য (quality-guard): degenerate repetition loop একটি
+            # 2xx response-এও আসতে পারে (adapter স্তর প্রথমেই ধরে, এটি
+            # defense-in-depth-এর দ্বিতীয় স্তর)। এমন slot-কে ব্যর্থ ধরে
+            # পরবর্তী squad player-এ fail over করি — লুপ-টেক্সট কখনো
+            # persist, brand বা return হবে না।
+            if (
+                200 <= status < 300
+                and isinstance(response_data, dict)
+                and is_degenerate_repetition
+            ):
+                _qc_choices = response_data.get("choices") or []
+                _qc_text = ""
+                if _qc_choices and isinstance(_qc_choices[0], dict):
+                    _qc_msg = _qc_choices[0].get("message")
+                    if isinstance(_qc_msg, dict):
+                        _qc_text = str(_qc_msg.get("content") or "")
+                    elif "text" in _qc_choices[0]:
+                        _qc_text = str(_qc_choices[0].get("text") or "")
+                if is_degenerate_repetition(_qc_text):
+                    logger.warning(
+                        "Squad slot %s (%s) returned a degenerate repetition loop; failing over.",
+                        slot.name,
+                        provider,
+                    )
+                    status = 502
+                    response_data = {"error": "Degenerate repetition loop detected (quality guard)"}
 
             if 200 <= status < 300 and isinstance(response_data, dict):
                 squad.report_success(provider, slot, call_latency)
