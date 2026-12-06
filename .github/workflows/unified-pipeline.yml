@@ -2866,21 +2866,19 @@ jobs:
           echo "Auto-update সারসংক্ষেপ: updated=$updated failed=$failed processed=$processed"
           # বাংলা মন্তব্য: main আপডেট হলে queue:needs-fix ও queue:merge-conflict PR-গুলোও একবার recheck করো —
           # needs-fix-এর ক্ষেত্রে সম্ভব হলে শুধু failed job rerun (`gh run rerun --failed`) করে দ্রুত নিশ্চিত হওয়া।
-          for lbl in "queue:needs-fix" "queue:merge-conflict"; do
-            for nf_pr in $(gh pr list --repo "$REPO" --state open --label "$lbl" --limit 50 --json number --jq '.[].number' 2>/dev/null || true); do
-              if gh pr update-branch "$nf_pr" --repo "$REPO" >/dev/null 2>&1; then
-                echo "Auto-update: $lbl PR #$nf_pr আপডেট হয়েছে (CI recheck হবে)।"
-              elif [ "$lbl" = "queue:needs-fix" ]; then
-                nf_sha=$(gh pr view "$nf_pr" --repo "$REPO" --json headRefOid --jq '.headRefOid' 2>/dev/null || true)
-                if [ -n "$nf_sha" ]; then
-                  failed_run=$(gh run list --repo "$REPO" --commit "$nf_sha" --limit 5 --json databaseId,conclusion --jq '[.[] | select(.conclusion == "failure" or .conclusion == "cancelled")][0].databaseId' 2>/dev/null || true)
-                  if [ -n "$failed_run" ]; then
-                    gh run rerun "$failed_run" --failed --repo "$REPO" >/dev/null 2>&1 && \
-                      echo "Auto-update: queue:needs-fix PR #$nf_pr-এর failed job (run $failed_run) rerun শুরু হয়েছে।" || true
-                  fi
-                fi
+          for nf_pr in $(gh pr list --repo "$REPO" --state open --label "queue:needs-fix" --limit 50 --json number --jq '.[].number' 2>/dev/null || true); do
+            nf_sha=$(gh pr view "$nf_pr" --repo "$REPO" --json headRefOid --jq '.headRefOid' 2>/dev/null || true)
+            if [ -n "$nf_sha" ]; then
+              failed_run=$(gh run list --repo "$REPO" --commit "$nf_sha" --limit 5 --json databaseId,conclusion --jq '[.[] | select(.conclusion == "failure" or .conclusion == "cancelled")][0].databaseId' 2>/dev/null || true)
+              if [ -n "$failed_run" ]; then
+                gh run rerun "$failed_run" --failed --repo "$REPO" >/dev/null 2>&1 && \
+                  echo "Auto-update: queue:needs-fix PR #$nf_pr-এর failed job (run $failed_run) rerun শুরু হয়েছে।" || true
               fi
-            done
+            fi
+          done
+          for mc_pr in $(gh pr list --repo "$REPO" --state open --label "queue:merge-conflict" --limit 50 --json number --jq '.[].number' 2>/dev/null || true); do
+            gh pr update-branch "$mc_pr" --repo "$REPO" >/dev/null 2>&1 && \
+              echo "Auto-update: queue:merge-conflict PR #$mc_pr আপডেট হয়েছে (CI recheck হবে)।" || true
           done
 
   sync-collective-ai-knowledge:
