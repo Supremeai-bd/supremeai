@@ -206,8 +206,8 @@ jobs:
           # অন্য কিছু (2=evidence/label ব্যর্থ) = step fail-closed — অজানা অবস্থা কখনো wait/success নয়।
           if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.action }}" = "synchronize" ] && [ "$CAN_LABEL" = true ]; then
             # বাংলা (PR অটোমেশন ধাপ ২): fix push-এ পুরোনো hold লেবেল সরে — ধাপ ১ থেকে আবার শুরু।
-            # merge-conflict-ও সরে (নইলে sync-এর অপেক্ষায় আটকে থাকে); owner-hold সরে না (Approve লাগে)।
-            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "queue:needs-fix" --remove-label "queue:merge-conflict" >/dev/null 2>&1 || true
+            # merge-conflict/ci-failed-ও সরে (নইলে sync-এর অপেক্ষায় আটকে থাকে); owner-hold সরে না (Approve লাগে)।
+            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "queue:needs-fix" --remove-label "queue:ci-failed" --remove-label "queue:merge-conflict" >/dev/null 2>&1 || true
           fi
           rc=0
           if grep -q -- '--sync-after-check' scripts/ci/sync_pr_queue_labels.py; then
@@ -2794,6 +2794,23 @@ jobs:
         run: |
           # বাংলা: --consolidate = Rank 3+ PR Rank-2 ব্রাঞ্চে merge → follower বন্ধ; কনফ্লিক্টে queue:needs-fix।
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue --consolidate --no-follower-drain
+      - name: Persist reconciled queue YAML to main (GAP-10 fix)
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          # বাংলা (GAP-10 fix): reconcile_entries YAML ফাইলটি local থেকে নতুন করে লিখেছে কিন্তু কখনোই commit/push করেনি।
+          # PR যখন queue:rank-N লাবেল পায় কিন্তু queue YAML-এ এন্ট্রি নেই, effective_head() তাকে দেখতে পায় না →
+          # সে PR আজীবন WAITING থাকে। এই step local checkout থেকে YAML পরিবর্তন চেক করে, ফেরত না হলে commit+push করে।
+          # জবট আগেই main থেকে চলে (push/schedule trigger) — checkout origin/main করলে working-tree পরিবর্তন চলে যাবে।
+          if ! git diff --quiet -- config/pr_pipeline_queue.yaml 2>/dev/null; then
+            git add config/pr_pipeline_queue.yaml
+            git -c user.name="pr-queue-persist[bot]" -c user.email="pr-queue-persist[bot]@users.noreply.github.com" \
+              commit -m "ci: persist reconciled PR queue yaml (GAP-10 fix)"
+            git push origin main
+            echo "Auto-update: YAML পার্থক্য ধরা পড়েল — commit+push করা হয়েছে।"
+          else
+            echo "Auto-update: config/pr_pipeline_queue.yaml-এ পরিবর্তন নেই — persist ব্যর্থতা নেই।"
+          fi
       - name: Bundle pending admin-approval PRs into one (early holds)
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}

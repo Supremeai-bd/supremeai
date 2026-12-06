@@ -17,7 +17,7 @@ REPO = "Supremeai-bd/supremeai"
 AUTO_MERGE = "AUTO_MERGE"
 BLOCKED = "BLOCKED"
 OWNER_REVIEW = "OWNER_REVIEW"
-HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:blocked"}
+HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:ci-failed", "queue:blocked"}
 
 RESOLVE = "resolve-execution-tier"
 LOCAL = "render-heavy-gate"
