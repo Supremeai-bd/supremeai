@@ -1,0 +1,22 @@
+name: 'Fail fast on merge conflicts'
+description: >-
+  Fail the step when the PR has merge conflicts with the base branch.
+  Composite SSOT for the check that used to be copy-pasted 4 times across
+  unified-pipeline.yml jobs.
+inputs:
+  pr-number:
+    description: 'Pull request number to inspect'
+    required: true
+runs:
+  using: 'composite'
+  steps:
+    - env:
+        GH_TOKEN: ${{ github.token }}
+        PR_NUM: ${{ inputs.pr-number }}
+      shell: bash
+      run: |
+        mergeable=$(gh pr view "$PR_NUM" --repo "$GITHUB_REPOSITORY" --json mergeable --jq .mergeable 2>/dev/null || echo "UNKNOWN")
+        if [ "$mergeable" = "CONFLICTING" ]; then
+          echo "::error::PR #$PR_NUM has merge conflicts with base branch. Resolve conflicts first."
+          exit 1
+        fi

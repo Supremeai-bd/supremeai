@@ -1,0 +1,19 @@
+name: 'Enforce LF line endings'
+description: >-
+  Renormalize line endings against .gitattributes and fail the step when CRLF
+  line endings are detected in the tree. Composite SSOT for the check that used
+  to be copy-pasted 9 times across unified-pipeline.yml jobs.
+
+# NOTE: relies on a prior checkout step having run in the same job.
+runs:
+  using: 'composite'
+  steps:
+    - name: Enforce LF line endings (.gitattributes)
+      shell: bash
+      run: |
+        git add --renormalize .
+        if ! git diff --cached --quiet; then
+          echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
+          git diff --cached --name-only
+          exit 1
+        fi

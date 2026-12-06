@@ -1,14 +1,33 @@
 name: "SupremeAI Python Setup (B1)"
-description: "Reusable composite action for checkout + Python 3.11 setup in ops-maintenance.yml"
+description: "Reusable composite action for checkout + Python setup (ops-maintenance.yml)"
 inputs:
   python-version:
     description: "Python version"
     required: false
     default: "3.11"
+  fetch-depth:
+    description: "checkout fetch-depth (1 = actions/checkout default)"
+    required: false
+    default: "1"
+  persist-credentials:
+    description: "checkout persist-credentials (true = actions/checkout default)"
+    required: false
+    default: "true"
+  ref:
+    description: "checkout ref (empty = default branch/sha behavior)"
+    required: false
+    default: ""
 runs:
   using: "composite"
   steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-python@v5
+    # Pins mirror the workflow call sites this action replaces (ops-maintenance.yml):
+    # checkout fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 (v5),
+    # setup-python 6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 (v7).
+    - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      with:
+        fetch-depth: ${{ inputs.fetch-depth }}
+        persist-credentials: ${{ inputs.persist-credentials }}
+        ref: ${{ inputs.ref }}
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
       with:
         python-version: ${{ inputs.python-version }}

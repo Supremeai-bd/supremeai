@@ -264,26 +264,13 @@ jobs:
     steps:
       - name: Fail fast on merge conflicts
         if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUM: ${{ github.event.pull_request.number }}
-        run: |
-          mergeable=$(gh pr view "$PR_NUM" --repo "$GITHUB_REPOSITORY" --json mergeable --jq .mergeable 2>/dev/null || echo "UNKNOWN")
-          if [ "$mergeable" = "CONFLICTING" ]; then
-            echo "::error::PR #$PR_NUM has merge conflicts with base branch. Resolve conflicts first."
-            exit 1
-          fi
+        uses: ./.github/actions/pr-merge-conflict-check
+        with:
+          pr-number: ${{ github.event.pull_request.number }}
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Enforce LF line endings (.gitattributes)
-        run: |
-          git add --renormalize .
-          if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
-            git diff --cached --name-only
-            exit 1
-          fi
+      - uses: ./.github/actions/enforce-lf
       - name: Report on the two public entrypoints (advisory, not a health gate)
         run: |
           python3 -c 'import yaml' || python3 -m pip install 'PyYAML==6.0.3'
@@ -534,26 +521,13 @@ jobs:
     steps:
       - name: Fail fast on merge conflicts
         if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUM: ${{ github.event.pull_request.number }}
-        run: |
-          mergeable=$(gh pr view "$PR_NUM" --repo "$GITHUB_REPOSITORY" --json mergeable --jq .mergeable 2>/dev/null || echo "UNKNOWN")
-          if [ "$mergeable" = "CONFLICTING" ]; then
-            echo "::error::PR #$PR_NUM has merge conflicts with base branch. Resolve conflicts first."
-            exit 1
-          fi
+        uses: ./.github/actions/pr-merge-conflict-check
+        with:
+          pr-number: ${{ github.event.pull_request.number }}
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Enforce LF line endings (.gitattributes)
-        run: |
-          git add --renormalize .
-          if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
-            git diff --cached --name-only
-            exit 1
-          fi
+      - uses: ./.github/actions/enforce-lf
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
@@ -584,14 +558,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Enforce LF line endings (.gitattributes)
-        run: |
-          git add --renormalize .
-          if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
-            git diff --cached --name-only
-            exit 1
-          fi
+      - uses: ./.github/actions/enforce-lf
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
@@ -890,14 +857,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2 # বাংলা: tested merge-এর base parent changed-only diff-এর জন্য যথেষ্ট।
-      - name: Enforce LF line endings (.gitattributes)
-        run: |
-          git add --renormalize .
-          if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
-            git diff --cached --name-only
-            exit 1
-          fi
+      - uses: ./.github/actions/enforce-lf
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
@@ -953,14 +913,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Enforce LF line endings (.gitattributes)
-        run: |
-          git add --renormalize .
-          if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
-            git diff --cached --name-only
-            exit 1
-          fi
+      - uses: ./.github/actions/enforce-lf
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
@@ -2218,15 +2171,9 @@ jobs:
     steps:
       - name: Fail fast on merge conflicts
         if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUM: ${{ github.event.pull_request.number }}
-        run: |
-          mergeable=$(gh pr view "$PR_NUM" --repo "$GITHUB_REPOSITORY" --json mergeable --jq .mergeable 2>/dev/null || echo "UNKNOWN")
-          if [ "$mergeable" = "CONFLICTING" ]; then
-            echo "::error::PR #$PR_NUM has merge conflicts with base branch. Resolve conflicts first."
-            exit 1
-          fi
+        uses: ./.github/actions/pr-merge-conflict-check
+        with:
+          pr-number: ${{ github.event.pull_request.number }}
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
@@ -2439,14 +2386,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Enforce LF line endings (.gitattributes)
-        run: |
-          git add --renormalize .
-          if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
-            git diff --cached --name-only
-            exit 1
-          fi
+      - uses: ./.github/actions/enforce-lf
       - name: Scorer self-test (must stay deterministic)
         run: python evals/golden/run_eval.py --self-test
       - name: Fixture mechanics run (calibration subset, honest coverage label)
@@ -2612,15 +2552,8 @@ jobs:
           # বাংলা: PR lane-এ PR-এর নয়, base (main)-এর script চলে — actions:write token PR কোডের হাতে নয়।
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
           persist-credentials: false
-      - name: Enforce LF line endings (.gitattributes)
+      - uses: ./.github/actions/enforce-lf
         if: github.event_name != 'pull_request'
-        run: |
-          git add --renormalize .
-          if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
-            git diff --cached --name-only
-            exit 1
-          fi
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.11"
@@ -2778,26 +2711,13 @@ jobs:
     steps:
       - name: Fail fast on merge conflicts
         if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUM: ${{ github.event.pull_request.number }}
-        run: |
-          mergeable=$(gh pr view "$PR_NUM" --repo "$GITHUB_REPOSITORY" --json mergeable --jq .mergeable 2>/dev/null || echo "UNKNOWN")
-          if [ "$mergeable" = "CONFLICTING" ]; then
-            echo "::error::PR #$PR_NUM has merge conflicts with base branch. Resolve conflicts first."
-            exit 1
-          fi
+        uses: ./.github/actions/pr-merge-conflict-check
+        with:
+          pr-number: ${{ github.event.pull_request.number }}
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Enforce LF line endings (.gitattributes)
-        run: |
-          git add --renormalize .
-          if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
-            git diff --cached --name-only
-            exit 1
-          fi
+      - uses: ./.github/actions/enforce-lf
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
@@ -2829,14 +2749,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Enforce LF line endings (.gitattributes)
-        run: |
-          git add --renormalize .
-          if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
-            git diff --cached --name-only
-            exit 1
-          fi
+      - uses: ./.github/actions/enforce-lf
       - name: Install queue parser
         run: python3 -m pip install 'PyYAML==6.0.3'
       - name: Reconcile PR queue, sync queue:rank-N labels & auto-consolidate Rank 3+ into Rank 2
