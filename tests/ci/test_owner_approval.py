@@ -221,10 +221,10 @@ def test_precheck_cli_failure_blocks_instead_of_releasing_hold(monkeypatch, tmp_
 
 
 def test_precheck_has_only_metadata_write_permission_on_trusted_base():
-    """বাংলা: hold labels/comments লিখতে issues:write; code/actions push permission নয়।"""
+    """বাংলা: PR hold publication-এ PR metadata write-ও লাগে; code/actions write নয়।"""
     jobs = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text())["jobs"]
     job = jobs["resolve-execution-tier"]
-    assert job["permissions"] == {"contents": "read", "pull-requests": "read", "issues": "write"}
+    assert job["permissions"] == {"contents": "read", "pull-requests": "write", "issues": "write"}
     checkout = job["steps"][0]
     assert checkout["with"]["ref"] == "${{ github.event_name == 'pull_request' && 'main' || github.sha }}"
     step = next(s for s in job["steps"] if s.get("id") == "admin-precheck")
@@ -246,3 +246,43 @@ def test_failed_owner_hold_release_never_reruns_landing():
     with pytest.raises(RuntimeError):
         oa.approved(REPO, 5, "itnjel", api=api)
     assert not base.writes("POST")
+
+
+@pytest.mark.parametrize("args,operation", [
+    (("-X", "POST", f"repos/{REPO}/issues/5/labels"), "POST:labels"),
+    (("-X", "PATCH", f"repos/{REPO}/issues/comments/7"), "PATCH:comments"),
+    ((f"repos/{REPO}/pulls/5/reviews?per_page=100",), "GET:reviews"),
+])
+def test_api_failure_reports_safe_operation_status_not_response_secrets(monkeypatch, args, operation):
+    """বাংলা: suppressed stderr-র বদলে secret-free operation/status; raw response নয়।"""
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(oa.subprocess, "run", lambda *a, **k: SimpleNamespace(
+        returncode=1, stdout="", stderr="sensitive_fixture gh: forbidden (HTTP 403)"))
+    with pytest.raises(oa.GitHubAPIError) as caught:
+        oa.gh(*args)
+    assert operation in str(caught.value) and "403" in str(caught.value)
+    assert "sensitive_fixture" not in str(caught.value) and REPO not in str(caught.value)
+    assert oa.gh(*args, check=False) is None
+
+
+def test_precheck_cli_api_failure_publishes_safe_diagnostic_and_stays_closed(monkeypatch, tmp_path, capsys):
+    output = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+
+    def unavailable(*args, **kwargs):
+        raise oa.GitHubAPIError(("-X", "POST", "repos/private/issues/5/labels"),
+                                "secret_fixture (HTTP 403)")
+
+    monkeypatch.setattr(oa, "precheck", unavailable)
+    assert oa.main(["precheck", "--repo", REPO, "--pr", "5"]) == 1
+    text = capsys.readouterr().out
+    assert "POST:labels" in text and "403" in text
+    assert "secret_fixture" not in text and "repos/private" not in text
+    assert output.read_text().strip() == "held=true"
+
+
+def test_api_failure_unknown_status_does_not_echo_transport_detail():
+    error = oa.GitHubAPIError(("repos/private/pulls/5",), "sensitive transport detail")
+    assert "GET:api" in str(error) and "unknown" in str(error)
+    assert "sensitive" not in str(error)

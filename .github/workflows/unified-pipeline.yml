@@ -141,8 +141,9 @@ jobs:
     # বাংলা: runner/dependency install-এর আগেই live Rank-1 gate; PR code নয়, trusted main।
     permissions:
       contents: read
-      pull-requests: read
-      # বাংলা (#996): trusted-main same-repo precheck hold-এর label/comment লিখবে, code push নয়।
+      # বাংলা (#996): PR metadata-তে hold label/comment লিখি; read scope-এ write endpoint deny হতে পারে।
+      # trusted-main helper-ই চলে; code/actions write বা approval bypass নয়।
+      pull-requests: write
       issues: write
     name: "Tier 1: 4-Level Runner Hierarchy Preflight (<10s)"
     # বাংলা: rollback dispatch-এ preflight skip — ফলে সব gate/deploy job-ও skip (needs chain)।
