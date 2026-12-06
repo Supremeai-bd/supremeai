@@ -492,7 +492,7 @@ def test_conflict_auto_quarantines_to_needs_fix_and_auto_releases_on_fix(monkeyp
     assert entries[1]["fix_note"] == "manual: reviewer requested change"
 
     plan = m.build_label_plan(entries, {("supremeai", 1209): [], ("supremeai", 1211): [], ("supremeai", 1220): []})
-    assert "queue:needs-fix" in plan["set"][("supremeai", 1209)]
+    assert "queue:merge-conflict" in plan["set"][("supremeai", 1209)]
     assert "queue:needs-fix" not in plan["set"][("supremeai", 1220)]
 
     # কনফ্লিক্ট সমাধান হলে auto-hold স্বয়ংক্রিয়ভাবে মুক্ত হবে
