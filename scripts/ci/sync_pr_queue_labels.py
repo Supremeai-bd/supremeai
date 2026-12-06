@@ -565,6 +565,18 @@ def effective_head(
         if mergeable == "CONFLICTING" or ci_failed:
             continue
         return entry
+    # বাংলা (GAP-11 fix): YAML-এ এন্ট্রি নেই কিন্তু PR-টিতে queue:rank-1 লাবেল আছে →
+    # YAML স্টেল হলে এই fallback প্রাথমিক Rank-1 ফেরত দেয়, পুরো queue হাঁটা থামে না।
+    if pr_labels:
+        for (r, n), labels in pr_labels.items():
+            if r != repo or "queue:rank-1" not in labels:
+                continue
+            if set(labels) & HEAD_HOLD_LABELS:
+                continue
+            _, mergeable, ci_failed = _cached_live_meta(r, n, meta_cache)
+            if mergeable == "CONFLICTING" or ci_failed:
+                continue
+            return {"repo": r, "pr": n, "rank": 1, "status": "open"}
     return None
 
 
@@ -846,7 +858,10 @@ def main() -> int:
             f"reconcile: বাদ={report['dropped']} যোগ={report['added']} পুনর্ক্রম={report['reordered']} হোল্ড={q_report['quarantined']}",
             file=sys.stderr,
         )
-        if not dry and not args.live_queue:
+        # বাংলা (GAP-9 fix): --live-queue + --consolidate (auto-update-open-prs context) এ reconcile
+        # পরিবর্তন YAML-এ write-back করো। PR preflight-এ শুধু label sync হয়, YAML write নয় —
+        # সেখানে auto-update-open-prs commit+push step YAML ঠিক করে দেয়।
+        if not dry and args.consolidate:
             try:
                 with open(QUEUE_PATH, encoding="utf-8") as stream:
                     original = stream.read()
