@@ -141,8 +141,9 @@ jobs:
     # বাংলা: runner/dependency install-এর আগেই live Rank-1 gate; PR code নয়, trusted main।
     permissions:
       contents: read
-      pull-requests: read
-      # বাংলা (#996): trusted-main same-repo precheck hold-এর label/comment লিখবে, code push নয়।
+      # বাংলা (#996): PR metadata-তে hold label/comment লিখি; read scope-এ write endpoint deny হতে পারে।
+      # trusted-main helper-ই চলে; code/actions write বা approval bypass নয়।
+      pull-requests: write
       issues: write
     name: "Tier 1: 4-Level Runner Hierarchy Preflight (<10s)"
     # বাংলা: rollback dispatch-এ preflight skip — ফলে সব gate/deploy job-ও skip (needs chain)।
@@ -2466,7 +2467,10 @@ jobs:
           SUPREME_EVAL_TOKEN: ${{ secrets.SUPREME_EVAL_TOKEN }}
         run: |
           if [ -z "$SUPREME_EVAL_ENDPOINT" ]; then
-            echo "SUPREME_EVAL_ENDPOINT is not configured — skipping live golden eval gate."
+            # বাংলা: skip সবুজ থাকে (secret না থাকায় PR আটকানো যায় না), কিন্তু নীরব নয় —
+            # "মান মাপা হয়নি" annotation + summary-তে স্পষ্ট লেখা থাকে (gate status সৎ রাখা)।
+            echo "::warning title=Live golden eval NOT measured::SUPREME_EVAL_ENDPOINT is not configured — model quality was not measured on this run. Set SUPREME_EVAL_ENDPOINT=https://<core-api>/api/chat/get_completion and SUPREME_EVAL_TOKEN."
+            echo "### ⚠️ Live golden eval: NOT MEASURED (SUPREME_EVAL_ENDPOINT not configured)" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           python evals/golden/run_eval.py --provider http --min-accuracy 0.90

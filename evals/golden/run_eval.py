@@ -13,8 +13,15 @@ Providers:
       labels it as such. Cases without a fixture are excluded from accuracy
       and listed as no_fixture (never fabricated PASS — U2).
   http — POSTs {"prompt": ...} to $SUPREME_EVAL_ENDPOINT and reads
-      {"response": ..., "latency_ms": ..., "cost_usd": ...}. For live quality
-      gating wired by admin (see docs/workorders/bridge-20261028-golden-eval-gate.md).
+      {"response": ..., "cost_usd": ...}; latency is measured client-side.
+      Canonical target = the real production chat pipeline:
+          SUPREME_EVAL_ENDPOINT=https://<core-api-host>/api/chat/get_completion
+          SUPREME_EVAL_TOKEN=<JWT of a dedicated eval user>
+      (GitHub secrets of the same names enable the golden-eval-gate job.)
+      Every run sends one fresh X-Session-ID (override: SUPREME_EVAL_SESSION),
+      so the chat cache key never matches an earlier run and session memory
+      starts empty. A response the server still marks `cached: true` is NOT a
+      fresh measurement: it is excluded from scoring and listed (honest U2).
 
 Rubric semantics (see suite meta.rubric_semantics): a case passes iff ALL
 present constraints pass. Matching is case-insensitive on whitespace-normalized
@@ -35,6 +42,7 @@ import re
 import sys
 import time
 import urllib.request
+import uuid
 
 VERDICT_PASS = "GOLDEN_EVAL_VERDICT=PASS"
 VERDICT_FAIL = "GOLDEN_EVAL_VERDICT=FAIL"
@@ -165,10 +173,13 @@ def load_json(path, what):
         sys.exit(2)
 
 
-def http_call(endpoint, prompt):
+def http_call(endpoint, prompt, session_id=None):
+    """Return (response_text, latency_ms, cost_usd, cached)."""
     body = json.dumps({"prompt": prompt}).encode()
     req = urllib.request.Request(endpoint, data=body,
                                  headers={"Content-Type": "application/json"})
+    if session_id:
+        req.add_header("X-Session-ID", session_id)
     if os.environ.get("SUPREME_EVAL_TOKEN"):
         req.add_header("Authorization", "Bearer " + os.environ["SUPREME_EVAL_TOKEN"])
     t0 = time.time()
@@ -177,7 +188,7 @@ def http_call(endpoint, prompt):
     latency_ms = int((time.time() - t0) * 1000)
     resp = data.get("response", "")
     cost = float(data.get("cost_usd", 0.0))
-    return resp, latency_ms, cost
+    return resp, latency_ms, cost, data.get("cached") is True
 
 
 def self_test():
@@ -261,7 +272,8 @@ def main():
             sys.exit(2)
 
     selected = cases[: args.limit] if args.limit > 0 else cases
-    per_cat, results, no_fixture = {}, [], []
+    session_id = os.environ.get("SUPREME_EVAL_SESSION") or f"golden-eval-{uuid.uuid4().hex[:12]}"
+    per_cat, results, no_fixture, cached_excluded = {}, [], [], []
     latencies, costs = [], []
     for c in selected:
         cid, cat, rubric, prompt = c["id"], c["category"], c["rubric"], c["prompt"]
@@ -272,12 +284,15 @@ def main():
             response, lat_ms, cost = fixtures[cid], None, None
         else:
             try:
-                response, lat_ms, cost = http_call(endpoint, prompt)
+                response, lat_ms, cost, cached = http_call(endpoint, prompt, session_id)
             except Exception as e:
                 status = getattr(e, "code", None)
                 detail = f"HTTP {status}" if status is not None else type(e).__name__
                 print(f"exit 2: live provider request failed for case {cid}: {detail}", file=sys.stderr)
                 sys.exit(2)
+            if cached:
+                cached_excluded.append(cid)
+                continue
         if isinstance(lat_ms, int):
             latencies.append(lat_ms)
         if cost is not None:
@@ -300,6 +315,8 @@ def main():
                           if args.provider == "fixture" else "live provider run"),
         "coverage": f"{scored}/{len(selected)}",
         "no_fixture": no_fixture,
+        "cached_excluded": cached_excluded,
+        "session_id": session_id if args.provider == "http" else None,
         "threshold": threshold,
         "scored": scored,
         "passed": passed,
@@ -317,6 +334,9 @@ def main():
           f"accuracy={report['accuracy']:.4f} verdict={report['verdict']}", file=sys.stderr)
     if no_fixture:
         print(f"no_fixture (excluded from scoring, honest U2): {len(no_fixture)} case(s)", file=sys.stderr)
+    if cached_excluded:
+        print(f"cached_excluded (served from cache, not a fresh measurement): {len(cached_excluded)} case(s)",
+              file=sys.stderr)
     for r in report["failed_cases"][:20]:
         print(f"FAIL {r['id']}: {r['fails']}", file=sys.stderr)
     if args.json:

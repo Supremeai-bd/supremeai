@@ -121,6 +121,12 @@ GUARDS: list[list[str]] = [
     # `backend/core/...` literal, crashed with FileNotFoundError on every run,
     # and .env.example drifted 57 vars behind the registry unnoticed.
     ["python", "scripts/ci/generate_env_example.py", "--check"],
+    # launch_package_guard (#1748): config-এ যে package npx/uvx/pipx/docker দিয়ে চালানো হয়
+    # তার প্রতিটি reviewed manifest-এ থাকতে হবে — 14টার মধ্যে 11টা phantom package ধরা
+    # পড়েছিল (slopsquatting ঝুঁকি)। --verify-online শুধু full lane-এ (network)।
+    ["python", "scripts/ci/launch_package_guard.py", "--self-test"],
+    ["python", "scripts/ci/launch_package_guard.py", "--check"],
+    ["python", "scripts/ci/launch_package_guard.py", "--verify-online"],
     ["python", "scripts/ci/service_entrypoint_census.py", "--self-test"],
     ["python", "scripts/ci/service_entrypoint_census.py", "--check"],
     # satellite_residue_guard: #1676 satellite nested-anchor residue detection

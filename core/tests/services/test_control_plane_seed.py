@@ -80,3 +80,13 @@ def test_integration_flags_seeded_off():
     text = SEED.read_text(encoding="utf-8")
     for name in _DB_FLAG_NAMES.values():
         assert f"('{name}', false, 0," in text
+
+
+def test_retired_flags_removed_after_seed():
+    """browser_use/openhands: seed-এ থাকলেও 20261208 পরে চলে row মুছে দেয়, আর runtime আর পড়ে না।"""
+    retire = SEED.with_name("20261208_retire_browser_use_openhands_flags.sql")
+    assert retire.name > SEED.name  # lexical order = apply order
+    sql = retire.read_text(encoding="utf-8")
+    for name in ("browser_use_enabled", "openhands_enabled"):
+        assert name not in _DB_FLAG_NAMES.values()
+        assert f"'{name}'" in sql

@@ -1097,13 +1097,6 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         description="Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review.",
     ),
     ConfigSpec(
-        "OPENHANDS_SERVER_URL",
-        frozenset({ConfigClass.OPTIONAL}),
-        frozenset({ConfigSource.ENV}),
-        frozenset({"backend"}),
-        description="Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review.",
-    ),
-    ConfigSpec(
         "OPENROUTER_RPD_LIMIT",
         frozenset({ConfigClass.OPTIONAL}),
         frozenset({ConfigSource.ENV, ConfigSource.CODE_DEFAULT}),
@@ -1251,13 +1244,6 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         description="Internal admin API secret (P0 fail-closed): required in production/staging, >=12 chars, dev_password_only forbidden, must differ from SUPREMEAI_DOCS_PASSWORD.",
     ),
     ConfigSpec(
-        "SUPREMEAI_BROWSER_USE_ENABLED",
-        frozenset({ConfigClass.OPTIONAL}),
-        frozenset({ConfigSource.ENV, ConfigSource.CODE_DEFAULT}),
-        frozenset({"backend"}),
-        description="Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review.",
-    ),
-    ConfigSpec(
         "SUPREMEAI_DOCS_PASSWORD",
         frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
         frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
@@ -1294,13 +1280,6 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
     ),
     ConfigSpec(
         "SUPREMEAI_MEM0_ENABLED",
-        frozenset({ConfigClass.OPTIONAL}),
-        frozenset({ConfigSource.ENV, ConfigSource.CODE_DEFAULT}),
-        frozenset({"backend"}),
-        description="Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review.",
-    ),
-    ConfigSpec(
-        "SUPREMEAI_OPENHANDS_ENABLED",
         frozenset({ConfigClass.OPTIONAL}),
         frozenset({ConfigSource.ENV, ConfigSource.CODE_DEFAULT}),
         frozenset({"backend"}),
@@ -1405,13 +1384,6 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
     ),
     ConfigSpec(
-        "AIDER_API_KEY",
-        frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
-        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
-        frozenset({"backend"}),
-        description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
-    ),
-    ConfigSpec(
         "ALLOWED_TAKEOVER_TOKENS",
         frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
         frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
@@ -1483,13 +1455,6 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
     ),
     ConfigSpec(
         "CLOUDFLARE_API_KEY",
-        frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
-        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
-        frozenset({"backend"}),
-        description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
-    ),
-    ConfigSpec(
-        "CODEIUM_API_KEY",
         frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
         frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
         frozenset({"backend"}),
@@ -1755,13 +1720,6 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
     ),
     ConfigSpec(
-        "OPENHANDS_API_KEY",
-        frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
-        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
-        frozenset({"backend"}),
-        description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
-    ),
-    ConfigSpec(
         "OPENROUTER_API_KEY",
         frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
         frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
@@ -1790,21 +1748,7 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
     ),
     ConfigSpec(
-        "PLANDEX_API_KEY",
-        frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
-        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
-        frozenset({"backend"}),
-        description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
-    ),
-    ConfigSpec(
         "POSTHOG_API_KEY",
-        frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
-        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
-        frozenset({"backend"}),
-        description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
-    ),
-    ConfigSpec(
-        "PYTHAGORA_API_KEY",
         frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
         frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
         frozenset({"backend"}),
@@ -2018,13 +1962,6 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
     ),
     ConfigSpec(
         "SENTRY_AUTH_TOKEN",
-        frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
-        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
-        frozenset({"backend"}),
-        description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
-    ),
-    ConfigSpec(
-        "SLACK_BOT_TOKEN",
         frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
         frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
         frozenset({"backend"}),
