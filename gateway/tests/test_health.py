@@ -46,13 +46,31 @@ def test_health_ready_returns_ok():
         assert "detail" in body
 
 
-def test_health_check_ok_without_subsystems():
-    # বাংলা: app.state-এ db_pool/redis সাবসিস্টেম না থাকলে 'degraded' ফেরত দেওয়া উচিত (HTTP 503)
+def test_health_check_ok_without_subsystems(monkeypatch):
+    # বাংলা: app.state-এ db_pool/redis সাবসিস্টেম না থাকলে 'degraded' ফেরত দেওয়া উচিত (HTTP 503)
     # বাংলা মন্তব্য (#2613-verification): /health রাউটও DB-সাবসিস্টেম চেকে SQLAlchemy
     # asyncio ইঞ্জিন ছোঁয় — উপরের importorskip-এর মতোই (greenlet অনুপস্থিত → সৎ skip)।
     pytest.importorskip(
         "greenlet", reason="greenlet not installed — required for SQLAlchemy asyncio engine"
     )
+    # বাংলা (M17): "সাবসিস্টেম নেই" অবস্থাটি এখন ইচ্ছাকৃতভাবে ইনজেক্ট করা হয় —
+    # স্যান্ডবক্স/dev পরিবেশে core/database.session.engine ইমপোর্টযোগ্য ও
+    # পৌঁছাযোগ্য (sqlite) হলে /health-এর 200 "healthy" উত্তরই সঠিক সেমান্টিক্স।
+    # টেস্টটি যাচাই করে চুক্তিটি: not_configured → degraded → 503।
+    from api.routes import health as health_mod
+
+    async def _db_not_configured() -> str:
+        return "not_configured"
+
+    async def _redis_not_configured() -> str:
+        return "not_configured"
+
+    monkeypatch.setattr(health_mod, "_check_database", _db_not_configured)
+    monkeypatch.setattr(health_mod, "_check_redis", _redis_not_configured)
+    # is_connected read-only property — আন্তঃস্থ _client None করলেই "unconfigured"।
+    monkeypatch.setattr(health_mod.redis_manager, "_client", None)
+    health_mod._DB_PROBE_CACHE = None  # stale প্রোব-ক্যাশ নিরপেক্ষ করতে
+
     client = TestClient(_build_client())
     resp = client.get("/health")
     assert resp.status_code == 503

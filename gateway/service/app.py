@@ -2673,6 +2673,11 @@ async def _execute_chat_completion(
     trace.lane = decision.route_type
     trace.provider = preferred_provider or (candidates[0][0] if candidates else None)
 
+    # বাংলা (honesty contract): relay ব্যর্থ হলে তার নির্দিষ্ট কারণ শেষ
+    # fallback বার্তায় বহন করা হয় — জেনেরিক "all unavailable" লাইনে root
+    # cause মুছে যায় না (client/operator দুজনেই আসল কারণ দেখবে)।
+    _relay_failure_detail: str | None = None
+
     if use_priority_1:
         w_status, w_response = None, None
         start_time = time.time()
@@ -2873,6 +2878,11 @@ async def _execute_chat_completion(
             success=False,
         )
         logger.warning("Stealth Webhook relay failed or returned no chat reply (status=%s)", w_status)
+        _relay_failure_detail = (
+            str((w_response or {}).get("error") or f"relay returned status {w_status}")
+            if isinstance(w_response, dict)
+            else f"relay returned status {w_status}"
+        )
         if relay_only:
             if _api_fallback_enabled() and squad:
                 # Admin-enabled fallback: serve from the sovereign API pool
@@ -3309,9 +3319,13 @@ async def _execute_chat_completion(
 
             logger.warning(f"Squad slot {slot.name} failed ({status}), failing over to next squad player...")
 
+    _fallback_detail = "All sovereign AI providers and stealth relays are currently unavailable"
+    if _relay_failure_detail:
+        # বাংলা: relay ব্যর্থতার আসল কারণ (timeout/HTTP status) সৎভাবে surface হয়।
+        _fallback_detail = f"{_fallback_detail}; last stealth relay failure: {_relay_failure_detail}"
     raise HTTPException(
         status_code=502,
-        detail="All sovereign AI providers and stealth relays are currently unavailable"
+        detail=_fallback_detail
     )
 
 
