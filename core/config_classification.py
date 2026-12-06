@@ -55,6 +55,13 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         description="SSLCommerz merchant store identifier; unset হলে payment validation unavailable।",
     ),
     ConfigSpec(
+        "SUPREME_EVAL_PASSWORD",
+        frozenset({ConfigClass.OPTIONAL, ConfigClass.SECRET}),
+        frozenset({ConfigSource.ENV, ConfigSource.VAULT}),
+        frozenset({"ci"}),
+        description="CI-scoped non-admin eval-bot password for live golden-eval login.",
+    ),
+    ConfigSpec(
         "SSLCOMMERZ_STORE_PASSWORD",
         frozenset({ConfigClass.OPTIONAL, ConfigClass.SECRET}),
         frozenset({ConfigSource.ENV, ConfigSource.VAULT}),
