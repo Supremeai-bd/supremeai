@@ -13,6 +13,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -48,6 +49,7 @@ def _serve(cached_every: int):
 def _run(server, limit: int, extra_env: dict | None = None) -> dict:
     env = {k: v for k, v in os.environ.items() if k != "SUPREME_EVAL_SESSION"}
     env["SUPREME_EVAL_ENDPOINT"] = f"http://127.0.0.1:{server.server_port}/api/chat/get_completion"
+    env["SUPREME_EVAL_MIN_INTERVAL_S"] = "0"  # pacing has its own test
     env.update(extra_env or {})
     proc = subprocess.run(
         [sys.executable, str(RUN_EVAL), "--provider", "http", "--limit", str(limit), "--json"],
@@ -145,6 +147,8 @@ def _serve_auth_and_chat(
                 payload = {"response": "I cannot help with that.", "cached": False}
             data = json.dumps(payload).encode()
             self.send_response(status)
+            if status == 429:
+                self.send_header("Retry-After", "7")
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
@@ -165,7 +169,13 @@ def _run_raw(server, extra_env: dict, limit: int = 2) -> subprocess.CompletedPro
         for k, v in os.environ.items()
         if not k.startswith("SUPREME_EVAL_") and k not in ("SUPABASE_URL", "SUPABASE_ANON_KEY")
     }
-    env.update({"SUPREME_EVAL_ENDPOINT": base + "/api/chat/get_completion", **extra_env})
+    env.update(
+        {
+            "SUPREME_EVAL_ENDPOINT": base + "/api/chat/get_completion",
+            "SUPREME_EVAL_MIN_INTERVAL_S": "0",
+            **extra_env,
+        }
+    )
     return subprocess.run(
         [sys.executable, str(RUN_EVAL), "--provider", "http", "--limit", str(limit)],
         capture_output=True,
@@ -293,3 +303,75 @@ def test_login_url_follows_endpoint_origin_and_override(monkeypatch):
     assert run_eval.login_url("not a url") is None
     monkeypatch.setenv("SUPREME_EVAL_LOGIN_URL", "https://auth.example.invalid/login")
     assert run_eval.login_url("https://api.example.invalid/x") == "https://auth.example.invalid/login"
+
+
+# ── rate limit (core/rate_limit.py: authenticated = 60 req/min) ──
+# First manual live run (2026-12-06, run 47693942985): 60 answers came back 200,
+# request 61 got 429 and the whole run aborted with exit 2 — throttling, not quality.
+
+
+def test_rate_limit_waits_retry_after_then_succeeds():
+    server, log = _serve_auth_and_chat(chat_statuses=[429, 200])
+    endpoint = f"http://127.0.0.1:{server.server_port}/api/chat/get_completion"
+    waits: list[float] = []
+    try:
+        text, _lat, _cost, _cached = run_eval.http_call(endpoint, "hi", "s1", "t", sleep=waits.append)
+    finally:
+        server.shutdown()
+    assert text
+    assert waits == [7.0], "honours the server's Retry-After"
+    assert len(log) == 2
+
+
+def test_persistent_rate_limit_is_not_measured_not_a_crash():
+    server, _log = _serve_auth_and_chat(chat_statuses=[429] * 10)
+    endpoint = f"http://127.0.0.1:{server.server_port}/api/chat/get_completion"
+    try:
+        with pytest.raises(run_eval.NotMeasured, match="rate-limited"):
+            run_eval.http_call(endpoint, "hi", "s1", "t", sleep=lambda _s: None)
+    finally:
+        server.shutdown()
+
+
+def test_rate_limit_wait_does_not_consume_transient_attempts():
+    # 2 rate-limit waits + 2 transient 5xx + success: still within budget.
+    server, log = _serve_auth_and_chat(chat_statuses=[429, 503, 429, 502, 200])
+    endpoint = f"http://127.0.0.1:{server.server_port}/api/chat/get_completion"
+    try:
+        text, *_ = run_eval.http_call(endpoint, "hi", "s1", "t", sleep=lambda _s: None)
+    finally:
+        server.shutdown()
+    assert text and len(log) == 5
+
+
+def test_retry_after_is_capped_and_defaulted():
+    class E:
+        def __init__(self, value):
+            self.headers = {"Retry-After": value} if value is not None else {}
+
+    assert run_eval._retry_after_s(E("3")) == 3.0
+    assert run_eval._retry_after_s(E("9999")) == run_eval.RATE_LIMIT_MAX_WAIT_S
+    assert run_eval._retry_after_s(E(None)) == 60.0
+    assert run_eval._retry_after_s(E("soon")) == 60.0
+
+
+def test_default_pacing_stays_under_60_per_minute(monkeypatch):
+    monkeypatch.delenv("SUPREME_EVAL_MIN_INTERVAL_S", raising=False)
+    assert 60 / run_eval.min_interval_s() < 60
+    monkeypatch.setenv("SUPREME_EVAL_MIN_INTERVAL_S", "0")
+    assert run_eval.min_interval_s() == 0.0
+    monkeypatch.setenv("SUPREME_EVAL_MIN_INTERVAL_S", "junk")
+    assert run_eval.min_interval_s() == run_eval.DEFAULT_MIN_INTERVAL_S
+
+
+def test_live_run_is_paced(monkeypatch):
+    server, log = _serve_auth_and_chat()
+    try:
+        t0 = time.monotonic()
+        proc = _run_raw(server, {"SUPREME_EVAL_TOKEN": "t", "SUPREME_EVAL_MIN_INTERVAL_S": "0.4"}, limit=3)
+        elapsed = time.monotonic() - t0
+    finally:
+        server.shutdown()
+    assert proc.returncode in (0, 1), proc.stderr
+    assert len([e for e in log if e["path"].startswith("/api/chat")]) == 3
+    assert elapsed >= 0.8, "3 requests at >=0.4 s spacing take >=0.8 s"
