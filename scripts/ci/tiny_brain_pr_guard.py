@@ -112,7 +112,6 @@ AGENT_PATHS = {
     ".gitleaks.toml",
     ".pre-commit-config.yaml",
     "core/agent_tool_policy.py",
-    "core/config/.pre-commit-config.yaml",
     "core/mcp_allowlist.py",
     "core/plugins/permission_manager.py",
     "core/tools/headless_agent_registry.py",
@@ -140,7 +139,7 @@ AGENT_RULE_FILENAMES = {"agents.md", "claude.md", "gemini.md", ".cursorrules", "
 # বাংলা: hook যে স্ক্রিপ্টগুলো চালায় — তালিকা trusted base-এর hook/roster ফাইল থেকেই পড়া হয় (PR নিজে বদলাতে পারে না)।
 HOOK_SOURCE_FILES = (
     ".githooks/pre-push", "scripts/git/pre-push", ".pre-commit-config.yaml",
-    "core/config/.pre-commit-config.yaml", "scripts/ci/run_all_guards.py",
+    "scripts/ci/run_all_guards.py",
 )
 _HOOK_SCRIPT = re.compile(r"(?<![\w./-])((?:\.github/)?(?:scripts|core|gateway|tools)/[A-Za-z0-9_./-]+\.(?:py|sh|mjs|js|ts))\b")
 _HOOK_SURFACE: frozenset[str] | None = None

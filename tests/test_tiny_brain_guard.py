@@ -668,7 +668,7 @@ def test_patch_to_files_shapes_like_github_and_rejects_binary():
 @pytest.mark.parametrize("path", [
     "AGENTS.md", "core/AGENTS.md", "vscode/AGENTS.md", "CLAUDE.md", ".agents/rules/minimal-elegance.md",
     ".agents/skills/debugger/SKILL.md", ".kilo/kilo.jsonc", "mcp.json", ".github/copilot-instructions.md",
-    ".githooks/pre-push", "scripts/git/pre-push", ".pre-commit-config.yaml", "core/config/.pre-commit-config.yaml",
+    ".githooks/pre-push", "scripts/git/pre-push", ".pre-commit-config.yaml",
     ".gitleaks.toml", "scripts/ci/run_all_guards.py", "scripts/ops/activate_githooks.py",
     "infrastructure/mcp-control-plane/src/tools/github.tools.ts",
     "infrastructure/mcp-control-plane/src/registry/capability.registry.ts",
