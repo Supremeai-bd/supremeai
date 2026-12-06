@@ -21,14 +21,21 @@ Providers:
           SUPREME_EVAL_ENDPOINT=https://<core-api-host>/api/chat/get_completion
           SUPREME_EVAL_TOKEN=<JWT of a dedicated eval user>
       (GitHub secrets of the same names enable the golden-eval-gate job.)
-      Auth (owner 2026-12-06): a Supabase access token lives 1 hour, so a
-      static SUPREME_EVAL_TOKEN goes stale. Preferred: mint a fresh token per
-      run by password grant for the dedicated NON-admin eval user —
-          SUPREME_EVAL_EMAIL, SUPREME_EVAL_PASSWORD, SUPABASE_URL, SUPABASE_ANON_KEY
-      When those four are set they win; otherwise SUPREME_EVAL_TOKEN is used
-      (handy for a local one-off run with a token you just copied). Neither
-      the password nor the token is ever printed; under GitHub Actions the
-      minted token is registered with ::add-mask:: first.
+      Auth (owner 2026-12-06): a static token goes stale (access tokens are
+      short-lived), so the preferred path mints a fresh one per run for the
+      dedicated NON-admin eval user via the backend's OWN login route —
+          SUPREME_EVAL_EMAIL, SUPREME_EVAL_PASSWORD
+      POST {origin of SUPREME_EVAL_ENDPOINT}/api/v1/auths/signin (the Studio
+      sign-in route; override the URL with SUPREME_EVAL_LOGIN_URL). The backend
+      verifies the password with Supabase server-side and returns its own
+      HS256 token (iss=supremeai, aud=supremeai-api) — the only kind
+      AuthMiddleware accepts. /api/v1/auth/login is NOT used: its EmailStr
+      field rejects the eval user's reserved .local domain (422). A raw Supabase
+      access token (auth/v1/token) is ALWAYS rejected with 401, so it is not
+      used (#1753 follow-up). When email+password are set they win; otherwise
+      SUPREME_EVAL_TOKEN is used (handy for a local one-off run). Neither the
+      password nor the token is ever printed; under GitHub Actions the minted
+      token is registered with ::add-mask:: first.
       Every run sends one fresh X-Session-ID (override: SUPREME_EVAL_SESSION),
       so the chat cache key never matches an earlier run and session memory
       starts empty. A response the server still marks `cached: true` is NOT a
@@ -53,6 +60,7 @@ import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 
@@ -75,26 +83,51 @@ def not_measured(reason: str):
     sys.exit(EXIT_NOT_MEASURED)
 
 
-def mint_token():
-    """Password-grant a fresh access token for the eval user, or None if not configured."""
-    names = ("SUPREME_EVAL_EMAIL", "SUPREME_EVAL_PASSWORD", "SUPABASE_URL", "SUPABASE_ANON_KEY")
-    vals = [os.environ.get(n, "").strip() for n in names]
-    if not all(vals):
+def login_url(endpoint):
+    """Backend login route on the same origin as the eval endpoint."""
+    override = os.environ.get("SUPREME_EVAL_LOGIN_URL", "").strip()
+    if override:
+        return override
+    parts = urllib.parse.urlsplit(endpoint or "")
+    if not parts.scheme or not parts.netloc:
         return None
-    email, password, base, anon = vals
-    req = urllib.request.Request(
-        base.rstrip("/") + "/auth/v1/token?grant_type=password",
-        data=json.dumps({"email": email, "password": password}).encode(),
-        headers={"Content-Type": "application/json", "apikey": anon},
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            token = json.loads(r.read().decode()).get("access_token")
-    except Exception as e:  # never echo the body: it may contain the request
-        status = getattr(e, "code", None)
-        raise NotMeasured(f"eval-user login failed ({'HTTP %s' % status if status else type(e).__name__})") from None
+    return f"{parts.scheme}://{parts.netloc}/api/v1/auths/signin"
+
+
+def mint_token(endpoint=None, sleep=time.sleep):
+    """Log the eval user in through the backend; return its access token, or None if not configured.
+
+    4xx (401 bad password, 429 rate limit, ...) is never retried; network
+    errors and 5xx (Render waking up) are retried like http_call.
+    """
+    email = os.environ.get("SUPREME_EVAL_EMAIL", "").strip()
+    password = os.environ.get("SUPREME_EVAL_PASSWORD", "")
+    if not email or not password:
+        return None
+    url = login_url(endpoint if endpoint is not None else os.environ.get("SUPREME_EVAL_ENDPOINT", ""))
+    if not url:
+        raise NotMeasured("cannot derive the login URL from SUPREME_EVAL_ENDPOINT")
+    body = json.dumps({"email": email, "password": password}).encode()
+    reason = "no attempt"
+    for attempt in range(HTTP_ATTEMPTS):
+        req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                data = json.loads(r.read().decode())
+            token = data.get("token") or data.get("access_token")
+            break
+        except urllib.error.HTTPError as e:  # never echo the body
+            if e.code < 500:
+                raise NotMeasured(f"eval-user login failed (HTTP {e.code})") from None
+            reason = f"HTTP {e.code}"
+        except Exception as e:
+            reason = type(e).__name__
+        if attempt + 1 < HTTP_ATTEMPTS:
+            sleep(HTTP_BACKOFF_S[min(attempt, len(HTTP_BACKOFF_S) - 1)])
+    else:
+        raise NotMeasured(f"eval-user login unavailable after {HTTP_ATTEMPTS} attempts ({reason})")
     if not token:
-        raise NotMeasured("eval-user login returned no access_token")
+        raise NotMeasured("eval-user login returned no token")
     if os.environ.get("GITHUB_ACTIONS") == "true":
         print(f"::add-mask::{token}")
     return token
@@ -375,7 +408,7 @@ def main():
     token = None
     if args.provider == "http":
         try:
-            token = mint_token()
+            token = mint_token(endpoint)
         except NotMeasured as e:
             not_measured(str(e))
     per_cat, results, no_fixture, cached_excluded = {}, [], [], []

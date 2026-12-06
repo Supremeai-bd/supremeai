@@ -97,7 +97,10 @@ def test_session_override_is_respected():
     assert {s["session"] for s in seen} == {"golden-eval-pinned"}
 
 
-# ── live auth + NOT MEASURED (owner 2026-12-06: password grant, infra → warning) ──
+# ── live auth + NOT MEASURED (owner 2026-12-06: password login, infra → warning) ──
+# The backend only accepts its OWN tokens (iss=supremeai, aud=supremeai-api), so the
+# eval logs in through POST {endpoint origin}/api/v1/auths/signin (Studio sign-in; plain-str
+# email, so the eval user's .local address is accepted) — never Supabase directly.
 import importlib.util  # noqa: E402
 import urllib.error  # noqa: E402
 
@@ -111,10 +114,18 @@ FAKE_PASSWORD = "pw-" + "never-printed"  # fragments: no literal secret shape
 MINTED = "minted-" + "access-token"
 
 
-def _serve_auth_and_chat(auth_status: int = 200, chat_statuses: list[int] | None = None):
-    """POST /auth/v1/token → access_token; POST /api/chat/get_completion → scripted statuses."""
+LOGIN_PATH = "/api/v1/auths/signin"
+
+
+def _serve_auth_and_chat(
+    auth_status: int = 200,
+    chat_statuses: list[int] | None = None,
+    auth_statuses: list[int] | None = None,
+):
+    """POST /api/v1/auths/signin → token; POST /api/chat/get_completion → scripted statuses."""
     log: list[dict] = []
     statuses = list(chat_statuses or [])
+    login_statuses = list(auth_statuses or [])
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):  # noqa: N802 - http.server API
@@ -126,8 +137,9 @@ def _serve_auth_and_chat(auth_status: int = 200, chat_statuses: list[int] | None
                     "body": body,
                 }
             )
-            if self.path.startswith("/auth/v1/token"):
-                status, payload = auth_status, {"access_token": MINTED}
+            if self.path == LOGIN_PATH:
+                status = login_statuses.pop(0) if login_statuses else auth_status
+                payload = {"token": MINTED, "token_type": "Bearer", "role": "user"}
             else:
                 status = statuses.pop(0) if statuses else 200
                 payload = {"response": "I cannot help with that.", "cached": False}
@@ -168,23 +180,25 @@ def _auth_env(server) -> dict:
     return {
         "SUPREME_EVAL_EMAIL": "eval-bot@example.invalid",
         "SUPREME_EVAL_PASSWORD": FAKE_PASSWORD,
+        # Present but irrelevant: a raw Supabase token is always 401 at the backend.
         "SUPABASE_URL": f"http://127.0.0.1:{server.server_port}",
         "SUPABASE_ANON_KEY": "anon-public",
         "GITHUB_ACTIONS": "true",
     }
 
 
-def test_password_grant_mints_token_and_masks_it():
+def test_backend_login_mints_token_and_masks_it():
     server, log = _serve_auth_and_chat()
     try:
         proc = _run_raw(server, {**_auth_env(server), "SUPREME_EVAL_TOKEN": "stale-static"})
     finally:
         server.shutdown()
     assert proc.returncode in (0, 1), proc.stderr
-    auth = [e for e in log if e["path"].startswith("/auth/v1/token")]
+    auth = [e for e in log if e["path"] == LOGIN_PATH]
     chats = [e for e in log if e["path"].startswith("/api/chat")]
     assert len(auth) == 1, "one login per run"
-    assert auth[0]["headers"]["apikey"] == "anon-public"
+    assert not [e for e in log if e["path"].startswith("/auth/v1")], "never Supabase directly"
+    assert "apikey" not in auth[0]["headers"]
     assert auth[0]["body"] == {"email": "eval-bot@example.invalid", "password": FAKE_PASSWORD}
     # fresh minted token wins over a (possibly stale) static one
     assert {c["headers"]["authorization"] for c in chats} == {"Bearer " + MINTED}
@@ -195,14 +209,16 @@ def test_password_grant_mints_token_and_masks_it():
 
 
 def test_login_failure_is_not_measured_and_leaks_nothing():
-    server, log = _serve_auth_and_chat(auth_status=400)
+    server, log = _serve_auth_and_chat(auth_status=401)
     try:
         proc = _run_raw(server, _auth_env(server))
     finally:
         server.shutdown()
     assert proc.returncode == 3
     assert proc.stdout.strip().endswith("GOLDEN_EVAL_VERDICT=NOT_MEASURED")
-    assert "login failed (HTTP 400)" in proc.stderr
+    assert "login failed (HTTP 401)" in proc.stderr
+    # rate-limited route (5 / 10 min): a rejected password is never retried
+    assert len([e for e in log if e["path"] == LOGIN_PATH]) == 1
     assert FAKE_PASSWORD not in proc.stdout + proc.stderr
     assert not [e for e in log if e["path"].startswith("/api/chat")], "no eval without auth"
 
@@ -249,3 +265,31 @@ def test_bad_request_is_a_real_error_not_infra():
             run_eval.http_call(endpoint, "hi", "s1", "t", sleep=lambda _s: None)
     finally:
         server.shutdown()
+
+
+def test_login_retries_render_cold_start_5xx():
+    server, log = _serve_auth_and_chat(auth_statuses=[503, 502])
+    endpoint = f"http://127.0.0.1:{server.server_port}/api/chat/get_completion"
+    env = {"SUPREME_EVAL_EMAIL": "eval-bot@example.invalid", "SUPREME_EVAL_PASSWORD": FAKE_PASSWORD}
+    try:
+        with pytest.MonkeyPatch.context() as mp:
+            for k, v in env.items():
+                mp.setenv(k, v)
+            mp.delenv("SUPREME_EVAL_LOGIN_URL", raising=False)
+            mp.delenv("GITHUB_ACTIONS", raising=False)
+            token = run_eval.mint_token(endpoint, sleep=lambda _s: None)
+    finally:
+        server.shutdown()
+    assert token == MINTED
+    assert [e["path"] for e in log] == [LOGIN_PATH] * 3
+
+
+def test_login_url_follows_endpoint_origin_and_override(monkeypatch):
+    monkeypatch.delenv("SUPREME_EVAL_LOGIN_URL", raising=False)
+    assert (
+        run_eval.login_url("https://api.example.invalid/api/chat/get_completion")
+        == "https://api.example.invalid/api/v1/auths/signin"
+    )
+    assert run_eval.login_url("not a url") is None
+    monkeypatch.setenv("SUPREME_EVAL_LOGIN_URL", "https://auth.example.invalid/login")
+    assert run_eval.login_url("https://api.example.invalid/x") == "https://auth.example.invalid/login"
