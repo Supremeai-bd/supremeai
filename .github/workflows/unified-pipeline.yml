@@ -2457,11 +2457,11 @@ jobs:
     runs-on: ubuntu-24.04
     # 100 live LLM calls (sequential) + Render free-tier cold start (~1 min) + retries.
     timeout-minutes: 25
-    # বাংলা: PR-এ শুধু দ্রুত golden-eval-harness (~10s) চলে; ১০০টি লাইভ LLM কলের golden-eval-gate
-    # শুধু post-deploy (push to main), nightly (schedule) ও manual (workflow_dispatch)-এ চলে,
-    # কারণ PR-এর কোড তখনো live deploy হয়নি এবং এতে PR মার্জ ১০-২০ মিনিট আটকে থাকত।
+    # বাংলা: PR ও main push-এ শুধু দ্রুত golden-eval-harness (~10s) চলে; ১০০টি লাইভ LLM কলের
+    # golden-eval-gate শুধু nightly (schedule) ও manual (workflow_dispatch)-এ চলে,
+    # যাতে PR ও main deploy ১০-২০ মিনিট আটকে না থাকে।
     needs: [golden-eval-harness, deploy-render-services]
-    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.golden-eval-harness.result == 'success' }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.golden-eval-harness.result == 'success' }}
     steps:
       # Candidate fixture mechanics run in the separate unprivileged job.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
