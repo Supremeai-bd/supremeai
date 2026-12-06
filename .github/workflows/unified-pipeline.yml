@@ -1021,10 +1021,7 @@ jobs:
     needs: [guardian-preflight, fatal-gate, codeql, resolve-execution-tier, fast-gate, runtime-readiness, render-heavy-gate-fallback, syntax-and-governance-gate, golden-eval-gate, edge-gateway-gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
-    permissions:
-      contents: read
-      pull-requests: write
-      issues: write
+    permissions: {}
     steps:
       - name: Require successful verification of this run's merge revision
         env:
@@ -1039,19 +1036,6 @@ jobs:
               raise SystemExit(f"PR verification did not pass on the hosted lane: {', '.join(failed)}")
           print(f"PR verification passed at {os.environ['GITHUB_SHA']}")
           PY
-      - name: Sync queue:needs-fix label on PR verification failure
-        if: failure()
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: main
-          persist-credentials: false
-      - name: Apply queue:needs-fix on failure
-        if: failure()
-        env:
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
-        run: |
-          python3 -m pip install --quiet PyYAML==6.0.3
-          python3 scripts/ci/sync_pr_queue_labels.py --live-queue || true
 
   ai-evaluate-and-approve:
     name: "PR Landing Decision"
@@ -2830,7 +2814,7 @@ jobs:
           ' "$next")
           if [ -z "$ordered" ]; then
             echo "Auto-update: এই repo-তে নির্বাচিত BEHIND Rank-1 PR নেই — তবুও Rank-1 আটকে থাকলে rerun চেক করা হচ্ছে।"
-            r1_num=$(gh pr list --repo "$REPO" --state open --label queue:rank-1 --limit 1 --json number --jq '.[0].number' 2>/dev/null || true)
+            r1_num=$(gh pr list --repo "$REPO" --state open --label queue:rank-1 --limit 1 --json number --jq '.[0].number' 2>/dev/null | grep -E '^[0-9]+$' | head -n1 || true)
             if [ -n "$r1_num" ]; then
               r1_sha=$(gh pr view "$r1_num" --repo "$REPO" --json headRefOid --jq '.headRefOid' 2>/dev/null || true)
               if [ -n "$r1_sha" ]; then
@@ -2866,7 +2850,7 @@ jobs:
           echo "Auto-update সারসংক্ষেপ: updated=$updated failed=$failed processed=$processed"
           # বাংলা মন্তব্য: main আপডেট হলে queue:needs-fix ও queue:merge-conflict PR-গুলোও একবার recheck করো —
           # needs-fix-এর ক্ষেত্রে সম্ভব হলে শুধু failed job rerun (`gh run rerun --failed`) করে দ্রুত নিশ্চিত হওয়া।
-          for nf_pr in $(gh pr list --repo "$REPO" --state open --label "queue:needs-fix" --limit 50 --json number --jq '.[].number' 2>/dev/null || true); do
+          for nf_pr in $(gh pr list --repo "$REPO" --state open --label "queue:needs-fix" --limit 50 --json number --jq '.[].number' 2>/dev/null | grep -E '^[0-9]+$' || true); do
             nf_sha=$(gh pr view "$nf_pr" --repo "$REPO" --json headRefOid --jq '.headRefOid' 2>/dev/null || true)
             if [ -n "$nf_sha" ]; then
               failed_run=$(gh run list --repo "$REPO" --commit "$nf_sha" --limit 5 --json databaseId,conclusion --jq '[.[] | select(.conclusion == "failure" or .conclusion == "cancelled")][0].databaseId' 2>/dev/null || true)
@@ -2876,7 +2860,7 @@ jobs:
               fi
             fi
           done
-          for mc_pr in $(gh pr list --repo "$REPO" --state open --label "queue:merge-conflict" --limit 50 --json number --jq '.[].number' 2>/dev/null || true); do
+          for mc_pr in $(gh pr list --repo "$REPO" --state open --label "queue:merge-conflict" --limit 50 --json number --jq '.[].number' 2>/dev/null | grep -E '^[0-9]+$' || true); do
             gh pr update-branch "$mc_pr" --repo "$REPO" >/dev/null 2>&1 && \
               echo "Auto-update: queue:merge-conflict PR #$mc_pr আপডেট হয়েছে (CI recheck হবে)।" || true
           done
