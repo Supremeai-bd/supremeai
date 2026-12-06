@@ -994,8 +994,22 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
+      contents: read
+      pull-requests: write
+      issues: write
       actions: write
     steps:
+      - name: Checkout main for queue label sync
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Sync queue:needs-fix label before fail-fast cancel
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+        run: |
+          python3 -m pip install --quiet PyYAML==6.0.3
+          python3 scripts/ci/sync_pr_queue_labels.py --live-queue || true
       - name: Cancel remaining jobs in this workflow run
         env:
           GH_TOKEN: ${{ github.token }}
