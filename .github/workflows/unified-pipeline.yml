@@ -2464,16 +2464,15 @@ jobs:
           persist-credentials: false
       - name: Live golden eval (90% quality threshold; infra outage = warning)
         # বাংলা (owner 2026-12-06): PR, nightly schedule (03:00 BD) আর manual "Run workflow"
-        # — তিনটাই এই একই job। token প্রতি run-এ নতুন mint হয় (non-admin eval user-এর
-        # password grant), কারণ Supabase access token ১ ঘণ্টায় মরে যায়। মান ৯০%-এর নিচে
-        # নামলে fail; Render ঘুমিয়ে থাকা/login ব্যর্থ = "NOT MEASURED" warning, PR আটকায় না।
+        # — তিনটাই এই একই job। token প্রতি run-এ নতুন mint হয়: non-admin eval user backend-এর
+        # নিজস্ব /api/v1/auths/signin-এ login করে (সরাসরি Supabase token backend সবসময় 401 দেয়)।
+        # মান ৯০%-এর নিচে নামলে fail; Render ঘুমিয়ে থাকা/login ব্যর্থ = "NOT MEASURED" warning,
+        # PR আটকায় না। warning-এ আসল কারণ (HTTP code) দেখায় — secret কখনো নয়।
         env:
           SUPREME_EVAL_ENDPOINT: ${{ secrets.SUPREME_EVAL_ENDPOINT }}
           SUPREME_EVAL_TOKEN: ${{ secrets.SUPREME_EVAL_TOKEN }}
           SUPREME_EVAL_EMAIL: ${{ secrets.SUPREME_EVAL_EMAIL }}
           SUPREME_EVAL_PASSWORD: ${{ secrets.SUPREME_EVAL_PASSWORD }}
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           not_measured() {
             echo "::warning title=Live golden eval NOT measured::$1"
@@ -2483,8 +2482,8 @@ jobs:
           if [ -z "$SUPREME_EVAL_ENDPOINT" ]; then
             not_measured "SUPREME_EVAL_ENDPOINT is not configured (https://<core-api>/api/chat/get_completion)."
           fi
-          if [ -z "$SUPREME_EVAL_TOKEN" ] && { [ -z "$SUPREME_EVAL_EMAIL" ] || [ -z "$SUPREME_EVAL_PASSWORD" ] || [ -z "$SUPABASE_ANON_KEY" ]; }; then
-            not_measured "no eval credentials (set SUPREME_EVAL_EMAIL + SUPREME_EVAL_PASSWORD + SUPABASE_ANON_KEY)."
+          if [ -z "$SUPREME_EVAL_TOKEN" ] && { [ -z "$SUPREME_EVAL_EMAIL" ] || [ -z "$SUPREME_EVAL_PASSWORD" ]; }; then
+            not_measured "no eval credentials (set SUPREME_EVAL_EMAIL + SUPREME_EVAL_PASSWORD)."
           fi
           # The scorer comes from the trusted base checkout; until this contract lands on
           # main, a base runner without NOT_MEASURED/minting support must not block PRs.
@@ -2492,11 +2491,14 @@ jobs:
             not_measured "base-branch run_eval.py predates live auth support."
           fi
           set +e
-          python evals/golden/run_eval.py --provider http --min-accuracy 0.90 --summary-md "$GITHUB_STEP_SUMMARY"
+          python evals/golden/run_eval.py --provider http --min-accuracy 0.90 --summary-md "$GITHUB_STEP_SUMMARY" 2> eval_stderr.txt
           rc=$?
           set -e
+          cat eval_stderr.txt >&2
           if [ "$rc" -eq 3 ]; then
-            not_measured "eval infrastructure unavailable (see log: login / endpoint / 5xx)."
+            # The reason line only ever carries an HTTP code / exception name / case id.
+            reason=$(grep -m1 '^NOT MEASURED:' eval_stderr.txt | sed 's/^NOT MEASURED: //' | tr -d '\r' | cut -c1-200 || true)
+            not_measured "eval infrastructure unavailable: ${reason:-see log (login / endpoint / 5xx)}."
           fi
           exit "$rc"
 
