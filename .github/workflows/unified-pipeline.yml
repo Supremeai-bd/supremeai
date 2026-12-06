@@ -1589,6 +1589,7 @@ jobs:
           RENDER_SERVICE_ID: ${{ matrix.service_id }}
           EXPECTED_SHA: ${{ github.sha }}
           RELEASE_URL: ${{ steps.deploy.outputs.release_url }}
+          ORIGIN_VERIFY_KEY: ${{ secrets.ORIGIN_VERIFY_KEY }}
         run: python scripts/ci/render_deploy_attestation.py
 
       # Siblings still verify after a partial failure. A canary after a
@@ -1827,6 +1828,7 @@ jobs:
           EXPECTED_SHA: ${{ needs.rollback-resolve-targets.outputs.target_sha }}
           RELEASE_URL: ${{ steps.deploy.outputs.release_url }}
           RENDER_API_KEY: ${{ secrets[matrix.api_key_env] || secrets[matrix.api_key_alias_env] }}
+          ORIGIN_VERIFY_KEY: ${{ secrets.ORIGIN_VERIFY_KEY }}
         run: python scripts/ci/render_deploy_attestation.py
 
       - name: Canary for the rollback service
