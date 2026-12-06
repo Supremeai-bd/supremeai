@@ -48,6 +48,11 @@ async function timedFetch(fetchImpl: typeof fetch, url: string, init: RequestIni
 
 const TIERS = new Set(['Free', 'Pro', 'Enterprise']);
 
+// বাংলা: SSOT = core/config/pricing_tiers.json `monthly_credits_usd` (billing_plans যা পড়ে) —
+// আগে এখানে আলাদা $29/$299 hardcoded ছিল। placeholder মান; production-এর আগে admin
+// Control-Plane `plans.catalog` দিয়ে আসল দাম সেট করবেন।
+const TIER_MRR_USD: Record<string, number> = { Free: 0, Pro: 10, Enterprise: 100 };
+
 export function mapAuthUser(raw: Record<string, unknown>, idx: number): EdgeCustomerRecord {
   const meta = (
     raw.user_metadata && typeof raw.user_metadata === 'object' ? raw.user_metadata : {}
@@ -66,7 +71,7 @@ export function mapAuthUser(raw: Record<string, unknown>, idx: number): EdgeCust
     email: email || 'unknown@user',
     tier,
     status: banned ? 'suspended' : 'active',
-    mrr: tier === 'Enterprise' ? 299 : tier === 'Pro' ? 29 : 0,
+    mrr: TIER_MRR_USD[tier] ?? 0,
     tokensUsed: Number(app.tokens_used || 0),
     tokenLimit: Number(app.token_limit || 1000000),
     connectedRepos: Number(meta.connected_repos || 0),
