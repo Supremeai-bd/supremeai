@@ -447,8 +447,10 @@ def test_real_git_actual_diff_boundary_not_just_plan(bundle_remote, actual_size,
 ])
 def test_generated_overflow_or_generator_failure_never_pushes(bundle_remote, generator):
     remote, work, branch = bundle_remote
-    branch("refs/heads/feat/base", {"scripts/ops/generate_script_index.py": generator,
-                                    "scripts/ops/_INDEX.md": "small\n"})
+    # বাংলা: overflow/failure fixture-ও trusted main generator; PR executable অনুমোদন নয়।
+    branch("refs/heads/main", {"scripts/ops/generate_script_index.py": generator,
+                              "scripts/ops/_INDEX.md": "small\n"})
+    branch("refs/heads/feat/base", {"b.txt": "base\n"})
     branch("refs/pull/3/head", {"f.txt": "f\n"})
     before = _git(work, "ls-remote", remote, "refs/heads/feat/base")
     expected = "error" if "SystemExit" in generator else "over-budget"
@@ -573,3 +575,43 @@ def test_fix_push_resets_system_fold_hold_but_not_approval_or_manual_hold(tmp_pa
         removed = {args[i + 1] for i, value in enumerate(args) if value == "--remove-label"}
         assert removed == {"queue:needs-fix", "queue:ci-failed", "queue:merge-conflict", "queue:fold-conflict"}
         assert "queue:needs-owner-review" not in removed and "hold:needs-fix" not in removed
+
+
+@pytest.mark.parametrize("attack_path", ["scripts/ops/generate_script_index.py", "scripts/lib/__init__.py",
+                                        "scripts/lib/auto_discovery.py", "scripts/dataclasses.py",
+                                        "scripts/json/__init__.py", "scripts/dataclasses.pyc",
+                                        "scripts/dataclasses.so", "scripts/lib.py"])
+def test_privileged_fold_never_executes_pr_generator_or_import_shadow(bundle_remote, tmp_path, attack_path):
+    """বাংলা: real git refs + sentinel; injected code চলে না এবং remote host বদলায় না।"""
+    remote, work, branch = bundle_remote
+    marker = tmp_path / "executed"
+    generator = "from pathlib import Path\nPath('scripts/ops/_INDEX.md').write_text('safe\\n')\n"
+    branch("refs/heads/main", {"scripts/ops/generate_script_index.py": generator})
+    branch("refs/heads/feat/base", {"b.txt": "base\n"})
+    _git(work, "fetch", "-q", remote, "refs/heads/main")
+    _git(work, "checkout", "-q", "-B", "attacker", "FETCH_HEAD")
+    attack = work / attack_path
+    attack.parent.mkdir(parents=True, exist_ok=True)
+    attack.write_text(f"from pathlib import Path\nPath({str(marker)!r}).touch()\n")
+    _git(work, "add", "."), _git(work, "commit", "-qm", "attack fixture")
+    _git(work, "push", "-q", remote, "HEAD:refs/pull/3/head")
+    before = _git(work, "ls-remote", remote, "refs/heads/feat/base")
+    assert pqc.fold_branch("supremeai", "feat/base", 3, "", remote=remote) == "error"
+    assert not marker.exists()
+    assert _git(work, "ls-remote", remote, "refs/heads/feat/base") == before
+
+
+def test_generator_isolation_ignores_pythonpath_startup_code(bundle_remote, tmp_path, monkeypatch):
+    """বাংলা: trusted generator চলবে, কিন্তু PYTHONPATH sitecustomize গোপন env পাবে না।"""
+    remote, _work, branch = bundle_remote
+    marker = tmp_path / "executed"
+    injection = tmp_path / "injection"
+    injection.mkdir()
+    (injection / "sitecustomize.py").write_text(f"from pathlib import Path\nPath({str(marker)!r}).touch()\n")
+    generator = "from pathlib import Path\nPath('scripts/ops/_INDEX.md').write_text('safe\\n')\n"
+    branch("refs/heads/main", {"scripts/ops/generate_script_index.py": generator})
+    branch("refs/heads/feat/base", {"b.txt": "base\n"})
+    branch("refs/pull/3/head", {"f.txt": "follower\n"})
+    monkeypatch.setenv("PYTHONPATH", str(injection))
+    assert pqc.fold_branch("supremeai", "feat/base", 3, "", remote=remote) == "merged"
+    assert not marker.exists()
