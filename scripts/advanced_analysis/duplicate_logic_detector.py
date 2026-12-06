@@ -527,32 +527,92 @@ def shingle_similarity(a: Counter, b: Counter) -> float:
     return shared / total if total else 0.0
 
 
+def _similarity_state_digest(state: dict) -> str:
+    """বাংলা: corruption checksum, authentication/attestation নয়; কোনো source snippet রাখি না।"""
+    return hashlib.sha256(json.dumps(state, sort_keys=True, separators=(",", ":"),
+                                     allow_nan=False).encode()).hexdigest()
+
+
+def _load_similarity_checkpoint(checkpoint: dict, fingerprint: str, count: int, threshold: float):
+    """বাংলা: নিজের versioned local state ছাড়া malformed/stale cursor গ্রহণ নয়।"""
+    if not isinstance(checkpoint, dict):
+        raise ValueError("invalid similarity checkpoint")
+    state = dict(checkpoint)
+    checksum = state.pop("checksum", None)
+    try:
+        valid = checksum == _similarity_state_digest(state)
+    except (TypeError, ValueError):
+        valid = False
+    if (not valid or state.get("schema") != "similarity-join/1"
+            or state.get("fingerprint") != fingerprint):
+        raise ValueError("stale or corrupted similarity checkpoint")
+    cursor, seen, pairs = state.get("cursor"), state.get("seen"), state.get("pairs")
+    if (not isinstance(cursor, list) or len(cursor) != 3
+            or any(type(n) is not int or n < 0 for n in cursor)
+            or cursor[0] >= count or not isinstance(seen, list)
+            or any(type(n) is not int or not 0 <= n < cursor[0] for n in seen)
+            or seen != sorted(set(seen)) or not isinstance(pairs, list)):
+        raise ValueError("invalid similarity checkpoint cursor")
+    for pair in pairs:
+        if (not isinstance(pair, list) or len(pair) != 3
+                or any(type(n) is not int for n in pair[:2]) or not 0 <= pair[0] < pair[1] < count
+                or type(pair[2]) not in (float, int) or not threshold <= pair[2] <= 1
+                or not math.isfinite(pair[2])):
+            raise ValueError("invalid similarity checkpoint pairs")
+    if len({(a, b) for a, b, _ in pairs}) != len(pairs):
+        raise ValueError("duplicate similarity checkpoint pairs")
+    counters = [state.get(key) for key in ("pairs_compared", "posting_hits", "batches")]
+    if (any(type(n) is not int or n < 0 for n in counters)
+            or not counters[1] >= counters[0] >= len(pairs) or counters[2] < 1):
+        raise ValueError("invalid similarity checkpoint counters")
+    return cursor, set(seen), [tuple(pair) for pair in pairs], counters
+
+
 def indexed_similarity_pairs(funcs: list[FuncInfo], threshold: float, *, max_pairs: int = 20000,
                              max_posting_hits: int = DEFAULT_MAX_POSTING_HITS,
-                             changed: set[str] | None = None) -> tuple[list[tuple], dict]:
-    """বাংলা: exact weighted-Jaccard prefix join; worst-case budget হলে PARTIAL, clean নয়।"""
-    if not 0 < threshold <= 1 or max_pairs < 1 or max_posting_hits < 1:
+                             changed: set[str] | None = None, resume: dict | None = None,
+                             input_identity: str = "") -> tuple[list[tuple], dict]:
+    """বাংলা: bounded batch join; local checkpoint-এ cumulative pairs, scores deletion authority নয়।"""
+    if (not 0 < threshold <= 1 or type(max_pairs) is not int or max_pairs < 1
+            or type(max_posting_hits) is not int or max_posting_hits < 1):
         raise ValueError("invalid threshold/pair/posting budget")
-    # বাংলা: repeated full digests একবার intern; per-function index compact integer keys।
-    feature_ids = {}
-    counters = []
+    # বাংলা: engine/source/scope বদলালে cursor stale; budget বদলানো নিরাপদ operational option।
+    identity = hashlib.sha256(Path(__file__).read_bytes())
+    identity.update(json.dumps([threshold, sorted(changed) if changed is not None else None,
+                                input_identity], sort_keys=True).encode())
+    feature_ids, counters = {}, []
     for func in funcs:
+        identity.update(json.dumps([func.file, func.normalized_source]).encode())
         compact = Counter()
         for token, count in token_shingles(func.normalized_source).items():
             identifier = feature_ids.setdefault(token, len(feature_ids))
             compact[identifier] = count
         counters.append(compact)
-    # বাংলা: শুধু rare prefix occurrence expand; full multiset copies memory-তে নয়।
+    fingerprint = identity.hexdigest()
+    cursor, resumed_seen, pairs, prior = [0, 0, 0], set(), [], [0, 0, 0]
+    if resume is not None:
+        cursor, resumed_seen, pairs, prior = _load_similarity_checkpoint(resume, fingerprint, len(funcs), threshold)
     lengths = [sum(counter.values()) for counter in counters]
     frequencies = Counter(token for counter in counters for token in counter)
     postings: dict[tuple, list[int]] = defaultdict(list)
     changed_postings: dict[tuple, list[int]] = defaultdict(list)
-    pairs = []
-    stats = {"functions": len(funcs), "pairs_compared": 0, "budget_exhausted": False,
-             "algorithm": "weighted-jaccard-prefix-join", "max_pairs": max_pairs, "posting_hits": 0,
-             "max_posting_hits": max_posting_hits, "stop_reason": None, "functions_indexed": 0}
+    stats = {"functions": len(funcs), "pairs_compared": prior[0], "budget_exhausted": False,
+             "algorithm": "weighted-jaccard-prefix-join", "max_pairs": max_pairs, "posting_hits": prior[1],
+             "max_posting_hits": max_posting_hits, "stop_reason": None, "functions_indexed": 0,
+             "batch_pairs_compared": 0, "batch_posting_hits": 0, "batches": prior[2] + 1,
+             "checkpoint": None, "input_fingerprint": fingerprint}
+
+    def pause(reason, position, seen):
+        # বাংলা: cursor পরের unprocessed posting; unfinished pair seen-এ হারিয়ে যাবে না।
+        state = {"schema": "similarity-join/1", "fingerprint": fingerprint, "cursor": position,
+                 "seen": sorted(seen), "pairs": [list(pair) for pair in pairs],
+                 "pairs_compared": stats["pairs_compared"], "posting_hits": stats["posting_hits"],
+                 "batches": stats["batches"]}
+        state["checksum"] = _similarity_state_digest(state)
+        stats.update(budget_exhausted=True, stop_reason=reason, checkpoint=state)
+        return pairs, stats
+
     for i, counter in enumerate(counters):
-        # বাংলা: binary-float product যেমন .07*100 > 7; boundary recall যেন না হারায়।
         prefix_len = lengths[i] - math.ceil(math.nextafter(threshold * lengths[i], -math.inf)) + 1
         prefix = []
         for token in sorted(counter, key=lambda token: (frequencies[token], token)):
@@ -560,32 +620,42 @@ def indexed_similarity_pairs(funcs: list[FuncInfo], threshold: float, *, max_pai
             prefix.extend((token, n) for n in range(min(counter[token], remaining)))
             if len(prefix) >= prefix_len:
                 break
-        seen = set()
-        # বাংলা: untouched query-তে শুধু changed posting; পুরোনো-পুরোনো quadratic traversal নয়।
         is_changed = changed is not None and funcs[i].file in changed
         query = postings if changed is None or is_changed else changed_postings
-        for token in prefix:
-            for j in query.get(token, ()):
-                # বাংলা (#1102): repeated/length-rejected hit-ও কাজ; score budget-এর আগেই hard-cap।
-                # ঠিক limit-এ traversal শেষ হলে COMPLETE; কেবল পরের কাজ বাদ গেলেই PARTIAL।
-                if stats["posting_hits"] >= max_posting_hits:
-                    stats["budget_exhausted"] = True
-                    stats["stop_reason"] = "posting_hit_budget"
-                    return pairs, stats
-                stats["posting_hits"] += 1
-                if j in seen:
+        if resume is not None and i == cursor[0]:
+            if (cursor[1] >= len(prefix)
+                    or cursor[2] >= len(query.get(prefix[cursor[1]], ()))):
+                raise ValueError("invalid similarity checkpoint posting position")
+        seen = resumed_seen if resume is not None and i == cursor[0] else set()
+        if i >= cursor[0]:
+            for k, token in enumerate(prefix):
+                if i == cursor[0] and k < cursor[1]:
                     continue
-                seen.add(j)
-                if min(lengths[i], lengths[j]) / max(lengths[i], lengths[j]) < threshold:
-                    continue
-                if stats["pairs_compared"] >= max_pairs:
-                    stats["budget_exhausted"] = True
-                    stats["stop_reason"] = "pair_budget"
-                    return pairs, stats
-                stats["pairs_compared"] += 1
-                score = shingle_similarity(counters[i], counters[j])
-                if score >= threshold:
-                    pairs.append((j, i, score))
+                bucket = query.get(token, ())
+                start = cursor[2] if i == cursor[0] and k == cursor[1] else 0
+                for offset in range(start, len(bucket)):
+                    j = bucket[offset]
+                    if stats["batch_posting_hits"] >= max_posting_hits:
+                        return pause("posting_hit_budget", [i, k, offset], seen)
+                    stats["posting_hits"] += 1
+                    stats["batch_posting_hits"] += 1
+                    if j in seen:
+                        continue
+                    if min(lengths[i], lengths[j]) / max(lengths[i], lengths[j]) < threshold:
+                        seen.add(j)
+                        continue
+                    if stats["batch_pairs_compared"] >= max_pairs:
+                        # বাংলা: pending pair-র posting পরে গণনা/score হবে; double-count বা lost edge নয়।
+                        stats["posting_hits"] -= 1
+                        stats["batch_posting_hits"] -= 1
+                        return pause("pair_budget", [i, k, offset], seen)
+                    seen.add(j)
+                    stats["pairs_compared"] += 1
+                    stats["batch_pairs_compared"] += 1
+                    score = shingle_similarity(counters[i], counters[j])
+                    if score >= threshold:
+                        pairs.append((j, i, score))
+        # বাংলা: resume-এ prefix index পুনর্গঠন লাগে; ওই startup cost query budget নয়, পুরোনো query replay-ও নয়।
         for token in prefix:
             postings[token].append(i)
             if is_changed:
