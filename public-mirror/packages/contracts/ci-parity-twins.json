@@ -1,0 +1,50 @@
+{
+  "schemaVersion": "1.0.0",
+  "description": "Declared CI-tooling parity twins shared between Supremeai-bd/supremeai and Supremeai-bd/supremeai-public (P3 governance).",
+  "twins": [
+    {
+      "path": "scripts/ci/apply_cross_repo_patch.py",
+      "mode": "directional-twin",
+      "rationale": "Rule 10 bidirectional patch consumer (.patches/private -> supremeai vs .patches/public -> supremeai-public)",
+      "required_symbols": [
+        "def is_already_applied",
+        "def create_source_cleanup_pr",
+        "def sync_branch_name"
+      ],
+      "sha256": "b3c8b5d0f8a1835b8273852ab2a982aa913d5c009f4988dc150de0bd843245f6",
+      "normalized_lf_sha256": "b3c8b5d0f8a1835b8273852ab2a982aa913d5c009f4988dc150de0bd843245f6"
+    },
+    {
+      "path": "scripts/ci/create_cross_repo_patch.py",
+      "mode": "exact-twin",
+      "rationale": "Rule 10 patch generator shared byte-identically across both repositories",
+      "required_symbols": ["def main"],
+      "sha256": "38fd281fd392588c874ecb4c2241b9ba2de73624dd334b6c1658b8ca950380dd",
+      "normalized_lf_sha256": "38fd281fd392588c874ecb4c2241b9ba2de73624dd334b6c1658b8ca950380dd"
+    },
+    {
+      "path": "scripts/ci/detect_new_duplicates.py",
+      "mode": "directional-twin",
+      "rationale": "Issue #990 zero-new-clone PR gate with per-repo ignore surface",
+      "required_symbols": ["def main"],
+      "sha256": "b7fa1ea492c020a808657fe355d2d41c54c5e58ca62f9b5581c6f902091ea66c",
+      "normalized_lf_sha256": "b7fa1ea492c020a808657fe355d2d41c54c5e58ca62f9b5581c6f902091ea66c"
+    },
+    {
+      "path": "scripts/ci/test_apply_cross_repo_patch.py",
+      "mode": "exact-twin",
+      "rationale": "Rule 10 patch lifecycle unit test suite shared byte-identically across both repositories",
+      "required_symbols": ["unittest"],
+      "sha256": "feb34cb13fc24fad8d386199c47f3e2b8344c1c31a8e6b85832b219a69ce0e59",
+      "normalized_lf_sha256": "feb34cb13fc24fad8d386199c47f3e2b8344c1c31a8e6b85832b219a69ce0e59"
+    },
+    {
+      "path": "scripts/ci/workflow_annotation_summary.py",
+      "mode": "exact-twin",
+      "rationale": "Issue #996 P0.5 GitHub Actions workflow warning/annotation aggregator",
+      "required_symbols": ["def main"],
+      "sha256": "8e142dc61f3495531c4e12e0e97bec6dc4fe2deb512d1dd1fb218dd1b5c9c83e",
+      "normalized_lf_sha256": "8e142dc61f3495531c4e12e0e97bec6dc4fe2deb512d1dd1fb218dd1b5c9c83e"
+    }
+  ]
+}
