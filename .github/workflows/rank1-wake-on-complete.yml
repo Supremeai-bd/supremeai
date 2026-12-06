@@ -1,0 +1,41 @@
+name: Wake Stuck Rank-1 PR on Completed WAITING Run
+
+on:
+  workflow_run:
+    workflows: ["Unified CI/CD Pipeline"]
+    types: [completed]
+
+concurrency:
+  group: rank1-wake-${{ github.event.workflow_run.id }}
+  cancel-in-progress: true
+
+jobs:
+  wake-rank1-if-skipped:
+    name: "Wake Rank-1 PR if WAITING run just completed"
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+      pull-requests: read
+    steps:
+      - name: Rerun if PR is queue:rank-1 and PR Verification was skipped
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          pv_conc=$(gh run view "$RUN_ID" --repo "$REPO" --json jobs --jq '.jobs[] | select(.name == "PR Verification") | .conclusion' 2>/dev/null || true)
+          if [ "$pv_conc" != "skipped" ]; then
+            echo "PR Verification conclusion=$pv_conc — nothing to wake."
+            exit 0
+          fi
+          r1_sha=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json headRefOid --jq '.[0].headRefOid' 2>/dev/null || true)
+          if [ -n "$r1_sha" ] && [ "$r1_sha" = "$HEAD_SHA" ]; then
+            gh run rerun "$RUN_ID" --repo "$REPO"
+            echo "Woke Rank-1 PR (head=$HEAD_SHA): reran skipped run $RUN_ID."
+          fi
