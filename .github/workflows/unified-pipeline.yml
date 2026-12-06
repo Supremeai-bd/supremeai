@@ -1097,7 +1097,7 @@ jobs:
       - render-heavy-gate-fallback
       - render-heavy-gate-emergency
       - syntax-and-governance-gate
-      - golden-eval-gate
+      - golden-eval-harness
     permissions:
       contents: read
       pull-requests: read
@@ -2563,18 +2563,11 @@ jobs:
           python scripts/ci/sync_to_public_repo.py --target-dir ../supremeai-public --apply --create-pr
 
   cleanup-pipeline-logs:
-    # hierarchy-exception: GitHub Actions API janitor (log download → TelDrive → delete) needs the repo's actions:write token and Telegram vault secrets; must not run on a persistent personal runner
-    # বাংলা মন্তব্য (Pipeline Log Cleanup + TelDrive Backup Spec): আলাদা workflow নয় — এই পাইপলাইনেরই job।
-    #   • push (main): শুধু তাৎক্ষণিক পুল — cancelled/skipped/neutral/stale, সর্বশেষ ১০টি রেখে।
-    #   • schedule/manual: + failure ও schedule রান (২ দিন পর); success রান থাকে —
-    #     ব্যতিক্রম (#1472): cross-repo relay-এর success রান ১ ঘণ্টা পর archive ছাড়া মোছা (প্রতি রানে ≤500)।
-    #   • মোছার আগে লগ-জিপ TelDrive-এ আপলোড; আপলোড নিশ্চিত না হলে কিছুই মোছা হয় না (fail-closed)।
-    #   • রবিবারের nightly-তে supremeai + supremeai-public-এর পূর্ণ git bundle → TelDrive (squash শুধু ম্যানুয়াল)।
-    #   পুরোনো ops-maintenance `workflow-runs-retention` purge ধাপ (success-ও মুছত) সরানো হয়েছে — একক janitor।
-    #   • pull_request (মালিকের সিদ্ধান্ত — আলাদা hourly cron pipeline নয়): হালকা `--noise-only` lane —
-    #     শুধু ১ ঘণ্টার পুরোনো relay success রান মোছে (≤100), trusted base-এর script দিয়ে; ব্যর্থ হলেও
-    #     PR লাল হয় না (step continue-on-error)। fork/dependabot PR-এ চলে না।
+    # hierarchy-exception: GitHub Actions API janitor uses actions:write + archive secrets; never a persistent personal runner.
     name: "🧹 Pipeline Log Cleanup + TelDrive Backup"
+    # বাংলা (#996): whole-run DELETE; PR failure10/workflow, nightly2+last-success,
+    # main success10; 48h quiet grace। Current-head/holds/backups/live artifacts protected।
+    # সব attempt+manifest TelDrive receipt-এর পরে মুছবে; PR lane শুধু পুরোনো relay noise।
     if: >-
       !cancelled() && (
       (github.ref == 'refs/heads/main' &&
@@ -2602,6 +2595,7 @@ jobs:
     permissions:
       actions: write
       contents: read
+      pull-requests: read
     env:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELDRIVE_BOT_TOKEN || secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELDRIVE_CHAT_ID || secrets.TELEGRAM_CHAT_ID }}
@@ -2636,7 +2630,7 @@ jobs:
           MODE: ${{ github.event_name == 'push' && 'immediate' || 'full' }}
         run: |
           test -n "$GH_TOKEN" || { echo "::error::Cross-repo log cleanup token missing; কোনো log মুছবে না।"; exit 1; }
-          python scripts/ci/purge_stale_workflow_runs.py --mode "$MODE" --max-deletions 200
+          python scripts/ci/purge_stale_workflow_runs.py --mode "$MODE" --max-deletions 50
       - name: Relay noise cleanup (PR lane — success relay runs older than 1h)
         if: github.event_name == 'pull_request'
         continue-on-error: true
