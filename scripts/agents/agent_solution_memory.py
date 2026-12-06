@@ -444,7 +444,7 @@ def search_strategic_memory(query, limit=5, **kwargs):
                     continue
                 try:
                     entry = __import__('json').loads(line)
-                except Exception:
+                except (ValueError, TypeError):  # nosec B112 - skip malformed JSONL line
                     continue
                 if not isinstance(entry, dict):
                     continue

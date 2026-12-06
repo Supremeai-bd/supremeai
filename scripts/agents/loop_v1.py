@@ -16,7 +16,7 @@ Responsibility:
 from __future__ import annotations
 
 import json
-import subprocess
+import subprocess  # nosec B404 - trusted static gh/python argv list only
 import sys
 import time
 from datetime import datetime, timezone
@@ -130,7 +130,7 @@ def fetch_open_issues() -> list[dict[str, Any]]:
         "--json", "number,title,labels,state"
     ]
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, check=True)
+        proc = subprocess.run(cmd, capture_output=True, text=True, check=True)  # nosec B603 - static gh argv list
         return json.loads(proc.stdout)
     except Exception as exc:
         log("WARN", f"Could not fetch issues via gh: {exc}")
