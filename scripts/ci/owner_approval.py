@@ -35,7 +35,7 @@ HOLD_MARKER = "<!-- owner-approval-hold -->"
 CONFLICT_MARKER = "<!-- owner-bundle-conflict -->"
 PROVENANCE_MARKER = "<!-- owner-approval-provenance -->"
 # বাংলা: এগুলো থাকলে bundle-এ নেওয়া হয় না (নিজস্ব সমস্যা আগে মিটুক)।
-SKIP_LABELS = {"queue:needs-fix", "hold:needs-fix", "queue:blocked", "queue:fold-conflict", "queue:no-consolidate"}
+SKIP_LABELS = {"queue:needs-fix", "queue:ci-failed", "hold:needs-fix", "queue:blocked", "queue:fold-conflict", "queue:no-consolidate"}
 LANDING_JOB = "PR Landing Decision"
 MAX_FOLDS = 5
 

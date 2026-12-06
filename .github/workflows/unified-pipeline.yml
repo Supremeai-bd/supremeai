@@ -206,8 +206,8 @@ jobs:
           # অন্য কিছু (2=evidence/label ব্যর্থ) = step fail-closed — অজানা অবস্থা কখনো wait/success নয়।
           if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.action }}" = "synchronize" ] && [ "$CAN_LABEL" = true ]; then
             # বাংলা (PR অটোমেশন ধাপ ২): fix push-এ পুরোনো hold লেবেল সরে — ধাপ ১ থেকে আবার শুরু।
-            # merge-conflict-ও সরে (নইলে sync-এর অপেক্ষায় আটকে থাকে); owner-hold সরে না (Approve লাগে)।
-            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "queue:needs-fix" --remove-label "queue:merge-conflict" >/dev/null 2>&1 || true
+            # merge-conflict/ci-failed-ও সরে (নইলে sync-এর অপেক্ষায় আটকে থাকে); owner-hold সরে না (Approve লাগে)।
+            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "queue:needs-fix" --remove-label "queue:ci-failed" --remove-label "queue:merge-conflict" >/dev/null 2>&1 || true
           fi
           rc=0
           if grep -q -- '--sync-after-check' scripts/ci/sync_pr_queue_labels.py; then
