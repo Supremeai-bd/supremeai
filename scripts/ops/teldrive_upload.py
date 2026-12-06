@@ -86,11 +86,14 @@ def telegram_send_document(filename: str, payload: bytes, caption: str) -> dict:
         raise TelDriveError("TelDrive not configured (TELDRIVE_/TELEGRAM_ BOT_TOKEN + CHAT_ID)")
     base = _env("TELEGRAM_API_BASE") or "https://api.telegram.org"
     body, ctype = _multipart({"chat_id": chat_id, "caption": caption[:1000]}, filename, payload)
+    target_url = f"{base}/bot{token}/sendDocument"
+    if not target_url.startswith(("https://", "http://")):
+        raise TelDriveError("Invalid Telegram API URL scheme")
     req = urllib.request.Request(
-        f"{base}/bot{token}/sendDocument", data=body, method="POST", headers={"Content-Type": ctype}
+        target_url, data=body, method="POST", headers={"Content-Type": ctype}
     )
     try:
-        with urllib.request.urlopen(req, timeout=300) as resp:
+        with urllib.request.urlopen(req, timeout=300) as resp:  # nosec B310 - scheme validated above
             result = json.loads(resp.read().decode("utf-8") or "{}")
     except urllib.error.HTTPError as exc:
         # বাংলা: টোকেন URL-এ থাকে — এরর মেসেজে URL/টোকেন কখনো ছাপা হয় না।

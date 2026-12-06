@@ -20,7 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - trusted static git argv list only
 import sys
 from pathlib import Path
 from typing import Any
@@ -97,7 +97,7 @@ def expected_source_of_truth(name: str) -> str:
 
 def tracked_source_files() -> list[Path]:
     try:
-        out = subprocess.check_output(
+        out = subprocess.check_output(  # nosec B603 B607 - static git command
             ["git", "ls-files", "*.py", "*.ts", "*.tsx", "*.js", "*.yml", "*.yaml"],
             cwd=REPO_ROOT,
             text=True,
@@ -131,7 +131,7 @@ def scan_env_consumers(
             continue
         try:
             lines = file_path.read_text(encoding="utf-8", errors="replace").splitlines()
-        except Exception:
+        except OSError:  # nosec B112 - skip unreadable files
             continue
         for idx, line in enumerate(lines, start=1):
             found: set[str] = set()
@@ -148,7 +148,7 @@ def scan_env_consumers(
 
 def build_atlas_report() -> dict[str, Any]:
     try:
-        commit_sha = subprocess.check_output(
+        commit_sha = subprocess.check_output(  # nosec B603 B607 - static git command
             ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True
         ).strip()
     except Exception:

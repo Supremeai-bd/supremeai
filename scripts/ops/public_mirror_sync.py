@@ -17,7 +17,7 @@ from __future__ import annotations
 import argparse
 import os
 import shutil
-import subprocess
+import subprocess  # nosec B404 - trusted static git/gh argv list only
 import sys
 from pathlib import Path
 
@@ -34,7 +34,7 @@ class MirrorRefused(RuntimeError):
 
 
 def run(repo: Path, *args: str, check: bool = True) -> str:
-    return subprocess.run(list(args), cwd=repo, check=check, capture_output=True, text=True).stdout
+    return subprocess.run(list(args), cwd=repo, check=check, capture_output=True, text=True).stdout  # nosec B603 - internal git/gh commands only
 
 
 def tracked_files(repo: Path, sub: str = "") -> set[str]:

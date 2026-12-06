@@ -49,7 +49,7 @@ def main() -> int:
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=15) as res:  # noqa: S310
+        with urllib.request.urlopen(request, timeout=15) as res:  # noqa: S310  # nosec B310 - https enforced above
             print(f"send_alert: hub answered HTTP {res.status}")
     except urllib.error.HTTPError as exc:
         print(f"send_alert: hub returned HTTP {exc.code}")
