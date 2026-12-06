@@ -1007,7 +1007,10 @@ jobs:
     needs: [guardian-preflight, fatal-gate, codeql, resolve-execution-tier, fast-gate, runtime-readiness, render-heavy-gate-fallback, syntax-and-governance-gate, golden-eval-gate, edge-gateway-gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
-    permissions: {}
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
     steps:
       - name: Require successful verification of this run's merge revision
         env:
@@ -1022,6 +1025,19 @@ jobs:
               raise SystemExit(f"PR verification did not pass on the hosted lane: {', '.join(failed)}")
           print(f"PR verification passed at {os.environ['GITHUB_SHA']}")
           PY
+      - name: Sync queue:needs-fix label on PR verification failure
+        if: failure()
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Apply queue:needs-fix on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+        run: |
+          python3 -m pip install --quiet PyYAML==6.0.3
+          python3 scripts/ci/sync_pr_queue_labels.py --live-queue || true
 
   ai-evaluate-and-approve:
     name: "PR Landing Decision"
