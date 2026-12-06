@@ -389,4 +389,14 @@ async def release_info() -> dict[str, Any]:
         if "browser" in name:
             capabilities["browser"] = "registered"
 
+    # Boot-time Infisical → env hydration (core/main.py). Counts/status only —
+    # lets an operator see from /release whether LLM provider keys reached core.
+    import sys
+
+    _loader = sys.modules.get("_supremeai_boot_hydration")
+    _last = getattr(_loader, "LAST_HYDRATION", None) if _loader else None
+    capabilities["llm_keys"] = (
+        f"{_last['status']}:provider_keys={_last['provider_keys']}" if _last else "unknown"
+    )
+
     return build_release_payload(capabilities=capabilities)
