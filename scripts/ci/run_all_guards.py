@@ -365,6 +365,10 @@ def main(argv: list[str] | None = None) -> int:
         selected = GUARDS
         label = "full roster"
 
+    if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
+        # বাংলা: PR-এ _INDEX.md ছোঁয়া বন্ধ — মার্জের পর main/ops-এ অটো-রিজেনারেট হয়।
+        selected = [c for c in selected if "scripts/ops/generate_script_index.py" not in c]
+
     if args.list:
         for cmd in selected:
             print(" ".join(cmd))
