@@ -22,8 +22,8 @@ const {
 
 let passed = 0;
 let failed = 0;
-const check = (name: string, cond: boolean, detail?: unknown): void => {
-  cond ? (passed++, console.log(`  ✅ ${name}`)) : (failed++, console.error(`  ❌ ${name}`, detail ?? ""));
+const check = (name: string, cond: boolean, _detail?: unknown): void => {
+  cond ? (passed++, console.log(`  ✅ ${name}`)) : (failed++, console.error(`  ❌ ${name}`));
 };
 
 // ── controllable clock (advance time without real waiting) ──────────────────
