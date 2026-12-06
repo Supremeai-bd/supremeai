@@ -84,25 +84,32 @@ class _ProviderKeyPool:
     @staticmethod
     def _keys_for(raw: str | None, provider: str = "") -> list[str]:
         keys: list[str] = []
-        if raw:
-            keys.extend([k.strip() for k in str(raw).split(",") if k.strip()])
+        seen: set[str] = set()
+
+        def _add_split(val: str | None) -> None:
+            if not val:
+                return
+            for part in str(val).split(","):
+                k = part.strip()
+                if k and k not in seen:
+                    seen.add(k)
+                    keys.append(k)
+
+        _add_split(raw)
 
         # Issue #755 (MA-12): also discover numbered env vars ${PREFIX}_1, ${PREFIX}_2, ...
         # (e.g. GEMINI_API_KEY_1, GEMINI_API_KEY_2, OPENAI_API_KEY_1, V0_API_KEY_1, etc.)
         if provider:
-            prefixes = [f"{provider.upper()}_API_KEY", f"{provider.upper()}_KEY", provider.upper()]
+            prov_u = provider.upper()
+            # বাংলা মন্তব্য: বহুবচন _API_KEYS পুল (যেমন GROQ_API_KEYS, OPENROUTER_API_KEYS,
+            # KILO_API_KEYS, HF_API_KEYS, V0_API_KEYS) ও base/numbered env-এ comma-split
+            # সাপোর্ট — নইলে comma-যুক্ত স্ট্রিং এক কী হিসেবে গিয়ে 401 দিত।
+            prefixes = [f"{prov_u}_API_KEYS", f"{prov_u}_API_KEY", f"{prov_u}_KEY", prov_u]
             for pfx in prefixes:
-                # বাংলা মন্তব্য: base var-ও পড়ো (GEMINI_API_KEY, GROQ_API_KEY...) —
-                # আগে শুধু _1.._14 নাম্বারড ভ্যারিয়েন্ট খোঁজা হত, ফলে Infisical-এর
-                # base key থাকলেও (settings-attr বাদ পড়লে) core pool অন্ধ ছিল।
-                # gateway/service/pool.py-র নিজস্ব pool ঠিক একই নীতি মানে — ড্রিফট বন্ধ।
-                base = os.getenv(pfx)
-                if base and base.strip() and base.strip() not in keys:
-                    keys.append(base.strip())
-                for idx in range(1, 15):
-                    val = os.getenv(f"{pfx}_{idx}")
-                    if val and val.strip() and val.strip() not in keys:
-                        keys.append(val.strip())
+                _add_split(os.getenv(pfx))
+                if not pfx.endswith("_API_KEYS"):
+                    for idx in range(1, 15):
+                        _add_split(os.getenv(f"{pfx}_{idx}"))
 
         return keys
 
