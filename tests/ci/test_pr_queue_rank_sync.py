@@ -348,7 +348,7 @@ def test_rank_check_precedes_expensive_jobs_and_reuses_merge_selector():
     assert "--check-pr" in check["run"]
     assert "eligible=false" in check["run"]
     assert "WAITING — not verified" in check["run"]
-    assert check["env"]["GH_TOKEN"] == "${{ github.token }}"
+    assert check["env"]["GH_TOKEN"] == "${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}"
     assert "--no-labels" in check["run"]
     for job in ("codeql", "edge-gateway-gate", "syntax-and-governance-gate", "golden-eval-harness"):
         assert "resolve-execution-tier" in jobs[job]["needs"]
@@ -836,7 +836,7 @@ def test_pipeline_wires_admin_precheck_queue_advance_and_bundle():
     assert check["run"].index("ADMIN_HELD") < check["run"].index("--check-pr")
     adv = jobs["queue-advance"]
     assert adv["needs"] == ["resolve-execution-tier", "merge-verified-pr"]
-    assert adv["if"].startswith("always()") and "needs.merge-verified-pr.result != 'success'" in adv["if"]
+    assert adv["if"].startswith("always()") and "queue:rank-1" in adv["if"]
     assert adv["steps"][0]["with"]["ref"] == "main"  # trusted main; PR code কখনো নয়
     wake = adv["steps"][-1]
     assert "--wake-waiting" in wake["run"] and "SELF_HEAL_PAT" in wake["env"]["GH_TOKEN"]
