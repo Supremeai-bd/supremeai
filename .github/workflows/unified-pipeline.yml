@@ -845,13 +845,12 @@ jobs:
 
   render-heavy-gate-fallback:
     name: "Tier 2: Heavy Test Battery (GitHub Ubuntu - Priority 3)"
-    # বাংলা (#1412): heavy battery `syntax-and-governance-gate`-এর ফলও অপেক্ষা করে — সাম্প্রতিক PR
-    # ব্যর্থতার প্রায় সবই এই gate-এ, আগে heavy battery শুরু হয়ে cancel-এর আগে পর্যন্ত চলত।
-    # সফল পথে খরচ ~০–২৫s (syntax সাধারণত fast/runtime-এর কাছাকাছি শেষ হয়, critical path CodeQL)।
-    if: always() && !cancelled() && needs.fast-gate.result == 'success' && needs.runtime-readiness.result == 'success' && needs.syntax-and-governance-gate.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-render-backend' || (needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner' && needs.render-heavy-gate-render-ci.result == 'failure' && needs.render-heavy-gate-render-ci.outputs.fallback_allowed == 'true'))
+    # বাংলা: fatal-gate ও guardian-preflight পাস করামাত্রই fast-gate, runtime-readiness ও
+    # syntax-and-governance-gate-এর সাথে সমান্তরালে শুরু হয় (~54s সাশ্রয়); verify-pr সবগুলোর পাস চায়।
+    if: always() && !cancelled() && needs.fatal-gate.result == 'success' && needs.guardian-preflight.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-render-backend' || (needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner' && needs.render-heavy-gate-render-ci.result == 'failure' && needs.render-heavy-gate-render-ci.outputs.fallback_allowed == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    needs: [resolve-execution-tier, fast-gate, runtime-readiness, syntax-and-governance-gate, render-heavy-gate-render-ci]
+    needs: [resolve-execution-tier, fatal-gate, guardian-preflight, render-heavy-gate-render-ci]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -869,20 +868,21 @@ jobs:
 
       - name: Install dependencies
         run: |
-          python -m pip install -r core/requirements.lock -r gateway/requirements.lock ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock aiosqlite fakeredis "mcp>=1.28.1,<2"
+          python -m pip install -r core/requirements.lock -r gateway/requirements.lock ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock pytest-xdist aiosqlite fakeredis "mcp>=1.28.1,<2"
 
       - name: Run Full Unit & Component Guard Battery
         run: |
           echo "Running the isolated GitHub Ubuntu verification battery (Priority 3)..."
-          python -m pytest "@config/ci/pr-battery.args"
+          python -m pytest "@config/ci/pr-battery.args" -n auto --dist worksteal
 
-      # বাংলা: measured scan Tier2-তে; Tier1-এর <30s budget অক্ষত, zero-new gate অপরিবর্তিত।
+      # বাংলা: advisory similarity স্ক্যানটি PR-এর critical path-এ ~৬৮ সেকেন্ড নিত কিন্তু merge আটকাত না;
+      # তাই এটি শুধু nightly schedule ও manual workflow_dispatch-এ চালানো হচ্ছে (শূন্য regression)।
       - name: Advisory Python similarity evidence
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         continue-on-error: true
-        run: python scripts/ci/detect_new_duplicates.py --scope similarity --similarity-changed-only --base-ref "${{ github.event.pull_request.base.sha }}" --report-dir similarity-pr
+        run: python scripts/ci/detect_new_duplicates.py --scope similarity --report-dir similarity-pr
       - name: Upload similarity advisory
-        if: always() && github.event_name == 'pull_request'
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: similarity-pr
@@ -2264,6 +2264,8 @@ jobs:
       # বাংলা: আগে দুই-গার্ড এক-স্টেপে ছিল — স্টেপ-নাম প্রথম-কমান্ডের কিন্তু ফেইল
         # দ্বিতীয়টার (STALE index) = লগে ভুল-স্টেপ-অ্যাট্রিবিউশন। স্প্লিট = সৎ-লগ।
       - name: Check generated script index freshness (STALE means regenerate)
+        # বাংলা: PR-এ _INDEX.md ছোঁয়া বন্ধ (cross-PR merge conflict রোধে); push/schedule-এ যাচাই ও ops-এ অটো-রিজেনারেট হয়।
+        if: github.event_name != 'pull_request'
         run: python scripts/ops/generate_script_index.py --check-committed
 
       - name: Owner Action Queue lint (issue 966 - unique ids, admin-only done)
