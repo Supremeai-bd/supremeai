@@ -22,10 +22,9 @@ const {
 
 let passed = 0;
 let failed = 0;
-function check(name: string, cond: boolean, detail?: unknown): void {
-  if (cond) { passed++; console.log(`  ✅ ${name}`); }
-  else { failed++; console.error(`  ❌ ${name}${detail !== undefined ? ` — ${JSON.stringify(detail)}` : ""}`); }
-}
+const check = (name: string, cond: boolean, detail?: unknown): void => {
+  cond ? (passed++, console.log(`  ✅ ${name}`)) : (failed++, console.error(`  ❌ ${name}`, detail ?? ""));
+};
 
 // ── controllable clock (advance time without real waiting) ──────────────────
 const RealDate = Date;
