@@ -17,6 +17,7 @@ import { registerPolicyTools } from "./policy.tools.js";
 import { registerToolPolicyTools } from "./tool-policy.tools.js";
 import { registerPolicyRulesTools } from "./policy-rules.tools.js";
 import { registerConfigRegistryTools } from "./config-registry.tools.js";
+import { registerToolCapabilitiesTools } from "./tool-capabilities.tools.js";
 import { registerActionTools } from "./action.tools.js";
 import { registerAutonomyTools } from "./autonomy.tools.js";
 import { registerDynamicTools } from "../dynamic/tool.registry.js";
@@ -88,6 +89,8 @@ export async function registerAllTools(
   await registerPolicyRulesTools(server);
   // ── Dynamic Config Registry (Phase 3) — admin-driven config overrides
   await registerConfigRegistryTools(server);
+  // ── Rule 12 Hard Cut — tool_capabilities SSOT admin tools
+  await registerToolCapabilitiesTools(server);
   await registerActionTools(server);
   await registerAutonomyTools(server);
 

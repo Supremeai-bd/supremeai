@@ -31,7 +31,8 @@ export type ConfigType =
   | "dispatch_rule"
   | "event_route"
   | "tool_annotation"
-  | "tool_profile";
+  | "tool_profile"
+  | "capability_lane";
 
 export interface ConfigEntry {
   id: string;
@@ -50,7 +51,7 @@ export interface ConfigEntry {
 const ConfigSetInputSchema = z.object({
   configType: z.enum([
     "label_policy", "docs_source", "notify_channel",
-    "dispatch_rule", "event_route", "tool_annotation", "tool_profile",
+    "dispatch_rule", "event_route", "tool_annotation", "tool_profile", "capability_lane",
   ]),
   configKey: z
     .string()
@@ -67,7 +68,7 @@ export type ConfigSetInput = z.infer<typeof ConfigSetInputSchema>;
 const ClearInputSchema = z.object({
   configType: z.enum([
     "label_policy", "docs_source", "notify_channel",
-    "dispatch_rule", "event_route", "tool_annotation", "tool_profile",
+    "dispatch_rule", "event_route", "tool_annotation", "tool_profile", "capability_lane",
   ]),
   configKey: z.string().min(1).max(128),
 });

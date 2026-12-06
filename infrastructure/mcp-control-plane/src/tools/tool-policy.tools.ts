@@ -21,6 +21,7 @@ import {
   type PolicyEffect,
 } from "../dynamic/control-plane-db.js";
 import { requireAdminScope } from "./admin-scope.js";
+import { laneMappingHealth } from "../policy/capability-lanes.js";
 
 export async function registerToolPolicyTools(server: McpServer): Promise<void> {
   // ── tool_policy_list ─────────────────────────────────────────────────────
@@ -167,6 +168,23 @@ export async function registerToolPolicyTools(server: McpServer): Promise<void> 
     async () => {
       const health = await getControlPlaneHealth();
       return { content: [{ type: "text", text: JSON.stringify(health, null, 2) }] };
+    }
+  );
+
+  // ── capability_lanes_list ────────────────────────────────────────────────
+  // Rule 12 / Step 1 SSOT: RBAC role → allowed capability lanes mapping.
+  // Preserves the 5 capability roles under the 4-tier RBAC ladder with
+  // separation-of-duties (agent remediates, admin+ verifies).
+  server.tool(
+    "capability_lanes_list",
+    "List the RBAC role → capability-lanes SSOT mapping (diagnostician/planner/learner/remediator/verifier) with separation-of-duties status.",
+    { adminToken: z.string().optional() },
+    { readOnlyHint: true, idempotentHint: true },
+    async (args) => {
+      const scope = requireAdminScope(args.adminToken);
+      if (!scope.ok) return { isError: true, content: [{ type: "text", text: "Admin scope required." }] };
+      const mapping = laneMappingHealth();
+      return { content: [{ type: "text", text: JSON.stringify({ mapping }, null, 2) }] };
     }
   );
 }
