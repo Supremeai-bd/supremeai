@@ -103,9 +103,19 @@ def resolve_sampling_knobs(*args, **kwargs) -> Dict[str, Any]:
         is_logic = False
 
     temperature = 0.2 if is_logic else 0.4
+    # বাংলা মন্তব্য (quality-guard, source-side): দীর্ঘ বাংলা গদ্যে greedy
+    # decoding-এর repetition loop ("গরু গরু গরু…") উৎসেই কমাতে creative/chat
+    # মোডে হালকা frequency/presence penalty। adapters-এর _CHAT_FIELDS এই
+    # দুটি ফিল্ড অনুমোদিত provider-দের কাছে passthrough করে। logic/code মোডে
+    # 0.0 — determinism অটুট থাকবে। app.py কেবল client-নির্দিষ্ট মান না
+    # থাকলে এগুলো প্রয়োগ করে (client override সর্বোচ্চ)।
+    frequency_penalty = 0.0 if is_logic else 0.3
+    presence_penalty = 0.0 if is_logic else 0.1
     return {
         "temperature": temperature,
         "top_p": 0.9,
+        "frequency_penalty": frequency_penalty,
+        "presence_penalty": presence_penalty,
         "max_tokens": kwargs.get("max_tokens", 4096),
     }
 
