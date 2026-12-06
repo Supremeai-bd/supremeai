@@ -21,8 +21,10 @@ COPY requirements.lock ./
 RUN pip install --no-cache-dir -r requirements.lock
 
 # Fail the image build rather than production boot if SQLAlchemy's async
-# runtime dependency or required route packages are missing.
-RUN python -c "import aiohttp, boto3, bs4, email_validator, greenlet, sse_starlette; from sqlalchemy.ext.asyncio import create_async_engine; print('Runtime dependencies available')"
+# runtime dependency or required route packages are missing. litellm is the
+# LLM gateway's only completion path: without it chat silently degrades to the
+# canned fallback answer (it is imported lazily, so boot alone never notices).
+RUN python -c "import aiohttp, boto3, bs4, email_validator, greenlet, litellm, sse_starlette; from sqlalchemy.ext.asyncio import create_async_engine; print('Runtime dependencies available')"
 
 COPY --chown=supremeai:supremeai . .
 RUN mkdir -p /app/data /app/uploads /app/logs /app/tmp && chown -R supremeai:supremeai /app/data /app/uploads /app/logs /app/tmp
