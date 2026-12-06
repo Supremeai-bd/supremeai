@@ -156,6 +156,14 @@ class ConfigService:
             cls._last_known_good.pop(key, None)
         else:
             cls._last_known_good[key] = new_value
+        # বাংলা: in-process sync reader (control_plane_client snapshot ইত্যাদি) সাথে সাথে
+        # বাদ; অন্য worker-এর snapshot TTL (30s) পেরোলে নিজে থেকেই reload হয়।
+        try:
+            from core.services.config_cache_subscriber import notify_config_changed
+
+            notify_config_changed(key)
+        except Exception as e:
+            logger.warning(f"In-process config invalidation failed for {key}: {e}")
         try:
             from core.optimization.optimized_redis_client import get_redis_client
 

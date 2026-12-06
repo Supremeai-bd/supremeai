@@ -10,6 +10,7 @@ Keys are addressed by provider + slot (e.g. openai/primary). The vault
 resolves the active key for a slot and supports rotation (mark a new key
 active without dropping the old one until it drains).
 """
+
 from __future__ import annotations
 
 import os
@@ -41,18 +42,6 @@ class VaultKey:
 
 class ApiKeyVault:
     """Dynamic API key vault — resolve, rotate, status. Never logs key material."""
-
-    def resolve_from_secure_store(self, provider: str, slot: str = "primary") -> str | None:
-        """Resolve encrypted key from secure_credential_store (Fernet) if available."""
-        try:
-            from core.security.secure_credential_store import get_credential_store
-
-            store = get_credential_store()
-            val = store.get_secret(f"{provider}_{slot}_api_key")
-            return val if val else None
-        except Exception as exc:
-            logger.debug(f"[api-key-vault] secure_credential_store lookup skipped: {exc}")
-            return None
 
     def __init__(self) -> None:
         # slot → active key (rotated at runtime)

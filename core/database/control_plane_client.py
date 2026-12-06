@@ -14,11 +14,14 @@ Fail-closed rule: ``CONTROL_PLANE_SUPABASE_URL`` সেট কিন্তু ``
 নেই → primary service-role key কখনো অন্য project-এ পাঠানো হয় না; handle চাইলে
 ``ConfigBackendUnavailable`` ওঠে। Key কখনো log/repr হয় না।
 """
+
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import threading
+import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -42,6 +45,8 @@ CONTROL_PLANE_TABLES: frozenset[str] = frozenset(
 )
 
 Mode = Literal["shared", "dedicated", "misconfigured"]
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -157,3 +162,97 @@ def describe_control_plane(env: Mapping[str, str] | None = None) -> dict[str, An
     """Secret-free status for health/admin endpoints."""
     target = resolve_control_plane_target(env)
     return {"mode": target.mode, "url": target.url, "reason": target.reason}
+
+
+# ─────────────────────────────────────────────────────────── sync config reader
+# বাংলা: sync caller-দের (system_modes, plans_ssot, ai_models_catalog, public_config)
+# জন্য `system_config`-এর একটা ছোট snapshot — প্রতি TTL-এ একবার এক query (টেবিলটা
+# ছোট), প্রতিটা মান registry দিয়ে validate হয়। DB না থাকলে খালি snapshot-ও TTL পর্যন্ত
+# cache হয়, যাতে offline worker প্রতি request-এ DB-তে ধাক্কা না দেয়। Write হলে
+# ConfigService.invalidate → config_cache_subscriber → এই snapshot সাথে সাথে বাদ।
+SNAPSHOT_TTL_SECONDS = 30.0
+_MISSING: Any = object()
+_snapshot_lock = threading.Lock()
+_snapshot: dict[str, Any] | None = None
+_snapshot_at = 0.0
+
+
+def _load_snapshot() -> dict[str, Any]:
+    client = control_plane_handle()
+    res = client.table("system_config").select("key,value").eq("is_active", True).execute()
+    rows = getattr(res, "data", None) or []
+    return {str(r["key"]): r.get("value") for r in rows if isinstance(r, dict) and "key" in r}
+
+
+def control_plane_snapshot(*, refresh: bool = False) -> dict[str, Any]:
+    """Raw ``{key: value}`` of active ``system_config`` rows (TTL-cached, never raises)."""
+    global _snapshot, _snapshot_at
+    now = time.monotonic()
+    with _snapshot_lock:
+        if not refresh and _snapshot is not None and now - _snapshot_at < SNAPSHOT_TTL_SECONDS:
+            return dict(_snapshot)
+    try:
+        data = _load_snapshot()
+    except Exception as exc:  # backend down / misconfigured → code defaults win
+        logger.debug("control-plane snapshot unavailable: %s", type(exc).__name__)
+        data = {}
+    with _snapshot_lock:
+        _snapshot, _snapshot_at = data, time.monotonic()
+    return dict(data)
+
+
+def invalidate_control_plane_config(key: str | None = None) -> None:
+    """Drop the snapshot (any key change → next read reloads)."""
+    global _snapshot
+    with _snapshot_lock:
+        _snapshot = None
+
+
+def get_control_plane_config(key: str, default: Any = _MISSING) -> Any:
+    """Validated control-plane value: DB row → ``default`` (if given) → registry default.
+
+    Unknown keys (not in core/services/config_registry.py) and values that fail
+    registry validation never reach callers — fail-closed to the fallback.
+    """
+    from core.services.config_registry import get_definition
+
+    definition = get_definition(key)
+    fallback = default if default is not _MISSING else getattr(definition, "default", None)
+    if definition is None:
+        logger.warning("control-plane key %r is not declared in config_registry", key)
+        return fallback
+    snapshot = control_plane_snapshot()
+    if key not in snapshot:
+        return fallback
+    try:
+        return definition.validate(snapshot[key])
+    except ValueError as exc:
+        logger.warning("control-plane value for %r rejected by registry: %s", key, exc)
+        return fallback
+
+
+def effective_config(*, public_only: bool = False) -> dict[str, Any]:
+    """Registry safe defaults overlaid with validated DB values (public surfaces)."""
+    from core.services.config_registry import REGISTRY, safe_defaults
+
+    merged = safe_defaults(public_only=public_only)
+    snapshot = control_plane_snapshot()
+    for key in merged:
+        if key in snapshot:
+            try:
+                merged[key] = REGISTRY[key].validate(snapshot[key])
+            except ValueError as exc:
+                logger.warning("control-plane value for %r rejected by registry: %s", key, exc)
+    return merged
+
+
+def _register_invalidation() -> None:
+    try:
+        from core.services.config_cache_subscriber import register_invalidation_callback
+
+        register_invalidation_callback(invalidate_control_plane_config)
+    except Exception as exc:  # pragma: no cover - import-order safety
+        logger.debug("config cache subscriber unavailable: %s", exc)
+
+
+_register_invalidation()
