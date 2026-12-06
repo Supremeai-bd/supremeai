@@ -347,28 +347,63 @@ export function lastStoreVerificationAt(): number {
 }
 
 /**
+ * #1694 ধাপ ২ — refresh staleness window. The operational store is re-read at
+ * most once per 15s; within the window we serve the last verified snapshot so
+ * privileged auth checks (which may call this on every request) do not hammer
+ * PostgREST. Local (file/memory) stores are authoritative by construction and
+ * bypass the window entirely.
+ */
+export const REGISTRY_REFRESH_STALENESS_MS = 15_000;
+
+/** Last successful refresh result — served within the staleness window. */
+let lastRefreshResult: { ok: boolean; source: "local" | "store"; error?: string; clients: number } | null = null;
+
+/** True when a stored record is an `mcp_` client (the `mcp_clients` table rows). */
+function isMcpClientRecord(record: { provider: string; protocol: string }): boolean {
+  // The registry store loads from `public.mcp_clients`, so every loaded row is
+  // an MCP client. We still check provider/protocol so a future non-MCP table
+  // wired into the same store is not silently mis-counted as MCP.
+  return /mcp/i.test(record.provider) || /mcp/i.test(record.protocol);
+}
+
+/**
  * Re-read the registry from the operational store, merging by `updatedAt`
  * (local writes win ties so an unflushed local mutation is never clobbered
  * by a stale remote snapshot). Returns ok=false when the store could not be
  * verified — callers must treat that as fail-closed denial.
+ *
+ * #1694 ধাপ ২: within the 15s staleness window the last verified snapshot is
+ * returned without re-hitting the store; `mcp_` clients from the `mcp_clients`
+ * table are refreshed on each real read and counted in `mcpClients`.
  */
-export async function refreshRegistryFromStore(): Promise<{ ok: boolean; source: "local" | "store"; error?: string; clients: number }> {
+export async function refreshRegistryFromStore(): Promise<{ ok: boolean; source: "local" | "store"; error?: string; clients: number; mcpClients?: number; stale?: boolean }> {
   if (typeof registryStore.loadAsync !== "function") {
     return { ok: true, source: "local", clients: clients.size };
   }
+  // Staleness short-circuit: serve the verified snapshot if fresh enough.
+  if (lastStoreVerificationAtMs > 0 && Date.now() - lastStoreVerificationAtMs < REGISTRY_REFRESH_STALENESS_MS && lastRefreshResult) {
+    return { ...lastRefreshResult, stale: true };
+  }
   try {
     const records = await registryStore.loadAsync();
+    let mcpCount = 0;
     for (const record of records) {
+      if (isMcpClientRecord(record)) mcpCount += 1;
       const local = clients.get(record.id);
       if (!local || Date.parse(local.updatedAt) <= Date.parse(record.updatedAt)) {
         clients.set(record.id, record as StoredClient);
       }
     }
     lastStoreVerificationAtMs = Date.now();
-    return { ok: true, source: "store", clients: records.length };
+    const result = { ok: true, source: "store" as const, clients: records.length, mcpClients: mcpCount };
+    lastRefreshResult = result;
+    return result;
   } catch (err) {
   console.error(err instanceof Error ? err.name : "error");
-    return { ok: false, source: "store", error: err instanceof Error ? err.message : String(err), clients: clients.size };
+    const result = { ok: false, source: "store" as const, error: err instanceof Error ? err.message : String(err), clients: clients.size };
+    // A failed verification must NOT be cached as fresh — next call retries.
+    lastRefreshResult = null;
+    return result;
   }
 }
 
