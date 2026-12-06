@@ -1069,3 +1069,151 @@ def test_completion_waker_shell_never_loops_or_wakes_owner_hold(tmp_path, attemp
                           env=env, cwd=tmp_path, capture_output=True, text=True, timeout=10)
     assert done.returncode == 0, done.stderr
     assert (len(log.read_text().splitlines()) if log.exists() else 0) == (reruns if live_attempt == "1" else 0)
+
+
+def _recovery_payload(checks=None):
+    # বাংলা: queue re-entry প্রমাণ, final merge approval/quality verdict নয়।
+    return {
+        "headRefOid": "a" * 40, "isDraft": False, "mergeable": "MERGEABLE",
+        "statusCheckRollup": checks if checks is not None else [
+            {"status": "COMPLETED", "conclusion": "SUCCESS"},
+            {"status": "COMPLETED", "conclusion": "SKIPPED"},
+        ],
+    }
+
+
+@pytest.mark.parametrize("checks,expected", [
+    ([], "unknown"),
+    ([{"status": "COMPLETED", "conclusion": "SUCCESS"}], "ready"),
+    ([{"status": "COMPLETED", "conclusion": "SKIPPED"}], "unknown"),
+    ([{"status": "COMPLETED", "conclusion": "CANCELLED"}], "unknown"),
+    ([{"status": "COMPLETED", "conclusion": "FAILURE"}], "failed"),
+    ([{"status": "COMPLETED", "conclusion": "ACTION_REQUIRED"}], "failed"),
+    ([{"status": "COMPLETED", "conclusion": "TIMED_OUT"}], "failed"),
+    ([{"status": "IN_PROGRESS", "conclusion": None}], "pending"),
+    ([{"status": "QUEUED", "conclusion": None}], "pending"),
+    ([{"state": "SUCCESS"}], "ready"),
+    ([{"state": "PENDING"}], "pending"),
+    ([{"state": "ERROR"}], "failed"),
+    ([{"state": "unrecognized"}], "unknown"),
+    ([None], "unknown"),
+    ([{"status": "COMPLETED", "conclusion": "SUCCESS"}] * 100, "unknown"),
+])
+def test_ci_recovery_requires_explicit_terminal_evidence(checks, expected):
+    m = _load_module()
+    assert m.ci_recovery_state(_recovery_payload(checks)) == expected
+
+
+@pytest.mark.parametrize("field,value", [("headRefOid", ""), ("headRefOid", "not-a-sha"),
+                                         ("isDraft", True), ("isDraft", None),
+                                         ("mergeable", "UNKNOWN"), ("mergeable", "CONFLICTING")])
+def test_ci_recovery_rejects_unready_pr_metadata(field, value):
+    m = _load_module()
+    payload = _recovery_payload()
+    payload[field] = value
+    assert m.ci_recovery_state(payload) == "unknown"
+
+
+@pytest.mark.parametrize("note_name", ["AUTO_CI_FIX_NOTE", "AUTO_UNKNOWN_FIX_NOTE", "AUTO_CI_PENDING_FIX_NOTE"])
+def test_verified_ci_recovery_restores_rank_without_manual_release(monkeypatch, note_name):
+    m = _load_module()
+    entry = {"repo": "supremeai", "pr": 1, "status": "needs-fix", "fix_note": getattr(m, note_name)}
+    monkeypatch.setattr(m, "_pr_live_meta", lambda *a: ({"a.py"}, "MERGEABLE", False))
+    monkeypatch.setattr(m, "_live_ci_recovery_state", lambda *a: "ready")
+    assert m.quarantine_conflicting_entries([entry])["released"] == ["supremeai#1"]
+    assert entry["status"] == "open" and "fix_note" not in entry
+    labels = {("supremeai", 1): ["bug", "queue:ci-failed"]}
+    plan = m.build_label_plan([entry], labels)
+    assert plan["set"][("supremeai", 1)] == ["bug", "queue:rank-1"]
+    # বাংলা: দ্বিতীয় reconcile idempotent; release action আবার নয়।
+    assert m.quarantine_conflicting_entries([entry])["released"] == []
+
+
+def test_pending_and_unknown_recovery_labels_do_not_lie_about_ci_failure(monkeypatch):
+    m = _load_module()
+    entry = {"repo": "supremeai", "pr": 1, "status": "needs-fix", "fix_note": m.AUTO_CI_FIX_NOTE}
+    monkeypatch.setattr(m, "_pr_live_meta", lambda *a: ({"a.py"}, "MERGEABLE", False))
+    monkeypatch.setattr(m, "_live_ci_recovery_state", lambda *a: "pending")
+    assert not m.quarantine_conflicting_entries([entry])["released"]
+    plan = m.build_label_plan([entry], {("supremeai", 1): ["queue:ci-failed", "queue:rank-1"]})
+    assert plan["set"][("supremeai", 1)] == ["queue:ci-pending"]
+    monkeypatch.setattr(m, "_live_ci_recovery_state", lambda *a: "unknown")
+    m.quarantine_conflicting_entries([entry])
+    assert entry["fix_note"] == m.AUTO_UNKNOWN_FIX_NOTE
+
+
+def test_live_failure_or_conflict_overrides_stale_system_pending_note(monkeypatch):
+    m = _load_module()
+    entry = {"repo": "supremeai", "pr": 1, "status": "needs-fix", "fix_note": m.AUTO_CI_PENDING_FIX_NOTE}
+    monkeypatch.setattr(m, "_pr_live_meta", lambda *a: ({"a.py"}, "MERGEABLE", True))
+    monkeypatch.setattr(m, "_stale_base_only", lambda *a: False)
+    m.quarantine_conflicting_entries([entry])
+    assert entry["fix_note"] == m.AUTO_CI_FIX_NOTE
+    monkeypatch.setattr(m, "_pr_live_meta", lambda *a: ({"a.py"}, "CONFLICTING", False))
+    m.quarantine_conflicting_entries([entry])
+    assert entry["fix_note"] == m.AUTO_CONFLICT_FIX_NOTE
+
+
+@pytest.mark.parametrize("note", ["manual: fix requested", "owner approval required", ""])
+def test_recovery_never_releases_manual_holds(monkeypatch, note):
+    m = _load_module()
+    entry = {"repo": "supremeai", "pr": 1, "status": "needs-fix", "fix_note": note}
+    monkeypatch.setattr(m, "_pr_live_meta", lambda *a: ({"a.py"}, "MERGEABLE", False))
+    def no_recovery(*args):
+        pytest.fail("manual hold must not enter automated recovery")
+    monkeypatch.setattr(m, "_live_ci_recovery_state", no_recovery)
+    assert not m.quarantine_conflicting_entries([entry])["released"]
+    assert entry["fix_note"] == note
+
+
+def test_owner_approval_label_still_excludes_recovered_pr_from_rank(monkeypatch):
+    m = _load_module()
+    entry = {"repo": "supremeai", "pr": 1, "status": "needs-fix", "fix_note": m.AUTO_CI_FIX_NOTE}
+    monkeypatch.setattr(m, "_pr_live_meta", lambda *a: ({"a.py"}, "MERGEABLE", False))
+    monkeypatch.setattr(m, "_live_ci_recovery_state", lambda *a: "ready")
+    m.quarantine_conflicting_entries([entry])
+    plan = m.build_label_plan([entry], {("supremeai", 1): [m.NEEDS_OWNER_REVIEW_LABEL]})
+    assert not any(label.startswith("queue:rank-") for label in plan["set"].get(("supremeai", 1), []))
+
+
+@pytest.mark.parametrize("live_head,expected", [("a" * 40, "ready"), ("b" * 40, "unknown")])
+def test_recovery_rechecks_current_head_before_release(monkeypatch, live_head, expected):
+    import json
+    m = _load_module()
+    calls = []
+    def api(args):
+        calls.append(args)
+        return json.dumps(_recovery_payload()) if args[0] == "pr" else live_head + "\n"
+    monkeypatch.setattr(m, "_gh", api)
+    assert m._live_ci_recovery_state("supremeai", 1) == expected
+    assert len(calls) == 2
+    assert calls[1][:2] == ["api", "repos/Supremeai-bd/supremeai/pulls/1"]
+
+
+def test_recovery_read_failure_is_unknown_not_released(monkeypatch, capsys):
+    import subprocess
+    m = _load_module()
+    def fail(*args):
+        raise subprocess.TimeoutExpired(cmd="gh", timeout=25)
+    monkeypatch.setattr(m, "_gh", fail)
+    assert m._live_ci_recovery_state("supremeai", 1) == "unknown"
+    assert "recovery evidence unavailable" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("state", ["FAILURE", "ERROR"])
+def test_legacy_status_context_failure_is_not_ranked_as_healthy(monkeypatch, state):
+    import json
+    m = _load_module()
+    monkeypatch.setattr(m.subprocess, "check_output", lambda *a, **kw: json.dumps({
+        "files": [{"path": "a.py"}], "mergeable": "MERGEABLE",
+        "statusCheckRollup": [{"state": state}],
+    }))
+    assert m._pr_live_meta("supremeai", 1) == ({"a.py"}, "MERGEABLE", True)
+
+
+def test_unchanged_auto_failure_is_idempotent(monkeypatch):
+    m = _load_module()
+    entry = {"repo": "supremeai", "pr": 1, "status": "needs-fix", "fix_note": m.AUTO_CI_FIX_NOTE}
+    monkeypatch.setattr(m, "_pr_live_meta", lambda *a: ({"a.py"}, "MERGEABLE", True))
+    monkeypatch.setattr(m, "_stale_base_only", lambda *a: False)
+    assert m.quarantine_conflicting_entries([entry]) == {"quarantined": [], "released": []}

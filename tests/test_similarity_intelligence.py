@@ -788,3 +788,141 @@ def test_checkpoint_contains_only_pair_indices_and_hashes_not_source_text():
     funcs = fake_functions(["sensitive_fixture_literal repeated tokens"] * 4)
     _, stats = logic.indexed_similarity_pairs(funcs, .9, max_pairs=1)
     assert "sensitive_fixture_literal" not in json.dumps(stats["checkpoint"])
+
+
+@pytest.mark.parametrize("declaration", [
+    "def compute(value, /):", "def compute(*, value):", "def compute(item):",
+    "def renamed(value):", "def compute(value=1):", "def compute(value: int):",
+    "def compute(value) -> int:", "async def compute(value):", "@guard\ndef compute(value):",
+    "def compute(value, *items):", "def compute(value, **options):",
+])
+def test_interface_fingerprint_preserves_declaration_boundaries(tmp_path, declaration):
+    first = write(tmp_path, "a.py", "def compute(value):\n    return value + 1\n")
+    other = write(tmp_path, "b.py", declaration + "\n    return value + 1\n")
+    a = logic.extract_functions_from_file(str(first))[0][0]
+    b = logic.extract_functions_from_file(str(other))[0][0]
+    assert a.interface_hash != b.interface_hash
+
+
+def test_interface_digest_ignores_body_docstring_and_layout_but_not_method_context(tmp_path):
+    a = write(tmp_path, "a.py", 'def compute(value="sensitive_fixture"):\n    "doc"\n    return value + "a"\n')
+    b = write(tmp_path, "b.py", 'def compute( value = "sensitive_fixture" ):\n    return lookup(value)\n')
+    c = write(tmp_path, "c.py", 'class C:\n    def compute(value="sensitive_fixture"):\n        return value\n')
+    funcs = [logic.extract_functions_from_file(str(p))[0][0] for p in (a,b,c)]
+    assert funcs[0].interface_hash == funcs[1].interface_hash != funcs[2].interface_hash
+    assert len(funcs[0].interface_hash) == 64
+    assert "sensitive_fixture" not in funcs[0].interface_hash
+
+
+def test_interface_candidates_find_divergent_bodies_without_claiming_semantics(tmp_path):
+    write(tmp_path, "a.py", "def compute(value):\n    return value + 1\n")
+    write(tmp_path, "b.py", "def compute(value):\n    raise RuntimeError('different behavior')\n")
+    body = engine.build_similarity_report(tmp_path, min_lines=1, threshold=1)
+    assert body["candidates"] == []
+    report = engine.build_similarity_report(tmp_path, min_lines=1, threshold=1, basis="interface")
+    assert report["scan_status"] == "COMPLETE" and len(report["candidates"]) == 1
+    pair = report["candidates"][0]
+    assert pair["dimensions"]["python_declared_interface_equal"] is True
+    assert pair["dimensions"]["ordered_shingle_weighted_jaccard"] is None
+    assert pair["dimensions"]["semantic"] is None and pair["dimensions"]["behavior"] is None
+    assert not pair["structural_fingerprint_equal"] and pair["action"] == "review_only"
+    assert not pair["automatic_consolidation_allowed"]
+    assert "same_declaration_not_runtime_compatibility" in pair["review_reasons"]
+    assert report["parameters"]["basis"] == "interface"
+    assert report["semantic_analysis"]["status"] == "NOT_COMPUTED"
+
+
+@pytest.mark.parametrize("changed", [None, {"b.py"}])
+def test_interface_mode_resumes_with_existing_join_and_counts_missing_signatures(tmp_path, changed):
+    funcs = []
+    for i, name in enumerate(("a.py", "b.py", "c.py", "d.py")):
+        path = write(tmp_path, name, f"def compute(value):\n    return {i}\n")
+        func = logic.extract_functions_from_file(str(path))[0][0]
+        func.file = name
+        funcs.append(func)
+    funcs.append(fake_functions(["missing signature"])[0])
+    expected, full = logic.indexed_similarity_pairs(funcs, .9, basis="interface", changed=changed)
+    assert len(expected) == (6 if changed is None else 3)
+    state = None
+    for _ in range(20):
+        pairs, stats = logic.indexed_similarity_pairs(funcs, .9, basis="interface", changed=changed,
+                                                     max_pairs=1, max_posting_hits=1, resume=state)
+        assert stats["interface_functions_missing"] == 1
+        state = stats["checkpoint"]
+        if state is None:
+            assert pairs == expected and stats["posting_hits"] == full["posting_hits"]
+            assert stats["pairs_compared"] == full["pairs_compared"]
+            break
+    else:
+        pytest.fail("interface resume failed to finish")
+
+
+def test_interface_mode_switch_invalidates_checkpoint_and_rejects_unknown_basis(tmp_path):
+    funcs = []
+    for name in ("a.py", "b.py", "c.py"):
+        p = write(tmp_path, name, source())
+        funcs.extend(logic.extract_functions_from_file(str(p))[0])
+    _, stats = logic.indexed_similarity_pairs(funcs, .9, max_pairs=1, basis="interface")
+    with pytest.raises(ValueError, match="checkpoint"):
+        logic.indexed_similarity_pairs(funcs, .9, resume=stats["checkpoint"])
+    with pytest.raises(ValueError):
+        engine.build_similarity_report(tmp_path, basis="semantic")
+
+
+def test_cli_interface_mode_resumes_and_body_remains_default(tmp_path):
+    assert engine.parse_args([]).similarity_basis == "body"
+    for i, name in enumerate(("a.py", "b.py", "c.py")):
+        write(tmp_path, name, f"def compute(value):\n    return {i}\n")
+    out = tmp_path / "reports"
+    args = ["--scope", "similarity", "--scan-root", str(tmp_path), "--min-lines", "1",
+            "--report-dir", str(out), "--similarity-basis", "interface", "--similarity-max-pairs", "1"]
+    output = out / "similarity-summary.json"
+    assert engine.main(args) == 2
+    for _ in range(5):
+        code = engine.main(args + ["--similarity-resume-from", str(output)])
+        if code == 0:
+            report = json.loads(output.read_text())
+            assert len(report["candidates"]) == 3
+            assert report["coverage"]["algorithm"] == "exact-declared-interface-prefix-join"
+            break
+    else:
+        pytest.fail("interface CLI never finished")
+
+
+def test_interface_decorator_order_and_parameter_order_are_not_normalized_away(tmp_path):
+    declarations = ["@outer\n@inner\ndef compute(a, b):", "@inner\n@outer\ndef compute(a, b):",
+                    "@outer\n@inner\ndef compute(b, a):"]
+    hashes = []
+    for i, declaration in enumerate(declarations):
+        p = write(tmp_path, f"{i}.py", declaration + "\n    return 0\n")
+        hashes.append(logic.extract_functions_from_file(str(p))[0][0].interface_hash)
+    assert len(set(hashes)) == 3
+
+
+def test_interface_missing_metadata_is_not_an_empty_signature_match():
+    pairs, stats = logic.indexed_similarity_pairs(fake_functions(["same"] * 4), .1, basis="interface")
+    assert pairs == [] and stats["interface_functions_missing"] == 4
+    assert stats["pairs_compared"] == stats["posting_hits"] == 0
+    assert not stats["budget_exhausted"]
+
+
+def test_interface_hash_is_pinned_even_when_body_identity_is_unchanged(tmp_path):
+    funcs = []
+    for i in range(3):
+        p = write(tmp_path, f"{i}.py", source())
+        funcs.extend(logic.extract_functions_from_file(str(p))[0])
+    _, stats = logic.indexed_similarity_pairs(funcs, .9, basis="interface", max_pairs=1)
+    funcs[0].interface_hash = "f" * 64
+    with pytest.raises(ValueError, match="checkpoint"):
+        logic.indexed_similarity_pairs(funcs, .9, basis="interface", resume=stats["checkpoint"])
+
+
+def test_cli_mode_mismatch_invalidates_stale_output(tmp_path):
+    for i in range(3):
+        write(tmp_path, f"{i}.py", source())
+    args = ["--scope", "similarity", "--scan-root", str(tmp_path), "--min-lines", "1",
+            "--report-dir", str(tmp_path / "reports"), "--similarity-max-pairs", "1"]
+    output = tmp_path / "reports/similarity-summary.json"
+    assert engine.main(args + ["--similarity-basis", "interface"]) == 2
+    assert engine.main(args + ["--similarity-resume-from", str(output)]) == 2
+    assert not output.exists()

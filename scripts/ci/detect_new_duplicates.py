@@ -302,6 +302,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
                         help="similarity scope source root (offline, advisory-only).")
     parser.add_argument("--similarity-changed-only", action="store_true",
                         help="Only pairs/groups touching base-ref changed files; not a new-clone verdict.")
+    parser.add_argument("--similarity-basis", choices=("body", "interface"), default="body",
+                        help="body: thresholded shingles (default); interface: exact Python declaration only, "
+                             "not semantic equivalence or runtime compatibility; body score is not computed.")
     parser.add_argument("--similarity-max-pairs", type=int, default=20000,
                         help="Per-batch comparison budget; exhausted coverage is PARTIAL, never clean.")
     parser.add_argument("--similarity-resume-from", type=Path,
@@ -1258,7 +1261,8 @@ def _run_cross_repo_scope(args: argparse.Namespace) -> int:
 def build_similarity_report(root: Path, *, min_lines: int = 8, threshold: float = 0.9,
                             max_pairs: int = 20000, changed: set[str] | None = None,
                             registry: dict | None = None,
-                            max_posting_hits: int | None = None, resume: dict | None = None) -> dict:
+                            max_posting_hits: int | None = None, resume: dict | None = None,
+                            basis: str = "body") -> dict:
     """বাংলা: existing Python AST + exact-file producer reuse; scores কখনো delete authority নয়।"""
     from scripts.advanced_analysis import duplicate_logic_detector as logic
     from scripts.quality import self_audit_scan as audit
@@ -1267,7 +1271,7 @@ def build_similarity_report(root: Path, *, min_lines: int = 8, threshold: float 
     if max_posting_hits is None:
         max_posting_hits = logic.DEFAULT_MAX_POSTING_HITS
     if (not root.is_dir() or min_lines < 1 or not 0 < threshold <= 1
-            or max_pairs < 1 or max_posting_hits < 1):
+            or max_pairs < 1 or max_posting_hits < 1 or basis not in ("body", "interface")):
         raise ValueError("invalid similarity scan configuration")
     if registry is not None and not isinstance(registry, dict):
         raise ValueError("invalid mirror registry")
@@ -1302,12 +1306,14 @@ def build_similarity_report(root: Path, *, min_lines: int = 8, threshold: float 
     input_identity = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     edges, stats = logic.indexed_similarity_pairs(
         funcs, threshold, max_pairs=max_pairs, max_posting_hits=max_posting_hits, changed=changed,
-        resume=resume, input_identity=input_identity,
+        resume=resume, input_identity=input_identity, basis=basis,
     )
     candidates = []
     for i, j, score in edges:
         a, b = funcs[i], funcs[j]
         reasons = ["human_review_required", "binding_normalization_not_behavior_proof"]
+        if basis == "interface":
+            reasons.append("same_declaration_not_runtime_compatibility")
         if Path(a.file).parent != Path(b.file).parent:
             reasons.append("different_contexts")
         if any(part in {"auth", "security", "authentication", "authorization"}
@@ -1327,13 +1333,14 @@ def build_similarity_report(root: Path, *, min_lines: int = 8, threshold: float 
             "a": {"path": a.file, "name": a.qname, "line": a.line, "end_line": a.end_line},
             "b": {"path": b.file, "name": b.qname, "line": b.line, "end_line": b.end_line},
             "structural_fingerprint_equal": a.structural_hash == b.structural_hash,
-            "dimensions": {"ordered_shingle_weighted_jaccard": round(score, 6),
+            "dimensions": {"ordered_shingle_weighted_jaccard": round(score, 6) if basis == "body" else None,
+                           "python_declared_interface_equal": bool(a.interface_hash and a.interface_hash == b.interface_hash),
                            "module_import_jaccard": len(ia & ib) / len(ia | ib) if ia | ib else None,
                            "semantic": None, "behavior": None},
             "intentional_registry": matches, "review_reasons": reasons,
             "action": "review_only", "automatic_consolidation_allowed": False,
         })
-    candidates.sort(key=lambda c: (-c["dimensions"]["ordered_shingle_weighted_jaccard"],
+    candidates.sort(key=lambda c: (-(c["dimensions"]["ordered_shingle_weighted_jaccard"] or 0),
                                    c["a"]["path"], c["a"]["line"], c["b"]["path"], c["b"]["line"]))
     def relevant(group):
         return len(group) > 1 and (changed is None or bool(set(group) & changed))
@@ -1352,10 +1359,14 @@ def build_similarity_report(root: Path, *, min_lines: int = 8, threshold: float 
         "ranking_scope": "compared_pairs_only_not_global_top",
         "coverage": {"python_files_discovered": len(files), **stats, "errors": errors,
                      "lexical_scopes": "nested scopes kept literal (conservative false negatives)",
+                     "interface_limits": "same name and declaration AST only; direct functions/methods; "
+                                         "no type-comment resolution, import/base-class or generator behavior proof",
                      "excluded": "tests for structural; caches/build/vendor/symlinks for all"},
-        "parameters": {"min_lines": min_lines, "threshold": threshold,
+        "parameters": {"min_lines": min_lines, "threshold": threshold, "basis": basis,
+                       "interface_matching": "exact_syntactic_declaration_not_runtime_compatibility",
+                       "threshold_applies_to": "body_shingles_only",
                        "exact_file_min_bytes": 50, "threshold_calibrated": False},
-        "semantic_analysis": {"status": "NOT_COMPUTED", "reason": "Phase 1–2 offline structural evidence only"},
+        "semantic_analysis": {"status": "NOT_COMPUTED", "reason": "Offline structural/declaration evidence only; no semantic or behavior evaluation"},
         "exact_files": [group for group in exact if relevant(group)],
         "normalized_python_files": [group for group in normalized.values() if relevant(group)],
         "candidates": candidates,
@@ -1417,6 +1428,7 @@ def _run_similarity_scope(args: argparse.Namespace) -> int:
             root, min_lines=args.min_lines, threshold=args.similarity, max_pairs=args.similarity_max_pairs,
             max_posting_hits=args.similarity_max_posting_hits, changed=changed,
             registry=json.loads(MIRROR_REGISTRY_PATH.read_text(encoding="utf-8")), resume=resume,
+            basis=args.similarity_basis,
         )
         if changed is not None:
             report["coverage"]["changed_file_basis"] = "committed_staged_unstaged_untracked"
