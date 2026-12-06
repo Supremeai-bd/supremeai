@@ -16,6 +16,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import socket
 import sys
 import time
@@ -299,6 +300,56 @@ CHAT_ROUTE_DEADLINE_S = float(os.getenv("CHAT_ROUTE_DEADLINE_S", "15"))
 # upstream and try the next healthy candidate before forwarding anything downstream.
 CHAT_CONNECT_TIMEOUT_S = float(os.getenv("CHAT_CONNECT_TIMEOUT_S", "8"))
 CHAT_FIRST_TOKEN_TIMEOUT_S = float(os.getenv("CHAT_FIRST_TOKEN_TIMEOUT_S", "8"))
+
+
+# ── Bengali fast-lane preference (quality-guard, source-side mitigation) ─────
+# বাংলা মন্তব্য: supreme-spark fast lane-এর ডিফল্ট cascade (groq → …) ছোট
+# 8B-শ্রেণির মডেলে দীর্ঘ বাংলা গদ্যে repetition loop-প্রবণ — এটিই 'গরু গরু
+# গরু…' ঘটনার উৎস। বাংলা-প্রধান request হলে fast lane প্রথমে Gemini Flash বসায়
+# (বাংলা quality উল্লেখযোগ্য ভালো, baseline latency 250ms < 1.5s spark budget);
+# groq ক্যাসকেড fallback-এই থাকে, তাই latency promise ভাঙে না।
+#
+# Banglish (রোমানাইজড বাংলা) ধরা বাধ্যতামূলক: আসল ইউজার-ট্রাফিক
+# "more akkana golpo hunao" — কোনো বাংলা স্ক্রিপ্ট নেই, কেবল স্ক্রিপ্ট-নিয়ম
+# বাদ দিলে এই কেসই মিস হতো। Closed-set কীওয়ার্ড; 'golpo' সরাসরি রিপোর্ট
+# করা কেস থেকে।
+_BENGALI_SCRIPT_RE = re.compile(r"[\u0980-\u09FF]")
+_LATIN_RE = re.compile(r"[A-Za-z]")
+_BANGLISH_LANE_KEYWORDS = (
+    "golpo", "golpa", "kobita", "kabita", "likho", "likhun", "likhe",
+    "gaan", "chhora", "bangla", "bangladesh", "kobita likho",
+)
+
+
+def _spark_prefers_gemini(messages: Any, language_pref: Any) -> bool:
+    """Return True when the fast lane should seat Gemini first for Bengali quality.
+
+    বাংলা মন্তব্য: তিনটি স্বতন্ত্র সংকেত — explicit bn pref, বাংলা-প্রধান স্ক্রিপ্ট,
+    বা Banglish/creative কীওয়ার্ড। কখনো raise করে না: routing heuristic ব্যর্থ
+    হলে ডিফল্ট (groq) কাস্কেডেই চলতে থাকবে, কেবল quality-preference হারাবে।
+    """
+    try:
+        if isinstance(language_pref, str) and language_pref.strip().lower().startswith("bn"):
+            return True
+        if not isinstance(messages, list):
+            return False
+        last_user = ""
+        for msg in reversed(messages):
+            if isinstance(msg, dict) and msg.get("role") == "user":
+                content = msg.get("content")
+                last_user = content if isinstance(content, str) else ""
+                break
+        if not last_user.strip():
+            return False
+        bn_chars = len(_BENGALI_SCRIPT_RE.findall(last_user))
+        # বাংলা মন্তব্য: স্ক্রিপ্ট-প্রধানতা (বাংলা অক্ষর ≥ ল্যাটিন অক্ষর, ন্যূনতম ৬টি) —
+        # কোড/মিক্সড টেক্সটে বিক্ষিপ্ত বাংলা শব্দ ভুল রাউট করবে না।
+        if bn_chars >= 6 and bn_chars >= len(_LATIN_RE.findall(last_user)):
+            return True
+        low = last_user.lower()
+        return any(keyword in low for keyword in _BANGLISH_LANE_KEYWORDS)
+    except Exception:  # noqa: BLE001 - heuristic must never break the chat path
+        return False
 
 
 def _api_fallback_enabled() -> bool:
@@ -2393,7 +2444,14 @@ async def _execute_chat_completion(
     elif model_alias.startswith("supremeai/"):
         preferred_provider = model_alias.split("/", 1)[1]
     elif model_alias in ("supreme-spark", "supremeai-spark", "supremeai-fast"):
-        preferred_provider = "groq"
+        # বাংলা মন্তব্য (quality-guard): বাংলা-প্রধান fast-lane request প্রথমে
+        # Gemini — লুপ-প্রবণ 8B মডেল আগে না পেয়ে quality নিশ্চিত; groq
+        # cascade fallback-এ অক্ষত।
+        preferred_provider = (
+            "gemini"
+            if _spark_prefers_gemini(body.get("messages"), body.get("language_pref") or body.get("language"))
+            else "groq"
+        )
     elif model_alias in ("supreme-reason", "supremeai-reasoning"):
         preferred_provider = "gemini"
     elif model_alias in PROVIDER_CONFIGS:

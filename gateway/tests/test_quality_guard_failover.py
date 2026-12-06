@@ -15,6 +15,7 @@ import httpx
 import pytest
 
 from gateway.service import app as edge
+from gateway.service.app import _spark_prefers_gemini as _lane
 from gateway.service.free_route_policy import HMAC_KEY_ENV, POLICY_ENV, credential_identity
 from gateway.tests.test_docker_gateway_chat import (
     _CHAT,
@@ -118,6 +119,38 @@ def test_stream_clean_reply_still_streams_within_gate(gateway):
     frames = _frames(client.post("/v1/chat/completions", json={**_CHAT, "stream": True, "session_id": "fixture-qg"}, headers=_HEADERS))
     assert frames[-1]["choices"][0]["finish_reason"] == "stop"
     assert "".join(f["choices"][0]["delta"].get("content", "") for f in frames if f.get("choices")) == _GOOD
+
+
+# ── Bengali fast-lane preference (source-side mitigation, same root-cause) ────
+# বাংলা মন্তব্য: 'গরু গরু গরু…'-এর উৎস হলো লুপ-প্রবণ 8B মডেলে দীর্ঘ বাংলা গদ্য।
+# _spark_prefers_gemini সেই কেস fast lane-এ আগেই Gemini বসিয়ে উৎসে কমায়।
+
+
+def test_lane_banglish_golpo_request_prefers_gemini():
+    # বাংলা মন্তব্য: ইউজারের আসল কেস — স্ক্রিপ্টহীন Banglish, কেবল কীওয়ার্ড-নিয়মই ধরে।
+    assert _lane([{"role": "user", "content": "more akkana golpo hunao"}], None) is True
+
+
+def test_lane_bengali_script_dominant_prefers_gemini():
+    assert _lane([{"role": "user", "content": "একটা ছোট গল্প লিখো গরু নিয়ে, লম্বা হবে"}], None) is True
+
+
+def test_lane_explicit_bn_pref_wins_over_latin_text():
+    assert _lane([{"role": "user", "content": "write a long essay please"}], "bn") is True
+
+
+def test_lane_english_and_code_stay_on_groq():
+    assert _lane([{"role": "user", "content": "debug this python error in gateway route"}], None) is False
+    # বাংলা মন্তব্য: কোডে বিক্ষিপ্ত বাংলা শব্দ ভুল রাউট করবে না (স্ক্রিপ্ট-প্রধানতা নিয়ম)।
+    assert _lane([{"role": "user", "content": "print('বন্ধ')  # fix the bug now"}], None) is False
+
+
+def test_lane_short_or_malformed_input_defaults_false():
+    assert _lane([{"role": "user", "content": "গরু"}], None) is False  # ২ টোকেন — সংকেত অনির্ভরযোগ্য
+    assert _lane([], None) is False
+    assert _lane(None, None) is False
+    assert _lane([{"role": "user", "content": [{"type": "text", "text": "গল্প লিখো"}]}], None) is False
+    assert _lane([{"role": "user", "content": "golpo"}], "en") is True  # বাংলা মন্তব্য: en pref veto নয় — কেবল bn-pref positive সংকেত, তাই কীওয়ার্ড প্রযোজ্য থাকে
 
 
 @pytest.mark.parametrize("stream", [False, True])
