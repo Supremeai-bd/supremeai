@@ -2799,8 +2799,18 @@ jobs:
                   break
           ' "$next")
           if [ -z "$ordered" ]; then
-            echo "Auto-update: এই repo-তে নির্বাচিত BEHIND Rank-1 PR নেই; অন্য PR অপরিবর্তিত।"
-            exit 0
+            echo "Auto-update: এই repo-তে নির্বাচিত BEHIND Rank-1 PR নেই — তবুও Rank-1 আটকে থাকলে rerun চেক করা হচ্ছে।"
+            r1_num=$(gh pr list --repo "$REPO" --state open --label queue:rank-1 --limit 1 --json number --jq '.[0].number' 2>/dev/null || true)
+            if [ -n "$r1_num" ]; then
+              r1_sha=$(gh pr view "$r1_num" --repo "$REPO" --json headRefOid --jq '.headRefOid' 2>/dev/null || true)
+              if [ -n "$r1_sha" ]; then
+                r1_run=$(gh run list --repo "$REPO" --commit "$r1_sha" --limit 1 --json databaseId,status,conclusion --jq '.[0] | select(.status == "completed" and .conclusion != "success") | .databaseId' 2>/dev/null || true)
+                if [ -n "$r1_run" ]; then
+                  gh run rerun "$r1_run" --repo "$REPO" >/dev/null 2>&1 && \
+                    echo "Auto-update: Rank-1 PR #$r1_num-এর রান $r1_run অটোমেটিক rerun শুরু হয়েছে।" || true
+                fi
+              fi
+            fi
           fi
           for pr_num in $ordered; do
             ok=0
