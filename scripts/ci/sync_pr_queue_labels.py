@@ -30,7 +30,11 @@ from typing import Any
 
 QUEUE_PATH = "config/pr_pipeline_queue.yaml"
 RANK_PREFIX = "queue:rank-"
-STATUS_LABELS = {"needs-fix": "queue:needs-fix", "blocked": "queue:blocked"}
+STATUS_LABELS = {
+    "needs-fix": "queue:needs-fix",
+    "merge-conflict": "queue:merge-conflict",
+    "blocked": "queue:blocked",
+}
 KNOWN_REPOS = ("supremeai", "supremeai-public")
 RANK_COLOR = "1d76db"
 STATUS_COLOR = "d93f0b"
@@ -50,7 +54,13 @@ def desired_labels(entry: dict, position: int) -> set[str]:
     """এন্ট্রির জন্য প্রত্যাশিত queue:* label-সেট (rank + status)।"""
     labels = {f"{RANK_PREFIX}{position}"}
     status = entry.get("status", "open")
-    if status in STATUS_LABELS:
+    if status == "needs-fix":
+        note = str(entry.get("fix_note") or "")
+        if note == AUTO_CONFLICT_FIX_NOTE:
+            labels.add(STATUS_LABELS["merge-conflict"])
+        else:
+            labels.add(STATUS_LABELS["needs-fix"])
+    elif status in STATUS_LABELS:
         labels.add(STATUS_LABELS[status])
     return labels
 
@@ -339,7 +349,7 @@ def queue_head(entries: list[dict]) -> dict | None:
 
 
 FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED"}
-HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:blocked", FOLD_CONFLICT_LABEL, NEEDS_OWNER_REVIEW_LABEL}
+HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:merge-conflict", "queue:blocked", FOLD_CONFLICT_LABEL, NEEDS_OWNER_REVIEW_LABEL}
 AUTO_CONFLICT_NOTE_PREFIX = "auto-hold:"
 AUTO_CONFLICT_FIX_NOTE = "auto-hold: merge conflict with base branch — resolve conflict to resume auto-merge"
 AUTO_CI_FIX_NOTE = "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
@@ -492,7 +502,8 @@ def quarantine_conflicting_entries(
         pr_num = int(entry["pr"])
         files, mergeable, ci_failed = _cached_live_meta(repo, pr_num, meta_cache)
         if files is None and not mergeable:
-            if st == "open" and STATUS_LABELS["needs-fix"] in set((pr_labels or {}).get((repo, pr_num), ())):
+            existing_labels = set((pr_labels or {}).get((repo, pr_num), ()))
+            if st == "open" and (STATUS_LABELS["needs-fix"] in existing_labels or STATUS_LABELS["merge-conflict"] in existing_labels):
                 entry["status"] = "needs-fix"
                 entry["fix_note"] = AUTO_UNKNOWN_FIX_NOTE
             continue

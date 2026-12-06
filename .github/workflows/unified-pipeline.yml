@@ -207,7 +207,7 @@ jobs:
           rc=0
           if grep -q -- '--sync-after-check' scripts/ci/sync_pr_queue_labels.py; then
             python3 scripts/ci/sync_pr_queue_labels.py --live-queue "${label_args[@]}" \
-              --check-pr "$PR_NUMBER" --repo "${GITHUB_REPOSITORY#*/}" --sync-after-check || rc=$?
+              --consolidate --check-pr "$PR_NUMBER" --repo "${GITHUB_REPOSITORY#*/}" --sync-after-check || rc=$?
           else
             # বাংলা: rollout-সেতু — trusted base (main) এখনো পুরনো helper হলে আগের দুই-call পথ।
             python3 scripts/ci/sync_pr_queue_labels.py --live-queue "${label_args[@]}"
@@ -1292,12 +1292,10 @@ jobs:
     # main-এর queue script চলে (PR code নয়); update-push-এ CI চালাতে PAT লাগে। idempotent: head চলমান
     # বা আগেই full CI পেয়ে থাকলে কিছুই করে না।
     name: "Queue advance (wake the next Rank-1)"
-    needs: [resolve-execution-tier, merge-verified-pr]
+    needs: [auto-update-open-prs]
     if: >-
-      always() && github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      (needs.resolve-execution-tier.outputs.queue_eligible == 'true' ||
-       contains(github.event.pull_request.labels.*.name, 'queue:rank-1'))
+      always() && github.event_name == 'push' &&
+      github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     concurrency:
@@ -2823,6 +2821,24 @@ jobs:
             processed=$((processed + 1))
           done
           echo "Auto-update সারসংক্ষেপ: updated=$updated failed=$failed processed=$processed"
+          # বাংলা মন্তব্য: main আপডেট হলে queue:needs-fix ও queue:merge-conflict PR-গুলোও একবার recheck করো —
+          # needs-fix-এর ক্ষেত্রে সম্ভব হলে শুধু failed job rerun (`gh run rerun --failed`) করে দ্রুত নিশ্চিত হওয়া।
+          for lbl in "queue:needs-fix" "queue:merge-conflict"; do
+            for nf_pr in $(gh pr list --repo "$REPO" --state open --label "$lbl" --limit 50 --json number --jq '.[].number' 2>/dev/null || true); do
+              if gh pr update-branch "$nf_pr" --repo "$REPO" >/dev/null 2>&1; then
+                echo "Auto-update: $lbl PR #$nf_pr আপডেট হয়েছে (CI recheck হবে)।"
+              elif [ "$lbl" = "queue:needs-fix" ]; then
+                nf_sha=$(gh pr view "$nf_pr" --repo "$REPO" --json headRefOid --jq '.headRefOid' 2>/dev/null || true)
+                if [ -n "$nf_sha" ]; then
+                  failed_run=$(gh run list --repo "$REPO" --commit "$nf_sha" --status failure --limit 1 --json databaseId --jq '.[0].databaseId' 2>/dev/null || true)
+                  if [ -n "$failed_run" ]; then
+                    gh run rerun "$failed_run" --failed --repo "$REPO" >/dev/null 2>&1 && \
+                      echo "Auto-update: queue:needs-fix PR #$nf_pr-এর failed job (run $failed_run) rerun শুরু হয়েছে।" || true
+                  fi
+                fi
+              fi
+            done
+          done
 
   sync-collective-ai-knowledge:
     name: "🧠 Collective AI Knowledge Exchange (PR & Cross-AI Sync)"

@@ -492,7 +492,7 @@ def test_conflict_auto_quarantines_to_needs_fix_and_auto_releases_on_fix(monkeyp
     assert entries[1]["fix_note"] == "manual: reviewer requested change"
 
     plan = m.build_label_plan(entries, {("supremeai", 1209): [], ("supremeai", 1211): [], ("supremeai", 1220): []})
-    assert "queue:needs-fix" in plan["set"][("supremeai", 1209)]
+    assert "queue:merge-conflict" in plan["set"][("supremeai", 1209)]
     assert "queue:needs-fix" not in plan["set"][("supremeai", 1220)]
 
     # কনফ্লিক্ট সমাধান হলে auto-hold স্বয়ংক্রিয়ভাবে মুক্ত হবে
@@ -835,8 +835,8 @@ def test_pipeline_wires_admin_precheck_queue_advance_and_bundle():
     assert check["env"]["ADMIN_HELD"] == "${{ steps.admin-precheck.outputs.held }}"
     assert check["run"].index("ADMIN_HELD") < check["run"].index("--check-pr")
     adv = jobs["queue-advance"]
-    assert adv["needs"] == ["resolve-execution-tier", "merge-verified-pr"]
-    assert adv["if"].startswith("always()") and "queue:rank-1" in adv["if"]
+    assert adv["needs"] == ["auto-update-open-prs"]
+    assert adv["if"].startswith("always()") and "refs/heads/main" in adv["if"]
     assert adv["steps"][0]["with"]["ref"] == "main"  # trusted main; PR code কখনো নয়
     wake = adv["steps"][-1]
     assert "--wake-waiting" in wake["run"] and "SELF_HEAL_PAT" in wake["env"]["GH_TOKEN"]
