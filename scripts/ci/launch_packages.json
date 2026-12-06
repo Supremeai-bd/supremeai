@@ -1,0 +1,40 @@
+{
+  "_comment": "launch_package_guard.py-এর reviewed manifest। config যে package চালায় (npx/uvx/pipx/docker) তার প্রতিটি এখানে থাকতে হবে — upstream source আর যাচাইয়ের তারিখসহ। নতুন package = config + এই ফাইল একই PR-এ; reviewer এই diff-টাই approve করেন। phantom নাম (registry-তে নেই) কখনো যোগ করবেন না — slopsquatting ঝুঁকি (#1748)।",
+  "packages": {
+    "npm:@continuedev/cli": {
+      "source": "https://github.com/continuedev/continue/tree/main/extensions/cli",
+      "verified": "2026-12-06",
+      "note": "Continue official CLI (bin cn); headless: cn -p"
+    },
+    "npm:@google/gemini-cli": {
+      "source": "https://github.com/google-gemini/gemini-cli",
+      "verified": "2026-12-06",
+      "note": "Google official Gemini CLI; headless: gemini -p"
+    },
+    "npm:@modelcontextprotocol/server-filesystem": {
+      "source": "https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem",
+      "verified": "2026-12-06",
+      "note": "MCP reference filesystem server (maintained, not in servers-archived)"
+    },
+    "npm:cline": {
+      "source": "https://github.com/cline/cline/tree/main/apps/cli",
+      "verified": "2026-12-06",
+      "note": "Cline official CLI; one-shot runs auto-approve — sandbox only"
+    },
+    "oci:ghcr.io/github/github-mcp-server": {
+      "source": "https://github.com/github/github-mcp-server",
+      "verified": "2026-12-06",
+      "note": "GitHub official MCP server; replaces deprecated npm @modelcontextprotocol/server-github"
+    },
+    "pypi:aider-chat": {
+      "source": "https://github.com/Aider-AI/aider",
+      "verified": "2026-12-06",
+      "note": "Aider official package; headless: aider --message"
+    },
+    "pypi:mcp-grafana": {
+      "source": "https://github.com/grafana/mcp-grafana",
+      "verified": "2026-12-06",
+      "note": "Grafana official MCP server (README: uvx mcp-grafana)"
+    }
+  }
+}
