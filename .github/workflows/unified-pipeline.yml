@@ -2455,7 +2455,12 @@ jobs:
     runs-on: ubuntu-24.04
     # 100 live LLM calls (sequential) + Render free-tier cold start (~1 min) + retries.
     timeout-minutes: 25
-    needs: [golden-eval-harness]
+    # বাংলা: main push-এ eval আগে deploy-এর সমান্তরালে চলত, তাই পুরনো build মাপত
+    # (run 47689396398: eval 19:07, core deploy শেষ 19:10 → stale 500)। এখন Render
+    # deploy শেষ হওয়ার পর চলে। PR/schedule/dispatch-এ deploy job skipped →
+    # !cancelled() দিয়ে eval আগের মতোই চলে।
+    needs: [golden-eval-harness, deploy-render-services]
+    if: ${{ !cancelled() && needs.golden-eval-harness.result == 'success' }}
     steps:
       # Candidate fixture mechanics run in the separate unprivileged job.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -2473,12 +2478,16 @@ jobs:
           SUPREME_EVAL_TOKEN: ${{ secrets.SUPREME_EVAL_TOKEN }}
           SUPREME_EVAL_EMAIL: ${{ secrets.SUPREME_EVAL_EMAIL }}
           SUPREME_EVAL_PASSWORD: ${{ secrets.SUPREME_EVAL_PASSWORD }}
+          DEPLOY_RESULT: ${{ needs.deploy-render-services.result }}
         run: |
           not_measured() {
             echo "::warning title=Live golden eval NOT measured::$1"
             echo "### ⚠️ Live golden eval: NOT MEASURED — $1" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           }
+          if [ "$DEPLOY_RESULT" = "failure" ]; then
+            not_measured "the Render deploy for this commit failed, so production is not serving it — fix the deploy, then re-run."
+          fi
           if [ -z "$SUPREME_EVAL_ENDPOINT" ]; then
             not_measured "SUPREME_EVAL_ENDPOINT is not configured (https://<core-api>/api/chat/get_completion)."
           fi
@@ -2499,6 +2508,12 @@ jobs:
             # The reason line only ever carries an HTTP code / exception name / case id.
             reason=$(grep -m1 '^NOT MEASURED:' eval_stderr.txt | sed 's/^NOT MEASURED: //' | tr -d '\r' | cut -c1-200 || true)
             not_measured "eval infrastructure unavailable: ${reason:-see log (login / endpoint / 5xx)}."
+          fi
+          if [ "$rc" -eq 2 ]; then
+            # Config/request error: surface the reason (case id / HTTP code / path only),
+            # job logs are not readable via the API.
+            reason=$(grep -m1 '^exit 2:' eval_stderr.txt | sed 's/^exit 2: //' | tr -d '\r' | cut -c1-200 || true)
+            echo "::error title=Live golden eval config error::${reason:-see log}"
           fi
           exit "$rc"
 
