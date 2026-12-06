@@ -41,16 +41,32 @@ class TenantAwareFirestore:
         self.tenant_id = tenant_id
         # Workspace is an additional cache partition, never the storage owner.
         self.workspace_id = workspace_id
-        # Use existing configured firestore client if available, fallback to default
-        from core.utils.environment import is_test_environment
+        # বাংলা (2026-12-06, live golden-eval root cause): Firestore client এখন lazy।
+        # production core image-এ google-cloud-firestore নেই, তাই আগে constructor-এই
+        # RuntimeError হত — get_tenant_db-নির্ভর প্রতিটি route (যেমন /api/chat/get_completion,
+        # যেটা শুধু tenant_id/workspace_id পড়ে) LLM-এ পৌঁছানোর আগেই 500 দিত। এখন client
+        # তৈরি হয় প্রথমবার কোনো collection/tenant_root ছোঁয়া হলে — Firestore সত্যিই
+        # দরকার এমন route আগের মতোই স্পষ্ট RuntimeError পায় (নীরব mock নয়)।
+        self._db_client = None
+        self._tenant_root = None
 
-        if is_test_environment():
-            self._db = self._create_mock_db()
-        else:
-            self._db = self._resolve_db_client()
+    @property
+    def _db(self):
+        if self._db_client is None:
+            from core.utils.environment import is_test_environment
 
-        # 🛡️ হার্ড-আইসোলেটেড রুট রেফারেন্স
-        self.tenant_root = self._db.collection("tenants").document(self.tenant_id)
+            if is_test_environment():
+                self._db_client = self._create_mock_db()
+            else:
+                self._db_client = self._resolve_db_client()
+        return self._db_client
+
+    @property
+    def tenant_root(self):
+        """🛡️ হার্ড-আইসোলেটেড রুট রেফারেন্স (lazy)."""
+        if self._tenant_root is None:
+            self._tenant_root = self._db.collection("tenants").document(self.tenant_id)
+        return self._tenant_root
 
     @staticmethod
     def _create_mock_db():
