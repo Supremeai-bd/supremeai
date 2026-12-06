@@ -135,7 +135,8 @@ def scan_python(root: Path) -> dict:
     }
 
 
-def scan_duplicates(root: Path, *, errors: list | None = None) -> list[list[str]]:
+def scan_duplicates(root: Path, *, errors: list | None = None,
+                    inventory: dict[str, str] | None = None) -> list[list[str]]:
     hashes: dict[str, list[str]] = defaultdict(list)
     for path in iter_files(root, SRC_EXTS, errors=errors):
         try:
@@ -146,10 +147,14 @@ def scan_duplicates(root: Path, *, errors: list | None = None) -> list[list[str]
             else:
                 print(f"Unreadable duplicate input: {path.relative_to(root)}", file=sys.stderr)
             continue
-        if len(data) < 50:
+        if len(data) < 50 and inventory is None:
             continue
         h = hashlib.sha256(data).hexdigest()
-        hashes[h].append(str(path.relative_to(root)))
+        if inventory is not None:
+            # বাংলা (#1102): একই read/hash reuse; ছোট source-ও checkpoint invalidation-এ গুরুত্বপূর্ণ।
+            inventory[path.relative_to(root).as_posix()] = h
+        if len(data) >= 50:
+            hashes[h].append(str(path.relative_to(root)))
     return [v for v in hashes.values() if len(v) > 1]
 
 

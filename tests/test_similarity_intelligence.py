@@ -589,3 +589,202 @@ def test_default_posting_budget_has_single_engine_source_without_eager_import():
     result = subprocess.run([sys.executable, "-c", code], cwd=Path(engine.__file__).resolve().parents[2],
                             capture_output=True, text=True, timeout=10)
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("changed", [None, {"0.py"}, {"3.py"}])
+@pytest.mark.parametrize("pair_budget,hit_budget", [(1, 10000), (10000, 1), (2, 3)])
+def test_resumed_join_matches_unbounded_pairs_without_duplicates(changed, pair_budget, hit_budget):
+    """বাংলা: dense/overlapping/changed join-এর প্রতিটি page মিলে one-pass evidence হুবহু।"""
+    funcs = fake_functions(["same repeated code tokens"] * 5 + ["other distinct words here"])
+    full, _ = logic.indexed_similarity_pairs(funcs, .9, changed=changed)
+    state = None
+    for _ in range(100):
+        pairs, stats = logic.indexed_similarity_pairs(
+            funcs, .9, changed=changed, max_pairs=pair_budget,
+            max_posting_hits=hit_budget, resume=state,
+        )
+        assert stats["batch_pairs_compared"] <= pair_budget
+        assert stats["batch_posting_hits"] <= hit_budget
+        assert len({(a, b) for a, b, _ in pairs}) == len(pairs)
+        state = stats["checkpoint"]
+        if state is None:
+            assert not stats["budget_exhausted"] and pairs == full
+            break
+    else:
+        pytest.fail("resume did not make bounded forward progress")
+
+
+def test_rejected_posting_resume_advances_even_with_no_scored_pairs(monkeypatch):
+    monkeypatch.setattr(logic, "token_shingles", lambda text: Counter({"shared": int(text)}))
+    funcs = fake_functions(["100", "200", "400"])
+    state, positions = None, []
+    for _ in range(200):
+        pairs, stats = logic.indexed_similarity_pairs(funcs, .9, max_posting_hits=1, resume=state)
+        assert pairs == [] and stats["pairs_compared"] == 0
+        state = stats["checkpoint"]
+        if state is None:
+            assert stats["functions_indexed"] == 3
+            break
+        positions.append(tuple(state["cursor"]))
+    else:
+        pytest.fail("rejected postings restarted instead of resuming")
+    assert len(set(positions)) == len(positions)
+
+
+@pytest.mark.parametrize("change", ["source", "path", "threshold", "changed_scope", "checksum"])
+def test_stale_or_corrupted_join_checkpoint_is_rejected(change):
+    import copy
+
+    funcs = fake_functions(["identical source tokens"] * 4)
+    _, stats = logic.indexed_similarity_pairs(funcs, .9, max_pairs=1)
+    state = copy.deepcopy(stats["checkpoint"])
+    threshold, changed = .9, None
+    if change == "source":
+        funcs[0].normalized_source += " changed"
+    elif change == "path":
+        funcs[0].file = "elsewhere.py"
+    elif change == "threshold":
+        threshold = .8
+    elif change == "changed_scope":
+        changed = {"0.py"}
+    else:
+        state["seen"] = []
+        state["posting_hits"] += 1
+    with pytest.raises(ValueError, match="checkpoint"):
+        logic.indexed_similarity_pairs(funcs, threshold, changed=changed, resume=state)
+
+
+def test_resume_budgets_can_change_without_losing_pair_at_boundary():
+    funcs = fake_functions(["same source tokens"] * 4)
+    _, first = logic.indexed_similarity_pairs(funcs, .9, max_pairs=1)
+    expected, complete = logic.indexed_similarity_pairs(funcs, .9)
+    pairs, resumed = logic.indexed_similarity_pairs(funcs, .9, max_pairs=100, resume=first["checkpoint"])
+    assert pairs == expected
+    assert resumed["pairs_compared"] == complete["pairs_compared"]
+    assert resumed["posting_hits"] == complete["posting_hits"]
+    assert resumed["batches"] == 2 and resumed["checkpoint"] is None
+    assert resumed["input_fingerprint"] == first["checkpoint"]["fingerprint"]
+
+
+def test_inventory_reuses_auditor_and_includes_small_source_files(tmp_path):
+    inventory = {}
+    write(tmp_path, "tiny.ts", "let a=1;")
+    write(tmp_path, "a.py", source())
+    write(tmp_path, "b.py", source())
+    groups = audit.scan_duplicates(tmp_path, inventory=inventory)
+    assert ["a.py", "b.py"] in groups
+    assert set(inventory) == {"tiny.ts", "a.py", "b.py"}
+    assert all(len(digest) == 64 for digest in inventory.values())
+
+
+@pytest.mark.parametrize("mutation", ["python", "typescript", "registry", "min_lines"])
+def test_report_resume_rejects_changed_raw_source_or_semantic_config(tmp_path, mutation):
+    for name in ("a.py", "b.py", "c.py"):
+        write(tmp_path, name, source())
+    write(tmp_path, "tiny.ts", "let a=1;")
+    report = engine.build_similarity_report(tmp_path, min_lines=3, max_pairs=1)
+    resume = report["coverage"]["checkpoint"]
+    kwargs = {"min_lines": 3, "resume": resume}
+    if mutation == "python":
+        write(tmp_path, "a.py", source() + "# source bytes changed\n")
+    elif mutation == "typescript":
+        write(tmp_path, "tiny.ts", "let a=2;")
+    elif mutation == "registry":
+        kwargs["registry"] = {"entries": [{"id": "new-context"}]}
+    else:
+        kwargs["min_lines"] = 4
+    with pytest.raises(ValueError, match="checkpoint"):
+        engine.build_similarity_report(tmp_path, **kwargs)
+
+
+def test_cli_can_resume_its_own_output_and_finish_cumulative_report(tmp_path):
+    for name in ("a.py", "b.py", "c.py", "d.py"):
+        write(tmp_path, name, source())
+    out = tmp_path / "reports"
+    args = ["--scope", "similarity", "--scan-root", str(tmp_path), "--min-lines", "3",
+            "--report-dir", str(out), "--similarity-max-pairs", "1"]
+    output = out / "similarity-summary.json"
+    assert engine.main(args) == 2
+    first = json.loads(output.read_text())
+    assert first["scan_status"] == "PARTIAL" and first["coverage"]["checkpoint"]
+    for _ in range(10):
+        code = engine.main(args + ["--similarity-resume-from", str(output)])
+        report = json.loads(output.read_text())
+        assert report["semantic_analysis"]["status"] == "NOT_COMPUTED"
+        assert all(not c["automatic_consolidation_allowed"] for c in report["candidates"])
+        if code == 0:
+            assert report["scan_status"] == "COMPLETE"
+            assert report["coverage"]["checkpoint"] is None
+            assert len(report["candidates"]) == 6
+            break
+    else:
+        pytest.fail("CLI cumulative scan never finished")
+    # বাংলা: completed JSON কোনো resumable checkpoint নয়; stale COMPLETE output-ও মুছে।
+    assert engine.main(args + ["--similarity-resume-from", str(output)]) == 2
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("payload", ["not-json", "[]", '{"coverage": {"checkpoint": null}}'])
+def test_invalid_resume_file_never_leaves_a_stale_complete_report(tmp_path, payload):
+    out = tmp_path / "reports"
+    output = write(out, "similarity-summary.json", '{"scan_status":"COMPLETE"}')
+    checkpoint = write(tmp_path, "checkpoint.json", payload)
+    assert engine.main(["--scope", "similarity", "--scan-root", str(tmp_path), "--report-dir", str(out),
+                        "--similarity-resume-from", str(checkpoint)]) == 2
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("threshold", [.2, .5, .9])
+def test_paged_random_overlap_matches_one_pass_scores_and_counters(threshold):
+    rng = random.Random(1746)
+    sources = [" ".join(rng.choices(list("abcdef"), k=12)) for _ in range(12)]
+    sources += sources[:2]
+    funcs = fake_functions(sources)
+    expected, full = logic.indexed_similarity_pairs(funcs, threshold)
+    state = None
+    for _ in range(300):
+        pairs, stats = logic.indexed_similarity_pairs(funcs, threshold, max_pairs=3, max_posting_hits=7, resume=state)
+        state = stats["checkpoint"]
+        if state is None:
+            assert pairs == expected
+            assert stats["pairs_compared"] == full["pairs_compared"]
+            assert stats["posting_hits"] == full["posting_hits"]
+            break
+    else:
+        pytest.fail("overlap pagination failed to finish")
+
+
+@pytest.mark.parametrize("kind", ["cursor_type", "cursor_position", "seen", "pair", "score", "duplicate", "counter", "batches"])
+def test_well_checksummed_but_malformed_checkpoint_is_rejected(kind):
+    """বাংলা: checksum alone schema validation নয়; local malformed state-ও fail-closed।"""
+    import copy
+
+    funcs = fake_functions(["shared code token words"] * 4)
+    _, stats = logic.indexed_similarity_pairs(funcs, .9, max_pairs=1)
+    state = copy.deepcopy(stats["checkpoint"])
+    state.pop("checksum")
+    if kind == "cursor_type":
+        state["cursor"][0] = True
+    elif kind == "cursor_position":
+        state["cursor"][1] = 100000
+    elif kind == "seen":
+        state["seen"] = [state["cursor"][0]]
+    elif kind == "pair":
+        state["pairs"][0][0] = state["pairs"][0][1]
+    elif kind == "score":
+        state["pairs"][0][2] = 10 ** 400
+    elif kind == "duplicate":
+        state["pairs"].append(state["pairs"][0])
+    elif kind == "counter":
+        state["pairs_compared"] = 0
+    else:
+        state["batches"] = 0
+    state["checksum"] = logic._similarity_state_digest(state)
+    with pytest.raises(ValueError, match="checkpoint"):
+        logic.indexed_similarity_pairs(funcs, .9, resume=state)
+
+
+def test_checkpoint_contains_only_pair_indices_and_hashes_not_source_text():
+    funcs = fake_functions(["sensitive_fixture_literal repeated tokens"] * 4)
+    _, stats = logic.indexed_similarity_pairs(funcs, .9, max_pairs=1)
+    assert "sensitive_fixture_literal" not in json.dumps(stats["checkpoint"])

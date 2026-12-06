@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -302,9 +303,12 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--similarity-changed-only", action="store_true",
                         help="Only pairs/groups touching base-ref changed files; not a new-clone verdict.")
     parser.add_argument("--similarity-max-pairs", type=int, default=20000,
-                        help="Comparison budget; exhausted coverage is PARTIAL, never clean.")
+                        help="Per-batch comparison budget; exhausted coverage is PARTIAL, never clean.")
+    parser.add_argument("--similarity-resume-from", type=Path,
+                        help="Resume cumulative local similarity evidence from a previous PARTIAL report; "
+                             "source and semantic configuration must match. Not an attested release.")
     parser.add_argument("--similarity-max-posting-hits", type=int, default=None,
-                        help="Prefix-join posting traversal budget (including rejected/repeated hits); "
+                        help="Per-batch prefix-join posting traversal budget (including rejected/repeated hits); "
                              "default from similarity engine, not a whole-scan time/memory limit. Exhaustion is PARTIAL.")
     parser.add_argument(
         "--public-repo",
@@ -1254,7 +1258,7 @@ def _run_cross_repo_scope(args: argparse.Namespace) -> int:
 def build_similarity_report(root: Path, *, min_lines: int = 8, threshold: float = 0.9,
                             max_pairs: int = 20000, changed: set[str] | None = None,
                             registry: dict | None = None,
-                            max_posting_hits: int | None = None) -> dict:
+                            max_posting_hits: int | None = None, resume: dict | None = None) -> dict:
     """বাংলা: existing Python AST + exact-file producer reuse; scores কখনো delete authority নয়।"""
     from scripts.advanced_analysis import duplicate_logic_detector as logic
     from scripts.quality import self_audit_scan as audit
@@ -1289,8 +1293,16 @@ def build_similarity_report(root: Path, *, min_lines: int = 8, threshold: float 
         for func in extracted:
             func.file = rel
         funcs.extend(extracted)
+    inventory = {}
+    exact = [] if changed == set() else audit.scan_duplicates(root, errors=errors, inventory=inventory)
+    # বাংলা (#1102): raw source/config/producer বদলালে cumulative checkpoint reuse নয়।
+    identity = {"inventory": inventory, "min_lines": min_lines, "registry": registry or {},
+                "review_date_basis": _date_today(),
+                "producer": hashlib.sha256(Path(__file__).read_bytes() + Path(audit.__file__).read_bytes()).hexdigest()}
+    input_identity = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     edges, stats = logic.indexed_similarity_pairs(
         funcs, threshold, max_pairs=max_pairs, max_posting_hits=max_posting_hits, changed=changed,
+        resume=resume, input_identity=input_identity,
     )
     candidates = []
     for i, j, score in edges:
@@ -1323,7 +1335,6 @@ def build_similarity_report(root: Path, *, min_lines: int = 8, threshold: float 
         })
     candidates.sort(key=lambda c: (-c["dimensions"]["ordered_shingle_weighted_jaccard"],
                                    c["a"]["path"], c["a"]["line"], c["b"]["path"], c["b"]["line"]))
-    exact = [] if changed == set() else audit.scan_duplicates(root, errors=errors)
     def relevant(group):
         return len(group) > 1 and (changed is None or bool(set(group) & changed))
     for error in errors:
@@ -1332,6 +1343,8 @@ def build_similarity_report(root: Path, *, min_lines: int = 8, threshold: float 
     return {
         "schema": "similarity-advisory/1", "advisory_only": True,
         "source": "working_tree_not_attested_release",
+        "checkpoint_trust": "local_corruption_checksum_not_authentication",
+        "result_basis": "cumulative_same_input_batches",
         "languages": {"structural": ["Python"], "exact": list(audit.SRC_EXTS)},
         "scan_status": "PARTIAL" if errors or stats["budget_exhausted"] else "COMPLETE",
         "scope": "touching_changed_files" if changed is not None else "full_source",
@@ -1381,7 +1394,19 @@ def _run_similarity_scope(args: argparse.Namespace) -> int:
     # বাংলা: owned report আগে invalidate; config/git/scan failure stale PASS রাখে না।
     output = (args.report_dir or Path(".cache/similarity-advisory")) / "similarity-summary.json"
     try:
-        output.unlink(missing_ok=True)
+        # বাংলা (#1102): same-file resume হলে bytes আগে পড়ি; ব্যর্থ load-তেও stale output মুছি।
+        try:
+            previous = json.loads(args.similarity_resume_from.read_text(encoding="utf-8")) if args.similarity_resume_from else None
+        finally:
+            output.unlink(missing_ok=True)
+        resume = None
+        if args.similarity_resume_from:
+            if (not isinstance(previous, dict) or previous.get("schema") != "similarity-advisory/1"
+                    or not isinstance(previous.get("coverage"), dict)):
+                raise ValueError("invalid similarity checkpoint report")
+            resume = previous["coverage"].get("checkpoint")
+            if not isinstance(resume, dict):
+                raise ValueError("similarity report has no resumable checkpoint")
         root = args.scan_root.resolve()
         changed = None
         if args.similarity_changed_only:
@@ -1391,7 +1416,7 @@ def _run_similarity_scope(args: argparse.Namespace) -> int:
         report = build_similarity_report(
             root, min_lines=args.min_lines, threshold=args.similarity, max_pairs=args.similarity_max_pairs,
             max_posting_hits=args.similarity_max_posting_hits, changed=changed,
-            registry=json.loads(MIRROR_REGISTRY_PATH.read_text(encoding="utf-8")),
+            registry=json.loads(MIRROR_REGISTRY_PATH.read_text(encoding="utf-8")), resume=resume,
         )
         if changed is not None:
             report["coverage"]["changed_file_basis"] = "committed_staged_unstaged_untracked"
