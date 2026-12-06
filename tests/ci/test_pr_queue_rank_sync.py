@@ -1001,3 +1001,19 @@ def test_fix_push_cleanup_shell_respects_token_boundary(tmp_path, action, can_la
         assert "queue:needs-owner-review" not in edits[0]
     assert output.read_text().strip() == "eligible=true"
     assert not (ROOT / "injected").exists()
+
+
+def test_rank1_completion_waker_tracks_canonical_workflow_name():
+    """বাংলা: display-name literal drift হলে workflow_run কখনো wake করে না।"""
+    import yaml
+
+    pipeline = yaml.safe_load(PIPELINE.read_text())
+    wake = yaml.safe_load((PIPELINE.parent / "rank1-wake-on-complete.yml").read_text())
+    trigger = wake.get("on", wake.get(True))["workflow_run"]
+    assert trigger["workflows"] == [pipeline["name"]]
+    assert trigger["types"] == ["completed"]
+    job = wake["jobs"]["wake-rank1-if-skipped"]
+    assert "conclusion == 'success'" in job["if"]
+    script = job["steps"][0]["run"]
+    assert '"$r1_sha" = "$HEAD_SHA"' in script
+    assert 'if [ "$pv_conc" != "skipped" ]' in script
