@@ -71,9 +71,10 @@ def main() -> int:
         return report("metadata_only", "CI runner has no runtime release target; not release evidence")
 
     try:
-        request = urllib.request.Request(
-            release_url, headers={"User-Agent": "SupremeAI-Deploy-Attestor/1.0"}
-        )
+        headers = {"User-Agent": "SupremeAI-Deploy-Attestor/1.0"}
+        if origin_key := os.environ.get("ORIGIN_VERIFY_KEY", "").strip():
+            headers["X-Origin-Verify-Key"] = origin_key
+        request = urllib.request.Request(release_url, headers=headers)
         with urllib.request.urlopen(request, timeout=45) as response:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
             if response.status != 200 or response.geturl() != release_url:
                 return report("unverified", "Configured runtime release endpoint did not answer directly with HTTP 200")
