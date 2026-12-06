@@ -45,7 +45,7 @@ def get_plan(plan_id: str) -> dict[str, Any]:
     """Return canonical plan metadata (price_usd, rpm, etc.) with DB -> JSON -> default fallback."""
     key = (plan_id or "free").strip().lower()
     try:
-        from core.services.control_plane_client import get_control_plane_config
+        from core.database.control_plane_client import get_control_plane_config
 
         db_plans = get_control_plane_config("plans.catalog")
         if isinstance(db_plans, dict) and key in db_plans and isinstance(db_plans[key], dict):

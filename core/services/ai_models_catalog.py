@@ -23,7 +23,7 @@ def get_model_spec(alias: str) -> dict[str, Any]:
     """Return canonical model spec for an alias (DB -> default fallback)."""
     key = (alias or "default_chat").strip()
     try:
-        from core.services.control_plane_client import get_control_plane_config
+        from core.database.control_plane_client import get_control_plane_config
 
         catalog = get_control_plane_config("ai_models.catalog")
         if isinstance(catalog, dict) and key in catalog and isinstance(catalog[key], dict):

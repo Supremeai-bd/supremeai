@@ -35,7 +35,7 @@ def get_active_system_mode() -> SystemMode:
         return env_override  # type: ignore[return-value]
 
     try:
-        from core.services.control_plane_client import get_control_plane_config
+        from core.database.control_plane_client import get_control_plane_config
 
         val = get_control_plane_config("system_modes.active")
         if isinstance(val, str) and val.strip().lower() in VALID_SYSTEM_MODES:
