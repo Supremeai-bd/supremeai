@@ -43,6 +43,9 @@ pyyaml = "^6.0"
 uuid6 = "^2025.0.1"
 boto3 = "^1.41.5"
 defusedxml = "^0.7.1"
+# বাংলা: core.models.error_remediation সরাসরি tenacity ইমপোর্ট করে —
+# অঘোষিত থাকলে fresh install-এ core.models submodule নীরবে পড়ে যায়।
+tenacity = "^9.2"
 beautifulsoup4 = "^4.15.0"
 docker = "^7.1.0"
 posthog = "^7.29.0"

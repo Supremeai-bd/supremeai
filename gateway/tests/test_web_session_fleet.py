@@ -6,6 +6,7 @@ from __future__ import annotations
 import base64
 import gzip
 import json
+import os
 
 import pytest
 from service.providers.web_session import (
@@ -49,6 +50,14 @@ def test_fleet_cookies_hydration(monkeypatch, sample_fleet_gzip_b64):
 @pytest.mark.asyncio
 async def test_web_session_adapter_generate(monkeypatch, sample_fleet_gzip_b64):
     monkeypatch.setenv("AI_FLEET_COOKIES_GZIP_B64", sample_fleet_gzip_b64)
+    if not os.getenv("STEALTH_WEBHOOK_URL"):
+        # বাংলা: web_session.py ইচ্ছাকৃতভাবে fail-closed — relay webhook ছাড়া
+        # নকল reply বানায় না (P2/P6)। generate-path তাই live relay env ছাড়া
+        # টেস্টযোগ্য নয়; সৎ skip।
+        pytest.skip(
+            "STEALTH_WEBHOOK_URL relay not configured — generate path is "
+            "env-gated (live chat relay; adapter honestly fails closed without it)"
+        )
     adapter = WebSessionAdapter()
 
     assert await adapter.health_check() is True
