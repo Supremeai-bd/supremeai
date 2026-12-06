@@ -63,7 +63,7 @@ export async function registerClientTools(server: McpServer): Promise<void> {
       provider: z.string().optional().describe("AI provider: claude, cursor, gemini, chatgpt, vscode, custom, generic"),
       protocol: z.enum(["streamable-http", "sse", "stdio", "custom"]).optional().describe("Connection protocol"),
       role: z.enum(["viewer", "agent", "admin"]).optional().describe("Initial role (default: viewer)"),
-      toolProfile: z.enum(["chatgpt", "readonly"]).optional().describe("Tool Exposure Policy: curated discovery surface ('chatgpt' read-mostly curated, 'readonly' strict no-write). Omit for the full RBAC surface."),
+      toolProfile: z.enum(["chatgpt", "readonly", "standard", "catalog"]).optional().describe("Tool Exposure Policy: curated discovery surface ('chatgpt' read-mostly curated, 'readonly' strict no-write, 'standard' balanced, 'catalog' full catalog). Omit for the full RBAC surface."),
       expiresInDays: z.number().int().min(1).max(365).optional().describe("Token expiry in days"),
       tenantId: z.string().optional().describe("Your tenant ID (required when using tenant admin token)"),
       adminToken: z.string().optional().describe("Your tenant admin token (required for non-global-admin callers)"),
