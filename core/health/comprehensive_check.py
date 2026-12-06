@@ -182,6 +182,9 @@ class ComprehensiveHealthChecker:
         জন্য বিপজ্জনক false positive। এখন আসলে SQLAlchemy engine দিয়ে `SELECT 1`
         চালায়। Engine না থাকলে বা কুয়েরি ফেইল করলে UNHEALTHY রিপোর্ট করে।
         """
+        start_time = 0.0  # বাংলা: time.time নিজেই ব্যর্থ হলেও except-handler-এ
+        # start_time অবশ্যই বাঁধা থাকতে হবে — নইলে UnboundLocalError আসল
+        # ব্যর্থতার বার্তা ঢেকে দেয় (test_check_database_exception চুক্তি)।
         try:
             start_time = time.time()
             from sqlalchemy import text

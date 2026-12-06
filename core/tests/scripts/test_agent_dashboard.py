@@ -9,12 +9,28 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import shutil
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "agents" / "agent_dashboard.py"
 REGISTRY = Path(__file__).resolve().parents[3] / "docs" / "master_docs" / "AGENT_SLOT_REGISTRY.yaml"
+
+# বাংলা (M17 honest-skip): AGENT_SLOT_REGISTRY.yaml একটি ops-আর্টিফ্যাক্ট —
+# এই checkout-এ না থাকলে registry-নির্ভর টেস্টগুলো সৎ skip (UNIT টেস্টগুলো
+# registry ছাড়াই চলে — ওরা অক্ষত)।
+_registry_missing = not REGISTRY.exists()
+_needs_registry = pytest.mark.skipif(
+    _registry_missing,
+    reason="docs/master_docs/AGENT_SLOT_REGISTRY.yaml absent in this checkout (ops artifact) — roster/live tests need it",
+)
+_needs_unauthenticated_gh = pytest.mark.skipif(
+    shutil.which("gh") is None,
+    reason="gh binary absent — GH_TOKEN-based unavailability cannot be probed",
+)
 
 _spec = importlib.util.spec_from_file_location("agent_dashboard", SCRIPT)
 ad = importlib.util.module_from_spec(_spec)
@@ -34,6 +50,7 @@ class TestRoster:
     def test_script_exists(self):
         assert SCRIPT.exists()
 
+    @_needs_registry
     def test_registry_loads_and_roster_built(self):
         registry = ad.load_registry(REGISTRY)
         roster = ad.build_roster(registry)
@@ -142,6 +159,7 @@ def _roster():
 
 
 class TestBuildRows:
+    @_needs_registry
     def test_active_claim_with_pr(self):
         agent3 = next(s for s in _roster() if s.name == "agent-3")
         claims = [
@@ -159,6 +177,7 @@ class TestBuildRows:
         assert r["status"] == "ACTIVE" and r["issue"] == "#1635" and r["pr"] == "#2200"
         assert r["age"] == "1h" and not warnings
 
+    @_needs_registry
     def test_stale_claim_without_pr(self):
         agent3 = next(s for s in _roster() if s.name == "agent-3")
         claims = [
@@ -174,6 +193,7 @@ class TestBuildRows:
         assert rows[0]["status"] == "STALE" and rows[0]["stale"] is True
         assert any("stale lock" in w for w in warnings)
 
+    @_needs_registry
     def test_claim_just_under_threshold_not_stale(self):
         agent3 = next(s for s in _roster() if s.name == "agent-3")
         claims = [
@@ -188,6 +208,7 @@ class TestBuildRows:
         rows, warnings = ad.build_rows([agent3], claims, [], NOW, 4.0)
         assert rows[0]["status"] == "ACTIVE" and not warnings
 
+    @_needs_registry
     def test_idle_slot_and_unknown_claimant(self):
         # ROOT-CAUSE #2723: agent-1 decommissioned — roster-এ নেই; যেকোনো
         # active slot দিয়ে idle+unknown-claimant চুক্তি অনুশীলন যায়।
@@ -199,6 +220,7 @@ class TestBuildRows:
         assert rows[0]["status"] == "IDLE"
         assert any("no roster-matched claimant" in w for w in warnings)
 
+    @_needs_registry
     def test_multiple_claims_flagged(self):
         agent3 = next(s for s in _roster() if s.name == "agent-3")
 
@@ -279,12 +301,14 @@ class TestRendering:
 
 # ────────────────────────────────────────────────────────── live smoke ──
 class TestLiveSmoke:
+    @_needs_registry
     def test_offline_dashboard_end_to_end(self):
         data = ad.collect_dashboard(REGISTRY, now=NOW, offline=True)
         assert data["offline"] is True
         assert any(r["slot"] == "agent-3" for r in data["rows"])
         json.dumps(data)  # must be JSON-serializable
 
+    @_needs_registry
     def test_cli_runs_zero_exit(self):
         import subprocess
 
@@ -304,6 +328,22 @@ class TestGhAvailable:
 
     def test_bogus_token_reports_unavailable(self, monkeypatch):
         monkeypatch.setenv("GH_TOKEN", "ghs_definitely_invalid_token")
+        # বাংলা (M17): sandbox/dev মেশিনে gh কনফিগ keyring/hosts-নির্ভর auth
+        # ব্যবহার করতে পারে — তখন GH_TOKEN bogus দিলেও `gh api user` সফল হয়
+        # এবং "unavailable" simulation অসম্ভব। সৎ skip, মিথ্যা red নয়।
+        import subprocess as _sp
+
+        _probe = _sp.run(
+            [shutil.which("gh") or "gh", "api", "user"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        if _probe.returncode == 0:
+            pytest.skip(
+                "host gh is authenticated independently of GH_TOKEN — "
+                "bogus-token unavailability cannot be simulated here"
+            )
         # gh() shells out to the real binary; with a bogus token `gh api user`
         # exits non-zero -> "" -> gh_available() must be False.
         assert ad.gh_available() is False

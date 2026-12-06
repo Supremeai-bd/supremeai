@@ -38,6 +38,15 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 FRONTEND = REPO_ROOT / "frontend"
 SRC = FRONTEND / "src"
 
+# বাংলা (M17 honest-skip): এই চুক্তি-ফাইলগুলোর canonical বাসা satellite
+# supremeai-studio repo (frontend/, specs/, docs/deployment/)। satellite অনুপস্থিত
+# হলে সংশ্লিষ্ট টেস্ট সৎভাবে skip — মিথ্যা red নয় (gateway/tests/test_e2e_chat.py-র
+# _frontend_available() প্যাটার্ন অনুযায়ী)।
+_needs_satellite_frontend = pytest.mark.skipif(
+    not FRONTEND.exists(),
+    reason="satellite supremeai-studio frontend/ repo absent — VITE contract files live there (frontend/src, specs/, docs/deployment)",
+)
+
 CANONICAL_TRIO = ("VITE_API_URL", "VITE_USER_BACKEND", "VITE_ADMIN_BACKEND")
 
 
@@ -89,6 +98,7 @@ KNOWN_UNDECLARED: frozenset[str] = frozenset()
 # 1 — canonical trio documented in .env.example
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize("var", CANONICAL_TRIO)
+@_needs_satellite_frontend
 def test_canonical_trio_documented_in_env_example(var: str):
     env = _env_example_vite_lines()
     assert var in env, f"{var} missing from .env.example — deploy-time source of truth"
@@ -107,6 +117,7 @@ def test_canonical_trio_values_consistent():
 # ---------------------------------------------------------------------------
 # 2 — resolution chain + production guard in utils/api.ts
 # ---------------------------------------------------------------------------
+@_needs_satellite_frontend
 def test_user_backend_alias_chain_order():
     api_ts = _read(SRC / "utils" / "api.ts")
     chain = re.findall(r"import\.meta\.env\.(VITE_[A-Z0-9_]+)", api_ts)
@@ -126,6 +137,7 @@ def test_user_backend_alias_chain_order():
     )
 
 
+@_needs_satellite_frontend
 def test_admin_backend_falls_back_to_user_url():
     api_ts = _read(SRC / "utils" / "api.ts")
     assert re.search(
@@ -134,6 +146,7 @@ def test_admin_backend_falls_back_to_user_url():
     ), "admin portal must fall back to the user backend URL when VITE_ADMIN_BACKEND is unset"
 
 
+@_needs_satellite_frontend
 def test_production_missing_backend_guard():
     api_ts = _read(SRC / "utils" / "api.ts")
     assert "backendMissing: boolean = import.meta.env.PROD && !USER_BACKEND_URL" in api_ts, (
@@ -146,6 +159,7 @@ def test_production_missing_backend_guard():
 # 3 — spec contract sync
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize("var", ("VITE_USER_BACKEND", "VITE_ADMIN_BACKEND"))
+@_needs_satellite_frontend
 def test_config_contract_doc_lists_frontend_keys(var: str):
     doc = _read(
         REPO_ROOT
@@ -160,6 +174,7 @@ def test_config_contract_doc_lists_frontend_keys(var: str):
 # ---------------------------------------------------------------------------
 # 4 — declaration baseline (silent-undefined baking guard)
 # ---------------------------------------------------------------------------
+@_needs_satellite_frontend
 def test_every_used_vite_var_is_declared_or_baseline_locked():
     used, declared = _used_vite_vars(), _declared_vite_vars()
     undeclared = used - declared
@@ -171,6 +186,7 @@ def test_every_used_vite_var_is_declared_or_baseline_locked():
     )
 
 
+@_needs_satellite_frontend
 def test_declaration_baseline_only_shrinks():
     used, declared = _used_vite_vars(), _declared_vite_vars()
     still_undeclared = used - declared
@@ -181,6 +197,7 @@ def test_declaration_baseline_only_shrinks():
     )
 
 
+@_needs_satellite_frontend
 def test_canonical_primary_vars_declared():
     declared = _declared_vite_vars()
     assert "VITE_USER_BACKEND" in declared and "VITE_API_URL" in declared, (
@@ -191,6 +208,7 @@ def test_canonical_primary_vars_declared():
 # ---------------------------------------------------------------------------
 # 5 — d.ts ↔ vite.config build-time define sync
 # ---------------------------------------------------------------------------
+@_needs_satellite_frontend
 def test_app_build_time_defined_in_vite_config():
     dts = _read(FRONTEND / "src" / "vite-env.d.ts")
     config = _read(FRONTEND / "vite.config.ts")
@@ -217,6 +235,7 @@ def test_no_dev_password_only_fallback_in_frontend():
 # ---------------------------------------------------------------------------
 # 7 — ENV_EVIDENCE_MATRIX.md records build-time immutability for the canonical pair
 # ---------------------------------------------------------------------------
+@_needs_satellite_frontend
 def test_manual_steps_documents_vite_build_immutability():
     doc = _read(REPO_ROOT / "docs" / "deployment" / "ENV_EVIDENCE_MATRIX.md")
     assert "VITE_USER_BACKEND" in doc and "VITE_ADMIN_BACKEND" in doc, (

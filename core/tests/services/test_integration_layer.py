@@ -8,8 +8,19 @@ Tests:
 4. System status dashboard and session telemetry
 """
 
+import os
+
 import pytest
 from core.integration_layer import SupremeAIIntegrator, get_integrator
+
+# বাংলা (M17 honest-skip): process_* টেস্টগুলো integrator-এর বাস্তব DAG চালায় —
+# ভিতরে আসল LLM probe call (gemini/nvidia/kilo cascade)। কোনো লাইভ provider key
+# না থাকলে সব chain fail হয়ে success=False আসব — এটা কোড-ত্রুটি নয়, পরিবেশ
+# সীমাবদ্ধতা। লাইভ key থাকলেই এই টেস্টগুলো চলবে।
+_requires_live_llm = pytest.mark.skipif(
+    not (os.getenv("GEMINI_API_KEY") or os.getenv("OPENROUTER_API_KEY") or os.getenv("GROQ_API_KEY")),
+    reason="live LLM DAG probe needs a real provider key (GEMINI/OPENROUTER/GROQ)",
+)
 
 
 @pytest.mark.asyncio
@@ -26,6 +37,7 @@ async def test_supremeai_integrator_initialization():
 
 
 @pytest.mark.asyncio
+@_requires_live_llm
 async def test_supremeai_integrator_process_development():
     integrator = await get_integrator()
     result = await integrator.process("Debug this Python function: def divide(a, b): return a/b")
@@ -36,6 +48,7 @@ async def test_supremeai_integrator_process_development():
 
 
 @pytest.mark.asyncio
+@_requires_live_llm
 async def test_supremeai_integrator_process_business():
     integrator = await get_integrator()
     result = await integrator.process(
@@ -46,6 +59,7 @@ async def test_supremeai_integrator_process_business():
 
 
 @pytest.mark.asyncio
+@_requires_live_llm
 async def test_supremeai_integrator_process_ux():
     integrator = await get_integrator()
     result = await integrator.process(

@@ -15,6 +15,8 @@ import importlib.util
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CKEY_PATH = REPO_ROOT / "scripts" / "ci" / "coverage_cache_keys.py"
 
@@ -223,6 +225,13 @@ def test_live_tree_inputs_are_present() -> None:
 
 
 def test_real_repo_group_scopes_resolve(tmp_path) -> None:
+    # বাংলা (M17 honest-skip): planner script-টি এই checkout-এ নেই —
+    # test_plan_backend_test_groups.py-র সৎ skip প্যাটার্ন অনুযায়ী।
+    if not (REPO_ROOT / "scripts" / "ci" / "plan_backend_test_groups.py").exists():
+        pytest.skip(
+            "scripts/ci/plan_backend_test_groups.py absent in this checkout — "
+            "GROUPS scope-resolution unverifiable without the planner script"
+        )
     """The real GROUPS paths resolve to non-empty scopes on the live tree —
     a typo'd group path would silently produce an empty scope hash."""
     sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
