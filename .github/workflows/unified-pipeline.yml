@@ -142,6 +142,8 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      # বাংলা (#996): trusted-main same-repo precheck hold-এর label/comment লিখবে, code push নয়।
+      issues: write
     name: "Tier 1: 4-Level Runner Hierarchy Preflight (<10s)"
     # বাংলা: rollback dispatch-এ preflight skip — ফলে সব gate/deploy job-ও skip (needs chain)।
     if: (github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
@@ -165,7 +167,7 @@ jobs:
         id: admin-precheck
         # বাংলা: PR আসামাত্র — full CI-র আগে — landing guard-এর একই admin SSOT দিয়ে যাচাই। admin লাগলে ও
         # owner Approve না থাকলে `queue:needs-owner-review` (queue-এর বাইরে) + কারণসহ মন্তব্য; heavy CI
-        # চলে না। Approve-এর পর owner-approval.yml PR-কে queue-তে ফেরায়। ব্যর্থতায় fail-open (landing
+        # চলে না। Approve-এর পর owner-approval.yml PR-কে queue-তে ফেরায়। ব্যর্থতায় fail-closed (landing
         # guard তবুও চূড়ান্ত)।
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
         env:

@@ -61,12 +61,12 @@ def _labels(pr: dict) -> set[str]:
 
 
 def _upsert_comment(repo: str, number: int, marker: str, body: str, api: Gh) -> None:
-    comments = api(f"repos/{repo}/issues/{number}/comments?per_page=100", check=False) or []
+    comments = api(f"repos/{repo}/issues/{number}/comments?per_page=100") or []
     mine = [c for c in comments if marker in str(c.get("body") or "")]
     if mine:
-        api("-X", "PATCH", f"repos/{repo}/issues/comments/{mine[-1]['id']}", payload={"body": body}, check=False)
+        api("-X", "PATCH", f"repos/{repo}/issues/comments/{mine[-1]['id']}", payload={"body": body})
     else:
-        api("-X", "POST", f"repos/{repo}/issues/{number}/comments", payload={"body": body}, check=False)
+        api("-X", "POST", f"repos/{repo}/issues/{number}/comments", payload={"body": body})
 
 
 def hold_comment(reasons: list[str], approvers: set[str], *, early: bool = False) -> str:
@@ -87,11 +87,13 @@ def hold(repo: str, number: int, reasons: list[str], *, api: Gh = gh, folder: Ca
     pr = api(f"repos/{repo}/pulls/{number}")
     if pr.get("state") != "open":
         return {"held": False, "reason": "pr_not_open"}
+    # বাংলা (#996): owner-hold আগে লিখি; publication failure কখনো অদৃশ্য held-success নয়।
+    # API writes required; rank cleanup ব্যর্থ হলেও hold-label থাকায় queue fail-closed থাকে।
+    if NEEDS_OWNER_REVIEW not in _labels(pr):
+        api("-X", "POST", f"repos/{repo}/issues/{number}/labels", payload={"labels": [NEEDS_OWNER_REVIEW]})
     for label in _labels(pr):
         if label.startswith("queue:rank-"):
-            api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{label}", check=False)
-    if NEEDS_OWNER_REVIEW not in _labels(pr):
-        api("-X", "POST", f"repos/{repo}/issues/{number}/labels", payload={"labels": [NEEDS_OWNER_REVIEW]}, check=False)
+            api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{label}")
     allowed, _ = guard.load_owner_approvers()
     _upsert_comment(repo, number, HOLD_MARKER, hold_comment(reasons, allowed, early=early), api)
     return {"held": True, "bundle": bundle(repo, api=api, folder=folder) if do_bundle else None}
@@ -104,7 +106,7 @@ def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
     এবং এই পরিবর্তনে allowlisted owner-এর Approve না থাকলে → early hold (queue-এর বাইরে)। আর admin না
     লাগলে (যেমন author admin-path বাদ দিয়েছে) পুরনো hold লেবেল সরে — PR queue-তে ফেরে।
     bundle এখানে নয় (PR context-এ push-যোগ্য PAT নেই) — main-push auto-update বা landing-hold করে।
-    চূড়ান্ত কর্তৃপক্ষ তবুও landing-এর trusted guard; এখানকার ব্যর্থতা fail-open (পুরনো পথ)।
+    চূড়ান্ত কর্তৃপক্ষ landing-এর trusted guard; precheck evidence/write failure-ও fail-closed।
     """
     pr = api(f"repos/{repo}/pulls/{number}")
     if pr.get("state") != "open":
@@ -116,14 +118,14 @@ def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
         reasons.append("bridge_submitter_unverified")
     if not reasons:
         if NEEDS_OWNER_REVIEW in _labels(pr):
-            api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{NEEDS_OWNER_REVIEW}", check=False)
+            api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{NEEDS_OWNER_REVIEW}")
         return {"admin": False, "held": False}
     approver = guard.owner_approval(pr, files, repo=repo, head_sha=head_sha, base_sha=base_sha, api=api)
     if approver:
         if " via " in approver:
             # বাংলা (খ): public-এ owner-এর Approve-ই যথেষ্ট — hold নয়, কে কোথায় Approve করেছেন তা লিখে রাখা।
             if NEEDS_OWNER_REVIEW in _labels(pr):
-                api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{NEEDS_OWNER_REVIEW}", check=False)
+                api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{NEEDS_OWNER_REVIEW}")
             _upsert_comment(repo, number, PROVENANCE_MARKER, (
                 f"{PROVENANCE_MARKER}\n✅ approved by {approver}\n\n"
                 "এই auto-sync PR-এর পরিবর্তন public-এ owner-অনুমোদিত patch-এর সাথে হুবহু এক "
@@ -225,7 +227,7 @@ def approved(repo: str, number: int, reviewer: str, *, api: Gh = gh,
         return {"released": False, "reason": "not_an_owner_approver"}
     if pr.get("state") != "open" or NEEDS_OWNER_REVIEW not in _labels(pr):
         return {"released": False, "reason": "no_owner_hold"}
-    api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{NEEDS_OWNER_REVIEW}", check=False)
+    api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{NEEDS_OWNER_REVIEW}")
     main_sha = (api(f"repos/{repo}/git/ref/heads/main").get("object") or {}).get("sha")
     head_sha = pr["head"]["sha"]
     if pr["base"]["sha"] != main_sha or pr.get("mergeable_state") == "behind":
@@ -252,18 +254,20 @@ def main(argv: list[str] | None = None) -> int:
     if not args.pr:
         parser.error("--pr is required")
     if args.command == "precheck":
-        # বাংলা: GITHUB_OUTPUT-এ held=true/false; ব্যর্থতায় held=false (fail-open — landing guard চূড়ান্ত)।
+        # বাংলা (#996): evidence/publication ব্যর্থ হলে held=true/exit1 — approval bypass নয়।
+        code = 0
         try:
             result = precheck(args.repo, args.pr)
         except Exception as exc:
-            print(f"::warning::Admin precheck unavailable ({type(exc).__name__}); landing guard decides later.")
-            result = {"admin": False, "held": False, "reason": "precheck_unavailable"}
+            print(f"::error::Admin precheck unavailable ({type(exc).__name__}); approval state not verified.")
+            result = {"admin": None, "held": True, "reason": "precheck_unavailable"}
+            code = 1
         out = os.getenv("GITHUB_OUTPUT")
         if out:
             with open(out, "a", encoding="utf-8") as stream:
                 stream.write(f"held={'true' if result.get('held') else 'false'}\n")
         print(json.dumps(result))
-        return 0
+        return code
     if args.command == "hold":
         try:
             reasons = json.loads(os.getenv("ADMIN_REASONS") or "[]")

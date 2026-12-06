@@ -1017,3 +1017,55 @@ def test_rank1_completion_waker_tracks_canonical_workflow_name():
     script = job["steps"][0]["run"]
     assert '"$r1_sha" = "$HEAD_SHA"' in script
     assert 'if [ "$pv_conc" != "skipped" ]' in script
+
+
+def test_completion_waker_is_bounded_and_excludes_owner_hold():
+    """বাংলা: success-but-skipped completion chain নিজের rerun-কে আর জাগাবে না।"""
+    import yaml
+
+    wake = yaml.safe_load((PIPELINE.parent / "rank1-wake-on-complete.yml").read_text())
+    job = wake["jobs"]["wake-rank1-if-skipped"]
+    assert "github.event.workflow_run.run_attempt == 1" in job["if"]
+    step = job["steps"][0]
+    assert step["env"]["RUN_ATTEMPT"] == "${{ github.event.workflow_run.run_attempt }}"
+    assert "queue:needs-owner-review" in step["run"]
+    assert "headRefOid,labels" in step["run"]
+
+
+@pytest.mark.parametrize("live_attempt", ["1", "2", ""])
+@pytest.mark.parametrize("attempt,verification,held,same_head,reruns", [
+    ("1", "skipped", False, True, 1), ("2", "skipped", False, True, 0),
+    ("4", "skipped", False, True, 0), ("", "skipped", False, True, 0),
+    ("1", "skipped", True, True, 0), ("1", "success", False, True, 0),
+    ("1", "failure", False, True, 0), ("1", "skipped", False, False, 0),
+])
+def test_completion_waker_shell_never_loops_or_wakes_owner_hold(tmp_path, attempt, verification, held, same_head, reruns, live_attempt):
+    """বাংলা: real shell/ঘ-CLI seam fixture; network/rerun/mutation সব offline।"""
+    import os
+    import subprocess
+    import sys
+    import yaml
+
+    job = yaml.safe_load((PIPELINE.parent / "rank1-wake-on-complete.yml").read_text())["jobs"]["wake-rank1-if-skipped"]
+    fake = tmp_path / "gh"
+    fake.write_text("#!" + sys.executable + "\n" +
+                    "import os, sys\n"
+                    "a=sys.argv[1:]\n"
+                    "if a[:1]==['api']: print(os.environ['LIVE_ATTEMPT'])\n"
+                    "elif a[:2]==['run','view']: print(os.environ['PV'])\n"
+                    "elif a[:2]==['pr','list']:\n"
+                    "    has_filter='headRefOid,labels' in a and 'queue:needs-owner-review' in a[a.index('--jq')+1]\n"
+                    "    print('' if has_filter and os.environ['HELD']=='true' else os.environ['RANK_SHA'])\n"
+                    "elif a[:2]==['run','rerun']:\n"
+                    "    with open(os.environ['CALL_LOG'],'a') as f: f.write('rerun\\n')\n"
+                    "else: raise SystemExit('unexpected gh call')\n")
+    fake.chmod(0o755)
+    log = tmp_path / "calls"
+    env = dict(os.environ, PATH=str(tmp_path) + os.pathsep + os.environ["PATH"], RUN_ATTEMPT=attempt,
+               RUN_ID="7", HEAD_SHA="a" * 40, RANK_SHA=("a" if same_head else "b") * 40,
+               REPO="fixture/repo", PV=verification, HELD=str(held).lower(), CALL_LOG=str(log),
+               LIVE_ATTEMPT=live_attempt)
+    done = subprocess.run(["bash", "-euo", "pipefail", "-c", job["steps"][0]["run"]],
+                          env=env, cwd=tmp_path, capture_output=True, text=True, timeout=10)
+    assert done.returncode == 0, done.stderr
+    assert (len(log.read_text().splitlines()) if log.exists() else 0) == (reruns if live_attempt == "1" else 0)
