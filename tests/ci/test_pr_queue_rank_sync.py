@@ -880,3 +880,124 @@ def test_pr_live_meta_failure_is_reported_not_silent(monkeypatch, capsys):
     monkeypatch.setattr(subprocess, "check_output", boom)
     assert m._pr_live_meta("supremeai", 7) == (None, "", False)
     assert "live PR state" in capsys.readouterr().err
+
+
+def test_main_queue_refresh_never_commits_or_pushes_to_main():
+    """বাংলা: main-refresh শুধু live queue চালাবে; persistence বিদ্যমান Auto-PR lane-এ।"""
+    import yaml
+
+    job = yaml.safe_load(PIPELINE.read_text())["jobs"]["auto-update-open-prs"]
+    runs = "\n".join(step.get("run", "") for step in job["steps"])
+    assert "git push" not in runs
+    assert "git commit" not in runs
+    assert 'commit -m "ci: persist reconciled PR queue' not in runs
+    sync = next(i for i, step in enumerate(job["steps"])
+                if "--live-queue --consolidate --no-follower-drain" in step.get("run", ""))
+    bundle = next(i for i, step in enumerate(job["steps"])
+                  if "owner_approval.py bundle" in step.get("run", ""))
+    assert sync < bundle < len(job["steps"]) - 1
+    assert "--next-pr" in job["steps"][-1]["run"]
+
+
+def test_queue_persistence_stays_serialized_and_uses_authenticated_auto_pr():
+    """বাংলা: queue-এর একক বিদ্যমান writer review/CI পেরোবে; credential store নয়।"""
+    import yaml
+
+    main = yaml.safe_load(PIPELINE.read_text())["jobs"]["auto-update-open-prs"]
+    ops = yaml.safe_load(OPS.read_text())["jobs"]["pr-queue-rank-sync"]
+    assert main["concurrency"] == ops["concurrency"] == {
+        "group": "pr-queue-refresh", "cancel-in-progress": False,
+    }
+    for job in (main, ops):
+        checkout = next(step for step in job["steps"] if "actions/checkout@" in step.get("uses", ""))
+        assert checkout["with"]["persist-credentials"] is False
+    persist = next(step for step in ops["steps"] if "gh pr create" in step.get("run", ""))
+    commands = persist["run"]
+    assert commands.index("gh auth setup-git") < commands.index('git push origin "$BR"')
+    assert commands.index('git checkout -b "$BR"') < commands.index('git push origin "$BR"')
+    assert "gh pr create --base main" in commands
+    assert "git push origin main" not in commands
+    assert "SELF_HEAL_PAT" in persist["env"]["GH_TOKEN"]
+
+
+@pytest.mark.parametrize("dirty", [False, True])
+def test_existing_queue_auto_pr_shell_handles_clean_and_dirty_tree(tmp_path, dirty):
+    """বাংলা: আসল maintenance shell offline stub দিয়ে চালাই; remote write কখনো নয়।"""
+    import os
+    import subprocess
+    import yaml
+
+    ops = yaml.safe_load(OPS.read_text())["jobs"]["pr-queue-rank-sync"]
+    script = next(step["run"] for step in ops["steps"] if "gh pr create" in step.get("run", ""))
+    log = tmp_path / "calls"
+    for name in ("git", "gh"):
+        tool = tmp_path / name
+        tool.write_text('#!/bin/sh\nprintf "%s\\n" "' + name + ' $*" >> "$CALL_LOG"\n'
+                        'if [ "$1" = diff ]; then exit "$DIFF_EXIT"; fi\n')
+        tool.chmod(0o755)
+    env = dict(os.environ, PATH=str(tmp_path) + os.pathsep + os.environ["PATH"],
+               CALL_LOG=str(log), DIFF_EXIT=str(int(dirty)))
+    result = subprocess.run(["bash", "-euo", "pipefail", "-c", script],
+                            env=env, cwd=tmp_path, capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0, result.stderr
+    calls = log.read_text().splitlines()
+    assert calls[0] == "git diff --quiet config/pr_pipeline_queue.yaml"
+    if not dirty:
+        assert len(calls) == 1
+    else:
+        assert "gh auth setup-git" in calls
+        pushes = [call for call in calls if call.startswith("git push ")]
+        assert len(pushes) == 1 and pushes[0].startswith("git push origin chore/pr-queue-reconcile-")
+        assert any(call.startswith("gh pr create --base main --head chore/pr-queue-reconcile-")
+                   for call in calls)
+
+
+def test_queue_check_passes_event_action_through_env_not_shell_interpolation():
+    """বাংলা: Actions context env-এ bind হয়; offline shell-ও একই trusted flow চালায়।"""
+    import yaml
+
+    jobs = yaml.safe_load(PIPELINE.read_text())["jobs"]
+    step = next(s for s in jobs["resolve-execution-tier"]["steps"] if s.get("id") == "queue-check")
+    assert step["if"] == "github.event_name == 'pull_request'"
+    assert step["env"]["EVENT_ACTION"] == "${{ github.event.action }}"
+    assert "${{" not in step["run"]
+    assert '[ "${EVENT_ACTION:-}" = "synchronize" ] && [ "$CAN_LABEL" = true ]' in step["run"]
+    cleanup = next(line for line in step["run"].splitlines() if "--remove-label" in line)
+    assert '--remove-label "queue:ci-failed"' in cleanup
+    assert '--remove-label "queue:merge-conflict"' in cleanup
+    assert "queue:needs-owner-review" not in cleanup
+
+
+@pytest.mark.parametrize("action,can_label,cleanup", [
+    ("synchronize", "true", True), ("synchronize", "false", False),
+    ("opened", "true", False), ('synchronize; touch injected', "true", False),
+])
+def test_fix_push_cleanup_shell_respects_token_boundary(tmp_path, action, can_label, cleanup):
+    """বাংলা: fix push-এ system-hold মুছে; fork/read-only বা অন্য action-এ remote edit নয়।"""
+    import os
+    import subprocess
+    import yaml
+
+    jobs = yaml.safe_load(PIPELINE.read_text())["jobs"]
+    step = next(s for s in jobs["resolve-execution-tier"]["steps"] if s.get("id") == "queue-check")
+    for name in ("python3", "gh"):
+        tool = tmp_path / name
+        tool.write_text('#!/bin/sh\nprintf "%s\\n" "' + name + ' $*" >> "$CALL_LOG"\n')
+        tool.chmod(0o755)
+    log = tmp_path / "calls"
+    output = tmp_path / "output"
+    env = dict(os.environ, PATH=str(tmp_path) + os.pathsep + os.environ["PATH"],
+               EVENT_ACTION=action, CAN_LABEL=can_label, ADMIN_HELD="false", PR_NUMBER="7",
+               GITHUB_REPOSITORY="Supremeai-bd/supremeai", GITHUB_OUTPUT=str(output),
+               GITHUB_STEP_SUMMARY=str(tmp_path / "summary"), CALL_LOG=str(log))
+    result = subprocess.run(["bash", "-euo", "pipefail", "-c", step["run"]],
+                            cwd=ROOT, env=env, capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0, result.stderr
+    edits = [line for line in log.read_text().splitlines() if line.startswith("gh ")]
+    assert len(edits) == int(cleanup)
+    if cleanup:
+        assert "--remove-label queue:ci-failed" in edits[0]
+        assert "--remove-label queue:merge-conflict" in edits[0]
+        assert "queue:needs-owner-review" not in edits[0]
+    assert output.read_text().strip() == "eligible=true"
+    assert not (ROOT / "injected").exists()
