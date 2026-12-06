@@ -175,6 +175,8 @@ def test_one_conflicting_patch_does_not_block_the_rest(tmp_path: Path, monkeypat
     (patches / "b-clean.patch").write_text(
         "diff --git a/b.txt b/b.txt\n--- a/b.txt\n+++ b/b.txt\n@@ -1 +1 @@\n-two\n+TWO\n", encoding="utf-8")
     monkeypatch.setattr(mod, "is_loop_prevented", lambda *a, **k: False)
+    # বাংলা মন্তব্য: merged-sync-PR lookup নেটওয়ার্কে gh চালায় — টেস্টে "merged PR নেই" ধরে hermetic রাখা।
+    monkeypatch.setattr(mod, "merged_sync_pr_for", lambda *a, **k: None)
     monkeypatch.setattr("sys.argv", ["x", "--patch-dir", str(patches), "--target-dir", str(target), "--apply"])
     assert mod.main() == 1
     assert (target / "b.txt").read_text(encoding="utf-8") == "TWO\n"
