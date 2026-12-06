@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 CI = Path(__file__).resolve().parents[2] / "scripts" / "ci"
 sys.path.insert(0, str(CI))
 import pr_queue_consolidation as pqc
@@ -22,7 +24,7 @@ def _entries(*prs: int, repo: str = "supremeai") -> list[dict]:
 
 def _meta(size: int = 1000, **extra) -> dict:
     return {"head": extra.pop("head", "feat/x"), "fork": False, "draft": False, "author": "agent",
-            "labels": [], "size": size, **extra}
+            "labels": [], "size": size, "mergeable": "MERGEABLE", "ci": "ok", "state": "OPEN", "base": "main", **extra}
 
 
 def test_rank1_independent_and_followers_fold_into_rank2():
@@ -43,11 +45,11 @@ def test_forks_dependabot_drafts_mirror_and_holds_are_excluded():
 
 
 def test_rolling_base_switches_near_budget_and_conflicted_pr_never_becomes_base():
-    meta = {1: _meta(), 2: _meta(60_000), 3: _meta(25_000), 4: _meta(10_000), 5: _meta(4_000),
+    meta = {1: _meta(), 2: _meta(60_000), 3: _meta(35_000), 4: _meta(10_000), 5: _meta(4_000),
             6: _meta(labels=["queue:fold-conflict", "queue:needs-fix"]), 7: _meta(size=None)}
     plan = pqc.plan_consolidation(_entries(1, 2, 3, 4, 5, 6, 7), "supremeai", meta)
-    # 2(60k)+3(25k)=85k ✓; +4(10k)>90k → 4 নতুন base; 5,6 → 4-এ; 7 (diff অজানা) → নিজেই base
-    assert plan == [(2, 3), (4, 5), (4, 6)]
+    # বাংলা: 2(60k)+3(35k)=95k; +4(10k)>=100k → 4 নতুন host; অজানা size বাদ।
+    assert plan == [(2, 3), (4, 5)]
 
 
 def test_consolidate_closes_on_success_and_holds_on_conflict(monkeypatch):
@@ -92,6 +94,7 @@ def test_fold_branch_real_git_merge_noop_and_conflict(tmp_path):
     (work / "a.txt").write_text("base\n")
     _git(work, "add", "."), _git(work, "commit", "-qm", "root")
     root = _git(work, "rev-parse", "HEAD")
+    _git(work, "push", "-q", str(remote), "HEAD:refs/heads/main")
 
     def branch(name: str, ref: str, files: dict[str, str]) -> None:
         _git(work, "checkout", "-q", "-B", name, root)
@@ -116,27 +119,26 @@ def test_ci_state_classifies_rollup():
     assert pqc.ci_state([{"status": "COMPLETED", "conclusion": "SUCCESS"},
                          {"status": "COMPLETED", "conclusion": "SKIPPED"}]) == "ok"
     assert pqc.ci_state([{"status": "IN_PROGRESS", "conclusion": None}]) == "pending"
-    assert pqc.ci_state([{"status": "COMPLETED", "conclusion": "CANCELLED"}]) == "ok"
+    assert pqc.ci_state([{"status": "COMPLETED", "conclusion": "CANCELLED"}]) == "failed"
     assert pqc.ci_state([{"status": "IN_PROGRESS"}, {"status": "COMPLETED", "conclusion": "FAILURE"}]) == "failed"
-    assert pqc.ci_state(None) == "ok"
+    assert pqc.ci_state(None) == "unknown"
 
 
-def test_red_followers_never_fold_but_red_rank2_stays_base():
-    """বাংলা (#1293 + #1369 মালিকের সিদ্ধান্ত): লাল/pending/stale follower fold নয়; কিন্তু Rank 2 লাল হলেও base —
-    নিচের সবুজ PR base-এ লাফ দেয় না (ক্রমিক queue-তে লাফ শুধু ক্রম ভাঙে)।"""
+def test_failed_hosts_are_skipped_under_owner_rolling_bundle_policy():
+    """বাংলা: নতুন owner policy পুরোনো red-host rule supersede করে; failed host নয়।"""
     meta = {1: _meta(), 2: _meta(ci="failed"), 3: _meta(ci="pending"), 4: _meta(), 5: _meta(ci="failed"),
             6: _meta(), 7: _meta(ci="stale")}
-    # 2 লাল কিন্তু Rank 2 → base; 4,6 সবুজ → fold; 3 pending, 5 লাল, 7 stale → এই রানে নয়
-    assert pqc.plan_consolidation(_entries(1, 2, 3, 4, 5, 6, 7), "supremeai", meta) == [(2, 4), (2, 6)]
+    # বাংলা: 2 failed বাদ; 3 eligible pending host, 4/6 green follower; 5/7 বাদ।
+    assert pqc.plan_consolidation(_entries(1, 2, 3, 4, 5, 6, 7), "supremeai", meta) == [(3, 4), (3, 6)]
     meta = {1: _meta(), 2: _meta(), 3: _meta(ci="pending"), 4: _meta(ci="failed")}
     assert pqc.plan_consolidation(_entries(1, 2, 3, 4), "supremeai", meta) == []
 
 
-def test_live_1369_shape_red_rank2_with_green_rank4_folds_in_order():
+def test_old_red_host_example_now_waits_without_poisoning_healthy_pr():
     """বাংলা: 13:05Z-এর বাস্তব অবস্থা — #1457 লাল, #1458 লাল, #1459 লাল, #1460 সবুজ → আগে plan [] ছিল।"""
     meta = {0: _meta(), 1457: _meta(ci="failed"), 1458: _meta(ci="failed"), 1459: _meta(ci="failed"),
             1460: _meta()}
-    assert pqc.plan_consolidation(_entries(0, 1457, 1458, 1459, 1460), "supremeai", meta) == [(1457, 1460)]
+    assert pqc.plan_consolidation(_entries(0, 1457, 1458, 1459, 1460), "supremeai", meta) == []
 
 
 def test_ci_state_separates_stale_red_from_fresh_red():
@@ -167,7 +169,7 @@ def test_stale_red_prs_are_not_updated_outside_rank1(monkeypatch):
         collector=lambda _r, prs: {p: meta[p] for p in prs},
         folder=lambda _r, head, pr, _t: folds.append((head, pr)) or "merged",
     )
-    assert folds == [("feat/base", 5)]
+    assert folds == []  # বাংলা: stale/failed host বাদ; 5 একাই নতুন healthy host।
     assert set(report) == {"folded", "conflict", "error"}
     assert not any("update-branch" in str(c) for c in calls)
     assert not hasattr(pqc, "plan_refresh") and not hasattr(pqc, "update_branch")
@@ -188,6 +190,7 @@ def test_fold_regenerates_stale_generated_index(tmp_path):
     subprocess.run([sys.executable, str(gen.relative_to(work))], cwd=work, check=True)
     _git(work, "add", "."), _git(work, "commit", "-qm", "root")
     root = _git(work, "rev-parse", "HEAD")
+    _git(work, "push", "-q", str(remote), "HEAD:refs/heads/main")
 
     def branch(ref: str, script: str, regen: bool) -> None:
         _git(work, "checkout", "-q", "-B", ref.replace("/", "-"), root)
@@ -208,6 +211,7 @@ def test_fold_regenerates_stale_generated_index(tmp_path):
 def test_nightly_retries_consolidation_from_live_queue_with_shared_lock():
     """বাংলা (#1369): push-এ pending follower nightly-তে নতুন main push ছাড়াই ফের চেষ্টা পায়।"""
     import shlex
+
     import yaml
 
     workflows = CI.parents[1] / ".github" / "workflows"
@@ -254,7 +258,7 @@ def test_pending_follower_retried_when_green_without_moving_rank1(monkeypatch):
 
 def test_fold_refreshes_stale_base_with_main_in_the_same_push(tmp_path):
     """বাংলা (#1515): base main-এর পিছনে থাকলে fold-push-এ main-ও ঢোকে — একটি CI রান, guardian-এ behind-main লাল নয়।
-    main merge conflict করলে আগের মতো শুধু follower fold।"""
+    main merge conflict হলে নতুন policy-তে পুরো fold বন্ধ।"""
     remote, work = tmp_path / "remote.git", tmp_path / "work"
     subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
     work.mkdir()
@@ -262,6 +266,7 @@ def test_fold_refreshes_stale_base_with_main_in_the_same_push(tmp_path):
     (work / "a.txt").write_text("base\n")
     _git(work, "add", "."), _git(work, "commit", "-qm", "root")
     root = _git(work, "rev-parse", "HEAD")
+    _git(work, "push", "-q", str(remote), "HEAD:refs/heads/main")
 
     def branch(name: str, ref: str, files: dict[str, str], start: str = root) -> None:
         _git(work, "checkout", "-q", "-B", name, start)
@@ -282,13 +287,289 @@ def test_fold_refreshes_stale_base_with_main_in_the_same_push(tmp_path):
                               capture_output=True, text=True).stdout.strip()
     assert subprocess.run(["git", "--git-dir", url, "merge-base", "--is-ancestor", main_sha, "feat/base"], check=False).returncode == 0
 
-    # main base-এর সাথে conflict করলে main বাদ, follower তবুও fold
+    # বাংলা: main conflict থাকলে নতুন policy-তে follower fold/push-ও বন্ধ।
     branch("main3", "refs/heads/main", {"b.txt": "clash\n"}, start=main_sha)
     branch("ok2", "refs/pull/5/head", {"d.txt": "d\n"})
-    assert pqc.fold_branch("supremeai", "feat/base", 5, "", remote=url) == "merged"
+    before = _git(work, "ls-remote", url, "refs/heads/feat/base")
+    assert pqc.fold_branch("supremeai", "feat/base", 5, "", remote=url) == "error"
+    assert _git(work, "ls-remote", url, "refs/heads/feat/base") == before
     shown = subprocess.run(["git", "--git-dir", url, "show", "feat/base:b.txt"], check=True,
                            capture_output=True, text=True).stdout
     assert shown == "b\n"
     files = subprocess.run(["git", "--git-dir", url, "ls-tree", "--name-only", "feat/base"],
                            check=True, capture_output=True, text=True).stdout.split()
-    assert "d.txt" in files
+    assert "d.txt" not in files
+
+
+@pytest.mark.parametrize("total,expected", [(99_999, [(2, 3), (4, 5)]), (100_000, [(3, 4), (3, 5)]),
+                                             (100_001, [(3, 4), (3, 5)])])
+def test_strict_100000_boundary_and_rolling_groups(total, expected):
+    meta = {1: _meta(), 2: _meta(60_000), 3: _meta(total - 60_000), 4: _meta(1), 5: _meta(1)}
+    assert pqc.plan_consolidation(_entries(1, 2, 3, 4, 5), "supremeai", meta) == expected
+    assert pqc.plan_consolidation(_entries(1, 2, 3, 4, 5), "supremeai", meta, budget=999_999) == expected
+
+
+@pytest.mark.parametrize("bad", [
+    {"mergeable": "CONFLICTING"}, {"mergeable": "UNKNOWN"}, {"mergeable": None},
+    {"labels": ["queue:needs-owner-review"]}, {"labels": ["queue:ci-failed"]},
+    {"labels": ["queue:ci-pending"]}, {"labels": ["queue:merge-conflict"]},
+    {"labels": ["queue:blocked"]}, {"labels": ["hold:manual"]},
+    {"labels": ["queue:fold-conflict", "queue:needs-fix"]}, {"labels": ["queue:fold-conflict"]},
+    {"ci": "failed"}, {"ci": "stale"}, {"ci": "unknown"}, {"ci": None},
+    {"size": None}, {"size": -1}, {"size": "1000"}, {"size": True}, {"size": 100_000},
+    {"labels": ["queue:rank-1"]}, {"state": "CLOSED"}, {"state": "MERGED"}, {"base": "develop"},
+])
+def test_ineligible_pr_is_neither_host_nor_follower(bad):
+    meta = {1: _meta(), 2: _meta(**bad), 3: _meta(), 4: _meta(**bad), 5: _meta()}
+    assert pqc.plan_consolidation(_entries(1, 2, 3, 4, 5), "supremeai", meta) == [(3, 5)]
+
+
+@pytest.mark.parametrize("checks,expected", [
+    ([], "unknown"), ([{"conclusion": "SKIPPED"}], "unknown"),
+    ([{"state": "ERROR"}], "failed"), ([{"state": "PENDING"}], "pending"),
+    ([{"state": "SUCCESS"}], "ok"), ([{"conclusion": "NEUTRAL"}], "unknown"),
+    ([{"conclusion": "SUCCESS"}, {"conclusion": "FUTURE_UNKNOWN"}], "unknown"),
+])
+def test_unknown_or_skipped_only_checks_are_not_green(checks, expected):
+    assert pqc.ci_state(checks) == expected
+
+
+def test_collect_meta_requests_live_mergeability(monkeypatch):
+    commands = []
+    monkeypatch.setattr(pqc, "main_commit_time", lambda _: None)
+
+    def view(args):
+        commands.append(args)
+        return {"headRefName": "feat/a", "headRefOid": "a" * 40, "mergeable": "CONFLICTING",
+                "state": "OPEN", "baseRefName": "main",
+                "statusCheckRollup": [{"conclusion": "SUCCESS"}]}
+
+    monkeypatch.setattr(pqc, "_gh_json", view)
+    monkeypatch.setattr(pqc.subprocess, "check_output", lambda *a, **k: "বাংলা diff")
+    meta = pqc.collect_meta("supremeai", [2])
+    assert "mergeable" in commands[0][-1].split(",")
+    assert meta[2]["mergeable"] == "CONFLICTING"
+    assert meta[2]["size"] == len("বাংলা diff")
+    assert pqc.is_excluded(meta[2])
+
+
+def test_actual_overflow_rolls_to_new_host_without_closing_overflow_pr(monkeypatch):
+    calls, folds = [], []
+    monkeypatch.setattr(pqc, "_api", lambda *args: calls.append(args))
+    meta = {p: _meta(head=f"feat/{p}") for p in range(1, 10)}
+
+    def folder(repo, head, pr, token):
+        folds.append((head, pr))
+        return "over-budget" if pr in {3, 5} else "merged"
+
+    report = pqc.consolidate(_entries(*range(1, 10)), "supremeai",
+                             collector=lambda r, prs: {p: meta[p] for p in prs}, folder=folder)
+    assert folds == [("feat/2", 3), ("feat/3", 4), ("feat/3", 5), ("feat/5", 6), ("feat/5", 7)]
+    assert report["over_budget"] == ["supremeai#3→#2", "supremeai#5→#3"]
+    closes = [args[1] for args in calls if args[0] == "PATCH"]
+    assert closes == [f"repos/Supremeai-bd/supremeai/pulls/{p}" for p in (4, 6, 7)]
+    assert not any(args[1].endswith(("/3", "/5")) and args[0] in {"PATCH", "PUT"} for args in calls)
+
+
+def test_new_hold_after_planning_prevents_fold_or_close(monkeypatch):
+    writes, folds = [], []
+    monkeypatch.setattr(pqc, "_api", lambda *args: writes.append(args))
+    meta = {p: _meta() for p in (1, 2, 3)}
+    reads = 0
+
+    def collect(repo, prs):
+        nonlocal reads
+        reads += 1
+        result = {p: dict(meta[p]) for p in prs}
+        if reads > 1:
+            result[3]["labels"] = ["queue:needs-owner-review"]
+        return result
+
+    report = pqc.consolidate(_entries(1, 2, 3), "supremeai", collector=collect,
+                             folder=lambda *args: folds.append(args) or "merged")
+    assert report["error"] == ["supremeai#3→#2"]
+    assert not writes and not folds
+
+
+@pytest.fixture
+def bundle_remote(tmp_path):
+    remote, work = tmp_path / "remote.git", tmp_path / "work"
+    subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
+    work.mkdir()
+    _git(work, "init", "-q", "-b", "main")
+    (work / "root.txt").write_text("root\n")
+    _git(work, "add", "."), _git(work, "commit", "-qm", "root")
+    root = _git(work, "rev-parse", "HEAD")
+    _git(work, "push", "-q", str(remote), "HEAD:refs/heads/main")
+
+    def branch(ref, files):
+        _git(work, "checkout", "-q", "-B", "candidate", root)
+        for name, text in files.items():
+            path = work / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        _git(work, "add", "."), _git(work, "commit", "-qm", ref)
+        _git(work, "push", "-q", str(remote), f"HEAD:{ref}")
+        return _git(work, "rev-parse", "HEAD")
+
+    return str(remote), work, branch
+
+
+@pytest.mark.parametrize("actual_size,expected", [(99_999, "merged"), (100_000, "over-budget"),
+                                                 (100_001, "over-budget")])
+def test_real_git_actual_diff_boundary_not_just_plan(bundle_remote, actual_size, expected):
+    remote, work, branch = bundle_remote
+    base = branch("refs/heads/feat/base", {"b.txt": "b\n"})
+    # বাংলা: header-সহ actual diff-এর আকার বের করে content padding; hard limit mock নয়।
+    branch("refs/pull/3/head", {"f.txt": "f\n"})
+    base_diff = _git(work, "diff", "--no-color", "--binary", "main", base) + "\n"
+    follower_diff = _git(work, "diff", "--no-color", "--binary", "main", "HEAD") + "\n"
+    overhead = len(base_diff) + len(follower_diff) - 2
+    # বাংলা: আগের ref সরিয়ে একই layout-এ সঠিক মাপের follower বানানো।
+    _git(work, "push", "-q", remote, ":refs/pull/3/head")
+    follower = branch("refs/pull/3/head", {"f.txt": "f" * (actual_size - overhead - 1) + "\n"})
+    before = _git(work, "ls-remote", remote, "refs/heads/feat/base")
+    assert pqc.fold_branch("supremeai", "feat/base", 3, "", remote=remote,
+                           expected_base=base, expected_follower=follower) == expected
+    after = _git(work, "ls-remote", remote, "refs/heads/feat/base")
+    if expected == "merged":
+        assert after != before
+        measured = subprocess.check_output(["git", "--git-dir", remote, "diff", "--no-color", "--binary",
+                                            "main...feat/base"], text=True)
+        assert len(measured) == actual_size
+    else:
+        assert after == before
+
+
+@pytest.mark.parametrize("generator", [
+    "from pathlib import Path\nPath('scripts/ops/_INDEX.md').write_text('x' * 100000 + '\\n')\n",
+    "raise SystemExit(1)\n",
+])
+def test_generated_overflow_or_generator_failure_never_pushes(bundle_remote, generator):
+    remote, work, branch = bundle_remote
+    branch("refs/heads/feat/base", {"scripts/ops/generate_script_index.py": generator,
+                                    "scripts/ops/_INDEX.md": "small\n"})
+    branch("refs/pull/3/head", {"f.txt": "f\n"})
+    before = _git(work, "ls-remote", remote, "refs/heads/feat/base")
+    expected = "error" if "SystemExit" in generator else "over-budget"
+    assert pqc.fold_branch("supremeai", "feat/base", 3, "", remote=remote) == expected
+    assert _git(work, "ls-remote", remote, "refs/heads/feat/base") == before
+
+
+def test_unknown_main_and_changed_head_fail_closed(bundle_remote):
+    remote, work, branch = bundle_remote
+    branch("refs/heads/feat/base", {"b.txt": "b\n"})
+    follower = branch("refs/pull/3/head", {"f.txt": "f\n"})
+    before = _git(work, "ls-remote", remote, "refs/heads/feat/base")
+    assert pqc.fold_branch("supremeai", "feat/base", 3, "", remote=remote,
+                           expected_follower="0" * 40) == "error"
+    assert _git(work, "ls-remote", remote, "refs/heads/feat/base") == before
+    _git(work, "push", "-q", remote, ":refs/heads/main")
+    assert pqc.fold_branch("supremeai", "feat/base", 3, "", remote=remote,
+                           expected_follower=follower) == "error"
+    assert _git(work, "ls-remote", remote, "refs/heads/feat/base") == before
+
+
+def test_follower_push_during_fold_is_not_closed(monkeypatch):
+    writes = []
+    monkeypatch.setattr(pqc, "_api", lambda *args: writes.append(args))
+    meta = {p: _meta(head_sha=str(p) * 40) for p in (1, 2, 3)}
+    reads = 0
+
+    def collect(repo, prs):
+        nonlocal reads
+        reads += 1
+        result = {p: dict(meta[p]) for p in prs}
+        if reads >= 3:
+            result[3]["head_sha"] = "f" * 40
+        return result
+
+    report = pqc.consolidate(_entries(1, 2, 3), "supremeai", collector=collect,
+                             folder=lambda *a: "merged")
+    assert report["error"] == ["supremeai#3→#2"]
+    assert not writes
+
+
+def test_dry_run_never_folds_or_writes(monkeypatch):
+    writes = []
+    monkeypatch.setattr(pqc, "_api", lambda *args: writes.append(args))
+    meta = {p: _meta() for p in (1, 2, 3)}
+    report = pqc.consolidate(_entries(1, 2, 3), "supremeai", dry=True,
+                             collector=lambda r, prs: {p: meta[p] for p in prs},
+                             folder=lambda *args: pytest.fail("dry-run folder চালাতে পারবে না"))
+    assert report["folded"] == ["supremeai#3→#2"]
+    assert not writes
+
+
+def test_remote_change_during_generation_prevents_push(bundle_remote, monkeypatch):
+    remote, work, branch = bundle_remote
+    branch("refs/heads/feat/base", {"b.txt": "b\n"})
+    branch("refs/pull/3/head", {"f.txt": "f\n"})
+    before = _git(work, "ls-remote", remote, "refs/heads/feat/base")
+
+    def advance(tmp, git):
+        branch("refs/heads/main", {"new.txt": "concurrent main\n"})
+        return True
+
+    monkeypatch.setattr(pqc, "_regenerate_indexes", advance)
+    assert pqc.fold_branch("supremeai", "feat/base", 3, "", remote=remote) == "error"
+    assert _git(work, "ls-remote", remote, "refs/heads/feat/base") == before
+
+
+def test_real_git_overflow_rollover_and_repeat_are_idempotent(bundle_remote, monkeypatch):
+    remote, work, branch = bundle_remote
+    branch("refs/heads/feat/2", {"b.txt": "b" * 60_000 + "\n"})
+    branch("refs/heads/feat/3", {"c.txt": "c" * 45_000 + "\n"})
+    branch("refs/pull/3/head", {"c.txt": "c" * 45_000 + "\n"})
+    branch("refs/pull/4/head", {"d.txt": "d\n"})
+    closed, calls = set(), []
+
+    def api(method, path, payload=None):
+        calls.append((method, path, payload))
+        if method == "PATCH":
+            closed.add(int(path.rsplit("/", 1)[-1]))
+
+    def collect(repo, prs):
+        return {p: _meta(head=f"feat/{p}", state="CLOSED" if p in closed else "OPEN") for p in prs}
+
+    monkeypatch.setattr(pqc, "_api", api)
+    folder = lambda r, head, pr, token: pqc.fold_branch(r, head, pr, token, remote=remote)
+    before = _git(work, "ls-remote", remote, "refs/heads/feat/2")
+    report = pqc.consolidate(_entries(1, 2, 3, 4), "supremeai", collector=collect, folder=folder)
+    assert report["over_budget"] == ["supremeai#3→#2"]
+    assert report["folded"] == ["supremeai#4→#3"]
+    assert closed == {4}
+    assert _git(work, "ls-remote", remote, "refs/heads/feat/2") == before
+    files = subprocess.check_output(["git", "--git-dir", remote, "ls-tree", "--name-only", "feat/3"], text=True)
+    assert files.split() == ["c.txt", "d.txt", "root.txt"]
+    count = len(calls)
+    again = pqc.consolidate(_entries(1, 2, 3, 4), "supremeai", collector=collect, folder=folder)
+    assert not again["folded"] and again["over_budget"] == ["supremeai#3→#2"]
+    assert len(calls) == count
+
+
+@pytest.mark.parametrize("action,can_label,should_clear", [
+    ("synchronize", "true", True), ("opened", "true", False), ("synchronize", "false", False),
+])
+def test_fix_push_resets_system_fold_hold_but_not_approval_or_manual_hold(tmp_path, action, can_label, should_clear):
+    import os
+
+    import yaml
+
+    workflow = yaml.safe_load((CI.parents[1] / ".github/workflows/unified-pipeline.yml").read_text())
+    script = next(s["run"] for job in workflow["jobs"].values() for s in job.get("steps", [])
+                  if 'if [ "${EVENT_ACTION:-}" = "synchronize" ]' in s.get("run", ""))
+    start = script.index('if [ "${EVENT_ACTION:-}" = "synchronize" ]')
+    reset = script[start:script.index("\nfi", start) + 3]
+    output = tmp_path / "gh-args"
+    result = subprocess.run(["bash", "-c", 'gh() { printf "%s\\n" "$@" > "$OUTPUT"; }; ' + reset],
+                            check=False, env={**os.environ, "EVENT_ACTION": action, "CAN_LABEL": can_label,
+                                 "PR_NUMBER": "123", "GITHUB_REPOSITORY": "fixture/repo", "OUTPUT": str(output)},
+                            capture_output=True, text=True)
+    assert result.returncode == 0
+    assert output.exists() is should_clear
+    if should_clear:
+        args = output.read_text().splitlines()
+        removed = {args[i + 1] for i, value in enumerate(args) if value == "--remove-label"}
+        assert removed == {"queue:needs-fix", "queue:ci-failed", "queue:merge-conflict", "queue:fold-conflict"}
+        assert "queue:needs-owner-review" not in removed and "hold:needs-fix" not in removed
