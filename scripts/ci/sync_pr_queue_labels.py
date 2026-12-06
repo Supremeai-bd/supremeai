@@ -522,7 +522,10 @@ def quarantine_conflicting_entries(
                 quarantined.append(f"{repo}#{pr_num}")
         elif mergeable == "MERGEABLE" and st == "needs-fix":
             note = str(entry.get("fix_note") or "")
-            if note.startswith(AUTO_CONFLICT_NOTE_PREFIX):
+            # বাংলা (PR অটোমেশন ধাপ ১/২ — flapping fix): MERGEABLE হলেই release দিয়ে দিলে
+            # CI-red PR মুক্ত হয়ে rank পেয়ে আবার ci_failed-এ quarantine হয় → ওলটপালট।
+            # শুধু conflict hold মুক্ত করব — CI-fail hold প্রমাণ (statusCheckRollup) না থাকা পর্যন্ত বহাল।
+            if note == AUTO_CONFLICT_FIX_NOTE and not ci_failed:
                 entry["status"] = "open"
                 entry.pop("fix_note", None)
                 released.append(f"{repo}#{pr_num}")
