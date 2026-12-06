@@ -19,10 +19,14 @@ PY ?= python3
 ARGS ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help venv gates test test-all lint guards index doctor clean decision-catalog
+.PHONY: help venv gates test test-all lint guards index doctor clean decision-catalog pipeline-timing
 
 help: ## Show the available targets
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+
+# বাংলা: raw metadata ignored cache-এ; এই target শুধু offline baseline report দেয়।
+pipeline-timing: ## Offline timing report (TIMING_INPUT=path/to/input.json make pipeline-timing)
+	$(PY) scripts/ci/analyze_pipeline_timing.py --input "$${TIMING_INPUT:?Set TIMING_INPUT to the offline Actions dataset}"
 
 decision-catalog: ## Print the AI decision-record reasoning-pattern catalog
 	$(PY) scripts/ci/decision_records.py --catalog

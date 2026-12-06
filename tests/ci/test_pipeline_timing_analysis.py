@@ -253,3 +253,35 @@ def test_missing_tower_step_evidence_is_not_reported_as_skipped():
         report["pr_overlap_by_tower_execution"]["tower_not_executed"]["observations"]
         == 0
     )
+
+
+def test_make_entrypoint_executes_offline_report(tmp_path):
+    import os
+    import subprocess
+    import sys
+
+    path = tmp_path / "dataset with spaces.json"
+    path.write_text(json.dumps(dataset(run())))
+    env = {**os.environ, "TIMING_INPUT": str(path)}
+    result = subprocess.run(
+        ["make", "--silent", "pipeline-timing", f"PY={sys.executable}"],
+        cwd=MODULE.parents[2], env=env, check=False,
+        text=True, capture_output=True, timeout=15,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["summary"]["sampled_runs"] == 1
+
+
+def test_make_entrypoint_requires_explicit_input():
+    import os
+    import subprocess
+    import sys
+
+    env = {key: value for key, value in os.environ.items() if key != "TIMING_INPUT"}
+    result = subprocess.run(
+        ["make", "--silent", "pipeline-timing", f"PY={sys.executable}"],
+        cwd=MODULE.parents[2], env=env, check=False,
+        text=True, capture_output=True, timeout=15,
+    )
+    assert result.returncode != 0
+    assert "Set TIMING_INPUT" in result.stderr
