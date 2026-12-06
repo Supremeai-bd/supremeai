@@ -32,17 +32,24 @@ def get_headless_agent_configs() -> dict[str, dict[str, Any]]:
     except Exception as e:
         logger.error(f"Failed to fetch agent configs from DB, falling back to local: {e}")
 
+    # বাংলা (owner policy, #1748): শুধু আসল, maintained terminal agent — প্রতিটির package
+    # npm/PyPI-তে আর non-interactive flag upstream README/source-এ যাচাই করা। এরা MCP server নয়;
+    # এক-শট CLI হিসেবে চলে (prompt শেষে যোগ হয়)। cline ও aider-এর এক-শট mode auto-approve করে,
+    # তাই শুধু sandbox (E2B) workspace-এ চালানো চলবে।
+    # বাদ গেছে (phantom package / বন্ধ প্রকল্প / runtime-এ চলে না): openhands, swe-agent (Docker-per-run,
+    # PyPI-তে শুধু 0.0.1 placeholder), plandex ও devika (২০২৫ থেকে commit নেই), gpt-pilot (headless
+    # CLI নেই), codeium (headless coding CLI নেই, Windsurf-এ rebrand)।
     agent_settings: dict[str, dict[str, Any]] = {
-        # bangla: গুগল অফিসিয়াল ফ্রি এআই এজেন্ট, ১০০০ রিকোয়েস্ট/দিন ফ্রি, MCP সাপোর্ট করে
+        # bangla: গুগলের official CLI (@google/gemini-cli), ফ্রি tier; `gemini -p` = non-interactive
         "gemini-cli": {
-            "description": "Google Gemini CLI - Official free terminal AI agent",
-            "command": "uvx",
-            "args": ["gemini-cli-mcp"],
+            "description": "Google Gemini CLI - official terminal AI agent (headless: -p)",
+            "command": "npx",
+            "args": ["-y", "@google/gemini-cli", "--output-format", "json", "-p"],
             "env": {
                 "GEMINI_API_KEY": getattr(settings, "gemini_api_key", ""),
                 "GOOGLE_API_KEY": getattr(settings, "google_api_key", ""),
             },
-            "startup_timeout": 15,
+            "startup_timeout": 30,
             "allowed_tools": [
                 "read_file",
                 "write_file",
@@ -51,26 +58,23 @@ def get_headless_agent_configs() -> dict[str, dict[str, Any]]:
             ],
             "mcp_servers": ["filesystem"],
         },
-        # OpenHands entry retired (#1748): `openhands-mcp-server` PyPI/npm-এ নেই — uvx কখনো
-        # চালাতে পারত না, আর নামটা যে-কেউ register করে secret-সহ চালিয়ে নিতে পারত
-        # (slopsquatting)। বিকল্প: browser/autonomous_browser.py + নিচের coding agent-রা।
-        # bangla: অটোনোমাস কোডিং এজেন্ট, ৬১K+ গিটহাব স্টার, CLI/হেডলেস মোড
+        # bangla: Cline-এর official CLI (npm `cline`); এক-শট `cline --json "<prompt>"` NDJSON দেয়
         "cline-cli": {
-            "description": "Cline CLI in headless mode - Autonomous coding agent",
+            "description": "Cline CLI - autonomous coding agent (headless one-shot, NDJSON)",
             "command": "npx",
-            "args": ["@cline/cli", "--headless"],
+            "args": ["-y", "cline", "--json"],
             "env": {
                 "ANTHROPIC_API_KEY": getattr(settings, "anthropic_api_key", ""),
                 "CLINE_API_KEY": getattr(settings, "cline_api_key", ""),
             },
-            "startup_timeout": 15,
+            "startup_timeout": 30,
             "allowed_tools": [
                 "edit_file",
                 "run_terminal_command",
                 "search_replace",
                 "read_file",
             ],
-            "mcp_servers": ["filesystem", "github", "slack"],
+            "mcp_servers": ["filesystem", "github"],
             "supported_providers": [
                 "DeepSeek",
                 "Groq",
@@ -79,15 +83,15 @@ def get_headless_agent_configs() -> dict[str, dict[str, Any]]:
                 "OpenAI",
             ],
         },
-        # bangla: কাস্টমাইজেবল ওয়ার্কফ্লো প্ল্যাটফর্ম, IDE + CLI + ক্লাউড এজেন্ট কভার করে
+        # bangla: Continue-এর official CLI (npm `@continuedev/cli`, bin `cn`); `cn -p` = headless
         "continue-dev": {
-            "description": "Continue.dev - Customizable AI coding workflow platform",
-            "command": "uvx",
-            "args": ["continue-mcp-server"],
+            "description": "Continue CLI (cn) - customizable AI coding agent (headless: -p)",
+            "command": "npx",
+            "args": ["-y", "@continuedev/cli", "--format", "json", "-p"],
             "env": {
                 "CONTINUE_API_KEY": getattr(settings, "continue_api_key", ""),
             },
-            "startup_timeout": 15,
+            "startup_timeout": 30,
             "allowed_tools": [
                 "chat",
                 "edit",
@@ -97,16 +101,15 @@ def get_headless_agent_configs() -> dict[str, dict[str, Any]]:
             "mcp_servers": ["filesystem", "github"],
             "self_hosted_models": True,
         },
-        # bangla: টার্মিনাল পেয়ার প্রোগ্রামার, লোকাল গিট এবং ওপেন-রাউটার/ডিপসিক সাপোর্ট
+        # bangla: টার্মিনাল পেয়ার প্রোগ্রামার (PyPI `aider-chat`); `--message` এক-শট, git-aware
         "aider": {
-            "description": "Aider - Terminal-based AI pair programming tool",
+            "description": "Aider - terminal AI pair programmer (headless: --message)",
             "command": "uvx",
-            "args": ["aider-mcp"],
+            "args": ["--from", "aider-chat", "aider", "--yes-always", "--message"],
             "env": {
-                "AIDER_API_KEY": getattr(settings, "aider_api_key", ""),
                 "OPENROUTER_API_KEY": getattr(settings, "openrouter_api_key", ""),
             },
-            "startup_timeout": 10,
+            "startup_timeout": 30,
             "allowed_tools": [
                 "git_commit",
                 "edit_file",
@@ -115,99 +118,6 @@ def get_headless_agent_configs() -> dict[str, dict[str, Any]]:
             ],
             "mcp_servers": ["filesystem", "github"],
             "cli_fallback": "aider",
-        },
-        # bangla: প্রিন্সটন ইউনিভার্সিটির তৈরি, গিটহাব ইস্যু সলভ করার জন্য সেরা টার্মিনাল এজেন্ট
-        "swe-agent": {
-            "description": "SWE-agent (Princeton) - GitHub issue solver terminal agent",
-            "command": "uvx",
-            "args": ["swe-agent-mcp"],
-            "env": {
-                "GITHUB_TOKEN": getattr(settings, "github_token", ""),
-                "OPENAI_API_KEY": getattr(settings, "openai_api_key", ""),
-            },
-            "startup_timeout": 20,
-            "allowed_tools": [
-                "resolve_github_issue",
-                "create_pr",
-                "run_tests",
-                "browse_repo",
-            ],
-            "mcp_servers": ["github", "filesystem"],
-        },
-        # bangla: জটিল বড় প্রজেক্ট হ্যান্ডল করার জন্য তৈরি,_version control for AI_ ফিচার
-        "plandex": {
-            "description": "Plandex - Terminal-based AI coding engine for complex projects",
-            "command": "uvx",
-            "args": ["plandex-mcp-server"],
-            "env": {
-                "PLANDEX_API_KEY": getattr(settings, "plandex_api_key", ""),
-            },
-            "startup_timeout": 15,
-            "allowed_tools": [
-                "execute_plan",
-                "rollback_change",
-                "apply_patch",
-                "run_command",
-            ],
-            "mcp_servers": ["filesystem", "github"],
-            "local_model_support": True,
-        },
-        # bangla: ওপেন-সোর্স Devin বিকল্প, নিজস্ব ব্রাউজার এজেন্ট এবং প্ল্যানিং মেকানিজম
-        "devika": {
-            "description": "Devika - Open-source Devin alternative with browser agent",
-            "command": "uvx",
-            "args": ["devika-mcp-server"],
-            "env": {
-                "GEMINI_API_KEY": getattr(settings, "gemini_api_key", ""),
-                "GROQ_API_KEY": getattr(settings, "groq_api_key", ""),
-            },
-            "startup_timeout": 20,
-            "allowed_tools": [
-                "web_search",
-                "browser_automation",
-                "code_execution",
-                "plan_feature",
-            ],
-            "mcp_servers": ["filesystem", "github"],
-            "local_models": ["Ollama", "Groq"],
-        },
-        # bangla: ৯৫% কোড নিজে লিখে অ্যাপ্লিকেশন দাঁড় করিয়ে দেয়, স্টেপ-বাই-স্টেপ ডেভেলপার মতো কাজ করে
-        "gpt-pilot": {
-            "description": "GPT Pilot / Pythagora - Step-by-step autonomous app builder",
-            "command": "uvx",
-            "args": ["gpt-pilot-mcp-server"],
-            "env": {
-                "OPENAI_API_KEY": getattr(settings, "openai_api_key", ""),
-                "Pythagora_API_KEY": getattr(settings, "pythagora_api_key", ""),
-            },
-            "startup_timeout": 25,
-            "allowed_tools": [
-                "generate_full_app",
-                "ask_clarification",
-                "run_integration_tests",
-                "write_tests",
-            ],
-            "mcp_servers": ["filesystem", "github"],
-            "clarifying_questions": True,
-        },
-        # bangla: সম্পূর্ণ ফ্রি এবং আনলিমিটেড এআই কোডিং, সেলফ-হোস্টেড ইনফ্রাস্ট্রাকচার
-        "codeium": {
-            "description": "Codeium - Zero-cost unlimited AI coding engine",
-            "command": "uvx",
-            "args": ["codeium-lang-server"],
-            "env": {
-                "CODEIUM_API_KEY": getattr(settings, "codeium_api_key", ""),
-            },
-            "startup_timeout": 15,
-            "allowed_tools": [
-                "autocomplete",
-                "chat",
-                "refactor",
-                "search_code",
-            ],
-            "mcp_servers": ["filesystem"],
-            "ide_extension": True,
-            "headless_mode": True,
         },
     }
     return agent_settings

@@ -1384,13 +1384,6 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
     ),
     ConfigSpec(
-        "AIDER_API_KEY",
-        frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
-        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
-        frozenset({"backend"}),
-        description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
-    ),
-    ConfigSpec(
         "ALLOWED_TAKEOVER_TOKENS",
         frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
         frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
@@ -1462,13 +1455,6 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
     ),
     ConfigSpec(
         "CLOUDFLARE_API_KEY",
-        frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
-        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
-        frozenset({"backend"}),
-        description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
-    ),
-    ConfigSpec(
-        "CODEIUM_API_KEY",
         frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
         frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
         frozenset({"backend"}),
@@ -1762,21 +1748,7 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
     ),
     ConfigSpec(
-        "PLANDEX_API_KEY",
-        frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
-        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
-        frozenset({"backend"}),
-        description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
-    ),
-    ConfigSpec(
         "POSTHOG_API_KEY",
-        frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
-        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
-        frozenset({"backend"}),
-        description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
-    ),
-    ConfigSpec(
-        "PYTHAGORA_API_KEY",
         frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
         frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
         frozenset({"backend"}),
@@ -1990,13 +1962,6 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
     ),
     ConfigSpec(
         "SENTRY_AUTH_TOKEN",
-        frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
-        frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
-        frozenset({"backend"}),
-        description="Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review.",
-    ),
-    ConfigSpec(
-        "SLACK_BOT_TOKEN",
         frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
         frozenset({ConfigSource.VAULT, ConfigSource.ENV}),
         frozenset({"backend"}),
