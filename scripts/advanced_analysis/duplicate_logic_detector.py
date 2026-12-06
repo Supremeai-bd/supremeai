@@ -23,6 +23,9 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
+# বাংলা (#1102): advisory join-এর operational default; CLI-তে override করা যায়, runtime guarantee নয়।
+DEFAULT_MAX_POSTING_HITS = 2_000_000
+
 # ── বাদ দেওয়ার পথ প্যাটার্ন ──────────────────────────────────────────────
 EXCLUDED_DIRS = {
     "__pycache__",
@@ -525,10 +528,11 @@ def shingle_similarity(a: Counter, b: Counter) -> float:
 
 
 def indexed_similarity_pairs(funcs: list[FuncInfo], threshold: float, *, max_pairs: int = 20000,
+                             max_posting_hits: int = DEFAULT_MAX_POSTING_HITS,
                              changed: set[str] | None = None) -> tuple[list[tuple], dict]:
     """বাংলা: exact weighted-Jaccard prefix join; worst-case budget হলে PARTIAL, clean নয়।"""
-    if not 0 < threshold <= 1 or max_pairs < 1:
-        raise ValueError("invalid threshold/pair budget")
+    if not 0 < threshold <= 1 or max_pairs < 1 or max_posting_hits < 1:
+        raise ValueError("invalid threshold/pair/posting budget")
     # বাংলা: repeated full digests একবার intern; per-function index compact integer keys।
     feature_ids = {}
     counters = []
@@ -545,7 +549,8 @@ def indexed_similarity_pairs(funcs: list[FuncInfo], threshold: float, *, max_pai
     changed_postings: dict[tuple, list[int]] = defaultdict(list)
     pairs = []
     stats = {"functions": len(funcs), "pairs_compared": 0, "budget_exhausted": False,
-             "algorithm": "weighted-jaccard-prefix-join", "max_pairs": max_pairs, "posting_hits": 0}
+             "algorithm": "weighted-jaccard-prefix-join", "max_pairs": max_pairs, "posting_hits": 0,
+             "max_posting_hits": max_posting_hits, "stop_reason": None, "functions_indexed": 0}
     for i, counter in enumerate(counters):
         # বাংলা: binary-float product যেমন .07*100 > 7; boundary recall যেন না হারায়।
         prefix_len = lengths[i] - math.ceil(math.nextafter(threshold * lengths[i], -math.inf)) + 1
@@ -561,6 +566,12 @@ def indexed_similarity_pairs(funcs: list[FuncInfo], threshold: float, *, max_pai
         query = postings if changed is None or is_changed else changed_postings
         for token in prefix:
             for j in query.get(token, ()):
+                # বাংলা (#1102): repeated/length-rejected hit-ও কাজ; score budget-এর আগেই hard-cap।
+                # ঠিক limit-এ traversal শেষ হলে COMPLETE; কেবল পরের কাজ বাদ গেলেই PARTIAL।
+                if stats["posting_hits"] >= max_posting_hits:
+                    stats["budget_exhausted"] = True
+                    stats["stop_reason"] = "posting_hit_budget"
+                    return pairs, stats
                 stats["posting_hits"] += 1
                 if j in seen:
                     continue
@@ -569,6 +580,7 @@ def indexed_similarity_pairs(funcs: list[FuncInfo], threshold: float, *, max_pai
                     continue
                 if stats["pairs_compared"] >= max_pairs:
                     stats["budget_exhausted"] = True
+                    stats["stop_reason"] = "pair_budget"
                     return pairs, stats
                 stats["pairs_compared"] += 1
                 score = shingle_similarity(counters[i], counters[j])
@@ -578,6 +590,7 @@ def indexed_similarity_pairs(funcs: list[FuncInfo], threshold: float, *, max_pai
             postings[token].append(i)
             if is_changed:
                 changed_postings[token].append(i)
+        stats["functions_indexed"] += 1
     return pairs, stats
 
 

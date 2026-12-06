@@ -15,7 +15,8 @@ jobs:
     name: "Wake Rank-1 PR if WAITING run just completed"
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success'
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
@@ -26,16 +27,28 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          # বাংলা (#996): নিজস্ব completion-rerun chain নয়; missing attempt-ও অনুমোদন নয়।
+          if [ "${RUN_ATTEMPT:-0}" != "1" ]; then
+            echo "Completion wake already attempted or evidence unavailable — no rerun."
+            exit 0
+          fi
+          # বাংলা (#996): delayed/redelivered attempt-1 event দিয়ে চলমান/পুরোনো retry জাগানো নয়।
+          live_attempt=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '.run_attempt' 2>/dev/null || true)
+          if [ "$live_attempt" != "1" ]; then
+            echo "Run already retried or live evidence unavailable — no rerun."
+            exit 0
+          fi
           pv_conc=$(gh run view "$RUN_ID" --repo "$REPO" --json jobs --jq '.jobs[] | select(.name == "PR Verification") | .conclusion' 2>/dev/null || true)
           if [ "$pv_conc" != "skipped" ]; then
             echo "PR Verification conclusion=$pv_conc — nothing to wake."
             exit 0
           fi
-          r1_sha=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json headRefOid --jq '.[0].headRefOid' 2>/dev/null || true)
+          r1_sha=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json headRefOid,labels --jq '.[0] | select(all(.labels[]?; .name != "queue:needs-owner-review")) | .headRefOid' 2>/dev/null || true)
           if [ -n "$r1_sha" ] && [ "$r1_sha" = "$HEAD_SHA" ]; then
             gh run rerun "$RUN_ID" --repo "$REPO"
             echo "Woke Rank-1 PR (head=$HEAD_SHA): reran skipped run $RUN_ID."

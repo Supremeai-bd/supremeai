@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import yaml
+import pytest
+
+from scripts.ci import owner_approval as oa
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts" / "ci"))
-
-import owner_approval as oa
 
 REPO = "Supremeai-bd/supremeai"
 MAIN = "m" * 40
@@ -172,3 +171,78 @@ def test_precheck_provenance_approval_releases_hold_and_says_who(monkeypatch):
     assert (f"repos/{REPO}/issues/8/labels/{oa.NEEDS_OWNER_REVIEW}", None) in api.writes("DELETE")
     body = next(p["body"] for path, p in api.writes("POST") if path.endswith("/comments"))
     assert oa.PROVENANCE_MARKER in body and "approved by itnjel via supremeai-public#570" in body
+
+
+@pytest.mark.parametrize("failure", ["label", "rank", "comment_read", "comment_write"])
+def test_hold_publication_failure_is_not_reported_as_success(failure):
+    """বাংলা: 403/লেবেল-লেখা ব্যর্থ হলে held-success নয়; reviewer-কে অদৃশ্য hold নয়।"""
+    base = FakeApi([_pr(5, ["queue:rank-1"])])
+
+    def api(*args, payload=None, check=True):
+        endpoint = args[2] if args[0] == "-X" else args[0]
+        fails = ((failure == "label" and args[:2] == ("-X", "POST") and endpoint.endswith("/labels"))
+                 or (failure == "rank" and args[:2] == ("-X", "DELETE"))
+                 or (failure == "comment_read" and "/comments?" in endpoint)
+                 or (failure == "comment_write" and args[:2] == ("-X", "POST") and endpoint.endswith("/comments")))
+        if fails:
+            if check:
+                raise RuntimeError("fixture forbidden")
+            return None
+        return base(*args, payload=payload, check=check)
+
+    with pytest.raises(RuntimeError):
+        oa.hold(REPO, 5, ["protected"], api=api, do_bundle=False)
+
+
+def test_hold_label_is_written_before_rank_is_removed():
+    """বাংলা: আংশিক failure-তেও owner-hold আগে দৃশ্যমান; rank cleanup পরে।"""
+    api = FakeApi([_pr(5, ["queue:rank-1"])])
+    oa.hold(REPO, 5, ["protected"], api=api, do_bundle=False)
+    mutations = [args[:2] for args, _ in api.calls if args[0] == "-X"]
+    assert mutations[:2] == [("-X", "POST"), ("-X", "DELETE")]
+
+
+def test_precheck_cli_failure_blocks_instead_of_releasing_hold(monkeypatch, tmp_path, capsys):
+    """বাংলা: evidence/write failure-এ held=true/exit1; কোনো fail-open eligible নয়।"""
+    import json
+
+    output = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+
+    def unavailable(*args, **kwargs):
+        raise RuntimeError("fixture unavailable")
+
+    monkeypatch.setattr(oa, "precheck", unavailable)
+    assert oa.main(["precheck", "--repo", REPO, "--pr", "5"]) == 1
+    assert output.read_text().strip() == "held=true"
+    result = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert result["admin"] is None and result["held"] is True
+    assert result["reason"] == "precheck_unavailable"
+
+
+def test_precheck_has_only_metadata_write_permission_on_trusted_base():
+    """বাংলা: hold labels/comments লিখতে issues:write; code/actions push permission নয়।"""
+    jobs = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text())["jobs"]
+    job = jobs["resolve-execution-tier"]
+    assert job["permissions"] == {"contents": "read", "pull-requests": "read", "issues": "write"}
+    checkout = job["steps"][0]
+    assert checkout["with"]["ref"] == "${{ github.event_name == 'pull_request' && 'main' || github.sha }}"
+    step = next(s for s in job["steps"] if s.get("id") == "admin-precheck")
+    assert "head.repo.full_name == github.repository" in step["if"]
+    assert step["env"]["GH_TOKEN"] == "${{ github.token }}"
+
+
+def test_failed_owner_hold_release_never_reruns_landing():
+    """বাংলা: অনুমোদন থাকলেও actual hold removal ব্যর্থ হলে release-success/rerun নয়।"""
+    base = FakeApi([_pr(5, [oa.NEEDS_OWNER_REVIEW])])
+
+    def api(*args, payload=None, check=True):
+        if args[:2] == ("-X", "DELETE"):
+            if check:
+                raise RuntimeError("fixture forbidden")
+            return None
+        return base(*args, payload=payload, check=check)
+
+    with pytest.raises(RuntimeError):
+        oa.approved(REPO, 5, "itnjel", api=api)
+    assert not base.writes("POST")

@@ -496,3 +496,96 @@ def test_changed_inventory_honors_ignore_and_nested_git_relative_config(tmp_path
     write(root, "outside.py", source())
     assert engine._similarity_changed_files(base, root / "nested") == {"a.py", "b.py"}
     assert engine._similarity_changed_files("missing-reference", root / "nested") is None
+
+
+@pytest.mark.parametrize("budget", [1, 3, 10])
+def test_posting_budget_bounds_repeated_hits_before_length_filter(monkeypatch, budget):
+    """বাংলা: score-call শূন্য হলেও rejected/repeated posting কাজ hard-cap মানে।"""
+    monkeypatch.setattr(logic, "token_shingles", lambda source: Counter({"shared": int(source)}))
+    funcs = fake_functions(["100", "200", "400"])
+    pairs, stats = logic.indexed_similarity_pairs(funcs, .9, max_posting_hits=budget)
+    assert pairs == [] and stats["pairs_compared"] == 0
+    assert stats["posting_hits"] == budget
+    assert stats["budget_exhausted"] is True
+    assert stats["stop_reason"] == "posting_hit_budget"
+    assert stats["functions_indexed"] == 1
+
+
+def test_posting_budget_exact_boundary_is_complete_without_more_work():
+    funcs = fake_functions(["a b c", "a b c"])
+    pairs, stats = logic.indexed_similarity_pairs(funcs, 1, max_posting_hits=1)
+    assert pairs == [(0, 1, 1.0)]
+    assert stats["posting_hits"] == 1
+    assert stats["functions_indexed"] == 2
+    assert stats["budget_exhausted"] is False
+    assert stats["stop_reason"] is None
+
+
+@pytest.mark.parametrize("budget", [0, -1])
+def test_nonpositive_posting_budget_rejected_even_for_empty_input(budget):
+    with pytest.raises(ValueError, match="budget"):
+        logic.indexed_similarity_pairs([], .9, max_posting_hits=budget)
+
+
+def test_pair_budget_has_its_own_stop_reason():
+    funcs = fake_functions(["same repeated code tokens"] * 5)
+    _, stats = logic.indexed_similarity_pairs(funcs, .9, max_pairs=1)
+    assert stats["stop_reason"] == "pair_budget"
+    assert stats["pairs_compared"] == 1
+
+
+@pytest.mark.parametrize("changed", [None, {"0.py"}, {"2.py"}])
+def test_posting_budget_is_deterministic_for_full_and_changed_join(changed):
+    funcs = fake_functions(["same repeated code tokens"] * 5)
+    kwargs = dict(max_pairs=100, max_posting_hits=2, changed=changed)
+    first = logic.indexed_similarity_pairs(funcs, .9, **kwargs)
+    assert first == logic.indexed_similarity_pairs(funcs, .9, **kwargs)
+    pairs, stats = first
+    assert stats["posting_hits"] == 2 and stats["stop_reason"] == "posting_hit_budget"
+    assert all(changed is None or funcs[a].file in changed or funcs[b].file in changed
+               for a, b, _ in pairs)
+
+
+def test_report_and_cli_publish_posting_truncation_not_clean(tmp_path):
+    for name in ("a.py", "b.py", "c.py"):
+        write(tmp_path, name, source())
+    report = engine.build_similarity_report(tmp_path, min_lines=3, max_posting_hits=1)
+    assert report["scan_status"] == "PARTIAL"
+    assert report["coverage"]["max_posting_hits"] == 1
+    assert report["coverage"]["posting_hits"] == 1
+    assert report["coverage"]["stop_reason"] == "posting_hit_budget"
+    assert report["semantic_analysis"]["status"] == "NOT_COMPUTED"
+    out = tmp_path / "reports"
+    args = ["--scope", "similarity", "--scan-root", str(tmp_path), "--min-lines", "3",
+            "--report-dir", str(out), "--similarity-max-posting-hits", "1"]
+    assert engine.main(args) == 2
+    assert json.loads((out / "similarity-summary.json").read_text())["coverage"]["stop_reason"] == "posting_hit_budget"
+    # বাংলা: invalid config পুরোনো PARTIAL/COMPLETE report-ও reuse করে না।
+    args[-1] = "0"
+    assert engine.main(args) == 2
+    assert not (out / "similarity-summary.json").exists()
+
+
+def test_large_posting_budget_preserves_complete_bruteforce_recall():
+    funcs = fake_functions(["a b c d", "a b c x", "x y z", "a b c d"])
+    pairs, stats = logic.indexed_similarity_pairs(funcs, .3, max_posting_hits=1000)
+    counters = [logic.token_shingles(f.normalized_source) for f in funcs]
+    expected = {(a, b) for a, b in itertools.combinations(range(len(funcs)), 2)
+                if logic.shingle_similarity(counters[a], counters[b]) >= .3}
+    assert {(a, b) for a, b, _ in pairs} == expected
+    assert stats["functions_indexed"] == len(funcs)
+    assert stats["stop_reason"] is None and not stats["budget_exhausted"]
+
+
+def test_default_posting_budget_has_single_engine_source_without_eager_import():
+    """বাংলা: existing enforcing repo/cross-repo path-এ AST engine নতুন dependency নয়।"""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    code = ("import sys; from scripts.ci import detect_new_duplicates as d; "
+            "a=d.parse_args([]); assert a.similarity_max_posting_hits is None; "
+            "assert 'scripts.advanced_analysis.duplicate_logic_detector' not in sys.modules")
+    result = subprocess.run([sys.executable, "-c", code], cwd=Path(engine.__file__).resolve().parents[2],
+                            capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0, result.stderr
