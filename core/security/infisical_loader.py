@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import urllib.parse
 import urllib.request
 from typing import Any
@@ -147,10 +148,89 @@ def fetch_raw_infisical_secrets(
     return secrets
 
 
+# LLM provider credentials the core gateway reads from the process env
+# (core/llm/llm_gateway/registry.py: settings attr + ${PROVIDER}_API_KEY[_N]).
+# For these names Infisical — the secret SSOT — wins over a stale container
+# value; every other name only fills a gap (PORT/ENV/DATABASE_URL… untouched).
+LLM_PROVIDER_PREFIXES = (
+    "ANTHROPIC", "CEREBRAS", "COHERE", "DEEPSEEK", "GEMINI", "GITHUB_MODELS", "GOOGLE",
+    "GROQ", "HF", "HUGGINGFACE", "KILO", "MISTRAL", "MOONSHOT", "NVIDIA", "OLLAMA",
+    "OPENAI", "OPENROUTER", "TOGETHER", "V0",
+)
+_LLM_KEY_RE = re.compile(r"^(?:%s)_API_KEYS?(?:_\d{1,2})?$" % "|".join(LLM_PROVIDER_PREFIXES))
+
+
+def is_llm_provider_key(name: str) -> bool:
+    return bool(_LLM_KEY_RE.match(name or ""))
+
+
+LAST_HYDRATION: dict[str, Any] | None = None
+
+
+def hydrate_environ(environ=None, fetch=None) -> dict[str, Any]:
+    """Load Infisical secrets into the process env at core boot (non-fatal); see _hydrate."""
+    return _record(_hydrate(environ, fetch))
+
+
+def _hydrate(environ=None, fetch=None) -> dict[str, Any]:
+    """Load Infisical secrets into the process env at core boot (non-fatal).
+
+    Production evidence (2026-12-06, after litellm shipped): every kilo /
+    openrouter call failed ``auth`` — core/Dockerfile runs ``python main.py``
+    without the Infisical bootstrap the gateway image uses, so the provider keys
+    held in Infisical never reached the core process.
+
+    Returns a summary with COUNTS only — never names' values.
+    """
+    env = os.environ if environ is None else environ
+    summary: dict[str, Any] = {"status": "skipped", "loaded": 0, "filled": 0, "provider_keys": 0}
+    if env.get("PYTEST_CURRENT_TEST"):
+        summary["reason"] = "test environment"
+        return summary
+    if not env.get("INFISICAL_TOKEN") and not (env.get("INFISICAL_CLIENT_ID") and env.get("INFISICAL_CLIENT_SECRET")):
+        summary["reason"] = "no Infisical credentials in the container env"
+        return summary
+    fetcher = fetch or fetch_raw_infisical_secrets
+    try:
+        secrets = fetcher(
+            token=env.get("INFISICAL_TOKEN"),
+            client_id=env.get("INFISICAL_CLIENT_ID"),
+            client_secret=env.get("INFISICAL_CLIENT_SECRET"),
+        )
+    except Exception as exc:  # boot must not die on a vault hiccup
+        summary.update(status="failed", reason=type(exc).__name__)
+        return summary
+    if not secrets:
+        summary.update(status="empty", reason="Infisical returned no secrets")
+        return summary
+    filled = provider = 0
+    for name, value in secrets.items():
+        if not name or value is None or str(value) == "":
+            continue
+        if is_llm_provider_key(name):
+            if env.get(name) != value:
+                env[name] = str(value)
+            provider += 1
+        elif name not in env or env.get(name, "") == "":
+            env[name] = str(value)
+            filled += 1
+    summary.update(status="ok", loaded=len(secrets), filled=filled, provider_keys=provider)
+    return summary
+
+
+def _record(summary: dict[str, Any]) -> dict[str, Any]:
+    global LAST_HYDRATION
+    LAST_HYDRATION = dict(summary)
+    return summary
+
+
 __all__ = [
     "DEFAULT_INFISICAL_API",
     "DEFAULT_TIMEOUT",
+    "LLM_PROVIDER_PREFIXES",
     "fetch_raw_infisical_secrets",
+    "hydrate_environ",
+    "is_llm_provider_key",
     "request_json",
     "resolve_infisical_token",
     "resolve_workspace_id",
