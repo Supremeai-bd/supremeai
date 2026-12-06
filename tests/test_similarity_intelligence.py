@@ -305,7 +305,7 @@ def test_workflows_reuse_existing_lanes_without_turning_similarity_into_gate():
 
     root = Path(__file__).resolve().parents[1]
     for filename, step_name, changed in [
-        ("unified-pipeline.yml", "Advisory Python similarity evidence", True),
+        ("unified-pipeline.yml", "Advisory Python similarity evidence", False),
         ("ops-maintenance.yml", "Full similarity advisory", False),
     ]:
         jobs = yaml.safe_load((root / ".github/workflows" / filename).read_text())["jobs"]
@@ -376,8 +376,8 @@ def test_measured_similarity_cost_stays_out_of_tier1_and_has_own_base_parent():
                    for step in jobs["runtime-readiness"]["steps"])
     heavy = jobs["render-heavy-gate-fallback"]["steps"]
     step = next(s for s in heavy if s.get("name") == "Advisory Python similarity evidence")
-    assert "github.event.pull_request.base.sha" in step["run"]
-    assert step["if"] == "github.event_name == 'pull_request'"
+    assert "--scope similarity" in step["run"]
+    assert step["if"] == "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"
     checkout = next(s for s in heavy if s.get("uses", "").startswith("actions/checkout@"))
     assert checkout["with"]["fetch-depth"] >= 2
 
