@@ -17,6 +17,32 @@ if not os.getenv("ENV"):
 
 print(f">>> SUPREMEAI BOOTSTRAP STARTING (ENV={os.getenv('ENV')}) <<<", flush=True)
 
+# Infisical → process env, BEFORE settings/gateway read it. The gateway image
+# does this via scripts/runtime/infisical_bootstrap.py; the core image never
+# did, so Infisical-held LLM provider keys never reached core (every chat call
+# failed `auth`, golden eval 0/100 on 2026-12-06). Non-fatal; counts only.
+# Loaded by file path: importing the `core.security` package would build
+# `core.config.settings` before the env is hydrated.
+if "pytest" not in sys.modules:
+    import importlib.util as _ilu
+    from pathlib import Path as _Path
+
+    _spec = _ilu.spec_from_file_location(
+        "_supremeai_boot_hydration", _Path(__file__).resolve().parent / "security" / "infisical_loader.py"
+    )
+    _loader = _ilu.module_from_spec(_spec)
+    _spec.loader.exec_module(_loader)
+    # Private name (never `core.security.*`: registering a submodule without its
+    # parent package breaks `import core.security.x as y`). /release reads it.
+    sys.modules["_supremeai_boot_hydration"] = _loader
+    _hydrate = _loader.hydrate_environ()
+    print(
+        f">>> INFISICAL HYDRATE: {_hydrate['status']} loaded={_hydrate['loaded']} "
+        f"filled={_hydrate['filled']} provider_keys={_hydrate['provider_keys']} "
+        f"{_hydrate.get('reason', '')} <<<",
+        flush=True,
+    )
+
 # Initialize global silent catcher before any other imports that might spawn threads
 from core.intelligent_silent_catcher import setup_silent_catcher
 
