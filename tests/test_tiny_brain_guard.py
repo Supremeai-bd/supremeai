@@ -29,7 +29,7 @@ def job_results(tier="local-self-hosted"):
     results.update({
         "resolve-execution-tier": {"result": "success", "outputs": {"execution_tier": tier}},
         "syntax-and-governance-gate": {"result": "success"},
-        "golden-eval-gate": {"result": "success"},
+        "golden-eval-harness": {"result": "success"},
         "fatal-gate": {"result": "success"},
         "guardian-preflight": {"result": "success"},
         "codeql": {"result": "success"},
@@ -99,7 +99,7 @@ def test_routine_changes_land_with_only_the_selected_lane(snapshot, tier, path):
     assert result["decision"] == "AUTO_MERGE"
 
 
-@pytest.mark.parametrize("job", [guard.RESOLVE, "guardian-preflight", "fatal-gate", "codeql", "edge-gateway-gate", "syntax-and-governance-gate", "golden-eval-gate", guard.LOCAL])
+@pytest.mark.parametrize("job", [guard.RESOLVE, "guardian-preflight", "fatal-gate", "codeql", "edge-gateway-gate", "syntax-and-governance-gate", "golden-eval-harness", guard.LOCAL])
 @pytest.mark.parametrize("status", [None, "pending", "skipped", "neutral", "failure", "cancelled"])
 def test_non_successful_required_checks_block_before_any_review(job, status):
     def unexpected_call(_endpoint):
@@ -701,3 +701,12 @@ def test_every_script_a_hook_runs_needs_owner_and_the_list_comes_from_trusted_fi
 def test_ordinary_code_stays_routine(snapshot, path):
     assert guard.admin_path_reason(path) is None
     assert decide(snapshot, [{"filename": path}])["decision"] == "AUTO_MERGE"
+
+
+def test_skipped_live_golden_eval_gate_does_not_block_landing():
+    # #1775: golden-eval-gate is skipped on pull_request; requiring its "success"
+    # blocked every PR with ci_not_success:golden-eval-gate.
+    needs = job_results()
+    needs["golden-eval-gate"] = {"result": "skipped"}
+    assert guard.ci_block_reason(needs, MERGE) is None
+

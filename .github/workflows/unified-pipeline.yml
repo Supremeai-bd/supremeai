@@ -1097,7 +1097,7 @@ jobs:
       - render-heavy-gate-fallback
       - render-heavy-gate-emergency
       - syntax-and-governance-gate
-      - golden-eval-gate
+      - golden-eval-harness
     permissions:
       contents: read
       pull-requests: read
