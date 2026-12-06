@@ -331,7 +331,7 @@ def verify_online(manifest: dict[str, dict]) -> list[str]:
 # ── self-test ───────────────────────────────────────────────────────────────
 def _self_test() -> int:
     cases = [
-        (("npx", ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"]), "npm:@modelcontextprotocol/server-filesystem"),
+        (("npx", ["-y", "@modelcontextprotocol/server-filesystem", "./workspace"]), "npm:@modelcontextprotocol/server-filesystem"),
         (("npx", ["-y", "@google/gemini-cli@0.72.0", "-p"]), "npm:@google/gemini-cli"),
         (("npx", ["cline", "--json"]), "npm:cline"),
         (("npx", ["-p", "typescript", "tsc"]), "npm:typescript"),

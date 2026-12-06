@@ -33,6 +33,7 @@ RANK_PREFIX = "queue:rank-"
 STATUS_LABELS = {
     "needs-fix": "queue:needs-fix",
     "ci-failed": "queue:ci-failed",
+    "ci-pending": "queue:ci-pending",
     "merge-conflict": "queue:merge-conflict",
     "blocked": "queue:blocked",
 }
@@ -61,6 +62,8 @@ def desired_labels(entry: dict, position: int) -> set[str]:
             labels.add(STATUS_LABELS["merge-conflict"])
         elif note == AUTO_CI_FIX_NOTE:
             labels.add(STATUS_LABELS["ci-failed"])
+        elif note == AUTO_CI_PENDING_FIX_NOTE:
+            labels.add(STATUS_LABELS["ci-pending"])
         elif note == AUTO_UNKNOWN_FIX_NOTE:
             labels.add(STATUS_LABELS["needs-fix"])
         else:
@@ -354,10 +357,11 @@ def queue_head(entries: list[dict]) -> dict | None:
 
 
 FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED"}
-HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:ci-failed", "queue:merge-conflict", "queue:blocked", FOLD_CONFLICT_LABEL, NEEDS_OWNER_REVIEW_LABEL}
+HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:ci-failed", "queue:ci-pending", "queue:merge-conflict", "queue:blocked", FOLD_CONFLICT_LABEL, NEEDS_OWNER_REVIEW_LABEL}
 AUTO_CONFLICT_NOTE_PREFIX = "auto-hold:"
 AUTO_CONFLICT_FIX_NOTE = "auto-hold: merge conflict with base branch — resolve conflict to resume auto-merge"
 AUTO_CI_FIX_NOTE = "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
+AUTO_CI_PENDING_FIX_NOTE = "auto-hold: current-head CI recovery verification pending"
 AUTO_UNKNOWN_FIX_NOTE = "auto-hold: live PR state unavailable — previous queue:needs-fix kept until it can be re-checked"
 # বাংলা: human/owner hold — effective head নির্ণয়ে এগুলো থাকলে PR বাদ। `queue:needs-fix` লেবেল ইচ্ছাকৃতভাবে
 # নেই: সেটা system-managed, প্রতি sync-এ live অবস্থা (conflict/CI) থেকে নতুন করে status হিসেবে গণনা হয়;
@@ -425,8 +429,9 @@ def _pr_live_meta(repo: str, pr_num: int) -> tuple[set[str] | None, str, bool]:
             mergeable = str(data.get("mergeable") or "")
             checks = data.get("statusCheckRollup") or []
             ci_failed = any(
-                str(c.get("status") or "") == "COMPLETED"
-                and str(c.get("conclusion") or "").upper() in FAIL_CONCLUSIONS
+                (str(c.get("status") or "") == "COMPLETED"
+                 and str(c.get("conclusion") or "").upper() in FAIL_CONCLUSIONS)
+                or str(c.get("state") or "").upper() in {"FAILURE", "ERROR"}
                 for c in checks
                 if isinstance(c, dict)
             )
@@ -485,6 +490,62 @@ def _cached_live_meta(
     return res
 
 
+def ci_recovery_state(data: dict) -> str:
+    """বাংলা: queue re-entry evidence, merge অনুমতি নয়; অজানা/অসম্পূর্ণকে green নয়।"""
+    if (
+        not isinstance(data, dict)
+        or not re.fullmatch(r"[0-9a-fA-F]{40}", str(data.get("headRefOid", "")))
+        or data.get("isDraft") is not False
+        or data.get("mergeable") != "MERGEABLE"
+    ):
+        return "unknown"
+    checks = data.get("statusCheckRollup")
+    # বাংলা: gh rollup-এর এক-page cap ছুঁলে গোপন failed context থাকতে পারে।
+    if not isinstance(checks, list) or not checks or len(checks) >= 100:
+        return "unknown"
+    outcomes: set[str] = set()
+    for check in checks:
+        outcome = "unknown"
+        if isinstance(check, dict) and "status" in check:
+            status, conclusion = check.get("status"), check.get("conclusion")
+            if status == "COMPLETED":
+                if conclusion == "SUCCESS":
+                    outcome = "success"
+                elif conclusion in {"SKIPPED", "NEUTRAL"}:
+                    outcome = "skip"
+                elif conclusion in FAIL_CONCLUSIONS:
+                    outcome = "failed"
+            elif status in {"QUEUED", "IN_PROGRESS", "WAITING", "PENDING", "REQUESTED"}:
+                outcome = "pending"
+        elif isinstance(check, dict):
+            outcome = {"SUCCESS": "success", "PENDING": "pending",
+                       "FAILURE": "failed", "ERROR": "failed"}.get(check.get("state"), "unknown")
+        outcomes.add(outcome)
+    for state in ("failed", "unknown", "pending"):
+        if state in outcomes:
+            return state
+    return "ready" if "success" in outcomes else "unknown"
+
+
+def _live_ci_recovery_state(repo: str, pr_num: int) -> str:
+    """বাংলা: existing bounded gh transport; দ্বিতীয় head read দিয়ে stale recovery ঠেকাই।"""
+    try:
+        data = json.loads(_gh([
+            "pr", "view", str(pr_num), "--repo", f"Supremeai-bd/{repo}",
+            "--json", "headRefOid,isDraft,mergeable,statusCheckRollup",
+        ]))
+        state = ci_recovery_state(data)
+        if state == "unknown":
+            return state
+        head = _gh([
+            "api", f"repos/Supremeai-bd/{repo}/pulls/{pr_num}", "--jq", ".head.sha",
+        ]).strip()
+        return state if head == data["headRefOid"] else "unknown"
+    except (OSError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError) as exc:
+        print(f"::warning::{repo}#{pr_num}: recovery evidence unavailable ({type(exc).__name__})", file=sys.stderr)
+        return "unknown"
+
+
 def quarantine_conflicting_entries(
     entries: list[dict[str, Any]],
     meta_cache: dict[tuple[str, int], tuple[set[str] | None, str, bool]] | None = None,
@@ -506,14 +567,16 @@ def quarantine_conflicting_entries(
         repo = str(entry["repo"])
         pr_num = int(entry["pr"])
         files, mergeable, ci_failed = _cached_live_meta(repo, pr_num, meta_cache)
+        note = str(entry.get("fix_note") or "")
+        managed = note in {AUTO_CONFLICT_FIX_NOTE, AUTO_CI_FIX_NOTE, AUTO_UNKNOWN_FIX_NOTE, AUTO_CI_PENDING_FIX_NOTE}
         if files is None and not mergeable:
             existing_labels = set((pr_labels or {}).get((repo, pr_num), ()))
-            if st == "open" and (STATUS_LABELS["needs-fix"] in existing_labels or STATUS_LABELS["ci-failed"] in existing_labels or STATUS_LABELS["merge-conflict"] in existing_labels):
+            if st == "open" and (STATUS_LABELS["needs-fix"] in existing_labels or STATUS_LABELS["ci-failed"] in existing_labels or STATUS_LABELS["merge-conflict"] in existing_labels or STATUS_LABELS["ci-pending"] in existing_labels):
                 entry["status"] = "needs-fix"
                 entry["fix_note"] = AUTO_UNKNOWN_FIX_NOTE
             continue
         if mergeable == "CONFLICTING":
-            if st == "open":
+            if st == "open" or (managed and note != AUTO_CONFLICT_FIX_NOTE):
                 entry["status"] = "needs-fix"
                 entry["fix_note"] = AUTO_CONFLICT_FIX_NOTE
                 quarantined.append(f"{repo}#{pr_num}")
@@ -521,7 +584,7 @@ def quarantine_conflicting_entries(
             # বাংলা: লাল CI-এর PR queue-এর বাইরে (needs-fix) — নইলে rank-1 লেবেল তার উপর আটকে
             # থেকে পরের সুস্থ PR-এর full CI/auto-update চিরকাল আটকে রাখে। stale-base (শুধু Guardian
             # `pr_base_changed`) ব্যর্থতা নয় — update করলেই সারে।
-            if st == "open":
+            if st == "open" or (managed and note != AUTO_CI_FIX_NOTE):
                 entry["status"] = "needs-fix"
                 entry["fix_note"] = AUTO_CI_FIX_NOTE
                 quarantined.append(f"{repo}#{pr_num}")
@@ -534,6 +597,16 @@ def quarantine_conflicting_entries(
                 entry["status"] = "open"
                 entry.pop("fix_note", None)
                 released.append(f"{repo}#{pr_num}")
+            elif note in {AUTO_CI_FIX_NOTE, AUTO_UNKNOWN_FIX_NOTE, AUTO_CI_PENDING_FIX_NOTE}:
+                recovery = _live_ci_recovery_state(repo, pr_num)
+                if recovery == "ready":
+                    entry["status"] = "open"
+                    entry.pop("fix_note", None)
+                    released.append(f"{repo}#{pr_num}")
+                else:
+                    # বাংলা: pending/unknown যেন পুরোনো current-head failure label না দেখায়।
+                    entry["fix_note"] = {"pending": AUTO_CI_PENDING_FIX_NOTE,
+                                         "failed": AUTO_CI_FIX_NOTE}.get(recovery, AUTO_UNKNOWN_FIX_NOTE)
     return {"quarantined": quarantined, "released": released}
 
 
@@ -847,7 +920,7 @@ def main() -> int:
         )
     if q_report["released"]:
         print(
-            f"::notice::Auto-hold released: কনফ্লিক্ট সমাধান হওয়ায় হোল্ড মুক্ত — {', '.join(q_report['released'])}",
+            f"::notice::Auto-hold released: live conflict/CI recovery যাচাইয়ে হোল্ড মুক্ত — {', '.join(q_report['released'])}",
             file=sys.stderr,
         )
     if reconcile and (

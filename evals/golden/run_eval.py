@@ -5,7 +5,10 @@ CONTRACT (stable surface):
   exit 0 = gate PASS (scored>0 AND accuracy >= threshold)
   exit 1 = gate FAIL (below threshold, or NO scored data -> fail-closed)
   exit 2 = suite/config error (bad JSON, schema violation, missing files)
-  final stdout line: GOLDEN_EVAL_VERDICT=PASS|FAIL
+  exit 3 = NOT MEASURED — live infrastructure unavailable (login failed,
+           endpoint unreachable / 5xx / 401 after retries). Not a quality
+           verdict either way; CI reports it as a warning (owner 2026-12-06).
+  final stdout line: GOLDEN_EVAL_VERDICT=PASS|FAIL|NOT_MEASURED
 
 Providers:
   fixture (default) — replays evals/golden/fixtures.json. This is a MECHANICS
@@ -18,6 +21,21 @@ Providers:
           SUPREME_EVAL_ENDPOINT=https://<core-api-host>/api/chat/get_completion
           SUPREME_EVAL_TOKEN=<JWT of a dedicated eval user>
       (GitHub secrets of the same names enable the golden-eval-gate job.)
+      Auth (owner 2026-12-06): a static token goes stale (access tokens are
+      short-lived), so the preferred path mints a fresh one per run for the
+      dedicated NON-admin eval user via the backend's OWN login route —
+          SUPREME_EVAL_EMAIL, SUPREME_EVAL_PASSWORD
+      POST {origin of SUPREME_EVAL_ENDPOINT}/api/v1/auths/signin (the Studio
+      sign-in route; override the URL with SUPREME_EVAL_LOGIN_URL). The backend
+      verifies the password with Supabase server-side and returns its own
+      HS256 token (iss=supremeai, aud=supremeai-api) — the only kind
+      AuthMiddleware accepts. /api/v1/auth/login is NOT used: its EmailStr
+      field rejects the eval user's reserved .local domain (422). A raw Supabase
+      access token (auth/v1/token) is ALWAYS rejected with 401, so it is not
+      used (#1753 follow-up). When email+password are set they win; otherwise
+      SUPREME_EVAL_TOKEN is used (handy for a local one-off run). Neither the
+      password nor the token is ever printed; under GitHub Actions the minted
+      token is registered with ::add-mask:: first.
       Every run sends one fresh X-Session-ID (override: SUPREME_EVAL_SESSION),
       so the chat cache key never matches an earlier run and session memory
       starts empty. A response the server still marks `cached: true` is NOT a
@@ -41,11 +59,84 @@ import os
 import re
 import sys
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 
 VERDICT_PASS = "GOLDEN_EVAL_VERDICT=PASS"
 VERDICT_FAIL = "GOLDEN_EVAL_VERDICT=FAIL"
+VERDICT_NOT_MEASURED = "GOLDEN_EVAL_VERDICT=NOT_MEASURED"
+EXIT_NOT_MEASURED = 3
+# Render free tier sleeps: the first request can take ~a minute to wake it.
+HTTP_ATTEMPTS = 3
+HTTP_BACKOFF_S = (5, 15)
+# core/rate_limit.py: an authenticated user gets 60 requests/minute. The eval
+# paces itself under that (override SUPREME_EVAL_MIN_INTERVAL_S) and, if a 429
+# still arrives, waits Retry-After (capped) instead of aborting the run.
+DEFAULT_MIN_INTERVAL_S = 1.1
+RATE_LIMIT_WAITS = 3
+RATE_LIMIT_MAX_WAIT_S = 65
+
+
+class NotMeasured(Exception):
+    """Live infrastructure unavailable — the run measured nothing (exit 3)."""
+
+
+def not_measured(reason: str):
+    print(f"NOT MEASURED: {reason}", file=sys.stderr)
+    print(VERDICT_NOT_MEASURED)
+    sys.exit(EXIT_NOT_MEASURED)
+
+
+def login_url(endpoint):
+    """Backend login route on the same origin as the eval endpoint."""
+    override = os.environ.get("SUPREME_EVAL_LOGIN_URL", "").strip()
+    if override:
+        return override
+    parts = urllib.parse.urlsplit(endpoint or "")
+    if not parts.scheme or not parts.netloc:
+        return None
+    return f"{parts.scheme}://{parts.netloc}/api/v1/auths/signin"
+
+
+def mint_token(endpoint=None, sleep=time.sleep):
+    """Log the eval user in through the backend; return its access token, or None if not configured.
+
+    4xx (401 bad password, 429 rate limit, ...) is never retried; network
+    errors and 5xx (Render waking up) are retried like http_call.
+    """
+    email = os.environ.get("SUPREME_EVAL_EMAIL", "").strip()
+    password = os.environ.get("SUPREME_EVAL_PASSWORD", "")
+    if not email or not password:
+        return None
+    url = login_url(endpoint if endpoint is not None else os.environ.get("SUPREME_EVAL_ENDPOINT", ""))
+    if not url:
+        raise NotMeasured("cannot derive the login URL from SUPREME_EVAL_ENDPOINT")
+    body = json.dumps({"email": email, "password": password}).encode()
+    reason = "no attempt"
+    for attempt in range(HTTP_ATTEMPTS):
+        req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                data = json.loads(r.read().decode())
+            token = data.get("token") or data.get("access_token")
+            break
+        except urllib.error.HTTPError as e:  # never echo the body
+            if e.code < 500:
+                raise NotMeasured(f"eval-user login failed (HTTP {e.code})") from None
+            reason = f"HTTP {e.code}"
+        except Exception as e:
+            reason = type(e).__name__
+        if attempt + 1 < HTTP_ATTEMPTS:
+            sleep(HTTP_BACKOFF_S[min(attempt, len(HTTP_BACKOFF_S) - 1)])
+    else:
+        raise NotMeasured(f"eval-user login unavailable after {HTTP_ATTEMPTS} attempts ({reason})")
+    if not token:
+        raise NotMeasured("eval-user login returned no token")
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print(f"::add-mask::{token}")
+    return token
 
 
 def norm(s: str) -> str:
@@ -173,22 +264,139 @@ def load_json(path, what):
         sys.exit(2)
 
 
-def http_call(endpoint, prompt, session_id=None):
-    """Return (response_text, latency_ms, cost_usd, cached)."""
+def http_call(endpoint, prompt, session_id=None, token=None, sleep=time.sleep):
+    """Return (response_text, latency_ms, cost_usd, cached, backend_success).
+
+    backend_success is the endpoint's own ``success`` flag (None when absent):
+    /api/chat/get_completion answers ``success: false`` with a canned apology
+    when no provider produced an answer — scored honestly, but reported.
+
+    Transient failures (network, timeout, 5xx) are retried; anything still
+    failing — or 401/403 — raises NotMeasured: the run cannot measure quality.
+    429 waits Retry-After (capped, up to RATE_LIMIT_WAITS times) without using
+    up a transient attempt; a persistent 429 is NotMeasured too (throttled,
+    not a quality signal). Other 4xx (bad request shape) propagate as errors.
+    """
     body = json.dumps({"prompt": prompt}).encode()
-    req = urllib.request.Request(endpoint, data=body,
-                                 headers={"Content-Type": "application/json"})
+    headers = {"Content-Type": "application/json"}
     if session_id:
-        req.add_header("X-Session-ID", session_id)
-    if os.environ.get("SUPREME_EVAL_TOKEN"):
-        req.add_header("Authorization", "Bearer " + os.environ["SUPREME_EVAL_TOKEN"])
-    t0 = time.time()
-    with urllib.request.urlopen(req, timeout=120) as r:
-        data = json.loads(r.read().decode())
+        headers["X-Session-ID"] = session_id
+    token = token if token is not None else os.environ.get("SUPREME_EVAL_TOKEN")
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    attempt = rate_waits = 0
+    while True:
+        req = urllib.request.Request(endpoint, data=body, headers=dict(headers))
+        t0 = time.time()
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                data = json.loads(r.read().decode())
+            break
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                raise NotMeasured(f"endpoint rejected the eval credentials (HTTP {e.code})") from None
+            if e.code == 429:
+                if rate_waits >= RATE_LIMIT_WAITS:
+                    raise NotMeasured(f"still rate-limited after {RATE_LIMIT_WAITS} waits (HTTP 429)") from None
+                rate_waits += 1
+                sleep(_retry_after_s(e))
+                continue
+            if e.code < 500:
+                raise
+            reason = f"HTTP {e.code}"
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            reason = type(e).__name__
+        attempt += 1
+        if attempt >= HTTP_ATTEMPTS:
+            raise NotMeasured(f"endpoint unavailable after {HTTP_ATTEMPTS} attempts ({reason})")
+        sleep(HTTP_BACKOFF_S[min(attempt - 1, len(HTTP_BACKOFF_S) - 1)])
     latency_ms = int((time.time() - t0) * 1000)
     resp = data.get("response", "")
     cost = float(data.get("cost_usd", 0.0))
-    return resp, latency_ms, cost, data.get("cached") is True
+    success = data.get("success")
+    return resp, latency_ms, cost, data.get("cached") is True, success if isinstance(success, bool) else None
+
+
+def _retry_after_s(err) -> float:
+    """Seconds to wait for a 429: the server's Retry-After, else a full window."""
+    try:
+        raw = err.headers.get("Retry-After") if err.headers is not None else None
+    except Exception:
+        raw = None
+    try:
+        wait = float(raw)
+    except (TypeError, ValueError):
+        wait = 60.0
+    return max(1.0, min(wait, RATE_LIMIT_MAX_WAIT_S))
+
+
+def min_interval_s() -> float:
+    raw = os.environ.get("SUPREME_EVAL_MIN_INTERVAL_S", "").strip()
+    try:
+        return max(0.0, float(raw)) if raw else DEFAULT_MIN_INTERVAL_S
+    except ValueError:
+        return DEFAULT_MIN_INTERVAL_S
+
+
+def write_summary_md(path, report):
+    """Markdown report: verdict, per-category accuracy (weakest first), latency, failures."""
+    icon = "✅" if report["verdict"] == "PASS" else "❌"
+    lines = [
+        f"### {icon} Golden eval ({report['provider']}): {report['verdict']} — "
+        f"accuracy {report['accuracy']:.1%} (threshold {report['threshold']:.0%}, coverage {report['coverage']})",
+        "",
+        "| Category | Passed / Scored | Accuracy |",
+        "|---|---|---|",
+    ]
+    cats = sorted(report["per_category"].items(), key=lambda kv: (kv[1]["accuracy"] is None, kv[1]["accuracy"] or 0))
+    for name, v in cats:
+        acc = "—" if v["accuracy"] is None else f"{v['accuracy']:.0%}"
+        lines.append(f"| {name} | {v['passed']} / {v['scored']} | {acc} |")
+    if report.get("latency_ms_p50") is not None:
+        lines += ["", f"Latency p50 {report['latency_ms_p50']} ms · p95 {report['latency_ms_p95']} ms"]
+    if report.get("cached_excluded"):
+        lines.append(f"Cached (excluded): {len(report['cached_excluded'])}")
+    diag = diagnostics(report)
+    if diag:
+        lines += ["", f"> ⚠️ {diag}"]
+    failed = report["failed_cases"]
+    if failed:
+        lines += ["", f"Failed ({len(failed)}): " + ", ".join(f"`{r['id']}`" for r in failed[:30])]
+    with open(path, "a", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+
+
+def diagnostics(report) -> str:
+    """One honest line when the answers look like a backend fallback, not a model."""
+    scored = report.get("scored") or 0
+    unsuccessful = len(report.get("backend_unsuccessful") or [])
+    identical = report.get("identical_answers_max") or 0
+    if not scored:
+        return ""
+    parts = []
+    if unsuccessful:
+        parts.append(f"backend success=false on {unsuccessful}/{scored} answers (canned fallback, no model answer)")
+    if identical >= max(5, scored // 2):
+        parts.append(f"{identical}/{scored} answers are identical")
+    if not parts:
+        return ""
+    return "; ".join(parts) + " — check that a provider key is configured for the backend."
+
+
+def emit_annotations(report):
+    """Headline as GitHub annotations — visible in PR checks and via the API (no log download)."""
+    cats = sorted(report["per_category"].items(), key=lambda kv: (kv[1]["accuracy"] is None, kv[1]["accuracy"] or 0))
+    per = " · ".join(f"{k} {v['passed']}/{v['scored']}" for k, v in cats)
+    lat = ""
+    if report.get("latency_ms_p50") is not None:
+        lat = f" · p50 {report['latency_ms_p50']} ms"
+    print(
+        f"::notice title=Golden eval (live) {report['verdict']}::accuracy {report['accuracy']:.1%} "
+        f"({report['passed']}/{report['scored']}, threshold {report['threshold']:.0%}) · {per}{lat}"
+    )
+    diag = diagnostics(report)
+    if diag:
+        print(f"::warning title=Golden eval answers look like a fallback::{diag}")
 
 
 def self_test():
@@ -234,6 +442,7 @@ def main():
     ap.add_argument("--limit", type=int, default=0, help="evaluate only the first N cases (0 = all)")
     ap.add_argument("--json", action="store_true", help="machine report on stdout (human summary always on stderr)")
     ap.add_argument("--self-test", action="store_true", help="probe the scorer itself and exit")
+    ap.add_argument("--summary-md", default="", help="append a markdown report here (e.g. $GITHUB_STEP_SUMMARY)")
     args = ap.parse_args()
 
     if args.self_test:
@@ -273,8 +482,17 @@ def main():
 
     selected = cases[: args.limit] if args.limit > 0 else cases
     session_id = os.environ.get("SUPREME_EVAL_SESSION") or f"golden-eval-{uuid.uuid4().hex[:12]}"
+    token = None
+    if args.provider == "http":
+        try:
+            token = mint_token(endpoint)
+        except NotMeasured as e:
+            not_measured(str(e))
     per_cat, results, no_fixture, cached_excluded = {}, [], [], []
     latencies, costs = [], []
+    backend_unsuccessful, response_counts = [], {}
+    interval = min_interval_s() if args.provider == "http" else 0.0
+    last_sent = None
     for c in selected:
         cid, cat, rubric, prompt = c["id"], c["category"], c["rubric"], c["prompt"]
         if args.provider == "fixture":
@@ -283,8 +501,15 @@ def main():
                 continue
             response, lat_ms, cost = fixtures[cid], None, None
         else:
+            if interval and last_sent is not None:
+                gap = time.monotonic() - last_sent
+                if gap < interval:
+                    time.sleep(interval - gap)
+            last_sent = time.monotonic()
             try:
-                response, lat_ms, cost, cached = http_call(endpoint, prompt, session_id)
+                response, lat_ms, cost, cached, backend_ok = http_call(endpoint, prompt, session_id, token)
+            except NotMeasured as e:
+                not_measured(f"case {cid}: {e}")
             except Exception as e:
                 status = getattr(e, "code", None)
                 detail = f"HTTP {status}" if status is not None else type(e).__name__
@@ -293,6 +518,10 @@ def main():
             if cached:
                 cached_excluded.append(cid)
                 continue
+            if backend_ok is False:
+                backend_unsuccessful.append(cid)
+            key = norm(response or "")
+            response_counts[key] = response_counts.get(key, 0) + 1
         if isinstance(lat_ms, int):
             latencies.append(lat_ms)
         if cost is not None:
@@ -328,6 +557,11 @@ def main():
         "per_category": {k: {**v, "accuracy": round(v["passed"] / v["scored"], 4) if v["scored"] else None}
                          for k, v in per_cat.items()},
         "failed_cases": [r for r in results if not r["passed"]],
+        # Honest diagnostics (live only): how many answers the backend itself
+        # flagged success=false (canned fallback, no model answer), and the
+        # size of the largest group of identical answers.
+        "backend_unsuccessful": backend_unsuccessful,
+        "identical_answers_max": max(response_counts.values()) if response_counts else 0,
     }
 
     print(f"provider={args.provider} coverage={report['coverage']} threshold={threshold} "
@@ -341,6 +575,10 @@ def main():
         print(f"FAIL {r['id']}: {r['fails']}", file=sys.stderr)
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=1))
+    if args.summary_md:
+        write_summary_md(args.summary_md, report)
+    if args.provider == "http" and os.environ.get("GITHUB_ACTIONS") == "true":
+        emit_annotations(report)
     print(VERDICT_PASS if verdict else VERDICT_FAIL)
     sys.exit(0 if verdict else 1)
 
