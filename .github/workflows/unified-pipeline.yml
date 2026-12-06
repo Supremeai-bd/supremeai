@@ -181,7 +181,7 @@ jobs:
         id: queue-check
         if: github.event_name == 'pull_request'
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           CAN_LABEL: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
           ADMIN_HELD: ${{ steps.admin-precheck.outputs.held }}
