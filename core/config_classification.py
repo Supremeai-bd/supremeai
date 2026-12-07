@@ -2773,6 +2773,27 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         ),
     ),
     ConfigSpec(
+        "VISION_ROUTE_DEADLINE_S",
+        frozenset({ConfigClass.OPTIONAL}),
+        frozenset({ConfigSource.ENV}),
+        frozenset({"gateway"}),
+        description=(
+            "float seconds; end-to-end multimodal (vision) failover deadline — "
+            "রুট-কজ ফিক্স 2026-12-07: ছবিসহ রিকোয়েস্ট text-lane 1.5-2.5s envelope-এ "
+            "মারা যেত; ডিফল্ট 60s, latency budget (credential নয়)"
+        ),
+    ),
+    ConfigSpec(
+        "VISION_FIRST_TOKEN_TIMEOUT_S",
+        frozenset({ConfigClass.OPTIONAL}),
+        frozenset({ConfigSource.ENV}),
+        frozenset({"gateway"}),
+        description=(
+            "float seconds; vision candidate first-token budget (TOKEN নামে থাকলেও "
+            "credential নয় — SENSITIVE regex false-positive, CHAT_FIRST_TOKEN_TIMEOUT_S-এর মতোই)"
+        ),
+    ),
+    ConfigSpec(
         "CREDENTIAL_MASTER_KEY",
         frozenset({ConfigClass.SECRET}),
         frozenset({ConfigSource.ENV}),

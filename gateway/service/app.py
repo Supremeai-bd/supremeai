@@ -33,6 +33,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, StrictBool
 
 from .pool import squad
+from .attachments import collect_attachments, content_text, inject_image_parts
 from .providers.web_engines import RELAY_BASE_URL_ENVS, transport_report
 from .providers.adapters import (
     PROVIDER_CONFIGS,
@@ -438,6 +439,72 @@ def _first_token_timeout_for(model: str) -> float:
 def _connect_timeout_for(model: str) -> float:
     """TCP/TLS budget — a fraction of the first-token clock, never larger."""
     return min(CHAT_CONNECT_TIMEOUT_S, _first_token_timeout_for(model))
+
+
+# বাংলা মন্তব্য (root-cause fix 2026-12-07): vision/multimodal রিকোয়েস্টে ছবি
+# আপলোড + VLM first-token কখনোই text-lane-এর 1.5–2.5s envelope-এ আসে না — পুরো
+# failover লুপটাই সেকেন্ডের ভেতরে কেটে গিয়ে ইউজার শুধু "Upstream stream failed"
+# পেত (প্রকৃত কারণ quota/policy হোক বা deadline)। vision-এর আলাদা, env-দ্বারা
+# চলা বাজেট: VISION_ROUTE_DEADLINE_S (পুরো failover), VISION_FIRST_TOKEN_TIMEOUT_S
+# (প্রতি candidate-এর first-token)। ডিফল্ট 60s/30s — free-tier VLM-এর বাস্তব
+# latency বিবেচনায় generous, তবে hard-bounded (DoS-safe: এক রিকোয়েস্ট সর্বোচ্চ
+# 60s ধরে ধরে রাখতে পারে)।
+_VISION_ROUTE_DEADLINE_DEFAULT_S = 60.0
+_VISION_FIRST_TOKEN_DEFAULT_S = 30.0
+
+
+def _vision_route_deadline_s() -> float:
+    """Vision failover-এর end-to-end deadline (env override > 60s default)।"""
+    explicit = float(os.getenv("VISION_ROUTE_DEADLINE_S", "") or 0)
+    return explicit if explicit > 0 else _VISION_ROUTE_DEADLINE_DEFAULT_S
+
+
+def _vision_first_token_s() -> float:
+    """Vision candidate-এর first-token বাজেট — route deadline কখনো অতিক্রম করে না।"""
+    explicit = float(os.getenv("VISION_FIRST_TOKEN_TIMEOUT_S", "") or 0)
+    budget = explicit if explicit > 0 else _VISION_FIRST_TOKEN_DEFAULT_S
+    return min(budget, _vision_route_deadline_s())
+
+
+def _vision_connect_s() -> float:
+    """Vision-এর TCP/TLS budget — connect কখনো first-token ঘড়ির বাইরে যায় না।"""
+    return min(CHAT_CONNECT_TIMEOUT_S, _vision_first_token_s())
+
+
+# বাংলা মন্তব্য (root-cause honesty + CWE-209 সমঝোতা, 2026-12-07): আপস্ট্রিম
+# error string সরাসরি response-এ পাঠানো নিষিদ্ধ (test_upstream_stream_errors_
+# do_not_leak_into_sse — টোকেন/হোস্ট-ডিটেইল লিক হতে পারে)। কিন্তু জেনেরিক
+# "Upstream stream failed" দিলে ইউজার আসল কারণ (quota/policy/deadline) কখনোই
+# বোঝে না। সমাধান: শুধু আমাদের নিজস্ব স্ট্যাটিক, রহস্যহীন মেসেজগুলো allowlist-
+# এর মাধ্যমে পাস হয়, বাকি সব (exception text, upstream body, host/token
+# ডিটেইল) জেনেরিকে নেমে যায়। লগে সবসময় পূর্ণ কারণ থাকে (server-side)।
+_SAFE_STREAM_ERROR_RES: tuple = (
+    re.compile(r"^No approved free model available$"),
+    re.compile(r"^Vision model unavailable: [A-Za-z0-9 ,.()/-]{1,160}$"),
+    re.compile(r"^Provider model discovery failed$"),
+    re.compile(r"^Unknown provider: [A-Za-z0-9_-]+$"),
+    re.compile(r"^Provider [A-Za-z0-9_-]+ cascade deadline exceeded$"),
+    re.compile(r"^Degenerate repetition loop detected from model [A-Za-z0-9._:/-]+$"),
+    re.compile(r"^Provider [A-Za-z0-9_-]+ model [A-Za-z0-9._:/-]+ timed out$"),
+    re.compile(r"^Provider [A-Za-z0-9_-]+ returned [1-5][0-9]{2}$"),
+    re.compile(r"^Upstream (returned|provider returned|stream) [A-Za-z0-9 ,.-]{1,120}$"),
+    re.compile(r"^API route deadline exceeded$"),
+    re.compile(r"^Upstream stream failed$"),
+    re.compile(r"^Conversation storage unavailable$"),
+    re.compile(r"^Stream interrupted$"),
+)
+
+
+def _safe_stream_error(raw: str) -> str:
+    """নিরাপদ (নিজস্ব স্ট্যাটিক) মেসেজ হলে সেটা দেখায়, নাহলে জেনেরিক ফলব্যাক।
+
+    যেকোনো exception text / upstream body / host-token ডিটেইল allowlist-এর
+    বাইরে থাকে বলে জেনেরিকে নেমে যায় — আসল কারণ লগে সুরক্ষিত।
+    """
+    text = str(raw or "").strip()[:200]
+    if text and any(pat.match(text) for pat in _SAFE_STREAM_ERROR_RES):
+        return text
+    return "Upstream stream failed"
 # How long SSE keep-alives may hold a stream open past the first-token window.
 # A relay that buffers a slow engine answers in 10-25s; the engine's own request
 # timeout (25s) is the real bound, this is the last line of defence.
@@ -2346,6 +2413,74 @@ async def list_models():
     return {"object": "list", "data": models_data}
 
 
+async def _tool_loop_upstream(request: Request, body: dict[str, Any], x_supremeai_key: str | None) -> Any:
+    """Tool-loop seam: production-এ _execute_chat_completion-এ রিকার্স
+    (._tool_iteration ফ্ল্যাগে persistence/grounding/trivial বাদ); টেস্ট এই
+    সিলটিই patch করে স্ক্রিপ্টেড upstream রেসপন্স দেয়।"""
+    return await _execute_chat_completion(request, body, x_supremeai_key)
+
+
+async def _run_server_tool_loop(request: Request, body: dict[str, Any], x_supremeai_key: str | None) -> Any:
+    """OpenAI tools semantics-এ সীমিত সার্ভার-সাইড চক্র (execute_tools opt-in)।
+
+    বাংলা: non-stream রিকোয়েস্ট = চূড়ান্ত upstream response-ই ফেরত (হেডার
+    অক্ষত); stream রিকোয়েস্ট = লুপ অভ্যন্তরীণভাবে non-stream চালায়, শেষ
+    উত্তর SSE chunk হিসেবে যায় (chat UI-দের জন্য)।
+    """
+    try:
+        from gateway.service.chat_tool_loop import (
+            completion_to_sse_chunks,
+            run_server_tool_loop,
+        )
+    except ImportError:  # pragma: no cover - flat layout fallback
+        from service.chat_tool_loop import (  # type: ignore[no-redef]
+            completion_to_sse_chunks,
+            run_server_tool_loop,
+        )
+
+    wants_stream = bool(body.get("stream"))
+    final_response, loop_info = await run_server_tool_loop(
+        body, lambda b: _tool_loop_upstream(request, b, x_supremeai_key)
+    )
+
+    # সততা-মেটাডেটা সব ফরমে যোগ: dict সরাসরি; response object হলে পুনর্গঠন।
+    if isinstance(final_response, dict):
+        final_body = dict(final_response)
+        final_body["tool_loop"] = loop_info
+    else:
+        try:
+            parsed = json.loads(final_response.body)
+            final_body = parsed if isinstance(parsed, dict) else {}
+        except Exception:  # noqa: BLE001 - ম্যালফর্মড রেসপন্সেও সৎ টার্মিনাল
+            final_body = {}
+        final_body["tool_loop"] = loop_info
+
+    if not wants_stream:
+        if isinstance(final_response, dict):
+            return final_body
+        keep_headers = {
+            key: value
+            for key, value in getattr(final_response, "headers", {}).items()
+            if key.lower() not in {"content-length", "content-type"}
+        }
+        return JSONResponse(
+            final_body,
+            status_code=getattr(final_response, "status_code", 200),
+            headers=keep_headers,
+        )
+
+    def _sse_iter():
+        for chunk in completion_to_sse_chunks(final_body):
+            yield f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n"
+        yield "data: [DONE]\n\n"
+
+    return StreamingResponse(
+        _sse_iter(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-SupremeAI-Provider": "supremeai-dynamic-squad"},
+    )
+
+
 async def _execute_chat_completion(
     request: Request,
     body: dict,
@@ -2378,6 +2513,24 @@ async def _execute_chat_completion(
                 headers={"Retry-After": str(int(retry_after) + 1)},
             )
 
+    # ── Attachments (vision Q&A + document grounding) ────────────────────────
+    # বাংলা: frontend contract-এর message-level attachment/attachments এখানে
+    # সংগ্রহ হয় — ছবি vision content-part হিসেবে মেসেজে ঢোকে (বিদ্যমান gemini
+    # vision lane), ডকুমেন্ট-টেক্সট + সৎ ব্যর্থতা-নোটিশ context compiler-এর
+    # untrusted block-এ যায়। কোনো attachment সাইলেন্টলি হারায় না (CAPABILITY_
+    # REALITY_MATRIX §3.10 closure; guards: gateway/tests/test_chat_attachments.py)।
+    # Tool-loop iteration-এ (._tool_iteration) পুনরায় সংগ্রহ/ইনজেকশন বন্ধ —
+    # ছবি-পার্ট দুইবার ঢুকবে না।
+    is_tool_iteration = bool(body.get("_tool_iteration"))
+    if is_tool_iteration:
+        attachment_batch = collect_attachments([])
+    else:
+        attachment_batch = collect_attachments(body.get("messages") or [])
+        if attachment_batch.rejected:
+            raise HTTPException(status_code=400, detail=attachment_batch.rejected)
+        if attachment_batch.image_parts:
+            inject_image_parts(body.get("messages") or [], attachment_batch.image_parts)
+
     # ── Trivial-input fast-path ─────────────────────────────────────────────
     # A greeting needs no memory write, no identity anchor and no model. Before
     # this, "hi" paid for two SQLite commits, a ~776-token context compile, a
@@ -2401,7 +2554,15 @@ async def _execute_chat_completion(
         _stateful = (body.get("conversation_id") or body.get("session_id")
                      or request.headers.get("x-conversation-id")
                      or request.headers.get("x-session-id"))
-        _trivial = trivial_reply(body) if _trivial_on and not _stateful and not body.get("stream") else None
+        _trivial = (
+            trivial_reply(body)
+            if _trivial_on
+            and not _stateful
+            and not body.get("stream")
+            and not attachment_batch.had_attachments
+            and not is_tool_iteration
+            else None
+        )
     except Exception:  # noqa: BLE001 - the fast-path must never break a request
         _trivial = None
     if _trivial is not None:
@@ -2486,11 +2647,15 @@ async def _execute_chat_completion(
         # an end user. Never read or write shared anonymous memory.
         user_id = None
     incoming_msgs = body.get("messages", [])
-    last_user_msg = next((m.get("content") for m in reversed(incoming_msgs) if isinstance(m, dict) and m.get("role") == "user"), None)
+    # বাংলা: content এখন parts-list হতে পারে (ছবি-অ্যাটাচমেন্ট) — শুধু টেক্সট
+    # অংশ persistence/ভাষা-শনাক্তকরণে যাবে, ছবি-পার্ট কখনো str() repr নয়।
+    last_user_msg = next((content_text(m.get("content")) for m in reversed(incoming_msgs) if isinstance(m, dict) and m.get("role") == "user"), None)
 
     # 1. Message persistence (Canonical 3-tier memory store & legacy storage)
+    # বাংলা: tool-loop iteration-এ persistence বন্ধ — বাইরের কল ইউজার-বার্তাটি
+    # একবারই জমা রাখে; প্রতি round-trip-এ ডুপ্লিকেট হবে না।
     persisted_message_id = None
-    if conv_id and last_user_msg:
+    if conv_id and last_user_msg and not is_tool_iteration:
         # বাংলা মন্তব্য: মালিকানা যাচাই ব্যর্থ হলে কোনো inference বা মেমোরি mutation নয়।
         if not append_canonical_message:
             raise HTTPException(status_code=503, detail="Conversation storage unavailable")
@@ -2520,7 +2685,7 @@ async def _execute_chat_completion(
         if exc.status_code != 401:
             raise
         registered_user_id = None
-    if (registered_user_id and isinstance(incoming_msgs, list) and incoming_msgs
+    if (not is_tool_iteration and registered_user_id and isinstance(incoming_msgs, list) and incoming_msgs
             and isinstance(incoming_msgs[-1], dict) and incoming_msgs[-1].get("role") == "user"
             and isinstance(incoming_msgs[-1].get("content"), str)):
         if not ingest_consented_personal_memory:
@@ -2532,6 +2697,14 @@ async def _execute_chat_completion(
             raise HTTPException(status_code=503, detail="Personal memory storage unavailable")
 
     trace.mark("persist")
+
+    # ── Server-side tool loop (CAPABILITY_REALITY_MATRIX §4.1, opt-in) ───────
+    # বাংলা: execute_tools + tools থাকলে সীমিত ReAct-চক্র চলে — মডেলের
+    # tool_calls → allowlisted R0 সার্ভার-টুল → ফল ফেরত → চূড়ান্ত উত্তর।
+    # execute_tools ছাড়া রিকোয়েস্টের আচরণ অপরিবর্তিত
+    # (guards: gateway/tests/test_chat_tool_loop.py)।
+    if body.get("execute_tools") and body.get("tools") and not is_tool_iteration:
+        return await _run_server_tool_loop(request, body, x_supremeai_key)
 
     # 2. Server-Side Context Compiler (Phase 1):
     # Injects Core Identity Anchor + Platform Grounding Sheet + 3-Tier Memory + Deterministic Sampling Lock
@@ -2553,9 +2726,13 @@ async def _execute_chat_completion(
             # feed untrusted context blocks. They are independent fetches, so
             # they run CONCURRENTLY (see _fetch_untrusted_web_contexts); each
             # task fails open on its own - any problem means "no block".
-            web_context, url_context = await _fetch_untrusted_web_contexts(
-                body.get("messages", []), fetch_web_context, fetch_url_context
-            )
+            # বাংলা: tool-loop iteration-এ fetch বাদ — ফল history-তে আছে।
+            if is_tool_iteration:
+                web_context, url_context = None, None
+            else:
+                web_context, url_context = await _fetch_untrusted_web_contexts(
+                    body.get("messages", []), fetch_web_context, fetch_url_context
+                )
 
             body["messages"] = await asyncio.to_thread(
                 compile_chat_context,
@@ -2567,6 +2744,9 @@ async def _execute_chat_completion(
                 persisted_message_id=persisted_message_id,
                 web_context=web_context,
                 url_context=url_context,
+                # সংযুক্ত ডকুমেন্ট: টেক্সট-ব্লক + সৎ ব্যর্থতা-নোটিশ — একই
+                # untrusted user-role block-ে (web/url-এর ট্রাস্ট বাউন্ডারি)।
+                doc_context=attachment_batch.doc_blocks + attachment_batch.notices,
             )
         except Exception as exc:
             logger.warning("Context compiler error: %s", exc)
@@ -2923,12 +3103,19 @@ async def _execute_chat_completion(
                 saw_tool_calls = False
                 last_stream_err = "Upstream stream failed"
                 last_brand = build_brand("api", candidates[0][0], stream_served_model)
-                # Per-model budget (route_arbiter's declared threshold), not the
-                # flat global envelope: supreme-spark may not spend 8s of a 1.5s
-                # promise on one candidate.
-                stream_deadline_s = _route_deadline_for(requested_model)
-                stream_connect_s = _connect_timeout_for(requested_model)
-                stream_first_token_s = _first_token_timeout_for(requested_model)
+                # বাংলা মন্তব্য: per-model budget (route_arbiter-এর ঘোষিত threshold),
+                # flat global envelope নয়: supreme-spark 1.5s promise-এ 8s খরচ করতে
+                # পারে না। vision হলে আলাদা multimodal budget (ছবি আপলোড + VLM
+                # first-token কখনো text envelope-এ আসে না — root-cause fix)।
+                stream_deadline_s = (
+                    _vision_route_deadline_s() if has_image else _route_deadline_for(requested_model)
+                )
+                stream_connect_s = (
+                    _vision_connect_s() if has_image else _connect_timeout_for(requested_model)
+                )
+                stream_first_token_s = (
+                    _vision_first_token_s() if has_image else _first_token_timeout_for(requested_model)
+                )
                 route_deadline = time.monotonic() + stream_deadline_s
 
                 for provider, slot in candidates:
@@ -3076,6 +3263,18 @@ async def _execute_chat_completion(
                                         yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, text, False, stream_brand))}\n\n"
                                 continue
                             if kind == "error":
+                                # বাংলা মন্তব্য (root-cause honesty): upstream-এর আসল
+                                # error কারণ ধরে রাখি। আগে এই লাইনটা ছিল না বলে কোনো
+                                # candidate-এর প্রকৃত ব্যর্থতা (quota/policy/400)
+                                # হারিয়ে যেত — এখন লগে পূর্ণ কারণ থাকে এবং রেসপন্সে
+                                # শুধু নিরাপদ (_safe_stream_error) রূপ যায়।
+                                _raw_stream_err = data.get("error")
+                                if isinstance(_raw_stream_err, dict):
+                                    _raw_stream_err = _raw_stream_err.get("message") or json.dumps(
+                                        _raw_stream_err
+                                    )
+                                if _raw_stream_err:
+                                    last_stream_err = str(_raw_stream_err)
                                 if pending:
                                     # বাংলা মন্তব্য: pending বাফার ইতিমধ্যে প্রতি delta-তে
                                     # quality-gate পাস করেছে — upstream ব্যর্থ হলেও বৈধ
@@ -3150,7 +3349,11 @@ async def _execute_chat_completion(
                 # fallback চেষ্টা করি — সাময়িক stream ব্যর্থতাতেও উত্তর পাওয়া যাবে।
                 if not completed and not started and candidates:
                     ns_body = {**body, "stream": False}
-                    fb_timeout = min(8.0, stream_deadline_s)
+                    # বাংলা মন্তব্য: text fallback 8s cap-এ চলে, কিন্তু vision
+                    # fallback-এ ছবিসহ VLM উত্তরের জন্য পূর্ণ multimodal deadline লাগে।
+                    fb_timeout = (
+                        _vision_route_deadline_s() if has_image else min(8.0, stream_deadline_s)
+                    )
                     for provider, slot in candidates[:2]:
                         try:
                             status, response_data = await asyncio.wait_for(
@@ -3178,7 +3381,9 @@ async def _execute_chat_completion(
                                 break
 
                 if not completed:
-                    error = "Stream interrupted" if started else last_stream_err
+                    # বাংলা মন্তব্য: রেসপন্সে শুধু allowlist-পরিষ্কৃত কারণ যায় —
+                    # আসল কারণ লগে থাকে (CWE-209: upstream/exception text নয়)।
+                    error = "Stream interrupted" if started else _safe_stream_error(last_stream_err)
                     yield f"data: {json.dumps({'error': error, 'supremeai': last_brand})}\n\n"
                     yield "data: [DONE]\n\n"
                     return
@@ -3227,7 +3432,11 @@ async def _execute_chat_completion(
                 },
             )
 
-        ns_deadline_s = _route_deadline_for(requested_model)
+        # বাংলা মন্তব্য: vision হলে multimodal budget — text envelope-এ ছবিসহ
+        # উত্তর অসম্ভব (root-cause fix, উপরের stream পথের সাথে সামঞ্জস্যপূর্ণ)।
+        ns_deadline_s = (
+            _vision_route_deadline_s() if has_image else _route_deadline_for(requested_model)
+        )
         route_deadline = time.monotonic() + ns_deadline_s
         for provider, slot in candidates:
             remaining = route_deadline - time.monotonic()
@@ -3254,8 +3463,10 @@ async def _execute_chat_completion(
                 )
             except asyncio.TimeoutError:
                 status, response_data = 504, {"error": "API route deadline exceeded"}
-            except Exception as exc:
-                status, response_data = 500, {"error": str(exc)}
+            except Exception as exc:  # noqa: BLE001 - upstream ব্যর্থতা কখনো 5xx crash loop নয়
+                # বাংলা (CWE-209): exception বার্তা response-body-তে যায় না — লগে থাকে।
+                logger.warning("api-pool upstream failed (%s)", type(exc).__name__)
+                status, response_data = 500, {"error": "upstream request failed"}
             call_latency = (time.monotonic() - call_start) * 1000
 
             # বাংলা মন্তব্য (quality-guard): degenerate repetition loop একটি
@@ -3373,6 +3584,108 @@ async def chat_completions(
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
 
     return await _execute_chat_completion(request, body, x_supremeai_key)
+
+
+async def _read_json_body(request: Request) -> dict:
+    """সব নতুন OpenAI-parity রুটের জন্য একক বডি-যাচাই (400 = malformed)।"""
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail="Invalid JSON payload")
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Invalid request body")
+    return body
+
+
+@app.post("/v1/embeddings")
+@app.post("/api/v1/embeddings")
+async def create_embeddings(
+    request: Request,
+    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
+):
+    """OpenAI-compatible embeddings (top-provider parity; local-first engine).
+
+    বাংলা: `gateway/service/embeddings.py` — semantic provider (opt-in Gemini)
+    অথবা local deterministic 384-dim fallback; response-এর `model` সর্বদা
+    যে ইঞ্জিন সত্যিই সামলালো তারই নাম (wire honesty)।
+    """
+    if not _verify_client_auth(request, x_supremeai_key):
+        raise HTTPException(
+            status_code=401,
+            detail="Unauthorized: Invalid or missing X-SupremeAI-Key / Bearer token",
+        )
+    body = await _read_json_body(request)
+    from .embeddings import EmbeddingProviderError, build_response, embed_texts
+
+    encoding_format = body.get("encoding_format") or "float"
+    try:
+        outcome = await embed_texts(
+            body.get("input"), body.get("model"), encoding_format=encoding_format
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except EmbeddingProviderError as exc:
+        # semantic provider ব্যর্থ = সৎ 502; silent fallback নেই (স্পেস-মিক্সিং রোধ)।
+        raise HTTPException(status_code=502, detail=str(exc))
+    return JSONResponse(status_code=200, content=build_response(outcome, encoding_format))
+
+
+@app.post("/v1/moderations")
+@app.post("/api/v1/moderations")
+async def create_moderation(
+    request: Request,
+    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
+):
+    """OpenAI-compatible moderation — deterministic lexical baseline +
+    বিদ্যমান prompt-injection ডিটেক্টর (jailbreak ক্যাটাগরি)।"""
+    if not _verify_client_auth(request, x_supremeai_key):
+        raise HTTPException(
+            status_code=401,
+            detail="Unauthorized: Invalid or missing X-SupremeAI-Key / Bearer token",
+        )
+    body = await _read_json_body(request)
+    from .moderation import build_response as build_moderation_response
+    from .moderation import moderate_inputs
+
+    try:
+        results = moderate_inputs(body.get("input"))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return JSONResponse(status_code=200, content=build_moderation_response(results))
+
+
+@app.post("/v1/images/generations")
+@app.post("/api/v1/images/generations")
+async def create_image_generation(
+    request: Request,
+    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
+):
+    """OpenAI-compatible image generation — HF-backed; কী ছাড়া সৎ 503
+    (বানানো/mock ছবি কখনো নয়)।"""
+    if not _verify_client_auth(request, x_supremeai_key):
+        raise HTTPException(
+            status_code=401,
+            detail="Unauthorized: Invalid or missing X-SupremeAI-Key / Bearer token",
+        )
+    body = await _read_json_body(request)
+    from .image_generation import (
+        ImageGenerationUnavailable,
+        build_response as build_image_response,
+    )
+    from .image_generation import generate_images
+
+    try:
+        images = await generate_images(
+            body.get("prompt"), body.get("model"), body.get("n")
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except ImageGenerationUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    return JSONResponse(
+        status_code=200,
+        content=build_image_response(images, created=int(time.time())),
+    )
 
 
 @app.post("/api/v1/stream/chat")
@@ -3592,7 +3905,9 @@ async def admin_router_live_stream(request: Request, x_supremeai_key: Optional[s
                 payload = router.get_live_telemetry()
                 yield f"data: {json.dumps(payload)}\n\n"
             except Exception as exc:  # noqa: BLE001
-                yield f"data: {json.dumps({'error': str(exc)})}\n\n"
+                # বাংলা (CWE-209): telemetry frame-এ exception বার্তা নয় — স্থির বার্তা।
+                logger.warning("telemetry frame failed (%s)", type(exc).__name__)
+                yield f"data: {json.dumps({'error': 'telemetry frame unavailable'})}\n\n"
             await asyncio.sleep(2.0)
 
     return StreamingResponse(event_generator(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

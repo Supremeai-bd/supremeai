@@ -84,3 +84,54 @@ def test_hedged_relay_endpoint_is_in_scope_or_explicitly_excluded() -> None:
         f"first-token timeout {timeout}s exceeds the 1.5s spark budget; "
         "either tighten the clock or stop advertising '<1.5s' for this model"
     )
+
+
+# বাংলা (root-cause fix 2026-12-07): vision/multimodal রিকোয়েস্ট কখনোই text-lane
+# 1.5–2.5s envelope-এ বাঁচতে পারে না — ছবি আপলোড + VLM first-token সেকেন্ডের
+# পরেই আসে। তাই vision-এর নিজস্ব, env-দ্বারা চলা বাজেট থাকতে হবে এবং সেটি
+# text বাজেটকে অতিক্রম করলেও hard-bounded থাকবে।
+def test_vision_budget_is_multimodal_sized_and_env_tunable(monkeypatch):
+    assert edge._vision_route_deadline_s() == pytest.approx(60.0)
+    assert edge._vision_first_token_s() == pytest.approx(30.0)
+    # first-token কখনো route deadline ছাড়ায় না
+    assert edge._vision_first_token_s() <= edge._vision_route_deadline_s()
+    # connect budget কখনো first-token ঘড়ির বাইরে যায় না
+    assert edge._vision_connect_s() <= edge._vision_first_token_s()
+    # vision envelope text envelope-এর চেয়ে অনেক বড় (ছাড়া এটাই বাগটির রুট-কজ)
+    assert edge._vision_route_deadline_s() > edge._route_deadline_for("supreme-spark")
+    assert edge._vision_first_token_s() > edge._first_token_timeout_for("supreme-spark")
+
+    monkeypatch.setenv("VISION_ROUTE_DEADLINE_S", "90")
+    monkeypatch.setenv("VISION_FIRST_TOKEN_TIMEOUT_S", "45")
+    assert edge._vision_route_deadline_s() == pytest.approx(90.0)
+    assert edge._vision_first_token_s() == pytest.approx(45.0)
+
+    # বাহুল্যপূর্ণ first-token সেটিং route deadline-এর ভেতরেই কাটা পড়ে
+    monkeypatch.setenv("VISION_FIRST_TOKEN_TIMEOUT_S", "900")
+    assert edge._vision_first_token_s() == pytest.approx(90.0)
+
+
+def test_vision_budget_helpers_reject_non_positive_env(monkeypatch):
+    monkeypatch.setenv("VISION_ROUTE_DEADLINE_S", "0")
+    monkeypatch.setenv("VISION_FIRST_TOKEN_TIMEOUT_S", "-5")
+    assert edge._vision_route_deadline_s() == pytest.approx(60.0)
+    assert edge._vision_first_token_s() == pytest.approx(30.0)
+
+
+def test_safe_stream_error_allowlist_is_tight():
+    # নিজস্ব স্ট্যাটিক কারণ পাস করে
+    assert edge._safe_stream_error("No approved free model available") == "No approved free model available"
+    assert edge._safe_stream_error(
+        "Vision model unavailable: Gemini API quota exhausted or rate-limited"
+    ).startswith("Vision model unavailable")
+    assert edge._safe_stream_error("Provider gemini cascade deadline exceeded") == (
+        "Provider gemini cascade deadline exceeded"
+    )
+    # exception text / upstream body / host-token কখনো পাস করে না
+    for raw in (
+        "Connection error to gemini: secret-host-detail:8443",
+        "Traceback (most recent call last): File /srv/app.py",
+        "Provider gemini returned 429 because api_key=AIzaSECRET",
+        "",
+    ):
+        assert edge._safe_stream_error(raw) == "Upstream stream failed", raw

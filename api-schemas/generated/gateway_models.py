@@ -6,7 +6,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, conint
 
 
 class Role(Enum):
@@ -60,3 +60,82 @@ class ChatCompletionResponse(BaseModel):
         None,
         description='provider-রিপোর্টেড usage — না পেলে বানানো নয়, ক্ষেত্রটি বাদ (সততা-মতবাদ)',
     )
+
+
+class EncodingFormat(Enum):
+    float = 'float'
+    base64 = 'base64'
+
+
+class EmbeddingsRequest(BaseModel):
+    input: str | list[str] = Field(..., description='text বা text-এর তালিকা')
+    model: str | None = Field(
+        None, description="'supremeai-embed-local-384' (ডিফল্ট) বা opt-in semantic মডেল"
+    )
+    encoding_format: EncodingFormat | None = 'float'
+
+
+class Datum(BaseModel):
+    object: Literal['embedding'] | None = None
+    index: int | None = None
+    embedding: list[float] | str | None = None
+
+
+class Usage1(BaseModel):
+    prompt_tokens: int | None = None
+    total_tokens: int | None = None
+
+
+class Supremeai(BaseModel):
+    engine: str | None = None
+    dimensions: int | None = None
+    degraded: bool | None = None
+
+
+class EmbeddingsResponse(BaseModel):
+    object: Literal['list'] | None = None
+    data: list[Datum] | None = None
+    model: str | None = Field(
+        None, description='যে ইঞ্জিন সত্যিই সামলালো (wire honesty)'
+    )
+    usage: Usage1 | None = None
+    supremeai: Supremeai | None = Field(
+        None, description='local engine metadata (degraded ঘোষণা সহ)'
+    )
+
+
+class ModerationRequest(BaseModel):
+    input: str | list[str]
+    model: str | None = None
+
+
+class Result(BaseModel):
+    flagged: bool | None = None
+    categories: dict[str, bool] | None = None
+    category_scores: dict[str, float] | None = None
+
+
+class ModerationResponse(BaseModel):
+    id: str | None = None
+    model: str | None = Field(
+        None, description='supremeai-moderation-1 (lexical baseline)'
+    )
+    results: list[Result] | None = None
+
+
+class ImageGenerationRequest(BaseModel):
+    prompt: str
+    model: str | None = Field(None, description='HuggingFace model id (org/name)')
+    n: conint(ge=1, le=4) | None = None
+    size: str | None = None
+    response_format: str | None = None
+
+
+class Datum1(BaseModel):
+    b64_json: str | None = None
+
+
+class ImageGenerationResponse(BaseModel):
+    created: int | None = None
+    data: list[Datum1] | None = None
+    model: str | None = Field(None, description='যে মডেল সত্যিই ছবি তৈরি করেছে')

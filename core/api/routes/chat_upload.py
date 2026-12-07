@@ -1,7 +1,9 @@
 import asyncio
+import io
 import json
 import os
 import uuid
+import zipfile
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -23,6 +25,9 @@ UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 # Allowed MIME types and their file extensions
+# বাংলা (issue #618 ফলো-আপ, CAPABILITY_REALITY_MATRIX §3.10): ছবির পাশাপাশি
+# ডকুমেন্ট (PDF/DOCX/text) — প্রতিটি টাইপের fail-closed সিগনেচার-চেক আছে
+# (guards: core/tests/api/test_chat_upload_header_validation.py)।
 ALLOWED_MIME_TYPES: dict[str, str] = {
     "image/jpeg": ".jpg",
     "image/png": ".png",
@@ -32,9 +37,15 @@ ALLOWED_MIME_TYPES: dict[str, str] = {
     "image/bmp": ".bmp",
     "image/tiff": ".tiff",
     "image/avif": ".avif",
+    "application/pdf": ".pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+    "text/plain": ".txt",
+    "text/markdown": ".md",
+    "text/csv": ".csv",
+    "application/json": ".json",
 }
 
-MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
+MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB — বড় ডকুমেন্টের জন্য যথেষ্ট
 
 # In-memory registry of uploaded files (attachment_id -> metadata)
 # Audit B-10 fix (2026-09-17): bounded — entries are removed via explicit
@@ -76,7 +87,12 @@ def _get_attachment_url(attachment_id: str) -> str:
 
 
 def _validate_image_header(content: bytes, mime_type: str) -> bool:
-    """Basic image header validation to reject non-image payloads disguised with image MIME types."""
+    """Fail-closed header validation for every allowed upload type.
+
+    বাংলা: ছবি = ম্যাজিক বাইট, ডকুমেন্ট = PDF-সিগনেচার / ZIP-স্ট্রাকচার /
+    UTF-8-ডিকোডেবিলিটি — ঘোষিত MIME-এর সাথে বাইট না মিললে বাতিল। কোনো
+    অজানা টাইপ কখনো ``True`` ফেরত দেয় না (audit item ⑭ অবশিষ্টাংশ)।
+    """
     if len(content) < 4:
         return False
     header = content[:8]
@@ -120,6 +136,40 @@ def _validate_image_header(content: bytes, mime_type: str) -> bool:
     # TIFF: little-endian "II*\x00" or big-endian "MM\x00*".
     if mime_type == "image/tiff":
         return header[:4] in (b"II*\x00", b"MM\x00*")
+
+    # ── ডকুমেন্ট (issue #618 ফলো-আপ) — fail-closed সিগনেচার-চেক ──────────────
+    # PDF: "%PDF-" ম্যাজিক বাইট
+    if mime_type == "application/pdf":
+        return content[:5] == b"%PDF-"
+    # DOCX: ZIP কন্টেইনার, ভেতরে word/document.xml থাকতেই হবে
+    if mime_type == "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+        if content[:4] != b"PK\x03\x04":
+            return False
+        try:
+            with zipfile.ZipFile(io.BytesIO(content)) as zf:
+                names = zf.namelist()
+        except zipfile.BadZipFile:
+            return False
+        return "word/document.xml" in names
+    # টেক্সট-ভিত্তিক: NUL-মুক্ত + বৈধ UTF-8 (বাইনারি ছদ্মবেশ বন্ধ)
+    if mime_type in ("text/plain", "text/markdown", "text/csv"):
+        if b"\x00" in content:
+            return False
+        try:
+            content.decode("utf-8")
+        except UnicodeDecodeError:
+            return False
+        return True
+    # JSON: NUL-মুক্ত + সত্যিকারের JSON পার্স হতে হবে
+    if mime_type == "application/json":
+        if b"\x00" in content:
+            return False
+        try:
+            json.loads(content)
+        except (ValueError, UnicodeDecodeError):
+            return False
+        return True
+
     # Fail closed (audit item ⑭ residual, 2026-11-24): an unknown/unhandled MIME
     # type used to fall through to ``return True`` ("some formats vary"), which
     # made every type outside the branches above a free pass — the exact class of
@@ -138,13 +188,14 @@ def _validate_image_header(content: bytes, mime_type: str) -> bool:
 
 @router.post("/", response_model=AttachmentResponse)
 async def upload_chat_image(
-    file: UploadFile = File(..., description="Image file to upload (max 10MB)"),
+    file: UploadFile = File(..., description="Chat file to upload — image or document (max 10MB)"),
     user: dict = Depends(get_current_user_token),
 ):
-    """Upload an image file for use in chat messages.
+    """Upload a chat attachment (image or document) for use in chat messages.
 
-    Validates file type and size, stores to local disk, and returns
-    metadata that can be included in chat message payloads.
+    বাংলা: ছবি (vision Q&A) ও ডকুমেন্ট (PDF/DOCX/text — grounding) — দুই ধরনের
+    ফাইলই গ্রহণ করা হয়; প্রতিটির fail-closed সিগনেচার-চেক আছে। ভ্যালিডেশন,
+    ডিস্ক-স্টোর ও মেটাডেটা রিটার্ন হয় chat message payload-এ ব্যবহারের জন্য।
     """
     user_id = user.get("sub")
     if not user_id:
@@ -259,17 +310,18 @@ async def upload_chat_image(
     except Exception as db_err:
         logger.warning(f"DB insert for attachment failed (non-critical): {db_err}")
 
-    # Optionally run vision analysis
-    try:
-        from services.vision_service import VisionService
+    # Optionally run vision analysis — শুধু ছবি-টাইপে (ডকুমেন্টে চলে না)
+    if mime_type.startswith("image/"):
+        try:
+            from services.vision_service import VisionService
 
-        vision_svc = VisionService()
-        analysis = await vision_svc.analyze_image(content, query="Describe this image briefly")
-        metadata["vision_analysis"] = analysis
-    except Exception as vision_err:
-        logger.debug(f"Vision analysis skipped: {vision_err}")
+            vision_svc = VisionService()
+            analysis = await vision_svc.analyze_image(content, query="Describe this image briefly")
+            metadata["vision_analysis"] = analysis
+        except Exception as vision_err:
+            logger.debug(f"Vision analysis skipped: {vision_err}")
 
-    logger.info(f"Chat image uploaded: {attachment_id} ({mime_type}, {len(content)} bytes)")
+    logger.info(f"Chat upload stored: {attachment_id} ({mime_type}, {len(content)} bytes)")
 
     return AttachmentResponse(
         attachment_id=attachment_id,

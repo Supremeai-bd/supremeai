@@ -25,6 +25,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import logging
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -60,6 +61,7 @@ except (ImportError, ModuleNotFoundError):  # pragma: no cover - script-mode fal
     )
 
 GATEWAY_VERSION = "1.0.0"
+logger = logging.getLogger("supremeai.gateway")
 SUPREME_COMMIT_SHA = __import__("os").getenv("SUPREME_COMMIT_SHA", "unknown")
 SUPREME_BUILD_TIME = __import__("os").getenv("SUPREME_BUILD_TIME", "unknown")
 SUPREME_VERSION = GATEWAY_VERSION
@@ -976,11 +978,13 @@ def create_app(
                         return
                     try:
                         parsed = parse_completion_response(res)
-                    except ValueError as exc:
+                    except ValueError:
+                        # বাংলা (CWE-209/CodeQL stack-trace): exception-এর বার্তা
+                        # কখনো response-এ যায় না — লগে থাকে, ক্লায়েন্ট স্থির বার্তা পায়।
                         yield {
                             "type": "error",
                             "status": res.status,
-                            "message": str(exc),
+                            "message": "provider returned a malformed response",
                         }
                         return
                     content = (parsed["choices"][0].get("message") or {}).get(
@@ -1024,12 +1028,12 @@ def create_app(
         served_model = f"{result.endpoint.provider}/{result.endpoint.model}"
         try:
             parsed = parse_completion_response(result)
-        except ValueError as exc:
+        except ValueError:
             return error_response(
                 502,
                 err_type="api_error",
                 code="provider_malformed_response",
-                message=str(exc),
+                message="provider returned a malformed response",
             )
         usage = parsed.get("usage")  # honesty: echo ONLY if provider reported it
         out: dict[str, Any] = {
@@ -1042,6 +1046,168 @@ def create_app(
         if usage is not None:
             out["usage"] = usage
         return attach_rate_headers(request, JSONResponse(out))
+
+    # ---- /v1/embeddings : OpenAI-compatible embeddings (local-first) ----
+    @app.post("/v1/embeddings")
+    async def create_embeddings(request: Request) -> Response:
+        if (err := authenticate(request, config)) is not None:
+            return err
+        if (err := await gate(request, "chat")) is not None:
+            return err
+        raw_body, too_large = await _read_limited_body(request, _limit("GATEWAY_MAX_REQUEST_BYTES", DEFAULT_MAX_REQUEST_BYTES))
+        if too_large is not None:
+            return too_large
+        try:
+            body = json.loads(raw_body or b"")
+        except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
+            return error_response(
+                400,
+                err_type="invalid_request_error",
+                code="malformed_json",
+                message="Request body is not valid JSON.",
+            )
+        if not isinstance(body, dict):
+            return error_response(
+                400,
+                err_type="invalid_request_error",
+                code="invalid_body",
+                message="Request body must be a JSON object.",
+            )
+        from .service.embeddings import (
+            EmbeddingProviderError,
+            embed_texts,
+        )
+        from .service.embeddings import (
+            build_response as build_embeddings_response,
+        )
+
+        encoding_format = body.get("encoding_format") or "float"
+        try:
+            outcome = await embed_texts(
+                body.get("input"), body.get("model"), encoding_format=encoding_format
+            )
+        except ValueError:
+            return error_response(
+                400,
+                err_type="invalid_request_error",
+                code="invalid_embeddings_input",
+                message="invalid embeddings input (input must be a non-empty string or array of strings)",
+            )
+        except EmbeddingProviderError:
+            # semantic provider ব্যর্থ = সৎ 502 — silent fallback নেই (স্পেস-মিক্সিং রোধ)।
+            return error_response(
+                502,
+                err_type="api_error",
+                code="embedding_provider_error",
+                message="embedding provider error (upstream failure — see server logs)",
+            )
+        return attach_rate_headers(
+            request,
+            JSONResponse(build_embeddings_response(outcome, encoding_format)),
+        )
+
+    # ---- /v1/moderations : OpenAI-compatible moderation (lexical baseline) ----
+    @app.post("/v1/moderations")
+    async def create_moderation(request: Request) -> Response:
+        if (err := authenticate(request, config)) is not None:
+            return err
+        if (err := await gate(request, "chat")) is not None:
+            return err
+        raw_body, too_large = await _read_limited_body(request, _limit("GATEWAY_MAX_REQUEST_BYTES", DEFAULT_MAX_REQUEST_BYTES))
+        if too_large is not None:
+            return too_large
+        try:
+            body = json.loads(raw_body or b"")
+        except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
+            return error_response(
+                400,
+                err_type="invalid_request_error",
+                code="malformed_json",
+                message="Request body is not valid JSON.",
+            )
+        if not isinstance(body, dict):
+            return error_response(
+                400,
+                err_type="invalid_request_error",
+                code="invalid_body",
+                message="Request body must be a JSON object.",
+            )
+        from .service.moderation import (
+            build_response as build_moderation_response,
+        )
+        from .service.moderation import (
+            moderate_inputs,
+        )
+
+        try:
+            results = moderate_inputs(body.get("input"))
+        except ValueError:
+            return error_response(
+                400,
+                err_type="invalid_request_error",
+                code="invalid_moderation_input",
+                message="invalid moderation input (input must be a non-empty string or array of strings)",
+            )
+        return attach_rate_headers(
+            request, JSONResponse(build_moderation_response(results))
+        )
+
+    # ---- /v1/images/generations : OpenAI-compatible image generation ----
+    @app.post("/v1/images/generations")
+    async def create_image_generation(request: Request) -> Response:
+        if (err := authenticate(request, config)) is not None:
+            return err
+        if (err := await gate(request, "chat")) is not None:
+            return err
+        raw_body, too_large = await _read_limited_body(request, _limit("GATEWAY_MAX_REQUEST_BYTES", DEFAULT_MAX_REQUEST_BYTES))
+        if too_large is not None:
+            return too_large
+        try:
+            body = json.loads(raw_body or b"")
+        except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
+            return error_response(
+                400,
+                err_type="invalid_request_error",
+                code="malformed_json",
+                message="Request body is not valid JSON.",
+            )
+        if not isinstance(body, dict):
+            return error_response(
+                400,
+                err_type="invalid_request_error",
+                code="invalid_body",
+                message="Request body must be a JSON object.",
+            )
+        from .service.image_generation import (
+            ImageGenerationUnavailable,
+            generate_images,
+        )
+        from .service.image_generation import (
+            build_response as build_image_response,
+        )
+
+        try:
+            images = await generate_images(
+                body.get("prompt"), body.get("model"), body.get("n")
+            )
+        except ValueError:
+            return error_response(
+                400,
+                err_type="invalid_request_error",
+                code="invalid_image_request",
+                message="invalid image generation request",
+            )
+        except ImageGenerationUnavailable:
+            return error_response(
+                503,
+                err_type="api_error",
+                code="image_generation_unavailable",
+                message="image generation is currently unavailable (see server logs)",
+            )
+        return attach_rate_headers(
+            request,
+            JSONResponse(build_image_response(images, created=int(time.time()))),
+        )
 
     # ---- provider exhaustion → 502 with redacted ledger ----
     # ---- /v1/consensus : parallel Priority-1 (stealth web) + Priority-2 (API squad) ----
@@ -1100,7 +1266,8 @@ def create_app(
                 TimeoutError,
                 ConnectionError,
             ) as exc:
-                return {"provider": provider_name, "status": 0, "error": sanitize_error_message(str(exc))[:200]}
+                logger.warning("probe failed for %s (%s)", provider_name, type(exc).__name__)
+                return {"provider": provider_name, "status": 0, "error": "probe failed (see server logs)"}
             parsed = None
             try:
                 parsed = json.loads(res.body) if res.body else None
@@ -1362,7 +1529,7 @@ def create_app(
             502,
             err_type="api_error",
             code="provider_chain_exhausted",
-            message=str(exc),
+            message="provider chain exhausted",
             extra={"providers_tried": _redact_ledger(exc.ledger)},
         )
 
