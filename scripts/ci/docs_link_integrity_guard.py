@@ -33,7 +33,8 @@ Semantics (deterministic, stdlib-only, fully offline):
     - `file://` targets: counted as file-uri hygiene findings (ratcheted in
       writable lanes — a developer's local disk path must not land again)
     - same-file `#anchor` and cross-file `path.md#anchor`: anchor validated
-      with GitHub-style heading slugs
+      with GitHub-style heading slugs; line-range anchors (#L10, #L10-L20)
+      validate by target existence only (never heading slugs)
     - every occurrence counts (a broken link written twice is double damage)
     - exit 0 clean/report-only, exit 1 ratchet violation, exit 2 usage error
 
@@ -90,6 +91,9 @@ INLINE_LINK_RE = re.compile(r"\[[^\]]*\]\(\s*([^)\s]+)(?:\s+\"[^\"]*\")?\s*\)")
 REF_DEF_RE = re.compile(r"^\s{0,3}\[[^\]]+\]:\s+(\S+)\s*$", re.MULTILINE)
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 SAME_FILE_ANCHOR_RE = re.compile(r"^#(.+)$")
+# বাংলা: GitHub line anchors (#L10, #L10-L20) heading slug নয় — target file
+# existence-ই যাচাই (routing intact); line accuracy guard-এর দায়িত্ব নয়।
+LINE_RANGE_ANCHOR_RE = re.compile(r"^L\d+(?:-L\d+)?$")
 
 
 def _evidence(msg: str) -> None:
@@ -189,6 +193,8 @@ def sweep(root: Path, only_files: list[Path] | None = None) -> tuple[int, list[d
                     if not tgt.exists():
                         findings.append({"file": rel, "target": t, "reason": "missing-anchor"})
                         continue
+                if LINE_RANGE_ANCHOR_RE.match(anchor):
+                    continue  # line-range anchor: existence already proven above
                 if anchor not in anchors_of(tgt):
                     findings.append({"file": rel, "target": t, "reason": "missing-anchor"})
     return checked, findings

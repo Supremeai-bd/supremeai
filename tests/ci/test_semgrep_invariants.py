@@ -15,6 +15,10 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_real_semgrep_positive_negative_fixtures(monkeypatch, tmp_path):
+    # বাংলা: engine অনুপস্থিত থাকলে dormant tier — skip (zizmor guard-এর একই doctrine)।
+    # CI unified-pipeline semgrep==1.188.0 install করে আসল fixture চালায়।
+    if not guard.ENGINE.is_file() or not guard.CONFIG.is_file():
+        pytest.skip(f"semgrep engine/config absent ({guard.ENGINE}) — dormant locally, enforced in CI")
     # বাংলা: fake token কেবল fixture; detector-এর source/text নিজে credential assignment নয়।
     samples = {
         "raw_eval": ('value = eval(user_input)\n', "supremeai-no-raw-eval"),
