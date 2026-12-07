@@ -5,6 +5,10 @@ import pytest
 
 from service.pool import squad
 
+# বাংলা (#1754 defect 5): developer-machine live discovery টেস্ট — `external`
+# marker-এ চিহ্নিত; CI/স্যান্ডবক্সে নিচের .env অনুপস্থিতিতে সৎ skip হয়।
+pytestmark = pytest.mark.external
+
 
 def test_discovery():
     env_file = Path(r"f:\supremeai\.env")

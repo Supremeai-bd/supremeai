@@ -3,12 +3,22 @@ from __future__ import annotations
 import json
 import math
 import os
+import sys as _sys
 import threading
 import uuid
 from typing import Any
 
 from core.monitoring.logging_config import logger
 from core.utils.lazy_loader import lazy_import
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("memory.chromadb_store", _sys.modules[__name__])
+_sys.modules.setdefault("core.memory.chromadb_store", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("memory") or _sys.modules.get("core.memory")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("memory", _parent_pkg)
+    _sys.modules.setdefault("core.memory", _parent_pkg)
+
 
 try:
     # বাংলা মন্তব্য: রেন্ডার ফ্রি টায়ারে মেমোরি সংকট এড়াতে LOW_MEMORY_MODE চেক করা হচ্ছে

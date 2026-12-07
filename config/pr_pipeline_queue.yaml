@@ -20,40 +20,30 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1317
+  - pr: 1779
     repo: supremeai
     level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 450
-    repo: supremeai-public
-    level: 1
     lane: agent
     status: needs-fix
-    fix_note: "auto-hold: merge conflict with base branch — resolve conflict to resume auto-merge"
-    reason: "Fixes most of #1324 (P0): (1) mirrored the already-correct CDN/OAuth CSP domain list from public/_headers into tauri.conf.json (which had neither the domains nor wasm-unsafe-eval), and added the missing wasm-unsafe-eval to public/_headers too, verified tauri.conf.json stays valid JSON; (2) desktopBridge.ts's two broken fetch() call sites now use the file's own established getGatewayBase() prefix, matching 5+ other call sites already using it; (3) gmailOAuthService.ts now imports and uses the REAL shared resolveApiUrl() from src/config/env.ts (confirmed via its doc comment and its existing use in the sibling gitExportService.ts) instead of a raw relative path; (4) UniversalInboxPanel.tsx's mailto window.open() replaced with location.href (mailto: is a navigation, not a popup, avoiding WebView popup-blocking entirely). Deliberately left gitExportService.ts's GitHub/GitLab OAuth window.open() popup unfixed -- that needs a real Tauri-shell-plus-deep-link redesign I don't have enough visibility into to implement safely; flagged as a separate follow-up rather than guessing. All 4 TS/TSX files esbuild-clean."
-  - pr: 1335
+    fix_note: "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 1798
     repo: supremeai
     level: 2
     lane: agent
     status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1344
-    repo: supremeai
-    level: 2
-    lane: agent
-    status: open
-    reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 457
+  - pr: 747
     repo: supremeai-public
     level: 2
     lane: owner-merge
-    status: open
+    status: needs-fix
+    fix_note: "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1346
-    repo: supremeai
-    level: 1
-    lane: agent
-    status: open
-    reason: "#1340 (CI RED on main) root-caused: the sync-cross-repo-patches job's apply_cross_repo_patch.py hard-fails when a multi-file patch's primary target is already landed but a secondary file within the same patch has independently diverged (both the forward and reverse whole-patch checks fail). Verified the specific stale patch that caused this (.patches/public/issue-sync-comments-labels-backfill.patch) was already resolved/removed independently by the time this PR was built -- main's Unified CI/CD Pipeline is green again (run 47053085008). This PR ships only the durable forward-looking guard: a RETIRED_PATCH_MARKER convention in validate_patch() returning a third state (honest-skip, not hard-fail) for a patch file explicitly marked as fully-consumed-but-undeletable (confirmed via direct testing that the bridge submission lane categorically rejects deletion diffs). Verified with a real local git repo running the actual CLI end-to-end: all 27 pre-existing tests pass unmodified, plus 3 new tests (RETIRED-alongside-pending still processes the pending sibling; RETIRED-alone is a clean no-op; a genuinely invalid non-RETIRED patch still hard-fails, proving the check cannot swallow a real corrupt patch)."
+  - pr: 748
+    repo: supremeai-public
+    level: 2
+    lane: owner-merge
+    status: needs-fix
+    fix_note: "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
+    reason: "auto-reconcile: live open PR (lowest-first)"

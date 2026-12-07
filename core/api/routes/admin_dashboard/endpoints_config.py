@@ -8,10 +8,11 @@ test-suite imports them from ``api.routes.admin_dashboard``."""
 import hashlib
 import os
 
-from api.routes.admin_dashboard import router
-from api.routes.admin_dashboard.endpoints_crud import _load_json_data, _save_json_data
 from core.errors.error_bus import with_error_bus
 from core.monitoring.logging_config import logger
+
+from . import router
+from .endpoints_crud import _load_json_data, _save_json_data
 
 
 def get_env_etag(redis_key: str = "config:env_etag") -> str:

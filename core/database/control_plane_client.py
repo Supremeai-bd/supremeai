@@ -20,11 +20,21 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+import sys as _sys
 import threading
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("database.control_plane_client", _sys.modules[__name__])
+_sys.modules.setdefault("core.database.control_plane_client", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("database") or _sys.modules.get("core.database")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("database", _parent_pkg)
+    _sys.modules.setdefault("core.database", _parent_pkg)
+
 
 CONTROL_PLANE_URL_ENV = "CONTROL_PLANE_SUPABASE_URL"
 CONTROL_PLANE_KEY_ENV = "CONTROL_PLANE_SUPABASE_KEY"

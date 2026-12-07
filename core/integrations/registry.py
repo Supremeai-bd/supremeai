@@ -18,6 +18,16 @@ try:
     from ..config import settings
 except (ImportError, ValueError):
     from core.config import settings
+import sys as _sys
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("integrations.registry", _sys.modules[__name__])
+_sys.modules.setdefault("core.integrations.registry", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("integrations") or _sys.modules.get("core.integrations")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("integrations", _parent_pkg)
+    _sys.modules.setdefault("core.integrations", _parent_pkg)
+
 
 
 class IntegrationScope(StrEnum):

@@ -6,6 +6,11 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
+# Dual-namespace self-alias: `core.skills` and `skills` must be one package object.
+sys.modules.setdefault("skills", sys.modules[__name__])
+sys.modules.setdefault("core.skills", sys.modules[__name__])
+
+
 _ROOT_SKILLS_DIR = Path(__file__).resolve().parents[2] / "skills"
 if str(_ROOT_SKILLS_DIR) not in __path__:
     __path__.append(str(_ROOT_SKILLS_DIR))

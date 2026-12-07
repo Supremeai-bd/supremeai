@@ -1,9 +1,10 @@
 """Model-router status + override endpoints
 (GET /admin-api/model-router, POST /admin-api/model-router/override)."""
 
-from api.routes.admin_dashboard import router
-from api.routes.admin_dashboard._models import RouterOverrideRequest
 from core.monitoring.logging_config import logger
+
+from . import router
+from ._models import RouterOverrideRequest
 
 
 @router.get("/model-router")

@@ -32,6 +32,16 @@ except Exception:  # pragma: no cover
     import logging
 
     logger = logging.getLogger("core.learning.loop")
+import sys as _sys
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("learning.loop", _sys.modules[__name__])
+_sys.modules.setdefault("core.learning.loop", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("learning") or _sys.modules.get("core.learning")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("learning", _parent_pkg)
+    _sys.modules.setdefault("core.learning", _parent_pkg)
+
 
 __all__ = ["LearningLoopAgent", "get_learning_loop_agent"]
 

@@ -19,15 +19,15 @@ import {
 } from '../../../src/shared/incidentLifecycle';
 import type { IncidentSeverity, UpdateIncidentInput } from '../../../src/types/incidents';
 
-function resolveEdgeSupabase(
-  env?: EdgeBindings
-): { url: string; serviceKey: string } | null {
+function resolveEdgeSupabase(env?: EdgeBindings): { url: string; serviceKey: string } | null {
   const url = String(
     env?.SUPABASE_URL || env?.SUPREMEAI_SUPABASE_URL || env?.VITE_SUPABASE_URL || ''
   )
     .trim()
     .replace(/\/+$/, '');
-  const serviceKey = String(env?.SUPABASE_SERVICE_ROLE_KEY || env?.SUPABASE_SECRET_KEY || '').trim();
+  const serviceKey = String(
+    env?.SUPABASE_SERVICE_ROLE_KEY || env?.SUPABASE_SECRET_KEY || ''
+  ).trim();
   if (!url || !serviceKey) return null;
   return { url, serviceKey };
 }
@@ -65,7 +65,14 @@ async function handleEdgeAdminFallback(
       { method: 'GET' },
       fetchImpl
     );
-    if (!sbRes.ok) return jsonEdgeResponse({ error: 'Supabase incidents query failed.' }, 502, request, undefined, env);
+    if (!sbRes.ok)
+      return jsonEdgeResponse(
+        { error: 'Supabase incidents query failed.' },
+        502,
+        request,
+        undefined,
+        env
+      );
     const rows = (await sbRes.json().catch(() => [])) as Record<string, unknown>[];
     const incidents = Array.isArray(rows) ? rows.map(rowToAdminIncident) : [];
     return jsonEdgeResponse(
@@ -80,7 +87,14 @@ async function handleEdgeAdminFallback(
   if (pathname === '/api/admin/incidents' && request.method === 'POST') {
     const body = ((await request.json().catch(() => ({}))) || {}) as Record<string, unknown>;
     const title = String(body.title || '').trim();
-    if (!title) return jsonEdgeResponse({ error: 'Incident title is required.' }, 400, request, undefined, env);
+    if (!title)
+      return jsonEdgeResponse(
+        { error: 'Incident title is required.' },
+        400,
+        request,
+        undefined,
+        env
+      );
     const rawSev = String(body.severity || 'medium').toLowerCase() as IncidentSeverity;
     const severity: IncidentSeverity = INCIDENT_SEVERITIES.has(rawSev) ? rawSev : 'medium';
     const actor = auth.actor || 'edge-admin';
@@ -105,7 +119,14 @@ async function handleEdgeAdminFallback(
       },
       fetchImpl
     );
-    if (!ins.ok) return jsonEdgeResponse({ error: 'Failed to create incident in Supabase.' }, 502, request, undefined, env);
+    if (!ins.ok)
+      return jsonEdgeResponse(
+        { error: 'Failed to create incident in Supabase.' },
+        502,
+        request,
+        undefined,
+        env
+      );
     const rows = (await ins.json().catch(() => [])) as Record<string, unknown>[];
     const incident = rows[0] ? rowToAdminIncident(rows[0]) : created;
     return jsonEdgeResponse({ success: true, incident }, 201, request, undefined, env);
@@ -130,8 +151,11 @@ async function handleEdgeAdminFallback(
         { method: 'GET' },
         fetchImpl
       );
-      const curRows = curRes.ok ? ((await curRes.json().catch(() => [])) as Record<string, unknown>[]) : [];
-      if (!curRows[0]) return jsonEdgeResponse({ error: 'Incident not found.' }, 404, request, undefined, env);
+      const curRows = curRes.ok
+        ? ((await curRes.json().catch(() => [])) as Record<string, unknown>[])
+        : [];
+      if (!curRows[0])
+        return jsonEdgeResponse({ error: 'Incident not found.' }, 404, request, undefined, env);
       const body = ((await request.json().catch(() => ({}))) || {}) as UpdateIncidentInput;
       const updated = applyIncidentPatch(
         rowToAdminIncident(curRows[0]),
@@ -149,7 +173,8 @@ async function handleEdgeAdminFallback(
         },
         fetchImpl
       );
-      if (!patchRes.ok) return jsonEdgeResponse({ error: 'Incident update failed.' }, 502, request, undefined, env);
+      if (!patchRes.ok)
+        return jsonEdgeResponse({ error: 'Incident update failed.' }, 502, request, undefined, env);
       const pRows = (await patchRes.json().catch(() => [])) as Record<string, unknown>[];
       return jsonEdgeResponse(
         { success: true, incident: pRows[0] ? rowToAdminIncident(pRows[0]) : updated },
@@ -177,7 +202,13 @@ async function handleEdgeAdminFallback(
       fetchImpl
     );
     if (!rpcRes.ok) {
-      return jsonEdgeResponse({ error: `Supabase RPC ${rpcEntry.rpc} failed.` }, 502, request, undefined, env);
+      return jsonEdgeResponse(
+        { error: `Supabase RPC ${rpcEntry.rpc} failed.` },
+        502,
+        request,
+        undefined,
+        env
+      );
     }
     const payload = await rpcRes.json().catch(() => ({}));
     return jsonEdgeResponse(
@@ -249,8 +280,7 @@ export async function onRequest(
   const normalizedPath = new URL(request.url).pathname.replace(/\/+$/, '');
   if (normalizedPath === '/api/admin/auth/verify' && request.method === 'POST') {
     return (
-      (await relayPagesToEdgeGateway(context, fetchImpl)) ??
-      evaluateLocalAdminPasskey(request, env)
+      (await relayPagesToEdgeGateway(context, fetchImpl)) ?? evaluateLocalAdminPasskey(request, env)
     );
   }
 

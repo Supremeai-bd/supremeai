@@ -13,6 +13,7 @@ Monitoring and alerting agent for production systems.
 from __future__ import annotations
 
 import os
+import sys as _sys
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -21,6 +22,15 @@ from typing import Any
 from core.cache import get_cache
 from core.monitoring.logging_config import logger
 
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("agents.sentinel_agent", _sys.modules[__name__])
+_sys.modules.setdefault("core.agents.sentinel_agent", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("agents") or _sys.modules.get("core.agents")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("agents", _parent_pkg)
+    _sys.modules.setdefault("core.agents", _parent_pkg)
+
+
 # ── Constants ────────────────────────────────────────────────────────────────
 HEARTBEAT_TTL = 60  # 1 minute
 ALERT_CACHE_TTL = 3600
@@ -28,6 +38,8 @@ ALERT_CACHE_TTL = 3600
 
 # critical/high/medium/low are all canonical members.
 from core.contracts.canonical import AlertSeverity  # noqa: F401
+
+
 @dataclass(frozen=True)
 class HealthCheck:
     """Health check result."""

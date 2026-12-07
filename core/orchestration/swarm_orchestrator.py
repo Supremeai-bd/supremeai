@@ -3,6 +3,7 @@
 
 import asyncio
 import os
+import sys as _sys
 import uuid
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -39,6 +40,15 @@ from core.skills.integrations import (
     SlackIntegrationSkill,
 )
 from models.shared_workspace import SharedWorkspace
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("orchestration.swarm_orchestrator", _sys.modules[__name__])
+_sys.modules.setdefault("core.orchestration.swarm_orchestrator", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("orchestration") or _sys.modules.get("core.orchestration")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("orchestration", _parent_pkg)
+    _sys.modules.setdefault("core.orchestration", _parent_pkg)
+
 
 # AUDIT-FIX (#1691 HIGH): আগে agent.run(...) কোনো timeout ছাড়াই await হতো —
 # একটা LLM call যদি কখনো respond না করে, সেই agent forever block করত। এখন

@@ -1,6 +1,5 @@
 import asyncio
 import uuid
-from collections import deque
 from typing import Any
 
 from admin.god import AdminGodLayer
@@ -10,43 +9,17 @@ from brain.reasoning_orchestrator import ReasoningOrchestrator
 from core.config import settings
 from core.intent import IntentClassifier
 from core.monitoring.logging_config import logger
+from core.runs.graph_checkpointer import InMemoryGraphCheckpointer, build_graph_checkpointer
 from core.runs.stategraph import END, StateGraph, StateGraphError
 from tools.security_tools.vpn_switcher import VPNRotator
+
+# বাংলা: পুরোনো local alias — বাহ্যিক কোনো test/helper যদি পুরোনো নাম ধরে,
+# সেটা ভাঙবে না (class-টা এখন core/runs/graph_checkpointer.py-তে SSOT)।
+_InMemoryGraphCheckpointer = InMemoryGraphCheckpointer
 
 # বাংলা: StateGraph backbone-এ generate ধাপের বাজেট — প্রথম চেষ্টা + সর্বোচ্চ
 # একটি bounded recover-retry (cyclic edge)। বেশি দিলে cost runaway হয়।
 _MAX_GENERATE_ATTEMPTS = 2
-
-
-class _InMemoryGraphCheckpointer:
-    """Bounded in-memory checkpoint store for the orchestrator's execution graph.
-
-    বাংলা: প্রতি node-transition-এ state snapshot রাখে — ভবিষ্যতে `resume()` দিয়ে
-    বাধাপ্রাপ্ত রান পুনঃচালুর পথ খোলা। মেমরি-সীমা মানতে শুধু সর্বশেষ `max_runs`
-    রানের checkpoint থাকে (পুরোনোগুলো evict) — 512MB compliance।
-    """
-
-    def __init__(self, max_runs: int = 100) -> None:
-        self._store: dict[str, dict[str, Any]] = {}
-        self._order: deque[str] = deque()
-        self._max_runs = max_runs
-
-    def save_graph_state(
-        self, run_id: str, node: str, state: dict[str, Any], step_index: int = 0
-    ) -> None:
-        self._store[run_id] = {
-            "node": node,
-            "state": dict(state),
-            "step_index": step_index,
-        }
-        self._order.append(run_id)
-        while len(self._order) > self._max_runs:
-            old = self._order.popleft()
-            self._store.pop(old, None)
-
-    def load_graph_state(self, run_id: str) -> dict[str, Any] | None:
-        record = self._store.get(run_id)
-        return dict(record["state"]) if record else None
 
 
 class AutonomousTaskOrchestrator:
@@ -78,7 +51,9 @@ class AutonomousTaskOrchestrator:
         self.reasoning_orchestrator = ReasoningOrchestrator()
         self.autonomous_agent = AutonomousAgent()
         self.vpn_rotator = VPNRotator()
-        self._graph_checkpointer = _InMemoryGraphCheckpointer()
+        # বাংলা: ধাপ ১ (#1796) — checkpoint backend env দিয়ে নির্বাচিত
+        # (default `memory` = আগের আচরণ; `supabase` = durable)।
+        self._graph_checkpointer = build_graph_checkpointer()
         self._execution_graph: Any | None = None
 
     def _maybe_rotate_vpn(self, task_type: str) -> None:
