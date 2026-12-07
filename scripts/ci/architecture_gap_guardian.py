@@ -612,6 +612,43 @@ _NON_PYTHON_DISPATCHERS = (
     "Makefile",
 )
 
+#: Agent-protocol dispatchers (unreachable-module audit, 2026-12-07): the
+#: pre-commit config and the committed git hooks run on every commit/push, the
+#: constitution (rules.yml) is the contract every agent session executes, and a
+#: skill's SKILL.md ``entry:`` is what the skill runtime launches. Each one is a
+#: live caller by definition — ignoring them reported 22 hook-/protocol-invoked
+#: scripts (claim_lease, check_ci_failures, scan_secret_logs …) as dead code.
+_PROTOCOL_DISPATCHERS = (
+    ".pre-commit-config.yaml",
+    ".githooks/*",
+    ".github/constitution/rules.yml",
+    "skills/*/SKILL.md",
+)
+
+#: Shell scripts are INTERMEDIATE callers, never anchors: a ``.sh`` is live only
+#: when a live caller (workflow, hook, constitution, Python module or another
+#: live ``.sh``) names it. Treating every ``.sh`` as an anchor would resurrect
+#: the dead scripts that only a dead shell wrapper still mentions.
+_SHELL_DISPATCHER_GLOBS = (
+    "scripts/**/*.sh",
+    ".github/**/*.sh",
+    "skills/**/*.sh",
+)
+
+_PY_PATH_TOKEN_RE = re.compile(
+    r"[\w./-]*(?:scripts|core|gateway|browser|skills|tests)/[\w./-]+\.py"
+)
+_PY_BASENAME_RE = re.compile(r"(?<![\w.-])[\w-]+\.py\b")
+_SH_TOKEN_RE = re.compile(r"[\w./-]*[\w-]+\.sh\b")
+_SKILL_ENTRY_RE = re.compile(r"^\s*entry:\s*[\"']?([^\s\"']+)", re.MULTILINE)
+
+
+def _is_pathspec_exclusion(text: str, start: int) -> bool:
+    """``':!scripts/x.py'`` is a git pathspec EXCLUDING the file — not a call."""
+    return text[max(0, start - 2):start] in (":!", ":^") or text[
+        max(0, start - 10):start
+    ].endswith(":(exclude)")
+
 #: Top-level names that belong to this repo, derived from the module map and the
 #: derived sys.path roots. Populated by :func:`compute_first_party_heads`.
 _FIRST_PARTY_HEADS: Set[str] = set()
@@ -1010,8 +1047,17 @@ def extract_edges(
                 if node.level:
                     pkg_parts = module.split(".")
                     # ``from .`` = the module's package; ``from ..`` = one higher.
+                    # বাংলা মন্তব্য: package-এর __init__.py-র module নাম নিজেই
+                    # package (``browser.runtime``), তাই তার ``from .config`` মানে
+                    # ``browser.runtime.config`` — parent নয়। আগে শেষ অংশ কেটে
+                    # ``browser.config`` বানানো হতো, ফলে __init__ থেকে re-export
+                    # হওয়া প্রতিটা live submodule ভুলভাবে "unreachable" দেখাত
+                    # (measured 2026-12-07: browser.runtime.* সহ একাধিক false positive)।
+                    own_path = modules.get(module)
+                    is_pkg_init = own_path is not None and own_path.name == "__init__.py"
+                    container = pkg_parts if is_pkg_init else pkg_parts[:-1]
                     drop = node.level - 1
-                    base_parts = pkg_parts[:-1] if drop == 0 else pkg_parts[: -(1 + drop)]
+                    base_parts = container if drop == 0 else container[:-drop]
                     if base_parts and node.module:
                         base_parts = base_parts + node.module.split(".")
                     base = ".".join(base_parts)
@@ -1129,6 +1175,71 @@ def extract_edges(
     return list({(e.src, e.dst, e.kind): e for e in edges}.values()), 0
 
 
+def _shell_nodes(root: Path) -> Dict[str, Path]:
+    """Every tracked-tree shell script, keyed by its repo-relative posix path."""
+    nodes: Dict[str, Path] = {}
+    for pattern in _SHELL_DISPATCHER_GLOBS:
+        for path in sorted(root.glob(pattern)):
+            if path.is_file() and "__pycache__" not in path.parts:
+                nodes[path.relative_to(root).as_posix()] = path
+    return nodes
+
+
+def _resolve_relative_token(
+    token: str, here: Path, root: Path, known: Set[str]
+) -> Optional[str]:
+    """Resolve a path token root-relative first, then relative to ``here``'s dir."""
+    norm = token.removeprefix("./")
+    while norm.startswith("../"):
+        norm = norm.removeprefix("../")
+    if norm in known:
+        return norm
+    try:
+        rel = (here.parent / Path(token).name).relative_to(root).as_posix()
+    except ValueError:
+        return None
+    return rel if rel in known else None
+
+
+def _strict_module_from_rel(rel: str, modules: Dict[str, Path]) -> Optional[str]:
+    """Exact module for a repo-relative ``.py`` path — no longest-prefix fallback.
+
+    Prefix matching would turn a skill-relative ``scripts/dispatch.py`` into an
+    edge to the bare ``scripts`` package and silently hide the real target.
+    """
+    norm = rel.removeprefix("./")
+    while norm.startswith("../"):
+        norm = norm.removeprefix("../")
+    if not norm.endswith(".py"):
+        return None
+    dotted = norm[: -len(".py")].replace("/", ".").removesuffix(".__init__")
+    return resolve_module(dotted, modules, strict=True)
+
+
+def _module_from_relative_py(
+    token: str, here: Path, root: Path, modules: Dict[str, Path]
+) -> Optional[str]:
+    """``scripts/x.py`` inside skills/s/SKILL.md or ``$(dirname "$0")/x.py`` in a .sh."""
+    try:
+        rel = (here.parent / token).relative_to(root).as_posix()
+    except ValueError:
+        return None
+    return _strict_module_from_rel(rel, modules)
+
+
+def _shell_edges_from_text(
+    src: str, here: Path, text: str, root: Path, shells: Dict[str, Path]
+) -> List[Edge]:
+    """Edges from any caller into the shell scripts it names (kind ``shell``)."""
+    edges: List[Edge] = []
+    known = set(shells)
+    for match in _SH_TOKEN_RE.finditer(text):
+        rel = _resolve_relative_token(match.group(0), here, root, known)
+        if rel and "@" + rel != src:
+            edges.append(Edge(src=src, dst="@" + rel, kind="shell"))
+    return edges
+
+
 def extract_dispatcher_edges(root: Path, modules: Dict[str, Path]) -> List[Edge]:
     """Edges from non-Python dispatchers (workflows, Makefile) into modules.
 
@@ -1139,22 +1250,62 @@ def extract_dispatcher_edges(root: Path, modules: Dict[str, Path]) -> List[Edge]
 
     The synthetic source id is the file path with slashes replaced; it is
     prefixed so it can never collide with a real module name.
+
+    Agent-protocol dispatchers (pre-commit, git hooks, constitution, SKILL.md)
+    are anchors too; shell scripts are intermediate ``@…sh`` nodes whose
+    outgoing edges only count once a live caller reaches them (``shell`` edges).
     """
     edges: List[Edge] = []
+    shells = _shell_nodes(root)
+    callers: List[Tuple[Path, bool]] = []  # (file, allow dir-relative .py)
     for pattern in _NON_PYTHON_DISPATCHERS:
-        for path in sorted(root.glob(pattern)):
-            try:
-                text = path.read_text(encoding="utf-8", errors="ignore")
-            except OSError:
+        callers.extend((p, False) for p in sorted(root.glob(pattern)))
+    for pattern in _PROTOCOL_DISPATCHERS:
+        callers.extend((p, True) for p in sorted(root.glob(pattern)) if p.is_file())
+    seen_callers: Set[Path] = {p for p, _ in callers}
+    callers.extend((p, True) for p in shells.values() if p not in seen_callers)
+    for path, dir_relative in callers:
+        try:
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        if path.name == "SKILL.md":
+            # Only the frontmatter ``entry:`` is launched by the skill runtime;
+            # prose like "thin wrapper over scripts/x.py" is documentation.
+            text = "\n".join(_SKILL_ENTRY_RE.findall(text))
+        src = "@" + path.relative_to(root).as_posix()
+        targets: Set[str] = set()
+        for match in _PY_PATH_TOKEN_RE.finditer(text):
+            if _is_pathspec_exclusion(text, match.start()):
                 continue
-            src = "@" + path.relative_to(root).as_posix()
-            for match in re.finditer(
-                r"[\w./-]*(?:scripts|core|gateway|browser|skills|tests)/[\w./-]+\.py", text
-            ):
-                token = match.group(0).removeprefix("./")
+            token = match.group(0).removeprefix("./")
+            if dir_relative:
+                # Protocol files and shells: exact matches only (dir-relative
+                # first, as a skill's ``entry:`` is relative to its folder).
+                dst = _module_from_relative_py(token, path, root, modules)
+                dst = dst or _strict_module_from_rel(token, modules)
+            else:
                 dst = _module_from_path_token(token, modules)
+            if dst:
+                targets.add(dst)
+        if dir_relative:
+            for match in _PY_BASENAME_RE.finditer(text):
+                if _is_pathspec_exclusion(text, match.start()):
+                    continue
+                dst = _module_from_relative_py(match.group(0), path, root, modules)
                 if dst:
-                    edges.append(Edge(src=src, dst=dst, kind="dispatch"))
+                    targets.add(dst)
+        edges.extend(Edge(src=src, dst=dst, kind="dispatch") for dst in sorted(targets))
+        edges.extend(_shell_edges_from_text(src, path, text, root, shells))
+    # Python modules that shell out to a .sh (subprocess / os.system) call it.
+    for module, mpath in sorted(modules.items()):
+        full = mpath if mpath.is_absolute() else root / mpath
+        try:
+            text = full.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        if ".sh" in text:
+            edges.extend(_shell_edges_from_text(module, full, text, root, shells))
     # বাংলা মন্তব্য (audit B2, 2026-11-26): Python dispatcher-এর PYTHONPATH import-ও edge।
     # run_guards.py মতো runner run_all_guards.py-কে import করে — এটা মানা না পেলে
     # roster SSOT নিজেই 'unreachable' হয়ে যায় (লাইভ ইন্সট্যান্স)।
@@ -1246,14 +1397,16 @@ def build_graph(root: Path) -> Report:
             report.edges.append(edge)
             kind_counts[edge.kind] += 1
 
-    # Non-Python dispatchers (CI workflows, Makefile) are callers too.
+    # Non-Python dispatchers (CI workflows, Makefile, hooks, constitution,
+    # skills; shell scripts as intermediate nodes) are callers too.
     for edge in extract_dispatcher_edges(root, modules):
         report.edges.append(edge)
         kind_counts[edge.kind] += 1
     dispatcher_ids = sorted(
         {"@" + p.relative_to(root).as_posix()
-         for pattern in _NON_PYTHON_DISPATCHERS
-         for p in root.glob(pattern)}
+         for pattern in _NON_PYTHON_DISPATCHERS + _PROTOCOL_DISPATCHERS
+         for p in root.glob(pattern)
+         if p.is_file()}
     )
     report.entrypoints_found = sorted(
         {e for e in report.entrypoints_found if not e.startswith("@")}
@@ -1429,7 +1582,7 @@ def update_readme(report: Report) -> bool:
 ### 🗺️ Architecture Reality & Gap Map (generated from the import graph)
 
 > **Modules:** `{total}` | **Reachable from live entrypoints:** `{live}` ({pct:.1f}%) | **Unreachable:** `{dead}`  
-> **Service entrypoints:** `{', '.join(svc_anchors) or 'none found'}` | **Dispatcher entrypoints:** `{len(dispatch_anchors)}` (CI workflows + Makefile)  
+> **Service entrypoints:** `{', '.join(svc_anchors) or 'none found'}` | **Dispatcher entrypoints:** `{len(dispatch_anchors)}` (CI workflows, Makefile, git hooks, constitution, skills)  
 > **Edges:** `{len(report.edges)}` ({edge_summary})  
 > _Generated by `scripts/ci/architecture_gap_guardian.py`. Recounted from every `import`, router-mount string and `importlib` call — no hand-maintained module list. Full data: `docs/generated/architecture_gap_map.json`._
 
@@ -1611,6 +1764,25 @@ def self_test() -> int:
         modules,
     )
     check("importlib literal ignored", any(e.dst == "core.orphan_module" for e in edges))
+
+    # 4b. A package __init__'s relative import resolves INSIDE that package.
+    pkg_modules = {
+        "browser.runtime": Path("browser/runtime/__init__.py"),
+        "browser.runtime.config": Path("browser/runtime/config.py"),
+        "browser.runtime.session": Path("browser/runtime/session.py"),
+    }
+    edges, _ = extract_edges(
+        "browser.runtime",
+        "from .config import BrowserProfile\n",
+        pkg_modules,
+    )
+    check("__init__ relative import resolved outside its package", any(e.dst == "browser.runtime.config" for e in edges))
+    edges, _ = extract_edges(
+        "browser.runtime.session",
+        "from .config import BrowserProfile\n",
+        pkg_modules,
+    )
+    check("module relative import no longer resolves to sibling", any(e.dst == "browser.runtime.config" for e in edges))
 
     # 5. Reachability + classification on a synthetic graph.
     rep = Report(modules=modules)

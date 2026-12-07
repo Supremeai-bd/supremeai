@@ -15,16 +15,6 @@
       "review_date": "2027-05-31"
     },
     {
-      "id": "in-repo/studio-vendored",
-      "kind": "in-repo",
-      "source_ssot": "upstream: Open WebUI foundation (#557 vendored)",
-      "consumer": "studio/**",
-      "sync_mechanism": "vendored snapshot (manual upstream re-vendor)",
-      "proving_test": "scripts/ci/check_studio_size_budget.py",
-      "reason": "third-party Open WebUI foundation — ভেন্ডর করা স্ন্যাপশট; প্রতি-ফাইল dup গার্ডের বাইরে",
-      "review_date": "2027-05-31"
-    },
-    {
       "id": "in-repo/scripts-ops-mirror",
       "kind": "in-repo",
       "source_ssot": "scripts/**",
