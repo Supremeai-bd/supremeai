@@ -89,7 +89,6 @@ def test_order_of_an_unknown_value_is_not_a_real_rank():
     "core/pyerrorfix/core/issue.py",
     "scripts/devops/config/models.py",
     "core/services/auto_healer.py",
-    "scripts/advanced_analysis/error_handling_consistency_checker.py",
 ])
 def test_migrated_sites_reexport_the_canonical_severity(rel):
     assert not _declares(rel, "Severity"), f"{rel} declares Severity again"

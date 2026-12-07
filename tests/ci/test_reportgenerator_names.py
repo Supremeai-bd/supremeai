@@ -1,17 +1,17 @@
-"""`ReportGenerator` × 4 — independent CLI scripts' own report builders (#1102).
+"""`ReportGenerator` — independent CLI scripts' own report builders (#1102).
 
-Four standalone scripts declared `ReportGenerator`, each building a report for
+Four standalone scripts originally declared `ReportGenerator`, each building a report for
 its own checker and never importing another's:
 
     scripts/testing/test_security.py                             -> SecurityAuditReportGenerator
-    scripts/advanced_analysis/error_handling_consistency_checker.py -> ErrorHandlingReportGenerator
     scripts/testing/test_runners.py                               -> TestRunReportGenerator
 
 Same reasoning as the `Finding` cluster (#1102): these are independent CLI
 tools with zero cross-imports, so renaming rather than merging keeps "find the
 cost-projector's report builder" resolving to one answer instead of four,
 without forcing every script to depend on a module it has no other reason to
-import. (llm_cost_projector.py was later deleted as dead code; three remain.
+import. (llm_cost_projector.py and error_handling_consistency_checker.py were later
+deleted as dead code; two remain.
 Supersedes PR #1235 — same renames, AST-scan helpers shared via
 `tests/ci/class_rename_support.py` so the duplicate-regression guard stays green.)
 """
@@ -27,7 +27,6 @@ from class_rename_support import (
 
 RENAMED = {
     "scripts/testing/test_security.py": "SecurityAuditReportGenerator",
-    "scripts/advanced_analysis/error_handling_consistency_checker.py": "ErrorHandlingReportGenerator",
     "scripts/testing/test_runners.py": "TestRunReportGenerator",
 }
 
