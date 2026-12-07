@@ -2355,6 +2355,11 @@ jobs:
           filters: |
             contracts:
               - 'infrastructure/mcp-control-plane/**'
+              - 'core/mcp_policy.py'
+              - 'core/mcp_policy_schema_generated.py'
+              - 'core/config/mcp_policy_schema.json'
+              - 'scripts/ci/generate_mcp_policy.py'
+              - 'scripts/ci/check_mcp_policy_parity.py'
               - '.github/workflows/unified-pipeline.yml'
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -2387,6 +2392,14 @@ jobs:
           # কখনো চলত না — লাল টেস্ট লুকিয়ে ছিল। hermetic preload লাইভ fetch বন্ধ রাখে
           # (production Render instance জাগানো নয়)।
           NODE_OPTIONS="--import ./scripts/test-no-network.mjs" npm run test:ci
+
+      - name: MCP policy parity — TS Tower vs Python engine (offline)
+        if: steps.tower.outputs.contracts == 'true'
+        # বাংলা মন্তব্য: দুই পলিসি ইঞ্জিন একই schema থেকে generated; এই gate runtime-এ
+        # (151 provider×action combo) একই risk+decision আর একই tool-map প্রমাণ করে।
+        # আগে স্ক্রিপ্টটা ছিল কিন্তু কোথাও চলত না (unreachable audit, PR #1814)।
+        # উপরের step-এর `npm ci` করা node_modules ব্যবহার করে; নেটওয়ার্ক লাগে না।
+        run: python scripts/ci/check_mcp_policy_parity.py
 
 
   # =========================================================================

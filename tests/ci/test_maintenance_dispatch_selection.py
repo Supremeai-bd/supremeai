@@ -177,3 +177,18 @@ def test_every_dispatch_selector_is_isolated(arm):
 @pytest.mark.parametrize("arms", ["all", "run_all", "*", "unknown-arm", "db-schema-contract-extra"])
 def test_unknown_or_wildcard_arms_do_not_broaden_dispatch(arms):
     assert selected(arms=arms) == {RESOLVE}
+
+
+def test_access_control_probes_are_explicit_staging_only():
+    # বাংলা: লাইভ HTTP probe — schedule/run_all কখনো চালাবে না; শুধু exact arm।
+    job = "access-control-probes"
+    assert selected(arms=job) == {RESOLVE, job}
+    assert job not in selected(event="schedule")
+    assert job not in selected(values={"run_all": True})
+    assert not enabled(job, arms=job, values={"run_all": True})
+    env = JOBS[job]["env"]
+    assert env["STAGING_BASE_URL"] == "${{ vars.STAGING_BASE_URL }}"
+    steps = "\n".join(str(step.get("run", "")) for step in JOBS[job]["steps"])
+    assert "scripts/ci/tenant_negative_battery.py" in steps
+    assert "scripts/security/idor_runtime_matrix.py" in steps
+    assert "production host" in steps

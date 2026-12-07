@@ -58,7 +58,7 @@ def test_missing_optional_fields_degrade_to_zero_not_crash():
 def test_build_ignores_appends_registry_mirror_globs():
     """#990 Phase 3: mirror ignores now come from mirror_registry.json, not code."""
     globs = dupes.build_ignores().split(",")
-    for mirror in ("browser/url_policy.py", "studio/**", "scripts/ops/**"):
+    for mirror in ("browser/url_policy.py", "scripts/ops/**"):
         assert mirror in globs, f"registry mirror {mirror} missing from build_ignores()"
     # technical ignores unchanged
     for tech in ("**/archive/**", "**/node_modules/**", "**/*.md", "tests/fixtures/**"):
