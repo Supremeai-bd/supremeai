@@ -470,8 +470,16 @@ async def test_kilo_explicit_auth_rejection_stops_later_models_on_that_key():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("extra", "expected_status"),
+    [
+        ([], "complete"),
+        ([{"secretKey": "GROQ_MODEL", "secretValue": "fixture-model"}], "complete"),
+        ([{"secretKey": "OPENAI_API_KEY", "secretValue": "placeholder"}], "partial"),
+    ],
+)
 async def test_successful_report_keeps_history_evidence_without_claiming_free(
-    monkeypatch, tmp_path
+    monkeypatch, tmp_path, extra, expected_status
 ):
     import logging
     from types import SimpleNamespace
@@ -494,6 +502,7 @@ async def test_successful_report_keeps_history_evidence_without_claiming_free(
             return_value=[
                 {"secretKey": "GROQ_API_KEY", "secretValue": KEY, "version": 2}
             ]
+            + extra
         ),
     )
     output = tmp_path / "report.json"
@@ -513,7 +522,7 @@ async def test_successful_report_keeps_history_evidence_without_claiming_free(
     finally:
         logging.disable(previous)
     report = json.loads(output.read_text())
-    assert code == 0 and report["status"] == "complete"
+    assert code == 0 and report["status"] == expected_status
     assert report["schema_version"] == "llm-key-model-audit/1"
     assert report["routing_changed"] is False
     assert report["usable_for_route_authorization"] is False

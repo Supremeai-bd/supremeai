@@ -502,7 +502,6 @@ async def run(args) -> int:
     try:
         async with httpx.AsyncClient(timeout=8.0, follow_redirects=False) as client:
             records = await fetch_inventory(client, values)
-            values.extend(str(r.get("secretValue")) for r in records if len(str(r.get("secretValue") or "")) >= 8)
             rows = inventory(records)
             report["vault_records_received"] = len(records)
             recognized = {ref["name"] for row in rows for ref in row.refs}
@@ -515,7 +514,8 @@ async def run(args) -> int:
                     and r["secretKey"] not in recognized
                 }
             )
-            values.extend(r.value for r in rows)
+            # বাংলা: probed credential/auth token-ই secret; model config/placeholder নয়।
+            values.extend(r.value for r in rows if is_valid_secret(r.value))
             if not rows:
                 raise ValueError("no_llm_credentials_discovered")
             day = datetime.now(timezone.utc).toordinal()
