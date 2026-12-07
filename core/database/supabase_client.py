@@ -21,8 +21,20 @@ except ImportError:
     Client = Any  # type: ignore[misc,assignment]
     create_client = None
 
+# বাংলা (dual-import guard — #1754 defect 1): `db` client singleton-এর
+# identity — দুটি instance মানে দুটি client/connection state। উভয় নামে
+# একই module alias (auth.py-এর `database.supabase_client` import সহ)।
+import sys as _sys
+
 from core.config import settings
 from core.secret_utils import unwrap_secret
+
+_sys.modules.setdefault("database.supabase_client", _sys.modules[__name__])
+_sys.modules.setdefault("core.database.supabase_client", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("database") or _sys.modules.get("core.database")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("database", _parent_pkg)
+    _sys.modules.setdefault("core.database", _parent_pkg)
 
 
 def _supabase_retry_decorator(func: Callable) -> Callable:

@@ -1,10 +1,6 @@
 import crypto from 'node:crypto';
 import type { Express, Request, Response } from 'express';
-import type {
-  AdminIncident,
-  IncidentSeverity,
-  IncidentStatus,
-} from '../../../types/incidents';
+import type { AdminIncident, IncidentSeverity, IncidentStatus } from '../../../types/incidents';
 import {
   INCIDENT_SEVERITIES,
   INCIDENT_STATUSES,
@@ -189,7 +185,9 @@ export function registerAdminIncidentRoutes(app: Express, ctx: AdminIncidentsCon
 
   app.post('/api/admin/incidents', async (req: Request, res: Response) => {
     const body = (req.body as Record<string, unknown>) || {};
-    const title = String(body.title || '').trim().slice(0, 200);
+    const title = String(body.title || '')
+      .trim()
+      .slice(0, 200);
     if (!title) {
       res.status(400).json({ success: false, error: 'Incident title is required.' });
       return;
@@ -202,8 +200,13 @@ export function registerAdminIncidentRoutes(app: Express, ctx: AdminIncidentsCon
       });
       return;
     }
-    const description = String(body.description || '').trim().slice(0, 2000);
-    const service = String(body.service || 'platform').trim().slice(0, 80) || 'platform';
+    const description = String(body.description || '')
+      .trim()
+      .slice(0, 2000);
+    const service =
+      String(body.service || 'platform')
+        .trim()
+        .slice(0, 80) || 'platform';
     const assignee = body.assignee ? String(body.assignee).trim().slice(0, 120) : null;
     const sourceAlertId = body.sourceAlertId
       ? String(body.sourceAlertId).trim().slice(0, 120)
