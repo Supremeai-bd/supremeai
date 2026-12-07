@@ -1010,8 +1010,17 @@ def extract_edges(
                 if node.level:
                     pkg_parts = module.split(".")
                     # ``from .`` = the module's package; ``from ..`` = one higher.
+                    # বাংলা মন্তব্য: package-এর __init__.py-র module নাম নিজেই
+                    # package (``browser.runtime``), তাই তার ``from .config`` মানে
+                    # ``browser.runtime.config`` — parent নয়। আগে শেষ অংশ কেটে
+                    # ``browser.config`` বানানো হতো, ফলে __init__ থেকে re-export
+                    # হওয়া প্রতিটা live submodule ভুলভাবে "unreachable" দেখাত
+                    # (measured 2026-12-07: browser.runtime.* সহ একাধিক false positive)।
+                    own_path = modules.get(module)
+                    is_pkg_init = own_path is not None and own_path.name == "__init__.py"
+                    container = pkg_parts if is_pkg_init else pkg_parts[:-1]
                     drop = node.level - 1
-                    base_parts = pkg_parts[:-1] if drop == 0 else pkg_parts[: -(1 + drop)]
+                    base_parts = container if drop == 0 else container[:-drop]
                     if base_parts and node.module:
                         base_parts = base_parts + node.module.split(".")
                     base = ".".join(base_parts)
@@ -1611,6 +1620,25 @@ def self_test() -> int:
         modules,
     )
     check("importlib literal ignored", any(e.dst == "core.orphan_module" for e in edges))
+
+    # 4b. A package __init__'s relative import resolves INSIDE that package.
+    pkg_modules = {
+        "browser.runtime": Path("browser/runtime/__init__.py"),
+        "browser.runtime.config": Path("browser/runtime/config.py"),
+        "browser.runtime.session": Path("browser/runtime/session.py"),
+    }
+    edges, _ = extract_edges(
+        "browser.runtime",
+        "from .config import BrowserProfile\n",
+        pkg_modules,
+    )
+    check("__init__ relative import resolved outside its package", any(e.dst == "browser.runtime.config" for e in edges))
+    edges, _ = extract_edges(
+        "browser.runtime.session",
+        "from .config import BrowserProfile\n",
+        pkg_modules,
+    )
+    check("module relative import no longer resolves to sibling", any(e.dst == "browser.runtime.config" for e in edges))
 
     # 5. Reachability + classification on a synthetic graph.
     rep = Report(modules=modules)
