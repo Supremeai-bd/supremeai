@@ -139,14 +139,6 @@ def test_mcp_github_cicd_settings_fallback_canonical():
     assert 'settings, "github_repository", "Supremeai-bd/supremeai"' in source
 
 
-def test_gateway_pr_manager_mirror_parity():
-    """gateway মিরর কপি core-এর সাথে সিঙ্কড (DRY — একই ফলব্যাক চুক্তি)।"""
-    source = (
-        REPO_ROOT / "gateway/agents/external_agents/verification/pr_manager.py"
-    ).read_text(encoding="utf-8")
-    assert 'os.getenv("SUPREMEAI_GITHUB_REPO", "Supremeai-bd/supremeai")' in source
-
-
 # --- স্তর ২: static stale-default guard (বিদ্যমান pytest লেন, নতুন workflow নয়) ---
 
 _FAMILIES = {
@@ -176,8 +168,6 @@ _EXCLUDE_PARTS = {
 
 # সৎ allowlist — প্রতিটি এন্ট্রি প্রমাণ-ভিত্তিক ন্যায্যতা বহন করে (constitution: justified exception + comment)
 _ALLOWLIST = [
-    # Historical receipt: issue #480 পুরনো রিপোতেই বাস করে — link rewrite করলে 404 হবে
-    ("scripts/audit/generate_route_consumer_inventory.py", "issues/480"),
     # Google API-key HTTP-referrer restriction এই exact URL-এ বাঁধা থাকতে পারে — এটা repo-target নয়,
     # probe-এর Referer হেডার; বদলালে Gemini key-probe 403 দিতে পারে (key console-এ আগে যোগ করতে হবে)।
     (".github/scripts/platform_agent_check.py", '"Referer": "https://github.com/SaifulHaqueNiloy/supremeai"'),

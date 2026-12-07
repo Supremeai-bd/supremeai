@@ -168,8 +168,6 @@ def scan_for_hardcoded_configs(root: Path | None = None) -> None:
         dirs[:] = [d for d in dirs if d not in ignored_dirs]
         for f in files:
             p = Path(root_dir) / f
-            if "pre_merge_guard.py" in p.name:
-                continue
             if any(x in p.name for x in ["test_", ".test."]):
                 continue
             if p.name == "hardcode_config_scanner.py":

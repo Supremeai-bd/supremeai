@@ -58,7 +58,6 @@ BASELINE_ROOT_SCRIPTS: Set[str] = {
     "observability_baseline.json",
     "pre_commit_hook.py",
     "pre_deploy_check.sh",
-    "pre_merge_guard.py",
     "pre_push_hook.py",
     "prune_cache.sh",
     "render_build_backend.sh",

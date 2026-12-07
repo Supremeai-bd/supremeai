@@ -76,36 +76,6 @@
       "review_date": "2027-06-30"
     },
     {
-      "id": "in-repo/gateway-agents-state_manager",
-      "kind": "in-repo",
-      "source_ssot": "core/external_agents/control/state_manager.py",
-      "consumer": "gateway/agents/external_agents/control/state_manager.py",
-      "sync_mechanism": "mirror + drift ratchet (#1101)",
-      "drift_guard": "scripts/ci/gateway_agents_mirror_drift_guard.py",
-      "reason": "gateway/agents/ কপি core/ SSOT থেকে কপি করা হয়েছিল, তারপর ছোট drift (CRLF-নরমালাইজড ~8 diff-line)। #1101 র‍্যাচেট-গার্ড নতুন বিচ্ছিন্নতা fail-closed আটকায়; পূর্ণ MERGE/ডেড-কপি সিদ্ধান্ত #1100/#1085-এ।",
-      "review_date": "2027-05-31"
-    },
-    {
-      "id": "in-repo/gateway-agents-pr_manager",
-      "kind": "in-repo",
-      "source_ssot": "core/external_agents/verification/pr_manager.py",
-      "consumer": "gateway/agents/external_agents/verification/pr_manager.py",
-      "sync_mechanism": "mirror + drift ratchet (#1101)",
-      "drift_guard": "scripts/ci/gateway_agents_mirror_drift_guard.py",
-      "reason": "gateway/agents/ কপি core/ SSOT থেকে কপি করা হয়েছিল, তারপর ছোট drift (CRLF-নরমালাইজড ~16 diff-line)। #1101 র‍্যাচেট-গার্ড নতুন বিচ্ছিন্নতা fail-closed আটকায়; পূর্ণ MERGE/ডেড-কপি সিদ্ধান্ত #1100/#1085-এ।",
-      "review_date": "2027-05-31"
-    },
-    {
-      "id": "in-repo/gateway-agents-job_api",
-      "kind": "in-repo",
-      "source_ssot": "core/external_agents/control/job_api.py",
-      "consumer": "gateway/agents/external_agents/control/job_api.py",
-      "sync_mechanism": "mirror + drift ratchet (#1101)",
-      "drift_guard": "scripts/ci/gateway_agents_mirror_drift_guard.py",
-      "reason": "gateway/agents/ কপি core/ SSOT থেকে কপি করা হয়েছিল, তারপর ছোট drift (CRLF-নরমালাইজড ~23 diff-line)। #1101 র‍্যাচেট-গার্ড নতুন বিচ্ছিন্নতা fail-closed আটকায়; পূর্ণ MERGE/ডেড-কপি সিদ্ধান্ত #1100/#1085-এ।",
-      "review_date": "2027-05-31"
-    },
-    {
       "id": "in-repo/gateway-agents-synaptic_dream",
       "kind": "in-repo",
       "source_ssot": "core/workers/synaptic_dream.py",

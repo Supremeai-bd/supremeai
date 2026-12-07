@@ -931,9 +931,6 @@
    "B404": 1,
    "B603": 1
   },
-  "scripts/ci/generate_route_client_inventory.py": {
-   "B112": 1
-  },
   "scripts/ci/hourly_satellite_batcher.py": {
    "B101": 53
   },
@@ -1171,13 +1168,6 @@
    "B602": 1,
    "B603": 11,
    "B607": 11
-  },
-  "scripts/ops/pre_merge_guard.py": {
-   "B105": 1,
-   "B112": 1,
-   "B310": 5,
-   "B404": 1,
-   "B603": 1
   },
   "scripts/ops/redis_quota_monitor.py": {
    "B310": 2
@@ -1527,9 +1517,9 @@
   "tool": "bandit",
   "tool_version": "1.9.4",
   "totals": {
-   "files": 333,
-   "findings_in_baseline": 1712,
-   "pairs": 600
+   "files": 331,
+   "findings_in_baseline": 1702,
+   "pairs": 594
   }
  }
 }

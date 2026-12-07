@@ -57,8 +57,7 @@ IGNORE_PATHS = {
     # `deploy_doctor.py` and `service_latency_probe.py` for as long as it did:
     # the probes were pointed at a dead host and this gate could not see it.
     # Those scripts now read config/service_registry.yaml via
-    # repo_paths.service_endpoint(). One one-shot generator
-    # (`generate_route_client_inventory.py`) is exempted individually below.
+    # repo_paths.service_endpoint().
     "scripts/docs",
     "scripts/patches",
     "scripts/advanced_analysis",
@@ -84,14 +83,10 @@ IGNORE_PATHS = {
     "firebase.json",
     "htmlcov",
     "scripts/archive",
-    "scripts/pre_merge_guard.py",
     # SCRIPT-INTELLIGENCE v9: the auto-discovery lib *derives* conventional
     # URLs from render.yaml service names (it holds no deployment pins of
     # its own).
     "scripts/lib/auto_discovery.py",
-    # One-shot generator: its OUTPUT is a route inventory whose payload embeds
-    # deployment hosts. The generator is not a probe and never runs in CI.
-    "scripts/ci/generate_route_client_inventory.py",
     # This file. Its BANNED_PATTERNS table is the policy itself, and its
     # exception specs name hosts in order to permit or describe them; scanning
     # it reports the definition of the rule as a breach of the rule.
@@ -188,9 +183,6 @@ EXCEPTION_SPECS: list[tuple[str, str, tuple[str, ...] | None]] = [
     # production host here to go stale, which is what the policy exists to
     # prevent.
     ("scripts/ci/resolve_production_targets.py", r"\.web\.app|\.firebaseapp\.com", None),
-    # render.yaml service names -> https://<name>.onrender.com: a template,
-    # not a host. `supremeai-primary-node` is escaped in a regex, not pinned.
-    ("scripts/ops/pre_merge_guard.py", r"<name>\.onrender\.com|primary-node\.onrender", None),
     # Zero-hardcode ALLOWED_HOSTS derivation (#298): the ONLY sanctioned
     # .onrender.com usage — building the REAL per-service hostname
     # "{RENDER_SERVICE_NAME}.onrender.com". The bare-apex fallback this policy

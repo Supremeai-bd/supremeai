@@ -31,7 +31,6 @@ RENAMED = {
     "scripts/validate_schemas.py": "SchemaValidationFinding",
     "scripts/quality/regression_scanner.py": "RegressionFinding",
     "scripts/governance/lint_plans.py": "PlanLintFinding",
-    "scripts/ops/pre_merge_guard.py": "PreMergeFinding",
     "core/self_evolution/red_team_gate.py": "RedTeamFinding",
     "core/tools/gap_miner/tools/gap_miner.py": "GapMinerFinding",
 }

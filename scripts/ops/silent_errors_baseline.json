@@ -3134,18 +3134,6 @@
       "severity": "medium"
     },
     {
-      "file": "gateway/agents/external_agents/control/job_api.py",
-      "line": 75,
-      "type": "create-task-unref",
-      "severity": "medium"
-    },
-    {
-      "file": "gateway/agents/external_agents/control/job_api.py",
-      "line": 107,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
       "file": "gateway/agents/external_agents/providers/registry.py",
       "line": 143,
       "type": "except-return-default",
@@ -3593,12 +3581,6 @@
       "file": "infrastructure/mcp-control-plane/src/tools/memory.tools.ts",
       "line": 76,
       "type": "promise-catch-silent",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/advanced_analysis/circular_import_mapper.py",
-      "line": 138,
-      "type": "except-return-default",
       "severity": "medium"
     },
     {
@@ -4454,30 +4436,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/audit/generate_route_consumer_inventory.py",
-      "line": 193,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/audit/generate_route_consumer_inventory.py",
-      "line": 243,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/audit/generate_route_consumer_inventory.py",
-      "line": 300,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/audit/generate_route_consumer_inventory.py",
-      "line": 388,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/audit/system_deep_scan.py",
       "line": 43,
       "type": "except-return-default",
@@ -4805,18 +4763,6 @@
       "file": "scripts/ci/generate_module_capability_matrix.py",
       "line": 28,
       "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/generate_route_client_inventory.py",
-      "line": 99,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/generate_status_proof.py",
-      "line": 112,
-      "type": "except-continue",
       "severity": "medium"
     },
     {
@@ -5909,24 +5855,6 @@
       "file": "scripts/ops/monitoring/superai_log_analyzer.py",
       "line": 712,
       "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ops/pre_merge_guard.py",
-      "line": 290,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ops/pre_merge_guard.py",
-      "line": 568,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ops/pre_merge_guard.py",
-      "line": 707,
-      "type": "except-pass",
       "severity": "medium"
     },
     {
@@ -9830,18 +9758,6 @@
       "severity": "low"
     },
     {
-      "file": "gateway/agents/external_agents/verification/pr_manager.py",
-      "line": 97,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "gateway/agents/external_agents/verification/pr_manager.py",
-      "line": 145,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "gateway/agents/governance/policy_rules.py",
       "line": 85,
       "type": "except-no-log",
@@ -10678,24 +10594,6 @@
     {
       "file": "scripts/advanced_analysis/ai_memory_integrity_audit.py",
       "line": 36,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/circular_import_mapper.py",
-      "line": 71,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/circular_import_mapper.py",
-      "line": 75,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/circular_import_mapper.py",
-      "line": 679,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -12470,12 +12368,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ci/validate_route_registry.py",
-      "line": 66,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ci/validate_router_imports.py",
       "line": 166,
       "type": "except-no-log",
@@ -13564,66 +13456,6 @@
     {
       "file": "scripts/ops/pre_commit_hook.py",
       "line": 183,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/pre_merge_guard.py",
-      "line": 248,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/pre_merge_guard.py",
-      "line": 250,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/pre_merge_guard.py",
-      "line": 263,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/pre_merge_guard.py",
-      "line": 265,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/pre_merge_guard.py",
-      "line": 273,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/pre_merge_guard.py",
-      "line": 298,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/pre_merge_guard.py",
-      "line": 310,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/pre_merge_guard.py",
-      "line": 559,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/pre_merge_guard.py",
-      "line": 605,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/pre_merge_guard.py",
-      "line": 629,
       "type": "except-no-log",
       "severity": "low"
     },
