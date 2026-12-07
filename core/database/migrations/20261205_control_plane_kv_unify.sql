@@ -157,6 +157,7 @@ BEGIN
     SELECT config_key, coalesce(config_value, '{}'::jsonb), description, updated_by, 'control_plane'
     FROM public.system_configs
     ON CONFLICT (key) DO NOTHING;
+    -- legacy table retired after the copy above
     DROP TABLE public.system_configs;
   END IF;
 END $$;
