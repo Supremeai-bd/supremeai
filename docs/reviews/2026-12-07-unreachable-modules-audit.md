@@ -22,22 +22,22 @@
 | রায় | মানে | মডিউল | লাইন |
 |---|---|---:|---:|
 | 🔵 Wire করুন | উপকারী, আর এর চেয়ে ভালো বিকল্প রেপোতে নেই। CI/শিডিউল/রানটাইমে যুক্ত করুন। | 16 | 3,896 |
-| 🟢 আসলে লাইভ | Import graph-এ আগে দেখা যেত না, কিন্তু pre-commit, git hook, shell script, constitution বা SKILL.md entry এটা চালায় (বা এমন মডিউলের dependency)। guardian এখন এগুলো চেনে। | 18 | 5,016 |
+| 🟢 আসলে লাইভ | Import graph-এ আগে দেখা যেত না, কিন্তু pre-commit, git hook, shell script, constitution বা SKILL.md entry এটা চালায় (বা এমন মডিউলের dependency)। guardian এখন এগুলো চেনে। | 20 | 7,355 |
 | 🟡 ম্যানুয়াল টুল | অপারেটর বা agent দরকারের সময় হাতে চালায় (backup, vault, login, codegen)। রাখুন, runbook-এ লিখে রাখুন। | 35 | 10,567 |
-| 🟠 ডুপ্লিকেট | উপকারী কাজ, কিন্তু একই কাজ ইতিমধ্যে লাইভ কোনো টুল বা মডিউল করছে। লাইভটা রাখুন, এটা মুছুন বা তাতে মার্জ করুন। | 215 | 72,324 |
+| 🟠 ডুপ্লিকেট | উপকারী কাজ, কিন্তু একই কাজ ইতিমধ্যে লাইভ কোনো টুল বা মডিউল করছে। লাইভটা রাখুন, এটা মুছুন বা তাতে মার্জ করুন। | 213 | 69,985 |
 | 🔴 মুছুন | অপ্রয়োজনীয়: deprecated shim, এককালীন মাইগ্রেশন, retired প্ল্যাটফর্ম (Firestore/studio/frontend), ভাঙা পাথ বা কেউ ব্যবহার করে না। | 118 | 31,288 |
 | 🟣 রেফারেন্স স্পেক | Executable spec বা উদাহরণ; আসল বাস্তবায়ন অন্য জায়গায় (যেমন TS MCP Tower)। tests/fixtures বা examples-এ সরান, নয়তো মুছুন। | 10 | 2,812 |
 | ⚪ প্যাকেজ মার্কার | খালি `__init__.py`। আলাদা সিদ্ধান্ত লাগে না; child module-গুলোর ভাগ্য অনুযায়ী চলবে। | 25 | 44 |
 | **মোট** | | **437** | **125,947** |
 
-**মূল কথা:** 333টা মডিউল (103,612 লাইন, unreachable কোডের 82%) নিরাপদে সরানোর প্রার্থী।
+**মূল কথা:** 331টা মডিউল (101,273 লাইন, unreachable কোডের 80%) নিরাপদে সরানোর প্রার্থী।
 এগুলোর কাজ হয় লাইভ কোনো টুল আগেই করছে, নয়তো আর দরকার নেই।
 মাত্র **16টা** মডিউল সত্যিকারের অনন্য মূল্য দেয়। এগুলো wire করা উচিত।
-আর **18টা** আসলে লাইভ; আগে guardian তাদের dispatcher (pre-commit, `.githooks`, `*.sh`, constitution, SKILL.md) দেখত না। এই branch-এ সেটা ঠিক করা হয়েছে।
+আর **20টা** আসলে লাইভ (এর ২টা ব্যাচ ৫-এ ধরা পড়েছে, §১৫); আগে guardian তাদের dispatcher (pre-commit, `.githooks`, `*.sh`, constitution, SKILL.md) দেখত না। এই branch-এ সেটা ঠিক করা হয়েছে।
 
 > **হালনাগাদ (ব্যাচ ১):** এই branch-এ 59টা মডিউল (15,387 লাইন) মুছে ফেলা হয়েছে; এর মধ্যে ২টা খালি package marker (`scripts/docs/__init__.py`, `scripts/tenant/__init__.py`)। পূর্ণ তালিকায় এগুলো ~~কাটা~~ ✂️ চিহ্নিত, আর CSV-তে `status=removed_batch1`। মোছার পর guardian অনুযায়ী unreachable **437 থেকে 378**। বিস্তারিত ১০ নম্বর অংশে।
 >
-> **হালনাগাদ (ব্যাচ ২–৪):** ব্যাচ ২-এ আরও 31টা (§১২), ব্যাচ ৩-এ 54টা (§১৩) আর ব্যাচ ৪-এ 35টা (§১৪) মডিউল মোছা হয়েছে। এখন unreachable **235** (শুরুতে ছিল 437)। CSV-তে `status=removed_batch2/3/4`।
+> **হালনাগাদ (ব্যাচ ২–৫):** ব্যাচ ২-এ আরও 31টা (§১২), ব্যাচ ৩-এ 54টা (§১৩), ব্যাচ ৪-এ 35টা (§১৪) আর ব্যাচ ৫-এ 49টা (§১৫) মডিউল মোছা হয়েছে। এখন unreachable **184** (শুরুতে ছিল 437)। CSV-তে `status=removed_batch2/3/4/5`।
 
 ## ২. কীভাবে মাপা হয়েছে
 
@@ -71,7 +71,7 @@
 
 ## ৪. 🟢 আসলে লাইভ (guardian-এর false positive)
 
-এগুলো মুছবেন না। **এই branch-এ guardian ঠিক করা হয়েছে:** এখন `.pre-commit-config.yaml`, `.githooks/*`, `.github/constitution/rules.yml` আর প্রতিটা skill-এর `SKILL.md`-এর `entry:` লাইভ caller হিসেবে গণ্য হয়। `*.sh` intermediate caller: কোনো লাইভ caller ডাকলে তবেই তার টার্গেট লাইভ। ফলে নিচের ১৮টার সবগুলো এখন reachable।
+এগুলো মুছবেন না। **এই branch-এ guardian ঠিক করা হয়েছে:** এখন `.pre-commit-config.yaml`, `.githooks/*`, `.github/constitution/rules.yml` আর প্রতিটা skill-এর `SKILL.md`-এর `entry:` লাইভ caller হিসেবে গণ্য হয়। `*.sh` intermediate caller: কোনো লাইভ caller ডাকলে তবেই তার টার্গেট লাইভ। ফলে নিচের ১৮টার সবগুলো এখন reachable। ব্যাচ ৫-এ আরও ২টা যোগ হয়েছে (`from <namespace package> import <submodule>` ফিক্স, §১৫)।
 
 > **রায় সংশোধন:** guardian-এর প্রমাণ দিয়ে আবার যাচাই করতে গিয়ে আগের ১২টা রায় বদলেছে। ৪টা DEL/DUP আসলে লাইভ মডিউলের dependency (`gh_label_ensure`, `group_taxonomy`, `issue_fingerprint`, `mirror_parent_linker`)। আর আগে LIVE বলা ৮টার কোনো আসল caller পাওয়া যায়নি, শুধু মন্তব্যে উল্লেখ: ৫টা MANUAL, `merge_train_rollup` আর `devops/_audit` DEL (rules.yml নিজেই প্রথমটাকে dead বলে), `maintenance/create_issue` DUP।
 
@@ -93,6 +93,8 @@
 | `scripts/ci/mirror_parent_linker.py` | লাইভ create_group_issue.py এটা import করে |
 | `scripts/ci/scan_secret_logs.py` | pre-commit hook এটা চালায় (browser runtime secret log scan) |
 | `scripts/git/auto_sync_main.py` | atomic_claim.sh এটা চালায় (branch drift prevention) |
+| `scripts/advanced_analysis/duplicate_logic_detector.py` | লাইভ `scripts/ci/detect_new_duplicates.py` ফাংশনের ভেতরে import করে (ব্যাচ ৫-এর guardian ফিক্স) |
+| `scripts/advanced_analysis/importer_graph.py` | লাইভ `duplicate_logic_detector.py` এটা import করে |
 | `skills/agent-cadence-dispatcher/scripts/dispatch.py` | skill-এর entry script — skill runtime/agent চালায় (import graph-এ দেখা যায় না) |
 | `skills/ai-knowledge-acquisition/scripts/validate_record.py` | skill-এর entry script — skill runtime/agent চালায় (import graph-এ দেখা যায় না) |
 
@@ -145,9 +147,9 @@
 | scripts.monitoring.free_tier_watch + ops.redis_quota_monitor + ops.master_health_check | `scripts/monitoring/capacity_planner.py`, `scripts/monitoring/cost_analyzer.py`, `scripts/monitoring/sla_tracker.py` | 2,314 |
 | scripts.ops.feature_parity_sentinel | `scripts/advanced_analysis/api_contract_diff.py`, `scripts/audit/generate_route_consumer_inventory.py`, `scripts/ci/generate_route_client_inventory.py` | 2,268 |
 | scripts.ci.merge_gate + ci.pr_queue_consolidation + ci.sync_pr_queue_labels | `scripts/ci/smart_priority_merger.py` | 1,899 |
-| scripts.ci.architecture_gap_guardian | `scripts/advanced_analysis/importer_graph.py`, `scripts/audit/find_dead_modules.py` | 1,516 |
+| scripts.ci.architecture_gap_guardian | ~~`scripts/advanced_analysis/importer_graph.py`~~ (আসলে লাইভ, §১৫), `scripts/audit/find_dead_modules.py` | 1,516 |
 | scripts.ci.check_database_schema + core.db_schema_gate | `scripts/advanced_analysis/db_model_drift_checker.py` | 1,453 |
-| scripts.advanced_analysis.duplicate_detector + ci.detect_new_duplicates | `scripts/advanced_analysis/duplicate_logic_detector.py` | 1,303 |
+| scripts.advanced_analysis.duplicate_detector + ci.detect_new_duplicates | ~~`scripts/advanced_analysis/duplicate_logic_detector.py`~~ (আসলে লাইভ, §১৫) | 1,303 |
 | scripts.ci.sync_to_public_repo + ops.public_mirror_sync | `scripts/ci/federation_satellite_sync.py` | 1,299 |
 | scripts.ci.satellite_ci_sentinel | `scripts/ci/federation_ci_watchdog.py` | 1,257 |
 | scripts.ops.detect_silent_errors + ci.silent_exception_ratchet | `scripts/advanced_analysis/error_handling_consistency_checker.py` | 1,240 |
@@ -197,7 +199,7 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | # | ফাইল | লাইন | রায় | কেন | ভালো বিকল্প / পদক্ষেপ | টেস্ট | backend/ |
 |---:|---|---:|---|---|---|:-:|---:|
 | 1 | `browser/browser_session_manager.py` | 9 | 🔴 মুছুন | পুরনো re-export shim; আসল SSOT core-এ চলে গেছে | core.browser_session_manager |  |  |
-| 2 | `browser/playwright_manager.py` | 104 | 🟠 ডুপ্লিকেট | core.playwright_manager-এর হুবহু কপি (99% মিল) | core.playwright_manager |  |  |
+| 2 | ~~`browser/playwright_manager.py`~~ ✂️ | 104 | 🟠 ডুপ্লিকেট | core.playwright_manager-এর হুবহু কপি (99% মিল) | core.playwright_manager |  |  |
 
 ### `browser/gateway/` (2টা: 🔴 মুছুন 1, ⚪ প্যাকেজ মার্কার 1)
 
@@ -290,24 +292,24 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | 42 | `scripts/pre_push_hook.py` | 12 | 🟡 ম্যানুয়াল টুল | setup_git_hooks.py-এর ইনস্টল করা pre_push_shared.sh এটা চালায় — তাই হাতে ইনস্টলের উপর নির্ভরশীল | রাখুন; .githooks/pre-push-এর সাথে একীভূত করার কথা ভাবুন |  |  |
 | 43 | `scripts/setup_git_hooks.py` | 29 | 🟡 ম্যানুয়াল টুল | ডেভেলপার একবার হাতে চালিয়ে pre_push_shared.sh hook ইনস্টল করে; কোনো automated caller নেই | CONTRIBUTING-এ উল্লেখ করুন |  |  |
 
-### `scripts/advanced_analysis/` (19টা: 🟠 ডুপ্লিকেট 17, 🔴 মুছুন 2)
+### `scripts/advanced_analysis/` (19টা: 🟢 আসলে লাইভ 2, 🟠 ডুপ্লিকেট 15, 🔴 মুছুন 2)
 
 | # | ফাইল | লাইন | রায় | কেন | ভালো বিকল্প / পদক্ষেপ | টেস্ট | backend/ |
 |---:|---|---:|---|---|---|:-:|---:|
 | 44 | ~~`scripts/advanced_analysis/agent_capability_registry_sync.py`~~ ✂️ | 994 | 🔴 মুছুন | registry sync-এর কাজ core.agent_registry + slot drift check করে; ব্যবহারকারী নেই | core.agent_registry |  | 10 |
-| 45 | `scripts/advanced_analysis/api_contract_diff.py` | 1244 | 🟠 ডুপ্লিকেট | frontend↔backend contract diff; frontend এখন public repo-তে | scripts.ops.feature_parity_sentinel |  | 1 |
+| 45 | ~~`scripts/advanced_analysis/api_contract_diff.py`~~ ✂️ | 1244 | 🟠 ডুপ্লিকেট | frontend↔backend contract diff; frontend এখন public repo-তে | scripts.ops.feature_parity_sentinel |  | 1 |
 | 46 | ~~`scripts/advanced_analysis/bengali_i18n_completeness_checker.py`~~ ✂️ | 762 | 🟠 ডুপ্লিকেট | বাংলা i18n গ্যাপ চেকার | scripts.ci.check_i18n_keys |  | 1 |
 | 47 | `scripts/advanced_analysis/circular_import_mapper.py` | 981 | 🟠 ডুপ্লিকেট | circular import ম্যাপ; import graph ইতিমধ্যে guardian বানায় | scripts.ci.architecture_gap_guardian (cycle detection সেখানে যোগ করুন) + .importlinter |  | 2 |
 | 48 | ~~`scripts/advanced_analysis/config_single_source_enforcer.py`~~ ✂️ | 1120 | 🟠 ডুপ্লিকেট | config single-source enforcement | scripts.ci.check_config_control_plane + ci.validate_config_registry |  | 3 |
-| 49 | `scripts/advanced_analysis/db_model_drift_checker.py` | 1453 | 🟠 ডুপ্লিকেট | DB model vs migration drift | scripts.ci.check_database_schema + core.db_schema_gate |  | 2 |
+| 49 | ~~`scripts/advanced_analysis/db_model_drift_checker.py`~~ ✂️ | 1453 | 🟠 ডুপ্লিকেট | DB model vs migration drift | scripts.ci.check_database_schema + core.db_schema_gate |  | 2 |
 | 50 | ~~`scripts/advanced_analysis/dead_code_verified_finder.py`~~ ✂️ | 1016 | 🟠 ডুপ্লিকেট | নিজেই DEPRECATED চিহ্নিত dead-code finder | scripts.ci.architecture_gap_guardian + security.find_dead_code |  | 1 |
 | 51 | ~~`scripts/advanced_analysis/dependency_freshness_radar.py`~~ ✂️ | 1019 | 🟠 ডুপ্লিকেট | dependency freshness | scripts.ci.bump_candidate_probe + ci.py_dep_cve_guard |  | 3 |
-| 52 | `scripts/advanced_analysis/duplicate_logic_detector.py` | 1303 | 🟠 ডুপ্লিকেট | duplicate logic detection | scripts.advanced_analysis.duplicate_detector + ci.detect_new_duplicates | ✅ | 1 |
+| 52 | `scripts/advanced_analysis/duplicate_logic_detector.py` | 1303 | 🟢 আসলে লাইভ | detect_new_duplicates-এর lazy import | রাখুন (§১৫) | ✅ | 1 |
 | 53 | ~~`scripts/advanced_analysis/endpoint_timeout_auditor.py`~~ ✂️ | 1036 | 🟠 ডুপ্লিকেট | endpoint timeout audit | scripts.ci.timeout_policy_guard |  | 2 |
 | 54 | ~~`scripts/advanced_analysis/env_var_reconciler.py`~~ ✂️ | 989 | 🟠 ডুপ্লিকেট | env var reconciliation | scripts.ci.validate_config_registry + ci.generate_env_example --check | ✅ | 1 |
 | 55 | ~~`scripts/advanced_analysis/error_handling_consistency_checker.py`~~ ✂️ | 1240 | 🟠 ডুপ্লিকেট | error handling consistency | scripts.ops.detect_silent_errors + ci.silent_exception_ratchet | ✅ | 1 |
 | 56 | `scripts/advanced_analysis/hardcode_config_scanner.py` | 279 | 🟠 ডুপ্লিকেট | hardcoded config স্ক্যান | scripts.ci.check_config_control_plane |  | 2 |
-| 57 | `scripts/advanced_analysis/importer_graph.py` | 1036 | 🟠 ডুপ্লিকেট | importer graph বিশ্লেষণ | scripts.ci.architecture_gap_guardian |  | 2 |
+| 57 | `scripts/advanced_analysis/importer_graph.py` | 1036 | 🟢 আসলে লাইভ | duplicate_logic_detector-এর dependency | রাখুন (§১৫) |  | 2 |
 | 58 | ~~`scripts/advanced_analysis/llm_cost_projector.py`~~ ✂️ | 1185 | 🔴 মুছুন | স্ট্যাটিক কোড থেকে আনুমানিক LLM খরচ — আসল খরচ runtime-এ মাপা হয় | core.cost_guard + scripts/eval/cost_per_task.py | ✅ | 1 |
 | 59 | `scripts/advanced_analysis/migration_safety_diff.py` | 1213 | 🟠 ডুপ্লিকেট | migration safety diff | scripts.ci.check_migration_safety | ✅ | 1 |
 | 60 | ~~`scripts/advanced_analysis/orphan_route_finder.py`~~ ✂️ | 811 | 🟠 ডুপ্লিকেট | orphan route finder | scripts.ops.feature_parity_sentinel + ops.wiring_atlas |  | 1 |
@@ -320,16 +322,16 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 |---:|---|---:|---|---|---|:-:|---:|
 | 63 | ~~`scripts/agents/a2a_messaging_bus.py`~~ ✂️ | 266 | 🔴 মুছুন | A2A wakeup bus; Tower mailbox আগেই আছে, কেউ চালায় না | core.agent_mailbox + core.api.routes.mesh_mailbox | ✅ |  |
 | 64 | `scripts/agents/acquire_role_slot.py` | 515 | 🟢 আসলে লাইভ | constitution boot step + session_boot.sh এটা চালায় (agent protocol) | guardian-এ .sh/constitution dispatcher যোগ করুন | ✅ |  |
-| 65 | `scripts/agents/agent_dashboard.py` | 575 | 🔴 মুছুন | টার্মিনাল ড্যাশবোর্ড; Admin dashboard/mission control লাইভ | scripts.ci.mission_control_status + core.api.routes.admin_dashboard | ✅ |  |
+| 65 | ~~`scripts/agents/agent_dashboard.py`~~ ✂️ | 575 | 🔴 মুছুন | টার্মিনাল ড্যাশবোর্ড; Admin dashboard/mission control লাইভ | scripts.ci.mission_control_status + core.api.routes.admin_dashboard | ✅ |  |
 | 66 | `scripts/agents/agent_identity.py` | 919 | 🟡 ম্যানুয়াল টুল | agent identity CLI (টেস্ট আছে); rules.yml-এ শুধু মন্তব্যে উল্লেখ | রাখুন; constitution-এ সরাসরি কমান্ড হিসেবে লিখলে guardian লাইভ দেখবে | ✅ |  |
-| 67 | `scripts/agents/agent_trace.py` | 440 | 🔴 মুছুন | trace→eval→learning v1; continuous loop + solution memory এটা ঢেকে দিয়েছে | scripts.agents.agent_solution_memory + agents.continuous_agent_loop | ✅ |  |
+| 67 | ~~`scripts/agents/agent_trace.py`~~ ✂️ | 440 | 🔴 মুছুন | trace→eval→learning v1; continuous loop + solution memory এটা ঢেকে দিয়েছে | scripts.agents.agent_solution_memory + agents.continuous_agent_loop | ✅ |  |
 | 68 | `scripts/agents/automation_watchdog.py` | 295 | 🟠 ডুপ্লিকেট | automation watchdog | scripts.ci.schedule_watchdog + ci.pipeline_failure_register | ✅ |  |
 | 69 | ~~`scripts/agents/capability_lookup.py`~~ ✂️ | 116 | 🟠 ডুপ্লিকেট | capability lookup | core.ecosystem_scout.gap_analyzer + core.capability_discovery |  |  |
 | 70 | `scripts/agents/check_slot_registry_drift.py` | 229 | 🟠 ডুপ্লিকেট | slot registry drift | core.agent_registry + MCP Tower slot tools |  | 1 |
-| 71 | `scripts/agents/claim_ttl_expirer.py` | 220 | 🟠 ডুপ্লিকেট | claim TTL expiry; Tower claim-expiry watchdog এটা করে (rules.yml-এ superseded লেখা) | MCP Tower claim-expiry watchdog + ops-maintenance 'Reconcile issue claims' | ✅ |  |
+| 71 | ~~`scripts/agents/claim_ttl_expirer.py`~~ ✂️ | 220 | 🟠 ডুপ্লিকেট | claim TTL expiry; Tower claim-expiry watchdog এটা করে (rules.yml-এ superseded লেখা) | MCP Tower claim-expiry watchdog + ops-maintenance 'Reconcile issue claims' | ✅ |  |
 | 72 | ~~`scripts/agents/context_graph_resolver.py`~~ ✂️ | 561 | 🔴 মুছুন | knowledge graph token-diet (S13); কেউ চালায় না | scripts.agents.smart_context_selector + ci.sync_graph_to_memory |  |  |
 | 73 | `scripts/agents/create_blocker_issue.py` | 351 | 🟠 ডুপ্লিকেট | create_issue.py-তে একীভূত হয়েছে (#2841) | scripts.agents.create_issue --type blocker |  |  |
-| 74 | `scripts/agents/create_discovery_issue.py` | 385 | 🟠 ডুপ্লিকেট | create_issue.py-তে একীভূত হয়েছে (#2841) | scripts.agents.create_issue --type discovery | ✅ |  |
+| 74 | ~~`scripts/agents/create_discovery_issue.py`~~ ✂️ | 385 | 🟠 ডুপ্লিকেট | create_issue.py-তে একীভূত হয়েছে (#2841) | scripts.agents.create_issue --type discovery | ✅ |  |
 | 75 | `scripts/agents/create_issue.py` | 876 | 🟢 আসলে লাইভ | Unified issue creator — constitution gates/template_gate এটাকে canonical বলে | guardian-এ constitution dispatcher যোগ করুন | ✅ |  |
 | 76 | `scripts/agents/credential_bootstrap.py` | 251 | 🟠 ডুপ্লিকেট | fresh agent-এর vault.env বানায় | scripts.runtime.infisical_bootstrap |  |  |
 | 77 | `scripts/agents/credential_manager.py` | 621 | 🟡 ম্যানুয়াল টুল | scoped JIT credential manager (টেস্ট আছে); agent session-এ হাতে চালানো | অপারেটর/agent CLI হিসেবে রাখুন; dynamic_credential_broker এর সাথে মিলিয়ে ফেলুন | ✅ |  |
@@ -337,16 +339,16 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | 79 | `scripts/agents/dispatch_task_all_agents.py` | 163 | 🔴 মুছুন | সব agent-কে START_TASK পাঠায় — anti-stampede নীতির বিরোধী | scripts.agents.continuous_agent_loop (queue-driven) |  | 1 |
 | 80 | ~~`scripts/agents/dynamic_credential_broker.py`~~ ✂️ | 274 | 🟠 ডুপ্লিকেট | credential_manager-এর সাথে একই কাজ | scripts.agents.credential_manager |  |  |
 | 81 | ~~`scripts/agents/dynamic_naming.py`~~ ✂️ | 247 | 🟠 ডুপ্লিকেট | branch/PR নাম বানানো | scripts.agents.continuous_agent_loop / Tower bridge naming |  |  |
-| 82 | `scripts/agents/ecosystem_learning.py` | 156 | 🔴 মুছুন | ecosystem learning loop (#3187) — v1, কেউ চালায় না | core.ecosystem_scout + scripts/scout |  |  |
+| 82 | ~~`scripts/agents/ecosystem_learning.py`~~ ✂️ | 156 | 🔴 মুছুন | ecosystem learning loop (#3187) — v1, কেউ চালায় না | core.ecosystem_scout + scripts/scout |  |  |
 | 83 | `scripts/agents/ecosystem_scout_reference.py` | 745 | 🟣 রেফারেন্স স্পেক | S10 Scout agent-এর reference implementation | core.ecosystem_scout (আসল) + agents.scout_extractor |  |  |
-| 84 | `scripts/agents/execution_bridge.py` | 174 | 🔴 মুছুন | task envelope execution bridge (plan draft) | core.runner.agent_runner |  |  |
-| 85 | `scripts/agents/execution_executor.py` | 157 | 🔴 মুছুন | task envelope execution bridge (plan draft) | core.runner.agent_runner |  |  |
+| 84 | ~~`scripts/agents/execution_bridge.py`~~ ✂️ | 174 | 🔴 মুছুন | task envelope execution bridge (plan draft) | core.runner.agent_runner |  |  |
+| 85 | ~~`scripts/agents/execution_executor.py`~~ ✂️ | 157 | 🔴 মুছুন | task envelope execution bridge (plan draft) | core.runner.agent_runner |  |  |
 | 86 | ~~`scripts/agents/genai_export.py`~~ ✂️ | 251 | 🟠 ডুপ্লিকেট | GenAI semconv export | core.observability.telemetry |  |  |
 | 87 | `scripts/agents/gh_label_ensure.py` | 137 | 🟢 আসলে লাইভ | লাইভ scripts/agents/create_issue.py এটা import করে (constitution-নির্দেশিত issue creator-এর dependency) | রাখুন; আগের DEL রায় ভুল ছিল |  |  |
 | 88 | `scripts/agents/group_taxonomy.py` | 323 | 🟢 আসলে লাইভ | লাইভ create_issue.py ও create_group_issue.py এটা import করে | রাখুন; আগের DEL রায় ভুল ছিল |  |  |
 | 89 | `scripts/agents/heartbeat_ping.py` | 232 | 🟡 ম্যানুয়াল টুল | agent-side heartbeat CLI; শুধু heartbeat_ping.sh (নিজেও অব্যবহৃত) আর মন্তব্যে উল্লেখ | রাখুন; session_boot.sh থেকে ডাকলে লাইভ হবে |  |  |
 | 90 | `scripts/agents/incident_fingerprint.py` | 202 | 🟠 ডুপ্লিকেট | incident fingerprint | core.failure_fingerprint | ✅ |  |
-| 91 | `scripts/agents/inventory_lint.py` | 310 | 🔴 মুছুন | capability inventory lint, CI-তে নেই | scripts.ci.guard_inventory |  | 3 |
+| 91 | ~~`scripts/agents/inventory_lint.py`~~ ✂️ | 310 | 🔴 মুছুন | capability inventory lint, CI-তে নেই | scripts.ci.guard_inventory |  | 3 |
 | 92 | `scripts/agents/issue_fingerprint.py` | 275 | 🟢 আসলে লাইভ | লাইভ create_issue.py এটা import করে (duplicate-issue fingerprint) | রাখুন; আগের DUP রায় ভুল ছিল |  |  |
 | 93 | ~~`scripts/agents/issue_revalidator.py`~~ ✂️ | 308 | 🔴 মুছুন | issue revalidator — চালানো হয় না | scripts.ci.closure_live_state_gate |  |  |
 | 94 | ~~`scripts/agents/learning_feedback.py`~~ ✂️ | 143 | 🔴 মুছুন | learning feedback (plan draft) | scripts.agents.agent_solution_memory |  |  |
@@ -354,7 +356,7 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | 96 | ~~`scripts/agents/loop_common.py`~~ ✂️ | 69 | 🔴 মুছুন | loop helper, কেউ import করে না | scripts.agents.loop_v1 |  |  |
 | 97 | ~~`scripts/agents/mcp_presence_tracker.py`~~ ✂️ | 117 | 🟠 ডুপ্লিকেট | MCP presence tracker | MCP Tower presence/heartbeat (TS) |  |  |
 | 98 | ~~`scripts/agents/pr_lifecycle_guard.py`~~ ✂️ | 489 | 🟠 ডুপ্লিকেট | PR lifecycle guard | scripts.ci.pr_preflight_guard + ci.pr_landing_age_guard | ✅ |  |
-| 99 | `scripts/agents/priority_queue_ledger.py` | 336 | 🟠 ডুপ্লিকেট | priority queue ledger | scripts.ci.sync_pr_queue_labels + ci.pr_queue_consolidation |  |  |
+| 99 | ~~`scripts/agents/priority_queue_ledger.py`~~ ✂️ | 336 | 🟠 ডুপ্লিকেট | priority queue ledger | scripts.ci.sync_pr_queue_labels + ci.pr_queue_consolidation |  |  |
 | 100 | `scripts/agents/role_registry.py` | 246 | 🟠 ডুপ্লিকেট | role registry | scripts.agents.role_trigger_matrix |  |  |
 | 101 | `scripts/agents/router.py` | 104 | 🔴 মুছুন | autonomy router compatibility shim | core.ai_routing | ✅ |  |
 | 102 | `scripts/agents/rules_breaker.py` | 983 | 🟡 ম্যানুয়াল টুল | Red-team/pentest স্ক্যানার (টেস্ট আছে) — মাঝে মাঝে হাতে চালানোর মতো | চাইলে সাপ্তাহিক ops-maintenance-এ যোগ করুন | ✅ | 2 |
@@ -394,7 +396,7 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 |---:|---|---:|---|---|---|:-:|---:|
 | 127 | `scripts/audit/__init__.py` | 2 | ⚪ প্যাকেজ মার্কার | package marker | child module-এর সাথে সিদ্ধান্ত |  |  |
 | 128 | ~~`scripts/audit/find_dead_modules.py`~~ ✂️ | 480 | 🟠 ডুপ্লিকেট | dead module auditor | scripts.ci.architecture_gap_guardian |  | 9 |
-| 129 | `scripts/audit/find_duplicates.py` | 281 | 🟠 ডুপ্লিকেট | নিজেই DEPRECATED; backend/ path-এর জন্য লেখা | scripts.ci.detect_new_duplicates + ci.duplication_guard |  | 1 |
+| 129 | ~~`scripts/audit/find_duplicates.py`~~ ✂️ | 281 | 🟠 ডুপ্লিকেট | নিজেই DEPRECATED; backend/ path-এর জন্য লেখা | scripts.ci.detect_new_duplicates + ci.duplication_guard |  | 1 |
 | 130 | `scripts/audit/generate_route_consumer_inventory.py` | 749 | 🟠 ডুপ্লিকেট | route→frontend consumer inventory | scripts.ops.feature_parity_sentinel |  | 3 |
 | 131 | `scripts/audit/system_deep_scan.py` | 311 | 🟡 ম্যানুয়াল টুল | read-only deep audit scanner (evidence generator) | রাখুন; dated কপিগুলো মুছুন |  | 3 |
 | 132 | `scripts/audit/system_defect_scan.py` | 279 | 🟡 ম্যানুয়াল টুল | read-only deep audit scanner (evidence generator) | রাখুন; dated কপিগুলো মুছুন |  |  |
@@ -490,7 +492,7 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | 192 | `scripts/ci/generate_route_inventory.py` | 64 | 🟠 ডুপ্লিকেট | route graph/inventory/topology generator | scripts.ops.wiring_atlas + ci.generate_domain_dependency_graph |  | 2 |
 | 193 | `scripts/ci/generate_status_proof.py` | 367 | 🟠 ডুপ্লিকেট | STATUS.md proof stamper | scripts.ci.tracker_freshness |  | 3 |
 | 194 | `scripts/ci/generate_topology_mermaid.py` | 35 | 🟠 ডুপ্লিকেট | route graph/inventory/topology generator | scripts.ops.wiring_atlas + ci.generate_domain_dependency_graph |  |  |
-| 195 | `scripts/ci/generate_types.py` | 518 | 🟠 ডুপ্লিকেট | OpenAPI → TS/Python type generation | scripts.ci.contract_codegen_guard |  |  |
+| 195 | ~~`scripts/ci/generate_types.py`~~ ✂️ | 518 | 🟠 ডুপ্লিকেট | OpenAPI → TS/Python type generation | scripts.ci.contract_codegen_guard |  |  |
 | 196 | ~~`scripts/ci/graph_health_audit.py`~~ ✂️ | 428 | 🔴 মুছুন | ecosystem graph health — graph কেউ লেখে না | scripts.ci.sync_graph_to_memory |  | 1 |
 | 197 | ~~`scripts/ci/group_closeout_janitor.py`~~ ✂️ | 315 | 🟠 ডুপ্লিকেট | group closeout janitor | scripts.ci.nightly_repo_hygiene | ✅ |  |
 | 198 | `scripts/ci/health_incident_plane_guard.py` | 341 | 🟠 ডুপ্লিকেট | health incident-plane guard (54% মিল) | scripts.ci.hollow_read_guard |  |  |
@@ -506,7 +508,7 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | 208 | `scripts/ci/merge_policy.py` | 57 | 🟠 ডুপ্লিকেট | merge policy loader | scripts.ci.merge_gate |  |  |
 | 209 | ~~`scripts/ci/merge_train_rollup.py`~~ ✂️ | 600 | 🔴 মুছুন | rules.yml নিজেই (লাইন ~657) একে 'dead script' বলে; কোনো caller নেই | মুছুন, সাথে tests/test_merge_train_rollup.py | ✅ |  |
 | 210 | ~~`scripts/ci/migrate_svc_id.py`~~ ✂️ | 61 | 🔴 মুছুন | এককালীন migration স্ক্রিপ্ট — কাজ শেষ | — |  |  |
-| 211 | `scripts/ci/migration_safety_diff.py` | 19 | 🔴 মুছুন | delegation shim | scripts.ci.check_migration_safety | ✅ |  |
+| 211 | ~~`scripts/ci/migration_safety_diff.py`~~ ✂️ | 19 | 🔴 মুছুন | delegation shim | scripts.ci.check_migration_safety | ✅ |  |
 | 212 | ~~`scripts/ci/mirror_issue_to_open.py`~~ ✂️ | 254 | 🟠 ডুপ্লিকেট | CI failure → public issue mirror | scripts.ci.pipeline_failure_register + cross-repo-issue-sync.yml |  |  |
 | 213 | `scripts/ci/mirror_parent_linker.py` | 213 | 🟢 আসলে লাইভ | লাইভ create_group_issue.py এটা import করে | রাখুন; আগের DUP রায় ভুল ছিল |  |  |
 | 214 | ~~`scripts/ci/mutation_lease.py`~~ ✂️ | 433 | 🔴 মুছুন | remote mutation lease (#4200 draft) — কেউ ব্যবহার করে না | scripts.ci.owner_approval |  |  |
@@ -514,13 +516,13 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | 216 | ~~`scripts/ci/pr_archive_indexer.py`~~ ✂️ | 294 | 🟠 ডুপ্লিকেট | PR archive indexer | scripts.ci.ingest_pr_knowledge | ✅ |  |
 | 217 | ~~`scripts/ci/pr_conflict_check.py`~~ ✂️ | 127 | 🟠 ডুপ্লিকেট | PR conflict pre-check | .github/actions/pr-merge-conflict-check |  |  |
 | 218 | ~~`scripts/ci/pr_patch_recorder.py`~~ ✂️ | 483 | 🟠 ডুপ্লিকেট | PR patch recorder | scripts.ci.ingest_pr_knowledge + ci.publish_ci_attestation | ✅ |  |
-| 219 | `scripts/ci/probe_live_status_453.py` | 293 | 🔴 মুছুন | নির্দিষ্ট issue #453-এর এককালীন probe | scripts.ci.fleet_contract_probe |  |  |
+| 219 | ~~`scripts/ci/probe_live_status_453.py`~~ ✂️ | 293 | 🔴 মুছুন | নির্দিষ্ট issue #453-এর এককালীন probe | scripts.ci.fleet_contract_probe |  |  |
 | 220 | ~~`scripts/ci/production_certification.py`~~ ✂️ | 467 | 🟠 ডুপ্লিকেট | production certification gate | scripts.ci.production_release_gate |  |  |
 | 221 | ~~`scripts/ci/production_mismatch_gate.py`~~ ✂️ | 97 | 🟠 ডুপ্লিকেট | production-critical vs advisory classifier | scripts.ci.generate_audit_summary + ci.production_release_gate |  |  |
 | 222 | ~~`scripts/ci/project_health_check.py`~~ ✂️ | 698 | 🟠 ডুপ্লিকেট | project health checker | scripts.ops.master_health_check + quality.self_audit_scan |  | 5 |
-| 223 | `scripts/ci/reconcile_secrets_registry.py` | 164 | 🟠 ডুপ্লিকেট | secrets registry reconcile | scripts.ci.build_secret_registry + ci.check_secret_parity |  | 1 |
+| 223 | ~~`scripts/ci/reconcile_secrets_registry.py`~~ ✂️ | 164 | 🟠 ডুপ্লিকেট | secrets registry reconcile | scripts.ci.build_secret_registry + ci.check_secret_parity |  | 1 |
 | 224 | ~~`scripts/ci/record_merge_learning.py`~~ ✂️ | 203 | 🟠 ডুপ্লিকেট | merge learning recorder | scripts.ci.ingest_pr_knowledge + ci.decision_records |  |  |
-| 225 | `scripts/ci/release_acceptance_gate.py` | 83 | 🟠 ডুপ্লিকেট | release acceptance gate | scripts.ci.production_release_gate |  |  |
+| 225 | ~~`scripts/ci/release_acceptance_gate.py`~~ ✂️ | 83 | 🟠 ডুপ্লিকেট | release acceptance gate | scripts.ci.production_release_gate |  |  |
 | 226 | `scripts/ci/render_build_budget_guard.py` | 247 | 🟠 ডুপ্লিকেট | Render build budget (57% মিল) | scripts.ci.render_build_quota_guard | ✅ |  |
 | 227 | `scripts/ci/render_deploy_preflight.py` | 260 | 🟠 ডুপ্লিকেট | Render deploy preflight | scripts.ci.deploy_preflight_guard + core.services.render_preflight_service | ✅ |  |
 | 228 | ~~`scripts/ci/render_recheck_scheduler.py`~~ ✂️ | 58 | 🟠 ডুপ্লিকেট | Render cooldown recheck scheduler | core.services.render_preflight_service + ops-maintenance schedule |  |  |
@@ -538,7 +540,7 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | 240 | `scripts/ci/tenant_negative_battery.py` | 89 | 🔵 Wire করুন | tenant isolation negative-test battery — multi-tenant নিরাপত্তার জন্য গুরুত্বপূর্ণ, live alternative নেই | staging-এর বিপরীতে ops-maintenance-এ সাপ্তাহিক চালান |  |  |
 | 241 | ~~`scripts/ci/transit_prune.py`~~ ✂️ | 226 | 🔴 মুছুন | ephemeral transit pipeline prune — transit pipeline আর নেই | scripts.ci.purge_stale_workflow_runs | ✅ |  |
 | 242 | ~~`scripts/ci/transit_prune_cli.py`~~ ✂️ | 85 | 🔴 মুছুন | ephemeral transit pipeline prune — transit pipeline আর নেই | scripts.ci.purge_stale_workflow_runs |  |  |
-| 243 | `scripts/ci/validate_capability_inventory.py` | 119 | 🔴 মুছুন | hand-curated capability inventory validator — inventory এখন generated | scripts.ci.generate_module_capability_matrix |  |  |
+| 243 | ~~`scripts/ci/validate_capability_inventory.py`~~ ✂️ | 119 | 🔴 মুছুন | hand-curated capability inventory validator — inventory এখন generated | scripts.ci.generate_module_capability_matrix |  |  |
 | 244 | ~~`scripts/ci/validate_ci_runner_sha.py`~~ ✂️ | 60 | 🔴 মুছুন | Render CI runner SHA validation — Render CI নিষ্ক্রিয় (README) | scripts.ci.runner_hierarchy_guard |  |  |
 | 245 | `scripts/ci/validate_frontend_build.py` | 109 | 🔴 মুছুন | frontend build validator — frontend এই রেপোতে নেই | supremeai-public রেপো | ✅ |  |
 | 246 | ~~`scripts/ci/validate_links.py`~~ ✂️ | 394 | 🟠 ডুপ্লিকেট | markdown link validator (৩টা কপি; দুটো 100% একই) | scripts.ci.docs_link_integrity_guard |  |  |
@@ -550,7 +552,7 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | 252 | ~~`scripts/ci/vault_push_missing.py`~~ ✂️ | 75 | 🔴 মুছুন | নির্দিষ্ট ১৫টা secret push করার এককালীন স্ক্রিপ্ট | scripts.ci.secret_hygiene_guard |  |  |
 | 253 | `scripts/ci/verify_api_contract.py` | 160 | 🟠 ডুপ্লিকেট | frontend↔backend API contract verifier | scripts.ops.feature_parity_sentinel + ci.openapi_breaking_guard |  |  |
 | 254 | ~~`scripts/ci/verify_canonical_startup.py`~~ ✂️ | 103 | 🟠 ডুপ্লিকেট | canonical startup verification | scripts.ci.service_entrypoint_census + .github/actions/health-probe |  | 4 |
-| 255 | `scripts/ci/verify_ci_attestation.py` | 114 | 🟠 ডুপ্লিকেট | CI attestation verifier (52% মিল) | scripts.ci.publish_ci_attestation |  |  |
+| 255 | ~~`scripts/ci/verify_ci_attestation.py`~~ ✂️ | 114 | 🟠 ডুপ্লিকেট | CI attestation verifier (52% মিল) | scripts.ci.publish_ci_attestation |  |  |
 | 256 | ~~`scripts/ci/verify_frontend_build_contract.py`~~ ✂️ | 231 | 🔴 মুছুন | frontend build validator — frontend এই রেপোতে নেই | supremeai-public রেপো |  |  |
 | 257 | ~~`scripts/ci/verify_preflight_evidence.py`~~ ✂️ | 66 | 🟠 ডুপ্লিকেট | preflight evidence verifier | scripts.ci.deploy_preflight_guard |  |  |
 
@@ -559,7 +561,7 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | # | ফাইল | লাইন | রায় | কেন | ভালো বিকল্প / পদক্ষেপ | টেস্ট | backend/ |
 |---:|---|---:|---|---|---|:-:|---:|
 | 258 | `scripts/core_engine/__init__.py` | 1 | ⚪ প্যাকেজ মার্কার | package marker | child module-এর সাথে সিদ্ধান্ত |  |  |
-| 259 | `scripts/core_engine/multicatalog_search.py` | 405 | 🟠 ডুপ্লিকেট | multi-catalog tool search | core.tools.resource_catalog |  |  |
+| 259 | ~~`scripts/core_engine/multicatalog_search.py`~~ ✂️ | 405 | 🟠 ডুপ্লিকেট | multi-catalog tool search | core.tools.resource_catalog |  |  |
 | 260 | ~~`scripts/core_engine/tool_ranker.py`~~ ✂️ | 453 | 🟠 ডুপ্লিকেট | multi-catalog tool search | core.tools.resource_catalog |  |  |
 
 ### `scripts/db/` (5টা: 🔵 Wire করুন 1, 🟡 ম্যানুয়াল টুল 1, 🟠 ডুপ্লিকেট 1, 🔴 মুছুন 2)
@@ -581,15 +583,15 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | 268 | ~~`scripts/deploy/canary_deploy.py`~~ ✂️ | 365 | 🔴 মুছুন | blue/green ও canary — Render free tier-এ এই মডেল চলে না; render_canary লাইভ | scripts.ci.render_canary |  |  |
 | 269 | `scripts/deploy/check_render.py` | 37 | 🟠 ডুপ্লিকেট | ছোট Render API one-liner (DRY Phase 2) | scripts.lib.render_client + ci.render_trigger_deploy |  |  |
 | 270 | `scripts/deploy/check_render_auto_deploy.py` | 23 | 🟠 ডুপ্লিকেট | ছোট Render API one-liner (DRY Phase 2) | scripts.lib.render_client + ci.render_trigger_deploy |  |  |
-| 271 | `scripts/deploy/check_render_svc.py` | 31 | 🟠 ডুপ্লিকেট | ছোট Render API one-liner (DRY Phase 2) | scripts.lib.render_client + ci.render_trigger_deploy |  |  |
+| 271 | ~~`scripts/deploy/check_render_svc.py`~~ ✂️ | 31 | 🟠 ডুপ্লিকেট | ছোট Render API one-liner (DRY Phase 2) | scripts.lib.render_client + ci.render_trigger_deploy |  |  |
 | 272 | `scripts/deploy/create_render_service.py` | 27 | 🟠 ডুপ্লিকেট | ছোট Render API one-liner (DRY Phase 2) | scripts.lib.render_client + ci.render_trigger_deploy |  |  |
-| 273 | `scripts/deploy/generate_firebase_config.py` | 265 | 🔴 মুছুন | Firebase config generator — Firestore/Firebase আর প্রধান স্টোর নয় | Supabase config | ✅ |  |
+| 273 | ~~`scripts/deploy/generate_firebase_config.py`~~ ✂️ | 265 | 🔴 মুছুন | Firebase config generator — Firestore/Firebase আর প্রধান স্টোর নয় | Supabase config | ✅ |  |
 | 274 | ~~`scripts/deploy/infrastructure_as_code_validator.py`~~ ✂️ | 318 | 🟠 ডুপ্লিকেট | IaC validator | scripts.ci.check_render_config_drift + ci.workflow_validity_guard |  |  |
 | 275 | `scripts/deploy/list_render_services.py` | 22 | 🟠 ডুপ্লিকেট | ছোট Render API one-liner (DRY Phase 2) | scripts.lib.render_client + ci.render_trigger_deploy |  |  |
 | 276 | `scripts/deploy/render_rollback.py` | 189 | 🟠 ডুপ্লিকেট | Render rollback engine | unified-pipeline.yml rollback lane (docs/runbooks/rollback.md) | ✅ |  |
 | 277 | `scripts/deploy/render_suspension_guard.py` | 138 | 🟠 ডুপ্লিকেট | Render suspension preflight | scripts.ci.deploy_preflight_guard | ✅ |  |
 | 278 | `scripts/deploy/rollback_rehearsal_preflight.py` | 307 | 🔵 Wire করুন | rollback rehearsal preflight (Wave 0.6) — rollback lane কখনো মহড়া হয় না | মাসিক ops-maintenance-এ drill_preflight-এর সাথে চালান |  |  |
-| 279 | `scripts/deploy/trigger_render_deploy.py` | 31 | 🟠 ডুপ্লিকেট | ছোট Render API one-liner (DRY Phase 2) | scripts.lib.render_client + ci.render_trigger_deploy |  |  |
+| 279 | ~~`scripts/deploy/trigger_render_deploy.py`~~ ✂️ | 31 | 🟠 ডুপ্লিকেট | ছোট Render API one-liner (DRY Phase 2) | scripts.lib.render_client + ci.render_trigger_deploy |  |  |
 | 280 | `scripts/deploy/update_render_env2.py` | 37 | 🔴 মুছুন | FORCE_FIRESTORE_ADC যোগ করার এককালীন স্ক্রিপ্ট | — |  |  |
 | 281 | `scripts/deploy/update_render_image.py` | 35 | 🟠 ডুপ্লিকেট | ছোট Render API one-liner (DRY Phase 2) | scripts.lib.render_client + ci.render_trigger_deploy |  |  |
 
@@ -598,7 +600,7 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | # | ফাইল | লাইন | রায় | কেন | ভালো বিকল্প / পদক্ষেপ | টেস্ট | backend/ |
 |---:|---|---:|---|---|---|:-:|---:|
 | 282 | ~~`scripts/devops/_audit.py`~~ ✂️ | 365 | 🔴 মুছুন | শুধু নিজের টেস্ট ছাড়া কোনো caller নেই; আগের 'platform_deep_audit helper' দাবি যাচাইয়ে টেকেনি | মুছুন, সাথে তার টেস্ট | ✅ |  |
-| 283 | `scripts/devops/apply_tier_patch.py` | 272 | 🔴 মুছুন | test tier patch — এককালীন | — |  | 3 |
+| 283 | ~~`scripts/devops/apply_tier_patch.py`~~ ✂️ | 272 | 🔴 মুছুন | test tier patch — এককালীন | — |  | 3 |
 | 284 | ~~`scripts/devops/check_render_status.py`~~ ✂️ | 32 | 🟠 ডুপ্লিকেট | ছোট Render API one-liner (DRY Phase 2) | scripts.lib.render_client + ci.render_trigger_deploy | ✅ |  |
 | 285 | ~~`scripts/devops/cloud_watchman.py`~~ ✂️ | 457 | 🟠 ডুপ্লিকেট | multicloud quota watchman | core.agents.devops.multicloud_quota_monitor + monitoring.free_tier_watch |  | 1 |
 | 286 | `scripts/devops/config/cli.py` | 60 | 🟠 ডুপ্লিকেট | পুরনো env config validator package | scripts.ci.validate_config_registry + core.config_validator |  |  |
@@ -617,7 +619,7 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | # | ফাইল | লাইন | রায় | কেন | ভালো বিকল্প / পদক্ষেপ | টেস্ট | backend/ |
 |---:|---|---:|---|---|---|:-:|---:|
 | 296 | `scripts/diagnostics/__init__.py` | 1 | ⚪ প্যাকেজ মার্কার | package marker | child module-এর সাথে সিদ্ধান্ত |  |  |
-| 297 | `scripts/diagnostics/superai_console_detective.py` | 903 | 🔴 মুছুন | browser console error hunter — লোকাল Playwright-নির্ভর | scripts.ops.detect_silent_errors |  |  |
+| 297 | ~~`scripts/diagnostics/superai_console_detective.py`~~ ✂️ | 903 | 🔴 মুছুন | browser console error hunter — লোকাল Playwright-নির্ভর | scripts.ops.detect_silent_errors |  |  |
 
 ### `scripts/docs/` (4টা: 🔴 মুছুন 3, ⚪ প্যাকেজ মার্কার 1)
 
@@ -664,7 +666,7 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 |---:|---|---:|---|---|---|:-:|---:|
 | 312 | `scripts/health/__init__.py` | 1 | ⚪ প্যাকেজ মার্কার | package marker | child module-এর সাথে সিদ্ধান্ত |  |  |
 | 313 | `scripts/health/check_system_health.py` | 284 | 🟠 ডুপ্লিকেট | system health check | scripts.ops.master_health_check |  | 2 |
-| 314 | `scripts/health/superai_health_check.py` | 13 | 🔴 মুছুন | deprecation wrapper | scripts.ops.master_health_check |  |  |
+| 314 | ~~`scripts/health/superai_health_check.py`~~ ✂️ | 13 | 🔴 মুছুন | deprecation wrapper | scripts.ops.master_health_check |  |  |
 
 ### `scripts/i18n/` (3টা: 🔴 মুছুন 2, ⚪ প্যাকেজ মার্কার 1)
 
@@ -672,7 +674,7 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 |---:|---|---:|---|---|---|:-:|---:|
 | 315 | `scripts/i18n/__init__.py` | 1 | ⚪ প্যাকেজ মার্কার | package marker | child module-এর সাথে সিদ্ধান্ত |  |  |
 | 316 | ~~`scripts/i18n/bangla_translator.py`~~ ✂️ | 256 | 🔴 মুছুন | সাধারণ Bangla translator টেমপ্লেট | core.localization.bhasha_bot |  |  |
-| 317 | `scripts/i18n/rtl_support_checker.py` | 330 | 🔴 মুছুন | RTL checker — বাংলা RTL নয়; frontend এই রেপোতে নেই | — |  |  |
+| 317 | ~~`scripts/i18n/rtl_support_checker.py`~~ ✂️ | 330 | 🔴 মুছুন | RTL checker — বাংলা RTL নয়; frontend এই রেপোতে নেই | — |  |  |
 
 ### `scripts/k6/` (1টা: ⚪ প্যাকেজ মার্কার 1)
 
@@ -707,10 +709,10 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | # | ফাইল | লাইন | রায় | কেন | ভালো বিকল্প / পদক্ষেপ | টেস্ট | backend/ |
 |---:|---|---:|---|---|---|:-:|---:|
 | 326 | `scripts/monitoring/capacity_planner.py` | 759 | 🟠 ডুপ্লিকেট | capacity/cost/SLA টেমপ্লেট | scripts.monitoring.free_tier_watch + ops.redis_quota_monitor + ops.master_health_check |  | 3 |
-| 327 | `scripts/monitoring/cost_analyzer.py` | 757 | 🟠 ডুপ্লিকেট | capacity/cost/SLA টেমপ্লেট | scripts.monitoring.free_tier_watch + ops.redis_quota_monitor + ops.master_health_check |  |  |
-| 328 | `scripts/monitoring/fetch_logs.py` | 33 | 🔴 মুছুন | GitHub log fetch (33 লাইন) | gh run view --log |  |  |
-| 329 | `scripts/monitoring/sla_tracker.py` | 798 | 🟠 ডুপ্লিকেট | capacity/cost/SLA টেমপ্লেট | scripts.monitoring.free_tier_watch + ops.redis_quota_monitor + ops.master_health_check |  | 1 |
-| 330 | `scripts/monitoring/superai_cpu_monitor.py` | 775 | 🔴 মুছুন | লোকাল CPU monitor / log analyzer টেমপ্লেট | Render metrics + core.observability |  |  |
+| 327 | ~~`scripts/monitoring/cost_analyzer.py`~~ ✂️ | 757 | 🟠 ডুপ্লিকেট | capacity/cost/SLA টেমপ্লেট | scripts.monitoring.free_tier_watch + ops.redis_quota_monitor + ops.master_health_check |  |  |
+| 328 | ~~`scripts/monitoring/fetch_logs.py`~~ ✂️ | 33 | 🔴 মুছুন | GitHub log fetch (33 লাইন) | gh run view --log |  |  |
+| 329 | ~~`scripts/monitoring/sla_tracker.py`~~ ✂️ | 798 | 🟠 ডুপ্লিকেট | capacity/cost/SLA টেমপ্লেট | scripts.monitoring.free_tier_watch + ops.redis_quota_monitor + ops.master_health_check |  | 1 |
+| 330 | ~~`scripts/monitoring/superai_cpu_monitor.py`~~ ✂️ | 775 | 🔴 মুছুন | লোকাল CPU monitor / log analyzer টেমপ্লেট | Render metrics + core.observability |  |  |
 | 331 | ~~`scripts/monitoring/superai_log_analyzer.py`~~ ✂️ | 965 | 🔴 মুছুন | লোকাল CPU monitor / log analyzer টেমপ্লেট | Render metrics + core.observability |  | 2 |
 
 ### `scripts/operations/` (4টা: 🟡 ম্যানুয়াল টুল 2, 🟠 ডুপ্লিকেট 2)
@@ -729,12 +731,12 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | 336 | ~~`scripts/ops/actions_quota_check.py`~~ ✂️ | 125 | 🟠 ডুপ্লিকেট | Actions quota guard | scripts.ci.check_free_tier_limits | ✅ |  |
 | 337 | ~~`scripts/ops/ast_graph_index.py`~~ ✂️ | 182 | 🔴 মুছুন | zero-token AST index — কেউ ব্যবহার করে না | core.tools.knowledge.repo_deep_indexer |  |  |
 | 338 | ~~`scripts/ops/audit/system_deep_scan_2026_09_15.py`~~ ✂️ | 312 | 🔴 মুছুন | পুরনো তারিখের snapshot কপি (99% মিল) | scripts.audit.system_deep_scan / audit.system_defect_scan |  | 3 |
-| 339 | `scripts/ops/audit/system_defect_scan_2026_09_16.py` | 278 | 🔴 মুছুন | পুরনো তারিখের snapshot কপি (99% মিল) | scripts.audit.system_deep_scan / audit.system_defect_scan |  |  |
-| 340 | `scripts/ops/audit_env_usage.py` | 246 | 🟠 ডুপ্লিকেট | env usage audit | scripts.ci.validate_config_registry |  |  |
+| 339 | ~~`scripts/ops/audit/system_defect_scan_2026_09_16.py`~~ ✂️ | 278 | 🔴 মুছুন | পুরনো তারিখের snapshot কপি (99% মিল) | scripts.audit.system_deep_scan / audit.system_defect_scan |  |  |
+| 340 | ~~`scripts/ops/audit_env_usage.py`~~ ✂️ | 246 | 🟠 ডুপ্লিকেট | env usage audit | scripts.ci.validate_config_registry |  |  |
 | 341 | `scripts/ops/audit_isolated_components.py` | 234 | 🟠 ডুপ্লিকেট | isolated component/module/wiring/capability audit (৪টা কাছাকাছি টুল) | scripts.ci.architecture_gap_guardian + ops.wiring_atlas |  | 9 |
-| 342 | `scripts/ops/audit_isolated_modules_and_capabilities.py` | 459 | 🟠 ডুপ্লিকেট | isolated component/module/wiring/capability audit (৪টা কাছাকাছি টুল) | scripts.ci.architecture_gap_guardian + ops.wiring_atlas |  | 2 |
-| 343 | `scripts/ops/audit_module_wiring.py` | 144 | 🟠 ডুপ্লিকেট | isolated component/module/wiring/capability audit (৪টা কাছাকাছি টুল) | scripts.ci.architecture_gap_guardian + ops.wiring_atlas |  | 4 |
-| 344 | `scripts/ops/audit_observability.py` | 258 | 🟠 ডুপ্লিকেট | observability audit | scripts.advanced_analysis.metrics_cardinality_auditor + ops.detect_silent_errors |  | 2 |
+| 342 | ~~`scripts/ops/audit_isolated_modules_and_capabilities.py`~~ ✂️ | 459 | 🟠 ডুপ্লিকেট | isolated component/module/wiring/capability audit (৪টা কাছাকাছি টুল) | scripts.ci.architecture_gap_guardian + ops.wiring_atlas |  | 2 |
+| 343 | ~~`scripts/ops/audit_module_wiring.py`~~ ✂️ | 144 | 🟠 ডুপ্লিকেট | isolated component/module/wiring/capability audit (৪টা কাছাকাছি টুল) | scripts.ci.architecture_gap_guardian + ops.wiring_atlas |  | 4 |
+| 344 | ~~`scripts/ops/audit_observability.py`~~ ✂️ | 258 | 🟠 ডুপ্লিকেট | observability audit | scripts.advanced_analysis.metrics_cardinality_auditor + ops.detect_silent_errors |  | 2 |
 | 345 | `scripts/ops/audit_underutilized_capabilities.py` | 217 | 🟠 ডুপ্লিকেট | isolated component/module/wiring/capability audit (৪টা কাছাকাছি টুল) | scripts.ci.architecture_gap_guardian + ops.wiring_atlas |  | 20 |
 | 346 | ~~`scripts/ops/auto_marketing_skill_forge.py`~~ ✂️ | 261 | 🔴 মুছুন | Firestore-ভিত্তিক marketing skill forge | — |  | 1 |
 | 347 | ~~`scripts/ops/bots/auto_daily_standup_bot.py`~~ ✂️ | 257 | 🔴 মুছুন | নিজেই DEPRECATED standup bot | core.admin_god |  |  |
@@ -744,13 +746,13 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | 351 | ~~`scripts/ops/codegraph_integration.py`~~ ✂️ | 281 | 🔴 মুছুন | codegraph integration — বাহ্যিক টুল সেটআপ নেই | scripts.ci.architecture_gap_guardian |  | 7 |
 | 352 | `scripts/ops/deploy_all_services.py` | 191 | 🟠 ডুপ্লিকেট | ৪টা Render service provision | render.yaml (Blueprint) + ci.plan_render_deploys | ✅ | 1 |
 | 353 | `scripts/ops/devops/apply_patch.py` | 167 | 🔴 মুছুন | এককালীন config patch | — |  |  |
-| 354 | `scripts/ops/download_all_pr_diffs.py` | 166 | 🟠 ডুপ্লিকেট | PR diff indexer/downloader | scripts.ci.ingest_pr_knowledge | ✅ |  |
-| 355 | `scripts/ops/find_stub_data.py` | 289 | 🟠 ডুপ্লিকেট | stub data gate | scripts.ci.hollow_read_guard |  |  |
+| 354 | ~~`scripts/ops/download_all_pr_diffs.py`~~ ✂️ | 166 | 🟠 ডুপ্লিকেট | PR diff indexer/downloader | scripts.ci.ingest_pr_knowledge | ✅ |  |
+| 355 | ~~`scripts/ops/find_stub_data.py`~~ ✂️ | 289 | 🟠 ডুপ্লিকেট | stub data gate | scripts.ci.hollow_read_guard |  |  |
 | 356 | `scripts/ops/free_route_policy_tool.py` | 560 | 🟡 ম্যানুয়াল টুল | SUPREMEAI_FREE_ROUTE_POLICY entry তৈরির অপারেটর টুল — docs/runbooks/web_surfaces.md-এ নথিভুক্ত, এর টেস্ট CI-তে চলে | রাখুন (runbook টুল) | ✅ |  |
-| 357 | `scripts/ops/generate_api_health_report.py` | 74 | 🟠 ডুপ্লিকেট | API health report | scripts.ops.master_health_check |  | 1 |
+| 357 | ~~`scripts/ops/generate_api_health_report.py`~~ ✂️ | 74 | 🟠 ডুপ্লিকেট | API health report | scripts.ops.master_health_check |  | 1 |
 | 358 | `scripts/ops/generate_openapi.py` | 54 | 🟠 ডুপ্লিকেট | OpenAPI extractor | core.scripts.validate_openapi + ci.openapi_breaking_guard |  | 3 |
 | 359 | ~~`scripts/ops/gitlab_mirror_sync.py`~~ ✂️ | 204 | 🔴 মুছুন | GitLab mirror — GitLab ব্যবহার হয় না | — |  |  |
-| 360 | `scripts/ops/health_check.py` | 72 | 🟠 ডুপ্লিকেট | fail-closed endpoint health checker | scripts.ops.master_health_check + .github/actions/health-probe | ✅ |  |
+| 360 | ~~`scripts/ops/health_check.py`~~ ✂️ | 72 | 🟠 ডুপ্লিকেট | fail-closed endpoint health checker | scripts.ops.master_health_check + .github/actions/health-probe | ✅ |  |
 | 361 | ~~`scripts/ops/ingest_project_docs.py`~~ ✂️ | 134 | 🟠 ডুপ্লিকেট | knowledge.ingest_project_docs-এর আগের কপি | scripts.knowledge.ingest_project_docs |  |  |
 | 362 | ~~`scripts/ops/inspect_rename_candidates.py`~~ ✂️ | 35 | 🔴 মুছুন | 35 লাইনের এককালীন rename খোঁজা | — |  |  |
 | 363 | ~~`scripts/ops/keepalive_scraper.py`~~ ✂️ | 35 | 🟠 ডুপ্লিকেট | scraper keep-alive | keepwarm (unified-pipeline/ops-maintenance) + ci.secondary_service_probes |  |  |
@@ -763,15 +765,15 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | 370 | ~~`scripts/ops/resource_collection/run_all_collectors.py`~~ ✂️ | 2 | 🔴 মুছুন | redirect shim (2 লাইন) | scripts.ops.resource_scraping.scrape |  |  |
 | 371 | `scripts/ops/resource_scraping/scrape.py` | 126 | 🟡 ম্যানুয়াল টুল | awesome-list scraper SSOT — resource catalog রিফ্রেশে লাগে | রাখুন; resource_collection/* এর বদলে এটাই |  |  |
 | 372 | `scripts/ops/rotate_lessons.py` | 83 | 🔴 মুছুন | LESSONS_LEARNED.md সাইজ ক্যাপ — ফাইলটি রেপোতে নেই | — |  |  |
-| 373 | `scripts/ops/safety_guard.py` | 399 | 🟠 ডুপ্লিকেট | safety guard | core.tools.autonomy.tools.deploy_guard |  | 1 |
+| 373 | ~~`scripts/ops/safety_guard.py`~~ ✂️ | 399 | 🟠 ডুপ্লিকেট | safety guard | core.tools.autonomy.tools.deploy_guard |  | 1 |
 | 374 | `scripts/ops/scan_duplicate_plans.py` | 63 | 🟠 ডুপ্লিকেট | duplicate plan scanner | scripts.supremeai_toolkit.plan_guard |  |  |
 | 375 | ~~`scripts/ops/security/delete_vault_duplicate_render_keys.py`~~ ✂️ | 110 | 🟠 ডুপ্লিকেট | vault duplicate key cleanup (90% মিল) | scripts.security.delete_vault_stale_keys |  |  |
 | 376 | `scripts/ops/supreme_ops.py` | 168 | 🔴 মুছুন | পুরনো supreme_ops CLI | Makefile targets | ✅ | 1 |
-| 377 | `scripts/ops/supremeai_performance_benchmark.py` | 186 | 🟠 ডুপ্লিকেট | performance benchmark | scripts.testing.performance_benchmark |  | 1 |
+| 377 | ~~`scripts/ops/supremeai_performance_benchmark.py`~~ ✂️ | 186 | 🟠 ডুপ্লিকেট | performance benchmark | scripts.testing.performance_benchmark |  | 1 |
 | 378 | `scripts/ops/sync_modules_list.py` | 52 | 🔴 মুছুন | MODULES_LIST.md renderer — ফাইলটি নেই | scripts.ci.generate_module_capability_matrix | ✅ |  |
 | 379 | ~~`scripts/ops/tower_discovery_probe.py`~~ ✂️ | 202 | 🟠 ডুপ্লিকেট | Tower MCP exposure probe | scripts.ci.mcp_tower_conformance_probe + ci.public_surface_guard |  |  |
 | 380 | `scripts/ops/update_cors_hosts.py` | 179 | 🟡 ম্যানুয়াল টুল | ৩টা Render service-এর CORS/hosts API দিয়ে আপডেট — নতুন domain যোগে লাগে | অপারেটর CLI হিসেবে রাখুন | ✅ |  |
-| 381 | `scripts/ops/verify_capabilities.py` | 181 | 🟠 ডুপ্লিকেট | capability matrix VERIFY | scripts.ci.generate_module_capability_matrix |  | 1 |
+| 381 | ~~`scripts/ops/verify_capabilities.py`~~ ✂️ | 181 | 🟠 ডুপ্লিকেট | capability matrix VERIFY | scripts.ci.generate_module_capability_matrix |  | 1 |
 | 382 | `scripts/ops/zero_cost_capacity_probe.py` | 311 | 🔵 Wire করুন | একটা ফ্রি অ্যাকাউন্টে কত ক্ষমতা আছে মাপে — রেপোর মূলমন্ত্রের (free-tier জয়) সাথে সরাসরি মেলে | monitoring.free_tier_watch-এর পাশে সাপ্তাহিক চালান | ✅ |  |
 
 ### `scripts/patches/` (1টা: ⚪ প্যাকেজ মার্কার 1)
@@ -824,16 +826,16 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 
 | # | ফাইল | লাইন | রায় | কেন | ভালো বিকল্প / পদক্ষেপ | টেস্ট | backend/ |
 |---:|---|---:|---|---|---|:-:|---:|
-| 399 | `scripts/security/audit_log_analyzer.py` | 847 | 🔴 মুছুন | audit log analyzer — বেশিরভাগ simulated ডেটা (21টা mock/random) | core.security.intelligence.behavioral_analyzer |  |  |
-| 400 | `scripts/security/auto_find_blindspots.py` | 370 | 🟠 ডুপ্লিকেট | blindspot finder | scripts.ci.security_gate + ci.semgrep_guard |  |  |
+| 399 | ~~`scripts/security/audit_log_analyzer.py`~~ ✂️ | 847 | 🔴 মুছুন | audit log analyzer — বেশিরভাগ simulated ডেটা (21টা mock/random) | core.security.intelligence.behavioral_analyzer |  |  |
+| 400 | ~~`scripts/security/auto_find_blindspots.py`~~ ✂️ | 370 | 🟠 ডুপ্লিকেট | blindspot finder | scripts.ci.security_gate + ci.semgrep_guard |  |  |
 | 401 | ~~`scripts/security/auto_repair_cloudflare_vault.py`~~ ✂️ | 261 | 🟠 ডুপ্লিকেট | Cloudflare vault repair (দুটো কাছাকাছি টুল) | একটা রাখুন: security.repair_and_federate_cloudflare | ✅ |  |
 | 402 | ~~`scripts/security/auto_secret_rotate.py`~~ ✂️ | 102 | 🟠 ডুপ্লিকেট | secret rotation (৩টা কাছাকাছি টুল) | scripts.ci.secret_hygiene_guard + Infisical-এর নিজস্ব rotation |  | 1 |
 | 403 | `scripts/security/delete_vault_stale_keys.py` | 110 | 🟡 ম্যানুয়াল টুল | Infisical stale key cleanup | অপারেটর CLI; ops/ duplicate কপি মুছুন |  |  |
-| 404 | `scripts/security/fetch_ai_keys.py` | 152 | 🟠 ডুপ্লিকেট | AI keys → GITHUB_ENV | scripts.ci.infisical_loader / Infisical GitHub Action |  |  |
+| 404 | ~~`scripts/security/fetch_ai_keys.py`~~ ✂️ | 152 | 🟠 ডুপ্লিকেট | AI keys → GITHUB_ENV | scripts.ci.infisical_loader / Infisical GitHub Action |  |  |
 | 405 | `scripts/security/generate_secrets.py` | 126 | 🟡 ম্যানুয়াল টুল | খালি .env entry-তে secure secret বসায় — নতুন dev setup-এ কাজের | CONTRIBUTING.md-এ উল্লেখ করুন |  |  |
 | 406 | `scripts/security/idor_runtime_matrix.py` | 229 | 🔵 Wire করুন | IDOR/BOLA runtime matrix — static bola_idor_detector-এর runtime পরিপূরক; বিকল্প নেই | staging-এর বিপরীতে tenant_negative_battery-এর সাথে সাপ্তাহিক চালান |  |  |
 | 407 | `scripts/security/repair_and_federate_cloudflare.py` | 176 | 🟡 ম্যানুয়াল টুল | Cloudflare permission repair/federation — অ্যাকাউন্ট সেটআপে লাগে (টেস্ট আছে) | অপারেটর CLI হিসেবে রাখুন | ✅ |  |
-| 408 | `scripts/security/secrets_rotation_manager.py` | 590 | 🟠 ডুপ্লিকেট | secret rotation (৩টা কাছাকাছি টুল) | scripts.ci.secret_hygiene_guard + Infisical-এর নিজস্ব rotation |  | 3 |
+| 408 | ~~`scripts/security/secrets_rotation_manager.py`~~ ✂️ | 590 | 🟠 ডুপ্লিকেট | secret rotation (৩টা কাছাকাছি টুল) | scripts.ci.secret_hygiene_guard + Infisical-এর নিজস্ব rotation |  | 3 |
 | 409 | ~~`scripts/security/verify_token_rotation.py`~~ ✂️ | 199 | 🟠 ডুপ্লিকেট | secret rotation (৩টা কাছাকাছি টুল) | scripts.ci.secret_hygiene_guard + Infisical-এর নিজস্ব rotation |  |  |
 
 ### `scripts/supremeai_toolkit/` (7টা: 🟡 ম্যানুয়াল টুল 1, 🟠 ডুপ্লিকেট 5, ⚪ প্যাকেজ মার্কার 1)
@@ -867,7 +869,7 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | # | ফাইল | লাইন | রায় | কেন | ভালো বিকল্প / পদক্ষেপ | টেস্ট | backend/ |
 |---:|---|---:|---|---|---|:-:|---:|
 | 421 | ~~`scripts/testing/_gen_services.py`~~ ✂️ | 898 | 🔴 মুছুন | service scaffolding generator — এককালীন | — |  | 1 |
-| 422 | `scripts/testing/alert_manager.py` | 744 | 🟠 ডুপ্লিকেট | alert manager | scripts.ops.send_alert |  |  |
+| 422 | ~~`scripts/testing/alert_manager.py`~~ ✂️ | 744 | 🟠 ডুপ্লিকেট | alert manager | scripts.ops.send_alert |  |  |
 | 423 | ~~`scripts/testing/api_contract_validator.py`~~ ✂️ | 1074 | 🟠 ডুপ্লিকেট | API contract validator (mock-ভারী) | scripts.ci.contract_fuzz_guard + ci.openapi_breaking_guard |  |  |
 | 424 | `scripts/testing/auto_test_generator.py` | 591 | 🟠 ডুপ্লিকেট | auto test generator | core.tools.code.auto_test_generator |  |  |
 | 425 | ~~`scripts/testing/log_anomaly_detector.py`~~ ✂️ | 713 | 🟠 ডুপ্লিকেট | log anomaly detector | scripts.ops.detect_silent_errors |  |  |
@@ -1222,3 +1224,91 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | `scripts/ops/keepalive_scraper.py` | 35 | DUP | keepwarm (unified-pipeline/ops-maintenance) + ci.secondary_service_probes |
 | `scripts/ops/tower_discovery_probe.py` | 202 | DUP | scripts.ci.mcp_tower_conformance_probe + ci.public_surface_guard |
 | **মোট 35টা** | **8,721** | | |
+
+## ১৫. ব্যাচ ৫: রেফারেন্স শুধু মন্তব্যে, তালিকায় বা মৃত কোডে + guardian ফিক্স
+
+**বাছাই:** ব্যাচ ৪-এর পর বাকি ১৫৬টা খোলা DEL/DUP-এর সব রেফারেন্স আবার খোঁজা হয়েছে, আর প্রতিটা কোড-রেফারেন্সের লাইন পড়ে দেখা হয়েছে। ২৯টার কোনো কোড-রেফারেন্স নেই (ব্যাচ ৪-এর মোছায় কয়েকটা মুক্ত হয়েছে), ৭৩টার ঠিক একটা। যেগুলো মোছা হয়েছে, তাদের একমাত্র রেফারেন্স ছিল এর কোনো একটা:
+
+- মন্তব্য বা docstring (যেমন `scripts/lib/render_client.py`-এর "এই স্ক্রিপ্টগুলো migrate হয়েছে" তালিকা, alembic মাইগ্রেশনের নোট);
+- একই নামের function বা method (`fetch_logs`, `find_duplicates`), অর্থাৎ false positive;
+- এমন মডিউল যেটা নিজেও মৃত, আর একই ব্যাচে মোছা হচ্ছে (`execution_bridge` ↔ `execution_executor`, `scripts/ci/migration_safety_diff.py` shim);
+- `sprawl_guard.py`-এর legacy নামের তালিকা। এটা শুধু `scripts/` রুটের ফাইল দেখে, আর এরা রুটে নেই।
+
+**ইচ্ছা করে বাদ রাখা হয়েছে** (খোলা থাকছে):
+
+- `regression_scanner`: `.agents/prompts/MASTER_KICKOFF_PROMPT.md` agent-কে এটা চালাতে বলে।
+- `dispatch_task_all_agents`: `check_slot_registry_drift.py` ফাইলটা সরাসরি পড়ে।
+- `auto_firestore_backup`: `drill_preflight.py` ব্যাকআপ-ড্রিলে এটা থাকবে বলে আশা করে।
+- `auto_dead_code_remover`: লাইভ `find_dead_code.py` ইউজারকে এটা চালাতে বলে।
+- `supreme_ops`: অপারেটর CLI, cookies wiring-এর টেস্ট আছে।
+- `sync_modules_list`: `MODULES_LIST.md`-এর generator।
+- `render_suspension_guard`: রাখা `render_rollback`-এর dependency।
+- `regen_all_artifacts.sh`-এর চেইন (`architecture_check`, `generate_route_consumer_inventory`, `generate_status_proof`, `validate_route_registry`, `circular_import_mapper`, `circle_architecture_gate`) আর `pre_merge_guard.py`-এর চেইন (`check_service_topology`, `verify_api_contract`): অপারেটর টুল, তাই মালিকের সিদ্ধান্ত লাগবে।
+- যেসব মডিউলের টেস্ট বড় শেয়ার্ড ফাইলে, বা যেটা লাইভ hook আছে এমন জায়গায় বসে: `scope_gate`, `role_registry`, `automation_watchdog`, `self_healing_reporter` ×২, `health_incident_plane_guard`, `service_latency_probe`, `capability_router`, `agent_runner`, `devops/config/*`।
+
+**Guardian বাগ ফিক্স:** `from scripts.advanced_analysis import duplicate_logic_detector`-এর মতো import-এ প্যাকেজটা namespace package (কোনো `__init__.py` নেই), তাই strict resolve ব্যর্থ হত আর edge নিঃশব্দে হারিয়ে যেত। এখন `package.name` submodule হিসেবে resolve হয় (self-test-এ নতুন case)। ফলে `duplicate_logic_detector` (লাইভ `scripts/ci/detect_new_duplicates.py` lazy import করে) আর তার dependency `importer_graph` এখন reachable। রায় DUP থেকে LIVE (CSV status `reachable_guardian_fix`)। অন্য কোনো মডিউলের অবস্থা বদলায়নি।
+
+**টেস্ট:** শুধু এই মডিউলগুলোর জন্য লেখা ৮টা ফাইল মোছা হয়েছে: `core/tests/scripts/test_{agent_dashboard,agent_dashboard_registry_contract,agent_trace,generate_firebase_config,firebase_config_real_repo_e2e}.py`, `tests/test_{claim_ttl_expirer,execution_bridge,execution_executor}.py`। `agent_dashboard`-এর ৯টা টেস্ট আগে থেকেই full-suite known-red তালিকায় ছিল (ভাঙা)। `core/tests/scripts/test_create_discovery_issue.py` রাখা হয়েছে, কারণ ওটা লাইভ `create_issue.py` টেস্ট করে। শেয়ার্ড টেস্ট থেকে শুধু মোছা অংশ সরানো হয়েছে: `test_repo_target_parity` (একটা ফাংশন), `test_dead_import_drift`, `test_bridge_pushable` (একমাত্র offender-ফাইল মোছায় তার baseline খালি), `core/tests/conftest.py` (২টা collect_ignore)।
+
+**সাথে যা পরিষ্কার করা হয়েছে:**
+
+- shrink-only baseline: bandit (২০টা ফাইল, ৬টা relocation; totals 333 ফাইল / 1,712 finding / 600 pair), silent_errors (৭৭টা), test_parity (১৩টা), full-suite known-red (১০টা), guard_inventory register (22 → 19)।
+- এক্সেপশন/তালিকার এন্ট্রি: `check_hardcoded_deployment_config.py`-এর ৩টা এক্সেপশন (offender তালিকা আগের মতোই, বাকি সব এক্সেপশন resolve হয়), `test_parity_guard`-এর ২টা, `sprawl_guard`-এর ১০টা নাম।
+- ডক: `docs/architecture/BROWSER_AUTOMATION_SUBSYSTEM.md` এখন `core/playwright_manager.py`-তে লিংক করে (হুবহু কপি ছিল, লাইন নম্বর −১)। guards catalog আর cache-ownership ডকে লাইভ বিকল্পের নাম বসানো হয়েছে।
+
+**যাচাই:** পুরো স্যুটের `pytest --collect-only`: একই ১০টা পুরনো error, শুধু মোছা টেস্টগুলো বাদ (16,218 → 16,134)। প্রভাবিত টেস্ট (২২৮টা): base-এর মতোই। `test_parallel_sessions`-এর ৪টা failure base-এও আছে।
+
+ফলাফল: unreachable **235 → 184** (49টা মোছা + ২টা guardian ফিক্সে লাইভ প্রমাণিত); reachable **1,818 → 1,820**।
+
+| ফাইল | লাইন | রায় | লাইভ বিকল্প |
+|---|---:|---|---|
+| `browser/playwright_manager.py` | 104 | DUP | core.playwright_manager |
+| `scripts/advanced_analysis/api_contract_diff.py` | 1244 | DUP | scripts.ops.feature_parity_sentinel |
+| `scripts/advanced_analysis/db_model_drift_checker.py` | 1453 | DUP | scripts.ci.check_database_schema + core.db_schema_gate |
+| `scripts/agents/agent_dashboard.py` | 575 | DEL | scripts.ci.mission_control_status + core.api.routes.admin_dashboard |
+| `scripts/agents/agent_trace.py` | 440 | DEL | scripts.agents.agent_solution_memory + agents.continuous_agent_loop |
+| `scripts/agents/claim_ttl_expirer.py` | 220 | DUP | MCP Tower claim-expiry watchdog + ops-maintenance 'Reconcile issue claims' |
+| `scripts/agents/create_discovery_issue.py` | 385 | DUP | scripts.agents.create_issue --type discovery |
+| `scripts/agents/ecosystem_learning.py` | 156 | DEL | core.ecosystem_scout + scripts/scout |
+| `scripts/agents/execution_bridge.py` | 174 | DEL | core.runner.agent_runner |
+| `scripts/agents/execution_executor.py` | 157 | DEL | core.runner.agent_runner |
+| `scripts/agents/inventory_lint.py` | 310 | DEL | scripts.ci.guard_inventory |
+| `scripts/agents/priority_queue_ledger.py` | 336 | DUP | scripts.ci.sync_pr_queue_labels + ci.pr_queue_consolidation |
+| `scripts/audit/find_duplicates.py` | 281 | DUP | scripts.ci.detect_new_duplicates + ci.duplication_guard |
+| `scripts/ci/generate_types.py` | 518 | DUP | scripts.ci.contract_codegen_guard |
+| `scripts/ci/migration_safety_diff.py` | 19 | DEL | scripts.ci.check_migration_safety |
+| `scripts/ci/probe_live_status_453.py` | 293 | DEL | scripts.ci.fleet_contract_probe |
+| `scripts/ci/reconcile_secrets_registry.py` | 164 | DUP | scripts.ci.build_secret_registry + ci.check_secret_parity |
+| `scripts/ci/release_acceptance_gate.py` | 83 | DUP | scripts.ci.production_release_gate |
+| `scripts/ci/validate_capability_inventory.py` | 119 | DEL | scripts.ci.generate_module_capability_matrix |
+| `scripts/ci/verify_ci_attestation.py` | 114 | DUP | scripts.ci.publish_ci_attestation |
+| `scripts/core_engine/multicatalog_search.py` | 405 | DUP | core.tools.resource_catalog |
+| `scripts/deploy/check_render_svc.py` | 31 | DUP | scripts.lib.render_client + ci.render_trigger_deploy |
+| `scripts/deploy/generate_firebase_config.py` | 265 | DEL | Supabase config |
+| `scripts/deploy/trigger_render_deploy.py` | 31 | DUP | scripts.lib.render_client + ci.render_trigger_deploy |
+| `scripts/devops/apply_tier_patch.py` | 272 | DEL | — |
+| `scripts/diagnostics/superai_console_detective.py` | 903 | DEL | scripts.ops.detect_silent_errors |
+| `scripts/health/superai_health_check.py` | 13 | DEL | scripts.ops.master_health_check |
+| `scripts/i18n/rtl_support_checker.py` | 330 | DEL | — |
+| `scripts/monitoring/cost_analyzer.py` | 757 | DUP | scripts.monitoring.free_tier_watch + ops.redis_quota_monitor + ops.master_health_check |
+| `scripts/monitoring/fetch_logs.py` | 33 | DEL | gh run view --log |
+| `scripts/monitoring/sla_tracker.py` | 798 | DUP | scripts.monitoring.free_tier_watch + ops.redis_quota_monitor + ops.master_health_check |
+| `scripts/monitoring/superai_cpu_monitor.py` | 775 | DEL | Render metrics + core.observability |
+| `scripts/ops/audit/system_defect_scan_2026_09_16.py` | 278 | DEL | scripts.audit.system_deep_scan / audit.system_defect_scan |
+| `scripts/ops/audit_env_usage.py` | 246 | DUP | scripts.ci.validate_config_registry |
+| `scripts/ops/audit_isolated_modules_and_capabilities.py` | 459 | DUP | scripts.ci.architecture_gap_guardian + ops.wiring_atlas |
+| `scripts/ops/audit_module_wiring.py` | 144 | DUP | scripts.ci.architecture_gap_guardian + ops.wiring_atlas |
+| `scripts/ops/audit_observability.py` | 258 | DUP | scripts.advanced_analysis.metrics_cardinality_auditor + ops.detect_silent_errors |
+| `scripts/ops/download_all_pr_diffs.py` | 166 | DUP | scripts.ci.ingest_pr_knowledge |
+| `scripts/ops/find_stub_data.py` | 289 | DUP | scripts.ci.hollow_read_guard |
+| `scripts/ops/generate_api_health_report.py` | 74 | DUP | scripts.ops.master_health_check |
+| `scripts/ops/health_check.py` | 72 | DUP | scripts.ops.master_health_check + .github/actions/health-probe |
+| `scripts/ops/safety_guard.py` | 399 | DUP | core.tools.autonomy.tools.deploy_guard |
+| `scripts/ops/supremeai_performance_benchmark.py` | 186 | DUP | scripts.testing.performance_benchmark |
+| `scripts/ops/verify_capabilities.py` | 181 | DUP | scripts.ci.generate_module_capability_matrix |
+| `scripts/security/audit_log_analyzer.py` | 847 | DEL | core.security.intelligence.behavioral_analyzer |
+| `scripts/security/auto_find_blindspots.py` | 370 | DUP | scripts.ci.security_gate + ci.semgrep_guard |
+| `scripts/security/fetch_ai_keys.py` | 152 | DUP | scripts.ci.infisical_loader / Infisical GitHub Action |
+| `scripts/security/secrets_rotation_manager.py` | 590 | DUP | scripts.ci.secret_hygiene_guard + Infisical-এর নিজস্ব rotation |
+| `scripts/testing/alert_manager.py` | 744 | DUP | scripts.ops.send_alert |
+| **মোট 49টা** | **17,213** | | |

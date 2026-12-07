@@ -1086,6 +1086,16 @@ def extract_edges(
                 # dangling import looked satisfied by the bare package root).
                 dst = resolve_module(node.module, modules, strict=True)
                 if dst is None:
+                    # ``from scripts.advanced_analysis import duplicate_logic_detector``:
+                    # the package is a NAMESPACE package (no __init__.py), so it is
+                    # never a module key — but the imported name is a real submodule.
+                    # Dropping this edge made live, lazily-imported submodules look
+                    # unreachable (measured 2026-12-07: duplicate_logic_detector,
+                    # imported inside scripts/ci/detect_new_duplicates.py).
+                    sub = resolve_module(f"{node.module}.{alias.name}", modules, strict=True)
+                    if sub is not None:
+                        add(sub, "import")
+                        continue
                     if _is_optional(node):
                         # Deliberate fallback chain: not a defect.
                         continue
@@ -1783,6 +1793,22 @@ def self_test() -> int:
         pkg_modules,
     )
     check("module relative import no longer resolves to sibling", any(e.dst == "browser.runtime.config" for e in edges))
+
+    # 4c. ``from <namespace package> import <submodule>`` (no __init__.py) is an edge
+    # to the submodule, not a silently dropped reference.
+    ns_modules = {
+        "scripts.ci.detect": Path("scripts/ci/detect.py"),
+        "scripts.advanced_analysis.logic": Path("scripts/advanced_analysis/logic.py"),
+    }
+    edges, _ = extract_edges(
+        "scripts.ci.detect",
+        "def f():\n    from scripts.advanced_analysis import logic as lg\n",
+        ns_modules,
+    )
+    check(
+        "namespace-package submodule import dropped",
+        any(e.dst == "scripts.advanced_analysis.logic" for e in edges),
+    )
 
     # 5. Reachability + classification on a synthetic graph.
     rep = Report(modules=modules)

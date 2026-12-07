@@ -160,14 +160,6 @@ if not any(
 if not (_REPO_ROOT / "scripts" / "ci" / "plan_backend_test_groups.py").exists():
     collect_ignore.append("scripts/test_coverage_planner_group_scopes.py")
 
-# deploy-artifact — real-repo template e2e যাচাই template ছাড়া অসম্ভব।
-if not (_REPO_ROOT / "firebase.template.json").exists():
-    collect_ignore.append("scripts/test_firebase_config_real_repo_e2e.py")
-
-# ops-আর্টিফ্যাক্ট — roster/rows/live-smoke registry ছাড়া অচল।
-if not (_REPO_ROOT / "docs" / "master_docs" / "AGENT_SLOT_REGISTRY.yaml").exists():
-    collect_ignore.append("scripts/test_agent_dashboard_registry_contract.py")
-
 # বাংলা (M17 born-broken orphan harness): integration/test_integration_suite.py-র
 # fixtures (created_agent / sample_agent_config / created_conversation) এই লেআউটের
 # কোথাও সংজ্ঞায়িত নয় → collection-ই error, বাকি টেস্ট /api/v1 auth/agent payload-এ
