@@ -38,7 +38,6 @@ BASELINE_ROOT_SCRIPTS: Set[str] = {
     "_INDEX.md",
     "__init__.py",
     "architecture_baseline.json",
-    "audit_isolated_components.py",
     "audit_run_backend_suites.sh",
     "check_app_boots.sh",
     "check_no_requests_in_backend.sh",

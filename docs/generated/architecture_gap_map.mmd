@@ -337,7 +337,7 @@ flowchart TD
         scripts__advanced_analysis["scripts.advanced_analysis · 10 modules"]
         scripts__agents["scripts.agents · 19 modules"]
         scripts__backup["scripts.backup · 3 modules"]
-        scripts__ci["scripts.ci · 202 modules"]
+        scripts__ci["scripts.ci · 201 modules"]
         scripts__db["scripts.db · 2 modules"]
         scripts__deploy["scripts.deploy · 4 modules"]
         scripts__devops["scripts.devops · 2 modules"]
@@ -416,17 +416,12 @@ flowchart TD
         browser__ghost_tower__multi_ai_sso_runner["browser.ghost_tower.multi_ai_sso_runner"]
         browser__ghost_tower__sync_cookies_to_infisical["browser.ghost_tower.sync_cookies_to_infisical"]
         browser__scripts__webbotauth__probe["browser.scripts.webbotauth.probe"]
-        gateway__agents["gateway.agents"]
-        gateway__agents__runner__agent_runner["gateway.agents.runner.agent_runner"]
-        gateway__agents__workers["gateway.agents.workers"]
-        gateway__agents__workers__synaptic_dream["gateway.agents.workers.synaptic_dream"]
         gateway__contracts["gateway.contracts"]
         gateway__gateway_shield_reference["gateway.gateway_shield_reference"]
         scripts__advanced_analysis__hardcode_config_scanner["scripts.advanced_analysis.hardcode_config_scanner"]
         scripts__agents__agent_identity["scripts.agents.agent_identity"]
         scripts__agents__automation_watchdog["scripts.agents.automation_watchdog"]
         scripts__agents__check_slot_registry_drift["scripts.agents.check_slot_registry_drift"]
-        scripts__agents__create_blocker_issue["scripts.agents.create_blocker_issue"]
         scripts__agents__credential_bootstrap["scripts.agents.credential_bootstrap"]
         scripts__agents__credential_manager["scripts.agents.credential_manager"]
         scripts__agents__dispatch_task_all_agents["scripts.agents.dispatch_task_all_agents"]
@@ -449,7 +444,12 @@ flowchart TD
         scripts__ci__auto_bridge_pr_opener["scripts.ci.auto_bridge_pr_opener"]
         scripts__ci__check_hardcoded_deployment_config["scripts.ci.check_hardcoded_deployment_config"]
         scripts__ci__check_required_secrets["scripts.ci.check_required_secrets"]
-        _more["… 61 more (see JSON)"]
+        scripts__ci__federation_satellite_sync["scripts.ci.federation_satellite_sync"]
+        scripts__ci__generate_gateway_keys["scripts.ci.generate_gateway_keys"]
+        scripts__ci__generate_route_graph["scripts.ci.generate_route_graph"]
+        scripts__ci__generate_route_inventory["scripts.ci.generate_route_inventory"]
+        scripts__ci__generate_topology_mermaid["scripts.ci.generate_topology_mermaid"]
+        _more["… 51 more (see JSON)"]
     end
 
     class @__githooks/pre-push live;
@@ -812,17 +812,12 @@ flowchart TD
     class browser__ghost_tower__multi_ai_sso_runner dead;
     class browser__ghost_tower__sync_cookies_to_infisical dead;
     class browser__scripts__webbotauth__probe dead;
-    class gateway__agents dead;
-    class gateway__agents__runner__agent_runner dead;
-    class gateway__agents__workers dead;
-    class gateway__agents__workers__synaptic_dream dead;
     class gateway__contracts dead;
     class gateway__gateway_shield_reference dead;
     class scripts__advanced_analysis__hardcode_config_scanner dead;
     class scripts__agents__agent_identity dead;
     class scripts__agents__automation_watchdog dead;
     class scripts__agents__check_slot_registry_drift dead;
-    class scripts__agents__create_blocker_issue dead;
     class scripts__agents__credential_bootstrap dead;
     class scripts__agents__credential_manager dead;
     class scripts__agents__dispatch_task_all_agents dead;
@@ -845,4 +840,9 @@ flowchart TD
     class scripts__ci__auto_bridge_pr_opener dead;
     class scripts__ci__check_hardcoded_deployment_config dead;
     class scripts__ci__check_required_secrets dead;
+    class scripts__ci__federation_satellite_sync dead;
+    class scripts__ci__generate_gateway_keys dead;
+    class scripts__ci__generate_route_graph dead;
+    class scripts__ci__generate_route_inventory dead;
+    class scripts__ci__generate_topology_mermaid dead;
     class _more dead;

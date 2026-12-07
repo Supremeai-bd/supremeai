@@ -82,7 +82,6 @@ ALLOWLIST: dict[str, str] = {
     # বাংলা (২০২৬-১২-০৩ nightly guard-roster লাল): নিজস্ব --self-test fixture-সহ guard, roster/pipeline-এ চলে।
     "scripts/ci/check_render_config_drift.py": "--self-test fixtures; exercised by unified-pipeline.yml",
     "scripts/ci/duplication_guard.py": "ratchet against scripts/ops/duplication_baseline.json; run_all_guards --check",
-    "scripts/ci/gateway_agents_mirror_drift_guard.py": "--self-test fixtures; run_all_guards runs self-test + check",
     "scripts/ci/silent_exception_ratchet.py": "--self-test fixtures; run_all_guards runs self-test + check",
 }
 

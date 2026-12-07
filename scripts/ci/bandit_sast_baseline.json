@@ -720,11 +720,6 @@
    "B404": 1,
    "B603": 3
   },
-  "scripts/agents/create_blocker_issue.py": {
-   "B404": 1,
-   "B603": 5,
-   "B607": 4
-  },
   "scripts/agents/create_issue.py": {
    "B404": 1,
    "B603": 10,
@@ -1083,9 +1078,6 @@
    "B603": 2,
    "B607": 2
   },
-  "scripts/health/check_system_health.py": {
-   "B311": 1
-  },
   "scripts/knowledge/ingest_project_docs.py": {
    "B310": 1
   },
@@ -1146,9 +1138,6 @@
   },
   "scripts/ops/resource_scraping/awesome_selfhosted/scrape.py": {
    "B310": 1
-  },
-  "scripts/ops/scan_duplicate_plans.py": {
-   "B324": 1
   },
   "scripts/ops/security/auto_vulnerability_scanner.py": {
    "B112": 2,
@@ -1252,15 +1241,6 @@
      "B310": 2
     },
     "to": "scripts/maintenance/check_infisical_vault_synth.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/health/check_system_health.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B311": 1
-    },
-    "to": "scripts/health/check_system_health.py"
    },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
