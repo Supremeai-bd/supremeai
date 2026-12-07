@@ -4,7 +4,7 @@ import { hasActiveStepUp, isStepUpEnforced } from "./step_up.js";
 import { assertSlotAuthorization } from "./slot-verification.js";
 import { recordSlotAudit } from "./slot-audit.js";
 import { decideToolAccess } from "../dynamic/tool-access-policy.js";
-import { getToolCapabilitySync, primeCapabilityCache } from "../dynamic/tool-capabilities.js";
+import { getToolCapabilitySync, primeCapabilityCache, loadCapabilityRules } from "../dynamic/tool-capabilities.js";
 
 // #110: mode union extended to mirror the 6-tier UserRole ladder.
 // বাংলা মন্তব্য: মোড ইউনিয়ন ৬-স্তর রোল ল্যাডারের সাথে সমন্বিত।
@@ -227,6 +227,9 @@ export async function toolAccessErrorAsync(toolName: string): Promise<string | n
   const context = currentAccessContext();
   if (!context) return missingContextDenial(toolName);
 
+  // বাংলা মন্তব্য: sync RBAC gate-এর আগে admin-edited metadata bounded refresh।
+  await loadCapabilityRules();
+
   const store = RequestContextStore.get();
   const slotId = store?.slotId;
   const credentialId = store?.credentialId;
@@ -290,6 +293,7 @@ async function dynamicPolicyDenial(toolName: string, context: McpAccessContext):
       role: context.role,
       clientId: store?.clientId ?? context.clientId,
       toolName,
+      profile: store?.toolProfile,
       staticAllows: true, // এখানে এসেছে তাই static allow আছে
     });
     if (decision === "deny") {

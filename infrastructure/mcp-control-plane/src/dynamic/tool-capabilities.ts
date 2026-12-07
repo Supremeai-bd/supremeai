@@ -100,25 +100,42 @@ function mapCapRow(row: Record<string, unknown>): ToolCapabilityRule {
 
 // ── Load rules from DB (fail-closed: DB down → seed) ─────────────────────────
 let _cache: ToolCapabilityRule[] | null = null;
+// বাংলা মন্তব্য: admin UI অন্য process থেকে লেখে; bounded TTL ছাড়া seed চিরস্থায়ী হয়ে যায়।
+const CAPABILITY_CACHE_TTL_MS = 30_000;
+let _loadedAt = 0;
+let _source: "db" | "seed" = "seed";
+let _loading: Promise<ToolCapabilityRule[]> | null = null;
+let _generation = 0;
 
 export async function loadCapabilityRules(): Promise<ToolCapabilityRule[]> {
-  if (_cache) return _cache;
-  const health = await getControlPlaneHealth();
-  if (!health.ssotAvailable) {
-    _cache = SEED_RULES; // C2 fail-closed
-    return _cache;
-  }
-  const rows = (await supabaseSelect<Record<string, unknown>>("tool_capabilities", "*")) ?? [];
-  if (rows.length === 0) {
-    _cache = SEED_RULES;
-    return _cache;
-  }
-  _cache = rows.map(mapCapRow).sort((a, b) => b.priority - a.priority);
-  return _cache;
+  if (_cache && Date.now() - _loadedAt < CAPABILITY_CACHE_TTL_MS) return _cache;
+  if (_loading) return _loading;
+  const generation = _generation;
+  const pending = (async () => {
+    const health = await getControlPlaneHealth();
+    const rows = health.ssotAvailable
+      ? await supabaseSelect<Record<string, unknown>>("tool_capabilities", "*")
+      : null;
+    const rules = rows?.length ? rows.map(mapCapRow).sort((a, b) => b.priority - a.priority) : SEED_RULES;
+    // বাংলা মন্তব্য: write-এর আগের in-flight read নতুন invalidation মুছে দিতে পারবে না।
+    if (generation === _generation) {
+      _cache = rules;
+      _loadedAt = Date.now();
+      _source = rows?.length ? "db" : "seed";
+    }
+    return rules;
+  })();
+  _loading = pending;
+  try { return await pending; }
+  finally { if (_loading === pending) _loading = null; }
 }
 
 export function invalidateCapabilityCache(): void {
+  _generation += 1;
   _cache = null;
+  _loadedAt = 0;
+  _loading = null;
+  _source = "seed";
 }
 
 // ── Pattern matching: highest-priority match wins ───────────────────────────
@@ -130,7 +147,7 @@ function matchRule(name: string, rules: ToolCapabilityRule[]): ToolCapabilityRul
     if (rule.patternType === "prefix" && name.startsWith(rule.pattern)) return rule;
   }
   // default (guaranteed present in seed)
-  return rules.find((r) => r.pattern === "__default__") ?? rules[rules.length - 1];
+  return rules.find((r) => r.pattern === "__default__") ?? SEED_RULES.find((r) => r.pattern === "__default__")!;
 }
 
 /**
@@ -164,6 +181,7 @@ export function getToolCapabilitySync(name: string): McpCapabilityMetadata {
 
 /** Seed the cache from embedded rules (called at startup). */
 export function primeCapabilityCache(): void {
+  invalidateCapabilityCache();
   _cache = SEED_RULES;
 }
 
@@ -174,6 +192,7 @@ export async function getCapabilityRegistryHealth() {
     cacheAvailable: health.cacheAvailable,
     denyMode: health.denyMode,
     ruleCount: (_cache ?? SEED_RULES).length,
-    source: health.ssotAvailable ? "db" : "seed",
+    source: _source,
+    refreshIntervalMs: CAPABILITY_CACHE_TTL_MS,
   };
 }

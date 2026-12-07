@@ -9,6 +9,7 @@
  */
 import { jsonEdgeResponse, type PagesContext } from './edgeRuntime';
 import { resolveSupabaseAdmin } from './edgeRuntime';
+import { resolveToolAccessConnection } from './adminToolAccess';
 
 type Env = Record<string, string | undefined> | undefined;
 
@@ -76,7 +77,10 @@ export async function recordAdminAudit(
   entry: AdminAuditEntry,
   fetchImpl: typeof fetch = fetch
 ): Promise<boolean> {
-  const cfg = resolveSupabaseAdmin(env);
+  // বাংলা মন্তব্য: policy DB আলাদা হলে write audit-ও সেই control-plane DB-তেই যাবে।
+  const cfg = entry.path.startsWith('/api/admin/tool-access/')
+    ? resolveToolAccessConnection(env)
+    : resolveSupabaseAdmin(env);
   if (!cfg) {
     console.error('[admin-audit] Supabase service credentials missing; audit row NOT written.');
     return false;
