@@ -115,3 +115,41 @@ def build_compaction_messages(
 def estimate_messages_tokens(messages: list[dict[str, Any]]) -> int:
     """একই 4-chars≈1-token heuristic দিয়ে হিস্ট্রি ব্লকের আনুমানিক টোকেন (reuse estimate_tokens)."""
     return sum(estimate_tokens(m.get("content", "")) for m in messages)
+
+
+def plan_history_compaction(
+    messages: list[dict[str, Any]],
+    *,
+    token_budget: int,
+    keep_last: int = 4,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Token-budget eviction plan (pure): (kept, evicted), original order preserved.
+
+    বাংলা: সবচেয়ে পুরনো non-system বার্তা থেকে evict হয় — user বার্তা ও তার
+    পরের assistant reply সম্ভব হলে pair হিসেবে একসাথে যায়, যাতে kept
+    conversation অর্ধেক-জোড়া অবস্থায় না থাকে। System বার্তা কখনো evict হয়
+    না; শেষ `keep_last` non-system বার্তা সুরক্ষিত (recent context integrity)।
+    Kept estimate budget-এর ভেতরে এলে অথবা শুধু সুরক্ষিত বার্তা বাকি থাকলেই
+    eviction থামে। Summarization caller-এর কাজ (build_compaction_messages) —
+    এই helper শুধু কোন বার্তাগুলো যাবে তা ঠিক করে, কোনো I/O নয়।
+    """
+    kept = list(messages)
+    if estimate_messages_tokens(kept) <= token_budget:
+        return kept, []
+    keep_last = max(0, keep_last)
+    evicted: list[dict[str, Any]] = []
+    while estimate_messages_tokens(kept) > token_budget:
+        non_system_idx = [i for i, m in enumerate(kept) if m.get("role") != "system"]
+        if len(non_system_idx) <= keep_last:
+            break
+        take = [non_system_idx[0]]
+        if (
+            kept[take[0]].get("role") == "user"
+            and len(non_system_idx) > keep_last + 1
+            and kept[non_system_idx[1]].get("role") == "assistant"
+        ):
+            take.append(non_system_idx[1])
+        evicted.extend(kept[i] for i in take)
+        for idx in sorted(take, reverse=True):
+            del kept[idx]
+    return kept, evicted
