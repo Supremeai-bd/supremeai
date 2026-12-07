@@ -358,3 +358,39 @@ def test_check_reports_stale_evidence(minted):
     (line,) = tool.check_approvals(json.dumps([aged]), ["claude_web"])
     assert line.startswith("STALE"), line
     assert "duck OK" in line
+
+
+def test_merge_policies_preserves_eleven_sibling_credentials_and_updates_match():
+    """Sequential --merge across 11 sibling Kilo keys must keep all 11 and update only matching key_hmac_sha256."""
+    policy_raw = ""
+    kilo_base = "https://api.kilo.ai/api/gateway"
+    for i in range(1, 12):
+        entry = tool.build_entry(
+            provider="kilo",
+            base_url=kilo_base,
+            credential=f"kilo-pat-sibling-{i}",
+            models=["recursive/flint-v1.1:free"],
+            vision_models=[],
+            ttl_hours=24,
+            hmac_key_hex=HMAC_KEY,
+        )
+        policy_raw = json.dumps(tool.merge_policies(policy_raw, [entry]))
+
+    merged = json.loads(policy_raw)
+    assert len(merged) == 11
+    assert len({e["key_hmac_sha256"] for e in merged}) == 11
+
+    # Re-merging sibling #3 with updated models replaces only sibling #3
+    updated_3 = tool.build_entry(
+        provider="kilo",
+        base_url=kilo_base,
+        credential="kilo-pat-sibling-3",
+        models=["nvidia/nemotron-3.5-super-vl:free"],
+        vision_models=[],
+        ttl_hours=24,
+        hmac_key_hex=HMAC_KEY,
+    )
+    after_update = tool.merge_policies(policy_raw, [updated_3])
+    assert len(after_update) == 11
+    match = next(e for e in after_update if e["key_hmac_sha256"] == updated_3["key_hmac_sha256"])
+    assert match["models"] == ["nvidia/nemotron-3.5-super-vl:free"]
