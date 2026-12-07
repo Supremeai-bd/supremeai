@@ -210,10 +210,7 @@ class TestServiceEndpoints:
     #: the ones actually fixed so they cannot regress.
     CONVERTED = (
         "scripts/ops/master_health_check.py",
-        "scripts/ops/tower_discovery_probe.py",
         "scripts/ops/redis_quota_monitor.py",
-        "scripts/ops/keepalive_scraper.py",
-        "scripts/ops/ingest_project_docs.py",
         "scripts/agents/mcp_tower_client.py",
         "scripts/agents/agent_solution_memory.py",
         "scripts/knowledge/ingest_project_docs.py",

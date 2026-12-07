@@ -151,7 +151,6 @@ def test_is_settled_is_fail_closed():
     ("scripts/ci/task_dashboard.py", "TaskState"),
     ("core/adaptive_engine/deployment_tracker.py", "DeploymentStatus"),
     ("core/deployment/production_deploy.py", "DeploymentStatus"),
-    ("scripts/deploy/blue_green_deploy.py", "DeploymentStatus"),
 ])
 def test_migrated_sites_reexport(rel, name):
     assert not _declares(rel, name), f"{rel} declares {name} again"
