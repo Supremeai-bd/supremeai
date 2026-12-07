@@ -109,8 +109,9 @@ def test_the_handler_signatures_were_updated_not_just_the_declarations():
 
 
 @pytest.mark.tier1
-def test_the_two_reexport_points_use_the_new_name():
-    for rel in ["core/api/routes/browser/__init__.py", "gateway/routes/browser/__init__.py"]:
+def test_the_reexport_point_uses_the_new_name():
+    # gateway/routes/browser/__init__.py (the old duplicate) was deleted as dead code.
+    for rel in ["core/api/routes/browser/__init__.py"]:
         src = (ROOT / rel).read_text(encoding="utf-8")
         assert "BrowserProxyScrapeRequest" in src, f"{rel} does not re-export the renamed class"
         assert "ScrapeRequest" not in src.replace("BrowserProxyScrapeRequest", ""), (

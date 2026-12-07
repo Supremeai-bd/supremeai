@@ -842,24 +842,6 @@
       "severity": "high"
     },
     {
-      "file": "scripts/agents/dynamic_credential_broker.py",
-      "line": 134,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/agents/dynamic_credential_broker.py",
-      "line": 167,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/agents/loop_common.py",
-      "line": 14,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
       "file": "scripts/agents/mcp_tower_client.py",
       "line": 43,
       "type": "except-pass",
@@ -1120,12 +1102,6 @@
     {
       "file": "scripts/ops/pre_push_hook.py",
       "line": 103,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/ops/tower_discovery_probe.py",
-      "line": 83,
       "type": "except-pass",
       "severity": "high"
     },
@@ -3644,18 +3620,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/advanced_analysis/config_single_source_enforcer.py",
-      "line": 622,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/advanced_analysis/config_single_source_enforcer.py",
-      "line": 935,
-      "type": "except-return-true",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/advanced_analysis/duplicate_detector.py",
       "line": 270,
       "type": "except-continue",
@@ -3671,18 +3635,6 @@
       "file": "scripts/advanced_analysis/duplicate_detector.py",
       "line": 560,
       "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/advanced_analysis/env_var_reconciler.py",
-      "line": 472,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/advanced_analysis/error_handling_consistency_checker.py",
-      "line": 892,
-      "type": "except-return-default",
       "severity": "medium"
     },
     {
@@ -3881,24 +3833,6 @@
       "file": "scripts/agents/check_loop_contract_parity.py",
       "line": 44,
       "type": "suppress-exception",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/context_graph_resolver.py",
-      "line": 449,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/context_graph_resolver.py",
-      "line": 463,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/context_graph_resolver.py",
-      "line": 513,
-      "type": "except-pass",
       "severity": "medium"
     },
     {
@@ -4376,24 +4310,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/agents/learning_feedback.py",
-      "line": 53,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/learning_feedback.py",
-      "line": 71,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/learning_feedback.py",
-      "line": 113,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/agents/loop_v1.py",
       "line": 85,
       "type": "except-return-default",
@@ -4408,12 +4324,6 @@
     {
       "file": "scripts/agents/loop_v1.py",
       "line": 112,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/mcp_presence_tracker.py",
-      "line": 48,
       "type": "except-return-default",
       "severity": "medium"
     },
@@ -4634,27 +4544,9 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/agents/skill_effectiveness_report.py",
-      "line": 19,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/agents/task_contract_schema.py",
       "line": 33,
       "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/zai_browser_worker.py",
-      "line": 31,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ai/repository_metadata_index.py",
-      "line": 29,
-      "type": "except-return-default",
       "severity": "medium"
     },
     {
@@ -5294,12 +5186,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/ci/project_health_check.py",
-      "line": 78,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/ci/purge_stale_workflow_runs.py",
       "line": 45,
       "type": "except-return-default",
@@ -5561,18 +5447,6 @@
       "file": "scripts/ci/validate_config_registry.py",
       "line": 104,
       "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/validate_md_links.py",
-      "line": 146,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/validate_md_links.py",
-      "line": 153,
-      "type": "except-return-default",
       "severity": "medium"
     },
     {
@@ -5870,18 +5744,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/ops/ast_graph_index.py",
-      "line": 45,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ops/ast_graph_index.py",
-      "line": 125,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/ops/audit/find_dead_modules.py",
       "line": 267,
       "type": "except-return-default",
@@ -6158,12 +6020,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/ops/ingest_project_docs.py",
-      "line": 51,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/ops/lib/auto_discovery.py",
       "line": 169,
       "type": "except-return-default",
@@ -6335,12 +6191,6 @@
       "file": "scripts/ops/security/auto_vulnerability_scanner.py",
       "line": 522,
       "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ops/tower_discovery_probe.py",
-      "line": 74,
-      "type": "except-return-default",
       "severity": "medium"
     },
     {
@@ -11024,12 +10874,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/advanced_analysis/config_single_source_enforcer.py",
-      "line": 499,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/advanced_analysis/duplicate_detector.py",
       "line": 338,
       "type": "except-no-log",
@@ -11068,24 +10912,6 @@
     {
       "file": "scripts/advanced_analysis/duplicate_logic_detector.py",
       "line": 1121,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/env_var_reconciler.py",
-      "line": 291,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/env_var_reconciler.py",
-      "line": 313,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/env_var_reconciler.py",
-      "line": 376,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -11540,42 +11366,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/agents/issue_revalidator.py",
-      "line": 203,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/agents/issue_revalidator.py",
-      "line": 237,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/agents/issue_revalidator.py",
-      "line": 249,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/agents/issue_revalidator.py",
-      "line": 258,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/agents/issue_revalidator.py",
-      "line": 262,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/agents/learning_feedback.py",
-      "line": 75,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/agents/mcp_tower_client.py",
       "line": 224,
       "type": "except-no-log",
@@ -11632,12 +11422,6 @@
     {
       "file": "scripts/agents/smart_context_selector.py",
       "line": 335,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/agents/zai_browser_worker.py",
-      "line": 49,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -12032,12 +11816,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ci/controller_evidence_verify.py",
-      "line": 46,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ci/coverage_cache_keys.py",
       "line": 78,
       "type": "except-no-log",
@@ -12166,24 +11944,6 @@
     {
       "file": "scripts/ci/federation_anchors.py",
       "line": 564,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/federation_dispatch.py",
-      "line": 136,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/federation_dispatch.py",
-      "line": 142,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/federation_dispatch.py",
-      "line": 162,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -12676,18 +12436,6 @@
     {
       "file": "scripts/ci/probe_live_status_453.py",
       "line": 175,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/project_health_check.py",
-      "line": 518,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/project_health_check.py",
-      "line": 554,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -13604,24 +13352,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ops/ast_graph_index.py",
-      "line": 22,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/ast_graph_index.py",
-      "line": 71,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/ast_graph_index.py",
-      "line": 79,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ops/audit/find_dead_modules.py",
       "line": 151,
       "type": "except-no-log",
@@ -14144,18 +13874,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ops/ingest_project_docs.py",
-      "line": 87,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/ingest_project_docs.py",
-      "line": 101,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ops/lib/auto_discovery.py",
       "line": 89,
       "type": "except-no-log",
@@ -14458,24 +14176,6 @@
     {
       "file": "scripts/ops/security/verify_token_rotation.py",
       "line": 69,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/tower_discovery_probe.py",
-      "line": 62,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/tower_discovery_probe.py",
-      "line": 64,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/tower_discovery_probe.py",
-      "line": 169,
       "type": "except-no-log",
       "severity": "low"
     },

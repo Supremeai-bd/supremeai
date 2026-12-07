@@ -6,7 +6,7 @@
   "counts": {
     "duplicate_class_names": 240,
     "divergent_enums": 17,
-    "unregistered_mirrors": 2,
+    "unregistered_mirrors": 1,
     "crlf_only": 100,
     "mixed_endings": 10,
     "files_scanned": 2243
@@ -286,11 +286,6 @@
   ],
   "measured_at": "2026-12-02T00:00:00Z",
   "unregistered_mirrors": [
-    {
-      "a": "scripts/ai/conftest.py",
-      "b": "scripts/testing/conftest.py",
-      "sim": 1.0
-    },
     {
       "a": "core/external_agents/control/state_manager.py",
       "b": "gateway/agents/external_agents/control/state_manager.py",

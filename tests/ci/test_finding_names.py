@@ -16,9 +16,8 @@ One of the 13 stays `Finding`: `core/tools/gap_finder/models.py`, whose class
 already the local single source of truth for that package, so renaming it would
 be the only one of these thirteen renames with no reader benefit.
 
-The other 12 are renamed for the checker that produces them. (Two of those
-scripts, pydantic_schema_consistency_checker.py and autonomous_audit.py, were
-later deleted as dead code.)
+The other 12 are renamed for the checker that produces them. (Several of those
+scripts were later deleted as dead code; the list below holds the survivors.)
 """
 
 from __future__ import annotations
@@ -30,12 +29,8 @@ from class_rename_support import ROOT, classes_in, modules_declaring
 
 RENAMED = {
     "scripts/validate_schemas.py": "SchemaValidationFinding",
-    "scripts/advanced_analysis/config_single_source_enforcer.py": "ConfigSourceFinding",
-    "scripts/advanced_analysis/error_handling_consistency_checker.py": "ErrorHandlingFinding",
     "scripts/quality/regression_scanner.py": "RegressionFinding",
-    "scripts/ci/project_health_check.py": "HealthCheckFinding",
     "scripts/governance/lint_plans.py": "PlanLintFinding",
-    "scripts/ai/change_impact_detector.py": "ChangeImpactFinding",
     "scripts/ops/pre_merge_guard.py": "PreMergeFinding",
     "core/self_evolution/red_team_gate.py": "RedTeamFinding",
     "core/tools/gap_miner/tools/gap_miner.py": "GapMinerFinding",
@@ -102,24 +97,3 @@ def test_none_of_the_renamed_checkers_import_from_each_other():
                 f"{rel} imports from {other_rel} — these are no longer independent, "
                 "reconsider consolidating into one canonical Finding"
             )
-
-
-@pytest.mark.tier1
-def test_project_health_check_placeholder_host_uses_urlparse(tmp_path: Path):
-    """Ensure check_firebase_placeholder_urls validates parsed URL hostnames (CodeQL py/incomplete-url-substring-sanitization)."""
-    from scripts.ci.project_health_check import Report, check_firebase_placeholder_urls
-
-    fb = tmp_path / "firebase.json"
-    fb.write_text(
-        '{\n'
-        '  "ok_path": "https://supremeai.studio/docs/example.com/guide",\n'
-        '  "ok_lookalike": "https://notexample.com/api",\n'
-        '  "bad_root": "https://example.com/api",\n'
-        '  "bad_sub": "https://staging.example.com/v1"\n'
-        '}\n',
-        encoding="utf-8",
-    )
-    report = Report()
-    check_firebase_placeholder_urls(tmp_path, report)
-    lines = [f.line for f in report.findings if f.category == "firebase_placeholder_url"]
-    assert lines == [4, 5]
