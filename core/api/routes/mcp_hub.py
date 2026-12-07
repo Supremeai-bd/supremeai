@@ -38,13 +38,14 @@ Scope contract (keep-simple, Task 7-d):
 from __future__ import annotations
 
 import hashlib
+import os
 import re
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -52,7 +53,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.dependencies import get_current_user_token
 from core.config import settings
+from core.mcp_audit import audit_tool_call
 from core.monitoring.logging_config import logger
+from core.security.authentication.rbac import check_totp
 from database.session import get_db_session
 from models.mcp_gateway import (
     DEFAULT_CLIENT_SCOPES,
@@ -71,6 +74,16 @@ BASELINE_SCOPES = frozenset(DEFAULT_CLIENT_SCOPES)
 # Scope wire format: "<category>:<action>" (lowercase, no spaces).
 SCOPE_RE = re.compile(r"^[a-z0-9_]+:[a-z0-9_-]+$")
 
+# ── ৪-স্তর role ladder (owner-approved 2026-12-07) — SSOT ────────────────────
+# Tower (`infrastructure/mcp-control-plane/src/policy/roles.ts`) ও DB CHECK-এর
+# সাথে হুবহু এক। আগে এই ফাইলে `Literal["viewer","agent","admin"]` ছিল, তাই
+# admin-এর উপরে `supremeadmin` mint-ই করা যেত না (DB schema ডাকে ৪টা)।
+ROLE_LADDER: tuple[str, ...] = ("viewer", "agent", "admin", "supremeadmin")
+# এই rank বা তার উপরে হলে ২য় স্তরের authentication (TOTP step-up) বাধ্যতামূলক।
+PRIVILEGED_ROLES = frozenset({"admin", "supremeadmin"})
+
+ClientRole = Literal["viewer", "agent", "admin", "supremeadmin"]
+
 
 # ── Request bodies ────────────────────────────────────────────────────────────
 class SlugClaimBody(BaseModel):
@@ -80,12 +93,12 @@ class SlugClaimBody(BaseModel):
 class ClientCreateBody(BaseModel):
     name: str = Field(min_length=1, max_length=100, description='e.g. "Claude Desktop"')
     provider: str = Field(default="generic", max_length=50)
-    role: Literal["viewer", "agent", "admin"] = "agent"
+    role: ClientRole = "agent"
     scopes: list[str] | None = Field(default=None, max_length=64)
 
 
 class ClientUpdateBody(BaseModel):
-    role: Literal["viewer", "agent", "admin"] | None = None
+    role: ClientRole | None = None
     provider: str | None = Field(default=None, max_length=50)
 
 
@@ -112,6 +125,109 @@ def _hub_identity(user: dict) -> tuple[str, str]:
 def _hash_token(token: str) -> str:
     """SHA-256 hex digest — the only credential material we ever persist."""
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+# ── ২য় স্তরের authentication (TOTP step-up) — privileged role mint/promote ──
+# সমস্যা (audit 2026-12-07): এই router শুধু `get_current_user_token`-এ গার্ডেড ছিল,
+# অর্থাৎ যেকোনো logged-in user (এমনকি viewer) নিজের tenant-এ `admin` role সহ
+# client বানিয়ে Tower-এ সেই authority নিতে পারত — admin/superadmin-এর ২য় স্তর
+# পুরোপুরি বাইপাস। এখন admin/supremeadmin তৈরি বা প্রমোট করতে হলে `X-MCP-Step-Up`
+# হেডারে বৈধ ৬-ডিজিট TOTP লাগবে; না থাকলে fail-closed 403, আর প্রতিটি সিদ্ধান্ত
+# MCP audit sink-এ যায় ("কে কাকে admin বানালো" প্রমাণসহ)।
+TOTP_SECRET_ENVS: tuple[str, ...] = (
+    "SUPREMEAI_ADMIN_TOTP_SECRET",
+    "MCP_ADMIN_TOTP_SECRET",
+    "ADMIN_TOTP_SECRET",
+)
+
+
+def _admin_totp_secret() -> str:
+    """Canonical deployment name first (Tower-এর step_up.ts-এর সাথে একই ক্রম)।"""
+    for name in TOTP_SECRET_ENVS:
+        value = (os.getenv(name) or "").strip()
+        if value:
+            return value
+    return ""
+
+
+def _require_privileged_step_up(
+    requested_role: str | None,
+    *,
+    step_up_code: str | None,
+    actor: str,
+    tenant_id: str,
+    action: str,
+    target_id: str | None = None,
+) -> None:
+    """privileged (admin/supremeadmin) role দিলে TOTP step-up বাধ্যতামূলক।
+
+    fail-closed: secret কনফিগার না থাকলে privileged mint স্পষ্ট 503 দিয়ে বন্ধ
+    (নীরব অনুমতি নয়); কোড ভুল/অনুপস্থিত হলে 403 — আর দুটোই audit-এ যায়।
+    """
+    if requested_role not in PRIVILEGED_ROLES:
+        return
+    secret = _admin_totp_secret()
+    if not secret:
+        _audit_role_mutation(
+            action=action,
+            actor=actor,
+            tenant_id=tenant_id,
+            target_id=target_id,
+            role=requested_role,
+            outcome="denied",
+            reason="step-up-not-configured",
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "step_up_not_configured: privileged roles require a TOTP step-up. "
+                f"Set one of {', '.join(TOTP_SECRET_ENVS)} on the API service."
+            ),
+        )
+    code = (step_up_code or "").strip()
+    if not check_totp(code, secret):
+        _audit_role_mutation(
+            action=action,
+            actor=actor,
+            tenant_id=tenant_id,
+            target_id=target_id,
+            role=requested_role,
+            outcome="denied",
+            reason="invalid-or-missing-totp",
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                "step_up_required: assigning an admin/supremeadmin role requires a valid "
+                "6-digit TOTP in the 'X-MCP-Step-Up' header."
+            ),
+        )
+
+
+def _audit_role_mutation(
+    *,
+    action: str,
+    actor: str,
+    tenant_id: str,
+    target_id: str | None,
+    role: str | None,
+    outcome: str,
+    reason: str | None = None,
+) -> None:
+    """append-only audit — কাঁচা টোকেন বা TOTP কোড কখনো log হয় না।"""
+    audit_tool_call(
+        tool_name=f"mcp_hub.{action}",
+        decision=outcome.upper(),
+        risk_level="R4",
+        error=reason,
+        tenant_id=tenant_id,
+        agent_id=actor or "unknown",
+        client_role=role or "unknown",
+        provider="mcp-hub",
+        result_status="ok" if outcome == "allowed" else "denied",
+        result_ref=target_id,
+        hitl_required=role in PRIVILEGED_ROLES,
+    )
 
 
 def _new_client_token() -> tuple[str, str, str]:
@@ -377,9 +493,21 @@ async def create_client(
     body: ClientCreateBody,
     user: dict = Depends(get_current_user_token),
     session: AsyncSession = Depends(get_db_session),
+    x_mcp_step_up: str | None = Header(default=None, alias="X-MCP-Step-Up"),
 ) -> dict:
-    """Register an AI client. The plaintext token appears in THIS response only."""
+    """Register an AI client. The plaintext token appears in THIS response only.
+
+    admin/supremeadmin role দিতে চাইলে ২য় স্তর (TOTP step-up) বাধ্যতামূলক।
+    """
     tenant_id, owner_email = _hub_identity(user)
+    actor = str(user.get("email") or user.get("sub") or "unknown")
+    _require_privileged_step_up(
+        body.role,
+        step_up_code=x_mcp_step_up,
+        actor=actor,
+        tenant_id=tenant_id,
+        action="create_client",
+    )
     tenant = await _get_or_create_tenant(session, tenant_id, owner_email)
 
     active_count = await _count_active_clients(session, tenant_id)
@@ -414,6 +542,15 @@ async def create_client(
     await session.refresh(client)
 
     logger.info(f"[mcp-hub] client {client.token_prefix}… created for tenant={tenant_id}")
+    # audit 2026-12-07: credential mint-এর append-only প্রমাণ (role সহ, token ছাড়া)।
+    _audit_role_mutation(
+        action="create_client",
+        actor=actor,
+        tenant_id=tenant_id,
+        target_id=client.id,
+        role=client.role,
+        outcome="allowed",
+    )
     return {**_client_dict(client), "token": token}
 
 
@@ -423,9 +560,22 @@ async def update_client(
     body: ClientUpdateBody,
     user: dict = Depends(get_current_user_token),
     session: AsyncSession = Depends(get_db_session),
+    x_mcp_step_up: str | None = Header(default=None, alias="X-MCP-Step-Up"),
 ) -> dict:
-    """Role/provider update only — cross-tenant objects are 404 (not 403)."""
+    """Role/provider update only — cross-tenant objects are 404 (not 403).
+
+    admin/supremeadmin-এ প্রমোট করতে ২য় স্তর (TOTP step-up) বাধ্যতামূলক।
+    """
     tenant_id, _ = _hub_identity(user)
+    actor = str(user.get("email") or user.get("sub") or "unknown")
+    _require_privileged_step_up(
+        body.role,
+        step_up_code=x_mcp_step_up,
+        actor=actor,
+        tenant_id=tenant_id,
+        action="update_client_role",
+        target_id=client_id,
+    )
     client = await _get_tenant_client(session, tenant_id, client_id)
 
     if body.role is None and body.provider is None:
@@ -440,6 +590,15 @@ async def update_client(
         client.provider = body.provider.strip().lower()[:50]
     await session.commit()
     await session.refresh(client)
+    if body.role is not None:
+        _audit_role_mutation(
+            action="update_client_role",
+            actor=actor,
+            tenant_id=tenant_id,
+            target_id=client.id,
+            role=client.role,
+            outcome="allowed",
+        )
     return _client_dict(client)
 
 

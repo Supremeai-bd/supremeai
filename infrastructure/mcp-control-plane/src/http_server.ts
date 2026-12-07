@@ -30,11 +30,13 @@ import {
 } from "./lib/mcp_rate_limit.js";
 import { registerAllTools } from "./tools/index.js";
 import { RequestContextStore, type UserRole } from "./policy/auth.context.js";
-import { verifyStepUpCode } from "./policy/step_up.js";
+import { hasActiveStepUp, isStepUpEnforced, verifyStepUpCode } from "./policy/step_up.js";
+import { ROLE_LADDER } from "./policy/roles.js";
+import { recordSlotAudit } from "./policy/slot-audit.js";
 import { getServiceDescriptors } from "./service-circles.js";
 import { nowTimestamp, timestampDetails, withTimestamp } from "./lib/timestamps.js";
 import { deriveWatchdog, recordWatchdogAlarm } from "./health/watchdog.js";
-import { approveClient, changeClientProfile, changeClientProvider, changeClientRole, countClientsByTenant, defaultClientScopes, getClient, initClientRegistry, listClients, registerClient, resolveClient, revokeClient, rotateClient, roleAllows, scopeAllows, type ExternalClient } from "./policy/client-registry.js";
+import { approveClient, changeClientProfile, changeClientProvider, changeClientRole, clientCredentialId, countClientsByTenant, defaultClientScopes, getClient, initClientRegistry, listClients, registerClient, resolveClient, revokeClient, rotateClient, roleAllows, scopeAllows, type ExternalClient } from "./policy/client-registry.js";
 import { extractClientInfoName, recordPresence, listWorkforce, registerIoredis } from "./registry/mcp_presence.js";
 import { createBuiltinManifest } from "./registry/mcp.contracts.js";
 import { autoRegisterGuestClient, clientIpFor, isValidClientName } from "./policy/auto-register.js";
@@ -328,9 +330,12 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
     // এখনই grant জারি (verify + replay-guard); একই রিকোয়েস্টের পরবর্তী
     // privileged tool-কল এই grant-ই কভার করে। অবৈধ কোড = নীরব-অগ্রাহ্য নয়,
     // grant নেই — capabilityDenial পরে fail-closed deny করবে।
-    if (client?.id) {
+    // Audit fix 2026-12-07: env admin key (MCP_ADMIN_KEY) holder-এরও step-up
+    // principal দরকার — নাহলে admin-only route-গুলোর নতুন gate কখনো পাসই করত না।
+    const stepUpPrincipal = client?.id ?? (isGlobalAdmin ? "env-admin-key" : undefined);
+    if (stepUpPrincipal) {
       const stepUpCode = String(req.headers["x-mcp-step-up"] ?? "").trim();
-      if (stepUpCode) void verifyStepUpCode(client.id, stepUpCode);
+      if (stepUpCode) void verifyStepUpCode(stepUpPrincipal, stepUpCode);
     }
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "no-referrer");
@@ -431,6 +436,42 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
       verifyTenantAdminToken(String(req.headers["x-tenant-id"]), String(req.headers["x-tenant-admin-token"]))
     );
     const canAccessProtectedRoute = role === "admin" || (pathname.startsWith("/clients") && (isTenantAdminByHeader || isGlobalAdmin));
+
+    // ── #1135 ফেজ ২ + audit fix 2026-12-07: privileged admin action-এ ২য় স্তর ──
+    // admin/supremeadmin authority দিয়ে tenant তৈরি, kill-switch বা অ্যাপ্রুভাল
+    // resolve করা মানে সর্বোচ্চ ক্ষমতা প্রয়োগ; token চুরি হলে সেটাই যথেষ্ট হওয়া
+    // উচিত নয়। তাই env MCP_ADMIN_KEY (recovery lane) ছাড়া প্রতিটি admin-only
+    // route-এ TOTP step-up grant বাধ্যতামূলক — `x-mcp-step-up` হেডারে বৈধ কোড
+    // এলে উপরের verifyStepUpCode() ইতিমধ্যেই grant দিয়েছে (client.id বা
+    // env-admin-key principal-এ)। Sign করা approval-link নিজেই এক-বারের
+    // ক্রেডেনশিয়াল, তাই সেখানে লাগবে না।
+    if (
+      adminOnlyRoute &&
+      !isSignedApprovalLink &&
+      isStepUpEnforced() &&
+      !(stepUpPrincipal && hasActiveStepUp(stepUpPrincipal))
+    ) {
+      recordSlotAudit({
+        slotId: client?.id,
+        credentialId: client?.id,
+        role: role ?? undefined,
+        operation: "admin",
+        tool: pathname,
+        outcome: "denied",
+        reason: "step-up-grant-missing",
+        clientIp: clientIpFor(req),
+        tenantId,
+      });
+      res.writeHead(403, { "Content-Type": "application/json", "WWW-Authenticate": "Bearer" });
+      res.end(
+        JSON.stringify({
+          error:
+            "Forbidden: this admin endpoint requires a valid TOTP step-up — send a current 6-digit code in the 'x-mcp-step-up' header (#1135).",
+          code: "step_up_required",
+        }),
+      );
+      return;
+    }
 
     if (adminOnlyRoute && !canAccessProtectedRoute && !isSignedApprovalLink) {
       res.writeHead(role ? 403 : 401, { "Content-Type": "application/json", "WWW-Authenticate": "Bearer" });
@@ -745,7 +786,11 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
         try {
           const input = JSON.parse(body || "{}");
           if (typeof input.name !== "string" || !input.name.trim()) throw new Error("name is required");
-          if (!["viewer", "agent", "admin"].includes(input.role)) throw new Error("role must be viewer, agent, or admin");
+          // Audit fix 2026-12-07: ৪-স্তর ল্যাডার SSOT থেকে — আগে admin/supremeadmin
+          // mint-ই করা যেত না (schema ডাকে ৪টা, HTTP দিত ৩টা)।
+          if (!(ROLE_LADDER as readonly string[]).includes(input.role)) {
+            throw new Error(`role must be one of: ${ROLE_LADDER.join(", ")}`);
+          }
           const provider = typeof input.provider === "string" && input.provider.trim() ? input.provider.trim() : "generic";
           const protocol = ["streamable-http", "sse", "stdio", "custom"].includes(input.protocol) ? input.protocol : "streamable-http";
           // Tenant isolation: client токен создаётся в tenant вызывающего.
@@ -754,6 +799,17 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
             : tenantId;
           const toolProfile = isValidToolProfile(input.toolProfile) ? input.toolProfile : undefined;
           const result = registerClient(input.name.trim(), input.role, input.scopes ?? defaultClientScopes(input.role), input.expiresAt, provider, protocol, targetTenant, undefined, toolProfile);
+          // Audit fix 2026-12-07: "কে কাকে কোন role-এ বানালো" — append-only প্রমাণ।
+          recordSlotAudit({
+            slotId: result.client.id,
+            credentialId: clientCredentialId(result.client.id),
+            role: result.client.role,
+            operation: "admin",
+            tool: "POST /clients",
+            outcome: "allowed",
+            clientIp: clientIpFor(req),
+            tenantId: targetTenant,
+          });
           res.writeHead(201, { "Content-Type": "application/json", "Cache-Control": "no-store" });
           res.end(JSON.stringify(withTimestamp({ ...result, tenantId: targetTenant })));
         } catch (error: any) { res.writeHead(400, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: error.message })); }
@@ -782,8 +838,22 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
           const input = JSON.parse(body || "{}");
           let client;
           if (input.role) {
-            if (!["viewer", "agent", "admin"].includes(input.role)) throw new Error("role must be viewer, agent, or admin");
+            if (!(ROLE_LADDER as readonly string[]).includes(input.role)) {
+              throw new Error(`role must be one of: ${ROLE_LADDER.join(", ")}`);
+            }
             client = changeClientRole(id, input.role, scope);
+            if (client) {
+              recordSlotAudit({
+                slotId: id,
+                credentialId: clientCredentialId(id),
+                role: client.role,
+                operation: "admin",
+                tool: "PATCH /clients (role)",
+                outcome: "allowed",
+                clientIp: clientIpFor(req),
+                tenantId: isGlobalAdmin ? client.tenantId : tenantId,
+              });
+            }
           } else if (input.provider) {
             client = changeClientProvider(id, String(input.provider), scope);
           } else if ("toolProfile" in input) {
@@ -1135,7 +1205,12 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
       res.once("close", dropSession);
       sseTransport.onclose = dropSession;
       try {
-        const effectiveGlobalAdmin = isGlobalAdmin || (authenticated && activeRole === "admin");
+        // Audit fix 2026-12-07 (tenant isolation): আগে `authenticated && role === "admin"`
+        // মানেই global-admin ধরা হতো — অর্থাৎ যেকোনো registry-admin client (যার
+        // tenant_admin token ছাড়া authority থাকা উচিত নয়) সব tenant-এ ঢুকে পড়ত।
+        // এখন global admin শুধুই env-key holder (resolveCaller-এ সিদ্ধান্ত, MCP_ADMIN_KEY);
+        // registry admin = তার নিজের tenant-এর admin। tenantId "*" আর কখনো নীরবে দেওয়া হয় না।
+        const effectiveGlobalAdmin = isGlobalAdmin;
         await RequestContextStore.run({ role: activeRole, accessMode, authenticated, tenantBound: Boolean(effectiveClient?.id), clientId: effectiveClient?.id, scopes, toolProfile: effectiveClient?.toolProfile, isGlobalAdmin: effectiveGlobalAdmin, tenantId: effectiveGlobalAdmin ? "*" : tenantId, slotId: session.slotId, slotVerified: session.slotVerified, credentialId: session.credentialId }, async () => {
           await sseServer.connect(sseTransport);
         });
@@ -1435,7 +1510,10 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
           try { writeJson(res, 503, { jsonrpc: "2.0", error: { code: -32000, message: "MCP session could not be established" }, id: null }); } catch (err) { console.error(err instanceof Error ? err.name : "error"); }
           return;
         }
-        const effectiveGlobalAdmin = isGlobalAdmin || (initAuthenticated && initRole === "admin");
+        // Audit fix 2026-12-07: effectiveGlobalAdmin-এর পুরোনো `|| (initAuthenticated && initRole === "admin")`
+        // শাখা সরানো হয়েছে — shared setUp/POST path-এর নিজস্ব (আরও কঠোর) principal নিয়মে।
+        // registry-admin কখনো tenant_id="*" পাবে না (tenant isolation)।
+        const effectiveGlobalAdmin = isGlobalAdmin;
         await RequestContextStore.run({ role: initRole, accessMode: initAccessMode, authenticated: initAuthenticated, tenantBound: Boolean(effectiveClient?.id), clientId: effectiveClient?.id, scopes: initScopes, toolProfile: effectiveClient?.toolProfile, isGlobalAdmin: effectiveGlobalAdmin, tenantId: effectiveGlobalAdmin ? "*" : tenantId, slotId: session.slotId, slotVerified: session.slotVerified, credentialId: session.credentialId }, async () => {
           await httpTransport.handleRequest(req, res, parsedBody);
         });

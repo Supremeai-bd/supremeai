@@ -34,9 +34,49 @@ const grants = new Map<string, StepUpGrant>();
 /** ব্যবহৃত কাউন্টার (replay বাসাবৃত্তি): principalId → Set<counter> */
 const usedCounters = new Map<string, Set<number>>();
 
+/**
+ * Audit fix 2026-12-07 (silent fail-open): deployment-এ (render.yaml, .env.example)
+ * সেট করা নাম `SUPREMEAI_ADMIN_TOTP_SECRET`, কিন্তু এই ফাইল শুধু
+ * `MCP_ADMIN_TOTP_SECRET` পড়ত — ফলে ২য় স্তরের gate সেট থাকা সত্ত্বেও নীরবে OFF
+ * ছিল (কোনো warning নেই)। এখন canonical নাম আগে, তারপর Tower-নাম, তারপর
+ * legacy alias — তিনটার মধ্যে যেটা আগে পাওয়া যায় সেটাই SSOT।
+ * আউটপুট কখনো খালি-স্ট্রিং নয়; না থাকলে null (fail-closed ডাক-পথের দায়িত্ব)।
+ */
+export const ADMIN_TOTP_SECRET_ENVS = [
+  "SUPREMEAI_ADMIN_TOTP_SECRET",
+  "MCP_ADMIN_TOTP_SECRET",
+  "ADMIN_TOTP_SECRET",
+] as const;
+
 export function getAdminTotpSecret(): string | null {
-  const secret = (process.env.MCP_ADMIN_TOTP_SECRET ?? "").trim();
-  return secret ? secret : null;
+  for (const name of ADMIN_TOTP_SECRET_ENVS) {
+    const value = (process.env[name] ?? "").trim();
+    if (value) return value;
+  }
+  return null;
+}
+
+/**
+ * Boot-time honesty (#2724 spirit): কোন env থেকে secret পাওয়া গেল সেটা লগ করা হয়,
+ * আর কোনো secret না থাকলে LOUD warning — নীরব-নিষ্ক্রিয় gate নয়।
+ * `MCP_ADMIN_TOTP_REQUIRED=false` break-glass হলে সেটাও স্পষ্ট বলা হয়।
+ */
+export function stepUpBootReport(): { secretFrom: string | null; enforced: boolean; breakGlass: boolean } {
+  const secretFrom = ADMIN_TOTP_SECRET_ENVS.find((name) => (process.env[name] ?? "").trim()) ?? null;
+  const breakGlass = process.env.MCP_ADMIN_TOTP_REQUIRED === "false";
+  const enforced = Boolean(secretFrom) && !breakGlass;
+  if (!secretFrom) {
+    console.error(
+      "[step-up] ⚠️  কোনো admin TOTP secret নেই (" +
+        ADMIN_TOTP_SECRET_ENVS.join(" | ") +
+        ") — admin/supremeadmin ২য় স্তরের authentication নিষ্ক্রিয়।",
+    );
+  } else if (breakGlass) {
+    console.error(`[step-up] ⚠️  BREAK-GLASS: MCP_ADMIN_TOTP_REQUIRED=false — step-up নিষ্ক্রিয় (secret=${secretFrom})`);
+  } else {
+    console.error(`[step-up] step-up enforced (secret=${secretFrom})`);
+  }
+  return { secretFrom, enforced, breakGlass };
 }
 
 /** Enforcement ON যখন সিক্রেট আছে এবং break-glass পতাকা স্পষ্টভাবে false নয়। */
