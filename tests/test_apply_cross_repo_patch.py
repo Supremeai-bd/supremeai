@@ -202,6 +202,55 @@ def test_token_push_env_replaces_checkout_header_without_putting_token_in_argv(m
     assert env["GIT_CONFIG_VALUE_2"] == f"AUTHORIZATION: basic {expected}"
 
 
+def test_cleanup_push_auth_belt_unsets_checkout_header_and_sets_cred_helper(tmp_path: Path, monkeypatch):
+    """বাংলা (২০২৬-১২-০৭ main Sync-লাল root-fix): push-এর আগে checkout-এর read-only extraheader
+    local-ভাবে unset এবং GH_TOKEN-পাঠ credential helper বসতে হবে; token কোনো argv-তে নয়।"""
+    import scripts.ci.apply_cross_repo_patch as mod
+
+    patch = tmp_path / ".patches" / "public" / "y.patch"
+    patch.parent.mkdir(parents=True)
+    patch.write_text("diff --git a/a b/a\n")
+    monkeypatch.setenv("GH_TOKEN", "PAT_FIXTURE")
+    monkeypatch.setattr(mod, "sync_pr_state", lambda *a, **k: "new")
+    calls = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(mod.subprocess, "run", fake_run)
+    assert mod.create_source_cleanup_pr("Supremeai-bd/supremeai", [patch], source_dir=tmp_path) is True
+    unset = [c for c in calls if c[:4] == ["git", "config", "--local", "--unset-all"]]
+    helper = [c for c in calls if c[:3] == ["git", "config", "--local"] and "credential.helper" in c]
+    push_idx = next(i for i, c in enumerate(calls) if c[:2] == ["git", "push"])
+    assert unset and unset[0][-1] == mod._GITHUB_AUTH_HEADER_KEY
+    assert helper and "$GH_TOKEN" in helper[0][-1]
+    # বাংলা মন্তব্য: unset ও helper অবশ্যই push-এর আগে বসবে।
+    assert calls.index(unset[0]) < push_idx and calls.index(helper[0]) < push_idx
+    assert all("PAT_FIXTURE" not in part for c in calls for part in c)
+
+
+def test_cleanup_failure_paths_emit_error_annotations(tmp_path: Path, monkeypatch, capsys):
+    """বাংলা: cleanup-এর যেকোনো উপ-ধাপ ভেঙে গেলে check-run annotation (::error::) ছাড়া নীরব ফেল নয়।"""
+    import scripts.ci.apply_cross_repo_patch as mod
+
+    patch = tmp_path / ".patches" / "public" / "z.patch"
+    patch.parent.mkdir(parents=True)
+    patch.write_text("diff --git a/a b/a\n")
+    monkeypatch.setenv("GH_TOKEN", "PAT_FIXTURE")
+    monkeypatch.setattr(mod, "sync_pr_state", lambda *a, **k: "new")
+
+    def failing_push(cmd, **kwargs):
+        if cmd[:2] == ["git", "push"]:
+            raise subprocess.CalledProcessError(128, cmd, output="", stderr="remote: error: GH013")
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(mod.subprocess, "run", failing_push)
+    assert mod.create_source_cleanup_pr("Supremeai-bd/supremeai", [patch], source_dir=tmp_path) is False
+    out = capsys.readouterr().out
+    assert "::error title=cleanup::" in out and "git commit/push failed" in out
+
+
 def test_cleanup_push_uses_the_pat_env_and_never_the_bare_checkout_token(tmp_path: Path, monkeypatch):
     """বাংলা: cleanup branch push-এ PAT env যায়; token কখনো argv-তে নয় (log/exception-এ ফাঁস নয়)।"""
     import scripts.ci.apply_cross_repo_patch as mod
