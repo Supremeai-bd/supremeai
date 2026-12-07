@@ -222,7 +222,12 @@ jobs:
       execution_tier: ${{ steps.runner-check.outputs.execution_tier }}
       is_local_online: ${{ steps.runner-check.outputs.is_local_online }}
     steps:
-      - uses: ./.github/actions/python-setup
+      # বাংলা: clean runner-এ local setup action-ও checkout-এর আগে load হয় না।
+      # Bootstrap-এ composite-এর একই pinned upstream actions সরাসরি ব্যবহার করি।
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Check 4-Level Execution Hierarchy

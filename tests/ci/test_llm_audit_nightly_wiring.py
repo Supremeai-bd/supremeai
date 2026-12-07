@@ -47,3 +47,47 @@ def test_existing_daily_key_arm_owns_bounded_audit_and_history():
     assert not any(
         "llm" in name.lower() and "audit" in name.lower() for name in data["jobs"]
     )
+
+
+def test_nightly_preflight_bootstraps_before_loading_repository_code():
+    # বাংলা: clean hosted runner-এ checkout-এর আগে repo-local action load করা যায় না।
+    data = yaml.load(
+        (ROOT / ".github/workflows/ops-maintenance.yml").read_text(),
+        Loader=yaml.BaseLoader,
+    )
+    job = data["jobs"]["resolve-execution-tier"]
+    steps = job["steps"]
+    checkout = [
+        i
+        for i, step in enumerate(steps)
+        if step.get("uses", "").startswith("actions/checkout@")
+    ]
+    assert checkout, (
+        "preflight needs an external checkout before any repository-local code"
+    )
+    local_code = [
+        i
+        for i, step in enumerate(steps)
+        if step.get("uses", "").startswith("./")
+        or "scripts/ci/resolve_execution_tier.py" in step.get("run", "")
+    ]
+    assert local_code and checkout[0] < min(local_code)
+    setup = next(
+        i
+        for i, step in enumerate(steps)
+        if step.get("uses", "").startswith("actions/setup-python@")
+    )
+    assert checkout[0] < setup < min(local_code)
+    assert steps[checkout[0]]["with"]["persist-credentials"] == "false"
+    assert (
+        job["outputs"]["execution_tier"]
+        == "${{ steps.runner-check.outputs.execution_tier }}"
+    )
+    assert (
+        job["outputs"]["is_local_online"]
+        == "${{ steps.runner-check.outputs.is_local_online }}"
+    )
+    assert "refs/heads/main" in job["if"]
+    tier_check = next(step for step in steps if step.get("id") == "runner-check")
+    assert tier_check["env"]["ALLOW_LOCAL_CI"] == "true"
+    assert tier_check["env"]["GH_TOKEN"]
