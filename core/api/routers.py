@@ -480,6 +480,12 @@ ALL_ROUTERS = [
     # identity verified JWT থেকে derive হয় (get_current_user_token); ownership
     # enforcement রাউট-লেভেলেই (foreign run → 404, missions parity)।
     {"path": "runs.api", "prefix": "", "is_critical": False},
+    # ── #1796 ধাপ ২: Long-task runner — /api/v1/long-tasks/* রাউটার নিজস্ব prefix
+    # সহ আসে, তাই registry prefix ""। Identity verified JWT (get_current_user_token)
+    # route-level; কোনো admin surface নয় — runner নিজে worker_service-র single-service
+    # boundary contract মেনে in-process asyncio job চালায় (StateGraph + durable
+    # checkpoint backend — #1796 ধাপ ১)।
+    {"path": "api.routes.long_tasks", "prefix": "", "is_critical": False},
     # ── MESH-1 (#939): Tower presence endpoint — multi-agent mesh foundation
     # (Phase A, P1-high)। রাউটার নিজস্ব prefix (/api/v1/nodes) সহ আসে, তাই
     # registry prefix "" (নইলে URL দ্বিগুণ হয়ে যায়)। এই endpoints presence

@@ -10,7 +10,7 @@ from core.config import settings
 from core.intent import IntentClassifier
 from core.monitoring.logging_config import logger
 from core.runs.graph_checkpointer import InMemoryGraphCheckpointer, build_graph_checkpointer
-from core.runs.stategraph import END, StateGraph, StateGraphError
+from core.runs.stategraph import END, StateGraph, StateGraphError, map_graph_final_state
 from tools.security_tools.vpn_switcher import VPNRotator
 
 # বাংলা: পুরোনো local alias — বাহ্যিক কোনো test/helper যদি পুরোনো নাম ধরে,
@@ -165,27 +165,7 @@ class AutonomousTaskOrchestrator:
             )
             return self._execute_task_single_shot(task, task_type)
 
-        raw = final.get("raw") or {}
-        attempts = int(final.get("attempts", 0)) + 1
-        if raw.get("success"):
-            return {
-                "success": True,
-                "completed": True,
-                "current_step": "completed",
-                "result": raw.get("text", ""),
-                "cost": raw.get("cost", 0.0),
-                "provider": raw.get("provider"),
-                "engine": "stategraph",
-                "attempts": attempts,
-            }
-        return {
-            "success": False,
-            "result": raw.get("error", "Unknown upstream error"),
-            "cost": raw.get("cost", 0.0),
-            "provider": raw.get("provider"),
-            "engine": "stategraph",
-            "attempts": attempts,
-        }
+        return map_graph_final_state(final)
 
     def _execute_task_single_shot(self, task: str, task_type: str = "general") -> dict[str, Any]:
         """Pre-graph behaviour — in-loop safety valve and engine-error fallback."""

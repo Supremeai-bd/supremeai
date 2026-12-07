@@ -45,6 +45,36 @@ def list_append_reducer(current: list[Any] | None, new_items: list[Any] | Any) -
     return base
 
 
+def map_graph_final_state(final: dict[str, Any]) -> dict[str, Any]:
+    """Map a graph final state to the ``execute_task`` result contract.
+
+    SSOT (issue #1796): the orchestrator's graph path and the long-task runner
+    both translate engine output with the exact same additive ``engine`` /
+    ``attempts`` keys — one implementation, two consumers.
+    """
+    raw = final.get("raw") or {}
+    attempts = int(final.get("attempts", 0)) + 1
+    if raw.get("success"):
+        return {
+            "success": True,
+            "completed": True,
+            "current_step": "completed",
+            "result": raw.get("text", ""),
+            "cost": raw.get("cost", 0.0),
+            "provider": raw.get("provider"),
+            "engine": "stategraph",
+            "attempts": attempts,
+        }
+    return {
+        "success": False,
+        "result": raw.get("error", "Unknown upstream error"),
+        "cost": raw.get("cost", 0.0),
+        "provider": raw.get("provider"),
+        "engine": "stategraph",
+        "attempts": attempts,
+    }
+
+
 class CompiledGraph:
     """Executable graph compiled from a StateGraph specification."""
 
@@ -205,9 +235,6 @@ class CompiledGraph:
                 self._save_checkpoint(run_id, current_node, state, iteration)
                 return state
 
-            # Save step checkpoint
-            self._save_checkpoint(run_id, current_node, state, iteration)
-
             # 5. Resolve Next Node
             if current_node in self.conditional_edges:
                 condition_fn, path_map = self.conditional_edges[current_node]
@@ -227,6 +254,18 @@ class CompiledGraph:
                 next_node = self.edges[current_node]
             else:
                 next_node = END
+
+            # Save step checkpoint — AFTER next-node resolution so the snapshot
+            # carries ``__resume_point__`` (issue #1796 step 2): a crash between
+            # nodes must resume at the PENDING node, not fall back to the entry
+            # point and re-run completed (possibly paid) work. The snapshot is a
+            # copy — the live state stays clean of the resume marker.
+            if next_node != END:
+                snapshot = dict(state)
+                snapshot["__resume_point__"] = next_node
+                self._save_checkpoint(run_id, current_node, snapshot, iteration)
+            else:
+                self._save_checkpoint(run_id, current_node, state, iteration)
 
             current_node = next_node
 
