@@ -57,6 +57,10 @@ import { createAdminIncidentsRoutes, type AdminIncidentsDeps } from './routes/ad
 import { createAdminControlPlaneRoutes, type ControlPlaneDeps } from './routes/adminControlPlane';
 import { createAdminSecurityRoutes, type AdminSecurityDeps } from './routes/adminSecurity';
 import { createAdminToolAccessRoutes, type AdminToolAccessDeps } from './routes/adminToolAccess';
+import { createAdminCustomersRoutes, type AdminCustomersDeps } from './routes/adminCustomers';
+import { createAdminPlatformRoutes, type AdminPlatformDeps } from './routes/adminPlatform';
+import { createAdminProvidersRoutes, type AdminProvidersDeps } from './routes/adminProviders';
+import { createAdminSystemRoutes, type AdminSystemDeps } from './routes/adminSystem';
 
 /** দুই রানটাইমেই env হলো string ম্যাপ (Cloudflare `context.env` / Node `process.env`)। */
 export type ApiBindings = Record<string, string | undefined>;
@@ -149,6 +153,28 @@ export interface ApiDeps {
   adminSecurity?: AdminSecurityDeps | (() => AdminSecurityDeps);
   adminToolAccess?: AdminToolAccessDeps | (() => AdminToolAccessDeps);
   /**
+   * `/api/admin/customers` + `/api/admin/{config,overview,feature-flags,
+   * models/policy,auth/verify}` (W7): L358 guard Hono path দেখে না →
+   * in-route area authenticate; holder `server/adminPlatformNodeDeps.ts`
+   * install করে (server.ts)। না দিলে auth-less (ইউনিট-হার্নেস)।
+   */
+  adminCustomers?: AdminCustomersDeps | (() => AdminCustomersDeps);
+  adminPlatform?: AdminPlatformDeps | (() => AdminPlatformDeps);
+  /**
+   * `/api/admin/providers` + `/api/admin/infisical/*` (W8): L358 guard Hono
+   * path দেখে না → in-route area authenticate; holder
+   * `server/adminProvidersNodeDeps.ts` install করে (server.ts)। না দিলে
+   * auth-less (ইউনিট-হার্নেস)।
+   */
+  adminProviders?: AdminProvidersDeps | (() => AdminProvidersDeps);
+  /**
+   * `/api/admin/schema-parity*`, `/api/schema-parity*` ও `/api/admin/llm-gateway*`
+   * (W9): L358/L366 guard দুটোই L164 Hono mount-এর পরে → in-route area auth
+   * (admin 600, parity 60/মিনিট); holder `server/adminSystemNodeDeps.ts`
+   * install করে (server.ts)। না দিলে auth-less (ইউনিট-হার্নেস)।
+   */
+  adminSystem?: AdminSystemDeps | (() => AdminSystemDeps);
+  /**
    * Node নিজেই Edge-এর core upstream (`/api/transcribe`, `/api/avatar/analyze-face`) — relay করলে
    * নিজের কাছেই loop হতো, তাই Node সরাসরি লোকাল tier চালায়। Edge-এ (না দিলে) আগে core relay।
    */
@@ -194,6 +220,14 @@ export function createApiApp(deps: ApiDeps = {}): Hono<ApiEnv> {
   // দিলে Edge honoAdapter-এ mountই হয় না।
   if (deps.adminSecurity) app.route('/', createAdminSecurityRoutes(deps.adminSecurity));
   if (deps.adminToolAccess) app.route('/', createAdminToolAccessRoutes(deps.adminToolAccess));
+  // W7 admin customers + platform: Node-only (Edge relay-first) — deps না
+  // দিলে Edge honoAdapter-এ mountই হয় না।
+  if (deps.adminCustomers) app.route('/', createAdminCustomersRoutes(deps.adminCustomers));
+  if (deps.adminPlatform) app.route('/', createAdminPlatformRoutes(deps.adminPlatform));
+  // W8 admin providers + Infisical vault: Node-only (Edge relay-first)।
+  if (deps.adminProviders) app.route('/', createAdminProvidersRoutes(deps.adminProviders));
+  // W9 admin system (schema parity + LLM gateway): Node-only (Edge relay-first)।
+  if (deps.adminSystem) app.route('/', createAdminSystemRoutes(deps.adminSystem));
   app.route('/', createChatTitleRoutes(deps));
   app.route('/', createLlmLatencyRoutes(deps));
   app.route('/', createTtsRoutes(deps));
