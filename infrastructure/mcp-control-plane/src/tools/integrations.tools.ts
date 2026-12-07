@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { prepareIssueLabels } from "../lib/issue_label_policy.js";
 import { wakeIssueLifecycle } from "../lib/issue_lifecycle.js";
 import { secretMetadataOnly } from "../lib/key_probe.js";
@@ -222,6 +223,86 @@ export function assertSafeFilePath(path: string, tool: string): void {
   }
 }
 
+// ── github.push_file HITL policy (2026-12-07 audit P0) ─────────────────────
+// বাংলা মন্তব্য: Constitution rule 11 এজেন্টকে নিজের কাজের ব্রাঞ্চে স্বয়ংক্রিয় লেখার
+// অনুমতি দেয় — মানব-গেট merge-এ (merge_pr HITL + CI)। কিন্তু আগে push_file শুধু
+// main/master আটকাত, তাই এজেন্ট (ক) অন্য কারো ব্রাঞ্চে (arena/*, sync/*, mirror/*,
+// release/*, অন্য contributor-এর PR ব্রাঞ্চ) লিখতে পারত, আর (খ) feature ব্রাঞ্চে
+// `.github/workflows/*` বদলে একটা same-repo PR-এ repo secret-সহ কোড চালাতে পারত —
+// কোনো মানুষ ছাড়াই। এখন:
+//   • autonomous: শুধু PUSH_FILE_AUTONOMOUS_BRANCH_PREFIXES-এ (agent/, bridge/, feature/)
+//     এবং governance/CI-execution path ছাড়া;
+//   • বাকি সব admin-এর নিচের রোলে HITL, আর অনুমোদন owner/repo/branch/path/content-hash-এ
+//     বাঁধা — এক লেখার অনুমোদন অন্য লেখায় চলে না;
+//   • TOWER_PUSH_FILE_HITL=always হলে admin-এর নিচে প্রতিটা push-এ HITL।
+export const PUSH_FILE_AUTONOMOUS_BRANCH_PREFIXES = ["agent/", "bridge/", "feature/"] as const;
+
+export const PUSH_FILE_GOVERNANCE_PATH_PATTERNS: readonly RegExp[] = [
+  /^\.github\//i, // workflows/actions run with repo secrets on same-repo PRs; constitution
+  /(?:^|\/)CODEOWNERS$/i,
+  /(?:^|\/)AGENTS\.md$/i,
+  /^config\/owner_approvers\.json$/i,
+  /^render\.yaml$/i,
+  /^infrastructure\/mcp-control-plane\/src\/policy\//i, // the Tower's own approval/RBAC code
+];
+
+export type PushFileHitlMode = "scoped" | "always";
+
+export function pushFileHitlMode(raw: string | undefined = process.env.TOWER_PUSH_FILE_HITL): PushFileHitlMode {
+  // fail-closed: কেবল "always" বাড়তি কড়া; অজানা/খালি মান = scoped (কখনো "off" নেই)।
+  return (raw ?? "").trim().toLowerCase() === "always" ? "always" : "scoped";
+}
+
+/** Why a push needs human approval (empty = autonomous agent-branch write is allowed). */
+export function pushFileHitlReasons(
+  branch: string | undefined,
+  path: string,
+  mode: PushFileHitlMode = pushFileHitlMode(),
+): string[] {
+  const reasons: string[] = [];
+  const b = (branch ?? "").trim().toLowerCase().replace(/^refs\/heads\//, "");
+  const normalized = path.replace(/\\/g, "/").replace(/^\.?\/+/, "");
+  if (mode === "always") reasons.push("policy: TOWER_PUSH_FILE_HITL=always");
+  if (!PUSH_FILE_AUTONOMOUS_BRANCH_PREFIXES.some((prefix) => b.startsWith(prefix))) {
+    reasons.push(`branch '${branch ?? ""}' is outside the agent work namespaces (${PUSH_FILE_AUTONOMOUS_BRANCH_PREFIXES.join(", ")})`);
+  }
+  if (PUSH_FILE_GOVERNANCE_PATH_PATTERNS.some((pattern) => pattern.test(normalized))) {
+    reasons.push(`path '${normalized}' is governance/CI-execution sensitive`);
+  }
+  return reasons;
+}
+
+export interface PushFileBinding {
+  owner: string;
+  repo: string;
+  branch: string;
+  path: string;
+  contentSha256: string;
+}
+
+export function pushFileBinding(owner: string, repo: string, branch: string | undefined, path: string, content: string): PushFileBinding {
+  return {
+    owner: owner.trim().toLowerCase(),
+    repo: repo.trim().toLowerCase(),
+    branch: (branch ?? "").trim(),
+    path: path.replace(/\\/g, "/"),
+    contentSha256: createHash("sha256").update(content, "utf8").digest("hex"),
+  };
+}
+
+/** An APPROVED push_file request must have been issued for exactly this write. */
+export function assertPushApprovalBinding(requestId: string, binding: PushFileBinding): void {
+  const bound = globalApprovalManager.getRequest(requestId)?.metadata?.binding as Partial<PushFileBinding> | undefined;
+  const fields: (keyof PushFileBinding)[] = ["owner", "repo", "branch", "path", "contentSha256"];
+  const mismatched = fields.filter((field) => !bound || bound[field] !== binding[field]);
+  if (mismatched.length) {
+    throw new Error(
+      `Forbidden: approval request '${requestId}' was not issued for this exact write ` +
+        `(mismatched: ${mismatched.join(", ")}). Request a fresh approval for this push.`,
+    );
+  }
+}
+
 export async function registerIntegrationTools(server: McpServer): Promise<void> {
   // ── GitHub: Push File & Merge PR ──
   server.tool(
@@ -236,15 +317,46 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
       branch: z.string().optional(),
       sha: z.string().optional().describe("Required when updating an existing file"),
       agentId: z.string().optional().describe("#1099 multi-agent guard: caller agent id — renews your branch claim and blocks writes to another live agent's branch"),
+      approvalRequestId: z
+        .string()
+        .optional()
+        .describe("HITL request ID (already APPROVED by an admin) — needed for writes outside agent/, bridge/, feature/ branches or to governance paths"),
     },
     { readOnlyHint: false, destructiveHint: true },
-    async ({ owner, repo, path, message, content, branch, sha, agentId }) => {
+    async ({ owner, repo, path, message, content, branch, sha, agentId, approvalRequestId }) => {
       try {
         requireAgentOrAbove();
         assertAuthorizedRepo(owner, repo, "github.push_file");
         assertSafeBranch(branch, "github.push_file");
         assertSafeFilePath(path, "github.push_file");
         if (branch) assertBranchWriteAllowed(branch, agentId); // #1099: অন্য-এজেন্টের জীবিত ক্লেইম হলে স্পষ্ট বার্তায় বাধা; নিজেরটা রিনিউ
+
+        // বাংলা মন্তব্য (2026-12-07 audit P0): agent-branch-এর বাইরে বা governance path-এ
+        // লেখার আগে HITL; অনুমোদন এই নির্দিষ্ট লেখায় (repo/branch/path/content) বাঁধা।
+        const reasons = pushFileHitlReasons(branch, path);
+        if (reasons.length) {
+          const binding = pushFileBinding(owner, repo, branch, path, content);
+          const pending = await requestWriteApproval("push_file", {
+            binding, reasons, message, requestedBy: RequestContextStore.getRole(),
+          }, "github", approvalRequestId);
+          if (pending) {
+            // supplied id that is not a matching APPROVED request → fail closed;
+            // no id → hand the agent its request id (merge_pr's equivalent branch
+            // is unreachable because it asserts first — tracked separately).
+            if (approvalRequestId) assertApproved(approvalRequestId, "github", "push_file");
+            return ok({
+              action: "HITL_APPROVAL_REQUIRED",
+              requestId: pending.request.id,
+              approvalRisk: pending.riskLevel,
+              expiresInMs: pending.request.expiresAtMs - Date.now(),
+              owner, repo, branch, path, reasons,
+              instruction:
+                "An admin must approve this request via 'policy.approve'. " +
+                "Then retry this exact call (same content) with approvalRequestId set. No file was written.",
+            });
+          }
+          if (approvalRequestId) assertPushApprovalBinding(approvalRequestId, binding);
+        }
 
         const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
         if (!token) throw new Error("GITHUB_TOKEN / GH_TOKEN not configured");
