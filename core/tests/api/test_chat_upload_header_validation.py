@@ -14,8 +14,10 @@ is rejected rather than parsed with a billion-laughs-capable parser.
 
 from __future__ import annotations
 
-import pytest
+import io
+import zipfile
 
+import pytest
 from core.api.routes.chat_upload import ALLOWED_MIME_TYPES, _validate_image_header
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
@@ -27,6 +29,28 @@ AVIF = b"\x00\x00\x00\x20ftypavif" + b"\x00" * 32
 TIFF_LE = b"II*\x00" + b"\x00" * 32
 TIFF_BE = b"MM\x00*" + b"\x00" * 32
 SVG_SAFE = b'<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>'
+
+# ── ডকুমেন্ট স্যাম্পল (issue #618 ফলো-আপ) ─────────────────────────────────
+DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+PDF_OK = b"%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n%%EOF\n"
+
+
+def _docx_bytes(extra_files: dict[str, str] | None = None, omit_document_xml: bool = False) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("[Content_Types].xml", "<Types/>")
+        if not omit_document_xml:
+            zf.writestr("word/document.xml", "<w:document/>")
+        for name, data in (extra_files or {}).items():
+            zf.writestr(name, data)
+    return buf.getvalue()
+
+
+DOCX_OK = _docx_bytes()
+TXT_OK = "plain text — বাংলা সহ".encode()
+MD_OK = b"# Heading\n\nsome markdown text\n"
+CSV_OK = b"col_a,col_b\n1,2\n"
+JSON_OK = b'{"key": "value", "n": 3}'
 
 
 @pytest.mark.parametrize(
@@ -88,6 +112,13 @@ def test_every_allowed_mime_type_has_a_signature_check():
         "image/bmp": BMP,
         "image/tiff": TIFF_LE,
         "image/avif": AVIF,
+        # ডকুমেন্ট টাইপও একই ইনভ্যারিয়েন্টে (issue #618 ফলো-আপ)
+        "application/pdf": PDF_OK,
+        DOCX_MIME: DOCX_OK,
+        "text/plain": TXT_OK,
+        "text/markdown": MD_OK,
+        "text/csv": CSV_OK,
+        "application/json": JSON_OK,
     }
     for mime_type in ALLOWED_MIME_TYPES:
         assert mime_type in samples, (
@@ -113,3 +144,41 @@ def test_svg_upload_rejected_when_defusedxml_missing(monkeypatch):
     monkeypatch.delitem(sys.modules, "defusedxml", raising=False)
     monkeypatch.delitem(sys.modules, "defusedxml.ElementTree", raising=False)
     assert _validate_image_header(SVG_SAFE, "image/svg+xml") is False
+
+
+# ── ডকুমেন্ট টাইপ (issue #618 ফলো-আপ, CAPABILITY_REALITY_MATRIX §3.10) ──────
+
+
+@pytest.mark.parametrize(
+    ("mime_type", "content"),
+    [
+        ("application/pdf", PDF_OK),
+        (DOCX_MIME, DOCX_OK),
+        (DOCX_MIME, _docx_bytes(extra_files={"word/styles.xml": "<w:styles/>"})),
+        ("text/plain", TXT_OK),
+        ("text/markdown", MD_OK),
+        ("text/csv", CSV_OK),
+        ("application/json", JSON_OK),
+    ],
+)
+def test_real_document_signatures_pass(mime_type, content):
+    assert _validate_image_header(content, mime_type) is True
+
+
+@pytest.mark.parametrize(
+    ("mime_type", "content"),
+    [
+        ("application/pdf", b"not a pdf but definitely long enough"),
+        ("application/pdf", b"%PS-Adobe fake postscript header!"),
+        (DOCX_MIME, b"PK\x03\x04 but not really a zip archive......"),
+        (DOCX_MIME, _docx_bytes(omit_document_xml=True)),  # ZIP, কিন্তু word/document.xml নেই
+        ("text/plain", b"binary\x00with null byte"),
+        ("text/markdown", b"\xff\xfe not valid utf-8 \x80\x81"),
+        ("text/csv", b"\x00\x01\x02\x03"),
+        ("application/json", b"{not json at all!"),
+        ("application/json", b'{"a": 1}\x00'),
+    ],
+)
+def test_spoofed_documents_are_rejected(mime_type, content):
+    """ডেক্লেয়ার্ড MIME-এর সাথে বাইট না মিললে বাতিল — fail-closed (⑭ মতবাদ)।"""
+    assert _validate_image_header(content, mime_type) is False

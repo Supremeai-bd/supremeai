@@ -2347,6 +2347,74 @@ async def list_models():
     return {"object": "list", "data": models_data}
 
 
+async def _tool_loop_upstream(request: Request, body: dict[str, Any], x_supremeai_key: str | None) -> Any:
+    """Tool-loop seam: production-এ _execute_chat_completion-এ রিকার্স
+    (._tool_iteration ফ্ল্যাগে persistence/grounding/trivial বাদ); টেস্ট এই
+    সিলটিই patch করে স্ক্রিপ্টেড upstream রেসপন্স দেয়।"""
+    return await _execute_chat_completion(request, body, x_supremeai_key)
+
+
+async def _run_server_tool_loop(request: Request, body: dict[str, Any], x_supremeai_key: str | None) -> Any:
+    """OpenAI tools semantics-এ সীমিত সার্ভার-সাইড চক্র (execute_tools opt-in)।
+
+    বাংলা: non-stream রিকোয়েস্ট = চূড়ান্ত upstream response-ই ফেরত (হেডার
+    অক্ষত); stream রিকোয়েস্ট = লুপ অভ্যন্তরীণভাবে non-stream চালায়, শেষ
+    উত্তর SSE chunk হিসেবে যায় (chat UI-দের জন্য)।
+    """
+    try:
+        from gateway.service.chat_tool_loop import (
+            completion_to_sse_chunks,
+            run_server_tool_loop,
+        )
+    except ImportError:  # pragma: no cover - flat layout fallback
+        from service.chat_tool_loop import (  # type: ignore[no-redef]
+            completion_to_sse_chunks,
+            run_server_tool_loop,
+        )
+
+    wants_stream = bool(body.get("stream"))
+    final_response, loop_info = await run_server_tool_loop(
+        body, lambda b: _tool_loop_upstream(request, b, x_supremeai_key)
+    )
+
+    # সততা-মেটাডেটা সব ফরমে যোগ: dict সরাসরি; response object হলে পুনর্গঠন।
+    if isinstance(final_response, dict):
+        final_body = dict(final_response)
+        final_body["tool_loop"] = loop_info
+    else:
+        try:
+            parsed = json.loads(final_response.body)
+            final_body = parsed if isinstance(parsed, dict) else {}
+        except Exception:  # noqa: BLE001 - ম্যালফর্মড রেসপন্সেও সৎ টার্মিনাল
+            final_body = {}
+        final_body["tool_loop"] = loop_info
+
+    if not wants_stream:
+        if isinstance(final_response, dict):
+            return final_body
+        keep_headers = {
+            key: value
+            for key, value in getattr(final_response, "headers", {}).items()
+            if key.lower() not in {"content-length", "content-type"}
+        }
+        return JSONResponse(
+            final_body,
+            status_code=getattr(final_response, "status_code", 200),
+            headers=keep_headers,
+        )
+
+    def _sse_iter():
+        for chunk in completion_to_sse_chunks(final_body):
+            yield f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n"
+        yield "data: [DONE]\n\n"
+
+    return StreamingResponse(
+        _sse_iter(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-SupremeAI-Provider": "supremeai-dynamic-squad"},
+    )
+
+
 async def _execute_chat_completion(
     request: Request,
     body: dict,
@@ -2385,11 +2453,17 @@ async def _execute_chat_completion(
     # vision lane), ডকুমেন্ট-টেক্সট + সৎ ব্যর্থতা-নোটিশ context compiler-এর
     # untrusted block-এ যায়। কোনো attachment সাইলেন্টলি হারায় না (CAPABILITY_
     # REALITY_MATRIX §3.10 closure; guards: gateway/tests/test_chat_attachments.py)।
-    attachment_batch = collect_attachments(body.get("messages") or [])
-    if attachment_batch.rejected:
-        raise HTTPException(status_code=400, detail=attachment_batch.rejected)
-    if attachment_batch.image_parts:
-        inject_image_parts(body.get("messages") or [], attachment_batch.image_parts)
+    # Tool-loop iteration-এ (._tool_iteration) পুনরায় সংগ্রহ/ইনজেকশন বন্ধ —
+    # ছবি-পার্ট দুইবার ঢুকবে না।
+    is_tool_iteration = bool(body.get("_tool_iteration"))
+    if is_tool_iteration:
+        attachment_batch = collect_attachments([])
+    else:
+        attachment_batch = collect_attachments(body.get("messages") or [])
+        if attachment_batch.rejected:
+            raise HTTPException(status_code=400, detail=attachment_batch.rejected)
+        if attachment_batch.image_parts:
+            inject_image_parts(body.get("messages") or [], attachment_batch.image_parts)
 
     # ── Trivial-input fast-path ─────────────────────────────────────────────
     # A greeting needs no memory write, no identity anchor and no model. Before
@@ -2420,6 +2494,7 @@ async def _execute_chat_completion(
             and not _stateful
             and not body.get("stream")
             and not attachment_batch.had_attachments
+            and not is_tool_iteration
             else None
         )
     except Exception:  # noqa: BLE001 - the fast-path must never break a request
@@ -2511,8 +2586,10 @@ async def _execute_chat_completion(
     last_user_msg = next((content_text(m.get("content")) for m in reversed(incoming_msgs) if isinstance(m, dict) and m.get("role") == "user"), None)
 
     # 1. Message persistence (Canonical 3-tier memory store & legacy storage)
+    # বাংলা: tool-loop iteration-এ persistence বন্ধ — বাইরের কল ইউজার-বার্তাটি
+    # একবারই জমা রাখে; প্রতি round-trip-এ ডুপ্লিকেট হবে না।
     persisted_message_id = None
-    if conv_id and last_user_msg:
+    if conv_id and last_user_msg and not is_tool_iteration:
         # বাংলা মন্তব্য: মালিকানা যাচাই ব্যর্থ হলে কোনো inference বা মেমোরি mutation নয়।
         if not append_canonical_message:
             raise HTTPException(status_code=503, detail="Conversation storage unavailable")
@@ -2542,7 +2619,7 @@ async def _execute_chat_completion(
         if exc.status_code != 401:
             raise
         registered_user_id = None
-    if (registered_user_id and isinstance(incoming_msgs, list) and incoming_msgs
+    if (not is_tool_iteration and registered_user_id and isinstance(incoming_msgs, list) and incoming_msgs
             and isinstance(incoming_msgs[-1], dict) and incoming_msgs[-1].get("role") == "user"
             and isinstance(incoming_msgs[-1].get("content"), str)):
         if not ingest_consented_personal_memory:
@@ -2554,6 +2631,14 @@ async def _execute_chat_completion(
             raise HTTPException(status_code=503, detail="Personal memory storage unavailable")
 
     trace.mark("persist")
+
+    # ── Server-side tool loop (CAPABILITY_REALITY_MATRIX §4.1, opt-in) ───────
+    # বাংলা: execute_tools + tools থাকলে সীমিত ReAct-চক্র চলে — মডেলের
+    # tool_calls → allowlisted R0 সার্ভার-টুল → ফল ফেরত → চূড়ান্ত উত্তর।
+    # execute_tools ছাড়া রিকোয়েস্টের আচরণ অপরিবর্তিত
+    # (guards: gateway/tests/test_chat_tool_loop.py)।
+    if body.get("execute_tools") and body.get("tools") and not is_tool_iteration:
+        return await _run_server_tool_loop(request, body, x_supremeai_key)
 
     # 2. Server-Side Context Compiler (Phase 1):
     # Injects Core Identity Anchor + Platform Grounding Sheet + 3-Tier Memory + Deterministic Sampling Lock
@@ -2575,9 +2660,13 @@ async def _execute_chat_completion(
             # feed untrusted context blocks. They are independent fetches, so
             # they run CONCURRENTLY (see _fetch_untrusted_web_contexts); each
             # task fails open on its own - any problem means "no block".
-            web_context, url_context = await _fetch_untrusted_web_contexts(
-                body.get("messages", []), fetch_web_context, fetch_url_context
-            )
+            # বাংলা: tool-loop iteration-এ fetch বাদ — ফল history-তে আছে।
+            if is_tool_iteration:
+                web_context, url_context = None, None
+            else:
+                web_context, url_context = await _fetch_untrusted_web_contexts(
+                    body.get("messages", []), fetch_web_context, fetch_url_context
+                )
 
             body["messages"] = await asyncio.to_thread(
                 compile_chat_context,
