@@ -128,3 +128,160 @@ async def test_cloud_sandbox_provider_fail_closed() -> None:
     result = await provider.execute("print('test')", language="python")
     assert result.success is False
     assert "unconfigured" in result.stderr.lower()
+
+
+# ── #1796 ধাপ ৩: real execution, never fabricated success ───────────────────
+
+
+def _mock_transport(handler):  # type: ignore[no-untyped-def]
+    import httpx
+
+    return httpx.MockTransport(handler)
+
+
+@pytest.mark.asyncio
+async def test_cloud_endpoint_returns_real_stdout() -> None:
+    import httpx
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/exec"
+        assert request.headers["Authorization"] == "Bearer bridge-key"
+        return httpx.Response(
+            200, json={"stdout": "real-out", "stderr": "", "exit_code": 0, "sandbox_id": "vm-1"}
+        )
+
+    provider = CloudSandboxProvider(
+        name="bridge",
+        endpoint="https://bridge.example/exec",
+        api_key="bridge-key",
+        transport=_mock_transport(handler),
+    )
+    result = await provider.execute("print('x')", language="python")
+    assert result.success is True
+    assert result.exit_code == 0
+    assert result.stdout == "real-out"
+    assert result.sandbox_id == "vm-1"
+
+
+@pytest.mark.asyncio
+async def test_cloud_endpoint_http_error_fails_closed_not_fabricated() -> None:
+    import httpx
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, json={"error": "bridge down"})
+
+    provider = CloudSandboxProvider(
+        name="bridge",
+        endpoint="https://bridge.example/exec",
+        api_key="k",
+        transport=_mock_transport(handler),
+    )
+    result = await provider.execute("print('x')", language="python")
+    # Regression pin (#1796): আগে configured হলেই ভুয়া success ফেরত হতো।
+    assert result.success is False
+    assert result.exit_code == 1
+    assert "Remote microVM executed" not in result.stdout
+
+
+@pytest.mark.asyncio
+async def test_cloud_endpoint_nonzero_exit_is_failure() -> None:
+    import httpx
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"stdout": "", "stderr": "boom", "exit_code": 3})
+
+    provider = CloudSandboxProvider(
+        name="bridge",
+        endpoint="https://bridge.example/exec",
+        api_key="k",
+        transport=_mock_transport(handler),
+    )
+    result = await provider.execute("raise SystemExit(3)", language="python")
+    assert result.success is False
+    assert result.exit_code == 3
+    assert result.stderr == "boom"
+
+
+@pytest.mark.asyncio
+async def test_e2b_provider_real_create_exec_delete_flow(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    monkeypatch.delenv("SUPREMEAI_CLOUD_SANDBOX_ENDPOINT", raising=False)
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(f"{request.method} {request.url.host}{request.url.path}")
+        if request.method == "POST" and request.url.path == "/sandboxes":
+            assert request.headers["X-API-Key"] == "e2b-test-key"
+            return httpx.Response(201, json={"sandboxID": "sb-test", "domain": "sandbox.e2b.app"})
+        if request.method == "POST" and request.url.path == "/executions":
+            assert request.url.host == "sb-test.sandbox.e2b.app"
+            return httpx.Response(
+                200,
+                json={
+                    "logs": [{"type": "stdout", "line": "hello-e2b"}],
+                    "results": [],
+                    "error": None,
+                },
+            )
+        if request.method == "DELETE":
+            return httpx.Response(204)
+        return httpx.Response(404)
+
+    provider = CloudSandboxProvider(
+        name="e2b", api_key="e2b-test-key", transport=_mock_transport(handler)
+    )
+    result = await provider.execute("print('hello-e2b')", language="python")
+    assert result.success is True
+    assert result.stdout == "hello-e2b"
+    assert result.sandbox_id == "sb-test"
+    assert any(c.startswith("DELETE") for c in calls)  # cleanup happened
+
+
+@pytest.mark.asyncio
+async def test_e2b_execution_error_is_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    monkeypatch.delenv("SUPREMEAI_CLOUD_SANDBOX_ENDPOINT", raising=False)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST" and request.url.path == "/sandboxes":
+            return httpx.Response(201, json={"sandboxID": "sb-test", "domain": "sandbox.e2b.app"})
+        if request.method == "POST" and request.url.path == "/executions":
+            return httpx.Response(
+                200,
+                json={
+                    "logs": [],
+                    "results": [],
+                    "error": {"name": "ValueError", "value": "bad input"},
+                },
+            )
+        return httpx.Response(204)
+
+    provider = CloudSandboxProvider(
+        name="e2b", api_key="e2b-test-key", transport=_mock_transport(handler)
+    )
+    result = await provider.execute("raise ValueError('bad input')", language="python")
+    assert result.success is False
+    assert result.exit_code == 1
+    assert "bad input" in result.stderr
+
+
+@pytest.mark.asyncio
+async def test_cloud_provider_resolves_env_at_call_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Registry singleton import-time-এ তৈরি হয়; Infisical পরে key দিলেও
+    # call-time resolution-এ কাজ করতে হবে (#1796 ধাপ ৩ wiring)।
+    monkeypatch.delenv("SUPREMEAI_CLOUD_SANDBOX_KEY", raising=False)
+    monkeypatch.delenv("SUPREMEAI_CLOUD_SANDBOX_ENDPOINT", raising=False)
+    provider = CloudSandboxProvider(name="e2b")
+    assert await provider.health_check() is False
+
+    monkeypatch.setenv("E2B_API_KEY", "late-arriving-key")
+    assert await provider.health_check() is True
+
+    # স্পষ্ট None = জোর করে unconfigured (env থাকলেও) — test hermeticity।
+    forced = CloudSandboxProvider(name="e2b", api_key=None, endpoint=None)
+    assert await provider.health_check() is True
+    assert await forced.health_check() is False
