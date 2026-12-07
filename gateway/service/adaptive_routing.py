@@ -11,6 +11,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 
+def split_key_members(raw: str) -> list[str]:
+    """বাংলা: serving pool ও nightly audit একই CSV/quote/whitespace parsing মানে।"""
+    return [part.strip().strip("'\"").strip() for part in raw.strip().strip("'\"").split(",")]
+
+
 def is_valid_secret(value: str) -> bool:
     """Reject empty/placeholder credentials before they enter a provider pool."""
     if not value or len(value) < 8:

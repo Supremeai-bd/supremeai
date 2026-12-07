@@ -1033,7 +1033,7 @@ jobs:
       github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') ||
       (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',daily-key-health-sweep,'))))
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -1050,7 +1050,36 @@ jobs:
           grep -E '^(httpx|supabase|cryptography|pydantic-settings|fastapi)==' core/requirements.lock > /tmp/key-health-requirements.txt
           test "$(wc -l < /tmp/key-health-requirements.txt)" -eq 5
           python -m pip install -r /tmp/key-health-requirements.txt
+      # বাংলা: একই nightly arm; user-contributed verifier-এর data/bonus বদলায় না।
+      - name: Audit Infisical LLM keys and model access
+        if: ${{ !cancelled() }}
+        env:
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_TOKEN: ${{ secrets.INFISICAL_TOKEN }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+          INFISICAL_ENV: prod
+          # বাংলা: owner-এর বর্তমান no-payment phase consent; paid account এলে false করুন।
+          LLM_AUDIT_FREE_ACCOUNT_SMOKE: ${{ vars.LLM_AUDIT_FREE_ACCOUNT_SMOKE || 'true' }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "$LLM_AUDIT_FREE_ACCOUNT_SMOKE" = "true" ]; then args+=(--free-account-smoke); fi
+          python scripts/ops/llm_key_model_audit.py \
+            --output ci-reports/llm-key-model-audit.json \
+            --summary "$GITHUB_STEP_SUMMARY" \
+            --max-requests 80 --max-models 4 --deadline 240 "${args[@]}"
+
+      - name: Preserve secret-free LLM model evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: llm-key-model-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ci-reports/llm-key-model-audit.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Run daily key verifier
+        if: ${{ !cancelled() }}
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -1058,6 +1087,7 @@ jobs:
           ENCRYPTION_KEYS: ${{ secrets.ENCRYPTION_KEYS }}
           ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY }}
         run: python scripts/ops/daily_key_verifier.py
+
   db-retention:
     needs: [resolve-execution-tier]
     name: 🗑️ DB Retention Prune (logs + learning store)
