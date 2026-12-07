@@ -7,8 +7,9 @@ from pathlib import Path
 
 from fastapi import HTTPException, Query
 
-from api.routes.admin_dashboard import router
 from core.monitoring.logging_config import logger
+
+from . import router
 
 
 @router.get("/events")
