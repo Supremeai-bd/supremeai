@@ -884,42 +884,6 @@
       "severity": "high"
     },
     {
-      "file": "scripts/agents/smart_dispatcher.py",
-      "line": 108,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/agents/smart_dispatcher.py",
-      "line": 125,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/agents/smart_dispatcher.py",
-      "line": 183,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/agents/smart_dispatcher.py",
-      "line": 201,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/agents/smart_dispatcher.py",
-      "line": 229,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/agents/smart_dispatcher.py",
-      "line": 248,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
       "file": "scripts/bridge/bridge_intake.py",
       "line": 1135,
       "type": "except-pass",
@@ -1052,18 +1016,6 @@
       "severity": "high"
     },
     {
-      "file": "scripts/ci/production_certification.py",
-      "line": 254,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/ci/production_certification.py",
-      "line": 265,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
       "file": "scripts/ci/purge_stale_workflow_runs.py",
       "line": 34,
       "type": "except-pass",
@@ -1106,33 +1058,9 @@
       "severity": "high"
     },
     {
-      "file": "scripts/git/cross_pr_collision_detector.py",
-      "line": 96,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/git/cross_pr_collision_detector.py",
-      "line": 126,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/git/cross_pr_collision_detector.py",
-      "line": 148,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
       "file": "scripts/monitoring/superai_console_capture.js",
       "line": 129,
       "type": "empty-catch",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/ops/build_pr_diff_index.py",
-      "line": 50,
-      "type": "except-pass",
       "severity": "high"
     },
     {
@@ -3710,12 +3638,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/advanced_analysis/bengali_i18n_completeness_checker.py",
-      "line": 382,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/advanced_analysis/circular_import_mapper.py",
       "line": 138,
       "type": "except-return-default",
@@ -3731,36 +3653,6 @@
       "file": "scripts/advanced_analysis/config_single_source_enforcer.py",
       "line": 935,
       "type": "except-return-true",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/advanced_analysis/dead_code_verified_finder.py",
-      "line": 480,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/advanced_analysis/dead_code_verified_finder.py",
-      "line": 524,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/advanced_analysis/dead_code_verified_finder.py",
-      "line": 629,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/advanced_analysis/dependency_freshness_radar.py",
-      "line": 172,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/advanced_analysis/dependency_freshness_radar.py",
-      "line": 225,
-      "type": "except-return-default",
       "severity": "medium"
     },
     {
@@ -3833,36 +3725,6 @@
       "file": "scripts/advanced_analysis/importer_graph.py",
       "line": 847,
       "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/advanced_analysis/orphan_route_finder.py",
-      "line": 141,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/advanced_analysis/orphan_route_finder.py",
-      "line": 145,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/advanced_analysis/orphan_route_finder.py",
-      "line": 356,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/advanced_analysis/orphan_route_finder.py",
-      "line": 382,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/advanced_analysis/secret_rotation_reminder.py",
-      "line": 280,
-      "type": "except-pass",
       "severity": "medium"
     },
     {
@@ -4778,21 +4640,9 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/agents/smart_dispatcher.py",
-      "line": 71,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/agents/task_contract_schema.py",
       "line": 33,
       "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/web_session_client.py",
-      "line": 157,
-      "type": "create-task-unref",
       "severity": "medium"
     },
     {
@@ -4805,30 +4655,6 @@
       "file": "scripts/ai/repository_metadata_index.py",
       "line": 29,
       "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/audit/find_dead_modules.py",
-      "line": 267,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/audit/find_dead_modules.py",
-      "line": 308,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/audit/find_dead_modules.py",
-      "line": 326,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/audit/find_dead_modules.py",
-      "line": 361,
-      "type": "except-continue",
       "severity": "medium"
     },
     {
@@ -4883,42 +4709,6 @@
       "file": "scripts/audit/system_defect_scan.py",
       "line": 131,
       "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/backup/backup_telegram.py",
-      "line": 29,
-      "type": "suppress-exception",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/backup/backup_telegram.py",
-      "line": 120,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/backup/backup_telegram.py",
-      "line": 500,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/backup/backup_telegram.py",
-      "line": 539,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/backup/backup_telegram.py",
-      "line": 569,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/backup/backup_telegram.py",
-      "line": 1021,
-      "type": "suppress-exception",
       "severity": "medium"
     },
     {
@@ -5042,12 +4832,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/ci/build_manual_task_report.py",
-      "line": 22,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/ci/check_config_contract.py",
       "line": 39,
       "type": "except-continue",
@@ -5102,33 +4886,9 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/ci/cleanup_group_branches.py",
-      "line": 60,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/cleanup_group_branches.py",
-      "line": 70,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/cleanup_group_branches.py",
-      "line": 81,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/ci/closure_live_state_gate.py",
       "line": 604,
       "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/config_registry_evidence.py",
-      "line": 39,
-      "type": "except-continue",
       "severity": "medium"
     },
     {
@@ -5534,12 +5294,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/ci/production_certification.py",
-      "line": 59,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/ci/project_health_check.py",
       "line": 78,
       "type": "except-return-default",
@@ -5836,30 +5590,6 @@
     {
       "file": "scripts/ci/workflow_hardening_census_guard.py",
       "line": 108,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/core_engine/tool_ranker.py",
-      "line": 331,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/devops/devops_security_scan.py",
-      "line": 53,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/devops/generate_modular_audits.py",
-      "line": 431,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/devops/todo_manager.py",
-      "line": 150,
       "type": "except-continue",
       "severity": "medium"
     },
@@ -6466,12 +6196,6 @@
     {
       "file": "scripts/ops/maintenance/reindex_ai_memory_embeddings.py",
       "line": 39,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ops/mcp_platform_watcher.py",
-      "line": 36,
       "type": "except-pass",
       "severity": "medium"
     },
@@ -11282,12 +11006,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/advanced_analysis/bengali_i18n_completeness_checker.py",
-      "line": 488,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/advanced_analysis/circular_import_mapper.py",
       "line": 71,
       "type": "except-no-log",
@@ -11308,48 +11026,6 @@
     {
       "file": "scripts/advanced_analysis/config_single_source_enforcer.py",
       "line": 499,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/dead_code_verified_finder.py",
-      "line": 69,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/dead_code_verified_finder.py",
-      "line": 261,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/dead_code_verified_finder.py",
-      "line": 495,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/dead_code_verified_finder.py",
-      "line": 501,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/dead_code_verified_finder.py",
-      "line": 546,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/dead_code_verified_finder.py",
-      "line": 907,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/dead_code_verified_finder.py",
-      "line": 912,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -11450,62 +11126,8 @@
       "severity": "low"
     },
     {
-      "file": "scripts/advanced_analysis/orphan_route_finder.py",
-      "line": 166,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/orphan_route_finder.py",
-      "line": 171,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/orphan_route_finder.py",
-      "line": 257,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/orphan_route_finder.py",
-      "line": 261,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/orphan_route_finder.py",
-      "line": 291,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/orphan_route_finder.py",
-      "line": 416,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/orphan_route_finder.py",
-      "line": 460,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/advanced_analysis/queue_health_checker.py",
       "line": 38,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/secret_rotation_reminder.py",
-      "line": 412,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/secret_rotation_reminder.py",
-      "line": 427,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -12014,12 +11636,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/agents/smart_dispatcher.py",
-      "line": 282,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/agents/zai_browser_worker.py",
       "line": 49,
       "type": "except-no-log",
@@ -12032,32 +11648,8 @@
       "severity": "low"
     },
     {
-      "file": "scripts/audit/find_dead_modules.py",
-      "line": 151,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/audit/find_duplicates.py",
       "line": 81,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/backup/backup_telegram.py",
-      "line": 608,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/backup/backup_telegram.py",
-      "line": 616,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/backup/backup_telegram.py",
-      "line": 645,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -12070,18 +11662,6 @@
     {
       "file": "scripts/backup/superai_backup_manager.py",
       "line": 1032,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/benchmark/superai_load_tester.py",
-      "line": 346,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/benchmark/superai_load_tester.py",
-      "line": 362,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -12170,20 +11750,8 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ci/audit_broad_exceptions.py",
-      "line": 39,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ci/audit_definition_shadowing.py",
       "line": 128,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/audit_resilience_boundaries.py",
-      "line": 60,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -12346,18 +11914,6 @@
     {
       "file": "scripts/ci/bridge_landing_watchdog.py",
       "line": 1165,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/build_status_proof.py",
-      "line": 35,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/build_status_proof.py",
-      "line": 58,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -12944,24 +12500,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ci/mirror_issue_to_open.py",
-      "line": 74,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/mirror_issue_to_open.py",
-      "line": 78,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/mirror_issue_to_open.py",
-      "line": 80,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ci/mirror_parent_linker.py",
       "line": 200,
       "type": "except-no-log",
@@ -13142,30 +12680,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ci/production_certification.py",
-      "line": 158,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/production_certification.py",
-      "line": 235,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/production_certification.py",
-      "line": 306,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/production_certification.py",
-      "line": 329,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ci/project_health_check.py",
       "line": 518,
       "type": "except-no-log",
@@ -13238,12 +12752,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ci/record_merge_learning.py",
-      "line": 105,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ci/render_build_quota_guard.py",
       "line": 414,
       "type": "except-no-log",
@@ -13294,12 +12802,6 @@
     {
       "file": "scripts/ci/render_quota_preflight.py",
       "line": 40,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/render_recheck_scheduler.py",
-      "line": 38,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -13442,12 +12944,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ci/security_headers_checker.py",
-      "line": 45,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ci/service_latency_probe.py",
       "line": 36,
       "type": "except-no-log",
@@ -13520,18 +13016,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ci/vault_hygiene_check.py",
-      "line": 134,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/vault_hygiene_check.py",
-      "line": 137,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ci/verdict_plane_age_guard.py",
       "line": 270,
       "type": "except-no-log",
@@ -13562,18 +13046,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ci/verify_canonical_startup.py",
-      "line": 97,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/verify_preflight_evidence.py",
-      "line": 19,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ci/webhook_signature_checker.py",
       "line": 105,
       "type": "except-no-log",
@@ -13586,38 +13058,8 @@
       "severity": "low"
     },
     {
-      "file": "scripts/db/ingest_knowledge.py",
-      "line": 383,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/db/verify_pgvector.py",
       "line": 120,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/devops/cloud_watchman.py",
-      "line": 180,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/devops/cloud_watchman.py",
-      "line": 320,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/devops/cloud_watchman.py",
-      "line": 352,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/devops/cloud_watchman.py",
-      "line": 402,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -13634,38 +13076,8 @@
       "severity": "low"
     },
     {
-      "file": "scripts/devops/generate_modular_audits.py",
-      "line": 495,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/devops/generate_modular_audits.py",
-      "line": 515,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/devops/generate_modular_audits.py",
-      "line": 520,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/devops/refactor_wiz.py",
       "line": 250,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/devops/run_local_audit.py",
-      "line": 48,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/devops/run_local_audit.py",
-      "line": 76,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -13682,12 +13094,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/devops/todo_manager.py",
-      "line": 124,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/diagnostics/superai_console_detective.py",
       "line": 498,
       "type": "except-no-log",
@@ -13696,12 +13102,6 @@
     {
       "file": "scripts/diagnostics/superai_console_detective.py",
       "line": 538,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/git/cross_pr_collision_detector.py",
-      "line": 77,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -13858,30 +13258,6 @@
     {
       "file": "scripts/monitoring/capacity_planner.py",
       "line": 252,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/operations/ingest_plans_to_rag.py",
-      "line": 90,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/operations/ingest_plans_to_rag.py",
-      "line": 162,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/operations/ingest_plans_to_rag.py",
-      "line": 192,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/operations/sync_operational_truth.py",
-      "line": 404,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -14356,24 +13732,6 @@
     {
       "file": "scripts/ops/bots/auto_alert_bot.py",
       "line": 133,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/check_advisory_surface.py",
-      "line": 52,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/check_advisory_surface.py",
-      "line": 56,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/check_advisory_surface.py",
-      "line": 113,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -15190,18 +14548,6 @@
     {
       "file": "scripts/security/secrets_rotation_manager.py",
       "line": 520,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/security/verify_token_rotation.py",
-      "line": 59,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/security/verify_token_rotation.py",
-      "line": 69,
       "type": "except-no-log",
       "severity": "low"
     },
