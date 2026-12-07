@@ -3,10 +3,21 @@
 
 from __future__ import annotations
 
+# বাংলা (dual-import guard — #1754 defect 1): Base-এর identity অপরিহার্য —
+# দুটি instance মানে দুটি DeclarativeBase/metadata, টেবিল বিভক্ত হয়ে যায়।
+# models/__init__-এর eager alias-এর উপর নির্ভর না করে এখানেই self-alias।
+import sys as _sys
 from datetime import UTC, datetime
 
 from sqlalchemy import Boolean, DateTime, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+_sys.modules.setdefault("models.base", _sys.modules[__name__])
+_sys.modules.setdefault("core.models.base", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("models") or _sys.modules.get("core.models")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("models", _parent_pkg)
+    _sys.modules.setdefault("core.models", _parent_pkg)
 
 
 class Base(DeclarativeBase):

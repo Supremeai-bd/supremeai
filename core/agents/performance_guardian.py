@@ -13,6 +13,7 @@ Monitors and optimizes system performance.
 from __future__ import annotations
 
 import asyncio
+import sys as _sys
 import time
 from collections import defaultdict
 from dataclasses import dataclass
@@ -24,6 +25,15 @@ from brain.model_router import ModelRouter
 from core.cache import get_cache
 from core.config_cache import config_cache
 from core.monitoring.logging_config import logger
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("agents.performance_guardian", _sys.modules[__name__])
+_sys.modules.setdefault("core.agents.performance_guardian", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("agents") or _sys.modules.get("core.agents")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("agents", _parent_pkg)
+    _sys.modules.setdefault("core.agents", _parent_pkg)
+
 
 # ── Constants ────────────────────────────────────────────────────────────────
 METRIC_CACHE_TTL = 300  # 5 minutes

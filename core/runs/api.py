@@ -15,24 +15,61 @@ explicitly after writes (repo pattern).
 
 from __future__ import annotations
 
+import asyncio
+import json
+import time
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.api.dependencies import get_current_user_token
 from core.database.session import get_db_session
+from core.monitoring.logging_config import logger
+from core.runs.execution import SCHEDULABLE_STATES
+from core.runs.execution import run_executor as _default_run_executor
 from core.runs.models import Run, RunEvent
-from core.runs.schemas import RunAck, RunCancelRequest, RunClassifyRequest, RunCreate, RunEventOut, RunOut, RunRetryRequest, RunTransitionRequest, RunUsageRequest
+from core.runs.schemas import (
+    RunAck,
+    RunCancelRequest,
+    RunClassifyRequest,
+    RunCreate,
+    RunEventOut,
+    RunExecuteRequest,
+    RunOut,
+    RunRetryRequest,
+    RunTransitionRequest,
+    RunUsageRequest,
+)
 from core.runs.service import RunNotFound, RunService
-from core.runs.state_machine import IllegalTransition
+from core.runs.state_machine import TERMINAL_STATES, IllegalTransition
 
 router = APIRouter(prefix="/api/v1/runs", tags=["runs"])
 
 #: Request-scoped service instance (approval hook injectable for tests/ops).
 run_service = RunService()
+
+#: Background executor singleton (#1796 ধাপ ২) — tests patch this global.
+run_executor = _default_run_executor
+
+#: SSE stream guards (same discipline as admin log stream): heartbeat keeps
+#: proxies from killing idle connections; hard cap prevents hangs forever.
+_SSE_HEARTBEAT_SECONDS = 15.0
+_SSE_MAX_STREAM_SECONDS = 30 * 60.0
+_SSE_POLL_SECONDS = 0.5
+
+
+def _default_runner() -> Any:
+    """Build the production graph runner (lazy — heavy orchestrator import).
+
+    Tests patch this factory to substitute a fake runner.
+    """
+    from core.runs.execution import OrchestratorGraphRunner
+
+    return OrchestratorGraphRunner()
 
 #: Roles allowed to read/operate on runs across all owners (missions parity).
 _ADMIN_ROLES = {"admin", "master_admin", "owner", "project_admin", "tenant_admin"}
@@ -251,6 +288,138 @@ async def request_retry(
         raise _conflict(exc) from exc
     await session.commit()
     return RunOut.model_validate(updated)
+
+
+@router.post("/{run_id}/execute", response_model=RunOut, status_code=status.HTTP_202_ACCEPTED)
+async def execute_run(
+    run_id: str,
+    payload: RunExecuteRequest,
+    session: AsyncSession = Depends(get_db_session),
+    user: dict = Depends(get_current_user_token),
+) -> RunOut:
+    """Schedule background execution (#1796 ধাপ ২) — returns 202 immediately.
+
+    The graph runs in a tracked asyncio task under this canonical run
+    (checkpointed by run_id — restart-resumable via ``resume=True`` on the
+    executor). Progress: poll ``GET /{id}`` or stream
+    ``GET /{id}/stream`` (resumable via ``Last-Event-ID``). Only
+    pre-execution runs (requested/policy_checked/planned) may be kicked.
+    """
+    run = await _owned_run(session, run_id, user)
+    if run.status not in SCHEDULABLE_STATES:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Run in state '{run.status}' cannot be scheduled for execution",
+        )
+    try:
+        runner = _default_runner()
+    except Exception as exc:  # noqa: BLE001 - runner unavailable is honest 503
+        logger.error("[RunsAPI] graph runner unavailable: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Execution runner unavailable on this deployment",
+        ) from exc
+    run_executor.schedule(
+        run.id,
+        runner,
+        task=payload.task,
+        task_type=payload.task_type,
+        resume=True,
+    )
+    return RunOut.model_validate(run)
+
+
+@router.get("/{run_id}/stream")
+async def stream_run_events(
+    run_id: str,
+    request: Request,
+    since: int | None = Query(None, ge=0),
+    session: AsyncSession = Depends(get_db_session),
+    user: dict = Depends(get_current_user_token),
+) -> StreamingResponse:
+    """Resumable SSE progress stream (#1796 ধাপ ২).
+
+    Emits run events as ``id: <seq>`` frames; reconnect with
+    ``Last-Event-ID: <seq>`` (or ``?since=<seq>``) to resume exactly where
+    the client left off — no event loss across proxy timeouts or client
+    disconnects. Heartbeat comments every 15s idle; the stream ends with
+    ``event: stream-end`` once the run is terminal (events drained) or
+    the 30-minute hard cap is reached.
+    """
+    run = await _owned_run(session, run_id, user)
+    run_uuid = run.id
+
+    cursor = since or 0
+    last_header = request.headers.get("last-event-id")
+    if last_header:
+        try:
+            cursor = max(cursor, int(last_header))
+        except ValueError:
+            pass  # malformed header — fall back to ?since=/0
+
+    async def _event_frames() -> Any:
+        from core.database.session import get_db_session_context
+
+        seq_cursor = cursor
+        started = time.monotonic()
+        last_emit = started
+        while True:
+            terminal_status: str | None = None
+            async with get_db_session_context() as poll_session:
+                rows = (
+                    (
+                        await poll_session.execute(
+                            select(RunEvent)
+                            .where(RunEvent.run_id == run_uuid, RunEvent.seq > seq_cursor)
+                            .order_by(RunEvent.seq)
+                            .limit(100)
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                current = await poll_session.get(Run, run_uuid)
+                if current is not None and current.status in TERMINAL_STATES:
+                    terminal_status = current.status
+
+            for evt in rows:
+                seq_cursor = evt.seq
+                payload = RunEventOut.model_validate(evt).model_dump(mode="json")
+                yield (
+                    f"id: {evt.seq}\n"
+                    f"event: {evt.event}\n"
+                    f"data: {json.dumps(payload, default=str)}\n\n"
+                )
+                last_emit = time.monotonic()
+
+            if terminal_status is not None and not rows:
+                yield (
+                    "event: stream-end\n"
+                    f"data: {json.dumps({'status': terminal_status, 'seq': seq_cursor})}\n\n"
+                )
+                return
+
+            now = time.monotonic()
+            if now - started >= _SSE_MAX_STREAM_SECONDS:
+                yield (
+                    "event: stream-end\n"
+                    f"data: {json.dumps({'status': 'max_duration', 'seq': seq_cursor})}\n\n"
+                )
+                return
+            if not rows and now - last_emit >= _SSE_HEARTBEAT_SECONDS:
+                yield ": ping\n\n"
+                last_emit = now
+            await asyncio.sleep(_SSE_POLL_SECONDS)
+
+    return StreamingResponse(
+        _event_frames(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.post("/{run_id}/cancel", response_model=RunOut)

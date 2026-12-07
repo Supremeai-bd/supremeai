@@ -1,7 +1,17 @@
+import sys as _sys
 from datetime import datetime
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("schemas.skill_manifest", _sys.modules[__name__])
+_sys.modules.setdefault("core.schemas.skill_manifest", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("schemas") or _sys.modules.get("core.schemas")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("schemas", _parent_pkg)
+    _sys.modules.setdefault("core.schemas", _parent_pkg)
+
 
 
 # বাংলা মন্তব্য: StrEnum ব্যবহার করা হয়েছে (UP042) — Python 3.11+ এ (str, Enum) deprecated

@@ -18,7 +18,17 @@ unstable"):
 
 from __future__ import annotations
 
+import sys as _sys
 import threading
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("learning.calibration", _sys.modules[__name__])
+_sys.modules.setdefault("core.learning.calibration", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("learning") or _sys.modules.get("core.learning")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("learning", _parent_pkg)
+    _sys.modules.setdefault("core.learning", _parent_pkg)
+
 
 __all__ = [
     "MAX_RATIO",

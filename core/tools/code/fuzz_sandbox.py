@@ -1,6 +1,16 @@
 import ast
+import sys as _sys
 
 from core.monitoring.logging_config import logger
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("tools.code.fuzz_sandbox", _sys.modules[__name__])
+_sys.modules.setdefault("core.tools.code.fuzz_sandbox", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("tools.code") or _sys.modules.get("core.tools.code")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("tools.code", _parent_pkg)
+    _sys.modules.setdefault("core.tools.code", _parent_pkg)
+
 
 # Testing Suite Color Codes
 GREEN = "\033[92m"
