@@ -228,7 +228,12 @@ class TestRegistryEntry:
         import ast
         import os
 
-        path = os.path.join(os.path.dirname(__file__), "..", "..", "..", "api", "routers.py")
+        # routers.py lives at core/api/routers.py (monorepo layout); the old
+        # `api/routers.py` relative path pointed at a nonexistent root api/ dir.
+        repo_root = os.path.join(os.path.dirname(__file__), "..", "..", "..")
+        path = os.path.join(repo_root, "core", "api", "routers.py")
+        if not os.path.exists(path):
+            path = os.path.join(repo_root, "api", "routers.py")
         tree = ast.parse(Path(path).read_text(encoding="utf-8"))
         entries = []
         for node in ast.walk(tree):

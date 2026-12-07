@@ -1,6 +1,12 @@
 from __future__ import annotations
 
 import logging
+import sys as _sys
+
+# Dual-namespace self-alias: `core.security` and `security` must be one package object.
+_sys.modules.setdefault("security", _sys.modules[__name__])
+_sys.modules.setdefault("core.security", _sys.modules[__name__])
+
 
 """Security module initialization.
 

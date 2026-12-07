@@ -12,9 +12,10 @@ now exist and read ONLY from real sources:
   explicit ``unavailable`` marker (never a fabricated number).
 """
 
-from api.routes.admin_dashboard import router
 from core.monitoring.logging_config import logger
 from core.utils.background_tasks import safe_create_task, security_memory_snapshot, snapshot_tasks
+
+from . import router
 
 
 @router.get("/security/tasks")

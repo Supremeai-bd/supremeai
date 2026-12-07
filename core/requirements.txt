@@ -44,3 +44,6 @@ sentry-sdk[fastapi]>=2.21.0
 tenacity>=8.2.3
 opentelemetry-sdk>=1.20.0
 stripe>=8.0.0
+# core/byoc/cloud_connector.py GCP service-account validation-এর জন্য সরাসরি
+# import করে (#1754 defect 2: আগে অঘোষিত থাকায় module import-ই ভেঙে যেত)।
+google-auth>=2.29.0

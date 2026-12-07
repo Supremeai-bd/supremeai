@@ -13,6 +13,16 @@ try:
 except ImportError:
     asyncpg = None  # type: ignore[assignment]
     Connection = None  # type: ignore[assignment]
+import sys as _sys
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("database.pgbouncer_pool", _sys.modules[__name__])
+_sys.modules.setdefault("core.database.pgbouncer_pool", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("database") or _sys.modules.get("core.database")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("database", _parent_pkg)
+    _sys.modules.setdefault("core.database", _parent_pkg)
+
 
 
 # বাংলা মন্তব্য: User ও Admin — দুই আলাদা Render instance একই Supabase PgBouncer পুলে

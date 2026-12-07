@@ -19,6 +19,8 @@ callers may also ``start()``/``stop()`` it manually.
 
 from __future__ import annotations
 
+import sys as _sys
+
 from .calibration import (
     MAX_RATIO,
     MAX_STEP,
@@ -41,6 +43,11 @@ from .store import (
     record_llm_event,
     sanitize_metadata,
 )
+
+# Dual-namespace self-alias: `core.learning` and `learning` must be one package object.
+_sys.modules.setdefault("learning", _sys.modules[__name__])
+_sys.modules.setdefault("core.learning", _sys.modules[__name__])
+
 
 __all__ = [
     "ALLOWED_FEEDBACK_TYPES",

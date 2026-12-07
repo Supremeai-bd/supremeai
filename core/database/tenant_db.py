@@ -22,6 +22,16 @@ except ImportError:
     _HAS_FIRESTORE = False
     firestore = None  # type: ignore[assignment]
     logger.warning("google.cloud.firestore not available — tenant DB will use mock/test mode only")
+import sys as _sys
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("database.tenant_db", _sys.modules[__name__])
+_sys.modules.setdefault("core.database.tenant_db", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("database") or _sys.modules.get("core.database")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("database", _parent_pkg)
+    _sys.modules.setdefault("core.database", _parent_pkg)
+
 
 
 class TenantAwareFirestore:

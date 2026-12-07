@@ -12,6 +12,15 @@ import sys
 
 from core.config import settings
 
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+sys.modules.setdefault("utils.environment", sys.modules[__name__])
+sys.modules.setdefault("core.utils.environment", sys.modules[__name__])
+_parent_pkg = sys.modules.get("utils") or sys.modules.get("core.utils")
+if _parent_pkg is not None:
+    sys.modules.setdefault("utils", _parent_pkg)
+    sys.modules.setdefault("core.utils", _parent_pkg)
+
+
 
 def is_test_environment() -> bool:
     """বর্তমান প্রসেসটি টেস্ট এনভায়রনমেন্টে চলছে কিনা তা যাচাই করে।

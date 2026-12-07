@@ -11,10 +11,11 @@ import os
 
 from fastapi import HTTPException
 
-from api.routes.admin_dashboard import router
-from api.routes.admin_dashboard._models import ApprovalActionPayload
 from core.http_client import get_shared_async_client
 from core.monitoring.logging_config import logger
+
+from . import router
+from ._models import ApprovalActionPayload
 
 
 @router.get("/approvals/mcp")

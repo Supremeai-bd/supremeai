@@ -1,5 +1,6 @@
 import os
 import sqlite3
+import sys as _sys
 from dataclasses import dataclass
 from typing import Any
 
@@ -7,6 +8,15 @@ from core.monitoring.logging_config import logger
 
 # শেয়ার্ড ইউটিলিটি — টাইমস্ট্যাম্প কেন্দ্রীভূত
 from utils.timestamps import utc_now_iso
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("memory.sliding_window", _sys.modules[__name__])
+_sys.modules.setdefault("core.memory.sliding_window", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("memory") or _sys.modules.get("core.memory")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("memory", _parent_pkg)
+    _sys.modules.setdefault("core.memory", _parent_pkg)
+
 
 
 @dataclass

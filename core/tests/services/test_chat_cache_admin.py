@@ -51,12 +51,19 @@ async def test_platform_purge_notifies_local_and_other_workers(cache_purge):
 
 
 @pytest.mark.asyncio
-async def test_worker_notification_failure_does_not_report_purge_success(cache_purge):
-    _, broadcast, _ = cache_purge
+async def test_worker_notification_failure_reports_purge_success_with_honest_note(cache_purge):
+    # বাংলা: admin.trigger_quick_action-এর deliberate behavior — broadcast best-effort:
+    # purge সফল হলে worker-notification ব্যর্থ হলেও 200 + সৎ failure note (503 নয়,
+    # কারণ 503 দিলে operator ভুল করে আবার purge চালাতেন)। আগের 503-expectation
+    # behavior-change-এর পর stale হয়ে গিয়েছিল; নতুন contract-এ আপডেট করা হলো।
+    deleted, broadcast, clear_local = cache_purge
     broadcast.side_effect = OSError("fixture disconnected")
-    with pytest.raises(HTTPException) as exc:
-        await admin.trigger_quick_action("cache", {"sub": "platform@example.invalid", "role": "admin"})
-    assert exc.value.status_code == 503
+    result = await admin.trigger_quick_action("cache", {"sub": "platform@example.invalid", "role": "admin"})
+    assert result["status"] == "success"
+    assert "broadcast FAILED" in result["message"]
+    deleted.assert_awaited_once_with("cache:chat:exact:v2:fixture")
+    clear_local.assert_called_once_with(all_scopes=True)
+    broadcast.assert_awaited_once_with("CACHE_INVALIDATE_REQUESTED", {"scope": "global"})
 
 
 def test_legacy_probe_endpoint_stays_admin_only_and_never_dispatches(monkeypatch):

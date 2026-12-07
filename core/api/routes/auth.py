@@ -29,6 +29,18 @@ except ImportError:
     except ImportError:
         AuthApiError = None  # type: ignore[assignment]
 
+# বাংলা (dual-import guard — #1754 defect 1): auth router-ও দুই নামে
+# (`api.routes.auth` / `core.api.routes.auth`) লোড হতে পারে — দুটি
+# instance মানে auth route-গুলোর duplicate registration-এর ঝুঁকি।
+import sys as _sys
+
+_sys.modules.setdefault("api.routes.auth", _sys.modules[__name__])
+_sys.modules.setdefault("core.api.routes.auth", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("api.routes") or _sys.modules.get("core.api.routes")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("api.routes", _parent_pkg)
+    _sys.modules.setdefault("core.api.routes", _parent_pkg)
+
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
