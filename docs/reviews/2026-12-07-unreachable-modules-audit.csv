@@ -40,8 +40,8 @@ gateway.routes.browser,gateway/routes/browser/__init__.py,276,DUP,core.api.route
 gateway.routes.commandcenter,gateway/routes/commandcenter/__init__.py,181,DUP,core.api.routes.commandcenter-এর হুবহু কপি,core.api.routes.commandcenter,0,0,,removed_batch1
 gateway.service.router,gateway/service/router.py,4,DEL,"৪ লাইনের registry, কেউ import করে না",gateway.service.providers,1,0,,open
 scripts.migrate_logging_imports,scripts/migrate_logging_imports.py,37,DEL,এককালীন logging import migration — কাজ শেষ,—,0,1,,removed_batch1
-scripts.pre_push_hook,scripts/pre_push_hook.py,12,LIVE,scripts/pre_push_shared.sh এটা চালায়,guardian-এ .sh dispatcher যোগ করুন,0,0,,open
-scripts.setup_git_hooks,scripts/setup_git_hooks.py,29,LIVE,scripts/pre_push_shared.sh এটা চালায়,guardian-এ .sh dispatcher যোগ করুন,0,0,,open
+scripts.pre_push_hook,scripts/pre_push_hook.py,12,MANUAL,setup_git_hooks.py-এর ইনস্টল করা pre_push_shared.sh এটা চালায় — তাই হাতে ইনস্টলের উপর নির্ভরশীল,রাখুন; .githooks/pre-push-এর সাথে একীভূত করার কথা ভাবুন,0,0,,open
+scripts.setup_git_hooks,scripts/setup_git_hooks.py,29,MANUAL,ডেভেলপার একবার হাতে চালিয়ে pre_push_shared.sh hook ইনস্টল করে; কোনো automated caller নেই,CONTRIBUTING-এ উল্লেখ করুন,0,0,,open
 scripts.advanced_analysis.agent_capability_registry_sync,scripts/advanced_analysis/agent_capability_registry_sync.py,994,DEL,registry sync-এর কাজ core.agent_registry + slot drift check করে; ব্যবহারকারী নেই,core.agent_registry,0,10,,removed_batch1
 scripts.advanced_analysis.api_contract_diff,scripts/advanced_analysis/api_contract_diff.py,1244,DUP,frontend↔backend contract diff; frontend এখন public repo-তে,scripts.ops.feature_parity_sentinel,0,1,,open
 scripts.advanced_analysis.bengali_i18n_completeness_checker,scripts/advanced_analysis/bengali_i18n_completeness_checker.py,762,DUP,বাংলা i18n গ্যাপ চেকার,scripts.ci.check_i18n_keys,0,1,,open
@@ -64,7 +64,7 @@ scripts.advanced_analysis.secret_rotation_reminder,scripts/advanced_analysis/sec
 scripts.agents.a2a_messaging_bus,scripts/agents/a2a_messaging_bus.py,266,DEL,"A2A wakeup bus; Tower mailbox আগেই আছে, কেউ চালায় না",core.agent_mailbox + core.api.routes.mesh_mailbox,1,0,,open
 scripts.agents.acquire_role_slot,scripts/agents/acquire_role_slot.py,515,LIVE,constitution boot step + session_boot.sh এটা চালায় (agent protocol),guardian-এ .sh/constitution dispatcher যোগ করুন,1,0,,open
 scripts.agents.agent_dashboard,scripts/agents/agent_dashboard.py,575,DEL,টার্মিনাল ড্যাশবোর্ড; Admin dashboard/mission control লাইভ,scripts.ci.mission_control_status + core.api.routes.admin_dashboard,1,0,,open
-scripts.agents.agent_identity,scripts/agents/agent_identity.py,919,LIVE,branch_creation_guard (CI) এর CAS identity নিয়ম এর উপর নির্ভর করে; agent-রা চালায়,guardian-এ .github/scripts স্ক্যান যোগ করুন,1,0,,open
+scripts.agents.agent_identity,scripts/agents/agent_identity.py,919,MANUAL,agent identity CLI (টেস্ট আছে); rules.yml-এ শুধু মন্তব্যে উল্লেখ,রাখুন; constitution-এ সরাসরি কমান্ড হিসেবে লিখলে guardian লাইভ দেখবে,1,0,,open
 scripts.agents.agent_trace,scripts/agents/agent_trace.py,440,DEL,trace→eval→learning v1; continuous loop + solution memory এটা ঢেকে দিয়েছে,scripts.agents.agent_solution_memory + agents.continuous_agent_loop,1,0,,open
 scripts.agents.automation_watchdog,scripts/agents/automation_watchdog.py,295,DUP,automation watchdog,scripts.ci.schedule_watchdog + ci.pipeline_failure_register,1,0,,open
 scripts.agents.capability_lookup,scripts/agents/capability_lookup.py,116,DUP,capability lookup,core.ecosystem_scout.gap_analyzer + core.capability_discovery,0,0,,open
@@ -85,12 +85,12 @@ scripts.agents.ecosystem_scout_reference,scripts/agents/ecosystem_scout_referenc
 scripts.agents.execution_bridge,scripts/agents/execution_bridge.py,174,DEL,task envelope execution bridge (plan draft),core.runner.agent_runner,0,0,,open
 scripts.agents.execution_executor,scripts/agents/execution_executor.py,157,DEL,task envelope execution bridge (plan draft),core.runner.agent_runner,0,0,,open
 scripts.agents.genai_export,scripts/agents/genai_export.py,251,DUP,GenAI semconv export,core.observability.telemetry,0,0,,open
-scripts.agents.gh_label_ensure,scripts/agents/gh_label_ensure.py,137,DEL,"label-ensure helper, কেউ import করে না",infrastructure/mcp-control-plane sidecars issue_label_policy,0,0,,open
-scripts.agents.group_taxonomy,scripts/agents/group_taxonomy.py,323,DEL,group taxonomy (#3088) — কেউ ব্যবহার করে না,scripts.ci.merge_gate / agents.role_trigger_matrix,0,0,,open
-scripts.agents.heartbeat_ping,scripts/agents/heartbeat_ping.py,232,LIVE,heartbeat_ping.sh ও Tower agent_heartbeat.ts এটা চালায়,guardian-এ .sh dispatcher যোগ করুন,0,0,,open
+scripts.agents.gh_label_ensure,scripts/agents/gh_label_ensure.py,137,LIVE,লাইভ scripts/agents/create_issue.py এটা import করে (constitution-নির্দেশিত issue creator-এর dependency),রাখুন; আগের DEL রায় ভুল ছিল,0,0,,open
+scripts.agents.group_taxonomy,scripts/agents/group_taxonomy.py,323,LIVE,লাইভ create_issue.py ও create_group_issue.py এটা import করে,রাখুন; আগের DEL রায় ভুল ছিল,0,0,,open
+scripts.agents.heartbeat_ping,scripts/agents/heartbeat_ping.py,232,MANUAL,agent-side heartbeat CLI; শুধু heartbeat_ping.sh (নিজেও অব্যবহৃত) আর মন্তব্যে উল্লেখ,রাখুন; session_boot.sh থেকে ডাকলে লাইভ হবে,0,0,,open
 scripts.agents.incident_fingerprint,scripts/agents/incident_fingerprint.py,202,DUP,incident fingerprint,core.failure_fingerprint,1,0,,open
 scripts.agents.inventory_lint,scripts/agents/inventory_lint.py,310,DEL,"capability inventory lint, CI-তে নেই",scripts.ci.guard_inventory,0,3,,open
-scripts.agents.issue_fingerprint,scripts/agents/issue_fingerprint.py,275,DUP,issue duplicate guard,scripts.agents.create_issue (dedup) + ci.pipeline_failure_register,0,0,,open
+scripts.agents.issue_fingerprint,scripts/agents/issue_fingerprint.py,275,LIVE,লাইভ create_issue.py এটা import করে (duplicate-issue fingerprint),রাখুন; আগের DUP রায় ভুল ছিল,0,0,,open
 scripts.agents.issue_revalidator,scripts/agents/issue_revalidator.py,308,DEL,issue revalidator — চালানো হয় না,scripts.ci.closure_live_state_gate,0,0,,open
 scripts.agents.learning_feedback,scripts/agents/learning_feedback.py,143,DEL,learning feedback (plan draft),scripts.agents.agent_solution_memory,0,0,,open
 scripts.agents.loop_cadence,scripts/agents/loop_cadence.py,20,DEL,নিজেই DEPRECATED tombstone (#3573),scripts.agents.continuous_agent_loop,0,0,,open
@@ -146,7 +146,7 @@ scripts.billing.quota_enforcer,scripts/billing/quota_enforcer.py,452,DUP,quota e
 scripts.billing.usage_reporter,scripts/billing/usage_reporter.py,431,DUP,usage reporter,core.models.transaction_ledger + core.services.billing,1,2,,open
 scripts.bots,scripts/bots/__init__.py,1,PKG,package marker,child module-এর সাথে সিদ্ধান্ত,0,0,,open
 scripts.bots.auto_alert_bot,scripts/bots/auto_alert_bot.py,232,DEL,নিজেই DEPRECATED (Admin God Control Center দিয়ে প্রতিস্থাপিত),core.admin_god + ops.send_alert,0,0,,removed_batch1
-scripts.bridge.bridge_intake,scripts/bridge/bridge_intake.py,1317,LIVE,Bridge v1 intake — branch_creation_guard ও rules.yml এর উপর নির্ভর করে,guardian-এ constitution dispatcher যোগ করুন,1,0,,open
+scripts.bridge.bridge_intake,scripts/bridge/bridge_intake.py,1317,MANUAL,Bridge v1 intake লাইব্রেরি (টেস্ট import করে); rules.yml-এ শুধু মন্তব্যে উল্লেখ,owner নিশ্চিত করুন কে চালায়; না হলে DEL,1,0,,open
 scripts.ci.architecture_query,scripts/ci/architecture_query.py,51,DEL,architecture query CLI (51 লাইন),scripts.ci.architecture_gap_guardian --json,0,0,,removed_batch1
 scripts.ci.ast_core,scripts/ci/ast_core.py,125,DEL,tree-sitter AST engine — কেউ import করে না,stdlib ast (Python built-in),0,0,,open
 scripts.ci.audit_broad_exceptions,scripts/ci/audit_broad_exceptions.py,83,DUP,broad exception রিপোর্ট,scripts.ci.silent_exception_ratchet + ruff BLE001,0,1,,open
@@ -207,11 +207,11 @@ scripts.ci.mark_branch_state,scripts/ci/mark_branch_state.py,212,LIVE,rules.yml-
 scripts.ci.mcp_conformance_selftest,scripts/ci/mcp_conformance_selftest.py,153,DUP,MCP conformance self-test,scripts.ci.mcp_tower_conformance_probe,0,0,,open
 scripts.ci.mcp_registry_publisher,scripts/ci/mcp_registry_publisher.py,171,MANUAL,Official MCP Registry-তে publish (টেস্ট আছে) — রিলিজের সময় হাতে,রিলিজ runbook-এ যোগ করুন,1,0,,open
 scripts.ci.merge_policy,scripts/ci/merge_policy.py,57,DUP,merge policy loader,scripts.ci.merge_gate,0,0,,open
-scripts.ci.merge_train_rollup,scripts/ci/merge_train_rollup.py,600,LIVE,rules.yml-এ merge train rollup নির্দেশিত,guardian-এ constitution dispatcher যোগ করুন,1,0,,open
+scripts.ci.merge_train_rollup,scripts/ci/merge_train_rollup.py,600,DEL,rules.yml নিজেই (লাইন ~657) একে 'dead script' বলে; কোনো caller নেই,"মুছুন, সাথে tests/test_merge_train_rollup.py",1,0,,open
 scripts.ci.migrate_svc_id,scripts/ci/migrate_svc_id.py,61,DEL,এককালীন migration স্ক্রিপ্ট — কাজ শেষ,—,0,0,,open
 scripts.ci.migration_safety_diff,scripts/ci/migration_safety_diff.py,19,DEL,delegation shim,scripts.ci.check_migration_safety,1,0,,open
 scripts.ci.mirror_issue_to_open,scripts/ci/mirror_issue_to_open.py,254,DUP,CI failure → public issue mirror,scripts.ci.pipeline_failure_register + cross-repo-issue-sync.yml,0,0,,open
-scripts.ci.mirror_parent_linker,scripts/ci/mirror_parent_linker.py,213,DUP,CI failure → public issue mirror,scripts.ci.pipeline_failure_register + cross-repo-issue-sync.yml,0,0,,open
+scripts.ci.mirror_parent_linker,scripts/ci/mirror_parent_linker.py,213,LIVE,লাইভ create_group_issue.py এটা import করে,রাখুন; আগের DUP রায় ভুল ছিল,0,0,,open
 scripts.ci.mutation_lease,scripts/ci/mutation_lease.py,433,DEL,remote mutation lease (#4200 draft) — কেউ ব্যবহার করে না,scripts.ci.owner_approval,0,0,,removed_batch1
 scripts.ci.plan_duplicate_refactors,scripts/ci/plan_duplicate_refactors.py,232,MANUAL,duplicate refactor প্ল্যান জেনারেটর — রিফ্যাক্টর সেশনে কাজের,duplication_guard রিপোর্টের পাশে রাখুন,0,0,,open
 scripts.ci.pr_archive_indexer,scripts/ci/pr_archive_indexer.py,294,DUP,PR archive indexer,scripts.ci.ingest_pr_knowledge,1,0,,open
@@ -280,7 +280,7 @@ scripts.deploy.rollback_rehearsal_preflight,scripts/deploy/rollback_rehearsal_pr
 scripts.deploy.trigger_render_deploy,scripts/deploy/trigger_render_deploy.py,31,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,open
 scripts.deploy.update_render_env2,scripts/deploy/update_render_env2.py,37,DEL,FORCE_FIRESTORE_ADC যোগ করার এককালীন স্ক্রিপ্ট,—,0,0,,open
 scripts.deploy.update_render_image,scripts/deploy/update_render_image.py,35,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,open
-scripts.devops._audit,scripts/devops/_audit.py,365,LIVE,platform_deep_audit (ops-maintenance) এর helper হিসেবে উল্লেখিত,guardian-এ .github/scripts স্ক্যান যোগ করুন,1,0,,open
+scripts.devops._audit,scripts/devops/_audit.py,365,DEL,শুধু নিজের টেস্ট ছাড়া কোনো caller নেই; আগের 'platform_deep_audit helper' দাবি যাচাইয়ে টেকেনি,"মুছুন, সাথে তার টেস্ট",1,0,,open
 scripts.devops.apply_tier_patch,scripts/devops/apply_tier_patch.py,272,DEL,test tier patch — এককালীন,—,0,3,,open
 scripts.devops.check_render_status,scripts/devops/check_render_status.py,32,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,1,0,,open
 scripts.devops.cloud_watchman,scripts/devops/cloud_watchman.py,457,DUP,multicloud quota watchman,core.agents.devops.multicloud_quota_monitor + monitoring.free_tier_watch,0,1,,open
@@ -321,7 +321,7 @@ scripts.kaggle,scripts/kaggle/__init__.py,1,PKG,package marker,child module-এ�
 scripts.knowledge.augment_curriculum_data,scripts/knowledge/augment_curriculum_data.py,92,MANUAL,Tiny Core Brain curriculum ডেটা প্রস্তুতি (টেস্ট আছে),মডেল ট্রেনিং সেশনে চালান,1,0,,open
 scripts.knowledge.convert_curriculum_to_jsonl,scripts/knowledge/convert_curriculum_to_jsonl.py,128,MANUAL,Tiny Core Brain curriculum ডেটা প্রস্তুতি (টেস্ট আছে),মডেল ট্রেনিং সেশনে চালান,1,0,,open
 scripts.knowledge.ingest_project_docs,scripts/knowledge/ingest_project_docs.py,155,MANUAL,"project-docs → knowledge ingest (r2, guardian-clean); ops/ কপির সাথে 82% মিল",এটাই রাখুন; scripts/ops/ingest_project_docs.py মুছুন,0,0,,open
-scripts.maintenance.create_issue,scripts/maintenance/create_issue.py,84,LIVE,constitution gates/template_gate এর canonical vulnerability-issue helper,guardian-এ constitution dispatcher যোগ করুন,1,0,,open
+scripts.maintenance.create_issue,scripts/maintenance/create_issue.py,84,DUP,কোথাও উল্লেখ নেই; constitution-এর canonical issue creator scripts/agents/create_issue.py,scripts.agents.create_issue,1,0,,open
 scripts.maintenance.notify,scripts/maintenance/notify.py,47,DUP,Telegram notify,scripts.ops.send_alert,0,0,,open
 scripts.maintenance.reindex_ai_memory_embeddings,scripts/maintenance/reindex_ai_memory_embeddings.py,210,MANUAL,hash-fallback embedding re-index — embedding মডেল বদলালে লাগে,রাখুন; DB runbook-এ উল্লেখ করুন,0,1,,open
 scripts.monitoring.capacity_planner,scripts/monitoring/capacity_planner.py,759,DUP,capacity/cost/SLA টেমপ্লেট,scripts.monitoring.free_tier_watch + ops.redis_quota_monitor + ops.master_health_check,0,3,,open

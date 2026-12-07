@@ -22,18 +22,18 @@
 | রায় | মানে | মডিউল | লাইন |
 |---|---|---:|---:|
 | 🔵 Wire করুন | উপকারী, আর এর চেয়ে ভালো বিকল্প রেপোতে নেই। CI/শিডিউল/রানটাইমে যুক্ত করুন। | 16 | 3,896 |
-| 🟢 আসলে লাইভ | Import graph-এ দেখা যায় না, কিন্তু pre-commit, git hook, shell script, constitution-এর agent protocol বা TS Tower এটা চালায়। মুছবেন না; guardian-কে এই dispatcher-গুলো চেনাতে হবে। | 22 | 7,626 |
-| 🟡 ম্যানুয়াল টুল | অপারেটর বা agent দরকারের সময় হাতে চালায় (backup, vault, login, codegen)। রাখুন, runbook-এ লিখে রাখুন। | 27 | 7,214 |
-| 🟠 ডুপ্লিকেট | উপকারী কাজ, কিন্তু একই কাজ ইতিমধ্যে লাইভ কোনো টুল বা মডিউল করছে। লাইভটা রাখুন, এটা মুছুন বা তাতে মার্জ করুন। | 219 | 73,572 |
-| 🔴 মুছুন | অপ্রয়োজনীয়: deprecated shim, এককালীন মাইগ্রেশন, retired প্ল্যাটফর্ম (Firestore/studio/frontend), ভাঙা পাথ বা কেউ ব্যবহার করে না। | 118 | 30,783 |
+| 🟢 আসলে লাইভ | Import graph-এ আগে দেখা যেত না, কিন্তু pre-commit, git hook, shell script, constitution বা SKILL.md entry এটা চালায় (বা এমন মডিউলের dependency)। guardian এখন এগুলো চেনে। | 18 | 5,016 |
+| 🟡 ম্যানুয়াল টুল | অপারেটর বা agent দরকারের সময় হাতে চালায় (backup, vault, login, codegen)। রাখুন, runbook-এ লিখে রাখুন। | 32 | 9,723 |
+| 🟠 ডুপ্লিকেট | উপকারী কাজ, কিন্তু একই কাজ ইতিমধ্যে লাইভ কোনো টুল বা মডিউল করছে। লাইভটা রাখুন, এটা মুছুন বা তাতে মার্জ করুন। | 218 | 73,168 |
+| 🔴 মুছুন | অপ্রয়োজনীয়: deprecated shim, এককালীন মাইগ্রেশন, retired প্ল্যাটফর্ম (Firestore/studio/frontend), ভাঙা পাথ বা কেউ ব্যবহার করে না। | 118 | 31,288 |
 | 🟣 রেফারেন্স স্পেক | Executable spec বা উদাহরণ; আসল বাস্তবায়ন অন্য জায়গায় (যেমন TS MCP Tower)। tests/fixtures বা examples-এ সরান, নয়তো মুছুন। | 10 | 2,812 |
 | ⚪ প্যাকেজ মার্কার | খালি `__init__.py`। আলাদা সিদ্ধান্ত লাগে না; child module-গুলোর ভাগ্য অনুযায়ী চলবে। | 25 | 44 |
 | **মোট** | | **437** | **125,947** |
 
-**মূল কথা:** 337টা মডিউল (104,355 লাইন, unreachable কোডের 82%) নিরাপদে সরানোর প্রার্থী।
+**মূল কথা:** 336টা মডিউল (104,456 লাইন, unreachable কোডের 82%) নিরাপদে সরানোর প্রার্থী।
 এগুলোর কাজ হয় লাইভ কোনো টুল আগেই করছে, নয়তো আর দরকার নেই।
 মাত্র **16টা** মডিউল সত্যিকারের অনন্য মূল্য দেয়। এগুলো wire করা উচিত।
-আর **22টা** আসলে লাইভ; guardian শুধু তাদের dispatcher (pre-commit, `.githooks`, `*.sh`, constitution) দেখতে পায় না।
+আর **18টা** আসলে লাইভ; আগে guardian তাদের dispatcher (pre-commit, `.githooks`, `*.sh`, constitution, SKILL.md) দেখত না। এই branch-এ সেটা ঠিক করা হয়েছে।
 
 > **হালনাগাদ (ব্যাচ ১):** এই branch-এ 59টা মডিউল (15,387 লাইন) মুছে ফেলা হয়েছে; এর মধ্যে ২টা খালি package marker (`scripts/docs/__init__.py`, `scripts/tenant/__init__.py`)। পূর্ণ তালিকায় এগুলো ~~কাটা~~ ✂️ চিহ্নিত, আর CSV-তে `status=removed_batch1`। মোছার পর guardian অনুযায়ী unreachable **437 থেকে 378**। বিস্তারিত ১০ নম্বর অংশে।
 
@@ -69,16 +69,18 @@
 
 ## ৪. 🟢 আসলে লাইভ (guardian-এর false positive)
 
-এগুলো মুছবেন না। guardian-এর `config/service_registry.yaml`-এ dispatcher হিসেবে `.pre-commit-config.yaml`, `.githooks/*`, `scripts/**/*.sh`, `.github/constitution/rules.yml` আর `.github/scripts/**` যোগ করলে এগুলো তালিকা থেকে নিজে থেকেই বেরিয়ে যাবে।
+এগুলো মুছবেন না। **এই branch-এ guardian ঠিক করা হয়েছে:** এখন `.pre-commit-config.yaml`, `.githooks/*`, `.github/constitution/rules.yml` আর প্রতিটা skill-এর `SKILL.md`-এর `entry:` লাইভ caller হিসেবে গণ্য হয়। `*.sh` intermediate caller: কোনো লাইভ caller ডাকলে তবেই তার টার্গেট লাইভ। ফলে নিচের ১৮টার সবগুলো এখন reachable।
+
+> **রায় সংশোধন:** guardian-এর প্রমাণ দিয়ে আবার যাচাই করতে গিয়ে আগের ১২টা রায় বদলেছে। ৪টা DEL/DUP আসলে লাইভ মডিউলের dependency (`gh_label_ensure`, `group_taxonomy`, `issue_fingerprint`, `mirror_parent_linker`)। আর আগে LIVE বলা ৮টার কোনো আসল caller পাওয়া যায়নি, শুধু মন্তব্যে উল্লেখ: ৫টা MANUAL, `merge_train_rollup` আর `devops/_audit` DEL (rules.yml নিজেই প্রথমটাকে dead বলে), `maintenance/create_issue` DUP।
 
 | ফাইল | কে চালায় |
 |---|---|
 | `scripts/agents/acquire_role_slot.py` | constitution boot step + session_boot.sh এটা চালায় (agent protocol) |
-| `scripts/agents/agent_identity.py` | branch_creation_guard (CI) এর CAS identity নিয়ম এর উপর নির্ভর করে; agent-রা চালায় |
 | `scripts/agents/create_issue.py` | Unified issue creator — constitution gates/template_gate এটাকে canonical বলে |
-| `scripts/agents/heartbeat_ping.py` | heartbeat_ping.sh ও Tower agent_heartbeat.ts এটা চালায় |
+| `scripts/agents/gh_label_ensure.py` | লাইভ scripts/agents/create_issue.py এটা import করে (constitution-নির্দেশিত issue creator-এর dependency) |
+| `scripts/agents/group_taxonomy.py` | লাইভ create_issue.py ও create_group_issue.py এটা import করে |
+| `scripts/agents/issue_fingerprint.py` | লাইভ create_issue.py এটা import করে (duplicate-issue fingerprint) |
 | `scripts/agents/task_contract_schema.py` | constitution rules.yml-এর task contract schema SSOT |
-| `scripts/bridge/bridge_intake.py` | Bridge v1 intake — branch_creation_guard ও rules.yml এর উপর নির্ভর করে |
 | `scripts/ci/check_ci_failures.py` | pre-commit ও .githooks/pre-push এটা চালায় |
 | `scripts/ci/claim_lease.py` | rules.yml অনুযায়ী claim lease core (Tower watchdog এর সাথে) |
 | `scripts/ci/cleanup_stale_branches.py` | rules.yml: branch ডিলিট কেবল এই fail-closed পথে |
@@ -86,13 +88,9 @@
 | `scripts/ci/create_group_issue.py` | rules.yml: group issue এই template দিয়েই বানাতে হবে |
 | `scripts/ci/issue_queue_manager.py` | atomic_claim.sh (agent claim protocol) এটা চালায় |
 | `scripts/ci/mark_branch_state.py` | rules.yml-এর branch state manager_script |
-| `scripts/ci/merge_train_rollup.py` | rules.yml-এ merge train rollup নির্দেশিত |
+| `scripts/ci/mirror_parent_linker.py` | লাইভ create_group_issue.py এটা import করে |
 | `scripts/ci/scan_secret_logs.py` | pre-commit hook এটা চালায় (browser runtime secret log scan) |
-| `scripts/devops/_audit.py` | platform_deep_audit (ops-maintenance) এর helper হিসেবে উল্লেখিত |
 | `scripts/git/auto_sync_main.py` | atomic_claim.sh এটা চালায় (branch drift prevention) |
-| `scripts/maintenance/create_issue.py` | constitution gates/template_gate এর canonical vulnerability-issue helper |
-| `scripts/pre_push_hook.py` | scripts/pre_push_shared.sh এটা চালায় |
-| `scripts/setup_git_hooks.py` | scripts/pre_push_shared.sh এটা চালায় |
 | `skills/agent-cadence-dispatcher/scripts/dispatch.py` | skill-এর entry script — skill runtime/agent চালায় (import graph-এ দেখা যায় না) |
 | `skills/ai-knowledge-acquisition/scripts/validate_record.py` | skill-এর entry script — skill runtime/agent চালায় (import graph-এ দেখা যায় না) |
 
@@ -104,10 +102,13 @@
 | `browser/ghost_tower/launch_manual_login.py` | এককালীন ইন্টারঅ্যাক্টিভ Google login (session refresh-এ লাগে, টেস্ট আছে) | অপারেটর CLI হিসেবে রাখুন |
 | `browser/ghost_tower/sync_cookies_to_infisical.py` | cookie → Infisical vault export (টেস্ট আছে); session ঘোরাতে লাগে | অপারেটর CLI; চাইলে ops-maintenance-এ schedule |
 | `browser/scripts/webbotauth/probe.py` | IETF Web Bot Auth explorer probe (12টি টেস্ট); গবেষণা-লেন | অপারেটর/গবেষণা CLI হিসেবে রাখুন |
+| `scripts/agents/agent_identity.py` | agent identity CLI (টেস্ট আছে); rules.yml-এ শুধু মন্তব্যে উল্লেখ | রাখুন; constitution-এ সরাসরি কমান্ড হিসেবে লিখলে guardian লাইভ দেখবে |
 | `scripts/agents/credential_manager.py` | scoped JIT credential manager (টেস্ট আছে); agent session-এ হাতে চালানো | অপারেটর/agent CLI হিসেবে রাখুন; dynamic_credential_broker এর সাথে মিলিয়ে ফেলুন |
+| `scripts/agents/heartbeat_ping.py` | agent-side heartbeat CLI; শুধু heartbeat_ping.sh (নিজেও অব্যবহৃত) আর মন্তব্যে উল্লেখ | রাখুন; session_boot.sh থেকে ডাকলে লাইভ হবে |
 | `scripts/agents/rules_breaker.py` | Red-team/pentest স্ক্যানার (টেস্ট আছে) — মাঝে মাঝে হাতে চালানোর মতো | চাইলে সাপ্তাহিক ops-maintenance-এ যোগ করুন |
 | `scripts/audit/system_deep_scan.py` | read-only deep audit scanner (evidence generator) | রাখুন; dated কপিগুলো মুছুন |
 | `scripts/audit/system_defect_scan.py` | read-only deep audit scanner (evidence generator) | রাখুন; dated কপিগুলো মুছুন |
+| `scripts/bridge/bridge_intake.py` | Bridge v1 intake লাইব্রেরি (টেস্ট import করে); rules.yml-এ শুধু মন্তব্যে উল্লেখ | owner নিশ্চিত করুন কে চালায়; না হলে DEL |
 | `scripts/ci/generate_gateway_keys.py` | gateway client key pool তৈরি (টেস্ট আছে) — দরকার হলে হাতে চালানো | অপারেটর CLI হিসেবে রাখুন |
 | `scripts/ci/generate_mcp_policy.py` | MCP policy codegen (schema → TS + Python) — schema বদলালে চালাতে হয় | রাখুন; check_mcp_policy_parity CI-তে wire হলে drift ধরা পড়বে |
 | `scripts/ci/mcp_registry_publisher.py` | Official MCP Registry-তে publish (টেস্ট আছে) — রিলিজের সময় হাতে | রিলিজ runbook-এ যোগ করুন |
@@ -123,9 +124,11 @@
 | `scripts/ops/free_route_policy_tool.py` | SUPREMEAI_FREE_ROUTE_POLICY entry তৈরির অপারেটর টুল — docs/runbooks/web_surfaces.md-এ নথিভুক্ত, এর টেস্ট CI-তে চলে | রাখুন (runbook টুল) |
 | `scripts/ops/resource_scraping/scrape.py` | awesome-list scraper SSOT — resource catalog রিফ্রেশে লাগে | রাখুন; resource_collection/* এর বদলে এটাই |
 | `scripts/ops/update_cors_hosts.py` | ৩টা Render service-এর CORS/hosts API দিয়ে আপডেট — নতুন domain যোগে লাগে | অপারেটর CLI হিসেবে রাখুন |
+| `scripts/pre_push_hook.py` | setup_git_hooks.py-এর ইনস্টল করা pre_push_shared.sh এটা চালায় — তাই হাতে ইনস্টলের উপর নির্ভরশীল | রাখুন; .githooks/pre-push-এর সাথে একীভূত করার কথা ভাবুন |
 | `scripts/security/delete_vault_stale_keys.py` | Infisical stale key cleanup | অপারেটর CLI; ops/ duplicate কপি মুছুন |
 | `scripts/security/generate_secrets.py` | খালি .env entry-তে secure secret বসায় — নতুন dev setup-এ কাজের | CONTRIBUTING.md-এ উল্লেখ করুন |
 | `scripts/security/repair_and_federate_cloudflare.py` | Cloudflare permission repair/federation — অ্যাকাউন্ট সেটআপে লাগে (টেস্ট আছে) | অপারেটর CLI হিসেবে রাখুন |
+| `scripts/setup_git_hooks.py` | ডেভেলপার একবার হাতে চালিয়ে pre_push_shared.sh hook ইনস্টল করে; কোনো automated caller নেই | CONTRIBUTING-এ উল্লেখ করুন |
 | `scripts/supremeai_toolkit/plan_guard.py` | duplicate-plan scanner — নতুন plan যোগের সময় কাজে লাগে | রাখুন; ops.scan_duplicate_plans মুছুন |
 
 ## ৬. 🟠 ডুপ্লিকেট: কোন লাইভ বিকল্প আগেই আছে
@@ -279,8 +282,8 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | # | ফাইল | লাইন | রায় | কেন | ভালো বিকল্প / পদক্ষেপ | টেস্ট | backend/ |
 |---:|---|---:|---|---|---|:-:|---:|
 | 41 | ~~`scripts/migrate_logging_imports.py`~~ ✂️ | 37 | 🔴 মুছুন | এককালীন logging import migration — কাজ শেষ | — |  | 1 |
-| 42 | `scripts/pre_push_hook.py` | 12 | 🟢 আসলে লাইভ | scripts/pre_push_shared.sh এটা চালায় | guardian-এ .sh dispatcher যোগ করুন |  |  |
-| 43 | `scripts/setup_git_hooks.py` | 29 | 🟢 আসলে লাইভ | scripts/pre_push_shared.sh এটা চালায় | guardian-এ .sh dispatcher যোগ করুন |  |  |
+| 42 | `scripts/pre_push_hook.py` | 12 | 🟡 ম্যানুয়াল টুল | setup_git_hooks.py-এর ইনস্টল করা pre_push_shared.sh এটা চালায় — তাই হাতে ইনস্টলের উপর নির্ভরশীল | রাখুন; .githooks/pre-push-এর সাথে একীভূত করার কথা ভাবুন |  |  |
+| 43 | `scripts/setup_git_hooks.py` | 29 | 🟡 ম্যানুয়াল টুল | ডেভেলপার একবার হাতে চালিয়ে pre_push_shared.sh hook ইনস্টল করে; কোনো automated caller নেই | CONTRIBUTING-এ উল্লেখ করুন |  |  |
 
 ### `scripts/advanced_analysis/` (19টা: 🟠 ডুপ্লিকেট 17, 🔴 মুছুন 2)
 
@@ -313,7 +316,7 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | 63 | `scripts/agents/a2a_messaging_bus.py` | 266 | 🔴 মুছুন | A2A wakeup bus; Tower mailbox আগেই আছে, কেউ চালায় না | core.agent_mailbox + core.api.routes.mesh_mailbox | ✅ |  |
 | 64 | `scripts/agents/acquire_role_slot.py` | 515 | 🟢 আসলে লাইভ | constitution boot step + session_boot.sh এটা চালায় (agent protocol) | guardian-এ .sh/constitution dispatcher যোগ করুন | ✅ |  |
 | 65 | `scripts/agents/agent_dashboard.py` | 575 | 🔴 মুছুন | টার্মিনাল ড্যাশবোর্ড; Admin dashboard/mission control লাইভ | scripts.ci.mission_control_status + core.api.routes.admin_dashboard | ✅ |  |
-| 66 | `scripts/agents/agent_identity.py` | 919 | 🟢 আসলে লাইভ | branch_creation_guard (CI) এর CAS identity নিয়ম এর উপর নির্ভর করে; agent-রা চালায় | guardian-এ .github/scripts স্ক্যান যোগ করুন | ✅ |  |
+| 66 | `scripts/agents/agent_identity.py` | 919 | 🟡 ম্যানুয়াল টুল | agent identity CLI (টেস্ট আছে); rules.yml-এ শুধু মন্তব্যে উল্লেখ | রাখুন; constitution-এ সরাসরি কমান্ড হিসেবে লিখলে guardian লাইভ দেখবে | ✅ |  |
 | 67 | `scripts/agents/agent_trace.py` | 440 | 🔴 মুছুন | trace→eval→learning v1; continuous loop + solution memory এটা ঢেকে দিয়েছে | scripts.agents.agent_solution_memory + agents.continuous_agent_loop | ✅ |  |
 | 68 | `scripts/agents/automation_watchdog.py` | 295 | 🟠 ডুপ্লিকেট | automation watchdog | scripts.ci.schedule_watchdog + ci.pipeline_failure_register | ✅ |  |
 | 69 | `scripts/agents/capability_lookup.py` | 116 | 🟠 ডুপ্লিকেট | capability lookup | core.ecosystem_scout.gap_analyzer + core.capability_discovery |  |  |
@@ -334,12 +337,12 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | 84 | `scripts/agents/execution_bridge.py` | 174 | 🔴 মুছুন | task envelope execution bridge (plan draft) | core.runner.agent_runner |  |  |
 | 85 | `scripts/agents/execution_executor.py` | 157 | 🔴 মুছুন | task envelope execution bridge (plan draft) | core.runner.agent_runner |  |  |
 | 86 | `scripts/agents/genai_export.py` | 251 | 🟠 ডুপ্লিকেট | GenAI semconv export | core.observability.telemetry |  |  |
-| 87 | `scripts/agents/gh_label_ensure.py` | 137 | 🔴 মুছুন | label-ensure helper, কেউ import করে না | infrastructure/mcp-control-plane sidecars issue_label_policy |  |  |
-| 88 | `scripts/agents/group_taxonomy.py` | 323 | 🔴 মুছুন | group taxonomy (#3088) — কেউ ব্যবহার করে না | scripts.ci.merge_gate / agents.role_trigger_matrix |  |  |
-| 89 | `scripts/agents/heartbeat_ping.py` | 232 | 🟢 আসলে লাইভ | heartbeat_ping.sh ও Tower agent_heartbeat.ts এটা চালায় | guardian-এ .sh dispatcher যোগ করুন |  |  |
+| 87 | `scripts/agents/gh_label_ensure.py` | 137 | 🟢 আসলে লাইভ | লাইভ scripts/agents/create_issue.py এটা import করে (constitution-নির্দেশিত issue creator-এর dependency) | রাখুন; আগের DEL রায় ভুল ছিল |  |  |
+| 88 | `scripts/agents/group_taxonomy.py` | 323 | 🟢 আসলে লাইভ | লাইভ create_issue.py ও create_group_issue.py এটা import করে | রাখুন; আগের DEL রায় ভুল ছিল |  |  |
+| 89 | `scripts/agents/heartbeat_ping.py` | 232 | 🟡 ম্যানুয়াল টুল | agent-side heartbeat CLI; শুধু heartbeat_ping.sh (নিজেও অব্যবহৃত) আর মন্তব্যে উল্লেখ | রাখুন; session_boot.sh থেকে ডাকলে লাইভ হবে |  |  |
 | 90 | `scripts/agents/incident_fingerprint.py` | 202 | 🟠 ডুপ্লিকেট | incident fingerprint | core.failure_fingerprint | ✅ |  |
 | 91 | `scripts/agents/inventory_lint.py` | 310 | 🔴 মুছুন | capability inventory lint, CI-তে নেই | scripts.ci.guard_inventory |  | 3 |
-| 92 | `scripts/agents/issue_fingerprint.py` | 275 | 🟠 ডুপ্লিকেট | issue duplicate guard | scripts.agents.create_issue (dedup) + ci.pipeline_failure_register |  |  |
+| 92 | `scripts/agents/issue_fingerprint.py` | 275 | 🟢 আসলে লাইভ | লাইভ create_issue.py এটা import করে (duplicate-issue fingerprint) | রাখুন; আগের DUP রায় ভুল ছিল |  |  |
 | 93 | `scripts/agents/issue_revalidator.py` | 308 | 🔴 মুছুন | issue revalidator — চালানো হয় না | scripts.ci.closure_live_state_gate |  |  |
 | 94 | `scripts/agents/learning_feedback.py` | 143 | 🔴 মুছুন | learning feedback (plan draft) | scripts.agents.agent_solution_memory |  |  |
 | 95 | `scripts/agents/loop_cadence.py` | 20 | 🔴 মুছুন | নিজেই DEPRECATED tombstone (#3573) | scripts.agents.continuous_agent_loop |  |  |
@@ -430,7 +433,7 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 
 | # | ফাইল | লাইন | রায় | কেন | ভালো বিকল্প / পদক্ষেপ | টেস্ট | backend/ |
 |---:|---|---:|---|---|---|:-:|---:|
-| 148 | `scripts/bridge/bridge_intake.py` | 1317 | 🟢 আসলে লাইভ | Bridge v1 intake — branch_creation_guard ও rules.yml এর উপর নির্ভর করে | guardian-এ constitution dispatcher যোগ করুন | ✅ |  |
+| 148 | `scripts/bridge/bridge_intake.py` | 1317 | 🟡 ম্যানুয়াল টুল | Bridge v1 intake লাইব্রেরি (টেস্ট import করে); rules.yml-এ শুধু মন্তব্যে উল্লেখ | owner নিশ্চিত করুন কে চালায়; না হলে DEL | ✅ |  |
 
 ### `scripts/ci/` (109টা: 🔵 Wire করুন 6, 🟢 আসলে লাইভ 9, 🟡 ম্যানুয়াল টুল 4, 🟠 ডুপ্লিকেট 59, 🔴 মুছুন 31)
 
@@ -496,11 +499,11 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | 206 | `scripts/ci/mcp_conformance_selftest.py` | 153 | 🟠 ডুপ্লিকেট | MCP conformance self-test | scripts.ci.mcp_tower_conformance_probe |  |  |
 | 207 | `scripts/ci/mcp_registry_publisher.py` | 171 | 🟡 ম্যানুয়াল টুল | Official MCP Registry-তে publish (টেস্ট আছে) — রিলিজের সময় হাতে | রিলিজ runbook-এ যোগ করুন | ✅ |  |
 | 208 | `scripts/ci/merge_policy.py` | 57 | 🟠 ডুপ্লিকেট | merge policy loader | scripts.ci.merge_gate |  |  |
-| 209 | `scripts/ci/merge_train_rollup.py` | 600 | 🟢 আসলে লাইভ | rules.yml-এ merge train rollup নির্দেশিত | guardian-এ constitution dispatcher যোগ করুন | ✅ |  |
+| 209 | `scripts/ci/merge_train_rollup.py` | 600 | 🔴 মুছুন | rules.yml নিজেই (লাইন ~657) একে 'dead script' বলে; কোনো caller নেই | মুছুন, সাথে tests/test_merge_train_rollup.py | ✅ |  |
 | 210 | `scripts/ci/migrate_svc_id.py` | 61 | 🔴 মুছুন | এককালীন migration স্ক্রিপ্ট — কাজ শেষ | — |  |  |
 | 211 | `scripts/ci/migration_safety_diff.py` | 19 | 🔴 মুছুন | delegation shim | scripts.ci.check_migration_safety | ✅ |  |
 | 212 | `scripts/ci/mirror_issue_to_open.py` | 254 | 🟠 ডুপ্লিকেট | CI failure → public issue mirror | scripts.ci.pipeline_failure_register + cross-repo-issue-sync.yml |  |  |
-| 213 | `scripts/ci/mirror_parent_linker.py` | 213 | 🟠 ডুপ্লিকেট | CI failure → public issue mirror | scripts.ci.pipeline_failure_register + cross-repo-issue-sync.yml |  |  |
+| 213 | `scripts/ci/mirror_parent_linker.py` | 213 | 🟢 আসলে লাইভ | লাইভ create_group_issue.py এটা import করে | রাখুন; আগের DUP রায় ভুল ছিল |  |  |
 | 214 | ~~`scripts/ci/mutation_lease.py`~~ ✂️ | 433 | 🔴 মুছুন | remote mutation lease (#4200 draft) — কেউ ব্যবহার করে না | scripts.ci.owner_approval |  |  |
 | 215 | `scripts/ci/plan_duplicate_refactors.py` | 232 | 🟡 ম্যানুয়াল টুল | duplicate refactor প্ল্যান জেনারেটর — রিফ্যাক্টর সেশনে কাজের | duplication_guard রিপোর্টের পাশে রাখুন |  |  |
 | 216 | `scripts/ci/pr_archive_indexer.py` | 294 | 🟠 ডুপ্লিকেট | PR archive indexer | scripts.ci.ingest_pr_knowledge | ✅ |  |
@@ -589,7 +592,7 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 
 | # | ফাইল | লাইন | রায় | কেন | ভালো বিকল্প / পদক্ষেপ | টেস্ট | backend/ |
 |---:|---|---:|---|---|---|:-:|---:|
-| 282 | `scripts/devops/_audit.py` | 365 | 🟢 আসলে লাইভ | platform_deep_audit (ops-maintenance) এর helper হিসেবে উল্লেখিত | guardian-এ .github/scripts স্ক্যান যোগ করুন | ✅ |  |
+| 282 | `scripts/devops/_audit.py` | 365 | 🔴 মুছুন | শুধু নিজের টেস্ট ছাড়া কোনো caller নেই; আগের 'platform_deep_audit helper' দাবি যাচাইয়ে টেকেনি | মুছুন, সাথে তার টেস্ট | ✅ |  |
 | 283 | `scripts/devops/apply_tier_patch.py` | 272 | 🔴 মুছুন | test tier patch — এককালীন | — |  | 3 |
 | 284 | `scripts/devops/check_render_status.py` | 32 | 🟠 ডুপ্লিকেট | ছোট Render API one-liner (DRY Phase 2) | scripts.lib.render_client + ci.render_trigger_deploy | ✅ |  |
 | 285 | `scripts/devops/cloud_watchman.py` | 457 | 🟠 ডুপ্লিকেট | multicloud quota watchman | core.agents.devops.multicloud_quota_monitor + monitoring.free_tier_watch |  | 1 |
@@ -690,7 +693,7 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 
 | # | ফাইল | লাইন | রায় | কেন | ভালো বিকল্প / পদক্ষেপ | টেস্ট | backend/ |
 |---:|---|---:|---|---|---|:-:|---:|
-| 323 | `scripts/maintenance/create_issue.py` | 84 | 🟢 আসলে লাইভ | constitution gates/template_gate এর canonical vulnerability-issue helper | guardian-এ constitution dispatcher যোগ করুন | ✅ |  |
+| 323 | `scripts/maintenance/create_issue.py` | 84 | 🟠 ডুপ্লিকেট | কোথাও উল্লেখ নেই; constitution-এর canonical issue creator scripts/agents/create_issue.py | scripts.agents.create_issue | ✅ |  |
 | 324 | `scripts/maintenance/notify.py` | 47 | 🟠 ডুপ্লিকেট | Telegram notify | scripts.ops.send_alert |  |  |
 | 325 | `scripts/maintenance/reindex_ai_memory_embeddings.py` | 210 | 🟡 ম্যানুয়াল টুল | hash-fallback embedding re-index — embedding মডেল বদলালে লাগে | রাখুন; DB runbook-এ উল্লেখ করুন |  | 1 |
 
@@ -904,7 +907,7 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 ## ৯. পরবর্তী ধাপ (প্রস্তাবিত ক্রম)
 
 1. **P1 WIRE:** coverage gate, tenant/IDOR runtime battery আর MCP policy parity CI-তে যোগ করুন। নিরাপত্তা আর মানের সবচেয়ে বড় ফাঁক এখানেই।
-2. **Guardian dispatcher:** `.pre-commit-config.yaml`, `.githooks`, `*.sh`, `rules.yml`, `.github/scripts` স্ক্যানে যোগ করুন, যাতে 22টা LIVE মডিউল তালিকা থেকে চলে যায়।
+2. ~~**Guardian dispatcher:** pre-commit, `.githooks`, `*.sh`, `rules.yml`, SKILL.md চেনানো~~ ✅ এই branch-এ হয়ে গেছে (378 → 359)।
 3. **ধাপে ধাপে মোছা:** প্রথমে 100% কপি (`gateway/routes/*`, `gateway/agents/external_agents/*`, `browser/playwright_manager.py`, দুটো `validate_md_links*`), তারপর DEPRECATED আর ভাঙা ফাইল, শেষে বাকি DUP। প্রতিটা ব্যাচ আলাদা PR-এ, সাথে টেস্ট চালিয়ে আর baseline আপডেট করে।
 4. মোছার পরে `scripts/ops/architecture_gap_baseline.json` থেকে এন্ট্রিগুলো সরান। নিয়ম অনুযায়ী মডিউল বের হওয়া সবসময় অনুমোদিত।
 

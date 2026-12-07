@@ -230,11 +230,13 @@ def test_entrypoints_are_derived_from_the_service_registry(real_report: Report):
     assert real_report.entrypoints_missing == []
     assert real_report.entrypoints_found, "no entrypoints derived"
     # Two families of anchor: deployed Python modules (from the registry) and
-    # non-Python dispatchers (CI workflows, Makefile) whose synthetic ids are
-    # namespaced with "@". Both are legitimate; anything else is a bug.
+    # non-Python dispatchers (CI workflows, Makefile, git hooks, pre-commit,
+    # constitution, SKILL.md) whose synthetic ids are namespaced with "@".
+    # Both are legitimate; anything else is a bug.
+    root_level = {"@Makefile", "@.pre-commit-config.yaml"}
     for name in real_report.entrypoints_found:
         if name.startswith("@"):
-            assert "/" in name or name == "@Makefile", name
+            assert "/" in name or name in root_level, name
         else:
             assert name in real_report.modules, name
 
@@ -783,3 +785,70 @@ def test_parent_initializer_imports_match_python_runtime(tmp_path):
         'sample.runtime': package / 'runtime.py',
     }, entrypoints_found=['sample.runtime'], edges=[Edge('sample', 'sample.setup', 'import')])
     assert compute_reachability(report).reachable == {'sample', 'sample.runtime', 'sample.setup'}
+
+
+# ── agent-protocol dispatchers + shell scripts (unreachable audit 2026-12-07) ──
+def test_protocol_dispatchers_and_live_shell_chain(tmp_path: Path):
+    """Hooks/constitution/SKILL entry anchor reachability; a .sh only counts if reached.
+
+    Measured on the live repo: 14 hook-/constitution-invoked scripts
+    (claim_lease, check_ci_failures, scan_secret_logs …) were reported dead
+    because only workflows and the Makefile were treated as callers.
+    """
+    from scripts.ci.architecture_gap_guardian import (
+        Report,
+        compute_reachability,
+        extract_dispatcher_edges,
+    )
+
+    files = {
+        "scripts/__init__.py": "",
+        "scripts/ci/__init__.py": "",
+        "scripts/ci/hooked.py": "",
+        "scripts/ci/via_shell.py": "",
+        "scripts/ci/via_dead_shell.py": "",
+        "scripts/ci/excluded.py": "",
+        "scripts/ci/prose_only.py": "",
+        "scripts/ci/from_python.py": "import subprocess\nsubprocess.run(['bash', 'scripts/ci/py_called.sh'])\n",
+        "scripts/ci/py_target.py": "",
+        "skills/demo/scripts/run.py": "",
+        ".githooks/pre-push": "#!/bin/sh\npython3 scripts/ci/hooked.py\n",
+        ".github/workflows/ci.yml": (
+            "jobs:\n  a:\n    steps:\n      - run: bash scripts/ci/live.sh\n"
+            "      - run: git diff -- . ':!scripts/ci/excluded.py'\n"
+            "      - run: python scripts/ci/from_python.py\n"
+        ),
+        "scripts/ci/live.sh": 'python3 "$(dirname "$0")/via_shell.py"\n',
+        "scripts/ci/dead.sh": "python3 scripts/ci/via_dead_shell.py\n",
+        "scripts/ci/py_called.sh": "python3 scripts/ci/py_target.py\n",
+        "skills/demo/SKILL.md": (
+            "---\nname: demo\nentry: scripts/run.py\n---\n"
+            "Thin wrapper over `scripts/ci/prose_only.py`.\n"
+        ),
+    }
+    for rel, body in files.items():
+        target = tmp_path / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(body, encoding="utf-8")
+    modules = {
+        rel[: -len(".py")].replace("/", ".").removesuffix(".__init__"): tmp_path / rel
+        for rel in files
+        if rel.endswith(".py")
+    }
+
+    rep = Report(modules=modules)
+    rep.edges = extract_dispatcher_edges(tmp_path, modules)
+    rep.entrypoints_found = [
+        "@.githooks/pre-push",
+        "@.github/workflows/ci.yml",
+        "@skills/demo/SKILL.md",
+    ]
+    compute_reachability(rep)
+
+    assert "scripts.ci.hooked" in rep.reachable, "git hook caller ignored"
+    assert "scripts.ci.via_shell" in rep.reachable, "workflow -> .sh -> dir-relative .py chain broken"
+    assert "skills.demo.scripts.run" in rep.reachable, "SKILL.md entry: not resolved skill-relative"
+    assert "scripts.ci.py_target" in rep.reachable, "python -> .sh -> .py chain broken"
+    assert "scripts.ci.via_dead_shell" in rep.unreachable, "an unreached .sh must not resurrect its targets"
+    assert "scripts.ci.excluded" in rep.unreachable, "git pathspec exclusion ':!x.py' is not a call"
+    assert "scripts.ci.prose_only" in rep.unreachable, "SKILL.md prose is documentation, not an entry"
