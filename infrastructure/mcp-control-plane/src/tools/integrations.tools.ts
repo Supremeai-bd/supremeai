@@ -230,12 +230,16 @@ export function assertSafeFilePath(path: string, tool: string): void {
 // release/*, অন্য contributor-এর PR ব্রাঞ্চ) লিখতে পারত, আর (খ) feature ব্রাঞ্চে
 // `.github/workflows/*` বদলে একটা same-repo PR-এ repo secret-সহ কোড চালাতে পারত —
 // কোনো মানুষ ছাড়াই। এখন:
-//   • autonomous: শুধু PUSH_FILE_AUTONOMOUS_BRANCH_PREFIXES-এ (agent/, bridge/, feature/)
+//   • autonomous: শুধু PUSH_FILE_AUTONOMOUS_BRANCH_PREFIXES-এ (agent/, bridge/, feature/, chore/, fix/, docs/, refactor/)
 //     এবং governance/CI-execution path ছাড়া;
 //   • বাকি সব admin-এর নিচের রোলে HITL, আর অনুমোদন owner/repo/branch/path/content-hash-এ
 //     বাঁধা — এক লেখার অনুমোদন অন্য লেখায় চলে না;
 //   • TOWER_PUSH_FILE_HITL=always হলে admin-এর নিচে প্রতিটা push-এ HITL।
-export const PUSH_FILE_AUTONOMOUS_BRANCH_PREFIXES = ["agent/", "bridge/", "feature/"] as const;
+// conventional agent work namespaces (remote census 2026-12-07: bridge/ agent/ chore/ fix/ docs/ refactor/);
+// arena/, sync/, mirror/, release/, main etc. stay HITL. Governance paths are HITL on every branch.
+export const PUSH_FILE_AUTONOMOUS_BRANCH_PREFIXES = [
+  "agent/", "bridge/", "feature/", "chore/", "fix/", "docs/", "refactor/",
+] as const;
 
 export const PUSH_FILE_GOVERNANCE_PATH_PATTERNS: readonly RegExp[] = [
   /^\.github\//i, // workflows/actions run with repo secrets on same-repo PRs; constitution

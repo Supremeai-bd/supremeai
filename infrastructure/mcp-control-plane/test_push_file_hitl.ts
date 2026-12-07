@@ -22,6 +22,10 @@ assert.deepEqual(pushFileHitlReasons("agent/1234-fix", "core/x.py", "scoped"), [
 assert.deepEqual(pushFileHitlReasons("bridge/WO-77", "docs/a.md", "scoped"), []);
 assert.deepEqual(pushFileHitlReasons("feature/login", "src/app.ts", "scoped"), []);
 assert.deepEqual(pushFileHitlReasons("refs/heads/agent/x", "core/x.py", "scoped"), [], "refs/heads/ prefix normalised");
+for (const branch of ["chore/deps", "fix/login-bug", "docs/readme", "refactor/router"]) {
+  assert.deepEqual(pushFileHitlReasons(branch, "core/x.py", "scoped"), [], `${branch} is an agent namespace`);
+  assert.equal(pushFileHitlReasons(branch, ".github/workflows/ci.yml", "scoped").length, 1, `${branch} workflow edit still HITL`);
+}
 for (const branch of ["arena/abc-supremeai", "sync/public", "mirror/x", "release/2.5", "gh-pages", "agentx/evil", "bot/sync-deps"]) {
   assert.equal(pushFileHitlReasons(branch, "core/x.py", "scoped").length, 1, `${branch} must need HITL`);
 }
