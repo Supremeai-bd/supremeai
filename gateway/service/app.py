@@ -3368,8 +3368,10 @@ async def _execute_chat_completion(
                 )
             except asyncio.TimeoutError:
                 status, response_data = 504, {"error": "API route deadline exceeded"}
-            except Exception as exc:
-                status, response_data = 500, {"error": str(exc)}
+            except Exception as exc:  # noqa: BLE001 - upstream ব্যর্থতা কখনো 5xx crash loop নয়
+                # বাংলা (CWE-209): exception বার্তা response-body-তে যায় না — লগে থাকে।
+                logger.warning("api-pool upstream failed (%s)", type(exc).__name__)
+                status, response_data = 500, {"error": "upstream request failed"}
             call_latency = (time.monotonic() - call_start) * 1000
 
             # বাংলা মন্তব্য (quality-guard): degenerate repetition loop একটি
@@ -3808,7 +3810,9 @@ async def admin_router_live_stream(request: Request, x_supremeai_key: Optional[s
                 payload = router.get_live_telemetry()
                 yield f"data: {json.dumps(payload)}\n\n"
             except Exception as exc:  # noqa: BLE001
-                yield f"data: {json.dumps({'error': str(exc)})}\n\n"
+                # বাংলা (CWE-209): telemetry frame-এ exception বার্তা নয় — স্থির বার্তা।
+                logger.warning("telemetry frame failed (%s)", type(exc).__name__)
+                yield f"data: {json.dumps({'error': 'telemetry frame unavailable'})}\n\n"
             await asyncio.sleep(2.0)
 
     return StreamingResponse(event_generator(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

@@ -111,7 +111,9 @@ def _clean_text(text: str) -> str:
     text = _CONTROL_RE.sub(" ", text)
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     # অতিরিক্ত ফাঁকা লাইন সংকুচিত করি — কিন্তু লেখা কখনো বদলাই না।
-    text = re.sub(r"[ \t]+\n", "\n", text)
+    # বাংলা (CodeQL py/polynomial-redos, 2026-12-07): `[ \t]+\n` regex বড়
+    # ইনপুটে quadratic — প্রতি লাইনের rstrip (linear) একই ফল দেয়।
+    text = "\n".join(line.rstrip(" \t") for line in text.split("\n"))
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()[:MAX_TEXT_CHARS]
 
@@ -330,9 +332,34 @@ def _extract_pdf(data: bytes) -> ExtractResult:
     if len(data) > MAX_INPUT_BYTES:
         return _failure("too_large", mime)
     pieces: list[str] = []
-    for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", data, re.DOTALL):
-        raw = m.group(1)
+    # বাংলা (CodeQL py/polynomial-redos, 2026-12-07): lazy-regex
+    # `stream\r?\n(.*?)\r?\nendstream` বড়/শত্রুতাপূর্ণ ইনপুটে quadratic
+    # backtracking করত। নিচের find-loop একই ডিলিমিটার মানে (`stream` + \r?\n
+    # … \r?\n + `endstream`) কিন্তু linear: endstream না থাকলে পরে কোনো
+    # সম্পূর্ণ স্ট্রিম থাকতে পারে না — loop থেমে যায়।
+    search = 0
+    while True:
+        start = data.find(b"stream", search)
+        if start == -1:
+            break
+        body_start = start + len(b"stream")
+        if data[body_start : body_start + 2] == b"\r\n":
+            body_start += 2
+        elif data[body_start : body_start + 1] == b"\n":
+            body_start += 1
+        else:
+            search = start + 1  # "…endstream"-এর ভেতরের ভুল মিল — পরেরটা দেখি
+            continue
+        end = data.find(b"endstream", body_start)
+        if end == -1:
+            break  # অসমাপ্ত স্ট্রিম — বাকি কোনো স্ট্রিমই সম্পূর্ণ হতে পারবে না
+        if data[end - 1 : end] != b"\n":
+            search = end + 1  # ডিলিমিটার নয় — পরের endstream দেখি
+            continue
+        cut = 2 if data[end - 2 : end] == b"\r\n" else 1
+        raw = data[body_start : end - cut]
         if len(raw) > MAX_STREAM_BYTES:
+            search = end + len(b"endstream")
             continue
         # FlateDecode স্ট্রিম আগে inflate; নাহলে কাঁচা (uncompressed) ধরি।
         # একই stream কখনো দুইবার স্ক্যান হয় না।
@@ -340,6 +367,7 @@ def _extract_pdf(data: bytes) -> ExtractResult:
         text = _pdf_stream_text(candidate)
         if text.strip():
             pieces.append(text)
+        search = end + len(b"endstream")
     text = _clean_text("\n".join(pieces))
     if not text:
         # স্ক্যান করা PDF (টেক্সট লেয়ার ছাড়া) — বানানো টেক্সট নয়, স্পষ্ট অবস্থা।

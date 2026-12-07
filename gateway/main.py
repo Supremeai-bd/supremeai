@@ -25,6 +25,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import logging
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -60,6 +61,7 @@ except (ImportError, ModuleNotFoundError):  # pragma: no cover - script-mode fal
     )
 
 GATEWAY_VERSION = "1.0.0"
+logger = logging.getLogger("supremeai.gateway")
 SUPREME_COMMIT_SHA = __import__("os").getenv("SUPREME_COMMIT_SHA", "unknown")
 SUPREME_BUILD_TIME = __import__("os").getenv("SUPREME_BUILD_TIME", "unknown")
 SUPREME_VERSION = GATEWAY_VERSION
@@ -976,11 +978,13 @@ def create_app(
                         return
                     try:
                         parsed = parse_completion_response(res)
-                    except ValueError as exc:
+                    except ValueError:
+                        # বাংলা (CWE-209/CodeQL stack-trace): exception-এর বার্তা
+                        # কখনো response-এ যায় না — লগে থাকে, ক্লায়েন্ট স্থির বার্তা পায়।
                         yield {
                             "type": "error",
                             "status": res.status,
-                            "message": str(exc),
+                            "message": "provider returned a malformed response",
                         }
                         return
                     content = (parsed["choices"][0].get("message") or {}).get(
@@ -1024,12 +1028,12 @@ def create_app(
         served_model = f"{result.endpoint.provider}/{result.endpoint.model}"
         try:
             parsed = parse_completion_response(result)
-        except ValueError as exc:
+        except ValueError:
             return error_response(
                 502,
                 err_type="api_error",
                 code="provider_malformed_response",
-                message=str(exc),
+                message="provider returned a malformed response",
             )
         usage = parsed.get("usage")  # honesty: echo ONLY if provider reported it
         out: dict[str, Any] = {
@@ -1082,20 +1086,20 @@ def create_app(
             outcome = await embed_texts(
                 body.get("input"), body.get("model"), encoding_format=encoding_format
             )
-        except ValueError as exc:
+        except ValueError:
             return error_response(
                 400,
                 err_type="invalid_request_error",
                 code="invalid_embeddings_input",
-                message=str(exc),
+                message="invalid embeddings input (input must be a non-empty string or array of strings)",
             )
-        except EmbeddingProviderError as exc:
+        except EmbeddingProviderError:
             # semantic provider ব্যর্থ = সৎ 502 — silent fallback নেই (স্পেস-মিক্সিং রোধ)।
             return error_response(
                 502,
                 err_type="api_error",
                 code="embedding_provider_error",
-                message=str(exc),
+                message="embedding provider error (upstream failure — see server logs)",
             )
         return attach_rate_headers(
             request,
@@ -1137,12 +1141,12 @@ def create_app(
 
         try:
             results = moderate_inputs(body.get("input"))
-        except ValueError as exc:
+        except ValueError:
             return error_response(
                 400,
                 err_type="invalid_request_error",
                 code="invalid_moderation_input",
-                message=str(exc),
+                message="invalid moderation input (input must be a non-empty string or array of strings)",
             )
         return attach_rate_headers(
             request, JSONResponse(build_moderation_response(results))
@@ -1186,19 +1190,19 @@ def create_app(
             images = await generate_images(
                 body.get("prompt"), body.get("model"), body.get("n")
             )
-        except ValueError as exc:
+        except ValueError:
             return error_response(
                 400,
                 err_type="invalid_request_error",
                 code="invalid_image_request",
-                message=str(exc),
+                message="invalid image generation request",
             )
-        except ImageGenerationUnavailable as exc:
+        except ImageGenerationUnavailable:
             return error_response(
                 503,
                 err_type="api_error",
                 code="image_generation_unavailable",
-                message=str(exc),
+                message="image generation is currently unavailable (see server logs)",
             )
         return attach_rate_headers(
             request,
@@ -1262,7 +1266,8 @@ def create_app(
                 TimeoutError,
                 ConnectionError,
             ) as exc:
-                return {"provider": provider_name, "status": 0, "error": sanitize_error_message(str(exc))[:200]}
+                logger.warning("probe failed for %s (%s)", provider_name, type(exc).__name__)
+                return {"provider": provider_name, "status": 0, "error": "probe failed (see server logs)"}
             parsed = None
             try:
                 parsed = json.loads(res.body) if res.body else None
@@ -1524,7 +1529,7 @@ def create_app(
             502,
             err_type="api_error",
             code="provider_chain_exhausted",
-            message=str(exc),
+            message="provider chain exhausted",
             extra={"providers_tried": _redact_ledger(exc.ledger)},
         )
 
