@@ -1,12 +1,25 @@
 """GitHub trending source (#4055).
 
-বাংলা: GitHub trending page-থেকে repos fetch করে। GitHub API-এ trending endpoint
-নেই, তাই scrape করতে হয় বা alternative (gh-trending API) ব্যবহার করতে হয়।
-এই prototype-এ mock data + optional real fetch দুটোই আছে।
+বাংলা: GitHub API-এ trending endpoint নেই। আগের "real fetch" একটা unofficial
+Heroku API (gh-trending-api.herokuapp.com) ডাকত — Heroku free tier 2022-এ বন্ধ
+হওয়ার পর থেকে সেটা মৃত, আর যেকোনো error-এ চুপচাপ mock data ফেরত দিত। ফলে
+``--no-mock`` রানও আসলে mock দেখাত, অথচ আসল বলে মনে হত।
+
+2026-12-07 (dead-code audit WIRE): real fetch এখন অফিসিয়াল GitHub REST Search API
+(``GET /search/repositories``) — "trending" মানে গত ``since`` সময়ে তৈরি হওয়া,
+সবচেয়ে বেশি star পাওয়া repo। stdlib ``urllib`` (কোনো নতুন dependency নেই);
+``GITHUB_TOKEN`` থাকলে authenticated (৩০ req/min), না থাকলে anonymous (১০)।
+``use_mock=False`` হলে ব্যর্থতা ``ScoutFetchError`` হয়ে উপরে ওঠে — mock-এ কখনো
+নীরবে ফেরে না।
 """
 
 from __future__ import annotations
 
+import json
+import os
+import urllib.parse
+import urllib.request
+from datetime import UTC, datetime, timedelta
 
 from ..models import FindingSource, ScoutFinding, make_finding
 
@@ -31,13 +44,33 @@ def fetch_github_trending(
     if use_mock:
         return _mock_trending(limit)
 
-    # Real fetch would use httpx to scrape https://github.com/trending
-    # or use a third-party API. Prototype uses mock for safety.
+    # No silent mock fallback: a real run that cannot fetch must say so, or its
+    # "recommendations" would be the hard-coded mock list dressed up as live.
     try:
         return _fetch_real_trending(language, since, limit)
-    except Exception:
-        # Fall back to mock on any error
-        return _mock_trending(limit)
+    except ScoutFetchError:
+        raise
+    except Exception as exc:  # network/JSON/HTTP errors -> one explicit error type
+        raise ScoutFetchError(f"GitHub search fetch failed: {exc}") from exc
+
+
+class ScoutFetchError(RuntimeError):
+    """A real (non-mock) fetch failed — callers must not substitute mock data."""
+
+
+SEARCH_URL = "https://api.github.com/search/repositories"
+_SINCE_DAYS = {"daily": 1, "weekly": 7, "monthly": 30}
+
+
+def build_search_query(language: str, since: str, now: datetime | None = None) -> str:
+    """GitHub search ``q`` for repos created within ``since`` (daily/weekly/monthly)."""
+    if since not in _SINCE_DAYS:
+        raise ScoutFetchError(f"unknown since={since!r}; expected one of {sorted(_SINCE_DAYS)}")
+    created_after = ((now or datetime.now(UTC)) - timedelta(days=_SINCE_DAYS[since])).date()
+    query = f"created:>{created_after.isoformat()}"
+    if language:
+        query += f" language:{language}"
+    return query
 
 
 def _mock_trending(limit: int) -> list[ScoutFinding]:
@@ -117,29 +150,45 @@ def _mock_trending(limit: int) -> list[ScoutFinding]:
 
 
 def _fetch_real_trending(language: str, since: str, limit: int) -> list[ScoutFinding]:
-    """Attempt to fetch real trending data (prototype — may fail)."""
-    import httpx
+    """Fetch "trending" repos from the official GitHub REST Search API."""
+    params = urllib.parse.urlencode({
+        "q": build_search_query(language, since),
+        "sort": "stars",
+        "order": "desc",
+        "per_page": max(1, min(int(limit), 100)),
+    })
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "supremeai-ecosystem-scout",
+    }
+    token = (os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN") or "").strip()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(f"{SEARCH_URL}?{params}", headers=headers)  # noqa: S310
+    with urllib.request.urlopen(request, timeout=15) as resp:  # noqa: S310  # nosec B310 - fixed https URL
+        data = json.loads(resp.read().decode("utf-8"))
+    return parse_search_response(data, limit)
 
-    # Use a third-party GitHub trending API (unofficial)
-    url = f"https://gh-trending-api.herokuapp.com/repositories?since={since}"
-    if language:
-        url += f"&language={language}"
 
-    resp = httpx.get(url, timeout=15.0)
-    resp.raise_for_status()
-    data = resp.json()
-
+def parse_search_response(data: dict, limit: int) -> list[ScoutFinding]:
+    """Map a ``/search/repositories`` payload to findings (pure; unit-tested)."""
+    items = data.get("items") if isinstance(data, dict) else None
+    if not isinstance(items, list):
+        raise ScoutFetchError("GitHub search response has no 'items' list")
     findings = []
-    for item in data[:limit]:
+    for item in items[:limit]:
+        if not isinstance(item, dict) or not item.get("full_name"):
+            continue
         findings.append(
             make_finding(
                 source=FindingSource.GITHUB_TRENDING,
-                repo_name=item.get("author", "") + "/" + item.get("name", ""),
-                repo_url=item.get("url", ""),
-                description=item.get("description", ""),
-                stars=item.get("stars", 0),
-                language=item.get("language", ""),
-                topics=item.get("currentPeriodStars", []),
+                repo_name=item["full_name"],
+                repo_url=item.get("html_url", ""),
+                description=item.get("description") or "",
+                stars=int(item.get("stargazers_count") or 0),
+                language=(item.get("language") or "").lower(),
+                topics=list(item.get("topics") or []),
             )
         )
     return findings

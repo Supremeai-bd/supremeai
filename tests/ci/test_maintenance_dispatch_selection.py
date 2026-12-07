@@ -35,7 +35,7 @@ CRON_COMMON = set("""ai-safety mission-passk platform-sweep vault-synth-check pl
  secret-hygiene-guards daily-10am-bdt-health-report redis-quota-monitor garak-redteam tracker-freshness
  run-guards-registry-check rate-limit-inventory memory-backend-census apply-agent-rule-proposals
  pr-queue-rank-sync script-index-auto-regen free-tier-watch full-suite-ratchet
- docs-auto-regen env-example-auto-sync""".split())
+ docs-auto-regen env-example-auto-sync zero-cost-capacity-probe ecosystem-scout""".split())
 
 
 def enabled(job, *, event="workflow_dispatch", arms="", online=True, main=True, values=None):

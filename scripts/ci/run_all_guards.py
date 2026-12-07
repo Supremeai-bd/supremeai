@@ -167,6 +167,14 @@ GUARDS: list[list[str]] = [
     # candidate artifact in gateway/model_churn_candidates/; the per-PR bump
     # detection (`--diff-check --base-ref`) runs as its own Tier 1 step.
     ["python", "gateway/model_churn_gate.py", "--check"],
+    # 2026-12-07 (dead-code audit, WIRE verdict): eval-pipeline transforms
+    # (#1363 AIQ-090 / AIQ-107). Stdlib, offline, deterministic — the
+    # `--self-test` probes pin the cost-per-success arithmetic and the PII
+    # redaction (emails/phones/bearer tokens/API keys) of feedback → eval cases.
+    # No live telemetry feed exists yet (Supabase `task_outcomes` /
+    # `feedback_events` are empty), so a nightly run would have nothing to read.
+    ["python", "scripts/eval/cost_per_task.py", "--self-test"],
+    ["python", "scripts/eval/feedback_to_eval.py", "--self-test"],
     # Inventory itself: every guard must have a caller (see the tool's docstring).
     ["python", "scripts/ci/guard_inventory.py", "--check"],
     # বাংলা মন্তব্য (#1102): token clone gate-এর পাশাপাশি canonical vocabulary-ও অক্ষত রাখি।

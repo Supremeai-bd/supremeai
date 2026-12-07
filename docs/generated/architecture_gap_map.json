@@ -386,14 +386,14 @@
     ]
   },
   "graph": {
-    "modules": 1938,
-    "edges": 5249,
+    "modules": 1939,
+    "edges": 5258,
     "edge_kinds": {
-      "dispatch": 218,
+      "dispatch": 220,
       "dynamic": 5,
-      "import": 4304,
+      "import": 4307,
       "shell": 25,
-      "string": 697
+      "string": 701
     }
   },
   "entrypoints": {
@@ -444,9 +444,9 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1826,
-    "unreachable": 112,
-    "reachable_pct": 94.2
+    "reachable": 1832,
+    "unreachable": 107,
+    "reachable_pct": 94.5
   },
   "gaps": {
     "dangling_references": [],
@@ -526,11 +526,10 @@
       "scripts.agents.gh_label_ensure -> issue_label_policy",
       "scripts.ci.contract_fuzz_guard -> schemathesis",
       "scripts.ci.contract_fuzz_guard -> schemathesis.engine",
-      "scripts.ci.coverage_cache_keys -> plan_backend_test_groups",
       "scripts.ci.pii_redaction_gap_probe -> presidio_analyzer",
       "scripts.ops.master_health_check -> psycopg2"
     ],
-    "unverified_count": 77,
+    "unverified_count": 76,
     "unverified_is_environment_dependent": true,
     "string_hints": [
       "core.circles.centers.browser_center -> browser.session.close",
@@ -593,6 +592,7 @@
     "core.alembic_migrations.versions.2026_09_28_194500_database_operational_truth",
     "core.alembic_migrations.versions.2026_10_13_160000_add_client_slots_verified_slots",
     "core.alembic_migrations.versions.2026_11_14_130000_add_customers_table",
+    "core.alembic_migrations.versions.2026_12_07_120000_reconcile_mcp_clients_registry",
     "core.alembic_migrations.versions.2f7b3c5f620e_add_missing_indexes",
     "core.alembic_migrations.versions.358bcbe79a4a_add_idempotency",
     "core.alembic_migrations.versions.6250e2a31d38_m0_merge_alembic_heads_into_single_",
@@ -886,7 +886,6 @@
     "scripts.ci.auto_bridge_pr_opener",
     "scripts.ci.check_hardcoded_deployment_config",
     "scripts.ci.check_required_secrets",
-    "scripts.ci.coverage_cache_keys",
     "scripts.ci.federation_satellite_sync",
     "scripts.ci.generate_gateway_keys",
     "scripts.ci.generate_route_graph",
@@ -906,8 +905,6 @@
     "scripts.db.validate_retrieval",
     "scripts.db.verify_pgvector",
     "scripts.diagnostics",
-    "scripts.eval.cost_per_task",
-    "scripts.eval.feedback_to_eval",
     "scripts.fixes.fix_sync_supabase_await",
     "scripts.git.push_as_agent",
     "scripts.governance.lint_plans",
@@ -931,13 +928,11 @@
     "scripts.ops.supreme_ops",
     "scripts.ops.sync_modules_list",
     "scripts.ops.update_cors_hosts",
-    "scripts.ops.zero_cost_capacity_probe",
     "scripts.patches",
     "scripts.pre_push_hook",
     "scripts.quality.auto_dead_code_remover",
     "scripts.quality.regression_scanner",
     "scripts.runner",
-    "scripts.scout.run_scout",
     "scripts.security.delete_vault_stale_keys",
     "scripts.security.generate_secrets",
     "scripts.security.repair_and_federate_cloudflare",
