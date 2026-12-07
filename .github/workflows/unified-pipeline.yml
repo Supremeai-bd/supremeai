@@ -262,28 +262,15 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - name: Fail fast on merge conflicts
-        if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUM: ${{ github.event.pull_request.number }}
-        run: |
-          mergeable=$(gh pr view "$PR_NUM" --repo "$GITHUB_REPOSITORY" --json mergeable --jq .mergeable 2>/dev/null || echo "UNKNOWN")
-          if [ "$mergeable" = "CONFLICTING" ]; then
-            echo "::error::PR #$PR_NUM has merge conflicts with base branch. Resolve conflicts first."
-            exit 1
-          fi
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Enforce LF line endings (.gitattributes)
-        run: |
-          git add --renormalize .
-          if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
-            git diff --cached --name-only
-            exit 1
-          fi
+      - name: Fail fast on merge conflicts
+        if: github.event_name == 'pull_request'
+        uses: ./.github/actions/pr-merge-conflict-check
+        with:
+          pr-number: ${{ github.event.pull_request.number }}
+      - uses: ./.github/actions/enforce-lf
       - name: Report on the two public entrypoints (advisory, not a health gate)
         run: |
           python3 -c 'import yaml' || python3 -m pip install 'PyYAML==6.0.3'
@@ -532,28 +519,15 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - name: Fail fast on merge conflicts
-        if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUM: ${{ github.event.pull_request.number }}
-        run: |
-          mergeable=$(gh pr view "$PR_NUM" --repo "$GITHUB_REPOSITORY" --json mergeable --jq .mergeable 2>/dev/null || echo "UNKNOWN")
-          if [ "$mergeable" = "CONFLICTING" ]; then
-            echo "::error::PR #$PR_NUM has merge conflicts with base branch. Resolve conflicts first."
-            exit 1
-          fi
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Enforce LF line endings (.gitattributes)
-        run: |
-          git add --renormalize .
-          if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
-            git diff --cached --name-only
-            exit 1
-          fi
+      - name: Fail fast on merge conflicts
+        if: github.event_name == 'pull_request'
+        uses: ./.github/actions/pr-merge-conflict-check
+        with:
+          pr-number: ${{ github.event.pull_request.number }}
+      - uses: ./.github/actions/enforce-lf
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
@@ -584,14 +558,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Enforce LF line endings (.gitattributes)
-        run: |
-          git add --renormalize .
-          if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
-            git diff --cached --name-only
-            exit 1
-          fi
+      - uses: ./.github/actions/enforce-lf
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
@@ -878,26 +845,18 @@ jobs:
 
   render-heavy-gate-fallback:
     name: "Tier 2: Heavy Test Battery (GitHub Ubuntu - Priority 3)"
-    # বাংলা (#1412): heavy battery `syntax-and-governance-gate`-এর ফলও অপেক্ষা করে — সাম্প্রতিক PR
-    # ব্যর্থতার প্রায় সবই এই gate-এ, আগে heavy battery শুরু হয়ে cancel-এর আগে পর্যন্ত চলত।
-    # সফল পথে খরচ ~০–২৫s (syntax সাধারণত fast/runtime-এর কাছাকাছি শেষ হয়, critical path CodeQL)।
-    if: always() && !cancelled() && needs.fast-gate.result == 'success' && needs.runtime-readiness.result == 'success' && needs.syntax-and-governance-gate.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-render-backend' || (needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner' && needs.render-heavy-gate-render-ci.result == 'failure' && needs.render-heavy-gate-render-ci.outputs.fallback_allowed == 'true'))
+    # বাংলা: fatal-gate ও guardian-preflight পাস করামাত্রই fast-gate, runtime-readiness ও
+    # syntax-and-governance-gate-এর সাথে সমান্তরালে শুরু হয় (~54s সাশ্রয়); verify-pr সবগুলোর পাস চায়।
+    if: always() && !cancelled() && needs.fatal-gate.result == 'success' && needs.guardian-preflight.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-render-backend' || (needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner' && needs.render-heavy-gate-render-ci.result == 'failure' && needs.render-heavy-gate-render-ci.outputs.fallback_allowed == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    needs: [resolve-execution-tier, fast-gate, runtime-readiness, syntax-and-governance-gate, render-heavy-gate-render-ci]
+    needs: [resolve-execution-tier, fatal-gate, guardian-preflight, render-heavy-gate-render-ci]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
           fetch-depth: 2 # বাংলা: tested merge-এর base parent changed-only diff-এর জন্য যথেষ্ট।
-      - name: Enforce LF line endings (.gitattributes)
-        run: |
-          git add --renormalize .
-          if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
-            git diff --cached --name-only
-            exit 1
-          fi
+      - uses: ./.github/actions/enforce-lf
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
@@ -909,20 +868,21 @@ jobs:
 
       - name: Install dependencies
         run: |
-          python -m pip install -r core/requirements.lock -r gateway/requirements.lock ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock aiosqlite fakeredis "mcp>=1.28.1,<2"
+          python -m pip install -r core/requirements.lock -r gateway/requirements.lock ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock pytest-xdist aiosqlite fakeredis "mcp>=1.28.1,<2"
 
       - name: Run Full Unit & Component Guard Battery
         run: |
           echo "Running the isolated GitHub Ubuntu verification battery (Priority 3)..."
-          python -m pytest "@config/ci/pr-battery.args"
+          python -m pytest "@config/ci/pr-battery.args" -n auto --dist worksteal
 
-      # বাংলা: measured scan Tier2-তে; Tier1-এর <30s budget অক্ষত, zero-new gate অপরিবর্তিত।
+      # বাংলা: advisory similarity স্ক্যানটি PR-এর critical path-এ ~৬৮ সেকেন্ড নিত কিন্তু merge আটকাত না;
+      # তাই এটি শুধু nightly schedule ও manual workflow_dispatch-এ চালানো হচ্ছে (শূন্য regression)।
       - name: Advisory Python similarity evidence
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         continue-on-error: true
-        run: python scripts/ci/detect_new_duplicates.py --scope similarity --similarity-changed-only --base-ref "${{ github.event.pull_request.base.sha }}" --report-dir similarity-pr
+        run: python scripts/ci/detect_new_duplicates.py --scope similarity --report-dir similarity-pr
       - name: Upload similarity advisory
-        if: always() && github.event_name == 'pull_request'
+        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: similarity-pr
@@ -953,14 +913,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Enforce LF line endings (.gitattributes)
-        run: |
-          git add --renormalize .
-          if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
-            git diff --cached --name-only
-            exit 1
-          fi
+      - uses: ./.github/actions/enforce-lf
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
@@ -1097,7 +1050,7 @@ jobs:
       - render-heavy-gate-fallback
       - render-heavy-gate-emergency
       - syntax-and-governance-gate
-      - golden-eval-gate
+      - golden-eval-harness
     permissions:
       contents: read
       pull-requests: read
@@ -2216,21 +2169,15 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - name: Fail fast on merge conflicts
-        if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUM: ${{ github.event.pull_request.number }}
-        run: |
-          mergeable=$(gh pr view "$PR_NUM" --repo "$GITHUB_REPOSITORY" --json mergeable --jq .mergeable 2>/dev/null || echo "UNKNOWN")
-          if [ "$mergeable" = "CONFLICTING" ]; then
-            echo "::error::PR #$PR_NUM has merge conflicts with base branch. Resolve conflicts first."
-            exit 1
-          fi
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Fail fast on merge conflicts
+        if: github.event_name == 'pull_request'
+        uses: ./.github/actions/pr-merge-conflict-check
+        with:
+          pr-number: ${{ github.event.pull_request.number }}
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
@@ -2317,6 +2264,8 @@ jobs:
       # বাংলা: আগে দুই-গার্ড এক-স্টেপে ছিল — স্টেপ-নাম প্রথম-কমান্ডের কিন্তু ফেইল
         # দ্বিতীয়টার (STALE index) = লগে ভুল-স্টেপ-অ্যাট্রিবিউশন। স্প্লিট = সৎ-লগ।
       - name: Check generated script index freshness (STALE means regenerate)
+        # বাংলা: PR-এ _INDEX.md ছোঁয়া বন্ধ (cross-PR merge conflict রোধে); push/schedule-এ যাচাই ও ops-এ অটো-রিজেনারেট হয়।
+        if: github.event_name != 'pull_request'
         run: python scripts/ops/generate_script_index.py --check-committed
 
       - name: Owner Action Queue lint (issue 966 - unique ids, admin-only done)
@@ -2439,14 +2388,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Enforce LF line endings (.gitattributes)
-        run: |
-          git add --renormalize .
-          if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
-            git diff --cached --name-only
-            exit 1
-          fi
+      - uses: ./.github/actions/enforce-lf
       - name: Scorer self-test (must stay deterministic)
         run: python evals/golden/run_eval.py --self-test
       - name: Fixture mechanics run (calibration subset, honest coverage label)
@@ -2563,18 +2505,11 @@ jobs:
           python scripts/ci/sync_to_public_repo.py --target-dir ../supremeai-public --apply --create-pr
 
   cleanup-pipeline-logs:
-    # hierarchy-exception: GitHub Actions API janitor (log download → TelDrive → delete) needs the repo's actions:write token and Telegram vault secrets; must not run on a persistent personal runner
-    # বাংলা মন্তব্য (Pipeline Log Cleanup + TelDrive Backup Spec): আলাদা workflow নয় — এই পাইপলাইনেরই job।
-    #   • push (main): শুধু তাৎক্ষণিক পুল — cancelled/skipped/neutral/stale, সর্বশেষ ১০টি রেখে।
-    #   • schedule/manual: + failure ও schedule রান (২ দিন পর); success রান থাকে —
-    #     ব্যতিক্রম (#1472): cross-repo relay-এর success রান ১ ঘণ্টা পর archive ছাড়া মোছা (প্রতি রানে ≤500)।
-    #   • মোছার আগে লগ-জিপ TelDrive-এ আপলোড; আপলোড নিশ্চিত না হলে কিছুই মোছা হয় না (fail-closed)।
-    #   • রবিবারের nightly-তে supremeai + supremeai-public-এর পূর্ণ git bundle → TelDrive (squash শুধু ম্যানুয়াল)।
-    #   পুরোনো ops-maintenance `workflow-runs-retention` purge ধাপ (success-ও মুছত) সরানো হয়েছে — একক janitor।
-    #   • pull_request (মালিকের সিদ্ধান্ত — আলাদা hourly cron pipeline নয়): হালকা `--noise-only` lane —
-    #     শুধু ১ ঘণ্টার পুরোনো relay success রান মোছে (≤100), trusted base-এর script দিয়ে; ব্যর্থ হলেও
-    #     PR লাল হয় না (step continue-on-error)। fork/dependabot PR-এ চলে না।
+    # hierarchy-exception: GitHub Actions API janitor uses actions:write + archive secrets; never a persistent personal runner.
     name: "🧹 Pipeline Log Cleanup + TelDrive Backup"
+    # বাংলা (#996): whole-run DELETE; PR failure10/workflow, nightly2+last-success,
+    # main success10; 48h quiet grace। Current-head/holds/backups/live artifacts protected।
+    # সব attempt+manifest TelDrive receipt-এর পরে মুছবে; PR lane শুধু পুরোনো relay noise।
     if: >-
       !cancelled() && (
       (github.ref == 'refs/heads/main' &&
@@ -2602,6 +2537,7 @@ jobs:
     permissions:
       actions: write
       contents: read
+      pull-requests: read
     env:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELDRIVE_BOT_TOKEN || secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELDRIVE_CHAT_ID || secrets.TELEGRAM_CHAT_ID }}
@@ -2612,15 +2548,8 @@ jobs:
           # বাংলা: PR lane-এ PR-এর নয়, base (main)-এর script চলে — actions:write token PR কোডের হাতে নয়।
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
           persist-credentials: false
-      - name: Enforce LF line endings (.gitattributes)
+      - uses: ./.github/actions/enforce-lf
         if: github.event_name != 'pull_request'
-        run: |
-          git add --renormalize .
-          if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
-            git diff --cached --name-only
-            exit 1
-          fi
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.11"
@@ -2636,7 +2565,7 @@ jobs:
           MODE: ${{ github.event_name == 'push' && 'immediate' || 'full' }}
         run: |
           test -n "$GH_TOKEN" || { echo "::error::Cross-repo log cleanup token missing; কোনো log মুছবে না।"; exit 1; }
-          python scripts/ci/purge_stale_workflow_runs.py --mode "$MODE" --max-deletions 200
+          python scripts/ci/purge_stale_workflow_runs.py --mode "$MODE" --max-deletions 50
       - name: Relay noise cleanup (PR lane — success relay runs older than 1h)
         if: github.event_name == 'pull_request'
         continue-on-error: true
@@ -2776,28 +2705,15 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - name: Fail fast on merge conflicts
-        if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUM: ${{ github.event.pull_request.number }}
-        run: |
-          mergeable=$(gh pr view "$PR_NUM" --repo "$GITHUB_REPOSITORY" --json mergeable --jq .mergeable 2>/dev/null || echo "UNKNOWN")
-          if [ "$mergeable" = "CONFLICTING" ]; then
-            echo "::error::PR #$PR_NUM has merge conflicts with base branch. Resolve conflicts first."
-            exit 1
-          fi
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Enforce LF line endings (.gitattributes)
-        run: |
-          git add --renormalize .
-          if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
-            git diff --cached --name-only
-            exit 1
-          fi
+      - name: Fail fast on merge conflicts
+        if: github.event_name == 'pull_request'
+        uses: ./.github/actions/pr-merge-conflict-check
+        with:
+          pr-number: ${{ github.event.pull_request.number }}
+      - uses: ./.github/actions/enforce-lf
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.12'
@@ -2829,14 +2745,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Enforce LF line endings (.gitattributes)
-        run: |
-          git add --renormalize .
-          if ! git diff --cached --quiet; then
-            echo "::error::CRLF line endings detected. Run git add --renormalize . and then commit the result"
-            git diff --cached --name-only
-            exit 1
-          fi
+      - uses: ./.github/actions/enforce-lf
       - name: Install queue parser
         run: python3 -m pip install 'PyYAML==6.0.3'
       - name: Reconcile PR queue, sync queue:rank-N labels & auto-consolidate Rank 3+ into Rank 2
@@ -2901,20 +2810,6 @@ jobs:
           ' "$next")
           if [ -z "$ordered" ]; then
             echo "Auto-update: এই repo-তে নির্বাচিত BEHIND Rank-1 PR নেই — তবুও Rank-1 আটকে থাকলে rerun চেক করা হচ্ছে।"
-            r1_num=$(gh pr list --repo "$REPO" --state open --label queue:rank-1 --limit 1 --json number --jq '.[0].number' 2>/dev/null | grep -E '^[0-9]+$' | head -n1 || true)
-            if [ -n "$r1_num" ]; then
-              r1_sha=$(gh pr view "$r1_num" --repo "$REPO" --json headRefOid --jq '.headRefOid' 2>/dev/null || true)
-              if [ -n "$r1_sha" ]; then
-                r1_run=$(gh run list --repo "$REPO" --commit "$r1_sha" --limit 1 --json databaseId,status --jq '.[0] | select(.status == "completed") | .databaseId' 2>/dev/null || true)
-                if [ -n "$r1_run" ]; then
-                  pv_conc=$(gh run view "$r1_run" --repo "$REPO" --json jobs --jq '.jobs[] | select(.name == "PR Verification") | .conclusion' 2>/dev/null || true)
-                  if [ -n "$pv_conc" ] && [ "$pv_conc" != "success" ]; then
-                    gh run rerun "$r1_run" --repo "$REPO" >/dev/null 2>&1 && \
-                      echo "Auto-update: Rank-1 PR #$r1_num-এর রান $r1_run (PR Verification=$pv_conc) অটোমেটিক rerun শুরু হয়েছে।" || true
-                  fi
-                fi
-              fi
-            fi
           fi
           for pr_num in $ordered; do
             ok=0
@@ -2935,28 +2830,9 @@ jobs:
             processed=$((processed + 1))
           done
           echo "Auto-update সারসংক্ষেপ: updated=$updated failed=$failed processed=$processed"
-          # বাংলা মন্তব্য: main আপডেট হলে queue:needs-fix ও queue:merge-conflict PR-গুলোও একবার recheck করো —
-          # needs-fix-এর ক্ষেত্রে সম্ভব হলে শুধু failed job rerun (`gh run rerun --failed`) করে দ্রুত নিশ্চিত হওয়া।
-          for nf_pr in $(gh pr list --repo "$REPO" --state open --label "queue:needs-fix" --limit 50 --json number --jq '.[].number' 2>/dev/null | grep -E '^[0-9]+$' || true); do
-            nf_state=$(gh pr view "$nf_pr" --repo "$REPO" --json mergeStateStatus,headRefOid 2>/dev/null || true)
-            nf_behind=$(printf '%s' "$nf_state" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("1" if d.get("mergeStateStatus")=="BEHIND" else "0")' 2>/dev/null || echo "0")
-            if [ "$nf_behind" = "1" ] && gh pr update-branch "$nf_pr" --repo "$REPO" >/dev/null 2>&1; then
-              echo "Auto-update: queue:needs-fix PR #$nf_pr BEHIND ছিল — update-branch করা হয়েছে।"
-            else
-              nf_sha=$(printf '%s' "$nf_state" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("headRefOid",""))' 2>/dev/null || true)
-              if [ -n "$nf_sha" ]; then
-                failed_run=$(gh run list --repo "$REPO" --commit "$nf_sha" --limit 5 --json databaseId,conclusion --jq '[.[] | select(.conclusion == "failure" or .conclusion == "cancelled")][0].databaseId' 2>/dev/null || true)
-                if [ -n "$failed_run" ]; then
-                  gh run rerun "$failed_run" --failed --repo "$REPO" >/dev/null 2>&1 && \
-                    echo "Auto-update: queue:needs-fix PR #$nf_pr-এর failed job (run $failed_run) rerun শুরু হয়েছে।" || true
-                fi
-              fi
-            fi
-          done
-          for mc_pr in $(gh pr list --repo "$REPO" --state open --label "queue:merge-conflict" --limit 50 --json number --jq '.[].number' 2>/dev/null | grep -E '^[0-9]+$' || true); do
-            gh pr update-branch "$mc_pr" --repo "$REPO" >/dev/null 2>&1 && \
-              echo "Auto-update: queue:merge-conflict PR #$mc_pr আপডেট হয়েছে (CI recheck হবে)।" || true
-          done
+          # বাংলা (#996): typed CI hold-এর stale branch recovery; manual/owner hold ও gate অক্ষত।
+          # পুরোনো label-only rerun নয়: wrong workflow/পুরোনো base আর retry হবে না।
+          python3 scripts/ci/sync_pr_queue_labels.py --recover-stale-ci --repo "${REPO#*/}"
 
   sync-collective-ai-knowledge:
     name: "🧠 Collective AI Knowledge Exchange (PR & Cross-AI Sync)"

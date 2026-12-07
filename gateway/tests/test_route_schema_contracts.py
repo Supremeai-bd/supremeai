@@ -97,13 +97,17 @@ class TestHealthEndpointContracts:
 
     def test_health_endpoints_are_get(self):
         # বাংলা: canonical health-probe surface = `/health/*` (operational
-        # source of truth — app_builder-এর P0 নোট অনুযায়ী)। GET-only চুক্তি।
+        # source of truth — app_builder-এর P0 নোট অনুযায়ী)। GET-only চুক্তি,
+        # HEAD ব্যতিক্রমসহ — uptime monitor-রা HEAD probe পাঠায় এবং
+        # health_routes.py সেটি স্পষ্টভাবে serve করে (আগে 405 হতো)।
         # (`/api/v1/health/*` legacy alias-য় *health*-নামের business endpoint-ও
         # বসে — যেমন /api/v1/health/agents-এর POST (agent-check কমান্ড) —
         # ওরা probe নয়, তাই এই চুক্তির বাইরে।)
         for path, method in _app_path_methods(_APP):
             if path == "/health" or path.startswith("/health/"):
-                assert method == "get", f"health probe should be GET: {path} (found {method})"
+                assert method in {"get", "head"}, (
+                    f"health probe should be GET(+HEAD): {path} (found {method})"
+                )
 
 
 # ── Auth route contract tests ───────────────────────────────────────────────

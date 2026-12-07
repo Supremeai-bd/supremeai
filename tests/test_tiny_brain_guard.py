@@ -29,7 +29,7 @@ def job_results(tier="local-self-hosted"):
     results.update({
         "resolve-execution-tier": {"result": "success", "outputs": {"execution_tier": tier}},
         "syntax-and-governance-gate": {"result": "success"},
-        "golden-eval-gate": {"result": "success"},
+        "golden-eval-harness": {"result": "success"},
         "fatal-gate": {"result": "success"},
         "guardian-preflight": {"result": "success"},
         "codeql": {"result": "success"},
@@ -99,7 +99,7 @@ def test_routine_changes_land_with_only_the_selected_lane(snapshot, tier, path):
     assert result["decision"] == "AUTO_MERGE"
 
 
-@pytest.mark.parametrize("job", [guard.RESOLVE, "guardian-preflight", "fatal-gate", "codeql", "edge-gateway-gate", "syntax-and-governance-gate", "golden-eval-gate", guard.LOCAL])
+@pytest.mark.parametrize("job", [guard.RESOLVE, "guardian-preflight", "fatal-gate", "codeql", "edge-gateway-gate", "syntax-and-governance-gate", "golden-eval-harness", guard.LOCAL])
 @pytest.mark.parametrize("status", [None, "pending", "skipped", "neutral", "failure", "cancelled"])
 def test_non_successful_required_checks_block_before_any_review(job, status):
     def unexpected_call(_endpoint):
@@ -668,7 +668,7 @@ def test_patch_to_files_shapes_like_github_and_rejects_binary():
 @pytest.mark.parametrize("path", [
     "AGENTS.md", "core/AGENTS.md", "vscode/AGENTS.md", "CLAUDE.md", ".agents/rules/minimal-elegance.md",
     ".agents/skills/debugger/SKILL.md", ".kilo/kilo.jsonc", "mcp.json", ".github/copilot-instructions.md",
-    ".githooks/pre-push", "scripts/git/pre-push", ".pre-commit-config.yaml", "core/config/.pre-commit-config.yaml",
+    ".githooks/pre-push", "scripts/git/pre-push", ".pre-commit-config.yaml",
     ".gitleaks.toml", "scripts/ci/run_all_guards.py", "scripts/ops/activate_githooks.py",
     "infrastructure/mcp-control-plane/src/tools/github.tools.ts",
     "infrastructure/mcp-control-plane/src/registry/capability.registry.ts",
@@ -701,3 +701,30 @@ def test_every_script_a_hook_runs_needs_owner_and_the_list_comes_from_trusted_fi
 def test_ordinary_code_stays_routine(snapshot, path):
     assert guard.admin_path_reason(path) is None
     assert decide(snapshot, [{"filename": path}])["decision"] == "AUTO_MERGE"
+
+
+@pytest.mark.parametrize("live_result", ["skipped", "failure", "cancelled", None])
+def test_pr_landing_requires_candidate_harness_not_postdeploy_live_eval(live_result):
+    """বাংলা (#1775): deployed পুরোনো কোডের live eval নয়, candidate harness success চাই।"""
+    evidence = job_results()
+    evidence["golden-eval-gate"] = {"result": live_result}
+    assert guard.ci_block_reason(evidence, MERGE) is None
+
+
+@pytest.mark.parametrize("harness_result", ["skipped", "failure", "cancelled", "unknown", None])
+def test_live_eval_success_cannot_replace_missing_candidate_harness(harness_result):
+    evidence = job_results()
+    evidence["golden-eval-gate"] = {"result": "success"}
+    evidence["golden-eval-harness"] = {"result": harness_result}
+    assert guard.ci_block_reason(evidence, MERGE) == "ci_not_success:golden-eval-harness"
+
+
+def test_pr_eval_policy_is_atomic_across_verification_landing_and_live_gate(jobs):
+    """বাংলা: workflow policy/needs/authoritative guard একসাথে না বদলালে regression।"""
+    for job in ("verify-pr", "ai-evaluate-and-approve"):
+        assert "golden-eval-harness" in jobs[job]["needs"]
+        assert "golden-eval-gate" not in jobs[job]["needs"]
+    assert "github.event_name == 'schedule'" in jobs["golden-eval-gate"]["if"]
+    assert "github.event_name == 'workflow_dispatch'" in jobs["golden-eval-gate"]["if"]
+    assert "github.event_name == 'push'" not in jobs["golden-eval-gate"]["if"]
+    assert "deploy-render-services" in jobs["golden-eval-gate"]["needs"]

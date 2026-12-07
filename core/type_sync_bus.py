@@ -29,6 +29,11 @@ from core.monitoring.logging_config import logger
 
 # ── Constants ─────────────────────────────────────────────────────────────────
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent.parent / "scripts"
+# SSOT: the Pydantic → TypeScript/Dart generator. Its internal paths
+# (_REPO_ROOT=parent.parent, OUTPUT_TS_DIR, CHECKSUM_FILE) and this module's
+# CHECKSUM_FILE all agree only when the script lives at scripts/generate_types.py
+# (sprawl_guard's BASELINE_ROOT_SCRIPTS pins the same location). The OpenAPI →
+# TS/TypedDict generator lives separately at scripts/ci/generate_types.py.
 GENERATE_TYPES_SCRIPT = SCRIPTS_DIR / "generate_types.py"
 CHECKSUM_FILE = (
     Path(__file__).resolve().parent.parent.parent

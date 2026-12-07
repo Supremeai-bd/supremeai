@@ -23,7 +23,15 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from ...model_registry import resolve_model_from_env
+try:
+    # বাংলা মন্তব্য: adapters.py দুই নেমস্পেস থেকেও ইমপোর্ট হয় —
+    # gateway.service.providers.* (প্যাকেজ) ও service.providers.* (flat, gateway/
+    # sys.path-এ)। 3-dot relative শুধু প্যাকেজ-নেমস্পেসে চলে; flat-এ gateway-root
+    # মডিউল সরাসরি নেয় — নইলে "beyond top-level package" দিয়ে ৪টা টেস্ট-ফাইল
+    # কালেক্ট-ই হতে পারে না।
+    from ...model_registry import resolve_model_from_env
+except ImportError:  # flat service.* namespace
+    from model_registry import resolve_model_from_env  # type: ignore[no-redef]
 from ..response_guard import is_degenerate_repetition
 
 from ..free_route_policy import CATALOG_REQUIRED, approved_route

@@ -77,3 +77,27 @@ async def close_shared_async_client() -> None:
         client, _shared_client = _shared_client, None
     if client is not None:
         await client.aclose()
+
+
+def set_shared_async_client(client: httpx.AsyncClient | None) -> None:
+    """App-lifespan hook — app-managed pool-কে singleton হিসেবে inject (বা clear)।
+
+    core.lifespan বুটে নিজের ২০০-কানেকশন pool (timeout 30s — এই মডিউলের
+    DEFAULT_TIMEOUT-এর সাথেই contract-compatible) বসায়; shutdown শেষে
+    `set_shared_async_client(None)` রেফারেন্স সাফ করে (close নয় — কলার নিজে
+    aclose করে)। এটাই SSOT: core/utils/http_client.py-র compat shims ও সব
+    hot-path কলার এখন একই instance দেখে — আগের দ্বৈত-singleton (lazy ৩০s vs
+    lifespan-managed) fusion-এর মূল সংযোগস্থল।
+
+    বাংলা মন্তব্য: boot-এর একদম শুরুতে কেউ get_shared_async_client() ডাকলে
+    lazy fallback তৈরি হয়ে থাকতে পারে — এই setter সেটিকে replace করে; idle
+    fallback-টা GC-ই সামলায় (কোনো রিকোয়েস্ট তখনো শুরু হয়নি)।
+    """
+    global _shared_client
+    with _shared_client_lock:
+        _shared_client = client
+
+
+def peek_shared_async_client() -> httpx.AsyncClient | None:
+    """Get-or-None without lazy construction (compat-shim surface)।"""
+    return _shared_client
