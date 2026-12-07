@@ -68,7 +68,14 @@ from lib.auto_discovery import (
 # বাংলা মন্তব্য: sys.path হ্যাক এড়াতে ক্লিন ইমপোর্ট
 # বাংলা মন্তব্য (#2469 F401 sweep): unused `settings` import-এর বদলে find_spec
 # path-bootstrap — backend importable না হলেই sys.path-এ repo root যোগ হয় (শর্ত অপরিবর্তিত)।
-if importlib.util.find_spec("backend.core.config") is None:
+# find_spec("a.b.c") imports the parent package and RAISES when `backend` is
+# absent (it is: the package is `core/`), which crashed the script at import
+# time. Treat "parent missing" exactly like "not importable".
+try:
+    _backend_config_spec = importlib.util.find_spec("backend.core.config")
+except ModuleNotFoundError:
+    _backend_config_spec = None
+if _backend_config_spec is None:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 
@@ -810,12 +817,26 @@ class SuperAIVerifier:
             self.report.failed += 1
             return result
 
-    def run_command(self, cmd: str, timeout: int = 30) -> tuple[bool, str, str]:
-        """Run shell command safely."""
+    def run_command(self, cmd: str | list[str], timeout: int = 30) -> tuple[bool, str, str]:
+        """Run a command without a shell.
+
+        ``cmd`` may be an argv list or a plain command string (split with
+        ``shlex``; no pipes or redirects). The executable is resolved with
+        ``shutil.which`` so Windows ``.cmd`` shims (npm, poetry) still work —
+        the reason ``shell=True`` was used before (forbidden by the
+        ``supremeai-no-shell-true`` Semgrep invariant).
+        """
+        import shlex
+        import shutil
+
+        argv = list(cmd) if isinstance(cmd, list) else shlex.split(cmd, posix=os.name != "nt")
+        if not argv:
+            return False, "", "Empty command"
+        argv[0] = shutil.which(argv[0]) or argv[0]
         try:
-            result = subprocess.run(
-                cmd,
-                shell=True,  # nosec B602 - internal argv list; shell=True required only for Windows npm .cmd shims
+            result = subprocess.run(  # nosec B603 - internal argv list, shell=False
+                argv,
+                shell=False,
                 cwd=self.repo_path,
                 capture_output=True,
                 text=True,
@@ -996,7 +1017,7 @@ class SuperAIVerifier:
                     # trips the WAF in front of the Tower (HTTP 403 on the whole
                     # body), which made this file unpushable through the agent
                     # bridge. Same command, double-quoted f-string instead.
-                    success, _stdout, stderr = self.run_command(f"python -c \"{cmd}\"")
+                    success, _stdout, stderr = self.run_command(["python", "-c", cmd])
                     if success:
                         return True, "Import successful", {"command": cmd}
                     return False, f"Import failed: {stderr[:100]}", {"error": stderr[:200]}
@@ -1085,9 +1106,11 @@ class SuperAIVerifier:
 
         # Ruff linting
         def check_ruff():
-            success, stdout, _stderr = self.run_command(
-                "poetry run ruff check . --output-format=text 2>&1 | head -50"
+            success, out, err = self.run_command(
+                ["poetry", "run", "ruff", "check", ".", "--output-format=text"]
             )
+            # বাংলা: আগে `| head -50` ছিল — pipe-এর exit code head-এর, তাই ruff কখনো fail হত না।
+            stdout = "\n".join((out + err).splitlines()[:50])
             if success:
                 return True, "No lint errors ✅", {}
 
@@ -1098,9 +1121,11 @@ class SuperAIVerifier:
 
         # Type checking (non-blocking)
         def check_mypy():
-            _success, _stdout, stderr = self.run_command(
-                "poetry run mypy backend/core/ --ignore-missing-imports 2>&1 | tail -20"
+            _success, out, err = self.run_command(
+                ["poetry", "run", "mypy", "backend/core/", "--ignore-missing-imports"]
             )
+            # বাংলা: আগে `2>&1 | tail -20` ছিল — stderr সবসময় ফাঁকা থাকত, তাই error কখনো ধরা পড়ত না।
+            stderr = "\n".join((out + err).splitlines()[-20:])
             # MyPy warnings are OK, errors are not
             has_errors = "error:" in stderr.lower() if stderr else False
             if not has_errors:
@@ -1115,7 +1140,7 @@ class SuperAIVerifier:
             errors = []
 
             for py_file in py_files:
-                success, _, _stderr = self.run_command(f"python -m py_compile {py_file}")
+                success, _, _stderr = self.run_command(["python", "-m", "py_compile", str(py_file)])
                 if not success:
                     errors.append(py_file.name)
 
