@@ -150,23 +150,32 @@ async def trigger_quick_action(action_type: str, admin_user: dict = Depends(get_
                 logger.exception("Cache purge failed")
                 _admin_action_audit("failed - cache purge incomplete")
                 raise HTTPException(status_code=503, detail="Cache purge incomplete") from None
-            # বাংলা মন্তব্য: worker-notification broadcast হলো best-effort —
-            # purge সফল হওয়ার পরে broadcast ব্যর্থ হলে অ্যাকশন 503 করা ভুল ছিল:
-            # primary effect (cache purge) ইতিমধ্যে সম্পন্ন, 503 দিলে operator
-            # ভুল করে আবার purge চালাত। সৎ message সহ 200 — ব্যর্থতা লগে দৃশ্যমান।
-            notification_note = "active worker invalidation requested."
+            # বাংলা মন্তব্য (honesty contract): worker-notification broadcast
+            # ব্যর্থ হলে অ্যাকশন "success" রিপোর্ট করতে পারে না — workers তখন
+            # stale cache serve করতে পারে। 503 সৎ উত্তর, তবে detail-এ সত্যি
+            # বহন করে: purge ইতিমধ্যে সম্পন্ন (re-run ক্ষতিকর নয়, cache delete
+            # idempotent), শুধু worker-সূচনা ব্যর্থ।
             try:
                 await swarm_streamer.broadcast("CACHE_INVALIDATE_REQUESTED", {"scope": "global"})
-            except Exception:
+            except Exception as exc:
                 logger.warning(
                     "Worker invalidation broadcast failed after successful cache purge",
                     exc_info=True,
                 )
-                notification_note = "purge completed; worker invalidation broadcast FAILED (best-effort, workers may serve stale cache until next invalidation)."
+                _admin_action_audit("failed - worker broadcast incomplete")
+                raise HTTPException(
+                    status_code=503,
+                    detail=(
+                        f"Cache purge completed ({total_deleted} keys) but worker "
+                        f"invalidation broadcast failed: {exc} — workers may serve "
+                        "stale cache until next invalidation; re-run is safe "
+                        "(purge is idempotent)."
+                    ),
+                ) from exc
             _admin_action_audit("success")
             return {
                 "status": "success",
-                "message": f"Deleted {total_deleted} Redis keys; {notification_note}",
+                "message": f"Deleted {total_deleted} Redis keys; active worker invalidation requested.",
                 "audit_id": audit_id,
             }
         else:

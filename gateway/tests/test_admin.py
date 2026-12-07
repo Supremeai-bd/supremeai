@@ -107,6 +107,7 @@ def test_get_fixes_authorized(mock_decode_jwt, mock_token, mock_healer, mock_fir
     app.dependency_overrides = {}
 
 
+@patch("core.swarm_pubsub.swarm_streamer")
 @patch("api.routes.admin.god_layer")
 @patch("api.routes.admin.redis_manager")
 @patch("database.session.get_db_session")
@@ -118,6 +119,7 @@ def test_quick_actions_success(
     mock_db_session,
     mock_redis_manager,
     mock_god_layer,
+    mock_swarm_streamer,
 ):
     """বাংলা: নতুন রিয়েল কুইক অ্যাকশন (cache/backup/rollback) সফলভাবে সম্পন্ন হচ্ছে কিনা যাচাই করে।"""
     from unittest.mock import MagicMock
@@ -163,6 +165,10 @@ def test_quick_actions_success(
                 return _gen()
 
             mock_redis_client.scan_iter = _fake_scan_iter
+            # বাংলা (M17): worker-notification broadcast ব্যর্থ হলে অ্যাকশন 503
+            # (honesty contract — ব্যর্থ নোটিফিকেশনে success রিপোর্ট নয়)। এই
+            # টেস্ট-পরিবেশে Redis unconfigured — সফল-ব্রডকাস্ট পাথ যাচাইতে mock।
+            mock_swarm_streamer.broadcast = AsyncMock(return_value=None)
             # বাংলা মন্তব্য: D-4 batching চুক্তি — delete(*batch) বাস্তব Redis-এর
             # মতো ডিলিট-করা কী-সংখ্যা ফেরত দেয় (পুরোনো per-key return 1 মক স্টেল)।
             mock_redis_client.delete = AsyncMock(side_effect=lambda *keys: len(keys))

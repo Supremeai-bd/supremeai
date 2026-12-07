@@ -62,6 +62,10 @@ class Orchestrator:
         ]
         self.skill_graph = EvolutionSkillGraph()
 
+        # বাংলা (#2706 Gap-G): precognitive sweep — প্রতি tick-এ health-probe
+        # চালিয়ে anomaly AutoHealer-কে ব্রিজ করে। ব্যর্থতা non-fatal (Rule #3)।
+        self._tasks.append(self._run_precognitive_sweep)
+
         # Add budget guardian task
         async def _run_budget_guardian() -> None:
             try:
@@ -229,6 +233,36 @@ class Orchestrator:
             self.fitness_engine.evaluate_pending()
         except Exception as exc:
             logger.exception(f"Fitness scoring failed: {exc}")
+
+    async def _run_precognitive_sweep(self) -> None:
+        """Precognitive health sweep (#2706 Gap-G) — probe, then bridge anomalies.
+
+        বাংলা: watcher-এর ৬-মেট্রিক sweep চালায়; alert পেলে AutoHealer-এর
+        proactive_guardian_cycle-এ ব্রিজ করে (warning → Issue, critical+automatic
+        → AutoPR)। যেকোনো ব্যর্থতা non-fatal — orchestrator tick চলতেই থাকবে।
+        """
+        try:
+            from workers.precognitive_watcher import precognitive_watcher
+
+            alerts = await precognitive_watcher.scan_system_health()
+        except Exception as exc:  # noqa: BLE001 — sweep ব্যর্থতা tick মারবে না
+            logger.warning("[Orchestrator] precognitive sweep failed (non-fatal): %s", exc)
+            return
+
+        if not alerts:
+            return
+
+        try:
+            from services.auto_healer import get_healer
+
+            summary = await get_healer().proactive_guardian_cycle(alerts)
+            logger.info(
+                "[Orchestrator] precognitive sweep bridged %d alert(s): %s",
+                len(alerts),
+                summary,
+            )
+        except Exception as exc:  # noqa: BLE001 — healer ব্যর্থতাও tick মারবে না
+            logger.warning("[Orchestrator] guardian cycle failed (non-fatal): %s", exc)
 
     async def tick(self) -> None:
         """Main execution step that runs scheduled tasks.

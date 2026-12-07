@@ -94,13 +94,26 @@ class TestBackendAvailabilityProbes:
         assert q._is_redis_available is True
 
     def test_pubsub_unavailable(self, monkeypatch):
+        import google.cloud
+
         q = TaskQueue()
         monkeypatch.setitem(sys.modules, "google.cloud.pubsub_v1", None)
+        # বাংলা (M17 repair): আসল submodule import parent-প্যাকেজে `pubsub_v1`
+        # attribute বসায় — `from google.cloud import pubsub_v1` তখন sys.modules
+        # None-override এড়িয়ে parent attr ব্যবহার করে। তাই attribute-টিও সরাতে
+        # হবে; সাথে cached_property-র প্রথম প্রোব-ক্যাশও মুছতে হবে।
+        monkeypatch.delattr(google.cloud, "pubsub_v1", raising=False)
+        q.__dict__.pop("_is_pubsub_available", None)
         assert q._is_pubsub_available is False
 
     def test_pubsub_available(self, monkeypatch):
+        import google.cloud
+
         q = TaskQueue()
-        monkeypatch.setitem(sys.modules, "google.cloud.pubsub_v1", types.ModuleType("pubsub"))
+        fake = types.ModuleType("pubsub")
+        monkeypatch.setitem(sys.modules, "google.cloud.pubsub_v1", fake)
+        monkeypatch.setattr(google.cloud, "pubsub_v1", fake, raising=False)
+        q.__dict__.pop("_is_pubsub_available", None)
         assert q._is_pubsub_available is True
 
 
@@ -401,6 +414,12 @@ class TestSubmitToPubsub:
         fake_pubsub = types.ModuleType("google.cloud.pubsub_v1")
         fake_pubsub.PublisherClient = MagicMock(return_value=publisher)
         monkeypatch.setitem(sys.modules, "google.cloud.pubsub_v1", fake_pubsub)
+        # বাংলা (M17 repair): আসল import parent-প্যাকেজে pubsub_v1 attr বসায় —
+        # `from google.cloud import pubsub_v1` parent attr ব্যবহার করে, তাই fake
+        # module ওখানেও বসাতে হবে (নইলে রিয়েল client তৈরি হয়ে ADC error ছুড়ে)।
+        import google.cloud
+
+        monkeypatch.setattr(google.cloud, "pubsub_v1", fake_pubsub, raising=False)
 
         async def work() -> int:
             return 1
