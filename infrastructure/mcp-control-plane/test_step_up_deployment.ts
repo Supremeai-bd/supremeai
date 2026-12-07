@@ -12,19 +12,16 @@
  *   • মিন্টেবল ল্যাডার হুবহু viewer/agent/admin/supremeadmin; alias ⇒ viewer।
  *   • admin/supremeadmin = privileged ⇒ ২য় স্তর লাগবে; agent/viewer লাগবে না।
  */
-import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+
+import { createChecker } from "./test_assert.js";
 
 const SECRET = "JBSWY3DPEHPK3PXP";
 const T0 = 1_700_000_000_000;
 
-let passed = 0;
-function check(name: string, cond: boolean, detail?: unknown): void {
-  assert.ok(cond, `${name}${detail !== undefined ? ` — ${JSON.stringify(detail)}` : ""}`);
-  passed++;
-  console.log(`  ✅ ${name}`);
-}
+const checker = createChecker();
+const check = checker.check.bind(checker);
 
 const { generateTotpCode } = await import("./src/policy/totp.js");
 const { hasActiveStepUp, isStepUpEnforced, resetStepUpStateForTests, stepUpBootReport, verifyStepUpCode } =
@@ -115,4 +112,4 @@ check("mint/promote audit হয়", clientToolsSrc.includes('operation: "admin
 const storeSrc = readFileSync(join(import.meta.dirname ?? ".", "src/policy/client-registry.store.ts"), "utf8");
 check("Supabase upsert token_prefix পাঠায় (NOT NULL drift)", storeSrc.includes("token_prefix: record.tokenHash.slice(0, 12)"));
 
-console.log(`\n=== ২য় স্তরের auth + ৪-tier ladder: ${passed} passed ===`);
+console.log(`\n=== ২য় স্তরের auth + ৪-tier ladder: ${checker.passed} passed ===`);

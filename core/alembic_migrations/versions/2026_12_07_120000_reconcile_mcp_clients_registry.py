@@ -34,6 +34,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
+from core.alembic_migrations._ddl_helpers import create_index_if_missing, drop_index_if_present
+
 # revision identifiers, used by Alembic.
 revision: str = "mcp_reg_0002"
 down_revision: str | Sequence[str] | None = "cust_dir_0001"
@@ -79,13 +81,9 @@ def upgrade() -> None:
     op.execute("ALTER TABLE public.mcp_clients VALIDATE CONSTRAINT mcp_clients_role_check")
     op.execute("ALTER TABLE public.mcp_clients VALIDATE CONSTRAINT mcp_clients_status_check")
 
-    # ── ৪. Tower store-এর lookup index গুলো ──────────────────────────────────
-    op.execute(
-        "CREATE INDEX IF NOT EXISTS mcp_clients_status_idx ON public.mcp_clients (status)"
-    )
-    op.execute(
-        "CREATE INDEX IF NOT EXISTS mcp_clients_tenant_idx ON public.mcp_clients (tenant_id)"
-    )
+    # ── ৪. Tower store-এর lookup index গুলো (idempotent, shared helper) ───────
+    create_index_if_missing("mcp_clients_status_idx", "mcp_clients", "status")
+    create_index_if_missing("mcp_clients_tenant_idx", "mcp_clients", "tenant_id")
 
     # ── ৫. token_hash UNIQUE — two-writer surface, তাই duplicate abort করবে ──
     # (Python hub-এর `unique=True` + Tower-এর hash-resolve — দুই-ই একই গ্যারান্টি চায়।)
@@ -119,7 +117,7 @@ def downgrade() -> None:
     ফিরিয়ে আনলে সেই row-গুলো থাকলেই downgrade ব্যর্থ হবে — তাই এটি সচেতনভাবে
     one-way reconciliation, আর data হাতানো হয় না।
     """
-    op.execute("ALTER TABLE public.mcp_clients DROP CONSTRAINT IF EXISTS mcp_clients_status_check")
-    op.execute("ALTER TABLE public.mcp_clients DROP CONSTRAINT IF EXISTS mcp_clients_role_check")
-    op.execute("DROP INDEX IF EXISTS public.mcp_clients_status_idx")
-    op.execute("DROP INDEX IF EXISTS public.mcp_clients_tenant_idx")
+    for constraint in ("mcp_clients_status_check", "mcp_clients_role_check"):
+        op.execute(f"ALTER TABLE public.mcp_clients DROP CONSTRAINT IF EXISTS {constraint}")
+    drop_index_if_present("mcp_clients_status_idx")
+    drop_index_if_present("mcp_clients_tenant_idx")
