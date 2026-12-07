@@ -19,19 +19,24 @@ report:
 - ``typing.overload`` stubs,
 - ``functools.singledispatch`` ``.register`` handlers.
 
-Rollout is a RATCHET, not a day-one hard gate (mirrors coverage_policy.yaml):
+Modes:
 
-- Default (no ``--baseline``): report-only, exit 0.
+- ``--check`` (CI gate, wired in ``scripts/ci/run_all_guards.py``): read-only,
+  writes nothing, exits 1 on any finding. The tree reached ZERO findings on
+  2026-12-07 (the last two — ``admin_sovereignty_guard.quarantine_decision``
+  and the merged-in second ``main`` of ``scripts/testing/test_runners.py`` —
+  were fixed when this was wired), so the gate is strict rather than a ratchet.
+  Combine with ``--baseline <file>`` to fall back to ratchet semantics.
+- Default (no flag): report-only, exit 0, writes ``--output``.
 - With ``--baseline <file>``: gate mode. Findings not covered by the baseline
   (new file, new (kind, name), or a higher count) FAIL with exit 1. Shrinking
   counts pass and are reported as improvements, with a hint to regenerate the
   baseline via ``--update-baseline``.
 
-The initial baseline documents today's inventory — including duplicates the
-owner has explicitly chosen to preserve (see
-``backend/api/routes/browser/_tasks.py`` module docstring) — so future
-duplicates of this bug class break CI while owner-preserved code stays
-untouched (wire-first doctrine).
+Default roots are the first-party Python trees (``core``, ``gateway``,
+``browser``, ``scripts``, ``skills``, ``infrastructure``, ``.github/scripts``).
+The old defaults (``backend``, ``tools``) no longer exist, so a bare run used
+to scan only ``scripts``.
 """
 
 from __future__ import annotations
@@ -45,7 +50,15 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_ROOTS = ("backend", "tools", "scripts")
+DEFAULT_ROOTS = (
+    "core",
+    "gateway",
+    "browser",
+    "scripts",
+    "skills",
+    "infrastructure",
+    ".github/scripts",
+)
 EXCLUDED_PARTS = {"tests", "examples", "__pycache__", ".venv", "venv", "node_modules"}
 BASELINE_SCHEMA_VERSION = 1
 FINDING_KINDS = (
@@ -257,6 +270,31 @@ def write_baseline(findings: list[dict[str, object]], path: Path) -> None:
     )
 
 
+def run_check(findings: list[dict[str, object]], baseline_path: Path | None) -> int:
+    """Read-only gate: print offenders, return the exit code, write nothing."""
+    if baseline_path is None:
+        for finding in findings:
+            print(
+                f"  SHADOWED: {finding['file']}:{finding['line']} {finding['kind']} "
+                f"'{finding['name']}' (first defined at line {finding['first_line']})"
+            )
+        status = "FAIL" if findings else "OK"
+        print(f"[definition-shadowing] {status}: {len(findings)} finding(s)")
+        return 1 if findings else 0
+    current = aggregate(findings)
+    new_violations, _improvements = compare_against_baseline(
+        current, load_baseline(baseline_path)
+    )
+    for violation in new_violations:
+        print(
+            f"  NEW: {violation['file']} {violation['kind']} '{violation['name']}' "
+            f"x{violation['count']} (baseline allows {violation['baseline_count']})"
+        )
+    status = "FAIL" if new_violations else "OK"
+    print(f"[definition-shadowing] {status}: {len(new_violations)} new finding(s) vs baseline")
+    return 1 if new_violations else 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="ci-reports/definition-shadowing.json")
@@ -264,6 +302,12 @@ def main() -> int:
         "--baseline",
         default=None,
         help="Gate mode: fail on findings not covered by this ratchet baseline JSON.",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Read-only CI gate: write nothing, exit 1 on any finding "
+        "(or, with --baseline, on findings the baseline does not cover).",
     )
     parser.add_argument(
         "--update-baseline",
@@ -278,6 +322,9 @@ def main() -> int:
         for path in iter_python_files(tuple(args.roots))
         for finding in audit_file(path)
     ]
+
+    if args.check:
+        return run_check(findings, Path(args.baseline) if args.baseline else None)
 
     if args.update_baseline:
         write_baseline(findings, Path(args.update_baseline))

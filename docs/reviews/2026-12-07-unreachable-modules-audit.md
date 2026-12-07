@@ -37,7 +37,7 @@
 
 > **হালনাগাদ (ব্যাচ ১):** এই branch-এ 59টা মডিউল (15,387 লাইন) মুছে ফেলা হয়েছে; এর মধ্যে ২টা খালি package marker (`scripts/docs/__init__.py`, `scripts/tenant/__init__.py`)। পূর্ণ তালিকায় এগুলো ~~কাটা~~ ✂️ চিহ্নিত, আর CSV-তে `status=removed_batch1`। মোছার পর guardian অনুযায়ী unreachable **437 থেকে 378**। বিস্তারিত ১০ নম্বর অংশে।
 >
-> **হালনাগাদ (ব্যাচ ২–৭):** ব্যাচ ২-এ আরও 31টা (§১২), ব্যাচ ৩-এ 54টা (§১৩), ব্যাচ ৪-এ 35টা (§১৪), ব্যাচ ৫-এ 49টা (§১৫), ব্যাচ ৬-এ 18টা (§১৬) আর ব্যাচ ৭-এ 48টা (§১৭) মডিউল মোছা হয়েছে। এখন unreachable **118** (শুরুতে ছিল 437)। CSV-তে `status=removed_batch2/3/4/5/6/7`।
+> **হালনাগাদ (ব্যাচ ২–৭):** ব্যাচ ২-এ আরও 31টা (§১২), ব্যাচ ৩-এ 54টা (§১৩), ব্যাচ ৪-এ 35টা (§১৪), ব্যাচ ৫-এ 49টা (§১৫), ব্যাচ ৬-এ 18টা (§১৬) আর ব্যাচ ৭-এ 48টা (§১৭) মডিউল মোছা হয়েছে। এখন unreachable **117** (শুরুতে ছিল 437; §১৮-এ একটা guard wire হয়েছে)। CSV-তে `status=removed_batch2/3/4/5/6/7`।
 
 ## ২. কীভাবে মাপা হয়েছে
 
@@ -1444,3 +1444,22 @@ Mirror registry হালনাগাদ: `scripts/ci/mirror_registry.json` থ�
 | `scripts/supremeai_toolkit/standalone_check.py` | 364 | DUP | Makefile targets |
 | `scripts/testing/auto_test_generator.py` | 591 | DUP | core.tools.code.auto_test_generator |
 | **মোট 48টা** | **11,816** | | |
+
+## ১৮. WIRE: definition-shadowing guard CI-তে যুক্ত
+
+ব্যাচ ৭-এর পর পরের ধাপ ছিল WIRE তালিকার উপকারী guard-গুলো CI-তে যুক্ত করা। প্রথমটা `scripts/ci/audit_definition_shadowing.py`। একই নামের দ্বিতীয় `def`/`class` আগেরটাকে নিঃশব্দে বাতিল করে দেয়। এই রেপোতেই একবার `connect`-এর race-condition ফিক্স এভাবে বাতিল কপিতে হারিয়ে গিয়েছিল।
+
+- **২টা আসল বাগ ফিক্স:**
+  - `scripts/ci/admin_sovereignty_guard.py`: `quarantine_decision` দুবার সংজ্ঞায়িত ছিল। প্রথমটা পুরো মৃত ছিল, কারণ runtime-এ দ্বিতীয়টাই চলত। দ্বিতীয়টা domain-scope সহ backward-compatible, তাই প্রথমটা মোছা হয়েছে। আচরণ বদলায়নি।
+  - `scripts/testing/test_runners.py`: দুটো স্ক্রিপ্ট জোড়া লাগানোর পর দুটো `main` ছিল। দ্বিতীয়টার নাম এখন `smoketest_main`। স্ক্রিপ্ট হিসেবে চালালে আচরণ একই থাকে, কারণ প্রতিটা `__main__` ব্লক নিজের entry point ডাকে।
+- **guard মেরামত:** `DEFAULT_ROOTS` আগে ছিল `backend`, `tools` আর `scripts`। প্রথম দুটো রেপোতে আর নেই, তাই আসলে শুধু `scripts` স্ক্যান হত। এখন রুট `core`, `gateway`, `browser`, `scripts`, `skills`, `infrastructure` আর `.github/scripts`।
+- **নতুন `--check` মোড:** read-only, কোনো ফাইল লেখে না, finding থাকলে exit 1। ফিক্সের পর ট্রি-তে শূন্য finding, তাই gate strict, ratchet নয়।
+- **wiring:** `run_all_guards.py`-এর fast lane আর `run_guards.py`-এর `WATCH_PATHS`। guard register 15 → 14। test_parity baseline থেকে এন্ট্রি সরানো হয়েছে, কারণ এখন নিজস্ব টেস্ট আছে (`tests/test_audit_definition_shadowing.py`, ১৫টা)।
+- **CSV:** `status=wired_ci`। unreachable **118 → 117**।
+
+**এখনো wire করা হয়নি, মালিকের সিদ্ধান্ত বা আলাদা কাজ লাগবে:**
+
+- `drill_preflight` আর `rollback_rehearsal_preflight`: দুটোর `--self-test` পাস করে। কিন্তু আসল preflight যেসব ফাইলের ওপর নির্ভর করে সেগুলো রেপোতে নেই: `docs/deployment/BACKUP_RESTORE_DRILL.md`, `ROLLBACK_PROCEDURE.md`, `.github/workflows/ci-deploy-production.yml`, `docs/audits/`। আগে পাথগুলো ঠিক করতে হবে (যেমন `docs/runbooks/rollback.md`, `db-backup.yml`, `unified-pipeline.yml`)।
+- `gateway/model_churn_gate.py`: model bump-এর candidate artifact কোথায় থাকবে সেই নিয়ম আগে ঠিক করতে হবে।
+- `coverage_quality_gate` + `coverage_cache_keys`: full-suite job-এ `--cov` আর threshold-এর সিদ্ধান্ত লাগবে।
+- `injection_canaries`: আসলে `tests/test_browser_injection_canary.py` থেকে আগেই টেস্ট হয়। রায় WIRE নয়, "টেস্ট-কভারড"।
