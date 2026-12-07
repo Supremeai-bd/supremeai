@@ -11,9 +11,9 @@ This document provides a comprehensive, centralized index of all documentation, 
 
 | Category / Section | File Count |
 | :--- | :--- |
-| [.agents](#.agents) | 67 |
-| [.github](#.github) | 1 |
-| [.tmp](#.tmp) | 9 |
+| [.agents](#agents) | 67 |
+| [.github](#github) | 1 |
+| [.tmp](#tmp) | 9 |
 | [Root Documents](#root-documents) | 7 |
 | [audit-out](#audit-out) | 1 |
 | [core](#core) | 5 |
@@ -48,7 +48,7 @@ This document provides a comprehensive, centralized index of all documentation, 
 | 5 | [`.agents/agents/gsd-verifier.md`](../.agents/agents/gsd-verifier.md) | **System Prompt** | Independently validates a completed phase against its must-haves using empirical evidence from the codebase. Invoke from /verify so verification runs on a co... |
 | 6 | [`.agents/prompts/MASTER_KICKOFF_PROMPT.md`](../.agents/prompts/MASTER_KICKOFF_PROMPT.md) | **SupremeAI — Universal Agent Master Directive (Timeless & Zero-Waste)** | You are the authoritative autonomous engineering agent for Supremeai-bd/supremeai. |
 | 7 | [`.agents/rules/minimal-elegance.md`](../.agents/rules/minimal-elegance.md) | **SupremeAI — The Law of Minimal Elegance (সব এজেন্টের সার্বজনীন মূলমন্ত্র)** | যেকোনো আর্কিটেকচার, কোড বা প্ল্যানিংয়ের ক্ষেত্রে অপ্রয়োজনীয় জটিলতা বা টেক্সট তৈরি করা সম্পূর্ণ নিষিদ্ধ। |
-| 8 | [`.agents/scratch/pr_body.md`](../.agents/scratch/pr_body.md) | **Summary** | Persists remaining in-memory stores to SQLite with user isolation, unifies authentication identity resolution across gateway endpoints, hardens admin control... |
+| 8 | `.agents/scratch/pr_body.md` | **Summary** | Persists remaining in-memory stores to SQLite with user isolation, unifies authentication identity resolution across gateway endpoints, hardens admin control... |
 | 9 | [`.agents/skills/browser-automation/SKILL.md`](../.agents/skills/browser-automation/SKILL.md) | **Browser Automation** | Browser automation powers web testing, scraping, and AI agent |
 | 10 | [`.agents/skills/browser-automation/THIRD_PARTY_NOTICES.md`](../.agents/skills/browser-automation/THIRD_PARTY_NOTICES.md) | **THIRD_PARTY_NOTICES — browser-automation** | Provenance and license attribution for the vendored `browser-automation` |
 | 11 | [`.agents/skills/build-dashboard/SKILL.md`](../.agents/skills/build-dashboard/SKILL.md) | **/build-dashboard - Build Interactive Dashboards** | Build an interactive HTML dashboard with charts, filters, and tables. Use when creating an executive overview with KPI cards, turning query results into a sh... |
@@ -96,7 +96,7 @@ This document provides a comprehensive, centralized index of all documentation, 
 | 53 | [`.agents/skills/playwright-browser-control/SKILL.md`](../.agents/skills/playwright-browser-control/SKILL.md) | **Playwright Browser Control & Visual Audit Guide** | Autonomous browser automation, visual testing, responsive screenshots, and end-to-end web inspection using Playwright MCP without cloud dependencies or login... |
 | 54 | [`.agents/skills/refactor/SKILL.md`](../.agents/skills/refactor/SKILL.md) | **Refactor** | Surgical code refactoring to improve maintainability without changing behavior. Covers extracting functions, renaming variables, breaking down god functions,... |
 | 55 | [`.agents/skills/rules-breaker/SKILL.md`](../.agents/skills/rules-breaker/SKILL.md) | **Rules Breaker — Security and Resilience Auditor** | Perform authorized, non-destructive security, technical-debt, and logic-gap reviews of explicitly scoped SupremeAI systems. Use whenever the continuous loop ... |
-| 56 | [`.agents/skills/scrapling/README.md`](../.agents/skills/scrapling/README.md) | **Claude Code Skill: Scrapling** | [English](#english) \| [中文](#中文) |
+| 56 | [`.agents/skills/scrapling/README.md`](../.agents/skills/scrapling/README.md) | **Claude Code Skill: Scrapling** | English \| 中文 |
 | 57 | [`.agents/skills/scrapling/SKILL.md`](../.agents/skills/scrapling/SKILL.md) | **Scrapling 网页抓取 Skill** | Web scraping and data extraction with Scrapling. Automatically select best Fetcher based on target website features and bypass anti-bot protections. |
 | 58 | [`.agents/skills/skill-curator/SKILL.md`](../.agents/skills/skill-curator/SKILL.md) | **Skill Curator — SupremeAI Skill Discovery & Synthesis** | Discover, deduplicate, and synthesize reusable AI/technical skills, prompts, configs, and templates from external sources (GitHub awesome lists, PromptBase, ... |
 | 59 | [`.agents/skills/spec-driven-development/SKILL.md`](../.agents/skills/spec-driven-development/SKILL.md) | **Spec-Driven Development** | Creates specs before coding. Use when starting a new project, feature, or significant change and no specification exists yet. Use when drafting a PRD or requ... |
@@ -119,15 +119,15 @@ This document provides a comprehensive, centralized index of all documentation, 
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 69 | [`.tmp/dynamic_system_audit.md`](../.tmp/dynamic_system_audit.md) | **SupremeAI — True Dynamic System Audit & Architecture Blueprint** | System documentation and operational guidance file. |
-| 70 | [`.tmp/head_index.md`](../.tmp/head_index.md) | **   s c r i p t s /      S c r i p t   I n d e x   ( A U T O - G E N E R A T E D ) ** |  >   * * A U T O - G E N E R A T E D   b y   ` s c r i p t s / o p s / g e n e r a t e _ s c r i p t _ i n d e x . p y `      D O   N O T   E D I T   B Y   ... |
-| 71 | [`.tmp/issue_body.md`](../.tmp/issue_body.md) | **Mission & Problem Statement** | A root-cause audit of the whole repository (`reports/FULL_AUDIT_REPORT_2026-11-17.md`) found that the codebase contained a class of **silent failures**: code... |
-| 72 | [`.tmp/issue_body_p2.md`](../.tmp/issue_body_p2.md) | **Mission & Problem Statement** | Tier-1 hygiene from the repository audit (`#650`): three independent guards were red for reasons that had nothing to do with application logic, and each one ... |
-| 73 | [`.tmp/issue_idx.md`](../.tmp/issue_idx.md) | **Mission & Problem Statement** | Two suites were red on a stale head: |
-| 74 | [`.tmp/pr_body.md`](../.tmp/pr_body.md) | **Summary** | এই PR-এ ২টি স্বতন্ত্র **intelligence-reliability** ফিক্স — সিস্টেমের "যাচাইকৃত উত্তর" ও "রাউটিং" আসলে সত্য হোক, ভান নয়। |
-| 75 | [`.tmp/pr_body_idx.md`](../.tmp/pr_body_idx.md) | **Summary** | That left two suites red on a stale head: the #1630 freshness gate (`--check` exits 1) and the #1812 coverage pin. A stale index is a discovery failure — the... |
-| 76 | [`.tmp/pr_body_p2.md`](../.tmp/pr_body_p2.md) | **Summary** | Tier-1 hygiene from the audit in #650. Three independent guards were red for reasons unrelated to application logic, and each had a root cause that a symptom... |
-| 77 | [`.tmp/training_issue_body.md`](../.tmp/training_issue_body.md) | **SupremeAI training seed — decision quality (2026-11-29)** | Training records teaching better decision-making, execution, and user response. |
+| 69 | `.tmp/dynamic_system_audit.md` | **SupremeAI — True Dynamic System Audit & Architecture Blueprint** | System documentation and operational guidance file. |
+| 70 | `.tmp/head_index.md` | **   s c r i p t s /      S c r i p t   I n d e x   ( A U T O - G E N E R A T E D ) ** |  >   * * A U T O - G E N E R A T E D   b y   ` s c r i p t s / o p s / g e n e r a t e _ s c r i p t _ i n d e x . p y `      D O   N O T   E D I T   B Y   ... |
+| 71 | `.tmp/issue_body.md` | **Mission & Problem Statement** | A root-cause audit of the whole repository (`reports/FULL_AUDIT_REPORT_2026-11-17.md`) found that the codebase contained a class of **silent failures**: code... |
+| 72 | `.tmp/issue_body_p2.md` | **Mission & Problem Statement** | Tier-1 hygiene from the repository audit (`#650`): three independent guards were red for reasons that had nothing to do with application logic, and each one ... |
+| 73 | `.tmp/issue_idx.md` | **Mission & Problem Statement** | Two suites were red on a stale head: |
+| 74 | `.tmp/pr_body.md` | **Summary** | এই PR-এ ২টি স্বতন্ত্র **intelligence-reliability** ফিক্স — সিস্টেমের "যাচাইকৃত উত্তর" ও "রাউটিং" আসলে সত্য হোক, ভান নয়। |
+| 75 | `.tmp/pr_body_idx.md` | **Summary** | That left two suites red on a stale head: the #1630 freshness gate (`--check` exits 1) and the #1812 coverage pin. A stale index is a discovery failure — the... |
+| 76 | `.tmp/pr_body_p2.md` | **Summary** | Tier-1 hygiene from the audit in #650. Three independent guards were red for reasons unrelated to application logic, and each had a root cause that a symptom... |
+| 77 | `.tmp/training_issue_body.md` | **SupremeAI training seed — decision quality (2026-11-29)** | Training records teaching better decision-making, execution, and user response. |
 
 ## Root Documents
 
@@ -139,13 +139,13 @@ This document provides a comprehensive, centralized index of all documentation, 
 | 81 | [`ECOSYSTEM_MAP.md`](../ECOSYSTEM_MAP.md) | **🗺️ SupremeAI Federation Ecosystem Map** | If you are an AI agent (ChatGPT, Claude, Mistral, Cursor, or an open-source contributor), **this repository is your starting point and operational workspace**. |
 | 82 | [`README.md`](../README.md) | **SupremeAI — Single Door Monorepo SSOT** | This repository (`Supremeai-bd/supremeai`) is the **Single Door Monorepo SSOT** for Core, Gateway, Browser relay, and the MCP Control Plane. The former `stud... |
 | 83 | [`SECURITY.md`](../SECURITY.md) | **Security Policy** | আমরা সিকিউরিটিকে সর্বোচ্চ গুরুত্ব দিই। কোনো নিরাপত্তা ত্রুটি বা ভালনারেবিলিটি শনাক্ত হলে অনুগ্রহ করে পাবলিক GitHub Issue না খুলে সরাসরি আমাদের সিকিউরিটি টিমক... |
-| 84 | [`_tracker_freshness_remote.md`](../_tracker_freshness_remote.md) | **SupremeAI Public — `supremeai-public` (ফ্রন্টএন্ড) কাজ তালিকা** | 1. `src/server/authRouter.ts` তৈরি (প্যাটার্ন: `controlPlaneRouter.ts`) |
+| 84 | `_tracker_freshness_remote.md` | **SupremeAI Public — `supremeai-public` (ফ্রন্টএন্ড) কাজ তালিকা** | 1. `src/server/authRouter.ts` তৈরি (প্যাটার্ন: `controlPlaneRouter.ts`) |
 
 ## audit-out
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 85 | [`audit-out/report.md`](../audit-out/report.md) | **Frontend Audit Report: SupremeAI Studio Frontend** | System documentation and operational guidance file. |
+| 85 | `audit-out/report.md` | **Frontend Audit Report: SupremeAI Studio Frontend** | System documentation and operational guidance file. |
 
 ## core
 
@@ -217,7 +217,7 @@ This document provides a comprehensive, centralized index of all documentation, 
 | 129 | [`docs/engineering/ci-warning-summaries.md`](../docs/engineering/ci-warning-summaries.md) | **CI annotation summaries** | read permissions and code from the default branch. It reports warning/failure |
 | 130 | [`docs/engineering/dast-mcp-maintenance.md`](../docs/engineering/dast-mcp-maintenance.md) | **DAST স্থগিত ও MCP Tower failure handling** | System documentation and operational guidance file. |
 | 131 | [`docs/engineering/landing-risk-decisions.md`](../docs/engineering/landing-risk-decisions.md) | **Landing decisions and their limits** | The trusted-base `tiny_brain_pr_guard.py` is the existing landing authority; this |
-| 132 | [`docs/engineering/legacy-knowledge-safety.md`](../docs/engineering/legacy-knowledge-safety.md) | **Legacy shared-knowledge পথের fail-closed পরিবর্তন** | সম্পর্কিত পরিকল্পনা: [zero-cost-learning-plan.md](zero-cost-learning-plan.md)। |
+| 132 | [`docs/engineering/legacy-knowledge-safety.md`](../docs/engineering/legacy-knowledge-safety.md) | **Legacy shared-knowledge পথের fail-closed পরিবর্তন** | সম্পর্কিত পরিকল্পনা: zero-cost-learning-plan.md। |
 | 133 | [`docs/engineering/nightly-hitl-review.md`](../docs/engineering/nightly-hitl-review.md) | **Nightly Actions ও HITL fail-closed পর্যালোচনা** | Gateway `frontend_compat`-এর `/api/admin/control-plane/hitl/{hid}/resolve` এখন JSON object-এ explicit `approved`/`rejected` ছাড়া কিছু গ্রহণ করে না। অজানা, পু... |
 | 134 | [`docs/engineering/production-zap-passive.md`](../docs/engineering/production-zap-passive.md) | **Production ZAP: সীমিত passive পরীক্ষা** | ব্যবহারকারীর অনুমোদনে `run_dast` manual dispatch-এর একটি **branch-only** পরীক্ষামূলক job `PRODUCTION_URL`-এর একক HTTPS origin-এর `/`-এ দুটি unauthenticated G... |
 | 135 | [`docs/engineering/source-discovery.md`](../docs/engineering/source-discovery.md) | **Consent-based source discovery (preview, default off)** | This is a **source discovery**, not an autonomous research or verified-answer feature. |
@@ -238,7 +238,7 @@ This document provides a comprehensive, centralized index of all documentation, 
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 143 | [`docs/reports/RENDER_BANDWIDTH_ANALYSIS.md`](../docs/reports/RENDER_BANDWIDTH_ANALYSIS.md) | **Render Free Tier Quota & Bandwidth Exhaustion Analysis** | On November 18, 2026, the `supremeai-mcp-tower` service hosted on Render entered a suspended state, returning `HTTP 503: Service Unavailable` to incoming req... |
+| 143 | `docs/reports/RENDER_BANDWIDTH_ANALYSIS.md` | **Render Free Tier Quota & Bandwidth Exhaustion Analysis** | On November 18, 2026, the `supremeai-mcp-tower` service hosted on Render entered a suspended state, returning `HTTP 503: Service Unavailable` to incoming req... |
 
 ## docs/reviews
 
@@ -282,7 +282,7 @@ This document provides a comprehensive, centralized index of all documentation, 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
 | 166 | [`gateway/ARCHITECTURE.md`](../gateway/ARCHITECTURE.md) | **ARCHITECTURE — Plan v1.0 বিশ্লেষণ ও v1.1 বাস্তবায়ন-স্থাপত্য** | CLIENT (Cursor/Aider/agent/GitHub-automation) |
-| 167 | [`gateway/README.md`](../gateway/README.md) | **SupremeAI Gateway** | The [Gateway Dockerfile](Dockerfile) runs `gateway.service.app:app`. Use the same app for local development and chat contract tests. |
+| 167 | [`gateway/README.md`](../gateway/README.md) | **SupremeAI Gateway** | The Gateway Dockerfile runs `gateway.service.app:app`. Use the same app for local development and chat contract tests. |
 | 168 | [`gateway/SECRETS_MODEL.md`](../gateway/SECRETS_MODEL.md) | **SECRETS_MODEL — supremeai-api** | 1. **Provider credential client-কে কখনো ফেরত যায় না** — `SUPREMEAI_API_KEY` হলো gateway-র |
 | 169 | [`gateway/SYSTEM_CHAT_AND_DEPLOYMENT_ARCHITECTURE.md`](../gateway/SYSTEM_CHAT_AND_DEPLOYMENT_ARCHITECTURE.md) | **SupremeAI 24/7 Guest Chat, Webshare Residential Relay & Autonomous Deployment Architecture** | পুরো সিস্টেমটি এমনভাবে আর্কিটেক্ট করা হয়েছে যাতে লোকাল পিসি বা কোনো ক্ষণস্থায়ী টানেলের ওপর কোনো নির্ভরতা না থাকে। ব্যবহারকারী যখন চ্যাটবক্সে মেসেজ পাঠান, তখ... |
 
@@ -303,7 +303,7 @@ This document provides a comprehensive, centralized index of all documentation, 
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 178 | [`outputs/task_2026-11-10_repo_audit_bn/duplicate_report.md`](../outputs/task_2026-11-10_repo_audit_bn/duplicate_report.md) | **Source Duplicate Report (exact SHA-256, generated/vendor excluded)** | System documentation and operational guidance file. |
+| 178 | `outputs/task_2026-11-10_repo_audit_bn/duplicate_report.md` | **Source Duplicate Report (exact SHA-256, generated/vendor excluded)** | System documentation and operational guidance file. |
 
 ## public-mirror
 
@@ -336,10 +336,10 @@ This document provides a comprehensive, centralized index of all documentation, 
 
 | # | File Path / Name | Title / Header | Purpose & Summary |
 | :--- | :--- | :--- | :--- |
-| 201 | [`reports/FULL_AUDIT_REPORT_2026-11-16.md`](../reports/FULL_AUDIT_REPORT_2026-11-16.md) | **SupremeAI — Full Project & Service Audit Report** | System documentation and operational guidance file. |
-| 202 | [`reports/FULL_AUDIT_REPORT_2026-11-17.md`](../reports/FULL_AUDIT_REPORT_2026-11-17.md) | **SupremeAI — Hidden & Silent Error Audit** | System documentation and operational guidance file. |
-| 203 | [`reports/security/vuln-scan-02913c08a458.md`](../reports/security/vuln-scan-02913c08a458.md) | **🔒 SupremeAI Security Scan Report** | System documentation and operational guidance file. |
-| 204 | [`reports/security/vuln-scan-6d1645ef5e41.md`](../reports/security/vuln-scan-6d1645ef5e41.md) | **🔒 SupremeAI Security Scan Report** | System documentation and operational guidance file. |
+| 201 | `reports/FULL_AUDIT_REPORT_2026-11-16.md` | **SupremeAI — Full Project & Service Audit Report** | System documentation and operational guidance file. |
+| 202 | `reports/FULL_AUDIT_REPORT_2026-11-17.md` | **SupremeAI — Hidden & Silent Error Audit** | System documentation and operational guidance file. |
+| 203 | `reports/security/vuln-scan-02913c08a458.md` | **🔒 SupremeAI Security Scan Report** | System documentation and operational guidance file. |
+| 204 | `reports/security/vuln-scan-6d1645ef5e41.md` | **🔒 SupremeAI Security Scan Report** | System documentation and operational guidance file. |
 
 ## scripts
 

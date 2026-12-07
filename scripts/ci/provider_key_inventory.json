@@ -1,15 +1,15 @@
 {
   "schema": "provider-key-inventory/1",
-  "generated_at": "2026-12-04T01:34:25.585153+00:00",
+  "generated_at": "2026-12-07T11:48:37.011933+00:00",
   "plan_ref": "owner-unified-key-plan K1.1 (chat 2026-11-30); chokepoints = K1.5 guard seed",
   "totals": {
-    "files_with_provider_keys": 85,
+    "files_with_provider_keys": 120,
     "roles": {
-      "send": 47,
-      "config": 22,
-      "read": 16
+      "send": 52,
+      "config": 46,
+      "read": 22
     },
-    "pending_migration": 62,
+    "pending_migration": 73,
     "chokepoint_files": 2
   },
   "files": [
@@ -101,6 +101,15 @@
       "chokepoint": false
     },
     {
+      "path": "core/api_key_vault.py",
+      "role": "read",
+      "providers": [
+        "gemini",
+        "openai"
+      ],
+      "chokepoint": false
+    },
+    {
       "path": "core/brain/model_router.py",
       "role": "read",
       "providers": [
@@ -144,7 +153,14 @@
       "path": "core/config_fields.py",
       "role": "read",
       "providers": [
-        "hf"
+        "deepseek",
+        "gemini",
+        "groq",
+        "hf",
+        "mistral",
+        "nvidia",
+        "openai",
+        "openrouter"
       ],
       "chokepoint": false
     },
@@ -169,7 +185,7 @@
       "chokepoint": false
     },
     {
-      "path": "core/health_check.py",
+      "path": "core/health/comprehensive_check.py",
       "role": "send",
       "providers": [],
       "chokepoint": false
@@ -178,9 +194,12 @@
       "path": "core/llm/llm_gateway/registry.py",
       "role": "send",
       "providers": [
+        "cerebras",
+        "cohere",
         "gemini",
         "groq",
         "hf",
+        "kilo",
         "moonshot",
         "openai",
         "openrouter",
@@ -202,20 +221,17 @@
       "chokepoint": false
     },
     {
-      "path": "core/mcp_allowlist.py",
-      "role": "read",
+      "path": "core/performance_enhancer.py",
+      "role": "send",
       "providers": [
+        "deepseek",
         "gemini",
         "groq",
+        "hf",
+        "nvidia",
         "openai",
         "openrouter"
       ],
-      "chokepoint": false
-    },
-    {
-      "path": "core/performance_enhancer.py",
-      "role": "send",
-      "providers": [],
       "chokepoint": false
     },
     {
@@ -340,8 +356,6 @@
       "role": "config",
       "providers": [
         "gemini",
-        "groq",
-        "openai",
         "openrouter"
       ],
       "chokepoint": false
@@ -595,6 +609,300 @@
       "chokepoint": false
     },
     {
+      "path": "public-mirror/functions/api/agent/execute.test.ts",
+      "role": "config",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/functions/api/geminiModelDefaults.test.ts",
+      "role": "config",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/server.ts",
+      "role": "read",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/api/browserSchedules.test.ts",
+      "role": "config",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/api/health.test.ts",
+      "role": "config",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/api/media.test.ts",
+      "role": "config",
+      "providers": [
+        "gemini",
+        "groq"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/api/routes/browserSchedules.ts",
+      "role": "config",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/api/routes/health.ts",
+      "role": "config",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/api/routes/i18n.ts",
+      "role": "config",
+      "providers": [
+        "groq",
+        "openai"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/api/routes/media.ts",
+      "role": "config",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/components/admin/AdminProviderKeysView.tsx",
+      "role": "config",
+      "providers": [
+        "openai"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/constants/aiProviders.ts",
+      "role": "config",
+      "providers": [
+        "deepseek",
+        "gemini",
+        "groq",
+        "mistral",
+        "openai"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/data/adminExpansionData.ts",
+      "role": "config",
+      "providers": [
+        "deepseek",
+        "gemini",
+        "groq",
+        "mistral",
+        "openai"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/server/chatNodeBackend.ts",
+      "role": "read",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/server/geminiVision.ts",
+      "role": "send",
+      "providers": [
+        "gemini",
+        "groq",
+        "openrouter"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/server/providerRegistry.ts",
+      "role": "send",
+      "providers": [
+        "deepseek",
+        "gemini",
+        "groq",
+        "mistral",
+        "openai"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/server/routes/admin/providers.test.ts",
+      "role": "config",
+      "providers": [
+        "openai"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/server/routes/agentBillingOauthLatency.test.ts",
+      "role": "send",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/server/routes/media.test.ts",
+      "role": "config",
+      "providers": [
+        "gemini",
+        "groq",
+        "openai"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/server/routes/stream.test.ts",
+      "role": "config",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/server/routes/stream.ts",
+      "role": "send",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/server/routes/tts.test.ts",
+      "role": "config",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/server/serverBoot.test.ts",
+      "role": "config",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/server/serverBootstrapModules.test.ts",
+      "role": "config",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/server/ttsNodeDeps.ts",
+      "role": "read",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/server/workspaceNodeDeps.ts",
+      "role": "read",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/server/wsBridge.test.ts",
+      "role": "read",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/server/wsBridge.ts",
+      "role": "read",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/services/voiceAndBridgeFixes.test.ts",
+      "role": "config",
+      "providers": [
+        "groq"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/shared/audioTranscription.ts",
+      "role": "config",
+      "providers": [
+        "gemini",
+        "groq",
+        "openai"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/shared/visionRouting.ts",
+      "role": "config",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/utils/__tests__/auditIssuesBatch2.test.ts",
+      "role": "config",
+      "providers": [
+        "gemini"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/utils/__tests__/crossPlatformVoice.test.ts",
+      "role": "config",
+      "providers": [
+        "gemini",
+        "groq"
+      ],
+      "chokepoint": false
+    },
+    {
+      "path": "public-mirror/src/utils/adminHealthSummary.ts",
+      "role": "config",
+      "providers": [
+        "gemini",
+        "groq"
+      ],
+      "chokepoint": false
+    },
+    {
       "path": "scripts/advanced_analysis/llm_cost_projector.py",
       "role": "config",
       "providers": [],
@@ -814,6 +1122,17 @@
       "chokepoint": false
     },
     {
+      "path": "scripts/ops/llm_key_model_audit.py",
+      "role": "send",
+      "providers": [
+        "deepseek",
+        "moonshot",
+        "nvidia",
+        "together"
+      ],
+      "chokepoint": false
+    },
+    {
       "path": "scripts/ops/multi_model_validator.py",
       "role": "send",
       "providers": [
@@ -883,13 +1202,13 @@
     "core/api/routes/capabilities.py",
     "core/api/routes/ide_trio.py",
     "core/api/routes/kaggle.py",
+    "core/api_key_vault.py",
     "core/brain/model_router.py",
     "core/config_fields.py",
     "core/config_validator.py",
     "core/engine/self_reflection.py",
-    "core/health_check.py",
+    "core/health/comprehensive_check.py",
     "core/llm/top_ai_detector.py",
-    "core/mcp_allowlist.py",
     "core/performance_enhancer.py",
     "core/provider_rate_limiter.py",
     "core/resilience/auto_remediation.py",
@@ -914,6 +1233,16 @@
     "gateway/service/pool.py",
     "infrastructure/hf-tiny-brain-space/app.py",
     "infrastructure/mcp-control-plane/src/lib/semantic_cache.ts",
+    "public-mirror/server.ts",
+    "public-mirror/src/server/chatNodeBackend.ts",
+    "public-mirror/src/server/geminiVision.ts",
+    "public-mirror/src/server/providerRegistry.ts",
+    "public-mirror/src/server/routes/agentBillingOauthLatency.test.ts",
+    "public-mirror/src/server/routes/stream.ts",
+    "public-mirror/src/server/ttsNodeDeps.ts",
+    "public-mirror/src/server/workspaceNodeDeps.ts",
+    "public-mirror/src/server/wsBridge.test.ts",
+    "public-mirror/src/server/wsBridge.ts",
     "scripts/agents/credential_manager.py",
     "scripts/benchmark/superai_load_tester.py",
     "scripts/ci/ai_pr_evaluator.py",
@@ -933,6 +1262,7 @@
     "scripts/monitoring/cost_analyzer.py",
     "scripts/monitoring/sla_tracker.py",
     "scripts/ops/generate_openapi.py",
+    "scripts/ops/llm_key_model_audit.py",
     "scripts/ops/multi_model_validator.py",
     "scripts/ops/security/auto_vulnerability_scanner.py",
     "scripts/security/fetch_ai_keys.py",
