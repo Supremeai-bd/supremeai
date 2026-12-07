@@ -3145,6 +3145,38 @@ async def _execute_chat_completion(
                     if started:
                         break  # Never replay text or tool deltas from another slot.
 
+                # বাংলা: কোনো টোকেন আসার আগেই সব stream candidate ব্যর্থ হলে ইউজারকে
+                # সরাসরি "Upstream stream failed" না দিয়ে একবার দ্রুত non-stream
+                # fallback চেষ্টা করি — সাময়িক stream ব্যর্থতাতেও উত্তর পাওয়া যাবে।
+                if not completed and not started and candidates:
+                    ns_body = {**body, "stream": False}
+                    fb_timeout = min(8.0, stream_deadline_s)
+                    for provider, slot in candidates[:2]:
+                        try:
+                            status, response_data = await asyncio.wait_for(
+                                forward_chat_completion(
+                                    provider,
+                                    slot.key,
+                                    ns_body,
+                                    slot=slot,
+                                    deadline_s=fb_timeout,
+                                ),
+                                timeout=fb_timeout,
+                            )
+                        except Exception:
+                            continue
+                        if 200 <= status < 300 and isinstance(response_data, dict):
+                            choices = response_data.get("choices") or []
+                            msg = choices[0].get("message") if choices and isinstance(choices[0], dict) else {}
+                            fb_text = (msg.get("content") or "") if isinstance(msg, dict) else ""
+                            if fb_text.strip() and not is_degenerate_repetition(fb_text):
+                                last_brand = build_brand("api", provider, stream_served_model)
+                                acc.append(fb_text)
+                                started = True
+                                completed = True
+                                yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, fb_text, False, last_brand))}\n\n"
+                                break
+
                 if not completed:
                     error = "Stream interrupted" if started else last_stream_err
                     yield f"data: {json.dumps({'error': error, 'supremeai': last_brand})}\n\n"
