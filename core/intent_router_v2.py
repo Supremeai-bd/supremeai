@@ -95,6 +95,7 @@ ACTION_PATTERNS: dict[str, dict[str, Any]] = {
             "open ide",
             "switch to code",
             "show editor",
+            "editor dekhao",  # বাংলা: নির্দিষ্ট Banglish IDE phrase; broad keyword নয়।
             "full editor",
             "open editor",
             "edit code",

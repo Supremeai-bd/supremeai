@@ -3,10 +3,8 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import json as _json
 import os
 import re
-import shutil
 import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
@@ -129,33 +127,10 @@ def check_ast_regressions(files: list[str]) -> list[str]:
 
 # Shield 4: Semgrep Policy Shield
 def check_semgrep(files: list[str]) -> list[str]:
-    errs = []
-    repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    cfg_path = os.path.join(repo_root, ".semgrep", "supremeai-invariants.yaml")
-    if not os.path.isfile(cfg_path):
-        return []
-    if shutil.which("semgrep") is None:
-        return []
-    target_files = []
-    for f in files:
-        p = f if os.path.isabs(f) else os.path.join(repo_root, f)
-        if os.path.isfile(p):
-            target_files.append(p)
-    if not target_files:
-        return []
-    r = run(["semgrep", "--config", cfg_path, "--quiet", "--json", *target_files])
-    try:
-        data = _json.loads(r.stdout or "{}")
-        results = data.get("results", []) if isinstance(data, dict) else []
-        for res in results:
-            msg = (res.get("extra", {}) or {}).get("message") or res.get("message") or "semgrep finding"
-            path = res.get("path", "?")
-            line = (res.get("start") or {}).get("line", "?")
-            errs.append(f"semgrep: {path}:{line} {msg}")
-    except Exception as exc:
-        import logging
-        logging.getLogger(__name__).debug("Suppressed exception (%s)", type(exc).__name__)
-    return errs
+    # বাংলা: CLI ও mandatory CI একই scanner ব্যবহার করে; missing engine clean নয়।
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from scripts.ci.semgrep_guard import scan
+    return scan(files)
 
 def check_runner_hierarchy(files: list[str]) -> list[str]:
     has_wf = not files or any(f.replace("\\", "/").startswith(".github/workflows/") for f in files)
