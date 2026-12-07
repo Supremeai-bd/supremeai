@@ -13,7 +13,6 @@
     "policy": "known-red debt only shrinks: new failures outside this list fail the nightly full-suite-ratchet arm; refresh from its full-suite-current artifact. Never add a test here to silence a new regression."
   },
   "known_red": [
-    "core/tests/byoc/test_cloud_connector.py",
     "core/tests/contracts/test_contract_baseline.py::TestFrontendBaselineRegistry::test_apiclient_baseline_suite_exists",
     "core/tests/contracts/test_contract_baseline.py::TestFrontendBaselineRegistry::test_vitest_is_the_frontend_test_runner",
     "core/tests/core/task_queue/test_task_queue_enhanced_full.py::TestBackendAvailabilityProbes::test_pubsub_available",
@@ -130,10 +129,6 @@
     "gateway/tests/test_agent_execute_contract.py::TestTwoSurfaceContract::test_exactly_one_post_execute_registration_across_all_routers",
     "gateway/tests/test_api.py::test_task_execute_allowed_and_success",
     "gateway/tests/test_app_contract.py::test_health_aggregated_route",
-    "gateway/tests/test_byoc_endpoints.py::test_byoc_credentials_upload_fails_on_malformed_fields",
-    "gateway/tests/test_byoc_endpoints.py::test_byoc_credentials_upload_validates_and_encrypts",
-    "gateway/tests/test_byoc_endpoints.py::test_byoc_deployment_fails_without_credentials",
-    "gateway/tests/test_byoc_endpoints.py::test_byoc_deployment_triggers_quota_enforcement",
     "gateway/tests/test_capability_contracts.py::test_control_plane_registry_declares_all_runtime_services",
     "gateway/tests/test_capability_contracts.py::test_frontend_mcp_connector_uses_authenticated_client",
     "gateway/tests/test_capability_contracts.py::test_scraper_boundaries_apply_ssrf_validation",
