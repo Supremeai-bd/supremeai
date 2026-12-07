@@ -119,7 +119,9 @@ class SandboxService:
         বাংলা (#1796 ধাপ ৩): Render-এ Docker daemon নেই, তাই আগে এই পথ
         সবসময় FAILED দিত — অথচ Infisical prod-এ E2B_API_KEY ছিল। এখন
         registry-র `e2b` provider configured থাকলে সত্যিকারের remote
-        execution হয়; না থাকলে None (caller honest FAILED দেবে)।
+        execution হয়; unconfigured/unhealthy → None (caller honest FAILED
+        দেবে); dispatch-ব্যর্থতা → নিজেই accurate FAILED ফেরত — কখনো
+        "no provider configured" মিথ্যা কারণ দেখায় না যখন provider আসলে ছিল।
         """
         try:
             from core.sandbox import SandboxConfig, sandbox_registry
@@ -135,9 +137,16 @@ class SandboxService:
                 return None
             config = SandboxConfig(timeout_seconds=self.timeout)
             result = await provider.execute(code, language=language, config=config)
-        except Exception as exc:  # noqa: BLE001 - fallback ব্যর্থতা honest FAILED-এ যাবে
+        except Exception as exc:  # noqa: BLE001 - accurate honest FAILED (কারণসহ)
             logger.warning(f"Cloud sandbox fallback failed: {exc}")
-            return None
+            return {
+                "status": "FAILED",
+                "stdout": "",
+                "stderr": (
+                    f"Cloud sandbox dispatch failed: {exc} — code was NOT executed."
+                ),
+                "execution_time_ms": 0,
+            }
 
         return {
             "status": "SUCCESS" if result.success else "FAILED",

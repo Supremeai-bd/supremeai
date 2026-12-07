@@ -4,12 +4,13 @@ SupremeAI Core Agent Tools
 আগে এগুলো সম্পূর্ণ mock/hardcoded ছিল — এখন সম্পূর্ণ production-ready রিয়েল ইমপ্লিমেন্টেশন।
 """
 
+import asyncio
 import hashlib
 import json
 import os
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin
@@ -17,8 +18,8 @@ from urllib.parse import urljoin
 import httpx
 
 from core.config import settings
-from core.tower_tool_response import parse_tower_response
 from core.monitoring.logging_config import logger
+from core.tower_tool_response import parse_tower_response
 
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -172,46 +173,113 @@ def check_system_health() -> str:
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # ৩. Execute Code Tool — Real DockerSandbox
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-def execute_python_code(code: str) -> str:
+def _render_execution_result(result: dict[str, Any], mode: str | None = None) -> str:
+    """run/provider ফলাফল → টুল উত্তর (local ও cloud দুই পথের একমাত্র rendering)।"""
+    if result.get("success"):
+        output = str(result.get("stdout", "")).strip()
+        stderr = str(result.get("stderr", "")).strip()
+        if mode is None:
+            mode = "simulated" if result.get("simulated") else "docker"
+        response = f"[{mode.upper()}] Execution successful."
+        if output:
+            response += f"\nOutput:\n{output}"
+        if stderr:
+            response += f"\nStderr:\n{stderr}"
+        return response
+    return f"Execution failed: {result.get('error', 'Unknown error')}"
+
+
+async def _run_local_execution(sandbox: Any, code: str) -> str:
+    """DockerSandbox.run_secure — to_thread-এ event loop ব্লক ছাড়া।"""
+    try:
+        # Security Fix: run_secure() কোড temp file-এ লেখে read-only mount করে —
+        # "python -c" shell string-এ LLM code বসানো command-injection risk এড়াতে।
+        result = await asyncio.to_thread(sandbox.run_secure, code, timeout=30)
+    except Exception as exc:
+        logger.error(f"Code execution error: {exc}")
+        return f"Execution error: {exc}"
+    return _render_execution_result(result)
+
+
+async def _execute_python_via_cloud(code: str) -> str | None:
+    """#1796 ধাপ ৩: Docker না থাকলে configured cloud (E2B) provider-ে dispatch।
+
+    ফেরত ``None`` মানে cloud unconfigured/unhealthy — caller legacy path-এ
+    যায় (dev-local subprocess / production honest refusal)। কোড যাওয়ার আগে
+    AST + firewall gate host-এই চলে: model-generated code কখনো ungated
+    remote-এ পৌঁছায় না, আর configured-but-failed অবস্থায় সৎ failure ফেরত হয়।
     """
-    DockerSandbox-এ নিরাপদভাবে Python code চালায়।
-    বাংলা মন্তব্য: আগে hardcoded "Hello from SupremeAI Sandbox!" রিটার্ন হতো।
-    এখন DockerSandbox.execute_command() delegate করা হয় — Docker না থাকলেও
-    controlled local subprocess fallback আছে (dev/local env-এ)।
+    import core.sandbox as sandbox_pkg
+
+    provider = sandbox_pkg.sandbox_registry.get("e2b")
+    if provider is None or not await provider.health_check():
+        return None  # unconfigured — caller-এর legacy fallback সিদ্ধান্ত নিবে
+
+    # Gate 1: AST — os/subprocess/eval/exec block, math-জাতীয় safe import allow
+    from core.security.scanning.ast_scanner import validate_code_for_sandbox
+
+    is_safe, reason = validate_code_for_sandbox(code)
+    if not is_safe:
+        return f"Execution blocked by sandbox policy: {reason}"
+
+    # Gate 2: destructive-shell firewall (docker_sandbox.run_secure-এর সমান)
+    lowered = code.lower()
+    if any(kw in lowered for kw in ("rm -rf", "mkfs", "dd if=", "shutdown", "reboot")):
+        return "Execution blocked: Security Firewall — forbidden patterns in code."
+
+    # সেবা-স্তরের fallback chain (Docker retry → cloud) ও সেরা rendering ব্যবহার
+    from core.services.sandbox_service import sandbox_service
+
+    outcome = await sandbox_service.execute_in_docker(code, language="python")
+    label = str(outcome.get("provider") or "cloud").lower()
+    if outcome.get("status") == "SUCCESS":
+        return _render_execution_result(
+            {
+                "success": True,
+                "stdout": outcome.get("stdout") or "",
+                "stderr": outcome.get("stderr") or "",
+            },
+            mode=label,
+        )
+    detail = (
+        outcome.get("stderr")
+        or outcome.get("message")
+        or outcome.get("error")
+        or "unknown error"
+    )
+    return f"Execution failed: {detail}"
+
+
+async def execute_python_code(code: str) -> str:
+    """
+    DockerSandbox-এ নিরাপদভাবে Python code চালায়; Docker না থাকলে (#1796 ধাপ ৩)
+    configured E2B cloud provider-এ; দুটোই না থাকলে legacy dev-local subprocess
+    অথবা production honest refusal — কোনো অবস্থায় ভুয়া success নয়।
     Use: ইউজার explicitly code run বা complex math calculate করতে বললে।
     """
     logger.info(f"⚙️ [TOOL] Executing Python code in sandbox (length={len(code)} chars)")
 
+    sandbox = None
     try:
         from core.tools.devops.docker_sandbox import DockerSandbox
 
-        sandbox = DockerSandbox(image="python:3.11-slim")
-
-        # Security Fix: Use run_secure() which writes code to a temp file and
-        # mounts it read-only in Docker. This eliminates the command injection
-        # risk of embedding LLM-generated code into a "python -c" shell string.
-        result = sandbox.run_secure(code, timeout=30)
-
-        if result.get("success"):
-            output = result.get("stdout", "").strip()
-            stderr = result.get("stderr", "").strip()
-            mode = "simulated" if result.get("simulated") else "docker"
-            response = f"[{mode.upper()}] Execution successful."
-            if output:
-                response += f"\nOutput:\n{output}"
-            if stderr:
-                response += f"\nStderr:\n{stderr}"
-            return response
-        else:
-            err = result.get("error", "Unknown error")
-            return f"Execution failed: {err}"
-
+        # constructor `docker info` চালায় — তাই to_thread-এ (loop ব্লক নয়)।
+        sandbox = await asyncio.to_thread(DockerSandbox, image="python:3.11-slim")
     except ImportError:
-        logger.error("DockerSandbox not available — cannot execute code.")
-        return "Code execution unavailable: DockerSandbox module not found."
-    except Exception as exc:
-        logger.error(f"Code execution error: {exc}")
-        return f"Execution error: {exc}"
+        logger.warning("DockerSandbox module not available — cloud fallback will be tried.")
+
+    if sandbox is not None and sandbox.docker_available:
+        return await _run_local_execution(sandbox, code)
+
+    # Render-এর মতো Docker নেই → #1796 ধাপ ৩: configured cloud (E2B) dispatch
+    cloud_response = await _execute_python_via_cloud(code)
+    if cloud_response is not None:
+        return cloud_response
+
+    # Cloud unconfigured → আগের আচরণ অক্ষত: dev-local subprocess / prod refusal
+    if sandbox is not None:
+        return await _run_local_execution(sandbox, code)
+    return "Code execution unavailable: DockerSandbox module not found."
 
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -442,7 +510,7 @@ def _store_rewrite(name: str, rows: list, owner: str) -> None:
 
 
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 # ── Supabase read-only query (PostgREST) ────────────────
