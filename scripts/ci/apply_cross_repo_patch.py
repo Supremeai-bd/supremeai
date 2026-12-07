@@ -153,6 +153,27 @@ def is_already_applied(target_dir: Path, patch_path: Path) -> bool:
 _GITHUB_AUTH_HEADER_KEY = "http.https://github.com/.extraheader"
 
 
+# বাংলা মন্তব্য (main Sync-লাল root-fix, ২০২৬-১২-০৭): checkout-এর persist-credentials read-only
+# GITHUB_TOKEN header সরিয়ে push auth তিন স্তরে নিশ্চিত করা — token কোনো argv/URL-এ নয়, শুধু env-এ।
+#   ১) local extraheader সরাসরি unset (যেকোনো git-এ নিশ্চিত; env-config খালি-মান reset-এর উপর নির্ভর নয়),
+#   ২) GH_TOKEN পড়া credential helper (env-config ভেঙে গেলেও auth থাকে),
+#   ৩) token_push_env (PAT header) — নিচের পুরনো চুক্তি অক্ষত।
+_PUSH_CRED_HELPER = "!f() { echo username=x-access-token; echo password=$GH_TOKEN; }; f"
+
+
+def ensure_push_auth(src: Path, token: str) -> dict[str, str]:
+    """বাংলা মন্তব্য: cleanup branch push-এর জন্য PAT auth নিশ্চিত করা এবং push env ফেরত দেওয়া।"""
+    subprocess.run(  # nosec B603 B607 - static list-argv git config; token কেবল env-তে
+        ["git", "config", "--local", "--unset-all", _GITHUB_AUTH_HEADER_KEY],
+        cwd=src, check=False, capture_output=True,
+    )
+    subprocess.run(  # nosec B603 B607 - static list-argv git config; helper-মানে টোকেন নেই
+        ["git", "config", "--local", "credential.helper", _PUSH_CRED_HELPER],
+        cwd=src, check=True, capture_output=True,
+    )
+    return token_push_env(token)
+
+
 def token_push_env(token: str) -> dict[str, str]:
     """বাংলা মন্তব্য: source repo-তে push PAT (GH_TOKEN) দিয়ে — checkout-এর read-only GITHUB_TOKEN দিয়ে নয়।
 
@@ -219,7 +240,7 @@ def create_source_cleanup_pr(
         subprocess.run(["git", "checkout", "-B", branch_name], cwd=src, check=True)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         subprocess.run(["git", "rm", "--"] + existing, cwd=src, check=True)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     except subprocess.CalledProcessError as exc:
-        print(f"  [cleanup-error] git prepare failed: {exc}")
+        print(f"::error title=cleanup::git prepare failed ({getattr(exc, 'cmd', '?')}): {exc}")
         return False
 
     commit_msg = (
@@ -229,9 +250,11 @@ def create_source_cleanup_pr(
     )
     try:
         subprocess.run(["git", "commit", "-m", commit_msg], cwd=src, check=True)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
-        subprocess.run(["git", "push", "-u", "origin", branch_name], cwd=src, check=True, env=token_push_env(token))  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
+        push_env = ensure_push_auth(src, token)
+        subprocess.run(["git", "push", "-u", "origin", branch_name], cwd=src, check=True, env=push_env)  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
     except subprocess.CalledProcessError as exc:
-        print(f"  [cleanup-error] git commit/push failed: {exc}")
+        # বাংলা মন্তব্য: ধাপের নামসহ ::error:: — লগ ছাড়াই check-run-এ কোন উপ-ধাপ ভেঙেছে দেখা যাবে।
+        print(f"::error title=cleanup::git commit/push failed ({getattr(exc, 'cmd', '?')}): {exc}")
         return False
 
     pr_body = (
@@ -272,7 +295,7 @@ def create_source_cleanup_pr(
             print(f"  [cleanup-warn] Could not enable auto-merge (non-fatal): {exc}")
         return True
     except subprocess.CalledProcessError as exc:
-        print(f"  [cleanup-error] Failed to open source cleanup PR: {exc}")
+        print(f"::error title=cleanup::Failed to open source cleanup PR ({getattr(exc, 'cmd', '?')}): {exc}")
         return False
 
 
@@ -303,7 +326,7 @@ def sync_pr_state(work_dir: Path, repo: str, branch_name: str, *, legacy_branch:
             print("  [blocked] Prior PR is not uniquely open; review before reapplying this patch.")
             return "blocked"
     except (subprocess.CalledProcessError, OSError, ValueError, TypeError, AttributeError, KeyError) as exc:
-        print(f"  [error] PR lookup failed; refusing duplicate submission: {exc}")
+        print(f"::error title=sync-pr-state::PR lookup failed; refusing duplicate submission: {exc}")
         return "blocked"
 
     # বাংলা মন্তব্য: পুরনো slug-branch-এর PR খোলা থাকলে দ্বিতীয় hash-branch খুলব না।
@@ -439,7 +462,7 @@ def create_sync_pr(
             logging.getLogger(__name__).debug("Suppressed exception (%s)", type(exc).__name__)
         return True
     except subprocess.CalledProcessError as exc:
-        print(f"  [error] Failed to create PR in {target_repo}: {exc}")
+        print(f"::error title=sync-pr::Failed to create PR in {target_repo} ({getattr(exc, 'cmd', '?')}): {exc}")
         return False
 
 
@@ -522,7 +545,7 @@ def main() -> int:
                 print("[cleanup-error] Source cleanup incomplete; inputs retained for retry.")
         except Exception as exc:
             cleanup_failed = True
-            print(f"[cleanup-error] Source cleanup failed; retry required: {exc}")
+            print(f"::error title=cleanup::Source cleanup failed; retry required: {exc}")
 
     for p in pending:
         success, msg = apply_patch(target_dir, p)
