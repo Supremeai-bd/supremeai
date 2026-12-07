@@ -248,7 +248,16 @@ def _regenerate_indexes(tmp: str, git: Callable[..., subprocess.CompletedProcess
     for generator, output in REGENERATORS:
         if not os.path.isfile(os.path.join(tmp, generator)):
             continue
-        result = subprocess.run([sys.executable, generator], cwd=tmp, check=False, capture_output=True, timeout=180)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
+        # বাংলা: PAT-সহ PR-এর executable code নয়; generator ও import-library main-এর সমান চাই।
+        if git("diff", "--quiet", "refs/remotes/main", "HEAD", "--", generator, "scripts/lib").returncode != 0:
+            return False
+        # বাংলা: trusted lib-এর stdlib import scripts/<name> দিয়ে shadow করাও নিষিদ্ধ।
+        if any(name.partition(".")[0] in sys.stdlib_module_names
+               or (name != "lib" and name.partition(".")[0] == "lib")
+               for name in os.listdir(os.path.join(tmp, "scripts"))):
+            return False
+        # বাংলা: cwd/PYTHONPATH/sitecustomize থেকে secret-bearing process hijack নয়।
+        result = subprocess.run([sys.executable, "-I", generator], cwd=tmp, check=False, capture_output=True, timeout=180)  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
         if result.returncode != 0:
             return False
         changed |= bool(git("status", "--porcelain", "--", output).stdout.strip())

@@ -112,7 +112,6 @@ AGENT_PATHS = {
     ".gitleaks.toml",
     ".pre-commit-config.yaml",
     "core/agent_tool_policy.py",
-    "core/config/.pre-commit-config.yaml",
     "core/mcp_allowlist.py",
     "core/plugins/permission_manager.py",
     "core/tools/headless_agent_registry.py",
@@ -140,7 +139,7 @@ AGENT_RULE_FILENAMES = {"agents.md", "claude.md", "gemini.md", ".cursorrules", "
 # বাংলা: hook যে স্ক্রিপ্টগুলো চালায় — তালিকা trusted base-এর hook/roster ফাইল থেকেই পড়া হয় (PR নিজে বদলাতে পারে না)।
 HOOK_SOURCE_FILES = (
     ".githooks/pre-push", "scripts/git/pre-push", ".pre-commit-config.yaml",
-    "core/config/.pre-commit-config.yaml", "scripts/ci/run_all_guards.py",
+    "scripts/ci/run_all_guards.py",
 )
 _HOOK_SCRIPT = re.compile(r"(?<![\w./-])((?:\.github/)?(?:scripts|core|gateway|tools)/[A-Za-z0-9_./-]+\.(?:py|sh|mjs|js|ts))\b")
 _HOOK_SURFACE: frozenset[str] | None = None
@@ -196,7 +195,7 @@ def ci_block_reason(needs: dict | None, merge_sha: str) -> str | None:
     def not_successful(jobs: tuple[str, ...]) -> str | None:
         return next((f"ci_not_success:{job}" for job in jobs if result(job) != "success"), None)
 
-    reason = not_successful((RESOLVE, "guardian-preflight", "fatal-gate", "codeql", "edge-gateway-gate", "syntax-and-governance-gate", "golden-eval-gate"))
+    reason = not_successful((RESOLVE, "guardian-preflight", "fatal-gate", "codeql", "edge-gateway-gate", "syntax-and-governance-gate", "golden-eval-harness"))
     if reason:
         return reason
     tier = needs[RESOLVE].get("outputs", {}).get("execution_tier")
@@ -591,10 +590,10 @@ def _push_dismissed_review_ids(repo: str, number: int, api: Api) -> set[int]:
                         and not dismissed.get("dismissal_message")):
                     ids.add(int(dismissed["review_id"]))
             if len(events) < 100:
-                break
+                return ids
     except Exception:
         return set()
-    return ids
+    return set()  # বাংলা: pagination cap-এ incomplete timeline দিয়ে approval restore নয়।
 
 
 def _latest_reviews(repo: str, number: int, api: Api) -> dict[str, dict] | None:
@@ -611,12 +610,98 @@ def _latest_reviews(repo: str, number: int, api: Api) -> dict[str, dict] | None:
                 latest[login] = review
         if len(reviews) < 100:
             break
+    else:
+        return None  # বাংলা: শেষ decision অজানা থাকতে পারে; partial history গ্রহণ নয়।
     if any(r.get("state") == "DISMISSED" for r in latest.values()):
         auto = _push_dismissed_review_ids(repo, number, api)
         for login, review in list(latest.items()):
             if review.get("state") == "DISMISSED" and review.get("id") in auto:
                 latest[login] = {**review, "state": "APPROVED", "push_dismissed": True}
     return latest
+
+
+def _sensitive_approval_coverage(
+    pr: dict, files: list[dict], *, repo: str, head_sha: str, base_sha: str, api: Api,
+    latest: dict[str, dict], allowed: set[str], never: set[str],
+) -> str | None:
+    """বাংলা: বর্তমান sensitive ফাইলের exact delta+blob আগে অনুমোদিত ancestor-এ আছে কি না।
+
+    Source PR discovery timeline cross-reference থেকে; reference/label নিজে approval প্রমাণ নয়।
+    একই sensitive ফাইলে নতুন edit বা অসম্পূর্ণ evidence থাকলে আগের approval যথেষ্ট নয়।
+    """
+    if any(r.get("state") == "CHANGES_REQUESTED" for r in latest.values()):
+        return None
+    sensitive = [f for f in files if admin_reasons([f], repo=repo, head_sha=head_sha, api=api)]
+    if not sensitive or is_unverified_bridge_pr(pr):
+        return None  # বাংলা: unverified bridge-এর নিজস্ব approval কখনো file coverage দিয়ে নয়।
+    wanted = {}
+    for item in sensitive:
+        stamp = _fingerprint([item])
+        blob = str(item.get("sha") or "")
+        if stamp is None or not re.fullmatch(r"[0-9a-f]{40}", blob) or not item.get("patch"):
+            return None
+        wanted[item["filename"]] = (stamp, blob)
+    commits = api(f"repos/{repo}/pulls/{pr['number']}/commits?per_page=100")
+    if not isinstance(commits, list) or not commits or len(commits) > 20:
+        return None  # বাংলা: bounded discovery; truncated/বড় history অনুমান করে pass নয়।
+    if any(not isinstance(c, dict) or not re.fullmatch(r"[0-9a-f]{40}", str(c.get("sha") or "")) for c in commits):
+        return None
+    ancestors = {c["sha"] for c in commits} | {head_sha}
+    author = str((pr.get("user") or {}).get("login") or "").lower()
+    evidence: list[str] = []
+
+    def cover(source: dict, reviews: dict[str, dict]) -> None:
+        source_author = str((source.get("user") or {}).get("login") or "").lower()
+        if any(r.get("state") == "CHANGES_REQUESTED" for r in reviews.values()):
+            return
+        for login, review in sorted(reviews.items()):
+            if (review.get("state") != "APPROVED" or login not in allowed or login in never
+                    or login in {author, source_author}
+                    or (login in latest and latest[login].get("state") != "APPROVED")):
+                continue  # বাংলা: host/source-এর self-review বা latest revocation কখনো বহাল নয়।
+            commit = str(review.get("commit_id") or "")
+            if not re.fullmatch(r"[0-9a-f]{40}", commit) or commit not in ancestors:
+                continue
+            compared = api(f"repos/{repo}/compare/{base_sha}...{commit}")
+            old_files = compared.get("files") if isinstance(compared, dict) else None
+            if not isinstance(old_files, list) or len(old_files) >= 300:
+                continue
+            covered = [f["filename"] for f in old_files if f.get("filename") in wanted
+                       and (_fingerprint([f]), str(f.get("sha") or "")) == wanted[f["filename"]]]
+            if covered:
+                for name in covered:
+                    del wanted[name]
+                evidence.append(f"{login} via {repo}#{source['number']}")
+
+    cover(pr, latest)
+    if not wanted:
+        return ", ".join(dict.fromkeys(evidence))
+    events = api(f"repos/{repo}/issues/{pr['number']}/timeline?per_page=100&page=1")
+    if not isinstance(events, list) or len(events) >= 100:
+        return None
+    seen = {pr["number"]}
+    for event in events:
+        issue = (event.get("source") or {}).get("issue") or {}
+        if (event.get("event") != "cross-referenced" or "pull_request" not in issue
+                or issue.get("repository_url") != f"https://api.github.com/repos/{repo}"):
+            continue
+        number = issue.get("number")
+        if number in seen:
+            continue
+        if not isinstance(number, int) or len(seen) >= 10:
+            return None
+        seen.add(number)
+        source = api(f"repos/{repo}/pulls/{number}")
+        if (source.get("number") != number or (source.get("base") or {}).get("ref") != "main"
+                or ((source.get("head") or {}).get("repo") or {}).get("full_name") != repo):
+            continue
+        reviews = _latest_reviews(repo, number, api)
+        if reviews is None:
+            return None
+        cover(source, reviews)
+        if not wanted:
+            return ", ".join(dict.fromkeys(evidence))
+    return None
 
 
 def owner_approval(pr: dict, files: list[dict], *, repo: str, head_sha: str, base_sha: str, api: Api,
@@ -646,7 +731,11 @@ def owner_approval(pr: dict, files: list[dict], *, repo: str, head_sha: str, bas
             continue
         if _fingerprint(old_files) == current:
             return login
-    return sync_provenance_approval(pr, files, repo=repo, api=api, approvers=(allowed, never))
+    coverage = _sensitive_approval_coverage(
+        pr, files, repo=repo, head_sha=head_sha, base_sha=base_sha, api=api,
+        latest=latest, allowed=allowed, never=never,
+    )
+    return coverage or sync_provenance_approval(pr, files, repo=repo, api=api, approvers=(allowed, never))
 
 
 # ── খ: auto-sync PR-এর provenance pass-through ─────────────────────────────────────────────

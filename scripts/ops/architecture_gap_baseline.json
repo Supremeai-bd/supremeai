@@ -19,7 +19,7 @@
     "gateway.service.app",
     "scripts.runtime.infisical_bootstrap"
   ],
-  "_count": 564,
+  "_count": 545,
   "unreachable_modules": [
     "browser.browser_agent",
     "browser.browser_session_manager",
@@ -473,7 +473,6 @@
     "scripts.ops.generate_isolation_markdown",
     "scripts.ops.generate_module_docs",
     "scripts.ops.generate_openapi",
-    "scripts.ops.generate_types",
     "scripts.ops.gitlab_mirror_sync",
     "scripts.ops.health_check",
     "scripts.ops.ingest_project_docs",
@@ -489,9 +488,7 @@
     "scripts.ops.pre_commit_hook",
     "scripts.ops.pre_merge_guard",
     "scripts.ops.resource_collection.run_all_collectors",
-    "scripts.ops.resource_scraping.awesome_go.scrape",
-    "scripts.ops.resource_scraping.awesome_python.scrape",
-    "scripts.ops.resource_scraping.awesome_selfhosted.scrape",
+    "scripts.ops.resource_scraping.scrape",
     "scripts.ops.rotate_lessons",
     "scripts.ops.safety_guard",
     "scripts.ops.scan_duplicate_plans",

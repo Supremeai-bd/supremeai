@@ -640,3 +640,12 @@ def test_live_golden_eval_runs_after_the_render_deploy():
     assert step["env"]["DEPLOY_RESULT"] == "${{ needs.deploy-render-services.result }}"
     assert '"$DEPLOY_RESULT" = "failure"' in step["run"]
     assert "::error title=Live golden eval config error::" in step["run"]
+
+
+def test_main_push_recovers_typed_ci_hold_without_blind_rerun():
+    """বাংলা: Rank-1 শূন্য হলেও typed failed-PR recovery চলবে; wrong-run rerun নয়।"""
+    script = JOBS["auto-update-open-prs"]["steps"][-1]["run"]
+    assert '--recover-stale-ci --repo "${REPO#*/}"' in script
+    assert "gh run rerun" not in script
+    assert "--label \"queue:needs-fix\"" not in script
+    assert script.index("--recover-stale-ci") > script.index("done")
