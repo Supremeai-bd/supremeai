@@ -1,0 +1,68 @@
+{
+  "boundary_violations": [],
+  "cycles": [],
+  "domain_count": 9,
+  "domains": [
+    {
+      "id": "identity",
+      "lifecycle": "operational",
+      "name": "Identity/Auth",
+      "owner": "Identity"
+    },
+    {
+      "id": "ai",
+      "lifecycle": "operational",
+      "name": "AI/LLM",
+      "owner": "Ai"
+    },
+    {
+      "id": "execution",
+      "lifecycle": "operational",
+      "name": "Execution/Worker",
+      "owner": "Execution"
+    },
+    {
+      "id": "knowledge",
+      "lifecycle": "operational",
+      "name": "Memory/Knowledge",
+      "owner": "Knowledge"
+    },
+    {
+      "id": "research",
+      "lifecycle": "operational",
+      "name": "Browser/Research",
+      "owner": "Research"
+    },
+    {
+      "id": "data",
+      "lifecycle": "operational",
+      "name": "Data/Storage",
+      "owner": "Data"
+    },
+    {
+      "id": "security",
+      "lifecycle": "operational",
+      "name": "Governance/Security",
+      "owner": "Security"
+    },
+    {
+      "id": "billing",
+      "lifecycle": "owner-review",
+      "name": "Billing",
+      "owner": "Billing"
+    },
+    {
+      "id": "observability",
+      "lifecycle": "operational",
+      "name": "Observability",
+      "owner": "Observability"
+    }
+  ],
+  "edges": [],
+  "notes": [
+    "Heuristic domain classification is evidence for review, not a replacement for ownership metadata.",
+    "MODULES_LIST.md remains governed by module_wiring_audit.json."
+  ],
+  "schema_version": "1.0",
+  "source": "scripts/ci/generate_domain_dependency_graph.py"
+}
