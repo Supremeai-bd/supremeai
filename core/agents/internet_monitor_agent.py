@@ -16,6 +16,8 @@ try:
 except ImportError:
     aiohttp = None
 
+import sys as _sys
+
 from core.cache.redis_manager import redis_manager
 from core.config import settings
 
@@ -24,6 +26,15 @@ from core.config import settings
 from core.health_check import health_checker
 from core.llm.token_deductor import TokenDeductor
 from core.messaging.event_bus import EventBus
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("agents.internet_monitor_agent", _sys.modules[__name__])
+_sys.modules.setdefault("core.agents.internet_monitor_agent", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("agents") or _sys.modules.get("core.agents")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("agents", _parent_pkg)
+    _sys.modules.setdefault("core.agents", _parent_pkg)
+
 
 
 @dataclass

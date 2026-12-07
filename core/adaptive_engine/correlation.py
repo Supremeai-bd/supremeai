@@ -7,10 +7,20 @@
 
 from __future__ import annotations
 
+import sys as _sys
 import uuid
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("adaptive_engine.correlation", _sys.modules[__name__])
+_sys.modules.setdefault("core.adaptive_engine.correlation", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("adaptive_engine") or _sys.modules.get("core.adaptive_engine")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("adaptive_engine", _parent_pkg)
+    _sys.modules.setdefault("core.adaptive_engine", _parent_pkg)
+
 
 # বাংলা: ContextVar দিয়া same async task-এর ভেতরে correlation স্বয়ংক্রিয়ভাবে প্রবাহিত।
 _current: ContextVar[CorrelationContext | None] = ContextVar(

@@ -40,6 +40,16 @@ try:  # house logger; fall back to stdlib so this module has zero heavy deps
     from core.monitoring.logging_config import logger
 except Exception:  # pragma: no cover - only when logging_config is broken
     logger = logging.getLogger("core.learning.store")
+import sys as _sys
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("learning.store", _sys.modules[__name__])
+_sys.modules.setdefault("core.learning.store", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("learning") or _sys.modules.get("core.learning")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("learning", _parent_pkg)
+    _sys.modules.setdefault("core.learning", _parent_pkg)
+
 
 __all__ = [
     "ALLOWED_FEEDBACK_TYPES",
