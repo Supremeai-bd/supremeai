@@ -60,10 +60,10 @@ flowchart TD
   - `inventory_lint.py --strict`: Validates system capability inventories.
   - `generate_env_example.py --check`: Syncs `.env.example`.
   - `ledger_check.py --base`: Financial/token expenditure ledger verification.
-  - `cross_pr_collision_detector.py`: Blocks conflicting simultaneous agent PRs.
+  - Conflicting simultaneous agent PRs: `pr_preflight_guard.py` + the `pr-merge-conflict-check` action (the old `cross_pr_collision_detector.py` had no caller and was removed).
 * **Test & Build Verification:**
   - `test_no_silent_exception_swallow.py`: Guarantees exceptions are logged honestly.
-  - `detect_changed_tests.py`: Identifies impacted test suites.
+  - Impacted test suites: `run_guards.py` changed-files filter + `full_suite_ratchet_gate.py` (the old `detect_changed_tests.py` had no caller and was removed).
   - `knip_ratchet_gate.py`: Dead frontend dependency detection.
   - `verify_frontend_build_contract.py`: Studio bundle contract check.
 * **Full Backend Suite Ratchet:** `full_suite_ratchet_gate.py` (prevents regression in test counts).
