@@ -19,7 +19,7 @@
     "gateway.service.app",
     "scripts.runtime.infisical_bootstrap"
   ],
-  "_count": 546,
+  "_count": 545,
   "unreachable_modules": [
     "browser.browser_agent",
     "browser.browser_session_manager",
@@ -403,7 +403,6 @@
     "scripts.eval.cost_per_task",
     "scripts.eval.feedback_to_eval",
     "scripts.fixes.fix_sync_supabase_await",
-    "scripts.generate_types",
     "scripts.git",
     "scripts.git.auto_sync_main",
     "scripts.git.cross_pr_collision_detector",

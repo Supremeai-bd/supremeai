@@ -407,17 +407,16 @@
       "core.utils.lazy_loader",
       "scripts.ci.validate_router_imports",
       "scripts.db.verify_pgvector",
-      "scripts.generate_types",
       "scripts.resource_collection.run_all"
     ]
   },
   "graph": {
-    "modules": 2226,
-    "edges": 5456,
+    "modules": 2224,
+    "edges": 5457,
     "edge_kinds": {
-      "dispatch": 299,
+      "dispatch": 301,
       "dynamic": 5,
-      "import": 4394,
+      "import": 4393,
       "string": 758
     }
   },
@@ -453,8 +452,8 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1776,
-    "unreachable": 450,
+    "reachable": 1775,
+    "unreachable": 449,
     "reachable_pct": 79.8
   },
   "gaps": {
@@ -956,7 +955,6 @@
     "core.tools.plan_sorter",
     "core.tools.preference_memory",
     "core.tools.social.telegram_bot.__main__",
-    "core.type_sync_bus",
     "core.user_profiler",
     "core.utils.api_tracker",
     "core.version",
@@ -1278,7 +1276,6 @@
     "scripts.eval.cost_per_task",
     "scripts.eval.feedback_to_eval",
     "scripts.fixes.fix_sync_supabase_await",
-    "scripts.generate_types",
     "scripts.git",
     "scripts.git.auto_sync_main",
     "scripts.git.cross_pr_collision_detector",
