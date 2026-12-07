@@ -406,9 +406,9 @@
   },
   "graph": {
     "modules": 2166,
-    "edges": 5477,
+    "edges": 5483,
     "edge_kinds": {
-      "dispatch": 220,
+      "dispatch": 226,
       "dynamic": 5,
       "import": 4465,
       "shell": 34,
@@ -463,9 +463,9 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1807,
-    "unreachable": 359,
-    "reachable_pct": 83.4
+    "reachable": 1811,
+    "unreachable": 355,
+    "reachable_pct": 83.6
   },
   "gaps": {
     "dangling_references": [],
@@ -1022,7 +1022,6 @@
     "scripts.ci.build_release_evidence",
     "scripts.ci.build_status_proof",
     "scripts.ci.check_hardcoded_deployment_config",
-    "scripts.ci.check_mcp_policy_parity",
     "scripts.ci.check_required_secrets",
     "scripts.ci.check_service_topology",
     "scripts.ci.circle_architecture_gate",
@@ -1037,7 +1036,6 @@
     "scripts.ci.federation_dispatch",
     "scripts.ci.federation_satellite_sync",
     "scripts.ci.generate_gateway_keys",
-    "scripts.ci.generate_mcp_policy",
     "scripts.ci.generate_route_client_inventory",
     "scripts.ci.generate_route_graph",
     "scripts.ci.generate_route_inventory",
@@ -1079,7 +1077,6 @@
     "scripts.ci.staggered_rolling_train",
     "scripts.ci.stale_claim_releaser",
     "scripts.ci.task_dashboard",
-    "scripts.ci.tenant_negative_battery",
     "scripts.ci.transit_prune",
     "scripts.ci.validate_capability_inventory",
     "scripts.ci.validate_ci_runner_sha",
@@ -1218,7 +1215,6 @@
     "scripts.security.delete_vault_stale_keys",
     "scripts.security.fetch_ai_keys",
     "scripts.security.generate_secrets",
-    "scripts.security.idor_runtime_matrix",
     "scripts.security.repair_and_federate_cloudflare",
     "scripts.security.secrets_rotation_manager",
     "scripts.security.verify_token_rotation",

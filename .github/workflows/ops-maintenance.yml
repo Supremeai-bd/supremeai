@@ -1968,6 +1968,86 @@ jobs:
           echo "- Reports uploaded as artifact: zap-reports"
           echo "- Post-scan IDOR/business-logic rules: tracked in SECURITY_AUDIT_MATRIX.md P8"
 
+  access-control-probes:
+    needs: [resolve-execution-tier]
+    # বাংলা মন্তব্য: টেন্যান্ট-আইসোলেশন negative battery (#1343) আর IDOR runtime matrix
+    # (SEC-HARDEN P8) — দুটোই লাইভ HTTP probe, আগে কোথাও চলত না (unreachable audit,
+    # PR #1814)। DAST-এর একই নীতি: শুধু authorized staging (vars.STAGING_BASE_URL),
+    # production কখনো নয়; schedule বা run_all-এ চলে না — কেবল arms=access-control-probes।
+    # কোনো probe-এর secret না থাকলে সেই probe notice দিয়ে skip হয়।
+    if: >-
+      github.event_name == 'workflow_dispatch' && contains(format(',{0},', inputs.arms), ',access-control-probes,') && inputs.run_all != true
+    concurrency:
+      group: access-control-probes
+      cancel-in-progress: false
+    name: 🛡️ Tenant isolation + IDOR runtime probes (staging only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      STAGING_BASE_URL: ${{ vars.STAGING_BASE_URL }}
+      PRODUCTION_URL: ${{ secrets.PRODUCTION_URL }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Require an authorized staging target (never production)
+        run: |
+          python - <<'PY'
+          import os, re, sys
+          from urllib.parse import urlsplit
+          value = os.environ.get('STAGING_BASE_URL', '').strip()
+          if not value:
+              print('::error::STAGING_BASE_URL repo variable is required; refusing to probe without an explicit staging environment.')
+              sys.exit(1)
+          parsed = urlsplit(value)
+          if (not re.fullmatch(r'https?://[A-Za-z0-9.\-]+(?::[0-9]+)?(?:/[A-Za-z0-9._~/-]*)?', value)
+                  or not parsed.hostname or parsed.username or parsed.password):
+              print('::error::STAGING_BASE_URL must be an explicit HTTP(S) URL without credentials, query or fragment.')
+              sys.exit(1)
+          prod = urlsplit(os.environ.get('PRODUCTION_URL', '').strip()).hostname
+          if prod and parsed.hostname == prod:
+              print('::error::STAGING_BASE_URL points at the production host; access-control probes are staging-only.')
+              sys.exit(1)
+          PY
+
+      - name: Tenant isolation negative battery (#1343)
+        env:
+          SUPREMEAI_API_URL: ${{ vars.STAGING_BASE_URL }}
+          CUSTOMER_TOKEN: ${{ secrets.STAGING_CUSTOMER_TOKEN }}
+          ADMIN_ENDPOINT_TOKEN: ${{ secrets.STAGING_ADMIN_ENDPOINT_TOKEN }}
+        run: |
+          if [ -z "$CUSTOMER_TOKEN" ]; then
+            echo "::notice::STAGING_CUSTOMER_TOKEN not configured — tenant battery skipped."
+            exit 0
+          fi
+          python scripts/ci/tenant_negative_battery.py
+
+      - name: IDOR / broken-access-control runtime matrix (SEC-HARDEN P8)
+        env:
+          IDOR_BASE_URL: ${{ vars.STAGING_BASE_URL }}
+          IDOR_USER_A_EMAIL: ${{ secrets.IDOR_USER_A_EMAIL }}
+          IDOR_USER_A_PASSWORD: ${{ secrets.IDOR_USER_A_PASSWORD }}
+          IDOR_USER_B_EMAIL: ${{ secrets.IDOR_USER_B_EMAIL }}
+          IDOR_USER_B_PASSWORD: ${{ secrets.IDOR_USER_B_PASSWORD }}
+          IDOR_RESOURCES: ${{ vars.IDOR_RESOURCES }}
+        run: |
+          if [ -z "$IDOR_USER_A_EMAIL" ] || [ -z "$IDOR_USER_B_EMAIL" ] || [ -z "$IDOR_RESOURCES" ]; then
+            echo "::notice::IDOR_USER_A/B secrets or IDOR_RESOURCES var not configured — IDOR matrix skipped."
+            exit 0
+          fi
+          python scripts/security/idor_runtime_matrix.py
+
+      - name: Upload probe reports (always)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: access-control-probe-reports
+          path: reports/idor_matrix_*.json
+          if-no-files-found: ignore
+
   production-passive-baseline:
     # Manual, branch-only rehearsal: not scheduled and never enabled by run_all.
     # Legacy full/API ZAP job above stays disabled and staging-only.
@@ -2824,7 +2904,7 @@ jobs:
             platform-sweep, vault-synth-check, platform-deep-audit, graph-health-sweep, rate-limit-trend,
             docs-garbage-sweep, stale-mutex, live-smoke, daily-key-health-sweep, db-retention,
             e2e-customer, load-locust, chaos-suite, full-suite-ratchet, browser-e2e, db-schema-contract,
-            db-pool-health, branch-retention, guard-roster, silent-error, dast,
+            db-pool-health, branch-retention, guard-roster, silent-error, dast, access-control-probes,
             production-passive-baseline, constitution, self-audit, workflow-runs-retention, watchdog,
             failure-register, template-validate, dependency-scan, kaggle-learning, secret-hygiene-guards,
             daily-10am-bdt-health-report, test-local-runner, evaluate-opportunistic-audit, execute-opportunistic-audit-local, execute-opportunistic-audit-cloud-fallback,

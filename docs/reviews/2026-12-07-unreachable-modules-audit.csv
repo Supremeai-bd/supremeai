@@ -62,7 +62,7 @@ scripts.advanced_analysis.orphan_route_finder,scripts/advanced_analysis/orphan_r
 scripts.advanced_analysis.pydantic_schema_consistency_checker,scripts/advanced_analysis/pydantic_schema_consistency_checker.py,1169,DUP,pydantic schema consistency,scripts.ci.contract_codegen_guard + ci.schema_contract,1,1,,open
 scripts.advanced_analysis.secret_rotation_reminder,scripts/advanced_analysis/secret_rotation_reminder.py,735,DUP,secret rotation reminder,scripts.ci.secret_hygiene_guard,0,0,,open
 scripts.agents.a2a_messaging_bus,scripts/agents/a2a_messaging_bus.py,266,DEL,"A2A wakeup bus; Tower mailbox আগেই আছে, কেউ চালায় না",core.agent_mailbox + core.api.routes.mesh_mailbox,1,0,,open
-scripts.agents.acquire_role_slot,scripts/agents/acquire_role_slot.py,515,LIVE,constitution boot step + session_boot.sh এটা চালায় (agent protocol),guardian-এ .sh/constitution dispatcher যোগ করুন,1,0,,open
+scripts.agents.acquire_role_slot,scripts/agents/acquire_role_slot.py,515,LIVE,constitution boot step + session_boot.sh এটা চালায় (agent protocol),guardian-এ .sh/constitution dispatcher যোগ করুন,1,0,,reachable_dispatcher
 scripts.agents.agent_dashboard,scripts/agents/agent_dashboard.py,575,DEL,টার্মিনাল ড্যাশবোর্ড; Admin dashboard/mission control লাইভ,scripts.ci.mission_control_status + core.api.routes.admin_dashboard,1,0,,open
 scripts.agents.agent_identity,scripts/agents/agent_identity.py,919,MANUAL,agent identity CLI (টেস্ট আছে); rules.yml-এ শুধু মন্তব্যে উল্লেখ,রাখুন; constitution-এ সরাসরি কমান্ড হিসেবে লিখলে guardian লাইভ দেখবে,1,0,,open
 scripts.agents.agent_trace,scripts/agents/agent_trace.py,440,DEL,trace→eval→learning v1; continuous loop + solution memory এটা ঢেকে দিয়েছে,scripts.agents.agent_solution_memory + agents.continuous_agent_loop,1,0,,open
@@ -73,7 +73,7 @@ scripts.agents.claim_ttl_expirer,scripts/agents/claim_ttl_expirer.py,220,DUP,cla
 scripts.agents.context_graph_resolver,scripts/agents/context_graph_resolver.py,561,DEL,knowledge graph token-diet (S13); কেউ চালায় না,scripts.agents.smart_context_selector + ci.sync_graph_to_memory,0,0,,open
 scripts.agents.create_blocker_issue,scripts/agents/create_blocker_issue.py,351,DUP,create_issue.py-তে একীভূত হয়েছে (#2841),scripts.agents.create_issue --type blocker,0,0,,open
 scripts.agents.create_discovery_issue,scripts/agents/create_discovery_issue.py,385,DUP,create_issue.py-তে একীভূত হয়েছে (#2841),scripts.agents.create_issue --type discovery,1,0,,open
-scripts.agents.create_issue,scripts/agents/create_issue.py,876,LIVE,Unified issue creator — constitution gates/template_gate এটাকে canonical বলে,guardian-এ constitution dispatcher যোগ করুন,1,0,,open
+scripts.agents.create_issue,scripts/agents/create_issue.py,876,LIVE,Unified issue creator — constitution gates/template_gate এটাকে canonical বলে,guardian-এ constitution dispatcher যোগ করুন,1,0,,reachable_dispatcher
 scripts.agents.credential_bootstrap,scripts/agents/credential_bootstrap.py,251,DUP,fresh agent-এর vault.env বানায়,scripts.runtime.infisical_bootstrap,0,0,,open
 scripts.agents.credential_manager,scripts/agents/credential_manager.py,621,MANUAL,scoped JIT credential manager (টেস্ট আছে); agent session-এ হাতে চালানো,অপারেটর/agent CLI হিসেবে রাখুন; dynamic_credential_broker এর সাথে মিলিয়ে ফেলুন,1,0,,open
 scripts.agents.dispatch_browser_task,scripts/agents/dispatch_browser_task.py,250,DEL,IPC bridge CLI; browser কাজ এখন Tower/browser satellite API দিয়ে,core.api.routes.browser,0,0,,removed_batch1
@@ -85,12 +85,12 @@ scripts.agents.ecosystem_scout_reference,scripts/agents/ecosystem_scout_referenc
 scripts.agents.execution_bridge,scripts/agents/execution_bridge.py,174,DEL,task envelope execution bridge (plan draft),core.runner.agent_runner,0,0,,open
 scripts.agents.execution_executor,scripts/agents/execution_executor.py,157,DEL,task envelope execution bridge (plan draft),core.runner.agent_runner,0,0,,open
 scripts.agents.genai_export,scripts/agents/genai_export.py,251,DUP,GenAI semconv export,core.observability.telemetry,0,0,,open
-scripts.agents.gh_label_ensure,scripts/agents/gh_label_ensure.py,137,LIVE,লাইভ scripts/agents/create_issue.py এটা import করে (constitution-নির্দেশিত issue creator-এর dependency),রাখুন; আগের DEL রায় ভুল ছিল,0,0,,open
-scripts.agents.group_taxonomy,scripts/agents/group_taxonomy.py,323,LIVE,লাইভ create_issue.py ও create_group_issue.py এটা import করে,রাখুন; আগের DEL রায় ভুল ছিল,0,0,,open
+scripts.agents.gh_label_ensure,scripts/agents/gh_label_ensure.py,137,LIVE,লাইভ scripts/agents/create_issue.py এটা import করে (constitution-নির্দেশিত issue creator-এর dependency),রাখুন; আগের DEL রায় ভুল ছিল,0,0,,reachable_dispatcher
+scripts.agents.group_taxonomy,scripts/agents/group_taxonomy.py,323,LIVE,লাইভ create_issue.py ও create_group_issue.py এটা import করে,রাখুন; আগের DEL রায় ভুল ছিল,0,0,,reachable_dispatcher
 scripts.agents.heartbeat_ping,scripts/agents/heartbeat_ping.py,232,MANUAL,agent-side heartbeat CLI; শুধু heartbeat_ping.sh (নিজেও অব্যবহৃত) আর মন্তব্যে উল্লেখ,রাখুন; session_boot.sh থেকে ডাকলে লাইভ হবে,0,0,,open
 scripts.agents.incident_fingerprint,scripts/agents/incident_fingerprint.py,202,DUP,incident fingerprint,core.failure_fingerprint,1,0,,open
 scripts.agents.inventory_lint,scripts/agents/inventory_lint.py,310,DEL,"capability inventory lint, CI-তে নেই",scripts.ci.guard_inventory,0,3,,open
-scripts.agents.issue_fingerprint,scripts/agents/issue_fingerprint.py,275,LIVE,লাইভ create_issue.py এটা import করে (duplicate-issue fingerprint),রাখুন; আগের DUP রায় ভুল ছিল,0,0,,open
+scripts.agents.issue_fingerprint,scripts/agents/issue_fingerprint.py,275,LIVE,লাইভ create_issue.py এটা import করে (duplicate-issue fingerprint),রাখুন; আগের DUP রায় ভুল ছিল,0,0,,reachable_dispatcher
 scripts.agents.issue_revalidator,scripts/agents/issue_revalidator.py,308,DEL,issue revalidator — চালানো হয় না,scripts.ci.closure_live_state_gate,0,0,,open
 scripts.agents.learning_feedback,scripts/agents/learning_feedback.py,143,DEL,learning feedback (plan draft),scripts.agents.agent_solution_memory,0,0,,open
 scripts.agents.loop_cadence,scripts/agents/loop_cadence.py,20,DEL,নিজেই DEPRECATED tombstone (#3573),scripts.agents.continuous_agent_loop,0,0,,open
@@ -105,7 +105,7 @@ scripts.agents.scope_gate,scripts/agents/scope_gate.py,212,DUP,claim-time custom
 scripts.agents.self_healing_reporter,scripts/agents/self_healing_reporter.py,337,DUP,CI ফেইল থেকে issue বানায়,scripts.ci.pipeline_failure_register,1,0,,open
 scripts.agents.skill_effectiveness_report,scripts/agents/skill_effectiveness_report.py,29,DEL,"29 লাইনের রিপোর্ট, ইনপুট ফাইল কেউ লেখে না",scripts.agents.skill_bundle,0,0,,open
 scripts.agents.smart_dispatcher,scripts/agents/smart_dispatcher.py,371,DUP,5-layer dispatcher,scripts.agents.dynamic_router + agents.continuous_agent_loop,0,1,,open
-scripts.agents.task_contract_schema,scripts/agents/task_contract_schema.py,290,LIVE,constitution rules.yml-এর task contract schema SSOT,guardian-এ constitution dispatcher যোগ করুন,1,0,,open
+scripts.agents.task_contract_schema,scripts/agents/task_contract_schema.py,290,LIVE,constitution rules.yml-এর task contract schema SSOT,guardian-এ constitution dispatcher যোগ করুন,1,0,,reachable_dispatcher
 scripts.agents.validate_pr_metadata,scripts/agents/validate_pr_metadata.py,222,DUP,PR metadata validation,scripts.ci.pr_preflight_guard + ci.issue_template_guard,1,0,,open
 scripts.agents.web_agent_worker,scripts/agents/web_agent_worker.py,808,DEL,সাধারণ multi-tab web agent worker — browser satellite আগেই আছে,browser.swarm_browser + browser.browser_agent,0,1,,removed_batch1
 scripts.agents.web_intent_engine,scripts/agents/web_intent_engine.py,330,DEL,selector-free web intent engine — কেউ ব্যবহার করে না,browser.semantic_dom + browser.action_cascade,0,0,,removed_batch1
@@ -162,23 +162,23 @@ scripts.ci.build_release_evidence,scripts/ci/build_release_evidence.py,74,DUP,re
 scripts.ci.build_status_proof,scripts/ci/build_status_proof.py,131,DUP,STATUS.md proof stamper,scripts.ci.tracker_freshness,0,1,,open
 scripts.ci.capability_integration_gate,scripts/ci/capability_integration_gate.py,33,DEL,33 লাইনের খালি gate,scripts.ci.generate_module_capability_matrix,0,1,,removed_batch1
 scripts.ci.check_any_budget,scripts/ci/check_any_budget.py,112,DEL,frontend `any` budget — frontend এই রেপোতে নেই (retired studio),supremeai-public রেপোতে রাখুন,0,0,,removed_batch1
-scripts.ci.check_ci_failures,scripts/ci/check_ci_failures.py,136,LIVE,pre-commit ও .githooks/pre-push এটা চালায়,guardian-এ pre-commit/githooks dispatcher যোগ করুন,1,0,,open
+scripts.ci.check_ci_failures,scripts/ci/check_ci_failures.py,136,LIVE,pre-commit ও .githooks/pre-push এটা চালায়,guardian-এ pre-commit/githooks dispatcher যোগ করুন,1,0,,reachable_dispatcher
 scripts.ci.check_hardcoded_deployment_config,scripts/ci/check_hardcoded_deployment_config.py,536,WIRE,"hardcoded deployment URL/ID ধরে। চালিয়ে দেখা গেছে এখনই violation আছে (যেমন examples/*.py-তে onrender.com URL), কিন্তু CI-তে চলে না",unified-pipeline fast-lint-এ যোগ করুন,1,2,"চালানো হয়েছে → exit 1, এখনই violation আছে",open
-scripts.ci.check_mcp_policy_parity,scripts/ci/check_mcp_policy_parity.py,213,WIRE,"TS Tower বনাম Python MCP policy drift ধরে। চালিয়ে PASS (151 combo, 63 tool) — দুই জায়গায় policy থাকায় দরকারি",infrastructure/mcp-control-plane বা core/config/mcp_policy_schema.json বদলালে CI-তে চালান,1,1,"চালানো হয়েছে → PASS (151 combo, 63 tool)",open
+scripts.ci.check_mcp_policy_parity,scripts/ci/check_mcp_policy_parity.py,213,WIRE,"TS Tower বনাম Python MCP policy drift ধরে। চালিয়ে PASS (151 combo, 63 tool) — দুই জায়গায় policy থাকায় দরকারি",infrastructure/mcp-control-plane বা core/config/mcp_policy_schema.json বদলালে CI-তে চালান,1,1,"চালানো হয়েছে → PASS (151 combo, 63 tool)",wired_ci
 scripts.ci.check_required_secrets,scripts/ci/check_required_secrets.py,24,DEL,নিজেই DEPRECATED shim (#1092),scripts.ci.check_frontend_secrets / ci.secret_tools.guard,0,0,,open
 scripts.ci.check_service_topology,scripts/ci/check_service_topology.py,119,DUP,service topology checker,scripts.ci.service_entrypoint_census + ci.render_mesh_parity,0,0,,open
 scripts.ci.check_studio_size_budget,scripts/ci/check_studio_size_budget.py,80,DEL,studio bundle size — studio retired,supremeai-public রেপো,0,0,,removed_batch1
 scripts.ci.circle_architecture_gate,scripts/ci/circle_architecture_gate.py,82,DEL,"ভাঙা: একটা backend/core/circles খোঁজে, অন্যটা architecture-rules.yml — দুটোই রেপোতে নেই",দরকার হলে .importlinter-এ core.circles contract যোগ করুন,0,0,,open
-scripts.ci.claim_lease,scripts/ci/claim_lease.py,407,LIVE,rules.yml অনুযায়ী claim lease core (Tower watchdog এর সাথে),guardian-এ constitution dispatcher যোগ করুন,0,0,,open
+scripts.ci.claim_lease,scripts/ci/claim_lease.py,407,LIVE,rules.yml অনুযায়ী claim lease core (Tower watchdog এর সাথে),guardian-এ constitution dispatcher যোগ করুন,0,0,,reachable_dispatcher
 scripts.ci.cleanup_group_branches,scripts/ci/cleanup_group_branches.py,215,DUP,group branch cleanup,scripts.ci.cleanup_stale_branches,0,0,,open
-scripts.ci.cleanup_stale_branches,scripts/ci/cleanup_stale_branches.py,160,LIVE,rules.yml: branch ডিলিট কেবল এই fail-closed পথে,guardian-এ constitution dispatcher যোগ করুন,1,0,,open
+scripts.ci.cleanup_stale_branches,scripts/ci/cleanup_stale_branches.py,160,LIVE,rules.yml: branch ডিলিট কেবল এই fail-closed পথে,guardian-এ constitution dispatcher যোগ করুন,1,0,,reachable_dispatcher
 scripts.ci.compose_touching_declaration,scripts/ci/compose_touching_declaration.py,79,DEL,atomic_claim.sh-এর জন্য touching-declaration composer — atomic_claim.sh এটা কল করে না,scripts/ci/atomic_claim.sh --files,0,0,,removed_batch1
 scripts.ci.config_registry_evidence,scripts/ci/config_registry_evidence.py,99,DUP,config registry evidence (83% কোড মিল),scripts.ci.check_config_contract,0,3,,open
 scripts.ci.controller_evidence_verify,scripts/ci/controller_evidence_verify.py,197,DEL,controller evidence verifier (plan draft),scripts.ci.publish_ci_attestation,0,0,,open
 scripts.ci.coverage_cache_keys,scripts/ci/coverage_cache_keys.py,298,WIRE,per-group coverage cache keys — coverage_quality_gate-এর সাথী,coverage_quality_gate-এর সাথে একসাথে wire করুন,1,0,`--help` চলে; টেস্ট আছে,open
 scripts.ci.coverage_quality_gate,scripts/ci/coverage_quality_gate.py,206,WIRE,CI-তে এখন কোনো coverage মাপা হয় না (--cov নেই); এই tiered gate সেই ঘাটতি পূরণ করে,full-suite job-এ pytest --cov + এই gate চালান,1,1,`--help` চলে; core/tests/scripts/test_coverage_quality_gate.py আছে,open
-scripts.ci.create_cross_repo_patch,scripts/ci/create_cross_repo_patch.py,118,LIVE,cross-repo patch helper — rules.yml ও .githooks/pre-push নির্দেশ দেয়,guardian-এ githooks/constitution dispatcher যোগ করুন,1,0,,open
-scripts.ci.create_group_issue,scripts/ci/create_group_issue.py,262,LIVE,rules.yml: group issue এই template দিয়েই বানাতে হবে,guardian-এ constitution dispatcher যোগ করুন,0,1,,open
+scripts.ci.create_cross_repo_patch,scripts/ci/create_cross_repo_patch.py,118,LIVE,cross-repo patch helper — rules.yml ও .githooks/pre-push নির্দেশ দেয়,guardian-এ githooks/constitution dispatcher যোগ করুন,1,0,,reachable_dispatcher
+scripts.ci.create_group_issue,scripts/ci/create_group_issue.py,262,LIVE,rules.yml: group issue এই template দিয়েই বানাতে হবে,guardian-এ constitution dispatcher যোগ করুন,0,1,,reachable_dispatcher
 scripts.ci.detect_changed_tests,scripts/ci/detect_changed_tests.py,221,DUP,changed tests detection,scripts.ci.full_suite_ratchet_gate / ci.pr_preflight_guard,0,14,,open
 scripts.ci.detect_deploy_targets,scripts/ci/detect_deploy_targets.py,324,DUP,deploy target detection,scripts.ci.plan_render_deploys,0,1,,open
 scripts.ci.enforce_circle_boundaries,scripts/ci/enforce_circle_boundaries.py,52,DEL,"ভাঙা: একটা backend/core/circles খোঁজে, অন্যটা architecture-rules.yml — দুটোই রেপোতে নেই",দরকার হলে .importlinter-এ core.circles contract যোগ করুন,0,1,,removed_batch1
@@ -187,7 +187,7 @@ scripts.ci.federation_dispatch,scripts/ci/federation_dispatch.py,237,DUP,federat
 scripts.ci.federation_satellite_sync,scripts/ci/federation_satellite_sync.py,1299,DUP,satellite sync,scripts.ci.sync_to_public_repo + ops.public_mirror_sync,1,0,,open
 scripts.ci.generate_changelog,scripts/ci/generate_changelog.py,120,DEL,weekly CHANGELOG.auto.md — ফাইলটাই রেপোতে নেই,release notes / CHANGELOG.md,0,0,,removed_batch1
 scripts.ci.generate_gateway_keys,scripts/ci/generate_gateway_keys.py,223,MANUAL,gateway client key pool তৈরি (টেস্ট আছে) — দরকার হলে হাতে চালানো,অপারেটর CLI হিসেবে রাখুন,1,0,,open
-scripts.ci.generate_mcp_policy,scripts/ci/generate_mcp_policy.py,188,MANUAL,MCP policy codegen (schema → TS + Python) — schema বদলালে চালাতে হয়,রাখুন; check_mcp_policy_parity CI-তে wire হলে drift ধরা পড়বে,0,0,,open
+scripts.ci.generate_mcp_policy,scripts/ci/generate_mcp_policy.py,188,MANUAL,MCP policy codegen (schema → TS + Python) — schema বদলালে চালাতে হয়,রাখুন; check_mcp_policy_parity CI-তে wire হলে drift ধরা পড়বে,0,0,,wired_ci
 scripts.ci.generate_route_client_inventory,scripts/ci/generate_route_client_inventory.py,275,DUP,route→client inventory,scripts.ops.feature_parity_sentinel,0,2,,open
 scripts.ci.generate_route_graph,scripts/ci/generate_route_graph.py,74,DUP,route graph/inventory/topology generator,scripts.ops.wiring_atlas + ci.generate_domain_dependency_graph,0,0,,open
 scripts.ci.generate_route_inventory,scripts/ci/generate_route_inventory.py,64,DUP,route graph/inventory/topology generator,scripts.ops.wiring_atlas + ci.generate_domain_dependency_graph,0,2,,open
@@ -197,13 +197,13 @@ scripts.ci.generate_types,scripts/ci/generate_types.py,518,DUP,OpenAPI → TS/Py
 scripts.ci.graph_health_audit,scripts/ci/graph_health_audit.py,428,DEL,ecosystem graph health — graph কেউ লেখে না,scripts.ci.sync_graph_to_memory,0,1,,removed_batch1
 scripts.ci.group_closeout_janitor,scripts/ci/group_closeout_janitor.py,315,DUP,group closeout janitor,scripts.ci.nightly_repo_hygiene,1,0,,open
 scripts.ci.health_incident_plane_guard,scripts/ci/health_incident_plane_guard.py,341,DUP,health incident-plane guard (54% মিল),scripts.ci.hollow_read_guard,0,0,,open
-scripts.ci.issue_queue_manager,scripts/ci/issue_queue_manager.py,481,LIVE,atomic_claim.sh (agent claim protocol) এটা চালায়,guardian-এ .sh dispatcher যোগ করুন,1,0,,open
+scripts.ci.issue_queue_manager,scripts/ci/issue_queue_manager.py,481,LIVE,atomic_claim.sh (agent claim protocol) এটা চালায়,guardian-এ .sh dispatcher যোগ করুন,1,0,,reachable_dispatcher
 scripts.ci.issue_router,scripts/ci/issue_router.py,167,DUP,issue auto-label/prioritize,scripts.ci.sync_pr_queue_labels + issue forms,1,2,,open
 scripts.ci.knip_ratchet_gate,scripts/ci/knip_ratchet_gate.py,169,DEL,knip (JS dead-code) gate — এই রেপোতে JS frontend নেই,supremeai-public রেপো,0,0,,removed_batch1
 scripts.ci.knip_summarize,scripts/ci/knip_summarize.py,77,DEL,knip (JS dead-code) gate — এই রেপোতে JS frontend নেই,supremeai-public রেপো,0,0,,removed_batch1
 scripts.ci.ledger_check,scripts/ci/ledger_check.py,265,DEL,task outcome ledger validator — ledger ফাইল নেই,scripts.ci.verify_decision_records,0,0,,removed_batch1
 scripts.ci.live_pr_auditor,scripts/ci/live_pr_auditor.py,162,DUP,open PR auditor,scripts.ci.pr_preflight_guard + ci.pr_landing_age_guard,1,0,,open
-scripts.ci.mark_branch_state,scripts/ci/mark_branch_state.py,212,LIVE,rules.yml-এর branch state manager_script,guardian-এ constitution dispatcher যোগ করুন,0,0,,open
+scripts.ci.mark_branch_state,scripts/ci/mark_branch_state.py,212,LIVE,rules.yml-এর branch state manager_script,guardian-এ constitution dispatcher যোগ করুন,0,0,,reachable_dispatcher
 scripts.ci.mcp_conformance_selftest,scripts/ci/mcp_conformance_selftest.py,153,DUP,MCP conformance self-test,scripts.ci.mcp_tower_conformance_probe,0,0,,open
 scripts.ci.mcp_registry_publisher,scripts/ci/mcp_registry_publisher.py,171,MANUAL,Official MCP Registry-তে publish (টেস্ট আছে) — রিলিজের সময় হাতে,রিলিজ runbook-এ যোগ করুন,1,0,,open
 scripts.ci.merge_policy,scripts/ci/merge_policy.py,57,DUP,merge policy loader,scripts.ci.merge_gate,0,0,,open
@@ -211,7 +211,7 @@ scripts.ci.merge_train_rollup,scripts/ci/merge_train_rollup.py,600,DEL,rules.yml
 scripts.ci.migrate_svc_id,scripts/ci/migrate_svc_id.py,61,DEL,এককালীন migration স্ক্রিপ্ট — কাজ শেষ,—,0,0,,open
 scripts.ci.migration_safety_diff,scripts/ci/migration_safety_diff.py,19,DEL,delegation shim,scripts.ci.check_migration_safety,1,0,,open
 scripts.ci.mirror_issue_to_open,scripts/ci/mirror_issue_to_open.py,254,DUP,CI failure → public issue mirror,scripts.ci.pipeline_failure_register + cross-repo-issue-sync.yml,0,0,,open
-scripts.ci.mirror_parent_linker,scripts/ci/mirror_parent_linker.py,213,LIVE,লাইভ create_group_issue.py এটা import করে,রাখুন; আগের DUP রায় ভুল ছিল,0,0,,open
+scripts.ci.mirror_parent_linker,scripts/ci/mirror_parent_linker.py,213,LIVE,লাইভ create_group_issue.py এটা import করে,রাখুন; আগের DUP রায় ভুল ছিল,0,0,,reachable_dispatcher
 scripts.ci.mutation_lease,scripts/ci/mutation_lease.py,433,DEL,remote mutation lease (#4200 draft) — কেউ ব্যবহার করে না,scripts.ci.owner_approval,0,0,,removed_batch1
 scripts.ci.plan_duplicate_refactors,scripts/ci/plan_duplicate_refactors.py,232,MANUAL,duplicate refactor প্ল্যান জেনারেটর — রিফ্যাক্টর সেশনে কাজের,duplication_guard রিপোর্টের পাশে রাখুন,0,0,,open
 scripts.ci.pr_archive_indexer,scripts/ci/pr_archive_indexer.py,294,DUP,PR archive indexer,scripts.ci.ingest_pr_knowledge,1,0,,open
@@ -229,7 +229,7 @@ scripts.ci.render_deploy_preflight,scripts/ci/render_deploy_preflight.py,260,DUP
 scripts.ci.render_recheck_scheduler,scripts/ci/render_recheck_scheduler.py,58,DUP,Render cooldown recheck scheduler,core.services.render_preflight_service + ops-maintenance schedule,0,0,,open
 scripts.ci.retire_ops_mirrors,scripts/ci/retire_ops_mirrors.py,302,DEL,ops/ mirror twins retire করার এককালীন টুল — কাজ শেষ,scripts.ci.mirror_drift_guard,1,0,,open
 scripts.ci.run_face_tests,scripts/ci/run_face_tests.py,38,DEL,pin test subset runner (38 লাইন),pytest -k / ci.full_suite_ratchet_gate,1,0,,open
-scripts.ci.scan_secret_logs,scripts/ci/scan_secret_logs.py,80,LIVE,pre-commit hook এটা চালায় (browser runtime secret log scan),guardian-এ pre-commit dispatcher যোগ করুন,1,0,,open
+scripts.ci.scan_secret_logs,scripts/ci/scan_secret_logs.py,80,LIVE,pre-commit hook এটা চালায় (browser runtime secret log scan),guardian-এ pre-commit dispatcher যোগ করুন,1,0,,reachable_dispatcher
 scripts.ci.schedule_render_rechecks,scripts/ci/schedule_render_rechecks.py,35,DUP,Render cooldown recheck scheduler,core.services.render_preflight_service + ops-maintenance schedule,1,0,,open
 scripts.ci.security_headers_checker,scripts/ci/security_headers_checker.py,92,DUP,security headers checker,scripts.ops.zap_passive_production,0,1,,open
 scripts.ci.self_healing_reporter,scripts/ci/self_healing_reporter.py,209,DUP,self-healing board reporter,scripts.ci.pipeline_failure_register,1,0,,open
@@ -238,7 +238,7 @@ scripts.ci.smart_priority_merger,scripts/ci/smart_priority_merger.py,1899,DUP,"1
 scripts.ci.staggered_rolling_train,scripts/ci/staggered_rolling_train.py,420,DUP,staggered rolling train,scripts.ci.hourly_satellite_batcher,1,0,,open
 scripts.ci.stale_claim_releaser,scripts/ci/stale_claim_releaser.py,283,DUP,30-min stale claim releaser,MCP Tower claim-expiry watchdog + ci.claim_lease,1,0,,open
 scripts.ci.task_dashboard,scripts/ci/task_dashboard.py,274,DUP,task dashboard,scripts.ci.mission_control_status,1,0,,open
-scripts.ci.tenant_negative_battery,scripts/ci/tenant_negative_battery.py,89,WIRE,"tenant isolation negative-test battery — multi-tenant নিরাপত্তার জন্য গুরুত্বপূর্ণ, live alternative নেই",staging-এর বিপরীতে ops-maintenance-এ সাপ্তাহিক চালান,0,0,চলে; `SUPREMEAI_API_URL` + `CUSTOMER_TOKEN` env লাগে,open
+scripts.ci.tenant_negative_battery,scripts/ci/tenant_negative_battery.py,89,WIRE,"tenant isolation negative-test battery — multi-tenant নিরাপত্তার জন্য গুরুত্বপূর্ণ, live alternative নেই",staging-এর বিপরীতে ops-maintenance-এ সাপ্তাহিক চালান,0,0,চলে; `SUPREMEAI_API_URL` + `CUSTOMER_TOKEN` env লাগে,wired_ci
 scripts.ci.transit_prune,scripts/ci/transit_prune.py,226,DEL,ephemeral transit pipeline prune — transit pipeline আর নেই,scripts.ci.purge_stale_workflow_runs,1,0,,open
 scripts.ci.transit_prune_cli,scripts/ci/transit_prune_cli.py,85,DEL,ephemeral transit pipeline prune — transit pipeline আর নেই,scripts.ci.purge_stale_workflow_runs,0,0,,removed_batch1
 scripts.ci.validate_capability_inventory,scripts/ci/validate_capability_inventory.py,119,DEL,hand-curated capability inventory validator — inventory এখন generated,scripts.ci.generate_module_capability_matrix,0,0,,open
@@ -303,8 +303,8 @@ scripts.docs.auto_readme_update,scripts/docs/auto_readme_update.py,220,DEL,"auto
 scripts.eval.cost_per_task,scripts/eval/cost_per_task.py,186,WIRE,সফল task প্রতি খরচ — free-tier লক্ষ্য মাপার মূল KPI; বিকল্প নেই,evals/golden/run_eval.py-এর পরে nightly রিপোর্টে যোগ করুন,0,0,`--self-test` PASS,open
 scripts.eval.feedback_to_eval,scripts/eval/feedback_to_eval.py,218,WIRE,user feedback → sanitized eval case — eval সেট বাড়ানোর একমাত্র পাইপলাইন,সাপ্তাহিক চালিয়ে evals/golden-এ PR খুলুন,0,0,`--self-test` PASS,open
 scripts.fixes.fix_sync_supabase_await,scripts/fixes/fix_sync_supabase_await.py,166,MANUAL,AST-ভিত্তিক safe codemod (`await` sync Supabase bug),রাখুন — একই bug ফিরলে কাজে লাগবে,0,0,,open
-scripts.git,scripts/git/__init__.py,1,PKG,package marker,child module-এর সাথে সিদ্ধান্ত,0,0,,open
-scripts.git.auto_sync_main,scripts/git/auto_sync_main.py,188,LIVE,atomic_claim.sh এটা চালায় (branch drift prevention),guardian-এ .sh dispatcher যোগ করুন,1,0,,open
+scripts.git,scripts/git/__init__.py,1,PKG,package marker,child module-এর সাথে সিদ্ধান্ত,0,0,,reachable_dispatcher
+scripts.git.auto_sync_main,scripts/git/auto_sync_main.py,188,LIVE,atomic_claim.sh এটা চালায় (branch drift prevention),guardian-এ .sh dispatcher যোগ করুন,1,0,,reachable_dispatcher
 scripts.git.cross_pr_collision_detector,scripts/git/cross_pr_collision_detector.py,327,DUP,cross-PR collision detector,scripts.ci.pr_preflight_guard + .github/actions/pr-merge-conflict-check,0,0,,open
 scripts.git.optional_poetry,scripts/git/optional_poetry.py,38,DEL,optional-poetry pre-commit wrapper — .pre-commit-config.yaml এটা ডাকে না; CI uv/pip lock ব্যবহার করে,requirements*.lock (uv),0,0,,removed_batch1
 scripts.git.push_as_agent,scripts/git/push_as_agent.py,104,DEL,নিজেই deprecated push-as-agent helper,scripts.agents.agent_identity,0,0,,open
@@ -404,7 +404,7 @@ scripts.security.auto_secret_rotate,scripts/security/auto_secret_rotate.py,102,D
 scripts.security.delete_vault_stale_keys,scripts/security/delete_vault_stale_keys.py,110,MANUAL,Infisical stale key cleanup,অপারেটর CLI; ops/ duplicate কপি মুছুন,0,0,,open
 scripts.security.fetch_ai_keys,scripts/security/fetch_ai_keys.py,152,DUP,AI keys → GITHUB_ENV,scripts.ci.infisical_loader / Infisical GitHub Action,0,0,,open
 scripts.security.generate_secrets,scripts/security/generate_secrets.py,126,MANUAL,খালি .env entry-তে secure secret বসায় — নতুন dev setup-এ কাজের,CONTRIBUTING.md-এ উল্লেখ করুন,0,0,,open
-scripts.security.idor_runtime_matrix,scripts/security/idor_runtime_matrix.py,229,WIRE,IDOR/BOLA runtime matrix — static bola_idor_detector-এর runtime পরিপূরক; বিকল্প নেই,staging-এর বিপরীতে tenant_negative_battery-এর সাথে সাপ্তাহিক চালান,0,0,চলে; `IDOR_*` env (দুটো test user) লাগে,open
+scripts.security.idor_runtime_matrix,scripts/security/idor_runtime_matrix.py,229,WIRE,IDOR/BOLA runtime matrix — static bola_idor_detector-এর runtime পরিপূরক; বিকল্প নেই,staging-এর বিপরীতে tenant_negative_battery-এর সাথে সাপ্তাহিক চালান,0,0,চলে; `IDOR_*` env (দুটো test user) লাগে,wired_ci
 scripts.security.repair_and_federate_cloudflare,scripts/security/repair_and_federate_cloudflare.py,176,MANUAL,Cloudflare permission repair/federation — অ্যাকাউন্ট সেটআপে লাগে (টেস্ট আছে),অপারেটর CLI হিসেবে রাখুন,1,0,,open
 scripts.security.secrets_rotation_manager,scripts/security/secrets_rotation_manager.py,590,DUP,secret rotation (৩টা কাছাকাছি টুল),scripts.ci.secret_hygiene_guard + Infisical-এর নিজস্ব rotation,0,3,,open
 scripts.security.verify_token_rotation,scripts/security/verify_token_rotation.py,199,DUP,secret rotation (৩টা কাছাকাছি টুল),scripts.ci.secret_hygiene_guard + Infisical-এর নিজস্ব rotation,0,0,,open
@@ -433,6 +433,6 @@ scripts.tower.work_claim_reference,scripts/tower/work_claim_reference.py,242,REF
 scripts.tower.work_next_reference,scripts/tower/work_next_reference.py,194,REF,MCP Tower-এর Python reference spec; আসল বাস্তবায়ন TS Tower-এ (infrastructure/mcp-control-plane),infrastructure/mcp-control-plane (TS) — টেস্ট রাখতে চাইলে tests/fixtures-এ সরান,1,0,,open
 scripts.tower.work_queue_query_reference,scripts/tower/work_queue_query_reference.py,198,REF,MCP Tower-এর Python reference spec; আসল বাস্তবায়ন TS Tower-এ (infrastructure/mcp-control-plane),infrastructure/mcp-control-plane (TS) — টেস্ট রাখতে চাইলে tests/fixtures-এ সরান,0,0,,open
 scripts.worktrees,scripts/worktrees/__init__.py,1,PKG,package marker,child module-এর সাথে সিদ্ধান্ত,0,0,,open
-skills.agent-cadence-dispatcher.scripts.dispatch,skills/agent-cadence-dispatcher/scripts/dispatch.py,58,LIVE,skill-এর entry script — skill runtime/agent চালায় (import graph-এ দেখা যায় না),skills loader-কে guardian entrypoint হিসেবে যোগ করুন,1,0,,open
-skills.ai-knowledge-acquisition.scripts.validate_record,skills/ai-knowledge-acquisition/scripts/validate_record.py,285,LIVE,skill-এর entry script — skill runtime/agent চালায় (import graph-এ দেখা যায় না),skills loader-কে guardian entrypoint হিসেবে যোগ করুন,0,0,,open
+skills.agent-cadence-dispatcher.scripts.dispatch,skills/agent-cadence-dispatcher/scripts/dispatch.py,58,LIVE,skill-এর entry script — skill runtime/agent চালায় (import graph-এ দেখা যায় না),skills loader-কে guardian entrypoint হিসেবে যোগ করুন,1,0,,reachable_dispatcher
+skills.ai-knowledge-acquisition.scripts.validate_record,skills/ai-knowledge-acquisition/scripts/validate_record.py,285,LIVE,skill-এর entry script — skill runtime/agent চালায় (import graph-এ দেখা যায় না),skills loader-কে guardian entrypoint হিসেবে যোগ করুন,0,0,,reachable_dispatcher
 skills.examples.echo-greeter.scripts.greet,skills/examples/echo-greeter/scripts/greet.py,17,REF,skill format-এর উদাহরণ (echo greeter),examples হিসেবে রাখুন; guardian-এ exclude করুন,1,0,,open

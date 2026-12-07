@@ -50,11 +50,11 @@
 
 | অগ্রাধিকার | ফাইল | কেন উপকারী | কীভাবে wire করবেন | প্রমাণ |
 |---|---|---|---|---|
-| P1 | `scripts/ci/check_mcp_policy_parity.py` | TS Tower বনাম Python MCP policy drift ধরে। চালিয়ে PASS (151 combo, 63 tool) — দুই জায়গায় policy থাকায় দরকারি | infrastructure/mcp-control-plane বা core/config/mcp_policy_schema.json বদলালে CI-তে চালান | চালানো হয়েছে → PASS (151 combo, 63 tool) |
-| P1 | `scripts/ci/coverage_cache_keys.py` | per-group coverage cache keys — coverage_quality_gate-এর সাথী | coverage_quality_gate-এর সাথে একসাথে wire করুন | `--help` চলে; টেস্ট আছে |
-| P1 | `scripts/ci/coverage_quality_gate.py` | CI-তে এখন কোনো coverage মাপা হয় না (--cov নেই); এই tiered gate সেই ঘাটতি পূরণ করে | full-suite job-এ pytest --cov + এই gate চালান | `--help` চলে; core/tests/scripts/test_coverage_quality_gate.py আছে |
-| P1 | `scripts/ci/tenant_negative_battery.py` | tenant isolation negative-test battery — multi-tenant নিরাপত্তার জন্য গুরুত্বপূর্ণ, live alternative নেই | staging-এর বিপরীতে ops-maintenance-এ সাপ্তাহিক চালান | চলে; `SUPREMEAI_API_URL` + `CUSTOMER_TOKEN` env লাগে |
-| P1 | `scripts/security/idor_runtime_matrix.py` | IDOR/BOLA runtime matrix — static bola_idor_detector-এর runtime পরিপূরক; বিকল্প নেই | staging-এর বিপরীতে tenant_negative_battery-এর সাথে সাপ্তাহিক চালান | চলে; `IDOR_*` env (দুটো test user) লাগে |
+| P1 | `scripts/ci/check_mcp_policy_parity.py` | TS Tower বনাম Python MCP policy drift ধরে। চালিয়ে PASS (151 combo, 63 tool) — দুই জায়গায় policy থাকায় দরকারি | infrastructure/mcp-control-plane বা core/config/mcp_policy_schema.json বদলালে CI-তে চালান | চালানো হয়েছে → PASS (151 combo, 63 tool) — ✅ wired: unified-pipeline Tower step (offline, PR #1814) |
+| P1 | `scripts/ci/coverage_cache_keys.py` | per-group coverage cache keys — coverage_quality_gate-এর সাথী | coverage_quality_gate-এর সাথে একসাথে wire করুন | `--help` চলে; টেস্ট আছে — ⏸️ স্থগিত: নিজের docstring বলে কেউ consume করে না, `--all` retired planner চায় — coverage job না এলে DEL |
+| P1 | `scripts/ci/coverage_quality_gate.py` | CI-তে এখন কোনো coverage মাপা হয় না (--cov নেই); এই tiered gate সেই ঘাটতি পূরণ করে | full-suite job-এ pytest --cov + এই gate চালান | `--help` চলে; core/tests/scripts/test_coverage_quality_gate.py আছে — ⏸️ স্থগিত: CI-তে কোনো --cov রান নেই; আগে nightly full-suite coverage job ও threshold পুনঃমাপ লাগবে |
+| P1 | `scripts/ci/tenant_negative_battery.py` | tenant isolation negative-test battery — multi-tenant নিরাপত্তার জন্য গুরুত্বপূর্ণ, live alternative নেই | staging-এর বিপরীতে ops-maintenance-এ সাপ্তাহিক চালান | চলে; `SUPREMEAI_API_URL` + `CUSTOMER_TOKEN` env লাগে — ✅ wired: ops-maintenance `access-control-probes` arm (staging-only) |
+| P1 | `scripts/security/idor_runtime_matrix.py` | IDOR/BOLA runtime matrix — static bola_idor_detector-এর runtime পরিপূরক; বিকল্প নেই | staging-এর বিপরীতে tenant_negative_battery-এর সাথে সাপ্তাহিক চালান | চলে; `IDOR_*` env (দুটো test user) লাগে — ✅ wired: ops-maintenance `access-control-probes` arm (staging-only) |
 | P2 | `gateway/model_churn_gate.py` | model bump-এ token খরচ >30% বাড়লে ব্লক করে; baseline JSON আছে, টেস্ট আছে, কিন্তু CI-তে চলে না | gateway/model_registry.json বদলালে unified-pipeline-এ চালান | `--help` চলে; `gateway/model_churn_baseline.json` আছে; tests/test_model_churn_gate.py আছে |
 | P2 | `scripts/backup/drill_preflight.py` | backup/restore drill preflight (Wave 0.2) — DR runbook-এর ঘাটতি পূরণ করে | db-backup.yml-এর পরে মাসিক restore-drill job হিসেবে চালান | `--self-test` PASS |
 | P2 | `scripts/ci/audit_definition_shadowing.py` | একই নামের def দুবার থাকলে ধরে (runtime-এ শেষটাই চলে, বাগ লুকিয়ে থাকে)। চালিয়ে ১১টা আসল finding পাওয়া গেছে, লাইভ admin_sovereignty_guard-এও | DEFAULT_ROOTS-এ backend→core/gateway/browser ঠিক করে lint job-এ ratchet হিসেবে চালান | চালানো হয়েছে → 11 finding (backend/ root না থাকায় শুধু scripts/ স্ক্যান হয়েছে) |
@@ -906,8 +906,8 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 
 ## ৯. পরবর্তী ধাপ (প্রস্তাবিত ক্রম)
 
-1. **P1 WIRE:** coverage gate, tenant/IDOR runtime battery আর MCP policy parity CI-তে যোগ করুন। নিরাপত্তা আর মানের সবচেয়ে বড় ফাঁক এখানেই।
-2. ~~**Guardian dispatcher:** pre-commit, `.githooks`, `*.sh`, `rules.yml`, SKILL.md চেনানো~~ ✅ এই branch-এ হয়ে গেছে (378 → 359)।
+1. **P1 WIRE:** ✅ MCP policy parity আর tenant/IDOR runtime battery wire হয়েছে (§১১)। ⏸️ coverage gate বাকি: আগে nightly coverage job লাগবে।
+2. ~~**Guardian dispatcher:** pre-commit, `.githooks`, `*.sh`, `rules.yml`, SKILL.md চেনানো~~ ✅ এই branch-এ হয়ে গেছে (378 → 359, §১১)।
 3. **ধাপে ধাপে মোছা:** প্রথমে 100% কপি (`gateway/routes/*`, `gateway/agents/external_agents/*`, `browser/playwright_manager.py`, দুটো `validate_md_links*`), তারপর DEPRECATED আর ভাঙা ফাইল, শেষে বাকি DUP। প্রতিটা ব্যাচ আলাদা PR-এ, সাথে টেস্ট চালিয়ে আর baseline আপডেট করে।
 4. মোছার পরে `scripts/ops/architecture_gap_baseline.json` থেকে এন্ট্রিগুলো সরান। নিয়ম অনুযায়ী মডিউল বের হওয়া সবসময় অনুমোদিত।
 
@@ -988,3 +988,46 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | `scripts/testing/_gen_services.py` | 898 | DEL | service scaffolding generator — এককালীন |
 | `scripts/tower/p0_3663_acceptance_probe.py` | 403 | DEL | নির্দিষ্ট P0 #3663-এর এককালীন acceptance probe |
 | **মোট 59টা** | **15,387** | | |
+
+## ১১. Guardian dispatcher ফিক্স ও P1 wiring (এই PR-এর দ্বিতীয় ধাপ)
+
+**Guardian:** আগে শুধু CI workflow আর Makefile non-Python caller হিসেবে গণ্য হত। এখন `.pre-commit-config.yaml`, `.githooks/*`, `.github/constitution/rules.yml` আর প্রতিটা `skills/*/SKILL.md`-এর `entry:` caller। `*.sh` ফাইলগুলো মাঝের নোড (`@path.sh`, নতুন `shell` edge): কোনো লাইভ caller (workflow, hook, Python subprocess বা অন্য লাইভ `.sh`) তাকে ডাকলে তবেই তার টার্গেট লাইভ। SKILL.md-র গদ্য আর git pathspec exclusion (`':!x.py'`) caller নয়। dir-relative পাথ (`$(dirname "$0")/x.py`) exact module-এ resolve হয়, longest-prefix fallback ছাড়া।
+
+ফলাফল: unreachable **378 → 359** (dispatcher) **→ 355** (P1 wiring)। নতুন কোনো unreachable নেই।
+
+### dispatcher-এর কারণে reachable (19টা, CSV status `reachable_dispatcher`)
+
+| ফাইল | রায় | লাইন |
+|---|---|---:|
+| `scripts/agents/acquire_role_slot.py` | LIVE | 515 |
+| `scripts/agents/create_issue.py` | LIVE | 876 |
+| `scripts/agents/gh_label_ensure.py` | LIVE | 137 |
+| `scripts/agents/group_taxonomy.py` | LIVE | 323 |
+| `scripts/agents/issue_fingerprint.py` | LIVE | 275 |
+| `scripts/agents/task_contract_schema.py` | LIVE | 290 |
+| `scripts/ci/check_ci_failures.py` | LIVE | 136 |
+| `scripts/ci/claim_lease.py` | LIVE | 407 |
+| `scripts/ci/cleanup_stale_branches.py` | LIVE | 160 |
+| `scripts/ci/create_cross_repo_patch.py` | LIVE | 118 |
+| `scripts/ci/create_group_issue.py` | LIVE | 262 |
+| `scripts/ci/issue_queue_manager.py` | LIVE | 481 |
+| `scripts/ci/mark_branch_state.py` | LIVE | 212 |
+| `scripts/ci/mirror_parent_linker.py` | LIVE | 213 |
+| `scripts/ci/scan_secret_logs.py` | LIVE | 80 |
+| `scripts/git/__init__.py` | PKG | 1 |
+| `scripts/git/auto_sync_main.py` | LIVE | 188 |
+| `skills/agent-cadence-dispatcher/scripts/dispatch.py` | LIVE | 58 |
+| `skills/ai-knowledge-acquisition/scripts/validate_record.py` | LIVE | 285 |
+
+### CI-তে wire করা (4টা, CSV status `wired_ci`)
+
+| ফাইল | রায় | লাইন |
+|---|---|---:|
+| `scripts/ci/check_mcp_policy_parity.py` | WIRE | 213 |
+| `scripts/ci/generate_mcp_policy.py` | MANUAL | 188 |
+| `scripts/ci/tenant_negative_battery.py` | WIRE | 89 |
+| `scripts/security/idor_runtime_matrix.py` | WIRE | 229 |
+
+- `check_mcp_policy_parity.py`: unified-pipeline-এর Tower contract step-এর পরে offline চলে (একই `npm ci`)। paths-filter-এ `core/mcp_policy*.py`, schema JSON আর generator যোগ হয়েছে, যাতে Python পাশের বদলেও gate চলে। এটা `generate_mcp_policy.py --check`-ও চালায়, তাই সেটাও এখন reachable। লোকালি PASS (151 combo, 63 tool)।
+- `tenant_negative_battery.py` + `idor_runtime_matrix.py`: ops-maintenance-এ নতুন `access-control-probes` arm। DAST-এর নীতি মেনে শুধু `vars.STAGING_BASE_URL`-এ চলে, production host হলে প্রত্যাখ্যান করে। schedule বা run_all-এ চলে না, শুধু `arms=access-control-probes` দিয়ে। secret না থাকলে notice দিয়ে skip করে। দরকারি secret: `STAGING_CUSTOMER_TOKEN`, (ঐচ্ছিক) `STAGING_ADMIN_ENDPOINT_TOKEN`, `IDOR_USER_A/B_EMAIL/PASSWORD`; var: `IDOR_RESOURCES`।
+- `coverage_quality_gate.py` / `coverage_cache_keys.py`: **ইচ্ছাকৃতভাবে wire করা হয়নি।** কোনো workflow এখন `--cov` চালায় না, আর PR battery পুরো suite-এর ছোট অংশ, তাই পুরনো threshold (critical 60%, overall 43%) দিলে gate ভুলভাবে লাল হবে। আগে একটা nightly full-suite coverage job আর threshold-এর নতুন মাপ লাগবে; সেটা owner-এর সিদ্ধান্ত।
