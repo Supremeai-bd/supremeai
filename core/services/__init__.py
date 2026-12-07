@@ -11,6 +11,11 @@ from typing import Any
 from core import service_container as _sc
 from core.service_container import *  # noqa: F401, F403
 
+# Dual-namespace self-alias: `core.services` and `services` must be one package object.
+sys.modules.setdefault("services", sys.modules[__name__])
+sys.modules.setdefault("core.services", sys.modules[__name__])
+
+
 
 def __getattr__(name: str) -> Any:
     return getattr(_sc, name)

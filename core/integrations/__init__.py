@@ -10,6 +10,8 @@ OFF থাকলেও core কাজ করবে। এই registry শুধ�
 integration-কে enable/disable করে না (সেটা settings layer-এর কাজ)।
 """
 
+import sys as _sys
+
 from .registry import (
     IntegrationInfo,
     IntegrationScope,
@@ -18,6 +20,11 @@ from .registry import (
     is_enabled,
     list_integrations,
 )
+
+# Dual-namespace self-alias: `core.integrations` and `integrations` must be one package object.
+_sys.modules.setdefault("integrations", _sys.modules[__name__])
+_sys.modules.setdefault("core.integrations", _sys.modules[__name__])
+
 
 __all__ = [
     "IntegrationInfo",

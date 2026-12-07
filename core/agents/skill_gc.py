@@ -1,5 +1,6 @@
 # backend/agents/skill_gc.py
 import shutil
+import sys as _sys
 import tarfile
 
 # datetime class এবং timedelta উভয়ই import করা হচ্ছে — utcnow() ব্যবহারের জন্য
@@ -10,6 +11,15 @@ from core.monitoring.logging_config import logger
 from core.utils.time_utils import utc_now
 from schemas.skill_index import SkillIndexManager
 from schemas.skill_manifest import SkillManifest, SkillStatus
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("agents.skill_gc", _sys.modules[__name__])
+_sys.modules.setdefault("core.agents.skill_gc", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("agents") or _sys.modules.get("core.agents")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("agents", _parent_pkg)
+    _sys.modules.setdefault("core.agents", _parent_pkg)
+
 
 
 class SkillGarbageCollector:

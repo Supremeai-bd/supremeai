@@ -6,7 +6,13 @@ the implementation lives in ``core.monitoring.metrics_collector``; the
 """
 from __future__ import annotations
 
+import sys as _sys
 from typing import Any
+
+# Dual-namespace self-alias: `core.monitoring` and `monitoring` must be one package object.
+_sys.modules.setdefault("monitoring", _sys.modules[__name__])
+_sys.modules.setdefault("core.monitoring", _sys.modules[__name__])
+
 
 _ml: Any = None
 

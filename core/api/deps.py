@@ -16,6 +16,8 @@ ErrorEvents (see verify_autonomous_agent_token).
 
 from __future__ import annotations
 
+import sys as _sys
+
 from core.api.dependencies import (  # noqa: F401 — canonical re-export module (__all__ below)
     get_ai_integrator,  # noqa: F401
     get_current_admin,  # noqa: F401
@@ -26,6 +28,15 @@ from core.api.dependencies import (  # noqa: F401 — canonical re-export module
     get_tenant_db,  # noqa: F401
     verify_autonomous_agent_token,  # noqa: F401
 )
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("api.deps", _sys.modules[__name__])
+_sys.modules.setdefault("core.api.deps", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("api") or _sys.modules.get("core.api")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("api", _parent_pkg)
+    _sys.modules.setdefault("core.api", _parent_pkg)
+
 
 __all__ = [
     "get_ai_integrator",

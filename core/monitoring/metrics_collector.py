@@ -16,14 +16,23 @@ Features:
 """
 
 import asyncio
+import sys as _sys
 import time
 from collections import defaultdict, deque
 from enum import Enum
 from typing import Any
 
-
 # counter/gauge/histogram/summary are canonical.
 from core.contracts.canonical import MetricType  # noqa: F401
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("monitoring.metrics_collector", _sys.modules[__name__])
+_sys.modules.setdefault("core.monitoring.metrics_collector", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("monitoring") or _sys.modules.get("core.monitoring")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("monitoring", _parent_pkg)
+    _sys.modules.setdefault("core.monitoring", _parent_pkg)
+
 # বাংলা মন্তব্য (#1580): histogram/db-query সিরিজ bounded — আগে list অসীম বাড়ত (দীর্ঘ-চলমান
 # প্রসেসে memory leak); শেষ N observation-ই রাখা হয় (ধ্রুবক আগে ফাইলের শেষে অব্যবহৃত পড়ে ছিল)।
 _HISTOGRAM_WINDOW = 512
