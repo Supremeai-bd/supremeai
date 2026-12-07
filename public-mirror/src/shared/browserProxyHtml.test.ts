@@ -32,7 +32,7 @@ describe('browserProxyHtml sanitising helpers', () => {
     for (const bad of [
       'javascript:alert(1)',
       ' JavaScript:alert(1)',
-      'data:text/html,<script>alert(1)</script>',
+      'data:text/html,<script>alert(1)<\/script>',
       'vbscript:msgbox(1)',
       'not a url',
     ]) {
@@ -49,7 +49,7 @@ describe('processProxiedHtml', () => {
     <a href="data:text/html,hi">data</a>
     <a href="VBScript:x">vb</a>
     <p>Visible</p>
-    <script>secret()</script >
+    <script>secret()<\/script >
     <style>.x{}</style foo>
   </body></html>`;
 
@@ -91,7 +91,7 @@ describe('subresource proxy rewriting (root-cause fix: CORP-blocked assets)', ()
   it('rewrites subresource tags but leaves <a href>, <iframe src> and <link rel=canonical> alone', () => {
     const html = [
       '<img src="/hero.png" srcset="/h1.png 1x, /h2.png 2x" data-src="/lazy.png">',
-      '<script src="https://cdn.example/app.js"></script>',
+      '<script src="https://cdn.example/app.js"><\/script>',
       '<link rel="stylesheet" href="/style.css">',
       '<link rel="canonical" href="https://site.example/page">',
       '<a href="/next">go</a>',

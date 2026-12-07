@@ -224,7 +224,7 @@ export function buildSrcdocRuntimeShims(
     `};` +
     `window.XMLHttpRequest=ProxyXHR;` +
     `}` +
-    `})();</script>`;
+    `})();<\/script>`;
 
   const bodyInject =
     `<script>(function(){` +
@@ -291,7 +291,7 @@ export function buildSrcdocRuntimeShims(
     `ev.ports[0].onmessage=function(pe){applyAutofill(pe&&pe.data);};return;}` +
     `applyAutofill(d);` +
     `});` +
-    `})();</script>`;
+    `})();<\/script>`;
 
   return { headInject, bodyInject };
 }
