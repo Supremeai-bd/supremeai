@@ -71,9 +71,17 @@ describe('createApiApp â€” route registry', () => {
       '/api/v1/llm-gateway/latency',
       '/api/v1/sync/state',
       '/api/v1/sync/stream',
+      '/api/workspace/browser-proxy',
+      '/api/workspace/browser-schedules',
+      '/api/workspace/browser-schedules/:id',
+      '/api/workspace/browser-schedules/run',
       '/api/workspace/browser-vault',
       '/api/workspace/browser-vault/:id',
+      '/api/workspace/file',
+      '/api/workspace/files',
       '/api/workspace/gmail-session',
+      '/api/workspace/project-run',
+      '/api/workspace/terminal',
     ]);
   });
 
