@@ -11324,12 +11324,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ci/coverage_cache_keys.py",
-      "line": 78,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ci/cross_platform_invariant_guard.py",
       "line": 609,
       "type": "except-no-log",

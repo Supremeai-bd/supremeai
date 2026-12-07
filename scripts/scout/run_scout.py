@@ -17,6 +17,12 @@ Usage:
   python scripts/scout/run_scout.py
   python scripts/scout/run_scout.py --limit 5 --no-mock
   python scripts/scout/run_scout.py --json  # output as JSON
+  python scripts/scout/run_scout.py --no-mock --since weekly --json --output scout.json
+
+``--no-mock`` uses the official GitHub REST Search API (``GITHUB_TOKEN`` optional).
+Exit codes: 0 ok, 3 real fetch failed (never silently replaced by mock data).
+Nightly wiring: ``ops-maintenance.yml`` job ``ecosystem-scout`` (arm id
+``ecosystem-scout``) — report-only artifact; it never opens issues (§4.2 above).
 """
 from __future__ import annotations
 
@@ -34,6 +40,8 @@ def run_scout(
     limit: int = 10,
     use_mock: bool = True,
     output_json: bool = False,
+    since: str = "daily",
+    output_path: str | None = None,
 ) -> list[dict]:
     """Run the full scout pipeline.
 
@@ -48,8 +56,9 @@ def run_scout(
     from core.scout.dedup import ContentDeduplicator
 
     # Step 1: Fetch
-    findings = fetch_github_trending(limit=limit, use_mock=use_mock)
-    print(f"📦 Step 1: Fetched {len(findings)} findings from GitHub trending", file=sys.stderr)
+    findings = fetch_github_trending(limit=limit, since=since, use_mock=use_mock)
+    source = "mock data" if use_mock else f"GitHub search ({since})"
+    print(f"📦 Step 1: Fetched {len(findings)} findings from {source}", file=sys.stderr)
 
     # Step 2: Dedup (in this run — no known_fingerprints for prototype)
     # বাংলা (#4157): কোনো আলাদা dedup মডিউল নেই — pre-existing canonical ইঞ্জিন
@@ -88,8 +97,17 @@ def run_scout(
 
     # Output
     result = [r.to_dict() for r in filtered]
+    payload = {
+        "source": "mock" if use_mock else "github_search",
+        "since": since,
+        "fetched": len(findings),
+        "unique": len(unique),
+        "recommendations": result,
+    }
+    if output_path:
+        Path(output_path).write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     if output_json:
-        print(json.dumps({"recommendations": result}, indent=2))
+        print(json.dumps(payload, indent=2))
     else:
         print("\n" + "=" * 70)
         print("ECOSYSTEM SCOUT — RECOMMENDATIONS FOR AUDITOR REVIEW")
@@ -110,15 +128,25 @@ def run_scout(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Ecosystem Scout — daily discovery pipeline (#4055)")
     parser.add_argument("--limit", type=int, default=10, help="max findings to fetch")
-    parser.add_argument("--no-mock", action="store_true", help="attempt real fetch (may fail)")
+    parser.add_argument("--no-mock", action="store_true", help="real fetch via the GitHub Search API")
+    parser.add_argument("--since", choices=("daily", "weekly", "monthly"), default="daily")
     parser.add_argument("--json", action="store_true", help="output as JSON")
+    parser.add_argument("--output", help="also write the JSON payload to this file")
     args = parser.parse_args()
 
-    run_scout(
-        limit=args.limit,
-        use_mock=not args.no_mock,
-        output_json=args.json,
-    )
+    from core.ecosystem_scout.sources.github_trending import ScoutFetchError
+
+    try:
+        run_scout(
+            limit=args.limit,
+            use_mock=not args.no_mock,
+            output_json=args.json,
+            since=args.since,
+            output_path=args.output,
+        )
+    except ScoutFetchError as exc:
+        print(f"❌ scout fetch failed: {exc}", file=sys.stderr)
+        return 3
     return 0
 
 

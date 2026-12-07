@@ -37,6 +37,11 @@ INVARIANTS: list[tuple[str, list[str], str]] = [
         "Atomic Lua sliding-window (cleanup+count+add must stay in ONE script)",
     ),
     (
+        "gateway/rate_limit.py",
+        ["_SLIDING_WINDOW_LUA", "ZREMRANGEBYSCORE", "ZCARD", "ZADD", "EXPIRE", "pipeline(transaction=True)"],
+        "Gateway Redis limiter: prune+count+admit atomic in ONE Lua script; MULTI fallback (2026-12-07 audit P0)",
+    ),
+    (
         "core/rate_limit.py",
         ["RateLimitMiddleware"],
         "Global rate-limit middleware registration surface",

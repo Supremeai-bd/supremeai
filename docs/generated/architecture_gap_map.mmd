@@ -91,7 +91,7 @@ flowchart TD
         core__agents["core.agents · 61 modules"]
         core__ai_memory["core.ai_memory · 4 modules"]
         core__ai_routing["core.ai_routing · 1 modules"]
-        core__alembic_migrations["core.alembic_migrations · 40 modules"]
+        core__alembic_migrations["core.alembic_migrations · 42 modules"]
         core__analyze_coverage["core.analyze_coverage · 1 modules"]
         core__api["core.api · 225 modules"]
         core__api_key_vault["core.api_key_vault · 1 modules"]
@@ -341,14 +341,16 @@ flowchart TD
         scripts__db["scripts.db · 2 modules"]
         scripts__deploy["scripts.deploy · 4 modules"]
         scripts__devops["scripts.devops · 2 modules"]
+        scripts__eval["scripts.eval · 2 modules"]
         scripts__git["scripts.git · 2 modules"]
         scripts__lib["scripts.lib · 5 modules"]
         scripts__maintenance["scripts.maintenance · 2 modules"]
         scripts__monitoring["scripts.monitoring · 2 modules"]
-        scripts__ops["scripts.ops · 20 modules"]
+        scripts__ops["scripts.ops · 21 modules"]
         scripts__orchestrator["scripts.orchestrator · 2 modules"]
         scripts__quality["scripts.quality · 2 modules"]
         scripts__runtime["scripts.runtime · 1 modules"]
+        scripts__scout["scripts.scout · 1 modules"]
         scripts__security["scripts.security · 4 modules"]
         scripts__testing["scripts.testing · 3 modules"]
         scripts__validate_schemas["scripts.validate_schemas · 1 modules"]
@@ -447,7 +449,7 @@ flowchart TD
         scripts__billing["scripts.billing"]
         scripts__billing__quota_enforcer["scripts.billing.quota_enforcer"]
         scripts__bots["scripts.bots"]
-        _more["… 72 more (see JSON)"]
+        _more["… 67 more (see JSON)"]
     end
 
     class @__githooks/pre-push live;
@@ -781,6 +783,7 @@ flowchart TD
     class scripts__db live;
     class scripts__deploy live;
     class scripts__devops live;
+    class scripts__eval live;
     class scripts__git live;
     class scripts__lib live;
     class scripts__maintenance live;
@@ -789,6 +792,7 @@ flowchart TD
     class scripts__orchestrator live;
     class scripts__quality live;
     class scripts__runtime live;
+    class scripts__scout live;
     class scripts__security live;
     class scripts__testing live;
     class scripts__validate_schemas live;

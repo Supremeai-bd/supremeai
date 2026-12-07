@@ -82,6 +82,43 @@ class SlidingWindowLimiter:
             )
 
 
+# Atomic sliding-window admission. KEYS[1]=zset; ARGV = now, window_s, limit, member.
+# Returns {allowed(0|1), count_after_decision, oldest_score_in_window}.
+_SLIDING_WINDOW_LUA = """
+local key = KEYS[1]
+local now = tonumber(ARGV[1])
+local window = tonumber(ARGV[2])
+local limit = tonumber(ARGV[3])
+redis.call('ZREMRANGEBYSCORE', key, 0, now - window)
+local count = redis.call('ZCARD', key)
+local allowed = 0
+if count < limit then
+  redis.call('ZADD', key, now, ARGV[4])
+  redis.call('EXPIRE', key, window + 1)
+  count = count + 1
+  allowed = 1
+end
+local oldest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
+local edge = now
+if oldest[2] then edge = tonumber(oldest[2]) end
+return {allowed, count, edge}
+"""
+
+
+def _eval_unsupported(exc: BaseException) -> bool:
+    """True when the server refuses scripting (ACL/managed Redis), not a transport fault."""
+    text = str(exc).lower()
+    return any(
+        marker in text
+        for marker in (
+            "unknown command",
+            "noperm",
+            "no permissions",
+            "scripting is disabled",
+        )
+    )
+
+
 class RedisSlidingWindowLimiter:
     """Redis-backed sliding window for multi-instance deployments.
 
@@ -105,6 +142,7 @@ class RedisSlidingWindowLimiter:
         self.max_requests = max_requests
         self.prefix = prefix
         self._clock = clock
+        self._use_eval = True  # flips to the MULTI/EXEC path once if EVAL is refused
         if client is not None:
             self._client = client
         else:
@@ -120,31 +158,69 @@ class RedisSlidingWindowLimiter:
             self._client = _redis.from_url(url, decode_responses=True)
 
     async def check(self, key: str) -> RateDecision:
+        """Atomic prune → count → admit decision for ``key``.
+
+        বাংলা (2026-12-07 audit P0): আগে prune+count এক pipeline-এ, আর ZADD আলাদা
+        round-trip-এ হত — একসাথে অনেক request এলে সবাই একই পুরোনো count দেখে limit
+        ছাড়িয়ে যেত (check-then-act race)। এখন পুরো সিদ্ধান্ত একটা Lua script-এ (Redis-এ
+        একটাই atomic অপারেশন)। EVAL নিষিদ্ধ এমন Redis-এ MULTI/EXEC fallback: আগে নিজেকে
+        যোগ, তারপর গোনা, limit ছাড়ালে নিজেকে সরানো — কখনো বেশি admit করে না।
+        """
         now = self._clock()
-        cutoff = now - self.window_s
         rkey = f"{self.prefix}{key}"
-        pipe = self._client.pipeline()
-        pipe.zremrangebyscore(rkey, 0, cutoff)
+        member = f"{now}:{uuid.uuid4().hex}"
+        if self._use_eval:
+            try:
+                raw = await self._client.eval(
+                    _SLIDING_WINDOW_LUA,
+                    1,
+                    rkey,
+                    now,
+                    self.window_s,
+                    self.max_requests,
+                    member,
+                )
+                allowed, count, edge = (int(v) for v in raw)
+                return self._decision(bool(allowed), count, edge, now)
+            except Exception as exc:
+                # classify: scripting refused → fallback; transport/OOM faults re-raise
+                if not _eval_unsupported(exc):
+                    raise
+                # বাংলা: scripting বন্ধ (NOPERM/unknown command) — একবারই নামি, প্রতিবার নয়।
+                self._use_eval = False
+        return await self._check_transactional(rkey, member, now)
+
+    async def _check_transactional(
+        self, rkey: str, member: str, now: int
+    ) -> RateDecision:
+        pipe = self._client.pipeline(transaction=True)
+        pipe.zremrangebyscore(rkey, 0, now - self.window_s)
+        pipe.zadd(rkey, {member: now})
         pipe.zcard(rkey)
+        pipe.expire(rkey, self.window_s + 1)
         results = await pipe.execute()
-        count = int(results[1])
-        if count >= self.max_requests:
+        # includes this request — MULTI serialises concurrent callers
+        count = int(results[2])
+        if count > self.max_requests:
+            await self._client.zrem(rkey, member)
             oldest = await self._client.zrange(rkey, 0, 0, withscores=True)
-            reset = int(oldest[0][1]) + self.window_s if oldest else now + self.window_s
-            retry_after = max(1, reset - now)
+            edge = int(oldest[0][1]) if oldest else now
+            return self._decision(False, count - 1, edge, now)
+        first = await self._client.zrange(rkey, 0, 0, withscores=True)
+        edge = int(first[0][1]) if first else now
+        return self._decision(True, count, edge, now)
+
+    def _decision(self, allowed: bool, count: int, edge: int, now: int) -> RateDecision:
+        reset = edge + self.window_s
+        if not allowed:
             return RateDecision(
                 allowed=False,
                 remaining=0,
                 reset_epoch=reset,
-                retry_after_s=retry_after,
+                retry_after_s=max(1, reset - now),
             )
-        member = f"{now}:{uuid.uuid4().hex}"
-        await self._client.zadd(rkey, {member: now})
-        await self._client.expire(rkey, self.window_s + 1)
-        first = await self._client.zrange(rkey, 0, 0, withscores=True)
-        reset = int(first[0][1]) + self.window_s if first else now + self.window_s
         return RateDecision(
             allowed=True,
-            remaining=self.max_requests - (count + 1),
+            remaining=max(0, self.max_requests - count),
             reset_epoch=reset,
         )

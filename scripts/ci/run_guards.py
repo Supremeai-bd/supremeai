@@ -71,6 +71,8 @@ WATCH_PATHS: dict[str, tuple[str, ...]] = {
         "gateway/model_churn_gate.py", "gateway/model_churn_baseline.json",
         "gateway/model_churn_candidates/", "gateway/model_registry.json",
     ),
+    "cost_per_task.py": ("scripts/eval/cost_per_task.py",),
+    "feedback_to_eval.py": ("scripts/eval/feedback_to_eval.py",),
     "openapi_breaking_guard.py": ("api-schemas/", "gateway/", "core/"),
     "contract_codegen_guard.py": ("api-schemas/", "core/", "gateway/"),
     "contract_parity_guard.py": ("core/", "gateway/"),

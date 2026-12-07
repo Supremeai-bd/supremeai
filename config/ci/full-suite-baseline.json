@@ -2,11 +2,11 @@
   "_meta": {
     "issue": "#1580 Phase 1z",
     "generated_on": "2026-12-04",
-    "main_commit": "3cc94ba (+ #1743 protected swallow sites: 193 -> 192; + rules-reorg-2 stale entry: 192 -> 191; + audit batch 5: deleted modules' own tests, 181 -> 171 entries)",
+    "main_commit": "3cc94ba (+ #1743 protected swallow sites: 193 -> 192; + rules-reorg-2 stale entry: 192 -> 191; + audit batch 5: deleted modules' own tests, 181 -> 171 entries; + audit wiring 4: coverage_cache_keys deleted with its test, 171 -> 170 entries)",
     "environment": "python 3.11 + core/requirements.lock + gateway/requirements.lock + CI test plugins (setup-backend parity; no psycopg2)",
     "command": "python -m pytest <suite> -o addopts='' -q -rfE -p no:cacheprovider --timeout=60 --continue-on-collection-errors  (suites: core/tests, gateway, tests; from repo root)",
     "counts": {
-      "core": 79,
+      "core": 78,
       "gateway": 58,
       "tests": 44
     },
@@ -53,7 +53,6 @@
     "core/tests/integration/test_integration_suite.py::TestUserJourneyComplete::test_multi_user_isolation",
     "core/tests/models/test_ai_memory_schema_contract.py",
     "core/tests/scripts/test_billing_quota_enforcer.py::TestQuotaEnforcerContextManager::test_aenter_with_firestore",
-    "core/tests/scripts/test_coverage_cache_keys.py::test_real_repo_group_scopes_resolve",
     "core/tests/services/test_integration_layer.py::test_supremeai_integrator_process_business",
     "core/tests/services/test_integration_layer.py::test_supremeai_integrator_process_development",
     "core/tests/services/test_integration_layer.py::test_supremeai_integrator_process_ux",

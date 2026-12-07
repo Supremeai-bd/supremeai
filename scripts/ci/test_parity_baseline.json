@@ -52,7 +52,6 @@
     "scripts/ci/cleanup_stale_branches.py",
     "scripts/ci/collect_public_knowledge.py",
     "scripts/ci/core_gateway_parity_guard.py",
-    "scripts/ci/coverage_cache_keys.py",
     "scripts/ci/coverage_quality_gate.py",
     "scripts/ci/create_group_issue.py",
     "scripts/ci/deploy_doctor.py",
