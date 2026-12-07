@@ -20,10 +20,10 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-try:
-    from browser_session_manager import BrowserSessionManager
-except ImportError:
-    from core.browser_session_manager import BrowserSessionManager
+# বাংলা: browser/browser_session_manager.py শিম মুছে ফেলা হয়েছে (batch 8) — SSOT সরাসরি।
+# আগে শিমের attribute patch হত, কিন্তু manager core-এর global দেখে — তাই ৪টা test ভাঙত।
+# satellite (supremeai-browser)-এ core নেই → সেখানে পরিষ্কার skip; monorepo-তে আসল SSOT।
+BrowserSessionManager = pytest.importorskip("core.browser_session_manager").BrowserSessionManager
 
 pytestmark = pytest.mark.performance
 
@@ -57,6 +57,7 @@ class _FakeBrowserFactory:
                     return MagicMock()
 
                 context.new_page = AsyncMock(side_effect=_new_page)
+                context.route = AsyncMock()  # URL-policy guard install (core.browser_session_manager)
 
                 async def _close() -> None:
                     factory.active_contexts -= 1
@@ -75,7 +76,7 @@ def wired_manager(monkeypatch):
     """ফেক browser factory-তে সংযুক্ত manager (max_sessions=2)।"""
     factory = _FakeBrowserFactory()
     monkeypatch.setattr(
-        "browser_session_manager.get_global_browser",
+        "core.browser_session_manager.get_global_browser",
         factory.make_get_global_browser(),
     )
     manager = BrowserSessionManager(max_sessions=2, idle_timeout_seconds=60)

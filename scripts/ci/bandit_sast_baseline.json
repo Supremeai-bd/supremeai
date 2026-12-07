@@ -1158,11 +1158,6 @@
   "scripts/ops/update_cors_hosts.py": {
    "B113": 3
   },
-  "scripts/quality/auto_dead_code_remover.py": {
-   "B404": 1,
-   "B603": 5,
-   "B607": 1
-  },
   "scripts/quality/self_audit_scan.py": {
    "B324": 1
   },
@@ -1219,17 +1214,6 @@
   "issue": 1809,
   "reconciled_dated": "2026-12-06",
   "relocations": [
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/quality/auto_dead_code_remover.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B404": 1,
-     "B603": 5,
-     "B607": 1
-    },
-    "to": "scripts/quality/auto_dead_code_remover.py"
-   },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
     "from": "scripts/ops/backup/auto_firestore_backup.py",
