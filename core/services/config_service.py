@@ -9,10 +9,21 @@ try:
 except ImportError:
     select = AsyncSession = Session = None  # type: ignore
 
+import sys as _sys
+
 from core.models.system_config import SystemConfig
 from core.monitoring.logging_config import logger
 from core.services.config_errors import UnknownConfigKey
 from core.services.config_registry import get_definition, validate_value
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("services.config_service", _sys.modules[__name__])
+_sys.modules.setdefault("core.services.config_service", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("services") or _sys.modules.get("core.services")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("services", _parent_pkg)
+    _sys.modules.setdefault("core.services", _parent_pkg)
+
 
 _MISSING = object()
 

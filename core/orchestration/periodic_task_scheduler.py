@@ -8,6 +8,7 @@
 
 import asyncio
 import os
+import sys as _sys
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
@@ -21,6 +22,15 @@ from core.observability.telemetry import trace_span
 # Assuming OpenTelemetry tracer is set up in core.telemetry
 from core.self_evolution.self_evolution_agent import SelfEvolutionAgent
 from core.self_evolution.skill_graph import EvolutionSkillGraph
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("orchestration.periodic_task_scheduler", _sys.modules[__name__])
+_sys.modules.setdefault("core.orchestration.periodic_task_scheduler", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("orchestration") or _sys.modules.get("core.orchestration")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("orchestration", _parent_pkg)
+    _sys.modules.setdefault("core.orchestration", _parent_pkg)
+
 
 router = APIRouter(prefix="/orchestrator", tags=["orchestrator"])
 

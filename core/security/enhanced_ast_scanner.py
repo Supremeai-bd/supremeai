@@ -9,12 +9,22 @@ from __future__ import annotations
 
 import ast
 import re
+import sys as _sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from core.monitoring.logging_config import logger
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("security.enhanced_ast_scanner", _sys.modules[__name__])
+_sys.modules.setdefault("core.security.enhanced_ast_scanner", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("security") or _sys.modules.get("core.security")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("security", _parent_pkg)
+    _sys.modules.setdefault("core.security", _parent_pkg)
+
 
 
 @dataclass

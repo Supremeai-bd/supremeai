@@ -45,6 +45,16 @@ try:
     from core.llm.free_tier_tracker import get_tracker
 except ImportError:
     get_tracker = None  # type: ignore[misc,assignment]
+import sys as _sys
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("brain.model_router", _sys.modules[__name__])
+_sys.modules.setdefault("core.brain.model_router", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("brain") or _sys.modules.get("core.brain")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("brain", _parent_pkg)
+    _sys.modules.setdefault("core.brain", _parent_pkg)
+
 
 
 # বাংলা: মূল get_llm_gateway রেফারেন্স সংরক্ষণ — টেস্টে gateway mock করা হলে

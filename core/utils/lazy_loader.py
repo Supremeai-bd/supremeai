@@ -5,9 +5,19 @@
 """
 
 import importlib
+import sys as _sys
 from typing import Any
 
 from core.monitoring.logging_config import logger
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("utils.lazy_loader", _sys.modules[__name__])
+_sys.modules.setdefault("core.utils.lazy_loader", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("utils") or _sys.modules.get("core.utils")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("utils", _parent_pkg)
+    _sys.modules.setdefault("core.utils", _parent_pkg)
+
 
 
 def lazy_import(module_name: str, package_hint: str | None = None) -> Any:

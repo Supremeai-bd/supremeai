@@ -5,6 +5,7 @@ import io
 import os
 import re
 import shutil
+import sys as _sys
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -12,6 +13,7 @@ from typing import Any
 
 from core.monitoring.logging_config import logger
 from core.sandbox.docker_sandbox import DockerSandbox
+
 # Fix (satellite decoupling): schemas/ moved to core/schemas/ — first-party
 # imports must stay inside the core package so core/tests resolve them.
 from core.schemas.skill_index import SkillIndexManager
@@ -19,6 +21,15 @@ from core.schemas.skill_manifest import SkillManifest, SkillStatus
 
 # রিলেটিভ ইম্পোর্ট ব্যবহার করে টাইপ চেকিং এবং পাথ রেজোলিউশন ঠিক করা হলো
 from .morphic_adapter import MorphicAdapter  # Using relative import from same directory
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("agents.skill_ingestor", _sys.modules[__name__])
+_sys.modules.setdefault("core.agents.skill_ingestor", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("agents") or _sys.modules.get("core.agents")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("agents", _parent_pkg)
+    _sys.modules.setdefault("core.agents", _parent_pkg)
+
 
 
 class SkillIngestor:
