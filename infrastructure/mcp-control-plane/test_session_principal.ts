@@ -62,7 +62,13 @@ for (const clientRole of ["agent", "admin", "supremeadmin"] as const) {
   const envAgent = resolveSessionPrincipal({ slotVerified: false, bearerRole: "agent", isEnvGlobalAdmin: false });
   assert.deepEqual(envAgent, { role: "agent", authenticated: true, isGlobalAdmin: false });
   const admin = resolveSessionPrincipal({ slotVerified: false, bearerRole: "admin", isEnvGlobalAdmin: false });
-  assert.equal(admin.isGlobalAdmin, true);
+  // Audit fix 2026-12-07 (tenant isolation): registry/env admin token আর global-admin নয়।
+  // আগে এখানে `true` আশা করা হতো — ঠিক সেই আচরণটাই যেকোনো admin credential-কে
+  // সব tenant-এর উপর ক্ষমতা দিত। এখন global admin-এর একমাত্র সূত্র env MCP_ADMIN_KEY
+  // (নিচের গ্রুপ ৬)। admin authority অটুট থাকে, শুধু cross-tenant scope যায় না।
+  assert.deepEqual(admin, { role: "admin", authenticated: true, isGlobalAdmin: false });
+  assert.equal(resolveSessionPrincipal({ slotVerified: true, slotRole: "admin", isEnvGlobalAdmin: false }).isGlobalAdmin, false);
+  assert.equal(resolveSessionPrincipal({ slotVerified: true, slotRole: "supremeadmin", isEnvGlobalAdmin: false }).isGlobalAdmin, false);
 }
 
 // ৬. env MCP_ADMIN_KEY — সবসময় global admin
@@ -77,6 +83,18 @@ for (const clientRole of ["agent", "admin", "supremeadmin"] as const) {
   const src = readFileSync(join(import.meta.dirname ?? ".", "src", "http_server.ts"), "utf8");
   assert.equal(/\?\?\s*"admin"/.test(src), false, 'http_server.ts must not fall back to "admin"');
   assert.equal(/Boolean\([^)]*refreshedClient\s*\|\|/.test(src), false, "guest record must not count as authentication");
+  // Audit fix 2026-12-07: registry-admin-কে global admin বানানোর দুই শাখা ফিরে আসতে পারবে না।
+  assert.equal(
+    /authenticated\s*&&\s*\w*[Rr]ole\s*===\s*"admin"\s*\)/.test(src),
+    false,
+    "http_server.ts must not derive isGlobalAdmin from an admin role",
+  );
+  const principalSrc = readFileSync(join(import.meta.dirname ?? ".", "src", "lib", "session_principal.ts"), "utf8");
+  assert.equal(
+    /isGlobalAdmin\s*=\s*input\.isEnvGlobalAdmin\s*\|\|/.test(principalSrc),
+    false,
+    "session_principal must not treat a bearer admin role as global admin",
+  );
 }
 
 // ৮. bridge লেবেল — CI guard (tiny_brain_pr_guard.py) একই স্ট্রিং পড়ে

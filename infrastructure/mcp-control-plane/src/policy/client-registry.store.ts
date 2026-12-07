@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { dirname } from "node:path";
 import { RedisQuotaExhaustedError, responseIndicatesQuotaExhaustion, runWithAccountChain, type RedisAccountConfig, buildAccountChain } from "../lib/redis_chain.js";
 import { getSupabaseConfig, supabaseHeaders } from "../adapters/supabase/index.js";
+import { canonicalRole } from "./roles.js";
 
 export interface PersistedClientRecord {
   id: string;
@@ -279,6 +280,9 @@ export class SupabaseClientRegistryStore extends NetworkRegistrySnapshot impleme
 
 
   private persistedIds = new Set<string>();
+  /** শেষ ব্যর্থ flush-এর কারণ/time — `/clients` রেসপন্সে স্বচ্ছভাবে দেখানো হয়। */
+  private lastFlushError: string | undefined;
+  private lastFlushFailedAt: string | undefined;
   private flushDueAt: number | null = null;
   private flushTimer: NodeJS.Timeout | null = null;
   private readonly flushRetry = new RegistryFlushRetry(() => { void this.flush(); });
@@ -386,11 +390,19 @@ export class SupabaseClientRegistryStore extends NetworkRegistrySnapshot impleme
           if (!res.ok) throw new Error(`PostgREST upsert failed: HTTP ${res.status}`);
         }
         this.persistedIds = currentIds;
+        this.lastFlushError = undefined;
+        this.lastFlushFailedAt = undefined;
         ok = true;
       });
     } catch (err) {
       owned = true;
-      console.error(`[client-registry] supabase flush error: ${err instanceof Error ? err.message : String(err)}`);
+      // Audit fix 2026-12-07 (honesty / #2724 spirit): ব্যর্থ flush মানে DB-র role/status
+      // এখন Tower-এর মেমোরি snapshot-এর সাথে মিলছে না — এটা নীরব লগ নয়। retry-ই
+      // পুনরুদ্ধার-পথ, কিন্তু operator দেখতে পাবে এবং `/clients` রেসপন্সও
+      // `registrySync` দিয়ে সত্যিটা জানাবে (নিচে syncState)।
+      this.lastFlushError = err instanceof Error ? err.message : String(err);
+      this.lastFlushFailedAt = new Date().toISOString();
+      console.error(`[client-registry] ⚠️  supabase flush FAILED — registry DB drift: ${this.lastFlushError}`);
     }
     if (!owned) return;
     // #2588 চুক্তির মতোই: dirty snapshot সৎভাবে পুনঃপ্রচেষ্টা করবে — নীরব-লস নয়।
@@ -411,7 +423,9 @@ function rowToRecord(row: Record<string, unknown>): PersistedClientRecord {
     if (typeof row[key] !== "string" || !(row[key] as string).trim()) throw new Error(`invalid client registry field: ${key}`);
   }
   if (!Array.isArray(row.scopes) || !row.scopes.every((scope) => typeof scope === "string")) throw new Error("invalid client registry scopes");
-  if (!["viewer", "agent", "admin", "supremeadmin"].includes(row.role as string)) throw new Error("invalid client registry role");
+  // Audit fix 2026-12-07: মিন্টেবল ৪-স্তর ল্যাডার SSOT (policy/roles.ts) — হাতে লেখা
+  // তালিকা নয়, তাই DB/API/tool-এর সাথে drift হবে না।
+  if (canonicalRole(row.role) !== row.role) throw new Error("invalid client registry role");
   if (!["pending", "active", "suspended", "revoked", "expired"].includes(row.status as string)) throw new Error("invalid client registry status");
   for (const key of ["tenant_id", "tool_profile", "expires_at", "last_seen_at", "suspended_reason", "rotated_at"]) {
     if (row[key] != null && typeof row[key] !== "string") throw new Error(`invalid client registry field: ${key}`);
@@ -420,6 +434,8 @@ function rowToRecord(row: Record<string, unknown>): PersistedClientRecord {
   const scopes = Array.isArray(row.scopes) ? (row.scopes as string[]) : [];
   const record: PersistedClientRecord = {
     id: String(row.id ?? ""),
+    // Python hub rows can carry a NULL tenant_id (the registry.sql shape); the
+    // record simply stays un-tenanted and the caller defaults it fail-closed.
     tenantId: row.tenant_id ? String(row.tenant_id) : undefined,
     name: String(row.name ?? ""),
     provider: String(row.provider ?? ""),
@@ -458,6 +474,13 @@ function recordToRow(record: PersistedClientRecord): Record<string, unknown> {
     suspended_reason: record.suspendedReason ?? null,
     rotated_at: record.rotatedAt ?? null,
     token_hash: record.tokenHash,
+    // Audit fix 2026-12-07 (live-DB drift): লাইভ `mcp_clients` টেবিলে Python hub
+    // (mcp_hub.py) `token_prefix NOT NULL` লিখে/পড়ে, কিন্তু এই store-এর upsert
+    // সেটা পাঠাত না — ফলে `MCP_CLIENT_REGISTRY_BACKEND=supabase` চালু করলেই
+    // প্রতিটি flush NOT NULL violation-এ ব্যর্থ হতো, অথচ failure শুধু log হয়ে
+    // dashboard-এ client দেখাত (silent authority drift)। এখন upsert-এ prefix যায়।
+    // শুধু audit-safe প্রথম ১২ অক্ষর — কাঁচা টোকেন কখনো নয়।
+    token_prefix: record.tokenHash.slice(0, 12),
   };
 }
 

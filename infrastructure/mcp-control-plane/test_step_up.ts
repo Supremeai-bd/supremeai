@@ -24,14 +24,10 @@ const T0 = 1_700_000_000_000; // স্থির ভিত্তি-সময়
 const stepOf = (ms: number) => Math.floor(ms / 1000 / 30);
 const codeAt = (ms: number) => generateTotpCode(SECRET, stepOf(ms));
 
-import assert from "node:assert/strict";
+import { createChecker } from "./test-assert.js";
 
-let passed = 0;
-function check(name: string, cond: boolean, detail?: unknown): void {
-  assert.ok(cond, `${name}${detail !== undefined ? ` — ${JSON.stringify(detail)}` : ""}`);
-  passed++;
-  console.log(`  ✅ ${name}`);
-}
+const checker = createChecker();
+const check = checker.check.bind(checker);
 
 // ১. missing secret → fail-closed, enforcement off
 delete process.env.MCP_ADMIN_TOTP_SECRET;
@@ -102,4 +98,4 @@ check("viewer কখনো step-up-এর বিষয় নয় (canAccessCa
 revokeStepUp("cl_admin");
 check("admin grant revoke → গেট আবার বাধা দেবে", hasActiveStepUp("cl_admin", T0 + 600) === false);
 
-console.log(`\n=== #1135 ফেজ ২ step-up: ${passed} passed ===`);
+console.log(`\n=== #1135 ফেজ ২ step-up: ${checker.passed} passed ===`);
