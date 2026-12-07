@@ -4,9 +4,19 @@
 # যাতে CI/CD-তে working directory যেখানেই থাকুক, path সবসময় সঠিক থাকে।
 import json
 import os
+import sys as _sys
 from pathlib import Path
 
 from .skill_manifest import SkillManifest
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("schemas.skill_index", _sys.modules[__name__])
+_sys.modules.setdefault("core.schemas.skill_index", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("schemas") or _sys.modules.get("core.schemas")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("schemas", _parent_pkg)
+    _sys.modules.setdefault("core.schemas", _parent_pkg)
+
 
 VERIFIED_MCP_SOURCES = [
     "https://github.com/modelcontextprotocol/servers",

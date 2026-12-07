@@ -1,5 +1,6 @@
 import json
 import sqlite3
+import sys as _sys
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -12,6 +13,15 @@ from core.persistence.write_behind import WriteBehindBatcher
 # শেয়ার্ড ইউটিলিটি — Firestore ও টেস্ট এনভায়রনমেন্ট চেক কেন্দ্রীভূত
 from utils.environment import is_test_environment
 from utils.firestore_helpers import firestore, get_firestore_db
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("tools.checkpoint_manager", _sys.modules[__name__])
+_sys.modules.setdefault("core.tools.checkpoint_manager", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("tools") or _sys.modules.get("core.tools")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("tools", _parent_pkg)
+    _sys.modules.setdefault("core.tools", _parent_pkg)
+
 
 _PG_SCHEMA = """
     CREATE TABLE IF NOT EXISTS task_checkpoints (

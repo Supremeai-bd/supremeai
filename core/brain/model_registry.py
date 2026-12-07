@@ -1,7 +1,17 @@
 import logging
+import sys as _sys
 from typing import Any
 
 from core.services.config_service import ConfigService
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("brain.model_registry", _sys.modules[__name__])
+_sys.modules.setdefault("core.brain.model_registry", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("brain") or _sys.modules.get("core.brain")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("brain", _parent_pkg)
+    _sys.modules.setdefault("core.brain", _parent_pkg)
+
 
 logger = logging.getLogger(__name__)
 

@@ -24,6 +24,16 @@ try:
 except ImportError:
     firestore = None  # type: ignore[assignment]
     FIRESTORE_AVAILABLE = False
+import sys as _sys
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("utils.firestore_helpers", _sys.modules[__name__])
+_sys.modules.setdefault("core.utils.firestore_helpers", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("utils") or _sys.modules.get("core.utils")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("utils", _parent_pkg)
+    _sys.modules.setdefault("core.utils", _parent_pkg)
+
 
 
 # সিঙ্গলটন ক্যাশ — একই প্রজেক্টের জন্য বারবার নতুন Client তৈরি হবে না
