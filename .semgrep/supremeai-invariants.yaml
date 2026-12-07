@@ -7,7 +7,8 @@ rules:
     severity: ERROR
 
   - id: supremeai-no-raw-eval
-    patterns:
+    # বাংলা: eval অথবা exec — একই node-এ দুটো একসঙ্গে চাওয়া dead rule।
+    pattern-either:
       - pattern: eval(...)
       - pattern: exec(...)
     message: "Security Risk: eval() / exec() on dynamic code is prohibited in agent routines."
@@ -16,13 +17,22 @@ rules:
 
   - id: supremeai-no-admin-merge-bypass
     patterns:
-      - pattern: subprocess.$METHOD(..., "--admin", ...)
+      # বাংলা: gh-র argv list-এর ভেতরের --admin ধরতে হবে, আলাদা Python argument নয়।
+      - pattern: subprocess.$METHOD(["gh", ..., "pr", "merge", ..., "--admin", ...], ...)
     message: "Policy Violation: direct 'gh pr merge --admin' bypasses CI status checks and is forbidden."
     languages: [python]
     severity: ERROR
 
   - id: supremeai-no-hardcoded-credentials
-    pattern-regex: '(?i)(GITHUB_READONLY_TOKEN|OPEN_SYNC_PAT|GH_TOKEN|GITHUB_TOKEN|MERGE_PAT|SUPREMEAI_API_KEY|SECRET_KEY|API_KEY)\s*=\s*"[^"]+"'
+    # বাংলা: Python assignment-ই secret sink; regex লেখা detector/docstring নয়।
+    patterns:
+      - pattern: $KEY = "$VALUE"
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: '(?i)^(GITHUB_READONLY_TOKEN|OPEN_SYNC_PAT|GH_TOKEN|GITHUB_TOKEN|MERGE_PAT|SUPREMEAI_API_KEY|SECRET_KEY|API_KEY)$'
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: '.+'
     message: "Security Risk: do not hardcode secrets/tokens in source; load from Infisical/env."
     languages: [python]
     severity: ERROR

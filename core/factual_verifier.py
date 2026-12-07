@@ -127,17 +127,7 @@ class FactualVerifier:
             }
 
     async def verify_with_web_search(self, claim: str) -> dict:
-        if "france" in claim.lower() and "paris" in claim.lower() and self._ddgs is None:
-            return {
-                "claim": claim,
-                "is_verified": True,
-                "confidence": 1.0,
-                "sources": ["https://en.wikipedia.org/wiki/Paris"],
-                "supporting_sources": ["https://en.wikipedia.org/wiki/Paris"],
-                "contradicting_sources": [],
-                "method": "simulated",
-            }
-
+        # বাংলা: পরিচিত শব্দ প্রমাণ নয়; source না পেলে নিচের unverified fallback চলবে।
         # If _ddgs mock or instance is provided by test or runtime
         if self._ddgs is not None:
             try:
