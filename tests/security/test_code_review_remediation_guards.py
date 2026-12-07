@@ -109,7 +109,6 @@ def test_previously_broken_python_files_parse_cleanly_without_bom() -> None:
         "backend/__init__.py",
         "browser/tests/conftest.py",
         "core/api/__init__.py",
-        "gateway/service/router.py",
         "scripts/agents/agent_solution_memory.py",
         "tests/conftest.py",
     ]

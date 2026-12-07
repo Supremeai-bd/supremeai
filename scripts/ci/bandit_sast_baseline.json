@@ -898,11 +898,6 @@
    "B404": 1,
    "B603": 2
   },
-  "scripts/ci/detect_deploy_targets.py": {
-   "B404": 1,
-   "B603": 1,
-   "B607": 1
-  },
   "scripts/ci/docs_garbage_tree_sweep.py": {
    "B404": 1,
    "B603": 1,
@@ -974,9 +969,6 @@
   "scripts/ci/master_secret_shield.py": {
    "B101": 3
   },
-  "scripts/ci/mcp_conformance_selftest.py": {
-   "B310": 1
-  },
   "scripts/ci/merge_gate.py": {
    "B110": 2,
    "B404": 1,
@@ -1028,9 +1020,6 @@
    "B101": 8,
    "B310": 3
   },
-  "scripts/ci/render_deploy_preflight.py": {
-   "B310": 1
-  },
   "scripts/ci/run_all_guards.py": {
    "B404": 1,
    "B603": 1
@@ -1054,13 +1043,6 @@
   "scripts/ci/self_healing_reporter.py": {
    "B101": 10
   },
-  "scripts/ci/smart_priority_merger.py": {
-   "B108": 1,
-   "B310": 2,
-   "B404": 1,
-   "B603": 6,
-   "B607": 4
-  },
   "scripts/ci/sprawl_guard.py": {
    "B110": 2,
    "B404": 1,
@@ -1075,10 +1057,6 @@
   },
   "scripts/ci/sync_graph_to_memory.py": {
    "B101": 6,
-   "B404": 1,
-   "B603": 1
-  },
-  "scripts/ci/task_dashboard.py": {
    "B404": 1,
    "B603": 1
   },
@@ -1130,11 +1108,6 @@
    "B603": 6,
    "B607": 6
   },
-  "scripts/ops/checkpoint_update.py": {
-   "B404": 1,
-   "B603": 2,
-   "B607": 2
-  },
   "scripts/ops/deploy/blue_green_deploy.py": {
    "B404": 1,
    "B602": 2
@@ -1161,13 +1134,6 @@
    "B404": 1,
    "B603": 3,
    "B607": 1
-  },
-  "scripts/ops/pre_commit_hook.py": {
-   "B310": 2,
-   "B404": 1,
-   "B602": 1,
-   "B603": 11,
-   "B607": 11
   },
   "scripts/ops/redis_quota_monitor.py": {
    "B310": 2
@@ -1200,13 +1166,6 @@
   "scripts/quality/self_audit_scan.py": {
    "B324": 1
   },
-  "scripts/refactor/superai_transform.py": {
-   "B404": 1,
-   "B602": 1
-  },
-  "scripts/resource_collection/scrapers.py": {
-   "B310": 1
-  },
   "scripts/security/delete_vault_stale_keys.py": {
    "B310": 2
   },
@@ -1225,16 +1184,6 @@
   },
   "scripts/supremeai_toolkit/plan_guard.py": {
    "B324": 1
-  },
-  "scripts/supremeai_toolkit/reusability_audit.py": {
-   "B404": 1,
-   "B603": 1,
-   "B607": 1
-  },
-  "scripts/supremeai_toolkit/standalone_check.py": {
-   "B404": 1,
-   "B603": 2,
-   "B607": 2
   },
   "scripts/testing/mutation_testing.py": {
    "B404": 1,
@@ -1443,53 +1392,12 @@
    },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/supremeai_toolkit/reusability_audit.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B404": 1,
-     "B603": 1,
-     "B607": 1
-    },
-    "to": "scripts/supremeai_toolkit/reusability_audit.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/resource_collection/scrapers.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B310": 1
-    },
-    "to": "scripts/resource_collection/scrapers.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
     "from": "scripts/ops/quality/self_audit_scan.py",
     "reconciled": "2026-12-04",
     "rules": {
      "B324": 1
     },
     "to": "scripts/quality/self_audit_scan.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/supremeai_toolkit/standalone_check.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B404": 1,
-     "B603": 2,
-     "B607": 2
-    },
-    "to": "scripts/supremeai_toolkit/standalone_check.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/refactor/superai_transform.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B404": 1,
-     "B602": 1
-    },
-    "to": "scripts/refactor/superai_transform.py"
    },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
@@ -1517,9 +1425,9 @@
   "tool": "bandit",
   "tool_version": "1.9.4",
   "totals": {
-   "files": 331,
-   "findings_in_baseline": 1702,
-   "pairs": 594
+   "files": 320,
+   "findings_in_baseline": 1639,
+   "pairs": 565
   }
  }
 }

@@ -8,7 +8,7 @@
     "divergent_enums": 17,
     "unregistered_mirrors": 0,
     "crlf_only": 100,
-    "mixed_endings": 10,
+    "mixed_endings": 9,
     "files_scanned": 2243
   },
   "duplicate_class_names": [
@@ -278,7 +278,6 @@
     "core/evaluation/scorers/__init__.py",
     "core/monitoring/metrics_collector.py",
     "gateway/service/app.py",
-    "gateway/service/router.py",
     "scripts/ai/conftest.py",
     "scripts/ci/ai_pr_evaluator.py",
     "scripts/ci/ai_semantic_pr_verifier.py",

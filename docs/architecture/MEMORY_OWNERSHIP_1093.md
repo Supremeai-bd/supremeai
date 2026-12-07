@@ -34,7 +34,7 @@
 
 - **`public.memories` = SSOT** — sidecar `save_memory` চুক্তির mirror: PII-strip আগে, owner_id deterministic uuid5 (tenant-isolated), kind ∈ fact|decision|task|preference|contact|doc_chunk, **status সর্বদা `candidate`** (HITL confirm পরে), **fail-open** (error → `{"success": False}`, প্রাইমারি write কখনো regress নয়)।
 - `core/memory/ssot_adapter.py` — রুট-লেকে dual-write প্রবেশ (`dual_write_route_memory`, `dual_write_learned_fact`); ব্যবহারকারী: memory_service, supabase_store।
-- প্রাইমারি (legacy চালু): `learned_facts` + `conversations` (supabase_store সরাসরি), `ai_memory` (scripts/ai/memory_write.py)।
+- প্রাইমারি (legacy চালু): `learned_facts` + `conversations` (supabase_store সরাসরি), `ai_memory` (আগের writer `scripts/ai/memory_write.py` ২০২৬-১২ dead-code অডিটে মোছা হয়েছে; বিকল্প MCP Tower memory tools + `core.memory`)।
 - **শূন্য-লার্নিং root-cause (issue-র লাইভ প্রমাণ)**: সমান্তরাল write-path — এখন SSOT-adapter দিক নিষ্পত্তি করে; **wiring completeness + zero-learning fix আলাদা acceptance** (এই slice রায়/মানচিত্র/চুক্তি-পিন)।
 
 ## ৪. `context_tiers.py` — designed-not-wired (dead নয়)

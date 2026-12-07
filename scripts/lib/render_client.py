@@ -17,10 +17,10 @@ token lookup + auth header + pagination লেখা; API বদলালে ১
 stdlib-only (urllib) — কোনো requests dependency নেই, তাই CI runner-এও
 নির্ভরতাহীন। ধাপে ধাপে বাকি script-গুলো এখানে migrate হবে; প্রথম slice-এ
 check_render.py, check_render_svc.py, trigger_render_deploy.py করা হয়েছে।
-Phase 2-C3 slice: update_render_image, update_render_env2, list_render_services,
-create_render_service, check_render_auto_deploy, render_trigger_deploy,
-render_build_budget_guard, render_deploy_preflight, deploy_all_services,
+Phase 2-C3 slice: render_trigger_deploy, render_build_budget_guard,
 verify_render_env — এখন সবাই এই client ব্যবহার করে (backend services পরে)।
+(একই slice-এর পুরনো wrapper-গুলো — update_render_image, list_render_services,
+deploy_all_services ইত্যাদি — ২০২৬-১২ dead-code অডিটে মোছা হয়েছে।)
 """
 
 from __future__ import annotations
