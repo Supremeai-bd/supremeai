@@ -26,6 +26,8 @@ import re
 import struct
 from dataclasses import dataclass, field
 
+from gateway.service.openai_input import normalize_text_inputs
+
 LOCAL_MODEL = "supremeai-embed-local-384"
 GEMINI_DEFAULT_MODEL = "text-embedding-004"
 EMBED_DIM = 384
@@ -85,15 +87,12 @@ def _local_vector(text: str) -> list[float]:
 
 
 def _validate_inputs(inputs: object) -> list[str]:
-    """OpenAI semantics: input = string বা string[] — অন্য কিছু 400-এর যোগ্য।"""
-    if isinstance(inputs, str):
-        texts = [inputs]
-    elif isinstance(inputs, list) and inputs and all(isinstance(x, str) for x in inputs):
-        texts = list(inputs)
-    else:
-        raise ValueError(
-            "input must be a non-empty string or array of strings"
-        )
+    """OpenAI semantics: input = string বা string[] — অন্য কিছু 400-এর যোগ্য।
+
+    টাইপ-নরমালাইজেশন `gateway.service.openai_input`-এর একক সূত্র (DRY —
+    moderation endpoint-ও এটিই ব্যবহার করে)।
+    """
+    texts = normalize_text_inputs(inputs)
     if len(texts) > MAX_INPUTS_PER_REQUEST:
         raise ValueError(f"too many inputs (max {MAX_INPUTS_PER_REQUEST})")
     for text in texts:

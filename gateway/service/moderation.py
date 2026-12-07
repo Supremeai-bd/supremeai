@@ -15,6 +15,8 @@ from __future__ import annotations
 import re
 import uuid
 
+from gateway.service.openai_input import normalize_text_inputs
+
 try:
     from gateway.prompt_injection import detect_injection
 except ImportError:  # pragma: no cover - flat script-mode fallback
@@ -129,13 +131,11 @@ def moderate_text(text: str) -> dict:
 
 
 def moderate_inputs(inputs: object) -> list[dict]:
-    """input (str | list[str]) → OpenAI results list; অবৈধ হলে ValueError (400)।"""
-    if isinstance(inputs, str):
-        texts = [inputs]
-    elif isinstance(inputs, list) and inputs and all(isinstance(x, str) for x in inputs):
-        texts = list(inputs)
-    else:
-        raise ValueError("input must be a non-empty string or array of strings")
+    """input (str | list[str]) → OpenAI results list; অবৈধ হলে ValueError (400)।
+
+    টাইপ-নরমালাইজেশন `gateway.service.openai_input`-এর একক সূত্র (DRY)।
+    """
+    texts = normalize_text_inputs(inputs)
     return [moderate_text(t) for t in texts]
 
 
