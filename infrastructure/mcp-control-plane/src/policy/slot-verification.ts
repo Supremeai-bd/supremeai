@@ -22,6 +22,7 @@ import { roleRank } from "./auth.context.js";
 import { autoRegisterGuestClient, isValidClientName, namedClientFromUrl } from "./auto-register.js";
 import { recordSlotAudit } from "./slot-audit.js";
 import { verifyTotpWithReplayProtection } from "./totp.js";
+import { getAdminTotpSecret } from "./step_up.js";
 
 /**
  * Verified Slot Architecture (issue #48).
@@ -422,9 +423,12 @@ function viewerFallback(
       // bearer token (handled in auth.context resolveRole) or admin TOTP below.
       if (existingSlot.role === "admin" || existingSlot.role === "supremeadmin") {
         // Case 3: Admin / Supremeadmin -> 2nd Step Auth required (Real-time TOTP token or valid slot token).
-        const totpSecret = process.env.SUPREMEAI_ADMIN_TOTP_SECRET || process.env.ADMIN_TOTP_SECRET;
+        // Audit fix 2026-12-07: secret resolution এখন step_up.ts-এর এক SSOT
+        // (আগে এখানে আলাদা env-নাম-তালিকা ছিল — deployment-এ সেট নামটা মিস হয়ে
+        // ২য় স্তর নীরবে বন্ধ থাকত, আর দুই ফাইলের নিয়মও আলাদা হয়ে যেত)।
+        const totpSecret = getAdminTotpSecret();
         const presentedTotp = (req.headers["x-mcp-totp"] as string | undefined)?.trim();
-        if (totpSecret && presentedTotp && verifyTotpWithReplayProtection(presentedTotp, totpSecret)) {
+        if (totpSecret && presentedTotp && verifyTotpWithReplayProtection(presentedTotp, totpSecret, existingSlot.id)) {
           // TOTP Verified -> grant Admin/SupremeAdmin role!
           resolvedRole = existingSlot.role;
           isAuthenticated = true;
