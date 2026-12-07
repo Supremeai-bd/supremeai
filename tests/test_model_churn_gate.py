@@ -202,3 +202,98 @@ def test_cli_block_exit_two(tmp_path):
 def test_cli_config_error_exit_three(tmp_path):
     rc = main(_cli_args(tmp_path, {"schema": "bogus"}, _candidate()))
     assert rc == 3
+
+
+# ---------- candidate-artifact convention + registry bump detection (2026-12-07) ----------
+
+import json as _json
+
+from gateway.model_churn_gate import (
+    CANDIDATE_DIR,
+    LEDGER_PATH,
+    registry_slot_changes,
+    run_check,
+    run_diff_check,
+)
+
+_OLD_REG = {
+    "_comment": "x",
+    "openai": {"default": "incumbent-a", "fast": "incumbent-a", "coding": "big-1", "fallback": ["incumbent-a"]},
+}
+
+
+def _tree(tmp_path, ledger=None, candidates=()):
+    (tmp_path / LEDGER_PATH).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / LEDGER_PATH).write_text(_json.dumps(ledger or _ledger()), encoding="utf-8")
+    (tmp_path / CANDIDATE_DIR).mkdir(parents=True, exist_ok=True)
+    for i, doc in enumerate(candidates):
+        (tmp_path / CANDIDATE_DIR / f"c{i}.json").write_text(_json.dumps(doc), encoding="utf-8")
+    return tmp_path
+
+
+def test_slot_changes_detects_only_gated_slots():
+    new = {"openai": {"default": "candidate-b", "fast": "candidate-b", "coding": "big-1", "fallback": ["x"]},
+           "newco": {"default": "m"}}
+    changes, notes = registry_slot_changes(_OLD_REG, new)
+    assert [(c.provider, c.slot, c.old_model, c.new_model) for c in changes] == [
+        ("openai", "default", "incumbent-a", "candidate-b"),
+        ("openai", "fast", "incumbent-a", "candidate-b"),
+    ]
+    assert any("fallback" in n for n in notes) and any("newco" in n for n in notes)
+
+
+def test_diff_check_no_bump_is_ok(tmp_path):
+    failures, _info = run_diff_check(_OLD_REG, _OLD_REG, root=_tree(tmp_path))
+    assert failures == []
+
+
+def test_diff_check_bump_without_artifact_blocks(tmp_path):
+    new = {"openai": {**_OLD_REG["openai"], "default": "candidate-b"}}
+    failures, _info = run_diff_check(_OLD_REG, new, root=_tree(tmp_path))
+    assert len(failures) == 1 and "no candidate artifact" in failures[0]
+
+
+def test_diff_check_bump_with_allowed_artifact_passes_once_per_pair(tmp_path):
+    new = {"openai": {**_OLD_REG["openai"], "default": "candidate-b", "fast": "candidate-b"}}
+    failures, info = run_diff_check(_OLD_REG, new, root=_tree(tmp_path, candidates=[_candidate()]))
+    assert failures == []
+    assert any("openai.default, openai.fast" in line for line in info)
+
+
+def test_diff_check_over_budget_artifact_blocks(tmp_path):
+    new = {"openai": {**_OLD_REG["openai"], "default": "candidate-b"}}
+    root = _tree(tmp_path, candidates=[_candidate(output_tokens=5000)])
+    failures, _info = run_diff_check(_OLD_REG, new, root=root)
+    assert len(failures) == 1 and failures[0].startswith("BLOCK")
+
+
+def test_diff_check_missing_baseline_blocks(tmp_path):
+    new = {"openai": {**_OLD_REG["openai"], "coding": "candidate-b"}}  # replaces big-1, not in ledger
+    root = _tree(tmp_path, candidates=[_candidate(baseline_id="big-1")])
+    failures, _info = run_diff_check(_OLD_REG, new, root=root)
+    assert len(failures) == 1 and "no_baseline" in failures[0]
+
+
+def test_check_mode_flags_bad_and_duplicate_artifacts(tmp_path):
+    root = _tree(tmp_path, candidates=[_candidate(), _candidate()])
+    (root / CANDIDATE_DIR / "broken.json").write_text("{", encoding="utf-8")
+    failures = run_check(root)
+    assert any("duplicate" in f for f in failures)
+    assert any("broken.json" in f for f in failures)
+
+
+def test_check_mode_on_committed_tree_is_green():
+    assert run_check() == []
+
+
+def test_cli_check_and_diff_check_wiring(tmp_path):
+    assert main(["--check"]) == 0
+    assert main(["--diff-check"]) == 3  # --base-ref required
+    assert main(["--diff-check", "--base-ref", "HEAD"]) == 0  # working tree vs HEAD: no slot bump expected
+
+
+def test_wired_into_fast_lane_and_tier1():
+    roster = (REPO_ROOT / "scripts" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
+    assert '["python", "gateway/model_churn_gate.py", "--check"]' in roster
+    workflow = (REPO_ROOT / ".github" / "workflows" / "unified-pipeline.yml").read_text(encoding="utf-8")
+    assert 'gateway/model_churn_gate.py --diff-check --base-ref "$PR_BASE_SHA"' in workflow

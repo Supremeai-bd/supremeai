@@ -1,12 +1,11 @@
 {
   "_comment": "Guards with no caller, frozen with a reason. Every entry here is a rule nobody enforces. Removing an entry (after wiring the guard) is the desired direction.",
   "_note": "Each entry is a rule nobody enforces. Prefer wiring the guard into run_all_guards.py over adding it here.",
-  "_count": 14,
+  "_count": 13,
   "known_orphans": {
     "check_ci_failures.py": "crashes: needs `gh` auth to list failed runs; not a bare-runner gate",
     "check_hardcoded_deployment_config.py": "finds real violations: 96 hardcoded production hosts across 40 files, including CORS allowlists and service URLs \u2014 fixing that is its own change, not a gate flip",
     "check_required_secrets.py": "`--check` is not one of its phases (\"Unknown phase\"); its phase list needs reading, not a flag guess",
-    "coverage_quality_gate.py": "crashes: imports loguru, which is not in the guard dependency set",
     "generate_gateway_keys.py": "generator: a no-arg run is its production path (writes keys)",
     "health_incident_plane_guard.py": "needs a live fleet or credentials a bare runner does not have",
     "hourly_satellite_batcher.py": "mutator/one-shot tool: a self-test proves the tool works, not the repo is clean \u2014 never a merge gate",

@@ -59,6 +59,21 @@
 #                        remains 40.74% → 38 keeps ≥2.7 pts headroom.
 #                        continue ramp per-file (memory_service 47%,
 #                        compliance_bot 41%, secret_vault 49%, completion 49%).
+#   step 5 (2026-12-07, dead-code audit WIRE — gate RE-WIRED): ci.yml had
+#                        retired, so for months NOTHING ran this gate, and the
+#                        backend/ → core/ rename had broken most globs. The
+#                        nightly `full-suite-ratchet` job (ops-maintenance.yml)
+#                        now runs core/tests + gateway + tests with --cov=core
+#                        and calls the gate. First honest measurement of that
+#                        exact union (local mirror, 16,242 tests passed,
+#                        1,173 files): overall 60.72% (68346/107609 lines,
+#                        branch-aware total), critical 80.99% (8625/10649,
+#                        87 files), important 62.79% (26405/42051, 439 files).
+#                        Thresholds RAISED to measured − ~4 pts headroom
+#                        (local env had ~65 env-specific failures/collection
+#                        errors CI may not have — first nightly run confirms,
+#                        then ratchet further): overall 43 → 57,
+#                        critical 60 → 76, important 38 → 59.
 # ─────────────────────────────────────────────────────────────────────────────
 
 thresholds:
@@ -66,12 +81,14 @@ thresholds:
     # measured 45.28% (31875/65437, 722 files) on the first honest expanded
     # run (34818775855) — raised from the stale 25 that was set against the
     # old 27.20% baseline measured while ~96% of tests were invisible.
-    pr: 43
+    # step 5 (2026-12-07): measured 60.72% on the re-wired nightly union.
+    pr: 57
     # release: 43   # honest release bar once ramp advances
   critical:
     # measured 63.11% on THREE honest runs (34818775855, 34822497054,
     # job 103908108884) — owner's ramp end target (60) locked.
-    pr: 60
+    # step 5 (2026-12-07): measured 80.99% on the re-wired nightly union.
+    pr: 76
     # release: 55
   important:
     # measured 45.27% (13844/30583) on PR #295's honest green run — lowest
@@ -86,51 +103,44 @@ thresholds:
     #    (13844+525)/(30583+555) = 46.2% — IMPROVES the tier; threshold
     #    38 unchanged, headroom widens. First CI run of this PR must
     #    confirm before further threshold moves.
-    pr: 38
+    # step 5 (2026-12-07): measured 62.79% on the re-wired nightly union.
+    pr: 59
     # release: 38
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Tier globs — paths are relative to the backend root (coverage.json format).
-# The gate also accepts "backend/"-prefixed spellings; keep them bare here so
-# they read exactly like the coverage.json keys they must match.
+# Tier globs — REPO-ROOT relative, exactly like the coverage.json keys the
+# nightly job produces (`pytest --cov=core` from the repo root).
+#
+# 2026-12-07 (dead-code audit WIRE — gate re-wired): the globs used to be
+# relative to the retired backend/ root (`api/routes/**`, `services/**`, …).
+# After backend/ → core/ every package moved under core/, so only the
+# `core/...` globs still matched. Re-pointed 1:1:
+#   api/auth/**          -> core/api/routes/auth*, core/api/routes/admin_auth*,
+#                           core/security/authentication/** (via core/security/**)
+#   core/queue/**        -> core/task_queue/**
+#   api/…, services/…, tools/…, memory/…, runs/…  -> core/<same path>
+#   services/usage*      -> dropped (module no longer exists)
 # ─────────────────────────────────────────────────────────────────────────────
 
 critical:
   - core/llm/**
   - core/orchestration/**
   - core/security/**
-  - api/auth/**
-  - api/routes/agent*
-  - api/routes/api_keys*
-  - api/routes/billing*
-  - services/usage*
-  - services/memory*
-  - core/queue/**
-  - tools/checkpoint_manager*
+  - core/api/routes/auth*
+  - core/api/routes/admin_auth*
+  - core/api/routes/agent*
+  - core/api/routes/api_keys*
+  - core/api/routes/billing*
+  - core/services/memory*
+  - core/task_queue/**
+  - core/tools/checkpoint_manager*
   - core/microvm_sandbox*
 
 important:
-  - services/**
-  - tools/**
-  - api/routes/**
-  # ── PR-CI measurement integrity (memory/**, 2026-09-15) ──────────────────
-  # backend/memory/ (16 files: stores, unified_db_manager, mcp_server,
-  # hierarchical_tree, ...) was INVISIBLE to the gate on two layers at once:
-  # (1) ci.yml's pytest invocation measured only --cov=core/api/services/tools
-  #     → no memory/*.py entries in coverage.json;
-  # (2) this policy had no memory/** glob → even measured files would not be
-  #     gated (services/memory* here refers to services/memory_service.py —
-  #     a DIFFERENT module from the memory/ package).
-  # tests for the package already run in CI (tests/core/test_long_term_memory,
-  # test_episodic_memory, test_sliding_window_memory + tests/memory/), so this
-  # is measurement+gating wiring, not test wiring.
-  # Measured projection (local, expanded suite): memory/ 597/1454 = 41.1%
-  # covered (before: 266/1490 = 17.8%). IMPORTANT tier impact on main's base
-  # (48.86%): ≈48.5% — still above the 38 threshold (headroom ≥10.5 pts).
-  # Requires first CI run confirmation, per the runs/** precedent.
-  # Documented ramp follow-up: memory/mcp_server.py (341 stmts, 0%) and the
-  # chromadb/supabase/cloud_postgres store adapters remain the largest
-  # uncovered blocks; memory/test_hierarchical_tree.py is omitted from
-  # measurement as an in-package test file (see .coveragerc).
-  - memory/**
-  - runs/**  # M1 canonical Run fabric (#341/#342/#344) — promotion 2026-09-15
+  - core/services/**
+  - core/tools/**
+  - core/api/routes/**
+  # memory/** — backend/memory/ was a measurement blind spot until 2026-09-15
+  # (see git history of this file for the full rationale).
+  - core/memory/**
+  - core/runs/**  # M1 canonical Run fabric (#341/#342/#344)
