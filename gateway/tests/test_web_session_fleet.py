@@ -13,7 +13,6 @@ from service.providers.web_session import (
     WebSessionAdapter,
     WebSessionBridge,
 )
-from service.router import ADAPTER_REGISTRY
 
 
 @pytest.fixture
@@ -28,11 +27,6 @@ def sample_fleet_gzip_b64():
     raw_json = json.dumps(sample_cookies).encode("utf-8")
     compressed = gzip.compress(raw_json)
     return base64.b64encode(compressed).decode("utf-8")
-
-
-def test_web_session_adapter_registered():
-    assert "web_session" in ADAPTER_REGISTRY
-    assert ADAPTER_REGISTRY["web_session"] is WebSessionAdapter
 
 
 def test_fleet_cookies_hydration(monkeypatch, sample_fleet_gzip_b64):

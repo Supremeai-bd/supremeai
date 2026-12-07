@@ -64,7 +64,6 @@ ignore = [
 # passes on the current tree. DO NOT add NEW F841 violations to any of these —
 # they are tracked for incremental cleanup.
 "agents/*.py" = ["F841"]
-"audit_underutilized_capabilities.py" = ["F841"]
 "ci/*.py" = ["F841"]
 "governance/*.py" = ["F841"]
 "lib/*.py" = ["F841"]

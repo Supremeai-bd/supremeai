@@ -27,4 +27,4 @@ Health state, quota awareness, circuit breaker, backoff, account cooldown, idemp
 Do not rotate accounts to evade provider restrictions or limits. Respect each provider's terms and quotas.
 
 ## Existing implementation
-`gateway/capability_router.py` (new) + `gateway/provider_chain.py`. This skill documents the procedure and metadata contract.
+`gateway/service/pool.py` + `gateway/service/route_arbiter.py` + `gateway/provider_chain.py` (the old unwired `gateway/capability_router.py` was removed in the 2026-12 dead-code audit). This skill documents the procedure and metadata contract.

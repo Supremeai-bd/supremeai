@@ -256,15 +256,7 @@ apply_superai_patches() {
     local patch_dir="$SCRIPT_DIR/patches"
     local unified_patch="$SCRIPT_DIR/supremeai_superapi_patch.diff"
     
-    # Check if transform script exists
-    if [ -f "$SCRIPT_DIR/superai_transform.py" ]; then
-        log INFO "Using superai_transform.py for automated patching..."
-        
-        cd "$PROJECT_ROOT"
-        python3 "$SCRIPT_DIR/superai_transform.py" --yes
-        check_success "SuperAI transformation"
-        
-    elif [ -f "$unified_patch" ]; then
+    if [ -f "$unified_patch" ]; then
         log INFO "Applying unified patch..."
         
         cd "$PROJECT_ROOT"

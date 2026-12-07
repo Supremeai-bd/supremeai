@@ -87,7 +87,6 @@ def test_order_of_an_unknown_value_is_not_a_real_rank():
 @pytest.mark.parametrize("rel", [
     "core/config_validator.py",
     "core/pyerrorfix/core/issue.py",
-    "scripts/devops/config/models.py",
     "core/services/auto_healer.py",
 ])
 def test_migrated_sites_reexport_the_canonical_severity(rel):

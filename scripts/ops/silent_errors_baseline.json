@@ -1112,18 +1112,6 @@
       "severity": "high"
     },
     {
-      "file": "scripts/supremeai_toolkit/cli.py",
-      "line": 16,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/supremeai_toolkit/cli.py",
-      "line": 21,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
       "file": "scripts/tools/speak_reply.py",
       "line": 21,
       "type": "except-pass",
@@ -3152,12 +3140,6 @@
       "severity": "medium"
     },
     {
-      "file": "gateway/agents/runner_service.py",
-      "line": 174,
-      "type": "create-task-unref",
-      "severity": "medium"
-    },
-    {
       "file": "gateway/dynamic_llm_router.py",
       "line": 30,
       "type": "suppress-exception",
@@ -4856,12 +4838,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/ci/mcp_conformance_selftest.py",
-      "line": 59,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/ci/mcp_registry_catalog.py",
       "line": 212,
       "type": "except-return-default",
@@ -5150,30 +5126,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/ci/smart_priority_merger.py",
-      "line": 145,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/smart_priority_merger.py",
-      "line": 734,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/smart_priority_merger.py",
-      "line": 923,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/smart_priority_merger.py",
-      "line": 931,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/ci/staggered_rolling_train.py",
       "line": 270,
       "type": "except-pass",
@@ -5237,36 +5189,6 @@
       "file": "scripts/ci/stale_claim_releaser.py",
       "line": 231,
       "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/task_dashboard.py",
-      "line": 119,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/task_dashboard.py",
-      "line": 125,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/task_dashboard.py",
-      "line": 130,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/task_dashboard.py",
-      "line": 142,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/task_dashboard.py",
-      "line": 193,
-      "type": "except-return-default",
       "severity": "medium"
     },
     {
@@ -5351,12 +5273,6 @@
       "file": "scripts/maintenance/reindex_ai_memory_embeddings.py",
       "line": 39,
       "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/monitoring/capacity_planner.py",
-      "line": 144,
-      "type": "except-continue",
       "severity": "medium"
     },
     {
@@ -5714,12 +5630,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/ops/checkpoint_update.py",
-      "line": 45,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/ops/core_engine/tool_ranker.py",
       "line": 331,
       "type": "except-continue",
@@ -6034,42 +5944,6 @@
     {
       "file": "scripts/security/auto_vulnerability_scanner.py",
       "line": 522,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/supremeai_toolkit/harvest.py",
-      "line": 104,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/supremeai_toolkit/reusability_audit.py",
-      "line": 159,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/supremeai_toolkit/reusability_audit.py",
-      "line": 172,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/supremeai_toolkit/reusability_audit.py",
-      "line": 197,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/supremeai_toolkit/standalone_check.py",
-      "line": 197,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/supremeai_toolkit/standalone_check.py",
-      "line": 223,
       "type": "except-continue",
       "severity": "medium"
     },
@@ -10652,30 +10526,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/advanced_analysis/migration_safety_diff.py",
-      "line": 223,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/migration_safety_diff.py",
-      "line": 259,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/migration_safety_diff.py",
-      "line": 700,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/migration_safety_diff.py",
-      "line": 842,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/advanced_analysis/queue_health_checker.py",
       "line": 38,
       "type": "except-no-log",
@@ -11092,12 +10942,6 @@
     {
       "file": "scripts/agents/smart_context_selector.py",
       "line": 335,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ai/memory_write.py",
-      "line": 99,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -12134,36 +11978,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ci/render_deploy_preflight.py",
-      "line": 59,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/render_deploy_preflight.py",
-      "line": 148,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/render_deploy_preflight.py",
-      "line": 160,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/render_deploy_preflight.py",
-      "line": 172,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/render_deploy_preflight.py",
-      "line": 205,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ci/render_quota_preflight.py",
       "line": 40,
       "type": "except-no-log",
@@ -12320,24 +12134,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ci/smart_priority_merger.py",
-      "line": 1127,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/smart_priority_merger.py",
-      "line": 1524,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/task_dashboard.py",
-      "line": 273,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ci/tenant_negative_battery.py",
       "line": 46,
       "type": "except-no-log",
@@ -12418,18 +12214,6 @@
     {
       "file": "scripts/db/verify_pgvector.py",
       "line": 120,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/devops/config/validators.py",
-      "line": 144,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/devops/config/validators.py",
-      "line": 604,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -12526,18 +12310,6 @@
     {
       "file": "scripts/maintenance/reindex_ai_memory_embeddings.py",
       "line": 65,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/monitoring/capacity_planner.py",
-      "line": 250,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/monitoring/capacity_planner.py",
-      "line": 252,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -12958,12 +12730,6 @@
     {
       "file": "scripts/ops/bots/auto_alert_bot.py",
       "line": 133,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/checkpoint_update.py",
-      "line": 64,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -13454,12 +13220,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ops/pre_commit_hook.py",
-      "line": 183,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ops/pre_push_hook.py",
       "line": 87,
       "type": "except-no-log",
@@ -13586,18 +13346,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/refactor/superai_transform.py",
-      "line": 256,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/refactor/superai_transform.py",
-      "line": 258,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/security/idor_runtime_matrix.py",
       "line": 63,
       "type": "except-no-log",
@@ -13618,42 +13366,6 @@
     {
       "file": "scripts/security/idor_runtime_matrix.py",
       "line": 227,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/supremeai_toolkit/harvest.py",
-      "line": 114,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/supremeai_toolkit/reusability_audit.py",
-      "line": 86,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/supremeai_toolkit/reusability_audit.py",
-      "line": 212,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/supremeai_toolkit/standalone_check.py",
-      "line": 126,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/supremeai_toolkit/standalone_check.py",
-      "line": 136,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/supremeai_toolkit/standalone_check.py",
-      "line": 235,
       "type": "except-no-log",
       "severity": "low"
     },
