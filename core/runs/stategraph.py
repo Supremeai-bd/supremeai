@@ -205,9 +205,6 @@ class CompiledGraph:
                 self._save_checkpoint(run_id, current_node, state, iteration)
                 return state
 
-            # Save step checkpoint
-            self._save_checkpoint(run_id, current_node, state, iteration)
-
             # 5. Resolve Next Node
             if current_node in self.conditional_edges:
                 condition_fn, path_map = self.conditional_edges[current_node]
@@ -227,6 +224,18 @@ class CompiledGraph:
                 next_node = self.edges[current_node]
             else:
                 next_node = END
+
+            # Save step checkpoint — AFTER next-node resolution so the snapshot
+            # carries ``__resume_point__`` (issue #1796 step 2): a crash between
+            # nodes must resume at the PENDING node, not fall back to the entry
+            # point and re-run completed (possibly paid) work. The snapshot is a
+            # copy — the live state stays clean of the resume marker.
+            if next_node != END:
+                snapshot = dict(state)
+                snapshot["__resume_point__"] = next_node
+                self._save_checkpoint(run_id, current_node, snapshot, iteration)
+            else:
+                self._save_checkpoint(run_id, current_node, state, iteration)
 
             current_node = next_node
 
