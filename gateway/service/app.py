@@ -33,6 +33,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, StrictBool
 
 from .pool import squad
+from .attachments import collect_attachments, content_text, inject_image_parts
 from .providers.web_engines import RELAY_BASE_URL_ENVS, transport_report
 from .providers.adapters import (
     PROVIDER_CONFIGS,
@@ -2378,6 +2379,18 @@ async def _execute_chat_completion(
                 headers={"Retry-After": str(int(retry_after) + 1)},
             )
 
+    # ── Attachments (vision Q&A + document grounding) ────────────────────────
+    # বাংলা: frontend contract-এর message-level attachment/attachments এখানে
+    # সংগ্রহ হয় — ছবি vision content-part হিসেবে মেসেজে ঢোকে (বিদ্যমান gemini
+    # vision lane), ডকুমেন্ট-টেক্সট + সৎ ব্যর্থতা-নোটিশ context compiler-এর
+    # untrusted block-এ যায়। কোনো attachment সাইলেন্টলি হারায় না (CAPABILITY_
+    # REALITY_MATRIX §3.10 closure; guards: gateway/tests/test_chat_attachments.py)।
+    attachment_batch = collect_attachments(body.get("messages") or [])
+    if attachment_batch.rejected:
+        raise HTTPException(status_code=400, detail=attachment_batch.rejected)
+    if attachment_batch.image_parts:
+        inject_image_parts(body.get("messages") or [], attachment_batch.image_parts)
+
     # ── Trivial-input fast-path ─────────────────────────────────────────────
     # A greeting needs no memory write, no identity anchor and no model. Before
     # this, "hi" paid for two SQLite commits, a ~776-token context compile, a
@@ -2401,7 +2414,14 @@ async def _execute_chat_completion(
         _stateful = (body.get("conversation_id") or body.get("session_id")
                      or request.headers.get("x-conversation-id")
                      or request.headers.get("x-session-id"))
-        _trivial = trivial_reply(body) if _trivial_on and not _stateful and not body.get("stream") else None
+        _trivial = (
+            trivial_reply(body)
+            if _trivial_on
+            and not _stateful
+            and not body.get("stream")
+            and not attachment_batch.had_attachments
+            else None
+        )
     except Exception:  # noqa: BLE001 - the fast-path must never break a request
         _trivial = None
     if _trivial is not None:
@@ -2486,7 +2506,9 @@ async def _execute_chat_completion(
         # an end user. Never read or write shared anonymous memory.
         user_id = None
     incoming_msgs = body.get("messages", [])
-    last_user_msg = next((m.get("content") for m in reversed(incoming_msgs) if isinstance(m, dict) and m.get("role") == "user"), None)
+    # বাংলা: content এখন parts-list হতে পারে (ছবি-অ্যাটাচমেন্ট) — শুধু টেক্সট
+    # অংশ persistence/ভাষা-শনাক্তকরণে যাবে, ছবি-পার্ট কখনো str() repr নয়।
+    last_user_msg = next((content_text(m.get("content")) for m in reversed(incoming_msgs) if isinstance(m, dict) and m.get("role") == "user"), None)
 
     # 1. Message persistence (Canonical 3-tier memory store & legacy storage)
     persisted_message_id = None
@@ -2567,6 +2589,9 @@ async def _execute_chat_completion(
                 persisted_message_id=persisted_message_id,
                 web_context=web_context,
                 url_context=url_context,
+                # সংযুক্ত ডকুমেন্ট: টেক্সট-ব্লক + সৎ ব্যর্থতা-নোটিশ — একই
+                # untrusted user-role block-ে (web/url-এর ট্রাস্ট বাউন্ডারি)।
+                doc_context=attachment_batch.doc_blocks + attachment_batch.notices,
             )
         except Exception as exc:
             logger.warning("Context compiler error: %s", exc)
@@ -3373,6 +3398,108 @@ async def chat_completions(
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
 
     return await _execute_chat_completion(request, body, x_supremeai_key)
+
+
+async def _read_json_body(request: Request) -> dict:
+    """সব নতুন OpenAI-parity রুটের জন্য একক বডি-যাচাই (400 = malformed)।"""
+    try:
+        body = await request.json()
+    except Exception:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail="Invalid JSON payload")
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Invalid request body")
+    return body
+
+
+@app.post("/v1/embeddings")
+@app.post("/api/v1/embeddings")
+async def create_embeddings(
+    request: Request,
+    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
+):
+    """OpenAI-compatible embeddings (top-provider parity; local-first engine).
+
+    বাংলা: `gateway/service/embeddings.py` — semantic provider (opt-in Gemini)
+    অথবা local deterministic 384-dim fallback; response-এর `model` সর্বদা
+    যে ইঞ্জিন সত্যিই সামলালো তারই নাম (wire honesty)।
+    """
+    if not _verify_client_auth(request, x_supremeai_key):
+        raise HTTPException(
+            status_code=401,
+            detail="Unauthorized: Invalid or missing X-SupremeAI-Key / Bearer token",
+        )
+    body = await _read_json_body(request)
+    from .embeddings import EmbeddingProviderError, build_response, embed_texts
+
+    encoding_format = body.get("encoding_format") or "float"
+    try:
+        outcome = await embed_texts(
+            body.get("input"), body.get("model"), encoding_format=encoding_format
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except EmbeddingProviderError as exc:
+        # semantic provider ব্যর্থ = সৎ 502; silent fallback নেই (স্পেস-মিক্সিং রোধ)।
+        raise HTTPException(status_code=502, detail=str(exc))
+    return JSONResponse(status_code=200, content=build_response(outcome, encoding_format))
+
+
+@app.post("/v1/moderations")
+@app.post("/api/v1/moderations")
+async def create_moderation(
+    request: Request,
+    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
+):
+    """OpenAI-compatible moderation — deterministic lexical baseline +
+    বিদ্যমান prompt-injection ডিটেক্টর (jailbreak ক্যাটাগরি)।"""
+    if not _verify_client_auth(request, x_supremeai_key):
+        raise HTTPException(
+            status_code=401,
+            detail="Unauthorized: Invalid or missing X-SupremeAI-Key / Bearer token",
+        )
+    body = await _read_json_body(request)
+    from .moderation import build_response as build_moderation_response
+    from .moderation import moderate_inputs
+
+    try:
+        results = moderate_inputs(body.get("input"))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return JSONResponse(status_code=200, content=build_moderation_response(results))
+
+
+@app.post("/v1/images/generations")
+@app.post("/api/v1/images/generations")
+async def create_image_generation(
+    request: Request,
+    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
+):
+    """OpenAI-compatible image generation — HF-backed; কী ছাড়া সৎ 503
+    (বানানো/mock ছবি কখনো নয়)।"""
+    if not _verify_client_auth(request, x_supremeai_key):
+        raise HTTPException(
+            status_code=401,
+            detail="Unauthorized: Invalid or missing X-SupremeAI-Key / Bearer token",
+        )
+    body = await _read_json_body(request)
+    from .image_generation import (
+        ImageGenerationUnavailable,
+        build_response as build_image_response,
+    )
+    from .image_generation import generate_images
+
+    try:
+        images = await generate_images(
+            body.get("prompt"), body.get("model"), body.get("n")
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except ImageGenerationUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    return JSONResponse(
+        status_code=200,
+        content=build_image_response(images, created=int(time.time())),
+    )
 
 
 @app.post("/api/v1/stream/chat")

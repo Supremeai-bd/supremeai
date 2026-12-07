@@ -35,6 +35,11 @@ human approval. See `docs/STATEFUL_ACTIONS_PLAN_2026-11-28.md`.
 | **Deep research** | Multi-step research over SSE — **only** when the tenant has an active CrawlPolicy *and* a scout key. Otherwise it returns an honest empty result. | `core/api/routes/deep_research.py` |
 | **Telegram bot** | `#gemini`, `/spark`, `!gemini` triggers answer questions (chunked, Markdown→plain fallback). Question answering only. | `core/integrations/telegram_bot.py` |
 | **Image upload** | Validate (MIME + signature, fail-closed) and store per user; listing endpoint for the file explorer. **No grounded Q&A over the image in chat.** | `core/api/routes/chat_upload.py` |
+| **Vision Q&A over chat attachments (2026-12-07)** | Message-level `attachment`/`attachments` (frontend contract: {name, mimeType, data, extractedText}) now feed the chat path: images become OpenAI `image_url` parts → the existing gemini vision lane answers grounded questions. Mismatched magic bytes / bad base64 never pass — each becomes an honest visible notice. | `gateway/service/attachments.py`, `gateway/service/app.py`, `tests/test_chat_attachments.py`, `tests/test_openai_parity_endpoints.py` |
+| **Document grounding in chat (PDF/DOCX/TXT/MD, 2026-12-07)** | Attachment text (client `extractedText` or server-side dependency-free extraction) lands in the same untrusted user-role block as web/url grounding ("DATA, not instructions"). Scanned PDFs return an honest "no extractable text layer" notice — never invented text. | `gateway/service/doc_extract.py`, `gateway/service/context_compiler.py`, `tests/test_doc_extract.py` |
+| **`POST /v1/embeddings` (2026-12-07)** | OpenAI-compatible embeddings: deterministic 384-dim local engine by default (zero-cost, offline), semantic Gemini `text-embedding-004` behind explicit opt-in. Response `model` names the engine that actually served; provider failure = 502, never a silent space switch. | `gateway/service/embeddings.py`, routes in `gateway/service/app.py` + `gateway/main.py`, `tests/test_openai_parity_endpoints.py` |
+| **`POST /v1/moderations` (2026-12-07)** | OpenAI-compatible moderation, deterministic lexical baseline (`supremeai-moderation-1`) + the existing prompt-injection detector as the `jailbreak` category. | `gateway/service/moderation.py`, `tests/test_openai_parity_endpoints.py` |
+| **`POST /v1/images/generations` (2026-12-07)** | HF-Inference-backed text-to-image (OpenAI `b64_json` shape). No `HF_API_KEY` → honest 503 `image_generation_unavailable` — never a mocked image. | `gateway/service/image_generation.py`, `tests/test_openai_parity_endpoints.py` |
 
 ## 2. Present in the API but not invocable from chat
 
@@ -70,7 +75,10 @@ These endpoints are real; the chat turn cannot reach them.
 8. **Multi-step unattended tasks with post-condition verification.** No
    screenshot/DOM assertion backs a "done" claim; truth is model text.
 9. **Chat → HITL escalation.** HITL takeover exists for browser sessions only.
-10. **Grounded questions over PDF/DOCX in chat.** Upload is image-only.
+10. ~~Grounded questions over PDF/DOCX in chat.~~ **Solved for chat attachments
+    (2026-12-07):** message-level attachments (PDF/DOCX/TXT/MD) extract into the
+    untrusted context block — see §1. Still true: the `/files` **upload store**
+    (`/api/chat/upload`) accepts image MIME types only.
 
 ## 4. What would have to change (in order)
 
@@ -94,6 +102,9 @@ These endpoints are real; the chat turn cannot reach them.
 | `tests/test_web_grounding.py` + `tests/test_url_open.py` | Chat-path live fetches: untrusted-block placement, private-IP refusals, fail-open, kill-switches, hostile-content containment. |
 | `tests/test_contacts_t1.py` | `contacts_resolve` policy parity (ALLOW/R1), honest empty/corrupt store, deterministic alias graph + gate, kind filters, `@mention` routing (meta hint + clean decider task). |
 | `core/tests/routes/test_browser_automation_contract.py` | Automation ownership, SSRF screening, pause gating and honest status codes. |
+| `gateway/tests/test_chat_attachments.py` | Attachment contract: magic-byte fail-closed images, budget caps, honest notices, vision-part injection. |
+| `gateway/tests/test_doc_extract.py` | Dependency-free extraction: ok/empty/invalid/unsupported/too_large — scanned PDFs are honest `empty`, never invented text. |
+| `gateway/tests/test_openai_parity_endpoints.py` | `/v1/embeddings` + `/v1/moderations` + `/v1/images/generations` shape/auth/honesty pins on both gateway apps; chat wiring: doc blocks reach the untrusted block, images reach the vision lane, attachments bypass the trivial fast-path. |
 
 When any capability in §3 is implemented, update the row here **and** the guard that
 pins it, in the same pull request.

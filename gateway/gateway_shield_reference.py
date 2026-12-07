@@ -3,7 +3,8 @@
 
 Executable spec for the unified provider gateway (supremeai-api):
 - Rule 18: single external entry point; OpenAI-compatible surface
-  (/v1/models, /v1/chat/completions) — ROUTES is the contract.
+  (/v1/models, /v1/chat/completions, /v1/embeddings, /v1/moderations,
+  /v1/images/generations) — ROUTES is the contract.
 - Rule 19: vault-only provider keys. This module NEVER reads provider
   credentials; provider access is via opaque handles only. A structural
   invariant test asserts no provider key material exists here.
@@ -25,7 +26,13 @@ import re
 import sys
 from datetime import datetime, timezone
 
-ROUTES = ("/v1/models", "/v1/chat/completions")
+ROUTES = (
+    "/v1/models",
+    "/v1/chat/completions",
+    "/v1/embeddings",
+    "/v1/moderations",
+    "/v1/images/generations",
+)
 SSOT_KEY_NAME = "SUPREMEAI_API_KEY"
 SSOT_HEADER = "X-SupremeAI-Key"
 DEFAULT_CHAIN = ("groq", "gemini", "fallback")

@@ -1043,6 +1043,168 @@ def create_app(
             out["usage"] = usage
         return attach_rate_headers(request, JSONResponse(out))
 
+    # ---- /v1/embeddings : OpenAI-compatible embeddings (local-first) ----
+    @app.post("/v1/embeddings")
+    async def create_embeddings(request: Request) -> Response:
+        if (err := authenticate(request, config)) is not None:
+            return err
+        if (err := await gate(request, "chat")) is not None:
+            return err
+        raw_body, too_large = await _read_limited_body(request, _limit("GATEWAY_MAX_REQUEST_BYTES", DEFAULT_MAX_REQUEST_BYTES))
+        if too_large is not None:
+            return too_large
+        try:
+            body = json.loads(raw_body or b"")
+        except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
+            return error_response(
+                400,
+                err_type="invalid_request_error",
+                code="malformed_json",
+                message="Request body is not valid JSON.",
+            )
+        if not isinstance(body, dict):
+            return error_response(
+                400,
+                err_type="invalid_request_error",
+                code="invalid_body",
+                message="Request body must be a JSON object.",
+            )
+        from .service.embeddings import (
+            EmbeddingProviderError,
+            embed_texts,
+        )
+        from .service.embeddings import (
+            build_response as build_embeddings_response,
+        )
+
+        encoding_format = body.get("encoding_format") or "float"
+        try:
+            outcome = await embed_texts(
+                body.get("input"), body.get("model"), encoding_format=encoding_format
+            )
+        except ValueError as exc:
+            return error_response(
+                400,
+                err_type="invalid_request_error",
+                code="invalid_embeddings_input",
+                message=str(exc),
+            )
+        except EmbeddingProviderError as exc:
+            # semantic provider ব্যর্থ = সৎ 502 — silent fallback নেই (স্পেস-মিক্সিং রোধ)।
+            return error_response(
+                502,
+                err_type="api_error",
+                code="embedding_provider_error",
+                message=str(exc),
+            )
+        return attach_rate_headers(
+            request,
+            JSONResponse(build_embeddings_response(outcome, encoding_format)),
+        )
+
+    # ---- /v1/moderations : OpenAI-compatible moderation (lexical baseline) ----
+    @app.post("/v1/moderations")
+    async def create_moderation(request: Request) -> Response:
+        if (err := authenticate(request, config)) is not None:
+            return err
+        if (err := await gate(request, "chat")) is not None:
+            return err
+        raw_body, too_large = await _read_limited_body(request, _limit("GATEWAY_MAX_REQUEST_BYTES", DEFAULT_MAX_REQUEST_BYTES))
+        if too_large is not None:
+            return too_large
+        try:
+            body = json.loads(raw_body or b"")
+        except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
+            return error_response(
+                400,
+                err_type="invalid_request_error",
+                code="malformed_json",
+                message="Request body is not valid JSON.",
+            )
+        if not isinstance(body, dict):
+            return error_response(
+                400,
+                err_type="invalid_request_error",
+                code="invalid_body",
+                message="Request body must be a JSON object.",
+            )
+        from .service.moderation import (
+            build_response as build_moderation_response,
+        )
+        from .service.moderation import (
+            moderate_inputs,
+        )
+
+        try:
+            results = moderate_inputs(body.get("input"))
+        except ValueError as exc:
+            return error_response(
+                400,
+                err_type="invalid_request_error",
+                code="invalid_moderation_input",
+                message=str(exc),
+            )
+        return attach_rate_headers(
+            request, JSONResponse(build_moderation_response(results))
+        )
+
+    # ---- /v1/images/generations : OpenAI-compatible image generation ----
+    @app.post("/v1/images/generations")
+    async def create_image_generation(request: Request) -> Response:
+        if (err := authenticate(request, config)) is not None:
+            return err
+        if (err := await gate(request, "chat")) is not None:
+            return err
+        raw_body, too_large = await _read_limited_body(request, _limit("GATEWAY_MAX_REQUEST_BYTES", DEFAULT_MAX_REQUEST_BYTES))
+        if too_large is not None:
+            return too_large
+        try:
+            body = json.loads(raw_body or b"")
+        except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
+            return error_response(
+                400,
+                err_type="invalid_request_error",
+                code="malformed_json",
+                message="Request body is not valid JSON.",
+            )
+        if not isinstance(body, dict):
+            return error_response(
+                400,
+                err_type="invalid_request_error",
+                code="invalid_body",
+                message="Request body must be a JSON object.",
+            )
+        from .service.image_generation import (
+            ImageGenerationUnavailable,
+            generate_images,
+        )
+        from .service.image_generation import (
+            build_response as build_image_response,
+        )
+
+        try:
+            images = await generate_images(
+                body.get("prompt"), body.get("model"), body.get("n")
+            )
+        except ValueError as exc:
+            return error_response(
+                400,
+                err_type="invalid_request_error",
+                code="invalid_image_request",
+                message=str(exc),
+            )
+        except ImageGenerationUnavailable as exc:
+            return error_response(
+                503,
+                err_type="api_error",
+                code="image_generation_unavailable",
+                message=str(exc),
+            )
+        return attach_rate_headers(
+            request,
+            JSONResponse(build_image_response(images, created=int(time.time()))),
+        )
+
     # ---- provider exhaustion → 502 with redacted ledger ----
     # ---- /v1/consensus : parallel Priority-1 (stealth web) + Priority-2 (API squad) ----
     @app.post("/v1/consensus")
