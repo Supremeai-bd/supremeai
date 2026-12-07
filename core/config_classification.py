@@ -3199,15 +3199,6 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         ),
     ),
     ConfigSpec(
-        "SUPREME_EVAL_PASSWORD",
-        frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
-        frozenset({ConfigSource.ENV}),
-        frozenset({"evals"}),
-        description=(
-            "password of the NON-admin eval user; the eval harness logs in via /api/v1/auths/signin per run"
-        ),
-    ),
-    ConfigSpec(
         "SUPREME_SEARCH_BRAVE_KEY",
         frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
         frozenset({ConfigSource.ENV}),

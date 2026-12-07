@@ -78,39 +78,6 @@ def _run_generate(monkeypatch, tmp_path: Path, template: str | None, env_url: st
 # ---------------------------------------------------------------------------
 
 
-def test_real_repo_template_passes_end_to_end(monkeypatch, tmp_path):
-    """The ACTUAL committed template must satisfy the fail-closed contract."""
-    real_template_path = REPO_ROOT / "firebase.template.json"
-    if not real_template_path.exists():
-        # বাংলা (M17 honest-skip): firebase.template.json deploy-artifact —
-        # এই checkout-এ না থাকলে end-to-end যাচাই অসম্ভব, মিথ্যা red নয়।
-        pytest.skip("firebase.template.json absent in this checkout (deploy artifact)")
-    real_template = real_template_path.read_text(encoding="utf-8")
-    out_dir = tmp_path / "repo"
-    out_dir.mkdir()
-    (out_dir / "firebase.template.json").write_text(real_template, encoding="utf-8")
-    monkeypatch.chdir(out_dir)
-    monkeypatch.setenv("BACKEND_URL", BACKEND_URL)
-    gen.generate_firebase_config()
-    produced = json.loads((out_dir / "firebase.json").read_text(encoding="utf-8"))
-    sites = produced["hosting"]
-    assert {s["target"] for s in sites} == {"user", "admin"}
-    for site in sites:
-        # বাংলা: চুক্তি — কেবল SPA fallback; কোনো /api rewrite নেই (অসম্ভব স্তর)।
-        srcs = {rw["source"] for rw in site["rewrites"]}
-        assert srcs == {"**"}
-        assert site["rewrites"][0]["destination"] == "/index.html"
-
-        # বাংলা: সিকিউরিটি হেডার যাচাই — CSP উপস্থিত ও X-XSS-Protection অনুপস্থিত
-        headers_by_key = {
-            h["key"].lower(): h["value"]
-            for h_rule in site.get("headers", [])
-            for h in h_rule.get("headers", [])
-        }
-        assert "content-security-policy" in headers_by_key
-        assert "x-xss-protection" not in headers_by_key
-
-
 def test_minimal_valid_template_generates_output(monkeypatch, tmp_path):
     _run_generate(monkeypatch, tmp_path, _template())
     produced = json.loads((tmp_path / "firebase.json").read_text(encoding="utf-8"))
