@@ -1300,8 +1300,14 @@ class SuperAIVerifier:
         return json.dumps(asdict(self.report), indent=2, default=str)
 
 
-def main():
-    """Main entry point."""
+def smoketest_main():
+    """Entry point of the merged-in SuperAI verification suite.
+
+    Renamed from a second ``main`` (scripts/ci/audit_definition_shadowing.py):
+    the two merged scripts each defined ``main`` and the later one silently
+    replaced the earlier for importers. Script behaviour is unchanged — each
+    ``if __name__ == "__main__"`` block still calls its own entry point.
+    """
     import argparse
 
     parser = argparse.ArgumentParser(
@@ -1341,4 +1347,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    smoketest_main()

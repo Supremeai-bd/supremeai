@@ -149,6 +149,11 @@ GUARDS: list[list[str]] = [
     ["python", "scripts/ci/check_migration_safety.py", "--check"],
     ["python", "scripts/ci/check_truthy_env_var.py", "--check"],
     ["python", "scripts/ci/check_singleton_inits.py", "--check"],
+    # 2026-12-07 (dead-code audit, WIRE verdict): a second `def`/`class` with
+    # the same name silently replaces the first — the bug class that once hid
+    # a race-condition fix in a discarded copy of `connect`. The tree reached
+    # zero findings when this was wired, so `--check` is strict (read-only).
+    ["python", "scripts/ci/audit_definition_shadowing.py", "--check"],
     # Inventory itself: every guard must have a caller (see the tool's docstring).
     ["python", "scripts/ci/guard_inventory.py", "--check"],
     # বাংলা মন্তব্য (#1102): token clone gate-এর পাশাপাশি canonical vocabulary-ও অক্ষত রাখি।

@@ -387,13 +387,13 @@
   },
   "graph": {
     "modules": 1938,
-    "edges": 5241,
+    "edges": 5242,
     "edge_kinds": {
       "dispatch": 216,
       "dynamic": 5,
       "import": 4304,
       "shell": 25,
-      "string": 691
+      "string": 692
     }
   },
   "entrypoints": {
@@ -444,9 +444,9 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1820,
-    "unreachable": 118,
-    "reachable_pct": 93.9
+    "reachable": 1821,
+    "unreachable": 117,
+    "reachable_pct": 94.0
   },
   "gaps": {
     "dangling_references": [],
@@ -885,7 +885,6 @@
     "scripts.billing.quota_enforcer",
     "scripts.bots",
     "scripts.bridge.bridge_intake",
-    "scripts.ci.audit_definition_shadowing",
     "scripts.ci.auto_bridge_pr_opener",
     "scripts.ci.check_hardcoded_deployment_config",
     "scripts.ci.check_required_secrets",

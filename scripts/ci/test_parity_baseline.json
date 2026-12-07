@@ -26,7 +26,6 @@
     "scripts/agents/task_contract_schema.py",
     "scripts/ci/ai_pr_evaluator.py",
     "scripts/ci/apply_agent_rule_proposals.py",
-    "scripts/ci/audit_definition_shadowing.py",
     "scripts/ci/check_actions_pinning.py",
     "scripts/ci/check_ci_failures.py",
     "scripts/ci/check_commit_sizing.py",
