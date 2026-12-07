@@ -687,3 +687,47 @@ def test_invalid_source_search_and_missing_guard_cannot_report_success(gateway, 
     resp = client.post("/v1/chat/completions", json={**_CHAT, "source_search": {"query": "fixture", "consent": True}}, headers=_HEADERS)
     assert resp.status_code == 503
     upstream.assert_not_called()
+
+
+# বাংলা (root-cause fix 2026-12-07): স্ট্রিম error কারণের নিরাপদ প্রকাশ —
+# নিজস্ব স্ট্যাটিক মেসেজ (quota/policy) ইউজার দেখে, গোপন upstream/exception
+# ডিটেইল দেখে না (আগের টেস্টের চুক্তি অটুট)।
+def test_safe_stream_error_reasons_surface_to_the_client(gateway, monkeypatch):
+    client, _ = gateway
+
+    async def failing_stream(*_args, **_kwargs):
+        yield "error", {"status": 503, "error": "No approved free model available"}
+
+    monkeypatch.setattr(edge, "stream_chat_completion_events", failing_stream)
+    response = client.post("/v1/chat/completions", json={**_CHAT, "stream": True}, headers=_HEADERS)
+    assert _stream_frames(response)[-1]["error"] == "No approved free model available"
+
+
+def test_safe_vision_quota_reasons_surface_to_the_client(gateway, monkeypatch):
+    client, _ = gateway
+
+    async def failing_stream(*_args, **_kwargs):
+        yield "error", {
+            "status": 429,
+            "error": "Vision model unavailable: Gemini API quota exhausted or rate-limited",
+        }
+
+    monkeypatch.setattr(edge, "stream_chat_completion_events", failing_stream)
+    response = client.post("/v1/chat/completions", json={**_CHAT, "stream": True}, headers=_HEADERS)
+    assert (
+        _stream_frames(response)[-1]["error"]
+        == "Vision model unavailable: Gemini API quota exhausted or rate-limited"
+    )
+
+
+def test_unsafe_stream_error_details_stay_generic(gateway, monkeypatch):
+    client, _ = gateway
+
+    async def failing_stream(*_args, **_kwargs):
+        yield "error", {"status": 502, "error": "Connection error to gemini: secret-host-detail:8443"}
+
+    monkeypatch.setattr(edge, "stream_chat_completion_events", failing_stream)
+    response = client.post("/v1/chat/completions", json={**_CHAT, "stream": True}, headers=_HEADERS)
+    frames = _stream_frames(response)
+    assert frames[-1]["error"] == "Upstream stream failed"
+    assert "secret-host-detail" not in response.text

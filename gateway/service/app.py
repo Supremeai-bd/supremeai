@@ -439,6 +439,72 @@ def _first_token_timeout_for(model: str) -> float:
 def _connect_timeout_for(model: str) -> float:
     """TCP/TLS budget — a fraction of the first-token clock, never larger."""
     return min(CHAT_CONNECT_TIMEOUT_S, _first_token_timeout_for(model))
+
+
+# বাংলা মন্তব্য (root-cause fix 2026-12-07): vision/multimodal রিকোয়েস্টে ছবি
+# আপলোড + VLM first-token কখনোই text-lane-এর 1.5–2.5s envelope-এ আসে না — পুরো
+# failover লুপটাই সেকেন্ডের ভেতরে কেটে গিয়ে ইউজার শুধু "Upstream stream failed"
+# পেত (প্রকৃত কারণ quota/policy হোক বা deadline)। vision-এর আলাদা, env-দ্বারা
+# চলা বাজেট: VISION_ROUTE_DEADLINE_S (পুরো failover), VISION_FIRST_TOKEN_TIMEOUT_S
+# (প্রতি candidate-এর first-token)। ডিফল্ট 60s/30s — free-tier VLM-এর বাস্তব
+# latency বিবেচনায় generous, তবে hard-bounded (DoS-safe: এক রিকোয়েস্ট সর্বোচ্চ
+# 60s ধরে ধরে রাখতে পারে)।
+_VISION_ROUTE_DEADLINE_DEFAULT_S = 60.0
+_VISION_FIRST_TOKEN_DEFAULT_S = 30.0
+
+
+def _vision_route_deadline_s() -> float:
+    """Vision failover-এর end-to-end deadline (env override > 60s default)।"""
+    explicit = float(os.getenv("VISION_ROUTE_DEADLINE_S", "") or 0)
+    return explicit if explicit > 0 else _VISION_ROUTE_DEADLINE_DEFAULT_S
+
+
+def _vision_first_token_s() -> float:
+    """Vision candidate-এর first-token বাজেট — route deadline কখনো অতিক্রম করে না।"""
+    explicit = float(os.getenv("VISION_FIRST_TOKEN_TIMEOUT_S", "") or 0)
+    budget = explicit if explicit > 0 else _VISION_FIRST_TOKEN_DEFAULT_S
+    return min(budget, _vision_route_deadline_s())
+
+
+def _vision_connect_s() -> float:
+    """Vision-এর TCP/TLS budget — connect কখনো first-token ঘড়ির বাইরে যায় না।"""
+    return min(CHAT_CONNECT_TIMEOUT_S, _vision_first_token_s())
+
+
+# বাংলা মন্তব্য (root-cause honesty + CWE-209 সমঝোতা, 2026-12-07): আপস্ট্রিম
+# error string সরাসরি response-এ পাঠানো নিষিদ্ধ (test_upstream_stream_errors_
+# do_not_leak_into_sse — টোকেন/হোস্ট-ডিটেইল লিক হতে পারে)। কিন্তু জেনেরিক
+# "Upstream stream failed" দিলে ইউজার আসল কারণ (quota/policy/deadline) কখনোই
+# বোঝে না। সমাধান: শুধু আমাদের নিজস্ব স্ট্যাটিক, রহস্যহীন মেসেজগুলো allowlist-
+# এর মাধ্যমে পাস হয়, বাকি সব (exception text, upstream body, host/token
+# ডিটেইল) জেনেরিকে নেমে যায়। লগে সবসময় পূর্ণ কারণ থাকে (server-side)।
+_SAFE_STREAM_ERROR_RES: tuple = (
+    re.compile(r"^No approved free model available$"),
+    re.compile(r"^Vision model unavailable: [A-Za-z0-9 ,.()/-]{1,160}$"),
+    re.compile(r"^Provider model discovery failed$"),
+    re.compile(r"^Unknown provider: [A-Za-z0-9_-]+$"),
+    re.compile(r"^Provider [A-Za-z0-9_-]+ cascade deadline exceeded$"),
+    re.compile(r"^Degenerate repetition loop detected from model [A-Za-z0-9._:/-]+$"),
+    re.compile(r"^Provider [A-Za-z0-9_-]+ model [A-Za-z0-9._:/-]+ timed out$"),
+    re.compile(r"^Provider [A-Za-z0-9_-]+ returned [1-5][0-9]{2}$"),
+    re.compile(r"^Upstream (returned|provider returned|stream) [A-Za-z0-9 ,.-]{1,120}$"),
+    re.compile(r"^API route deadline exceeded$"),
+    re.compile(r"^Upstream stream failed$"),
+    re.compile(r"^Conversation storage unavailable$"),
+    re.compile(r"^Stream interrupted$"),
+)
+
+
+def _safe_stream_error(raw: str) -> str:
+    """নিরাপদ (নিজস্ব স্ট্যাটিক) মেসেজ হলে সেটা দেখায়, নাহলে জেনেরিক ফলব্যাক।
+
+    যেকোনো exception text / upstream body / host-token ডিটেইল allowlist-এর
+    বাইরে থাকে বলে জেনেরিকে নেমে যায় — আসল কারণ লগে সুরক্ষিত।
+    """
+    text = str(raw or "").strip()[:200]
+    if text and any(pat.match(text) for pat in _SAFE_STREAM_ERROR_RES):
+        return text
+    return "Upstream stream failed"
 # How long SSE keep-alives may hold a stream open past the first-token window.
 # A relay that buffers a slow engine answers in 10-25s; the engine's own request
 # timeout (25s) is the real bound, this is the last line of defence.
@@ -3037,12 +3103,19 @@ async def _execute_chat_completion(
                 saw_tool_calls = False
                 last_stream_err = "Upstream stream failed"
                 last_brand = build_brand("api", candidates[0][0], stream_served_model)
-                # Per-model budget (route_arbiter's declared threshold), not the
-                # flat global envelope: supreme-spark may not spend 8s of a 1.5s
-                # promise on one candidate.
-                stream_deadline_s = _route_deadline_for(requested_model)
-                stream_connect_s = _connect_timeout_for(requested_model)
-                stream_first_token_s = _first_token_timeout_for(requested_model)
+                # বাংলা মন্তব্য: per-model budget (route_arbiter-এর ঘোষিত threshold),
+                # flat global envelope নয়: supreme-spark 1.5s promise-এ 8s খরচ করতে
+                # পারে না। vision হলে আলাদা multimodal budget (ছবি আপলোড + VLM
+                # first-token কখনো text envelope-এ আসে না — root-cause fix)।
+                stream_deadline_s = (
+                    _vision_route_deadline_s() if has_image else _route_deadline_for(requested_model)
+                )
+                stream_connect_s = (
+                    _vision_connect_s() if has_image else _connect_timeout_for(requested_model)
+                )
+                stream_first_token_s = (
+                    _vision_first_token_s() if has_image else _first_token_timeout_for(requested_model)
+                )
                 route_deadline = time.monotonic() + stream_deadline_s
 
                 for provider, slot in candidates:
@@ -3190,6 +3263,18 @@ async def _execute_chat_completion(
                                         yield f"data: {json.dumps(_format_sse_chunk(stream_chunk_id, stream_served_model, text, False, stream_brand))}\n\n"
                                 continue
                             if kind == "error":
+                                # বাংলা মন্তব্য (root-cause honesty): upstream-এর আসল
+                                # error কারণ ধরে রাখি। আগে এই লাইনটা ছিল না বলে কোনো
+                                # candidate-এর প্রকৃত ব্যর্থতা (quota/policy/400)
+                                # হারিয়ে যেত — এখন লগে পূর্ণ কারণ থাকে এবং রেসপন্সে
+                                # শুধু নিরাপদ (_safe_stream_error) রূপ যায়।
+                                _raw_stream_err = data.get("error")
+                                if isinstance(_raw_stream_err, dict):
+                                    _raw_stream_err = _raw_stream_err.get("message") or json.dumps(
+                                        _raw_stream_err
+                                    )
+                                if _raw_stream_err:
+                                    last_stream_err = str(_raw_stream_err)
                                 if pending:
                                     # বাংলা মন্তব্য: pending বাফার ইতিমধ্যে প্রতি delta-তে
                                     # quality-gate পাস করেছে — upstream ব্যর্থ হলেও বৈধ
@@ -3264,7 +3349,11 @@ async def _execute_chat_completion(
                 # fallback চেষ্টা করি — সাময়িক stream ব্যর্থতাতেও উত্তর পাওয়া যাবে।
                 if not completed and not started and candidates:
                     ns_body = {**body, "stream": False}
-                    fb_timeout = min(8.0, stream_deadline_s)
+                    # বাংলা মন্তব্য: text fallback 8s cap-এ চলে, কিন্তু vision
+                    # fallback-এ ছবিসহ VLM উত্তরের জন্য পূর্ণ multimodal deadline লাগে।
+                    fb_timeout = (
+                        _vision_route_deadline_s() if has_image else min(8.0, stream_deadline_s)
+                    )
                     for provider, slot in candidates[:2]:
                         try:
                             status, response_data = await asyncio.wait_for(
@@ -3292,7 +3381,9 @@ async def _execute_chat_completion(
                                 break
 
                 if not completed:
-                    error = "Stream interrupted" if started else last_stream_err
+                    # বাংলা মন্তব্য: রেসপন্সে শুধু allowlist-পরিষ্কৃত কারণ যায় —
+                    # আসল কারণ লগে থাকে (CWE-209: upstream/exception text নয়)।
+                    error = "Stream interrupted" if started else _safe_stream_error(last_stream_err)
                     yield f"data: {json.dumps({'error': error, 'supremeai': last_brand})}\n\n"
                     yield "data: [DONE]\n\n"
                     return
@@ -3341,7 +3432,11 @@ async def _execute_chat_completion(
                 },
             )
 
-        ns_deadline_s = _route_deadline_for(requested_model)
+        # বাংলা মন্তব্য: vision হলে multimodal budget — text envelope-এ ছবিসহ
+        # উত্তর অসম্ভব (root-cause fix, উপরের stream পথের সাথে সামঞ্জস্যপূর্ণ)।
+        ns_deadline_s = (
+            _vision_route_deadline_s() if has_image else _route_deadline_for(requested_model)
+        )
         route_deadline = time.monotonic() + ns_deadline_s
         for provider, slot in candidates:
             remaining = route_deadline - time.monotonic()
