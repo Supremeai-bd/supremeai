@@ -182,6 +182,9 @@ class ComprehensiveHealthChecker:
         জন্য বিপজ্জনক false positive। এখন আসলে SQLAlchemy engine দিয়ে `SELECT 1`
         চালায়। Engine না থাকলে বা কুয়েরি ফেইল করলে UNHEALTHY রিপোর্ট করে।
         """
+        # বাংলা: start_time try-এর বাইরে init — time.time() নিজে fail করলেও
+        # except-handler-এ unbound variable না হয়ে fallback চলে (health check কখনো raise করে না)।
+        start_time = 0.0
         try:
             start_time = time.time()
             from sqlalchemy import text
@@ -227,8 +230,12 @@ class ComprehensiveHealthChecker:
                 details={"error": "timeout", "connected": False},
             )
         except Exception as e:
-            # Direct Supabase REST ping fallback
-            rest_res = await self._ping_supabase_rest(start_time, "Supabase REST API OK", response_time_ms=50.0)
+            # Direct Supabase REST ping fallback — fallback নিজে fail করলেও
+            # UNHEALTHY রিপোর্ট হবে; health check কখনো exception ছড়ায় না।
+            try:
+                rest_res = await self._ping_supabase_rest(start_time, "Supabase REST API OK", response_time_ms=50.0)
+            except Exception:
+                rest_res = None
             if rest_res is not None:
                 return rest_res
             logger.error(f"Database health check failed: {e}")

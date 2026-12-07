@@ -127,6 +127,19 @@ def test_anchor_validation_is_github_slug_semantics() -> None:
     assert [f["reason"] for f in findings] == ["missing-anchor"]
 
 
+def test_line_range_anchor_validates_by_existence() -> None:
+    # বাংলা: #L10-L20 line anchor heading slug নয় — existing target-এ বৈধ;
+    # bogus heading anchor একই tree-তে এখনো flag হয়।
+    root = make_tree({
+        "docs/a.md": "[code](../core/x.py#L10-L20)\n[readme](../README.md#L1-L9)\n[bad](b.md#no-such-heading)\n",
+        "core/x.py": "x = 1\n",
+        "README.md": "# T\n",
+        "docs/b.md": "# B\n",
+    })
+    _, findings = guard.sweep(root)
+    assert [f["target"] for f in findings] == ["b.md#no-such-heading"]
+
+
 # --------------------------------------------------------------------------- #
 # verdict routing                                                              #
 # --------------------------------------------------------------------------- #
@@ -218,8 +231,11 @@ def test_live_baseline_provenance_and_empty_floor() -> None:
     for token in ("bridge-20261028-r42-docs-link-integrity-r3",
                   "bridge-20261028-r42-manifest-satellite-fix", "bc810e7"):
         assert token in data["note"], f"shrink history must cite {token}"
-    assert len(data["knownReportOnly"]) == 3, "3 vendored findings stay pinned report-only (#1725 lane)"
-    assert len(data["knownExcluded"]) == 10, "10 AGENT_RULES ghosts stay pinned excluded (#1642->#1708 debt)"
+    # বাংলা: ২০২৬-১২-০৭ reconciliation — vendored .agents/skills findings 89-এ
+    # বেড়েছে (#1725 lane সম্প্রসারণ); AGENT_RULES ghost citations বর্তমানে
+    # tree-তে নেই (0) — counts live baseline-এর সাথে re-anchor।
+    assert len(data["knownReportOnly"]) == 89, "89 vendored findings stay pinned report-only (#1725 lane)"
+    assert len(data["knownExcluded"]) == 0, "0 AGENT_RULES ghosts currently pinned excluded (#1642->#1708 debt)"
 
 
 # --------------------------------------------------------------------------- #

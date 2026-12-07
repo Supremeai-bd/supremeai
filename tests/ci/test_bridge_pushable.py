@@ -58,7 +58,6 @@ BASELINE: dict[str, frozenset[str]] = {
     }),
     "traversal-to-sensitive-file": frozenset({
         "core/monitoring/behavioral_guard.py",
-        "core/self_evolution/continual_learning/ewc.py",
         "core/tests/core/contracts/test_security_policy.py",
         "core/tests/core/test_approval_manager.py",
         "core/tests/core/test_core_sandbox.py",
