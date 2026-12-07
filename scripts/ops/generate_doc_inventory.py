@@ -126,7 +126,7 @@ with open(out_path, 'w', encoding='utf-8') as f:
 
         for path, title, summary in items:
             f.write(
-                f'| {global_idx} | [`{path}`](file:///f:/supremeai/{path}) | **{title}** | {summary} |\n'
+                f'| {global_idx} | [`{path}`](../{path}) | **{title}** | {summary} |\n'
             )
             global_idx += 1
 
