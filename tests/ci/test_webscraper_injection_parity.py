@@ -170,3 +170,82 @@ def test_shared_summary_reports_every_field_and_logs_only_on_injection():
         "sources": ["html_comment"],
     }
     assert len(log.calls) == 1 and log.calls[0][1] == "https://b.example"
+
+
+# ── BrowserAgent pair (same drift class, closed 2026-12-06 dup-merge audit) ──────────
+#
+# browser/browser_agent.py and core/services/scraper/browser_agent.py are
+# substituted for each other by the same import-fallback chains as the
+# WebScraper pair (browser/main.py and the scraper microservice). They had
+# drifted again: the embedded copy still used the parse-time-only
+# ``is_safe_url`` (no resolved-IP check — issue #511 P0) on the fetch path and
+# had NO SSRF check at all on the recipe navigation path, plus no #1665
+# screening on the Playwright content path, and called ``logger.success``
+# which core.monitoring's logger does not implement (AttributeError on every
+# successful extraction). Synced to the standalone copy's behavior.
+
+BROWSER_AGENT_PAIR = [
+    "browser/browser_agent.py",
+    "core/services/scraper/browser_agent.py",
+]
+
+
+@pytest.mark.tier1
+@pytest.mark.parametrize("rel", BROWSER_AGENT_PAIR)
+def test_every_browser_agent_uses_resolved_ip_ssrf_check(rel):
+    """Issue #511 P0: the fetch path must use the DNS-resolving gate, and the
+    recipe path must validate the initial URL and EVERY navigation step —
+    not just the parse-time hostname screen."""
+    src = _source(rel)
+    import re
+
+    assert re.search(
+        r"from (security|services\.scraper\.security|browser\.security) import\s*\(?[^)]*is_safe_url_resolved",
+        src,
+    ), f"{rel}: no longer imports is_safe_url_resolved"
+    assert "if not is_safe_url_resolved(url):" in src, f"{rel}: fetch path lost the resolved-IP gate"
+    assert "if not is_safe_url_resolved(initial_url):" in src, (
+        f"{rel}: recipe path lost the initial-URL resolved-IP gate"
+    )
+    assert "if not is_safe_url_resolved(nav_url):" in src, (
+        f"{rel}: recipe path lost the per-step resolved-IP gate"
+    )
+    # The parse-time-only name must not quietly return.
+    assert "from security import is_safe_url\n" not in src, (
+        f"{rel}: still imports the parse-time-only is_safe_url alongside the resolved gate"
+    )
+
+
+@pytest.mark.tier1
+@pytest.mark.parametrize("rel", BROWSER_AGENT_PAIR)
+def test_every_browser_agent_screens_the_playwright_content_path(rel):
+    """Issue #1665 on the Playwright surface: the content path must import the
+    screener (fail-open), call it on the raw HTML, and surface the verdict."""
+    src = _source(rel)
+    assert "from browser.runtime.content_screen import screen_page" in src, (
+        f"{rel}: no longer imports screen_page"
+    )
+    assert "screen_page = None" in src, f"{rel}: must fail open when the screener is off this surface"
+    assert "screen_page(content_html)" in src, f"{rel}: content path no longer screens the response"
+    assert '"injection_screen"' in src, f"{rel}: screening verdict is computed but never surfaced"
+
+
+@pytest.mark.tier1
+def test_the_browser_agent_pair_keeps_the_same_class_contract():
+    """The two BrowserAgent copies are swapped for each other by import
+    fallback (browser/main.py, scraper microservice) and must have
+    byte-identical class bodies — they just diverged again (#511/#1665)."""
+    def class_body(rel: str) -> str:
+        src = _source(rel)
+        return src[src.index("class BrowserAgent:"):]
+
+    a = class_body(BROWSER_AGENT_PAIR[0])
+    b = class_body(BROWSER_AGENT_PAIR[1])
+    assert a == b, (
+        "browser/browser_agent.py and core/services/scraper/browser_agent.py "
+        "are swapped for each other by import fallback and must have "
+        "byte-identical BrowserAgent class bodies — they just diverged again"
+    )
+    # No method may rely on a logger API the embedded surface's logger lacks
+    # (the old logger.success AttributeError class).
+    assert ".success(" not in a, "BrowserAgent calls an API core.monitoring's logger does not implement"

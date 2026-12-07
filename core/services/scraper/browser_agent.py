@@ -23,14 +23,26 @@ from pydantic import BaseModel
 # `web_scraper`, backend-এ embedded হলে `services.scraper.*`। Scraper-এর নিজস্ব
 # self-contained security.py ব্যবহার হয় (core.security টানে না — SSRF-minimal)।
 try:
-    from security import is_safe_url  # standalone scraper microservice
+    from security import is_safe_url_resolved  # standalone scraper microservice
 except ImportError:  # embedded in main backend
-    from services.scraper.security import is_safe_url  # type: ignore[no-redef]
+    from services.scraper.security import is_safe_url_resolved  # type: ignore[no-redef]
 
 try:
     from web_scraper import WebScraper  # standalone scraper microservice
 except ImportError:  # embedded in main backend
     from services.scraper.web_scraper import WebScraper  # type: ignore[no-redef]
+
+# Issue #1665: prompt-injection screening seam for the Playwright content
+# path (synced from browser/browser_agent.py — #1102 drift class). Optional
+# import — the agent keeps running (unscreened) if the module is unavailable,
+# exactly like the security imports above.
+try:
+    from browser.runtime.content_screen import screen_page  # monorepo layout
+except ImportError:  # satellite layouts
+    try:
+        from runtime.content_screen import screen_page  # type: ignore[no-redef]
+    except ImportError:  # screening unavailable — content path continues unscreened
+        screen_page = None  # type: ignore[assignment]
 
 # 🔧 DYNAMIC BROWSER CONFIG: All values from environment variables
 _BROWSER_VIEWPORT_W = int(os.getenv("BROWSER_VIEWPORT_WIDTH", "1280"))
@@ -84,11 +96,12 @@ class BrowserAgent:
         text: str | None = None,
         wait_for: str | None = None,
     ) -> dict[str, Any]:
-        if not is_safe_url(url):
+        # Issue #511 / P0 Fix: Enforce resolved IP verification to prevent DNS rebinding SSRF
+        if not is_safe_url_resolved(url):
             logger.error(f"SSRF Attempt Blocked: {url}")
             return {
                 "success": False,
-                "error": "SSRF check failed: Unauthorized internal access",
+                "error": "SSRF check failed: Unauthorized internal access or DNS resolution rejected",
                 "url": url,
             }
 
@@ -112,7 +125,7 @@ class BrowserAgent:
                 user_agent=_BROWSER_USER_AGENT,
             )
             page = await context.new_page()
-            # Feature 3 (old plan): stealth fingerprint — canvas/WebGL noise,
+            # Feature 3: stealth fingerprint — canvas/WebGL noise,
             # webdriver trace removal, realistic viewport (never raises)
             await HumanBehaviorSimulators.apply_stealth_fingerprint(page)
             try:
@@ -156,7 +169,18 @@ class BrowserAgent:
                     links = []
 
                 current_url = page.url
-                return {
+                # Issue #1665: screen the page (raw HTML catches comment/meta/
+                # alt/hidden-span payloads that get_text drops or keeps
+                # invisibly). Additive only — never alters action success.
+                screen = screen_page(content_html) if screen_page is not None else None
+                if screen is not None and screen.is_injection:
+                    logger.warning(
+                        "Prompt-injection patterns matched on %s (matched=%s, sources=%s)",
+                        current_url,
+                        screen.matched,
+                        screen.sources,
+                    )
+                result = {
                     "success": True,
                     "url": current_url,
                     "title": title,
@@ -164,7 +188,15 @@ class BrowserAgent:
                     "links": links,
                     "action": action,
                 }
-            except (TimeoutError, Exception) as e:  # noqa: BLE001
+                if screen is not None:
+                    result["injection_screen"] = {
+                        "is_injection": screen.is_injection,
+                        "score": screen.score,
+                        "matched": screen.matched,
+                        "sources": screen.sources,
+                    }
+                return result
+            except (TimeoutError, Exception) as e:
                 logger.error(f"Playwright action failed: {e}")
                 return {"success": False, "error": str(e), "url": url}
             finally:
@@ -200,12 +232,16 @@ class BrowserAgent:
                 user_agent=_BROWSER_USER_AGENT,  # 🔧 DYNAMIC
             )
             page = await context.new_page()
-            # Feature 3 (old plan): stealth fingerprint for recipe execution too
+            # Stealth fingerprint for recipe execution
             await HumanBehaviorSimulators.apply_stealth_fingerprint(page)
             index = -1  # Guard: prevents NameError in except if loop never runs
 
             try:
                 if initial_url:
+                    # Issue #511 / P0 Fix: Enforce resolved IP verification before navigating initial_url
+                    if not is_safe_url_resolved(initial_url):
+                        logger.error(f"SSRF Attempt Blocked on initial_url: {initial_url}")
+                        return {"status": "failed", "error": "SSRF check failed: initial_url rejected"}
                     logger.info(f"Navigating to initial target: {initial_url}")
                     await page.goto(initial_url, wait_until="networkidle", timeout=30000)
 
@@ -215,7 +251,16 @@ class BrowserAgent:
                     value = step.get("value")
 
                     if action == "navigate":
-                        await page.goto(step["url"], wait_until="networkidle", timeout=30000)
+                        nav_url = step.get("url", "")
+                        # Issue #511 / P0 Fix: Enforce resolved IP verification on every recipe navigation step
+                        if not is_safe_url_resolved(nav_url):
+                            logger.error(f"SSRF Attempt Blocked at step {index + 1}: {nav_url}")
+                            return {
+                                "status": "failed",
+                                "error": f"SSRF check failed at step {index + 1}: URL rejected",
+                                "step": index + 1,
+                            }
+                        await page.goto(nav_url, wait_until="networkidle", timeout=30000)
                     elif action == "click" and selector:
                         await page.click(selector)
                         await page.wait_for_load_state("networkidle", timeout=10000)
@@ -233,10 +278,10 @@ class BrowserAgent:
                             extracted_data[selector] = [await el.inner_text() for el in elements]
                         else:
                             extracted_data[selector] = await page.inner_text(selector)
-                        logger.success(f"Extracted data from: {selector}")
+                        logger.info(f"Extracted data from: {selector}")
 
                 return {"status": "success", "data": extracted_data}
-            except (TimeoutError, Exception) as e:  # noqa: BLE001
+            except (TimeoutError, Exception) as e:
                 logger.error(f"Recipe Interpreter crashed at step {index + 1}: {e!s}")
                 return {"status": "failed", "error": str(e), "step": index + 1}
             finally:
