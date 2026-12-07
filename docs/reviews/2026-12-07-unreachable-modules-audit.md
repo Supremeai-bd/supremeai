@@ -37,7 +37,9 @@
 
 > **হালনাগাদ (ব্যাচ ১):** এই branch-এ 59টা মডিউল (15,387 লাইন) মুছে ফেলা হয়েছে; এর মধ্যে ২টা খালি package marker (`scripts/docs/__init__.py`, `scripts/tenant/__init__.py`)। পূর্ণ তালিকায় এগুলো ~~কাটা~~ ✂️ চিহ্নিত, আর CSV-তে `status=removed_batch1`। মোছার পর guardian অনুযায়ী unreachable **437 থেকে 378**। বিস্তারিত ১০ নম্বর অংশে।
 >
-> **হালনাগাদ (ব্যাচ ২–৭):** ব্যাচ ২-এ আরও 31টা (§১২), ব্যাচ ৩-এ 54টা (§১৩), ব্যাচ ৪-এ 35টা (§১৪), ব্যাচ ৫-এ 49টা (§১৫), ব্যাচ ৬-এ 18টা (§১৬) আর ব্যাচ ৭-এ 48টা (§১৭) মডিউল মোছা হয়েছে। এখন unreachable **112** (শুরুতে ছিল 437; §১৮–§২০-এ guard wire হয়েছে)। CSV-তে `status=removed_batch2/3/4/5/6/7`।
+> **হালনাগাদ (ব্যাচ ২–৭):** ব্যাচ ২-এ আরও 31টা (§১২), ব্যাচ ৩-এ 54টা (§১৩), ব্যাচ ৪-এ 35টা (§১৪), ব্যাচ ৫-এ 49টা (§১৫), ব্যাচ ৬-এ 18টা (§১৬) আর ব্যাচ ৭-এ 48টা (§১৭) মডিউল মোছা হয়েছে। এখন unreachable **112** (শুরুতে ছিল 437; §১৮–§২০-এ guard wire হয়েছে)। CSV-তে `status=removed_batch2/3/4/5/6/7`
+>
+> **হালনাগাদ (ব্যাচ ৮):** DEL তালিকার ১২টা পুনর্যাচাই — ৪টা মোছা, ৮টার আসল caller পাওয়ায় রাখা; `injection_canaries` runtime self-check হিসেবে wire (§২২)। unreachable এখন **101**।।
 
 ## ২. কীভাবে মাপা হয়েছে
 
@@ -1543,3 +1545,28 @@ gate-টা নিজে ঠিক ছিল (fail-closed, টেস্ট আ�
 
 - **টেস্ট:** নতুন `tests/ci/test_scheduled_candidates_wiring.py` (১৫টা, network ছাড়া, `urlopen` monkeypatch করা)। এটা pin করে: search query, payload mapping, token header, fetch ব্যর্থ হলে mock না দেওয়া, CLI exit 3, job দুটোর main-only/read-only/SHA-pin শর্ত, আর eval self-test roster-এ আছে কিনা। `test_maintenance_dispatch_selection.py`-এর `CRON_COMMON`-এ নতুন দুটো job যোগ হয়েছে।
 - **CSV:** চারটা `wired_ci`, `coverage_cache_keys` হলো `removed_wiring4`, `validate_retrieval`-এর প্রমাণ হালনাগাদ হয়েছে। unreachable **112 → 107**। guardian baseline 486 → 481।
+
+## ২২. ব্যাচ ৮: DEL তালিকার ১২টা পুনর্যাচাই + `injection_canaries` wire
+
+CSV-তে `DEL`/`open` থাকা ১২টা মডিউলের প্রতিটা আবার যাচাই করা হয়েছে (git grep, hook, `*.sh`, test, dynamic load)। **মাত্র ৪টা সত্যিই মৃত**; বাকি ৮টার আসল caller আছে, তাই CSV-র পুরনো DEL রায় ভুল ছিল।
+
+| মডিউল | রায় | প্রমাণ |
+|---|---|---|
+| `browser/browser_session_manager.py` | ✂️ মোছা | `core.browser_session_manager`-এর re-export শিম। `browser/tests/test_parallel_sessions.py` শিমের `get_global_browser` patch করত, অথচ manager core-এর global দেখে, তাই ৪টা টেস্ট সবসময় লাল থাকত। এখন টেস্ট সরাসরি core import ও patch করে, আর fake context-এ `route` async করা হয়েছে → **৪টা pre-existing failure ঠিক** (23/23 পাস)। |
+| `browser/gateway/` (`prompt_injection.py` + `__init__.py`) | ✂️ মোছা | `from gateway.prompt_injection import *` শিম। `browser/` sys.path-এ আগে থাকলে `gateway` নাম এই ফোল্ডারে resolve হয় আর শিম নিজেকেই import করে, ফলে `content_screen` ভাঙে। মোছাটা তাই একটা fix। |
+| `scripts/ops/devops/apply_patch.py` | ✂️ মোছা | এককালীন patch script; Windows `backend\core\...` পাথ hardcode করা, যা আর নেই। |
+| `scripts/quality/auto_dead_code_remover.py` | ✂️ মোছা | default `TARGET_DIRS=backend,apps`, দুটোই নেই। `scripts/security/find_dead_code.py` (CI-তে চলে) এটার দিকে নির্দেশ করত; সেই বার্তা সরানো হয়েছে, আর তার `SCAN_PATHS` মৃত `backend/` থেকে বাস্তব `core/gateway/browser/scripts`-এ আনা হয়েছে। |
+| `scripts/ci/check_required_secrets.py` | রাখা (LIVE) | `scripts/ops/pre_deploy_check.sh:63` চালায়। |
+| `scripts/git/push_as_agent.py` | রাখা (LIVE) | `scripts/git/pre-push` hook ও `credential_manager` রেফারেন্স। |
+| `scripts/governance/lint_plans.py` | রাখা (LIVE) | `scripts/agents/scope_gate.py` `TARGET_SCOPES` import করে। |
+| `scripts/ci/validate_frontend_build.py` | রাখা (LIVE) | `gateway/tests/routes/test_config_contract.py` লোড করে টেস্ট করে। |
+| `scripts/agents/dispatch_task_all_agents.py` | রাখা (MANUAL) | pre-push-এর `check_slot_registry_drift.py` এই ফাইল লোড করে যাচাই করে। |
+| `scripts/backup/auto_firestore_backup.py` | রাখা (MANUAL) | `drill_preflight.py`-এর `EXPECTED_BACKUP_TOOLS`-এ আছে। |
+| `scripts/ops/supreme_ops.py` | রাখা (MANUAL) | operator CLI; নিজস্ব টেস্ট + sprawl_guard allowlist। |
+| `scripts/ops/sync_modules_list.py` | রাখা (MANUAL) | `MODULES_LIST.md` generator। |
+
+### ২২.১ `browser/runtime/injection_canaries.py`: runtime self-check হিসেবে wire
+
+corpus-টা আগে শুধু CI টেস্টে চলত। এখন `content_screen.self_check()` প্রতিটা canary আসল `screen_page()` দিয়ে চালিয়ে অমিলগুলো ফেরত দেয়, আর `summarize_screen()` (তিনটা WebScraper-এর shared report ধাপ) প্রতি process-এ একবার এটা চালায়। অমিল পেলে একবার জোরালো `ERROR` লগ হয়। এতে ভুল deploy, shadowed import বা regex regression-এ screen চুপচাপ দুর্বল হলে runtime-এ ধরা পড়ে। দুটো নতুন টেস্ট: পরিষ্কার corpus-এ খালি ফল, আর ইচ্ছাকৃত drift-এ ঠিক একবার error।
+
+- **CSV:** ৫টা `removed_batch8` (৪টা মডিউল + package marker), ৮টা `kept_batch8` (রায় LIVE/MANUAL, প্রমাণসহ), `injection_canaries` `wired_runtime`। unreachable **107 → 101**। guardian baseline 481 → 475।

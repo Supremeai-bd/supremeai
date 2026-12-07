@@ -26,7 +26,8 @@ live HERE, one layer above the gateway core, so the gateway module stays
 byte-identical and this layer's corpus suite pins the union contract.
 
 Canary corpus: :mod:`browser.runtime.injection_canaries` (pinned by
-``tests/test_browser_injection_canary.py`` — any detection flip blocks CI).
+``tests/test_browser_injection_canary.py`` — any detection flip blocks CI, and
+re-verified once per process at runtime by :func:`self_check`).
 """
 
 from __future__ import annotations
@@ -186,6 +187,44 @@ def screen_page(html: str | None) -> ScreenResult:
         return ScreenResult(is_injection=False)
 
 
+def self_check() -> list[str]:
+    """Run the pinned canary corpus through :func:`screen_page`; return mismatching ids.
+
+    বাংলা: test suite CI-তে corpus pin করে; এটা একই চুক্তি *runtime-এ* যাচাই করে — ভুল
+    deploy, shadowed ``gateway`` import বা regex regression-এ screen চুপচাপ দুর্বল হলে ধরা পড়ে।
+    Empty list = healthy. Never raises: an unloadable corpus is itself reported.
+    """
+    try:
+        try:
+            from browser.runtime.injection_canaries import iter_canaries, page_wrapper
+        except ImportError:  # satellite layout (browser/ is the sys.path root)
+            from runtime.injection_canaries import iter_canaries, page_wrapper  # type: ignore[no-redef]
+        return [
+            c.canary_id
+            for c in iter_canaries()
+            if screen_page(page_wrapper(c.payload)).is_injection != c.expect_detection
+        ]
+    except Exception as exc:  # noqa: BLE001 — health probe reports, never crashes the fetch path
+        return [f"corpus-unavailable:{type(exc).__name__}"]
+
+
+_SELF_CHECK_RESULT: list[str] | None = None
+
+
+def _ensure_self_check(log: Any) -> list[str]:
+    """Once per process: run :func:`self_check` and log loudly on any drift."""
+    global _SELF_CHECK_RESULT
+    if _SELF_CHECK_RESULT is None:
+        _SELF_CHECK_RESULT = self_check()
+        if _SELF_CHECK_RESULT:
+            log.error(
+                "Prompt-injection screen self-check FAILED — canary mismatches: %s "
+                "(screening may be under-detecting; see tests/test_browser_injection_canary.py)",
+                _SELF_CHECK_RESULT,
+            )
+    return _SELF_CHECK_RESULT
+
+
 def summarize_screen(screen: ScreenResult, url: str, log: Any) -> dict[str, Any]:
     """Shared `injection_screen` payload for every WebScraper copy (Issue #1665 / #1102).
 
@@ -193,6 +232,7 @@ def summarize_screen(screen: ScreenResult, url: str, log: Any) -> dict[str, Any]
     একই লগ-বার্তা ও একই payload কপি করত — এক জায়গায় রাখা হলো যাতে ক্ষেত্রগুলো
     (is_injection/score/matched/sources) কখনো ড্রিফট না করে। শুধু রিপোর্ট করে, ব্লক নয়।
     """
+    _ensure_self_check(log)
     if screen.is_injection:
         log.warning(
             "Prompt-injection patterns matched on %s (matched=%s, sources=%s)",

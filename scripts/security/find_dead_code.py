@@ -27,9 +27,11 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).parent.parent.parent
 
 # যে ডিরেক্টরিগুলো স্ক্যান করা হবে
+# Real Python roots (the old "backend/" layout is gone); missing dirs are skipped.
 SCAN_PATHS = [
-    PROJECT_ROOT / "backend",
-    PROJECT_ROOT / "scripts",
+    p
+    for p in (PROJECT_ROOT / name for name in ("core", "gateway", "browser", "scripts"))
+    if p.is_dir()
 ]
 
 # Vulture-এর জন্য সর্বনিম্ন কনফিডেন্স লেভেল (0-100)
@@ -45,9 +47,6 @@ EXCLUDE_PATTERNS = [
 
 def main():
     """মূল ফাংশন যা Vulture ব্যবহার করে অব্যবহৃত কোড খুঁজে বের করে।"""
-    # স্ক্রিপ্টটি ডেপ্রিকেট করা হয়েছে, auto_dead_code_remover.py ব্যবহারের পরামর্শ দেওয়া হচ্ছে।
-    print("⚠️  সতর্কতা: find_dead_code.py ডেপ্রিকেট করা হয়েছে।")
-    print("   দয়া করে আরও উন্নত ফিচারের জন্য `scripts/quality/auto_dead_code_remover.py` ব্যবহার করুন।\n")
 
     print("🦅 SupremeAI Dead Code Detector শুরু হচ্ছে...")
     print(f"🎯 স্ক্যান করার পাথ: {[str(p.relative_to(PROJECT_ROOT)) for p in SCAN_PATHS]}")

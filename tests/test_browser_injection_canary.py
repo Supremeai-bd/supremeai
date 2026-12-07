@@ -187,3 +187,40 @@ def test_screen_result_shape():
     assert 0.0 <= res.score <= 1.0
     assert res.matched and isinstance(res.matched, list)
     assert "text" in res.sources
+
+
+# ------------------------------------------------- runtime self-check (batch 8 wiring)
+
+
+def test_runtime_self_check_is_clean():
+    from browser.runtime import content_screen
+
+    assert content_screen.self_check() == []
+
+
+def test_runtime_self_check_reports_drift_once(monkeypatch):
+    """A neutered screen must surface as a loud, once-per-process error — not silence."""
+
+
+    from browser.runtime import content_screen
+
+    monkeypatch.setattr(content_screen, "_SELF_CHECK_RESULT", None)
+    monkeypatch.setattr(
+        content_screen, "screen_page", lambda html: content_screen.ScreenResult(is_injection=False)
+    )
+    errors: list[str] = []
+
+    class _Log:
+        def error(self, msg, *args):
+            errors.append(msg % args)
+
+        def warning(self, *a):
+            pass
+
+    log = _Log()
+    clean = content_screen.ScreenResult(is_injection=False)
+    content_screen.summarize_screen(clean, "https://example.test", log)
+    content_screen.summarize_screen(clean, "https://example.test/2", log)
+    assert len(errors) == 1, "drift is reported exactly once per process"
+    attack_ids = [c.canary_id for c in CANARIES if c.expect_detection]
+    assert all(cid in errors[0] for cid in attack_ids[:3])

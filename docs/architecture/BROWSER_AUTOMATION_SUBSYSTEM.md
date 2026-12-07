@@ -6,7 +6,7 @@
 - [server.py](../../browser/server.py)
 - [autonomous_browser.py](../../browser/autonomous_browser.py)
 - [browser_session.py](../../browser/browser_session.py)
-- [browser_session_manager.py](../../browser/browser_session_manager.py)
+- [browser_session_manager.py](../../core/browser_session_manager.py)
 - [playwright_manager.py](../../core/playwright_manager.py)
 - [web_scraper.py](../../browser/web_scraper.py)
 - [session_manager.py](../../browser/runtime/session_manager.py)
@@ -64,7 +64,7 @@ CB --> Auto
 - [autonomous_browser.py:39-54](../../browser/autonomous_browser.py#L39-L54)
 - [web_scraper.py:76-146](../../browser/web_scraper.py#L76-L146)
 - [playwright_manager.py:23-56](../../core/playwright_manager.py#L23-L56)
-- [browser_session_manager.py:49-89](../../browser/browser_session_manager.py#L49-L89)
+- [core/browser_session_manager.py](../../core/browser_session_manager.py)
 - [browser_session.py:56-78](../../browser/browser_session.py#L56-L78)
 - [session_manager.py:40-105](../../browser/runtime/session_manager.py#L40-L105)
 - [stealth_profile.py:55-85](../../browser/runtime/stealth_profile.py#L55-L85)
@@ -92,7 +92,7 @@ Key responsibilities:
 - [main.py:21-97](../../browser/main.py#L21-L97)
 - [server.py:84-477](../../browser/server.py#L84-L477)
 - [playwright_manager.py:23-56](../../core/playwright_manager.py#L23-L56)
-- [browser_session_manager.py:49-89](../../browser/browser_session_manager.py#L49-L89)
+- [core/browser_session_manager.py](../../core/browser_session_manager.py)
 - [browser_session.py:56-78](../../browser/browser_session.py#L56-L78)
 - [stealth_profile.py:55-85](../../browser/runtime/stealth_profile.py#L55-L85)
 - [cookie_bridge.py:54-91](../../browser/runtime/cookie_bridge.py#L54-L91)
@@ -133,7 +133,7 @@ Note over Browser,Sessions : Optional headless automation path used by autonomou
 - [server.py:367-477](../../browser/server.py#L367-L477)
 - [server.py:594-663](../../browser/server.py#L594-L663)
 - [playwright_manager.py:23-56](../../core/playwright_manager.py#L23-L56)
-- [browser_session_manager.py:61-89](../../browser/browser_session_manager.py#L61-L89)
+- [core/browser_session_manager.py](../../core/browser_session_manager.py)
 
 ## Detailed Component Analysis
 
@@ -195,16 +195,16 @@ BrowserSessionManager --> BrowserSessionHandle : "creates/manages"
 ```
 
 **Diagram sources**
-- [browser_session_manager.py:49-89](../../browser/browser_session_manager.py#L49-L89)
-- [browser_session_manager.py:100-128](../../browser/browser_session_manager.py#L100-L128)
-- [browser_session_manager.py:130-165](../../browser/browser_session_manager.py#L130-L165)
+- [core/browser_session_manager.py](../../core/browser_session_manager.py)
+- [core/browser_session_manager.py](../../core/browser_session_manager.py)
+- [core/browser_session_manager.py](../../core/browser_session_manager.py)
 - [browser_session.py:56-78](../../browser/browser_session.py#L56-L78)
 - [browser_session.py:111-162](../../browser/browser_session.py#L111-L162)
 
 **Section sources**
-- [browser_session_manager.py:49-89](../../browser/browser_session_manager.py#L49-L89)
-- [browser_session_manager.py:100-128](../../browser/browser_session_manager.py#L100-L128)
-- [browser_session_manager.py:130-165](../../browser/browser_session_manager.py#L130-L165)
+- [core/browser_session_manager.py](../../core/browser_session_manager.py)
+- [core/browser_session_manager.py](../../core/browser_session_manager.py)
+- [core/browser_session_manager.py](../../core/browser_session_manager.py)
 - [browser_session.py:56-78](../../browser/browser_session.py#L56-L78)
 - [browser_session.py:111-162](../../browser/browser_session.py#L111-L162)
 
@@ -370,7 +370,7 @@ Auto --> CB["cookie_bridge.py"]
 - [web_scraper.py:76-146](../../browser/web_scraper.py#L76-L146)
 - [autonomous_browser.py:39-54](../../browser/autonomous_browser.py#L39-L54)
 - [playwright_manager.py:23-56](../../core/playwright_manager.py#L23-L56)
-- [browser_session_manager.py:49-89](../../browser/browser_session_manager.py#L49-L89)
+- [core/browser_session_manager.py](../../core/browser_session_manager.py)
 - [browser_session.py:56-78](../../browser/browser_session.py#L56-L78)
 - [stealth_profile.py:55-85](../../browser/runtime/stealth_profile.py#L55-L85)
 - [cookie_bridge.py:54-91](../../browser/runtime/cookie_bridge.py#L54-L91)
