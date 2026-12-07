@@ -394,12 +394,12 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5 # v7.0.1
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
         with:
           fetch-depth: 0
 
       - name: Setup Python
-        uses: actions/setup-python@v6 # v7.0.0
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 (v7.0.0)
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: pip
@@ -449,7 +449,7 @@ jobs:
     # তাই service container বাদ + স্পষ্ট sqlite URL — gate এখন সৎভাবে চলবে।
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5 # v7.0.1
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
         with:
           persist-credentials: false
 
@@ -495,7 +495,7 @@ jobs:
 
       - name: Open/update reliability issue on gate failure
         if: ${{ failure() }}
-        uses: actions/github-script@v8 # v9.0.0
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8 (v9.0.0)
         with:
           script: |
             const title = "🎯 Mission Reliability Gate failed (pass^k < 0.8)";
@@ -535,7 +535,7 @@ jobs:
 
       - name: Auto-close reliability issue on gate pass
         if: ${{ success() }}
-        uses: actions/github-script@v8 # v9.0.0
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8 (v9.0.0)
         with:
           script: |
             const title = "🎯 Mission Reliability Gate failed (pass^k < 0.8)";
@@ -622,10 +622,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout
-        uses: actions/checkout@v5 # v7.0.1
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
 
       - name: Setup Python
-        uses: actions/setup-python@v6 # v7.0.0
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 (v7.0.0)
         with:
           python-version: "3.11"
 
@@ -930,12 +930,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout main tree
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.11"
 
@@ -1190,7 +1190,7 @@ jobs:
       QA_ADMIN_TOTP_SECRET: ${{ secrets.QA_ADMIN_TOTP_SECRET }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5 # v7.0.1
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
 
       # বাংলা: retired QA surface লুকিয়ে PNPM সেটআপের অস্পষ্ট error নয়।
       - name: Require customer E2E test surface
@@ -1292,7 +1292,7 @@ jobs:
       LOAD_TEST_TOKEN: ${{ secrets.LOAD_TEST_TOKEN }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5 # v7.0.1
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
         with:
           persist-credentials: false
 
@@ -1399,7 +1399,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5 # v7.0.1
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
         with:
           persist-credentials: false
 
@@ -1443,7 +1443,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5 # v7.0.1
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
         with:
           persist-credentials: false
 
@@ -1516,7 +1516,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5 # v7.0.1
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
         with:
           persist-credentials: false
 
@@ -1580,11 +1580,11 @@ jobs:
       DB_SCHEMA_CHECK_URL: ${{ secrets.DB_SCHEMA_CHECK_URL }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5 # v7.0.1
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
         with:
           persist-credentials: false
       - name: Setup Python
-        uses: actions/setup-python@v6 # v7.0.0
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 (v7.0.0)
         with:
           python-version: ${{ env.PYTHON_VERSION }}
       - name: Install read-only DB deps
@@ -1627,12 +1627,12 @@ jobs:
       LOAD_TEST_TOKEN: ${{ secrets.LOAD_TEST_TOKEN }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5 # v7.0.1
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
         with:
           persist-credentials: false
 
       - name: Setup Python
-        uses: actions/setup-python@v6 # v7.0.0
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 (v7.0.0)
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
@@ -1783,9 +1783,9 @@ jobs:
     permissions:
       contents: read
     steps:
-    - uses: actions/checkout@v5
+    - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
     - name: Setup Python
-      uses: actions/setup-python@v6
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
       with:
         python-version: '3.11'
     - name: Install guard dependencies
@@ -1874,9 +1874,9 @@ jobs:
     name: 🤫 Silent Error Scan
     runs-on: ubuntu-24.04
     steps:
-    - uses: actions/checkout@v5
+    - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
     - name: Setup Python
-      uses: actions/setup-python@v6
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
       with:
         python-version: '3.11'
     - name: Run silent error detector (regression gate)
@@ -1921,7 +1921,7 @@ jobs:
           echo "::error::Refusing to scan without an explicit environment."
           exit 1
 
-      - uses: actions/checkout@v5 # v7.0.1
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
 
       - name: Validate authorized staging target syntax
         run: |
@@ -2022,9 +2022,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v5 # v7.0.1
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
       - name: Setup Python
-        uses: actions/setup-python@v6 # v7.0.0
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 (v7.0.0)
         with:
           python-version: '3.11'
       - name: Install parser
@@ -2043,9 +2043,9 @@ jobs:
     name: 🔍 Weekly Self-Audit Scan
     runs-on: ubuntu-24.04
     steps:
-    - uses: actions/checkout@v5
+    - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
     - name: Setup Python
-      uses: actions/setup-python@v6
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
       with:
         python-version: '3.11'
     - name: Run offline self-audit scan
@@ -2081,10 +2081,10 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v5 # v7.0.1
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
 
       - name: Set up Python
-        uses: actions/setup-python@v6 # v7.0.0
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 (v7.0.0)
         with:
           python-version: "3.11"
 
@@ -2123,8 +2123,8 @@ jobs:
       actions: write
       contents: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.11"
       - name: Install pyyaml
@@ -2159,8 +2159,8 @@ jobs:
       pull-requests: read
       contents: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.11"
       - name: Install PyYAML
@@ -2187,8 +2187,8 @@ jobs:
       issues: write
       contents: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.11"
       - name: Install Dependencies
@@ -2210,7 +2210,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Check studio surface presence
         id: check_studio
         run: |
@@ -2219,11 +2219,11 @@ jobs:
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
           fi
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         if: steps.check_studio.outputs.present == 'true'
         with:
           package_json_file: studio/package.json
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         if: steps.check_studio.outputs.present == 'true'
         with:
           node-version: '24'
@@ -2232,7 +2232,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
         if: steps.check_studio.outputs.present == 'true'
         working-directory: studio
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.11'
       - run: pipx install poetry
@@ -2264,10 +2264,10 @@ jobs:
           export-type: "env"
 
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Setup Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.11"
 
@@ -2376,7 +2376,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Check Runner OS and Environment
         shell: powershell
@@ -2406,7 +2406,7 @@ jobs:
     outputs:
       should_run: ${{ steps.check.outputs.should_run }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Check 24h Timer
         id: check
         env:
@@ -2427,7 +2427,7 @@ jobs:
     runs-on: [self-hosted, local-pc]
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Run Heavy Deep Audit & Vulnerability Sweep
         shell: powershell
         run: |
@@ -2447,8 +2447,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
       - name: Run Cloud Emergency Audit
@@ -2565,8 +2565,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.11"
       - name: Validate garak toolchain (uvx, repo dep = zero)
@@ -2587,8 +2587,8 @@ jobs:
     if: >-
       github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',tracker-freshness,')))
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.11'
       - name: Run tracker freshness check
@@ -2599,8 +2599,8 @@ jobs:
     if: >-
       github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',run-guards-registry-check,')))
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.11'
       - name: Load fast guard registry
@@ -2613,8 +2613,8 @@ jobs:
     if: >-
       github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',rate-limit-inventory,')))
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.11'
       - name: Run rate limit inventory
@@ -2625,8 +2625,8 @@ jobs:
     if: >-
       github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',memory-backend-census,')))
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.11'
       - name: Run memory backend census
@@ -2647,7 +2647,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.11'
       - name: Install PyYAML
