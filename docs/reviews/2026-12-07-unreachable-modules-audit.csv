@@ -135,7 +135,7 @@ scripts.backup.auto_cross_cloud_replicate,scripts/backup/auto_cross_cloud_replic
 scripts.backup.auto_firestore_backup,scripts/backup/auto_firestore_backup.py,262,DEL,Firestore cross-cloud replicate — production DB এখন Supabase,scripts.backup.pg_nightly_backup,0,0,,open
 scripts.backup.backup_telegram,scripts/backup/backup_telegram.py,1087,DUP,Telegram backup vault — CI-তে TelDrive upload আগেই চলে,scripts.ops.teldrive_upload + ops.git_history_backup,0,5,,removed_batch3
 scripts.backup.create_desktop_backup,scripts/backup/create_desktop_backup.py,444,DEL,লোকাল ডেস্কটপ backup — ব্যক্তিগত মেশিন-নির্ভর,scripts.ops.git_history_backup,0,2,,removed_batch1
-scripts.backup.drill_preflight,scripts/backup/drill_preflight.py,260,WIRE,backup/restore drill preflight (Wave 0.2) — DR runbook-এর ঘাটতি পূরণ করে,db-backup.yml-এর পরে মাসিক restore-drill job হিসেবে চালান,0,0,`--self-test` PASS,open
+scripts.backup.drill_preflight,scripts/backup/drill_preflight.py,260,WIRE,backup/restore drill preflight (Wave 0.2) — DR runbook-এর ঘাটতি পূরণ করে,db-backup.yml-এর পরে মাসিক restore-drill job হিসেবে চালান,0,0,`--self-test` PASS,wired_ci
 scripts.backup.superai_backup_manager,scripts/backup/superai_backup_manager.py,1215,DUP,সাধারণ backup manager,scripts.backup.pg_nightly_backup + db-backup.yml,0,3,,open
 scripts.benchmark,scripts/benchmark/__init__.py,1,PKG,package marker,child module-এর সাথে সিদ্ধান্ত,0,0,,removed_batch7
 scripts.benchmark.perf_benchmark,scripts/benchmark/perf_benchmark.py,71,DUP,71 লাইনের benchmark,scripts.testing.performance_benchmark,0,0,,removed_batch7
@@ -267,7 +267,7 @@ scripts.db.verify_pgvector,scripts/db/verify_pgvector.py,135,MANUAL,pgvector ext
 scripts.deploy.add_secrets_to_infisical,scripts/deploy/add_secrets_to_infisical.py,80,DUP,Infisical-এ secret যোগ,scripts.runtime.infisical_bootstrap / Infisical CLI,0,0,,removed_batch3
 scripts.deploy.blue_green_deploy,scripts/deploy/blue_green_deploy.py,351,DEL,blue/green ও canary — Render free tier-এ এই মডেল চলে না; render_canary লাইভ,scripts.ci.render_canary,1,0,,removed_batch4
 scripts.deploy.canary_deploy,scripts/deploy/canary_deploy.py,365,DEL,blue/green ও canary — Render free tier-এ এই মডেল চলে না; render_canary লাইভ,scripts.ci.render_canary,0,0,,removed_batch1
-scripts.deploy.check_render,scripts/deploy/check_render.py,37,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,open
+scripts.deploy.check_render,scripts/deploy/check_render.py,37,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,reachable_preflight_ref
 scripts.deploy.check_render_auto_deploy,scripts/deploy/check_render_auto_deploy.py,23,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,removed_batch7
 scripts.deploy.check_render_svc,scripts/deploy/check_render_svc.py,31,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,removed_batch5
 scripts.deploy.create_render_service,scripts/deploy/create_render_service.py,27,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,removed_batch7
@@ -276,7 +276,7 @@ scripts.deploy.infrastructure_as_code_validator,scripts/deploy/infrastructure_as
 scripts.deploy.list_render_services,scripts/deploy/list_render_services.py,22,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,removed_batch7
 scripts.deploy.render_rollback,scripts/deploy/render_rollback.py,189,DUP,Render rollback engine,unified-pipeline.yml rollback lane (docs/runbooks/rollback.md),1,0,,removed_batch7
 scripts.deploy.render_suspension_guard,scripts/deploy/render_suspension_guard.py,138,DUP,Render suspension preflight,scripts.ci.deploy_preflight_guard,1,0,,removed_batch7
-scripts.deploy.rollback_rehearsal_preflight,scripts/deploy/rollback_rehearsal_preflight.py,307,WIRE,rollback rehearsal preflight (Wave 0.6) — rollback lane কখনো মহড়া হয় না,মাসিক ops-maintenance-এ drill_preflight-এর সাথে চালান,0,0,`--self-test` PASS,open
+scripts.deploy.rollback_rehearsal_preflight,scripts/deploy/rollback_rehearsal_preflight.py,307,WIRE,rollback rehearsal preflight (Wave 0.6) — rollback lane কখনো মহড়া হয় না,মাসিক ops-maintenance-এ drill_preflight-এর সাথে চালান,0,0,`--self-test` PASS,wired_ci
 scripts.deploy.trigger_render_deploy,scripts/deploy/trigger_render_deploy.py,31,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,removed_batch5
 scripts.deploy.update_render_env2,scripts/deploy/update_render_env2.py,37,DEL,FORCE_FIRESTORE_ADC যোগ করার এককালীন স্ক্রিপ্ট,—,0,0,,removed_batch7
 scripts.deploy.update_render_image,scripts/deploy/update_render_image.py,35,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,removed_batch7

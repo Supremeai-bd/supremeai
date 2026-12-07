@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rollback rehearsal preflight (Wave 0.6 — issue #1232).
 
-docs/deployment/ROLLBACK_PROCEDURE.md বলে: rollback path গুলো verified — কিন্তু
+docs/runbooks/rollback.md (Render application rollback runbook) বলে: rollback path গুলো verified — কিন্তু
 rehearsal কখনো হয়নি, আর rehearsal-এর কোনো executable prerequisite gate বা
 মানসম্মত evidence log নেই। এই harness ওই ঘাটতি পূরণ করে (backup drill-এর
 preflight-এর সাথে জোড়া লাগানো প্যাটার্ন — issue #1230):
@@ -10,9 +10,19 @@ preflight-এর সাথে জোড়া লাগানো প্যাট
   (procedure doc, trigger tooling, deploy workflow, post-mortem target);
 * Render API key presence শুধু INFO — মান কখনো output-এ আসে না;
 * ``--template`` তারিখ-স্ট্যাম্প করা rehearsal evidence log প্রিন্ট করে —
-  ওটাই ROLLBACK_PROCEDURE.md-র "## Rehearsal log"-এ append হবে;
+  ওটাই docs/runbooks/rollback.md-র "## Rehearsal log"-এ append হবে;
 * ``--self-test`` synthetic fixture-এ হার্নেসের নিজের লজিক যাচাই করে
   (network-free, CI-safe)।
+* ``--check`` = self-test + আসল tree-তে blocking preflight (read-only,
+  network-free) — ``scripts/ci/run_all_guards.py``-র fast lane এটা চালায়
+  (2026-12-07 dead-code audit WIRE)।
+
+2026-12-07: আগের target গুলো (``docs/deployment/ROLLBACK_PROCEDURE.md``,
+``BACKUP_RESTORE_DRILL.md``, ``.github/workflows/ci-deploy-production.yml``,
+``docs/audits/``) tree-তে নেই — preflight সবসময় FAIL করত। এখন বাস্তব
+runbook, ``unified-pipeline.yml``-এর rollback lane (``rollback_service``
+dispatch input — আগের ``deploy-rollback.yml`` এখানে merge হয়েছে) আর
+``docs/reviews/`` (dated review/receipt note-এর ঘর)-এ নির্দেশ করে।
 
 Rehearsal execution নিজে owner-side (non-production Render service লাগবে)।
 
@@ -20,6 +30,7 @@ Usage:
     python scripts/deploy/rollback_rehearsal_preflight.py             # preflight
     python scripts/deploy/rollback_rehearsal_preflight.py --template  # log template
     python scripts/deploy/rollback_rehearsal_preflight.py --self-test # verify harness
+    python scripts/deploy/rollback_rehearsal_preflight.py --check     # self-test + preflight (CI)
 """
 
 from __future__ import annotations
@@ -32,19 +43,21 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-ROLLBACK_DOC = Path("docs/deployment/ROLLBACK_PROCEDURE.md")
-DRILL_DOC = Path("docs/deployment/BACKUP_RESTORE_DRILL.md")
+ROLLBACK_DOC = Path("docs/runbooks/rollback.md")
+DRILL_DOC = Path("docs/DISASTER_RECOVERY_RUNBOOK.md")
 TRIGGER_TOOL = Path("scripts/ci/render_trigger_deploy.py")
 RENDER_TOOLS = (
     Path("scripts/deploy/check_render.py"),
     Path("scripts/deploy/disaster_recovery_test.py"),
 )
-DEPLOY_WORKFLOW = Path(".github/workflows/ci-deploy-production.yml")
-POSTMORTEM_DIR = Path("docs/audits")
+DEPLOY_WORKFLOW = Path(".github/workflows/unified-pipeline.yml")
+#: The rollback lane lives inside the unified pipeline as a dispatch input.
+DEPLOY_WORKFLOW_MARKER = "rollback_service:"
+POSTMORTEM_DIR = Path("docs/reviews")
 REQUIRED_DOC_MARKERS = (
-    "Trigger criteria",
-    "/health/ready",
-    "After every rollback",
+    "When to roll back",
+    "Post-rollback verification",
+    "Database migrations are NOT reverted",
 )
 REHEARSAL_LOG_MARKER = "## Rehearsal log"
 
@@ -119,9 +132,19 @@ def check_trigger_tooling(root: Path) -> CheckResult:
 
 def check_deploy_workflow(root: Path) -> CheckResult:
     path = root / DEPLOY_WORKFLOW
+    if path.is_file() and DEPLOY_WORKFLOW_MARKER in path.read_text(encoding="utf-8"):
+        return CheckResult(
+            "deploy_workflow",
+            BLOCKING,
+            True,
+            f"{DEPLOY_WORKFLOW} present with the rollback lane ({DEPLOY_WORKFLOW_MARKER})",
+        )
     if path.is_file():
         return CheckResult(
-            "deploy_workflow", BLOCKING, True, f"{DEPLOY_WORKFLOW} present"
+            "deploy_workflow",
+            BLOCKING,
+            False,
+            f"{DEPLOY_WORKFLOW} has no rollback lane ({DEPLOY_WORKFLOW_MARKER} missing)",
         )
     return CheckResult(
         "deploy_workflow",
@@ -186,11 +209,11 @@ def render_template(now: datetime | None = None) -> str:
 | Trigger simulated | `<fill: /health/ready 503 window / error-rate / broken shell>` |
 | Last-known-good SHA | `<fill: git rev-parse <sha>>` |
 | Bad SHA deployed | `<fill>` |
-| Redeploy trigger | `<fill: render_trigger_deploy / dashboard>` |
+| Redeploy trigger | `<fill: unified-pipeline rollback_service dispatch / dashboard>` |
 | Detection lag | `<fill>` |
 | Rollback lag (decision → /health/ready green) | `<fill>` |
 | Canonical probes after rollback | `<fill: /health/live + /health/ready outputs>` |
-| Post-mortem note | `<fill: docs/audits/<file>.md>` |
+| Post-mortem note | `<fill: docs/reviews/<date>-rollback-rehearsal.md>` |
 
 **Verdict:** `<PASS / PASS-with-notes / FAIL — follow-up issue(s)>`
 """
@@ -214,7 +237,8 @@ def self_test() -> int:
         # 2. doc without rehearsal-log marker → fail
         (root / ROLLBACK_DOC).parent.mkdir(parents=True, exist_ok=True)
         (root / ROLLBACK_DOC).write_text(
-            "Trigger criteria\n/health/ready\nAfter every rollback (no log section)",
+            "When to roll back\nPost-rollback verification\n"
+            "Database migrations are NOT reverted (no log section)",
             encoding="utf-8",
         )
         if check_procedure_doc(root).ok:
@@ -222,8 +246,7 @@ def self_test() -> int:
 
         # 3. full fixture → blocking checks green
         (root / ROLLBACK_DOC).write_text(
-            "# Rollback\nTrigger criteria\n/health/ready\nAfter every rollback\n"
-            f"{REHEARSAL_LOG_MARKER}\n",
+            "# Rollback\n" + "\n".join(REQUIRED_DOC_MARKERS) + f"\n{REHEARSAL_LOG_MARKER}\n",
             encoding="utf-8",
         )
         (root / DRILL_DOC).write_text("# Drill\n", encoding="utf-8")
@@ -233,8 +256,12 @@ def self_test() -> int:
             (root / tool).parent.mkdir(parents=True, exist_ok=True)
             (root / tool).write_text("# tool\n", encoding="utf-8")
         (root / DEPLOY_WORKFLOW).parent.mkdir(parents=True, exist_ok=True)
+        (root / DEPLOY_WORKFLOW).write_text("name: pipeline\n", encoding="utf-8")
+        if check_deploy_workflow(root).ok:
+            failures.append("workflow without the rollback lane must fail")
         (root / DEPLOY_WORKFLOW).write_text(
-            "name: ci-deploy-production\n", encoding="utf-8"
+            f"name: pipeline\non:\n  workflow_dispatch:\n    inputs:\n      {DEPLOY_WORKFLOW_MARKER}\n",
+            encoding="utf-8",
         )
         (root / POSTMORTEM_DIR).mkdir(parents=True, exist_ok=True)
 
@@ -273,10 +300,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--self-test", action="store_true", help="verify harness logic (CI-safe)"
     )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="CI gate: self-test, then the read-only preflight on the real tree",
+    )
     args = parser.parse_args(argv)
 
     if args.self_test:
         return self_test()
+
+    if args.check and self_test() != 0:
+        return 1
 
     if args.template:
         print(render_template())
@@ -296,7 +331,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print(
         "PREFLIGHT OK — rollback path prerequisites present. Execute the rehearsal per "
-        "docs/deployment/ROLLBACK_PROCEDURE.md on a NON-PRODUCTION service and append "
+        f"{ROLLBACK_DOC} on a NON-PRODUCTION service and append "
         "the --template log with evidence."
     )
     return 0
