@@ -80,13 +80,14 @@ def test_the_canonical_future_envelope_still_documents_the_migration_plan():
 
 @pytest.mark.tier1
 def test_external_agent_providers_use_the_renamed_work_order():
-    """Spot-check a handful of the 13 consumer files renamed alongside the
-    declaration, across both import roots this subsystem uses."""
+    """Spot-check a handful of the consumer files renamed alongside the
+    declaration. (The gateway/agents/external_agents copies were deleted as
+    dead duplicates of core/external_agents.)"""
     checks = {
         "core/external_agents/providers/chatgpt.py": "ExternalAgentWorkOrder",
         "core/external_agents/providers/zai.py": "ExternalAgentWorkOrder",
-        "gateway/agents/external_agents/control/state_manager.py": "ExternalAgentWorkOrder",
-        "gateway/agents/external_agents/control/job_api.py": "ExternalAgentWorkOrder",
+        "core/external_agents/control/state_manager.py": "ExternalAgentWorkOrder",
+        "core/external_agents/control/job_api.py": "ExternalAgentWorkOrder",
     }
     for rel, name in checks.items():
         src = (ROOT / rel).read_text(encoding="utf-8")

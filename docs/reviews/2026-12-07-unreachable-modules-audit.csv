@@ -20,16 +20,16 @@ gateway.model_churn_gate,gateway/model_churn_gate.py,215,WIRE,"model bump-এ to
 gateway.run_local_gateway,gateway/run_local_gateway.py,26,DEL,"লোকাল-only launcher, 127.0.0.1-এ বাঁধা, .env.secrets পড়ে",Dockerfile CMD: infisical_bootstrap + gateway.service.app,0,0,,removed_batch1
 gateway.serve,gateway/serve.py,98,DUP,#336-এর পুরনো ASGI entrypoint; production এখন gateway.service.app,gateway.service.app (Dockerfile CMD),1,0,,removed_batch2
 gateway.agents,gateway/agents/__init__.py,1,PKG,খালি package marker,child module-এর সাথে সিদ্ধান্ত,1,0,,open
-gateway.agents.external_agents,gateway/agents/external_agents/__init__.py,13,DUP,core.external_agents-এর পুরনো mirror (backend/ যুগের কপি),core.external_agents.*,0,0,,open
-gateway.agents.external_agents.channels,gateway/agents/external_agents/channels/__init__.py,7,DUP,core.external_agents-এর পুরনো mirror (backend/ যুগের কপি),core.external_agents.*,0,0,,open
-gateway.agents.external_agents.contracts,gateway/agents/external_agents/contracts/__init__.py,17,DUP,core.external_agents-এর পুরনো mirror (backend/ যুগের কপি),core.external_agents.*,0,0,,open
-gateway.agents.external_agents.control,gateway/agents/external_agents/control/__init__.py,17,DUP,core.external_agents-এর পুরনো mirror (backend/ যুগের কপি),core.external_agents.*,0,0,,open
-gateway.agents.external_agents.control.job_api,gateway/agents/external_agents/control/job_api.py,160,DUP,core-এর হুবহু কপি (98% মিল),core.external_agents.control.job_api,0,0,,open
+gateway.agents.external_agents,gateway/agents/external_agents/__init__.py,13,DUP,core.external_agents-এর পুরনো mirror (backend/ যুগের কপি),core.external_agents.*,0,0,,removed_batch6
+gateway.agents.external_agents.channels,gateway/agents/external_agents/channels/__init__.py,7,DUP,core.external_agents-এর পুরনো mirror (backend/ যুগের কপি),core.external_agents.*,0,0,,removed_batch6
+gateway.agents.external_agents.contracts,gateway/agents/external_agents/contracts/__init__.py,17,DUP,core.external_agents-এর পুরনো mirror (backend/ যুগের কপি),core.external_agents.*,0,0,,removed_batch6
+gateway.agents.external_agents.control,gateway/agents/external_agents/control/__init__.py,17,DUP,core.external_agents-এর পুরনো mirror (backend/ যুগের কপি),core.external_agents.*,0,0,,removed_batch6
+gateway.agents.external_agents.control.job_api,gateway/agents/external_agents/control/job_api.py,160,DUP,core-এর হুবহু কপি (98% মিল),core.external_agents.control.job_api,0,0,,removed_batch6
 gateway.agents.external_agents.control.router,gateway/agents/external_agents/control/router.py,204,DUP,core.external_agents mirror; core.api.routes-এর external agents router লাইভ,core.external_agents.control (core router),1,0,,removed_batch2
-gateway.agents.external_agents.control.state_manager,gateway/agents/external_agents/control/state_manager.py,419,DUP,core-এর হুবহু কপি (100% মিল),core.external_agents.control.state_manager,0,0,,open
+gateway.agents.external_agents.control.state_manager,gateway/agents/external_agents/control/state_manager.py,419,DUP,core-এর হুবহু কপি (100% মিল),core.external_agents.control.state_manager,0,0,,removed_batch6
 gateway.agents.external_agents.providers,gateway/agents/external_agents/providers/__init__.py,11,DUP,core.external_agents-এর পুরনো mirror (backend/ যুগের কপি),core.external_agents.*,0,0,,removed_batch4
-gateway.agents.external_agents.verification,gateway/agents/external_agents/verification/__init__.py,22,DUP,core.external_agents-এর পুরনো mirror (backend/ যুগের কপি),core.external_agents.*,0,0,,open
-gateway.agents.external_agents.verification.pr_manager,gateway/agents/external_agents/verification/pr_manager.py,228,DUP,core-এর হুবহু কপি (100% মিল),core.external_agents.verification.pr_manager,0,0,,open
+gateway.agents.external_agents.verification,gateway/agents/external_agents/verification/__init__.py,22,DUP,core.external_agents-এর পুরনো mirror (backend/ যুগের কপি),core.external_agents.*,0,0,,removed_batch6
+gateway.agents.external_agents.verification.pr_manager,gateway/agents/external_agents/verification/pr_manager.py,228,DUP,core-এর হুবহু কপি (100% মিল),core.external_agents.verification.pr_manager,0,0,,removed_batch6
 gateway.agents.runner.agent_runner,gateway/agents/runner/agent_runner.py,706,DUP,8-step runner-এর পুরনো 705-লাইন ভার্সন; core-এ 1120-লাইনের নতুন ভার্সন আছে,core.runner.agent_runner,1,0,,open
 gateway.agents.runner_service,gateway/agents/runner_service.py,264,DEL,পুরনো runner-এর জন্য আলাদা microservice; deploy target নেই,core.worker / core.services.worker,0,0,,open
 gateway.agents.workers,gateway/agents/workers/__init__.py,1,PKG,খালি package marker,child module-এর সাথে সিদ্ধান্ত,0,0,,open
@@ -45,7 +45,7 @@ scripts.setup_git_hooks,scripts/setup_git_hooks.py,29,MANUAL,ডেভেলপ�
 scripts.advanced_analysis.agent_capability_registry_sync,scripts/advanced_analysis/agent_capability_registry_sync.py,994,DEL,registry sync-এর কাজ core.agent_registry + slot drift check করে; ব্যবহারকারী নেই,core.agent_registry,0,10,,removed_batch1
 scripts.advanced_analysis.api_contract_diff,scripts/advanced_analysis/api_contract_diff.py,1244,DUP,frontend↔backend contract diff; frontend এখন public repo-তে,scripts.ops.feature_parity_sentinel,0,1,,removed_batch5
 scripts.advanced_analysis.bengali_i18n_completeness_checker,scripts/advanced_analysis/bengali_i18n_completeness_checker.py,762,DUP,বাংলা i18n গ্যাপ চেকার,scripts.ci.check_i18n_keys,0,1,,removed_batch3
-scripts.advanced_analysis.circular_import_mapper,scripts/advanced_analysis/circular_import_mapper.py,981,DUP,circular import ম্যাপ; import graph ইতিমধ্যে guardian বানায়,scripts.ci.architecture_gap_guardian (cycle detection সেখানে যোগ করুন) + .importlinter,0,2,,open
+scripts.advanced_analysis.circular_import_mapper,scripts/advanced_analysis/circular_import_mapper.py,981,DUP,circular import ম্যাপ; import graph ইতিমধ্যে guardian বানায়,scripts.ci.architecture_gap_guardian (cycle detection সেখানে যোগ করুন) + .importlinter,0,2,,removed_batch6
 scripts.advanced_analysis.config_single_source_enforcer,scripts/advanced_analysis/config_single_source_enforcer.py,1120,DUP,config single-source enforcement,scripts.ci.check_config_control_plane + ci.validate_config_registry,0,3,,removed_batch4
 scripts.advanced_analysis.db_model_drift_checker,scripts/advanced_analysis/db_model_drift_checker.py,1453,DUP,DB model vs migration drift,scripts.ci.check_database_schema + core.db_schema_gate,0,2,,removed_batch5
 scripts.advanced_analysis.dead_code_verified_finder,scripts/advanced_analysis/dead_code_verified_finder.py,1016,DUP,নিজেই DEPRECATED চিহ্নিত dead-code finder,scripts.ci.architecture_gap_guardian + security.find_dead_code,0,1,,removed_batch3
@@ -128,7 +128,7 @@ scripts.ai.sandboxed_repair,scripts/ai/sandboxed_repair.py,52,DEL,temp workspace
 scripts.audit,scripts/audit/__init__.py,2,PKG,package marker,child module-এর সাথে সিদ্ধান্ত,0,0,,open
 scripts.audit.find_dead_modules,scripts/audit/find_dead_modules.py,480,DUP,dead module auditor,scripts.ci.architecture_gap_guardian,0,9,,removed_batch3
 scripts.audit.find_duplicates,scripts/audit/find_duplicates.py,281,DUP,নিজেই DEPRECATED; backend/ path-এর জন্য লেখা,scripts.ci.detect_new_duplicates + ci.duplication_guard,0,1,,removed_batch5
-scripts.audit.generate_route_consumer_inventory,scripts/audit/generate_route_consumer_inventory.py,749,DUP,route→frontend consumer inventory,scripts.ops.feature_parity_sentinel,0,3,,open
+scripts.audit.generate_route_consumer_inventory,scripts/audit/generate_route_consumer_inventory.py,749,DUP,route→frontend consumer inventory,scripts.ops.feature_parity_sentinel,0,3,,removed_batch6
 scripts.audit.system_deep_scan,scripts/audit/system_deep_scan.py,311,MANUAL,read-only deep audit scanner (evidence generator),রাখুন; dated কপিগুলো মুছুন,0,3,,open
 scripts.audit.system_defect_scan,scripts/audit/system_defect_scan.py,279,MANUAL,read-only deep audit scanner (evidence generator),রাখুন; dated কপিগুলো মুছুন,0,0,,open
 scripts.backup.auto_cross_cloud_replicate,scripts/backup/auto_cross_cloud_replicate.py,328,DEL,Firestore cross-cloud replicate — production DB এখন Supabase,scripts.backup.pg_nightly_backup,0,0,,removed_batch1
@@ -166,9 +166,9 @@ scripts.ci.check_ci_failures,scripts/ci/check_ci_failures.py,136,LIVE,pre-commit
 scripts.ci.check_hardcoded_deployment_config,scripts/ci/check_hardcoded_deployment_config.py,536,WIRE,"hardcoded deployment URL/ID ধরে। চালিয়ে দেখা গেছে এখনই violation আছে (যেমন examples/*.py-তে onrender.com URL), কিন্তু CI-তে চলে না",unified-pipeline fast-lint-এ যোগ করুন,1,2,"চালানো হয়েছে → exit 1, এখনই violation আছে",open
 scripts.ci.check_mcp_policy_parity,scripts/ci/check_mcp_policy_parity.py,213,WIRE,"TS Tower বনাম Python MCP policy drift ধরে। চালিয়ে PASS (151 combo, 63 tool) — দুই জায়গায় policy থাকায় দরকারি",infrastructure/mcp-control-plane বা core/config/mcp_policy_schema.json বদলালে CI-তে চালান,1,1,"চালানো হয়েছে → PASS (151 combo, 63 tool)",wired_ci
 scripts.ci.check_required_secrets,scripts/ci/check_required_secrets.py,24,DEL,নিজেই DEPRECATED shim (#1092),scripts.ci.check_frontend_secrets / ci.secret_tools.guard,0,0,,open
-scripts.ci.check_service_topology,scripts/ci/check_service_topology.py,119,DUP,service topology checker,scripts.ci.service_entrypoint_census + ci.render_mesh_parity,0,0,,open
+scripts.ci.check_service_topology,scripts/ci/check_service_topology.py,119,DUP,service topology checker,scripts.ci.service_entrypoint_census + ci.render_mesh_parity,0,0,,removed_batch6
 scripts.ci.check_studio_size_budget,scripts/ci/check_studio_size_budget.py,80,DEL,studio bundle size — studio retired,supremeai-public রেপো,0,0,,removed_batch1
-scripts.ci.circle_architecture_gate,scripts/ci/circle_architecture_gate.py,82,DEL,"ভাঙা: একটা backend/core/circles খোঁজে, অন্যটা architecture-rules.yml — দুটোই রেপোতে নেই",দরকার হলে .importlinter-এ core.circles contract যোগ করুন,0,0,,open
+scripts.ci.circle_architecture_gate,scripts/ci/circle_architecture_gate.py,82,DEL,"ভাঙা: একটা backend/core/circles খোঁজে, অন্যটা architecture-rules.yml — দুটোই রেপোতে নেই",দরকার হলে .importlinter-এ core.circles contract যোগ করুন,0,0,,removed_batch6
 scripts.ci.claim_lease,scripts/ci/claim_lease.py,407,LIVE,rules.yml অনুযায়ী claim lease core (Tower watchdog এর সাথে),guardian-এ constitution dispatcher যোগ করুন,0,0,,reachable_dispatcher
 scripts.ci.cleanup_group_branches,scripts/ci/cleanup_group_branches.py,215,DUP,group branch cleanup,scripts.ci.cleanup_stale_branches,0,0,,removed_batch3
 scripts.ci.cleanup_stale_branches,scripts/ci/cleanup_stale_branches.py,160,LIVE,rules.yml: branch ডিলিট কেবল এই fail-closed পথে,guardian-এ constitution dispatcher যোগ করুন,1,0,,reachable_dispatcher
@@ -188,10 +188,10 @@ scripts.ci.federation_satellite_sync,scripts/ci/federation_satellite_sync.py,129
 scripts.ci.generate_changelog,scripts/ci/generate_changelog.py,120,DEL,weekly CHANGELOG.auto.md — ফাইলটাই রেপোতে নেই,release notes / CHANGELOG.md,0,0,,removed_batch1
 scripts.ci.generate_gateway_keys,scripts/ci/generate_gateway_keys.py,223,MANUAL,gateway client key pool তৈরি (টেস্ট আছে) — দরকার হলে হাতে চালানো,অপারেটর CLI হিসেবে রাখুন,1,0,,open
 scripts.ci.generate_mcp_policy,scripts/ci/generate_mcp_policy.py,188,MANUAL,MCP policy codegen (schema → TS + Python) — schema বদলালে চালাতে হয়,রাখুন; check_mcp_policy_parity CI-তে wire হলে drift ধরা পড়বে,0,0,,wired_ci
-scripts.ci.generate_route_client_inventory,scripts/ci/generate_route_client_inventory.py,275,DUP,route→client inventory,scripts.ops.feature_parity_sentinel,0,2,,open
+scripts.ci.generate_route_client_inventory,scripts/ci/generate_route_client_inventory.py,275,DUP,route→client inventory,scripts.ops.feature_parity_sentinel,0,2,,removed_batch6
 scripts.ci.generate_route_graph,scripts/ci/generate_route_graph.py,74,DUP,route graph/inventory/topology generator,scripts.ops.wiring_atlas + ci.generate_domain_dependency_graph,0,0,,open
 scripts.ci.generate_route_inventory,scripts/ci/generate_route_inventory.py,64,DUP,route graph/inventory/topology generator,scripts.ops.wiring_atlas + ci.generate_domain_dependency_graph,0,2,,open
-scripts.ci.generate_status_proof,scripts/ci/generate_status_proof.py,367,DUP,STATUS.md proof stamper,scripts.ci.tracker_freshness,0,3,,open
+scripts.ci.generate_status_proof,scripts/ci/generate_status_proof.py,367,DUP,STATUS.md proof stamper,scripts.ci.tracker_freshness,0,3,,removed_batch6
 scripts.ci.generate_topology_mermaid,scripts/ci/generate_topology_mermaid.py,35,DUP,route graph/inventory/topology generator,scripts.ops.wiring_atlas + ci.generate_domain_dependency_graph,0,0,,open
 scripts.ci.generate_types,scripts/ci/generate_types.py,518,DUP,OpenAPI → TS/Python type generation,scripts.ci.contract_codegen_guard,0,0,,removed_batch5
 scripts.ci.graph_health_audit,scripts/ci/graph_health_audit.py,428,DEL,ecosystem graph health — graph কেউ লেখে না,scripts.ci.sync_graph_to_memory,0,1,,removed_batch1
@@ -247,11 +247,11 @@ scripts.ci.validate_frontend_build,scripts/ci/validate_frontend_build.py,109,DEL
 scripts.ci.validate_links,scripts/ci/validate_links.py,394,DUP,markdown link validator (৩টা কপি; দুটো 100% একই),scripts.ci.docs_link_integrity_guard,0,0,,removed_batch1
 scripts.ci.validate_md_links,scripts/ci/validate_md_links.py,204,DUP,markdown link validator (৩টা কপি; দুটো 100% একই),scripts.ci.docs_link_integrity_guard,0,0,,removed_batch4
 scripts.ci.validate_md_links_seq04,scripts/ci/validate_md_links_seq04.py,179,DUP,markdown link validator (৩টা কপি; দুটো 100% একই),scripts.ci.docs_link_integrity_guard,0,0,,removed_batch1
-scripts.ci.validate_route_registry,scripts/ci/validate_route_registry.py,82,DUP,router registry validator,scripts.ci.wiring_integrity_guard + core router mount hygiene tests,0,0,,open
+scripts.ci.validate_route_registry,scripts/ci/validate_route_registry.py,82,DUP,router registry validator,scripts.ci.wiring_integrity_guard + core router mount hygiene tests,0,0,,removed_batch6
 scripts.ci.validate_router_imports,scripts/ci/validate_router_imports.py,253,DUP,router registry validator,scripts.ci.wiring_integrity_guard + core router mount hygiene tests,0,1,,open
 scripts.ci.vault_hygiene_check,scripts/ci/vault_hygiene_check.py,296,DUP,"registry-driven vault probe, কিন্তু secrets_registry.yaml রেপোতে নেই — চালিয়ে দেখা গেছে FileNotFoundError",scripts.ci.secret_hygiene_guard + ci.build_secret_registry,0,0,চালানো হয়েছে → FileNotFoundError: secrets_registry.yaml,removed_batch3
 scripts.ci.vault_push_missing,scripts/ci/vault_push_missing.py,75,DEL,নির্দিষ্ট ১৫টা secret push করার এককালীন স্ক্রিপ্ট,scripts.ci.secret_hygiene_guard,0,0,,removed_batch4
-scripts.ci.verify_api_contract,scripts/ci/verify_api_contract.py,160,DUP,frontend↔backend API contract verifier,scripts.ops.feature_parity_sentinel + ci.openapi_breaking_guard,0,0,,open
+scripts.ci.verify_api_contract,scripts/ci/verify_api_contract.py,160,DUP,frontend↔backend API contract verifier,scripts.ops.feature_parity_sentinel + ci.openapi_breaking_guard,0,0,,removed_batch6
 scripts.ci.verify_canonical_startup,scripts/ci/verify_canonical_startup.py,103,DUP,canonical startup verification,scripts.ci.service_entrypoint_census + .github/actions/health-probe,0,4,,removed_batch3
 scripts.ci.verify_ci_attestation,scripts/ci/verify_ci_attestation.py,114,DUP,CI attestation verifier (52% মিল),scripts.ci.publish_ci_attestation,0,0,,removed_batch5
 scripts.ci.verify_frontend_build_contract,scripts/ci/verify_frontend_build_contract.py,231,DEL,frontend build validator — frontend এই রেপোতে নেই,supremeai-public রেপো,0,0,,removed_batch1
@@ -308,7 +308,7 @@ scripts.git.auto_sync_main,scripts/git/auto_sync_main.py,188,LIVE,atomic_claim.s
 scripts.git.cross_pr_collision_detector,scripts/git/cross_pr_collision_detector.py,327,DUP,cross-PR collision detector,scripts.ci.pr_preflight_guard + .github/actions/pr-merge-conflict-check,0,0,,removed_batch3
 scripts.git.optional_poetry,scripts/git/optional_poetry.py,38,DEL,optional-poetry pre-commit wrapper — .pre-commit-config.yaml এটা ডাকে না; CI uv/pip lock ব্যবহার করে,requirements*.lock (uv),0,0,,removed_batch1
 scripts.git.push_as_agent,scripts/git/push_as_agent.py,104,DEL,নিজেই deprecated push-as-agent helper,scripts.agents.agent_identity,0,0,,open
-scripts.governance.architecture_check,scripts/governance/architecture_check.py,141,DUP,M11 architecture check,scripts.ci.architecture_gap_guardian + .importlinter,0,0,,open
+scripts.governance.architecture_check,scripts/governance/architecture_check.py,141,DUP,M11 architecture check,scripts.ci.architecture_gap_guardian + .importlinter,0,0,,removed_batch6
 scripts.governance.lint_plans,scripts/governance/lint_plans.py,613,DEL,docs/plans/ linter — docs/plans ফোল্ডারই নেই,—,0,0,,open
 scripts.health,scripts/health/__init__.py,1,PKG,package marker,child module-এর সাথে সিদ্ধান্ত,0,0,,open
 scripts.health.check_system_health,scripts/health/check_system_health.py,284,DUP,system health check,scripts.ops.master_health_check,0,2,,open
@@ -367,7 +367,7 @@ scripts.ops.merge_and_consolidate_docs,scripts/ops/merge_and_consolidate_docs.py
 scripts.ops.migrate_docs_to_archive,scripts/ops/migrate_docs_to_archive.py,303,DEL,এককালীন docs consolidation/archival,scripts.ci.docs_garbage_tree_sweep,1,0,,removed_batch2
 scripts.ops.multi_model_validator,scripts/ops/multi_model_validator.py,268,DEL,multi-model validator — কেউ চালায় না,core.factual_verifier,0,0,,removed_batch1
 scripts.ops.pre_commit_hook,scripts/ops/pre_commit_hook.py,282,DUP,পুরনো pre-commit hook,.pre-commit-config.yaml + .githooks/pre-push,0,2,,open
-scripts.ops.pre_merge_guard,scripts/ops/pre_merge_guard.py,923,DUP,pre-merge guard (923 লাইন),scripts.ci.run_all_guards + ci.pr_preflight_guard,0,3,,open
+scripts.ops.pre_merge_guard,scripts/ops/pre_merge_guard.py,923,DUP,pre-merge guard (923 লাইন),scripts.ci.run_all_guards + ci.pr_preflight_guard,0,3,,removed_batch6
 scripts.ops.resource_collection.run_all_collectors,scripts/ops/resource_collection/run_all_collectors.py,2,DEL,redirect shim (2 লাইন),scripts.ops.resource_scraping.scrape,0,0,,removed_batch1
 scripts.ops.resource_scraping.scrape,scripts/ops/resource_scraping/scrape.py,126,MANUAL,awesome-list scraper SSOT — resource catalog রিফ্রেশে লাগে,রাখুন; resource_collection/* এর বদলে এটাই,0,0,,open
 scripts.ops.rotate_lessons,scripts/ops/rotate_lessons.py,83,DEL,LESSONS_LEARNED.md সাইজ ক্যাপ — ফাইলটি রেপোতে নেই,—,0,0,,open
