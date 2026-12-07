@@ -68,7 +68,6 @@ ignore = [
 "ci/*.py" = ["F841"]
 "governance/*.py" = ["F841"]
 "lib/*.py" = ["F841"]
-"merge_and_consolidate_docs.py" = ["F841"]
 "security/*.py" = ["F841"]
 "supremeai_toolkit/*.py" = ["F841"]
 "testing/*.py" = ["F841"]
