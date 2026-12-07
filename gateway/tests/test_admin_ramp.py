@@ -286,6 +286,12 @@ class TestQuickActions:
         redis_client = SimpleNamespace(scan_iter=_empty_scan_iter, delete=AsyncMock())
         fake = FakeRedisManager(client=redis_client)
         monkeypatch.setattr(ar, "redis_manager", fake)
+        # বাংলা (M17): broadcast ব্যর্থলে অ্যাকশন 503 (honesty contract) — এই
+        # টেস্ট zero-key purge পাথ যাচাই করে, তাই broadcast সফল mock করি।
+        monkeypatch.setattr(
+            "core.swarm_pubsub.swarm_streamer.broadcast",
+            AsyncMock(return_value=None),
+        )
         resp = client.post("/api/admin/actions/cache")
         assert resp.status_code == 200
         assert "Deleted 0 Redis keys" in resp.json()["message"]

@@ -12,14 +12,17 @@ def test_defaults(mock_fetch):
     Settings._cached_secrets = {}
     Settings._secrets_batch_loaded = False
     s = Settings()
-    s._set_cached_secret("SUPREMEAI_ADMIN_PASSWORD_HASH", "mock_SUPREMEAI_ADMIN_PASSWORD_HASH")
+    # বাংলা (M17 repair): _set_cached_secret ও supremeai_admin_password_hash
+    # property আর নেই — admin password hash এখন admin_god-এ env থেকে সরাসরি
+    # পড়ে; Settings-এ sanctioned private-state path হলো _cached_secrets dict।
+    s._cached_secrets["SUPREMEAI_ADMIN_PASSWORD_HASH"] = "mock_SUPREMEAI_ADMIN_PASSWORD_HASH"
     assert s.app_name == "SupremeAI 2.0"
     assert s.env == "local"
     # বাংলা: debug ডিফল্ট এখন False (config.py:99) — production-first ডিফল্ট।
     assert s.debug is False
     assert s.port == 8080
     assert s.host == "0.0.0.0"
-    assert s.supremeai_admin_password_hash == "mock_SUPREMEAI_ADMIN_PASSWORD_HASH"
+    assert s._get_cached_secret("SUPREMEAI_ADMIN_PASSWORD_HASH") == "mock_SUPREMEAI_ADMIN_PASSWORD_HASH"
     assert s.ollama_url == ""
     assert s.gcp_project_id == ""
     assert s.gcp_region == "us-central1"
@@ -80,7 +83,7 @@ def test_env_override(mock_fetch):
     assert s.debug is False
     assert s.port == 9000
     assert s.host == "0.0.0.0"
-    assert s.supremeai_admin_password_hash in (
+    assert s._get_cached_secret("SUPREMEAI_ADMIN_PASSWORD_HASH") in (
         "mock_hash_value_for_test_pass",
         "dummy_admin_hash",
         "$2b$12$mockhashmockhashmockhashmockhashmockhash",
@@ -91,7 +94,9 @@ def test_env_override(mock_fetch):
     assert s.deepseek_api_key == "TEST_ONLY_DEEPSEEK_API_KEY"
     assert s.groq_api_key == "TEST_ONLY_GROQ_API_KEY"
     assert s.nvidia_api_key == "TEST_ONLY_NVIDIA_API_KEY"
-    assert s.firecrawl_api_key == "TEST_ONLY_FIRECRAWL_API_KEY"
+    # বাংলা (M17 repair): firecrawl_api_key Settings-field আর নেই (কোনো
+    # production consumer-ও নেই) — FIRECRAWL_API_KEY এখন config_classification
+    # registry-স্তরে শ্রেণিবদ্ধ, তাই এই assertion বাদ।
     assert s.sentry_dsn == "https://sentry.io/123"
     assert s.ollama_url == "http://ollama:11434"
     assert s.gcp_project_id == "test-project"

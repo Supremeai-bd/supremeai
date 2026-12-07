@@ -411,7 +411,6 @@ flowchart TD
         browser__gateway__prompt_injection["browser.gateway.prompt_injection"]
         browser__ghost_tower__check_cookies_status["browser.ghost_tower.check_cookies_status"]
         browser__ghost_tower__check_status["browser.ghost_tower.check_status"]
-        browser__ghost_tower__cookie_sync_scheduler["browser.ghost_tower.cookie_sync_scheduler"]
         browser__ghost_tower__ghost_bridge_server["browser.ghost_tower.ghost_bridge_server"]
         browser__ghost_tower__launch_manual_login["browser.ghost_tower.launch_manual_login"]
         browser__ghost_tower__login_helper["browser.ghost_tower.login_helper"]
@@ -441,12 +440,13 @@ flowchart TD
         gateway__routes__browser["gateway.routes.browser"]
         gateway__service__router["gateway.service.router"]
         scripts__advanced_analysis__api_contract_diff["scripts.advanced_analysis.api_contract_diff"]
-        scripts__advanced_analysis__bengali_i18n_completeness_checker["scripts.advanced_analysis.bengali_i18n_completeness_checker"]
         scripts__advanced_analysis__circular_import_mapper["scripts.advanced_analysis.circular_import_mapper"]
         scripts__advanced_analysis__config_single_source_enforcer["scripts.advanced_analysis.config_single_source_enforcer"]
         scripts__advanced_analysis__db_model_drift_checker["scripts.advanced_analysis.db_model_drift_checker"]
-        scripts__advanced_analysis__dead_code_verified_finder["scripts.advanced_analysis.dead_code_verified_finder"]
-        _more["… 284 more (see JSON)"]
+        scripts__advanced_analysis__duplicate_logic_detector["scripts.advanced_analysis.duplicate_logic_detector"]
+        scripts__advanced_analysis__env_var_reconciler["scripts.advanced_analysis.env_var_reconciler"]
+        scripts__advanced_analysis__error_handling_consistency_checker["scripts.advanced_analysis.error_handling_consistency_checker"]
+        _more["… 230 more (see JSON)"]
     end
 
     class @__githooks/pre-push live;
@@ -804,7 +804,6 @@ flowchart TD
     class browser__gateway__prompt_injection dead;
     class browser__ghost_tower__check_cookies_status dead;
     class browser__ghost_tower__check_status dead;
-    class browser__ghost_tower__cookie_sync_scheduler dead;
     class browser__ghost_tower__ghost_bridge_server dead;
     class browser__ghost_tower__launch_manual_login dead;
     class browser__ghost_tower__login_helper dead;
@@ -834,9 +833,10 @@ flowchart TD
     class gateway__routes__browser dead;
     class gateway__service__router dead;
     class scripts__advanced_analysis__api_contract_diff dead;
-    class scripts__advanced_analysis__bengali_i18n_completeness_checker dead;
     class scripts__advanced_analysis__circular_import_mapper dead;
     class scripts__advanced_analysis__config_single_source_enforcer dead;
     class scripts__advanced_analysis__db_model_drift_checker dead;
-    class scripts__advanced_analysis__dead_code_verified_finder dead;
+    class scripts__advanced_analysis__duplicate_logic_detector dead;
+    class scripts__advanced_analysis__env_var_reconciler dead;
+    class scripts__advanced_analysis__error_handling_consistency_checker dead;
     class _more dead;

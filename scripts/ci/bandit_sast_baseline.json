@@ -7,9 +7,6 @@
    "B105": 1,
    "B110": 2
   },
-  "browser/ghost_tower/cookie_sync_scheduler.py": {
-   "B310": 1
-  },
   "browser/ghost_tower/credential_vault.py": {
    "B107": 1,
    "B110": 1
@@ -692,27 +689,15 @@
   "scripts/advanced_analysis/api_contract_diff.py": {
    "B112": 2
   },
-  "scripts/advanced_analysis/bengali_i18n_completeness_checker.py": {
-   "B112": 1
-  },
   "scripts/advanced_analysis/config_single_source_enforcer.py": {
    "B104": 1,
    "B108": 1
-  },
-  "scripts/advanced_analysis/dependency_freshness_radar.py": {
-   "B404": 1,
-   "B603": 1
   },
   "scripts/advanced_analysis/duplicate_detector.py": {
    "B112": 3
   },
   "scripts/advanced_analysis/env_var_reconciler.py": {
    "B112": 1
-  },
-  "scripts/advanced_analysis/secret_rotation_reminder.py": {
-   "B404": 1,
-   "B603": 1,
-   "B607": 1
   },
   "scripts/agents/acquire_role_slot.py": {
    "B110": 1,
@@ -784,11 +769,6 @@
    "B110": 2,
    "B404": 1,
    "B603": 2,
-   "B607": 1
-  },
-  "scripts/agents/dynamic_naming.py": {
-   "B404": 1,
-   "B603": 1,
    "B607": 1
   },
   "scripts/agents/dynamic_router.py": {
@@ -868,15 +848,6 @@
   "scripts/agents/smart_context_selector.py": {
    "B105": 2
   },
-  "scripts/agents/smart_dispatcher.py": {
-   "B110": 6,
-   "B404": 1,
-   "B603": 8,
-   "B607": 8
-  },
-  "scripts/agents/web_session_client.py": {
-   "B311": 1
-  },
   "scripts/ai/change_impact_detector.py": {
    "B404": 1,
    "B603": 1
@@ -903,14 +874,6 @@
   },
   "scripts/backup/auto_firestore_backup.py": {
    "B310": 1
-  },
-  "scripts/backup/backup_telegram.py": {
-   "B404": 1,
-   "B603": 9,
-   "B607": 5
-  },
-  "scripts/benchmark/superai_load_tester.py": {
-   "B310": 2
   },
   "scripts/bridge/bridge_intake.py": {
    "B110": 1,
@@ -947,16 +910,6 @@
   "scripts/ci/bridge_opener_hardening_reference.py": {
    "B101": 25
   },
-  "scripts/ci/build_manual_task_report.py": {
-   "B105": 1,
-   "B404": 1,
-   "B603": 1
-  },
-  "scripts/ci/build_status_proof.py": {
-   "B404": 1,
-   "B603": 2,
-   "B607": 1
-  },
   "scripts/ci/check_commit_sizing.py": {
    "B404": 1,
    "B603": 2,
@@ -980,10 +933,6 @@
   },
   "scripts/ci/check_single_frontend.py": {
    "B112": 2
-  },
-  "scripts/ci/cleanup_group_branches.py": {
-   "B404": 1,
-   "B603": 1
   },
   "scripts/ci/cleanup_stale_branches.py": {
    "B404": 1,
@@ -1023,11 +972,6 @@
    "B105": 1,
    "B404": 1,
    "B603": 2
-  },
-  "scripts/ci/detect_changed_tests.py": {
-   "B404": 1,
-   "B603": 4,
-   "B607": 2
   },
   "scripts/ci/detect_deploy_targets.py": {
    "B404": 1,
@@ -1120,9 +1064,6 @@
    "B603": 4,
    "B607": 1
   },
-  "scripts/ci/mirror_issue_to_open.py": {
-   "B310": 1
-  },
   "scripts/ci/mirror_parent_linker.py": {
    "B404": 1,
    "B603": 1
@@ -1155,16 +1096,6 @@
    "B105": 1,
    "B310": 1
   },
-  "scripts/ci/production_certification.py": {
-   "B110": 2,
-   "B310": 4,
-   "B404": 1,
-   "B603": 1
-  },
-  "scripts/ci/production_mismatch_gate.py": {
-   "B404": 1,
-   "B603": 1
-  },
   "scripts/ci/project_health_check.py": {
    "B404": 1,
    "B603": 1,
@@ -1176,9 +1107,6 @@
    "B404": 1,
    "B603": 1,
    "B607": 1
-  },
-  "scripts/ci/record_merge_learning.py": {
-   "B310": 2
   },
   "scripts/ci/rejected_wo_rescue.py": {
    "B105": 1
@@ -1250,55 +1178,16 @@
   "scripts/ci/validate_md_links.py": {
    "B310": 2
   },
-  "scripts/ci/vault_hygiene_check.py": {
-   "B105": 1,
-   "B310": 4
-  },
   "scripts/ci/vendored_tree_guard.py": {
    "B101": 6
   },
   "scripts/ci/vercel_deploy_preflight.py": {
    "B310": 1
   },
-  "scripts/ci/verify_canonical_startup.py": {
-   "B310": 2,
-   "B404": 1,
-   "B603": 1
-  },
   "scripts/db/auto_migrate.py": {
    "B404": 1,
    "B603": 1,
    "B607": 1
-  },
-  "scripts/db/ingest_knowledge.py": {
-   "B311": 1
-  },
-  "scripts/deploy/add_secrets_to_infisical.py": {
-   "B310": 3
-  },
-  "scripts/deploy/infrastructure_as_code_validator.py": {
-   "B404": 1,
-   "B603": 2,
-   "B607": 2
-  },
-  "scripts/devops/cloud_watchman.py": {
-   "B404": 1,
-   "B603": 1,
-   "B607": 1
-  },
-  "scripts/devops/devops_security_scan.py": {
-   "B112": 1,
-   "B404": 1,
-   "B603": 2,
-   "B607": 2
-  },
-  "scripts/devops/generate_modular_audits.py": {
-   "B404": 1,
-   "B603": 1,
-   "B607": 1
-  },
-  "scripts/devops/run_local_audit.py": {
-   "B310": 2
   },
   "scripts/diagnostics/superai_console_detective.py": {
    "B310": 1
@@ -1430,9 +1319,6 @@
    "B404": 1,
    "B603": 2
   },
-  "scripts/ops/security/delete_vault_duplicate_render_keys.py": {
-   "B310": 2
-  },
   "scripts/ops/update_cors_hosts.py": {
    "B113": 3
   },
@@ -1443,12 +1329,6 @@
    "B404": 1,
    "B603": 5,
    "B607": 1
-  },
-  "scripts/quality/auto_improve_coverage.py": {
-   "B314": 1,
-   "B404": 1,
-   "B405": 1,
-   "B603": 1
   },
   "scripts/quality/self_audit_scan.py": {
    "B324": 1
@@ -1464,9 +1344,6 @@
    "B105": 1,
    "B311": 15,
    "B608": 1
-  },
-  "scripts/security/auto_secret_rotate.py": {
-   "B105": 1
   },
   "scripts/security/delete_vault_stale_keys.py": {
    "B310": 2
@@ -1490,10 +1367,6 @@
   "scripts/security/secrets_rotation_manager.py": {
    "B105": 2
   },
-  "scripts/security/verify_token_rotation.py": {
-   "B105": 2,
-   "B310": 1
-  },
   "scripts/supremeai_toolkit/plan_guard.py": {
    "B324": 1
   },
@@ -1509,9 +1382,6 @@
   },
   "scripts/testing/alert_manager.py": {
    "B107": 2
-  },
-  "scripts/testing/api_contract_validator.py": {
-   "B311": 14
   },
   "scripts/testing/mutation_testing.py": {
    "B404": 1,
@@ -1549,15 +1419,6 @@
   "relocations": [
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/deploy/add_secrets_to_infisical.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B310": 3
-    },
-    "to": "scripts/deploy/add_secrets_to_infisical.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
     "from": "scripts/ops/testing/alert_manager.py",
     "reconciled": "2026-12-04",
     "rules": {
@@ -1573,15 +1434,6 @@
      "B112": 2
     },
     "to": "scripts/advanced_analysis/api_contract_diff.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/testing/api_contract_validator.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B311": 14
-    },
-    "to": "scripts/testing/api_contract_validator.py"
    },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
@@ -1616,18 +1468,6 @@
    },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/quality/auto_improve_coverage.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B314": 1,
-     "B404": 1,
-     "B405": 1,
-     "B603": 1
-    },
-    "to": "scripts/quality/auto_improve_coverage.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
     "from": "scripts/ops/db/auto_migrate.py",
     "reconciled": "2026-12-04",
     "rules": {
@@ -1639,15 +1479,6 @@
    },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/security/auto_secret_rotate.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B105": 1
-    },
-    "to": "scripts/security/auto_secret_rotate.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
     "from": "scripts/ops/git/auto_sync_main.py",
     "reconciled": "2026-12-04",
     "rules": {
@@ -1655,26 +1486,6 @@
      "B603": 1
     },
     "to": "scripts/git/auto_sync_main.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/backup/backup_telegram.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B404": 1,
-     "B603": 9,
-     "B607": 5
-    },
-    "to": "scripts/backup/backup_telegram.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/advanced_analysis/bengali_i18n_completeness_checker.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B112": 1
-    },
-    "to": "scripts/advanced_analysis/bengali_i18n_completeness_checker.py"
    },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
@@ -1706,17 +1517,6 @@
    },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/devops/cloud_watchman.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B404": 1,
-     "B603": 1,
-     "B607": 1
-    },
-    "to": "scripts/devops/cloud_watchman.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
     "from": "scripts/ops/advanced_analysis/config_single_source_enforcer.py",
     "reconciled": "2026-12-04",
     "rules": {
@@ -1733,28 +1533,6 @@
      "B310": 2
     },
     "to": "scripts/security/delete_vault_stale_keys.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/advanced_analysis/dependency_freshness_radar.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B404": 1,
-     "B603": 1
-    },
-    "to": "scripts/advanced_analysis/dependency_freshness_radar.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/devops/devops_security_scan.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B112": 1,
-     "B404": 1,
-     "B603": 2,
-     "B607": 2
-    },
-    "to": "scripts/devops/devops_security_scan.py"
    },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
@@ -1806,17 +1584,6 @@
    },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/devops/generate_modular_audits.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B404": 1,
-     "B603": 1,
-     "B607": 1
-    },
-    "to": "scripts/devops/generate_modular_audits.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
     "from": "scripts/ops/security/generate_secrets.py",
     "reconciled": "2026-12-04",
     "rules": {
@@ -1832,26 +1599,6 @@
      "B310": 2
     },
     "to": "scripts/security/idor_runtime_matrix.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/deploy/infrastructure_as_code_validator.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B404": 1,
-     "B603": 2,
-     "B607": 2
-    },
-    "to": "scripts/deploy/infrastructure_as_code_validator.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/db/ingest_knowledge.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B311": 1
-    },
-    "to": "scripts/db/ingest_knowledge.py"
    },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
@@ -1943,32 +1690,12 @@
    },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/devops/run_local_audit.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B310": 2
-    },
-    "to": "scripts/devops/run_local_audit.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
     "from": "scripts/ops/resource_collection/scrapers.py",
     "reconciled": "2026-12-04",
     "rules": {
      "B310": 1
     },
     "to": "scripts/resource_collection/scrapers.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/advanced_analysis/secret_rotation_reminder.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B404": 1,
-     "B603": 1,
-     "B607": 1
-    },
-    "to": "scripts/advanced_analysis/secret_rotation_reminder.py"
    },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
@@ -2010,15 +1737,6 @@
    },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/benchmark/superai_load_tester.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B310": 2
-    },
-    "to": "scripts/benchmark/superai_load_tester.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
     "from": "scripts/ops/refactor/superai_transform.py",
     "reconciled": "2026-12-04",
     "rules": {
@@ -2048,24 +1766,14 @@
      "B607": 1
     },
     "to": "scripts/audit/system_defect_scan.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/security/verify_token_rotation.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B105": 2,
-     "B310": 1
-    },
-    "to": "scripts/security/verify_token_rotation.py"
    }
   ],
   "tool": "bandit",
   "tool_version": "1.9.4",
   "totals": {
-   "files": 398,
-   "findings_in_baseline": 1975,
-   "pairs": 737
+   "files": 367,
+   "findings_in_baseline": 1839,
+   "pairs": 669
   }
  }
 }
