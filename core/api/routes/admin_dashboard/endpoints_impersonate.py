@@ -20,10 +20,11 @@ import jwt
 from fastapi import Depends, HTTPException
 
 from api.routes.admin_auth import require_admin_token
-from api.routes.admin_dashboard import load_users, router
-from api.routes.admin_dashboard._models import ImpersonateRequest
 from core.config import settings
 from core.monitoring.logging_config import logger
+
+from . import load_users, router
+from ._models import ImpersonateRequest
 
 IMPERSONATION_TTL_SECONDS = 15 * 60
 _PRIVILEGED_ROLES = frozenset({"admin", "god", "owner", "superadmin"})

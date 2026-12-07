@@ -47,16 +47,19 @@ def test_fleet_cookies_hydration(monkeypatch, sample_fleet_gzip_b64):
     assert "grok" in providers
 
 
+@pytest.mark.external
 @pytest.mark.asyncio
 async def test_web_session_adapter_generate(monkeypatch, sample_fleet_gzip_b64):
     monkeypatch.setenv("AI_FLEET_COOKIES_GZIP_B64", sample_fleet_gzip_b64)
-    if not os.getenv("STEALTH_WEBHOOK_URL"):
-        # বাংলা: web_session.py ইচ্ছাকৃতভাবে fail-closed — relay webhook ছাড়া
-        # নকল reply বানায় না (P2/P6)। generate-path তাই live relay env ছাড়া
-        # টেস্টযোগ্য নয়; সৎ skip।
+    # বাংলা (#1754 defect 5): generate-path live relay-নির্ভর। আগের শর্ত
+    # শুধু STEALTH_WEBHOOK_URL অনুপস্থিতিতে skip করত — CI env-এ URL থাকলেও
+    # relay unreachable হলে টেস্ট লাল হতো (পরিবেশ-নির্ভর flake)। এখন
+    # স্পষ্ট opt-in লাগবে: SUPREMEAI_LIVE_RELAY_TESTS=1 ছাড়া সবসময় সৎ skip,
+    # `external` marker-এ চিহ্নিত।
+    if os.getenv("SUPREMEAI_LIVE_RELAY_TESTS") != "1" or not os.getenv("STEALTH_WEBHOOK_URL"):
         pytest.skip(
-            "STEALTH_WEBHOOK_URL relay not configured — generate path is "
-            "env-gated (live chat relay; adapter honestly fails closed without it)"
+            "live relay generate path is opt-in — set SUPREMEAI_LIVE_RELAY_TESTS=1 "
+            "and STEALTH_WEBHOOK_URL to run (adapter honestly fails closed without a relay)"
         )
     adapter = WebSessionAdapter()
 

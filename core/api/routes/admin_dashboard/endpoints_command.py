@@ -8,14 +8,15 @@ import json
 from fastapi import Depends, HTTPException
 
 from api.dependencies import get_current_admin
-from api.routes.admin_dashboard import router
-from api.routes.admin_dashboard._models import (
+from core.monitoring.logging_config import logger
+from core.utils.time_utils import utc_now
+
+from . import router
+from ._models import (
     AlertAcknowledgePayload,
     ApprovalDecisionPayload,
     DeployGateToggle,
 )
-from core.monitoring.logging_config import logger
-from core.utils.time_utils import utc_now
 
 with contextlib.suppress(ImportError):
     from google.cloud import firestore

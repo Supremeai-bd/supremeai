@@ -5,11 +5,12 @@ import asyncio
 from fastapi import WebSocket
 from fastapi.websockets import WebSocketDisconnect
 
-from api.routes.admin_dashboard import router
-from api.routes.admin_dashboard.endpoints_health import get_health_map
-from api.routes.admin_dashboard.endpoints_metrics import get_metrics, get_providers
 from core.monitoring.logging_config import logger
 from core.utils.time_utils import utc_now
+
+from . import router
+from .endpoints_health import get_health_map
+from .endpoints_metrics import get_metrics, get_providers
 
 
 @router.websocket("/ws")

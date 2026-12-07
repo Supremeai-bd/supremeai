@@ -108,6 +108,19 @@ class RunRetryRequest(BaseModel):
     actor: str | None = Field(None, max_length=255)
 
 
+class RunExecuteRequest(BaseModel):
+    """Background execution kickoff (#1796 ধাপ ২) — async boundary.
+
+    The task text is handed to the StateGraph-backed runner in a
+    background task; the HTTP call returns immediately (202) and progress
+    is observed via poll (``GET /{id}``) or the resumable SSE stream
+    (``GET /{id}/stream``).
+    """
+
+    task: str = Field(..., min_length=1, max_length=8000)
+    task_type: str = Field("general", max_length=64)
+
+
 class RunCancelRequest(BaseModel):
     actor: str | None = Field(None, max_length=255)
     reason: str | None = Field(None, max_length=1024)

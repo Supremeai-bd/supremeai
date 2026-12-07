@@ -38,7 +38,11 @@ describe('createIncidentStore — Admin Incident Lifecycle', () => {
     expect(resolved?.resolvedAt).toBeTruthy();
     expect(resolved?.timeline).toHaveLength(4);
 
-    const reopened = store.update(created.id, { status: 'open', severity: 'high' }, 'admin@supremeai.dev');
+    const reopened = store.update(
+      created.id,
+      { status: 'open', severity: 'high' },
+      'admin@supremeai.dev'
+    );
     expect(reopened?.status).toBe('open');
     expect(reopened?.severity).toBe('high');
     expect(reopened?.resolvedAt).toBeNull();
