@@ -4,9 +4,10 @@ POST /admin-api/tenants/{tenant_id}/reset)."""
 
 from fastapi import HTTPException
 
-from api.routes.admin_dashboard import load_users, router, save_users
-from api.routes.admin_dashboard._models import UserUpdate
 from core.monitoring.logging_config import logger
+
+from . import load_users, router, save_users
+from ._models import UserUpdate
 
 
 @router.get("/users")

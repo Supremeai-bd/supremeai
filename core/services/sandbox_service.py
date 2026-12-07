@@ -1,8 +1,16 @@
 import asyncio
 from typing import Any
 
-import docker
-from docker.errors import ContainerError
+try:
+    import docker
+    from docker.errors import ContainerError
+except ImportError:  # pragma: no cover - exercised only without docker SDK
+    # বাংলা: docker SDK না থাকলেও module লোড হতে হবে — তখন execution
+    # cloud-provider fallback-এ যায় (নিচে execute_in_docker দেখুন)।
+    docker = None  # type: ignore[assignment]
+
+    class ContainerError(Exception):  # type: ignore[no-redef]
+        """Fallback so `except ContainerError` clauses stay valid."""
 
 from core.monitoring.logging_config import logger
 
@@ -15,6 +23,14 @@ class SandboxService:
     def __init__(self, timeout: int = 30):
         self.timeout = timeout
         self.active_sandboxes: dict[str, dict[str, Any]] = {}
+        if docker is None:
+            logger.warning(
+                "Docker SDK not installed — local Docker execution unavailable; "
+                "execute_in_docker() will fall back to the configured cloud "
+                "sandbox provider (E2B) when present."
+            )
+            self.client = None
+            return
         try:
             self.client = docker.from_env()
             logger.info("Docker client initialized successfully.")
@@ -51,15 +67,18 @@ class SandboxService:
         if self.client is None:
             logger.warning(
                 "SandboxService.execute refused: Docker daemon unavailable — "
-                "code was NOT executed (honest failure, issue #446)."
+                "code was NOT executed (honest failure, issue #446). "
+                "Async path execute_in_docker() falls back to the cloud "
+                "sandbox provider (E2B) when configured (#1796 ধাপ ৩)."
             )
             return {
                 "status": "NOT_EXECUTED",
                 "error": "SANDBOX_RUNTIME_UNAVAILABLE",
                 "message": (
                     "No Docker runtime is available on this instance, so the code "
-                    "was not executed. Use execute_in_docker() on a Docker-capable "
-                    "host or configure a remote sandbox provider."
+                    "was not executed. Use the async execute_in_docker() path, "
+                    "which falls back to the configured cloud sandbox provider "
+                    "(E2B via E2B_API_KEY) when Docker is unavailable."
                 ),
                 "sandbox_id": sandbox_id,
             }
@@ -92,16 +111,64 @@ class SandboxService:
         """Get sandbox metadata dict if exists."""
         return self.active_sandboxes.get(sandbox_id)
 
+    async def _execute_via_cloud_provider(
+        self, code: str, language: str
+    ) -> dict[str, Any] | None:
+        """Docker অনুপস্থিত হলে configured cloud provider (E2B) দিয়ে চালাও।
+
+        বাংলা (#1796 ধাপ ৩): Render-এ Docker daemon নেই, তাই আগে এই পথ
+        সবসময় FAILED দিত — অথচ Infisical prod-এ E2B_API_KEY ছিল। এখন
+        registry-র `e2b` provider configured থাকলে সত্যিকারের remote
+        execution হয়; না থাকলে None (caller honest FAILED দেবে)।
+        """
+        try:
+            from core.sandbox import SandboxConfig, sandbox_registry
+
+            provider = sandbox_registry.get("e2b")
+            if provider is None:
+                return None
+            if not await provider.health_check():
+                logger.info(
+                    "Cloud sandbox fallback unavailable: e2b provider not "
+                    "configured (set E2B_API_KEY to enable)."
+                )
+                return None
+            config = SandboxConfig(timeout_seconds=self.timeout)
+            result = await provider.execute(code, language=language, config=config)
+        except Exception as exc:  # noqa: BLE001 - fallback ব্যর্থতা honest FAILED-এ যাবে
+            logger.warning(f"Cloud sandbox fallback failed: {exc}")
+            return None
+
+        return {
+            "status": "SUCCESS" if result.success else "FAILED",
+            "stdout": result.stdout,
+            "stderr": result.stderr,
+            "execution_time_ms": result.duration_ms,
+            "sandbox_id": result.sandbox_id,
+            "provider": provider.provider_name,
+        }
+
     async def execute_in_docker(self, code: str, language: str = "python") -> dict[str, Any]:
         """
         Executes code in an isolated Docker container with strict timeouts
         to prevent infinite loops.
+
+        বাংলা: Docker daemon অনুপস্থিত হলে (যেমন Render free-tier)
+        configured cloud provider (E2B) fallback চেষ্টা করে; দুটোই না
+        থাকলে honest FAILED — কখনো ভুয়া SUCCESS নয়।
         """
         if not self.client:
+            cloud_result = await self._execute_via_cloud_provider(code, language)
+            if cloud_result is not None:
+                return cloud_result
             return {
                 "status": "FAILED",
                 "stdout": "",
-                "stderr": "Docker is not running or accessible.",
+                "stderr": (
+                    "Docker is not running or accessible, and no cloud sandbox "
+                    "provider is configured (set E2B_API_KEY to enable the "
+                    "E2B fallback). Code was NOT executed."
+                ),
                 "execution_time_ms": 0,
             }
 
@@ -115,11 +182,11 @@ class SandboxService:
                 "execution_time_ms": 0,
             }
 
-        start_time = asyncio.get_event_loop().time()
+        start_time = asyncio.get_running_loop().time()
 
         try:
             # Run blocking docker call in thread pool to not block asyncio
-            loop = asyncio.get_event_loop()
+            loop = asyncio.get_running_loop()
 
             def run_container():
                 return self.client.containers.run(
@@ -139,7 +206,7 @@ class SandboxService:
                 loop.run_in_executor(None, run_container), timeout=self.timeout
             )
 
-            execution_time = int((asyncio.get_event_loop().time() - start_time) * 1000)
+            execution_time = int((asyncio.get_running_loop().time() - start_time) * 1000)
 
             return {
                 "status": "SUCCESS",
@@ -158,7 +225,7 @@ class SandboxService:
                 "status": "TIMEOUT",
                 "stdout": "",
                 "stderr": f"Execution exceeded {self.timeout}s timeout.",
-                "execution_time_ms": int((asyncio.get_event_loop().time() - start_time) * 1000),
+                "execution_time_ms": int((asyncio.get_running_loop().time() - start_time) * 1000),
             }
         except ContainerError as e:
             logger.error(f"Container execution error: {e}")
@@ -166,7 +233,7 @@ class SandboxService:
                 "status": "FAILED",
                 "stdout": "",
                 "stderr": (str(e.stderr.decode("utf-8")) if getattr(e, "stderr", None) else str(e)),
-                "execution_time_ms": int((asyncio.get_event_loop().time() - start_time) * 1000),
+                "execution_time_ms": int((asyncio.get_running_loop().time() - start_time) * 1000),
             }
         except Exception as e:
             logger.error(f"Sandbox execution failed: {e}")
@@ -174,7 +241,7 @@ class SandboxService:
                 "status": "FAILED",
                 "stdout": "",
                 "stderr": str(e),
-                "execution_time_ms": int((asyncio.get_event_loop().time() - start_time) * 1000),
+                "execution_time_ms": int((asyncio.get_running_loop().time() - start_time) * 1000),
             }
 
 
