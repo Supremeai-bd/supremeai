@@ -129,7 +129,6 @@ BASELINE_UNUSED_IMPORTS = 343
 PINNED_CLEAN_FILES = (
     "scripts/agents/continuous_agent_loop.py",
     "scripts/agents/create_blocker_issue.py",
-    "scripts/agents/ecosystem_learning.py",
     "scripts/ci/check_singleton_inits.py",
     "scripts/ci/check_truthy_env_var.py",
 )

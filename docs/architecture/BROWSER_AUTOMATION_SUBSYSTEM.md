@@ -7,7 +7,7 @@
 - [autonomous_browser.py](../../browser/autonomous_browser.py)
 - [browser_session.py](../../browser/browser_session.py)
 - [browser_session_manager.py](../../browser/browser_session_manager.py)
-- [playwright_manager.py](../../browser/playwright_manager.py)
+- [playwright_manager.py](../../core/playwright_manager.py)
 - [web_scraper.py](../../browser/web_scraper.py)
 - [session_manager.py](../../browser/runtime/session_manager.py)
 - [stealth_profile.py](../../browser/runtime/stealth_profile.py)
@@ -63,7 +63,7 @@ CB --> Auto
 - [server.py:34-59](../../browser/server.py#L34-L59)
 - [autonomous_browser.py:39-54](../../browser/autonomous_browser.py#L39-L54)
 - [web_scraper.py:76-146](../../browser/web_scraper.py#L76-L146)
-- [playwright_manager.py:24-57](../../browser/playwright_manager.py#L24-L57)
+- [playwright_manager.py:23-56](../../core/playwright_manager.py#L23-L56)
 - [browser_session_manager.py:49-89](../../browser/browser_session_manager.py#L49-L89)
 - [browser_session.py:56-78](../../browser/browser_session.py#L56-L78)
 - [session_manager.py:40-105](../../browser/runtime/session_manager.py#L40-L105)
@@ -91,7 +91,7 @@ Key responsibilities:
 **Section sources**
 - [main.py:21-97](../../browser/main.py#L21-L97)
 - [server.py:84-477](../../browser/server.py#L84-L477)
-- [playwright_manager.py:24-57](../../browser/playwright_manager.py#L24-L57)
+- [playwright_manager.py:23-56](../../core/playwright_manager.py#L23-L56)
 - [browser_session_manager.py:49-89](../../browser/browser_session_manager.py#L49-L89)
 - [browser_session.py:56-78](../../browser/browser_session.py#L56-L78)
 - [stealth_profile.py:55-85](../../browser/runtime/stealth_profile.py#L55-L85)
@@ -132,7 +132,7 @@ Note over Browser,Sessions : Optional headless automation path used by autonomou
 - [main.py:62-95](../../browser/main.py#L62-L95)
 - [server.py:367-477](../../browser/server.py#L367-L477)
 - [server.py:594-663](../../browser/server.py#L594-L663)
-- [playwright_manager.py:24-57](../../browser/playwright_manager.py#L24-L57)
+- [playwright_manager.py:23-56](../../core/playwright_manager.py#L23-L56)
 - [browser_session_manager.py:61-89](../../browser/browser_session_manager.py#L61-L89)
 
 ## Detailed Component Analysis
@@ -155,14 +155,14 @@ Release --> End(["Response"])
 ```
 
 **Diagram sources**
-- [playwright_manager.py:24-57](../../browser/playwright_manager.py#L24-L57)
-- [playwright_manager.py:60-72](../../browser/playwright_manager.py#L60-L72)
-- [playwright_manager.py:75-104](../../browser/playwright_manager.py#L75-L104)
+- [playwright_manager.py:23-56](../../core/playwright_manager.py#L23-L56)
+- [playwright_manager.py:59-71](../../core/playwright_manager.py#L59-L71)
+- [playwright_manager.py:74-103](../../core/playwright_manager.py#L74-L103)
 
 **Section sources**
-- [playwright_manager.py:24-57](../../browser/playwright_manager.py#L24-L57)
-- [playwright_manager.py:60-72](../../browser/playwright_manager.py#L60-L72)
-- [playwright_manager.py:75-104](../../browser/playwright_manager.py#L75-L104)
+- [playwright_manager.py:23-56](../../core/playwright_manager.py#L23-L56)
+- [playwright_manager.py:59-71](../../core/playwright_manager.py#L59-L71)
+- [playwright_manager.py:74-103](../../core/playwright_manager.py#L74-L103)
 
 ### Session Management
 - Owner-scoped sessions are created with isolated contexts and pages.
@@ -369,7 +369,7 @@ Auto --> CB["cookie_bridge.py"]
 - [server.py:34-59](../../browser/server.py#L34-L59)
 - [web_scraper.py:76-146](../../browser/web_scraper.py#L76-L146)
 - [autonomous_browser.py:39-54](../../browser/autonomous_browser.py#L39-L54)
-- [playwright_manager.py:24-57](../../browser/playwright_manager.py#L24-L57)
+- [playwright_manager.py:23-56](../../core/playwright_manager.py#L23-L56)
 - [browser_session_manager.py:49-89](../../browser/browser_session_manager.py#L49-L89)
 - [browser_session.py:56-78](../../browser/browser_session.py#L56-L78)
 - [stealth_profile.py:55-85](../../browser/runtime/stealth_profile.py#L55-L85)

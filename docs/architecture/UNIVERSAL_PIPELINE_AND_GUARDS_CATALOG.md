@@ -55,9 +55,9 @@ flowchart TD
   - `audit_suite.py --pr`: Overall PR compliance audit.
   - `sprawl_guard.py --pr`: Detects unauthorized repository sprawl.
   - `generate_script_index.py --check`: Enforces script index registry.
-  - `reconcile_secrets_registry.py --strict`: Ensures no unregistered secrets are referenced.
+  - `build_secret_registry.py --check`: Ensures no unregistered secrets are referenced.
   - `check_slot_registry_drift.py`: Verifies agent slot assignments.
-  - `inventory_lint.py --strict`: Validates system capability inventories.
+  - `guard_inventory.py --check`: Validates the guard inventory (no unwired guards).
   - `generate_env_example.py --check`: Syncs `.env.example`.
   - `ledger_check.py --base`: Financial/token expenditure ledger verification.
   - Conflicting simultaneous agent PRs: `pr_preflight_guard.py` + the `pr-merge-conflict-check` action (the old `cross_pr_collision_detector.py` had no caller and was removed).

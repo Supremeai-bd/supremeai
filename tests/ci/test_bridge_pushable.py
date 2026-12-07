@@ -71,9 +71,8 @@ BASELINE: dict[str, frozenset[str]] = {
         "tests/test_premise_delivered_demotion.py",
         "tests/test_provenance_digest_guard.py",
     }),
-    "single-quoted-python-c": frozenset({
-        "tests/test_execution_executor.py",
-    }),
+    # tests/test_execution_executor.py (the only offender) was deleted with its module.
+    "single-quoted-python-c": frozenset(),
 }
 
 
