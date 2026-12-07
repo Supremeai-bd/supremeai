@@ -1,11 +1,22 @@
 from __future__ import annotations
 
 import os
+
+# বাংলা (dual-import guard — #1754 defect 1): rate-limiter-এর counters
+# প্রসেস-ব্যাপী state — দুটি instance মানে সীমা দ্বিগুণ হয়ে যায়।
+import sys as _sys
 import time
 
 from core.cache.redis_manager import redis_manager
 from core.config import settings
 from core.monitoring.logging_config import logger
+
+_sys.modules.setdefault("middleware.rate_limiter", _sys.modules[__name__])
+_sys.modules.setdefault("core.middleware.rate_limiter", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("middleware") or _sys.modules.get("core.middleware")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("middleware", _parent_pkg)
+    _sys.modules.setdefault("core.middleware", _parent_pkg)
 
 # Issue #437 (log-storm dampener): under provider quota exhaustion every request
 # used to log a fallback warning (42–51% of all boot log lines during the

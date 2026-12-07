@@ -14,6 +14,11 @@ try:
     import jwt
 except ImportError:
     jwt = None  # type: ignore
+# বাংলা (dual-import guard — #1754 defect 1): get_current_user_token-এর
+# identity জরুরি — dependency_overrides এক নামে দিলে অন্য নামের instance
+# ব্যবহারকারী route-এ override পৌঁছায় না। উভয় নামে একই module alias।
+import sys as _sys
+
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -26,6 +31,13 @@ from core.self_evolution.fitness_engine import FitnessEngine
 
 # শেয়ার্ড ইউটিলিটি — টেস্ট এনভায়রনমেন্ট চেক কেন্দ্রীভূত
 from core.utils.environment import is_test_environment
+
+_sys.modules.setdefault("api.dependencies", _sys.modules[__name__])
+_sys.modules.setdefault("core.api.dependencies", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("api") or _sys.modules.get("core.api")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("api", _parent_pkg)
+    _sys.modules.setdefault("core.api", _parent_pkg)
 
 security = HTTPBearer()
 
