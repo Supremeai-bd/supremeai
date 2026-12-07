@@ -104,15 +104,6 @@ def test_create_issue_dry_run_returned_url_parity(tmp_path):
     assert res.new_issue_url.startswith(f"https://github.com/{CANONICAL}/issues/")
 
 
-def test_create_discovery_issue_dry_run_url_parity():
-    mod = _load_module("scripts/agents/create_discovery_issue.py", "create_discovery_parity")
-    res = mod.create_discovery_issue(
-        parent_issue=1, title="parity probe", body="b", dry_run=True
-    )
-    assert res.is_dry_run is True
-    assert res.new_issue_url.startswith(f"https://github.com/{CANONICAL}/issues/")
-
-
 def test_pr_manager_env_fallback_canonical(monkeypatch):
     mod = _load_module(
         "core/external_agents/verification/pr_manager.py", "pr_manager_parity"
