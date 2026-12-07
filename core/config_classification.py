@@ -56,10 +56,13 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
     ),
     ConfigSpec(
         "SUPREME_EVAL_PASSWORD",
-        frozenset({ConfigClass.OPTIONAL, ConfigClass.SECRET}),
+        frozenset({ConfigClass.OPTIONAL, ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
         frozenset({ConfigSource.ENV, ConfigSource.VAULT}),
-        frozenset({"ci"}),
-        description="CI-scoped non-admin eval-bot password for live golden-eval login.",
+        frozenset({"ci", "evals"}),
+        description=(
+            "CI-scoped non-admin eval-bot password for live golden-eval login; "
+            "the eval harness logs in via /api/v1/auths/signin per run."
+        ),
     ),
     ConfigSpec(
         "SSLCOMMERZ_STORE_PASSWORD",
@@ -3196,15 +3199,6 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         frozenset({"evals"}),
         description=(
             "token the eval harness uses to call the API in CI"
-        ),
-    ),
-    ConfigSpec(
-        "SUPREME_EVAL_PASSWORD",
-        frozenset({ConfigClass.SECRET, ConfigClass.CONDITIONAL}),
-        frozenset({ConfigSource.ENV}),
-        frozenset({"evals"}),
-        description=(
-            "password of the NON-admin eval user; the eval harness logs in via /api/v1/auths/signin per run"
         ),
     ),
     ConfigSpec(

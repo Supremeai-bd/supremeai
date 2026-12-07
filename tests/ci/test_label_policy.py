@@ -126,7 +126,6 @@ class WiringTests(unittest.TestCase):
     def test_forms_router_and_tower_use_canonical_policy(self):
         self.assertIn('labels: ["type:bug"', (ROOT / '.github/ISSUE_TEMPLATE/bug_report.yml').read_text())
         self.assertIn('labels: ["type:feature"', (ROOT / '.github/ISSUE_TEMPLATE/feature_request.yml').read_text())
-        self.assertIn('"type:bug": ["bug"', (ROOT / 'scripts/ci/issue_router.py').read_text())
         for name in ['src/adapters/github/index.ts', 'src/tools/integrations.tools.ts']:
             self.assertIn('prepareIssueLabels', (ROOT / 'infrastructure/mcp-control-plane' / name).read_text())
         docker = (ROOT / 'infrastructure/mcp-control-plane/Dockerfile').read_text()

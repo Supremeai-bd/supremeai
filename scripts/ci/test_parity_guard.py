@@ -35,6 +35,8 @@ ALLOWLIST: dict[str, str] = {
     # বাংলা: এই তিনটির টেস্ট tests/ci/-এ (guard শুধু tests/ খোঁজে) — reason-সহ allowlist।
     "scripts/ci/pr_queue_consolidation.py": "covered by tests/ci/test_pr_queue_consolidation.py",
     "scripts/ci/sync_pr_queue_labels.py": "covered by tests/ci/test_pr_queue_rank_sync.py + test_pr_queue_consolidation.py",
+    "scripts/ci/analyze_pipeline_timing.py": "covered by tests/ci/test_pipeline_timing_analysis.py",
+    "scripts/ci/semgrep_guard.py": "covered by tests/ci/test_semgrep_invariants.py",
     "scripts/agents/continuous_agent_loop.py": "covered by test_constitution_freshness, test_s09, test_s12, test_agent_cadence",
     "scripts/agents/role_trigger_matrix.py": "covered by test_s09_role_trigger_matrix",
     "scripts/agents/check_loop_contract_parity.py": "parity checker, exercised by CI",
@@ -70,7 +72,6 @@ ALLOWLIST: dict[str, str] = {
     "scripts/ci/run_all_guards.py": "guard dispatcher, meta",
     "scripts/ci/ai_knowledge_exchange.py": "covered by tests/test_smart_memory_and_ai_exchange.py",
     "scripts/ci/vendored_tree_guard.py": "covered by test_ci_guards",
-    "scripts/ci/federation_ci_watchdog.py": "covered by test_ci_guards",
     "scripts/ci/contract_parity_guard.py": "covered by --self-test and contract guards",
     # -- live-network / external-CLI scripts (2026-11-19) --------------------
     # Each needs a live dependency a hermetic test cannot provide. The reason

@@ -160,7 +160,8 @@ def test_hold_label_constant_matches_the_pipeline_gate():
         # testify either way. Skipping keeps the battery honest about what it
         # actually verified instead of failing on a stale clone.
         pytest.skip("workflow predates the hold gate in this checkout")
-    assert f"'{rsh.HOLD_LABEL}'" in text, "the pipeline no longer gates on this label"
+    # বাংলা: pipeline heredoc-এ label double-quoted থাকতে পারে — দুই quote style-ই গ্রহণযোগ্য।
+    assert f"'{rsh.HOLD_LABEL}'" in text or f'"{rsh.HOLD_LABEL}"' in text, "the pipeline no longer gates on this label"
 
 
 # ── The script's own fixtures ───────────────────────────────────────────────

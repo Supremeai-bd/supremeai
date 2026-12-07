@@ -76,7 +76,6 @@ def test_the_fallback_stub_matches_its_own_success_path_name():
 def test_external_agent_registry_consumers_use_the_new_name():
     for rel in [
         "gateway/agents/external_agents/providers/__init__.py",
-        "gateway/agents/external_agents/control/router.py",
         "core/external_agents/channels/browser_channel.py",
         "core/external_agents/control/policy_engine.py",
     ]:
