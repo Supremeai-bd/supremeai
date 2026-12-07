@@ -19,6 +19,7 @@ from .adaptive_routing import (
     is_shared_pool_key_env,
     is_valid_secret,
     route_score,
+    split_key_members,
 )
 from .free_route_policy import WEB_SLOT_PROVIDERS, RouteIdentity
 from .providers.web_engines import WEB_ENGINES
@@ -156,9 +157,8 @@ class ProviderKeyPool:
 
         def add_keys(env_name: str, raw: str) -> None:
             # বাংলা মন্তব্য: base/numbered/plural সবার জন্য একই trim/split/dedup চুক্তি।
-            parts = raw.strip().strip("'\"").split(",")
-            for idx, part in enumerate(parts):
-                token = part.strip().strip("'\"").strip()
+            parts = split_key_members(raw)
+            for idx, token in enumerate(parts):
                 if is_valid_secret(token) and token not in seen:
                     name = env_name if len(parts) == 1 else f"{env_name}_POOL_{idx + 1}"
                     found.append((name, token))
