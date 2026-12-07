@@ -15,7 +15,9 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
+import re
 import shutil
 import subprocess  # nosec B404 - trusted static git/gh argv list only
 import sys
@@ -54,8 +56,45 @@ def _same(src: Path, dst: Path) -> bool:
     return src.read_bytes() == dst.read_bytes()
 
 
-def plan(src_root: Path, src_files: set[str], dst_root: Path, dst_files: set[str]) -> tuple[list[str], list[str]]:
-    copies = sorted(rel for rel in src_files if not _same(src_root / rel, dst_root / rel))
+def _lfs_pointer(path: Path) -> tuple[str, int] | None:
+    # বাংলা মন্তব্য: symlink target পড়ব না; header সীমিত, পুরো asset memory-তে নয়।
+    if path.is_symlink():
+        return None
+    with path.open("rb") as stream:
+        header = stream.read(1025)
+    if not header.startswith(b"version https://git-lfs.github.com/spec/v1"):
+        return None
+    oids = re.findall(rb"(?m)^oid sha256:([a-f0-9]{64})\r?$", header)
+    sizes = re.findall(rb"(?m)^size ([0-9]+)\r?$", header)
+    if len(header) > 1024 or len(oids) != 1 or len(sizes) != 1:
+        raise MirrorRefused(f"LFS pointer malformed: {path.name}")
+    return oids[0].decode("ascii"), int(sizes[0])
+
+
+def _verified_binary(path: Path, pointer: tuple[str, int]) -> bool:
+    if path.is_symlink() or not path.is_file() or path.stat().st_size != pointer[1]:
+        return False
+    if _lfs_pointer(path) is not None:
+        return False
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest() == pointer[0]
+
+
+def plan(src_root: Path, src_files: set[str], dst_root: Path, dst_files: set[str], *,
+         preserve_materialized: bool = False) -> tuple[list[str], list[str]]:
+    # বাংলা মন্তব্য: সব pointer যাচাই apply/delete-এর আগে; pointer==pointer-ও healthy নয়।
+    preserved: set[str] = set()
+    for rel in sorted(src_files):
+        pointer = _lfs_pointer(src_root / rel)
+        if pointer is None:
+            continue
+        if preserve_materialized and _verified_binary(dst_root / rel, pointer):
+            preserved.add(rel)
+            continue
+        raise MirrorRefused(f"LFS pointer unresolved: {rel}; hydrate the source with git lfs pull before mirroring")
+    if preserved:
+        print(f"::warning::Preserved {len(preserved)} verified LFS binaries; source still contains pointers and needs repair")
+    copies = sorted(rel for rel in src_files - preserved if not _same(src_root / rel, dst_root / rel))
     deletes = sorted(dst_files - src_files)
     return copies, deletes
 
@@ -123,7 +162,7 @@ def sync(direction: str, repo_dir: Path, public_dir: Path, *, source_sha: str = 
         src_root, src_files = mirror_root, tracked_files(repo_dir, MIRROR_DIR)
         dst_root, dst_files = public_dir, tracked_files(public_dir)
         git_root, pathspec, target, origin = public_dir, ".", PUBLIC_REPO, PRIVATE_REPO
-    copies, deletes = plan(src_root, src_files, dst_root, dst_files)
+    copies, deletes = plan(src_root, src_files, dst_root, dst_files, preserve_materialized=direction == "pull")
     guard(direction, src_files, dst_files, deletes, allow_mass_delete=allow_mass_delete)
     if not copies and not deletes:
         return "in-sync"

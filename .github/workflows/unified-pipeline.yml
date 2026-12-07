@@ -2646,6 +2646,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 2
+          # বাংলা মন্তব্য: LFS pointer নয়, আসল public-mirror binary checkout আবশ্যক (#1371)।
+          lfs: true
           persist-credentials: false
       - name: Resolve sync direction
         id: dir
@@ -2662,7 +2664,7 @@ jobs:
             # বাংলা: persist-credentials:false — তাই git fetch নয়, compare API (read-only token) দিয়ে পাথ যাচাই।
             if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
               changed=$(gh api --paginate "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$GITHUB_SHA" \
-                --jq '.files[]?.filename' 2>/dev/null | grep -m1 '^public-mirror/' || true)
+                --jq '.files[]?.filename' 2>/dev/null | grep -m1 -E '^public-mirror/|^scripts/ops/public_mirror_sync.py$|^tests/ci/test_public_mirror_sync.py$|^\.github/workflows/unified-pipeline\.yml$' || true)
               [ -n "$changed" ] && direction=push
             fi
           else
