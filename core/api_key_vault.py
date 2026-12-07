@@ -49,6 +49,11 @@ class VaultKey:
     source: str  # "supabase_vault" | "env" | "rotated" | "missing"
 
 
+_PROVIDER_ENV_ALIASES: dict[str, tuple[str, ...]] = {
+    "google": ("GEMINI",),
+}
+
+
 class ApiKeyVault:
     """Dynamic API key vault — resolve, rotate, status. Never logs key material."""
 
@@ -90,11 +95,15 @@ class ApiKeyVault:
         return value
 
     def _env_key(self, provider: str, slot: str) -> str | None:
-        # OPENAI_API_KEY or OPENAI_API_KEY_PRIMARY
+        # OPENAI_API_KEY or OPENAI_API_KEY_PRIMARY; google also falls back to GEMINI_API_KEY
+        prov_u = provider.upper()
+        slot_u = slot.upper()
         candidates = [
-            f"{provider.upper()}_API_KEY",
-            f"{provider.upper()}_API_KEY_{slot.upper()}",
+            f"{prov_u}_API_KEY",
+            f"{prov_u}_API_KEY_{slot_u}",
         ]
+        for alias in _PROVIDER_ENV_ALIASES.get(provider.lower(), ()):
+            candidates.extend([f"{alias}_API_KEY", f"{alias}_API_KEY_{slot_u}"])
         for name in candidates:
             val = os.getenv(name)
             if val:
