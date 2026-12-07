@@ -36,19 +36,13 @@ from pathlib import Path
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-FRONTEND = REPO_ROOT / "frontend"
-SRC = FRONTEND / "src"
-
-CANONICAL_TRIO = ("VITE_API_URL", "VITE_USER_BACKEND", "VITE_ADMIN_BACKEND")
-
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-def _read(path: Path) -> str:
-    assert path.exists(), f"required contract file missing: {path}"
-    return path.read_text(encoding="utf-8")
+from core.tests.test_frontend_build_contract import (
+    CANONICAL_TRIO,
+    FRONTEND,
+    REPO_ROOT,
+    SRC,
+    _read,
+)
 
 
 def _used_vite_vars() -> set[str]:
