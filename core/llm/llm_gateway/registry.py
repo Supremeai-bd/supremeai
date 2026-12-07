@@ -46,7 +46,7 @@ _MODEL_KEY_MAP: dict[str, str] = {
 # provider key (per-call) instead of a provider-native SDK.
 _PROVIDER_API_BASES: dict[str, str] = {
     "v0": "https://api.v0.dev/v1",
-    "kilo": "https://ai-gateway.kilo.ai/api/v1",
+    "kilo": os.getenv("KILO_BASE_URL", "https://api.kilo.ai/api/gateway").rstrip("/"),
 }
 
 # Models that are no longer served by their provider (verified 2026-09-13).
