@@ -359,7 +359,8 @@ export async function resolveToolAccess(
   role: string | undefined,
   clientId: string | undefined,
   toolName: string,
-  staticFallback: "allow" | "deny"
+  staticFallback: "allow" | "deny",
+  profile?: string
 ): Promise<"allow" | "deny"> {
   const health = await getControlPlaneHealth();
   if (!health.ssotAvailable || health.denyMode) {
@@ -367,20 +368,14 @@ export async function resolveToolAccess(
   }
 
   const grants = await listToolAccessGrants();
-  // priority অনুযায়ী সাজিয়ে, উপরের scope অগ্রাধিকার (higher priority value = আগে)
+  // বাংলা মন্তব্য: scope precedence আগে; role priority দিয়ে client deny চাপা দেওয়া নিষিদ্ধ।
   const sorted = [...grants].sort((a, b) => b.priority - a.priority);
-  for (const grant of sorted) {
-    if (grant.tool_name !== toolName) continue;
-    // client-scope সবচেয়ে উপরে, role তারপর, profile তারপর
-    if (grant.scope_type === "client" && grant.scope_value === clientId) return grant.effect;
-    if (grant.scope_type === "role" && grant.scope_value === role) return grant.effect;
-  }
-  // খুঁজে না পেলে profile-scope চেক (client ও role দুটিই ম্যাচ না হলে)
-  for (const grant of sorted) {
-    if (grant.tool_name !== toolName) continue;
-    if (grant.scope_type === "profile" && (role === "viewer" || role === "agent")) {
-      return grant.effect;
-    }
+  const scopes = [["client", clientId], ["role", role], ["profile", profile]] as const;
+  for (const [scopeType, scopeValue] of scopes) {
+    if (!scopeValue) continue;
+    const grant = sorted.find((g) => g.tool_name === toolName &&
+      g.scope_type === scopeType && g.scope_value === scopeValue);
+    if (grant) return grant.effect;
   }
   // ডেটা না থাকা → fail-closed deny
   return "deny";

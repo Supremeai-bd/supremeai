@@ -10,6 +10,7 @@ import {
 } from '../lib/edgeRuntime';
 import { handleAdminRealDataRoute } from '../lib/adminRealDataRoutes';
 import { resolveSupabaseAdmin } from '../lib/adminRealData';
+import { handleAdminToolAccessRoute } from '../lib/adminToolAccess';
 import { handleAdminTeamRoute } from '../lib/adminTeam';
 import { handleAdminModelRouterRoute } from '../lib/adminModelRouter';
 import { handleAdminBackupsRoute } from '../lib/adminBackups';
@@ -297,6 +298,10 @@ async function handleAdminRequest(
   const packages = await handleAdminPackagesRoute(path, request, env, audit, fetchImpl);
   if (packages) return packages;
 
+
+  // বাংলা মন্তব্য: admin auth ও write-audit-এর ভেতরেই policy SSOT সম্পাদনা।
+  const toolAccess = await handleAdminToolAccessRoute(path, request, env, audit, fetchImpl);
+  if (toolAccess) return toolAccess;
 
   const realData = await handleAdminRealDataRoute(path, request, env, upstreamOrigin, fetchImpl);
   if (realData) return realData;

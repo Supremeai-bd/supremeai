@@ -61,7 +61,69 @@ async function main() {
   const d2 = await policy.decideToolAccess({ role: "viewer", clientId: "c1", toolName: "action_deploy", staticAllows: false });
   assert.equal(d2, "deny", "static deny passes regardless of dynamic");
 
-  console.log("✅ ALL 8 TESTS PASSED — tool_access_policy Phase 1");
+  // বাংলা মন্তব্য: dashboard-এর out-of-process write TTL পেরোলে restart ছাড়াই কার্যকর।
+  const caps = await import("./src/dynamic/tool-capabilities.js");
+  process.env.CONTROL_PLANE_SUPABASE_URL = "https://control.example.test";
+  process.env.CONTROL_PLANE_SUPABASE_KEY = "test-key";
+  db.invalidateControlPlaneHealth();
+  const originalFetch = globalThis.fetch;
+  const originalNow = Date.now;
+  let now = originalNow();
+  let reads = 0;
+  let access = "restricted";
+  let grants: import("./src/dynamic/control-plane-db.js").ToolAccessGrant[] = [];
+  Date.now = () => now;
+  globalThis.fetch = async (input) => {
+    if (String(input).includes("tool_access_policy")) return Response.json(grants);
+    if (String(input).includes("tool_capabilities")) {
+      reads += 1;
+      return Response.json([{ pattern_type: "exact", pattern: "dashboard_probe", access,
+        risk_level: "R2", data_class: "internal", priority: 100 }]);
+    }
+    return Response.json([{ count: 1 }]);
+  };
+  try {
+    grants = [
+      { scope_type: "role", scope_value: "agent", tool_name: "probe", effect: "allow", priority: 999 },
+      { scope_type: "client", scope_value: "client-1", tool_name: "probe", effect: "deny", priority: 0 },
+    ];
+    assert.equal(await db.resolveToolAccess("agent", "client-1", "probe", "allow"), "deny", "client deny beats higher-priority role allow");
+    grants = [{ scope_type: "profile", scope_value: "other-profile", tool_name: "probe", effect: "allow", priority: 100 }];
+    assert.equal(await db.resolveToolAccess("agent", "client-1", "probe", "allow", "own-profile"), "deny", "another profile never grants access");
+    assert.equal(await db.resolveToolAccess("agent", "client-1", "probe", "allow", "other-profile"), "allow", "explicit matching profile works");
+    assert.equal(await policy.decideToolAccess({ role: "agent", clientId: "client-1", toolName: "probe", profile: "other-profile", staticAllows: false }), "deny", "hard denial cannot be bypassed");
+    caps.primeCapabilityCache();
+    assert.equal((await caps.getToolCapability("dashboard_probe")).access, "restricted");
+    assert.equal(reads, 1, "startup seed must not suppress DB read");
+    assert.equal(caps.getToolCapabilitySync("unlisted_tool").access, "restricted", "missing default never inherits a DB row");
+    access = "safe";
+    await Promise.all([caps.loadCapabilityRules(), caps.loadCapabilityRules()]);
+    assert.equal(reads, 1, "within TTL uses cache");
+    now += 30_001;
+    await Promise.all([caps.loadCapabilityRules(), caps.loadCapabilityRules()]);
+    assert.equal(reads, 2, "concurrent refresh coalesces into one DB read");
+    assert.equal(caps.getToolCapabilitySync("dashboard_probe").access, "safe", "external edit appears without restart");
+    assert.equal(caps.getToolCapabilitySync("unlisted_tool").access, "restricted", "unknown tool stays default-deny");
+    assert.equal((await caps.getCapabilityRegistryHealth()).source, "db");
+    caps.invalidateCapabilityCache();
+    await caps.loadCapabilityRules();
+    assert.equal(reads, 3, "explicit admin invalidation refreshes immediately");
+    globalThis.fetch = async () => new Response(null, { status: 503 });
+    now += 30_001;
+    caps.invalidateCapabilityCache();
+    db.invalidateControlPlaneHealth();
+    await caps.loadCapabilityRules();
+    assert.equal((await caps.getCapabilityRegistryHealth()).source, "seed", "outage reports actual seed source");
+    assert.equal(caps.getToolCapabilitySync("unlisted_tool").access, "restricted");
+  } finally {
+    globalThis.fetch = originalFetch;
+    Date.now = originalNow;
+    delete process.env.CONTROL_PLANE_SUPABASE_URL;
+    delete process.env.CONTROL_PLANE_SUPABASE_KEY;
+    caps.invalidateCapabilityCache();
+    db.invalidateControlPlaneHealth();
+  }
+  console.log("✅ 8 existing policy checks + 15 dashboard permission/cache assertions passed");
 }
 
 function makeFakeServer() {

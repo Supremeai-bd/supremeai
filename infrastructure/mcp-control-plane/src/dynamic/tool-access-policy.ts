@@ -24,6 +24,7 @@ export interface ToolAccessRequest {
   role: string | undefined;
   clientId: string | undefined;
   toolName: string;
+  profile?: string;
   /** Static classification fallback (classifyToolCapability থেকে আসে) */
   staticAllows: boolean;
 }
@@ -33,6 +34,8 @@ export interface ToolAccessRequest {
  * staticFallback দিয়ে আসে — dynamic layer খালি থাকলে সেটাই ফেরত (fail-closed safe)।
  */
 export async function decideToolAccess(req: ToolAccessRequest): Promise<ToolAccessDecision> {
+  // বাংলা মন্তব্য: dynamic allow কখনো static hard denial উল্টাবে না।
+  if (!req.staticAllows) return "deny";
   const health = await getControlPlaneHealth();
   // denyMode বা SSOT অনুপস্থিত → static fallback (dynamic নেই তাই static নীতি চলবে)
   if (!health.ssotAvailable || health.denyMode) {
@@ -42,7 +45,8 @@ export async function decideToolAccess(req: ToolAccessRequest): Promise<ToolAcce
     req.role,
     req.clientId,
     req.toolName,
-    req.staticAllows ? "allow" : "deny"
+    req.staticAllows ? "allow" : "deny",
+    req.profile
   );
 }
 
