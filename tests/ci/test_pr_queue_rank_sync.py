@@ -1355,3 +1355,95 @@ def test_completed_queue_refresh_reuses_trusted_engine_lock_and_bounded_landing_
     assert output.read_text().splitlines() == ["scripts/ci/sync_pr_queue_labels.py", "--live-queue", "--consolidate",
                                                "--no-follower-drain", "--labels-repo", "supremeai", "--repo", "supremeai"]
     assert "--check-pr" not in shlex.split(tick["run"])
+
+
+@pytest.mark.parametrize("change,behind,expected", [
+    ({}, 2, True),
+    ({}, 0, False),
+    ({"draft": True}, 2, False),
+    ({"mergeable": None}, 2, False),
+    ({"mergeable": False}, 2, False),
+    ({"state": "closed"}, 2, False),
+    ({"labels": [{"name": "queue:needs-fix"}]}, 2, False),
+    *[({"labels": [{"name": "queue:ci-failed"}, {"name": hold}]}, 2, False)
+      for hold in ["queue:needs-owner-review", "hold:needs-fix", "hold:custom", "queue:blocked", "queue:fold-conflict"]],
+    ({"base": {"ref": "release", "sha": "b" * 40}}, 2, False),
+    ({"head": {"sha": "a" * 40, "repo": {"full_name": "foreign/repo"}}}, 2, False),
+])
+def test_stale_ci_recovery_is_not_rank_or_approval_bypass(monkeypatch, change, behind, expected):
+    import json
+    m = _load_module()
+    pr = {"state": "open", "draft": False, "mergeable": True,
+          "labels": [{"name": "queue:ci-failed"}],
+          "head": {"sha": "a" * 40, "repo": {"full_name": "Supremeai-bd/supremeai"}},
+          "base": {"ref": "main", "sha": "b" * 40}, **change}
+    calls = []
+
+    def gh(args):
+        calls.append(args)
+        if "--method" in args:
+            return '{}'
+        if "/issues?" in args[1]:
+            return json.dumps([{"number": 1773, "pull_request": {}}])
+        if "/git/ref/" in args[1]:
+            return "c" * 40
+        if "/compare/" in args[1]:
+            assert args[1].endswith("a" * 40 + "..." + "c" * 40)
+            return json.dumps({"ahead_by": behind})
+        return json.dumps(pr)
+
+    monkeypatch.setattr(m, "_gh", gh)
+    assert m.recover_stale_ci("supremeai") == 0
+    writes = [c for c in calls if "--method" in c]
+    assert bool(writes) is expected
+    if expected:
+        assert writes == [["api", "--method", "PUT", "repos/Supremeai-bd/supremeai/pulls/1773/update-branch",
+                           "-f", "expected_head_sha=" + "a" * 40]]
+    assert not any("rerun" in c for c in calls)
+
+
+@pytest.mark.parametrize("mode", ["race", "dry", "write-error"])
+def test_stale_ci_recovery_race_dry_run_and_failure(monkeypatch, mode):
+    import json
+    import subprocess
+    m = _load_module()
+    reads = 0
+    writes = []
+    pr = {"state": "open", "draft": False, "mergeable": True,
+          "labels": [{"name": "queue:ci-failed"}],
+          "head": {"sha": "a" * 40, "repo": {"full_name": "Supremeai-bd/supremeai"}},
+          "base": {"ref": "main", "sha": "b" * 40}}
+
+    def gh(args):
+        nonlocal reads
+        if "--method" in args:
+            writes.append(args)
+            raise subprocess.CalledProcessError(1, "gh")
+        if "/issues?" in args[1]:
+            return json.dumps([{"number": 1773, "pull_request": {}}])
+        if "/git/ref/" in args[1]:
+            return "c" * 40
+        if "/compare/" in args[1]:
+            assert args[1].endswith("a" * 40 + "..." + "c" * 40)
+            return '{"ahead_by": 2}'
+        reads += 1
+        return json.dumps({**pr, "draft": True} if reads == 2 and mode == "race" else pr)
+
+    monkeypatch.setattr(m, "_gh", gh)
+    assert m.recover_stale_ci("supremeai", dry=mode == "dry") == (1 if mode == "write-error" else 0)
+    assert len(writes) == (1 if mode == "write-error" else 0)
+
+
+def test_stale_ci_recovery_cli_does_not_load_or_mutate_queue(monkeypatch):
+    m = _load_module()
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), "--recover-stale-ci", "--repo", "supremeai", "--dry-run"])
+    calls = []
+    monkeypatch.setattr(m, "recover_stale_ci", lambda repo, dry: calls.append((repo, dry)) or 0)
+
+    def forbidden():
+        pytest.fail("recovery must not load/rank/consolidate the queue")
+
+    monkeypatch.setattr(m, "load_queue", forbidden)
+    monkeypatch.setattr(m, "load_live_queue", forbidden)
+    assert m.main() == 0
+    assert calls == [("supremeai", True)]

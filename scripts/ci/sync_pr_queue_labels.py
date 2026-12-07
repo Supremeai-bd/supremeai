@@ -863,8 +863,56 @@ def build_flight_deck(entries: list[dict[str, Any]], candidate_files: set[str]) 
     return deck
 
 
+def recover_stale_ci(repo: str, dry: bool = False) -> int:
+    """বাংলা: failed PR-কে main দিই, green/approval নয়; unknown ও manual hold অপরিবর্তিত।"""
+    target = f"Supremeai-bd/{repo}"
+    candidates = _gh(["api", f"repos/{target}/issues?state=open&labels=queue:ci-failed&per_page=100"])
+    # বাংলা: PR payload-এর base.sha পুরোনো merge-base হতে পারে; live main ref-ই SSOT।
+    base = _gh(["api", f"repos/{target}/git/ref/heads/main", "--jq", ".object.sha"]).strip()
+    if not re.fullmatch(r"[0-9a-f]{40}", base):
+        raise ValueError("main ref unavailable")
+    failures = 0
+    for row in json.loads(candidates):
+        if "pull_request" not in row:
+            continue
+        number = int(row["number"])
+        try:
+            pr = json.loads(_gh(["api", f"repos/{target}/pulls/{number}"]))
+            labels = {label["name"] for label in pr["labels"]}
+            sha = pr["head"]["sha"]
+            if (
+                pr.get("state") != "open" or pr.get("draft") is not False
+                or pr.get("mergeable") is not True
+                or pr["base"]["ref"] != "main"
+                or pr["head"]["repo"]["full_name"] != target
+                or "queue:ci-failed" not in labels
+                or labels & HEAD_HOLD_LABELS
+                or any(label.startswith("hold:") for label in labels)
+                or not re.fullmatch(r"[0-9a-f]{40}", sha)
+            ):
+                continue
+            comparison = json.loads(_gh(["api", f"repos/{target}/compare/{sha}...{base}"]))
+            if not isinstance(comparison.get("ahead_by"), int) or comparison["ahead_by"] <= 0:
+                continue
+            # বাংলা: compare চলাকালে revision/hold বদলালে write নয়; API-ও expected head মেলায়।
+            fresh = json.loads(_gh(["api", f"repos/{target}/pulls/{number}"]))
+            if fresh != pr:
+                continue
+            if dry:
+                print(f"[dry] stale CI recovery: {repo}#{number}")
+                continue
+            _gh(["api", "--method", "PUT", f"repos/{target}/pulls/{number}/update-branch",
+                 "-f", f"expected_head_sha={sha}"])
+            print(f"::notice::Stale CI recovery updated {repo}#{number}; current-head CI still required.")
+        except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError):
+            failures += 1
+            print(f"::warning::Stale CI recovery unavailable for {repo}#{number}; no rerun or hold removal.", file=sys.stderr)
+    return 1 if failures else 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--recover-stale-ci", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--no-reconcile", action="store_true")
     parser.add_argument("--live-queue", action="store_true")
@@ -888,6 +936,10 @@ def main() -> int:
     args = parser.parse_args()
     if args.sync_after_check and args.check_pr is None:
         parser.error("--sync-after-check requires --check-pr")
+    if args.recover_stale_ci:
+        if args.repo not in KNOWN_REPOS:
+            parser.error("unknown recovery repo")
+        return recover_stale_ci(args.repo, args.dry_run)
     dry = args.dry_run
     reconcile = not args.no_reconcile
     entries = load_live_queue() if args.live_queue else load_queue()
