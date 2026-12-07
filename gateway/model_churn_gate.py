@@ -47,12 +47,32 @@ CLI (eval lane)::
 
     python -m gateway.model_churn_gate --ledger gateway/model_churn_baseline.json \
         --candidate candidate.json    # exit 0 = allow, 2 = block, 3 = config error
+
+Candidate-artifact convention + CI wiring (2026-12-07, dead-code audit WIRE)
+---------------------------------------------------------------------------
+- **What is a bump:** a PR that changes a *selection slot* (``default``,
+  ``fast``, ``coding``, ``vision``) of an existing provider in
+  ``gateway/model_registry.json`` from one model id to another. Fallback-chain
+  edits, new providers and removed slots have no incumbent to compare against;
+  they are reported, not gated. (``DEFAULT_REGISTRY`` in ``model_registry.py``
+  is only the seed — the JSON is merged over it and wins at runtime.)
+- **Where the evidence lives:** the bump author commits one candidate artifact
+  per ``(new model, replaced model)`` pair under
+  ``gateway/model_churn_candidates/*.json`` (file name free; suggested
+  ``<new-model-id>.json``), and the ledger must hold a measured entry for the
+  replaced model. One artifact covers every slot the same swap touches.
+- ``--diff-check --base-ref <sha>`` (Tier 1 PR step): every slot change needs a
+  matching artifact that the budget evaluation ALLOWS. Missing artifact,
+  missing baseline or a budget breach without a quality case → exit 2.
+- ``--check`` (fast guard lane, no git): the committed ledger is valid and
+  every committed candidate artifact still evaluates to ALLOW.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import subprocess  # nosec B404 - fixed argv `git show`, no shell
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -66,6 +86,13 @@ DIFF_CHURN_RATIO_MAX = 2.0      # >2x diff churn blocks
 # Verdict kinds.
 ALLOW = "allow"
 BLOCK = "block"
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+LEDGER_PATH = Path("gateway/model_churn_baseline.json")
+REGISTRY_PATH = Path("gateway/model_registry.json")
+CANDIDATE_DIR = Path("gateway/model_churn_candidates")
+#: Registry slots whose model id is a bump when it changes.
+GATED_SLOTS = ("default", "fast", "coding", "vision")
 
 _REQUIRED_CANDIDATE_FIELDS = ("model_id", "baseline_id", "output_tokens", "diff_files_changed", "task_set_id")
 _REQUIRED_BASELINE_FIELDS = ("output_tokens", "diff_files_changed", "task_set_id")
@@ -177,11 +204,182 @@ def evaluate_bump(candidate: dict, ledger: dict) -> ChurnVerdict:
     return ChurnVerdict(False, BLOCK, str(candidate["model_id"]), baseline_id, reasons, metrics)
 
 
+# ── candidate-artifact convention + registry bump detection ──────────────────
+
+
+@dataclass(frozen=True)
+class SlotChange:
+    provider: str
+    slot: str
+    old_model: str
+    new_model: str
+
+
+def registry_slot_changes(old: dict, new: dict) -> tuple[list[SlotChange], list[str]]:
+    """Return (gated slot changes, informational notes) between two registries."""
+    changes: list[SlotChange] = []
+    notes: list[str] = []
+    for provider, new_cfg in sorted(new.items()):
+        if provider.startswith("_") or not isinstance(new_cfg, dict):
+            continue
+        old_cfg = old.get(provider)
+        if not isinstance(old_cfg, dict):
+            notes.append(f"new provider {provider!r} (no incumbent; not gated)")
+            continue
+        for slot in GATED_SLOTS:
+            before, after = old_cfg.get(slot), new_cfg.get(slot)
+            if before and after and before != after:
+                changes.append(SlotChange(provider, slot, str(before), str(after)))
+            elif before and not after:
+                notes.append(f"{provider}.{slot} removed (was {before!r}; not gated)")
+        if old_cfg.get("fallback") != new_cfg.get("fallback"):
+            notes.append(f"{provider}.fallback chain changed (not gated)")
+    return changes, notes
+
+
+def load_candidates(root: Path = REPO_ROOT) -> tuple[dict[tuple[str, str], dict], list[str]]:
+    """Load committed candidate artifacts keyed by (model_id, baseline_id)."""
+    found: dict[tuple[str, str], dict] = {}
+    errors: list[str] = []
+    directory = root / CANDIDATE_DIR
+    if not directory.is_dir():
+        return found, errors
+    for path in sorted(directory.glob("*.json")):
+        rel = path.relative_to(root).as_posix()
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            errors.append(f"{rel}: unreadable/invalid JSON: {exc}")
+            continue
+        if not isinstance(doc, dict) or not doc.get("model_id") or not doc.get("baseline_id"):
+            errors.append(f"{rel}: must be an object with model_id and baseline_id")
+            continue
+        key = (str(doc["model_id"]), str(doc["baseline_id"]))
+        if key in found:
+            errors.append(f"{rel}: duplicate artifact for {key[0]!r} replacing {key[1]!r}")
+            continue
+        found[key] = doc
+    return found, errors
+
+
+def _verdict_line(verdict: ChurnVerdict) -> str:
+    return f"{verdict.kind.upper()} {verdict.model_id} (replacing {verdict.baseline_id}): {'; '.join(verdict.reasons)}"
+
+
+def run_check(root: Path = REPO_ROOT) -> list[str]:
+    """Fast-lane gate: ledger valid + every committed candidate still ALLOWs."""
+    try:
+        ledger = load_ledger(root / LEDGER_PATH)
+    except (OSError, ValueError) as exc:
+        return [f"ledger {LEDGER_PATH}: {exc}"]
+    candidates, failures = load_candidates(root)
+    for doc in candidates.values():
+        verdict = evaluate_bump(doc, ledger)
+        if not verdict.allowed:
+            failures.append(_verdict_line(verdict))
+    return failures
+
+
+def run_diff_check(old_registry: dict, new_registry: dict, root: Path = REPO_ROOT) -> tuple[list[str], list[str]]:
+    """PR gate: every registry slot bump needs an ALLOWed candidate artifact.
+
+    Returns (failures, informational lines).
+    """
+    changes, notes = registry_slot_changes(old_registry, new_registry)
+    info = list(notes)
+    if not changes:
+        return [], info
+    try:
+        ledger = load_ledger(root / LEDGER_PATH)
+    except (OSError, ValueError) as exc:
+        return [f"ledger {LEDGER_PATH}: {exc}"], info
+    candidates, failures = load_candidates(root)
+    pairs: dict[tuple[str, str], list[str]] = {}
+    for change in changes:
+        pairs.setdefault((change.new_model, change.old_model), []).append(f"{change.provider}.{change.slot}")
+    for (new_model, old_model), slots in sorted(pairs.items()):
+        doc = candidates.get((new_model, old_model))
+        where = ", ".join(slots)
+        if doc is None:
+            failures.append(
+                f"bump {old_model!r} -> {new_model!r} ({where}) has no candidate artifact: commit "
+                f"{CANDIDATE_DIR.as_posix()}/<file>.json with model_id={new_model!r}, "
+                f"baseline_id={old_model!r} (schema in this module's docstring), and make sure "
+                f"{LEDGER_PATH.as_posix()} has a measured entry for {old_model!r}"
+            )
+            continue
+        verdict = evaluate_bump(doc, ledger)
+        line = f"{_verdict_line(verdict)} [{where}]"
+        (info if verdict.allowed else failures).append(line)
+    return failures, info
+
+
+def _registry_at(ref: str, root: Path = REPO_ROOT) -> dict:
+    """Registry JSON at a git ref; an absent file means "no incumbents" ({})."""
+    proc = subprocess.run(  # nosec B603 B607 - fixed argv, no shell
+        ["git", "show", f"{ref}:{REGISTRY_PATH.as_posix()}"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        if "does not exist" in proc.stderr or "exists on disk, but not in" in proc.stderr:
+            return {}
+        raise ValueError(f"git show {ref}:{REGISTRY_PATH.as_posix()} failed: {proc.stderr.strip()}")
+    data = json.loads(proc.stdout)
+    if not isinstance(data, dict):
+        raise ValueError("registry root must be an object")  # noqa: TRY004 - caller maps ValueError to a config error
+    return data
+
+
+def _report(title: str, failures: list[str], info: list[str]) -> int:
+    for line in info:
+        print(f"[model-churn] {line}")
+    if failures:
+        print(f"[model-churn] {title}: BLOCK — {len(failures)} problem(s)")
+        for line in failures:
+            print(f"  - {line}")
+        return 2
+    print(f"[model-churn] {title}: OK")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Token-churn regression gate for model bumps (#1662)")
-    parser.add_argument("--ledger", required=True, help="path to model_churn_baseline.json")
-    parser.add_argument("--candidate", required=True, help="path to candidate evaluation artifact JSON ('-' for stdin)")
+    parser.add_argument("--ledger", help="path to model_churn_baseline.json")
+    parser.add_argument("--candidate", help="path to candidate evaluation artifact JSON ('-' for stdin)")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="CI fast lane: committed ledger valid + every committed candidate artifact ALLOWs",
+    )
+    parser.add_argument(
+        "--diff-check",
+        action="store_true",
+        help="PR gate: registry slot bumps since --base-ref need an ALLOWed candidate artifact",
+    )
+    parser.add_argument("--base-ref", help="git ref of the PR base (with --diff-check)")
     args = parser.parse_args(argv)
+
+    if args.check:
+        return _report("check", run_check(), [])
+
+    if args.diff_check:
+        if not args.base_ref:
+            print("BLOCK (config error): --diff-check needs --base-ref", file=sys.stderr)
+            return 3
+        try:
+            old_registry = _registry_at(args.base_ref)
+            new_registry = json.loads((REPO_ROOT / REGISTRY_PATH).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            print(f"BLOCK (config error): {exc}", file=sys.stderr)
+            return 3
+        failures, info = run_diff_check(old_registry, new_registry)
+        return _report(f"diff-check vs {args.base_ref[:12]}", failures, info)
+
+    if not args.ledger or not args.candidate:
+        parser.error("--ledger and --candidate are required (or use --check / --diff-check)")
 
     try:
         ledger = load_ledger(args.ledger)

@@ -67,6 +67,10 @@ WATCH_PATHS: dict[str, tuple[str, ...]] = {
         "scripts/deploy/", "scripts/ci/render_trigger_deploy.py", "docs/DISASTER_RECOVERY_RUNBOOK.md",
         "docs/runbooks/", "docs/reviews/", ".github/workflows/unified-pipeline.yml",
     ),
+    "model_churn_gate.py": (
+        "gateway/model_churn_gate.py", "gateway/model_churn_baseline.json",
+        "gateway/model_churn_candidates/", "gateway/model_registry.json",
+    ),
     "openapi_breaking_guard.py": ("api-schemas/", "gateway/", "core/"),
     "contract_codegen_guard.py": ("api-schemas/", "core/", "gateway/"),
     "contract_parity_guard.py": ("core/", "gateway/"),

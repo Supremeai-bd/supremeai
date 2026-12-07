@@ -37,7 +37,7 @@
 
 > **হালনাগাদ (ব্যাচ ১):** এই branch-এ 59টা মডিউল (15,387 লাইন) মুছে ফেলা হয়েছে; এর মধ্যে ২টা খালি package marker (`scripts/docs/__init__.py`, `scripts/tenant/__init__.py`)। পূর্ণ তালিকায় এগুলো ~~কাটা~~ ✂️ চিহ্নিত, আর CSV-তে `status=removed_batch1`। মোছার পর guardian অনুযায়ী unreachable **437 থেকে 378**। বিস্তারিত ১০ নম্বর অংশে।
 >
-> **হালনাগাদ (ব্যাচ ২–৭):** ব্যাচ ২-এ আরও 31টা (§১২), ব্যাচ ৩-এ 54টা (§১৩), ব্যাচ ৪-এ 35টা (§১৪), ব্যাচ ৫-এ 49টা (§১৫), ব্যাচ ৬-এ 18টা (§১৬) আর ব্যাচ ৭-এ 48টা (§১৭) মডিউল মোছা হয়েছে। এখন unreachable **114** (শুরুতে ছিল 437; §১৮–§১৯-এ guard wire হয়েছে)। CSV-তে `status=removed_batch2/3/4/5/6/7`।
+> **হালনাগাদ (ব্যাচ ২–৭):** ব্যাচ ২-এ আরও 31টা (§১২), ব্যাচ ৩-এ 54টা (§১৩), ব্যাচ ৪-এ 35টা (§১৪), ব্যাচ ৫-এ 49টা (§১৫), ব্যাচ ৬-এ 18টা (§১৬) আর ব্যাচ ৭-এ 48টা (§১৭) মডিউল মোছা হয়েছে। এখন unreachable **112** (শুরুতে ছিল 437; §১৮–§২০-এ guard wire হয়েছে)। CSV-তে `status=removed_batch2/3/4/5/6/7`।
 
 ## ২. কীভাবে মাপা হয়েছে
 
@@ -1460,8 +1460,7 @@ Mirror registry হালনাগাদ: `scripts/ci/mirror_registry.json` থ�
 **এখনো wire করা হয়নি, মালিকের সিদ্ধান্ত বা আলাদা কাজ লাগবে:**
 
 - ~~`drill_preflight` আর `rollback_rehearsal_preflight`~~: §১৯-এ wire হয়েছে।
-- `gateway/model_churn_gate.py`: model bump-এর candidate artifact কোথায় থাকবে সেই নিয়ম আগে ঠিক করতে হবে।
-- `coverage_quality_gate` + `coverage_cache_keys`: full-suite job-এ `--cov` আর threshold-এর সিদ্ধান্ত লাগবে।
+- ~~`gateway/model_churn_gate.py`~~ আর ~~`coverage_quality_gate`~~: §২০-এ wire হয়েছে। `coverage_cache_keys`-এর রায় এখন DEL (§২০)।
 - `injection_canaries`: আসলে `tests/test_browser_injection_canary.py` থেকে আগেই টেস্ট হয়। রায় WIRE নয়, "টেস্ট-কভারড"।
 
 ## ১৯. WIRE: backup-drill ও rollback-rehearsal preflight CI-তে যুক্ত
@@ -1484,3 +1483,41 @@ Mirror registry হালনাগাদ: `scripts/ci/mirror_registry.json` থ�
 - **CSV:** দুটো preflight `wired_ci`। unreachable **117 → 114**।
 
 **#1833-এর CI ফিক্স (merge-এর আগে ওই PR-এই যোগ হয়েছিল):** `test_runners.py` বদলানোয় Tier 1-এর changed-file Semgrep স্ক্যান তার পুরোনো `shell=True` ধরেছিল (`supremeai-no-shell-true`)। `run_command` এখন argv list (বা `shlex`-split string) নেয়, `shutil.which` দিয়ে executable খোঁজে (Windows `.cmd` shim কাজ করে) আর `shell=False` চালায়। ruff/mypy কলের `| head` / `| tail` pipe ruff-এর exit code আর mypy-র পুরো আউটপুট লুকিয়ে রাখত, সেটাও সারানো হয়েছে। import-এর সময় `find_spec("backend.core.config")` crash করত (`backend` প্যাকেজ নেই), সেটাও ঠিক করা হয়েছে। টেস্ট: `tests/test_runners_run_command_no_shell.py` (৫টা)।
+
+## ২০. WIRE: model-bump token-churn gate আর coverage gate
+
+মালিক বলেছেন দুটোই জরুরি, আর প্রস্তাবিত পথে বাস্তবায়ন করতে।
+
+### ২০.১ `gateway/model_churn_gate.py` (#1662)
+
+gate-টা নিজে ঠিক ছিল (fail-closed, টেস্ট আছে), কিন্তু candidate artifact কোথায় থাকবে আর "model bump" মানে কী, তা কোথাও লেখা ছিল না। তাই কেউ চালাত না। এখনকার নিয়ম:
+
+- **bump মানে:** `gateway/model_registry.json`-এ কোনো বিদ্যমান provider-এর `default`, `fast`, `coding` বা `vision` slot-এর মডেল বদলানো। fallback chain, নতুন provider বা slot মুছে ফেলা gate হয় না, শুধু রিপোর্ট হয়, কারণ সেখানে তুলনা করার মতো আগের মডেল নেই।
+- **প্রমাণ কোথায়:** `gateway/model_churn_candidates/*.json`। প্রতিটা `(নতুন মডেল, পুরোনো মডেল)` জোড়ার জন্য একটা ফাইল লাগে; একই বদল একাধিক slot-এ হলে একটাই যথেষ্ট। পুরোনো মডেলের মাপা baseline থাকতে হবে `gateway/model_churn_baseline.json`-এ। নিয়মগুলো ফোল্ডারের `README.md`-তে লেখা আছে।
+- **`--diff-check --base-ref <PR base>`:** Tier 1 Fast Safety Gate-এ নতুন step, শুধু PR-এ চলে। artifact না থাকলে, baseline না থাকলে, বা budget ভাঙলে (output token +30%-এর বেশি বা diff churn 2×-এর বেশি) আর quality comparison না থাকলে PR আটকায়।
+- **`--check`:** fast guard lane-এ চলে। ledger আর সব committed artifact প্রতিবার আবার যাচাই হয়।
+- **খেয়াল রাখুন:** ledger এখন খালি। তাই পরের মডেল-বদলের PR-এ আগে পুরোনো মডেলের মাপ ledger-এ দিতে হবে। এটা gate-এর ইচ্ছাকৃত fail-closed আচরণ; gate কখনো নিজে সংখ্যা বানায় না।
+- **টেস্ট:** `tests/test_model_churn_gate.py`-এ ১০টা নতুন (মোট ৩১)।
+
+### ২০.২ `scripts/ci/coverage_quality_gate.py`
+
+- **সমস্যা:** ci.yml বাদ যাওয়ার পর কোনো workflow `--cov` চালাত না। তার ওপর `backend/` → `core/` রিনেমের পর `coverage_policy.yaml`-এর বেশিরভাগ glob (`api/…`, `services/…`, `tools/…`) আর `core/.coveragerc`-এর `source` তালিকা অস্তিত্বহীন path-এ নির্দেশ করত।
+- **wiring:** nightly `full-suite-ratchet` job (`ops-maintenance.yml`) এখন একই রানে `--cov=core --cov-config=core/.coveragerc --cov-append` দিয়ে তিনটা suite মাপে, তারপর `coverage json` আর এই gate চালায়। gate step `if: always()`, তাই known-red ratchet ফেল করলেও coverage-এর ফল আলাদাভাবে পাওয়া যায়। coverage.json artifact হিসেবে আপলোড হয়। timeout 45 থেকে 60 মিনিট করা হয়েছে।
+- **policy glob:** সব এখন repo-root relative (`core/...`)। `api/auth/**` হয়েছে `core/api/routes/auth*` আর `admin_auth*`, `core/queue/**` হয়েছে `core/task_queue/**`, আর `services/usage*` বাদ গেছে কারণ মডিউলটা আর নেই।
+- **সৎ মাপ:** সিআই-এর মতো করে লোকালে চালানো হয়েছে। ১৬,২৪২টা টেস্ট পাস করেছে, ১,১৭৩টা ফাইল মাপা হয়েছে, সময় লেগেছে ~১৭ মিনিট।
+
+  | tier | মাপা | আগের threshold | নতুন threshold |
+  |---|---:|---:|---:|
+  | overall | 60.72% | 43 | **57** |
+  | critical | 80.99% (87 ফাইল) | 60 | **76** |
+  | important | 62.79% (439 ফাইল) | 38 | **59** |
+
+  threshold শুধু বাড়ানো হয়েছে, মাপের চেয়ে ~৪ পয়েন্ট নিচে, যাতে regression ধরা পড়ে। প্রথম nightly রান সংখ্যাগুলো নিশ্চিত করলে আরও বাড়ানো যাবে।
+- **টেস্ট:** `tests/ci/test_coverage_gate_wiring.py` (৬টা) পিন করে যে প্রতিটা policy glob অন্তত একটা আসল ফাইলে মেলে, `.coveragerc` `core` মাপে আর তার omit path-গুলো আছে, আর nightly job সত্যিই `--cov` দেয় এবং gate চালায়।
+- guard register 14 → 13।
+
+### ২০.৩ `scripts/ci/coverage_cache_keys.py`: রায় এখন DEL
+
+এটা ছিল per-group coverage matrix-এর cache key। সেই matrix আর তার planner (`plan_backend_test_groups`) দুটোই মুছে গেছে। CLI-র `--all` আর `--group` দুটোই ওই planner import করে, তাই দুই মোডেই `ModuleNotFoundError` দেয়। nightly coverage এখন একটা job-এ চলে, তাই cache key-এর দরকার নেই। পরের delete ব্যাচে টেস্টসহ মোছার প্রস্তাব।
+
+- **CSV:** `model_churn_gate` আর `coverage_quality_gate` এখন `wired_ci`, `coverage_cache_keys`-এর verdict DEL। unreachable **114 → 112**।
