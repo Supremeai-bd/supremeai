@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+# বাংলা (dual-import guard — #1754 defect 1): engine/sessionmaker singleton
+# দুটি instance-এ থাকলে connection pool দ্বিগুণ ও engine state বিভক্ত হয়।
+# উভয় নামে একই module alias।
+import sys as _sys
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -16,6 +20,13 @@ from core.config import settings
 from core.degraded_mode import allow_db_degradation
 from core.monitoring.logging_config import logger
 from core.secret_utils import unwrap_secret
+
+_sys.modules.setdefault("database.session", _sys.modules[__name__])
+_sys.modules.setdefault("core.database.session", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("database") or _sys.modules.get("core.database")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("database", _parent_pkg)
+    _sys.modules.setdefault("core.database", _parent_pkg)
 
 
 # বাংলা মন্তব্য: কানেকশন স্ট্রিংয়ে postgresql:// বা postgres:// থাকলে তা asyncpg-এর জন্য postgresql+asyncpg:// দিয়ে প্রতিস্থাপন করা হচ্ছে
