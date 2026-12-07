@@ -14,15 +14,6 @@ from unittest.mock import MagicMock
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-
-def _bootstrap():
-    os.environ.setdefault("OPENROUTER_API_KEY", "")
-    os.environ.setdefault("HF_API_KEY", "")
-    os.environ.setdefault("OLLAMA_URL", "http://127.0.0.1:11434")  # is_local()
-
-
-_bootstrap()
-
 import pytest  # noqa: E402
 
 from core.persistence import pooled_pg  # noqa: E402

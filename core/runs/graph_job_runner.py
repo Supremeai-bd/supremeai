@@ -30,7 +30,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from core.monitoring.logging_config import logger
-from core.runs.stategraph import StateGraphError
+from core.runs.stategraph import StateGraphError, map_graph_final_state
 
 #: বাংলা: একসাথে ট্র্যাক করা active job-সীমা (মেমরি-বাজেট; 512MB compliance)।
 _ACTIVE_MAX = 500
@@ -41,35 +41,6 @@ _STREAM_POLL_SECONDS = 1.0
 _STREAM_MAX_SECONDS = 900.0
 
 _TERMINAL_STATUSES = ("completed", "failed")
-
-
-def map_graph_final_state(final: dict[str, Any]) -> dict[str, Any]:
-    """Graph final state → ``execute_task`` contract mapping।
-
-    বাংলা: orchestrator-এর ম্যাপিংয়ের হুবহু প্রতিরূপ — additive ``engine``/
-    ``attempts`` key সহ; ভবিষ্যতে orchestrator এটিকে reuse করতে পারে।
-    """
-    raw = final.get("raw") or {}
-    attempts = int(final.get("attempts", 0)) + 1
-    if raw.get("success"):
-        return {
-            "success": True,
-            "completed": True,
-            "current_step": "completed",
-            "result": raw.get("text", ""),
-            "cost": raw.get("cost", 0.0),
-            "provider": raw.get("provider"),
-            "engine": "stategraph",
-            "attempts": attempts,
-        }
-    return {
-        "success": False,
-        "result": raw.get("error", "Unknown upstream error"),
-        "cost": raw.get("cost", 0.0),
-        "provider": raw.get("provider"),
-        "engine": "stategraph",
-        "attempts": attempts,
-    }
 
 
 class GraphJobRunner:

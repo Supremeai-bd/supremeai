@@ -45,6 +45,36 @@ def list_append_reducer(current: list[Any] | None, new_items: list[Any] | Any) -
     return base
 
 
+def map_graph_final_state(final: dict[str, Any]) -> dict[str, Any]:
+    """Map a graph final state to the ``execute_task`` result contract.
+
+    SSOT (issue #1796): the orchestrator's graph path and the long-task runner
+    both translate engine output with the exact same additive ``engine`` /
+    ``attempts`` keys — one implementation, two consumers.
+    """
+    raw = final.get("raw") or {}
+    attempts = int(final.get("attempts", 0)) + 1
+    if raw.get("success"):
+        return {
+            "success": True,
+            "completed": True,
+            "current_step": "completed",
+            "result": raw.get("text", ""),
+            "cost": raw.get("cost", 0.0),
+            "provider": raw.get("provider"),
+            "engine": "stategraph",
+            "attempts": attempts,
+        }
+    return {
+        "success": False,
+        "result": raw.get("error", "Unknown upstream error"),
+        "cost": raw.get("cost", 0.0),
+        "provider": raw.get("provider"),
+        "engine": "stategraph",
+        "attempts": attempts,
+    }
+
+
 class CompiledGraph:
     """Executable graph compiled from a StateGraph specification."""
 
