@@ -474,7 +474,7 @@ _পুরো তালিকা নিচের ৮ নম্বর অংশ�
 | 174 | ~~`scripts/ci/compose_touching_declaration.py`~~ ✂️ | 79 | 🔴 মুছুন | atomic_claim.sh-এর জন্য touching-declaration composer — atomic_claim.sh এটা কল করে না | scripts/ci/atomic_claim.sh --files |  |  |
 | 175 | ~~`scripts/ci/config_registry_evidence.py`~~ ✂️ | 99 | 🟠 ডুপ্লিকেট | config registry evidence (83% কোড মিল) | scripts.ci.check_config_contract |  | 3 |
 | 176 | ~~`scripts/ci/controller_evidence_verify.py`~~ ✂️ | 197 | 🔴 মুছুন | controller evidence verifier (plan draft) | scripts.ci.publish_ci_attestation |  |  |
-| 177 | `scripts/ci/coverage_cache_keys.py` | 298 | 🔵 Wire করুন | per-group coverage cache keys — coverage_quality_gate-এর সাথী | coverage_quality_gate-এর সাথে একসাথে wire করুন | ✅ |  |
+| 177 | ~~`scripts/ci/coverage_cache_keys.py`~~ ✂️ | 298 | 🔴 মুছুন (§২০.৩, §২১) | per-group coverage cache keys — coverage_quality_gate-এর সাথী | coverage_quality_gate-এর সাথে একসাথে wire করুন | ✅ |  |
 | 178 | `scripts/ci/coverage_quality_gate.py` | 206 | 🔵 Wire করুন | CI-তে এখন কোনো coverage মাপা হয় না (--cov নেই); এই tiered gate সেই ঘাটতি পূরণ করে | full-suite job-এ pytest --cov + এই gate চালান | ✅ | 1 |
 | 179 | `scripts/ci/create_cross_repo_patch.py` | 118 | 🟢 আসলে লাইভ | cross-repo patch helper — rules.yml ও .githooks/pre-push নির্দেশ দেয় | guardian-এ githooks/constitution dispatcher যোগ করুন | ✅ |  |
 | 180 | `scripts/ci/create_group_issue.py` | 262 | 🟢 আসলে লাইভ | rules.yml: group issue এই template দিয়েই বানাতে হবে | guardian-এ constitution dispatcher যোগ করুন |  | 1 |
@@ -1521,3 +1521,25 @@ gate-টা নিজে ঠিক ছিল (fail-closed, টেস্ট আ�
 এটা ছিল per-group coverage matrix-এর cache key। সেই matrix আর তার planner (`plan_backend_test_groups`) দুটোই মুছে গেছে। CLI-র `--all` আর `--group` দুটোই ওই planner import করে, তাই দুই মোডেই `ModuleNotFoundError` দেয়। nightly coverage এখন একটা job-এ চলে, তাই cache key-এর দরকার নেই। পরের delete ব্যাচে টেস্টসহ মোছার প্রস্তাব।
 
 - **CSV:** `model_churn_gate` আর `coverage_quality_gate` এখন `wired_ci`, `coverage_cache_keys`-এর verdict DEL। unreachable **114 → 112**।
+
+## ২১. WIRE: scheduled-job প্রার্থী + `coverage_cache_keys` মোছা
+
+মালিক বলেছেন §২০-এর শেষের দুটো প্রস্তাবই করতে: scheduled-job প্রার্থীদের `ops-maintenance`-এ আনা, আর `coverage_cache_keys` মুছে ফেলা। প্রতিটা প্রার্থী আগে চালিয়ে আর তার ইনপুট-উৎস যাচাই করে ঠিক করা হয়েছে কোথায় বসবে। সব nightly-তে ঢোকানো হয়নি, কারণ যে job পড়ার মতো কিছু পায় না সেটা শুধু সবুজ দেখায়, কিছু মাপে না।
+
+| মডিউল | কোথায় wire হলো | কেন এভাবে |
+|---|---|---|
+| `scripts/ops/zero_cost_capacity_probe.py` | `ops-maintenance` → `zero-cost-capacity-probe` (nightly `0 21 * * *` + arm) | প্রতিটা key দিয়ে provider-এর **models** endpoint-এ একটা GET। completion কখনো নয়, তাই token খরচ শূন্য। key-এর মান কখনো ছাপা হয় না, শুধু সংখ্যা আর env-এর নাম। `--strict`: একটাও keyed free surface না থাকলে job লাল, কারণ তখন router-এর হাতে কোনো ফ্রি ক্ষমতা নেই। কোনো একটা surface EXPIRED/CHALLENGED হলে শুধু warning annotation। রিপোর্ট step summary আর artifact-এ যায়। |
+| `scripts/scout/run_scout.py` | `ops-maintenance` → `ecosystem-scout` (nightly + arm) | **বাগ ধরা পড়েছে:** `--no-mock` একটা unofficial Heroku API ডাকত, যেটা Heroku free tier বন্ধ হওয়ার (2022) পর থেকে মৃত, আর যেকোনো error-এ চুপচাপ mock data ফেরত দিত। ফলে "আসল" রানও আসলে mock দেখাত। এখন অফিসিয়াল GitHub REST Search API ব্যবহার হয় (গত সপ্তাহে তৈরি, সবচেয়ে বেশি star), শুধু stdlib দিয়ে, workflow token-এ। fetch ব্যর্থ হলে `ScoutFetchError` ওঠে আর CLI exit 3 দেয়। mock-এ নীরবে ফেরা বন্ধ। পুরোনো কোডে `topics`-এ `currentPeriodStars` বসানোর ভুলও ঠিক হয়েছে। job শুধু রিপোর্ট দেয়, issue খোলে না (Roadmap v2 §4.2)। লোকালে আসল রান: 15টা পাওয়া গেছে, 8টা recommendation। |
+| `scripts/eval/cost_per_task.py` | `run_all_guards.py` fast lane, `--self-test` (PR-time, শুধু নিজের ফাইল বদলালে) | stdlib, offline, deterministic। nightly-তে পড়ার মতো telemetry নেই: Supabase `task_outcomes` টেবিলে **0 row** (read-only query, 2026-12-07)। তাই PR-time self-test-ই সঠিক জায়গা, যাতে খরচের হিসাব নীরবে ভাঙতে না পারে। |
+| `scripts/eval/feedback_to_eval.py` | একই (fast lane `--self-test`) | PII redaction (email, phone, bearer token, API key) pin হয়। `feedback_events`-এ **0 row**, আর তার schema (`feedback_type`/`weight`) এই script-এর record (`rating`/`correction`/`prompt`) থেকে আলাদা। live feed বানানো আলাদা কাজ। |
+
+### ২১.১ `scripts/db/validate_retrieval.py`: wire করা হয়নি (owner-সিদ্ধান্ত)
+
+`--dsn` মোড `knowledge_chunks` টেবিল query করে। read-only Supabase যাচাইয়ে (project `xtvkltzmberxekoamala`) দেখা গেছে টেবিলটা **নেই**। pgvector আছে, আর কাছাকাছি টেবিল `knowledge_base`-এ মাত্র **3 row, 0 embedding**। তাই nightly gate বানালে প্রথম দিন থেকেই লাল হবে, অথচ কোনো আসল regression থাকবে না। পথ তিনটা: (ক) script-কে `knowledge_base`-এ আনা আর embedding ভরা, (খ) `--endpoint` মোডে live retrieval API-র বিরুদ্ধে চালানো, (গ) RAG store তৈরি না হওয়া পর্যন্ত রেখে দেওয়া। CSV-তে `open`-ই থাকল, প্রমাণসহ।
+
+### ২১.২ `scripts/ci/coverage_cache_keys.py` মোছা
+
+§২০.৩-এর রায় অনুযায়ী মুছে ফেলা হয়েছে, সাথে নিজের টেস্ট `core/tests/scripts/test_coverage_cache_keys.py` আর `core/tests/scripts/test_coverage_planner_group_scopes.py`। দ্বিতীয়টার একমাত্র assertion `coverage_cache_keys.resolve_group_scope` ডাকত, আর planner না থাকায় সেটা কখনো collect-ই হতো না। `core/tests/conftest.py`-এর সংশ্লিষ্ট collect-gate, `config/ci/full-suite-baseline.json`-এর known-red এন্ট্রি (core 79 → 78), test_parity আর silent-errors baseline থেকেও এন্ট্রি সরানো হয়েছে। `core/tests/scripts/test_plan_backend_test_groups.py` রাখা হয়েছে: সেটা module-level skip-এ থামে, coverage_cache_keys import-এ পৌঁছায় না, আর planner নিয়ে সিদ্ধান্ত আলাদা।
+
+- **টেস্ট:** নতুন `tests/ci/test_scheduled_candidates_wiring.py` (১৫টা, network ছাড়া, `urlopen` monkeypatch করা)। এটা pin করে: search query, payload mapping, token header, fetch ব্যর্থ হলে mock না দেওয়া, CLI exit 3, job দুটোর main-only/read-only/SHA-pin শর্ত, আর eval self-test roster-এ আছে কিনা। `test_maintenance_dispatch_selection.py`-এর `CRON_COMMON`-এ নতুন দুটো job যোগ হয়েছে।
+- **CSV:** চারটা `wired_ci`, `coverage_cache_keys` হলো `removed_wiring4`, `validate_retrieval`-এর প্রমাণ হালনাগাদ হয়েছে। unreachable **112 → 107**। guardian baseline 486 → 481।

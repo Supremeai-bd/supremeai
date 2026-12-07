@@ -156,10 +156,6 @@ if not any(
 ):
     collect_ignore.append("services/test_integration_layer_live_llm.py")
 
-# CI-plane আর্টিফ্যাক্ট — planner script ছাড়া GROUPS scope অমীমাংসেয়।
-if not (_REPO_ROOT / "scripts" / "ci" / "plan_backend_test_groups.py").exists():
-    collect_ignore.append("scripts/test_coverage_planner_group_scopes.py")
-
 # বাংলা (M17 born-broken orphan harness): integration/test_integration_suite.py-র
 # fixtures (created_agent / sample_agent_config / created_conversation) এই লেআউটের
 # কোথাও সংজ্ঞায়িত নয় → collection-ই error, বাকি টেস্ট /api/v1 auth/agent payload-এ

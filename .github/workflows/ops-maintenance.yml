@@ -159,7 +159,7 @@ on:
       # বাংলা মন্তব্য (#1496): load-locust আগেই disabled; তার no-op input slot পুনঃব্যবহার।
       # সুনির্দিষ্ট comma-delimited job ID, spaces ছাড়া; deep-audit tier স্বয়ংক্রিয়।
       arms:
-        description: 'নির্বাচিত dispatch arm IDs (যেমন db-schema-contract,ai-safety,free-tier-watch); খালি মানে কোনো arm নয়'
+        description: 'নির্বাচিত dispatch arm IDs (যেমন db-schema-contract,ai-safety,free-tier-watch,zero-cost-capacity-probe,ecosystem-scout); খালি মানে কোনো arm নয়'
         required: false
         default: ''
         type: string
@@ -2701,6 +2701,139 @@ jobs:
           --summary "$GITHUB_STEP_SUMMARY"
           --telegram-state ~/.supremeai/free_tier_watch_state.json
 
+  # 2026-12-07 (dead-code audit WIRE, #892): zero-cost capacity ladder. One GET
+  # per configured key on each provider's *models* endpoint — never a
+  # completion, so no token is spent. Reports per-surface ALIVE / EXPIRED (401,
+  # 403) / CHALLENGED (429) and the routing ladder (paid stays blocked). Key
+  # values are never printed (only counts + env names). `--strict` makes the
+  # job red only when NO keyed free-tier surface is configured at all, which
+  # means the router has nothing free to route to; per-surface trouble is a
+  # warning annotation, not a failure.
+  zero-cost-capacity-probe:
+    name: "Zero-Cost Capacity Probe (models endpoints, no token spend)"
+    if: >-
+      github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',zero-cost-capacity-probe,'))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - name: Self-test (secret masking, status classification)
+        run: python scripts/ops/zero_cost_capacity_probe.py --self-test
+      - name: Probe free-tier surfaces (live, read-only)
+        env:
+          # Infisical supplies the provider key pools; repo secrets are the fallback.
+          INFISICAL_HOST: https://app.infisical.com
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+          INFISICAL_ALLOW_EMPTY: "1"
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
+        run: |
+          set -o pipefail
+          code=0
+          python scripts/runtime/infisical_bootstrap.py \
+            python scripts/ops/zero_cost_capacity_probe.py --live --json --strict \
+            > zero_cost_capacity.json || code=$?
+          python - <<'EOF'
+          import json
+          import os
+          out = []
+          try:
+              data = json.load(open("zero_cost_capacity.json", encoding="utf-8"))
+          except (OSError, ValueError) as exc:
+              data = None
+              out.append(f"## Zero-cost capacity\n\nNo report produced ({type(exc).__name__}).")
+          if data is not None:
+              out.append("## Zero-cost capacity\n\n| surface | kind | keys | status | latency |\n| --- | --- | --- | --- | --- |")
+              for row in data["surfaces"]:
+                  latency = f"{row['latency_ms']} ms" if row.get("latency_ms") is not None else "-"
+                  out.append(f"| `{row['surface']}` | {row['kind']} | {row['configured_keys']} | {row['status']} | {latency} |")
+                  if row["status"] in ("EXPIRED", "CHALLENGED", "UNKNOWN") and row["configured_keys"]:
+                      print(f"::warning::zero-cost surface {row['surface']}: {row['status']} {row['detail']}".strip())
+              out.append("\n| rung | surfaces |\n| --- | --- |")
+              out.extend(f"| {name} | {surfaces} |" for name, surfaces, _rule in data["ladder"])
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write("\n".join(out) + "\n")
+          EOF
+          if [ "$code" -eq 2 ]; then
+            echo "::error::No keyed zero-cost surface is configured - the router has no free capacity."
+          fi
+          exit "$code"
+      - name: Upload capacity report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: zero-cost-capacity-${{ github.run_id }}
+          path: zero_cost_capacity.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # 2026-12-07 (dead-code audit WIRE, #892): Ecosystem Scout discovery (#4055).
+  # Real fetch = official GitHub REST Search API (repos created in the last
+  # week, most stars) with the workflow token; the dead Heroku "trending" API
+  # and its silent mock fallback are gone, so a failed fetch is exit 3, never
+  # a fake report. Report-only: recommendations go to the step summary + an
+  # artifact for auditor review — this job never opens issues (Roadmap v2 §4.2).
+  ecosystem-scout:
+    name: "Ecosystem Scout (GitHub discovery, report-only)"
+    if: >-
+      github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',ecosystem-scout,'))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - name: Run scout (weekly window, top 15)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/scout/run_scout.py --no-mock --since weekly --limit 15 --output scout_report.json
+      - name: Summarise recommendations
+        if: always()
+        run: |
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          try:
+              data = json.load(open("scout_report.json", encoding="utf-8"))
+          except (OSError, ValueError) as exc:
+              print(f"## Ecosystem Scout\n\nNo report produced ({type(exc).__name__}).")
+              raise SystemExit(0)
+          recs = data["recommendations"]
+          print(f"## Ecosystem Scout\n\nsource={data['source']} since={data['since']} "
+                f"fetched={data['fetched']} unique={data['unique']} recommended={len(recs)}\n")
+          print("| repo | stars | score | gap |\n| --- | ---: | ---: | --- |")
+          for rec in recs:
+              f = rec.get("finding", {})
+              gap = (f.get("gap_analysis") or {}).get("gap", "?")
+              print(f"| [{f.get('repo_name')}]({f.get('repo_url')}) | {f.get('stars', 0)} | {rec.get('score', 0):.3f} | {gap} |")
+          EOF
+      - name: Upload scout report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ecosystem-scout-${{ github.run_id }}
+          path: scout_report.json
+          if-no-files-found: ignore
+          retention-days: 14
+
   garak-redteam:
     name: "Weekly LLM red-team lane (garak toolchain + probe inventory)"
     # hierarchy-exception: weekly garak red-team schedule lane (isolated toolchain validation)
@@ -2974,7 +3107,8 @@ jobs:
             daily-10am-bdt-health-report, test-local-runner, evaluate-opportunistic-audit, execute-opportunistic-audit-local, execute-opportunistic-audit-cloud-fallback,
             redis-quota-monitor, garak-redteam, tracker-freshness, run-guards-registry-check, rate-limit-inventory,
             memory-backend-census, apply-agent-rule-proposals, pr-queue-rank-sync, script-index-auto-regen,
-            env-example-auto-sync, docs-auto-regen, free-tier-watch]
+            env-example-auto-sync, docs-auto-regen, free-tier-watch,
+            zero-cost-capacity-probe, ecosystem-scout]
     # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
