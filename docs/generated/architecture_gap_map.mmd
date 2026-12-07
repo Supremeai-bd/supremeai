@@ -322,6 +322,7 @@ flowchart TD
         gateway__memory_gate["gateway.memory_gate · 1 modules"]
         gateway__metrics_exporter["gateway.metrics_exporter · 1 modules"]
         gateway__middleware["gateway.middleware · 4 modules"]
+        gateway__model_churn_gate["gateway.model_churn_gate · 1 modules"]
         gateway__model_horizon["gateway.model_horizon · 1 modules"]
         gateway__model_registry["gateway.model_registry · 1 modules"]
         gateway__prompt_injection["gateway.prompt_injection · 1 modules"]
@@ -336,7 +337,7 @@ flowchart TD
         scripts__advanced_analysis["scripts.advanced_analysis · 10 modules"]
         scripts__agents["scripts.agents · 19 modules"]
         scripts__backup["scripts.backup · 3 modules"]
-        scripts__ci["scripts.ci · 201 modules"]
+        scripts__ci["scripts.ci · 202 modules"]
         scripts__db["scripts.db · 2 modules"]
         scripts__deploy["scripts.deploy · 4 modules"]
         scripts__devops["scripts.devops · 2 modules"]
@@ -423,7 +424,6 @@ flowchart TD
         gateway__agents__workers__synaptic_dream["gateway.agents.workers.synaptic_dream"]
         gateway__contracts["gateway.contracts"]
         gateway__gateway_shield_reference["gateway.gateway_shield_reference"]
-        gateway__model_churn_gate["gateway.model_churn_gate"]
         scripts__advanced_analysis__hardcode_config_scanner["scripts.advanced_analysis.hardcode_config_scanner"]
         scripts__agents__agent_identity["scripts.agents.agent_identity"]
         scripts__agents__automation_watchdog["scripts.agents.automation_watchdog"]
@@ -446,7 +446,8 @@ flowchart TD
         scripts__backup__superai_backup_manager["scripts.backup.superai_backup_manager"]
         scripts__billing["scripts.billing"]
         scripts__billing__quota_enforcer["scripts.billing.quota_enforcer"]
-        _more["… 74 more (see JSON)"]
+        scripts__bots["scripts.bots"]
+        _more["… 72 more (see JSON)"]
     end
 
     class @__githooks/pre-push live;
@@ -761,6 +762,7 @@ flowchart TD
     class gateway__memory_gate live;
     class gateway__metrics_exporter live;
     class gateway__middleware live;
+    class gateway__model_churn_gate live;
     class gateway__model_horizon live;
     class gateway__model_registry live;
     class gateway__prompt_injection live;
@@ -816,7 +818,6 @@ flowchart TD
     class gateway__agents__workers__synaptic_dream dead;
     class gateway__contracts dead;
     class gateway__gateway_shield_reference dead;
-    class gateway__model_churn_gate dead;
     class scripts__advanced_analysis__hardcode_config_scanner dead;
     class scripts__agents__agent_identity dead;
     class scripts__agents__automation_watchdog dead;
@@ -839,4 +840,5 @@ flowchart TD
     class scripts__backup__superai_backup_manager dead;
     class scripts__billing dead;
     class scripts__billing__quota_enforcer dead;
+    class scripts__bots dead;
     class _more dead;

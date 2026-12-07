@@ -16,6 +16,14 @@ This version:
    drift (or a broken combine), not a perfect score.
 3. Emits evidence — matched file/statement counts per tier plus the worst
    offenders (most missed lines), so CI logs show real numbers.
+
+Caller (2026-12-07, dead-code audit WIRE): the nightly ``full-suite-ratchet``
+job in ``.github/workflows/ops-maintenance.yml`` runs every suite with
+``--cov=core --cov-config=core/.coveragerc`` from the repo root, then
+``coverage json`` and this gate. coverage.json keys are therefore repo-root
+relative (``core/llm/x.py``) and so are the policy globs; the ``backend/``
+spelling below is kept only for old artifacts. Wiring is pinned by
+``tests/ci/test_coverage_gate_wiring.py``.
 """
 
 import argparse

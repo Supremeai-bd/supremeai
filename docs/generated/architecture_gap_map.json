@@ -387,13 +387,13 @@
   },
   "graph": {
     "modules": 1938,
-    "edges": 5245,
+    "edges": 5249,
     "edge_kinds": {
-      "dispatch": 216,
+      "dispatch": 218,
       "dynamic": 5,
       "import": 4304,
       "shell": 25,
-      "string": 695
+      "string": 697
     }
   },
   "entrypoints": {
@@ -444,9 +444,9 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1824,
-    "unreachable": 114,
-    "reachable_pct": 94.1
+    "reachable": 1826,
+    "unreachable": 112,
+    "reachable_pct": 94.2
   },
   "gaps": {
     "dangling_references": [],
@@ -859,7 +859,6 @@
     "gateway.agents.workers.synaptic_dream",
     "gateway.contracts",
     "gateway.gateway_shield_reference",
-    "gateway.model_churn_gate",
     "scripts.advanced_analysis.hardcode_config_scanner",
     "scripts.agents.agent_identity",
     "scripts.agents.automation_watchdog",
@@ -888,7 +887,6 @@
     "scripts.ci.check_hardcoded_deployment_config",
     "scripts.ci.check_required_secrets",
     "scripts.ci.coverage_cache_keys",
-    "scripts.ci.coverage_quality_gate",
     "scripts.ci.federation_satellite_sync",
     "scripts.ci.generate_gateway_keys",
     "scripts.ci.generate_route_graph",

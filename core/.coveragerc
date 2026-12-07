@@ -5,17 +5,15 @@
 # pyproject.toml উভয়ের সাথে consistent।
 
 [run]
-# memory added 2026-09-15 (PR-CI measurement integrity): backend/memory/ was
-# a measurement blind spot — CI's --cov list never included it. This local
-# source list mirrors the CI contract (see ci.yml pytest --cov comment).
-# NOTE (#1580 audit): ci.yml is retired and no workflow runs --cov today, so
-# this is a local-only measurement config until a coverage job is re-wired.
+# 2026-12-07 (dead-code audit WIRE — coverage gate re-wired): the nightly
+# `full-suite-ratchet` job in ops-maintenance.yml now runs every suite with
+# `--cov=core --cov-config=core/.coveragerc` FROM THE REPO ROOT, and
+# scripts/ci/coverage_quality_gate.py evaluates the result against
+# scripts/ci/coverage_policy.yaml. All paths here are therefore repo-root
+# relative. The old list (core, api, tools, ws, workers, memory relative to the
+# retired backend/ root) matched nothing after the backend/ → core/ rename —
+# api/tools/ws/workers/memory all live under core/ now.
 source = core
-       api
-       tools
-       ws
-       workers
-       memory
 branch = True
 omit =
     */site-packages/*
@@ -24,14 +22,8 @@ omit =
     */__pycache__/*
     */migrations/*
     */alembic/*
+    */alembic_migrations/*
     */__init__.py
-    tools/cli.py
-    core/worker_main.py
-    # in-package test file — never CI-collected (uses the repo-root `backend.`
-    # import prefix); a functional CI-collected twin lives at
-    # tests/memory/test_memory_pkg_integrity.py. Measuring a test FILE as
-    # production coverage is noise, not honesty.
-    memory/test_hierarchical_tree.py
 
 [report]
 exclude_lines =
@@ -49,18 +41,10 @@ exclude_lines =
 
 omit =
     core/constants.py
-    core/telemetry.py
     core/base.py
     core/logging_config.py
-    core/logging.py
     core/exceptions.py
     core/playwright_manager.py
-    api/__init__.py
-    api/v1/__init__.py
-    api/routes/__init__.py
-    tools/__init__.py
-    ws/__init__.py
-    workers/__init__.py
 
 [html]
 directory = htmlcov

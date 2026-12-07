@@ -162,6 +162,11 @@ GUARDS: list[list[str]] = [
     # evidence-log section, or removing the `rollback_service` lane fails here.
     ["python", "scripts/backup/drill_preflight.py", "--check"],
     ["python", "scripts/deploy/rollback_rehearsal_preflight.py", "--check"],
+    # 2026-12-07 (dead-code audit, WIRE verdict): token-churn gate for model
+    # bumps (#1662). `--check` re-validates the committed ledger and every
+    # candidate artifact in gateway/model_churn_candidates/; the per-PR bump
+    # detection (`--diff-check --base-ref`) runs as its own Tier 1 step.
+    ["python", "gateway/model_churn_gate.py", "--check"],
     # Inventory itself: every guard must have a caller (see the tool's docstring).
     ["python", "scripts/ci/guard_inventory.py", "--check"],
     # বাংলা মন্তব্য (#1102): token clone gate-এর পাশাপাশি canonical vocabulary-ও অক্ষত রাখি।
