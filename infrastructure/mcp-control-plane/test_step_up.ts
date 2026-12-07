@@ -24,7 +24,7 @@ const T0 = 1_700_000_000_000; // স্থির ভিত্তি-সময়
 const stepOf = (ms: number) => Math.floor(ms / 1000 / 30);
 const codeAt = (ms: number) => generateTotpCode(SECRET, stepOf(ms));
 
-import { createChecker } from "./test_assert.js";
+import { createChecker } from "./test-assert.js";
 
 const checker = createChecker();
 const check = checker.check.bind(checker);

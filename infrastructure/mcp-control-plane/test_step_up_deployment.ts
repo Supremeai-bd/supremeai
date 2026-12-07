@@ -15,7 +15,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { createChecker } from "./test_assert.js";
+import { createChecker } from "./test-assert.js";
 
 const SECRET = "JBSWY3DPEHPK3PXP";
 const T0 = 1_700_000_000_000;
