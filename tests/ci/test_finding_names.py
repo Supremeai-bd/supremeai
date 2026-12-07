@@ -16,7 +16,9 @@ One of the 13 stays `Finding`: `core/tools/gap_finder/models.py`, whose class
 already the local single source of truth for that package, so renaming it would
 be the only one of these thirteen renames with no reader benefit.
 
-The other 12 are renamed for the checker that produces them.
+The other 12 are renamed for the checker that produces them. (Two of those
+scripts, pydantic_schema_consistency_checker.py and autonomous_audit.py, were
+later deleted as dead code.)
 """
 
 from __future__ import annotations
@@ -28,12 +30,10 @@ from class_rename_support import ROOT, classes_in, modules_declaring
 
 RENAMED = {
     "scripts/validate_schemas.py": "SchemaValidationFinding",
-    "scripts/advanced_analysis/pydantic_schema_consistency_checker.py": "PydanticConsistencyFinding",
     "scripts/advanced_analysis/config_single_source_enforcer.py": "ConfigSourceFinding",
     "scripts/advanced_analysis/error_handling_consistency_checker.py": "ErrorHandlingFinding",
     "scripts/quality/regression_scanner.py": "RegressionFinding",
     "scripts/ci/project_health_check.py": "HealthCheckFinding",
-    "scripts/ci/autonomous_audit.py": "AutonomousAuditFinding",
     "scripts/governance/lint_plans.py": "PlanLintFinding",
     "scripts/ai/change_impact_detector.py": "ChangeImpactFinding",
     "scripts/ops/pre_merge_guard.py": "PreMergeFinding",
@@ -62,8 +62,8 @@ def test_each_checker_has_its_own_finding_name(rel, name):
 
 
 @pytest.mark.tier1
-def test_the_twelve_renamed_names_are_distinct():
-    assert len(set(RENAMED.values())) == 12
+def test_the_renamed_names_are_distinct():
+    assert len(set(RENAMED.values())) == len(RENAMED)
 
 
 @pytest.mark.tier1
@@ -79,14 +79,11 @@ def test_the_gap_finder_package_still_shares_its_own_finding():
 
 
 @pytest.mark.tier1
-def test_the_two_test_modules_that_imported_the_old_name_were_updated():
+def test_the_test_module_that_imported_the_old_name_was_updated():
+    # autonomous_audit.py and its test were later deleted as dead code.
     schemas_test = (ROOT / "tests/test_validate_schemas.py").read_text(encoding="utf-8")
     assert "SchemaValidationFinding as Finding" in schemas_test, (
         "tests/test_validate_schemas.py no longer aliases the rename"
-    )
-    audit_test = (ROOT / "tests/test_autonomous_audit.py").read_text(encoding="utf-8")
-    assert "aa.AutonomousAuditFinding" in audit_test, (
-        "tests/test_autonomous_audit.py still refers to the old module-qualified name"
     )
 
 

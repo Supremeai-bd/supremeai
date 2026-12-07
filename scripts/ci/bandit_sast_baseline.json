@@ -834,9 +834,6 @@
   "scripts/agents/mcp_tower_client.py": {
    "B110": 4
   },
-  "scripts/agents/pr_lifecycle_guard.py": {
-   "B310": 1
-  },
   "scripts/agents/priority_queue_ledger.py": {
    "B404": 1,
    "B603": 2,
@@ -915,12 +912,6 @@
   "scripts/benchmark/superai_load_tester.py": {
    "B310": 2
   },
-  "scripts/billing/fraud_detector.py": {
-   "B112": 1
-  },
-  "scripts/billing/usage_reporter.py": {
-   "B105": 1
-  },
   "scripts/bridge/bridge_intake.py": {
    "B110": 1,
    "B310": 2,
@@ -934,11 +925,6 @@
    "B110": 1,
    "B310": 3,
    "B324": 1,
-   "B404": 1,
-   "B603": 1,
-   "B607": 1
-  },
-  "scripts/ci/audit_suite.py": {
    "B404": 1,
    "B603": 1,
    "B607": 1
@@ -965,11 +951,6 @@
    "B105": 1,
    "B404": 1,
    "B603": 1
-  },
-  "scripts/ci/build_release_evidence.py": {
-   "B404": 1,
-   "B603": 1,
-   "B607": 1
   },
   "scripts/ci/build_status_proof.py": {
    "B404": 1,
@@ -1066,13 +1047,6 @@
    "B603": 4,
    "B607": 1
   },
-  "scripts/ci/federation_ci_watchdog.py": {
-   "B101": 59,
-   "B310": 1,
-   "B404": 1,
-   "B603": 1,
-   "B607": 1
-  },
   "scripts/ci/federation_satellite_sync.py": {
    "B101": 20,
    "B110": 2,
@@ -1094,11 +1068,6 @@
   "scripts/ci/generate_types.py": {
    "B101": 16
   },
-  "scripts/ci/group_closeout_janitor.py": {
-   "B110": 2,
-   "B404": 1,
-   "B603": 1
-  },
   "scripts/ci/hourly_satellite_batcher.py": {
    "B101": 53
   },
@@ -1115,11 +1084,6 @@
    "B110": 1,
    "B404": 1,
    "B603": 1
-  },
-  "scripts/ci/issue_router.py": {
-   "B404": 1,
-   "B603": 3,
-   "B607": 2
   },
   "scripts/ci/issue_template_guard.py": {
    "B101": 13
@@ -1156,11 +1120,6 @@
    "B603": 4,
    "B607": 1
   },
-  "scripts/ci/merge_train_rollup.py": {
-   "B404": 1,
-   "B603": 2,
-   "B607": 1
-  },
   "scripts/ci/mirror_issue_to_open.py": {
    "B310": 1
   },
@@ -1191,11 +1150,6 @@
   "scripts/ci/pr_improvement_regression_guard.py": {
    "B101": 17,
    "B105": 1
-  },
-  "scripts/ci/pr_patch_recorder.py": {
-   "B101": 7,
-   "B404": 1,
-   "B603": 1
   },
   "scripts/ci/probe_live_status_453.py": {
    "B105": 1,
@@ -1327,12 +1281,6 @@
    "B603": 2,
    "B607": 2
   },
-  "scripts/devops/_audit.py": {
-   "B310": 4
-  },
-  "scripts/devops/check_render_status.py": {
-   "B113": 1
-  },
   "scripts/devops/cloud_watchman.py": {
    "B404": 1,
    "B603": 1,
@@ -1378,9 +1326,6 @@
   },
   "scripts/operations/operational_truth_db.py": {
    "B608": 1
-  },
-  "scripts/ops/actions_quota_check.py": {
-   "B310": 1
   },
   "scripts/ops/audit/system_defect_scan_2026_09_16.py": {
    "B404": 1,
@@ -1520,9 +1465,6 @@
    "B311": 15,
    "B608": 1
   },
-  "scripts/security/auto_repair_cloudflare_vault.py": {
-   "B310": 4
-  },
   "scripts/security/auto_secret_rotate.py": {
    "B105": 1
   },
@@ -1605,15 +1547,6 @@
   "issue": 1809,
   "reconciled_dated": "2026-12-06",
   "relocations": [
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/devops/_audit.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B310": 4
-    },
-    "to": "scripts/devops/_audit.py"
-   },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
     "from": "scripts/ops/deploy/add_secrets_to_infisical.py",
@@ -1706,15 +1639,6 @@
    },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/security/auto_repair_cloudflare_vault.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B310": 4
-    },
-    "to": "scripts/security/auto_repair_cloudflare_vault.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
     "from": "scripts/ops/security/auto_secret_rotate.py",
     "reconciled": "2026-12-04",
     "rules": {
@@ -1770,15 +1694,6 @@
      "B310": 2
     },
     "to": "scripts/maintenance/check_infisical_vault_synth.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/devops/check_render_status.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B113": 1
-    },
-    "to": "scripts/devops/check_render_status.py"
    },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
@@ -1888,15 +1803,6 @@
      "B603": 1
     },
     "to": "scripts/security/find_dead_code.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/billing/fraud_detector.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B112": 1
-    },
-    "to": "scripts/billing/fraud_detector.py"
    },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
@@ -2145,15 +2051,6 @@
    },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/billing/usage_reporter.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B105": 1
-    },
-    "to": "scripts/billing/usage_reporter.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
     "from": "scripts/ops/security/verify_token_rotation.py",
     "reconciled": "2026-12-04",
     "rules": {
@@ -2166,9 +2063,9 @@
   "tool": "bandit",
   "tool_version": "1.9.4",
   "totals": {
-   "files": 412,
-   "findings_in_baseline": 2080,
-   "pairs": 767
+   "files": 398,
+   "findings_in_baseline": 1975,
+   "pairs": 737
   }
  }
 }

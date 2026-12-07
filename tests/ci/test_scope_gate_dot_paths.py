@@ -151,7 +151,6 @@ def test_graph_parent_relative_script_hints_preserve_reachability(prefix):
     "scripts/ci/ai_pr_evaluator.py",
     "scripts/ci/security_gate.py",
     "scripts/ci/sprawl_guard.py",
-    "scripts/ci/audit_suite.py",
     "scripts/ci/architecture_gap_guardian.py",
     "scripts/ci/bandit_sast_guard.py",
     ".github/scripts/constitution/gates.py",

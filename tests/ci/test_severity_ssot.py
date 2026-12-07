@@ -109,15 +109,6 @@ def test_security_auditor_keeps_its_uppercase_finding_scale():
     assert 'CRITICAL = "CRITICAL"' in src and 'HIGH = "HIGH"' in src
 
 
-@pytest.mark.tier1
-def test_pydantic_checker_keeps_its_glyph_values():
-    """The glyphs are rendered with f-strings, so the values must not change."""
-    rel = "scripts/advanced_analysis/pydantic_schema_consistency_checker.py"
-    assert _declares(rel, "FindingSeverity")
-    assert not _declares(rel, "Severity")
-    src = _src(rel)
-    assert "🔴" in src and "🟡" in src and "🟢" in src
-
 
 # ── Only one Severity declaration survives ──────────────────────────────────
 
