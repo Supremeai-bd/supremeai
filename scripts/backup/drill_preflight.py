@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Backup & restore drill preflight (Wave 0.2 — issue #1230).
 
-docs/deployment/BACKUP_RESTORE_DRILL.md-এর নিয়ম: "A drill that has never been
+docs/DISASTER_RECOVERY_RUNBOOK.md (DR / Supabase PITR runbook)-এর নিয়ম: "A drill that has never been
 restored is a rumour" — আর "A drill without written evidence did not happen".
 এই harness ওই rule কে executable করে:
 
@@ -9,9 +9,16 @@ restored is a rumour" — আর "A drill without written evidence did not happe
 * যে জিনিসগুলো owner drill-time-এ সেট করবে (DB URL ইত্যাদি) সেগুলো info —
   মান কখনো print/লগ হয় না, শুধু presence;
 * ``--template`` দিলে তারিখ-স্ট্যাম্প করা drill-log টেমপ্লেট প্রিন্ট করে —
-  ওটাই BACKUP_RESTORE_DRILL.md-র "## Drill log" section-এ append হবে;
+  ওটাই DISASTER_RECOVERY_RUNBOOK.md-র "## Drill log" section-এ append হবে;
 * ``--self-test`` synthetic fixture-এর বিপরীতে harness-এর নিজের লজিক
   যাচাই করে (network-free, CI-safe)।
+* ``--check`` = self-test + আসল tree-তে blocking preflight (read-only,
+  network-free) — ``scripts/ci/run_all_guards.py``-র fast lane এটা চালায়, তাই
+  runbook rename/marker মুছে গেলে PR-এই ধরা পড়ে (2026-12-07 dead-code audit WIRE)।
+
+2026-12-07: path গুলো আগে ``docs/deployment/BACKUP_RESTORE_DRILL.md`` /
+``ROLLBACK_PROCEDURE.md``-এ ছিল — ওই ফাইল কখনো tree-তে আসেনি, তাই preflight
+সবসময় FAIL করত। এখন বাস্তব runbook-এ নির্দেশ করে।
 
 Stdlib-only — backup tooling-এর কোনো dependency টানে না।
 
@@ -19,6 +26,7 @@ Usage:
     python scripts/backup/drill_preflight.py             # preflight run
     python scripts/backup/drill_preflight.py --template  # print log template
     python scripts/backup/drill_preflight.py --self-test # verify the harness
+    python scripts/backup/drill_preflight.py --check     # self-test + preflight (CI)
 """
 
 from __future__ import annotations
@@ -31,10 +39,10 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-DRILL_DOC = Path("docs/deployment/BACKUP_RESTORE_DRILL.md")
-ROLLBACK_DOC = Path("docs/deployment/ROLLBACK_PROCEDURE.md")
+DRILL_DOC = Path("docs/DISASTER_RECOVERY_RUNBOOK.md")
+ROLLBACK_DOC = Path("docs/runbooks/rollback.md")
 BACKUP_TOOL_DIR = Path("scripts/backup")
-REQUIRED_DOC_MARKERS = ("Quarterly restore drill", "RTO", "## Drill log")
+REQUIRED_DOC_MARKERS = ("RPO", "RTO", "## Drill log")
 EXPECTED_BACKUP_TOOLS = ("superai_backup_manager.py", "auto_firestore_backup.py")
 DB_URL_ENV_VARS = (
     "SUPABASE_DATABASE_URL_POOLER",
@@ -141,7 +149,7 @@ def render_template(now: datetime | None = None) -> str:
 
 | Field | Value |
 | --- | --- |
-| Trigger | quarterly cadence (BACKUP_RESTORE_DRILL.md §Quarterly restore drill) |
+| Trigger | monthly cadence (DISASTER_RECOVERY_RUNBOOK.md §৪ sign-off) |
 | Freeze point (main SHA) | `<fill: git rev-parse HEAD>` |
 | Infisical export timestamp | `<fill>` |
 | Scratch target | `supremeai-drill-<date>` (NEVER production) |
@@ -149,8 +157,8 @@ def render_template(now: datetime | None = None) -> str:
 | Restore elapsed | `<fill>` |
 | /health/ready after boot | `<fill: response or FAIL>` |
 | Seeded login + chat round-trip | `<fill: PASS/FAIL>` |
-| RTO | `<fill>` (target ≤ 2h) |
-| RPO | `<fill>` (target ≤ 24h daily / ≤ 5min PITR) |
+| RTO | `<fill>` (runbook target < 15 min) |
+| RPO | `<fill>` (runbook target < 2 min with PITR; nightly `db-backup.yml` dump otherwise) |
 | Schema drift noted | `<fill: none or list>` |
 
 **Verdict:** `<PASS / PASS-with-notes / FAIL — follow-up issue(s)>`
@@ -179,7 +187,7 @@ def self_test() -> int:
         # 2. doc present but missing the drill-log marker → fail
         (root / DRILL_DOC).parent.mkdir(parents=True, exist_ok=True)
         (root / DRILL_DOC).write_text(
-            "Quarterly restore drill — RTO targets only (no log section)",
+            "RPO / RTO targets only (no log section)",
             encoding="utf-8",
         )
         if check_drill_doc(root).ok:
@@ -187,7 +195,7 @@ def self_test() -> int:
 
         # 3. full fixture → blocking checks green; template renders dated
         (root / DRILL_DOC).write_text(
-            "# Drill\n\nQuarterly restore drill\n\nRTO\n\n## Drill log\n",
+            "# Drill\n\nRPO\n\nRTO\n\n## Drill log\n",
             encoding="utf-8",
         )
         (root / ROLLBACK_DOC).parent.mkdir(parents=True, exist_ok=True)
@@ -227,10 +235,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--self-test", action="store_true", help="verify harness logic (CI-safe)"
     )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="CI gate: self-test, then the read-only preflight on the real tree",
+    )
     args = parser.parse_args(argv)
 
     if args.self_test:
         return self_test()
+
+    if args.check and self_test() != 0:
+        return 1
 
     if args.template:
         print(render_template())
@@ -250,7 +266,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     print(
         "PREFLIGHT OK — procedure prerequisites present. Execute the drill per "
-        "docs/deployment/BACKUP_RESTORE_DRILL.md and append the --template log with evidence."
+        f"{DRILL_DOC} and append the --template log with evidence."
     )
     return 0
 

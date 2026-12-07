@@ -37,7 +37,7 @@
 
 > **হালনাগাদ (ব্যাচ ১):** এই branch-এ 59টা মডিউল (15,387 লাইন) মুছে ফেলা হয়েছে; এর মধ্যে ২টা খালি package marker (`scripts/docs/__init__.py`, `scripts/tenant/__init__.py`)। পূর্ণ তালিকায় এগুলো ~~কাটা~~ ✂️ চিহ্নিত, আর CSV-তে `status=removed_batch1`। মোছার পর guardian অনুযায়ী unreachable **437 থেকে 378**। বিস্তারিত ১০ নম্বর অংশে।
 >
-> **হালনাগাদ (ব্যাচ ২–৭):** ব্যাচ ২-এ আরও 31টা (§১২), ব্যাচ ৩-এ 54টা (§১৩), ব্যাচ ৪-এ 35টা (§১৪), ব্যাচ ৫-এ 49টা (§১৫), ব্যাচ ৬-এ 18টা (§১৬) আর ব্যাচ ৭-এ 48টা (§১৭) মডিউল মোছা হয়েছে। এখন unreachable **117** (শুরুতে ছিল 437; §১৮-এ একটা guard wire হয়েছে)। CSV-তে `status=removed_batch2/3/4/5/6/7`।
+> **হালনাগাদ (ব্যাচ ২–৭):** ব্যাচ ২-এ আরও 31টা (§১২), ব্যাচ ৩-এ 54টা (§১৩), ব্যাচ ৪-এ 35টা (§১৪), ব্যাচ ৫-এ 49টা (§১৫), ব্যাচ ৬-এ 18টা (§১৬) আর ব্যাচ ৭-এ 48টা (§১৭) মডিউল মোছা হয়েছে। এখন unreachable **114** (শুরুতে ছিল 437; §১৮–§১৯-এ guard wire হয়েছে)। CSV-তে `status=removed_batch2/3/4/5/6/7`।
 
 ## ২. কীভাবে মাপা হয়েছে
 
@@ -1459,7 +1459,28 @@ Mirror registry হালনাগাদ: `scripts/ci/mirror_registry.json` থ�
 
 **এখনো wire করা হয়নি, মালিকের সিদ্ধান্ত বা আলাদা কাজ লাগবে:**
 
-- `drill_preflight` আর `rollback_rehearsal_preflight`: দুটোর `--self-test` পাস করে। কিন্তু আসল preflight যেসব ফাইলের ওপর নির্ভর করে সেগুলো রেপোতে নেই: `docs/deployment/BACKUP_RESTORE_DRILL.md`, `ROLLBACK_PROCEDURE.md`, `.github/workflows/ci-deploy-production.yml`, `docs/audits/`। আগে পাথগুলো ঠিক করতে হবে (যেমন `docs/runbooks/rollback.md`, `db-backup.yml`, `unified-pipeline.yml`)।
+- ~~`drill_preflight` আর `rollback_rehearsal_preflight`~~: §১৯-এ wire হয়েছে।
 - `gateway/model_churn_gate.py`: model bump-এর candidate artifact কোথায় থাকবে সেই নিয়ম আগে ঠিক করতে হবে।
 - `coverage_quality_gate` + `coverage_cache_keys`: full-suite job-এ `--cov` আর threshold-এর সিদ্ধান্ত লাগবে।
 - `injection_canaries`: আসলে `tests/test_browser_injection_canary.py` থেকে আগেই টেস্ট হয়। রায় WIRE নয়, "টেস্ট-কভারড"।
+
+## ১৯. WIRE: backup-drill ও rollback-rehearsal preflight CI-তে যুক্ত
+
+দুটো harness-ই এমন ফাইলের দিকে তাকাত যা রেপোতে কখনো ছিল না (`docs/deployment/BACKUP_RESTORE_DRILL.md`, `ROLLBACK_PROCEDURE.md`, `.github/workflows/ci-deploy-production.yml`, `docs/audits/`)। তাই আসল preflight সবসময় FAIL করত, আর কেউ এদের ডাকত না।
+
+- **আসল লক্ষ্যে repoint:**
+
+  | পুরোনো (অস্তিত্বহীন) | নতুন |
+  |---|---|
+  | `docs/deployment/BACKUP_RESTORE_DRILL.md` | `docs/DISASTER_RECOVERY_RUNBOOK.md` (marker: `RPO`, `RTO`, `## Drill log`) |
+  | `docs/deployment/ROLLBACK_PROCEDURE.md` | `docs/runbooks/rollback.md` (marker: আসল section heading + `## Rehearsal log`) |
+  | `.github/workflows/ci-deploy-production.yml` | `.github/workflows/unified-pipeline.yml` — এবং `rollback_service:` lane থাকতে হবে |
+  | `docs/audits/` | `docs/reviews/` (dated review/receipt note-এর ঘর) |
+
+- **runbook-এ evidence-log section যোগ:** DR runbook-এ `## Drill log`, rollback runbook-এ `## Rehearsal log` (এখনো খালি — "No rehearsal recorded yet")। drill template-এর RTO/RPO target ও cadence runbook-এর সাথে মেলানো হয়েছে (RTO < 15 মিনিট, RPO < 2 মিনিট PITR, মাসিক)।
+- **নতুন `--check` মোড:** self-test + আসল ট্রি-তে read-only preflight। network লাগে না, env-এর মান কখনো পড়া হয় না (শুধু উপস্থিতি, INFO)। runbook rename, RPO/RTO টেবিল বা log section মুছে ফেলা, কিংবা `rollback_service` lane সরালে PR-এই ধরা পড়বে।
+- **wiring:** `run_all_guards.py`-এর fast lane-এ দুটো এন্ট্রি, `run_guards.py`-এর `WATCH_PATHS`-এ runbook/workflow path। নতুন টেস্ট `tests/test_drill_and_rollback_preflights.py` (১১টা)।
+- **`scripts/deploy/check_render.py`:** rehearsal preflight এটাকে প্রয়োজনীয় টুল হিসেবে দাবি করে (string reference), তাই guardian-এ reachable হয়েছে। রায় এখনো DUP — মুছতে হলে আগে preflight-এর `RENDER_TOOLS` থেকে সরাতে হবে। CSV-তে `status=reachable_preflight_ref`।
+- **CSV:** দুটো preflight `wired_ci`। unreachable **117 → 114**।
+
+**#1833-এর CI ফিক্স (merge-এর আগে ওই PR-এই যোগ হয়েছিল):** `test_runners.py` বদলানোয় Tier 1-এর changed-file Semgrep স্ক্যান তার পুরোনো `shell=True` ধরেছিল (`supremeai-no-shell-true`)। `run_command` এখন argv list (বা `shlex`-split string) নেয়, `shutil.which` দিয়ে executable খোঁজে (Windows `.cmd` shim কাজ করে) আর `shell=False` চালায়। ruff/mypy কলের `| head` / `| tail` pipe ruff-এর exit code আর mypy-র পুরো আউটপুট লুকিয়ে রাখত, সেটাও সারানো হয়েছে। import-এর সময় `find_spec("backend.core.config")` crash করত (`backend` প্যাকেজ নেই), সেটাও ঠিক করা হয়েছে। টেস্ট: `tests/test_runners_run_command_no_shell.py` (৫টা)।

@@ -154,6 +154,14 @@ GUARDS: list[list[str]] = [
     # a race-condition fix in a discarded copy of `connect`. The tree reached
     # zero findings when this was wired, so `--check` is strict (read-only).
     ["python", "scripts/ci/audit_definition_shadowing.py", "--check"],
+    # 2026-12-07 (dead-code audit, WIRE verdict): the backup-restore drill and
+    # rollback-rehearsal preflights pointed at runbooks that never existed, so
+    # they could only ever FAIL and had no caller. Repointed at the real
+    # runbooks; `--check` = self-test + read-only preflight (network-free, no
+    # env values read), so renaming a runbook, dropping its RPO/RTO table or
+    # evidence-log section, or removing the `rollback_service` lane fails here.
+    ["python", "scripts/backup/drill_preflight.py", "--check"],
+    ["python", "scripts/deploy/rollback_rehearsal_preflight.py", "--check"],
     # Inventory itself: every guard must have a caller (see the tool's docstring).
     ["python", "scripts/ci/guard_inventory.py", "--check"],
     # বাংলা মন্তব্য (#1102): token clone gate-এর পাশাপাশি canonical vocabulary-ও অক্ষত রাখি।

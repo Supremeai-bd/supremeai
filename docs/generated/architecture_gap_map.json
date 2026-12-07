@@ -387,13 +387,13 @@
   },
   "graph": {
     "modules": 1938,
-    "edges": 5242,
+    "edges": 5245,
     "edge_kinds": {
       "dispatch": 216,
       "dynamic": 5,
       "import": 4304,
       "shell": 25,
-      "string": 692
+      "string": 695
     }
   },
   "entrypoints": {
@@ -444,9 +444,9 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1821,
-    "unreachable": 117,
-    "reachable_pct": 94.0
+    "reachable": 1824,
+    "unreachable": 114,
+    "reachable_pct": 94.1
   },
   "gaps": {
     "dangling_references": [],
@@ -879,7 +879,6 @@
     "scripts.audit.system_deep_scan",
     "scripts.audit.system_defect_scan",
     "scripts.backup.auto_firestore_backup",
-    "scripts.backup.drill_preflight",
     "scripts.backup.superai_backup_manager",
     "scripts.billing",
     "scripts.billing.quota_enforcer",
@@ -908,8 +907,6 @@
     "scripts.core_engine",
     "scripts.db.validate_retrieval",
     "scripts.db.verify_pgvector",
-    "scripts.deploy.check_render",
-    "scripts.deploy.rollback_rehearsal_preflight",
     "scripts.diagnostics",
     "scripts.eval.cost_per_task",
     "scripts.eval.feedback_to_eval",
