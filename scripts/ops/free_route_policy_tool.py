@@ -324,11 +324,12 @@ def merge_policies(existing_raw: str, new_entries: list[dict]) -> list[dict]:
         raise PolicyError(f"existing {POLICY_ENV} is not JSON: {exc}") from exc
     if not isinstance(existing, list):
         raise PolicyError(f"existing {POLICY_ENV} must be a JSON list")
-    fresh = {(e["provider"], e["base_url"]) for e in new_entries}
+    fresh = {(e["provider"], e["base_url"], e.get("key_hmac_sha256", "")) for e in new_entries}
     kept = [
         entry
         for entry in existing
-        if isinstance(entry, dict) and (entry.get("provider"), entry.get("base_url")) not in fresh
+        if isinstance(entry, dict)
+        and (entry.get("provider"), entry.get("base_url"), entry.get("key_hmac_sha256", "")) not in fresh
     ]
     return kept + new_entries
 
