@@ -9,11 +9,29 @@ from __future__ import annotations
 
 import json
 import sqlite3
+
+# বাংলা (dual-import guard — #1754 defect 1/3): এই module দুই নামে লোড হতে
+# পারে — `adaptive_engine._store` (core/ sys.path-এ থাকলে top-level) এবং
+# `core.adaptive_engine._store`। দুটি instance থাকলে _DB_PATH/_DATA_DIR
+# আলাদা হয় এবং টেস্ট isolation ভেঙে shared DB-তে activity লিক হয়
+# (knowledge_learning_loop pollution-এর মূল কারণ)। প্রথমে যেই নামে লোড
+# হোক, উভয় নামেই alias করে একটাই instance নিশ্চিত করা হয়।
+import sys as _sys
 import threading
 from pathlib import Path
 from typing import Any
 
 from core.degraded_mode import sqlite_fallback_allowed
+
+_sys.modules.setdefault("adaptive_engine._store", _sys.modules[__name__])
+_sys.modules.setdefault("core.adaptive_engine._store", _sys.modules[__name__])
+
+# বাংলা: parent namespace package-ও alias করো — নইলে উল্টো ক্রমে
+# `import core.adaptive_engine._store as x` parent getattr-এ ব্যর্থ হয়।
+_parent_pkg = _sys.modules.get("adaptive_engine") or _sys.modules.get("core.adaptive_engine")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("adaptive_engine", _parent_pkg)
+    _sys.modules.setdefault("core.adaptive_engine", _parent_pkg)
 
 # বাংলা: সব ecosystem table একই DB file-এ রাখা হয় — single WAL lock, সহজ backup।
 _DATA_DIR = Path(__file__).resolve().parent.parent / "data"

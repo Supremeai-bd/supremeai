@@ -17,13 +17,28 @@ performance gaps, resource limitations।
 from __future__ import annotations
 
 import enum
+
+# বাংলা (dual-import guard — #1754 defect 1/3): _store-এর মতোই, এই
+# module-টিও `adaptive_engine.learning_loop` ও
+# `core.adaptive_engine.learning_loop` — দুই নামে লোড হতে পারে। দুটি
+# instance মানে দুটি আলাদা `_loop` singleton ও LearningLoop class —
+# টেস্ট fixture একটিতে reset করলেও route অন্যটি ব্যবহার করে (লিক)।
+# উভয় নামে alias করে একটাই instance নিশ্চিত করা হয়।
+import sys as _sys
 import uuid
 from datetime import UTC, datetime
 from typing import Any
 
+from core.adaptive_engine._store import get_conn, jdump, jload
 from pydantic import BaseModel, Field
 
-from core.adaptive_engine._store import get_conn, jdump, jload
+_sys.modules.setdefault("adaptive_engine.learning_loop", _sys.modules[__name__])
+_sys.modules.setdefault("core.adaptive_engine.learning_loop", _sys.modules[__name__])
+
+_parent_pkg = _sys.modules.get("adaptive_engine") or _sys.modules.get("core.adaptive_engine")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("adaptive_engine", _parent_pkg)
+    _sys.modules.setdefault("core.adaptive_engine", _parent_pkg)
 
 
 class LearningStage(enum.StrEnum):

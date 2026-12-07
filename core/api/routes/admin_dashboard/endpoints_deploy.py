@@ -2,7 +2,7 @@
 
 from fastapi import HTTPException, status
 
-from api.routes.admin_dashboard import router
+from . import router
 
 
 @router.post("/deploy")
