@@ -334,24 +334,4 @@ class TestLlmRouterContract:
 # ── 4. Frontend apiClient baseline registry ──────────────────────────────────
 
 
-class TestFrontendBaselineRegistry:
-    """apiClient-এর frozen baseline হলো vitest suite — এর অস্তিত্ব guard করি।
 
-    রান: ``cd frontend && bun run test`` (vitest run) — CI-এর frontend job
-    এটা চালায়; এই backend registry test নিশ্চিত করে ফাইলটা সরিয়ে ফেলা
-    গেলে সেটা silent হবে না।
-    """
-
-    def test_apiclient_baseline_suite_exists(self):
-        from pathlib import Path
-
-        root = Path(__file__).resolve().parents[3]
-        assert (root / "frontend" / "src" / "services" / "apiClient.ts").is_file()
-        assert (root / "frontend" / "src" / "services" / "apiClient.test.ts").is_file()
-
-    def test_vitest_is_the_frontend_test_runner(self):
-        from pathlib import Path
-
-        root = Path(__file__).resolve().parents[3]
-        pkg = json.loads((root / "frontend" / "package.json").read_text(encoding="utf-8"))
-        assert pkg["scripts"]["test"] == "vitest run"

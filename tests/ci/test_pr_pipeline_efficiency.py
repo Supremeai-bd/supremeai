@@ -85,7 +85,7 @@ def test_edge_gateway_has_one_owner_and_compatible_workers_types():
     manifest = json.loads((ROOT / "infrastructure/edge-gateway/package.json").read_text())
     # বাংলা: Wrangler 4.170 changed its optional peer to types 5; pin the tested pair.
     assert manifest["devDependencies"]["@cloudflare/workers-types"] == "5.20261201.1"
-    assert manifest["devDependencies"]["wrangler"] == "4.170.0"
+    assert manifest["devDependencies"]["wrangler"] == "4.171.0"
     assert "--force" not in commands("edge-gateway-gate")
     assert "--legacy-peer-deps" not in commands("edge-gateway-gate")
 

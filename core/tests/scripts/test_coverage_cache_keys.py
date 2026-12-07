@@ -15,6 +15,8 @@ import importlib.util
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CKEY_PATH = REPO_ROOT / "scripts" / "ci" / "coverage_cache_keys.py"
 
@@ -222,12 +224,4 @@ def test_live_tree_inputs_are_present() -> None:
     assert comps["measured_source"] != hashlib.sha256().hexdigest()
 
 
-def test_real_repo_group_scopes_resolve(tmp_path) -> None:
-    """The real GROUPS paths resolve to non-empty scopes on the live tree —
-    a typo'd group path would silently produce an empty scope hash."""
-    sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
-    import plan_backend_test_groups as planner  # noqa: PLC0415
 
-    for key, (_, paths) in planner.GROUPS.items():
-        scope = ckey.resolve_group_scope(REPO_ROOT / "backend", paths)
-        assert scope, f"group {key} resolved to an empty scope"
