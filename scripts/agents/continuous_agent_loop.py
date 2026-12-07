@@ -1431,7 +1431,7 @@ def _duplicate_twin_note(
     জন্ম নেয় (লাইভ প্রমাণ 2026-10-31: #3698 + #3699 একই শিরোনামে ২১ সেকেন্ড
     ব্যবধানে ফাইল হয়েছিল; unclaimed যমজটি dispatch পেয়েছিল অথচ তার claimed
     যমজের কাজ ইতোমধ্যে in-flight — একই কাজ দুই এজেন্টের দ্বৈত অপচয়)। ফাইলিং-পাশে
-    exact-title dedup আছে (#1997, create_blocker_issue.find_existing_blocker),
+    exact-title dedup আছে (#1997, create_issue.find_existing_blocker),
     pick-পাশে ছিল না — একই ত্রুটি-শ্রেণির অসমমিত প্রয়োগ (R61/#2318 বোর্ড-লেন বনাম
     PR-অডিট-লেনের U2 বংশধারা)। এই স্ক্যান সেই শ্রেণি pick-পাশে বন্ধ করে: এক
     identical-title পরিবারে একটাই dispatch।
@@ -2048,7 +2048,7 @@ def pick_next_issue(
         # apart; the loop dispatched the unclaimed twin while its claimed twin's
         # work was already in flight — two agents, one finding). The filing plane
         # got an exact-title dedup in #1997
-        # (create_blocker_issue.find_existing_blocker); this is the symmetric
+        # (create_issue.find_existing_blocker); this is the symmetric
         # pick-plane half of that one defect class. Board-local, fail-open,
         # window-preserving (demoted rows never burn a probe slot), and the
         # explicit --issue N override stays the escape hatch.

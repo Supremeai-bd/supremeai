@@ -3134,12 +3134,6 @@
       "severity": "medium"
     },
     {
-      "file": "gateway/agents/runner/agent_runner.py",
-      "line": 655,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
       "file": "gateway/dynamic_llm_router.py",
       "line": 30,
       "type": "suppress-exception",
@@ -4037,24 +4031,6 @@
       "file": "scripts/agents/continuous_agent_loop.py",
       "line": 4177,
       "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/create_blocker_issue.py",
-      "line": 46,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/create_blocker_issue.py",
-      "line": 106,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/create_blocker_issue.py",
-      "line": 188,
-      "type": "except-pass",
       "severity": "medium"
     },
     {
@@ -9638,54 +9614,6 @@
       "severity": "low"
     },
     {
-      "file": "gateway/agents/runner/agent_runner.py",
-      "line": 376,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "gateway/agents/runner/agent_runner.py",
-      "line": 388,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "gateway/agents/runner/agent_runner.py",
-      "line": 399,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "gateway/agents/runner/agent_runner.py",
-      "line": 417,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "gateway/agents/runner/agent_runner.py",
-      "line": 427,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "gateway/agents/runner/agent_runner.py",
-      "line": 446,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "gateway/agents/runner/agent_runner.py",
-      "line": 461,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "gateway/agents/runner/agent_runner.py",
-      "line": 471,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "gateway/examples/langchain-mcp-bot/bot.py",
       "line": 309,
       "type": "except-no-log",
@@ -10798,12 +10726,6 @@
     {
       "file": "scripts/agents/continuous_agent_loop.py",
       "line": 4525,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/agents/create_blocker_issue.py",
-      "line": 272,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -12250,30 +12172,6 @@
     {
       "file": "scripts/governance/lint_plans.py",
       "line": 352,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/health/check_system_health.py",
-      "line": 118,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/health/check_system_health.py",
-      "line": 140,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/health/check_system_health.py",
-      "line": 159,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/health/check_system_health.py",
-      "line": 174,
       "type": "except-no-log",
       "severity": "low"
     },
