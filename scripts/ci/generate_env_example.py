@@ -37,6 +37,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import importlib.util
+import os
 import re
 import sys
 import tempfile
@@ -293,6 +294,45 @@ def generate(by_name: dict, aliases: dict, current: str) -> str:
     return "\n".join(out) + "\n"
 
 
+def sync_infisical_key_names(current: str, environment: str | None = None) -> str:
+    """Append missing Infisical secret key names (empty placeholders only, never values)."""
+    root_str = str(ROOT)
+    if root_str not in sys.path:
+        sys.path.insert(0, root_str)
+    try:
+        from core.security.infisical_loader import fetch_raw_infisical_secrets
+
+        secrets = fetch_raw_infisical_secrets(
+            environment=environment or os.environ.get("INFISICAL_ENV", "prod")
+        )
+    except Exception as exc:
+        print(f"[warn] Infisical sync skipped ({type(exc).__name__})")
+        return current
+
+    if not secrets:
+        print("[warn] Infisical sync skipped (no secrets returned or credentials missing)")
+        return current
+
+    existing = set(KEY_LINE.match(line).group("key") for line in current.splitlines() if KEY_LINE.match(line))
+    all_keys = set(secrets.keys())
+    missing: list[str] = []
+    for k in sorted(all_keys):
+        if k != k.upper() and k.upper() in all_keys:
+            continue  # skip lowercase-only duplicate (e.g. routeme_api_key vs ROUTEME_API_KEY)
+        if k not in existing:
+            missing.append(k)
+
+    if not missing:
+        print("[OK] Infisical sync: 0 new key names to add")
+        return current
+
+    block = "\n# ── Infisical prod vault keys (names only; no values) ──\n" + "\n".join(
+        f"{k}=" for k in missing
+    ) + "\n"
+    print(f"[OK] Infisical sync: added {len(missing)} new key name(s)")
+    return current.rstrip() + "\n" + block
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -300,11 +340,17 @@ def main() -> int:
         action="store_true",
         help="regenerate to a temp file and diff against the committed .env.example",
     )
+    parser.add_argument(
+        "--sync-infisical",
+        action="store_true",
+        help="fetch Infisical secret key names (never values) and append missing placeholders before rendering",
+    )
     args = parser.parse_args()
 
     by_name, aliases = load_registry()
     current = ENV_EXAMPLE.read_text(encoding="utf-8") if ENV_EXAMPLE.exists() else ""
-    rendered = generate(by_name, aliases, current)
+    base_template = sync_infisical_key_names(current) if args.sync_infisical else current
+    rendered = generate(by_name, aliases, base_template)
 
     if args.check:
         if current == rendered:

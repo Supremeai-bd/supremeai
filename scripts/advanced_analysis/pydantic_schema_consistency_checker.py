@@ -46,7 +46,9 @@ _SCHEMAS_DIR = _BACKEND_DIR / "schemas"
 _MODELS_DIR = _BACKEND_DIR / "models"
 _SHARED_TYPES_DIR = _REPO_ROOT / "packages" / "shared-types" / "src" / "typescript"
 _FRONTEND_TYPES_DIR = _REPO_ROOT / "frontend" / "src" / "types"
-_GENERATE_TYPES_SCRIPT = _REPO_ROOT / "scripts" / "generate_types.py"
+# বাংলা: Pydantic→TS/Dart জেনারেটর (scripts/generate_types.py) owner সিদ্ধান্তে
+# অপসারিত (2026-12-06 dup-merge audit — packages/shared-types কখনোই commit হয়নি,
+# backend/schemas-ও নেই); TS_DRIFT/TS_MISSING ফাইন্ডিং তাই এখন আর regen-যোগ্য নয়।
 
 # বাংলা: এই নামগুলো পিজ্যান্টিক মডেল নয় — built-in types, তাই ফিল্টার করা হচ্ছে
 _BUILTIN_TYPE_NAMES = {
@@ -880,12 +882,14 @@ def _build_report(
     warning_findings = [f for f in findings if f.severity == FindingSeverity.WARNING]
     good_findings = [f for f in findings if f.severity == FindingSeverity.GOOD]
 
-    # বাংলা: TypeScript ড্রিফট থাকলে generate_types.py পুনরায় চালানোর সুপারিশ
+    # বাংলা: TypeScript ড্রিফট থাকলে সতর্কতা — জেনারেটর অপসারিত (owner সিদ্ধান্ত),
+    # তাই regen সম্ভব নয়; এই ফাইন্ডিং এখন informational।
     ts_drift_found = any(f.code in ("TS_DRIFT", "TS_MISSING") for f in findings)
     recommendations = []
     if ts_drift_found:
         recommendations.append(
-            "scripts/generate_types.py পুনরায় চালান — TypeScript types পুনঃজেনারেট করুন"
+            "TS types regen করা যাবে না — Pydantic→TS/Dart জেনারেটর অপসারিত "
+            "(owner decision, 2026-12-06); TS_DRIFT/TS_MISSING informational-only"
         )
     if error_findings:
         recommendations.append(
