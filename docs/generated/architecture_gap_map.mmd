@@ -335,10 +335,10 @@ flowchart TD
         gateway__tool_pruner["gateway.tool_pruner · 1 modules"]
         scripts__advanced_analysis["scripts.advanced_analysis · 10 modules"]
         scripts__agents["scripts.agents · 19 modules"]
-        scripts__backup["scripts.backup · 2 modules"]
+        scripts__backup["scripts.backup · 3 modules"]
         scripts__ci["scripts.ci · 201 modules"]
         scripts__db["scripts.db · 2 modules"]
-        scripts__deploy["scripts.deploy · 2 modules"]
+        scripts__deploy["scripts.deploy · 4 modules"]
         scripts__devops["scripts.devops · 2 modules"]
         scripts__git["scripts.git · 2 modules"]
         scripts__lib["scripts.lib · 5 modules"]
@@ -443,10 +443,10 @@ flowchart TD
         scripts__audit__system_deep_scan["scripts.audit.system_deep_scan"]
         scripts__audit__system_defect_scan["scripts.audit.system_defect_scan"]
         scripts__backup__auto_firestore_backup["scripts.backup.auto_firestore_backup"]
-        scripts__backup__drill_preflight["scripts.backup.drill_preflight"]
         scripts__backup__superai_backup_manager["scripts.backup.superai_backup_manager"]
         scripts__billing["scripts.billing"]
-        _more["… 77 more (see JSON)"]
+        scripts__billing__quota_enforcer["scripts.billing.quota_enforcer"]
+        _more["… 74 more (see JSON)"]
     end
 
     class @__githooks/pre-push live;
@@ -836,7 +836,7 @@ flowchart TD
     class scripts__audit__system_deep_scan dead;
     class scripts__audit__system_defect_scan dead;
     class scripts__backup__auto_firestore_backup dead;
-    class scripts__backup__drill_preflight dead;
     class scripts__backup__superai_backup_manager dead;
     class scripts__billing dead;
+    class scripts__billing__quota_enforcer dead;
     class _more dead;

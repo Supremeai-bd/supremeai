@@ -162,3 +162,15 @@ database state:
 - For data loss or corruption, stop here and follow
   [`docs/DISASTER_RECOVERY_RUNBOOK.md`](../DISASTER_RECOVERY_RUNBOOK.md)
   (Supabase PITR) instead.
+
+## Rehearsal log
+
+A rollback path that has never been rehearsed is a guess. Before each
+rehearsal run `python scripts/deploy/rollback_rehearsal_preflight.py`
+(read-only prerequisite check), rehearse on a **non-production** Render
+service, then fill in `--template` and append it below (newest first), with a
+dated note under `docs/reviews/`. The fast CI guard lane runs the preflight
+with `--check`, so renaming this runbook, its section headings, or the
+`rollback_service` lane fails the PR instead of silently breaking the drill.
+
+_No rehearsal recorded yet._
