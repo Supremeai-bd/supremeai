@@ -39,7 +39,9 @@
 >
 > **হালনাগাদ (ব্যাচ ২–৭):** ব্যাচ ২-এ আরও 31টা (§১২), ব্যাচ ৩-এ 54টা (§১৩), ব্যাচ ৪-এ 35টা (§১৪), ব্যাচ ৫-এ 49টা (§১৫), ব্যাচ ৬-এ 18টা (§১৬) আর ব্যাচ ৭-এ 48টা (§১৭) মডিউল মোছা হয়েছে। এখন unreachable **112** (শুরুতে ছিল 437; §১৮–§২০-এ guard wire হয়েছে)। CSV-তে `status=removed_batch2/3/4/5/6/7`
 >
-> **হালনাগাদ (ব্যাচ ৮):** DEL তালিকার ১২টা পুনর্যাচাই — ৪টা মোছা, ৮টার আসল caller পাওয়ায় রাখা; `injection_canaries` runtime self-check হিসেবে wire (§২২)। unreachable এখন **101**।।
+> **হালনাগাদ (ব্যাচ ৮):** DEL তালিকার ১২টা পুনর্যাচাই — ৪টা মোছা, ৮টার আসল caller পাওয়ায় রাখা; `injection_canaries` runtime self-check হিসেবে wire (§২২)। unreachable এখন **101**।
+>
+> **হালনাগাদ (ব্যাচ ৯):** ৩০টা DUP পুনর্যাচাই — ৬টা মোছা (+৩টা marker), ৭টা আসলে লাইভ; `gateway/agents` drift ratchet অবসর (§২৩)। unreachable এখন **91**।।
 
 ## ২. কীভাবে মাপা হয়েছে
 
@@ -1570,3 +1572,32 @@ CSV-তে `DEL`/`open` থাকা ১২টা মডিউলের প্�
 corpus-টা আগে শুধু CI টেস্টে চলত। এখন `content_screen.self_check()` প্রতিটা canary আসল `screen_page()` দিয়ে চালিয়ে অমিলগুলো ফেরত দেয়, আর `summarize_screen()` (তিনটা WebScraper-এর shared report ধাপ) প্রতি process-এ একবার এটা চালায়। অমিল পেলে একবার জোরালো `ERROR` লগ হয়। এতে ভুল deploy, shadowed import বা regex regression-এ screen চুপচাপ দুর্বল হলে runtime-এ ধরা পড়ে। দুটো নতুন টেস্ট: পরিষ্কার corpus-এ খালি ফল, আর ইচ্ছাকৃত drift-এ ঠিক একবার error।
 
 - **CSV:** ৫টা `removed_batch8` (৪টা মডিউল + package marker), ৮টা `kept_batch8` (রায় LIVE/MANUAL, প্রমাণসহ), `injection_canaries` `wired_runtime`। unreachable **107 → 101**। guardian baseline 481 → 475।
+
+## ২৩. ব্যাচ ৯ (DUP-১): ৩০টা DUP পুনর্যাচাই — ৬টা মোছা, ৭টা আসলে লাইভ
+
+৩০টা `DUP`/`open` মডিউলের প্রতিটার রেফারেন্স ভাগ করে দেখা হয়েছে (workflow/hook/`*.sh`/skill = চালায়; code; test; doc), আর দাবি করা বিকল্পটা সত্যিই আছে ও একই কাজ করে কিনা মেলানো হয়েছে।
+
+### মোছা (৬টা DUP + ৩টা package marker)
+| মডিউল | প্রমাণ |
+|---|---|
+| `gateway/agents/runner/agent_runner.py` (+ নিজের টেস্ট) | `core/runner/agent_runner.py`-এর পুরনো, drift করা কপি (705 বনাম 1120 লাইন)। কেউ import করে না। |
+| `gateway/agents/workers/synaptic_dream.py` | `core/workers/synaptic_dream.py`-এর সাথে import-ক্রম ছাড়া হুবহু এক। |
+| `gateway/agents/__init__.py`, `gateway/agents/workers/__init__.py` | খালি package marker। |
+| `scripts/agents/create_blocker_issue.py` | `scripts/agents/create_issue.py`-এর blocker lane এর প্রতিটা function-এর superset; `continuous_agent_loop`-এর মন্তব্য এখন `create_issue.find_existing_blocker` দেখায়। |
+| `scripts/maintenance/create_issue.py` | কোনো রেফারেন্স নেই। |
+| `scripts/ops/audit_isolated_components.py` | মৃত `backend/api/routes` পড়ে — আগে থেকেই ভাঙা; sprawl_guard allowlist থেকেও সরানো। |
+| `scripts/ops/scan_duplicate_plans.py` | উত্তরসূরি `scripts/supremeai_toolkit/plan_guard.py` (নিজেই তা ঘোষণা করে)। |
+| `scripts/health/` (`check_system_health.py` + এককালীন `cleanup_duplicate_health_scripts.sh` + marker) | বিকল্প `scripts/ops/master_health_check.py`; `.sh`-টা শুধু নিজেকেই উল্লেখ করে। |
+
+**`gateway/agents` drift ratchet অবসর:** ব্যাচ ৬-এ ৬টা pair-এর ৩টা গিয়েছিল; বাকি ৩টাও এখন নেই, তাই `scripts/ci/gateway_agents_mirror_drift_guard.py` + তার baseline, `run_all_guards.py`-এর দুই লাইন, `test_parity_guard` allowlist আর `mirror_registry.json`-এর এন্ট্রি (8 → 7) সরানো হয়েছে। #1100/#1085-এর merge-সিদ্ধান্ত এতে পুরো মিটল (core কপিই SSOT)।
+
+### রাখা — CSV-র DUP রায় পুরনো ছিল
+`check_slot_registry_drift`, `generate_route_graph`, `generate_route_inventory`, `generate_topology_mermaid` (সবই `scripts/git/pre-push` চালায়), `validate_router_imports` (`pre_deploy_check.sh`), `federation_satellite_sync` (satellite sentinel চুক্তি), `superai_backup_manager` (DR drill)।
+
+### এখনও খোলা, কিন্তু DUP নয়
+- `hardcode_config_scanner.py`: বিকল্প `check_config_control_plane` নিজেও unreachable; `core/middleware/cors_policy.py`-র মন্তব্য দাবি করে এটা মৃত ডোমেইন ফিরে এলে ধরে, অথচ কেউ চালায় না → **WIRE প্রার্থী**।
+- `incident_fingerprint.py`: registry + PR-dedup `core.failure_fingerprint`-এ নেই।
+- `stale_claim_releaser.py`: `test_claim_lease_ssot` anti-stampede চুক্তি pin করে — আলাদা সিদ্ধান্ত।
+
+- **Baseline:** silent-errors (−17), bandit (৩টা finding + ১টা relocation), test_parity (−1), guardian baseline 475 → 465, script index ও README map পুনর্জেনারেট।
+- **CSV:** ১০টা `removed_batch9`, ৭টা `kept_batch9` (LIVE/MANUAL), ৩টায় প্রমাণ-নোট। unreachable **101 → 91**।

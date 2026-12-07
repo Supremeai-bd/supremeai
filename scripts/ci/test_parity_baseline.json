@@ -8,7 +8,6 @@
     "scripts/agents/autonomy_persistence.py",
     "scripts/agents/check_slot_registry_drift.py",
     "scripts/agents/claim_thresholds.py",
-    "scripts/agents/create_blocker_issue.py",
     "scripts/agents/create_issue.py",
     "scripts/agents/credential_bootstrap.py",
     "scripts/agents/credential_manager.py",
