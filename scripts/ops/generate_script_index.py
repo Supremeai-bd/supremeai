@@ -92,7 +92,7 @@ except ImportError as exc:  # pragma: no cover - only when repo layout is broken
 
 REPO_ROOT = get_layout().root
 DEFAULT_OUTPUT = SCRIPTS_DIR / "_INDEX.md"
-NO_DOCSTRING_MARK = "(no docstring — run scripts/devops/devops_ai_scribe.py or add one)"
+NO_DOCSTRING_MARK = "(no docstring — add one)"
 PURPOSE_MAX_LEN = 160
 HAND_BLOCK_RE = re.compile(r"<!--\s*hand:(.+?)\s*-->\n(.*?)<!--\s*/hand:\1\s*-->", re.DOTALL)
 BACKTICK_REF_RE = re.compile(r"`([\w][\w/\.\-]*\.(?:py|sh|mjs|js|dart|md|yml|yaml|json))`")

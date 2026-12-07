@@ -842,36 +842,6 @@
       "severity": "high"
     },
     {
-      "file": "scripts/agents/dispatch_browser_task.py",
-      "line": 36,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/agents/dispatch_browser_task.py",
-      "line": 59,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/agents/dispatch_browser_task.py",
-      "line": 115,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/agents/dispatch_browser_task.py",
-      "line": 122,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/agents/dispatch_browser_task.py",
-      "line": 170,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
       "file": "scripts/agents/dynamic_credential_broker.py",
       "line": 134,
       "type": "except-pass",
@@ -956,54 +926,6 @@
       "severity": "high"
     },
     {
-      "file": "scripts/agents/web_agent_worker.py",
-      "line": 49,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/agents/web_agent_worker.py",
-      "line": 120,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/agents/web_agent_worker.py",
-      "line": 155,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/agents/web_agent_worker.py",
-      "line": 321,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/agents/web_intent_engine.py",
-      "line": 126,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/agents/web_intent_engine.py",
-      "line": 157,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/agents/web_intent_engine.py",
-      "line": 197,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/agents/web_intent_engine.py",
-      "line": 212,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
       "file": "scripts/bridge/bridge_intake.py",
       "line": 1135,
       "type": "except-pass",
@@ -1012,12 +934,6 @@
     {
       "file": "scripts/ci/ai_pr_evaluator.py",
       "line": 151,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/ci/auto_escalate_priority.py",
-      "line": 34,
       "type": "except-pass",
       "severity": "high"
     },
@@ -1268,12 +1184,6 @@
       "severity": "high"
     },
     {
-      "file": "scripts/ops/gitlab_mirror_sync.py",
-      "line": 96,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
       "file": "scripts/ops/master_health_check.py",
       "line": 178,
       "type": "except-pass",
@@ -1384,12 +1294,6 @@
     {
       "file": "scripts/tools/speak_reply.py",
       "line": 272,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/tower/p0_3663_acceptance_probe.py",
-      "line": 43,
       "type": "except-pass",
       "severity": "high"
     },
@@ -3818,18 +3722,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/advanced_analysis/agent_capability_registry_sync.py",
-      "line": 235,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/advanced_analysis/agent_capability_registry_sync.py",
-      "line": 355,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/advanced_analysis/api_contract_diff.py",
       "line": 224,
       "type": "except-return-default",
@@ -4964,60 +4856,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/agents/web_agent_worker.py",
-      "line": 171,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/web_agent_worker.py",
-      "line": 181,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/web_agent_worker.py",
-      "line": 367,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/web_intent_engine.py",
-      "line": 185,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/web_intent_engine.py",
-      "line": 219,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/web_intent_engine.py",
-      "line": 242,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/web_intent_engine.py",
-      "line": 262,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/web_intent_engine.py",
-      "line": 277,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/web_intent_engine.py",
-      "line": 288,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/agents/web_session_client.py",
       "line": 157,
       "type": "create-task-unref",
@@ -5150,24 +4988,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/backup/create_desktop_backup.py",
-      "line": 148,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/backup/create_desktop_backup.py",
-      "line": 219,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/backup/create_desktop_backup.py",
-      "line": 250,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/billing/fraud_detector.py",
       "line": 193,
       "type": "except-continue",
@@ -5218,12 +5038,6 @@
     {
       "file": "scripts/ci/auto_bridge_pr_opener.py",
       "line": 113,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/auto_escalate_priority.py",
-      "line": 65,
       "type": "except-pass",
       "severity": "medium"
     },
@@ -5315,12 +5129,6 @@
       "file": "scripts/ci/build_manual_task_report.py",
       "line": 22,
       "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/build_quality_evidence.py",
-      "line": 17,
-      "type": "except-continue",
       "severity": "medium"
     },
     {
@@ -5540,12 +5348,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/ci/generate_changelog.py",
-      "line": 102,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/ci/generate_domain_dependency_graph.py",
       "line": 47,
       "type": "except-return-default",
@@ -5654,12 +5456,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/ci/ledger_check.py",
-      "line": 192,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/ci/license_ssot_guard.py",
       "line": 61,
       "type": "suppress-exception",
@@ -5711,12 +5507,6 @@
       "file": "scripts/ci/mirror_parent_linker.py",
       "line": 145,
       "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/mutation_lease.py",
-      "line": 264,
-      "type": "except-return-default",
       "severity": "medium"
     },
     {
@@ -6146,21 +5936,9 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/ci/transit_prune_cli.py",
-      "line": 38,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/ci/validate_config_registry.py",
       "line": 104,
       "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/validate_links.py",
-      "line": 257,
-      "type": "except-return-default",
       "severity": "medium"
     },
     {
@@ -6172,18 +5950,6 @@
     {
       "file": "scripts/ci/validate_md_links.py",
       "line": 153,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/validate_md_links_seq04.py",
-      "line": 137,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/validate_md_links_seq04.py",
-      "line": 142,
       "type": "except-return-default",
       "severity": "medium"
     },
@@ -6212,12 +5978,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/devops/devops_ai_scribe.py",
-      "line": 229,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/devops/devops_security_scan.py",
       "line": 53,
       "type": "except-continue",
@@ -6238,12 +5998,6 @@
     {
       "file": "scripts/diagnostics/superai_console_detective.py",
       "line": 632,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/docs/auto_adr_generator.py",
-      "line": 81,
       "type": "except-continue",
       "severity": "medium"
     },
@@ -6304,18 +6058,6 @@
     {
       "file": "scripts/monitoring/capacity_planner.py",
       "line": 144,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/monitoring/superai_log_analyzer.py",
-      "line": 402,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/monitoring/superai_log_analyzer.py",
-      "line": 712,
       "type": "except-continue",
       "severity": "medium"
     },
@@ -6603,12 +6345,6 @@
     },
     {
       "file": "scripts/ops/audit/system_deep_scan.py",
-      "line": 43,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ops/audit/system_deep_scan_2026_09_15.py",
       "line": 43,
       "type": "except-return-default",
       "severity": "medium"
@@ -7046,12 +6782,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/quality/docs_drift_check.py",
-      "line": 57,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/quality/regression_scanner.py",
       "line": 125,
       "type": "except-continue",
@@ -7229,12 +6959,6 @@
       "file": "scripts/tower/nightly_train_reference.py",
       "line": 430,
       "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/tower/p0_3663_acceptance_probe.py",
-      "line": 141,
-      "type": "except-return-default",
       "severity": "medium"
     },
     {
@@ -11036,36 +10760,6 @@
       "severity": "low"
     },
     {
-      "file": "gateway/routes/admin_dashboard/__init__.py",
-      "line": 124,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "gateway/routes/commandcenter/__init__.py",
-      "line": 87,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "gateway/routes/commandcenter/__init__.py",
-      "line": 113,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "gateway/routes/commandcenter/__init__.py",
-      "line": 124,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "gateway/routes/commandcenter/__init__.py",
-      "line": 136,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "gateway/scripts/clients/gateway_client.py",
       "line": 117,
       "type": "except-no-log",
@@ -11711,18 +11405,6 @@
       "file": "infrastructure/mcp-control-plane/test_truncation_live_replay.ts",
       "line": 58,
       "type": "json-parse-unguarded",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/agent_capability_registry_sync.py",
-      "line": 186,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/agent_capability_registry_sync.py",
-      "line": 196,
-      "type": "except-no-log",
       "severity": "low"
     },
     {
@@ -12512,44 +12194,8 @@
       "severity": "low"
     },
     {
-      "file": "scripts/agents/web_agent_worker.py",
-      "line": 93,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/agents/web_agent_worker.py",
-      "line": 521,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/agents/web_agent_worker.py",
-      "line": 716,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/agents/web_intent_engine.py",
-      "line": 116,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/agents/zai_browser_worker.py",
       "line": 49,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ai/feature_store_sync.py",
-      "line": 210,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ai/feature_store_sync.py",
-      "line": 251,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -12596,24 +12242,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/backup/create_desktop_backup.py",
-      "line": 181,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/backup/create_desktop_backup.py",
-      "line": 287,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/backup/create_desktop_backup.py",
-      "line": 294,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/backup/superai_backup_manager.py",
       "line": 639,
       "type": "except-no-log",
@@ -12634,12 +12262,6 @@
     {
       "file": "scripts/benchmark/superai_load_tester.py",
       "line": 362,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/bots/auto_alert_bot.py",
-      "line": 133,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -13166,12 +12788,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ci/enforce_circle_boundaries.py",
-      "line": 37,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ci/federation_anchors.py",
       "line": 309,
       "type": "except-no-log",
@@ -13418,24 +13034,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ci/knip_summarize.py",
-      "line": 65,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/ledger_check.py",
-      "line": 106,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/ledger_check.py",
-      "line": 231,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ci/license_ssot_guard.py",
       "line": 290,
       "type": "except-no-log",
@@ -13588,12 +13186,6 @@
     {
       "file": "scripts/ci/mission_passk.py",
       "line": 88,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/mutation_lease.py",
-      "line": 178,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -14150,30 +13742,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ci/validate_links.py",
-      "line": 203,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/validate_links.py",
-      "line": 264,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/validate_links.py",
-      "line": 282,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/validate_links.py",
-      "line": 331,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ci/validate_route_registry.py",
       "line": 66,
       "type": "except-no-log",
@@ -14234,18 +13802,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ci/verify_frontend_build_contract.py",
-      "line": 85,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/verify_frontend_build_contract.py",
-      "line": 120,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ci/verify_preflight_evidence.py",
       "line": 19,
       "type": "except-no-log",
@@ -14272,12 +13828,6 @@
     {
       "file": "scripts/db/verify_pgvector.py",
       "line": 120,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/deploy/canary_deploy.py",
-      "line": 283,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -14338,24 +13888,6 @@
     {
       "file": "scripts/devops/config/validators.py",
       "line": 604,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/devops/devops_ai_scribe.py",
-      "line": 572,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/devops/devops_ai_scribe.py",
-      "line": 581,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/devops/devops_ai_scribe.py",
-      "line": 594,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -14546,12 +14078,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/i18n/bangla_translator.py",
-      "line": 250,
-      "type": "except-break",
-      "severity": "low"
-    },
-    {
       "file": "scripts/lib/auto_discovery.py",
       "line": 89,
       "type": "except-no-log",
@@ -14590,12 +14116,6 @@
     {
       "file": "scripts/monitoring/capacity_planner.py",
       "line": 252,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/monitoring/superai_log_analyzer.py",
-      "line": 585,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -15028,18 +14548,6 @@
     {
       "file": "scripts/ops/audit_observability.py",
       "line": 218,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/auto_marketing_skill_forge.py",
-      "line": 75,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/auto_marketing_skill_forge.py",
-      "line": 97,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -15548,12 +15056,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ops/inspect_rename_candidates.py",
-      "line": 30,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ops/lib/auto_discovery.py",
       "line": 89,
       "type": "except-no-log",
@@ -15640,18 +15142,6 @@
     {
       "file": "scripts/ops/monitoring/superai_log_analyzer.py",
       "line": 585,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/multi_model_validator.py",
-      "line": 230,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ops/multi_model_validator.py",
-      "line": 239,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -15902,48 +15392,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/quality/check_ollama_test_coverage.py",
-      "line": 125,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/quality/check_ollama_test_coverage.py",
-      "line": 138,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/quality/check_ollama_test_coverage.py",
-      "line": 187,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/quality/check_ollama_test_coverage.py",
-      "line": 201,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/quality/check_ollama_test_coverage.py",
-      "line": 204,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/quality/check_ollama_test_coverage.py",
-      "line": 207,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/quality/check_ollama_test_coverage.py",
-      "line": 270,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/quality/regression_scanner.py",
       "line": 49,
       "type": "except-no-log",
@@ -16060,48 +15508,6 @@
     {
       "file": "scripts/tools/tts_server.py",
       "line": 92,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/tower/p0_3663_acceptance_probe.py",
-      "line": 82,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/tower/p0_3663_acceptance_probe.py",
-      "line": 97,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/tower/p0_3663_acceptance_probe.py",
-      "line": 171,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/tower/p0_3663_acceptance_probe.py",
-      "line": 220,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/tower/p0_3663_acceptance_probe.py",
-      "line": 241,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/tower/p0_3663_acceptance_probe.py",
-      "line": 247,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/tower/p0_3663_acceptance_probe.py",
-      "line": 252,
       "type": "except-no-log",
       "severity": "low"
     },
