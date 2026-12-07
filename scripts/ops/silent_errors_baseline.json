@@ -884,12 +884,6 @@
       "severity": "high"
     },
     {
-      "file": "scripts/agents/pr_lifecycle_guard.py",
-      "line": 82,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
       "file": "scripts/agents/smart_dispatcher.py",
       "line": 108,
       "type": "except-pass",
@@ -968,12 +962,6 @@
       "severity": "high"
     },
     {
-      "file": "scripts/ci/federation_ci_watchdog.py",
-      "line": 477,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
       "file": "scripts/ci/federation_satellite_sync.py",
       "line": 60,
       "type": "except-pass",
@@ -982,18 +970,6 @@
     {
       "file": "scripts/ci/federation_satellite_sync.py",
       "line": 152,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/ci/group_closeout_janitor.py",
-      "line": 237,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/ci/group_closeout_janitor.py",
-      "line": 247,
       "type": "except-pass",
       "severity": "high"
     },
@@ -1066,12 +1042,6 @@
     {
       "file": "scripts/ci/pipeline_failure_register.py",
       "line": 875,
-      "type": "except-pass",
-      "severity": "high"
-    },
-    {
-      "file": "scripts/ci/pr_archive_indexer.py",
-      "line": 69,
       "type": "except-pass",
       "severity": "high"
     },
@@ -3866,12 +3836,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/advanced_analysis/llm_cost_projector.py",
-      "line": 455,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/advanced_analysis/orphan_route_finder.py",
       "line": 141,
       "type": "except-return-default",
@@ -3896,39 +3860,9 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/advanced_analysis/pydantic_schema_consistency_checker.py",
-      "line": 325,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/advanced_analysis/pydantic_schema_consistency_checker.py",
-      "line": 613,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/advanced_analysis/secret_rotation_reminder.py",
       "line": 280,
       "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/a2a_messaging_bus.py",
-      "line": 78,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/a2a_messaging_bus.py",
-      "line": 97,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/agents/a2a_messaging_bus.py",
-      "line": 142,
-      "type": "except-return-default",
       "severity": "medium"
     },
     {
@@ -4988,12 +4922,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/billing/fraud_detector.py",
-      "line": 193,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/bridge/bridge_intake.py",
       "line": 865,
       "type": "except-return-default",
@@ -5039,18 +4967,6 @@
       "file": "scripts/ci/auto_bridge_pr_opener.py",
       "line": 113,
       "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/autonomous_audit.py",
-      "line": 72,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/autonomous_audit.py",
-      "line": 83,
-      "type": "except-continue",
       "severity": "medium"
     },
     {
@@ -5324,18 +5240,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/ci/federation_ci_watchdog.py",
-      "line": 287,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/federation_ci_watchdog.py",
-      "line": 303,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/ci/federation_satellite_sync.py",
       "line": 31,
       "type": "suppress-exception",
@@ -5381,12 +5285,6 @@
       "file": "scripts/ci/ghost_host_guard.py",
       "line": 125,
       "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/group_closeout_janitor.py",
-      "line": 122,
-      "type": "except-return-default",
       "severity": "medium"
     },
     {
@@ -5459,12 +5357,6 @@
       "file": "scripts/ci/license_ssot_guard.py",
       "line": 61,
       "type": "suppress-exception",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/live_pr_auditor.py",
-      "line": 56,
-      "type": "except-pass",
       "severity": "medium"
     },
     {
@@ -5618,12 +5510,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/ci/pr_archive_indexer.py",
-      "line": 198,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/ci/pr_improvement_regression_guard.py",
       "line": 635,
       "type": "except-pass",
@@ -5638,18 +5524,6 @@
     {
       "file": "scripts/ci/pr_landing_age_guard.py",
       "line": 121,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/pr_patch_recorder.py",
-      "line": 124,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/pr_patch_recorder.py",
-      "line": 146,
       "type": "except-return-default",
       "severity": "medium"
     },
@@ -5926,12 +5800,6 @@
     {
       "file": "scripts/ci/tower_read_file_artifact_probe.py",
       "line": 97,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/transit_prune.py",
-      "line": 66,
       "type": "except-return-default",
       "severity": "medium"
     },
@@ -6604,18 +6472,6 @@
     {
       "file": "scripts/ops/mcp_platform_watcher.py",
       "line": 36,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ops/migrate_docs_to_archive.py",
-      "line": 146,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ops/migrate_docs_to_archive.py",
-      "line": 189,
       "type": "except-pass",
       "severity": "medium"
     },
@@ -10772,12 +10628,6 @@
       "severity": "low"
     },
     {
-      "file": "gateway/serve.py",
-      "line": 42,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "gateway/service/admin_auth.py",
       "line": 517,
       "type": "except-no-log",
@@ -11642,24 +11492,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/advanced_analysis/pydantic_schema_consistency_checker.py",
-      "line": 248,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/pydantic_schema_consistency_checker.py",
-      "line": 428,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/advanced_analysis/pydantic_schema_consistency_checker.py",
-      "line": 447,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/advanced_analysis/queue_health_checker.py",
       "line": 38,
       "type": "except-no-log",
@@ -12140,12 +11972,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/agents/pr_lifecycle_guard.py",
-      "line": 102,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/agents/priority_queue_ledger.py",
       "line": 260,
       "type": "except-no-log",
@@ -12202,12 +12028,6 @@
     {
       "file": "scripts/ai/memory_write.py",
       "line": 99,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ai/prompt_injection_tester.py",
-      "line": 174,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -12370,18 +12190,6 @@
     {
       "file": "scripts/ci/auto_bridge_pr_opener.py",
       "line": 46,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/autonomous_audit.py",
-      "line": 104,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/autonomous_audit.py",
-      "line": 108,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -12802,24 +12610,6 @@
     {
       "file": "scripts/ci/federation_anchors.py",
       "line": 564,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/federation_ci_watchdog.py",
-      "line": 335,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/federation_ci_watchdog.py",
-      "line": 339,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/federation_ci_watchdog.py",
-      "line": 342,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -13298,32 +13088,8 @@
       "severity": "low"
     },
     {
-      "file": "scripts/ci/pr_archive_indexer.py",
-      "line": 50,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/ci/pr_landing_age_guard.py",
       "line": 85,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/pr_patch_recorder.py",
-      "line": 108,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/pr_patch_recorder.py",
-      "line": 110,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/pr_patch_recorder.py",
-      "line": 112,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -13828,30 +13594,6 @@
     {
       "file": "scripts/db/verify_pgvector.py",
       "line": 120,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/devops/_audit.py",
-      "line": 191,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/devops/_audit.py",
-      "line": 213,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/devops/_audit.py",
-      "line": 217,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/devops/_audit.py",
-      "line": 223,
       "type": "except-no-log",
       "severity": "low"
     },

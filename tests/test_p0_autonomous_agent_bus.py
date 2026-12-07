@@ -1,40 +1,13 @@
 """Contract test for Batch 1: P0 Security & Autonomous Agent Bus (#3304, #2644, #4168)."""
 
-import tempfile
-from pathlib import Path
-
 import pytest
 
-from scripts.agents.a2a_messaging_bus import A2ABus
 from scripts.agents.automation_watchdog import evaluate
 from scripts.agents.credential_manager import (
     FORBIDDEN_ENV_KEYS,
     CredentialError,
     build_scoped_env,
 )
-
-
-def test_a2a_bus_send_and_receive():
-    """Verify that A2ABus sends messages to inbox and clears on receive."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        bus = A2ABus(inbox_dir=Path(tmpdir))
-        msg = {"type": "intent", "action": "test_handoff"}
-        msg_id = bus.send("lane-coder", msg, sender="tester")
-        assert msg_id is not None
-
-        # Verify inbox file exists and contains message
-        inbox_file = bus._inbox_path("lane-coder")
-        assert inbox_file.exists()
-
-        # Receive clears inbox
-        received = bus.receive("lane-coder")
-        assert len(received) == 1
-        assert received[0]["message_id"] == msg_id
-        assert received[0]["body"] == msg
-        assert received[0]["sender"] == "tester"
-
-        # Subsequent receive is empty
-        assert bus.receive("lane-coder") == []
 
 
 def test_build_scoped_env_least_privilege():

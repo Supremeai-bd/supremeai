@@ -128,7 +128,6 @@ BASELINE_UNUSED_IMPORTS = 343
 # textual cross-check before removal; this list locks them at zero.
 PINNED_CLEAN_FILES = (
     "scripts/agents/continuous_agent_loop.py",
-    "scripts/agents/a2a_messaging_bus.py",
     "scripts/agents/create_blocker_issue.py",
     "scripts/agents/ecosystem_learning.py",
     "scripts/agents/issue_revalidator.py",
