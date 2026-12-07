@@ -14,9 +14,14 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
-from .adaptive_routing import RouteSnapshot, is_shared_pool_key_env, is_valid_secret, route_score
+from .adaptive_routing import (
+    RouteSnapshot,
+    is_shared_pool_key_env,
+    is_valid_secret,
+    route_score,
+)
+from .free_route_policy import WEB_SLOT_PROVIDERS, RouteIdentity
 from .providers.web_engines import WEB_ENGINES
-from .free_route_policy import RouteIdentity
 
 logger = logging.getLogger("supremeai.pool")
 
@@ -147,23 +152,30 @@ class ProviderKeyPool:
 
     def discover_keys(self) -> int:
         found: List[Tuple[str, str]] = []
+        seen: set[str] = set()
+
+        def add_keys(env_name: str, raw: str) -> None:
+            # বাংলা মন্তব্য: base/numbered/plural সবার জন্য একই trim/split/dedup চুক্তি।
+            parts = raw.strip().strip("'\"").split(",")
+            for idx, part in enumerate(parts):
+                token = part.strip().strip("'\"").strip()
+                if is_valid_secret(token) and token not in seen:
+                    name = env_name if len(parts) == 1 else f"{env_name}_POOL_{idx + 1}"
+                    found.append((name, token))
+                    seen.add(token)
+
         for prefix in self.prefixes:
-            pattern = re.compile(rf"^{prefix}(?:_.*)?$", re.IGNORECASE)
+            pattern = re.compile(rf"^{re.escape(prefix)}(?:_.*)?$", re.IGNORECASE)
             for env_name, env_val in os.environ.items():
-                val = env_val.strip().strip("'\"")
-                if pattern.match(env_name) and is_valid_secret(val):
-                    if "," not in val and is_shared_pool_key_env(env_name):
-                        if not any(key == val for _, key in found):
-                            found.append((env_name, val))
+                if pattern.match(env_name) and is_shared_pool_key_env(env_name):
+                    # বাংলা মন্তব্য: browser session/cookie-কে API key CSV বানানো যাবে না।
+                    if self.provider in WEB_SLOT_PROVIDERS and "," in env_val:
+                        continue
+                    add_keys(env_name, env_val)
 
         for prefix in self.prefixes:
             pool_env = f"{prefix}S"
-            pool_val = os.environ.get(pool_env, "").strip().strip("'\"")
-            if pool_val and "," in pool_val:
-                for idx, token in enumerate(pool_val.split(",")):
-                    token = token.strip().strip("'\"")
-                    if is_valid_secret(token) and not any(item[1] == token for item in found):
-                        found.append((f"{pool_env}_POOL_{idx + 1}", token))
+            add_keys(pool_env, os.environ.get(pool_env, ""))
 
         found.sort(key=lambda item: item[0])
         limit = self._configured_free_limit()
@@ -308,7 +320,7 @@ class FederationSquad:
         # বাংলা মন্তব্য: manus সরানো — PROVIDER_CONFIGS-এ transport নেই, তাই কী
         # discover হলেও কোনো রুটে সার্ভ হত না (dead provider, অডিট 2026-11-24)।
         "v0": ["V0_API_KEY"],
-        "huggingface": ["HF_API_KEY", "HUGGINGFACE_API_KEY"],
+        "huggingface": ["HF_API_KEY", "HUGGINGFACE_API_KEY", "HF_TOKEN", "HUGGINGFACE_TOKEN"],
         "cohere": ["COHERE_API_KEY"],
         "cerebras": ["CEREBRAS_API_KEY"],
         # Web engines (cookie/webhook slots). Their provider names and credential
