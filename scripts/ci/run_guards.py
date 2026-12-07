@@ -59,6 +59,14 @@ ALWAYS_RUN = {
 # মানে সে সবসময় চলবে — সে ক্ষেত্রে ALWAYS_RUN-এ না রেখেও একই ফল।
 WATCH_PATHS: dict[str, tuple[str, ...]] = {
     "duplication_guard.py": ("core/", "gateway/", "browser/", "scripts/", "tests/test_canonical_status.py"),
+    "audit_definition_shadowing.py": (
+        "core/", "gateway/", "browser/", "scripts/", "skills/", "infrastructure/", ".github/scripts/",
+    ),
+    "drill_preflight.py": ("scripts/backup/", "scripts/deploy/", "docs/DISASTER_RECOVERY_RUNBOOK.md", "docs/runbooks/"),
+    "rollback_rehearsal_preflight.py": (
+        "scripts/deploy/", "scripts/ci/render_trigger_deploy.py", "docs/DISASTER_RECOVERY_RUNBOOK.md",
+        "docs/runbooks/", "docs/reviews/", ".github/workflows/unified-pipeline.yml",
+    ),
     "openapi_breaking_guard.py": ("api-schemas/", "gateway/", "core/"),
     "contract_codegen_guard.py": ("api-schemas/", "core/", "gateway/"),
     "contract_parity_guard.py": ("core/", "gateway/"),

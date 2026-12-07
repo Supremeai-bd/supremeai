@@ -134,9 +134,9 @@ def test_change_proposal_state_kept_its_lifecycle():
 @pytest.mark.tier1
 def test_the_two_task_type_domains_import_rather_than_redeclare():
     """QueuedTaskType and CiTaskType already live in canonical_status; the
-    modules that used to own a `TaskType` now import them."""
-    for rel, name in [("core/models/pending_tasks.py", "QueuedTaskType"),
-                      ("scripts/ci/task_dashboard.py", "CiTaskType")]:
+    modules that used to own a `TaskType` now import them. (CiTaskType's
+    former owner, scripts/ci/task_dashboard.py, was deleted as dead code.)"""
+    for rel, name in [("core/models/pending_tasks.py", "QueuedTaskType")]:
         assert not _declares(rel, name), f"{rel} redeclares {name}"
         assert f"from core.contracts.canonical_status import {name}" in _src(rel)
         assert not _declares(rel, "TaskType")

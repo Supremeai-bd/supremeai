@@ -41,6 +41,12 @@ export function resolveSessionPrincipal(input: SessionPrincipalInput): SessionPr
   const role: UserRole = input.slotRole ?? input.clientRole ?? input.bearerRole ?? SESSION_FALLBACK_ROLE;
   // বাংলা মন্তব্য: unauthenticated caller-এর রেকর্ডে admin role থাকলেও (যেমন DB-তে
   // guest রেকর্ড upgrade) global-admin দেওয়া হয় না — আগে ক্রেডেনশিয়াল লাগবে।
-  const isGlobalAdmin = input.isEnvGlobalAdmin || (authenticated && role === "admin");
+  //
+  // Audit fix 2026-12-07 (tenant isolation): আগে `authenticated && role === "admin"`
+  // শাখাটা থাকায় যেকোনো Bearer admin token (এমনকি tenant-scoped registry admin)
+  // global-admin হয়ে যেত — সব tenant-এর ডেটা পড়তে পারত। এখন global admin-এর
+  // একমাত্র সূত্র env MCP_ADMIN_KEY holder (`isEnvGlobalAdmin`)। Registry/env
+  // admin টোকেন শুধু admin authority দেয়, cross-tenant scope দেয় না।
+  const isGlobalAdmin = input.isEnvGlobalAdmin;
   return { role, authenticated, isGlobalAdmin };
 }

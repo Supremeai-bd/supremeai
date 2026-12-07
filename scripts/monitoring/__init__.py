@@ -3,6 +3,6 @@ scripts/monitoring/
 ====================
 SupremeAI 2.0 Monitoring Scripts Package
 
-Contains production-grade monitoring and capacity planning utilities:
-- capacity_planner.py  — Auto-scaling capacity planning (🟢 Low priority)
+Contains monitoring utilities:
+- free_tier_watch.py  — free-tier quota watch
 """

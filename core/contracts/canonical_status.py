@@ -321,7 +321,7 @@ class QueuedTaskType(StrEnum):
 
 
 class CiTaskType(StrEnum):
-    """CI dashboard lanes (was `TaskType` in scripts/ci/task_dashboard.py)."""
+    """CI dashboard lanes (was `TaskType` in the since-deleted scripts/ci/task_dashboard.py)."""
 
     AUDIT = "audit"
     FIX = "fix"

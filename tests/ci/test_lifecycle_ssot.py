@@ -148,7 +148,6 @@ def test_is_settled_is_fail_closed():
     ("core/task_contract.py", "TaskStatus"),
     ("core/task_contract.py", "TaskState"),
     ("core/zero_cost_architecture/zero_cost_patch_phase1_4.py", "TaskStatus"),
-    ("scripts/ci/task_dashboard.py", "TaskState"),
     ("core/adaptive_engine/deployment_tracker.py", "DeploymentStatus"),
     ("core/deployment/production_deploy.py", "DeploymentStatus"),
 ])

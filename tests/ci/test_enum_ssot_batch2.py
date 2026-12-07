@@ -115,7 +115,6 @@ def test_is_high_or_above_is_fail_closed():
     "core/task_contract.py",
     "core/circles/contracts.py",
     "core/agents/user_retention_risk_agent.py",
-    "scripts/advanced_analysis/migration_safety_diff.py",
 ])
 def test_every_former_risk_level_site_now_reexports(rel):
     assert not _declares(rel, "RiskLevel"), f"{rel} declares RiskLevel again"

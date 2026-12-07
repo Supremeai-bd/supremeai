@@ -38,7 +38,7 @@ Report-only contract:
       close remains with the caller/agent/admin lanes.
     - NO duplication: no existing repo surface validates tower read bytes
       (scanned scripts/ci on 2026-10-30); this is the first evidence-quality
-      guard for the read_file lane. mcp_conformance_selftest checks the
+      guard for the read_file lane. mcp_tower_conformance_probe checks the
       WIRE (protocol/headers), not PAYLOAD fidelity — complementary.
 
 Usage contract for every agent citing file bytes from the tower:

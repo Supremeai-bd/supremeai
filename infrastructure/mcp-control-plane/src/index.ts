@@ -34,6 +34,7 @@ import { nowTimestamp, timestampDetails, withTimestamp } from "./lib/timestamps.
 import { approveClient, changeClientProfile, changeClientProvider, changeClientRole, countClientsByTenant, defaultClientScopes, getClient, initClientRegistry, listClients, registerClient, resolveClient, revokeClient, rotateClient, roleAllows, scopeAllows, type ExternalClient } from "./policy/client-registry.js";
 import { extractClientInfoName, recordPresence, listWorkforce, registerIoredis } from "./registry/mcp_presence.js";
 import { createBuiltinManifest } from "./registry/mcp.contracts.js";
+import { stepUpBootReport } from "./policy/step_up.js";
 import { autoRegisterGuestClient, clientIpFor, isValidClientName } from "./policy/auto-register.js";
 import { executeGeminiFunctionCall, geminiAdapterInfo, listGeminiTools } from "./adapters/gemini/gemini.adapter.js";
 import { accessModeFor, publicAccessManifest, isPublicSafeResource, toolAccessErrorAsync } from "./policy/mcp-access.js";
@@ -540,6 +541,11 @@ async function main(): Promise<void> {
     // populated) and BEFORE the server accepts requests, so registered agent
     // identities survive redeploys/restarts without manual re-registration.
     await initClientRegistry();
+
+    // Audit fix 2026-12-07: admin TOTP step-up-এর সত্য অবস্থা boot-এ LOUD করে বলা হয়
+    // (secret কোন env থেকে এলো / break-glass / সম্পূর্ণ অনুপস্থিত) — আগে ভুল env
+    // নামের কারণে gate নীরবে বন্ধ থাকত।
+    stepUpBootReport();
 
     // #2596: টাস্ক-কিউ রেজিস্ট্রিও একই সারিতে হাইড্রেট — tower restart-এ
     // চালু লিজ হারাবে না; সাথে প্রথম সিঙ্ক এগিয়ে ছোড়া (non-blocking)।

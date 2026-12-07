@@ -14,7 +14,7 @@ browser.ghost_tower.multi_ai_sso_runner,browser/ghost_tower/multi_ai_sso_runner.
 browser.ghost_tower.sync_cookies_to_infisical,browser/ghost_tower/sync_cookies_to_infisical.py,209,MANUAL,cookie → Infisical vault export (টেস্ট আছে); session ঘোরাতে লাগে,অপারেটর CLI; চাইলে ops-maintenance-এ schedule,1,0,,open
 browser.runtime.injection_canaries,browser/runtime/injection_canaries.py,175,WIRE,prompt-injection canary corpus; content_screen এটাকে নথিতে উল্লেখ করে কিন্তু import করে না,browser.runtime.content_screen-এর self-check/টেস্টে import করুন,1,0,tests/test_browser_injection_canary.py আছে,open
 browser.scripts.webbotauth.probe,browser/scripts/webbotauth/probe.py,693,MANUAL,IETF Web Bot Auth explorer probe (12টি টেস্ট); গবেষণা-লেন,অপারেটর/গবেষণা CLI হিসেবে রাখুন,1,0,`--help` চলে; ১২টা টেস্ট রেফারেন্স,open
-gateway.capability_router,gateway/capability_router.py,116,DUP,gateway.main-এ hook আছে কিন্তু কেউ inject করে না; লাইভ app অন্য pool/arbiter ব্যবহার করে,gateway.service.pool + gateway.service.route_arbiter,1,0,,open
+gateway.capability_router,gateway/capability_router.py,116,DUP,gateway.main-এ hook আছে কিন্তু কেউ inject করে না; লাইভ app অন্য pool/arbiter ব্যবহার করে,gateway.service.pool + gateway.service.route_arbiter,1,0,,removed_batch7
 gateway.gateway_shield_reference,gateway/gateway_shield_reference.py,234,REF,Rules 18-22-এর executable spec; আসল gateway অন্যত্র লাইভ,gateway.service.app (টেস্ট রাখতে চাইলে tests/fixtures-এ সরান),1,0,,open
 gateway.model_churn_gate,gateway/model_churn_gate.py,215,WIRE,"model bump-এ token খরচ >30% বাড়লে ব্লক করে; baseline JSON আছে, টেস্ট আছে, কিন্তু CI-তে চলে না",gateway/model_registry.json বদলালে unified-pipeline-এ চালান,1,0,`--help` চলে; `gateway/model_churn_baseline.json` আছে; tests/test_model_churn_gate.py আছে,open
 gateway.run_local_gateway,gateway/run_local_gateway.py,26,DEL,"লোকাল-only launcher, 127.0.0.1-এ বাঁধা, .env.secrets পড়ে",Dockerfile CMD: infisical_bootstrap + gateway.service.app,0,0,,removed_batch1
@@ -31,14 +31,14 @@ gateway.agents.external_agents.providers,gateway/agents/external_agents/provider
 gateway.agents.external_agents.verification,gateway/agents/external_agents/verification/__init__.py,22,DUP,core.external_agents-এর পুরনো mirror (backend/ যুগের কপি),core.external_agents.*,0,0,,removed_batch6
 gateway.agents.external_agents.verification.pr_manager,gateway/agents/external_agents/verification/pr_manager.py,228,DUP,core-এর হুবহু কপি (100% মিল),core.external_agents.verification.pr_manager,0,0,,removed_batch6
 gateway.agents.runner.agent_runner,gateway/agents/runner/agent_runner.py,706,DUP,8-step runner-এর পুরনো 705-লাইন ভার্সন; core-এ 1120-লাইনের নতুন ভার্সন আছে,core.runner.agent_runner,1,0,,open
-gateway.agents.runner_service,gateway/agents/runner_service.py,264,DEL,পুরনো runner-এর জন্য আলাদা microservice; deploy target নেই,core.worker / core.services.worker,0,0,,open
+gateway.agents.runner_service,gateway/agents/runner_service.py,264,DEL,পুরনো runner-এর জন্য আলাদা microservice; deploy target নেই,core.worker / core.services.worker,0,0,,removed_batch7
 gateway.agents.workers,gateway/agents/workers/__init__.py,1,PKG,খালি package marker,child module-এর সাথে সিদ্ধান্ত,0,0,,open
 gateway.agents.workers.synaptic_dream,gateway/agents/workers/synaptic_dream.py,184,DUP,core-এর হুবহু কপি (99% মিল),core.workers.synaptic_dream,0,1,,open
 gateway.contracts,gateway/contracts/__init__.py,1,PKG,খালি package marker,child module-এর সাথে সিদ্ধান্ত,0,0,,open
 gateway.routes.admin_dashboard,gateway/routes/admin_dashboard/__init__.py,528,DUP,core.api.routes.admin_dashboard-এর কপি (99% মিল),core.api.routes.admin_dashboard,0,0,,removed_batch1
 gateway.routes.browser,gateway/routes/browser/__init__.py,276,DUP,core.api.routes.browser-এর কপি (99% মিল),core.api.routes.browser,0,0,,removed_batch4
 gateway.routes.commandcenter,gateway/routes/commandcenter/__init__.py,181,DUP,core.api.routes.commandcenter-এর হুবহু কপি,core.api.routes.commandcenter,0,0,,removed_batch1
-gateway.service.router,gateway/service/router.py,4,DEL,"৪ লাইনের registry, কেউ import করে না",gateway.service.providers,1,0,,open
+gateway.service.router,gateway/service/router.py,4,DEL,"৪ লাইনের registry, কেউ import করে না",gateway.service.providers,1,0,,removed_batch7
 scripts.migrate_logging_imports,scripts/migrate_logging_imports.py,37,DEL,এককালীন logging import migration — কাজ শেষ,—,0,1,,removed_batch1
 scripts.pre_push_hook,scripts/pre_push_hook.py,12,MANUAL,setup_git_hooks.py-এর ইনস্টল করা pre_push_shared.sh এটা চালায় — তাই হাতে ইনস্টলের উপর নির্ভরশীল,রাখুন; .githooks/pre-push-এর সাথে একীভূত করার কথা ভাবুন,0,0,,open
 scripts.setup_git_hooks,scripts/setup_git_hooks.py,29,MANUAL,ডেভেলপার একবার হাতে চালিয়ে pre_push_shared.sh hook ইনস্টল করে; কোনো automated caller নেই,CONTRIBUTING-এ উল্লেখ করুন,0,0,,open
@@ -57,7 +57,7 @@ scripts.advanced_analysis.error_handling_consistency_checker,scripts/advanced_an
 scripts.advanced_analysis.hardcode_config_scanner,scripts/advanced_analysis/hardcode_config_scanner.py,279,DUP,hardcoded config স্ক্যান,scripts.ci.check_config_control_plane,0,2,,open
 scripts.advanced_analysis.importer_graph,scripts/advanced_analysis/importer_graph.py,1036,LIVE,লাইভ duplicate_logic_detector.py এটা import করে (sibling sys.path import),রাখুন (লাইভ),0,2,,reachable_guardian_fix
 scripts.advanced_analysis.llm_cost_projector,scripts/advanced_analysis/llm_cost_projector.py,1185,DEL,স্ট্যাটিক কোড থেকে আনুমানিক LLM খরচ — আসল খরচ runtime-এ মাপা হয়,core.cost_guard + scripts/eval/cost_per_task.py,1,1,,removed_batch2
-scripts.advanced_analysis.migration_safety_diff,scripts/advanced_analysis/migration_safety_diff.py,1213,DUP,migration safety diff,scripts.ci.check_migration_safety,1,1,,open
+scripts.advanced_analysis.migration_safety_diff,scripts/advanced_analysis/migration_safety_diff.py,1213,DUP,migration safety diff,scripts.ci.check_migration_safety,1,1,,removed_batch7
 scripts.advanced_analysis.orphan_route_finder,scripts/advanced_analysis/orphan_route_finder.py,811,DUP,orphan route finder,scripts.ops.feature_parity_sentinel + ops.wiring_atlas,0,1,,removed_batch3
 scripts.advanced_analysis.pydantic_schema_consistency_checker,scripts/advanced_analysis/pydantic_schema_consistency_checker.py,1169,DUP,pydantic schema consistency,scripts.ci.contract_codegen_guard + ci.schema_contract,1,1,,removed_batch2
 scripts.advanced_analysis.secret_rotation_reminder,scripts/advanced_analysis/secret_rotation_reminder.py,735,DUP,secret rotation reminder,scripts.ci.secret_hygiene_guard,0,0,,removed_batch3
@@ -99,7 +99,7 @@ scripts.agents.mcp_presence_tracker,scripts/agents/mcp_presence_tracker.py,117,D
 scripts.agents.pr_lifecycle_guard,scripts/agents/pr_lifecycle_guard.py,489,DUP,PR lifecycle guard,scripts.ci.pr_preflight_guard + ci.pr_landing_age_guard,1,0,,removed_batch2
 scripts.agents.priority_queue_ledger,scripts/agents/priority_queue_ledger.py,336,DUP,priority queue ledger,scripts.ci.sync_pr_queue_labels + ci.pr_queue_consolidation,0,0,,removed_batch5
 scripts.agents.role_registry,scripts/agents/role_registry.py,246,DUP,role registry,scripts.agents.role_trigger_matrix,0,0,,open
-scripts.agents.router,scripts/agents/router.py,104,DEL,autonomy router compatibility shim,core.ai_routing,1,0,,open
+scripts.agents.router,scripts/agents/router.py,104,DEL,autonomy router compatibility shim,core.ai_routing,1,0,,removed_batch7
 scripts.agents.rules_breaker,scripts/agents/rules_breaker.py,983,MANUAL,Red-team/pentest স্ক্যানার (টেস্ট আছে) — মাঝে মাঝে হাতে চালানোর মতো,চাইলে সাপ্তাহিক ops-maintenance-এ যোগ করুন,1,2,,open
 scripts.agents.scope_gate,scripts/agents/scope_gate.py,212,DUP,claim-time customer isolation,.github/scripts/constitution/gates.py (claim gate),1,1,,open
 scripts.agents.self_healing_reporter,scripts/agents/self_healing_reporter.py,337,DUP,CI ফেইল থেকে issue বানায়,scripts.ci.pipeline_failure_register,1,0,,open
@@ -111,15 +111,15 @@ scripts.agents.web_agent_worker,scripts/agents/web_agent_worker.py,808,DEL,স�
 scripts.agents.web_intent_engine,scripts/agents/web_intent_engine.py,330,DEL,selector-free web intent engine — কেউ ব্যবহার করে না,browser.semantic_dom + browser.action_cascade,0,0,,removed_batch1
 scripts.agents.web_session_client,scripts/agents/web_session_client.py,212,DUP,web session AI client CLI,core.web_ai_session_bridge,0,1,,removed_batch3
 scripts.agents.zai_browser_worker,scripts/agents/zai_browser_worker.py,195,DEL,"Z.ai web UI scraping worker — ToS ঝুঁকি, কেউ চালায় না",gateway.service.providers (API-ভিত্তিক),0,0,,removed_batch4
-scripts.ai,scripts/ai/__init__.py,1,PKG,package marker,child module-এর সাথে সিদ্ধান্ত,1,0,,open
+scripts.ai,scripts/ai/__init__.py,1,PKG,package marker,child module-এর সাথে সিদ্ধান্ত,1,0,,removed_batch7
 scripts.ai.baseline_commands,scripts/ai/baseline_commands.py,61,DEL,baseline command registry validator — registry কেউ ব্যবহার করে না,scripts.ci.run_all_guards,0,0,,removed_batch4
 scripts.ai.bias_detector,scripts/ai/bias_detector.py,329,DEL,"সাধারণ bias detector টেমপ্লেট, রেপোর সাথে যুক্ত নয়",core.agents.governance.bias_detection_agent,1,1,,removed_batch2
 scripts.ai.change_impact_detector,scripts/ai/change_impact_detector.py,123,DUP,changed-file impact preflight,scripts.ci.pr_preflight_guard,0,1,,removed_batch4
 scripts.ai.drift_checks,scripts/ai/drift_checks.py,68,DUP,route/env/deploy drift checks,scripts.ci.check_render_config_drift + ci.check_config_control_plane,0,1,,removed_batch4
 scripts.ai.evidence_bundle,scripts/ai/evidence_bundle.py,61,DUP,CI evidence manifest,scripts.ci.publish_ci_attestation + ci.render_deploy_attestation,0,0,,removed_batch4
 scripts.ai.feature_store_sync,scripts/ai/feature_store_sync.py,423,DEL,feature store sync — feature store নেই,—,0,1,,removed_batch1
-scripts.ai.memory_read,scripts/ai/memory_read.py,123,DUP,AI memory read/write CLI (Phase C),MCP Tower memory tools + core.memory,0,2,,open
-scripts.ai.memory_write,scripts/ai/memory_write.py,169,DUP,AI memory read/write CLI (Phase C),MCP Tower memory tools + core.memory,0,2,,open
+scripts.ai.memory_read,scripts/ai/memory_read.py,123,DUP,AI memory read/write CLI (Phase C),MCP Tower memory tools + core.memory,0,2,,removed_batch7
+scripts.ai.memory_write,scripts/ai/memory_write.py,169,DUP,AI memory read/write CLI (Phase C),MCP Tower memory tools + core.memory,0,2,,removed_batch7
 scripts.ai.model_drift_detector,scripts/ai/model_drift_detector.py,362,DEL,সাধারণ model drift টেমপ্লেট,scripts.advanced_analysis.embedding_drift_detector,1,1,,removed_batch2
 scripts.ai.model_version_manager,scripts/ai/model_version_manager.py,536,DEL,নিজের SQLite model registry — আসল registry gateway/model_registry.json,gateway/model_registry.json + ci.bump_candidate_probe,1,1,,removed_batch2
 scripts.ai.prompt_injection_tester,scripts/ai/prompt_injection_tester.py,303,DUP,prompt injection tester,browser.runtime.injection_canaries + gateway.prompt_injection টেস্ট,1,1,,removed_batch2
@@ -135,10 +135,10 @@ scripts.backup.auto_cross_cloud_replicate,scripts/backup/auto_cross_cloud_replic
 scripts.backup.auto_firestore_backup,scripts/backup/auto_firestore_backup.py,262,DEL,Firestore cross-cloud replicate — production DB এখন Supabase,scripts.backup.pg_nightly_backup,0,0,,open
 scripts.backup.backup_telegram,scripts/backup/backup_telegram.py,1087,DUP,Telegram backup vault — CI-তে TelDrive upload আগেই চলে,scripts.ops.teldrive_upload + ops.git_history_backup,0,5,,removed_batch3
 scripts.backup.create_desktop_backup,scripts/backup/create_desktop_backup.py,444,DEL,লোকাল ডেস্কটপ backup — ব্যক্তিগত মেশিন-নির্ভর,scripts.ops.git_history_backup,0,2,,removed_batch1
-scripts.backup.drill_preflight,scripts/backup/drill_preflight.py,260,WIRE,backup/restore drill preflight (Wave 0.2) — DR runbook-এর ঘাটতি পূরণ করে,db-backup.yml-এর পরে মাসিক restore-drill job হিসেবে চালান,0,0,`--self-test` PASS,open
+scripts.backup.drill_preflight,scripts/backup/drill_preflight.py,260,WIRE,backup/restore drill preflight (Wave 0.2) — DR runbook-এর ঘাটতি পূরণ করে,db-backup.yml-এর পরে মাসিক restore-drill job হিসেবে চালান,0,0,`--self-test` PASS,wired_ci
 scripts.backup.superai_backup_manager,scripts/backup/superai_backup_manager.py,1215,DUP,সাধারণ backup manager,scripts.backup.pg_nightly_backup + db-backup.yml,0,3,,open
-scripts.benchmark,scripts/benchmark/__init__.py,1,PKG,package marker,child module-এর সাথে সিদ্ধান্ত,0,0,,open
-scripts.benchmark.perf_benchmark,scripts/benchmark/perf_benchmark.py,71,DUP,71 লাইনের benchmark,scripts.testing.performance_benchmark,0,0,,open
+scripts.benchmark,scripts/benchmark/__init__.py,1,PKG,package marker,child module-এর সাথে সিদ্ধান্ত,0,0,,removed_batch7
+scripts.benchmark.perf_benchmark,scripts/benchmark/perf_benchmark.py,71,DUP,71 লাইনের benchmark,scripts.testing.performance_benchmark,0,0,,removed_batch7
 scripts.benchmark.superai_load_tester,scripts/benchmark/superai_load_tester.py,945,DUP,LLM endpoint load tester,scripts.testing.performance_benchmark + scripts/k6,0,0,,removed_batch3
 scripts.billing,scripts/billing/__init__.py,1,PKG,package marker,child module-এর সাথে সিদ্ধান্ত,1,0,,open
 scripts.billing.fraud_detector,scripts/billing/fraud_detector.py,423,DEL,Firestore-ভিত্তিক fraud detector টেমপ্লেট,core.services.billing + core.models.transaction_ledger,1,2,,removed_batch2
@@ -150,7 +150,7 @@ scripts.bridge.bridge_intake,scripts/bridge/bridge_intake.py,1317,MANUAL,Bridge 
 scripts.ci.architecture_query,scripts/ci/architecture_query.py,51,DEL,architecture query CLI (51 লাইন),scripts.ci.architecture_gap_guardian --json,0,0,,removed_batch1
 scripts.ci.ast_core,scripts/ci/ast_core.py,125,DEL,tree-sitter AST engine — কেউ import করে না,stdlib ast (Python built-in),0,0,,removed_batch4
 scripts.ci.audit_broad_exceptions,scripts/ci/audit_broad_exceptions.py,83,DUP,broad exception রিপোর্ট,scripts.ci.silent_exception_ratchet + ruff BLE001,0,1,,removed_batch3
-scripts.ci.audit_definition_shadowing,scripts/ci/audit_definition_shadowing.py,328,WIRE,"একই নামের def দুবার থাকলে ধরে (runtime-এ শেষটাই চলে, বাগ লুকিয়ে থাকে)। চালিয়ে ১১টা আসল finding পাওয়া গেছে, লাইভ admin_sovereignty_guard-এও",DEFAULT_ROOTS-এ backend→core/gateway/browser ঠিক করে lint job-এ ratchet হিসেবে চালান,0,1,চালানো হয়েছে → 11 finding (backend/ root না থাকায় শুধু scripts/ স্ক্যান হয়েছে),open
+scripts.ci.audit_definition_shadowing,scripts/ci/audit_definition_shadowing.py,328,WIRE,"একই নামের def দুবার থাকলে ধরে (runtime-এ শেষটাই চলে, বাগ লুকিয়ে থাকে)। চালিয়ে ১১টা আসল finding পাওয়া গেছে, লাইভ admin_sovereignty_guard-এও",DEFAULT_ROOTS-এ backend→core/gateway/browser ঠিক করে lint job-এ ratchet হিসেবে চালান,0,1,চালানো হয়েছে → 11 finding (backend/ root না থাকায় শুধু scripts/ স্ক্যান হয়েছে),wired_ci
 scripts.ci.audit_resilience_boundaries,scripts/ci/audit_resilience_boundaries.py,160,DUP,resilience boundary রিপোর্ট,scripts.ci.timeout_policy_guard,0,1,,removed_batch3
 scripts.ci.audit_suite,scripts/ci/audit_suite.py,380,DEL,constitutional layer-order audit (#2682) — CI-তে নেই,scripts.ci.validate_constitution_governance,1,16,,removed_batch2
 scripts.ci.auto_bridge_pr_opener,scripts/ci/auto_bridge_pr_opener.py,368,DUP,ingress PR opener,scripts.ci.apply_cross_repo_patch + bridge landing watchdog,1,0,,open
@@ -180,7 +180,7 @@ scripts.ci.coverage_quality_gate,scripts/ci/coverage_quality_gate.py,206,WIRE,CI
 scripts.ci.create_cross_repo_patch,scripts/ci/create_cross_repo_patch.py,118,LIVE,cross-repo patch helper — rules.yml ও .githooks/pre-push নির্দেশ দেয়,guardian-এ githooks/constitution dispatcher যোগ করুন,1,0,,reachable_dispatcher
 scripts.ci.create_group_issue,scripts/ci/create_group_issue.py,262,LIVE,rules.yml: group issue এই template দিয়েই বানাতে হবে,guardian-এ constitution dispatcher যোগ করুন,0,1,,reachable_dispatcher
 scripts.ci.detect_changed_tests,scripts/ci/detect_changed_tests.py,221,DUP,changed tests detection,scripts.ci.full_suite_ratchet_gate / ci.pr_preflight_guard,0,14,,removed_batch3
-scripts.ci.detect_deploy_targets,scripts/ci/detect_deploy_targets.py,324,DUP,deploy target detection,scripts.ci.plan_render_deploys,0,1,,open
+scripts.ci.detect_deploy_targets,scripts/ci/detect_deploy_targets.py,324,DUP,deploy target detection,scripts.ci.plan_render_deploys,0,1,,removed_batch7
 scripts.ci.enforce_circle_boundaries,scripts/ci/enforce_circle_boundaries.py,52,DEL,"ভাঙা: একটা backend/core/circles খোঁজে, অন্যটা architecture-rules.yml — দুটোই রেপোতে নেই",দরকার হলে .importlinter-এ core.circles contract যোগ করুন,0,1,,removed_batch1
 scripts.ci.federation_ci_watchdog,scripts/ci/federation_ci_watchdog.py,1257,DUP,federation CI watchdog,scripts.ci.satellite_ci_sentinel,1,0,,removed_batch2
 scripts.ci.federation_dispatch,scripts/ci/federation_dispatch.py,237,DUP,federation dispatch core,scripts.ci.hourly_satellite_batcher,0,0,,removed_batch4
@@ -204,9 +204,9 @@ scripts.ci.knip_summarize,scripts/ci/knip_summarize.py,77,DEL,knip (JS dead-code
 scripts.ci.ledger_check,scripts/ci/ledger_check.py,265,DEL,task outcome ledger validator — ledger ফাইল নেই,scripts.ci.verify_decision_records,0,0,,removed_batch1
 scripts.ci.live_pr_auditor,scripts/ci/live_pr_auditor.py,162,DUP,open PR auditor,scripts.ci.pr_preflight_guard + ci.pr_landing_age_guard,1,0,,removed_batch2
 scripts.ci.mark_branch_state,scripts/ci/mark_branch_state.py,212,LIVE,rules.yml-এর branch state manager_script,guardian-এ constitution dispatcher যোগ করুন,0,0,,reachable_dispatcher
-scripts.ci.mcp_conformance_selftest,scripts/ci/mcp_conformance_selftest.py,153,DUP,MCP conformance self-test,scripts.ci.mcp_tower_conformance_probe,0,0,,open
+scripts.ci.mcp_conformance_selftest,scripts/ci/mcp_conformance_selftest.py,153,DUP,MCP conformance self-test,scripts.ci.mcp_tower_conformance_probe,0,0,,removed_batch7
 scripts.ci.mcp_registry_publisher,scripts/ci/mcp_registry_publisher.py,171,MANUAL,Official MCP Registry-তে publish (টেস্ট আছে) — রিলিজের সময় হাতে,রিলিজ runbook-এ যোগ করুন,1,0,,open
-scripts.ci.merge_policy,scripts/ci/merge_policy.py,57,DUP,merge policy loader,scripts.ci.merge_gate,0,0,,open
+scripts.ci.merge_policy,scripts/ci/merge_policy.py,57,DUP,merge policy loader,scripts.ci.merge_gate,0,0,,removed_batch7
 scripts.ci.merge_train_rollup,scripts/ci/merge_train_rollup.py,600,DEL,rules.yml নিজেই (লাইন ~657) একে 'dead script' বলে; কোনো caller নেই,"মুছুন, সাথে tests/test_merge_train_rollup.py",1,0,,removed_batch2
 scripts.ci.migrate_svc_id,scripts/ci/migrate_svc_id.py,61,DEL,এককালীন migration স্ক্রিপ্ট — কাজ শেষ,—,0,0,,removed_batch4
 scripts.ci.migration_safety_diff,scripts/ci/migration_safety_diff.py,19,DEL,delegation shim,scripts.ci.check_migration_safety,1,0,,removed_batch5
@@ -225,19 +225,19 @@ scripts.ci.reconcile_secrets_registry,scripts/ci/reconcile_secrets_registry.py,1
 scripts.ci.record_merge_learning,scripts/ci/record_merge_learning.py,203,DUP,merge learning recorder,scripts.ci.ingest_pr_knowledge + ci.decision_records,0,0,,removed_batch3
 scripts.ci.release_acceptance_gate,scripts/ci/release_acceptance_gate.py,83,DUP,release acceptance gate,scripts.ci.production_release_gate,0,0,,removed_batch5
 scripts.ci.render_build_budget_guard,scripts/ci/render_build_budget_guard.py,247,DUP,Render build budget (57% মিল),scripts.ci.render_build_quota_guard,1,0,,open
-scripts.ci.render_deploy_preflight,scripts/ci/render_deploy_preflight.py,260,DUP,Render deploy preflight,scripts.ci.deploy_preflight_guard + core.services.render_preflight_service,1,0,,open
+scripts.ci.render_deploy_preflight,scripts/ci/render_deploy_preflight.py,260,DUP,Render deploy preflight,scripts.ci.deploy_preflight_guard + core.services.render_preflight_service,1,0,,removed_batch7
 scripts.ci.render_recheck_scheduler,scripts/ci/render_recheck_scheduler.py,58,DUP,Render cooldown recheck scheduler,core.services.render_preflight_service + ops-maintenance schedule,0,0,,removed_batch3
-scripts.ci.retire_ops_mirrors,scripts/ci/retire_ops_mirrors.py,302,DEL,ops/ mirror twins retire করার এককালীন টুল — কাজ শেষ,scripts.ci.mirror_drift_guard,1,0,,open
+scripts.ci.retire_ops_mirrors,scripts/ci/retire_ops_mirrors.py,302,DEL,ops/ mirror twins retire করার এককালীন টুল — কাজ শেষ,scripts.ci.mirror_drift_guard,1,0,,removed_batch7
 scripts.ci.run_face_tests,scripts/ci/run_face_tests.py,38,DEL,pin test subset runner (38 লাইন),pytest -k / ci.full_suite_ratchet_gate,1,0,,removed_batch2
 scripts.ci.scan_secret_logs,scripts/ci/scan_secret_logs.py,80,LIVE,pre-commit hook এটা চালায় (browser runtime secret log scan),guardian-এ pre-commit dispatcher যোগ করুন,1,0,,reachable_dispatcher
 scripts.ci.schedule_render_rechecks,scripts/ci/schedule_render_rechecks.py,35,DUP,Render cooldown recheck scheduler,core.services.render_preflight_service + ops-maintenance schedule,1,0,,removed_batch2
 scripts.ci.security_headers_checker,scripts/ci/security_headers_checker.py,92,DUP,security headers checker,scripts.ops.zap_passive_production,0,1,,removed_batch3
 scripts.ci.self_healing_reporter,scripts/ci/self_healing_reporter.py,209,DUP,self-healing board reporter,scripts.ci.pipeline_failure_register,1,0,,open
 scripts.ci.service_latency_probe,scripts/ci/service_latency_probe.py,89,DUP,service latency probe,scripts.ci.secondary_service_probes + ops.master_health_check,1,0,,open
-scripts.ci.smart_priority_merger,scripts/ci/smart_priority_merger.py,1899,DUP,"1,899 লাইনের priority merger (রেপোর অন্যতম বড় ফাইল)",scripts.ci.merge_gate + ci.pr_queue_consolidation + ci.sync_pr_queue_labels,1,4,,open
+scripts.ci.smart_priority_merger,scripts/ci/smart_priority_merger.py,1899,DUP,"1,899 লাইনের priority merger (রেপোর অন্যতম বড় ফাইল)",scripts.ci.merge_gate + ci.pr_queue_consolidation + ci.sync_pr_queue_labels,1,4,,removed_batch7
 scripts.ci.staggered_rolling_train,scripts/ci/staggered_rolling_train.py,420,DUP,staggered rolling train,scripts.ci.hourly_satellite_batcher,1,0,,open
 scripts.ci.stale_claim_releaser,scripts/ci/stale_claim_releaser.py,283,DUP,30-min stale claim releaser,MCP Tower claim-expiry watchdog + ci.claim_lease,1,0,,open
-scripts.ci.task_dashboard,scripts/ci/task_dashboard.py,274,DUP,task dashboard,scripts.ci.mission_control_status,1,0,,open
+scripts.ci.task_dashboard,scripts/ci/task_dashboard.py,274,DUP,task dashboard,scripts.ci.mission_control_status,1,0,,removed_batch7
 scripts.ci.tenant_negative_battery,scripts/ci/tenant_negative_battery.py,89,WIRE,"tenant isolation negative-test battery — multi-tenant নিরাপত্তার জন্য গুরুত্বপূর্ণ, live alternative নেই",staging-এর বিপরীতে ops-maintenance-এ সাপ্তাহিক চালান,0,0,চলে; `SUPREMEAI_API_URL` + `CUSTOMER_TOKEN` env লাগে,wired_ci
 scripts.ci.transit_prune,scripts/ci/transit_prune.py,226,DEL,ephemeral transit pipeline prune — transit pipeline আর নেই,scripts.ci.purge_stale_workflow_runs,1,0,,removed_batch2
 scripts.ci.transit_prune_cli,scripts/ci/transit_prune_cli.py,85,DEL,ephemeral transit pipeline prune — transit pipeline আর নেই,scripts.ci.purge_stale_workflow_runs,0,0,,removed_batch1
@@ -267,27 +267,27 @@ scripts.db.verify_pgvector,scripts/db/verify_pgvector.py,135,MANUAL,pgvector ext
 scripts.deploy.add_secrets_to_infisical,scripts/deploy/add_secrets_to_infisical.py,80,DUP,Infisical-এ secret যোগ,scripts.runtime.infisical_bootstrap / Infisical CLI,0,0,,removed_batch3
 scripts.deploy.blue_green_deploy,scripts/deploy/blue_green_deploy.py,351,DEL,blue/green ও canary — Render free tier-এ এই মডেল চলে না; render_canary লাইভ,scripts.ci.render_canary,1,0,,removed_batch4
 scripts.deploy.canary_deploy,scripts/deploy/canary_deploy.py,365,DEL,blue/green ও canary — Render free tier-এ এই মডেল চলে না; render_canary লাইভ,scripts.ci.render_canary,0,0,,removed_batch1
-scripts.deploy.check_render,scripts/deploy/check_render.py,37,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,open
-scripts.deploy.check_render_auto_deploy,scripts/deploy/check_render_auto_deploy.py,23,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,open
+scripts.deploy.check_render,scripts/deploy/check_render.py,37,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,reachable_preflight_ref
+scripts.deploy.check_render_auto_deploy,scripts/deploy/check_render_auto_deploy.py,23,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,removed_batch7
 scripts.deploy.check_render_svc,scripts/deploy/check_render_svc.py,31,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,removed_batch5
-scripts.deploy.create_render_service,scripts/deploy/create_render_service.py,27,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,open
+scripts.deploy.create_render_service,scripts/deploy/create_render_service.py,27,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,removed_batch7
 scripts.deploy.generate_firebase_config,scripts/deploy/generate_firebase_config.py,265,DEL,Firebase config generator — Firestore/Firebase আর প্রধান স্টোর নয়,Supabase config,1,0,,removed_batch5
 scripts.deploy.infrastructure_as_code_validator,scripts/deploy/infrastructure_as_code_validator.py,318,DUP,IaC validator,scripts.ci.check_render_config_drift + ci.workflow_validity_guard,0,0,,removed_batch3
-scripts.deploy.list_render_services,scripts/deploy/list_render_services.py,22,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,open
-scripts.deploy.render_rollback,scripts/deploy/render_rollback.py,189,DUP,Render rollback engine,unified-pipeline.yml rollback lane (docs/runbooks/rollback.md),1,0,,open
-scripts.deploy.render_suspension_guard,scripts/deploy/render_suspension_guard.py,138,DUP,Render suspension preflight,scripts.ci.deploy_preflight_guard,1,0,,open
-scripts.deploy.rollback_rehearsal_preflight,scripts/deploy/rollback_rehearsal_preflight.py,307,WIRE,rollback rehearsal preflight (Wave 0.6) — rollback lane কখনো মহড়া হয় না,মাসিক ops-maintenance-এ drill_preflight-এর সাথে চালান,0,0,`--self-test` PASS,open
+scripts.deploy.list_render_services,scripts/deploy/list_render_services.py,22,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,removed_batch7
+scripts.deploy.render_rollback,scripts/deploy/render_rollback.py,189,DUP,Render rollback engine,unified-pipeline.yml rollback lane (docs/runbooks/rollback.md),1,0,,removed_batch7
+scripts.deploy.render_suspension_guard,scripts/deploy/render_suspension_guard.py,138,DUP,Render suspension preflight,scripts.ci.deploy_preflight_guard,1,0,,removed_batch7
+scripts.deploy.rollback_rehearsal_preflight,scripts/deploy/rollback_rehearsal_preflight.py,307,WIRE,rollback rehearsal preflight (Wave 0.6) — rollback lane কখনো মহড়া হয় না,মাসিক ops-maintenance-এ drill_preflight-এর সাথে চালান,0,0,`--self-test` PASS,wired_ci
 scripts.deploy.trigger_render_deploy,scripts/deploy/trigger_render_deploy.py,31,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,removed_batch5
-scripts.deploy.update_render_env2,scripts/deploy/update_render_env2.py,37,DEL,FORCE_FIRESTORE_ADC যোগ করার এককালীন স্ক্রিপ্ট,—,0,0,,open
-scripts.deploy.update_render_image,scripts/deploy/update_render_image.py,35,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,open
+scripts.deploy.update_render_env2,scripts/deploy/update_render_env2.py,37,DEL,FORCE_FIRESTORE_ADC যোগ করার এককালীন স্ক্রিপ্ট,—,0,0,,removed_batch7
+scripts.deploy.update_render_image,scripts/deploy/update_render_image.py,35,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,0,0,,removed_batch7
 scripts.devops._audit,scripts/devops/_audit.py,365,DEL,শুধু নিজের টেস্ট ছাড়া কোনো caller নেই; আগের 'platform_deep_audit helper' দাবি যাচাইয়ে টেকেনি,"মুছুন, সাথে তার টেস্ট",1,0,,removed_batch2
 scripts.devops.apply_tier_patch,scripts/devops/apply_tier_patch.py,272,DEL,test tier patch — এককালীন,—,0,3,,removed_batch5
 scripts.devops.check_render_status,scripts/devops/check_render_status.py,32,DUP,ছোট Render API one-liner (DRY Phase 2),scripts.lib.render_client + ci.render_trigger_deploy,1,0,,removed_batch2
 scripts.devops.cloud_watchman,scripts/devops/cloud_watchman.py,457,DUP,multicloud quota watchman,core.agents.devops.multicloud_quota_monitor + monitoring.free_tier_watch,0,1,,removed_batch3
-scripts.devops.config.cli,scripts/devops/config/cli.py,60,DUP,পুরনো env config validator package,scripts.ci.validate_config_registry + core.config_validator,0,0,,open
-scripts.devops.config.models,scripts/devops/config/models.py,75,DUP,পুরনো env config validator package,scripts.ci.validate_config_registry + core.config_validator,1,0,,open
-scripts.devops.config.rules,scripts/devops/config/rules.py,77,DUP,পুরনো env config validator package,scripts.ci.validate_config_registry + core.config_validator,0,0,,open
-scripts.devops.config.validators,scripts/devops/config/validators.py,832,DUP,পুরনো env config validator package,scripts.ci.validate_config_registry + core.config_validator,0,2,,open
+scripts.devops.config.cli,scripts/devops/config/cli.py,60,DUP,পুরনো env config validator package,scripts.ci.validate_config_registry + core.config_validator,0,0,,removed_batch7
+scripts.devops.config.models,scripts/devops/config/models.py,75,DUP,পুরনো env config validator package,scripts.ci.validate_config_registry + core.config_validator,1,0,,removed_batch7
+scripts.devops.config.rules,scripts/devops/config/rules.py,77,DUP,পুরনো env config validator package,scripts.ci.validate_config_registry + core.config_validator,0,0,,removed_batch7
+scripts.devops.config.validators,scripts/devops/config/validators.py,832,DUP,পুরনো env config validator package,scripts.ci.validate_config_registry + core.config_validator,0,2,,removed_batch7
 scripts.devops.devops_ai_scribe,scripts/devops/devops_ai_scribe.py,613,DEL,AI scribe historian — কেউ চালায় না,—,0,4,,removed_batch1
 scripts.devops.devops_security_scan,scripts/devops/devops_security_scan.py,584,DUP,fast secret scan,scripts.ci.master_secret_shield + gitleaks,0,3,,removed_batch3
 scripts.devops.generate_modular_audits,scripts/devops/generate_modular_audits.py,946,DUP,modular audit generator,scripts.quality.self_audit_scan,0,29,,removed_batch3
@@ -324,7 +324,7 @@ scripts.knowledge.ingest_project_docs,scripts/knowledge/ingest_project_docs.py,1
 scripts.maintenance.create_issue,scripts/maintenance/create_issue.py,84,DUP,কোথাও উল্লেখ নেই; constitution-এর canonical issue creator scripts/agents/create_issue.py,scripts.agents.create_issue,1,0,,open
 scripts.maintenance.notify,scripts/maintenance/notify.py,47,DUP,Telegram notify,scripts.ops.send_alert,0,0,,removed_batch3
 scripts.maintenance.reindex_ai_memory_embeddings,scripts/maintenance/reindex_ai_memory_embeddings.py,210,MANUAL,hash-fallback embedding re-index — embedding মডেল বদলালে লাগে,রাখুন; DB runbook-এ উল্লেখ করুন,0,1,,open
-scripts.monitoring.capacity_planner,scripts/monitoring/capacity_planner.py,759,DUP,capacity/cost/SLA টেমপ্লেট,scripts.monitoring.free_tier_watch + ops.redis_quota_monitor + ops.master_health_check,0,3,,open
+scripts.monitoring.capacity_planner,scripts/monitoring/capacity_planner.py,759,DUP,capacity/cost/SLA টেমপ্লেট,scripts.monitoring.free_tier_watch + ops.redis_quota_monitor + ops.master_health_check,0,3,,removed_batch7
 scripts.monitoring.cost_analyzer,scripts/monitoring/cost_analyzer.py,757,DUP,capacity/cost/SLA টেমপ্লেট,scripts.monitoring.free_tier_watch + ops.redis_quota_monitor + ops.master_health_check,0,0,,removed_batch5
 scripts.monitoring.fetch_logs,scripts/monitoring/fetch_logs.py,33,DEL,GitHub log fetch (33 লাইন),gh run view --log,0,0,,removed_batch5
 scripts.monitoring.sla_tracker,scripts/monitoring/sla_tracker.py,798,DUP,capacity/cost/SLA টেমপ্লেট,scripts.monitoring.free_tier_watch + ops.redis_quota_monitor + ops.master_health_check,0,1,,removed_batch5
@@ -343,20 +343,20 @@ scripts.ops.audit_isolated_components,scripts/ops/audit_isolated_components.py,2
 scripts.ops.audit_isolated_modules_and_capabilities,scripts/ops/audit_isolated_modules_and_capabilities.py,459,DUP,isolated component/module/wiring/capability audit (৪টা কাছাকাছি টুল),scripts.ci.architecture_gap_guardian + ops.wiring_atlas,0,2,,removed_batch5
 scripts.ops.audit_module_wiring,scripts/ops/audit_module_wiring.py,144,DUP,isolated component/module/wiring/capability audit (৪টা কাছাকাছি টুল),scripts.ci.architecture_gap_guardian + ops.wiring_atlas,0,4,,removed_batch5
 scripts.ops.audit_observability,scripts/ops/audit_observability.py,258,DUP,observability audit,scripts.advanced_analysis.metrics_cardinality_auditor + ops.detect_silent_errors,0,2,,removed_batch5
-scripts.ops.audit_underutilized_capabilities,scripts/ops/audit_underutilized_capabilities.py,217,DUP,isolated component/module/wiring/capability audit (৪টা কাছাকাছি টুল),scripts.ci.architecture_gap_guardian + ops.wiring_atlas,0,20,,open
+scripts.ops.audit_underutilized_capabilities,scripts/ops/audit_underutilized_capabilities.py,217,DUP,isolated component/module/wiring/capability audit (৪টা কাছাকাছি টুল),scripts.ci.architecture_gap_guardian + ops.wiring_atlas,0,20,,removed_batch7
 scripts.ops.auto_marketing_skill_forge,scripts/ops/auto_marketing_skill_forge.py,261,DEL,Firestore-ভিত্তিক marketing skill forge,—,0,1,,removed_batch1
 scripts.ops.bots.auto_daily_standup_bot,scripts/ops/bots/auto_daily_standup_bot.py,257,DEL,নিজেই DEPRECATED standup bot,core.admin_god,0,0,,removed_batch1
 scripts.ops.build_pr_diff_index,scripts/ops/build_pr_diff_index.py,104,DUP,PR diff indexer/downloader,scripts.ci.ingest_pr_knowledge,0,0,,removed_batch3
 scripts.ops.check_advisory_surface,scripts/ops/check_advisory_surface.py,172,DUP,loop advisory command guard,scripts.agents.check_loop_contract_parity,0,0,,removed_batch3
-scripts.ops.checkpoint_update,scripts/ops/checkpoint_update.py,154,DUP,checkpoint updater (Phase B),scripts.ci.tracker_freshness,0,0,,open
+scripts.ops.checkpoint_update,scripts/ops/checkpoint_update.py,154,DUP,checkpoint updater (Phase B),scripts.ci.tracker_freshness,0,0,,removed_batch7
 scripts.ops.codegraph_integration,scripts/ops/codegraph_integration.py,281,DEL,codegraph integration — বাহ্যিক টুল সেটআপ নেই,scripts.ci.architecture_gap_guardian,0,7,,removed_batch1
-scripts.ops.deploy_all_services,scripts/ops/deploy_all_services.py,191,DUP,৪টা Render service provision,render.yaml (Blueprint) + ci.plan_render_deploys,1,1,,open
+scripts.ops.deploy_all_services,scripts/ops/deploy_all_services.py,191,DUP,৪টা Render service provision,render.yaml (Blueprint) + ci.plan_render_deploys,1,1,,removed_batch7
 scripts.ops.devops.apply_patch,scripts/ops/devops/apply_patch.py,167,DEL,এককালীন config patch,—,0,0,,open
 scripts.ops.download_all_pr_diffs,scripts/ops/download_all_pr_diffs.py,166,DUP,PR diff indexer/downloader,scripts.ci.ingest_pr_knowledge,1,0,,removed_batch5
 scripts.ops.find_stub_data,scripts/ops/find_stub_data.py,289,DUP,stub data gate,scripts.ci.hollow_read_guard,0,0,,removed_batch5
 scripts.ops.free_route_policy_tool,scripts/ops/free_route_policy_tool.py,560,MANUAL,"SUPREMEAI_FREE_ROUTE_POLICY entry তৈরির অপারেটর টুল — docs/runbooks/web_surfaces.md-এ নথিভুক্ত, এর টেস্ট CI-তে চলে",রাখুন (runbook টুল),1,0,,open
 scripts.ops.generate_api_health_report,scripts/ops/generate_api_health_report.py,74,DUP,API health report,scripts.ops.master_health_check,0,1,,removed_batch5
-scripts.ops.generate_openapi,scripts/ops/generate_openapi.py,54,DUP,OpenAPI extractor,core.scripts.validate_openapi + ci.openapi_breaking_guard,0,3,,open
+scripts.ops.generate_openapi,scripts/ops/generate_openapi.py,54,DUP,OpenAPI extractor,core.scripts.validate_openapi + ci.openapi_breaking_guard,0,3,,removed_batch7
 scripts.ops.gitlab_mirror_sync,scripts/ops/gitlab_mirror_sync.py,204,DEL,GitLab mirror — GitLab ব্যবহার হয় না,—,0,0,,removed_batch1
 scripts.ops.health_check,scripts/ops/health_check.py,72,DUP,fail-closed endpoint health checker,scripts.ops.master_health_check + .github/actions/health-probe,1,0,,removed_batch5
 scripts.ops.ingest_project_docs,scripts/ops/ingest_project_docs.py,134,DUP,knowledge.ingest_project_docs-এর আগের কপি,scripts.knowledge.ingest_project_docs,0,0,,removed_batch4
@@ -366,11 +366,11 @@ scripts.ops.mcp_platform_watcher,scripts/ops/mcp_platform_watcher.py,262,DUP,MCP
 scripts.ops.merge_and_consolidate_docs,scripts/ops/merge_and_consolidate_docs.py,107,DEL,এককালীন docs consolidation/archival,scripts.ci.docs_garbage_tree_sweep,0,1,,removed_batch1
 scripts.ops.migrate_docs_to_archive,scripts/ops/migrate_docs_to_archive.py,303,DEL,এককালীন docs consolidation/archival,scripts.ci.docs_garbage_tree_sweep,1,0,,removed_batch2
 scripts.ops.multi_model_validator,scripts/ops/multi_model_validator.py,268,DEL,multi-model validator — কেউ চালায় না,core.factual_verifier,0,0,,removed_batch1
-scripts.ops.pre_commit_hook,scripts/ops/pre_commit_hook.py,282,DUP,পুরনো pre-commit hook,.pre-commit-config.yaml + .githooks/pre-push,0,2,,open
+scripts.ops.pre_commit_hook,scripts/ops/pre_commit_hook.py,282,DUP,পুরনো pre-commit hook,.pre-commit-config.yaml + .githooks/pre-push,0,2,,removed_batch7
 scripts.ops.pre_merge_guard,scripts/ops/pre_merge_guard.py,923,DUP,pre-merge guard (923 লাইন),scripts.ci.run_all_guards + ci.pr_preflight_guard,0,3,,removed_batch6
 scripts.ops.resource_collection.run_all_collectors,scripts/ops/resource_collection/run_all_collectors.py,2,DEL,redirect shim (2 লাইন),scripts.ops.resource_scraping.scrape,0,0,,removed_batch1
 scripts.ops.resource_scraping.scrape,scripts/ops/resource_scraping/scrape.py,126,MANUAL,awesome-list scraper SSOT — resource catalog রিফ্রেশে লাগে,রাখুন; resource_collection/* এর বদলে এটাই,0,0,,open
-scripts.ops.rotate_lessons,scripts/ops/rotate_lessons.py,83,DEL,LESSONS_LEARNED.md সাইজ ক্যাপ — ফাইলটি রেপোতে নেই,—,0,0,,open
+scripts.ops.rotate_lessons,scripts/ops/rotate_lessons.py,83,DEL,LESSONS_LEARNED.md সাইজ ক্যাপ — ফাইলটি রেপোতে নেই,—,0,0,,removed_batch7
 scripts.ops.safety_guard,scripts/ops/safety_guard.py,399,DUP,safety guard,core.tools.autonomy.tools.deploy_guard,0,1,,removed_batch5
 scripts.ops.scan_duplicate_plans,scripts/ops/scan_duplicate_plans.py,63,DUP,duplicate plan scanner,scripts.supremeai_toolkit.plan_guard,0,0,,open
 scripts.ops.security.delete_vault_duplicate_render_keys,scripts/ops/security/delete_vault_duplicate_render_keys.py,110,DUP,vault duplicate key cleanup (90% মিল),scripts.security.delete_vault_stale_keys,0,0,,removed_batch3
@@ -388,13 +388,13 @@ scripts.quality.auto_refactor_suggester,scripts/quality/auto_refactor_suggester.
 scripts.quality.check_ollama_test_coverage,scripts/quality/check_ollama_test_coverage.py,282,DEL,Ollama দিয়ে টেস্ট জেনারেট — লোকাল-only,core.tools.code.auto_test_generator,0,2,,removed_batch1
 scripts.quality.docs_drift_check,scripts/quality/docs_drift_check.py,124,DEL,STATUS.md/task_progress.md drift — এই ফাইলগুলো নেই,scripts.ci.tracker_freshness,0,2,,removed_batch1
 scripts.quality.regression_scanner,scripts/quality/regression_scanner.py,622,DUP,regression scanner,scripts.quality.self_audit_scan + ci.pr_improvement_regression_guard,0,0,,open
-scripts.refactor,scripts/refactor/__init__.py,1,PKG,package marker,child module-এর সাথে সিদ্ধান্ত,0,0,,open
-scripts.refactor.superai_transform,scripts/refactor/superai_transform.py,798,DEL,'One-click transformation' — একবারের রিফ্যাক্টর স্ক্রিপ্ট,—,0,6,,open
-scripts.resource_collection,scripts/resource_collection/__init__.py,1,PKG,package marker,child module-এর সাথে সিদ্ধান্ত,0,0,,open
-scripts.resource_collection.api_clients,scripts/resource_collection/api_clients.py,182,DUP,পুরনো resource scrapers,scripts.ops.resource_scraping.scrape + core.tools.resource_catalog,0,0,,open
-scripts.resource_collection.ossinsight,scripts/resource_collection/ossinsight/__init__.py,4,DUP,পুরনো resource scrapers,scripts.ops.resource_scraping.scrape + core.tools.resource_catalog,0,0,,open
-scripts.resource_collection.run_all,scripts/resource_collection/run_all.py,70,DUP,পুরনো resource scrapers,scripts.ops.resource_scraping.scrape + core.tools.resource_catalog,0,0,,open
-scripts.resource_collection.scrapers,scripts/resource_collection/scrapers.py,535,DUP,পুরনো resource scrapers,scripts.ops.resource_scraping.scrape + core.tools.resource_catalog,0,0,,open
+scripts.refactor,scripts/refactor/__init__.py,1,PKG,package marker,child module-এর সাথে সিদ্ধান্ত,0,0,,removed_batch7
+scripts.refactor.superai_transform,scripts/refactor/superai_transform.py,798,DEL,'One-click transformation' — একবারের রিফ্যাক্টর স্ক্রিপ্ট,—,0,6,,removed_batch7
+scripts.resource_collection,scripts/resource_collection/__init__.py,1,PKG,package marker,child module-এর সাথে সিদ্ধান্ত,0,0,,removed_batch7
+scripts.resource_collection.api_clients,scripts/resource_collection/api_clients.py,182,DUP,পুরনো resource scrapers,scripts.ops.resource_scraping.scrape + core.tools.resource_catalog,0,0,,removed_batch7
+scripts.resource_collection.ossinsight,scripts/resource_collection/ossinsight/__init__.py,4,DUP,পুরনো resource scrapers,scripts.ops.resource_scraping.scrape + core.tools.resource_catalog,0,0,,removed_batch7
+scripts.resource_collection.run_all,scripts/resource_collection/run_all.py,70,DUP,পুরনো resource scrapers,scripts.ops.resource_scraping.scrape + core.tools.resource_catalog,0,0,,removed_batch7
+scripts.resource_collection.scrapers,scripts/resource_collection/scrapers.py,535,DUP,পুরনো resource scrapers,scripts.ops.resource_scraping.scrape + core.tools.resource_catalog,0,0,,removed_batch7
 scripts.runner,scripts/runner/__init__.py,1,PKG,package marker,child module-এর সাথে সিদ্ধান্ত,0,0,,open
 scripts.scout.run_scout,scripts/scout/run_scout.py,127,WIRE,Ecosystem Scout দৈনিক discovery CLI — core.ecosystem_scout লাইভ কিন্তু চালানোর trigger নেই,ops-maintenance-এ দৈনিক schedule যোগ করুন,0,0,চালানো হয়েছে (mock mode) → 2টি recommendation,open
 scripts.security.audit_log_analyzer,scripts/security/audit_log_analyzer.py,847,DEL,audit log analyzer — বেশিরভাগ simulated ডেটা (21টা mock/random),core.security.intelligence.behavioral_analyzer,0,0,,removed_batch5
@@ -409,12 +409,12 @@ scripts.security.repair_and_federate_cloudflare,scripts/security/repair_and_fede
 scripts.security.secrets_rotation_manager,scripts/security/secrets_rotation_manager.py,590,DUP,secret rotation (৩টা কাছাকাছি টুল),scripts.ci.secret_hygiene_guard + Infisical-এর নিজস্ব rotation,0,3,,removed_batch5
 scripts.security.verify_token_rotation,scripts/security/verify_token_rotation.py,199,DUP,secret rotation (৩টা কাছাকাছি টুল),scripts.ci.secret_hygiene_guard + Infisical-এর নিজস্ব rotation,0,0,,removed_batch3
 scripts.supremeai_toolkit,scripts/supremeai_toolkit/__init__.py,19,PKG,package marker,child module-এর সাথে সিদ্ধান্ত,0,0,,open
-scripts.supremeai_toolkit.__main__,scripts/supremeai_toolkit/__main__.py,19,DUP,"toolkit CLI dispatcher (pyproject console script, কিন্তু install হয় না)",Makefile targets,0,0,,open
-scripts.supremeai_toolkit.cli,scripts/supremeai_toolkit/cli.py,131,DUP,"toolkit CLI dispatcher (pyproject console script, কিন্তু install হয় না)",Makefile targets,0,0,,open
-scripts.supremeai_toolkit.harvest,scripts/supremeai_toolkit/harvest.py,203,DUP,"toolkit CLI dispatcher (pyproject console script, কিন্তু install হয় না)",Makefile targets,0,0,,open
+scripts.supremeai_toolkit.__main__,scripts/supremeai_toolkit/__main__.py,19,DUP,"toolkit CLI dispatcher (pyproject console script, কিন্তু install হয় না)",Makefile targets,0,0,,removed_batch7
+scripts.supremeai_toolkit.cli,scripts/supremeai_toolkit/cli.py,131,DUP,"toolkit CLI dispatcher (pyproject console script, কিন্তু install হয় না)",Makefile targets,0,0,,removed_batch7
+scripts.supremeai_toolkit.harvest,scripts/supremeai_toolkit/harvest.py,203,DUP,"toolkit CLI dispatcher (pyproject console script, কিন্তু install হয় না)",Makefile targets,0,0,,removed_batch7
 scripts.supremeai_toolkit.plan_guard,scripts/supremeai_toolkit/plan_guard.py,159,MANUAL,duplicate-plan scanner — নতুন plan যোগের সময় কাজে লাগে,রাখুন; ops.scan_duplicate_plans মুছুন,0,0,,open
-scripts.supremeai_toolkit.reusability_audit,scripts/supremeai_toolkit/reusability_audit.py,327,DUP,"toolkit CLI dispatcher (pyproject console script, কিন্তু install হয় না)",Makefile targets,0,3,,open
-scripts.supremeai_toolkit.standalone_check,scripts/supremeai_toolkit/standalone_check.py,364,DUP,"toolkit CLI dispatcher (pyproject console script, কিন্তু install হয় না)",Makefile targets,0,0,,open
+scripts.supremeai_toolkit.reusability_audit,scripts/supremeai_toolkit/reusability_audit.py,327,DUP,"toolkit CLI dispatcher (pyproject console script, কিন্তু install হয় না)",Makefile targets,0,3,,removed_batch7
+scripts.supremeai_toolkit.standalone_check,scripts/supremeai_toolkit/standalone_check.py,364,DUP,"toolkit CLI dispatcher (pyproject console script, কিন্তু install হয় না)",Makefile targets,0,0,,removed_batch7
 scripts.tenant,scripts/tenant/__init__.py,1,PKG,package marker,child module-এর সাথে সিদ্ধান্ত,0,0,,removed_batch1
 scripts.tenant.auto_tenant_health_report,scripts/tenant/auto_tenant_health_report.py,670,DEL,tenant health/setup টেমপ্লেট — Firestore-ভিত্তিক,core.database.tenant_db + docs/runbooks/tenant_dogfood_runbook.md,0,0,,removed_batch1
 scripts.tenant.auto_tenant_setup,scripts/tenant/auto_tenant_setup.py,437,DEL,tenant health/setup টেমপ্লেট — Firestore-ভিত্তিক,core.database.tenant_db + docs/runbooks/tenant_dogfood_runbook.md,0,1,,removed_batch1
@@ -422,7 +422,7 @@ scripts.testenv,scripts/testenv/__init__.py,1,PKG,package marker,child module-�
 scripts.testing._gen_services,scripts/testing/_gen_services.py,898,DEL,service scaffolding generator — এককালীন,—,0,1,,removed_batch1
 scripts.testing.alert_manager,scripts/testing/alert_manager.py,744,DUP,alert manager,scripts.ops.send_alert,0,0,,removed_batch5
 scripts.testing.api_contract_validator,scripts/testing/api_contract_validator.py,1074,DUP,API contract validator (mock-ভারী),scripts.ci.contract_fuzz_guard + ci.openapi_breaking_guard,0,0,,removed_batch3
-scripts.testing.auto_test_generator,scripts/testing/auto_test_generator.py,591,DUP,auto test generator,core.tools.code.auto_test_generator,0,0,,open
+scripts.testing.auto_test_generator,scripts/testing/auto_test_generator.py,591,DUP,auto test generator,core.tools.code.auto_test_generator,0,0,,removed_batch7
 scripts.testing.log_anomaly_detector,scripts/testing/log_anomaly_detector.py,713,DUP,log anomaly detector,scripts.ops.detect_silent_errors,0,0,,removed_batch3
 scripts.tower.claim_quota_reference,scripts/tower/claim_quota_reference.py,327,REF,MCP Tower-এর Python reference spec; আসল বাস্তবায়ন TS Tower-এ (infrastructure/mcp-control-plane),infrastructure/mcp-control-plane (TS) — টেস্ট রাখতে চাইলে tests/fixtures-এ সরান,0,0,,open
 scripts.tower.nightly_train_reference,scripts/tower/nightly_train_reference.py,464,REF,MCP Tower-এর Python reference spec; আসল বাস্তবায়ন TS Tower-এ (infrastructure/mcp-control-plane),infrastructure/mcp-control-plane (TS) — টেস্ট রাখতে চাইলে tests/fixtures-এ সরান,1,0,,open

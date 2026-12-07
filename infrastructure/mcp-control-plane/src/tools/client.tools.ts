@@ -11,9 +11,15 @@ import {
   revokeClient,
   rotateClient,
   deleteClient,
+  getClient,
+  type ClientRole,
 } from "../policy/client-registry.js";
 import { isGlobalAdmin, verifyTenantAdminToken } from "../tenancy/tenant.registry.js";
 import { env } from "../lib/env.js";
+import { RequestContextStore } from "../policy/auth.context.js";
+import { hasActiveStepUp, isStepUpEnforced } from "../policy/step_up.js";
+import { ROLE_LADDER, isPrivilegedRole } from "../policy/roles.js";
+import { recordSlotAudit } from "../policy/slot-audit.js";
 import {
   connectPlugin,
   getMarketplacePlugin,
@@ -53,6 +59,59 @@ export function requireScope(args: { tenantId?: string; adminToken?: string }): 
   };
 }
 
+/**
+ * Audit fix 2026-12-07 — privileged credential म्युটেশনের ২য় স্তর।
+ *
+ * সমস্যা: `client.register` / `set_role` / `rotate_token` / `revoke` শুধু
+ * `requireScope`-এ গার্ডেড ছিল। অর্থাৎ tenant admin token (বা env admin key)
+ * থাকলেই যে-কেউ `admin` role সহ নতুন client বানাতে/প্রমোট করতে পারত — ২য় স্তরের
+ * authentication পুরোপুরি বাইপাস করে নিজের জন্য উচ্চতর authority mint করা যেত।
+ *
+ * এখন: privileged (admin/supremeadmin) role তৈরি বা কারও role পরিবর্তন করতে
+ * TOTP step-up বাধ্যতামূলক — `x-mcp-step-up` হেডারে বৈধ কোড এলে grant জারি হয়
+ * (`step_up.ts`); grant ছাড়া fail-closed deny, আর প্রতিটি denial audit-এ যায়।
+ * Break-glass (`MCP_ADMIN_TOTP_REQUIRED=false`) হলে সবাই একইভাবে চলে — নীরব নয়,
+ * boot-এ LOUD warning (stepUpBootReport)।
+ */
+function privilegedMutationDenial(action: string): string | null {
+  if (!isStepUpEnforced()) return null;
+  const store = RequestContextStore.get();
+  const principal = store?.clientId ?? (store?.isGlobalAdmin ? "env-admin-key" : undefined);
+  if (principal && hasActiveStepUp(principal)) return null;
+  recordSlotAudit({
+    slotId: store?.slotId,
+    credentialId: store?.credentialId,
+    role: store?.role,
+    operation: "admin",
+    tool: action,
+    outcome: "denied",
+    reason: "step-up-grant-missing",
+    tenantId: store?.tenantId,
+  });
+  return (
+    `Forbidden: '${action}' creates or changes a privileged (admin/supremeadmin) credential — ` +
+    "a valid TOTP step-up is required. Send a current 6-digit code in the 'x-mcp-step-up' header, then retry."
+  );
+}
+
+/** Credential mutation-এর audit row (allowed পথেও) — "কে কাকে admin বানালো" প্রমাণ। */
+function auditCredentialMutation(action: string, detail: { targetId?: string; role?: string; outcome: "allowed" | "denied"; reason?: string }): void {
+  const store = RequestContextStore.get();
+  recordSlotAudit({
+    slotId: store?.slotId ?? detail.targetId,
+    credentialId: store?.credentialId,
+    role: detail.role ?? store?.role,
+    operation: "admin",
+    tool: action,
+    outcome: detail.outcome,
+    reason: detail.reason,
+    tenantId: store?.tenantId,
+  });
+}
+
+/** Mintable role ladder — single source of truth (viewer/agent/admin/supremeadmin). */
+const ROLE_LADDER_ENUM = ROLE_LADDER as unknown as [string, ...string[]];
+
 export async function registerClientTools(server: McpServer): Promise<void> {
   server.tool(
     "client.register",
@@ -62,7 +121,7 @@ export async function registerClientTools(server: McpServer): Promise<void> {
       name: z.string().min(2).describe("Client name, e.g. 'My Claude Desktop'"),
       provider: z.string().optional().describe("AI provider: claude, cursor, gemini, chatgpt, vscode, custom, generic"),
       protocol: z.enum(["streamable-http", "sse", "stdio", "custom"]).optional().describe("Connection protocol"),
-      role: z.enum(["viewer", "agent", "admin"]).optional().describe("Initial role (default: viewer)"),
+      role: z.enum(ROLE_LADDER_ENUM).optional().describe("Initial role: viewer | agent | admin | supremeadmin (default: viewer)"),
       toolProfile: z.enum(["chatgpt", "readonly", "standard", "catalog"]).optional().describe("Tool Exposure Policy: curated discovery surface ('chatgpt' read-mostly curated, 'readonly' strict no-write, 'standard' balanced, 'catalog' full catalog). Omit for the full RBAC surface."),
       expiresInDays: z.number().int().min(1).max(365).optional().describe("Token expiry in days"),
       tenantId: z.string().optional().describe("Your tenant ID (required when using tenant admin token)"),
@@ -72,6 +131,11 @@ export async function registerClientTools(server: McpServer): Promise<void> {
     async (args) => {
       const { scope, error } = requireScope(args);
       if (error) return { isError: true, content: [{ type: "text", text: error }] };
+      // Audit fix 2026-12-07: privileged role minting-এ ২য় স্তর (step-up)।
+      if (isPrivilegedRole(args.role ?? "viewer")) {
+        const denial = privilegedMutationDenial("client.register");
+        if (denial) return { isError: true, content: [{ type: "text", text: denial }] };
+      }
       const tenantId = scope === "*" ? (args.tenantId ?? "tenant_default") : scope;
       try {
         const expiresAt = args.expiresInDays
@@ -79,8 +143,8 @@ export async function registerClientTools(server: McpServer): Promise<void> {
           : undefined;
         const result = registerClient(
           args.name,
-          args.role ?? "viewer",
-          defaultClientScopes(args.role ?? "viewer"),
+          (args.role ?? "viewer") as ClientRole,
+          defaultClientScopes((args.role ?? "viewer") as ClientRole),
           expiresAt,
           args.provider ?? "generic",
           args.protocol ?? "streamable-http",
@@ -88,6 +152,11 @@ export async function registerClientTools(server: McpServer): Promise<void> {
           args.clientId,
           args.toolProfile
         );
+        auditCredentialMutation("client.register", {
+          targetId: result.client.id,
+          role: result.client.role,
+          outcome: "allowed",
+        });
         return {
           content: [{
             type: "text",
@@ -155,10 +224,10 @@ export async function registerClientTools(server: McpServer): Promise<void> {
 
   server.tool(
     "client.set_role",
-    "Change a client's ROLE (viewer / agent / admin). Roles adjust scopes instantly.",
+    "Change a client's ROLE (viewer / agent / admin / supremeadmin). Roles adjust scopes instantly. admin/supremeadmin requires an active TOTP step-up grant (x-mcp-step-up).",
     {
       clientId: z.string().describe("Client ID"),
-      role: z.enum(["viewer", "agent", "admin"]).describe("New role"),
+      role: z.enum(ROLE_LADDER_ENUM).describe("New role (viewer | agent | admin | supremeadmin). Promoting to admin/supremeadmin requires a TOTP step-up grant."),
       tenantId: z.string().optional().describe("Your tenant ID"),
       adminToken: z.string().optional().describe("Your tenant admin token"),
     },
@@ -166,16 +235,23 @@ export async function registerClientTools(server: McpServer): Promise<void> {
     async ({ clientId, role, tenantId, adminToken }) => {
       const { scope, error } = requireScope({ tenantId, adminToken });
       if (error) return { isError: true, content: [{ type: "text", text: error }] };
+      // Audit fix 2026-12-07: কারও role → admin/supremeadmin প্রমোট করাও privileged
+      // mutation — step-up ছাড়া deny (নাহলে নিজের authority নিজেই বাড়ানো যেত)।
+      if (isPrivilegedRole(role)) {
+        const denial = privilegedMutationDenial("client.set_role");
+        if (denial) return { isError: true, content: [{ type: "text", text: denial }] };
+      }
       try {
-        const client = changeClientRole(clientId, role, scope);
+        const client = changeClientRole(clientId, role as ClientRole, scope);
         if (!client) return { isError: true, content: [{ type: "text", text: `Client not found or inactive: ${clientId}` }] };
+        auditCredentialMutation("client.set_role", { targetId: clientId, role, outcome: "allowed" });
         return {
           content: [{
             type: "text",
             text: JSON.stringify({
               message: `Role changed to ${role}`,
               client,
-              newScopes: defaultClientScopes(role),
+              newScopes: defaultClientScopes(role as ClientRole),
             }, null, 2),
           }],
         };
@@ -257,7 +333,18 @@ export async function registerClientTools(server: McpServer): Promise<void> {
       const { scope, error } = requireScope({ tenantId, adminToken });
       if (error) return { isError: true, content: [{ type: "text", text: error }] };
       try {
+        const target = getClient(clientId);
+        if (target && isPrivilegedRole(target.role)) {
+          const denial = privilegedMutationDenial("client.revoke");
+          if (denial) return { isError: true, content: [{ type: "text", text: denial }] };
+        }
         const ok = revokeClient(clientId, scope);
+        auditCredentialMutation("client.revoke", {
+          targetId: clientId,
+          role: target?.role,
+          outcome: ok ? "allowed" : "denied",
+          reason: ok ? undefined : "client-not-found",
+        });
         return { content: [{ type: "text", text: ok ? `Client ${clientId} revoked.` : `Client not found: ${clientId}` }] };
       } catch (err) {
   console.error(err instanceof Error ? err.name : "error");
@@ -279,8 +366,16 @@ export async function registerClientTools(server: McpServer): Promise<void> {
       const { scope, error } = requireScope({ tenantId, adminToken });
       if (error) return { isError: true, content: [{ type: "text", text: error }] };
       try {
+        // Audit fix 2026-12-07: privileged client-এর নতুন token ইস্যু = নতুন credential
+        // mint — তাই step-up বাধ্যতামূলক (অন্যথায় ২য় স্তর ঘুরে যাওয়া যায়)।
+        const target = getClient(clientId);
+        if (target && isPrivilegedRole(target.role)) {
+          const denial = privilegedMutationDenial("client.rotate_token");
+          if (denial) return { isError: true, content: [{ type: "text", text: denial }] };
+        }
         const result = rotateClient(clientId, scope);
         if (!result) return { isError: true, content: [{ type: "text", text: `Client not found or not active: ${clientId}` }] };
+        auditCredentialMutation("client.rotate_token", { targetId: clientId, role: result.client.role, outcome: "allowed" });
         return { content: [{ type: "text", text: JSON.stringify({ message: "Token rotated", client: result.client, newToken: result.token }, null, 2) }] };
       } catch (err) {
   console.error(err instanceof Error ? err.name : "error");

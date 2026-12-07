@@ -68,3 +68,14 @@ python scripts/ci/schema_contract_check.py
 ## ৪. ড্রিঙ্ক ও সিডিউল ভেরিফিকেশন সাইন-অফ
 - **ড্রিল ফ্রিকোয়েন্সি:** প্রতি মাসে অন্তত একবার স্ট্যাটিক ব্যাকআপ ফাইল দিয়ে টেস্ট ডেটাবেজে রিস্টোরেশন ড্রিল চালানো বাধ্যতামূলক।
 - **রেসপনসিবল রোল:** SRE / Platform Guardian।
+
+---
+
+## Drill log
+
+প্রতিটি restore drill-এর লিখিত প্রমাণ এখানে append হয় — "a drill without written evidence did not happen"।
+ড্রিলের আগে `python scripts/backup/drill_preflight.py` (prerequisite যাচাই, read-only) চালান, তারপর
+`python scripts/backup/drill_preflight.py --template`-এর আউটপুট পূরণ করে নিচে যোগ করুন (নতুনটা উপরে)।
+CI-র fast guard lane `--check` দিয়ে এই section ও উপরের RPO/RTO টেবিলের উপস্থিতি পাহারা দেয়।
+
+_এখনো কোনো ড্রিল রেকর্ড হয়নি।_

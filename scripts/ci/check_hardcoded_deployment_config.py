@@ -175,7 +175,6 @@ EXCEPTION_SPECS: list[tuple[str, str, tuple[str, ...] | None]] = [
     ("scripts/ci/annotations_census_guard.py", _DOC_EXAMPLE, None),
     ("scripts/ci/health_incident_plane_guard.py", _DOC_EXAMPLE, None),
     ("scripts/ci/hollow_read_guard.py", _DOC_EXAMPLE, None),
-    ("scripts/ci/mcp_conformance_selftest.py", _DOC_EXAMPLE, None),
     ("scripts/ci/tenant_negative_battery.py", _DOC_EXAMPLE, None),
     # PROJECT-DERIVED hosting domains, the same sanctioned class as
     # core/config_validation.py's ALLOWED_HOSTS: `f"https://{project}.web.app"`
