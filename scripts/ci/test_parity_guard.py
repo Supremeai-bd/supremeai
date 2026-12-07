@@ -72,7 +72,6 @@ ALLOWLIST: dict[str, str] = {
     "scripts/ci/run_all_guards.py": "guard dispatcher, meta",
     "scripts/ci/ai_knowledge_exchange.py": "covered by tests/test_smart_memory_and_ai_exchange.py",
     "scripts/ci/vendored_tree_guard.py": "covered by test_ci_guards",
-    "scripts/ci/federation_ci_watchdog.py": "covered by test_ci_guards",
     "scripts/ci/contract_parity_guard.py": "covered by --self-test and contract guards",
     # -- live-network / external-CLI scripts (2026-11-19) --------------------
     # Each needs a live dependency a hermetic test cannot provide. The reason

@@ -30,10 +30,8 @@ ACCOUNT_MAP_FILES = (
     "scripts/ci/render_deploy_preflight.py",
     "scripts/ci/deploy_doctor.py",
     "scripts/ci/deploy_preflight_guard.py",
-    "scripts/ci/schedule_render_rechecks.py",
     "scripts/ops/deploy_all_services.py",
     "scripts/ops/update_cors_hosts.py",
-    "scripts/devops/check_render_status.py",
     ".github/scripts/platform_agent_check.py",
     ".github/scripts/platform_deep_audit.py",
 )

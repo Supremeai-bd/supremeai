@@ -183,7 +183,6 @@
     "tests/test_landing_watchdog_ci_wiring.py::test_any_sync_job_watchdog_step_must_deepen",
     "tests/test_landing_watchdog_ci_wiring.py::test_closing_leg_wired_into_agent_loop_janitor",
     "tests/test_landing_watchdog_ci_wiring.py::test_janitor_invocation_carries_closing_flag",
-    "tests/test_model_drift_baseline.py",
     "tests/test_pii_redaction_gap_probe.py::test_gap_premise_holds_end_to_end",
     "tests/test_pii_redaction_gap_probe.py::test_probe_self_test_passes",
     "tests/test_release_info_ssot.py::test_every_release_surface_delegates_to_ssot[gateway/service/app.py]",
