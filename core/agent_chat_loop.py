@@ -43,6 +43,12 @@ from typing import Any
 
 from core.agent_tool_policy import tenant_tool_view
 from core.monitoring.logging_config import logger
+from core.prompt_handler import (
+    COMPACTION_BLOCK_LABEL,
+    COMPACTION_SUMMARY_CHAR_CAP,
+    build_compaction_messages,
+    plan_history_compaction,
+)
 
 #: লুপ-বাউন্ড: ডিফল্ট পদক্ষেপ-সীমা ও কাঠামোগত সর্বোচ্চ।
 DEFAULT_MAX_STEPS = 5
@@ -50,6 +56,10 @@ HARD_MAX_STEPS = 8
 
 #: প্রতি-পদক্ষেপ পর্যবেক্ষণ-দৈর্ঘ্য সীমা — প্রম্পট-বিস্ফোরণ ঠেকাতে।
 MAX_OBSERVATION_CHARS = 4000
+
+#: Synthesis-এর আগে history token-budget (PLAN-002 compaction trigger) —
+#: এর বেশি হলে পুরনো বার্তাগুলো semantic summary-তে compact হয় (নীরব লোপ নয়)।
+HISTORY_TOKEN_BUDGET = 6000
 
 #: সংশ্লেষণ-প্রম্পটের স্থির অংশ — সততা ও ভাষা-মিররিং এখানেই শেখানো হয়।
 _SYNTHESIS_PREAMBLE = (
@@ -321,6 +331,9 @@ class AgentChatLoop:
         else:
             bounded_stop = True  # বাজেট শেষ — সৎভাবে স্বীকার করা হবে
 
+        # ── PLAN-002 compaction: synthesis-এর আগে token-budget সামারি ───────
+        history, evicted_count = await self._compact_history(history, tenant, model)
+
         # ── চূড়ান্ত সংশ্লেষণ (সবসময় — টুল থাকুক বা না থাকুক) ─────────────────
         answer_parts: list[str] = []
         failure: str | None = None
@@ -366,6 +379,8 @@ class AgentChatLoop:
             "toolCalls": tool_records,
             "boundedStop": bounded_stop,
             "toolsEnabled": bool(view.enabled),
+            "compacted": evicted_count > 0,
+            "evictedMessages": evicted_count,
         }
 
     async def run(
@@ -382,6 +397,8 @@ class AgentChatLoop:
         meta: dict[str, Any] = {}
         steps_used = 0
         bounded_stop = False
+        compacted = False
+        evicted_messages = 0
         async for event in self.run_stream(
             messages=messages, tenant_id=tenant_id, model=model, max_steps=max_steps
         ):
@@ -397,16 +414,83 @@ class AgentChatLoop:
             elif etype == "final":
                 steps_used = int(event.get("stepsUsed") or 0)
                 bounded_stop = bool(event.get("boundedStop"))
+                compacted = bool(event.get("compacted"))
+                evicted_messages = int(event.get("evictedMessages") or 0)
         return {
             "answer": "".join(answer_parts),
             "toolCalls": tool_calls,
             "meta": meta,
             "stepsUsed": steps_used,
             "boundedStop": bounded_stop,
+            "compacted": compacted,
+            "evictedMessages": evicted_messages,
             "errors": errors,
         }
 
     # ── synthesis internals ──────────────────────────────────────────────────
+
+    async def _compact_history(
+        self,
+        history: list[dict[str, Any]],
+        tenant_id: str,
+        model: str,
+    ) -> tuple[list[dict[str, Any]], int]:
+        """Synthesis-এর আগে token-budget compaction (PLAN-002-এর আসল wiring)।
+
+        বাংলা: history estimate বাজেটের বেশি হলে সবচেয়ে পুরনো বার্তাগুলো
+        evict করে LLM দিয়ে semantic summary বানানো হয়
+        (``build_compaction_messages``) এবং labeled block সবার আগে বসে —
+        নীরব history-লোপ নয় (সংবিধান #11/#13)। Summarizer ব্যর্থ হলে সৎ
+        fallback block (ভান-সারসংক্ষেপ কখনো নয়) এবং synthesis এগিয়ে যায়।
+        বাজেটের ভেতরে থাকলে পুরো no-op — সাধারণ টার্নে আচরণ অপরিবর্তিত।
+        Returns (history, evicted_count)।
+        """
+        kept, evicted = plan_history_compaction(
+            list(history), token_budget=HISTORY_TOKEN_BUDGET
+        )
+        if not evicted:
+            return history, 0
+        summary: str | None = None
+        try:
+            from core.llm.llm_gateway.context import InferenceContext
+
+            compaction_messages = build_compaction_messages(evicted)
+            prompt_text = (
+                compaction_messages[0]["content"]
+                + "\n\n"
+                + compaction_messages[1]["content"]
+            )
+            model_arg = None if model in (None, "", "auto") else model
+            res = await self._gateway().acompletion(
+                prompt=prompt_text,
+                context=InferenceContext(
+                    tenant_id=tenant_id or "anonymous",
+                    task_type="chat",
+                    stream=False,
+                ),
+                model=model_arg,
+            )
+            text = str((res or {}).get("text") or "").strip()
+            if text:
+                summary = text[:COMPACTION_SUMMARY_CHAR_CAP]
+        except Exception as exc:  # noqa: BLE001 — compaction কখনো synthesis আটকায় না
+            logger.warning(
+                f"[agent_chat_loop] compaction summary failed: {type(exc).__name__}: {exc}"
+            )
+        if summary:
+            block_content = f"{COMPACTION_BLOCK_LABEL}\n{summary}"
+        else:
+            block_content = (
+                f"{COMPACTION_BLOCK_LABEL}\n"
+                f"[summary unavailable — {len(evicted)} oldest message(s) evicted "
+                "to fit the context budget]"
+            )
+        logger.info(
+            f"[agent_chat_loop] history compacted: evicted={len(evicted)} "
+            f"kept={len(kept)} summary={'ok' if summary else 'fallback'}"
+        )
+        block = {"role": "system", "content": block_content}
+        return [block, *kept], len(evicted)
 
     def _synthesis_prompt(
         self,
