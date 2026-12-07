@@ -12,7 +12,8 @@
   ব্যর্থতা কখনো execution ভাঙবে না (in-memory semantics-এর সাথে সামঞ্জস্য)।
 
 Selection: :func:`build_graph_checkpointer` —
-`SUPREMEAI_GRAPH_CHECKPOINT_BACKEND=memory|supabase` (default `memory`)।
+`SUPREMEAI_GRAPH_CHECKPOINT_BACKEND=memory|supabase|auto` (default `auto`:
+Postgres configured হলে supabase, নইলে memory)।
 Backend নির্বাচন runtime env-প্যাটার্ন (`SUPREMEAI_SANDBOX_PROVIDER`-এর মতো)।
 
 বাংলা নোট: এই module ভারী dependency import করে না — `pooled_pg` প্রতিটি
@@ -143,12 +144,25 @@ def _serialize_state(state: dict[str, Any]) -> str:
 def build_graph_checkpointer() -> Any:
     """`SUPREMEAI_GRAPH_CHECKPOINT_BACKEND` অনুযায়ী checkpointer নির্বাচন।
 
-    বাংলা: default `memory` — অর্থাৎ env না দিলে এই পরিবর্তনের কোনো
-    behavior change নেই। `supabase` দিলে Postgres কনফিগার থাকলে durable
-    backend; কনফিগার না থাকলে সতর্কবার্তা + in-memory fallback (honest, কখনো
-    নীরব ভুল নয়)।
+    বাংলা: স্পষ্ট env (`memory`|`supabase`) সবসময় সম্মান করা হয়। Env
+    অনুপস্থিত হলে **auto**: Postgres কনফিগার থাকলে durable supabase
+    backend (production-এ operator-এর আলাদা flag ছাড়াই টেকসই checkpoint),
+    না থাকলে memory — কখনো নীরব ভুল নয়, প্রতিটি fallback-এ warning log।
     """
-    backend = (os.getenv("SUPREMEAI_GRAPH_CHECKPOINT_BACKEND") or "memory").strip().lower()
+    backend = (os.getenv("SUPREMEAI_GRAPH_CHECKPOINT_BACKEND") or "auto").strip().lower()
+    if backend == "auto":
+        try:
+            from core.persistence import pooled_pg
+
+            if pooled_pg.is_configured():
+                logger.info(
+                    "[GraphCheckpointer] auto backend: Postgres configured — "
+                    "using durable Supabase checkpoints"
+                )
+                return SupabaseGraphCheckpointer()
+        except Exception as exc:
+            logger.warning("[GraphCheckpointer] auto backend check failed (%s) — memory", exc)
+        return InMemoryGraphCheckpointer()
     if backend == "supabase":
         try:
             from core.persistence import pooled_pg

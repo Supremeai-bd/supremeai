@@ -8,7 +8,17 @@ import os
 
 from core.monitoring.logging_config import logger
 from cryptography.fernet import Fernet
-from google.oauth2 import service_account
+
+try:
+    from google.oauth2 import service_account
+except ImportError:  # pragma: no cover - exercised only without google-auth installed
+    # বাংলা (#1754 defect 2): google-auth আগে requirements-এ ঘোষিত ছিল না, অথচ
+    # এই import unguarded থাকায় পুরো module (এবং byoc_api route + test
+    # collection) ModuleNotFoundError-এ ভেঙে যেত। এখন: library না থাকলে
+    # module লোড হয়, কিন্তু validate_service_account fail-closed False
+    # ফেরত দেয় (সৎ ব্যর্থতা — কখনো ভুয়া সাফল্য নয়)। google-auth এখন
+    # core/requirements.txt-এ ঘোষিত, তাই production-এ library থাকবে।
+    service_account = None  # type: ignore[assignment]
 
 # Global encryption key management
 # বাংলা মন্তব্য: Fernet এনক্রিপশনের জন্য ৩২ বাইটের কী জেনারেট বা লোড করা হচ্ছে।
@@ -69,6 +79,13 @@ class GCPCredentialManager:
         # বাংলা মন্তব্য: সার্ভিস অ্যাকাউন্ট কী সঠিক কিনা তা পরীক্ষা করা হচ্ছে
         required = {"type", "project_id", "private_key"}
         if not sa_dict or not required.issubset(sa_dict.keys()):
+            return False
+        if service_account is None:
+            # google-auth অনুপস্থিত — যাচাই করা সম্ভব নয়, তাই fail-closed।
+            logger.error(
+                "GCP Service Account validation unavailable: google-auth is not "
+                "installed — failing closed (credential NOT accepted)."
+            )
             return False
         try:
             service_account.Credentials.from_service_account_info(sa_dict)

@@ -6,6 +6,7 @@ to identify potential security threats based on user behavior patterns.
 
 from __future__ import annotations
 
+import sys as _sys
 import time
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -13,6 +14,15 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from core.monitoring.logging_config import logger
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("security.intelligence.behavioral_analyzer", _sys.modules[__name__])
+_sys.modules.setdefault("core.security.intelligence.behavioral_analyzer", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("security.intelligence") or _sys.modules.get("core.security.intelligence")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("security.intelligence", _parent_pkg)
+    _sys.modules.setdefault("core.security.intelligence", _parent_pkg)
+
 
 
 @dataclass

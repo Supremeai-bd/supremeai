@@ -34,6 +34,11 @@ from typing import Any, List
 
 from fastapi import FastAPI
 
+# Dual-namespace self-alias: `core.api` and `api` must be one package object.
+sys.modules.setdefault("api", sys.modules[__name__])
+sys.modules.setdefault("core.api", sys.modules[__name__])
+
+
 _CORE_DIR = Path(__file__).resolve().parents[1]
 _PKG_ROOT = "core.api"
 

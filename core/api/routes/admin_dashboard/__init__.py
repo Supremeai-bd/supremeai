@@ -32,6 +32,20 @@ Import cycle note: the ``endpoints_*`` submodules import ``router`` (and
 initialised. That is safe because this module defines those names BEFORE
 the submodule imports run."""
 
+# বাংলা (dual-import guard — #1754 defect 1, M17 ratchet): এই package দুই
+# নামে লোড হতে পারে — `api.routes.admin_dashboard` (core/ sys.path-এ
+# top-level) এবং `core.api.routes.admin_dashboard`। দুটি instance মানে
+# দুটি আলাদা APIRouter ও ৬০+ admin route দুইবার registration-এর ঝুঁকি
+# (first-match নীরব দখল)। submodule-গুলো এখন relative import ব্যবহার
+# করে (যেই instance লোড হোক, একই router-এ register হয়), আর নিচের
+# alias দুই নামকে একই module object-এ বাঁধে — যেকোনো নামে import করলেই
+# একটাই instance পাওয়া যায়। ফাইলের শেষে লোড হওয়া submodule-গুলোও
+# একইভাবে alias হয়।
+import sys as _sys
+
+_sys.modules.setdefault("api.routes.admin_dashboard", _sys.modules[__name__])
+_sys.modules.setdefault("core.api.routes.admin_dashboard", _sys.modules[__name__])
+
 import asyncio
 import json
 import os
@@ -514,3 +528,16 @@ from .endpoints_security_memory import (  # noqa: E402  (registers routes + re-e
     get_security_tasks,
 )
 from .endpoints_ws import admin_websocket  # noqa: E402  (registers route + re-export)
+
+# বাংলা (dual-import guard — submodule alias): উপরে লোড হওয়া প্রতিটি
+# submodule-কেও অপর নামে alias করো, যাতে পরবর্তী যেকোনো নামে import
+# দ্বিতীয় instance তৈরি করে route পুনরায় register না করে।
+for _loaded_name, _loaded_mod in list(_sys.modules.items()):
+    for _prefix in ("api.routes.admin_dashboard", "core.api.routes.admin_dashboard"):
+        if _loaded_name.startswith(_prefix + "."):
+            _suffix = _loaded_name[len(_prefix) :]
+            _sys.modules.setdefault("api.routes.admin_dashboard" + _suffix, _loaded_mod)
+            _sys.modules.setdefault(
+                "core.api.routes.admin_dashboard" + _suffix, _loaded_mod
+            )
+            break

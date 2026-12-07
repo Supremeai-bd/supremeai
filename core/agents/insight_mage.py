@@ -37,6 +37,16 @@ except ImportError:
         get_data_trend_anomaly_agent,
         get_insight_mage,
     )
+import sys as _sys
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("agents.insight_mage", _sys.modules[__name__])
+_sys.modules.setdefault("core.agents.insight_mage", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("agents") or _sys.modules.get("core.agents")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("agents", _parent_pkg)
+    _sys.modules.setdefault("core.agents", _parent_pkg)
+
 
 __all__ = [
     "ANOMALY_Z_THRESHOLD",

@@ -4,11 +4,12 @@ import contextlib
 
 from fastapi import HTTPException
 
-from api.routes.admin_dashboard import router
-from api.routes.admin_dashboard._models import GateOverridePayload
 from core.config import settings
 from core.monitoring.logging_config import logger
 from core.utils.time_utils import utc_now
+
+from . import router
+from ._models import GateOverridePayload
 
 with contextlib.suppress(ImportError):
     from google.cloud import firestore

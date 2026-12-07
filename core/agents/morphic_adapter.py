@@ -12,6 +12,16 @@ try:
 except (ModuleNotFoundError, ImportError):  # pragma: no cover
     genai = None  # type: ignore[assignment]
     types = None  # type: ignore[assignment]
+import sys as _sys
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("agents.morphic_adapter", _sys.modules[__name__])
+_sys.modules.setdefault("core.agents.morphic_adapter", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("agents") or _sys.modules.get("core.agents")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("agents", _parent_pkg)
+    _sys.modules.setdefault("core.agents", _parent_pkg)
+
 
 
 class MorphicAdapter:

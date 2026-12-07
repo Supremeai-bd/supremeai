@@ -6,6 +6,16 @@ try:
     from uuid6 import uuid7
 except ImportError:
     from uuid import uuid4 as uuid7
+import sys as _sys
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("utils.uuid_gen", _sys.modules[__name__])
+_sys.modules.setdefault("core.utils.uuid_gen", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("utils") or _sys.modules.get("core.utils")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("utils", _parent_pkg)
+    _sys.modules.setdefault("core.utils", _parent_pkg)
+
 
 
 class UUIDv7(types.TypeDecorator):

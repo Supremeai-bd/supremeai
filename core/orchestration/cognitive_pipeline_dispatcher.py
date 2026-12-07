@@ -3,12 +3,22 @@
 
 from __future__ import annotations
 
+import logging
 import os
-from pathlib import Path
+import sys as _sys
 from dataclasses import dataclass, field
 from enum import StrEnum
+from pathlib import Path
 from typing import Any
-import logging
+
+# Dual-namespace self-alias: `core.<mod>` and `<mod>` must be one module object.
+_sys.modules.setdefault("orchestration.cognitive_pipeline_dispatcher", _sys.modules[__name__])
+_sys.modules.setdefault("core.orchestration.cognitive_pipeline_dispatcher", _sys.modules[__name__])
+_parent_pkg = _sys.modules.get("orchestration") or _sys.modules.get("core.orchestration")
+if _parent_pkg is not None:
+    _sys.modules.setdefault("orchestration", _parent_pkg)
+    _sys.modules.setdefault("core.orchestration", _parent_pkg)
+
 
 _logger = logging.getLogger(__name__)
 
@@ -517,7 +527,7 @@ async def _record_dispatch_task(intent: CognitiveIntent, payload: dict[str, Any]
     task, else None (tracking never fails the pipeline).
     """
     try:
-        from core.adaptive_engine.task_engine import get_task_engine, TaskOwner
+        from core.adaptive_engine.task_engine import TaskOwner, get_task_engine
 
         record = get_task_engine().submit(
             goal=f"cognitive:{intent.value}",
