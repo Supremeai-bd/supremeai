@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """On-failure bounded `git bisect` helper for the nightly full-suite ratchet job.
 
-# বাংলা মন্তব্য: Nightly `full-suite-ratchet` গেট লাল হলে (নতুন regression ধরা পড়লে)
-# baseline-এর বাইরে নতুন fail হওয়া deterministic pytest nodeid-গুলোর ওপর bounded
-# `git bisect` চালিয়ে ঠিক কোন commit/PR-এ bug-টি প্রথম ঢুকেছে তা বের করে।
+# বাংলা মন্তব্য: Nightly `full-suite-ratchet` গেট লাল হলে baseline-এর বাইরে নতুন fail হওয়া
+# deterministic pytest nodeid-গুলোর ওপর bounded `git bisect` চালিয়ে culprit commit/PR বের করে।
 # সবসময় non-blocking (default exit 0) এবং `finally:`-এ `git bisect reset` নিশ্চিত করে।
 """
 
@@ -54,9 +53,10 @@ def _load_known_red(path: Path) -> set[str]:
 
 def find_new_failures(current_path: Path, baseline_path: Path) -> list[str]:
     """baseline-এর বাইরে নতুন fail হওয়া pytest nodeid-গুলো sorted তালিকা হিসেবে ফেরত দেয়।"""
-    current = _load_known_red(current_path)
-    baseline = _load_known_red(baseline_path)
-    return sorted(nodeid for nodeid in (current - baseline) if ".py" in nodeid)
+    return sorted(
+        nodeid for nodeid in (_load_known_red(current_path) - _load_known_red(baseline_path))
+        if ".py" in nodeid
+    )
 
 
 def extract_pr_number(subject: str) -> str | None:
@@ -67,14 +67,8 @@ def extract_pr_number(subject: str) -> str | None:
 
 def _run_git(args: list[str], cwd: Path, timeout: int = 30) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["git", *args],
-        cwd=str(cwd),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=timeout,
-        check=False,
+        ["git", *args], cwd=str(cwd), capture_output=True, text=True,
+        encoding="utf-8", errors="replace", timeout=timeout, check=False,
     )
 
 
@@ -84,26 +78,17 @@ def _resolve_good_base(cwd: Path, lookback: int) -> str | None:
     if proc.returncode != 0:
         return None
     commits = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
-    if len(commits) < 2:
-        return None
-    return commits[-1]
+    return commits[-1] if len(commits) >= 2 else None
 
 
 def _run_test_cmd(nodeid: str, cwd: Path, test_cmd_template: list[str], timeout: int) -> int:
     """নির্দিষ্ট nodeid-এর জন্য pytest (বা কাস্টম কমান্ড) চালিয়ে exit code ফেরত দেয়।"""
     cmd = [part.replace("{nodeid}", nodeid) for part in test_cmd_template]
     try:
-        proc = subprocess.run(
-            cmd,
-            cwd=str(cwd),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout,
-            check=False,
-        )
-        return proc.returncode
+        return subprocess.run(
+            cmd, cwd=str(cwd), capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=timeout, check=False,
+        ).returncode
     except subprocess.TimeoutExpired:
         return 124
 
@@ -114,9 +99,58 @@ def _read_commit_meta(sha: str, cwd: Path) -> tuple[str, str]:
     if proc.returncode != 0:
         return ("", "")
     lines = proc.stdout.splitlines()
-    subject = lines[0].strip() if len(lines) >= 1 else ""
-    author = lines[1].strip() if len(lines) >= 2 else ""
-    return (subject, author)
+    return (lines[0].strip() if len(lines) >= 1 else "", lines[1].strip() if len(lines) >= 2 else "")
+
+
+def _remaining_budget(per_step_timeout: int, deadline_monotonic: float | None) -> int:
+    if deadline_monotonic is None:
+        return per_step_timeout
+    return max(0, min(per_step_timeout, int(deadline_monotonic - time.monotonic())))
+
+
+def _found_result(nodeid: str, out: str, cwd: Path, steps_run: int) -> BisectResult | None:
+    m = _FIRST_BAD_RE.search(out)
+    if not m:
+        return None
+    sha = m.group(1)
+    subject, author = _read_commit_meta(sha, cwd)
+    return BisectResult(
+        nodeid=nodeid, status="found", culprit_sha=sha, culprit_subject=subject,
+        culprit_author=author, pr_number=extract_pr_number(subject), steps_run=steps_run,
+    )
+
+
+def _run_bisect_loop(
+    nodeid: str, cwd: Path, template: list[str], initial_stdout: str,
+    max_steps: int, per_step_timeout: int, deadline_monotonic: float | None,
+) -> BisectResult:
+    """bisect binary-search ধাপগুলো চালিয়ে culprit, timeout, cap বা error ফলাফল ফেরত দেয়।"""
+    steps_run = 0
+    last_stdout = initial_stdout
+    while steps_run < max_steps:
+        if (found := _found_result(nodeid, last_stdout, cwd, steps_run)) is not None:
+            return found
+        rem = _remaining_budget(per_step_timeout, deadline_monotonic)
+        if rem <= 0:
+            return BisectResult(
+                nodeid=nodeid, status="timeout", steps_run=steps_run,
+                detail="time budget exhausted during bisect",
+            )
+        verdict = "good" if _run_test_cmd(nodeid, cwd, template, timeout=rem) == 0 else "bad"
+        steps_run += 1
+        step_proc = _run_git(["bisect", verdict], cwd=cwd)
+        last_stdout = step_proc.stdout + "\n" + step_proc.stderr
+        if step_proc.returncode != 0:
+            return BisectResult(
+                nodeid=nodeid, status="error", steps_run=steps_run,
+                detail=f"git bisect {verdict} failed: {step_proc.stderr.strip()}",
+            )
+    if (found := _found_result(nodeid, last_stdout, cwd, steps_run)) is not None:
+        return found
+    return BisectResult(
+        nodeid=nodeid, status="cap_reached", steps_run=steps_run,
+        detail=f"reached max_steps={max_steps} without converging",
+    )
 
 
 def bisect_nodeid(
@@ -132,131 +166,51 @@ def bisect_nodeid(
     """একটি failed nodeid-এর ওপর bounded `git bisect` চালিয়ে প্রথম bad commit বের করে।"""
     # বাংলা মন্তব্য: ডিফল্ট কমান্ড হলো single-nodeid deterministic pytest (cache ছাড়া)।
     template = test_cmd_template or [
-        sys.executable,
-        "-m",
-        "pytest",
-        "{nodeid}",
-        "-o",
-        "addopts=",
-        "-q",
-        "-p",
-        "no:cacheprovider",
-        f"--timeout={per_step_timeout}",
+        sys.executable, "-m", "pytest", "{nodeid}", "-o", "addopts=",
+        "-q", "-p", "no:cacheprovider", f"--timeout={per_step_timeout}",
     ]
-
-    def _remaining() -> int:
-        if deadline_monotonic is None:
-            return per_step_timeout
-        rem = int(deadline_monotonic - time.monotonic())
-        return max(0, min(per_step_timeout, rem))
-
-    # ১) আগে নিশ্চিত করি HEAD-এ সত্যিই fail করছে (flaky guard)
-    rem = _remaining()
+    rem = _remaining_budget(per_step_timeout, deadline_monotonic)
     if rem <= 0:
         return BisectResult(nodeid=nodeid, status="timeout", detail="time budget exhausted before start")
-    head_rc = _run_test_cmd(nodeid, cwd, template, timeout=rem)
-    if head_rc == 0:
+    if _run_test_cmd(nodeid, cwd, template, timeout=rem) == 0:
         return BisectResult(
-            nodeid=nodeid,
-            status="skipped_flaky",
+            nodeid=nodeid, status="skipped_flaky",
             detail="passed on HEAD retry — likely flaky, skipped bisect",
         )
 
-    # মূল ব্রাঞ্চ বা commit SHA সংরক্ষণ করি যাতে শেষে সবসময় আগের অবস্থায় ফেরা যায়
     sym = _run_git(["symbolic-ref", "--short", "HEAD"], cwd=cwd)
     orig_ref = sym.stdout.strip() if sym.returncode == 0 and sym.stdout.strip() else _run_git(
         ["rev-parse", "HEAD"], cwd=cwd
     ).stdout.strip()
 
-    steps_run = 0
     try:
-        # ২) good_ref-এ আগে যাচাই করি যে টেস্টটা পাস করে কিনা
         co_good = _run_git(["checkout", "--quiet", good_ref], cwd=cwd)
         if co_good.returncode != 0:
             return BisectResult(
-                nodeid=nodeid,
-                status="error",
+                nodeid=nodeid, status="error",
                 detail=f"checkout good_ref {good_ref[:10]} failed: {co_good.stderr.strip()}",
             )
-        rem = _remaining()
+        rem = _remaining_budget(per_step_timeout, deadline_monotonic)
         if rem <= 0:
             return BisectResult(nodeid=nodeid, status="timeout", detail="time budget exhausted at good_ref")
         good_rc = _run_test_cmd(nodeid, cwd, template, timeout=rem)
         if good_rc != 0:
             return BisectResult(
-                nodeid=nodeid,
-                status="skipped_already_red",
+                nodeid=nodeid, status="skipped_already_red",
                 detail=f"also fails at lookback base {good_ref[:10]} (rc={good_rc})",
             )
 
-        # ৩) মূল ref-এ ফিরে আসল binary search: HEAD = bad, good_ref = good
         _run_git(["checkout", "--quiet", orig_ref], cwd=cwd)
         start2 = _run_git(["bisect", "start", "--first-parent", "HEAD", good_ref], cwd=cwd)
         if start2.returncode != 0:
             start2 = _run_git(["bisect", "start", "HEAD", good_ref], cwd=cwd)
         if start2.returncode != 0:
             return BisectResult(
-                nodeid=nodeid,
-                status="error",
+                nodeid=nodeid, status="error",
                 detail=f"git bisect start HEAD {good_ref[:10]} failed: {start2.stderr.strip()}",
             )
-
-        def _found_result(
-            out: str,
-        ) -> BisectResult | None:
-            m = _FIRST_BAD_RE.search(out)
-            if not m:
-                return None
-            sha = m.group(1)
-            subject, author = _read_commit_meta(sha, cwd)
-            return BisectResult(
-                nodeid=nodeid,
-                status="found",
-                culprit_sha=sha,
-                culprit_subject=subject,
-                culprit_author=author,
-                pr_number=extract_pr_number(subject),
-                steps_run=steps_run,
-            )
-
-        last_stdout = start2.stdout
-        while steps_run < max_steps:
-            found = _found_result(last_stdout)
-            if found:
-                return found
-
-            rem = _remaining()
-            if rem <= 0:
-                return BisectResult(
-                    nodeid=nodeid,
-                    status="timeout",
-                    steps_run=steps_run,
-                    detail="time budget exhausted during bisect",
-                )
-
-            rc = _run_test_cmd(nodeid, cwd, template, timeout=rem)
-            steps_run += 1
-            verdict = "good" if rc == 0 else "bad"
-            step_proc = _run_git(["bisect", verdict], cwd=cwd)
-            last_stdout = step_proc.stdout + "\n" + step_proc.stderr
-            if step_proc.returncode != 0:
-                return BisectResult(
-                    nodeid=nodeid,
-                    status="error",
-                    steps_run=steps_run,
-                    detail=f"git bisect {verdict} failed: {step_proc.stderr.strip()}",
-                )
-
-        # শেষ step-এর পর culprit পাওয়া গেছে কিনা চেক
-        found = _found_result(last_stdout)
-        if found:
-            return found
-
-        return BisectResult(
-            nodeid=nodeid,
-            status="cap_reached",
-            steps_run=steps_run,
-            detail=f"reached max_steps={max_steps} without converging",
+        return _run_bisect_loop(
+            nodeid, cwd, template, start2.stdout, max_steps, per_step_timeout, deadline_monotonic
         )
     finally:
         # বাংলা মন্তব্য: যেকোনো অবস্থাতেই repo-কে মূল ব্রাঞ্চে ফিরিয়ে আনা বাধ্যতামূলক।
@@ -275,43 +229,29 @@ def format_report(results: list[BisectResult], *, total_new_failures: int, good_
         )
         return "\n".join(lines) + "\n"
 
-    lines.append(
+    lines.extend([
         f"- Analyzed **{len(results)}** of **{total_new_failures}** new failure(s) "
-        f"(lookback base: `{good_base[:10] if good_base else 'unknown'}`)."
-    )
-    lines.append("")
-    lines.append("| Test NodeID | Status | Culprit Commit | PR | Steps | Detail |")
-    lines.append("|---|---|---|---|---|---|")
+        f"(lookback base: `{good_base[:10] if good_base else 'unknown'}`).",
+        "",
+        "| Test NodeID | Status | Culprit Commit | PR | Steps | Detail |",
+        "|---|---|---|---|---|---|",
+    ])
     for r in results:
         sha_cell = f"`{r.culprit_sha[:10]}`" if r.culprit_sha else "—"
         pr_cell = f"#{r.pr_number}" if r.pr_number else "—"
-        detail = r.culprit_subject or r.detail or "—"
-        detail = detail.replace("|", "\\|")
-        lines.append(
-            f"| `{r.nodeid}` | `{r.status}` | {sha_cell} | {pr_cell} | {r.steps_run} | {detail} |"
-        )
+        detail = (r.culprit_subject or r.detail or "—").replace("|", "\\|")
+        lines.append(f"| `{r.nodeid}` | `{r.status}` | {sha_cell} | {pr_cell} | {r.steps_run} | {detail} |")
     return "\n".join(lines) + "\n"
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="Nightly on-failure bounded git bisect culprit finder."
-    )
+    parser = argparse.ArgumentParser(description="Nightly on-failure bounded git bisect culprit finder.")
     parser.add_argument("--current", required=True, help="Path to full-suite-current.json")
-    parser.add_argument(
-        "--baseline",
-        default=str(_DEFAULT_BASELINE),
-        help="Path to full-suite-baseline.json",
-    )
+    parser.add_argument("--baseline", default=str(_DEFAULT_BASELINE), help="Path to full-suite-baseline.json")
     parser.add_argument("--lookback", type=int, default=30, help="First-parent commits to look back")
     parser.add_argument("--max-tests", type=int, default=3, help="Max failed tests to bisect")
     parser.add_argument("--max-steps", type=int, default=6, help="Max bisect steps per test")
-    parser.add_argument(
-        "--timeout-seconds",
-        type=int,
-        default=300,
-        help="Total wall-clock budget in seconds across all bisects",
-    )
+    parser.add_argument("--timeout-seconds", type=int, default=300, help="Total wall-clock budget in seconds")
     parser.add_argument("--report", default=None, help="Optional path to write Markdown report")
     parser.add_argument("--repo-root", default=str(_REPO_ROOT), help="Git repository root")
     args = parser.parse_args(argv)
@@ -324,14 +264,10 @@ def main(argv: list[str] | None = None) -> int:
     if new_failures and good_base:
         deadline = time.monotonic() + max(10, args.timeout_seconds)
         for nodeid in new_failures[: max(1, args.max_tests)]:
-            res = bisect_nodeid(
-                nodeid,
-                cwd=repo_root,
-                good_ref=good_base,
-                max_steps=args.max_steps,
-                deadline_monotonic=deadline,
-            )
-            results.append(res)
+            results.append(bisect_nodeid(
+                nodeid, cwd=repo_root, good_ref=good_base,
+                max_steps=args.max_steps, deadline_monotonic=deadline,
+            ))
 
     report = format_report(results, total_new_failures=len(new_failures), good_base=good_base)
     if args.report:
