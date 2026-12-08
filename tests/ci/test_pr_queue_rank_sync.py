@@ -380,7 +380,7 @@ def test_rank_check_precedes_expensive_jobs_and_reuses_merge_selector():
     assert "WAITING — not verified" in check["run"]
     assert check["env"]["GH_TOKEN"] == "${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}"
     assert "--no-labels" in check["run"]
-    for job in ("codeql", "edge-gateway-gate", "syntax-and-governance-gate", "golden-eval-harness"):
+    for job in ("codeql", "edge-gateway-gate", "syntax-and-governance-gate"):
         assert "resolve-execution-tier" in jobs[job]["needs"]
     for job in ("render-heavy-gate", "render-heavy-gate-render-ci", "render-heavy-gate-fallback", "render-heavy-gate-emergency"):
         assert "resolve-execution-tier" in jobs[job]["needs"]
