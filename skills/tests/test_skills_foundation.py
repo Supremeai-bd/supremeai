@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -187,6 +188,35 @@ class TestPackageManager(unittest.TestCase):
     def test_remove_unknown_fails(self):
         with self.assertRaises(PackageManagerError):
             self.manager.remove("ghost")
+
+    # বাংলা: git argument-injection রিগ্রেশন — option-সদৃশ source/ref কখনো git-এ পৌঁছাবে না।
+    def test_install_rejects_option_like_git_source(self):
+        with mock.patch("registry.package_manager.subprocess.run") as run, self.assertRaises(
+            PackageManagerError
+        ):
+            self.manager.install("--upload-pack=touch /tmp/pwned")
+        run.assert_not_called()
+
+    def test_install_rejects_option_like_index_ref(self):
+        with mock.patch.object(
+            self.manager, "_resolve_index", return_value=("https://example.invalid/x.git", "-oops")
+        ), mock.patch("registry.package_manager.subprocess.run") as run, self.assertRaises(
+            PackageManagerError
+        ):
+            self.manager.install("indexed-skill")
+        run.assert_not_called()
+
+    def test_git_clone_ends_options_before_positionals(self):
+        failed = mock.Mock(returncode=128, stderr="fatal: test fixture")
+        with mock.patch(
+            "registry.package_manager.subprocess.run", return_value=failed
+        ) as run, self.assertRaises(PackageManagerError):
+            self.manager.install("https://example.invalid/repo.git")
+        argv = run.call_args.args[0]
+        self.assertIn("protocol.ext.allow=never", argv)
+        sep = argv.index("--")
+        self.assertEqual(argv[sep + 1], "https://example.invalid/repo.git")
+        self.assertLess(argv.index("clone"), sep)
 
 
 class TestSandbox(unittest.TestCase):

@@ -114,30 +114,35 @@ def feed_lesson(body: str, *, pr_num: int, title: str, dry_run: bool) -> int:
         except OSError:
             pass
 
+def _expect(condition: object, message: str = "self-test check failed") -> None:
+    """`assert`-এর বিকল্প: `python -O` assert মুছে দেয়, ফলে self-test ফাঁকা-পাস করত (bandit B101)।"""
+    if not condition:
+        raise AssertionError(message)
+
 
 def self_test() -> int:
     """হার্মেটিক চুক্তি-পরীক্ষা — কোনো নেটওয়ার্ক/DB নেই।"""
     sample = {"suspect_commit": "abc123", "failing_tests": ["tests/test_x.py::test_y"]}
     envelope = build_lesson_envelope(sample, mode="bisect")
-    assert envelope["role"] == "ci-fixer", "role must be ci-fixer"
+    _expect(envelope["role"] == "ci-fixer", "role must be ci-fixer")
     for field in CI_FIXER_REQUIRED:
-        assert envelope["knowledge"].get(field), f"missing required field {field}"
+        _expect(envelope["knowledge"].get(field), f"missing required field {field}")
     body = render_body(envelope)
-    assert _MARKER_OPEN in body and _MARKER_CLOSE in body, "v2 markers required"
+    _expect(_MARKER_OPEN in body and _MARKER_CLOSE in body, "v2 markers required")
     parsed = json.loads(body.split(_MARKER_OPEN)[1].split(_MARKER_CLOSE)[0])
-    assert parsed == envelope, "marker round-trip must preserve envelope"
+    _expect(parsed == envelope, "marker round-trip must preserve envelope")
     revert_env = build_lesson_envelope({"reverted_pr": 42, "reason": "regression"}, mode="revert")
-    assert revert_env["role"] == "ci-fixer"
-    assert "42" in revert_env["knowledge"]["root_cause_analysis"]
+    _expect(revert_env["role"] == "ci-fixer")
+    _expect("42" in revert_env["knowledge"]["root_cause_analysis"])
 
     # ingest_pr_knowledge-এর সাথে ফিল্ড-চুক্তির সামঞ্জস্য (import-মাত্র, নেটওয়ার্ক নেই)
     sys.path.insert(0, str(_REPO_ROOT))
     try:
         from scripts.ci.ingest_pr_knowledge import ROLE_REQUIRED_FIELDS
 
-        assert set(CI_FIXER_REQUIRED) == set(ROLE_REQUIRED_FIELDS["ci-fixer"]), (
+        _expect(set(CI_FIXER_REQUIRED) == set(ROLE_REQUIRED_FIELDS["ci-fixer"]), (
             "CI_FIXER_REQUIRED drifted from ingest_pr_knowledge.ROLE_REQUIRED_FIELDS"
-        )
+        ))
     except ImportError:
         print("note: ingest_pr_knowledge not importable here — field parity check skipped")
 

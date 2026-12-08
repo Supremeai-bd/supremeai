@@ -17,7 +17,8 @@ def load_critical_path_classes() -> dict[str, set[str]]:
         guard_path = Path(__file__).resolve().parents[2] / "scripts" / "ci" / "tiny_brain_pr_guard.py"
         spec = importlib.util.spec_from_file_location("tiny_brain_pr_guard", guard_path)
         mod = importlib.util.module_from_spec(spec)
-        assert spec.loader is not None
+        if spec is None or spec.loader is None:
+            raise ImportError(f"cannot load {guard_path}")
         spec.loader.exec_module(mod)
         return {
             "auth_security": set(mod.GATE_PATHS) | set(mod.GATE_LIST_PATHS) | set(mod.SECRET_PATHS) | set(mod.SECRET_PREFIXES),
@@ -68,7 +69,7 @@ def run_cli(runner_cls: type, default_threshold: float) -> None:
     critical_hits: dict[str, list[str]] = {}
     if args.changed_since:
         try:
-            diff = subprocess.run(  # nosec B603
+            diff = subprocess.run(  # nosec B603 B607 - static git argv, shell=False
                 ["git", "diff", "--name-only", "--diff-filter=ACMR", args.changed_since],
                 capture_output=True, text=True, timeout=30, check=True,
             )
