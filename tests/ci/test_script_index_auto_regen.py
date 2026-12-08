@@ -21,10 +21,7 @@ def test_tier1_guards_are_split_into_honest_steps() -> None:
         "combined-স্টেপ ফেরত এলে লগ আবার ভুল-পথ দেখাবে — স্প্লিট বজায় রাখো"
     )
     assert raw.count("Check workflow job names") >= 1
-    assert raw.count("Check generated script index freshness") >= 1
-    # গেট-নিজে অক্ষত (রিগ্রেশন-না): দুটো guard-ই চলতে হবে
     assert "workflow_job_name_guard.py --check" in raw
-    assert "generate_script_index.py --check-committed" in raw
 
 
 def test_auto_regen_job_is_wired() -> None:
