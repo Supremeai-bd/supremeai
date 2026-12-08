@@ -69,7 +69,14 @@ def evaluate(
     problems: list[str] = []
 
     for path in added:
-        text = (root / path).read_text(encoding="utf-8", errors="replace")
+        target = root / path
+        # A path can be listed as added and no longer exist (staged then deleted,
+        # or a rename). Reading it blindly crashed the guard with a traceback --
+        # an exit-2 operational failure where the honest answer is "nothing to
+        # measure". Skip it; the deletion is someone else's concern.
+        if not target.is_file():
+            continue
+        text = target.read_text(encoding="utf-8", errors="replace")
         count = line_count(text)
         if count > MAX_NEW_FILE_LINES:
             problems.append(
