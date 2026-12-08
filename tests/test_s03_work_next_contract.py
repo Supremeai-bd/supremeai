@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Dual-mode contract tests for S0.3 work.next() (task #458).
 
-UNIT layer: offline, pure, against scripts/tower/work_next_reference.py.
+UNIT layer: offline, pure, against tests/specs/tower/work_next_reference.py.
 
 Run: pytest tests/test_s03_work_next_contract.py  OR  python3 tests/test_s03_work_next_contract.py
 """
@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REF_DIR = HERE.parent / "scripts" / "tower"
+REF_DIR = HERE / "specs" / "tower"
 if str(REF_DIR) not in sys.path:
     sys.path.insert(0, str(REF_DIR))
 

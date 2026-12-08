@@ -34,7 +34,6 @@ infrastructure/cloudflare_worker.js:1
 infrastructure/wrangler.toml:7
 scripts/security/repair_and_federate_cloudflare.py:5
 scripts/_INDEX.md:1
-scripts/advanced_analysis/hardcode_config_scanner.py:2
 scripts/ci-full-audit.sh:1
 scripts/ci/check_hardcoded_deployment_config.py:3
 scripts/ci/validate_frontend_build.py:1

@@ -17,6 +17,7 @@ Environment overrides:
 Exit codes: 0 = pass, 1 = violations found, 2 = discovery/error (fail-loud)
 """
 
+import json
 import os
 import re
 import sys
@@ -392,6 +393,52 @@ def scan_file(filepath: Path, root: Path, exceptions: list[tuple[str, str]]) -> 
     return violations
 
 
+BASELINE_PATH = Path(__file__).resolve().parent / "hardcoded_deployment_config_baseline.json"
+
+
+def _load_baseline() -> dict[str, int]:
+    try:
+        data = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    files = data.get("files", {})
+    return {k: int(v) for k, v in files.items()} if isinstance(files, dict) else {}
+
+
+def _write_baseline(per_file: dict[str, int]) -> None:
+    payload = {
+        "_comment": (
+            "Shrink-only ratchet for check_hardcoded_deployment_config.py --ratchet. "
+            "Per-file count of hardcoded production hosts that predate the ratchet. "
+            "A file whose count grows, or a new file with any host, fails CI. "
+            "Lower or drop an entry when a host moves to config; regenerate with --freeze "
+            "only as a deliberate, reviewed decision."
+        ),
+        "total": sum(per_file.values()),
+        "files": dict(sorted(per_file.items())),
+    }
+    BASELINE_PATH.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def _ratchet_verdict(per_file: dict[str, int], baseline: dict[str, int]) -> int:
+    """বাংলা: per-file গণনা baseline ছাড়ালে বা নতুন ফাইলে host এলে fail; কমলে হিন্ট।"""
+    grew = {f: (baseline.get(f, 0), n) for f, n in per_file.items() if n > baseline.get(f, 0)}
+    shrunk = {f: (b, per_file.get(f, 0)) for f, b in baseline.items() if per_file.get(f, 0) < b}
+    total, base_total = sum(per_file.values()), sum(baseline.values())
+    if grew:
+        print("\n🚨 RATCHET: new hardcoded production host(s) beyond the baseline:")
+        for f, (b, n) in sorted(grew.items()):
+            print(f"  {f}: {b} -> {n}")
+        print("Move the host to config/env (or an EXCEPTION_SPECS entry with a reason).")
+        return 1
+    print(f"\n✅ RATCHET: {total} pre-existing violation(s) within baseline ({base_total}).")
+    if shrunk:
+        print(f"   {len(shrunk)} file(s) improved — tighten {BASELINE_PATH.name} (--freeze):")
+        for f, (b, n) in sorted(shrunk.items()):
+            print(f"   {f}: {b} -> {n}")
+    return 0
+
+
 def _print_usage() -> None:
     print(
         """ব্যবহার: check_hardcoded_deployment_config.py [অপশন]
@@ -399,6 +446,10 @@ def _print_usage() -> None:
 অপশন:
   --help, -h    এই সাহায্য বার্তা
   --advisory    নন-ব্লকিং অ্যাডভাইজরি মোড
+  --ratchet, --check
+                শুধু baseline-এর চেয়ে বেশি violation হলে fail (per-file গণনা,
+                scripts/ci/hardcoded_deployment_config_baseline.json)
+  --freeze      বর্তমান per-file গণনা baseline-এ লেখে (মানুষের সিদ্ধান্ত — কমলে টাইট করুন)
 
 Environment:
   SCAN_ROOT            স্ক্যান রুট ওভাররাইড (ডিফল্ট: auto-discovered repo root)
@@ -418,7 +469,7 @@ def main() -> int:
         _print_usage()
         return 0
 
-    valid_args = {"--help", "-h", "--advisory"}
+    valid_args = {"--help", "-h", "--advisory", "--ratchet", "--check", "--freeze"}
     unknown = [a for a in sys.argv[1:] if a not in valid_args]
     if unknown:
         print(f"❌ অজানা অপশন: {' '.join(unknown)}", file=sys.stderr)
@@ -459,6 +510,7 @@ def main() -> int:
 
     has_errors = False
     scanned: list[Path] = []
+    per_file: dict[str, int] = {}
 
     for root_dir, dirs, files in os.walk(root):
         # Filter directories in-place to avoid traversing ignored paths
@@ -486,6 +538,7 @@ def main() -> int:
             violations = scan_file(filepath, root, exceptions)
             if violations:
                 has_errors = True
+                per_file[filepath.relative_to(root).as_posix()] = len(violations)
                 print(f"\n📄 {filepath.relative_to(root)}:")
                 for v in violations:
                     print(v)
@@ -500,6 +553,13 @@ def main() -> int:
     print(f"[discovery] scanned {len(scanned)} files")
 
     advisory = "--advisory" in sys.argv
+
+    if "--freeze" in sys.argv:
+        _write_baseline(per_file)
+        print(f"froze {sum(per_file.values())} violation(s) across {len(per_file)} file(s) -> {BASELINE_PATH.relative_to(root)}")
+        return 0
+    if "--ratchet" in sys.argv or "--check" in sys.argv:
+        return _ratchet_verdict(per_file, _load_baseline())
 
     if has_errors:
         print("\n🚨 Hardcoded deployment configuration detected!")

@@ -3,7 +3,7 @@
 
 Two layers, same file:
   UNIT      - decision matrix, marker round-trip, atomic rollback: runs
-              TODAY with zero network against scripts/tower/work_claim_reference.py.
+              TODAY with zero network against tests/specs/tower/work_claim_reference.py.
   CONTRACT  - live tower checks: skip-until-landed. They activate only when
               the tower advertises work.claim; otherwise they SKIP cleanly,
               never fail the suite.
@@ -28,7 +28,7 @@ from pathlib import Path
 
 IN_PYTEST = "PYTEST_CURRENT_TEST" in os.environ
 HERE = Path(__file__).resolve().parent
-REF_DIR = HERE.parent / "scripts" / "tower"
+REF_DIR = HERE / "specs" / "tower"
 if str(REF_DIR) not in sys.path:
     sys.path.insert(0, str(REF_DIR))
 
