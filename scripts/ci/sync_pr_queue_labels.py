@@ -55,8 +55,10 @@ def load_queue(path: str = QUEUE_PATH) -> list[dict]:
 
 try:
     from pr_github_status_labels import derive_github_status_labels
+    from pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
 except ImportError:
     from scripts.ci.pr_github_status_labels import derive_github_status_labels
+    from scripts.ci.pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
 
 
 def desired_labels(entry: dict, position: int) -> set[str]:
@@ -155,11 +157,8 @@ def build_label_plan(
         for entry in entries:
             key = (entry["repo"], entry["pr"])
             st = pr_states.get(key) or {}
-            if (holders[group_of[key]] == key
-                    and not (set(pr_labels.get(key, ())) & {NEEDS_OWNER_REVIEW_LABEL, FOLD_CONFLICT_LABEL})
-                    and str(st.get("mergeable") or "").upper() == "MERGEABLE"
-                    and str(st.get("mergeStateStatus") or "").upper() != "DIRTY"):
-                want[key] = {f"{RANK_PREFIX}1"} | derive_github_status_labels(st)
+            if holders[group_of[key]] == key and can_reenter_rank_after_fix(st, pr_labels.get(key, ())):
+                want[key] = {f"{RANK_PREFIX}{next_rank_slot(pr_labels)}"} | derive_github_status_labels(st)
                 ensure |= want[key]; recheck_unheld.add(key); break
 
     plan: dict = {"ensure_labels": {}, "set": {}}
