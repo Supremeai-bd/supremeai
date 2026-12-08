@@ -273,7 +273,8 @@ export async function readVaultSecretsForProbe(): Promise<Map<string, string> | 
       if (key && typeof value === "string" && value) out.set(key, value);
     }
     return out;
-  } catch {
+  } catch (err: any) {
+    console.warn(`[Infisical] secret list fetch failed: ${err?.message || err}`);
     return null;
   }
 }

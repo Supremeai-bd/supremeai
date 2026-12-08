@@ -1623,6 +1623,7 @@ corpus-টা আগে শুধু CI টেস্টে চলত। এখ�
 - `check_hardcoded_deployment_config.py` `WATCH_PATHS`-এ ছিল কিন্তু roster কখনো চালায়নি (৮২টা পুরনো host থাকায় hard gate লাল হতো)। এখন `--check`/`--ratchet` আছে: per-file shrink-only ratchet, baseline `scripts/ci/hardcoded_deployment_config_baseline.json` (৮২ host / ৩৯ ফাইল), `--freeze` দিয়ে ইচ্ছাকৃত পুনর্লিখন। নতুন host দিয়ে mutation টেস্ট: exit 1। `run_all_guards.py` fast lane-এ যুক্ত।
 - `cors_policy.py` আর `telegram_config.yaml`-এর মন্তব্য এখন আসল গার্ডকে নির্দেশ করে। `internal_topology_baseline.txt` আর silent-errors baseline থেকে scanner-এর লাইন সরানো।
 - **Backlog:** scattered `os.getenv('SUPABASE_URL')` (১০টা) রুলের এখন কোনো গার্ড নেই। দরকার হলে `check_config_control_plane`-এ ratchet হিসেবে আনুন।
+  - **হয়ে গেছে (#1863):** core-এ `core/utils/environment.supabase_url()` আর gateway-এ `gateway/service/supabase_settings.supabase_url()` একমাত্র reader; ৯টা call site সেখানে সরানো হয়েছে। `check_config_control_plane.py`-এর `ENDPOINT_ENV_CAPS` shrink-only ratchet (`SUPABASE_URL` cap ০, `DATABASE_URL` ৪, `BACKEND_URL` ৫, `ADMIN_URL` ১, `FRONTEND_URL`/`APP_BASE_URL` ০) এখন নতুন scattered read আটকায়। টেস্ট: `tests/test_config_endpoint_env_ratchet.py`।
 
 ### পার্শ্বফল
 `check_hardcoded_deployment_config` roster-এ আসায় এর `EXCEPTION_SPECS` path-reference দিয়ে `health_incident_plane_guard`, `validate_frontend_build`, `update_cors_hosts` reachable হলো। রায় অপরিবর্তিত।

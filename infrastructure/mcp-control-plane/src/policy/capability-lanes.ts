@@ -73,8 +73,9 @@ async function buildMapping(): Promise<Record<string, readonly CapabilityLane[]>
         base[role] = (o.configValue as { lanes: CapabilityLane[] }).lanes;
       }
     }
-  } catch {
+  } catch (err) {
     // DB unreachable → fail-closed to embedded defaults
+    console.warn(`[capability-lanes] override load failed; using embedded defaults: ${(err as Error)?.message ?? err}`);
   }
   return base;
 }
