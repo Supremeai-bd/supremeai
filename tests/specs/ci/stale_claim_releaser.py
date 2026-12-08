@@ -25,20 +25,13 @@ import json
 import re
 import sys
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
-# #57 SSOT wiring: the 30-minute lease and the 5-minute fresh-claim floor are
-# owned by scripts/agents/claim_thresholds.py (landed to end the
-# release<->re-claim flip-flop war but never imported — dual-SSOT drift).
-# Moved to tests/specs/ci/ in dead-code batch 12 (#892): repo root is parents[3].
-_AGENTS_DIR = str(Path(__file__).resolve().parents[3] / "scripts" / "agents")
-if _AGENTS_DIR not in sys.path:
-    sys.path.insert(0, _AGENTS_DIR)
-
-from claim_thresholds import (
-    MIN_CLAIM_AGE_BEFORE_RELEASE_MINUTES,
-    ORPHAN_RELEASE_MINUTES,
-)
+# #57 thresholds: the 30-minute lease and the 5-minute fresh-claim floor. They
+# came from scripts/agents/claim_thresholds.py, which #1911 retired (this
+# reference spec was its only importer), so the two values now live here.
+# Moved to tests/specs/ci/ in dead-code batch 12 (#892).
+ORPHAN_RELEASE_MINUTES = 30
+MIN_CLAIM_AGE_BEFORE_RELEASE_MINUTES = 5
 
 TTL_MINUTES_DEFAULT = ORPHAN_RELEASE_MINUTES
 

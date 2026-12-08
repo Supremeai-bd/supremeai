@@ -26,14 +26,13 @@ GUARD = REPO_ROOT / "scripts" / "ci" / "contract_fuzz_guard.py"
 ROSTER = REPO_ROOT / "scripts" / "ci" / "run_all_guards.py"
 BASELINE = REPO_ROOT / "scripts" / "ci" / "contract_fuzz_baseline.json"
 
-# The landed floor (2026-10-28, seed 42, 60s, 8165 interactions): the four
-# known-failing classes the landing run and the #1898 scout run agree on.
-LANDED_FLOOR_CLASSES = {
-    "ignored_auth",
-    "missing_required_header",
-    "negative_data_rejection",
-    "status_code_conformance",
-}
+# The floor, shrink-only. Landed 2026-10-28 (seed 42, 60s, 8165 interactions)
+# with four classes: ignored_auth, missing_required_header,
+# negative_data_rejection, status_code_conformance. The 2026-12-08 run
+# (#1898, seed 42, 30s, 2973 interactions) found none of them and shrank the
+# baseline to empty; a re-run on 2026-12-08 (2772 interactions) still PASSes.
+# Empty is the strictest floor: any failing class is now new drift.
+LANDED_FLOOR_CLASSES: set[str] = set()
 
 
 def _load_guard_module():
@@ -61,7 +60,7 @@ def test_self_test_matrix_passes() -> None:
 
 
 def test_baseline_floor_pinned() -> None:
-    """The landed baseline carries exactly the four agreed failing classes."""
+    """The landed baseline carries exactly the agreed floor (now empty)."""
     data = json.loads(BASELINE.read_text(encoding="utf-8"))
     known = data.get("known_failing", {})
     assert set(known) == LANDED_FLOOR_CLASSES, f"floor drifted: {set(known)}"

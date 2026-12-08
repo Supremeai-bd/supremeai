@@ -20,7 +20,10 @@ MAP_HEADING = "## Module map"
 # বাংলা: ২০২৬-১২-০৭ reconciliation — main-এ root ১৬১-এ বেড়েছিল কিন্তু ceiling
 # stale (১৫৭) থেকে গিয়েছিল; বাস্তবতার সাথে re-anchor করা হলো, এখান থেকে আবার
 # শুধু নামবে — কোনো ফাইল সরালে/মুছলে এই সংখ্যাও কমান।
-CEILING = 161
+# ১৬১ → ১৬২ (#1883): নতুন সাব-সিস্টেম নয় — ৩,৩৪২-লাইনের config_classification.py
+# ভেঙে config_specs_data.py (টেবিল) আলাদা হয়েছে; পাথটা test_config_specs_data_split.py
+# আর তিনটি CI loader-এ pin করা। core/config/ প্যাকেজে সরালে এটা আবার ১৬১ করুন।
+CEILING = 162
 
 
 def _root_modules() -> set[str]:

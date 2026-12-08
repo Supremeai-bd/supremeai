@@ -119,13 +119,6 @@ tools:
     command: python scripts/agents/rules_breaker.py --help
     requires: GITHUB_TOKEN (issue তৈরি করলে)
     help_safe: true
-  - path: scripts/agents/credential_bootstrap.py
-    category: agent
-    purpose: fresh agent process-এর জন্য vault.env তৈরি/যাচাই (credential_manager-এর পূর্বশর্ত)।
-    when: নতুন container/clone-এ "Missing GitHub App creds" দেখালে; credential_manager নিজেই এই কমান্ড সাজেস্ট করে।
-    command: python scripts/agents/credential_bootstrap.py --verify
-    requires: GitHub App credentials (interactive বা env থেকে)
-    help_safe: true
   - path: scripts/agents/self_healing_reporter.py
     category: agent
     purpose: ফেল করা PR check থেকে healing work-order issue ফাইল করে (WO #488) যাতে runway আগে পরিষ্কার হয়।
@@ -161,15 +154,6 @@ tools:
     when: DR drill বা হাতে backup নিতে। নিয়মিত DB backup — pg_nightly_backup + db-backup.yml।
     command: python scripts/backup/superai_backup_manager.py --help
     help_safe: true
-
-  # ── bridge ──────────────────────────────────────────────────────────────
-  - path: scripts/bridge/bridge_intake.py
-    category: bridge
-    purpose: Bridge v1 intake — টাস্ক intake লাইব্রেরি + CLI — BRIDGE_TOKEN ছাড়া fail-closed।
-    when: bridge-এ হাতে টাস্ক জমা/ডিবাগ করতে।
-    command: python scripts/bridge/bridge_intake.py
-    requires: BRIDGE_TOKEN
-    help_safe: false
 
   # ── release ─────────────────────────────────────────────────────────────
   - path: scripts/ci/mcp_registry_publisher.py

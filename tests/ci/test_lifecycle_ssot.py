@@ -147,7 +147,9 @@ def test_is_settled_is_fail_closed():
 @pytest.mark.parametrize("rel,name", [
     ("core/task_contract.py", "TaskStatus"),
     ("core/task_contract.py", "TaskState"),
-    ("core/zero_cost_architecture/zero_cost_patch_phase1_4.py", "TaskStatus"),
+    # P2 split: the queue phase (and its canonical import) moved to zero_cost_queue.py;
+    # the old module re-exports it (identity pinned in test_zero_cost_split_facade.py).
+    ("core/zero_cost_architecture/zero_cost_queue.py", "TaskStatus"),
     ("core/adaptive_engine/deployment_tracker.py", "DeploymentStatus"),
     ("core/deployment/production_deploy.py", "DeploymentStatus"),
 ])

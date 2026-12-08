@@ -10,7 +10,7 @@ module utilities. This module covers everything from Phase 2 onward:
 - get_orchestrator / lifespan_manager (module globals + FastAPI lifespan)
 
 CI-safe by construction:
-- aiohttp is faked at the module's own namespace seam (monkeypatch zc.aiohttp);
+- aiohttp is faked at the module's own namespace seam (monkeypatch zero_cost_redis.aiohttp);
   no network is ever attempted (UPSTASH_REDIS_URL unset -> client disabled, or
   the fake session answers synchronously).
 - The tuning loop is driven by stubbed _run_tuning_cycle coroutines; intervals
@@ -60,6 +60,7 @@ import types
 import pytest
 
 import core.zero_cost_architecture.zero_cost_patch_phase1_4 as zc
+import core.zero_cost_architecture.zero_cost_redis as zc_redis
 from core.zero_cost_architecture.zero_cost_patch_phase1_4 import (
     AdaptiveCircuitBreaker,
     AdaptiveCircuitBreakerState,
@@ -165,11 +166,11 @@ class FakeAiohttpModule:
 
 @pytest.fixture
 def aiohttp_factory(monkeypatch):
-    """Install a canned FakeAiohttpModule as zc.aiohttp and hand it back."""
+    """Install a canned FakeAiohttpModule as zero_cost_redis.aiohttp and hand it back."""
 
     def factory(response=None, error=None) -> FakeAiohttpModule:
         fake = FakeAiohttpModule(response=response, error=error)
-        monkeypatch.setattr(zc, "aiohttp", fake)
+        monkeypatch.setattr(zc_redis, "aiohttp", fake)  # P2 split: client lives in zero_cost_redis
         return fake
 
     return factory

@@ -52,15 +52,19 @@ async def test_platform_purge_notifies_local_and_other_workers(cache_purge):
 
 @pytest.mark.asyncio
 async def test_worker_notification_failure_reports_purge_success_with_honest_note(cache_purge):
-    # বাংলা: admin.trigger_quick_action-এর deliberate behavior — broadcast best-effort:
-    # purge সফল হলে worker-notification ব্যর্থ হলেও 200 + সৎ failure note (503 নয়,
-    # কারণ 503 দিলে operator ভুল করে আবার purge চালাতেন)। আগের 503-expectation
-    # behavior-change-এর পর stale হয়ে গিয়েছিল; নতুন contract-এ আপডেট করা হলো।
+    # বাংলা (honesty contract, #1779): broadcast ব্যর্থ হলে আর "success" নয় — workers
+    # stale cache serve করতে পারে, তাই 503। তবে detail-এ সত্যিটা থাকে: purge আগেই
+    # সম্পন্ন (কত key), শুধু worker-সূচনা ব্যর্থ, আর re-run নিরাপদ (idempotent)।
+    # নামটা রাখা হলো — "honest note" এখন 503-এর detail-এ।
     deleted, broadcast, clear_local = cache_purge
     broadcast.side_effect = OSError("fixture disconnected")
-    result = await admin.trigger_quick_action("cache", {"sub": "platform@example.invalid", "role": "admin"})
-    assert result["status"] == "success"
-    assert "broadcast FAILED" in result["message"]
+    with pytest.raises(HTTPException) as caught:
+        await admin.trigger_quick_action("cache", {"sub": "platform@example.invalid", "role": "admin"})
+    assert caught.value.status_code == 503
+    detail = str(caught.value.detail)
+    assert "Cache purge completed (1 keys)" in detail
+    assert "broadcast failed: fixture disconnected" in detail
+    assert "re-run is safe" in detail
     deleted.assert_awaited_once_with("cache:chat:exact:v2:fixture")
     clear_local.assert_called_once_with(all_scopes=True)
     broadcast.assert_awaited_once_with("CACHE_INVALIDATE_REQUESTED", {"scope": "global"})

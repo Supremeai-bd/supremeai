@@ -3227,9 +3227,9 @@ async def update_preferences(
     """Update user preferences (e.g. tool card removal / preference saving)."""
     try:
         body = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail="Invalid JSON payload")
-    if not isinstance(body, dict): raise HTTPException(status_code=400, detail="Invalid request body")
+    except Exception:  # বাংলা: preference-400-ও {"persisted": false} বহন করে — handler একটাই
+        raise PreferenceValidationError("invalid JSON", client_message="Invalid JSON payload") from None
+    if not isinstance(body, dict): raise PreferenceValidationError("non-object body", client_message="Invalid request body")
 
     user_id = _extract_user_id(request)
     res = await asyncio.to_thread(save_user_preferences, user_id=user_id, patch_data=body)
