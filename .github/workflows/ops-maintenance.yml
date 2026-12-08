@@ -1549,7 +1549,12 @@ jobs:
       # তিন suite মিলিয়ে একটা union), আলাদা coverage job লাগে না। Config: core/.coveragerc (repo-root path)।
       - name: Run full suites (with core/ coverage)
         run: |
+          # GitHub's default shell is `bash -e`; `set -uo pipefail` does not clear errexit, so the
+          # first suite with any known-red test aborted the step before its rc was recorded —
+          # gateway/tests never ran, the ratchet gate was skipped, coverage was partial (red since 12-05).
+          # The known-red ratchet gate below is the verdict; this step only collects results.
           set -uo pipefail
+          set +e
           rm -f .coverage .coverage.*
           for suite in core/tests gateway tests; do
             name="$(echo "$suite" | tr '/' '_')"

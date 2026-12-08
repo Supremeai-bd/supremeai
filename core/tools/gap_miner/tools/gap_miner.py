@@ -69,7 +69,7 @@ class Miner:
 
     def add(self, category, severity, title, path=".", evidence="", impact="", recommendation="", tags=()):
         self.findings.append(GapMinerFinding(
-            id=hashlib.sha1(f"{category}|{path}|{title}".encode()).hexdigest()[:12],
+            id=hashlib.sha1(f"{category}|{path}|{title}".encode(), usedforsecurity=False).hexdigest()[:12],
             category=category, severity=severity, title=title, path=path,
             evidence=evidence[:500], impact=impact, recommendation=recommendation,
             score=SEVERITY_SCORE[severity], tags=list(tags)))

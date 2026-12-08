@@ -249,7 +249,7 @@ class StyleLearner:
             from core.state_store import durable_state as _ds
 
             await _ds("style_profiles").set_async(
-                hashlib.sha1(repo_path.encode()).hexdigest()[:16],
+                hashlib.sha1(repo_path.encode(), usedforsecurity=False).hexdigest()[:16],
                 {"__rp__": repo_path, "style": style},
             )
         except Exception as mirror_err:

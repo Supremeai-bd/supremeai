@@ -273,7 +273,7 @@ class PatternRecognizer:
 
     def _generate_signature(self, features: dict[str, Any]) -> str:
         feature_str = str(sorted(features.items()))
-        return hashlib.md5(feature_str.encode()).hexdigest()[:16]
+        return hashlib.md5(feature_str.encode(), usedforsecurity=False).hexdigest()[:16]
 
     def _find_similar_pattern(self, signature: str) -> Pattern | None:
         for pattern in self.known_patterns.values():
@@ -330,11 +330,11 @@ class PatternRecognizer:
         return PatternType.SEMANTIC
 
     def _calculate_sequence_similarity(self, sequence: Any, pattern_sig: str) -> float:
-        seq_hash = hashlib.md5(str(sequence).encode()).hexdigest()[:16]
+        seq_hash = hashlib.md5(str(sequence).encode(), usedforsecurity=False).hexdigest()[:16]
         return 1.0 - (hamming_distance(seq_hash, pattern_sig) / 16.0)
 
     def _calculate_structure_similarity(self, structure: dict[str, Any], pattern_sig: str) -> float:
-        struct_hash = hashlib.md5(str(structure).encode()).hexdigest()[:16]
+        struct_hash = hashlib.md5(str(structure).encode(), usedforsecurity=False).hexdigest()[:16]
         return 1.0 - (hamming_distance(struct_hash, pattern_sig) / 16.0)
 
     def _calculate_signature_similarity(self, sig1: str, sig2: str) -> float:

@@ -14,7 +14,7 @@ def main():
  for i,line in enumerate(lines):
   if any(re.search(pattern,line,flags) for pattern,flags in PATTERNS):
    block='\n'.join(lines[max(0,i-a.context):min(len(lines),i+a.context+1)])
-   cid=hashlib.sha1(block.encode()).hexdigest()[:12]
+   cid=hashlib.sha1(block.encode(), usedforsecurity=False).hexdigest()[:12]
    cases.append({'id':cid,'trigger_line':i+1,'signal':line[:500],'context':block,'regression_test_hint':'Replay this input against the same route/provider and assert the original failure class is prevented or handled.'})
  seen=set(); uniq=[]
  for c in cases:
