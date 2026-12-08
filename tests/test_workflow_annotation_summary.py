@@ -21,10 +21,14 @@ def test_report_summarizes_counts_without_leaking_messages():
 
     def fake_fetch(path: str, _token: str):
         if path.endswith("/jobs"):
+            # বাংলা মন্তব্য (#1845 অংশ ৩): #1562 hardening-অনুযায়ী job.id ও check_run.id আলাদা
+            # API identity — ফিক্সচারে সঠিক check_run_url দিতে হবে, নইলে annotation row আসে না।
             yield {
                 "jobs": [
-                    {"id": 101, "status": "completed", "conclusion": "success"},
-                    {"id": 102, "status": "in_progress", "conclusion": None},
+                    {"id": 101, "status": "completed", "conclusion": "success",
+                     "check_run_url": "https://api.github.com/repos/Supremeai-bd/supremeai/check-runs/101"},
+                    {"id": 102, "status": "in_progress", "conclusion": None,
+                     "check_run_url": "https://api.github.com/repos/Supremeai-bd/supremeai/check-runs/102"},
                 ]
             }
         elif path.endswith("/check-runs"):
