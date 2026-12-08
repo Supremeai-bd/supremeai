@@ -3736,6 +3736,7 @@ async def create_image_generation(
     from .image_generation import (
         MAX_IMAGES_PER_REQUEST,
         MAX_PROMPT_CHARS,
+        PUBLIC_UNAVAILABLE_MESSAGES,
         ImageGenerationUnavailable,
         build_response as build_image_response,
     )
@@ -3766,13 +3767,7 @@ async def create_image_generation(
             status_code=503,
             detail=_contract_detail(
                 exc,
-                (
-                    "image generation is not configured on this deployment "
-                    "(set HF_API_KEY to enable HuggingFace-backed generation)",
-                    "HF_API_KEY was rejected by HuggingFace (401)",
-                    "HuggingFace model is still loading (503)",
-                    "HuggingFace returned a non-image payload",
-                ),
+                PUBLIC_UNAVAILABLE_MESSAGES,
                 "Image generation is temporarily unavailable",
             ),
         ) from exc

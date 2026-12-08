@@ -9,7 +9,7 @@ from pathlib import Path
 
 STOP={'the', 'a', 'an', 'and', 'or', 'of', 'to', 'for', 'with', 'in', 'on', 'is', 'are', 'be', 'this', 'that', 'it', 'as', 'from', 'by', 'you', 'your', 'our', 'we', 'please', 'can', 'should', 'must'}
 def normalize(s): return re.sub(r'\s+',' ',s.strip().lower())
-def key_sentence(s): return hashlib.sha1(normalize(s).encode()).hexdigest()[:10]
+def key_sentence(s): return hashlib.sha1(normalize(s).encode(), usedforsecurity=False).hexdigest()[:10]
 def main():
  ap=argparse.ArgumentParser(); ap.add_argument('input'); ap.add_argument('--out',default='reports/prompt-distilled.txt'); a=ap.parse_args(); text=Path(a.input).read_text('utf-8','ignore'); chunks=re.split(r'\n\s*\n+',text.strip()); seen=set(); kept=[]; dropped=[]
  for c in chunks:

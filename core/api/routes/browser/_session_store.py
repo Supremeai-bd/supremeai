@@ -30,7 +30,7 @@ SESSIONS: dict[str, dict[str, Any]] = {}
 
 def _rkey(session_id: str) -> str:
     """Hash the id for the Redis key — ids may contain ':' or whitespace."""
-    return hashlib.sha1(session_id.encode()).hexdigest()[:16]
+    return hashlib.sha256(session_id.encode()).hexdigest()[:16]
 
 
 def _hydrate_sessions() -> None:

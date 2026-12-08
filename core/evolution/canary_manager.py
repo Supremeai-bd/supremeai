@@ -76,7 +76,7 @@ class CanaryRolloutController:
             return True
 
         if client_context:
-            digest = hashlib.md5(f"{proposal_id}:{client_context}".encode()).hexdigest()
+            digest = hashlib.sha256(f"{proposal_id}:{client_context}".encode()).hexdigest()
             bucket = int(digest, 16) % 100
             return bucket < (trial.sample_ratio * 100)
 
