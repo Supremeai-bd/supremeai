@@ -35,6 +35,7 @@ STATUS_LABELS = {
     "ci-failed": "queue:ci-failed",
     "ci-pending": "queue:ci-pending",
     "merge-conflict": "queue:merge-conflict",
+    "needs-update": "queue:needs-update",
     "blocked": "queue:blocked",
 }
 KNOWN_REPOS = ("supremeai", "supremeai-public")
@@ -50,6 +51,12 @@ def load_queue(path: str = QUEUE_PATH) -> list[dict]:
 
     with open(path, encoding="utf-8") as stream:
         return yaml.safe_load(stream)["queue"] or []
+
+
+try:
+    from pr_github_status_labels import derive_github_status_labels
+except ImportError:
+    from scripts.ci.pr_github_status_labels import derive_github_status_labels
 
 
 def desired_labels(entry: dict, position: int) -> set[str]:
@@ -85,6 +92,7 @@ def build_label_plan(
     entries: list[dict],
     pr_labels: dict[tuple[str, int], list[str]],
     pr_bodies: dict[tuple[str, int], str] | None = None,
+    pr_states: dict[tuple[str, int], dict[str, Any]] | None = None,
 ) -> dict:
     """plan = ensure_labels + set (full label-set per (repo, pr), atomic PUT)।
 
@@ -137,6 +145,8 @@ def build_label_plan(
         else:
             position += 1
             want[key] = desired_labels(entry, position)
+        if pr_states and key in pr_states:
+            want[key] |= derive_github_status_labels(pr_states[key])
         ensure |= want[key]
 
     plan: dict = {"ensure_labels": {}, "set": {}}
