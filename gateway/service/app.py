@@ -1235,9 +1235,12 @@ async def update_config_layer(
     if not clean_key:
         raise HTTPException(status_code=400, detail="Configuration key is required")
     if clean_key not in ALLOWED_DYNAMIC_CONFIG_KEYS:
+        # বাংলা মন্তব্য (#1840): ব্যবহারকারী-প্রভাবিত key echo response-body থেকে বন্ধ —
+        # ফিক্সড contract বার্তা; চেষ্টা-করা key শুধু লগে (CWE-209 মতবাদ)
+        logger.info(f"[config_layers] rejected dynamic config key: {clean_key}")
         raise HTTPException(
             status_code=400,
-            detail=f"Key '{clean_key}' is not in ALLOWED_DYNAMIC_CONFIG_KEYS",
+            detail="Configuration key is not in the allowed dynamic override list",
         )
     if not isinstance(req.value, (str, int, float, bool)):
         raise HTTPException(status_code=400, detail="Override value must be a scalar primitive")
@@ -4472,7 +4475,9 @@ async def get_conversation_details(
     user_id = _extract_user_id(request)
     conv = get_conversation(conversation_id, user_id=user_id) if get_conversation else None
     if not conv:
-        raise HTTPException(status_code=404, detail=f"Conversation {conversation_id} not found")
+        # বাংলা মন্তব্য (#1840): conversation_id echo বন্ধ — ফিক্সড 404 চুক্তি; id লগে
+        logger.info(f"[chat] conversation not found: {conversation_id} (user={user_id})")
+        raise HTTPException(status_code=404, detail="Conversation not found")
     return conv
 
 
@@ -4542,7 +4547,9 @@ async def list_conversation_messages(
     user_id = _extract_user_id(request)
     conv = get_conversation(conversation_id, user_id=user_id) if get_conversation else None
     if not conv:
-        raise HTTPException(status_code=404, detail=f"Conversation {conversation_id} not found")
+        # বাংলা মন্তব্য (#1840): conversation_id echo বন্ধ — ফিক্সড 404 চুক্তি; id লগে
+        logger.info(f"[chat] conversation not found: {conversation_id} (user={user_id})")
+        raise HTTPException(status_code=404, detail="Conversation not found")
     return {"status": "ok", "conversation_id": conversation_id, "messages": conv.get("messages", []), "count": conv.get("message_count", 0)}
 
 
@@ -4571,7 +4578,9 @@ async def append_conversation_message(
     user_id = _extract_user_id(request)
     conv = get_conversation(conversation_id, user_id=user_id) if get_conversation else None
     if not conv:
-        raise HTTPException(status_code=404, detail=f"Conversation {conversation_id} not found")
+        # বাংলা মন্তব্য (#1840): conversation_id echo বন্ধ — ফিক্সড 404 চুক্তি; id লগে
+        logger.info(f"[chat] conversation not found: {conversation_id} (user={user_id})")
+        raise HTTPException(status_code=404, detail="Conversation not found")
     try:
         msg = add_message(conversation_id, role, str(content), user_id=user_id) if add_message else {"id": "", "conversation_id": conversation_id, "role": role, "content": str(content)}
     except PermissionError as exc:

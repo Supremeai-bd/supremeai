@@ -77,7 +77,7 @@ export async function registerToolCapabilitiesTools(server: McpServer): Promise<
       const ok = await supabaseInsert(TABLE, row);
       if (!ok) return { isError: true, content: [{ type: "text", text: "Failed: capability rule upsert failed." }] };
       // Invalidate the runtime resolver cache so the change takes effect immediately.
-      try { invalidateCapabilityCache(); } catch { /* best-effort */ }
+      try { invalidateCapabilityCache(); } catch (err) { console.warn(`[tool-capabilities] cache invalidation failed (best-effort): ${(err as Error)?.message ?? err}`); }
       await recordControlPlaneAudit("tool_capabilities_set", scope.actor ?? "unknown", {
         pattern_type: args.pattern_type,
         pattern: args.pattern,
@@ -104,7 +104,7 @@ export async function registerToolCapabilitiesTools(server: McpServer): Promise<
       const filter = `pattern_type=eq.${args.pattern_type}&pattern=eq.${encodeURIComponent(args.pattern)}`;
       const ok = await supabaseDelete(TABLE, filter);
       if (!ok) return { isError: true, content: [{ type: "text", text: "Failed: capability rule delete failed." }] };
-      try { invalidateCapabilityCache(); } catch { /* best-effort */ }
+      try { invalidateCapabilityCache(); } catch (err) { console.warn(`[tool-capabilities] cache invalidation failed (best-effort): ${(err as Error)?.message ?? err}`); }
       await recordControlPlaneAudit("tool_capabilities_clear", scope.actor ?? "unknown", {
         pattern_type: args.pattern_type,
         pattern: args.pattern,

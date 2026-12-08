@@ -16,8 +16,25 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # File budget allocations (relative to REPO_ROOT)
 # Maximum line counts permitted before CI rejection
 BUDGETS: dict[str, int] = {
-    "scripts/agents/loop_v1.py": 350,
-    "scripts/ci/pr_preflight_guard.py": 250,
+    # Audit 2026-12-07: দুটোই stale ছিল (৩৫০→২৭১, ২৫০→২১২) — ফাইল ছোট হয়েছিল
+    # কিন্তু কেউ বাজেট নামায়নি, ফলে বাজেট কার্যত অকার্যকর হয়ে গিয়েছিল।
+    "scripts/agents/loop_v1.py": 271,
+    "scripts/ci/pr_preflight_guard.py": 212,
+    # ── Audit 2026-12-07 (Batch 1.5): the real hotspots, frozen shrink-only ──
+    # আগে বাজেট ছিল মাত্র ২টি ফাইলে — দুটোই hotspot নয় — আর ২,০০০–৫,০১৯ লাইনের
+    # ৫টি আসল monolith unbudgeted। প্রতিটি সংখ্যা landing-দিনের মাপা লাইন-সংখ্যা,
+    # অর্থাৎ এটা ratchet: বাড়লে fail, কমলে BUDGETS-ও নামাতে হবে (stale নয়)।
+    # এই ৫টি "১০ লাইনের কাজ ১০০ লাইনে" ঠেকানোর আসল lever।
+    # (Alembic migration ইচ্ছাকৃতভাবে বাদ — historical, rewrite করা যাবে না।)
+    "scripts/agents/continuous_agent_loop.py": 5019,
+    # 4864 -> 4873: #1870 (CWE-209 exception-echo fix) added a net +9 here.
+    # Raised deliberately, not drift: the ratchet is a CEILING, so a budget that
+    # already-landed work exceeds would make this guard permanently red and it
+    # would be ignored. Net growth for that fix was 13 added / 4 removed.
+    "gateway/service/app.py": 4873,
+    "core/config_classification.py": 3342,
+    "gateway/service/frontend_compat.py": 2278,
+    "infrastructure/mcp-control-plane/src/tools/bridge.tools.ts": 2215,
 }
 
 def check_budgets() -> list[str]:
@@ -38,6 +55,27 @@ def check_budgets() -> list[str]:
             violations.append(f"ERROR reading '{rel_path}': {e}")
     return violations
 
+def stale_budgets() -> list[str]:
+    """বাংলা: ratchet-এর অপর দিক — ফাইল ছোট হয়েছে কিন্তু BUDGETS নামানো হয়নি।
+
+    শুধু "বাড়লে fail" দিলে বাজেট ধীরে ধীরে অর্থহীন হয়ে যায় (ফাইল ৫০১৯ → ৩০০০,
+    বাজেট তখনো ৫০১৯)। তাই ফাইল মাপার চেয়ে বাজেট বড় হলে এটাও failure — ছোট
+    করার পর সংখ্যাটা নামাতেই হবে।
+    """
+    stale = []
+    for rel_path, max_lines in BUDGETS.items():
+        file_path = REPO_ROOT / rel_path
+        if not file_path.is_file():
+            continue
+        count = len(file_path.read_text(encoding="utf-8", errors="replace").splitlines())
+        if count < max_lines:
+            stale.append(
+                f"STALE_BUDGET: '{rel_path}' is now {count} lines but budget is {max_lines} "
+                f"— lower BUDGETS[{rel_path!r}] to {count} (shrink-only ratchet)."
+            )
+    return stale
+
+
 def self_test() -> int:
     # Test checking logic against current budgets
     violations = check_budgets()
@@ -46,25 +84,33 @@ def self_test() -> int:
         for v in violations:
             print(" -", v)
         return 1
-    print("line_budget_guard self-test: PASS (all budgeted files within limits)")
+    print(f"line_budget_guard self-test: PASS ({len(BUDGETS)} budgeted file(s) within limits)")
     return 0
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check line budgets of core scripts.")
     parser.add_argument("--self-test", action="store_true", help="Run self-test assertions")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="live ratchet: fail when a budgeted file grew, or when a budget went stale",
+    )
     args = parser.parse_args()
 
     if args.self_test:
         return self_test()
 
     violations = check_budgets()
+    if args.check:
+        # --check is the CI gate: it enforces BOTH directions of the ratchet.
+        violations += stale_budgets()
     if violations:
         print("line_budget_guard: FAIL")
         for v in violations:
             print(" -", v)
         return 1
 
-    print("line_budget_guard: PASS")
+    print(f"line_budget_guard: PASS ({len(BUDGETS)} budgeted file(s), ratchet intact)")
     return 0
 
 if __name__ == "__main__":

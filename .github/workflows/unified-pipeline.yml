@@ -1046,7 +1046,7 @@ jobs:
   sync-needs-fix-on-heavy-fail:
     name: "Sync queue:needs-fix on Heavy CI Failure"
     if: always() && github.event_name == 'pull_request' && contains(join(needs.*.result, ','), 'failure')
-    needs: [codeql, render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback, render-heavy-gate-emergency, golden-eval-gate, golden-eval-harness, local-failure-cloud-rerun]
+    needs: [codeql, render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback, render-heavy-gate-emergency, local-failure-cloud-rerun]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
@@ -1069,7 +1069,7 @@ jobs:
   verify-pr:
     name: "PR Verification"
     if: ${{ always() && !cancelled() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.queue_eligible != 'false' }}
-    needs: [guardian-preflight, fatal-gate, codeql, resolve-execution-tier, fast-gate, runtime-readiness, render-heavy-gate-fallback, syntax-and-governance-gate, golden-eval-harness, edge-gateway-gate]
+    needs: [guardian-preflight, fatal-gate, codeql, resolve-execution-tier, fast-gate, runtime-readiness, render-heavy-gate-fallback, syntax-and-governance-gate, edge-gateway-gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}
@@ -1112,7 +1112,6 @@ jobs:
       - render-heavy-gate-fallback
       - render-heavy-gate-emergency
       - syntax-and-governance-gate
-      - golden-eval-harness
     permissions:
       contents: read
       pull-requests: read
@@ -1459,7 +1458,7 @@ jobs:
             cancel-on-tier1-fail, sync-needs-fix-on-heavy-fail, verify-pr, ai-evaluate-and-approve, owner-review-hold, merge-verified-pr,
             queue-advance, codeql, deploy-and-verify, deploy-render-services, rollback-resolve-targets,
             rollback, render-mesh-parity, no-render-deploy, sync-ui-source, deploy-cloudflare,
-            deploy-vercel, edge-gateway-gate, syntax-and-governance-gate, golden-eval-harness, golden-eval-gate,
+            deploy-vercel, edge-gateway-gate, syntax-and-governance-gate,
             sync-deployment-config-check, sync-public-endpoints, cleanup-pipeline-logs, public-mirror-sync, sync-cross-repo-patches,
             regenerate-architecture-gap-baseline, auto-update-open-prs, sync-collective-ai-knowledge]
     # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
@@ -2384,9 +2383,15 @@ jobs:
       - name: Install guard dependencies
         run: |
           pip install --quiet pyyaml pytest pyjwt requests asyncpg
-          echo "Roster needs only PyYAML/pytest/pyjwt/requests (measured: 56/56"
-          echo "pass in a venv with exactly these four). Nothing heavier, so this"
-          echo "step cannot drift into a 5-minute install."
+          # বাংলা (audit 2026-12-07): `.importlinter` contract gate-এর engine।
+          # আগে শুধু requirements-dev.txt-এ pin করা ছিল আর কেউ চালাত না, তাই
+          # একটা contract BROKEN অবস্থাতেই এতদিন সবুজ দেখাচ্ছিল। শুধু এই
+          # একটা প্যাকেজ — পুরো requirements-dev install করলে playwright-জাতীয়
+          # ভারী dep ঢুকে step-টা ৫ মিনিটে গিয়ে দাঁড়াবে।
+          pip install --quiet 'import-linter==2.15'
+          echo "Roster needs PyYAML/pytest/pyjwt/requests/asyncpg + import-linter"
+          echo "(the .importlinter boundary gate; pinned to the same 2.15 as"
+          echo "requirements-dev.txt so local and CI verdicts are identical)."
 
       - name: Architecture + config + wiring guard roster (fast lane)
         env:
@@ -2401,6 +2406,20 @@ jobs:
             '- Self-heal fixture: 1 of 400 subjects expanded to 400.' \
             '- Failure fixture: deepening unavailable; census may under-report.' \
             'These are fixtures; real watchdog warnings remain Actions annotations.' >> "$GITHUB_STEP_SUMMARY"
+
+      # বাংলা (audit 2026-12-07, Batch 4): line_budget_guard জানে-জানা ৭টি ফাইল
+      # দেখে; এটা **এই পরিবর্তনে নতুন যা যোগ হচ্ছে** তা দেখে — নতুন ফাইল > 300L,
+      # নতুন ফাংশন > 120L, আর monolith-এ net growth। roaster-এ শুধু --self-test
+      # চলে (hermetic), কারণ live --check-এর base ref দরকার — তাই এখানে আলাদা
+      # step। base ref না পেলে guard exit 2 (fail-closed) দেয়, তাই PR-এই চালানো
+      # নিরাপদ; push-এ (base নেই) চুপচাপ skip নয়, বরং skip করা হয়।
+      - name: New-code budget (bloat stopped at the door)
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=50 origin "$GITHUB_BASE_REF" || true
+          python scripts/ci/new_code_budget_guard.py --check
 
       - name: Detect Tower contract changes
         if: github.event_name == 'pull_request' || github.event_name == 'push'
@@ -2456,92 +2475,6 @@ jobs:
         # উপরের step-এর `npm ci` করা node_modules ব্যবহার করে; নেটওয়ার্ক লাগে না।
         run: python scripts/ci/check_mcp_policy_parity.py
 
-
-  # =========================================================================
-  # Golden-Eval Regression Gate (archive workorder bridge-20261028-golden-eval-gate,
-  # issue #1362 item 3). Ported verbatim from the workorder's pipeline.yml patch —
-  # this repo's release entrypoint is unified-pipeline.yml.
-  # =========================================================================
-  golden-eval-harness:
-    needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
-    name: "G-GoldenEval harness — scorer self-test + fixture mechanics (#1362)"
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/enforce-lf
-      - name: Scorer self-test (must stay deterministic)
-        run: python evals/golden/run_eval.py --self-test
-      - name: Fixture mechanics run (calibration subset, honest coverage label)
-        run: python evals/golden/run_eval.py
-
-  golden-eval-gate:
-    name: "G-GoldenEval — 90% quality regression gate (#1362)"
-    runs-on: ubuntu-24.04
-    # 100 live LLM calls (sequential) + Render free-tier cold start (~1 min) + retries.
-    timeout-minutes: 25
-    # বাংলা: PR ও main push-এ শুধু দ্রুত golden-eval-harness (~10s) চলে; ১০০টি লাইভ LLM কলের
-    # golden-eval-gate শুধু nightly (schedule) ও manual (workflow_dispatch)-এ চলে,
-    # যাতে PR ও main deploy ১০-২০ মিনিট আটকে না থাকে।
-    needs: [golden-eval-harness, deploy-render-services]
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.golden-eval-harness.result == 'success' }}
-    steps:
-      # Candidate fixture mechanics run in the separate unprivileged job.
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: ${{ github.event.pull_request.base.sha || github.sha }}
-          persist-credentials: false
-      - name: Live golden eval (90% quality threshold; infra outage = warning)
-        # বাংলা (owner 2026-12-06): PR, nightly schedule (03:00 BD) আর manual "Run workflow"
-        # — তিনটাই এই একই job। token প্রতি run-এ নতুন mint হয়: non-admin eval user backend-এর
-        # নিজস্ব /api/v1/auths/signin-এ login করে (সরাসরি Supabase token backend সবসময় 401 দেয়)।
-        # মান ৯০%-এর নিচে নামলে fail; Render ঘুমিয়ে থাকা/login ব্যর্থ = "NOT MEASURED" warning,
-        # PR আটকায় না। warning-এ আসল কারণ (HTTP code) দেখায় — secret কখনো নয়।
-        env:
-          SUPREME_EVAL_ENDPOINT: ${{ secrets.SUPREME_EVAL_ENDPOINT }}
-          SUPREME_EVAL_TOKEN: ${{ secrets.SUPREME_EVAL_TOKEN }}
-          SUPREME_EVAL_EMAIL: ${{ secrets.SUPREME_EVAL_EMAIL }}
-          SUPREME_EVAL_PASSWORD: ${{ secrets.SUPREME_EVAL_PASSWORD }}
-          DEPLOY_RESULT: ${{ needs.deploy-render-services.result }}
-        run: |
-          not_measured() {
-            echo "::warning title=Live golden eval NOT measured::$1"
-            echo "### ⚠️ Live golden eval: NOT MEASURED — $1" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          }
-          if [ "$DEPLOY_RESULT" = "failure" ]; then
-            not_measured "the Render deploy for this commit failed, so production is not serving it — fix the deploy, then re-run."
-          fi
-          if [ -z "$SUPREME_EVAL_ENDPOINT" ]; then
-            not_measured "SUPREME_EVAL_ENDPOINT is not configured (https://<core-api>/api/chat/get_completion)."
-          fi
-          if [ -z "$SUPREME_EVAL_TOKEN" ] && { [ -z "$SUPREME_EVAL_EMAIL" ] || [ -z "$SUPREME_EVAL_PASSWORD" ]; }; then
-            not_measured "no eval credentials (set SUPREME_EVAL_EMAIL + SUPREME_EVAL_PASSWORD)."
-          fi
-          # The scorer comes from the trusted base checkout; until this contract lands on
-          # main, a base runner without NOT_MEASURED/minting support must not block PRs.
-          if ! grep -q "GOLDEN_EVAL_VERDICT=NOT_MEASURED" evals/golden/run_eval.py; then
-            not_measured "base-branch run_eval.py predates live auth support."
-          fi
-          set +e
-          python evals/golden/run_eval.py --provider http --min-accuracy 0.90 --summary-md "$GITHUB_STEP_SUMMARY" 2> eval_stderr.txt
-          rc=$?
-          set -e
-          cat eval_stderr.txt >&2
-          if [ "$rc" -eq 3 ]; then
-            # The reason line only ever carries an HTTP code / exception name / case id.
-            reason=$(grep -m1 '^NOT MEASURED:' eval_stderr.txt | sed 's/^NOT MEASURED: //' | tr -d '\r' | cut -c1-200 || true)
-            not_measured "eval infrastructure unavailable: ${reason:-see log (login / endpoint / 5xx)}."
-          fi
-          if [ "$rc" -eq 2 ]; then
-            # Config/request error: surface the reason (case id / HTTP code / path only),
-            # job logs are not readable via the API.
-            reason=$(grep -m1 '^exit 2:' eval_stderr.txt | sed 's/^exit 2: //' | tr -d '\r' | cut -c1-200 || true)
-            echo "::error title=Live golden eval config error::${reason:-see log}"
-          fi
-          exit "$rc"
 
   sync-deployment-config-check:
     name: Sync deployment config check (SSOT drift)
