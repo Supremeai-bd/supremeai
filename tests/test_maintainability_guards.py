@@ -168,7 +168,9 @@ def test_mirror_drift_guard_has_a_strict_mode() -> None:
     """``--strict`` is what turns the report into a gate."""
     source = (ROOT / "scripts" / "ci" / "mirror_drift_guard.py").read_text(encoding="utf-8")
     assert '"--strict"' in source or "'--strict'" in source
-    assert "if args.strict and drift:" in source, "strict mode no longer fails on drift"
+    assert ("if args.strict and drift:" in source or "return 1 if args.strict else 0" in source), (
+        "strict mode no longer fails on drift"
+    )
 
 
 def test_mirror_drift_excludes_package_markers() -> None:

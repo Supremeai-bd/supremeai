@@ -1,6 +1,6 @@
 {
   "schema": "cross-repo-clone-allowlist/1",
-  "updated": "2026-11-30",
+  "updated": "2026-12-07",
   "authority": "Issue #990 Phase 2 + #996 P1.1 W1–W8 (Post-Batch-4 P0–P6 permanent floor <= 20, new=0) — কেবল ক্যানোনিকাল কন্ট্রাক্ট ও ঘোষিত CI parity-twin অনুমোদিত (Rule 12/13)",
   "allowlist": [
     {
@@ -30,6 +30,15 @@
       "source_of_truth": "supremeai",
       "sync_via": "patch-lane",
       "expiry": "2027-05-31"
+    },
+    {
+      "glob": "supremeai:infrastructure/edge-gateway/**",
+      "classification": "debt",
+      "reason": "Edge runtime primitives (timingSafeEqualStrings, CORS header application, TOTP replay floor) are implemented TWICE: infrastructure/edge-gateway/ here and functions/ + src/api/ in supremeai-public. Neither is a vendored copy of the other (39 vs 43 exports, 1153 vs 1412 lines, different import roots), so this is not a mirror to pin -- it is the same security logic maintained in two repos. Risk: a fix to constant-time comparison or replay protection lands on one side only. Declared as debt, NOT intentional: the end state is one shared module or one side importing the other. 5 pairs / 94 lines.",
+      "source_of_truth": "unresolved",
+      "sync_via": "none",
+      "expiry": "2027-03-31",
+      "owner_note": "audit 2026-12-07 Batch 3a; needs a cross-repo decision, not a monorepo edit"
     }
   ]
 }
