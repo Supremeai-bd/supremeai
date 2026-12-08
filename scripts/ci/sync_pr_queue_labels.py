@@ -35,6 +35,7 @@ STATUS_LABELS = {
     "ci-failed": "queue:ci-failed",
     "ci-pending": "queue:ci-pending",
     "merge-conflict": "queue:merge-conflict",
+    "needs-update": "queue:needs-update",
     "blocked": "queue:blocked",
 }
 KNOWN_REPOS = ("supremeai", "supremeai-public")
@@ -73,6 +74,30 @@ def desired_labels(entry: dict, position: int) -> set[str]:
     return labels
 
 
+def derive_github_status_labels(pr_info: dict[str, Any]) -> set[str]:
+    """GitHub-এর লাইভ PR স্টেট থেকে স্বয়ংক্রিয়ভাবে সমস্যা/আপডেট লেবেল নির্ণয় করে।"""
+    labels: set[str] = set()
+    mergeable = str(pr_info.get("mergeable") or "").upper()
+    merge_state = str(pr_info.get("mergeStateStatus") or "").upper()
+    review_decision = str(pr_info.get("reviewDecision") or "").upper()
+    checks = [c for c in (pr_info.get("statusCheckRollup") or []) if isinstance(c, dict)]
+
+    if mergeable == "CONFLICTING" or merge_state == "DIRTY":
+        labels.add(STATUS_LABELS["merge-conflict"])
+    if merge_state == "BEHIND":
+        labels.add(STATUS_LABELS["needs-update"])
+    if review_decision in {"REVIEW_REQUIRED", "CHANGES_REQUESTED"}:
+        labels.add(NEEDS_OWNER_REVIEW_LABEL)
+    if any(
+        (str(c.get("status") or "").upper() == "COMPLETED"
+         and str(c.get("conclusion") or "").upper() in FAIL_CONCLUSIONS)
+        or str(c.get("state") or "").upper() in {"FAILURE", "ERROR"}
+        for c in checks
+    ):
+        labels.add(STATUS_LABELS["ci-failed"])
+    return labels
+
+
 def _rank_ineligible(entry: dict, labels: "list[str] | tuple[str, ...]") -> bool:
     """needs-fix স্ট্যাটাস, `hold:needs-fix` বা fold-conflict মার্কার থাকলে rank নয় (#1386)।"""
     # বাংলা: blocked ইচ্ছাকৃতভাবে rank রাখে — blocked এন্ট্রি গোটা কিউ থামায়, তাই অবস্থান দৃশ্যমান থাকা দরকার।
@@ -85,6 +110,7 @@ def build_label_plan(
     entries: list[dict],
     pr_labels: dict[tuple[str, int], list[str]],
     pr_bodies: dict[tuple[str, int], str] | None = None,
+    pr_states: dict[tuple[str, int], dict[str, Any]] | None = None,
 ) -> dict:
     """plan = ensure_labels + set (full label-set per (repo, pr), atomic PUT)।
 
@@ -137,6 +163,8 @@ def build_label_plan(
         else:
             position += 1
             want[key] = desired_labels(entry, position)
+        if pr_states and key in pr_states:
+            want[key] |= derive_github_status_labels(pr_states[key])
         ensure |= want[key]
 
     plan: dict = {"ensure_labels": {}, "set": {}}
