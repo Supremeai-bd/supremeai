@@ -183,3 +183,130 @@ def test_committed_baseline_is_valid_and_monorepo_scoped():
     for node in entries:
         assert node.startswith(("core/", "gateway/", "tests/")), node
         assert gate.parse_failure_node_ids(f"FAILED {node}\n") == {node}, node
+
+
+# ── Task 9 Phase 3 (issue #1872): flaky vs regression শ্রেণিবিন্যাস ─────────
+
+
+def _quarantine(tmp_path: Path, entries: list[str]) -> str:
+    p = tmp_path / "flaky_quarantine.json"
+    p.write_text(json.dumps({"flaky": entries}), encoding="utf-8")
+    return str(p)
+
+
+def test_flaky_quarantine_passes_with_warning_and_is_not_debt(tmp_path, capsys):
+    """Given quarantine-ভুক্ত একটি ফেইল (known_red ঋণ নয়)
+    When গেট চলে
+    Then warn-সহ PASS (rc=0), বার্তায় 'quarantine' দৃশ্যমান।"""
+    node = "tests/test_flaky_thing.py::test_jitter"
+    rc = _run(
+        tmp_path,
+        [(f"FAILED {node} - AssertionError: timing\n1 failed in 1.00s\n", 1)],
+        [],
+        "--flaky-quarantine",
+        _quarantine(tmp_path, [node]),
+    )
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "quarantine" in out
+    assert node in out
+
+
+def test_classify_flaky_rerun_separates_flaky_from_regression(tmp_path, capsys):
+    """Given দুইটি নতুন ফেইল — একটি রি-রানে পাস করে (flaky), অন্যটি না (regression)
+    When --classify-flaky চালু থাকে
+    Then flaky ব্লক করে না; regression ব্লক করে (rc=1) এবং রিপোর্ট লেখা হয়।"""
+    import textwrap
+
+    runner = tmp_path / "fake_pytest.py"
+    runner.write_text(
+        textwrap.dedent(
+            """\
+            import sys
+            node = sys.argv[1]
+            sys.exit(0 if "flaky" in node else 1)
+            """
+        ),
+        encoding="utf-8",
+    )
+    report = tmp_path / "flaky_report.json"
+    rc = _run(
+        tmp_path,
+        [
+            (
+                "FAILED tests/test_a_flaky.py::test_x - timing\n"
+                "FAILED tests/test_b.py::test_y - boom\n"
+                "2 failed in 1.00s\n",
+                1,
+            )
+        ],
+        [],
+        "--flaky-quarantine",
+        _quarantine(tmp_path, []),
+        "--classify-flaky",
+        f"{sys.executable} {runner}",
+        "--write-flaky-report",
+        str(report),
+    )
+    out = capsys.readouterr().out
+    data = json.loads(report.read_text(encoding="utf-8"))
+    assert data["flaky_confirmed"] == ["tests/test_a_flaky.py::test_x"]
+    assert data["regression"] == ["tests/test_b.py::test_y"]
+    assert "flaky" in out  # শ্রেণিবিন্যাস বার্তা দৃশ্যমান
+    assert rc == 1  # regression থাকায় ব্লক
+
+
+def test_classify_failing_tests_unit(tmp_path):
+    """Given একটি স্টাব রি-রান কমান্ড (flaky নামের নোড পাস করে)
+    When classify_failing_tests চলে ২ ট্রাই পর্যন্ত
+    Then পাস-করা নোড flaky, বাকি regression; cap-এর বাইরের নোড regression-ই থাকে।"""
+    import textwrap
+
+    runner = tmp_path / "stub.py"
+    runner.write_text(
+        textwrap.dedent(
+            """\
+            import sys
+            sys.exit(0 if "flaky" in sys.argv[1] else 1)
+            """
+        ),
+        encoding="utf-8",
+    )
+    nodes = [
+        "tests/test_a_flaky.py::test_x",
+        "tests/test_b.py::test_y",
+    ]
+    flaky, regression = gate.classify_failing_tests(
+        nodes, [sys.executable, str(runner)], tries=2, max_nodes=1
+    )
+    assert flaky == ["tests/test_a_flaky.py::test_x"]
+    # cap=1 — দ্বিতীয় নোড cap-এর বাইরে, regression-ই থাকবে (কখনো নীরবে বাদ নয়)
+    assert regression == ["tests/test_b.py::test_y"]
+
+
+def test_flaky_report_written_even_without_classify(tmp_path):
+    """Given খালি --classify-flaky (বিশুদ্ধ পার্স-মোড) কিন্তু --write-flaky-report
+    When নতুন ফেইল থাকে
+    Then রিপোর্টে সব নতুন ফেইল regression হিসেবে (শ্রেণিবিন্যাস ছাড়া কোনো flaky দাবি নেই)।"""
+    report = tmp_path / "rep.json"
+    rc = _run(
+        tmp_path,
+        [("FAILED tests/test_new.py::test_z - boom\n1 failed in 1.00s\n", 1)],
+        [],
+        "--flaky-quarantine",
+        _quarantine(tmp_path, []),
+        "--write-flaky-report",
+        str(report),
+    )
+    assert rc == 1
+    data = json.loads(report.read_text(encoding="utf-8"))
+    assert data["flaky_confirmed"] == []
+    assert data["regression"] == ["tests/test_new.py::test_z"]
+
+
+def test_committed_flaky_quarantine_is_valid_and_empty():
+    """Given কমিটেড scripts/ci/flaky_quarantine.json
+    When লোড হয়
+    Then বৈধ ফরম্যাট ও শূন্য তালিকা (নতুন quarantine = দৃশ্যমান PR diff)।"""
+    data = json.loads((ROOT / "scripts" / "ci" / "flaky_quarantine.json").read_text(encoding="utf-8"))
+    assert data["flaky"] == []

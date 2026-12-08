@@ -57,7 +57,7 @@ def test_render_canary_all_success(monkeypatch, capsys):
         exit_code = render_canary.main()
     assert exit_code == 0
     captured = capsys.readouterr()
-    assert "OK primary: https://primary.example.com/health" in captured.out
+    assert "OK primary/health: https://primary.example.com/health" in captured.out
     assert "Render canary passed for all configured authoritative targets." in captured.out
 
 
@@ -92,8 +92,8 @@ def test_render_canary_auxiliary_suspended_warns_and_passes(monkeypatch, capsys)
 
     assert exit_code == 0
     captured = capsys.readouterr()
-    assert "WARN [Service Suspended by Owner] mcp-tower:" in captured.err
-    assert "OK primary:" in captured.out
+    assert "WARN [Service Suspended by Owner] mcp-tower/health:" in captured.err
+    assert "OK primary/health:" in captured.out
     assert "Render canary passed for all configured authoritative targets." in captured.out
 
 
@@ -117,7 +117,7 @@ def test_render_canary_critical_service_failure_blocks(monkeypatch, capsys):
     assert exit_code == 1
     captured = capsys.readouterr()
     assert "Render canary failed:" in captured.err
-    assert "primary: HTTP Error 500: Internal Server Error" in captured.err
+    assert "primary/health: HTTP 500" in captured.err
 
 
 def test_matrix_mcp_canary_is_critical_and_rejects_redirects(monkeypatch):

@@ -54,7 +54,13 @@ from loguru import logger
 # বাংলা মন্তব্য: sys.path হ্যাক এড়াতে ক্লিন ইমপোর্ট
 # বাংলা মন্তব্য (#2469 F401 sweep): unused `settings` import-এর বদলে find_spec
 # path-bootstrap — backend importable না হলেই sys.path-এ repo root যোগ হয় (শর্ত অপরিবর্তিত)।
-if importlib.util.find_spec("backend.core.config") is None:
+# Task 9 Phase 2: find_spec প্যারেন্ট প্যাকেজ অনুপস্থিতিতে RAISE করে (None নয়) —
+# এই রেপোতে backend/ নেই, তাই try/except ছাড়া টুল একেবারে boot করতেই পারত না।
+try:
+    _backend_importable = importlib.util.find_spec("backend.core.config") is not None
+except (ImportError, ModuleNotFoundError, ValueError):
+    _backend_importable = False
+if not _backend_importable:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 
@@ -529,11 +535,27 @@ class MutationReportGenerator:
 class MutationTestRunner:
     """
     বাংলা মন্তব্য: মূল অরকেস্ট্রেটর। সব mutation testing step একসাথে চালায়।
+
+    Task 9 Phase 2 (issue #1872):
+      - only_files : শুমার mutated ফাইল (e.g. --changed-since ফিল্টারের আউটপুট)
+      - max_mutants: গ্লোবাল mutant বাজেট (cap বাধ্যতামূলক — রানটাইম সীমিত থাকে)
+      - test_command: প্রতি mutant-এ চলার টেস্ট কমান্ড (স্কোপড হলেই বাস্তবসম্মত সময়)
     """
 
-    def __init__(self, threshold: float = DEFAULT_THRESHOLD, parallel: int = DEFAULT_PARALLEL):
+    def __init__(
+        self,
+        threshold: float = DEFAULT_THRESHOLD,
+        parallel: int = DEFAULT_PARALLEL,
+        test_command: list[str] | None = None,
+        only_files: set[str] | None = None,
+        max_mutants: int | None = None,
+    ):
         self.threshold = threshold
         self.parallel = parallel
+        self.test_command = test_command
+        self.only_files = only_files
+        self.max_mutants = max_mutants
+        self._mutants_used = 0
         self.report_generator = MutationReportGenerator()
 
     async def run(self, target_file: str) -> MutationResult:
@@ -545,6 +567,18 @@ class MutationTestRunner:
         logger.info(f"Generating mutants for {target_file}...")
         generator = MutantGenerator(target_file)
         mutants = generator.generate()
+
+        # Phase 2: global mutant budget (deterministic order, hard cap)
+        if self.max_mutants is not None:
+            remaining = max(0, self.max_mutants - self._mutants_used)
+            if len(mutants) > remaining:
+                logger.warning(
+                    f"Mutant cap reached: running {remaining} of {len(mutants)} "
+                    f"(budget {self.max_mutants}, used {self._mutants_used})"
+                )
+                mutants = mutants[:remaining]
+            self._mutants_used += len(mutants)
+
         result.total_mutants = len(mutants)
 
         if not mutants:
@@ -557,10 +591,10 @@ class MutationTestRunner:
         if self.parallel > 1:
             logger.info(f"Executing mutants with {self.parallel} workers...")
             executor = ParallelMutantExecutor(self.parallel)
-            executed = executor.execute_all(mutants)
+            executed = executor.execute_all(mutants, test_command=self.test_command)
         else:
             logger.info("Executing mutants sequentially...")
-            executor = MutantExecutor()
+            executor = MutantExecutor(test_command=self.test_command)
             executed = [executor.execute(m) for m in mutants]
 
         result.mutants = executed
@@ -580,13 +614,30 @@ class MutationTestRunner:
         return result
 
     async def run_directory(self, target_dir: str, recursive: bool = True) -> list[MutationResult]:
-        """বাংলা মন্তব্য: ডিরেক্টরির সব Python ফাইলের জন্য mutation testing চালায়"""
-        path = Path(target_dir)
-        pattern = "**/*.py" if recursive else "*.py"
-        py_files = [
-            f for f in path.glob(pattern)
-            if "test_" not in f.name and "__init__" not in f.name and "conftest" not in f.name
-        ]
+        """বাংলা মন্তব্য: ডিরেক্টরির সব Python ফাইলের জন্য mutation testing চালায়।
+        Phase 2: only_files দিলে সেই ফাইলগুলোই (গ্লোব স্ক্যান ছাড়া) — --changed-since।"""
+        if self.only_files is not None:
+            path = Path(target_dir).resolve()
+            py_files = []
+            for rel in sorted(self.only_files):
+                f = Path(rel)
+                if not f.is_absolute():
+                    f = path / rel
+                if (
+                    f.is_file()
+                    and f.suffix == ".py"
+                    and "test_" not in f.name
+                    and "__init__" not in f.name
+                    and "conftest" not in f.name
+                ):
+                    py_files.append(f)
+        else:
+            path = Path(target_dir)
+            pattern = "**/*.py" if recursive else "*.py"
+            py_files = [
+                f for f in path.glob(pattern)
+                if "test_" not in f.name and "__init__" not in f.name and "conftest" not in f.name
+            ]
 
         results = []
         for file in py_files:
@@ -626,70 +677,11 @@ class MutationTestRunner:
 
 # ── CLI ──────────────────────────────────────────────────────────────────────
 
+try:
+    from mutation_critical_paths import BILLING_GLOBS, classify_changed_paths, load_critical_path_classes, run_cli
+except ImportError:
+    from scripts.testing.mutation_critical_paths import BILLING_GLOBS, classify_changed_paths, load_critical_path_classes, run_cli
+
+
 def main() -> None:
-    """বাংলা মন্তব্য: CLI entry point"""
-    parser = argparse.ArgumentParser(
-        description="SupremeAI 2.0 — Mutation Testing Engine\nমিউটেশন টেস্টিং দিয়ে টেস্ট কোয়ালিটি মেজার",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-    parser.add_argument("--target", "-t", required=True, help="Target Python file or directory")
-    parser.add_argument("--recursive", "-r", action="store_true", help="Process directory recursively")
-    parser.add_argument("--threshold", "-th", type=float, default=DEFAULT_THRESHOLD,
-                        help="Minimum mutation score threshold (%)")
-    parser.add_argument("--parallel", "-p", type=int, default=DEFAULT_PARALLEL,
-                        help="Number of parallel workers")
-    parser.add_argument("--timeout", "-to", type=int, default=MUTANT_TIMEOUT,
-                        help="Timeout per mutant in seconds")
-    parser.add_argument("--test-command", "-cmd", default="",
-                        help="Custom pytest command (comma-separated)")
-
-    args = parser.parse_args()
-
-    logger.remove()
-    logger.add(sys.stderr, level="INFO",
-               format="<green>{time:HH:mm:ss}</green> | <level>{level}</level> | {message}")
-
-    async def run():
-        runner = MutationTestRunner(threshold=args.threshold, parallel=args.parallel)
-
-        target_path = Path(args.target)
-
-        if target_path.is_file():
-            result = await runner.run(str(target_path))
-            runner._print_result(result)
-            json_file, html_file = runner.generate_report(result)
-            print("\n📄 Reports:")
-            print(f"   JSON: {json_file}")
-            print(f"   HTML: {html_file}")
-
-            if not result.is_acceptable:
-                sys.exit(1)
-
-        elif target_path.is_dir():
-            results = await runner.run_directory(str(target_path), recursive=args.recursive)
-
-            total_mutants = sum(r.total_mutants for r in results)
-            total_killed = sum(r.killed for r in results)
-            total_survived = sum(r.survived for r in results)
-            avg_score = sum(r.mutation_score for r in results) / len(results) if results else 0
-
-            print(f"\n{'='*60}")
-            print("🧬 Aggregate Mutation Test Summary")
-            print("="*60)
-            print(f"Files Tested  : {len(results)}")
-            print(f"Total Mutants : {total_mutants}")
-            print(f"Killed        : {total_killed}")
-            print(f"Survived      : {total_survived}")
-            print(f"Avg Score     : {avg_score:.1f}%")
-
-            if avg_score < args.threshold:
-                sys.exit(1)
-        else:
-            print(f"Error: Target not found: {args.target}")
-            sys.exit(1)
-
-    asyncio.run(run())
-
-
-if __name__ == "__main__":
-    main()
+    run_cli(MutationTestRunner, DEFAULT_THRESHOLD)
