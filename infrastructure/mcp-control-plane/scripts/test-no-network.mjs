@@ -5,6 +5,6 @@
 globalThis.fetch = async (input) => {
   const target = typeof input === "string" ? input : input?.url ?? String(input);
   let host = "unknown";
-  try { host = new URL(target).hostname; } catch { /* non-URL input */ }
+  try { host = new URL(target).hostname; } catch { host = `non-url:${String(target).slice(0, 40)}`; }
   throw new TypeError(`network disabled in hermetic test run (host: ${host})`);
 };

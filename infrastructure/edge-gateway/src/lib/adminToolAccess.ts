@@ -32,7 +32,8 @@ export function resolveToolAccessConnection(
     )
       return null;
     return { url: url.replace(/\/+$/, ""), key };
-  } catch {
+  } catch (err) {
+    console.debug('[edge-gateway] tool-access URL validation failed:', err);
     return null;
   }
 }
