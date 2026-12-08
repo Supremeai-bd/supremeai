@@ -80,9 +80,8 @@ async function run(): Promise<void> {
 
     // 4. set_monitor_status delete, as a non-admin, must be blocked pending HITL
     //    approval -- and must NOT call deleteMonitor before approval. This
-    //    matches the exact existing github.merge_pr HITL gate behavior
-    //    (fail-closed Forbidden error instructing the caller how to get
-    //    approval), not a bespoke flow invented for this one tool.
+    //    matches the shared github.merge_pr HITL gate (gateTargetedWrite):
+    //    first call returns a target-bound request id, nothing is deleted.
     let deleteCalled = false;
     await withMockFetch(
       (async (url: string) => {
@@ -95,8 +94,11 @@ async function run(): Promise<void> {
             monitor_id: 804077830,
             action: "delete",
           });
-          assert.equal(result.isError, true);
-          assert.match(result.content[0].text, /requires human approval \(HITL\)/);
+          // audit P1: actionable pending response (request id), still no delete.
+          assert.equal(result.isError, undefined, result.content[0]?.text);
+          const body = JSON.parse(result.content[0].text);
+          assert.equal(body.action, "HITL_APPROVAL_REQUIRED");
+          assert.ok(body.requestId, "the caller must receive a request id to get approved");
         });
       },
     );
