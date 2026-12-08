@@ -618,11 +618,19 @@ _NON_PYTHON_DISPATCHERS = (
 #: skill's SKILL.md ``entry:`` is what the skill runtime launches. Each one is a
 #: live caller by definition — ignoring them reported 22 hook-/protocol-invoked
 #: scripts (claim_lease, check_ci_failures, scan_secret_logs …) as dead code.
+MANUAL_TOOLS_REGISTRY = "docs/runbooks/manual_tools.yml"
+_MANUAL_TOOL_PATH_RE = re.compile(r"^\s*-?\s*path:\s*([\w./-]+\.py)\s*$", re.MULTILINE)
+
 _PROTOCOL_DISPATCHERS = (
     ".pre-commit-config.yaml",
     ".githooks/*",
     ".github/constitution/rules.yml",
     "skills/*/SKILL.md",
+    # Dead-code audit batch 11 (#892): the operator manual-tools registry. Each
+    # entry is a tool a human/agent runs on demand (login, vault, backup,
+    # release); tests/test_manual_tools_registry.py keeps it honest (path
+    # exists, purpose/when/command present). Only `path:` lines count.
+    MANUAL_TOOLS_REGISTRY,
 )
 
 #: Shell scripts are INTERMEDIATE callers, never anchors: a ``.sh`` is live only
@@ -1306,6 +1314,10 @@ def extract_dispatcher_edges(root: Path, modules: Dict[str, Path]) -> List[Edge]
             # Only the frontmatter ``entry:`` is launched by the skill runtime;
             # prose like "thin wrapper over scripts/x.py" is documentation.
             text = "\n".join(_SKILL_ENTRY_RE.findall(text))
+        elif path.relative_to(root).as_posix() == MANUAL_TOOLS_REGISTRY:
+            # Only the registry's ``path:`` keys are entrypoints; purpose/when
+            # prose that names other scripts must not resurrect them.
+            text = "\n".join(_MANUAL_TOOL_PATH_RE.findall(text))
         src = "@" + path.relative_to(root).as_posix()
         targets: Set[str] = set()
         for match in _PY_PATH_TOKEN_RE.finditer(text):

@@ -19,6 +19,13 @@ import secrets
 import sys
 import urllib.request
 
+# বাংলা: `--help`/`-h` আগে ধরতে হবে — আগে এটা "--help" নামের ফাইলে secret লিখত
+# (dead-code অডিট ব্যাচ ১১-এ ধরা পড়ে)। যেকোনো "-" দিয়ে শুরু argument অজানা অপশন।
+if len(sys.argv) > 1 and sys.argv[1].startswith("-"):
+    print(__doc__)
+    print("Usage: python scripts/security/generate_secrets.py [ENV_FILE]")
+    sys.exit(0 if sys.argv[1] in ("-h", "--help") else 2)
+
 ENV_FILE = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("SUPREMEAI_ENV_FILE", ".env")
 
 
