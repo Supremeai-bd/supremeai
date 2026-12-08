@@ -177,9 +177,6 @@ def test_import_contract_guard_refuses_to_pass_without_engine(monkeypatch) -> No
     assert icg.run(check=False, allow_missing_engine=True) == 0
 
 
-@pytest.mark.skipif(
-    not (ROOT / ".importlinter").is_file(), reason="importlinter config absent"
-)
 def test_importlinter_config_declares_the_core_gateway_boundary() -> None:
     """The contract that was silently BROKEN must stay declared."""
     text = (ROOT / ".importlinter").read_text(encoding="utf-8")
