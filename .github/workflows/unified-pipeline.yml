@@ -2338,9 +2338,15 @@ jobs:
       - name: Install guard dependencies
         run: |
           pip install --quiet pyyaml pytest pyjwt requests asyncpg
-          echo "Roster needs only PyYAML/pytest/pyjwt/requests (measured: 56/56"
-          echo "pass in a venv with exactly these four). Nothing heavier, so this"
-          echo "step cannot drift into a 5-minute install."
+          # বাংলা (audit 2026-12-07): `.importlinter` contract gate-এর engine।
+          # আগে শুধু requirements-dev.txt-এ pin করা ছিল আর কেউ চালাত না, তাই
+          # একটা contract BROKEN অবস্থাতেই এতদিন সবুজ দেখাচ্ছিল। শুধু এই
+          # একটা প্যাকেজ — পুরো requirements-dev install করলে playwright-জাতীয়
+          # ভারী dep ঢুকে step-টা ৫ মিনিটে গিয়ে দাঁড়াবে।
+          pip install --quiet 'import-linter==2.15'
+          echo "Roster needs PyYAML/pytest/pyjwt/requests/asyncpg + import-linter"
+          echo "(the .importlinter boundary gate; pinned to the same 2.15 as"
+          echo "requirements-dev.txt so local and CI verdicts are identical)."
 
       - name: Architecture + config + wiring guard roster (fast lane)
         env:
@@ -2355,6 +2361,20 @@ jobs:
             '- Self-heal fixture: 1 of 400 subjects expanded to 400.' \
             '- Failure fixture: deepening unavailable; census may under-report.' \
             'These are fixtures; real watchdog warnings remain Actions annotations.' >> "$GITHUB_STEP_SUMMARY"
+
+      # বাংলা (audit 2026-12-07, Batch 4): line_budget_guard জানে-জানা ৭টি ফাইল
+      # দেখে; এটা **এই পরিবর্তনে নতুন যা যোগ হচ্ছে** তা দেখে — নতুন ফাইল > 300L,
+      # নতুন ফাংশন > 120L, আর monolith-এ net growth। roaster-এ শুধু --self-test
+      # চলে (hermetic), কারণ live --check-এর base ref দরকার — তাই এখানে আলাদা
+      # step। base ref না পেলে guard exit 2 (fail-closed) দেয়, তাই PR-এই চালানো
+      # নিরাপদ; push-এ (base নেই) চুপচাপ skip নয়, বরং skip করা হয়।
+      - name: New-code budget (bloat stopped at the door)
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=50 origin "$GITHUB_BASE_REF" || true
+          python scripts/ci/new_code_budget_guard.py --check
 
       - name: Detect Tower contract changes
         if: github.event_name == 'pull_request' || github.event_name == 'push'
