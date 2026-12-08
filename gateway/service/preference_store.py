@@ -24,6 +24,15 @@ class PreferenceStoreUnavailable(RuntimeError):
 class PreferenceValidationError(ValueError):
     """বাংলা মন্তব্য: client payload invalid; database call-এর আগেই বাদ।"""
 
+    # বাংলা মন্তব্য: CWE-209 হার্ডেনিং (issue #1840) — response-body-তে কেবল এই ফিক্সড
+    # literal বা raise-সাইটে স্পষ্টভাবে দেওয়া client_message যাবে; str(exc) কখনো নয়।
+    client_message = 'Invalid preference payload.'
+
+    def __init__(self, message: str, *, client_message: str | None = None):
+        super().__init__(message)
+        if client_message is not None:
+            self.client_message = client_message
+
 
 def _cloud(user_id: str) -> bool:
     if not is_registered_user_id(user_id):
@@ -40,32 +49,32 @@ def _cloud(user_id: str) -> bool:
 
 def _patch(value: Any) -> dict[str, Any]:
     if not isinstance(value, dict):
-        raise PreferenceValidationError('Preference patch must be an object.')
+        raise PreferenceValidationError('Preference patch must be an object.', client_message='Preference patch must be an object.')
     try:
         if len(json.dumps(value, allow_nan=False).encode('utf-8')) > 512_000:
-            raise PreferenceValidationError('Preference patch is too large.')
+            raise PreferenceValidationError('Preference patch is too large.', client_message='Preference patch is too large.')
     except (TypeError, ValueError) as exc:
-        raise PreferenceValidationError('Invalid preference payload.') from exc
+        raise PreferenceValidationError('Invalid preference payload.', client_message='Invalid preference payload.') from exc
     out = copy.deepcopy(value)
     for key in ('studio_settings', 'voice_tts_config'):
         group = out.get(key)
         if key in out and not isinstance(group, dict):
-            raise PreferenceValidationError('Invalid preference group.')
+            raise PreferenceValidationError('Invalid preference group.', client_message='Invalid preference group.')
         if isinstance(group, dict) and 'language' in group:
             lang = group['language']
             lang = lang.strip().lower() if isinstance(lang, str) else ''
             if not _LOCALE.fullmatch(lang):
-                raise PreferenceValidationError('Invalid language code.')
+                raise PreferenceValidationError('Invalid language code.', client_message='Invalid language code.')
             group['language'] = lang
     if 'hidden_tool_cards' in out:
         cards = out['hidden_tool_cards']
         if not isinstance(cards, list) or any(not isinstance(card, str) or not card or len(card) > 128 for card in cards):
-            raise PreferenceValidationError('Invalid hidden tool cards.')
+            raise PreferenceValidationError('Invalid hidden tool cards.', client_message='Invalid hidden tool cards.')
         out['hidden_tool_cards'] = list(dict.fromkeys(cards))
     action = out.get('action')
     if action is not None and (action not in ('hide_tool', 'unhide_tool') or
             not isinstance(out.get('tool_id'), str) or not 0 < len(out['tool_id']) <= 128):
-        raise PreferenceValidationError('Invalid tool action.')
+        raise PreferenceValidationError('Invalid tool action.', client_message='Invalid tool action.')
     return out
 
 
