@@ -56,6 +56,42 @@ PROVIDER_PATTERNS = {
     "v0": r"V0_API_KEY\d*",
 }
 _ANY_KEY_RE = re.compile("|".join(PROVIDER_PATTERNS.values()))
+
+# বাংলা (audit 2026-12-07): একটা provider-নাম **string literal**-এ থাকা মানেই
+# key-পড়া নয়। `gateway/service/app.py` এই কারণে ভুলভাবে ধরা পড়ছিল — ওখানে
+# শুধু error message ছিল:
+#     "(set HF_API_KEY to enable HuggingFace-backed generation)"
+# _READ_RE ফাইলের *কোথাও* os.getenv দেখলেই role=read/send বসিয়ে দিত, আর
+# _ANY_KEY_RE সেই ফাইলের যেকোনো জায়গায় "HF_API_KEY" পেলেই মিলে যেত। ফলে
+# একটা message-string পুরো ৪,৮৬৪-লাইনের ফাইলকে "new key call-site" বানিয়ে দিত।
+#
+# এখন শুধু **একই expression-এর ভেতরে** env-পড়া + key-নাম থাকলে গণনা হয়।
+# এতে numbered pool (GEMINI_API_KEY_2) এবং alias-জোড়া
+# (`os.getenv("A") or os.getenv("B")`) আগের মতোই ধরা পড়ে — regression নেই।
+_ENV_NATIVE_RE = re.compile(
+    r"os\.(?:getenv|environ\.get)\(\s*[\"'`]([A-Z][A-Z0-9_]*)"
+    r"|os\.environ\[\s*[\"'`]([A-Z][A-Z0-9_]*)"
+    r"|getenv\(\s*[\"'`]([A-Z][A-Z0-9_]*)"
+)
+_TS_ENV_RE = re.compile(
+    r"(?:process\.env|Deno\.env|import\.meta\.env)\.([A-Z][A-Z0-9_]*)"
+    r"|(?:process\.env|Deno\.env|import\.meta\.env)\[\s*[\"'`]([A-Z][A-Z0-9_]*)[\"'`]\s*\]"
+)
+# The resolver chokepoint takes the key name as its first string argument:
+#   resolve_key_with_aliases("GEMINI_API_KEY", ["GOOGLE_API_KEY"])
+# It must still count as a read site -- migrating raw os.getenv to the chokepoint
+# improves failover, but the call site is still a place that touches a raw key,
+# so hiding it would make the ratchet reward the wrong thing.
+_RESOLVER_RE = re.compile(
+    r"(?:resolve_key_with_aliases|resolve_numbered_key|iter_key_with_aliases|"
+    r"iter_numbered_keys)\(\s*[\"'`]([A-Z][A-Z0-9_]*)"
+)
+_SETTINGS_ATTR_READ_RE = re.compile(
+    r"settings\.(?:gemini|groq|openrouter|openai|deepseek|hf|cohere|cerebras|kilo|nvidia|"
+    r"mistral|together|moonshot|v0)_api_key|\.(?:gemini|groq|openrouter|openai|deepseek|hf|"
+    r"cohere|cerebras|kilo|nvidia|mistral|together|moonshot|v0)_api_key\b"
+)
+_ENV_NAME_RE = None  # built lazily, needs PROVIDER_PATTERNS
 _SETTINGS_ATTR_RE = re.compile(
     r"settings\.(?:gemini|groq|openrouter|openai|deepseek|hf|cohere|cerebras|kilo|nvidia|mistral|together|moonshot|v0)_api_key|"
     r"\b(?:gemini|groq|openrouter|openai|deepseek|hf|cohere|cerebras|kilo|nvidia|mistral|together|moonshot|v0)_api_key\b",
@@ -105,12 +141,51 @@ def _iter_repo_files(root: Path):
         yield rel, path
 
 
+def _env_names_read(text: str) -> set[str]:
+    """পাঠ করা env-var-এর নামগুলো — শুধু পড়ার expression থেকে, string literal থেকে নয়।"""
+    names: set[str] = set()
+    for regex in (_ENV_NATIVE_RE, _TS_ENV_RE, _RESOLVER_RE):
+        for match in regex.finditer(text):
+            for group in match.groups():
+                if group:
+                    names.add(group)
+    return names
+
+
+def _provider_names_in(values: set[str]) -> list[str]:
+    """Env-var নামগুলো provider pattern-এর সাথে মেলাও (numbered pool সহ)।"""
+    found = set()
+    for name in values:
+        for provider, pattern in PROVIDER_PATTERNS.items():
+            if re.fullmatch(pattern, name):
+                found.add(provider)
+    return sorted(found)
+
+
 def classify_file(text: str) -> tuple[str, list[str]]:
     """(role, providers) — role ∈ config|read|send।"""
-    providers = sorted({name for name, pattern in PROVIDER_PATTERNS.items() if re.search(pattern, text)})
+    mentioned = sorted(
+        {name for name, pattern in PROVIDER_PATTERNS.items() if re.search(pattern, text)}
+    )
+    env_read = _env_names_read(text)
+    read_providers = _provider_names_in(env_read)
+    providers = mentioned
     if not providers and not _SETTINGS_ATTR_RE.search(text):
         return "none", []
-    reads = bool(_READ_RE.search(text)) and bool(_SETTINGS_ATTR_RE.search(text) or _ANY_KEY_RE.search(text))
+    # A file "reads" a provider key only when the read expression itself names a
+    # provider env var (or goes through a settings/api_key accessor). A provider
+    # name that appears only in a message/comment/map is `config`, not a read.
+    # Minimal narrowing: keep the original "a read happened AND a provider key is
+    # involved" shape, but source the second half from names actually read from
+    # the environment rather than from any occurrence anywhere in the file.
+    # Settings accessors are a read only in attribute position (`settings.groq_api_key`
+    # or `.groq_api_key`), never as a bare word inside prose. The bare alternative
+    # is anchored to a preceding dot so a quoted message like
+    # "(set HF_API_KEY ...)" cannot make a whole module look like a key reader.
+    settings_read = bool(_SETTINGS_ATTR_RE.search(text)) and bool(
+        _SETTINGS_ATTR_READ_RE.search(text)
+    )
+    reads = bool(_READ_RE.search(text)) and (bool(read_providers) or settings_read)
     if not reads:
         # শুধু নাম-উল্লেখ (তালিকা/ম্যাপ/ডকুমেন্ট) — config শ্রেণি
         return "config", providers

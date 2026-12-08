@@ -1,20 +1,15 @@
 {
-  "known_failing": {
-    "ignored_auth": 2719,
-    "missing_required_header": 1,
-    "negative_data_rejection": 1,
-    "status_code_conformance": 2719
-  },
+  "known_failing": {},
   "provenance": {
     "app": "gateway/service/app.py (in-memory ASGI)",
-    "generated_at": "2026-10-28T02:42:54Z",
-    "interactions_at_generation": 8165,
+    "generated_at": "2026-12-08T17:10:52Z",
+    "interactions_at_generation": 2973,
     "issue": "1898",
-    "max_time": 60,
+    "max_time": 30,
     "pinned_schemathesis": "4.32.7",
     "radar": "R40",
     "ratchet": "failing-class-set shrink-only; counts are watermarks, not gates",
-    "schemathesis_at_generation": "4.32.7",
+    "schemathesis_at_generation": "4.35.2",
     "seed": 42,
     "spec": "api-schemas/gateway.openapi.yaml"
   }

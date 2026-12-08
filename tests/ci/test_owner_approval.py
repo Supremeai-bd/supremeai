@@ -76,7 +76,7 @@ def test_several_admin_prs_fold_into_the_oldest_one():
 
 
 def test_bundle_skips_needs_fix_drafts_and_single_prs():
-    prs = [_pr(4, [oa.NEEDS_OWNER_REVIEW]), _pr(6, [oa.NEEDS_OWNER_REVIEW, "queue:needs-fix"]),
+    prs = [_pr(4, [oa.NEEDS_OWNER_REVIEW]), _pr(6, [oa.NEEDS_OWNER_REVIEW, "hold:needs-fix"]),
            _pr(8, [oa.NEEDS_OWNER_REVIEW], draft=True)]
     report = oa.bundle(REPO, api=FakeApi(prs), folder=lambda *a: (_ for _ in ()).throw(AssertionError("no fold")),
                        checker=lambda *a, **k: {"held": True})
