@@ -2529,6 +2529,10 @@ jobs:
       - name: Workflow job name guard
         run: python scripts/ci/workflow_job_name_guard.py --check
       - name: Mirror drift guard (report-only)
+        # বাংলা: per-PR গেট এখন run_all_guards.py-এ `--strict` সহ চলে (audit
+        # 2026-12-07)। এখানে bedtime report-only রাখা হলো ইচ্ছাকৃতভাবে — এটা
+        # nightly cadence, আর --strict দিলে একই finding দুই জায়গায় দুইবার
+        # fail করবে (per-PR আর nightly), যা কোলাহল বাড়ায় শুধু।
         run: python scripts/ci/mirror_drift_guard.py
       - name: Secret hygiene guard (report-only)
         run: python scripts/ci/secret_hygiene_guard.py --check
