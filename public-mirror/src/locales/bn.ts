@@ -173,6 +173,11 @@ export const BN_DICT: Record<TranslationKeys, string> = {
   authFooterVault: 'SupremeAI জিরো-ট্রাস্ট ভল্ট • TOTP ও বায়োমেট্রিক 2FA সুরক্ষিত',
   authCaptchaPending: 'একটি ছোট নিরাপত্তা যাচাই চলছে। একটু পরে আবার চেষ্টা করুন।',
   authPasswordPolicyHint: 'কমপক্ষে ১২ অক্ষর এবং বড় হাতের, ছোট হাতের অক্ষর, সংখ্যা ও প্রতীক ব্যবহার করুন।',
+  authPasswordRuleLength: 'কমপক্ষে ১২টি অক্ষর',
+  authPasswordRuleUppercase: 'বড় হাতের অক্ষর (A–Z)',
+  authPasswordRuleLowercase: 'ছোট হাতের অক্ষর (a–z)',
+  authPasswordRuleDigit: 'সংখ্যা (0–9)',
+  authPasswordRuleSymbol: 'প্রতীক (!@#$...)',
   authPasswordPolicyError:
     'পাসওয়ার্ডে কমপক্ষে ১২ অক্ষর এবং বড় হাতের, ছোট হাতের অক্ষর, সংখ্যা ও প্রতীক থাকতে হবে।',
   chatNewMessagesBelow: 'নিচে নতুন বার্তা রয়েছে',
@@ -665,6 +670,8 @@ export const BN_DICT: Record<TranslationKeys, string> = {
   wsAutofillTitle: 'সেভ করা লগইন পাওয়া গেছে',
   wsAutofillBtn: 'অটোফিল ক্রেডেনশিয়াল',
   wsAutofillApplied: 'লগইন ফর্মে ক্রেডেনশিয়াল পূরণ হয়েছে।',
+  wsProxyRuntimeHint:
+    'এই সাইট রিয়েলটাইম ফিচার (Worker/WebSocket) ব্যবহার করে যা প্রক্সি-প্রিভিউ চালাতে পারে না — সম্পূর্ণ অভিজ্ঞতার জন্য আসল ব্রাউজারে খুলুন।',
   wsAutofillDetectedHint: 'ডোমেইন-লকড ১-ক্লিক অটোফিল · কোনো পাসওয়ার্ড লিক হয় না',
   wsVaultCloudSync: 'ক্লাউড সিঙ্ক',
   wsVaultCloudSyncing: 'সিঙ্ক হচ্ছে...',
