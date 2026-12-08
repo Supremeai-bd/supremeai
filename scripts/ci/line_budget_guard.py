@@ -26,7 +26,6 @@ BUDGETS: dict[str, int] = {
     # অর্থাৎ এটা ratchet: বাড়লে fail, কমলে BUDGETS-ও নামাতে হবে (stale নয়)।
     # এই ৫টি "১০ লাইনের কাজ ১০০ লাইনে" ঠেকানোর আসল lever।
     # (Alembic migration ইচ্ছাকৃতভাবে বাদ — historical, rewrite করা যাবে না।)
-    "scripts/agents/continuous_agent_loop.py": 5019,
     # 4864 -> 4873: #1870 (CWE-209 exception-echo fix) added a net +9 here.
     # Raised deliberately, not drift: the ratchet is a CEILING, so a budget that
     # already-landed work exceeds would make this guard permanently red and it
