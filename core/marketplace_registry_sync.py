@@ -103,7 +103,7 @@ def normalize(record: Any, official_meta: dict[str, Any] | None = None) -> tuple
     tier = TRUST_REPO_LINKED if isinstance(repo_url, str) and repo_url else TRUST_CATALOG_ONLY
     rid = record.get("id")
     if not isinstance(rid, str) or not rid:
-        rid = "sha1:" + hashlib.sha1(name.encode("utf-8")).hexdigest()[:16]
+        rid = "sha1:" + hashlib.sha1(name.encode("utf-8"), usedforsecurity=False).hexdigest()[:16]
     row = {
         "id": rid,
         "name": name,

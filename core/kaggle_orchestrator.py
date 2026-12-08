@@ -556,7 +556,7 @@ class KaggleOrchestrator:
         if not self.redis_client:
             raise RuntimeError("Redis not configured for KaggleOrchestrator")
 
-        job_id = f"job_{datetime.now(UTC).replace(tzinfo=None).strftime('%Y%m%d_%H%M%S')}_{hashlib.md5(json.dumps(payload).encode()).hexdigest()[:8]}"
+        job_id = f"job_{datetime.now(UTC).replace(tzinfo=None).strftime('%Y%m%d_%H%M%S')}_{hashlib.md5(json.dumps(payload).encode(), usedforsecurity=False).hexdigest()[:8]}"
 
         job = KaggleJob(
             job_id=job_id,

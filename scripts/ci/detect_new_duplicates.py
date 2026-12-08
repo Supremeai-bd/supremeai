@@ -796,7 +796,10 @@ XR_DEFAULT_IGNORES = (
     "**/archive/**,**/node_modules/**,**/__pycache__/**,**/.venv/**,**/venv/**,"
     "**/dist/**,**/build/**,**/.next/**,**/coverage/**,**/*.min.js,**/*.min.css,"
     "**/generated/**,**/.github/**,**/package-lock.json,**/*lock*,**/*.lock,"
-    "**/*.md,**/*.json,**/knowledge-share/**,**/_verifier-base/**"
+    "**/*.md,**/*.json,**/knowledge-share/**,**/_verifier-base/**,"
+    # বাংলা: public-mirror/ হলো supremeai-public-এর ইচ্ছাকৃত হুবহু কপি (public_mirror_sync.py) —
+    # এর "clone" নকশাগত, ঋণ নয়; না বাদ দিলে প্রতি রাতে ~১০টা ভুয়া NEW pair warning আসে।
+    "**/public-mirror/**"
 )
 _ORG_RE = re.compile(r"^Supremeai-bd/[A-Za-z0-9_.\-]+$")
 
