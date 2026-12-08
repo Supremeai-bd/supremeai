@@ -51,10 +51,12 @@ from typing import Any, Iterable, Sequence
 
 # বাংলা: standalone ও package import একই bootstrap/শেয়ার্ড extractor ব্যবহার করে।
 if __package__ in (None, ""):
-    import _repo_bootstrap  # noqa: F401
+    import _repo_bootstrap
 else:
     from scripts.ci import _repo_bootstrap  # noqa: F401
-from scripts.lib.archive_safety import extract_regular_archive as _extract_source_snapshot
+from scripts.lib.archive_safety import (
+    extract_regular_archive as _extract_source_snapshot,
+)
 
 # Technical (non-mirror) ignores: vendored/build/lock/generated trees where
 # jscpd similarity is meaningless. INTENTIONAL MIRROR ignores are NOT listed
@@ -90,6 +92,11 @@ DEFAULT_IGNORES = (
     "**/*.md,"
     "tests/fixtures/**"
 )
+
+try:
+    import mirror_pair_policy as _pair_policy
+except ImportError:
+    from scripts.ci import mirror_pair_policy as _pair_policy
 
 MIRROR_REGISTRY_PATH = Path(__file__).resolve().parent / "mirror_registry.json"
 
@@ -345,6 +352,14 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--update-baseline",
         action="store_true",
         help="cross-repo scope: write the current pair set as the new baseline.",
+    )
+    parser.add_argument(
+        "--fail-unexplained",
+        action="store_true",
+        help=(
+            "cross-repo scope: fail when a pair in the baseline has no allowlist entry "
+            "(an unexplained duplicate frozen as 'known')."
+        ),
     )
     parser.add_argument(
         "--no-online-skip",
@@ -906,6 +921,29 @@ def diff_baseline(baseline: dict[str, Any], pairs: list[dict[str, Any]]) -> list
     return [p for p in pairs if (p["repo_a"], p["path_a"], p["repo_b"], p["path_b"], p["kind"]) not in known]
 
 
+
+
+# Policy/reporting helpers live in mirror_pair_policy.py: this module is already a
+# 1,470-line monolith and the new_code_budget_guard flags growth here.
+domain_of_pair = _pair_policy.domain_of_pair
+summarize_per_domain = _pair_policy.summarize_per_domain
+build_inventory = _pair_policy.build_inventory
+
+
+def classify_baseline(
+    baseline: dict[str, Any], entries: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Verdict per baseline pair. Policy lives in mirror_pair_policy.py."""
+    return _pair_policy.classify_baseline(baseline, entries, _date_today())
+
+
+def unexplained_pairs(
+    baseline: dict[str, Any], entries: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Only the pairs nothing justifies — the caller fails on these."""
+    return _pair_policy.unexplained_pairs(baseline, entries, _date_today())
+
+
 def _raw_cross_repo_reports(out_dir: Path) -> list[Path]:
     return [out_dir / f"xr-{kind}.json" for kind in ("exact", "ast")]
 
@@ -1028,82 +1066,7 @@ def snapshot_private(root: Path, workdir: Path) -> Path:
     return main_tree
 
 
-def domain_of_pair(path_private: str, path_public: str) -> str:
-    """প্রতি-ওয়েভ ডিকমিশন ডোমেইন (Issue #996 P1.1 W0)।
 
-    private path-ই মূল সূচক (SSOT পাশ); public path শুধু fallback। ডোমেইনগুলো
-    mirror-decommission রোডম্যাপের ওয়েভ W1–W7-এর সাথে সরাসরি মেপে যায়, তাই
-    watcher রিপোর্টে প্রতি ডোমেইনের pair সংখ্যা সরাসরি ওয়েভ-প্রগ্রেস মাপ দেয়।
-    """
-    name = path_private.rsplit("/", 1)[-1].lower()
-    pl = path_public.lower()
-    if name.startswith("test_") or path_private.startswith("scripts/ci/test_"):
-        return "patch-tooling"
-    if path_private.startswith("scripts/ci/"):
-        return "patch-tooling"
-    admin_markers = ("admin", "coreadminbridge", "creditpackages", "githubpullactions",
-                     "controlplane", "githubpipelinemetrics", "mcptower")
-    if any(m in name.lower() for m in admin_markers):
-        return "admin/control-plane"
-    if name.startswith("agent") or name == "scheduleexecution.ts":
-        return "agent/workspace"
-    if name.startswith(("pool", "providervault", "ipclassifier", "poolprovidersmanifest")):
-        return "pool/provider"
-    if name in ("usermemories.ts", "userteam.ts", "mcpmemory.ts", "mcpmodelregistry.ts",
-                "usermemories", "mcpmemory", "mcpmodelregistry"):
-        return "user/memory"
-    if name.startswith(("passkey", "totp", "verify-2fa")):
-        return "auth"
-    if "research" in name:
-        return "research"
-    if "/src/shared/" in pl or "/src/services/" in pl or "/src/api/routes/" in pl:
-        return "gateway-core/misc"
-    return "gateway-core/misc"
-
-
-def summarize_per_domain(
-    pairs: list[dict[str, Any]], allowed_keys: set[tuple[str, str, str, str, str]] | None = None
-) -> dict[str, dict[str, int]]:
-    """ডোমেইন-ভিত্তিক pair গণনা — ওয়েভ W1–W7 প্রগ্রেস মেট্রিক (report-only)।"""
-    allowed_keys = allowed_keys or set()
-    out: dict[str, dict[str, int]] = {}
-    for p in pairs:
-        private = p["path_a"] if p["repo_a"] == "supremeai" else p["path_b"]
-        public = p["path_b"] if p["repo_b"] == "supremeai-public" else p["path_a"]
-        dom = domain_of_pair(private, public)
-        bucket = out.setdefault(dom, {"pairs": 0, "lines": 0, "allowlisted": 0})
-        bucket["pairs"] += 1
-        bucket["lines"] += int(p.get("lines", 0))
-        key = (p["repo_a"], p["path_a"], p["repo_b"], p["path_b"], p["kind"])
-        if key in allowed_keys:
-            bucket["allowlisted"] += 1
-    return dict(sorted(out.items(), key=lambda kv: (-kv[1]["pairs"], kv[0])))
-
-
-def build_inventory(cross_pairs: list[dict[str, Any]]) -> dict[str, Any]:
-    """planner-compatible inventory (`jscpd_exact_active` / `jscpd_ast_similar_active`)।
-
-    `plan_duplicate_refactors.py` render-এ `file_a/start_a/…/file_b/end_b` চায় —
-    তাই pair-কে সেই snake_case shape-এ ম্যাপ করা হয় (repo:path প্রেফিক্সসহ)।
-    """
-
-    def _row(p: dict[str, Any]) -> dict[str, Any]:
-        return {
-            "kind": p["kind"],
-            "file_a": f"{p['repo_a']}:{p['path_a']}",
-            "start_a": p["start_a"],
-            "end_a": p["end_a"],
-            "file_b": f"{p['repo_b']}:{p['path_b']}",
-            "start_b": p["start_b"],
-            "end_b": p["end_b"],
-            "lines": p["lines"],
-            "tokens": p["tokens"],
-        }
-
-    return {
-        "jscpd_exact_active": [_row(p) for p in cross_pairs if p["kind"] == "exact"],
-        "jscpd_ast_similar_active": [_row(p) for p in cross_pairs if p["kind"] == "ast"],
-    }
 
 
 def render_summary_markdown(
@@ -1202,6 +1165,8 @@ def _run_cross_repo_scope(args: argparse.Namespace) -> int:
             "allowlisted_pair_count": len(allowed),
             "new_pair_count": len(candidate_new),
             "new_pairs": candidate_new,
+            "baseline_classification": classify_baseline(baseline, entries),
+            "unexplained_baseline_pairs": unexplained_pairs(baseline, entries),
             "pairs": cross,
             "per_domain": per_domain,
         }
@@ -1252,6 +1217,27 @@ def _run_cross_repo_scope(args: argparse.Namespace) -> int:
                 file=sys.stderr,
             )
             return 1
+        # বাংলা (Batch 3a): baseline-এ থাকা = গ্রহণযোগ্য নয়। একটা pair চিরকাল
+        # baseline-এ পড়ে থাকতে পারে যদি না কেউ জিজ্ঞেস করে "এর প্রহরী কে?"।
+        # --fail-unexplained দিলে ব্যাখ্যাহীন pair-ই লাল করে, ঠিক .importlinter-এর
+        # ignore_imports-এর মতো: ব্যতিক্রম ঘোষিত হতে হবে, চুপচাপ সহ্য নয়।
+        if args.fail_unexplained:
+            unexplained = unexplained_pairs(baseline, entries)
+            if unexplained:
+                total = sum(int(p.get("lines") or 0) for p in unexplained)
+                print(
+                    f"::error::[cross-repo-clones] {len(unexplained)} baseline pair(s) have no "
+                    f"guard: {total} duplicated line(s) with no allowlist entry and no owner.",
+                    file=sys.stderr,
+                )
+                for pair in unexplained[:10]:
+                    print(f"  - {pair['path_a']} <-> {pair['path_b']} ({pair['lines']}L)", file=sys.stderr)
+                print(
+                    "  Fix: add an expiry-dated allowlist entry with a reason, or make one "
+                    "side import the other.",
+                    file=sys.stderr,
+                )
+                return 1
         print("[cross-repo-clones] report-only PASS" if args.max_new is None else "[cross-repo-clones] PASS")
         return 0
     finally:
