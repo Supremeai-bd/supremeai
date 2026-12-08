@@ -95,6 +95,15 @@ def hold_comment(reasons: list[str], approvers: set[str], *, early: bool = False
             "এর মধ্যে বাকি queue থেমে থাকে না।")
 
 
+def _delete_label(api: Gh, repo: str, number: int, label: str) -> None:
+    """Delete a PR label idempotently: ignore 404 (already absent), re-raise real errors."""
+    try:
+        api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{label}")
+    except GitHubAPIError as exc:
+        if "status=404" not in str(exc):
+            raise
+
+
 def hold(repo: str, number: int, reasons: list[str], *, api: Gh = gh, folder: Callable[..., str] | None = None,
          early: bool = False, do_bundle: bool = True) -> dict:
     pr = api(f"repos/{repo}/pulls/{number}")
@@ -106,7 +115,7 @@ def hold(repo: str, number: int, reasons: list[str], *, api: Gh = gh, folder: Ca
         api("-X", "POST", f"repos/{repo}/issues/{number}/labels", payload={"labels": [NEEDS_OWNER_REVIEW]})
     for label in _labels(pr):
         if label.startswith("queue:rank-"):
-            api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{label}")
+            _delete_label(api, repo, number, label)
     allowed, _ = guard.load_owner_approvers()
     _upsert_comment(repo, number, HOLD_MARKER, hold_comment(reasons, allowed, early=early), api)
     return {"held": True, "bundle": bundle(repo, api=api, folder=folder) if do_bundle else None}
@@ -131,7 +140,7 @@ def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
         reasons.append("bridge_submitter_unverified")
     if not reasons:
         if NEEDS_OWNER_REVIEW in _labels(pr):
-            api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{NEEDS_OWNER_REVIEW}")
+            _delete_label(api, repo, number, NEEDS_OWNER_REVIEW)
         return {"admin": False, "held": False}
     approver = guard.owner_approval(pr, files, repo=repo, head_sha=head_sha, base_sha=base_sha, api=api)
     if approver:
@@ -141,7 +150,7 @@ def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
             raise RuntimeError("approval_candidate_changed")
         # বাংলা: একই-PR পুরোনো verified approval হলেও stale owner label সরাতে হবে।
         if NEEDS_OWNER_REVIEW in _labels(pr):
-            api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{NEEDS_OWNER_REVIEW}")
+            _delete_label(api, repo, number, NEEDS_OWNER_REVIEW)
         if " via " in approver:
             # বাংলা: public বা bundle-source verified approval-এর provenance স্পষ্ট রাখি।
             _upsert_comment(repo, number, PROVENANCE_MARKER, (
@@ -265,7 +274,7 @@ def approved(repo: str, number: int, reviewer: str, *, api: Gh = gh,
         return {"released": False, "reason": "not_an_owner_approver"}
     if pr.get("state") != "open" or NEEDS_OWNER_REVIEW not in _labels(pr):
         return {"released": False, "reason": "no_owner_hold"}
-    api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{NEEDS_OWNER_REVIEW}")
+    _delete_label(api, repo, number, NEEDS_OWNER_REVIEW)
     main_sha = (api(f"repos/{repo}/git/ref/heads/main").get("object") or {}).get("sha")
     head_sha = pr["head"]["sha"]
     if pr["base"]["sha"] != main_sha or pr.get("mergeable_state") == "behind":
