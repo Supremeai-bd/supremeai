@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import argparse
 import shutil
-import subprocess
+import subprocess  # nosec B404 - list-argv git clone only (see _stage_source)
 import sys
 import tarfile
 import tempfile
@@ -95,11 +95,18 @@ class PackageManager:
         git_source, git_ref = self._resolve_index(source)
         if git_source is None:
             git_source, git_ref = source, None
-        clone_cmd = ["git", "clone", "--depth", "1"]
+        # বাংলা: argument-injection রোধ — `--upload-pack=<cmd>` জাতীয় source/ref git-এর অপশন
+        # হিসেবে পার্স হয়ে কমান্ড চালাতে পারত। '-' দিয়ে শুরু মান প্রত্যাখ্যান, আর `--` দিয়ে
+        # positional আলাদা; ext:: transport (কমান্ড চালায়) git config দিয়ে বন্ধ।
+        for label, value in (("source", git_source), ("ref", git_ref)):
+            if value and value.startswith("-"):
+                shutil.rmtree(staging, ignore_errors=True)
+                raise PackageManagerError(f"refusing {label} that looks like an option: {value!r}")
+        clone_cmd = ["git", "-c", "protocol.ext.allow=never", "clone", "--depth", "1"]
         if git_ref:
             clone_cmd += ["--branch", git_ref]
-        clone_cmd += [git_source, str(staging / "skill")]
-        result = subprocess.run(
+        clone_cmd += ["--", git_source, str(staging / "skill")]
+        result = subprocess.run(  # nosec B603 B607 - list argv, shell=False; option-like values rejected and `--` ends options
             clone_cmd,
             capture_output=True,
             text=True,

@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - list-argv git/pytest only
 import sys
 import time
 from dataclasses import dataclass
@@ -66,7 +66,7 @@ def extract_pr_number(subject: str) -> str | None:
 
 
 def _run_git(args: list[str], cwd: Path, timeout: int = 30) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
+    return subprocess.run(  # nosec B603 B607 - static git argv, shell=False
         ["git", *args], cwd=str(cwd), capture_output=True, text=True,
         encoding="utf-8", errors="replace", timeout=timeout, check=False,
     )
@@ -85,7 +85,7 @@ def _run_test_cmd(nodeid: str, cwd: Path, test_cmd_template: list[str], timeout:
     """নির্দিষ্ট nodeid-এর জন্য pytest (বা কাস্টম কমান্ড) চালিয়ে exit code ফেরত দেয়।"""
     cmd = [part.replace("{nodeid}", nodeid) for part in test_cmd_template]
     try:
-        return subprocess.run(
+        return subprocess.run(  # nosec B603 - operator-configured test argv template, shell=False
             cmd, cwd=str(cwd), capture_output=True, text=True,
             encoding="utf-8", errors="replace", timeout=timeout, check=False,
         ).returncode

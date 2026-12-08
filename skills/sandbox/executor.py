@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 import shutil
-import subprocess
+import subprocess  # nosec B404 - runs the confined skill script with sys.executable only
 import sys
 import tempfile
 from collections.abc import Sequence
@@ -63,7 +63,7 @@ class SkillSandbox:
             if extra_env:
                 env.update(extra_env)
             try:
-                completed = subprocess.run(
+                completed = subprocess.run(  # nosec B603 - list argv, shell=False, script confined to skill root
                     [sys.executable, str(staged_script), *list(args or [])],
                     capture_output=True,
                     text=True,
