@@ -1,0 +1,7195 @@
+[
+  {
+    "name": "SSLCOMMERZ_STORE_ID",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "SSLCommerz merchant store identifier; unset হলে payment validation unavailable।"
+  },
+  {
+    "name": "SUPREME_EVAL_PASSWORD",
+    "classes": [
+      "conditional",
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ci",
+      "evals"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "CI-scoped non-admin eval-bot password for live golden-eval login; the eval harness logs in via /api/v1/auths/signin per run."
+  },
+  {
+    "name": "SSLCOMMERZ_STORE_PASSWORD",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "SSLCommerz validation credential; secure vault/env-এ রাখুন; provider GET query logs redact করা হয়।"
+  },
+  {
+    "name": "BDT_EXCHANGE_RATE",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Operator-approved USD per BDT conversion rate; finite positive decimal, live market quote নয়; unset হলে SSLCommerz wallet credit 503।"
+  },
+  {
+    "name": "DR_BACKUP_DESTINATION",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend",
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Off-container DR destination: s3://bucket/prefix বা supabase-storage://bucket/prefix; unset হলে backup fail-closed।"
+  },
+  {
+    "name": "DR_BACKUP_ENCRYPTION_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend",
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "ঐচ্ছিক DR Fernet URL-safe base64 32-byte key; restore-এর জন্য পৃথক secure vault-এ রাখুন, passphrase নয়।"
+  },
+  {
+    "name": "DR_STAGING_DIR",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend",
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "DR private temporary staging directory; durable backup destination নয়।"
+  },
+  {
+    "name": "DR_ALLOW_EPHEMERAL_BACKUP",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend",
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "শুধু explicit true + non-production ENV-এ local debug backup; production/prod/staging-এ অকার্যকর।"
+  },
+  {
+    "name": "DR_BACKUP_RETENTION_DAYS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend",
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Standalone local DR residue retention days; remote artifact deletion করে না।"
+  },
+  {
+    "name": "DR_BACKUP_MAX_BYTES",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend",
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "DR artifact/decompressed ZIP safety ceiling bytes; default 512 MiB, provider quota নয়।"
+  },
+  {
+    "name": "SUPREMEAI_RELAY_HEDGE_AFTER_S",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Seconds the relay's preferred tier may run alone before the backup tier is started concurrently (hedged request). 0 disables hedging and restores strictly serial behaviour. Fast answers never trigger the backup, so quota use is unchanged in the common case."
+  },
+  {
+    "name": "SUPREMEAI_TRIVIAL_FASTPATH",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Answer closed-set greetings/thanks from a template with no model call, no persistence and no context injection. Defaults ON in production and OFF elsewhere so self-hosted and test deployments keep model behaviour deterministic."
+  },
+  {
+    "name": "RELAY_MIN_TIMEOUT_S",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Floor for the stealth-relay socket timeout. Prevents a tight per-model latency budget from handing the upstream a sub-second timeout, which would record a healthy-but-slow relay as a failure."
+  },
+  {
+    "name": "SUPREMEAI_SERVICE_ROLE",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Defines the service role (core, scraper, worker) to restrict routing."
+  },
+  {
+    "name": "SUPREMEAI_USER_BACKEND_URL",
+    "classes": [
+      "required"
+    ],
+    "sources": [
+      "deploy",
+      "env"
+    ],
+    "scopes": [
+      "backend",
+      "deploy"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Canonical user backend location."
+  },
+  {
+    "name": "SUPREMEAI_ADMIN_BACKEND_URL",
+    "classes": [
+      "required"
+    ],
+    "sources": [
+      "deploy",
+      "env"
+    ],
+    "scopes": [
+      "backend",
+      "deploy"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Canonical admin backend location."
+  },
+  {
+    "name": "SCRAPER_URL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Optional scraper service."
+  },
+  {
+    "name": "ADMIN_URL",
+    "classes": [
+      "conditional",
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": "admin aggregation enabled",
+    "description": ""
+  },
+  {
+    "name": "CHECKOUT_BASE_URL",
+    "classes": [
+      "conditional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": "billing enabled",
+    "description": ""
+  },
+  {
+    "name": "RENDER_SERVICE_NAME",
+    "classes": [
+      "conditional"
+    ],
+    "sources": [
+      "env",
+      "generated"
+    ],
+    "scopes": [
+      "backend",
+      "deploy"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "CORS_ORIGINS",
+    "classes": [
+      "required"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [
+      "USER_CORS_ORIGINS"
+    ],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "ADMIN_CORS_ORIGINS",
+    "classes": [
+      "required"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "ALLOWED_ORIGINS",
+    "classes": [
+      "required"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Legacy compatibility input; canonical resolver owns interpretation."
+  },
+  {
+    "name": "ALLOWED_HOSTS",
+    "classes": [
+      "required"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "VITE_USER_BACKEND",
+    "classes": [
+      "public",
+      "required"
+    ],
+    "sources": [
+      "build"
+    ],
+    "scopes": [
+      "frontend"
+    ],
+    "aliases": [
+      "VITE_API_URL"
+    ],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "VITE_ADMIN_BACKEND",
+    "classes": [
+      "conditional",
+      "public"
+    ],
+    "sources": [
+      "build"
+    ],
+    "scopes": [
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": "VITE_PORTAL_TYPE=admin",
+    "description": ""
+  },
+  {
+    "name": "VITE_SCRAPER_BACKEND",
+    "classes": [
+      "optional",
+      "public"
+    ],
+    "sources": [
+      "build"
+    ],
+    "scopes": [
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "VITE_PORTAL_TYPE",
+    "classes": [
+      "public",
+      "required"
+    ],
+    "sources": [
+      "build"
+    ],
+    "scopes": [
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "VITE_USE_RELATIVE_PATH",
+    "classes": [
+      "optional",
+      "public"
+    ],
+    "sources": [
+      "build"
+    ],
+    "scopes": [
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "VITE_WS_BASE_URL",
+    "classes": [
+      "optional",
+      "public"
+    ],
+    "sources": [
+      "build"
+    ],
+    "scopes": [
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "VITE_FIREBASE_API_KEY",
+    "classes": [
+      "public",
+      "required"
+    ],
+    "sources": [
+      "build"
+    ],
+    "scopes": [
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "VITE_FIREBASE_AUTH_DOMAIN",
+    "classes": [
+      "public",
+      "required"
+    ],
+    "sources": [
+      "build"
+    ],
+    "scopes": [
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "VITE_FIREBASE_PROJECT_ID",
+    "classes": [
+      "public",
+      "required"
+    ],
+    "sources": [
+      "build"
+    ],
+    "scopes": [
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "VITE_FIREBASE_STORAGE_BUCKET",
+    "classes": [
+      "public",
+      "required"
+    ],
+    "sources": [
+      "build"
+    ],
+    "scopes": [
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "VITE_FIREBASE_MESSAGING_SENDER_ID",
+    "classes": [
+      "public",
+      "required"
+    ],
+    "sources": [
+      "build"
+    ],
+    "scopes": [
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "VITE_FIREBASE_APP_ID",
+    "classes": [
+      "public",
+      "required"
+    ],
+    "sources": [
+      "build"
+    ],
+    "scopes": [
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "VITE_SUPABASE_URL",
+    "classes": [
+      "public",
+      "required"
+    ],
+    "sources": [
+      "build"
+    ],
+    "scopes": [
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "VITE_SUPABASE_ANON_KEY",
+    "classes": [
+      "public",
+      "required"
+    ],
+    "sources": [
+      "build"
+    ],
+    "scopes": [
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "SUPABASE_DATABASE_URL_POOLER",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "SUPABASE_DB_CA_CERT",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": "explicit PostgreSQL CA verification is enabled",
+    "description": ""
+  },
+  {
+    "name": "SUPABASE_URL",
+    "classes": [
+      "required"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "SUPABASE_KEY",
+    "classes": [
+      "required",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "CONTROL_PLANE_SUPABASE_URL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend",
+      "mcp"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Dedicated Control-Plane Supabase URL (2nd account). Unset → primary Supabase; set → CONTROL_PLANE_SUPABASE_KEY is mandatory (fail-closed)."
+  },
+  {
+    "name": "CONTROL_PLANE_SUPABASE_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend",
+      "mcp"
+    ],
+    "aliases": [],
+    "required_when": "CONTROL_PLANE_SUPABASE_URL is set",
+    "description": "Dedicated Control-Plane Supabase service-role key (#1694)."
+  },
+  {
+    "name": "SUPABASE_SERVICE_ROLE_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": "backend service-client paths enabled",
+    "description": ""
+  },
+  {
+    "name": "REDIS_URL",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "OLLAMA_URL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "user-local"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "SUPREMEAI_JWT_SECRET",
+    "classes": [
+      "required",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "ENCRYPTION_KEY",
+    "classes": [
+      "required",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "SUPREMEAI_ADMIN_PASSWORD_HASH",
+    "classes": [
+      "required",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "SUPREMEAI_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "INFISICAL_CLIENT_ID",
+    "classes": [
+      "required",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "INFISICAL_CLIENT_SECRET",
+    "classes": [
+      "required",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "INFISICAL_PROJECT_ID",
+    "classes": [
+      "required"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": ""
+  },
+  {
+    "name": "RENDER_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [],
+    "required_when": "automated Render deployment enabled",
+    "description": ""
+  },
+  {
+    "name": "RENDER_CORE_SERVICE_ID",
+    "classes": [
+      "conditional"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [
+      "RENDER_PRIMARY_SVC_ID"
+    ],
+    "required_when": "primary Render service automation enabled",
+    "description": ""
+  },
+  {
+    "name": "RENDER_API_SERVICE_ID",
+    "classes": [
+      "conditional"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [
+      "RENDER_API_SVC_ID"
+    ],
+    "required_when": "Render API service automation enabled",
+    "description": ""
+  },
+  {
+    "name": "RENDER_BRAIN_SERVICE_ID",
+    "classes": [
+      "conditional"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [
+      "RENDER_BRAIN_SVC_ID"
+    ],
+    "required_when": "Render brain service automation enabled",
+    "description": ""
+  },
+  {
+    "name": "RENDER_MCP_SERVICE_ID",
+    "classes": [
+      "conditional"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [
+      "RENDER_MCP_SVC_ID"
+    ],
+    "required_when": "Render MCP/control-tower service automation enabled",
+    "description": ""
+  },
+  {
+    "name": "RENDER_SCRAPER_SERVICE_ID",
+    "classes": [
+      "conditional"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [
+      "RENDER_SCRAPER_SVC_ID"
+    ],
+    "required_when": "Render scraper service automation enabled",
+    "description": ""
+  },
+  {
+    "name": "RENDER_WORKER_SERVICE_ID",
+    "classes": [
+      "conditional"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [
+      "RENDER_WORKER_SVC_ID"
+    ],
+    "required_when": "Render worker service automation enabled",
+    "description": ""
+  },
+  {
+    "name": "RENDER_CI_RUNNER_SERVICE_ID",
+    "classes": [
+      "conditional"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [
+      "RENDER_CI_RUNNER_SVC_ID"
+    ],
+    "required_when": "Render CI runner service automation enabled",
+    "description": ""
+  },
+  {
+    "name": "CLOUDFLARE_API_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [],
+    "required_when": "Cloudflare deployment enabled",
+    "description": ""
+  },
+  {
+    "name": "CLOUDFLARE_ACCOUNT_ID",
+    "classes": [
+      "conditional"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [],
+    "required_when": "Cloudflare Workers deployment enabled",
+    "description": ""
+  },
+  {
+    "name": "ADMIN_BACKEND_URL",
+    "classes": [
+      "required"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "ADMIN_EMAILS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "ADMIN_RULES_DB_PATH",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "ADMIN_TELEGRAM_CHAT_ID",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "AGENT_ADMIN_PERMISSIONS_REQUIRED",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "ALLOW_LOCAL_SANDBOX_FALLBACK",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "ALLOW_SANDBOX_FALLBACK",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "ALLOW_TEST_AUTH_BYPASS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "ALLOW_TEST_ORIGIN_BYPASS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "ANTHROPIC_BASE_URL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "APPWRITE_ENABLED",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "APPWRITE_ENDPOINT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "APPWRITE_PROJECT_ID",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "APPWRITE_TIMEOUT_SECONDS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "APP_BASE_URL",
+    "classes": [
+      "required"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "AUTOMATION_ENABLED",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "AUTO_REMEDIATION_DRY_RUN",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "BACKEND_URL",
+    "classes": [
+      "required"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "BHASHA_BATCH_CONCURRENCY",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "BHASHA_CACHE_TTL_HOURS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "BHASHA_MAX_CACHE",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "BHASHA_MIN_QUALITY",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "CHROMADB_PATH",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "CIRCUIT_BREAKER_COOLDOWN_PERIOD",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "CIRCUIT_BREAKER_FAILURE_THRESHOLD",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "CIRCUIT_COOLDOWN_SECONDS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "CIRCUIT_FAILURE_THRESHOLD",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "CIRCUIT_SUCCESS_RATE_FLOOR",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "CLAUDE_OPENROUTER_MODEL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "CLOUDFLARE_RPD_LIMIT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "DB_SLOW_QUERY_THRESHOLD",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "DEEPSEEK_BASE_URL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "ENABLE_EVOLUTION_LEARNING",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "ENFORCE_ANTI_HACKING",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "ENV",
+    "classes": [
+      "required"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "FIRECRACKER_PATH",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "FRONTEND_URL",
+    "classes": [
+      "required"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "GCP_PROJECT_ID",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "GCP_REGION",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "GEMINI_MODEL_NAME",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "GEMINI_RPD_LIMIT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "GEMINI_RPM_LIMIT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "GEMINI_TPM_LIMIT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "GROQ_BASE_URL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "GROQ_RPD_LIMIT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "GROQ_RPM_LIMIT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "GROQ_TPM_LIMIT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "GVISOR_PATH",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "HEALTH_CHECK_INTERVAL_SECONDS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "HOST",
+    "classes": [
+      "required"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "HUGGINGFACE_RPD_LIMIT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "HUGGINGFACE_RPM_LIMIT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "IDEMPOTENCY_CRITICAL_PATHS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "LATENCY_NORMALIZATION_MS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "LATENCY_WINDOW_SIZE",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "LLM_CONNECT_TIMEOUT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "LLM_COST_PER_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "LLM_MAX_CONNECTIONS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "LLM_MAX_KEEPALIVE",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "LLM_POOL_TIMEOUT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "LLM_READ_TIMEOUT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "LLM_WRITE_TIMEOUT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "MAX_AGENT_ITERATIONS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "MAX_AGENT_TOKENS",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "MAX_COST_PER_TASK",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "MAX_PROMPT_TOKENS",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "MAX_RESPONSE_TOKENS",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "MAX_ROUTING_ATTEMPTS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "MCP_GATEWAY_DOMAIN",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "MCP gateway vanity-slug routing base (mcp_hub hub management, PR #305): public routing base only, non-secret, code default mcp.supremeai.ai."
+  },
+  {
+    "name": "MEDIA_SERVICE_URL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "MEMORY_DB_DIR",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "MERGE_LEARNING_CLEAN_REWARD",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Success weight multiplier for clean merges in SkillFitness (#1939)."
+  },
+  {
+    "name": "MERGE_LEARNING_HOLD_PENALTY",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Failure weight multiplier for held merges in SkillFitness (#1939)."
+  },
+  {
+    "name": "MERGE_LEARNING_LOOKBACK_DAYS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Lookback window in days for reading merge_learning_reports in evolution tick (#1939)."
+  },
+  {
+    "name": "MESSAGING_PROVIDER",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "MIN_PROVIDER_WEIGHT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "N8N_BASE_URL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "N8N_ENABLED",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "N8N_EVENT_DELIVERY_ENABLED",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "N8N_MAX_RETRIES",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "N8N_TIMEOUT_SECONDS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "N8N_VERIFY_TLS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "NVIDIA_RPM_LIMIT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "NVIDIA_TPM_LIMIT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "OPENAI_BASE_URL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "OPENROUTER_RPD_LIMIT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "OPENROUTER_RPM_LIMIT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "OTP_COOLDOWN_SECONDS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "PORT",
+    "classes": [
+      "required"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "PROMPT_BLOCKED_PATTERNS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "QUEUE_BACKEND_PRIORITY",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "RBAC_ROLE_DEFINITIONS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "REDIS_REQUIRED_FOR_PRODUCTION",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SANDBOX_ROOT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SCRAPER_SERVICE_URL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SECURITY_OTP_PENDING_TTL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "M13 P-B: OTP-pending Redis TTL seconds (default 300)."
+  },
+  {
+    "name": "SECURITY_CAUTION_LOG_TTL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SECURITY_CONTEXT_TTL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SELF_HEAL_APPROVAL_TIMEOUT_HOURS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SELF_HEAL_APPROVAL_WEBHOOK",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SENTRY_DSN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SERVICE_ROLE",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SKILL_REGISTRY_PATH",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SKILL_TIMEOUT_SECONDS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "STORAGE_PROVIDER",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SUPREMEAI_ADMIN_SECRET",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Internal admin API secret (P0 fail-closed): required in production/staging, >=12 chars, dev_password_only forbidden, must differ from SUPREMEAI_DOCS_PASSWORD."
+  },
+  {
+    "name": "SUPREMEAI_DOCS_PASSWORD",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SUPREMEAI_DOCS_ENABLED",
+    "classes": [
+      "conditional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Docs/OpenAPI exposure opt-in (P0 policy): tri-state; production defaults to disabled, explicit opt-in requires strong SUPREMEAI_DOCS_PASSWORD."
+  },
+  {
+    "name": "SUPREMEAI_DOCS_USERNAME",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SUPREMEAI_E2B_ENABLED",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SUPREMEAI_GRAPHITI_ENABLED",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SUPREMEAI_MEM0_ENABLED",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SUPREMEAI_PUBLIC_PATHS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "TENANT_RATE_LIMIT_FAIL_MODE",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "M13 P-C: tenant limiter fail-mode on Redis outage: open|fallback|closed (default open)."
+  },
+  {
+    "name": "TENANT_RATE_LIMIT_MAX_HITS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "M13 P-B: tenant rate limit max hits per window (default 100)."
+  },
+  {
+    "name": "TENANT_RATE_LIMIT_WINDOW_SECONDS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "M13 P-B: tenant rate limit window seconds (default 60)."
+  },
+  {
+    "name": "TASK_RESULT_TTL_SECONDS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "TELEGRAM_BOT_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "TOKEN_JUICE_ENABLED",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "USER_BACKEND_URL",
+    "classes": [
+      "required"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "VOICE_DIDI_CONFIDENCE",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "VOICE_DIDI_INTENTS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "VOICE_DIDI_MAX_DURATION",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "WEBSOCKET_URL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "WORKSPACE_BASE_DIR",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P4) — heuristic default, needs manual review."
+  },
+  {
+    "name": "ADMIN_AUTHORIZED",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "ALLOWED_TAKEOVER_TOKENS",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "ANTHROPIC_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "API_KEYS",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "API_KEY_SIGNING_SECRET",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "AUTHORIZED_ADMINS",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "AUTOFIX_AUTHORIZED",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "AUTO_TEST_MAX_TOKENS",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "CI_WEBHOOK_SECRET",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "CLINE_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "CLOUDFLARE_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "CONTINUE_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "DASHBOARD_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "DB_PASSWORD",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "DEEPSEEK_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "ENCRYPTION_KEYS",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "FIRECRAWL_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "GCP_ACCESS_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "GCP_SA_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "CEREBRAS_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "API key for Cerebras provider key pool and fallback execution."
+  },
+  {
+    "name": "GEMINI_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "GH_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "GITHUB_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "GOOGLE_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "GOOGLE_APPLICATION_CREDENTIALS",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "GROQ_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "GROQ_API_KEY_DEPLOYMENT_MONITOR",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "HF_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "HUGGINGFACE_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "INFISICAL_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "JWT_SECRET",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "JWT_SECRET_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "KILO_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "API key for Kilo AI Gateway provider key pool."
+  },
+  {
+    "name": "KMS_KEY_NAME",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "LANGSMITH_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "LAUNCHDARKLY_AI_CONFIG_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "LAUNCHDARKLY_SDK_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "LITELLM_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "LOAD_TEST_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "MINIO_ACCESS_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "MINIO_SECRET_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "MIRROR_REPO_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "NATS_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "NETLIFY_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "NEXTAUTH_URL",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "NVIDIA_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "OPENAI_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "OPENROUTER_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "ORACLE_CLOUD_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "PAGERDUTY_ROUTING_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "PINECONE_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "POSTHOG_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "QDRANT_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "R2_ACCESS_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "R2_SECRET_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "RAILWAY_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "RATE_LIMIT_FALLBACK_MAX_KEYS",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "RATE_LIMIT_DEFAULT_LIMIT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "M13 P-B: acquire() default limit when caller passes none (default 100)."
+  },
+  {
+    "name": "RATE_LIMIT_DEFAULT_WINDOW",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "M13 P-B: acquire() default sliding window seconds (default 60)."
+  },
+  {
+    "name": "RATE_LIMIT_TIER_ENTERPRISE",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "M13 P-B: enterprise-tier requests per window (default 6000)."
+  },
+  {
+    "name": "RATE_LIMIT_TIER_FREE",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "M13 P-B: free-tier requests per window (default 60)."
+  },
+  {
+    "name": "RATE_LIMIT_TIER_PREMIUM",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "M13 P-B: premium-tier requests per window (default 1200)."
+  },
+  {
+    "name": "RATE_LIMIT_TIER_PRO",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "M13 P-B: pro-tier requests per window (default 600)."
+  },
+  {
+    "name": "RATE_LIMIT_TIER_WINDOW_SECONDS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "M13 P-B: shared rate-limit window seconds for all tiers (default 60)."
+  },
+  {
+    "name": "RATE_LIMIT_WARN_RATIO",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "M13 P-B: near-limit warning threshold ratio (default 0.8)."
+  },
+  {
+    "name": "REDIS_KEY_PREFIX",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "REDIS_PASSWORD",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "REDIS_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "CONTROL_PLANE_REDIS_URL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "mcp"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Dedicated Control-Plane Redis REST URL; when set it pairs with CONTROL_PLANE_REDIS_TOKEN (never mixed with UPSTASH_REDIS_REST_TOKEN)."
+  },
+  {
+    "name": "CONTROL_PLANE_REDIS_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "mcp"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Dedicated Control-Plane Redis/Upstash token (#1694)."
+  },
+  {
+    "name": "RESEND_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "RETRY_BUDGET_MAX_TOKENS",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SAFETY_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SECONDARY_SERVICE_ACCOUNT_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SECRET",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SECRET_BACKEND",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SECRET_CACHE_TTL",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SECRET_IDS",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SECRET_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SENDGRID_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SAMBANOVA_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "API key for SambaNova Cloud provider key pool."
+  },
+  {
+    "name": "SENTRY_AUTH_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SMTP_PASSWORD",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "STRIPE_SECRET_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "STRIPE_WEBHOOK_SECRET",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SUPABASE_ACCESS_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SUPABASE_ANON_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SUPABASE_SERVICE_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SUPREMEAI_ADMIN_TOTP_SECRET",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "MCP_ADMIN_TOTP_SECRET",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Admin/supremeadmin TOTP step-up verification secret for MCP Tower (#1135)."
+  },
+  {
+    "name": "SUPREMEAI_CREDENTIAL_ENC_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SUPREMEAI_EMAIL_PASSWORD",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "SUPREMEAI_SOLVER_API_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "TEST_ADMIN_PASSWORD",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "TWILIO_AUTH_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "UPSTASH_REDIS_REST_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "UPSTASH_REDIS_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "VERCEL_OIDC_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "VERCEL_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "WS_AUTH_WINDOW_SECONDS",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "WS_MAX_AUTH_ATTEMPTS",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation (P5) — heuristic default, needs manual review."
+  },
+  {
+    "name": "RESEND_FROM_EMAIL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation."
+  },
+  {
+    "name": "RETRY_BUDGET_REFILL_RATE",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation."
+  },
+  {
+    "name": "RUNPOD_API_URL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation."
+  },
+  {
+    "name": "SANDBOX_PAYLOAD",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Auto-classified by CI drift remediation."
+  },
+  {
+    "name": "MODEL_CODING",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "LLM model override for code generation tasks (e.g. groq/llama-3.3-70b-versatile)."
+  },
+  {
+    "name": "MODEL_REASONING",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "LLM model override for reasoning/complex tasks."
+  },
+  {
+    "name": "MODEL_VISION",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "LLM model override for vision/multimodal tasks."
+  },
+  {
+    "name": "MODEL_CHAT",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "LLM model override for general chat tasks."
+  },
+  {
+    "name": "MODEL_GENERAL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "LLM model override for general-purpose tasks."
+  },
+  {
+    "name": "MODEL_MULTILINGUAL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "LLM model override for multilingual/Bengali tasks."
+  },
+  {
+    "name": "EMBEDDING_MODEL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Embedding model for pgvector/memory store (e.g. text-embedding-3-small)."
+  },
+  {
+    "name": "ROUTE_LADDER_SIMPLE",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "CSV of models for simple-complexity routing ladder."
+  },
+  {
+    "name": "ROUTE_LADDER_MEDIUM",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "CSV of models for medium-complexity routing ladder."
+  },
+  {
+    "name": "ROUTE_LADDER_COMPLEX",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "CSV of models for complex-complexity routing ladder."
+  },
+  {
+    "name": "ADMIN_ENFORCE_TOTP",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Controls whether TOTP MFA is enforced for admin authentication or optional."
+  },
+  {
+    "name": "ADMIN_TOKEN",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Static ops/service-to-service fallback authentication token for ecosystem admin."
+  },
+  {
+    "name": "BAI_API_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ai",
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "API key for BAI AI provider."
+  },
+  {
+    "name": "BYNARA_API_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ai",
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "API key for Bynara AI provider."
+  },
+  {
+    "name": "BENGALI_CHARS_PER_TOKEN",
+    "classes": [
+      "optional",
+      "public"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend",
+      "i18n"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Expected characters per token ratio for Bengali script text."
+  },
+  {
+    "name": "BROWSER_CREDENTIALS_ENCRYPTION_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "AES-GCM encryption key for browser-saved credentials vault."
+  },
+  {
+    "name": "CLOUDFLARE_GLOBAL_API_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Primary Cloudflare global API key for DNS/edge federation."
+  },
+  {
+    "name": "CLOUDFLARE_SECONDARY_GLOBAL_API_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Secondary Cloudflare global API key for DNS/edge pool federation."
+  },
+  {
+    "name": "CLOUDFLARE_TERTIARY_GLOBAL_API_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Tertiary Cloudflare global API key for DNS/edge pool federation."
+  },
+  {
+    "name": "CLOUDFLARE_QUATERNARY_GLOBAL_API_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Quaternary Cloudflare global API key for DNS/edge pool federation."
+  },
+  {
+    "name": "CLOUDFLARE_QUINARY_GLOBAL_API_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Quinary Cloudflare global API key for DNS/edge pool federation."
+  },
+  {
+    "name": "CLOUDFLARE_EMAIL",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Primary Cloudflare account email paired with its global API key (personal data: vault only, never logged)."
+  },
+  {
+    "name": "CLOUDFLARE_SECONDARY_EMAIL",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Secondary Cloudflare account email paired with its global API key (personal data: vault only, never logged)."
+  },
+  {
+    "name": "CLOUDFLARE_TERTIARY_EMAIL",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Tertiary Cloudflare account email paired with its global API key (personal data: vault only, never logged)."
+  },
+  {
+    "name": "CLOUDFLARE_QUATERNARY_EMAIL",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Quaternary Cloudflare account email paired with its global API key (personal data: vault only, never logged)."
+  },
+  {
+    "name": "CLOUDFLARE_QUINARY_EMAIL",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Quinary Cloudflare account email paired with its global API key (personal data: vault only, never logged)."
+  },
+  {
+    "name": "CLOUDFLARE_SECONDARY_ACCOUNT_ID",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Secondary Cloudflare account ID for edge pool federation."
+  },
+  {
+    "name": "CLOUDFLARE_TERTIARY_ACCOUNT_ID",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Tertiary Cloudflare account ID for edge pool federation."
+  },
+  {
+    "name": "CLOUDFLARE_QUATERNARY_ACCOUNT_ID",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Quaternary Cloudflare account ID for edge pool federation."
+  },
+  {
+    "name": "CLOUDFLARE_QUINARY_ACCOUNT_ID",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Quinary Cloudflare account ID for edge pool federation."
+  },
+  {
+    "name": "CLOUDFLARE_DNS_API_TOKEN",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Scoped Cloudflare API token with Zone.DNS edit permissions."
+  },
+  {
+    "name": "CLOUDFLARE_WORKERS_API_TOKEN",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Scoped Cloudflare API token for Cloudflare Workers deployments."
+  },
+  {
+    "name": "CLOUDFLARE_ZONE_ID",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Cloudflare DNS zone ID for supremeai domains."
+  },
+  {
+    "name": "COHERE_API_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ai",
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "API key for Cohere model provider."
+  },
+  {
+    "name": "ECOSYSTEM_JWT_SECRET",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "JWT signing secret for ecosystem microservice communication."
+  },
+  {
+    "name": "ECOSYSTEM_REQUIRE_AUTH",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Whether ecosystem microservices enforce JWT authentication."
+  },
+  {
+    "name": "ECOSYSTEM_TOKEN_TTL_SECONDS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Time-to-live for ecosystem auth tokens in seconds."
+  },
+  {
+    "name": "ELEVENLABS_API_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend",
+      "voice"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "API key for ElevenLabs text-to-speech service."
+  },
+  {
+    "name": "GITHUB_API_TOKEN",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra",
+      "mcp"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "GitHub personal access token for MCP GitHub integration."
+  },
+  {
+    "name": "HF_API_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ai",
+      "backend"
+    ],
+    "aliases": [
+      "HUGGINGFACE_API_KEY"
+    ],
+    "required_when": null,
+    "description": "HuggingFace Hub API token for hosted open-source models."
+  },
+  {
+    "name": "INFISICAL_SECRET_PATH",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "infra",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Subpath within Infisical project vault to read secrets from."
+  },
+  {
+    "name": "INTERNAL_API_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Shared secret key for internal background worker communication."
+  },
+  {
+    "name": "MCP_ADMIN_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend",
+      "mcp"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Admin secret key for MCP control-plane management endpoints."
+  },
+  {
+    "name": "MCP_API_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend",
+      "mcp"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Client API key for Model Context Protocol bridge access."
+  },
+  {
+    "name": "MISSION_CONTROL_API_TOKEN",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "apps",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "API token for SupremeAI Mission Control dashboard."
+  },
+  {
+    "name": "MISTRAL_API_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ai",
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "API key for Mistral AI provider."
+  },
+  {
+    "name": "NEON_API_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend",
+      "mcp"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "API key for Neon Serverless Postgres MCP tool."
+  },
+  {
+    "name": "E2B_API_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend",
+      "mcp"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "API key for E2B cloud code sandbox MCP tools."
+  },
+  {
+    "name": "LAUNCHDARKLY_API_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend",
+      "mcp"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "API key for LaunchDarkly feature flag MCP tools."
+  },
+  {
+    "name": "TRIGGER_SECRET_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend",
+      "mcp"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Secret key for Trigger.dev background task MCP tool."
+  },
+  {
+    "name": "UPTIMEROBOT_API_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend",
+      "mcp"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "API key for UptimeRobot monitor status MCP tool."
+  },
+  {
+    "name": "OLLAMA_API_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ai",
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Optional API key / authorization token for remote Ollama instances."
+  },
+  {
+    "name": "ORIGIN_VERIFY_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Cloudflare origin verification key/secret for reverse proxy validation."
+  },
+  {
+    "name": "RENDER_API_KEY_1",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "deploy",
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Primary Render API key for multi-account pool orchestration."
+  },
+  {
+    "name": "RENDER_API_KEY_2",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "deploy",
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Secondary Render API key for multi-account pool orchestration."
+  },
+  {
+    "name": "RENDER_API_KEY_3",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "deploy",
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Tertiary Render API key for multi-account pool orchestration."
+  },
+  {
+    "name": "RENDER_API_KEY_4",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "deploy",
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Quaternary Render API key for multi-account pool orchestration."
+  },
+  {
+    "name": "RENDER_API_KEY_BACKUP",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "deploy",
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Backup Render API key for disaster recovery."
+  },
+  {
+    "name": "RENDER_PREFLIGHT_TOKEN",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "deploy",
+      "infra"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Preflight verification token for Render deployment readiness."
+  },
+  {
+    "name": "SUPREMEAI_BACKUP_ENCRYPTION_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "infra",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Passphrase/key for encrypting automated offsite database backups."
+  },
+  {
+    "name": "TOGETHER_API_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ai",
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "API key for Together AI provider."
+  },
+  {
+    "name": "TOWER_ADMIN_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "apps",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Admin secret for Mission Control Tower backend service."
+  },
+  {
+    "name": "TOWER_AUTH_TOKEN",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "client",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Authentication token for node client connecting to Tower service."
+  },
+  {
+    "name": "V0_API_KEY",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ai",
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "API key for V0 / v0.dev generation service."
+  },
+  {
+    "name": "VITE_FIREBASE_AUTH_URL",
+    "classes": [
+      "optional",
+      "public"
+    ],
+    "sources": [
+      "build",
+      "env"
+    ],
+    "scopes": [
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Custom Firebase auth domain or emulator URL for frontend health checks."
+  },
+  {
+    "name": "VITE_UPSTASH_REDIS_REST_TOKEN",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "build",
+      "env"
+    ],
+    "scopes": [
+      "frontend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "REST token for Upstash Redis cache access from edge/frontend."
+  },
+  {
+    "name": "WORKER_AUTH_TOKEN",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Authentication token for distributed worker nodes."
+  },
+  {
+    "name": "SMOKE_PASSWORD",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "ci",
+      "security"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Password for staging/production smoke runner authentication."
+  },
+  {
+    "name": "ROUTEME_API_KEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "RouteMe routing API key; optional, only used when the RouteMe provider is enabled."
+  },
+  {
+    "name": "DISCORD_OTP_WEBHOOK_URL",
+    "classes": [
+      "optional",
+      "secret"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Discord webhook that delivers OTP notifications; unset means OTP delivery is skipped."
+  },
+  {
+    "name": "ADMIN_NOTIFICATION_EMAIL",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env",
+      "vault"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Recipient address for admin/OTP notifications."
+  },
+  {
+    "name": "SMOKE_SKIP_AUTH",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "code_default",
+      "env"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Whether to skip authentication checks during smoke test suites."
+  },
+  {
+    "name": "ADMIN_ENDPOINT_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in ci; classified from a repo-wide env scan."
+  },
+  {
+    "name": "ADMIN_PASSKEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in gateway; classified from a repo-wide env scan."
+  },
+  {
+    "name": "ADMIN_PASSWORD",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in gateway; classified from a repo-wide env scan."
+  },
+  {
+    "name": "ADMIN_PASSWORD_HASH",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in gateway; classified from a repo-wide env scan."
+  },
+  {
+    "name": "ADMIN_TOTP_SECRET",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway",
+      "infrastructure"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in gateway, infrastructure; classified from a repo-wide env scan."
+  },
+  {
+    "name": "AGENT_PR_HELPER_PRIVATE_KEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in ci; classified from a repo-wide env scan."
+  },
+  {
+    "name": "BRAIN_AUTH_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in backend; classified from a repo-wide env scan."
+  },
+  {
+    "name": "BRIDGE_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in ci; classified from a repo-wide env scan."
+  },
+  {
+    "name": "BROWSER_CREDENTIALS_FAIL_CLOSED",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "boolean flag selecting fail-closed credential resolution, not a credential"
+  },
+  {
+    "name": "BROWSER_SERVICE_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in backend; classified from a repo-wide env scan."
+  },
+  {
+    "name": "BROWSER_VAULT_KEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in backend; classified from a repo-wide env scan."
+  },
+  {
+    "name": "CHAT_FIRST_TOKEN_TIMEOUT_S",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "float seconds; a latency budget, not a credential — matched the SENSITIVE regex on 'TOKEN'"
+  },
+  {
+    "name": "VISION_ROUTE_DEADLINE_S",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "float seconds; end-to-end multimodal (vision) failover deadline — রুট-কজ ফিক্স 2026-12-07: ছবিসহ রিকোয়েস্ট text-lane 1.5-2.5s envelope-এ মারা যেত; ডিফল্ট 60s, latency budget (credential নয়)"
+  },
+  {
+    "name": "VISION_FIRST_TOKEN_TIMEOUT_S",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "float seconds; vision candidate first-token budget (TOKEN নামে থাকলেও credential নয় — SENSITIVE regex false-positive, CHAT_FIRST_TOKEN_TIMEOUT_S-এর মতোই)"
+  },
+  {
+    "name": "CREDENTIAL_MASTER_KEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "browser",
+      "test"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in browser, test; classified from a repo-wide env scan."
+  },
+  {
+    "name": "CUSTOMER_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in ci; classified from a repo-wide env scan."
+  },
+  {
+    "name": "EVALUATOR_MAX_KEYS_PER_PROVIDER",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in ci; classified from a repo-wide env scan."
+  },
+  {
+    "name": "GEMINI_WEB_PASSWORD",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "browser"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in browser; classified from a repo-wide env scan."
+  },
+  {
+    "name": "GH_FALLBACK_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in ci; classified from a repo-wide env scan."
+  },
+  {
+    "name": "GITHUB_APP_PRIVATE_KEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in ci; classified from a repo-wide env scan."
+  },
+  {
+    "name": "GITHUB_READONLY_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in backend; classified from a repo-wide env scan."
+  },
+  {
+    "name": "GITHUB_WEBHOOK_SECRET",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in backend; classified from a repo-wide env scan."
+  },
+  {
+    "name": "GRAPHIPHY_API_KEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "infrastructure"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in infrastructure; classified from a repo-wide env scan."
+  },
+  {
+    "name": "GRAPIPHY_API_KEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "infrastructure"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in infrastructure; classified from a repo-wide env scan."
+  },
+  {
+    "name": "GUEST_TOKEN_TTL_SECONDS",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "integer seconds; TTL bound for guest JWTs, not a credential"
+  },
+  {
+    "name": "HARNESS_API_KEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "infrastructure"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in infrastructure; classified from a repo-wide env scan."
+  },
+  {
+    "name": "HARNESS_API_KEY_NILOYJOY7",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "infrastructure"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "legacy per-user Harness key; the adapter prefers HARNESS_API_KEY and falls back here"
+  },
+  {
+    "name": "INFISICAL_GEMINI_COOKIES_SECRET",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "browser"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in browser; classified from a repo-wide env scan."
+  },
+  {
+    "name": "KAGGLE_API_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in ci; classified from a repo-wide env scan."
+  },
+  {
+    "name": "KAGGLE_API_TOKENS",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in ci; classified from a repo-wide env scan."
+  },
+  {
+    "name": "KAGGLE_CRON_SECRET",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in backend; classified from a repo-wide env scan."
+  },
+  {
+    "name": "KAGGLE_KEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "ci",
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in ci, gateway; classified from a repo-wide env scan."
+  },
+  {
+    "name": "LLM_PROVIDER_KEYS",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in backend; classified from a repo-wide env scan."
+  },
+  {
+    "name": "LOVABLE_API_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in backend; classified from a repo-wide env scan."
+  },
+  {
+    "name": "MCP_CLIENT_REGISTRY_KEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "infrastructure"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in infrastructure; classified from a repo-wide env scan."
+  },
+  {
+    "name": "MCP_SUPERADMIN_KEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in gateway; classified from a repo-wide env scan."
+  },
+  {
+    "name": "MCP_TOWER_AUTH_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in ci; classified from a repo-wide env scan."
+  },
+  {
+    "name": "MCP_TOWER_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend",
+      "ci"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in backend, ci; classified from a repo-wide env scan."
+  },
+  {
+    "name": "METRICS_SCRAPE_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in gateway; classified from a repo-wide env scan."
+  },
+  {
+    "name": "MOCK_SECRET_TEST",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "ci"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "fixture value written by deploy_preflight_guard at runtime to exercise the secret scanner; never a real secret"
+  },
+  {
+    "name": "QA_ADMIN_PASSWORD",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "test"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "QA fixture password for the test suite"
+  },
+  {
+    "name": "QA_ADMIN_TOTP_SECRET",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "test"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "QA fixture TOTP secret for the test suite"
+  },
+  {
+    "name": "QA_CUSTOMER_PASSWORD",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "test"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "QA fixture customer password for the test suite"
+  },
+  {
+    "name": "RENDER_API_KEY_PAYKARI",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend",
+      "ci",
+      "infrastructure"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in backend, ci, infrastructure; classified from a repo-wide env scan."
+  },
+  {
+    "name": "SSE_FIRST_TOKEN_TIMEOUT_S",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "float seconds; first-token latency budget for the SSE route, not a credential"
+  },
+  {
+    "name": "STEALTH_WEBHOOK_SECRET",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "browser",
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in browser, gateway; classified from a repo-wide env scan."
+  },
+  {
+    "name": "STRIPE_API_KEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in backend; classified from a repo-wide env scan."
+  },
+  {
+    "name": "SUPREMEAI_AI_MEMORY_RECALL",
+    "classes": [
+      "public"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Phase 0.2 recall kill-switch: set to 0 to stop the gateway from fetching ai_verified_memories (Supabase) for the untrusted context block. Fetch is best-effort and fails open; this switch is for ops, not correctness."
+  },
+  {
+    "name": "SUPREMEAI_URL_OPEN",
+    "classes": [
+      "public"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "URL-open kill-switch (issue #970 follow-up): set to 0 to stop the gateway from fetching user-shared pages via the SSRF-safe scraper; page content stays untrusted context data. Fail-open; this switch is for ops."
+  },
+  {
+    "name": "SUPREMEAI_WEB_GROUNDING",
+    "classes": [
+      "public"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Web grounding kill-switch (issue #970): set to 0 to stop the gateway from running the SSOT web_search for fresh-info questions; results stay untrusted context data. Fail-open; this switch is for ops, not correctness."
+  },
+  {
+    "name": "SUPREMEAI_ADMIN_BOOTSTRAP_SECRET",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in gateway; classified from a repo-wide env scan."
+  },
+  {
+    "name": "SUPREMEAI_ADMIN_LOGIN_PASSWORD",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in gateway; classified from a repo-wide env scan."
+  },
+  {
+    "name": "SUPREMEAI_ADMIN_PASSWORD",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in gateway; classified from a repo-wide env scan."
+  },
+  {
+    "name": "SUPREMEAI_API_KEYS",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in gateway; classified from a repo-wide env scan."
+  },
+  {
+    "name": "SUPREMEAI_API_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in backend; classified from a repo-wide env scan."
+  },
+  {
+    "name": "SUPREMEAI_CLOUD_SANDBOX_KEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in backend; classified from a repo-wide env scan."
+  },
+  {
+    "name": "SUPREMEAI_GITHUB_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend",
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in backend, gateway; classified from a repo-wide env scan."
+  },
+  {
+    "name": "SUPREMEAI_MASTER_KEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in gateway; classified from a repo-wide env scan."
+  },
+  {
+    "name": "SUPREMEAI_OPERATOR_KEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in gateway; classified from a repo-wide env scan."
+  },
+  {
+    "name": "SUPREMEAI_SUPERADMIN_KEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in gateway; classified from a repo-wide env scan."
+  },
+  {
+    "name": "SUPREME_EVAL_TOKEN",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "evals"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "token the eval harness uses to call the API in CI"
+  },
+  {
+    "name": "SUPREME_SEARCH_BRAVE_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "test"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Brave search key referenced by tests"
+  },
+  {
+    "name": "SUPREME_SEARCH_TAVILY_KEY",
+    "classes": [
+      "conditional",
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "test"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Tavily search key referenced by tests"
+  },
+  {
+    "name": "TELEGRAM_WEBHOOK_SECRET",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in gateway; classified from a repo-wide env scan."
+  },
+  {
+    "name": "TOWER_ADMIN_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in backend; classified from a repo-wide env scan."
+  },
+  {
+    "name": "UPSTASH_REDIS_QUATERNARY_REST_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "infrastructure"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in infrastructure; classified from a repo-wide env scan."
+  },
+  {
+    "name": "UPSTASH_REDIS_QUINARY_REST_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "infrastructure"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in infrastructure; classified from a repo-wide env scan."
+  },
+  {
+    "name": "UPSTASH_REDIS_SECONDARY_REST_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "infrastructure"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in infrastructure; classified from a repo-wide env scan."
+  },
+  {
+    "name": "UPSTASH_REDIS_TERTIARY_REST_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "infrastructure"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in infrastructure; classified from a repo-wide env scan."
+  },
+  {
+    "name": "UPSTREAM_WEBHOOK_SECRET",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "gateway"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in gateway; classified from a repo-wide env scan."
+  },
+  {
+    "name": "WEBSHARE_API_KEY",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "browser"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in browser; classified from a repo-wide env scan."
+  },
+  {
+    "name": "ZCODE_MCP_TOKEN",
+    "classes": [
+      "secret"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "backend"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Security-sensitive credential read in backend; classified from a repo-wide env scan."
+  }
+]
