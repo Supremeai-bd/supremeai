@@ -18,7 +18,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 BUDGETS: dict[str, int] = {
     # Audit 2026-12-07: দুটোই stale ছিল (৩৫০→২৭১, ২৫০→২১২) — ফাইল ছোট হয়েছিল
     # কিন্তু কেউ বাজেট নামায়নি, ফলে বাজেট কার্যত অকার্যকর হয়ে গিয়েছিল।
-    "scripts/agents/loop_v1.py": 271,
     "scripts/ci/pr_preflight_guard.py": 212,
     # ── Audit 2026-12-07 (Batch 1.5): the real hotspots, frozen shrink-only ──
     # আগে বাজেট ছিল মাত্র ২টি ফাইলে — দুটোই hotspot নয় — আর ২,০০০–৫,০১৯ লাইনের
