@@ -40,7 +40,7 @@ def test_guardian_and_fatal_are_parallel_before_expensive_jobs():
     assert JOBS["guardian-preflight"]["needs"] == ["resolve-execution-tier"]
     assert JOBS["fatal-gate"]["needs"] == ["resolve-execution-tier"]
     for name in ("fast-gate", "runtime-readiness", "codeql", "edge-gateway-gate",
-                 "syntax-and-governance-gate", "golden-eval-harness",
+                 "syntax-and-governance-gate",
                  "render-heavy-gate-fallback", "render-heavy-gate"):
         assert {"guardian-preflight", "fatal-gate"} <= ancestors(name)
     # বাংলা: expensive siblings একে অন্যের শেষ হওয়ার জন্য অকারণে অপেক্ষা করে না।
@@ -627,18 +627,16 @@ def test_waiting_pr_run_is_triage_only():
     assert str(JOBS["sync-deployment-config-check"]["if"]).startswith("!cancelled()")
 
 
-def test_live_golden_eval_runs_after_the_render_deploy():
-    # বাংলা: main push-এ eval deploy-এর আগে চললে পুরনো build মাপে (run 47689396398:
-    # eval 19:07, core deploy শেষ 19:10 → stale HTTP 500)। PR/schedule-এ deploy skipped,
-    # তাই !cancelled() ছাড়া eval কখনো চলবে না।
-    gate = JOBS["golden-eval-gate"]
-    assert "deploy-render-services" in gate["needs"]
+def test_live_golden_eval_runs_in_nightly_ops():
+    import yaml
+    assert "golden-eval-harness" not in JOBS
+    assert "golden-eval-gate" not in JOBS
+    ops_jobs = yaml.safe_load((ROOT / ".github" / "workflows" / "ops-maintenance.yml").read_text(encoding="utf-8"))["jobs"]
+    gate = ops_jobs["golden-eval-gate"]
     assert "golden-eval-harness" in gate["needs"]
     assert "!cancelled()" in gate["if"]
     assert "needs.golden-eval-harness.result == 'success'" in gate["if"]
     step = next(s for s in gate["steps"] if s.get("name", "").startswith("Live golden eval"))
-    assert step["env"]["DEPLOY_RESULT"] == "${{ needs.deploy-render-services.result }}"
-    assert '"$DEPLOY_RESULT" = "failure"' in step["run"]
     assert "::error title=Live golden eval config error::" in step["run"]
 
 
