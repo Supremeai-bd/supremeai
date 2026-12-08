@@ -38,7 +38,6 @@ BUDGETS: dict[str, int] = {
     # the module it was extracted from.
     "core/config_specs_data.py": 70,
     "gateway/service/frontend_compat.py": 2278,
-    "infrastructure/mcp-control-plane/src/tools/bridge.tools.ts": 2215,
 }
 
 def check_budgets() -> list[str]:
