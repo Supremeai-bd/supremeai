@@ -1644,6 +1644,7 @@ def update_readme(report: Report) -> bool:
 
 def build_json(report: Report) -> dict:
     total = len(report.modules)
+    _cycles = find_cycles(report)
     return {
         "generated_by": "scripts/ci/architecture_gap_guardian.py",
         "derivation": {
@@ -1665,6 +1666,13 @@ def build_json(report: Report) -> dict:
             "reachable": len(report.reachable),
             "unreachable": len(report.unreachable),
             "reachable_pct": round(100.0 * len(report.reachable) / total, 1) if total else 0.0,
+        },
+        # Circular dependencies (audit 2026-12-07, Batch 2). Lives in this same
+        # artifact on purpose — no second registry file to drift out of date.
+        "cycles": {
+            "count": len(_cycles),
+            "modules": sum(len(c) for c in _cycles),
+            "components": [{"size": len(c), "members": c} for c in _cycles],
         },
         "gaps": {
             # A live import or mount-table entry naming a module that is gone.
@@ -1711,6 +1719,129 @@ def check_against_baseline(report: Report, baseline: Optional[dict]) -> List[str
         return []
     allowed = set(baseline.get("unreachable_modules", []))
     return sorted(set(report.unreachable) - allowed)
+
+
+# ── Circular-dependency detection (audit 2026-12-07, Batch 2) ────────────────
+# বাংলা: `.importlinter` contract বলতে পারে "A, B-কে import করবে না", কিন্তু
+# কোনো দুটি মডিউল ঘুরে-ফিরে একে-অনেকের ওপর নির্ভর করছে কি না তা বলতে পারে না।
+# আগে এই কাজটা একটা আলাদা circular-import mapper করত; সেটা duplicate হিসেবে
+# মুছে গেছে (audit)। তাই cycle detection যুক্তিসঙ্গতভাবে এই guardian-এরই কাজ —
+# এর কাছে import graph আগে থেকেই আছে (`report.edges`), নতুন parser লাগে না।
+#
+# পদ্ধতি: Tarjan-এর strongly-connected components (iterative — recursion limit
+# ঝুঁকি নেই, ২০০০+ মডিউলে recursive DFS Python-এ crash করত)। একই SCC-তে দুটি
+# ভিন্ন মডিউল থাকা মানেই সেখানে একটি cycle আছে।
+#
+# নীতি: existing cycle-কে baseline-এ freeze করা হয় (owner + reason সহ), ঠিক
+# unreachable_modules-এর মতোই। নতুন SCC = fail; existing SCC **বড় হলে** = fail।
+# অর্থাৎ ratchet দুই দিকেই: নতুন জট যোগ করা যাবে না, আর পুরোনোটা বাড়তে পারবে না।
+
+#: Tarjan DFS-এ deterministic অর্ডার (set iteration nondeterministic — JSON baseline-এ গোলমাল হতো)
+def find_cycles(report: "Report") -> List[List[str]]:
+    """Return strongly-connected components of size > 1, each sorted, list sorted.
+
+    Self-loops (``a -> a``) are excluded on purpose: a module importing itself is
+    usually a re-export or a guarded late import, and it never produces the
+    import-order breakage this guard exists to prevent.
+    """
+    outgoing: Dict[str, Set[str]] = defaultdict(set)
+    for edge in report.edges:
+        if edge.src in report.modules and edge.dst in report.modules and edge.src != edge.dst:
+            outgoing[edge.src].add(edge.dst)
+
+    index_of: Dict[str, int] = {}
+    lowlink: Dict[str, int] = {}
+    on_stack: Set[str] = set()
+    stack: List[str] = []
+    components: List[List[str]] = []
+    counter = 0
+
+    # Iterative Tarjan: each frame is (node, iterator over its sorted successors).
+    for root in sorted(outgoing):
+        if root in index_of:
+            continue
+        work: List[tuple] = [(root, iter(sorted(outgoing.get(root, ()))))]
+        index_of[root] = lowlink[root] = counter
+        counter += 1
+        stack.append(root)
+        on_stack.add(root)
+
+        while work:
+            node, successors = work[-1]
+            advanced = False
+            for nxt in successors:
+                if nxt not in index_of:
+                    index_of[nxt] = lowlink[nxt] = counter
+                    counter += 1
+                    stack.append(nxt)
+                    on_stack.add(nxt)
+                    work.append((nxt, iter(sorted(outgoing.get(nxt, ())))))
+                    advanced = True
+                    break
+                if nxt in on_stack:
+                    lowlink[node] = min(lowlink[node], index_of[nxt])
+            if advanced:
+                continue
+
+            work.pop()
+            if work:
+                parent = work[-1][0]
+                lowlink[parent] = min(lowlink[parent], lowlink[node])
+            if lowlink[node] == index_of[node]:
+                component: List[str] = []
+                while True:
+                    member = stack.pop()
+                    on_stack.discard(member)
+                    component.append(member)
+                    if member == node:
+                        break
+                if len(component) > 1:
+                    components.append(sorted(component))
+
+    components.sort(key=lambda c: (-len(c), c))
+    return components
+
+
+def cycles_from_baseline(baseline: Optional[dict]) -> List[List[str]]:
+    """Baseline-এ freeze করা cycles (list of member-lists)।"""
+    if not baseline:
+        return []
+    raw = baseline.get("known_cycles") or []
+    return [sorted(c) for c in raw if isinstance(c, list) and len(c) > 1]
+
+
+def check_cycles(report: "Report", baseline: Optional[dict]) -> List[str]:
+    """Return cycle regressions: brand-new SCCs, or existing SCCs that grew.
+
+    A baseline entry matches a current SCC when **all** its members are still in
+    the same SCC. If the current SCC has extra members, that is growth and it
+    fails — you may not quietly attach new modules to a known tangle.
+    """
+    current = find_cycles(report)
+    known = cycles_from_baseline(baseline)
+    if not known:
+        # No baseline yet: report every cycle, but do not fail (freeze step).
+        return []
+    regressions: List[str] = []
+    for component in current:
+        members = set(component)
+        matched = False
+        for frozen in known:
+            if set(frozen).issubset(members):
+                matched = True
+                if members - set(frozen):
+                    extra = sorted(members - set(frozen))
+                    regressions.append(
+                        f"{frozen[0]}… (+{len(extra)} new member(s): {', '.join(extra[:3])}"
+                        f"{'…' if len(extra) > 3 else ''})"
+                    )
+                break
+        if not matched:
+            regressions.append(
+                f"NEW cycle [{len(component)}]: {', '.join(component[:4])}"
+                f"{'…' if len(component) > 4 else ''}"
+            )
+    return regressions
 
 
 def check_dangling(report: Report, baseline: Optional[dict] = None) -> List[str]:
@@ -1891,6 +2022,42 @@ def self_test() -> int:
 
     check("hostname treated as a module path", not _is_dynamic_module_string("api.openai.com"))
 
+    # 5c. Circular-dependency detection (Batch 2). Proves the decision, not just
+    # that the function returns: a real 3-cycle is found and reported as ONE
+    # component, a linear chain is NOT a cycle, a self-loop is NOT a cycle, and
+    # the baseline matcher distinguishes "known" from "grew".
+    cyc = Report(modules={
+        "a": Path("a.py"), "b": Path("b.py"), "c": Path("c.py"),
+        "d": Path("d.py"), "e": Path("e.py"), "solo": Path("solo.py"),
+    })
+    cyc.edges = [
+        Edge("a", "b", "import"), Edge("b", "c", "import"), Edge("c", "a", "import"),  # cycle
+        Edge("d", "e", "import"),                                                     # chain, not a cycle
+        Edge("solo", "solo", "import"),                                               # self-loop
+    ]
+    found = find_cycles(cyc)
+    check("3-node cycle not detected", found == [["a", "b", "c"]])
+    check("linear chain reported as a cycle", not any("d" in comp for comp in found))
+    check("self-loop reported as a cycle", not any(comp == ["solo"] for comp in found))
+
+    # baseline matcher: frozen [a,b,c] matches; adding "d" to the component fails.
+    check("known cycle wrongly flagged as new", check_cycles(cyc, {"known_cycles": [["a", "b", "c"]]}) == [])
+    grew = Report(modules=dict(cyc.modules))
+    grew.edges = cyc.edges + [Edge("a", "d", "import"), Edge("d", "a", "import")]
+    grown = find_cycles(grew)
+    check("cycle growth not detected", any(len(comp) > 3 for comp in grown))
+    check(
+        "cycle growth not reported as regression",
+        len(check_cycles(grew, {"known_cycles": [["a", "b", "c"]]})) >= 1,
+    )
+    # No baseline at all => freeze step, report nothing as a regression.
+    check("empty baseline treated as regression", len(check_cycles(grew, {"known_cycles": []})) == 0)
+    # A frozen cycle that shares no members with the current one => NEW.
+    check(
+        "brand-new cycle not reported",
+        len(check_cycles(grew, {"known_cycles": [["d", "e"]]})) >= 1,
+    )
+
     # 6. Determinism: same input, same bytes.
     first = build_json(rep)
     second = build_json(rep)
@@ -1911,7 +2078,7 @@ def self_test() -> int:
     if failures:
         print(f"architecture_gap_guardian self-test: FAIL ({len(failures)} cases)")
         return 1
-    print(f"architecture_gap_guardian self-test: PASS ({6} cases)")
+    print(f"architecture_gap_guardian self-test: PASS")
     return 0
 
 
@@ -1987,6 +2154,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
             for ref in still_broken:
                 print(f"  • {ref}")
         regressions = check_against_baseline(report, baseline)
+        cycle_regressions = check_cycles(report, baseline)
         failed = False
 
         if dangling:
@@ -2003,6 +2171,15 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
             print(f"\nFAIL: {len(regressions)} module(s) became unreachable:")
             for name in regressions[:25]:
                 print(f"  • {name}")
+
+        # Circular-dependency ratchet (audit 2026-12-07, Batch 2): a NEW strongly-
+        # connected component, or a frozen one that gained members, fails here.
+        if cycle_regressions:
+            failed = True
+            print(f"\nFAIL: {len(cycle_regressions)} circular-dependency regression(s):")
+            for entry in cycle_regressions[:25]:
+                print(f"  • {entry}")
+            print("  (frozen inventory: scripts/ops/architecture_gap_baseline.json → known_cycles)")
 
         if report.entrypoints_missing and not report.entrypoints_missing[0].startswith("WARNING"):
             failed = True
@@ -2028,6 +2205,13 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
                 "— run `python scripts/ci/architecture_gap_guardian.py --write` to refresh."
             )
 
+        known_cycles = cycles_from_baseline(baseline)
+        if known_cycles:
+            print(
+                f"\nknown cycles frozen: {len(known_cycles)} "
+                f"({sum(len(c) for c in known_cycles)} module(s)) — shrink-only; "
+                "delete the entry when broken"
+            )
         if still_broken:
             print(
                 f"\nOK: no NEW dangling references and no new unreachable modules "

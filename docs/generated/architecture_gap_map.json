@@ -371,14 +371,14 @@
     ]
   },
   "graph": {
-    "modules": 1906,
-    "edges": 5326,
+    "modules": 1907,
+    "edges": 5332,
     "edge_kinds": {
       "dispatch": 259,
       "dynamic": 5,
       "import": 4308,
       "shell": 25,
-      "string": 729
+      "string": 735
     }
   },
   "entrypoints": {
@@ -430,9 +430,209 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1888,
+    "reachable": 1889,
     "unreachable": 18,
     "reachable_pct": 99.1
+  },
+  "cycles": {
+    "count": 16,
+    "modules": 114,
+    "components": [
+      {
+        "size": 20,
+        "members": [
+          "core.api.routes.admin_dashboard",
+          "core.api.routes.admin_dashboard.endpoints_approvals_mcp",
+          "core.api.routes.admin_dashboard.endpoints_backups",
+          "core.api.routes.admin_dashboard.endpoints_ci",
+          "core.api.routes.admin_dashboard.endpoints_command",
+          "core.api.routes.admin_dashboard.endpoints_config",
+          "core.api.routes.admin_dashboard.endpoints_crud",
+          "core.api.routes.admin_dashboard.endpoints_deploy",
+          "core.api.routes.admin_dashboard.endpoints_events",
+          "core.api.routes.admin_dashboard.endpoints_flags",
+          "core.api.routes.admin_dashboard.endpoints_gate",
+          "core.api.routes.admin_dashboard.endpoints_health",
+          "core.api.routes.admin_dashboard.endpoints_impersonate",
+          "core.api.routes.admin_dashboard.endpoints_metrics",
+          "core.api.routes.admin_dashboard.endpoints_router_cfg",
+          "core.api.routes.admin_dashboard.endpoints_secrets_health",
+          "core.api.routes.admin_dashboard.endpoints_security",
+          "core.api.routes.admin_dashboard.endpoints_security_memory",
+          "core.api.routes.admin_dashboard.endpoints_users",
+          "core.api.routes.admin_dashboard.endpoints_ws"
+        ]
+      },
+      {
+        "size": 16,
+        "members": [
+          "core.api.dependencies",
+          "core.api.deps",
+          "core.factory",
+          "core.integration_layer",
+          "core.llm.llm_gateway",
+          "core.llm.llm_gateway.completion",
+          "core.llm.llm_gateway.gateway",
+          "core.runtime.task_executor",
+          "core.runtime.task_runtime",
+          "core.self_evolution.fitness_engine",
+          "core.services.dynamic_planner",
+          "core.services.intent_deciphering",
+          "core.services.living_engine",
+          "core.services.memory_service",
+          "core.services.self_correction",
+          "core.skill_manager"
+        ]
+      },
+      {
+        "size": 14,
+        "members": [
+          "core.api.routes.browser",
+          "core.api.routes.browser._automation",
+          "core.api.routes.browser._cognitive",
+          "core.api.routes.browser._crown_jewel",
+          "core.api.routes.browser._learning",
+          "core.api.routes.browser._legacy_status",
+          "core.api.routes.browser._policy",
+          "core.api.routes.browser._render_proxy",
+          "core.api.routes.browser._scraping",
+          "core.api.routes.browser._session_store",
+          "core.api.routes.browser._surf_actions",
+          "core.api.routes.browser._surf_controls",
+          "core.api.routes.browser._tasks",
+          "core.api.routes.browser._url_permissions"
+        ]
+      },
+      {
+        "size": 13,
+        "members": [
+          "core.config",
+          "core.config_fields",
+          "core.config_validation",
+          "core.config_validator",
+          "core.errors.error_bus",
+          "core.messaging.event_bus",
+          "core.middleware.cors_policy",
+          "core.monitoring.logging",
+          "core.monitoring.logging_config",
+          "core.persistence.pooled_pg",
+          "core.secret_policy",
+          "core.security.infisical_loader",
+          "core.security.secret_vault"
+        ]
+      },
+      {
+        "size": 9,
+        "members": [
+          "scripts.ci.bandit_sast_guard",
+          "scripts.ci.bump_candidate_probe",
+          "scripts.ci.js_dep_cve_guard",
+          "scripts.ci.license_ssot_guard",
+          "scripts.ci.openapi_breaking_guard",
+          "scripts.ci.py_dep_cve_guard",
+          "scripts.ci.run_all_guards",
+          "scripts.ci.run_guards",
+          "scripts.ci.wiring_integrity_guard"
+        ]
+      },
+      {
+        "size": 8,
+        "members": [
+          "core.api.routers",
+          "core.api.routes.commandcenter",
+          "core.api.routes.maintenance",
+          "core.app",
+          "core.app_builder",
+          "core.lifespan",
+          "core.maintenance_pipeline",
+          "core.startup.services"
+        ]
+      },
+      {
+        "size": 5,
+        "members": [
+          "core.tools.social.teldrive_storage",
+          "core.tools.social.telegram_bot",
+          "core.tools.social.telegram_bot.admin_handlers",
+          "core.tools.social.telegram_bot.handler",
+          "core.tools.social.telegram_bot.router"
+        ]
+      },
+      {
+        "size": 5,
+        "members": [
+          "scripts.ci.ai_auto_approver",
+          "scripts.ci.ai_pr_evaluator",
+          "scripts.ci.merge_gate",
+          "scripts.ci.owner_approval",
+          "scripts.ci.tiny_brain_pr_guard"
+        ]
+      },
+      {
+        "size": 5,
+        "members": [
+          "scripts.ci.ai_memory_write_guard",
+          "scripts.ci.ingest_pr_knowledge",
+          "scripts.ci.promote_decision_record",
+          "scripts.ci.supabase_rest",
+          "scripts.ci.verify_decision_records"
+        ]
+      },
+      {
+        "size": 4,
+        "members": [
+          "core.adaptive_engine.intent_parser",
+          "core.brain.model_router",
+          "core.service_container",
+          "core.services"
+        ]
+      },
+      {
+        "size": 3,
+        "members": [
+          "core.automation.execution_recorder",
+          "core.orchestration.capability_adapters",
+          "core.orchestration.conversation_orchestrator"
+        ]
+      },
+      {
+        "size": 3,
+        "members": [
+          "core.evolution.artifact_integrity",
+          "core.evolution.change_proposal",
+          "core.security.governance_policy"
+        ]
+      },
+      {
+        "size": 3,
+        "members": [
+          "core.optimization.optimized_redis_client",
+          "core.resilience.circuit_breaker",
+          "core.services.config_service"
+        ]
+      },
+      {
+        "size": 2,
+        "members": [
+          "core.api.routes.email",
+          "core.tools.social.email_agent"
+        ]
+      },
+      {
+        "size": 2,
+        "members": [
+          "core.circles.bootstrap",
+          "core.circles.governance_core"
+        ]
+      },
+      {
+        "size": 2,
+        "members": [
+          "core.database.control_plane_client",
+          "core.database.supabase_client"
+        ]
+      }
+    ]
   },
   "gaps": {
     "dangling_references": [],
@@ -465,6 +665,8 @@
       "core.api.routes.websocket_hitl -> jwt",
       "core.api.routes.websocket_voice -> jwt",
       "core.code_indexer -> numpy",
+      "core.config -> pydantic_settings",
+      "core.config_fields -> pydantic_settings",
       "core.ecosystem.standalone_app -> sse_starlette.sse",
       "core.embeddings -> sentence_transformers",
       "core.errors.error_remediation -> sentence_transformers",
@@ -491,7 +693,11 @@
       "core.messaging.nats_messaging -> nats.errors",
       "core.messaging.nats_messaging -> nats.js.errors",
       "core.models.ai_memory -> pgvector.sqlalchemy",
+      "core.observability.otel_facade -> opentelemetry",
+      "core.observability.otel_facade -> opentelemetry.sdk.trace",
+      "core.observability.otel_facade -> opentelemetry.sdk.trace.export",
       "core.observability.posthog_client -> posthog",
+      "core.observability.telemetry -> opentelemetry.exporter.otlp.proto.http.trace_exporter",
       "core.scripts.import_knowledge_base -> psycopg2",
       "core.scripts.migrate_files_to_db -> psycopg2",
       "core.search -> ddgs",
@@ -535,7 +741,7 @@
       "scripts.ci.pii_redaction_gap_probe -> presidio_analyzer",
       "scripts.ops.master_health_check -> psycopg2"
     ],
-    "unverified_count": 96,
+    "unverified_count": 102,
     "unverified_is_environment_dependent": true,
     "string_hints": [
       "core.circles.centers.browser_center -> browser.session.close",
