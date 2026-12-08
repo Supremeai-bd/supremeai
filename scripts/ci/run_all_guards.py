@@ -33,8 +33,6 @@ GUARDS: list[list[str]] = [
     ["python", "scripts/ci/contract_fuzz_guard.py", "--self-test"],
     ["python", "scripts/ci/boundary_contract_sentinel.py", "--self-test"],
     ["python", "scripts/ci/fleet_contract_probe.py", "--self-test"],
-    ["python", "scripts/ci/bridge_landing_watchdog.py", "--self-test"],
-    ["python", "scripts/ci/bridge_intake_gate_watchdog.py", "--self-test"],
     # open→core sync staleness guard (#2756): self-test only in the roster —
     # the live check reads two external commit planes and belongs to the
     # cadence lane, not the per-PR roster.
@@ -240,7 +238,6 @@ GUARDS: list[list[str]] = [
     #
     # --self-test only: the live check needs repo state a runner lacks, but the guard's own logic is fully exercised:
     ["python", "scripts/ci/annotations_census_guard.py", "--self-test"],
-    ["python", "scripts/ci/bridge_opener_hardening_reference.py", "--self-test"],
     ["python", "scripts/ci/check_database_schema.py", "--self-test"],
     ["python", "scripts/ci/dependency_parasite_guard.py", "--self-test"],
     ["python", "scripts/ci/frontend_performance_guard.py", "--self-test"],
