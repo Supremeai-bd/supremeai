@@ -38,3 +38,32 @@ def test_derive_github_status_labels_reflects_live_github_state():
         pr_states={("supremeai", 10): {"mergeStateStatus": "BEHIND"}},
     )
     assert plan["set"][("supremeai", 10)] == ["queue:needs-update", "queue:rank-1"]
+
+
+def test_wake_falls_back_to_workflow_dispatch_when_rerun_fails(monkeypatch):
+    import json, subprocess
+    q = _load("sync_pr_queue_labels")
+    entries = [{"repo": "supremeai", "pr": 7}]
+    monkeypatch.setattr(q, "_pr_live_meta", lambda repo, pr: (set(), "MERGEABLE", False))
+    monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: json.dumps({
+        "headRefOid": "f" * 40,
+        "headRefName": "pr/3-guard-hygiene",
+        "isDraft": False,
+        "mergeStateStatus": "CLEAN",
+        "statusCheckRollup": [{"name": "PR Verification", "status": "COMPLETED", "conclusion": "SKIPPED"}],
+    }))
+    monkeypatch.setattr(q, "_gh", lambda args: json.dumps({"workflow_runs": [{"id": 48123133363}]}))
+    calls: list[list[str]] = []
+
+    def fake_call(cmd, **kw):
+        calls.append(cmd)
+        if cmd[:3] == ["gh", "run", "rerun"]:
+            raise subprocess.CalledProcessError(1, cmd)
+        return 0
+
+    monkeypatch.setattr(subprocess, "check_call", fake_call)
+    assert q.wake_waiting_eligible_prs(entries, "supremeai") == [7]
+    assert calls == [
+        ["gh", "run", "rerun", "48123133363", "--repo", "Supremeai-bd/supremeai"],
+        ["gh", "workflow", "run", "unified-pipeline.yml", "--repo", "Supremeai-bd/supremeai", "--ref", "pr/3-guard-hygiene"],
+    ]
