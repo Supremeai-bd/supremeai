@@ -568,6 +568,16 @@ async def update_client(
     """
     tenant_id, _ = _hub_identity(user)
     actor = str(user.get("email") or user.get("sub") or "unknown")
+    # ক্রম-চুক্তি: টেন্যান্ট-স্কোপড 404 লুকআপ সর্বপ্রথম — cross-tenant অস্তিত্ব
+    # যেন কখনো step-up রেসপন্সে (403/503) ফাঁস না হয় ("404 (not 403)")।
+    client = await _get_tenant_client(session, tenant_id, client_id)
+
+    if body.role is None and body.provider is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Nothing to update: provide 'role' and/or 'provider'",
+        )
+
     _require_privileged_step_up(
         body.role,
         step_up_code=x_mcp_step_up,
@@ -576,13 +586,6 @@ async def update_client(
         action="update_client_role",
         target_id=client_id,
     )
-    client = await _get_tenant_client(session, tenant_id, client_id)
-
-    if body.role is None and body.provider is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Nothing to update: provide 'role' and/or 'provider'",
-        )
 
     if body.role is not None:
         client.role = body.role
