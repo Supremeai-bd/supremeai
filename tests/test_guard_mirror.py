@@ -105,3 +105,32 @@ def test_every_committed_baseline_pair_is_classified() -> None:
 
 
 # ── Batch 3b: the mirror must not be LFS-filtered ────────────────────────────
+def test_public_mirror_is_exempt_from_git_filters() -> None:
+    """public-mirror/ is transport, not storage.
+
+    Without the exemption, `*.png filter=lfs` from the global rules converts
+    public's real binaries into pointers on commit here. public_mirror_sync
+    refuses to push an unverifiable pointer, so a sync would either refuse
+    forever or repair one side with a pointer. Byte-equality is also the
+    loop-guard invariant, and a filter that rewrites bytes breaks it silently.
+
+    Measured when this was added: 63 *.png inside public-mirror/ were already
+    pointers (this clone has no LFS filter), i.e. they were being compared and
+    transported as opaque files by luck rather than by design.
+    """
+    import subprocess
+
+    result = subprocess.run(
+        ["git", "check-attr", "filter", "diff", "text", "--", "public-mirror/public/pwa-192x192.png"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    # 'unset' == attribute explicitly disabled for the path; 'unspecified' means
+    # no .gitattributes rule applies, which also works but is weaker.
+    for line in result.stdout.splitlines():
+        assert "unset" in line or "unspecified" in line, line
+    assert "filter: lfs" not in result.stdout, "public-mirror must never be LFS-filtered"
