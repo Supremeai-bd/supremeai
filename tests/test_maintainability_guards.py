@@ -168,7 +168,7 @@ def test_mirror_drift_guard_has_a_strict_mode() -> None:
     """``--strict`` is what turns the report into a gate."""
     source = (ROOT / "scripts" / "ci" / "mirror_drift_guard.py").read_text(encoding="utf-8")
     assert '"--strict"' in source or "'--strict'" in source
-    assert "if args.strict and drift:" in source, "strict mode no longer fails on drift"
+    assert "return 1 if args.strict else 0" in source, "strict mode no longer fails on drift"
 
 
 def test_mirror_drift_excludes_package_markers() -> None:
@@ -181,6 +181,86 @@ def test_mirror_drift_excludes_package_markers() -> None:
     source = (ROOT / "scripts" / "ci" / "mirror_drift_guard.py").read_text(encoding="utf-8")
     assert "BULKHEAD_TRIVIAL" in source
     assert '"__init__.py"' in source or "'__init__.py'" in source
+
+
+def test_mirror_drift_guard_cannot_compare_a_file_with_itself() -> None:
+    """Regression for the bug that made this guard decorative for months.
+
+    The old version walked ``scripts`` AND ``scripts/ops`` (a directory nested
+    inside ``scripts``), so every file was found twice and each "pair" was the
+    same path twice. Simulated drift was unreachable: 31 groups, 0 drifted,
+    always green. The guard must now reject a self-pair explicitly.
+    """
+    import tempfile
+
+    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    import mirror_drift_guard as mdg
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "a").mkdir()
+        (root / "a" / "x.py").write_text("same", encoding="utf-8")
+        selfpair = {
+            "entries": [
+                {"id": "t/self", "kind": "in-repo", "source_ssot": "a/**", "consumer": "a/**"}
+            ]
+        }
+        problems = mdg.check_registry(selfpair, root)
+        assert any("SELF_PAIR" in p for p in problems), problems
+
+
+def test_mirror_drift_guard_fails_on_real_drift() -> None:
+    """The browser/url_policy.py mirror is a real pair; drift must be caught.
+
+    This is the pair the old roots-based guard never looked at (it only scanned
+    scripts/**), even though the registry declared it.
+    """
+    import tempfile
+
+    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    import mirror_drift_guard as mdg
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "a").mkdir()
+        (root / "b").mkdir()
+        (root / "a" / "x.py").write_text("canonical", encoding="utf-8")
+        (root / "b" / "x.py").write_text("drifted", encoding="utf-8")
+        entry = {
+            "entries": [
+                {"id": "t/p", "kind": "in-repo", "source_ssot": "a/**", "consumer": "b/**"}
+            ]
+        }
+        assert any("DRIFT" in p for p in mdg.check_registry(entry, root))
+
+
+def test_mirror_drift_guard_honours_drift_check_false() -> None:
+    """A declaration that is not a pair must be skipped, not silently "pass".
+
+    ``scripts/ops/**`` lives inside ``scripts/**``; it is an ignore-glob
+    declaration for detect_new_duplicates, not a mirror with two sides.
+    """
+    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    import json as _json
+
+    import mirror_drift_guard as mdg
+
+    registry = _json.loads((ROOT / "scripts" / "ci" / "mirror_registry.json").read_text(encoding="utf-8"))
+    checked = {e["id"] for e in mdg.declared_pairs(registry)}
+    assert "in-repo/scripts-ops-mirror" not in checked
+    assert "in-repo/browser-url-policy" in checked
+
+
+def test_every_checked_mirror_pair_shares_a_basename() -> None:
+    """A declared pair with no shared filename is a registry fiction."""
+    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    import json as _json
+
+    import mirror_drift_guard as mdg
+
+    registry = _json.loads((ROOT / "scripts" / "ci" / "mirror_registry.json").read_text(encoding="utf-8"))
+    problems = mdg.check_registry(registry, ROOT)
+    assert problems == [], problems
 
 
 # ── Batch 1.1: the import-contract gate must fail closed ─────────────────────
