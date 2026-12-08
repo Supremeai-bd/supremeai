@@ -10316,12 +10316,6 @@
       "severity": "low"
     },
     {
-      "file": "scripts/agents/check_slot_registry_drift.py",
-      "line": 131,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "scripts/agents/continuous_agent_loop.py",
       "line": 454,
       "type": "except-no-log",

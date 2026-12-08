@@ -54,11 +54,7 @@ on:
     # Daily health report shares the 21:00 UTC nightly bundle (03:00 Bangladesh).
     # Redis Quota & Burn-rate Monitor (every 30 min at :13/:43 UTC)
     # LLM Red-Team Garak sweep rides the same 21:00 UTC nightly bundle (03:00 Bangladesh)
-  # বাংলা (automatic rank): PR খোলা/পুনরায়/বন্ধ/ready হলেই queue:rank-N + status লেবেল রিসিঙ্ক —
-  # মার্জ-পরবর্তী র‍্যাঙ্ক-শিফট এখন মিনিটেই প্রতিফলিত হয় (skip-ci ট্যাগ-যুক্ত মার্জেও পরের PR-ইভেন্ট সামলায়)।
-  # শুধু pr-queue-rank-sync আর্ম এই ইভেন্টে চলে; বাকি আর্ম-এর if-শর্ত schedule/dispatch-ই রাখে।
-  pull_request:
-    types: [opened, reopened, closed, ready_for_review]
+  # বাংলা: ops-maintenance শুধু schedule ও workflow_dispatch-এ চলে; PR-লাইফসাইকেল rank sync unified-pipeline-এ।
   workflow_dispatch:
     inputs:
       run_all:
@@ -915,7 +911,7 @@ jobs:
           - [ ] আর্কিটেকচার রিভিউ: কোন কম্পোনেন্ট সবচেয়ে বেশি API call করছে
 
           ### Policy
-          - **Max Concurrent Agent Policy** (OPS-06 Safeguard 5): active slots MUST be <= 10 — enforced via `AGENT_SLOT_REGISTRY.yaml` active count (cap raised 5→10 by the 2026-09-26 registry rewrite; was stale at `<= 5` — #1411)
+          - **Max Concurrent Agent Policy** (OPS-06 Safeguard 5): at most 10 agents active concurrently (slot registry retired; work is gated by issue claim + PR gates)
           - Rate budget: agent ~10 + PR Helper ~20 + CI ~50 calls/cycle — see OPS-06 Safeguard 5 table
 
           ### Tracking
@@ -1565,6 +1561,7 @@ jobs:
           done
 
       - name: Known-red ratchet gate
+        id: ratchet_gate
         run: |
           set -uo pipefail
           python scripts/ci/full_suite_ratchet_gate.py \
@@ -1584,6 +1581,27 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$rc"
+
+      # বাংলা মন্তব্য: ratchet gate লাল হলে গত ৩০ commit-এর মধ্যে ঠিক কোন PR-এ নতুন regression
+      # ঢুকেছে তা bounded git bisect (max 3 tests, max 6 steps, 5 min cap) চালিয়ে বের করে।
+      # শুধু on-failure চলে ও non-blocking — happy path-এ শূন্য overhead।
+      - name: On-failure git bisect (culprit PR finder)
+        if: steps.ratchet_gate.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          git fetch --depth=40 origin main || true
+          python scripts/ci/nightly_bisect.py \
+            --current /tmp/full-suite-current.json \
+            --baseline config/ci/full-suite-baseline.json \
+            --lookback 30 \
+            --max-tests 3 \
+            --max-steps 6 \
+            --timeout-seconds 300 \
+            --report /tmp/bisect_report.md
+          if [ -f /tmp/bisect_report.md ]; then
+            cat /tmp/bisect_report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       # বাংলা: known-red gate ফেল করলেও coverage gate চলে (always) — দুটো আলাদা সংকেত।
       # Thresholds + tier globs: scripts/ci/coverage_policy.yaml (honest ratchet, শুধু বাড়ানো যায়)।
@@ -1618,6 +1636,7 @@ jobs:
             /tmp/fs_*.rc
             /tmp/coverage.json
             /tmp/coverage_gate.txt
+            /tmp/bisect_report.md
           retention-days: 14
           if-no-files-found: warn
 
@@ -3001,7 +3020,7 @@ jobs:
   pr-queue-rank-sync:
     name: "PR queue rank label sync (admin approval visibility)"
     if: >-
-      github.event_name == 'pull_request' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',pr-queue-rank-sync,')))
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',pr-queue-rank-sync,')))
     runs-on: ubuntu-latest
     # বাংলা: push-এ pending follower nightly-তে retry; একই branch-এ দুই fold একসঙ্গে নয়।
     concurrency:
