@@ -102,7 +102,7 @@ class MemoryConsolidator:
                     self._access_block(block.block_id)
                     return block.block_id
 
-            block_id = f"blk_{datetime.now().strftime('%Y%m%d%H%M%S')}_{hashlib.md5(serialized).hexdigest()[:8]}"
+            block_id = f"blk_{datetime.now().strftime('%Y%m%d%H%M%S')}_{hashlib.md5(serialized, usedforsecurity=False).hexdigest()[:8]}"
             block = MemoryBlock(
                 block_id=block_id,
                 content_hash=content_hash,

@@ -166,7 +166,7 @@ class QdrantMemoryStore(MemoryStore):
         vec = [0.0] * self.vector_size
         for word in re.findall(r"\w+", text.lower()):
             idx = (
-                int(hashlib.md5(word.encode("utf-8")).hexdigest(), 16)
+                int(hashlib.md5(word.encode("utf-8"), usedforsecurity=False).hexdigest(), 16)
                 % self.vector_size
             )
             vec[idx] += 1.0

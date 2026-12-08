@@ -617,6 +617,21 @@ def test_generator_isolation_ignores_pythonpath_startup_code(bundle_remote, tmp_
     assert not marker.exists()
 
 
+def test_append_consolidated_title_and_body_idempotent():
+    t1 = pqc.append_consolidated_title("fix(ci): nightly bisect", 1884)
+    assert t1 == "fix(ci): nightly bisect [+#1884]"
+    t2 = pqc.append_consolidated_title(t1, 1885)
+    assert t2 == "fix(ci): nightly bisect [+#1884, +#1885]"
+    assert pqc.append_consolidated_title(t2, 1884) == t2
+
+    b1 = pqc.append_consolidated_body("Initial body", 1884, "auto-wake on labeled")
+    assert "<!-- consolidated-prs -->" in b1
+    assert "- #1884: auto-wake on labeled" in b1
+    b2 = pqc.append_consolidated_body(b1, 1885, "ops no-pr trigger")
+    assert "- #1885: ops no-pr trigger" in b2
+    assert pqc.append_consolidated_body(b2, 1884, "auto-wake on labeled") == b2
+
+
 def test_plan_skips_folding_prs_touching_same_monolith_file():
     entries = [{"repo": "supremeai", "pr": n, "status": "open"} for n in (1, 2, 3, 4, 5)]
     base_meta = {"state": "OPEN", "base": "main", "mergeable": "MERGEABLE", "size": 100, "ci": "ok"}

@@ -14,13 +14,26 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import os
 from dataclasses import dataclass
+
+from .pool import configured_provider_key, primary_key_env
 
 DEFAULT_MODEL = "stabilityai/stable-diffusion-xl-base-1.0"
 MAX_PROMPT_CHARS = 1500
 MAX_IMAGES_PER_REQUEST = 4
 REQUEST_TIMEOUT_S = 60.0
+
+# বাংলা: 503 বার্তাগুলো public contract — app.py এই tuple-টিই allowlist হিসেবে ব্যবহার করে (issue #1840),
+# তাই টেক্সট একবারই সংজ্ঞায়িত। key-এর env-নাম pool.PREFIX_MAP থেকে আসে।
+_HF_KEY_ENV = primary_key_env("huggingface")
+MSG_NOT_CONFIGURED = (
+    "image generation is not configured on this deployment "
+    f"(set {_HF_KEY_ENV} to enable HuggingFace-backed generation)"
+)
+MSG_KEY_REJECTED = f"{_HF_KEY_ENV} was rejected by HuggingFace (401)"
+MSG_MODEL_LOADING = "HuggingFace model is still loading (503)"
+MSG_NON_IMAGE = "HuggingFace returned a non-image payload"
+PUBLIC_UNAVAILABLE_MESSAGES = (MSG_NOT_CONFIGURED, MSG_KEY_REJECTED, MSG_MODEL_LOADING, MSG_NON_IMAGE)
 
 
 class ImageGenerationUnavailable(RuntimeError):
@@ -34,7 +47,7 @@ class GeneratedImage:
 
 
 def _api_key() -> str:
-    return (os.getenv("HF_API_KEY") or os.getenv("HUGGINGFACE_API_KEY") or "").strip()
+    return configured_provider_key("huggingface")
 
 
 def _validate(prompt: object, n: object) -> tuple[str, int]:
@@ -84,9 +97,9 @@ async def _hf_generate_once(
                 response = await _post(client)
 
     if response.status_code == 401:
-        raise ImageGenerationUnavailable("HF_API_KEY was rejected by HuggingFace (401)")
+        raise ImageGenerationUnavailable(MSG_KEY_REJECTED)
     if response.status_code == 503:
-        raise ImageGenerationUnavailable("HuggingFace model is still loading (503)")
+        raise ImageGenerationUnavailable(MSG_MODEL_LOADING)
     if response.status_code != 200:
         raise ImageGenerationUnavailable(
             f"HuggingFace image generation failed (HTTP {response.status_code})"
@@ -96,7 +109,7 @@ async def _hf_generate_once(
         (b"\x89PNG", b"\xff\xd8\xff", b"RIFF", b"GIF8")
     ):
         # মডেল লোডিং/এরর JSON এসেছে ছবির বদলে — বানানো সাফল্য নয়।
-        raise ImageGenerationUnavailable("HuggingFace returned a non-image payload")
+        raise ImageGenerationUnavailable(MSG_NON_IMAGE)
     return response.content
 
 
@@ -111,10 +124,7 @@ async def generate_images(
     clean_prompt, count = _validate(prompt, n)
     api_key = _api_key()
     if not api_key:
-        raise ImageGenerationUnavailable(
-            "image generation is not configured on this deployment "
-            "(set HF_API_KEY to enable HuggingFace-backed generation)"
-        )
+        raise ImageGenerationUnavailable(MSG_NOT_CONFIGURED)
     resolved_model = (model or "").strip() or DEFAULT_MODEL
     if len(resolved_model) > 200 or "/" not in resolved_model:
         raise ValueError("model must be a HuggingFace model id like 'org/name'")

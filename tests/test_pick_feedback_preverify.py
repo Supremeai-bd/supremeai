@@ -88,7 +88,7 @@ class TestPureModeContract(_LeaseIsolated):
     def test_no_probe_still_excludes_and_sorts(self):
         board = [
             _row(3001, ["bridge:queued"]),
-            _row(2000, ["P1-major"]),
+            _row(2000, ["P1-high"]),
             _row(1999),
         ]
         self.assertEqual(cal.pick_next_issue(issues=board), "2000")

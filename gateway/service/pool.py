@@ -128,6 +128,37 @@ class KeySlot:
         )
 
 
+def _discover_env_keys(provider: str, prefixes: List[str]) -> List[Tuple[str, str]]:
+    """(env_name, key) pairs for *provider* — the gateway's single env key-discovery path."""
+    found: List[Tuple[str, str]] = []
+    seen: set[str] = set()
+
+    def add_keys(env_name: str, raw: str) -> None:
+        # বাংলা মন্তব্য: base/numbered/plural সবার জন্য একই trim/split/dedup চুক্তি।
+        parts = split_key_members(raw)
+        for idx, token in enumerate(parts):
+            if is_valid_secret(token) and token not in seen:
+                name = env_name if len(parts) == 1 else f"{env_name}_POOL_{idx + 1}"
+                found.append((name, token))
+                seen.add(token)
+
+    for prefix in prefixes:
+        pattern = re.compile(rf"^{re.escape(prefix)}(?:_.*)?$", re.IGNORECASE)
+        for env_name, env_val in os.environ.items():
+            if pattern.match(env_name) and is_shared_pool_key_env(env_name):
+                # বাংলা মন্তব্য: browser session/cookie-কে API key CSV বানানো যাবে না।
+                if provider in WEB_SLOT_PROVIDERS and "," in env_val:
+                    continue
+                add_keys(env_name, env_val)
+
+    for prefix in prefixes:
+        pool_env = f"{prefix}S"
+        add_keys(pool_env, os.environ.get(pool_env, ""))
+
+    found.sort(key=lambda item: item[0])
+    return found
+
+
 class ProviderKeyPool:
     """Manages keys for one provider and their adaptive free-tier state."""
 
@@ -152,32 +183,7 @@ class ProviderKeyPool:
         return None
 
     def discover_keys(self) -> int:
-        found: List[Tuple[str, str]] = []
-        seen: set[str] = set()
-
-        def add_keys(env_name: str, raw: str) -> None:
-            # বাংলা মন্তব্য: base/numbered/plural সবার জন্য একই trim/split/dedup চুক্তি।
-            parts = split_key_members(raw)
-            for idx, token in enumerate(parts):
-                if is_valid_secret(token) and token not in seen:
-                    name = env_name if len(parts) == 1 else f"{env_name}_POOL_{idx + 1}"
-                    found.append((name, token))
-                    seen.add(token)
-
-        for prefix in self.prefixes:
-            pattern = re.compile(rf"^{re.escape(prefix)}(?:_.*)?$", re.IGNORECASE)
-            for env_name, env_val in os.environ.items():
-                if pattern.match(env_name) and is_shared_pool_key_env(env_name):
-                    # বাংলা মন্তব্য: browser session/cookie-কে API key CSV বানানো যাবে না।
-                    if self.provider in WEB_SLOT_PROVIDERS and "," in env_val:
-                        continue
-                    add_keys(env_name, env_val)
-
-        for prefix in self.prefixes:
-            pool_env = f"{prefix}S"
-            add_keys(pool_env, os.environ.get(pool_env, ""))
-
-        found.sort(key=lambda item: item[0])
+        found = _discover_env_keys(self.provider, self.prefixes)
         limit = self._configured_free_limit()
         baseline = PROVIDER_BASELINE_LATENCY_MS.get(self.provider.lower(), 500.0)
         self.slots = [
@@ -415,3 +421,19 @@ class FederationSquad:
 
 
 squad = FederationSquad()
+
+
+def configured_provider_key(provider: str) -> str:
+    """First configured key for *provider*, via the same discovery as the serving pool.
+
+    বাংলা: পার্শ্ব-সার্ভিস (embeddings, image generation) আর নিজে os.getenv দিয়ে কাঁচা
+    provider key পড়ে না — env-নাম PREFIX_MAP-এ একবারই, discovery এখানেই (K1.5 growth guard)।
+    """
+    found = _discover_env_keys(provider, FederationSquad.PREFIX_MAP.get(provider, []))
+    return found[0][1] if found else ""
+
+
+def primary_key_env(provider: str) -> str:
+    """Primary env name to show operators in "not configured" messages."""
+    names = FederationSquad.PREFIX_MAP.get(provider) or [f"{provider.upper()}_API_KEY"]
+    return names[0]
