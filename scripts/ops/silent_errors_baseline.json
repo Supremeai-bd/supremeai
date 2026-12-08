@@ -4442,18 +4442,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/ci/auto_bridge_pr_opener.py",
-      "line": 27,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/ci/auto_bridge_pr_opener.py",
-      "line": 113,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/ci/bandit_sast_guard.py",
       "line": 78,
       "type": "suppress-exception",
@@ -10798,12 +10786,6 @@
     {
       "file": "scripts/ci/audit_definition_shadowing.py",
       "line": 128,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "scripts/ci/auto_bridge_pr_opener.py",
-      "line": 46,
       "type": "except-no-log",
       "severity": "low"
     },

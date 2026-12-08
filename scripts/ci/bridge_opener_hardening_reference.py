@@ -13,8 +13,10 @@ Eliminates the 4 operational friction points from autonomous intake:
    plans prevent false-positive Stale-Base Guard (#161) blocks.
 
 This module is the offline-testable reference for the exact hunks in
-docs/S08_MISTAKE_IMMUNITY_SPEC.md (the production edits land in
-scripts/ci/auto_bridge_pr_opener.py and tests/test_ci_guards.py).
+docs/S08_MISTAKE_IMMUNITY_SPEC.md (the production opener,
+scripts/ci/auto_bridge_pr_opener.py, was retired in dead-code batch 13 #892
+after its bridge-intake-instant launcher job was removed; this reference
+stays as the S08 contract, run by run_all_guards --self-test).
 Pure functions only; network adapters stay in the opener.
 
 Self-test: python3 bridge_opener_hardening_reference.py --self-test

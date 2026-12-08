@@ -111,7 +111,6 @@ flowchart TD
 1. **Federation CI Failure Ingress:**
    - `federation_ci_watchdog.py`: Captures cross-repo failures and assigns triage labels.
 2. **Instant Bridge Ingestion & PR Dispatch:**
-   - `auto_bridge_pr_opener.py --auto-open`: Ingests public work orders into private monorepo branches.
    - `bridge_landing_watchdog.py`: Monitors external pull requests through CAS gates.
 3. **Embassy & Satellite Board Audit:**
    - `satellite_board_guard.py --check --via-tower`: Audits issue board consistency.

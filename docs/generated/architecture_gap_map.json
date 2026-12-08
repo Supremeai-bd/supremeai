@@ -371,14 +371,14 @@
     ]
   },
   "graph": {
-    "modules": 1910,
-    "edges": 5329,
+    "modules": 1906,
+    "edges": 5326,
     "edge_kinds": {
       "dispatch": 259,
       "dynamic": 5,
-      "import": 4310,
+      "import": 4308,
       "shell": 25,
-      "string": 730
+      "string": 729
     }
   },
   "entrypoints": {
@@ -431,8 +431,8 @@
   },
   "reachability": {
     "reachable": 1888,
-    "unreachable": 22,
-    "reachable_pct": 98.8
+    "unreachable": 18,
+    "reachable_pct": 99.1
   },
   "gaps": {
     "dangling_references": [],
@@ -848,13 +848,10 @@
     "gateway.contracts",
     "gateway.gateway_shield_reference",
     "scripts.agents.check_slot_registry_drift",
-    "scripts.agents.dispatch_task_all_agents",
     "scripts.agents.ecosystem_scout_reference",
     "scripts.agents.incident_fingerprint",
     "scripts.agents.role_registry",
     "scripts.agents.scope_gate",
-    "scripts.backup.auto_firestore_backup",
-    "scripts.ci.auto_bridge_pr_opener",
     "scripts.ci.check_required_secrets",
     "scripts.ci.federation_satellite_sync",
     "scripts.ci.generate_route_graph",
@@ -865,7 +862,6 @@
     "scripts.db.validate_retrieval",
     "scripts.git.push_as_agent",
     "scripts.governance.lint_plans",
-    "scripts.ops.sync_modules_list",
     "skills.examples.echo-greeter.scripts.greet"
   ]
 }
