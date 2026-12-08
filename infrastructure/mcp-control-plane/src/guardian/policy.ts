@@ -64,8 +64,9 @@ export function buildMergedTierRules(
         merged.push({ name: base.name, tier: o.tier, pattern: re });
         seen.add(base.name);
         continue;
-      } catch {
+      } catch (err) {
         // invalid regex — keep static (guard)
+        console.warn(`[guardian/policy] invalid override regex for ${base.name}; keeping static rule: ${(err as Error)?.message ?? err}`);
       }
     }
     merged.push(base);
@@ -75,8 +76,9 @@ export function buildMergedTierRules(
     if (seen.has(id)) continue;
     try {
       merged.push({ name: id, tier: o.tier, pattern: new RegExp(o.pattern) });
-    } catch {
+    } catch (err) {
       // invalid regex — skip (guard)
+      console.warn(`[guardian/policy] invalid override regex for ${id}; skipped: ${(err as Error)?.message ?? err}`);
     }
   }
   return merged;

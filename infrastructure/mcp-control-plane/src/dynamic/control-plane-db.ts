@@ -213,7 +213,8 @@ async function redisGet(key: string): Promise<string | null> {
     if (!res.ok) return null;
     const data = (await res.json()) as { result: string | null };
     return data.result;
-  } catch {
+  } catch (err) {
+    console.warn(`[control-plane-db] redis GET failed: ${(err as Error)?.message ?? err}`);
     return null;
   }
 }
@@ -229,7 +230,8 @@ async function redisSet(key: string, value: string, ttlSec: number): Promise<boo
       signal: AbortSignal.timeout(3_000),
     });
     return res.ok;
-  } catch {
+  } catch (err) {
+    console.warn(`[control-plane-db] redis SET failed: ${(err as Error)?.message ?? err}`);
     return false;
   }
 }
@@ -245,7 +247,8 @@ async function redisDel(key: string): Promise<boolean> {
       signal: AbortSignal.timeout(3_000),
     });
     return res.ok;
-  } catch {
+  } catch (err) {
+    console.warn(`[control-plane-db] redis DEL failed: ${(err as Error)?.message ?? err}`);
     return false;
   }
 }
