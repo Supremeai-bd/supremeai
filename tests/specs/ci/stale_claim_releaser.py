@@ -30,7 +30,8 @@ from pathlib import Path
 # #57 SSOT wiring: the 30-minute lease and the 5-minute fresh-claim floor are
 # owned by scripts/agents/claim_thresholds.py (landed to end the
 # release<->re-claim flip-flop war but never imported — dual-SSOT drift).
-_AGENTS_DIR = str(Path(__file__).resolve().parents[1] / "agents")
+# Moved to tests/specs/ci/ in dead-code batch 12 (#892): repo root is parents[3].
+_AGENTS_DIR = str(Path(__file__).resolve().parents[3] / "scripts" / "agents")
 if _AGENTS_DIR not in sys.path:
     sys.path.insert(0, _AGENTS_DIR)
 

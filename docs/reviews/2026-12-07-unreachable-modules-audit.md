@@ -1629,3 +1629,59 @@ corpus-টা আগে শুধু CI টেস্টে চলত। এখ�
 
 - **Baseline:** silent-errors (−15: সরানো ফাইল tests/-এ, যা স্ক্যান হয় না), bandit (−2 finding, একই কারণ), guardian baseline 465 → 451, script index ও README map পুনর্জেনারেট।
 - **CSV:** ৬টা `moved_batch10`, ৪টা `kept_batch10`, ১টা `removed_batch10`, ১টা `wired_batch10`, ৪টা reachable নোট।
+
+## ২৫. ব্যাচ ১১: ম্যানুয়াল টুল registry — ৩৫টা টুল নথিভুক্ত
+
+**ফল:** unreachable **77 → 40** (৩৫টা ম্যানুয়াল টুল + ২টা package marker, নতুন ০)। guardian baseline 451 → 414।
+
+### কী করা হলো
+- **`docs/runbooks/manual_tools.yml`:** অপারেটর/agent দরকারের সময় যে টুল হাতে চালায় তার SSOT। প্রতিটা entry-তে `path`, `category`, `purpose`, `when`, `command`, `help_safe` আর ঐচ্ছিক `requires` আছে। ১২টা category: browser-session, dev-setup, agent, audit, backup, bridge, release, db, codemod, knowledge, ops, security।
+- **Guardian:** registry-টা `_PROTOCOL_DISPATCHERS`-এ যুক্ত (SKILL.md/hooks/constitution-এর মতো)। শুধু `path:` লাইন edge তৈরি করে; purpose/when-এর লেখায় অন্য স্ক্রিপ্টের নাম থাকলেও সেটা বেঁচে ওঠে না।
+- **`tests/test_manual_tools_registry.py`:** registry যেন মৃত কোড লুকানোর জায়গা না হয়। পাথ থাকতে হবে, duplicate চলবে না, সব ঘর পূরণ থাকবে, `command` সেই পাথই চালাবে, category বৈধ হবে, `help_safe: true` হলে সোর্সে `--help` handling থাকবে, guardian শুধু `path:` key পড়বে, আর নিবন্ধিত টুল generated map-এ reachable থাকবে। ভুল পাথ দিয়ে mutation: fail।
+- **বাগ ঠিক:** `scripts/security/generate_secrets.py --help` আগে `--help` নামের ফাইলে secret লিখত (argv[1]-কে .env পাথ ধরত)। এখন `-h/--help` usage দেখায় (exit 0), অজানা `-` অপশনে exit 2।
+
+### যাচাইয়ে ধরা পড়ল
+সবগুলোর `--help` চালিয়ে দেখা হয়েছে (credential ছাড়া, তাই নেটওয়ার্কে কিছু লেখা হয়নি)। ১৪টা টুল `--help` চেনে না, আসল কাজ শুরু করে দেয় (যেমন `system_deep_scan` `.audit_out/` লেখে, `launch_manual_login` Edge খুলতে চায়)। এগুলো registry-তে `help_safe: false` চিহ্নিত, যাতে কেউ না জেনে না চালায়।
+
+### Registry-তে নেওয়া হয়নি: ভাঙা কিন্তু ব্যাচ ৮-এ রাখা (owner সিদ্ধান্ত দরকার)
+| টুল | সমস্যা | কেন এখনও আছে |
+|---|---|---|
+| `scripts/agents/dispatch_task_all_agents.py` | `docs/master_docs/AGENT_SLOT_REGISTRY…` নেই, তাই চালালে ক্র্যাশ; anti-stampede নীতির বিরোধীও | pre-push-এর `check_slot_registry_drift.py` এটা লোড করে |
+| `scripts/backup/auto_firestore_backup.py` | Firestore retired | `drill_preflight.py` `EXPECTED_BACKUP_TOOLS`-এ নাম আছে |
+| `scripts/ops/sync_modules_list.py` | আউটপুট ডিরেক্টরি নেই, তাই চালালে ক্র্যাশ | `test_module_operational_contracts` নাম ধরে |
+
+এগুলো ঠিক করা বা নির্ভরতাসহ মোছা পরের ব্যাচের কাজ।
+
+- **CSV:** ৩৫টা `registered_batch11`, ২টা `reachable_batch11`।
+- **বাকি ৪০ unreachable:** DUP ১৩, PKG ১১, LIVE/MANUAL/REF রাখা ১৫ (ব্যাচ ৮–১০-এর প্রমাণসহ), WIRE ১ (`validate_retrieval`, owner সিদ্ধান্ত)।
+
+## ২৬. ব্যাচ ১২: বাকি ১৩টা DUP + ১১টা PKG
+
+**ফল:** unreachable **40 → 22** (নতুন ০)। guardian baseline 396, guard_inventory register 12 → 9 orphan।
+
+**মূল শিক্ষা:** ১৩টা "DUP"-এর একটাও আসল ডুপ্লিকেট নয়। প্রস্তাবিত বিকল্পের সাথে কিছুটা মিল আছে, কিন্তু প্রতিটার কাজ আলাদা আর প্রতিটার টেস্ট আছে।
+
+| সিদ্ধান্ত | মডিউল | কারণ |
+|---|---|---|
+| **মোছা (১০)** | `scripts/{bots,core_engine,diagnostics,i18n,kaggle,patches,runner}/__init__.py` | খালি ডিরেক্টরির খালি marker; child module আগের ব্যাচগুলোতে মুছে গেছে |
+| | `scripts/{k6,testenv,worktrees}/__init__.py` | ডিরেক্টরিতে শুধু js/sh আছে; Python package হওয়ার দরকার নেই |
+| **Registry-তে (৫)** | `credential_bootstrap` | `credential_manager`-এর ত্রুটি-বার্তা নিজেই এটা চালাতে বলে |
+| | `agents/self_healing_reporter` | WO #488 operator CLI (`--dry-run`/`--execute`) |
+| | `regression_scanner` | `MASTER_KICKOFF_PROMPT` ধাপ ৫ চালাতে বলে (মৃত `--path backend` এখন `core`) |
+| | `automation_watchdog` | read-only স্বাধীন watchdog (#4168); schedule-এ জোড়ার প্রার্থী |
+| | `service_latency_probe` | read-only latency probe |
+| **`tests/specs/ci/`-এ সরানো (৩)** | `self_healing_reporter` (ci), `stale_claim_releaser`, `staggered_rolling_train` | শুধু টেস্টের oracle ("reference implementation")। লাইভ সমতুল্য: `claim_lease`, `hourly_satellite_batcher`। repo-root পাথ `parents[3]`-এ ঠিক করা, README যোগ। guard_inventory register থেকে ৩টা stale entry `--baseline` দিয়ে সরানো (ব্যাচ ১০-এর #1856 ভুল এড়াতে) |
+| **রাখা (২)** | `gateway/contracts/__init__.py` | `gateway/Dockerfile` `COPY gateway/contracts/` করে |
+| | `role_registry` | S10 `ecosystem_scout_reference`-এর REF জোড়া |
+| **Owner সিদ্ধান্ত (৪)** | `scope_gate` | claim-time isolation gate (#109) কখনো জোড়া হয়নি; জুড়লে runtime আচরণ বদলাবে |
+| | `incident_fingerprint` | dedup SSOT engine, টেস্ট আছে কিন্তু caller নেই |
+| | `auto_bridge_pr_opener` | লঞ্চার (`bridge-intake-instant` job) সরানো হয়েছে; MERGE_PAT লাগে এমন mutator |
+| | `render_build_budget_guard` | schedule-এর জন্য বানানো, ডিফল্টে Render `autoDeploy` টগল করে |
+
+**বাকি ২২:**
+- owner সিদ্ধান্ত ৪ (উপরে)
+- ভাঙা-রাখা ৩: `dispatch_task_all_agents`, `auto_firestore_backup`, `sync_modules_list`
+- WIRE ১: `validate_retrieval`
+- প্রমাণসহ লাইভ/REF ১৪: route generator ×৩, `check_slot_registry_drift`, `validate_router_imports`, `federation_satellite_sync`, `check_required_secrets`, `push_as_agent`, `lint_plans`, `gateway_shield_reference`, `ecosystem_scout_reference`, `role_registry`, echo-greeter, `gateway/contracts`
+
+ব্যাচ ১২-এর পর অডিটের "যাচাই করা হয়নি" তালিকা খালি।
