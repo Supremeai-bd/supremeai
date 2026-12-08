@@ -595,6 +595,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      # বাংলা মন্তব্য: লোকাল composite action লোড করতে আগে repo checkout লাগে — না হলে
+      # "Can't find action.yml" (nightly 12-08-এ এই ৪টা job লাল)। গার্ড: tests/test_workflow_local_action_checkout.py
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/python-setup
         with:
           python-version: "3.11"
@@ -671,6 +676,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      # বাংলা মন্তব্য: লোকাল composite action লোড করতে আগে repo checkout লাগে — না হলে
+      # "Can't find action.yml" (nightly 12-08-এ এই ৪টা job লাল)। গার্ড: tests/test_workflow_local_action_checkout.py
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/python-setup
         with:
           python-version: "3.11"
@@ -723,6 +733,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      # বাংলা মন্তব্য: লোকাল composite action লোড করতে আগে repo checkout লাগে — না হলে
+      # "Can't find action.yml" (nightly 12-08-এ এই ৪টা job লাল)। গার্ড: tests/test_workflow_local_action_checkout.py
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/python-setup
         with:
           python-version: "3.12"
@@ -2507,6 +2522,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      # বাংলা মন্তব্য: লোকাল composite action লোড করতে আগে repo checkout লাগে — না হলে
+      # "Can't find action.yml" (nightly 12-08-এ এই ৪টা job লাল)। গার্ড: tests/test_workflow_local_action_checkout.py
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/python-setup
         with:
           python-version: "3.11"
