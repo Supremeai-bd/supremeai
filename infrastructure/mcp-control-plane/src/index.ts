@@ -45,7 +45,6 @@ import {
 import { attachDiscoveryFilter, isValidToolProfile } from "./policy/tool-visibility.js";
 import { verifyApprovalLink } from "./policy/approvals/signing.js";
 import { hasWebhookSignature } from "./lib/webhook_signature.js";
-import { registerBridgeIntake } from "./events/bridge_intake.js";
 import { registerFederatedCiWatcher } from "./events/federated_ci_watcher.js";
 import { registerCommandRouter } from "./events/command_router.js";
 import { startIssueLifecycleWatchdog } from "./lib/issue_lifecycle.js";
@@ -561,8 +560,6 @@ async function main(): Promise<void> {
     // Idempotent, fail-closed (no-op unless BRIDGE_INTAKE_ENABLED=true) and
     // replays the durable outbox on boot. Must be armed BEFORE the server
     // accepts webhook traffic.
-    registerBridgeIntake();
-
     // #199: federated CI failure reporter — workflow_run.completed(failure)
     // → actionable issue on the control-plane board. Idempotent, fail-closed
     // (no-op unless FEDERATED_CI_WATCHER_ENABLED=true). Also armed BEFORE the
