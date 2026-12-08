@@ -326,7 +326,7 @@ class PredecessorGateRunTests(unittest.TestCase):
     """বাংলা (#1580 rules-reorg ধাপ ২): run_predecessor_gate — head-ফিল্টার, hold-লেবেল নীতি, API-ত্রুটি।"""
 
     POLICY = MappingProxyType({"group_dependencies": {"foundation-closeout": "pipeline-governance"},
-                               "hold_label": "queue:hold", "group_branch_prefix": "group/"})
+                               "hold_label": "hold:needs-fix", "group_branch_prefix": "group/"})
 
     def setUp(self):
         os.environ.pop("SYSTEM_GATES_MODE", None)
@@ -355,10 +355,10 @@ class PredecessorGateRunTests(unittest.TestCase):
 
     def test_open_predecessor_blocks_even_with_hold_when_hold_not_honoured(self):
         policy = {**self.POLICY, "hold_satisfies_gate": False}
-        self.assertEqual(self.run_gate(policy, pred_open_pr=True, labels=["queue:hold"]), 1)
+        self.assertEqual(self.run_gate(policy, pred_open_pr=True, labels=["hold:needs-fix"]), 1)
 
     def test_legacy_hold_label_still_passes_when_policy_allows(self):
-        self.assertEqual(self.run_gate(pred_open_issue=True, labels=["queue:hold"]), 0)
+        self.assertEqual(self.run_gate(pred_open_issue=True, labels=["hold:needs-fix"]), 0)
 
     def test_merged_predecessor_passes(self):
         self.assertEqual(self.run_gate({**self.POLICY, "hold_satisfies_gate": False}), 0)

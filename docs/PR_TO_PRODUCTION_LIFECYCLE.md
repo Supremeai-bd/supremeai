@@ -112,7 +112,7 @@ Draft PR-এ CI checks চলবে, কিন্তু `PR Landing Decision` sk
 | --- | --- |
 | `AUTO_MERGE` | যাচাই সফল, পরিবর্তন admin-critical নয় (§৫.২) — অথবা admin-critical কিন্তু org owner একই পরিবর্তন Approve করেছেন (`reason=owner_approved`)। |
 | `BLOCKED` | আবশ্যিক CI অসম্পূর্ণ/ব্যর্থ, candidate বদলেছে, অথবা প্রমাণ বা verdict অজানা; কারণ লগে থাকে, অনুমোদন চাওয়া হয় না। |
-| `OWNER_REVIEW` | যাচাই সফল, কিন্তু পরিবর্তন admin-critical (§৫.২)। PR `queue:needs-owner-review` পেয়ে queue-এর বাইরে যায়; org owner-এর PR **Approve** লাগে। বাকি queue চলতে থাকে। |
+| `OWNER_REVIEW` | যাচাই সফল, কিন্তু পরিবর্তন admin-critical (§৫.২)। PR `hold:owner-review` পেয়ে queue-এর বাইরে যায়; org owner-এর PR **Approve** লাগে। বাকি queue চলতে থাকে। |
 
 **একটিই merge job।** এটি approval-এর পরেও বর্তমান PR head, `main` tip এবং CI-তে ব্যবহৃত merge revision মিলিয়ে দেখে। `gh pr merge --match-head-commit` মিউটেশনে head শর্তও প্রয়োগ করে। workflow আর CI-এর পর branch update করে না বা `--auto` দিয়ে পরের merge queue করে না। Candidate বদলালে নতুন PR event/run-এ যাচাই করুন; পুরনো run পুনরায় চালালে তার SHA বদলায় না। টার্মিনাল থেকে merge দিয়ে gate পাশ কাটানো নিষিদ্ধ।
 
@@ -187,7 +187,7 @@ GitHub-এ **প্রতিটি job আলাদাভাবে** approval �
 বাকি সব — docs, tests, `scripts/ci`-এর সাধারণ স্ক্রিপ্ট, provider core, mcp-control-plane — **সব required CI সবুজ হলেই auto-merge**। শেষ ১০০ merged PR-এ পুরনো নিয়মে ৯৬টি owner-এ যেত; এই নিয়মে ~২২টি।
 
 **প্রবাহ:**
-1. **PR আসামাত্র (full CI-র আগে)** `resolve-execution-tier`-এর `owner_approval.py precheck` একই SSOT (`admin_reasons`) দিয়ে API-diff যাচাই করে (PR code চলে না)। admin লাগলে ও Approve না থাকলে `queue:needs-owner-review` (rank সরে, queue থামে না) + কারণসহ মন্তব্য; heavy CI চলে না। landing-এর guard `OWNER_REVIEW` → `owner-review-hold` তবুও শেষ নিরাপত্তা-জাল।
+1. **PR আসামাত্র (full CI-র আগে)** `resolve-execution-tier`-এর `owner_approval.py precheck` একই SSOT (`admin_reasons`) দিয়ে API-diff যাচাই করে (PR code চলে না)। admin লাগলে ও Approve না থাকলে `hold:owner-review` (rank সরে, queue থামে না) + কারণসহ মন্তব্য; heavy CI চলে না। landing-এর guard `OWNER_REVIEW` → `owner-review-hold` তবুও শেষ নিরাপত্তা-জাল।
 2. একাধিক এমন PR থাকলে সবচেয়ে পুরনোটায় বাকিগুলো fold হয় (`owner_approval.py bundle` — main-push `auto-update-open-prs` ও landing hold থেকে) → **একটিই PR, একবার Approve**। conflict হলে সেটি আলাদা থাকে।
 3. org owner (`config/owner_approvers.json`: itnjel, njelmedia, SaifulHaqueNiloy, supremeaibd, ziaulhaquezia01) PR-এর **Approve** চাপেন। `paykaribazaronline` (agent) ও PR author কখনও গণ্য নন।
 4. `owner-approval.yml` লেবেল সরায় ও landing আবার চালায় (main সরে গেলে নিজে update নয় — Rank-1 waker; PR তখন Rank-1 হলে তবেই update)। trusted-base guard approval যাচাই করে: review-এর commit = বর্তমান head, অথবা PR-এর নিজস্ব +/- পরিবর্তন হুবহু এক (main merge approval নষ্ট করে না; নতুন কোড করে)।
@@ -199,7 +199,7 @@ GitHub-এ **প্রতিটি job আলাদাভাবে** approval �
 ## ৫.৩ Rank-1-only full CI (হালকা অপেক্ষা-run)
 
 - **শুধু আসল Rank-1** (প্রতি repo-তে queue-ক্রমে প্রথম open PR যা hold/conflict/লাল-CI-মুক্ত — `effective_head`) full CI পায়।
-- বাকি PR-এর run হালকা (<৩০ সেকেন্ড, PR code চলে না): **conflict** থাকলে `queue:needs-fix`, **admin** লাগলে `queue:needs-owner-review` (দুটোই queue-এর বাইরে), নইলে rank। লাল CI-র PR-ও স্বয়ংক্রিয় `queue:needs-fix`; fix push করলে ফেরে।
+- বাকি PR-এর run হালকা (<৩০ সেকেন্ড, PR code চলে না): **conflict** থাকলে `queue:needs-fix`, **admin** লাগলে `hold:owner-review` (দুটোই queue-এর বাইরে), নইলে rank। লাল CI-র PR-ও স্বয়ংক্রিয় `queue:needs-fix`; fix push করলে ফেরে।
 - **কেন:** main সরলেই landing guard (`pr_base_changed`) পুরনো base-এর CI বাতিল করে — আগের disjoint-parallel lane-এ এক দিনে ১০০ PR run-এর ৪৮টাই ছিল এমন পুনরাবৃত্তি। merge এমনিতেও এক-এক করে হয়, তাই গতি কমে না।
 - **জাগানো (wake):** Rank-1 merge হলে main-push `auto-update-open-prs` পরের Rank-1-কে update করে (full CI)। Rank-1 merge না করে থামলে (লাল/conflict/admin) একই run-এর `queue-advance` job পরের Rank-1-কে জাগায় (BEHIND → update-branch, নইলে অপেক্ষা-run rerun)। Approve-এর পর `owner-approval.yml` একই কাজ করে। nightly sync শেষ fallback।
 - **শুধু Rank-1-এর branch update হয়** (মালিকের নিয়ম): consolidation-এর পুরনো "stale-red refresh", nightly follower drain-এর BEHIND update ও Approve-এর পরের সরাসরি update-branch — তিনটিই বন্ধ; বাকি PR নিজের পালায় update হয়। ব্যতিক্রম শুধু consolidation fold (base-এ follower merge-এর আগে main merge)।

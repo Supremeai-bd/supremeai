@@ -85,7 +85,7 @@ def test_test_guard_is_enforced_in_guardian_preflight():
 
 
 def test_predecessor_gate_blocks_in_guardian_preflight():
-    """বাংলা: group-ক্রম আইন — queue `queue:hold` মানে না, তাই গেটটাই আটকায় (লেবেলে পাস নয়)।"""
+    """বাংলা: group-ক্রম আইন — queue `hold:needs-fix` মানে না, তাই গেটটাই আটকায় (লেবেলে পাস নয়)।"""
     gate = _gates()["predecessor_gate"]
     assert gate.get("status") == "enforced" and gate.get("job") == "guardian-preflight"
     policy = (yaml.safe_load(RULES.read_text(encoding="utf-8")) or {}).get("predecessor_policy") or {}

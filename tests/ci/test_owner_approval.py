@@ -76,7 +76,7 @@ def test_several_admin_prs_fold_into_the_oldest_one():
 
 
 def test_bundle_skips_needs_fix_drafts_and_single_prs():
-    prs = [_pr(4, [oa.NEEDS_OWNER_REVIEW]), _pr(6, [oa.NEEDS_OWNER_REVIEW, "queue:needs-fix"]),
+    prs = [_pr(4, [oa.NEEDS_OWNER_REVIEW]), _pr(6, [oa.NEEDS_OWNER_REVIEW, "hold:needs-fix"]),
            _pr(8, [oa.NEEDS_OWNER_REVIEW], draft=True)]
     report = oa.bundle(REPO, api=FakeApi(prs), folder=lambda *a: (_ for _ in ()).throw(AssertionError("no fold")),
                        checker=lambda *a, **k: {"held": True})
@@ -123,7 +123,7 @@ def test_approval_workflow_runs_main_script_only_for_held_prs():
     assert list(wf[True]) == ["pull_request_review"]
     job = wf["jobs"]["release-owner-hold"]
     assert "github.event.review.state == 'approved'" in job["if"]
-    assert "queue:needs-owner-review" in job["if"]
+    assert "hold:owner-review" in job["if"]
     assert "environment" not in job
     assert job["steps"][0]["with"]["ref"] == "main"
     assert not any("gh pr merge" in step.get("run", "") for step in job["steps"])

@@ -2,15 +2,15 @@
 
 # বাংলা মন্তব্য: ফিক্স পুশের পর আগে সর্বশেষ ব্যর্থ জব (last failed job) পাস হলে তবেই
 # PR আবার র‍্যাংকে আসবে, এবং ডায়নামিক র‍্যাংক না দিয়ে সবসময় `last_rank + 1` স্লটে বসবে।
-# Admin approval hold (`queue:needs-owner-review`) কখনোই অটো-আনহোল্ড হবে না।
+# Admin approval hold (`hold:owner-review`) কখনোই অটো-আনহোল্ড হবে না।
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-OWNER_REVIEW_LABEL = "queue:needs-owner-review"
-FOLD_CONFLICT_LABEL = "queue:fold-conflict"
+OWNER_REVIEW_LABEL = "hold:owner-review"
+FOLD_CONFLICT_LABEL = "hold:fold-conflict"
 _FAIL_CONCLUSIONS = frozenset({"FAILURE", "TIMED_OUT", "ACTION_REQUIRED"})
 
 

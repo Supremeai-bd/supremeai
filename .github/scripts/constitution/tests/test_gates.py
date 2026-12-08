@@ -254,7 +254,7 @@ class PredecessorGateTests(unittest.TestCase):
             "group_dependencies": {
                 "foundation-closeout": "pipeline-governance",
             },
-            "hold_label": "queue:hold",
+            "hold_label": "hold:needs-fix",
         }
 
     def test_no_group_passes(self):
@@ -275,7 +275,7 @@ class PredecessorGateTests(unittest.TestCase):
     def test_predecessor_unmerged_without_hold_label_blocks(self):
         ok, reason = check_predecessor_hold("foundation-closeout", False, True, self.policy)
         self.assertFalse(ok)
-        self.assertIn("must carry 'queue:hold' label", reason)
+        self.assertIn("must carry 'hold:needs-fix' label", reason)
 
     def test_predecessor_merged_clears_pr(self):
         ok, reason = check_predecessor_hold("foundation-closeout", False, False, self.policy)

@@ -173,10 +173,10 @@ console.log("10. Malformed legacy JSON claim ignored, valid one still parsed");
 // #1435: exclusive labels are a single payload and idempotent in both directions.
 for (const input of [[], ["status:unclaimed"], ["status:claimed", "status:unclaimed", "status:in-progress"]]) {
   for (const claimed of [true, false]) {
-    const output = claimStateLabels([...input, "P1-high", "queue:hold"], claimed);
+    const output = claimStateLabels([...input, "P1-high", "hold:needs-fix"], claimed);
     check("one claim-state label", output.filter((x) => x.startsWith("status:")).length === 1);
     check("correct claim state", output.includes(claimed ? "status:claimed" : "status:unclaimed"));
-    check("preserves unrelated gates", output.includes("P1-high") && output.includes("queue:hold"));
+    check("preserves unrelated gates", output.includes("P1-high") && output.includes("hold:needs-fix"));
     check("transition idempotent", JSON.stringify(claimStateLabels(output, claimed)) === JSON.stringify(output));
   }
 }

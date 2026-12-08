@@ -8,7 +8,7 @@ body:
       value: |
         ### 🇧🇩 SupremeAI Group Sequence Issue Guidelines
         > **বাংলা টিম নোটিশ:** আমাদের সম্পূর্ণ টেক টিম বাংলাদেশি — তাই কোডের ভেতরের সমস্ত কমেন্ট (`# বাংলা মন্তব্য:`), PR বিবরণ ও ডিসকাশন বাংলায়/বাংলিশে হতে হবে।
-        > **কঠোর নিয়ম:** গ্রুপ সিকোয়েন্সের কোনো PR বিচ্ছিন্নভাবে `main`-এ মার্জ হবে না। PR খোলার সাথে সাথে `queue:hold` থাকবে এবং সম্পূর্ণ গ্রুপ শেষ হলে **Merge Train** দিয়ে ব্যাচ মার্জ হবে।
+        > **কঠোর নিয়ম:** গ্রুপ সিকোয়েন্সের কোনো PR বিচ্ছিন্নভাবে `main`-এ মার্জ হবে না। PR খোলার সাথে সাথে `hold:needs-fix` থাকবে এবং সম্পূর্ণ গ্রুপ শেষ হলে **Merge Train** দিয়ে ব্যাচ মার্জ হবে।
 
   - type: input
     id: group_id
@@ -72,7 +72,7 @@ body:
       label: Strict Staging & Merge Train Contract
       description: Confirm compliance with SupremeAI Universal Constitution (AGENTS.md v2)
       options:
-        - label: "🔒 Group Staging Mandate: আমি স্বীকার করছি যে এই PR একাকী main-এ মার্জ হবে না, PR খোলার সাথে সাথে 'queue:hold' লেবেল যুক্ত থাকবে।"
+        - label: "🔒 Group Staging Mandate: আমি স্বীকার করছি যে এই PR একাকী main-এ মার্জ হবে না, PR খোলার সাথে সাথে 'hold:needs-fix' লেবেল যুক্ত থাকবে।"
           required: true
         - label: "🚂 Batch Merge Train: সম্পূর্ণ গ্রুপের সব PR গ্রিন ও গ্রুপ ক্লোজআউট অডিট সফল হলে তবেই Merge Train পুরো গ্রুপ একসাথে main-এ ল্যান্ড করাবে।"
           required: true

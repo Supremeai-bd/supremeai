@@ -14,7 +14,7 @@ The rule these tests now enforce:
   gate unlivable, and it is silent — CI just sits in `waiting`.
 * `production-approval` is used by **no** job (#1420). Owner approval is the PR
   "Approve" button by an org owner, verified by the trusted-base guard; the
-  waiting PR sits outside the queue (`queue:needs-owner-review`) so it never
+  waiting PR sits outside the queue (`hold:owner-review`) so it never
   stalls the run or the queue.
 * `production` may only be declared by main-only platform deploys that consume
   environment-scoped credentials — clicking approve once per deploy is a

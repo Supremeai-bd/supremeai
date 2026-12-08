@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 from typing import Any
@@ -46,6 +47,35 @@ def _contains(a: Any, b: str) -> bool:
     return isinstance(a, str) and b.lower() in a.lower()
 
 
+def _eval_ast(node: ast.AST, scope: dict[str, Any]) -> Any:
+    if isinstance(node, ast.Expression):
+        return _eval_ast(node.body, scope)
+    if isinstance(node, ast.Constant):
+        return node.value
+    if isinstance(node, ast.Name):
+        return scope[node.id]
+    if isinstance(node, ast.Attribute):
+        return getattr(_eval_ast(node.value, scope), node.attr)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+        return not _eval_ast(node.operand, scope)
+    if isinstance(node, ast.BoolOp):
+        if isinstance(node.op, ast.And):
+            return all(_eval_ast(v, scope) for v in node.values)
+        return any(_eval_ast(v, scope) for v in node.values)
+    if isinstance(node, ast.Compare):
+        left = _eval_ast(node.left, scope)
+        for op, comp in zip(node.ops, node.comparators):
+            right = _eval_ast(comp, scope)
+            ok = (left == right) if isinstance(op, ast.Eq) else (left != right) if isinstance(op, ast.NotEq) else (left in right) if isinstance(op, ast.In) else (left not in right)
+            if not ok:
+                return False
+            left = right
+        return True
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        return scope[node.func.id](*(_eval_ast(a, scope) for a in node.args))
+    raise ValueError(f"Unsupported AST node: {type(node).__name__}")
+
+
 def _evaluate(expr: str, github: dict[str, Any], inputs: dict[str, Any] | None = None) -> bool:
     # বাংলা: শুধু quote-এর বাইরের অংশ অনুবাদ — '<!--' এর ভেতরের '!' অক্ষত থাকে।
     parts = re.split(r"('[^']*')", " ".join(expr.split()))
@@ -58,7 +88,7 @@ def _evaluate(expr: str, github: dict[str, Any], inputs: dict[str, Any] | None =
         part = re.sub(r"!(?!=)", " not ", part)
         out.append(part.replace("startsWith(", "_starts_with(").replace("contains(", "_contains("))
     scope = {"_starts_with": _starts_with, "_contains": _contains, "github": _Ctx(github), "inputs": _Ctx(inputs or {})}
-    return bool(eval("".join(out), scope))
+    return bool(_eval_ast(ast.parse("".join(out), mode="eval"), scope))
 
 
 def _job_if() -> str:
@@ -82,7 +112,7 @@ def _comment(body: str, *, on_pr: bool = False) -> dict[str, Any]:
 
 def test_local_only_label_events_are_not_relayed():
     expr = _job_if()
-    for label in ("cross-repo-mirror", "possible-duplicate", "queue:rank-2", "queue:needs-fix", "hold:needs-fix"):
+    for label in ("cross-repo-mirror", "possible-duplicate", "queue:rank-2", "hold:needs-fix"):
         for action in ("labeled", "unlabeled"):
             assert _evaluate(expr, _issues(action, label)) is False, (action, label)
 
