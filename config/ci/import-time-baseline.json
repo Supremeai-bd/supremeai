@@ -1,0 +1,13 @@
+{
+  "_meta": {
+    "policy": "import-time ratchet (#1872 Phase 0) — ceiling = median CPU-ms × margin; shrink/bump শুধু এই ফাইল-ডিফ হিসেবে দৃশ্যমান",
+    "unit": "cpu-ms",
+    "trials": "median-of-3 (default)",
+    "margin_on_update": 2.5
+  },
+  "targets": {
+    "core.main": 648,
+    "gateway.main": 718,
+    "gateway.service.app": 1690
+  }
+}

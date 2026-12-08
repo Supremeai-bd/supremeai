@@ -76,6 +76,63 @@ def load_baseline(path: Path) -> set[str]:
     return entries
 
 
+# ── Task 9 Phase 3 (issue #1872): flaky vs regression শ্রেণিবিন্যাস ─────────
+# known_red (স্বীকৃত ঋণ) থেকে সম্পূর্ণ আলাদা quarantine: এগুলো ঋণ নয়,
+# অস্থিতিশীল টেস্ট। গেট এদের warn-সহ PASS করায়; নতুন ফেইলের মধ্যে যেগুলো
+# ২-বার অটো-রি-রানে অন্তত একবার পাস করে সেগুলো flaky শ্রেণিতে (ব্লক নয়,
+# রিপোর্ট + quarantine পরামর্শ); সব রি-রানে ফেইল = regression = BLOCK।
+
+DEFAULT_FLAKY_QUARANTINE = _REPO_ROOT / "scripts" / "ci" / "flaky_quarantine.json"
+_FLAKY_RERUN_TRIES = 2
+_FLAKY_MAX_NODES = 25  # বাজেট cap: রি-রান শুধু নতুন ফেইলে, সীমিত সংখ্যায়
+
+
+def load_flaky_quarantine(path: Path) -> set[str]:
+    """flaky quarantine JSON পড়ে ({"flaky": [...]}) — না থাকলে শূন্য সেট;
+    ভাঙা JSON-এ ValueError (fail-closed, load_baseline-এর মতোই)।"""
+    if not path.is_file():
+        return set()
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not isinstance(data.get("flaky"), list):
+        raise ValueError('quarantine-এ {flaky: [...]} অবজেক্ট প্রত্যাশিত')
+    return {str(e).strip() for e in data["flaky"] if str(e).strip() and not str(e).strip().startswith("#")}
+
+
+def classify_failing_tests(
+    nodes: list[str],
+    rerun_argv_prefix: list[str],
+    tries: int = _FLAKY_RERUN_TRIES,
+    max_nodes: int = _FLAKY_MAX_NODES,
+) -> tuple[list[str], list[str]]:
+    """নতুন ফেইলগুলোর প্রতিটি node-id সর্বোচ্চ `tries` বার পুনরায় চালায়;
+    অন্তত একবার পাস = (flaky, regression) যথাক্রমে প্রথম/দ্বিতীয় তালিকায়।
+    রি-রান subprocess ব্যর্থতা (infra) = ওই node regression হিসেবেই থাকে
+    (fail-closed — অস্থিতির সুবিধা কখনো ব্লক কমাবে না)।"""
+    import subprocess
+
+    flaky: list[str] = []
+    regression: list[str] = []
+    for node in sorted(nodes)[:max_nodes]:
+        passed_once = False
+        for _ in range(tries):
+            try:
+                proc = subprocess.run(  # nosec B603 - list-argv, caller-controlled prefix
+                    [*rerun_argv_prefix, node, "-x", "-q", "--timeout=60"],
+                    capture_output=True,
+                    text=True,
+                    timeout=300,
+                )
+                if proc.returncode == 0:
+                    passed_once = True
+                    break
+            except Exception:  # noqa: BLE001
+                break
+        (flaky if passed_once else regression).append(node)
+    # cap-এর বাইরের নোড কখনো নীরবে বাদ যাবে না — regression-ই ধরে রাখা হয়।
+    regression.extend(sorted(nodes)[max_nodes:])
+    return flaky, regression
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="#2893 full-suite ratchet gate — baseline-এর বাইরে নতুন ফেইলে PR block।"
@@ -99,6 +156,23 @@ def main(argv: list[str] | None = None) -> int:
         "--write-current",
         default=None,
         help="পর্যবেক্ষিত ফেইল-সেট baseline-ফরম্যাটে এখানে লেখো (রিফ্রেশ artifact; সিদ্ধান্ত বদলায় না)",
+    )
+    # ── Task 9 Phase 3 (issue #1872): flaky vs regression ───────────────────
+    parser.add_argument(
+        "--flaky-quarantine",
+        default=str(DEFAULT_FLAKY_QUARANTINE),
+        help='flaky quarantine JSON ({"flaky": [...]}) — known_red থেকে আলাদা; warn-সহ PASS',
+    )
+    parser.add_argument(
+        "--classify-flaky",
+        default="",
+        help="pytest কমান্ড প্রিফিক্স (e.g. 'python -m pytest') — নতুন ফেইলে ২-বার "
+        "অটো-রি-রান; পাস হলে flaky শ্রেণি, নাহলে regression (BLOCK)। খালি = বিশুদ্ধ পার্স-মোড",
+    )
+    parser.add_argument(
+        "--write-flaky-report",
+        default=None,
+        help="শ্রেণিবিন্যাসের JSON রিপোর্ট (flaky_confirmed/regression) এখানে লেখো",
     )
     args = parser.parse_args(argv)
 
@@ -146,18 +220,60 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         baseline = load_baseline(Path(args.baseline))
+        flaky_quarantine = load_flaky_quarantine(Path(args.flaky_quarantine))
     except (ValueError, OSError, json.JSONDecodeError) as exc:
         print("❌ র্যাচেট গেট: baseline অপাঠযোগ্য/ভাঙা — fail-closed (অসঙ্গতিতে ব্লক নীতি)।")
         print(f"   কারণ: {exc}")
         return 1
     known = failures & baseline
-    new = failures - baseline
+    quarantined_flaky = failures & flaky_quarantine
+    new = failures - baseline - flaky_quarantine
     stale = baseline - failures
 
-    if new:
-        print(f"❌ র্যাচেট গেট (#2893): baseline-এর বাইরে {len(new)}টি নতুন ফেইল — BLOCK।")
+    # ── Phase 3: নতুন ফেইলে flaky vs regression শ্রেণিবিন্যাস ──────────────
+    flaky_confirmed: list[str] = []
+    regressions = sorted(new)
+    if new and args.classify_flaky:
+        import shlex
+
+        flaky_confirmed, regressions = classify_failing_tests(
+            sorted(new), shlex.split(args.classify_flaky)
+        )
+        if flaky_confirmed:
+            print(
+                f"⚠️ flaky শ্রেণিবিন্যাস: {len(flaky_confirmed)}টি নতুন ফেইল ২-বার "
+                "অটো-রি-রানে অন্তত একবার পাস করেছে — regression নয়, ব্লক নয়:"
+            )
+            for node in flaky_confirmed:
+                print(f"   {node}")
+            print("   scripts/ci/flaky_quarantine.json-এ যোগ করে ঋণ থেকে আলাদা রাখুন।")
+    if args.write_flaky_report:
+        Path(args.write_flaky_report).write_text(
+            json.dumps(
+                {"flaky_confirmed": sorted(flaky_confirmed), "regression": sorted(regressions)},
+                ensure_ascii=False,
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        print(f"📝 flaky শ্রেণিবিন্যাস রিপোর্ট লেখা হলো: {args.write_flaky_report}")
+
+    if quarantined_flaky:
+        print(
+            f"⚠️ WARNING: {len(quarantined_flaky)}টি ফেইল flaky quarantine-ভুক্ত "
+            "(known_red ঋণ নয়) — warn-সহ PASS:"
+        )
+        for node in sorted(quarantined_flaky):
+            print(f"   {node}")
+
+    if regressions:
+        print(
+            f"❌ র্যাচেট গেট (#2893): baseline/quarantine-এর বাইরে "
+            f"{len(regressions)}টি নতুন regression ফেইল — BLOCK।"
+        )
         print("   নতুন লাল known-red ঋণে মিশবে না — কারণ খুঁজে ঠিক করুন (skip/delete নয়):")
-        for node in sorted(new):
+        for node in regressions:
             print(f"   {node}")
         return 1
 

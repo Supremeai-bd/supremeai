@@ -156,6 +156,7 @@ lint-results.json
 *-baseline.json
 !frontend/knip-baseline.json
 !config/ci/full-suite-baseline.json
+!config/ci/import-time-baseline.json
 awaits_to_fix.json
 
 # ------------------------------------------------------------------------------
