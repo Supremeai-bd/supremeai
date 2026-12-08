@@ -17,7 +17,7 @@ import { listWorkforce } from "../registry/mcp_presence.js";
  * The dashboard (`/api/agents` on the Z.ai preview) and `agent_status` both
  * read the same Redis account, so pings show up in real time.
  *
- * Slot ↔ tool mapping (policy) lives in docs/master_docs/AGENT_SLOT_REGISTRY.yaml.
+ * Slot ids are self-declared agent identities (the YAML slot registry was retired).
  * A tool MUST only ping its own assigned slot; pings are attributed with the
  * authenticated client id for auditability.
  *
@@ -37,7 +37,7 @@ export async function registerAgentTools(server: McpServer): Promise<void> {
           /^(agent|z\.ai|claude|chatgpt|cursor|gemini|copilot)-\d+$/,
           'slot must match "<type>-N" (e.g. "agent-4", "z.ai-1", "claude-2")'
         )
-        .describe("Assigned slot id from AGENT_SLOT_REGISTRY.yaml or agent type + number (Rule #19)"),
+        .describe("Agent slot id: agent type + number (Rule #19)"),
       agentId: z
         .string()
         .min(1)

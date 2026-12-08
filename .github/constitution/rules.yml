@@ -525,7 +525,6 @@ branch_creation_policy:
   protocol_branch_patterns:
     - "agent/*"              # #2950 persistent identity CAS-branch
     - "role/*"               # #2950 single-agent-per-role lock CAS-branch
-  slot_registry_path: "docs/master_docs/AGENT_SLOT_REGISTRY.yaml"  # sanctioned slot-branch
   issue_number_min_digits: 2
   require_open_issue: true
   require_claim: true

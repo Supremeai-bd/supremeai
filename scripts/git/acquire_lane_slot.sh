@@ -2,7 +2,7 @@
 # acquire_lane_slot.sh — CAS branch-slot acquisition CLI (15-min rule)
 # =====================================================================
 # Implements issue #1860 (M2) · Plan: docs/plans/ROLE_BASED_AGENT_ECOSYSTEM_PLAN.md §2
-# Registry: docs/master_docs/AGENT_SLOT_REGISTRY.yaml v2.1 `acquisition_rules`
+# Registry: none — slots are branch names `<pool>-<n>`; the YAML registry was retired.
 #
 # Usage:
 #   acquire_lane_slot.sh --pool <planner|coder|pr-helper|ci|browser|platform> \

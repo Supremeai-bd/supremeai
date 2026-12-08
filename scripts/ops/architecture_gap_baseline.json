@@ -19,7 +19,7 @@
     "gateway.service.app",
     "scripts.runtime.infisical_bootstrap"
   ],
-  "_count": 392,
+  "_count": 391,
   "unreachable_modules": [
     "browser.browser_agent",
     "browser.ghost_tower",
@@ -86,7 +86,6 @@
     "scripts.agents.agent_dashboard",
     "scripts.agents.agent_trace",
     "scripts.agents.capability_lookup",
-    "scripts.agents.check_slot_registry_drift",
     "scripts.agents.claim_ttl_expirer",
     "scripts.agents.context_graph_resolver",
     "scripts.agents.create_discovery_issue",

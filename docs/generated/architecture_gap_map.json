@@ -372,13 +372,13 @@
   },
   "graph": {
     "modules": 1906,
-    "edges": 5326,
+    "edges": 5337,
     "edge_kinds": {
       "dispatch": 259,
       "dynamic": 5,
-      "import": 4308,
+      "import": 4317,
       "shell": 25,
-      "string": 729
+      "string": 731
     }
   },
   "entrypoints": {
@@ -430,8 +430,8 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1888,
-    "unreachable": 18,
+    "reachable": 1889,
+    "unreachable": 17,
     "reachable_pct": 99.1
   },
   "gaps": {
@@ -451,36 +451,20 @@
       "core.admin_god -> bcrypt",
       "core.agents.base_pydantic_agent -> pydantic_ai",
       "core.agents.live.vision_agent -> easyocr",
-      "core.api.routes.admin_auth -> jwt",
-      "core.api.routes.admin_dashboard.endpoints_impersonate -> jwt",
-      "core.api.routes.auth -> jwt",
       "core.api.routes.browser._crown_jewel -> playwright.sync_api",
-      "core.api.routes.events -> sse_starlette.sse",
       "core.api.routes.github -> firebase_admin",
-      "core.api.routes.metrics -> prometheus_client",
-      "core.api.routes.preferences -> sse_starlette.sse",
-      "core.api.routes.session_stream -> sse_starlette.sse",
-      "core.api.routes.sso -> jwt",
-      "core.api.routes.studio_compat -> jwt",
-      "core.api.routes.websocket_hitl -> jwt",
-      "core.api.routes.websocket_voice -> jwt",
       "core.code_indexer -> numpy",
-      "core.ecosystem.standalone_app -> sse_starlette.sse",
       "core.embeddings -> sentence_transformers",
       "core.errors.error_remediation -> sentence_transformers",
-      "core.examples.sample_buggy -> jwt",
       "core.factual_verifier -> sympy",
-      "core.health.health_monitor -> prometheus_client",
       "core.integration_layer -> adapters.business_adapter",
       "core.integration_layer -> adapters.dev_adapter",
       "core.integration_layer -> adapters.ux_adapter",
       "core.integrations.e2b_adapter -> e2b",
       "core.integrations.graphiti_adapter -> graphiti_core",
       "core.integrations.mem0_adapter -> mem0",
-      "core.intelligent_silent_catcher -> sentry_sdk",
       "core.ld_client -> ldai",
       "core.ld_client -> ldclient.context",
-      "core.main -> sentry_sdk",
       "core.mcp_adapters.adapters.playwright_bolt -> playwright.sync_api",
       "core.mcp_client -> mcp.client.session",
       "core.mcp_client -> mcp.client.sse",
@@ -496,9 +480,7 @@
       "core.scripts.migrate_files_to_db -> psycopg2",
       "core.search -> ddgs",
       "core.search -> duckduckgo_search",
-      "core.security.authentication.auth_middleware -> jwt",
       "core.security.protection.honeypot -> firebase_admin",
-      "core.security.secret_vault -> infisical_client",
       "core.self_evolution.adversarial_defense.defense_system -> cv2",
       "core.self_evolution.adversarial_defense.defense_system -> numpy",
       "core.self_evolution.neural_symbolic.integration -> sympy",
@@ -524,10 +506,8 @@
       "core.tools.media.voice -> torch",
       "core.tools.media.voice -> whisper",
       "core.tools.security_tools.multi_account_rotator -> playwright.async_api",
-      "core.tools.sso_integrator -> jwt",
       "core.web_ai_session_bridge -> curl_cffi.requests",
       "core.web_ai_session_bridge -> rookiepy",
-      "gateway.metrics_exporter -> prometheus_client",
       "gateway.service.frontend_compat -> edge_tts",
       "scripts.agents.gh_label_ensure -> issue_label_policy",
       "scripts.ci.contract_fuzz_guard -> schemathesis",
@@ -535,7 +515,7 @@
       "scripts.ci.pii_redaction_gap_probe -> presidio_analyzer",
       "scripts.ops.master_health_check -> psycopg2"
     ],
-    "unverified_count": 96,
+    "unverified_count": 76,
     "unverified_is_environment_dependent": true,
     "string_hints": [
       "core.circles.centers.browser_center -> browser.session.close",
@@ -847,7 +827,6 @@
   "unreachable_modules": [
     "gateway.contracts",
     "gateway.gateway_shield_reference",
-    "scripts.agents.check_slot_registry_drift",
     "scripts.agents.ecosystem_scout_reference",
     "scripts.agents.incident_fingerprint",
     "scripts.agents.role_registry",
