@@ -1516,6 +1516,7 @@ jobs:
           done
 
       - name: Known-red ratchet gate
+        id: ratchet_gate
         run: |
           set -uo pipefail
           python scripts/ci/full_suite_ratchet_gate.py \
@@ -1535,6 +1536,27 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$rc"
+
+      # বাংলা মন্তব্য: ratchet gate লাল হলে গত ৩০ commit-এর মধ্যে ঠিক কোন PR-এ নতুন regression
+      # ঢুকেছে তা bounded git bisect (max 3 tests, max 6 steps, 5 min cap) চালিয়ে বের করে।
+      # শুধু on-failure চলে ও non-blocking — happy path-এ শূন্য overhead।
+      - name: On-failure git bisect (culprit PR finder)
+        if: steps.ratchet_gate.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          git fetch --depth=40 origin main || true
+          python scripts/ci/nightly_bisect.py \
+            --current /tmp/full-suite-current.json \
+            --baseline config/ci/full-suite-baseline.json \
+            --lookback 30 \
+            --max-tests 3 \
+            --max-steps 6 \
+            --timeout-seconds 300 \
+            --report /tmp/bisect_report.md
+          if [ -f /tmp/bisect_report.md ]; then
+            cat /tmp/bisect_report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       # বাংলা: known-red gate ফেল করলেও coverage gate চলে (always) — দুটো আলাদা সংকেত।
       # Thresholds + tier globs: scripts/ci/coverage_policy.yaml (honest ratchet, শুধু বাড়ানো যায়)।
@@ -1569,6 +1591,7 @@ jobs:
             /tmp/fs_*.rc
             /tmp/coverage.json
             /tmp/coverage_gate.txt
+            /tmp/bisect_report.md
           retention-days: 14
           if-no-files-found: warn
 
