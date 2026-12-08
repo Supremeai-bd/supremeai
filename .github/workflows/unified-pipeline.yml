@@ -2362,6 +2362,20 @@ jobs:
             '- Failure fixture: deepening unavailable; census may under-report.' \
             'These are fixtures; real watchdog warnings remain Actions annotations.' >> "$GITHUB_STEP_SUMMARY"
 
+      # বাংলা (audit 2026-12-07, Batch 4): line_budget_guard জানে-জানা ৭টি ফাইল
+      # দেখে; এটা **এই পরিবর্তনে নতুন যা যোগ হচ্ছে** তা দেখে — নতুন ফাইল > 300L,
+      # নতুন ফাংশন > 120L, আর monolith-এ net growth। roaster-এ শুধু --self-test
+      # চলে (hermetic), কারণ live --check-এর base ref দরকার — তাই এখানে আলাদা
+      # step। base ref না পেলে guard exit 2 (fail-closed) দেয়, তাই PR-এই চালানো
+      # নিরাপদ; push-এ (base নেই) চুপচাপ skip নয়, বরং skip করা হয়।
+      - name: New-code budget (bloat stopped at the door)
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=50 origin "$GITHUB_BASE_REF" || true
+          python scripts/ci/new_code_budget_guard.py --check
+
       - name: Detect Tower contract changes
         if: github.event_name == 'pull_request' || github.event_name == 'push'
         id: tower

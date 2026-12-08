@@ -253,6 +253,10 @@ GUARDS: list[list[str]] = [
     # deliberately NOT passed here (fail-closed: no engine => exit 2, not green).
     ["python", "scripts/ci/import_contract_guard.py", "--check"],
     ["python", "scripts/ci/line_budget_guard.py", "--self-test"],
+    # Audit 2026-12-07 (Batch 4): file budgets cover KNOWN hotspots; this covers
+    # code being ADDED right now. Self-test in the roster (hermetic fixtures);
+    # the live --check diffs against the base ref and runs in the PR lane.
+    ["python", "scripts/ci/new_code_budget_guard.py", "--self-test"],
     ["python", "scripts/ci/lockfile_promise_guard.py", "--self-test"],
     ["python", "scripts/ci/mcp_tower_conformance_probe.py", "--self-test"],
     ["python", "scripts/ci/memory_consolidation_guard.py", "--self-test"],

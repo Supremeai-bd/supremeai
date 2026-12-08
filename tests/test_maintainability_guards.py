@@ -210,3 +210,66 @@ def test_importlinter_config_declares_the_core_gateway_boundary() -> None:
     assert "browser" in text.split("root_packages")[1].split("[")[0], (
         "browser must be a root package or browser->core/gateway contracts cannot be expressed"
     )
+
+
+# ── Batch 4: new-code budget (bloat stopped at the door) ─────────────────────
+
+
+def test_new_code_guard_has_real_limits() -> None:
+    """The report asked for 300L files / 60L functions. 60L was softened on
+    purpose: 578 existing functions are already >=80L, so "modified function >
+    60L" would fail on every touch and teach people to bypass the gate."""
+    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    import new_code_budget_guard as ncb
+
+    assert ncb.MAX_NEW_FILE_LINES == 300
+    assert ncb.MAX_NEW_FUNCTION_LINES == 120, (
+        "60L was deliberately not adopted — see the module docstring"
+    )
+    assert ncb.MONOLITH_THRESHOLD == 500
+
+
+def test_new_code_guard_flags_oversized_new_file(tmp_path) -> None:
+    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    import new_code_budget_guard as ncb
+
+    (tmp_path / "big.py").write_text("x = 1\n" * 400, encoding="utf-8")
+    problems = ncb.evaluate(["big.py"], [], {}, {"big.py": 400}, tmp_path)
+    assert any("NEW_FILE_TOO_LARGE" in p for p in problems)
+
+
+def test_new_code_guard_flags_long_new_function(tmp_path) -> None:
+    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    import new_code_budget_guard as ncb
+
+    body = "def f():\n" + "    pass\n" * 200
+    (tmp_path / "fn.py").write_text(body, encoding="utf-8")
+    problems = ncb.evaluate(["fn.py"], [], {}, {"fn.py": 210}, tmp_path)
+    assert any("NEW_FUNCTION_TOO_LONG" in p for p in problems)
+
+
+def test_new_code_guard_allows_monolith_shrink(tmp_path) -> None:
+    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    import new_code_budget_guard as ncb
+
+    assert ncb.evaluate([], ["m.py"], {"m.py": 900}, {"m.py": 500}, tmp_path) == []
+
+
+def test_new_code_guard_excludes_migrations_and_mirror() -> None:
+    """Immutable history and the vendored mirror must not be ratcheted."""
+    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    import new_code_budget_guard as ncb
+
+    assert not ncb.is_tracked_path("core/alembic_migrations/versions/x.py")
+    assert not ncb.is_tracked_path("public-mirror/src/components/A.tsx")
+    assert ncb.is_tracked_path("core/api/routes/chat.py")
+
+
+def test_declared_growth_always_has_a_reason() -> None:
+    """No silent escapes: every declared ceiling must justify itself."""
+    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+    import new_code_budget_guard as ncb
+
+    for path, (ceiling, reason) in ncb.DECLARED_GROWTH.items():
+        assert reason.strip(), f"{path} declares growth with no reason"
+        assert ceiling > ncb.MONOLITH_THRESHOLD

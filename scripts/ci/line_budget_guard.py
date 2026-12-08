@@ -27,7 +27,11 @@ BUDGETS: dict[str, int] = {
     # এই ৫টি "১০ লাইনের কাজ ১০০ লাইনে" ঠেকানোর আসল lever।
     # (Alembic migration ইচ্ছাকৃতভাবে বাদ — historical, rewrite করা যাবে না।)
     "scripts/agents/continuous_agent_loop.py": 5019,
-    "gateway/service/app.py": 4864,
+    # 4864 -> 4873: #1870 (CWE-209 exception-echo fix) added a net +9 here.
+    # Raised deliberately, not drift: the ratchet is a CEILING, so a budget that
+    # already-landed work exceeds would make this guard permanently red and it
+    # would be ignored. Net growth for that fix was 13 added / 4 removed.
+    "gateway/service/app.py": 4873,
     "core/config_classification.py": 3342,
     "gateway/service/frontend_compat.py": 2278,
     "infrastructure/mcp-control-plane/src/tools/bridge.tools.ts": 2215,

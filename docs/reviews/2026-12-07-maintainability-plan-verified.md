@@ -265,3 +265,68 @@ guardian-এর নিজের graph-এ (1,907 module, 5,332 edge — `dispatc
 - **Batch 1.3-এর ৫ম contract** (`infrastructure/mcp-control-plane` → core নিষিদ্ধ) — Python package নয়, তাই `.importlinter` dipole যায় (`Module 'infrastructure.mcp-control-plane.src' does not exist`)। দরকার হলে আলাদা TS-side check; **জোর করে ঢোকানো হয়নি**।
 - **`prompt_injection.py` সরানো** (`gateway/` → `core/security/`) — declared exception দেওয়া হয়েছে, কিন্তু আসল fix ভিন্ন commit-এর কাজ (৫টি call site + baseline)।
 - **Batch 3 (mirror scope)**, **Batch 4 (anti-bloat broadly)**, **Batch 5 (hotspot extraction)** — অপরিবর্তিত।
+
+## ১০. বাস্তবায়ন রসিদ — Batch 4 (anti-bloat) · লোকাল, push করা হয়নি
+
+### ১০.১ তিনটি নতুন ফাইল, কেন এত ভাগ
+
+| ফাইল | লাইন | কাজ |
+|---|---|---|
+| `scripts/ci/code_diff_scope.py` | ~160 | git diff / untracked / exclusion scope — "কোন কোড বদলেছে" |
+| `scripts/ci/new_code_budget_guard.py` | ~275 | নীতি: নতুন ফাইল ≤300L, নতুন ফাংশন ≤120L, monolith shrink-only |
+| `scripts/ci/import_cycles.py` | ~120 | SCC (Tarjan) — guardian থেকে সরানো |
+
+শেষ ফাইলটা দরকার হলো **কারণ গার্ডটা নিজের বিরুদ্ধেই fail করল**:
+
+```
+MONOLITH_GREW: 'scripts/ci/architecture_gap_guardian.py' 2043 -> 2227 lines
+```
+
+Batch 2-এর cycle detection গার্ডিয়ানে +১৮৪ লাইন যোগ করেছিল। প্রথম চেষ্টা —
+SCC ব্লকটা `import_cycles.py`-তে সরানো (−১২৩), তারপর guardian-এর self-test-এর
+cycle অংশ সরানো (−৩৬)। তাতেও +৬০ বাকি, কারণ delegation + baseline policy +
+`--check` wiring আসল কোড। সেটা **ঘোষিত** করা হলো, লুকানো নয়।
+
+### ১০.২ ঘোষিত বৃদ্ধি (declared exception) — কীভাবে কাজ করে
+
+`DECLARED_GROWTH` dict-এ প্রতিটি entry = `(path, ceiling, reason)`:
+
+- কারণ ফাঁকা হলে guard fail করে (`DECLARED_GROWTH_REASON_MISSING`)
+- সীমা একটা **ratchet**: ফাইল ছোট হলে stale check fail করে
+- সীমা উপরে তোলা মানে PR-এ দৃশ্যমান diff, চুপচাপ tolerance বাড়ানো নয়
+
+এটাই `.importlinter`-এর `ignore_imports` প্যাটার্নের অনুরূপ — declared, justified,
+visible exception।
+
+### ১০.৩ যে সীমাটা ইচ্ছাকৃতভাবে নেওয়া হয়নি
+
+Report চেয়েছিল **"modified function > 60L"**। নেওয়া হয়নি: ৫৭৮টি বিদ্যমান ফাংশন
+ইতিমধ্যে ≥80L, তাই যেকোনো বড় ফাইলে যেকোনো edit-এ fail হবে → মানুষ bypass শিখবে।
+বদলে **নতুন** ফাংশনে 120L। `test_new_code_guard_has_real_limits` এই সিদ্ধান্তটা
+pin করে রাখে, যাতে ভবিষ্যতে কেউ "দরকারি" বোধে 60-এ নামিয়ে না দেয়।
+
+### ১০.৪ প্রমাণ — গার্ডটা সত্যিই ধরে
+
+| probe | ফলাফল |
+|---|---|
+| ৪০০ লাইনের untracked নতুন ফাইল | ❌ `NEW_FILE_TOO_LARGE` (rc=1) |
+| untracked যোগ করার আগে | ✅ PASS — **এটা একটা আসল ফাঁক ছিল**, এখন বন্ধ |
+| `app.py`-তে ৩০ লাইন padding | ❌ `MONOLITH_GREW` |
+| monolith ছোট করা (900→500) | ✅ অনুমোদিত |
+| নিজের ৩৯৭-লাইনের guard | ❌ `NEW_FILE_TOO_LARGE` → ফাইল split করা হয় |
+
+Untracked gap-টা গুরুত্বপূর্ণ: agent-রা commit-এর আগে ফাইল রেখে যায়, আর CI শুধু
+committed tree দেখে। এখন লোকাল `--check` আর CI — দুটোই একই কথা বলে।
+
+### ১০.৫ ব্যর্থ-বন্ধ (fail-closed) আর wiring
+
+- exit `0` clean · `1` violation · `2` base ref/operational error — **ইনফ্রা নয়**
+- `run_all_guards.py`-তে `--self-test` (hermetic, 84th entry)
+- PR lane-এ আলাদা step: `new_code_budget_guard.py --check` (base ref দরকার, তাই roster-এ নয়)
+- `guard_inventory_register.json`-এ `code_diff_scope.py` library হিসেবে নথিভুক্ত, কারণ গার্ড নয়
+
+### ১০.৬ যা এখনো বাকি
+
+- **Batch 3 (mirror narrowing)** — owner decision, cross-repo
+- **Batch 5 (hotspot extraction)** — `continuous_agent_loop.py` ५,০১৯ · `app.py` ৪,৮৬৪
+- **PR net-LOC budget** — ইচ্ছাকৃতভাবে hard gate নয়, label policy
