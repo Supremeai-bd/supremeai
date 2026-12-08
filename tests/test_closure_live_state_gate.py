@@ -142,7 +142,7 @@ def test_unregistered_resource_echo_cannot_rescue():
 
 def test_scope_applies_platform_audit_only():
     mod = _mod()
-    assert mod.scope_applies(["audit:finding", "P1-major"],
+    assert mod.scope_applies(["audit:finding", "P1-high"],
                              list(mod.DEFAULT_AUDIT_LABELS)) is True
     assert mod.scope_applies(["status:unclaimed"],
                              list(mod.DEFAULT_AUDIT_LABELS)) is False

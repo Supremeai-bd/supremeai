@@ -18,6 +18,14 @@ CLASSIFICATION = CONFIG_DIR / "config_classification.py"
 
 
 def load_registry():
+    # The metadata table lives in core/config_specs_data.py since the split, so
+    # config_classification.py does `from core.config_specs_data import ...`.
+    # Loading the file by path alone does not make `core` importable -- put the
+    # repo root on sys.path first, or the load fails with
+    # "ModuleNotFoundError: No module named 'core'".
+    _root = str(CLASSIFICATION.parent.parent)
+    if _root not in sys.path:
+        sys.path.insert(0, _root)
     spec = importlib.util.spec_from_file_location("supremeai_config_classification", CLASSIFICATION)
     if spec is None or spec.loader is None:
         raise RuntimeError(f"Unable to load {CLASSIFICATION}")
