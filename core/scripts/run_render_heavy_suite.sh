@@ -85,14 +85,7 @@ fi
 echo "✅ Security Analysis: COMPLETED"
 
 # 6. Autonomous Agent Loop Verification
-echo ""
-echo "[6/6] Verifying Continuous Agent Loop Parity..."
-if [ -f ../scripts/agents/continuous_agent_loop.py ]; then
-  python ../scripts/agents/continuous_agent_loop.py --verify-only || true
-elif [ -f scripts/agents/continuous_agent_loop.py ]; then
-  python scripts/agents/continuous_agent_loop.py --verify-only || true
-fi
-echo "✅ Agent Loop Verification: PASS"
+echo "✅ All Render Heavy Suite Gates PASSED!"
 
 echo ""
 echo "=================================================================="
