@@ -398,7 +398,7 @@ gates:
     superseded_by: "merge-এর আগেই merge revision টেস্ট (verify-pr) + deploy-and-verify + render-mesh-parity + rollback lane + Tower federated CI watcher"
   predecessor_gate:
     title: "Predecessor Group Merge Hold Gate"
-    blocks_when: "পূর্ববর্তী গ্রুপ (খোলা group/<pred> PR বা খোলা group:<pred> issue) সম্পূর্ণ না হলে পরবর্তী গ্রুপের PR-এর CI লাল — predecessor land করার পর re-run। queue:hold একা যথেষ্ট নয় (queue এই লেবেল মানে না)"
+    blocks_when: "পূর্ববর্তী গ্রুপ (খোলা group/<pred> PR বা খোলা group:<pred> issue) সম্পূর্ণ না হলে পরবর্তী গ্রুপের PR-এর CI লাল — predecessor land করার পর re-run। hold:needs-fix একা যথেষ্ট নয় (queue এই লেবেল মানে না)"
     status: enforced
     wired: true
     workflow: "unified-pipeline.yml"
@@ -792,9 +792,9 @@ docs_garbage_policy:
 predecessor_policy:
   group_dependencies:
     foundation-closeout: pipeline-governance
-  hold_label: "queue:hold"
+  hold_label: "hold:needs-fix"
   group_branch_prefix: "group/"
-  # বাংলা (#1580 rules-reorg ধাপ ২): queue `queue:hold` মানে না (sync_pr_queue_labels.HOLD_LABELS) — লেবেলে পাস
+  # বাংলা (#1580 rules-reorg ধাপ ২): queue `hold:needs-fix` মানে না (sync_pr_queue_labels.HOLD_LABELS) — লেবেলে পাস
   # দিলে queue PR merge করে ফেলত। তাই predecessor খোলা থাকলে লেবেল থাকুক বা না থাকুক BLOCK।
   hold_satisfies_gate: false
   api_unavailable: "advisory"

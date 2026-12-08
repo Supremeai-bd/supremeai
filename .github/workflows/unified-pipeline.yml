@@ -110,7 +110,7 @@ concurrency:
 # `environment:` is now allowed in exactly one situation, pinned by
 # tests/ci/test_deploy_environment_split.py:
 #   1. (retired, #1420) Owner approval is no longer an environment gate. An
-#      admin-critical PR is labelled `queue:needs-owner-review`, leaves the
+#      admin-critical PR is labelled `hold:owner-review`, leaves the
 #      queue, and lands after an org owner presses the PR "Approve" button
 #      (see `owner-review-hold` and .github/workflows/owner-approval.yml).
 #   2. The post-merge deploy path -> `production`: `deploy-and-verify` (resolves
@@ -167,7 +167,7 @@ jobs:
       - name: Tier 1 — Admin-approval precheck (API diff only, no PR code)
         id: admin-precheck
         # বাংলা: PR আসামাত্র — full CI-র আগে — landing guard-এর একই admin SSOT দিয়ে যাচাই। admin লাগলে ও
-        # owner Approve না থাকলে `queue:needs-owner-review` (queue-এর বাইরে) + কারণসহ মন্তব্য; heavy CI
+        # owner Approve না থাকলে `hold:owner-review` (queue-এর বাইরে) + কারণসহ মন্তব্য; heavy CI
         # চলে না। Approve-এর পর owner-approval.yml PR-কে queue-তে ফেরায়। ব্যর্থতায় fail-closed (landing
         # guard তবুও চূড়ান্ত)।
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
@@ -212,7 +212,7 @@ jobs:
           if [ "${EVENT_ACTION:-}" = "synchronize" ] && [ "$CAN_LABEL" = true ]; then
             # বাংলা (PR অটোমেশন ধাপ ২): fix push-এ পুরোনো hold লেবেল সরে — ধাপ ১ থেকে আবার শুরু।
             # বাংলা: fold-conflict-ও নতুন revision-এ পুনর্যাচাই পায়; owner/manual hold সরে না।
-            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "queue:needs-fix" --remove-label "queue:ci-failed" --remove-label "queue:merge-conflict" --remove-label "queue:fold-conflict" >/dev/null 2>&1 || true
+            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "queue:needs-fix" --remove-label "hold:ci-failed" --remove-label "hold:merge-conflict" --remove-label "hold:fold-conflict" >/dev/null 2>&1 || true
           fi
           rc=0
           if grep -q -- '--sync-after-check' scripts/ci/sync_pr_queue_labels.py; then
@@ -1184,7 +1184,7 @@ jobs:
           PY
 
   # বাংলা (#1420): admin approval আর environment gate নয়। OWNER_REVIEW হলে PR
-  # `queue:needs-owner-review` লেবেল পায় — queue:needs-fix-এর মতো queue-এর বাইরে,
+  # `hold:owner-review` লেবেল পায় — queue:needs-fix-এর মতো queue-এর বাইরে,
   # rank নেই, বাকি queue চলতেই থাকে। একাধিক এমন PR থাকলে সেগুলো একটি bundle PR-এ
   # fold হয় → একবার Approve। org owner (config/owner_approvers.json) PR-এর
   # "Approve" বাটন চাপলে owner-approval.yml লেবেল সরায় ও landing আবার চালায়;
@@ -1268,7 +1268,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUM: ${{ github.event.pull_request.number }}
-        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUM/labels/queue:needs-owner-review" || true
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUM/labels/hold:owner-review" || true
 
       - name: Enforce PR queue Rank-1 gate
         # বাংলা: Tier 1-এর পরে queue বদলাতে পারে; একই selector দিয়ে fresh merge-time recheck।

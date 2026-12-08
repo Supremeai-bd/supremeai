@@ -258,7 +258,7 @@ def cmd_verify_claim(args):
 def cmd_cascade_hold(args):
     """
     Inspect open PRs for a group. If PR seq:K fails or is on hold,
-    ensure all downstream PRs (seq > K) are placed on queue:hold.
+    ensure all downstream PRs (seq > K) are placed on hold:needs-fix.
     """
     target_grp = args.group
     prs = get_open_prs()
@@ -293,16 +293,16 @@ def cmd_cascade_hold(args):
         seq = item["seq"]
         labels = item["labels"]
         
-        is_held = "queue:hold" in labels
+        is_held = "hold:needs-fix" in labels
         is_blocked = "pr-gate:blocked" in labels
         
         if blocker_seq is not None:
             # Downstream must be held!
-            if "queue:hold" not in labels:
-                print(f"   🔴 Downstream PR #{pr_num} (seq:{seq}) -> Adding queue:hold (blocked by seq:{blocker_seq})")
-                run_cmd(["gh", "pr", "edit", str(pr_num), "--add-label", "queue:hold"])
+            if "hold:needs-fix" not in labels:
+                print(f"   🔴 Downstream PR #{pr_num} (seq:{seq}) -> Adding hold:needs-fix (blocked by seq:{blocker_seq})")
+                run_cmd(["gh", "pr", "edit", str(pr_num), "--add-label", "hold:needs-fix"])
             else:
-                print(f"   ⏸️ Downstream PR #{pr_num} (seq:{seq}) -> already on queue:hold.")
+                print(f"   ⏸️ Downstream PR #{pr_num} (seq:{seq}) -> already on hold:needs-fix.")
         else:
             if is_held or is_blocked:
                 blocker_seq = seq
@@ -426,7 +426,7 @@ def cmd_auto_merge(args):
         data = json.loads(out)
         if data.get("mergeable") == "CONFLICTING":
             print(f"   ❌ PR #{pr_num} has merge conflicts! Halting auto-merge sequence.")
-            run_cmd(["gh", "pr", "edit", str(pr_num), "--add-label", "queue:hold"])
+            run_cmd(["gh", "pr", "edit", str(pr_num), "--add-label", "hold:needs-fix"])
             break
             
         # Attempt squash merge

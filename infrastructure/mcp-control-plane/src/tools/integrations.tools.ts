@@ -1391,7 +1391,7 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         const newRank = next.findIndex((e) => e.pr === pr && e.repo === (repo ?? "supremeai")) + 1;
         // ৪) বেস্ট-এফোর্ট queue:rank-N label sync (rank-দৃশ্যমানতা; per-PR ব্যর্থতা গোটা-অপ ভাঙবে না)
         // বাংলা: আগে সব label পড়ি, তারপর planQueueLabels — needs-fix/blocked/admin-hold PR rank পায় না,
-        // queue:needs-owner-review কখনো মোছে না, rank ক্রমিক (CI sync-এর সাথে একই নিয়ম)।
+        // hold:owner-review কখনো মোছে না, rank ক্রমিক (CI sync-এর সাথে একই নিয়ম)।
         let labelsSynced = false;
         try {
           const org = QUEUE_REPO.split("/")[0];

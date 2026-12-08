@@ -36,7 +36,7 @@ KEEP_NIGHTLY = 2
 QUIET_HOURS = 48
 PR_EVENTS = {"pull_request", "pull_request_target", "pull_request_review"}
 KNOWN_CONCLUSIONS = FAILURE_CONCLUSIONS | {"success", "cancelled", "skipped", "neutral", "stale", "action_required"}
-KEEP_LABELS = {"retention:keep", "keep-ci-logs", "incident", "security-incident", "queue:needs-owner-review"}
+KEEP_LABELS = {"retention:keep", "keep-ci-logs", "incident", "security-incident", "hold:owner-review"}
 DEFAULT_PROTECTED_WORKFLOWS: set[str] = {
     "db-backup.yml",
     "08-production-preflight.yml",

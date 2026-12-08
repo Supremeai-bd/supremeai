@@ -25,7 +25,7 @@ def claim_event(ts="2026-12-02T12:00:00Z"):
 
 class FakeAPI:
     def __init__(self, value=None, prs=None):
-        self.value = value or issue(["status:claimed", "P1-high", "queue:hold"])
+        self.value = value or issue(["status:claimed", "P1-high", "hold:needs-fix"])
         self.linked = prs or {}
         self.writes = []
         self.events = [claim_event()]
@@ -161,7 +161,7 @@ class ApplyTests(unittest.TestCase):
         result = life.reconcile(api, REPO, NOW, True)
         self.assertTrue(result[0]["applied"])
         self.assertEqual([x[0] for x in api.writes], ["PATCH", "POST", "DELETE"])
-        self.assertEqual(set(api.writes[0][2]["labels"]), {"status:unclaimed", "no-pr", "P1-high", "queue:hold", life.PENDING_NOTE})
+        self.assertEqual(set(api.writes[0][2]["labels"]), {"status:unclaimed", "no-pr", "P1-high", "hold:needs-fix", life.PENDING_NOTE})
         self.assertIn("atomic-claim-expiry:issue=1435", api.writes[1][2]["body"])
         life.reconcile(api, REPO, NOW, True)
         self.assertEqual(len(api.writes), 3)

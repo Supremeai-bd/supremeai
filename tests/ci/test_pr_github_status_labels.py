@@ -17,14 +17,14 @@ def _load(name: str):
 def test_derive_github_status_labels_reflects_live_github_state():
     g = _load("pr_github_status_labels")
     q = _load("sync_pr_queue_labels")
-    assert g.derive_github_status_labels({"mergeable": "CONFLICTING"}) == {"queue:merge-conflict"}
-    assert g.derive_github_status_labels({"mergeStateStatus": "DIRTY"}) == {"queue:merge-conflict"}
+    assert g.derive_github_status_labels({"mergeable": "CONFLICTING"}) == {"hold:merge-conflict"}
+    assert g.derive_github_status_labels({"mergeStateStatus": "DIRTY"}) == {"hold:merge-conflict"}
     assert g.derive_github_status_labels({"mergeStateStatus": "BEHIND"}) == {"queue:needs-update"}
-    assert g.derive_github_status_labels({"reviewDecision": "REVIEW_REQUIRED"}) == {"queue:needs-owner-review"}
-    assert g.derive_github_status_labels({"reviewDecision": "CHANGES_REQUESTED"}) == {"queue:needs-owner-review"}
+    assert g.derive_github_status_labels({"reviewDecision": "REVIEW_REQUIRED"}) == {"hold:owner-review"}
+    assert g.derive_github_status_labels({"reviewDecision": "CHANGES_REQUESTED"}) == {"hold:owner-review"}
     assert g.derive_github_status_labels({
         "statusCheckRollup": [{"status": "COMPLETED", "conclusion": "FAILURE"}],
-    }) == {"queue:ci-failed"}
+    }) == {"hold:ci-failed"}
     assert g.derive_github_status_labels({
         "mergeable": "MERGEABLE",
         "mergeStateStatus": "CLEAN",
@@ -77,8 +77,8 @@ def test_idle_queue_promotes_mergeable_held_pr_but_keeps_owner_review_and_confli
         {"repo": "supremeai", "pr": 3, "status": "open"},
     ]
     labels = {
-        ("supremeai", 1): ["queue:needs-owner-review"],
-        ("supremeai", 2): ["hold:needs-fix", "queue:merge-conflict"],
+        ("supremeai", 1): ["hold:owner-review"],
+        ("supremeai", 2): ["hold:needs-fix", "hold:merge-conflict"],
         ("supremeai", 3): ["hold:needs-fix"],
     }
     states = {
