@@ -1176,12 +1176,6 @@
   "scripts/testing/performance_benchmark.py": {
    "B105": 1
   },
-  "scripts/tower/claim_quota_reference.py": {
-   "B101": 15
-  },
-  "scripts/tower/nightly_train_reference.py": {
-   "B101": 15
-  },
   "scripts/tower/work_queue_query_reference.py": {
    "B101": 9
   },

@@ -30,7 +30,7 @@ Deterministic, fail-closed contract:
   * network I/O stays in the tower/private-repo adapters — this module is
     offline and deterministic.
 
-Pure stdlib. Run: python3 scripts/tower/nightly_train_reference.py --self-test
+Pure stdlib. Run: python3 tests/specs/tower/nightly_train_reference.py --self-test
 """
 
 from __future__ import annotations

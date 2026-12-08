@@ -1601,3 +1601,31 @@ corpus-টা আগে শুধু CI টেস্টে চলত। এখ�
 
 - **Baseline:** silent-errors (−17), bandit (৩টা finding + ১টা relocation), test_parity (−1), guardian baseline 475 → 465, script index ও README map পুনর্জেনারেট।
 - **CSV:** ১০টা `removed_batch9`, ৭টা `kept_batch9` (LIVE/MANUAL), ৩টায় প্রমাণ-নোট। unreachable **101 → 91**।
+
+## ২৪. ব্যাচ ১০: REF ১০টা + hardcoded-host ratchet + guardian path-join fix
+
+**ফল:** unreachable **91 → 77** (১৪টা কমল, নতুন unreachable ০)। guardian baseline 465 → 451।
+
+### Guardian fix: path-join edge
+`bridge_landing_watchdog.py` `REPO_ROOT / "scripts" / "tower" / "work_queue_query_reference.py"` দিয়ে `spec_from_file_location` করে, কিন্তু guardian `/`-joined literal চিনত না। এখন `extract_edges` `ast.BinOp(Div)`-এর literal অংশ জোড়া দেয়; শেষ অংশ `.py` হলে আর ≥২টা অংশ থাকলে string edge যোগ করে। Self-test case 4a যোগ হয়েছে (full join + partial join, mutation দিয়ে যাচাই)। ফলে `scripts.tower.work_queue_query_reference`, `scripts.billing`, `scripts.billing.quota_enforcer` reachable হলো।
+
+### REF ১০টা: কোনোটাই মৃত নয়
+| মডিউল | সিদ্ধান্ত | কারণ |
+|---|---|---|
+| `scripts/tower/{claim_quota,nightly_train,tool_consolidation,work_claim,work_next}_reference.py`, `pr_evidence_envelope.py` | **`tests/specs/tower/`-এ সরানো** | শুধু `tests/test_s0{1..6}_*`/`test_s12_nightly_train` oracle হিসেবে লোড করে। production import নেই। টেস্ট পাথ, `MCP_BRIDGE_SYSTEM.md`, tool-name drift allowlist আপডেট হয়েছে; নিচে একটা README আছে। |
+| `scripts/tower/work_queue_query_reference.py` | রাখা (লাইভ) | `bridge_landing_watchdog` রানটাইমে লোড করে। guardian fix-এ এখন reachable। |
+| `gateway/gateway_shield_reference.py` | রাখা | `tests/test_gateway_shield.py` oracle। generated key/provider inventory এর পাথ তালিকাভুক্ত করে (হাতে prune নিষেধ)। |
+| `scripts/agents/ecosystem_scout_reference.py` | রাখা | `test_s10_ecosystem_scout`, `skills/repository-auditor/SKILL.md`, test_parity allowlist। |
+| `skills/examples/echo-greeter/scripts/greet.py` | রাখা | skill-format উদাহরণ; entrypoint থাকার কথা নয়। |
+
+### `hardcode_config_scanner.py` মোছা + `check_hardcoded_deployment_config.py` wire
+- Scanner বর্তমান tree-তে ১৪টা violation-এ ফেল করত (১০টা `os.getenv('SUPABASE_URL')`, ৪টা মন্তব্যে মৃত ডোমেইন), তাই wire করা যেত না। এর ডোমেইন-রুল `check_hardcoded_deployment_config`-এর subset, যা প্রতিটা `*.vercel.app`/`*.web.app`/`*.onrender.com` literal ধরে।
+- `check_hardcoded_deployment_config.py` `WATCH_PATHS`-এ ছিল কিন্তু roster কখনো চালায়নি (৮২টা পুরনো host থাকায় hard gate লাল হতো)। এখন `--check`/`--ratchet` আছে: per-file shrink-only ratchet, baseline `scripts/ci/hardcoded_deployment_config_baseline.json` (৮২ host / ৩৯ ফাইল), `--freeze` দিয়ে ইচ্ছাকৃত পুনর্লিখন। নতুন host দিয়ে mutation টেস্ট: exit 1। `run_all_guards.py` fast lane-এ যুক্ত।
+- `cors_policy.py` আর `telegram_config.yaml`-এর মন্তব্য এখন আসল গার্ডকে নির্দেশ করে। `internal_topology_baseline.txt` আর silent-errors baseline থেকে scanner-এর লাইন সরানো।
+- **Backlog:** scattered `os.getenv('SUPABASE_URL')` (১০টা) রুলের এখন কোনো গার্ড নেই। দরকার হলে `check_config_control_plane`-এ ratchet হিসেবে আনুন।
+
+### পার্শ্বফল
+`check_hardcoded_deployment_config` roster-এ আসায় এর `EXCEPTION_SPECS` path-reference দিয়ে `health_incident_plane_guard`, `validate_frontend_build`, `update_cors_hosts` reachable হলো। রায় অপরিবর্তিত।
+
+- **Baseline:** silent-errors (−15: সরানো ফাইল tests/-এ, যা স্ক্যান হয় না), bandit (−2 finding, একই কারণ), guardian baseline 465 → 451, script index ও README map পুনর্জেনারেট।
+- **CSV:** ৬টা `moved_batch10`, ৪টা `kept_batch10`, ১টা `removed_batch10`, ১টা `wired_batch10`, ৪টা reachable নোট।

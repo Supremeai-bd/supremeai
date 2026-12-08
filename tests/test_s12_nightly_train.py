@@ -17,7 +17,7 @@ import sys
 import unittest
 from pathlib import Path
 
-TOWER = Path(__file__).resolve().parent.parent / "scripts" / "tower"
+TOWER = Path(__file__).resolve().parent / "specs" / "tower"
 sys.path.insert(0, str(TOWER))
 
 import nightly_train_reference as nt

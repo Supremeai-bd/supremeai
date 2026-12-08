@@ -337,7 +337,8 @@ flowchart TD
         scripts__advanced_analysis["scripts.advanced_analysis · 10 modules"]
         scripts__agents["scripts.agents · 19 modules"]
         scripts__backup["scripts.backup · 3 modules"]
-        scripts__ci["scripts.ci · 201 modules"]
+        scripts__billing["scripts.billing · 2 modules"]
+        scripts__ci["scripts.ci · 204 modules"]
         scripts__db["scripts.db · 2 modules"]
         scripts__deploy["scripts.deploy · 4 modules"]
         scripts__devops["scripts.devops · 2 modules"]
@@ -346,13 +347,14 @@ flowchart TD
         scripts__lib["scripts.lib · 5 modules"]
         scripts__maintenance["scripts.maintenance · 2 modules"]
         scripts__monitoring["scripts.monitoring · 2 modules"]
-        scripts__ops["scripts.ops · 21 modules"]
+        scripts__ops["scripts.ops · 22 modules"]
         scripts__orchestrator["scripts.orchestrator · 2 modules"]
         scripts__quality["scripts.quality · 2 modules"]
         scripts__runtime["scripts.runtime · 1 modules"]
         scripts__scout["scripts.scout · 1 modules"]
         scripts__security["scripts.security · 4 modules"]
         scripts__testing["scripts.testing · 3 modules"]
+        scripts__tower["scripts.tower · 1 modules"]
         scripts__validate_schemas["scripts.validate_schemas · 1 modules"]
         skills["skills · 1 modules"]
         skills__agent-cadence-dispatcher["skills.agent-cadence-dispatcher · 1 modules"]
@@ -418,7 +420,6 @@ flowchart TD
         browser__scripts__webbotauth__probe["browser.scripts.webbotauth.probe"]
         gateway__contracts["gateway.contracts"]
         gateway__gateway_shield_reference["gateway.gateway_shield_reference"]
-        scripts__advanced_analysis__hardcode_config_scanner["scripts.advanced_analysis.hardcode_config_scanner"]
         scripts__agents__agent_identity["scripts.agents.agent_identity"]
         scripts__agents__automation_watchdog["scripts.agents.automation_watchdog"]
         scripts__agents__check_slot_registry_drift["scripts.agents.check_slot_registry_drift"]
@@ -437,19 +438,20 @@ flowchart TD
         scripts__audit__system_defect_scan["scripts.audit.system_defect_scan"]
         scripts__backup__auto_firestore_backup["scripts.backup.auto_firestore_backup"]
         scripts__backup__superai_backup_manager["scripts.backup.superai_backup_manager"]
-        scripts__billing["scripts.billing"]
-        scripts__billing__quota_enforcer["scripts.billing.quota_enforcer"]
         scripts__bots["scripts.bots"]
         scripts__bridge__bridge_intake["scripts.bridge.bridge_intake"]
         scripts__ci__auto_bridge_pr_opener["scripts.ci.auto_bridge_pr_opener"]
-        scripts__ci__check_hardcoded_deployment_config["scripts.ci.check_hardcoded_deployment_config"]
         scripts__ci__check_required_secrets["scripts.ci.check_required_secrets"]
         scripts__ci__federation_satellite_sync["scripts.ci.federation_satellite_sync"]
         scripts__ci__generate_gateway_keys["scripts.ci.generate_gateway_keys"]
         scripts__ci__generate_route_graph["scripts.ci.generate_route_graph"]
         scripts__ci__generate_route_inventory["scripts.ci.generate_route_inventory"]
         scripts__ci__generate_topology_mermaid["scripts.ci.generate_topology_mermaid"]
-        _more["… 51 more (see JSON)"]
+        scripts__ci__mcp_registry_publisher["scripts.ci.mcp_registry_publisher"]
+        scripts__ci__plan_duplicate_refactors["scripts.ci.plan_duplicate_refactors"]
+        scripts__ci__render_build_budget_guard["scripts.ci.render_build_budget_guard"]
+        scripts__ci__self_healing_reporter["scripts.ci.self_healing_reporter"]
+        _more["… 37 more (see JSON)"]
     end
 
     class @__githooks/pre-push live;
@@ -779,6 +781,7 @@ flowchart TD
     class scripts__advanced_analysis live;
     class scripts__agents live;
     class scripts__backup live;
+    class scripts__billing live;
     class scripts__ci live;
     class scripts__db live;
     class scripts__deploy live;
@@ -795,6 +798,7 @@ flowchart TD
     class scripts__scout live;
     class scripts__security live;
     class scripts__testing live;
+    class scripts__tower live;
     class scripts__validate_schemas live;
     class skills live;
     class skills__agent-cadence-dispatcher live;
@@ -814,7 +818,6 @@ flowchart TD
     class browser__scripts__webbotauth__probe dead;
     class gateway__contracts dead;
     class gateway__gateway_shield_reference dead;
-    class scripts__advanced_analysis__hardcode_config_scanner dead;
     class scripts__agents__agent_identity dead;
     class scripts__agents__automation_watchdog dead;
     class scripts__agents__check_slot_registry_drift dead;
@@ -833,16 +836,17 @@ flowchart TD
     class scripts__audit__system_defect_scan dead;
     class scripts__backup__auto_firestore_backup dead;
     class scripts__backup__superai_backup_manager dead;
-    class scripts__billing dead;
-    class scripts__billing__quota_enforcer dead;
     class scripts__bots dead;
     class scripts__bridge__bridge_intake dead;
     class scripts__ci__auto_bridge_pr_opener dead;
-    class scripts__ci__check_hardcoded_deployment_config dead;
     class scripts__ci__check_required_secrets dead;
     class scripts__ci__federation_satellite_sync dead;
     class scripts__ci__generate_gateway_keys dead;
     class scripts__ci__generate_route_graph dead;
     class scripts__ci__generate_route_inventory dead;
     class scripts__ci__generate_topology_mermaid dead;
+    class scripts__ci__mcp_registry_publisher dead;
+    class scripts__ci__plan_duplicate_refactors dead;
+    class scripts__ci__render_build_budget_guard dead;
+    class scripts__ci__self_healing_reporter dead;
     class _more dead;
