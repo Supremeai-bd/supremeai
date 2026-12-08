@@ -677,50 +677,10 @@ class MutationTestRunner:
 
 # ── CLI ──────────────────────────────────────────────────────────────────────
 
-# বাংলা মন্তব্য (Task 9 Phase 2, issue #1872): critical-path শ্রেণি —
-# tiny_brain_pr_guard-এর GATE/SECRET path-শ্রেণি পুনর্ব্যবহার (auth/security),
-# এবং billing/credit/pricing surface প্যাটার্ন। এসব ফাইলে mutation স্কোর
-# গেট-বাধ্যতামূলক; বাকি সব advisory।
-BILLING_GLOBS = ("*billing*", "*credit*", "*finops*", "*payment*", "*pricing*", "*topup*")
-
-
-def load_critical_path_classes() -> dict[str, set[str]]:
-    """tiny_brain_pr_guard থেকে GATE/SECRET শ্রেণি import (pathlib file-load,
-    কোনো package-নির্ভরতা নেই)। ব্যর্থ হলে শূন্য সেট + সৎ সতর্কতা (fail-open
-    শুধু advisory দিকে, কারণ এই ধাপে advisory-ই কর্তৃত্ব)।"""
-    try:
-        import importlib.util
-
-        guard_path = Path(__file__).resolve().parents[2] / "scripts" / "ci" / "tiny_brain_pr_guard.py"
-        spec = importlib.util.spec_from_file_location("tiny_brain_pr_guard", guard_path)
-        mod = importlib.util.module_from_spec(spec)
-        assert spec.loader is not None
-        spec.loader.exec_module(mod)
-        return {
-            "auth_security": set(mod.GATE_PATHS) | set(mod.GATE_LIST_PATHS) | set(mod.SECRET_PATHS) | set(mod.SECRET_PREFIXES),
-        }
-    except Exception as exc:  # noqa: BLE001
-        logger.warning(f"tiny_brain_pr_guard path classes unavailable ({exc!r}) — critical set empty")
-        return {"auth_security": set()}
-
-
-def classify_changed_paths(changed: set[str], classes: dict[str, set[str]]) -> dict[str, list[str]]:
-    """changed ফাইলগুলোকে critical-path শ্রেণিতে বিন্যাস করে (auth_security, billing)।"""
-    from fnmatch import fnmatch
-
-    hits: dict[str, list[str]] = {}
-    for path in sorted(changed):
-        matched_classes: list[str] = []
-        crit = classes.get("auth_security", set())
-        for entry in crit:
-            if path == entry or path.startswith(entry):
-                matched_classes.append("auth_security")
-                break
-        if any(fnmatch(path, pat) or fnmatch(Path(path).name, pat) for pat in BILLING_GLOBS):
-            matched_classes.append("billing")
-        for cls in matched_classes:
-            hits.setdefault(cls, []).append(path)
-    return hits
+try:
+    from mutation_critical_paths import BILLING_GLOBS, classify_changed_paths, load_critical_path_classes
+except ImportError:
+    from scripts.testing.mutation_critical_paths import BILLING_GLOBS, classify_changed_paths, load_critical_path_classes
 
 
 def main() -> None:
