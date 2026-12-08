@@ -1141,6 +1141,29 @@ def extract_edges(
                     # Non-literal target: unknown, but definitely not "dead".
                     opaque.append(module)
 
+        elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            # PATH-JOINED FILE REFERENCES: ``REPO_ROOT / "scripts" / "tower" / "x.py"``
+            # fed to ``spec_from_file_location`` / ``runpy`` / subprocess. Each
+            # segment is a separate Constant, so the single-string rule below never
+            # saw the path. Measured: scripts.ci.bridge_landing_watchdog loads
+            # scripts/tower/work_queue_query_reference.py at import time this way,
+            # and the reference was reported unreachable. Only trailing literal
+            # segments ending in ``.py`` count — a partial join is not an edge.
+            parts: List[str] = []
+            cur: ast.AST = node
+            while isinstance(cur, ast.BinOp) and isinstance(cur.op, ast.Div):
+                if isinstance(cur.right, ast.Constant) and isinstance(cur.right.value, str):
+                    parts.insert(0, cur.right.value)
+                    cur = cur.left
+                else:
+                    break
+            if isinstance(cur, ast.Constant) and isinstance(cur.value, str):
+                parts.insert(0, cur.value)
+            if len(parts) >= 2 and parts[-1].endswith(".py"):
+                via_path = _module_from_path_token("/".join(p.strip("/") for p in parts), modules)
+                if via_path:
+                    add(via_path, "string")
+
         elif isinstance(node, ast.Constant) and isinstance(node.value, str):
             # SCRIPT PATHS stored as data. The dispatcher pattern — a list of
             # ``"scripts/ci/<name>.py"`` strings that a runner iterates — used to
@@ -1774,6 +1797,17 @@ def self_test() -> int:
         modules,
     )
     check("importlib literal ignored", any(e.dst == "core.orphan_module" for e in edges))
+
+    # 4a. Path-joined file reference (``ROOT / "scripts" / "tower" / "x.py"``) is an edge;
+    # a partial join without a ``.py`` leaf is not.
+    path_modules = dict(modules, **{"scripts.tower.ref": Path("scripts/tower/ref.py")})
+    edges, _ = extract_edges(
+        "scripts.ci.watchdog",
+        'p = REPO_ROOT / "scripts" / "tower" / "ref.py"\nq = REPO_ROOT / "scripts" / "tower"\n',
+        path_modules,
+    )
+    check("path-joined .py reference ignored", any(e.dst == "scripts.tower.ref" for e in edges))
+    check("partial path join produced an edge", sum(e.dst == "scripts.tower.ref" for e in edges) == 1)
 
     # 4b. A package __init__'s relative import resolves INSIDE that package.
     pkg_modules = {

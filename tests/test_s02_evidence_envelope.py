@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Dual-mode contract tests for S0.2 PR Evidence Envelope (task #457).
 
-UNIT layer runs today, offline, against scripts/tower/pr_evidence_envelope.py.
+UNIT layer runs today, offline, against tests/specs/tower/pr_evidence_envelope.py.
 
 Run: pytest tests/test_s02_evidence_envelope.py  OR  python3 tests/test_s02_evidence_envelope.py
 """
@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REF_DIR = HERE.parent / "scripts" / "tower"
+REF_DIR = HERE / "specs" / "tower"
 if str(REF_DIR) not in sys.path:
     sys.path.insert(0, str(REF_DIR))
 

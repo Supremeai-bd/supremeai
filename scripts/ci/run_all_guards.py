@@ -198,6 +198,10 @@ GUARDS: list[list[str]] = [
     # them cannot make the roster red. They were written, merged and never
     # called — the exact pattern `guard_inventory.py` now prevents.
     ["python", "scripts/ci/check_critical_invariants.py", "--check"],
+    # Dead-code audit batch 10 (#892): WATCH_PATHS listed this guard but the
+    # roster never ran it (82 pre-existing hosts made a hard gate red). Now a
+    # shrink-only per-file ratchet — new production hosts fail, cleanups pass.
+    ["python", "scripts/ci/check_hardcoded_deployment_config.py", "--check"],
     ["python", "scripts/ci/check_frontend_secrets.py", "--check"],
     ["python", "scripts/ci/check_gateway_bypass.py", "--check"],
     ["python", "scripts/ci/check_import_budget.py", "--check"],

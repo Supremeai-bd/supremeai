@@ -2,7 +2,7 @@
 #
 # ⚠️ এটি কেবল ডকুমেন্টেশন-টেমপ্লেট — রানটাইম কনফিগ সোর্স হলো environment
 # variables (backend/integrations/telegram_config.py দেখো)। কোনো secret
-# এখানে বসানো যাবে না (hardcode_config_scanner + secrets_registry নীতি)।
+# এখানে বসানো যাবে না (check_hardcoded_deployment_config + secrets_registry নীতি)।
 #
 # Runtime env mapping:
 #   bot_token:       ${TELEGRAM_BOT_TOKEN}       # BotFather টোকেন (required)
