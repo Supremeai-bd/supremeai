@@ -860,13 +860,16 @@ def wake_waiting_eligible_prs(
         runs = json.loads(runs_raw).get("workflow_runs") or []
         run_id = runs[0].get("id") if runs else None
         if run_id:
-            if not dry:
-                subprocess.check_call(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
-                    ["gh", "run", "rerun", str(run_id), "--repo", f"Supremeai-bd/{repo}"],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
-                )
-            print(f"::notice::Auto-wake: Rank-1 PR {repo}#{pr_num} (run {run_id}) WAITING থেকে full CI-তে।")
-            return [pr_num]
+            try:
+                if not dry:
+                    subprocess.check_call(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
+                        ["gh", "run", "rerun", str(run_id), "--repo", f"Supremeai-bd/{repo}"],
+                        stdout=subprocess.DEVNULL, timeout=20,
+                    )
+                print(f"::notice::Auto-wake: Rank-1 PR {repo}#{pr_num} (run {run_id}) WAITING থেকে full CI-তে।")
+                return [pr_num]
+            except subprocess.CalledProcessError as exc:
+                print(f"::warning::Auto-wake: run {run_id} rerun ব্যর্থ ({exc}); workflow_dispatch fallback।", file=sys.stderr)
         head_ref = str(info.get("headRefName") or "")
         if not head_ref:
             return []
