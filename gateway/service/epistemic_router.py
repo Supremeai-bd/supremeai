@@ -301,7 +301,9 @@ async def epistemic_health() -> dict[str, Any]:
             "active_models_calibrated": len(models),
         }
     except Exception as exc:
-        results["chronofact_model_horizon"] = {"status": "degraded", "error": str(exc)}
+        # বাংলা মন্তব্য: health payload-এ কেবল exception শ্রেণি — আসল বার্তা লগে (CWE-209, issue #1840)।
+        logger.warning("chronofact_model_horizon degraded: %s: %s", type(exc).__name__, exc)
+        results["chronofact_model_horizon"] = {"status": "degraded", "error": type(exc).__name__}
 
     # 2. ChronoFact Pillar 2 (Tool Pruner)
     try:
@@ -313,7 +315,8 @@ async def epistemic_health() -> dict[str, Any]:
             "target_reduction": 0.70,
         }
     except Exception as exc:
-        results["chronofact_tool_pruner"] = {"status": "degraded", "error": str(exc)}
+        logger.warning("chronofact_tool_pruner degraded: %s: %s", type(exc).__name__, exc)
+        results["chronofact_tool_pruner"] = {"status": "degraded", "error": type(exc).__name__}
 
     # 3. ChronoFact Pillar 3 (Memory Gate)
     try:
@@ -324,7 +327,8 @@ async def epistemic_health() -> dict[str, Any]:
             "threshold": gate.threshold,
         }
     except Exception as exc:
-        results["chronofact_memory_gate"] = {"status": "degraded", "error": str(exc)}
+        logger.warning("chronofact_memory_gate degraded: %s: %s", type(exc).__name__, exc)
+        results["chronofact_memory_gate"] = {"status": "degraded", "error": type(exc).__name__}
 
     # 4. SPINE (Stream Sanitizer)
     try:
@@ -340,7 +344,8 @@ async def epistemic_health() -> dict[str, Any]:
             "stripped_cushion": res.stripped_cushion,
         }
     except Exception as exc:
-        results["spine_stream_sanitizer"] = {"status": "degraded", "error": str(exc)}
+        logger.warning("spine_stream_sanitizer degraded: %s: %s", type(exc).__name__, exc)
+        results["spine_stream_sanitizer"] = {"status": "degraded", "error": type(exc).__name__}
 
     all_healthy = all(v.get("status") == "healthy" for v in results.values())
 

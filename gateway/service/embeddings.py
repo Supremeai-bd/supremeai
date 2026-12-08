@@ -47,6 +47,11 @@ _TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 class EmbeddingProviderError(RuntimeError):
     """semantic provider সত্যিই ব্যর্থ — silent fallback নয়, সৎ 502।"""
 
+    # বাংলা মন্তব্য: CWE-209 হার্ডেনিং (issue #1840) — response-body-তে কেবল এই ফিক্সড
+    # client_message যাবে; আসল upstream কারণ (f"semantic embedding call failed: {exc}")
+    # শুধু লগে যাবে।
+    client_message = "Semantic embedding provider is temporarily unavailable"
+
 
 @dataclass(frozen=True)
 class EmbeddingOutcome:
@@ -118,16 +123,22 @@ def _resolve_provider(model: str | None) -> tuple[str, str]:
     # caller স্পষ্ট semantic মডেল চেয়েছে।
     if "embed" in requested.lower():
         if env_provider != "gemini":
-            raise ValueError(
+            err = ValueError(
                 f"model '{requested}' requires the semantic embeddings provider; "
                 "set SUPREMEAI_EMBEDDINGS_PROVIDER=gemini and GEMINI_API_KEY"
             )
+            # বাংলা মন্তব্য: echo কেবল caller-এর নিজের model নাম (stack-trace/internal লিক নয়);
+            # explicit client_message contract — handler এটিই body-তে পাঠাবে (issue #1840)।
+            err.client_message = err.args[0]
+            raise err
         return "gemini", requested
     # অচেনা মডেল-নাম: বানানো সাফল্য নয় — স্পষ্ট অস্বীকৃতি।
-    raise ValueError(
+    err = ValueError(
         f"unknown embeddings model '{requested}'; served models: "
         f"'{LOCAL_MODEL}' (local) or semantic models via SUPREMEAI_EMBEDDINGS_PROVIDER=gemini"
     )
+    err.client_message = err.args[0]
+    raise err
 
 
 async def _gemini_embed(texts: list[str], model: str) -> list[list[float]]:
