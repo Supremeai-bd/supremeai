@@ -1916,6 +1916,8 @@ async def studio_auth_login(request: Request):
             body = dict(form)
         except Exception:
             raise HTTPException(status_code=400, detail="Invalid JSON payload")
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Invalid request body")
 
     email = str(body.get("email") or body.get("username") or "").strip().lower()
     password = str(body.get("password", "")).strip()
@@ -2077,6 +2079,8 @@ async def studio_auth_register(request: Request):
             body = dict(form)
         except Exception:
             raise HTTPException(status_code=400, detail="Invalid JSON payload")
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Invalid request body")
 
     email = str(body.get("email") or body.get("username") or "").strip().lower()
     password = str(body.get("password", "")).strip()
@@ -2520,6 +2524,17 @@ async def _execute_chat_completion(
     x_supremeai_key: Optional[str] = None
 ):
     """Core completion execution engine for /v1/chat/completions and compatibility aliases."""
+    # Contract seam (contract_fuzz_guard F3 hard class): a JSON body that is not
+    # an object (list/number/string/...) must fail as 400 BEFORE any body.get
+    # access. Before this guard a non-object body raised AttributeError and
+    # surfaced as a 500 crash (found by the in-process fuzz guard: 8 of ~3800
+    # interactions 5xx'd on POST /v1/chat/completions). Static message only —
+    # never echo exception text (CWE-209).
+    if not isinstance(body, dict):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid request body: JSON object expected",
+        )
     # Per-request latency attribution (see gateway/service/request_trace.py).
     # A 6.2s one-word reply was unattributable from logs; every stage below is
     # now measured so the next one is a grep, not a source audit.
@@ -3611,11 +3626,9 @@ async def chat_completions(
     x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key")
 ):
     """Main OpenAI-compatible completion endpoint."""
-    try:
-        body = await request.json()
-    except Exception:  # noqa: BLE001
-        raise HTTPException(status_code=400, detail="Invalid JSON payload")
-
+    # Single-path body read (400 = malformed JSON or non-object body) — same
+    # helper every OpenAI-parity route below uses (issue #1843 seam).
+    body = await _read_json_body(request)
     return await _execute_chat_completion(request, body, x_supremeai_key)
 
 
@@ -3792,6 +3805,8 @@ async def stream_chat_alias(
         raw_body = await request.json()
     except Exception:  # noqa: BLE001
         raw_body = {}
+    if not isinstance(raw_body, dict):
+        raise HTTPException(status_code=400, detail="Invalid request body")
 
     messages = raw_body.get("messages")
     if not messages and "message" in raw_body:
@@ -3831,9 +3846,11 @@ async def execute_capability_alias(
         body = await request.json()
     except Exception:  # noqa: BLE001
         body = {}
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Invalid request body")
 
     capability = body.get("capability", "conversation.orchestrate")
-    payload = body.get("payload") or {}
+    payload = body.get("payload") if isinstance(body.get("payload"), dict) else {}
     prompt = payload.get("prompt") or body.get("prompt") or ""
     conv_id = payload.get("conversation_id") or body.get("conversation_id")
 
@@ -3947,8 +3964,14 @@ async def generate_ui_component(
         body = await request.json()
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Invalid request body")
 
-    prompt = body.get("prompt") or (body.get("messages", [{}])[-1].get("content", "") if body.get("messages") else "")
+    prompt = body.get("prompt") or ""
+    if not prompt:
+        msgs = body.get("messages")
+        if isinstance(msgs, list) and msgs and isinstance(msgs[-1], dict):
+            prompt = str(msgs[-1].get("content") or "")
     ui_payload = {
         "model": os.getenv("V0_MODEL", "v0-1.0-md"),
         "messages": [
@@ -4470,6 +4493,8 @@ async def create_or_update_conversation(
         body = await request.json()
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Invalid request body")
 
     conv_id = str(body.get("id") or body.get("conversation_id") or f"conv-{uuid.uuid4().hex[:12]}").strip()
     title = body.get("title")
@@ -4537,6 +4562,8 @@ async def append_conversation_message(
         body = await request.json()
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Invalid request body")
     role = str(body.get("role") or "user")
     content = body.get("content")
     if content is None or not str(content).strip():
@@ -4761,6 +4788,8 @@ async def update_preferences(
         body = await request.json()
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid JSON payload")
+    if not isinstance(body, dict):
+        raise HTTPException(status_code=400, detail="Invalid request body")
 
     user_id = _extract_user_id(request)
     res = await asyncio.to_thread(save_user_preferences, user_id=user_id, patch_data=body)

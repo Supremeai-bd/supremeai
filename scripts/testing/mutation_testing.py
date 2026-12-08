@@ -54,7 +54,13 @@ from loguru import logger
 # বাংলা মন্তব্য: sys.path হ্যাক এড়াতে ক্লিন ইমপোর্ট
 # বাংলা মন্তব্য (#2469 F401 sweep): unused `settings` import-এর বদলে find_spec
 # path-bootstrap — backend importable না হলেই sys.path-এ repo root যোগ হয় (শর্ত অপরিবর্তিত)।
-if importlib.util.find_spec("backend.core.config") is None:
+# Task 9 Phase 2: find_spec প্যারেন্ট প্যাকেজ অনুপস্থিতিতে RAISE করে (None নয়) —
+# এই রেপোতে backend/ নেই, তাই try/except ছাড়া টুল একেবারে boot করতেই পারত না।
+try:
+    _backend_importable = importlib.util.find_spec("backend.core.config") is not None
+except (ImportError, ModuleNotFoundError, ValueError):
+    _backend_importable = False
+if not _backend_importable:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 
@@ -529,11 +535,27 @@ class MutationReportGenerator:
 class MutationTestRunner:
     """
     বাংলা মন্তব্য: মূল অরকেস্ট্রেটর। সব mutation testing step একসাথে চালায়।
+
+    Task 9 Phase 2 (issue #1872):
+      - only_files : শুমার mutated ফাইল (e.g. --changed-since ফিল্টারের আউটপুট)
+      - max_mutants: গ্লোবাল mutant বাজেট (cap বাধ্যতামূলক — রানটাইম সীমিত থাকে)
+      - test_command: প্রতি mutant-এ চলার টেস্ট কমান্ড (স্কোপড হলেই বাস্তবসম্মত সময়)
     """
 
-    def __init__(self, threshold: float = DEFAULT_THRESHOLD, parallel: int = DEFAULT_PARALLEL):
+    def __init__(
+        self,
+        threshold: float = DEFAULT_THRESHOLD,
+        parallel: int = DEFAULT_PARALLEL,
+        test_command: list[str] | None = None,
+        only_files: set[str] | None = None,
+        max_mutants: int | None = None,
+    ):
         self.threshold = threshold
         self.parallel = parallel
+        self.test_command = test_command
+        self.only_files = only_files
+        self.max_mutants = max_mutants
+        self._mutants_used = 0
         self.report_generator = MutationReportGenerator()
 
     async def run(self, target_file: str) -> MutationResult:
@@ -545,6 +567,18 @@ class MutationTestRunner:
         logger.info(f"Generating mutants for {target_file}...")
         generator = MutantGenerator(target_file)
         mutants = generator.generate()
+
+        # Phase 2: global mutant budget (deterministic order, hard cap)
+        if self.max_mutants is not None:
+            remaining = max(0, self.max_mutants - self._mutants_used)
+            if len(mutants) > remaining:
+                logger.warning(
+                    f"Mutant cap reached: running {remaining} of {len(mutants)} "
+                    f"(budget {self.max_mutants}, used {self._mutants_used})"
+                )
+                mutants = mutants[:remaining]
+            self._mutants_used += len(mutants)
+
         result.total_mutants = len(mutants)
 
         if not mutants:
@@ -557,10 +591,10 @@ class MutationTestRunner:
         if self.parallel > 1:
             logger.info(f"Executing mutants with {self.parallel} workers...")
             executor = ParallelMutantExecutor(self.parallel)
-            executed = executor.execute_all(mutants)
+            executed = executor.execute_all(mutants, test_command=self.test_command)
         else:
             logger.info("Executing mutants sequentially...")
-            executor = MutantExecutor()
+            executor = MutantExecutor(test_command=self.test_command)
             executed = [executor.execute(m) for m in mutants]
 
         result.mutants = executed
@@ -580,13 +614,30 @@ class MutationTestRunner:
         return result
 
     async def run_directory(self, target_dir: str, recursive: bool = True) -> list[MutationResult]:
-        """বাংলা মন্তব্য: ডিরেক্টরির সব Python ফাইলের জন্য mutation testing চালায়"""
-        path = Path(target_dir)
-        pattern = "**/*.py" if recursive else "*.py"
-        py_files = [
-            f for f in path.glob(pattern)
-            if "test_" not in f.name and "__init__" not in f.name and "conftest" not in f.name
-        ]
+        """বাংলা মন্তব্য: ডিরেক্টরির সব Python ফাইলের জন্য mutation testing চালায়।
+        Phase 2: only_files দিলে সেই ফাইলগুলোই (গ্লোব স্ক্যান ছাড়া) — --changed-since।"""
+        if self.only_files is not None:
+            path = Path(target_dir).resolve()
+            py_files = []
+            for rel in sorted(self.only_files):
+                f = Path(rel)
+                if not f.is_absolute():
+                    f = path / rel
+                if (
+                    f.is_file()
+                    and f.suffix == ".py"
+                    and "test_" not in f.name
+                    and "__init__" not in f.name
+                    and "conftest" not in f.name
+                ):
+                    py_files.append(f)
+        else:
+            path = Path(target_dir)
+            pattern = "**/*.py" if recursive else "*.py"
+            py_files = [
+                f for f in path.glob(pattern)
+                if "test_" not in f.name and "__init__" not in f.name and "conftest" not in f.name
+            ]
 
         results = []
         for file in py_files:
@@ -626,6 +677,52 @@ class MutationTestRunner:
 
 # ── CLI ──────────────────────────────────────────────────────────────────────
 
+# বাংলা মন্তব্য (Task 9 Phase 2, issue #1872): critical-path শ্রেণি —
+# tiny_brain_pr_guard-এর GATE/SECRET path-শ্রেণি পুনর্ব্যবহার (auth/security),
+# এবং billing/credit/pricing surface প্যাটার্ন। এসব ফাইলে mutation স্কোর
+# গেট-বাধ্যতামূলক; বাকি সব advisory।
+BILLING_GLOBS = ("*billing*", "*credit*", "*finops*", "*payment*", "*pricing*", "*topup*")
+
+
+def load_critical_path_classes() -> dict[str, set[str]]:
+    """tiny_brain_pr_guard থেকে GATE/SECRET শ্রেণি import (pathlib file-load,
+    কোনো package-নির্ভরতা নেই)। ব্যর্থ হলে শূন্য সেট + সৎ সতর্কতা (fail-open
+    শুধু advisory দিকে, কারণ এই ধাপে advisory-ই কর্তৃত্ব)।"""
+    try:
+        import importlib.util
+
+        guard_path = Path(__file__).resolve().parents[2] / "scripts" / "ci" / "tiny_brain_pr_guard.py"
+        spec = importlib.util.spec_from_file_location("tiny_brain_pr_guard", guard_path)
+        mod = importlib.util.module_from_spec(spec)
+        assert spec.loader is not None
+        spec.loader.exec_module(mod)
+        return {
+            "auth_security": set(mod.GATE_PATHS) | set(mod.GATE_LIST_PATHS) | set(mod.SECRET_PATHS) | set(mod.SECRET_PREFIXES),
+        }
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(f"tiny_brain_pr_guard path classes unavailable ({exc!r}) — critical set empty")
+        return {"auth_security": set()}
+
+
+def classify_changed_paths(changed: set[str], classes: dict[str, set[str]]) -> dict[str, list[str]]:
+    """changed ফাইলগুলোকে critical-path শ্রেণিতে বিন্যাস করে (auth_security, billing)।"""
+    from fnmatch import fnmatch
+
+    hits: dict[str, list[str]] = {}
+    for path in sorted(changed):
+        matched_classes: list[str] = []
+        crit = classes.get("auth_security", set())
+        for entry in crit:
+            if path == entry or path.startswith(entry):
+                matched_classes.append("auth_security")
+                break
+        if any(fnmatch(path, pat) or fnmatch(Path(path).name, pat) for pat in BILLING_GLOBS):
+            matched_classes.append("billing")
+        for cls in matched_classes:
+            hits.setdefault(cls, []).append(path)
+    return hits
+
+
 def main() -> None:
     """বাংলা মন্তব্য: CLI entry point"""
     parser = argparse.ArgumentParser(
@@ -635,13 +732,20 @@ def main() -> None:
     parser.add_argument("--target", "-t", required=True, help="Target Python file or directory")
     parser.add_argument("--recursive", "-r", action="store_true", help="Process directory recursively")
     parser.add_argument("--threshold", "-th", type=float, default=DEFAULT_THRESHOLD,
-                        help="Minimum mutation score threshold (%)")
+                        help="Minimum mutation score threshold (%%)")
     parser.add_argument("--parallel", "-p", type=int, default=DEFAULT_PARALLEL,
                         help="Number of parallel workers")
     parser.add_argument("--timeout", "-to", type=int, default=MUTANT_TIMEOUT,
                         help="Timeout per mutant in seconds")
     parser.add_argument("--test-command", "-cmd", default="",
                         help="Custom pytest command (comma-separated)")
+    # ── Task 9 Phase 2 (issue #1872) ────────────────────────────────────────
+    parser.add_argument("--changed-since", default="",
+                        help="Git ref: only mutate files changed since this ref (PR-scoped runs)")
+    parser.add_argument("--max-mutants", type=int, default=40,
+                        help="Global mutant budget for the run (cap is mandatory; default 40)")
+    parser.add_argument("--advisory", action="store_true",
+                        help="Report only — never exit non-zero on threshold misses (advisory stage)")
 
     args = parser.parse_args()
 
@@ -649,12 +753,50 @@ def main() -> None:
     logger.add(sys.stderr, level="INFO",
                format="<green>{time:HH:mm:ss}</green> | <level>{level}</level> | {message}")
 
+    # ── changed-since filter (Phase 2) ──────────────────────────────────────
+    only_files: set[str] | None = None
+    critical_hits: dict[str, list[str]] = {}
+    if args.changed_since:
+        try:
+            diff = subprocess.run(  # nosec B603 - static git invocation, shell=False
+                ["git", "diff", "--name-only", "--diff-filter=ACMR", args.changed_since],
+                capture_output=True, text=True, timeout=30, check=True,
+            )
+            changed = {ln.strip() for ln in diff.stdout.splitlines() if ln.strip().endswith(".py")}
+        except Exception as exc:  # noqa: BLE001
+            print(f"Error: git diff --name-only {args.changed_since} failed: {exc}")
+            sys.exit(2)
+        only_files = changed
+        critical_hits = classify_changed_paths(changed, load_critical_path_classes())
+        logger.info(f"--changed-since {args.changed_since}: {len(changed)} python file(s) changed")
+        for cls, paths in critical_hits.items():
+            logger.info(f"  critical[{cls}]: {', '.join(paths)}")
+
+    test_command = [p.strip() for p in args.test_command.split(",") if p.strip()] or None
+
+    # বাংলা: গেট নীতি — threshold বাধ্যতামূলক শুধু critical-path পরিবর্তনে
+    # (auth_security/billing), নাহলে advisory (--advisory ছাড়াও)।
+    enforce = bool(args.changed_since and critical_hits) and not args.advisory
+    if args.changed_since and not critical_hits:
+        logger.info("No critical-path (auth/security/billing) changes — advisory run")
+    if args.advisory:
+        logger.info("--advisory: threshold misses will be reported, never enforced")
+
     async def run():
-        runner = MutationTestRunner(threshold=args.threshold, parallel=args.parallel)
+        runner = MutationTestRunner(
+            threshold=args.threshold,
+            parallel=args.parallel,
+            test_command=test_command,
+            only_files=only_files,
+            max_mutants=max(0, args.max_mutants),
+        )
 
         target_path = Path(args.target)
 
         if target_path.is_file():
+            if only_files is not None and str(target_path) not in only_files:
+                logger.info(f"{target_path} not in --changed-since set — nothing to mutate (advisory)")
+                return
             result = await runner.run(str(target_path))
             runner._print_result(result)
             json_file, html_file = runner.generate_report(result)
@@ -662,7 +804,7 @@ def main() -> None:
             print(f"   JSON: {json_file}")
             print(f"   HTML: {html_file}")
 
-            if not result.is_acceptable:
+            if enforce and not result.is_acceptable:
                 sys.exit(1)
 
         elif target_path.is_dir():
@@ -681,8 +823,12 @@ def main() -> None:
             print(f"Killed        : {total_killed}")
             print(f"Survived      : {total_survived}")
             print(f"Avg Score     : {avg_score:.1f}%")
+            if only_files is not None:
+                print(f"Budget        : {args.max_mutants} cap, used {runner._mutants_used}")
+            if not enforce:
+                print("Mode          : advisory (threshold not enforced)")
 
-            if avg_score < args.threshold:
+            if enforce and avg_score < args.threshold:
                 sys.exit(1)
         else:
             print(f"Error: Target not found: {args.target}")

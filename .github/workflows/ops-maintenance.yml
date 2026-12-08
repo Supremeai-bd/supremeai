@@ -1534,6 +1534,11 @@ jobs:
       - name: Install gateway lock (full-suite parity)
         run: python -m pip install --prefer-binary -r gateway/requirements.lock
 
+      # বাংলা (Task 9 Phase 0, issue #1872): import-time ratchet — nightly-এই
+      # baseline ceiling ক্রস-চেক (ভারী suite-এর আগে fail-fast, ~৩ সেকেন্ড)।
+      - name: Import-time ratchet (Phase 0)
+        run: python scripts/ci/import_time_ratchet.py
+
       # বাংলা (2026-12-07, dead-code audit WIRE): একই রানেই core/ coverage মাপা হয় (--cov-append —
       # তিন suite মিলিয়ে একটা union), আলাদা coverage job লাগে না। Config: core/.coveragerc (repo-root path)।
       - name: Run full suites (with core/ coverage)
@@ -1549,6 +1554,18 @@ jobs:
             echo "${suite}: rc=$(cat "/tmp/fs_${name}.rc") — $(tail -n 1 "/tmp/fs_${name}.txt")"
           done
 
+      # বাংলা (Task 9 Phase 2, issue #1872): mutation advisory — nightly-এ
+      # শুধু সর্বশেষ commit-এ পরিবর্তিত non-test পাই ফাইলে, critical-path
+      # (auth/security/billing — tiny_brain path-শ্রেণি পুনর্ব্যবহার) হলে
+      # স্কোর দৃশ্যমান। এখন advisory (--advisory + continue-on-error),
+      # পরের ধাপে ratchet। cap বাধ্যতামূলক: 5 mutants × 60s ≈ ≤5 min।
+      - name: Mutation advisory (Phase 2 — changed-since, critical-path)
+        continue-on-error: true
+        run: |
+          python scripts/testing/mutation_testing.py --target . --recursive \
+            --changed-since "HEAD~1" --max-mutants 5 --timeout 60 --advisory \
+            --test-command "python -m pytest -x -q --timeout=45 -p no:cacheprovider"
+
       - name: Known-red ratchet gate
         run: |
           set -uo pipefail
@@ -1557,7 +1574,10 @@ jobs:
             --pytest-rc "$(cat /tmp/fs_core_tests.rc)" \
             --pytest-rc "$(cat /tmp/fs_gateway.rc)" \
             --pytest-rc "$(cat /tmp/fs_tests.rc)" \
-            --write-current /tmp/full-suite-current.json 2>&1 | tee /tmp/fs_gate.txt
+            --write-current /tmp/full-suite-current.json \
+            --flaky-quarantine scripts/ci/flaky_quarantine.json \
+            --classify-flaky "python -m pytest" \
+            --write-flaky-report /tmp/flaky-report.json 2>&1 | tee /tmp/fs_gate.txt
           rc="${PIPESTATUS[0]}"
           {
             echo "### 🧮 Full-suite known-red ratchet (#1580 Phase 1z)"
@@ -1569,6 +1589,21 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$rc"
+
+      # বাংলা (Task 9 Phase 5, issue #1872): nightly_bisect (PR #1866)-এর রিপোর্ট
+      # থেকে লেসন গঠন করে ingest_pr_knowledge (role: ci-fixer) — Supabase +
+      # AI-exchange। রিপোর্ট না থাকলে সৎ no-op; Supabase ক্রেড না থাকলে dry-run।
+      - name: Bisect lesson feed (Phase 5 — nightly report -> ingest_pr_knowledge)
+        if: ${{ !cancelled() }}
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -f "${BISECT_REPORT_PATH:-/tmp/bisect-report.json}" ]; then
+            python scripts/ci/bisect_lesson_feed.py --report "${BISECT_REPORT_PATH:-/tmp/bisect-report.json}" --title "nightly bisect lesson $(date -u +%F)"
+          else
+            echo "no bisect report at ${BISECT_REPORT_PATH:-/tmp/bisect-report.json} — honest no-op"
+          fi
 
       # বাংলা: known-red gate ফেল করলেও coverage gate চলে (always) — দুটো আলাদা সংকেত।
       # Thresholds + tier globs: scripts/ci/coverage_policy.yaml (honest ratchet, শুধু বাড়ানো যায়)।
