@@ -1629,3 +1629,28 @@ corpus-টা আগে শুধু CI টেস্টে চলত। এখ�
 
 - **Baseline:** silent-errors (−15: সরানো ফাইল tests/-এ, যা স্ক্যান হয় না), bandit (−2 finding, একই কারণ), guardian baseline 465 → 451, script index ও README map পুনর্জেনারেট।
 - **CSV:** ৬টা `moved_batch10`, ৪টা `kept_batch10`, ১টা `removed_batch10`, ১টা `wired_batch10`, ৪টা reachable নোট।
+
+## ২৫. ব্যাচ ১১: ম্যানুয়াল টুল registry — ৩৫টা টুল নথিভুক্ত
+
+**ফল:** unreachable **77 → 40** (৩৫টা ম্যানুয়াল টুল + ২টা package marker, নতুন ০)। guardian baseline 451 → 414।
+
+### কী করা হলো
+- **`docs/runbooks/manual_tools.yml`:** অপারেটর/agent দরকারের সময় যে টুল হাতে চালায় তার SSOT। প্রতিটা entry-তে `path`, `category`, `purpose`, `when`, `command`, `help_safe` আর ঐচ্ছিক `requires` আছে। ১২টা category: browser-session, dev-setup, agent, audit, backup, bridge, release, db, codemod, knowledge, ops, security।
+- **Guardian:** registry-টা `_PROTOCOL_DISPATCHERS`-এ যুক্ত (SKILL.md/hooks/constitution-এর মতো)। শুধু `path:` লাইন edge তৈরি করে; purpose/when-এর লেখায় অন্য স্ক্রিপ্টের নাম থাকলেও সেটা বেঁচে ওঠে না।
+- **`tests/test_manual_tools_registry.py`:** registry যেন মৃত কোড লুকানোর জায়গা না হয়। পাথ থাকতে হবে, duplicate চলবে না, সব ঘর পূরণ থাকবে, `command` সেই পাথই চালাবে, category বৈধ হবে, `help_safe: true` হলে সোর্সে `--help` handling থাকবে, guardian শুধু `path:` key পড়বে, আর নিবন্ধিত টুল generated map-এ reachable থাকবে। ভুল পাথ দিয়ে mutation: fail।
+- **বাগ ঠিক:** `scripts/security/generate_secrets.py --help` আগে `--help` নামের ফাইলে secret লিখত (argv[1]-কে .env পাথ ধরত)। এখন `-h/--help` usage দেখায় (exit 0), অজানা `-` অপশনে exit 2।
+
+### যাচাইয়ে ধরা পড়ল
+সবগুলোর `--help` চালিয়ে দেখা হয়েছে (credential ছাড়া, তাই নেটওয়ার্কে কিছু লেখা হয়নি)। ১৪টা টুল `--help` চেনে না, আসল কাজ শুরু করে দেয় (যেমন `system_deep_scan` `.audit_out/` লেখে, `launch_manual_login` Edge খুলতে চায়)। এগুলো registry-তে `help_safe: false` চিহ্নিত, যাতে কেউ না জেনে না চালায়।
+
+### Registry-তে নেওয়া হয়নি: ভাঙা কিন্তু ব্যাচ ৮-এ রাখা (owner সিদ্ধান্ত দরকার)
+| টুল | সমস্যা | কেন এখনও আছে |
+|---|---|---|
+| `scripts/agents/dispatch_task_all_agents.py` | `docs/master_docs/AGENT_SLOT_REGISTRY…` নেই, তাই চালালে ক্র্যাশ; anti-stampede নীতির বিরোধীও | pre-push-এর `check_slot_registry_drift.py` এটা লোড করে |
+| `scripts/backup/auto_firestore_backup.py` | Firestore retired | `drill_preflight.py` `EXPECTED_BACKUP_TOOLS`-এ নাম আছে |
+| `scripts/ops/sync_modules_list.py` | আউটপুট ডিরেক্টরি নেই, তাই চালালে ক্র্যাশ | `test_module_operational_contracts` নাম ধরে |
+
+এগুলো ঠিক করা বা নির্ভরতাসহ মোছা পরের ব্যাচের কাজ।
+
+- **CSV:** ৩৫টা `registered_batch11`, ২টা `reachable_batch11`।
+- **বাকি ৪০ unreachable:** DUP ১৩, PKG ১১, LIVE/MANUAL/REF রাখা ১৫ (ব্যাচ ৮–১০-এর প্রমাণসহ), WIRE ১ (`validate_retrieval`, owner সিদ্ধান্ত)।
