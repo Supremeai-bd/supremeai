@@ -19,12 +19,13 @@ Behaviour
 from __future__ import annotations
 
 import logging
-import os
 import time
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlsplit
 
 import httpx
+
+from gateway.service.supabase_settings import supabase_service_key, supabase_url
 
 try:
     from gateway.service import storage as _local
@@ -47,8 +48,7 @@ class PasskeyConflict(RuntimeError):
 
 
 def _durable_config() -> Optional[tuple[str, str]]:
-    url = (os.getenv("SUPABASE_URL") or "").strip().rstrip("/")
-    key = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_SERVICE_KEY") or "").strip()
+    url, key = supabase_url(), supabase_service_key()
     if not url or not key:
         return None
     parsed = urlsplit(url)

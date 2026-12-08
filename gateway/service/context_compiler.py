@@ -9,6 +9,7 @@ import urllib.request
 
 from gateway.service.web_grounding import format_web_results
 from gateway.service.url_open import format_url_content
+from gateway.service.supabase_settings import supabase_service_key, supabase_url
 from datetime import UTC, datetime
 from typing import Any, Dict, List, Optional
 
@@ -144,8 +145,7 @@ def fetch_ai_verified_memories(limit: int = 12) -> list[dict[str, Any]]:
     Returns [] on any failure (missing config, network, bad payload). Never
     raises and never touches the request error path.
     """
-    url = (os.getenv("SUPABASE_URL") or "").strip().rstrip("/")
-    key = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_SERVICE_KEY") or "").strip()
+    url, key = supabase_url(), supabase_service_key()
     if not url.startswith("https://") or not key:
         return []
     endpoint = f"{url}/rest/v1/ai_verified_memories?select={AI_MEMORY_QUERY_FIELDS}&limit={int(limit)}"
