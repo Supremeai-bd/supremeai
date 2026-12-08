@@ -816,13 +816,13 @@ def wake_waiting_eligible_prs(
     try:
         raw = subprocess.check_output(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
             ["gh", "pr", "view", str(pr_num), "--repo", f"Supremeai-bd/{repo}",
-             "--json", "headRefOid,isDraft,mergeStateStatus,statusCheckRollup"],
+             "--json", "headRefOid,headRefName,isDraft,mergeStateStatus,statusCheckRollup"],
             text=True, stderr=subprocess.DEVNULL, timeout=15,
         )
         info = json.loads(raw)
         sha = str(info.get("headRefOid") or "")
         checks = [c for c in (info.get("statusCheckRollup") or []) if isinstance(c, dict)]
-        if info.get("isDraft") or not sha or not checks:
+        if info.get("isDraft") or not sha:
             return []
         if any(str(c.get("status") or "") != "COMPLETED" for c in checks):
             return []
@@ -830,10 +830,10 @@ def wake_waiting_eligible_prs(
             c.get("name") == "PR Verification" and str(c.get("conclusion") or "").upper() == "SKIPPED"
             for c in checks
         )
+        missing_ci = not any(c.get("name") == "PR Verification" for c in checks)
         behind = info.get("mergeStateStatus") == "BEHIND"
-        # বাংলা: BEHIND head-কে সবসময় update (WAITING হোক বা stale-base লাল); না-BEHIND হলে শুধু WAITING
-        # run-কে rerun — আগেই full CI পাওয়া head-এর ফল landing-ই সামলায়।
-        if not (was_held or behind):
+        # বাংলা: BEHIND head-কে সবসময় update; CLEAN হলে WAITING run-কে rerun বা CI-শূন্য head-এ workflow dispatch।
+        if not (was_held or behind or missing_ci):
             return []
         if behind and not update_behind:
             return []  # বাংলা: main-push-এ BEHIND Rank-1 update করে পরের "Update only selected Rank-1" step
@@ -849,14 +849,23 @@ def wake_waiting_eligible_prs(
         runs_raw = _gh(["api", f"repos/Supremeai-bd/{repo}/actions/workflows/unified-pipeline.yml/runs?head_sha={sha}&per_page=5"])
         runs = json.loads(runs_raw).get("workflow_runs") or []
         run_id = runs[0].get("id") if runs else None
-        if not run_id:
+        if run_id:
+            if not dry:
+                subprocess.check_call(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
+                    ["gh", "run", "rerun", str(run_id), "--repo", f"Supremeai-bd/{repo}"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
+                )
+            print(f"::notice::Auto-wake: Rank-1 PR {repo}#{pr_num} (run {run_id}) WAITING থেকে full CI-তে।")
+            return [pr_num]
+        head_ref = str(info.get("headRefName") or "")
+        if not head_ref:
             return []
         if not dry:
             subprocess.check_call(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
-                ["gh", "run", "rerun", str(run_id), "--repo", f"Supremeai-bd/{repo}"],
+                ["gh", "workflow", "run", "unified-pipeline.yml", "--repo", f"Supremeai-bd/{repo}", "--ref", head_ref],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
             )
-        print(f"::notice::Auto-wake: Rank-1 PR {repo}#{pr_num} (run {run_id}) WAITING থেকে full CI-তে।")
+        print(f"::notice::Auto-wake: Rank-1 PR {repo}#{pr_num} ({head_ref}) — কোনো CI রান ছিল না, unified-pipeline dispatch।")
         return [pr_num]
     except Exception as exc:
         print(f"::warning::Auto-wake: PR {repo}#{pr_num} যাচাই/রিরান ব্যর্থ ({type(exc).__name__}: {exc})", file=sys.stderr)
