@@ -355,6 +355,24 @@ export async function gateTargetedWrite(
   return null;
 }
 
+/** Shared actionable pending payload — one shape for every HITL-gated write. */
+export function hitlPendingPayload(
+  pending: HitlDecision,
+  details: Record<string, unknown>,
+  outcome: string,
+): Record<string, unknown> {
+  return {
+    action: "HITL_APPROVAL_REQUIRED",
+    requestId: pending.request.id,
+    approvalRisk: pending.riskLevel,
+    expiresInMs: pending.request.expiresAtMs - Date.now(),
+    ...details,
+    instruction:
+      "An admin must approve this request via 'policy.approve'. " +
+      `Then retry this exact call with approvalRequestId set. ${outcome}`,
+  };
+}
+
 export async function registerIntegrationTools(server: McpServer): Promise<void> {
   // ── GitHub: Push File & Merge PR ──
   server.tool(
@@ -503,16 +521,7 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
           approvalRequestId,
         );
         if (pending) {
-          return ok({
-            action: "HITL_APPROVAL_REQUIRED",
-            requestId: pending.request.id,
-            approvalRisk: pending.riskLevel,
-            expiresInMs: pending.request.expiresAtMs - Date.now(),
-            owner, repo, pullNumber: pull_number,
-            instruction:
-              "An admin must approve this request via 'policy.approve'. " +
-              "Then retry this exact call with approvalRequestId set. No PR was merged.",
-          });
+          return ok(hitlPendingPayload(pending, { owner, repo, pullNumber: pull_number }, "No PR was merged."));
         }
 
         const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
@@ -921,17 +930,14 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
             approvalRequestId,
           );
           if (pending) {
-            return ok({
-              action: "HITL_APPROVAL_REQUIRED",
-              requestId: pending.request.id,
-              approvalRisk: pending.riskLevel,
-              expiresInMs: pending.request.expiresAtMs - Date.now(),
-              monitorId: monitor_id,
-              instruction:
-                "An admin must approve this request via 'policy.approve'. " +
-                "Then retry this exact call with approvalRequestId set. No monitor was deleted. " +
-                "Consider action='pause' instead — it is reversible and does not require approval.",
-            });
+            return ok(
+              hitlPendingPayload(
+                pending,
+                { monitorId: monitor_id },
+                "No monitor was deleted. " +
+                  "Consider action='pause' instead — it is reversible and does not require approval.",
+              ),
+            );
           }
           const data = await httpJson("https://api.uptimerobot.com/v2/deleteMonitor", {
             method: "POST",
