@@ -201,21 +201,29 @@ def bisect_nodeid(
                 detail=f"git bisect start HEAD {good_ref[:10]} failed: {start2.stderr.strip()}",
             )
 
+        def _found_result(
+            out: str,
+        ) -> BisectResult | None:
+            m = _FIRST_BAD_RE.search(out)
+            if not m:
+                return None
+            sha = m.group(1)
+            subject, author = _read_commit_meta(sha, cwd)
+            return BisectResult(
+                nodeid=nodeid,
+                status="found",
+                culprit_sha=sha,
+                culprit_subject=subject,
+                culprit_author=author,
+                pr_number=extract_pr_number(subject),
+                steps_run=steps_run,
+            )
+
         last_stdout = start2.stdout
         while steps_run < max_steps:
-            m = _FIRST_BAD_RE.search(last_stdout)
-            if m:
-                sha = m.group(1)
-                subject, author = _read_commit_meta(sha, cwd)
-                return BisectResult(
-                    nodeid=nodeid,
-                    status="found",
-                    culprit_sha=sha,
-                    culprit_subject=subject,
-                    culprit_author=author,
-                    pr_number=extract_pr_number(subject),
-                    steps_run=steps_run,
-                )
+            found = _found_result(last_stdout)
+            if found:
+                return found
 
             rem = _remaining()
             if rem <= 0:
@@ -240,19 +248,9 @@ def bisect_nodeid(
                 )
 
         # শেষ step-এর পর culprit পাওয়া গেছে কিনা চেক
-        m = _FIRST_BAD_RE.search(last_stdout)
-        if m:
-            sha = m.group(1)
-            subject, author = _read_commit_meta(sha, cwd)
-            return BisectResult(
-                nodeid=nodeid,
-                status="found",
-                culprit_sha=sha,
-                culprit_subject=subject,
-                culprit_author=author,
-                pr_number=extract_pr_number(subject),
-                steps_run=steps_run,
-            )
+        found = _found_result(last_stdout)
+        if found:
+            return found
 
         return BisectResult(
             nodeid=nodeid,
