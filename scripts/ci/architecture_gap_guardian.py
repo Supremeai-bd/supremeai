@@ -89,6 +89,10 @@ from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 ROOT = Path(__file__).resolve().parents[2]
 
+# বাংলা: SCC অ্যালগরিদম আলাদা ফাইলে (scripts/ci/import_cycles.py)।
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import import_cycles as _import_cycles  # noqa: E402
+
 #: Directories holding first-party Python. Order matters only for reporting.
 SCAN_ROOTS = ("gateway", "core", "browser")
 
@@ -1644,6 +1648,7 @@ def update_readme(report: Report) -> bool:
 
 def build_json(report: Report) -> dict:
     total = len(report.modules)
+    _cycles = find_cycles(report)
     return {
         "generated_by": "scripts/ci/architecture_gap_guardian.py",
         "derivation": {
@@ -1665,6 +1670,13 @@ def build_json(report: Report) -> dict:
             "reachable": len(report.reachable),
             "unreachable": len(report.unreachable),
             "reachable_pct": round(100.0 * len(report.reachable) / total, 1) if total else 0.0,
+        },
+        # Circular dependencies (audit 2026-12-07, Batch 2). Lives in this same
+        # artifact on purpose — no second registry file to drift out of date.
+        "cycles": {
+            "count": len(_cycles),
+            "modules": sum(len(c) for c in _cycles),
+            "components": [{"size": len(c), "members": c} for c in _cycles],
         },
         "gaps": {
             # A live import or mount-table entry naming a module that is gone.
@@ -1711,6 +1723,32 @@ def check_against_baseline(report: Report, baseline: Optional[dict]) -> List[str
         return []
     allowed = set(baseline.get("unreachable_modules", []))
     return sorted(set(report.unreachable) - allowed)
+
+
+# ── Circular-dependency detection (audit 2026-12-07, Batch 2) ────────────────
+# `.importlinter` can say "A must not import B"; it cannot say "A and B depend on
+# each other in a loop". The algorithm lives in `scripts/ci/import_cycles.py` and
+# the policy (new vs frozen vs grown) stays here, next to the baseline it reads.
+#
+# Why split: the 123-line SCC block inline took this file from 2,043 to 2,227
+# lines, which the new `new_code_budget_guard.py` correctly flagged as
+# MONOLITH_GREW. The guardian builds the graph; import_cycles analyses it.
+
+def find_cycles(report: "Report") -> List[List[str]]:
+    """Strongly-connected components of size > 1 in this report's import graph."""
+    return _import_cycles.find_cycles(
+        ((e.src, e.dst) for e in report.edges),
+        report.modules,
+    )
+
+
+def cycles_from_baseline(baseline: Optional[dict]) -> List[List[str]]:
+    return _import_cycles.from_baseline(baseline)
+
+
+def check_cycles(report: "Report", baseline: Optional[dict]) -> List[str]:
+    """Cycle regressions: NEW components, or frozen ones that gained members."""
+    return _import_cycles.regressions(find_cycles(report), cycles_from_baseline(baseline))
 
 
 def check_dangling(report: Report, baseline: Optional[dict] = None) -> List[str]:
@@ -1891,6 +1929,11 @@ def self_test() -> int:
 
     check("hostname treated as a module path", not _is_dynamic_module_string("api.openai.com"))
 
+    # 5c. Cycle detection's decisions are covered by
+    # tests/test_maintainability_guards.py (12 cases there, incl. growth and
+    # baseline matching). Kept out of this file on purpose: this module is
+    # already 2,000+ lines and the new_code_budget_guard flags growth.
+
     # 6. Determinism: same input, same bytes.
     first = build_json(rep)
     second = build_json(rep)
@@ -1911,7 +1954,7 @@ def self_test() -> int:
     if failures:
         print(f"architecture_gap_guardian self-test: FAIL ({len(failures)} cases)")
         return 1
-    print(f"architecture_gap_guardian self-test: PASS ({6} cases)")
+    print(f"architecture_gap_guardian self-test: PASS")
     return 0
 
 
@@ -1987,6 +2030,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
             for ref in still_broken:
                 print(f"  • {ref}")
         regressions = check_against_baseline(report, baseline)
+        cycle_regressions = check_cycles(report, baseline)
         failed = False
 
         if dangling:
@@ -2003,6 +2047,15 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
             print(f"\nFAIL: {len(regressions)} module(s) became unreachable:")
             for name in regressions[:25]:
                 print(f"  • {name}")
+
+        # Circular-dependency ratchet (audit 2026-12-07, Batch 2): a NEW strongly-
+        # connected component, or a frozen one that gained members, fails here.
+        if cycle_regressions:
+            failed = True
+            print(f"\nFAIL: {len(cycle_regressions)} circular-dependency regression(s):")
+            for entry in cycle_regressions[:25]:
+                print(f"  • {entry}")
+            print("  (frozen inventory: scripts/ops/architecture_gap_baseline.json → known_cycles)")
 
         if report.entrypoints_missing and not report.entrypoints_missing[0].startswith("WARNING"):
             failed = True
@@ -2028,6 +2081,13 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
                 "— run `python scripts/ci/architecture_gap_guardian.py --write` to refresh."
             )
 
+        known_cycles = cycles_from_baseline(baseline)
+        if known_cycles:
+            print(
+                f"\nknown cycles frozen: {len(known_cycles)} "
+                f"({sum(len(c) for c in known_cycles)} module(s)) — shrink-only; "
+                "delete the entry when broken"
+            )
         if still_broken:
             print(
                 f"\nOK: no NEW dangling references and no new unreachable modules "

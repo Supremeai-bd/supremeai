@@ -855,9 +855,33 @@ def test_wake_is_idempotent_for_running_or_already_verified_heads(monkeypatch):
     entries = [{"repo": "supremeai", "pr": 7}]
     running = HELD + [{"name": "x", "status": "IN_PROGRESS", "conclusion": None}]
     verified = [{"name": "PR Verification", "status": "COMPLETED", "conclusion": "SUCCESS"}]
-    for checks in (running, verified, []):
+    for checks in (running, verified):
         calls = _wake_fixture(monkeypatch, m, "CLEAN", checks)
         assert m.wake_waiting_eligible_prs(entries, "supremeai") == [] and calls == []
+
+
+def test_wake_dispatches_when_rank1_has_no_unified_pipeline_run(monkeypatch):
+    import json, subprocess
+    m = _load_module()
+    entries = [{"repo": "supremeai", "pr": 7}]
+    owner_only = [{"name": "Summarize Workflow Warnings", "status": "COMPLETED", "conclusion": "SUCCESS"}]
+    for checks in (owner_only, []):
+        monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: (set(), "MERGEABLE", False))
+        monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: json.dumps({
+            "headRefOid": "f" * 40,
+            "headRefName": "pr/3-guard-hygiene",
+            "isDraft": False,
+            "mergeStateStatus": "CLEAN",
+            "statusCheckRollup": checks,
+        }))
+        monkeypatch.setattr(m, "_gh", lambda args: json.dumps({"workflow_runs": []}))
+        calls: list[list[str]] = []
+        monkeypatch.setattr(subprocess, "check_call", lambda cmd, **kw: calls.append(cmd) or 0)
+        assert m.wake_waiting_eligible_prs(entries, "supremeai") == [7]
+        assert calls == [[
+            "gh", "workflow", "run", "unified-pipeline.yml",
+            "--repo", "Supremeai-bd/supremeai", "--ref", "pr/3-guard-hygiene",
+        ]]
 
 
 def test_pipeline_wires_admin_precheck_queue_advance_and_bundle():
