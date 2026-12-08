@@ -93,7 +93,10 @@ DEFAULT_IGNORES = (
     "tests/fixtures/**"
 )
 
-import mirror_pair_policy as _pair_policy
+try:
+    import mirror_pair_policy as _pair_policy
+except ImportError:
+    from scripts.ci import mirror_pair_policy as _pair_policy
 
 MIRROR_REGISTRY_PATH = Path(__file__).resolve().parent / "mirror_registry.json"
 
