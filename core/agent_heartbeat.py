@@ -3,7 +3,7 @@
 The dashboard (`/api/agents` on the Z.ai preview) distinguishes:
 
     🟢 online   → heartbeat written within 90s
-    🔵 assigned → slot active in AGENT_SLOT_REGISTRY.yaml, no live heartbeat
+    🔵 assigned → known agent, no live heartbeat
     ⚪ standby  → slot inactive
 
 Before this loop, agent-10 always showed 🔵 "no heartbeat (tool closed?)" even
