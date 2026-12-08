@@ -199,7 +199,7 @@ GitHub-এ **প্রতিটি job আলাদাভাবে** approval �
 ## ৫.৩ Rank-1-only full CI (হালকা অপেক্ষা-run)
 
 - **শুধু আসল Rank-1** (প্রতি repo-তে queue-ক্রমে প্রথম open PR যা hold/conflict/লাল-CI-মুক্ত — `effective_head`) full CI পায়।
-- বাকি PR-এর run হালকা (<৩০ সেকেন্ড, PR code চলে না): **conflict** থাকলে `queue:needs-fix`, **admin** লাগলে `queue:needs-owner-review` (দুটোই queue-এর বাইরে), নইলে rank। লাল CI-র PR-ও স্বয়ংক্রিয় `queue:needs-fix`; fix push করলে ফেরে।
+- বাকি PR-এর run হালকা (<৩০ সেকেন্ড, PR code চলে না): **conflict** থাকলে `hold:needs-fix`, **admin** লাগলে `queue:needs-owner-review` (দুটোই queue-এর বাইরে), নইলে rank। লাল CI-র PR-ও স্বয়ংক্রিয় `hold:needs-fix`; fix push করলে ফেরে।
 - **কেন:** main সরলেই landing guard (`pr_base_changed`) পুরনো base-এর CI বাতিল করে — আগের disjoint-parallel lane-এ এক দিনে ১০০ PR run-এর ৪৮টাই ছিল এমন পুনরাবৃত্তি। merge এমনিতেও এক-এক করে হয়, তাই গতি কমে না।
 - **জাগানো (wake):** Rank-1 merge হলে main-push `auto-update-open-prs` পরের Rank-1-কে update করে (full CI)। Rank-1 merge না করে থামলে (লাল/conflict/admin) একই run-এর `queue-advance` job পরের Rank-1-কে জাগায় (BEHIND → update-branch, নইলে অপেক্ষা-run rerun)। Approve-এর পর `owner-approval.yml` একই কাজ করে। nightly sync শেষ fallback।
 - **শুধু Rank-1-এর branch update হয়** (মালিকের নিয়ম): consolidation-এর পুরনো "stale-red refresh", nightly follower drain-এর BEHIND update ও Approve-এর পরের সরাসরি update-branch — তিনটিই বন্ধ; বাকি PR নিজের পালায় update হয়। ব্যতিক্রম শুধু consolidation fold (base-এ follower merge-এর আগে main merge)।

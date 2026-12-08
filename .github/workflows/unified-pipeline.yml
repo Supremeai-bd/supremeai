@@ -203,7 +203,7 @@ jobs:
             label_args=(--labels-repo "${GITHUB_REPOSITORY#*/}")
           fi
           # বাংলা: শুধু আসল Rank-1 (effective head: open, hold/conflict/লাল-CI-মুক্ত) full CI পায়। বাকিরা
-          # হালকা WAITING run — conflict থাকলে queue:needs-fix, নইলে rank। আগে disjoint-parallel lane-এ প্রায়
+          # হালকা WAITING run — conflict থাকলে hold:needs-fix, নইলে rank। আগে disjoint-parallel lane-এ প্রায়
           # সব PR full CI পেত, কিন্তু main সরলেই (`pr_base_changed`) আবার চালাতে হতো — এক দিনে ৪৮% run অপচয়।
           # বাংলা (#1468): আগে live queue দুবার লোড হতো (sync/drain + --check-pr)। এখন এক call:
           # verdict → label sync → follower drain/wake। exit 0=eligible, 1=WAITING,
@@ -212,7 +212,7 @@ jobs:
           if [ "${EVENT_ACTION:-}" = "synchronize" ] && [ "$CAN_LABEL" = true ]; then
             # বাংলা (PR অটোমেশন ধাপ ২): fix push-এ পুরোনো hold লেবেল সরে — ধাপ ১ থেকে আবার শুরু।
             # বাংলা: fold-conflict-ও নতুন revision-এ পুনর্যাচাই পায়; owner/manual hold সরে না।
-            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "queue:needs-fix" --remove-label "queue:ci-failed" --remove-label "queue:merge-conflict" --remove-label "queue:fold-conflict" >/dev/null 2>&1 || true
+            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "queue:ci-failed" --remove-label "queue:merge-conflict" --remove-label "queue:fold-conflict" >/dev/null 2>&1 || true
           fi
           rc=0
           if grep -q -- '--sync-after-check' scripts/ci/sync_pr_queue_labels.py; then
@@ -325,7 +325,7 @@ jobs:
           try:
               pr = guard._current_pr(number, **candidate)
               names = {label.get("name") for label in pr.get("labels", [])}
-              holds = getattr(guard, "HOLD_LABELS", {"hold:needs-fix", "queue:needs-fix", "queue:blocked"})
+              holds = getattr(guard, "HOLD_LABELS", {"hold:needs-fix", "queue:blocked"})
               if names & holds:
                   raise guard.BlockLanding("active_review_hold")
               if not hasattr(guard, "review_block_reason"):
@@ -1029,7 +1029,7 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - name: Sync queue:needs-fix label before fail-fast cancel
+      - name: Sync hold:needs-fix label before fail-fast cancel
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
         run: |
@@ -1041,10 +1041,10 @@ jobs:
         run: gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}" || true
 
   # বাংলা (PR অটোমেশন ধাপ ২): heavy CI (codeql / render-heavy / golden-eval) ফেইল করলেও
-  # সাথে সাথে `queue:needs-fix` বসে — পরের sync-এর অপেক্ষা নয়। cancel-on-tier1-fail শুধু
+  # সাথে সাথে `hold:needs-fix` বসে — পরের sync-এর অপেক্ষা নয়। cancel-on-tier1-fail শুধু
   # Tier 1 দেখে; এই job heavy জবগুলো দেখে একই label sync করে (run তখন শেষের পথে, cancel দরকার নেই)।
   sync-needs-fix-on-heavy-fail:
-    name: "Sync queue:needs-fix on Heavy CI Failure"
+    name: "Sync hold:needs-fix on Heavy CI Failure"
     if: always() && github.event_name == 'pull_request' && contains(join(needs.*.result, ','), 'failure')
     needs: [codeql, render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback, render-heavy-gate-emergency, local-failure-cloud-rerun]
     runs-on: ubuntu-24.04
@@ -1059,7 +1059,7 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - name: Sync queue:needs-fix label on heavy failure
+      - name: Sync hold:needs-fix label on heavy failure
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
         run: |
@@ -1222,7 +1222,7 @@ jobs:
           PY
 
   # বাংলা (#1420): admin approval আর environment gate নয়। OWNER_REVIEW হলে PR
-  # `queue:needs-owner-review` লেবেল পায় — queue:needs-fix-এর মতো queue-এর বাইরে,
+  # `queue:needs-owner-review` লেবেল পায় — hold:needs-fix-এর মতো queue-এর বাইরে,
   # rank নেই, বাকি queue চলতেই থাকে। একাধিক এমন PR থাকলে সেগুলো একটি bundle PR-এ
   # fold হয় → একবার Approve। org owner (config/owner_approvers.json) PR-এর
   # "Approve" বাটন চাপলে owner-approval.yml লেবেল সরায় ও landing আবার চালায়;
@@ -2770,7 +2770,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
-          # বাংলা: --consolidate = Rank 3+ PR Rank-2 ব্রাঞ্চে merge → follower বন্ধ; কনফ্লিক্টে queue:needs-fix।
+          # বাংলা: --consolidate = Rank 3+ PR Rank-2 ব্রাঞ্চে merge → follower বন্ধ; কনফ্লিক্টে hold:needs-fix।
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue --consolidate --no-follower-drain
       # বাংলা (#996): reconciliation প্রতি live selector-এ হয়; main-এ direct push নয়।
       # স্থায়ী manual-order snapshot existing ops-maintenance/pr-queue-rank-sync Auto-PR-এ যায়।
