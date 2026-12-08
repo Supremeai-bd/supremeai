@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tempfile
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Callable
 
 ORG = "Supremeai-bd"
@@ -25,6 +27,7 @@ MAX_FOLDS_PER_RUN = 5
 FOLD_CONFLICT_LABEL = "queue:fold-conflict"
 NEEDS_FIX_LABEL = "queue:needs-fix"
 CONSOLIDATED_LABEL = "queue:consolidated"
+BATCH_HOST_LABEL = "queue:batch-host"
 OPT_OUT_LABEL = "queue:no-consolidate"
 # বাংলা (#1420): admin PR routine PR-এ fold হয় না — owner_approval.py-এর নিজস্ব bundle আছে।
 OTHER_HOLDS = {
@@ -99,6 +102,7 @@ def plan_consolidation(
     folds: list[tuple[int, int]] = []
     base: int | None = None
     total = 0
+    base_monoliths: set[str] = set()
     for idx, entry in enumerate(entries):
         if idx == 0 or entry["repo"] != repo or entry.get("status", "open") != "open":
             continue  # Rank 1 স্বাধীন; needs-fix/blocked স্ট্যাটাস বাদ
@@ -111,12 +115,14 @@ def plan_consolidation(
         if isinstance(size, bool) or not isinstance(size, int) or not 0 <= size <= min(budget, DIFF_BUDGET):
             continue
         if base is None or total + size > min(budget, DIFF_BUDGET):
-            base, total = pr, size  # বাংলা: eligible host; failed/stale host আগেই বাদ।
+            base, total, base_monoliths = pr, size, set(info.get("monolith_files") or ())
             continue
-        if info.get("ci", "ok") != "ok":
-            continue  # follower সবুজ প্রমাণিত না হলে fold নয় — stale হলে নিজের পালায় Rank-1 updater সারাবে
+        pr_monoliths = set(info.get("monolith_files") or ())
+        if info.get("ci", "ok") != "ok" or (base_monoliths & pr_monoliths):
+            continue  # follower সবুজ না হলে বা একই >300L monolith ফাইল স্পর্শ করলে fold নয়
         folds.append((base, pr))
         total += size
+        base_monoliths |= pr_monoliths
     return folds
 
 
@@ -145,7 +151,7 @@ def collect_meta(repo: str, prs: list[int]) -> dict[int, dict[str, Any]]:
         try:
             row = _gh_json([
                 "pr", "view", str(pr), "--repo", f"{ORG}/{repo}",
-                "--json", "headRefName,headRefOid,baseRefName,state,isCrossRepository,isDraft,mergeable,author,labels,statusCheckRollup",
+                "--json", "headRefName,headRefOid,baseRefName,state,isCrossRepository,isDraft,mergeable,author,labels,statusCheckRollup,title,body",
             ])
             diff = subprocess.check_output(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
                 ["gh", "pr", "diff", str(pr), "--repo", f"{ORG}/{repo}"],
@@ -164,8 +170,14 @@ def collect_meta(repo: str, prs: list[int]) -> dict[int, dict[str, Any]]:
             "draft": bool(row.get("isDraft")),
             "author": (row.get("author") or {}).get("login", ""),
             "labels": [lbl.get("name") for lbl in row.get("labels") or []],
+            "title": row.get("title") or "",
+            "body": row.get("body") or "",
             "size": len(diff),
             "ci": ci_state(row.get("statusCheckRollup"), main_since),
+            "monolith_files": sorted({
+                p for p in re.findall(r"^\+\+\+ b/(.+\.py)$", diff, re.M)
+                if Path(p).is_file() and sum(1 for _ in Path(p).open(encoding="utf-8", errors="ignore")) > 300
+            }),
         }
     return meta
 
@@ -274,6 +286,30 @@ def _api(method: str, path: str, payload: dict[str, Any] | None = None) -> None:
                    text=True, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
 
 
+def append_consolidated_title(title: str, follower_pr: int) -> str:
+    """Host PR টাইটেলের শেষে `[+#1884]` বা `[+#1884, +#1885]` যুক্ত করে (idempotent)।"""
+    tag = f"+#{follower_pr}"
+    m = re.search(r"\s*\[(\+#\d+(?:,\s*\+#\d+)*)\]\s*$", title)
+    if m:
+        existing = [x.strip() for x in m.group(1).split(",")]
+        if tag in existing:
+            return title
+        return f"{title[:m.start()]} [{', '.join([*existing, tag])}]"
+    return f"{title.rstrip()} [{tag}]" if title.strip() else f"[{tag}]"
+
+
+def append_consolidated_body(body: str, follower_pr: int, follower_title: str = "") -> str:
+    """Host PR বডিতে `<!-- consolidated-prs -->` তালিকা যোগ/আপডেট করে (idempotent)।"""
+    marker = "<!-- consolidated-prs -->"
+    line = f"- #{follower_pr}: {follower_title}".rstrip(": ")
+    if re.search(rf"(?m)^- #{follower_pr}\b", body):
+        return body
+    if marker in body:
+        return body.rstrip() + "\n" + line
+    prefix = (body.rstrip() + "\n\n") if body.strip() else ""
+    return f"{prefix}{marker}\n### Consolidated PRs\n{line}"
+
+
 def _relabel(repo: str, pr: int, labels: list[str]) -> None:
     _api("PUT", f"repos/{ORG}/{repo}/issues/{pr}/labels", {"labels": labels})
 
@@ -331,6 +367,16 @@ def consolidate(
                 report["error"].append(tag)
                 continue  # বাংলা: push-এর মাঝে follower বদলেছে; নতুন commit বন্ধ করে হারাব না।
             _relabel(repo, follower, sorted({*labels, CONSOLIDATED_LABEL} - {FOLD_CONFLICT_LABEL, NEEDS_FIX_LABEL}))
+            base_labels = sorted({*(meta[base].get("labels") or []), BATCH_HOST_LABEL})
+            meta[base]["labels"] = base_labels
+            _relabel(repo, base, base_labels)
+            if "title" in meta[base] or "body" in meta[base]:
+                new_title = append_consolidated_title(str(meta[base].get("title") or ""), follower)
+                new_body = append_consolidated_body(
+                    str(meta[base].get("body") or ""), follower, str(meta[follower].get("title") or "")
+                )
+                meta[base]["title"], meta[base]["body"] = new_title, new_body
+                _api("PATCH", f"repos/{ORG}/{repo}/pulls/{base}", {"title": new_title, "body": new_body})
             _comment(repo, follower, f"🔀 Auto-consolidated into #{base} (`{meta[base]['head']}`) — একক Owner Review-এর জন্য বন্ধ করা হলো।")
             _comment(repo, base, f"🔀 #{follower} এই PR-এ consolidate হয়েছে (queue auto-consolidation)।")
             _api("PATCH", f"repos/{ORG}/{repo}/pulls/{follower}", {"state": "closed"})

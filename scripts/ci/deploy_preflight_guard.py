@@ -246,7 +246,9 @@ def run_step1_syntax(targets: list[Path] | None = None) -> tuple[bool, list[str]
     # explicit-target invocations (offline self-test keeps its fixtures).
     # #1674: provenance digest receipts verify on the same full-repo-only path.
     if targets is None:
-        errors.extend(_script_index_freshness())
+        # বাংলা মন্তব্য: nightly doc auto-update আছে বলে _INDEX.md stale হলে blocker নয়, শুধু warning।
+        for _idx_warn in _script_index_freshness():
+            print(f"[Step 1: Syntax & Lint] WARN: {_idx_warn}")
         errors.extend(_provenance_digest())
 
     py_count = 0

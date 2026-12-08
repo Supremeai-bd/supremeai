@@ -1,8 +1,8 @@
 /**
  * Agent slot heartbeat registry (issue #1402).
  *
- * Real-time online-status layer on top of the policy-side
- * `docs/master_docs/AGENT_SLOT_REGISTRY.yaml`:
+ * Real-time online-status layer for agent identities (the YAML slot registry
+ * was retired — it never existed in the repo; identities are slot ids below):
  *
  *   ┌──────────┬──────────────────────────────────────────────────────────┐
  *   │ State    │ Meaning                                                  │

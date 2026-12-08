@@ -1019,7 +1019,7 @@ class SmartContextManager:
     async def _archive_message(self, message: dict, importance: float):
         """Archive a message for later retrieval"""
         fragment = MemoryFragment(
-            id=hashlib.md5(f"{message['content']}{message['timestamp']}".encode()).hexdigest()[:12],
+            id=hashlib.md5(f"{message['content']}{message['timestamp']}".encode(), usedforsecurity=False).hexdigest()[:12],
             content=message["content"],
             embedding=await self._get_embedding(message["content"]),
             importance=importance,
@@ -1239,7 +1239,7 @@ class MultiLLMRouter:
         Returns: {response, provider, model, cost, latency}
         """
         # Check cache first
-        prompt_hash = hashlib.md5(prompt.encode()).hexdigest()[:16]
+        prompt_hash = hashlib.md5(prompt.encode(), usedforsecurity=False).hexdigest()[:16]
         if prompt_hash in self.cache:
             cached_response, cached_provider = self.cache[prompt_hash]
             return {

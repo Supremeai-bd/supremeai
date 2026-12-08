@@ -1724,3 +1724,11 @@ corpus-টা আগে শুধু CI টেস্টে চলত। এখ�
 - **প্রথম লাইভ রানের রায়:** একটাই আসল finding। `ops-maintenance.yml`-এর শেষ সফল schedule রান 2026-11-27-এ; 12-05 থেকে প্রতি রাতে প্রায় ১০টা arm লাল।
 - **টেস্ট:** `tests/test_automation_watchdog.py` (চুক্তি টেস্ট)। এন্ট্রিটা `manual_tools.yml` থেকে সরানো (৪০ → ৩৯)।
 
+### ফলো-আপ: slot মডেল অবসর (`AGENT_SLOT_REGISTRY`)
+Owner সিদ্ধান্ত: slot মডেল লাগবে না। কাজ ভাগ হয় issue claim আর PR গেট দিয়ে। `docs/master_docs/AGENT_SLOT_REGISTRY.yaml` রেপোর ইতিহাসে কখনো ছিল না।
+- **মুছে ফেলা:** `scripts/agents/check_slot_registry_drift.py` (unreachable ১৮ → ১৭) আর `.github/scripts/dev_mode_trigger.sh` (কেউ ডাকত না; registry-তে লিখত)।
+- **`scripts/git/pre-push`:** Gate 0 সরানো। ফাইল না থাকায় এটা সবসময় exit 1 দিত, তাই hook ইনস্টল করলেই push আটকে যেত।
+- **Branch guard:** slot-registry ছাড়ের ধাপ, `rules.yml`-এর `slot_registry_path` আর `slot_registry_branches()` সরানো। টেস্ট এখন নিশ্চিত করে ছাড়টা আর ফিরে আসেনি।
+- **রাখা (লাইভ runtime identity, registry-নির্ভর নয়):** MCP heartbeat-এর slot id (`agent-4` ইত্যাদি), `credential_manager`-এর bot-credential routing, branch guard-এর lane-slot নাম যাচাই, `acquire_lane_slot.sh`। শুধু অস্তিত্বহীন ফাইলের উল্লেখ মন্তব্য থেকে সরানো।
+- **হারানো ratchet:** `check_slot_registry_drift` "dispatch_task_all_agents / agent_bot_registry মুছেই থাকবে" যাচাই করত। দুটো ফাইলই নেই, আর architecture-gap guard নতুন unreachable module আটকায়।
+

@@ -56,8 +56,8 @@ GITHUB_TOKEN_URL = "https://api.github.com/app/installations/{installation_id}/a
 
 # ─────────────────────────────────────────────────────────────────────────────
 # SSOT: slot → GitHub App credential routing (#2644 item 1, #1821 follow-up).
-# Governance source: docs/master_docs/AGENT_SLOT_REGISTRY.yaml (role pools);
-# this table is its machine-consumable credential-routing projection — the
+# Source of truth: this table itself (the planned AGENT_SLOT_REGISTRY.yaml was
+# retired without ever landing). It is the credential-routing table — the
 # ONLY place env-prefix/bot-name wiring lives (push_as_agent.py imports it).
 # NO SECRETS HERE — only identities; credentials come from env/vault at runtime.
 # ─────────────────────────────────────────────────────────────────────────────

@@ -84,7 +84,7 @@ class SafetyRollbackManager:
         components: list[str] | None = None,
     ) -> str:
         start_time = datetime.now()
-        backup_id = f"backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{hashlib.md5(str(start_time).encode()).hexdigest()[:8]}"
+        backup_id = f"backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{hashlib.md5(str(start_time).encode(), usedforsecurity=False).hexdigest()[:8]}"
         comps = components or ["config", "memory", "parameters", "strategies", "state"]
 
         state_data = {c: {"timestamp": str(datetime.now()), "status": "nominal"} for c in comps}

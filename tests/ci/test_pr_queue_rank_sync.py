@@ -252,17 +252,9 @@ def test_find_rank_gaps_detects_empty_head_slot_and_heals_dense() -> None:
 
 
 def test_ops_maintenance_rank_sync_runs_on_pr_lifecycle_without_auto_pr_churn() -> None:
-    """বাংলা: PR খোলা/বন্ধ হলেই rank-sync চলবে; PR-ইভেন্টে YAML Auto-PR বন্ধ থাকবে (লুপ প্রতিরোধ)।"""
+    """বাংলা: ops-maintenance শুধু schedule/dispatch-এ চলে (প্রতি PR-এ ৫৬ skipped জব নয়); PR rank sync unified-pipeline-এ।"""
     raw = OPS.read_text(encoding="utf-8")
-    assert "pull_request:" in raw, "ops-maintenance-এ PR-লাইফসাইকেল ট্রিগার থাকতে হবে"
-    assert "ready_for_review" in raw
-    assert "github.event_name == 'pull_request' || github.event_name == 'schedule'" in raw, (
-        "pr-queue-rank-sync আর্ম pull_request ইভেন্টেও চলতে হবে"
-    )
-    assert '"$GITHUB_EVENT_NAME" = "pull_request"' in raw, (
-        "PR-ইভেন্টে sync কমান্ড --consolidate ছাড়াই চলতে হবে — লোকাল YAML না লিখলে "
-        "Auto-PR ধাপের git diff পরিষ্কার থাকে এবং প্রতি ইভেন্টে নতুন PR লুপ করে না"
-    )
+    assert "pull_request:" not in raw, "ops-maintenance-এ pull_request ট্রিগার থাকা উচিত নয়"
     assert "--live-queue --consolidate" in raw, "nightly/dispatch-এ --consolidate আগের মতোই থাকতে হবে"
     # বট-কমিটে [skip ci] থাকলে মার্জ-পুশে post-merge rank sync ব্লক হয়ে যেত (#1860)।
     assert "[skip ci]" not in raw, "ops-maintenance-এর বট-কমিটে [skip ci] যেন না থাকে"
@@ -388,7 +380,7 @@ def test_rank_check_precedes_expensive_jobs_and_reuses_merge_selector():
     assert "WAITING — not verified" in check["run"]
     assert check["env"]["GH_TOKEN"] == "${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}"
     assert "--no-labels" in check["run"]
-    for job in ("codeql", "edge-gateway-gate", "syntax-and-governance-gate", "golden-eval-harness"):
+    for job in ("codeql", "edge-gateway-gate", "syntax-and-governance-gate"):
         assert "resolve-execution-tier" in jobs[job]["needs"]
     for job in ("render-heavy-gate", "render-heavy-gate-render-ci", "render-heavy-gate-fallback", "render-heavy-gate-emergency"):
         assert "resolve-execution-tier" in jobs[job]["needs"]
@@ -855,9 +847,33 @@ def test_wake_is_idempotent_for_running_or_already_verified_heads(monkeypatch):
     entries = [{"repo": "supremeai", "pr": 7}]
     running = HELD + [{"name": "x", "status": "IN_PROGRESS", "conclusion": None}]
     verified = [{"name": "PR Verification", "status": "COMPLETED", "conclusion": "SUCCESS"}]
-    for checks in (running, verified, []):
+    for checks in (running, verified):
         calls = _wake_fixture(monkeypatch, m, "CLEAN", checks)
         assert m.wake_waiting_eligible_prs(entries, "supremeai") == [] and calls == []
+
+
+def test_wake_dispatches_when_rank1_has_no_unified_pipeline_run(monkeypatch):
+    import json, subprocess
+    m = _load_module()
+    entries = [{"repo": "supremeai", "pr": 7}]
+    owner_only = [{"name": "Summarize Workflow Warnings", "status": "COMPLETED", "conclusion": "SUCCESS"}]
+    for checks in (owner_only, []):
+        monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: (set(), "MERGEABLE", False))
+        monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: json.dumps({
+            "headRefOid": "f" * 40,
+            "headRefName": "pr/3-guard-hygiene",
+            "isDraft": False,
+            "mergeStateStatus": "CLEAN",
+            "statusCheckRollup": checks,
+        }))
+        monkeypatch.setattr(m, "_gh", lambda args: json.dumps({"workflow_runs": []}))
+        calls: list[list[str]] = []
+        monkeypatch.setattr(subprocess, "check_call", lambda cmd, **kw: calls.append(cmd) or 0)
+        assert m.wake_waiting_eligible_prs(entries, "supremeai") == [7]
+        assert calls == [[
+            "gh", "workflow", "run", "unified-pipeline.yml",
+            "--repo", "Supremeai-bd/supremeai", "--ref", "pr/3-guard-hygiene",
+        ]]
 
 
 def test_pipeline_wires_admin_precheck_queue_advance_and_bundle():
