@@ -50,7 +50,7 @@ class MergeLearningPayload(BaseModel):
     )
     held_history: list[dict[str, Any]] | None = Field(
         default=None,
-        description="Mistake/blocker trail: every queue:hold / hold:merge-conflict / queue:failed event with timestamps",
+        description="Mistake/blocker trail: every queue:hold / queue:merge-conflict / queue:failed event with timestamps",
     )
     linked_issues: list[int] | None = Field(
         default=None, description="Issues closed/linked by the PR"

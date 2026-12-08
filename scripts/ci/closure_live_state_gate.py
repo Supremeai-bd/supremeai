@@ -577,7 +577,7 @@ def self_test() -> int:
     assert ev["verdict"] == "FAIL", ev  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     # 6/7 — platform-audit scoping
-    assert scope_applies(["audit:finding", "P1-major"],
+    assert scope_applies(["audit:finding", "P1-high"],
                          list(DEFAULT_AUDIT_LABELS)) is True  # nosec B101 - hermetic self-test sanity assert
     # বাংলা মন্তব্য: self-test sanity assert — হারমেটিক ফিক্সচার (B101 nosec প্রমাণ)।
     assert scope_applies(["status:unclaimed"], list(DEFAULT_AUDIT_LABELS)) \
