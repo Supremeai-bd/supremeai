@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import tempfile
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Callable
 
 ORG = "Supremeai-bd"
@@ -99,6 +101,7 @@ def plan_consolidation(
     folds: list[tuple[int, int]] = []
     base: int | None = None
     total = 0
+    base_monoliths: set[str] = set()
     for idx, entry in enumerate(entries):
         if idx == 0 or entry["repo"] != repo or entry.get("status", "open") != "open":
             continue  # Rank 1 স্বাধীন; needs-fix/blocked স্ট্যাটাস বাদ
@@ -111,12 +114,14 @@ def plan_consolidation(
         if isinstance(size, bool) or not isinstance(size, int) or not 0 <= size <= min(budget, DIFF_BUDGET):
             continue
         if base is None or total + size > min(budget, DIFF_BUDGET):
-            base, total = pr, size  # বাংলা: eligible host; failed/stale host আগেই বাদ।
+            base, total, base_monoliths = pr, size, set(info.get("monolith_files") or ())
             continue
-        if info.get("ci", "ok") != "ok":
-            continue  # follower সবুজ প্রমাণিত না হলে fold নয় — stale হলে নিজের পালায় Rank-1 updater সারাবে
+        pr_monoliths = set(info.get("monolith_files") or ())
+        if info.get("ci", "ok") != "ok" or (base_monoliths & pr_monoliths):
+            continue  # follower সবুজ না হলে বা একই >300L monolith ফাইল স্পর্শ করলে fold নয়
         folds.append((base, pr))
         total += size
+        base_monoliths |= pr_monoliths
     return folds
 
 
@@ -166,6 +171,10 @@ def collect_meta(repo: str, prs: list[int]) -> dict[int, dict[str, Any]]:
             "labels": [lbl.get("name") for lbl in row.get("labels") or []],
             "size": len(diff),
             "ci": ci_state(row.get("statusCheckRollup"), main_since),
+            "monolith_files": sorted({
+                p for p in re.findall(r"^\+\+\+ b/(.+\.py)$", diff, re.M)
+                if Path(p).is_file() and sum(1 for _ in Path(p).open(encoding="utf-8", errors="ignore")) > 300
+            }),
         }
     return meta
 
