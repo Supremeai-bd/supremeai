@@ -14,6 +14,7 @@ from pydantic import BaseModel
 
 from core.kaggle_orchestrator import KaggleOrchestrator, KaggleTaskType
 from core.monitoring.logging_config import logger
+from core.utils.environment import supabase_url as canonical_supabase_url
 
 # AUDIT FIX (2026-11-13, HIGH — unauthenticated Kaggle surfaces):
 # /jobs/{id}, /stats and /submit had NO auth at all — anyone could read job
@@ -116,7 +117,7 @@ def distill_kaggle_callback_knowledge(callback: KaggleCallbackRequest) -> dict[s
 
 async def ingest_distilled_knowledge(distilled: dict[str, Any]) -> bool:
     """Store distilled empirical knowledge into Supabase and Qdrant (Fail-soft)."""
-    supabase_url = os.getenv("SUPABASE_URL")
+    supabase_url = canonical_supabase_url()
     supabase_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_ANON_KEY")
     qdrant_url = os.getenv("QDRANT_URL")
     qdrant_key = os.getenv("QDRANT_API_KEY")

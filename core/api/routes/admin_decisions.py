@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from api.dependencies import get_current_admin
 from core.learning.decision_store import get_decision, query_decisions
+from core.utils.environment import supabase_url as canonical_supabase_url
 
 router = APIRouter(prefix="/api/admin/decisions", tags=["Admin Learning"])
 
@@ -118,7 +119,7 @@ async def relay_knowledge(
         if missing:
             raise HTTPException(status_code=400, detail=f"Invalid knowledge-share payload; missing={sorted(missing)}")
 
-    supabase_url = os.getenv("SUPABASE_URL", "").rstrip("/")
+    supabase_url = canonical_supabase_url()
     supabase_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "") or os.getenv("SUPABASE_KEY", "")
     if not supabase_url or not supabase_key:
         raise HTTPException(status_code=503, detail="Supabase environment not configured for staging")

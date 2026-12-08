@@ -48,7 +48,7 @@ on:
     # Workflow Diet #67 (Tier 1 daily essentials): workflow-runs-retention + db-retention
     #   + live-smoke + stale-mutex + rate-limit-trend + db-pool-health + branch-retention
     # weekly bundle (Sun 03:00 BD off-peak, Tier 2 heavy): deep-audit + platform-deep-audit
-    #   + docs-garbage-sweep + e2e-customer + load-locust + chaos-suite + browser-e2e
+    #   + docs-garbage-sweep + automation-watchdog + e2e-customer + load-locust + chaos-suite + browser-e2e
     #   + silent-error + dast + constitution + self-audit
     # (Mon 17 3 * * 1 cron retired by #67 — its arms moved to Sunday Tier 2 / daily Tier 1)
     # Daily health report shares the 21:00 UTC nightly bundle (03:00 Bangladesh).
@@ -971,6 +971,40 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "**Remediation:** ফাইলটি \`docs/archive/\`-এ সরাও, অথবা rules.yml \`docs_garbage_policy.allowed_patterns\`-এ (approved PR-এ) যোগ করো, অথবা liability-audit-এ সিদ্ধান্ত নাও।" >> "$GITHUB_STEP_SUMMARY"
+
+  automation-watchdog:
+    # বাংলা মন্তব্য (audit batch 13 follow-up): স্বাধীন automation watchdog — report-only।
+    # signal লাইভ GitHub API থেকে: critical schedule-এর শেষ সফল রান (db-backup, ops-maintenance),
+    # unified-pipeline-এর শেষ সফল PR রান (AI semantic gate), আটকে থাকা in-progress claim।
+    # --report-only: finding → ::warning:: + step summary, exit 0 (nightly লাল করে না, issue বানায় না)।
+    name: 🐕 Automation Watchdog (nightly, report-only)
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',automation-watchdog,')))
+    concurrency:
+      group: automation-watchdog
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout main tree
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+
+      - name: Run watchdog (stdlib only, report-only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 scripts/agents/automation_watchdog.py --report-only
 
   stale-mutex:
     needs: [resolve-execution-tier]
@@ -3138,7 +3172,7 @@ jobs:
     continue-on-error: true
     needs: [resolve-execution-tier, deep-audit-local, deep-audit, ai-safety, mission-passk,
             platform-sweep, vault-synth-check, platform-deep-audit, graph-health-sweep, rate-limit-trend,
-            docs-garbage-sweep, stale-mutex, live-smoke, daily-key-health-sweep, db-retention,
+            docs-garbage-sweep, automation-watchdog, stale-mutex, live-smoke, daily-key-health-sweep, db-retention,
             e2e-customer, load-locust, chaos-suite, full-suite-ratchet, browser-e2e, db-schema-contract,
             db-pool-health, branch-retention, guard-roster, silent-error, dast, access-control-probes,
             production-passive-baseline, constitution, self-audit, workflow-runs-retention, watchdog,
