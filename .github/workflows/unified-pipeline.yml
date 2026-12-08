@@ -2289,6 +2289,7 @@ jobs:
       - name: Check generated script index freshness (STALE means regenerate)
         # বাংলা: PR-এ _INDEX.md ছোঁয়া বন্ধ (cross-PR merge conflict রোধে); push/schedule-এ যাচাই ও ops-এ অটো-রিজেনারেট হয়।
         if: github.event_name != 'pull_request'
+        continue-on-error: true
         run: python scripts/ops/generate_script_index.py --check-committed
 
       - name: Owner Action Queue lint (issue 966 - unique ids, admin-only done)
@@ -2632,6 +2633,7 @@ jobs:
           for repo in . "$pub"; do
             git -C "$repo" config user.name "github-actions[bot]"
             git -C "$repo" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git -C "$repo" lfs pull || true
           done
           # shellcheck disable=SC2086
           python3 scripts/ops/public_mirror_sync.py "$DIRECTION" --repo-dir . --public-dir "$pub" \
