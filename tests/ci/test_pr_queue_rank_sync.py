@@ -230,6 +230,44 @@ def test_rank_sync_job_auto_prs_reconciled_queue() -> None:
     assert "contents: write" in raw, "push-ক্ষমতা ছাড়া reconcile-ফাইল হারিয়ে যাবে"
 
 
+def test_find_rank_gaps_detects_empty_head_slot_and_heals_dense() -> None:
+    """বাংলা: মার্জ-পরবর্তী স্টেল উইন্ডোর ফাঁকা স্লট (rank-1 শূন্য, 2..4 থাকা) শনাক্ত হবে।"""
+    m = _load_module()
+    stale = {
+        ("supremeai", 1): ["queue:rank-2"],
+        ("supremeai", 2): ["queue:rank-3"],
+        ("supremeai", 3): ["queue:rank-4"],
+    }
+    assert m.find_rank_gaps(stale) == [1]
+    dense = {("supremeai", 1): ["queue:rank-1"], ("supremeai", 2): ["queue:rank-2"]}
+    assert m.find_rank_gaps(dense) == []
+    assert m.find_rank_gaps({}) == []
+    assert m.find_rank_gaps({("supremeai", 1): ["queue:needs-fix"]}) == []
+    # মাঝামাঝি ফাঁকা স্লটও ধরা পড়বে (rank-2 শূন্য)
+    mid = {("supremeai", 1): ["queue:rank-1"], ("supremeai", 3): ["queue:rank-3"]}
+    assert m.find_rank_gaps(mid) == [2]
+    # একই সাথে ডুপ্লিকেট থাকলে gap-শনাক্তকরণ অক্ষত থাকবে
+    dup_and_gap = {("supremeai", 1): ["queue:rank-3"], ("supremeai", 2): ["queue:rank-3"]}
+    assert m.find_rank_gaps(dup_and_gap) == [1, 2]
+
+
+def test_ops_maintenance_rank_sync_runs_on_pr_lifecycle_without_auto_pr_churn() -> None:
+    """বাংলা: PR খোলা/বন্ধ হলেই rank-sync চলবে; PR-ইভেন্টে YAML Auto-PR বন্ধ থাকবে (লুপ প্রতিরোধ)।"""
+    raw = OPS.read_text(encoding="utf-8")
+    assert "pull_request:" in raw, "ops-maintenance-এ PR-লাইফসাইকেল ট্রিগার থাকতে হবে"
+    assert "ready_for_review" in raw
+    assert "github.event_name == 'pull_request' || github.event_name == 'schedule'" in raw, (
+        "pr-queue-rank-sync আর্ম pull_request ইভেন্টেও চলতে হবে"
+    )
+    assert '"$GITHUB_EVENT_NAME" = "pull_request"' in raw, (
+        "PR-ইভেন্টে sync কমান্ড --consolidate ছাড়াই চলতে হবে — লোকাল YAML না লিখলে "
+        "Auto-PR ধাপের git diff পরিষ্কার থাকে এবং প্রতি ইভেন্টে নতুন PR লুপ করে না"
+    )
+    assert "--live-queue --consolidate" in raw, "nightly/dispatch-এ --consolidate আগের মতোই থাকতে হবে"
+    # বট-কমিটে [skip ci] থাকলে মার্জ-পুশে post-merge rank sync ব্লক হয়ে যেত (#1860)।
+    assert "[skip ci]" not in raw, "ops-maintenance-এর বট-কমিটে [skip ci] যেন না থাকে"
+
+
 def test_manual_rerank_survives_repeated_reconcile_and_promotes_after_close():
     m = _load_module()
     entries = [
