@@ -165,6 +165,24 @@ def find_duplicate_rank_slots(pr_labels: dict[tuple[str, int], list[str]]) -> di
     return {rank: keys for rank, keys in by_rank.items() if len(keys) > 1}
 
 
+def find_rank_gaps(pr_labels: dict[tuple[str, int], list[str]]) -> list[int]:
+    """লাইভ rank-label সেটের ফাঁকা স্লট শনাক্ত করে (যেমন rank-1 শূন্য, rank-2..4 থাকা)।
+
+    বাংলা: প্রতিটি sync স্বয়ংক্রিয়ভাবে ঘন (1..N) রিনাম্বার করে — তবে মার্জ-পরবর্তী/স্টেল
+    উইন্ডোতে লাইভ লেবেলে গ্যাপ থাকতে পারে (rank-1 মার্জ হলে বাকিরা 2..N দেখায়)।
+    গ্যাপ থাকলে সতর্কতা দেখায় — এই রানেই লেবেল পুনর্গণনা করে ঘন হয়ে যায় (#1860)।
+    """
+    ranks = {
+        int(label[len(RANK_PREFIX):])
+        for labels in pr_labels.values()
+        for label in labels
+        if label.startswith(RANK_PREFIX) and label[len(RANK_PREFIX):].isdigit()
+    }
+    if not ranks:
+        return []
+    return [slot for slot in range(1, max(ranks) + 1) if slot not in ranks]
+
+
 def apply_manual_rank_overrides(
     entries: list[dict[str, Any]],
     pr_labels: dict[tuple[str, int], list[str]],
@@ -1064,6 +1082,10 @@ def _sync_labels_and_drain(
         prs = ", ".join(f"{r}#{n}" for r, n in keys)
         print(f"::warning::ডুপ্লিকেট র‍্যাঙ্ক স্লট {rank} পাওয়া গেছে ({prs}) — ১-PR-per-slot অনুযায়ী রিসিঙ্ক হচ্ছে")
 
+    gaps = find_rank_gaps(pr_labels)
+    if gaps:
+        slots = ", ".join(f"rank-{n}" for n in gaps)
+        print(f"::warning::র‍্যাঙ্ক-স্লট ফাঁকা পাওয়া গেছে ({slots}) — স্টেল উইন্ডোর চিহ্ন; এই সিঙ্ক-এই ঘন 1..N-এ পুনর্নাম্বার হচ্ছে")
     for (repo, pr), full in sorted(plan["set"].items()):
         print(f"{repo}#{pr} → {full}")
     if not plan["set"]:
