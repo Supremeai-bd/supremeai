@@ -252,17 +252,9 @@ def test_find_rank_gaps_detects_empty_head_slot_and_heals_dense() -> None:
 
 
 def test_ops_maintenance_rank_sync_runs_on_pr_lifecycle_without_auto_pr_churn() -> None:
-    """বাংলা: PR খোলা/বন্ধ হলেই rank-sync চলবে; PR-ইভেন্টে YAML Auto-PR বন্ধ থাকবে (লুপ প্রতিরোধ)।"""
+    """বাংলা: ops-maintenance শুধু schedule/dispatch-এ চলে (প্রতি PR-এ ৫৬ skipped জব নয়); PR rank sync unified-pipeline-এ।"""
     raw = OPS.read_text(encoding="utf-8")
-    assert "pull_request:" in raw, "ops-maintenance-এ PR-লাইফসাইকেল ট্রিগার থাকতে হবে"
-    assert "ready_for_review" in raw
-    assert "github.event_name == 'pull_request' || github.event_name == 'schedule'" in raw, (
-        "pr-queue-rank-sync আর্ম pull_request ইভেন্টেও চলতে হবে"
-    )
-    assert '"$GITHUB_EVENT_NAME" = "pull_request"' in raw, (
-        "PR-ইভেন্টে sync কমান্ড --consolidate ছাড়াই চলতে হবে — লোকাল YAML না লিখলে "
-        "Auto-PR ধাপের git diff পরিষ্কার থাকে এবং প্রতি ইভেন্টে নতুন PR লুপ করে না"
-    )
+    assert "pull_request:" not in raw, "ops-maintenance-এ pull_request ট্রিগার থাকা উচিত নয়"
     assert "--live-queue --consolidate" in raw, "nightly/dispatch-এ --consolidate আগের মতোই থাকতে হবে"
     # বট-কমিটে [skip ci] থাকলে মার্জ-পুশে post-merge rank sync ব্লক হয়ে যেত (#1860)।
     assert "[skip ci]" not in raw, "ops-maintenance-এর বট-কমিটে [skip ci] যেন না থাকে"

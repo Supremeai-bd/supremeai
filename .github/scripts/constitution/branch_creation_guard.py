@@ -12,7 +12,7 @@ PR-ই খোলা যাবে না।
 যাচাই-চেইন (policy SSOT: rules.yml → branch_creation_policy):
   1. tag → skip (workflow-level; এখানেও ref_type guard)
   2. exempt-প্যাটার্ন (main/group/*/docs/*/dependabot/*…)
-  3. slot-registry branch (AGENT_SLOT_REGISTRY.yaml-তালিকাভুক্ত স্লট-ব্রাঞ্চ) → sanctioned
+  3. (অবসর: slot-registry ছাড় — AGENT_SLOT_REGISTRY.yaml রেপোতে কখনো ছিল না; slot মডেল বাদ)
   4. মানুষ (non-agent actor) → advisory-allow (এজেন্ট-পুলিশিং; মানুষ = গভর্নেন্স)
   5. branch-নামে issue-number (≥২ ডিজিট) → না পেলে VIOLATION ("branch without issue")
   6. issue open? → না পেলে/বন্ধ হলে VIOLATION
@@ -90,7 +90,6 @@ DEFAULT_BRANCH_CREATION_POLICY: dict = {
         "agent/*",  # #2950 persistent identity CAS-branch
         "role/*",   # #2950 single-agent-per-role lock CAS-branch
     ],
-    "slot_registry_path": "docs/master_docs/AGENT_SLOT_REGISTRY.yaml",
     "issue_number_min_digits": 2,  # coder-1-2891-x → 2891; slot-সংখ্যা "1" বাদ
     "require_open_issue": True,
     "require_claim": True,
@@ -202,24 +201,6 @@ def _issue_template_blocks(policy: dict, issue: dict) -> str | None:
 
 def is_exempt_branch(branch: str, patterns) -> bool:
     return any(fnmatch.fnmatch(branch or "", str(p)) for p in (patterns or []))
-
-
-def slot_registry_branches(registry_path: str | Path) -> set:
-    """AGENT_SLOT_REGISTRY.yaml-এ তালিকাভুক্ত slot-branch নাম (sanctioned acquisition)।
-
-    ফাইল না পেলে/পার্স-ব্যর্থ → খালি সেট (fail-open — ভুল exemption নয়)।
-    """
-    try:
-        import yaml
-
-        data = yaml.safe_load(Path(registry_path).read_text(encoding="utf-8")) or {}
-    except Exception:
-        return set()
-    out: set = set()
-    for s in data.get("slots") or []:
-        if isinstance(s, dict) and s.get("branch"):
-            out.add(str(s["branch"]))
-    return out
 
 
 def parse_issue_numbers(branch: str, min_digits: int = 2) -> list:
@@ -353,13 +334,6 @@ def check_branch(
         return "SKIP", "empty branch name (tag/edge event) — skip", None
     if is_exempt_branch(branch, policy.get("exempt_branch_patterns")):
         return "ALLOW", "exempt branch pattern", None
-
-    registry_path = (
-        policy.get("slot_registry_path")
-        or DEFAULT_BRANCH_CREATION_POLICY["slot_registry_path"]
-    )
-    if branch in slot_registry_branches(registry_path):
-        return "ALLOW", "slot-registry branch (sanctioned acquisition)", None
 
     # #2912 V2: PR-টাইম Lease Gate-এর এখতিয়ারে থাকা prefix — branch-জন্মে
     # ছাড়, কিন্তু কারণ-স্পষ্ট (full-bypass নয়; PR-এ Lease Gate অনিবার্য)।
