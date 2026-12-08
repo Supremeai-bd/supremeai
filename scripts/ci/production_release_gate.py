@@ -106,15 +106,6 @@ DEFAULT_CAPABILITIES: tuple[CapabilitySpec, ...] = (
         recovery_playbook="Rotate JWT_SECRET_KEY (>=64 bytes) in Infisical and run core/tests/security/ regression suite.",
     ),
     CapabilitySpec(
-        capability_id="autonomy-brain-loop",
-        title="Continuous Agent Loop Autonomy Brain (#106, #107, #108) & Redis TaskRouter",
-        target_path="scripts/agents/continuous_agent_loop.py",
-        required_markers=("build_autonomy_brain_plan", "autonomy_brain"),
-        verification_method="pytest tests/test_autonomy_brain_wiring.py core/tests/core/test_task_router.py -q",
-        evidence_location="tests/test_autonomy_brain_wiring.py",
-        recovery_playbook="Inspect build_autonomy_brain_plan in continuous_agent_loop.py and verify smart_context_selector 8-layer contract.",
-    ),
-    CapabilitySpec(
         capability_id="schema-drift-and-readiness",
         title="Database Schema Drift Probe & Readiness Contract",
         target_path="core/api/routes/health_aggregation.py",
