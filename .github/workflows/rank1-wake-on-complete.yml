@@ -5,15 +5,18 @@ on:
     # বাংলা (#996): workflow_run display-name exact match; canonical নাম regression-এ বাঁধা।
     workflows: ["SupremeAI Unified CI/CD Pipeline"]
     types: [completed]
+  pull_request:
+    types: [labeled]
 
 concurrency:
-  group: rank1-wake-${{ github.event.workflow_run.id }}
+  group: rank1-wake-${{ github.event.workflow_run.id || github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   wake-rank1-if-skipped:
     name: "Wake Rank-1 PR if WAITING run just completed"
     if: >-
+      github.event_name == 'workflow_run' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.run_attempt == 1
@@ -99,12 +102,53 @@ jobs:
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue --consolidate \
             --no-follower-drain --labels-repo "${REPO#*/}" --repo "${REPO#*/}"
 
+  wake-rank1-on-labeled:
+    name: "Wake PR immediately when queue:rank-1 is labeled"
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.label.name == 'queue:rank-1' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: pr-queue-refresh
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: write
+      pull-requests: read
+    steps:
+      - name: Rerun or dispatch unified-pipeline for newly ranked-1 PR
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          RUNS_JSON=$(gh api "repos/$REPO/actions/workflows/unified-pipeline.yml/runs?head_sha=$HEAD_SHA&per_page=5")
+          ACTIVE=$(echo "$RUNS_JSON" | jq '[.workflow_runs[]? | select(.status != "completed")] | length')
+          if [ "$ACTIVE" -gt 0 ]; then
+            echo "unified-pipeline already running for PR #$PR_NUMBER ($HEAD_SHA)."
+            exit 0
+          fi
+          RUN_ID=$(echo "$RUNS_JSON" | jq -r '.workflow_runs[0].id // empty')
+          if [ -n "$RUN_ID" ]; then
+            echo "Waking completed/WAITING run $RUN_ID for PR #$PR_NUMBER..."
+            gh run rerun "$RUN_ID" --repo "$REPO"
+          else
+            echo "No unified-pipeline run on $HEAD_SHA; dispatching for $HEAD_REF..."
+            gh workflow run unified-pipeline.yml --repo "$REPO" --ref "$HEAD_REF"
+          fi
+
   warning-summary:
     name: "Summarize Workflow Warnings"
     # বাংলা মন্তব্য (#1493): read-only observer; কোনো deploy/maintenance gate নয়।
     if: always()
     continue-on-error: true
-    needs: [wake-rank1-if-skipped]
+    needs: [wake-rank1-if-skipped, wake-rank1-on-labeled]
     # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
