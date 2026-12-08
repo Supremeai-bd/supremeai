@@ -12,9 +12,11 @@
     (workflow run history) — আলাদা scheduler ছাড়াই circular-dependency মুক্ত
 
 Detect (issue scope):
-  1. stale heartbeat   — critical automation-এর last-seen বয়স > threshold
+  1. stale heartbeat   — critical scheduled workflow (CRITICAL_SCHEDULES)-এর শেষ সফল
+                         schedule রানের বয়স > threshold (লাইভ GitHub API)
   2. stuck claim       — status:in-progress issue দীর্ঘদিন has-pr ছাড়া আটকে
-  3. stale CI evaluator— AI PR Evaluator-এর সর্বশেষ সফল রান বয়স > threshold
+  3. stale CI evaluator— unified-pipeline.yml-এর শেষ সফল PR রান বয়স > threshold
+                         (PR কার্যকলাপ না থাকলে idle — finding নয়)
 
 Dedup (#4168: no issue storms):
   প্রতিটি finding-এ stable fingerprint `<!-- watchdog-fp:{fp} -->`; open issue-তে
@@ -23,6 +25,7 @@ Dedup (#4168: no issue storms):
 
 Usage:
     python scripts/agents/automation_watchdog.py --report-json        # শুধু রিপোর্ট
+    python scripts/agents/automation_watchdog.py --report-only        # schedule-safe (ops-maintenance nightly arm)
     python scripts/agents/automation_watchdog.py --create-issues      # খুঁজে ইস্যু-ও বানায়/বন্ধ করে
 """
 from __future__ import annotations
@@ -42,6 +45,20 @@ REPO = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
 HEARTBEAT_STALE_S = 6 * 3600        # agent-loop heartbeat: ৬ ঘণ্টা নীরবতা = stale
 CLAIM_STUCK_S = 24 * 3600           # in-progress claim: ২৪ ঘণ্টা has-pr ছাড়া = stuck
 EVALUATOR_STALE_S = 24 * 3600       # CI evaluator সফল রান: ২৪ ঘণ্টা = stale
+
+# বাংলা মন্তব্য (2026-12-08, audit batch 13 follow-up): signal উৎস লাইভ GitHub API-তে সরানো।
+# আগে heartbeat পড়ত লোকাল-only tools/agent_heartbeat/state.json আর evaluator পড়ত মুছে ফেলা
+# ai-pr-evaluation.yml — schedule করলে স্থায়ী DEGRADED শব্দ হতো। এখন:
+#   heartbeat = critical scheduled workflow-এর শেষ *সফল* schedule রান (নাইটলি cron 21:00 UTC,
+#               GitHub ৫–১০ ঘণ্টা দেরিতে চালায় → ৩৬ ঘণ্টা threshold)
+#   evaluator = unified-pipeline.yml-এর শেষ সফল pull_request রান (AI Semantic PR Verification
+#               Gate ওই workflow-এর guardian job-এ থাকে); PR কার্যকলাপ না থাকলে idle, stale নয়।
+# এজেন্ট heartbeat (Upstash, TTL 300s) liveness-signal নয় — কোনো সেশন না চললে key থাকে না।
+CRITICAL_SCHEDULES: dict[str, int] = {
+    "db-backup.yml": 36 * 3600,
+    "ops-maintenance.yml": 36 * 3600,
+}
+EVALUATOR_WORKFLOW = "unified-pipeline.yml"
 
 WATCHDOG_FP_TAG = "watchdog-fp"     # issue-body marker (fingerprint dedup SSOT)
 
@@ -79,9 +96,10 @@ def evaluate(observations: dict, now: float) -> list[dict]:
     """সব পর্যবেক্ষণ → deduplicated findings (stable fingerprint সহ)।
 
     observations:
-      heartbeats:  [{name, last_seen_epoch|None}]           — critical automation
+      heartbeats:  [{name, last_seen_epoch|None, stale_after_s?}] — critical automation
       claims:      [{issue, agent, claimed_at_epoch|None, has_pr, open}]
-      evaluator:   {last_success_epoch|None, name}
+      evaluator:   {last_success_epoch|None, name, last_activity_epoch?}
+                   (last_activity_epoch = সর্বশেষ PR রান; window-এ কোনো PR না থাকলে idle → finding নয়)
     এক scope-এ একাধিক ব্যর্থতা এক finding-এ মার্জ হয় (storm-নিয়ন্ত্রণ)।
     """
     findings: list[dict] = []
@@ -98,7 +116,8 @@ def evaluate(observations: dict, now: float) -> list[dict]:
 
     # 1. heartbeats (প্রতি name আলাদা scope — আলাদা fix আলাদা issue)
     for hb in observations.get("heartbeats", []):
-        state = assess_heartbeat(hb.get("last_seen_epoch"), now)
+        state = assess_heartbeat(hb.get("last_seen_epoch"), now,
+                                 int(hb.get("stale_after_s") or HEARTBEAT_STALE_S))
         if state["state"] != "healthy":
             _add("stale_heartbeat", hb.get("name", "unknown"),
                  f"state={state['state']}; {state['reason']}")
@@ -120,7 +139,10 @@ def evaluate(observations: dict, now: float) -> list[dict]:
     # 3. CI evaluator inactivity (একটিই স্কোপ: evaluator পুরোটা)
     ev = observations.get("evaluator") or {}
     ev_state = assess_heartbeat(ev.get("last_success_epoch"), now, EVALUATOR_STALE_S)
-    if ev_state["state"] != "healthy":
+    activity = ev.get("last_activity_epoch")
+    idle = (ev_state["state"] == "stale" and activity is not None
+            and now - float(activity) > EVALUATOR_STALE_S)
+    if ev_state["state"] != "healthy" and not idle:
         _add("stale_ci_evaluator", ev.get("name", "ai-pr-evaluator"),
              f"state={ev_state['state']}; {ev_state['reason']}")
 
@@ -173,22 +195,29 @@ def gh_json(endpoint: str) -> object | None:
         return None
 
 
+def _first_run_epoch(payload: object) -> float | None:
+    """workflow-runs API payload → প্রথম রানের created_at epoch; অনুপস্থিত/বিকৃত → None (unknown)।"""
+    try:
+        runs = (payload or {}).get("workflow_runs", [])  # type: ignore[union-attr]
+        if runs:
+            return datetime.fromisoformat(
+                str(runs[0].get("created_at", "")).replace("Z", "+00:00")).timestamp()
+    except (ValueError, AttributeError, TypeError):
+        pass
+    return None
+
+
 def collect_observations() -> dict:
     """লাইভ পর্যবেক্ষণ — সব সংগ্রাহকের ব্যর্থতা unknown-এ নামে।"""
     now = time.time()
 
-    # heartbeats: agent heartbeat pinger-এর লোকাল state ফাইল (থাকলে)
+    # heartbeats: critical scheduled workflow-এর শেষ সফল schedule রান (লাইভ GitHub API)
     heartbeats: list[dict] = []
-    hb_state = ROOT / "tools" / "agent_heartbeat" / "state.json"
-    try:
-        if hb_state.exists():
-            data = json.loads(hb_state.read_text())
-            for name, rec in (data.get("agents") or {}).items():
-                heartbeats.append({"name": name, "last_seen_epoch": rec.get("last_seen_epoch")})
-        else:
-            heartbeats.append({"name": "agent-heartbeat-store", "last_seen_epoch": None})
-    except Exception:
-        heartbeats.append({"name": "agent-heartbeat-store", "last_seen_epoch": None})
+    for workflow, stale_after_s in CRITICAL_SCHEDULES.items():
+        runs = gh_json(f"actions/workflows/{workflow}/runs?event=schedule&status=success&per_page=1")
+        heartbeats.append({"name": f"schedule:{workflow}",
+                           "last_seen_epoch": _first_run_epoch(runs),
+                           "stale_after_s": stale_after_s})
 
     # stuck claims: status:in-progress open issues
     claims: list[dict] = []
@@ -207,21 +236,17 @@ def collect_observations() -> dict:
                        "claimed_at_epoch": claimed_at, "has_pr": "has-pr" in
                        [lb.get("name", "") for lb in it.get("labels", [])], "open": True})
 
-    # CI evaluator: AI PR Evaluator-এর শেষ সফল রান
-    runs = gh_json("actions/workflows/ai-pr-evaluation.yml/runs?status=success&per_page=1")
-    last_success = None
-    try:
-        wr = (runs or {}).get("workflow_runs", [])
-        if wr:
-            last_success = datetime.fromisoformat(
-                str(wr[0].get("created_at", "")).replace("Z", "+00:00")).timestamp()
-    except (ValueError, AttributeError, TypeError):
-        pass
+    # CI evaluator: unified-pipeline-এর শেষ সফল PR রান (+ সর্বশেষ PR কার্যকলাপ, idle শনাক্তে)
+    base = f"actions/workflows/{EVALUATOR_WORKFLOW}/runs?event=pull_request&per_page=1"
+    last_success = _first_run_epoch(gh_json(f"{base}&status=success"))
+    last_activity = _first_run_epoch(gh_json(f"{base}&status=completed"))
 
     return {"now_epoch": now,
             "heartbeats": heartbeats,
             "claims": claims,
-            "evaluator": {"name": "ai-pr-evaluator", "last_success_epoch": last_success}}
+            "evaluator": {"name": f"ai-pr-evaluator:{EVALUATOR_WORKFLOW}",
+                          "last_success_epoch": last_success,
+                          "last_activity_epoch": last_activity}}
 
 
 def issue_body_for(finding: dict) -> str:
@@ -257,6 +282,8 @@ def main() -> int:
     import argparse
     parser = argparse.ArgumentParser(description="Automation Watchdog (#4168)")
     parser.add_argument("--report-json", action="store_true", help="stdout JSON রিপোর্ট")
+    parser.add_argument("--report-only", action="store_true",
+                        help="schedule-safe: finding → ::warning:: + step summary, সবসময় exit 0")
     parser.add_argument("--create-issues", action="store_true",
                         help="finding থাকলে dedup-fingerprint সহ issue তৈরি/বন্ধ")
     args = parser.parse_args()
@@ -273,6 +300,17 @@ def main() -> int:
 
     if args.report_json or not args.create_issues:
         print(json.dumps(report, indent=2, ensure_ascii=False))
+
+    if args.report_only:
+        for f in findings:
+            print(f"::warning title=watchdog {f['type']}::{f['scope']} — {f['evidence']}")
+        summary = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary:
+            rows = "\n".join(f"| {f['type']} | `{f['scope']}` | {f['evidence']} |" for f in findings)
+            with open(summary, "a", encoding="utf-8") as fh:
+                fh.write(f"## 🐕 Automation watchdog — {report['verdict']}\n\n")
+                fh.write(f"| type | scope | evidence |\n|---|---|---|\n{rows}\n" if findings else "No findings.\n")
+        return 0
 
     if args.create_issues:
         existing = collect_watchdog_issues(

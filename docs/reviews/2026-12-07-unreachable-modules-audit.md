@@ -1713,3 +1713,13 @@ corpus-টা আগে শুধু CI টেস্টে চলত। এখ�
 
 ### অধ্যায়ের সারাংশ
 449 → **18**। বাকি ১৮টার প্রতিটা প্রমাণসহ লাইভ/REF, অথবা owner-এর সিদ্ধান্তে রাখা। অডিট অধ্যায় বন্ধ।
+
+### ফলো-আপ (#1863): `automation_watchdog` এখন schedule করা
+- **Signal উৎস ঠিক করা:**
+  - heartbeat: critical scheduled workflow-এর (`db-backup.yml`, `ops-maintenance.yml`) শেষ *সফল* schedule রান, ৩৬ ঘণ্টা threshold। নাইটলি cron দেরিতে চলে, তাই এই মার্জিন।
+  - evaluator: `unified-pipeline.yml`-এর শেষ সফল PR রান। PR কার্যকলাপ না থাকলে idle, finding নয়।
+  - লোকাল `state.json` আর মুছে ফেলা `ai-pr-evaluation.yml` আর পড়া হয় না।
+- **Schedule:** `ops-maintenance.yml`-এ নতুন `automation-watchdog` arm (nightly + dispatch), `--report-only`। Finding → `::warning::` + step summary, exit 0, কোনো issue তৈরি হয় না।
+- **প্রথম লাইভ রানের রায়:** একটাই আসল finding। `ops-maintenance.yml`-এর শেষ সফল schedule রান 2026-11-27-এ; 12-05 থেকে প্রতি রাতে প্রায় ১০টা arm লাল।
+- **টেস্ট:** `tests/test_automation_watchdog.py` (চুক্তি টেস্ট)। এন্ট্রিটা `manual_tools.yml` থেকে সরানো (৪০ → ৩৯)।
+

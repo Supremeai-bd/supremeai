@@ -2,13 +2,13 @@
   "_meta": {
     "issue": "#1580 Phase 1z",
     "generated_on": "2026-12-04",
-    "main_commit": "3cc94ba (+ #1743 protected swallow sites: 193 -> 192; + rules-reorg-2 stale entry: 192 -> 191; + audit batch 5: deleted modules' own tests, 181 -> 171 entries; + audit wiring 4: coverage_cache_keys deleted with its test, 171 -> 170 entries; + audit batch 13: deleted always-skipping test_module_operational_contracts (MODULES_LIST.md generator retired), 170 -> 164 entries)",
+    "main_commit": "3cc94ba (+ #1743 protected swallow sites: 193 -> 192; + rules-reorg-2 stale entry: 192 -> 191; + audit batch 5: deleted modules' own tests, 181 -> 171 entries; + audit wiring 4: coverage_cache_keys deleted with its test, 171 -> 170 entries; + audit batch 13: deleted always-skipping test_module_operational_contracts (MODULES_LIST.md generator retired), 170 -> 164 entries; + CI-green: deleted obsolete tests/test_ci_guards.py — it extracted claim-guard/knowledge-sharing-guard jobs from .github/workflows/pipeline.yml, which does not exist anywhere in this repo's history (Reflection Evidence is now enforced by pr_preflight_guard.py + tests/test_pr_preflight_guard.py), 164 -> 152 entries)",
     "environment": "python 3.11 + core/requirements.lock + gateway/requirements.lock + CI test plugins (setup-backend parity; no psycopg2)",
     "command": "python -m pytest <suite> -o addopts='' -q -rfE -p no:cacheprovider --timeout=60 --continue-on-collection-errors  (suites: core/tests, gateway, tests; from repo root)",
     "counts": {
       "core": 78,
       "gateway": 52,
-      "tests": 44
+      "tests": 32
     },
     "policy": "known-red debt only shrinks: new failures outside this list fail the nightly full-suite-ratchet arm; refresh from its full-suite-current artifact. Never add a test here to silence a new regression."
   },
@@ -137,18 +137,6 @@
     "tests/api/test_sync_realtime.py::test_stream_emits_retry_and_connected",
     "tests/test_autonomy_brain_wiring.py::TestAutonomyBrainWiring::test_build_autonomy_brain_plan_handles_auditor_role",
     "tests/test_bridge_splitbrain_guard.py::test_live_monorepo_studio_namespace_is_legit_workspace",
-    "tests/test_ci_guards.py::test_claim_guard_behavior_matrix",
-    "tests/test_ci_guards.py::test_claim_guard_escape_hatch_order",
-    "tests/test_ci_guards.py::test_claim_guard_exact_error_string",
-    "tests/test_ci_guards.py::test_claim_guard_permissions_and_claim_planes",
-    "tests/test_ci_guards.py::test_claim_guard_pr_only_zero_checkout_and_timeout",
-    "tests/test_ci_guards.py::test_combined_claim_and_reflection_pass_together",
-    "tests/test_ci_guards.py::test_guards_present_in_pipeline",
-    "tests/test_ci_guards.py::test_ks_guard_behavior_matrix",
-    "tests/test_ci_guards.py::test_ks_guard_pr_only_zero_checkout_and_timeout",
-    "tests/test_ci_guards.py::test_ks_guard_self_heal_contract",
-    "tests/test_ci_guards.py::test_pipeline_exists",
-    "tests/test_ci_guards.py::test_unfilled_template_body_passes_header_contract",
     "tests/test_ci_supply_chain_guard.py::test_bridge_intake_checkout_pins_trusted_ref",
     "tests/test_ci_supply_chain_guard.py::test_no_npmrc_files_anywhere",
     "tests/test_ci_supply_chain_guard.py::test_pinned_lockfiles_still_present",

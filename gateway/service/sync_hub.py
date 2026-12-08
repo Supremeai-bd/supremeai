@@ -18,7 +18,6 @@ import asyncio
 import json
 import logging
 import math
-import os
 import time
 import urllib.parse
 import urllib.request
@@ -27,6 +26,8 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
+
+from gateway.service.supabase_settings import supabase_service_key, supabase_url
 
 try:
     from .auth_identity import extract_token, resolve_user_id_from_token
@@ -99,12 +100,7 @@ def _normalize_platform(raw: Any) -> str:
 
 # ── Supabase persistence (best-effort, same table/rows as the Express hub) ───
 def _supabase_env() -> tuple[str | None, str | None]:
-    url = (os.getenv("SUPABASE_URL") or "").strip().rstrip("/")
-    key = (
-        os.getenv("SUPABASE_SERVICE_ROLE_KEY")
-        or os.getenv("SUPABASE_SERVICE_KEY")
-        or ""
-    ).strip()
+    url, key = supabase_url(), supabase_service_key()
     if url.startswith("https://") and key:
         return url, key
     return None, None

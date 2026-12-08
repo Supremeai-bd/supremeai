@@ -55,3 +55,17 @@ def is_autofix_authorized() -> bool:
     if "AUTOFIX_AUTHORIZED" in os.environ:
         return os.environ.get("AUTOFIX_AUTHORIZED", "").strip().lower() in ("true", "1", "yes")
     return bool(getattr(settings, "autofix_authorized", False))
+
+
+# বাংলা মন্তব্য (scattered-env ratchet): SUPABASE_URL-এর একমাত্র রানটাইম পাঠক। আগে ৯টা মডিউল
+# আলাদা করে os.getenv("SUPABASE_URL") পড়ত, কেউ strip করত কেউ করত না। এখন এক নিয়ম; কল-টাইমে
+# পড়া হয় (cache নয়), তাই টেস্টের monkeypatch.setenv আগের মতোই কাজ করে।
+# গার্ড: scripts/ci/check_config_control_plane.py (core/ ও gateway/-এ সরাসরি পাঠ = 0)।
+def supabase_url() -> str:
+    """Canonical ``SUPABASE_URL``: whitespace-stripped, no trailing ``/``, ``""`` when unset."""
+    return (os.getenv("SUPABASE_URL") or "").strip().rstrip("/")
+
+
+def supabase_service_key() -> str:
+    """Service-role key (``SUPABASE_SERVICE_ROLE_KEY``, legacy ``SUPABASE_SERVICE_KEY``) or ``""``."""
+    return (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_SERVICE_KEY") or "").strip()

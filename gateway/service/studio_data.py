@@ -15,6 +15,8 @@ import httpx
 from fastapi import HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from gateway.service.supabase_settings import supabase_url
+
 
 def account_id(request: Request) -> str:
     """Wallet records belong to a registered account, not a guest or shared API key.
@@ -34,7 +36,7 @@ def account_id(request: Request) -> str:
 
 async def _rows(method: str, table: Literal['customers', 'user_wallets', 'transaction_ledger', 'platform_settings'],
                 params: dict[str, str], body: dict | None = None) -> list[dict]:
-    url = os.getenv('SUPABASE_URL', '').strip().rstrip('/')
+    url = supabase_url()
     key = os.getenv('SUPABASE_SERVICE_ROLE_KEY', '').strip()
     parsed = urlsplit(url)
     if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.path or parsed.query or parsed.fragment or not key:

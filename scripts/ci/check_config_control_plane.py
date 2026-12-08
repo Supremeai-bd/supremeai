@@ -44,8 +44,71 @@ def scan() -> set[str]:
     return found
 
 
+# ── Scattered endpoint-env ratchet (2026-12-07 audit backlog, ex-hardcode_config_scanner rule) ──
+# বাংলা মন্তব্য: canonical endpoint ENV (SUPABASE_URL ইত্যাদি) রানটাইম কোডে (core/, gateway/;
+# টেস্ট বাদে) সরাসরি os.getenv দিয়ে পড়া নিষেধ — এক নিয়মে এক পাঠক। SUPABASE_URL শূন্যে নামানো
+# হয়েছে (core.utils.environment / gateway.service.supabase_settings)। বাকিগুলোর ক্যাপ shrink-only:
+# সংখ্যা বাড়লে FAIL; কমলে ক্যাপ কমাতে notice। নতুন পাঠ দরকার হলে canonical reader ব্যবহার করো।
+ENDPOINT_ENV_CAPS: dict[str, int] = {
+    "SUPABASE_URL": 0,
+    "DATABASE_URL": 4,
+    "BACKEND_URL": 5,
+    "ADMIN_URL": 1,
+    "FRONTEND_URL": 0,
+    "APP_BASE_URL": 0,
+}
+ENDPOINT_RUNTIME_ROOTS = ("core", "gateway")
+# canonical readers — the only files allowed to read these vars directly.
+ENDPOINT_ENV_READERS = frozenset({
+    "core/config.py",
+    "core/config_fields.py",
+    "core/utils/environment.py",
+    "gateway/service/supabase_settings.py",
+})
+_ENDPOINT_READ = re.compile(
+    r"os\.(?:getenv|environ\.get)\(\s*['\"]([A-Z][A-Z0-9_]*)['\"]|os\.environ\[\s*['\"]([A-Z][A-Z0-9_]*)['\"]\s*\]"
+)
+_TEST_PATH = re.compile(r"(^|/)(tests?|conftest\.py$)|(^|/)test_[^/]*\.py$|_test\.py$")
+
+
+def scattered_endpoint_reads(root: Path = ROOT) -> dict[str, list[str]]:
+    """``{VAR: ["path:line", ...]}`` for direct runtime reads of capped endpoint vars."""
+    hits: dict[str, list[str]] = {var: [] for var in ENDPOINT_ENV_CAPS}
+    for top in ENDPOINT_RUNTIME_ROOTS:
+        for path in sorted((root / top).rglob("*.py")):
+            rel = path.relative_to(root).as_posix()
+            if rel in ENDPOINT_ENV_READERS or _TEST_PATH.search(rel) or any(part in SKIP for part in path.parts):
+                continue
+            try:
+                lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+            except OSError:
+                continue
+            for lineno, line in enumerate(lines, 1):
+                for match in _ENDPOINT_READ.finditer(line):
+                    var = match.group(1) or match.group(2)
+                    if var in hits:
+                        hits[var].append(f"{rel}:{lineno}")
+    return hits
+
+
+def endpoint_env_failures(hits: dict[str, list[str]]) -> list[str]:
+    failures: list[str] = []
+    for var, cap in ENDPOINT_ENV_CAPS.items():
+        found = hits.get(var, [])
+        if len(found) > cap:
+            failures.append(
+                f"scattered os.getenv('{var}') in runtime code: {len(found)} > cap {cap} "
+                f"({', '.join(found[:6])}) — read it via the canonical reader "
+                "(core.utils.environment / gateway.service.supabase_settings / core.config)"
+            )
+        elif len(found) < cap:
+            print(f"::notice::{var} scattered reads {len(found)} < cap {cap} — lower ENDPOINT_ENV_CAPS (shrink-only)")
+    return failures
+
+
 def main() -> int:
     failures = []
+    failures.extend(endpoint_env_failures(scattered_endpoint_reads()))
     for alias, canonical in ALIAS_TO_CANONICAL.items():
         if canonical not in BY_NAME:
             failures.append(f"alias {alias} -> missing canonical {canonical}")

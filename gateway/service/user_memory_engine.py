@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 import threading
 import time
@@ -21,6 +20,8 @@ import urllib.request
 import uuid
 from dataclasses import dataclass
 from typing import Any
+
+from gateway.service.supabase_settings import supabase_service_key, supabase_url
 
 logger = logging.getLogger("supremeai.user_memory_engine")
 
@@ -336,12 +337,7 @@ def extract_durable_user_memories(messages: list[Any]) -> list[MemoryOperation]:
 
 
 def _supabase_creds() -> tuple[str, str] | None:
-    url = (os.getenv("SUPABASE_URL") or "").strip().rstrip("/")
-    key = (
-        os.getenv("SUPABASE_SERVICE_ROLE_KEY")
-        or os.getenv("SUPABASE_SERVICE_KEY")
-        or ""
-    ).strip()
+    url, key = supabase_url(), supabase_service_key()
     if not url or not key or not url.startswith("https://"):
         return None
     return url, key
