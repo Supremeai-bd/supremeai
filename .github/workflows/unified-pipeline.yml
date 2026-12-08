@@ -2338,9 +2338,15 @@ jobs:
       - name: Install guard dependencies
         run: |
           pip install --quiet pyyaml pytest pyjwt requests asyncpg
-          echo "Roster needs only PyYAML/pytest/pyjwt/requests (measured: 56/56"
-          echo "pass in a venv with exactly these four). Nothing heavier, so this"
-          echo "step cannot drift into a 5-minute install."
+          # বাংলা (audit 2026-12-07): `.importlinter` contract gate-এর engine।
+          # আগে শুধু requirements-dev.txt-এ pin করা ছিল আর কেউ চালাত না, তাই
+          # একটা contract BROKEN অবস্থাতেই এতদিন সবুজ দেখাচ্ছিল। শুধু এই
+          # একটা প্যাকেজ — পুরো requirements-dev install করলে playwright-জাতীয়
+          # ভারী dep ঢুকে step-টা ৫ মিনিটে গিয়ে দাঁড়াবে।
+          pip install --quiet 'import-linter==2.15'
+          echo "Roster needs PyYAML/pytest/pyjwt/requests/asyncpg + import-linter"
+          echo "(the .importlinter boundary gate; pinned to the same 2.15 as"
+          echo "requirements-dev.txt so local and CI verdicts are identical)."
 
       - name: Architecture + config + wiring guard roster (fast lane)
         env:

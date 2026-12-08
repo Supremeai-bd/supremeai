@@ -238,6 +238,13 @@ GUARDS: list[list[str]] = [
     ["python", "scripts/ci/check_database_schema.py", "--self-test"],
     ["python", "scripts/ci/dependency_parasite_guard.py", "--self-test"],
     ["python", "scripts/ci/frontend_performance_guard.py", "--self-test"],
+    # Audit 2026-12-07 (Batch 1.1): `.importlinter` existed since 2026-10-28 with
+    # `import-linter==2.15` pinned in requirements-dev.txt — but `lint-imports`
+    # ran NOWHERE (0 workflows, 0 roster entries), so one contract had been
+    # BROKEN unnoticed. This entry is the missing call. It needs the dev dep, so
+    # the Tier-1 job installs requirements-dev.txt; `--allow-missing-engine` is
+    # deliberately NOT passed here (fail-closed: no engine => exit 2, not green).
+    ["python", "scripts/ci/import_contract_guard.py", "--check"],
     ["python", "scripts/ci/line_budget_guard.py", "--self-test"],
     ["python", "scripts/ci/lockfile_promise_guard.py", "--self-test"],
     ["python", "scripts/ci/mcp_tower_conformance_probe.py", "--self-test"],
