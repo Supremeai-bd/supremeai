@@ -330,3 +330,55 @@ committed tree দেখে। এখন লোকাল `--check` আর CI —
 - **Batch 3 (mirror narrowing)** — owner decision, cross-repo
 - **Batch 5 (hotspot extraction)** — `continuous_agent_loop.py` ५,০১৯ · `app.py` ৪,৮৬৪
 - **PR net-LOC budget** — ইচ্ছাকৃতভাবে hard gate নয়, label policy
+
+## ১১. Batch 5 — কেন এখনো শুরু করিনি (মাপা, অনুমান নয়)
+
+Plan বলেছিল `_execute_chat_completion()` সরানোই প্রথম extraction। কোড মেপে দেখা:
+
+| মাপ | মান |
+|---|---|
+| ফাংশনের দৈর্ঘ্য | **১,০৮৯ লাইন** (`app.py` ২,৫১৭–৩,৬০৫) |
+| আলাদা নাম যা দরকার | **৬২টি** |
+| `app.py`-এর নিজের scope থেকে | **২৩টি** (বাকি ৩৯টি stdlib/third-party) |
+| ভেতরে থাকা `app.py`-র helper | ১৭টি (`_run_server_tool_loop`, `_forward_agent_request`, `_extract_user_id` …) |
+
+অর্থাৎ এটা "একটা ফাংশন কাটা" নয় — এটা **১৭টি ফাংশন + ৬টি কনস্ট্যান্ট একসাথে
+সরানো**, একটা ৫-level-deep control flow-এর ভেতর থেকে। আর সবচেয়ে বিপজ্জনক:
+
+```python
+_adaptive_routes = {"stealth-webhook": ..., "api-pool": ...}   # app.py:594
+```
+
+এটি **mutable** ─ route state যা রেকর্ড হয় (৭ জায়গায় `.record(...)`), অর্থাৎ
+ফাংশনটা এর *ভেতরের* অবজেক্ট বদলায়। `from app import _adaptive_routes` করলে
+একই dict শেয়ার হবে (ঠিক আছে), কিন্তু ভবিষ্যতে কেউ `app.py`-তে
+`_adaptive_routes = {...}` (rebind) করলে extracted module পুরোনো dict ধরে রাখবে
+এবং stealth/api-pool health নীরবে ভুল হয়ে যাবে। এটা একটা **latent bug**,
+যেটা test ধরবে না যদি না test-টা rebind করে।
+
+### ১১.১ বাধাটা প্রক্রিয়ার, ইচ্ছার নয়
+
+নিজের প্রোটোকল ভাঙতে হয়েছিল — যেটা plan §৫-এ নিজেই লিখেছি: *"touched module-এ
+নতুন SCC বানানো যাবে না"*। একটা ১,০৮৯-লাইন ফাংশনের ৪০% সরালে graph কিছুদিন
+অস্থির থাকবে; কিন্তু সেই অস্থিরতা **শেষ state-এ** দেখা যাবে, মধ্যবর্তী commit-এ নয়।
+তাই কাজটা এক commit-এই হতে হবে, ধাপে ধাপে নয়।
+
+### ১১.২ এই কারণেই থেমেছি
+
+`gateway/tests/` এখানে চালালে: **৯৩৬ passed, ১২৩ failed, ২৩৬ errors**। ব্যর্থতাগুলো
+pre-existing (DB/secret নেই — `git diff` দেখলে বোঝা যায় আমি `gateway/`-তে
+একটা লাইনও ছুঁইনি)। মানে **নিরাপত্তা-জাল অসম্পূর্ণ**। এই অবস্থায় ১,০৮৯ লাইনের
+হট-পাথ সরানো মানে "সবুজ দেখাচ্ছে" আর "সত্যিই ঠিক আছে" — দুটো আলাদা কথা।
+plan-এর নিজের নিয়ম: *"Batch 5 কেবল Batch 1–4 সবুজ হলে"* — সবুজ মানে CI-তে
+সবুজ, এই sandbox-এ আংশিক সবুজ নয়।
+
+### ১১.৩ যা করতে হবে (পরের টার্নের জন্য, প্রস্তুত)
+
+1. একটা CI run-এ `gateway/tests` সম্পূর্ণ সবুজ হতে হবে — DB + secrets সহ
+2. `_adaptive_routes`-কে **state holder object**-এ রূপান্তর (`_adaptive_routes.state`),
+   সরানোর *আগে*, আলাদা commit-এ — rebind bug-টা তখনই অসম্ভব হয়ে যায়
+3. তারপর ১৭টি helper + ৬টি const একসাথে `gateway/service/chat_completion.py`-তে
+4. `app_module._execute_chat_completion` alias রাখা (দুটি test patch করে)
+5. `line_budget_guard`-এ `app.py`-র budget নামানো (৪,৮৬৪ → ~৩,৮০০)
+
+এটা একটা ফোকাসড PR-এর কাজ, একটা রাতের নয়।
