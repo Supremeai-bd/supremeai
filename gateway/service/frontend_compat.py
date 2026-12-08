@@ -876,7 +876,8 @@ async def fe_tts_edge(request: Request):
         raise
     except Exception as exc:
         logging.getLogger("supremeai.gateway.compat").warning(f"TTS synthesis error: {exc}")
-        raise HTTPException(status_code=503, detail=f"Voice synthesis service unavailable: {exc!s}")
+        # বাংলা মন্তব্য: আসল upstream কারণ উপরে লগে গেছে; body-তে ফিক্সড contract বার্তা (CWE-209, issue #1840)।
+        raise HTTPException(status_code=503, detail="Voice synthesis service unavailable")
 
 
 def _collect_gateway_stt_keys(prefixes: tuple[str, ...]) -> list[str]:
@@ -1677,7 +1678,9 @@ async def fe_admin_operational_config_set(request: Request):
         # বাংলা মন্তব্য: category/key যাচাই + টাইপ-সঠিক মান (bool/ঋণাত্মক/int-key-এ ভগ্নাংশ → 422)।
         coerced = coerce_override(str(category), str(key), value)
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        # বাংলা মন্তব্য: override validation-এর আসল বার্তা লগে; body-তে ফিক্সড contract (CWE-209, issue #1840)।
+        logging.getLogger("supremeai.gateway.compat").warning("ops override rejected: %s", exc)
+        raise HTTPException(status_code=422, detail="Invalid operational config override")
     # Runtime override for this process only (resets on restart; not shared across instances).
     import os
 

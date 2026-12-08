@@ -861,9 +861,35 @@ async def _preference_store_unavailable(request: Request, exc: PreferenceStoreUn
     return JSONResponse(status_code=503, content={"detail": "Account preference storage is temporarily unavailable.", "persisted": False})
 
 
+# ── CWE-209 exception-surface hardening (issue #1840) ────────────────────────
+# বাংলা মন্তব্য: exception-বার্তা কখনো response-body-তে যাবে না। body-তে যাবে কেবল
+# whitelist-বদ্ধ ফিক্সড contract literal; আসল exception (type + বার্তা) শুধু লগে যায়।
+def _contract_detail(exc: Exception, allowed: tuple[str, ...], fallback: str) -> str:
+    logger.warning("%s: %s", type(exc).__name__, exc)
+    mapping = {message: message for message in allowed}
+    return mapping.get(str(exc), fallback)
+
+
+_REGISTER_CONFLICT_ALLOWED = (
+    "Valid email address is required",
+    "Password must be at least 6 characters",
+    "Email already registered",
+)
+
+_CONVERSATION_ACCESS_ALLOWED = (
+    "Conversation owner is required",
+    "Conversation is not owned by this user",
+    "Conversation access denied",
+)
+
+
 @app.exception_handler(PreferenceValidationError)
 async def _preference_validation_error(request: Request, exc: PreferenceValidationError):
-    return JSONResponse(status_code=400, content={"detail": str(exc), "persisted": False})
+    # বাংলা মন্তব্য: body-তে কেবল client_message (ফিক্সড literal) — str(exc) নয় (issue #1840)।
+    return JSONResponse(
+        status_code=400,
+        content={"detail": getattr(exc, "client_message", "Invalid preference payload."), "persisted": False},
+    )
 
 
 @app.exception_handler(Exception)
@@ -1438,9 +1464,12 @@ async def _stealth_dns_snapshot(force: bool = False) -> dict:
     except asyncio.TimeoutError:
         _stealth_dns_state.update(ok=False, checked_at=now, detail="DNS lookup timed out (possible resolver outage)")
     except socket.gaierror as exc:
-        _stealth_dns_state.update(ok=False, checked_at=now, detail=f"host {_short(host)} does not resolve ({exc}) — fix Infisical STEALTH_WEBHOOK_URL")
+        # বাংলা মন্তব্য: raw gaierror টেক্সটে unmasked host থাকতে পারে (#1902 redaction) — কেবল exception শ্রেণি (issue #1840)।
+        logger.warning("stealth DNS probe gaierror for %s: %s", _short(host), exc)
+        _stealth_dns_state.update(ok=False, checked_at=now, detail=f"host {_short(host)} does not resolve ({type(exc).__name__}) — fix Infisical STEALTH_WEBHOOK_URL")
     except Exception as exc:  # noqa: BLE001
-        _stealth_dns_state.update(ok=False, checked_at=now, detail=f"DNS probe error: {exc}")
+        logger.warning("stealth DNS probe failed: %s: %s", type(exc).__name__, exc)
+        _stealth_dns_state.update(ok=False, checked_at=now, detail=f"DNS probe error: {type(exc).__name__}")
     return dict(_stealth_dns_state)
 
 
@@ -2081,7 +2110,11 @@ async def studio_auth_register(request: Request):
     try:
         record = create_user(email=email, password=password, name=name, role="user")
     except ValueError as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
+        # বাংলা মন্তব্য: whitelist-বহির্ভূত বার্তা লগে যাবে, body-তে ফিক্সড fallback (issue #1840)।
+        raise HTTPException(
+            status_code=409,
+            detail=_contract_detail(exc, _REGISTER_CONFLICT_ALLOWED, "Registration could not be completed"),
+        ) from exc
     except Exception as exc:  # noqa: BLE001 - storage failure must not leak internals
         logger.warning("[register] persistence failed for %s: %s", email, type(exc).__name__)
         raise HTTPException(status_code=503, detail="Registration is temporarily unavailable")
@@ -3615,18 +3648,39 @@ async def create_embeddings(
             detail="Unauthorized: Invalid or missing X-SupremeAI-Key / Bearer token",
         )
     body = await _read_json_body(request)
-    from .embeddings import EmbeddingProviderError, build_response, embed_texts
+    from .embeddings import (
+        MAX_CHARS_PER_INPUT,
+        MAX_INPUTS_PER_REQUEST,
+        EmbeddingProviderError,
+        build_response,
+        embed_texts,
+    )
 
     encoding_format = body.get("encoding_format") or "float"
+    # বাংলা মন্তব্য: এই literal-গুলোই একমাত্র response-body-তে যেতে পারে (issue #1840);
+    # মডেল-নাম echo সহ গতিশীল বার্তা fallback-এ পড়বে।
+    embedding_input_contract = (
+        f"too many inputs (max {MAX_INPUTS_PER_REQUEST})",
+        f"input exceeds {MAX_CHARS_PER_INPUT} characters",
+        "input items must be non-empty strings",
+        "encoding_format must be 'float' or 'base64'",
+    )
     try:
         outcome = await embed_texts(
             body.get("input"), body.get("model"), encoding_format=encoding_format
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        # বাংলা মন্তব্য: raise-সাইটে explicit client_message থাকলে সেটিই চুক্তি (model-echo
+        # শুধু caller-এর নিজের ইনপুট); না থাকলে whitelist/fallback (issue #1840)।
+        detail = getattr(exc, "client_message", None) or _contract_detail(
+            exc, embedding_input_contract, "Invalid embeddings request"
+        )
+        raise HTTPException(status_code=400, detail=detail) from exc
     except EmbeddingProviderError as exc:
         # semantic provider ব্যর্থ = সৎ 502; silent fallback নেই (স্পেস-মিক্সিং রোধ)।
-        raise HTTPException(status_code=502, detail=str(exc))
+        # বাংলা মন্তব্য: upstream কারণ লগে, body-তে ফিক্সড client_message (issue #1840)।
+        logger.warning("semantic embedding provider failed: %s: %s", type(exc).__name__, exc)
+        raise HTTPException(status_code=502, detail=exc.client_message) from exc
     return JSONResponse(status_code=200, content=build_response(outcome, encoding_format))
 
 
@@ -3650,7 +3704,15 @@ async def create_moderation(
     try:
         results = moderate_inputs(body.get("input"))
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        # বাংলা মন্তব্য: input-shape contract literal; whitelist-বাইরের বার্তা শুধু লগে (issue #1840)।
+        raise HTTPException(
+            status_code=400,
+            detail=_contract_detail(
+                exc,
+                ("input must be a non-empty string or array of strings",),
+                "Invalid moderation request",
+            ),
+        ) from exc
     return JSONResponse(status_code=200, content=build_moderation_response(results))
 
 
@@ -3669,6 +3731,8 @@ async def create_image_generation(
         )
     body = await _read_json_body(request)
     from .image_generation import (
+        MAX_IMAGES_PER_REQUEST,
+        MAX_PROMPT_CHARS,
         ImageGenerationUnavailable,
         build_response as build_image_response,
     )
@@ -3679,9 +3743,36 @@ async def create_image_generation(
             body.get("prompt"), body.get("model"), body.get("n")
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        # বাংলা মন্তব্য: prompt/n/model validation literal whitelist (issue #1840)।
+        raise HTTPException(
+            status_code=400,
+            detail=_contract_detail(
+                exc,
+                (
+                    "prompt must be a non-empty string",
+                    f"prompt exceeds {MAX_PROMPT_CHARS} characters",
+                    f"n must be an integer between 1 and {MAX_IMAGES_PER_REQUEST}",
+                    "model must be a HuggingFace model id like 'org/name'",
+                ),
+                "Invalid image generation request",
+            ),
+        ) from exc
     except ImageGenerationUnavailable as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+        # বাংলা মন্তব্য: availability diagnostics কেবল ফিক্সড literal; HTTP-status সহ গতিশীল বার্তা fallback (issue #1840)।
+        raise HTTPException(
+            status_code=503,
+            detail=_contract_detail(
+                exc,
+                (
+                    "image generation is not configured on this deployment "
+                    "(set HF_API_KEY to enable HuggingFace-backed generation)",
+                    "HF_API_KEY was rejected by HuggingFace (401)",
+                    "HuggingFace model is still loading (503)",
+                    "HuggingFace returned a non-image payload",
+                ),
+                "Image generation is temporarily unavailable",
+            ),
+        ) from exc
     return JSONResponse(
         status_code=200,
         content=build_image_response(images, created=int(time.time())),
@@ -3889,7 +3980,9 @@ async def admin_router_live_state(request: Request, x_supremeai_key: Optional[st
         from gateway.dual_pool_priority_router import get_dual_pool_router
         return get_dual_pool_router().get_live_telemetry()
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(status_code=500, detail=str(exc))
+        # বাংলা মন্তব্য: internal router telemetry — আসল exception লগে, body-তে ফিক্সড বার্তা (issue #1840)।
+        logger.error("router live-state failed: %s: %s", type(exc).__name__, exc)
+        raise HTTPException(status_code=500, detail="Router telemetry is temporarily unavailable") from exc
 @app.get("/admin/router/live-stream")
 async def admin_router_live_stream(request: Request, x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key")):
     if not _verify_client_auth(request, x_supremeai_key):
@@ -4455,7 +4548,11 @@ async def append_conversation_message(
     try:
         msg = add_message(conversation_id, role, str(content), user_id=user_id) if add_message else {"id": "", "conversation_id": conversation_id, "role": role, "content": str(content)}
     except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
+        # বাংলা মন্তব্য: conversation-ownership contract literal whitelist (issue #1840)।
+        raise HTTPException(
+            status_code=403,
+            detail=_contract_detail(exc, _CONVERSATION_ACCESS_ALLOWED, "Conversation access denied"),
+        ) from exc
     return {"status": "ok", "message": msg}
 
 
