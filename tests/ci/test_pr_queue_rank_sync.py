@@ -884,31 +884,6 @@ def test_wake_dispatches_when_rank1_has_no_unified_pipeline_run(monkeypatch):
         ]]
 
 
-def test_derive_github_status_labels_reflects_live_github_state():
-    m = _load_module()
-    assert m.derive_github_status_labels({"mergeable": "CONFLICTING"}) == {"queue:merge-conflict"}
-    assert m.derive_github_status_labels({"mergeStateStatus": "DIRTY"}) == {"queue:merge-conflict"}
-    assert m.derive_github_status_labels({"mergeStateStatus": "BEHIND"}) == {"queue:needs-update"}
-    assert m.derive_github_status_labels({"reviewDecision": "REVIEW_REQUIRED"}) == {"queue:needs-owner-review"}
-    assert m.derive_github_status_labels({"reviewDecision": "CHANGES_REQUESTED"}) == {"queue:needs-owner-review"}
-    assert m.derive_github_status_labels({
-        "statusCheckRollup": [{"status": "COMPLETED", "conclusion": "FAILURE"}],
-    }) == {"queue:ci-failed"}
-    assert m.derive_github_status_labels({
-        "mergeable": "MERGEABLE",
-        "mergeStateStatus": "CLEAN",
-        "reviewDecision": "APPROVED",
-        "statusCheckRollup": [{"status": "COMPLETED", "conclusion": "SUCCESS"}],
-    }) == set()
-
-    plan = m.build_label_plan(
-        [{"repo": "supremeai", "pr": 10, "status": "open"}],
-        {("supremeai", 10): []},
-        pr_states={("supremeai", 10): {"mergeStateStatus": "BEHIND"}},
-    )
-    assert plan["set"][("supremeai", 10)] == ["queue:needs-update", "queue:rank-1"]
-
-
 def test_pipeline_wires_admin_precheck_queue_advance_and_bundle():
     import yaml
     jobs = yaml.safe_load(PIPELINE.read_text())["jobs"]

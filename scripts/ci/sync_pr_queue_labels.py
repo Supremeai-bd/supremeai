@@ -53,6 +53,12 @@ def load_queue(path: str = QUEUE_PATH) -> list[dict]:
         return yaml.safe_load(stream)["queue"] or []
 
 
+try:
+    from pr_github_status_labels import derive_github_status_labels
+except ImportError:
+    from scripts.ci.pr_github_status_labels import derive_github_status_labels
+
+
 def desired_labels(entry: dict, position: int) -> set[str]:
     """এন্ট্রির জন্য প্রত্যাশিত queue:* label-সেট (rank + status)।"""
     labels = {f"{RANK_PREFIX}{position}"}
@@ -71,30 +77,6 @@ def desired_labels(entry: dict, position: int) -> set[str]:
             labels.add(STATUS_LABELS["needs-fix"])
     elif status in STATUS_LABELS:
         labels.add(STATUS_LABELS[status])
-    return labels
-
-
-def derive_github_status_labels(pr_info: dict[str, Any]) -> set[str]:
-    """GitHub-এর লাইভ PR স্টেট থেকে স্বয়ংক্রিয়ভাবে সমস্যা/আপডেট লেবেল নির্ণয় করে।"""
-    labels: set[str] = set()
-    mergeable = str(pr_info.get("mergeable") or "").upper()
-    merge_state = str(pr_info.get("mergeStateStatus") or "").upper()
-    review_decision = str(pr_info.get("reviewDecision") or "").upper()
-    checks = [c for c in (pr_info.get("statusCheckRollup") or []) if isinstance(c, dict)]
-
-    if mergeable == "CONFLICTING" or merge_state == "DIRTY":
-        labels.add(STATUS_LABELS["merge-conflict"])
-    if merge_state == "BEHIND":
-        labels.add(STATUS_LABELS["needs-update"])
-    if review_decision in {"REVIEW_REQUIRED", "CHANGES_REQUESTED"}:
-        labels.add(NEEDS_OWNER_REVIEW_LABEL)
-    if any(
-        (str(c.get("status") or "").upper() == "COMPLETED"
-         and str(c.get("conclusion") or "").upper() in FAIL_CONCLUSIONS)
-        or str(c.get("state") or "").upper() in {"FAILURE", "ERROR"}
-        for c in checks
-    ):
-        labels.add(STATUS_LABELS["ci-failed"])
     return labels
 
 
