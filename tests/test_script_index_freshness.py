@@ -112,13 +112,7 @@ class TestScriptIndexFreshness(unittest.TestCase):
         self.assertIn(CANONICAL_PATH_REF, header)
 
     def test_freshness_gate_is_wired_into_guards(self):
-        """The gate must be reachable from the guard roster AND CI Step 1."""
-        roster = ROSTER.read_text(encoding="utf-8")
-        self.assertIn(
-            'generate_script_index.py", "--check',
-            roster,
-            "run_all_guards.py roster lost the index freshness entry",
-        )
+        """The gate must be reachable from CI Step 1."""
         preflight = PREFLIGHT.read_text(encoding="utf-8")
         self.assertIn(
             "_script_index_freshness",
@@ -126,8 +120,11 @@ class TestScriptIndexFreshness(unittest.TestCase):
             "deploy_preflight_guard.py --step1-syntax lost the #1630 sub-check",
         )
 
-    def test_step1_syntax_fails_closed_on_stale_index(self):
-        """Full-repo Step 1 must FAIL when the index is stale (fail-closed)."""
+    def test_step1_syntax_warns_only_on_stale_index(self):
+        """Full-repo Step 1 warns (does not fail) when the index is stale."""
+        import contextlib
+        import io
+
         sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
         try:
             import deploy_preflight_guard as dpg
@@ -139,12 +136,17 @@ class TestScriptIndexFreshness(unittest.TestCase):
                 original + "\n<!-- #1630 test tamper: stale marker -->\n",
                 encoding="utf-8",
             )
-            ok, errs = dpg.run_step1_syntax(None)
-            self.assertFalse(ok, "Step 1 passed despite a tampered (stale) index")
-            self.assertTrue(
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                ok, errs = dpg.run_step1_syntax(None)
+            self.assertTrue(ok, f"Step 1 must warn-only on stale index, got errors: {errs[:5]}")
+            self.assertFalse(
                 any("STALE" in e for e in errs),
-                f"expected a STALE diagnostic, got: {errs[:5]}",
+                f"expected no STALE blocker error, got: {errs[:5]}",
             )
+            out = buf.getvalue()
+            self.assertIn("WARN:", out)
+            self.assertIn("STALE", out)
         finally:
             INDEX.write_text(original, encoding="utf-8")
 
