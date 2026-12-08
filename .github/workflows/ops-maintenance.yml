@@ -286,10 +286,17 @@ jobs:
         shell: powershell
         run: python scripts/advanced_analysis/duplicate_detector.py --fail-on-critical --max-findings 50 --engine file_level import
 
-      - name: Cross-Repo Clone Watch (supremeai ↔ supremeai-public, report-only)
+      # বাংলা (audit 2026-12-07, Batch 3a): এই step আগে report-only ছিল — অর্থাৎ
+      # নতুন cross-repo clone ধরা পড়লেও কখনো লাল হতো না, ঠিক mirror-drift গার্ডের
+      # মতোই একই রোগ (Batch 1.4)। এখন --fail-unexplained যোগ করা হলো: baseline-এর
+      # প্রতিটি pair-এর একটা মেয়াদসহ allowlist এন্ট্রি (reason + classification)
+      # থাকতে হবে, নাহলে fail। measured 2026-12-07: ১০টির মধ্যে ৫টির কোনো ব্যাখ্যাই
+      # ছিল না — যার মধ্যে timingSafeEqualStrings-এর মতো security primitive।
+      # `debt` শ্রেণির এন্ট্রি expiry পেরোলে নিজে থেকেই fail-এ পরিণত হয়।
+      - name: Cross-Repo Clone Watch (supremeai ↔ supremeai-public, enforced)
         id: cross_repo_clones
         shell: powershell
-        run: python scripts/ci/detect_cross_repo_duplicates.py --report-dir ci-reports/cross-repo-clones
+        run: python scripts/ci/detect_cross_repo_duplicates.py --report-dir ci-reports/cross-repo-clones --fail-unexplained
 
       - name: Feature Parity Sentinel (backend ⇄ frontend drift)
         id: parity_sentinel
