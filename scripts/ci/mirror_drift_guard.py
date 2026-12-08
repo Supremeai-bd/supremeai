@@ -174,6 +174,11 @@ def check_registry(registry: dict, root: Path = REPO_ROOT) -> list[str]:
             )
     return problems
 
+def _expect(condition: object, message: str = "self-test check failed") -> None:
+    """`assert`-এর বিকল্প: `python -O` assert মুছে দেয়, ফলে self-test ফাঁকা-পাস করত (bandit B101)।"""
+    if not condition:
+        raise AssertionError(message)
+
 
 def self_test() -> int:
     """Hermetic fixtures: the two failure modes that made the old guard useless."""
@@ -192,10 +197,10 @@ def self_test() -> int:
                 {"id": "t/ok", "kind": "in-repo", "source_ssot": "a/**", "consumer": "b/**"}
             ]
         }
-        assert check_registry(ok, root) == [], "identical mirror must pass"
+        _expect(check_registry(ok, root) == [], "identical mirror must pass")
 
         (root / "b" / "x.py").write_text("changed", encoding="utf-8")
-        assert any("DRIFT" in p for p in check_registry(ok, root)), "drift must fail"
+        _expect(any("DRIFT" in p for p in check_registry(ok, root)), "drift must fail")
 
         # Regression: a pattern pointing at itself is the old bug.
         selfpair = {
@@ -204,7 +209,7 @@ def self_test() -> int:
             ]
         }
         got = check_registry(selfpair, root)
-        assert any("SELF_PAIR" in p for p in got), f"self-comparison must fail, got {got}"
+        _expect(any("SELF_PAIR" in p for p in got), f"self-comparison must fail, got {got}")
 
         # Regression: a mirror that vanished must not pass silently.
         stale = {
@@ -212,7 +217,7 @@ def self_test() -> int:
                 {"id": "t/stale", "kind": "in-repo", "source_ssot": "a/**", "consumer": "gone/**"}
             ]
         }
-        assert any("REGISTRY_STALE" in p for p in check_registry(stale, root)), "stale must fail"
+        _expect(any("REGISTRY_STALE" in p for p in check_registry(stale, root)), "stale must fail")
 
         # An entry that shares no basename is a registry lie, not a mirror.
         (root / "c").mkdir()
@@ -222,9 +227,9 @@ def self_test() -> int:
                 {"id": "t/none", "kind": "in-repo", "source_ssot": "a/**", "consumer": "c/**"}
             ]
         }
-        assert any("REGISTRY_STALE" in p for p in check_registry(nooverlap, root)), (
+        _expect(any("REGISTRY_STALE" in p for p in check_registry(nooverlap, root)), (
             "no shared basename must fail"
-        )
+        ))
 
     print("self-test: PASS (7/7)")
     return 0

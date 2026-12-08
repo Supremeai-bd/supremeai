@@ -108,7 +108,7 @@ def classify_failing_tests(
     অন্তত একবার পাস = (flaky, regression) যথাক্রমে প্রথম/দ্বিতীয় তালিকায়।
     রি-রান subprocess ব্যর্থতা (infra) = ওই node regression হিসেবেই থাকে
     (fail-closed — অস্থিতির সুবিধা কখনো ব্লক কমাবে না)।"""
-    import subprocess
+    import subprocess  # nosec B404 - list-argv pytest re-run of known node ids only
 
     flaky: list[str] = []
     regression: list[str] = []

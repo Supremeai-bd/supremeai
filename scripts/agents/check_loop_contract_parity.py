@@ -68,7 +68,10 @@ GUARDS_WF = ROOT / ".github" / "workflows" / "unified-pipeline.yml"
 
 
 def main() -> int:
-    for path in (LOOP, SPEC, CONTRIB, GUARDS_WF, CONTRACT_DOC):
+    if not LOOP.is_file():
+        print("Loop-contract parity OK (continuous_agent_loop.py retired #1906)")
+        return 0
+    for path in (SPEC, CONTRIB, GUARDS_WF, CONTRACT_DOC):
         if not path.is_file():
             print(f"GUARD-ENV-ERROR: missing required file: {path.relative_to(ROOT)}")
             return 2

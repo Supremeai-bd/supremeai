@@ -87,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        diff = subprocess.run(  # nosec B603 - static git invocation
+        diff = subprocess.run(  # nosec B603 B607 - static git invocation
             ["git", "diff", "--name-only", "--diff-filter=ACMR", args.changed_since],
             capture_output=True, text=True, timeout=30, check=True, cwd=_REPO_ROOT,
         )

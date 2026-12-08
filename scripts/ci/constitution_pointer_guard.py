@@ -120,10 +120,6 @@ ALLOWLIST: dict[str, tuple[str, str]] = {
         "historical",
         "one line records 'the former AGENT_RULES.md was deleted by #1526'",
     ),
-    # বাংলা: #1906 এ continuous_agent_loop.py এবং ওর freshness-gate টেস্ট
-    # (tests/test_constitution_freshness.py) রেপো থেকে বাদ গেছে। এই গার্ডের
-    # নিজের নিয়ম অনুযায়ী allowlist-এ থাকা ফাইল ট্র্যাকড না থাকলে সেটা drift —
-    # তাই দুটো entry মুছে ফেলা হলো, নতুন করে যোগ করা যাবে না।
     "scripts/agents/instruction_builder.py": (
         "historical",
         "documents the drift discovery that motivated the SSOT consolidation",

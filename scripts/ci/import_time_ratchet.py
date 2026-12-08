@@ -31,6 +31,7 @@ import json
 import statistics
 import subprocess  # nosec B404 - argv is a static list built from config, never shell=True
 import sys
+import tempfile
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -194,17 +195,23 @@ def run_gate(baseline_path: Path, trials: int, targets: list[str] | None,
     print("::notice::import-time ratchet OK")
     return 0
 
+def _expect(condition: object, message: str = "self-test check failed") -> None:
+    """`assert`-এর বিকল্প: `python -O` assert মুছে দেয়, ফলে self-test ফাঁকা-পাস করত (bandit B101)।"""
+    if not condition:
+        raise AssertionError(message)
+
 
 def self_test() -> int:
     """hermetic: median/verdict/baseline-সিরিয়ালাইজ যুক্তি — কোনো টার্গেট ইম্পোর্ট নয়।"""
-    assert median_of([10, 20, 30]) == 20
-    assert median_of([10, 20]) == 15
-    assert verdict(20.0, 20.0) and verdict(19.9, 20.0) and not verdict(20.1, 20.0)
-    tmp = Path("/tmp") / "import-time-selftest.json"
-    written = write_baseline(tmp, {"demo.mod": 100.0}, UPDATE_MARGIN)
-    assert written == {"demo.mod": 250}
-    assert load_baseline(tmp) == {"demo.mod": 250}
-    tmp.unlink(missing_ok=True)
+    _expect(median_of([10, 20, 30]) == 20)
+    _expect(median_of([10, 20]) == 15)
+    _expect(verdict(20.0, 20.0) and verdict(19.9, 20.0) and not verdict(20.1, 20.0))
+    # বাংলা: নির্দিষ্ট /tmp পথ নয় (B108 — symlink/race); প্রতি রানে আলাদা অস্থায়ী ডিরেক্টরি।
+    with tempfile.TemporaryDirectory(prefix="import-time-selftest-") as tmpdir:
+        tmp = Path(tmpdir) / "import-time-selftest.json"
+        written = write_baseline(tmp, {"demo.mod": 100.0}, UPDATE_MARGIN)
+        _expect(written == {"demo.mod": 250})
+        _expect(load_baseline(tmp) == {"demo.mod": 250})
     print("import-time self-test OK")
     return 0
 
