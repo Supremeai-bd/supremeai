@@ -31,13 +31,13 @@ BUDGETS: dict[str, int] = {
     # Raised deliberately, not drift: the ratchet is a CEILING, so a budget that
     # already-landed work exceeds would make this guard permanently red and it
     # would be ignored. Net growth for that fix was 13 added / 4 removed.
-    "gateway/service/app.py": 4873,
+    "gateway/service/app.py": 4868,
     # 3342 -> 44: the 3,276-line metadata table moved out. The shrink-only
     # ratchet requires the ceiling to follow it down exactly.
     "core/config_classification.py": 44,
     # The table's new home, budgeted from day one so it cannot grow back into
     # the module it was extracted from.
-    "core/config_specs_data.py": 3333,
+    "core/config_specs_data.py": 70,
     "gateway/service/frontend_compat.py": 2278,
     "infrastructure/mcp-control-plane/src/tools/bridge.tools.ts": 2215,
 }

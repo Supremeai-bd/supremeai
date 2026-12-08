@@ -10,3 +10,20 @@ docs/**/*.jpg filter=lfs diff=lfs merge=lfs -text
 # reported as 100% changed at 0.98 real similarity).
 * text=auto eol=lf
 *.py text eol=lf
+
+# ── audit 2026-12-07 (Batch 3b) ─────────────────────────────────────────────
+# public-mirror/ is a byte-for-byte copy of another repo's tracked tree. It must
+# NOT be LFS-filtered here: the mirror is a transport, not a store.
+#
+# Two concrete failures this prevents:
+#   1. Filtering would turn public's real binaries into pointers ON COMMIT in this
+#      repo, and public_mirror_sync's plan() refuses to push a pointer it cannot
+#      verify (_lfs_pointer -> MirrorRefused). A sync could therefore refuse
+#      forever, or "repair" one side with a pointer.
+#   2. Byte-equality is the loop guard ("content equality -> echo is no-op").
+#      A filter that rewrites bytes on commit breaks that invariant silently.
+#
+# Measured today: 63 *.png inside public-mirror/ are already LFS pointers while
+# this clone has no LFS filter installed -- so they are compared and transported
+# as opaque files. Exempting the path keeps that honest instead of accidental.
+public-mirror/** -filter -diff -merge -text
