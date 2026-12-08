@@ -319,6 +319,7 @@
       "tests.ci.",
       "tests.fixtures.",
       "tests.security.",
+      "tests.specs.tower.",
       "tests.unit.",
       "backend.",
       "browser._CURRENT_DIR.",
@@ -378,14 +379,14 @@
     ]
   },
   "graph": {
-    "modules": 1930,
-    "edges": 5263,
+    "modules": 1923,
+    "edges": 5292,
     "edge_kinds": {
       "dispatch": 219,
       "dynamic": 5,
-      "import": 4314,
+      "import": 4312,
       "shell": 25,
-      "string": 700
+      "string": 731
     }
   },
   "entrypoints": {
@@ -436,9 +437,9 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1839,
-    "unreachable": 91,
-    "reachable_pct": 95.3
+    "reachable": 1846,
+    "unreachable": 77,
+    "reachable_pct": 96.0
   },
   "gaps": {
     "dangling_references": [],
@@ -471,8 +472,6 @@
       "core.api.routes.websocket_hitl -> jwt",
       "core.api.routes.websocket_voice -> jwt",
       "core.code_indexer -> numpy",
-      "core.config -> pydantic_settings",
-      "core.config_fields -> pydantic_settings",
       "core.ecosystem.standalone_app -> sse_starlette.sse",
       "core.embeddings -> sentence_transformers",
       "core.errors.error_remediation -> sentence_transformers",
@@ -543,7 +542,7 @@
       "scripts.ci.pii_redaction_gap_probe -> presidio_analyzer",
       "scripts.ops.master_health_check -> psycopg2"
     ],
-    "unverified_count": 98,
+    "unverified_count": 96,
     "unverified_is_environment_dependent": true,
     "string_hints": [
       "core.circles.centers.browser_center -> browser.session.close",
@@ -565,7 +564,6 @@
     "unresolved_services": []
   },
   "reachable_but_unattributed": [
-    "browser.main",
     "core.adaptive_engine.governed_executor",
     "core.adaptive_engine.platform_learner",
     "core.adaptive_engine.self_improving_agent",
@@ -786,7 +784,6 @@
     "core.skills.installer",
     "core.skills.marketplace",
     "core.skills.provisioner",
-    "core.skills.registry",
     "core.skills.registry.manifest_schema",
     "core.skills.registry.package_manager",
     "core.skills.registry.progressive_loader",
@@ -822,7 +819,6 @@
     "core.tools.gap_miner.tools.architecture_miner",
     "core.tools.gap_miner.tools.gap_miner",
     "core.tools.gap_miner.tools.provider_capacity_miner",
-    "core.tools.gen_knowledge_seed",
     "core.tools.intelligence_extensions.scripts.run_examples",
     "core.tools.intelligence_extensions.supremeai_intelligence.evidence_verifier",
     "core.tools.intelligence_extensions.supremeai_intelligence.execution_verifier",
@@ -865,7 +861,6 @@
     "browser.scripts.webbotauth.probe",
     "gateway.contracts",
     "gateway.gateway_shield_reference",
-    "scripts.advanced_analysis.hardcode_config_scanner",
     "scripts.agents.agent_identity",
     "scripts.agents.automation_watchdog",
     "scripts.agents.check_slot_registry_drift",
@@ -884,19 +879,15 @@
     "scripts.audit.system_defect_scan",
     "scripts.backup.auto_firestore_backup",
     "scripts.backup.superai_backup_manager",
-    "scripts.billing",
-    "scripts.billing.quota_enforcer",
     "scripts.bots",
     "scripts.bridge.bridge_intake",
     "scripts.ci.auto_bridge_pr_opener",
-    "scripts.ci.check_hardcoded_deployment_config",
     "scripts.ci.check_required_secrets",
     "scripts.ci.federation_satellite_sync",
     "scripts.ci.generate_gateway_keys",
     "scripts.ci.generate_route_graph",
     "scripts.ci.generate_route_inventory",
     "scripts.ci.generate_topology_mermaid",
-    "scripts.ci.health_incident_plane_guard",
     "scripts.ci.mcp_registry_publisher",
     "scripts.ci.plan_duplicate_refactors",
     "scripts.ci.render_build_budget_guard",
@@ -904,7 +895,6 @@
     "scripts.ci.service_latency_probe",
     "scripts.ci.staggered_rolling_train",
     "scripts.ci.stale_claim_releaser",
-    "scripts.ci.validate_frontend_build",
     "scripts.ci.validate_router_imports",
     "scripts.core_engine",
     "scripts.db.validate_retrieval",
@@ -926,7 +916,6 @@
     "scripts.ops.resource_scraping.scrape",
     "scripts.ops.supreme_ops",
     "scripts.ops.sync_modules_list",
-    "scripts.ops.update_cors_hosts",
     "scripts.patches",
     "scripts.pre_push_hook",
     "scripts.quality.regression_scanner",
@@ -938,13 +927,6 @@
     "scripts.supremeai_toolkit",
     "scripts.supremeai_toolkit.plan_guard",
     "scripts.testenv",
-    "scripts.tower.claim_quota_reference",
-    "scripts.tower.nightly_train_reference",
-    "scripts.tower.pr_evidence_envelope",
-    "scripts.tower.tool_consolidation_reference",
-    "scripts.tower.work_claim_reference",
-    "scripts.tower.work_next_reference",
-    "scripts.tower.work_queue_query_reference",
     "scripts.worktrees",
     "skills.examples.echo-greeter.scripts.greet"
   ]

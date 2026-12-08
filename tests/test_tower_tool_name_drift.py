@@ -103,7 +103,7 @@ ALLOWLISTED_PREFIXES: tuple[tuple[str, str], ...] = (
      "forms of the same oscillating family, called only via first-live-wins, "
      "never hardcoded at a call site; the docstring's wave-3 narrative also "
      "names both forms as history")),
-    ("scripts/tower/tool_consolidation_reference.py",
+    ("tests/specs/tower/tool_consolidation_reference.py",
      "historical consolidation-mapping SSOT (MERGED records of old->new)"),
     ("scripts/ci/mcp_access_policy_guard.py",
      "guards the control-plane's OWN registry source (embedded strings)"),

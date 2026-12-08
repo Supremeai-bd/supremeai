@@ -3578,12 +3578,6 @@
       "severity": "medium"
     },
     {
-      "file": "scripts/advanced_analysis/hardcode_config_scanner.py",
-      "line": 203,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
       "file": "scripts/advanced_analysis/importer_graph.py",
       "line": 198,
       "type": "except-return-default",
@@ -5933,90 +5927,6 @@
       "file": "scripts/tools/tts_server.py",
       "line": 126,
       "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/tower/claim_quota_reference.py",
-      "line": 63,
-      "type": "except-continue",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/tower/claim_quota_reference.py",
-      "line": 301,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/tower/claim_quota_reference.py",
-      "line": 311,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/tower/claim_quota_reference.py",
-      "line": 316,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/tower/nightly_train_reference.py",
-      "line": 319,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/tower/nightly_train_reference.py",
-      "line": 328,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/tower/nightly_train_reference.py",
-      "line": 343,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/tower/nightly_train_reference.py",
-      "line": 358,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/tower/nightly_train_reference.py",
-      "line": 381,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/tower/nightly_train_reference.py",
-      "line": 416,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/tower/nightly_train_reference.py",
-      "line": 423,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/tower/nightly_train_reference.py",
-      "line": 430,
-      "type": "except-pass",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/tower/pr_evidence_envelope.py",
-      "line": 103,
-      "type": "except-return-default",
-      "severity": "medium"
-    },
-    {
-      "file": "scripts/tower/pr_evidence_envelope.py",
-      "line": 119,
-      "type": "except-return-default",
       "severity": "medium"
     },
     {
