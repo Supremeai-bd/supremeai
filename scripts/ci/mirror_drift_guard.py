@@ -2,6 +2,19 @@
 
 Reports pairs of files sharing a basename and whether they are identical or drifted.
 Exit 0 always (report-only); use --strict to fail on drift.
+
+বাংলা (audit 2026-12-07, Batch 1.4):
+  আগে এই গার্ড শুধু ops-maintenance.yml-এ "report-only" হিসেবে চলত, `--strict`
+  কখনো দেওয়া হতো না — মানে drift পেলেও কখনো লাল হতো না। এখন এটা
+  run_all_guards.py-এর রোস্টারে `--strict` সহ চলে।
+
+  `__init__.py` বাদ দেওয়া হয়েছে (BULKHEAD_TRIVIAL):
+  খালি `__init__.py`-দের sha সবই `e3b0c44298fc…` (empty-string sha256) — বাইট-সমান
+  হলে তো কোনো drift-ই নেই; আর যেগুলো আলাদা (রিপোর্টে ১–১২ লাইনের re-export)
+  সেগুলো প্যাকেজ marker, mirror-করা script নয়। basename-ভিত্তিক এই গার্ড
+  `__init__.py`-কে "একই ফাইলের কপি" ভেবে ভুল করে — এবং `mirror_registry.json`-এ
+  কোনো `__init__` pair নেই (grep: 0), তাই এটি সত্যিকারের mirror চুক্তির অংশ নয়।
+  এটাই ছিল একমাত্র drift; এটা ছাড়া `--strict` আজই সবুজ।
 """
 import argparse
 import hashlib
@@ -18,6 +31,11 @@ def sha256(path):
     return h.hexdigest()
 
 
+#: প্যাকেজ marker — mirror করা script নয়। basename-ভিত্তিক pairing এগুলোতে
+#: অর্থহীন (উপরের docstring-এ কারণ)। নতুন বাদ যোগ করার আগে প্রমাণ লাগবে।
+BULKHEAD_TRIVIAL = frozenset({"__init__.py"})
+
+
 def find_mirrors(roots):
     by_name = defaultdict(list)
     for root in roots:
@@ -25,7 +43,7 @@ def find_mirrors(roots):
             continue
         for dirpath, _, files in os.walk(root):
             for fn in files:
-                if fn.endswith(".py"):
+                if fn.endswith(".py") and fn not in BULKHEAD_TRIVIAL:
                     by_name[fn].append(os.path.join(dirpath, fn))
     return {k: v for k, v in by_name.items() if len(v) > 1}
 

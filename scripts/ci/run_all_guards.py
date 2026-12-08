@@ -227,6 +227,13 @@ GUARDS: list[list[str]] = [
     # read-only by construction (it exercises the tool, not the repo).
     #
     # read-only --check, green now:
+    # Audit 2026-12-07 (Batch 1.4): mirror drift was "report-only" in
+    # ops-maintenance.yml with --strict never passed — it found 1 real drift
+    # (`create_issue.py` between scripts/agents and scripts/maintenance) and
+    # exited 0 anyway. `--self-test` proves the mechanics; the live `--strict`
+    # run is the actual gate.
+    ["python", "scripts/ci/mirror_drift_guard.py", "--self-test"],
+    ["python", "scripts/ci/mirror_drift_guard.py", "--strict"],
     ["python", "scripts/ci/build_secret_registry.py", "--check"],
     ["python", "scripts/ci/migration_contract.py", "--check"],
     ["python", "scripts/ci/pii_redaction_gap_probe.py", "--check"],
