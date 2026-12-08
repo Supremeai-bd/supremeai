@@ -271,7 +271,6 @@
       "scripts.audit.",
       "scripts.backup.",
       "scripts.billing.",
-      "scripts.bridge.",
       "scripts.ci.",
       "scripts.ci.secret_tools.",
       "scripts.db.",
@@ -337,6 +336,7 @@
       "gateway.tests.routes.SAT.",
       "scripts.advanced_analysis._ig_dir.",
       "scripts.ci._REPO_ROOT.",
+      "scripts.ci._root.",
       "scripts.ci.backend.",
       "scripts.ci.repo_root.",
       "scripts.ci.root_str.",
@@ -347,7 +347,6 @@
       "tests.ci._REPO.",
       "tests.core.",
       "tests.core_str.",
-      "tests.p.",
       "tests.specs.ci._AGENTS_DIR.",
       "tests.specs.ci._CI_DIR."
     ],
@@ -371,14 +370,14 @@
     ]
   },
   "graph": {
-    "modules": 1909,
-    "edges": 5337,
+    "modules": 1915,
+    "edges": 5356,
     "edge_kinds": {
-      "dispatch": 259,
+      "dispatch": 261,
       "dynamic": 5,
-      "import": 4309,
+      "import": 4328,
       "shell": 25,
-      "string": 739
+      "string": 737
     }
   },
   "entrypoints": {
@@ -430,9 +429,9 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1891,
-    "unreachable": 18,
-    "reachable_pct": 99.1
+    "reachable": 1890,
+    "unreachable": 25,
+    "reachable_pct": 98.7
   },
   "cycles": {
     "count": 16,
@@ -651,28 +650,12 @@
       "core.admin_god -> bcrypt",
       "core.agents.base_pydantic_agent -> pydantic_ai",
       "core.agents.live.vision_agent -> easyocr",
-      "core.api.routes.admin_auth -> jwt",
-      "core.api.routes.admin_dashboard.endpoints_impersonate -> jwt",
-      "core.api.routes.auth -> jwt",
       "core.api.routes.browser._crown_jewel -> playwright.sync_api",
-      "core.api.routes.events -> sse_starlette.sse",
       "core.api.routes.github -> firebase_admin",
-      "core.api.routes.metrics -> prometheus_client",
-      "core.api.routes.preferences -> sse_starlette.sse",
-      "core.api.routes.session_stream -> sse_starlette.sse",
-      "core.api.routes.sso -> jwt",
-      "core.api.routes.studio_compat -> jwt",
-      "core.api.routes.websocket_hitl -> jwt",
-      "core.api.routes.websocket_voice -> jwt",
       "core.code_indexer -> numpy",
-      "core.config -> pydantic_settings",
-      "core.config_fields -> pydantic_settings",
-      "core.ecosystem.standalone_app -> sse_starlette.sse",
       "core.embeddings -> sentence_transformers",
       "core.errors.error_remediation -> sentence_transformers",
-      "core.examples.sample_buggy -> jwt",
       "core.factual_verifier -> sympy",
-      "core.health.health_monitor -> prometheus_client",
       "core.integration_layer -> adapters.business_adapter",
       "core.integration_layer -> adapters.dev_adapter",
       "core.integration_layer -> adapters.ux_adapter",
@@ -693,16 +676,11 @@
       "core.messaging.nats_messaging -> nats.errors",
       "core.messaging.nats_messaging -> nats.js.errors",
       "core.models.ai_memory -> pgvector.sqlalchemy",
-      "core.observability.otel_facade -> opentelemetry",
-      "core.observability.otel_facade -> opentelemetry.sdk.trace",
-      "core.observability.otel_facade -> opentelemetry.sdk.trace.export",
       "core.observability.posthog_client -> posthog",
-      "core.observability.telemetry -> opentelemetry.exporter.otlp.proto.http.trace_exporter",
       "core.scripts.import_knowledge_base -> psycopg2",
       "core.scripts.migrate_files_to_db -> psycopg2",
       "core.search -> ddgs",
       "core.search -> duckduckgo_search",
-      "core.security.authentication.auth_middleware -> jwt",
       "core.security.protection.honeypot -> firebase_admin",
       "core.security.secret_vault -> infisical_client",
       "core.self_evolution.adversarial_defense.defense_system -> cv2",
@@ -730,18 +708,17 @@
       "core.tools.media.voice -> torch",
       "core.tools.media.voice -> whisper",
       "core.tools.security_tools.multi_account_rotator -> playwright.async_api",
-      "core.tools.sso_integrator -> jwt",
       "core.web_ai_session_bridge -> curl_cffi.requests",
       "core.web_ai_session_bridge -> rookiepy",
-      "gateway.metrics_exporter -> prometheus_client",
       "gateway.service.frontend_compat -> edge_tts",
       "scripts.agents.gh_label_ensure -> issue_label_policy",
       "scripts.ci.contract_fuzz_guard -> schemathesis",
       "scripts.ci.contract_fuzz_guard -> schemathesis.engine",
       "scripts.ci.pii_redaction_gap_probe -> presidio_analyzer",
-      "scripts.ops.master_health_check -> psycopg2"
+      "scripts.ops.master_health_check -> psycopg2",
+      "skills.agent-cadence-dispatcher.scripts.dispatch -> continuous_agent_loop"
     ],
-    "unverified_count": 102,
+    "unverified_count": 80,
     "unverified_is_environment_dependent": true,
     "string_hints": [
       "core.circles.centers.browser_center -> browser.session.close",
@@ -1053,11 +1030,16 @@
   "unreachable_modules": [
     "gateway.contracts",
     "gateway.gateway_shield_reference",
-    "scripts.agents.check_slot_registry_drift",
+    "scripts.agents.agent_solution_memory",
+    "scripts.agents.autonomy_persistence",
+    "scripts.agents.claim_thresholds",
+    "scripts.agents.dynamic_router",
     "scripts.agents.ecosystem_scout_reference",
     "scripts.agents.incident_fingerprint",
     "scripts.agents.role_registry",
     "scripts.agents.scope_gate",
+    "scripts.agents.smart_context_selector",
+    "scripts.ci.advisory_fast_preflight",
     "scripts.ci.check_required_secrets",
     "scripts.ci.federation_satellite_sync",
     "scripts.ci.generate_route_graph",
@@ -1068,6 +1050,8 @@
     "scripts.db.validate_retrieval",
     "scripts.git.push_as_agent",
     "scripts.governance.lint_plans",
+    "scripts.tower.work_queue_query_reference",
+    "scripts.validate_schemas",
     "skills.examples.echo-greeter.scripts.greet"
   ]
 }

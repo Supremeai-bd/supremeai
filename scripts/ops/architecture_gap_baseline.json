@@ -19,7 +19,7 @@
     "gateway.service.app",
     "scripts.runtime.infisical_bootstrap"
   ],
-  "_count": 391,
+  "_count": 395,
   "unreachable_modules": [
     "browser.browser_agent",
     "browser.ghost_tower",
@@ -92,6 +92,7 @@
     "scripts.agents.create_issue",
     "scripts.agents.dynamic_credential_broker",
     "scripts.agents.dynamic_naming",
+    "scripts.agents.dynamic_router",
     "scripts.agents.ecosystem_learning",
     "scripts.agents.ecosystem_scout_reference",
     "scripts.agents.execution_bridge",
@@ -106,7 +107,6 @@
     "scripts.agents.learning_feedback",
     "scripts.agents.loop_cadence",
     "scripts.agents.loop_common",
-    "scripts.agents.loop_v1",
     "scripts.agents.mcp_presence_tracker",
     "scripts.agents.pr_lifecycle_guard",
     "scripts.agents.priority_queue_ledger",
@@ -115,6 +115,7 @@
     "scripts.agents.scope_gate",
     "scripts.agents.scout_extractor",
     "scripts.agents.skill_effectiveness_report",
+    "scripts.agents.smart_context_selector",
     "scripts.agents.smart_dispatcher",
     "scripts.agents.task_contract_schema",
     "scripts.agents.validate_pr_metadata",
@@ -144,6 +145,7 @@
     "scripts.benchmark.superai_load_tester",
     "scripts.billing.fraud_detector",
     "scripts.billing.usage_reporter",
+    "scripts.ci.advisory_fast_preflight",
     "scripts.ci.annotations_census_guard",
     "scripts.ci.ast_core",
     "scripts.ci.audit_broad_exceptions",
@@ -408,6 +410,8 @@
     "scripts.tools.create_shortcut",
     "scripts.tools.speak_reply",
     "scripts.tools.tts_server",
+    "scripts.tower.work_queue_query_reference",
+    "scripts.validate_schemas",
     "skills.agent-cadence-dispatcher.scripts.dispatch",
     "skills.ai-knowledge-acquisition.scripts.validate_record",
     "skills.examples.echo-greeter.scripts.greet",
@@ -794,5 +798,6 @@
     }
   ],
   "_cycles_note": "Frozen SCC inventory (audit 2026-12-07, Batch 2). Detect with architecture_gap_guardian.find_cycles(); --check fails on any NEW component or on a known component that gained members. Shrink-only: when a cycle is broken, delete its entry here in the same PR (the guard does not auto-prune).",
-  "_cycles_measured": "16 components / 114 modules"
+  "_cycles_measured": "16 components / 114 modules",
+  "_orphaned_by_retirement_1906": "Reachable only through scripts/agents/continuous_agent_loop.py (#1906), so unreachable AND untested once it and its 42 dedicated tests were retired. Entries for modules since deleted outright (#1911) are dropped rather than kept as phantom baseline rows."
 }

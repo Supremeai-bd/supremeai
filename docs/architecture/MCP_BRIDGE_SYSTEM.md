@@ -9,9 +9,6 @@
 - [core/external_agents/channels/mcp_channel.py](../../core/external_agents/channels/mcp_channel.py)
 - [core/mcp_policy.py](../../core/mcp_policy.py)
 - [core/mcp_allowlist.py](../../core/mcp_allowlist.py)
-- [tests/test_dispatch_honesty_floor.py](../../tests/test_dispatch_honesty_floor.py)
-- [tests/test_bridge_landing_watchdog.py](../../tests/test_bridge_landing_watchdog.py)
-- [tests/test_tower_queue_tool_name_epochs.py](../../tests/test_tower_queue_tool_name_epochs.py)
 - [tests/specs/tower/tool_consolidation_reference.py](../../tests/specs/tower/tool_consolidation_reference.py)
 </cite>
 
@@ -278,11 +275,9 @@ SecondOk --> |No| FailClosed["Raise last error (fail-closed)"]
 ```
 
 **Diagram sources**
-- [tests/test_tower_queue_tool_name_epochs.py:51-81](../../tests/test_tower_queue_tool_name_epochs.py#L51-L81)
 - [tests/specs/tower/tool_consolidation_reference.py:40-62](../../tests/specs/tower/tool_consolidation_reference.py#L40-L62)
 
 **Section sources**
-- [tests/test_tower_queue_tool_name_epochs.py:51-81](../../tests/test_tower_queue_tool_name_epochs.py#L51-L81)
 - [tests/specs/tower/tool_consolidation_reference.py:40-62](../../tests/specs/tower/tool_consolidation_reference.py#L40-L62)
 
 ## Dependency Analysis
@@ -350,9 +345,7 @@ Operational tips:
 
 **Section sources**
 - [core/api/routes/mcp_tower.py:46-117](../../core/api/routes/mcp_tower.py#L46-L117)
-- [tests/test_tower_queue_tool_name_epochs.py:51-81](../../tests/test_tower_queue_tool_name_epochs.py#L51-L81)
 - [core/brain/mcp_client.py:107-158](../../core/brain/mcp_client.py#L107-L158)
-- [tests/test_dispatch_honesty_floor.py:20-39](../../tests/test_dispatch_honesty_floor.py#L20-L39)
 
 ## Conclusion
 The MCP bridge integrates external agents with SupremeAI’s internal systems through robust clients, protocol adapters, policy enforcement, and a Tower proxy. It ensures safe execution via allowlists and risk evaluation, tolerates tool name changes across deploys, and exposes reliable telemetry. For high-throughput operations, leverage SSE streaming, session reuse, and careful timeout tuning while maintaining observability and fail-closed guarantees.

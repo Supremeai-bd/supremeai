@@ -52,7 +52,12 @@ except ImportError:  # pragma: no cover - PyYAML is the loop's only dependency
     sys.exit(2)
 
 ROOT = Path(__file__).resolve().parents[2]
-LOOP = ROOT / "scripts" / "agents" / "continuous_agent_loop.py"
+# বাংলা: claim-exclusion চুক্তিটা তিন ধাপে সরেছে — continuous_agent_loop.py
+# (#1906), তারপর loop_v1.py (#1911), এখন scripts/ci/claim_lease.py। গার্ডের
+# চুক্তি কখনো বদলায়নি, শুধু চুক্তিটা যে ফাইল বহন করে সেটা বদলেছে। পুরোনো
+# পথে আটকে থাকলে গার্ড GUARD-ENV-ERROR দিয়ে fail-closed হতো — অর্থাৎ চুক্তিটা
+# আসলে কেউ আর পাহারা দিত না।
+LOOP = ROOT / "scripts" / "ci" / "claim_lease.py"
 SPEC = ROOT / "docs" / "AGENT_LOOP_SPEC.md"
 CONTRIB = ROOT / "CONTRIBUTING.md"  # moved to repo root by #3524 (founder doc migration)
 CONTRACT_DOC = ROOT / "docs" / "AUTONOMY_LOOP_CONTRACT.md"
@@ -74,12 +79,26 @@ def main() -> int:
     contrib = CONTRIB.read_text(encoding="utf-8")
 
     # 1. Evidence tier count: code emission vs SPEC §4 SSOT row.
+    #
+    # বাংলা: এই চেকটা #1906-এ অর্থহীন হয়ে গেছে। `--verify-only`-এর ১–৯ tier
+    # emission শুধু continuous_agent_loop.py-তে ছিল, আর সেই ফাইলটাই রিটায়ার
+    # হয়েছে। বর্তমান SSOT (claim_lease.py) tier emit করে না — ইচ্ছাকৃতভাবে
+    # lightweight। তাই এখানে "no emissions" কে ব্যর্থতা গণ্য করলে গার্ডটা
+    # স্থায়ীভাবে লাল থাকত, আর একটা স্থায়ীভাবে লাল গার্ড কেউ পড়ে না।
+    #
+    # এখন আচরণ: emission থাকলে আগের মতোই verify হয় (কেউ যদি ভবিষ্যতে tier
+    # emission ফেরত আনে, চেকটা তখনই আবার সক্রিয়); না থাকলে explicitly SKIPPED
+    # রিপোর্ট হয় — নীরে পাশ নয়।
     emitted = sorted(
         {int(n) for n in re.findall(r'\{\s*["\']tier["\']:\s*(\d+),', code)}
     )
     declared = None
     if not emitted:
-        failures.append("no evidence tier emissions found in the loop code")
+        print(
+            "SKIPPED: guard 1 (tier count) — the loop has no --verify-only tier "
+            "emissions since #1906 retired continuous_agent_loop.py; nothing to "
+            "compare against SPEC §4. Not a pass: reported, not silent."
+        )
     else:
         gaps = [t for t in range(1, max(emitted) + 1) if t not in emitted]
         if gaps:
@@ -155,7 +174,7 @@ def main() -> int:
     #    pipeline.yml is admin-lane, agents cannot sync it).
     warnings: list[str] = []
     loop_labels_m = re.search(
-        r"EXCLUDED_LABELS\s*=\s*frozenset\(\{(.*?)\}\)", code, re.DOTALL
+        r"EXCLUDED_LABELS\s*=\s*(?:frozenset\()?\{(.*?)\}", code, re.DOTALL
     )
     pipe_lines = [
         ln
@@ -246,7 +265,7 @@ def main() -> int:
         )
     else:
         ssot_m8 = re.search(
-            r"EXCLUDED_LABELS\s*=\s*frozenset\(\{(.*?)\}\)", code, re.DOTALL
+            r"EXCLUDED_LABELS\s*=\s*(?:frozenset\()?\{(.*?)\}", code, re.DOTALL
         )
         if ssot_m8 is None:
             failures.append(
@@ -295,9 +314,12 @@ def main() -> int:
             print(f"   - {failure}")
         return 1
 
+    tier_note = (
+        f"tiers 1..{max(emitted)} (code == SPEC §4 declared 1..{declared})"
+        if emitted else "tier-count check skipped (no --verify-only emissions since #1906)"
+    )
     print(
-        f"✅ Loop-contract parity OK: tiers 1..{max(emitted)} "
-        f"(code == SPEC §4 declared 1..{declared}), "
+        f"✅ Loop-contract parity OK: {tier_note}, "
         f"{len(job_names)} guards (workflow == SPEC §5), "
         "no flag-table copy, SSOT pointers present, "
         "all workflow references resolve, "
