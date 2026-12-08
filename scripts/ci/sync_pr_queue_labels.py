@@ -149,10 +149,24 @@ def build_label_plan(
             want[key] |= derive_github_status_labels(pr_states[key])
         ensure |= want[key]
 
+    recheck_unheld: set[tuple[str, int]] = set()
+    if position == 0 and pr_states:
+        # বাংলা মন্তব্য: কোনো ranked PR না থাকলে non-owner-held MERGEABLE PR-কে rank-1-এ রিচেক-প্রোমোট।
+        for entry in entries:
+            key = (entry["repo"], entry["pr"])
+            st = pr_states.get(key) or {}
+            if (holders[group_of[key]] == key
+                    and not (set(pr_labels.get(key, ())) & {NEEDS_OWNER_REVIEW_LABEL, FOLD_CONFLICT_LABEL})
+                    and str(st.get("mergeable") or "").upper() == "MERGEABLE"
+                    and str(st.get("mergeStateStatus") or "").upper() != "DIRTY"):
+                want[key] = {f"{RANK_PREFIX}1"} | derive_github_status_labels(st)
+                ensure |= want[key]; recheck_unheld.add(key); break
+
     plan: dict = {"ensure_labels": {}, "set": {}}
     for key, existing in pr_labels.items():
         keep = [label for label in existing
-                if not label.startswith(RANK_PREFIX) and label not in STATUS_LABELS.values()]
+                if not label.startswith(RANK_PREFIX) and label not in STATUS_LABELS.values()
+                and not (key in recheck_unheld and label == "hold:needs-fix")]
         wanted = want.get(key, set())
         full = sorted(set(keep) | wanted)
         if full != sorted(existing):
