@@ -119,6 +119,20 @@ tools:
     command: python scripts/agents/rules_breaker.py --help
     requires: GITHUB_TOKEN (issue তৈরি করলে)
     help_safe: true
+  - path: scripts/agents/credential_bootstrap.py
+    category: agent
+    purpose: fresh agent process-এর জন্য vault.env তৈরি/যাচাই (credential_manager-এর পূর্বশর্ত)।
+    when: নতুন container/clone-এ "Missing GitHub App creds" দেখালে; credential_manager নিজেই এই কমান্ড সাজেস্ট করে।
+    command: python scripts/agents/credential_bootstrap.py --verify
+    requires: GitHub App credentials (interactive বা env থেকে)
+    help_safe: true
+  - path: scripts/agents/self_healing_reporter.py
+    category: agent
+    purpose: ফেল করা PR check থেকে healing work-order issue ফাইল করে (WO #488) যাতে runway আগে পরিষ্কার হয়।
+    when: CI লাল জমলে; আগে --dry-run, তারপর --execute।
+    command: python scripts/agents/self_healing_reporter.py --dry-run
+    requires: gh CLI (dry-run/execute)
+    help_safe: true
 
   # ── audit ───────────────────────────────────────────────────────────────
   - path: scripts/audit/system_deep_scan.py
@@ -133,6 +147,19 @@ tools:
     when: অডিট রিপোর্ট বা ক্লিনআপ পরিকল্পনার আগে।
     command: python scripts/audit/system_defect_scan.py
     help_safe: false
+  - path: scripts/quality/regression_scanner.py
+    category: audit
+    purpose: এই প্রজেক্টে বারবার ফিরে আসা নির্দিষ্ট bug-class খোঁজে (learned regressions; self_audit_scan-এর পরিপূরক)।
+    when: অন্য agent-এর কোড pull করার পরে push-এর আগে (MASTER_KICKOFF_PROMPT ধাপ ৫)।
+    command: python scripts/quality/regression_scanner.py --path core --fail-on critical,high
+    help_safe: true
+  - path: scripts/agents/automation_watchdog.py
+    category: audit
+    purpose: স্বয়ংক্রিয়তা-তন্ত্রের স্বাধীন read-only প্রাণ-নিরীক্ষা (#4168) — automation/agent path নিজে বেঁচে আছে কিনা।
+    when: automation থেমে গেছে সন্দেহ হলে; --report-json read-only, --create-issues issue খোলে। (schedule-এ জোড়ার প্রার্থী)
+    command: python scripts/agents/automation_watchdog.py --report-json
+    requires: gh CLI (--create-issues)
+    help_safe: true
 
   # ── backup ──────────────────────────────────────────────────────────────
   - path: scripts/backup/superai_backup_manager.py
@@ -252,6 +279,12 @@ tools:
     purpose: অপারেটর CLI (cookie ও ops সাব-কমান্ড; tests/test_supreme_ops_cookies.py)।
     when: হাতে ops কাজে; নিয়মিত কাজের জন্য Makefile target পছন্দনীয়।
     command: python scripts/ops/supreme_ops.py --help
+    help_safe: true
+  - path: scripts/ci/service_latency_probe.py
+    category: ops
+    purpose: Render/Cloudflare/Supabase endpoint-এর read-only HTTP latency probe (p95 সহ JSON); credential পাঠায় না।
+    when: ধীরগতি/ডাউনটাইম তদন্তে।
+    command: python scripts/ci/service_latency_probe.py --url api=https://example/health
     help_safe: true
 
   # ── security ────────────────────────────────────────────────────────────

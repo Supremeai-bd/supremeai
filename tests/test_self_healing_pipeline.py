@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "ci"))
+sys.path.insert(0, str(Path(__file__).resolve().parent / "specs" / "ci"))
 
 import self_healing_reporter as healer
 import stale_claim_releaser as releaser
