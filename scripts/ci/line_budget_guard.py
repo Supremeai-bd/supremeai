@@ -18,7 +18,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 BUDGETS: dict[str, int] = {
     # Audit 2026-12-07: দুটোই stale ছিল (৩৫০→২৭১, ২৫০→২১২) — ফাইল ছোট হয়েছিল
     # কিন্তু কেউ বাজেট নামায়নি, ফলে বাজেট কার্যত অকার্যকর হয়ে গিয়েছিল।
-    "scripts/agents/loop_v1.py": 271,
     "scripts/ci/pr_preflight_guard.py": 212,
     # ── Audit 2026-12-07 (Batch 1.5): the real hotspots, frozen shrink-only ──
     # আগে বাজেট ছিল মাত্র ২টি ফাইলে — দুটোই hotspot নয় — আর ২,০০০–৫,০১৯ লাইনের
@@ -26,7 +25,6 @@ BUDGETS: dict[str, int] = {
     # অর্থাৎ এটা ratchet: বাড়লে fail, কমলে BUDGETS-ও নামাতে হবে (stale নয়)।
     # এই ৫টি "১০ লাইনের কাজ ১০০ লাইনে" ঠেকানোর আসল lever।
     # (Alembic migration ইচ্ছাকৃতভাবে বাদ — historical, rewrite করা যাবে না।)
-    "scripts/agents/continuous_agent_loop.py": 5019,
     # 4864 -> 4873: #1870 (CWE-209 exception-echo fix) added a net +9 here.
     # Raised deliberately, not drift: the ratchet is a CEILING, so a budget that
     # already-landed work exceeds would make this guard permanently red and it
@@ -39,7 +37,6 @@ BUDGETS: dict[str, int] = {
     # the module it was extracted from.
     "core/config_specs_data.py": 70,
     "gateway/service/frontend_compat.py": 2278,
-    "infrastructure/mcp-control-plane/src/tools/bridge.tools.ts": 2215,
 }
 
 def check_budgets() -> list[str]:

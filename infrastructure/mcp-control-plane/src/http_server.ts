@@ -51,7 +51,6 @@ import { pickPressureEvictionSessionId } from "./lib/session_admission.js";
 import { resolveSessionPrincipal, SESSION_FALLBACK_ROLE } from "./lib/session_principal.js";
 import { verifyApprovalLink } from "./policy/approvals/signing.js";
 import { hasWebhookSignature } from "./lib/webhook_signature.js";
-import { registerBridgeIntake } from "./events/bridge_intake.js";
 import { registerFederatedCiWatcher } from "./events/federated_ci_watcher.js";
 import { registerCommandRouter } from "./events/command_router.js";
 import { validateRuntimeKnobs } from "./lib/env.js";
