@@ -7,10 +7,10 @@ from typing import Any
 
 STATUS_LABELS_EXTRA = {
     "needs-update": "queue:needs-update",
-    "merge-conflict": "queue:merge-conflict",
-    "ci-failed": "queue:ci-failed",
+    "merge-conflict": "hold:merge-conflict",
+    "ci-failed": "hold:ci-failed",
 }
-NEEDS_OWNER_REVIEW_LABEL = "queue:needs-owner-review"
+NEEDS_OWNER_REVIEW_LABEL = "hold:owner-review"
 FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED"}
 
 

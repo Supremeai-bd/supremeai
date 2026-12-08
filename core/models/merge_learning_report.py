@@ -50,7 +50,7 @@ class MergeLearningPayload(BaseModel):
     )
     held_history: list[dict[str, Any]] | None = Field(
         default=None,
-        description="Mistake/blocker trail: every queue:hold / queue:merge-conflict / queue:ci-failed event with timestamps",
+        description="Mistake/blocker trail: every hold:needs-fix / hold:merge-conflict / hold:ci-failed event with timestamps",
     )
     linked_issues: list[int] | None = Field(
         default=None, description="Issues closed/linked by the PR"
@@ -143,7 +143,7 @@ async def list_merge_learning(
         params.append(risk_class)
         conditions.append(f"risk_class = ${len(params)}")
     if held_only:
-        # বাংলা মন্তব্য: শুধু যেসব মার্জ আটকে ছিল (queue:hold / conflict) — ভুল থেকে শেখার তালিকা
+        # বাংলা মন্তব্য: শুধু যেসব মার্জ আটকে ছিল (hold:needs-fix / conflict) — ভুল থেকে শেখার তালিকা
         conditions.append("held_history IS NOT NULL AND jsonb_array_length(held_history) > 0")
 
     where = ("WHERE " + " AND ".join(conditions)) if conditions else ""

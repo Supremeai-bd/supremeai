@@ -59,7 +59,7 @@ jobs:
             echo "PR Verification conclusion=$pv_conc — nothing to wake."
             exit 0
           fi
-          r1_sha=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json headRefOid,labels --jq '.[0] | select(all(.labels[]?; .name != "queue:needs-owner-review")) | .headRefOid' 2>/dev/null || true)
+          r1_sha=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json headRefOid,labels --jq '.[0] | select(all(.labels[]?; .name != "hold:owner-review")) | .headRefOid' 2>/dev/null || true)
           if [ -n "$r1_sha" ] && [ "$r1_sha" = "$HEAD_SHA" ]; then
             gh run rerun "$RUN_ID" --repo "$REPO"
             echo "Woke Rank-1 PR (head=$HEAD_SHA): reran skipped run $RUN_ID."

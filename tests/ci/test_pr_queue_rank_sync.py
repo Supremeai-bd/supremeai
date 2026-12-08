@@ -1,6 +1,6 @@
 """PR queue rank-label sync guard — admin-visibility contract (rank in PR list).
 
-বাংলা: rank-এখন labels-এ দৃশ্যমান হতে হবে (queue:rank-N / hold:needs-fix) — admin
+বাংলা: rank-এখন labels-এ দৃশ্যমান হতে হবে (queue:rank-N / queue:needs-fix) — admin
 HITL-অনুমোদন PR-লিস্টেই rank-অনুসারে করতে পারেন। গার্ড তিনটি চুক্তি লক করে:
 (১) pure প্ল্যান-বিল্ডার সঠিক rank/status/স্টেল-label-আচরণ করে;
 (২) sync-স্ক্রিপ্ট কিউ-SSOT + sync_pr_queue_labels.py-কে ব্যবহার করে (single-path);
@@ -43,9 +43,9 @@ def test_rank_plan_assigns_positional_labels_and_status() -> None:
     plan = m.build_label_plan(entries, pr_labels)
     # rank = যোগ্য-এন্ট্রির ঘন অবস্থান — 7→rank-1, 9→কোনো rank নয় (needs-fix), 5→rank-2 (#1386)
     assert plan["set"][("supremeai", 7)] == ["bug", "queue:rank-1"]
-    assert plan["set"][("supremeai", 9)] == ["hold:needs-fix"]
+    assert plan["set"][("supremeai", 9)] == ["queue:needs-fix"]
     assert plan["set"][("supremeai-public", 5)] == ["queue:rank-2"]  # cross-repo
-    assert "hold:needs-fix" in plan["ensure_labels"]
+    assert "queue:needs-fix" in plan["ensure_labels"]
 
 
 def test_rank_plan_clears_stale_labels_and_keeps_others() -> None:
@@ -242,7 +242,7 @@ def test_find_rank_gaps_detects_empty_head_slot_and_heals_dense() -> None:
     dense = {("supremeai", 1): ["queue:rank-1"], ("supremeai", 2): ["queue:rank-2"]}
     assert m.find_rank_gaps(dense) == []
     assert m.find_rank_gaps({}) == []
-    assert m.find_rank_gaps({("supremeai", 1): ["hold:needs-fix"]}) == []
+    assert m.find_rank_gaps({("supremeai", 1): ["queue:needs-fix"]}) == []
     # মাঝামাঝি ফাঁকা স্লটও ধরা পড়বে (rank-2 শূন্য)
     mid = {("supremeai", 1): ["queue:rank-1"], ("supremeai", 3): ["queue:rank-3"]}
     assert m.find_rank_gaps(mid) == [2]
@@ -295,8 +295,8 @@ def test_partial_snapshot_is_noop_even_if_missing_repo_has_no_entries():
 def test_rank_sync_preserves_unowned_queue_safety_labels():
     m = _load_module()
     plan = m.build_label_plan([{"repo": "supremeai", "pr": 7}], {
-        ("supremeai", 7): ["queue:hold", "queue:rank-99", "bug"]})
-    assert plan["set"][("supremeai", 7)] == ["bug", "queue:hold", "queue:rank-1"]
+        ("supremeai", 7): ["queue:custom", "queue:rank-99", "bug"]})
+    assert plan["set"][("supremeai", 7)] == ["bug", "queue:custom", "queue:rank-1"]
 
 
 def test_live_pr_collection_paginates(monkeypatch):
@@ -522,8 +522,8 @@ def test_conflict_auto_quarantines_to_needs_fix_and_auto_releases_on_fix(monkeyp
     assert entries[1]["fix_note"] == "manual: reviewer requested change"
 
     plan = m.build_label_plan(entries, {("supremeai", 1209): [], ("supremeai", 1211): [], ("supremeai", 1220): []})
-    assert "queue:merge-conflict" in plan["set"][("supremeai", 1209)]
-    assert "hold:needs-fix" not in plan["set"][("supremeai", 1220)]
+    assert "hold:merge-conflict" in plan["set"][("supremeai", 1209)]
+    assert "queue:needs-fix" not in plan["set"][("supremeai", 1220)]
 
     # কনফ্লিক্ট সমাধান হলে auto-hold স্বয়ংক্রিয়ভাবে মুক্ত হবে
     meta[("supremeai", 1209)] = ({"a.py"}, "MERGEABLE", False)
@@ -639,11 +639,11 @@ def test_needs_fix_never_holds_rank_slot_and_next_pr_is_promoted() -> None:
         ("supremeai", 1359): ["queue:rank-1"],
         ("supremeai", 1367): ["queue:rank-2"],
         ("supremeai", 1368): ["queue:rank-3"],
-        ("supremeai", 1376): ["hold:needs-fix", "queue:rank-4"],
+        ("supremeai", 1376): ["queue:needs-fix", "queue:rank-4"],
         ("supremeai", 1378): ["queue:rank-5"],
     }
     plan = m.build_label_plan(entries, pr_labels)
-    assert plan["set"][("supremeai", 1376)] == ["hold:needs-fix"]
+    assert plan["set"][("supremeai", 1376)] == ["queue:needs-fix"]
     assert plan["set"][("supremeai", 1378)] == ["queue:rank-4"]
     assert set(plan["set"]) == {("supremeai", 1376), ("supremeai", 1378)}  # rank 1-3 অপরিবর্তিত
 
@@ -790,10 +790,10 @@ def test_effective_head_skips_holds_conflicts_red_ci_and_other_repos_but_blocked
     monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: meta[(repo, pr)])
     monkeypatch.setattr(m, "_stale_base_only", lambda repo, pr: False)
     entries = [{"repo": "supremeai-public", "pr": 5}] + [{"repo": "supremeai", "pr": n} for n in (1, 2, 3, 4)]
-    labels = {("supremeai", 1): ["queue:needs-owner-review"]}
+    labels = {("supremeai", 1): ["hold:owner-review"]}
     assert m.effective_head(entries, "supremeai", labels)["pr"] == 4
-    # বাংলা: system-managed `queue:ci-failed` লেবেল (fix push-এর পর পুরনো) head হওয়া আটকায় না
-    assert m.effective_head(entries, "supremeai", {("supremeai", 1): ["queue:ci-failed"]})["pr"] == 1
+    # বাংলা: system-managed `queue:needs-fix` লেবেল (fix push-এর পর পুরনো) head হওয়া আটকায় না
+    assert m.effective_head(entries, "supremeai", {("supremeai", 1): ["queue:needs-fix"]})["pr"] == 1
     # stale base (শুধু Guardian লাল, BEHIND) — লাল নয়
     monkeypatch.setattr(m, "_stale_base_only", lambda repo, pr: pr == 3)
     assert m.effective_head(entries, "supremeai", labels)["pr"] == 3
@@ -900,18 +900,18 @@ def test_pipeline_wires_admin_precheck_queue_advance_and_bundle():
 
 
 def test_unavailable_live_state_keeps_existing_needs_fix_no_label_flapping(monkeypatch):
-    """বাংলা (#1513 প্রমাণ): live state পড়া না গেলে আগের hold:needs-fix বহাল — rank ↔ needs-fix
+    """বাংলা (#1513 প্রমাণ): live state পড়া না গেলে আগের queue:needs-fix বহাল — rank ↔ needs-fix
     ওলটপালট নয়। আগে থেকে hold-মুক্ত PR অজানা অবস্থায় hold-এ যায় না (প্রমাণ ছাড়া শাস্তিও নয়)।"""
     m = _load_module()
     entries = [{"repo": "supremeai", "pr": 1, "status": "open"}, {"repo": "supremeai", "pr": 2, "status": "open"}]
     monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: (None, "", False))
-    labels = {("supremeai", 1): ["hold:needs-fix"], ("supremeai", 2): ["queue:rank-2"]}
+    labels = {("supremeai", 1): ["queue:needs-fix"], ("supremeai", 2): ["queue:rank-2"]}
     q = m.quarantine_conflicting_entries(entries, None, labels)
     assert q == {"quarantined": [], "released": []}
     assert entries[0]["status"] == "needs-fix" and entries[0]["fix_note"] == m.AUTO_UNKNOWN_FIX_NOTE
     assert entries[1]["status"] == "open"
     plan = m.build_label_plan(entries, labels)
-    assert "hold:needs-fix" in plan["set"].get(("supremeai", 1), ["hold:needs-fix"])
+    assert "queue:needs-fix" in plan["set"].get(("supremeai", 1), ["queue:needs-fix"])
     assert not any(lbl.startswith("queue:rank-") for lbl in plan["set"].get(("supremeai", 1), []))
     assert m.effective_head(entries, "supremeai", labels) is entries[1]
 
@@ -1017,9 +1017,9 @@ def test_queue_check_passes_event_action_through_env_not_shell_interpolation():
     assert "${{" not in step["run"]
     assert '[ "${EVENT_ACTION:-}" = "synchronize" ] && [ "$CAN_LABEL" = true ]' in step["run"]
     cleanup = next(line for line in step["run"].splitlines() if "--remove-label" in line)
-    assert '--remove-label "queue:ci-failed"' in cleanup
-    assert '--remove-label "queue:merge-conflict"' in cleanup
-    assert "queue:needs-owner-review" not in cleanup
+    assert '--remove-label "hold:ci-failed"' in cleanup
+    assert '--remove-label "hold:merge-conflict"' in cleanup
+    assert "hold:owner-review" not in cleanup
 
 
 @pytest.mark.parametrize("action,can_label,cleanup", [
@@ -1050,9 +1050,9 @@ def test_fix_push_cleanup_shell_respects_token_boundary(tmp_path, action, can_la
     edits = [line for line in log.read_text().splitlines() if line.startswith("gh ")]
     assert len(edits) == int(cleanup)
     if cleanup:
-        assert "--remove-label queue:ci-failed" in edits[0]
-        assert "--remove-label queue:merge-conflict" in edits[0]
-        assert "queue:needs-owner-review" not in edits[0]
+        assert "--remove-label hold:ci-failed" in edits[0]
+        assert "--remove-label hold:merge-conflict" in edits[0]
+        assert "hold:owner-review" not in edits[0]
     assert output.read_text().strip() == "eligible=true"
     assert not (ROOT / "injected").exists()
 
@@ -1082,7 +1082,7 @@ def test_completion_waker_is_bounded_and_excludes_owner_hold():
     assert "github.event.workflow_run.run_attempt == 1" in job["if"]
     step = job["steps"][0]
     assert step["env"]["RUN_ATTEMPT"] == "${{ github.event.workflow_run.run_attempt }}"
-    assert "queue:needs-owner-review" in step["run"]
+    assert "hold:owner-review" in step["run"]
     assert "headRefOid,labels" in step["run"]
 
 
@@ -1108,7 +1108,7 @@ def test_completion_waker_shell_never_loops_or_wakes_owner_hold(tmp_path, attemp
                     "if a[:1]==['api']: print(os.environ['LIVE_ATTEMPT'])\n"
                     "elif a[:2]==['run','view']: print(os.environ['PV'])\n"
                     "elif a[:2]==['pr','list']:\n"
-                    "    has_filter='headRefOid,labels' in a and 'queue:needs-owner-review' in a[a.index('--jq')+1]\n"
+                    "    has_filter='headRefOid,labels' in a and 'hold:owner-review' in a[a.index('--jq')+1]\n"
                     "    print('' if has_filter and os.environ['HELD']=='true' else os.environ['RANK_SHA'])\n"
                     "elif a[:2]==['run','rerun']:\n"
                     "    with open(os.environ['CALL_LOG'],'a') as f: f.write('rerun\\n')\n"
@@ -1176,7 +1176,7 @@ def test_verified_ci_recovery_restores_rank_without_manual_release(monkeypatch, 
     monkeypatch.setattr(m, "_live_ci_recovery_state", lambda *a: "ready")
     assert m.quarantine_conflicting_entries([entry])["released"] == ["supremeai#1"]
     assert entry["status"] == "open" and "fix_note" not in entry
-    labels = {("supremeai", 1): ["bug", "queue:ci-failed"]}
+    labels = {("supremeai", 1): ["bug", "hold:ci-failed"]}
     plan = m.build_label_plan([entry], labels)
     assert plan["set"][("supremeai", 1)] == ["bug", "queue:rank-1"]
     # বাংলা: দ্বিতীয় reconcile idempotent; release action আবার নয়।
@@ -1189,7 +1189,7 @@ def test_pending_and_unknown_recovery_labels_do_not_lie_about_ci_failure(monkeyp
     monkeypatch.setattr(m, "_pr_live_meta", lambda *a: ({"a.py"}, "MERGEABLE", False))
     monkeypatch.setattr(m, "_live_ci_recovery_state", lambda *a: "pending")
     assert not m.quarantine_conflicting_entries([entry])["released"]
-    plan = m.build_label_plan([entry], {("supremeai", 1): ["queue:ci-failed", "queue:rank-1"]})
+    plan = m.build_label_plan([entry], {("supremeai", 1): ["hold:ci-failed", "queue:rank-1"]})
     assert plan["set"][("supremeai", 1)] == ["queue:ci-pending"]
     monkeypatch.setattr(m, "_live_ci_recovery_state", lambda *a: "unknown")
     m.quarantine_conflicting_entries([entry])
@@ -1310,8 +1310,8 @@ def test_completed_waiting_run_refreshes_queue_only_with_current_trusted_evidenc
     elif variant == "wrong_base":
         source["base"]["ref"] = "other"
     elif variant in {"owner_hold", "manual_hold", "ci_hold"}:
-        source["labels"].append({"name": {"owner_hold": "queue:needs-owner-review",
-                                          "manual_hold": "hold:manual", "ci_hold": "queue:ci-failed"}[variant]})
+        source["labels"].append({"name": {"owner_hold": "hold:owner-review",
+                                          "manual_hold": "hold:manual", "ci_hold": "hold:ci-failed"}[variant]})
     elif variant == "no_rank":
         source["labels"] = []
     elif variant == "rank1_label":
@@ -1418,9 +1418,9 @@ def test_completed_queue_refresh_reuses_trusted_engine_lock_and_bounded_landing_
     ({"mergeable": None}, 2, False),
     ({"mergeable": False}, 2, False),
     ({"state": "closed"}, 2, False),
-    ({"labels": [{"name": "hold:needs-fix"}]}, 2, False),
-    *[({"labels": [{"name": "queue:ci-failed"}, {"name": hold}]}, 2, False)
-      for hold in ["queue:needs-owner-review", "hold:needs-fix", "hold:custom", "queue:blocked", "queue:fold-conflict"]],
+    ({"labels": [{"name": "queue:needs-fix"}]}, 2, False),
+    *[({"labels": [{"name": "hold:ci-failed"}, {"name": hold}]}, 2, False)
+      for hold in ["hold:owner-review", "hold:needs-fix", "hold:custom", "queue:blocked", "hold:fold-conflict"]],
     ({"base": {"ref": "release", "sha": "b" * 40}}, 2, False),
     ({"head": {"sha": "a" * 40, "repo": {"full_name": "foreign/repo"}}}, 2, False),
 ])
@@ -1428,7 +1428,7 @@ def test_stale_ci_recovery_is_not_rank_or_approval_bypass(monkeypatch, change, b
     import json
     m = _load_module()
     pr = {"state": "open", "draft": False, "mergeable": True,
-          "labels": [{"name": "queue:ci-failed"}],
+          "labels": [{"name": "hold:ci-failed"}],
           "head": {"sha": "a" * 40, "repo": {"full_name": "Supremeai-bd/supremeai"}},
           "base": {"ref": "main", "sha": "b" * 40}, **change}
     calls = []
@@ -1464,7 +1464,7 @@ def test_stale_ci_recovery_race_dry_run_and_failure(monkeypatch, mode):
     reads = 0
     writes = []
     pr = {"state": "open", "draft": False, "mergeable": True,
-          "labels": [{"name": "queue:ci-failed"}],
+          "labels": [{"name": "hold:ci-failed"}],
           "head": {"sha": "a" * 40, "repo": {"full_name": "Supremeai-bd/supremeai"}},
           "base": {"ref": "main", "sha": "b" * 40}}
 

@@ -556,7 +556,7 @@ else:
     assert updated == expected
     for call in history:
         if call[:2] == ["pr", "list"]:
-            assert call[call.index("--label") + 1] in {"queue:rank-1", "hold:needs-fix", "queue:merge-conflict"}
+            assert call[call.index("--label") + 1] in {"queue:rank-1", "queue:needs-fix", "hold:merge-conflict"}
 
 
 @pytest.mark.parametrize("suppress", [False, True])
@@ -645,5 +645,5 @@ def test_main_push_recovers_typed_ci_hold_without_blind_rerun():
     script = JOBS["auto-update-open-prs"]["steps"][-1]["run"]
     assert '--recover-stale-ci --repo "${REPO#*/}"' in script
     assert "gh run rerun" not in script
-    assert "--label \"hold:needs-fix\"" not in script
+    assert "--label \"queue:needs-fix\"" not in script
     assert script.index("--recover-stale-ci") > script.index("done")

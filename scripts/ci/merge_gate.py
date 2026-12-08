@@ -13,7 +13,7 @@ Fail-closed চুক্তি (Rule 10):
     প্রতিটি evidence-fetch ব্যর্থতা = HOLD — কখনোই merge নয়।
 
 Evidence (সব লাইভ — কোনো assumption নয়):
-    a. PR state       : open + ready (draft নয়) + queue:hold নেই
+    a. PR state       : open + ready (draft নয়) + hold:needs-fix নেই
     b. Required checks: branch-protection থেকে লাইভ তালিকা (fallback:
        DEFAULT_REQUIRED_CHECKS); head SHA-র check-runs-এ SUCCESS/SKIPPED/NEUTRAL
        ছাড়া কিছু = ব্লক; নিজের check-run না-পাওয়া নিজেই ব্লক (fail-closed)
@@ -366,8 +366,8 @@ def decide(gw: Gateway, pr_number: int) -> dict[str, Any]:
         reasons.append(f"PR state={state}")
     if pr.get("isDraft"):
         reasons.append("PR draft")
-    if "queue:hold" in _label_names(labels):
-        reasons.append("queue:hold")
+    if "hold:needs-fix" in _label_names(labels):
+        reasons.append("hold:needs-fix")
     if reasons:
         return {"pr": pr_number, "title": pr.get("title", ""), "verdict": "HOLD",
                 "priority": extract_priority(labels), "reasons": reasons}

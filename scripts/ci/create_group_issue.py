@@ -4,7 +4,7 @@ SupremeAI Group Sequence Issue Creator
 ======================================
 Enforces standardized group-sequenced issue creation with:
 1. Group & Sequence labeling (group:step-X, seq:Y).
-2. Group Staging & Batch Merge Train mandate (queue:hold staging until full group complete).
+2. Group Staging & Batch Merge Train mandate (hold:needs-fix staging until full group complete).
 3. Declared touching files & atomic blast radius.
 4. 3-Tier Verification contract (Reflection -> Boot Smoke -> Pytest).
 5. Mandatory Bengali / Banglish rule for code comments (# বাংলা মন্তব্য:), PR descriptions, and discussions.
@@ -55,7 +55,7 @@ BODY_TEMPLATE = """## {formatted_title}
 ### 🔒 ১. Group Staging & Batch Merge Train Notice (কঠোর নিয়ম)
 - **গ্রুপ পরিচিতি:** `group:{group}` · **সিকোয়েন্স:** `seq:{seq}` {predecessor_line}
 - **স্ট্রেজিং নিয়ম (Staging Rule):** এই issue-র বিপরীতে তৈরি হওয়া PR কখনোই একাকী বা বিচ্ছিন্নভাবে `main`-এ মার্জ হবে না।
-- **Queue Hold Mandate:** PR খোলার সাথে সাথেই `gh pr edit <PR#> --add-label 'queue:hold'` দিতে হবে।
+- **Queue Hold Mandate:** PR খোলার সাথে সাথেই `gh pr edit <PR#> --add-label 'hold:needs-fix'` দিতে হবে।
 - **Batch Landing Invariant:** সম্পূর্ণ গ্রুপের (`seq:1` থেকে শেষ `seq:N`) প্রতিটি issue-র PR তৈরি, টেস্ট গ্রিন এবং গ্রুপ ক্লোজআউট অডিট (`Capability Harvest & Zero Loss Audit`) সম্পন্ন হওয়ার পর কেবল **Merge Train** চালু হয়ে পুরো গ্রুপ একসাথে `main`-এ মার্জ হবে।
 
 ---
@@ -89,7 +89,7 @@ PR খোলার পূর্বে নিচের ৩টি স্তর স
 - [ ] 'Touching files: {touching_files}' কমেন্টে ঘোষণা করা হয়েছে
 - [ ] সমস্ত নতুন বা পরিবর্তিত লজিকের সাথে `# বাংলা মন্তব্য:` যুক্ত আছে
 - [ ] PR ডেসক্রিপশনে Test Evidence সংযুক্ত আছে
-- [ ] PR খোলার সাথে সাথে `queue:hold` এবং parent issue-তে `has-pr` লেবেল যোগ করা হয়েছে
+- [ ] PR খোলার সাথে সাথে `hold:needs-fix` এবং parent issue-তে `has-pr` লেবেল যোগ করা হয়েছে
 - [ ] সম্পূর্ণ গ্রুপ শেষ না হওয়া পর্যন্ত এটি মার্জ ট্রেনের অপেক্ষায় থাকবে
 
 ---

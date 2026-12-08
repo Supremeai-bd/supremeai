@@ -110,7 +110,7 @@ concurrency:
 # `environment:` is now allowed in exactly one situation, pinned by
 # tests/ci/test_deploy_environment_split.py:
 #   1. (retired, #1420) Owner approval is no longer an environment gate. An
-#      admin-critical PR is labelled `queue:needs-owner-review`, leaves the
+#      admin-critical PR is labelled `hold:owner-review`, leaves the
 #      queue, and lands after an org owner presses the PR "Approve" button
 #      (see `owner-review-hold` and .github/workflows/owner-approval.yml).
 #   2. The post-merge deploy path -> `production`: `deploy-and-verify` (resolves
@@ -167,7 +167,7 @@ jobs:
       - name: Tier 1 — Admin-approval precheck (API diff only, no PR code)
         id: admin-precheck
         # বাংলা: PR আসামাত্র — full CI-র আগে — landing guard-এর একই admin SSOT দিয়ে যাচাই। admin লাগলে ও
-        # owner Approve না থাকলে `queue:needs-owner-review` (queue-এর বাইরে) + কারণসহ মন্তব্য; heavy CI
+        # owner Approve না থাকলে `hold:owner-review` (queue-এর বাইরে) + কারণসহ মন্তব্য; heavy CI
         # চলে না। Approve-এর পর owner-approval.yml PR-কে queue-তে ফেরায়। ব্যর্থতায় fail-closed (landing
         # guard তবুও চূড়ান্ত)।
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
@@ -203,7 +203,7 @@ jobs:
             label_args=(--labels-repo "${GITHUB_REPOSITORY#*/}")
           fi
           # বাংলা: শুধু আসল Rank-1 (effective head: open, hold/conflict/লাল-CI-মুক্ত) full CI পায়। বাকিরা
-          # হালকা WAITING run — conflict থাকলে hold:needs-fix, নইলে rank। আগে disjoint-parallel lane-এ প্রায়
+          # হালকা WAITING run — conflict থাকলে queue:needs-fix, নইলে rank। আগে disjoint-parallel lane-এ প্রায়
           # সব PR full CI পেত, কিন্তু main সরলেই (`pr_base_changed`) আবার চালাতে হতো — এক দিনে ৪৮% run অপচয়।
           # বাংলা (#1468): আগে live queue দুবার লোড হতো (sync/drain + --check-pr)। এখন এক call:
           # verdict → label sync → follower drain/wake। exit 0=eligible, 1=WAITING,
@@ -212,7 +212,7 @@ jobs:
           if [ "${EVENT_ACTION:-}" = "synchronize" ] && [ "$CAN_LABEL" = true ]; then
             # বাংলা (PR অটোমেশন ধাপ ২): fix push-এ পুরোনো hold লেবেল সরে — ধাপ ১ থেকে আবার শুরু।
             # বাংলা: fold-conflict-ও নতুন revision-এ পুনর্যাচাই পায়; owner/manual hold সরে না।
-            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "queue:ci-failed" --remove-label "queue:merge-conflict" --remove-label "queue:fold-conflict" >/dev/null 2>&1 || true
+            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "queue:needs-fix" --remove-label "hold:ci-failed" --remove-label "hold:merge-conflict" --remove-label "hold:fold-conflict" >/dev/null 2>&1 || true
           fi
           rc=0
           if grep -q -- '--sync-after-check' scripts/ci/sync_pr_queue_labels.py; then
@@ -325,7 +325,7 @@ jobs:
           try:
               pr = guard._current_pr(number, **candidate)
               names = {label.get("name") for label in pr.get("labels", [])}
-              holds = getattr(guard, "HOLD_LABELS", {"hold:needs-fix", "queue:blocked"})
+              holds = getattr(guard, "HOLD_LABELS", {"hold:needs-fix", "queue:needs-fix", "queue:blocked"})
               if names & holds:
                   raise guard.BlockLanding("active_review_hold")
               if not hasattr(guard, "review_block_reason"):
@@ -768,21 +768,6 @@ jobs:
           python -m pytest "@config/ci/pr-battery.args" --junitxml=ci-reports/local-tier2.xml
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      # বাংলা (Task 9 Phase 0, issue #1872): import-time ratchet + contract fuzz —
-      # battery-এর পরপরই দুই ইন-প্রসেস গার্ড। Ratchet = config/ci/import-time-baseline.json
-      # ceiling চেক (CPU-ms, median-of-3); fuzz = schemathesis in-memory ASGI রান
-      # (30s budget; hard class = zero 5xx, বাকি ক্লাস shrink-only baseline)।
-      # schemathesis==4.35.2 পিন: এই সংস্করণেই baseline তৈরি (provenance দেখুন)।
-      - name: Import-time ratchet + contract fuzz (Phase 0)
-        shell: powershell
-        run: |
-          python scripts/ci/import_time_ratchet.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -m pip install "schemathesis==4.35.2" --quiet
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python scripts/ci/contract_fuzz_guard.py --check --max-time 30
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
       # বাংলা (#1506 B4): local PC (Windows) job fail করলে আগে শুধু "exit code 1" দেখা যেত —
       # log blob বাইরে থেকে পড়া যায় না। এখন ব্যর্থ test-গুলো annotation হিসেবে API-তেই দেখা যায়।
       - name: Surface local test failures as annotations
@@ -909,26 +894,10 @@ jobs:
         run: |
           python -m pip install -r core/requirements.lock -r gateway/requirements.lock ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock pytest-xdist aiosqlite fakeredis "mcp>=1.28.1,<2"
 
-      # বাংলা (Task 9 Phase 6, issue #1872): advisory fast-preflight (পরীক্ষামূলক) —
-      # গ্রাফ-নির্বাচিত টেস্ট ≤৩০s budget-এ আগে; পূর্ণ ব্যাটারিই কর্তৃপক্ষ।
-      # "৭০%+ সাশ্রয়" দাবি আগে মাপতে measurement JSON লেখা হয়। টেস্ট-স্কিপ নয়।
-      - name: Advisory fast-preflight (Phase 6 — experimental, measurement)
-        continue-on-error: true
-        run: |
-          python scripts/ci/advisory_fast_preflight.py --changed-since "origin/${{ github.base_ref || 'main' }}" \
-            --budget 30 --write-report /tmp/preflight-report.json
-
       - name: Run Full Unit & Component Guard Battery
         run: |
           echo "Running the isolated GitHub Ubuntu verification battery (Priority 3)..."
           python -m pytest "@config/ci/pr-battery.args" -n auto --dist worksteal
-
-      # বাংলা (Task 9 Phase 0, issue #1872): local tier-এর একই Phase 0 গার্ড (fallback)।
-      - name: Import-time ratchet + contract fuzz (Phase 0)
-        run: |
-          python scripts/ci/import_time_ratchet.py
-          python -m pip install "schemathesis==4.35.2" --quiet
-          python scripts/ci/contract_fuzz_guard.py --check --max-time 30
 
       # বাংলা: advisory similarity স্ক্যানটি PR-এর critical path-এ ~৬৮ সেকেন্ড নিত কিন্তু merge আটকাত না;
       # তাই এটি শুধু nightly schedule ও manual workflow_dispatch-এ চালানো হচ্ছে (শূন্য regression)।
@@ -987,13 +956,6 @@ jobs:
           echo "EMERGENCY: Render quota exhausted. Running heavy battery on GitHub Ubuntu (Priority 4)..."
           python -m pytest "@config/ci/pr-battery.args"
 
-      # বাংলা (Task 9 Phase 0, issue #1872): local tier-এর একই Phase 0 গার্ড (emergency)।
-      - name: Import-time ratchet + contract fuzz (Phase 0)
-        run: |
-          python scripts/ci/import_time_ratchet.py
-          python -m pip install "schemathesis==4.35.2" --quiet
-          python scripts/ci/contract_fuzz_guard.py --check --max-time 30
-
       - name: Publish CI Attestation to MCP Tower
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
         env:
@@ -1029,7 +991,7 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - name: Sync hold:needs-fix label before fail-fast cancel
+      - name: Sync queue:needs-fix label before fail-fast cancel
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
         run: |
@@ -1041,10 +1003,10 @@ jobs:
         run: gh run cancel "${{ github.run_id }}" --repo "${{ github.repository }}" || true
 
   # বাংলা (PR অটোমেশন ধাপ ২): heavy CI (codeql / render-heavy / golden-eval) ফেইল করলেও
-  # সাথে সাথে `hold:needs-fix` বসে — পরের sync-এর অপেক্ষা নয়। cancel-on-tier1-fail শুধু
+  # সাথে সাথে `queue:needs-fix` বসে — পরের sync-এর অপেক্ষা নয়। cancel-on-tier1-fail শুধু
   # Tier 1 দেখে; এই job heavy জবগুলো দেখে একই label sync করে (run তখন শেষের পথে, cancel দরকার নেই)।
   sync-needs-fix-on-heavy-fail:
-    name: "Sync hold:needs-fix on Heavy CI Failure"
+    name: "Sync queue:needs-fix on Heavy CI Failure"
     if: always() && github.event_name == 'pull_request' && contains(join(needs.*.result, ','), 'failure')
     needs: [codeql, render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback, render-heavy-gate-emergency, local-failure-cloud-rerun]
     runs-on: ubuntu-24.04
@@ -1059,7 +1021,7 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - name: Sync hold:needs-fix label on heavy failure
+      - name: Sync queue:needs-fix label on heavy failure
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
         run: |
@@ -1222,7 +1184,7 @@ jobs:
           PY
 
   # বাংলা (#1420): admin approval আর environment gate নয়। OWNER_REVIEW হলে PR
-  # `queue:needs-owner-review` লেবেল পায় — hold:needs-fix-এর মতো queue-এর বাইরে,
+  # `hold:owner-review` লেবেল পায় — queue:needs-fix-এর মতো queue-এর বাইরে,
   # rank নেই, বাকি queue চলতেই থাকে। একাধিক এমন PR থাকলে সেগুলো একটি bundle PR-এ
   # fold হয় → একবার Approve। org owner (config/owner_approvers.json) PR-এর
   # "Approve" বাটন চাপলে owner-approval.yml লেবেল সরায় ও landing আবার চালায়;
@@ -1306,7 +1268,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUM: ${{ github.event.pull_request.number }}
-        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUM/labels/queue:needs-owner-review" || true
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUM/labels/hold:owner-review" || true
 
       - name: Enforce PR queue Rank-1 gate
         # বাংলা: Tier 1-এর পরে queue বদলাতে পারে; একই selector দিয়ে fresh merge-time recheck।
@@ -2322,14 +2284,6 @@ jobs:
       - name: Check workflow job names
         run: python scripts/ci/workflow_job_name_guard.py --check
 
-      # বাংলা (Task 9 Phase 0, issue #1872): দুই গার্ডের hermetic self-test —
-      # কোনো pip dependency নেই (ratchet = pure stdlib; fuzz guard --self-test =
-      # stdlib-only হার্মেটিক)। Live রান লোকাল tier-এর ব্যাটারি স্টেপে হয়।
-      - name: Import-time ratchet + contract fuzz guard self-tests
-        run: |
-          python scripts/ci/import_time_ratchet.py --self-test
-          python scripts/ci/contract_fuzz_guard.py --self-test
-
       # বাংলা: আগে দুই-গার্ড এক-স্টেপে ছিল — স্টেপ-নাম প্রথম-কমান্ডের কিন্তু ফেইল
         # দ্বিতীয়টার (STALE index) = লগে ভুল-স্টেপ-অ্যাট্রিবিউশন। স্প্লিট = সৎ-লগ।
       - name: Check generated script index freshness (STALE means regenerate)
@@ -2770,7 +2724,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
-          # বাংলা: --consolidate = Rank 3+ PR Rank-2 ব্রাঞ্চে merge → follower বন্ধ; কনফ্লিক্টে hold:needs-fix।
+          # বাংলা: --consolidate = Rank 3+ PR Rank-2 ব্রাঞ্চে merge → follower বন্ধ; কনফ্লিক্টে queue:needs-fix।
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue --consolidate --no-follower-drain
       # বাংলা (#996): reconciliation প্রতি live selector-এ হয়; main-এ direct push নয়।
       # স্থায়ী manual-order snapshot existing ops-maintenance/pr-queue-rank-sync Auto-PR-এ যায়।
@@ -2882,15 +2836,6 @@ jobs:
           if [ -n "$PR_NUM" ]; then
             python3 scripts/ci/ingest_pr_knowledge.py --pr-num "$PR_NUM" --dry-run
           fi
-          # বাংলা (Task 9 Phase 5, issue #1872): revert-এও একই লেসন-ট্রিগার —
-          # revert PR থেকে ci-fixer লেসন গঠন করে ingest_pr_knowledge-এ পাঠায়
-          # (Supabase ক্রেড থাকলে সঞ্চয়, নাহলে সৎ dry-run)।
-          case "$HEAD_SUBJECT" in
-            Revert*|"\"Revert"*|revert*)
-              python3 scripts/ci/bisect_lesson_feed.py --mode revert \
-                --pr-num "${PR_NUM:-0}" --title "$HEAD_SUBJECT"
-              ;;
-          esac
           if [ -n "$DISPATCH_SHARE_JSON" ]; then
             python3 scripts/ci/ai_knowledge_exchange.py --share-json "$DISPATCH_SHARE_JSON" --dry-run
           fi

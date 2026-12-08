@@ -123,7 +123,7 @@ def test_approval_workflow_runs_main_script_only_for_held_prs():
     assert list(wf[True]) == ["pull_request_review"]
     job = wf["jobs"]["release-owner-hold"]
     assert "github.event.review.state == 'approved'" in job["if"]
-    assert "queue:needs-owner-review" in job["if"]
+    assert "hold:owner-review" in job["if"]
     assert "environment" not in job
     assert job["steps"][0]["with"]["ref"] == "main"
     assert not any("gh pr merge" in step.get("run", "") for step in job["steps"])

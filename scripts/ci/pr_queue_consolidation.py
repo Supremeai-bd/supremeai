@@ -24,15 +24,15 @@ ORG = "Supremeai-bd"
 DIFF_LIMIT = 100_000
 DIFF_BUDGET = DIFF_LIMIT - 1
 MAX_FOLDS_PER_RUN = 5
-FOLD_CONFLICT_LABEL = "queue:fold-conflict"
-NEEDS_FIX_LABEL = "hold:needs-fix"
+FOLD_CONFLICT_LABEL = "hold:fold-conflict"
+NEEDS_FIX_LABEL = "queue:needs-fix"
 CONSOLIDATED_LABEL = "queue:consolidated"
 BATCH_HOST_LABEL = "queue:batch-host"
 OPT_OUT_LABEL = "queue:no-consolidate"
 # বাংলা (#1420): admin PR routine PR-এ fold হয় না — owner_approval.py-এর নিজস্ব bundle আছে।
 OTHER_HOLDS = {
-    "hold:needs-fix", "queue:blocked", "queue:needs-owner-review", "queue:ci-failed",
-    "queue:ci-pending", "queue:merge-conflict", NEEDS_FIX_LABEL, FOLD_CONFLICT_LABEL,
+    "hold:needs-fix", "queue:blocked", "hold:owner-review", "hold:ci-failed",
+    "queue:ci-pending", "hold:merge-conflict", NEEDS_FIX_LABEL, FOLD_CONFLICT_LABEL,
 }
 BOT_AUTHORS = {"dependabot", "dependabot[bot]", "app/dependabot"}
 # বাংলা: CI-স্বাস্থ্য — লাল PR কখনো fold নয় (#1293 লাল অবস্থায় #1289-এ fold হয়ে base-কে লাল করেছিল)।
@@ -388,7 +388,7 @@ def consolidate(
         elif result == "conflict":
             if FOLD_CONFLICT_LABEL not in meta[follower]["labels"]:
                 _relabel(repo, follower, sorted({*labels, NEEDS_FIX_LABEL, FOLD_CONFLICT_LABEL}))
-                _comment(repo, follower, f"⚠️ #{base}-এ consolidate করতে গিয়ে merge conflict — `hold:needs-fix`। "
+                _comment(repo, follower, f"⚠️ #{base}-এ consolidate করতে গিয়ে merge conflict — `queue:needs-fix`। "
                                          "কনফ্লিক্ট মিটিয়ে push করলে নতুন revision পুনর্যাচাই করে আবার চেষ্টা হবে।")
             report["conflict"].append(tag)
         else:

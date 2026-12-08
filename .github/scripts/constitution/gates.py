@@ -83,9 +83,9 @@ DEFAULT_PREDECESSOR_POLICY = {
     "group_dependencies": {
         "foundation-closeout": "pipeline-governance",
     },
-    "hold_label": "queue:hold",
+    "hold_label": "hold:needs-fix",
     "group_branch_prefix": "group/",
-    # বাংলা (#1580 rules-reorg ধাপ ২): বর্তমান queue `queue:hold` মানে না (sync_pr_queue_labels.HOLD_LABELS)
+    # বাংলা (#1580 rules-reorg ধাপ ২): বর্তমান queue `hold:needs-fix` মানে না (sync_pr_queue_labels.HOLD_LABELS)
     # — তাই rules.yml-এ false: predecessor খোলা থাকলে লেবেল থাকুক বা না থাকুক BLOCK।
     "hold_satisfies_gate": True,
     "api_unavailable": "advisory",
@@ -1104,7 +1104,7 @@ def check_predecessor_hold(
     # বাংলা মন্তব্য: Predecessor Group Merge Hold Law:
     # যদি কোনো PR-এর গ্রুপ অন্য কোনো পূর্ববর্তী গ্রুপের ওপর নির্ভরশীল হয়
     # এবং সেই পূর্ববর্তী গ্রুপ এখনো সম্পূর্ণ না হয়ে থাকে (unmerged),
-    # তবে এই PR-এ অবশ্যই 'queue:hold' লেবেল থাকতে হবে।
+    # তবে এই PR-এ অবশ্যই 'hold:needs-fix' লেবেল থাকতে হবে।
     """
     if not group_name:
         return True, "PR does not belong to a group sequence"
@@ -1114,10 +1114,10 @@ def check_predecessor_hold(
     if not pred:
         return True, f"group '{group_name}' has no predecessor dependencies"
 
-    hold_label = policy.get("hold_label", "queue:hold")
+    hold_label = policy.get("hold_label", "hold:needs-fix")
     if pred_unmerged:
         if not policy.get("hold_satisfies_gate", True):
-            # বাংলা: queue `queue:hold` মানে না — লেবেল দিয়ে নয়, predecessor শেষ হওয়া পর্যন্ত merge BLOCK।
+            # বাংলা: queue `hold:needs-fix` মানে না — লেবেল দিয়ে নয়, predecessor শেষ হওয়া পর্যন্ত merge BLOCK।
             return False, f"predecessor group '{pred}' not yet merged to main — wait until it lands"
         if has_hold_label:
             return True, f"predecessor group '{pred}' in-flight; PR correctly held by '{hold_label}'"
@@ -1176,7 +1176,7 @@ def run_predecessor_gate(
     if not pred:
         return gate_result("Predecessor Gate", True, f"group '{group_name or 'none'}' has no predecessor constraint")
 
-    hold_label = pol.get("hold_label", "queue:hold")
+    hold_label = pol.get("hold_label", "hold:needs-fix")
     has_hold = hold_label in lbl_names
 
     # Check if predecessor group is unmerged

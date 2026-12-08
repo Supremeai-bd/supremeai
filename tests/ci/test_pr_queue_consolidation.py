@@ -37,7 +37,7 @@ def test_forks_dependabot_drafts_mirror_and_holds_are_excluded():
         1: _meta(), 2: _meta(),
         3: _meta(fork=True), 4: _meta(author="app/dependabot"), 5: _meta(head="dependabot/npm/x"),
         6: _meta(draft=True), 7: _meta(head="mirror/private-to-public"), 8: _meta(labels=["queue:no-consolidate"]),
-        9: _meta(labels=["hold:needs-fix"]), 10: _meta(labels=["queue:ci-failed"]), 11: _meta(),
+        9: _meta(labels=["hold:needs-fix"]), 10: _meta(labels=["queue:needs-fix"]), 11: _meta(),
     }
     entries = _entries(*range(1, 12))
     entries.insert(5, {"pr": 99, "repo": "supremeai-public", "status": "open"})  # other repo ignored
@@ -46,7 +46,7 @@ def test_forks_dependabot_drafts_mirror_and_holds_are_excluded():
 
 def test_rolling_base_switches_near_budget_and_conflicted_pr_never_becomes_base():
     meta = {1: _meta(), 2: _meta(60_000), 3: _meta(35_000), 4: _meta(10_000), 5: _meta(4_000),
-            6: _meta(labels=["queue:fold-conflict", "hold:needs-fix"]), 7: _meta(size=None)}
+            6: _meta(labels=["hold:fold-conflict", "queue:needs-fix"]), 7: _meta(size=None)}
     plan = pqc.plan_consolidation(_entries(1, 2, 3, 4, 5, 6, 7), "supremeai", meta)
     # বাংলা: 2(60k)+3(35k)=95k; +4(10k)>=100k → 4 নতুন host; অজানা size বাদ।
     assert plan == [(2, 3), (4, 5)]
@@ -65,7 +65,7 @@ def test_consolidate_closes_on_success_and_holds_on_conflict(monkeypatch):
     assert report == {"folded": ["supremeai#3→#2"], "conflict": ["supremeai#4→#2"], "error": []}
     put = {path: payload["labels"] for method, path, payload in calls if method == "PUT"}
     assert put["repos/Supremeai-bd/supremeai/issues/3/labels"] == ["bug", "queue:consolidated"]
-    assert put["repos/Supremeai-bd/supremeai/issues/4/labels"] == ["hold:needs-fix", "queue:fold-conflict"]
+    assert put["repos/Supremeai-bd/supremeai/issues/4/labels"] == ["hold:fold-conflict", "queue:needs-fix"]
     assert ("PATCH", "repos/Supremeai-bd/supremeai/pulls/3", {"state": "closed"}) in calls
     assert not any(path.endswith("pulls/4") for _, path, _ in calls)  # conflict → কখনো বন্ধ নয়
 
@@ -73,12 +73,12 @@ def test_consolidate_closes_on_success_and_holds_on_conflict(monkeypatch):
 def test_label_plan_drops_rank_for_fold_conflict_marker():
     entries = _entries(1, 2, 3)
     plan = labels_mod.build_label_plan(entries, {
-        ("supremeai", 3): ["queue:fold-conflict", "hold:needs-fix"],
+        ("supremeai", 3): ["hold:fold-conflict", "queue:needs-fix"],
         ("supremeai", 2): [],
     })
     assert ("supremeai", 3) not in plan["set"]  # already exact: needs-fix + marker, no rank
     assert plan["set"][("supremeai", 2)] == ["queue:rank-2"]
-    assert "queue:fold-conflict" in labels_mod.HOLD_LABELS
+    assert "hold:fold-conflict" in labels_mod.HOLD_LABELS
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -311,10 +311,10 @@ def test_strict_100000_boundary_and_rolling_groups(total, expected):
 
 @pytest.mark.parametrize("bad", [
     {"mergeable": "CONFLICTING"}, {"mergeable": "UNKNOWN"}, {"mergeable": None},
-    {"labels": ["queue:needs-owner-review"]}, {"labels": ["queue:ci-failed"]},
-    {"labels": ["queue:ci-pending"]}, {"labels": ["queue:merge-conflict"]},
+    {"labels": ["hold:owner-review"]}, {"labels": ["hold:ci-failed"]},
+    {"labels": ["queue:ci-pending"]}, {"labels": ["hold:merge-conflict"]},
     {"labels": ["queue:blocked"]}, {"labels": ["hold:manual"]},
-    {"labels": ["queue:fold-conflict", "hold:needs-fix"]}, {"labels": ["queue:fold-conflict"]},
+    {"labels": ["hold:fold-conflict", "queue:needs-fix"]}, {"labels": ["hold:fold-conflict"]},
     {"ci": "failed"}, {"ci": "stale"}, {"ci": "unknown"}, {"ci": None},
     {"size": None}, {"size": -1}, {"size": "1000"}, {"size": True}, {"size": 100_000},
     {"labels": ["queue:rank-1"]}, {"state": "CLOSED"}, {"state": "MERGED"}, {"base": "develop"},
@@ -382,7 +382,7 @@ def test_new_hold_after_planning_prevents_fold_or_close(monkeypatch):
         reads += 1
         result = {p: dict(meta[p]) for p in prs}
         if reads > 1:
-            result[3]["labels"] = ["queue:needs-owner-review"]
+            result[3]["labels"] = ["hold:owner-review"]
         return result
 
     report = pqc.consolidate(_entries(1, 2, 3), "supremeai", collector=collect,
@@ -573,8 +573,8 @@ def test_fix_push_resets_system_fold_hold_but_not_approval_or_manual_hold(tmp_pa
     if should_clear:
         args = output.read_text().splitlines()
         removed = {args[i + 1] for i, value in enumerate(args) if value == "--remove-label"}
-        assert removed == {"queue:ci-failed", "queue:merge-conflict", "queue:fold-conflict"}
-        assert "queue:needs-owner-review" not in removed and "hold:needs-fix" not in removed
+        assert removed == {"queue:needs-fix", "hold:ci-failed", "hold:merge-conflict", "hold:fold-conflict"}
+        assert "hold:owner-review" not in removed and "hold:needs-fix" not in removed
 
 
 @pytest.mark.parametrize("attack_path", ["scripts/ops/generate_script_index.py", "scripts/lib/__init__.py",

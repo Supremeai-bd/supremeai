@@ -4,7 +4,7 @@
 বাংলা: config/pr_pipeline_queue.yaml-এর rank (তালিকা-অবস্থান) প্রতিটি খোলা PR-এ
 `queue:rank-<N>` label-এ প্রকাশ করে — admin HITL-অনুমোদন rank-অনুসারে করতে পারেন
 (rules.yml :: pr_pipeline_policy.rank_visibility_labels)। needs-fix/blocked-স্ট্যাটাস
-`hold:needs-fix`/`queue:blocked` label-এও দৃশ্যমান। কিউ-বহির্ভূত PR-থেকে পুরনো
+`queue:needs-fix`/`queue:blocked` label-এও দৃশ্যমান। কিউ-বহির্ভূত PR-থেকে পুরনো
 queue:* label সরে। Pure-কোর টেস্টেবল: tests/ci/test_pr_queue_rank_sync.py।
 
 লাইভ-অটো-র‍্যাঙ্ক (pr_queue_reconcile_from_live): হাতে-লেখা স্ট্যাটিক তালিকার
@@ -31,19 +31,19 @@ from typing import Any
 QUEUE_PATH = "config/pr_pipeline_queue.yaml"
 RANK_PREFIX = "queue:rank-"
 STATUS_LABELS = {
-    "needs-fix": "hold:needs-fix",
-    "ci-failed": "queue:ci-failed",
+    "needs-fix": "queue:needs-fix",
+    "ci-failed": "hold:ci-failed",
     "ci-pending": "queue:ci-pending",
-    "merge-conflict": "queue:merge-conflict",
+    "merge-conflict": "hold:merge-conflict",
     "needs-update": "queue:needs-update",
     "blocked": "queue:blocked",
 }
 KNOWN_REPOS = ("supremeai", "supremeai-public")
 RANK_COLOR = "1d76db"
 STATUS_COLOR = "d93f0b"
-# বাংলা: consolidation-কনফ্লিক্ট মার্কার — থাকলে rank-label সরে, শুধু hold:needs-fix থাকে।
-FOLD_CONFLICT_LABEL = "queue:fold-conflict"
-NEEDS_OWNER_REVIEW_LABEL = "queue:needs-owner-review"
+# বাংলা: consolidation-কনফ্লিক্ট মার্কার — থাকলে rank-label সরে, শুধু queue:needs-fix থাকে।
+FOLD_CONFLICT_LABEL = "hold:fold-conflict"
+NEEDS_OWNER_REVIEW_LABEL = "hold:owner-review"
 
 
 def load_queue(path: str = QUEUE_PATH) -> list[dict]:
@@ -142,8 +142,8 @@ def build_label_plan(
         existing = pr_labels.get(key, ())
         if _rank_ineligible(entry, existing) or holders[group_of[key]] != key:
             want[key] = {lbl for lbl in desired_labels(entry, 0) if not lbl.startswith(RANK_PREFIX)}
-            if FOLD_CONFLICT_LABEL in existing or STATUS_LABELS["needs-fix"] in existing:
-                want[key].add(STATUS_LABELS["needs-fix"])  # fold-conflict / manual hold = hold:needs-fix
+            if FOLD_CONFLICT_LABEL in existing:
+                want[key].add(STATUS_LABELS["needs-fix"])  # fold-conflict = needs-fix (আগের আচরণ অক্ষত)
         else:
             position += 1
             want[key] = desired_labels(entry, position)
@@ -399,14 +399,14 @@ def queue_head(entries: list[dict]) -> dict | None:
 
 
 FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED"}
-HOLD_LABELS = {"hold:needs-fix", "queue:ci-failed", "queue:ci-pending", "queue:merge-conflict", "queue:blocked", FOLD_CONFLICT_LABEL, NEEDS_OWNER_REVIEW_LABEL}
+HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "hold:ci-failed", "queue:ci-pending", "hold:merge-conflict", "queue:blocked", FOLD_CONFLICT_LABEL, NEEDS_OWNER_REVIEW_LABEL}
 AUTO_CONFLICT_NOTE_PREFIX = "auto-hold:"
 AUTO_CONFLICT_FIX_NOTE = "auto-hold: merge conflict with base branch — resolve conflict to resume auto-merge"
 AUTO_CI_FIX_NOTE = "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
 AUTO_CI_PENDING_FIX_NOTE = "auto-hold: current-head CI recovery verification pending"
-AUTO_UNKNOWN_FIX_NOTE = "auto-hold: live PR state unavailable — previous hold:needs-fix kept until it can be re-checked"
-# বাংলা: human/owner hold — effective head নির্ণয়ে এগুলো থাকলে PR বাদ। queue:ci-failed/merge-conflict লেবেল ইচ্ছাকৃতভাবে
-# নেই: সেগুলো system-managed, প্রতি sync-এ live অবস্থা (conflict/CI) থেকে নতুন করে status হিসেবে গণনা হয়;
+AUTO_UNKNOWN_FIX_NOTE = "auto-hold: live PR state unavailable — previous queue:needs-fix kept until it can be re-checked"
+# বাংলা: human/owner hold — effective head নির্ণয়ে এগুলো থাকলে PR বাদ। `queue:needs-fix` লেবেল ইচ্ছাকৃতভাবে
+# নেই: সেটা system-managed, প্রতি sync-এ live অবস্থা (conflict/CI) থেকে নতুন করে status হিসেবে গণনা হয়;
 # fix push-এর পর পুরনো লেবেল থাকলেও PR যেন head হতে পারে।
 HEAD_HOLD_LABELS = {"hold:needs-fix", "queue:blocked", FOLD_CONFLICT_LABEL, NEEDS_OWNER_REVIEW_LABEL}
 _UNKNOWN_MERGEABLE_RETRIES = 3
@@ -480,7 +480,7 @@ def _pr_live_meta(repo: str, pr_num: int) -> tuple[set[str] | None, str, bool]:
             if mergeable != "UNKNOWN" or attempt + 1 >= _UNKNOWN_MERGEABLE_RETRIES:
                 return files, mergeable, ci_failed
         except Exception as exc:
-            # বাংলা: অজানা অবস্থা = (None, "", False); quarantine আগের hold:needs-fix বহাল রাখে।
+            # বাংলা: অজানা অবস্থা = (None, "", False); quarantine আগের queue:needs-fix বহাল রাখে।
             print(f"::warning::{repo}#{pr_num}: live PR state পড়া গেল না ({type(exc).__name__})", file=sys.stderr)
             return None, "", False
         if _UNKNOWN_MERGEABLE_SLEEP > 0:
@@ -593,13 +593,13 @@ def quarantine_conflicting_entries(
     meta_cache: dict[tuple[str, int], tuple[set[str] | None, str, bool]] | None = None,
     pr_labels: dict[tuple[str, int], list[str]] | None = None,
 ) -> dict[str, list[str]]:
-    """বাংলা মন্তব্য: কনফ্লিক্ট থাকা যেকোনো PR-কে স্বয়ংক্রিয়ভাবে status='needs-fix' (hold:needs-fix hold)
+    """বাংলা মন্তব্য: কনফ্লিক্ট থাকা যেকোনো PR-কে স্বয়ংক্রিয়ভাবে status='needs-fix' (queue:needs-fix hold)
     করে হোল্ডে পাঠায়, এবং কনফ্লিক্ট সমাধান হয়ে MERGEABLE হলে স্বয়ংক্রিয় হোল্ড খুলে status='open' করে।
     ম্যানুয়াল fix_note (যেটি auto-hold: দিয়ে শুরু নয়) কখনোই মোছা হয় না।
     """
     # বাংলা — label-flapping fix (#1513 প্রমাণ, ২০২৬-১২-০৩): live state পড়া না গেলে (gh timeout/API
     # ত্রুটি) লাল-CI PR "সুস্থ" গণ্য হয়ে rank পেত (20:04 rank-1, 20:07 rank-2), পরের সফল পড়ায় আবার
-    # needs-fix — ওলটপালট। এখন অজানা অবস্থায় বর্তমান hold:needs-fix থাকলে hold বহাল (প্রমাণ ছাড়া মুক্তি নয়)।
+    # needs-fix — ওলটপালট। এখন অজানা অবস্থায় বর্তমান queue:needs-fix থাকলে hold বহাল (প্রমাণ ছাড়া মুক্তি নয়)।
     quarantined: list[str] = []
     released: list[str] = []
     for entry in entries:
@@ -920,7 +920,7 @@ def build_flight_deck(entries: list[dict[str, Any]], candidate_files: set[str]) 
 def recover_stale_ci(repo: str, dry: bool = False) -> int:
     """বাংলা: failed PR-কে main দিই, green/approval নয়; unknown ও manual hold অপরিবর্তিত।"""
     target = f"Supremeai-bd/{repo}"
-    candidates = _gh(["api", f"repos/{target}/issues?state=open&labels=queue:ci-failed&per_page=100"])
+    candidates = _gh(["api", f"repos/{target}/issues?state=open&labels=hold:ci-failed&per_page=100"])
     # বাংলা: PR payload-এর base.sha পুরোনো merge-base হতে পারে; live main ref-ই SSOT।
     base = _gh(["api", f"repos/{target}/git/ref/heads/main", "--jq", ".object.sha"]).strip()
     if not re.fullmatch(r"[0-9a-f]{40}", base):
@@ -939,9 +939,9 @@ def recover_stale_ci(repo: str, dry: bool = False) -> int:
                 or pr.get("mergeable") is not True
                 or pr["base"]["ref"] != "main"
                 or pr["head"]["repo"]["full_name"] != target
-                or "queue:ci-failed" not in labels
+                or "hold:ci-failed" not in labels
                 or labels & HEAD_HOLD_LABELS
-                or any(label.startswith("hold:") for label in labels)
+                or any(label.startswith("hold:") and label != "hold:ci-failed" for label in labels)
                 or not re.fullmatch(r"[0-9a-f]{40}", sha)
             ):
                 continue
@@ -1021,7 +1021,7 @@ def main() -> int:
     q_report = quarantine_conflicting_entries(entries, meta_cache, pr_labels)
     if q_report["quarantined"]:
         print(
-            f"::notice::Auto-hold (hold:needs-fix): কনফ্লিক্ট থাকায় হোল্ডে পাঠানো হয়েছে — {', '.join(q_report['quarantined'])}",
+            f"::notice::Auto-hold (queue:needs-fix): কনফ্লিক্ট থাকায় হোল্ডে পাঠানো হয়েছে — {', '.join(q_report['quarantined'])}",
             file=sys.stderr,
         )
     if q_report["released"]:

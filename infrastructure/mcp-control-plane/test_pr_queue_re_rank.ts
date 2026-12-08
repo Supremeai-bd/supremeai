@@ -192,15 +192,15 @@ async function main(): Promise<void> {
   assert.equal(own.lane, "bridge", "agent-এর explicit lane auto-reconcile-এর জেনেরিক 'agent' দিয়ে ওভাররাইট হয়নি");
 
   // বাংলা (2026-12-03 বাগ): needs-fix/blocked/admin-hold PR rank পায় না, rank ক্রমিক,
-  // queue:needs-owner-review কখনো মোছে না, পুরনো rank বদলে যায়।
+  // hold:owner-review কখনো মোছে না, পুরনো rank বদলে যায়।
   const mk = (pr: number, status: PrQueueEntry["status"]): PrQueueEntry =>
     ({ pr, repo: "supremeai", level: 1, lane: "bridge", status, reason: "t" } as PrQueueEntry);
   const plan = planQueueLabels(
     [mk(1, "needs-fix"), mk(2, "open"), mk(3, "open"), mk(4, "blocked"), mk(5, "open")],
-    [["queue:rank-1", "bug"], ["queue:needs-owner-review", "queue:rank-2"], ["queue:rank-9"], [], ["hold:needs-fix"]],
+    [["queue:rank-1", "bug"], ["hold:owner-review", "queue:rank-2"], ["queue:rank-9"], [], ["queue:needs-fix"]],
   );
-  assert.deepEqual(plan[0], ["bug", "hold:needs-fix"], "needs-fix → rank নয়, পুরনো rank মোছে");
-  assert.deepEqual(plan[1], ["queue:needs-owner-review"], "admin-hold অক্ষত, rank নয়");
+  assert.deepEqual(plan[0], ["bug", "queue:needs-fix"], "needs-fix → rank নয়, পুরনো rank মোছে");
+  assert.deepEqual(plan[1], ["hold:owner-review"], "admin-hold অক্ষত, rank নয়");
   assert.deepEqual(plan[2], ["queue:rank-1"], "প্রথম যোগ্য PR = rank-1 (ফাঁক নেই)");
   assert.deepEqual(plan[3], ["queue:blocked"], "blocked → rank নয়");
   assert.deepEqual(plan[4], ["queue:rank-2"], "status open হলে পুরনো needs-fix সরে, পরের rank");

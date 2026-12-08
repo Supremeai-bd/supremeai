@@ -242,17 +242,17 @@ export function applyPrQueueOp(entries: PrQueueEntry[], op: PrQueueOp): PrQueueE
 /** queue:* label যা rank-sync নিজে লেখে — বাকি queue:* (যেমন needs-owner-review) কখনো মোছা যাবে না। */
 const SYNC_OWNED_LABELS = new Set(["hold:needs-fix", "queue:blocked"]);
 /** এই label থাকলে PR admin-hold-এ — queue-এর বাইরে, rank পায় না (CI sync-এর সাথে একই নিয়ম)। */
-export const OWNER_HOLD_LABEL = "queue:needs-owner-review";
+export const OWNER_HOLD_LABEL = "hold:owner-review";
 
 /**
  * কিউ-ক্রম + প্রতিটি PR-এর বর্তমান label থেকে নতুন label-সেট (pure)।
  *
  * বাংলা (2026-12-03 বাগ): আগে তালিকার অবস্থান দেখে সবাইকে queue:rank-N দেওয়া হতো —
  * needs-fix/blocked PR-ও rank পেত, আর সব queue:* মুছে ফেলায় admin-hold
- * (queue:needs-owner-review) উঠে যেত। এখন CI sync (sync_pr_queue_labels.py)-এর মতো:
+ * (hold:owner-review) উঠে যেত। এখন CI sync (sync_pr_queue_labels.py)-এর মতো:
  * - শুধু open ও hold-বিহীন PR rank পায়, rank ক্রমিক (1, 2, 3…) — ফাঁক নেই;
  * - needs-fix/blocked → শুধু status label, rank নয়;
- * - queue:needs-owner-review ও অন্য অপরিচিত queue:* label অক্ষত থাকে।
+ * - hold:owner-review ও অন্য অপরিচিত queue:* label অক্ষত থাকে।
  * Mergeability (conflict) এখানে দেখা হয় না — সেটা CI sync-এর live চেক ধরে।
  */
 export function planQueueLabels(entries: PrQueueEntry[], existing: string[][]): string[][] {

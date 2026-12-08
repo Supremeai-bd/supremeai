@@ -3,8 +3,8 @@
 
 বাংলা মন্তব্য — পুরো প্রবাহ:
   0. `precheck` (PR আসামাত্র, full CI-র আগে): একই admin SSOT; লাগলে early hold।
-  1. trusted-base guard OWNER_REVIEW দিলে `hold`: PR-এ `queue:needs-owner-review`
-     লেবেল (hold:needs-fix-এর মতো queue-এর বাইরে, rank নেই — বাকি queue চলে),
+  1. trusted-base guard OWNER_REVIEW দিলে `hold`: PR-এ `hold:owner-review`
+     লেবেল (queue:needs-fix-এর মতো queue-এর বাইরে, rank নেই — বাকি queue চলে),
      কেন admin লাগবে তার তালিকা একটি মন্তব্যে, তারপর `bundle`।
   2. `bundle`: একাধিক অপেক্ষমাণ admin PR থাকলে সবচেয়ে পুরনোটায় বাকিগুলো fold
      (pr_queue_consolidation.fold_branch) → একটিই PR, একবার Approve।
@@ -30,13 +30,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import tiny_brain_pr_guard as guard
 
-NEEDS_OWNER_REVIEW = "queue:needs-owner-review"
+NEEDS_OWNER_REVIEW = "hold:owner-review"
 CONSOLIDATED = "queue:consolidated"
 HOLD_MARKER = "<!-- owner-approval-hold -->"
 CONFLICT_MARKER = "<!-- owner-bundle-conflict -->"
 PROVENANCE_MARKER = "<!-- owner-approval-provenance -->"
 # বাংলা: এগুলো থাকলে bundle-এ নেওয়া হয় না (নিজস্ব সমস্যা আগে মিটুক)।
-SKIP_LABELS = {"queue:ci-failed", "hold:needs-fix", "queue:blocked", "queue:fold-conflict", "queue:no-consolidate"}
+SKIP_LABELS = {"queue:needs-fix", "hold:ci-failed", "hold:needs-fix", "queue:blocked", "hold:fold-conflict", "queue:no-consolidate"}
 LANDING_JOB = "PR Landing Decision"
 MAX_FOLDS = 5
 
