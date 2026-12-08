@@ -240,7 +240,7 @@ export function applyPrQueueOp(entries: PrQueueEntry[], op: PrQueueOp): PrQueueE
 
 
 /** queue:* label যা rank-sync নিজে লেখে — বাকি queue:* (যেমন needs-owner-review) কখনো মোছা যাবে না। */
-const SYNC_OWNED_LABELS = new Set(["queue:needs-fix", "queue:blocked"]);
+const SYNC_OWNED_LABELS = new Set(["hold:needs-fix", "queue:blocked"]);
 /** এই label থাকলে PR admin-hold-এ — queue-এর বাইরে, rank পায় না (CI sync-এর সাথে একই নিয়ম)। */
 export const OWNER_HOLD_LABEL = "queue:needs-owner-review";
 
@@ -263,7 +263,7 @@ export function planQueueLabels(entries: PrQueueEntry[], existing: string[][]): 
     const held = entry.status === "needs-fix" || entry.status === "blocked" || keep.includes(OWNER_HOLD_LABEL);
     const add: string[] = [];
     if (!held) add.push(`queue:rank-${++rank}`);
-    if (entry.status === "needs-fix") add.push("queue:needs-fix");
+    if (entry.status === "needs-fix") add.push("hold:needs-fix");
     if (entry.status === "blocked") add.push("queue:blocked");
     return [...keep, ...add];
   });

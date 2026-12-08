@@ -82,7 +82,7 @@ def _comment(body: str, *, on_pr: bool = False) -> dict[str, Any]:
 
 def test_local_only_label_events_are_not_relayed():
     expr = _job_if()
-    for label in ("cross-repo-mirror", "possible-duplicate", "queue:rank-2", "queue:needs-fix", "hold:needs-fix"):
+    for label in ("cross-repo-mirror", "possible-duplicate", "queue:rank-2", "hold:needs-fix"):
         for action in ("labeled", "unlabeled"):
             assert _evaluate(expr, _issues(action, label)) is False, (action, label)
 
