@@ -1,7 +1,7 @@
 {
   "_comment": "Guards with no caller, frozen with a reason. Every entry here is a rule nobody enforces. Removing an entry (after wiring the guard) is the desired direction.",
   "_note": "Each entry is a rule nobody enforces. Prefer wiring the guard into run_all_guards.py over adding it here.",
-  "_count": 10,
+  "_count": 11,
   "known_orphans": {
     "check_ci_failures.py": "crashes: needs `gh` auth to list failed runs; not a bare-runner gate",
     "check_required_secrets.py": "`--check` is not one of its phases (\"Unknown phase\"); its phase list needs reading, not a flag guess",
@@ -12,6 +12,7 @@
     "merge_gate.py": "finds real violations on the current tree; adopting it before fixing them would make the roster permanently red",
     "render_build_budget_guard.py": "crashes: needs Render API credentials",
     "service_latency_probe.py": "probes live Render hosts; URLError bare on a runner without egress",
-    "code_diff_scope.py": "library, not a guard: git-diff scope/exclusion helpers imported by new_code_budget_guard.py (audit 2026-12-07). Kept separate because that guard was itself over the 300-line limit it enforces."
+    "code_diff_scope.py": "library, not a guard: git-diff scope/exclusion helpers imported by new_code_budget_guard.py (audit 2026-12-07). Kept separate because that guard was itself over the 300-line limit it enforces.",
+    "pr_queue_recheck_policy.py": "library, not a guard: failed-job pre-recheck and FIFO slot helpers imported by sync_pr_queue_labels.py."
   }
 }

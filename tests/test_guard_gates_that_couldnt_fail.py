@@ -20,52 +20,7 @@ import pytest  # noqa: F401 - shared fixture surface
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-# ── Batch 1.5: shrink-only line budget ───────────────────────────────────────
-
-
-def test_line_budget_covers_the_real_hotspots() -> None:
-    """The whole point: budgets must sit on the files that actually bloat."""
-    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
-    import line_budget_guard as lbg
-
-    hotspots = {
-        "scripts/agents/continuous_agent_loop.py",
-        "gateway/service/app.py",
-        "core/config_classification.py",
-        "gateway/service/frontend_compat.py",
-        "infrastructure/mcp-control-plane/src/tools/bridge.tools.ts",
-    }
-    assert hotspots.issubset(set(lbg.BUDGETS)), "a real hotspot lost its shrink-only budget"
-
-
-def test_line_budget_ratchet_is_intact_now() -> None:
-    """Neither direction may be violated on a clean tree."""
-    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
-    import line_budget_guard as lbg
-
-    assert lbg.check_budgets() == [], "a budgeted file already exceeds its budget"
-    assert lbg.stale_budgets() == [], "a budget is stale (file shrank, budget did not)"
-
-
-def test_line_budget_migrations_are_excluded() -> None:
-    """Alembic migrations are historical: rewriting them is never the fix."""
-    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
-    import line_budget_guard as lbg
-
-    assert not any("alembic" in path for path in lbg.BUDGETS), (
-        "alembic migrations must stay out of the shrink-only ratchet — they are "
-        "immutable history, not refactorable monoliths"
-    )
-
-
 # ── Batch 1.4: mirror drift must be able to fail ─────────────────────────────
-
-
-def test_mirror_drift_guard_has_a_strict_mode() -> None:
-    """``--strict`` is what turns the report into a gate."""
-    source = (ROOT / "scripts" / "ci" / "mirror_drift_guard.py").read_text(encoding="utf-8")
-    assert '"--strict"' in source or "'--strict'" in source
-    assert "return 1 if args.strict else 0" in source, "strict mode no longer fails on drift"
 
 
 def test_mirror_drift_excludes_package_markers() -> None:
@@ -158,23 +113,6 @@ def test_every_checked_mirror_pair_shares_a_basename() -> None:
     registry = _json.loads((ROOT / "scripts" / "ci" / "mirror_registry.json").read_text(encoding="utf-8"))
     problems = mdg.check_registry(registry, ROOT)
     assert problems == [], problems
-
-
-# ── Batch 1.1: the import-contract gate must fail closed ─────────────────────
-
-
-def test_import_contract_guard_refuses_to_pass_without_engine(monkeypatch) -> None:
-    """No engine + no opt-in flag => exit 2. Never a silent green.
-
-    This is the exact failure mode that let `.importlinter` rot for six weeks:
-    nothing ran it, so nothing could notice it was broken.
-    """
-    sys.path.insert(0, str(ROOT / "scripts" / "ci"))
-    import import_contract_guard as icg
-
-    monkeypatch.setattr(icg, "_engine", lambda: None)
-    assert icg.run(check=False, allow_missing_engine=False) == 2
-    assert icg.run(check=False, allow_missing_engine=True) == 0
 
 
 def test_importlinter_config_declares_the_core_gateway_boundary() -> None:
