@@ -6,7 +6,6 @@ Any active workflow_run references, however, must still resolve uniquely.
 from collections import Counter
 from pathlib import Path
 import importlib.util
-import tempfile
 import unittest
 
 import yaml
@@ -41,15 +40,9 @@ class ActiveWorkflowContract(unittest.TestCase):
         self.assertNotIn("js/clear-text-logging", excluded)
         self.assertNotIn("py/incomplete-url-substring-sanitization", excluded)
 
-    def test_slot_registry_extracts_only_explicit_branches(self):
+    def test_slot_registry_exemption_is_retired(self):
         path = ROOT / ".github" / "scripts" / "constitution" / "branch_creation_guard.py"
         spec = importlib.util.spec_from_file_location("branch_guard_contract", path)
         guard = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(guard)
-        with tempfile.TemporaryDirectory() as temp:
-            registry = Path(temp) / "registry.yaml"
-            registry.write_text("slots:\n  - branch: coder-1-fixture\n  - name: no-branch\n  - branch: coder-2-fixture\n", encoding="utf-8")
-            self.assertEqual(guard.slot_registry_branches(registry), {"coder-1-fixture", "coder-2-fixture"})
-            registry.write_text("slots: [", encoding="utf-8")
-            self.assertEqual(guard.slot_registry_branches(registry), set())
-            self.assertEqual(guard.slot_registry_branches(Path(temp) / "absent.yaml"), set())
+        self.assertFalse(hasattr(guard, "slot_registry_branches"))

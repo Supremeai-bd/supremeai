@@ -4,14 +4,14 @@
  * বাংলা: event → কোন role দরকার → heartbeat দেখে online agent → task assign।
  *
  * Core design rules (#1439, pre-set):
- * 1. Agent instance বদলায়, role fixed — slot model (AGENT_SLOT_REGISTRY.yaml)
+ * 1. Agent instance বদলায়, role fixed — role pool model (YAML slot registry অবসর)
  * 2. Inactive agent → SupremeAI (super lane) fallback → human escalate
  * 3. Max retry = 3 per task, তারপর human escalation
  * 4. Routing decision deterministic + auditable (কেন কোন agent পেলো)
  *
  * Registry-driven (no hardcoded vendor/agent identity): role↔slot mapping is
  * derived from slot-name pool prefixes (coder-N, ci-N, …) and the documented
- * legacy slot table mirrored from AGENT_SLOT_REGISTRY.yaml — overridable via
+ * legacy slot table below (this file is its only source) — overridable via
  * the ORCHESTRATOR_ROLE_POOLS env JSON without code changes.
  */
 
@@ -40,8 +40,8 @@ export const ROLE_EVENT_MAP: Record<string, string> = {
 };
 
 /**
- * Legacy slot → lane table — MIRRORED from docs/master_docs/AGENT_SLOT_REGISTRY.yaml
- * (legacy_migration_target pools). Overridable via ORCHESTRATOR_ROLE_POOLS env JSON
+ * Legacy slot → lane table — this code is the source of truth (the planned
+ * AGENT_SLOT_REGISTRY.yaml was retired without ever landing). Overridable via ORCHESTRATOR_ROLE_POOLS env JSON
  * ({"coder": ["agent-3", "agent-6"], ...}) so governance changes need no code edit.
  */
 export const LEGACY_SLOT_ROLES: Record<string, string> = {
