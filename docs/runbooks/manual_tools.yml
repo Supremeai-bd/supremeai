@@ -1,0 +1,271 @@
+# Manual-tools registry — অপারেটর/agent যে টুলগুলো দরকারের সময় হাতে চালায়
+# ============================================================================
+#
+# কেন: কোনো workflow, hook, constitution বা import এগুলো চালায় না, তাই
+# architecture_gap_guardian এগুলোকে "unreachable" দেখাত, যদিও এগুলো আসল
+# কাজের টুল (login, vault, backup, codegen, release)। এই ফাইলটা সেই "হাতে
+# চালানো" entrypoint-এর SSOT; guardian এটাকে protocol dispatcher হিসেবে পড়ে
+# (শুধু `path:` লাইন — বাকি টেক্সট edge তৈরি করে না)।
+#
+# নিয়ম (tests/test_manual_tools_registry.py এগুলো যাচাই করে):
+#   * প্রতিটা entry-তে path, purpose, when, command, help_safe থাকতে হবে;
+#     path ডিস্কে থাকতে হবে, command-এ path থাকতে হবে, duplicate নিষেধ।
+#   * help_safe: true  → `--help` নিরাপদ (argparse/usage আছে, কিছু লেখে না)।
+#     help_safe: false → `--help` দিলেও টুলটা আসল কাজ শুরু করে/ফেল করে —
+#     চালানোর আগে command আর docstring পড়ুন।
+#   * এটা ডাস্টবিন নয়: ভাঙা বা retired টুল এখানে যোগ করবেন না — মুছুন।
+#     dead-code অডিট (#892) প্রতিটা entry হাতে যাচাই করে যোগ করেছে
+#     (docs/reviews/2026-12-07-unreachable-modules-audit.md §২৫)।
+#
+# Categories: browser-session · dev-setup · agent · audit · backup · bridge ·
+#             release · db · codemod · knowledge · ops · security
+
+tools:
+  # ── browser-session: Ghost Tower লোকাল ব্রাউজার লগইন/কুকি ────────────────
+  - path: browser/ghost_tower/check_cookies_status.py
+    category: browser-session
+    purpose: লাইভ Gemini web engine-এর cookie স্বাস্থ্য (মেয়াদ, প্রয়োজনীয় কুকি) যাচাই।
+    when: Gemini web chat 401/লগআউট দেখালে, বা cookie sync-এর পরে।
+    command: python browser/ghost_tower/check_cookies_status.py
+    requires: cryptography; লোকাল cookie store
+    help_safe: false
+  - path: browser/ghost_tower/ghost_bridge_server.py
+    category: browser-session
+    purpose: লোকাল Gemini web-chat bridge server (ব্রাউজার session → HTTP)।
+    when: লোকাল মেশিনে Gemini web chat চালাতে; Windows-এ start_gemini_web_chat.bat এটাই চালায়।
+    command: python browser/ghost_tower/ghost_bridge_server.py
+    requires: uvicorn, playwright; লগইন করা ব্রাউজার profile
+    help_safe: false
+  - path: browser/ghost_tower/launch_manual_login.py
+    category: browser-session
+    purpose: এককালীন ইন্টারঅ্যাক্টিভ Google login (Edge খোলে) — session refresh।
+    when: Ghost Tower session মেয়াদোত্তীর্ণ হলে।
+    command: python browser/ghost_tower/launch_manual_login.py
+    requires: Microsoft Edge; ডেস্কটপ session
+    help_safe: false
+  - path: browser/ghost_tower/login_helper.py
+    category: browser-session
+    purpose: Gemini-তে লগইন (Windows লঞ্চার 1_login_to_gemini.bat)।
+    when: নতুন মেশিনে বা session হারালে।
+    command: python browser/ghost_tower/login_helper.py
+    requires: playwright; ডেস্কটপ session
+    help_safe: false
+  - path: browser/ghost_tower/multi_ai_sso_runner.py
+    category: browser-session
+    purpose: একাধিক AI সাইটে SSO লগইন (Windows লঞ্চার 2_login_to_multi_ai.bat)।
+    when: multi-AI browser lane সেটআপ/refresh করতে।
+    command: python browser/ghost_tower/multi_ai_sso_runner.py
+    requires: playwright; ডেস্কটপ session
+    help_safe: false
+  - path: browser/ghost_tower/sync_cookies_to_infisical.py
+    category: browser-session
+    purpose: লোকাল cookie → Infisical vault export, যাতে সার্ভার-সাইড browser lane একই session পায়।
+    when: লগইন refresh-এর পরে।
+    command: python browser/ghost_tower/sync_cookies_to_infisical.py
+    requires: cryptography; INFISICAL credentials
+    help_safe: false
+  - path: browser/scripts/webbotauth/probe.py
+    category: browser-session
+    purpose: IETF Web Bot Auth (HTTP message signatures) explorer probe — গবেষণা-লেন।
+    when: Web Bot Auth সমর্থন যাচাই/গবেষণায়।
+    command: python browser/scripts/webbotauth/probe.py --help
+    requires: cryptography
+    help_safe: true
+
+  # ── dev-setup ───────────────────────────────────────────────────────────
+  - path: scripts/setup_git_hooks.py
+    category: dev-setup
+    purpose: লোকাল pre-push hook (behind-main চেক + zero-regression gate) ইনস্টল করে।
+    when: রেপো clone করার পর একবার।
+    command: python scripts/setup_git_hooks.py
+    help_safe: false
+  - path: scripts/pre_push_hook.py
+    category: dev-setup
+    purpose: ইনস্টল করা pre_push_shared.sh-এর Python অংশ (staged .py py_compile)।
+    when: hook নিজেই চালায়; হাতে ডিবাগ করতে ফাইলনাম দিন।
+    command: python scripts/pre_push_hook.py core/main.py
+    help_safe: false
+  - path: scripts/security/generate_secrets.py
+    category: dev-setup
+    purpose: .env-এর শুধু খালি entry-তে cryptographically-secure secret বসায়।
+    when: নতুন লোকাল dev setup-এ।
+    command: python scripts/security/generate_secrets.py .env
+    help_safe: true
+
+  # ── agent: agent session টুল ─────────────────────────────────────────────
+  - path: scripts/agents/agent_identity.py
+    category: agent
+    purpose: agent identity CLI (slot/agent-id নিবন্ধন ও যাচাই)।
+    when: agent session শুরুতে identity ঠিক করতে।
+    command: python scripts/agents/agent_identity.py --help
+    help_safe: true
+  - path: scripts/agents/credential_manager.py
+    category: agent
+    purpose: scoped just-in-time credential manager (প্রয়োজনীয় key অডিট/ইস্যু)।
+    when: agent session-এ নির্দিষ্ট scope-এর credential লাগলে।
+    command: python scripts/agents/credential_manager.py --help
+    help_safe: true
+  - path: scripts/agents/heartbeat_ping.py
+    category: agent
+    purpose: agent-side heartbeat (core/agent_heartbeat.py ও tower registry-র ক্লায়েন্ট)।
+    when: লম্বা agent session চলাকালীন liveness জানাতে (বা heartbeat_ping.sh দিয়ে)।
+    command: python scripts/agents/heartbeat_ping.py --slot agent-1 --agent-id NAME --once
+    requires: tower/backend URL ও token
+    help_safe: false
+  - path: scripts/agents/rules_breaker.py
+    category: agent
+    purpose: red-team/pentest স্ক্যানার — নিয়ম-ভাঙা প্যাটার্ন খুঁজে issue তৈরি করে।
+    when: মাঝে মাঝে নিরাপত্তা sweep-এ (প্রথমে --limit ছোট রাখুন)।
+    command: python scripts/agents/rules_breaker.py --help
+    requires: GITHUB_TOKEN (issue তৈরি করলে)
+    help_safe: true
+
+  # ── audit ───────────────────────────────────────────────────────────────
+  - path: scripts/audit/system_deep_scan.py
+    category: audit
+    purpose: read-only deep audit — route/call/stub evidence `.audit_out/`-এ লেখে।
+    when: পূর্ণ-প্রজেক্ট অডিটের আগে evidence সংগ্রহে।
+    command: python scripts/audit/system_deep_scan.py
+    help_safe: false
+  - path: scripts/audit/system_defect_scan.py
+    category: audit
+    purpose: read-only defect census (escape hatch, TODO, swallowed error ইত্যাদি গণনা)।
+    when: অডিট রিপোর্ট বা ক্লিনআপ পরিকল্পনার আগে।
+    command: python scripts/audit/system_defect_scan.py
+    help_safe: false
+
+  # ── backup ──────────────────────────────────────────────────────────────
+  - path: scripts/backup/superai_backup_manager.py
+    category: backup
+    purpose: সাধারণ backup manager (create/list/restore/schedule); drill_preflight.py EXPECTED_BACKUP_TOOLS-এ আছে।
+    when: DR drill বা হাতে backup নিতে। নিয়মিত DB backup — pg_nightly_backup + db-backup.yml।
+    command: python scripts/backup/superai_backup_manager.py --help
+    help_safe: true
+
+  # ── bridge ──────────────────────────────────────────────────────────────
+  - path: scripts/bridge/bridge_intake.py
+    category: bridge
+    purpose: Bridge v1 intake — টাস্ক intake লাইব্রেরি + CLI — BRIDGE_TOKEN ছাড়া fail-closed।
+    when: bridge-এ হাতে টাস্ক জমা/ডিবাগ করতে।
+    command: python scripts/bridge/bridge_intake.py
+    requires: BRIDGE_TOKEN
+    help_safe: false
+
+  # ── release ─────────────────────────────────────────────────────────────
+  - path: scripts/ci/mcp_registry_publisher.py
+    category: release
+    purpose: Official MCP Registry-তে server.json publish/validate।
+    when: MCP Tower রিলিজের সময় (প্রথমে --validate)।
+    command: python scripts/ci/mcp_registry_publisher.py --validate
+    help_safe: true
+  - path: scripts/ci/generate_gateway_keys.py
+    category: release
+    purpose: gateway client key pool তৈরি।
+    when: নতুন client/tenant onboarding বা key rotation-এ (প্রথমে --dry-run)।
+    command: python scripts/ci/generate_gateway_keys.py --dry-run
+    help_safe: true
+
+  # ── db ──────────────────────────────────────────────────────────────────
+  - path: scripts/db/verify_pgvector.py
+    category: db
+    purpose: pgvector extension ও vector table যাচাই।
+    when: DB সেটআপ, মাইগ্রেশন বা DR restore-এর পরে।
+    command: python scripts/db/verify_pgvector.py --help
+    requires: psycopg/psycopg2; DATABASE_URL
+    help_safe: true
+  - path: scripts/maintenance/reindex_ai_memory_embeddings.py
+    category: db
+    purpose: ai_memory-র hash-fallback embedding re-index (issue #442 backfill)।
+    when: embedding মডেল বদলালে বা fallback row জমলে।
+    command: python scripts/maintenance/reindex_ai_memory_embeddings.py
+    requires: Supabase credentials; embedding provider
+    help_safe: false
+  - path: scripts/operations/operational_truth_db.py
+    category: db
+    purpose: Operational Truth DB helper CLI (slot.tools.ts এর consumer)।
+    when: operational truth টেবিল হাতে পড়া/লেখা/ডিবাগে।
+    command: python scripts/operations/operational_truth_db.py --help
+    help_safe: true
+  - path: scripts/operations/tower_db_bridge.py
+    category: db
+    purpose: Tower ↔ Operational Truth DB bridge।
+    when: tower slot state DB-তে sync/ডিবাগ করতে।
+    command: python scripts/operations/tower_db_bridge.py --help
+    requires: requests; tower URL ও token
+    help_safe: true
+
+  # ── codemod ─────────────────────────────────────────────────────────────
+  - path: scripts/fixes/fix_sync_supabase_await.py
+    category: codemod
+    purpose: AST-ভিত্তিক safe codemod — sync Supabase client-এ ভুল `await` সরায়।
+    when: একই bug আবার দেখা দিলে (এখন 0 rewrite)।
+    command: python scripts/fixes/fix_sync_supabase_await.py
+    help_safe: false
+  - path: scripts/ci/plan_duplicate_refactors.py
+    category: codemod
+    purpose: duplication রিপোর্ট থেকে refactor প্ল্যান তৈরি।
+    when: duplicate-কোড ক্লিনআপ সেশনে।
+    command: python scripts/ci/plan_duplicate_refactors.py --help
+    help_safe: true
+  - path: scripts/supremeai_toolkit/plan_guard.py
+    category: codemod
+    purpose: duplicate-plan scanner (scan_duplicate_plans-এর উত্তরসূরি)।
+    when: নতুন plan/roadmap ফাইল যোগের সময়।
+    command: python scripts/supremeai_toolkit/plan_guard.py --help
+    help_safe: true
+
+  # ── knowledge: Tiny Core Brain ডেটা ──────────────────────────────────────
+  - path: scripts/knowledge/augment_curriculum_data.py
+    category: knowledge
+    purpose: Tiny Core Brain curriculum ডেটা augmentation।
+    when: মডেল ট্রেনিং সেশনের আগে।
+    command: python scripts/knowledge/augment_curriculum_data.py --help
+    help_safe: true
+  - path: scripts/knowledge/convert_curriculum_to_jsonl.py
+    category: knowledge
+    purpose: curriculum → training JSONL রূপান্তর।
+    when: augmentation-এর পরে, ট্রেনিংয়ের আগে।
+    command: python scripts/knowledge/convert_curriculum_to_jsonl.py --help
+    help_safe: true
+  - path: scripts/knowledge/ingest_project_docs.py
+    category: knowledge
+    purpose: project docs → knowledge store ingest।
+    when: বড় ডক পরিবর্তনের পরে knowledge refresh-এ।
+    command: python scripts/knowledge/ingest_project_docs.py --help
+    help_safe: true
+
+  # ── ops ─────────────────────────────────────────────────────────────────
+  - path: scripts/ops/free_route_policy_tool.py
+    category: ops
+    purpose: SUPREMEAI_FREE_ROUTE_POLICY entry তৈরি/যাচাই (docs/runbooks/web_surfaces.md)।
+    when: নতুন free route যোগ করতে।
+    command: python scripts/ops/free_route_policy_tool.py --help
+    help_safe: true
+  - path: scripts/ops/resource_scraping/scrape.py
+    category: ops
+    purpose: awesome-list scraper — resource catalog রিফ্রেশ।
+    when: resource catalog হালনাগাদ করতে।
+    command: python scripts/ops/resource_scraping/scrape.py --help
+    help_safe: true
+  - path: scripts/ops/supreme_ops.py
+    category: ops
+    purpose: অপারেটর CLI (cookie ও ops সাব-কমান্ড; tests/test_supreme_ops_cookies.py)।
+    when: হাতে ops কাজে; নিয়মিত কাজের জন্য Makefile target পছন্দনীয়।
+    command: python scripts/ops/supreme_ops.py --help
+    help_safe: true
+
+  # ── security ────────────────────────────────────────────────────────────
+  - path: scripts/security/delete_vault_stale_keys.py
+    category: security
+    purpose: Infisical vault থেকে stale key মুছে ফেলে।
+    when: key rotation/অডিটের পরে (ধ্বংসাত্মক — আগে তালিকা দেখে নিন)।
+    command: python scripts/security/delete_vault_stale_keys.py
+    requires: INFISICAL credentials
+    help_safe: false
+  - path: scripts/security/repair_and_federate_cloudflare.py
+    category: security
+    purpose: Cloudflare token permission repair/federation।
+    when: Cloudflare অ্যাকাউন্ট/টোকেন সেটআপ বা permission ভাঙলে।
+    command: python scripts/security/repair_and_federate_cloudflare.py
+    requires: Cloudflare API token
+    help_safe: false
