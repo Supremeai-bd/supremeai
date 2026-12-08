@@ -71,7 +71,7 @@ RULES_PATH = Path(__file__).resolve().parents[2] / ".github" / "constitution" / 
 DEFAULT_POLICY: dict[str, Any] = {
     "enabled": True,
     "register_title_prefix": "🚨 [PIPELINE-FAILURE-REGISTER]",
-    "register_labels": ["pipeline-failure", "type:ledger", "area:ci", "group:pipeline-failures"],
+    "register_labels": ["ci-failure", "type:ledger", "area:ci", "group:pipeline-failures"],
     "fix_labels": ["P1-high", "area:ci", "type:bug", "ci-failure", "group:pipeline-failures"],
     "comment_marker_prefix": "<!-- pfr:fp:",
     "merge_first_marker_prefix": "<!-- pfr-merge-first:",
@@ -575,7 +575,7 @@ def create_pr_hold_issue(
         f"- [ ] ⚠️ freshness: `git fetch origin && git merge origin/main` → push (নতুন main-এর সাথে sync — #2935 Freshness Gate)\n\n"
         f"### PR-প্রসঙ্গ\n"
         f"| Field | Value |\n|---|---|\n| PR | [#{pr_number}](https://github.com/{REPO}/pull/{pr_number}) |\n"
-        f"| Register | [Pipeline Failure Register](https://github.com/{REPO}/issues?q=label%3Apipeline-failure) |\n\n"
+        f"| Register | [Pipeline Failure Register](https://github.com/{REPO}/issues?q=label%3Aci-failure) |\n\n"
         f"## Touching Files\n\n"
         f"```text\nTouching files: {suspects_line}\n```\n"
         f"(ব্যর্থ-লগের সন্দেহভাজন ফাইল — চূড়ান্ত ঘোষণা claim-কমেন্টে)\n\n"

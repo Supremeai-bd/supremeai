@@ -521,7 +521,7 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               state: "open",
-              labels: "scheduled-audit",
+              labels: "audit:finding",
             });
             const match = existing.data.find(i => i.title === title);
             if (match) {
@@ -537,7 +537,7 @@ jobs:
                 repo: context.repo.repo,
                 title,
                 body,
-                labels: ["scheduled-audit", "reliability"],
+                labels: ["audit:finding", "type:reliability"],
               });
             }
 
@@ -551,7 +551,7 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               state: "open",
-              labels: "scheduled-audit",
+              labels: "audit:finding",
             });
             const match = existing.data.find(i => i.title === title);
             if (match) {
