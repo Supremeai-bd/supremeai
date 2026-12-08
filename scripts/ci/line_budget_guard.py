@@ -29,7 +29,14 @@ BUDGETS: dict[str, int] = {
     # Raised deliberately, not drift: the ratchet is a CEILING, so a budget that
     # already-landed work exceeds would make this guard permanently red and it
     # would be ignored. Net growth for that fix was 13 added / 4 removed.
-    "gateway/service/app.py": 4868,
+    # 4868 -> 3333: Batch 5 moved the chat-completion engine (37 defs, 1,556
+    # lines) into gateway/service/chat_completion.py. The shrink-only ratchet
+    # requires the ceiling to follow it down.
+    "gateway/service/app.py": 3333,
+    # The engine's new home, budgeted from day one. Still a hotspot, so it gets
+    # a ceiling rather than a free pass: it may not grow past the size it was
+    # extracted at.
+    "gateway/service/chat_completion.py": 1815,
     # 3342 -> 44: the 3,276-line metadata table moved out. The shrink-only
     # ratchet requires the ceiling to follow it down exactly.
     "core/config_classification.py": 44,
