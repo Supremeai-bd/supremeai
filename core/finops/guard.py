@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from core.monitoring.logging_config import logger
+from core.utils.environment import supabase_url
 
 SETTINGS_TABLE = "finops_settings"
 CACHE_TTL_S = 60.0
@@ -77,7 +78,7 @@ def validate_settings(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def _rest_config() -> tuple[str, str] | None:
-    url = (os.getenv("SUPABASE_URL") or "").rstrip("/")
+    url = supabase_url()
     key = os.getenv("SUPABASE_SERVICE_ROLE_KEY") or ""
     return (url, key) if url and key else None
 

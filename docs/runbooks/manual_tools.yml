@@ -153,14 +153,6 @@ tools:
     when: অন্য agent-এর কোড pull করার পরে push-এর আগে (MASTER_KICKOFF_PROMPT ধাপ ৫)।
     command: python scripts/quality/regression_scanner.py --path core --fail-on critical,high
     help_safe: true
-  - path: scripts/agents/automation_watchdog.py
-    category: audit
-    purpose: স্বয়ংক্রিয়তা-তন্ত্রের স্বাধীন read-only প্রাণ-নিরীক্ষা (#4168) — automation/agent path নিজে বেঁচে আছে কিনা।
-    when: automation থেমে গেছে সন্দেহ হলে; --report-json read-only, --create-issues issue খোলে। schedule করার আগে ঠিক করতে হবে —
-      ৩টা signal-এর ২টা পুরনো উৎস পড়ে (মুছে যাওয়া ai-pr-evaluation.yml, শুধু-লোকাল tools/agent_heartbeat/state.json), তাই CI-তে সবসময় DEGRADED দেখাত (ব্যাচ ১৩)।
-    command: python scripts/agents/automation_watchdog.py --report-json
-    requires: gh CLI (--create-issues)
-    help_safe: true
 
   # ── backup ──────────────────────────────────────────────────────────────
   - path: scripts/backup/superai_backup_manager.py

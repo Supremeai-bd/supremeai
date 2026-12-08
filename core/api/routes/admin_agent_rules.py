@@ -13,7 +13,6 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import os
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -24,6 +23,7 @@ from pydantic import BaseModel, Field
 from scripts.ci.supabase_rest import rest_json
 
 from api.dependencies import get_current_admin
+from core.utils.environment import supabase_service_key, supabase_url
 
 _logger = logging.getLogger(__name__)
 
@@ -52,8 +52,7 @@ class ProposalStatusRequest(BaseModel):
 
 
 def _supabase_conf() -> tuple[str, str]:
-    url = (os.getenv("SUPABASE_URL") or "").strip().rstrip("/")
-    key = (os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("SUPABASE_SERVICE_KEY") or "").strip()
+    url, key = supabase_url(), supabase_service_key()
     if not url.startswith("https://") or not key:
         raise HTTPException(status_code=503, detail="Supabase configuration unavailable")
     return url, key
