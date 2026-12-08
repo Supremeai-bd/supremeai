@@ -56,7 +56,7 @@ DECLARED_GROWTH: dict[str, tuple[int, str]] = {
 def git(*args: str, root: Path = REPO_ROOT) -> subprocess.CompletedProcess[str]:
     """Run a read-only git command. `root` is injectable so the behaviour above
     can be tested in a throwaway repo instead of against the live checkout."""
-    return subprocess.run(  # nosec B603 - static argv, no shell
+    return subprocess.run(  # nosec B603 B607 - static argv, no shell; `git` resolved from PATH like every CI git helper
         ["git", *args], cwd=str(root), capture_output=True, text=True, check=False
     )
 

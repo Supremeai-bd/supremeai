@@ -452,7 +452,7 @@ async def save_screenshot_to_gallery(
     import time as _time
 
     gallery_entry = {
-        "id": f"shot_{int(_time.time())}_{hashlib.md5((url or '').encode()).hexdigest()[:8]}",
+        "id": f"shot_{int(_time.time())}_{hashlib.md5((url or '').encode(), usedforsecurity=False).hexdigest()[:8]}",
         "userId": userId,
         "url": url,
         "capturedAt": timestamp or int(_time.time()),

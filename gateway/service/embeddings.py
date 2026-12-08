@@ -27,6 +27,7 @@ import struct
 from dataclasses import dataclass, field
 
 from gateway.service.openai_input import normalize_text_inputs
+from gateway.service.pool import configured_provider_key, primary_key_env
 
 LOCAL_MODEL = "supremeai-embed-local-384"
 GEMINI_DEFAULT_MODEL = "text-embedding-004"
@@ -78,7 +79,7 @@ def _local_vector(text: str) -> list[float]:
         counts[token] = counts.get(token, 0) + 1
     for token, count in counts.items():
         weight = 1.0 + math.log(count)  # sublinear TF
-        digest = hashlib.md5(token.encode("utf-8")).digest()
+        digest = hashlib.md5(token.encode("utf-8"), usedforsecurity=False).digest()
         # multi-probe signed hashing: ৩টি probe index, একটি sign bit।
         for probe in range(3):
             off = probe * 4
@@ -125,7 +126,7 @@ def _resolve_provider(model: str | None) -> tuple[str, str]:
         if env_provider != "gemini":
             err = ValueError(
                 f"model '{requested}' requires the semantic embeddings provider; "
-                "set SUPREMEAI_EMBEDDINGS_PROVIDER=gemini and GEMINI_API_KEY"
+                f"set SUPREMEAI_EMBEDDINGS_PROVIDER=gemini and {primary_key_env('gemini')}"
             )
             # বাংলা মন্তব্য: echo কেবল caller-এর নিজের model নাম (stack-trace/internal লিক নয়);
             # explicit client_message contract — handler এটিই body-তে পাঠাবে (issue #1840)।
@@ -145,10 +146,10 @@ async def _gemini_embed(texts: list[str], model: str) -> list[list[float]]:
     """Gemini batchEmbedContents — ব্যর্থ হলে EmbeddingProviderError (fallback নেই)।"""
     import httpx  # lazy: local path চাইলে httpx ছাড়াই চলে
 
-    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+    api_key = configured_provider_key("gemini")
     if not api_key:
         raise EmbeddingProviderError(
-            "semantic embeddings requested but GEMINI_API_KEY is not configured"
+            f"semantic embeddings requested but {primary_key_env('gemini')} is not configured"
         )
     url = (
         "https://generativelanguage.googleapis.com/v1beta/models/"
