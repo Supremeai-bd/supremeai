@@ -254,7 +254,7 @@ describe('3-hop smoke (worker.fetch -> gateway stub) — matrix-validated flows'
       const url =
         typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       seen.push({ url, headers: new Headers(init?.headers) });
-      if (url.includes('challenges.cloudflare.com')) {
+      if (new URL(url).hostname === 'challenges.cloudflare.com') {
         return new Response(JSON.stringify({ success: true }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
@@ -282,7 +282,7 @@ describe('3-hop smoke (worker.fetch -> gateway stub) — matrix-validated flows'
     expect(res.status).toBeLessThan(600);
 
     // Then the Turnstile verification hop fired (3-hop smoke, hop 2)
-    expect(seen.some((s) => s.url.includes('challenges.cloudflare.com'))).toBe(true);
+    expect(seen.some((s) => new URL(s.url).hostname === 'challenges.cloudflare.com')).toBe(true);
 
     // And the gateway hop carried the login WITHOUT the raw turnstile token
     const upstream = seen.find((s) => s.url.includes('/api/auth/login'));
