@@ -25,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "agents"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "ci"))
+sys.path.insert(0, str(Path(__file__).resolve().parent / "specs" / "ci"))
 
 import claim_thresholds as ct
 import continuous_agent_loop as cal

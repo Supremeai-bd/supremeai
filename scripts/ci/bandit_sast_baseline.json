@@ -1035,20 +1035,11 @@
   "scripts/ci/security_gate.py": {
    "B101": 11
   },
-  "scripts/ci/self_healing_reporter.py": {
-   "B101": 10
-  },
   "scripts/ci/sprawl_guard.py": {
    "B110": 2,
    "B404": 1,
    "B603": 4,
    "B607": 4
-  },
-  "scripts/ci/staggered_rolling_train.py": {
-   "B101": 20
-  },
-  "scripts/ci/stale_claim_releaser.py": {
-   "B101": 4
   },
   "scripts/ci/sync_graph_to_memory.py": {
    "B101": 6,

@@ -38,7 +38,7 @@ Fail-closed contract (deterministic, offline, pure stdlib):
 Network I/O stays in the tower / CI adapters — this module is offline and
 deterministic. Pure stdlib.
 
-Run: python3 scripts/ci/staggered_rolling_train.py --self-test
+Run: python3 tests/specs/ci/staggered_rolling_train.py --self-test
 """
 
 from __future__ import annotations
@@ -46,9 +46,17 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import itertools
+import sys as _sys
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path as _Path
 from typing import Final
+
+# Moved to tests/specs/ci/ in dead-code batch 12 (#892); the live freshness SSOT
+# stays in scripts/ci/, so make it importable for standalone --self-test runs.
+_CI_DIR = str(_Path(__file__).resolve().parents[3] / "scripts" / "ci")
+if _CI_DIR not in _sys.path:
+    _sys.path.insert(0, _CI_DIR)
 
 from hourly_satellite_batcher import (  # reuse — freshness SSOT (no copy)
     BatchConflict,

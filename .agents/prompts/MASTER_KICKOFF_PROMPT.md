@@ -43,7 +43,7 @@ This directive is universal and permanently valid (today, 10 days, 100 days, or 
    - Never push uncommitted/dirty local files.
    - Run `git pull --rebase origin <branch>` immediately before every push.
    - **Cross-Agent Problem Check (অন্য এজেন্টের কোড যাচাই):** যদি পুল করার ফলে দেখা যায় অন্য কোনো এজেন্ট ইতোমধ্যে রিমোটে নতুন কোড পুশ করেছে, তবে অন্ধভাবে পুশ করা সম্পূর্ণরূপে নিষিদ্ধ। অন্য এজেন্টের কোড প্রবেশের ফলে সিস্টেমে কোনো নতুন সমস্যা (Errors, Regressions, Broken Contracts, Silenced Exceptions, বা টেস্ট ফেইলর) তৈরি হয়েছে কিনা তা বাধ্যতামূলকভাবে চেক করতে হবে:
-     1. রিগ্রেশন স্ক্যানার চালান: `python scripts/quality/regression_scanner.py --path backend --fail-on critical,high`
+     1. রিগ্রেশন স্ক্যানার চালান: `python scripts/quality/regression_scanner.py --path core --fail-on critical,high`
      2. টেস্ট সুইট চালান (`pytest`, `vitest`, `tsc --noEmit`)।
      3. কোনো সমস্যা চিহ্নিত হলে তা লোকাল হেডে ফিক্স করে টেস্ট সবুজ নিশ্চিত করুন।
    - সমস্ত লোকাল এবং ইনকামিং কোডের সমন্বয় ১০০% পাস করলেই কেবল `git push` সম্পন্ন করা যাবে।

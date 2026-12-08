@@ -10,7 +10,7 @@ Covers the agent-side slice of the 4-Tier Transit Pipeline:
     consolidated one-batch-per-satellite planning, target-freshness
     descendant proof (fail-closed on unknown SHA / cycle) and the
     3-way ingestion guard (no blind overwrites).
-  * Tier 4 — `scripts/ci/staggered_rolling_train.py`: verbatim
+  * Tier 4 — `tests/specs/ci/staggered_rolling_train.py`: verbatim
     11-satellite / 110-minute anti-contention schedule, no-overlap
     invariant, modulo-based deterministic slot resolution with exact
     cycle wrap, canonical repo-name normalization (`supremeai-infra`
@@ -37,6 +37,7 @@ from pathlib import Path
 _ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(_ROOT / "scripts" / "ci"))
 sys.path.insert(0, str(_ROOT / "scripts" / "agents"))
+sys.path.insert(0, str(_ROOT / "tests" / "specs" / "ci"))
 
 import continuous_agent_loop as cal
 import hourly_satellite_batcher as hb

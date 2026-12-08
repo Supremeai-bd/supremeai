@@ -1654,3 +1654,34 @@ corpus-টা আগে শুধু CI টেস্টে চলত। এখ�
 
 - **CSV:** ৩৫টা `registered_batch11`, ২টা `reachable_batch11`।
 - **বাকি ৪০ unreachable:** DUP ১৩, PKG ১১, LIVE/MANUAL/REF রাখা ১৫ (ব্যাচ ৮–১০-এর প্রমাণসহ), WIRE ১ (`validate_retrieval`, owner সিদ্ধান্ত)।
+
+## ২৬. ব্যাচ ১২: বাকি ১৩টা DUP + ১১টা PKG
+
+**ফল:** unreachable **40 → 22** (নতুন ০)। guardian baseline 396, guard_inventory register 12 → 9 orphan।
+
+**মূল শিক্ষা:** ১৩টা "DUP"-এর একটাও আসল ডুপ্লিকেট নয়। প্রস্তাবিত বিকল্পের সাথে কিছুটা মিল আছে, কিন্তু প্রতিটার কাজ আলাদা আর প্রতিটার টেস্ট আছে।
+
+| সিদ্ধান্ত | মডিউল | কারণ |
+|---|---|---|
+| **মোছা (১০)** | `scripts/{bots,core_engine,diagnostics,i18n,kaggle,patches,runner}/__init__.py` | খালি ডিরেক্টরির খালি marker; child module আগের ব্যাচগুলোতে মুছে গেছে |
+| | `scripts/{k6,testenv,worktrees}/__init__.py` | ডিরেক্টরিতে শুধু js/sh আছে; Python package হওয়ার দরকার নেই |
+| **Registry-তে (৫)** | `credential_bootstrap` | `credential_manager`-এর ত্রুটি-বার্তা নিজেই এটা চালাতে বলে |
+| | `agents/self_healing_reporter` | WO #488 operator CLI (`--dry-run`/`--execute`) |
+| | `regression_scanner` | `MASTER_KICKOFF_PROMPT` ধাপ ৫ চালাতে বলে (মৃত `--path backend` এখন `core`) |
+| | `automation_watchdog` | read-only স্বাধীন watchdog (#4168); schedule-এ জোড়ার প্রার্থী |
+| | `service_latency_probe` | read-only latency probe |
+| **`tests/specs/ci/`-এ সরানো (৩)** | `self_healing_reporter` (ci), `stale_claim_releaser`, `staggered_rolling_train` | শুধু টেস্টের oracle ("reference implementation")। লাইভ সমতুল্য: `claim_lease`, `hourly_satellite_batcher`। repo-root পাথ `parents[3]`-এ ঠিক করা, README যোগ। guard_inventory register থেকে ৩টা stale entry `--baseline` দিয়ে সরানো (ব্যাচ ১০-এর #1856 ভুল এড়াতে) |
+| **রাখা (২)** | `gateway/contracts/__init__.py` | `gateway/Dockerfile` `COPY gateway/contracts/` করে |
+| | `role_registry` | S10 `ecosystem_scout_reference`-এর REF জোড়া |
+| **Owner সিদ্ধান্ত (৪)** | `scope_gate` | claim-time isolation gate (#109) কখনো জোড়া হয়নি; জুড়লে runtime আচরণ বদলাবে |
+| | `incident_fingerprint` | dedup SSOT engine, টেস্ট আছে কিন্তু caller নেই |
+| | `auto_bridge_pr_opener` | লঞ্চার (`bridge-intake-instant` job) সরানো হয়েছে; MERGE_PAT লাগে এমন mutator |
+| | `render_build_budget_guard` | schedule-এর জন্য বানানো, ডিফল্টে Render `autoDeploy` টগল করে |
+
+**বাকি ২২:**
+- owner সিদ্ধান্ত ৪ (উপরে)
+- ভাঙা-রাখা ৩: `dispatch_task_all_agents`, `auto_firestore_backup`, `sync_modules_list`
+- WIRE ১: `validate_retrieval`
+- প্রমাণসহ লাইভ/REF ১৪: route generator ×৩, `check_slot_registry_drift`, `validate_router_imports`, `federation_satellite_sync`, `check_required_secrets`, `push_as_agent`, `lint_plans`, `gateway_shield_reference`, `ecosystem_scout_reference`, `role_registry`, echo-greeter, `gateway/contracts`
+
+ব্যাচ ১২-এর পর অডিটের "যাচাই করা হয়নি" তালিকা খালি।
