@@ -100,10 +100,6 @@ ALLOWLIST: dict[str, tuple[str, str]] = {
         "R42 gate tests (#2031): fixture + knownExcluded==10 assertion pin the ghost-debt routing contract",
     ),
     # -- historical: the deletion is documented here BY DESIGN --------------
-    "scripts/agents/continuous_agent_loop.py": (
-        "historical",
-        "documents the #1526 deletion inside the freshness-gate skip logic",
-    ),
     "core/runner/agent_runner.py": (
         "historical",
         "step_rules comment records the #1526 re-point (#1642)",
@@ -123,10 +119,6 @@ ALLOWLIST: dict[str, tuple[str, str]] = {
     "README.md": (
         "historical",
         "one line records 'the former AGENT_RULES.md was deleted by #1526'",
-    ),
-    "tests/test_constitution_freshness.py": (
-        "historical",
-        "pins the deleted-file freshness-gate behavior (#1526 contract)",
     ),
     "scripts/agents/instruction_builder.py": (
         "historical",
