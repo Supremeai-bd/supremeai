@@ -161,7 +161,7 @@ class CascadeMemoryService:
     def _state_key(file_path: str) -> str:
         # identifier may contain ':' / whitespace — hash it; the value keeps
         # the original file_path so hydration can rebuild the ring.
-        return hashlib.sha1(file_path.encode(), usedforsecurity=False).hexdigest()[:16]
+        return hashlib.sha256(file_path.encode()).hexdigest()[:16]
 
     def _hydrate_degraded(self) -> None:
         """Load durable rows into the ring once per process (best-effort)."""
