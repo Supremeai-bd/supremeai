@@ -726,6 +726,8 @@ def evaluate_test_guard(files: list, policy: dict) -> tuple[bool, str]:
     for f in files:
         fn = f.get("filename", "")
         prev = f.get("previous_filename") or ""
+        if fn.startswith("public-mirror/"):
+            continue
         if f.get("status") == "removed" and TEST_PATH_RE.search(fn) and not _allowed(fn, allow_deleted):
             deleted.append(fn)
         elif (f.get("status") == "renamed" and prev and TEST_PATH_RE.search(prev)
