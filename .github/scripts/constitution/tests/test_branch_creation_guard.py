@@ -23,7 +23,6 @@ CLAIM_COMMENT_CODER = {
     "body": "🔐 **Atomic Claim** — #2907\n\n**Agent:** `supremeai-coder-1-bot`"
 }
 REPO_ROOT = Path(__file__).resolve().parents[4]  # …/supremeai-repo
-REGISTRY = REPO_ROOT / "docs" / "master_docs" / "AGENT_SLOT_REGISTRY.yaml"
 RULES = REPO_ROOT / ".github" / "constitution" / "rules.yml"  # policy SSOT
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "branch-creation-guard.yml"
 
@@ -167,10 +166,10 @@ class ExemptTests(unittest.TestCase):
                 guard.is_exempt_branch(b, p.get("pr_gated_branch_patterns")), b
             )
 
-    def test_missing_registry_is_empty_fail_open(self):
-        self.assertEqual(
-            guard.slot_registry_branches("/nonexistent/registry.yaml"), set()
-        )
+    def test_slot_registry_exemption_is_retired(self):
+        # বাংলা: slot মডেল অবসর — slot-নামের branch আর কোনো registry-ছাড় পায় না।
+        self.assertFalse(hasattr(guard, "slot_registry_branches"))
+        self.assertNotIn("slot_registry_path", guard.DEFAULT_BRANCH_CREATION_POLICY)
 
 
 class ProtocolBranchTests(unittest.TestCase):

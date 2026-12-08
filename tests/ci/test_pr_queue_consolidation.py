@@ -615,3 +615,17 @@ def test_generator_isolation_ignores_pythonpath_startup_code(bundle_remote, tmp_
     monkeypatch.setenv("PYTHONPATH", str(injection))
     assert pqc.fold_branch("supremeai", "feat/base", 3, "", remote=remote) == "merged"
     assert not marker.exists()
+
+
+def test_plan_skips_folding_prs_touching_same_monolith_file():
+    entries = [{"repo": "supremeai", "pr": n, "status": "open"} for n in (1, 2, 3, 4, 5)]
+    base_meta = {"state": "OPEN", "base": "main", "mergeable": "MERGEABLE", "size": 100, "ci": "ok"}
+    meta = {
+        2: {**base_meta, "monolith_files": ["scripts/ci/big_a.py"]},
+        3: {**base_meta, "monolith_files": ["scripts/ci/big_a.py"]},
+        4: {**base_meta, "monolith_files": ["scripts/ci/big_b.py"]},
+        5: {**base_meta, "monolith_files": ["scripts/ci/big_b.py"]},
+    }
+    # PR #3 shares big_a.py with Host #2 -> skipped; PR #4 folds into #2 (adding big_b.py to host);
+    # PR #5 transitively overlaps big_b.py -> also skipped.
+    assert pqc.plan_consolidation(entries, "supremeai", meta) == [(2, 4)]

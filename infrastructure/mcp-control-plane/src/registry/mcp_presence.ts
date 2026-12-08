@@ -1,7 +1,7 @@
 /**
  * MCP interactive-client auto-presence registry (issue #3297).
  *
- * বাংলা মন্তব্য: অটোনোমাস Git worker-রা (AGENT_SLOT_REGISTRY + branch lease)
+ * বাংলা মন্তব্য: অটোনোমাস Git worker-রা (issue claim + branch lease)
  * ইতিমধ্যে heartbeat-এ দেখা যায়, কিন্তু MCP Tower-এ যুক্ত interactive AI
  * client-রা (ChatGPT, Claude Desktop, Gemini, Cursor, Copilot) MCP প্রোটোকলে
  * client-side heartbeat না পাঠানোয় অদৃশ্য ছিল। এই মডিউল request-interception
