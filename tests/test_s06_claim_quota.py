@@ -14,7 +14,7 @@ import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "tower"))
+sys.path.insert(0, str(Path(__file__).resolve().parent / "specs" / "tower"))
 
 import claim_quota_reference as cref
 

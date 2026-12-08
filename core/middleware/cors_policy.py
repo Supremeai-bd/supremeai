@@ -69,9 +69,10 @@ def _load_origins(env_var: str, default: tuple[str, ...]) -> tuple[str, ...]:
 #
 # Issue #1491 (LOW): https://supremeai-lac.vercel.app is dead in production
 # (verified HTTP 404 on 2026-09-26) — removed from the defaults so we stop
-# advertising an origin that can no longer serve the portal. It stays in
-# hardcode_config_scanner.py's banned-domain list, so any reintroduction
-# gets flagged. Operators who still need it can re-add it via
+# advertising an origin that can no longer serve the portal. Any
+# reintroduction is caught by scripts/ci/check_hardcoded_deployment_config.py
+# (bans every Vercel/Firebase/Render host literal; CI runs it as a shrink-only
+# --check ratchet). Operators who still need it can re-add it via
 # USER_CORS_ORIGINS (env values can only ADD origins — see #1518 floor).
 def _registry_frontend_origin() -> str:
     """The Studio origin config/service_registry.yaml declares, or "".

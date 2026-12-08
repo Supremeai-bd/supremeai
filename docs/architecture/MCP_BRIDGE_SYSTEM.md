@@ -12,7 +12,7 @@
 - [tests/test_dispatch_honesty_floor.py](../../tests/test_dispatch_honesty_floor.py)
 - [tests/test_bridge_landing_watchdog.py](../../tests/test_bridge_landing_watchdog.py)
 - [tests/test_tower_queue_tool_name_epochs.py](../../tests/test_tower_queue_tool_name_epochs.py)
-- [scripts/tower/tool_consolidation_reference.py](../../scripts/tower/tool_consolidation_reference.py)
+- [tests/specs/tower/tool_consolidation_reference.py](../../tests/specs/tower/tool_consolidation_reference.py)
 </cite>
 
 ## Introduction (MCP Bridge)
@@ -279,11 +279,11 @@ SecondOk --> |No| FailClosed["Raise last error (fail-closed)"]
 
 **Diagram sources**
 - [tests/test_tower_queue_tool_name_epochs.py:51-81](../../tests/test_tower_queue_tool_name_epochs.py#L51-L81)
-- [scripts/tower/tool_consolidation_reference.py:40-62](../../scripts/tower/tool_consolidation_reference.py#L40-L62)
+- [tests/specs/tower/tool_consolidation_reference.py:40-62](../../tests/specs/tower/tool_consolidation_reference.py#L40-L62)
 
 **Section sources**
 - [tests/test_tower_queue_tool_name_epochs.py:51-81](../../tests/test_tower_queue_tool_name_epochs.py#L51-L81)
-- [scripts/tower/tool_consolidation_reference.py:40-62](../../scripts/tower/tool_consolidation_reference.py#L40-L62)
+- [tests/specs/tower/tool_consolidation_reference.py:40-62](../../tests/specs/tower/tool_consolidation_reference.py#L40-L62)
 
 ## Dependency Analysis
 - ControlTowerClient depends on the official MCP SDK transports and httpx for Streamable HTTP fallback.
