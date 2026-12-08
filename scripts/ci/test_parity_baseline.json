@@ -11,7 +11,6 @@
     "scripts/agents/create_issue.py",
     "scripts/agents/credential_bootstrap.py",
     "scripts/agents/credential_manager.py",
-    "scripts/agents/dispatch_task_all_agents.py",
     "scripts/agents/dynamic_router.py",
     "scripts/agents/gh_label_ensure.py",
     "scripts/agents/group_taxonomy.py",

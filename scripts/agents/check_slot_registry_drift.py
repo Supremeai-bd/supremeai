@@ -7,7 +7,8 @@ is the ONLY source of truth and every other surface agrees with (or derives
 from) it:
 
   1. backend/core/agent_registry.json   -> must NOT claim slots/branches/merge authority
-  2. scripts/agents/dispatch_task_all_agents.py -> roles must be YAML-derived (resolve_active_agents)
+  2. scripts/agents/dispatch_task_all_agents.py -> must stay deleted (broadcast START_TASK to every
+     agent violated anti-stampede; queue-driven continuous_agent_loop replaced it — #892 batch 13)
   3. docs/agents/heartbeat-integration.md -> slot/tool table must match the YAML
   4. scripts/agents/agent_bot_registry.py -> must stay deleted (5th conflicting copy)
   5. scripts/git/push_as_agent.py         -> bot-credential map only (no role claims)
@@ -88,50 +89,17 @@ def check_json_registry() -> None:
 
 
 def check_dispatch_script() -> None:
-    """Dispatch roles must come from resolve_active_agents (YAML-derived)."""
-    if not DISPATCH_PATH.exists():
-        return
-    text = DISPATCH_PATH.read_text(encoding="utf-8")
-    if "resolve_active_agents" not in text:
-        fail(
-            "dispatch_task_all_agents.py: no resolve_active_agents() — role map must be derived from the governance YAML"
-        )
-    if re.search(r"active_agents\s*=\s*\{", text):
-        fail(
-            "dispatch_task_all_agents.py: hardcoded active_agents dict found — roles must come from resolve_active_agents() (YAML)"
-        )
-    # The YAML-derived resolver must agree with the YAML right now.
-    sys.path.insert(0, str(DISPATCH_PATH.parent))
-    try:
-        # Import without executing asyncio.run (module __main__ guard protects us).
-        import importlib.util
+    """The broadcast dispatcher must stay deleted (dead-code audit batch 13, #892).
 
-        spec = importlib.util.spec_from_file_location(
-            "dispatch_task_all_agents", DISPATCH_PATH
+    It sent START_TASK to every agent at once — the stampede pattern the queue-
+    driven ``continuous_agent_loop`` replaced — and it crashed on the missing
+    slot YAML. A resurrected copy would be a second slot->role source again.
+    """
+    if DISPATCH_PATH.exists():
+        fail(
+            "scripts/agents/dispatch_task_all_agents.py exists again — the broadcast dispatcher "
+            "must stay deleted (anti-stampede; continuous_agent_loop owns dispatch, #892)"
         )
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        resolved = mod.resolve_active_agents()
-        yaml_slots = load_yaml_slots()
-        for slot_id, info in resolved.items():
-            want = yaml_slots.get(slot_id, {}).get("tool")
-            if want is None:
-                fail(
-                    f"dispatch_task_all_agents.py: resolved slot '{slot_id}' is not in the governance YAML"
-                )
-            elif info["role"] != want:
-                fail(
-                    f"dispatch_task_all_agents.py: slot '{slot_id}' role '{info['role']}' != YAML tool '{want}'"
-                )
-        for slot_id, info in yaml_slots.items():
-            if info["active"] and slot_id not in resolved:
-                fail(
-                    f"dispatch_task_all_agents.py: active YAML slot '{slot_id}' missing from resolved map"
-                )
-    except Exception as exc:
-        fail(f"dispatch_task_all_agents.py: could not verify YAML derivation ({exc})")
-    finally:
-        sys.path.pop(0)
 
 
 def check_heartbeat_doc() -> None:

@@ -4,6 +4,7 @@ import {
   assertSafeBranch,
   assertSafeFilePath,
   assertApproved,
+  approvalTarget,
   requestWriteApproval,
   registerIntegrationTools,
 } from "./src/tools/integrations.tools.js";
@@ -25,8 +26,8 @@ process.env.GITHUB_TOKEN = "offline-fixture-token";
 process.env.UPTIMEROBOT_API_KEY = "offline-fixture-key";
 try {
   for (const fixture of [
-    { name: "github.merge_pr", provider: "github", action: "merge_pr", args: { owner: "Supremeai-bd", repo: "supremeai", pull_number: 999999 }, url: "https://api.github.com/repos/Supremeai-bd/supremeai/pulls/999999/merge", method: "PUT", body: { merge_method: "squash" } },
-    { name: "uptimerobot.set_monitor_status", provider: "uptimerobot", action: "delete_monitor", args: { monitor_id: 999999, action: "delete" }, url: "https://api.uptimerobot.com/v2/deleteMonitor", method: "POST", body: { api_key: "offline-fixture-key", format: "json", id: 999999 } },
+    { name: "github.merge_pr", provider: "github", action: "merge_pr", target: approvalTarget({ owner: "Supremeai-bd", repo: "supremeai", pullNumber: 999999 }), otherTarget: approvalTarget({ owner: "Supremeai-bd", repo: "supremeai", pullNumber: 1 }), args: { owner: "Supremeai-bd", repo: "supremeai", pull_number: 999999 }, url: "https://api.github.com/repos/Supremeai-bd/supremeai/pulls/999999/merge", method: "PUT", body: { merge_method: "squash" } },
+    { name: "uptimerobot.set_monitor_status", provider: "uptimerobot", action: "delete_monitor", target: approvalTarget({ monitorId: 999999 }), otherTarget: approvalTarget({ monitorId: 1 }), args: { monitor_id: 999999, action: "delete" }, url: "https://api.uptimerobot.com/v2/deleteMonitor", method: "POST", body: { api_key: "offline-fixture-key", format: "json", id: 999999 } },
   ]) {
     let dispatches = 0;
     await withMockFetch(async (input, init) => {
@@ -38,16 +39,28 @@ try {
     }, async () => {
       const handler = handlers.get(fixture.name)!;
       assert.ok(handler, "the real integration tool must be registered");
-      const pending = globalApprovalManager.createRequest({ provider: fixture.provider, action: fixture.action }, {});
-      const rejected = globalApprovalManager.createRequest({ provider: fixture.provider, action: fixture.action }, {});
+      // audit P1: the first call (no id) must be actionable — it returns a
+      // target-bound request id instead of a dead-end Forbidden error.
+      const first = await runAs("agent", () => handler({ ...fixture.args }));
+      assert.equal(first.isError, undefined, first.content[0]?.text);
+      const firstBody = JSON.parse(first.content[0].text);
+      assert.equal(firstBody.action, "HITL_APPROVAL_REQUIRED");
+      assert.equal(globalApprovalManager.getRequest(firstBody.requestId)?.metadata?.target, fixture.target);
+      assert.equal(dispatches, 0, "no action HTTP on the first (pending) call");
+      const pending = globalApprovalManager.createRequest({ provider: fixture.provider, action: fixture.action }, { target: fixture.target });
+      const rejected = globalApprovalManager.createRequest({ provider: fixture.provider, action: fixture.action }, { target: fixture.target });
+      // an APPROVED request for a different PR / monitor must not be replayable here.
+      const otherTarget = globalApprovalManager.createRequest({ provider: fixture.provider, action: fixture.action }, { target: fixture.otherTarget });
+      const untargeted = globalApprovalManager.createRequest({ provider: fixture.provider, action: fixture.action }, {});
+      for (const request of [otherTarget, untargeted]) globalApprovalManager.resolveRequest(request.id, "APPROVED");
       globalApprovalManager.resolveRequest(rejected.id, "REJECTED");
       const foreignProvider = globalApprovalManager.createRequest({ provider: "foreign-fixture", action: fixture.action }, {});
       const foreignAction = globalApprovalManager.createRequest({ provider: fixture.provider, action: "foreign-action" }, {});
       for (const request of [foreignProvider, foreignAction]) globalApprovalManager.resolveRequest(request.id, "APPROVED");
-      for (const id of [undefined, "REQ-offline-forged", pending.id, rejected.id, foreignProvider.id, foreignAction.id]) {
+      for (const id of ["REQ-offline-forged", pending.id, rejected.id, foreignProvider.id, foreignAction.id, otherTarget.id, untargeted.id]) {
         const result = await runAs("agent", () => handler({ ...fixture.args, approvalRequestId: id }));
         assert.equal(result.isError, true, `${fixture.name}: invalid approval must fail closed`);
-        assert.match(result.content[0].text, /requires human approval|not found or expired|not APPROVED|was issued for/);
+        assert.match(result.content[0].text, /not found or expired|not APPROVED|was issued for|not issued for this exact target/);
         assert.equal(dispatches, 0, "no action HTTP before matching approval");
       }
       globalApprovalManager.resolveRequest(pending.id, "APPROVED");

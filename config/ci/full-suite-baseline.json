@@ -2,12 +2,12 @@
   "_meta": {
     "issue": "#1580 Phase 1z",
     "generated_on": "2026-12-04",
-    "main_commit": "3cc94ba (+ #1743 protected swallow sites: 193 -> 192; + rules-reorg-2 stale entry: 192 -> 191; + audit batch 5: deleted modules' own tests, 181 -> 171 entries; + audit wiring 4: coverage_cache_keys deleted with its test, 171 -> 170 entries)",
+    "main_commit": "3cc94ba (+ #1743 protected swallow sites: 193 -> 192; + rules-reorg-2 stale entry: 192 -> 191; + audit batch 5: deleted modules' own tests, 181 -> 171 entries; + audit wiring 4: coverage_cache_keys deleted with its test, 171 -> 170 entries; + audit batch 13: deleted always-skipping test_module_operational_contracts (MODULES_LIST.md generator retired), 170 -> 164 entries)",
     "environment": "python 3.11 + core/requirements.lock + gateway/requirements.lock + CI test plugins (setup-backend parity; no psycopg2)",
     "command": "python -m pytest <suite> -o addopts='' -q -rfE -p no:cacheprovider --timeout=60 --continue-on-collection-errors  (suites: core/tests, gateway, tests; from repo root)",
     "counts": {
       "core": 78,
-      "gateway": 58,
+      "gateway": 52,
       "tests": 44
     },
     "policy": "known-red debt only shrinks: new failures outside this list fail the nightly full-suite-ratchet arm; refresh from its full-suite-current artifact. Never add a test here to silence a new regression."
@@ -131,12 +131,6 @@
     "gateway/tests/test_integrity_hardening_2733.py::test_d3_middleware_critical_path_redis_down_503",
     "gateway/tests/test_integrity_hardening_2733.py::test_d4_purge_batches_large_key_sets",
     "gateway/tests/test_integrity_hardening_2733.py::test_d4_purge_uses_scan_and_skips_sessions",
-    "gateway/tests/test_module_operational_contracts.py::test_all_operational_modules_exist_on_disk",
-    "gateway/tests/test_module_operational_contracts.py::test_audit_report_has_governance_metadata",
-    "gateway/tests/test_module_operational_contracts.py::test_catalog_ids_are_unique_and_contiguous",
-    "gateway/tests/test_module_operational_contracts.py::test_module_boundary_strictly_enforced",
-    "gateway/tests/test_module_operational_contracts.py::test_operational_modules_have_active_callers",
-    "gateway/tests/test_module_operational_contracts.py::test_summary_counts_match_table_rows",
     "gateway/tests/test_negative_validation_coverage.py::TestMalformedAuthHeaders::test_malformed_bearer_token",
     "gateway/tests/test_stealth_webhook.py::StealthWebhookPriorityTest::test_stealth_timeout_returns_error_when_api_pool_is_unavailable",
     "gateway/tests/test_webhooks_ai.py",

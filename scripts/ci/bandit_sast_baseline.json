@@ -797,9 +797,6 @@
    "B603": 1,
    "B607": 1
   },
-  "scripts/backup/auto_firestore_backup.py": {
-   "B310": 1
-  },
   "scripts/bridge/bridge_intake.py": {
    "B110": 1,
    "B310": 2,
@@ -816,10 +813,6 @@
    "B404": 1,
    "B603": 1,
    "B607": 1
-  },
-  "scripts/ci/auto_bridge_pr_opener.py": {
-   "B404": 1,
-   "B603": 1
   },
   "scripts/ci/bandit_sast_guard.py": {
    "B101": 24,
@@ -1188,15 +1181,6 @@
   "issue": 1809,
   "reconciled_dated": "2026-12-06",
   "relocations": [
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/backup/auto_firestore_backup.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B310": 1
-    },
-    "to": "scripts/backup/auto_firestore_backup.py"
-   },
    {
     "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
     "from": "scripts/ops/db/auto_migrate.py",

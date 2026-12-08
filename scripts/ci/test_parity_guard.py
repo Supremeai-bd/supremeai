@@ -48,7 +48,6 @@ ALLOWLIST: dict[str, str] = {
     "scripts/agents/controller_evidence_verify.py": "covered by test_controller_evidence",
     "scripts/ci/tower_rpc_client.py": "covered by tests/unit/test_tower_rpc_client.py",
     "scripts/ci/admin_sovereignty_guard.py": "covered by test_admin_sovereignty",
-    "scripts/ci/auto_bridge_pr_opener.py": "bridge opener, exercised by CI",
     "scripts/ci/boundary_sanitization_guard.py": "covered by test_ci_guards",
     "scripts/ci/bridge_opener_hardening_reference.py": "reference implementation",
     "scripts/ci/cross_platform_invariant_guard.py": "covered by test_cross_platform_guard",

@@ -4818,7 +4818,7 @@ def run_dispatch_cycle(args: argparse.Namespace) -> int:
         # লুপ নিজে PR খোলে না — সৎ stderr নোট, stdout অপরিবর্তিত।
         print(
             "--auto-pr: pipeline-parity flag — the minimal loop opens no PR itself; "
-            "auto_bridge_pr_opener.py owns PR opening in the workflow.",
+            "PR opening is owned by the bridge landing flow (bridge_landing_watchdog).",
             file=sys.stderr,
         )
     if board_unavailable:

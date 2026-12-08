@@ -5,7 +5,7 @@ import argparse
 import ast
 import json
 import re
-import subprocess
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 
@@ -64,7 +64,7 @@ def main() -> int:
         if not re.fullmatch(r"[0-9a-f]{40}", args.base_ref):
             parser.error("base-ref must be a full commit SHA")
         try:
-            diff = subprocess.run(  # nosec B603 - validated SHA, fixed git operation
+            diff = subprocess.run(  # nosec B603, B607 - validated SHA, fixed git operation (git from PATH, shell=False)
                 ["git", "diff", "--name-only", "-z", "--diff-filter=ACMR", f"{args.base_ref}...HEAD"],
                 cwd=ROOT, capture_output=True, text=True, timeout=30, check=True,
             )

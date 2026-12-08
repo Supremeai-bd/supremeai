@@ -1685,3 +1685,31 @@ corpus-টা আগে শুধু CI টেস্টে চলত। এখ�
 - প্রমাণসহ লাইভ/REF ১৪: route generator ×৩, `check_slot_registry_drift`, `validate_router_imports`, `federation_satellite_sync`, `check_required_secrets`, `push_as_agent`, `lint_plans`, `gateway_shield_reference`, `ecosystem_scout_reference`, `role_registry`, echo-greeter, `gateway/contracts`
 
 ব্যাচ ১২-এর পর অডিটের "যাচাই করা হয়নি" তালিকা খালি।
+
+## ২৭. ব্যাচ ১৩: owner সিদ্ধান্ত বাস্তবায়ন, অডিট অধ্যায় বন্ধ
+
+**ফল:** unreachable **22 → 18** (নতুন ০)। guardian baseline 392।
+
+### Owner অনুমোদন অনুযায়ী মোছা (৪)
+| মডিউল | নির্ভরতা যা ঠিক করা হলো |
+|---|---|
+| `scripts/agents/dispatch_task_all_agents.py` | `check_slot_registry_drift.check_dispatch_script` এখন "must stay deleted" ratchet (`agent_bot_registry`-এর মতো) |
+| `scripts/ops/sync_modules_list.py` | sprawl_guard allowlist; সাথে `gateway/tests/test_module_operational_contracts.py` মোছা — `MODULES_LIST.md` ছাড়া এটা চিরকাল skip হতো (backlog-এর "always-skipping test"); full-suite `known_red` 170 → 164 |
+| `scripts/backup/auto_firestore_backup.py` | `drill_preflight.EXPECTED_BACKUP_TOOLS` এখন আসল Postgres backup `pg_nightly_backup.py` |
+| `scripts/ci/auto_bridge_pr_opener.py` (+ নিজের টেস্ট) | test_parity allowlist, catalog doc, `continuous_agent_loop` বার্তা; S08 চুক্তি `bridge_opener_hardening_reference` (roster self-test) রাখে |
+
+### `automation_watchdog` schedule করা হয়নি
+যাচাইয়ে দেখা গেল এর ৩টা signal-এর ২টা পুরনো উৎস পড়ে:
+- evaluator signal পড়ে `ai-pr-evaluation.yml`, যা মুছে গেছে (evaluator এখন `unified-pipeline.yml`-এর একটা step)
+- heartbeat signal পড়ে `tools/agent_heartbeat/state.json`, যা শুধু লোকালে থাকে
+
+ফলে CI-তে এটা প্রতি রাতে DEGRADED দেখাত, অর্থাৎ শুধু noise। Registry-তে নোট আছে; signal source ঠিক না হওয়া পর্যন্ত এটা ম্যানুয়াল টুল।
+
+### Owner সিদ্ধান্তে রাখা (৪)
+`scope_gate`, `incident_fingerprint`, `render_build_budget_guard`, `validate_retrieval`
+
+### নতুন পাওয়া পূর্ব-বিদ্যমান সমস্যা (এই PR-এ ঠিক করা হয়নি)
+`docs/master_docs/AGENT_SLOT_REGISTRY.yaml` রেপোতে নেই। তবু `scripts/git/pre-push` Gate 0 (`check_slot_registry_drift`) এর অভাবে fail-closed (exit 1)। ফলে এই hook ইনস্টল করা যে কারো push আটকে যায় (`SKIP_CI_PARITY=1` ছাড়া)। `rules.yml` আর `branch_creation_guard`-ও এই পাথ উল্লেখ করে। YAML ফিরিয়ে আনা হবে নাকি গেট বদলানো হবে, সেটা owner সিদ্ধান্ত।
+
+### অধ্যায়ের সারাংশ
+449 → **18**। বাকি ১৮টার প্রতিটা প্রমাণসহ লাইভ/REF, অথবা owner-এর সিদ্ধান্তে রাখা। অডিট অধ্যায় বন্ধ।

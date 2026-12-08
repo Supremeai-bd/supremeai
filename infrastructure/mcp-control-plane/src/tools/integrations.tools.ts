@@ -307,6 +307,72 @@ export function assertPushApprovalBinding(requestId: string, binding: PushFileBi
   }
 }
 
+/**
+ * বাংলা মন্তব্য (audit P1, merge_pr unreachable-pending): অনুমোদন নির্দিষ্ট লক্ষ্যে বাঁধা।
+ * requestWriteApproval শুধু provider/action মেলায় — তাই PR #1-এর অনুমোদিত id দিয়ে
+ * PR #2 merge বা অন্য monitor delete করা যেত। এখানে request-এর metadata.target
+ * বর্তমান কলের target-এর সাথে হুবহু মিলতে হবে, নইলে fail-closed।
+ */
+export function approvalTarget(fields: Record<string, string | number>): string {
+  return Object.keys(fields)
+    .sort()
+    .map((key) => `${key}=${String(fields[key]).toLowerCase()}`)
+    .join("&");
+}
+
+export function assertApprovalTarget(requestId: string, target: string): void {
+  const bound = globalApprovalManager.getRequest(requestId)?.metadata?.target;
+  if (bound !== target) {
+    throw new Error(
+      `Forbidden: approval request '${requestId}' was not issued for this exact target ` +
+        `(${target}). Request a fresh approval for this action.`,
+    );
+  }
+}
+
+/**
+ * Shared HITL gate for single-target destructive writes (merge_pr, delete_monitor).
+ * - no id → create a target-bound request and return its id (the caller gets an
+ *   actionable HITL_APPROVAL_REQUIRED response, not a dead-end Forbidden error);
+ * - id supplied → it must be APPROVED for this provider/action AND this target.
+ * Returns null when the write may proceed, otherwise the pending decision.
+ */
+export async function gateTargetedWrite(
+  provider: string,
+  action: string,
+  target: string,
+  metadata: Record<string, unknown>,
+  approvalRequestId?: string,
+): Promise<HitlDecision | null> {
+  const pending = await requestWriteApproval(action, { ...metadata, target }, provider, approvalRequestId);
+  if (pending) {
+    if (approvalRequestId) assertApproved(approvalRequestId, provider, action);
+    return pending;
+  }
+  if (approvalRequestId && roleRank(RequestContextStore.getRole()) < HITL_EXEMPT_RANK) {
+    assertApprovalTarget(approvalRequestId, target);
+  }
+  return null;
+}
+
+/** Shared actionable pending payload — one shape for every HITL-gated write. */
+export function hitlPendingPayload(
+  pending: HitlDecision,
+  details: Record<string, unknown>,
+  outcome: string,
+): Record<string, unknown> {
+  return {
+    action: "HITL_APPROVAL_REQUIRED",
+    requestId: pending.request.id,
+    approvalRisk: pending.riskLevel,
+    expiresInMs: pending.request.expiresAtMs - Date.now(),
+    ...details,
+    instruction:
+      "An admin must approve this request via 'policy.approve'. " +
+      `Then retry this exact call with approvalRequestId set. ${outcome}`,
+  };
+}
+
 export async function registerIntegrationTools(server: McpServer): Promise<void> {
   // ── GitHub: Push File & Merge PR ──
   server.tool(
@@ -345,8 +411,8 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
           }, "github", approvalRequestId);
           if (pending) {
             // supplied id that is not a matching APPROVED request → fail closed;
-            // no id → hand the agent its request id (merge_pr's equivalent branch
-            // is unreachable because it asserts first — tracked separately).
+            // no id → hand the agent its request id (same contract as
+            // gateTargetedWrite used by merge_pr / delete_monitor).
             if (approvalRequestId) assertApproved(approvalRequestId, "github", "push_file");
             return ok({
               action: "HITL_APPROVAL_REQUIRED",
@@ -444,22 +510,18 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         // হতো আর প্রকৃত approvalRequestId প্যারামিটার সবসময় undefined থাকত —
         // #1296-এর শর্ট-সার্কিট কখনো ট্রিগার হতো না, অনুমোদনের পরেও রিট্রাই
         // চিরকাল "HITL_APPROVAL_REQUIRED" ফেরত দিত (লাইভ রিগ্রেশন টেস্টে ধরা পড়েছে)।
-        const pending = await requestWriteApproval("merge_pr", {
-          owner, repo, pullNumber: pull_number, mergeMethod: merge_method ?? "squash",
-          requestedBy: RequestContextStore.getRole(),
-        }, "github", approvalRequestId);
+        // audit P1: first call (no id) now returns the request id instead of
+        // throwing before it (the old pending branch was unreachable), and the
+        // approval is bound to owner/repo/pull_number — no cross-PR replay.
+        const pending = await gateTargetedWrite(
+          "github",
+          "merge_pr",
+          approvalTarget({ owner, repo, pullNumber: pull_number }),
+          { owner, repo, pullNumber: pull_number, mergeMethod: merge_method ?? "squash", requestedBy: RequestContextStore.getRole() },
+          approvalRequestId,
+        );
         if (pending) {
-          assertApproved(approvalRequestId, "github", "merge_pr");
-          return ok({
-            action: "HITL_APPROVAL_REQUIRED",
-            requestId: pending.request.id,
-            approvalRisk: pending.riskLevel,
-            expiresInMs: pending.request.expiresAtMs - Date.now(),
-            owner, repo, pullNumber: pull_number,
-            instruction:
-              "An admin must approve this request via 'policy.approve'. " +
-              "Then retry this exact call with approvalRequestId set. No PR was merged.",
-          });
+          return ok(hitlPendingPayload(pending, { owner, repo, pullNumber: pull_number }, "No PR was merged."));
         }
 
         const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
@@ -859,25 +921,23 @@ export async function registerIntegrationTools(server: McpServer): Promise<void>
         if (action === "delete") {
           // বাংলা (#1296): approvalRequestId অবশ্যই ৪র্থ positional-এই যেতে হবে,
           // নইলে অনুমোদনের পরেও রিট্রাই কখনো আসল delete পর্যন্ত পৌঁছাবে না।
-          const pending = await requestWriteApproval(
-            "delete_monitor",
-            { monitorId: monitor_id, requestedBy: RequestContextStore.getRole() },
+          // audit P1: same unreachable-pending fix + approval bound to monitor_id.
+          const pending = await gateTargetedWrite(
             "uptimerobot",
+            "delete_monitor",
+            approvalTarget({ monitorId: monitor_id }),
+            { monitorId: monitor_id, requestedBy: RequestContextStore.getRole() },
             approvalRequestId,
           );
           if (pending) {
-            assertApproved(approvalRequestId, "uptimerobot", "delete_monitor");
-            return ok({
-              action: "HITL_APPROVAL_REQUIRED",
-              requestId: pending.request.id,
-              approvalRisk: pending.riskLevel,
-              expiresInMs: pending.request.expiresAtMs - Date.now(),
-              monitorId: monitor_id,
-              instruction:
-                "An admin must approve this request via 'policy.approve'. " +
-                "Then retry this exact call with approvalRequestId set. No monitor was deleted. " +
-                "Consider action='pause' instead — it is reversible and does not require approval.",
-            });
+            return ok(
+              hitlPendingPayload(
+                pending,
+                { monitorId: monitor_id },
+                "No monitor was deleted. " +
+                  "Consider action='pause' instead — it is reversible and does not require approval.",
+              ),
+            );
           }
           const data = await httpJson("https://api.uptimerobot.com/v2/deleteMonitor", {
             method: "POST",

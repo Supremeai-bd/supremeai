@@ -65,7 +65,6 @@ BASELINE_ROOT_SCRIPTS: Set[str] = {
     "setup_kms.sh",
     "silent_errors_baseline.json",
     "supreme_ops.py",
-    "sync_modules_list.py",
     "test_mcp_servers.py",
     "update_cors_hosts.py",
     "verify_infisical_env.py",
