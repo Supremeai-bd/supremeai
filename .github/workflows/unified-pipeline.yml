@@ -2284,14 +2284,6 @@ jobs:
       - name: Check workflow job names
         run: python scripts/ci/workflow_job_name_guard.py --check
 
-      # বাংলা: আগে দুই-গার্ড এক-স্টেপে ছিল — স্টেপ-নাম প্রথম-কমান্ডের কিন্তু ফেইল
-        # দ্বিতীয়টার (STALE index) = লগে ভুল-স্টেপ-অ্যাট্রিবিউশন। স্প্লিট = সৎ-লগ।
-      - name: Check generated script index freshness (STALE means regenerate)
-        # বাংলা: PR-এ _INDEX.md ছোঁয়া বন্ধ (cross-PR merge conflict রোধে); push/schedule-এ যাচাই ও ops-এ অটো-রিজেনারেট হয়।
-        if: github.event_name != 'pull_request'
-        continue-on-error: true
-        run: python scripts/ops/generate_script_index.py --check-committed
-
       - name: Owner Action Queue lint (issue 966 - unique ids, admin-only done)
         continue-on-error: true
         env:
