@@ -34,7 +34,10 @@ class GeneratedImage:
 
 
 def _api_key() -> str:
-    return (os.getenv("HF_API_KEY") or os.getenv("HUGGINGFACE_API_KEY") or "").strip()
+    # বাংলা (K1.5): chokepoint-এ যাও, raw env নয় (numbered pool কভার হয়)।
+    from core.utils.api_key_resolver import resolve_key_with_aliases
+
+    return resolve_key_with_aliases("HF_API_KEY", ["HUGGINGFACE_API_KEY"]) or ""
 
 
 def _validate(prompt: object, n: object) -> tuple[str, int]:

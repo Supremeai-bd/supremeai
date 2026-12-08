@@ -145,7 +145,11 @@ async def _gemini_embed(texts: list[str], model: str) -> list[list[float]]:
     """Gemini batchEmbedContents — ব্যর্থ হলে EmbeddingProviderError (fallback নেই)।"""
     import httpx  # lazy: local path চাইলে httpx ছাড়াই চলে
 
-    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+    # বাংলা (K1.5): raw 'os.getenv' নয় — chokepoint দিয়ে যাও, নাহলে
+    # GEMINI_API_KEY_2.._12 (Infisical-এর numbered pool) দেখা যেত না।
+    from core.utils.api_key_resolver import resolve_key_with_aliases
+
+    api_key = resolve_key_with_aliases("GEMINI_API_KEY", ["GOOGLE_API_KEY"]) or ""
     if not api_key:
         raise EmbeddingProviderError(
             "semantic embeddings requested but GEMINI_API_KEY is not configured"
