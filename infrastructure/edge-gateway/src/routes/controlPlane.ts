@@ -505,38 +505,8 @@ async function handleControlPlaneRequest(
     );
   }
 
-  if (sub === 'hitl') {
-    return jsonEdgeResponse(
-      { tickets: [], plans: [], policies: [], takeoverSessions: [], healerIncidents: [] },
-      200,
-      request
-    );
-  }
-
-  if (sub === 'memory') {
-    return jsonEdgeResponse({ learnings: [], collections: [], totalCount: 0 }, 200, request);
-  }
-
-  if (sub === 'external-agents') {
-    return jsonEdgeResponse(
-      { agents: [], workOrders: [], provenance: 'local-snapshot' },
-      200,
-      request
-    );
-  }
-
-  if (sub === 'compute-browser') {
-    return jsonEdgeResponse({ kernels: [], audits: [], crawlers: [] }, 200, request);
-  }
-
-  if (sub === 'finops-omnichannel') {
-    return jsonEdgeResponse(
-      { finOpsMesh: [], services: [], telegramLogs: [], cronTasks: [], crons: [] },
-      200,
-      request
-    );
-  }
-
+  // বাংলা মন্তব্য: hitl/memory/external-agents/compute-browser/finops-omnichannel আগে এখানে খালি তালিকা
+  // দিত — UI "কিছু নেই" দেখাত, অথচ edge-এ এদের কোনো উৎসই নেই। এখন নিচের সৎ 501 (UI ডোমেইন-error দেখায়)।
   if (sub === 'ecosystem-diagnostics') {
     let statusPayload: unknown = null;
     let parityPayload: unknown = null;
@@ -571,17 +541,21 @@ async function handleControlPlaneRequest(
     return jsonEdgeResponse(payload, 200, request);
   }
 
+  // বাংলা মন্তব্য: step-up/verify-এর আসল TOTP যাচাই Pages ফলব্যাকে; রিলে কেবল unmatched-404-এ ফলব্যাক চালায়।
+  if (sub === 'step-up/verify') return notImplementedAtEdge(request, sub, 'Step-up verification', true);
+
   // বাংলা মন্তব্য: আগে এখানে যেকোনো অচেনা রুট/মেথড-এ success:true ("edge-adapter") ফেরত যেত —
-  // release-execute, memory/wipe, takeover, hitl resolve, step-up/verify… কিছুই না করে "সফল"।
+  // release-execute, memory/wipe, takeover, hitl resolve… কিছুই না করে "সফল"।
   return notImplementedAtEdge(request, sub, `Control-plane action '${sub}'`);
 }
 
-/** এক শেয়ার্ড সৎ-501 (জাল success:true-র বদলে) — UI-র requestJson `error` দেখায়। */
-function notImplementedAtEdge(request: Request, route: string, what: string): Response {
+/** এক শেয়ার্ড সৎ-501 (জাল success:true-র বদলে); `deferToPages` = unmatched-404 → Pages-এর আসল হ্যান্ডলার। */
+function notImplementedAtEdge(request: Request, route: string, what: string, deferToPages = false): Response {
   return jsonEdgeResponse(
     { error: `${what} is not implemented on the edge gateway.`, route, implemented: false },
-    501,
-    request
+    deferToPages ? 404 : 501,
+    request,
+    deferToPages ? { 'X-Edge-Gateway-Unmatched': '1' } : undefined
   );
 }
 

@@ -195,13 +195,13 @@ class TestFrontendCompatEndpoints:
         admin_key = generate_key("studio-admin")
         headers = {"Authorization": f"Bearer {admin_key}"}
 
-        # Kaggle unconfigured -> 503
+        # বাংলা মন্তব্য: জাল "queued" স্টাব মুছে ফেলা হয়েছে (edge এগুলো নিজেই 501 দেয়) —
+        # gateway-তে এখন সৎ 404, কখনোই জাল 2xx সাফল্য নয়।
         res_kaggle = client.post("/api/admin/control-plane/kaggle-dispatch", json={}, headers=headers)
-        assert res_kaggle.status_code == 503
+        assert res_kaggle.status_code == 404
 
-        # Telegram unconfigured -> 503
         res_tg = client.post("/api/admin/control-plane/telegram-dispatch", json={}, headers=headers)
-        assert res_tg.status_code == 503
+        assert res_tg.status_code == 404
 
     def test_safety_mode_persists_and_roundtrips(self, client):
         admin_key = generate_key("studio-admin")

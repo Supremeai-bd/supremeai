@@ -40,7 +40,6 @@ describe('control-plane: no fabricated success', () => {
     'graph-query',
     'devtools-audit',
     'topology-action',
-    'step-up/verify',
   ])('unknown action %s answers an honest 501, never success:true', async (path) => {
     const { status, body } = await call(path);
     expect(status).toBe(501);
@@ -48,6 +47,30 @@ describe('control-plane: no fabricated success', () => {
     expect(body.implemented).toBe(false);
     expect(String(body.error)).toContain('not implemented on the edge gateway');
   });
+
+  it('step-up/verify defers to the real Pages TOTP verifier (unmatched 404), never success:true', async () => {
+    const app = createEdgeGatewayApp({ fetch: offlineFetch });
+    const res = await app.request(
+      'https://edge.supremeai.bd/api/admin/control-plane/step-up/verify',
+      { method: 'POST', headers: { 'X-Admin-Token': env.ADMIN_KEY, 'Content-Type': 'application/json' }, body: '{"token":"000000"}' },
+      env
+    );
+    expect(res.status).toBe(404);
+    expect(res.headers.get('X-Edge-Gateway-Unmatched')).toBe('1');
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.success).toBeUndefined();
+    expect(body.verified).toBeUndefined();
+  });
+
+  it.each(['hitl', 'memory', 'external-agents', 'compute-browser', 'finops-omnichannel'])(
+    'read route %s no longer claims an empty-but-live list — honest 501',
+    async (path) => {
+      const { status, body } = await call(path, 'GET');
+      expect(status).toBe(501);
+      expect(body.implemented).toBe(false);
+      for (const v of Object.values(body)) expect(Array.isArray(v)).toBe(false);
+    }
+  );
 
   it('safety-mode POST no longer pretends to switch the mode; GET still reports the fixed mode', async () => {
     const post = await call('safety-mode');

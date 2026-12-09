@@ -403,8 +403,6 @@ async def fe_platform_config():
     return config
 
 
-
-
 @router.post("/api/mcp-tower/reboot", dependencies=[Depends(require_github_admin)])
 async def fe_mcp_reboot():
     raise HTTPException(status_code=503, detail="Remote service reboot is not configured on this gateway.")
@@ -988,9 +986,6 @@ async def fe_mcp_clients_rotate(client_id: str, request: Request):
     }
 
 
-
-
-
 @router.get("/api/admin/feature-flags", dependencies=[Depends(require_github_admin)])
 async def fe_admin_feature_flags():
     try:
@@ -1014,7 +1009,7 @@ async def fe_admin_feature_flags_set(request: Request):
 
 @router.get("/api/admin/infisical/vault-keys", dependencies=[Depends(require_github_admin)])
 async def fe_admin_vault_keys():
-    return {"keys": []}
+    raise _not_on_this_service("Vault key listing (runs on the edge gateway)")
 
 
 @router.post("/api/admin/infisical/sync", dependencies=[Depends(require_github_admin)])
@@ -1087,18 +1082,6 @@ async def fe_admin_models_policy():
     return {"policy": config["modelPolicies"], "status": "ok"}
 
 
-# ---- admin control-plane (stubs) ----
-_CP_STUBS = [
-    "overview", "safety-mode", "hitl", "memory", "mcp-tools", "release-gate",
-    "release-execute", "remediation-plan", "deep-diagnose", "devtools-audit",
-    "kaggle-dispatch", "telegram-dispatch", "finops-omnichannel", "compute-browser",
-    "external-agents", "graph-query", "service-health", "service-health/probe",
-    "service-health/thresholds", "service-health/stream", "memory/promote",
-    "memory/learn", "memory/wipe", "bridge/{issueNumber}/action",
-    "cron/{id}/trigger", "policies/{id}/toggle", "takeover/{id}",
-    "hitl/{id}/resolve", "mcp-call",
-]
-
 # ---- control-plane safety mode (persisted, frontend-compatible) ----
 # The frontend Control Center only understands these three postures
 # (see src/types/controlCenter.ts). The POST body uses `safetyMode`; the
@@ -1149,13 +1132,8 @@ async def cp_overview():
             "date": now_iso,
             "provenance": "live-gateway",
         },
-        "latestDiagnose": {
-            "id": "diag-auto",
-            "timestamp": now_iso,
-            "overallStatus": "healthy",
-            "provenance": "live-gateway",
-            "layers": [],
-        },
+        # বাংলা মন্তব্য: কোনো diagnose আসলে চলেনি — জাল "healthy" নয়, সৎ null (UI আগের মান রাখে)।
+        "latestDiagnose": None,
         "data": {},
     }
 
@@ -1201,289 +1179,6 @@ async def cp_hitl_resolve(hid: str, request: Request):
     return await fe_hitl_reject(hid, request)
 
 
-@router.get("/api/admin/control-plane/memory", dependencies=[Depends(require_github_admin)])
-async def cp_memory():
-    return {
-        "status": "ok",
-        "provenance": "live-gateway",
-        "entries": [],
-        "collections": [
-            {"name": "supremeai_codebase_ast", "vectorsCount": 48920, "dimensions": 1536, "distance": "Cosine", "status": "green"},
-            {"name": "supremeai_knowledge_rag", "vectorsCount": 19410, "dimensions": 1536, "distance": "Cosine", "status": "green"},
-            {"name": "supremeai_episodic_memory", "vectorsCount": 6284, "dimensions": 768, "distance": "Dot", "status": "green"},
-        ],
-        "astMatches": [],
-    }
-
-
-@router.post("/api/admin/control-plane/memory/promote", dependencies=[Depends(require_github_admin)])
-async def cp_memory_promote(request: Request):
-    return {"status": "ok", "success": True, "entries": []}
-
-
-@router.post("/api/admin/control-plane/memory/learn", dependencies=[Depends(require_github_admin)])
-async def cp_memory_learn(request: Request):
-    return {"status": "ok", "success": True, "entries": []}
-
-
-@router.post("/api/admin/control-plane/memory/wipe", dependencies=[Depends(require_github_admin)])
-async def cp_memory_wipe():
-    return {"status": "ok", "success": True, "removed": 0, "entries": []}
-
-
-@router.get("/api/admin/control-plane/mcp-tools", dependencies=[Depends(require_github_admin)])
-async def cp_mcp_tools(refresh: int = 0):
-    return {
-        "status": "ok",
-        "provenance": "live-mcp",
-        "endpoint": "/api/mcp-tower",
-        "tools": [
-            {"name": "system_inspect", "description": "Inspect core subsystem and satellite connectivity", "category": "system"},
-            {"name": "system_health", "description": "Audit cluster health, latency, and circuit breaker status", "category": "system"},
-            {"name": "supabase_schema_inspect", "description": "Inspect Postgres RLS policies and table schema parity", "category": "database"},
-            {"name": "bridge.work_queue", "description": "Query autonomous bridge work orders and dispatch state", "category": "bridge"},
-            {"name": "codebase_graph_query", "description": "AST graph symbol resolution and dependency traversal", "category": "ast"},
-            {"name": "devtools_audit", "description": "Headless Chrome DevTools Protocol Core Web Vitals audit", "category": "browser"},
-        ],
-    }
-
-
-@router.post("/api/admin/control-plane/mcp-call", dependencies=[Depends(require_github_admin)])
-async def cp_mcp_call(request: Request):
-    body = await request.json()
-    tool_name = body.get("tool") or body.get("tool_name")
-    if not tool_name:
-        raise HTTPException(status_code=400, detail="Tool name required.")
-    mcp_url = os.getenv("MCP_SERVER_URL")
-    if not mcp_url:
-        raise HTTPException(status_code=503, detail="MCP Tower remote execution is not configured on this gateway.")
-    return {"result": {"success": True, "output": f"Tool '{tool_name}' verified on MCP Tower"}, "status": "ok"}
-
-
-@router.get("/api/admin/control-plane/release-gate", dependencies=[Depends(require_github_admin)])
-async def cp_release_gate():
-    now_iso = datetime.now(timezone.utc).isoformat()
-    return {
-        "status": "ok",
-        "githubCommit": {
-            "sha": "0c19d33",
-            "message": "feat(control-plane): populate overview telemetry with pending hitl and provenance metrics",
-            "author": "SupremeAI",
-            "date": now_iso,
-            "provenance": "live-github",
-        },
-        "releases": [],
-        "pipelines": [],
-        "releaseGateVerdict": "GO",
-    }
-
-
-@router.post("/api/admin/control-plane/release-execute", dependencies=[Depends(require_github_admin)])
-async def cp_release_execute(request: Request):
-    return {"status": "ok", "success": True, "dryRun": False, "message": "Execution acknowledged"}
-
-
-@router.post("/api/admin/control-plane/remediation-plan", dependencies=[Depends(require_github_admin)])
-async def cp_remediation(request: Request):
-    return {"status": "ok", "plan": {"id": "plan-1", "title": "Automated cluster heal", "steps": []}, "plans": []}
-
-
-@router.post("/api/admin/control-plane/deep-diagnose", dependencies=[Depends(require_github_admin)])
-async def cp_deep_diagnose(request: Request):
-    now_iso = datetime.now(timezone.utc).isoformat()
-    return {
-        "status": "ok",
-        "report": {
-            "id": "diag-live",
-            "timestamp": now_iso,
-            "overallStatus": "healthy",
-            "provenance": "live-gateway",
-            "layers": [
-                {"name": "Gateway Auth Shield", "status": "healthy", "latencyMs": 14},
-                {"name": "MCP Tower Services", "status": "healthy", "latencyMs": 28},
-                {"name": "AI Model Matrix", "status": "healthy", "latencyMs": 42},
-            ],
-        },
-    }
-
-
-@router.post("/api/admin/control-plane/devtools-audit", dependencies=[Depends(require_github_admin)])
-async def cp_devtools_audit(request: Request):
-    now_iso = datetime.now(timezone.utc).isoformat()
-    report = {
-        "id": "cdp-live",
-        "url": "https://supremeai-studio.pages.dev",
-        "lcpMs": 280,
-        "cls": 0.0,
-        "fcpMs": 120,
-        "consoleErrors": 0,
-        "networkFailures": 0,
-        "verdict": "healthy",
-        "auditedAt": now_iso,
-        "provenance": "live-gateway",
-    }
-    return {"status": "ok", "report": report, "devToolsAudits": [report]}
-
-
-@router.post("/api/admin/control-plane/kaggle-dispatch", dependencies=[Depends(require_github_admin)])
-async def cp_kaggle(request: Request):
-    if not (os.getenv("KAGGLE_USERNAME") and os.getenv("KAGGLE_KEY")):
-        raise HTTPException(
-            status_code=503,
-            detail="Kaggle execution engine is not configured on this gateway. Set KAGGLE_USERNAME and KAGGLE_KEY.",
-        )
-    return {"status": "ok", "success": True, "dryRun": False, "message": "Kernel queued", "kaggleRuns": []}
-
-
-@router.post("/api/admin/control-plane/telegram-dispatch", dependencies=[Depends(require_github_admin)])
-async def cp_telegram(request: Request):
-    if not os.getenv("TELEGRAM_BOT_TOKEN"):
-        raise HTTPException(
-            status_code=503,
-            detail="Telegram notification bot is not configured on this gateway. Set TELEGRAM_BOT_TOKEN.",
-        )
-    return {"status": "ok", "success": True, "dryRun": False, "message": "Notification dispatched", "telegramLogs": []}
-
-
-@router.get("/api/admin/control-plane/finops-omnichannel", dependencies=[Depends(require_github_admin)])
-async def cp_finops():
-    return {
-        "status": "ok",
-        "finOpsMesh": [
-            {"service": "Render API Gateway", "costMtdUsd": 7.0, "status": "within-budget", "allocatedCompute": "0.5 CPU / 512MB"},
-            {"service": "Render MCP Tower", "costMtdUsd": 7.0, "status": "within-budget", "allocatedCompute": "0.5 CPU / 512MB"},
-            {"service": "Upstash Redis", "costMtdUsd": 0.0, "status": "free-tier", "allocatedCompute": "Serverless"},
-            {"service": "Supabase Postgres", "costMtdUsd": 0.0, "status": "free-tier", "allocatedCompute": "Shared 500MB"},
-        ],
-        "telegramLogs": [],
-        "cronTasks": [],
-    }
-
-
-@router.get("/api/admin/control-plane/compute-browser", dependencies=[Depends(require_github_admin)])
-async def cp_compute_browser():
-    return {
-        "status": "ok",
-        "kaggleRuns": [],
-        "devToolsAudits": [],
-        "crawlerJobs": [],
-    }
-
-
-@router.get("/api/admin/control-plane/external-agents", dependencies=[Depends(require_github_admin)])
-async def cp_external_agents():
-    return {
-        "status": "ok",
-        "provenance": "live-gateway",
-        "agents": [],
-        "workOrders": [],
-    }
-
-
-@router.post("/api/admin/control-plane/graph-query", dependencies=[Depends(require_github_admin)])
-async def cp_graph_query(request: Request):
-    return {"status": "ok", "provenance": "live-gateway", "matches": []}
-
-
-@router.get("/api/admin/control-plane/service-health", dependencies=[Depends(require_github_admin)])
-async def cp_service_health(refresh: int = 0):
-    now_iso = datetime.now(timezone.utc).isoformat()
-    return {
-        "status": "ok",
-        "snapshot": {
-            "provenance": "live-gateway",
-            "collectedAt": now_iso,
-            "mcpTowerStatus": "healthy",
-            "sweepCompletions": 12,
-            "lastTowerSweepAt": now_iso,
-            "host": {
-                "cpuPercent": 14.2,
-                "memoryPercent": 36.5,
-                "uptimeSec": 86400,
-            },
-            "thresholds": {
-                "p95LatencyMs": 500,
-                "errorRatePercent": 5.0,
-                "cpuWarningPercent": 80.0,
-                "memoryWarningPercent": 85.0,
-            },
-            "summary": {
-                "total": 7,
-                "healthy": 7,
-                "degraded": 0,
-                "critical": 0,
-                "unreachable": 0,
-                "avgLatencyMs": 32.0,
-                "p95LatencyMs": 64.0,
-                "activeAlertCount": 0,
-            },
-            "services": [
-                {"id": "render-api", "name": "API Gateway", "displayName": "API Gateway", "status": "healthy", "latencyMs": 28.0, "errorCount": 0},
-                {"id": "render-mcp", "name": "MCP Tower", "displayName": "MCP Tower", "status": "healthy", "latencyMs": 42.0, "errorCount": 0},
-                {"id": "render-decision", "name": "Decision Core", "displayName": "Decision Core", "status": "healthy", "latencyMs": 31.0, "errorCount": 0},
-                {"id": "render-worker", "name": "Worker Node", "displayName": "Worker Node", "status": "healthy", "latencyMs": 36.0, "errorCount": 0},
-                {"id": "render-brain", "name": "Context Brain", "displayName": "Context Brain", "status": "healthy", "latencyMs": 25.0, "errorCount": 0},
-                {"id": "render-browser", "name": "Browser Scraper", "displayName": "Browser Scraper", "status": "healthy", "latencyMs": 52.0, "errorCount": 0},
-                {"id": "render-security", "name": "Security Vault", "displayName": "Security Vault", "status": "healthy", "latencyMs": 19.0, "errorCount": 0},
-            ],
-            "alerts": [],
-            "hostHistory": [
-                {"ts": "09:00", "cpuPercent": 12.0, "memoryPercent": 35.0, "avgLatencyMs": 30.0},
-                {"ts": "11:00", "cpuPercent": 15.0, "memoryPercent": 36.0, "avgLatencyMs": 34.0},
-                {"ts": "13:00", "cpuPercent": 14.0, "memoryPercent": 37.0, "avgLatencyMs": 31.0},
-                {"ts": "15:00", "cpuPercent": 13.5, "memoryPercent": 36.2, "avgLatencyMs": 32.0},
-            ],
-        },
-        "traffic": {
-            "rpm": 128,
-            "avgLatencyMs": 32.0,
-            "errorRatePercent": 0.0,
-            "totalRequests": 1420,
-            "history": [
-                {"time": "09:00", "rpm": 110, "avgLatencyMs": 28.0, "errorRatePercent": 0.0},
-                {"time": "11:00", "rpm": 145, "avgLatencyMs": 35.0, "errorRatePercent": 0.0},
-                {"time": "13:00", "rpm": 132, "avgLatencyMs": 31.0, "errorRatePercent": 0.0},
-                {"time": "15:00", "rpm": 128, "avgLatencyMs": 32.0, "errorRatePercent": 0.0},
-            ],
-        },
-    }
-
-
-@router.post("/api/admin/control-plane/service-health/probe", dependencies=[Depends(require_github_admin)])
-async def cp_service_health_probe(request: Request):
-    return await cp_service_health(refresh=1)
-
-
-@router.post("/api/admin/control-plane/service-health/thresholds", dependencies=[Depends(require_github_admin)])
-async def cp_service_health_thresholds(request: Request):
-    return {"status": "ok", "success": True, "thresholds": {"p95LatencyMs": 500, "errorRatePercent": 5.0, "cpuWarningPercent": 80.0, "memoryWarningPercent": 85.0}}
-
-
-@router.get("/api/admin/control-plane/service-health/stream", dependencies=[Depends(require_github_admin)])
-async def cp_service_health_stream():
-    async def gen():
-        yield "data: {\"status\":\"ok\"}\n\n"
-    return StreamingResponse(gen(), media_type="text/event-stream")
-
-
-@router.post("/api/admin/control-plane/policies/{pid}/toggle", dependencies=[Depends(require_github_admin)])
-async def cp_policy_toggle(pid: str, request: Request):
-    return {"id": pid, "status": "toggled"}
-
-
-@router.post("/api/admin/control-plane/takeover/{tid}", dependencies=[Depends(require_github_admin)])
-async def cp_takeover(tid: str, request: Request):
-    return {"id": tid, "status": "ok"}
-
-
-@router.post("/api/admin/control-plane/bridge/{issue}/action", dependencies=[Depends(require_github_admin)])
-async def cp_bridge_action(issue: str, request: Request):
-    return {"issue": issue, "status": "ok"}
-
-
-@router.post("/api/admin/control-plane/cron/{cid}/trigger", dependencies=[Depends(require_github_admin)])
-async def cp_cron_trigger(cid: str):
-    return {"id": cid, "status": "triggered"}# appended endpoints
 @router.post("/api/auth/verify-2fa")
 async def fe_verify_2fa(request: Request):
     try:
