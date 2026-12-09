@@ -43,9 +43,7 @@ if hasattr(sys.stdout, "reconfigure"):
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-ROOT_DIR = Path(__file__).resolve().parents[2]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
+__import__("sys").path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1])); from lib.smart_common import ROOT as ROOT_DIR  # noqa: E402,E702 - smart_common বুটস্ট্র্যাপ
 
 DEFAULT_VAULT_ENV = ROOT_DIR / "vault.env"
 DEFAULT_LEASE_STORE = Path(os.environ.get("SUPREMEAI_LEASE_STORE", "/tmp/supremeai_agent_leases.json"))  # nosec B108 - audited
