@@ -505,38 +505,8 @@ async function handleControlPlaneRequest(
     );
   }
 
-  if (sub === 'hitl') {
-    return jsonEdgeResponse(
-      { tickets: [], plans: [], policies: [], takeoverSessions: [], healerIncidents: [] },
-      200,
-      request
-    );
-  }
-
-  if (sub === 'memory') {
-    return jsonEdgeResponse({ learnings: [], collections: [], totalCount: 0 }, 200, request);
-  }
-
-  if (sub === 'external-agents') {
-    return jsonEdgeResponse(
-      { agents: [], workOrders: [], provenance: 'local-snapshot' },
-      200,
-      request
-    );
-  }
-
-  if (sub === 'compute-browser') {
-    return jsonEdgeResponse({ kernels: [], audits: [], crawlers: [] }, 200, request);
-  }
-
-  if (sub === 'finops-omnichannel') {
-    return jsonEdgeResponse(
-      { finOpsMesh: [], services: [], telegramLogs: [], cronTasks: [], crons: [] },
-      200,
-      request
-    );
-  }
-
+  // বাংলা মন্তব্য: hitl/memory/external-agents/compute-browser/finops-omnichannel আগে এখানে খালি তালিকা
+  // দিত — UI "কিছু নেই" দেখাত, অথচ edge-এ এদের কোনো উৎসই নেই। এখন নিচের সৎ 501 (UI ডোমেইন-error দেখায়)।
   if (sub === 'ecosystem-diagnostics') {
     let statusPayload: unknown = null;
     let parityPayload: unknown = null;
