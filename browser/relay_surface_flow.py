@@ -11,9 +11,9 @@ import os
 from typing import Any, AsyncIterator, Optional, Tuple
 
 try:
-    from browser.surface_controls import score_response_quality  # noqa: F401
+    from browser.surface_controls import cache_ttl_for, score_response_quality  # noqa: F401
 except ImportError:  # flat layout (Docker image copies browser/*.py to /app)
-    from surface_controls import score_response_quality  # type: ignore[no-redef]  # noqa: F401
+    from surface_controls import cache_ttl_for, score_response_quality  # type: ignore[no-redef]  # noqa: F401
 
 
 def _relay():
@@ -111,7 +111,7 @@ async def _await_leader(chunk_id: str, tenant_id: str, req_model: str, prompt: s
         return None
     if not (ok and shared):
         return None
-    rel._answer_cache.set(tenant_id, req_model, prompt, shared)
+    rel._answer_cache.set(tenant_id, req_model, prompt, shared, ttl_s=cache_ttl_for(prompt))
     return _cache_hit_frames(chunk_id, tenant_id, req_model, prompt, delivery="joined")
 
 
@@ -145,15 +145,61 @@ async def sse_completion(prompt: str, req_model: str, user: str = "") -> AsyncIt
         )
         yield "data: [DONE]\n\n"
         return
-    # S6+: সমসাময়িক একই প্রশ্ন — চলমান লিডারের ফল ভাগ করে নেয় (কোটা বাঁচে)।
+    # S6+: সমসাময়িক একই প্রশ্ন — লিডারের ডেল্টা লাইভ ভাগ (SSE fan-out, কোটা বাঁচে)।
     sf_key = rel._answer_cache.make_key(tenant_id, req_model, prompt)
     if (sf_fut := rel._single_flight.join(sf_key)) is not None:
         yield rel.sse_comment("joined")
-        joined = await _await_leader(chunk_id, tenant_id, req_model, prompt, sf_key, sf_fut)
-        if joined is not None:
-            for frame in joined:
-                yield frame
-            return
+        share = rel._single_flight.subscribe(sf_key)
+        if share is not None:
+            replay, queue = share
+            pending = list(replay)
+            deltas = 0
+            served_model = "supremeai-relay"
+            while True:
+                if pending:
+                    item = pending.pop(0)
+                else:
+                    try:
+                        item = await asyncio.wait_for(queue.get(), timeout=rel.STREAM_HEARTBEAT_S)
+                    except asyncio.TimeoutError:
+                        yield rel.sse_comment("waiting")
+                        continue
+                if item[0] == "delta":
+                    _, text, model, meta = item
+                    served_model = model
+                    deltas += 1
+                    yield rel.sse_frame(
+                        rel.completion_chunk(
+                            chunk_id,
+                            model=served_model,
+                            content=text,
+                            role="assistant" if deltas == 1 else None,
+                            meta=meta if deltas == 1 else None,
+                        )
+                    )
+                elif deltas == 0:
+                    break  # কিছুই কমিট হয়নি — নিজের ইঞ্জিন-লুপে যায়
+                elif item[1]:
+                    yield rel.sse_frame(
+                        rel.completion_chunk(
+                            chunk_id, model=served_model, finish_reason="stop",
+                            meta={"delivery": "joined", "deltas": deltas},
+                        )
+                    )
+                    yield "data: [DONE]\n\n"
+                    return
+                else:
+                    # লিডার মাঝপথে ভেঙেছে — কমিট হয়ে গেছে, তাই সৎ ত্রুটি-ফ্রেম
+                    # ("commit at byte one" মতবাদ: ইঞ্জিন বদলালে উত্তর জোড়া লাগত)।
+                    yield rel.sse_frame({"error": {"message": "relay engine failed mid-stream", "type": "upstream_error"}})
+                    yield "data: [DONE]\n\n"
+                    return
+        else:
+            joined = await _await_leader(chunk_id, tenant_id, req_model, prompt, sf_key, sf_fut)
+            if joined is not None:
+                for frame in joined:
+                    yield frame
+                return
     last_exc: Optional[Exception] = None
     sf_fut = rel._single_flight.begin(sf_key)
     try:
@@ -192,6 +238,7 @@ async def sse_completion(prompt: str, req_model: str, user: str = "") -> AsyncIt
                                 meta=meta,
                             )
                         )
+                        rel._single_flight.publish(sf_key, value, served_model, meta)  # fan-out
                     elif kind == "done":
                         yield rel.sse_frame(
                             rel.completion_chunk(
@@ -212,8 +259,10 @@ async def sse_completion(prompt: str, req_model: str, user: str = "") -> AsyncIt
                         # উত্তর (refusal নয়)। পরের একই প্রশ্ন: ০ আপস্ট্রিম কল।
                         full = "".join(accumulated)
                         if full.strip() and score_response_quality(full) >= rel._QUALITY_FLOOR:
-                            rel._answer_cache.set(tenant_id, req_model, prompt, full)
+                            rel._answer_cache.set(tenant_id, req_model, prompt, full, ttl_s=cache_ttl_for(prompt))
                             rel._single_flight.resolve(sf_key, sf_fut, full, True)
+                        else:
+                            rel._single_flight.resolve(sf_key, sf_fut, None, False, clean=True)  # স্ট্রিম পরিষ্কারে শেষ
                         if (user or "").strip():
                             rel._session_affinity.set("default", (user or "").strip(), engine_name)
                         yield "data: [DONE]\n\n"

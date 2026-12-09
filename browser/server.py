@@ -30,17 +30,21 @@ from urllib.parse import urlparse
 try:
     from browser.surface_controls import (
         EngineConcurrencyLimiter,
+        EngineHealthTracker,
         SingleFlight,
         TenantSemanticCache,
         TenantSessionAffinity,
+        cache_ttl_for,
         score_response_quality,
     )
 except ImportError:
     from surface_controls import (  # type: ignore[no-redef]
         EngineConcurrencyLimiter,
+        EngineHealthTracker,
         SingleFlight,
         TenantSemanticCache,
         TenantSessionAffinity,
+        cache_ttl_for,
         score_response_quality,
     )
 from fastapi import FastAPI, HTTPException, Request
@@ -121,6 +125,7 @@ except ImportError:  # flat layout (Docker image copies browser/*.py to /app)
 
 relay_engine = GeminiCookieEngine()
 _engine_latency: dict[str, float] = {"duck": 500.0, "gemini": 1500.0}
+_engine_health = EngineHealthTracker()
 
 # ── Session evidence ────────────────────────────────────────────────────────
 # Whether a stored cookie still works can only be learned by using it, so this
@@ -143,6 +148,7 @@ def note_session(engine: str, state: str, detail: str = "") -> None:
     else:
         entry["consecutive_failures"] = int(entry.get("consecutive_failures", 0)) + 1
     entry.update(state=state, detail=(detail or "")[:200], updated_at=time.time())
+    _engine_health.record(engine, state == "OK")
 
 
 def classify_failure(exc: BaseException) -> tuple[str, str]:
@@ -236,7 +242,7 @@ duck_engine = DuckAiEngine()
 #      ঠান্ডা করবে না)।
 _concurrency_limiter = EngineConcurrencyLimiter()
 _session_affinity = TenantSessionAffinity()
-_answer_cache = TenantSemanticCache()
+_answer_cache = TenantSemanticCache(sliding_refresh=True)
 _single_flight = SingleFlight()
 _QUALITY_FLOOR = 0.5
 
@@ -355,7 +361,7 @@ def set_engine_disabled(engine_name: str, disabled: bool, reason: str = "") -> D
 def available_engines() -> List[str]:
     """Engines that may serve right now, fastest first. Empty means "none"."""
     candidates = [name for name in ("duck", "gemini") if not engine_disabled(name)]
-    return sorted(candidates, key=lambda name: _engine_latency.get(name, 9999.0))
+    return sorted(candidates, key=lambda name: (_session_state.get(name, {}).get("state") in ("EXPIRED", "CHALLENGED"), _engine_latency.get(name, 9999.0) / max(_engine_health.pass_rate(name), 0.05)))  # সুস্থ আগে: হার্ড-ফেইল শেষে, তারপর latency/সাফল্য-হার (মসৃণ)
 
 
 @app.get("/admin/engines")
@@ -712,7 +718,7 @@ async def chat_completions(req: ChatRequest, request: Request) -> Response:
                 _single_flight.resolve(sf_key, sf_fut, reply, True)
                 served_model, engine_code, engine_label = engine_brand(engine_name)
                 # S6 + S2: ভালো উত্তর ক্যাশ ও affinity-তে — ফ্রি + দ্রুত পুনরাবৃত্তি।
-                _answer_cache.set(tenant_id, req_model, cache_prompt, reply)
+                _answer_cache.set(tenant_id, req_model, cache_prompt, reply, ttl_s=cache_ttl_for(cache_prompt))
                 if (req.user or "").strip():
                     _session_affinity.set("default", (req.user or "").strip(), engine_name)
                 break

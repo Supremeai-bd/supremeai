@@ -85,6 +85,17 @@ def test_s6_s4_semantic_cache_isolated_per_tenant_and_ttl():
     assert cache.get("t1", "duck-claude", "hello world", now=41.0) is None
 
 
+def test_s6_sliding_refresh_keeps_hot_entries_until_cap():
+    # opt-in: হট এন্ট্রি টিকে থাকে, কিন্তু created_at + 3×ttl-এ হার্ড ক্যাপ।
+    cache = TenantSemanticCache(ttl_s=30.0, sliding_refresh=True, max_ttl_multiple=3.0)
+    cache.set("t", "m", "q", "resp", now=10.0)
+    assert cache.get("t", "m", "q", now=30.0) == "resp"   # hit → রিফ্রেশ (60)
+    assert cache.get("t", "m", "q", now=55.0) == "resp"   # hit → রিফ্রেশ (85)
+    assert cache.get("t", "m", "q", now=84.0) == "resp"   # hit → ক্যাপ (100)
+    assert cache.get("t", "m", "q", now=101.0) is None    # হার্ড ক্যাপ অতিক্রান্ত
+    # ডিফল্ট (hard-expiry) অপরিবর্তিত — উপরের পিন-টেস্টই তা ধরে রাখে।
+
+
 def test_s8_quality_scorer_flags_bad_responses():
     assert score_response_quality("") == 0.0
     assert score_response_quality("ok") == 0.2

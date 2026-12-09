@@ -35,13 +35,14 @@ def _reset_relay_surface_state():
     except Exception:  # pragma: no cover - কনফিগ-স্বাধীন টেস্টগুলোর জন্য
         yield
         return
-    relay_server._answer_cache = relay_server.TenantSemanticCache()
+    relay_server._answer_cache = relay_server.TenantSemanticCache(sliding_refresh=True)
     relay_server._session_affinity = relay_server.TenantSessionAffinity()
     relay_server._concurrency_limiter = relay_server.EngineConcurrencyLimiter()
     relay_server._single_flight = relay_server.SingleFlight()
     relay_server._engine_latency = {"duck": 500.0, "gemini": 1500.0}
     relay_server._engine_disabled = {}
     relay_server._session_state = {}
+    relay_server._engine_health = relay_server.EngineHealthTracker()
     # gemini pooled clients — এক টেস্টের পুল পরের টেস্টের লুপে টেনে যেতে পারে।
     try:
         gem_mod = sys.modules.get(relay_server.GeminiCookieEngine.__module__)
