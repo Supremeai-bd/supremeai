@@ -78,9 +78,15 @@ _BROWSER_USER_AGENT = os.getenv(
 )
 
 try:
-    from playwright.async_api import async_playwright
+    # #1997: patchright first (API-identical undetected drop-in — closes the
+    # Runtime.enable fingerprint leak); plain playwright stays as a graceful
+    # fallback for environments that have not switched yet.
+    from patchright.async_api import async_playwright
 except ImportError:
-    async_playwright = None  # type: ignore[assignment]
+    try:
+        from playwright.async_api import async_playwright
+    except ImportError:
+        async_playwright = None  # type: ignore[assignment]
 
 
 class BrowseRequest(BaseModel):
