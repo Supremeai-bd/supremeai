@@ -1,15 +1,15 @@
 {
   "schema": "provider-key-inventory/1",
-  "generated_at": "2026-12-08T17:14:41.120655+00:00",
+  "generated_at": "2026-12-09T00:20:16.968640+00:00",
   "plan_ref": "owner-unified-key-plan K1.1 (chat 2026-11-30); chokepoints = K1.5 guard seed",
   "totals": {
-    "files_with_provider_keys": 106,
+    "files_with_provider_keys": 102,
     "roles": {
-      "send": 26,
-      "config": 70,
+      "send": 25,
+      "config": 67,
       "read": 10
     },
-    "pending_migration": 36,
+    "pending_migration": 35,
     "chokepoint_files": 2
   },
   "files": [
@@ -112,26 +112,6 @@
     {
       "path": "core/brain/model_router.py",
       "role": "read",
-      "providers": [
-        "cerebras",
-        "cohere",
-        "deepseek",
-        "gemini",
-        "groq",
-        "hf",
-        "kilo",
-        "mistral",
-        "nvidia",
-        "openai",
-        "openrouter",
-        "together",
-        "v0"
-      ],
-      "chokepoint": false
-    },
-    {
-      "path": "core/config_classification.py",
-      "role": "config",
       "providers": [
         "cerebras",
         "cohere",
@@ -502,36 +482,12 @@
       "chokepoint": false
     },
     {
-      "path": "gateway/service/app.py",
-      "role": "config",
-      "providers": [
-        "hf"
-      ],
-      "chokepoint": false
-    },
-    {
-      "path": "gateway/service/embeddings.py",
-      "role": "send",
-      "providers": [
-        "gemini"
-      ],
-      "chokepoint": false
-    },
-    {
-      "path": "gateway/service/frontend_compat.py",
+      "path": "gateway/service/frontend_compat_speech.py",
       "role": "send",
       "providers": [
         "gemini",
         "groq",
         "openai"
-      ],
-      "chokepoint": false
-    },
-    {
-      "path": "gateway/service/image_generation.py",
-      "role": "config",
-      "providers": [
-        "hf"
       ],
       "chokepoint": false
     },
@@ -1082,8 +1038,7 @@
     "core/tools/knowledge_squeezer/knowledge_squeezer/providers.py",
     "core/tools/media/voice.py",
     "core/tools/multi_model_knowledge_distiller.py",
-    "gateway/service/embeddings.py",
-    "gateway/service/frontend_compat.py",
+    "gateway/service/frontend_compat_speech.py",
     "infrastructure/mcp-control-plane/src/lib/semantic_cache.ts",
     "public-mirror/server.ts",
     "public-mirror/src/server/chatNodeBackend.ts",
