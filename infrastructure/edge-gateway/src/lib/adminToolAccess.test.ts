@@ -12,7 +12,7 @@ const env = {
 const policy = {
   scopeType: "client",
   scopeValue: "test-client",
-  toolName: "github_list_prs",
+  toolName: "github.list_prs",
   effect: "allow",
   priority: 0,
 };
