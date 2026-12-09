@@ -194,3 +194,12 @@ class TestCli:
         code, out = self._run(capsys, "--check", root=root)
         assert code == 1
         assert "CHECK FAILED" in out.err
+
+
+def test_split_checks_module_is_the_same_api_re_exported():
+    # codebase_introspect re-exports the per-file checks from introspect_checks (line-budget split):
+    # one implementation, and the old import surface still works.
+    import introspect_checks
+
+    for name in ("Finding", "orphan_tests", "stale_paths", "untested_scripts", "_module_exists"):
+        assert getattr(ci, name) is getattr(introspect_checks, name)
