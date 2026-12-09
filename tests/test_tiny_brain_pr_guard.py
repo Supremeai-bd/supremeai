@@ -82,6 +82,10 @@ def test_tower_session_auth_is_protected():
     for path in (
         "infrastructure/mcp-control-plane/src/http_server.ts",
         "infrastructure/mcp-control-plane/src/lib/session_principal.ts",
+        # বাংলা: http_server.ts থেকে সরানো admin route-গুলোও একই রিভিউ পায়।
+        "infrastructure/mcp-control-plane/src/http/client_routes.ts",
+        "infrastructure/mcp-control-plane/src/http/admin_routes.ts",
+        "infrastructure/mcp-control-plane/src/http/common.ts",
     ):
         assert guard.is_protected_path(path), f"{path} must need review"
 

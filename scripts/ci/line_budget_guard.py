@@ -54,7 +54,9 @@ BUDGETS: dict[str, int] = {
     # বাংলা: DDL (supabase_ddl_*.py), retry wrapper (supabase_retry.py) ও repository mixin
     # (supabase_*_store.py) আলাদা হওয়ার পর 1902 → 495 (ratchet); একই try/except ব্লক supabase_query_helpers.py-তে একীভূত।
     "core/database/supabase_client.py": 495,
-    "infrastructure/mcp-control-plane/src/http_server.ts": 1773,
+    # বাংলা: route বডি src/http/*_routes.ts-এ (auth/CORS gate + /sse·/messages·/mcp session
+    # টেবিল এখানেই) — 1773 → 862 (shrink-only ratchet)।
+    "infrastructure/mcp-control-plane/src/http_server.ts": 862,
 }
 
 def check_budgets() -> list[str]:
