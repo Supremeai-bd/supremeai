@@ -711,6 +711,21 @@ def _allowed(path: str, patterns: list) -> bool:
     return any(path_matches(path, str(p)) for p in patterns or [])
 
 
+# ── mirror tree ────────────────────────────────────────────────────────────
+# বাংলা: `public-mirror/` হলো supremeai-public-এর একটি স্বয়ংক্রিয় কপি
+# (scripts/ops/public_mirror_sync.py)। ওখানকার ফাইল এই রিপোর সিদ্ধান্ত নয় —
+# sync করলেই পুরো mirror ডিফল্টে মোছে/বদলায়, তাই constitution gate-গুলো
+# ওখানে প্রযোজ্য নয়। আগে এই বাদটা শুধু deleted-tests লুপে ছিল, threshold
+# লুপে ছিল না — ফলে একটা mirror scope-কাট (W9) "test standard weakened"
+# হিসেবে BLOCK হলো, অথচ একটা মিররড ফাইল মুছানো কোনো টেস্ট দুর্বল করা নয়।
+# এই একটা predicate-ই এখন সব জায়গায় ব্যবহৃত হয়।
+MIRROR_PREFIXES = ("public-mirror/",)
+
+
+def _is_mirror_path(path: str) -> bool:
+    return str(path or "").startswith(MIRROR_PREFIXES)
+
+
 def evaluate_test_guard(files: list, policy: dict) -> tuple[bool, str]:
     """Test Guard-এর বিশুদ্ধ (offline) সিদ্ধান্ত — (pass?, কারণ)।
 
@@ -726,7 +741,7 @@ def evaluate_test_guard(files: list, policy: dict) -> tuple[bool, str]:
     for f in files:
         fn = f.get("filename", "")
         prev = f.get("previous_filename") or ""
-        if fn.startswith("public-mirror/"):
+        if _is_mirror_path(fn):
             continue
         if f.get("status") == "removed" and TEST_PATH_RE.search(fn) and not _allowed(fn, allow_deleted):
             deleted.append(fn)
@@ -830,6 +845,10 @@ def weakened_test_standards(files: list, policy: dict) -> list[str]:
     for f in files:
         fn = f.get("filename", "")
         patch = f.get("patch") or ""
+        if _is_mirror_path(fn):
+            # mirror content is written by the sync driver, not by this repo's
+            # authoring decisions -- see MIRROR_PREFIXES above.
+            continue
         if fn in baselines and f.get("patch") is None and int(f.get("additions") or 0) > 0:
             findings.append(f"{fn}: ratchet baseline diff unavailable from API — cannot verify it did not grow")
             continue

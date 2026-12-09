@@ -174,7 +174,7 @@ class HorizonInterceptRequest(BaseModel):
 @router.post("/prompt-injection/scan")
 async def scan_prompt_injection(req: InjectionScanRequest) -> dict[str, Any]:
     try:
-        from gateway.prompt_injection import detect_injection
+        from core.security.prompt_injection import detect_injection
     except ImportError:
         from prompt_injection import detect_injection  # type: ignore[no-redef]
     res = detect_injection(req.text, threshold=req.threshold)

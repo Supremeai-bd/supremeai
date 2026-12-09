@@ -81,6 +81,11 @@ GUARDS: list[list[str]] = [
     # and the decommission wave map stays monotone (#990 Phase 3 vehicle).
     ["python", "scripts/ci/mirror_registry_guard.py", "--self-test"],
     ["python", "scripts/ci/mirror_registry_guard.py", "--check"],
+    # Batch 3c: Contract 5 lives outside .importlinter because mcp-control-plane
+    # is a separate TypeScript package ("Module ... does not exist" if declared
+    # there). Self-test + real lint, so the boundary can actually fail.
+    ["python", "scripts/ci/mcp_boundary_guard.py", "--self-test"],
+    ["python", "scripts/ci/mcp_boundary_guard.py", "--check"],
     ["python", "scripts/ci/contract_codegen_guard.py", "--check"],
     ["python", "scripts/ci/bandit_sast_guard.py", "--check"],
     ["python", "scripts/ci/js_dep_cve_guard.py", "--check"],

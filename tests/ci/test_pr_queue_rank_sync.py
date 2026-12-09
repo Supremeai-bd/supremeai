@@ -946,7 +946,7 @@ def test_main_queue_refresh_never_commits_or_pushes_to_main():
     assert "git commit" not in runs
     assert 'commit -m "ci: persist reconciled PR queue' not in runs
     sync = next(i for i, step in enumerate(job["steps"])
-                if "--live-queue --consolidate --no-follower-drain" in step.get("run", ""))
+                if step.get("uses") == "./.github/actions/sync-pr-queue")
     bundle = next(i for i, step in enumerate(job["steps"])
                   if "owner_approval.py bundle" in step.get("run", ""))
     assert sync < bundle < len(job["steps"]) - 1
@@ -1372,11 +1372,7 @@ def test_completed_waiting_run_refreshes_queue_only_with_current_trusted_evidenc
     assert not any(c[:2] in (["pr", "merge"], ["pr", "close"]) for c in commands)
 
 
-def test_completed_queue_refresh_reuses_trusted_engine_lock_and_bounded_landing_guards(tmp_path):
-    import os
-    import shlex
-    import subprocess
-
+def test_completed_queue_refresh_reuses_trusted_engine_lock_and_bounded_landing_guards():
     import yaml
 
     workflow = yaml.safe_load((PIPELINE.parent / "pr-queue-controller.yml").read_text())
@@ -1396,19 +1392,9 @@ def test_completed_queue_refresh_reuses_trusted_engine_lock_and_bounded_landing_
     assert checkout["with"] == {"ref": "main", "persist-credentials": False}
     tick = steps[-1]
     assert "SELF_HEAL_PAT" in tick["env"]["GH_TOKEN"]
-    # বাংলা: আসল runner command execute; stub python শুধু argv ধরে, কোনো live queue mutation নয়।
-    python = tmp_path / "python3"
-    python.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$ARGV"\n')
-    python.chmod(0o755)
-    output = tmp_path / "argv"
-    result = subprocess.run(["bash", "-euo", "pipefail", "-c", tick["run"]], cwd=tmp_path,
-                            env={**os.environ, "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
-                                 "REPO": "Supremeai-bd/supremeai", "ARGV": str(output)},
-                            check=False, capture_output=True, text=True)
-    assert result.returncode == 0, result.stderr
-    assert output.read_text().splitlines() == ["scripts/ci/sync_pr_queue_labels.py", "--live-queue", "--consolidate",
-                                               "--no-follower-drain", "--labels-repo", "supremeai", "--repo", "supremeai"]
-    assert "--check-pr" not in shlex.split(tick["run"])
+    # বাংলা: composite-এর আসল argv ও failure আলাদা offline shell fixture-এ যাচাই।
+    assert tick["uses"] == "./.github/actions/sync-pr-queue"
+    assert tick["with"] == {"repository": "${{ github.repository }}"}
 
 
 @pytest.mark.parametrize("change,behind,expected", [

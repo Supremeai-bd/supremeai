@@ -169,7 +169,7 @@ def test_screen_never_raises_on_hostile_structures():
 
 
 def test_gateway_red_team_cases_stay_detected_through_browser_seam():
-    from gateway.prompt_injection import red_team_cases
+    from core.security.prompt_injection import red_team_cases
 
     for text, expected in red_team_cases():
         res = screen_scraped(text)
