@@ -24,6 +24,7 @@ import subprocess  # nosec B404 - subprocess import for static list-argv tool in
 import sys
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -81,7 +82,7 @@ def hold_comment(reasons: list[str], approvers: set[str], *, early: bool = False
 def _delete_label(api: Gh, repo: str, number: int, label: str) -> None:
     """Delete a PR label idempotently: ignore 404 (already absent), re-raise real errors."""
     try:
-        api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{label}")
+        api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{quote(label, safe='')}")
     except GitHubAPIError as exc:
         if "status=404" not in str(exc):
             raise
