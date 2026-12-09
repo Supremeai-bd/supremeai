@@ -99,3 +99,79 @@ def test_pr_risk_endpoint_high_risk_failed_ci():
     assert data["verdict"] == "HUMAN_REVIEW"
     assert data["risk_level"] == "HIGH"
 
+
+# --- শেখানো আচরণ (#teach): কীভাবে রেসপন্ড দেবে, কী ও কীভাবে করবে ---
+
+def test_route_local_preference_caps_standard_tier():
+    # স্পষ্ট "local" পছন্দ = খরচ-সীমা: মাঝারি কাজে tier বাড়ে না (zero-cost-এই থাকে)।
+    DECISION_CACHE.clear()
+    payload = {
+        "task": "draft a medium summary",
+        "complexity": "medium",
+        "preferred_provider": "local",
+        "context_length": 500,
+    }
+    res = client.post("/v1/brain/route", json=payload)
+    assert res.status_code == 200
+    assert res.json()["tier"] == "zero-cost-micro"
+    # কিন্তু জটিলতা high হলে capability আগে — পছন্দ সত্ত্বেও flagship।
+    DECISION_CACHE.clear()
+    payload.update(task="architect the whole migration", complexity="high")
+    res = client.post("/v1/brain/route", json=payload)
+    assert res.status_code == 200
+    assert res.json()["tier"] == "flagship"
+
+
+def test_evaluate_reasoning_names_matched_terms():
+    payload = {
+        "prompt": "we need to fix the database connection bug",
+        "options": ["fix database connection issue", "update documentation readme"],
+    }
+    res = client.post("/v1/brain/evaluate", json=payload)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["selected_option"] == "fix database connection issue"
+    assert "Matched" in data["reasoning"]
+    assert "database" in data["reasoning"]
+
+
+def test_evaluate_zero_overlap_reasons_honestly():
+    # কোনো টার্ম না মিললে ভুল আত্মবিশ্বাস নয় — default + অনিশ্চয়তা স্বীকার।
+    payload = {
+        "prompt": "zzz qqq xyz",
+        "options": ["fix database connection issue", "update documentation readme"],
+    }
+    res = client.post("/v1/brain/evaluate", json=payload)
+    assert res.status_code == 200
+    data = res.json()
+    assert "defaulted" in data["reasoning"].lower()
+    assert "uncertain" in data["reasoning"].lower()
+
+
+def test_pr_risk_sensitive_surface_requires_human_review():
+    payload = {
+        "pr_number": 1000,
+        "files": [".github/workflows/unified-pipeline.yml"],
+        "diff_stats": {"additions": 5, "deletions": 1},
+        "ci_test_status": "100%_PASS",
+    }
+    res = client.post("/v1/brain/pr-risk", json=payload)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["verdict"] == "HUMAN_REVIEW"
+    assert "sensitive" in data["reasoning"].lower()
+
+
+def test_pr_risk_test_shrinkage_requires_human_review():
+    payload = {
+        "pr_number": 1001,
+        "files": ["tests/test_something.py", "core/service.py"],
+        "diff_stats": {"additions": 3, "deletions": 40},
+        "ci_test_status": "100%_PASS",
+    }
+    res = client.post("/v1/brain/pr-risk", json=payload)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["verdict"] == "HUMAN_REVIEW"
+    assert "tests shrank" in data["reasoning"]
+
