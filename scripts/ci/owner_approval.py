@@ -20,7 +20,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
@@ -29,6 +28,11 @@ from typing import Any, Callable
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import tiny_brain_pr_guard as guard
+
+try:
+    from scripts.ci.gh_transport import GitHubAPIError, owner_api as gh
+except ModuleNotFoundError:
+    from gh_transport import GitHubAPIError, owner_api as gh
 
 NEEDS_OWNER_REVIEW = "hold:owner-review"
 CONSOLIDATED = "queue:consolidated"
@@ -41,32 +45,6 @@ LANDING_JOB = "PR Landing Decision"
 MAX_FOLDS = 5
 
 Gh = Callable[..., Any]
-
-
-class GitHubAPIError(RuntimeError):
-    """বাংলা: log/annotation-এ শুধু fixed operation ও HTTP status; token/response/URL নয়।"""
-
-    def __init__(self, args: tuple[str, ...], stderr: str):
-        method, endpoint = (args[1], args[2]) if len(args) >= 3 and args[0] == "-X" else ("GET", args[0])
-        method = method if method in {"GET", "POST", "PATCH", "PUT", "DELETE"} else "unknown"
-        parts = endpoint.split("?", 1)[0].split("/")
-        resource = next((name for name in ("labels", "comments", "reviews", "files") if name in parts), "api")
-        status = re.search(r"\(HTTP ([1-5][0-9]{2})\)", stderr)
-        super().__init__(f"GitHub API operation={method}:{resource} status={status[1] if status else 'unknown'}")
-
-
-def gh(*args: str, payload: dict | None = None, check: bool = True) -> Any:
-    cmd = ["gh", "api", *args]
-    if payload is not None:
-        cmd += ["--input", "-"]
-    result = subprocess.run(cmd, input=json.dumps(payload) if payload is not None else None,  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
-                            text=True, capture_output=True, timeout=60, check=False)
-    if result.returncode != 0:
-        if check:
-            raise GitHubAPIError(args, result.stderr)
-        return None
-    # বাংলা: 201/204 খালি body = সফল ({}); ব্যর্থতা = None।
-    return json.loads(result.stdout) if result.stdout.strip() else {}
 
 
 def _labels(pr: dict) -> set[str]:

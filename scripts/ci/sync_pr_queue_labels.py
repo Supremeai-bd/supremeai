@@ -28,6 +28,11 @@ import sys
 import time
 from typing import Any
 
+try:
+    from scripts.ci.gh_transport import queue_gh as _gh
+except ModuleNotFoundError:
+    from gh_transport import queue_gh as _gh
+
 QUEUE_PATH = "config/pr_pipeline_queue.yaml"
 RANK_PREFIX = "queue:rank-"
 STATUS_LABELS = {
@@ -241,31 +246,6 @@ def apply_manual_rank_overrides(
         return (rank, 2, 1, idx)
 
     return [entry for _, entry in sorted(enumerate(entries), key=_sort_key)]
-
-
-def _gh(args: list[str]) -> str:
-    env = dict(os.environ)
-    # বাংলা: read-only GitHub transport failure একবার retry; auth/policy/schema error নয়।
-    read_only = bool(args and args[0] == "api" and not any(
-        arg in {"-X", "--method", "-f", "-F", "--field", "--raw-field", "--input"} for arg in args
-    ))
-    for attempt in range(2):
-        try:
-            return subprocess.check_output(["gh", *args], text=True, env=env,  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
-                                           stderr=subprocess.PIPE, timeout=25)
-        except subprocess.CalledProcessError as exc:
-            transient = any(marker in (exc.stderr or "").lower() for marker in (
-                "http 502", "http 503", "http 504", "connection reset", "tls handshake timeout",
-                "connection timed out", "temporary failure in name resolution",
-            ))
-            if attempt or not transient or not read_only:
-                raise
-        except subprocess.TimeoutExpired:
-            if attempt or not read_only:
-                raise
-        print("::notice::Queue API read temporarily unavailable; retrying once (no policy bypass).", file=sys.stderr)
-        time.sleep(1)
-    raise RuntimeError("queue read retry exhausted")
 
 
 def _collect_open_prs(repo: str) -> tuple[dict[tuple[str, int], list[str]], dict[tuple[str, int], str]]:

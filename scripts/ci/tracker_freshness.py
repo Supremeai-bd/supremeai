@@ -28,9 +28,13 @@ import argparse
 import json
 import os
 import re
-import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
+
+try:
+    from scripts.ci.gh_transport import tracker_gh as _gh
+except ModuleNotFoundError:
+    from gh_transport import tracker_gh as _gh
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -122,17 +126,6 @@ def scan_tracker(tracker: Path) -> list[dict[str, object]]:
                 "detail": f"ট্র্যাকার দাবি {m.group('file')}={claimed}L, বাস্তব {actual}L (>20% ড্রিফট)",
             })
     return findings
-
-
-def _gh(args: list[str]) -> str:
-    env = dict(os.environ)
-    token = env.get("GH_TOKEN") or env.get("GITHUB_TOKEN")
-    if not token:
-        raise RuntimeError("GH_TOKEN নেই — gh auth login করো বা GH_TOKEN সেট করো")
-    out = subprocess.check_output(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
-        ["gh", *args], text=True, stderr=subprocess.STDOUT, env=env, timeout=60
-    )
-    return out
 
 
 def propose_issue_stale(

@@ -49,6 +49,11 @@ import sys
 from pathlib import Path
 from typing import Any
 
+try:
+    from scripts.ci.gh_transport import merge_gate_gh
+except ModuleNotFoundError:
+    from gh_transport import merge_gate_gh
+
 REPO = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
 MAIN_REF = os.environ.get("MERGE_GATE_MAIN_REF", "origin/main")
 
@@ -115,36 +120,7 @@ class Gateway:
         """
         if self._gh_fn is not None:
             return self._gh_fn(*args)
-        err = ""
-        try:
-            res = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
-                self._gh_command(*args),
-                capture_output=True, text=True, timeout=60, check=False,
-            )
-            if res.returncode == 0:
-                return res.stdout.strip()
-            err = res.stderr or ""
-        except Exception as exc:
-            err = str(exc)
-        fb = (os.environ.get("GH_FALLBACK_TOKEN") or "").strip()
-        cur = (os.environ.get("GH_TOKEN") or "").strip()
-        if (
-            not fb or fb == cur
-            or not any(m in err.lower() for m in self._TOKEN_SCOPE_MARKERS)
-        ):
-            raise RuntimeError(f"gh {' '.join(args[:2])}… failed: {err[:200]}")
-        # বাংলা মন্তব্য: fallback retry-তে gh-র জন্য GH_TOKEN env-ওভাররাইড —
-        # প্রক্সি-প্রসেসে মূল env দূষিত হয় না (শুধু এই subprocess-এ)।
-        res2 = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
-            self._gh_command(*args),
-            capture_output=True, text=True, timeout=60, check=False,
-            env={**os.environ, "GH_TOKEN": fb},
-        )
-        if res2.returncode != 0:
-            raise RuntimeError(
-                f"gh {' '.join(args[:2])}… failed (primary+fallback): {res2.stderr[:200]}"
-            )
-        return res2.stdout.strip()
+        return merge_gate_gh(args, self._gh_command(*args), self._TOKEN_SCOPE_MARKERS)
 
     def git(self, *args: str) -> str:
         if self._git_fn is not None:

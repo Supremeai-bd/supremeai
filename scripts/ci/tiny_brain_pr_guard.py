@@ -44,6 +44,7 @@ GATE_PATHS = {
     "config/owner_approvers.json",
     "scripts/ci/ai_auto_approver.py",
     "scripts/ci/landing_decision_compose.py",
+    "scripts/ci/gh_transport.py",  # বাংলা: owner/landing ঘাঁটির transport-ও gate authority।
     "scripts/ci/merge_gate.py",
     "scripts/ci/owner_approval.py",
     "scripts/ci/production_release_gate.py",
