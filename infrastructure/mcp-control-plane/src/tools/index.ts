@@ -33,6 +33,7 @@ import { registerAgentReviewWorkflowTools } from "./agent_review_workflow.tools.
 import { registerGuardianTools } from "./guardian.tools.js";
 import { registerAgentTools } from "./agent.tools.js";
 import { registerOrchestratorTools } from "./orchestrator.tools.js";
+import { registerTeleportTools } from "./teleport.tools.js";
 import { registerDevtoolsTools } from "./devtools.tools.js";
 import { registerIntelligenceTools } from "./intelligence.tools.js";
 import { registerGraphifyTools } from "./graphify.tools.js";
@@ -109,6 +110,9 @@ export async function registerAllTools(
 
   // ── Orchestrator Dispatch (issue #1803 — event → role → heartbeat → assign)
   await registerOrchestratorTools(server);
+
+  // ── Supreme Teleport Phase 1 (Gate T-1 — issues #581/#1544: dispatch/list/report/heartbeat)
+  await registerTeleportTools(server);
 
   // ── Provider Adapter Tools
   await registerRenderTools(server);
