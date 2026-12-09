@@ -217,15 +217,9 @@ async function handleControlPlaneRequest(
 
   if (sub === 'safety-mode') {
     if (request.method === 'POST') {
-      const body = (await request.json().catch(() => ({}))) as { safetyMode?: string };
-      return jsonEdgeResponse(
-        {
-          success: true,
-          safetyMode: body.safetyMode || 'dry-run-hitl',
-        },
-        200,
-        request
-      );
+      // বাংলা মন্তব্য: আগে কিছু সংরক্ষণ না করেই success:true + অনুরোধ করা মোড ফেরত দিত, অথচ GET/overview
+      // সবসময় dry-run-hitl দেখায় — জাল সাফল্য। মোড এখানে স্থির; বদলানো ইমপ্লিমেন্টেড নয়।
+      return notImplementedAtEdge(request, sub, 'Safety mode is fixed at dry-run-hitl; switching it');
     }
     return jsonEdgeResponse(
       {
@@ -303,8 +297,8 @@ async function handleControlPlaneRequest(
   }
 
   if (sub === 'service-health/thresholds' && request.method === 'POST') {
-    const body = await request.json().catch(() => ({}));
-    return jsonEdgeResponse({ success: true, thresholds: body }, 200, request);
+    // বাংলা মন্তব্য: আগে body-টাই success:true সহ প্রতিধ্বনি করত, কোথাও সংরক্ষণ হত না।
+    return notImplementedAtEdge(request, sub, 'Saving health thresholds');
   }
 
   if (sub === 'mcp-tools') {
@@ -486,8 +480,7 @@ async function handleControlPlaneRequest(
         provenance: cfDep?.commit ? 'live-gateway' : ghPub.provenance,
       },
     ];
-    const hasDrift = releases.some((r) => r.renderStatus === 'live' && !r.shaMatch);
-    const verdict = hasDrift ? 'DRIFT' : 'GO';
+    const verdict = releaseGateVerdict(releases);
     return jsonEdgeResponse(
       {
         verdict,
@@ -578,17 +571,30 @@ async function handleControlPlaneRequest(
     return jsonEdgeResponse(payload, 200, request);
   }
 
-  // Generic action/mutation acknowledgment for edge-handled control plane actions
+  // বাংলা মন্তব্য: আগে এখানে যেকোনো অচেনা রুট/মেথড-এ success:true ("edge-adapter") ফেরত যেত —
+  // release-execute, memory/wipe, takeover, hitl resolve, step-up/verify… কিছুই না করে "সফল"।
+  return notImplementedAtEdge(request, sub, `Control-plane action '${sub}'`);
+}
+
+/** এক শেয়ার্ড সৎ-501 (জাল success:true-র বদলে) — UI-র requestJson `error` দেখায়। */
+function notImplementedAtEdge(request: Request, route: string, what: string): Response {
   return jsonEdgeResponse(
-    {
-      success: true,
-      route: sub,
-      provenance: 'edge-adapter',
-      timestamp: new Date().toISOString(),
-    },
-    200,
+    { error: `${what} is not implemented on the edge gateway.`, route, implemented: false },
+    501,
     request
   );
+}
+
+/**
+ * GO শুধু তখনই যখন প্রতিটি সার্ভিস live এবং deployed SHA = GitHub HEAD প্রমাণিত। কোনো live সার্ভিসে
+ * অমিল → DRIFT। বাকিটা (যাচাই-অযোগ্য/unknown) → DEGRADED — আগে প্রমাণ ছাড়াই GO দিত।
+ */
+export function releaseGateVerdict(
+  releases: ReadonlyArray<{ renderStatus: string; shaMatch: boolean }>
+): 'GO' | 'DRIFT' | 'DEGRADED' {
+  if (releases.some((r) => r.renderStatus === 'live' && !r.shaMatch)) return 'DRIFT';
+  if (releases.length > 0 && releases.every((r) => r.renderStatus === 'live' && r.shaMatch)) return 'GO';
+  return 'DEGRADED';
 }
 
 export function createControlPlaneRoutes(deps: ApiDeps = {}): Hono<ApiEnv> {
