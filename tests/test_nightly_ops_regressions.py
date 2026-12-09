@@ -42,18 +42,9 @@ def test_memory_integrity_checks_actual_core_service(monkeypatch, tmp_path):
     assert "Missing memory service" in ai_memory_integrity_audit.audit_memory_service_implementation()[0]
 
 
-def _composite_checks_out_first(uses: str) -> bool:
-    # বাংলা: composite-এর runs.steps-এর প্রথম step-ই checkout কিনা যাচাই।
-    action = yaml.safe_load((ROOT / uses.removeprefix("./") / "action.yml").read_text(encoding="utf-8"))
-    steps = (action.get("runs") or {}).get("steps") or []
-    return bool(steps) and str(steps[0].get("uses", "")).startswith("actions/checkout@")
-
-
 def test_local_composite_actions_have_checkout_first():
     workflow = yaml.safe_load((ROOT / ".github/workflows/ops-maintenance.yml").read_text(encoding="utf-8"))
-    # বাংলা: python-setup composite নিজেই checkout করে (action.yml-এর প্রথম step) —
-    # তাই explicit checkout step ছাড়া এর ব্যবহার বৈধ; অন্য local action-এর ক্ষেত্রে নয়।
-    # Composite-এর checkout-first আচরণ বদলালে এই test লাল হবে।
+    # বাংলা: local action লোড হওয়ার আগেই checkout লাগে; তার নিজের step আগে চলে না।
     for job_name, job in workflow["jobs"].items():
         checked_out = False
         for step in job.get("steps", []):
@@ -61,12 +52,6 @@ def test_local_composite_actions_have_checkout_first():
             if uses.startswith("actions/checkout@"):
                 checked_out = True
             if uses.startswith("./"):
-                if uses == "./.github/actions/python-setup":
-                    assert _composite_checks_out_first(uses), (
-                        f"{job_name}: {uses} no longer checks out as its first step"
-                    )
-                    checked_out = True
-                    continue
                 assert checked_out, f"{job_name}: local action {uses} before checkout"
 
 
