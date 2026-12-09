@@ -10,7 +10,7 @@ import argparse
 import base64
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - static list-argv openssl invocation only
 import tempfile
 import time
 import urllib.error
@@ -59,7 +59,7 @@ def _sign_rs256_jwt(app_id: str, private_key_pem: str, now: int | None = None) -
         tmp.write(private_key_pem)
         key_path = tmp.name
     try:
-        proc = subprocess.run(
+        proc = subprocess.run(  # nosec B603 B607 - static argv, openssl from runner PATH, no shell
             ["openssl", "dgst", "-sha256", "-sign", key_path],
             input=signing_input,
             capture_output=True,
@@ -82,7 +82,7 @@ def _mint_installation_token(app_id: str, installation_id: str, private_key_pem:
             "User-Agent": "supremeai-token-pool",
         },
     )
-    with urllib.request.urlopen(req, timeout=10) as resp:
+    with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310 - fixed https API_BASE (GitHub API)
         return str(json.loads(resp.read().decode("utf-8"))["token"])
 
 
@@ -97,7 +97,7 @@ def _probe_rate_limit(token: str) -> tuple[int, int] | None:
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310 - fixed https API_BASE (GitHub API)
             core = json.loads(resp.read().decode("utf-8"))["resources"]["core"]
             return int(core["remaining"]), int(core["limit"])
     except (urllib.error.HTTPError, urllib.error.URLError, KeyError, ValueError, TimeoutError):
@@ -132,7 +132,9 @@ def collect_candidates(env: dict[str, str] | None = None) -> list[tuple[str, str
         if app_id and inst_id and pem:
             try:
                 candidates.append((name, _mint_installation_token(app_id, inst_id, pem)))
-            except Exception:
+            except (OSError, subprocess.CalledProcessError, KeyError, ValueError) as exc:
+                # বাংলা মন্তব্য: নীরবে গিলে না ফেলে লগে দৃশ্যমান (টোকেন/কী কখনো প্রিন্ট নয়, শুধু টাইপ)।
+                print(f"::warning::[gh_token_pool] {name} token mint failed ({type(exc).__name__}); skipping.")
                 continue
 
     for pat_var in ("SELF_HEAL_PAT", "OPEN_SYNC_PAT", "SYNC_PAT"):
