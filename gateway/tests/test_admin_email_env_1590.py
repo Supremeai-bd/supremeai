@@ -39,7 +39,11 @@ def no_admin_env(monkeypatch):
     return monkeypatch
 
 
-@pytest.mark.parametrize("rel", ["service/app.py", "service/admin_auth.py", "admin_auth.py"])
+# বাংলা: app.py-র route বডি service/*_routes.py-তে সরেছে — সেগুলোও একই গার্ডে।
+_ROUTE_RELS = sorted(f"service/{p.name}" for p in (GATEWAY / "service").glob("*_routes.py"))
+
+
+@pytest.mark.parametrize("rel", ["service/app.py", "service/admin_auth.py", "admin_auth.py", *_ROUTE_RELS])
 def test_no_personal_mailbox_literal_in_gateway_auth(rel):
     src = (GATEWAY / rel).read_text(encoding="utf-8")
     assert not _PERSONAL.search(src), f"{rel} hardcodes a personal mailbox (#1590)"

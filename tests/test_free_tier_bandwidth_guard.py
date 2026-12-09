@@ -69,6 +69,22 @@ def test_blocks_missing_gzip_compression(tmp_path: Path) -> None:
     assert guard.check_bandwidth_and_polling_guard(tmp_path) is True
 
 
+def test_gzip_writer_in_http_common_module_counts(tmp_path: Path) -> None:
+    """বাংলা: writeJson (gzipSync + Content-Encoding) src/http/common.ts-এ সরেছে — guard সেটাও দেখে,
+    আর server ও common দুটোতেই না থাকলে আগের মতোই BLOCK।"""
+    _seed_safe_tree(tmp_path)
+    src = tmp_path / "infrastructure" / "mcp-control-plane" / "src"
+    (src / "http_server.ts").write_text('import { writeJson } from "./http/common.js";\n', encoding="utf-8")
+    assert guard.check_bandwidth_and_polling_guard(tmp_path) is True
+    (src / "http").mkdir()
+    (src / "http" / "common.ts").write_text(
+        'import { gzipSync } from "node:zlib";\n'
+        'res.writeHead(200, { "Content-Encoding": "gzip" });\n',
+        encoding="utf-8",
+    )
+    assert guard.check_bandwidth_and_polling_guard(tmp_path) is False
+
+
 def test_blocks_duplicate_high_freq_keepwarm_cron(tmp_path: Path) -> None:
     _seed_safe_tree(tmp_path)
     kw = tmp_path / ".github" / "workflows" / "keepwarm.yml"

@@ -187,8 +187,25 @@ def test_new_nightly_jobs_are_main_only_read_only_and_bounded(job):
     assert checkout["uses"].startswith("actions/checkout@") and checkout["with"]["persist-credentials"] is False
     for step in spec["steps"]:
         if "uses" in step:
-            ref = step["uses"].split("@", 1)[1]
-            assert len(ref) == 40, f"{job}: action not SHA-pinned: {step['uses']}"
+            _assert_sha_pinned(job, step["uses"])
+
+
+def _assert_sha_pinned(job: str, uses: str) -> None:
+    """External actions must be pinned to a 40-char SHA. A repo-local ``./`` composite
+    is versioned with this commit, so it is checked by opening it: every external
+    action it runs must be SHA-pinned too (and nested local composites recursively)."""
+    if uses.startswith("./"):
+        action_dir = ROOT / uses
+        action_file = next((action_dir / n for n in ("action.yml", "action.yaml") if (action_dir / n).is_file()), None)
+        assert action_file is not None, f"{job}: local action has no action.yml: {uses}"
+        composite = yaml.safe_load(action_file.read_text(encoding="utf-8"))
+        for inner in composite.get("runs", {}).get("steps", []):
+            if "uses" in inner:
+                _assert_sha_pinned(job, inner["uses"])
+        return
+    assert "@" in uses, f"{job}: action has no ref: {uses}"
+    ref = uses.split("@", 1)[1]
+    assert len(ref) == 40, f"{job}: action not SHA-pinned: {uses}"
 
 
 def test_capacity_probe_is_live_strict_and_spends_no_tokens():

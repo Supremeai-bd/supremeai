@@ -125,9 +125,16 @@ def reload_app(**env):
 
     2026-11-24: the credential/guest cluster now lives in service.auth_verification.
     Module-level env-read constants (GUEST_RATE_LIMIT_PER_MIN etc.) must be
-    re-read too, so reload the auth-verification modules BEFORE app.py."""
+    re-read too, so reload the auth-verification modules BEFORE app.py.
+
+    #1909 moved STEALTH_WEBHOOK_URL (and the other relay env constants) into
+    service.chat_completion, which app.py re-exports — reload it too, or app keeps the
+    import-time (empty) relay URL and every relay case sees 503 "no approved route"."""
     os.environ.update(env)
-    for _mod_name in ("service.auth_verification", "gateway.service.auth_verification"):
+    for _mod_name in (
+        "service.auth_verification", "gateway.service.auth_verification",
+        "service.chat_completion", "gateway.service.chat_completion",
+    ):
         _mod = sys.modules.get(_mod_name)
         if _mod is not None:
             importlib.reload(_mod)

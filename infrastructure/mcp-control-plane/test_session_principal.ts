@@ -18,7 +18,7 @@
  * Run: npm run test:session-principal   (wired into test:unit + test:tower-ci)
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { resolveSessionPrincipal, SESSION_FALLBACK_ROLE } from "./src/lib/session_principal.js";
@@ -79,7 +79,12 @@ for (const clientRole of ["agent", "admin", "supremeadmin"] as const) {
 // ৭. রিগ্রেশন গার্ড — fallback কখনো privileged নয়, http_server.ts-এ `?? "admin"` ফিরে আসবে না
 {
   assert.equal(SESSION_FALLBACK_ROLE, "viewer");
-  const src = readFileSync(join(import.meta.dirname ?? ".", "src", "http_server.ts"), "utf8");
+  // বাংলা মন্তব্য: route বডি src/http/*.ts-এ সরেছে — গার্ড পুরো HTTP surface (server + route modules) পড়ে।
+  const srcDir = join(import.meta.dirname ?? ".", "src");
+  const httpDir = join(srcDir, "http");
+  const src = [join(srcDir, "http_server.ts"), ...readdirSync(httpDir).filter((f) => f.endsWith(".ts")).map((f) => join(httpDir, f))]
+    .map((f) => readFileSync(f, "utf8"))
+    .join("\n");
   assert.equal(/\?\?\s*"admin"/.test(src), false, 'http_server.ts must not fall back to "admin"');
   assert.equal(/Boolean\([^)]*refreshedClient\s*\|\|/.test(src), false, "guest record must not count as authentication");
   // Audit fix 2026-12-07: registry-admin-কে global admin বানানোর দুই শাখা ফিরে আসতে পারবে না।

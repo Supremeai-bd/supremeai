@@ -64,10 +64,10 @@ def load_queue(path: str = QUEUE_PATH) -> list[dict]:
 
 
 try:
-    from pr_github_status_labels import derive_github_status_labels
+    from pr_github_status_labels import derive_github_status_labels, gating_checks
     from pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
 except ImportError:
-    from scripts.ci.pr_github_status_labels import derive_github_status_labels
+    from scripts.ci.pr_github_status_labels import derive_github_status_labels, gating_checks
     from scripts.ci.pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
 
 
@@ -93,8 +93,8 @@ def desired_labels(entry: dict, position: int) -> set[str]:
 def _rank_ineligible(entry: dict, labels: "list[str] | tuple[str, ...]") -> bool:
     """needs-fix স্ট্যাটাস, `hold:needs-fix` বা fold-conflict মার্কার থাকলে rank নয় (#1386)।"""
     # বাংলা: blocked ইচ্ছাকৃতভাবে rank রাখে — blocked এন্ট্রি গোটা কিউ থামায়, তাই অবস্থান দৃশ্যমান থাকা দরকার।
-    if entry.get("status", "open") == "needs-fix":
-        return True
+    if entry.get("status", "open") == "needs-fix" or entry.get("draft"):
+        return True  # বাংলা: draft merge-অযোগ্য — rank-1-এ বসলে গোটা কিউ থামত (#2003)।
     return bool(set(labels) & {"hold:needs-fix", FOLD_CONFLICT_LABEL, NEEDS_OWNER_REVIEW_LABEL})
 
 
@@ -251,6 +251,9 @@ def apply_manual_rank_overrides(
     return [entry for _, entry in sorted(enumerate(entries), key=_sort_key)]
 
 
+LIVE_DRAFTS: set[tuple[str, int]] = set()  # বাংলা: সর্বশেষ live PR-লিস্টের draft PR (main() এন্ট্রিতে চিহ্ন দেয়)
+
+
 def _collect_open_prs(repo: str) -> tuple[dict[tuple[str, int], list[str]], dict[tuple[str, int], str]]:
     """খোলা PR-এর labels **এবং body** এক gh-কলে সংগ্রহ (#1426)।
 
@@ -259,7 +262,7 @@ def _collect_open_prs(repo: str) -> tuple[dict[tuple[str, int], list[str]], dict
     তারা একটিই ইউনিট (নিচে build_label_plan দেখুন)।
     """
     raw = _gh(["api", f"repos/Supremeai-bd/{repo}/pulls?state=open&per_page=100", "--paginate",
-               "--jq", ".[] | {number: .number, labels: [.labels[].name], body: (.body // \"\")}"])
+               "--jq", ".[] | {number: .number, labels: [.labels[].name], body: (.body // \"\"), draft: .draft}"])
     labels: dict[tuple[str, int], list[str]] = {}
     bodies: dict[tuple[str, int], str] = {}
     for line in raw.splitlines():
@@ -269,6 +272,8 @@ def _collect_open_prs(repo: str) -> tuple[dict[tuple[str, int], list[str]], dict
         key = (repo, int(row["number"]))
         labels[key] = [str(label) for label in row.get("labels", [])]
         bodies[key] = str(row.get("body") or "")
+        if row.get("draft"):
+            LIVE_DRAFTS.add(key)
     return labels, bodies
 
 
@@ -451,7 +456,7 @@ def _pr_live_meta(repo: str, pr_num: int) -> tuple[set[str] | None, str, bool]:
             data = json.loads(out)
             files = {f["path"] for f in (data.get("files") or []) if "path" in f}
             mergeable = str(data.get("mergeable") or "")
-            checks = data.get("statusCheckRollup") or []
+            checks = gating_checks(data.get("statusCheckRollup"))
             ci_failed = any(
                 (str(c.get("status") or "") == "COMPLETED"
                  and str(c.get("conclusion") or "").upper() in FAIL_CONCLUSIONS)
@@ -487,8 +492,8 @@ def _stale_base_only(repo: str, pr_num: int) -> bool:
         return False  # বাংলা: প্রমাণ না পেলে আগের মতোই failed (fail-closed)
     failed = {
         str(c.get("name") or "")
-        for c in data.get("statusCheckRollup") or []
-        if isinstance(c, dict) and str(c.get("status") or "") == "COMPLETED"
+        for c in gating_checks(data.get("statusCheckRollup"))
+        if str(c.get("status") or "") == "COMPLETED"
         and str(c.get("conclusion") or "").upper() in FAIL_CONCLUSIONS
     }
     return data.get("mergeStateStatus") == "BEHIND" and failed == {GUARDIAN_CHECK}
@@ -649,7 +654,7 @@ def effective_head(
         st = entry.get("status", "open")
         if st == "blocked":
             return None
-        if st != "open" or entry["repo"] != repo:
+        if st != "open" or entry["repo"] != repo or entry.get("draft"):
             continue
         key = (entry["repo"], int(entry["pr"]))
         if set((pr_labels or {}).get(key, ())) & HEAD_HOLD_LABELS:
@@ -664,7 +669,7 @@ def effective_head(
     # YAML স্টেল হলে এই fallback প্রাথমিক Rank-1 ফেরত দেয়, পুরো queue হাঁটা থামে না।
     if pr_labels:
         for (r, n), labels in pr_labels.items():
-            if r != repo or "queue:rank-1" not in labels:
+            if r != repo or "queue:rank-1" not in labels or (r, n) in LIVE_DRAFTS:
                 continue
             if set(labels) & HEAD_HOLD_LABELS:
                 continue
@@ -760,7 +765,7 @@ def drain_follower_prs(
             continue
         sha = str(info.get("headRefOid") or "")
         merge_state = str(info.get("mergeStateStatus") or "")
-        checks = [c for c in (info.get("statusCheckRollup") or []) if isinstance(c, dict)]
+        checks = gating_checks(info.get("statusCheckRollup"))
         has_in_progress = any(str(c.get("status") or "") != "COMPLETED" for c in checks)
         has_failure = any(
             str(c.get("status") or "") == "COMPLETED"
@@ -997,6 +1002,8 @@ def main() -> int:
         entries, report = reconcile_entries(entries, live)
     else:
         report = {"dropped": [], "added": [], "reordered": False}
+    for entry in entries:  # বাংলা: transient চিহ্ন — YAML-এ লেখা হয় না (render_queue_text নির্দিষ্ট ফিল্ড লেখে)।
+        entry["draft"] = (entry["repo"], int(entry["pr"])) in LIVE_DRAFTS
     meta_cache: dict[tuple[str, int], tuple[set[str] | None, str, bool]] = {}
     q_report = quarantine_conflicting_entries(entries, meta_cache, pr_labels)
     if q_report["quarantined"]:
