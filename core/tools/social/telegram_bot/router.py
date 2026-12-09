@@ -18,11 +18,20 @@ from __future__ import annotations
 import asyncio
 import hmac
 
-from fastapi import APIRouter, Request, Response  # FIX: must be module-level — see below
+from fastapi import (  # FIX: must be module-level — see below
+    APIRouter,
+    Depends,
+    HTTPException,
+    Request,
+    Response,
+)
+from pydantic import BaseModel, Field
 
+from core.api.dependencies import get_current_user_token
 from core.config import settings
 from core.monitoring.logging_config import logger
 
+from . import linking as link_svc
 from .handler import TelegramBotHandler
 
 # FIX (final-test ci-fixes): ``from __future__ import annotations`` এর কারণে endpoint-এর
@@ -36,6 +45,43 @@ from .handler import TelegramBotHandler
 _SECRET_HEADER = "X-Telegram-Bot-Api-Secret-Token"
 
 # ── FastAPI webhook endpoint helper ──────────────────────────────
+
+
+class WidgetLinkRequest(BaseModel):
+    """Telegram Login Widget payload forwarded from the web settings page."""
+
+    id: int | str = Field(..., description="Telegram user id")
+    first_name: str = Field(..., min_length=1, max_length=128)
+    auth_date: int | str = Field(..., description="Widget timestamp (unix seconds)")
+    hash: str = Field(..., min_length=32, max_length=128)
+    last_name: str | None = Field(default=None, max_length=128)
+    username: str | None = Field(default=None, max_length=64)
+    photo_url: str | None = Field(default=None, max_length=512)
+
+
+def _link_subject(user: dict) -> str:
+    """JWT subject — না থাকলে fail-closed 401 (bypass নয়, dep নিজেই যাচাই করে)।"""
+    sub = str(user.get("sub") or "").strip()
+    if not sub:
+        raise HTTPException(status_code=401, detail="Token subject required")
+    return sub
+
+
+def _widget_bot_token() -> str:
+    """Handler-এর একই token bootstrap — সেট না থাকলে honest 503।"""
+    import os
+
+    token = str(
+        os.environ.get("TELEGRAM_BOT_TOKEN")
+        or getattr(settings, "telegram_bot_token", "")
+        or ""
+    ).strip()
+    if not token or token == "mock_token":
+        raise HTTPException(
+            status_code=503,
+            detail="Telegram Login Widget is not configured (TELEGRAM_BOT_TOKEN missing).",
+        )
+    return token
 
 
 def create_telegram_router(handler: TelegramBotHandler):
@@ -80,6 +126,76 @@ def create_telegram_router(handler: TelegramBotHandler):
             "status": "ok" if configured else "not_configured",
             "configured": configured,
         }
+
+    # ── #580 slice 1: account linking (Login Widget + /link <code>) ────────
+    # Auth: get_current_user_token (JWT) — link কোন অ্যাকাউন্টে যাবে সেটা
+    # ওয়েব-সেশন ঠিক করে, widget/code শুধু tg-identity প্রমাণ করে।
+
+    @router.post("/link/code")
+    async def telegram_link_code(user: dict = Depends(get_current_user_token)) -> dict:
+        """ওয়েব-সেশনের জন্য single-use /link code (TTL 10 মিনিট)।"""
+        sub = _link_subject(user)
+        try:
+            code = await link_svc.mint_link_code(sub)
+        except link_svc.LinkingUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc))
+        return {"code": code, "expiresIn": link_svc.LINK_CODE_TTL_S}
+
+    @router.get("/link/status")
+    async def telegram_link_status(user: dict = Depends(get_current_user_token)) -> dict:
+        """বর্তমান অ্যাকাউন্টের Telegram link অবস্থা।"""
+        sub = _link_subject(user)
+        try:
+            tg = await link_svc.read_link(sub)
+        except link_svc.LinkingUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc))
+        return {
+            "linked": bool(tg),
+            "telegramUserId": (tg or {}).get("telegram_user_id"),
+            "firstName": (tg or {}).get("first_name"),
+            "username": (tg or {}).get("username"),
+            "linkedAt": (tg or {}).get("linked_at"),
+            "via": (tg or {}).get("link_via"),
+        }
+
+    @router.post("/link/widget")
+    async def telegram_link_widget(
+        payload: WidgetLinkRequest, user: dict = Depends(get_current_user_token)
+    ) -> dict:
+        """Login Widget payload verify করে link লেখে (fail-closed)।"""
+        sub = _link_subject(user)
+        token = _widget_bot_token()
+        identity = link_svc.verify_login_widget(payload.model_dump(), token)
+        if identity is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Telegram Login Widget verification failed (invalid or expired signature).",
+            )
+        identity["via"] = "login_widget"
+        try:
+            record = await link_svc.write_link(sub, identity)
+        except link_svc.LinkingUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc))
+        except Exception as exc:  # noqa: BLE001 — honest store failure, no fake success
+            logger.error(f"[telegram_link] widget link write failed: {type(exc).__name__}: {exc}")
+            raise HTTPException(
+                status_code=503, detail="Linking store unavailable; try again."
+            )
+        return {
+            "linked": True,
+            "telegramUserId": record["telegram_user_id"],
+            "linkedAt": record["linked_at"],
+        }
+
+    @router.delete("/link")
+    async def telegram_link_unlink(user: dict = Depends(get_current_user_token)) -> dict:
+        """বর্তমান অ্যাকাউন্টের Telegram link সরায়।"""
+        sub = _link_subject(user)
+        try:
+            removed = await link_svc.clear_link(sub)
+        except link_svc.LinkingUnavailable as exc:
+            raise HTTPException(status_code=503, detail=str(exc))
+        return {"linked": False, "removed": removed}
 
     return router
 

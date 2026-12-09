@@ -254,6 +254,10 @@ class UpdatesMixin:
                 )
                 return
 
+        if command == "/link":
+            await self._handle_link_command(chat_id, user_id, message, text)
+            return
+
         if command == "/mcp_clients":
             if not self.is_admin(chat_id, user_id):
                 await self.send_message(chat_id, "🔒 <i>Admin operation restricted.</i>")
@@ -328,3 +332,74 @@ class UpdatesMixin:
         await self.send_typing(chat_id)
         ai_response = await self._ai_response(text, user_id)
         await self.send_message(chat_id, ai_response)
+
+
+    async def _handle_link_command(
+        self, chat_id: int, user_id: str, message: dict[str, Any], text: str
+    ) -> None:
+        """#580: /link <code> — ওয়েব-মিন্ট করা single-use code দিয়ে অ্যাকাউন্ট লিংক।
+
+        code = ওয়েব-সেশন proof (Redis single-use), message.from = tg identity
+        proof। দুটোই মিললেই app_metadata-তে link বসে (linking.write_link)।
+        """
+        from tools.social.telegram_bot import linking as link_svc
+
+        parts = text.split(maxsplit=1)
+        code = parts[1].strip() if len(parts) > 1 else ""
+        if not code:
+            await self.send_message(
+                chat_id,
+                "Usage: <code>/link YOUR-CODE</code>\n\n"
+                "ওয়েব ড্যাশবোর্ডে Settings → Telegram থেকে link code নিয়ে এখানে পাঠান। "
+                "Code ১০ মিনিটের জন্য এবং একবারই কাজ করে।",
+            )
+            return
+
+        try:
+            target_user = await link_svc.consume_link_code(code)
+        except link_svc.LinkingUnavailable:
+            await self.send_message(
+                chat_id,
+                "⚠️ Telegram linking temporarily unavailable (storage offline). "
+                "কিছুক্ষণ পর আবার চেষ্টা করুন।",
+            )
+            return
+        if not target_user:
+            await self.send_message(
+                chat_id,
+                "❌ Invalid or expired link code. ওয়েব থেকে নতুন code নিন আবার চেষ্টা করুন।",
+            )
+            return
+
+        sender = message.get("from") or {}
+        identity = {
+            "telegram_user_id": str(sender.get("id") or user_id),
+            "first_name": sender.get("first_name"),
+            "last_name": sender.get("last_name"),
+            "username": sender.get("username"),
+            "chat_id": chat_id,
+            "via": "link_code",
+        }
+        try:
+            await link_svc.write_link(target_user, identity)
+        except link_svc.LinkingUnavailable:
+            await self.send_message(
+                chat_id,
+                "⚠️ Telegram linking temporarily unavailable (storage offline). "
+                "Code খরচ হয়ে গেছে — নতুন code নিয়ে আবার চেষ্টা করুন।",
+            )
+            return
+        except Exception as exc:  # noqa: BLE001 — honest failure, no fake success
+            logger.error(f"[telegram_link] /link write failed: {type(exc).__name__}: {exc}")
+            await self.send_message(
+                chat_id,
+                "❌ Link failed while saving (store error). নতুন code নিয়ে আবার চেষ্টা করুন।",
+            )
+            return
+
+        await self.send_message(
+            chat_id,
+            f"✅ <b>Linked!</b> Telegram account "
+            f"<code>{identity['telegram_user_id']}</code> এখন আপনার SupremeAI "
+            "অ্যাকাউন্টের সাথে যুক্ত। Settings → Telegram থেকে unlink করা যাবে।",
+        )
