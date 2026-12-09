@@ -120,7 +120,7 @@ jobs:
             echo "PR Verification conclusion=$pv_conc — nothing to wake."
             exit 0
           fi
-          r1_sha=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json headRefOid,labels --jq '.[0] | select(all(.labels[]?; .name != "hold:owner-review")) | .headRefOid' 2>/dev/null || true)
+          r1_sha=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json headRefOid,labels --jq '.[0] | select(all(.labels[]?; .name != "hold:owner-review" and .name != "hold:ci-failed")) | .headRefOid' 2>/dev/null || true)
           if [ -n "$r1_sha" ] && [ "$r1_sha" = "$HEAD_SHA" ]; then
             gh run rerun "$RUN_ID" --repo "$REPO"
             echo "Woke Rank-1 PR (head=$HEAD_SHA): reran skipped run $RUN_ID."
@@ -184,6 +184,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' &&
       github.event.label.name == 'queue:rank-1' &&
+      !contains(github.event.pull_request.labels.*.name, 'hold:ci-failed') &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
@@ -212,6 +213,11 @@ jobs:
             exit 0
           fi
           RUN_ID=$(echo "$RUNS_JSON" | jq -r '.workflow_runs[0].id // empty')
+          RUN_CONC=$(echo "$RUNS_JSON" | jq -r '.workflow_runs[0].conclusion // empty')
+          if [ -n "$RUN_ID" ] && [ "$RUN_CONC" = "failure" ]; then
+            echo "Latest run $RUN_ID on $HEAD_SHA failed; refusing auto-rerun without new commit or admin approval."
+            exit 0
+          fi
           if [ -n "$RUN_ID" ]; then
             echo "Waking completed/WAITING run $RUN_ID for PR #$PR_NUMBER..."
             gh run rerun "$RUN_ID" --repo "$REPO"
