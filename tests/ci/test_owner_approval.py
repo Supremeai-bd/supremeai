@@ -119,8 +119,8 @@ def test_agent_author_or_unknown_reviewers_never_release():
 
 
 def test_approval_workflow_runs_main_script_only_for_held_prs():
-    wf = yaml.safe_load((ROOT / ".github/workflows/owner-approval.yml").read_text(encoding="utf-8"))
-    assert list(wf[True]) == ["pull_request_review"]
+    wf = yaml.safe_load((ROOT / ".github/workflows/pr-queue-controller.yml").read_text(encoding="utf-8"))
+    assert "pull_request_review" in wf[True]
     job = wf["jobs"]["release-owner-hold"]
     assert "github.event.review.state == 'approved'" in job["if"]
     assert "hold:owner-review" in job["if"]
@@ -368,11 +368,11 @@ def test_same_pr_smart_scoped_approval_survives_main_merge_and_non_sensitive_edi
     sensitive_patch = "@@ -1 +1 @@\n-old\n+new\n"
     pr = {"number": 42, "user": {"login": "agent"}, "head": {"sha": head_sha}, "base": {"sha": base_sha}}
     head_files = [
-        {"filename": ".github/workflows/owner-approval.yml", "status": "modified", "sha": "2" * 40, "patch": sensitive_patch},
+        {"filename": ".github/workflows/pr-queue-controller.yml", "status": "modified", "sha": "2" * 40, "patch": sensitive_patch},
         {"filename": "tests/ci/test_dummy.py", "status": "modified", "sha": "3" * 40, "patch": "@@ -1 +1 @@\n+pass\n"},
     ]
     old_files = [
-        {"filename": ".github/workflows/owner-approval.yml", "status": "modified", "sha": "1" * 40, "patch": sensitive_patch},
+        {"filename": ".github/workflows/pr-queue-controller.yml", "status": "modified", "sha": "1" * 40, "patch": sensitive_patch},
     ]
 
     def fake_api(path, *args, **kwargs):
