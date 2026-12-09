@@ -12,6 +12,16 @@ STATUS_LABELS_EXTRA = {
 }
 NEEDS_OWNER_REVIEW_LABEL = "hold:owner-review"
 FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED"}
+# বাংলা (২০২৬-১২-০৯): job-level `continue-on-error: true` read-only observer (#1493) — এদের লাল
+# কখনো merge-gate নয়। আগে এর লাল check দেখে সবুজ PR (#2001) `hold:ci-failed` পেত ও queue থেকে ছিটকে পড়ত।
+# tests/ci/test_pr_github_status_labels.py workflow-গুলোর সাথে এই তালিকা মিলিয়ে দেখে (drift-guard)।
+ADVISORY_CHECK_NAMES = frozenset({"Summarize Workflow Warnings"})
+
+
+def gating_checks(checks: Any) -> list[dict[str, Any]]:
+    """statusCheckRollup-এর যে সারি merge আটকাতে পারে — advisory observer বাদ।"""
+    return [c for c in checks or () if isinstance(c, dict)
+            and str(c.get("name") or c.get("context") or "") not in ADVISORY_CHECK_NAMES]
 
 # ── PR size policy (maintainability plan §10.6) ────────────────────────────
 #
@@ -51,7 +61,7 @@ def derive_github_status_labels(pr_info: dict[str, Any]) -> set[str]:
     mergeable = str(pr_info.get("mergeable") or "").upper()
     merge_state = str(pr_info.get("mergeStateStatus") or "").upper()
     review_decision = str(pr_info.get("reviewDecision") or "").upper()
-    checks = [c for c in (pr_info.get("statusCheckRollup") or []) if isinstance(c, dict)]
+    checks = gating_checks(pr_info.get("statusCheckRollup"))
 
     if mergeable == "CONFLICTING" or merge_state == "DIRTY":
         labels.add(STATUS_LABELS_EXTRA["merge-conflict"])

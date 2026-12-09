@@ -145,3 +145,38 @@ def test_pr_size_label_does_not_displace_other_labels():
         "deletions": 100,
     })
     assert labels == {"queue:needs-update", "hold:owner-review"}
+
+
+def test_advisory_observer_failure_never_marks_a_pr_ci_failed():
+    # #2001 (2026-12-09): the read-only `continue-on-error` warning summary went red and a green PR
+    # was thrown out of the queue as hold:ci-failed. A real failure next to it must still count.
+    g = _load("pr_github_status_labels")
+    observer = {"name": "Summarize Workflow Warnings", "status": "COMPLETED", "conclusion": "FAILURE"}
+    real = {"name": "Tier 1: Scoped governance & contracts", "status": "COMPLETED", "conclusion": "FAILURE"}
+    assert g.derive_github_status_labels({"statusCheckRollup": [observer]}) == set()
+    assert g.derive_github_status_labels({"statusCheckRollup": [observer, real]}) == {"hold:ci-failed"}
+    assert g.gating_checks([observer, real, "junk", None]) == [real]
+    r = _load("pr_queue_recheck_policy")
+    state = {"mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN", "statusCheckRollup": [observer]}
+    assert r.last_failed_check(state) is None and r.can_reenter_rank_after_fix(state, ["hold:ci-failed"])
+    assert r.last_failed_check({**state, "statusCheckRollup": [observer, real]}) == real["name"]
+    c = _load("pr_queue_consolidation")
+    ok = {"name": "PR Verification", "status": "COMPLETED", "conclusion": "SUCCESS"}
+    assert c.ci_state([observer, ok]) == "ok"
+    assert c.ci_state([observer]) == "unknown"  # an observer alone is never evidence of green
+    assert c.ci_state([observer, real]) == "failed"
+
+
+def test_advisory_check_names_match_the_continue_on_error_jobs_in_workflows():
+    # Drift guard: only jobs that really are `continue-on-error: true` may be ignored, and every such
+    # job that reports on PRs must be listed — otherwise its red would hold PRs again.
+    import yaml
+
+    g = _load("pr_github_status_labels")
+    names = set()
+    for wf_path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        wf = yaml.safe_load(wf_path.read_text(encoding="utf-8")) or {}
+        for job_id, job in (wf.get("jobs") or {}).items():
+            if isinstance(job, dict) and job.get("continue-on-error") is True:
+                names.add(str(job.get("name") or job_id))
+    assert names and set(g.ADVISORY_CHECK_NAMES) == names

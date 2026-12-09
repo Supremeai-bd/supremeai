@@ -19,6 +19,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
+try:
+    from pr_github_status_labels import gating_checks
+except ImportError:
+    from scripts.ci.pr_github_status_labels import gating_checks
+
 ORG = "Supremeai-bd"
 # বাংলা: owner contract #1766-এর strict <100000 character ceiling; exact-boundary bundle নয়।
 DIFF_LIMIT = 100_000
@@ -54,7 +59,7 @@ def ci_state(checks: list[dict[str, Any]] | None, main_since: datetime | None = 
     বাংলা: main_since (বর্তমান main commit-এর সময়) দিলে — fail হওয়া সব check তার আগে শুরু হলে "stale"।
     কোনো check-এর সময় অজানা হলে fail-safe "failed"।
     """
-    rows = [c for c in checks or [] if isinstance(c, dict)]
+    rows = gating_checks(checks)
     failing = [c for c in rows if str(c.get("conclusion") or c.get("state") or "").upper() in CI_FAIL_CONCLUSIONS]
     if failing:
         starts = [_parse_ts(c.get("startedAt")) for c in failing]
