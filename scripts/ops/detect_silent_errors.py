@@ -65,6 +65,11 @@ from typing import Any
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 ROOT = SCRIPT_DIR.parent.parent  # project root (parent of scripts/ops/)
+# v2 SELF-REFERENCING PATH (dynamic): the report template and the scanner
+# field used to hardcode `scripts/detect_silent_errors.py` — a path from
+# before the script moved into scripts/ops/.  Derive it from __file__ so the
+# generated report always cites the real location, whatever the layout.
+SCANNER_REL_PATH = Path(__file__).resolve().relative_to(ROOT).as_posix()
 
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -535,7 +540,7 @@ def write_markdown(report: dict[str, Any], path: str) -> None:
     lines: list[str] = []
     lines.append("# 🔇 Silent Error Scan Report")
     lines.append("")
-    lines.append(f"_Generated: {report['generated_at']} · Scanner: `scripts/detect_silent_errors.py`_")
+    lines.append(f"_Generated: {report['generated_at']} · Scanner: `{SCANNER_REL_PATH}`_")
     lines.append("")
     lines.append(f"- Python files scanned: **{report['files_scanned']['python']}**")
     lines.append(f"- JS/TS files scanned:  **{report['files_scanned']['js']}**")
@@ -703,7 +708,7 @@ def main(argv: list[str] | None = None) -> int:
 
     report = {
         "generated_at": _now(),
-        "scanner": "scripts/detect_silent_errors.py",
+        "scanner": SCANNER_REL_PATH,
         "files_scanned": {"python": n_py, "js": n_js, "logs": n_logs},
         "severity_counts": severity_counts,
         "per_type": _per_type(all_findings),
