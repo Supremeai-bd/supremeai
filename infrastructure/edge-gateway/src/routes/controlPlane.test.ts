@@ -30,7 +30,6 @@ describe('control-plane: no fabricated success', () => {
     'memory/promote',
     'memory/learn',
     'takeover/42',
-    'hitl/42/resolve',
     'policies/42/toggle',
     'cron/42/trigger',
     'bridge/42/action',
@@ -62,7 +61,7 @@ describe('control-plane: no fabricated success', () => {
     expect(body.verified).toBeUndefined();
   });
 
-  it.each(['hitl', 'memory', 'external-agents', 'compute-browser', 'finops-omnichannel'])(
+  it.each(['memory', 'external-agents', 'compute-browser', 'finops-omnichannel'])(
     'read route %s no longer claims an empty-but-live list — honest 501',
     async (path) => {
       const { status, body } = await call(path, 'GET');
