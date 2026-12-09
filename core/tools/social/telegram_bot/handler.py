@@ -75,6 +75,7 @@ class TelegramBotCore:
             "🛑 /abort &lt;run_id&gt; — Admin: cancel a running run instantly\n"
             "📚 /kb &lt;query&gt; — Search 52 Crown Jewel cards & 8 Master Docs\n"
             "💬 /session — Multi-session chat switcher\n"
+            "🔗 /link &lt;code&gt; — Link this Telegram account to your SupremeAI account\n"
             "⚡ /sys_status — Real-time infrastructure & health monitor\n"
             "💾 /backup_now — Trigger immediate encrypted DB & memory backup\n"
             "🚀 /latest_build — Fetch latest Desktop, VSIX & build artifacts\n"
@@ -83,6 +84,13 @@ class TelegramBotCore:
             "<i>Or just ask any question to chat with SupremeAI!</i>"
         ),
         "/admin": "🔐 <b>Admin Operations:</b>\n/backup_now — Run immediate encrypted backup\n/sys_status — Cluster telemetry\n/abort &lt;run_id&gt; — Cancel a running run\n/rules — AI Directives\n/telemetry — Live metrics\n/mcp_clients — Approve MCP clients and change roles",
+        "/link": (
+            "🔗 <b>Link Telegram to your SupremeAI account</b>\n\n"
+            "1. Web dashboard → Settings → Telegram.\n"
+            "2. Press “Generate link code”.\n"
+            "3. Send <code>/link YOUR-CODE</code> here.\n\n"
+            "Code is single-use and expires in 10 minutes."
+        ),
         "/rules": "📜 <b>Constitutional Rules:</b> 5 directions (North, South, East, West, Center) enforce Zero Infrastructure Cost & Brand Exclusivity.",
     }
 
