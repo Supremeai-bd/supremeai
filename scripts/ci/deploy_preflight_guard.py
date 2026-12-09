@@ -93,8 +93,8 @@ def _script_index_freshness() -> list[str]:
         )
         if result.returncode != 0:
             errors.append(
-                "scripts/ops/_INDEX.md is STALE — regenerate: "
-                "python3 scripts/ops/generate_script_index.py"
+                "scripts/ops/_INDEX.md is STALE — on a PR branch do NOT commit it (main "
+                "regenerates it after merge); only on main: python3 scripts/ops/generate_script_index.py"
             )
             for line in (result.stdout + result.stderr).strip().splitlines()[:3]:
                 errors.append(f"  index: {line}")
@@ -112,7 +112,8 @@ def _script_index_freshness() -> list[str]:
         if result.returncode != 0:
             errors.append(
                 "scripts/ops/_INDEX.md at HEAD is STALE (committed-blob check, "
-                "immune to regen-first CI mutation) — regenerate AND commit the index"
+                "immune to regen-first CI mutation) — on a PR branch do NOT commit it (main "
+                "regenerates it after merge); only main regenerates and commits the index"
             )
             for line in (result.stdout + result.stderr).strip().splitlines()[:3]:
                 errors.append(f"  index@HEAD: {line}")

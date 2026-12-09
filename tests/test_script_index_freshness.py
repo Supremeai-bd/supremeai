@@ -147,6 +147,10 @@ class TestScriptIndexFreshness(unittest.TestCase):
             out = buf.getvalue()
             self.assertIn("WARN:", out)
             self.assertIn("STALE", out)
+            # 2026-12-09: the hint agents act on must say "do NOT commit on a PR branch";
+            # "regenerate AND commit" made every PR commit the index → cross-PR conflicts.
+            self.assertIn("do NOT commit", out)
+            self.assertNotIn("regenerate AND commit", out)
         finally:
             INDEX.write_text(original, encoding="utf-8")
 
@@ -267,6 +271,7 @@ class TestScriptIndexFreshness(unittest.TestCase):
                 f"(ordering hole reopened):\n{stale.stdout}\n{stale.stderr}",
             )
             self.assertIn("STALE", stale.stdout + stale.stderr)
+            self.assertIn("On a PR/feature branch: do NOT commit", stale.stdout)
 
     def test_check_fails_closed_on_stale_hand_refs(self):
         """Prune-wave residue class (2026-11-02): a hand block referencing a
