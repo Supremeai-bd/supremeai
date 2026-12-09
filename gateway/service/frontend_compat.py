@@ -1120,8 +1120,9 @@ async def cp_overview():
         "mcpEndpoint": "/api/mcp-tower",
         "backendGateway": "/api/v1",
         "pendingHitlCount": pending_count,
-        "activeTakeoversCount": 0,
-        "unclaimedBridgeCount": 0,
+        # বাংলা: takeover/bridge-এর কোনো উৎস নেই — জাল 0 নয়, সৎ null (UI আগের মান রাখে)।
+        "activeTakeoversCount": None,
+        "unclaimedBridgeCount": None,
         "latestGithubCommit": {
             # বাংলা মন্তব্য (#1580): অজানা হলে খালি স্ট্রিং নয় — সৎ marker "unknown" ও স্পষ্ট
             # `provenanceMissing` flag, যাতে UI জাল/খালি SHA-কে আসল ভেবে না দেখায়।

@@ -26,7 +26,7 @@ import {
   fetchPlatformDeployments,
 } from '../lib/githubPullActions';
 import { withAdminAudit, type AdminAuditContext } from '../lib/adminAudit';
-import { handleHitlViaGateway } from '../lib/controlPlaneHitl';
+import { countPendingHitl, handleHitlViaGateway } from '../lib/controlPlaneHitl';
 
 async function fetchGithubHead(
   env?: Record<string, string | undefined>,
@@ -234,9 +234,10 @@ async function handleControlPlaneRequest(
   }
 
   if (sub === 'overview') {
-    const [latestGithubCommit, healthData] = await Promise.all([
+    const [latestGithubCommit, healthData, pendingHitlCount] = await Promise.all([
       fetchGithubHead(env),
       probeServiceMesh(incomingUrl.origin, env),
+      countPendingHitl(request, upstreamOrigin, fetchImpl),
     ]);
     const gatewaySvc = healthData.snapshot.services[0];
     const towerSvc = healthData.snapshot.services[1];
@@ -281,9 +282,11 @@ async function handleControlPlaneRequest(
         backendGateway: upstreamOrigin,
         latestGithubCommit,
         latestDiagnose,
-        pendingHitlCount: 0,
-        activeTakeoversCount: 0,
-        unclaimedBridgeCount: 0,
+        // বাংলা: আগে তিনটিই হার্ডকোড 0 ("সব পরিষ্কার")। HITL এখন gateway-র আসল কিউ থেকে; takeover/bridge-এর
+        // কোনো উৎস নেই — অজানা = null (UI store আগের মান রাখে), জাল শূন্য নয়।
+        pendingHitlCount,
+        activeTakeoversCount: null,
+        unclaimedBridgeCount: null,
         serviceHealthSummary: healthData.snapshot.summary,
         trafficSummary: healthData.traffic,
       },

@@ -97,3 +97,12 @@ def test_control_plane_overview_has_no_fabricated_diagnose(client):
     res = client.get("/api/admin/control-plane/overview")
     assert res.status_code == 200, res.text
     assert res.json()["latestDiagnose"] is None
+
+
+def test_control_plane_overview_counts_are_real_or_unknown(client, monkeypatch):
+    # বাংলা: takeover/bridge-এর উৎস নেই → null (জাল 0 নয়); HITL সংখ্যা আসল কিউ থেকে।
+    monkeypatch.setattr(fc, "_pending_hitl", {"a": {"status": "pending"}, "b": {"status": "approved"}})
+    body = client.get("/api/admin/control-plane/overview").json()
+    assert body["pendingHitlCount"] == 1
+    assert body["activeTakeoversCount"] is None
+    assert body["unclaimedBridgeCount"] is None
