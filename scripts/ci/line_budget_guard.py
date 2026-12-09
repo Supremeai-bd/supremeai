@@ -43,7 +43,15 @@ BUDGETS: dict[str, int] = {
     # The table's new home, budgeted from day one so it cannot grow back into
     # the module it was extracted from.
     "core/config_specs_data.py": 70,
+    # #1919 frontend_compat স্প্লিটের পর বাজেটও নেমেছে (2278 → 1641 — ratchet)।
     "gateway/service/frontend_compat.py": 1641,
+    # ── 2026-12-09: বর্তমান প্রকৃত বাল্কার (মাপা লাইন-সংখ্যা, shrink-only ratchet) ──
+    # continuous_agent_loop retired ও bridge.tools.ts রিস্ট্রাকচারের পর নতুন
+    # শীর্ষ-বাল্কারগুলো বাজেটে নেওয়া হলো (tests/test_maintainability_guards.py-র
+    # hotspot-চুক্তি সহ)।
+    "scripts/ci/architecture_gap_guardian.py": 2103,
+    "core/database/supabase_client.py": 1902,
+    "infrastructure/mcp-control-plane/src/http_server.ts": 1773,
 }
 
 def check_budgets() -> list[str]:
