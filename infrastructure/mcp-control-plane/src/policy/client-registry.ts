@@ -454,9 +454,27 @@ export function roleAllows(role: ClientRole, required: "viewer" | "agent" | "adm
 
 export function scopeAllows(scopes: string[], required: string) { return scopes.includes("*") || scopes.includes(required); }
 
-export function getClient(id: string): ExternalClient | undefined {
+/**
+ * Live read of a registry client by id (#48 / Batch 3c).
+ *
+ * `strict` is what long-lived sessions use on EVERY request: it applies the
+ * same status/expiry predicate as `resolveClient`, so a client that is revoked,
+ * suspended or expired between two requests stops being honoured immediately
+ * instead of surviving inside the in-memory session entry.
+ *
+ * History: callers did `getClient(id) ?? cachedClient`, and because plain
+ * `getClient` returned revoked rows, that `??` silently resurrected a revoked
+ * client — a revocation looked applied (the registry said "revoked") while the
+ * session kept working. `strict` makes the absence meaningful.
+ */
+export function getClient(id: string, opts: { strict?: boolean } = {}): ExternalClient | undefined {
   const match = clients.get(id);
-  return match ? sanitize(match) : undefined;
+  if (!match) return undefined;
+  if (opts.strict) {
+    if (match.status !== "active") return undefined;
+    if (match.expiresAt && Date.parse(match.expiresAt) <= Date.now()) return undefined;
+  }
+  return sanitize(match);
 }
 
 /**

@@ -1,7 +1,7 @@
 """gateway/service/moderation.py — OpenAI-compatible moderation (deterministic, lexical).
 
 বাংলা: `/v1/moderations` parity-র গ্যাপ বন্ধ করে — বিদ্যমান
-`gateway/prompt_injection.py` (SPINE T1 প্যাটার্ন সেট) পুনঃব্যবহার করে
+`core/security/prompt_injection.py` (SPINE T1 প্যাটার্ন সেট) পুনঃব্যবহার করে
 `jailbreak`/`prompt_injection` ক্যাটাগরি, আর বাকি ক্যাটাগরি ছোট লেক্সিকাল
 প্যাটার্ন সেটে। সম্পূর্ণ stdlib + deterministic — কোনো LLM ইনফারেন্স নেই,
 তাই একই ইনপুটে সর্বদা একই ফলাফল (offline-testable)।
@@ -18,7 +18,7 @@ import uuid
 from gateway.service.openai_input import normalize_text_inputs
 
 try:
-    from gateway.prompt_injection import detect_injection
+    from core.security.prompt_injection import detect_injection
 except ImportError:  # pragma: no cover - flat script-mode fallback
     from prompt_injection import detect_injection  # type: ignore[no-redef]
 

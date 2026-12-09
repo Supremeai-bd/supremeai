@@ -1,16 +1,35 @@
 """MCP Audit Logger — Structured audit trail for every MCP tool call.
 
 বাংলা মন্তব্য: প্রতিটি MCP tool call এর evaluation result এখানে log হয়।
-Dual-target: file logger (always) + Supabase mcp_audit_log table (if available).
+Triple-target:
+  1. file logger (always) — structured JSON, best-effort forensics
+  2. Supabase ``mcp_audit_log`` (if available) — buffered, queryable rollup
+  3. ``mcp_audit_events`` hash chain (if a DB session is available) — the
+     *tamper-evident* trail (issue #928), appended through
+     ``core.kernel.audit_chain.MCPAuditChainStore``
+
+Why target 3 exists (Batch 3c):
+
+Before this, ``MCPAuditChainStore.append()`` was called only by its own unit
+tests. The model, the alembic migration and the chain verifier all existed, but
+no production code ever wrote a row — so the "tamper-evident per-agent audit
+chain" was decorative: an empty table that verified perfectly. Target 3 closes
+that loop from the one place every MCP tool call already passes through.
+
+Ordering matters: the chain is the *authoritative* record, so it is attempted
+first and failures are logged at WARNING (loud), while the file/supabase paths
+stay best-effort as before. A chain write must never break a tool call, but it
+must never fail silently either.
 
 Constitution Compliance:
   - Law #19 (Observable): every tool call traced with decision + risk + latency
-  - Law #12 (Verify Before Trust): audit log enables post-hoc verification
-  - Law #1 (Centralized): single audit sink for all Python MCP servers
+  - Law #12 (Verify Before Trust): audit_verify + anomaly rules over a live chain
+  - Law #1 (Centralized): single chain store — core/kernel/audit_chain.py
 """
 
 from __future__ import annotations
 
+import asyncio
 import os
 import uuid
 from datetime import UTC, datetime
@@ -101,6 +120,8 @@ class MCPAuditLogger:
             self._supabase_ok = False
 
     def log(self, entry: MCPAuditEntry) -> None:
+        # Tamper-evident chain first — it is the authoritative record (issue #928).
+        _schedule_chain_append(entry)
         # Always log to file (structured JSON)
         logger.info(
             "mcp_audit",
@@ -123,6 +144,74 @@ class MCPAuditLogger:
             except Exception as e:
                 logger.debug(f"MCP audit flush to Supabase failed: {e}")
         self._buffer.clear()
+
+
+# ── Tamper-evident chain sink (issue #928 / Batch 3c) ──────────────────
+
+_chain_unavailable_logged = False
+
+
+async def _append_to_chain(entry: MCPAuditEntry) -> None:
+    """Append one audit entry to the ``mcp_audit_events`` hash chain.
+
+    Raises nothing to the caller: ``_schedule_chain_append`` is the boundary that
+    decides how a failure surfaces (loud log, never a broken tool call).
+    """
+    from core.kernel.audit_chain import get_audit_chain_store
+
+    await get_audit_chain_store().append(
+        tenant_id=entry.tenant_id,
+        tool=entry.tool_name,
+        agent_id=entry.agent_id,
+        client_role=entry.client_role,
+        provider=entry.provider,
+        args_hash=entry.args_hash,
+        result_status=entry.result_status,
+        result_ref=entry.result_ref,
+        error=entry.error,
+        hitl_required=entry.hitl_required,
+        hitl_approver=entry.hitl_approver,
+    )
+
+
+def _log_chain_failure(exc: BaseException) -> None:
+    global _chain_unavailable_logged
+    first_failure = not _chain_unavailable_logged
+    _chain_unavailable_logged = True
+    # Loud but rate-limited: an unavailable DB must not spam every tool call, yet
+    # the first occurrence has to be visible, because a chain that is never
+    # written is exactly the failure mode this sink was added to fix.
+    if first_failure:
+        logger.warning(f"MCP audit chain append failed (will keep retrying, logging once): {exc}")
+    else:
+        logger.debug(f"MCP audit chain append failed: {exc}")
+
+
+def _schedule_chain_append(entry: MCPAuditEntry) -> None:
+    """Bridge the synchronous ``log()`` call into the async chain store.
+
+    তিনটা পথ, ক্রম অনুসারে:
+      1. চলমান event loop থাকলে — tracked background task (`safe_create_task`),
+         কারণ tool-call path কখনো DB write-এর জন্য অপেক্ষা করবে না।
+      2. loop না থাকলে কিন্তু চেইন ইতিমধ্যে *অন্য কোথাও* use হয়েছে (loop ছিল) —
+         এই call-টা অন্য thread থেকে, তাই task তৈরি করা নিরাপদ নয়; শুধু debug.
+      3. একেবারে প্রথম call, কোনো loop ছাড়া (script/CLI/test) — `asyncio.run()`.
+    """
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        loop = None
+
+    if loop is not None:
+        from core.utils.background_tasks import safe_create_task
+
+        safe_create_task(_append_to_chain(entry), name="mcp-audit-chain-append")
+        return
+
+    try:
+        asyncio.run(_append_to_chain(entry))
+    except Exception as exc:  # noqa: BLE001 — sink must never break the caller
+        _log_chain_failure(exc)
 
 
 # ── Singleton ──────────────────────────────────────────────────────────

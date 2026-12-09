@@ -106,3 +106,42 @@ def test_non_idle_queue_leaves_held_prs_untouched():
     plan = q.build_label_plan(entries, labels, pr_states=states)
     assert plan["set"][("supremeai", 1)] == ["queue:rank-1"]
     assert ("supremeai", 2) not in plan["set"]
+
+
+def test_pr_size_policy_routes_large_prs_to_owner_without_blocking():
+    """maintainability plan §10.6: net-LOC cap is a *label policy*, not a gate.
+
+    A large PR must not be blocked (a 1,000-line security fix is legitimate),
+    but it must not merge silently either — it lands on the same owner-review
+    label the queue already respects.
+    """
+    g = _load("pr_github_status_labels")
+
+    # net LOC, not gross: a refactor that moves code must not be punished.
+    assert g.pr_net_loc({"additions": 1000, "deletions": 100}) == 900
+    assert g.pr_net_loc({"additions": 900, "deletions": 900}) == 0
+    assert g.pr_net_loc({"additions": 200, "deletions": 0}) == 200
+
+    # absent fields mean "unknown", never "zero-line PR".
+    assert g.pr_net_loc({}) is None
+    assert g.is_large_pr({}) is False
+
+    assert g.is_large_pr({"additions": 401, "deletions": 0}) is True
+    assert g.is_large_pr({"additions": 400, "deletions": 0}) is False  # boundary is exclusive
+
+    assert g.derive_github_status_labels({"additions": 900, "deletions": 10}) == {"hold:owner-review"}
+    # a big-but-net-zero refactor stays clean — the rule is about bloat, not churn.
+    assert g.derive_github_status_labels({"additions": 900, "deletions": 900}) == set()
+    assert g.derive_github_status_labels({"additions": 10, "deletions": 0}) == set()
+
+
+def test_pr_size_label_does_not_displace_other_labels():
+    """The size rule adds; it must never overwrite what live state already said."""
+    g = _load("pr_github_status_labels")
+    labels = g.derive_github_status_labels({
+        "mergeStateStatus": "BEHIND",
+        "reviewDecision": "APPROVED",
+        "additions": 2000,
+        "deletions": 100,
+    })
+    assert labels == {"queue:needs-update", "hold:owner-review"}
