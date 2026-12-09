@@ -15,6 +15,10 @@ MIGRATION = REPO / "core/database/migrations/20261203_drop_duplicate_indexes_150
 BOOT_DDL_FILES = [
     REPO / "core/startup/api_key_tables.py",
     REPO / "core/database/supabase_client.py",
+    # বাংলা: SupabaseDB-এর boot DDL এই তিন ডেটা-মডিউলে সরানো হয়েছে — বাদ দিলে চেকটা নীরবে অকেজো হতো।
+    REPO / "core/database/supabase_ddl_platform.py",
+    REPO / "core/database/supabase_ddl_agents.py",
+    REPO / "core/database/supabase_ddl_learning.py",
 ]
 
 
@@ -54,3 +58,10 @@ def test_boot_ddl_does_not_recreate_dropped_indexes():
             if m and m.group(1) in dropped:
                 offenders.append(f"{path.relative_to(REPO)}:{lineno} {m.group(1)}")
     assert not offenders, offenders
+
+
+def test_every_supabase_ddl_module_is_scanned():
+    # বাংলা: নতুন DDL ডেটা-মডিউল যোগ হলে তালিকায় না তুললে উপরের চেক নীরবে অকেজো হতো।
+    ddl_modules = set((REPO / "core/database").glob("supabase_ddl_*.py"))
+    assert ddl_modules, "SupabaseDB boot DDL modules not found — update BOOT_DDL_FILES"
+    assert ddl_modules <= set(BOOT_DDL_FILES), sorted(str(p) for p in ddl_modules - set(BOOT_DDL_FILES))
