@@ -11,9 +11,9 @@ import os
 from typing import Any, AsyncIterator, Optional, Tuple
 
 try:
-    from browser.surface_controls import score_response_quality  # noqa: F401
+    from browser.surface_controls import cache_ttl_for, score_response_quality  # noqa: F401
 except ImportError:  # flat layout (Docker image copies browser/*.py to /app)
-    from surface_controls import score_response_quality  # type: ignore[no-redef]  # noqa: F401
+    from surface_controls import cache_ttl_for, score_response_quality  # type: ignore[no-redef]  # noqa: F401
 
 
 def _relay():
@@ -111,7 +111,7 @@ async def _await_leader(chunk_id: str, tenant_id: str, req_model: str, prompt: s
         return None
     if not (ok and shared):
         return None
-    rel._answer_cache.set(tenant_id, req_model, prompt, shared)
+    rel._answer_cache.set(tenant_id, req_model, prompt, shared, ttl_s=cache_ttl_for(prompt))
     return _cache_hit_frames(chunk_id, tenant_id, req_model, prompt, delivery="joined")
 
 
@@ -259,7 +259,7 @@ async def sse_completion(prompt: str, req_model: str, user: str = "") -> AsyncIt
                         # উত্তর (refusal নয়)। পরের একই প্রশ্ন: ০ আপস্ট্রিম কল।
                         full = "".join(accumulated)
                         if full.strip() and score_response_quality(full) >= rel._QUALITY_FLOOR:
-                            rel._answer_cache.set(tenant_id, req_model, prompt, full)
+                            rel._answer_cache.set(tenant_id, req_model, prompt, full, ttl_s=cache_ttl_for(prompt))
                             rel._single_flight.resolve(sf_key, sf_fut, full, True)
                         else:
                             rel._single_flight.resolve(sf_key, sf_fut, None, False, clean=True)  # স্ট্রিম পরিষ্কারে শেষ

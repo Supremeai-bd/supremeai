@@ -42,6 +42,7 @@ def _reset_relay_surface_state():
     relay_server._engine_latency = {"duck": 500.0, "gemini": 1500.0}
     relay_server._engine_disabled = {}
     relay_server._session_state = {}
+    relay_server._engine_health = relay_server.EngineHealthTracker()
     # gemini pooled clients — এক টেস্টের পুল পরের টেস্টের লুপে টেনে যেতে পারে।
     try:
         gem_mod = sys.modules.get(relay_server.GeminiCookieEngine.__module__)

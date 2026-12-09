@@ -130,12 +130,14 @@ class TenantSemanticCache:
     """
 
     def __init__(self, ttl_s: float = 300.0, max_entries: int = 1024, *,
-                 sliding_refresh: bool = False, max_ttl_multiple: float = 3.0) -> None:
+                 sliding_refresh: bool = False, max_ttl_multiple: float = 3.0,
+                 ttl_overrides: dict[str, float] | None = None) -> None:
         self._ttl_s = ttl_s
         self._max_entries = max_entries
         self._sliding = sliding_refresh
-        self._max_lifetime = ttl_s * max_ttl_multiple
-        self._entries: OrderedDict[str, tuple[str, float, float]] = OrderedDict()
+        self._max_multiple = max_ttl_multiple
+        self._ttl_overrides = dict(ttl_overrides or {})
+        self._entries: OrderedDict[str, tuple[str, float, float, float]] = OrderedDict()
 
     @staticmethod
     def make_key(tenant_id: str, model: str, prompt: str) -> str:
@@ -148,27 +150,49 @@ class TenantSemanticCache:
         item = self._entries.get(key)
         if item is None:
             return None
-        value, expires_at, created_at = item
+        value, expires_at, created_at, entry_ttl = item
         ts = time.monotonic() if now is None else now
         if ts >= expires_at:
             self._entries.pop(key, None)
             return None
         if self._sliding:
-            # হট এন্ট্রি টিকে থাকে — কিন্তু created_at + max_lifetime-এ হার্ড ক্যাপ।
-            expires_at = min(ts + self._ttl_s, created_at + self._max_lifetime)
-            self._entries[key] = (value, expires_at, created_at)
+            # হট এন্ট্রি টিকে থাকে — কিন্তু created_at + entry_ttl×multiple-এ হার্ড ক্যাপ।
+            expires_at = min(ts + entry_ttl, created_at + entry_ttl * self._max_multiple)
+            self._entries[key] = (value, expires_at, created_at, entry_ttl)
         self._entries.move_to_end(key)
         return value
 
-    def set(self, tenant_id: str, model: str, prompt: str, response: str, *, now: float | None = None) -> None:
+    def set(self, tenant_id: str, model: str, prompt: str, response: str, *,
+            now: float | None = None, ttl_s: float | None = None) -> None:
         if not response:
             return
         key = self.make_key(tenant_id, model, prompt)
         ts = time.monotonic() if now is None else now
-        self._entries[key] = (response, ts + self._ttl_s, ts)
+        entry_ttl = ttl_s or self._ttl_overrides.get(model or "", self._ttl_s)
+        self._entries[key] = (response, ts + entry_ttl, ts, entry_ttl)
         self._entries.move_to_end(key)
         while len(self._entries) > self._max_entries:
             self._entries.popitem(last=False)
+
+
+_FRESH_MARKERS: tuple[str, ...] = (
+    "খবর", "দাম", "আবহাওয়া", "আজকের", "এখনের", "লাইভ", "কত দাম",
+    "news", "today", "latest", "breaking", "current price", "stock",
+    "weather", "khobor", "dam koto",
+)
+
+
+def cache_ttl_for(prompt: str, *, default_s: float = 300.0, fresh_s: float = 60.0) -> float:
+    """প্রম্পট-স্থিরতা অনুযায়ী TTL স্তর: সদ্য/খবরের মতো প্রশ্নে ছোট TTL।
+
+    ভুল-মিলের দিক নিরাপদ: মার্কার পেলে শুধু TTL **ছোট** হয় (বেশি তাজা
+    থাকে) — কখনো বড় নয়, তাই স্ট্যাল-ঝুঁকি বাড়ে না। সাবস্ট্রিং-মিল;
+    ছোট শব্দের মিথ্যা মিল সহ্যযোগ্য (ফল নিরাপদ দিকেই)।
+    """
+    lowered = (prompt or "").lower()
+    if any(marker in lowered for marker in _FRESH_MARKERS):
+        return fresh_s
+    return default_s
 
 
 class SingleFlight:
@@ -231,6 +255,31 @@ class SingleFlight:
         queue: asyncio.Queue = asyncio.Queue()
         share["subs"].append(queue)
         return list(share["replay"]), queue
+
+
+class EngineHealthTracker:
+    """ইঞ্জিন সাফল্য-হার (EWMA) — অর্ডারিং-কী-তে latency/rate অনুপাত দেয়।
+
+    ডিজাইন-মতবাদ: একটি সফল কলই স্বাস্থ্যের প্রমাণ ("a guess must not cool a
+    healthy surface") — তাই ok-তে হার পূর্ণ 1.0 ফিরে; প্রতিটি ব্যর্থতা হারকে
+    ``decay`` দিয়ে গুণ করে ধীরে নামায় (ডিফল্ট 0.3)। স্ট্রিক-গণনার বদলে
+    মসৃণ হার — ব্যর্থতা বাড়লে ইঞ্জিন পরে যায়, সফল হলে সঙ্গে সঙ্গে আগে।
+    """
+
+    def __init__(self, decay: float = 0.3) -> None:
+        self._decay = decay
+        self._rates: dict[str, float] = {}
+
+    def record(self, engine: str, ok: bool) -> None:
+        if not engine:
+            return
+        if ok:
+            self._rates[engine] = 1.0
+        else:
+            self._rates[engine] = self._rates.get(engine, 1.0) * self._decay
+
+    def pass_rate(self, engine: str) -> float:
+        return self._rates.get(engine, 1.0)
 
 
 def score_response_quality(text: str, *, min_chars: int = 8) -> float:
