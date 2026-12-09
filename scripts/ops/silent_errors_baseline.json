@@ -1311,13 +1311,13 @@
     },
     {
       "file": "gateway/service/app.py",
-      "line": 1157,
+      "line": 863,
       "type": "except-return-default",
       "severity": "medium"
     },
     {
       "file": "gateway/service/app.py",
-      "line": 1242,
+      "line": 948,
       "type": "except-continue",
       "severity": "medium"
     },
@@ -7755,7 +7755,7 @@
     },
     {
       "file": "gateway/service/app.py",
-      "line": 1185,
+      "line": 891,
       "type": "except-no-log",
       "severity": "low"
     },
