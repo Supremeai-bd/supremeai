@@ -64,6 +64,20 @@ def _synthetic_curriculum(path: Path) -> Path:
                              "needs_clarification": True, "confidence": 0.3},
                         ],
                     },
+                    {
+                        # শেখানো লেসন (#teach — সোর্স-রুটিং): কোন ধরনের তথ্য-
+                        # প্রশ্নে কোন সোর্স (fresh=fresh_lookup, সাধারণ জ্ঞান=
+                        # factual_lookup, লিংক/পৃষ্ঠা=page_lookup)।
+                        "skill": "knowledge_source",
+                        "examples": [
+                            {"input": "ajker khobor ki?", "normalized": "what is today's news",
+                             "intent": "fresh_lookup", "urgency": "medium", "needs_clarification": False},
+                            {"input": "photosynthesis ki?", "normalized": "what is photosynthesis",
+                             "intent": "factual_lookup", "urgency": "low", "needs_clarification": False},
+                            {"input": "ei link ta summarize koro", "normalized": "summarize this link",
+                             "intent": "page_lookup", "urgency": "low", "needs_clarification": False},
+                        ],
+                    },
                 ],
             },
             {
