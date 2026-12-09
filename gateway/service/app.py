@@ -1295,22 +1295,12 @@ async def release_info():
     so an external verifier can distinguish VERIFIED from STALE/UNKNOWN. No
     secrets are exposed.
     """
-    commit = (
-        os.getenv("RENDER_GIT_COMMIT")
-        or os.getenv("GIT_COMMIT")
-        or os.getenv("GITHUB_SHA")
-        or os.getenv("COMMIT_SHA")
-        or ""
-    ).strip()
-    service = os.getenv("RENDER_SERVICE_NAME") or "supremeai-api"
-    environment = os.getenv("ENV") or os.getenv("RENDER_ENV") or "production"
-    build_id = os.getenv("RENDER_DEPLOY_ID") or os.getenv("RENDER_INSTANCE_ID") or ""
+    # বাংলা মন্তব্য (#1050): আলাদা কমিট-env ক্রম নয় — core SSOT-র gateway-মিরর
+    # (gateway ইমেজে core নেই; parity টেস্ট দুটোকে এক রাখে)।
+    from .release_info import build_release_payload
+
     return {
-        "service": service,
-        "environment": environment,
-        "commit": commit,
-        "build_id": build_id,
-        "started_at": _GATEWAY_STARTED_AT,
+        **build_release_payload(started_at=_GATEWAY_STARTED_AT),
         "uptime_seconds": round(max(0.0, time.monotonic() - _GATEWAY_STARTED_MONOTONIC), 3),
         "capabilities": {
             "gateway": "registered",
