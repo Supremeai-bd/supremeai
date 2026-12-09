@@ -38,10 +38,27 @@ import server as relay_server  # noqa: E402
 def engine(monkeypatch):
     """A DuckAiEngine whose two tiers are stubs, with a short hedge window."""
     eng = relay_server.DuckAiEngine()
-    monkeypatch.setattr(relay_server, "RELAY_HEDGE_AFTER_S", 0.05)
+    tiers = _tiers_module()
+    monkeypatch.setattr(tiers, "RELAY_HEDGE_AFTER_S", 0.05)
     # The pool is irrelevant to these tests; a sentinel keeps them off the network.
-    monkeypatch.setattr(relay_server, "_get_relay_client", lambda: object())
+    monkeypatch.setattr(tiers, "_get_relay_client", lambda: object())
     return eng
+
+
+def _tiers_module():
+    """The module whose globals `_run_tiers` actually reads (moved out of server.py).
+
+    Resolved from the method itself, so the patch hits the right module object whether
+    server.py imported it as `browser.duck_relay_tiers` or flat `duck_relay_tiers`.
+    """
+    return sys.modules[relay_server.DuckAiEngine._run_tiers.__module__]
+
+
+def test_hedge_knobs_are_patched_where_the_tier_race_reads_them():
+    # বাংলা: server.py-তে পুরোনো নাম রাখা হয়নি — সেখানে patch করলে নীরবে কিছুই হতো না।
+    assert not hasattr(relay_server, "RELAY_HEDGE_AFTER_S")
+    assert not hasattr(relay_server, "_get_relay_client")
+    assert relay_server.DuckAiEngine._run_tiers.__globals__ is vars(_tiers_module())
 
 
 def _run(coro):
@@ -161,7 +178,7 @@ def test_both_tiers_failing_raises_502(engine, monkeypatch):
 
 def test_hedge_disabled_restores_strictly_serial_behaviour(engine, monkeypatch):
     """RELAY_HEDGE_AFTER_S=0 must be a true rollback: one tier, then the other."""
-    monkeypatch.setattr(relay_server, "RELAY_HEDGE_AFTER_S", 0)
+    monkeypatch.setattr(_tiers_module(), "RELAY_HEDGE_AFTER_S", 0)
     order = []
 
     async def slow_tier1(client, prompt):
