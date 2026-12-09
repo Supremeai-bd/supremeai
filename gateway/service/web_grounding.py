@@ -83,13 +83,19 @@ _FACTUAL_BN_RE = re.compile(
 _GREETING_ONLY_RE = re.compile(
     r"(ki khobor|khobor ki obostha|ki obostha|ki chalche|kemon (acho|aso)|"
     r"valo (acho|asi)|bhalo acho|how are you|what'?s up|whats up|hello|hey|"
+    # chat-speak casual turns ("how r u", "what r u doing") — #1982-এর "how "/"what "
+    # factual trigger এগুলোকে ওয়েব-সার্চে পাঠাত; বাকি অংশ >2 শব্দ হলে আসল প্রশ্ন থাকে।
+    r"how (r|are) (u|you|ya|are)\b|what (r|are) (u|you|ya) (doing|up to)\b|"
+    r"how'?s it going|how is it going|how'?s (your|ur) day|"
     r"thanks|thank you|ধন্যবাদ|কেমন আছ|কি খবর|কি অবস্থা|ভালো আছ)",
     re.IGNORECASE,
 )
 
 # Creative/story requests stay offline (never a search trigger).
+# English/Banglish words need word boundaries: bare "story" matched inside "history",
+# so every "history of …" question was treated as a creative request and never searched.
 _CREATIVE_RE = re.compile(
-    r"(story|golpo|poem|kobita|lyrics|song|joke|haiku|caption|"
+    r"(\b(stor(y|ies)|golpo|poems?|kobita|lyrics|songs?|jokes?|haikus?|captions?)\b|"
     r"গল্প|কবিতা|গান|ছড়া)",
     re.IGNORECASE,
 )

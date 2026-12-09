@@ -14,11 +14,14 @@ import re
 from pathlib import Path
 
 APP_PATH = Path(__file__).resolve().parents[2] / "gateway" / "service" / "app.py"
+# বাংলা মন্তব্য: route বডি app.py থেকে gateway/service/*_routes.py-তে সরেছে — গার্ড পুরো
+# HTTP surface (app.py + route মডিউল) পড়ে; গণনা/চুক্তি একই থাকে।
+ROUTE_PATHS = sorted(APP_PATH.parent.glob("*_routes.py"))
 
 
 def _read_app_source() -> str:
     assert APP_PATH.exists(), f"gateway/service/app.py পাওয়া যায়নি: {APP_PATH}"
-    return APP_PATH.read_text(encoding="utf-8")
+    return "\n".join(p.read_text(encoding="utf-8") for p in [APP_PATH, *ROUTE_PATHS])
 
 
 def test_no_exception_message_flows_into_httpexception_detail() -> None:
@@ -31,7 +34,7 @@ def test_no_exception_message_flows_into_httpexception_detail() -> None:
     for lineno, line in enumerate(source.splitlines(), start=1):
         for pattern in forbidden_patterns:
             assert pattern.search(line) is None, (
-                f"app.py:{lineno} — exception-বার্তা detail(response-body)-এ প্রবাহ নিষিদ্ধ "
+                f"app.py/*_routes.py (joined):{lineno} — exception-বার্তা detail(response-body)-এ প্রবাহ নিষিদ্ধ "
                 f"(#1840 মতবাদ): {line.strip()[:160]}"
             )
 

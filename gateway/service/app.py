@@ -743,274 +743,31 @@ except ImportError:
 if sync_hub_router is not None:
     app.include_router(sync_hub_router)
 
-
-# ── Zero-Bundle Dynamic JIT Translation Bridge (Master Blueprint §3) ──
-# বাংলা মন্তব্য: মেমোরি ও রেডিস ক্যাশযুক্ত গতিশীল অনুবাদ ব্রিজ — একবার অনুবাদ হলে সারাজীবন ফ্রি,
-# তবে অনুবাদ ব্যর্থ হলে কখনোই ইংরেজি ফলব্যাক ক্যাশে দূষিত (poison) করা হয় না।
-import re as _re
-from collections import OrderedDict as _OrderedDict
-
-_MAX_LOCAL_TRANSLATION_ENTRIES = 4096
-_LANG_CODE_RE = _re.compile(r"^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$")
-_LOCAL_TRANSLATION_CACHE: _OrderedDict[tuple[str, str], str] = _OrderedDict(
-    [
-        (("bn", "chat"), "চ্যাট"),
-        (("bn", "settings"), "সেটিংস"),
-        (("bn", "projects"), "প্রজেক্টস"),
-        (("bn", "plugins"), "প্লাগইন"),
-        (("bn", "send"), "পাঠান"),
-        (("bn", "cancel"), "বাতিল"),
-        (("bn", "save"), "সংরক্ষণ"),
-        (("bn", "edit"), "সম্পাদনা"),
-        (("bn", "delete"), "মুছুন"),
-        (("bn", "new_session"), "নতুন চ্যাট"),
-    ]
+# ── Zero-bundle JIT UI translation bridge (/api/v1/localization/ai-translate): moved to .translation_routes (registered here, route order unchanged) ──
+from .route_seam import authed_json_object  # noqa: E402 — shared POST auth/JSON shell (also used by /v1/ui/generate)
+from .translation_routes import router as _translation_routes_router  # noqa: E402
+from .translation_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
+    TranslationRequest,
+    _LANG_CODE_RE,
+    _LOCAL_TRANSLATION_CACHE,
+    _MAX_LOCAL_TRANSLATION_ENTRIES,
+    _put_local_translation,
+    dynamic_ai_translate,
 )
+app.include_router(_translation_routes_router)
 
-
-def _put_local_translation(cache_tuple: tuple[str, str], value: str) -> None:
-    _LOCAL_TRANSLATION_CACHE[cache_tuple] = value
-    _LOCAL_TRANSLATION_CACHE.move_to_end(cache_tuple)
-    while len(_LOCAL_TRANSLATION_CACHE) > _MAX_LOCAL_TRANSLATION_ENTRIES:
-        _LOCAL_TRANSLATION_CACHE.popitem(last=False)
-
-
-class TranslationRequest(BaseModel):
-    key: str
-    target_lang: str
-    source_lang: str = "en"
-    context: str = "ui"
-
-
-@app.post("/api/v1/localization/ai-translate")
-async def dynamic_ai_translate(req: TranslationRequest) -> dict[str, Any]:
-    """Zero-Bundle Dynamic JIT Translation endpoint with bounded LRU & Redis cache."""
-    clean_key = (req.key or "").strip()
-    target = (req.target_lang or "en").strip().lower()
-    if not clean_key or target == "en":
-        return {"translation": clean_key, "cached": True, "target_lang": target}
-
-    # বাংলা মন্তব্য: ব্যক্তিগত চ্যাট মেসেজ বা বড় পেলোড যাতে গ্লোবাল UI ক্যাশে না ঢোকে তার কঠোর সীমা
-    if len(clean_key) > 240 or "\n" in clean_key or "\r" in clean_key:
-        raise HTTPException(
-            status_code=400,
-            detail="Translation key must be a single-line UI phrase of at most 240 characters",
-        )
-    if not _LANG_CODE_RE.match(target):
-        raise HTTPException(status_code=400, detail="Invalid target_lang format")
-
-    cache_tuple = (target, clean_key)
-    if cache_tuple in _LOCAL_TRANSLATION_CACHE:
-        _LOCAL_TRANSLATION_CACHE.move_to_end(cache_tuple)
-        return {
-            "translation": _LOCAL_TRANSLATION_CACHE[cache_tuple],
-            "cached": True,
-            "target_lang": target,
-            "source": "memory",
-        }
-
-    redis_url = os.getenv("REDIS_URL", "")
-    if redis_url:
-        try:
-            import redis.asyncio as aioredis
-
-            r = aioredis.from_url(redis_url, decode_responses=True)
-            try:
-                cached_val = await r.get(f"jit_trans:{target}:{clean_key}")
-            finally:
-                await r.aclose()
-            if cached_val:
-                _put_local_translation(cache_tuple, cached_val)
-                return {
-                    "translation": cached_val,
-                    "cached": True,
-                    "target_lang": target,
-                    "source": "redis",
-                }
-        except Exception as exc:
-            logger.debug(f"[translation_bridge] redis read skipped: {exc}")
-
-    translated: Optional[str] = None
-    try:
-        candidates = squad.get_candidate_slots()
-        prompt = (
-            f"Translate this short software UI phrase from English to '{target}'. "
-            f"Return ONLY the direct translation, no quotes or commentary:\n{clean_key}"
-        )
-        for provider, slot in candidates[:3]:
-            cfg = PROVIDER_CONFIGS.get(provider) or {}
-            default_model = str(cfg.get("default_model") or "")
-            if not default_model:
-                continue
-            try:
-                status_code, resp_json, latency_ms = await forward_chat_completion(
-                    provider,
-                    slot.api_key,
-                    default_model,
-                    {
-                        "model": default_model,
-                        "messages": [{"role": "user", "content": prompt}],
-                        "max_tokens": 80,
-                        "temperature": 0.1,
-                    },
-                )
-                if status_code == 200 and isinstance(resp_json, dict):
-                    squad.report_success(provider, slot, latency_ms)
-                    choices = resp_json.get("choices") or []
-                    raw_text = (
-                        ((choices[0].get("message") or {}).get("content") if choices else "") or ""
-                    ).strip().strip("\"'")
-                    if raw_text and "\n" not in raw_text and raw_text.lower() != clean_key.lower():
-                        translated = raw_text
-                        break
-            except Exception as inner_exc:
-                logger.debug(f"[translation_bridge] candidate {provider} failed: {inner_exc}")
-    except Exception as exc:
-        logger.debug(f"[translation_bridge] provider pool unavailable: {exc}")
-
-    if not translated:
-        # বাংলা মন্তব্য: অনুবাদ না পেলে কখনোই ভুল ইংরেজি স্ট্রিং ক্যাশে জমা করা হবে না (সৎ ফলব্যাক)
-        return {
-            "translation": clean_key,
-            "cached": False,
-            "fallback": True,
-            "target_lang": target,
-            "key": clean_key,
-        }
-
-    _put_local_translation(cache_tuple, translated)
-
-    if redis_url:
-        try:
-            import redis.asyncio as aioredis
-
-            r = aioredis.from_url(redis_url, decode_responses=True)
-            try:
-                await r.setex(f"jit_trans:{target}:{clean_key}", 604800, translated)
-            finally:
-                await r.aclose()
-        except Exception as exc:
-            logger.debug(f"[translation_bridge] redis write skipped: {exc}")
-
-    return {
-        "translation": translated,
-        "cached": False,
-        "fallback": False,
-        "target_lang": target,
-        "key": clean_key,
-    }
-
-
-# ── L1-L4 Dynamic Configuration Control Plane (Wave 6 §6.1) ──
-# বাংলা মন্তব্য: অপারেটর-অথেনটিকেটেড ও এলাওলিস্ট-সুরক্ষিত L1-L4 ডাইনামিক কনফিগারেশন স্ট্যাক
-_L3_DYNAMIC_OVERRIDES: dict[str, Any] = {}
-ALLOWED_DYNAMIC_CONFIG_KEYS: frozenset[str] = frozenset(
-    {
-        "max_context_tokens",
-        "request_timeout_seconds",
-        "default_model",
-        "rate_limit_per_minute",
-        "SUPREMEAI_AGENT_TOOLS",
-        "SUPREMEAI_TOOL_FLEET",
-        "SUPREMEAI_MEMORY_GRAPH",
-    }
+# ── L1-L4 dynamic configuration control plane (/api/v1/config/layers): moved to .config_layer_routes (registered here, route order unchanged) ──
+from .config_layer_routes import router as _config_layer_routes_router  # noqa: E402
+from .config_layer_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
+    ALLOWED_DYNAMIC_CONFIG_KEYS,
+    LayerOverrideRequest,
+    _L3_DYNAMIC_OVERRIDES,
+    _assert_config_layer_operator,
+    get_config_layers,
+    rollback_config_layer,
+    update_config_layer,
 )
-
-
-class LayerOverrideRequest(BaseModel):
-    key: str
-    value: Any
-
-
-def _assert_config_layer_operator(request: Request, x_admin_key: Optional[str]) -> None:
-    import hmac
-
-    token = _extract_token(request, x_admin_key)
-    if token:
-        if SUPERADMIN_KEY and hmac.compare_digest(token, SUPERADMIN_KEY):
-            return
-        if any(hmac.compare_digest(token, k) for k in (OPERATOR_KEYS or ()) if k):
-            return
-    if _require_operator_key(request, x_admin_key) or _is_admin_principal(request, x_admin_key):
-        return
-    raise HTTPException(
-        status_code=403, detail="Operator or superadmin authorization required"
-    )
-
-
-@app.get("/api/v1/config/layers")
-async def get_config_layers(
-    request: Request,
-    x_admin_key: Optional[str] = Header(None, alias="X-Admin-Key"),
-) -> dict[str, Any]:
-    """Retrieve the 4-layer dynamic configuration stack (Operator-only)."""
-    _assert_config_layer_operator(request, x_admin_key)
-    l1_defaults: dict[str, Any] = {
-        "max_context_tokens": 16384,
-        "request_timeout_seconds": 60,
-        "default_model": "deepseek-r1",
-        "rate_limit_per_minute": 120,
-    }
-    l2_env: dict[str, Any] = {
-        "SUPREMEAI_AGENT_TOOLS": os.getenv("SUPREMEAI_AGENT_TOOLS", "false"),
-        "SUPREMEAI_TOOL_FLEET": os.getenv("SUPREMEAI_TOOL_FLEET", "false"),
-        "SUPREMEAI_MEMORY_GRAPH": os.getenv("SUPREMEAI_MEMORY_GRAPH", "true"),
-        "ENVIRONMENT": os.getenv("ENV", "production"),
-    }
-    l3_overrides = dict(_L3_DYNAMIC_OVERRIDES)
-    l4_effective = {**l1_defaults, **l2_env, **l3_overrides}
-
-    return {
-        "status": "ok",
-        "allowed_keys": sorted(ALLOWED_DYNAMIC_CONFIG_KEYS),
-        "layers": {
-            "L1_defaults": l1_defaults,
-            "L2_environment": l2_env,
-            "L3_dynamic_overrides": l3_overrides,
-            "L4_effective": l4_effective,
-        },
-        "updated_at": datetime.now(timezone.utc).isoformat(),
-    }
-
-
-@app.post("/api/v1/config/layers")
-async def update_config_layer(
-    req: LayerOverrideRequest,
-    request: Request,
-    x_admin_key: Optional[str] = Header(None, alias="X-Admin-Key"),
-) -> dict[str, Any]:
-    """Apply an L3 dynamic configuration override in-flight (Operator-only, allowlisted)."""
-    _assert_config_layer_operator(request, x_admin_key)
-    clean_key = (req.key or "").strip()
-    if not clean_key:
-        raise HTTPException(status_code=400, detail="Configuration key is required")
-    if clean_key not in ALLOWED_DYNAMIC_CONFIG_KEYS:
-        # বাংলা মন্তব্য (#1840): ব্যবহারকারী-প্রভাবিত key echo response-body থেকে বন্ধ —
-        # ফিক্সড contract বার্তা; চেষ্টা-করা key শুধু লগে (CWE-209 মতবাদ)
-        logger.info(f"[config_layers] rejected dynamic config key: {clean_key}")
-        raise HTTPException(
-            status_code=400,
-            detail="Configuration key is not in the allowed dynamic override list",
-        )
-    if not isinstance(req.value, (str, int, float, bool)):
-        raise HTTPException(status_code=400, detail="Override value must be a scalar primitive")
-    _L3_DYNAMIC_OVERRIDES[clean_key] = req.value
-    logger.info(f"[config_layers] operator L3 override set: {clean_key}")
-    return {"status": "ok", "key": clean_key, "value": req.value}
-
-
-@app.delete("/api/v1/config/layers/{key}")
-async def rollback_config_layer(
-    key: str,
-    request: Request,
-    x_admin_key: Optional[str] = Header(None, alias="X-Admin-Key"),
-) -> dict[str, Any]:
-    """1-click rollback of an L3 dynamic override back to L2/L1 defaults (Operator-only)."""
-    _assert_config_layer_operator(request, x_admin_key)
-    removed = key in _L3_DYNAMIC_OVERRIDES
-    _L3_DYNAMIC_OVERRIDES.pop(key, None)
-    logger.info(f"[config_layers] operator L3 override rolled back: {key} (existed={removed})")
-    return {"status": "ok", "key": key, "rolled_back": removed}
+app.include_router(_config_layer_routes_router)
 
 
 
@@ -1068,67 +825,16 @@ except ImportError:
         _verify_client_auth,
     )
 
-
-
-
-PERSONAL_MEMORY_POLICY = {
-    "version": "personal-memory-v1",
-    "purpose": "Save selected preferences from new chat messages for personalization; not for shared knowledge or model training.",
-    "scope": "Name, role, preferred language, response style and tech stack; automatic extraction may be inaccurate or capture unintended text.",
-    "processing": "Enabled memories may be included in prompts sent to the selected model provider. Old conversations and connected AI memories are not imported by this feature.",
-    "retention": "Stored locally until deleted or the local database is lost; disabling stops use and new saves but retains existing entries. Backups and legacy/cloud data are not deleted by this feature.",
-    "controls": "Inspect and delete individual or all entries here. Do not put secrets or sensitive information in chat.",
-}
-
-
-class PersonalMemoryConsentRequest(BaseModel):
-    enabled: StrictBool
-    policy_version: Optional[str] = None
-
-
-@app.get("/api/v1/personal-memory")
-async def personal_memory_get(request: Request):
-    user_id = _extract_registered_user_id(request)
-    if not get_personal_memory_state:
-        raise HTTPException(status_code=503, detail="Personal memory storage unavailable")
-    try:
-        state = await asyncio.to_thread(get_personal_memory_state, user_id, include_disabled=True)
-    except Exception as exc:
-        logger.warning("Personal memory read failed (%s)", type(exc).__name__)
-        raise HTTPException(status_code=503, detail="Personal memory storage unavailable")
-    state["policy"] = PERSONAL_MEMORY_POLICY
-    return JSONResponse(content=state, headers={"Cache-Control": "no-store"})
-
-
-@app.put("/api/v1/personal-memory/consent")
-async def personal_memory_consent(request: Request, payload: PersonalMemoryConsentRequest):
-    user_id = _extract_registered_user_id(request)
-    if payload.enabled and payload.policy_version != PERSONAL_MEMORY_POLICY["version"]:
-        raise HTTPException(status_code=400, detail="Review and acknowledge the current personal memory policy")
-    if not set_personal_memory_consent:
-        raise HTTPException(status_code=503, detail="Personal memory storage unavailable")
-    try:
-        state = await asyncio.to_thread(set_personal_memory_consent, user_id, payload.enabled)
-    except Exception as exc:
-        logger.warning("Personal memory consent failed (%s)", type(exc).__name__)
-        raise HTTPException(status_code=503, detail="Personal memory storage unavailable")
-    # Disabling stops use and new writes; it does not delete retained memories.
-    return JSONResponse(content=state, headers={"Cache-Control": "no-store"})
-
-
-@app.delete("/api/v1/personal-memory")
-async def personal_memory_delete(request: Request, key: Optional[str] = None):
-    user_id = _extract_registered_user_id(request)
-    if not clear_personal_memory:
-        raise HTTPException(status_code=503, detail="Personal memory storage unavailable")
-    try:
-        deleted = await asyncio.to_thread(clear_personal_memory, user_id, key)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Unknown personal memory key")
-    except Exception as exc:
-        logger.warning("Personal memory delete failed (%s)", type(exc).__name__)
-        raise HTTPException(status_code=503, detail="Personal memory storage unavailable")
-    return JSONResponse(content={"deleted": deleted}, headers={"Cache-Control": "no-store"})
+# ── Personal memory consent routes (/api/v1/personal-memory): moved to .personal_memory_routes (registered here, route order unchanged) ──
+from .personal_memory_routes import router as _personal_memory_routes_router  # noqa: E402
+from .personal_memory_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
+    PERSONAL_MEMORY_POLICY,
+    PersonalMemoryConsentRequest,
+    personal_memory_consent,
+    personal_memory_delete,
+    personal_memory_get,
+)
+app.include_router(_personal_memory_routes_router)
 
 
 # ── Liveness & Readiness Probes ──────────────────────────────────────────────
@@ -1450,99 +1156,18 @@ flags are doing so at their own risk.
         },
     }
 
-
-# ── SSE connection accounting (per-user cap + idle timeout) ──────────────────
-# Prevents unauthenticated connection exhaustion: every SSE stream is bound to
-# a verified identity and counted; idle streams are closed by the heartbeat.
-_SSE_MAX_PER_USER = int(os.getenv("SSE_MAX_PER_USER", "3"))
-_SSE_IDLE_TIMEOUT_SECONDS = float(os.getenv("SSE_IDLE_TIMEOUT_SECONDS", "45.0"))
-_sse_connections: dict[str, set[asyncio.Queue]] = {}
-
-
-def _register_sse(user_id: str, queue: asyncio.Queue) -> bool:
-    """Register an SSE stream for a verified user. Returns False when at cap."""
-    active = _sse_connections.setdefault(user_id, set())
-    if len(active) >= _SSE_MAX_PER_USER:
-        return False
-    active.add(queue)
-    return True
-
-
-def _unregister_sse(user_id: str, queue: asyncio.Queue) -> None:
-    active = _sse_connections.get(user_id)
-    if active:
-        active.discard(queue)
-        if not active:
-            _sse_connections.pop(user_id, None)
-
-
-@app.get("/api/preferences/{user_id}/stream")
-async def stream_preferences(
-    user_id: str,
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-) -> StreamingResponse:
-    """SSE endpoint for real-time theme/preference updates (service tier).
-
-    Auth-gated: the bearer/key identity MUST match the path user_id, so a
-    caller can only stream their own preferences. Per-user connection cap and
-    idle timeout prevent connection exhaustion.
-    """
-    # 1. Authenticate.
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(
-            status_code=401,
-            detail="Unauthorized: valid X-SupremeAI-Key / Bearer token required",
-        )
-
-    # 2. Identity must match the path user_id (no cross-user access).
-    caller_id = _extract_user_id(request)
-    if caller_id == "anonymous" or caller_id != user_id:
-        raise HTTPException(
-            status_code=403,
-            detail="Forbidden: cannot stream another user's preferences",
-        )
-
-    # 3. Enforce per-user connection cap.
-    queue: asyncio.Queue = asyncio.Queue(maxsize=64)
-    if not _register_sse(user_id, queue):
-        raise HTTPException(
-            status_code=429,
-            detail=f"Too many SSE connections for user (max {_SSE_MAX_PER_USER})",
-            headers={"Retry-After": "30"},
-        )
-
-    async def event_generator():
-        try:
-            yield "event: connected\ndata: " + json.dumps(
-                {"status": "connected", "user_id": user_id}
-            ) + "\n\n"
-            time.time()
-            while True:
-                try:
-                    entry = await asyncio.wait_for(
-                        queue.get(), timeout=_SSE_IDLE_TIMEOUT_SECONDS
-                    )
-                    time.time()
-                    yield f"data: {json.dumps(entry)}\n\n"
-                except asyncio.TimeoutError:
-                    # Idle timeout: close the stream rather than leaking it.
-                    yield "event: timeout\ndata: " + json.dumps(
-                        {"reason": "idle_timeout"}
-                    ) + "\n\n"
-                    return
-        except asyncio.CancelledError:  # pragma: no cover - client disconnect
-            return
-        finally:
-            _unregister_sse(user_id, queue)
-
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
-
-
-@app.get("/api/v1/live")
-async def live_probe():
-    """Live heartbeat probe for Studio."""
-    return {"status": "alive", "timestamp": int(time.time())}
+# ── Preference SSE stream (/api/preferences/{user_id}/stream) + /api/v1/live: moved to .preference_stream_routes (registered here, route order unchanged) ──
+from .preference_stream_routes import router as _preference_stream_routes_router  # noqa: E402
+from .preference_stream_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
+    _SSE_IDLE_TIMEOUT_SECONDS,
+    _SSE_MAX_PER_USER,
+    _register_sse,
+    _sse_connections,
+    _unregister_sse,
+    live_probe,
+    stream_preferences,
+)
+app.include_router(_preference_stream_routes_router)
 
 
 @app.post("/api/v1/auth/guest")
@@ -2074,285 +1699,24 @@ async def health_aggregation():
         },
     }
 
+# ── OpenAI-compatible /v1/models + /v1/chat/completions: moved to .model_routes (registered here, route order unchanged) ──
+from .model_routes import router as _model_routes_router  # noqa: E402
+from .model_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
+    chat_completions,
+    list_models,
+)
+app.include_router(_model_routes_router)
 
-
-# ── OpenAI Surface ───────────────────────────────────────────────────────────
-
-@app.get("/v1/models")
-async def list_models():
-    """Returns available virtual models list (SupremeAI Sole Identity Tiers)."""
-    healthy_total = squad.stats()["total_healthy_keys"] if squad else 0
-    models_data = [
-        {
-            "id": "supreme-core",
-            "object": "model",
-            "owned_by": "supremeai",
-            "provider": "adaptive-hybrid",
-            "default_target": "flagship-intelligence-router",
-            "healthy_keys": healthy_total + 1,
-        },
-        {
-            "id": "supreme-spark",
-            "object": "model",
-            "owned_by": "supremeai",
-            "provider": "ultra-low-latency",
-            "default_target": "sub-second-api-blaze",
-            "healthy_keys": healthy_total + 1,
-        },
-        {
-            "id": "supreme-reason",
-            "object": "model",
-            "owned_by": "supremeai",
-            "provider": "deep-reasoning",
-            "default_target": "pro-compute-analytical",
-            "healthy_keys": healthy_total + 1,
-        },
-        {
-            "id": "supreme-deep",
-            "object": "model",
-            "owned_by": "supremeai",
-            "provider": "agentic-orchestration",
-            "default_target": "large-context-deep-engine",
-            "healthy_keys": healthy_total + 1,
-        },
-        {
-            "id": "supremeai-web",
-            "object": "model",
-            "owned_by": "supremeai",
-            "provider": "stealth-relay",
-            "default_target": "stealth-webhook-session",
-            "healthy_keys": 1,
-        },
-        {
-            "id": "supremeai-api",
-            "object": "model",
-            "owned_by": "supremeai",
-            "provider": "dynamic-squad",
-            "default_target": "multi-key-pool",
-            "healthy_keys": healthy_total,
-        },
-        {
-            "id": "supremeai-webhook",
-            "object": "model",
-            "owned_by": "supremeai",
-            "provider": "stealth-relay",
-            "default_target": "stealth-webhook-session",
-            "healthy_keys": 1,
-        },
-        {
-            "id": "supremeai-turbo",
-            "object": "model",
-            "owned_by": "supremeai",
-            "provider": "supremeai-fast",
-            "default_target": "blaze-turbo-failover",
-            "healthy_keys": 1,
-        },
-        {
-            "id": "auto",
-            "object": "model",
-            "owned_by": "supremeai",
-            "provider": "supremeai-adaptive",
-            "default_target": "auto-adaptive-router",
-            "healthy_keys": healthy_total + 1,
-        },
-    ]
-    return {"object": "list", "data": models_data}
-
-
-
-
-
-@app.post("/v1/chat/completions")
-async def chat_completions(
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key")
-):
-    """Main OpenAI-compatible completion endpoint."""
-    body = await _read_json_body(request)
-    return await _execute_chat_completion(request, body, x_supremeai_key)
-
-
-async def _read_json_body(request: Request) -> dict:
-    """সব নতুন OpenAI-parity রুটের জন্য একক বডি-যাচাই (400 = malformed)।"""
-    try:
-        body = await request.json()
-    except Exception:  # noqa: BLE001
-        raise HTTPException(status_code=400, detail="Invalid JSON payload")
-    if not isinstance(body, dict): raise HTTPException(status_code=400, detail="Invalid request body")
-    return body
-
-
-@app.post("/v1/embeddings")
-@app.post("/api/v1/embeddings")
-async def create_embeddings(
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """OpenAI-compatible embeddings (top-provider parity; local-first engine).
-
-    বাংলা: `gateway/service/embeddings.py` — semantic provider (opt-in Gemini)
-    অথবা local deterministic 384-dim fallback; response-এর `model` সর্বদা
-    যে ইঞ্জিন সত্যিই সামলালো তারই নাম (wire honesty)।
-    """
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(
-            status_code=401,
-            detail="Unauthorized: Invalid or missing X-SupremeAI-Key / Bearer token",
-        )
-    body = await _read_json_body(request)
-    from .embeddings import (
-        MAX_CHARS_PER_INPUT,
-        MAX_INPUTS_PER_REQUEST,
-        EmbeddingProviderError,
-        build_response,
-        embed_texts,
-    )
-
-    encoding_format = body.get("encoding_format") or "float"
-    # বাংলা মন্তব্য: এই literal-গুলোই একমাত্র response-body-তে যেতে পারে (issue #1840);
-    # মডেল-নাম echo সহ গতিশীল বার্তা fallback-এ পড়বে।
-    embedding_input_contract = (
-        f"too many inputs (max {MAX_INPUTS_PER_REQUEST})",
-        f"input exceeds {MAX_CHARS_PER_INPUT} characters",
-        "input items must be non-empty strings",
-        "encoding_format must be 'float' or 'base64'",
-    )
-    try:
-        outcome = await embed_texts(
-            body.get("input"), body.get("model"), encoding_format=encoding_format
-        )
-    except ValueError as exc:
-        # বাংলা মন্তব্য: raise-সাইটে explicit client_message থাকলে সেটিই চুক্তি (model-echo
-        # শুধু caller-এর নিজের ইনপুট); না থাকলে whitelist/fallback (issue #1840)।
-        detail = getattr(exc, "client_message", None) or _contract_detail(
-            exc, embedding_input_contract, "Invalid embeddings request"
-        )
-        raise HTTPException(status_code=400, detail=detail) from exc
-    except EmbeddingProviderError as exc:
-        # semantic provider ব্যর্থ = সৎ 502; silent fallback নেই (স্পেস-মিক্সিং রোধ)।
-        # বাংলা মন্তব্য: upstream কারণ লগে, body-তে ফিক্সড client_message (issue #1840)।
-        logger.warning("semantic embedding provider failed: %s: %s", type(exc).__name__, exc)
-        raise HTTPException(status_code=502, detail=exc.client_message) from exc
-    return JSONResponse(status_code=200, content=build_response(outcome, encoding_format))
-
-
-@app.post("/v1/moderations")
-@app.post("/api/v1/moderations")
-async def create_moderation(
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """OpenAI-compatible moderation — deterministic lexical baseline +
-    বিদ্যমান prompt-injection ডিটেক্টর (jailbreak ক্যাটাগরি)।"""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(
-            status_code=401,
-            detail="Unauthorized: Invalid or missing X-SupremeAI-Key / Bearer token",
-        )
-    body = await _read_json_body(request)
-    from .moderation import build_response as build_moderation_response
-    from .moderation import moderate_inputs
-
-    try:
-        results = moderate_inputs(body.get("input"))
-    except ValueError as exc:
-        # বাংলা মন্তব্য: input-shape contract literal; whitelist-বাইরের বার্তা শুধু লগে (issue #1840)।
-        raise HTTPException(
-            status_code=400,
-            detail=_contract_detail(
-                exc,
-                ("input must be a non-empty string or array of strings",),
-                "Invalid moderation request",
-            ),
-        ) from exc
-    return JSONResponse(status_code=200, content=build_moderation_response(results))
-
-
-@app.post("/v1/images/generations")
-@app.post("/api/v1/images/generations")
-async def create_image_generation(
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """OpenAI-compatible image generation — HF-backed; কী ছাড়া সৎ 503
-    (বানানো/mock ছবি কখনো নয়)।"""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(
-            status_code=401,
-            detail="Unauthorized: Invalid or missing X-SupremeAI-Key / Bearer token",
-        )
-    body = await _read_json_body(request)
-    from .image_generation import (
-        MAX_IMAGES_PER_REQUEST,
-        MAX_PROMPT_CHARS,
-        PUBLIC_UNAVAILABLE_MESSAGES,
-        ImageGenerationUnavailable,
-        build_response as build_image_response,
-    )
-    from .image_generation import generate_images
-
-    try:
-        images = await generate_images(
-            body.get("prompt"), body.get("model"), body.get("n")
-        )
-    except ValueError as exc:
-        # বাংলা মন্তব্য: prompt/n/model validation literal whitelist (issue #1840)।
-        raise HTTPException(
-            status_code=400,
-            detail=_contract_detail(
-                exc,
-                (
-                    "prompt must be a non-empty string",
-                    f"prompt exceeds {MAX_PROMPT_CHARS} characters",
-                    f"n must be an integer between 1 and {MAX_IMAGES_PER_REQUEST}",
-                    "model must be a HuggingFace model id like 'org/name'",
-                ),
-                "Invalid image generation request",
-            ),
-        ) from exc
-    except ImageGenerationUnavailable as exc:
-        # বাংলা মন্তব্য: availability diagnostics কেবল ফিক্সড literal; HTTP-status সহ গতিশীল বার্তা fallback (issue #1840)।
-        raise HTTPException(
-            status_code=503,
-            detail=_contract_detail(
-                exc,
-                PUBLIC_UNAVAILABLE_MESSAGES,
-                "Image generation is temporarily unavailable",
-            ),
-        ) from exc
-    return JSONResponse(
-        status_code=200,
-        content=build_image_response(images, created=int(time.time())),
-    )
-
-
-@app.post("/api/v1/stream/chat")
-@app.post("/v1/stream/chat")
-async def stream_chat_alias(
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key")
-):
-    """Compatibility alias for legacy chatService (satellite supremeai-studio).
-    Translates { message, messages } into OpenAI { messages, stream: true } format.
-    """
-    try:
-        raw_body = await request.json()
-    except Exception:  # noqa: BLE001
-        raw_body = {}
-    if not isinstance(raw_body, dict): raise HTTPException(status_code=400, detail="Invalid request body")
-
-    messages = raw_body.get("messages")
-    if not messages and "message" in raw_body:
-        messages = [{"role": "user", "content": str(raw_body["message"])}]
-    elif not messages:
-        messages = []
-
-    body = dict(raw_body)
-    body["messages"] = messages
-    body["stream"] = True
-    body.setdefault("model", "auto")
-
-    return await _execute_chat_completion(request, body, x_supremeai_key)
+# ── OpenAI parity routes (embeddings, moderations, images, stream alias): moved to .openai_parity_routes (registered here, route order unchanged) ──
+from .openai_parity_routes import router as _openai_parity_routes_router  # noqa: E402
+from .openai_parity_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
+    _read_json_body,
+    create_embeddings,
+    create_image_generation,
+    create_moderation,
+    stream_chat_alias,
+)
+app.include_router(_openai_parity_routes_router)
 
 
 @app.post("/api/v1/capabilities/execute")
@@ -2490,13 +1854,9 @@ async def generate_ui_component(
     x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key")
 ):
     """Specialized V0 / UI synthesis endpoint for SupremeAI Studio."""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    try:
-        body = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail="Invalid JSON payload")
-    if not isinstance(body, dict): raise HTTPException(status_code=400, detail="Invalid request body")
+    body = await authed_json_object(
+        request, x_supremeai_key, invalid_json="Invalid JSON payload", not_object="Invalid request body"
+    )
 
     msgs = body.get("messages") if not body.get("prompt") else None
     prompt = body.get("prompt") or (str(msgs[-1].get("content") or "") if isinstance(msgs, list) and msgs and isinstance(msgs[-1], dict) else "")
@@ -2520,85 +1880,15 @@ async def generate_ui_component(
             return JSONResponse(status_code=status, content=resp)
     raise HTTPException(status_code=503, detail="Approved UI generation route unavailable")
 
-
-# ── MCP Control Tower & Superadmin Management Surface ────────────────────────
-
-@app.get("/admin/router/live-state")
-async def admin_router_live_state(request: Request, x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key")):
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    try:
-        from gateway.dual_pool_priority_router import get_dual_pool_router
-        return get_dual_pool_router().get_live_telemetry()
-    except Exception as exc:  # noqa: BLE001
-        # বাংলা মন্তব্য: internal router telemetry — আসল exception লগে, body-তে ফিক্সড বার্তা (issue #1840)।
-        logger.error("router live-state failed: %s: %s", type(exc).__name__, exc)
-        raise HTTPException(status_code=500, detail="Router telemetry is temporarily unavailable") from exc
-@app.get("/admin/router/live-stream")
-async def admin_router_live_stream(request: Request, x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key")):
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-
-    async def event_generator():
-        from gateway.dual_pool_priority_router import get_dual_pool_router
-        router = get_dual_pool_router()
-        while True:
-            if await request.is_disconnected():
-                break
-            try:
-                payload = router.get_live_telemetry()
-                yield f"data: {json.dumps(payload)}\n\n"
-            except Exception as exc:  # noqa: BLE001
-                # বাংলা (CWE-209): telemetry frame-এ exception বার্তা নয় — স্থির বার্তা।
-                logger.warning("telemetry frame failed (%s)", type(exc).__name__)
-                yield f"data: {json.dumps({'error': 'telemetry frame unavailable'})}\n\n"
-            await asyncio.sleep(2.0)
-
-    return StreamingResponse(event_generator(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
-
-
-@app.get("/admin/squad/status")
-async def admin_squad_status(
-    x_superadmin_key: Optional[str] = Header(None, alias="X-Superadmin-Key")
-):
-    """Deep inspection of each slot's health and telemetry (MCP Control Tower only)."""
-    # Fail-closed: missing key or mismatched key rejected
-    if not SUPERADMIN_KEY or x_superadmin_key != SUPERADMIN_KEY:
-        raise HTTPException(status_code=403, detail="Superadmin access required (key missing or invalid)")
-
-    details = {}
-    now = time.time()
-    if squad:
-        for name, pool in squad.pools.items():
-            details[name] = [
-                {
-                    "slot": s.name,
-                    "healthy": s.is_healthy,
-                    "cooldown_remaining_s": max(0, int(s.cooldown_until - now)),
-                    "total_calls": s.total_calls,
-                    "total_errors": s.total_errors,
-                }
-                for s in pool.slots
-            ]
-    return {
-        "status": "ok",
-        "telemetry": squad.stats() if squad else {},
-        "slots": details,
-    }
-
-
-@app.post("/admin/squad/reload")
-async def admin_squad_reload(
-    x_superadmin_key: Optional[str] = Header(None, alias="X-Superadmin-Key")
-):
-    """Dynamically re-scans environment for new keys without restarting the container."""
-    # Fail-closed: missing key or mismatched key rejected
-    if not SUPERADMIN_KEY or x_superadmin_key != SUPERADMIN_KEY:
-        raise HTTPException(status_code=403, detail="Superadmin access required (key missing or invalid)")
-
-    if squad:
-        squad.reload_squad()
-    return {"status": "reloaded", "stats": squad.stats() if squad else {}}
+# ── Admin router live-state + squad status/reload routes: moved to .admin_squad_routes (registered here, route order unchanged) ──
+from .admin_squad_routes import router as _admin_squad_routes_router  # noqa: E402
+from .admin_squad_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
+    admin_router_live_state,
+    admin_router_live_stream,
+    admin_squad_reload,
+    admin_squad_status,
+)
+app.include_router(_admin_squad_routes_router)
 
 
 # ── Agent Tool Surface Proxy (audit item ⑯, 2026-11-24) ─────────────────────
@@ -2625,699 +1915,57 @@ def _agent_tools_enabled_for_chat() -> bool:
     """
     return _agent_tools_flag() and bool(os.getenv("CORE_API_URL", "").strip())
 
-
-
-@app.post("/api/v1/research/source-search")
-@app.post("/v1/research/source-search")
-async def proxy_source_discovery(request: Request, x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key")):
-    """বাংলা: caller-এর auth ও explicit request-ই core-এ যায়; gateway কোনো উৎস বানায় না।"""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    try:
-        body = await request.json()
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail="Invalid JSON") from exc
-    if not isinstance(body, dict): raise HTTPException(status_code=400, detail="Invalid request body")
-    return await _forward_agent_request("POST", "/api/research/source-search", request, body, timeout=12.0)
-
-
-@app.get("/api/v1/agent/tools")
-@app.get("/v1/agent/tools")
-async def get_agent_tools(
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Proxy the governed tool manifest from core (``enabled: false`` when off)."""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    return await _forward_agent_request("GET", "/api/agent/tools", request)
-
-
-# ── UserMemoryGraph & Morning Briefing Gateway Proxy (Wave 3 §3.1) ──────────
-# বাংলা মন্তব্য: কোর প্রাইভেট মডিউল সরাসরি ইমপোর্ট না করে HTTP প্রক্সির মাধ্যমে ইউজার মেমরি ও মর্নিং ব্রিফিং রিলে
-@app.get("/api/memory/briefing")
-@app.get("/v1/memory/briefing")
-@app.get("/api/v1/memory/briefing")
-async def proxy_memory_briefing(
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Proxy proactive morning briefing for the authenticated user."""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    return await _forward_agent_request("GET", "/api/memory/briefing", request)
-
-
-@app.get("/api/memory/graph")
-@app.get("/v1/memory/graph")
-@app.get("/api/v1/memory/graph")
-async def proxy_get_memory_graph(
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Proxy caller's personal memory graph transparency view."""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    return await _forward_agent_request("GET", "/api/memory/graph", request)
-
-
-@app.delete("/api/memory/graph")
-@app.delete("/v1/memory/graph")
-@app.delete("/api/v1/memory/graph")
-async def proxy_wipe_memory_graph(
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Proxy right-to-be-forgotten full memory wipe."""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    return await _forward_agent_request("DELETE", "/api/memory/graph", request)
-
-
-@app.post("/api/memory/graph/forget")
-@app.post("/v1/memory/graph/forget")
-@app.post("/api/v1/memory/graph/forget")
-async def proxy_forget_memory_fact(
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Proxy selective single-fact removal from caller's memory graph."""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    try:
-        body = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail="request body must be valid JSON")
-    if not isinstance(body, dict):
-        raise HTTPException(status_code=400, detail="request body must be a JSON object")
-    return await _forward_agent_request("POST", "/api/memory/graph/forget", request, body)
-
-
-@app.post("/api/memory/graph/absorb")
-@app.post("/v1/memory/graph/absorb")
-@app.post("/api/v1/memory/graph/absorb")
-async def proxy_absorb_memory_passage(
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Proxy explicit memory absorption for the authenticated user."""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    try:
-        body = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail="request body must be valid JSON")
-    if not isinstance(body, dict):
-        raise HTTPException(status_code=400, detail="request body must be a JSON object")
-    return await _forward_agent_request("POST", "/api/memory/graph/absorb", request, body)
-
-
-@app.post("/api/v1/agent/tool-calls")
-@app.post("/v1/agent/tool-calls")
-async def post_agent_tool_call(
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Proxy one governed tool invocation to core (MCP-gated there)."""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    try:
-        body = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail="request body must be valid JSON")
-    if not isinstance(body, dict):
-        raise HTTPException(status_code=400, detail="request body must be a JSON object")
-    return await _forward_agent_request("POST", "/api/agent/tool-calls", request, body)
-
-
-async def _forward_agent_stream(
-    method: str,
-    path: str,
-    request: Request,
-    body: Optional[dict] = None,
-) -> StreamingResponse:
-    """SSE passthrough to core — byte-relay, never buffered, never invented.
-
-    The ReAct loop runs in core (``core.agent_chat_loop``); the gateway only
-    relays the ``data: {json}`` frames (and the terminal ``[DONE]``) verbatim.
-    Read timeout is generous because a full agent turn may take minutes.
-    """
-    base = _core_api_base()
-    if base is None:
-        raise HTTPException(
-            status_code=503,
-            detail="agent stream unavailable: CORE_API_URL is not configured",
-        )
-    import httpx
-
-    headers = {"Accept": "text/event-stream"}
-    bearer = request.headers.get("authorization")
-    if bearer:
-        headers["Authorization"] = bearer
-    core_key = request.headers.get("x-supremeai-key")
-    if core_key:
-        headers["X-SupremeAI-Key"] = core_key
-
-    client = httpx.AsyncClient(
-        timeout=httpx.Timeout(connect=10.0, read=300.0, write=30.0, pool=10.0)
-    )
-    try:
-        req = client.build_request(method, f"{base}{path}", headers=headers, json=body)
-        resp = await client.send(req, stream=True)
-    except httpx.HTTPError as exc:
-        await client.aclose()
-        logger.error(f"agent stream proxy: core unreachable at {base}{path}: {type(exc).__name__}")
-        raise HTTPException(
-            status_code=503,
-            detail=f"core API unreachable for agent stream ({type(exc).__name__})",
-        )
-
-    if resp.status_code >= 400:
-        try:
-            payload = json.loads(resp.content or b"{}")
-        except ValueError:
-            payload = None
-        detail = payload.get("detail") if isinstance(payload, dict) else payload
-        status = resp.status_code
-        await resp.aclose()
-        await client.aclose()
-        if status >= 500:
-            raise HTTPException(status_code=502, detail="core API failed while streaming the agent turn")
-        raise HTTPException(status_code=status, detail=detail)
-
-    async def relay() -> AsyncIterator[bytes]:
-        try:
-            async for chunk in resp.aiter_bytes():
-                if chunk:
-                    yield chunk
-        finally:
-            await resp.aclose()
-            await client.aclose()
-
-    return StreamingResponse(
-        relay(),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache, no-transform",
-            "X-Accel-Buffering": "no",
-        },
-    )
-
-
-@app.post("/api/v1/agent/chat")
-@app.post("/v1/agent/chat")
-async def post_agent_chat(
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Proxy one full autonomous agent chat turn to core (loop lives there)."""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    try:
-        body = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail="request body must be valid JSON")
-    if not isinstance(body, dict):
-        raise HTTPException(status_code=400, detail="request body must be a JSON object")
-    # বাংলা: একটি ReAct টার্নে একাধিক টুল-নির্বাহ ও সংশ্লেষণ হতে পারে — ৩০সে নয়।
-    return await _forward_agent_request(
-        "POST", "/api/agent/chat", request, body, timeout=180.0
-    )
-
-
-@app.post("/api/v1/agent/stream")
-@app.post("/v1/agent/stream")
-async def post_agent_stream(
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """SSE passthrough for the core agent stream (transport-only, no buffering)."""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    try:
-        body = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail="request body must be valid JSON")
-    if not isinstance(body, dict):
-        raise HTTPException(status_code=400, detail="request body must be a JSON object")
-    return await _forward_agent_stream("POST", "/api/agent/stream", request, body)
-
-
-# ── Conversation Carry-over & Chat History Endpoints ─────────────────────────
-
-@app.get("/api/v1/chat/conversations")
-@app.get("/v1/chat/conversations")
-@app.get("/api/v1/conversations")
-@app.get("/api/v1/conversations/")
-@app.get("/v1/conversations")
-@app.get("/v1/conversations/")
-async def get_conversations(
-    request: Request,
-    limit: int = 50,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """List recent conversation sessions for the current user."""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    user_id = _extract_user_id(request)
-    convs = list_conversations(user_id=user_id, limit=limit) if list_conversations else []
-    return {"status": "ok", "conversations": convs, "count": len(convs)}
-
-
-@app.get("/api/v1/chat/conversations/{conversation_id}")
-@app.get("/v1/chat/conversations/{conversation_id}")
-@app.get("/api/v1/conversations/{conversation_id}")
-@app.get("/v1/conversations/{conversation_id}")
-async def get_conversation_details(
-    conversation_id: str,
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Retrieve full message history for a conversation session."""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    user_id = _extract_user_id(request)
-    conv = get_conversation(conversation_id, user_id=user_id) if get_conversation else None
-    if not conv:
-        # বাংলা মন্তব্য (#1840): conversation_id echo বন্ধ — ফিক্সড 404 চুক্তি; id লগে
-        logger.info(f"[chat] conversation not found: {conversation_id} (user={user_id})")
-        raise HTTPException(status_code=404, detail="Conversation not found")
-    return conv
-
-
-@app.post("/api/v1/chat/conversations")
-@app.post("/v1/chat/conversations")
-@app.post("/api/v1/conversations")
-@app.post("/api/v1/conversations/")
-@app.post("/v1/conversations")
-@app.post("/v1/conversations/")
-async def create_or_update_conversation(
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Create or update conversation metadata."""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    try:
-        body = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail="Invalid JSON payload")
-    if not isinstance(body, dict): raise HTTPException(status_code=400, detail="Invalid request body")
-
-    conv_id = str(body.get("id") or body.get("conversation_id") or f"conv-{uuid.uuid4().hex[:12]}").strip()
-    title = body.get("title")
-    metadata = body.get("metadata")
-    user_id = _extract_user_id(request)
-
-    if not save_conversation:
-        raise HTTPException(status_code=503, detail="Conversation storage unavailable")
-    try:
-        res = save_conversation(conv_id, user_id=user_id, title=title, metadata=metadata)
-    except PermissionError:
-        raise HTTPException(status_code=403, detail="Conversation access denied")
-    return {"status": "ok", "conversation": res}
-
-
-@app.delete("/api/v1/chat/conversations/{conversation_id}")
-@app.delete("/v1/chat/conversations/{conversation_id}")
-@app.delete("/api/v1/conversations/{conversation_id}")
-@app.delete("/v1/conversations/{conversation_id}")
-async def delete_conversation_endpoint(
-    conversation_id: str,
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Delete a conversation session and all its messages."""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    user_id = _extract_user_id(request)
-    ok = delete_conversation(conversation_id, user_id=user_id) if delete_conversation else False
-    return {"status": "deleted" if ok else "not_found", "id": conversation_id}
-
-
-@app.get("/api/v1/conversations/{conversation_id}/messages")
-@app.get("/v1/conversations/{conversation_id}/messages")
-@app.get("/api/v1/chat/conversations/{conversation_id}/messages")
-@app.get("/v1/chat/conversations/{conversation_id}/messages")
-async def list_conversation_messages(
-    conversation_id: str,
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """List ordered messages for a conversation (user-scoped)."""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    user_id = _extract_user_id(request)
-    conv = get_conversation(conversation_id, user_id=user_id) if get_conversation else None
-    if not conv:
-        # বাংলা মন্তব্য (#1840): conversation_id echo বন্ধ — ফিক্সড 404 চুক্তি; id লগে
-        logger.info(f"[chat] conversation not found: {conversation_id} (user={user_id})")
-        raise HTTPException(status_code=404, detail="Conversation not found")
-    return {"status": "ok", "conversation_id": conversation_id, "messages": conv.get("messages", []), "count": conv.get("message_count", 0)}
-
-
-@app.post("/api/v1/conversations/{conversation_id}/messages")
-@app.post("/v1/conversations/{conversation_id}/messages")
-@app.post("/api/v1/chat/conversations/{conversation_id}/messages")
-@app.post("/v1/chat/conversations/{conversation_id}/messages")
-async def append_conversation_message(
-    conversation_id: str,
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Append a message to a user-owned conversation (per-user scoped)."""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized")
-    try:
-        body = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail="Invalid JSON payload")
-    if not isinstance(body, dict): raise HTTPException(status_code=400, detail="Invalid request body")
-    role = str(body.get("role") or "user")
-    content = body.get("content")
-    if content is None or not str(content).strip():
-        raise HTTPException(status_code=400, detail="Message content is required")
-    user_id = _extract_user_id(request)
-    conv = get_conversation(conversation_id, user_id=user_id) if get_conversation else None
-    if not conv:
-        # বাংলা মন্তব্য (#1840): conversation_id echo বন্ধ — ফিক্সড 404 চুক্তি; id লগে
-        logger.info(f"[chat] conversation not found: {conversation_id} (user={user_id})")
-        raise HTTPException(status_code=404, detail="Conversation not found")
-    try:
-        msg = add_message(conversation_id, role, str(content), user_id=user_id) if add_message else {"id": "", "conversation_id": conversation_id, "role": role, "content": str(content)}
-    except PermissionError as exc:
-        # বাংলা মন্তব্য: conversation-ownership contract literal whitelist (issue #1840)।
-        raise HTTPException(
-            status_code=403,
-            detail=_contract_detail(exc, _CONVERSATION_ACCESS_ALLOWED, "Conversation access denied"),
-        ) from exc
-    return {"status": "ok", "message": msg}
-
-
-# ── Workspace Connections & Capability Discovery Endpoints ──────────────────
-
-@app.get("/api/v1/connections/my-workspace")
-@app.get("/api/connections/my-workspace")
-async def get_my_workspace(request: Request):
-    """Authoritative scoped workspace state and capabilities contract for User Dashboard.
-
-    Honesty contract (audit items ⑥ / ⑳ / ②₄, 2026-11-24): this payload is what
-    a dashboard renders as "what can SupremeAI do for me", so it must not imply
-    that the chat model can call these capabilities. It cannot: the gateway chat
-    path has no tool-calling loop, and every capability below is driven either
-    from the browser UI or from an admin/tenant API — never from a chat turn.
-
-    Each capability therefore carries ``invocableFromChat: false`` plus the real
-    ``invocationSurface``. Flip a flag only when that capability is actually
-    wired to a tool-calling loop, and keep the ``purpose`` text describing what
-    the *route* does rather than what an agent might one day do.
-    """
-    browser_automation_note = (
-        "Manual, owner-scoped sessions (navigate/click/fill/screenshot) via "
-        "/api/browser/automation/* — the user drives it; chat cannot."
-    )
-    return {
-        "userId": _extract_user_id(request),
-        "authorizedContexts": [{"id": "ctx-default", "label": "Default Workspace", "active": True}],
-        "executionMode": "autonomous",
-        # Audit item ⑯ (2026-11-24): a governed tool loop now exists, but it runs
-        # in CORE (core.tool_loop + /api/agent/tool-calls) and the gateway only
-        # proxies to it. Report it as available only when the loop is genuinely
-        # reachable from this deployment: the flag is ON *and* CORE_API_URL is
-        # set. Default remains false, so nothing over-claims.
-        "chatToolCalling": _agent_tools_enabled_for_chat(),
-        "chatToolCallingDetail": {
-            "transport": "core-http-proxy",
-            "requiresFlag": "SUPREMEAI_AGENT_TOOLS=true",
-            "coreApiConfigured": bool(os.getenv("CORE_API_URL", "").strip()),
-            "scope": "governed SUPREME_TOOLS registry only (policy-gated; no browser automation)",
-            "manifest": "/v1/agent/tools",
-        },
-        "capabilities": [
-            {
-                "capabilityId": "cap-research",
-                "name": "Web Research & Intelligence",
-                "purpose": (
-                    "Scrape/extract through the stealth scraper service (tenant CrawlPolicy + "
-                    "scout key required). Available as an API route, not as a chat tool."
-                ),
-                "status": "ready",
-                "category": "tool",
-                "unavailableReason": None,
-                "requiredPermission": None,
-                "invocableFromChat": False,
-                "invocationSurface": "api",
-            },
-            {
-                "capabilityId": "cap-code",
-                "name": "Code Assistant & Sandbox",
-                "purpose": (
-                    "Answer coding questions in chat (text only). No sandbox execution is "
-                    "wired to a chat turn."
-                ),
-                "status": "ready",
-                "category": "tool",
-                "unavailableReason": "No sandbox execution is wired to chat",
-                "requiredPermission": None,
-                "invocableFromChat": False,
-                "invocationSurface": "chat_text_only",
-            },
-            {
-                "capabilityId": "cap-browser",
-                "name": "Browser Automation",
-                "purpose": browser_automation_note,
-                "status": "ready",
-                "category": "agent",
-                "unavailableReason": "Not wired to chat; use the browser UI/API",
-                "requiredPermission": None,
-                "invocableFromChat": False,
-                "invocationSurface": "browser_ui",
-            },
-        ],
-        "connections": [
-            {"connectionId": "conn-gateway", "name": "API Gateway", "health": "healthy"},
-            {"connectionId": "conn-scraper", "name": "Scraper Relay", "health": "healthy"},
-        ],
-        "recentActivity": [],
-    }
-
-
-@app.post("/api/v1/connections/detect")
-async def detect_connection(request: Request):
-    return {"detected": True, "connectionType": "http-service", "health": "healthy"}
-
-
-@app.post("/api/v1/connections/register")
-async def register_connection(request: Request):
-    return {"connection_id": "conn-custom", "capability_id": "cap-custom", "health": "healthy", "message": "Registered successfully"}
-
-
-@app.post("/api/v1/access/set-mode")
-async def set_execution_mode(request: Request):
-    return {"user_id": _extract_user_id(request), "mode": "autonomous", "persisted": True, "message": "Mode updated"}
-
-
-# ── LiveLogs Endpoints (Admin Console Server-Side Log Streaming) ─────────────
-
-@app.get("/admin-api/logs")
-@app.get("/api/v1/admin/logs")
-@app.get("/admin/logs")
-async def get_admin_logs(
-    request: Request,
-    limit: int = 100,
-    level: Optional[str] = None,
-    search: Optional[str] = None,
-    x_superadmin_key: Optional[str] = Header(None, alias="X-Superadmin-Key"),
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Fetches recent service logs for the Admin Console."""
-    # FIX (security): server logs may expose internal topology, tokens, and PII.
-    # A generic client key or guest token must NOT grant access. Require an
-    # admin principal (superadmin key OR admin-scoped token OR admin JWT).
-    if not _is_admin_principal(request, x_supremeai_key, x_superadmin_key):
-        raise HTTPException(status_code=403, detail="Admin authorization required to view server logs")
-
-    logs = log_ring_buffer.get_logs(limit=limit, level=level, search=search)
-    return {
-        "status": "ok",
-        "total": len(logs),
-        "limit": limit,
-        "logs": logs,
-    }
-
-
-@app.get("/admin-api/logs/stream")
-@app.get("/api/v1/admin/logs/stream")
-@app.get("/admin/logs/stream")
-async def stream_admin_logs(
-    request: Request,
-    limit: int = 50,
-    x_superadmin_key: Optional[str] = Header(None, alias="X-Superadmin-Key"),
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Real-time Server-Sent Events (SSE) log streamer for Admin Console."""
-    # FIX (security): require an admin principal — never a generic client/guest token.
-    if not _is_admin_principal(request, x_supremeai_key, x_superadmin_key):
-        raise HTTPException(status_code=403, detail="Admin authorization required to stream server logs")
-
-    subscriber_queue: asyncio.Queue = asyncio.Queue(maxsize=200)
-    log_ring_buffer.subscribers.add(subscriber_queue)
-
-    async def log_event_generator():
-        try:
-            # Initial backlog burst
-            initial_logs = log_ring_buffer.get_logs(limit=limit)
-            for entry in initial_logs:
-                yield f"data: {json.dumps(entry)}\n\n"
-
-            # Stream real-time logs with heartbeat keep-alive
-            while True:
-                try:
-                    entry = await asyncio.wait_for(subscriber_queue.get(), timeout=12.0)
-                    yield f"data: {json.dumps(entry)}\n\n"
-                except asyncio.TimeoutError:
-                    yield ": ping\n\n"
-        except asyncio.CancelledError:
-            pass
-        finally:
-            log_ring_buffer.subscribers.discard(subscriber_queue)
-
-    return StreamingResponse(
-        log_event_generator(),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-            "X-Accel-Buffering": "no",
-        },
-    )
-
-
-# ── User Preferences & Tool-Card Persistence Endpoints ───────────────────────
-
-@app.get("/api/v1/user/preferences")
-@app.get("/api/user/preferences")
-async def get_preferences(
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Retrieve stored user preferences (including hidden tool cards, pinned tools, theme)."""
-    user_id = _extract_user_id(request)
-    prefs = await asyncio.to_thread(get_user_preferences, user_id=user_id)
-    return prefs
-
-
-@app.post("/api/v1/user/preferences")
-@app.post("/api/user/preferences")
-@app.put("/api/v1/user/preferences")
-async def update_preferences(
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Update user preferences (e.g. tool card removal / preference saving)."""
-    try:
-        body = await request.json()
-    except Exception:  # বাংলা: preference-400-ও {"persisted": false} বহন করে — handler একটাই
-        raise PreferenceValidationError("invalid JSON", client_message="Invalid JSON payload") from None
-    if not isinstance(body, dict): raise PreferenceValidationError("non-object body", client_message="Invalid request body")
-
-    user_id = _extract_user_id(request)
-    res = await asyncio.to_thread(save_user_preferences, user_id=user_id, patch_data=body)
-    return {"status": "ok", "persisted": res["persisted"], "user_preferences": res}
-
-
-@app.delete("/api/v1/user/preferences/tool-card/{tool_id}")
-@app.post("/api/v1/user/preferences/tool-card/{tool_id}/hide")
-async def hide_tool_card(
-    tool_id: str,
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Persistently hides/removes a tool card from the user's dashboard."""
-    user_id = _extract_user_id(request)
-    patch = {"action": "hide_tool", "tool_id": tool_id}
-    res = await asyncio.to_thread(save_user_preferences, user_id=user_id, patch_data=patch)
-    return {"status": "ok", "action": "hidden", "tool_id": tool_id, "persisted": res["persisted"], "user_preferences": res}
-
-
-@app.delete("/api/v1/user/preferences/tool-card/{tool_id}/restore")
-@app.post("/api/v1/user/preferences/tool-card/{tool_id}/restore")
-async def restore_tool_card(
-    tool_id: str,
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Restores a previously hidden tool card in the user's dashboard."""
-    user_id = _extract_user_id(request)
-    patch = {"action": "unhide_tool", "tool_id": tool_id}
-    res = await asyncio.to_thread(save_user_preferences, user_id=user_id, patch_data=patch)
-    return {"status": "ok", "action": "restored", "tool_id": tool_id, "persisted": res["persisted"], "user_preferences": res}
-
-
-@app.get("/api/v1/telemetry/latency")
-async def get_latency_telemetry(
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Real-time provider latency, key pool health, and multi-tier cache telemetry.
-
-    Audit P1-7 fix: this endpoint previously exposed the full provider pool
-    (77 keys + per-provider health) without authentication. Operator telemetry
-    now requires operator-class credentials and public responses only carry
-    aggregate counters — never raw key material or supplier topology.
-    """
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized: operator telemetry requires a valid key")
-    squad_stats = squad.stats() if squad else {"total_providers": 0, "total_keys": 0, "total_healthy_keys": 0}
-    # Redact supplier internals: expose aggregate health only (audit P1-7).
-    squad_stats = {
-        k: v for k, v in squad_stats.items()
-        if k not in ("providers", "keys", "key_details", "per_provider")
-    }
-    return {
-        "status": "ok",
-        "squad": squad_stats,
-        "cache": {"enabled": False, "l1_size": 0, "hits": 0, "misses": 0},
-        "routes": {k: {"latency_ms": v.latency_ms, "failures": v.failures, "remaining": v.remaining} for k, v in _adaptive_routes.items()},
-    }
-
-
-@app.get("/api/platform/config")
-async def get_platform_config(
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Gateway-level platform configuration for Studio UI (auth-gated: audit P1-8)."""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized: invalid or missing key")
-    return {
-        "status": "ok",
-        "environment": os.getenv("ENVIRONMENT", "production"),
-        "features": {
-            "adaptive_routing": True,
-            "stealth_webhook": bool(STEALTH_WEBHOOK_URL),
-            "multi_key_squad": True,
-            "hitl": True,
-        },
-        "models_count": 6,
-    }
-
-
-
-
-@app.get("/api/mcp-tower/services")
-async def get_mcp_tower_services(
-    request: Request,
-    x_supremeai_key: Optional[str] = Header(None, alias="X-SupremeAI-Key"),
-):
-    """Gateway-level MCP Tower service registry summary (auth-gated: audit P1-8)."""
-    if not _verify_client_auth(request, x_supremeai_key):
-        raise HTTPException(status_code=401, detail="Unauthorized: invalid or missing key")
-    return {
-        "status": "ok",
-        "services": [
-            {"name": "supremeai-api", "status": "healthy", "type": "gateway"},
-            {"name": "supremeai-mcp-tower", "status": "healthy", "type": "mcp"},
-        ],
-    }
+# ── Agent tools, memory-graph and agent chat/stream proxy routes: moved to .agent_proxy_routes (registered here, route order unchanged) ──
+from .agent_proxy_routes import router as _agent_proxy_routes_router  # noqa: E402
+from .agent_proxy_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
+    _forward_agent_stream,
+    get_agent_tools,
+    post_agent_chat,
+    post_agent_stream,
+    post_agent_tool_call,
+    proxy_absorb_memory_passage,
+    proxy_forget_memory_fact,
+    proxy_get_memory_graph,
+    proxy_memory_briefing,
+    proxy_source_discovery,
+    proxy_wipe_memory_graph,
+)
+app.include_router(_agent_proxy_routes_router)
+
+# ── Conversation CRUD + message routes: moved to .conversation_routes (registered here, route order unchanged) ──
+from .conversation_routes import router as _conversation_routes_router  # noqa: E402
+from .conversation_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
+    append_conversation_message,
+    create_or_update_conversation,
+    delete_conversation_endpoint,
+    get_conversation_details,
+    get_conversations,
+    list_conversation_messages,
+)
+app.include_router(_conversation_routes_router)
+
+# ── Workspace connections, execution mode and admin log routes: moved to .workspace_log_routes (registered here, route order unchanged) ──
+from .workspace_log_routes import router as _workspace_log_routes_router  # noqa: E402
+from .workspace_log_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
+    detect_connection,
+    get_admin_logs,
+    get_my_workspace,
+    register_connection,
+    set_execution_mode,
+    stream_admin_logs,
+)
+app.include_router(_workspace_log_routes_router)
+
+# ── User preferences, latency telemetry, platform config and MCP tower routes: moved to .preference_routes (registered here, route order unchanged) ──
+from .preference_routes import router as _preference_routes_router  # noqa: E402
+from .preference_routes import (  # noqa: E402,F401 — re-export for remaining app code and tests
+    get_latency_telemetry,
+    get_mcp_tower_services,
+    get_platform_config,
+    get_preferences,
+    hide_tool_card,
+    restore_tool_card,
+    update_preferences,
+)
+app.include_router(_preference_routes_router)
 

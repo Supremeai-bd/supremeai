@@ -2,8 +2,19 @@
 """
 Verify pgvector extension and vector tables on the target PostgreSQL / Supabase instance.
 
+বাংলা মন্তব্য (auto-adaptive): আগে টেবিল-তালিকা হার্ডকোড ছিল
+["ai_memory", "knowledge_base", "knowledge_chunks"] — নতুন embedding টেবিল
+যোগ বা rename হলে তালিকা নিঃশব্দে পিছিয়ে পড়ত। এখন information_schema থেকে
+সব vector-ধারী কলাম live আবিষ্কৃত হয় (lib.auto_adaptive.pg_vector_columns) —
+তালিকা আর কখনো পুরনো হয় না।
+
 Usage:
     python scripts/db/verify_pgvector.py [--dsn DATABASE_URL]
+
+Environment:
+    SUPREMEAI_EXPECTED_VECTOR_TABLES  কমা-বিভক্ত টেবিল নাম — strict মোড;
+                                      যেগুলো অবশ্যই থাকতে হবে (না থাকলে FAIL)।
+                                      না দিলে সম্পূর্ণ ডাইনামিক (discovery-only)।
 """
 
 from __future__ import annotations
@@ -13,6 +24,10 @@ import importlib
 import importlib.util
 import os
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/
+from lib.auto_adaptive import env_list, pg_vector_columns
 
 
 def _load_postgres_driver():
@@ -49,38 +64,26 @@ def verify_pgvector(dsn: str) -> bool:
             print("[FAIL] pgvector extension is NOT installed in pg_extension!")
             all_ok = False
 
-        # 2. Check vector tables
-        vector_tables = ["ai_memory", "knowledge_base", "knowledge_chunks"]
-        for table in vector_tables:
-            cur.execute(
-                """
-                SELECT EXISTS (
-                    SELECT FROM information_schema.tables
-                    WHERE table_schema = 'public'
-                    AND table_name = %s
-                );
-                """,
-                (table,),
-            )
-            exists = cur.fetchone()[0]
-            if exists:
-                print(f"[OK] Table '{table}' exists.")
-                # Check embedding column type
-                cur.execute(
-                    """
-                    SELECT column_name, udt_name
-                    FROM information_schema.columns
-                    WHERE table_name = %s AND column_name = 'embedding';
-                    """,
-                    (table,),
-                )
-                col = cur.fetchone()
-                if col:
-                    print(f"     -> Column 'embedding' type: {col[1]}")
-                else:
-                    print(f"     [WARN] Table '{table}' does not have an 'embedding' column.")
+        # 2. Vector টেবিল — live discovery (হার্ডকোড তালিকা নয়)
+        vector_cols = pg_vector_columns(cur)
+        seen_tables: set[str] = set()
+        if vector_cols:
+            print(f"[OK] Discovered {len(vector_cols)} vector column(s) via information_schema:")
+            for col in vector_cols:
+                print(f"     -> {col['table']}.{col['column']} ({col['type']})")
+                seen_tables.add(col["table"])
+        else:
+            # বাংলা: পুরনো চুক্তি বজায় — migration এখনো না চললে optional INFO, FAIL নয়।
+            print("[INFO] No vector-typed columns discovered yet (migrations may not have run).")
+
+        # 2b. Strict মোড — operator pin করলে সেই টেবিলগুলো অবশ্যই থাকতে হবে
+        expected_tables = env_list("SUPREMEAI_EXPECTED_VECTOR_TABLES")
+        for table in expected_tables:
+            if table in seen_tables:
+                print(f"[OK] Expected table '{table}' present.")
             else:
-                print(f"[INFO] Table '{table}' does not exist (optional/not yet migrated).")
+                print(f"[FAIL] Expected table '{table}' has no vector column (SUPREMEAI_EXPECTED_VECTOR_TABLES)!")
+                all_ok = False
 
         # 3. Check HNSW / IVFFLAT indexes
         cur.execute(

@@ -32,6 +32,8 @@ import { deriveWatchdog, SWEEP_STALE_AFTER_MS, WATCHDOG_BOOT_GRACE_MS } from "./
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const SERVER_SRC = join(ROOT, "src", "http_server.ts");
+// বাংলা মন্তব্য: /health handler src/http/health_routes.ts-এ সরেছে; watchdog timer এখনো http_server.ts-এ।
+const HEALTH_ROUTES_SRC = join(ROOT, "src", "http", "health_routes.ts");
 const CACHE_SRC = join(ROOT, "src", "health", "snapshot.ts");
 const ENGINE_SRC = join(ROOT, "src", "health", "engine.ts");
 
@@ -99,15 +101,16 @@ check(
   stampIdx !== -1 && histIdx !== -1 && stampIdx > histIdx,
 );
 
-// ── 2. /health staleness telemetry (http_server.ts) ───────────────────────────
+// ── 2. /health staleness telemetry (src/http/health_routes.ts) ────────────────
 const rawServer = readFileSync(SERVER_SRC, "utf8");
 const serverSrc = stripComments(rawServer);
-const hStart = rawServer.indexOf('url === "/health"');
-if (hStart === -1) {
-  check("/health handler present in src/http_server.ts", false, "route anchor not found");
+const rawHealth = readFileSync(HEALTH_ROUTES_SRC, "utf8");
+const hStart = rawHealth.indexOf('url === "/health"');
+const hEndMatch = hStart === -1 ? null : /return(?: true)?;/.exec(rawHealth.slice(hStart));
+if (hStart === -1 || !hEndMatch) {
+  check("/health handler present in src/http/health_routes.ts", false, "route anchor or terminating return not found");
 } else {
-  const hEnd = rawServer.indexOf("return;", hStart);
-  const region = stripComments(rawServer.slice(hStart, hEnd === -1 ? rawServer.length : hEnd));
+  const region = stripComments(rawHealth.slice(hStart, hStart + hEndMatch.index));
   check(
     "/health response carries lastCompletedSweepAt",
     region.includes("lastCompletedSweepAt:"),

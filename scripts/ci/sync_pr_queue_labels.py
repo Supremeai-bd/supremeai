@@ -64,10 +64,10 @@ def load_queue(path: str = QUEUE_PATH) -> list[dict]:
 
 
 try:
-    from pr_github_status_labels import derive_github_status_labels
+    from pr_github_status_labels import derive_github_status_labels, gating_checks
     from pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
 except ImportError:
-    from scripts.ci.pr_github_status_labels import derive_github_status_labels
+    from scripts.ci.pr_github_status_labels import derive_github_status_labels, gating_checks
     from scripts.ci.pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
 
 
@@ -451,7 +451,7 @@ def _pr_live_meta(repo: str, pr_num: int) -> tuple[set[str] | None, str, bool]:
             data = json.loads(out)
             files = {f["path"] for f in (data.get("files") or []) if "path" in f}
             mergeable = str(data.get("mergeable") or "")
-            checks = data.get("statusCheckRollup") or []
+            checks = gating_checks(data.get("statusCheckRollup"))
             ci_failed = any(
                 (str(c.get("status") or "") == "COMPLETED"
                  and str(c.get("conclusion") or "").upper() in FAIL_CONCLUSIONS)
@@ -487,8 +487,8 @@ def _stale_base_only(repo: str, pr_num: int) -> bool:
         return False  # বাংলা: প্রমাণ না পেলে আগের মতোই failed (fail-closed)
     failed = {
         str(c.get("name") or "")
-        for c in data.get("statusCheckRollup") or []
-        if isinstance(c, dict) and str(c.get("status") or "") == "COMPLETED"
+        for c in gating_checks(data.get("statusCheckRollup"))
+        if str(c.get("status") or "") == "COMPLETED"
         and str(c.get("conclusion") or "").upper() in FAIL_CONCLUSIONS
     }
     return data.get("mergeStateStatus") == "BEHIND" and failed == {GUARDIAN_CHECK}
@@ -760,7 +760,7 @@ def drain_follower_prs(
             continue
         sha = str(info.get("headRefOid") or "")
         merge_state = str(info.get("mergeStateStatus") or "")
-        checks = [c for c in (info.get("statusCheckRollup") or []) if isinstance(c, dict)]
+        checks = gating_checks(info.get("statusCheckRollup"))
         has_in_progress = any(str(c.get("status") or "") != "COMPLETED" for c in checks)
         has_failure = any(
             str(c.get("status") or "") == "COMPLETED"

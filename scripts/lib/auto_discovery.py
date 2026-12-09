@@ -48,19 +48,19 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Set
 
 __all__ = [
+    "DiscoveryError",
     "RepoLayout",
-    "find_repo_root",
-    "get_layout",
-    "discover_py_files",
-    "discover_files",
-    "existing_paths",
-    "discover_fastapi_routes",
-    "discover_router_modules",
     "discover_core_modules",
+    "discover_fastapi_routes",
+    "discover_files",
+    "discover_py_files",
+    "discover_router_modules",
     "discover_service_urls",
     "discover_services_from_render_yaml",
+    "existing_paths",
+    "find_repo_root",
+    "get_layout",
     "require",
-    "DiscoveryError",
 ]
 
 
@@ -302,31 +302,36 @@ def discover_fastapi_routes(
     scan_roots = [base.resolve(), *(p.resolve() for p in extra_dirs)]
 
     routes: List[RouteInfo] = []
-    for py in discover_py_files(base=base, env=""):
-        try:
-            tree = ast.parse(py.read_text(encoding="utf-8", errors="replace"))
-        except SyntaxError:
-            continue
-        for node in ast.walk(tree):
-            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+    scanned: Set[Path] = set()
+    for scan_root in scan_roots:
+        for py in discover_py_files(base=scan_root, env=""):
+            if py in scanned:  # বাংলা: ওভারল্যাপিং root-এ duplicate route এন্ট্রি আটকাও।
                 continue
-            for dec in node.decorator_list:
-                if not isinstance(dec, ast.Call) or not isinstance(dec.func, ast.Attribute):
+            scanned.add(py)
+            try:
+                tree = ast.parse(py.read_text(encoding="utf-8", errors="replace"))
+            except SyntaxError:
+                continue
+            for node in ast.walk(tree):
+                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     continue
-                method = dec.func.attr.lower()
-                if method not in {"get", "post", "put", "patch", "delete", "head", "options"}:
-                    continue
-                router_var = dec.func.value.id if isinstance(dec.func.value, ast.Name) else "?"
-                if router_var not in _ROUTER_VAR_NAMES and not router_var.endswith("router"):
-                    continue
-                if not dec.args:
-                    continue
-                try:
-                    path = ast.literal_eval(dec.args[0])
-                except (ValueError, SyntaxError):
-                    continue
-                if isinstance(path, str):
-                    routes.append(RouteInfo(method, path, py, dec.lineno, router_var))
+                for dec in node.decorator_list:
+                    if not isinstance(dec, ast.Call) or not isinstance(dec.func, ast.Attribute):
+                        continue
+                    method = dec.func.attr.lower()
+                    if method not in {"get", "post", "put", "patch", "delete", "head", "options"}:
+                        continue
+                    router_var = dec.func.value.id if isinstance(dec.func.value, ast.Name) else "?"
+                    if router_var not in _ROUTER_VAR_NAMES and not router_var.endswith("router"):
+                        continue
+                    if not dec.args:
+                        continue
+                    try:
+                        path = ast.literal_eval(dec.args[0])
+                    except (ValueError, SyntaxError):
+                        continue
+                    if isinstance(path, str):
+                        routes.append(RouteInfo(method, path, py, dec.lineno, router_var))
     return routes
 
 
@@ -462,7 +467,7 @@ def discover_service_urls(
                 names = re.findall(
                     r"^\s*-\s*type\s*:\s*web\s*$.*?^\s*name\s*:\s*(\S+)",
                     yaml_hit[0].read_text(encoding="utf-8", errors="replace"),
-                    re.M | re.S,
+                    re.MULTILINE | re.DOTALL,
                 )
                 for n in names:
                     disc.services.append(ServiceUrl(n, f"https://{n}.onrender.com", "render.yaml"))
@@ -491,9 +496,9 @@ def discover_services_from_render_yaml() -> List[Dict[str, str]]:
     try:
         import re
         txt = hits[0].read_text(encoding="utf-8", errors="replace")
-        for block in re.split(r"(?=^\s*-\s*type\s*:)", txt, flags=re.M):
-            m_name = re.search(r"^\s*name\s*:\s*(\S+)", block, re.M)
-            m_type = re.search(r"^\s*type\s*:\s*(\S+)", block, re.M)
+        for block in re.split(r"(?=^\s*-\s*type\s*:)", txt, flags=re.MULTILINE):
+            m_name = re.search(r"^\s*name\s*:\s*(\S+)", block, re.MULTILINE)
+            m_type = re.search(r"^\s*type\s*:\s*(\S+)", block, re.MULTILINE)
             if m_name:
                 entries.append(
                     {"name": m_name.group(1), "type": m_type.group(1) if m_type else "?"}
