@@ -132,15 +132,7 @@ class GeminiCookieVaultMixin:
         old_cookies = dict(self._infisical_cookies)
         try:
             async with httpx.AsyncClient(timeout=10.0) as client:
-                login_resp = await client.post(
-                    f"{base_url}/api/v1/auth/universal-auth/login",
-                    json={"clientId": client_id, "clientSecret": client_secret},
-                )
-                login_resp.raise_for_status()
-                token = login_resp.json().get("accessToken")
-                if not token:
-                    raise ValueError("Infisical auth did not return accessToken")
-
+                token = await self._infisical_access_token(client, base_url, client_id, client_secret)
                 url = f"{base_url}/api/v3/secrets/raw/{secret_name}"
                 params = {"workspaceId": workspace_id, "environment": environment, "secretPath": "/"}
                 resp = await client.get(url, params=params, headers={"Authorization": f"Bearer {token}"})
@@ -175,6 +167,21 @@ class GeminiCookieVaultMixin:
         except Exception as exc:
             logger.warning(f"Could not fetch cookies from Infisical: {exc}")
             return self.get_cookies()
+
+    @staticmethod
+    async def _infisical_access_token(client, base_url: str, client_id: str, client_secret: str) -> str:
+        """Universal-auth login -> access token; raises on HTTP error or a missing token.
+
+        বাংলা মন্তব্য: fetch_cookies_from_infisical-এর inline login ধাপটা হুবহু এখানে সরানো —
+        token না এলে আগের মতোই ValueError, যা caller-এর একই except ধরে (fallback = local cookies)।
+        """
+        credentials = {"clientId": client_id, "clientSecret": client_secret}
+        login_resp = await client.post(f"{base_url}/api/v1/auth/universal-auth/login", json=credentials)
+        login_resp.raise_for_status()
+        token = login_resp.json().get("accessToken")
+        if not token:
+            raise ValueError("Infisical auth did not return accessToken")
+        return token
 
     def _parse_infisical_cookie_value(self, raw: str) -> Dict[str, str]:
         text = raw.strip()
