@@ -175,15 +175,19 @@ CI_GUARDS: list[tuple[str, list[str], str]] = [
     ),
 ]
 
-# Active satellite repos for live GitHub CI failure checks
-ACTIVE_SATELLITES: list[str] = [
-    "Supremeai-bd/supremeai-studio",
-    "Supremeai-bd/supremeai-api",
-    "Supremeai-bd/supremeai-core",
-    "Supremeai-bd/supremeai-browser",
-    "Supremeai-bd/supremeai-vscode",
-    "Supremeai-bd/supremeai",
-]
+def active_satellites() -> list[str]:
+    """বাংলা মন্তব্য (Rule 16 ওয়্যারিং): satellite roster-এর SSOT হলো
+    scripts/ci/satellite_board_guard.py-এর governed registry (#626 doctrine)।
+    এখানে এর নিজের কপি রাখা ডুপ্লিকেট ছিল — governance PR-এ নতুন satellite
+    যোগ হলে এই স্ক্রিপ্ট নিঃশব্দে পিছিয়ে পড়ত। এখন SSOT থেকে derive হয়;
+    operator override: SUPREMEAI_ACTIVE_SATELLITES (কমা-বিভক্ত owner/repo)।"""
+    override = [r.strip() for r in os.getenv("SUPREMEAI_ACTIVE_SATELLITES", "").split(",") if r.strip()]
+    if override:
+        return override
+    sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
+    from satellite_board_guard import SATELLITES, satellite_repo_name  # type: ignore  # noqa: PLC0415
+
+    return sorted({f"Supremeai-bd/{satellite_repo_name(short)}" for short in SATELLITES})
 
 
 # ---------------------------------------------------------------------------
@@ -605,7 +609,7 @@ def check_satellite_ci(token: str = "") -> list[SatelliteCIResult]:  # nosec B10
     if token:
         headers["Authorization"] = f"Bearer {token}"
 
-    for repo in ACTIVE_SATELLITES:
+    for repo in active_satellites():
         url = f"https://api.github.com/repos/{repo}/actions/runs?branch=main&per_page=5"
         try:
             req = urllib.request.Request(url, headers=headers, method="GET")
@@ -777,10 +781,11 @@ def self_test() -> int:
         assert cmd[0] == "python", f"Guard '{label}' must start with python"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print(f"[guards] Registry OK: {len(CI_GUARDS)} guards registered.")
 
-    assert len(ACTIVE_SATELLITES) >= 5, f"Expected >= 5 satellites, got {len(ACTIVE_SATELLITES)}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-    for repo in ACTIVE_SATELLITES:
+    ACTIVE_SATELLITES_DERIVED = active_satellites()
+    assert len(ACTIVE_SATELLITES_DERIVED) >= 5, f"Expected >= 5 satellites, got {len(ACTIVE_SATELLITES_DERIVED)}"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    for repo in active_satellites():
         assert "/" in repo, f"Satellite {repo} must be owner/repo format"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-    print(f"[satellites] Registry OK: {len(ACTIVE_SATELLITES)} satellites registered.")
+    print(f"[satellites] Registry OK: {len(ACTIVE_SATELLITES_DERIVED)} satellites registered.")
 
     print(f"\nSelf-test PASS: {report.healthy_count} healthy / {report.degraded_count} degraded / {report.unreachable_count} unreachable.")
     return 0
