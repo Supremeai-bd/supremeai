@@ -165,6 +165,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
         uses: ./.github/actions/select-gh-token
         with:
           app_1_id: ${{ secrets.GITHUB_APP_ID }}
@@ -186,6 +187,7 @@ jobs:
         # guard তবুও চূড়ান্ত)।
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
         env:
+          GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           if ! grep -q '"precheck"' scripts/ci/owner_approval.py 2>/dev/null; then
@@ -197,6 +199,7 @@ jobs:
         id: queue-check
         if: github.event_name == 'pull_request'
         env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           CAN_LABEL: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
           ADMIN_HELD: ${{ steps.admin-precheck.outputs.held }}
@@ -1042,6 +1045,7 @@ jobs:
           ref: main
           persist-credentials: false
       - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
         uses: ./.github/actions/select-gh-token
         with:
           app_1_id: ${{ secrets.GITHUB_APP_ID }}
@@ -1056,6 +1060,8 @@ jobs:
           pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
           fallback_token: ${{ github.token }}
       - name: Sync queue:needs-fix label before fail-fast cancel
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
         run: |
           python3 -m pip install --quiet PyYAML==6.0.3
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue || true
@@ -1084,6 +1090,7 @@ jobs:
           ref: main
           persist-credentials: false
       - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
         uses: ./.github/actions/select-gh-token
         with:
           app_1_id: ${{ secrets.GITHUB_APP_ID }}
@@ -1098,6 +1105,8 @@ jobs:
           pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
           fallback_token: ${{ github.token }}
       - name: Sync queue:needs-fix label on heavy failure
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
         run: |
           python3 -m pip install --quiet PyYAML==6.0.3
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue || true
@@ -1285,11 +1294,26 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           path: _verifier-base
           persist-credentials: false
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
       - name: Label out of queue, explain why, bundle pending owner reviews
         working-directory: _verifier-base
         env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
           # বাংলা: bundle push-এ CI চালাতে PAT লাগে (GITHUB_TOKEN push CI trigger করে না)।
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HOLD_REASON: ${{ needs.ai-evaluate-and-approve.outputs.reason }}
           ADMIN_REASONS: ${{ needs.ai-evaluate-and-approve.outputs.admin_reasons }}
@@ -1321,6 +1345,21 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           path: _verifier-base
           persist-credentials: false
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
       - name: Auto-doctor prescription on failure
         # বাংলা মন্তব্য: landing fail হলে auto_doctor.py লগ শ্রেণীবিন্যাস করে summary-তে prescription দেয়।
         # এটি শুধু prescriber — কখনো gate/decision বদলায় না (audit A3, fail-open by design)।
@@ -1329,6 +1368,8 @@ jobs:
         if: failure()
         shell: bash
         working-directory: _verifier-base
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
         run: |
           if [ -f "${{ runner.temp }}/recheck-output.log" ]; then
             python3 scripts/ops/auto_doctor.py --log-file "${{ runner.temp }}/recheck-output.log" >> "$GITHUB_STEP_SUMMARY" || true
@@ -1360,7 +1401,6 @@ jobs:
         shell: bash
         working-directory: _verifier-base
         env:
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -1410,9 +1450,24 @@ jobs:
         with:
           ref: main
           persist-credentials: false
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
       - name: Wake the next Rank-1 PR into full CI
         env:
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
         run: |
           python3 -m pip install 'PyYAML==6.0.3'
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue --wake-waiting --repo "$GITHUB_REPOSITORY"
@@ -1617,6 +1672,21 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
       - name: Trigger and poll the exact source revision
         id: deploy
         env:
@@ -1673,7 +1743,6 @@ jobs:
         if: ${{ failure() && github.ref == 'refs/heads/main' }}
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
           SERVICE: ${{ matrix.service }}
           CURRENT_SHA: ${{ github.sha }}
           ROLLBACK_TARGET_SHA: ${{ steps.deploy.outputs.rollback_target_sha }}
@@ -2545,6 +2614,7 @@ jobs:
       - name: Sync canonical endpoints to supremeai-public
         if: env.GH_TOKEN != ''
         env:
+          # বাংলা মন্তব্য (exception): supremeai-public ক্রস-রেপো পুশ/PR-এর জন্য ক্রস-রেপো PAT দরকার।
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
         run: |
           git clone "https://x-access-token:${GH_TOKEN}@github.com/Supremeai-bd/supremeai-public.git" ../supremeai-public
@@ -2594,6 +2664,21 @@ jobs:
           # বাংলা: PR lane-এ PR-এর নয়, base (main)-এর script চলে — actions:write token PR কোডের হাতে নয়।
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
           persist-credentials: false
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
       - uses: ./.github/actions/enforce-lf
         if: github.event_name != 'pull_request'
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
@@ -2670,6 +2755,7 @@ jobs:
       - name: Resolve sync direction
         id: dir
         env:
+          # বাংলা মন্তব্য (exception): supremeai-public ক্রস-রেপো পুশ/PR-এর জন্য ক্রস-রেপো PAT দরকার (select-gh-token শুধু লোকাল রেপো অ্যাপ টোকেন দেয়)।
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before || '' }}
@@ -2692,6 +2778,7 @@ jobs:
       - name: Sync
         if: steps.dir.outputs.direction != ''
         env:
+          # বাংলা মন্তব্য (exception): supremeai-public ক্রস-রেপো পুশ/PR-এর জন্য ক্রস-রেপো PAT দরকার (select-gh-token শুধু লোকাল রেপো অ্যাপ টোকেন দেয়)।
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
           DIRECTION: ${{ steps.dir.outputs.direction }}
           SEED_FLAG: ${{ github.event_name == 'workflow_dispatch' && '--allow-seed' || '' }}
@@ -2728,6 +2815,7 @@ jobs:
       - name: Apply patches to supremeai-public
         if: env.GH_TOKEN != ''
         env:
+          # বাংলা মন্তব্য (exception): supremeai-public ক্রস-রেপো PR-এর জন্য ক্রস-রেপো PAT দরকার।
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
         run: |
           # বাংলা মন্তব্য: শুধুমাত্র .patches/public ডিরেক্টরিতে .patch/.diff ফাইল থাকলেই এক্সিকিউট হবে
@@ -2794,12 +2882,27 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
       - uses: ./.github/actions/enforce-lf
       - name: Install queue parser
         run: python3 -m pip install 'PyYAML==6.0.3'
       - name: Reconcile PR queue, sync queue:rank-N labels & auto-consolidate Rank 3+ into Rank 2
         env:
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           # বাংলা: --consolidate = Rank 3+ PR Rank-2 ব্রাঞ্চে merge → follower বন্ধ; কনফ্লিক্টে queue:needs-fix।
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue --consolidate --no-follower-drain
@@ -2808,14 +2911,14 @@ jobs:
       # একই pr-queue-refresh concurrency দুই lane-এ অক্ষত; auth রেখে push-gate এড়ানো নয়।
       - name: Bundle pending admin-approval PRs into one (early holds)
         env:
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           # বাংলা: PR আসামাত্র early hold হওয়া admin PR-গুলো PR context-এ bundle হয় না (push-যোগ্য PAT নেই) —
           # এখানে trusted main থেকে একটিতে fold, তাই owner একবারই Approve করেন। ব্যর্থতা queue থামায় না।
           python3 scripts/ci/owner_approval.py bundle --repo "$GITHUB_REPOSITORY" || echo "::warning::owner bundle skipped"
       - name: Update only selected Rank-1 PR branch with latest main
         env:
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
           # বাংলা (#1373): selector ও live rank-1 উভয় মিলতে হবে; নিচের PR-এ fallback নয়।
@@ -2899,9 +3002,24 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
       - name: Validate legacy shared knowledge (no storage)
         env:
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.GITHUB_TOKEN }}
           GH_FALLBACK_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           DISPATCH_SHARE_JSON: ${{ inputs.ai_knowledge_json }}

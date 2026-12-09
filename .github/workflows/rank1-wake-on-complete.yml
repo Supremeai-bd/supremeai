@@ -34,6 +34,7 @@ jobs:
       - name: Rerun Rank-1 or select a completed waiting queue refresh
         id: completion
         env:
+          # বাংলা মন্তব্য (exception): প্রথম ধাপ actions/checkout-এর আগে চলে; চেকআউটের পরের refresh ধাপে select-gh-token ওয়্যার করা আছে।
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
           # বাংলা: GITHUB_TOKEN push CI trigger করে না; consolidation শুধু push-যোগ্য PAT-তে।
           CAN_CONSOLIDATE: ${{ secrets.SELF_HEAL_PAT != '' || secrets.SYNC_PAT != '' }}
@@ -91,6 +92,7 @@ jobs:
           ref: main
           persist-credentials: false
       - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
         if: steps.completion.outputs.refresh == 'true'
         uses: ./.github/actions/select-gh-token
         with:
@@ -111,6 +113,7 @@ jobs:
       - name: Consolidate eligible waiting PRs after their checks complete
         if: steps.completion.outputs.refresh == 'true'
         env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
           REPO: ${{ github.repository }}
         run: |
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue --consolidate \
