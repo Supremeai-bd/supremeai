@@ -19,9 +19,16 @@ Design: offline, deterministic, zero network (Babel/React CDN শুধু HTML-
 
 from __future__ import annotations
 
+import json
 import re
 
 import pytest
+
+from core.tests.services.preview_fixtures import (  # noqa: F401 — fixture/helpers
+    WEATHER_PROJECT,
+    _bundled_source,
+    built,
+)
 
 from core.services.live_preview import (
     PreviewBuildError,
@@ -35,63 +42,7 @@ from core.services.live_preview import _module_link_code
 from core.services.preview_demos import DEMOS, build_demo, list_demos
 from core.services.tailwind_lite import coverage_report, utilities_to_css
 
-WEATHER_PROJECT = [
-    {
-        "path": "index.html",
-        "content": (
-            "<!DOCTYPE html><html lang=\"en\"><head><title>আবহাওয়া</title></head>"
-            "<body><div id=\"root\"></div>"
-            "<script type=\"module\" src=\"/src/main.tsx\"></script></body></html>"
-        ),
-    },
-    {
-        "path": "src/main.tsx",
-        "content": (
-            "import React from 'react';\n"
-            "import { createRoot } from 'react-dom/client';\n"
-            "import App from './App';\n"
-            "import './index.css';\n"
-            "createRoot(document.getElementById('root')!).render(<React.StrictMode><App /></React.StrictMode>);\n"
-        ),
-    },
-    {
-        "path": "src/App.tsx",
-        "content": (
-            "import { useState } from 'react';\n"
-            "import Card from './components/Card';\n"
-            "interface Props { label: string }\n"
-            "export default function App({ label }: Props) {\n"
-            "  const [n, setN] = useState<number>(0);\n"
-            "  return <main className=\"min-h-screen bg-slate-900 text-white p-8\">\n"
-            "    <Card title={label + n} />\n"
-            "    <button className=\"rounded-lg bg-blue-600 px-4 py-2\" onClick={() => setN(n + 1)}>+1</button>\n"
-            "  </main>;\n"
-            "}\n"
-        ),
-    },
-    {
-        "path": "src/components/Card.tsx",
-        "content": (
-            "export type CardProps = { title: string };\n"
-            "export default function Card({ title }: CardProps) {\n"
-            "  return <h1 className=\"text-2xl font-bold\">{title}</h1>;\n"
-            "}\n"
-        ),
-    },
-    {"path": "src/index.css", "content": "body { margin: 0; background: #0f172a; }\n"},
-]
 
-
-@pytest.fixture()
-def built():
-    return build_preview(WEATHER_PROJECT, title="Weather")
-
-
-def _bundled_source(html: str) -> str:
-    marker = 'id="supremeai-preview-source">'
-    start = html.index(marker) + len(marker)
-    end = html.index("</script>", start)
-    return html[start:end].replace("<\\/script", "</script")
 
 
 # ── build: structure ────────────────────────────────────────────────────
@@ -215,9 +166,10 @@ def test_too_many_files_rejected():
 
 
 def test_bundle_size_cap(monkeypatch):
-    import core.services.live_preview as lp
+    # বাংলা: সীমা এখন ``preview.limits``-এ (SSOT) — build ওখান থেকেই পড়ে।
+    from core.services.preview import limits as preview_limits
 
-    monkeypatch.setattr(lp, "MAX_BUNDLE_BYTES", 1500)
+    monkeypatch.setattr(preview_limits, "MAX_BUNDLE_BYTES", 1500)
     with pytest.raises(PreviewBuildError) as exc:
         build_preview(WEATHER_PROJECT)
     assert "limit" in str(exc.value).lower()
@@ -265,234 +217,3 @@ def test_tailwind_variants_and_arbitrary_values_compile():
 def test_tailwind_coverage_report_is_honest():
     report = coverage_report(["flex", "bg-slate-900", "made-up-class"])
     assert report == {"total": 3, "covered": 2, "missing": 1}
-
-
-# ── store ───────────────────────────────────────────────────────────────
-def _put(store: LivePreviewStore, owner: str | None = "u1", title: str = "t") -> str:
-    entry = store.put(
-        title=title,
-        html="<!DOCTYPE html><html><body>x</body></html>",
-        files=["src/main.tsx"],
-        external_deps=["react"],
-        warnings=[],
-        owner=owner,
-        sources={"src/main.tsx": "console.log(1)"},
-    )
-    return entry.preview_id
-
-
-def test_store_capability_token_is_random_and_meta_is_safe():
-    store = LivePreviewStore()
-    a, b = _put(store, title="A"), _put(store, title="A")
-    assert a != b and len(a) >= 20
-    meta = store.get(a).meta()
-    assert "src/main.tsx" in meta["files"]
-    assert "html" not in meta  # большой bundle meta-তে যায় না
-
-
-def test_store_ttl_expiry_and_owner_scoping(monkeypatch):
-    store = LivePreviewStore()
-    pid = _put(store, owner="alice")
-    monkeypatch.setattr(
-        "core.services.live_preview_store._ttl_seconds", lambda: 1
-    )
-    import time
-
-    entry = store.get(pid)
-    entry.created_at = time.time() - 10
-    assert store.get(pid) is None
-    assert store.delete(pid, owner="bob") is False
-
-
-def test_store_per_owner_cap_and_lru(monkeypatch):
-    import core.services.live_preview_store as store_mod
-
-    monkeypatch.setattr(store_mod, "MAX_ENTRIES_PER_OWNER", 2)
-    store = LivePreviewStore(max_entries=10)
-    ids = [_put(store, owner="alice") for _ in range(4)]
-    remaining = [i for i in ids if store.get(i) is not None]
-    assert remaining == ids[-2:]  # পুরোনো দুটি evict
-    assert store.list_for("alice")[0]["preview_id"] == ids[-1]
-
-
-def test_store_total_byte_budget_evicts(monkeypatch):
-    import core.services.live_preview_store as store_mod
-
-    monkeypatch.setattr(store_mod, "MAX_TOTAL_BYTES", 2000)
-    store = LivePreviewStore(max_entries=50)
-    big = "<!DOCTYPE html><html><body>" + ("x" * 900) + "</body></html>"
-    for _ in range(10):
-        store.put(
-            title="big", html=big, files=[], external_deps=[], warnings=[], owner="u1"
-        )
-    assert store.stats()["bytes"] <= 2000
-
-
-def test_store_rejects_oversized_bundle(monkeypatch):
-    import core.services.live_preview_store as store_mod
-
-    monkeypatch.setattr(store_mod, "MAX_HTML_BYTES", 10)
-    store = LivePreviewStore()
-    with pytest.raises(ValueError):
-        store.put(
-            title="t",
-            html="<!DOCTYPE html><html><body>too long</body></html>",
-            files=[],
-            external_deps=[],
-            warnings=[],
-            owner="u1",
-        )
-
-
-# ── real-world TS shapes (এই প্যাটার্নগুলোই আসল ইউজার-কোডে থাকে) ─────────
-def test_object_type_annotations_and_generics_survive():
-    src = (
-        "const CITIES: { name: string; lat: number }[] = [{ name: 'Dhaka', lat: 23.8 }];\n"
-        "const MAP: Record<number, { label: string; icon: string }> = { 0: { label: 'x', icon: 'y' } };\n"
-        "const handler: (a: number) => void = (a) => console.log(a);\n"
-        "let opts: { a?: string } | null = null;\n"
-        "for (let i: number = 0; i < 3; i++) {}\n"
-        "function f(a: string, b: number = 2): number { return 1; }\n"
-    )
-    out = _strip_ts_types(src)
-    assert "const CITIES = [" in out and "lat: number" not in out
-    assert "Record<number" not in out
-    assert "const handler = (a) =>" in out
-    assert "let opts = null" in out
-    assert "for (let i = 0; i < 3; i++)" in out
-    assert "function f(a, b= 2)" in out.replace("b = 2", "b= 2")
-
-
-def test_css_import_stub_prevents_runtime_warning(built):
-    source = _bundled_source(built.html)
-    assert '__def("src/index.css", function () { return {}; });' in source
-    # main.tsx-এর require("./index.css") আর "module not available" দেবে না
-    assert 'require("./index.css")' in source
-
-
-def test_circular_imports_do_not_hang_or_duplicate():
-    files = {
-        "index.html": PreviewFile(path="index.html", content="<html><body></body></html>"),
-        "src/main.tsx": PreviewFile(
-            path="src/main.tsx",
-            content="import { a } from './a';\nconsole.log(a);\n",
-        ),
-        "src/a.ts": PreviewFile(path="src/a.ts", content="import { b } from './b';\nexport const a = 1;\n"),
-        "src/b.ts": PreviewFile(path="src/b.ts", content="import { a } from './a';\nexport const b = 2;\n"),
-    }
-    js, css, warnings = _module_link_code("src/main.tsx", files)
-    assert js.count('__def("src/a.ts"') == 1
-    assert js.count('__def("src/b.ts"') == 1
-    assert css == ""
-
-
-def test_missing_import_is_reported_not_fatal():
-    files = {
-        "src/main.tsx": PreviewFile(
-            path="src/main.tsx",
-            content="import Thing from './nope';\nconsole.log(Thing);\n",
-        )
-    }
-    js, _css, warnings = _module_link_code("src/main.tsx", files)
-    assert any("./nope" in w for w in warnings)
-    assert "__req(\"src/main.tsx\")" in js
-
-
-# ── built-in demo gallery ───────────────────────────────────────────────
-@pytest.mark.parametrize("slug", sorted(DEMOS))
-def test_every_demo_builds_and_uses_real_react(slug):
-    demo, built, files = build_demo(slug)
-    assert built.files and built.external_deps == ["react"]
-    source = _bundled_source(built.html)
-    for path, _content in demo.files:
-        if path.endswith((".tsx", ".ts")) and not path.endswith("main.tsx"):
-            assert f'__def("{path}"' in source
-    assert "createRoot(document.getElementById('root')!)" not in built.html  # stripped
-
-
-def test_demo_listing_is_linkable_without_auth():
-    listing = list_demos()
-    assert {d["slug"] for d in listing} == set(DEMOS)
-    assert all(d["url"].startswith("/api/v1/preview/demo/") for d in listing)
-
-
-# ── Tailwind subset: নীরব ভাঙা নয়, মাপা coverage ─────────────────────────
-def _utility_base(token: str) -> str:
-    return token.rstrip("!").split(":")[-1].lstrip("-")
-
-
-_UTILITY_PREFIX = re.compile(
-    r"^-?(bg|text|border|rounded|p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|w|h|min|max|"
-    r"flex|grid|gap|items|justify|self|font|leading|tracking|opacity|shadow|ring|"
-    r"from|via|to|transition|duration|ease|animate|z|top|left|right|bottom|inset|"
-    r"overflow|backdrop|space|divide|cursor|select|whitespace|aspect|object|order|"
-    r"col|row|basis|grow|shrink|line|decoration|underline|uppercase|lowercase|"
-    r"capitalize|truncate|relative|absolute|fixed|sticky|block|inline|hidden|sr)-?"
-)
-
-
-def _classes_in_demos(demo) -> set[str]:
-    """``className="..."`` ও ``className={...}`` থেকে কেবল utility-সদৃশ টোকেন।"""
-    found: set[str] = set()
-    for _path, content in demo.files:
-        for m in re.finditer(r'className=(?:"([^"]*)"|\{([^}]*)\})', content):
-            chunk = (m.group(1) or "") + " " + (m.group(2) or "")
-            for raw in chunk.split():
-                # ``c.name === place.name`` এক্সপ্রেশন থেকে আসা ডটেড টোকেন বাদ
-                token = raw.strip("'\"+,();")
-                if "." in token:
-                    continue
-                if token and _UTILITY_PREFIX.match(token.rstrip("!").split(":")[-1]):
-                    found.add(token)
-    return found
-
-
-def test_demo_tailwind_coverage_is_near_complete():
-    """ডেমোতে ব্যবহৃত প্রতিটি utility আসলে CSS-এ রূপান্তরিত হয়।
-
-    বাংলা: আগে ``animate-spin``/``sm:grid-cols-5``/``placeholder:text-*``/
-    ``mt-auto`` নীরবে বাদ পড়ে UI ভাঙছিল। এগুলো এখন সাপোর্টেড, আর এই টেস্ট
-    নতুন কোনো অসমর্থিত ক্লাস এলে সঙ্গে সঙ্গে ধরে ফেলবে।
-    """
-    from core.services.tailwind_lite import _decls_for
-
-    unsupported = {
-        slug: sorted(
-            t
-            for t in _classes_in_demos(demo)
-            if not _decls_for(t.rstrip("!").split(":")[-1].lstrip("-"))
-        )
-        for slug, demo in DEMOS.items()
-    }
-    assert not {k: v for k, v in unsupported.items() if v}, unsupported
-
-
-@pytest.mark.parametrize(
-    "utility, expected",
-    [
-        ("animate-spin", "animation"),
-        ("animate-pulse", "animation"),
-        ("border-t-white", "border-top-color"),
-        ("border-b-slate-200", "border-bottom-color"),
-    ],
-)
-def test_newly_covered_utilities(utility, expected):
-    from core.services.tailwind_lite import _decls_for
-
-    assert expected in (_decls_for(utility) or {})
-
-
-def test_alpha_modifier_is_a_percentage_not_a_multiplier():
-    from core.services.tailwind_lite import utilities_to_css
-
-    css = utilities_to_css(["bg-white/10", "placeholder:text-white/40"])
-    assert "rgb(255 255 255 / 10%)" in css
-    assert "rgb(255 255 255 / 40%)" in css
-    assert "4000%" not in css
-
-
-def test_keyframes_ship_with_animations():
-    from core.services.tailwind_lite import utilities_to_css
-
-    css = utilities_to_css(["animate-spin"])
-    assert "@keyframes tw-spin" in css

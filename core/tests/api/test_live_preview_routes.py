@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 
 from api.dependencies import get_current_user_token
 from core.api.routes import live_preview as routes
+from core.api.routes import preview_public as public_routes
 from core.services.live_preview_store import live_preview_store
 
 USER = {"sub": "user-42", "role": "user"}
@@ -154,8 +155,10 @@ def test_rebuild_uses_capability_token_and_updates_in_place(client):
 
 def test_rebuild_is_rate_limited(client, monkeypatch):
     pid = _create(client)["preview_id"]
-    monkeypatch.setattr(routes, "_REBUILD_MAX_PER_WINDOW", 2)
-    monkeypatch.setattr(routes, "_rebuild_hits", {})
+    # বাংলা: রেট-লিমিট এখন ``preview_public``-এ (ফাইল-বাজেট-স্প্লিট), তাই
+    # সেখানেই প্যাচ করি — রাউট-ফাইল শুধু include করে।
+    monkeypatch.setattr(public_routes, "_REBUILD_MAX_PER_WINDOW", 2)
+    monkeypatch.setattr(public_routes, "_rebuild_hits", {})
     payload = {"files": [{"path": "src/main.tsx", "content": "console.log(1)"}]}
     assert client.post(f"/api/v1/preview/p/{pid}/rebuild", json=payload).status_code == 200
     assert client.post(f"/api/v1/preview/p/{pid}/rebuild", json=payload).status_code == 200
