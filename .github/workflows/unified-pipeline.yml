@@ -204,7 +204,13 @@ jobs:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || github.token }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
-        run: python3 scripts/ci/pr_recovery_gate.py
+        run: |
+          if [ ! -f "scripts/ci/pr_recovery_gate.py" ]; then
+            echo 'recovery_mode=false' >> "$GITHUB_OUTPUT"
+            echo 'recovery_jobs=' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 scripts/ci/pr_recovery_gate.py
       - name: Tier 1 — Live PR rank check and automatic rank labels
         id: queue-check
         if: github.event_name == 'pull_request'
