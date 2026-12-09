@@ -12,6 +12,7 @@ import os
 import re
 import time
 from typing import Dict, List, Optional
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import HTTPException
@@ -23,6 +24,19 @@ except ImportError:  # flat layout (Docker image copies browser/*.py to /app)
 
 # Same logger as server.py so relay logs stay in one stream.
 logger = logging.getLogger("supremeai-cookie-relay")
+
+
+_GOOGLE_LOGIN_HOST = "accounts.google.com"
+
+
+def _is_google_login_redirect(url: object) -> bool:
+    """True only when the final URL's *host* is Google's login host.
+
+    বাংলা মন্তব্য: আগে পুরো URL-এ substring খোঁজা হত — query/path-এ "accounts.google.com"
+    থাকলেও (যেমন ?continue=...) ভুল সিদ্ধান্ত হত (CodeQL: incomplete URL substring
+    sanitization)। এখন শুধু parsed hostname মেলানো হয়।
+    """
+    return (urlsplit(str(url)).hostname or "").lower() == _GOOGLE_LOGIN_HOST
 
 
 class GeminiCookieEngine(GeminiCookieVaultMixin):
@@ -60,7 +74,7 @@ class GeminiCookieEngine(GeminiCookieVaultMixin):
         resp = await client.get(
             "https://gemini.google.com/app", headers=headers, cookies=cookies, follow_redirects=True
         )
-        if "accounts.google.com" in str(resp.url):
+        if _is_google_login_redirect(resp.url):
             raise PermissionError("Gemini cookies expired or redirected to Google Login")
 
         snl_match = re.search(r'"SNlM0e":"([^"]+)"', resp.text)
