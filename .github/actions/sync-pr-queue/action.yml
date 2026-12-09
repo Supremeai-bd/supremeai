@@ -1,0 +1,23 @@
+name: "Consolidate the live PR queue"
+description: "Run the trusted checkout's live queue consolidation without draining followers"
+inputs:
+  repository:
+    description: "Optional owner/repository; set both queue repository arguments to its short name"
+    required: false
+    default: ""
+runs:
+  using: "composite"
+  steps:
+    - shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        QUEUE_REPOSITORY: ${{ inputs.repository }}
+      run: |
+        # বাংলা: action যে checkout থেকে এসেছে, queue script-ও সেখান থেকে চলবে।
+        SCRIPT_REL=scripts/ci/sync_pr_queue_labels.py
+        args=(--live-queue --consolidate --no-follower-drain)
+        if [ -n "$QUEUE_REPOSITORY" ]; then
+          short_repo="${QUEUE_REPOSITORY#*/}"
+          args+=(--labels-repo "$short_repo" --repo "$short_repo")
+        fi
+        python3 "$ACTION_PATH/../../../$SCRIPT_REL" "${args[@]}"
