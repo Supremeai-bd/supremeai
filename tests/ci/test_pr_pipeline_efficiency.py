@@ -109,7 +109,7 @@ def test_maintenance_cannot_move_main_or_mutate_frozen_source_baseline():
     assert "--live-queue" in queue and "--next-pr" in queue
     assert "git push" not in queue and "git commit" not in queue
     assert JOBS["auto-update-open-prs"]["concurrency"]["cancel-in-progress"] is False
-    assert {"fatal-gate", "syntax-and-governance-gate", "edge-gateway-gate"} <= ancestors("deploy-and-verify")
+    assert {"fatal-gate", "syntax-and-governance-gate", "edge-gateway-gate"} <= ancestors("cd-deploy")
 
 
 def test_test_deduplication_preserves_cloud_and_local_coverage():

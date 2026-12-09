@@ -726,6 +726,19 @@ def _is_mirror_path(path: str) -> bool:
     return str(path or "").startswith(MIRROR_PREFIXES)
 
 
+# বাংলা: tests/-এর বাইরে `test_*.py` নামের টুল (যেমন test_coverage_gap_mapper.py) নামে-মিলেও টেস্ট নয় —
+# মুছে ফেলা diff-এ `def test*`/`class Test*` না থাকলে টেস্ট-ডিলিশন নয়; patch না থাকলে fail-closed।
+_TEST_DIR_RE = re.compile(r"(?:^|/)tests?/", re.IGNORECASE)
+_PY_TEST_DEF_RE = re.compile(r"^-\s*(?:async\s+def\s+test|def\s+test|class\s+Test)", re.MULTILINE)
+
+
+def _removed_test_file(f: dict) -> bool:
+    fn, patch = f.get("filename", ""), f.get("patch")
+    if _TEST_DIR_RE.search(fn) or not fn.lower().endswith(".py") or patch is None:
+        return bool(TEST_PATH_RE.search(fn))
+    return bool(TEST_PATH_RE.search(fn)) and bool(_PY_TEST_DEF_RE.search(patch))
+
+
 def evaluate_test_guard(files: list, policy: dict) -> tuple[bool, str]:
     """Test Guard-এর বিশুদ্ধ (offline) সিদ্ধান্ত — (pass?, কারণ)।
 
@@ -743,7 +756,7 @@ def evaluate_test_guard(files: list, policy: dict) -> tuple[bool, str]:
         prev = f.get("previous_filename") or ""
         if _is_mirror_path(fn):
             continue
-        if f.get("status") == "removed" and TEST_PATH_RE.search(fn) and not _allowed(fn, allow_deleted):
+        if f.get("status") == "removed" and _removed_test_file(f) and not _allowed(fn, allow_deleted):
             deleted.append(fn)
         elif (f.get("status") == "renamed" and prev and TEST_PATH_RE.search(prev)
               and not TEST_PATH_RE.search(fn) and not _allowed(prev, allow_deleted)):

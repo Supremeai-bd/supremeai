@@ -73,6 +73,31 @@ def test_a_real_conflict_is_never_touched(tmp_path):
     assert _git(work, "rev-parse", "origin/feature") == head  # nothing pushed
 
 
+def test_a_real_conflict_names_the_non_generated_paths(tmp_path, capsys):
+    url, _work, head = _setup(tmp_path, real_conflict=True)
+    assert heal_mod.heal(url, "feature", head) == "real-conflict"
+    out = capsys.readouterr().out
+    assert "non-generated conflicts: app.py" in out and INDEX not in out.split("conflicts:")[1]
+
+
+def test_a_merge_failure_without_conflicts_is_an_error_not_a_real_conflict(tmp_path, capsys):
+    # বাংলা: 2026-12-09 — CI-তে #2001 (শুধু _INDEX.md conflict) "real-conflict" দেখাচ্ছিল; merge ব্যর্থ হয়ে
+    # কোনো conflict-ফাইল না থাকলে সেটা পরিবেশ-ত্রুটি — error বলতে হবে, এবং কারণ (URL/token ছাড়া) লগে আসবে।
+    url, work, head = _setup(tmp_path)
+
+    def run(argv, **kwargs):
+        if "merge" in argv and "--no-ff" in argv:  # the URL carries the token in CI — it must never be logged
+            return subprocess.CompletedProcess(argv, 1, "", f"fatal: could not fetch abc from promisor remote {url}")
+        return subprocess.run(argv, **kwargs)
+
+    assert heal_mod.heal(url, "feature", head, run=run) == "error"
+    out = capsys.readouterr().out
+    assert "merge failed without conflicted paths" in out and "promisor remote <repo-url>" in out
+    assert url not in out
+    _git(work, "fetch", "-q", "origin")
+    assert _git(work, "rev-parse", "origin/feature") == head  # nothing pushed
+
+
 def test_a_moved_head_is_left_for_the_next_tick(tmp_path):
     url, work, _head = _setup(tmp_path)
     assert heal_mod.heal(url, "feature", "0" * 40) == "error"

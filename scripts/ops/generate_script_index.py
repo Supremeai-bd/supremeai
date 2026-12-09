@@ -406,6 +406,12 @@ def _load_committed_index() -> Optional[str]:
     return result.stdout
 
 
+# বাংলা: PR branch-এ index commit করলে timestamp-header প্রতিটি PR-কে একে অপরের সাথে conflict করায় (2026-12-09)।
+PR_BRANCH_HINT = ("On a PR/feature branch: do NOT commit scripts/ops/_INDEX.md — main regenerates it "
+                  "after merge (ops-maintenance script-index-auto-regen) and PR CI skips this check. "
+                  "Only on main:")
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Auto-generate scripts/ops/_INDEX.md from the live scripts/ inventory "
@@ -459,7 +465,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 0
         print(f"STALE: {target} differs from the regenerated index "
               f"({len(entries)} live scripts found). "
-              f"Run: python3 scripts/ops/generate_script_index.py")
+              f"{PR_BRANCH_HINT} python3 scripts/ops/generate_script_index.py")
         return 1
 
     if args.check_committed:
@@ -474,7 +480,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 0
         print(f"STALE: committed scripts/ops/_INDEX.md at HEAD differs from the regenerated "
               f"index ({len(entries)} live scripts found). "
-              f"Run: python3 scripts/ops/generate_script_index.py && git add scripts/ops/_INDEX.md")
+              f"{PR_BRANCH_HINT} python3 scripts/ops/generate_script_index.py && git add scripts/ops/_INDEX.md")
         return 1
 
     target.write_text(content, encoding="utf-8", newline="\n")

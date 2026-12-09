@@ -48,9 +48,7 @@ if sys.stdout.encoding != "utf-8":
     except (AttributeError, ValueError, OSError):
         pass
 
-ROOT_DIR = Path(__file__).resolve().parents[2]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
+__import__("sys").path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1])); from lib.smart_common import ROOT as ROOT_DIR  # noqa: E402,E702 - smart_common বুটস্ট্র্যাপ
 
 VALID_ROLES = ("planner", "coder", "pr-helper", "ci", "platform")
 VALID_SEVERITIES = ("low", "medium", "high", "critical")

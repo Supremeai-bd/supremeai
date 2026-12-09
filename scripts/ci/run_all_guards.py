@@ -104,6 +104,11 @@ GUARDS: list[list[str]] = [
     ["python", "scripts/ci/verdict_plane_age_guard.py", "--self-test"],
     ["python", "scripts/agents/check_loop_contract_parity.py"],
     ["python", "scripts/ci/test_parity_guard.py"],
+    # Self-adapting meta-audit engine (2026-12): audits the auditors —
+    # discovers orphan tests / stale inventories from the live tree and
+    # gates CI on dead-test imports (stale paths surface as ::warning
+    # advisories). ~9 s, stdlib-only, --check is flag-classified fast.
+    ["python", "scripts/lib/codebase_introspect.py", "--check"],
     ["python", "scripts/ci/skill_conformance_guard.py", "--self-test"],
     ["python", "scripts/ci/skill_conformance_guard.py", "--check"],
     ["python", "scripts/ci/ghost_host_guard.py", "--self-test"],

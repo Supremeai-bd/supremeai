@@ -23,12 +23,10 @@ import asyncio
 import os
 import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
-from pathlib import Path
 
 # Add project root and backend to sys.path
 # scripts/ops/supreme_ops.py -> repo root is two levels up (the file moved from scripts/).
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(PROJECT_ROOT))
+__import__("sys").path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1])); from lib.smart_common import ROOT as PROJECT_ROOT  # noqa: E402,E702 - smart_common বুটস্ট্র্যাপ
 sys.path.insert(0, str(PROJECT_ROOT / "backend"))
 
 

@@ -121,9 +121,10 @@ def test_release_workflows_pin_the_deploy_id_and_keep_rollback_verifier_current(
     # বাংলা মন্তব্য: encoding="utf-8" বাধ্যতামূলক — workflow ফাইলে বাংলা মন্তব্য আছে,
     # Windows-এ cp1252 default encoding UnicodeDecodeError দেয় (2026-11-26 audit A3-পরবর্তী)।
     unified = yaml.safe_load((workflows / "unified-pipeline.yml").read_text(encoding="utf-8"))
-    # বাংলা: rollback lane এখন unified-pipeline-এর `rollback` job (আগে deploy-rollback.yml)।
-    rollback = unified
-    for job in (unified["jobs"]["deploy-render-services"], rollback["jobs"]["rollback"]):
+    deploy = yaml.safe_load((workflows / "_cd-deploy.yml").read_text(encoding="utf-8"))
+    # বাংলা: rollback lane এখন reusable `_cd-rollback.yml`-এ (`unified-pipeline.yml` → `cd-rollback` দিয়ে কল হয়)।
+    rollback = yaml.safe_load((workflows / "_cd-rollback.yml").read_text(encoding="utf-8"))
+    for job in (deploy["jobs"]["deploy-render-services"], rollback["jobs"]["rollback"]):
         steps = {step["id"]: step for step in job["steps"] if "id" in step}
         assert job["strategy"]["fail-fast"] is False
         assert steps["deploy"]["env"]["REQUIRE_EXPECTED_SHA"] == "1"
@@ -155,12 +156,14 @@ def test_redirected_runtime_is_not_attestation(evidence, capsys):
 def test_production_release_dispatches_require_main_and_environment():
     workflows = Path(__file__).resolve().parents[2] / ".github/workflows"
     unified = yaml.safe_load((workflows / "unified-pipeline.yml").read_text(encoding="utf-8"))
-    jobs = unified["jobs"]
+    deploy = yaml.safe_load((workflows / "_cd-deploy.yml").read_text(encoding="utf-8"))
+    jobs = deploy["jobs"]
+    assert "refs/heads/main" in unified["jobs"]["cd-deploy"]["if"]
     assert "refs/heads/main" in jobs["deploy-and-verify"]["if"]
     for job in ("deploy-render-services", "deploy-cloudflare", "deploy-vercel"):
         assert "refs/heads/main" in jobs[job]["if"]
         assert jobs[job]["environment"] == "production"
-    rollback = unified  # বাংলা: rollback lane unified-pipeline-এ একীভূত
+    rollback = yaml.safe_load((workflows / "_cd-rollback.yml").read_text(encoding="utf-8"))  # বাংলা: reusable rollback lane
     assert not (workflows / "deploy-rollback.yml").exists(), "rollback lane must stay single-sourced"
     assert rollback["jobs"]["rollback"]["environment"] == "production"
     assert jobs["deploy-render-services"]["concurrency"]["group"] == rollback["jobs"]["rollback"]["concurrency"]["group"]
