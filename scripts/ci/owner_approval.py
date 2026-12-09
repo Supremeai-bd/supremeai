@@ -29,10 +29,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import tiny_brain_pr_guard as guard
 
-try:
-    from scripts.ci.gh_transport import GitHubAPIError, owner_api as gh
-except ModuleNotFoundError:
-    from gh_transport import GitHubAPIError, owner_api as gh
+if __package__:
+    from .gh_transport import GitHubAPIError, owner_api as gh
+else:
+    # বাংলা: standalone execution-এ অন্য PYTHONPATH নয়, নিজের checkout-এর sibling।
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        from gh_transport import GitHubAPIError, owner_api as gh
+    finally:
+        sys.path.pop(0)
 
 NEEDS_OWNER_REVIEW = "hold:owner-review"
 CONSOLIDATED = "queue:consolidated"

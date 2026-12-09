@@ -40,7 +40,11 @@ def queue_gh(args: list[str]) -> str:
     env = dict(os.environ)
     # বাংলা: শুধু নিরাপদ read transport failure-এ retry; write বা policy error-এ নয়।
     read_only = bool(args and args[0] == "api" and not any(
-        arg in {"-X", "--method", "-f", "-F", "--field", "--raw-field", "--input"} for arg in args
+        arg in {"-X", "--method", "-f", "-F", "--field", "--raw-field", "--input"}
+        or arg.startswith(("-X", "-f", "-F", "--method=", "--field=", "--raw-field=", "--input="))
+        # GraphQL transport can perform mutations even when its method is implicit.
+        or re.search(r"(?:^|/)graphql(?:\?|$)", arg, re.IGNORECASE)
+        for arg in args
     ))
     for attempt in range(2):
         try:

@@ -31,10 +31,15 @@ import re
 import sys
 from pathlib import Path
 
-try:
-    from scripts.ci.gh_transport import tracker_gh as _gh
-except ModuleNotFoundError:
-    from gh_transport import tracker_gh as _gh
+if __package__:
+    from .gh_transport import tracker_gh as _gh
+else:
+    # বাংলা: standalone execution-এ অন্য PYTHONPATH নয়, নিজের checkout-এর sibling।
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        from gh_transport import tracker_gh as _gh
+    finally:
+        sys.path.pop(0)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 

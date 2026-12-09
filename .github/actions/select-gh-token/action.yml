@@ -69,4 +69,6 @@ runs:
         GITHUB_TOKEN: ${{ inputs.fallback_token }}
         ACTION_PATH: ${{ github.action_path }}
       # বাংলা: action যে trusted checkout থেকে লোড হয়েছে, script-ও সেখান থেকেই চলবে।
-      run: python3 "$ACTION_PATH/../../../scripts/ci/gh_token_pool.py" --github-env
+      run: |
+        SCRIPT_REL=scripts/ci/gh_token_pool.py
+        python3 "$ACTION_PATH/../../../$SCRIPT_REL" --github-env

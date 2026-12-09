@@ -56,7 +56,16 @@ def test_queue_retries_only_transient_read(fake_gh, monkeypatch):
 
 @pytest.mark.parametrize("args", [
     ["api", "--method", "PUT", "repos/o/r"],
+    ["api", "--method=POST", "repos/o/r"],
+    ["api", "-XPOST", "repos/o/r"],
     ["api", "-f", "field=value", "repos/o/r"],
+    ["api", "-ffield=value", "repos/o/r"],
+    ["api", "-Ffield=value", "repos/o/r"],
+    ["api", "--field=field=value", "repos/o/r"],
+    ["api", "--raw-field=field=value", "repos/o/r"],
+    ["api", "--input=-", "repos/o/r"],
+    ["api", "graphql"],
+    ["api", "https://example.invalid/api/graphql?query=mutation"],
     ["issue", "edit", "1"],
 ])
 def test_queue_never_retries_mutation(fake_gh, monkeypatch, args):
@@ -156,3 +165,19 @@ def test_queue_read_timeout_retries_once_but_write_timeout_does_not(monkeypatch)
     with pytest.raises(subprocess.TimeoutExpired):
         sync_pr_queue_labels._gh(["api", "-X", "POST", "repos/o/r"])
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("script", ["merge_gate.py", "owner_approval.py", "sync_pr_queue_labels.py", "tracker_freshness.py"])
+def test_standalone_uses_sibling_not_hostile_pythonpath(tmp_path, script):
+    hostile = tmp_path / "hostile"
+    package = hostile / "scripts/ci"
+    package.mkdir(parents=True)
+    (package.parent / "__init__.py").touch()
+    (package / "__init__.py").touch()
+    (package / "gh_transport.py").write_text('raise RuntimeError("UNTRUSTED_GH_TRANSPORT_EXECUTED")\n')
+    (hostile / "gh_transport.py").write_text('raise RuntimeError("UNTRUSTED_GH_TRANSPORT_EXECUTED")\n')
+    env = {**os.environ, "PYTHONPATH": str(hostile)}
+    result = subprocess.run([sys.executable, str(ROOT / "scripts/ci" / script), "--help"],
+                            env=env, cwd=tmp_path, text=True, capture_output=True, timeout=20)
+    assert result.returncode == 0, result.stderr
+    assert "UNTRUSTED_GH_TRANSPORT_EXECUTED" not in result.stderr

@@ -49,10 +49,15 @@ import sys
 from pathlib import Path
 from typing import Any
 
-try:
-    from scripts.ci.gh_transport import merge_gate_gh
-except ModuleNotFoundError:
-    from gh_transport import merge_gate_gh
+if __package__:
+    from .gh_transport import merge_gate_gh
+else:
+    # বাংলা: standalone execution-এ অন্য PYTHONPATH নয়, নিজের checkout-এর sibling।
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        from gh_transport import merge_gate_gh
+    finally:
+        sys.path.pop(0)
 
 REPO = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
 MAIN_REF = os.environ.get("MERGE_GATE_MAIN_REF", "origin/main")

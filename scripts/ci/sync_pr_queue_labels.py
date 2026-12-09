@@ -26,12 +26,18 @@ import re
 import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 import time
+from pathlib import Path
 from typing import Any
 
-try:
-    from scripts.ci.gh_transport import queue_gh as _gh
-except ModuleNotFoundError:
-    from gh_transport import queue_gh as _gh
+if __package__:
+    from .gh_transport import queue_gh as _gh
+else:
+    # বাংলা: standalone execution-এ অন্য PYTHONPATH নয়, নিজের checkout-এর sibling।
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        from gh_transport import queue_gh as _gh
+    finally:
+        sys.path.pop(0)
 
 QUEUE_PATH = "config/pr_pipeline_queue.yaml"
 RANK_PREFIX = "queue:rank-"

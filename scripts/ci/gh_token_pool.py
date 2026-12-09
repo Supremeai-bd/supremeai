@@ -10,7 +10,8 @@ import argparse
 import base64
 import json
 import os
-import subprocess
+import subprocess  # nosec B404 - fixed argv, no shell; see signing call below
+import sys
 import tempfile
 import time
 import urllib.error
@@ -59,7 +60,8 @@ def _sign_rs256_jwt(app_id: str, private_key_pem: str, now: int | None = None) -
         tmp.write(private_key_pem)
         key_path = tmp.name
     try:
-        proc = subprocess.run(
+        # বাংলা: CI PATH-এর openssl ব্যবহার করে নির্দিষ্ট argv; PEM argv-তে নয়।
+        proc = subprocess.run(  # nosec B603 B607 - fixed argv, shell=False, CI supplies openssl on PATH
             ["openssl", "dgst", "-sha256", "-sign", key_path],
             input=signing_input,
             capture_output=True,
@@ -82,7 +84,8 @@ def _mint_installation_token(app_id: str, installation_id: str, private_key_pem:
             "User-Agent": "supremeai-token-pool",
         },
     )
-    with urllib.request.urlopen(req, timeout=10) as resp:
+    # API_BASE is fixed HTTPS; installation_id is trusted CI configuration.
+    with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310 - GitHub API request, not a user-supplied URL
         return str(json.loads(resp.read().decode("utf-8"))["token"])
 
 
@@ -97,7 +100,7 @@ def _probe_rate_limit(token: str) -> tuple[int, int] | None:
         },
     )
     try:
-        with urllib.request.urlopen(req, timeout=10) as resp:
+        with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310 - fixed HTTPS GitHub API endpoint
             core = json.loads(resp.read().decode("utf-8"))["resources"]["core"]
             return int(core["remaining"]), int(core["limit"])
     except (urllib.error.HTTPError, urllib.error.URLError, KeyError, ValueError, TimeoutError):
@@ -133,7 +136,8 @@ def collect_candidates(env: dict[str, str] | None = None) -> list[tuple[str, str
             try:
                 candidates.append((name, _mint_installation_token(app_id, inst_id, pem)))
             except Exception:
-                continue
+                # বাংলা: অন্য credentials চেষ্টা করি, কিন্তু exception-এ secret থাকতে পারে।
+                print(f"[gh_token_pool] {name} token unavailable; trying next candidate", file=sys.stderr)
 
     for pat_var in ("SELF_HEAL_PAT", "OPEN_SYNC_PAT", "SYNC_PAT"):
         tok = src.get(pat_var, "").strip()

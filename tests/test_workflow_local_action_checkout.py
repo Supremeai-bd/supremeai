@@ -85,7 +85,7 @@ def test_token_action_executes_script_from_its_own_checkout(tmp_path, checkout):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     fake = bin_dir / "python3"
-    fake.write_text('#!/bin/sh\nprintf "%s\\n" "$1" > "$CAPTURE"\n')
+    fake.write_text('#!/bin/sh\nprintf "%s\\n" "$1" > "$CAPTURE"\npwd > "$CAPTURE.cwd"\n')
     fake.chmod(0o755)
     capture = tmp_path / "capture"
     # বাংলা: nested checkout-এর পাশে অন্য root checkout থাকলেও সেটির script চলবে না।
@@ -96,3 +96,4 @@ def test_token_action_executes_script_from_its_own_checkout(tmp_path, checkout):
     env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "ACTION_PATH": str(action_path), "CAPTURE": str(capture)}
     subprocess.run(["bash", "-eu", "-c", script], cwd=tmp_path, env=env, check=True)
     assert Path(capture.read_text().strip()).resolve() == target.resolve()
+    assert Path((tmp_path / "capture.cwd").read_text().strip()) == tmp_path

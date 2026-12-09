@@ -29,6 +29,11 @@ import urllib.request
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
+if __package__:
+    from . import _repo_bootstrap  # noqa: F401
+else:
+    import _repo_bootstrap  # noqa: F401 — trusted checkout আগে, তারপর repo imports
+
 from core.utils.api_key_resolver import resolve_numbered_key
 from scripts.ci.gemini_embedding import generate_embedding_gemini
 
