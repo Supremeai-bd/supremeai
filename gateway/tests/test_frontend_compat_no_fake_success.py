@@ -29,6 +29,14 @@ FORMER_FAKES = [
     ("POST", "/api/admin/providers/probe"),
     ("POST", "/api/admin/infisical/sync"),
     ("GET", "/api/admin/infisical/vault-keys"),
+    ("GET", "/api/llm-gateway/latency"),
+    ("GET", "/api/admin/audit"),
+    ("GET", "/api/admin/security"),
+    ("POST", "/api/admin/security/block-ip"),
+    ("GET", "/api/admin/swarm"),
+    ("GET", "/api/admin/queue"),
+    ("GET", "/api/admin/providers"),
+    ("POST", "/api/admin/providers/probe-all"),
 ]
 
 
@@ -106,3 +114,20 @@ def test_control_plane_overview_counts_are_real_or_unknown(client, monkeypatch):
     assert body["pendingHitlCount"] == 1
     assert body["activeTakeoversCount"] is None
     assert body["unclaimedBridgeCount"] is None
+
+
+@pytest.mark.parametrize("guess", ["admin", "njel.com.bd", ""])
+def test_admin_passkey_verify_has_no_hardcoded_backdoor(client, monkeypatch, guess):
+    monkeypatch.setenv("ADMIN_PASSKEY", "configured-secret-passkey")
+    for name in ("SUPREMEAI_ADMIN_LOGIN_PASSWORD", "MCP_ADMIN_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    assert client.post("/api/admin/auth/verify", json={"passkey": guess}).json()["verified"] is False
+    assert client.post("/api/admin/auth/verify", json={"passkey": "configured-secret-passkey"}).json()["verified"] is True
+
+
+def test_admin_passkey_verify_fails_closed_when_unconfigured(client, monkeypatch):
+    for name in ("ADMIN_PASSKEY", "SUPREMEAI_ADMIN_LOGIN_PASSWORD", "MCP_ADMIN_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    res = client.post("/api/admin/auth/verify", json={"passkey": "admin"})
+    assert res.status_code == 503
+    assert "verified" not in res.json()

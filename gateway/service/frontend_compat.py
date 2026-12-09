@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import importlib
 import json
 import logging
@@ -739,8 +740,8 @@ router.post("/api/transcribe")(fe_transcribe)
 
 # ---- llm gateway ----
 @router.get("/api/llm-gateway/latency")
-async def fe_llm_latency():
-    return {"latency": [], "status": "ok"}
+async def fe_llm_latency():  # আসল লাইভ প্রোব edge-এ (edgeUtilityRoutes); এখানে খালি তালিকা + "ok" দিত
+    raise _not_on_this_service("LLM gateway latency")
 
 
 # ---- admin: auth/config/overview ----
@@ -748,15 +749,21 @@ async def fe_llm_latency():
 async def fe_admin_auth_verify(request: Request):
     body = await request.json()
     passkey = str(body.get("passkey") or "").strip()
-    expected_keys = {
-        os.getenv("ADMIN_PASSKEY", "").strip(),
-        os.getenv("SUPREMEAI_ADMIN_LOGIN_PASSWORD", "").strip(),
-        os.getenv("MCP_ADMIN_KEY", "").strip(),
-        "njel.com.bd",
-        "admin",
-    }
-    expected_keys.discard("")
-    return {"verified": passkey in expected_keys, "status": "ok"}
+    # বাংলা (নিরাপত্তা): আগে হার্ডকোড "admin" ও "njel.com.bd"-ও verified:true পেত — যে কেউ জানলেই পাস।
+    # এখন শুধু কনফিগার করা গোপন কী, constant-time তুলনা; কিছু কনফিগার না থাকলে সৎ 503 (edge-এর মতো)।
+    expected_keys = [
+        k for k in (
+            os.getenv("ADMIN_PASSKEY", "").strip(),
+            os.getenv("SUPREMEAI_ADMIN_LOGIN_PASSWORD", "").strip(),
+            os.getenv("MCP_ADMIN_KEY", "").strip(),
+        ) if k
+    ]
+    if not expected_keys:
+        raise HTTPException(status_code=503, detail="Admin access is not configured on this service.")
+    verified = bool(passkey) and any(
+        hmac.compare_digest(passkey.encode(), key.encode()) for key in expected_keys
+    )
+    return {"verified": verified, "status": "ok"}
 
 
 @router.get("/api/admin/config", dependencies=[Depends(require_github_admin)])
@@ -770,28 +777,28 @@ async def fe_admin_overview():
 
 
 @router.get("/api/admin/audit", dependencies=[Depends(require_github_admin)])
-async def fe_admin_audit():
-    return {"auditRecords": []}
+async def fe_admin_audit():  # আসল অডিট edge-এ (Supabase audit_logs); এখানে খালি-কিন্তু-লাইভ ছিল
+    raise _not_on_this_service("Admin audit log")
 
 
 @router.get("/api/admin/security", dependencies=[Depends(require_github_admin)])
 async def fe_admin_security():
-    return {"blockedIps": []}
+    raise _not_on_this_service("Blocked-IP list")
 
 
 @router.post("/api/admin/security/block-ip", dependencies=[Depends(require_github_admin)])
-async def fe_admin_block_ip(request: Request):
-    return {"blockedIps": []}
+async def fe_admin_block_ip(request: Request):  # আগে কিছু ব্লক না করেই 200 — জাল সাফল্য
+    raise _not_on_this_service("Blocking an IP")
 
 
 @router.get("/api/admin/swarm", dependencies=[Depends(require_github_admin)])
 async def fe_admin_swarm():
-    return {"workers": []}
+    raise _not_on_this_service("Agent swarm workers")
 
 
 @router.get("/api/admin/queue", dependencies=[Depends(require_github_admin)])
 async def fe_admin_queue():
-    return {"jobs": []}
+    raise _not_on_this_service("Task queue")
 
 
 @router.delete("/api/admin/queue/completed", dependencies=[Depends(require_github_admin)])
@@ -805,8 +812,8 @@ async def fe_admin_queue_flush():
 
 
 @router.get("/api/admin/providers", dependencies=[Depends(require_github_admin)])
-async def fe_admin_providers():
-    return {"providers": []}
+async def fe_admin_providers():  # আসল তালিকা edge-এর ভল্ট থেকে
+    raise _not_on_this_service("Provider list")
 
 
 @router.post("/api/admin/providers", dependencies=[Depends(require_github_admin)])
@@ -826,17 +833,9 @@ async def fe_admin_providers_probe(request: Request):
 
 @router.post("/api/admin/providers/probe-all", dependencies=[Depends(require_github_admin)])
 async def fe_admin_providers_probe_all():
-    now_iso = datetime.now(timezone.utc).isoformat()
-    return {
-        "status": "ok",
-        "timestamp": now_iso,
-        "providers": [
-            {"id": "supremeai-turbo", "name": "SupremeAI w.lm Turbo", "status": "active", "latencyMs": 42.0},
-            {"id": "google-gemini", "name": "Google Gemini 2.5", "status": "active", "latencyMs": 55.0},
-            {"id": "groq-fast", "name": "Groq Llama 3 Fast", "status": "active", "latencyMs": 28.0},
-            {"id": "openrouter", "name": "OpenRouter Fallback Pool", "status": "active", "latencyMs": 85.0},
-        ],
-    }
+    # বাংলা: আগে কিছু প্রোব না করেই ৪টি প্রোভাইডার "active" + বানানো latency (42/55/28/85ms) দিত।
+    # আসল ব্যাচ-প্রোব edge-এ (adminRealDataRoutes, ভল্টের কী দিয়ে)।
+    raise _not_on_this_service("Provider probe-all")
 
 
 # ---- Personal MCP Gateway & Client Token Management ----
