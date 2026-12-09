@@ -22,6 +22,7 @@ import os
 import subprocess  # nosec B404 - static list-argv git/gh invocations only
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Callable
 
@@ -32,14 +33,20 @@ GIT = ["git", "-c", "user.name=github-actions[bot]",
        "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com"]
 
 
+# বাংলা: main সরার ঠিক পরে GitHub mergeability lazily গোনে — `unknown` মানে "এখনো জানি না", clean নয়।
+# প্রথম রানে সব PR unknown থাকায় healer কিছুই ধরেনি; তাই unknown-ও candidate (clean merge হলে push হয় না)।
+HEALABLE_STATES = frozenset({"dirty", "unknown"})
+
+
 def candidates(prs: list[dict], repo: str) -> list[dict]:
-    """Open, non-draft, same-repo PRs that GitHub reports as conflicting (mergeable_state == dirty)."""
+    """Open, non-draft, same-repo PRs that GitHub reports as conflicting, or has not judged yet."""
     out = []
     for pr in prs:
         head = pr.get("head") or {}
         if (pr.get("state") == "open" and not pr.get("draft")
                 and (head.get("repo") or {}).get("full_name") == repo
-                and pr.get("mergeable_state") == "dirty" and head.get("ref") and head.get("sha")):
+                and (pr.get("mergeable_state") or "unknown") in HEALABLE_STATES
+                and head.get("ref") and head.get("sha")):
             out.append(pr)
     return out
 
@@ -87,6 +94,18 @@ def _gh_json(path: str) -> list | dict:
     return json.loads(out.stdout)
 
 
+def _settled(repo: str, number: int, *, tries: int = 4, wait: float = 3.0) -> dict:
+    """PR detail, polled briefly so GitHub can finish computing mergeability after a main push."""
+    pr: dict = {}
+    for attempt in range(tries):
+        pr = _gh_json(f"repos/{repo}/pulls/{number}")  # type: ignore[assignment]
+        if not isinstance(pr, dict) or pr.get("mergeable_state") not in (None, "unknown"):
+            break
+        if attempt + 1 < tries:
+            time.sleep(wait)
+    return pr
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--repo", required=True, help="owner/name")
@@ -99,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         listing = _gh_json(f"repos/{args.repo}/pulls?state=open&per_page=100")
         # বাংলা: list endpoint mergeable_state দেয় না — PR-প্রতি detail লাগে।
-        prs = [_gh_json(f"repos/{args.repo}/pulls/{p['number']}") for p in listing if isinstance(p, dict)]
+        prs = [_settled(args.repo, p["number"]) for p in listing if isinstance(p, dict)]
     except (subprocess.SubprocessError, ValueError, KeyError) as exc:
         print(f"::warning::heal-generated-conflicts: PR listing unavailable ({type(exc).__name__}); skipped")
         return 0
