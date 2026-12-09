@@ -29,7 +29,13 @@ import urllib.request
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
+if __package__:
+    from . import _repo_bootstrap  # noqa: F401
+else:
+    import _repo_bootstrap  # noqa: F401 — trusted checkout আগে, তারপর repo imports
+
 from core.utils.api_key_resolver import resolve_numbered_key
+from scripts.ci.gemini_embedding import generate_embedding_gemini
 
 KAGGLE_API_BASE = "https://www.kaggle.com/api/v1"
 
@@ -248,7 +254,7 @@ class KaggleLearningEngine:
             print("::notice::Supabase credentials not configured; skipped Supabase write")
 
         if self.qdrant_url and self.gemini_key:
-            embedding = self._get_gemini_embedding(semantic_summary, dim=768)
+            embedding = generate_embedding_gemini(semantic_summary, self.gemini_key, dim=768)
             if embedding:
                 point = {
                     "id": str(uuid.uuid4()),
@@ -288,26 +294,6 @@ class KaggleLearningEngine:
         except Exception as err:
             print(f"::warning::Supabase write failed on {table}: {err}", file=sys.stderr)
             return False
-
-    def _get_gemini_embedding(self, text: str, dim: int = 768) -> Optional[List[float]]:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key={self.gemini_key}"
-        payload = {
-            "content": {"parts": [{"text": text[:8000]}]},
-            "outputDimensionality": dim,
-        }
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
-                data = json.loads(resp.read().decode("utf-8"))
-                return data.get("embedding", {}).get("values")
-        except Exception as err:
-            print(f"::warning::Gemini embedding failed: {err}", file=sys.stderr)
-            return None
 
     def _upsert_qdrant(self, collection: str, point: dict) -> bool:
         url = f"{self.qdrant_url.rstrip('/')}/collections/{urllib.parse.quote(collection)}/points?wait=true"

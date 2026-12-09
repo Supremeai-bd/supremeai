@@ -311,6 +311,24 @@ class IntentRouterV2:
     def _route_regex(self, prompt: str) -> PromptAction:
         """Legacy regex-based intent classification (preserved for fallback)."""
         text = prompt.lower()
+        # বাংলা: পূর্ণ অনুরোধ মিললেই নতুন fallback; quoted/নেতিবাচক নির্দেশ action নয়।
+        compact = text.strip()
+        editor_request = re.fullmatch(
+            r"(?:please\s+)?(?:ide khoro|ide kholo|আইডিই খোলো|এডিটর খোলো)[.!?।]*",
+            compact,
+        )
+        research_request = re.fullmatch(
+            r"(?:current situation (?:of|in) [\w\u0980-\u09ff]+(?:[ -][\w\u0980-\u09ff]+){0,3}"
+            r"|[\w\u0980-\u09ff]+(?:er|এর|ের|র) (?:current situation|বর্তমান পরিস্থিতি))\s*[?।.!]*",
+            compact,
+        )
+        negated = re.search(r"\b(?:don't|do not|not|never|no|na|korona)\b|(?:করো না|করবেন না)", text)
+        if negated:
+            research_request = None
+        if re.search(r"\beditor dekhao\b", text) and (
+            re.search(r"['\"‘’“”]", text) or negated
+        ):
+            return PromptAction(action_type="chat", confidence=0.5)
         scores: dict[str, int] = {}
         for action_name, cfg in ACTION_PATTERNS.items():
             score = sum(
@@ -320,6 +338,13 @@ class IntentRouterV2:
             )
             if score > 0:
                 scores[action_name] = score
+
+        # বাংলা: বিদ্যমান action শব্দ থাকলে তাকে অগ্রাধিকার, বিশেষ করে deploy/video।
+        if not scores:
+            if editor_request:
+                scores["ide_open"] = 1
+            elif research_request:
+                scores["research"] = 1
 
         if not scores:
             return PromptAction(

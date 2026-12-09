@@ -249,11 +249,13 @@ class ZeroCostOrchestrator:
                 raise CircuitBreakerOpenError(circuit_breaker, breaker.state)
 
         try:
-            # Enqueue task
+            # বাংলা: callback-এর kwargs queue-এর priority/task_id/timeout-এর সাথে
+            # সংঘর্ষ করতে পারে; closure দিয়ে আসল signature অক্ষত রাখি।
+            async def invoke() -> T:
+                return await coro_func(*args, **kwargs)
+
             task_id = await self.queue.enqueue(
-                coro_func=coro_func,
-                args=args,
-                kwargs=kwargs,
+                invoke,
                 priority=priority,
                 timeout=timeout,
             )
@@ -397,13 +399,18 @@ def resilient_execute(
         @wraps(func)
         async def wrapper(*args, **kwargs):
             orchestrator = get_orchestrator()
+
+            async def invoke():
+                return await func(*args, **kwargs)
+
+            async def invoke_fallback():
+                return await fallback(*args, **kwargs)
+
             return await orchestrator.execute_with_resilience(
-                coro_func=func,
-                args=args,
-                kwargs=kwargs,
+                invoke,
                 circuit_breaker=circuit_breaker,
                 priority=priority,
-                fallback=fallback,
+                fallback=invoke_fallback if fallback is not None else None,
             )
 
         return wrapper

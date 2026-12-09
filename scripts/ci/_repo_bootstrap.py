@@ -14,5 +14,9 @@ import os as _os
 import sys as _sys
 
 _REPO_ROOT = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
-if _REPO_ROOT not in _sys.path:
+# বাংলা: root আগে থাকলে সরানো/যোগ করার দরকার নেই; নইলে PYTHONPATH-এর
+# সমনাম package যেন বিশ্বস্ত checkout-এর scripts/core-কে ছায়া না করে।
+if not _sys.path or _sys.path[0] != _REPO_ROOT:
+    while _REPO_ROOT in _sys.path:
+        _sys.path.remove(_REPO_ROOT)
     _sys.path.insert(0, _REPO_ROOT)

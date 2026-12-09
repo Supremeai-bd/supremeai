@@ -11,6 +11,7 @@ import base64
 import json
 import os
 import subprocess  # nosec B404 - static list-argv openssl invocation only
+import sys
 import tempfile
 import time
 import urllib.error
@@ -132,9 +133,10 @@ def collect_candidates(env: dict[str, str] | None = None) -> list[tuple[str, str
         if app_id and inst_id and pem:
             try:
                 candidates.append((name, _mint_installation_token(app_id, inst_id, pem)))
-            except (OSError, subprocess.CalledProcessError, KeyError, ValueError) as exc:
+            except (OSError, RuntimeError, subprocess.CalledProcessError, KeyError, ValueError) as exc:
                 # বাংলা মন্তব্য: নীরবে গিলে না ফেলে লগে দৃশ্যমান (টোকেন/কী কখনো প্রিন্ট নয়, শুধু টাইপ)।
                 print(f"::warning::[gh_token_pool] {name} token mint failed ({type(exc).__name__}); skipping.")
+                print(f"[gh_token_pool] {name} token unavailable; trying next candidate", file=sys.stderr)
                 continue
 
     for pat_var in ("SELF_HEAL_PAT", "OPEN_SYNC_PAT", "SYNC_PAT"):

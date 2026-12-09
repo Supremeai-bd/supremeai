@@ -931,21 +931,18 @@ async def test_resilient_execute_decorator_wires_orchestrator(monkeypatch):
     captured: dict = {}
 
     class FakeOrchestrator:
-        async def execute_with_resilience(self, **kwargs):
+        async def execute_with_resilience(self, coro_func, *args, **kwargs):
             captured.update(kwargs)
-            return "resilient-result"
+            return await coro_func(*args)
 
     monkeypatch.setattr(zc, "get_orchestrator", lambda: FakeOrchestrator())
 
     @resilient_execute(circuit_breaker="llm", priority=TaskPriority.HIGH, fallback=None)
-    async def call_llm(prompt: str) -> str:
-        return prompt
+    async def call_llm(prompt: str, *, extra: int) -> str:
+        return f"{prompt}:{extra}"
 
     assert call_llm.__name__ == "call_llm"  # functools.wraps
-    result = await call_llm("hi", extra=1)
-    assert result == "resilient-result"
+    assert await call_llm("hi", extra=1) == "hi:1"
     assert captured["circuit_breaker"] == "llm"
     assert captured["priority"] == TaskPriority.HIGH
-    assert captured["args"] == ("hi",)
-    assert captured["kwargs"] == {"extra": 1}
-    assert captured["coro_func"].__name__ == "call_llm"
+    assert captured["fallback"] is None

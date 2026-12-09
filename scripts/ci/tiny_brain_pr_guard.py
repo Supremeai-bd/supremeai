@@ -42,8 +42,12 @@ GATE_PATHS = {
     ".github/codeowners",
     ".github/workflows/pr-queue-controller.yml",
     "config/owner_approvers.json",
+    # বাংলা: trusted CI-র package initializer/bootstrap বদলালেও import-কোড বদলায়।
+    "scripts/__init__.py",
+    "scripts/ci/_repo_bootstrap.py",
     "scripts/ci/ai_auto_approver.py",
     "scripts/ci/landing_decision_compose.py",
+    "scripts/ci/gh_transport.py",  # বাংলা: owner/landing ঘাঁটির transport-ও gate authority।
     "scripts/ci/merge_gate.py",
     "scripts/ci/owner_approval.py",
     "scripts/ci/production_release_gate.py",
