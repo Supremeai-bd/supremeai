@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import os
 import re
 import unicodedata
 
@@ -49,6 +50,53 @@ for _canon, _variants in RELATIONSHIP_SYNONYMS.items():
 def alias_group(query: str) -> str | None:
     """প্রশ্নটি কোনো সম্পর্ক-গ্রুপের সদস্য কি না — হলে canonical গ্রুপ-নাম।"""
     return _ALIAS_MAP.get(normalize_name(query))
+
+
+# ---------------------------------------------------------------------------
+# issue #1996 — দ্ব্যর্থকতা-ফাঁক বন্ধ + নিয়ন্ত্রণযোগ্য kill-switch
+# ---------------------------------------------------------------------------
+
+#: kill-switch env নাম: স্পষ্ট falsy মানে OFF, unset/blank = ON (default on)।
+#: tri-state env contract core.feature_flags._env_flag অনুযায়ী — শুধু
+#: default উল্টো (এই আচরণ owner-এর ইচ্ছাকৃত ডিজাইন, বন্ধ করা ব্যতিক্রম)।
+ALIAS_AUTO_ENV = "CONTACTS_ALIAS_AUTO"
+_FALSY = frozenset({"0", "false", "no", "off", "n", "f"})
+
+#: ≤৩-অক্ষর নিয়মে না ধরা পড়া বহু-অর্থের alias টোকেন (নিচের নিয়ম দেখুন)।
+AMBIGUOUS_ALIAS_TOKENS = frozenset({"bore"})
+
+
+def alias_auto_enabled() -> bool:
+    """Kill-switch (issue #1996-২): OFF হলে resolver কোনো মিলেই auto করবে না।
+
+    Env-first, DB নয় — contacts ডোমেইন zero-dependency রাখতে (DRY:
+    core.feature_flags-এর tri-state চুক্তি এখানে প্রতিলিপি নয়, সরল রূপ)।
+    """
+    raw = os.getenv(ALIAS_AUTO_ENV)
+    if raw is None or raw.strip() == "":
+        return True
+    return raw.strip().lower() not in _FALSY
+
+
+def is_ambiguous_alias_token(query: str) -> bool:
+    """অস্পষ্টতা-গার্ড (issue #1996-১): alias টোকেন হলেও ছোট/বহু-অর্থ হলে অস্পষ্ট।
+
+    নিয়ম: normalized টোকেন সম্পর্ক-গ্রুপের সদস্য এবং **canonical গ্রুপ-নাম
+    নিজে নয়** এমন ছোট (≤৩ অক্ষর) variant — যেমন "pa"(dad)/"ma"(mom)/
+    "maa"/"bon"/"bou"/"apa"/"amu"; অথবা ≥৪-অক্ষর কিন্তু স্পষ্ট বহু-অর্থের
+    শব্দ (AMBIGUOUS_ALIAS_TOKENS, যেমন "bore")। canonical নিজেরাই ছোট হলে
+    গার্ডে পড়বে না — "mom"/"dad" ইংরেজিতে অদ্বিতীয়, owner-ডিজাইনের মূল রূপ।
+    সাধারণ ছোট নাম ("ali", "raj") গার্ডে পড়বে না — alias-গ্রুপের সদস্য নয়।
+    """
+    normalized = normalize_name(query)
+    if not normalized:
+        return False
+    group = _ALIAS_MAP.get(normalized)
+    if group is not None:
+        if len(normalized) <= 3 and group != normalized:
+            return True
+        return normalized in AMBIGUOUS_ALIAS_TOKENS
+    return normalized in AMBIGUOUS_ALIAS_TOKENS
 
 
 def alias_variants(query: str) -> tuple[str, ...]:

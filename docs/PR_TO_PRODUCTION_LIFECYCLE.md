@@ -189,7 +189,7 @@ GitHub-এ **প্রতিটি job আলাদাভাবে** approval �
 **প্রবাহ:**
 1. **PR আসামাত্র (full CI-র আগে)** `resolve-execution-tier`-এর `owner_approval.py precheck` একই SSOT (`admin_reasons`) দিয়ে API-diff যাচাই করে (PR code চলে না)। admin লাগলে ও Approve না থাকলে `hold:owner-review` (rank সরে, queue থামে না) + কারণসহ মন্তব্য; heavy CI চলে না। landing-এর guard `OWNER_REVIEW` → `owner-review-hold` তবুও শেষ নিরাপত্তা-জাল।
 2. একাধিক এমন PR থাকলে সবচেয়ে পুরনোটায় বাকিগুলো fold হয় (`owner_approval.py bundle` — main-push `auto-update-open-prs` ও landing hold থেকে) → **একটিই PR, একবার Approve**। conflict হলে সেটি আলাদা থাকে।
-3. org owner (`config/owner_approvers.json`: itnjel, njelmedia, SaifulHaqueNiloy, supremeaibd, ziaulhaquezia01) PR-এর **Approve** চাপেন। `paykaribazaronline` (agent) ও PR author কখনও গণ্য নন।
+3. org owner (`config/owner_approvers.json`: itnjel, njelmedia, paykaribazaronline, SaifulHaqueNiloy, supremeaibd, ziaulhaquezia01) PR-এর **Approve** চাপেন। একমাত্র নিয়ম: যে account PR খুলেছে (PR author), তার নিজের Approve কখনও গণ্য নয়।
 4. `owner-approval.yml` লেবেল সরায় ও landing আবার চালায় (main সরে গেলে নিজে update নয় — Rank-1 waker; PR তখন Rank-1 হলে তবেই update)। trusted-base guard approval যাচাই করে: review-এর commit = বর্তমান head, অথবা PR-এর নিজস্ব +/- পরিবর্তন হুবহু এক (main merge approval নষ্ট করে না; নতুন কোড করে)।
    - generated ফাইল (`scripts/ops/_INDEX.md`, `docs/generated/*`) এই ছাপে গোনা হয় না → index regen-এ আবার Approve লাগে না।
    - push-এ GitHub নিজে approval dismiss করলেও (stale-review dismissal) ছাপ হুবহু মিললে approval বহাল; মানুষের dismissal কখনো নয়।

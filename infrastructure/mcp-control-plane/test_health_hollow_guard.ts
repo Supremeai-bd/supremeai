@@ -3,7 +3,8 @@
  * residual (class filing #2673, remedy pt.1; fix issue #2681).
  *
  * What it asserts:
- *   1. EMPTY-TABLE HONESTY — the /health handler in src/http_server.ts derives a
+ *   1. EMPTY-TABLE HONESTY — the /health handler (src/http/health_routes.ts, moved
+ *      verbatim out of src/http_server.ts) derives a
  *      non-"ok" status ("starting") when the snapshot table is empty. The vacuous
  *      truth trap (`unhealthy === 0` over `services = []`) is exactly how the
  *      #2665 signature (status:"ok" + services{total:0} while the system runs
@@ -24,7 +25,8 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
-const SERVER_SRC = join(ROOT, "src", "http_server.ts");
+// বাংলা মন্তব্য: /health handler এখন src/http/health_routes.ts-এ (http_server.ts ভাঙা) — guard সেখানেই পড়ে।
+const SERVER_SRC = join(ROOT, "src", "http", "health_routes.ts");
 
 let failed = false;
 function check(name: string, ok: boolean, detail = "") {
@@ -67,11 +69,17 @@ function stripComments(s: string): string {
 // Isolate the /health handler region: from the route match to its terminating return.
 const start = src.indexOf('url === "/health"');
 if (start === -1) {
-  console.error("[health-hollow-guard] FAIL — /health handler not found in src/http_server.ts");
+  console.error("[health-hollow-guard] FAIL — /health handler not found in src/http/health_routes.ts");
   process.exit(1);
 }
-const end = src.indexOf("return;", start);
-const region = stripComments(src.slice(start, end === -1 ? src.length : end));
+// The handler now ends in `return true;` (route modules report "handled"); accept both forms so the
+// region still stops at the handler's own terminating return and never silently spans the file.
+const endMatch = /return(?: true)?;/.exec(src.slice(start));
+if (!endMatch) {
+  console.error("[health-hollow-guard] FAIL — /health handler has no terminating return");
+  process.exit(1);
+}
+const region = stripComments(src.slice(start, start + endMatch.index));
 
 // 1. Empty-table guard: "starting" must be derived BEFORE any "ok" can be reached,
 //    keyed on the empty services array (not merely present somewhere in the file).

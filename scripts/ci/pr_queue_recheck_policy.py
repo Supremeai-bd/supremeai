@@ -9,6 +9,11 @@ from __future__ import annotations
 
 from typing import Any
 
+try:
+    from pr_github_status_labels import gating_checks
+except ImportError:
+    from scripts.ci.pr_github_status_labels import gating_checks
+
 OWNER_REVIEW_LABEL = "hold:owner-review"
 FOLD_CONFLICT_LABEL = "hold:fold-conflict"
 _FAIL_CONCLUSIONS = frozenset({"FAILURE", "TIMED_OUT", "ACTION_REQUIRED"})
@@ -32,9 +37,7 @@ def last_failed_check(pr_state: dict[str, Any] | None) -> str | None:
     """`statusCheckRollup` থেকে প্রথম ব্যর্থ চেকের নাম ফেরত দেয়, না থাকলে `None`।"""
     if not pr_state:
         return None
-    for item in pr_state.get("statusCheckRollup") or ():
-        if not isinstance(item, dict):
-            continue
+    for item in gating_checks(pr_state.get("statusCheckRollup")):
         verdict = str(item.get("conclusion") or item.get("state") or "").upper()
         if verdict in _FAIL_CONCLUSIONS:
             return str(item.get("name") or item.get("context") or "unknown")

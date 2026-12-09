@@ -74,9 +74,19 @@ SATELLITE_CONTRACT_RULES: tuple[dict[str, Any], ...] = (
         "required_tokens": ("stream", "chat"),
     },
     {
+        # বাংলা (#1984 gateway split): route এখন model_routes-এ; app.py শুধু router mount করে —
+        # mobile BFF-এর মতোই route + registration দুটো আলাদা contract।
         "client": "supremeai-apk, supremeai-desktop & supremeai-vscode (OpenAI Gateway)",
+        "file": "gateway/service/model_routes.py",
+        "required_tokens": ('@router.post("/v1/chat/completions")',),
+    },
+    {
+        "client": "supremeai-apk, supremeai-desktop & supremeai-vscode (OpenAI Gateway registration)",
         "file": "gateway/service/app.py",
-        "required_tokens": ('@app.post("/v1/chat/completions")',),
+        "required_tokens": (
+            "from .model_routes import router as _model_routes_router",
+            "app.include_router(_model_routes_router)",
+        ),
     },
     {
         "client": "Satellite Hub Registry Sentinel",

@@ -83,6 +83,9 @@ SECRET_PATHS = {
 }
 SECRET_PREFIXES = (
     "core/security/",
+    # বাংলা মন্তব্য: http_server.ts-এর route বডি (/clients, /tenants, /approve, /autonomy/kill …)
+    # src/http/-এ সরেছে — সরানো code যেন SECRET_PATHS-এর মানুষের রিভিউ হারিয়ে না ফেলে।
+    "infrastructure/mcp-control-plane/src/http/",
     "infrastructure/mcp-control-plane/src/policy/",
     "infrastructure/mcp-control-plane/src/tenancy/",
 )

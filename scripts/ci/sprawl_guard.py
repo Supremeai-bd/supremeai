@@ -12,10 +12,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
 from typing import List, Set, Tuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/
+from lib.auto_adaptive import grandfathered_by_history, reference_count
 
 if hasattr(sys.stdout, "reconfigure"):
     try:
@@ -32,43 +36,25 @@ if hasattr(sys.stderr, "reconfigure"):
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
-# বাংলা মন্তব্য: legacy রুট স্ক্রিপ্টগুলোর বেইজলাইন তালিকা — যাতে বিদ্যমান কোড হঠাৎ ভেঙে না যায়
-# তবে এই তালিকায় নতুন কোনো ফাইল যুক্ত করা যাবে না; ধীরে ধীরে ছাঁটাই করে এগুলোকে toolkit-এ নিয়ে আসা হবে।
-BASELINE_ROOT_SCRIPTS: Set[str] = {
-    "_INDEX.md",
-    "__init__.py",
-    "architecture_baseline.json",
-    "audit_run_backend_suites.sh",
-    "check_app_boots.sh",
-    "check_no_requests_in_backend.sh",
-    "ci-full-audit.sh",
-    "cloudflare_worker.test.mjs",
-    "detect_silent_errors.py",
-    "duplicate_audit.txt",
-    "feature_parity_baseline.json",
-    "feature_parity_sentinel.py",
-    "generate_doc_inventory.py",
-    "generate_script_index.py",
-    "keepalive.js",
-    "observability_baseline.json",
-    "pre_deploy_check.sh",
-    "pre_push_hook.py",
-    "prune_cache.sh",
-    "render_build_backend.sh",
-    "render_build_frontend.sh",
-    # বাংলা মন্তব্য (#2642/#2645 ফ্লিট-আনব্লক): ruff.toml স্ক্রিপ্ট নয় — lint কনফিগ।
-    # ruff-এর config-discovery চুক্তি অনুযায়ী lint-কৃত ডিরেক্টরির রুটেই থাকতে হয়,
-    # তাই scripts/ রুটে থাকা বাধ্যতামূলক; স্প্রল-গার্ডের উদ্দেশ্য (অপ্রয়োজনীয়
-    # স্ক্রিপ্ট-বিক্ষেপ) এতে লঙ্ঘিত হয় না।
-    "ruff.toml",
-    "setup-git-hooks.sh",
-    "setup_kms.sh",
-    "silent_errors_baseline.json",
-    "supreme_ops.py",
-    "test_mcp_servers.py",
-    "update_cors_hosts.py",
-    "verify_infisical_env.py",
-    "verify_render_env.py",
+# বাংলা মন্তব্য (root-cause fix): পুরনো হার্ডকোড BASELINE_ROOT_SCRIPTS তালিকা
+# নিঃশব্দে পচে গিয়েছিল — ৩০টি এন্ট্রির প্রায় সবগুলোই এমন ফাইলের নাম যারা আজ
+# scripts/ রুটে নেই (সাব-ডিরেক্টরিতে সরানো হয়েছে), তবু তালিকায় টিকে ছিল।
+# হাতে-লেখা allowlist-এর বদলে এখন ২টি জীবন্ত উৎস থেকে baseline derive হয়:
+#   ১) base-tree অস্তিত্ব (git ls-tree <base>) — PR-মোডে 'নতুন' মানে সত্যিই base-এ নেই;
+#   ২) git-history grandfathering + reference-count (lib.auto_adaptive)
+#      — guard-এর জন্মের আগের ফাইল, বা যেখানে-সবাই referenced, দুটোই বৈধ।
+# ফলে তালিকা আর কখনো হাতে আপডেট করতে হবে না — rename হলে ধরা পড়ে না,
+# আর মৃত নতুন অনাথ স্ক্রিপ্ট (০ reference) ধরা পড়ে।
+GUARD_ANCHOR = "scripts/ci/sprawl_guard.py"  # বাংলা: নিজের জন্মতারিখই grandfather-মেয়াদ
+
+# বাংলা মন্তব্য: shallow clone-এ base-tree/history অজানা হলে শুধু এই বর্তমান
+# গৃহীত সেট-ই fail-open হয় (লাউড ::warning:: সহ) — অন্য সব নতুন নাম fail-closed।
+FALLBACK_LEGACY_ROOT_SCRIPTS: Set[str] = {
+    "scripts/__init__.py",
+    "scripts/pre_push_hook.py",
+    "scripts/pre_push_shared.sh",
+    "scripts/setup_git_hooks.py",
+    "scripts/validate_schemas.py",
 }
 
 APPROVED_DOMAINS: Set[str] = {
@@ -102,22 +88,45 @@ def is_root_sprawl_path(filepath: str) -> bool:
     return len(parts) == 2 and parts[0] == "scripts"
 
 
-def check_changed_files(files: List[dict]) -> Tuple[bool, List[str]]:
+def get_base_tree_files(base_ref: str) -> Set[str]:
+    """বাংলা মন্তব্য: base ref-এর গাছে যা আছে — PR-মোডে 'নতুন'-এর সংজ্ঞা এটাই।"""
+    # বাংলা: absolute git path — bandit B607 (partial path) baseline বাড়ে না।
+    res = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
+        [shutil.which("git") or "git", "ls-tree", "-r", "--name-only", base_ref, "--", "scripts/"],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    if res.returncode == 0 and res.stdout.strip():
+        return {line.strip() for line in res.stdout.splitlines() if line.strip()}
+    return set()
+
+
+def check_changed_files(files: List[dict], base_ref: str = "origin/main") -> Tuple[bool, List[str]]:
     """
     বাংলা মন্তব্য: নতুন যোগ হওয়া (added) ফাইলগুলোর মধ্যে কোনো স্ক্রিপ্ট স্প্রল আছে কি না পরীক্ষা করা।
     'files' হল [{'filename': '...', 'status': 'added'|'modified'|...}]
+    baseline = base-tree অস্তিত্ব; base-tree অজানা হলে FALLBACK_LEGACY + লাউড warning।
     """
     offenders: List[str] = []
+    base_tree = get_base_tree_files(base_ref)
+    legacy = base_tree or FALLBACK_LEGACY_ROOT_SCRIPTS
+    legacy_names = {Path(x).name for x in legacy}
+    if not base_tree:
+        print("::warning::[sprawl] base-tree অজানা (shallow clone) — FALLBACK_LEGACY allowlist ব্যবহার হচ্ছে")
 
     for item in files:
         filename = item.get("filename", "")
         status = item.get("status", "")
 
-        # শুধু নতুন ফাইল অথবা আনট্র্যাকড ফাইল ভ্যালিডেট করা হয়
+        # শুধু নতুন ফাইল অথবা আনট্র্যাকড ফাইল ভ্যালিডেট করা হয়
         if status in ("added", "untracked", "copied", "A", "??"):
             if is_root_sprawl_path(filename):
                 base_name = Path(filename).name
-                if base_name not in BASELINE_ROOT_SCRIPTS:
+                # বাংলা: base-এ আগেই ছিল (modify/rename) → স্প্রল নয়; জীবন্ত উৎস, হার্ডকোড নয়।
+                if filename not in legacy and base_name not in legacy_names:
                     offenders.append(filename)
 
     if offenders:
@@ -219,21 +228,36 @@ def main() -> int:
     print("🛡️ [Loop 1: Script Sprawl Guard] Checking for unauthorized scripts root additions...")
 
     if args.check_all:
-        tracked_files = get_git_tracked_files()
-        offenders = []
-        for path_str in sorted(tracked_files):
+        tracked_files = sorted(get_git_tracked_files())
+        root_files = []
+        for path_str in tracked_files:
             clean = path_str.replace("\\", "/").strip()
             parts = clean.split("/")
             if len(parts) == 2 and parts[0] == "scripts":
-                filename = parts[1]
-                if filename not in BASELINE_ROOT_SCRIPTS and not filename.startswith("."):
-                    offenders.append(clean)
+                root_files.append(clean)
+
+        # বাংলা: জীবন্ত baseline — guard-এর জন্মের আগে থাকা ফাইল grandfathered।
+        grandfathered, warns = grandfathered_by_history(root_files, GUARD_ANCHOR, REPO_ROOT)
+        for w in warns:
+            print(f"::warning::{w}")
+
+        offenders = []
+        for rel in root_files:
+            if rel in grandfathered:
+                continue
+            # বাংলা: নতুন কিন্তু wired (যেকোনো জায়গায় referenced) → বৈধ; অনাথ + নতুন → স্প্রল।
+            refs = reference_count(rel, REPO_ROOT)
+            if refs <= 0:
+                offenders.append(rel)
+            else:
+                print(f"  [adaptive] {rel}: git-তারিখ নতুন কিন্তু {refs}টি reference পাওয়া গেছে — অনুমোদিত")
+
         if offenders:
             print(f"::error::[SCRIPT SPRAWL] {len(offenders)} unapproved root script(s) found in repository:")
             for o in offenders:
                 print(f"  ❌ {o}")
             return 1
-        print("✅ [Loop 1: Script Sprawl Guard] All git-tracked root scripts match constitutional baseline.")
+        print("✅ [Loop 1: Script Sprawl Guard] All git-tracked root scripts pass the adaptive baseline (history + references).")
         return 0
 
     if args.pr > 0:
@@ -245,7 +269,7 @@ def main() -> int:
         print("✅ No changed files to inspect for script sprawl.")
         return 0
 
-    ok, offenders = check_changed_files(files)
+    ok, offenders = check_changed_files(files, base_ref=args.base)
     if not ok:
         print(f"::error::[SCRIPT SPRAWL BLOCKED] {len(offenders)} unapproved script(s) added to 'scripts/' root:")
         for off in offenders:

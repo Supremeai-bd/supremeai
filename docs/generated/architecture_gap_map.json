@@ -361,14 +361,14 @@
     ]
   },
   "graph": {
-    "modules": 1901,
-    "edges": 5315,
+    "modules": 1916,
+    "edges": 5364,
     "edge_kinds": {
-      "dispatch": 268,
+      "dispatch": 269,
       "dynamic": 5,
-      "import": 4330,
-      "shell": 24,
-      "string": 688
+      "import": 4370,
+      "shell": 25,
+      "string": 695
     }
   },
   "entrypoints": {
@@ -420,13 +420,13 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1900,
+    "reachable": 1915,
     "unreachable": 1,
     "reachable_pct": 99.9
   },
   "cycles": {
-    "count": 16,
-    "modules": 114,
+    "count": 17,
+    "modules": 116,
     "components": [
       {
         "size": 20,
@@ -620,6 +620,13 @@
         "members": [
           "core.database.control_plane_client",
           "core.database.supabase_client"
+        ]
+      },
+      {
+        "size": 2,
+        "members": [
+          "scripts.ci.sprawl_guard",
+          "scripts.lib.auto_adaptive"
         ]
       }
     ]

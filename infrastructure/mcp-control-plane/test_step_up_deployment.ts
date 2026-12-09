@@ -12,7 +12,7 @@
  *   • মিন্টেবল ল্যাডার হুবহু viewer/agent/admin/supremeadmin; alias ⇒ viewer।
  *   • admin/supremeadmin = privileged ⇒ ২য় স্তর লাগবে; agent/viewer লাগবে না।
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { createChecker } from "./test-assert.js";
@@ -98,7 +98,11 @@ check("agent role-এ step-up দরকার নেই", !roles.isPrivilegedRol
 
 // ── অংশ ৪: HTTP surface-এ gate সত্যিই wired ────────────────────────────────
 console.log("\n── D. wiring guards (no silent drift) ──");
-const httpSrc = readFileSync(join(import.meta.dirname ?? ".", "src/http_server.ts"), "utf8");
+// বাংলা মন্তব্য: /clients route এখন src/http/client_routes.ts-এ — wiring guard পুরো HTTP surface পড়ে।
+const httpDir = join(import.meta.dirname ?? ".", "src/http");
+const httpSrc = [join(import.meta.dirname ?? ".", "src/http_server.ts"), ...readdirSync(httpDir).filter((f) => f.endsWith(".ts")).map((f) => join(httpDir, f))]
+  .map((f) => readFileSync(f, "utf8"))
+  .join("\n");
 check("admin-only route-এ step-up gate আছে", httpSrc.includes("step_up_required"));
 check("HTTP /clients role validation ল্যাডার থেকে", httpSrc.includes("ROLE_LADDER as readonly string[]"));
 check("purono ৩-role literal আর নেই", !/\["viewer", "agent", "admin"\]/.test(httpSrc));
