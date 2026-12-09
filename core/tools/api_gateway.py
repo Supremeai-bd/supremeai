@@ -1,6 +1,8 @@
 import asyncio
 import os
+import re
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -33,14 +35,29 @@ class GatewayRequest(BaseModel):
     headers: dict[str, str] | None = None
 
 
+_MAKE_HOST_RE = re.compile(r"^(?:[a-z0-9-]+\.)+(?:make|integromat)\.com$")
+
+
 class InternalGateway:
     def __init__(self):
         pass
 
     def trigger_make_webhook(self, webhook_url: str, payload: dict[str, Any]) -> dict[str, Any]:
         logger.info("Triggering Make.com webhook")
+        parsed = urlparse(str(webhook_url or "").strip())
+        host = (parsed.hostname or "").lower()
+        if (
+            parsed.scheme != "https"
+            or parsed.username
+            or parsed.password
+            or parsed.port is not None
+            or not _MAKE_HOST_RE.fullmatch(host)
+            or ".." in parsed.path
+        ):
+            return {"success": False, "error": "Invalid Make.com webhook URL"}
+        safe_url = f"https://{host}{parsed.path}"
         try:
-            response = httpx.post(webhook_url, json=payload, timeout=10.0)
+            response = httpx.post(safe_url, json=payload, timeout=10.0, follow_redirects=False)
             return {"success": response.is_success, "response": response.text}
         except Exception as exc:
             return {"success": False, "error": str(exc)}
