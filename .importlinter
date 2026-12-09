@@ -107,14 +107,12 @@ allow_indirect_imports = false
 # আগে একই ধরনের প্রমাণ লাগবে — এটি fail-closed ratchet, allowlist নয়।
 ignore_imports =
     core.tests.test_audit_regressions -> gateway.tests.api._route_introspection
-    # Audit 2026-12-07: once `browser` became a root package (Contract 4), this
-    # indirect chain surfaced — core.tools.browser.web_scraper -> browser.runtime
-    # .content_screen -> gateway.prompt_injection. The honest fix is to move
-    # prompt_injection (72 lines, stdlib-only, pure domain logic) to
-    # core/security/ and re-point its 5 importers; that is a separate commit.
-    # Declared THE CHAIN (not the whole pair) so any new browser->gateway import
-    # still fails. Mirrors the core.tests fixture exception above.
-    browser.runtime.content_screen -> gateway.prompt_injection
+    # Audit 2026-12-07 (Batch 3c): prompt_injection was moved from gateway/ to
+    # core/security/ (72 lines, stdlib-only, pure domain logic) and all 6
+    # importers re-pointed — so the declared chain that used to live here
+    # (browser.runtime.content_screen -> gateway.prompt_injection) is GONE, not
+    # excused. No exception is needed any more: browser may not reach gateway at
+    # all, so the honest pin is simply the absence of this entry.
 
 # --- Contract 4: browser domain must not reach core private internals --------
 # Audit 2026-12-07 (Batch 1.3). The browser worker is a satellite runtime that
