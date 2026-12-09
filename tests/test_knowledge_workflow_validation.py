@@ -13,7 +13,15 @@ WORKFLOW = ROOT / '.github/workflows/unified-pipeline.yml'
 def workflow_step():
     text = WORKFLOW.read_text(encoding='utf-8')
     step = text.split('      - name: Validate legacy shared knowledge (no storage)\n', 1)[1]
-    return textwrap.dedent(step.split('        run: |\n', 1)[1])
+    body = step.split('        run: |\n', 1)[1]
+    # বাংলা: শুধু এই স্টেপের run-ব্লক (১০-স্পেস ইনডেন্ট) — আগে ফাইলের বাকি সবটা bash-এ
+    # যেত, পরের কোনো স্টেপ-নামে '(' এলেই syntax error (rc=2) দিত।
+    lines = []
+    for line in body.splitlines(keepends=True):
+        if line.strip() and not line.startswith(' ' * 10):
+            break
+        lines.append(line)
+    return textwrap.dedent(''.join(lines))
 
 
 def invoke(tmp_path, *, subject, share='', issue='', fail_on=''):
