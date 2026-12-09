@@ -4,7 +4,7 @@
  * কিছু না করেই `success:true, provenance:'edge-adapter'` দিত; safety-mode/thresholds POST কিছু সংরক্ষণ
  * না করেই সফল বলত; আর release-gate কিছু যাচাই না করতে পারলেও `GO` দিত।
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createEdgeGatewayApp } from '../app';
 import { releaseGateVerdict } from './controlPlane';
 
@@ -85,7 +85,14 @@ describe('releaseGateVerdict', () => {
     expect(releaseGateVerdict([live(true), unknown])).toBe('DEGRADED');
     expect(releaseGateVerdict([])).toBe('DEGRADED');
   });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('release-gate route with every evidence source offline reports DEGRADED', async () => {
+    // বাংলা মন্তব্য: GitHub/Render evidence helper-গুলো global fetch ব্যবহার করে — CI-তে নেটওয়ার্ক থাকায়
+    // আসল ডেটা (আসল drift সহ) আসত। হারমেটিক রাখতে global fetch-ও অফলাইন।
+    vi.stubGlobal('fetch', offlineFetch);
     const { status, body } = await call('release-gate', 'GET');
     expect(status).toBe(200);
     expect(body.verdict).toBe('DEGRADED');
