@@ -85,61 +85,6 @@ const DEFAULT_SCHEMA_TABLES = [
   },
 ];
 
-const DEFAULT_GATEWAY_ROUTES = [
-  {
-    id: 'route-spark',
-    modelId: 'supreme-spark',
-    displayName: 'SupremeAI Spark',
-    primaryProvider: 'Gemini Web Relay',
-    fallbackProvider: 'OpenRouter Free',
-    autoFailoverActive: true,
-    requestsPerMin: 0,
-    errorRatePercent: 0,
-    costPer1MIn: 0.0,
-    costPer1MOut: 0.0,
-    customerPricePer1M: 0.0,
-  },
-  {
-    id: 'route-core',
-    modelId: 'supreme-core',
-    displayName: 'SupremeAI Core',
-    primaryProvider: 'Gemini Flash',
-    fallbackProvider: 'OpenRouter Standard',
-    autoFailoverActive: true,
-    requestsPerMin: 0,
-    errorRatePercent: 0,
-    costPer1MIn: 0.08,
-    costPer1MOut: 0.24,
-    customerPricePer1M: 0.35,
-  },
-  {
-    id: 'route-reason',
-    modelId: 'supreme-reason',
-    displayName: 'SupremeAI Reason',
-    primaryProvider: 'Gemini Pro Thinking',
-    fallbackProvider: 'DeepSeek R1',
-    autoFailoverActive: true,
-    requestsPerMin: 0,
-    errorRatePercent: 0,
-    costPer1MIn: 0.4,
-    costPer1MOut: 0.9,
-    customerPricePer1M: 1.25,
-  },
-  {
-    id: 'route-deep',
-    modelId: 'supreme-deep',
-    displayName: 'SupremeAI Deep',
-    primaryProvider: 'Deep Research Pipeline',
-    fallbackProvider: 'Web + LLM Synthesis',
-    autoFailoverActive: true,
-    requestsPerMin: 0,
-    errorRatePercent: 0,
-    costPer1MIn: 0.6,
-    costPer1MOut: 1.2,
-    customerPricePer1M: 1.75,
-  },
-];
-
 /**
  * বাংলা মন্তব্য (Admin Step 1): প্রতিটি অ্যাডমিন write — সফল/ব্যর্থ/প্রত্যাখ্যাত —
  * সার্ভার-সাইডে `audit_logs`-এ রেকর্ড হয়।
@@ -383,32 +328,24 @@ async function handleAdminRequest(
   if (isSchemaParitySync) {
     return notWired(request, 'Schema sync');
   }
+  // বাংলা মন্তব্য: আগে gateway-তে রুটটা না থাকলেও স্থির ক্যাটালগ + `gatewayStatus:'healthy'` + শূন্য traffic
+  // দিত — কিছু না মেপেই "সুস্থ"। এখন সৎ 501।
   if (path === '/api/admin/llm-gateway') {
-    return jsonEdgeResponse(
-      {
-        routes: DEFAULT_GATEWAY_ROUTES,
-        gatewayStatus: 'healthy',
-        traffic: { totalRequests: 0, rpm: 0, errorRatePercent: 0 },
-      },
-      200,
-      request
-    );
+    return notWired(request, 'Live LLM gateway routing');
   }
   const isWrite = request.method !== 'GET' && request.method !== 'HEAD';
   if (isWrite && path.startsWith('/api/admin/llm-gateway/')) {
     return notWired(request, 'Changing gateway routing or pricing');
   }
+  // বাংলা মন্তব্য: GET-এ আগে `success:true` + খালি তালিকা ("কিছু নেই") দিত, অথচ কোনো উৎসই নেই।
   if (path.startsWith('/api/admin/customers/')) {
-    if (isWrite) return notWired(request, 'This customer action');
-    return jsonEdgeResponse({ success: true, customers: [] }, 200, request);
+    return notWired(request, isWrite ? 'This customer action' : 'Customer details');
   }
   if (path.startsWith('/api/admin/security/block-ip/')) {
-    if (isWrite) return notWired(request, 'Blocking or unblocking an IP');
-    return jsonEdgeResponse({ success: true, blockedIps: [] }, 200, request);
+    return notWired(request, isWrite ? 'Blocking or unblocking an IP' : 'Blocked-IP details');
   }
   if (path.startsWith('/api/admin/providers/')) {
-    if (isWrite) return notWired(request, 'This provider action');
-    return jsonEdgeResponse({ success: true, providers: [] }, 200, request);
+    return notWired(request, isWrite ? 'This provider action' : 'Provider details');
   }
   if (isWrite && path.startsWith('/api/admin/swarm/')) {
     return notWired(request, 'This agent worker action');

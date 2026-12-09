@@ -29,6 +29,14 @@ FORMER_FAKES = [
     ("POST", "/api/admin/providers/probe"),
     ("POST", "/api/admin/infisical/sync"),
     ("GET", "/api/admin/infisical/vault-keys"),
+    ("GET", "/api/llm-gateway/latency"),
+    ("GET", "/api/admin/audit"),
+    ("GET", "/api/admin/security"),
+    ("POST", "/api/admin/security/block-ip"),
+    ("GET", "/api/admin/swarm"),
+    ("GET", "/api/admin/queue"),
+    ("GET", "/api/admin/providers"),
+    ("POST", "/api/admin/providers/probe-all"),
 ]
 
 
@@ -97,3 +105,29 @@ def test_control_plane_overview_has_no_fabricated_diagnose(client):
     res = client.get("/api/admin/control-plane/overview")
     assert res.status_code == 200, res.text
     assert res.json()["latestDiagnose"] is None
+
+
+def test_control_plane_overview_counts_are_real_or_unknown(client, monkeypatch):
+    # বাংলা: takeover/bridge-এর উৎস নেই → null (জাল 0 নয়); HITL সংখ্যা আসল কিউ থেকে।
+    monkeypatch.setattr(fc, "_pending_hitl", {"a": {"status": "pending"}, "b": {"status": "approved"}})
+    body = client.get("/api/admin/control-plane/overview").json()
+    assert body["pendingHitlCount"] == 1
+    assert body["activeTakeoversCount"] is None
+    assert body["unclaimedBridgeCount"] is None
+
+
+@pytest.mark.parametrize("guess", ["admin", "njel.com.bd", ""])
+def test_admin_passkey_verify_has_no_hardcoded_backdoor(client, monkeypatch, guess):
+    monkeypatch.setenv("ADMIN_PASSKEY", "configured-secret-passkey")
+    for name in ("SUPREMEAI_ADMIN_LOGIN_PASSWORD", "MCP_ADMIN_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    assert client.post("/api/admin/auth/verify", json={"passkey": guess}).json()["verified"] is False
+    assert client.post("/api/admin/auth/verify", json={"passkey": "configured-secret-passkey"}).json()["verified"] is True
+
+
+def test_admin_passkey_verify_fails_closed_when_unconfigured(client, monkeypatch):
+    for name in ("ADMIN_PASSKEY", "SUPREMEAI_ADMIN_LOGIN_PASSWORD", "MCP_ADMIN_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    res = client.post("/api/admin/auth/verify", json={"passkey": "admin"})
+    assert res.status_code == 503
+    assert "verified" not in res.json()

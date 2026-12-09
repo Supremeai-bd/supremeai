@@ -121,3 +121,26 @@ describe('control-plane HITL via the gateway queue', () => {
     expect(typeof t.requestedBy.toLowerCase()).toBe('string');
   });
 });
+
+describe('control-plane overview counts are real or unknown — never a fabricated "all clear"', () => {
+  it('pendingHitlCount counts only pending tickets from the real gateway queue; takeovers/bridge are unknown', async () => {
+    const gw = gateway({ [LIST]: queueOk }); // other probes (GitHub, mesh) fail offline and stay best-effort
+    const { status, body } = await call(gw.fetchImpl, 'overview');
+    expect(status).toBe(200);
+    expect(body.pendingHitlCount).toBe(1); // h1 pending, h2 indeterminate
+    expect(body.activeTakeoversCount).toBeNull();
+    expect(body.unclaimedBridgeCount).toBeNull();
+    expect(gw.calls.find((c) => c.url === `${GATEWAY}/api/admin/control-plane/hitl`)?.auth).toBe('Bearer admin-jwt');
+  });
+
+  it.each([
+    ['unreachable', {}],
+    ['answering 503', { [LIST]: () => Response.json({ detail: 'down' }, { status: 503 }) }],
+    ['answering a malformed body', { [LIST]: () => Response.json({ status: 'ok' }) }],
+  ])('pendingHitlCount is null (unknown), not 0, when the gateway is %s', async (_label, responses) => {
+    const gw = gateway(responses as Record<string, () => Response>);
+    const { status, body } = await call(gw.fetchImpl, 'overview');
+    expect(status).toBe(200);
+    expect(body.pendingHitlCount).toBeNull();
+  });
+});

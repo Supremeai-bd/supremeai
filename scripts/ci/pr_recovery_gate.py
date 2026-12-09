@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import subprocess  # nosec B404 - static list-argv gh CLI invocation only
 from typing import Any, Callable
 
@@ -72,7 +73,36 @@ def resolve_recovery_jobs(
         return {"recovery_mode": False, "failed_jobs": []}
 
 
+def recovery_jobs_passed(needs: dict[str, Any], recovery_jobs_csv: str) -> tuple[bool, str]:
+    """True only when every requested recovery job actually ran and succeeded.
+
+    বাংলা: skipped মানে যাচাই হয়নি — admin-hold/WAITING-এ সব job skip হলেও আগে
+    "failure নেই" দেখে hold:ci-failed সরে rank ফিরত, কোনো টেস্ট না চালিয়েই।
+    """
+    jobs = [job for job in recovery_jobs_csv.split(",") if job.strip()]
+    if not jobs:
+        return False, "no_recovery_jobs"
+    for job in jobs:
+        result = str((needs.get(job.strip()) or {}).get("result") or "missing")
+        if result != "success":
+            return False, f"{job.strip()}={result}"
+    return True, "all_recovery_jobs_succeeded"
+
+
+def verify_main() -> int:
+    try:
+        needs = json.loads(os.environ.get("NEEDS_JSON") or "{}")
+    except json.JSONDecodeError:
+        needs = {}
+    ok, reason = recovery_jobs_passed(needs if isinstance(needs, dict) else {},
+                                      os.environ.get("RECOVERY_JOBS", ""))
+    print(json.dumps({"recovery_verified": ok, "reason": reason}))
+    return 0 if ok else 1
+
+
 def main() -> int:
+    if sys.argv[1:2] == ["verify"]:
+        return verify_main()
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     branch = os.environ.get("HEAD_REF", "").strip()
     raw_labels = os.environ.get("PR_LABELS", "")

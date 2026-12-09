@@ -1137,7 +1137,7 @@ jobs:
 
   recovery-restore-rank:
     name: "Restore Queue Rank after Failed-Job Recovery"
-    if: ${{ always() && github.event_name == 'pull_request' && (needs.resolve-execution-tier.outputs.recovery_mode == 'true' || contains(github.event.pull_request.labels.*.name, 'queue:ci-pending')) && !contains(join(needs.*.result, ','), 'failure') && !contains(join(needs.*.result, ','), 'cancelled') }}
+    if: ${{ always() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.recovery_mode == 'true' && !contains(join(needs.*.result, ','), 'failure') && !contains(join(needs.*.result, ','), 'cancelled') }}
     needs: [resolve-execution-tier, fast-gate, syntax-and-governance-gate, edge-gateway-gate, codeql, runtime-readiness, render-heavy-gate-fallback]
     runs-on: ubuntu-24.04
     timeout-minutes: 3
@@ -1169,7 +1169,14 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          NEEDS_JSON: ${{ toJSON(needs) }}
+          RECOVERY_JOBS: ${{ needs.resolve-execution-tier.outputs.recovery_jobs }}
         run: |
+          # বাংলা: skipped ≠ পাস — admin-hold/WAITING-এ recovery job skip হলে hold:ci-failed থাকবে।
+          if grep -q 'def verify_main' scripts/ci/pr_recovery_gate.py && ! python3 scripts/ci/pr_recovery_gate.py verify; then
+            echo "::notice::Recovery job(s) did not all run and succeed; hold:ci-failed stays."
+            exit 0
+          fi
           python3 -m pip install --quiet PyYAML==6.0.3
           gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels/hold%3Aci-failed" >/dev/null 2>&1 || true
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue || true
