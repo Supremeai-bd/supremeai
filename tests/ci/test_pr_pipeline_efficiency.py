@@ -583,7 +583,11 @@ def test_main_refresh_can_disable_hidden_follower_drain(monkeypatch, suppress):
     assert queue.main() == 0
     assert len(calls) == (0 if suppress else 1)
     if suppress:
-        assert "--no-follower-drain" in commands("auto-update-open-prs")
+        # বাংলা: workflow এখন shared composite চালায়; তার argv-তেই no-drain বাধ্যতামূলক।
+        steps = JOBS["auto-update-open-prs"]["steps"]
+        assert any(step.get("uses") == "./.github/actions/sync-pr-queue" for step in steps)
+        action = yaml.safe_load((ROOT / ".github/actions/sync-pr-queue/action.yml").read_text())
+        assert "args=(--live-queue --consolidate --no-follower-drain)" in action["runs"]["steps"][0]["run"]
 
 
 
