@@ -38,6 +38,7 @@ from scripts.ci.ai_knowledge_exchange import (
     SHARE_MARKER_OPEN,
     extract_ai_share_packets_from_text,
 )
+from scripts.ci.gemini_embedding import generate_embedding_gemini
 from scripts.ci.supabase_rest import rest_upsert
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -288,30 +289,6 @@ def format_learned_facts(pr_num: int, role: str, knowledge: dict, title: str) ->
         })
 
     return facts
-
-
-def generate_embedding_gemini(text: str, gemini_key: str, dim: int = 768) -> Optional[List[float]]:
-    """Generate dense vector embedding via Gemini API."""
-    if not gemini_key:
-        return None
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent?key={gemini_key}"
-    payload = {
-        "content": {"parts": [{"text": text[:8000]}]},
-        "outputDimensionality": dim,
-    }
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=10) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
-            data = json.loads(resp.read().decode("utf-8"))
-            return data.get("embedding", {}).get("values")
-    except Exception as err:
-        print(f"::warning::Gemini embedding failed: {err}", file=sys.stderr)
-        return None
 
 
 def post_to_supabase(url: str, key: str, table: str, record: dict) -> bool:

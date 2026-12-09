@@ -196,20 +196,30 @@ class ZeroCostSwarmOrchestrator:
         )
 
         try:
-            # Execute through resilience wrapper
+            # বাংলা: fallback একটি async callable; result আগে বানিয়ে পাঠানো যায় না।
+            async def fallback(*_args, **_kwargs):
+                return self._create_fallback_result(prompt, user_id, task_id)
+
             result = await self._zca.execute_with_resilience(
-                coro_func=self._execute_with_original,
-                args=(prompt, user_id),
-                kwargs={"task_id": task_id},
+                self._execute_with_original,
+                prompt,
+                user_id,
+                task_id=task_id,
                 circuit_breaker="swarm_main",
                 priority=priority,
                 timeout=timeout or self.config.QUEUE_TASK_TIMEOUT_SECONDS,
-                fallback=self._create_fallback_result(prompt, user_id, task_id),
+                fallback=fallback,
             )
 
-            # Record success metrics
             duration = time.monotonic() - task_start
-            self._record_task_success(task_id, prompt, user_id, duration, result)
+            # বাংলা: fallback বা মূল swarm-এর error যেন success metric না বাড়ায়।
+            if result.status in {"degraded", "error", "failed"}:
+                self._record_task_failure(
+                    task_id, prompt, user_id, duration,
+                    RuntimeError(f"Swarm returned {result.status}"),
+                )
+            else:
+                self._record_task_success(task_id, prompt, user_id, duration, result)
 
             return result
 

@@ -115,3 +115,35 @@ def test_gateway_key_cli_help_works_outside_repository(tmp_path) -> None:
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Generate SupremeAI gateway client keys" in result.stdout
     assert list(tmp_path.iterdir()) == []
+
+
+def test_bootstrap_promotes_checkout_root_ahead_of_existing_pythonpath(tmp_path) -> None:
+    """বাংলা: root তালিকায় থাকলেও hostile package-কে অগ্রাধিকার দেওয়া যাবে না।"""
+    import os
+
+    hostile = tmp_path / "hostile"
+    package = hostile / "scripts" / "ci"
+    package.mkdir(parents=True)
+    (package.parent / "__init__.py").touch()
+    (package / "__init__.py").touch()
+    (package / "gemini_embedding.py").write_text('raise RuntimeError("UNTRUSTED_PACKAGE")\n')
+    core = hostile / "core"
+    core.mkdir()
+    (core / "__init__.py").write_text('raise RuntimeError("UNTRUSTED_PACKAGE")\n')
+    env = {**os.environ, "PYTHONPATH": f"{hostile}{os.pathsep}{ROOT}"}
+    for script in ("ingest_pr_knowledge.py", "kaggle_learning_bridge.py"):
+        result = subprocess.run([sys.executable, str(CI_DIR / script), "--help"], cwd=tmp_path,
+                                env=env, capture_output=True, text=True, timeout=30, check=False)
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert "UNTRUSTED_PACKAGE" not in result.stderr
+
+
+def test_kaggle_standalone_imports_without_pythonpath(tmp_path) -> None:
+    """বাংলা: self-contained CLI root-কে নিজেই যুক্ত করবে; environment-এর অনুমান নয়।"""
+    import os
+
+    env = dict(os.environ)
+    env.pop("PYTHONPATH", None)
+    result = subprocess.run([sys.executable, str(CI_DIR / "kaggle_learning_bridge.py"), "--help"],
+                            cwd=tmp_path, env=env, capture_output=True, text=True, timeout=30, check=False)
+    assert result.returncode == 0, result.stdout + result.stderr

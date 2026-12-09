@@ -45,6 +45,22 @@ def test_picks_highest_remaining_if_all_above_95_percent():
     assert best.source == "app-2"
 
 
+def test_failed_app_mint_logs_no_secrets_and_tries_fallback(monkeypatch, capsys):
+    def fail(*args):
+        raise RuntimeError("private-secret")
+
+    monkeypatch.setattr(gh_token_pool, "_mint_installation_token", fail)
+    candidates = gh_token_pool.collect_candidates({
+        "GITHUB_APP_ID": "123", "GITHUB_APP_INSTALLATION_ID": "456",
+        "GITHUB_APP_PRIVATE_KEY": "private-secret", "GITHUB_TOKEN": "fallback-token",
+    })
+    assert candidates == [("github-token", "fallback-token")]
+    error = capsys.readouterr().err
+    assert "app-1 token unavailable" in error
+    assert "private-secret" not in error
+    assert "fallback-token" not in error
+
+
 def test_main_github_env_masks_and_writes(tmp_path, monkeypatch, capsys):
     env_file = tmp_path / "github_env.txt"
     monkeypatch.setenv("GITHUB_ENV", str(env_file))

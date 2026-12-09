@@ -67,9 +67,8 @@ runs:
         GITHUB_APP_3_PRIVATE_KEY: ${{ inputs.app_3_private_key }}
         SELF_HEAL_PAT: ${{ inputs.pat }}
         GITHUB_TOKEN: ${{ inputs.fallback_token }}
+        ACTION_PATH: ${{ github.action_path }}
+      # বাংলা: action যে trusted checkout থেকে লোড হয়েছে, script-ও সেখান থেকেই চলবে।
       run: |
-        if [ -f "scripts/ci/gh_token_pool.py" ]; then
-          python3 scripts/ci/gh_token_pool.py --github-env
-        else
-          python3 "${{ github.action_path }}/../../../scripts/ci/gh_token_pool.py" --github-env
-        fi
+        SCRIPT_REL=scripts/ci/gh_token_pool.py
+        python3 "$ACTION_PATH/../../../$SCRIPT_REL" --github-env

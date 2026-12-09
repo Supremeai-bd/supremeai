@@ -69,6 +69,19 @@ def _eval_node(node):
     raise ValueError(f"Unsupported expression node: {type(node).__name__}")
 
 
+def _retrieved_unverified(claim: str, sources: list[str], method: str) -> dict:
+    """বাংলা: retrieval evidence নয়; entailment যাচাই না হলে সত্য দাবি নয়।"""
+    return {
+        "claim": claim,
+        "is_verified": False,
+        "confidence": 0.0,
+        "sources": sources,
+        "supporting_sources": [],
+        "evidence_status": "retrieved_unverified",
+        "method": method,
+    }
+
+
 class FactualVerifier:
     def __init__(self):
         self.search_engines = ["duckduckgo"]
@@ -102,18 +115,12 @@ class FactualVerifier:
             matches = rag_result.get("matches", [])
 
             if matches:
-                supporting = [m.get("title", "") for m in matches[:3]]
-                return {
-                    "claim": claim,
-                    "is_verified": True,
-                    "confidence": min(0.9, len(matches) * 0.3),
-                    "supporting_sources": supporting,
-                    "method": "local_rag",
-                }
+                sources = [m.get("title") for m in matches[:3] if m.get("title")]
+                return _retrieved_unverified(claim, sources, "local_rag")
             return {
                 "claim": claim,
                 "is_verified": False,
-                "confidence": 0.3,
+                "confidence": 0.0,
                 "method": "no_matches",
             }
         except Exception as e:
@@ -132,16 +139,9 @@ class FactualVerifier:
         if self._ddgs is not None:
             try:
                 results = self._ddgs.text(claim, max_results=3)
-                first = next(results)
+                first = next(iter(results))
                 href = first.get("href") or first.get("url") or ""
-                return {
-                    "claim": claim,
-                    "is_verified": True,
-                    "confidence": 0.8,
-                    "sources": [href],
-                    "supporting_sources": [href],
-                    "method": "duckduckgo_ddgs",
-                }
+                return _retrieved_unverified(claim, [href] if href else [], "duckduckgo_ddgs")
             except StopIteration:
                 return {
                     "claim": claim,
@@ -161,20 +161,12 @@ class FactualVerifier:
 
             ddg_results = web_search(claim, max_results=3)
             if ddg_results:
-                href = ddg_results[0].get("href") or ddg_results[0].get("url") or ""
                 sources = [
-                    r.get("href") or r.get("url") or ""
+                    r.get("href") or r.get("url")
                     for r in ddg_results
                     if (r.get("href") or r.get("url"))
                 ]
-                return {
-                    "claim": claim,
-                    "is_verified": True,
-                    "confidence": 0.8,
-                    "sources": sources,
-                    "supporting_sources": sources,
-                    "method": "duckduckgo_ddgs",
-                }
+                return _retrieved_unverified(claim, sources, "duckduckgo_ddgs")
         except Exception as e:
             logger.warning(f"DDGS web search failed: {e}")
 
@@ -184,15 +176,8 @@ class FactualVerifier:
                 rag_result = self.local_rag.semantic_search(claim)
                 matches = rag_result.get("matches", [])
                 if matches:
-                    supporting = [m.get("title", "") for m in matches[:3]]
-                    return {
-                        "claim": claim,
-                        "is_verified": True,
-                        "confidence": min(0.9, len(matches) * 0.3),
-                        "sources": supporting,
-                        "supporting_sources": supporting,
-                        "method": "local_rag",
-                    }
+                    sources = [m.get("title") for m in matches[:3] if m.get("title")]
+                    return _retrieved_unverified(claim, sources, "local_rag")
             except Exception as e:
                 logger.warning(f"RAG search failed in verify_with_web_search: {e}")
 
@@ -205,14 +190,7 @@ class FactualVerifier:
                     data = response.json()
                     if data.get("AbstractText"):
                         src = data.get("AbstractURL", "")
-                        return {
-                            "claim": claim,
-                            "is_verified": True,
-                            "confidence": 0.8,
-                            "sources": [src],
-                            "supporting_sources": [src],
-                            "method": "duckduckgo_api",
-                        }
+                        return _retrieved_unverified(claim, [src] if src else [], "duckduckgo_api")
         except Exception as e:
             logger.warning(f"Web search failed for claim: {claim[:50]}... error: {e}")
 

@@ -21,33 +21,49 @@ runs:
   steps:
     - name: Run Health Probes
       shell: bash
+      env:
+        PROBE_BASE: ${{ inputs.target-url }}
+        PROBE_PATHS: ${{ inputs.probe-paths }}
+        PROBE_TIMEOUT: ${{ inputs.timeout-seconds }}
+        PROBE_AUTH_TOKEN: ${{ inputs.auth-token }}
       run: |
         set -euo pipefail
-        BASE="${{ inputs.target-url }}"
-        # Strip trailing slash
-        BASE="${BASE%/}"
-        
-        if [ -z "$BASE" ]; then
-          echo "::error::target-url cannot be empty"
+        # বাংলা: expression shell source-এ নয়, env-এ আসে; input কখনো কোড নয়।
+        BASE="${PROBE_BASE%/}"
+        if [[ ! "$BASE" =~ ^https?://[^/@[:space:]?#]+(/[^[:space:]?#]*)?$ ]]; then
+          echo '::error::target-url must be an HTTP(S) base URL without credentials, query or whitespace'
           exit 1
         fi
-        
-        echo "### 🩺 Probing Health Contract: $BASE"
-        IFS=',' read -ra PATHS <<< "${{ inputs.probe-paths }}"
-        AUTH_HEADER=""
-        if [ -n "${{ inputs.auth-token }}" ]; then
-          AUTH_HEADER="-H \"Authorization: Bearer ${{ inputs.auth-token }}\""
+        if [[ ! "$PROBE_TIMEOUT" =~ ^[1-9][0-9]*$ ]]; then
+          echo '::error::timeout-seconds must be a positive integer'
+          exit 1
         fi
-        
+        if [[ "$PROBE_PATHS" =~ [[:cntrl:]] || "$PROBE_AUTH_TOKEN" =~ [[:cntrl:]] ]]; then
+          echo '::error::probe paths and auth token must not contain control characters'
+          exit 1
+        fi
+        args=(-sS -o /dev/null -w '%{http_code}' --max-time "$PROBE_TIMEOUT")
+        if [[ -n "$PROBE_AUTH_TOKEN" ]]; then
+          args+=(-H "Authorization: Bearer $PROBE_AUTH_TOKEN")
+        fi
+        IFS=',' read -ra PATHS <<< "$PROBE_PATHS"
+        count=0
         for path in "${PATHS[@]}"; do
-          clean_path="$(echo "$path" | xargs)"
-          [ -z "$clean_path" ] && continue
-          if [[ "$clean_path" != /* ]]; then
-            clean_path="/$clean_path"
+          # বাংলা: শুধু বাইরের whitespace সরাই; shell expansion পুনরায় চালাই না।
+          clean_path="${path#"${path%%[![:space:]]*}"}"
+          clean_path="${clean_path%"${clean_path##*[![:space:]]}"}"
+          [[ -z "$clean_path" ]] && continue
+          if [[ "$clean_path" =~ [[:space:][:cntrl:]] ]]; then
+            echo '::error::probe path must not contain whitespace or control characters'
+            exit 1
           fi
+          [[ "$clean_path" == /* ]] || clean_path="/$clean_path"
+          count=$((count + 1))
           URL="${BASE}${clean_path}"
           echo "Checking $URL ..."
-          HTTP_CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time "${{ inputs.timeout-seconds }}" $AUTH_HEADER "$URL" || echo "000")
+          if ! HTTP_CODE=$(curl "${args[@]}" "$URL"); then
+            HTTP_CODE=000
+          fi
           if [[ "$HTTP_CODE" =~ ^(200|204)$ ]]; then
             echo "  ✅ $clean_path -> HTTP $HTTP_CODE"
           else
@@ -55,4 +71,8 @@ runs:
             exit 1
           fi
         done
-        echo "All health probes passed successfully."
+        if [[ "$count" -eq 0 ]]; then
+          echo '::error::at least one probe path is required'
+          exit 1
+        fi
+        echo 'All health probes passed successfully.'

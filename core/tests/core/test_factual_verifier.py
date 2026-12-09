@@ -67,13 +67,11 @@ class TestFactualVerifier:
     @pytest.mark.asyncio
     async def test_verify_with_web_search(self, verifier):
         with patch.object(verifier, "_ddgs", new_callable=MagicMock) as mock_ddgs:
-            mock_gen = MagicMock()
-            mock_gen.__next__.return_value = {
+            mock_ddgs.text.return_value = iter([{
                 "title": "Test",
                 "body": "Paris is the capital of France.",
                 "href": "https://example.com",
-            }
-            mock_ddgs.text.return_value = mock_gen
+            }])
 
             result = await verifier.verify_with_web_search("What is the capital of France?")
             assert "is_verified" in result
@@ -82,9 +80,7 @@ class TestFactualVerifier:
     @pytest.mark.asyncio
     async def test_verify_with_web_search_no_results(self, verifier):
         with patch.object(verifier, "_ddgs", new_callable=MagicMock) as mock_ddgs:
-            mock_gen = MagicMock()
-            mock_gen.__next__.side_effect = StopIteration
-            mock_ddgs.text.return_value = mock_gen
+            mock_ddgs.text.return_value = iter([])
 
             result = await verifier.verify_with_web_search("Some obscure question nobody knows")
             assert result.get("is_verified") is False

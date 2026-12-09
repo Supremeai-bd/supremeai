@@ -5,6 +5,10 @@ inputs:
     description: "Python version"
     required: false
     default: "3.11"
+  checkout:
+    description: "Run checkout inside the composite (set false when the caller already checked out)"
+    required: false
+    default: "true"
   fetch-depth:
     description: "checkout fetch-depth (1 = actions/checkout default)"
     required: false
@@ -23,7 +27,9 @@ runs:
     # Pins mirror the workflow call sites this action replaces (ops-maintenance.yml):
     # checkout fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 (v5),
     # setup-python 6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 (v7).
+    # বাংলা: local action লোডের জন্য caller আগেই checkout করে; চাইলে সেটি অক্ষত রাখি।
     - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      if: ${{ inputs.checkout == 'true' }}
       with:
         fetch-depth: ${{ inputs.fetch-depth }}
         persist-credentials: ${{ inputs.persist-credentials }}
