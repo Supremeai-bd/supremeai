@@ -1137,7 +1137,7 @@ jobs:
 
   recovery-restore-rank:
     name: "Restore Queue Rank after Failed-Job Recovery"
-    if: ${{ always() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.recovery_mode == 'true' && !contains(join(needs.*.result, ','), 'failure') && !contains(join(needs.*.result, ','), 'cancelled') }}
+    if: ${{ always() && github.event_name == 'pull_request' && (needs.resolve-execution-tier.outputs.recovery_mode == 'true' || contains(github.event.pull_request.labels.*.name, 'queue:ci-pending')) && !contains(join(needs.*.result, ','), 'failure') && !contains(join(needs.*.result, ','), 'cancelled') }}
     needs: [resolve-execution-tier, fast-gate, syntax-and-governance-gate, edge-gateway-gate, codeql, runtime-readiness, render-heavy-gate-fallback]
     runs-on: ubuntu-24.04
     timeout-minutes: 3
