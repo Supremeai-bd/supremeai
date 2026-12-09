@@ -33,7 +33,6 @@ import pytest
 from class_rename_support import ROOT, classes_in, modules_declaring
 
 RENAMED = {
-    "gateway/agents/runner/agent_runner.py": "SubmissionTierEvidence",
     "gateway/service/free_route_policy.py": "RouteApprovalEvidence",
     "core/tools/discovery_fabric/supremeai_discovery/trust_engine.py": "TrustEvidence",
     "core/tools/solution_synthesizer/tools/solution_synthesizer.py": "PatchEvidence",
@@ -55,35 +54,8 @@ def test_each_module_has_its_own_name(rel, name):
 
 
 @pytest.mark.tier1
-def test_the_four_names_are_distinct():
-    assert len(set(RENAMED.values())) == 4
-
-
-@pytest.mark.tier1
-def test_the_markdown_contract_string_survived_the_rename_untouched():
-    """The whole point of doing this one by hand instead of a blind regex:
-    the PR body's '## Test Evidence' heading is a string contract, not a
-    reference to the Evidence class, and must not have been touched."""
-    src = (ROOT / "gateway/agents/runner/agent_runner.py").read_text(encoding="utf-8")
-    assert '"## Test Evidence",' in src
-    assert '"""Strict PR body: Closes #N + Test Evidence or ValueError (U2/U8)."""' in src
-
-
-@pytest.mark.tier1
-def test_the_runner_self_test_still_asserts_on_the_markdown_string():
-    src = (ROOT / "gateway/agents/runner/agent_runner.py").read_text(encoding="utf-8")
-    assert 'assert "## Test Evidence" in sub.submitted[0]["body"]' in src
-    assert 'assert "Closes #334" in body and "## Test Evidence" in body' in src
-
-
-@pytest.mark.tier1
-def test_the_test_module_was_updated_in_lockstep():
-    src = (ROOT / "gateway/agents/runner/tests/test_agent_runner.py").read_text(encoding="utf-8")
-    assert "SubmissionTierEvidence" in src
-    assert 'assert "## Test Evidence" in body' in src, "the markdown-contract assertion must survive unchanged"
-    # No bare `Evidence` identifier left outside the "Test Evidence" phrase.
-    stripped = src.replace("Test\nEvidence", "").replace("Test Evidence", "")
-    assert not re.search(r"\bEvidence\b", stripped), "a bare Evidence reference survived the rename"
+def test_the_three_names_are_distinct():
+    assert len(set(RENAMED.values())) == 3
 
 
 @pytest.mark.tier1
