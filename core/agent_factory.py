@@ -55,6 +55,17 @@ class DynamicAgentFactory:
             logger.warning(f"[agent-factory] knowledge recall failed (honest skip): {exc}")
             past = ""
 
+        # বাংলা (2026-12-09 reuse): refine-করা skill templates/guardsও factory
+        # prompt-এ — generic surface বলে task-filter নেই (ক্যাপ + kill-switch
+        # shared builder-এ), সবসময় reference data হিসেবে।
+        try:
+            from core.learning.skill_template_writer import render_learned_knowledge_block
+
+            learned = render_learned_knowledge_block(None)
+        except Exception as exc:
+            logger.warning(f"[agent-factory] learned-knowledge inject skipped (honest): {exc}")
+            learned = ""
+
         system_prompt = (
             "You are the SupremeAI Agent Factory. Your job is to generate a Python script that can solve the given task. "
             "The script should be self-contained and executable. "
@@ -73,6 +84,8 @@ class DynamicAgentFactory:
                 "(reuse the approach, respect the guardrails):\n"
                 f"{past}\n"
             )
+        if learned:
+            system_prompt += f"\n{learned}\n"
 
         # আগের execution_steps ভিত্তিক প্রম্পট এখন আরও জেনেরিক পাইথন স্ক্রিপ্টে পরিবর্তিত হয়েছে
         prompt = f"Create a Python script to solve this task: '{task_description}'"

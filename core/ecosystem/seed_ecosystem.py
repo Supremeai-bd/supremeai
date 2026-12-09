@@ -258,7 +258,14 @@ def seed_learned() -> tuple[int, int]:
 
 
 def seed_opportunities() -> tuple[int, int]:
-    """Surface one demo opportunity if none exist."""
+    """Surface one demo opportunity if none exist.
+
+    বাংলা (2026-12-09 fix): আগে ``list_opportunities(include_archived=True, ...)`` —
+    kwarg ছিল না → TypeError try-এর বাইরে → standalone lifespan-এ "seed failed";
+    আর ``LearningOpportunity(capability_hint/gap_description/predicted_value/
+    predicted_effort)`` — model-এর আসল ফিল্ড ``requirement`` (migration SSOT),
+    বাকিগুলো অন্য কোনো field-এ নেই → ValidationError → সবসময় (0, 0)।
+    """
     loop = get_learning_loop()
     existing = loop.list_opportunities(include_archived=True, limit=10)
     if existing:
@@ -266,10 +273,11 @@ def seed_opportunities() -> tuple[int, int]:
     try:
         loop.surface_opportunity(
             LearningOpportunity(
-                capability_hint="PDF → structured JSON",
-                gap_description="No native PDF→JSON capability; users submit ad-hoc requests.",
-                predicted_value=0.7,
-                predicted_effort=2.5,
+                requirement=(
+                    "PDF → structured JSON: no native capability; "
+                    "users submit ad-hoc requests."
+                ),
+                usefulness="high",
                 stage=LearningStage.CAPABILITY_OPPORTUNITY,
             )
         )
