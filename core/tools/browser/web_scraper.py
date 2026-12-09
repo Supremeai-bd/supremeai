@@ -49,12 +49,36 @@ _TIMEOUT = 15.0
 _USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
 
+def _is_known_threat(url: str) -> bool:
+    """Advisory threat-feed membership (#1990) — fail-open, never raises.
+
+    TTL-gated refresh (6h); dead feed keeps serving the previous snapshot
+    (or "unknown" → False). Mirrors the canonical scraper's guard.
+    """
+    try:
+        from core.security.url_threat_feed import ensure_fresh, is_known_threat
+
+        ensure_fresh()
+        return bool(is_known_threat(url))
+    except Exception:  # noqa: BLE001 — advisory layer must never break fetch
+        logger.debug("_is_known_threat: advisory check suppressed", exc_info=True)
+        return False
+
+
 class WebScraper:
     def fetch_page(self, url: str) -> dict[str, Any]:
         logger.info(f"Fetching page: {url}")
         return self._fetch_with_redirects(url, hops_left=_MAX_REDIRECTS)
 
     def _fetch_with_redirects(self, url: str, hops_left: int) -> dict[str, Any]:
+        # Advisory first (cheap membership, no DNS) then SSRF (#1990).
+        if _is_known_threat(url):
+            logger.warning(f"Threat-feed advisory block: {url}")
+            return {
+                "success": False,
+                "error": "Threat feed check failed: known malware/phishing URL (URLhaus/OpenPhish advisory)",
+                "url": url,
+            }
         if not is_safe_url(url):
             logger.error(f"SSRF Attempt Blocked: {url}")
             return {
@@ -78,6 +102,13 @@ class WebScraper:
                                 "url": current,
                             }
                         next_url = urljoin(current, location)
+                        if _is_known_threat(next_url):
+                            logger.warning(f"Threat-feed advisory block (redirect hop): {next_url}")
+                            return {
+                                "success": False,
+                                "error": "Threat feed check failed on redirect target (known malware/phishing URL)",
+                                "url": next_url,
+                            }
                         # Never let a redirect walk us into unvalidated space.
                         if not is_safe_url(next_url):
                             logger.error(f"SSRF Attempt Blocked (redirect hop): {next_url}")

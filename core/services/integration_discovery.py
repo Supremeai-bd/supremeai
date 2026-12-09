@@ -213,6 +213,26 @@ class IntegrationDiscoveryService:
                 "error": "A valid http(s) URL is required",
             }
 
+        # বাংলা (#1990): advisory threat-feed gate DNS-এর আগে — জানা
+        # ম্যালওয়্যার/ফিশিং হোস্ট প্রোবই করা হয় না; ফিড অপ্রাপ্য হলে fail-open।
+        try:
+            from core.security.url_threat_feed import ensure_fresh_async, is_known_threat
+
+            await ensure_fresh_async()
+            threat_blocked = is_known_threat(base_url)
+        except Exception:  # noqa: BLE001 — advisory must never break discovery
+            threat_blocked = False
+        if threat_blocked:
+            logger.warning(f"[IntegrationDiscovery] threat-feed advisory block: {base_url}")
+            return {
+                "id": "",
+                "name": "",
+                "type": "unknown",
+                "status": "failed",
+                "capabilities": [],
+                "error": "এই URL জানা ম্যালওয়্যার/ফিশিং ফিডে আছে (URLhaus/OpenPhish advisory)",
+            }
+
         try:
             _assert_public_host(base_url)
         except SSRFBlockedError as exc:
