@@ -51,8 +51,9 @@ async def test_real_search_evidence_path_is_preserved():
     result = await verifier.verify_with_web_search("Paris and France")
     assert result["method"] == "duckduckgo_ddgs"
     assert result["sources"] == ["https://example.com/evidence"]
-    assert result["is_verified"] is True
-    assert result["confidence"] < 1.0
+    assert result["supporting_sources"] == []
+    assert result["is_verified"] is False
+    assert result["confidence"] == 0.0
 
 
 @pytest.mark.parametrize("prompt,expected", [

@@ -36,18 +36,8 @@ OWNER QUIRKS documented (never patched, wire-first):
    contains "queue") can never reach the timeout-tuning branch; only a
    parameter named with "timeout" but without "queue" can. Covered with such
    a name.
-6. ZeroCostOrchestrator.execute_with_resilience calls
-   `enqueue(coro_func=..., args=args, kwargs=kwargs, ...)` — but
-   InProcessAsyncQueue.enqueue's real signature is
-   `(coro_func, *args, priority, task_id, timeout, max_retries, metadata,
-   callback, **kwargs)` with NO args=/kwargs= parameters, so both land in
-   **kwargs and every task is invoked as `coro_func(args=(...), kwargs={...})`.
-   Any coroutine that does not accept those two keyword names (including
-   zero-arg ones) raises TypeError after exhausting retries. Tests cover the
-   de-facto contract (**kw coroutines receive the injected pairs) and the
-   realistic breakage (zero-arg coro -> TypeError), and the PR body carries
-   the one-line owner fix candidate
-   (`enqueue(coro_func, *args, priority=priority, timeout=timeout, **kwargs)`).
+6. #1946: queue forwarding now preserves the callback's actual arguments;
+   strict zero-argument and mixed positional/keyword coroutines are tested below.
 """
 
 from __future__ import annotations
@@ -1144,16 +1134,15 @@ async def test_get_circuit_breaker_caches_and_forwards_kwargs():
     assert o.get_circuit_breaker("other") is not b1
 
 
-async def test_execute_with_resilience_injects_args_kwargs_pairs():
-    # quirk 6: the **kw coroutine receives the (args, kwargs) pairs as keywords
+async def test_execute_with_resilience_forwards_args_kwargs():
     o = make_orchestrator(GRACEFUL_SHUTDOWN_TIMEOUT=1.0)
     await o.initialize()
 
-    async def flexible(**kw):
-        return ("ok", kw["args"], kw["kwargs"])
+    async def work(a, *, b):
+        return ("ok", a, b)
 
-    result = await o.execute_with_resilience(flexible, 2, b=3)
-    assert result == ("ok", (2,), {"b": 3})
+    result = await o.execute_with_resilience(work, 2, b=3)
+    assert result == ("ok", 2, 3)
     samples = o.learning_engine._metric_samples
     assert samples["task_success"][-1][1] == 1
     assert "task_duration" in samples
@@ -1254,10 +1243,7 @@ async def test_execute_with_resilience_task_failure_without_fallback():
     await o.shutdown()
 
 
-async def test_execute_with_resilience_zero_arg_coro_breaks_on_injection():
-    # quirk 6 manifestation: a zero-arg coroutine cannot absorb the injected
-    # args/kwargs keyword pairs -> TypeError inside the worker (after retries)
-    # is wrapped into TaskFailedError, then re-raised by the TaskFailedError arm
+async def test_execute_with_resilience_zero_arg_coro_succeeds():
     o = make_orchestrator(GRACEFUL_SHUTDOWN_TIMEOUT=1.0)
     await o.initialize()
     breaker = o.get_circuit_breaker("svc")
@@ -1265,10 +1251,9 @@ async def test_execute_with_resilience_zero_arg_coro_breaks_on_injection():
     async def work():
         return "x"
 
-    with pytest.raises(zc.TaskFailedError, match="args"):
-        await o.execute_with_resilience(work, circuit_breaker="svc")
-    assert breaker.metrics.failed_requests == 1
-    assert "task_failure" in o.learning_engine._metric_samples
+    assert await o.execute_with_resilience(work, circuit_breaker="svc") == "x"
+    assert breaker.metrics.successful_requests == 1
+    assert "task_success" in o.learning_engine._metric_samples
     await o.shutdown()
 
 

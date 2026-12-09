@@ -63,7 +63,9 @@ async def test_factual_verifier():
     # deterministically instead of hitting the live network.
     verifier._ddgs = _FakeDDGS()
     res = await verifier.verify_with_web_search("The capital of France is Paris")
-    assert res["is_verified"] is True
+    assert res["is_verified"] is False
+    assert res["sources"] == ["https://en.wikipedia.org/wiki/Paris"]
+    assert res["supporting_sources"] == []
 
     math_res = verifier.verify_math("2 + 2", "4")
     assert math_res["is_verified"] is True
