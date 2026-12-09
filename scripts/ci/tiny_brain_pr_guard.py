@@ -40,7 +40,7 @@ HEAVY_JOBS = {
 # সব required CI সবুজ হলে স্বয়ংক্রিয়ভাবে merge হয়।
 GATE_PATHS = {
     ".github/codeowners",
-    ".github/workflows/owner-approval.yml",
+    ".github/workflows/pr-queue-controller.yml",
     "config/owner_approvers.json",
     "scripts/ci/ai_auto_approver.py",
     "scripts/ci/landing_decision_compose.py",

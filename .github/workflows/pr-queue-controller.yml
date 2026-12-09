@@ -1,6 +1,16 @@
-name: Wake Stuck Rank-1 PR on Completed WAITING Run
+# বাংলা মন্তব্য (#1420 / Living Protocol #8 & #16): একক PR Queue Controller পাইপলাইন —
+# Owner Approval, Rank-1 WAITING Wake, এবং `queue:rank-1` Labeled Wake সব একসাথে
+# `pr-queue-refresh` সিরিয়াল লকের অধীনে চলে, যাতে কোনো রেস কন্ডিশন না হয়।
+#
+# এটি শুধু trigger — কর্তৃপক্ষ নয়। merge হবে কি না সেটি trusted-base tiny_brain_pr_guard.py
+# ঠিক করে: allowlisted owner-এর APPROVED review না থাকলে আবার `hold:owner-review`।
+# স্ক্রিপ্ট সবসময় main থেকে চলে (admin-critical gate path)।
+
+name: PR Queue Controller (Approval, Rank-1 Wake & Recovery)
 
 on:
+  pull_request_review:
+    types: [submitted]
   workflow_run:
     # বাংলা (#996): workflow_run display-name exact match; canonical নাম regression-এ বাঁধা।
     workflows: ["SupremeAI Unified CI/CD Pipeline"]
@@ -8,11 +18,62 @@ on:
   pull_request:
     types: [labeled]
 
-concurrency:
-  group: rank1-wake-${{ github.event.workflow_run.id || github.event.pull_request.number }}
-  cancel-in-progress: true
+permissions: {}
 
 jobs:
+  release-owner-hold:
+    name: "Release owner hold on approval"
+    if: >-
+      github.event_name == 'pull_request_review' &&
+      github.event.review.state == 'approved' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (contains(github.event.pull_request.labels.*.name, 'hold:owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:rank-1'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: pr-queue-refresh
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
+      - name: Install queue parser
+        # বাংলা: main সরে গেলে Rank-1 waker (sync_pr_queue_labels.py) চলে — live queue পড়তে PyYAML।
+        run: python3 -m pip install 'PyYAML==6.0.3'
+      - name: Verify owner and release the hold
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REVIEWER: ${{ github.event.review.user.login }}
+        run: python3 scripts/ci/owner_approval.py approved --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
+      - name: Restore queue rank labels
+        # বাংলা (PR অটোমেশন ধাপ ৩): hold সরার পর PR সাথে সাথে queue-তে ফেরে (queue:rank-N) —
+        # পরের PR/main-push sync-এর অপেক্ষা নয়। approved() শুধু hold সরায়; rank ফেরানো এই step-এর কাজ।
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+        run: python3 scripts/ci/sync_pr_queue_labels.py --live-queue || true
+
   wake-rank1-if-skipped:
     name: "Wake Rank-1 PR if WAITING run just completed"
     if: >-
@@ -34,7 +95,6 @@ jobs:
       - name: Rerun Rank-1 or select a completed waiting queue refresh
         id: completion
         env:
-          # বাংলা মন্তব্য (exception): প্রথম ধাপ actions/checkout-এর আগে চলে; চেকআউটের পরের refresh ধাপে select-gh-token ওয়্যার করা আছে।
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
           # বাংলা: GITHUB_TOKEN push CI trigger করে না; consolidation শুধু push-যোগ্য PAT-তে।
           CAN_CONSOLIDATE: ${{ secrets.SELF_HEAL_PAT != '' || secrets.SYNC_PAT != '' }}
@@ -165,7 +225,7 @@ jobs:
     # বাংলা মন্তব্য (#1493): read-only observer; কোনো deploy/maintenance gate নয়।
     if: always()
     continue-on-error: true
-    needs: [wake-rank1-if-skipped, wake-rank1-on-labeled]
+    needs: [release-owner-hold, wake-rank1-if-skipped, wake-rank1-on-labeled]
     # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
