@@ -499,3 +499,164 @@ Plan লিখেছিল: *"`src/**` পুরো বাদ দিলে cross
 দ্বিতীয়টা বিশেষভাবে গুরুত্বপূর্ণ: `fnmatch`-এর `*` slash অতিক্রম করে, ফলে
 `**/node_modules/**` top-level `node_modules/`-কে ধরতে পারে না — এই ভুলটা
 প্রথম প্রয়াসেই হয়েছিল, আর এখন টেস্ট সেটা ধরে।
+
+## ১৪. Batch 3c — বাকি پنجটি খাত বন্ধ (বাস্তবায়িত)
+
+§১৩-এর পর যা "বাকি" বলে তালিকা করা হয়েছিল, তার পাঁচটিই এই ধাপে করা হলো —
+প্রতিটির সাথে এমন প্রমাণ যেটা সত্যিই fail করতে পারে।
+
+### ১৪.১ `prompt_injection.py` — declared exception নয়, আসল fix
+
+`.importlinter`-এ একটা declared chain ছিল: `browser.runtime.content_screen ->
+gateway.prompt_injection`। অর্থাৎ Contract 4 (browser → core internals নিষিদ্ধ)
+একটা ছিদ্র দিয়ে "pass" করছিল।
+
+প্ল্যানেই লেখা ছিল আসল fix: ফাইলটা `core/security/`-তে সরানো (৭২ লাইন,
+stdlib-only, pure)। এখন:
+
+- `gateway/prompt_injection.py` → `core/security/prompt_injection.py`
+- ৬টি importer re-pointed (`browser/runtime/content_screen.py`,
+  `gateway/service/epistemic_router.py`, `gateway/service/moderation.py`,
+  `core/evaluation/swe_benchmark/ci_gate.py`, ২টি test)
+- `.importlinter`-এর declared exception **তুলে দেওয়া হয়েছে** — এখন Contract 4
+  সত্যিই পাস করে, কোনো ছিদ্র ছাড়া।
+
+### ১৪.২ `mcp_audit_events` — টেবিল ছিল, writer ছিল না
+
+এটাই ছিল সবচেয়ে গুরুতর। মডেল, alembic migration, hash-chain verifier — সব
+ছিল, কিন্তু `MCPAuditChainStore.append()` **শুধু নিজের unit test থেকেই** ডাকা হতো।
+অর্থাৎ "tamper-evident audit chain" একটা ফাঁকা টেবিল নিখুঁতভাবে verify করছিল।
+
+এখন `core/mcp_audit.py`-এর `log()` (যে path দিয়ে প্রতিটি MCP tool call যায়)
+চেইনে append করে — তিন স্তরে: file log, Supabase rollup, আর **authoritative**
+hash chain। চেইন write কখনো tool call ভাঙে না, কিন্তু **চুপচাপও ব্যর্থ হয় না**
+(প্রথমবার WARNING, পরে debug — যাতে DB ডাউন থাকলে log flood না হয়)।
+
+**এই কাজটা একটা লুকানো bug উন্মোচন করেছে:** chain-এ append হলো read-then-write
+(আগের `entry_hash` পড়ে তার উপর hash বানানো), আর কোনো lock ছিল না। মাপা: ৫টি
+concurrent append → **২টি row, দুটোই `prev_hash=""`** — চেইন forked, অর্থাৎ
+tamper-evidence একেবারেই নষ্ট। per-tenant `asyncio.Lock` যোগ করা হয়েছে;
+এখন ৫টি append → ৫টি row, একটাই genesis।
+
+### ১৪.৩ `mcp-control-plane → core` — Contract 5, যা শুধু কাগজে ছিল
+
+`.importlinter` এটা দেখতে পায় না (আলাদা TS package)। নতুন
+`scripts/ci/mcp_boundary_guard.py`: TS/JS import, require, dynamic import,
+`@core/` alias — সব পথে `core/`-গামী import খোঁজে। মন্তব্য ও স্ট্রিং অটুট থাকে
+(একটা naive `//` stripper `https://…/core/z`-এর পরের আসল import গিলে ফেলত —
+সেটার নিজস্ব test আছে)। `run_all_guards`-এ wired, `--self-test` সহ।
+
+**আজকের মাপ: ১৯২টি ফাইল, ০ লঙ্ঘন।** planted import দিয়ে প্রমাণিত: **rc=1**।
+
+### ১৪.৪ `/mcp` principal — আসল ছিদ্রটা revocation-এ ছিল
+
+তালিকায় ছিল "initialize-এ principal live re-read"। যাচাই করে দেখা গেল
+initialize **ঠিকই** live credential দিয়ে resolve করে। কিন্তু সেশন চলাকালীন
+যে re-read হতো সেটা ছিল:
+
+```ts
+getClient(id) ?? cachedClient      // ← এখানেই ছিদ্র
+```
+
+`getClient` revoke হওয়া row-ও ফেরত দিত, তাই `??` একটা **revoked client-কে
+পুনরুজ্জীবিত** করত। মানে: registry বলছে "revoked", অথচ SSE/`/mcp` সেশন তার
+পুরোনো role নিয়ে চলছে — ঠিক যে fail-closed আচরণ Contract #48 দাবি করে, তার
+উল্টো। `getClient(id, { strict: true })` যোগ করা হয়েছে (status + expiry
+predicate), আর দুই call site-ই strict।
+
+### ১৪.৫ PR net-LOC — "policy" বলতে কোথাও মানতে হবে
+
+§১০.৬-এ সিদ্ধান্ত ছিল: hard gate নয়, label policy। কিন্তু কোনো লেবেল-লজিক
+ছিল না, তাই ওটা শুধু দলিল ছিল। এখন `pr_github_status_labels.py`-এ:
+
+- `pr_net_loc()` — **net** (additions − deletions), missing data = unknown ≠ zero
+- `LARGE_PR_NET_LOC_THRESHOLD = 400`
+- বড় PR `hold:owner-review`-এ যায় — **ব্লক হয় না**, কিন্তু চুপচাপ merge-ও হয় না
+
+বড় refactor যেটা কোড সরায় কিন্তু বাড়ায় না (net 0) শাস্তি পায় না।
+
+### ১৪.৬ প্রমাণ — প্রতিটি mutation ধরা পড়ে
+
+| mutation | ফল |
+|---|---|
+| `prompt_injection` কে `gateway/`-এ ফেরত | `import_contract_guard` লাল (declared exception আর নেই) |
+| `log()` থেকে chain append সরানো | **৪টি** sink test fail |
+| per-tenant lock সরানো | **৩টি** test fail (forked chain) |
+| `getClient` strict mode সরানো | TS `AssertionError: strict must refuse a pending client` |
+
+### ১৪.৭ রসিদ
+
+`run_all_guards --jobs 4` → **137/137** (আগে ১৩৫; +২ নতুন boundary guard)।
+Python test ৮৩ pass, TS `test:client_registry` pass, `tsc --noEmit` clean।
+
+`test_parity_guard` main-এ আগে থেকেই লাল ছিল (`gemini_embedding.py`-এর test
+ছিল না) — ধরা পড়ল, ঠিক হলো।
+
+## ১৫. W9 — mirror সংকোচন: ১৮ MB → ১.৩ MB (৮৭% কম)
+
+§১৩.৪-এ যা "owner go/no-go ছাড়া বাকি" ছিল, সেটাই এখন সম্পন্ন। owner (user)
+এই session-এ স্পষ্ট **"go"** দিয়েছেন।
+
+### ১৫.১ সিদ্ধান্ত — শুধু contract নয়, docs সহ
+
+প্রাথমিক প্রস্তাব ছিল `packages/** + functions/**` (১২০ ফাইল)। বাস্তবে প্রয়োগ
+করতে গিয়ে একটা জিনিস ধরা পড়ল যা আগের মাপে ছিল না:
+
+**মনোরেপোর doc index এই mirror-এর ভেতরে ২১টি লিংক করে।**
+`docs/master_docs/DOCUMENTATION_MASTER_INDEX.md` → `../../public-mirror/…`
+(README, SECURITY, CONTRIBUTING, docs/*.md, examples/, .github template)।
+
+শুধু `packages+functions` রাখলে `docs_link_integrity_guard` **২১টি নতুন dead
+link** নিয়ে লাল হয় — যাচাই করা। তাই scope বাড়িয়ে পূর্ণ *public surface* রাখা হলো:
+
+| রাখা হলো | ফাইল |
+|---|---|
+| `packages/**` | ৪১ |
+| `functions/**` | ৭৯ |
+| `docs/**` | ১১ |
+| `.github/**` | ১০ |
+| `examples/**` | ৭ |
+| root `*.md` (README, SECURITY, …) | ৮ |
+| **মোট** | **১৫৬** (১,২১২ → ১৫৬) |
+
+বাদ: `src/` ৭৬১ · `src-tauri/` ৯৫ · `knowledge-share/` ৯১ · `scripts/` ৪৫ ·
+`supabase/` ১৯ · `public/` ১৬ ইত্যাদি।
+
+### ১৫.২ lock-step — কেন consumer গ্লোব অপরিবর্তিত
+
+scope আর ignore-glob একসাথে নামাতে হবে (§১৩.৪)। কিন্তু `consumer` গ্লোবটাকে
+`public-mirror/{packages,functions}/**` করার চেষ্টা **দুই জায়গায় ভাঙে**:
+
+1. `build_ignores()` কমা দিয়ে join করে, আর jscpd `--ignore`-ও কমা দিয়ে ভাগ করে —
+   তাই `{packages` আর `functions}` আলাদা গ্লোব হয়ে যায় (যাচাই করা)।
+2. `mirror_drift_guard._expand()` brace expansion জানে না।
+
+তাই `consumer` = `public-mirror/**` **রাখা হয়েছে**। সেটা একটা বৈধ একক গ্লোব এবং
+রাখা tree-কেই ঠিকঠাক ঢাকে। lock-step এখন **tree-level**: tree = scope, আর
+ignore-glob = tree। ভবিষ্যতে আরও ছোট করতে হলে দুটোই আবার একসাথে নামবে।
+
+### ১৫.৩ যা ভেঙেছিল এবং ঠিক হলো
+
+`tests/ci/test_public_mirror_sync.py`-এর fixture একটা synthetic `src/app.ts` +
+root `run.sh` + root `icon.png` ব্যবহার করত — অর্থাৎ **এখন scope-এর বাইরের পথ**।
+fixture-গুলো আসল mirror পথে সরানো হলো (`packages/contracts/app.ts`,
+`functions/run.sh`, `examples/icon.png`)।
+
+`test_full_scope_is_still_the_default` মুছে `test_shipped_scope_is_the_contract_surface`
+আসছে — tripwire এখন **দুই দিকেই** কাজ করে: scope চুপচাপ চওড়া হলে, আর চুপচাপ
+আরও সরু হলে।
+
+### ১৫.৪ প্রমাণ
+
+| mutation | ফল |
+|---|---|
+| scope আবার `("**",)` করা | **৩টি** টেস্ট fail |
+| `MIRROR_ROOT_FILES` খালি করা | **৫টি** টেস্ট fail |
+
+`run_all_guards --jobs 4` → **137/137** · mirror scope ২১টি টেস্ট pass ·
+docs link ৮৪৯ অটুট · `mirror_drift_guard --strict` OK।
+
+### ১৫.৫ যা এখনো সত্যি
+
+mirror **এখনো একটা কপি** — শুধু ছোট। `push` দিক এখনও `public-mirror/`-এর রাখা
+ফাইলগুলো supremeai-public-এ ফেরত পাঠাতে পারে; ওই দিকটা অপরিবর্তিত।

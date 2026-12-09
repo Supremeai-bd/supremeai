@@ -154,6 +154,7 @@ def test_render_requires_exact_sha_or_an_eligible_successful_fallback(
 @pytest.mark.parametrize(("path", "category"), [
     (PROTECTED, "gate"), ("config/owner_approvers.json", "gate"), ("scripts/ci/merge_gate.py", "gate"),
     ("scripts/ci/gh_transport.py", "gate"), ("scripts/__init__.py", "gate"),
+    (".github/actions/sync-pr-queue/action.yml", "gate"),
     ("scripts/ci/_repo_bootstrap.py", "gate"),
     ("core/alembic_migrations/example.py", "data"), ("infrastructure/supabase/migrations/1.sql", "data"),
     ("gateway/service/keygen.py", "secret"), ("scripts/runtime/infisical_bootstrap.py", "secret"),

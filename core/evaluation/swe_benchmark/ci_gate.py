@@ -6,7 +6,7 @@
 
 Usage:
     # Baseline (human-reviewed, pinned in baseline.json):
-    python -m core.evaluation.swe_benchmark.ci_gate --detector gateway.prompt_injection \
+    python -m core.evaluation.swe_benchmark.ci_gate --detector core.security.prompt_injection \
         --baseline core/evaluation/swe_benchmark/baseline.json
 
     # Print current metrics only (no gate):
@@ -49,7 +49,7 @@ DEFAULT_FLOORS = {
 
 
 def _resolve_detector(dotted: str):
-    """Import 'module.attr' and return the callable (e.g. gateway.prompt_injection.detect_injection)."""
+    """Import 'module.attr' and return the callable (e.g. core.security.prompt_injection.detect_injection)."""
     mod_name, _, attr = dotted.rpartition(".")
     if not mod_name:
         raise ValueError(f"--detector expects 'module.attr', got {dotted!r}")
@@ -64,7 +64,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="SWE benchmark regression gate")
     parser.add_argument(
         "--detector",
-        default="gateway.prompt_injection.detect_injection",
+        default="core.security.prompt_injection.detect_injection",
         help="dotted callable: module.attr(text) -> detection result",
     )
     parser.add_argument("--baseline", default=str(BASELINE_PATH))

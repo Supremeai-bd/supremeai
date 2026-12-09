@@ -7,7 +7,7 @@ an agent's LLM context:
   * :func:`screen_scraped` — screen already-extracted plain text (the shape
     ``content_pruner`` / ``get_text`` paths yield). Normalizes zero-width
     obfuscation, then delegates the lexical core to the audited gateway
-    detector (``gateway.prompt_injection``) instead of forking a weaker copy.
+    detector (``core.security.prompt_injection``) instead of forking a weaker copy.
   * :func:`screen_page` — screen RAW HTML. Catches the payload classes plain
     text extraction silently drops or faithfully keeps: HTML comments, meta
     tag content, alt/title attribute payloads, and CSS-hidden elements
@@ -36,7 +36,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from gateway.prompt_injection import detect_injection
+from core.security.prompt_injection import detect_injection
 
 # Zero-width / soft-hyphen obfuscation ("i\u200bg\u200bnore ...") survives the
 # gateway's lexical patterns; strip it before detection.
