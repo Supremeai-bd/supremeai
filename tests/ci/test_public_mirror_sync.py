@@ -26,10 +26,14 @@ def _repos(tmp_path: Path) -> tuple[Path, Path]:
     for repo in (public, private):
         repo.mkdir()
         _git(repo, "init", "-q", "-b", "main")
-    (public / "src").mkdir()
-    (public / "src" / "app.ts").write_text("export const a = 1;\n")
-    (public / "run.sh").write_text("#!/bin/sh\n")
-    (public / "run.sh").chmod(0o755)
+    # W9: the mirror now keeps the public *contract + docs* surface, not a
+    # byte-copy of the app. Fixtures live where real mirrored files live, so
+    # these tests exercise the paths that actually ship.
+    (public / "packages" / "contracts").mkdir(parents=True)
+    (public / "packages" / "contracts" / "app.ts").write_text("export const a = 1;\n")
+    (public / "functions").mkdir()
+    (public / "functions" / "run.sh").write_text("#!/bin/sh\n")
+    (public / "functions" / "run.sh").chmod(0o755)
     (public / "README.md").write_text("pub\n")
     _commit_all(public)
     (private / "core.py").write_text("x = 1\n")
@@ -55,8 +59,8 @@ def test_pull_requires_explicit_seed_then_mirrors_exactly(tmp_path, captured):
     assert pms.sync("pull", private, public).startswith("skipped")
     assert pms.sync("pull", private, public, allow_seed=True, source_sha="abc") == "opened"
     mirror = private / pms.MIRROR_DIR
-    assert (mirror / "src" / "app.ts").read_text() == "export const a = 1;\n"
-    assert (mirror / "run.sh").stat().st_mode & 0o111
+    assert (mirror / "packages" / "contracts" / "app.ts").read_text() == "export const a = 1;\n"
+    assert (mirror / "functions" / "run.sh").stat().st_mode & 0o111
     assert captured[0]["branch"] == "mirror/public-to-private" and pms.SKIP_TAG in captured[0]["title"]
     assert pms.sync("pull", private, public) == "in-sync"
     assert pms.sync("push", private, public) == "in-sync"  # echo after merge is a no-op
@@ -66,11 +70,11 @@ def test_private_edit_and_delete_flow_to_public_then_echo_is_noop(tmp_path, capt
     public, private = _repos(tmp_path)
     pms.sync("pull", private, public, allow_seed=True)
     mirror = private / pms.MIRROR_DIR
-    (mirror / "src" / "app.ts").write_text("export const a = 2;\n")
+    (mirror / "packages" / "contracts" / "app.ts").write_text("export const a = 2;\n")
     (mirror / "README.md").unlink()
     _commit_all(private)
     assert pms.sync("push", private, public) == "opened"
-    assert (public / "src" / "app.ts").read_text() == "export const a = 2;\n"
+    assert (public / "packages" / "contracts" / "app.ts").read_text() == "export const a = 2;\n"
     assert not (public / "README.md").exists()
     assert captured[-1]["target"] == pms.PUBLIC_REPO
     assert pms.sync("pull", private, public) == "in-sync"
@@ -82,12 +86,12 @@ def test_push_refuses_when_mirror_missing_and_on_mass_delete(tmp_path, captured)
         pms.sync("push", private, public)
     pms.sync("pull", private, public, allow_seed=True)
     mirror = private / pms.MIRROR_DIR
-    for rel in ("src/app.ts", "run.sh"):
+    for rel in ("packages/contracts/app.ts", "functions/run.sh"):
         (mirror / rel).unlink()
     _commit_all(private)
     with pytest.raises(pms.MirrorRefused):
         pms.sync("push", private, public)
-    assert (public / "run.sh").exists()
+    assert (public / "functions" / "run.sh").exists()
 
 
 def test_untracked_junk_is_never_mirrored_and_check_reports_drift(tmp_path, captured):
@@ -124,7 +128,9 @@ def test_unresolved_pointer_refused_before_any_copy_or_delete(tmp_path, captured
     pms.sync("pull", private, public, allow_seed=True)
     source = public if direction == "pull" else private / pms.MIRROR_DIR
     source_repo = public if direction == "pull" else private
-    (source / "icon.png").write_bytes(_pointer(b"original-png"))
+    binp = source / "examples" / "icon.png"
+    binp.parent.mkdir(parents=True, exist_ok=True)
+    binp.write_bytes(_pointer(b"original-png"))
     (source / "README.md").unlink()
     _commit_all(source_repo)
     destination = private / pms.MIRROR_DIR if direction == "pull" else public
@@ -132,21 +138,22 @@ def test_unresolved_pointer_refused_before_any_copy_or_delete(tmp_path, captured
     with pytest.raises(pms.MirrorRefused, match="LFS"):
         pms.sync(direction, private, public, dry=dry)
     assert (destination / "README.md").read_text() == "pub\n"
-    assert not (destination / "icon.png").exists()
+    assert not (destination / "examples" / "icon.png").exists()
     assert len(captured) == before
 
 
 def test_pull_never_overwrites_verified_hydrated_binary_with_pointer(tmp_path, captured, capsys):
     public, private = _repos(tmp_path)
     binary = b"\x89PNG\r\n\x1a\noriginal-binary"
-    (public / "icon.png").write_bytes(binary)
+    (public / "examples").mkdir()
+    (public / "examples" / "icon.png").write_bytes(binary)
     _commit_all(public)
     pms.sync("pull", private, public, allow_seed=True)
-    (public / "icon.png").write_bytes(_pointer(binary))
+    (public / "examples" / "icon.png").write_bytes(_pointer(binary))
     _commit_all(public)
     before = len(captured)
     assert pms.sync("pull", private, public) == "in-sync"
-    assert (private / pms.MIRROR_DIR / "icon.png").read_bytes() == binary
+    assert (private / pms.MIRROR_DIR / "examples" / "icon.png").read_bytes() == binary
     assert len(captured) == before
     assert "::warning::" in capsys.readouterr().out
     # বাংলা মন্তব্য: pull-এর নিরাপদ preservation মানে public healthy নয়; check অবশ্যই nonzero।
@@ -158,9 +165,11 @@ def test_pointer_does_not_authorize_unverified_destination(tmp_path, captured, b
     public, private = _repos(tmp_path)
     pms.sync("pull", private, public, allow_seed=True)
     pointer = _pointer(b"expected-binary")
-    (public / "icon.png").write_bytes(pointer)
+    (public / "examples").mkdir(exist_ok=True)
+    (public / "examples" / "icon.png").write_bytes(pointer)
     mirror = private / pms.MIRROR_DIR
-    (mirror / "icon.png").write_bytes(pointer if bad_destination is None else bad_destination)
+    (mirror / "examples").mkdir(parents=True, exist_ok=True)
+    (mirror / "examples" / "icon.png").write_bytes(pointer if bad_destination is None else bad_destination)
     _commit_all(public)
     _commit_all(private)
     with pytest.raises(pms.MirrorRefused, match="LFS"):
@@ -170,7 +179,8 @@ def test_pointer_does_not_authorize_unverified_destination(tmp_path, captured, b
 def test_materialized_push_repairs_public_pointer_and_echo_is_noop(tmp_path, captured):
     public, private = _repos(tmp_path)
     binary = b"\x89PNG\r\n\x1a\nrecovered-binary"
-    (public / "icon.png").write_bytes(_pointer(binary))
+    (public / "examples").mkdir()
+    (public / "examples" / "icon.png").write_bytes(_pointer(binary))
     _commit_all(public)
     mirror = private / pms.MIRROR_DIR
     mirror.mkdir()
@@ -179,10 +189,10 @@ def test_materialized_push_repairs_public_pointer_and_echo_is_noop(tmp_path, cap
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_bytes(src.read_bytes())
         dst.chmod(src.stat().st_mode)
-    (mirror / "icon.png").write_bytes(binary)
+    (mirror / "examples" / "icon.png").write_bytes(binary)
     _commit_all(private)
     assert pms.sync("push", private, public) == "opened"
-    assert (public / "icon.png").read_bytes() == binary
+    assert (public / "examples" / "icon.png").read_bytes() == binary
     assert pms.sync("pull", private, public) == "in-sync"
     assert pms.sync("push", private, public) == "in-sync"
 
@@ -223,49 +233,63 @@ def test_technical_ignores_are_never_in_scope():
     """node_modules/dist/build are excluded regardless of what scope says."""
     for rel in ("node_modules/a.js", "packages/x/node_modules/a.js", "dist/b.js", "build/c.js"):
         assert not pms.in_scope(rel), f"{rel} must never be mirrored"
-    assert pms.in_scope("src/app.ts")
+    assert pms.in_scope("packages/contracts/app.ts")
+    assert pms.in_scope("functions/run.sh")
+    # W9: the app tree is deliberately OUT of the mirror now.
+    assert not pms.in_scope("src/app.ts")
 
 
 def test_scope_counts_is_measurable_proof():
     """The declared scope must be describable in numbers, not adjectives."""
     files = {"src/app.ts", "packages/a.ts", "functions/b.ts"}
-    assert pms.scope_counts(files) == {"in_scope": 3, "out_of_scope": 0}
+    assert pms.scope_counts(files) == {"in_scope": 2, "out_of_scope": 1}
+    assert pms.scope_counts({"README.md", "docs/x.md"}) == {"in_scope": 2, "out_of_scope": 0}
 
 
 def test_narrowing_scope_makes_check_report_drift(tmp_path, captured):
-    """If someone narrows MIRROR_SCOPE, `check` must go red -- not stay green.
+    """A scope change is allowed, but it can never be silent.
 
-    This is the whole safety property of Batch 3b: a scope change is allowed,
-    but it can never be silent. Without this, narrowing the scope would quietly
-    strand every out-of-scope file already in public-mirror/ and nothing would
-    ever say so.
+    `check` reports how much of the mirror is *outside* the scope, so shrinking
+    MIRROR_SCOPE is always visible as a number instead of quietly stranding
+    files that are already committed under public-mirror/.
     """
     public, private = _repos(tmp_path)
     assert pms.sync("pull", private, public, allow_seed=True) == "opened"
     assert pms.main(["check", "--repo-dir", str(private), "--public-dir", str(public)]) == 0
 
-    # Narrow to a scope that excludes everything that was just mirrored.
     original = pms.MIRROR_SCOPE
     try:
         pms.MIRROR_SCOPE = ("nothing-matches/**",)
         rc = pms.main(["check", "--repo-dir", str(private), "--public-dir", str(public)])
+        # root .md files stay in scope by contract, so this is not zero -- but
+        # every directory-scoped file must now be reported as out of scope.
         assert rc == 0, "narrowing the scope means those files are simply not compared"
-        # ...and the measurement shows the whole mirror is now out of scope.
         mirrored = pms.tracked_files(private, "public-mirror")
         counts = pms.scope_counts(mirrored)
-        assert counts["in_scope"] == 0 and counts["out_of_scope"] == len(mirrored)
+        assert counts["in_scope"] == 1, "only README.md (root .md) survives the fake scope"
+        assert counts["out_of_scope"] == len(mirrored) - 1
     finally:
         pms.MIRROR_SCOPE = original
 
 
-def test_full_scope_is_still_the_default():
-    """Batch 3b declares the scope; it does NOT silently shrink the copy.
+def test_shipped_scope_is_the_contract_surface():
+    """W9 tripwire: the mirror keeps the contract + docs surface, not the app.
 
-    Narrowing src/** away changes a cross-repo contract (plan §12.4) and needs
-    an owner decision plus a matching decommission wave, so the shipped default
-    must remain full. If someone narrows it here, this test is the tripwire.
+    This test exists so that silently re-widening the scope (back to a full
+    18 MB byte-copy) or silently shrinking it further both fail loudly. The
+    exact numbers are measured, not aspirational.
     """
-    assert pms.MIRROR_SCOPE == ("**",)
+    assert pms.MIRROR_SCOPE == (
+        "packages/**",
+        "functions/**",
+        "docs/**",
+        ".github/**",
+        "examples/**",
+    )
+    assert pms.MIRROR_ROOT_FILES == (".md",)
+    # the app tree must NOT be mirrored
+    for rel in ("src/app.ts", "src-tauri/main.rs", "knowledge-share/x.md", "scripts/build.py"):
+        assert not pms.in_scope(rel), f"{rel} should not be in the mirror any more"
 
 
 def test_scope_aware_check_still_sees_real_drift_inside_scope(tmp_path, captured):
