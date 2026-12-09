@@ -9,7 +9,7 @@
  * কমিট হওয়া প্যাচ ফাইলটা নিঃশব্দে নষ্ট হয়েছিল (supremeai PR #857)।
  * সমাধান: প্রতিটা body-reader-এর আগে `req.setEncoding("utf8")`।
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { PassThrough } from "node:stream";
 
 let failures = 0;
@@ -52,19 +52,26 @@ async function main(): Promise<void> {
   check("setEncoding('utf8') keeps the char intact", !fixed.includes("\uFFFD"));
   check("setEncoding('utf8') body round-trips as JSON", JSON.parse(fixed).text.endsWith("নথিভুক্ত"));
 
-  section("static guard: every body reader in src/http_server.ts decodes as UTF-8");
-  const lines = readFileSync(new URL("./src/http_server.ts", import.meta.url), "utf8").split("\n");
-  const readers = lines
-    .map((line, i) => ({ line, i }))
-    .filter(({ line }) => /\breq\.on\(\s*["']data["']/.test(line));
-  check("found body readers to guard", readers.length > 0, `found ${readers.length}`);
-  for (const { i } of readers) {
-    const window = lines.slice(Math.max(0, i - 3), i).join("\n");
-    check(
-      `http_server.ts:${i + 1} has req.setEncoding("utf8") right before req.on("data")`,
-      /req\.setEncoding\(\s*["']utf-?8["']\s*\)/.test(window)
-    );
+  // বাংলা মন্তব্য: route বডি src/http/*.ts-এ সরেছে — প্রতিটি body reader (server + route modules) গার্ডে।
+  section("static guard: every body reader in src/http_server.ts + src/http/*.ts decodes as UTF-8");
+  const httpDir = new URL("./src/http/", import.meta.url);
+  const sources = ["src/http_server.ts", ...readdirSync(httpDir).filter((f) => f.endsWith(".ts")).map((f) => `src/http/${f}`)];
+  let totalReaders = 0;
+  for (const rel of sources) {
+    const lines = readFileSync(new URL(`./${rel}`, import.meta.url), "utf8").split("\n");
+    const readers = lines
+      .map((line, i) => ({ line, i }))
+      .filter(({ line }) => /\breq\.on\(\s*["']data["']/.test(line));
+    totalReaders += readers.length;
+    for (const { i } of readers) {
+      const window = lines.slice(Math.max(0, i - 3), i).join("\n");
+      check(
+        `${rel}:${i + 1} has req.setEncoding("utf8") right before req.on("data")`,
+        /req\.setEncoding\(\s*["']utf-?8["']\s*\)/.test(window)
+      );
+    }
   }
+  check("found body readers to guard", totalReaders > 0, `found ${totalReaders}`);
 
   console.log(`\n${failures === 0 ? "PASS" : "FAIL"} — ${failures} failure(s)`);
   process.exit(failures === 0 ? 0 : 1);

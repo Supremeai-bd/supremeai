@@ -1569,12 +1569,26 @@ jobs:
           fetch-depth: 0
       - name: Check if language files changed
         id: lang_filter
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.base_ref }}
+          REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
+          # বাংলা (২০২৬-১২-০৯): queue-র Rank-1 wake PR branch-এ workflow_dispatch চালায়। আগে তখন scope ছিল না,
+          # তাই repo-জোড়া পুরনো ~৫০টা finding (PR-এ ছোঁয়াই হয়নি) gate লাল করত (#2002)। PR branch-এর dispatch-এ
+          # base = default branch; শুধু default branch-এর নিজের dispatch/schedule-এ পূর্ণ scan।
+          base="$PR_BASE"
+          if [ -z "$base" ] && [ "$EVENT" = "workflow_dispatch" ] && [ "$REF" != "refs/heads/$DEFAULT_BRANCH" ]; then
+            base="$DEFAULT_BRANCH"
+          fi
+          echo "scope_base=$base" >> "$GITHUB_OUTPUT"
+          if [ -z "$base" ]; then
             echo "should_run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" || true)
+          # diff না মিললে analysis চালাই; নিচের gate-এর diff তখন fail-closed।
+          changed=$(git diff --name-only "origin/$base...HEAD") || { echo "should_run=true" >> "$GITHUB_OUTPUT"; exit 0; }
           if [ "${{ matrix.language }}" = "python" ]; then
             if echo "$changed" | grep -qE '\.py$'; then
               echo "should_run=true" >> "$GITHUB_OUTPUT"
@@ -1605,9 +1619,12 @@ jobs:
           output: sarif-results
       - name: Fail closed on HIGH or CRITICAL CodeQL findings
         if: steps.lang_filter.outputs.should_run == 'true'
+        env:
+          SCOPE_BASE: ${{ steps.lang_filter.outputs.scope_base }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git diff --name-only "origin/${{ github.base_ref }}...HEAD" > "${{ runner.temp }}/pr-changed-files.txt" || true
+          if [ -n "$SCOPE_BASE" ]; then
+            # বাংলা: diff ব্যর্থ হলে fail-closed — খালি তালিকা মানে "কিছুই block নয়" হয়ে যেত।
+            git diff --name-only "origin/$SCOPE_BASE...HEAD" > "${{ runner.temp }}/pr-changed-files.txt"
             python3 scripts/ci/security_gate.py --sarif sarif-results --changed-files-file "${{ runner.temp }}/pr-changed-files.txt" --output "${{ runner.temp }}/codeql-security.json"
           else
             python3 scripts/ci/security_gate.py --sarif sarif-results --output "${{ runner.temp }}/codeql-security.json"
@@ -2591,9 +2608,11 @@ jobs:
       # step। base ref না পেলে guard exit 2 (fail-closed) দেয়, তাই PR-এই চালানো
       # নিরাপদ; push-এ (base নেই) চুপচাপ skip নয়, বরং skip করা হয়।
       - name: New-code budget (bloat stopped at the door)
-        if: github.event_name == 'pull_request'
+        # বাংলা (২০২৬-১২-০৯): queue-র Rank-1 wake PR branch-এ workflow_dispatch চালায় — আগে তখন budget
+        # চলতই না, তাই 336-লাইনের নতুন ফাইল (#2002) সবুজ দেখাত। PR branch-এর dispatch-এ base = default branch।
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch))
         env:
-          GITHUB_BASE_REF: ${{ github.base_ref }}
+          GITHUB_BASE_REF: ${{ github.base_ref || github.event.repository.default_branch }}
         run: |
           git fetch --no-tags --depth=50 origin "$GITHUB_BASE_REF" || true
           python scripts/ci/new_code_budget_guard.py --check
@@ -2978,6 +2997,12 @@ jobs:
       - uses: ./.github/actions/enforce-lf
       - name: Install queue parser
         run: python3 -m pip install 'PyYAML==6.0.3'
+      - name: Heal generated-file-only merge conflicts (main's copy; real conflicts untouched)
+        # বাংলা (২০২৬-১২-০৯): _INDEX.md-এর timestamp/count header-এ একসাথে বহু PR conflict করত।
+        # শুধু git চলে, PR-এর কোড নয়; অন্য কোনো ফাইলে conflict থাকলে কিছুই push হয় না। ব্যর্থতা queue থামায় না।
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ci/heal_generated_conflicts.py --repo "$GITHUB_REPOSITORY" || echo "::warning::generated-conflict heal skipped"
       - name: Reconcile PR queue, sync queue:rank-N labels & auto-consolidate Rank 3+ into Rank 2
         # বাংলা: Rank 3+ fold; follower drain নিষ্ক্রিয়, কনফ্লিক্টে queue:needs-fix।
         uses: ./.github/actions/sync-pr-queue
