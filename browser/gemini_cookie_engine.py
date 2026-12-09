@@ -65,7 +65,7 @@ async def _pooled_client(proxy: Optional[str]):
             try:
                 await old.aclose()
             except Exception:  # noqa: BLE001 — বন্ধ করার ত্রুটি পুল-ব্যবস্থাপনাকে থামায় না
-                pass
+                logger.debug("pooled client close failed", exc_info=True)
     yield client
 
 
