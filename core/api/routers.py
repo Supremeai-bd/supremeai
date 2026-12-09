@@ -18,6 +18,10 @@ ALL_ROUTERS = [
     # ---- Core & User Routes ----
     # Phase 1: formerly orphaned feature routes are now centrally registered.
     {"path": "api.routes.artifacts", "prefix": "", "is_critical": False},
+    # REAL-PREVIEW (2026-12-09): কোড-উত্তর শুধু ফাইল-লিস্ট নয় — চালু করা যায়।
+    # Artifact-এর zipped ফাইল-সেট → in-process bundle → /api/v1/preview/p/{id}
+    # (capability token) ও /studio (mini-IDE)। ইউজার-কোড সার্ভারে রান হয় না।
+    {"path": "api.routes.live_preview", "prefix": "", "is_critical": False},
     {"path": "api.routes.kernel_dispatch", "prefix": "", "is_critical": True},
     {"path": "api.routes.task_gateway", "prefix": "", "is_critical": True},
     {"path": "api.routes.browser", "prefix": "", "is_critical": False},
