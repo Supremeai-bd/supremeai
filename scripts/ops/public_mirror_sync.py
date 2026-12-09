@@ -51,8 +51,17 @@ SKIP_TAG = "[skip-mirror-sync]"
 # ignore-glob আর sync-scope একসাথে নামে। test_public_mirror_sync-এর
 # test_scope_* টেস্ট দুটোই সেটা ধরে ফেলবে।
 MIRROR_SCOPE: tuple[str, ...] = (
-    "**",
+    # W9 (2026-12-09): the mirror keeps the *public contract surface*, not a
+    # byte-copy of an 18 MB app. Rationale, measured — see the block below.
+    "packages/**",     # public contracts (schema + DTOs) — the actual contract
+    "functions/**",    # edge functions the public repo runs
+    "docs/**",         # monorepo documentation links INTO these (21 links)
+    ".github/**",      # PR template linked from the doc index
+    "examples/**",     # example code the docs reference
 )
+# Root-level markdown is part of the public surface too (README, SECURITY,
+# CONTRIBUTING, ...) and is likewise linked from the doc index.
+MIRROR_ROOT_FILES = (".md",)
 _TECHNICAL_IGNORES = (
     "**/node_modules/**", "**/__pycache__/**", "**/dist/**", "**/build/**",
     "**/.next/**", "**/coverage/**",
@@ -83,6 +92,9 @@ def in_scope(rel: str, patterns: tuple[str, ...] | None = None) -> bool:
     """rel (mirror-এর সাপেক্ষে path) কি MIRROR_SCOPE-এর ভেতরে? "**" = সব।"""
     if any(_matches(rel, pat) for pat in _TECHNICAL_IGNORES):
         return False
+    rel = rel.lstrip("/")
+    if "/" not in rel and any(rel.endswith(ext) for ext in MIRROR_ROOT_FILES):
+        return True
     return any(_matches(rel, pat) for pat in (patterns or MIRROR_SCOPE))
 
 

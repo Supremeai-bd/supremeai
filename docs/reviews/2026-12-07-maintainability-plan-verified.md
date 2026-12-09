@@ -591,3 +591,72 @@ Python test ৮৩ pass, TS `test:client_registry` pass, `tsc --noEmit` clean।
 
 `test_parity_guard` main-এ আগে থেকেই লাল ছিল (`gemini_embedding.py`-এর test
 ছিল না) — ধরা পড়ল, ঠিক হলো।
+
+## ১৫. W9 — mirror সংকোচন: ১৮ MB → ১.৩ MB (৮৭% কম)
+
+§১৩.৪-এ যা "owner go/no-go ছাড়া বাকি" ছিল, সেটাই এখন সম্পন্ন। owner (user)
+এই session-এ স্পষ্ট **"go"** দিয়েছেন।
+
+### ১৫.১ সিদ্ধান্ত — শুধু contract নয়, docs সহ
+
+প্রাথমিক প্রস্তাব ছিল `packages/** + functions/**` (১২০ ফাইল)। বাস্তবে প্রয়োগ
+করতে গিয়ে একটা জিনিস ধরা পড়ল যা আগের মাপে ছিল না:
+
+**মনোরেপোর doc index এই mirror-এর ভেতরে ২১টি লিংক করে।**
+`docs/master_docs/DOCUMENTATION_MASTER_INDEX.md` → `../../public-mirror/…`
+(README, SECURITY, CONTRIBUTING, docs/*.md, examples/, .github template)।
+
+শুধু `packages+functions` রাখলে `docs_link_integrity_guard` **২১টি নতুন dead
+link** নিয়ে লাল হয় — যাচাই করা। তাই scope বাড়িয়ে পূর্ণ *public surface* রাখা হলো:
+
+| রাখা হলো | ফাইল |
+|---|---|
+| `packages/**` | ৪১ |
+| `functions/**` | ৭৯ |
+| `docs/**` | ১১ |
+| `.github/**` | ১০ |
+| `examples/**` | ৭ |
+| root `*.md` (README, SECURITY, …) | ৮ |
+| **মোট** | **১৫৬** (১,২১২ → ১৫৬) |
+
+বাদ: `src/` ৭৬১ · `src-tauri/` ৯৫ · `knowledge-share/` ৯১ · `scripts/` ৪৫ ·
+`supabase/` ১৯ · `public/` ১৬ ইত্যাদি।
+
+### ১৫.২ lock-step — কেন consumer গ্লোব অপরিবর্তিত
+
+scope আর ignore-glob একসাথে নামাতে হবে (§১৩.৪)। কিন্তু `consumer` গ্লোবটাকে
+`public-mirror/{packages,functions}/**` করার চেষ্টা **দুই জায়গায় ভাঙে**:
+
+1. `build_ignores()` কমা দিয়ে join করে, আর jscpd `--ignore`-ও কমা দিয়ে ভাগ করে —
+   তাই `{packages` আর `functions}` আলাদা গ্লোব হয়ে যায় (যাচাই করা)।
+2. `mirror_drift_guard._expand()` brace expansion জানে না।
+
+তাই `consumer` = `public-mirror/**` **রাখা হয়েছে**। সেটা একটা বৈধ একক গ্লোব এবং
+রাখা tree-কেই ঠিকঠাক ঢাকে। lock-step এখন **tree-level**: tree = scope, আর
+ignore-glob = tree। ভবিষ্যতে আরও ছোট করতে হলে দুটোই আবার একসাথে নামবে।
+
+### ১৫.৩ যা ভেঙেছিল এবং ঠিক হলো
+
+`tests/ci/test_public_mirror_sync.py`-এর fixture একটা synthetic `src/app.ts` +
+root `run.sh` + root `icon.png` ব্যবহার করত — অর্থাৎ **এখন scope-এর বাইরের পথ**।
+fixture-গুলো আসল mirror পথে সরানো হলো (`packages/contracts/app.ts`,
+`functions/run.sh`, `examples/icon.png`)।
+
+`test_full_scope_is_still_the_default` মুছে `test_shipped_scope_is_the_contract_surface`
+আসছে — tripwire এখন **দুই দিকেই** কাজ করে: scope চুপচাপ চওড়া হলে, আর চুপচাপ
+আরও সরু হলে।
+
+### ১৫.৪ প্রমাণ
+
+| mutation | ফল |
+|---|---|
+| scope আবার `("**",)` করা | **৩টি** টেস্ট fail |
+| `MIRROR_ROOT_FILES` খালি করা | **৫টি** টেস্ট fail |
+
+`run_all_guards --jobs 4` → **137/137** · mirror scope ২১টি টেস্ট pass ·
+docs link ৮৪৯ অটুট · `mirror_drift_guard --strict` OK।
+
+### ১৫.৫ যা এখনো সত্যি
+
+mirror **এখনো একটা কপি** — শুধু ছোট। `push` দিক এখনও `public-mirror/`-এর রাখা
+ফাইলগুলো supremeai-public-এ ফেরত পাঠাতে পারে; ওই দিকটা অপরিবর্তিত।
