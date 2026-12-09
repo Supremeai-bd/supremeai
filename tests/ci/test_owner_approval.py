@@ -57,7 +57,7 @@ def test_hold_labels_out_of_queue_drops_rank_and_explains():
     result = oa.hold(REPO, 5, ["render.yaml: deploy"], api=api, folder=lambda *a: "merged")
     assert result["held"] is True
     assert (f"repos/{REPO}/issues/5/labels", {"labels": [oa.NEEDS_OWNER_REVIEW]}) in api.writes("POST")
-    assert (f"repos/{REPO}/issues/5/labels/queue:rank-1", None) in api.writes("DELETE")
+    assert (f"repos/{REPO}/issues/5/labels/queue%3Arank-1", None) in api.writes("DELETE")
     body = next(p["body"] for path, p in api.writes("POST") if path.endswith("/comments"))
     assert "render.yaml: deploy" in body and "@SaifulHaqueNiloy".lower() in body.lower()
     assert "@paykaribazaronline" not in body
@@ -94,7 +94,7 @@ def test_owner_approval_releases_hold_and_reruns_landing():
     api = FakeApi([_pr(5, [oa.NEEDS_OWNER_REVIEW])],
                   runs={"jobs": [{"id": 77, "name": oa.LANDING_JOB, "status": "completed"}]})
     assert oa.approved(REPO, 5, "ziaulhaquezia01", api=api) == {"released": True, "action": "rerun_landing"}
-    assert (f"repos/{REPO}/issues/5/labels/{oa.NEEDS_OWNER_REVIEW}", None) in api.writes("DELETE")
+    assert (f"repos/{REPO}/issues/5/labels/hold%3Aowner-review", None) in api.writes("DELETE")
     assert (f"repos/{REPO}/actions/jobs/77/rerun", None) in api.writes("POST")
 
 
@@ -151,7 +151,7 @@ def test_precheck_holds_admin_pr_early_without_bundling(monkeypatch):
 def test_precheck_releases_stale_hold_and_respects_existing_approval(monkeypatch):
     api = _precheck_api(monkeypatch, _pr(5, [oa.NEEDS_OWNER_REVIEW]), [])
     assert oa.precheck(REPO, 5, api=api) == {"admin": False, "held": False}
-    assert (f"repos/{REPO}/issues/5/labels/{oa.NEEDS_OWNER_REVIEW}", None) in api.writes("DELETE")
+    assert (f"repos/{REPO}/issues/5/labels/hold%3Aowner-review", None) in api.writes("DELETE")
     api = _precheck_api(monkeypatch, _pr(6), ["render.yaml: deploy"], approver="itnjel")
     assert oa.precheck(REPO, 6, api=api)["held"] is False and not api.writes("POST")
 
@@ -170,7 +170,7 @@ def test_precheck_provenance_approval_releases_hold_and_says_who(monkeypatch):
                         approver="itnjel via supremeai-public#570")
     result = oa.precheck(REPO, 8, api=api)
     assert result == {"admin": True, "held": False, "approved_by": "itnjel via supremeai-public#570"}
-    assert (f"repos/{REPO}/issues/8/labels/{oa.NEEDS_OWNER_REVIEW}", None) in api.writes("DELETE")
+    assert (f"repos/{REPO}/issues/8/labels/hold%3Aowner-review", None) in api.writes("DELETE")
     body = next(p["body"] for path, p in api.writes("POST") if path.endswith("/comments"))
     assert oa.PROVENANCE_MARKER in body and "approved by itnjel via supremeai-public#570" in body
 
@@ -294,7 +294,7 @@ def test_precheck_releases_same_pr_verified_approval_not_only_public_provenance(
     api = _precheck_api(monkeypatch, _pr(8, [oa.NEEDS_OWNER_REVIEW, "hold:needs-fix"]),
                         ["render.yaml: deploy"], approver="itnjel")
     assert oa.precheck(REPO, 8, api=api) == {"admin": True, "held": False, "approved_by": "itnjel"}
-    assert api.writes("DELETE") == [(f"repos/{REPO}/issues/8/labels/{oa.NEEDS_OWNER_REVIEW}", None)]
+    assert api.writes("DELETE") == [(f"repos/{REPO}/issues/8/labels/hold%3Aowner-review", None)]
     assert not api.writes("POST")
 
 
@@ -320,7 +320,7 @@ def test_existing_main_push_bundle_path_recovers_even_a_single_approved_hold(mon
     report = oa.bundle(REPO, api=api, waker=lambda r: wakes.append(r) or True,
                        folder=lambda *args: pytest.fail("verified hold recovery-তে fold নয়"))
     assert report == {"folded": [], "conflict": [], "error": [], "released": [8]}
-    assert api.writes("DELETE") == [(f"repos/{REPO}/issues/8/labels/{oa.NEEDS_OWNER_REVIEW}", None)]
+    assert api.writes("DELETE") == [(f"repos/{REPO}/issues/8/labels/hold%3Aowner-review", None)]
     assert wakes == [REPO]
     assert not api.writes("PUT")
 
