@@ -73,3 +73,16 @@ def test_main_github_env_masks_and_writes(tmp_path, monkeypatch, capsys):
     assert "::add-mask::secret-tok-123" in out
     assert "selected=app-2 remaining=4900/5000 used=2.0%" in out
     assert env_file.read_text(encoding="utf-8") == "GH_TOKEN=secret-tok-123\n"
+
+
+def test_app_mint_failure_is_skipped_visibly_without_leaking(monkeypatch, capsys):
+    import urllib.error
+
+    def _boom(*_a, **_k):
+        raise urllib.error.URLError("network down")
+
+    monkeypatch.setattr(gh_token_pool, "_mint_installation_token", _boom)
+    env = {"GITHUB_APP_ID": "1", "GITHUB_APP_INSTALLATION_ID": "2", "GITHUB_APP_PRIVATE_KEY": "pem-secret", "SYNC_PAT": "pat-x"}
+    assert [src for src, _ in gh_token_pool.collect_candidates(env)] == ["pat:sync_pat"]
+    out = capsys.readouterr().out
+    assert "app-1 token mint failed (URLError)" in out and "pem-secret" not in out
