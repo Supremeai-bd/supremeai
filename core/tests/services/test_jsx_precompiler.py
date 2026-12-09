@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import pytest
 
-from core.services.jsx_precompiler import JSXTransformError, _parse_jsx, precompile_jsx
+from core.services.jsx_elements import _parse_jsx
+from core.services.jsx_precompiler import JSXTransformError, precompile_jsx
 
 
 def test_element_with_attributes_and_children():
@@ -91,3 +92,29 @@ def test_parser_signals_the_error_internally(broken):
 def test_ambiguous_less_than_is_left_alone():
     """``a <div`` কম্পারিজনও হতে পারে → fail-soft: সোর্স অপরিবর্তিত।"""
     assert precompile_jsx("const x = y <div;") == "const x = y <div;"
+
+
+# ── regression: TS stripper (refactor-এ ধরা পড়া দুটো বাস্তব বাগ) ───────────
+def test_multiblock_type_aliases_leave_no_orphan_body():
+    """``export type A = {…};`` / ``export type B = {…};`` — হেডার ও বডি দুটোই যায়।
+
+    বাংলা: আগে লাইন-ম্যাচিং regex-এর ``\\s*`` newline পেরিয়ে শুধু হেডার-লাইন
+    মুছত, টাইপ-বডি orphan হয়ে সিনট্যাক্স-এরর হতো (multi-module demo-তে ধরা পড়ে)।
+    """
+    from core.services.preview.typescript import _strip_ts_types
+
+    src = (
+        "export type Place = { id: number; name: string };\n"
+        "export const QUICK = [{ id: 1 }];\n"
+        "export type Current = {\n"
+        "  a: number;\n"
+        "  b: number;\n"
+        "};\n"
+        "export function f(): number { return 1; }\n"
+    )
+    out = _strip_ts_types(src)
+    assert "number;" not in out and "id?" not in out
+    assert "QUICK = [{ id: 1 }]" in out
+    assert "function f()" in out
+    # কোনো orphan টাইপ-বডি নেই → ব্রেস-ভারসাম্য ঠিক
+    assert out.count("{") == out.count("}")
