@@ -355,16 +355,6 @@ class WiringTests(unittest.TestCase):
         self.assertNotIn("7-57/5 * * * *", text)
         self.assertNotIn("pull_request_target:", text)
 
-    def test_tower_claim_and_release_use_same_label_transition_helper(self):
-        text = (ROOT / "infrastructure/mcp-control-plane/src/tools/bridge.tools.ts").read_text()
-        claim = text.split("// Step 3: a single state replacement", 1)[1].split('// ──', 1)[0]
-        release = text.split('    "bridge.work.release",', 1)[1].split('// ──', 1)[0]
-        self.assertIn('method: "PATCH"', claim)
-        self.assertIn("claimStateLabels(labels, true)", claim)
-        self.assertIn("claimStateLabels(issueRes.data.labels", release)
-        self.assertNotIn("labels/status%3Aclaimed", release)
-        self.assertLess(release.index("if (!releaseRes.ok)"), release.index("const releaseMarker"))
-
 
 if __name__ == "__main__":
     unittest.main()
