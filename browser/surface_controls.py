@@ -120,12 +120,22 @@ class TenantSessionAffinity:
 
 
 class TenantSemanticCache:
-    """S6 + S4: Tenant-isolated TTL response cache."""
+    """S6 + S4: Tenant-isolated TTL response cache.
 
-    def __init__(self, ttl_s: float = 300.0, max_entries: int = 1024) -> None:
+    ``sliding_refresh=True`` (#teach): হট এন্ট্রির TTL প্রতি hit-এ রিফ্রেশ হয় —
+    বারবার জিজ্ঞাসিত ভালো উত্তর টিকে থাকে (বেশি ক্যাশ-হিট ⇒ কম কোটা)।
+    ক্যাপ: ``max_ttl_multiple`` × ttl — স্ট্রিম/খবরের মতো প্রশ্নে সর্বোচ্চ
+    ততক্ষণ স্টেল থাকতে পারে (ডিফল্ট 3×3০০s = ১৫ মিনিট)। ডিফল্ট off —
+    hard-expiry চুক্তি (tests/test_web_surfaces_controls.py) অক্ষত থাকে।
+    """
+
+    def __init__(self, ttl_s: float = 300.0, max_entries: int = 1024, *,
+                 sliding_refresh: bool = False, max_ttl_multiple: float = 3.0) -> None:
         self._ttl_s = ttl_s
         self._max_entries = max_entries
-        self._entries: OrderedDict[str, tuple[str, float]] = OrderedDict()
+        self._sliding = sliding_refresh
+        self._max_lifetime = ttl_s * max_ttl_multiple
+        self._entries: OrderedDict[str, tuple[str, float, float]] = OrderedDict()
 
     @staticmethod
     def make_key(tenant_id: str, model: str, prompt: str) -> str:
@@ -138,11 +148,15 @@ class TenantSemanticCache:
         item = self._entries.get(key)
         if item is None:
             return None
-        value, expires_at = item
+        value, expires_at, created_at = item
         ts = time.monotonic() if now is None else now
         if ts >= expires_at:
             self._entries.pop(key, None)
             return None
+        if self._sliding:
+            # হট এন্ট্রি টিকে থাকে — কিন্তু created_at + max_lifetime-এ হার্ড ক্যাপ।
+            expires_at = min(ts + self._ttl_s, created_at + self._max_lifetime)
+            self._entries[key] = (value, expires_at, created_at)
         self._entries.move_to_end(key)
         return value
 
@@ -151,7 +165,7 @@ class TenantSemanticCache:
             return
         key = self.make_key(tenant_id, model, prompt)
         ts = time.monotonic() if now is None else now
-        self._entries[key] = (response, ts + self._ttl_s)
+        self._entries[key] = (response, ts + self._ttl_s, ts)
         self._entries.move_to_end(key)
         while len(self._entries) > self._max_entries:
             self._entries.popitem(last=False)
@@ -163,10 +177,14 @@ class SingleFlight:
 
     ক্যাশ-মতবাদ অনুযায়ী শুধু ভালো উত্তর শেয়ার হয় (ok=True); লিডার
     ব্যর্থ/refusal হলে ফলোয়ার নিজের ইঞ্জিন-লুপে যায়, কিছুই জমে না।
+
+    SSE fan-out (#teach): লিডার প্রতিটি ডেল্টা publish() করে — subscribe()
+    করা জয়েনাররা রিপ্লে + লাইভ ডেল্টা পায় (একই আপস্ট্রিম, বহু দর্শক)।
     """
 
     def __init__(self) -> None:
         self._inflight: dict[str, asyncio.Future] = {}
+        self._shares: dict[str, dict] = {}
 
     def join(self, key: str) -> asyncio.Future | None:
         """চলমান লিডার থাকলে তার future, না থাকলে None।"""
@@ -176,14 +194,43 @@ class SingleFlight:
         """লিডার হিসেবে future শুরু — একই কী-র পরের কল join করবে।"""
         fut: asyncio.Future = asyncio.get_running_loop().create_future()
         self._inflight[key] = fut
+        self._shares[key] = {"replay": [], "subs": []}
         return fut
 
-    def resolve(self, key: str, fut: asyncio.Future, value: str | None, ok: bool) -> None:
-        """ফল ঘোষণা (idempotent — finally থেকে নিরাপদে ডাকা যায়)।"""
+    def resolve(self, key: str, fut: asyncio.Future, value: str | None, ok: bool, *,
+                clean: bool | None = None) -> None:
+        """ফল ঘোষণা (idempotent — finally থেকে নিরাপদে ডাকা যায়)।
+
+        ``clean`` স্ট্রিম-শেষের ধরন: True = পরিষ্কার done (soft উত্তরসহ),
+        False = মাঝপথে ব্যর্থ। ডিফল্টে ok-এর সাথে মেলে।
+        """
         if self._inflight.get(key) is fut:
             self._inflight.pop(key, None)
         if not fut.done():
             fut.set_result((value, ok))
+        share = self._shares.pop(key, None)
+        if share is not None:
+            for queue in share["subs"]:
+                queue.put_nowait(("end", ok if clean is None else clean))
+
+    def publish(self, key: str, text: str, model: str = "supremeai-relay", meta: dict | None = None) -> None:
+        """লিডারের একটি ডেল্টা — রিপ্লেতে জমে, লাইভ সাবস্ক্রাইবারে যায়।"""
+        share = self._shares.get(key)
+        if share is None:
+            return
+        item = ("delta", text, model, meta)
+        share["replay"].append(item)
+        for queue in share["subs"]:
+            queue.put_nowait(item)
+
+    def subscribe(self, key: str):
+        """চলমান স্ট্রিমে যোগ: (রিপ্লে-কপি, লাইভ কিউ); না থাকলে None।"""
+        share = self._shares.get(key)
+        if share is None:
+            return None
+        queue: asyncio.Queue = asyncio.Queue()
+        share["subs"].append(queue)
+        return list(share["replay"]), queue
 
 
 def score_response_quality(text: str, *, min_chars: int = 8) -> float:

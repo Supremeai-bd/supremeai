@@ -62,7 +62,7 @@ def fresh(monkeypatch):
     """প্রতি টেস্টে নিয়ন্ত্রণ-সারফেস ও ইঞ্জিন-অবস্থা পরিষ্কার।"""
     for var in ("STEALTH_WEBHOOK_SECRET", "RENDER_SERVICE_NAME", "RENDER", "RENDER_ENV", "ENV"):
         monkeypatch.delenv(var, raising=False)
-    monkeypatch.setattr(relay_server, "_answer_cache", relay_server.TenantSemanticCache())
+    monkeypatch.setattr(relay_server, "_answer_cache", relay_server.TenantSemanticCache(sliding_refresh=True))
     monkeypatch.setattr(relay_server, "_session_affinity", relay_server.TenantSessionAffinity())
     monkeypatch.setattr(relay_server, "_concurrency_limiter", relay_server.EngineConcurrencyLimiter())
     monkeypatch.setattr(relay_server, "_engine_latency", {"duck": 500.0, "gemini": 1500.0})
@@ -298,11 +298,13 @@ def test_concurrent_sse_joiner_serves_joined_frames(fresh, monkeypatch):
         return await asyncio.gather(_consume("same question"), _consume("same question"))
 
     leader_frames, follower_frames = asyncio.run(_go())
-    assert len(duck.calls) == 1
+    assert len(duck.calls) == 1  # একটিই আপস্ট্রিম — উভয়ে সেই স্ট্রিম দেখেছে
     # লিডারের স্ট্রিম ফ্রেমজুড়ে ভাঙা — সঞ্চিত পূর্ণ উত্তরই প্রমাণ।
     assert relay_server._answer_cache.get("default", "duck-claude", "same question") == "Hello there."
+    # SSE fan-out: জয়েনার লাইভ ডেল্টা ফ্রেম পায় (এক ফ্রেমে পুরো উত্তর নয়)।
     joined = "".join(follower_frames)
-    assert "Hello there." in joined
+    assert "Hel" in joined and "lo there." in joined
+    assert '"content": "Hel"' in joined or '"content":"Hel"' in joined
     assert '"delivery": "joined"' in joined or '"delivery":"joined"' in joined
     assert follower_frames[-1] == "data: [DONE]\n\n"
 
@@ -321,3 +323,68 @@ def test_bangla_refusal_rotates_and_is_never_cached(fresh, monkeypatch):
     assert len(duck.calls) == 1 and len(gem.calls) == 1
     # refusal ক্যাশে যায়নি — জমেছে শুধু চূড়ান্ত ভালো উত্তর।
     assert relay_server._answer_cache.get("default", "duck-claude", "একটি কঠিন অনুরোধ") == GOOD
+
+
+# --------------------------------------------------------------------------- #
+# সুস্থ-ইঞ্জিন অর্ডারিং — হার্ড-ফেইল শেষে, ব্যর্থতা-স্ট্রিক পরে, তারপর দ্রুত
+# --------------------------------------------------------------------------- #
+def test_unhealthy_engine_sorts_last_but_stays_available(fresh, monkeypatch):
+    relay_server.note_session("duck", "CHALLENGED", "HTTP 429")
+    relay_server.note_session("duck", "CHALLENGED", "HTTP 429")
+    order = relay_server.available_engines()
+    assert order[-1] == "duck"  # হার্ড-ফেইল শেষে — কিন্তু বাদ পড়েনি
+    # পরের সফল কল সব ফিরিয়ে আনে (স্ব-নিরাময়)।
+    relay_server.note_session("duck", "OK")
+    assert relay_server.available_engines()[0] == "duck"
+
+
+def test_failure_streak_demotes_behind_healthy_engine(fresh, monkeypatch):
+    relay_server.note_session("duck", "UNKNOWN", "boom")
+    order = relay_server.available_engines()
+    assert order.index("duck") > order.index("gemini")  # একান্ত ব্যর্থতায় পরে
+
+
+# --------------------------------------------------------------------------- #
+# SingleFlight fan-out: রিপ্লে + মাঝপথ-ব্যর্থতায় সৎ ত্রুটি-ফ্রেম
+# --------------------------------------------------------------------------- #
+def test_single_flight_publish_replays_to_late_subscriber(fresh):
+    async def _go():
+        sf = relay_server._single_flight
+        fut = sf.begin("k")
+        sf.publish("k", "Hel", "duck-x", {"engine": "dk"})
+        sf.publish("k", "lo", "duck-x", None)
+        replay, queue = sf.subscribe("k")
+        assert replay == [("delta", "Hel", "duck-x", {"engine": "dk"}), ("delta", "lo", "duck-x", None)]
+        sf.publish("k", "!", "duck-x", None)  # লাইভ কিউতে যায়
+        assert queue.get_nowait() == ("delta", "!", "duck-x", None)
+        sf.resolve("k", fut, "Hel" + "lo" + "!", True)
+        assert queue.get_nowait() == ("end", True)
+    asyncio.run(_go())
+
+
+class ChunkyFailEngine(FakeEngine):
+    """একটি চাঙ্ক দিয়ে তারপর মাঝপথে ভেঙে পড়ে।"""
+
+    async def ask_stream(self, prompt, model=None):
+        self.calls.append(prompt)
+        yield "first chunk "
+        raise RuntimeError("mid-stream crash")
+
+
+def test_sse_joiner_committed_before_leader_crash_gets_error_frame(fresh, monkeypatch):
+    duck = ChunkyFailEngine([])
+    monkeypatch.setattr(relay_server, "duck_engine", duck)
+    monkeypatch.setattr(relay_server, "relay_engine", FakeEngine([]))
+
+    async def _consume(prompt):
+        return [frame async for frame in relay_server.sse_completion(prompt, "duck-claude", "")]
+
+    async def _go():
+        return await asyncio.gather(_consume("crash question"), _consume("crash question"))
+
+    leader_frames, follower_frames = asyncio.run(_go())
+    joined = "".join(follower_frames)
+    # জয়েনার একটি ডেল্টা পেয়ে কমিট করেছিল — তাই ইঞ্জিন না বদলে সৎ ত্রুটি-ফ্রেম।
+    assert "first chunk" in joined
+    assert "relay engine failed mid-stream" in joined
+    assert follower_frames[-1] == "data: [DONE]\n\n"

@@ -236,7 +236,7 @@ duck_engine = DuckAiEngine()
 #      ঠান্ডা করবে না)।
 _concurrency_limiter = EngineConcurrencyLimiter()
 _session_affinity = TenantSessionAffinity()
-_answer_cache = TenantSemanticCache()
+_answer_cache = TenantSemanticCache(sliding_refresh=True)
 _single_flight = SingleFlight()
 _QUALITY_FLOOR = 0.5
 
@@ -355,7 +355,7 @@ def set_engine_disabled(engine_name: str, disabled: bool, reason: str = "") -> D
 def available_engines() -> List[str]:
     """Engines that may serve right now, fastest first. Empty means "none"."""
     candidates = [name for name in ("duck", "gemini") if not engine_disabled(name)]
-    return sorted(candidates, key=lambda name: _engine_latency.get(name, 9999.0))
+    return sorted(candidates, key=lambda name: (_session_state.get(name, {}).get("state") in ("EXPIRED", "CHALLENGED"), int(_session_state.get(name, {}).get("consecutive_failures") or 0), _engine_latency.get(name, 9999.0)))  # সুস্থ আগে: হার্ড-ফেইল শেষে, তারপর কম ব্যর্থতা, তারপর দ্রুত
 
 
 @app.get("/admin/engines")

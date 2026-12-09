@@ -35,7 +35,7 @@ def _reset_relay_surface_state():
     except Exception:  # pragma: no cover - কনফিগ-স্বাধীন টেস্টগুলোর জন্য
         yield
         return
-    relay_server._answer_cache = relay_server.TenantSemanticCache()
+    relay_server._answer_cache = relay_server.TenantSemanticCache(sliding_refresh=True)
     relay_server._session_affinity = relay_server.TenantSessionAffinity()
     relay_server._concurrency_limiter = relay_server.EngineConcurrencyLimiter()
     relay_server._single_flight = relay_server.SingleFlight()
