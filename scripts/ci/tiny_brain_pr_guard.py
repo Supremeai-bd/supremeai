@@ -17,7 +17,10 @@ REPO = "Supremeai-bd/supremeai"
 AUTO_MERGE = "AUTO_MERGE"
 BLOCKED = "BLOCKED"
 OWNER_REVIEW = "OWNER_REVIEW"
-HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "hold:ci-failed", "queue:blocked"}
+# বাংলা: `hold:ci-failed` ইচ্ছাকৃতভাবে নেই — সেটা পুরোনো head-এর CI ব্যর্থতার পিছিয়ে-থাকা queue মেটাডেটা।
+# CI অবস্থা এই রানের প্রমাণ থেকেই যাচাই হয় (`ci_block_reason`); লেবেলটাকে review-hold ধরলে নতুন commit-এর
+# রান Guardian-এ আটকে যেত, অথচ শুধু সফল রানই লেবেলটা সরায় (#1960 recovery) — চিরস্থায়ী deadlock।
+HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:blocked"}
 
 RESOLVE = "resolve-execution-tier"
 LOCAL = "render-heavy-gate"

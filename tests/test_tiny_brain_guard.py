@@ -724,3 +724,23 @@ def test_pr_eval_policy_is_atomic_across_verification_landing_and_live_gate(jobs
     ops_jobs = yaml.safe_load((ROOT / ".github/workflows/ops-maintenance.yml").read_text(encoding="utf-8"))["jobs"]
     assert "golden-eval-harness" in ops_jobs
     assert "golden-eval-gate" in ops_jobs
+
+
+# বাংলা: `hold:ci-failed` পুরোনো head-এর লেবেল — নতুন head-এর সবুজ প্রমাণ থাকলে আর আটকায় না
+# (আগে Guardian এতে আটকে রানটাই বাতিল করত, ফলে recovery কখনো লেবেল সরাতে পারত না — deadlock)।
+def test_stale_ci_failed_label_does_not_block_a_green_run(snapshot):
+    snapshot["labels"] = [{"name": "hold:ci-failed"}]
+    assert decide(snapshot, [{"filename": "docs/INDEX.md"}])["decision"] == "AUTO_MERGE"
+
+
+def test_ci_failed_label_never_lands_a_red_run(snapshot):
+    snapshot["labels"] = [{"name": "hold:ci-failed"}]
+    needs = job_results()
+    needs["fatal-gate"]["result"] = "failure"
+    assert decide(snapshot, [{"filename": "docs/INDEX.md"}], needs=needs)["decision"] == "BLOCKED"
+
+
+@pytest.mark.parametrize("hold", ["hold:needs-fix", "queue:needs-fix", "queue:blocked"])
+def test_review_holds_still_block_landing(snapshot, hold):
+    snapshot["labels"] = [{"name": "hold:ci-failed"}, {"name": hold}]
+    assert decide(snapshot, [{"filename": "docs/INDEX.md"}]) == {"decision": "BLOCKED", "reason": "active_review_hold"}
