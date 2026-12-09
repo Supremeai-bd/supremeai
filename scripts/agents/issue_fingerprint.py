@@ -34,6 +34,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+# #1915 বাঁতাই: incident-class মার্কার-মিল (federation incident SSOT) — ঐচ্ছিক
+# dedup-কী হিসেবে find_active_duplicate/duplicate_guard এটি ব্যবহার করে।
+try:
+    from incident_fingerprint import extract_incident_fingerprint
+except ImportError:  # package context (scripts.agents.… হিসেবে import হলে)
+    from scripts.agents.incident_fingerprint import extract_incident_fingerprint
+
 if sys.stdout.encoding != "utf-8":
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -126,6 +133,7 @@ def find_active_duplicate(
     primary_group: str | None = None,
     repo_dir: Path = ROOT_DIR,
     limit: int = 100,
+    incident_fp: str | None = None,
 ) -> dict | None:
     """একই fingerprint-মার্কার-বিশিষ্ট open ইস্যু (group-scoped, fallback সর্বজনীন)।
 
@@ -142,6 +150,10 @@ def find_active_duplicate(
         try:
             for iss in _gh_issues("open", label, search_limit, repo_dir):
                 if extract_fingerprint(iss.get("body") or "") == fp:
+                    return {"number": iss.get("number"), "title": iss.get("title"), "state": "open"}
+                # #1915 বাঁতাই: incident-class মার্কার-মিলও একই canonical issue-তে
+                # নিয়ে আসে (incident_fingerprint SSOT)।
+                if incident_fp and extract_incident_fingerprint(iss.get("body") or "") == incident_fp:
                     return {"number": iss.get("number"), "title": iss.get("title"), "state": "open"}
         except (subprocess.SubprocessError, RuntimeError, OSError, json.JSONDecodeError):
             continue
@@ -205,18 +217,20 @@ def duplicate_guard(
     root_cause_class: str = "unspecified",
     closed_window_days: int = DEFAULT_CLOSED_WINDOW_DAYS,
     repo_dir: Path = ROOT_DIR,
+    incident_fp: str | None = None,
 ) -> DuplicateVerdict:
     """#3088 §3-এর সম্পূর্ণ duplicate-সিদ্ধান্ত — creator-রা খোলার আগে কল করবে।
 
     Lookup order (spec §3):
       1. fingerprint গঠন (group+problem+scope+root_cause)
-      2. open ইস্যুতে মার্কার-খোঁজা (group-scoped → universal)
+      2. open ইস্যুতে মার্কার-খোঁজা (group-scoped → universal; incident_fp
+         থাকলে incident-class মার্কার-মিলও — #1915)
       3. closed-window স্ক্যান
       4. সব ফাঁকা → "create"
     """
     fp = fingerprint(primary_group or "ungrouped", problem, affected_scope, root_cause_class)
     try:
-        active = find_active_duplicate(fp, primary_group, repo_dir=repo_dir)
+        active = find_active_duplicate(fp, primary_group, repo_dir=repo_dir, incident_fp=incident_fp)
     except Exception:
         active = None
     if active:

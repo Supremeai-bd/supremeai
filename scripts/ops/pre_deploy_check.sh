@@ -44,10 +44,7 @@ echo "════════════════════════�
 # 1. Syntax: every backend python file must compile
 step "Python compile check (backend)" python3 -m compileall -q backend
 
-# 2. Router imports: every api/routes module must import cleanly
-step "Router import validation" python3 scripts/ci/validate_router_imports.py --strict
-
-# 3. App boots with all routers mounted (needs runtime deps installed)
+# 2. App boots with all routers mounted (needs runtime deps installed)
 step "Boot test (app + routers)" bash scripts/check_app_boots.sh
 
 # 4. No blocking `requests` library in backend
@@ -59,10 +56,7 @@ step "Frontend secret scan" python3 scripts/ci/check_frontend_secrets.py
 # 6. Migration safety (alembic heads + destructive-op diff)
 step "Migration safety" python3 scripts/ci/check_migration_safety.py
 
-# 7. Required secrets present (env/Infisical)
-step "Required secrets check" python3 scripts/ci/check_required_secrets.py
-
-# 8. Free-tier guardrails (quota/limits config sanity)
+# 7. Free-tier guardrails (quota/limits config sanity)
 step "Free-tier limits check" python3 scripts/ci/check_free_tier_limits.py
 
 # 9. Tests (skippable — CI runs the full matrix anyway)

@@ -35,6 +35,14 @@ try:  # flat context (python scripts/agents/… চালানো হলে / t
 except ImportError:  # package context (scripts.agents.… হিসেবে import হলে)
     from scripts.agents.role_trigger_matrix import ROLE_CONTRACTS
 
+# #1915 বাঁতাই: operational posture (read_only + tool adapters) — role_registry
+# (fail-closed operational SSOT) যে role-গুলো জানে, শুধু সেগুলোর instruction-এ
+# posture যোগ হয়; অনিবন্ধিত role-এ কোনো posture-সেকশন থাকে না (গঠন স্থির)।
+try:
+    from role_registry import default_registry as _default_role_registry
+except ImportError:  # package context
+    from scripts.agents.role_registry import default_registry as _default_role_registry
+
 # canonical 3-tier verification ladder — issue #104 §৪-এর Verification Contract-এর
 # সাথে সাংগত্যপূর্ণ জেনেরিক লেবেল (প্রতিটি tier-এর বিশদ রোল-ভেদে contract["verification"]-এ)
 VALIDATION_TIERS: tuple[str, ...] = (
@@ -96,7 +104,7 @@ def build_instruction(
     else:
         applicable, prohibited, rules_source = load_role_rules(role_id)
 
-    return {
+    block: dict[str, Any] = {
         "mode": {
             "role": role_id,
             "name": getattr(c, "name", role_id),
@@ -117,6 +125,19 @@ def build_instruction(
             "llm_required": False,
         },
     }
+
+    # #1915: role_registry-তে নিবন্ধিত role হলে operational posture যোগ হয়
+    # (read-only পোস্টুরা + টুল-অ্যাডাপ্টার) — অনিবন্ধিত role-এ সেকশন থাকে না।
+    try:
+        record = _default_role_registry().get(role_id)
+    except ValueError:
+        record = None
+    if record is not None:
+        block["posture"] = {
+            "read_only": bool(record.read_only),
+            "adapters": list(record.adapters),
+        }
+    return block
 
 
 def render_instruction(block: dict[str, Any]) -> str:

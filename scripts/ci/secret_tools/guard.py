@@ -9,14 +9,15 @@
    harness-এর CLI চুক্তি অক্ষত রাখতে main()/argparse ইচ্ছাকৃতভাবে অপরিবর্তিত।
 2. প্রয়োজনীয়তা-চেক (check_required_secrets.py + check_frontend_secrets.py থেকে, ফেজ ২) —
    শুধু ফাংশন হিসেবে এক্সপোর্ট করা (run_required_secrets_check, run_frontend_secrets_check);
-   এই ফাইলের নিজস্ব CLI dispatch এগুলো কল করে না, বরং scripts/ci/check_required_secrets.py ও
-   scripts/ci/check_frontend_secrets.py শিমগুলো সরাসরি import করে ব্যবহার করে। দুটো ভিন্ন
+   এই ফাইলের নিজস্ব CLI dispatch এগুলো কল করে না, বরং scripts/ci/check_frontend_secrets.py
+   শিম সরাসরি import করে ব্যবহার করে (check_required_secrets শিম #1915-এ হার্ড-কাট —
+   কল-সাইটরা সরাসরি এখানকার ফাংশনে চলে এসেছে)। দুটো ভিন্ন
    merge-গোষ্ঠীর CLI argv-parsing এক জায়গায় মিশিয়ে কোনোটারই বিদ্যমান চুক্তি ভাঙার ঝুঁকি
    নেওয়া হয়নি।
 
-পুরনো পাথগুলো (secret_naming_guard.py, check_required_secrets.py, check_frontend_secrets.py)
-সবই CLI-সামঞ্জস্য শিম — bridge লেন ফাইল ডিলিট সমর্থন করে না (Issue #1340), তাই এটাই
-"সরানো"র সমতুল্য।
+পুরনো পাথগুলো (secret_naming_guard.py, check_frontend_secrets.py) CLI-সামঞ্জস্য শিম —
+bridge লেন ফাইল ডিলিট সমর্থন করে না (Issue #1340), তাই এটাই "সরানো"র সমতুল্য।
+check_required_secrets.py শিম পরে #1915-এ হার্ড-কাট হয়েছে।
 """
 from __future__ import annotations
 
@@ -123,10 +124,9 @@ def main():
 
 
 # ---------------------------------------------------------------------------
-# প্রয়োজনীয়তা-চেক (#1092 ফেজ ২) — check_required_secrets.py + check_frontend_secrets.py
-# থেকে পোর্ট করা ফাংশন। এই ফাইলের CLI dispatch (উপরের main()) এগুলো কল করে না; বরং
-# scripts/ci/check_required_secrets.py ও scripts/ci/check_frontend_secrets.py শিম
-# সরাসরি এই ফাংশনগুলো import করে।
+# প্রয়োজনীয়তা-চেক (#1092 ফেজ ২) — পুরনো শিমগুলো থেকে পোর্ট করা ফাংশন। এই ফাইলের
+# CLI dispatch (উপরের main()) এগুলো কল করে না; বরং check_frontend_secrets.py শিম
+# সরাসরি এই ফাংশনগুলো import করে (check_required_secrets শিম #1915-এ অপসারিত)।
 # ---------------------------------------------------------------------------
 
 from pathlib import Path as _Path
@@ -135,7 +135,7 @@ _REPO_ROOT = _Path(__file__).resolve().parents[3]
 
 
 def run_required_secrets_check(argv):
-    """বাংলা: check_required_secrets.py-র হুবহু পোর্ট — phase অনুযায়ী critical/warning env-key যাচাই।"""
+    """বাংলা: পুরনো check_required_secrets শিম-এর হুবহু পোর্ট — phase অনুযায়ী critical/warning env-key যাচাই।"""
     if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8" and hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
 

@@ -27,7 +27,23 @@ from registry.package_manager import PackageManager, PackageManagerError
 from registry.progressive_loader import ProgressiveLoader
 from sandbox.executor import SkillSandbox
 
-EXAMPLES = ROOT / "examples"
+# #1915: skills/examples/echo-greeter ডেমো হার্ড-কাট হয়েছে — ProgressiveLoader
+# টেস্টগুলো এখন নিচের hermetic ফিক্সচার-স্কিল ব্যবহার করে (শিপড উদাহরণ নয়)।
+FIXTURE_SKILL_MD = """---
+name: demo-greeter
+version: 0.1.0
+description: Fixture skill for progressive-loader tests.
+triggers: [greet, hello, greeter]
+entry: scripts/greet.py
+---
+
+# Demo Greeter
+
+## Instructions
+
+1. Run the entry script with an optional `--name <who>` argument.
+2. Surface the script's stdout to the caller verbatim.
+"""
 
 SKILL_MD_SAMPLE = """---
 name: sample-skill
@@ -99,12 +115,21 @@ class TestManifestSchema(unittest.TestCase):
 
 class TestProgressiveLoader(unittest.TestCase):
     def setUp(self):
-        self.loader = ProgressiveLoader([EXAMPLES])
+        # hermetic fixture skill — শিপড ডেমো-স্কিল নয় (echo-greeter #1915-এ অবসরপ্রাপ্ত)।
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        skill = Path(tmp.name) / "demo-greeter"
+        (skill / "scripts").mkdir(parents=True)
+        (skill / "SKILL.md").write_text(FIXTURE_SKILL_MD, encoding="utf-8")
+        (skill / "scripts" / "greet.py").write_text(
+            "print('hello from fixture')\n", encoding="utf-8"
+        )
+        self.loader = ProgressiveLoader([Path(tmp.name)])
 
-    def test_discover_indexes_reference_skill(self):
+    def test_discover_indexes_fixture_skill(self):
         index = self.loader.discover()
-        self.assertIn("echo-greeter", index)
-        self.assertEqual(index["echo-greeter"].entry, "scripts/greet.py")
+        self.assertIn("demo-greeter", index)
+        self.assertEqual(index["demo-greeter"].entry, "scripts/greet.py")
 
     def test_summaries_are_lightweight(self):
         self.loader.discover()
@@ -114,7 +139,7 @@ class TestProgressiveLoader(unittest.TestCase):
 
     def test_load_returns_full_instructions(self):
         self.loader.discover()
-        loaded = self.loader.load("echo-greeter")
+        loaded = self.loader.load("demo-greeter")
         self.assertIn("Instructions", loaded["instructions"])
         self.assertEqual(loaded["entry"], "scripts/greet.py")
 
@@ -126,7 +151,7 @@ class TestProgressiveLoader(unittest.TestCase):
     def test_trigger_matching(self):
         self.loader.discover()
         self.assertEqual(
-            self.loader.match("please greet the operator").name, "echo-greeter"
+            self.loader.match("please greet the operator").name, "demo-greeter"
         )
         self.assertIsNone(self.loader.match("unrelated task text"))
 

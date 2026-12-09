@@ -235,6 +235,10 @@ GUARDS: list[list[str]] = [
     ["python", "scripts/ci/migration_contract.py", "--check"],
     ["python", "scripts/ci/pii_redaction_gap_probe.py", "--check"],
     ["python", "scripts/ci/schema_contract.py", "--check"],
+    # #1915: api-schemas/*.schema.json contract gate (issue #45 সরঞ্জাম) —
+    # self-test ফাস্ট-লেনে, লাইভ যাচাই full-লেনে (read-only, deterministic)।
+    ["python", "scripts/validate_schemas.py", "--self-test"],
+    ["python", "scripts/validate_schemas.py"],
     #
     # --self-test only: the live check needs repo state a runner lacks, but the guard's own logic is fully exercised:
     ["python", "scripts/ci/annotations_census_guard.py", "--self-test"],

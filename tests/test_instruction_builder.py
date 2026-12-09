@@ -55,6 +55,16 @@ class TestBuildInstruction(unittest.TestCase):
         # determinism: two builds are byte-identical
         self.assertEqual(ib.build_instruction("coder"), block)
 
+    def test_registered_role_carries_operational_posture(self):
+        # #1915 বাঁতাই: role_registry-তে নিবন্ধিত role-এর instruction-এ posture থাকে,
+        # অনিবন্ধিত role-এ (উপরের coder) থাকে না — গঠন-চুক্তি অক্ষত।
+        block = ib.build_instruction("ecosystem-scout")
+        self.assertEqual(
+            block["posture"],
+            {"read_only": True, "adapters": ["scout_analyze_repository", "render_dossier_markdown"]},
+        )
+        self.assertEqual(ib.build_instruction("ecosystem-scout"), block)
+
     def test_injected_rules_override(self):
         block = ib.build_instruction(
             "coder", rules=(("custom rule",), ("custom ban",))
@@ -122,7 +132,11 @@ class TestNoPhantomRegression(unittest.TestCase):
     def test_no_loop_or_stale_registry_import_coupling(self):
         source = Path(ib.__file__).read_text(encoding="utf-8")
         imported, _ = self._live_code_facts(source)
-        for banned in ("continuous_agent_loop", "role_registry"):
+        # continuous_agent_loop = retired loop, ban অপরিবর্তিত। role_registry-এর
+        # পুরনো ব্যান phantom-সিম্বল (get_role_contract — audit F7-r2) ঘিরে ছিল;
+        # #1915-এ সেটি লাইভ fail-closed SSOT-রেজিস্ট্রি হিসেবে posture-বাঁতাইয়ে
+        # ইচ্ছাকৃতভাবে ব্যবহৃত (সিম্বল-ফ্যান্টম আলাদা টেস্টে নিষিদ্ধই আছে)।
+        for banned in ("continuous_agent_loop",):
             hits = {m for m in imported if m and banned in m}
             self.assertFalse(hits, f"stale import coupling resurfaced: {hits}")
 
