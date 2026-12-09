@@ -11,6 +11,7 @@ import logging
 import os
 import re
 import time
+from contextlib import asynccontextmanager
 from typing import Dict, List, Optional
 from urllib.parse import urlsplit
 
@@ -37,6 +38,35 @@ def _is_google_login_redirect(url: object) -> bool:
     sanitization)। এখন শুধু parsed hostname মেলানো হয়।
     """
     return (urlsplit(str(url)).hostname or "").lower() == _GOOGLE_LOGIN_HOST
+
+
+# বাংলা (#teach): প্রতি ask-এ নতুন httpx.AsyncClient = প্রতিবার DNS+TCP+TLS
+# হ্যান্ডশেক; পুলড ক্লায়েন্ট সেই খরচ বাঁচায় (ফ্রি — দ্রুত রেসপন্স)।
+# প্রক্সি-কী ধরে আলাদা ক্লায়েন্ট (httpx ক্লায়েন্ট প্রক্সিতে বাঁধানো থাকে);
+# ছোট LRU — ওভারফ্লো হলে পুরনোটি বন্ধ হয়।
+_POOLED_CLIENTS: Dict[Optional[str], httpx.AsyncClient] = {}
+_POOLED_MAX = 8
+
+
+@asynccontextmanager
+async def _pooled_client(proxy: Optional[str]):
+    client = _POOLED_CLIENTS.get(proxy)
+    if client is None or client.is_closed:
+        kwargs: Dict[str, object] = {"timeout": 10.0}
+        if proxy:
+            kwargs["proxy"] = proxy
+        client = httpx.AsyncClient(**kwargs)
+        _POOLED_CLIENTS[proxy] = client
+        while len(_POOLED_CLIENTS) > _POOLED_MAX:
+            old_key = next(iter(_POOLED_CLIENTS))
+            if old_key == proxy:
+                break
+            old = _POOLED_CLIENTS.pop(old_key)
+            try:
+                await old.aclose()
+            except Exception:  # noqa: BLE001 — বন্ধ করার ত্রুটি পুল-ব্যবস্থাপনাকে থামায় না
+                pass
+    yield client
 
 
 class GeminiCookieEngine(GeminiCookieVaultMixin):
@@ -120,11 +150,7 @@ class GeminiCookieEngine(GeminiCookieVaultMixin):
             raise HTTPException(status_code=503, detail="No Gemini cookies configured")
 
         proxy = await self.get_proxy()
-        client_kwargs = {"timeout": 10.0}
-        if proxy:
-            client_kwargs["proxy"] = proxy
-
-        async with httpx.AsyncClient(**client_kwargs) as client:
+        async with _pooled_client(proxy) as client:
             try:
                 snl, bl = await self._ensure_tokens(client)
             except PermissionError as exc:
@@ -206,7 +232,7 @@ class GeminiCookieEngine(GeminiCookieVaultMixin):
             return None
         logger.info("Attempting Gemini API Key fallback response...")
         try:
-            async with httpx.AsyncClient(timeout=15.0) as client:
+            async with _pooled_client(None) as client:
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
                 payload = {"contents": [{"parts": [{"text": prompt}]}]}
                 r = await client.post(url, json=payload)

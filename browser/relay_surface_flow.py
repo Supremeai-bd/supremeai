@@ -74,8 +74,8 @@ async def _limited_engine_deltas(engine_name: str, prompt: str, req_model: str) 
 
 
 
-def _cache_hit_frames(chunk_id: str, tenant_id: str, req_model: str, prompt: str) -> Optional[list]:
-    """S6: ক্যাশ-হিটের SSE ফ্রেমগুলো, না থাকলে None।"""
+def _cache_hit_frames(chunk_id: str, tenant_id: str, req_model: str, prompt: str, delivery: str = "cached") -> Optional[list]:
+    """S6: ক্যাশ-হিটের SSE ফ্রেমগুলো, না থাকলে None (delivery লেবেল পরিবর্তনযোগ্য)।"""
     rel = _relay()
     cached_reply = rel._answer_cache.get(tenant_id, req_model, prompt)
     if not cached_reply:
@@ -95,11 +95,24 @@ def _cache_hit_frames(chunk_id: str, tenant_id: str, req_model: str, prompt: str
                 chunk_id,
                 model="supremeai-cache",
                 finish_reason="stop",
-                meta={"delivery": "cached", "deltas": 1},
+                meta={"delivery": delivery, "deltas": 1},
             )
         ),
         "data: [DONE]\n\n",
     ]
+
+
+async def _await_leader(chunk_id: str, tenant_id: str, req_model: str, prompt: str, sf_key: str, fut) -> Optional[list]:
+    """S6+: চলমান লিডারের ভালো ফল ভাগ করে ফ্রেম; ব্যর্থে None (নিজের লুপে যাবে)।"""
+    rel = _relay()
+    try:
+        shared, ok = await asyncio.wait_for(asyncio.shield(fut), timeout=60.0)
+    except Exception:
+        return None
+    if not (ok and shared):
+        return None
+    rel._answer_cache.set(tenant_id, req_model, prompt, shared)
+    return _cache_hit_frames(chunk_id, tenant_id, req_model, prompt, delivery="joined")
 
 
 async def sse_completion(prompt: str, req_model: str, user: str = "") -> AsyncIterator[str]:
@@ -132,86 +145,99 @@ async def sse_completion(prompt: str, req_model: str, user: str = "") -> AsyncIt
         )
         yield "data: [DONE]\n\n"
         return
+    # S6+: সমসাময়িক একই প্রশ্ন — চলমান লিডারের ফল ভাগ করে নেয় (কোটা বাঁচে)।
+    sf_key = rel._answer_cache.make_key(tenant_id, req_model, prompt)
+    if (sf_fut := rel._single_flight.join(sf_key)) is not None:
+        yield rel.sse_comment("joined")
+        joined = await _await_leader(chunk_id, tenant_id, req_model, prompt, sf_key, sf_fut)
+        if joined is not None:
+            for frame in joined:
+                yield frame
+            return
     last_exc: Optional[Exception] = None
-
-    for engine_name in order:
-        served_model, engine_code, engine_label = rel.engine_brand(engine_name)
-        pump = EngineStream(_limited_engine_deltas(engine_name, prompt, req_model))
-        committed = False
-        deltas = 0
-        accumulated: list[str] = []
-        try:
-            while True:
-                try:
-                    kind, value = await pump.next(rel.STREAM_HEARTBEAT_S)
-                except asyncio.TimeoutError:
-                    yield rel.sse_comment("waiting")
-                    continue
-                if kind == "delta":
-                    committed = True
-                    deltas += 1
-                    accumulated.append(value)
-                    meta = None
-                    if deltas == 1:
-                        meta = {
-                            "channel": "w",
-                            "engine": engine_code,
-                            "tier": "Turbo",
-                            "label": engine_label,
-                            "stream": "sse",
-                        }
-                    yield rel.sse_frame(
-                        rel.completion_chunk(
-                            chunk_id,
-                            model=served_model,
-                            content=value,
-                            role="assistant" if deltas == 1 else None,
-                            meta=meta,
-                        )
-                    )
-                elif kind == "done":
-                    yield rel.sse_frame(
-                        rel.completion_chunk(
-                            chunk_id,
-                            model=served_model,
-                            finish_reason="stop",
-                            meta={
+    sf_fut = rel._single_flight.begin(sf_key)
+    try:
+        for engine_name in order:
+            served_model, engine_code, engine_label = rel.engine_brand(engine_name)
+            pump = EngineStream(_limited_engine_deltas(engine_name, prompt, req_model))
+            committed = False
+            deltas = 0
+            accumulated: list[str] = []
+            try:
+                while True:
+                    try:
+                        kind, value = await pump.next(rel.STREAM_HEARTBEAT_S)
+                    except asyncio.TimeoutError:
+                        yield rel.sse_comment("waiting")
+                        continue
+                    if kind == "delta":
+                        committed = True
+                        deltas += 1
+                        accumulated.append(value)
+                        meta = None
+                        if deltas == 1:
+                            meta = {
                                 "channel": "w",
                                 "engine": engine_code,
                                 "tier": "Turbo",
                                 "label": engine_label,
-                                "delivery": "incremental" if deltas > 1 else "buffered",
-                                "deltas": deltas,
-                            },
-                        )
-                    )
-                    # S6 + S2: সম্পূর্ণ উত্তর ক্যাশ ও affinity-তে — শুধু ভালো
-                    # উত্তর (refusal নয়)। পরের একই প্রশ্ন: ০ আপস্ট্রিম কল।
-                    full = "".join(accumulated)
-                    if full.strip() and score_response_quality(full) >= rel._QUALITY_FLOOR:
-                        rel._answer_cache.set(tenant_id, req_model, prompt, full)
-                    if (user or "").strip():
-                        rel._session_affinity.set("default", (user or "").strip(), engine_name)
-                    yield "data: [DONE]\n\n"
-                    return
-                else:  # error
-                    last_exc = value
-                    if committed:
-                        rel.logger.warning(f"{engine_name} failed mid-stream: {value}")
-                        yield rel.sse_frame(
-                            {
-                                "error": {
-                                    "message": "relay engine failed mid-stream",
-                                    "type": "upstream_error",
-                                }
+                                "stream": "sse",
                             }
+                        yield rel.sse_frame(
+                            rel.completion_chunk(
+                                chunk_id,
+                                model=served_model,
+                                content=value,
+                                role="assistant" if deltas == 1 else None,
+                                meta=meta,
+                            )
                         )
+                    elif kind == "done":
+                        yield rel.sse_frame(
+                            rel.completion_chunk(
+                                chunk_id,
+                                model=served_model,
+                                finish_reason="stop",
+                                meta={
+                                    "channel": "w",
+                                    "engine": engine_code,
+                                    "tier": "Turbo",
+                                    "label": engine_label,
+                                    "delivery": "incremental" if deltas > 1 else "buffered",
+                                    "deltas": deltas,
+                                },
+                            )
+                        )
+                        # S6 + S2: সম্পূর্ণ উত্তর ক্যাশ ও affinity-তে — শুধু ভালো
+                        # উত্তর (refusal নয়)। পরের একই প্রশ্ন: ০ আপস্ট্রিম কল।
+                        full = "".join(accumulated)
+                        if full.strip() and score_response_quality(full) >= rel._QUALITY_FLOOR:
+                            rel._answer_cache.set(tenant_id, req_model, prompt, full)
+                            rel._single_flight.resolve(sf_key, sf_fut, full, True)
+                        if (user or "").strip():
+                            rel._session_affinity.set("default", (user or "").strip(), engine_name)
                         yield "data: [DONE]\n\n"
                         return
-                    rel.logger.warning(f"{engine_name} produced no first delta ({value}); trying next")
-                    break
-        finally:
-            await pump.aclose()
+                    else:  # error
+                        last_exc = value
+                        if committed:
+                            rel.logger.warning(f"{engine_name} failed mid-stream: {value}")
+                            yield rel.sse_frame(
+                                {
+                                    "error": {
+                                        "message": "relay engine failed mid-stream",
+                                        "type": "upstream_error",
+                                    }
+                                }
+                            )
+                            yield "data: [DONE]\n\n"
+                            return
+                        rel.logger.warning(f"{engine_name} produced no first delta ({value}); trying next")
+                        break
+            finally:
+                await pump.aclose()
+    finally:
+        rel._single_flight.resolve(sf_key, sf_fut, None, False)  # লিডার শেষ (idempotent)
 
     yield rel.sse_frame(
         {

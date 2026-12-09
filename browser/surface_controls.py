@@ -23,6 +23,15 @@ _REFUSAL_MARKERS: tuple[str, ...] = (
     "cloudflare",
     "captcha",
     "rate limit exceeded",
+    # বাংলা (#teach): নির্দিষ্ট দীর্ঘ বাক্যাংশ রাখা হয়েছে — ছোট শব্দ
+    # (যেমন শুধু "পারব না") সাধারণ উত্তরেও আসতে পারে, তাই সেগুলো নয়।
+    "i cannot assist",
+    "i can't assist",
+    "i cannot help with",
+    "unable to fulfill",
+    "আমি এই অনুরোধ পূরণ করতে পারব না",
+    "আমি সাহায্য করতে পারব না",
+    "আমি তথ্য প্রদান করতে পারব না",
 )
 
 
@@ -146,6 +155,35 @@ class TenantSemanticCache:
         self._entries.move_to_end(key)
         while len(self._entries) > self._max_entries:
             self._entries.popitem(last=False)
+
+
+class SingleFlight:
+    """S6+: একই (tenant, model, prompt)-এর সমসাময়িক কলে একটিই আপস্ট্রিম চলে —
+    বাকিরা লিডারের ফল ভাগ করে নেয় (ফ্রি-টিয়ার কোটা বাঁচে, ফলোয়ার দ্রুত উত্তর পায়)।
+
+    ক্যাশ-মতবাদ অনুযায়ী শুধু ভালো উত্তর শেয়ার হয় (ok=True); লিডার
+    ব্যর্থ/refusal হলে ফলোয়ার নিজের ইঞ্জিন-লুপে যায়, কিছুই জমে না।
+    """
+
+    def __init__(self) -> None:
+        self._inflight: dict[str, asyncio.Future] = {}
+
+    def join(self, key: str) -> asyncio.Future | None:
+        """চলমান লিডার থাকলে তার future, না থাকলে None।"""
+        return self._inflight.get(key)
+
+    def begin(self, key: str) -> asyncio.Future:
+        """লিডার হিসেবে future শুরু — একই কী-র পরের কল join করবে।"""
+        fut: asyncio.Future = asyncio.get_running_loop().create_future()
+        self._inflight[key] = fut
+        return fut
+
+    def resolve(self, key: str, fut: asyncio.Future, value: str | None, ok: bool) -> None:
+        """ফল ঘোষণা (idempotent — finally থেকে নিরাপদে ডাকা যায়)।"""
+        if self._inflight.get(key) is fut:
+            self._inflight.pop(key, None)
+        if not fut.done():
+            fut.set_result((value, ok))
 
 
 def score_response_quality(text: str, *, min_chars: int = 8) -> float:

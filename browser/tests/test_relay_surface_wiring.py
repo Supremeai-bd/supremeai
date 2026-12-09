@@ -223,3 +223,101 @@ def test_sse_good_answer_is_cached_for_next_call(fresh, monkeypatch):
     again = _collect_sse("say hello", "duck-claude")
     assert "Hello there." in "".join(again)
     assert len(duck.calls) == 1
+
+
+# --------------------------------------------------------------------------- #
+# S6+: SingleFlight — সমসাময়িক একই প্রশ্নে একটিই আপস্ট্রিম (ফ্রি-টিয়ার কোটা বাঁচে)
+# --------------------------------------------------------------------------- #
+class SlowEngine(FakeEngine):
+    """ছোট বিলম্ব — সমসাময়িক কলগুলো সত্যিই ওভারল্যাপ করে।"""
+
+    async def ask(self, prompt, model=None):
+        await asyncio.sleep(0.05)
+        return await super().ask(prompt, model)
+
+    async def ask_stream(self, prompt, model=None):
+        await asyncio.sleep(0.05)
+        async for chunk in super().ask_stream(prompt, model):
+            yield chunk
+
+
+def _post_concurrent(bodies):
+    """একই event-loop-এ সমসাময়িক POST (ASGI transport — সত্যিকারের concurrency)।"""
+    async def _go():
+        import httpx
+        transport = httpx.ASGITransport(app=relay_server.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://t") as client:
+            return await asyncio.gather(
+                *(client.post("/v1/chat/completions", json=b) for b in bodies)
+            )
+    return asyncio.run(_go())
+
+
+def test_single_flight_resolve_is_idempotent(fresh):
+    async def _go():
+        fut = relay_server._single_flight.begin("k")
+        relay_server._single_flight.resolve("k", fut, GOOD, True)
+        relay_server._single_flight.resolve("k", fut, None, False)  # finally-পুনরাবৃত্তি
+        assert await fut == (GOOD, True)
+        assert relay_server._single_flight.join("k") is None
+    asyncio.run(_go())
+
+
+def test_concurrent_identical_prompts_share_one_upstream_call(fresh, monkeypatch):
+    duck = SlowEngine([GOOD])
+    monkeypatch.setattr(relay_server, "duck_engine", duck)
+    monkeypatch.setattr(relay_server, "relay_engine", FakeEngine([]))
+    r1, r2 = _post_concurrent([_body(), _body()])
+    assert r1.status_code == 200 and r2.status_code == 200
+    contents = {r1.json()["choices"][0]["message"]["content"], r2.json()["choices"][0]["message"]["content"]}
+    assert contents == {GOOD}
+    assert len(duck.calls) == 1  # একটিই আপস্ট্রিম — বাকি জয়েনার ভাগ নিয়েছে
+
+
+def test_joiner_runs_own_loop_when_leader_fails(fresh, monkeypatch):
+    duck = SlowEngine([RuntimeError("upstream down"), GOOD])
+    monkeypatch.setattr(relay_server, "duck_engine", duck)
+    monkeypatch.setattr(relay_server, "relay_engine", FakeEngine([]))
+    r_lead, r_join = _post_concurrent([_body(), _body()])
+    # লিডার ব্যর্থ হলে জয়েনার নিজের ইঞ্জিন-লুপে যায় (কিছুই শেয়ার হয় না)।
+    assert r_lead.status_code == 502
+    assert r_join.status_code == 200
+    assert r_join.json()["choices"][0]["message"]["content"] == GOOD
+    assert len(duck.calls) == 2
+
+
+def test_concurrent_sse_joiner_serves_joined_frames(fresh, monkeypatch):
+    duck = SlowEngine([["Hel", "lo there."]])
+    monkeypatch.setattr(relay_server, "duck_engine", duck)
+    monkeypatch.setattr(relay_server, "relay_engine", FakeEngine([]))
+
+    async def _consume(prompt):
+        return [frame async for frame in relay_server.sse_completion(prompt, "duck-claude", "")]
+
+    async def _go():
+        return await asyncio.gather(_consume("same question"), _consume("same question"))
+
+    leader_frames, follower_frames = asyncio.run(_go())
+    assert len(duck.calls) == 1
+    # লিডারের স্ট্রিম ফ্রেমজুড়ে ভাঙা — সঞ্চিত পূর্ণ উত্তরই প্রমাণ।
+    assert relay_server._answer_cache.get("default", "duck-claude", "same question") == "Hello there."
+    joined = "".join(follower_frames)
+    assert "Hello there." in joined
+    assert '"delivery": "joined"' in joined or '"delivery":"joined"' in joined
+    assert follower_frames[-1] == "data: [DONE]\n\n"
+
+
+# --------------------------------------------------------------------------- #
+# S8: বাংলা refusal-marker — ঘুরে যায় পরের ইঞ্জিনে, ক্যাশে যায় না
+# --------------------------------------------------------------------------- #
+def test_bangla_refusal_rotates_and_is_never_cached(fresh, monkeypatch):
+    duck = FakeEngine(["আমি এই অনুরোধ পূরণ করতে পারব না।"])
+    gem = FakeEngine([GOOD])
+    monkeypatch.setattr(relay_server, "duck_engine", duck)
+    monkeypatch.setattr(relay_server, "relay_engine", gem)
+    resp = _post(_body("একটি কঠিন অনুরোধ"))
+    assert resp.status_code == 200
+    assert resp.json()["choices"][0]["message"]["content"] == GOOD
+    assert len(duck.calls) == 1 and len(gem.calls) == 1
+    # refusal ক্যাশে যায়নি — জমেছে শুধু চূড়ান্ত ভালো উত্তর।
+    assert relay_server._answer_cache.get("default", "duck-claude", "একটি কঠিন অনুরোধ") == GOOD
