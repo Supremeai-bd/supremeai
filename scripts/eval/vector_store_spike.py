@@ -36,10 +36,8 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import shutil
 import sqlite3
-import statistics
 import sys
 import tempfile
 import time
@@ -168,7 +166,7 @@ def run_sqlite_vec(workdir: Path, stored, queries, k: int) -> dict:
         "recall_at_k": round(hits / (len(queries[0]) * k), 4),
         "data_bytes": db_path.stat().st_size,
         "notes": ["vec0 has no cosine option — L2 on normalized vectors "
-                  "(ranking-identical to cosine)", "engine-only (no network hop)"],
+                  + "(ranking-identical to cosine)", "engine-only (no network hop)"],
     }
 
 
@@ -219,8 +217,8 @@ def run_qdrant(workdir: Path, stored, queries, k: int) -> dict:
         "recall_at_k": round(hits / (len(queries[0]) * k), 4),
         "data_bytes": data_bytes,
         "notes": ["embedded local mode — a server deployment adds RTT to every "
-                  "number above", "local mode needs disk (lost on Render "
-                  "free-tier restarts)"],
+                  + "number above", "local mode needs disk (lost on Render "
+                  + "free-tier restarts)"],
     }
 
 
@@ -231,9 +229,9 @@ def skip_supabase(reason: str) -> dict:
         "skip_reason": reason,
         "notes": [
             "production shape: match_experiences RPC, cosine ( <=> ), HNSW, "
-            "vector(384) — core/adaptive_engine/supabase_vector_backend.py",
+            + "vector(384) — core/adaptive_engine/supabase_vector_backend.py",
             "run this leg only against a STAGING instance with a scratch "
-            "table; never against production ai_memory",
+            + "table; never against production ai_memory",
         ],
     }
 
