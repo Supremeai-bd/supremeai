@@ -16,6 +16,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 PIPELINE = ROOT / ".github" / "workflows" / "unified-pipeline.yml"
+DEPLOY = ROOT / ".github" / "workflows" / "_cd-deploy.yml"
 # বাংলা: rollback lane এখন reusable `_cd-rollback.yml` (`unified-pipeline.yml` → `cd-rollback` দিয়ে কল হয়)।
 ROLLBACK = ROOT / ".github" / "workflows" / "_cd-rollback.yml"
 HEALTH = ROOT / "core" / "health_routes.py"
@@ -27,7 +28,7 @@ def _load(path: Path) -> dict:
 
 def test_deploy_wait_timeout_covers_free_tier_builds() -> None:
     """deploy-leg-এর টাইমআউট ≥ ৬০০সে — free-tier build বাস্তবতা (#1099-family লাইভ-শিক্ষা)."""
-    wf = _load(PIPELINE)
+    wf = _load(DEPLOY)
     steps = wf["jobs"]["deploy-render-services"]["steps"]
     timeouts = [
         int(step["env"]["RENDER_WAIT_TIMEOUT_SECONDS"])
@@ -118,7 +119,7 @@ def test_auto_rollback_is_opt_in_pinned_and_uses_rollback_choices() -> None:
     """বাংলা (#1468): production-এ required reviewer নেই — auto rollback শুধু
     vars.AUTO_ROLLBACK_ENABLED=='true' হলে; target একই service-এর verified previous live SHA
     (shallow checkout-এর literal "HEAD~1" নয়); deploy-registry নাম rollback choice-এ ম্যাপ।"""
-    steps = _load(PIPELINE)["jobs"]["deploy-render-services"]["steps"]
+    steps = _load(DEPLOY)["jobs"]["deploy-render-services"]["steps"]
     step = next(s for s in steps if s.get("name") == "Auto-dispatch emergency rollback on deploy/canary failure")
     run = step["run"]
     assert step["env"]["AUTO_ROLLBACK_ENABLED"] == "${{ vars.AUTO_ROLLBACK_ENABLED }}"
@@ -156,8 +157,8 @@ def test_rollback_dispatch_is_exclusive_lane() -> None:
     assert rollback_jobs["rollback"]["if"] == "inputs.rollback_service != 'none' && github.ref == 'refs/heads/main'"
     assert rollback_jobs["rollback"]["needs"] == "rollback-resolve-targets"
     # needs-chain ছাড়াই (বা always()/!cancelled() দিয়ে) dispatch-এ চলতে পারে এমন job — সবকটিতে guard।
-    for name in ("resolve-execution-tier", "service-health", "render-mesh-parity",
-                 "deploy-cloudflare", "deploy-vercel", "sync-deployment-config-check",
+    for name in ("resolve-execution-tier", "service-health", "cd-deploy",
+                 "sync-deployment-config-check",
                  "cleanup-pipeline-logs", "public-mirror-sync"):
         assert "inputs.rollback_service == 'none'" in str(jobs[name].get("if", "")), name
 
@@ -165,10 +166,10 @@ def test_rollback_dispatch_is_exclusive_lane() -> None:
 def test_job_budget_covers_polling_and_release_verification() -> None:
     # বাংলা মন্তব্য: শুধু polling budget বাড়ালে লাভ নেই; parent job আগে বন্ধ হতে পারবে না।
     # বাংলা মন্তব্য: ১২ মিনিটে pre-deploy snapshot, provider retry, poll overrun, attestation, canary ও checkout/report ধরি।
-    pipeline_jobs = _load(PIPELINE)["jobs"]
+    deploy_jobs = _load(DEPLOY)["jobs"]
     rollback_jobs = _load(ROLLBACK)["jobs"]
     verification_margin_seconds = 720
-    for name, job in (("deploy-render-services", pipeline_jobs["deploy-render-services"]), ("rollback", rollback_jobs["rollback"])):
+    for name, job in (("deploy-render-services", deploy_jobs["deploy-render-services"]), ("rollback", rollback_jobs["rollback"])):
         polling_seconds = sum(
             int(step["env"]["RENDER_WAIT_TIMEOUT_SECONDS"])
             for step in job["steps"]
