@@ -295,7 +295,6 @@
       "scripts.supremeai_toolkit.",
       "scripts.testing.",
       "scripts.tower.",
-      "skills.agent-cadence-dispatcher.scripts.",
       "skills.ai-knowledge-acquisition.scripts.",
       "skills.ai-knowledge-acquisition.tests.",
       "skills.dynamic.",
@@ -344,7 +343,6 @@
       "tests.ci._REPO.",
       "tests.core.",
       "tests.core_str.",
-      "tests.specs.ci._AGENTS_DIR.",
       "tests.specs.ci._CI_DIR."
     ],
     "opaque_importers": [
@@ -362,18 +360,19 @@
       "core.tools",
       "core.tools.health_checker",
       "core.utils.lazy_loader",
+      "gateway.service.frontend_compat",
       "scripts.db.verify_pgvector"
     ]
   },
   "graph": {
-    "modules": 1896,
-    "edges": 5288,
+    "modules": 1904,
+    "edges": 5310,
     "edge_kinds": {
-      "dispatch": 263,
+      "dispatch": 267,
       "dynamic": 5,
-      "import": 4323,
+      "import": 4339,
       "shell": 24,
-      "string": 673
+      "string": 675
     }
   },
   "entrypoints": {
@@ -388,6 +387,7 @@
       "@.github/actions/python-setup/action.yml",
       "@.github/actions/render-deploy-status/action.yml",
       "@.github/actions/render-deploy/action.yml",
+      "@.github/actions/select-gh-token/action.yml",
       "@.github/actions/setup-backend/action.yml",
       "@.github/actions/setup-frontend/action.yml",
       "@.github/actions/setup-playwright/action.yml",
@@ -402,7 +402,6 @@
       "@.pre-commit-config.yaml",
       "@Makefile",
       "@docs/runbooks/manual_tools.yml",
-      "@skills/agent-cadence-dispatcher/SKILL.md",
       "@skills/ai-knowledge-acquisition/SKILL.md",
       "@skills/autonomous-developer/SKILL.md",
       "@skills/ci-self-healing/SKILL.md",
@@ -425,7 +424,7 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1895,
+    "reachable": 1903,
     "unreachable": 1,
     "reachable_pct": 99.9
   },
@@ -729,16 +728,14 @@
       "core.web_ai_session_bridge -> curl_cffi.requests",
       "core.web_ai_session_bridge -> rookiepy",
       "gateway.metrics_exporter -> prometheus_client",
-      "gateway.service.frontend_compat -> edge_tts",
-      "scripts.agents.create_issue -> gh_label_ensure",
-      "scripts.agents.rules_breaker -> gh_label_ensure",
+      "gateway.service.frontend_compat_speech -> edge_tts",
+      "scripts.agents.gh_label_ensure -> issue_label_policy",
       "scripts.ci.contract_fuzz_guard -> schemathesis",
       "scripts.ci.contract_fuzz_guard -> schemathesis.engine",
       "scripts.ci.pii_redaction_gap_probe -> presidio_analyzer",
-      "scripts.ops.master_health_check -> psycopg2",
-      "skills.agent-cadence-dispatcher.scripts.dispatch -> continuous_agent_loop"
+      "scripts.ops.master_health_check -> psycopg2"
     ],
-    "unverified_count": 104,
+    "unverified_count": 102,
     "unverified_is_environment_dependent": true,
     "string_hints": [
       "core.circles.centers.browser_center -> browser.session.close",
@@ -781,6 +778,7 @@
     "core.agents.monitoring.predictive_analytics_agent",
     "core.agents.monitoring.technology_radar_agent",
     "core.agents.ux.accessibility_agent",
+    "core.ai_routing",
     "core.alembic_migrations.env",
     "core.alembic_migrations.versions.124fcdff99bf_merge_op_truth_0001_and_d4052dec1a01_",
     "core.alembic_migrations.versions.2026_08_15_145220_add_system_alerts",
@@ -828,6 +826,7 @@
     "core.api.routes.site_actions",
     "core.api.routes.tier_s_routes",
     "core.api.routes.websocket_hitl",
+    "core.api_key_vault",
     "core.brain.causal.root_cause",
     "core.brain.expert_router",
     "core.brain.performance_aware_router",
@@ -1045,6 +1044,7 @@
     "core.user_profiler",
     "core.utils.api_tracker",
     "core.version",
+    "core.web_learning_policy",
     "core.worker",
     "core.workers.celery_app",
     "core.ws.command_center"
