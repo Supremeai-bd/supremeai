@@ -254,6 +254,27 @@ def self_test() -> int:
     for field in CI_FIXER_REQUIRED:
         assert md_env["knowledge"].get(field), f"markdown path must fill {field}"
 
+    # #1866 Markdown চুক্তি (format_report-এর হুবহু আকারের নমুনা)
+    sample_md = (
+        "### 🔎 Nightly On-Failure `git bisect` Report\n\n"
+        "- Analyzed **2** of **2** new failure(s) (lookback base: `abcdef0123`).\n\n"
+        "| Test NodeID | Status | Culprit Commit | PR | Steps | Detail |\n"
+        "|---|---|---|---|---|---|\n"
+        "| `tests/test_a.py::test_x` | `found` | `abc1234567` | #999 | 4 | fix: something \\| more |\n"
+        "| `tests/test_b.py::test_y` | `skipped_flaky` | — | — | 0 | nondeterministic |\n"
+        "| `tests/test_c.py::test_z` | `timeout` | — | — | 6 | budget |\n"
+    )
+    parsed = parse_bisect_markdown(sample_md)
+    assert parsed["suspect_commit"] == "abc1234567", "suspect sha must parse"
+    assert parsed["pr_number"] == "999", "culprit PR must parse"
+    assert parsed["failing_tests"] == ["tests/test_a.py::test_x"]
+    assert parsed["flaky_tests"] == ["tests/test_b.py::test_y"]
+    assert "fix: something | more" == parsed["rows"][0]["detail"], "escaped pipes must restore"
+    assert "timeout" in parsed["root_cause"], "unresolved classes noted"
+    md_env = build_lesson_envelope(parsed, mode="bisect")
+    for field in CI_FIXER_REQUIRED:
+        assert md_env["knowledge"].get(field), f"markdown path must fill {field}"
+
     # ingest_pr_knowledge-এর সাথে ফিল্ড-চুক্তির সামঞ্জস্য (import-মাত্র, নেটওয়ার্ক নেই)
     sys.path.insert(0, str(_REPO_ROOT))
     try:
