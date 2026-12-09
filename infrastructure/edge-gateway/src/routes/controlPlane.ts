@@ -26,6 +26,7 @@ import {
   fetchPlatformDeployments,
 } from '../lib/githubPullActions';
 import { withAdminAudit, type AdminAuditContext } from '../lib/adminAudit';
+import { handleHitlViaGateway } from '../lib/controlPlaneHitl';
 
 async function fetchGithubHead(
   env?: Record<string, string | undefined>,
@@ -505,7 +506,11 @@ async function handleControlPlaneRequest(
     );
   }
 
-  // বাংলা মন্তব্য: hitl/memory/external-agents/compute-browser/finops-omnichannel আগে এখানে খালি তালিকা
+  // বাংলা মন্তব্য: HITL কিউ-এর আসল উৎস gateway (প্রোডাকশন upstream) — ম্যাপ + dry-run সুরক্ষাসহ forward।
+  const hitl = await handleHitlViaGateway(request, sub, upstreamOrigin, fetchImpl);
+  if (hitl) return hitl;
+
+  // বাংলা মন্তব্য: memory/external-agents/compute-browser/finops-omnichannel আগে এখানে খালি তালিকা
   // দিত — UI "কিছু নেই" দেখাত, অথচ edge-এ এদের কোনো উৎসই নেই। এখন নিচের সৎ 501 (UI ডোমেইন-error দেখায়)।
   if (sub === 'ecosystem-diagnostics') {
     let statusPayload: unknown = null;
