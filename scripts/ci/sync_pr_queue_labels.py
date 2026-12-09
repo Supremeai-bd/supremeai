@@ -44,7 +44,6 @@ RANK_PREFIX = "queue:rank-"
 STATUS_LABELS = {
     "needs-fix": "queue:needs-fix",
     "ci-failed": "hold:ci-failed",
-    "ci-pending": "queue:ci-pending",
     "merge-conflict": "hold:merge-conflict",
     "needs-update": "queue:needs-update",
     "blocked": "queue:blocked",
@@ -82,8 +81,6 @@ def desired_labels(entry: dict, position: int) -> set[str]:
             labels.add(STATUS_LABELS["merge-conflict"])
         elif note == AUTO_CI_FIX_NOTE:
             labels.add(STATUS_LABELS["ci-failed"])
-        elif note == AUTO_CI_PENDING_FIX_NOTE:
-            labels.add(STATUS_LABELS["ci-pending"])
         elif note == AUTO_UNKNOWN_FIX_NOTE:
             labels.add(STATUS_LABELS["needs-fix"])
         else:
@@ -389,7 +386,6 @@ HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "hold:ci-failed", "hold:merg
 AUTO_CONFLICT_NOTE_PREFIX = "auto-hold:"
 AUTO_CONFLICT_FIX_NOTE = "auto-hold: merge conflict with base branch — resolve conflict to resume auto-merge"
 AUTO_CI_FIX_NOTE = "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
-AUTO_CI_PENDING_FIX_NOTE = "auto-hold: current-head CI recovery verification pending"
 AUTO_UNKNOWN_FIX_NOTE = "auto-hold: live PR state unavailable — previous queue:needs-fix kept until it can be re-checked"
 # বাংলা: human/owner hold — effective head নির্ণয়ে এগুলো থাকলে PR বাদ। `queue:needs-fix` লেবেল ইচ্ছাকৃতভাবে
 # নেই: সেটা system-managed, প্রতি sync-এ live অবস্থা (conflict/CI) থেকে নতুন করে status হিসেবে গণনা হয়;
@@ -596,10 +592,10 @@ def quarantine_conflicting_entries(
         pr_num = int(entry["pr"])
         files, mergeable, ci_failed = _cached_live_meta(repo, pr_num, meta_cache)
         note = str(entry.get("fix_note") or "")
-        managed = note in {AUTO_CONFLICT_FIX_NOTE, AUTO_CI_FIX_NOTE, AUTO_UNKNOWN_FIX_NOTE, AUTO_CI_PENDING_FIX_NOTE}
+        managed = note in {AUTO_CONFLICT_FIX_NOTE, AUTO_CI_FIX_NOTE, AUTO_UNKNOWN_FIX_NOTE}
         if files is None and not mergeable:
             existing_labels = set((pr_labels or {}).get((repo, pr_num), ()))
-            if st == "open" and (STATUS_LABELS["needs-fix"] in existing_labels or STATUS_LABELS["ci-failed"] in existing_labels or STATUS_LABELS["merge-conflict"] in existing_labels or STATUS_LABELS["ci-pending"] in existing_labels):
+            if st == "open" and (STATUS_LABELS["needs-fix"] in existing_labels or STATUS_LABELS["ci-failed"] in existing_labels or STATUS_LABELS["merge-conflict"] in existing_labels):
                 entry["status"] = "needs-fix"
                 entry["fix_note"] = AUTO_UNKNOWN_FIX_NOTE
             continue
@@ -625,16 +621,14 @@ def quarantine_conflicting_entries(
                 entry["status"] = "open"
                 entry.pop("fix_note", None)
                 released.append(f"{repo}#{pr_num}")
-            elif note in {AUTO_CI_FIX_NOTE, AUTO_UNKNOWN_FIX_NOTE, AUTO_CI_PENDING_FIX_NOTE}:
+            elif note in {AUTO_CI_FIX_NOTE, AUTO_UNKNOWN_FIX_NOTE}:
                 recovery = _live_ci_recovery_state(repo, pr_num)
                 if recovery == "ready":
                     entry["status"] = "open"
                     entry.pop("fix_note", None)
                     released.append(f"{repo}#{pr_num}")
                 else:
-                    # বাংলা: pending/unknown যেন পুরোনো current-head failure label না দেখায়।
-                    entry["fix_note"] = {"pending": AUTO_CI_PENDING_FIX_NOTE,
-                                         "failed": AUTO_CI_FIX_NOTE}.get(recovery, AUTO_UNKNOWN_FIX_NOTE)
+                    entry["fix_note"] = AUTO_CI_FIX_NOTE if recovery in {"pending", "failed"} else AUTO_UNKNOWN_FIX_NOTE
     return {"quarantined": quarantined, "released": released}
 
 
