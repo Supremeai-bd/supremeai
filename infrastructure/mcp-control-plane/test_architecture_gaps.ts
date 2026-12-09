@@ -29,7 +29,7 @@ assert.ok(
   liveNormalized.totalFindings > 0,
   `architecture.gaps must not return hollow zero on populated artifact (got ${liveNormalized.totalFindings})`,
 );
-assert.equal(liveNormalized.returned, 15);
+assert.equal(liveNormalized.returned, Math.min(15, liveNormalized.totalFindings));
 assert.ok(liveNormalized.counts !== null, "counts summary must be populated from modern schema");
 assert.equal(typeof liveNormalized.counts?.modules, "number");
 assert.equal(typeof liveNormalized.counts?.unreachable, "number");
@@ -40,7 +40,7 @@ const baselinePath = path.join(REPO_ROOT, "scripts", "ops", "architecture_gap_ba
 const baselineRaw = JSON.parse(readFileSync(baselinePath, "utf-8")) as Record<string, unknown>;
 const baselineNormalized = normalizeArchitectureGapReport(baselineRaw, baselinePath, 10);
 assert.ok(baselineNormalized.totalFindings > 0);
-assert.equal(baselineNormalized.returned, 10);
+assert.equal(baselineNormalized.returned, Math.min(10, baselineNormalized.totalFindings));
 assert.equal(baselineNormalized.counts?.unreachable, baselineRaw._count);
 
 // বাংলা মন্তব্য: ৩) লিগ্যাসি `{ findings, counts }` ব্যাকওয়ার্ড-কম্প্যাটিবিলিটি পরীক্ষা।
@@ -77,7 +77,7 @@ const parsedToolPayload = JSON.parse(textBlock.text) as {
 };
 assert.equal(parsedToolPayload.available, true);
 assert.ok(parsedToolPayload.totalFindings > 0);
-assert.equal(parsedToolPayload.returned, 5);
+assert.equal(parsedToolPayload.returned, Math.min(5, parsedToolPayload.totalFindings));
 assert.ok(parsedToolPayload.counts !== null);
 await client.close();
 

@@ -45,10 +45,15 @@ inputs:
     description: Default github.token fallback
     required: false
     default: ""
+outputs:
+  token:
+    description: Healthiest selected GitHub token (<95% rate limit)
+    value: ${{ steps.pool.outputs.token }}
 runs:
   using: composite
   steps:
     - name: Select healthiest GitHub token (<95% rate limit)
+      id: pool
       shell: bash
       env:
         GITHUB_APP_ID: ${{ inputs.app_1_id }}
@@ -62,4 +67,4 @@ runs:
         GITHUB_APP_3_PRIVATE_KEY: ${{ inputs.app_3_private_key }}
         SELF_HEAL_PAT: ${{ inputs.pat }}
         GITHUB_TOKEN: ${{ inputs.fallback_token }}
-      run: python3 "${{ github.action_path }}/../../../scripts/ci/gh_token_pool.py" --github-env
+      run: python3 scripts/ci/gh_token_pool.py --github-env
