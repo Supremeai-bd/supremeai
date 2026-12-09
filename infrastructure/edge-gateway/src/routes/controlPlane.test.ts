@@ -62,6 +62,16 @@ describe('control-plane: no fabricated success', () => {
     expect(body.verified).toBeUndefined();
   });
 
+  it.each(['hitl', 'memory', 'external-agents', 'compute-browser', 'finops-omnichannel'])(
+    'read route %s no longer claims an empty-but-live list — honest 501',
+    async (path) => {
+      const { status, body } = await call(path, 'GET');
+      expect(status).toBe(501);
+      expect(body.implemented).toBe(false);
+      for (const v of Object.values(body)) expect(Array.isArray(v)).toBe(false);
+    }
+  );
+
   it('safety-mode POST no longer pretends to switch the mode; GET still reports the fixed mode', async () => {
     const post = await call('safety-mode');
     expect(post.status).toBe(501);

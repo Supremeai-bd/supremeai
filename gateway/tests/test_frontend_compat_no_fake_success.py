@@ -28,6 +28,7 @@ FORMER_FAKES = [
     ("POST", "/api/admin/providers/priority"),
     ("POST", "/api/admin/providers/probe"),
     ("POST", "/api/admin/infisical/sync"),
+    ("GET", "/api/admin/infisical/vault-keys"),
 ]
 
 

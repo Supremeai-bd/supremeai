@@ -1009,7 +1009,7 @@ async def fe_admin_feature_flags_set(request: Request):
 
 @router.get("/api/admin/infisical/vault-keys", dependencies=[Depends(require_github_admin)])
 async def fe_admin_vault_keys():
-    return {"keys": []}
+    raise _not_on_this_service("Vault key listing (runs on the edge gateway)")
 
 
 @router.post("/api/admin/infisical/sync", dependencies=[Depends(require_github_admin)])
