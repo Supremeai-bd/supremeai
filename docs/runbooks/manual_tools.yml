@@ -205,12 +205,12 @@ tools:
     help_safe: true
 
   # ── codemod ─────────────────────────────────────────────────────────────
-  - path: scripts/fixes/fix_sync_supabase_await.py
+  - path: scripts/quality/script_health_auditor.py
     category: codemod
-    purpose: AST-ভিত্তিক safe codemod — sync Supabase client-এ ভুল `await` সরায়।
-    when: একই bug আবার দেখা দিলে (এখন 0 rewrite)।
-    command: python scripts/fixes/fix_sync_supabase_await.py
-    help_safe: false
+    purpose: স্ক্রিপ্ট-পুলের স্বয়ংক্রিয় স্বাস্থ্য-অডিট ও বয়লারপ্লেট র‍্যাচেট (smart_common)।
+    when: নতুন স্ক্রিপ্ট যোগ/রিফ্যাক্টর বা র‍্যাচেট যাচাইয়ে।
+    command: python scripts/quality/script_health_auditor.py --check
+    help_safe: true
   - path: scripts/ci/plan_duplicate_refactors.py
     category: codemod
     purpose: duplication রিপোর্ট থেকে refactor প্ল্যান তৈরি।
