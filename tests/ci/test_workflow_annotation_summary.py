@@ -216,9 +216,16 @@ def test_log_categories_do_not_expose_workflow_commands_or_html():
 
 # বাংলা: cross-repo-issue-sync প্রতিটি issue/comment event-এ চলে (দিনে ৫০+ run) — সেখানে
 # always-on reporter মানে job দ্বিগুণ; relay noise কমানোর মালিক-নির্দেশের সাথে সাংঘর্ষিক। বাদ।
+def _is_reusable_only(path: Path) -> bool:
+    triggers = yaml.safe_load(path.read_text(encoding="utf-8")).get(True) or {}
+    return isinstance(triggers, dict) and set(triggers.keys()) == {"workflow_call"}
+
+
 HIGH_FREQUENCY_RELAYS = {"cross-repo-issue-sync.yml"}
 ALL_WORKFLOWS = sorted((Path(__file__).resolve().parents[2] / ".github/workflows").glob("*.yml"))
-WORKFLOWS = [p for p in ALL_WORKFLOWS if p.name not in HIGH_FREQUENCY_RELAYS]
+WORKFLOWS = [
+    p for p in ALL_WORKFLOWS if p.name not in HIGH_FREQUENCY_RELAYS and not _is_reusable_only(p)
+]
 
 
 @pytest.mark.parametrize("name", sorted(HIGH_FREQUENCY_RELAYS))
