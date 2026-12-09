@@ -1,6 +1,6 @@
 {
   "schema": "provider-key-inventory/1",
-  "generated_at": "2026-12-09T00:09:36.724591+00:00",
+  "generated_at": "2026-12-09T01:03:01.521074+00:00",
   "plan_ref": "owner-unified-key-plan K1.1 (chat 2026-11-30); chokepoints = K1.5 guard seed",
   "totals": {
     "files_with_provider_keys": 100,
@@ -471,7 +471,7 @@
       "chokepoint": false
     },
     {
-      "path": "gateway/service/frontend_compat.py",
+      "path": "gateway/service/frontend_compat_speech.py",
       "role": "send",
       "providers": [
         "gemini",
@@ -1019,7 +1019,7 @@
     "core/tools/knowledge_squeezer/knowledge_squeezer/providers.py",
     "core/tools/media/voice.py",
     "core/tools/multi_model_knowledge_distiller.py",
-    "gateway/service/frontend_compat.py",
+    "gateway/service/frontend_compat_speech.py",
     "infrastructure/mcp-control-plane/src/lib/semantic_cache.ts",
     "public-mirror/server.ts",
     "public-mirror/src/server/chatNodeBackend.ts",

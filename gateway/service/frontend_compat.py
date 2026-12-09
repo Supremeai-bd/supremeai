@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import importlib
 import json
 import logging
 import os
@@ -328,7 +329,7 @@ async def fe_hitl_approve(rid: str, request: Request = None):
 @router.post("/api/v1/hitl/reject/{rid}", dependencies=[Depends(require_github_admin)])
 async def fe_hitl_reject(rid: str, request: Request = None):
     reason = "Rejected by administrator"
-    if request:
+    if request is not None:  # Request is a Mapping — truthiness means len(scope), not presence
         raw = await request.body()
         if raw:
             try:
@@ -1017,16 +1018,22 @@ async def fe_admin_vault_keys():
 
 @router.post("/api/admin/infisical/sync", dependencies=[Depends(require_github_admin)])
 async def fe_admin_infisical_sync():
-    return {"status": "ok"}
+    # বাংলা মন্তব্য: আগে কিছু না করেই {"status":"ok"} — জাল সাফল্য। আসল sync edge-gateway-তে।
+    raise HTTPException(status_code=501, detail="Vault sync runs on the edge gateway, not on this service.")
+
+
+def _core(module: str) -> Any:
+    try:  # core-only admin surface: gateway ইমেজে core নেই → সৎ 503, ModuleNotFoundError-500 নয়
+        return importlib.import_module(module)
+    except ImportError:
+        raise HTTPException(status_code=503, detail="This admin surface needs the core service; unavailable on the gateway.")
 
 
 # ── Phase 3: Operational Config admin endpoints (SSOT read/write) ─────────
 @router.get("/api/admin/operational-configs", dependencies=[Depends(require_github_admin)])
 async def fe_admin_operational_configs():
     """Read the full operational-config SSOT (timeouts/ttl/schedules/retry)."""
-    from core.operational_configs import all_configs
-
-    return {"configs": all_configs()}
+    return {"configs": _core("core.operational_configs").all_configs()}
 
 
 @router.post("/api/admin/operational-configs/set", dependencies=[Depends(require_github_admin)])
@@ -1036,46 +1043,38 @@ async def fe_admin_operational_config_set(request: Request):
     category = body.get("category")
     key = body.get("key")
     value = body.get("value")
-    from core.operational_configs import coerce_override, get_config, invalidate_cache
-
+    ops = _core("core.operational_configs")
     try:
         # বাংলা মন্তব্য: category/key যাচাই + টাইপ-সঠিক মান (bool/ঋণাত্মক/int-key-এ ভগ্নাংশ → 422)।
-        coerced = coerce_override(str(category), str(key), value)
+        coerced = ops.coerce_override(str(category), str(key), value)
     except ValueError as exc:
         # বাংলা মন্তব্য: override validation-এর আসল বার্তা লগে; body-তে ফিক্সড contract (CWE-209, issue #1840)।
         logging.getLogger("supremeai.gateway.compat").warning("ops override rejected: %s", exc)
         raise HTTPException(status_code=422, detail="Invalid operational config override")
     # Runtime override for this process only (resets on restart; not shared across instances).
-    import os
-
     os.environ[f"OPS_{str(key).upper()}"] = str(coerced)
-    invalidate_cache()
-    return {"category": category, "key": key, "value": get_config(category, key), "updated": True}
+    ops.invalidate_cache()
+    return {"category": category, "key": key, "value": ops.get_config(category, key), "updated": True}
 
 
 @router.get("/api/admin/api-key-vault/status", dependencies=[Depends(require_github_admin)])
 async def fe_admin_api_key_vault_status():
     """Vault health — which providers have keys (no secrets, fail-closed)."""
-    from core.api_key_vault import get_vault
-
-    return {"status": get_vault().status()}
+    return {"status": _core("core.api_key_vault").get_vault().status()}
 
 
 @router.get("/api/admin/web-learning-policy", dependencies=[Depends(require_github_admin)])
 async def fe_admin_web_learning_policy():
     """Web-learning allow/blocklist SSOT (patterns, no secrets)."""
-    from core.web_learning_policy import get_policy
-
-    pol = get_policy()
+    pol = _core("core.web_learning_policy").get_policy()
     return {"allow": pol.allow, "block": pol.block, "strict": pol.strict}
 
 
 @router.get("/api/admin/ai-routing", dependencies=[Depends(require_github_admin)])
 async def fe_admin_ai_routing():
     """AI routing SSOT — task → provider/model/fallback."""
-    from core.ai_routing import route, list_tasks
-
-    return {"tasks": list_tasks(), "routing": [route(t).to_dict() for t in list_tasks()]}
+    rt = _core("core.ai_routing")
+    return {"tasks": (tasks := rt.list_tasks()), "routing": [rt.route(t).to_dict() for t in tasks]}
 
 
 @router.get("/api/admin/models/policy", dependencies=[Depends(require_github_admin)])
@@ -1127,9 +1126,9 @@ def _set_safety_mode(mode: str) -> str:
 async def cp_overview():
     pending_count = len([t for t in _pending_hitl.values() if t.get("status") == "pending"])
     now_iso = datetime.now(timezone.utc).isoformat()
-    # বাংলা মন্তব্য (#1046 root-fix): জাল হার্ডকোড SHA-ফলব্যাক সরানো — মিথ্যা
-    # provenance এড়াতে SSOT-র সৎ রেজোলিউশন (অজানা হলে খালি স্ট্রিং)।
-    from core.release_info import resolve_commit
+    # বাংলা মন্তব্য (#1046 root-fix): জাল হার্ডকোড SHA-ফলব্যাক নয় — SSOT-র সৎ রেজোলিউশন
+    # (অজানা হলে খালি)। gateway ইমেজে core নেই, তাই gateway-মিরর (আগে এখানে 500 হত)।
+    from .release_info import resolve_commit
 
     git_sha = resolve_commit()
     return {
