@@ -67,3 +67,13 @@ def test_gate_scopes_by_the_filter_base_and_fails_closed_when_the_diff_fails():
     assert 'if [ -n "$SCOPE_BASE" ]' in run and "--changed-files-file" in run
     diff_line = next(line for line in run.splitlines() if "git diff" in line)
     assert "|| true" not in diff_line  # an empty list would silently block nothing
+
+
+def test_new_code_budget_also_runs_on_the_queue_pr_branch_dispatch():
+    wf = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8"))
+    job = next(j for j in wf["jobs"].values() if j.get("name") == "Tier 1: Scoped governance & contracts")
+    step = next(s for s in job["steps"] if s.get("name", "").startswith("New-code budget"))
+    cond = step["if"]
+    assert "github.event_name == 'pull_request'" in cond
+    assert "workflow_dispatch" in cond and "github.event.repository.default_branch" in cond  # not on main itself
+    assert step["env"]["GITHUB_BASE_REF"] == "${{ github.base_ref || github.event.repository.default_branch }}"

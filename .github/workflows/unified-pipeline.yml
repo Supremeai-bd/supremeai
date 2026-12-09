@@ -2608,9 +2608,11 @@ jobs:
       # step। base ref না পেলে guard exit 2 (fail-closed) দেয়, তাই PR-এই চালানো
       # নিরাপদ; push-এ (base নেই) চুপচাপ skip নয়, বরং skip করা হয়।
       - name: New-code budget (bloat stopped at the door)
-        if: github.event_name == 'pull_request'
+        # বাংলা (২০২৬-১২-০৯): queue-র Rank-1 wake PR branch-এ workflow_dispatch চালায় — আগে তখন budget
+        # চলতই না, তাই 336-লাইনের নতুন ফাইল (#2002) সবুজ দেখাত। PR branch-এর dispatch-এ base = default branch।
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch))
         env:
-          GITHUB_BASE_REF: ${{ github.base_ref }}
+          GITHUB_BASE_REF: ${{ github.base_ref || github.event.repository.default_branch }}
         run: |
           git fetch --no-tags --depth=50 origin "$GITHUB_BASE_REF" || true
           python scripts/ci/new_code_budget_guard.py --check
