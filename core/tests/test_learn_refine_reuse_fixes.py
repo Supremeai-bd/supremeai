@@ -59,7 +59,7 @@ def tmp_loop_store(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     guard বলে দুই নামেও একটাই module object, তাই methods (record_signal,
     surface_opportunity, …) সব tmp store-এ লেখে।
     """
-    import core.adaptive_engine.learning_loop as ll_mod
+    from core.adaptive_engine import learning_loop as ll_mod
 
     db_file = tmp_path / "loop_store.db"
 
@@ -507,7 +507,7 @@ def test_agent_factory_system_prompt_carries_learned_block() -> None:
             return_value="LEARNED SKILLS — factory pattern",
         ),
     ):
-        import core.agent_factory as af
+        from core import agent_factory as af
 
         with patch.object(af.llm_gateway, "acompletion", _fake_acompletion):
             asyncio.run(factory.create_specialized_agent("build a scraper"))
