@@ -112,7 +112,7 @@ concurrency:
 #   1. (retired, #1420) Owner approval is no longer an environment gate. An
 #      admin-critical PR is labelled `hold:owner-review`, leaves the
 #      queue, and lands after an org owner presses the PR "Approve" button
-#      (see `owner-review-hold` and .github/workflows/owner-approval.yml).
+#      (see `owner-review-hold` and .github/workflows/pr-queue-controller.yml).
 #   2. The post-merge deploy path -> `production`: `deploy-and-verify` (resolves
 #      the deploy matrix from `vars.RENDER_*_SERVICE_ID`), `deploy-render-services`
 #      (production `RENDER_API_KEY_*`), `deploy-cloudflare`, `deploy-vercel`.
@@ -183,7 +183,7 @@ jobs:
         id: admin-precheck
         # বাংলা: PR আসামাত্র — full CI-র আগে — landing guard-এর একই admin SSOT দিয়ে যাচাই। admin লাগলে ও
         # owner Approve না থাকলে `hold:owner-review` (queue-এর বাইরে) + কারণসহ মন্তব্য; heavy CI
-        # চলে না। Approve-এর পর owner-approval.yml PR-কে queue-তে ফেরায়। ব্যর্থতায় fail-closed (landing
+        # চলে না। Approve-এর পর pr-queue-controller.yml PR-কে queue-তে ফেরায়। ব্যর্থতায় fail-closed (landing
         # guard তবুও চূড়ান্ত)।
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
         env:
@@ -1270,7 +1270,7 @@ jobs:
   # `hold:owner-review` লেবেল পায় — queue:needs-fix-এর মতো queue-এর বাইরে,
   # rank নেই, বাকি queue চলতেই থাকে। একাধিক এমন PR থাকলে সেগুলো একটি bundle PR-এ
   # fold হয় → একবার Approve। org owner (config/owner_approvers.json) PR-এর
-  # "Approve" বাটন চাপলে owner-approval.yml লেবেল সরায় ও landing আবার চালায়;
+  # "Approve" বাটন চাপলে pr-queue-controller.yml লেবেল সরায় ও landing আবার চালায়;
   # trusted-base guard approval যাচাই করে AUTO_MERGE (reason=owner_approved) দেয়।
   # এই job কখনো merge করে না; শুধু লেবেল/মন্তব্য/bundle।
   owner-review-hold:
@@ -1378,7 +1378,7 @@ jobs:
           fi
 
       - name: Release the owner-review hold after a verified owner approval
-        # বাংলা: owner-approval.yml ব্যর্থ হলেও approved PR queue-তে ফেরে (rank gate-এর আগে)।
+        # বাংলা: pr-queue-controller.yml ব্যর্থ হলেও approved PR queue-তে ফেরে (rank gate-এর আগে)।
         if: needs.ai-evaluate-and-approve.outputs.reason == 'owner_approved'
         env:
           GH_TOKEN: ${{ github.token }}

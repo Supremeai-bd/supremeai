@@ -1062,7 +1062,7 @@ def test_rank1_completion_waker_tracks_canonical_workflow_name():
     import yaml
 
     pipeline = yaml.safe_load(PIPELINE.read_text())
-    wake = yaml.safe_load((PIPELINE.parent / "rank1-wake-on-complete.yml").read_text())
+    wake = yaml.safe_load((PIPELINE.parent / "pr-queue-controller.yml").read_text())
     trigger = wake.get("on", wake.get(True))["workflow_run"]
     assert trigger["workflows"] == [pipeline["name"]]
     assert trigger["types"] == ["completed"]
@@ -1077,7 +1077,7 @@ def test_completion_waker_is_bounded_and_excludes_owner_hold():
     """বাংলা: success-but-skipped completion chain নিজের rerun-কে আর জাগাবে না।"""
     import yaml
 
-    wake = yaml.safe_load((PIPELINE.parent / "rank1-wake-on-complete.yml").read_text())
+    wake = yaml.safe_load((PIPELINE.parent / "pr-queue-controller.yml").read_text())
     job = wake["jobs"]["wake-rank1-if-skipped"]
     assert "github.event.workflow_run.run_attempt == 1" in job["if"]
     step = job["steps"][0]
@@ -1100,7 +1100,7 @@ def test_completion_waker_shell_never_loops_or_wakes_owner_hold(tmp_path, attemp
     import sys
     import yaml
 
-    job = yaml.safe_load((PIPELINE.parent / "rank1-wake-on-complete.yml").read_text())["jobs"]["wake-rank1-if-skipped"]
+    job = yaml.safe_load((PIPELINE.parent / "pr-queue-controller.yml").read_text())["jobs"]["wake-rank1-if-skipped"]
     fake = tmp_path / "gh"
     fake.write_text("#!" + sys.executable + "\n" +
                     "import os, sys\n"
@@ -1292,7 +1292,7 @@ def test_completed_waiting_run_refreshes_queue_only_with_current_trusted_evidenc
 
     import yaml
 
-    workflow = yaml.safe_load((PIPELINE.parent / "rank1-wake-on-complete.yml").read_text())
+    workflow = yaml.safe_load((PIPELINE.parent / "pr-queue-controller.yml").read_text())
     job = workflow["jobs"]["wake-rank1-if-skipped"]
     source = {"number": 8, "state": "open", "draft": False, "base": {"ref": "main"},
               "head": {"sha": "a" * 40, "repo": {"full_name": "fixture/repo"}},
@@ -1379,7 +1379,7 @@ def test_completed_queue_refresh_reuses_trusted_engine_lock_and_bounded_landing_
 
     import yaml
 
-    workflow = yaml.safe_load((PIPELINE.parent / "rank1-wake-on-complete.yml").read_text())
+    workflow = yaml.safe_load((PIPELINE.parent / "pr-queue-controller.yml").read_text())
     unified = yaml.safe_load(PIPELINE.read_text())
     ops = yaml.safe_load(OPS.read_text())
     job = workflow["jobs"]["wake-rank1-if-skipped"]
