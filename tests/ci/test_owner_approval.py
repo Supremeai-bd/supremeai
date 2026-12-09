@@ -359,3 +359,35 @@ def test_head_change_during_approval_lookup_preserves_the_hold(monkeypatch):
     with pytest.raises(RuntimeError, match="approval_candidate_changed"):
         oa.precheck(REPO, 8, api=api)
     assert not api.writes("DELETE")
+
+
+def test_same_pr_smart_scoped_approval_survives_main_merge_and_non_sensitive_edits():
+    old_commit = "a" * 40
+    head_sha = "b" * 40
+    base_sha = "c" * 40
+    sensitive_patch = "@@ -1 +1 @@\n-old\n+new\n"
+    pr = {"number": 42, "user": {"login": "agent"}, "head": {"sha": head_sha}, "base": {"sha": base_sha}}
+    head_files = [
+        {"filename": ".github/workflows/owner-approval.yml", "status": "modified", "sha": "2" * 40, "patch": sensitive_patch},
+        {"filename": "tests/ci/test_dummy.py", "status": "modified", "sha": "3" * 40, "patch": "@@ -1 +1 @@\n+pass\n"},
+    ]
+    old_files = [
+        {"filename": ".github/workflows/owner-approval.yml", "status": "modified", "sha": "1" * 40, "patch": sensitive_patch},
+    ]
+
+    def fake_api(path, *args, **kwargs):
+        if path == f"repos/{REPO}/pulls/42/reviews?per_page=100&page=1":
+            return [{"id": 99, "user": {"login": "saifulhaqueniloy"}, "state": "DISMISSED", "commit_id": old_commit}]
+        if path == f"repos/{REPO}/issues/42/timeline?per_page=100&page=1":
+            return [{"event": "review_dismissed", "dismissed_review": {"review_id": 99, "state": "approved", "dismissal_commit_id": head_sha, "dismissal_message": ""}}]
+        if path == f"repos/{REPO}/pulls/42/commits?per_page=100":
+            return [{"sha": old_commit}, {"sha": head_sha}]
+        if path == f"repos/{REPO}/compare/{base_sha}...{old_commit}":
+            return {"files": old_files}
+        return []
+
+    approver = oa.guard.owner_approval(
+        pr, head_files, repo=REPO, head_sha=head_sha, base_sha=base_sha,
+        api=fake_api, approvers=({"saifulhaqueniloy"}, set()),
+    )
+    assert approver == "saifulhaqueniloy via Supremeai-bd/supremeai#42"
