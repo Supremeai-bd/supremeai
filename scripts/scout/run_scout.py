@@ -31,7 +31,7 @@ import json
 import sys
 from pathlib import Path
 
-__import__("sys").path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1])); from lib.smart_common import ROOT as ROOT  # noqa: E402,E702 - smart_common বুটস্ট্র্যাপ
+__import__("sys").path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1])); sys.path.insert(0, str(__import__("lib.smart_common", fromlist=["ROOT"]).ROOT))  # noqa: E402 - smart_common বুটস্ট্র্যাপ
 
 
 def run_scout(

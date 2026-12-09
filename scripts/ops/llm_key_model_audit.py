@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-__import__("sys").path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1])); from lib.smart_common import ROOT as ROOT  # noqa: E402,E702 - smart_common বুটস্ট্র্যাপ
+__import__("sys").path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1])); sys.path.insert(0, str(__import__("lib.smart_common", fromlist=["ROOT"]).ROOT))  # noqa: E402 - smart_common বুটস্ট্র্যাপ
 
 from gateway.service.adaptive_routing import is_valid_secret, split_key_members
 from gateway.service.free_model_discovery import _extract_free_aggregator_model

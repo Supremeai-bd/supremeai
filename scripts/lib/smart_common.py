@@ -238,6 +238,7 @@ def retry(times: int = 3, base: float = 0.5) -> Callable:
                         raise
                     time.sleep(delay + random.uniform(0, delay / 2))  # nosec B311 - jitter only
                     delay *= 2
+            return None
         return wrapper
     return deco
 
