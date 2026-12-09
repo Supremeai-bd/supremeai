@@ -43,6 +43,7 @@ import pytest
 import yaml
 
 PIPELINE = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "unified-pipeline.yml"
+DEPLOY = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "_cd-deploy.yml"
 ROLLBACK = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "_cd-rollback.yml"
 GATE_JOB = "owner-review-hold"
 APPROVAL_ENV = "production-approval"
@@ -71,6 +72,7 @@ DEPLOY_JOBS = (
 @pytest.fixture(scope="module")
 def jobs() -> dict:
     merged = dict(yaml.safe_load(PIPELINE.read_text(encoding="utf-8"))["jobs"])
+    merged.update(yaml.safe_load(DEPLOY.read_text(encoding="utf-8"))["jobs"])
     merged.update(yaml.safe_load(ROLLBACK.read_text(encoding="utf-8"))["jobs"])
     return merged
 
