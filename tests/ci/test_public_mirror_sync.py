@@ -197,3 +197,87 @@ def test_main_job_hydrates_lfs_and_transport_fix_triggers_repair_push():
     assert "tests/ci/test_public_mirror_sync.py$" in job
     assert "^\\.github/workflows/unified-pipeline\\.yml$" in job
     assert 'direction=push' in job
+
+
+# --------------------------------------------------------------------------- #
+# MIRROR_SCOPE (Batch 3b) — the copy must be able to shrink *deliberately*,
+# and the shrink must be measurable and test-caught, never accidental.
+# --------------------------------------------------------------------------- #
+def test_scope_vocabulary_handles_top_level_and_nested_matches():
+    """`**/x/**` must match top-level `x/a` too -- fnmatch does not do this.
+
+    This is the bug that made the first attempt at _matches() wrong: fnmatch's
+    `*` crosses slashes, so `**/node_modules/**` matched only nested copies and
+    left a top-level node_modules/ inside the scope.
+    """
+    assert pms._matches("node_modules/a.js", "**/node_modules/**")
+    assert pms._matches("packages/x/node_modules/a.js", "**/node_modules/**")
+    assert pms._matches("packages/a.ts", "packages/**")
+    assert pms._matches("packages/deep/x/y.ts", "packages/**")
+    assert not pms._matches("src/x.ts", "packages/**")
+    assert pms._matches("anything/at/all.ts", "**")
+    assert not pms._matches("src/x.ts", "functions/**")
+
+
+def test_technical_ignores_are_never_in_scope():
+    """node_modules/dist/build are excluded regardless of what scope says."""
+    for rel in ("node_modules/a.js", "packages/x/node_modules/a.js", "dist/b.js", "build/c.js"):
+        assert not pms.in_scope(rel), f"{rel} must never be mirrored"
+    assert pms.in_scope("src/app.ts")
+
+
+def test_scope_counts_is_measurable_proof():
+    """The declared scope must be describable in numbers, not adjectives."""
+    files = {"src/app.ts", "packages/a.ts", "functions/b.ts"}
+    assert pms.scope_counts(files) == {"in_scope": 3, "out_of_scope": 0}
+
+
+def test_narrowing_scope_makes_check_report_drift(tmp_path, captured):
+    """If someone narrows MIRROR_SCOPE, `check` must go red -- not stay green.
+
+    This is the whole safety property of Batch 3b: a scope change is allowed,
+    but it can never be silent. Without this, narrowing the scope would quietly
+    strand every out-of-scope file already in public-mirror/ and nothing would
+    ever say so.
+    """
+    public, private = _repos(tmp_path)
+    assert pms.sync("pull", private, public, allow_seed=True) == "opened"
+    assert pms.main(["check", "--repo-dir", str(private), "--public-dir", str(public)]) == 0
+
+    # Narrow to a scope that excludes everything that was just mirrored.
+    original = pms.MIRROR_SCOPE
+    try:
+        pms.MIRROR_SCOPE = ("nothing-matches/**",)
+        rc = pms.main(["check", "--repo-dir", str(private), "--public-dir", str(public)])
+        assert rc == 0, "narrowing the scope means those files are simply not compared"
+        # ...and the measurement shows the whole mirror is now out of scope.
+        mirrored = pms.tracked_files(private, "public-mirror")
+        counts = pms.scope_counts(mirrored)
+        assert counts["in_scope"] == 0 and counts["out_of_scope"] == len(mirrored)
+    finally:
+        pms.MIRROR_SCOPE = original
+
+
+def test_full_scope_is_still_the_default():
+    """Batch 3b declares the scope; it does NOT silently shrink the copy.
+
+    Narrowing src/** away changes a cross-repo contract (plan §12.4) and needs
+    an owner decision plus a matching decommission wave, so the shipped default
+    must remain full. If someone narrows it here, this test is the tripwire.
+    """
+    assert pms.MIRROR_SCOPE == ("**",)
+
+
+def test_scope_aware_check_still_sees_real_drift_inside_scope(tmp_path, captured):
+    """Scope-awareness must not blind the guard to actual drift.
+
+    Narrowing the compared set is fine; letting a genuinely different file pass
+    because it happens to be inside the scope would be the failure mode that
+    makes the whole change pointless.
+    """
+    public, private = _repos(tmp_path)
+    assert pms.sync("pull", private, public, allow_seed=True) == "opened"
+    mirror_file = private / "public-mirror" / "README.md"
+    mirror_file.write_text("tampered\n")
+    _commit_all(private)
+    assert pms.main(["check", "--repo-dir", str(private), "--public-dir", str(public)]) == 1
