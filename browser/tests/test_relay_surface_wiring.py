@@ -62,12 +62,13 @@ def fresh(monkeypatch):
     """প্রতি টেস্টে নিয়ন্ত্রণ-সারফেস ও ইঞ্জিন-অবস্থা পরিষ্কার।"""
     for var in ("STEALTH_WEBHOOK_SECRET", "RENDER_SERVICE_NAME", "RENDER", "RENDER_ENV", "ENV"):
         monkeypatch.delenv(var, raising=False)
-    monkeypatch.setattr(relay_server, "_answer_cache", relay_server.TenantSemanticCache())
+    monkeypatch.setattr(relay_server, "_answer_cache", relay_server.TenantSemanticCache(sliding_refresh=True))
     monkeypatch.setattr(relay_server, "_session_affinity", relay_server.TenantSessionAffinity())
     monkeypatch.setattr(relay_server, "_concurrency_limiter", relay_server.EngineConcurrencyLimiter())
     monkeypatch.setattr(relay_server, "_engine_latency", {"duck": 500.0, "gemini": 1500.0})
     monkeypatch.setattr(relay_server, "_engine_disabled", {})
     monkeypatch.setattr(relay_server, "_session_state", {})
+    monkeypatch.setattr(relay_server, "_engine_health", relay_server.EngineHealthTracker())
 
 
 def _body(content="who invented the telephone?", **extra):
@@ -298,11 +299,13 @@ def test_concurrent_sse_joiner_serves_joined_frames(fresh, monkeypatch):
         return await asyncio.gather(_consume("same question"), _consume("same question"))
 
     leader_frames, follower_frames = asyncio.run(_go())
-    assert len(duck.calls) == 1
+    assert len(duck.calls) == 1  # একটিই আপস্ট্রিম — উভয়ে সেই স্ট্রিম দেখেছে
     # লিডারের স্ট্রিম ফ্রেমজুড়ে ভাঙা — সঞ্চিত পূর্ণ উত্তরই প্রমাণ।
     assert relay_server._answer_cache.get("default", "duck-claude", "same question") == "Hello there."
+    # SSE fan-out: জয়েনার লাইভ ডেল্টা ফ্রেম পায় (এক ফ্রেমে পুরো উত্তর নয়)।
     joined = "".join(follower_frames)
-    assert "Hello there." in joined
+    assert "Hel" in joined and "lo there." in joined
+    assert '"content": "Hel"' in joined or '"content":"Hel"' in joined
     assert '"delivery": "joined"' in joined or '"delivery":"joined"' in joined
     assert follower_frames[-1] == "data: [DONE]\n\n"
 
@@ -321,3 +324,120 @@ def test_bangla_refusal_rotates_and_is_never_cached(fresh, monkeypatch):
     assert len(duck.calls) == 1 and len(gem.calls) == 1
     # refusal ক্যাশে যায়নি — জমেছে শুধু চূড়ান্ত ভালো উত্তর।
     assert relay_server._answer_cache.get("default", "duck-claude", "একটি কঠিন অনুরোধ") == GOOD
+
+
+# --------------------------------------------------------------------------- #
+# সুস্থ-ইঞ্জিন অর্ডারিং — হার্ড-ফেইল শেষে, ব্যর্থতা-স্ট্রিক পরে, তারপর দ্রুত
+# --------------------------------------------------------------------------- #
+def test_unhealthy_engine_sorts_last_but_stays_available(fresh, monkeypatch):
+    relay_server.note_session("duck", "CHALLENGED", "HTTP 429")
+    relay_server.note_session("duck", "CHALLENGED", "HTTP 429")
+    order = relay_server.available_engines()
+    assert order[-1] == "duck"  # হার্ড-ফেইল শেষে — কিন্তু বাদ পড়েনি
+    # পরের সফল কল সব ফিরিয়ে আনে (স্ব-নিরাময়)।
+    relay_server.note_session("duck", "OK")
+    assert relay_server.available_engines()[0] == "duck"
+
+
+def test_failure_streak_demotes_behind_healthy_engine(fresh, monkeypatch):
+    relay_server.note_session("duck", "UNKNOWN", "boom")
+    order = relay_server.available_engines()
+    assert order.index("duck") > order.index("gemini")  # একান্ত ব্যর্থতায় পরে
+
+
+# --------------------------------------------------------------------------- #
+# SingleFlight fan-out: রিপ্লে + মাঝপথ-ব্যর্থতায় সৎ ত্রুটি-ফ্রেম
+# --------------------------------------------------------------------------- #
+def test_single_flight_publish_replays_to_late_subscriber(fresh):
+    async def _go():
+        sf = relay_server._single_flight
+        fut = sf.begin("k")
+        sf.publish("k", "Hel", "duck-x", {"engine": "dk"})
+        sf.publish("k", "lo", "duck-x", None)
+        replay, queue = sf.subscribe("k")
+        assert replay == [("delta", "Hel", "duck-x", {"engine": "dk"}), ("delta", "lo", "duck-x", None)]
+        sf.publish("k", "!", "duck-x", None)  # লাইভ কিউতে যায়
+        assert queue.get_nowait() == ("delta", "!", "duck-x", None)
+        sf.resolve("k", fut, "Hel" + "lo" + "!", True)
+        assert queue.get_nowait() == ("end", True)
+    asyncio.run(_go())
+
+
+class ChunkyFailEngine(FakeEngine):
+    """একটি চাঙ্ক দিয়ে তারপর মাঝপথে ভেঙে পড়ে।"""
+
+    async def ask_stream(self, prompt, model=None):
+        self.calls.append(prompt)
+        yield "first chunk "
+        raise RuntimeError("mid-stream crash")
+
+
+def test_sse_joiner_committed_before_leader_crash_gets_error_frame(fresh, monkeypatch):
+    duck = ChunkyFailEngine([])
+    monkeypatch.setattr(relay_server, "duck_engine", duck)
+    monkeypatch.setattr(relay_server, "relay_engine", FakeEngine([]))
+
+    async def _consume(prompt):
+        return [frame async for frame in relay_server.sse_completion(prompt, "duck-claude", "")]
+
+    async def _go():
+        return await asyncio.gather(_consume("crash question"), _consume("crash question"))
+
+    leader_frames, follower_frames = asyncio.run(_go())
+    joined = "".join(follower_frames)
+    # জয়েনার একটি ডেল্টা পেয়ে কমিট করেছিল — তাই ইঞ্জিন না বদলে সৎ ত্রুটি-ফ্রেম।
+    assert "first chunk" in joined
+    assert "relay engine failed mid-stream" in joined
+    assert follower_frames[-1] == "data: [DONE]\n\n"
+
+
+# --------------------------------------------------------------------------- #
+# সাফল্য-হার EWMA — ব্যর্থতায় ধীরক্ষয়, সফল কলে পূর্ণ পুনরুদ্ধার
+# --------------------------------------------------------------------------- #
+def test_engine_health_decays_on_failure_and_recovers_on_success(fresh):
+    h = relay_server.EngineHealthTracker(decay=0.3)
+    h.record("duck", False)
+    h.record("duck", False)
+    assert abs(h.pass_rate("duck") - 0.09) < 1e-9
+    h.record("duck", True)
+    assert h.pass_rate("duck") == 1.0  # সফল কলই স্বাস্থ্যের প্রমাণ
+    assert h.pass_rate("gemini") == 1.0  # অরেকর্ড করা = অজানা, ঠান্ডা নয়
+
+
+def test_ordering_blend_swaps_smoothly_with_failure_severity(fresh, monkeypatch):
+    relay_server.note_session("duck", "UNKNOWN", "boom")
+    relay_server.note_session("gemini", "UNKNOWN", "boom")
+    assert relay_server.available_engines()[0] == "duck"  # সমান হার — দ্রুত আগে
+    relay_server.note_session("duck", "UNKNOWN", "boom")  # duck-এর দ্বিতীয় ব্যর্থতা
+    assert relay_server.available_engines()[0] == "gemini"  # মসৃণ অদলবদল
+
+
+# --------------------------------------------------------------------------- #
+# ক্যাশ TTL স্তরীকরণ — ফ্রেশ প্রশ্নে ছোট TTL, মডেল-ওভাররাইড
+# --------------------------------------------------------------------------- #
+def test_cache_ttl_for_marks_fresh_prompts_short(fresh):
+    cache_ttl_for = relay_server.cache_ttl_for
+    assert cache_ttl_for("who invented the telephone?") == 300.0
+    assert cache_ttl_for("আজকের আবহাওয়া কেমন?") == 60.0
+    assert cache_ttl_for("latest news about Dhaka") == 60.0
+    # নিরাপদ দিক: মিথ্যা মিল শুধু TTL ছোট করে, বড় করে না।
+    assert cache_ttl_for("a long stable explanation") == 300.0
+
+
+def test_cache_fresh_prompt_entry_expires_earlier(fresh, monkeypatch):
+    cache = relay_server.TenantSemanticCache(sliding_refresh=True)
+    prompt = "today news summary"
+    cache.set("default", "duck-claude", prompt, "fresh answer", now=10.0,
+              ttl_s=relay_server.cache_ttl_for(prompt))
+    cache.set("default", "duck-claude", "stable question", "stable answer", now=10.0,
+              ttl_s=relay_server.cache_ttl_for("stable question"))
+    assert cache.get("default", "duck-claude", prompt, now=75.0) is None  # 60s শেষ
+    assert cache.get("default", "duck-claude", "stable question", now=75.0) == "stable answer"
+
+
+def test_cache_model_ttl_overrides(fresh):
+    cache = relay_server.TenantSemanticCache(ttl_overrides={"long-model": 600.0})
+    cache.set("t", "long-model", "q", "resp", now=0.0)
+    cache.set("t", "duck-claude", "q", "resp2", now=0.0)
+    assert cache.get("t", "long-model", "q", now=301.0) == "resp"  # 600s টিকে
+    assert cache.get("t", "duck-claude", "q", now=301.0) is None  # ডিফল্ট 300s
