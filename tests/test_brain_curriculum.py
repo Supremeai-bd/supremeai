@@ -54,6 +54,16 @@ def _synthetic_curriculum(path: Path) -> Path:
                              "intent": "status_query", "urgency": "high", "needs_clarification": False},
                         ],
                     },
+                    {
+                        # শেখানো লেসন (#teach): কনটেক্সট না থাকলে অনুমান নয় —
+                        # needs_clarification=True + সৎ নিম্ন confidence।
+                        "skill": "clarify_needed",
+                        "examples": [
+                            {"input": "oi ta koro", "normalized": "do that one",
+                             "intent": "unknown_task", "urgency": "medium",
+                             "needs_clarification": True, "confidence": 0.3},
+                        ],
+                    },
                 ],
             },
             {
@@ -65,6 +75,13 @@ def _synthetic_curriculum(path: Path) -> Path:
                         "examples": [
                             {"input": "deploy koro ar report dao", "normalized": "deploy and report",
                              "intent": "deploy+report", "urgency": "high", "needs_clarification": False},
+                            # শেখানো লেসন (#teach): বহু-ইনটেন্ট তালিকা আকারেও
+                            # যায় (intents key), এবং প্রকৃত জরুরি বার্তা
+                            # অনিশ্চয়তা থাকলেও urgency=high থাকে।
+                            {"input": "joldi deploy koro, taratari status janai",
+                             "normalized": "deploy quickly and tell status",
+                             "intents": ["deploy", "status_query"], "urgency": "high",
+                             "needs_clarification": False},
                         ],
                     },
                 ],

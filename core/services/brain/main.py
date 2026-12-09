@@ -169,7 +169,12 @@ def release():
 def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)):
     """Ultra-fast deterministic model routing based on memory footprint and complexity."""
     # Cache the context bucket used by the rule, not an unrelated prior decision.
+    prefer_local = (req.preferred_provider or "auto").lower() == "local"
     use_flagship = req.complexity == "high" or (req.context_length or 0) > 8000
+    # শেখানো নিয়ম (কীভাবে করতে হবে): স্পষ্ট "local" পছন্দ = খরচ-সীমা —
+    # মাঝারি কাজে tier বাড়ানো হয় না; কিন্তু জটিলতা high হলে capability-ই
+    # আগে (flagship-এই থাকে)।
+    use_standard = req.complexity == "medium" and not prefer_local
     cache_key = (req.task[:100], req.complexity, req.preferred_provider, use_flagship)
     if cached_result := DECISION_CACHE.get(cache_key):
         return {**cached_result, "cached": True}
@@ -183,7 +188,7 @@ def route_task(req: RouteRequest, authorized: bool = Depends(verify_brain_token)
             "delegation_url": "https://openrouter.ai/api/v1",
             "cached": False,
         }
-    elif req.complexity == "medium":
+    elif use_standard:
         decision = {
             "recommended_model": "google/gemini-2.5-flash",
             "tier": "standard",
@@ -264,23 +269,51 @@ def evaluate_options(req: CognitiveEvalRequest, authorized: bool = Depends(verif
     prompt_tokens = {t for t in _norm_tokens(req.prompt) if t not in _EVAL_STOPWORDS}
     best_opt = req.options[0]
     best_score = 0.0
+    best_matched: set[str] = set()
     for opt in req.options:
         opt_tokens = {t for t in _norm_tokens(opt) if t not in _EVAL_STOPWORDS}
         if not opt_tokens:
             continue
-        overlap = len(prompt_tokens.intersection(opt_tokens))
-        score = overlap / max(len(opt_tokens), 1)
+        overlap = prompt_tokens.intersection(opt_tokens)
+        score = len(overlap) / max(len(opt_tokens), 1)
         if score > best_score:
             best_score = score
             best_opt = opt
+            best_matched = overlap
 
     confidence = _heuristic_confidence(req, best_opt, best_score)
+    # শেখানো নিয়ম (কীভাবে রেসপন্ড দেবে): রিজনিং-এ প্রমাণ দেখাও — কোন টার্ম
+    # মিলেছে; কিছুই না মিললে প্রথম অপশনে default বলে স্বীকার করো (সৎ
+    # অনিশ্চয়তা — ভুল আত্মবিশ্বাস নয়)।
+    if best_score <= 0:
+        reasoning = (
+            "No lexical overlap with any option — defaulted to the first option. "
+            "Treat as uncertain and ask for clarification before acting."
+        )
+    else:
+        matched = ", ".join(sorted(best_matched)[:5])
+        reasoning = (
+            f"Matched {len(best_matched)} term(s) ({matched}) with the selected "
+            f"option; overlap confidence: {confidence}."
+        )
     return {
         "selected_option": best_opt,
         "confidence": confidence,
-        "reasoning": f"Heuristic overlap confidence score: {confidence}",
+        "reasoning": reasoning,
     }
 # --- PR risk evaluation endpoint (AI-Gated Auto-Merge) ---
+
+# শেখানো নিয়ম: এসব সারফেস ছোঁলেই মানুষের চোখ — tiny gatekeeper পরামর্শ দেয়,
+# hard guard override করে না।
+_SENSITIVE_PATH_MARKERS = (
+    ".github/workflows",
+    "scripts/ops/",
+    "core/security",
+    "alembic",
+    "migrations",
+    "secret",
+    "credential",
+)
 
 class PRRiskRequest(BaseModel):
     pr_number: int = Field(..., description="Pull request number")
@@ -298,7 +331,12 @@ class PRRiskDecision(BaseModel):
 
 @app.post("/v1/brain/pr-risk", response_model=PRRiskDecision)
 def evaluate_pr_risk(req: PRRiskRequest, authorized: bool = Depends(verify_brain_token)):
-    """Lightweight PR risk decision for AI-gated auto-merge (fail-closed friendly)."""
+    """Lightweight PR risk decision for AI-gated auto-merge (fail-closed friendly).
+
+    শেখানো নিয়ম (কী করতে হবে): tiny gatekeeper শুধু পরামর্শদাতা — hard
+    denial override কখনো নয়। যেসব ক্ষেত্রে সন্দেহ আছে, সবসময় HUMAN_REVIEW-ই
+    পরামর্শ (fail-closed)।
+    """
     if req.ci_test_status != "100%_PASS":
         return {
             "verdict": "HUMAN_REVIEW",
@@ -320,6 +358,38 @@ def evaluate_pr_risk(req: PRRiskRequest, authorized: bool = Depends(verify_brain
             "risk_level": "HIGH",
             "confidence": 0.6,
             "reasoning": "No changed files reported; escalating for safety.",
+        }
+    # শেখানো নিয়ম (কীভাবে করতে হবে): সংবেদনশীল সারফেস (workflows/gates,
+    # ops, security, auth, migrations, secrets) ছোঁলেও মানুষের চোখ লাগবে।
+    sensitive = [
+        f for f in req.files
+        if any(m in f.lower() for m in _SENSITIVE_PATH_MARKERS)
+    ]
+    if sensitive:
+        return {
+            "verdict": "HUMAN_REVIEW",
+            "risk_level": "HIGH",
+            "confidence": 0.75,
+            "reasoning": (
+                f"Security/ops-sensitive surface touched ({sensitive[0]}); "
+                "deterministic guards stay authoritative — human review advised."
+            ),
+        }
+    # শেখানো নিয়ম: বড় মুছে ফেলা বা টেস্ট-সংকুচন = সন্দেহ (সংবিধানে
+    # টেস্ট ম্যানিপুলেশন নিষিদ্ধ) — fail-closed দিকেই যাও।
+    deletions = int((req.diff_stats or {}).get("deletions", 0) or 0)
+    test_shrink = any(f.startswith("tests/") for f in req.files) and deletions > additions
+    if deletions > 300 or test_shrink:
+        return {
+            "verdict": "HUMAN_REVIEW",
+            "risk_level": "HIGH",
+            "confidence": 0.7,
+            "reasoning": (
+                f"Heavy removals ({deletions} deleted"
+                + ("; tests shrank" if test_shrink else "")
+                + ") — test manipulation is constitutionally prohibited; "
+                "human review advised."
+            ),
         }
     return {
         "verdict": "AUTO_MERGE",
