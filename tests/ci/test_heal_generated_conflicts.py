@@ -87,8 +87,29 @@ def test_candidates_are_open_same_repo_non_draft_and_dirty_only():
         base.update(kw)
         return base
     prs = [pr(1), pr(2, draft=True), pr(3, mergeable_state="clean"), pr(4, state="closed"),
-           pr(5, head={"ref": "x", "sha": "a" * 40, "repo": {"full_name": "fork/r"}})]
-    assert [p["number"] for p in heal_mod.candidates(prs, "o/r")] == [1]
+           pr(5, head={"ref": "x", "sha": "a" * 40, "repo": {"full_name": "fork/r"}}),
+           # Right after a main push GitHub reports "unknown"/null (lazy mergeability). The first live run
+           # skipped every conflicted PR because of this, so these must be tried (clean merges push nothing).
+           pr(6, mergeable_state="unknown"), pr(7, mergeable_state=None), pr(8, mergeable_state="blocked")]
+    assert [p["number"] for p in heal_mod.candidates(prs, "o/r")] == [1, 6, 7]
+
+
+def test_settled_polls_until_github_finishes_computing_mergeability(monkeypatch):
+    states = iter(["unknown", None, "dirty"])
+    monkeypatch.setattr(heal_mod, "_gh_json", lambda path: {"number": 9, "mergeable_state": next(states)})
+    monkeypatch.setattr(heal_mod.time, "sleep", lambda s: None)
+    assert heal_mod._settled("o/r", 9)["mergeable_state"] == "dirty"
+
+
+def test_a_clean_merge_pushes_nothing(tmp_path):
+    url, work, _head = _setup(tmp_path)
+    _git(work, "checkout", "-q", "-b", "fresh2", "origin/main")
+    _write(work, "solo.py", "s = 1\n")
+    _git(work, "add", "."), _git(work, "commit", "-qm", "solo"), _git(work, "push", "-q", "origin", "fresh2")
+    solo = _git(work, "rev-parse", "HEAD")
+    assert heal_mod.heal(url, "fresh2", solo) == "clean"
+    _git(work, "fetch", "-q", "origin")
+    assert _git(work, "rev-parse", "origin/fresh2") == solo
 
 
 def test_pr_branch_dispatch_skips_the_index_check_like_the_pr_lane():
