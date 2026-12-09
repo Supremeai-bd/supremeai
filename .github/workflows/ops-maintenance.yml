@@ -230,6 +230,11 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
+      # Python first: select-gh-token runs a repo-local python script, and the
+      # preflight contract is checkout → setup-python → repository-local code.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
       - name: Select healthiest GitHub token from 4-way pool
         id: gh-token
         uses: ./.github/actions/select-gh-token
@@ -245,9 +250,6 @@ jobs:
           app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
           pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
           fallback_token: ${{ github.token }}
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
       - name: Check 4-Level Execution Hierarchy
         id: runner-check
         env:

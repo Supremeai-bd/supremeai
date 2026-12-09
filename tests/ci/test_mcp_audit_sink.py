@@ -211,10 +211,25 @@ def test_chain_failure_is_logged_once_then_quiet(monkeypatch, caplog):
     """An unavailable DB must not spam a warning on every single tool call."""
     import logging
 
+    from core.monitoring import logging_config
+
     monkeypatch.setattr(mcp_audit, "_chain_unavailable_logged", False, raising=False)
-    with caplog.at_level(logging.WARNING):
-        mcp_audit._log_chain_failure(RuntimeError("first"))  # noqa: SLF001
-        mcp_audit._log_chain_failure(RuntimeError("second"))  # noqa: SLF001
-        mcp_audit._log_chain_failure(RuntimeError("third"))  # noqa: SLF001
-    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    # mcp_audit logs through core's logger, which is loguru whenever loguru is installed
+    # (it is in core/requirements.lock) — caplog only sees stdlib records, so capture
+    # loguru via a temporary sink; the stdlib fallback logger still goes through caplog.
+    loguru_levels: list[str] = []
+    sink_id = None
+    if logging_config._HAS_LOGURU:  # noqa: SLF001
+        sink_id = logging_config.logger.add(lambda m: loguru_levels.append(m.record["level"].name), level="DEBUG")
+    try:
+        with caplog.at_level(logging.DEBUG):
+            mcp_audit._log_chain_failure(RuntimeError("first"))  # noqa: SLF001
+            mcp_audit._log_chain_failure(RuntimeError("second"))  # noqa: SLF001
+            mcp_audit._log_chain_failure(RuntimeError("third"))  # noqa: SLF001
+    finally:
+        if sink_id is not None:
+            logging_config.logger.remove(sink_id)
+    levels = loguru_levels + [r.levelname for r in caplog.records if r.name.startswith("supremeai") or "mcp_audit" in r.name]
+    warnings = [lv for lv in levels if lv == "WARNING"]
     assert len(warnings) == 1, f"expected exactly one loud warning, got {len(warnings)}"
+    assert levels.count("DEBUG") == 2, f"the repeats must stay at debug level, got {levels}"

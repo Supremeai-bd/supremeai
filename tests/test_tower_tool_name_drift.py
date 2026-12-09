@@ -121,17 +121,9 @@ ALLOWLISTED_PREFIXES: tuple[tuple[str, str], ...] = (
     ("core/tests/tools/test_mcp_github_write_tools.py",
      ("same as test_mcp_github_write.py — MCP plane's own live registry "
       "names asserted under their registered spellings")),
-    ("public-mirror/src/data/mcpAuditData.ts",
-     ("sample audit findings record historical observations verbatim "
-      "(evidence strings naming what a past probe saw) — the recorded past; "
-      "the strict surface is live code")),
-    ("public-mirror/src/data/towerAuditV1Data.ts",
-     ("same as mcpAuditData.ts — audit-record fixtures quote what the "
-      "recorded events actually said (recorded past)")),
-    ("public-mirror/src/shared/controlPlaneShared.test.ts",
-     ("categorizeTool compat contract — asserts prefix-to-category mapping "
-      "for documented name epochs incl. retired spellings (name-as-data, "
-      "same doctrine as the tower_name_tolerance ledger)")),
+    # (public-mirror/src/{data/mcpAuditData.ts,data/towerAuditV1Data.ts,
+    #  shared/controlPlaneShared.test.ts} entries removed: #1972 deleted public-mirror/src,
+    #  so they were stale — exactly what test_allowlist_paths_exist forbids.)
     ("public-mirror/docs/",
      ("mirror of the docs evidence trail — dated receipts name the recorded "
       "past (same doctrine as docs/)")),
