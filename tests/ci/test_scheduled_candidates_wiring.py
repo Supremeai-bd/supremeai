@@ -26,8 +26,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from core.ecosystem_scout.sources import github_trending as gt
+from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
 
-WORKFLOW = yaml.safe_load((ROOT / ".github/workflows/ops-maintenance.yml").read_text(encoding="utf-8"))
+WORKFLOW = nightly_workflow()
 JOBS = WORKFLOW["jobs"]
 
 

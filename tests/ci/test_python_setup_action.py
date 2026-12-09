@@ -2,6 +2,7 @@
 from pathlib import Path
 
 import yaml
+from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
 
 ROOT = Path(__file__).resolve().parents[2]
 ACTION = ROOT / ".github/actions/python-setup/action.yml"
@@ -28,7 +29,7 @@ def test_checkout_is_optional_and_default_preserves_existing_contract():
 
 
 def test_callers_keep_their_checkout_and_do_not_repeat_it():
-    workflow = yaml.safe_load(WORKFLOW.read_text())
+    workflow = nightly_workflow()
     versions = {
         "platform-sweep": "3.11",
         "platform-deep-audit": "3.11",
@@ -50,7 +51,7 @@ def test_callers_keep_their_checkout_and_do_not_repeat_it():
 
 
 def test_main_checkout_remains_a_rollout_exception():
-    steps = yaml.safe_load(WORKFLOW.read_text())["jobs"]["stale-mutex"]["steps"]
+    steps = nightly_workflow()["jobs"]["stale-mutex"]["steps"]
     assert steps[0]["with"]["ref"] == "refs/heads/main"
     assert steps[0]["with"]["persist-credentials"] is False
     assert steps[1]["uses"] == PYTHON_PIN

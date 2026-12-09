@@ -9,6 +9,7 @@ requirements-dev.txt থেকে নেয়।
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,9 @@ yaml = pytest.importorskip("yaml")
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))
+sys.path.insert(0, str(ROOT / "tests" / "ci"))
+from nightly_ops_support import nightly_files  # noqa: E402 — split nightly workflow loader
+
 ROSTER_RE = re.compile(r"scripts/ci/run_all_guards\.py\s+--(?:full|fast)")
 
 
@@ -38,7 +42,8 @@ def roster_jobs():
 
 def test_there_are_roster_jobs_to_check():
     names = [name for name, _ in roster_jobs()]
-    assert any(n.startswith("ops-maintenance.yml:") for n in names), names
+    nightly = {path.name for path in nightly_files()}  # umbrella + its `_nightly-*.yml` parts
+    assert any(n.split(":", 1)[0] in nightly for n in names), names
     assert any(n.startswith("unified-pipeline.yml:") for n in names), names
 
 

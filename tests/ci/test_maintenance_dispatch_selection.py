@@ -1,14 +1,15 @@
 """বাংলা মন্তব্য: #1496 — job expressions-এর offline dispatch truth-table; live dispatch নয়।"""
 
 import ast
+import json
 import re
 from pathlib import Path
 
 import pytest
-import yaml
+from nightly_ops_support import nightly_workflow, nightly_text  # noqa: E402 — split nightly workflow loader
 
 ROOT = Path(__file__).resolve().parents[2]
-WORKFLOW = yaml.safe_load((ROOT / ".github/workflows/ops-maintenance.yml").read_text())
+WORKFLOW = nightly_workflow()
 JOBS = WORKFLOW["jobs"]
 INPUTS = WORKFLOW.get("on", WORKFLOW.get(True))["workflow_dispatch"]["inputs"]
 RESOLVE = "resolve-execution-tier"
@@ -179,12 +180,13 @@ def test_input_cap_reclaimed_from_noop_and_no_undeclared_input_references():
     assert INPUTS["arms"]["type"] == "string"
     assert INPUTS["arms"]["default"] == ""
     assert "run_load_locust" not in INPUTS
-    refs = set(re.findall(r"inputs\.(\w+)", (ROOT / ".github/workflows/ops-maintenance.yml").read_text()))
+    # বাংলা: কার্যকর (flattened) nightly রান — `_nightly-*.yml`-এর tier input caller-এর needs output-এ ফেরে।
+    refs = set(re.findall(r"inputs\.(\w+)", json.dumps(WORKFLOW["jobs"], ensure_ascii=False)))
     assert refs <= INPUTS.keys()
 
 
 ARMS = sorted(set(re.findall(r"contains\(format\(',\{0\},', inputs.arms\), ',([^,]+),'\)",
-                            (ROOT / ".github/workflows/ops-maintenance.yml").read_text())))
+                            nightly_text())))
 
 
 @pytest.mark.parametrize("arm", ARMS)

@@ -58,6 +58,38 @@ def test_allowlist_and_gate_markers_exist():
     assert "timeout-minutes: 60" in guard.split_jobs(WORKFLOW)["long-gated"]
 
 
+CALLER = """jobs:
+  resolve-execution-tier:
+    runs-on: ubuntu-24.04
+  gated-call:
+    needs: [resolve-execution-tier]
+    uses: ./.github/workflows/_gated.yml
+  mixed-a:
+    needs: [resolve-execution-tier]
+    uses: ./.github/workflows/_mixed.yml
+  mixed-b:
+    uses: ./.github/workflows/_mixed.yml
+  free-call:
+    uses: ./.github/workflows/_free.yml
+"""
+
+
+def test_reusable_file_is_gated_only_when_every_caller_needs_the_preflight():
+    gated = guard.tier_gated_reusables({"ops.yml": CALLER, "_gated.yml": WORKFLOW})
+    assert gated == {"_gated.yml"}  # _mixed has one ungated caller; _free has none
+
+
+def test_uncalled_reusable_file_is_not_gated():
+    assert guard.tier_gated_reusables({"_lonely.yml": WORKFLOW}) == set()
+
+
+def test_live_nightly_split_files_are_gated_through_their_callers():
+    texts = {p.name: p.read_text(encoding="utf-8") for p in (REPO_ROOT / ".github" / "workflows").glob("*.yml")}
+    gated = guard.tier_gated_reusables(texts)
+    assert {"_nightly-audits.yml", "_nightly-tests.yml"} <= gated
+    assert "_nightly-monitors.yml" not in gated  # its caller has no preflight dependency
+
+
 def test_guard_passes_on_the_live_workflows():
     """Non-strict mode must stay green; --strict drift would already fail CI.
 
