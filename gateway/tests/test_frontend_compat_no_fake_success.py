@@ -53,3 +53,46 @@ def test_admin_routes_still_require_admin_before_answering():
     app.include_router(fc.router)
     res = TestClient(app).post("/api/admin/queue/flush-dlq")
     assert res.status_code in (401, 403)
+
+
+# বাংলা মন্তব্য: edge-shadowed জাল control-plane স্টাব (হার্ডকোড "healthy"/"GO"/"queued"/
+# ভুয়া vector-count) gateway থেকে মুছে ফেলা হয়েছে — এগুলো আর কখনো জাল 2xx দিতে পারবে না।
+REMOVED_CONTROL_PLANE_FAKES = [
+    ("GET", "memory"),
+    ("POST", "memory/promote"),
+    ("POST", "memory/learn"),
+    ("POST", "memory/wipe"),
+    ("GET", "mcp-tools"),
+    ("POST", "mcp-call"),
+    ("GET", "release-gate"),
+    ("POST", "release-execute"),
+    ("POST", "remediation-plan"),
+    ("POST", "deep-diagnose"),
+    ("POST", "devtools-audit"),
+    ("POST", "kaggle-dispatch"),
+    ("POST", "telegram-dispatch"),
+    ("GET", "finops-omnichannel"),
+    ("GET", "compute-browser"),
+    ("GET", "external-agents"),
+    ("POST", "graph-query"),
+    ("GET", "service-health"),
+    ("POST", "service-health/probe"),
+    ("POST", "service-health/thresholds"),
+    ("GET", "service-health/stream"),
+    ("POST", "policies/p1/toggle"),
+    ("POST", "takeover/t1"),
+    ("POST", "bridge/42/action"),
+    ("POST", "cron/c1/trigger"),
+]
+
+
+@pytest.mark.parametrize(("method", "path"), REMOVED_CONTROL_PLANE_FAKES)
+def test_removed_control_plane_fakes_never_answer_success(client, method, path):
+    res = client.request(method, f"/api/admin/control-plane/{path}", json={})
+    assert res.status_code in (404, 405), res.text
+
+
+def test_control_plane_overview_has_no_fabricated_diagnose(client):
+    res = client.get("/api/admin/control-plane/overview")
+    assert res.status_code == 200, res.text
+    assert res.json()["latestDiagnose"] is None
