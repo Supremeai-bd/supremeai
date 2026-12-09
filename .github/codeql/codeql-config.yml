@@ -29,8 +29,8 @@ paths-ignore:
   # (core/tests, gateway/tests, core/tools/*/tests, browser/tests ...) — ~159k LOC,
   # Python scan scope-এর ~23%, আর PR critical path-এর সবচেয়ে বড় অংশ (python analyze)।
   # ইচ্ছাকৃতভাবে শুধু ডিরেক্টরি-ভিত্তিক: নামভিত্তিক `test_*.py`/`*_test.py` বাদ নয়, কারণ
-  # scripts/advanced_analysis/test_coverage_gap_mapper.py ও
   # scripts/deploy/disaster_recovery_test.py production tool।
+  # (test_coverage_gap_mapper.py ছিল অন্য উদাহরণ — কখনো wiring ছাড়া মৃত ছিল, হার্ড-কাট হয়েছে।)
   - "**/tests/**"
   - "**/test/**"
   - "**/conftest.py"
