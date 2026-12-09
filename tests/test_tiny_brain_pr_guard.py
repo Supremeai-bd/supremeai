@@ -25,7 +25,7 @@ def test_admin_critical_paths_require_a_human():
     for path, category in (
         ("scripts/ci/tiny_brain_pr_guard.py", "gate"),
         ("config/owner_approvers.json", "gate"),
-        (".github/workflows/owner-approval.yml", "gate"),
+        (".github/workflows/pr-queue-controller.yml", "gate"),
         ("core/security/vault.py", "secret"),
         ("gateway/service/keygen.py", "secret"),
         ("core/alembic_migrations/versions/x.py", "data"),
