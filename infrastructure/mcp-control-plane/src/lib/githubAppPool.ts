@@ -11,7 +11,7 @@ export interface GitHubAppEntry {
   cooldownUntilMs?: number;
 }
 
-const PROACTIVE_ROTATE_THRESHOLD = 100;
+const PROACTIVE_ROTATE_THRESHOLD = 250; // 95% of 5,000 core hourly quota
 const COOLDOWN_MS = 15 * 60 * 1000;
 
 function base64Url(input: Buffer | string): string {
@@ -55,7 +55,7 @@ export class GitHubAppPool {
     return this.apps.length;
   }
 
-  /** বাংলা মন্তব্য: X-RateLimit-Remaining <= 100 হলেই শূন্য হওয়ার আগে পরের অ্যাপে রোটেট করে */
+  /** বাংলা মন্তব্য: X-RateLimit-Remaining <= 250 (৯৫% ব্যবহার) হলেই শূন্য হওয়ার আগে পরের অ্যাপে রোটেট করে */
   reportResponse(slot: string, status: number, remainingHeader: string | null): void {
     const entry = this.apps.find((a) => a.slot === slot);
     if (!entry) return;
