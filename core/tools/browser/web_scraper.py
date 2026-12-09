@@ -49,20 +49,7 @@ _TIMEOUT = 15.0
 _USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
 
-def _is_known_threat(url: str) -> bool:
-    """Advisory threat-feed membership (#1990) — fail-open, never raises.
-
-    TTL-gated refresh (6h); dead feed keeps serving the previous snapshot
-    (or "unknown" → False). Mirrors the canonical scraper's guard.
-    """
-    try:
-        from core.security.url_threat_feed import ensure_fresh, is_known_threat
-
-        ensure_fresh()
-        return bool(is_known_threat(url))
-    except Exception:  # noqa: BLE001 — advisory layer must never break fetch
-        logger.debug("_is_known_threat: advisory check suppressed", exc_info=True)
-        return False
+from core.security.url_threat_feed import check_known_threat_safe as _is_known_threat
 
 
 class WebScraper:

@@ -294,3 +294,13 @@ def is_known_threat(url: str | None) -> bool:
         return False
     except Exception:  # noqa: BLE001 — advisory: never break the caller
         return False
+
+
+def check_known_threat_safe(url: str) -> bool:
+    """Refresh feed (TTL-gated) and check URL membership; fail-open on error."""
+    try:
+        ensure_fresh()
+        return bool(is_known_threat(url))
+    except Exception:  # noqa: BLE001 — advisory layer must never break fetch
+        logger.debug("check_known_threat_safe: advisory check suppressed", exc_info=True)
+        return False

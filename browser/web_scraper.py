@@ -81,20 +81,10 @@ def _is_safe_to_fetch(url: str) -> bool:
     return is_safe_url(url) and is_safe_url_resolved(url)
 
 
-def _is_known_threat(url: str) -> bool:
-    """Advisory threat-feed membership (#1990) — fail-open, never raises.
-
-    ``refresh()`` is TTL-gated (6h) so the common path is a pure lookup;
-    a dead feed keeps serving the previous snapshot (or "unknown" → False).
-    Standalone image (no ``core`` package): import fails → fail-open.
-    """
-    try:
-        from core.security.url_threat_feed import ensure_fresh, is_known_threat
-
-        ensure_fresh()
-        return bool(is_known_threat(url))
-    except Exception:  # noqa: BLE001 — advisory layer must never break fetch
-        logger.debug("_is_known_threat: advisory check suppressed", exc_info=True)
+try:
+    from core.security.url_threat_feed import check_known_threat_safe as _is_known_threat
+except ImportError:
+    def _is_known_threat(url: str) -> bool:
         return False
 
 
