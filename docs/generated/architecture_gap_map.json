@@ -14,6 +14,7 @@
       "",
       "core.",
       "gateway.",
+      "scripts.",
       "skills.",
       "browser.ghost_tower.",
       "browser.runtime.",
@@ -24,17 +25,12 @@
       "core.admin.",
       "core.agents.",
       "core.agents.devops.",
-      "core.agents.domain.",
-      "core.agents.evolution_agents.",
       "core.agents.framework.",
-      "core.agents.governance.",
       "core.agents.ide.",
       "core.agents.infrastructure.",
       "core.agents.legacy.",
       "core.agents.live.",
-      "core.agents.monitoring.",
       "core.agents.syncguard.",
-      "core.agents.ux.",
       "core.ai_memory.",
       "core.alembic_migrations.",
       "core.alembic_migrations.versions.",
@@ -365,14 +361,14 @@
     ]
   },
   "graph": {
-    "modules": 1904,
-    "edges": 5310,
+    "modules": 1916,
+    "edges": 5364,
     "edge_kinds": {
-      "dispatch": 267,
+      "dispatch": 269,
       "dynamic": 5,
-      "import": 4339,
-      "shell": 24,
-      "string": 675
+      "import": 4370,
+      "shell": 25,
+      "string": 695
     }
   },
   "entrypoints": {
@@ -391,13 +387,13 @@
       "@.github/actions/setup-backend/action.yml",
       "@.github/actions/setup-frontend/action.yml",
       "@.github/actions/setup-playwright/action.yml",
+      "@.github/actions/sync-pr-queue/action.yml",
       "@.github/constitution/rules.yml",
       "@.github/workflows/codeql-weekly.yml",
       "@.github/workflows/cross-repo-issue-sync.yml",
       "@.github/workflows/db-backup.yml",
       "@.github/workflows/ops-maintenance.yml",
-      "@.github/workflows/owner-approval.yml",
-      "@.github/workflows/rank1-wake-on-complete.yml",
+      "@.github/workflows/pr-queue-controller.yml",
       "@.github/workflows/unified-pipeline.yml",
       "@.pre-commit-config.yaml",
       "@Makefile",
@@ -424,13 +420,13 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1903,
+    "reachable": 1915,
     "unreachable": 1,
     "reachable_pct": 99.9
   },
   "cycles": {
-    "count": 16,
-    "modules": 114,
+    "count": 17,
+    "modules": 116,
     "components": [
       {
         "size": 20,
@@ -625,6 +621,13 @@
           "core.database.control_plane_client",
           "core.database.supabase_client"
         ]
+      },
+      {
+        "size": 2,
+        "members": [
+          "scripts.ci.sprawl_guard",
+          "scripts.lib.auto_adaptive"
+        ]
       }
     ]
   },
@@ -643,7 +646,6 @@
       "core.adaptive_engine.experience_db -> qdrant_client.models",
       "core.adaptive_engine.experience_db -> sentence_transformers",
       "core.admin_god -> bcrypt",
-      "core.agents.base_pydantic_agent -> pydantic_ai",
       "core.agents.live.vision_agent -> easyocr",
       "core.api.routes.admin_auth -> jwt",
       "core.api.routes.admin_dashboard.endpoints_impersonate -> jwt",
@@ -735,7 +737,7 @@
       "scripts.ci.pii_redaction_gap_probe -> presidio_analyzer",
       "scripts.ops.master_health_check -> psycopg2"
     ],
-    "unverified_count": 102,
+    "unverified_count": 101,
     "unverified_is_environment_dependent": true,
     "string_hints": [
       "core.circles.centers.browser_center -> browser.session.close",
@@ -745,7 +747,7 @@
       "core.circles.manifests -> browser.session.create",
       "core.circles.manifests -> browser.sessions.snapshot",
       "core.ecosystem.seed_ecosystem -> browser.automate.v1",
-      "core.evaluation.swe_benchmark.ci_gate -> gateway.prompt_injection.detect_injection",
+      "core.evaluation.swe_benchmark.ci_gate -> core.security.prompt_injection.detect_injection",
       "core.tools.code.safe_executor -> tools.code.safe_executor.run_restricted",
       "scripts.ci.architecture_gap_guardian -> browser.runtime.session",
       "scripts.ci.architecture_gap_guardian -> core.tests.test_x",
@@ -759,25 +761,8 @@
     "core.adaptive_engine.platform_learner",
     "core.adaptive_engine.self_improving_agent",
     "core.admin_god",
-    "core.agents.base_pydantic_agent",
-    "core.agents.devops.llm_cost_optimizer",
     "core.agents.devops.multicloud_quota_monitor",
-    "core.agents.domain.bangla_nlp_agent",
-    "core.agents.evolution_agents.adversarial_defense_agent",
-    "core.agents.evolution_agents.multi_agent_collaboration_agent",
-    "core.agents.framework.crewai_agents",
-    "core.agents.governance.bias_detection_agent",
-    "core.agents.governance.ethics_monitor_agent",
-    "core.agents.governance.explainability_agent",
-    "core.agents.governance.governance_agent",
     "core.agents.legacy.system_health_agent",
-    "core.agents.live.benchmark_agent",
-    "core.agents.live.computer_agent",
-    "core.agents.monitoring.competitor_analysis_agent",
-    "core.agents.monitoring.compliance_monitor_agent",
-    "core.agents.monitoring.predictive_analytics_agent",
-    "core.agents.monitoring.technology_radar_agent",
-    "core.agents.ux.accessibility_agent",
     "core.ai_routing",
     "core.alembic_migrations.env",
     "core.alembic_migrations.versions.124fcdff99bf_merge_op_truth_0001_and_d4052dec1a01_",
@@ -1000,7 +985,6 @@
     "core.tools.billing.monthly_cost_reporter",
     "core.tools.browser.mcp_tools",
     "core.tools.browser.stealth_http_client",
-    "core.tools.browser.web_fallback_agent",
     "core.tools.cache_cleanup",
     "core.tools.code.lsp_bridge",
     "core.tools.comment_thread_ai",

@@ -152,12 +152,6 @@
       "severity": "medium"
     },
     {
-      "file": "core/agents/governance/governance_agent.py",
-      "line": 580,
-      "type": "create-task-unref",
-      "severity": "medium"
-    },
-    {
       "file": "core/agents/infrastructure/auto_scaling_agent.py",
       "line": 546,
       "type": "create-task-unref",
@@ -4136,18 +4130,6 @@
       "severity": "low"
     },
     {
-      "file": "core/agents/domain/bangla_nlp_agent.py",
-      "line": 168,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/agents/domain/bangla_nlp_agent.py",
-      "line": 217,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "core/agents/framework/agent_department.py",
       "line": 31,
       "type": "except-no-log",
@@ -4184,18 +4166,6 @@
       "severity": "low"
     },
     {
-      "file": "core/agents/governance/ethics_monitor_agent.py",
-      "line": 96,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/agents/governance/ethics_monitor_agent.py",
-      "line": 171,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "core/agents/headless_terminal_agent.py",
       "line": 306,
       "type": "except-no-log",
@@ -4210,30 +4180,6 @@
     {
       "file": "core/agents/infrastructure/performance_tuning_agent.py",
       "line": 186,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/agents/live/computer_agent.py",
-      "line": 42,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/agents/live/computer_agent.py",
-      "line": 44,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/agents/live/computer_agent.py",
-      "line": 53,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/agents/monitoring/technology_radar_agent.py",
-      "line": 144,
       "type": "except-no-log",
       "severity": "low"
     },
