@@ -154,6 +154,8 @@ jobs:
       execution_tier: ${{ steps.runner-check.outputs.execution_tier }}
       is_local_online: ${{ steps.runner-check.outputs.is_local_online }}
       queue_eligible: ${{ steps.queue-check.outputs.eligible }}
+      recovery_mode: ${{ steps.recovery-gate.outputs.recovery_mode }}
+      recovery_jobs: ${{ steps.recovery-gate.outputs.recovery_jobs }}
     steps:
       # Use privileged runner-list access only for trusted main verification,
       # not for a pull request or release planning.
@@ -195,6 +197,14 @@ jobs:
             exit 0
           fi
           python3 scripts/ci/owner_approval.py precheck --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
+      - name: Tier 1 — Failed-Job-First Recovery Gate (hold:ci-failed PRs)
+        id: recovery-gate
+        if: github.event_name == 'pull_request' && github.event.action == 'synchronize'
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: python3 scripts/ci/pr_recovery_gate.py
       - name: Tier 1 — Live PR rank check and automatic rank labels
         id: queue-check
         if: github.event_name == 'pull_request'
@@ -203,12 +213,20 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           CAN_LABEL: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
           ADMIN_HELD: ${{ steps.admin-precheck.outputs.held }}
+          RECOVERY_MODE: ${{ steps.recovery-gate.outputs.recovery_mode }}
+          RECOVERY_JOBS: ${{ steps.recovery-gate.outputs.recovery_jobs }}
           EVENT_ACTION: ${{ github.event.action }}
         run: |
           if [ "$ADMIN_HELD" = true ]; then
             echo 'eligible=false' >> "$GITHUB_OUTPUT"
             printf '%s\n' '## PR queue: OUT OF QUEUE — admin approval needed' \
               "Owner Approve-এর পর PR queue-তে ফিরবে; Rank-1 হলে একবার full CI। এখন কোনো heavy test নয়।" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "${RECOVERY_MODE:-false}" = "true" ]; then
+            echo 'eligible=true' >> "$GITHUB_OUTPUT"
+            printf '%s\n' '## PR recovery: running previously failed job(s) only' \
+              "আগে ফেইল করা জব (${RECOVERY_JOBS}) পাস করলেই hold:ci-failed সরে queue:rank-N যুক্ত হবে।" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           python3 -m pip install 'PyYAML==6.0.3'
@@ -564,7 +582,7 @@ jobs:
   fast-gate:
     name: "Tier 1: Fast Safety Gate (<30s, cloud fallback)"
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
-    if: (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true'
+    if: (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',fast-gate,'))
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -623,7 +641,7 @@ jobs:
   runtime-readiness:
     name: "Tier 1: Runtime Readiness & Boundaries (<30s, cloud fallback)"
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
-    if: (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true'
+    if: (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',runtime-readiness,'))
     permissions:
       contents: read
       issues: read
@@ -901,7 +919,7 @@ jobs:
     name: "Tier 2: Heavy Test Battery (GitHub Ubuntu - Priority 3)"
     # বাংলা: fatal-gate ও guardian-preflight পাস করামাত্রই fast-gate, runtime-readiness ও
     # syntax-and-governance-gate-এর সাথে সমান্তরালে শুরু হয় (~54s সাশ্রয়); verify-pr সবগুলোর পাস চায়।
-    if: always() && !cancelled() && needs.fatal-gate.result == 'success' && needs.guardian-preflight.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-render-backend' || (needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner' && needs.render-heavy-gate-render-ci.result == 'failure' && needs.render-heavy-gate-render-ci.outputs.fallback_allowed == 'true'))
+    if: always() && !cancelled() && needs.fatal-gate.result == 'success' && needs.guardian-preflight.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-render-backend' || (needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner' && needs.render-heavy-gate-render-ci.result == 'failure' && needs.render-heavy-gate-render-ci.outputs.fallback_allowed == 'true')) && (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',render-heavy-gate-fallback,'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight, render-heavy-gate-render-ci]
@@ -1109,6 +1127,45 @@ jobs:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
         run: |
           python3 -m pip install --quiet PyYAML==6.0.3
+          python3 scripts/ci/sync_pr_queue_labels.py --live-queue || true
+
+  recovery-restore-rank:
+    name: "Restore Queue Rank after Failed-Job Recovery"
+    if: ${{ always() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.recovery_mode == 'true' && !contains(join(needs.*.result, ','), 'failure') && !contains(join(needs.*.result, ','), 'cancelled') }}
+    needs: [resolve-execution-tier, fast-gate, syntax-and-governance-gate, edge-gateway-gate, codeql, runtime-readiness, render-heavy-gate-fallback]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
+      - name: Release hold:ci-failed and restore queue rank
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          python3 -m pip install --quiet PyYAML==6.0.3
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels/hold%3Aci-failed" >/dev/null 2>&1 || true
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue || true
 
   verify-pr:
@@ -1475,7 +1532,7 @@ jobs:
   codeql:
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
     name: "Analyze (${{ matrix.language }})"
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',codeql,'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -2327,6 +2384,7 @@ jobs:
   edge-gateway-gate:
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
     name: "Tier 1: Edge-Gateway TS Gate (typecheck + vitest)"
+    if: needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',edge-gateway-gate,')
     # Issue #996 P0.1: private TS bundle এতদিন কোনো CI লেনেই চলত না —
     # এখন PR-ও main-push-ও typecheck+test পাস ছাড়া যাবে না।
     runs-on: ubuntu-24.04
@@ -2359,6 +2417,7 @@ jobs:
   syntax-and-governance-gate:
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
     name: "Tier 1: Scoped governance & contracts"
+    if: needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',syntax-and-governance-gate,')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
