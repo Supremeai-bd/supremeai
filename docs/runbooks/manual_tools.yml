@@ -119,6 +119,8 @@ tools:
     command: python scripts/agents/rules_breaker.py --help
     requires: GITHUB_TOKEN (issue তৈরি করলে)
     help_safe: true
+  # (scripts/agents/credential_bootstrap.py — মডিউল আগেই মুছে ফেলা, এন্ট্রি
+  #  ভাঙা অবস্থায় পড়ে ছিল; #1915 ট্রায়াজ-বাস্তবায়নে registry নিয়ম অনুযায়ী সরানো।)
   - path: scripts/agents/self_healing_reporter.py
     category: agent
     purpose: ফেল করা PR check থেকে healing work-order issue ফাইল করে (WO #488) যাতে runway আগে পরিষ্কার হয়।
@@ -154,6 +156,10 @@ tools:
     when: DR drill বা হাতে backup নিতে। নিয়মিত DB backup — pg_nightly_backup + db-backup.yml।
     command: python scripts/backup/superai_backup_manager.py --help
     help_safe: true
+
+  # ── bridge ──────────────────────────────────────────────────────────────
+  # (scripts/bridge/bridge_intake.py — bridge v1 intake মডিউল আগেই মুছে ফেলা;
+  #  ভাঙা এন্ট্রি #1915 ট্রায়াজ-বাস্তবায়নে registry নিয়ম অনুযায়ী সরানো।)
 
   # ── release ─────────────────────────────────────────────────────────────
   - path: scripts/ci/mcp_registry_publisher.py
@@ -279,3 +285,25 @@ tools:
     command: python scripts/security/repair_and_federate_cloudflare.py
     requires: Cloudflare API token
     help_safe: false
+
+  # ── #1915 অডিট-রায়: Keep-CLI — হাতে চালানো সরঞ্জাম হিসেবে নিবন্ধিত ──────────
+  - path: scripts/git/push_as_agent.py
+    category: agent
+    purpose: GitHub App-বট পরিচয়ে HEAD push (JIT-mint token + vault slot mapping)।
+    when: এজেন্ট/অপারেটরের কমিট অ্যাপ-পরিচয়ে upstream-এ পাঠাতে হলে (PAT ছাড়াই)।
+    command: python scripts/git/push_as_agent.py
+    requires: vault.env; GitHub App credentials
+    help_safe: true
+  - path: scripts/governance/lint_plans.py
+    category: audit
+    purpose: docs/plans/ governance linter + plan_registry.json জেনারেটর (warn-only contract)।
+    when: নতুন/সম্পাদিত plan লেখার পরে, বা plan-স্বাস্থ্য অডিট করার সময়।
+    command: python scripts/governance/lint_plans.py
+    help_safe: true
+  - path: scripts/ci/federation_satellite_sync.py
+    category: ops
+    purpose: স্কোপড ডোমেইন-ফাইল satellite/monorepo রিপোতে সরাসরি সিঙ্ক (idempotent, no-op স্কিপ)।
+    when: main-এ কমিট/PR ল্যান্ডের পরে satellite রিপোগুলো হাতে সিঙ্ক করতে হলে।
+    command: python scripts/ci/federation_satellite_sync.py
+    requires: satellite repo credentials
+    help_safe: true

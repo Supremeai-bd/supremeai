@@ -1,15 +1,15 @@
 {
   "schema": "provider-key-inventory/1",
-  "generated_at": "2026-12-09T00:20:16.968640+00:00",
+  "generated_at": "2026-12-09T00:09:36.724591+00:00",
   "plan_ref": "owner-unified-key-plan K1.1 (chat 2026-11-30); chokepoints = K1.5 guard seed",
   "totals": {
-    "files_with_provider_keys": 102,
+    "files_with_provider_keys": 100,
     "roles": {
-      "send": 25,
-      "config": 67,
+      "send": 24,
+      "config": 66,
       "read": 10
     },
-    "pending_migration": 35,
+    "pending_migration": 34,
     "chokepoint_files": 2
   },
   "files": [
@@ -447,17 +447,6 @@
       "chokepoint": false
     },
     {
-      "path": "gateway/gateway_shield_reference.py",
-      "role": "config",
-      "providers": [
-        "gemini",
-        "groq",
-        "openai",
-        "openrouter"
-      ],
-      "chokepoint": false
-    },
-    {
       "path": "gateway/provider_chain.py",
       "role": "config",
       "providers": [
@@ -482,7 +471,7 @@
       "chokepoint": false
     },
     {
-      "path": "gateway/service/frontend_compat_speech.py",
+      "path": "gateway/service/frontend_compat.py",
       "role": "send",
       "providers": [
         "gemini",
@@ -965,14 +954,6 @@
       "chokepoint": false
     },
     {
-      "path": "scripts/db/validate_retrieval.py",
-      "role": "send",
-      "providers": [
-        "openai"
-      ],
-      "chokepoint": false
-    },
-    {
       "path": "scripts/devops/refactor_wiz.py",
       "role": "send",
       "providers": [
@@ -1038,7 +1019,7 @@
     "core/tools/knowledge_squeezer/knowledge_squeezer/providers.py",
     "core/tools/media/voice.py",
     "core/tools/multi_model_knowledge_distiller.py",
-    "gateway/service/frontend_compat_speech.py",
+    "gateway/service/frontend_compat.py",
     "infrastructure/mcp-control-plane/src/lib/semantic_cache.ts",
     "public-mirror/server.ts",
     "public-mirror/src/server/chatNodeBackend.ts",
@@ -1053,7 +1034,6 @@
     "scripts/ci/ai_pr_evaluator.py",
     "scripts/ci/kaggle_learning_bridge.py",
     "scripts/ci/provider_key_inventory.py",
-    "scripts/db/validate_retrieval.py",
     "scripts/devops/refactor_wiz.py"
   ]
 }
