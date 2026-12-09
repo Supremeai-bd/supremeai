@@ -232,12 +232,12 @@ def sync(direction: str, repo_dir: Path, public_dir: Path, *, source_sha: str = 
     if direction == "pull":
         if not mirror_root.is_dir() and not allow_seed:
             return f"skipped: {MIRROR_DIR}/ not seeded yet (run once with --allow-seed via workflow_dispatch)"
-        src_root, src_files = public_dir, tracked_files(public_dir)
+        src_root, src_files = public_dir, {f for f in tracked_files(public_dir) if in_scope(f)}
         dst_root, dst_files = mirror_root, tracked_files(repo_dir, MIRROR_DIR)
         git_root, pathspec, target, origin = repo_dir, MIRROR_DIR, PRIVATE_REPO, PUBLIC_REPO
     else:
-        src_root, src_files = mirror_root, tracked_files(repo_dir, MIRROR_DIR)
-        dst_root, dst_files = public_dir, tracked_files(public_dir)
+        src_root, src_files = mirror_root, {f for f in tracked_files(repo_dir, MIRROR_DIR) if in_scope(f)}
+        dst_root, dst_files = public_dir, {f for f in tracked_files(public_dir) if in_scope(f)}
         git_root, pathspec, target, origin = public_dir, ".", PUBLIC_REPO, PRIVATE_REPO
     copies, deletes = plan(src_root, src_files, dst_root, dst_files, preserve_materialized=direction == "pull")
     guard(direction, src_files, dst_files, deletes, allow_mass_delete=allow_mass_delete)
