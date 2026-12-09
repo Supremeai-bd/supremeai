@@ -72,10 +72,6 @@
    "B404": 1,
    "B603": 2
   },
-  "core/agents/live/computer_agent.py": {
-   "B404": 1,
-   "B603": 1
-  },
   "core/agents/research_assistant.py": {
    "B310": 1,
    "B314": 1,
