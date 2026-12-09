@@ -626,6 +626,21 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.GITHUB_TOKEN }}
         run: python .github/scripts/platform_agent_check.py
 
+      # #1915 বাঁতাই: Render free-tier build-minute সুরক্ষা (autoDeploy toggle)
+      # আগে কোনো workflow চালাত না — এখন nightly-তে বাজেট-গার্ড ধাপ।
+      - name: 🛡️ Render Build Budget Guard
+        env:
+          RENDER_API_KEY_1: ${{ secrets.RENDER_API_KEY_1 }}
+          RENDER_API_KEY_2: ${{ secrets.RENDER_API_KEY_2 }}
+          RENDER_API_KEY_3: ${{ secrets.RENDER_API_KEY_3 }}
+          RENDER_API_PAYKARI: ${{ secrets.RENDER_API_PAYKARI || secrets.RENDER_API_KEY_PAYKARI }}
+          RENDER_PRIMARY_SVC_ID: ${{ secrets.RENDER_PRIMARY_SVC_ID }}
+          RENDER_WORKER_SVC_ID: ${{ secrets.RENDER_WORKER_SVC_ID }}
+          RENDER_SCRAPER_SVC_ID: ${{ secrets.RENDER_SCRAPER_SVC_ID }}
+          RENDER_MCP_SERVICE_ID: ${{ vars.RENDER_MCP_SERVICE_ID }}
+          RENDER_BRAIN_SERVICE_ID: ${{ secrets.RENDER_BRAIN_SERVICE_ID }}
+        run: python scripts/ci/render_build_budget_guard.py
+
   vault-synth-check:
     needs: [resolve-execution-tier]
     # Issue #72: check_infisical_vault_synth.py was dormant (merged but never wired
@@ -2007,6 +2022,12 @@ jobs:
         )"
         } | tee guard-env.txt || true
         { echo "### 🛡️ Guard roster environment"; echo '```'; cat guard-env.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+    - name: Advisory fast preflight (#1915 wire — advisory)
+      # বাংলা: #1872 Phase 6-এর প্রিফ্লাইট — শেষ ল্যান্ডেড পরিবর্তনের টেস্ট-ইমপ্যাক্ট
+      # অনুমান দেয়। advisory: কখনো job/PR বন্ধ করে না (continue-on-error + || true)।
+      continue-on-error: true
+      run: |
+        python scripts/ci/advisory_fast_preflight.py --changed-since "HEAD~1" --budget 30 || true
     - name: Run every guard
       # tee so the artifact below is the full transcript, not just the tail CI
       # happens to render. pipefail keeps the guard's exit code through the pipe.

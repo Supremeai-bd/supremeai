@@ -7,33 +7,34 @@
     "scripts/ci/ai_pr_evaluator.py",
     "scripts/ci/ai_semantic_pr_verifier.py"
   ],
-  "generated_at": "2026-12-04T05:17:47.529466+00:00",
+  "generated_at": "2026-12-09T00:09:31.912710+00:00",
   "pending_by_top_dir": {
     "browser": 1,
-    "core": 32,
-    "gateway": 4,
-    "infrastructure": 2,
-    "scripts": 23
+    "core": 17,
+    "gateway": 1,
+    "infrastructure": 1,
+    "public-mirror": 10,
+    "scripts": 4
   },
   "schema": "key-surface-minimap/1",
   "totals": {
     "chokepoint_files": 2,
-    "files_with_provider_keys": 85,
-    "pending_migration": 62,
+    "files_with_provider_keys": 100,
+    "pending_migration": 34,
     "roles": {
-      "config": 22,
-      "read": 16,
-      "send": 47
+      "config": 66,
+      "read": 10,
+      "send": 24
     }
   },
   "trend": {
-    "baseline_files": 85,
-    "baseline_pending": 62,
-    "live_files": 85,
-    "live_pending": 62
+    "baseline_files": 106,
+    "baseline_pending": 36,
+    "live_files": 100,
+    "live_pending": 34
   },
   "unified_key_consumers": {
-    "count": 26,
+    "count": 30,
     "declared": [
       "gateway webhook ingest",
       "gateway alert ingest",
@@ -45,29 +46,33 @@
     "files_referencing": [
       "core/api/routes/mesh_tasks.py",
       "core/config.py",
-      "core/config_classification.py",
       "core/scripts/devops/ai_log_analyzer.py",
       "core/security/secret_vault.py",
       "core/utils/api_key_resolver.py",
       "core/worker_service.py",
-      "gateway/agents/runner_service.py",
       "gateway/config.py",
-      "gateway/gateway_shield_reference.py",
       "gateway/main.py",
       "gateway/service/auth_verification.py",
       "infrastructure/edge-gateway/src/lib/coreAdminBridge.ts",
       "infrastructure/edge-gateway/src/lib/webhookIngest.test.ts",
       "infrastructure/edge-gateway/src/lib/webhookIngest.ts",
       "infrastructure/mcp-control-plane/src/service-circles.ts",
+      "public-mirror/functions/_lib/edgeHelpers.test.ts",
+      "public-mirror/functions/_lib/edgeHelpers.ts",
+      "public-mirror/functions/v1/chat/completions.ts",
+      "public-mirror/packages/vscode-extension/src/chat_view.ts",
+      "public-mirror/packages/vscode-extension/src/commands/apply_workspace_diff.ts",
+      "public-mirror/packages/vscode-extension/src/commands/inline_chat.ts",
+      "public-mirror/packages/vscode-extension/src/extension.ts",
+      "public-mirror/packages/vscode-extension/src/inline_completion.ts",
+      "public-mirror/src/server/routes/media.test.ts",
+      "public-mirror/src/utils/__tests__/platformScreenAvatarVsixFixes.test.ts",
       "scripts/ci/ai_pr_evaluator.py",
       "scripts/ci/ai_semantic_pr_verifier.py",
       "scripts/ci/generate_gateway_keys.py",
       "scripts/ci/key_surface_minimap.py",
       "scripts/ci/provider_key_growth_guard.py",
       "scripts/ci/provider_key_inventory.py",
-      "scripts/devops/_audit.py",
-      "scripts/ops/auto_marketing_skill_forge.py",
-      "scripts/ops/migrate_docs_to_archive.py",
       "scripts/ops/send_alert.py"
     ]
   }

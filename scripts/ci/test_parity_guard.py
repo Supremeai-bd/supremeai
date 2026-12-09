@@ -40,7 +40,7 @@ ALLOWLIST: dict[str, str] = {
     "scripts/agents/continuous_agent_loop.py": "covered by test_constitution_freshness, test_s09, test_s12, test_agent_cadence",
     "scripts/agents/role_trigger_matrix.py": "covered by test_s09_role_trigger_matrix",
     "scripts/agents/check_loop_contract_parity.py": "parity checker, exercised by CI",
-    "scripts/agents/ecosystem_scout_reference.py": "reference implementation, exercised via repository-auditor skill",
+    # (scripts/agents/ecosystem_scout_reference.py — #1915-এ হার্ড-কাট, ছাড় সরানো হয়েছে)
     "scripts/agents/scout_extractor.py": "reference implementation, exercised via repository-auditor skill",
     "scripts/agents/self_healing_reporter.py": "covered by test_self_healing_reporter",
     "scripts/agents/role_registry.py": "covered by test_s09_role_trigger_matrix",

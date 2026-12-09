@@ -37,6 +37,9 @@ from pathlib import Path
 # #3088: universal fingerprint-dedup — title-keyword নয়, সেমান্টিক জাল (both lanes)।
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gh_label_ensure import ensure_labels  # #3278
+from incident_fingerprint import (
+    extract_incident_fingerprint,  # #1915 incident-class dedup
+)
 from issue_fingerprint import duplicate_guard, fingerprint, prepend_marker
 
 if sys.stdout.encoding != "utf-8":
@@ -774,6 +777,9 @@ def main() -> int:
                 problem=args.title,
                 affected_scope=args.scope,
                 root_cause_class=args.root_cause,
+                # #1915: body-তে incident-class মার্কার থাকলে সেটিও dedup-কী
+                # (1 incident class = 1 canonical issue — incident_fingerprint SSOT)।
+                incident_fp=extract_incident_fingerprint(args.body or ""),
             )
             if verdict.action == "update_existing" and not args.allow_fingerprint_duplicate:
                 # #3211 AC-2: hard-block নয় — living issue-তে observation অ্যাপেন্ড।

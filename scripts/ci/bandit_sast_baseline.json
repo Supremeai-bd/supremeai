@@ -4,28 +4,14 @@
    "B112": 1
   },
   "browser/ghost_tower/auto_login.py": {
-   "B105": 1,
-   "B110": 2
+   "B105": 1
   },
   "browser/ghost_tower/credential_vault.py": {
-   "B107": 1,
-   "B110": 1
-  },
-  "browser/ghost_tower/gemini_web_engine.py": {
-   "B110": 2
+   "B107": 1
   },
   "browser/ghost_tower/launch_manual_login.py": {
    "B404": 1,
    "B603": 1
-  },
-  "browser/ghost_tower/login_helper.py": {
-   "B110": 1
-  },
-  "browser/ghost_tower/multi_ai_sso_runner.py": {
-   "B110": 6
-  },
-  "browser/ghost_tower/stealth_browser_engine/semantic_extractor.py": {
-   "B101": 1
   },
   "browser/ghost_tower/sync_cookies_to_infisical.py": {
    "B310": 3
@@ -33,16 +19,17 @@
   "browser/runtime/semantic_extractor.py": {
    "B101": 1
   },
-  "browser/security.py": {
-   "B104": 1
+  "browser/scripts/webbotauth/probe.py": {
+   "B105": 3,
+   "B310": 1
   },
   "browser/server.py": {
    "B104": 1,
-   "B110": 2,
-   "B112": 2
+   "B112": 1,
+   "B311": 1
   },
-  "browser/session_manager.py": {
-   "B110": 1
+  "browser/url_policy.py": {
+   "B104": 1
   },
   "core/accessibility/wcag_compliance.py": {
    "B105": 1
@@ -81,12 +68,6 @@
   "core/admin/god.py": {
    "B108": 2
   },
-  "core/advanced_reasoning.py": {
-   "B112": 1
-  },
-  "core/agents/code_vulnerability_scanner_agent.py": {
-   "B105": 1
-  },
   "core/agents/ide/trio_adapters.py": {
    "B404": 1,
    "B603": 2
@@ -106,6 +87,9 @@
   "core/agents/skill_librarian.py": {
    "B310": 1
   },
+  "core/ai_routing.py": {
+   "B101": 1
+  },
   "core/alembic_migrations/versions/j9k0l1m2n3o4_add_missing_live_model_tables.py": {
    "B608": 1
   },
@@ -115,30 +99,20 @@
   "core/api/routes/admin.py": {
    "B608": 1
   },
-  "core/api/routes/admin_dashboard/endpoints_command.py": {
-   "B112": 1
-  },
-  "core/api/routes/admin_v1.py": {
-   "B112": 1
+  "core/api/routes/admin_decisions.py": {
+   "B310": 1
   },
   "core/api/routes/auth.py": {
    "B105": 1
   },
-  "core/api/routes/browser/_crown_jewel.py": {
-   "B324": 1
-  },
-  "core/api/routes/browser/_render_proxy.py": {
-   "B310": 1
-  },
-  "core/api/routes/browser/_session_store.py": {
-   "B324": 1
-  },
-  "core/api/routes/chat_upload.py": {
-   "B314": 1,
-   "B405": 1
-  },
   "core/api/routes/integrations.py": {
    "B105": 1
+  },
+  "core/api/routes/mesh_tasks.py": {
+   "B105": 1
+  },
+  "core/api/routes/studio_compat.py": {
+   "B105": 2
   },
   "core/api/routes/webhooks_ai.py": {
    "B105": 1
@@ -153,21 +127,18 @@
   "core/byoc/container_orchestrator.py": {
    "B404": 1
   },
-  "core/circles/governance_core.py": {
-   "B112": 1
-  },
   "core/clients/render_api.py": {
    "B310": 1
   },
-  "core/competitive_kit.py": {
-   "B324": 2
-  },
-  "core/config_classification.py": {
-   "B105": 1
+  "core/config.py": {
+   "B105": 2
   },
   "core/config_fields.py": {
    "B104": 1,
    "B108": 1
+  },
+  "core/config_specs_data.py": {
+   "B105": 1
   },
   "core/config_validator.py": {
    "B104": 1
@@ -179,6 +150,12 @@
    "B404": 1,
    "B603": 2,
    "B607": 1
+  },
+  "core/context_engine/webhook_events.py": {
+   "B101": 5
+  },
+  "core/contracts/canonical.py": {
+   "B105": 2
   },
   "core/database/db_repository.py": {
    "B608": 1
@@ -201,11 +178,9 @@
    "B311": 1
   },
   "core/evolution/canary_manager.py": {
-   "B311": 1,
-   "B324": 1
+   "B311": 1
   },
   "core/evolution/memory_consolidator.py": {
-   "B324": 1,
    "B403": 1
   },
   "core/evolution/strategy_optimizer.py": {
@@ -220,8 +195,7 @@
    "B607": 2
   },
   "core/external_agents/control/job_api.py": {
-   "B101": 1,
-   "B110": 2
+   "B101": 1
   },
   "core/external_agents/verification/artifact_bridge.py": {
    "B404": 1,
@@ -234,7 +208,6 @@
    "B607": 2
   },
   "core/external_agents/verification/pr_manager.py": {
-   "B110": 1,
    "B310": 1,
    "B404": 1,
    "B603": 1,
@@ -250,6 +223,9 @@
   "core/integrations/telegram_bot.py": {
    "B107": 1
   },
+  "core/intelligence/adaptive_model_router.py": {
+   "B311": 2
+  },
   "core/intelligence/precognitive_risk.py": {
    "B311": 1
   },
@@ -257,20 +233,19 @@
    "B101": 1
   },
   "core/kaggle_orchestrator.py": {
-   "B107": 1,
-   "B324": 1
+   "B107": 1
   },
   "core/knowledge_base.py": {
    "B108": 2
-  },
-  "core/learning/pattern_recognizer.py": {
-   "B324": 3
   },
   "core/llm/llm_gateway/completion.py": {
    "B311": 1
   },
   "core/llm/llm_gateway/resilience.py": {
    "B311": 1
+  },
+  "core/llm/model_router.py": {
+   "B101": 1
   },
   "core/llm/provider_router.py": {
    "B311": 1
@@ -280,6 +255,9 @@
   },
   "core/maintenance_pipeline.py": {
    "B311": 1
+  },
+  "core/marketplace_registry_sync.py": {
+   "B310": 1
   },
   "core/memory/mcp_server.py": {
    "B104": 1
@@ -294,7 +272,7 @@
    "B607": 3
   },
   "core/middleware/chaos_injector.py": {
-   "B311": 3
+   "B311": 4
   },
   "core/models/execution_log.py": {
    "B105": 1
@@ -307,13 +285,10 @@
   },
   "core/multi_platform_orchestrator.py": {
    "B404": 1,
-   "B602": 1
+   "B603": 1
   },
   "core/natural_file_presenter.py": {
    "B311": 6
-  },
-  "core/observability/correlation_bridge.py": {
-   "B110": 1
   },
   "core/orchestration/periodic_task_scheduler.py": {
    "B404": 1,
@@ -325,12 +300,6 @@
   "core/provider_rate_limiter.py": {
    "B311": 1
   },
-  "core/pyerrorfix/cli.py": {
-   "B110": 1
-  },
-  "core/pyerrorfix/core/scanner.py": {
-   "B112": 3
-  },
   "core/repo_manager.py": {
    "B404": 1,
    "B603": 5,
@@ -340,7 +309,6 @@
    "B311": 2
   },
   "core/resilience/safety_rollback_manager.py": {
-   "B324": 1,
    "B403": 1
   },
   "core/retry_handler.py": {
@@ -363,16 +331,15 @@
    "B105": 2
   },
   "core/security/audit/security_auditor.py": {
-   "B105": 1,
    "B404": 1,
    "B603": 1,
    "B607": 1
   },
+  "core/security/infisical_loader.py": {
+   "B310": 1
+  },
   "core/security/injections/sql_prevention.py": {
    "B608": 4
-  },
-  "core/security/protection/ssrf_protection.py": {
-   "B104": 1
   },
   "core/security/resource_guard.py": {
    "B108": 1
@@ -387,10 +354,6 @@
    "B101": 1,
    "B311": 7
   },
-  "core/self_evolution/continual_learning/ewc.py": {
-   "B301": 1,
-   "B403": 1
-  },
   "core/self_evolution/digital_twin/simulator.py": {
    "B311": 4
   },
@@ -399,9 +362,6 @@
   },
   "core/services/auto_healer.py": {
    "B311": 1
-  },
-  "core/services/browser/main.py": {
-   "B104": 1
   },
   "core/services/dynamic_ai/local_fallback.py": {
    "B404": 1,
@@ -412,15 +372,7 @@
    "B105": 1
   },
   "core/services/memory_service.py": {
-   "B112": 1,
-   "B324": 1,
    "B608": 1
-  },
-  "core/services/render_preflight_service.py": {
-   "B112": 1
-  },
-  "core/services/scraper/security.py": {
-   "B104": 1
   },
   "core/services/storage/gcp_firestore.py": {
    "B101": 1
@@ -439,12 +391,11 @@
   "core/skill_manager.py": {
    "B102": 1
   },
-  "core/skills/installer.py": {
-   "B404": 1,
-   "B603": 1
+  "core/skills/__init__.py": {
+   "B101": 1
   },
-  "core/social_growth.py": {
-   "B112": 1
+  "core/skills/registry/__init__.py": {
+   "B101": 1
   },
   "core/task_policy.py": {
    "B105": 1
@@ -458,6 +409,9 @@
   },
   "core/tools/agent_heartbeat/heartbeat.py": {
    "B310": 1
+  },
+  "core/tools/agent_tools.py": {
+   "B105": 1
   },
   "core/tools/autonomy/tools/autonomy_cycle.py": {
    "B404": 1,
@@ -513,16 +467,9 @@
    "B310": 1
   },
   "core/tools/gap_miner/tools/gap_miner.py": {
-   "B324": 1,
    "B404": 1,
    "B603": 1,
    "B607": 1
-  },
-  "core/tools/gap_miner/tools/incident_replay.py": {
-   "B324": 1
-  },
-  "core/tools/gap_miner/tools/prompt_distiller.py": {
-   "B324": 1
   },
   "core/tools/knowledge/codebase_exporter.py": {
    "B404": 1,
@@ -532,9 +479,6 @@
    "B404": 1,
    "B603": 1,
    "B607": 1
-  },
-  "core/tools/learning/style_learner.py": {
-   "B324": 1
   },
   "core/tools/pipeline_recipe_compiler.py": {
    "B106": 8
@@ -557,9 +501,18 @@
   "core/tools/sso_integrator.py": {
    "B105": 3
   },
+  "core/url_policy.py": {
+   "B104": 1
+  },
+  "core/utils/api_key_resolver.py": {
+   "B105": 1
+  },
   "core/web_ai_session_bridge.py": {
    "B105": 1,
    "B311": 2
+  },
+  "core/web_learning_policy.py": {
+   "B104": 1
   },
   "core/worker_service.py": {
    "B104": 1,
@@ -569,12 +522,10 @@
   },
   "evals/golden/run_eval.py": {
    "B105": 1,
-   "B110": 1,
-   "B310": 1
+   "B310": 2
   },
   "examples/gateway_client.py": {
-   "B110": 1,
-   "B310": 1
+   "B310": 3
   },
   "examples/mcp-client-py/client.py": {
    "B310": 2
@@ -585,39 +536,11 @@
   "examples/webhook-verification/verify.py": {
    "B107": 1
   },
-  "gateway/dynamic_llm_router.py": {
-   "B101": 10
-  },
-  "gateway/gateway_shield_reference.py": {
-   "B101": 21
-  },
   "gateway/memory.py": {
-   "B310": 3,
-   "B324": 1
+   "B310": 3
   },
-  "gateway/middleware/chaos_injector.py": {
-   "B311": 3
-  },
-  "gateway/middleware/correlation_id.py": {
-   "B110": 1
-  },
-  "gateway/routes/admin.py": {
-   "B608": 1
-  },
-  "gateway/routes/auth.py": {
-   "B105": 1
-  },
-  "gateway/routes/browser/_crown_jewel.py": {
-   "B324": 1
-  },
-  "gateway/routes/browser/_session_store.py": {
-   "B324": 1
-  },
-  "gateway/routes/integrations.py": {
-   "B105": 1
-  },
-  "gateway/routes/webhooks_ai.py": {
-   "B105": 1
+  "gateway/metrics_exporter.py": {
+   "B310": 1
   },
   "gateway/sanitization.py": {
    "B105": 1
@@ -626,14 +549,21 @@
    "B310": 2
   },
   "gateway/service/app.py": {
-   "B105": 2,
-   "B110": 2
+   "B105": 5,
+   "B112": 1
+  },
+  "gateway/service/cache.py": {
+   "B112": 2
+  },
+  "gateway/service/chat_completion.py": {
+   "B112": 1
   },
   "gateway/service/context_compiler.py": {
-   "B110": 1
+   "B310": 1
   },
-  "gateway/service/memory_store.py": {
-   "B110": 2
+  "gateway/service/frontend_compat.py": {
+   "B310": 1,
+   "B608": 1
   },
   "gateway/service/passkey_auth.py": {
    "B105": 1
@@ -641,527 +571,114 @@
   "gateway/service/providers/web_session.py": {
    "B311": 1
   },
-  "gateway/service/redis_rate_limit.py": {
-   "B110": 1
+  "gateway/service/request_trace.py": {
+   "B101": 8
   },
   "gateway/service/storage.py": {
-   "B110": 3
+   "B608": 4
   },
-  "gateway/services/auto_healer.py": {
-   "B311": 1
+  "gateway/service/sync_hub.py": {
+   "B310": 1
   },
-  "gateway/services/browser/main.py": {
+  "gateway/service/trivial_input.py": {
+   "B101": 9
+  },
+  "gateway/service/url_open.py": {
    "B104": 1
   },
-  "gateway/services/dynamic_ai/local_fallback.py": {
-   "B404": 1,
-   "B603": 1,
-   "B607": 1
+  "gateway/service/user_memory_engine.py": {
+   "B310": 1
   },
-  "gateway/services/hitl/resume_token.py": {
-   "B105": 1
-  },
-  "gateway/services/memory_service.py": {
-   "B112": 1,
-   "B324": 1,
-   "B608": 1
-  },
-  "gateway/services/storage/gcp_firestore.py": {
-   "B101": 1
-  },
-  "gateway/services/tool_forge.py": {
-   "B102": 1
-  },
-  "gateway/services/video_to_code_pipeline.py": {
-   "B404": 1,
-   "B603": 1,
-   "B607": 1
-  },
-  "gateway/services/worker/main.py": {
+  "infrastructure/hf-tiny-brain-space/app.py": {
    "B104": 1
-  },
-  "infrastructure/mcp-control-plane/sidecars/memory/graph_store.py": {
-   "B110": 1
   },
   "infrastructure/mcp-control-plane/sidecars/memory/mcp_server.py": {
-   "B310": 2
+   "B310": 3
   },
-  "scripts/advanced_analysis/duplicate_detector.py": {
-   "B112": 3
+  "infrastructure/mcp-control-plane/sidecars/release_stale_holds.py": {
+   "B310": 1
   },
   "scripts/agents/acquire_role_slot.py": {
-   "B110": 1,
-   "B310": 1,
-   "B404": 1,
-   "B603": 8,
-   "B607": 8
+   "B603": 2,
+   "B607": 6
   },
   "scripts/agents/agent_identity.py": {
-   "B108": 2,
-   "B110": 4,
-   "B310": 1,
-   "B404": 2,
-   "B603": 10,
    "B607": 9
   },
-  "scripts/agents/agent_solution_memory.py": {
-   "B110": 2
-  },
-  "scripts/agents/automation_watchdog.py": {
-   "B310": 1,
-   "B404": 1,
-   "B603": 1
-  },
-  "scripts/agents/autonomy_persistence.py": {
-   "B101": 10
-  },
-  "scripts/agents/continuous_agent_loop.py": {
-   "B110": 1,
-   "B404": 1,
-   "B603": 3
-  },
   "scripts/agents/create_issue.py": {
-   "B404": 1,
-   "B603": 10,
-   "B607": 8
-  },
-  "scripts/agents/credential_manager.py": {
-   "B105": 1,
-   "B107": 1,
-   "B108": 1,
-   "B404": 1,
-   "B603": 1
-  },
-  "scripts/agents/dynamic_router.py": {
-   "B101": 22
-  },
-  "scripts/agents/ecosystem_scout_reference.py": {
-   "B101": 8,
-   "B106": 1
-  },
-  "scripts/agents/gh_label_ensure.py": {
-   "B404": 1,
-   "B603": 2
-  },
-  "scripts/agents/group_taxonomy.py": {
-   "B404": 1,
-   "B603": 1
-  },
-  "scripts/agents/heartbeat_ping.py": {
-   "B310": 2
-  },
-  "scripts/agents/issue_fingerprint.py": {
-   "B324": 1,
-   "B404": 1,
-   "B603": 1
-  },
-  "scripts/agents/mcp_tower_client.py": {
-   "B110": 4
-  },
-  "scripts/agents/role_registry.py": {
-   "B101": 5
-  },
-  "scripts/agents/role_trigger_matrix.py": {
-   "B101": 35
-  },
-  "scripts/agents/rules_breaker.py": {
-   "B108": 1,
-   "B112": 15,
-   "B404": 1,
-   "B603": 1
-  },
-  "scripts/agents/scope_gate.py": {
-   "B404": 1,
    "B603": 1,
-   "B607": 1
-  },
-  "scripts/agents/scout_extractor.py": {
-   "B101": 14,
-   "B102": 1
-  },
-  "scripts/agents/self_healing_reporter.py": {
-   "B101": 10,
-   "B404": 1,
-   "B603": 1
-  },
-  "scripts/agents/smart_context_selector.py": {
-   "B105": 2
+   "B607": 7
   },
   "scripts/audit/system_deep_scan.py": {
-   "B404": 1,
-   "B603": 1,
    "B607": 1
   },
   "scripts/audit/system_defect_scan.py": {
-   "B404": 1,
-   "B603": 1,
    "B607": 1
   },
-  "scripts/bridge/bridge_intake.py": {
-   "B110": 1,
-   "B310": 2,
-   "B404": 1,
-   "B603": 1
-  },
-  "scripts/ci/admin_sovereignty_guard.py": {
-   "B101": 24
-  },
   "scripts/ci/ai_pr_evaluator.py": {
-   "B110": 1,
-   "B310": 3,
-   "B324": 1,
-   "B404": 1,
-   "B603": 1,
    "B607": 1
   },
   "scripts/ci/bandit_sast_guard.py": {
-   "B101": 24,
-   "B404": 1,
-   "B603": 3,
    "B607": 1
   },
+  "scripts/ci/bisect_lesson_feed.py": {
+   "B101": 7
+  },
   "scripts/ci/boundary_sanitization_guard.py": {
-   "B404": 1,
-   "B603": 3,
    "B607": 3
   },
-  "scripts/ci/bridge_opener_hardening_reference.py": {
-   "B101": 25
-  },
   "scripts/ci/check_commit_sizing.py": {
-   "B404": 1,
-   "B603": 2,
    "B607": 2
   },
   "scripts/ci/check_free_tier_limits.py": {
-   "B404": 1,
-   "B603": 1,
    "B607": 1
-  },
-  "scripts/ci/check_import_budget.py": {
-   "B404": 1,
-   "B603": 1
-  },
-  "scripts/ci/check_mcp_policy_parity.py": {
-   "B404": 1,
-   "B603": 3
-  },
-  "scripts/ci/check_self_heal_token_usage.py": {
-   "B110": 1
-  },
-  "scripts/ci/check_single_frontend.py": {
-   "B112": 2
   },
   "scripts/ci/cleanup_stale_branches.py": {
-   "B404": 1,
-   "B603": 5,
-   "B607": 4
+   "B603": 2,
+   "B607": 2
   },
   "scripts/ci/constitution_pointer_guard.py": {
-   "B404": 1,
-   "B603": 1,
    "B607": 1
-  },
-  "scripts/ci/contract_parity_guard.py": {
-   "B101": 4
-  },
-  "scripts/ci/create_group_issue.py": {
-   "B110": 1,
-   "B404": 1,
-   "B603": 1
-  },
-  "scripts/ci/cross_platform_invariant_guard.py": {
-   "B101": 40
   },
   "scripts/ci/deploy_doctor.py": {
-   "B310": 2,
-   "B404": 1,
-   "B603": 1,
-   "B605": 1,
    "B607": 1
   },
-  "scripts/ci/deploy_preflight_guard.py": {
-   "B101": 4,
-   "B105": 1,
-   "B404": 1,
-   "B603": 2
-  },
   "scripts/ci/docs_garbage_tree_sweep.py": {
-   "B404": 1,
-   "B603": 1,
    "B607": 1
   },
   "scripts/ci/federation_anchors.py": {
-   "B101": 29,
-   "B110": 1,
-   "B310": 8,
-   "B404": 1,
-   "B603": 4,
    "B607": 1
   },
   "scripts/ci/federation_satellite_sync.py": {
-   "B101": 20,
-   "B110": 2,
-   "B310": 1,
-   "B404": 1,
-   "B603": 30,
-   "B607": 30
-  },
-  "scripts/ci/frontend_performance_guard.py": {
-   "B101": 4
-  },
-  "scripts/ci/generate_module_capability_matrix.py": {
-   "B404": 1,
-   "B603": 1
-  },
-  "scripts/ci/hourly_satellite_batcher.py": {
-   "B101": 53
-  },
-  "scripts/ci/infisical_loader.py": {
-   "B310": 1
-  },
-  "scripts/ci/ingest_pr_knowledge.py": {
-   "B101": 2,
-   "B310": 3,
-   "B404": 1,
-   "B603": 1
-  },
-  "scripts/ci/issue_queue_manager.py": {
-   "B110": 1,
-   "B404": 1,
-   "B603": 1
-  },
-  "scripts/ci/issue_template_guard.py": {
-   "B101": 13
-  },
-  "scripts/ci/js_dep_cve_guard.py": {
-   "B101": 25,
-   "B310": 1,
-   "B404": 1,
-   "B603": 1
-  },
-  "scripts/ci/kaggle_learning_bridge.py": {
-   "B101": 8,
-   "B310": 4
-  },
-  "scripts/ci/license_ssot_guard.py": {
-   "B101": 25
+   "B603": 9,
+   "B607": 21
   },
   "scripts/ci/mark_branch_state.py": {
-   "B110": 2,
-   "B310": 1,
-   "B404": 1,
-   "B603": 2,
    "B607": 2
   },
-  "scripts/ci/master_secret_shield.py": {
-   "B101": 3
-  },
   "scripts/ci/merge_gate.py": {
-   "B110": 2,
-   "B404": 1,
-   "B603": 4,
    "B607": 1
   },
-  "scripts/ci/mirror_parent_linker.py": {
-   "B404": 1,
-   "B603": 1
-  },
-  "scripts/ci/mission_passk.py": {
-   "B314": 1,
-   "B404": 1,
-   "B405": 1,
-   "B603": 1
-  },
   "scripts/ci/openapi_breaking_guard.py": {
-   "B101": 22,
-   "B404": 2,
-   "B603": 3,
    "B607": 2
   },
   "scripts/ci/pipeline_failure_register.py": {
-   "B110": 3,
-   "B310": 1,
-   "B324": 1,
-   "B404": 1,
-   "B603": 1,
    "B607": 1
-  },
-  "scripts/ci/pr_improvement_regression_guard.py": {
-   "B101": 17,
-   "B105": 1
   },
   "scripts/ci/purge_stale_workflow_runs.py": {
-   "B110": 1,
-   "B310": 2,
-   "B404": 1,
-   "B603": 1,
-   "B607": 1
-  },
-  "scripts/ci/rejected_wo_rescue.py": {
-   "B105": 1
-  },
-  "scripts/ci/render_build_budget_guard.py": {
-   "B112": 1
-  },
-  "scripts/ci/render_build_quota_guard.py": {
-   "B101": 8,
-   "B310": 3
-  },
-  "scripts/ci/run_all_guards.py": {
-   "B404": 1,
    "B603": 1
-  },
-  "scripts/ci/satellite_board_guard.py": {
-   "B310": 1
-  },
-  "scripts/ci/scan_secret_logs.py": {
-   "B105": 1
-  },
-  "scripts/ci/schedule_watchdog.py": {
-   "B112": 1,
-   "B310": 1
-  },
-  "scripts/ci/secondary_service_probes.py": {
-   "B310": 1
-  },
-  "scripts/ci/security_gate.py": {
-   "B101": 11
   },
   "scripts/ci/sprawl_guard.py": {
-   "B110": 2,
-   "B404": 1,
-   "B603": 4,
    "B607": 4
-  },
-  "scripts/ci/sync_graph_to_memory.py": {
-   "B101": 6,
-   "B404": 1,
-   "B603": 1
-  },
-  "scripts/ci/tenant_negative_battery.py": {
-   "B310": 1
-  },
-  "scripts/ci/vendored_tree_guard.py": {
-   "B101": 6
-  },
-  "scripts/ci/vercel_deploy_preflight.py": {
-   "B310": 1
   },
   "scripts/db/auto_migrate.py": {
-   "B404": 1,
-   "B603": 1,
    "B607": 1
-  },
-  "scripts/git/auto_sync_main.py": {
-   "B404": 1,
-   "B603": 1
   },
   "scripts/git/push_as_agent.py": {
-   "B404": 1,
-   "B603": 2,
    "B607": 2
   },
-  "scripts/knowledge/ingest_project_docs.py": {
-   "B310": 1
-  },
-  "scripts/lib/render_client.py": {
-   "B310": 1
-  },
-  "scripts/maintenance/check_infisical_vault_synth.py": {
-   "B310": 2
-  },
-  "scripts/operations/operational_truth_db.py": {
-   "B608": 1
-  },
-  "scripts/ops/auto_doctor.py": {
-   "B101": 12
-  },
-  "scripts/ops/backup/superai_backup_manager.py": {
-   "B202": 2,
-   "B324": 1,
-   "B404": 1,
-   "B603": 6,
-   "B607": 6
-  },
-  "scripts/ops/deploy/blue_green_deploy.py": {
-   "B404": 1,
-   "B602": 2
-  },
-  "scripts/ops/git/cross_pr_collision_detector.py": {
-   "B110": 3,
-   "B404": 1,
-   "B603": 4,
-   "B607": 4
-  },
-  "scripts/ops/lib/auto_discovery.py": {
-   "B404": 1,
-   "B603": 1,
-   "B607": 1
-  },
-  "scripts/ops/maintenance/create_issue.py": {
-   "B310": 1
-  },
   "scripts/ops/master_health_check.py": {
-   "B101": 7,
-   "B107": 3,
-   "B110": 4,
-   "B310": 4,
-   "B404": 1,
-   "B603": 3,
    "B607": 1
-  },
-  "scripts/ops/redis_quota_monitor.py": {
-   "B310": 2
-  },
-  "scripts/ops/resource_scraping/awesome_go/scrape.py": {
-   "B310": 2
-  },
-  "scripts/ops/resource_scraping/awesome_python/scrape.py": {
-   "B310": 1
-  },
-  "scripts/ops/resource_scraping/awesome_selfhosted/scrape.py": {
-   "B310": 1
-  },
-  "scripts/ops/security/auto_vulnerability_scanner.py": {
-   "B112": 2,
-   "B404": 1,
-   "B603": 2
-  },
-  "scripts/ops/update_cors_hosts.py": {
-   "B113": 3
-  },
-  "scripts/quality/self_audit_scan.py": {
-   "B324": 1
-  },
-  "scripts/security/delete_vault_stale_keys.py": {
-   "B310": 2
-  },
-  "scripts/security/find_dead_code.py": {
-   "B404": 1,
-   "B603": 1
-  },
-  "scripts/security/generate_secrets.py": {
-   "B310": 2
-  },
-  "scripts/security/idor_runtime_matrix.py": {
-   "B310": 2
-  },
-  "scripts/security/repair_and_federate_cloudflare.py": {
-   "B310": 1
-  },
-  "scripts/supremeai_toolkit/plan_guard.py": {
-   "B324": 1
-  },
-  "scripts/testing/mutation_testing.py": {
-   "B404": 1,
-   "B603": 1
-  },
-  "scripts/testing/performance_benchmark.py": {
-   "B105": 1
-  },
-  "scripts/tower/work_queue_query_reference.py": {
-   "B101": 9
   },
   "skills/installer.py": {
    "B404": 1,
@@ -1177,190 +694,14 @@
    "core/examples/sample_buggy.py (labeled teaching sample)",
    "paths outside the scan targets"
   ],
-  "head": "18f4e7c11 2026-12-06",
+  "head": "d27716a 2026-12-09",
   "issue": 1809,
-  "reconciled_dated": "2026-12-06",
-  "relocations": [
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/db/auto_migrate.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B404": 1,
-     "B603": 1,
-     "B607": 1
-    },
-    "to": "scripts/db/auto_migrate.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/git/auto_sync_main.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B404": 1,
-     "B603": 1
-    },
-    "to": "scripts/git/auto_sync_main.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/maintenance/check_infisical_vault_synth.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B310": 2
-    },
-    "to": "scripts/maintenance/check_infisical_vault_synth.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/security/delete_vault_stale_keys.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B310": 2
-    },
-    "to": "scripts/security/delete_vault_stale_keys.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/advanced_analysis/duplicate_detector.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B112": 3
-    },
-    "to": "scripts/advanced_analysis/duplicate_detector.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/security/find_dead_code.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B404": 1,
-     "B603": 1
-    },
-    "to": "scripts/security/find_dead_code.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/security/generate_secrets.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B310": 2
-    },
-    "to": "scripts/security/generate_secrets.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/security/idor_runtime_matrix.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B310": 2
-    },
-    "to": "scripts/security/idor_runtime_matrix.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/testing/mutation_testing.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B404": 1,
-     "B603": 1
-    },
-    "to": "scripts/testing/mutation_testing.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/operations/operational_truth_db.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B608": 1
-    },
-    "to": "scripts/operations/operational_truth_db.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/testing/performance_benchmark.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B105": 1
-    },
-    "to": "scripts/testing/performance_benchmark.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/supremeai_toolkit/plan_guard.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B324": 1
-    },
-    "to": "scripts/supremeai_toolkit/plan_guard.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/git/push_as_agent.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B404": 1,
-     "B603": 2,
-     "B607": 2
-    },
-    "to": "scripts/git/push_as_agent.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/lib/render_client.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B310": 1
-    },
-    "to": "scripts/lib/render_client.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/security/repair_and_federate_cloudflare.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B310": 1
-    },
-    "to": "scripts/security/repair_and_federate_cloudflare.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/quality/self_audit_scan.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B324": 1
-    },
-    "to": "scripts/quality/self_audit_scan.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/audit/system_deep_scan.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B404": 1,
-     "B603": 1,
-     "B607": 1
-    },
-    "to": "scripts/audit/system_deep_scan.py"
-   },
-   {
-    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
-    "from": "scripts/ops/audit/system_defect_scan.py",
-    "reconciled": "2026-12-04",
-    "rules": {
-     "B404": 1,
-     "B603": 1,
-     "B607": 1
-    },
-    "to": "scripts/audit/system_defect_scan.py"
-   }
-  ],
   "tool": "bandit",
   "tool_version": "1.9.4",
   "totals": {
-   "files": 320,
-   "findings_in_baseline": 1639,
-   "pairs": 565
+   "files": 203,
+   "findings_in_baseline": 622,
+   "pairs": 278
   }
  }
 }
