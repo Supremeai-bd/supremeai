@@ -7,7 +7,10 @@ registry." এই মডিউল সেটাই: client ``execute_tools: true`
 চালায়, ফল ফেরত পাঠায়, চূড়ান্ত উত্তর পর্যন্ত (বা বাজেট শেষ হওয়া পর্যন্ত)।
 
 Design contracts (সততা ও নিরাপত্তা মতবাদ):
-- Opt-in only: ``execute_tools`` ছাড়া রিকোয়েস্ট আগের মতোই ব্যবহারহীন (byte-identical)।
+- Trigger (#teach wiring): ``execute_tools: true`` (``tools`` ঐচ্ছিক — না
+  থাকলে সার্ভার ``openai_tool_schemas()`` দিয়ে ভরায়) অথবা auto-mode:
+  গভীর জ্ঞান-প্রশ্নে মডেল নিজেই web_search/open_url দিয়ে পৃষ্ঠা খুলতে
+  পারে (kill-switch ``SUPREMEAI_AUTO_TOOLS=0``; greeting/chat/সৃজনশীলে নয়)।
 - Identity gate: রুট-স্তরে ইতিমধ্যে authenticated caller; guest নীতি chat-এর মতোই।
 - Allowlist gate: রেজিস্ট্রির বাইরের কোনো টুল কখনো চলে না — মডেল চাইলেও সৎ
   refusal result ফেরত যায়, কোনো ইমপ্লিসিট এক্সিকিউশন নেই।
@@ -24,6 +27,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable
 
@@ -147,6 +151,34 @@ def openai_tool_schemas() -> list[dict[str, Any]]:
         }
         for spec in SERVER_TOOL_SPECS
     ]
+
+
+def should_run_tool_loop(body: dict[str, Any]) -> bool:
+    """tool-loop চালাবে কি না (#teach wiring): explicit opt-in বা auto-mode।
+
+    - ``execute_tools: true`` → সর্বদা (``tools`` থাকুক বা নাথাকুক — সার্ভার
+      রেজিস্ট্রি দিয়ে ভরায়; আগের মতো client-কে schema পাঠাতে বাধ্য নয়)।
+    - নাহলে auto-mode (``SUPREMEAI_AUTO_TOOLS``, default on): শেষ user বার্তা
+      গভীর জ্ঞান-প্রশ্ন (``web_grounding.classify_query == 'factual'``) হলে —
+      মডেল নিজেই web_search/open_url দিয়ে পৃষ্ঠা খুলতে/তথ্য আনতে পারে।
+    greeting/chat/সৃজনশীল অনুরোধ কখনো auto হয় না।
+    """
+    if os.getenv("SUPREMEAI_AUTO_TOOLS", "1").strip().lower() in {"0", "false", "off"}:
+        return bool(body.get("execute_tools"))
+    if body.get("execute_tools"):
+        return True
+    messages = body.get("messages")
+    if not isinstance(messages, list):
+        return False
+    try:
+        from gateway.service.web_grounding import classify_query
+    except ImportError:  # pragma: no cover - flat layout fallback
+        from service.web_grounding import classify_query  # type: ignore[no-redef]
+    for message in reversed(messages):
+        if isinstance(message, dict) and message.get("role") == "user":
+            content = message.get("content")
+            return isinstance(content, str) and classify_query(content) == "factual"
+    return False
 
 
 async def execute_tool_call(name: str, arguments_json: str) -> dict[str, Any]:
