@@ -103,6 +103,9 @@ class ChatRequest(BaseModel):
     model: Optional[str] = "gemini-web-relay"
     messages: List[ChatMessage] = []
     stream: Optional[bool] = False
+    # OpenAI-সামঞ্জস্যপূর্ণ caller id — S2 affinity ও S6 cache-এর tenant/session
+    # কী হিসেবে ব্যবহৃত (না থাকলে নিষ্ক্রিয়; আচরণ অপরিবর্তিত)।
+    user: Optional[str] = None
 
 
 class GeminiCookieEngine:
@@ -983,6 +986,41 @@ class DuckAiEngine:
 duck_engine = DuckAiEngine()
 
 
+# ── surface_controls wiring (#teach): আগে শুধু import ছিল — এখন আসল
+# request-path-এ সংযুক্ত। উদ্দেশ্য (owner লক্ষ্য): ফ্রি খরচে বেশি লিমিট,
+# দ্রুত রেসপন্স।
+#   S1 _concurrency_limiter — প্রতি ইঞ্জিনে সমান্তরাল সীমা (free surface
+#      অতিরিক্ত চাপে ব্যান/ব্যাহত হওয়া রোধ)।
+#   S2 _session_affinity — একই session একই ইঞ্জিনে (warm cookies/tokens)।
+#   S6 _answer_cache — পুনরাবৃত্ত প্রশ্নের উত্তর ক্যাশ থেকে: ০ আপস্ট্রিম
+#      কল, তাৎক্ষণিক। শুধু ভালো উত্তর ক্যাশ হয়।
+#   S8 score_response_quality — refusal/রেট-লিমিট টেক্সট পরিবেশন নয়;
+#      পরবর্তী ইঞ্জিন (session cooldown নয় — অনুমান স্বাস্থ্যকর surface
+#      ঠান্ডা করবে না)।
+_concurrency_limiter = EngineConcurrencyLimiter()
+_session_affinity = TenantSessionAffinity()
+_answer_cache = TenantSemanticCache()
+_QUALITY_FLOOR = 0.5
+
+
+def _affinity_order(order: List[str], user: Optional[str]) -> List[str]:
+    """S2: পরিচিত session-এর ইঞ্জিন আগে; না থাকলে latency-ক্রম (fastest first)।"""
+    if not user:
+        return order
+    preferred = _session_affinity.get("default", user)
+    if preferred and preferred in order:
+        return [preferred] + [name for name in order if name != preferred]
+    return order
+
+
+async def _limited_engine_deltas(engine_name: str, prompt: str, req_model: str) -> AsyncIterator[str]:
+    """S1: ইঞ্জিন-স্ট্রিমের সম্পূর্ণ জীবনকালে concurrency সীমা ধরে রাখে
+    (gen.close()-এ মুক্ত হয় — pump.aclose() সবসময় সেটা নিশ্চিত করে)।"""
+    async with _concurrency_limiter.acquire(engine_name):
+        async for delta in engine_deltas(engine_name, prompt, req_model):
+            yield delta
+
+
 @app.on_event("startup")
 async def on_startup():
     logger.info("Initializing Infisical cookie prefetch on startup...")
@@ -1385,7 +1423,7 @@ async def engine_deltas(engine_name: str, prompt: str, req_model: str) -> AsyncI
         note_session(engine_name, "OK")
 
 
-async def sse_completion(prompt: str, req_model: str) -> AsyncIterator[str]:
+async def sse_completion(prompt: str, req_model: str, user: str = "") -> AsyncIterator[str]:
     """Relay one completion as SSE frames, fastest engine first, commit at byte one.
 
     Fallback stays where it was: only *before* the first delta. Once a byte has
@@ -1393,7 +1431,32 @@ async def sse_completion(prompt: str, req_model: str) -> AsyncIterator[str]:
     mid-stream failure is reported as an error frame instead.
     """
     chunk_id = "chatcmpl-stealth-relay-" + os.urandom(6).hex()
-    order = available_engines()
+    tenant_id = (user or "").strip() or "default"
+
+    # S6: ক্যাশ হিট — ইঞ্জিন ছোঁয়াই হয়নি: ০ খরচ, তাৎক্ষণিক।
+    cached_reply = _answer_cache.get(tenant_id, req_model, prompt)
+    if cached_reply:
+        yield sse_frame(
+            completion_chunk(
+                chunk_id,
+                model="supremeai-cache",
+                content=cached_reply,
+                role="assistant",
+                meta={"channel": "w", "engine": "c", "tier": "Cache", "label": "surface cache", "stream": "sse"},
+            )
+        )
+        yield sse_frame(
+            completion_chunk(
+                chunk_id,
+                model="supremeai-cache",
+                finish_reason="stop",
+                meta={"delivery": "cached", "deltas": 1},
+            )
+        )
+        yield "data: [DONE]\n\n"
+        return
+
+    order = _affinity_order(available_engines(), (user or "").strip() or None)
     if not order:
         yield sse_frame(
             {
@@ -1409,9 +1472,10 @@ async def sse_completion(prompt: str, req_model: str) -> AsyncIterator[str]:
 
     for engine_name in order:
         served_model, engine_code, engine_label = engine_brand(engine_name)
-        pump = EngineStream(engine_deltas(engine_name, prompt, req_model))
+        pump = EngineStream(_limited_engine_deltas(engine_name, prompt, req_model))
         committed = False
         deltas = 0
+        accumulated: list[str] = []
         try:
             while True:
                 try:
@@ -1422,6 +1486,7 @@ async def sse_completion(prompt: str, req_model: str) -> AsyncIterator[str]:
                 if kind == "delta":
                     committed = True
                     deltas += 1
+                    accumulated.append(value)
                     meta = None
                     if deltas == 1:
                         meta = {
@@ -1456,6 +1521,13 @@ async def sse_completion(prompt: str, req_model: str) -> AsyncIterator[str]:
                             },
                         )
                     )
+                    # S6 + S2: সম্পূর্ণ উত্তর ক্যাশ ও affinity-তে — শুধু ভালো
+                    # উত্তর (refusal নয়)। পরের একই প্রশ্ন: ০ আপস্ট্রিম কল।
+                    full = "".join(accumulated)
+                    if full.strip() and score_response_quality(full) >= _QUALITY_FLOOR:
+                        _answer_cache.set(tenant_id, req_model, prompt, full)
+                    if (user or "").strip():
+                        _session_affinity.set("default", (user or "").strip(), engine_name)
                     yield "data: [DONE]\n\n"
                     return
                 else:  # error
@@ -1504,7 +1576,7 @@ async def chat_completions(req: ChatRequest, request: Request) -> Response:
         # from collecting the whole stream and handing it over at the end, which
         # would silently undo the point of this branch.
         return StreamingResponse(
-            sse_completion(prompt.strip(), req_model),
+            sse_completion(prompt.strip(), req_model, user=(req.user or "")),
             media_type="text/event-stream",
             headers={
                 "Cache-Control": "no-cache",
@@ -1517,8 +1589,33 @@ async def chat_completions(req: ChatRequest, request: Request) -> Response:
     engine_code = "dk"
     engine_label = "SupremeAI w.dk Turbo"
 
+    tenant_id = (req.user or "").strip() or "default"
+    cache_prompt = prompt.strip()
+
+    # S6: ক্যাশ হিট — ইঞ্জিন ছোঁয়াই হয়নি: ০ খরচ, তাৎক্ষণিক।
+    cached_reply = _answer_cache.get(tenant_id, req_model, cache_prompt)
+    if cached_reply:
+        return JSONResponse(
+            {
+                "id": "chatcmpl-stealth-relay-" + os.urandom(6).hex(),
+                "object": "chat.completion",
+                "created": int(time.time()),
+                "model": "supremeai-cache",
+                "supremeai_engine": "c",
+                "supremeai": {"channel": "w", "engine": "c", "tier": "Cache", "label": "surface cache"},
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": {"role": "assistant", "content": cached_reply},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
+            }
+        )
+
     # Latency-aware engine selection (fastest first), switch-aware, with fallback.
-    engine_order = available_engines()
+    engine_order = _affinity_order(available_engines(), (req.user or "").strip() or None)
     if not engine_order:
         # 503, not 502: nothing upstream failed, the operator turned everything
         # off. The gateway must not treat that as an engine injury.
@@ -1526,18 +1623,34 @@ async def chat_completions(req: ChatRequest, request: Request) -> Response:
             status_code=503, detail="every relay engine is switched off by the operator"
         )
     last_exc = None
+    soft_reply: Optional[str] = None
+    soft_brand = (served_model, engine_code, engine_label)
+    final_reply: Optional[str] = None
     for engine_name in engine_order:
         try:
             start = time.time()
-            if engine_name == "duck":
-                reply = await duck_engine.ask(prompt.strip(), model=req_model)
-            else:
-                reply = await relay_engine.ask(prompt.strip())
-            served_model, engine_code, engine_label = engine_brand(engine_name)
+            async with _concurrency_limiter.acquire(engine_name):  # S1
+                if engine_name == "duck":
+                    reply = await duck_engine.ask(cache_prompt, model=req_model)
+                else:
+                    reply = await relay_engine.ask(cache_prompt)
             latency = (time.time() - start) * 1000.0
             _engine_latency[engine_name] = (_engine_latency.get(engine_name, latency) * 0.7) + (latency * 0.3)
             note_session(engine_name, "OK")
             last_exc = None
+            # S8: refusal/রেট-লিমিট টেক্সট পরিবেশন নয় — পরবর্তী ইঞ্জিন চেষ্টা
+            # (লিমিট-সুরক্ষা)। session cooldown নয় — অনুমান স্বাস্থ্যকর
+            # surface ঠান্ডা করবে না (classify_failure-এর একই মতবাদ)।
+            if score_response_quality(reply) < _QUALITY_FLOOR:
+                logger.warning(f"{engine_name} low-quality/refusal reply; trying next engine")
+                soft_reply, soft_brand = reply, engine_brand(engine_name)
+                continue
+            final_reply = reply
+            served_model, engine_code, engine_label = engine_brand(engine_name)
+            # S6 + S2: ভালো উত্তর ক্যাশ ও affinity-তে — ফ্রি + দ্রুত পুনরাবৃত্তি।
+            _answer_cache.set(tenant_id, req_model, cache_prompt, reply)
+            if (req.user or "").strip():
+                _session_affinity.set("default", (req.user or "").strip(), engine_name)
             break
         except Exception as exc:
             last_exc = exc
@@ -1545,8 +1658,13 @@ async def chat_completions(req: ChatRequest, request: Request) -> Response:
             note_session(engine_name, state, detail)
             logger.warning(f"{engine_name} relay failed ({state}: {exc}); trying next engine...")
             continue
-    if last_exc is not None:
+    if final_reply is None and soft_reply is not None:
+        # শেষ আশ্রয়: সৎ আপস্ট্রিম উত্তর (refusal হলেও) — কিন্তু uncached।
+        final_reply = soft_reply
+        served_model, engine_code, engine_label = soft_brand
+    if final_reply is None:
         raise HTTPException(status_code=502, detail=f"Stealth relay fallback failed: {last_exc}")
+    reply = final_reply
 
     return JSONResponse(
         {
