@@ -1,0 +1,363 @@
+# SupremeAI রিপো — "কী আছে কিন্তু ঠিকভাবে কাজ করে না / ভবিষ্যতে ভাঙবে"
+
+**শাখা:** `arena/c263751f-supremeai` @ `fc59ae1` · **তারিখ:** ২০২৬-১২-০৯
+**পদ্ধতি:** প্রতিটি দাবির পাশে যে কমান্ড/ফাইল চালিয়ে প্রমাণ পাওয়া গেছে তা লেখা আছে। কোনো অনুমান নেই।
+
+---
+
+## ০. এক নজরে
+
+| বিষয় | সংখ্যা | অবস্থা |
+|---|---|---|
+| Python ফাইল | ৩,৩৩৫ (৬,৯০,১৫০ লাইন) | — |
+| রাউটার ডিক্লেয়ার (monolith) | ১৮৫ | ১৮৫ মাউন্ট, কিন্তু **ব্যর্থতা নীরব** |
+| রাউটার ডিক্লেয়ার (`_ROUTER_DEFINITIONS`) | ৪৭ | ২টি কখনো মাউন্টই হয় না |
+| টেস্ট | ১৬,৪৭০ সংগৃহীত | core ৪ fail · gateway ২১ fail · tests ২৪ fail |
+| ডিপেন্ডেন্সি (lock / txt / pyproject) | ১১১ / ৩৩ / ৭৫ | **তিনটাই আলাদা জগৎ** |
+| poetry-ডিপ যা lock-এ নেই | **৪৫** | Docker ইমেজে অনুপস্থিত |
+| lock-পিন যা pyproject-এর রেঞ্জ ভাঙে | **৮** | মেজর-ভার্সন ড্রিফট |
+| nightly ওয়ার্কফ্লো | শেষ ৪ রাত **লাল** | শেষ সবুজ ২০২৬-১১-২৭ |
+| known-red baseline এন্ট্রি | ১৫২ | **১৪৯ স্টেল** (এখন পাস করে) |
+| `except Exception:` (core) | ২,৪৭৯ | আসল bare `except:` মাত্র ১ |
+| `sys.path.insert/append` | ৩৯ | + ৮০০+ শর্ট-নাম ইমপোর্ট |
+
+---
+
+# 🔴 P0 — এখনই ভাঙা (বা ডিপ্লয়ে ভাঙবে)
+
+## P0-১. `core/requirements.lock` আর কোডের মধ্যে বিশাল ফাঁক — ডিপ্লয় ইমেজে ফিচার অনুপস্থিত
+
+**প্রমাণ**
+
+`core/Dockerfile:20-21` — প্রোডাকশন ইমেজের **একমাত্র** ডিপেন্ডেন্সি-সোর্স:
+
+```dockerfile
+COPY requirements.lock ./
+RUN pip install --no-cache-dir -r requirements.lock
+```
+
+কিন্তু তিনটি ম্যানিফেস্ট তিন রকম:
+
+| ফাইল | প্যাকেজ |
+|---|---|
+| `core/requirements.txt` (সোর্স) | ৩৩ |
+| `core/requirements.lock` (ডিপ্লয়) | ১১১ |
+| `core/pyproject.toml` (poetry) | ৭৫ |
+
+`grep` দিয়ে যাচাই — এই প্যাকেজগুলো **কোডে দরকার, `pyproject`-এ ঘোষিত, কিন্তু lock-এ নেই** (তাই Docker ইমেজে নেই):
+
+```
+aiosqlite  bcrypt  mcp  psycopg2-binary  playwright  firebase-admin
+torch  pandas  uuid6  pygithub  pydantic-ai  docker  neo4j  posthog
+langfuse  sqlglot  sentence-transformers  qdrant-client  numpy
+google-cloud-firestore  google-cloud-storage
+```
+
+**আসল ক্ষতি প্রমাণ (সিমুলেশন):** lock-ভিত্তিক ইমেজ নকল করে ব্লকড-প্যাকেজ দিয়ে `core.main` বুট করালাম (`/tmp/sim2.py`):
+
+```
+ফল: expected=185 mounted=182 failures=3
+   ❌ api.routes.unified_memory_api  (ImportError)
+   ❌ api.routes.syncguard          (ImportError)
+   ❌ api.routes.living_engine      (ImportError)
+লগ: Router import failed ... 'sentence_transformers' installed নয়
+```
+
+বুট **সফল**, কোনো exception নেই, শুধু WARNING — অর্থাৎ প্রোডাকশনে তিনটি এন্ডপয়েন্ট-গুচ্ছ চুপচাপ ৪০৪/হীন হয়ে থাকবে, কেউ জানবে না।
+
+একইভাবে `google.cloud` (`firestore`/`storage`/`pubsub_v1`) কোডের **১২+ ফাইলে মডিউল-লেভেলে** আমদানি হয়, অথচ `google-cloud-*` কোনো ম্যানিফেস্টেই নেই — শুধু `google-auth` আছে।
+
+**কেন গার্ড ধরল না:** `core/requirements.lock` freshness যাচাইকারী কোনো গার্ড নেই (`grep` → ০ হিট)। CI-র একমাত্র চেক (`.github/workflows/unified-pipeline.yml:2545`) `uv pip compile --constraint lock requirements.txt` করে lock-এর সাথে diff করে — কিন্তু `requirements.txt`-এ ওই প্যাকেজগুলোই নেই, তাই diff সবসময় মিলে যায়। **ভুল দিক থেকে যাচাই হচ্ছে।** বাস্তবে CI হাতে হাতে এগুলো যোগ করে লুকিয়ে রাখে:
+
+- `.github/actions/setup-backend/action.yml:35` → `... aiosqlite fakeredis 'mcp>=1.28.1,<2'`
+- `.github/workflows/unified-pipeline.yml:610, 723, 949, 1022`
+
+**ড্রিফট আরও বাড়বে:** `.github/dependabot.yml:19` শুধু `pip @ /core` জানে → `pyproject.toml`-এর ৭৫টি ডিপ আপডেট করে, `requirements.lock`-এর ১১১টি ছোঁয় না। প্রতি সপ্তাহে ফাঁক বাড়বে।
+
+**ঠিক করার পথ:** `core/requirements.txt`-কে single source বানিয়ে বাকি ৪২টি টপ-লেভেল ডিপ যোগ করুন → `uv pip compile --universal` দিয়ে lock রিজেনারেট করুন → `pyproject.toml` থেকে poetry-ডিপ-লিস্ট সরিয়ে বা অটো-সিঙ্ক রেখে দিন → CI-তে `pyproject` ↔ `lock` ↔ `requirements.txt` তিন-মুখী সমতা গার্ড যোগ করুন। CI-র ইনলাইন `pip install aiosqlite fakeredis mcp` লাইনগুলো মুছে ফেলুন — ওগুলোই ফাঁকটা ঢেকে রাখছে।
+
+---
+
+## P0-২. লক-পিন নিজেই Python 3.11-তে ইনস্টল হয় না
+
+**প্রমাণ** (`/tmp/pyreq.py`, PyPI মেটাডেটা):
+
+```
+পিন: 111 | Python 3.11.2-তে ইনস্টল করা যাবে না: 2
+  ❌ httpx2-jsfetch==1.0    requires_python =>=3.12
+  ❌ soupsieve==4.1.2       requires_python =>=3.11.5
+```
+
+আর ভার্সন-ম্যাট্রিক্স এলোমেলো: `pyproject.toml:9` বলে `python = "^3.11"`, mypy বলে `python_version = "3.11"`, `core/Dockerfile:3` বলে `python:3.12-slim`, CI-তে **১৭টি জব ৩.১১ আর ৮টি জব ৩.১২**।
+
+ফল: ৩.১১ চালানো ডেভেলপার `pip install -r core/requirements.lock` চালালেই ফেল করবেন; ৩.১২ ইমেজে পাস করবে। "আমার মেশিনে চলে" সমস্যার স্থায়ী ঠিকানা।
+
+**ঠিক:** Python ভার্সন একটাই ঠিক করুন (৩.১২ যুক্তিসঙ্গত, কারণ Docker ইমেজ ও fastapi/httpx2-এর `standard` extra দুটোই ৩.১২ চায়), `requires-python = ">=3.12"` লিখুন, CI ম্যাট্রিক্স থেকেও ৩.১১ নামান।
+
+---
+
+## P0-৩. রাউটার মাউন্ট ব্যর্থতা **দুই স্তরে** নীরব — ওয়ার্নিং, কখনো এরর নয়
+
+**স্তর ১ — `core/api/routes/__init__.py:63-72`**
+
+```python
+for _var_name, _mod_path, _attr_name in _ROUTER_DEFINITIONS:
+    try:
+        ...
+        globals()[_var_name] = _router_obj
+    except Exception as _exc:
+        logger.warning(f"Router import failed for {_var_name}: {_exc}")
+        globals()[_var_name] = None     # ← নীরব None
+```
+
+**স্তর ২ — `core/api/routers.py:585-600`** — `register_router(..., optional=True)`; ব্যর্থতা `_registration_report`-এ জমা হয়, `app.state.router_registration`-এ প্রকাশ পায়, কিন্তু **কেউ enforce করে না**। `mounted < registered/2` হলেও শুধু `logger.error`, বুট চালু।
+
+**স্তর ৩ — `gateway/service/app.py`** — ৫টি রাউটারের `except ImportError: xxx_router = None` ফলব্যাক:
+
+```
+admin_auth_router, fe_compat_router, passkey_auth_router, sync_hub_router, epistemic_router
+```
+
+মজার ব্যাপার: `admin_auth_router`/`passkey_auth_router`/`fe_compat_router` ফিরে গিয়ে `from admin_auth import ...` (bare top-level) চেষ্টা করে — সেটা শুধু `sys.path` হ্যাকের কারণে কাজ করে। প্রোডাকশন `PYTHONPATH=/opt` সেটআপে এই ফলব্যাকগুলো ভিন্নভাবে আচরণ করতে পারে, আর তখন **অ্যাডমিন রাউটার নীরেবে উধাও** হবে।
+
+**এছাড়াও:**
+
+- `core/api/routes/__init__.py:76` — `swarm_router = None` প্লেসহোল্ডার; `grep` করলে দেখা যায় **কোথাও ব্যবহৃত হয় না**। মৃত কোড।
+- `_ROUTER_DEFINITIONS`-এ আছে, `ALL_ROUTERS`-এ নেই → monolith-এ কখনো মাউন্ট হয় না: **`codeflow`, `site_actions`**।
+- `gateway/routes/__init__.py` শুধু `from core.api.routes import *` — `_safe_imports` রি-এক্সপোর্ট করে, কিন্তু `grep` বলছে **কেউ consume করে না**।
+
+**ঠিক:** `optional=False`-এ critical রাউটারগুলোতে (কিছু আছে, কিন্তু বেশিরভাগ নয়) নিন; আরও ভালো — স্টার্টআপে `router_registration["failures"]` খালি না হলে **exit 1** করুন, অথবা `/health`-এ `degraded: true` + তালিকা প্রকাশ করুন যাতে মনিটরিং ধরে।
+
+---
+
+## P0-৪. nightly পাইপলাইন টানা ৪ রাত লাল (প্রকৃত producción সিগন্যাল নষ্ট)
+
+**প্রমাণ** (`gh api .../ops-maintenance.yml/runs?event=schedule`):
+
+```
+2026-12-09 failure     2026-12-06 failure
+2026-12-08 failure     2026-12-05 failure       ... শেষ success 2026-11-27
+```
+
+প্রতি রাতে একই ৬টি জব ব্যর্থ:
+
+```
+❌ Redis Quota & Burn-Rate Monitor
+❌ 🛡️ Guard Roster (full, nightly)        ← লোকালি ১৩৭/১৩৭ PASS
+❌ 🌐 Live Production Smoke (fail-closed)
+❌ 🧠 Platform Deep-Audit
+❌ 🧮 Full-suite known-red ratchet + coverage gate
+❌ G-GoldenEval — 90% quality regression gate
+```
+
+গুরুত্বপূর্ণ: **গার্ড রোস্টার লোকালি সম্পূর্ণ সবুজ** (`137/137 guards exited 0`, fast lane `93/93`)। তার মানে CI-র ব্যর্থতা গার্ড-লজিকের বাগ নয় — CI-নির্দিষ্ট এনভায়রনমেন্ট/সিক্রেট/নেটওয়ার্ক সমস্যা। ৪ রাত ধরে কেউ দেখছে না, ফলে nightly সিগন্যাল এখন পটভূমির শব্দে পরিণত হয়েছে — আসল রিগ্রেশন এলে চেনা যাবে না।
+
+(সৎ সীমাবদ্ধতা: র্যাচেট জবের লগ ডাউনলোড করা যায়নি — `gh api .../logs` ও আর্টিফ্যাক্ট দুটোই `EOF` দেয়, blob host ব্লকড। তাই "কোন টেস্ট লাল" তা CI থেকে নিশ্চিত করতে পারিনি; নিচের P0-৫ লোকাল প্রমাণ।)
+
+**ঠিক:** প্রতিটি জবের জন্য "লাল = incident" নীতি চালু করুন; যে জব বারবার env-কারণে ফেল করে তাকে `continue-on-error` করে nightly-র মূল সংকেত থেকে সরিয়ে দিন, নাহলে সব লাল একই রকম দেখাবে।
+
+---
+
+## P0-৫. known-red baseline-এ ১৪৯টি **স্টেল এন্ট্রি** — গেট কার্যত অকার্যকর
+
+**প্রমাণ:** `config/ci/full-suite-baseline.json`-এ `known_red` = ১৫২ এন্ট্রি। পূর্ণ রানে (প্রয়োজনীয় প্যাকেজ ইনস্টলের পর) ফেল করে মাত্র ৪টি:
+
+```
+baseline known-red এন্ট্রি: 152
+এই রানে সত্যিই ফেল:        4
+baseline-এ আছে কিন্তু এখন পাস: 149   ← ৯৮%
+ফেল কিন্তু baseline-এ নেই:      1   ← গেট ভাঙে এটাই
+   core/tests/core/task_queue/test_task_queue_enhanced_full.py::
+     TestBackendAvailabilityProbes::test_pubsub_unavailable
+```
+
+`scripts/ci/full_suite_ratchet_gate.py:280` — স্টেল এন্ট্রি **শুধু WARNING**, কখনো ফেল করে না, কখনো বেসলাইন থেকে সরায় না। ফলে baseline ধীরে ধীরে "অতীতের ঋণের কবরস্থান" হয়ে যায় এবং **আসল নতুন রিগ্রেশন** খুঁজে পাওয়ার ক্ষমতা কমে।
+
+ওই একটি নতুন ফেল-এর কারণ পরিষ্কার: `test_pubsub_unavailable` (`core/tests/core/task_queue/test_task_queue_enhanced_full.py:96`) `import google.cloud` করে, কিন্তু `google-cloud-*` কোনো ম্যানিফেস্টেই নেই → **P0-১-এরই শিকার**।
+
+**ঠিক:** nightly রানে স্টেল এন্ট্রি পেলে বেসলাইন অটো-প্রুন করুন (বা `--fail-on-stale`), এবং P0-১ ঠিক করার পর বেসলাইন শূন্য থেকে পুনরায় গড়ুন।
+
+---
+
+## P0-৬. `gateway` স্যুটের একটি টেস্ট **ঝুলে যায়** (hang) — CI-র ৬০-মিনিট বাজেট খায়
+
+**প্রমাণ:** `gateway/tests/routes/test_deep_research_full.py`
+
+```
+timeout 900 pytest gateway/tests   → ১৬ মিনিটেও শেষ হয়নি, ৯% এ আটকে
+প্রতি-ফাইল স্ক্যান (৪১ ফাইল, ৪৫s টাইমআউট):
+   HANG  gateway/tests/routes/test_deep_research_full.py   45s
+   বাকি ৪০টি ফাইল ≤ ৬s
+```
+
+সূক্ষ্মতা: `TestDeepResearchSync::test_schema_bootstrap_rpc` ফেল করে (`assert 'upsert' == 'rpc'`), আর `TestDeepResearchStream` ক্লাসে ঢুকলে SSE স্ট্রিম কখনো `[DONE]` দেয় না → `aiter_lines()` চিরকাল অপেক্ষা। ক্লাসটি আলাদা চালালে ৪০s-এ টাইমআউট (rc=124)।
+
+কেন কেউ ধরেনি: `config/ci/pr-battery.args`-এ এই ফাইল নেই, আর `pr-battery.args`-এ মোট **৫১ ফাইল**, যেখানে মোট টেস্ট-ফাইল **১,২২৪** — অর্থাৎ PR CI স্যুটের ~৪% দেখে। nightly-র `for suite in core/tests gateway tests` এটাকে ধরবে, কিন্তু nightly এখন ৬টি অন্য কারণে লাল (P0-৪), তাই লুকিয়ে আছে।
+
+**ঠিক:** SSE জেনারেটরের `try/finally`-তে `[DONE]` নিশ্চিত করুন (ডকস্ট্রিং নিজেই বলছে এটা একবার ঠিক করা হয়েছিল — রিগ্রেশন ফিরেছে), এবং `pytest-timeout` (`--timeout=90` ইতিমধ্যে `pr-battery.args`-এ আছে) সব suite-এ বাধ্যতামূলক করুন যাতে hang = fail, hang ≠ ৬০ মিনিট।
+
+---
+
+# 🟠 P1 — ভবিষ্যতে ভাঙবে
+
+## P1-১. `datetime.utcnow()` ১৫১ জায়গায় — deprecation ধরা পড়ছে না
+
+```
+grep -rn "datetime\.utcnow()" core gateway scripts | wc -l  → 151
+```
+
+`core/pyproject.toml:258`:
+
+```toml
+filterwarnings = [
+    "error",
+    "ignore::DeprecationWarning",     # ← এই লাইনই সব চাপা দেয়
+    "ignore::UserWarning",
+    "ignore::PendingDeprecationWarning",
+]
+```
+
+প্রথম `"error"` কার্যত অর্থহীন — পরের তিনটি সব ধরে ফেলে। ফলে:
+- `utcnow()` (৩.১২+ deprecation) — আজ অদৃশ্য, Python ৩.১৪-এ সরানোর সময় হঠাৎ ফাটবে।
+- ৮টি প্যাকেজের মেজর ড্রিফটও এই কারণে চোখে পড়ে না।
+
+**ঠিক:** `ignore::DeprecationWarning`-এর বদলে নির্দিষ্ট মডিউল-প্যাথ ignore করুন (`ignore::DeprecationWarning:thirdparty_pkg.*`), আর `utcnow()` → `datetime.now(UTC)` (কোডবেসে ইতিমধ্যেই এই প্যাটার্ন আছে, `core/api/routes/admin_v1.py:78`)।
+
+## P1-২. sync ফাংশনে `asyncio.get_event_loop()` — ৩.১৪-এ RuntimeError
+
+```
+asyncio.get_event_loop() — sync ফাংশনে (ঝুঁকি): 5 | async-এ: 18
+  core/intent_router_v2.py:381          route_sync
+  core/service_container.py:298         _get_service_attr
+  core/api/routes/stream_chat_sse.py:140 __init__
+  core/optimization/optimized_redis_client.py:28, 43
+```
+
+যাচাই: কোনো loop সেট না থাকলে আজও `RuntimeError: There is no current event loop in thread 'MainThread'` — ৩.১৪-তে ডিফল্ট আচরণ এটাই হবে।
+
+## P1-৩. `tests/` একা চালালে pytest **শূন্য টেস্ট** চালিয়ে "সবুজ" দেখায়
+
+**প্রমাণ:**
+
+```
+pytest tests  (স্বাভাবিক)
+  ERROR tests/test_workflow_annotation_summary.py
+  !!! Interrupted: 1 error during collection !!!
+  5452 tests collected, 1 error in 4.36s     → মোটেও কিছু রান হয়নি
+
+কারণ: import file mismatch — tests/test_workflow_annotation_summary.py
+      বনাম tests/ci/test_workflow_annotation_summary.py (একই basename, __init__.py নেই)
+```
+
+`--continue-on-collection-errors` দিলে ঠিকঠাক চলে: **5411 passed, 23 failed**। অর্থাৎ ডিফল্ট কমান্ডে ৫,৪৫২টি টেস্ট চোখের সামনে অদৃশ্য। total duplicate test basenames = **১৪**; CI-তে এটা হাতে হাতে দুটি আলাদা `pytest` কলে ভাঙা হয়েছে (`unified-pipeline.yml:637-639`) — ভঙ্গুর patch।
+
+**ঠিক:** `tests/__init__.py` যোগ করুন (এবং `tests/ci/__init__.py`), অথবা ১৪টি ডুপ্লিকেট ফাইলের একটির নাম বদলান।
+
+## P1-৪. ৩০টি রুটে **DB dependency, auth dependency-র আগে** — ভুল স্টেটাস কোড, তথ্য ফাঁস
+
+AuthMiddleware নয় — FastAPI signature-এর ক্রম অনুযায়ী dependency resolve হয়। AST স্ক্যান (`/tmp/order_audit3.py`):
+
+```
+DB dependency BEFORE auth dependency: 30
+  core/api/routes/agent_breeding.py:175  list_breeding_pools  [get_db_session, require_admin_token]
+  core/api/routes/billing_api.py:127     get_wallet_balance   [get_db_session, get_current_user_token]
+  core/api/routes/missions.py:172...     (১১টি)
+  core/api/routes/plugins.py:39...       (৩টি)
+  core/api/routes/selector_healing.py:35 (২টি)
+  ...
+```
+
+পরিণতি (পরীক্ষিত): DB ডাউন থাকলে **unauthenticated** কলে `assert 503 == 403` — অননুমোদিত ব্যক্তি বুঝে ফেলেন ডেটাবেস ডাউন কিনা, আর সঠিক ৪০১/৪০৩ ধরা পড়ে না। Auth bypass **নয়** (DB ঠিক থাকলে auth ঠিকই চলে), কিন্তু failure mode ভুল ও তথ্য-ফাঁসকারী।
+
+**ঠিক:** signature-এ auth প্যারামিটার আগে নিন, অথবা রাউটার-লেভেলে `dependencies=[Depends(require_admin_token)]` ব্যবহার করুন (তখন সেটাই আগে চলে)।
+
+## P1-৫. ৩৯টি `sys.path` হ্যাক + ৮০০+ শর্ট-নাম ইমপোর্ট
+
+```
+core/*-এর ভিতরের প্যাকেজ শর্ট-নামে আমদানি:  api 197 · database 115 · models 84
+  brain 74 · tools 77 · services 69 · adaptive_engine 60 · utils 31 …
+import api → ModuleNotFoundError   (সরাসরি চালালে কোথাও পাওয়া যায় না)
+sys.path.insert/append → 39 জায়গা
+```
+
+উদাহরণ: `core/api/routes/admin.py:13` → `from admin.god import AdminGodLayer`. এটা শুধু `PYTHONPATH=/opt` বা `sys.path.insert`-এর কারণে চলে। যেকোনো রিফ্যাক্টর (ডিরেক্টরি সরানো, নতুন এন্ট্রি-পয়েন্ট, টুলিং)`ImportError` দেবে — আর `optional=True`-এর কারণে (P0-৩) সেটা **নীরব** হবে।
+
+## P1-৬. কভারেজ গেট: দাবি বনাম বাস্তব
+
+- `scripts/ci/coverage_policy.yaml` থ্রেশহোল্ড `overall 57 / critical 76 / important 59`।
+- কিন্তু `core/.coveragerc`-এ `fail_under` **নেই**, আর এই গেট শুধু nightly-তে চলে — কোনো PR-এ `--cov` চলে না (`grep` → ০ হিট)।
+- `core/pyproject.toml:234-236` কমেন্ট: *"supreme-core-ci.yml / ci.yml are retired and no workflow runs --cov today"* — **স্টেল** (nightly এখন চালায়)।
+
+ফল: কভারেজ রিগ্রেশন PR-এ ধরা পড়বে না, শুধু পরদিন সকালে nightly-তে।
+
+## P1-৭. ডকুমেন্টেড প্রমিস যা সত্য নয়
+
+- `requirements-dev.txt:8` — *"Freshness is CI-enforced (fast-lint-syntax-preflight job)"*; `grep` করলে ওই জব-এ `requirements-dev` সংক্রান্ত কিছুই নেই। → ডকুমেন্ট আর বাস্তব আলাদা।
+- `core/api/routes/__init__.py:74-76` — *"swarm.py was deleted... Clean placeholder kept for backwards-compatibility"*, কিন্তু placeholder-টি কোথাও ব্যবহৃত হয় না।
+
+---
+
+# 🟡 P2 — স্বাস্থ্যবিধি / ঋণ
+
+| বিষয় | সংখ্যা | নোট |
+|---|---|---|
+| `except Exception:` (core) | **২,৪৭৯** | এর মধ্যে `except Exception: pass` = **০** (ভালো খবর) |
+| আসল bare `except:` | **১** | `core/examples/sample_buggy.py:106` — ইচ্ছাকৃত টেস্ট-ফিক্সচার, বাগ নয় |
+| নীরব `except <T>: pass` | ১৬ | OSError/ValueError/JSONDecodeError ধরনের, গ্রহণযোগ্য |
+| `sys.path` হ্যাক | ৩৯ | P1-৫ দেখুন |
+| mypy `strict = true` ঘোষিত | — | CI-তে **কখনো চলে না** (`grep mypy .github/workflows` → ০) |
+| ruff | শুধু `E9,F63,F7,F82` | অর্থাৎ নাম-ভুল/সিনট্যাক্স-ভুল, বাকি সব lint বন্ধ |
+| lock-এ hash পিন | **০** | supply-chain-এ version-only, integrity নেই |
+| `gateway/requirements.lock` | ১৭ পিন | `core`-এর ১১১-এর সাথে সম্পর্কহীন |
+| PR CI স্যুট কভারেজ | ৫১ / ১,২২৪ ফাইল | **~৪%** |
+| টেস্টফাইল ডুপ্লিকেট basename | ১৪ | P1-৩ দেখুন |
+
+---
+
+# ⚪ যেগুলো **বাগ নয়** (লোকাল env আর্টিফ্যাক্ট — ভুল রিপোর্ট করবেন না)
+
+শুরুর দিকে যে বড় সংখ্যাগুলো দেখছিলাম, সেগুলো ইনস্টলের পর উবে গেছে। সততার জন্য আলাদা করলাম:
+
+| প্রথমে দেখা গিয়েছিল | আসল কারণ | প্যাকেজ ইনস্টলের পর |
+|---|---|---|
+| ৩৩৯ error, ২৪ fail | `aiosqlite` (৪৫৫), `stripe` (১৪), `google` (৮), `bcrypt` (৪), `qdrant_client`, `ddgs` মডিউল নেই | **৪ failed, 8668 passed, 97 skipped** |
+| ৪৭ রাউটারের ৩টি `None` | লোকাল venv-এ `aiohttp`, `cachetools` নেই | দুটোই lock-এ **আছে** → বাগ নয় |
+| `assert 503 == 307` (OAuth/CSRF) | `SUPABASE_DATABASE_URL_POOLER` নেই → degraded REST-only মোড | aiosqlite-র পর পাস |
+| `stripe` ৯৮টি ফেল | stripe মডিউল অনুপস্থিত | **107 passed in 5.13s** |
+
+---
+
+# সুপারিশ — অগ্রাধিকার ক্রম
+
+1. **`core/requirements.txt` → lock → Dockerfile এক লাইনে আনুন।** এটা একা P0-১, P0-২, P0-৫-এর বড় অংশ ঠিক করবে। CI-র ইনলাইন `pip install aiosqlite fakeredis mcp` (`setup-backend/action.yml:35`) **মুছে ফেলুন** — ওটাই ফাঁকটা লুকিয়ে রাখছে।
+2. **রাউটার ব্যর্থতায় fail-fast।** `app.state.router_registration["failures"]` খালি না হলে বুট থামান; অন্তত `/health`-এ প্রকাশ করুন।
+3. **nightly-র ৬টি লাল জব আলাদা করে দেখুন**, তারপর র্যাচেট বেসলাইন শূন্য থেকে গড়ুন।
+4. **`tests/__init__.py` যোগ করুন** (P1-৩) — এক লাইনে ৫,৪৫২টি টেস্ট ফিরে আসবে।
+5. **SSE hang ঠিক করুন** + সব suite-এ `--timeout` (P0-৬)।
+6. Python ভার্সন একটি করুন (৩.১২), `filterwarnings`-এর ভুয়া `"error"` সরান, `utcnow()`/`get_event_loop()` পরিষ্কার করুন।
+7. auth dependency DB-র আগে আনুন (P1-৪)।
+
+---
+
+## পরিশিষ্ট — যাচাই কমান্ড
+
+```bash
+# রাউটার গণনা
+python -c "import core.api.routes as R; print(len([n for n in dir(R) if n.endswith('_router')]))"
+# বুট-রিপোর্ট
+python -c "from core.main import app; print(app.state.router_registration)"
+# lock ↔ pyproject ফাঁক
+python /tmp/ver_drift.py      # ৮টি রেঞ্জ-লঙ্ঘন
+python /tmp/import_audit2.py  # ৮৩টি lock-বহির্ভূত আমদানি
+# lock-ভিত্তিক ইমেজ সিমুলেশন
+PYTHONPATH=. python /tmp/sim2.py    # ৩টি রাউটার নীরব ড্রপ
+# ফুল স্যুট
+pytest core/tests -q -p no:randomly --tb=no -rfE     # 4 failed, 8668 passed
+pytest gateway/tests -q --ignore=gateway/tests/routes/test_deep_research_full.py  # 21 failed, 2195 passed
+pytest tests --continue-on-collection-errors -q       # 23 failed, 5411 passed
+# গার্ড
+python scripts/ci/run_all_guards.py          # 137/137 PASS
+python scripts/ci/run_all_guards.py --fast   # 93/93 PASS (path-filtered)
+# nightly ইতিহাস
+gh api "repos/Supremeai-bd/supremeai/actions/workflows/ops-maintenance.yml/runs?event=schedule&per_page=10"
+```
