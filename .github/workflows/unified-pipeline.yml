@@ -3087,6 +3087,10 @@ jobs:
           # বাংলা (#996): typed CI hold-এর stale branch recovery; manual/owner hold ও gate অক্ষত।
           # পুরোনো label-only rerun নয়: wrong workflow/পুরোনো base আর retry হবে না।
           python3 scripts/ci/sync_pr_queue_labels.py --recover-stale-ci --repo "${REPO#*/}"
+      - name: Bounded recovery for held/conflicted PRs (conflict recheck + max-1 failed-job rerun)
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ci/bounded_pr_recovery.py --repo "$GITHUB_REPOSITORY" --max-reruns-per-sha 1 --max-batch 2 || echo "::warning::bounded PR recovery skipped"
 
   sync-collective-ai-knowledge:
     name: "🧠 Collective AI Knowledge Exchange (PR & Cross-AI Sync)"
