@@ -147,10 +147,9 @@ class TestScriptIndexFreshness(unittest.TestCase):
             out = buf.getvalue()
             self.assertIn("WARN:", out)
             self.assertIn("STALE", out)
-            # 2026-12-09: the hint agents act on must say "do NOT commit on a PR branch";
-            # "regenerate AND commit" made every PR commit the index → cross-PR conflicts.
-            self.assertIn("do NOT commit", out)
-            self.assertNotIn("regenerate AND commit", out)
+            # 2026-12-09: the generator's hint (echoed under the WARN) must tell PR branches
+            # "do NOT commit" — committing the index made every PR conflict with every other one.
+            self.assertIn("On a PR/feature branch: do NOT commit", out)
         finally:
             INDEX.write_text(original, encoding="utf-8")
 
