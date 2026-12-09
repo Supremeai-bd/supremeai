@@ -1610,7 +1610,7 @@ jobs:
     needs: [resolve-execution-tier, service-health, guardian-preflight, fatal-gate, fast-gate,
             runtime-readiness, render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback, render-heavy-gate-emergency, local-failure-cloud-rerun,
             cancel-on-tier1-fail, sync-needs-fix-on-heavy-fail, verify-pr, ai-evaluate-and-approve, owner-review-hold, merge-verified-pr,
-            queue-advance, codeql, deploy-and-verify, deploy-render-services, rollback-resolve-targets,
+            queue-advance, recovery-restore-rank, codeql, deploy-and-verify, deploy-render-services, rollback-resolve-targets,
             rollback, render-mesh-parity, no-render-deploy, sync-ui-source, deploy-cloudflare,
             deploy-vercel, edge-gateway-gate, syntax-and-governance-gate,
             sync-deployment-config-check, sync-public-endpoints, cleanup-pipeline-logs, public-mirror-sync, sync-cross-repo-patches,
