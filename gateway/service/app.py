@@ -284,8 +284,6 @@ from .chat_completion import (  # noqa: E402
     _extract_registered_user_id,
     _tool_loop_upstream,
     _run_server_tool_loop,
-    should_run_tool_loop,
-    openai_tool_schemas,
     _execute_chat_completion,
     _core_api_base,
     _forward_agent_request,
