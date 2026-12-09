@@ -54,3 +54,37 @@ def test_fail_safe_when_no_mapped_failed_jobs():
         api=fake_api,
     )
     assert res == {"recovery_mode": False, "failed_jobs": []}
+
+
+def _needs(**results):
+    return {job: {"result": result} for job, result in results.items()}
+
+
+def test_restore_requires_every_recovery_job_to_succeed():
+    ok, reason = pr_recovery_gate.recovery_jobs_passed(
+        _needs(**{"fast-gate": "success", "codeql": "success"}), ",codeql,fast-gate,")
+    assert (ok, reason) == (True, "all_recovery_jobs_succeeded")
+
+
+def test_skipped_recovery_jobs_never_restore_rank():
+    # বাংলা: #1978-এ admin-hold সব job skip করেছিল, তবু rank ফিরেছিল — এখন আর নয়।
+    ok, reason = pr_recovery_gate.recovery_jobs_passed(
+        _needs(**{"fast-gate": "skipped", "codeql": "skipped"}), ",codeql,fast-gate,")
+    assert not ok and reason == "codeql=skipped"
+
+
+def test_missing_or_empty_recovery_evidence_is_not_success():
+    assert pr_recovery_gate.recovery_jobs_passed(_needs(codeql="success"), ",codeql,fast-gate,") == (
+        False, "fast-gate=missing")
+    assert pr_recovery_gate.recovery_jobs_passed(_needs(codeql="success"), "") == (False, "no_recovery_jobs")
+
+
+def test_verify_cli_exit_codes(monkeypatch, capsys):
+    import json
+    monkeypatch.setattr("sys.argv", ["pr_recovery_gate.py", "verify"])
+    monkeypatch.setenv("RECOVERY_JOBS", ",fast-gate,")
+    monkeypatch.setenv("NEEDS_JSON", json.dumps(_needs(**{"fast-gate": "success"})))
+    assert pr_recovery_gate.main() == 0
+    monkeypatch.setenv("NEEDS_JSON", "not json")
+    assert pr_recovery_gate.main() == 1
+    assert '"recovery_verified": false' in capsys.readouterr().out

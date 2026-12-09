@@ -70,7 +70,8 @@ async function callGateway(
   upstreamOrigin: string,
   path: string,
   fetchImpl: typeof fetch,
-  body?: unknown
+  body?: unknown,
+  timeoutMs = GATEWAY_TIMEOUT_MS
 ): Promise<{ status: number; data: unknown } | null> {
   const headers = buildUpstreamForwardHeaders(request, new URL(request.url));
   headers.set('Accept', 'application/json');
@@ -79,7 +80,7 @@ async function callGateway(
     const res = await fetchWithTimeout(
       `${upstreamOrigin}${path}`,
       { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) },
-      GATEWAY_TIMEOUT_MS,
+      timeoutMs,
       fetchImpl
     );
     return { status: res.status, data: await res.json().catch(() => null) };
@@ -110,6 +111,22 @@ async function fetchTickets(
     return upstreamFailure(request, 'HITL queue unavailable', result && result.status === 200 ? { ...result, status: 502 } : result);
   }
   return { tickets: items.filter((r) => r && typeof r === 'object').map((r) => toHitlTicket(r as GatewayHitlRecord)) };
+}
+
+/**
+ * Overview-র জন্য আসল pending সংখ্যা; gateway না পেলে `null` (অজানা) — আগের মতো জাল `0` ("সব পরিষ্কার") নয়।
+ * Overview নিজেও service mesh probe করে, তাই এখানে ছোট timeout।
+ */
+export async function countPendingHitl(
+  request: Request,
+  upstreamOrigin: string,
+  fetchImpl: typeof fetch,
+  timeoutMs = 8_000
+): Promise<number | null> {
+  const result = await callGateway(request, upstreamOrigin, '/api/admin/control-plane/hitl', fetchImpl, undefined, timeoutMs);
+  const items = (result?.data as { tickets?: unknown } | null)?.tickets;
+  if (!result || result.status !== 200 || !Array.isArray(items)) return null;
+  return items.filter((r) => r && typeof r === 'object' && toHitlTicket(r as GatewayHitlRecord).status === 'pending').length;
 }
 
 /** `hitl` (GET) বা `hitl/{id}/resolve` (POST) না হলে `null` — তখন কলার নিজের সৎ-501 দেয়। */
