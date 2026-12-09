@@ -15,11 +15,11 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Dict, List, Set
 
-__all__ = ["Finding", "orphan_tests", "stale_paths", "untested_scripts"]
+__all__ = ["IntrospectFinding", "orphan_tests", "stale_paths", "untested_scripts"]
 
 
 @dataclass
-class Finding:
+class IntrospectFinding:
     """One actionable introspection finding."""
 
     kind: str          # orphan_script | stale_path | untested_script | orphan_test
@@ -32,13 +32,13 @@ class Finding:
         return asdict(self)
 
 
-def stale_paths(root: Path, scripts: List[Path]) -> List[Finding]:
+def stale_paths(root: Path, scripts: List[Path]) -> List[IntrospectFinding]:
     """Literal repo-relative paths inside scripts that no longer exist.
 
     AST-aware: docstrings are excluded (fixture examples there are by
     design), and only string constants in executable code are checked.
     """
-    findings: List[Finding] = []
+    findings: List[IntrospectFinding] = []
     path_re = re.compile(
         r"^(?:core|scripts|tests|gateway|browser|config|docs|infrastructure|"
         r"api-schemas|examples|evals|skills)/(?:[\w.-]+/)*[\w.-]+\.(?:py|sh|ya?ml|json|toml|md|txt|mjs|js|ts)$"
@@ -76,7 +76,7 @@ def stale_paths(root: Path, scripts: List[Path]) -> List[Finding]:
                 continue  # obvious fixture placeholders
             bad.add(literal)
         if bad:
-            findings.append(Finding(
+            findings.append(IntrospectFinding(
                 kind="stale_path",
                 target=rel,
                 detail="references non-existent paths: " + ", ".join(sorted(bad)[:8]),
@@ -88,7 +88,7 @@ def stale_paths(root: Path, scripts: List[Path]) -> List[Finding]:
 
 
 def untested_scripts(root: Path, scripts: List[Path],
-                     tests: List[Path], refs: Dict[str, Set[str]]) -> List[Finding]:
+                     tests: List[Path], refs: Dict[str, Set[str]]) -> List[IntrospectFinding]:
     """Executable guard/probe scripts with no test importing or naming them."""
     # index which scripts are named (basename) in any test file
     named_in_tests: Set[str] = set()
@@ -108,7 +108,7 @@ def untested_scripts(root: Path, scripts: List[Path],
         m = re.match(r"test_(.+)\.py$", t.name)
         if m:
             tested_stems.add(m.group(1))
-    findings: List[Finding] = []
+    findings: List[IntrospectFinding] = []
     # only flag *load-bearing* scripts: ci guards + testing infra; skip __init__
     for s in scripts:
         rel = s.relative_to(root).as_posix()
@@ -123,7 +123,7 @@ def untested_scripts(root: Path, scripts: List[Path],
         if any(Path(rel).name == n for n in refs["modules"]):
             # imported somewhere by module name; check if by tests only
             pass
-        findings.append(Finding(
+        findings.append(IntrospectFinding(
             kind="untested_script",
             target=rel,
             detail="no test module names or imports this script",
@@ -175,9 +175,9 @@ def _module_exists(root: Path, dotted: str) -> bool:
     return False
 
 
-def orphan_tests(root: Path, tests: List[Path]) -> List[Finding]:
+def orphan_tests(root: Path, tests: List[Path]) -> List[IntrospectFinding]:
     """Tests whose primary imported target module no longer exists."""
-    findings: List[Finding] = []
+    findings: List[IntrospectFinding] = []
     for t in tests:
         try:
             tree = ast.parse(t.read_text(encoding="utf-8", errors="replace"))
@@ -206,7 +206,7 @@ def orphan_tests(root: Path, tests: List[Path]) -> List[Finding]:
             continue
         missing = [m for m in scripts_targets if not _module_exists(root, m)]
         if scripts_targets and len(missing) == len(scripts_targets):
-            findings.append(Finding(
+            findings.append(IntrospectFinding(
                 kind="orphan_test",
                 target=t.relative_to(root).as_posix(),
                 detail="all scripts.* imports missing: " + ", ".join(sorted(missing)[:5]),

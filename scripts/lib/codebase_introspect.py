@@ -61,7 +61,7 @@ except ImportError:  # pragma: no cover - direct execution from elsewhere
 
 # বাংলা (line budget): একক-ফাইল চেকগুলো introspect_checks-এ; এখানে re-export (পুরনো API অক্ষত)।
 from introspect_checks import (  # type: ignore  # noqa: E402
-    Finding,
+    IntrospectFinding,
     _module_exists,  # noqa: F401 - re-export (tests, callers)
     orphan_tests,
     stale_paths,
@@ -69,7 +69,7 @@ from introspect_checks import (  # type: ignore  # noqa: E402
 )
 
 __all__ = [
-    "Finding",
+    "IntrospectFinding",
     "IntrospectionReport",
     "_module_exists",
     "build_report",
@@ -89,10 +89,10 @@ class IntrospectionReport:
     scanned_scripts: int = 0
     scanned_tests: int = 0
     reference_corpus_files: int = 0
-    findings: List[Finding] = field(default_factory=list)
+    findings: List[IntrospectFinding] = field(default_factory=list)
     stats: Dict[str, int] = field(default_factory=dict)
 
-    def by_kind(self, kind: str) -> List[Finding]:
+    def by_kind(self, kind: str) -> List[IntrospectFinding]:
         return [f for f in self.findings if f.kind == kind]
 
     def to_json(self) -> str:
@@ -167,9 +167,9 @@ def _script_is_referenced(script_rel: str, refs: Dict[str, Set[str]]) -> bool:
 
 
 def orphans(root: Path, refs: Dict[str, Set[str]],
-            scripts: List[Path]) -> List[Finding]:
+            scripts: List[Path]) -> List[IntrospectFinding]:
     """Scripts nothing references anywhere (removal candidates)."""
-    findings: List[Finding] = []
+    findings: List[IntrospectFinding] = []
     for s in scripts:
         rel = s.relative_to(root).as_posix()
         if s.name == "__init__.py" or s.name == "conftest.py":
@@ -180,7 +180,7 @@ def orphans(root: Path, refs: Dict[str, Set[str]],
         # Self-reference guard: a script mentioning itself (docstring) is not
         # evidence of use -- we already excluded self by scanning corpus that
         # includes the script itself, so check corpus minus self.
-        findings.append(Finding(
+        findings.append(IntrospectFinding(
             kind="orphan_script",
             target=rel,
             detail="no references found in code, workflows, Makefile, docs or tests",

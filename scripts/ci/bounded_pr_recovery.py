@@ -1,0 +1,230 @@
+#!/usr/bin/env python3
+"""bounded_pr_recovery — কনফ্লিক্ট-সমাধান ও সীমিত failed-job রিরান হেল্পার।
+
+বাংলা মন্তব্য: `main`-এ নতুন merge হলে ওপেন held PR-গুলোর কনফ্লিক্ট কেটে গেছে কি না
+চেক করে (০ রানার খরচ) এবং `hold:ci-failed` PR-গুলোর জন্য per-SHA সর্বোচ্চ N বার
+এবং এক ব্যাচে সর্বোচ্চ M টি `gh run rerun --failed` চালায়, যাতে ইনফিনিট লুপ না হয়।
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from typing import Any
+
+MAX_RERUNS_PER_SHA = int(os.environ.get("BOUNDED_PR_MAX_RERUNS_PER_SHA", "1"))
+MAX_BATCH = int(os.environ.get("BOUNDED_PR_MAX_BATCH", "2"))
+_MARKER_RE = re.compile(r"<!--\s*bounded-ci-rerun:([0-9a-fA-F]+):(\d+)\s*-->")
+
+
+def parse_rerun_count(comments: list[str], head_sha: str) -> int:
+    """Return max recorded bounded-ci-rerun count for `head_sha`[:12]."""
+    short = (head_sha or "")[:12]
+    if not short:
+        return 0
+    best = 0
+    for body in comments:
+        for sha_part, count_str in _MARKER_RE.findall(body or ""):
+            if sha_part == short:
+                best = max(best, int(count_str))
+    return best
+
+
+def plan_recovery(
+    prs: list[dict[str, Any]],
+    *,
+    max_reruns_per_sha: int = MAX_RERUNS_PER_SHA,
+    max_batch: int = MAX_BATCH,
+) -> dict[str, Any]:
+    """Compute conflict-unhold, green-CI-unhold, and bounded failed-job reruns."""
+    unhold_conflict: list[int] = []
+    unhold_ci: list[int] = []
+    reruns: list[dict[str, Any]] = []
+    skipped_cap: list[int] = []
+    skipped_batch: list[int] = []
+
+    for pr in prs:
+        if pr.get("isDraft"):
+            continue
+        num = int(pr["number"])
+        labels = set(pr.get("labels") or [])
+        mergeable = str(pr.get("mergeable") or "")
+        head_sha = str(pr.get("headRefOid") or "")
+        latest_run = pr.get("latest_run") or {}
+        conclusion = str(latest_run.get("conclusion") or "").lower()
+        run_id = latest_run.get("id")
+
+        if "queue:needs-fix" in labels and mergeable == "MERGEABLE":
+            unhold_conflict.append(num)
+
+        if "hold:ci-failed" not in labels:
+            continue
+        if conclusion == "success":
+            unhold_ci.append(num)
+            continue
+        if "queue:needs-fix" in labels or mergeable == "CONFLICTING":
+            continue
+        if conclusion != "failure" or not run_id:
+            continue
+
+        used = parse_rerun_count(list(pr.get("comments") or []), head_sha)
+        if used >= max_reruns_per_sha:
+            skipped_cap.append(num)
+            continue
+        if len(reruns) < max_batch:
+            reruns.append(
+                {
+                    "number": num,
+                    "run_id": int(run_id),
+                    "short_sha": head_sha[:12],
+                    "next_count": used + 1,
+                }
+            )
+        else:
+            skipped_batch.append(num)
+
+    return {
+        "unhold_conflict": unhold_conflict,
+        "unhold_ci": unhold_ci,
+        "reruns": reruns,
+        "skipped_cap": skipped_cap,
+        "skipped_batch": skipped_batch,
+    }
+
+
+def _gh_json(args: list[str]) -> Any:
+    res = subprocess.run(["gh", *args], capture_output=True, text=True, check=True)
+    return json.loads(res.stdout or "[]")
+
+
+def _gh_run(args: list[str], *, dry_run: bool) -> None:
+    if dry_run:
+        print(f"[dry-run] gh {' '.join(args)}")
+        return
+    subprocess.run(["gh", *args], capture_output=True, text=True, check=True)
+
+
+def _fetch_held_prs(repo: str) -> list[dict[str, Any]]:
+    raw_prs = _gh_json(
+        [
+            "pr",
+            "list",
+            "--repo",
+            repo,
+            "--state",
+            "open",
+            "--limit",
+            "100",
+            "--json",
+            "number,isDraft,mergeable,headRefOid,labels,comments",
+        ]
+    )
+    enriched: list[dict[str, Any]] = []
+    for item in raw_prs:
+        labels = [lbl["name"] for lbl in (item.get("labels") or [])]
+        if "queue:needs-fix" not in labels and "hold:ci-failed" not in labels:
+            continue
+        sha = str(item.get("headRefOid") or "")
+        latest_run: dict[str, Any] = {}
+        if "hold:ci-failed" in labels and sha:
+            runs = _gh_json(
+                [
+                    "run",
+                    "list",
+                    "--repo",
+                    repo,
+                    "--commit",
+                    sha,
+                    "--limit",
+                    "1",
+                    "--json",
+                    "databaseId,status,conclusion",
+                ]
+            )
+            if runs:
+                latest_run = {
+                    "id": runs[0].get("databaseId"),
+                    "status": runs[0].get("status"),
+                    "conclusion": runs[0].get("conclusion"),
+                }
+        enriched.append(
+            {
+                "number": item["number"],
+                "isDraft": bool(item.get("isDraft")),
+                "mergeable": item.get("mergeable"),
+                "headRefOid": sha,
+                "labels": labels,
+                "comments": [c.get("body", "") for c in (item.get("comments") or [])],
+                "latest_run": latest_run,
+            }
+        )
+    return enriched
+
+
+def _apply_plan(repo: str, plan: dict[str, Any], *, dry_run: bool) -> list[str]:
+    errors: list[str] = []
+    for num in plan["unhold_conflict"]:
+        try:
+            _gh_run(["pr", "edit", str(num), "--repo", repo, "--remove-label", "queue:needs-fix"], dry_run=dry_run)
+        except subprocess.CalledProcessError as exc:
+            errors.append(f"PR #{num} unhold_conflict failed: {exc.stderr.strip()}")
+    for num in plan["unhold_ci"]:
+        try:
+            _gh_run(["pr", "edit", str(num), "--repo", repo, "--remove-label", "hold:ci-failed"], dry_run=dry_run)
+        except subprocess.CalledProcessError as exc:
+            errors.append(f"PR #{num} unhold_ci failed: {exc.stderr.strip()}")
+    for item in plan["reruns"]:
+        num = item["number"]
+        marker = f"<!-- bounded-ci-rerun:{item['short_sha']}:{item['next_count']} -->"
+        msg = f"{marker}\n🔄 Auto-reran failed CI jobs (run `{item['run_id']}`, attempt {item['next_count']})."
+        try:
+            _gh_run(["run", "rerun", str(item["run_id"]), "--repo", repo, "--failed"], dry_run=dry_run)
+            _gh_run(["pr", "comment", str(num), "--repo", repo, "--body", msg], dry_run=dry_run)
+        except subprocess.CalledProcessError as exc:
+            errors.append(f"PR #{num} rerun failed: {exc.stderr.strip()}")
+    return errors
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Bounded PR recovery for held/conflicted PRs.")
+    parser.add_argument("--repo", default="Supremeai-bd/supremeai")
+    parser.add_argument("--max-reruns-per-sha", type=int, default=MAX_RERUNS_PER_SHA)
+    parser.add_argument("--max-batch", type=int, default=MAX_BATCH)
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+
+    try:
+        prs = _fetch_held_prs(args.repo)
+    except (subprocess.CalledProcessError, json.JSONDecodeError) as exc:
+        print(f"ERROR: failed to fetch held PRs: {exc}", file=sys.stderr)
+        return 1
+
+    plan = plan_recovery(
+        prs,
+        max_reruns_per_sha=max(0, args.max_reruns_per_sha),
+        max_batch=max(0, args.max_batch),
+    )
+    errors = _apply_plan(args.repo, plan, dry_run=args.dry_run)
+    if args.json:
+        print(json.dumps({**plan, "errors": errors}, ensure_ascii=False))
+    else:
+        print(
+            "bounded_pr_recovery:",
+            f"unhold_conflict={plan['unhold_conflict']}",
+            f"unhold_ci={plan['unhold_ci']}",
+            f"reruns={[r['number'] for r in plan['reruns']]}",
+            f"skipped_cap={plan['skipped_cap']}",
+            f"skipped_batch={plan['skipped_batch']}",
+        )
+    for err in errors:
+        print(f"::warning::{err}", file=sys.stderr)
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

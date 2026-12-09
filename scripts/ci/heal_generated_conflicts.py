@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess  # nosec B404 - static list-argv git/gh invocations only
 import sys
 import tempfile
@@ -72,7 +73,14 @@ def heal(url: str, ref: str, expected_sha: str, *, run: Callable[..., subprocess
         if merge.returncode == 0:
             return "clean"  # বাংলা: git-এ conflict নেই (GitHub-এর dirty বাসি) — update-branch-ই যথেষ্ট।
         unmerged = [p for p in git("diff", "--name-only", "--diff-filter=U").stdout.splitlines() if p]
-        if not unmerged or not all(is_generated_path(p) for p in unmerged):
+        if not unmerged:
+            # বাংলা: merge ব্যর্থ অথচ কোনো conflict-ফাইল নেই = পরিবেশ/git ত্রুটি, আসল conflict নয় (আগে ভুলে real-conflict বলত)।
+            _detail(ref, "merge failed without conflicted paths: " + _tail(merge, url))
+            git("merge", "--abort")
+            return "error"
+        real = [p for p in unmerged if not is_generated_path(p)]
+        if real:
+            _detail(ref, "non-generated conflicts: " + ", ".join(real[:10]))
             git("merge", "--abort")
             return "real-conflict"
         for path in unmerged:
@@ -87,6 +95,16 @@ def heal(url: str, ref: str, expected_sha: str, *, run: Callable[..., subprocess
         if git("commit", "-q", "--no-edit").returncode:
             return "error"
         return "healed" if git("push", "-q", url, f"HEAD:refs/heads/{ref}").returncode == 0 else "error"
+
+
+def _tail(proc: subprocess.CompletedProcess, url: str) -> str:
+    """Last lines of git output for diagnosis — never the token-bearing URL."""
+    text = " | ".join(((proc.stdout or "") + (proc.stderr or "")).strip().splitlines()[-4:])
+    return re.sub(r"x-access-token:[^@\s]+@", "x-access-token:***@", text.replace(url, "<repo-url>"))[:400]
+
+
+def _detail(ref: str, message: str) -> None:
+    print(f"::notice::heal-generated-conflicts detail ({ref}): {message}")
 
 
 def _gh_json(path: str) -> list | dict:

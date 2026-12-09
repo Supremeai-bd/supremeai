@@ -201,5 +201,5 @@ def test_split_checks_module_is_the_same_api_re_exported():
     # one implementation, and the old import surface still works.
     import introspect_checks
 
-    for name in ("Finding", "orphan_tests", "stale_paths", "untested_scripts", "_module_exists"):
+    for name in ("IntrospectFinding", "orphan_tests", "stale_paths", "untested_scripts", "_module_exists"):
         assert getattr(ci, name) is getattr(introspect_checks, name)
