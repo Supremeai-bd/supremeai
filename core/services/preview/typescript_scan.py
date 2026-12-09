@@ -89,12 +89,15 @@ __all__ = [
 ]
 
 
-def _strip_interfaces(code: str) -> str:
-    """``interface X … { … }`` ব্লক (multi-line, nested object) সরিয়ে ফেলি।"""
+def _cut_braced_declarations(code: str, pattern: re.Pattern[str]) -> str:
+    """যে-কোনো ``<header> { … }`` ডিক্লারেশন-ব্লক কাটি (SSOT — একক লুপ)।
+
+    বাংলা: ``interface`` আর object-``type``/alias — দুটোরই কাজ *একই*: ম্যাচ করা
+    হেডার থেকে ``{`` খুঁজে ব্রেস-ম্যাচিং করে পুরো ডিক্লারেশন (trailing ``;``
+    সহ) ফেলে দেওয়া। আগে দুই ফাংশনে হুবহু একই লুপ কপি করা ছিল — এখন প্যাটার্নটাই
+    পার্থক্য, লুপটা এখানে এক জায়গায় (একই বাগ দুই জায়গায় বাঁচবে না)।
+    """
     out = code
-    pattern = re.compile(
-        r"(?:^|\n)[ \t]*(?:export\s+)?interface\s+" + _IDENT + r"(?:\s*<[^>\n]*>)?[^\n{]*\{"
-    )
     while True:
         m = pattern.search(out)
         if not m:
@@ -104,23 +107,27 @@ def _strip_interfaces(code: str) -> str:
         if end == -1:
             return out
         out = _cut_declaration(out, m, end)
+
+
+#: ``interface X … {`` — generic/extends সহ যে-কোনো হেডার
+_INTERFACE_HEADER = re.compile(
+    r"(?:^|\n)[ \t]*(?:export\s+)?interface\s+" + _IDENT + r"(?:\s*<[^>\n]*>)?[^\n{]*\{"
+)
+
+#: ``type X = {`` — object-shaped alias
+_OBJECT_ALIAS_HEADER = re.compile(
+    r"(?:^|\n)[ \t]*(?:export\s+)?type\s+" + _IDENT + r"(?:\s*<[^>\n]*>)?\s*=\s*\{"
+)
+
+
+def _strip_interfaces(code: str) -> str:
+    """``interface X … { … }`` ব্লক (multi-line, nested object) সরিয়ে ফেলি।"""
+    return _cut_braced_declarations(code, _INTERFACE_HEADER)
 
 
 def _strip_object_type_aliases(code: str) -> str:
     """``type Props = { … }`` ব্লক কাটি; primitive/union alias সাধারণত-ই বাদ পড়ে।"""
-    out = code
-    pattern = re.compile(
-        r"(?:^|\n)[ \t]*(?:export\s+)?type\s+" + _IDENT + r"(?:\s*<[^>\n]*>)?\s*=\s*\{"
-    )
-    while True:
-        m = pattern.search(out)
-        if not m:
-            return out
-        brace = out.index("{", m.start())
-        end = _find_brace_end(out, brace)
-        if end == -1:
-            return out
-        out = _cut_declaration(out, m, end)
+    return _cut_braced_declarations(code, _OBJECT_ALIAS_HEADER)
 
 
 def _cut_declaration(code: str, m: re.Match[str], end: int) -> str:

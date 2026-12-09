@@ -161,8 +161,10 @@ def main() -> int:
         paths = list(settings.supremeai_public_paths)
         if "/preview-lab" not in paths:
             settings.supremeai_public_paths = [*paths, "/preview-lab"]
-    except Exception:  # pragma: no cover - defensive typing
-        pass
+    except (AttributeError, TypeError) as exc:  # pragma: no cover - defensive typing
+        # বাংলা: settings-এ পাথ-লিস্ট না থাকলে lab পেজ auth-এর পেছনে পড়ে 403 দিত —
+        # নীরবে গিলে না ফেলে স্পষ্ট সতর্কতা; dev-টুল, তাই বন্ধ করি না।
+        print(f"  ⚠  /preview-lab কে public path-এ যোগ করা যায়নি: {exc}")
 
     print("─" * 72)
     print("  SupremeAI Live Preview lab")

@@ -14,6 +14,7 @@
       "",
       "core.",
       "gateway.",
+      "scripts.",
       "skills.",
       "browser.ghost_tower.",
       "browser.runtime.",
@@ -141,6 +142,8 @@
       "core.services.billing.",
       "core.services.brain.",
       "core.services.contacts.",
+      "core.services.demos.",
+      "core.services.demos.weather.",
       "core.services.devices.",
       "core.services.dynamic_ai.",
       "core.services.email.",
@@ -149,6 +152,7 @@
       "core.services.ide_trio.",
       "core.services.inbox.",
       "core.services.knowledge.",
+      "core.services.preview.",
       "core.services.scraper.",
       "core.services.storage.",
       "core.services.worker.",
@@ -274,6 +278,7 @@
       "scripts.ci.secret_tools.",
       "scripts.db.",
       "scripts.deploy.",
+      "scripts.dev.",
       "scripts.devops.",
       "scripts.eval.",
       "scripts.fixes.",
@@ -336,6 +341,7 @@
       "scripts.ci._root.",
       "scripts.ci.backend.",
       "scripts.ci.root_str.",
+      "scripts.dev.path.",
       "scripts.ops.REPO_ROOT.",
       "tests.",
       "tests._CORE.",
@@ -365,14 +371,14 @@
     ]
   },
   "graph": {
-    "modules": 1904,
-    "edges": 5310,
+    "modules": 1968,
+    "edges": 5477,
     "edge_kinds": {
-      "dispatch": 267,
+      "dispatch": 269,
       "dynamic": 5,
-      "import": 4339,
+      "import": 4490,
       "shell": 24,
-      "string": 675
+      "string": 689
     }
   },
   "entrypoints": {
@@ -391,13 +397,13 @@
       "@.github/actions/setup-backend/action.yml",
       "@.github/actions/setup-frontend/action.yml",
       "@.github/actions/setup-playwright/action.yml",
+      "@.github/actions/sync-pr-queue/action.yml",
       "@.github/constitution/rules.yml",
       "@.github/workflows/codeql-weekly.yml",
       "@.github/workflows/cross-repo-issue-sync.yml",
       "@.github/workflows/db-backup.yml",
       "@.github/workflows/ops-maintenance.yml",
-      "@.github/workflows/owner-approval.yml",
-      "@.github/workflows/rank1-wake-on-complete.yml",
+      "@.github/workflows/pr-queue-controller.yml",
       "@.github/workflows/unified-pipeline.yml",
       "@.pre-commit-config.yaml",
       "@Makefile",
@@ -424,13 +430,13 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1903,
+    "reachable": 1967,
     "unreachable": 1,
     "reachable_pct": 99.9
   },
   "cycles": {
-    "count": 16,
-    "modules": 114,
+    "count": 18,
+    "modules": 118,
     "components": [
       {
         "size": 20,
@@ -625,6 +631,20 @@
           "core.database.control_plane_client",
           "core.database.supabase_client"
         ]
+      },
+      {
+        "size": 2,
+        "members": [
+          "core.services.jsx_elements",
+          "core.services.jsx_precompiler"
+        ]
+      },
+      {
+        "size": 2,
+        "members": [
+          "core.services.preview.linking",
+          "core.services.preview.runtime"
+        ]
       }
     ]
   },
@@ -632,12 +652,6 @@
     "dangling_references": [],
     "dangling_count": 0,
     "unverified_references": [
-      "browser.ghost_tower.auto_login -> playwright.async_api",
-      "browser.ghost_tower.gemini_web_engine -> playwright.async_api",
-      "browser.ghost_tower.login_helper -> playwright.async_api",
-      "browser.ghost_tower.multi_ai_sso_runner -> playwright.async_api",
-      "browser.ghost_tower.sync_cookies_to_infisical -> playwright.async_api",
-      "browser.session_manager -> playwright.async_api",
       "core.adaptive_engine.experience_db -> chromadb",
       "core.adaptive_engine.experience_db -> qdrant_client",
       "core.adaptive_engine.experience_db -> qdrant_client.models",
@@ -645,26 +659,11 @@
       "core.admin_god -> bcrypt",
       "core.agents.base_pydantic_agent -> pydantic_ai",
       "core.agents.live.vision_agent -> easyocr",
-      "core.api.routes.admin_auth -> jwt",
-      "core.api.routes.admin_dashboard.endpoints_impersonate -> jwt",
-      "core.api.routes.auth -> jwt",
-      "core.api.routes.browser._crown_jewel -> playwright.sync_api",
-      "core.api.routes.events -> sse_starlette.sse",
       "core.api.routes.github -> firebase_admin",
       "core.api.routes.metrics -> prometheus_client",
-      "core.api.routes.preferences -> sse_starlette.sse",
-      "core.api.routes.session_stream -> sse_starlette.sse",
-      "core.api.routes.sso -> jwt",
-      "core.api.routes.studio_compat -> jwt",
-      "core.api.routes.websocket_hitl -> jwt",
-      "core.api.routes.websocket_voice -> jwt",
       "core.code_indexer -> numpy",
-      "core.config -> pydantic_settings",
-      "core.config_fields -> pydantic_settings",
-      "core.ecosystem.standalone_app -> sse_starlette.sse",
       "core.embeddings -> sentence_transformers",
       "core.errors.error_remediation -> sentence_transformers",
-      "core.examples.sample_buggy -> jwt",
       "core.factual_verifier -> sympy",
       "core.health.health_monitor -> prometheus_client",
       "core.integration_layer -> adapters.business_adapter",
@@ -677,7 +676,6 @@
       "core.ld_client -> ldai",
       "core.ld_client -> ldclient.context",
       "core.main -> sentry_sdk",
-      "core.mcp_adapters.adapters.playwright_bolt -> playwright.sync_api",
       "core.mcp_client -> mcp.client.session",
       "core.mcp_client -> mcp.client.sse",
       "core.mcp_client -> mcp.client.stdio",
@@ -687,16 +685,11 @@
       "core.messaging.nats_messaging -> nats.errors",
       "core.messaging.nats_messaging -> nats.js.errors",
       "core.models.ai_memory -> pgvector.sqlalchemy",
-      "core.observability.otel_facade -> opentelemetry",
-      "core.observability.otel_facade -> opentelemetry.sdk.trace",
-      "core.observability.otel_facade -> opentelemetry.sdk.trace.export",
       "core.observability.posthog_client -> posthog",
-      "core.observability.telemetry -> opentelemetry.exporter.otlp.proto.http.trace_exporter",
       "core.scripts.import_knowledge_base -> psycopg2",
       "core.scripts.migrate_files_to_db -> psycopg2",
       "core.search -> ddgs",
       "core.search -> duckduckgo_search",
-      "core.security.authentication.auth_middleware -> jwt",
       "core.security.protection.honeypot -> firebase_admin",
       "core.security.secret_vault -> infisical_client",
       "core.self_evolution.adversarial_defense.defense_system -> cv2",
@@ -723,8 +716,6 @@
       "core.tools.media.voice -> gtts",
       "core.tools.media.voice -> torch",
       "core.tools.media.voice -> whisper",
-      "core.tools.security_tools.multi_account_rotator -> playwright.async_api",
-      "core.tools.sso_integrator -> jwt",
       "core.web_ai_session_bridge -> curl_cffi.requests",
       "core.web_ai_session_bridge -> rookiepy",
       "gateway.metrics_exporter -> prometheus_client",
@@ -735,7 +726,7 @@
       "scripts.ci.pii_redaction_gap_probe -> presidio_analyzer",
       "scripts.ops.master_health_check -> psycopg2"
     ],
-    "unverified_count": 102,
+    "unverified_count": 73,
     "unverified_is_environment_dependent": true,
     "string_hints": [
       "core.circles.centers.browser_center -> browser.session.close",
@@ -745,7 +736,7 @@
       "core.circles.manifests -> browser.session.create",
       "core.circles.manifests -> browser.sessions.snapshot",
       "core.ecosystem.seed_ecosystem -> browser.automate.v1",
-      "core.evaluation.swe_benchmark.ci_gate -> gateway.prompt_injection.detect_injection",
+      "core.evaluation.swe_benchmark.ci_gate -> core.security.prompt_injection.detect_injection",
       "core.tools.code.safe_executor -> tools.code.safe_executor.run_restricted",
       "scripts.ci.architecture_gap_guardian -> browser.runtime.session",
       "scripts.ci.architecture_gap_guardian -> core.tests.test_x",

@@ -1,11 +1,12 @@
-"""অফলাইন Tailwind সাবসেট — ভাগ token টেবিল.
+"""অফলাইন Tailwind সাবসেট — ডিজাইন-স্কেল token টেবিল (রং/স্পেসিং/রেডিয়াস/শ্যাডো)।
 
 বাংলা মন্তব্য
 ==============
-লাইভ-প্রিভিউ কোনো CDN বান্ডল নামায় না; প্রজেক্টে যে utility ক্লাসগুলো
-*আসলে ব্যবহৃত* হয়েছে সেগুলোর CSS এখানে তৈরি হয়। প্যাকেজটি ইচ্ছাকৃতভাবে
-ভাগ করা: token টেবিল, রানটাইম ধ্রুবক, এবং declaration-রেজোলিউশন আলাদা —
-নাহলে এক ফাইলই ৬৮০+ লাইনের monolith হয়ে যায় (repo-র new-code budget)।
+``_COLORS`` / ``_SPACING`` / ``_RADIUS`` / ``_SHADOWS`` / ``_FONT_SIZES`` —
+শুধু *ডেটা*, কোনো লজিক নেই। একই স্কেল থেকেই utility-রেজোলিউশন
+(:mod:`.tailwind_values`) আর CSS-এমিট (:mod:`.tailwind_lite`) পুষ্ট হয়, তাই
+এক জায়গায় বদলালেই দুই দিকে মিলে যায়। রানটাইম-ধ্রুবক (breakpoints,
+keyframes, preflight) আলাদা ফাইলে — :mod:`.tailwind_constants`।
 """
 
 from __future__ import annotations
@@ -92,12 +93,10 @@ _COLORS: dict[str, str] = {
     "rose-500": "#f43f5e", "rose-600": "#e11d48", "rose-700": "#be123c",
     "indigo-50": "#eef2ff", "indigo-100": "#e0e7ff", "indigo-300": "#a5b4fc", "indigo-400": "#818cf8",
     "indigo-500": "#6366f1", "indigo-600": "#4f46e5", "indigo-700": "#4338ca", "indigo-900": "#312e81", "indigo-950": "#1e1b4b",
-    "violet-300": "#c4b5fd", "violet-400": "#a78bfa", "violet-500": "#8b5cf6", "violet-600": "#7c3aed",
+    "violet-400": "#a78bfa",
     "purple-400": "#c084fc", "purple-500": "#a855f7", "purple-600": "#9333ea", "purple-700": "#7e22ce",
     "fuchsia-400": "#e879f9", "fuchsia-500": "#d946ef", "fuchsia-600": "#c026d3",
     "pink-400": "#f472b6", "pink-500": "#ec4899", "pink-600": "#db2777",
-    "rose-50": "#fff1f2", "rose-100": "#ffe4e6", "rose-300": "#fda4af", "rose-400": "#fb7185",
-    "rose-500": "#f43f5e", "rose-600": "#e11d48",
 }
 
 _FONT_SIZES: dict[str, tuple[str, str]] = {
