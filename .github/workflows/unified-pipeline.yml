@@ -1690,7 +1690,6 @@ jobs:
       - name: Trigger and poll the exact source revision
         id: deploy
         env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
           CAPTURE_ROLLBACK_TARGET: ${{ vars.AUTO_ROLLBACK_ENABLED == 'true' && '1' || '0' }}
           EXPECTED_SHA: ${{ github.sha }}
           REQUIRE_EXPECTED_SHA: "1"
