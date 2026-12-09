@@ -60,7 +60,14 @@ def test_hold_labels_out_of_queue_drops_rank_and_explains():
     assert (f"repos/{REPO}/issues/5/labels/queue%3Arank-1", None) in api.writes("DELETE")
     body = next(p["body"] for path, p in api.writes("POST") if path.endswith("/comments"))
     assert "render.yaml: deploy" in body and "@SaifulHaqueNiloy".lower() in body.lower()
-    assert "@paykaribazaronline" not in body
+    assert "@paykaribazaronline" not in body  # the PR author is never asked to approve their own PR
+
+
+def test_hold_comment_never_asks_the_pr_author_to_approve():
+    api = FakeApi([_pr(5, [], author="SaifulHaqueNiloy")])
+    oa.hold(REPO, 5, ["render.yaml: deploy"], api=api, folder=lambda *a: "merged", do_bundle=False)
+    body = next(p["body"] for path, p in api.writes("POST") if path.endswith("/comments"))
+    assert "@saifulhaqueniloy" not in body.lower() and "@paykaribazaronline" in body and "@njelmedia" in body
 
 
 def test_several_admin_prs_fold_into_the_oldest_one():
@@ -110,12 +117,18 @@ def test_owner_approval_on_a_stale_base_never_updates_directly_only_wakes_rank1(
     assert not api.writes("PUT")
 
 
-def test_agent_author_or_unknown_reviewers_never_release():
-    for reviewer, author in (("paykaribazaronline", "someone"), ("random-user", "paykaribazaronline"),
-                             ("itnjel", "itnjel")):
+def test_author_or_unknown_reviewers_never_release():
+    # The only exclusion is the PR author (owner decision 2026-12-09) — plus anyone outside the allowlist.
+    for reviewer, author in (("paykaribazaronline", "paykaribazaronline"), ("random-user", "paykaribazaronline"),
+                             ("itnjel", "itnjel"), ("SaifulHaqueNiloy", "SaifulHaqueNiloy")):
         api = FakeApi([_pr(5, [oa.NEEDS_OWNER_REVIEW], author=author)])
         assert oa.approved(REPO, 5, reviewer, api=api)["released"] is False
         assert not api.writes("DELETE")
+
+
+def test_allowlisted_reviewer_releases_someone_elses_pr():
+    api = FakeApi([_pr(5, [oa.NEEDS_OWNER_REVIEW], author="SaifulHaqueNiloy")])
+    assert oa.approved(REPO, 5, "paykaribazaronline", api=api, waker=lambda r: True)["released"] is True
 
 
 def test_approval_workflow_runs_main_script_only_for_held_prs():

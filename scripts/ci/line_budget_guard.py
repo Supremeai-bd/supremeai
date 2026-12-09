@@ -32,7 +32,9 @@ BUDGETS: dict[str, int] = {
     # 4868 -> 3333: Batch 5 moved the chat-completion engine (37 defs, 1,556
     # lines) into gateway/service/chat_completion.py. The shrink-only ratchet
     # requires the ceiling to follow it down.
-    "gateway/service/app.py": 3323,
+    # 3323 -> 1971: 11 route groups moved verbatim into gateway/service/*_routes.py
+    # (APIRouter, included at the original position; app names read via route_seam).
+    "gateway/service/app.py": 1971,
     # The engine's new home, budgeted from day one. Still a hotspot, so it gets
     # a ceiling rather than a free pass: it may not grow past the size it was
     # extracted at.
@@ -54,7 +56,9 @@ BUDGETS: dict[str, int] = {
     # বাংলা: DDL (supabase_ddl_*.py), retry wrapper (supabase_retry.py) ও repository mixin
     # (supabase_*_store.py) আলাদা হওয়ার পর 1902 → 495 (ratchet); একই try/except ব্লক supabase_query_helpers.py-তে একীভূত।
     "core/database/supabase_client.py": 495,
-    "infrastructure/mcp-control-plane/src/http_server.ts": 1773,
+    # বাংলা: route বডি src/http/*_routes.ts-এ (auth/CORS gate + /sse·/messages·/mcp session
+    # টেবিল এখানেই) — 1773 → 862 (shrink-only ratchet)।
+    "infrastructure/mcp-control-plane/src/http_server.ts": 862,
 }
 
 def check_budgets() -> list[str]:

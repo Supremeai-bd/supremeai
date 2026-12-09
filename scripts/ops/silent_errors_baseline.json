@@ -152,12 +152,6 @@
       "severity": "medium"
     },
     {
-      "file": "core/agents/governance/governance_agent.py",
-      "line": 580,
-      "type": "create-task-unref",
-      "severity": "medium"
-    },
-    {
       "file": "core/agents/infrastructure/auto_scaling_agent.py",
       "line": 546,
       "type": "create-task-unref",
@@ -1311,13 +1305,13 @@
     },
     {
       "file": "gateway/service/app.py",
-      "line": 1157,
+      "line": 863,
       "type": "except-return-default",
       "severity": "medium"
     },
     {
       "file": "gateway/service/app.py",
-      "line": 1242,
+      "line": 948,
       "type": "except-continue",
       "severity": "medium"
     },
@@ -2169,49 +2163,49 @@
     },
     {
       "file": "infrastructure/mcp-control-plane/src/http_server.ts",
-      "line": 263,
+      "line": 206,
       "type": "promise-catch-silent",
       "severity": "medium"
     },
     {
       "file": "infrastructure/mcp-control-plane/src/http_server.ts",
-      "line": 1160,
+      "line": 474,
       "type": "promise-catch-silent",
       "severity": "medium"
     },
     {
       "file": "infrastructure/mcp-control-plane/src/http_server.ts",
-      "line": 1200,
+      "line": 514,
       "type": "promise-catch-silent",
       "severity": "medium"
     },
     {
       "file": "infrastructure/mcp-control-plane/src/http_server.ts",
-      "line": 1398,
+      "line": 712,
       "type": "promise-catch-silent",
       "severity": "medium"
     },
     {
       "file": "infrastructure/mcp-control-plane/src/http_server.ts",
-      "line": 1446,
+      "line": 760,
       "type": "promise-catch-silent",
       "severity": "medium"
     },
     {
       "file": "infrastructure/mcp-control-plane/src/http_server.ts",
-      "line": 1475,
+      "line": 789,
       "type": "promise-catch-silent",
       "severity": "medium"
     },
     {
       "file": "infrastructure/mcp-control-plane/src/http_server.ts",
-      "line": 1500,
+      "line": 814,
       "type": "promise-catch-silent",
       "severity": "medium"
     },
     {
-      "file": "infrastructure/mcp-control-plane/src/http_server.ts",
-      "line": 1714,
+      "file": "infrastructure/mcp-control-plane/src/http/admin_routes.ts",
+      "line": 99,
       "type": "json-parse-unguarded",
       "severity": "medium"
     },
@@ -4136,18 +4130,6 @@
       "severity": "low"
     },
     {
-      "file": "core/agents/domain/bangla_nlp_agent.py",
-      "line": 168,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/agents/domain/bangla_nlp_agent.py",
-      "line": 217,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "core/agents/framework/agent_department.py",
       "line": 31,
       "type": "except-no-log",
@@ -4184,18 +4166,6 @@
       "severity": "low"
     },
     {
-      "file": "core/agents/governance/ethics_monitor_agent.py",
-      "line": 96,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/agents/governance/ethics_monitor_agent.py",
-      "line": 171,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
       "file": "core/agents/headless_terminal_agent.py",
       "line": 306,
       "type": "except-no-log",
@@ -4210,30 +4180,6 @@
     {
       "file": "core/agents/infrastructure/performance_tuning_agent.py",
       "line": 186,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/agents/live/computer_agent.py",
-      "line": 42,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/agents/live/computer_agent.py",
-      "line": 44,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/agents/live/computer_agent.py",
-      "line": 53,
-      "type": "except-no-log",
-      "severity": "low"
-    },
-    {
-      "file": "core/agents/monitoring/technology_radar_agent.py",
-      "line": 144,
       "type": "except-no-log",
       "severity": "low"
     },
@@ -7755,7 +7701,7 @@
     },
     {
       "file": "gateway/service/app.py",
-      "line": 1185,
+      "line": 891,
       "type": "except-no-log",
       "severity": "low"
     },

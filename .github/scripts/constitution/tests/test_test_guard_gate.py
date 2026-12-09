@@ -308,8 +308,9 @@ class OwnerOverrideTests(unittest.TestCase):
         allowed, never = gates._owner_approvers()
         self.approvers.start()
         self.assertIn("itnjel", allowed)
-        self.assertNotIn("paykaribazaronline", allowed)
-        self.assertIn("paykaribazaronline", never)
+        # Owner decision 2026-12-09: only the PR author is excluded (in code); no never-list.
+        self.assertIn("paykaribazaronline", allowed)
+        self.assertEqual(never, set())
 
     def test_live_rules_enable_override_and_ratchet(self):
         try:

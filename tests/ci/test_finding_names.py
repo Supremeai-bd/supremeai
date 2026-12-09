@@ -33,6 +33,7 @@ RENAMED = {
     "scripts/governance/lint_plans.py": "PlanLintFinding",
     "core/self_evolution/red_team_gate.py": "RedTeamFinding",
     "core/tools/gap_miner/tools/gap_miner.py": "GapMinerFinding",
+    "scripts/lib/introspect_checks.py": "IntrospectFinding",
 }
 
 # This one stays `Finding` on purpose — see the module docstring.

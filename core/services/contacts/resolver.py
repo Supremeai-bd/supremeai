@@ -5,7 +5,10 @@ gate। নিয়ম (owner-এর প্ল্যান অনুযায�
 
 * ``candidates > 1`` বা মিল কেবল LOW-confidence (substring) হলে → ``choices``
   (choice card / HITL — T2-তে suspend_for_approval-এর সাথে যুক্ত হবে);
-* ঠিক এক HIGH-confidence মিল হলে → ``auto``;
+* ঠিক এক HIGH-confidence মিল হলে → ``auto`` — **তবে দুটি শর্তে নয়**
+  (issue #1996): ক) alias auto kill-switch ``CONTACTS_ALIAS_AUTO`` OFF থাকলে,
+  খ) প্রশ্ন ছোট/বহু-অর্থের alias টোকেন হলে ("pa"/"ma"/"maa"/"bore"…) —
+  দুই ক্ষেত্রেই সৎ ``ambiguous`` + ``reason`` — কখনো নীরব অনুমান নয়;
 * কিছু না মিললে → ``not_found``।
 
 কখনো গেস করা হয় না — status/confidence সবসময় সৎ।
@@ -14,7 +17,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from core.services.contacts.alias_graph import alias_group, alias_variants, normalize_name
+from core.services.contacts.alias_graph import (
+    alias_auto_enabled,
+    alias_group,
+    alias_variants,
+    is_ambiguous_alias_token,
+    normalize_name,
+)
 
 #: endpoint ধরন যেগুলো T1-এ শনাক্ত হয় (send-bridge T3-এ বিস্তৃত হবে)。
 KNOWN_ENDPOINT_TYPES = ("phone", "mail", "telegram", "whatsapp", "sms")
@@ -93,14 +102,27 @@ def resolve_contact(
     if not candidates:
         return _shape("not_found", "LOW", [], query, kind)
     if len(candidates) == 1 and candidates[0]["confidence"] == "HIGH":
+        # বাংলা (issue #1996): এক-HIGH auto গেটের দুটি সৎ শর্ত — kill-switch ও
+        # ছোট/বহু-অর্থের alias টোকেন; দুই ক্ষেত্রেই choices/HITL, গেস নয়।
+        if not alias_auto_enabled():
+            return _shape("ambiguous", "HIGH", candidates, query, kind, reason="alias_auto_disabled")
+        if is_ambiguous_alias_token(query):
+            return _shape("ambiguous", "HIGH", candidates, query, kind, reason="ambiguous_alias_token")
         return _shape("resolved", "HIGH", candidates, query, kind)
     # বহু প্রার্থী, বা এক প্রার্থীও substring-জাত → ইচ্ছাকৃত দ্বিধা।
     confidence = "HIGH" if all(c["confidence"] == "HIGH" for c in candidates) else "LOW"
     return _shape("ambiguous", confidence, candidates, query, kind)
 
 
-def _shape(status: str, confidence: str, candidates: list[dict[str, Any]], query: str, kind: str) -> dict[str, Any]:
-    return {
+def _shape(
+    status: str,
+    confidence: str,
+    candidates: list[dict[str, Any]],
+    query: str,
+    kind: str,
+    reason: str | None = None,
+) -> dict[str, Any]:
+    shaped = {
         "status": status,
         "confidence": confidence,
         "query": str(query or ""),
@@ -108,6 +130,10 @@ def _shape(status: str, confidence: str, candidates: list[dict[str, Any]], query
         "candidates": candidates,
         "needs_choices": status == "ambiguous",
     }
+    # বাংলা: reason শুধু থাকলে যোগ হয় — বিদ্যমান consumer-দের জন্য additive চুক্তি।
+    if reason:
+        shaped["reason"] = reason
+    return shaped
 
 
 def gate_decision(resolve_result: dict[str, Any]) -> dict[str, Any]:

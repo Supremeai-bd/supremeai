@@ -295,10 +295,18 @@ def test_owner_approval_also_releases_an_advisor_hold_on_routine_scope(snapshot)
     assert result["reason"] == "owner_approved" and result["admin_reasons"] == []
 
 
-def test_approver_allowlist_excludes_the_agent_account():
+def test_approver_allowlist_has_only_the_pr_author_exception():
+    # Owner decision 2026-12-09: the only exclusion is the PR author (enforced in code);
+    # there is no separate never-approver list any more.
     allowed, never = guard.load_owner_approvers()
-    assert AGENT not in allowed and AGENT in never
-    assert {"saifulhaqueniloy", "itnjel", "njelmedia", "supremeaibd", "ziaulhaquezia01"} == allowed
+    assert never == set()
+    assert {"saifulhaqueniloy", "itnjel", "njelmedia", "paykaribazaronline", "supremeaibd", "ziaulhaquezia01"} == allowed
+
+
+def test_allowlisted_reviewer_counts_on_someone_elses_pr_but_never_on_their_own(snapshot):
+    snapshot["user"] = {"login": "SaifulHaqueNiloy"}
+    assert decide(snapshot, [{"filename": PROTECTED}], reviews=[_review(AGENT)])["reason"] == "owner_approved"
+    assert decide(snapshot, [{"filename": PROTECTED}], reviews=[_review("SaifulHaqueNiloy")])["decision"] == "OWNER_REVIEW"
 
 
 @pytest.mark.parametrize("path", ["", "../docs/a.md", "/docs/a.md", "docs//a.md", "docs/./a.md", "docs\\a.md", "docs/a\nmalicious.md"])

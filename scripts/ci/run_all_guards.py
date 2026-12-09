@@ -104,6 +104,11 @@ GUARDS: list[list[str]] = [
     ["python", "scripts/ci/verdict_plane_age_guard.py", "--self-test"],
     ["python", "scripts/agents/check_loop_contract_parity.py"],
     ["python", "scripts/ci/test_parity_guard.py"],
+    # Self-adapting meta-audit engine (2026-12): audits the auditors —
+    # discovers orphan tests / stale inventories from the live tree and
+    # gates CI on dead-test imports (stale paths surface as ::warning
+    # advisories). ~9 s, stdlib-only, --check is flag-classified fast.
+    ["python", "scripts/lib/codebase_introspect.py", "--check"],
     ["python", "scripts/ci/skill_conformance_guard.py", "--self-test"],
     ["python", "scripts/ci/skill_conformance_guard.py", "--check"],
     ["python", "scripts/ci/ghost_host_guard.py", "--self-test"],
@@ -349,6 +354,17 @@ def is_emergency(cmd: list[str]) -> bool:
     return True
 
 
+def is_pr_lane(env) -> bool:
+    """PR-এর CI: pull_request, অথবা queue-র Rank-1 wake যা PR branch-এ workflow_dispatch চালায়।
+
+    বাংলা (২০২৬-১২-০৯ root cause): আগে শুধু pull_request-এ index-check বাদ ছিল; dispatch-এ চলত, তাই
+    লেখকরা _INDEX.md regenerate করে commit করত — header-এর timestamp/count প্রতিটি PR-কে অন্য সবার সাথে
+    conflict করাত (#1999/#2001/#2002 একসাথে hold:merge-conflict)। main/schedule-এ check অক্ষত।
+    """
+    event = env.get("GITHUB_EVENT_NAME", "")
+    return event == "pull_request" or (event == "workflow_dispatch" and env.get("GITHUB_REF", "") != "refs/heads/main")
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
@@ -415,7 +431,7 @@ def main(argv: list[str] | None = None) -> int:
         selected = GUARDS
         label = "full roster"
 
-    if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
+    if is_pr_lane(os.environ):
         # বাংলা: PR-এ _INDEX.md ছোঁয়া বন্ধ — মার্জের পর main/ops-এ অটো-রিজেনারেট হয়।
         selected = [c for c in selected if "scripts/ops/generate_script_index.py" not in c]
 

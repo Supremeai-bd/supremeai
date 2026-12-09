@@ -101,7 +101,9 @@ def hold(repo: str, number: int, reasons: list[str], *, api: Gh = gh, folder: Ca
         if label.startswith("queue:rank-"):
             _delete_label(api, repo, number, label)
     allowed, _ = guard.load_owner_approvers()
-    _upsert_comment(repo, number, HOLD_MARKER, hold_comment(reasons, allowed, early=early), api)
+    # বাংলা: PR author নিজের PR Approve করতে পারে না — তাকে "করণীয়" তালিকায় রাখা বিভ্রান্তিকর।
+    author = str((pr.get("user") or {}).get("login") or "").lower()
+    _upsert_comment(repo, number, HOLD_MARKER, hold_comment(reasons, allowed - {author}, early=early), api)
     return {"held": True, "bundle": bundle(repo, api=api, folder=folder) if do_bundle else None}
 
 
