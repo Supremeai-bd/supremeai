@@ -34,6 +34,7 @@ jobs:
       - name: Rerun Rank-1 or select a completed waiting queue refresh
         id: completion
         env:
+          # বাংলা মন্তব্য (exception): প্রথম ধাপ actions/checkout-এর আগে চলে; চেকআউটের পরের refresh ধাপে select-gh-token ওয়্যার করা আছে।
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
           # বাংলা: GITHUB_TOKEN push CI trigger করে না; consolidation শুধু push-যোগ্য PAT-তে।
           CAN_CONSOLIDATE: ${{ secrets.SELF_HEAL_PAT != '' || secrets.SYNC_PAT != '' }}
