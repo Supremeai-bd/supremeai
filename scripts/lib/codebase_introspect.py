@@ -71,20 +71,13 @@ from introspect_checks import (  # type: ignore  # noqa: E402
 __all__ = [
     "Finding",
     "IntrospectionReport",
+    "_module_exists",
     "build_report",
     "orphan_tests",
     "orphans",
     "stale_paths",
     "untested_scripts",
 ]
-
-# Extensions whose text may contain references to repo files.
-_REFERENCE_EXTS = {".py", ".md", ".yml", ".yaml", ".json", ".sh", ".toml",
-                   ".txt", ".mjs", ".js", ".ts", ".tsx", ".cfg", ".ini"}
-
-# Referencing contexts that legitimately mention a script without using it
-# (docs/history/changelogs) -- lower confidence, not removal evidence alone.
-_WEAK_REF_DIRS = ("docs/", "CHANGELOG", "README", "AGENTS", ".patches/")
 
 
 @dataclass
