@@ -371,7 +371,8 @@ def test_tool_code_paths_never_filter_on_missing_id_column():
 
 # ─────────────────────────────────────────────────────────── DDL / migration
 def test_bootstrap_ddl_matches_live_schema():
-    src = (REPO_ROOT / "core/database/supabase_client.py").read_text(encoding="utf-8")
+    # বাংলা: boot DDL এখন supabase_ddl_platform.py-তে (supabase_client.py থেকে হুবহু সরানো)।
+    src = (REPO_ROOT / "core/database/supabase_ddl_platform.py").read_text(encoding="utf-8")
     sc = src[src.index('"CREATE TABLE IF NOT EXISTS system_config ("') :][:900]
     assert '"key VARCHAR(255) PRIMARY KEY,"' in sc and '"value JSONB NOT NULL,"' in sc
     assert "SERIAL" not in sc

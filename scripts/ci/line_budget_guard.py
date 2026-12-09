@@ -51,7 +51,9 @@ BUDGETS: dict[str, int] = {
     # শীর্ষ-বাল্কারগুলো বাজেটে নেওয়া হলো (tests/test_maintainability_guards.py-র
     # hotspot-চুক্তি সহ)।
     "scripts/ci/architecture_gap_guardian.py": 2103,
-    "core/database/supabase_client.py": 1902,
+    # বাংলা: DDL (supabase_ddl_*.py), retry wrapper (supabase_retry.py) ও repository mixin
+    # (supabase_*_store.py) আলাদা হওয়ার পর 1902 → 504 (ratchet)।
+    "core/database/supabase_client.py": 504,
     "infrastructure/mcp-control-plane/src/http_server.ts": 1773,
 }
 
