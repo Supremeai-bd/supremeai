@@ -14209,6 +14209,15 @@
     },
     {
       "capability_signals": [
+        "execute"
+      ],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/tests/core/test_zero_cost_split_facade.py"
+    },
+    {
+      "capability_signals": [
         "execute",
         "health"
       ],
@@ -16584,6 +16593,15 @@
       "path": "core/tests/tools/test_teldrive_storage.py"
     },
     {
+      "capability_signals": [
+        "dispatch"
+      ],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/tests/tools/test_telegram_link.py"
+    },
+    {
       "capability_signals": [],
       "classification": "test",
       "entrypoints": [],
@@ -18616,6 +18634,13 @@
       "path": "core/tools/social/telegram_bot/keyboards.py"
     },
     {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/tools/social/telegram_bot/linking.py"
+    },
+    {
       "capability_signals": [
         "health"
       ],
@@ -18998,6 +19023,42 @@
     },
     {
       "capability_signals": [
+        "health"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/zero_cost_architecture/zero_cost_breaker.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/zero_cost_architecture/zero_cost_config.py"
+    },
+    {
+      "capability_signals": [
+        "register"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/zero_cost_architecture/zero_cost_learning.py"
+    },
+    {
+      "capability_signals": [
+        "execute",
+        "health",
+        "memory"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/zero_cost_architecture/zero_cost_patch_phase1_4.py"
+    },
+    {
+      "capability_signals": [
         "execute",
         "health",
         "memory",
@@ -19006,7 +19067,16 @@
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
-      "path": "core/zero_cost_architecture/zero_cost_patch_phase1_4.py"
+      "path": "core/zero_cost_architecture/zero_cost_queue.py"
+    },
+    {
+      "capability_signals": [
+        "health"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/zero_cost_architecture/zero_cost_redis.py"
     },
     {
       "capability_signals": [
@@ -19388,6 +19458,15 @@
       "path": "gateway/service/frontend_compat.py"
     },
     {
+      "capability_signals": [
+        "register"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "gateway/service/frontend_compat_speech.py"
+    },
+    {
       "capability_signals": [],
       "classification": "human_review",
       "entrypoints": [],
@@ -19529,6 +19608,13 @@
       "entrypoints": [],
       "kind": "py",
       "path": "gateway/service/registry_lookup.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "gateway/service/release_info.py"
     },
     {
       "capability_signals": [
@@ -20687,6 +20773,24 @@
       "path": "gateway/tests/test_free_model_discovery.py"
     },
     {
+      "capability_signals": [],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "gateway/tests/test_frontend_compat_no_fake_success.py"
+    },
+    {
+      "capability_signals": [
+        "health",
+        "mcp",
+        "register"
+      ],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "gateway/tests/test_frontend_compat_split.py"
+    },
+    {
       "capability_signals": [
         "register"
       ],
@@ -20705,6 +20809,13 @@
       "entrypoints": [],
       "kind": "py",
       "path": "gateway/tests/test_gateway_live_mock.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "test",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "gateway/tests/test_gateway_without_core.py"
     },
     {
       "capability_signals": [
@@ -21782,6 +21893,18 @@
       "entrypoints": [],
       "kind": "ts",
       "path": "infrastructure/edge-gateway/src/routes/captchaConfig.ts"
+    },
+    {
+      "capability_signals": [
+        "dispatch",
+        "execute",
+        "health",
+        "memory"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "ts",
+      "path": "infrastructure/edge-gateway/src/routes/controlPlane.test.ts"
     },
     {
       "capability_signals": [
@@ -24092,17 +24215,6 @@
     },
     {
       "capability_signals": [
-        "mcp",
-        "memory",
-        "register"
-      ],
-      "classification": "adapter",
-      "entrypoints": [],
-      "kind": "ts",
-      "path": "infrastructure/mcp-control-plane/test_c29_dual_emission.ts"
-    },
-    {
-      "capability_signals": [
         "health",
         "mcp"
       ],
@@ -24700,13 +24812,6 @@
       "path": "infrastructure/mcp-control-plane/test_push_file_hitl.ts"
     },
     {
-      "capability_signals": [],
-      "classification": "adapter",
-      "entrypoints": [],
-      "kind": "ts",
-      "path": "infrastructure/mcp-control-plane/test_queue_fidelity.ts"
-    },
-    {
       "capability_signals": [
         "mcp",
         "memory",
@@ -25114,6 +25219,13 @@
     },
     {
       "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "scripts/__init__.py"
+    },
+    {
+      "capability_signals": [],
       "classification": "dormant_or_dynamic",
       "entrypoints": [
         "main"
@@ -25290,6 +25402,17 @@
       ],
       "kind": "py",
       "path": "scripts/agents/credential_manager.py"
+    },
+    {
+      "capability_signals": [
+        "mcp"
+      ],
+      "classification": "dormant_or_dynamic",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "scripts/agents/gh_label_ensure.py"
     },
     {
       "capability_signals": [
@@ -26304,6 +26427,13 @@
     },
     {
       "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "scripts/ci/gemini_embedding.py"
+    },
+    {
+      "capability_signals": [],
       "classification": "dormant_or_dynamic",
       "entrypoints": [
         "main"
@@ -26375,6 +26505,24 @@
       ],
       "kind": "py",
       "path": "scripts/ci/generate_module_capability_matrix.py"
+    },
+    {
+      "capability_signals": [
+        "health"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "scripts/ci/gh_token_pool.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "scripts/ci/gh_transport.py"
     },
     {
       "capability_signals": [
@@ -26574,7 +26722,9 @@
       "path": "scripts/ci/license_ssot_guard.py"
     },
     {
-      "capability_signals": [],
+      "capability_signals": [
+        "mcp"
+      ],
       "classification": "human_review",
       "entrypoints": [
         "main"
@@ -28691,5 +28841,5 @@
   ],
   "schema_version": "2.0",
   "source": "main",
-  "source_file_count": 3153
+  "source_file_count": 3170
 }
