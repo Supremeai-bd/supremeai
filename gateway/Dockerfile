@@ -16,7 +16,6 @@ RUN addgroup --system supremeai && adduser --system supremeai --ingroup supremea
 COPY gateway/requirements.lock /app/requirements.lock
 RUN pip install --no-cache-dir -r /app/requirements.lock
 
-COPY --chown=supremeai:supremeai gateway/contracts/ contracts/
 COPY --chown=supremeai:supremeai gateway/config/ config/
 
 # বাংলা: #1772 মূল-কারণ সংশোধন — অ্যাপ নিজের কোডকে `gateway.*` নেমস্পেস হিসেবে
