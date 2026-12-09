@@ -170,7 +170,9 @@ def _fetch_text(url: str) -> str:
     Tests monkeypatch this seam — the live network is never required.
     """
     request = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
-    with urllib.request.urlopen(request, timeout=_FETCH_TIMEOUT_SECONDS) as response:
+    # nosec B310: url is always a module-level feed constant (_FEEDS), never
+    # caller- or user-supplied; bounded timeout; body decoded as text only.
+    with urllib.request.urlopen(request, timeout=_FETCH_TIMEOUT_SECONDS) as response:  # nosec B310
         charset = response.headers.get_content_charset() or "utf-8"
         return response.read().decode(charset, errors="replace")
 
