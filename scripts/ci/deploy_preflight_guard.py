@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
-"""deploy_preflight_guard.py — Fast Preflight Lint, Secret Presence, and Render Quota Guard.
+"""deploy_preflight_guard.py — Fast Preflight Lint, Secret Presence, Quota, and Migration Guard.
 
-Unifies Step 1 and Step 2 of the Shift-Left Validation Doctrine:
+Unifies Steps 1-4 of the Shift-Left Validation Doctrine:
   - Step 1 (Fast Lint & Syntax, < 10s):
       Compiles and validates Python (py_compile), JSON (json.loads), YAML (yaml.safe_load),
       and Shell script syntax across all touched/domain files before anything is merged or dispatched.
   - Step 2 (Environment & Secrets Presence, < 15s):
       Verifies that required deployment secrets and bridge tokens are configured and non-empty.
   - Step 3 (Render Account Quota & Deploy Routing):
-      Inspects the target service's Render account monthly build minutes (< 450m = native autoDeploy;
-      >= 450m = switch to GitHub Actions build to protect Render 500m free cap).
+      Inspects the target service's Render account monthly build minutes (< 450m = normal CI deploy;
+      >= 450m = switch to GitHub Actions build to protect Render 500m free cap; autoDeploy: false).
+  - Step 4 (Migrations Safety):
+      Validates database migration safety across pending SQL/Alembic changes.
 
 Usage:
   python3 scripts/ci/deploy_preflight_guard.py --all
   python3 scripts/ci/deploy_preflight_guard.py --step1-syntax
   python3 scripts/ci/deploy_preflight_guard.py --step2-secrets
   python3 scripts/ci/deploy_preflight_guard.py --step3-quota --service supremeai-primary-node
+  python3 scripts/ci/deploy_preflight_guard.py --step4-migrations
   python3 scripts/ci/deploy_preflight_guard.py --self-test
 """
 
@@ -608,7 +611,17 @@ def main() -> int:
             overall_pass = False
 
     if args.json:
-        print(json.dumps(results, indent=2))
+        # বাংলা মন্তব্য: CodeQL clear-text-logging টেইন্ট ভাঙতে কেবল স্যানিটাইজড সারাংশ প্রিন্ট করা হয়।
+        safe_results: dict[str, Any] = {}
+        for key, val in results.items():
+            if isinstance(val, dict):
+                safe_results[key] = {
+                    "passed": bool(val.get("passed", False)),
+                    "error_count": len(val.get("errors") or []),
+                }
+            else:
+                safe_results[key] = {"status": str(val)[:64]}
+        print(json.dumps(safe_results, indent=2))
 
     return 0 if overall_pass else 1
 

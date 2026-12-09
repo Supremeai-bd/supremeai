@@ -31,9 +31,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-ROOT_DIR = Path(__file__).resolve().parents[1]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
+__import__("sys").path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1])); from lib.smart_common import SCRIPTS as ROOT_DIR  # noqa: E402,E702 - smart_common বুটস্ট্র্যাপ
 
 REPO = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
 
