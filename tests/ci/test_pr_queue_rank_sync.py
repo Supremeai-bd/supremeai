@@ -1168,7 +1168,8 @@ def test_ci_recovery_rejects_unready_pr_metadata(field, value):
     assert m.ci_recovery_state(payload) == "unknown"
 
 
-@pytest.mark.parametrize("note_name", ["AUTO_CI_FIX_NOTE", "AUTO_UNKNOWN_FIX_NOTE", "AUTO_CI_PENDING_FIX_NOTE"])
+# বাংলা: #1979 queue:ci-pending লেবেল/নোট পুরোপুরি সরিয়েছে — বাকি দুই system note-ই রিকভারিতে মুক্ত হয়।
+@pytest.mark.parametrize("note_name", ["AUTO_CI_FIX_NOTE", "AUTO_UNKNOWN_FIX_NOTE"])
 def test_verified_ci_recovery_restores_rank_without_manual_release(monkeypatch, note_name):
     m = _load_module()
     entry = {"repo": "supremeai", "pr": 1, "status": "needs-fix", "fix_note": getattr(m, note_name)}
@@ -1189,8 +1190,11 @@ def test_pending_and_unknown_recovery_labels_do_not_lie_about_ci_failure(monkeyp
     monkeypatch.setattr(m, "_pr_live_meta", lambda *a: ({"a.py"}, "MERGEABLE", False))
     monkeypatch.setattr(m, "_live_ci_recovery_state", lambda *a: "pending")
     assert not m.quarantine_conflicting_entries([entry])["released"]
+    # বাংলা: #1979-এর পর pending রিকভারি = CI-fix নোট/`hold:ci-failed` (আলাদা ci-pending অবস্থা নেই);
+    # rank লেবেল অবশ্যই সরে — অযাচাইকৃত PR queue-তে ফেরে না।
+    assert entry["fix_note"] == m.AUTO_CI_FIX_NOTE
     plan = m.build_label_plan([entry], {("supremeai", 1): ["hold:ci-failed", "queue:rank-1"]})
-    assert plan["set"][("supremeai", 1)] == ["queue:ci-pending"]
+    assert plan["set"][("supremeai", 1)] == ["hold:ci-failed"]
     monkeypatch.setattr(m, "_live_ci_recovery_state", lambda *a: "unknown")
     m.quarantine_conflicting_entries([entry])
     assert entry["fix_note"] == m.AUTO_UNKNOWN_FIX_NOTE
@@ -1198,7 +1202,8 @@ def test_pending_and_unknown_recovery_labels_do_not_lie_about_ci_failure(monkeyp
 
 def test_live_failure_or_conflict_overrides_stale_system_pending_note(monkeypatch):
     m = _load_module()
-    entry = {"repo": "supremeai", "pr": 1, "status": "needs-fix", "fix_note": m.AUTO_CI_PENDING_FIX_NOTE}
+    # বাংলা: stale system note (#1979-এর পর pending নোট নেই — unknown নোটই বাকি system-অবস্থা)।
+    entry = {"repo": "supremeai", "pr": 1, "status": "needs-fix", "fix_note": m.AUTO_UNKNOWN_FIX_NOTE}
     monkeypatch.setattr(m, "_pr_live_meta", lambda *a: ({"a.py"}, "MERGEABLE", True))
     monkeypatch.setattr(m, "_stale_base_only", lambda *a: False)
     m.quarantine_conflicting_entries([entry])
