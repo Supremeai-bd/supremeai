@@ -328,7 +328,7 @@ async def fe_hitl_approve(rid: str, request: Request = None):
 @router.post("/api/v1/hitl/reject/{rid}", dependencies=[Depends(require_github_admin)])
 async def fe_hitl_reject(rid: str, request: Request = None):
     reason = "Rejected by administrator"
-    if request:
+    if request is not None:  # Request is a Mapping — truthiness means len(scope), not presence
         raw = await request.body()
         if raw:
             try:
