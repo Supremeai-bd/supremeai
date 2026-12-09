@@ -71,9 +71,23 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_FIXTURE = "scripts/ci/fixtures/tower_read_probe_fixture.txt"
+# v2 SELF-ADAPTING DEFAULT: the canonical fixture file was removed with the
+# scripts/ci/fixtures/ tree, which left the --path default pointing at a
+# phantom file (live mode failed with defaults).  The default is now resolved
+# at runtime: canonical fixture when present, else this probe's own tracked
+# source — a file that always exists, so the tower-read wiring check can run
+# with zero arguments on any checkout, forever, with no fixture to maintain.
+CANONICAL_FIXTURE = "scripts/ci/fixtures/tower_read_probe_fixture.txt"
 DEFAULT_REPO = "Supremeai-bd/supremeai"
 TOWER_CLIENT = REPO_ROOT / "scripts" / "agents" / "mcp_tower_client.py"
+
+
+def default_probe_path() -> str:
+    """Resolve the zero-argument probe target against the live tree."""
+    canonical = REPO_ROOT / CANONICAL_FIXTURE
+    if canonical.exists():
+        return CANONICAL_FIXTURE
+    return Path(__file__).relative_to(REPO_ROOT).as_posix()
 
 # The suspect class: ANSI-SGR-ish sequences WITHOUT a required ESC byte.
 # Evidence-fitted: strips "[m" inside "[main]" (live capture) while leaving
@@ -162,7 +176,10 @@ def run_self_test() -> int:
     # on an uncommitted fixture file (scripts/ci/fixtures/ is gitignored). Use the
     # canonical tracked fixture when present; otherwise synthesise a temp one that
     # carries a suspect span so live mode still has a shape to catch.
-    fx = REPO_ROOT / DEFAULT_FIXTURE
+    # (v2: the zero-arg --path default is resolved separately by
+    # default_probe_path(); the sanity check stays on the canonical fixture so
+    # the assert always has suspect spans to look at.)
+    fx = REPO_ROOT / CANONICAL_FIXTURE
     if fx.exists():
         fx_text = fx.read_text(encoding="utf-8")
     else:
@@ -246,13 +263,13 @@ def run_live(path: str, repo: str, ref: str | None) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--self-test", action="store_true", help="hermetic offline unit pass")
-    ap.add_argument("--path", default=DEFAULT_FIXTURE, help="tracked file to probe (default: canonical fixture)")
+    ap.add_argument("--path", default=None, help="tracked file to probe (default: canonical fixture, else this probe's own source)")
     ap.add_argument("--repo", default=DEFAULT_REPO, help="target repo for the tower read")
     ap.add_argument("--ref", default=None, help="pin the tower read to a branch/sha (default: repo default branch)")
     args = ap.parse_args(argv)
     if args.self_test:
         return run_self_test()
-    return run_live(args.path, args.repo, args.ref)
+    return run_live(args.path or default_probe_path(), args.repo, args.ref)
 
 
 if __name__ == "__main__":
