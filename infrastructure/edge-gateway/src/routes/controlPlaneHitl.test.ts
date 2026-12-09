@@ -38,6 +38,8 @@ function gateway(responses: Record<string, () => Response>) {
   return { calls, fetchImpl };
 }
 
+// exact origin match (substring/prefix checks can be fooled by e.g. gw.test.evil.example)
+const isGateway = (url: string) => new URL(url).origin === GATEWAY;
 const LIST = `GET ${GATEWAY}/api/admin/control-plane/hitl`;
 const queueOk = () => Response.json({ items: QUEUE, tickets: QUEUE, status: 'ok' });
 
@@ -67,7 +69,7 @@ describe('control-plane HITL via the gateway queue', () => {
     ]);
     // কোনো বানানো খালি তালিকা নয় — উৎসহীন ডোমেইন বাদ।
     expect(body.plans).toBeUndefined();
-    expect(gw.calls.filter((c) => c.url.startsWith(GATEWAY))).toEqual([
+    expect(gw.calls.filter((c) => isGateway(c.url))).toEqual([
       expect.objectContaining({ method: 'GET', url: `${GATEWAY}/api/admin/control-plane/hitl`, auth: 'Bearer admin-jwt' }),
     ]);
   });
@@ -110,7 +112,7 @@ describe('control-plane HITL via the gateway queue', () => {
   it('rejects a resolve without an explicit decision before touching the gateway', async () => {
     const gw = gateway({});
     expect((await call(gw.fetchImpl, 'hitl/h1/resolve', 'POST', { decision: 'maybe' })).status).toBe(400);
-    expect(gw.calls.filter((c) => c.url.startsWith(GATEWAY))).toEqual([]);
+    expect(gw.calls.filter((c) => isGateway(c.url))).toEqual([]);
   });
 
   it('maps sparse records without inventing values the UI would trust', () => {
