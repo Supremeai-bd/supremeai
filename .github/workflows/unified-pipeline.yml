@@ -2997,6 +2997,12 @@ jobs:
       - uses: ./.github/actions/enforce-lf
       - name: Install queue parser
         run: python3 -m pip install 'PyYAML==6.0.3'
+      - name: Heal generated-file-only merge conflicts (main's copy; real conflicts untouched)
+        # বাংলা (২০২৬-১২-০৯): _INDEX.md-এর timestamp/count header-এ একসাথে বহু PR conflict করত।
+        # শুধু git চলে, PR-এর কোড নয়; অন্য কোনো ফাইলে conflict থাকলে কিছুই push হয় না। ব্যর্থতা queue থামায় না।
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ci/heal_generated_conflicts.py --repo "$GITHUB_REPOSITORY" || echo "::warning::generated-conflict heal skipped"
       - name: Reconcile PR queue, sync queue:rank-N labels & auto-consolidate Rank 3+ into Rank 2
         # বাংলা: Rank 3+ fold; follower drain নিষ্ক্রিয়, কনফ্লিক্টে queue:needs-fix।
         uses: ./.github/actions/sync-pr-queue
