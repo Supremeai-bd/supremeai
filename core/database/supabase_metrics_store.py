@@ -11,6 +11,7 @@ from typing import Any
 
 from core.monitoring.logging_config import logger
 
+from .supabase_query_helpers import service_insert, service_upsert, service_write
 from .supabase_retry import _apply_retries_to_public_methods
 
 
@@ -31,17 +32,9 @@ class MetricsStoreMixin:
 
     def append_learning_event(self, event: dict[str, Any]) -> bool:
         """Insert a single learning_events row. Returns True on success."""
-        client = self.service_client
-        if not client:
-            return False
-        row = dict(event or {})
-        row.setdefault("ts", datetime.now(UTC).isoformat())
-        try:
-            client.table("learning_events").insert(row).execute()
-            return True
-        except Exception as e:
-            logger.warning(f"append_learning_event failed: {e}")
-            return False
+        return service_insert(
+            self.service_client, "append_learning_event", "learning_events", event, stamp="ts"
+        )
 
     def append_learning_events(self, events: list[dict[str, Any]]) -> int:
         """Batch-insert learning_events rows in chunks of 100.
@@ -105,17 +98,9 @@ class MetricsStoreMixin:
 
     def append_feedback_event(self, feedback: dict[str, Any]) -> bool:
         """Insert a single feedback_events row (categorical feedback only)."""
-        client = self.service_client
-        if not client:
-            return False
-        row = dict(feedback or {})
-        row.setdefault("ts", datetime.now(UTC).isoformat())
-        try:
-            client.table("feedback_events").insert(row).execute()
-            return True
-        except Exception as e:
-            logger.warning(f"append_feedback_event failed: {e}")
-            return False
+        return service_insert(
+            self.service_client, "append_feedback_event", "feedback_events", feedback, stamp="ts"
+        )
 
     def get_feedback_events(
         self, limit: int = 100, hours: int | None = None
@@ -136,17 +121,8 @@ class MetricsStoreMixin:
 
     def upsert_provider_metric(self, row: dict[str, Any]) -> bool:
         """Upsert into provider_metrics on UNIQUE (window_start, provider, model)."""
-        client = self.service_client
-        if not client:
-            return False
-        try:
-            client.table("provider_metrics").upsert(
-                dict(row), on_conflict="window_start,provider,model"
-            ).execute()
-            return True
-        except Exception as e:
-            logger.warning(f"upsert_provider_metric failed: {e}")
-            return False
+        client, key = self.service_client, "window_start,provider,model"
+        return service_upsert(client, "upsert_provider_metric", "provider_metrics", row, key)
 
     def get_provider_metrics(self, hours: int = 24) -> list[dict[str, Any]]:
         client = self.service_client
@@ -168,30 +144,13 @@ class MetricsStoreMixin:
 
     def upsert_skill_metric(self, row: dict[str, Any]) -> bool:
         """Upsert into skill_metrics on UNIQUE (window_start, skill_id)."""
-        client = self.service_client
-        if not client:
-            return False
-        try:
-            client.table("skill_metrics").upsert(
-                dict(row), on_conflict="window_start,skill_id"
-            ).execute()
-            return True
-        except Exception as e:
-            logger.warning(f"upsert_skill_metric failed: {e}")
-            return False
+        client, key = self.service_client, "window_start,skill_id"
+        return service_upsert(client, "upsert_skill_metric", "skill_metrics", row, key)
 
     def append_fitness_snapshot(self, row: dict[str, Any]) -> bool:
-        client = self.service_client
-        if not client:
-            return False
-        snapshot = dict(row or {})
-        snapshot.setdefault("ts", datetime.now(UTC).isoformat())
-        try:
-            client.table("fitness_snapshots").insert(snapshot).execute()
-            return True
-        except Exception as e:
-            logger.warning(f"append_fitness_snapshot failed: {e}")
-            return False
+        return service_insert(
+            self.service_client, "append_fitness_snapshot", "fitness_snapshots", row, stamp="ts"
+        )
 
     def get_fitness_snapshots(
         self, subject_type: str, subject_id: str, limit: int = 50
@@ -246,25 +205,23 @@ class MetricsStoreMixin:
         }
         if reviewed_by is not None:
             update["reviewed_by"] = reviewed_by
-        try:
-            client.table("improvement_proposals").update(update).eq("id", proposal_id).execute()
-            return True
-        except Exception as e:
-            logger.warning(f"update_improvement_proposal_status failed: {e}")
-            return False
+        return service_write(
+            client,
+            "update_improvement_proposal_status",
+            lambda: client.table("improvement_proposals")
+            .update(update)
+            .eq("id", proposal_id)
+            .execute(),
+        )
 
     def insert_improvement_run(self, row: dict[str, Any]) -> bool:
-        client = self.service_client
-        if not client:
-            return False
-        run = dict(row or {})
-        run.setdefault("created_at", datetime.now(UTC).isoformat())
-        try:
-            client.table("improvement_runs").insert(run).execute()
-            return True
-        except Exception as e:
-            logger.warning(f"insert_improvement_run failed: {e}")
-            return False
+        return service_insert(
+            self.service_client,
+            "insert_improvement_run",
+            "improvement_runs",
+            row,
+            stamp="created_at",
+        )
 
     def get_improvement_proposals(
         self, status: str | None = None, limit: int = 50

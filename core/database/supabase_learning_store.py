@@ -10,6 +10,7 @@ from typing import Any
 
 from core.monitoring.logging_config import logger
 
+from .supabase_query_helpers import active_rows_by_priority, all_rows, first_row
 from .supabase_retry import _apply_retries_to_public_methods
 
 
@@ -74,21 +75,16 @@ class LearningStoreMixin:
         status: str,
         created_at: str,
     ) -> Any | None:
-        if not self.client:
-            return None
-        try:
-            entry = {
-                "skill_name": skill_name,
-                "source_pattern": source_pattern,
-                "generated_code": generated_code,
-                "status": status,
-                "created_at": created_at,
-            }
-            res = self.client.table("skill_proposals").insert(entry).execute()
-            return res.data[0] if res.data else None
-        except Exception as e:
-            logger.exception(f"Supabase operation error: {e}")
-            return None
+        entry = {
+            "skill_name": skill_name,
+            "source_pattern": source_pattern,
+            "generated_code": generated_code,
+            "status": status,
+            "created_at": created_at,
+        }
+        return first_row(
+            self.client, lambda: self.client.table("skill_proposals").insert(entry).execute()
+        )
 
     def insert_feedback(
         self,
@@ -98,21 +94,16 @@ class LearningStoreMixin:
         user_rating: float,
         created_at: str,
     ) -> Any | None:
-        if not self.client:
-            return None
-        try:
-            entry = {
-                "session_id": session_id,
-                "query": query,
-                "retrieved_chunks": retrieved_chunks,
-                "user_rating": user_rating,
-                "created_at": created_at,
-            }
-            res = self.service_client.table("feedback_loop").insert(entry).execute()
-            return res.data[0] if res.data else None
-        except Exception as e:
-            logger.exception(f"Supabase operation error: {e}")
-            return None
+        entry = {
+            "session_id": session_id,
+            "query": query,
+            "retrieved_chunks": retrieved_chunks,
+            "user_rating": user_rating,
+            "created_at": created_at,
+        }
+        return first_row(
+            self.client, lambda: self.service_client.table("feedback_loop").insert(entry).execute()
+        )
 
     def append_evolution_log(self, entry: dict[str, Any]) -> Any | None:
         # বাংলা মন্তব্য: evolution_logs একটা RLS-protected audit টেবিল, ইচ্ছাকৃতভাবে
@@ -129,31 +120,20 @@ class LearningStoreMixin:
             from datetime import UTC, datetime
 
             entry["created_at"] = datetime.now(UTC).isoformat()
-        try:
-            res = client.table("evolution_logs").insert(entry).execute()
-            return res.data[0] if res.data else None
-        except Exception as e:
-            logger.exception(f"Supabase operation error: {e}")
-            return None
+        return first_row(client, lambda: client.table("evolution_logs").insert(entry).execute())
 
     def get_evolution_logs(self, limit: int = 200) -> list[dict[str, Any]]:
         # বাংলা মন্তব্য: এই টেবিলে কোনো SELECT policy নেই (RLS ON + 0 policies),
         # তাই পড়ার সময়ও service_client ব্যবহার করা হচ্ছে।
         client = self.service_client
-        if not client:
-            return []
-        try:
-            res = (
-                client.table("evolution_logs")
-                .select("*")
-                .order("created_at", desc=True)
-                .limit(limit)
-                .execute()
-            )
-            return res.data or []  # type: ignore
-        except Exception as e:
-            logger.exception(f"Supabase operation error: {e}")
-            return []
+        return all_rows(
+            client,
+            lambda: client.table("evolution_logs")
+            .select("*")
+            .order("created_at", desc=True)
+            .limit(limit)
+            .execute(),
+        )
 
     # --- Usage Metrics ---
     def upsert_usage_metric(self, data: dict) -> Any | None:
@@ -163,96 +143,34 @@ class LearningStoreMixin:
         # the already-initialized service-role client, while retaining the
         # public client as a local/degraded fallback.
         client = self.service_client or self.client
-        if not client:
-            return None
-        try:
-            res = client.table("usage_metrics").upsert(data).execute()
-            return res.data[0] if res.data else None
-        except Exception as e:
-            logger.exception(f"Supabase operation error: {e}")
-            return None
+        return first_row(client, lambda: client.table("usage_metrics").upsert(data).execute())
 
     # --- Skills Registry DB integration ---
     def upsert_db_skill(self, data: dict) -> Any | None:
-        if not self.client:
-            return None
-        try:
-            res = self.client.table("skills").upsert(data).execute()
-            return res.data[0] if res.data else None
-        except Exception as e:
-            logger.exception(f"Supabase operation error: {e}")
-            return None
+        return first_row(self.client, lambda: self.client.table("skills").upsert(data).execute())
 
     def get_db_skill(self, name: str) -> Any | None:
-        if not self.client:
-            return None
-        try:
-            res = self.client.table("skills").select("*").eq("name", name).execute()
-            return res.data[0] if res.data else None
-        except Exception as e:
-            logger.exception(f"Supabase operation error: {e}")
-            return None
+        return first_row(
+            self.client, lambda: self.client.table("skills").select("*").eq("name", name).execute()
+        )
 
     def get_all_db_skills(self) -> list[dict]:
-        if not self.client:
-            return []
-        try:
-            res = self.client.table("skills").select("*").execute()
-            return res.data or []  # type: ignore
-        except Exception as e:
-            logger.exception(f"Supabase operation error: {e}")
-            return []
+        return all_rows(self.client, lambda: self.client.table("skills").select("*").execute())
 
     # --- Guardrails DB integration ---
     def upsert_db_guardrail(self, data: dict) -> Any | None:
-        if not self.client:
-            return None
-        try:
-            res = self.client.table("guardrails").upsert(data).execute()
-            return res.data[0] if res.data else None
-        except Exception as e:
-            logger.exception(f"Supabase operation error: {e}")
-            return None
+        return first_row(
+            self.client, lambda: self.client.table("guardrails").upsert(data).execute()
+        )
 
     def get_db_guardrails(self) -> list[dict]:
-        if not self.client:
-            return []
-        try:
-            res = (
-                self.client.table("guardrails")
-                .select("*")
-                .eq("is_active", True)
-                .order("priority", desc=False)
-                .execute()
-            )
-            return res.data or []  # type: ignore
-        except Exception as e:
-            logger.exception(f"Supabase operation error: {e}")
-            return []
+        return active_rows_by_priority(self.client, "guardrails")
 
     # --- Provider Configs DB integration ---
     def upsert_db_provider_config(self, data: dict) -> Any | None:
-        if not self.client:
-            return None
-        try:
-            res = self.client.table("provider_configs").upsert(data).execute()
-            return res.data[0] if res.data else None
-        except Exception as e:
-            logger.exception(f"Supabase operation error: {e}")
-            return None
+        return first_row(
+            self.client, lambda: self.client.table("provider_configs").upsert(data).execute()
+        )
 
     def get_db_provider_configs(self) -> list[dict]:
-        if not self.client:
-            return []
-        try:
-            res = (
-                self.client.table("provider_configs")
-                .select("*")
-                .eq("is_active", True)
-                .order("priority", desc=False)
-                .execute()
-            )
-            return res.data or []  # type: ignore
-        except Exception as e:
-            logger.exception(f"Supabase operation error: {e}")
-            return []
+        return active_rows_by_priority(self.client, "provider_configs")

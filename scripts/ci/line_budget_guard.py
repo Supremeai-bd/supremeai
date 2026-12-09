@@ -52,8 +52,8 @@ BUDGETS: dict[str, int] = {
     # hotspot-চুক্তি সহ)।
     "scripts/ci/architecture_gap_guardian.py": 2103,
     # বাংলা: DDL (supabase_ddl_*.py), retry wrapper (supabase_retry.py) ও repository mixin
-    # (supabase_*_store.py) আলাদা হওয়ার পর 1902 → 504 (ratchet)।
-    "core/database/supabase_client.py": 504,
+    # (supabase_*_store.py) আলাদা হওয়ার পর 1902 → 495 (ratchet); একই try/except ব্লক supabase_query_helpers.py-তে একীভূত।
+    "core/database/supabase_client.py": 495,
     "infrastructure/mcp-control-plane/src/http_server.ts": 1773,
 }
 
