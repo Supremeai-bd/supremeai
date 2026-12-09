@@ -1,0 +1,65 @@
+name: Select GitHub Token from 4-Way Pool
+description: Probes 3 GitHub Apps + PAT + GITHUB_TOKEN and rotates GH_TOKEN before 95% rate-limit exhaustion.
+inputs:
+  app_1_id:
+    description: GitHub App 1 ID
+    required: false
+    default: ""
+  app_1_installation_id:
+    description: GitHub App 1 Installation ID
+    required: false
+    default: ""
+  app_1_private_key:
+    description: GitHub App 1 Private Key PEM
+    required: false
+    default: ""
+  app_2_id:
+    description: GitHub App 2 ID
+    required: false
+    default: ""
+  app_2_installation_id:
+    description: GitHub App 2 Installation ID
+    required: false
+    default: ""
+  app_2_private_key:
+    description: GitHub App 2 Private Key PEM
+    required: false
+    default: ""
+  app_3_id:
+    description: GitHub App 3 ID
+    required: false
+    default: ""
+  app_3_installation_id:
+    description: GitHub App 3 Installation ID
+    required: false
+    default: ""
+  app_3_private_key:
+    description: GitHub App 3 Private Key PEM
+    required: false
+    default: ""
+  pat:
+    description: Fallback Personal Access Token
+    required: false
+    default: ""
+  fallback_token:
+    description: Default github.token fallback
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Select healthiest GitHub token (<95% rate limit)
+      shell: bash
+      env:
+        GITHUB_APP_ID: ${{ inputs.app_1_id }}
+        GITHUB_APP_INSTALLATION_ID: ${{ inputs.app_1_installation_id }}
+        GITHUB_APP_PRIVATE_KEY: ${{ inputs.app_1_private_key }}
+        GITHUB_APP_2_ID: ${{ inputs.app_2_id }}
+        GITHUB_APP_2_INSTALLATION_ID: ${{ inputs.app_2_installation_id }}
+        GITHUB_APP_2_PRIVATE_KEY: ${{ inputs.app_2_private_key }}
+        GITHUB_APP_3_ID: ${{ inputs.app_3_id }}
+        GITHUB_APP_3_INSTALLATION_ID: ${{ inputs.app_3_installation_id }}
+        GITHUB_APP_3_PRIVATE_KEY: ${{ inputs.app_3_private_key }}
+        SELF_HEAL_PAT: ${{ inputs.pat }}
+        GITHUB_TOKEN: ${{ inputs.fallback_token }}
+      run: python3 "${{ github.action_path }}/../../../scripts/ci/gh_token_pool.py" --github-env
