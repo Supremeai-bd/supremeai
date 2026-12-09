@@ -1640,8 +1640,8 @@ jobs:
     needs: [resolve-execution-tier, service-health, guardian-preflight, fatal-gate, fast-gate,
             runtime-readiness, render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback, render-heavy-gate-emergency, local-failure-cloud-rerun,
             cancel-on-tier1-fail, sync-needs-fix-on-heavy-fail, verify-pr, ai-evaluate-and-approve, owner-review-hold, merge-verified-pr,
-            queue-advance, recovery-restore-rank, codeql, deploy-and-verify, deploy-render-services, rollback-resolve-targets,
-            rollback, render-mesh-parity, no-render-deploy, sync-ui-source, deploy-cloudflare,
+            queue-advance, recovery-restore-rank, codeql, deploy-and-verify, deploy-render-services, cd-rollback,
+            render-mesh-parity, no-render-deploy, sync-ui-source, deploy-cloudflare,
             deploy-vercel, edge-gateway-gate, syntax-and-governance-gate,
             sync-deployment-config-check, sync-public-endpoints, cleanup-pipeline-logs, public-mirror-sync, sync-cross-repo-patches,
             regenerate-architecture-gap-baseline, auto-update-open-prs, sync-collective-ai-knowledge]
@@ -1887,207 +1887,15 @@ jobs:
   # ব্যবহার: gh workflow run unified-pipeline.yml --ref main -f rollback_service=api \
   #            -f rollback_target_sha=<sha> -f rollback_reason="..."   (Runbook: docs/runbooks/rollback.md)
   # =========================================================================
-  rollback-resolve-targets:
-    # hierarchy-exception: manual emergency rollback lane (dispatch-only; never planned from a diff)
-    name: "Rollback: resolve targets"
+  cd-rollback:
+    name: "CD Rollback"
     if: github.event_name == 'workflow_dispatch' && inputs.rollback_service != 'none'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    # বাংলা: আগের deploy-rollback.yml-এর মতোই environment নেই — non-main dispatch এখানে স্পষ্ট ত্রুটি দেয়।
-    permissions:
-      contents: read
-    outputs:
-      matrix: ${{ steps.matrix.outputs.matrix }}
-      previous_sha: ${{ steps.previous.outputs.sha }}
-      # বাংলা (#1468): `steps.*` শুধু নিজের job-এ দৃশ্যমান — rollback job-এ resolved SHA
-      # পৌঁছাতে job output বাধ্যতামূলক।
-      target_sha: ${{ steps.resolve-sha.outputs.resolved }}
-    steps:
-      - name: Validate dispatch ref, target SHA and reason
-        env:
-          DISPATCH_REF: ${{ github.ref }}
-          TARGET_SHA: ${{ inputs.rollback_target_sha }}
-          REASON: ${{ inputs.rollback_reason }}
-        run: |
-          set -euo pipefail
-          if [ "$DISPATCH_REF" != refs/heads/main ]; then
-            echo "::error::Dispatch rollbacks from main only."
-            exit 1
-          fi
-          if [ -z "$TARGET_SHA" ]; then
-            echo "::error::rollback_target_sha must not be empty."
-            exit 1
-          fi
-          if [ -z "$REASON" ]; then
-            echo "::error::rollback_reason must not be empty (audit trail)."
-            exit 1
-          fi
-          echo "Target ref accepted for resolution: $TARGET_SHA"
-
-      - name: Record previous SHA (main HEAD at dispatch)
-        id: previous
-        env:
-          GITHUB_SHA_ENV: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          echo "sha=$GITHUB_SHA_ENV" >> "$GITHUB_OUTPUT"
-          echo "Previous SHA (main HEAD at dispatch): $GITHUB_SHA_ENV"
-
-      - name: Checkout canonical registry from dispatch main
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Resolve target ref to full commit SHA
-        id: resolve-sha
-        env:
-          TARGET_SHA: ${{ inputs.rollback_target_sha }}
-        run: |
-          set -euo pipefail
-          RESOLVED=$(git rev-parse "$TARGET_SHA^{commit}" 2>/dev/null || git rev-parse "$TARGET_SHA" 2>/dev/null || true)
-          if [ -z "$RESOLVED" ] || ! printf '%s' "$RESOLVED" | grep -Eq '^[0-9a-fA-F]{40}$'; then
-            echo "::error::rollback_target_sha could not be resolved to a full 40-char commit SHA (got '${TARGET_SHA}')."
-            exit 1
-          fi
-          echo "resolved=$RESOLVED" >> "$GITHUB_OUTPUT"
-          echo "Resolved target SHA: $RESOLVED"
-
-      - name: Install service registry parser
-        run: python -m pip install 'PyYAML==6.0.3'
-
-      - name: Build rollback matrix from the forward deploy registry
-        id: matrix
-        env:
-          SERVICE: ${{ inputs.rollback_service }}
-          RENDER_API_SERVICE_ID: ${{ vars.RENDER_API_SERVICE_ID }}
-          RENDER_SCRAPER_SERVICE_ID: ${{ vars.RENDER_SCRAPER_SERVICE_ID || vars.RENDER_BROWSER_SERVICE_ID }}
-          RENDER_MCP_SERVICE_ID: ${{ vars.RENDER_MCP_SERVICE_ID }}
-          RENDER_BRAIN_SERVICE_ID: ${{ vars.RENDER_BRAIN_SERVICE_ID }}
-          RENDER_CI_RUNNER_SERVICE_ID: ${{ vars.RENDER_CI_RUNNER_SERVICE_ID }}
-        run: |
-          case "$SERVICE" in
-            api) targets=api ;;
-            browser) targets=scraper ;;
-            mcp-tower) targets=mcp ;;
-            core) targets=core ;;
-            brain) targets=brain ;;
-            all) targets=api,scraper,mcp ;;
-            *) echo "::error::Unsupported rollback service."; exit 1 ;;
-          esac
-          python scripts/ci/plan_render_deploys.py --force --targets "$targets" --require-configured
-
-  rollback:
-    # hierarchy-exception: manual emergency rollback lane (dispatch-only; never planned from a diff)
-    name: "Roll back ${{ matrix.service }}"
-    needs: rollback-resolve-targets
-    if: github.event_name == 'workflow_dispatch' && inputs.rollback_service != 'none' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    # বাংলা (#1468): `production`-এ এখন required reviewer নেই — তাই এটা নিজে approval gate নয়।
-    # reviewer যোগ হলে প্রতিটি rollback leg অনুমোদনের অপেক্ষা করবে; auto-dispatch opt-in
-    # (vars.AUTO_ROLLBACK_ENABLED) — দেখুন deploy-render-services।
-    environment: production
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.rollback-resolve-targets.outputs.matrix) }}
-    concurrency:
-      group: render-service-${{ matrix.service_id }}
-      cancel-in-progress: false
-    steps:
-      # The target SHA is data for Render, not executable verification policy.
-      - name: Checkout the main revision that dispatched this workflow
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Validate that the target SHA is an ancestor of dispatch main
-        env:
-          TARGET_SHA: ${{ needs.rollback-resolve-targets.outputs.target_sha }}
-        run: |
-          set -euo pipefail
-          # বাংলা (#1468): ফাঁকা SHA মানে wiring বাগ — অস্পষ্ট "not an ancestor" নয়, স্পষ্ট ত্রুটি।
-          if [ -z "$TARGET_SHA" ]; then
-            echo "::error::Resolved target SHA did not reach the rollback job (rollback-resolve-targets output empty)."
-            exit 1
-          fi
-          if ! git merge-base --is-ancestor "$TARGET_SHA" HEAD; then
-            echo "::error::Target ${TARGET_SHA} is not an ancestor of dispatch main."
-            exit 1
-          fi
-          echo "Target ${TARGET_SHA} is on main ✓"
-
-      - name: Trigger the rollback deploy and poll to a terminal state
-        id: deploy
-        env:
-          RENDER_SERVICE_ID: ${{ matrix.service_id }}
-          RENDER_HEALTH_PATH: ${{ matrix.health_path }}
-          EXPECTED_SHA: ${{ needs.rollback-resolve-targets.outputs.target_sha }}
-          REQUIRE_EXPECTED_SHA: "1"
-          RENDER_WAIT_TIMEOUT_SECONDS: "600"
-          RENDER_API_KEY: ${{ secrets[matrix.api_key_env] || secrets[matrix.api_key_alias_env] }}
-        run: python scripts/ci/render_trigger_deploy.py
-
-      - name: Verify the rollback landed (source revision, not only health)
-        id: attest
-        env:
-          RENDER_DEPLOY_ID: ${{ steps.deploy.outputs.deploy_id }}
-          RENDER_SERVICE_ID: ${{ matrix.service_id }}
-          EXPECTED_SHA: ${{ needs.rollback-resolve-targets.outputs.target_sha }}
-          RELEASE_URL: ${{ steps.deploy.outputs.release_url }}
-          RENDER_API_KEY: ${{ secrets[matrix.api_key_env] || secrets[matrix.api_key_alias_env] }}
-          ORIGIN_VERIFY_KEY: ${{ secrets.ORIGIN_VERIFY_KEY }}
-        run: python scripts/ci/render_deploy_attestation.py
-
-      - name: Canary for the rollback service
-        id: canary
-        if: ${{ !cancelled() && steps.deploy.outputs.health_url != '' }}
-        env:
-          RENDER_SERVICE_NAME: ${{ matrix.service }}
-          RENDER_CANARY_URL: ${{ steps.deploy.outputs.health_url }}
-        run: python scripts/ci/render_canary.py
-
-      - name: Post rollback summary
-        if: always()
-        env:
-          SERVICE: ${{ matrix.service }}
-          PREVIOUS_SHA: ${{ needs.rollback-resolve-targets.outputs.previous_sha }}
-          TARGET_SHA: ${{ needs.rollback-resolve-targets.outputs.target_sha }}
-          REASON: ${{ inputs.rollback_reason }}
-          OPERATOR: ${{ github.actor }}
-          OUTCOME: ${{ job.status }}
-          DEPLOY: ${{ steps.deploy.outputs.deploy_status || steps.deploy.outcome }}
-          DEPLOY_ID: ${{ steps.deploy.outputs.deploy_id }}
-          ATTESTATION: ${{ steps.attest.outputs.release_status || steps.attest.outcome }}
-          CANARY: ${{ steps.canary.outcome }}
-        run: |
-          set -euo pipefail
-          # Keep the summary table intact even if the reason contains pipes/newlines.
-          reason="$(printf '%s' "$REASON" | tr '\n' ' ' | tr '|' '/')"
-
-          {
-            echo "## Rollback: ${SERVICE} (\`${SERVICE}\`)"
-            echo ""
-            echo "| Field | Value |"
-            echo "| --- | --- |"
-            echo "| Service | \`${SERVICE}\` |"
-            echo "| Previous SHA (main HEAD at dispatch) | \`${PREVIOUS_SHA}\` |"
-            echo "| Rolled back to | \`${TARGET_SHA}\` |"
-            echo "| Reason | ${reason} |"
-            echo "| Operator | @${OPERATOR} |"
-            echo "| Outcome | ${OUTCOME} |"
-            echo ""
-            echo "Database migrations are NOT reverted by this workflow (see docs/runbooks/rollback.md)."
-            echo "- Deploy: $DEPLOY (${DEPLOY_ID:-no deploy ID})"
-            echo "- Release attestation: $ATTESTATION"
-            echo "- Health canary: $CANARY"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-          echo "::notice title=Rollback ${SERVICE} (${OUTCOME})::previous=${PREVIOUS_SHA} target=${TARGET_SHA} operator=@${OPERATOR} reason=${reason}"
+    uses: ./.github/workflows/_cd-rollback.yml
+    with:
+      rollback_service: ${{ inputs.rollback_service }}
+      rollback_target_sha: ${{ inputs.rollback_target_sha }}
+      rollback_reason: ${{ inputs.rollback_reason }}
+    secrets: inherit
 
   render-mesh-parity:
     name: "Mesh parity gate — every Render service vs its path-expected SHA"

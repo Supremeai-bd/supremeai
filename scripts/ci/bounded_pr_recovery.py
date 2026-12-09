@@ -12,7 +12,8 @@ import argparse
 import json
 import os
 import re
-import subprocess
+import shutil
+import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from typing import Any
 
@@ -96,8 +97,16 @@ def plan_recovery(
     }
 
 
+def _gh() -> str:
+    # বাংলা: bandit B607 — partial path নয়, PATH থেকে পুরো পথ; না পেলে CalledProcessError-এর মতোই ব্যর্থ।
+    path = shutil.which("gh")
+    if not path:
+        raise subprocess.CalledProcessError(127, ["gh"], stderr="gh CLI not found on PATH")
+    return path
+
+
 def _gh_json(args: list[str]) -> Any:
-    res = subprocess.run(["gh", *args], capture_output=True, text=True, check=True)
+    res = subprocess.run([_gh(), *args], capture_output=True, text=True, check=True)  # nosec B603 - list-argv, shell=False
     return json.loads(res.stdout or "[]")
 
 
@@ -105,7 +114,7 @@ def _gh_run(args: list[str], *, dry_run: bool) -> None:
     if dry_run:
         print(f"[dry-run] gh {' '.join(args)}")
         return
-    subprocess.run(["gh", *args], capture_output=True, text=True, check=True)
+    subprocess.run([_gh(), *args], capture_output=True, text=True, check=True)  # nosec B603 - list-argv, shell=False
 
 
 def _fetch_held_prs(repo: str) -> list[dict[str, Any]]:
