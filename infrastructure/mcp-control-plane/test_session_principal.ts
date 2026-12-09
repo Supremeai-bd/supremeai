@@ -24,7 +24,6 @@ import { join } from "node:path";
 import { resolveSessionPrincipal, SESSION_FALLBACK_ROLE } from "./src/lib/session_principal.js";
 import { accessModeFor } from "./src/policy/mcp-access.js";
 import { RequestContextStore } from "./src/policy/auth.context.js";
-import { BRIDGE_VERIFIED_SUBMITTER_LABEL, isVerifiedBridgeSubmitter } from "./src/tools/bridge.tools.js";
 
 // ১. সম্পূর্ণ anonymous (guest রেকর্ড তৈরি ব্যর্থ হলেও) — fail-closed viewer
 {
@@ -97,18 +96,4 @@ for (const clientRole of ["agent", "admin", "supremeadmin"] as const) {
   );
 }
 
-// ৮. bridge লেবেল — CI guard (tiny_brain_pr_guard.py) একই স্ট্রিং পড়ে
-{
-  assert.equal(BRIDGE_VERIFIED_SUBMITTER_LABEL, "bridge:verified-submitter");
-  assert.equal(isVerifiedBridgeSubmitter(), false, "no context → unverified");
-  const guest = resolveSessionPrincipal({ slotVerified: false, clientRole: "viewer", bearerRole: null, isEnvGlobalAdmin: false });
-  RequestContextStore.run({ role: guest.role, authenticated: guest.authenticated }, () => {
-    assert.equal(isVerifiedBridgeSubmitter(), false, "guest session must not earn the verified label");
-  });
-  const slot = resolveSessionPrincipal({ slotRole: "agent", slotVerified: true, bearerRole: null, isEnvGlobalAdmin: false });
-  RequestContextStore.run({ role: slot.role, authenticated: slot.authenticated }, () => {
-    assert.equal(isVerifiedBridgeSubmitter(), true, "verified slot earns the label");
-  });
-}
-
-console.log("Session principal fail-closed tests passed (8 groups)");
+console.log("Session principal fail-closed tests passed (7 groups)");

@@ -43,7 +43,7 @@ BUDGETS: dict[str, int] = {
     # The table's new home, budgeted from day one so it cannot grow back into
     # the module it was extracted from.
     "core/config_specs_data.py": 70,
-    "gateway/service/frontend_compat.py": 2278,
+    "gateway/service/frontend_compat.py": 1642,
 }
 
 def check_budgets() -> list[str]:
