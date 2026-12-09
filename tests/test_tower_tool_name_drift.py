@@ -112,7 +112,29 @@ ALLOWLISTED_PREFIXES: tuple[tuple[str, str], ...] = (
      "precisely to record retired names (#2493: self-consistent, out of scope)")),
     ("docs/",
      ("historical receipts/specs — the evidence trail is allowed to name the "
-     "past; the strict surface is code")),
+      "past; the strict surface is code")),
+    ("core/tests/tools/test_mcp_github_write.py",
+     ("tests of core/tools/mcp's OWN live registry names — "
+      "mcp_github_cicd.py registers name=github_create_issue/github_search_code "
+      "as that plane's live tools; the tests assert dispatch under those live "
+      "names (same doctrine as the core/tools/mcp/ self-allowlist)")),
+    ("core/tests/tools/test_mcp_github_write_tools.py",
+     ("same as test_mcp_github_write.py — MCP plane's own live registry "
+      "names asserted under their registered spellings")),
+    ("public-mirror/src/data/mcpAuditData.ts",
+     ("sample audit findings record historical observations verbatim "
+      "(evidence strings naming what a past probe saw) — the recorded past; "
+      "the strict surface is live code")),
+    ("public-mirror/src/data/towerAuditV1Data.ts",
+     ("same as mcpAuditData.ts — audit-record fixtures quote what the "
+      "recorded events actually said (recorded past)")),
+    ("public-mirror/src/shared/controlPlaneShared.test.ts",
+     ("categorizeTool compat contract — asserts prefix-to-category mapping "
+      "for documented name epochs incl. retired spellings (name-as-data, "
+      "same doctrine as the tower_name_tolerance ledger)")),
+    ("public-mirror/docs/",
+     ("mirror of the docs evidence trail — dated receipts name the recorded "
+      "past (same doctrine as docs/)")),
 )
 
 # Tracked text extensions scanned. Code + config + docs that carry wire

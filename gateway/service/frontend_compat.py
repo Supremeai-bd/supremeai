@@ -1241,7 +1241,7 @@ async def cp_mcp_tools(refresh: int = 0):
             {"name": "system_inspect", "description": "Inspect core subsystem and satellite connectivity", "category": "system"},
             {"name": "system_health", "description": "Audit cluster health, latency, and circuit breaker status", "category": "system"},
             {"name": "supabase_schema_inspect", "description": "Inspect Postgres RLS policies and table schema parity", "category": "database"},
-            {"name": "bridge_work_queue", "description": "Query autonomous bridge work orders and dispatch state", "category": "bridge"},
+            {"name": "bridge.work_queue", "description": "Query autonomous bridge work orders and dispatch state", "category": "bridge"},
             {"name": "codebase_graph_query", "description": "AST graph symbol resolution and dependency traversal", "category": "ast"},
             {"name": "devtools_audit", "description": "Headless Chrome DevTools Protocol Core Web Vitals audit", "category": "browser"},
         ],
