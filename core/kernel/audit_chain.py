@@ -18,8 +18,10 @@ Append-only চুক্তি: এই module কখনো UPDATE/DELETE ইস�
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
+import weakref
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -119,6 +121,29 @@ def _row_to_dict(event: MCPAuditEvent) -> dict[str, Any]:
     }
 
 
+# ── Per-tenant append serialisation ────────────────────────────────────────
+#
+# বাংলা: hash chain-এ append করতে হলে "আগের শেষ entry_hash কোনটা" জেনে তার উপরে
+# hash বানাতে হয় — অর্থাৎ read-then-write। দুইটা append একসাথে চললে দুটোই একই
+# prev_hash দেখে, আর চেইন fork করে (দুটো record-ই নিজেদের "genesis" ভাবে)। এটা
+# মাপা হয়েছে: ৫টা concurrent append → ২টা row, ২টোই prev_hash=""।
+#
+# Lock-টা module-level রাখা হয়েছে কারণ store instance একাধিক হতে পারে (di/test),
+# কিন্তু chain একটাই — tenant-স্পেসিফিক, tenant ভেদ করে দরকার নেই।
+# Single-process guarantee; multi-worker deployment-এ postgres-এর row lock লাগবে
+# (docs/governance/mcp_audit_retention.md-এ নোট করা)।
+_APPEND_LOCKS: "weakref.WeakValueDictionary[tuple[int, str], asyncio.Lock]" = weakref.WeakValueDictionary()
+
+
+def _append_lock(loop: asyncio.AbstractEventLoop, tenant_id: str) -> asyncio.Lock:
+    key = (id(loop), tenant_id)
+    lock = _APPEND_LOCKS.get(key)
+    if lock is None:
+        lock = asyncio.Lock()
+        _APPEND_LOCKS[key] = lock
+    return lock
+
+
 class MCPAuditChainStore:
     """Async, append-only, tenant-scoped hash-chain audit store (issue #928)."""
 
@@ -152,8 +177,14 @@ class MCPAuditChainStore:
         hitl_approver: str | None = None,
         server: str = "supremeai-mcp",
     ) -> dict[str, Any]:
-        """একটি event chain-এ append করে — কখনোই update/delete করে না।"""
-        async with self._session() as s:
+        """একটি event chain-এ append করে — কখনোই update/delete করে না।
+
+        Per-tenant lock-এর ভেতরে read-then-write চলে, তাই একই tenant-এর concurrent
+        append চেইন fork করতে পারে না। (নাহলে দুটো append একই ``prev_hash`` দেখে
+        আর chain-এর সুবিধা নষ্ট হয় — মাপা হয়েছে, উপরে দেখুন।)
+        """
+        lock = _append_lock(asyncio.get_running_loop(), tenant_id)
+        async with lock, self._session() as s:
             prev = ""
             last = (
                 await s.execute(

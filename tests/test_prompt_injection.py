@@ -8,7 +8,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from gateway.prompt_injection import detect_injection, is_safe, red_team_cases
+from core.security.prompt_injection import detect_injection, is_safe, red_team_cases
 
 
 def test_detects_ignore_previous():
