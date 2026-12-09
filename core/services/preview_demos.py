@@ -464,7 +464,7 @@ DEMOS: dict[str, DemoProject] = {
     "weather": DemoProject(
         slug="weather",
         title="Weather app",
-        summary="Live 5-day forecast (Open-Meteo, no API key) — React + TSX + Tailwind.",
+        summary="শহর সার্চ + ৫ দিনের পূর্বাভাস — React + TSX, Open-Meteo, কোনো API key নেই।",
         files=(
             ("index.html", _INDEX),
             ("src/main.tsx", _WEATHER_MAIN),
@@ -475,7 +475,7 @@ DEMOS: dict[str, DemoProject] = {
     "tasks": DemoProject(
         slug="tasks",
         title="Task board",
-        summary="Stateful to-do list with tags, filters and inline editing — React + TypeScript.",
+        summary="স্টেটফুল টাস্ক-বোর্ড: ট্যাগ, ফিল্টার, ইনলাইন এডিট — React + TypeScript।",
         files=(
             ("index.html", _INDEX),
             ("src/main.tsx", _TASKS_MAIN),
