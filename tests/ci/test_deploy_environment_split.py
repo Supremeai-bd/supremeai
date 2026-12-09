@@ -43,6 +43,7 @@ import pytest
 import yaml
 
 PIPELINE = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "unified-pipeline.yml"
+ROLLBACK = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "_cd-rollback.yml"
 GATE_JOB = "owner-review-hold"
 APPROVAL_ENV = "production-approval"
 SCOPING_ENV = "production"
@@ -53,7 +54,7 @@ APPROVAL_ALLOWLIST = {
     "deploy-render-services": SCOPING_ENV,   # production RENDER_API_KEY_*, main-only
     "deploy-cloudflare": SCOPING_ENV,        # env-scoped Cloudflare credentials, main-only
     "deploy-vercel": SCOPING_ENV,            # env-scoped Vercel credentials, main-only
-    # বাংলা: আগের deploy-rollback.yml এখন এখানে — dispatch-only (main), PR-এ কখনো চলে না।
+    # বাংলা: reusable `_cd-rollback.yml`-এর dispatch-only (main) job — PR-এ কখনো চলে না।
     "rollback": SCOPING_ENV,                  # production RENDER_API_KEY_*, dispatch-only
     "sync-ui-source": SCOPING_ENV,            # production Cloudflare/Pages credentials, main-only
 }
@@ -69,7 +70,9 @@ DEPLOY_JOBS = (
 
 @pytest.fixture(scope="module")
 def jobs() -> dict:
-    return yaml.safe_load(PIPELINE.read_text(encoding="utf-8"))["jobs"]
+    merged = dict(yaml.safe_load(PIPELINE.read_text(encoding="utf-8"))["jobs"])
+    merged.update(yaml.safe_load(ROLLBACK.read_text(encoding="utf-8"))["jobs"])
+    return merged
 
 
 @pytest.fixture(scope="module")

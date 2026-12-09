@@ -16,8 +16,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 PIPELINE = ROOT / ".github" / "workflows" / "unified-pipeline.yml"
-# বাংলা: rollback lane এখন unified-pipeline-এর `rollback-resolve-targets` + `rollback` job।
-ROLLBACK = PIPELINE
+# বাংলা: rollback lane এখন reusable `_cd-rollback.yml` (`unified-pipeline.yml` → `cd-rollback` দিয়ে কল হয়)।
+ROLLBACK = ROOT / ".github" / "workflows" / "_cd-rollback.yml"
 HEALTH = ROOT / "core" / "health_routes.py"
 
 
@@ -46,13 +46,13 @@ def test_deploy_wait_timeout_covers_free_tier_builds() -> None:
 def test_rollback_lane_knows_every_runtime_service() -> None:
     """rollback workflow-এর choice+case-এ runtime-সার্ভিস (core/brain) বাধ্যতামূলক —
     অনুপস্থিত থাকলে পাইপলাইনের অটো-রোলব্যাক dispatch invalid-choice-এ নীরব-ফেইল করে."""
-    wf = _load(ROLLBACK)
+    wf = _load(PIPELINE)
     dispatch = wf[True]["workflow_dispatch"]  # YAML: `on:` → key True
     options = dispatch["inputs"]["rollback_service"]["options"]
     for service in ("core", "brain"):
         assert service in options, f"rollback choice missing runtime service '{service}'"
     # resolve-targets জবের case-mapping-ও একই সার্ভিস চিনতে হবে
-    resolve_job = wf["jobs"]["rollback-resolve-targets"]["steps"]
+    resolve_job = _load(ROLLBACK)["jobs"]["rollback-resolve-targets"]["steps"]
     scripts = [
         (step or {}).get("run", "")
         for step in resolve_job
@@ -130,7 +130,7 @@ def test_auto_rollback_is_opt_in_pinned_and_uses_rollback_choices() -> None:
     assert "HEAD~1" not in run and "2>/dev/null ||" not in run, "dispatch errors must not be masked"
     assert "scraper) rollback_service=browser" in run
     assert "mcp) rollback_service=mcp-tower" in run
-    rollback_wf = _load(ROLLBACK)
+    rollback_wf = _load(PIPELINE)
     triggers = rollback_wf.get("on", rollback_wf.get(True))  # YAML 1.1: `on` → True
     options = set(triggers["workflow_dispatch"]["inputs"]["rollback_service"]["options"])
     assert {"api", "core", "brain", "browser", "mcp-tower"} <= options
@@ -144,13 +144,17 @@ def test_rollback_dispatch_is_exclusive_lane() -> None:
     পেছনে আটকে না, pending push-কেও cancel না করে); default `none` মানে সাধারণ রান।"""
     wf = _load(PIPELINE)
     jobs = wf["jobs"]
+    rollback_jobs = _load(ROLLBACK)["jobs"]
     inputs = wf[True]["workflow_dispatch"]["inputs"]
     assert inputs["rollback_service"]["default"] == "none"
     assert "'rollback'" in wf["concurrency"]["group"]
     lane = "github.event_name == 'workflow_dispatch' && inputs.rollback_service != 'none'"
-    assert jobs["rollback-resolve-targets"]["if"] == lane
-    assert jobs["rollback"]["if"] == lane + " && github.ref == 'refs/heads/main'"
-    assert jobs["rollback"]["needs"] == "rollback-resolve-targets"
+    assert jobs["cd-rollback"]["if"] == lane
+    assert jobs["cd-rollback"]["uses"] == "./.github/workflows/_cd-rollback.yml"
+    assert jobs["cd-rollback"]["secrets"] == "inherit"
+    assert rollback_jobs["rollback-resolve-targets"]["if"] == "inputs.rollback_service != 'none'"
+    assert rollback_jobs["rollback"]["if"] == "inputs.rollback_service != 'none' && github.ref == 'refs/heads/main'"
+    assert rollback_jobs["rollback"]["needs"] == "rollback-resolve-targets"
     # needs-chain ছাড়াই (বা always()/!cancelled() দিয়ে) dispatch-এ চলতে পারে এমন job — সবকটিতে guard।
     for name in ("resolve-execution-tier", "service-health", "render-mesh-parity",
                  "deploy-cloudflare", "deploy-vercel", "sync-deployment-config-check",
@@ -161,10 +165,10 @@ def test_rollback_dispatch_is_exclusive_lane() -> None:
 def test_job_budget_covers_polling_and_release_verification() -> None:
     # বাংলা মন্তব্য: শুধু polling budget বাড়ালে লাভ নেই; parent job আগে বন্ধ হতে পারবে না।
     # বাংলা মন্তব্য: ১২ মিনিটে pre-deploy snapshot, provider retry, poll overrun, attestation, canary ও checkout/report ধরি।
-    jobs = _load(PIPELINE)["jobs"]
+    pipeline_jobs = _load(PIPELINE)["jobs"]
+    rollback_jobs = _load(ROLLBACK)["jobs"]
     verification_margin_seconds = 720
-    for name in ("deploy-render-services", "rollback"):
-        job = jobs[name]
+    for name, job in (("deploy-render-services", pipeline_jobs["deploy-render-services"]), ("rollback", rollback_jobs["rollback"])):
         polling_seconds = sum(
             int(step["env"]["RENDER_WAIT_TIMEOUT_SECONDS"])
             for step in job["steps"]
@@ -182,11 +186,12 @@ def test_job_budget_covers_polling_and_release_verification() -> None:
 def test_rollback_warning_observer_is_readonly_and_cannot_gate_rollback() -> None:
     # বাংলা (#1493): rollback-এও reporting চলবে, কিন্তু production ক্ষমতা/গেট নেই।
     jobs = _load(PIPELINE)["jobs"]
+    rollback_jobs = _load(ROLLBACK)["jobs"]
     reporter = jobs["warning-summary"]
     # বাংলা: WAITING-triage gating (non-Rank-1 PR-এ skip) সহ — তবু always() দিয়ে শুরু
     assert reporter["if"].startswith("always()") and reporter["continue-on-error"] is True
     assert reporter["permissions"] == {"actions": "read", "checks": "read", "contents": "read"}
     assert "environment" not in reporter
     assert reporter["steps"][-1]["run"] == "python3 scripts/ci/workflow_annotation_summary.py"
-    assert "warning-summary" not in jobs["rollback"]["needs"]
-    assert "warning-summary" not in jobs["rollback-resolve-targets"].get("needs", [])
+    assert "warning-summary" not in rollback_jobs["rollback"]["needs"]
+    assert "warning-summary" not in rollback_jobs["rollback-resolve-targets"].get("needs", [])

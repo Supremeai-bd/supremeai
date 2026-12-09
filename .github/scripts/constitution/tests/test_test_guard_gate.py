@@ -53,6 +53,26 @@ class EvaluateTestGuardTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("deleted", reason)
 
+    def test_deleted_test_named_tool_outside_tests_passes(self):
+        tool = _file("scripts/analysis/test_coverage_mapper.py", status="removed",
+                     removed=["def main():", "    return 0"])
+        ok, reason = self.check([tool])
+        self.assertTrue(ok, reason)
+
+    def test_deleted_test_named_file_with_tests_outside_tests_blocks(self):
+        for body in ("def test_x(): ...", "    async def test_y(): ...", "class TestThing:"):
+            ok, reason = self.check([_file("scripts/ci/test_guard.py", status="removed", removed=[body])])
+            self.assertFalse(ok, body)
+            self.assertIn("scripts/ci/test_guard.py", reason)
+
+    def test_deleted_test_named_file_without_patch_fails_closed(self):
+        ok, _ = self.check([_file("scripts/ci/test_guard.py", status="removed", patch=None)])
+        self.assertFalse(ok)
+
+    def test_deleted_file_in_tests_dir_blocks_even_without_test_defs(self):
+        ok, _ = self.check([_file("tests/test_helpers.py", status="removed", removed=["X = 1"])])
+        self.assertFalse(ok)
+
     def test_allowlisted_deletion_passes(self):
         policy = {**POLICY, "allow_deleted_paths": ["tests/test_dead_*.py"]}
         ok, _ = self.check([_file("tests/test_dead_script.py", status="removed")], policy)
