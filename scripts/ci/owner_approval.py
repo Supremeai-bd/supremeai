@@ -8,7 +8,7 @@
      কেন admin লাগবে তার তালিকা একটি মন্তব্যে, তারপর `bundle`।
   2. `bundle`: একাধিক অপেক্ষমাণ admin PR থাকলে সবচেয়ে পুরনোটায় বাকিগুলো fold
      (pr_queue_consolidation.fold_branch) → একটিই PR, একবার Approve।
-  3. org owner PR-এর "Approve" বাটন চাপলে owner-approval.yml → `approved`:
+  3. org owner PR-এর "Approve" বাটন চাপলে pr-queue-controller.yml → `approved`:
      approver allowlist-এ আছে কি না দেখে লেবেল সরায় ও landing আবার চালায় (main সরে গেলে
      নিজে update নয় — Rank-1 waker; শুধু Rank-1 PR-ই update হয়)।
      merge-এর চূড়ান্ত কর্তৃপক্ষ তবুও trusted-base guard (owner_approval যাচাই)।
@@ -25,6 +25,7 @@ import subprocess  # nosec B404 - subprocess import for static list-argv tool in
 import sys
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -98,7 +99,7 @@ def hold_comment(reasons: list[str], approvers: set[str], *, early: bool = False
 def _delete_label(api: Gh, repo: str, number: int, label: str) -> None:
     """Delete a PR label idempotently: ignore 404 (already absent), re-raise real errors."""
     try:
-        api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{label}")
+        api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{quote(label, safe='')}")
     except GitHubAPIError as exc:
         if "status=404" not in str(exc):
             raise

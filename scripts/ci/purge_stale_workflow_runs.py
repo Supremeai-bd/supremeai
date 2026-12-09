@@ -47,8 +47,7 @@ DEFAULT_PROTECTED_WORKFLOWS: set[str] = {
 # বাংলা (#1472): শুধু event relay — success লগে কোনো তথ্য নেই; ১ ঘণ্টা পর archive ছাড়া মোছা।
 NOISE_WORKFLOWS: frozenset[str] = frozenset({
     "cross-repo-issue-sync.yml",
-    "rank1-wake-on-complete.yml",
-    "owner-approval.yml",
+    "pr-queue-controller.yml",
 })
 NOISE_HOURS_DEFAULT = 1
 NOISE_MAX_DEFAULT = 100
@@ -268,7 +267,7 @@ def revalidate_run(repo: str, token: str, run: dict) -> bool:
         main = get_json(repo, token, "git/ref/heads/main")["object"]["sha"]
         if not re.fullmatch(r"[0-9a-f]{40}", str(main)) or current.get("head_sha") == main:
             return False
-    if run.get("event") in PR_EVENTS:
+    if run.get("event") in PR_EVENTS and "_pr" in run:
         current["_pr"] = read_pr(repo, token, run["_pr"]["number"])
         if current["_pr"] != run["_pr"]:
             return False  # বাংলা: review/head/state/label বদলালে নতুন tick-এ নতুন plan।
