@@ -46,7 +46,9 @@ from httpx import ASGITransport, AsyncClient
 # ---------------------------------------------------------------- fixures ----
 
 BACKEND_ROOT = Path(__file__).resolve().parents[3]
-MIGRATIONS_DIR = BACKEND_ROOT / "alembic_migrations" / "versions"
+# backend→core রিস্ট্রাকচারের পর মাইগ্রেশন কোর-এ থাকে (#1915-পরবর্তী
+# known-red ফিক্স: পুরনো পাথ-গণিত রুটের alembic_migrations/ দেখত, যা নেই)।
+MIGRATIONS_DIR = BACKEND_ROOT / "core" / "alembic_migrations" / "versions"
 THIS_MIGRATION = MIGRATIONS_DIR / "2026_09_14_010000_create_mcp_gateway_tables.py"
 
 

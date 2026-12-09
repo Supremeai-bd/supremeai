@@ -45,7 +45,11 @@ DEFAULT_PROTECTED_WORKFLOWS: set[str] = {
     "audit-release.yml",
 }
 # বাংলা (#1472): শুধু event relay — success লগে কোনো তথ্য নেই; ১ ঘণ্টা পর archive ছাড়া মোছা।
-NOISE_WORKFLOWS: frozenset[str] = frozenset({"cross-repo-issue-sync.yml"})
+NOISE_WORKFLOWS: frozenset[str] = frozenset({
+    "cross-repo-issue-sync.yml",
+    "rank1-wake-on-complete.yml",
+    "owner-approval.yml",
+})
 NOISE_HOURS_DEFAULT = 1
 NOISE_MAX_DEFAULT = 100
 
