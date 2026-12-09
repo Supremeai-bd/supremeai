@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
@@ -89,8 +90,9 @@ def is_root_sprawl_path(filepath: str) -> bool:
 
 def get_base_tree_files(base_ref: str) -> Set[str]:
     """বাংলা মন্তব্য: base ref-এর গাছে যা আছে — PR-মোডে 'নতুন'-এর সংজ্ঞা এটাই।"""
-    res = subprocess.run(  # nosec B603 # nosec B607 - static list-argv tool invocation, shell=False
-        ["git", "ls-tree", "-r", "--name-only", base_ref, "--", "scripts/"],
+    # বাংলা: absolute git path — bandit B607 (partial path) baseline বাড়ে না।
+    res = subprocess.run(  # nosec B603 - static list-argv tool invocation, shell=False
+        [shutil.which("git") or "git", "ls-tree", "-r", "--name-only", base_ref, "--", "scripts/"],
         cwd=str(REPO_ROOT),
         capture_output=True,
         text=True,

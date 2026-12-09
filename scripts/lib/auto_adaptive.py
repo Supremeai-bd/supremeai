@@ -40,6 +40,7 @@ from typing import Dict, Iterable, List, Optional, Set, Tuple
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/
 
+from lib.adaptive_settings import env_bool, env_int, env_list, env_str
 from lib.auto_discovery import DiscoveryError, get_layout, require
 
 __all__ = [
@@ -134,46 +135,6 @@ def grandfathered_by_history(
             # (একই সেকেন্ডের commit-epoch সমান হয়; এগুলো guard-এর সমবয়সী বৈধ ফাইল)।
             grandfathered.add(rel)
     return grandfathered, warnings
-
-
-# --------------------------------------------------------------------------- #
-# Dynamic env config — typed, override-friendly
-# --------------------------------------------------------------------------- #
-
-def env_str(name: str, default: str = "") -> str:
-    val = os.getenv(name)
-    return default if val is None or val.strip() == "" else val.strip()
-
-
-def env_bool(name: str, default: bool = False) -> bool:
-    """বাংলা: 1/true/yes/on → True; 0/false/no/off → False; অন্য কিছু → default।"""
-    raw = os.getenv(name)
-    if raw is None or raw.strip() == "":
-        return default
-    val = raw.strip().lower()
-    if val in {"1", "true", "yes", "on"}:
-        return True
-    if val in {"0", "false", "no", "off"}:
-        return False
-    return default
-
-
-def env_int(name: str, default: int = 0) -> int:
-    raw = os.getenv(name)
-    if raw is None or raw.strip() == "":
-        return default
-    try:
-        return int(raw.strip())
-    except ValueError:
-        return default
-
-
-def env_list(name: str, default: Optional[List[str]] = None) -> List[str]:
-    """কমা-বিভক্ত env তালিকা; খালি/অনুপস্থিত হলে default।"""
-    raw = os.getenv(name)
-    if raw is None or raw.strip() == "":
-        return list(default or [])
-    return [part.strip() for part in raw.split(",") if part.strip()]
 
 
 # --------------------------------------------------------------------------- #
