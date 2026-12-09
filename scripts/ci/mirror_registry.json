@@ -78,11 +78,15 @@
       "review_date": "2027-06-30",
       "drift_check": true,
       "mirror_scope": [
-        "**"
+        "packages/**",
+        "functions/**",
+        "docs/**",
+        ".github/**",
+        "examples/**"
       ],
-      "scope_status": "full — narrowing analysed and deliberately deferred",
-      "scope_analysis": "মাপা (2026-12-09): public-mirror/ = 1,212 tracked files / 18 MB, of which src/ alone is 761 files / 11 MB (~61%). No monorepo *code* reads public-mirror/src/** (4 hits, all comments or test fixtures). But narrowing src/** away removes the very copy that jscpd's in-repo exemption exists to excuse: build_ignores() derives the `public-mirror/**` ignore glob from this entry, so shrinking the copy without shrinking the ignore declaration turns duplicate detection back on for 748 files. Batch 3b therefore declares and measures the scope (public_mirror_sync.MIRROR_SCOPE + in_scope + scope_counts, and a scope-aware `check`) but leaves the default at full. Tightening is an owner decision because it changes a cross-repo contract; it needs a matching decommission_wave so scope and ignore-glob move together.",
-      "scope_narrowing_recommended": "packages/** + functions/** (120 files, ~90% reduction) IF the owner accepts losing the byte-mirror of src/; requires a new decommission wave."
+      "scope_status": "narrowed — W9 hard cut completed",
+      "scope_analysis": "মাপা (2026-12-09, W9-এর আগে): public-mirror/ = 1,212 tracked files / 18 MB, src/ একাই 761 ফাইল / 11 MB (~61%)। মনোরেপোর কোনো কোড ওই src/ পড়ে না (4 হিট, সবই কমেন্ট/test-fixture)। W9-এর পরে: 156 ফাইল / 1.3 MB — 87% কম। কেন এই পাঁচটি রাখা হলো: packages/ + functions/ হলো আসল public contract surface; docs/, .github/, examples/ আর root *.md রাখা বাধ্যতামূলক কারণ monorepo-র doc index (docs/master_docs/DOCUMENTATION_MASTER_INDEX.md) ওই ফাইলগুলোতে ঠিক 21টি লিংক করে — কপি না থাকলে docs_link_integrity_guard লাল হয়ে যায় (যাচাই করা)।",
+      "scope_narrowing_recommended": "সম্পন্ন (W9); আরও সংকোচন করতে হলে doc index-এর 21টি লিংক আগে retarget করতে হবে"
     }
   ],
   "decommission_waves": [
@@ -218,6 +222,24 @@
       "status": "hard_cut_completed",
       "public_pr": "Supremeai-bd/supremeai-public#249, Supremeai-bd/supremeai-public#250, Supremeai-bd/supremeai-public#251",
       "note": "Batch 5 (#249 অ্যাডমিন DTO ও এজ শিম), Batch 6 (#250 জেনারেটেড src/contracts.ts সারফেস) ও Batch 7 (#251 CI টুইন প্যারিটি গার্ড ও স্টেলথ ওয়েবহুক) শেষে পেয়ার ৭২ -> ৩৩ -> ১০ (স্থায়ী ফ্লোর <= ২০ অর্জিত, new=0)"
+    },
+    {
+      "wave": "W9",
+      "domain": "public-mirror scope cut: byte-copy → contract+docs surface",
+      "private_globs": [
+        "public-mirror/src/**",
+        "public-mirror/src-tauri/**",
+        "public-mirror/knowledge-share/**",
+        "public-mirror/scripts/**",
+        "public-mirror/supabase/**",
+        "public-mirror/public/**",
+        "public-mirror/e2e/**",
+        "public-mirror/deploy/**"
+      ],
+      "expected_pair_count": 10,
+      "owner_gate": true,
+      "status": "hard_cut_completed",
+      "note": "সম্পূর্ণ 18 MB কপি → 156 ফাইল/1.3 MB (87% কম, 1,056 ফাইল বাদ)। MIRROR_SCOPE + registry mirror_scope একসাথে নামানো হলো (lock-step): কপি ছোট না করে ignore-glob ছোট করলে জscpd আবার ক্লোন গুনত। consumer গ্লোব public-mirror/** রাখা হয়েছে — সেটা একটা একক গ্লোব হতে হবে (build_ignores কমা-join করে আর mirror_drift_guard._expand brace বোঝে না), এবং রাখা tree-কেই ঠিকঠাক ঢাকে। owner go/no-go: এই session-এ user স্পষ্ট 'go' দিয়েছেন।"
     }
   ]
 }

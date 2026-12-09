@@ -379,3 +379,42 @@ class PredecessorGateRunTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MirrorTreeExemptionTest(unittest.TestCase):
+    """`public-mirror/` is a sync target, not this repo's test surface.
+
+    Regression (found on PR #1972, W9 mirror scope cut): the mirror exclusion was
+    applied in the deleted-tests loop only. The thresholds loop still looked at
+    `public-mirror/vitest.config.ts`, so DELETING that file — exactly what a
+    mirror scope cut does — was reported as "test standard weakened" and blocked
+    the whole PR. A mirrored file disappearing is not a weakened standard.
+    """
+
+    def check(self, files):
+        return gates.evaluate_test_guard(files, POLICY)
+
+    def test_dropping_a_mirrored_vitest_config_is_not_a_weakened_standard(self):
+        ok, reason = self.check([
+            _file("public-mirror/vitest.config.ts", status="removed",
+                  removed=["lines: 78,", "branches: 62,", "functions: 78,"]),
+        ])
+        self.assertTrue(ok, reason)
+
+    def test_dropping_a_mirrored_test_file_is_not_a_deletion(self):
+        ok, reason = self.check([_file("public-mirror/functions/x.test.ts", status="removed")])
+        self.assertTrue(ok, reason)
+
+    def test_the_exemption_is_a_prefix_not_a_substring(self):
+        # a real repo config that merely *mentions* the mirror must still be checked
+        ok, reason = self.check([
+            _file("dashboard/vitest.config.ts", added=["lines: 40,"], removed=["lines: 70,"]),
+        ])
+        self.assertFalse(ok, reason)
+        self.assertIn("coverage.lines lowered 70 -> 40", reason)
+
+    def test_lookalike_paths_outside_the_mirror_are_still_guarded(self):
+        ok, reason = self.check([
+            _file("public-mirror-old/vitest.config.ts", added=["lines: 40,"], removed=["lines: 70,"]),
+        ])
+        self.assertFalse(ok, reason)
