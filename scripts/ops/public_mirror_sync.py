@@ -25,6 +25,71 @@ from pathlib import Path
 
 MIRROR_DIR = "public-mirror"
 SKIP_TAG = "[skip-mirror-sync]"
+
+# ── MIRROR_SCOPE (Batch 3b) ─────────────────────────────────────────────────
+# বাংলা: কপিটা কতটা রাখব — এটা একটা পণ্য-সিদ্ধান্ত, তাই কোডে চিহ্নিত।
+#
+# পরিমাপ (2026-12-09, এই রিপোতে): public-mirror/ = ১,২১২ ফাইল / ১৮ MB,
+# যার src/ একাই ৭৬১ ফাইল · ১১ MB (≈৬১%)। মনোরেপোর কোনো *কোড* ওই src/ পড়ে না
+# (৪টি হিট, সবই কমেন্ট বা test-fixture)। src/ বাদ দিলে ~৬১% কপি চলে যায়।
+#
+# কিন্তু src/ বাদ দেওয়া মানে duplicate-guard-এর চোখ বন্ধ করা: jscpd-এর
+# in-repo exemption আসে mirror_registry.json → build_ignores() থেকে, আর
+# `public-mirror/**` globe-টাই ওই কপিকে ক্লোন-গণনার বাইরে রাখে। কপি না থাকলে
+# ignore-glob অর্থহীন — অর্থাৎ scope কমানো আর ignore বাড়ানো একসাথে করতে হবে।
+#
+# তাই এই ধাপে ইচ্ছাকৃতভাবে যা করা হলো:
+#   * scope EXPLICIT ও যাচাইযোগ্য করা হলো (MIRROR_SCOPE + scope_counts)
+#   * `check` এখন scope-aware — কেউ scope বদলালে ফাঁক ধরা পড়বে
+#   * pull/push এখনো FULL sync করে (ডিফল্ট অপরিবর্তিত) — অর্থাৎ *পুরোনো
+#     scope-এ থাকা ফাইল কেউ নীরে মুছবে না
+#   * src/ বাদ দেওয়া ইচ্ছাকৃতভাবে বাকি, কারণ ওটা cross-repo চুক্তি বদলায়
+#     (plan §12.4) — owner go/no-go ছাড়া করা হচ্ছে না।
+#
+# কেউ টাইট করতে চাইলে: MIRROR_SCOPE-এ "src/**" যোগ করুন, তারপর
+# mirror_registry.json → decommission_waves-এ একটা নতুন wave লিখুন যাতে
+# ignore-glob আর sync-scope একসাথে নামে। test_public_mirror_sync-এর
+# test_scope_* টেস্ট দুটোই সেটা ধরে ফেলবে।
+MIRROR_SCOPE: tuple[str, ...] = (
+    "**",
+)
+_TECHNICAL_IGNORES = (
+    "**/node_modules/**", "**/__pycache__/**", "**/dist/**", "**/build/**",
+    "**/.next/**", "**/coverage/**",
+)
+
+
+def _matches(rel: str, pattern: str) -> bool:
+    """glob-ভাষা যেটা এই ফাইলে ব্যবহার হয়: `**`, `dir/**`, `**/dir/**`, বা exact path.
+
+    বাংলা: `fnmatch` এখানে ব্যবহার করা হয়নি — তার `*` slash-ও অতিক্রম করে, ফলে
+    `**/node_modules/**` top-level `node_modules/a.js`-এর সাথে মেলে না, আর
+    `dir/*` গভীরে চলে যায়। মিরর scope-এ ওই দুই আচরণই ভুল। তাই ছোট, স্পষ্ট
+    সেমান্টিক্স: প্যাটার্ন থেকে `**/` আর `/**` বাদ দিয়ে directory-fragment
+    বানানো হয়, তারপর পূর্ণ segment হিসেবে মেলানো হয়।
+    """
+    pat = pattern.strip("/")
+    if pat in ("", "**"):
+        return True
+    if pat.startswith("**/"):
+        pat = pat[3:]
+    if pat.endswith("/**"):
+        pat = pat[:-3]
+    rel = rel.strip("/")
+    return rel == pat or rel.startswith(pat + "/") or f"/{pat}/" in f"/{rel}/"
+
+
+def in_scope(rel: str, patterns: tuple[str, ...] | None = None) -> bool:
+    """rel (mirror-এর সাপেক্ষে path) কি MIRROR_SCOPE-এর ভেতরে? "**" = সব।"""
+    if any(_matches(rel, pat) for pat in _TECHNICAL_IGNORES):
+        return False
+    return any(_matches(rel, pat) for pat in (patterns or MIRROR_SCOPE))
+
+
+def scope_counts(files: set[str]) -> dict[str, int]:
+    """পরিমাপযোগ্য প্রমাণ: scope-ভেতরে কত, বাইরে কত।"""
+    inside = sum(1 for rel in files if in_scope(rel))
+    return {"in_scope": inside, "out_of_scope": len(files) - inside}
 PUBLIC_REPO = "Supremeai-bd/supremeai-public"
 PRIVATE_REPO = "Supremeai-bd/supremeai"
 BRANCH = {"pull": "mirror/public-to-private", "push": "mirror/private-to-public"}
@@ -193,8 +258,17 @@ def main(argv: list[str] | None = None) -> int:
     repo_dir, public_dir = Path(args.repo_dir).resolve(), Path(args.public_dir).resolve()
     try:
         if args.direction == "check":
-            copies, deletes = plan(public_dir, tracked_files(public_dir), repo_dir / MIRROR_DIR,
-                                   tracked_files(repo_dir, MIRROR_DIR))
+            src_all = tracked_files(public_dir)
+            dst_all = tracked_files(repo_dir, MIRROR_DIR)
+            # বাংলা: scope-এর বাইরের ফাইল drift নয় — সেটা ইচ্ছাকৃত scope সিদ্ধান্ত।
+            # কিন্তু scope-ভেতরে যেটা dst-এ আছে অথচ src-এ নেই, সেটা সত্যিই drift,
+            # আর কেউ scope টাইট করলে এই সংখ্যাটাই প্রথমে বদলাবে।
+            src_files = {r for r in src_all if in_scope(r)}
+            dst_files = {r for r in dst_all if in_scope(r)}
+            copies, deletes = plan(public_dir, src_files, repo_dir / MIRROR_DIR, dst_files)
+            sc = scope_counts(dst_all)
+            print(f"scope: {len(MIRROR_SCOPE)} pattern(s) | in_scope={sc['in_scope']} "
+                  f"out_of_scope={sc['out_of_scope']} of {len(dst_all)} mirrored files")
             print(f"drift: copy={len(copies)} delete={len(deletes)}")
             for rel in (copies + deletes)[:50]:
                 print(f"  {rel}")
