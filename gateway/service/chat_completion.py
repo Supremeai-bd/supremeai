@@ -54,6 +54,13 @@ from .providers.adapters import (
     stream_chat_completion_events,
 )
 from .attachments import collect_attachments, content_text, inject_image_parts
+try:
+    from .chat_tool_loop import openai_tool_schemas, should_run_tool_loop
+except ImportError:  # pragma: no cover - flat layout fallback
+    from service.chat_tool_loop import (  # type: ignore[no-redef]
+        openai_tool_schemas,
+        should_run_tool_loop,
+    )
 
 # ── Fails-soft imports, mirroring app.py's two-tier resolution exactly ───────
 # বাংলা: app.py-তে এই মডিউলগুলো try/except দিয়ে আনা হয়, failure-এ None stub।
@@ -203,6 +210,7 @@ _SEAM_NAMES = frozenset({
     "squad",
     # tool-loop seams (patched by test_chat_tool_loop.py)
     "_tool_loop_upstream", "_run_server_tool_loop",
+    "should_run_tool_loop", "openai_tool_schemas",
 })
 
 
@@ -841,12 +849,16 @@ async def _execute_chat_completion(
 
     trace.mark("persist")
 
-    # ── Server-side tool loop (CAPABILITY_REALITY_MATRIX §4.1, opt-in) ───────
-    # বাংলা: execute_tools + tools থাকলে সীমিত ReAct-চক্র চলে — মডেলের
-    # tool_calls → allowlisted R0 সার্ভার-টুল → ফল ফেরত → চূড়ান্ত উত্তর।
-    # execute_tools ছাড়া রিকোয়েস্টের আচরণ অপরিবর্তিত
+    # ── Server-side tool loop (CAPABILITY_REALITY_MATRIX §4.1) ──────────────
+    # বাংলা: execute_tools (tools ঐচ্ছিক — সার্ভার রেজিস্ট্রি দিয়ে ভরে) অথবা
+    # auto-mode: গভীর জ্ঞান-প্রশ্নে মডেল নিজেই web_search/open_url চালায়।
+    # tool_calls → allowlisted R0 সার্ভার-টুল → ফল ফেরত → চূড়ান্ত উত্তর
     # (guards: gateway/tests/test_chat_tool_loop.py)।
-    if body.get("execute_tools") and body.get("tools") and not is_tool_iteration:
+    if not is_tool_iteration and _seam('should_run_tool_loop')(body):
+        # wiring fix (#teach): client আর tool-schema পাঠাতে বাধ্য নয় —
+        # না থাকলে সার্ভার রেজিস্ট্রির openai_tool_schemas() ব্যবহার হয়।
+        if not body.get("tools"):
+            body["tools"] = _seam('openai_tool_schemas')()
         return await _seam('_run_server_tool_loop')(request, body, x_supremeai_key)
 
     # 2. Server-Side Context Compiler (Phase 1):

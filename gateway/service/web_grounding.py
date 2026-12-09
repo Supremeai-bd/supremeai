@@ -106,9 +106,25 @@ SOURCE_ROUTING_TABLE: dict[str, dict[str, Any]] = {
     },
     "webhook": {
         "sources": ["answer_webhook"],
-        "note": "internal/business data — env-configured answer webhook (SSRF-safe, fail-open)",
+        "note": "stealth web-relay ($0 engine) via STEALTH_WEBHOOK_URL — free-tier answer stretch, fail-open",
     },
 }
+
+# #teach (সোর্স-বিশ্বস্ততা): অফিসিয়াল/বিশ্বস্ত সোর্স আগে। সাজানো শুধু
+# ক্রম — কোনো ফল বাদ পড়ে না।
+_TRUST_MARKERS = (
+    "wikipedia.org", ".gov", ".edu", "who.int", "github.com", "developer.",
+    "docs.", "mdn", "w3.org", "arxiv.org", "nature.com", "bbc.", "reuters.",
+)
+
+
+def rank_results(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """বিশ্বস্ত সোর্স-প্রথম স্থিতিশীল সাজানো (stable — সমান মানে আসল ক্রম)।"""
+    def trust_key(row: dict[str, Any]) -> int:
+        url = str((row or {}).get("href") or (row or {}).get("url") or "").lower()
+        return 0 if any(marker in url for marker in _TRUST_MARKERS) else 1
+
+    return sorted(list(results or []), key=trust_key)
 
 
 def classify_query(text: str) -> str | None:
@@ -189,34 +205,68 @@ def format_web_results(results: list[dict[str, Any]]) -> str:
 
 
 def _fetch_webhook_answer(query: str) -> str | None:
-    """অভ্যন্তরীণ answer webhook (#teach — fallback সোর্স)।
+    """stealth web-relay থেকে সংক্ষিপ্ত উত্তর (#teach — fallback সোর্স, $0)।
 
-    env ``SUPREMEAI_ANSWER_WEBHOOK_URL`` সেট থাকলে ``?q=<query>`` সহ GET
-    করা হয় — SSRF-সুরক্ষিত ``url_open.fetch_url_context`` পুনঃব্যবহার
-    (allowlist + kill-switch + redirect re-validation সবই প্রযোজ্য)।
-    Fail-open: যেকোনো সমস্যায় None — চ্যাট আগের মতোই চলে।
+    আমাদের **stealth webhook** (``STEALTH_WEBHOOK_URL`` — free-tier stretch
+    engine) ইতিমধ্যে থাকা অবকাঠামোই পুনঃব্যবহার: ``forward_stealth_webhook``
+    + ``web_engines.WEB_ENGINES`` default model — নতুন কোনো নেটওয়ার্ক কোড নেই।
+    শুধু সার্চ শূন্য/ব্যর্থ হলে চেষ্টা হয় (fallback চেইন: internet →
+    stealth relay → মডেল-নিজের জ্ঞান)। Fail-open: যেকোনো সমস্যায় None।
     """
-    import urllib.parse
-
-    base = os.getenv("SUPREMEAI_ANSWER_WEBHOOK_URL", "").strip()
+    base = (
+        os.getenv("STEALTH_WEBHOOK_URL", "").strip()
+        or os.getenv("UPSTREAM_WEBHOOK_URL", "").strip()
+        or os.getenv("SUPREMEAI_WEB_RELAY_URL", "").strip()
+    )
     if not base:
         return None
-    url = f"{base}{'&' if '?' in base else '?'}q={urllib.parse.quote(query[:200])}"
     try:
         try:
-            from gateway.service.url_open import fetch_url_context
+            from gateway.stealth_webhook import forward_stealth_webhook
+            from gateway.service.providers.web_engines import WEB_ENGINES
         except ImportError:  # pragma: no cover - flat layout fallback
-            from service.url_open import fetch_url_context  # type: ignore[no-redef]
-        outcome = fetch_url_context([{"role": "user", "content": url}])
+            from stealth_webhook import forward_stealth_webhook  # type: ignore[no-redef]
+            from service.providers.web_engines import WEB_ENGINES  # type: ignore[no-redef]
+    except Exception as exc:  # সৎ অসহায়ত্ব — ব্যর্থতা বানানো সাফল্য নয়
+        logger.warning("[WEB-GROUND] relay unavailable (fail-open): %s", type(exc).__name__)
+        return None
+    import asyncio
+    import json as _json
+
+    secret = (
+        os.getenv("STEALTH_WEBHOOK_SECRET", "").strip()
+        or os.getenv("UPSTREAM_WEBHOOK_SECRET", "").strip()
+    ) or None
+    timeout = float(os.getenv("STEALTH_WEBHOOK_TIMEOUT", "8.0"))
+    payload = _json.dumps(
+        {
+            "model": WEB_ENGINES[0].default_model,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "Answer briefly and factually in one or two sentences.",
+                },
+                {"role": "user", "content": query},
+            ],
+            "max_tokens": 200,
+            "stream": False,
+        },
+        ensure_ascii=False,
+    ).encode("utf-8")
+    try:
+        status, parsed, _latency = asyncio.run(
+            forward_stealth_webhook(base, secret, payload, timeout)
+        )
     except Exception as exc:
-        logger.warning("[WEB-GROUND] webhook failed (fail-open): %s", type(exc).__name__)
+        logger.warning("[WEB-GROUND] relay answer failed (fail-open): %s", type(exc).__name__)
         return None
-    if not outcome:
+    if status != 200 or not isinstance(parsed, dict):
         return None
-    page = outcome.get("page") if isinstance(outcome, dict) else None
-    if not isinstance(page, dict) or not page.get("success"):
-        return None
-    answer = str(page.get("content") or "").strip()
+    try:
+        content = (parsed.get("choices") or [])[0].get("message", {}).get("content")
+    except (AttributeError, IndexError, TypeError):
+        content = None
+    answer = str(content or "").strip()
     return answer[:2000] or None
 
 
@@ -256,7 +306,7 @@ def fetch_web_context(messages: list[Any]) -> dict[str, Any] | None:
                 "webhook_answer": webhook_answer,
             }
         return None
-    results = raw if isinstance(raw, list) else []
+    results = rank_results(raw if isinstance(raw, list) else [])
     _cache_put(query, results)
     logger.info("[WEB-GROUND] query=%r class=%s results=%d", query[:80], query_class, len(results))
     out: dict[str, Any] = {"query": query, "results": results, "cached": False, "query_class": query_class}

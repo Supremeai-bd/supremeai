@@ -87,32 +87,82 @@ def test_fetch_web_context_kill_switch(monkeypatch):
 
 
 # --------------------------------------------------------------------------- #
-# Webhook fallback (শূন্য খরচের fallback চেইন: internet → webhook → মডেল)
+# Webhook fallback = আমাদের stealth web-relay ($0 engine, free-tier stretch)
 # --------------------------------------------------------------------------- #
-def test_webhook_fallback_answers_when_search_empty(monkeypatch):
+def test_webhook_fallback_uses_stealth_relay(monkeypatch):
     monkeypatch.delenv("SUPREMEAI_WEB_GROUNDING", raising=False)
-    monkeypatch.setenv("SUPREMEAI_ANSWER_WEBHOOK_URL", "https://hooks.example.org/answer")
+    monkeypatch.setenv("STEALTH_WEBHOOK_URL", "https://relay.example.org")
     monkeypatch.setattr("core.search.web_search", lambda q, limit=5: [])
     captured = {}
 
-    def fake_fetch(messages):
-        captured["url"] = messages[0]["content"]
-        return {"url": messages[0]["content"], "page": {"success": True, "content": "order #42 is shipped"}}
+    async def fake_forward(url, secret, body, timeout):
+        captured["url"] = url
+        captured["body"] = body
+        return (200, {"choices": [{"message": {"content": "the quick answer"}}]}, 12)
 
-    monkeypatch.setattr("gateway.service.url_open.fetch_url_context", fake_fetch)
+    monkeypatch.setattr("gateway.stealth_webhook.forward_stealth_webhook", fake_forward)
     out = web_grounding.fetch_web_context([{"role": "user", "content": "amar order koi?"}])
     assert out is not None
-    assert out["webhook_answer"] == "order #42 is shipped"
-    assert captured["url"].startswith("https://hooks.example.org/answer?")
-    assert "q=" in captured["url"]
+    assert out["webhook_answer"] == "the quick answer"
+    assert captured["url"] == "https://relay.example.org"
+    # stealth relay-ই free-tier stretch engine — SSOT web_engines থেকে model।
+    import json as _json
+
+    payload = _json.loads(captured["body"])
+    from gateway.service.providers.web_engines import WEB_ENGINES
+
+    assert payload["model"] == WEB_ENGINES[0].default_model
+
+
+def test_webhook_relay_failure_stays_fail_open(monkeypatch):
+    monkeypatch.delenv("SUPREMEAI_WEB_GROUNDING", raising=False)
+    monkeypatch.setenv("STEALTH_WEBHOOK_URL", "https://relay.example.org")
+    monkeypatch.setattr("core.search.web_search", lambda q, limit=5: [])
+
+    async def boom(url, secret, body, timeout):
+        raise RuntimeError("relay down")
+
+    monkeypatch.setattr("gateway.stealth_webhook.forward_stealth_webhook", boom)
+    out = web_grounding.fetch_web_context([{"role": "user", "content": "who is napoleon?"}])
+    assert out is not None and "webhook_answer" not in out
 
 
 def test_webhook_absent_keeps_previous_contract(monkeypatch):
     monkeypatch.delenv("SUPREMEAI_WEB_GROUNDING", raising=False)
-    monkeypatch.delenv("SUPREMEAI_ANSWER_WEBHOOK_URL", raising=False)
+    for var in ("STEALTH_WEBHOOK_URL", "UPSTREAM_WEBHOOK_URL", "SUPREMEAI_WEB_RELAY_URL"):
+        monkeypatch.delenv(var, raising=False)
     monkeypatch.setattr("core.search.web_search", lambda q, limit=5: [])
     out = web_grounding.fetch_web_context([{"role": "user", "content": "who is napoleon?"}])
     assert out is not None and "webhook_answer" not in out
+
+
+# --------------------------------------------------------------------------- #
+# সোর্স-বিশ্বস্ততা: অফিসিয়াল/বিশ্বস্ত সোর্স আগে (ক্রম মাত্র, ফল বাদ নয়)
+# --------------------------------------------------------------------------- #
+def test_rank_results_puts_trusted_sources_first():
+    rows = [
+        {"title": "blog", "url": "https://random-blog.example/post"},
+        {"title": "wiki", "url": "https://en.wikipedia.org/wiki/Bell"},
+        {"title": "gov", "url": "https://www.nobel.gov/prize"},
+        {"title": "shop", "url": "https://shop.example/bell"},
+    ]
+    ranked = web_grounding.rank_results(rows)
+    assert [r["title"] for r in ranked] == ["wiki", "gov", "blog", "shop"]
+    # সব ফল থাকে — সাজানো শুধু ক্রম।
+    assert len(ranked) == 4
+
+
+def test_fetch_web_context_results_are_trust_ranked(monkeypatch):
+    monkeypatch.delenv("SUPREMEAI_WEB_GROUNDING", raising=False)
+    monkeypatch.delenv("STEALTH_WEBHOOK_URL", raising=False)
+    fake = [
+        {"title": "blog", "href": "https://random-blog.example/x"},
+        {"title": "docs", "href": "https://docs.python.org/3/"},
+    ]
+    monkeypatch.setattr("core.search.web_search", lambda q, limit=5: fake)
+    out = web_grounding.fetch_web_context([{"role": "user", "content": "who invented python?"}])
+    assert out is not None
+    assert out["results"][0]["title"] == "docs"
 
 
 # --------------------------------------------------------------------------- #

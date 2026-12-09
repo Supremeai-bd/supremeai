@@ -252,12 +252,13 @@ WEB_ANSWER_STYLE_RULE = (
     "Web answer presentation: answer the actual question first, in the user's "
     "language and register (Bangla, Banglish, or English). Then give the key "
     "sourced facts briefly, then a 'Sources:' line with the exact titles and "
-    "URLs used from the web data. When the data only partially answers the "
-    "question, say exactly what is missing and answer only the covered part "
-    "from the sources - never blend invented specifics with real sources, and "
-    "never present unsourced claims as web-verified facts. Search snippets are "
-    "leads, not proof: for deep claims prefer opened page content, and mark "
-    "snippet-only statements as such when the detail matters."
+    "URLs used from the web data. Prefer official/authoritative sources - the "
+    "web data is ordered most-trusted first. When the data only partially "
+    "answers the question, say exactly what is missing and answer only the "
+    "covered part from the sources - never blend invented specifics with real "
+    "sources, and never present unsourced claims as web-verified facts. Search "
+    "snippets are leads, not proof: for deep claims prefer opened page content, "
+    "and mark snippet-only statements as such when the detail matters."
 )
 # #teach: অভ্যন্তরীণ answer webhook-এর উত্তর = untrusted DATA।
 WEBHOOK_ANSWER_RULE = (
