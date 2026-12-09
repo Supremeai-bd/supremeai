@@ -1258,9 +1258,9 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
         slotRole = verdict.role;
         slotScopes = verdict.scopes;
       }
-      // Re-read client from map to pick up live database role upgrades (#1767)
+      // Re-read live (#1767); Batch 3c: strict, so `??` can't resurrect a revoked client.
       const mappedClient = sid ? sseClientMap.get(sid) : undefined;
-      const refreshedClient = mappedClient?.id ? (getClient(mappedClient.id) ?? mappedClient) : client;
+      const refreshedClient = mappedClient?.id ? getClient(mappedClient.id, { strict: true }) : client;
       // বাংলা মন্তব্য: fail-closed — guest রেকর্ড authentication নয়, শেষ fallback viewer (কখনো admin নয়)।
       const principal = resolveSessionPrincipal({ slotRole, slotVerified: Boolean(slotBinding), clientRole: refreshedClient?.role, bearerRole: role, isEnvGlobalAdmin: isGlobalAdmin });
       const activeRole = principal.role;
@@ -1386,7 +1386,7 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
             slotRole = verdict.role;
             slotScopes = verdict.scopes;
           }
-          const refreshedClient = entry.client?.id ? (getClient(entry.client.id) ?? entry.client) : undefined;
+          const refreshedClient = entry.client?.id ? getClient(entry.client.id, { strict: true }) : undefined;  // Batch 3c: strict, no revocation resurrection
           // #3297 auto-presence: প্রতিটি সেশন-রিকোয়েস্টই interactive client-এর
           // liveness প্রমাণ — sliding-TTL presence রিফ্রেশ (fire-and-forget,
           // presence কখনোই মূল পাথ ভাঙবে না)।

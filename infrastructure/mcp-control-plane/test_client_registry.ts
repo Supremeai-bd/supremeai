@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { approveClient, defaultClientScopes, getOrCreateGuestClient, listClients, registerClient, resolveClient, revokeClient, rotateClient } from "./src/policy/client-registry.js";
+import { approveClient, defaultClientScopes, getClient, getOrCreateGuestClient, listClients, registerClient, resolveClient, revokeClient, rotateClient } from "./src/policy/client-registry.js";
 
 const created = registerClient("Customer AI", "viewer", defaultClientScopes("viewer"), undefined, "customer-ai", "streamable-http");
 assert.equal(created.client.provider, "customer-ai");
@@ -165,3 +165,25 @@ deny = RequestContextStore.run({ role: "supremeadmin", scopes: ["tools:execute"]
 assert.equal(deny, null, `supremeadmin must read core repo: ${deny}`);
 
 console.log("client registry contract tests passed");
+
+// ── Batch 3c: `getClient(..., { strict: true })` = live revocation ──────────
+// A long-lived /mcp session re-reads its client on every request
+// (`getClient(id, {strict:true})`). Before strict mode existed the call sites
+// did `getClient(id) ?? cachedClient`, and plain getClient returned revoked
+// rows — so `??` silently resurrected a revoked client: the registry said
+// "revoked" while the session kept its old role.
+const live = registerClient("Live Session Client", "agent", defaultClientScopes("agent"), undefined, "live-session", "streamable-http");
+assert.equal(live.client.status, "pending");
+assert.equal(getClient(live.client.id)?.id, live.client.id, "plain getClient still reads pending rows (dashboard need)");
+assert.equal(getClient(live.client.id, { strict: true }), undefined, "strict must refuse a pending client");
+
+assert.equal(approveClient(live.client.id)?.status, "active");
+assert.equal(getClient(live.client.id, { strict: true })?.id, live.client.id, "strict must read an active client");
+
+assert.equal(revokeClient(live.client.id), true);
+assert.equal(getClient(live.client.id)?.status, "revoked", "plain getClient still shows the revocation");
+assert.equal(getClient(live.client.id, { strict: true }), undefined, "strict must not resurrect a revoked client");
+
+// Absent ids are absent in both modes — the `??` fallback is what used to hide this.
+assert.equal(getClient("no-such-client"), undefined);
+assert.equal(getClient("no-such-client", { strict: true }), undefined);
