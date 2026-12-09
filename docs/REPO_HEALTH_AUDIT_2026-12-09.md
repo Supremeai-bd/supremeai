@@ -98,6 +98,14 @@ google-cloud-firestore  google-cloud-storage
 
 ## P0-৩. রাউটার মাউন্ট ব্যর্থতা **দুই স্তরে** নীরব — ওয়ার্নিং, কখনো এরর নয়
 
+> **অবস্থা: ✅ আংশিক ঠিক হয়েছে (২০২৬-১২-০৯, `core/api/routers.py` + `core/api/routes/health.py`)।**
+> ড্রপ এখন সর্বদা `/health` পেলোডে `router_drops` হিসেবে দৃশ্যমান, বুট-লগে `ERROR` হয়
+> (`ROUTER_DROP_TOLERANCE` ছাড়ালে), আর চাইলে `ROUTER_DROP_STRICT=true` দিয়ে HTTP 503-ও
+> করা যায়। ডিফল্টে 503 **নয়** — কারণ `/health`-ই Render-এর লাইভনেস প্রোব; একটি optional
+> ডিপের অভাবে রিস্টার্ট-লুপ হওয়া আরও খারাপ। প্রমাণ: `core/tests/api/test_health_router_drops.py`
+> (৫টি টেস্ট) + lock-only সিমুলেশনে `dropped: 3` দৃশ্যমান। বাকি (স্তর ১-এর নীরব `None`
+> লেখা, `optional=False`-এ critical রাউটার তোলা) এখনো বাকি।
+
 **স্তর ১ — `core/api/routes/__init__.py:63-72`**
 
 ```python
@@ -160,6 +168,12 @@ admin_auth_router, fe_compat_router, passkey_auth_router, sync_hub_router, epist
 
 ## P0-৫. known-red baseline-এ ১৪৯টি **স্টেল এন্ট্রি** — গেট কার্যত অকার্যকর
 
+> **অবস্থা: ✅ টুলিং যোগ হয়েছে (২০২৬-১২-০৯)।** `scripts/ci/full_suite_ratchet_gate.py`-এ
+> `--prune-stale` যোগ করা হয়েছে — স্টেল এন্ট্রি এখন সত্যিই baseline ফাইল থেকে মুছে যায়
+> (`_meta` ও জীবিত এন্ট্রি অক্ষত)। টেস্ট: `tests/ci/test_full_suite_ratchet_gate.py`-এ ৩টি
+> নতুন কেস। **কিন্তু committed baseline এখনো ১৫২টি এন্ট্রি ধরে আছে** — শূন্য থেকে রিগড়তে
+> একটি nightly-সবুজ রান দরকার (নিচের P0-৪ আগে ঠিক হোক), তাই সেটি এখনো করা হয়নি।
+
 **প্রমাণ:** `config/ci/full-suite-baseline.json`-এ `known_red` = ১৫২ এন্ট্রি। পূর্ণ রানে (প্রয়োজনীয় প্যাকেজ ইনস্টলের পর) ফেল করে মাত্র ৪টি:
 
 ```
@@ -174,6 +188,12 @@ baseline-এ আছে কিন্তু এখন পাস: 149   ← ৯৮%
 `scripts/ci/full_suite_ratchet_gate.py:280` — স্টেল এন্ট্রি **শুধু WARNING**, কখনো ফেল করে না, কখনো বেসলাইন থেকে সরায় না। ফলে baseline ধীরে ধীরে "অতীতের ঋণের কবরস্থান" হয়ে যায় এবং **আসল নতুন রিগ্রেশন** খুঁজে পাওয়ার ক্ষমতা কমে।
 
 ওই একটি নতুন ফেল-এর কারণ পরিষ্কার: `test_pubsub_unavailable` (`core/tests/core/task_queue/test_task_queue_enhanced_full.py:96`) `import google.cloud` করে, কিন্তু `google-cloud-*` কোনো ম্যানিফেস্টেই নেই → **P0-১-এরই শিকার**।
+
+> **অবস্থা: ✅ ওই unique ফেলটি ঠিক হয়েছে (২০২৬-১২-০৯)।** টেস্টটি এখন google-cloud
+> ইনস্টল আছে কি নেই তা নির্বিশেষে চলে — `sys.modules`-এ ফেক `google`/`google.cloud`
+> বসিয়ে দুটি কেসই যাচাই করে (প্যাকেজই নেই, আর প্যাকেজ আছে কিন্তু `pubsub_v1` নেই)।
+> প্রমাণ: google ব্লক করা প্রসেসেও ফাইলটি **৩১/৩১ পাস**। ফলে P0-১ ঠিক না হলেও র্যাচেট
+> গেট আর এই কারণে ভাঙবে না।
 
 **ঠিক:** nightly রানে স্টেল এন্ট্রি পেলে বেসলাইন অটো-প্রুন করুন (বা `--fail-on-stale`), এবং P0-১ ঠিক করার পর বেসলাইন শূন্য থেকে পুনরায় গড়ুন।
 
@@ -236,6 +256,11 @@ asyncio.get_event_loop() — sync ফাংশনে (ঝুঁকি): 5 | asyn
 যাচাই: কোনো loop সেট না থাকলে আজও `RuntimeError: There is no current event loop in thread 'MainThread'` — ৩.১৪-তে ডিফল্ট আচরণ এটাই হবে।
 
 ## P1-৩. `tests/` একা চালালে pytest **শূন্য টেস্ট** চালিয়ে "সবুজ" দেখায়
+
+> **অবস্থা: ✅ ঠিক হয়েছে (২০২৬-১২-০৯)।** `tests/test_workflow_annotation_summary.py` →
+> `tests/test_workflow_annotation_summary_parity.py` (নাম বদল, কনটেন্ট অপরিবর্তিত; ৪টি
+> টেস্ট অক্ষত)। এখন `pytest tests` একাই ৫,৫৫৫টি টেস্ট সংগ্রহ করে, আর পুরো রেপো
+> একসাথে (১৬,৬১৮ সংগৃহীত) শূন্য কালেকশন-এরর। `--continue-on-collection-errors` আর দরকার নেই।
 
 **প্রমাণ:**
 
@@ -324,6 +349,20 @@ sys.path.insert/append → 39 জায়গা
 | ৪৭ রাউটারের ৩টি `None` | লোকাল venv-এ `aiohttp`, `cachetools` নেই | দুটোই lock-এ **আছে** → বাগ নয় |
 | `assert 503 == 307` (OAuth/CSRF) | `SUPABASE_DATABASE_URL_POOLER` নেই → degraded REST-only মোড | aiosqlite-র পর পাস |
 | `stripe` ৯৮টি ফেল | stripe মডিউল অনুপস্থিত | **107 passed in 5.13s** |
+
+---
+
+## ফেজ ১ — এই রাউন্ডে যা ঠিক হলো (২০২৬-১২-০৯)
+
+| আইটেম | কী হয়েছে | প্রমাণ |
+|---|---|---|
+| P1-৩ | ডুপ্লিকেট basename সরানো — `pytest tests` এখন সত্যিই টেস্ট চালায় | ৫,৫৫৫ সংগৃহীত, শূন্য এরর; পুরো রেপো ১৬,৬১৮ সংগৃহীত (আগে ১টি এরর) |
+| P0-৩ (আংশিক) | রাউটার-ড্রপ `/health` পেলোডে `router_drops` + `ERROR` লগ; `ROUTER_DROP_STRICT` দিয়ে 503 | `core/tests/api/test_health_router_drops.py` ৫টি টেস্ট; lock-only সিমুলেশনে `dropped: 3` |
+| P0-৫ (টুলিং) | `--prune-stale` — স্টেল এন্ট্রি আসলে মুছে যায় | `tests/ci/test_full_suite_ratchet_gate.py` ৩টি নতুন টেস্ট |
+| P0-৫ (unique fail) | `test_pubsub_unavailable` google-নিরপেক্ষ (হার্মেটিক) | google ব্লক করা প্রসেসেও ৩১/৩১ পাস |
+
+বাকি (এখনো করা হয়নি): P0-১ ডিপ-ফাঁক, P0-২ ভার্সন-ম্যাট্রিক্স, P0-৪ nightly লাল,
+P0-৬ SSE hang, P1-১/২/৪/৫/৬/৭।
 
 ---
 

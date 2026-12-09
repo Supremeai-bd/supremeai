@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 
 from fastapi import Depends, FastAPI
 
@@ -10,6 +11,11 @@ from core.api import register_router
 from core.api.deps import get_current_user_token
 from core.config import settings
 from core.monitoring.logging_config import logger
+
+# অডিট 2026-12-09 (P0-৩): সর্বশেষ রেজিস্ট্রেশন-রানে কত রাউটার ড্রপ হলো — process-wide
+# সত্য, যাতে `/health` (Request অবজেক্ট ছাড়াও) পড়তে পারে। `None` = এখনো রেজিস্ট্রেশন
+# চলে নি। মানের আকৃতি: {dropped, tolerance, degraded, modules}.
+router_drops: dict | None = None
 
 # Unified declarative registry of all routers.
 # Format: {"path": str, "prefix": str, "is_admin": bool, "is_critical": bool}
@@ -608,6 +614,29 @@ def register_all_routers(app: FastAPI) -> None:
     }
     logger.info(f"router_registration={json.dumps(app.state.router_registration)}")
     logger.info(f"Router registration complete: mounted={mounted}/{registered} registry entries")
+    # অডিট 2026-12-09 (P0-৩): নীরব-আনমাউন্ট এখন /health-এও দৃশ্যমান। আগে ব্যর্থতা
+    # শুধু লগে ও app.state-এ থাকত — কোনো মনিটর সেটা পড়ত না, তাই ইমেজ থেকে একটি
+    # রাউটার-প্যাকেজ হারালে সেটি শুধু "কিছু ৪০৪" হিসেবে ধরা পড়ত, কারণ হিসেবে নয়।
+    # `ROUTER_DROP_TOLERANCE` (ডিফল্ট 0) — অনুমোদিত ব্যর্থতার সংখ্যা; এর বেশি হলে
+    # health degrade করবে (বুট চলবে, যাতে একটি optional dep পুরো সার্ভিস না ফেলে)।
+    try:
+        tolerance = int(os.getenv("ROUTER_DROP_TOLERANCE", "0"))
+    except ValueError:
+        tolerance = 0
+    dropped = len(app.state.router_registration["failures"])
+    global router_drops
+    router_drops = {
+        "dropped": dropped,
+        "tolerance": tolerance,
+        "degraded": dropped > tolerance,
+        "modules": [f["module"] for f in app.state.router_registration["failures"]],
+    }
+    app.state.router_drops = router_drops
+    if app.state.router_drops["degraded"]:
+        logger.error(
+            f"Router drop budget exceeded: {dropped} router(s) failed to import/mount "
+            f"(ROUTER_DROP_TOLERANCE={tolerance}) — /health will report degraded."
+        )
     if failed:
         logger.warning(
             f"Router registration FAILURES ({len(failed)}): "

@@ -40,6 +40,11 @@ class ApiHealthPayload(BaseModel):
     services: dict
     persistence_mode: str
     cache_stats: dict | None = None
+    # অডিট 2026-12-09 (P0-৩): কোন রাউটার-মডিউল ইমপোর্ট/মাউন্ট হতে ব্যর্থ হয়েছে।
+    # আগে এই তথ্য শুধু বুট-লগে থাকত — প্রোডাকশন ইমেজ থেকে একটি প্যাকেজ হারালে
+    # (যেমন lock-এ না থাকা sentence-transformers) API-র একটি অংশ নীরবে উধাও হতো
+    # অথচ /health "healthy" বলত। `None` = রিপোর্টই নেই (পুরোনো/আলাদা অ্যাপ শেল)।
+    router_drops: dict | None = None
 
 
 _start_time = time.time()
@@ -59,6 +64,32 @@ def _db_probe_ttl() -> float:
         return max(5.0, float(os.getenv("HEALTH_DB_CACHE_TTL", "15")))
     except ValueError:
         return 15.0
+
+
+def _router_drops() -> dict | None:
+    """রেজিস্ট্রেশন-রানে ড্রপ হওয়া রাউটারের সারাংশ (অডিট 2026-12-09, P0-৩)।
+
+    বাংলা: ``core.api.routers`` module-level সত্য পড়ে — এতে ``/health`` হ্যান্ডলার
+    সরাসরি (FastAPI ছাড়া, টেস্টে যেমন হয়) কল করলেও একই ফল দেয়, ``Request`` লাগে না।
+    import-guard রাখা হয়েছে কারণ রেজিস্ট্রেশন মডিউলটি আলাদা অ্যাপ-শেলে নাও থাকতে পারে;
+    তখন ``None`` (অর্থাৎ "জানা নেই"), ভুয়া "healthy" নয়।
+    """
+    try:
+        from core.api import routers as routers_module
+    except Exception:  # noqa: BLE001 — health probe কখনো crash করবে না
+        return None
+    value = getattr(routers_module, "router_drops", None)
+    return value if isinstance(value, dict) else None
+
+
+def _router_drop_strict() -> bool:
+    """`ROUTER_DROP_STRICT` — রাউটার-ড্রপকে HTTP 503-এ রূপান্তর করবে কি না (ডিফল্ট না)।
+
+    বাংলা: ``/health``-ই Render-এর লাইভনেস প্রোব, তাই ডিফল্ট fail-open (কেবল payload-এ
+    দৃশ্যমান) রাখা হয়; যেখানে deploy প্লেন ড্রপ সহ্য করবে না, সেখানে ``=true`` দিয়ে
+    fail-closed করা যাবে।
+    """
+    return (os.getenv("ROUTER_DROP_STRICT") or "").strip().lower() in ("1", "true", "yes", "on")
 
 
 def _redis_probe_ttl() -> float:
@@ -122,6 +153,23 @@ async def deep_health_check(response: Response):
     if not all_agents_healthy:
         overall_status = "degraded"
 
+    # অডিট 2026-12-09 (P0-৩): ব্যর্থ রাউটার-মডিউল এখন সবসময় payload-এ দৃশ্যমান
+    # (নিচে `router_drops`), আর ব্লক করা যায় না এমন deploy-কে ফেল করাতে চাইলে
+    # `ROUTER_DROP_STRICT=true` দিলে HTTP 503-ও হয়।
+    #
+    # কেন ডিফল্টে 503 নয়: Render এই `/health`-কেই হেলথচেক হিসেবে ব্যবহার করে —
+    # একটি optional ডিপ (যেমন sentence-transformers) অনুপস্থিত থাকলেই সব রেসপন্স
+    # 503 হয়ে ডিপ্লয় ফেল/রিস্টার্ট-লুপে পড়তে পারে। তাই দৃশ্যমানতা (payload) সর্বদা,
+    # আর "এতে ডিপ্লয় আটকাবে" সেটি অপারেটরের সচেতন পছন্দ (env flag)।
+    router_drops = _router_drops()
+    if (
+        isinstance(router_drops, dict)
+        and router_drops.get("degraded")
+        and _router_drop_strict()
+        and overall_status == "healthy"
+    ):
+        overall_status = "degraded"
+
     if overall_status in ("degraded", "unavailable"):
         response.status_code = 503
 
@@ -141,6 +189,7 @@ async def deep_health_check(response: Response):
         },
         persistence_mode=persistence_mode,
         cache_stats=None,
+        router_drops=router_drops if isinstance(router_drops, dict) else None,
     )
 
 
