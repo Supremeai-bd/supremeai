@@ -172,12 +172,11 @@ jobs:
         run: python3 -m pip install 'PyYAML==6.0.3'
       - name: Consolidate eligible waiting PRs after their checks complete
         if: steps.completion.outputs.refresh == 'true'
+        uses: ./.github/actions/sync-pr-queue
+        with:
+          repository: ${{ github.repository }}
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
-          REPO: ${{ github.repository }}
-        run: |
-          python3 scripts/ci/sync_pr_queue_labels.py --live-queue --consolidate \
-            --no-follower-drain --labels-repo "${REPO#*/}" --repo "${REPO#*/}"
 
   wake-rank1-on-labeled:
     name: "Wake PR immediately when queue:rank-1 is labeled"

@@ -2901,11 +2901,10 @@ jobs:
       - name: Install queue parser
         run: python3 -m pip install 'PyYAML==6.0.3'
       - name: Reconcile PR queue, sync queue:rank-N labels & auto-consolidate Rank 3+ into Rank 2
+        # বাংলা: Rank 3+ fold; follower drain নিষ্ক্রিয়, কনফ্লিক্টে queue:needs-fix।
+        uses: ./.github/actions/sync-pr-queue
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
-        run: |
-          # বাংলা: --consolidate = Rank 3+ PR Rank-2 ব্রাঞ্চে merge → follower বন্ধ; কনফ্লিক্টে queue:needs-fix।
-          python3 scripts/ci/sync_pr_queue_labels.py --live-queue --consolidate --no-follower-drain
       # বাংলা (#996): reconciliation প্রতি live selector-এ হয়; main-এ direct push নয়।
       # স্থায়ী manual-order snapshot existing ops-maintenance/pr-queue-rank-sync Auto-PR-এ যায়।
       # একই pr-queue-refresh concurrency দুই lane-এ অক্ষত; auth রেখে push-gate এড়ানো নয়।
