@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import pytest
 
+import core.zero_cost_architecture.zero_cost_config as zc_config  # P2 split: singleton home
 import core.zero_cost_architecture.zero_cost_patch_phase1_4 as zc
 from core.zero_cost_architecture.zero_cost_patch_phase1_4 import (
     ZeroCostConfig,
@@ -83,7 +84,7 @@ class TestSelfHealingEnvReconciliation:
 
     def test_get_zero_cost_config_reflects_env(self, monkeypatch):
         # get_zero_cost_config caches its singleton — reset for env isolation.
-        monkeypatch.setattr(zc, "_zero_cost_config", None)
+        monkeypatch.setattr(zc_config, "_zero_cost_config", None)
         monkeypatch.setenv("SELF_HEALING_ENABLED", "false")
         assert get_zero_cost_config().SELF_HEALING_ENABLED is False
 

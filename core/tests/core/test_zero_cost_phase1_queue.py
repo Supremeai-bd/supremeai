@@ -25,7 +25,9 @@ import time
 
 import pytest
 
+import core.zero_cost_architecture.zero_cost_config as zc_config  # P2 split: singleton home
 import core.zero_cost_architecture.zero_cost_patch_phase1_4 as zc
+import core.zero_cost_architecture.zero_cost_queue as zc_queue
 from core.zero_cost_architecture.zero_cost_patch_phase1_4 import (
     AdaptiveCircuitBreakerState,
     CircuitBreakerOpenError,
@@ -122,7 +124,7 @@ def test_config_env_driven_overrides(monkeypatch):
 
 
 def test_config_singleton(monkeypatch):
-    monkeypatch.setattr(zc, "_zero_cost_config", None)
+    monkeypatch.setattr(zc_config, "_zero_cost_config", None)
     cfg = get_zero_cost_config()
     assert isinstance(cfg, ZeroCostConfig)
     assert get_zero_cost_config() is cfg  # cached singleton arm
@@ -367,7 +369,7 @@ async def test_backpressure_sleeps_at_threshold(monkeypatch):
     async def fake_sleep(seconds):
         slept.append(seconds)
 
-    monkeypatch.setattr(zc.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr(zc_queue.asyncio, "sleep", fake_sleep)
 
     async def work():
         return 1
@@ -723,7 +725,7 @@ async def test_execute_task_retry_requeues_then_second_attempt_succeeds(monkeypa
     async def fake_sleep(seconds):
         slept.append(seconds)
 
-    monkeypatch.setattr(zc.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr(zc_queue.asyncio, "sleep", fake_sleep)
     calls = {"n": 0}
 
     async def flaky():
@@ -756,7 +758,7 @@ async def test_retry_requeues_with_exponential_backoff(monkeypatch):
     async def fake_sleep(seconds):
         slept.append(seconds)
 
-    monkeypatch.setattr(zc.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr(zc_queue.asyncio, "sleep", fake_sleep)
     task = make_task(max_retries=2)
     task.retries = 1
     await q._handle_retry_or_fail(task)
@@ -772,7 +774,7 @@ async def test_retry_backoff_capped_at_ten(monkeypatch):
     async def fake_sleep(seconds):
         slept.append(seconds)
 
-    monkeypatch.setattr(zc.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr(zc_queue.asyncio, "sleep", fake_sleep)
     task = make_task(max_retries=5)
     task.retries = 4
     await q._handle_retry_or_fail(task)
