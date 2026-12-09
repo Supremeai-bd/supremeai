@@ -14,7 +14,7 @@
   },
   "files": [
     {
-      "path": "browser/server.py",
+      "path": "browser/gemini_cookie_engine.py",
       "role": "send",
       "providers": [
         "gemini"
@@ -1001,7 +1001,7 @@
     }
   ],
   "pending_migration_paths": [
-    "browser/server.py",
+    "browser/gemini_cookie_engine.py",
     "core/agents/morphic_adapter.py",
     "core/api/routes/admin_dashboard/endpoints_metrics.py",
     "core/api/routes/kaggle.py",

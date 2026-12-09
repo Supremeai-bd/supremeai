@@ -55,7 +55,8 @@ GROUP_B_CALL_SITES = {
     # indirection rather than `self.service_client.table(...)` inline, which
     # this substring check can't see through. That path is covered precisely
     # by test_evolution_log_functions_never_reference_self_client() below.
-    "database/supabase_client.py": ["feedback_loop"],
+    # insert_feedback() moved verbatim from supabase_client.py into the mixin module.
+    "database/supabase_learning_store.py": ["feedback_loop"],
     "api/routes/tools_registry.py": ["tools_registry"],
     "scripts/seed_tools_registry.py": ["tools_registry"],
     "tools/learning/skill_recommender.py": ["tools_registry"],
