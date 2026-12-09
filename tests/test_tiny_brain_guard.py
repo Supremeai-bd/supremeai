@@ -525,7 +525,10 @@ def test_workflow_has_one_merge_path_and_out_of_queue_owner_hold(jobs):
 ])
 def test_hosted_pr_verdict_requires_success_on_the_tested_lane(jobs, failed_result, tier, expected):
     job = jobs["verify-pr"]
-    assert job["if"] == "${{ always() && !cancelled() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.queue_eligible != 'false' }}"
+    # বাংলা (#recovery-liveness): recovery-mode-এ verify-pr স্কিপ হয় —
+    # ইচ্ছাকৃতভাবে skip হওয়া গেটের success দাবি করে রান লাল হওয়া বন্ধ
+    # (সেই ক্ষেত্রে recovery-restore-rank-ই একমাত্র বিচারক)।
+    assert job["if"] == "${{ always() && !cancelled() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.recovery_mode != 'true' && needs.resolve-execution-tier.outputs.queue_eligible != 'false' }}"
     assert job["permissions"] == {}
     outcomes = {name: {"result": "success"} for name in job["needs"]}
     outcomes["render-heavy-gate-fallback"]["result"] = failed_result

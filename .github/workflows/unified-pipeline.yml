@@ -1183,7 +1183,13 @@ jobs:
 
   verify-pr:
     name: "PR Verification"
-    if: ${{ always() && !cancelled() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.queue_eligible != 'false' }}
+    # বাংলা (#recovery-liveness): recovery-mode-এ ইচ্ছাকৃতভাবে skip হওয়া gate-গুলোর
+    # success দাবি করে verify-pr ফেল হলে run লাল থাকত → label-sync আবার
+    # hold:ci-failed বসাত, আর recovery-restore-rank-এর লেবেল-মুক্তি মুছে যেত —
+    # প্রতিটি recovery-run সবুজ হলেও ক্রমাগত লাল। recovery-mode-এ
+    # recovery-restore-rank-ই একমাত্র বিচারক (pr_recovery_gate.py verify:
+    # "skipped ≠ পাস")।
+    if: ${{ always() && !cancelled() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.recovery_mode != 'true' && needs.resolve-execution-tier.outputs.queue_eligible != 'false' }}
     needs: [guardian-preflight, fatal-gate, codeql, resolve-execution-tier, fast-gate, runtime-readiness, render-heavy-gate-fallback, syntax-and-governance-gate, edge-gateway-gate]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
