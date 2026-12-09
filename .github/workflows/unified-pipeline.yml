@@ -1296,7 +1296,7 @@ jobs:
           persist-credentials: false
       - name: Select healthiest GitHub token from 4-way pool
         id: gh-token
-        uses: ./.github/actions/select-gh-token
+        uses: ./_verifier-base/.github/actions/select-gh-token
         with:
           app_1_id: ${{ secrets.GITHUB_APP_ID }}
           app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
@@ -1347,7 +1347,7 @@ jobs:
           persist-credentials: false
       - name: Select healthiest GitHub token from 4-way pool
         id: gh-token
-        uses: ./.github/actions/select-gh-token
+        uses: ./_verifier-base/.github/actions/select-gh-token
         with:
           app_1_id: ${{ secrets.GITHUB_APP_ID }}
           app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
