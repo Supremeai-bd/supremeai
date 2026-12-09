@@ -65,7 +65,7 @@ def built():
 
 
 def _bundled_source(html: str) -> str:
-    """ইনলাইন বান্ডল-স্ক্রিপ্টের বডি (``<\/script`` আনএস্কেপ করে)।"""
+    r"""ইনলাইন বান্ডল-স্ক্রিপ্টের বডি (``<\/script`` আনএস্কেপ করে)।"""
     marker = 'id="supremeai-preview-source">'
     start = html.index(marker) + len(marker)
     end = html.index("</script>", start)
