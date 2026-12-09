@@ -85,6 +85,7 @@ jobs:
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
+      security-events: write
     uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
     with:
       upload-sarif: false
@@ -96,7 +97,8 @@ jobs:
     if: github.event_name != 'pull_request'
     permissions:
       contents: read
-      security-events: write # SARIF upload to Code Scanning
+      # SARIF upload to Code Scanning
+      security-events: write
     uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
     with:
       upload-sarif: true
