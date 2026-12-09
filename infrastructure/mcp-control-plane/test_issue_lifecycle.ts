@@ -62,7 +62,8 @@ const docker = readFileSync(new URL("./Dockerfile", import.meta.url), "utf8");
 assert.ok(docker.includes("COPY sidecars ./sidecars"));
 assert.ok(docker.includes("python3"));
 assert.ok(!runtime.includes("workflow_dispatch"), "expiry must not dispatch Actions");
-for (const file of ["bridge.tools.ts", "github.tools.ts", "integrations.tools.ts"]) {
+// bridge.tools.ts retired in #1908 — the two remaining tool modules still wake the watchdog.
+for (const file of ["github.tools.ts", "integrations.tools.ts"]) {
   assert.ok(readFileSync(new URL(`./src/tools/${file}`, import.meta.url), "utf8").includes("wakeIssueLifecycle();"));
 }
 console.log("PASS — Tower lifecycle event, serialization, outage/recovery, boot and container wiring contracts");

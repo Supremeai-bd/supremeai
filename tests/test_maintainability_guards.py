@@ -133,12 +133,13 @@ def test_line_budget_covers_the_real_hotspots() -> None:
 
     hotspots = {
         # 2026-12-09 হালনাগাদ: পুরনো পিন-সেটের continuous_agent_loop.py (retired)
-        # ও bridge.tools.ts (রিস্ট্রাকচার) আর নেই — বর্তমান প্রকৃত শীর্ষ-বাল্কার
-        # (wc -l, ট্র্যাকড, টেস্ট/পাবলিক-মিরর/মাইগ্রেশন বাদ) অনুযায়ী পিন।
+        # ও bridge.tools.ts (রিস্ট্রাকচার) আর নেই; #1919 frontend_compat স্প্লিটের
+        # পর বর্তমান প্রকৃত শীর্ষ-বাল্কার (wc -l, ট্র্যাকড, টেস্ট/পাবলিক-মিরর/
+        # মাইগ্রেশন বাদ) অনুযায়ী পিন।
         "gateway/service/app.py",
-        "gateway/service/frontend_compat.py",
         "scripts/ci/architecture_gap_guardian.py",
         "core/database/supabase_client.py",
+        "gateway/service/chat_completion.py",
         "infrastructure/mcp-control-plane/src/http_server.ts",
     }
     assert hotspots.issubset(set(lbg.BUDGETS)), "a real hotspot lost its shrink-only budget"
