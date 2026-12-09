@@ -32,7 +32,7 @@ BUDGETS: dict[str, int] = {
     # 4868 -> 3333: Batch 5 moved the chat-completion engine (37 defs, 1,556
     # lines) into gateway/service/chat_completion.py. The shrink-only ratchet
     # requires the ceiling to follow it down.
-    "gateway/service/app.py": 3333,
+    "gateway/service/app.py": 3323,
     # The engine's new home, budgeted from day one. Still a hotspot, so it gets
     # a ceiling rather than a free pass: it may not grow past the size it was
     # extracted at.
