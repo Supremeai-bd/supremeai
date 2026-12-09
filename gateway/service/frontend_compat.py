@@ -416,10 +416,14 @@ async def fe_mcp_reboot_all():
 
 
 # ---- chat ----
+def _not_on_this_service(feature: str) -> HTTPException:
+    """এক শেয়ার্ড সৎ-501: আগে এই রুটগুলো কাজ না করেই {"status":"ok"}/খালি ডেটা দিত (জাল সাফল্য)।"""
+    return HTTPException(status_code=501, detail=f"{feature} is not implemented on this service.")
+
+
 @router.post("/api/chat")
-async def fe_chat(request: Request):
-    body = await request.json()
-    return {"text": "", "model": body.get("model", "auto"), "status": "ok"}
+async def fe_chat(request: Request):  # আসল চ্যাট /v1/chat/completions-এ; আগে খালি text + "ok" দিত
+    raise _not_on_this_service("Chat (use /v1/chat/completions)")
 
 
 @router.post("/api/chat/title")
@@ -547,13 +551,12 @@ async def fe_knowledge_seed(request: Request):
 
 @router.post("/api/v1/knowledge/ask-scribe")
 async def fe_ask_scribe(request: Request):
-    body = await request.json()
-    return {"answer": f"Scribe: {body.get('question', '')}", "status": "ok"}
+    raise _not_on_this_service("Knowledge scribe")
 
 
 @router.get("/api/v1/graph/skills")
 async def fe_graph_skills():
-    return {"nodes": [], "edges": [], "status": "ok"}
+    raise _not_on_this_service("Skill graph")
 
 
 @router.get("/api/v1/graph/path")
@@ -712,15 +715,13 @@ async def fe_terminal():
 
 @router.get("/api/agent-swarm/stream")
 async def fe_agent_swarm_stream():
-    async def gen():
-        yield "data: {\"status\":\"ok\"}\n\n"
-    return StreamingResponse(gen(), media_type="text/event-stream")
+    raise _not_on_this_service("Agent swarm stream")
 
 
 # ---- avatar/tts/transcribe ----
 @router.post("/api/avatar/analyze-face")
 async def fe_avatar_analyze(request: Request):
-    return {"face": None, "status": "ok"}
+    raise _not_on_this_service("Face analysis")
 
 
 # Speech (TTS + STT) lives in frontend_compat_speech; registered here so the
@@ -762,12 +763,12 @@ async def fe_admin_auth_verify(request: Request):
 
 @router.get("/api/admin/config", dependencies=[Depends(require_github_admin)])
 async def fe_admin_config():
-    return {"config": {}, "status": "ok"}
+    raise _not_on_this_service("Admin config")
 
 
 @router.get("/api/admin/overview", dependencies=[Depends(require_github_admin)])
 async def fe_admin_overview():
-    return {"overview": {}, "status": "ok"}
+    raise _not_on_this_service("Admin overview")
 
 
 @router.get("/api/admin/audit", dependencies=[Depends(require_github_admin)])
@@ -797,12 +798,12 @@ async def fe_admin_queue():
 
 @router.delete("/api/admin/queue/completed", dependencies=[Depends(require_github_admin)])
 async def fe_admin_queue_clear():
-    return {"status": "ok"}
+    raise _not_on_this_service("Clearing completed queue jobs")
 
 
 @router.post("/api/admin/queue/flush-dlq", dependencies=[Depends(require_github_admin)])
 async def fe_admin_queue_flush():
-    return {"status": "ok"}
+    raise _not_on_this_service("Flushing the dead-letter queue")
 
 
 @router.get("/api/admin/providers", dependencies=[Depends(require_github_admin)])
@@ -812,17 +813,17 @@ async def fe_admin_providers():
 
 @router.post("/api/admin/providers", dependencies=[Depends(require_github_admin)])
 async def fe_admin_providers_create(request: Request):
-    return {"provider": {}, "status": "ok"}
+    raise _not_on_this_service("Creating providers")
 
 
 @router.post("/api/admin/providers/priority", dependencies=[Depends(require_github_admin)])
 async def fe_admin_providers_priority(request: Request):
-    return {"providers": [], "status": "ok"}
+    raise _not_on_this_service("Provider priority")
 
 
 @router.post("/api/admin/providers/probe", dependencies=[Depends(require_github_admin)])
 async def fe_admin_providers_probe(request: Request):
-    return {"status": "ok"}
+    raise _not_on_this_service("Provider probe")
 
 
 @router.post("/api/admin/providers/probe-all", dependencies=[Depends(require_github_admin)])
@@ -1018,8 +1019,7 @@ async def fe_admin_vault_keys():
 
 @router.post("/api/admin/infisical/sync", dependencies=[Depends(require_github_admin)])
 async def fe_admin_infisical_sync():
-    # বাংলা মন্তব্য: আগে কিছু না করেই {"status":"ok"} — জাল সাফল্য। আসল sync edge-gateway-তে।
-    raise HTTPException(status_code=501, detail="Vault sync runs on the edge gateway, not on this service.")
+    raise _not_on_this_service("Vault sync (runs on the edge gateway)")
 
 
 def _core(module: str) -> Any:
