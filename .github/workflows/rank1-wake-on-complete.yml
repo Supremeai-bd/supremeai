@@ -92,6 +92,7 @@ jobs:
           ref: main
           persist-credentials: false
       - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
         if: steps.completion.outputs.refresh == 'true'
         uses: ./.github/actions/select-gh-token
         with:
@@ -112,6 +113,7 @@ jobs:
       - name: Consolidate eligible waiting PRs after their checks complete
         if: steps.completion.outputs.refresh == 'true'
         env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
           REPO: ${{ github.repository }}
         run: |
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue --consolidate \

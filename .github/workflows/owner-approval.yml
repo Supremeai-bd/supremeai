@@ -39,6 +39,7 @@ jobs:
           ref: main
           persist-credentials: false
       - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
         uses: ./.github/actions/select-gh-token
         with:
           app_1_id: ${{ secrets.GITHUB_APP_ID }}
@@ -57,12 +58,15 @@ jobs:
         run: python3 -m pip install 'PyYAML==6.0.3'
       - name: Verify owner and release the hold
         env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REVIEWER: ${{ github.event.review.user.login }}
         run: python3 scripts/ci/owner_approval.py approved --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
       - name: Restore queue rank labels
         # বাংলা (PR অটোমেশন ধাপ ৩): hold সরার পর PR সাথে সাথে queue-তে ফেরে (queue:rank-N) —
         # পরের PR/main-push sync-এর অপেক্ষা নয়। approved() শুধু hold সরায়; rank ফেরানো এই step-এর কাজ।
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
         run: python3 scripts/ci/sync_pr_queue_labels.py --live-queue || true
 
   warning-summary:

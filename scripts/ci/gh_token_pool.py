@@ -185,6 +185,10 @@ def main(argv: list[str] | None = None) -> int:
         if gh_env:
             with open(gh_env, "a", encoding="utf-8") as fh:
                 fh.write(f"GH_TOKEN={best.token}\n")
+        gh_out = os.environ.get("GITHUB_OUTPUT", "").strip()
+        if gh_out:
+            with open(gh_out, "a", encoding="utf-8") as fh:
+                fh.write(f"token={best.token}\n")
     pct = round(best.used_ratio * 100, 1)
     print(f"[gh_token_pool] selected={best.source} remaining={best.remaining}/{best.limit} used={pct}%")
     return 0
