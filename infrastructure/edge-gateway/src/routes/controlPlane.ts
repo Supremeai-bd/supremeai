@@ -571,9 +571,26 @@ async function handleControlPlaneRequest(
     return jsonEdgeResponse(payload, 200, request);
   }
 
+  // বাংলা মন্তব্য: step-up/verify-এর আসল TOTP যাচাইকারী Pages ফলব্যাকে (admin-auth-এর পরে)।
+  // Pages রিলে শুধু `404 + X-Edge-Gateway-Unmatched` পেলেই ফলব্যাক চালায় — 501 দিলে আসল যাচাই
+  // কখনো চলত না (আর #1950-এর আগে এখানে জাল success:true ছিল = যেকোনো কোড "যাচাইকৃত")।
+  if (sub === 'step-up/verify') {
+    return deferToPagesFallback(request, sub);
+  }
+
   // বাংলা মন্তব্য: আগে এখানে যেকোনো অচেনা রুট/মেথড-এ success:true ("edge-adapter") ফেরত যেত —
-  // release-execute, memory/wipe, takeover, hitl resolve, step-up/verify… কিছুই না করে "সফল"।
+  // release-execute, memory/wipe, takeover, hitl resolve… কিছুই না করে "সফল"।
   return notImplementedAtEdge(request, sub, `Control-plane action '${sub}'`);
+}
+
+/** Pages রিলে-কে নিজের (আসল) লোকাল হ্যান্ডলার চালাতে বলে — কখনো সাফল্য দাবি করে না। */
+function deferToPagesFallback(request: Request, route: string): Response {
+  return jsonEdgeResponse(
+    { error: `Control-plane route '${route}' is not handled by the edge gateway.`, route, implemented: false },
+    404,
+    request,
+    { 'X-Edge-Gateway-Unmatched': '1' }
+  );
 }
 
 /** এক শেয়ার্ড সৎ-501 (জাল success:true-র বদলে) — UI-র requestJson `error` দেখায়। */
