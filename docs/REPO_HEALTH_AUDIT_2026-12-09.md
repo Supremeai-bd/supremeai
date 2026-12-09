@@ -27,6 +27,16 @@
 
 ## P0-১. `core/requirements.lock` আর কোডের মধ্যে বিশাল ফাঁক — ডিপ্লয় ইমেজে ফিচার অনুপস্থিত
 
+> **অবস্থা: 🟡 র্যাচেট বসানো হয়েছে, ফাঁক নিজে এখনো বন্ধ নয় (২০২৬-১২-০৯)।**
+> নতুন গার্ড `scripts/ci/manifest_parity_guard.py` (রোস্টারে যোগ করা, ২টি ধাপ) এখন
+> তিন ম্যানিফেস্টের সমতা ও **অঘোষিত আমদানি** পাহারা দেয় — শূন্য নয়, র্যাচেট:
+> আজকের ঋণ `config/ci/undeclared-deps-baseline.json`-এ স্বীকৃত (২০টি lock-ফাঁক +
+> ১০টি ভার্সন-সাংঘর্ষিক + ৬৬টি অঘোষিত আমদানি), আর **নতুন কিছু যোগ হলে গার্ড লাল**।
+> অর্থাৎ ফাঁকটা আর নীরবে বাড়বে না, শুধু কমবে। প্রমাণ: `tests/ci/test_manifest_parity_guard.py`
+> (১৮টি টেস্ট) + `run_all_guards.py` = ১৪০/১৪০। **আসল সমাধান (৪৫টি ডিপ lock-এ যোগ
+> করে lock রিজেনারেট, CI-র ইনলাইন `pip install` মোছা) এখনো বাকি** — সেটি ডিপেন্ডেন্সি
+> রেজোলিউশন বদলায়, তাই আলাদা ধাপে করতে হবে।
+
 **প্রমাণ**
 
 `core/Dockerfile:20-21` — প্রোডাকশন ইমেজের **একমাত্র** ডিপেন্ডেন্সি-সোর্স:
@@ -360,6 +370,7 @@ sys.path.insert/append → 39 জায়গা
 | P0-৩ (আংশিক) | রাউটার-ড্রপ `/health` পেলোডে `router_drops` + `ERROR` লগ; `ROUTER_DROP_STRICT` দিয়ে 503 | `core/tests/api/test_health_router_drops.py` ৫টি টেস্ট; lock-only সিমুলেশনে `dropped: 3` |
 | P0-৫ (টুলিং) | `--prune-stale` — স্টেল এন্ট্রি আসলে মুছে যায় | `tests/ci/test_full_suite_ratchet_gate.py` ৩টি নতুন টেস্ট |
 | P0-৫ (unique fail) | `test_pubsub_unavailable` google-নিরপেক্ষ (হার্মেটিক) | google ব্লক করা প্রসেসেও ৩১/৩১ পাস |
+| P0-১ (র্যাচেট) | নতুন গার্ড: lock ↔ pyproject ↔ আমদানি সমতা + অঘোষিত-আমদানি র্যাচেট | `scripts/ci/manifest_parity_guard.py`, `tests/ci/test_manifest_parity_guard.py` (১৮ টেস্ট), ১৪০/১৪০ গার্ড |
 
 বাকি (এখনো করা হয়নি): P0-১ ডিপ-ফাঁক, P0-২ ভার্সন-ম্যাট্রিক্স, P0-৪ nightly লাল,
 P0-৬ SSE hang, P1-১/২/৪/৫/৬/৭।
