@@ -1,13 +1,9 @@
 {
-  "_comment": "Parity baseline (shrink-only ratchet), recorded by `scripts/ci/test_parity_guard.py --freeze`. Known debt: scripts without a dedicated test and without an ALLOWLIST entry. The baseline never grows automatically — new untested scripts still FAIL the guard. Shrink it by adding tests or allowlist entries (each with a reason).",
+  "_comment": "Parity baseline (shrink-only ratchet), recorded by `scripts/ci/test_parity_guard.py --freeze`. Known debt: scripts without test evidence and without an ALLOWLIST entry. The baseline never grows automatically \u2014 new untested scripts still FAIL the guard. Rows for deleted scripts are pruned on load (self-shrinking ratchet, v2). Shrink it by adding tests or allowlist entries (each with a reason).",
   "scripts": [
     "scripts/agents/acquire_role_slot.py",
     "scripts/agents/agent_identity.py",
-    "scripts/agents/agent_solution_memory.py",
-    "scripts/agents/autonomy_persistence.py",
-    "scripts/agents/claim_thresholds.py",
     "scripts/agents/create_issue.py",
-    "scripts/agents/credential_bootstrap.py",
     "scripts/agents/credential_manager.py",
     "scripts/agents/gh_label_ensure.py",
     "scripts/agents/group_taxonomy.py",
@@ -72,8 +68,6 @@
     "scripts/ci/render_trigger_deploy.py",
     "scripts/ci/resolve_production_targets.py",
     "scripts/ci/rls_rbac_auditor.py",
-    "scripts/ci/route_graph_query.py",
-    "scripts/ci/route_impact_report.py",
     "scripts/ci/scan_secret_logs.py",
     "scripts/ci/schedule_watchdog.py",
     "scripts/ci/secondary_service_probes.py",
@@ -82,15 +76,11 @@
     "scripts/ci/sprawl_guard.py",
     "scripts/ci/supabase_rest.py",
     "scripts/ci/tenant_negative_battery.py",
-    "scripts/ci/update_ci_comments.py",
     "scripts/ci/validate_config_registry.py",
     "scripts/ci/validate_constitution_governance.py",
-    "scripts/ci/validate_dependency_policy.py",
-    "scripts/ci/validate_domain_boundaries.py",
     "scripts/ci/validate_frontend_build.py",
     "scripts/ci/vercel_deploy_preflight.py",
     "scripts/ci/verify_decision_records.py",
-    "scripts/ci/verify_operational_evidence.py",
     "scripts/ci/webhook_signature_checker.py"
   ]
 }
