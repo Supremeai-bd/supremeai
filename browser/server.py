@@ -112,6 +112,11 @@ except ImportError:  # flat layout (Docker image copies browser/*.py to /app)
     from gemini_cookie_engine import GeminiCookieEngine  # type: ignore[no-redef]
 
 
+try:
+    from browser.relay_surface_flow import EngineStream, _limited_engine_deltas, sse_completion
+except ImportError:  # flat layout (Docker image copies browser/*.py to /app)
+    from relay_surface_flow import EngineStream, _limited_engine_deltas, sse_completion  # type: ignore[no-redef]
+
 relay_engine = GeminiCookieEngine()
 _engine_latency: dict[str, float] = {"duck": 500.0, "gemini": 1500.0}
 
@@ -241,14 +246,6 @@ def _affinity_order(order: List[str], user: Optional[str]) -> List[str]:
     if preferred and preferred in order:
         return [preferred] + [name for name in order if name != preferred]
     return order
-
-
-async def _limited_engine_deltas(engine_name: str, prompt: str, req_model: str) -> AsyncIterator[str]:
-    """S1: ইঞ্জিন-স্ট্রিমের সম্পূর্ণ জীবনকালে concurrency সীমা ধরে রাখে
-    (gen.close()-এ মুক্ত হয় — pump.aclose() সবসময় সেটা নিশ্চিত করে)।"""
-    async with _concurrency_limiter.acquire(engine_name):
-        async for delta in engine_deltas(engine_name, prompt, req_model):
-            yield delta
 
 
 @app.on_event("startup")
@@ -588,43 +585,6 @@ def engine_brand(engine_name: str) -> Tuple[str, str, str]:
     return "gemini-web", "ge", "SupremeAI w.ge Turbo"
 
 
-class EngineStream:
-    """Run one engine's delta iterator in a task and hand out deltas via a queue.
-
-    The queue is not decoration. Waiting on an async generator's `__anext__` with
-    `asyncio.wait_for` *cancels the generator* when the timeout fires, so a
-    keep-alive implemented that way would kill the very request it was trying to
-    keep alive. Here the engine runs independently and the writer only ever waits
-    on the queue, so a silent engine costs a comment frame and nothing else.
-    """
-
-    def __init__(self, deltas: AsyncIterator[str]) -> None:
-        self._queue: asyncio.Queue = asyncio.Queue()
-        self._task = asyncio.create_task(self._pump(deltas))
-
-    async def _pump(self, deltas: AsyncIterator[str]) -> None:
-        try:
-            async for delta in deltas:
-                await self._queue.put(("delta", delta))
-            await self._queue.put(("done", None))
-        except asyncio.CancelledError:
-            raise
-        except Exception as exc:  # noqa: BLE001 - reported as an SSE error frame
-            await self._queue.put(("error", exc))
-
-    async def next(self, timeout: float) -> Tuple[str, Any]:
-        return await asyncio.wait_for(self._queue.get(), timeout=timeout)
-
-    async def aclose(self) -> None:
-        if not self._task.done():
-            self._task.cancel()
-        try:
-            await self._task
-        except (asyncio.CancelledError, Exception) as close_exc:  # noqa: B014 - CancelledError is BaseException
-            import logging
-            logging.getLogger(__name__).debug("Stream task close (%s)", type(close_exc).__name__)
-
-
 async def engine_deltas(engine_name: str, prompt: str, req_model: str) -> AsyncIterator[str]:
     """One engine's text, with its session outcome recorded exactly once.
 
@@ -651,143 +611,6 @@ async def engine_deltas(engine_name: str, prompt: str, req_model: str) -> AsyncI
             latency * 0.3
         )
         note_session(engine_name, "OK")
-
-
-async def sse_completion(prompt: str, req_model: str, user: str = "") -> AsyncIterator[str]:
-    """Relay one completion as SSE frames, fastest engine first, commit at byte one.
-
-    Fallback stays where it was: only *before* the first delta. Once a byte has
-    been sent, switching engines would splice two answers together, so a
-    mid-stream failure is reported as an error frame instead.
-    """
-    chunk_id = "chatcmpl-stealth-relay-" + os.urandom(6).hex()
-    tenant_id = (user or "").strip() or "default"
-
-    # S6: ক্যাশ হিট — ইঞ্জিন ছোঁয়াই হয়নি: ০ খরচ, তাৎক্ষণিক।
-    cached_reply = _answer_cache.get(tenant_id, req_model, prompt)
-    if cached_reply:
-        yield sse_frame(
-            completion_chunk(
-                chunk_id,
-                model="supremeai-cache",
-                content=cached_reply,
-                role="assistant",
-                meta={"channel": "w", "engine": "c", "tier": "Cache", "label": "surface cache", "stream": "sse"},
-            )
-        )
-        yield sse_frame(
-            completion_chunk(
-                chunk_id,
-                model="supremeai-cache",
-                finish_reason="stop",
-                meta={"delivery": "cached", "deltas": 1},
-            )
-        )
-        yield "data: [DONE]\n\n"
-        return
-
-    order = _affinity_order(available_engines(), (user or "").strip() or None)
-    if not order:
-        yield sse_frame(
-            {
-                "error": {
-                    "message": "every relay engine is switched off by the operator",
-                    "type": "operator_disabled",
-                }
-            }
-        )
-        yield "data: [DONE]\n\n"
-        return
-    last_exc: Optional[Exception] = None
-
-    for engine_name in order:
-        served_model, engine_code, engine_label = engine_brand(engine_name)
-        pump = EngineStream(_limited_engine_deltas(engine_name, prompt, req_model))
-        committed = False
-        deltas = 0
-        accumulated: list[str] = []
-        try:
-            while True:
-                try:
-                    kind, value = await pump.next(STREAM_HEARTBEAT_S)
-                except asyncio.TimeoutError:
-                    yield sse_comment("waiting")
-                    continue
-                if kind == "delta":
-                    committed = True
-                    deltas += 1
-                    accumulated.append(value)
-                    meta = None
-                    if deltas == 1:
-                        meta = {
-                            "channel": "w",
-                            "engine": engine_code,
-                            "tier": "Turbo",
-                            "label": engine_label,
-                            "stream": "sse",
-                        }
-                    yield sse_frame(
-                        completion_chunk(
-                            chunk_id,
-                            model=served_model,
-                            content=value,
-                            role="assistant" if deltas == 1 else None,
-                            meta=meta,
-                        )
-                    )
-                elif kind == "done":
-                    yield sse_frame(
-                        completion_chunk(
-                            chunk_id,
-                            model=served_model,
-                            finish_reason="stop",
-                            meta={
-                                "channel": "w",
-                                "engine": engine_code,
-                                "tier": "Turbo",
-                                "label": engine_label,
-                                "delivery": "incremental" if deltas > 1 else "buffered",
-                                "deltas": deltas,
-                            },
-                        )
-                    )
-                    # S6 + S2: সম্পূর্ণ উত্তর ক্যাশ ও affinity-তে — শুধু ভালো
-                    # উত্তর (refusal নয়)। পরের একই প্রশ্ন: ০ আপস্ট্রিম কল।
-                    full = "".join(accumulated)
-                    if full.strip() and score_response_quality(full) >= _QUALITY_FLOOR:
-                        _answer_cache.set(tenant_id, req_model, prompt, full)
-                    if (user or "").strip():
-                        _session_affinity.set("default", (user or "").strip(), engine_name)
-                    yield "data: [DONE]\n\n"
-                    return
-                else:  # error
-                    last_exc = value
-                    if committed:
-                        logger.warning(f"{engine_name} failed mid-stream: {value}")
-                        yield sse_frame(
-                            {
-                                "error": {
-                                    "message": "relay engine failed mid-stream",
-                                    "type": "upstream_error",
-                                }
-                            }
-                        )
-                        yield "data: [DONE]\n\n"
-                        return
-                    logger.warning(f"{engine_name} produced no first delta ({value}); trying next")
-                    break
-        finally:
-            await pump.aclose()
-
-    yield sse_frame(
-        {
-            "error": {
-                "message": f"relay engines unavailable: {last_exc}",
-                "type": "upstream_error",
-            }
-        }
-    )
-    yield "data: [DONE]\n\n"
 
 
 @app.post("/v1/chat/completions")
