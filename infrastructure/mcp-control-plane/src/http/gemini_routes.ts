@@ -102,7 +102,8 @@ export async function handleGeminiRoutes(ctx: RouteContext): Promise<boolean> {
           );
           writeJson(res, 200, withTimestamp(callResult));
         } catch (err) {
-          console.error(`[MCP] /gemini function call '${functionName}' failed:`, err);
+          // Constant format string — the caller-supplied name is a %s argument, never part of the format (CodeQL js/tainted-format-string).
+          console.error("[MCP] /gemini function call '%s' failed:", functionName, err);
           const message = err instanceof Error ? err.message : String(err);
           if (message.includes("Unknown tool") || message.includes("not found")) {
             writeJson(res, 404, { ok: false, tool: functionName, error: `Unknown tool: ${functionName}. Fetch GET /gemini/tools for the list of valid function names.` });
