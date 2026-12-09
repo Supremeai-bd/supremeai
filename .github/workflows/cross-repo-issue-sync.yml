@@ -60,6 +60,7 @@ jobs:
     steps:
       - name: Dispatch peer-issue-event to Supremeai-bd/supremeai-public
         env:
+          # বাংলা মন্তব্য (exception): চেকআউট-বিহীন হালকা ২-মিনিটের জব + supremeai-public repository_dispatch-এ ক্রস-রেপো PAT আবশ্যক।
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.OPEN_SYNC_PAT || secrets.SYNC_PAT }}
           SRC_REPO: ${{ github.repository }}
           ISSUE_NUM: ${{ github.event.issue.number }}
