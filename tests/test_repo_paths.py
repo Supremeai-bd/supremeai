@@ -212,7 +212,6 @@ class TestServiceEndpoints:
         "scripts/ops/master_health_check.py",
         "scripts/ops/redis_quota_monitor.py",
         "scripts/agents/mcp_tower_client.py",
-        "scripts/agents/agent_solution_memory.py",
         "scripts/knowledge/ingest_project_docs.py",
     )
 

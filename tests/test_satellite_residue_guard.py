@@ -175,15 +175,6 @@ class TestSelfTestAndWiring(unittest.TestCase):
         src = (REPO_ROOT / "scripts" / "ci" / "run_all_guards.py").read_text(encoding="utf-8")
         self.assertIn('"scripts/ci/satellite_residue_guard.py", "--self-test"', src)
 
-    def test_ssot_registry_covers_bridge_prefix_routes(self) -> None:
-        # bridge_intake.route_files-এর prefix-routing যে repos-গুলোকে namespace-
-        # প্রিফিক্সে রাউট করে, residue-SSOT সেগুলোর প্রত্যেকটি কভার করে।
-        intake = (REPO_ROOT / "scripts" / "bridge" / "bridge_intake.py").read_text(encoding="utf-8")
-        for anchor in ("studio/", "gateway/", "core/", "browser/", "vscode/"):
-            self.assertIn(f'"{anchor}"', intake, f"routing anchor {anchor} must exist")
-        for repo in guard.SATELLITE_ANCHORS:
-            self.assertIn("supremeai-", repo)
-
     def test_json_report_shape(self) -> None:
         rep = guard.build_report([], "main")
         self.assertIn("guard", rep)

@@ -244,15 +244,15 @@ def self_test() -> int:
         "| `tests/test_c.py::test_z` | `timeout` | — | — | 6 | budget |\n"
     )
     parsed = parse_bisect_markdown(sample_md)
-    assert parsed["suspect_commit"] == "abc1234567", "suspect sha must parse"
-    assert parsed["pr_number"] == "999", "culprit PR must parse"
-    assert parsed["failing_tests"] == ["tests/test_a.py::test_x"]
-    assert parsed["flaky_tests"] == ["tests/test_b.py::test_y"]
-    assert "fix: something | more" == parsed["rows"][0]["detail"], "escaped pipes must restore"
-    assert "timeout" in parsed["root_cause"], "unresolved classes noted"
+    _expect(parsed["suspect_commit"] == "abc1234567", "suspect sha must parse")
+    _expect(parsed["pr_number"] == "999", "culprit PR must parse")
+    _expect(parsed["failing_tests"] == ["tests/test_a.py::test_x"])
+    _expect(parsed["flaky_tests"] == ["tests/test_b.py::test_y"])
+    _expect("fix: something | more" == parsed["rows"][0]["detail"], "escaped pipes must restore")
+    _expect("timeout" in parsed["root_cause"], "unresolved classes noted")
     md_env = build_lesson_envelope(parsed, mode="bisect")
     for field in CI_FIXER_REQUIRED:
-        assert md_env["knowledge"].get(field), f"markdown path must fill {field}"
+        _expect(md_env["knowledge"].get(field), f"markdown path must fill {field}")
 
     # #1866 Markdown চুক্তি (format_report-এর হুবহু আকারের নমুনা)
     sample_md = (

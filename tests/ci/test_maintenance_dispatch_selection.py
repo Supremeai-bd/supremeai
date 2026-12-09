@@ -35,7 +35,12 @@ CRON_COMMON = set("""ai-safety mission-passk platform-sweep vault-synth-check pl
  secret-hygiene-guards daily-10am-bdt-health-report redis-quota-monitor garak-redteam tracker-freshness
  run-guards-registry-check rate-limit-inventory memory-backend-census apply-agent-rule-proposals
  pr-queue-rank-sync script-index-auto-regen free-tier-watch full-suite-ratchet
- docs-auto-regen env-example-auto-sync zero-cost-capacity-probe ecosystem-scout""".split())
+ docs-auto-regen env-example-auto-sync zero-cost-capacity-probe ecosystem-scout
+ automation-watchdog golden-eval-harness golden-eval-gate""".split())
+# বাংলা: automation-watchdog (#1863, nightly report-only) আর golden-eval harness+gate (#1362)
+# ইচ্ছাকৃতভাবে nightly cron-এ চলে — তালিকায় পিন করা, যাতে নীরবে যোগ/বাদ না হয়।
+# arm → (মূল জব, নির্ভরশীল gate জব): gate জব নিজে arm নয়, শুধু মূল জব সফল হলে চলে।
+ARM_DEPENDENTS = {"golden-eval": {"golden-eval-harness", "golden-eval-gate"}}
 
 
 def enabled(job, *, event="workflow_dispatch", arms="", online=True, main=True, values=None):
@@ -52,6 +57,22 @@ def enabled(job, *, event="workflow_dispatch", arms="", online=True, main=True, 
         "needs.resolve-execution-tier.outputs.is_local_online": "true" if online else "false",
         "needs.evaluate-opportunistic-audit.outputs.should_run": "false",
     }
+    # বাংলা: `${{ … }}` মোড়ক, `!cancelled()` আর `needs.<job>.result` — dependent gate job
+    # (যেমন golden-eval-gate) সরাসরি arm নয়, তার needs-জব চললে তবেই চলে; তাই result
+    # পুনরাবৃত্তভাবে সেই জবের enabled() থেকে নির্ধারিত (চললে 'success', না চললে 'skipped')।
+    condition = condition.strip()
+    if condition.startswith("${{") and condition.endswith("}}"):
+        condition = condition[3:-2].strip()
+    condition = condition.replace("!cancelled()", "true")
+    condition = re.sub(
+        r"needs\.([\w-]+)\.result",
+        lambda m: repr(
+            "success"
+            if enabled(m[1], event=event, arms=arms, online=online, main=main, values=values)
+            else "skipped"
+        ),
+        condition,
+    )
     for key in sorted(replacements, key=len, reverse=True):
         condition = condition.replace(key, repr(replacements[key]))
     condition = re.sub(r"inputs\.(\w+)", lambda m: repr(settings.get(m[1], "")), condition)
@@ -172,7 +193,7 @@ def test_every_dispatch_selector_is_isolated(arm):
         assert selected(arms=arm, main=False) == {arm}
     else:
         job = "deep-audit-local" if arm == "deep-audit" else arm
-        assert selected(arms=arm) == {RESOLVE, job}
+        assert selected(arms=arm) == {RESOLVE, *ARM_DEPENDENTS.get(arm, {job})}
 
 
 @pytest.mark.parametrize("arms", ["all", "run_all", "*", "unknown-arm", "db-schema-contract-extra"])

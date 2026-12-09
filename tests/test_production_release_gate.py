@@ -32,7 +32,8 @@ class TestProductionReleaseGate(unittest.TestCase):
         md = render_markdown_report(report)
         self.assertIn("সকাল ১০:০০টার হেলথ", md)
         self.assertIn("upstash-redis-pool", md)
-        self.assertIn("autonomy-brain-loop", md)
+        # বাংলা: autonomy-brain-loop #1912-এ সরানো (continuous_agent_loop retired, #1906)
+        self.assertIn("schema-drift-and-readiness", md)
 
     def test_cli_check_returns_zero(self) -> None:
         self.assertEqual(main(["--check"]), 0)

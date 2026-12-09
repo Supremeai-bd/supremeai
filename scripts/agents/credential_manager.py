@@ -232,8 +232,7 @@ def fetch_credentials(slot: str, vault: dict, transport=None) -> dict:
             f"  Fallback: {fallback_vars}\n"
             f"Check Infisical dashboard → prod environment → secretPath '/' → "
             f"ensure these secrets exist for slot '{slot}'.\n"
-            f"Verify vault.env: python scripts/agents/credential_bootstrap.py --verify\n"
-            f"See: docs/agents/credentials.md"
+            f"Check vault.env (mode 600, gitignored) needs INFISICAL_CLIENT_ID, INFISICAL_CLIENT_SECRET, INFISICAL_PROJECT_ID."
         )
     return {
         "slot": slot,
@@ -291,8 +290,7 @@ def _infisical_fetch_secrets(vault: dict, transport=None) -> dict:
         raise CredentialError(
             "Infisical login failed — no accessToken in response. "
             "Check INFISICAL_CLIENT_ID / INFISICAL_CLIENT_SECRET in vault.env. "
-            "Verify: python scripts/agents/credential_bootstrap.py --verify\n"
-            "See: docs/agents/credentials.md"
+            "vault.env (mode 600, gitignored) needs INFISICAL_CLIENT_ID, INFISICAL_CLIENT_SECRET, INFISICAL_PROJECT_ID."
         )
     try:
         resp = transport.get(
@@ -321,7 +319,7 @@ def _infisical_fetch_secrets(vault: dict, transport=None) -> dict:
         raise CredentialError(
             "Infisical returned no 'secrets' key in response. "
             "Check INFISICAL_PROJECT_ID in vault.env. "
-            "Verify: python scripts/agents/credential_bootstrap.py --verify"
+            "vault.env (mode 600, gitignored) needs INFISICAL_CLIENT_ID, INFISICAL_CLIENT_SECRET, INFISICAL_PROJECT_ID."
         )
     return {
         s["secretKey"]: s.get("secretValue", "") or ""
@@ -512,15 +510,15 @@ def resolve_and_mint_for_slot(slot: str, vault_path: Path | None = None,
         # fall back to process env (CI may inject INFISICAL_* directly)
         vault = {k: v for k, v in os.environ.items() if k.startswith("INFISICAL_")}
     if not vault:
-        # #4081: actionable error — point to bootstrap script
+        # #4081: actionable error — vault.env কীভাবে বানাতে হবে তা সরাসরি বলে
         raise CredentialError(
             f"No Infisical credentials found for slot '{slot}'. "
             f"Either:\n"
-            f"  1. Create vault.env: python scripts/agents/credential_bootstrap.py\n"
+            f"  1. Create vault.env (mode 600, gitignored) with INFISICAL_CLIENT_ID, "
+            f"INFISICAL_CLIENT_SECRET, INFISICAL_PROJECT_ID\n"
             f"  2. Set INFISICAL_* env vars (CI mode): "
             f"INFISICAL_CLIENT_ID, INFISICAL_CLIENT_SECRET, INFISICAL_PROJECT_ID\n"
-            f"  3. Verify: python scripts/agents/credential_bootstrap.py --verify\n"
-            f"See: docs/agents/credentials.md"
+            f"  Values: Infisical dashboard -> Machine Identity (Universal Auth)."
         )
     creds = fetch_credentials(slot, vault, transport=transport)
     minted = mint_installation_token(
