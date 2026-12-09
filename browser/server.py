@@ -30,6 +30,7 @@ from urllib.parse import urlparse
 try:
     from browser.surface_controls import (
         EngineConcurrencyLimiter,
+        SingleFlight,
         TenantSemanticCache,
         TenantSessionAffinity,
         score_response_quality,
@@ -37,6 +38,7 @@ try:
 except ImportError:
     from surface_controls import (  # type: ignore[no-redef]
         EngineConcurrencyLimiter,
+        SingleFlight,
         TenantSemanticCache,
         TenantSessionAffinity,
         score_response_quality,
@@ -235,6 +237,7 @@ duck_engine = DuckAiEngine()
 _concurrency_limiter = EngineConcurrencyLimiter()
 _session_affinity = TenantSessionAffinity()
 _answer_cache = TenantSemanticCache()
+_single_flight = SingleFlight()
 _QUALITY_FLOOR = 0.5
 
 
@@ -647,6 +650,11 @@ async def chat_completions(req: ChatRequest, request: Request) -> Response:
 
     # S6: ক্যাশ হিট — ইঞ্জিন ছোঁয়াই হয়নি: ০ খরচ, তাৎক্ষণিক।
     cached_reply = _answer_cache.get(tenant_id, req_model, cache_prompt)
+    sf_key = _answer_cache.make_key(tenant_id, req_model, cache_prompt)  # S6+: সমসাময়িক প্রশ্নে লিডার join
+    if (sf_fut := None if cached_reply else _single_flight.join(sf_key)) is not None:
+        if (res := await asyncio.wait_for(asyncio.shield(sf_fut), timeout=60.0))[1] and res[0]:
+            _answer_cache.set(tenant_id, req_model, cache_prompt, res[0])
+            cached_reply = res[0]
     if cached_reply:
         return JSONResponse(
             {
@@ -679,38 +687,45 @@ async def chat_completions(req: ChatRequest, request: Request) -> Response:
     soft_reply: Optional[str] = None
     soft_brand = (served_model, engine_code, engine_label)
     final_reply: Optional[str] = None
-    for engine_name in engine_order:
-        try:
-            start = time.time()
-            async with _concurrency_limiter.acquire(engine_name):  # S1
-                if engine_name == "duck":
-                    reply = await duck_engine.ask(cache_prompt, model=req_model)
-                else:
-                    reply = await relay_engine.ask(cache_prompt)
-            latency = (time.time() - start) * 1000.0
-            _engine_latency[engine_name] = (_engine_latency.get(engine_name, latency) * 0.7) + (latency * 0.3)
-            note_session(engine_name, "OK")
-            last_exc = None
-            # S8: refusal/রেট-লিমিট টেক্সট পরিবেশন নয় — পরবর্তী ইঞ্জিন চেষ্টা
-            # (লিমিট-সুরক্ষা)। session cooldown নয় — অনুমান স্বাস্থ্যকর
-            # surface ঠান্ডা করবে না (classify_failure-এর একই মতবাদ)।
-            if score_response_quality(reply) < _QUALITY_FLOOR:
-                logger.warning(f"{engine_name} low-quality/refusal reply; trying next engine")
-                soft_reply, soft_brand = reply, engine_brand(engine_name)
+    sf_fut = _single_flight.begin(sf_key)
+    try:
+        for engine_name in engine_order:
+            try:
+                start = time.time()
+                async with _concurrency_limiter.acquire(engine_name):  # S1
+                    if engine_name == "duck":
+                        reply = await duck_engine.ask(cache_prompt, model=req_model)
+                    else:
+                        reply = await relay_engine.ask(cache_prompt)
+                latency = (time.time() - start) * 1000.0
+                _engine_latency[engine_name] = (_engine_latency.get(engine_name, latency) * 0.7) + (latency * 0.3)
+                note_session(engine_name, "OK")
+                last_exc = None
+                # S8: refusal/রেট-লিমিট টেক্সট পরিবেশন নয় — পরবর্তী ইঞ্জিন চেষ্টা
+                # (লিমিট-সুরক্ষা)। session cooldown নয় — অনুমান স্বাস্থ্যকর
+                # surface ঠান্ডা করবে না (classify_failure-এর একই মতবাদ)।
+                if score_response_quality(reply) < _QUALITY_FLOOR:
+                    logger.warning(f"{engine_name} low-quality/refusal reply; trying next engine")
+                    soft_reply, soft_brand = reply, engine_brand(engine_name)
+                    continue
+                final_reply = reply
+                _single_flight.resolve(sf_key, sf_fut, reply, True)
+                served_model, engine_code, engine_label = engine_brand(engine_name)
+                # S6 + S2: ভালো উত্তর ক্যাশ ও affinity-তে — ফ্রি + দ্রুত পুনরাবৃত্তি।
+                _answer_cache.set(tenant_id, req_model, cache_prompt, reply)
+                if (req.user or "").strip():
+                    _session_affinity.set("default", (req.user or "").strip(), engine_name)
+                break
+            except Exception as exc:
+                last_exc = exc
+                state, detail = classify_failure(exc)
+                note_session(engine_name, state, detail)
+                logger.warning(f"{engine_name} relay failed ({state}: {exc}); trying next engine...")
                 continue
-            final_reply = reply
-            served_model, engine_code, engine_label = engine_brand(engine_name)
-            # S6 + S2: ভালো উত্তর ক্যাশ ও affinity-তে — ফ্রি + দ্রুত পুনরাবৃত্তি।
-            _answer_cache.set(tenant_id, req_model, cache_prompt, reply)
-            if (req.user or "").strip():
-                _session_affinity.set("default", (req.user or "").strip(), engine_name)
-            break
-        except Exception as exc:
-            last_exc = exc
-            state, detail = classify_failure(exc)
-            note_session(engine_name, state, detail)
-            logger.warning(f"{engine_name} relay failed ({state}: {exc}); trying next engine...")
-            continue
+
+    finally:
+        _single_flight.resolve(sf_key, sf_fut, None, False)  # লিডার শেষ — ফলোয়ার মুক্ত (idempotent)
+
     if final_reply is None and soft_reply is not None:
         # শেষ আশ্রয়: সৎ আপস্ট্রিম উত্তর (refusal হলেও) — কিন্তু uncached।
         final_reply = soft_reply
