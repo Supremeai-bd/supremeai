@@ -30,6 +30,7 @@ import re
 import sys
 import time
 from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
+from urllib.parse import urlparse
 
 import httpx
 
@@ -356,7 +357,9 @@ class GeminiCookieEngine:
         resp = await client.get(
             "https://gemini.google.com/app", headers=headers, cookies=cookies, follow_redirects=True
         )
-        if "accounts.google.com" in str(resp.url):
+        # CodeQL (py/incomplete-url-substring-sanitization): host substring-match
+        # bypass-যোগ্য (accounts.google.com.evil.example) — ঠিক host মিল হোক।
+        if (urlparse(str(resp.url)).hostname or "").lower() == "accounts.google.com":
             raise PermissionError("Gemini cookies expired or redirected to Google Login")
 
         snl_match = re.search(r'"SNlM0e":"([^"]+)"', resp.text)
