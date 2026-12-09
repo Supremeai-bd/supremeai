@@ -40,7 +40,7 @@ HEAVY_JOBS = {
 # সব required CI সবুজ হলে স্বয়ংক্রিয়ভাবে merge হয়।
 GATE_PATHS = {
     ".github/codeowners",
-    ".github/workflows/owner-approval.yml",
+    ".github/workflows/pr-queue-controller.yml",
     "config/owner_approvers.json",
     # বাংলা: trusted CI-র package initializer/bootstrap বদলালেও import-কোড বদলায়।
     "scripts/__init__.py",
