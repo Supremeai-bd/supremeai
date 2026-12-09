@@ -642,7 +642,7 @@ def _sensitive_approval_coverage(
             return None
         wanted[item["filename"]] = (stamp, blob)
     commits = api(f"repos/{repo}/pulls/{pr['number']}/commits?per_page=100")
-    if not isinstance(commits, list) or not commits or len(commits) > 20:
+    if not isinstance(commits, list) or not commits or len(commits) > 100:
         return None  # বাংলা: bounded discovery; truncated/বড় history অনুমান করে pass নয়।
     if any(not isinstance(c, dict) or not re.fullmatch(r"[0-9a-f]{40}", str(c.get("sha") or "")) for c in commits):
         return None
@@ -666,8 +666,15 @@ def _sensitive_approval_coverage(
             old_files = compared.get("files") if isinstance(compared, dict) else None
             if not isinstance(old_files, list) or len(old_files) >= 300:
                 continue
-            covered = [f["filename"] for f in old_files if f.get("filename") in wanted
-                       and (_fingerprint([f]), str(f.get("sha") or "")) == wanted[f["filename"]]]
+            same_pr = source.get("number") == pr.get("number")
+            covered = [
+                f["filename"] for f in old_files if f.get("filename") in wanted
+                and (
+                    _fingerprint([f]) == wanted[f["filename"]][0]
+                    if same_pr
+                    else (_fingerprint([f]), str(f.get("sha") or "")) == wanted[f["filename"]]
+                )
+            ]
             if covered:
                 for name in covered:
                     del wanted[name]
