@@ -196,9 +196,10 @@ GitHub-এ **প্রতিটি job আলাদাভাবে** approval �
    - **auto-sync PR (`sync/patch-*`):** public-এ allowlisted non-author owner যে patch Approve করে merge করেছেন, private PR-এর diff সেটার সাথে হুবহু এক ও patch sha256 মিললে আলাদা Approve লাগে না — মন্তব্য: "approved by X via supremeai-public#N"। কিছু না মিললে স্বাভাবিক hold।
 5. PR স্বাভাবিক queue-তে ফেরে ও rank-1 হলে একবার full CI চলে, সবুজ হলে merge হয়।
 
-## ৫.৩ Rank-1-only full CI (হালকা অপেক্ষা-run)
+## ৫.৩ Parallel CI, Rank-1-only merge (#2046)
 
-- **শুধু আসল Rank-1** (প্রতি repo-তে queue-ক্রমে প্রথম open PR যা hold/conflict/লাল-CI-মুক্ত — `effective_head`) full CI পায়।
+- **#2046 থেকে:** Rank-1 নয় এমন **সুস্থ** PR-ও full CI পায় (queue-check exit 3 → `eligible=true`) — সমস্যা Rank 1-এর আগেই দেখা যায়। merge শুধু Rank 1-এ: সবুজ landing-এর পর concurrency-মুক্ত `Rank-1 Landing Gate` live rank দেখে; Rank 1 না হলে **লাল নয়** — `rank1=false`, `Merge Verified PR` skip (সবুজ hold)। Rank 1 হলে wake: BEHIND → update-branch (নতুন base-এ final CI → merge), নইলে শুধু gate job rerun (dependent merge-সহ, পুরো CI নয়)। অপেক্ষার বার্তা `::notice::`, `::error::` নয়। conflict/লাল/hold/draft PR আগের মতো হালকা WAITING। kill switch: repo variable `QUEUE_PARALLEL_CI=off` → নিচের rank-1-only আচরণ।
+- **(kill switch / WAITING) শুধু আসল Rank-1** (প্রতি repo-তে queue-ক্রমে প্রথম open PR যা hold/conflict/লাল-CI-মুক্ত — `effective_head`) full CI পায়।
 - বাকি PR-এর run হালকা (<৩০ সেকেন্ড, PR code চলে না): **conflict** থাকলে `queue:needs-fix`, **admin** লাগলে `hold:owner-review` (দুটোই queue-এর বাইরে), নইলে rank। লাল CI-র PR-ও স্বয়ংক্রিয় `queue:needs-fix`; fix push করলে ফেরে।
 - **কেন:** main সরলেই landing guard (`pr_base_changed`) পুরনো base-এর CI বাতিল করে — আগের disjoint-parallel lane-এ এক দিনে ১০০ PR run-এর ৪৮টাই ছিল এমন পুনরাবৃত্তি। merge এমনিতেও এক-এক করে হয়, তাই গতি কমে না।
 - **জাগানো (wake):** Rank-1 merge হলে main-push `auto-update-open-prs` পরের Rank-1-কে update করে (full CI)। Rank-1 merge না করে থামলে (লাল/conflict/admin) একই run-এর `queue-advance` job পরের Rank-1-কে জাগায় (BEHIND → update-branch, নইলে অপেক্ষা-run rerun)। Approve-এর পর `owner-approval.yml` একই কাজ করে। nightly sync শেষ fallback।
