@@ -16,7 +16,7 @@ from typing import Any, Callable
 JOB_NAME_MAP: tuple[tuple[str, str], ...] = (
     ("Fast Safety Gate", "fast-gate"),
     ("Scoped governance", "syntax-and-governance-gate"),
-    ("Edge Gateway", "edge-gateway-gate"),
+    ("Edge-Gateway", "edge-gateway-gate"),  # বাংলা: আসল নাম "Tier 1: Edge-Gateway TS Gate" (হাইফেন) — আগে কখনো মিলত না
     ("Analyze (", "codeql"),
     ("Runtime", "runtime-readiness"),
     ("Readiness", "runtime-readiness"),

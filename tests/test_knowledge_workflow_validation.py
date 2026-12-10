@@ -1,17 +1,19 @@
 """Exercise the actual shared-knowledge workflow shell without external services."""
 import os
 import subprocess
+import sys
 import textwrap
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-WORKFLOW = ROOT / '.github/workflows/unified-pipeline.yml'
+sys.path.insert(0, str(ROOT / 'tests' / 'ci'))  # workflow_split_support
+from workflow_split_support import unified_job_text, unified_text  # noqa: E402 — unified umbrella + _ci-*.yml অংশ (একই রান)
 
 
 def workflow_step():
-    text = WORKFLOW.read_text(encoding='utf-8')
+    text = unified_text()
     step = text.split('      - name: Validate legacy shared knowledge (no storage)\n', 1)[1]
     body = step.split('        run: |\n', 1)[1]
     # বাংলা: শুধু এই স্টেপের run-ব্লক (১০-স্পেস ইনডেন্ট) — আগে ফাইলের বাকি সবটা bash-এ
@@ -51,7 +53,7 @@ def test_post_merge_and_dispatch_are_explicitly_validation_only(tmp_path):
     assert calls[0] == 'scripts/ci/ingest_pr_knowledge.py --pr-num 917 --dry-run'
     assert 'nothing is stored, reviewed, or approved' in summary
     assert 'summary-md' not in workflow_step()
-    assert 'SUPABASE_SERVICE_ROLE_KEY' not in WORKFLOW.read_text().split('  sync-collective-ai-knowledge:', 1)[1]
+    assert 'SUPABASE_SERVICE_ROLE_KEY' not in unified_job_text('sync-collective-ai-knowledge')
 
 
 @pytest.mark.parametrize('failure', ['ingest_pr_knowledge.py', '--share-json', '--scan-issue'])
