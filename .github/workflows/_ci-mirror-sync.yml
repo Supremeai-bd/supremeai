@@ -99,7 +99,7 @@ jobs:
           done
           # shellcheck disable=SC2086
           python3 scripts/ops/public_mirror_sync.py "$DIRECTION" --repo-dir . --public-dir "$pub" \
-            --source-sha "$SOURCE_SHA" $SEED_FLAG
+            --source-sha "$SOURCE_SHA" --require-base $SEED_FLAG
 
   sync-cross-repo-patches:
     name: Sync cross-repo patches to supremeai-public (Auto-PR)
