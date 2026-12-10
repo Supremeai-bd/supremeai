@@ -51,32 +51,9 @@ jobs:
       - uses: ./.github/actions/enforce-lf
       - name: Install queue parser
         run: python3 -m pip install 'PyYAML==6.0.3'
-      - name: Heal generated-file-only merge conflicts (main's copy; real conflicts untouched)
-        # বাংলা (২০২৬-১২-০৯): _INDEX.md-এর timestamp/count header-এ একসাথে বহু PR conflict করত।
-        # শুধু git চলে, PR-এর কোড নয়; অন্য কোনো ফাইলে conflict থাকলে কিছুই push হয় না। ব্যর্থতা queue থামায় না।
-        env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
-        run: python3 scripts/ci/heal_generated_conflicts.py --repo "$GITHUB_REPOSITORY" || echo "::warning::generated-conflict heal skipped"
-      - name: Bounded recovery for held/conflicted PRs (conflict recheck + max-1 failed-job rerun)
-        env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
-        run: python3 scripts/ci/bounded_pr_recovery.py --repo "$GITHUB_REPOSITORY" --max-reruns-per-sha 1 --max-batch 2 || echo "::warning::bounded PR recovery skipped"
-      - name: Reconcile PR queue, sync queue:rank-N labels & auto-consolidate Rank 3+ into Rank 2
-        # বাংলা: Rank 3+ fold; follower drain নিষ্ক্রিয়, কনফ্লিক্টে queue:needs-fix।
-        uses: ./.github/actions/sync-pr-queue
-        env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
-      # বাংলা (#996): reconciliation প্রতি live selector-এ হয়; main-এ direct push নয়।
-      # স্থায়ী manual-order snapshot existing ops-maintenance/pr-queue-rank-sync Auto-PR-এ যায়।
-      # একই pr-queue-refresh concurrency দুই lane-এ অক্ষত; auth রেখে push-gate এড়ানো নয়।
-      - name: Bundle pending admin-approval PRs into one (early holds)
-        env:
-          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
-        run: |
-          # বাংলা: PR আসামাত্র early hold হওয়া admin PR-গুলো PR context-এ bundle হয় না (push-যোগ্য PAT নেই) —
-          # এখানে trusted main থেকে একটিতে fold, তাই owner একবারই Approve করেন। ব্যর্থতা queue থামায় না।
-          python3 scripts/ci/owner_approval.py bundle --repo "$GITHUB_REPOSITORY" || echo "::warning::owner bundle skipped"
       - name: Update only selected Rank-1 PR branch with latest main
+        # বাংলা (P5, মাপা): আগে heal+recovery+sync+bundle (~২৫s)-এর পরে update — অথচ target live queue থেকে আসে,
+        # label-এর উপর নির্ভর করে না। এখন প্রথমেই update, তাই পরের Rank-1-এর CI ~২৫s আগে শুরু।
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -87,8 +64,18 @@ jobs:
           set -uo pipefail
           updated=0; failed=0; processed=0
           next=$(python3 scripts/ci/sync_pr_queue_labels.py --live-queue --next-pr 2>/dev/null || true)
-          pr_json=$(gh pr list --repo "$REPO" --state open --label queue:rank-1 --limit 100 \
-            --json number,headRefOid,mergeable,mergeStateStatus,isDraft 2>/dev/null || echo '[]')
+          # বাংলা (P5): label sync-এর আগে চলে, তাই পুরোনো queue:rank-1 label-এ ভরসা নয় — শুধু live `--next-pr`
+          # target PR-টিই পড়া হয় (অন্য কোনো PR তালিকাতেই আসে না, তাই নিচু rank-এ fallback অসম্ভব)।
+          pr_json='[]'
+          target_num="${next##*#}"
+          if [ "${next%#*}" = "${REPO#*/}" ] || [ "${next%#*}" = "$REPO" ]; then
+            if [[ "$target_num" =~ ^[0-9]+$ ]]; then
+              pr_json=$(gh pr view "$target_num" --repo "$REPO" \
+                --json number,headRefOid,mergeable,mergeStateStatus,isDraft,state 2>/dev/null \
+                | python3 -c 'import json, sys; p = json.load(sys.stdin); print(json.dumps([p] if p.get("state") == "OPEN" else []))' \
+                2>/dev/null || echo '[]')
+            fi
+          fi
           ordered=$(printf '%s' "$pr_json" | python3 -c '
           import json, os, subprocess, sys
           try:
@@ -142,6 +129,36 @@ jobs:
             processed=$((processed + 1))
           done
           echo "Auto-update সারসংক্ষেপ: updated=$updated failed=$failed processed=$processed"
+      - name: Heal generated-file-only merge conflicts (main's copy; real conflicts untouched)
+        # বাংলা (২০২৬-১২-০৯): _INDEX.md-এর timestamp/count header-এ একসাথে বহু PR conflict করত।
+        # শুধু git চলে, PR-এর কোড নয়; অন্য কোনো ফাইলে conflict থাকলে কিছুই push হয় না। ব্যর্থতা queue থামায় না।
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ci/heal_generated_conflicts.py --repo "$GITHUB_REPOSITORY" || echo "::warning::generated-conflict heal skipped"
+      - name: Bounded recovery for held/conflicted PRs (conflict recheck + max-1 failed-job rerun)
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: python3 scripts/ci/bounded_pr_recovery.py --repo "$GITHUB_REPOSITORY" --max-reruns-per-sha 1 --max-batch 2 || echo "::warning::bounded PR recovery skipped"
+      - name: Reconcile PR queue, sync queue:rank-N labels & auto-consolidate Rank 3+ into Rank 2
+        # বাংলা: Rank 3+ fold; follower drain নিষ্ক্রিয়, কনফ্লিক্টে queue:needs-fix।
+        uses: ./.github/actions/sync-pr-queue
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+      # বাংলা (#996): reconciliation প্রতি live selector-এ হয়; main-এ direct push নয়।
+      # স্থায়ী manual-order snapshot existing ops-maintenance/pr-queue-rank-sync Auto-PR-এ যায়।
+      # একই pr-queue-refresh concurrency দুই lane-এ অক্ষত; auth রেখে push-gate এড়ানো নয়।
+      - name: Bundle pending admin-approval PRs into one (early holds)
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          # বাংলা: PR আসামাত্র early hold হওয়া admin PR-গুলো PR context-এ bundle হয় না (push-যোগ্য PAT নেই) —
+          # এখানে trusted main থেকে একটিতে fold, তাই owner একবারই Approve করেন। ব্যর্থতা queue থামায় না।
+          python3 scripts/ci/owner_approval.py bundle --repo "$GITHUB_REPOSITORY" || echo "::warning::owner bundle skipped"
+      - name: Recover typed CI holds on stale branches (after label sync)
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
           # বাংলা (#996): typed CI hold-এর stale branch recovery; manual/owner hold ও gate অক্ষত।
           # পুরোনো label-only rerun নয়: wrong workflow/পুরোনো base আর retry হবে না।
           python3 scripts/ci/sync_pr_queue_labels.py --recover-stale-ci --repo "${REPO#*/}"

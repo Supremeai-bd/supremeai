@@ -430,6 +430,17 @@ def archive_runs(
     return safe
 
 
+def run_gone(repo: str, token: str, run: dict) -> bool:
+    """বাংলা: recheck-এ 404 এলে সত্যিই রানটি নেই কিনা নিশ্চিত — অন্য janitor (সমান্তরাল PR/main lane) আগেই মুছেছে।"""
+    try:
+        get_json(repo, token, f"actions/runs/{int(run['id'])}")
+    except urllib.error.HTTPError as exc:
+        return exc.code == 404
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        return False
+    return False
+
+
 def delete_single_run(repo: str, run_id: int, token: str) -> bool:
     try:
         with urllib.request.urlopen(_request(f"{API}/repos/{repo}/actions/runs/{run_id}", token, "DELETE"), timeout=20) as resp:  # nosec B310 - urlopen with env/config-owned https URL from repo SSOT (fixed scheme)
@@ -462,6 +473,7 @@ def purge_workflow_runs(
     noise_override: list[dict[str, Any]] | None = None,
     noise_only: bool = False,
     validator: Any = revalidate_run,
+    gone_probe: Any = run_gone,
 ) -> dict[str, Any]:
     now = datetime.now(UTC)
     if keep_other < KEEP_OTHER_DEFAULT or max_deletions < 0 or aged_batch < 0 or noise_max < 0 or noise_hours < 1:
@@ -495,18 +507,27 @@ def purge_workflow_runs(
         "noise_deleted": 0,
         "dry_run": dry_run,
         "noise_only": noise_only,
+        "already_gone": 0,
     }
+    gone: set[int] = set()
+
     def unchanged(run: dict) -> bool:
         try:
             return validator(repo, token, run)
         except (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError, TypeError) as exc:
+            # বাংলা (main push ১২/১৪ লাল-এর মূল কারণ): সমান্তরাল janitor আগেই মুছে দিলে recheck 404 পায় —
+            # লক্ষ্য পূরণ, ত্রুটি নয়। রানটি সত্যিই নেই তা আলাদা করে নিশ্চিত হলে তবেই; অন্য সব অজানা = error।
+            if isinstance(exc, urllib.error.HTTPError) and exc.code == 404 and gone_probe(repo, token, run):
+                gone.add(int(run["id"]))
+                summary["already_gone"] = len(gone)
+                return False
             summary["errors"] += 1
             print(f"::warning::run {run['id']} evidence unavailable ({type(exc).__name__}) — kept")
             return False
 
     noise = [run for run in noise if unchanged(run)]
     doomed = [(run, reason) for run, reason in doomed if unchanged(run)]
-    summary["deferred"] = summary["eligible"] + summary["noise_eligible"] - len(doomed) - len(noise)
+    summary["deferred"] = summary["eligible"] + summary["noise_eligible"] - len(doomed) - len(noise) - len(gone)
     summary["eligible"], summary["noise_eligible"] = len(doomed), len(noise)
     if dry_run:
         for run in noise:
@@ -518,7 +539,7 @@ def purge_workflow_runs(
     for run in noise:
         if unchanged(run) and deleter(repo, int(run["id"]), token):
             summary["noise_deleted"] += 1
-        else:
+        elif int(run["id"]) not in gone:
             summary["errors"] += 1
     if summary["noise_deleted"]:
         print(f"🗑️ Deleted {summary['noise_deleted']} noise relay run(s) older than {noise_hours}h (no archive)")
@@ -541,7 +562,7 @@ def purge_workflow_runs(
         if unchanged(run) and deleter(repo, int(run["id"]), token):
             summary["deleted"] += 1
             print(f"🗑️ Deleted #{run['id']} ({run.get('name')} @ {run.get('head_branch')}) — {reason}")
-        else:
+        elif int(run["id"]) not in gone:
             summary["errors"] += 1
     return summary
 
@@ -555,7 +576,7 @@ def format_notice(summary: dict[str, Any]) -> str:
         f" scanned={summary.get('scanned', 0)} eligible={summary.get('eligible', 0)}"
         f" archived={summary.get('archived_or_expired', 0)} deleted={summary.get('deleted', 0)}"
         f" noise={summary.get('noise_deleted', 0)}/{summary.get('noise_eligible', 0)}"
-        f" deferred={summary.get('deferred', 0)} errors={summary.get('errors', 0)} dry_run={str(bool(summary.get('dry_run'))).lower()}"
+        f" deferred={summary.get('deferred', 0)} gone={summary.get('already_gone', 0)} errors={summary.get('errors', 0)} dry_run={str(bool(summary.get('dry_run'))).lower()}"
     )
 
 
