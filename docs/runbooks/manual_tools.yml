@@ -318,3 +318,9 @@ tools:
     command: python scripts/ci/federation_satellite_sync.py
     requires: satellite repo credentials
     help_safe: true
+  - path: scripts/eval/vector_store_spike.py
+    category: eval
+    purpose: Vector store latency/recall spike benchmark (sqlite-vec vs qdrant vs pgvector).
+    when: Vector store evaluation or benchmarking.
+    command: python scripts/eval/vector_store_spike.py --help
+    help_safe: true

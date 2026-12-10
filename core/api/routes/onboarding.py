@@ -216,41 +216,62 @@ class OnboardingSignalRequest(BaseModel):
 
 @router.post("/plan")
 async def build_onboarding_plan(req: OnboardingPlanRequest):
-    """ADVANCED: Generates a personalized onboarding DAG based on user intent and persona."""
-    try:
-        from adaptive_engine.learning_loop import LearningLoop
+    """ADVANCED: Generates a personalized onboarding DAG based on user intent and persona.
 
-        loop = LearningLoop.get_instance()
-        steps = await loop.personalize_flow(
-            persona=req.persona,
-            experience_level=req.experience_level,
+    বাংলা (2026-12-09 fix): আগে ``LearningLoop.get_instance()`` / ``loop.personalize_flow()``
+    — এই API গুলো কখনো ছিল না (AttributeError → সবসময় fallback, কিন্তু প্রতিবার warning
+    noise)। এখন: intent/persona একটি সত্যিকারের evolution signal হিসেবে রেকর্ড হয়
+    (learn কাজটা এখানেই), আর প্ল্যানটা সৎ fallback — কোনো fabricated personalization নয়।
+    """
+    try:
+        from adaptive_engine.learning_loop import EvolutionSignal, get_learning_loop
+
+        get_learning_loop().record_signal(
+            EvolutionSignal(
+                kind="onboarding_intent",
+                description="Onboarding plan requested",
+                evidence=[
+                    {
+                        "persona": req.persona,
+                        "experience_level": req.experience_level,
+                        "declared_goal": req.declared_goal,
+                        "source": req.source,
+                    }
+                ],
+            )
         )
-        return {"status": "success", "steps": steps, "persona": req.persona}
     except Exception as e:
-        logger.warning(f"[Onboarding] Plan generation fallback: {e}")
-        return {
-            "status": "fallback",
-            "steps": [
-                {"id": "welcome", "title": "Welcome to SupremeAI", "required": True},
-                {"id": "ready", "title": "Get Started", "required": True},
-            ],
-        }
+        logger.warning(f"[Onboarding] intent signal not recorded (honest skip): {e}")
+    return {
+        "status": "fallback",
+        "steps": [
+            {"id": "welcome", "title": "Welcome to SupremeAI", "required": True},
+            {"id": "ready", "title": "Get Started", "required": True},
+        ],
+    }
 
 
 @router.post("/signal")
 async def record_onboarding_signal(sig: OnboardingSignalRequest):
-    """ADVANCED: Records real-time user interaction signals to train the AdaptiveEngine."""
-    try:
-        from adaptive_engine.learning_loop import LearningLoop
+    """ADVANCED: Records real-time user interaction signals to train the AdaptiveEngine.
 
-        loop = LearningLoop.get_instance()
-        await loop.record_signal(
-            user_id=sig.user_id,
-            signal_type="onboarding_interaction",
-            payload={"step_id": sig.step_id, **sig.signal},
+    বাংলা (2026-12-09 fix): ``LearningLoop.get_instance()`` + kwargs
+    ``record_signal(user_id=..., signal_type=...)`` + ``loop.suggest()`` — তিনটাই
+    ভুল API (TypeError/AttributeError → সবসময় "skipped", কোনো signal কখনো জমা
+    হয়নি)। এখন: সঠিক ``record_signal(EvolutionSignal)`` দিয়ে persistence, আর
+    reorder-এর জন্য কোনো suggestion API নেই — সৎ খালি list (ফাঁকা নয়, fabricated নয়)।
+    """
+    try:
+        from adaptive_engine.learning_loop import EvolutionSignal, get_learning_loop
+
+        get_learning_loop().record_signal(
+            EvolutionSignal(
+                kind="onboarding_interaction",
+                description=f"Onboarding step interaction: {sig.step_id}",
+                evidence=[{"step_id": sig.step_id, "user_id": sig.user_id, **sig.signal}],
+            )
         )
-        reorder = await loop.suggest(user_id=sig.user_id)
-        return {"status": "recorded", "reorder": reorder}
+        return {"status": "recorded", "reorder": []}
     except Exception as e:
         logger.debug(f"[Onboarding] Signal recording skipped: {e}")
         return {"status": "skipped", "error": str(e)}

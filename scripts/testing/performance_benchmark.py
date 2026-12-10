@@ -279,8 +279,8 @@ class APIBenchmark(BenchmarkBase):
         "auth_login": {
             "method": "POST",
             "path": "/api/v1/auth/login",
-            "body": {"email": "test@test.com", "password": "test123"},
-        },  # nosec B105 - not a password — false-positive string match (constant name is non-secret)
+            "body": {"email": "test@test.com", "password": "test123"},  # nosec B105 - synthetic benchmark payload, not a credential
+        },
         "chat": {
             "method": "POST",
             "path": "/api/v1/chat",

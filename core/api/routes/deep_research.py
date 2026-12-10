@@ -29,6 +29,10 @@ from core.monitoring.logging_config import logger
 from core.services.honesty.curriculum import load_curriculum, prompt_block
 from core.services.knowledge.recall import recall_insights, render_insights
 
+# বাংলা (2026-12-09 reuse): refine-করা skill templates/guardsও research
+# prompt-এ যায় — shared builder, task-matched ("deep_research"), fail-honest।
+from core.learning.skill_template_writer import render_learned_knowledge_block
+
 _HONESTY = load_curriculum()
 
 
@@ -38,13 +42,23 @@ def _honesty_block() -> str:
 
 
 async def _knowledge_block(query: str) -> str:
-    """সিস্টেমের নিজের অতীত সমাধান (promoted records) — সৎ: না মিললে খালি。"""
+    """সিস্টেমের নিজের অতীত সমাধান (promoted records) + refine-করা learned
+    knowledge (skill templates/guards) — সৎ: না মিললে খালি।"""
+    parts: list[str] = []
     try:
         insights = await recall_insights(query[:400])
+        block = render_insights(insights)
+        if block:
+            parts.append(block)
     except Exception as exc:
         logger.warning(f"[research] knowledge recall failed (honest skip): {exc}")
-        return ""
-    return render_insights(insights)
+    try:
+        learned = render_learned_knowledge_block("deep_research")
+        if learned:
+            parts.append(learned)
+    except Exception as exc:
+        logger.warning(f"[research] learned-knowledge inject skipped (honest): {exc}")
+    return "\n\n".join(parts)
 from database.supabase_client import db as supabase_db
 
 router = APIRouter(

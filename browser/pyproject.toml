@@ -11,14 +11,18 @@ requires-python = ">=3.10"
 license = { text = "Proprietary" }
 authors = [{ name = "SupremeAI Federation" }]
 dependencies = [
-    "playwright>=1.40",
+    # #1997 (spec item 6): patchright is the API-identical undetected
+    # drop-in for playwright (Runtime.enable fingerprint leak closed).
+    # Runtime code imports patchright FIRST and falls back to playwright so
+    # existing environments keep working — the declared surface is patchright.
+    "patchright>=1.64",
     "lxml>=4.9",
     "cryptography>=41.0",
     "fastapi>=0.110",
 ]
 
 [project.optional-dependencies]
-runtime = ["playwright>=1.40", "lxml>=4.9"]
+runtime = ["patchright>=1.64", "lxml>=4.9"]
 dev = ["pytest>=7.4"]
 
 [tool.setuptools.packages.find]

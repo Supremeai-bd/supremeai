@@ -32,6 +32,26 @@ except ImportError:
         ChatRequest = None
 
 # ---------------------------------------------------------------------------
+# Live Remote Browser (#1997): CDP screencast WebSocket. Registered
+# unconditionally once importable — same philosophy as the scraper routes
+# below: a registration bug must surface loudly, never hide behind an
+# optional-dependency guard. FastAPI is a hard dependency of server.py, so
+# this import can only fail on a layout mistake (logged as ERROR, not masked).
+# server.py itself is untouched: it sits at its 776-line budget.
+# ---------------------------------------------------------------------------
+try:
+    from live_cast import router as _live_cast_router  # flat layout (Dockerfile)
+except ImportError:
+    try:
+        from browser.live_cast import router as _live_cast_router  # monorepo
+    except ImportError as _live_err:  # pragma: no cover — layout guard
+        _live_cast_router = None
+        logger.error("Live-cast WebSocket router unavailable: %s", _live_err)
+if _live_cast_router is not None:
+    app.include_router(_live_cast_router)
+    logger.info("Live-cast WebSocket router registered (/ws/sessions/{session_id})")
+
+# ---------------------------------------------------------------------------
 # Optional scraper routes.
 #
 # 2026-11-17: dependency setup AND route registration used to share one

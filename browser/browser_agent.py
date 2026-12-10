@@ -56,6 +56,15 @@ except ImportError:  # satellite layouts
     except ImportError:  # screening unavailable — content path continues unscreened
         screen_page = None  # type: ignore[assignment]
 
+# #1998: HITL pause/resume (reuse of the resume_token frame) + encrypted
+# per-user storage_state (login survives pause→resume recipe restarts).
+try:
+    from hitl_pause import PauseError, detect_pause_reason, suspend as _suspend_for_user
+    from persistent_profile import hydrate_context, persist_context
+except ImportError:  # monorepo layout
+    from browser.hitl_pause import PauseError, detect_pause_reason, suspend as _suspend_for_user
+    from browser.persistent_profile import hydrate_context, persist_context
+
 try:
     from web_scraper import WebScraper  # standalone scraper microservice
 except ImportError:  # embedded in main backend
@@ -78,9 +87,15 @@ _BROWSER_USER_AGENT = os.getenv(
 )
 
 try:
-    from playwright.async_api import async_playwright
+    # #1997: patchright first (API-identical undetected drop-in — closes the
+    # Runtime.enable fingerprint leak); plain playwright stays as a graceful
+    # fallback for environments that have not switched yet.
+    from patchright.async_api import async_playwright
 except ImportError:
-    async_playwright = None  # type: ignore[assignment]
+    try:
+        from playwright.async_api import async_playwright
+    except ImportError:
+        async_playwright = None  # type: ignore[assignment]
 
 
 class BrowseRequest(BaseModel):
@@ -226,8 +241,26 @@ class BrowserAgent:
                 await context.close()
                 await browser.close()
 
-    async def execute_recipe(self, steps: list, initial_url: str | None = None) -> dict:
-        """Execute a recipe of browser actions sequentially."""
+    @staticmethod
+    async def _persist_recipe_state(context: Any, user_id: str | None) -> None:
+        """Best-effort encrypted save of the context's login state (#1998)."""
+        if not user_id:
+            return
+        try:
+            await persist_context(context, user_id)
+        except Exception as exc:  # noqa: BLE001 — persistence must not fail a run
+            logger.warning("[recipe] storage_state persist failed: %s", exc)
+
+    async def execute_recipe(
+        self, steps: list, initial_url: str | None = None, user_id: str | None = None
+    ) -> dict:
+        """Execute a recipe of browser actions sequentially.
+
+        #1998: ``user_id`` hydrates the fresh context from that user's
+        ENCRYPTED storage_state (so a login performed earlier — including by
+        a human during an HITL pause — is present here) and persists the
+        context's state back on the way out (success or pause).
+        """
         if not callable(async_playwright):
             return {"status": "failed", "error": "Playwright is not installed"}
 
@@ -257,6 +290,16 @@ class BrowserAgent:
             # Stealth fingerprint for recipe execution
             await HumanBehaviorSimulators.apply_stealth_fingerprint(page)
             index = -1  # Guard: prevents NameError in except if loop never runs
+
+            if user_id:
+                try:
+                    restored = await hydrate_context(context, user_id)
+                    logger.info(
+                        "[recipe] storage_state hydrate for user: %s",
+                        "restored" if restored else "none on disk (logged-out start)",
+                    )
+                except Exception as hydrate_exc:  # noqa: BLE001 — never block the run
+                    logger.warning("[recipe] storage_state hydrate failed: %s", hydrate_exc)
 
             try:
                 if initial_url:
@@ -301,7 +344,53 @@ class BrowserAgent:
                         else:
                             extracted_data[selector] = await page.inner_text(selector)
                         logger.info(f"Extracted data from: {selector}")
+                    elif action == "pause_for_user":
+                        # #1998 HITL: explicit checkpoint — the human takes
+                        # the canvas ("Take Control"), finishes 2FA/payment/
+                        # captcha, then "Continue" consumes the one-time token
+                        # and the recipe is re-invoked with remaining_steps.
+                        try:
+                            pause = _suspend_for_user(
+                                reason=str(step.get("reason") or "user_interaction_required"),
+                                actor_id=str(step.get("actor_id") or "user"),
+                            )
+                        except PauseError as pause_exc:
+                            return {"status": "failed", "error": str(pause_exc), "step": index + 1}
+                        await self._persist_recipe_state(context, user_id)
+                        return {
+                            "status": "waiting_for_user",
+                            "step": index + 1,
+                            "remaining_steps": steps[index + 1 :],
+                            **pause,
+                        }
 
+                    # #1998 auto-detect: a REAL challenge page (2FA / hard
+                    # captcha / payment) suspends the same way. Conservative
+                    # markers only — fail-open: no match means keep going.
+                    try:
+                        body_text = await page.inner_text("body")
+                    except Exception:  # noqa: BLE001 — page may be navigating
+                        body_text = ""
+                    auto_reason = detect_pause_reason(body_text)
+                    if auto_reason:
+                        try:
+                            pause = _suspend_for_user(reason=auto_reason, actor_id="auto-detect")
+                        except PauseError as pause_exc:
+                            return {
+                                "status": "failed",
+                                "error": str(pause_exc),
+                                "step": index + 1,
+                            }
+                        await self._persist_recipe_state(context, user_id)
+                        return {
+                            "status": "waiting_for_user",
+                            "auto_detected": True,
+                            "step": index + 1,
+                            "remaining_steps": steps[index + 1 :],
+                            **pause,
+                        }
+
+                await self._persist_recipe_state(context, user_id)
                 return {"status": "success", "data": extracted_data}
             except (TimeoutError, Exception) as e:
                 logger.error(f"Recipe Interpreter crashed at step {index + 1}: {e!s}")
