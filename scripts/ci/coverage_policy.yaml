@@ -76,6 +76,24 @@
 #                        critical 60 → 76, important 38 → 59.
 # ─────────────────────────────────────────────────────────────────────────────
 
+# ─────────────────────────────────────────────────────────────────────────────
+# PR-LANE FLOOR (অডিট ২০২৬-১২-০৯, P1-৬) — nightly floor ≠ PR floor
+# ─────────────────────────────────────────────────────────────────────────────
+# `pr:` মানগুলো **nightly full-suite union**-এ মাপা (core/tests + gateway/tests +
+# tests + browser/tests ≈ ৮৬k টেস্ট, `--cov=core` রুট থেকে)। ২০২৬-১২-০৯-এ
+# পরিমাপ করা হলো আসল PR-লেন (`config/ci/pr-battery.args`, ~৫১ ফাইল, ~১,১৪৩ ফাইল
+# measured): critical **33.38%**, important **24.87%**, overall **21.93%** —
+# অর্থাৎ ওই ফ্লোর PR-এ কখনোই পূরণ করা যায় না। তাই PR-লেন এখন আলাদা, সৎ ফ্লোর
+# (`pr_lane:` নিচে) পায় — মাপা মানের সামান্য নিচে, যাতে রিগ্রেশন লাল হয় কিন্তু
+# লেন নিজে থেকেই লাল না থাকে। nightly তার নিজের (উঁচু) `pr:` ফ্লোরই ব্যবহার করে।
+pr_lane:
+  overall:
+    floor: 20        # measured 21.93% over all 1,143 measured core files
+  critical:
+    floor: 32        # measured 33.38%
+  important:
+    floor: 23        # measured 24.87%
+
 thresholds:
   overall:
     # measured 45.28% (31875/65437, 722 files) on the first honest expanded

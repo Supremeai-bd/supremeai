@@ -24,6 +24,14 @@ job in ``.github/workflows/ops-maintenance.yml`` runs every suite with
 relative (``core/llm/x.py``) and so are the policy globs; the ``backend/``
 spelling below is kept only for old artifacts. Wiring is pinned by
 ``tests/ci/test_coverage_gate_wiring.py``.
+
+PR-LANE FLOOR (audit 2026-12-09, P1-6): the ``pr:`` numbers were measured on the
+nightly full-suite union (~86k tests). The PR lane runs only
+``config/ci/pr-battery.args`` (~51 files), which measures core at critical
+33.38% / important 24.87% / overall 32.46% — the nightly floor is unreachable
+there, so the PR lane could never have gated anything. ``--profile pr-lane``
+therefore reads ``pr_lane:`` floors from the policy (measured-minus-headroom).
+Nightly keeps the high ``pr:`` floor via ``--profile nightly`` (the default).
 """
 
 import argparse
@@ -131,13 +139,24 @@ def _evaluate_tier(name: str, stats: dict, threshold: float, failed: bool) -> bo
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Evaluate coverage against policy thresholds.")
+    parser = argparse.ArgumentParser(
+        description="Evaluate coverage against policy thresholds."
+    )
     parser.add_argument("cov_file", help="Path to coverage.json")
     parser.add_argument("policy_file", help="Path to coverage_policy.yaml")
     parser.add_argument(
         "--tiers",
         default="overall,critical,important",
         help="Comma-separated list of tiers to evaluate (e.g., 'critical,important')",
+    )
+    parser.add_argument(
+        "--profile",
+        choices=("nightly", "pr-lane"),
+        default="nightly",
+        help=(
+            "nightly = full-suite union floors (thresholds.*.pr); "
+            "pr-lane = the same gate over config/ci/pr-battery.args, using policy pr_lane.*.floor"
+        ),
     )
     args = parser.parse_args()
 
@@ -158,12 +177,29 @@ def main():
         sys.exit(1)
 
     thresholds = policy.get("thresholds", {})
+    pr_lane = policy.get("pr_lane", {})
+
+    def _floor(tier: str, fallback: float) -> float:
+        """নির্বাচিত প্রোফাইলের ফ্লোর — PR-লেন কখনো nightly-ফ্লোরে যায় না।"""
+        if args.profile == "pr-lane":
+            value = (pr_lane.get(tier) or {}).get("floor")
+            if value is None:
+                logger.error(
+                    f"❌ pr_lane.{tier}.floor missing from policy — refusing to fall back "
+                    "to the nightly threshold (it is unreachable on the PR battery)."
+                )
+                sys.exit(2)
+            return float(value)
+        return float(fallback)
+
     critical_patterns = policy.get("critical", [])
     important_patterns = policy.get("important", [])
 
     files = coverage_data.get("files", {})
     if not files:
-        logger.error("❌ coverage.json contains no file entries — combine failed or wrong file.")
+        logger.error(
+            "❌ coverage.json contains no file entries — combine failed or wrong file."
+        )
         sys.exit(1)
 
     overall_coverage = coverage_data.get("totals", {}).get("percent_covered", 0.0)
@@ -173,12 +209,17 @@ def main():
     logger.info("=========================================")
     logger.info("   SUPREMEAI MULTI-LAYER COVERAGE GATE   ")
     logger.info(f"   Active Tiers: {', '.join(active_tiers)}")
+    logger.info(f"   Profile: {args.profile}")
     logger.info("=========================================")
 
     # 1. Overall
     if "overall" in active_tiers:
-        overall_pr_thresh = thresholds.get("overall", {}).get("pr", 30)
-        logger.info(f"Overall Coverage: {overall_coverage:.2f}% (Threshold: {overall_pr_thresh}%)")
+        overall_pr_thresh = _floor(
+            "overall", thresholds.get("overall", {}).get("pr", 30)
+        )
+        logger.info(
+            f"Overall Coverage: {overall_coverage:.2f}% (Threshold: {overall_pr_thresh}%)"
+        )
         if overall_coverage < overall_pr_thresh:
             logger.error(
                 f"❌ Overall coverage {overall_coverage:.2f}% is below {overall_pr_thresh}%"
@@ -189,15 +230,21 @@ def main():
 
     # 2. Critical
     if "critical" in active_tiers:
-        critical_pr_thresh = thresholds.get("critical", {}).get("pr", 80)
+        critical_pr_thresh = _floor(
+            "critical", thresholds.get("critical", {}).get("pr", 80)
+        )
         critical_stats = _tier_stats(files, critical_patterns)
         failed = _evaluate_tier("Critical", critical_stats, critical_pr_thresh, failed)
 
     # 3. Important
     if "important" in active_tiers:
-        important_pr_thresh = thresholds.get("important", {}).get("pr", 60)
+        important_pr_thresh = _floor(
+            "important", thresholds.get("important", {}).get("pr", 60)
+        )
         important_stats = _tier_stats(files, important_patterns)
-        failed = _evaluate_tier("Important", important_stats, important_pr_thresh, failed)
+        failed = _evaluate_tier(
+            "Important", important_stats, important_pr_thresh, failed
+        )
 
     logger.info("=========================================")
 
