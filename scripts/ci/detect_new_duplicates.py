@@ -44,6 +44,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -376,13 +377,18 @@ def default_base_ref() -> str:
     return "origin/main"
 
 
+#: Pinned npx fallback — an unpinned `npx --yes jscpd` silently drifted the
+#: clone engine (and its report format) between PR runs; bump deliberately.
+JSCPD_NPX_SPEC = "jscpd@5.4.3"
+
+
 def resolve_jscpd(command: str, allow_npx: bool) -> list[str]:
     parts = command.split()
     if parts and (shutil.which(parts[0]) or shutil.which(f"{parts[0]}.cmd")):
         return parts
     npx_bin = shutil.which("npx") or shutil.which("npx.cmd")
     if allow_npx and npx_bin:
-        return [npx_bin, "--yes", "jscpd"]
+        return [npx_bin, "--yes", JSCPD_NPX_SPEC]
     raise RuntimeError(
         "jscpd was not found. Install it with `npm install --save-dev jscpd`, "
         "or make it available on PATH."
@@ -726,9 +732,12 @@ def _run_repo_scope(args: argparse.Namespace) -> int:
         print(f"[duplicate-regression] ERROR: {exc}", file=sys.stderr)
         return 2
     try:
-        for name, kind in pass_specs:
-            results.append(
-                run_pass(
+        # বাংলা (P3): exact ও ast pass পরস্পর-স্বাধীন (আলাদা report-name, আলাদা temp dir) — সমান্তরালে চালালে
+        # PR gate-এর wall-clock প্রায় অর্ধেক; ফলাফলের ক্রম pass_specs-এর ক্রমেই থাকে।
+        with ThreadPoolExecutor(max_workers=max(1, len(pass_specs))) as pool:
+            futures = [
+                pool.submit(
+                    run_pass,
                     name=name,
                     kind=kind,
                     jscpd=jscpd,
@@ -739,7 +748,9 @@ def _run_repo_scope(args: argparse.Namespace) -> int:
                     args=args,
                     output_dir=report_dir,
                 )
-            )
+                for name, kind in pass_specs
+            ]
+            results.extend(future.result() for future in futures)
     except (OSError, RuntimeError, json.JSONDecodeError) as exc:
         print(f"[duplicate-regression] ERROR: {exc}", file=sys.stderr)
         return 2

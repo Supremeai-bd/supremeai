@@ -14,6 +14,10 @@ import subprocess  # nosec B404 - static list-argv gh CLI invocation only
 from typing import Any, Callable
 
 JOB_NAME_MAP: tuple[tuple[str, str], ...] = (
+    # বাংলা (R2): Guardian (১১৬ রানে ১৪ বার লাল) ও fatal-gate আগে ম্যাপে ছিল না → failed-তালিকা খালি → প্রতি
+    # push-এ পুরো run। এরা সবসময় চলে, তাই recovery মানে শুধু এই সস্তা job; Heavy/CodeQL/Edge নয়।
+    ("Guardian review", "guardian-preflight"),
+    ("Cheap fatal", "fatal-gate"),
     ("Fast Safety Gate", "fast-gate"),
     ("Scoped governance", "syntax-and-governance-gate"),
     ("Edge-Gateway", "edge-gateway-gate"),  # বাংলা: আসল নাম "Tier 1: Edge-Gateway TS Gate" (হাইফেন) — আগে কখনো মিলত না
@@ -22,6 +26,9 @@ JOB_NAME_MAP: tuple[tuple[str, str], ...] = (
     ("Readiness", "runtime-readiness"),
     ("Heavy Test Battery", "render-heavy-gate-fallback"),
 )
+
+
+MAX_RUNS_SCANNED = 10
 
 
 def _gh_api(endpoint: str) -> Any:
@@ -51,26 +58,43 @@ def resolve_recovery_jobs(
     if "hold:ci-failed" not in labels or not branch:
         return {"recovery_mode": False, "failed_jobs": []}
     try:
+        # বাংলা (R1): আগে শুধু `status=failure` — কিন্তু fail-fast লাল run-কে `cancelled` করে দেয় (১১৬ রানে
+        # ৫৪টি লাল run-এর ৪২টি, ৭৮%), তাই recovery প্রায় কখনো চালু হতো না ("Restore Queue Rank" ১০৮-এ ০ বার
+        # success)। এখন সর্বশেষ completed pull_request run-গুলো নতুন→পুরনো দেখি: সফল run বা ম্যাপ-বহির্ভূত
+        # failure → পুরো run (নিরাপদ দিক); superseded-cancelled (কোনো failure নেই) → এর আগের run।
         runs_resp = api(
             f"repos/{repo}/actions/workflows/unified-pipeline.yml/runs"
-            f"?branch={branch}&status=failure&per_page=3"
+            f"?branch={branch}&event=pull_request&status=completed&per_page={MAX_RUNS_SCANNED}"
         )
-        runs = runs_resp.get("workflow_runs") or []
-        if not runs:
-            return {"recovery_mode": False, "failed_jobs": []}
-        run_id = runs[0]["id"]
-        jobs_resp = api(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=50")
-        failed_keys = {
-            mapped
-            for job in (jobs_resp.get("jobs") or [])
-            if job.get("conclusion") == "failure"
-            and (mapped := map_job_name(str(job.get("name") or ""))) is not None
-        }
-        if not failed_keys:
-            return {"recovery_mode": False, "failed_jobs": []}
-        return {"recovery_mode": True, "failed_jobs": sorted(failed_keys)}
+        for run in (runs_resp.get("workflow_runs") or [])[:MAX_RUNS_SCANNED]:
+            conclusion = run.get("conclusion")
+            if conclusion and conclusion not in ("failure", "cancelled", "timed_out"):
+                return {"recovery_mode": False, "failed_jobs": []}
+            jobs_resp = api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100")
+            failed = [str(job.get("name") or "") for job in (jobs_resp.get("jobs") or [])
+                      if job.get("conclusion") == "failure"]
+            failed_keys = {mapped for name in failed if (mapped := map_job_name(name)) is not None}
+            if failed_keys:
+                return {"recovery_mode": True, "failed_jobs": sorted(failed_keys)}
+            if failed:
+                return {"recovery_mode": False, "failed_jobs": []}
+        return {"recovery_mode": False, "failed_jobs": []}
     except Exception:
         return {"recovery_mode": False, "failed_jobs": []}
+
+
+def live_labels(repo: str, pr_number: str, fallback: set[str],
+                api: Callable[[str], Any] = _gh_api) -> set[str]:
+    """বাংলা (R3): event payload-এর label বাসি — rank ফেরার পর queue যখন run-টি rerun করে, payload-এ তখনো
+    `hold:ci-failed` থাকে, তাই full run না হয়ে আবার recovery হতো। এখন PR-এর *বর্তমান* label; API ব্যর্থ
+    হলে payload (তখন বড়জোর আরেকটি recovery run — কখনো কম যাচাই নয়)।"""
+    if not repo or not pr_number.isdigit():
+        return fallback
+    try:
+        data = api(f"repos/{repo}/issues/{pr_number}/labels?per_page=100")
+        return {str(item.get("name")) for item in data if isinstance(item, dict)}
+    except Exception:
+        return fallback
 
 
 def recovery_jobs_passed(needs: dict[str, Any], recovery_jobs_csv: str) -> tuple[bool, str]:
@@ -107,6 +131,7 @@ def main() -> int:
     branch = os.environ.get("HEAD_REF", "").strip()
     raw_labels = os.environ.get("PR_LABELS", "")
     labels = {lbl.strip() for lbl in raw_labels.split(",") if lbl.strip()}
+    labels = live_labels(repo, os.environ.get("PR_NUMBER", "").strip(), labels, api=_gh_api)
     result = resolve_recovery_jobs(repo, branch, labels)
     mode = "true" if result["recovery_mode"] else "false"
     jobs_csv = "," + ",".join(result["failed_jobs"]) + "," if result["failed_jobs"] else ""
