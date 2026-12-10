@@ -12,10 +12,27 @@ import main
 
 def test_main_app_structure() -> None:
     """Verify main.py loads the FastAPI app with expected routes."""
-    routes = [r.path for r in main.app.routes]
+    # fastapi >= 0.115 mounts included routers as one lazy `_IncludedRouter`
+    # instead of flattening (documented in tests/test_router_mount_idempotency.py),
+    # so the flat-path scan skips wrapper objects and reads only real routes.
+    routes = [r.path for r in main.app.routes if hasattr(r, "path")]
     assert "/health" in routes
     assert "/api/chat" in routes
     assert "/v1/chat/completions" in routes
+
+
+def test_live_cast_ws_router_mounted() -> None:
+    """#1997: the Live Remote Browser WS router must be mounted on main.app."""
+    mounted = [
+        route
+        for wrapper in main.app.routes
+        if type(wrapper).__name__ == "_IncludedRouter"
+        for route in getattr(
+            getattr(wrapper, "original_router", None), "routes", []
+        )
+        if getattr(route, "path", None) == "/ws/sessions/{session_id}"
+    ]
+    assert mounted, "live-cast router missing from main.app"
 
 
 def test_health_check() -> None:

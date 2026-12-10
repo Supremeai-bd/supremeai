@@ -28,19 +28,39 @@ _HONESTY = load_curriculum()
 # নিজের জমা জ্ঞান (promoted decision records)। recall সৎ: কিছু না পেলে খালি — ভান নয়।
 from core.services.knowledge.recall import recall_insights, render_insights
 
+# বাংলা (2026-12-09 reuse fix): #4054 refine করে knowledge/skills +
+# regression_guards লিখে — কিন্তু কোনো live path পড়ত না (compose unwired)।
+# shared builder (readers-এর সাথে এক মডিউল) main chat prompt-এ refined
+# knowledge inject করে — chat/deep-research/agent-factory তিনটাই এটিই ব্যবহার করে।
+from core.learning.skill_template_writer import render_learned_knowledge_block
+
 
 async def _augment_prompt(prompt: str) -> str:
-    """সততা-কারিকুলাম (static) + প্রাসঙ্গিক সিস্টেম-জ্ঞান (dynamic recall)।"""
+    """সততা-কারিকুলাম (static) + প্রাসঙ্গিক সিস্টেম-জ্ঞান (dynamic recall)
+    + refine করা নিজস্ব knowledge (skill templates/guards — reuse)।"""
     base = _with_honesty(prompt)
+    parts = [base]
     try:
         insights = await recall_insights(prompt[:400])
+        block = render_insights(insights)
+        if block:
+            parts.append(block)
     except Exception as exc:
         logger.warning(f"[chat] knowledge recall failed (honest skip): {exc}")
-        return base
-    block = render_insights(insights)
-    if not block:
-        return base
-    return f"{base}\n\n{block}"
+    learned = _learned_knowledge_block()
+    if learned:
+        parts.append(learned)
+    return "\n\n".join(parts)
+
+
+def _learned_knowledge_block() -> str:
+    """Refined knowledge (#4054 YAML) → live chat prompt block (task="chat").
+
+    বাংলা: shared builder ``skill_template_writer.render_learned_knowledge_block``
+    — kill-switch, ≈400-token cap, fail-honest সব সেখানেই; এখানে শুধু chat
+    task-filter সহ delegation (তিনটি surface-এ একটাই implementation)।
+    """
+    return render_learned_knowledge_block("chat")
 
 
 def _with_honesty(prompt: str) -> str:

@@ -25,7 +25,24 @@ OWNER_REVIEW = "OWNER_REVIEW"
 # বাংলা: `hold:ci-failed` ইচ্ছাকৃতভাবে নেই — সেটা পুরোনো head-এর CI ব্যর্থতার পিছিয়ে-থাকা queue মেটাডেটা।
 # CI অবস্থা এই রানের প্রমাণ থেকেই যাচাই হয় (`ci_block_reason`); লেবেলটাকে review-hold ধরলে নতুন commit-এর
 # রান Guardian-এ আটকে যেত, অথচ শুধু সফল রানই লেবেলটা সরায় (#1960 recovery) — চিরস্থায়ী deadlock।
-HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:blocked"}
+# বাংলা (#2049/#2063): hold-লেবেলের **সব** নামই hold — retired alias-ও।
+# আগে এখানে `canonical_labels(...)` চালানো হতো, যেটা `queue:needs-fix`-কে তার
+# উত্তরসূরি `hold:needs-fix`-এ বদলে দিত — ফলে লাইভে থাকা `queue:needs-fix`
+# (অনেক পুরোনো PR-এ এখনো আছে) আর কোনো hold হিসেবে গোনা হতো না, PR চুপচাপ
+# landing-eligible হয়ে যেত। alias মানে "একই অর্থ", "অর্থহীন" নয়: হয় দুটো নামই
+# পড়ো, নয়তো কিছুই canonicalize কোরো না।
+try:
+    from label_github_io import canonical_labels as _canonical_labels, retired_labels as _retired_labels
+    # বাংলা: নতুন + retired নাম **দুটোই** একই সেটে — ক্যানন রূপ যোগ, মূল নাম বাদ নয়।
+    # `retired_labels("queue")` SSOT থেকে আসে, তাই ভবিষ্যতে আরও নাম অবসর হলে
+    # সেটাও স্বয়ংক্রিয়ভাবে পড়া হবে (তালিকা এখানে হাতে লেখা নেই)।
+    HOLD_LABELS = (
+        {"hold:needs-fix", "queue:needs-fix", "queue:blocked"}
+        | set(_canonical_labels("hold:needs-fix", "queue:needs-fix", "queue:blocked"))
+        | set(_retired_labels("queue"))
+    )
+except ImportError:  # pragma: no cover - trusted-base-guard-এর পুরনো কপিতে এই মডিউল থাকবে না
+    HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:blocked"}
 
 RESOLVE = "resolve-execution-tier"
 LOCAL = "render-heavy-gate"

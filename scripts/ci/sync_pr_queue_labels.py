@@ -29,6 +29,12 @@ import time
 from pathlib import Path
 from typing import Any
 
+# বাংলা (#2049): retired নাম নয় — SSOT-এর ক্যানন; একই helper পাঁচটি মডিউল ব্যবহার করে।
+# মডিউল-স্তরের import (ফাইলের মাঝে নয়): `spec_from_file_location` দিয়ে লোড হলেও sync-এর
+# sys.path প্রস্তুত থাকুক, নাহলে import-order-ভেদ্য ModuleNotFoundError।
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from label_github_io import canonical_labels as _canonical_labels  # noqa: E402
+
 if __package__:
     from .gh_transport import queue_gh as _gh
 else:
@@ -42,16 +48,26 @@ else:
 QUEUE_PATH = "config/pr_pipeline_queue.yaml"
 RANK_PREFIX = "queue:rank-"
 STATUS_LABELS = {
-    "needs-fix": "queue:needs-fix",
-    "ci-failed": "hold:ci-failed",
-    "merge-conflict": "hold:merge-conflict",
-    "needs-update": "queue:needs-update",
-    "blocked": "queue:blocked",
+    "needs-fix": _canonical_labels("hold:needs-fix")[0],
+    "ci-failed": _canonical_labels("hold:ci-failed")[0],
+    "merge-conflict": _canonical_labels("hold:merge-conflict")[0],
+    "needs-update": _canonical_labels("queue:needs-update")[0],
+    "blocked": _canonical_labels("queue:blocked")[0],
 }
+# বাংলা (#2049): দুটো আলাদা জিনিস, আগে একটাই ভেরিয়েবল দিয়ে দুটোই বোঝানো হচ্ছিল।
+#   · STATUS_LABELS      — sync **লেখে** এই নামগুলো (SSOT-এর ক্যানন: hold:needs-fix …)
+#   · SYNC_MANAGED_LABELS — sync **অপসারণও** করতে পারে (নিজের লেখা queue:* + retired queue:*)
+# `hold:*` কখনো sync-managed নয়: ওগুলো owner/মানুষের প্রমাণ। ব্যতিক্রম শুধু
+# `recheck_unheld`-পথ, যেখানে প্রমাণসহ hold ছাড়া হয়।
+RETIRED_STATUS_LABELS = frozenset({"queue:needs-fix", "queue:merge-conflict", "queue:needs-owner-review"})
+#: বাংলা: `hold:needs-fix` একমাত্র hold-লেবেল যেটা **মানুষ নিজে** দেয় (ম্যানুয়ালি "ফিক্স করো"),
+#: তাই sync ওটা কখনো নিজে সরায় না — কেবল `recheck_unheld`-এ প্রমাণসহ ছাড়ে।
+OWNER_HOLD_LABELS = frozenset({"hold:needs-fix"})
+SYNC_MANAGED_LABELS = (RETIRED_STATUS_LABELS | frozenset(STATUS_LABELS.values())) - OWNER_HOLD_LABELS
 KNOWN_REPOS = ("supremeai", "supremeai-public")
 RANK_COLOR = "1d76db"
 STATUS_COLOR = "d93f0b"
-# বাংলা: consolidation-কনফ্লিক্ট মার্কার — থাকলে rank-label সরে, শুধু queue:needs-fix থাকে।
+# বাংলা: consolidation-কনফ্লিক্ট মার্কার — থাকলে rank-label সরে, শুধু needs-fix লেবেল থাকে।
 FOLD_CONFLICT_LABEL = "hold:fold-conflict"
 NEEDS_OWNER_REVIEW_LABEL = "hold:owner-review"
 
@@ -97,7 +113,7 @@ def _rank_ineligible(entry: dict, labels: "list[str] | tuple[str, ...]") -> bool
     # বাংলা: blocked ইচ্ছাকৃতভাবে rank রাখে — blocked এন্ট্রি গোটা কিউ থামায়, তাই অবস্থান দৃশ্যমান থাকা দরকার।
     if entry.get("status", "open") == "needs-fix" or entry.get("draft"):
         return True  # বাংলা: draft merge-অযোগ্য — rank-1-এ বসলে গোটা কিউ থামত (#2003)।
-    return bool(set(labels) & {"hold:needs-fix", FOLD_CONFLICT_LABEL, NEEDS_OWNER_REVIEW_LABEL})
+    return bool(set(labels) & {"hold:needs-fix", "queue:needs-fix", FOLD_CONFLICT_LABEL, NEEDS_OWNER_REVIEW_LABEL})
 
 
 def build_label_plan(
@@ -174,7 +190,8 @@ def build_label_plan(
     plan: dict = {"ensure_labels": {}, "set": {}}
     for key, existing in pr_labels.items():
         keep = [label for label in existing
-                if not label.startswith(RANK_PREFIX) and label not in STATUS_LABELS.values()
+                if not label.startswith(RANK_PREFIX)
+                and label not in SYNC_MANAGED_LABELS
                 and not (key in recheck_unheld and label == "hold:needs-fix")]
         wanted = want.get(key, set())
         full = sorted(set(keep) | wanted)
@@ -389,7 +406,12 @@ def queue_head(entries: list[dict]) -> dict | None:
 
 
 FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED"}
-HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "hold:ci-failed", "hold:merge-conflict", "queue:blocked", FOLD_CONFLICT_LABEL, NEEDS_OWNER_REVIEW_LABEL}
+# বাংলা (#2049): **লেখার** নাম ক্যানন, কিন্তু **পড়ার** নাম আরও বেশি। ফিল্ডে এখনো
+# পুরনো `queue:needs-fix` বসে থাকা PR আছে — ওটা hold হিসেবে না পড়লে সে PR-কে
+# "সুস্থ" ভেবে parallel CI শুরু হয়ে যেত (নিছক নাম-বদলে আচরণ ভাঙা, ঠিক এটাই ধরা পড়েছে)।
+HOLD_LABELS = {*_canonical_labels(
+    "hold:needs-fix", "queue:needs-fix", "hold:ci-failed", "hold:merge-conflict", "queue:blocked",
+), *RETIRED_STATUS_LABELS, FOLD_CONFLICT_LABEL, NEEDS_OWNER_REVIEW_LABEL}
 AUTO_CONFLICT_NOTE_PREFIX = "auto-hold:"
 AUTO_CONFLICT_FIX_NOTE = "auto-hold: merge conflict with base branch — resolve conflict to resume auto-merge"
 AUTO_CI_FIX_NOTE = "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
@@ -603,7 +625,8 @@ def quarantine_conflicting_entries(
         managed = note in {AUTO_CONFLICT_FIX_NOTE, AUTO_CI_FIX_NOTE, AUTO_UNKNOWN_FIX_NOTE}
         if files is None and not mergeable:
             existing_labels = set((pr_labels or {}).get((repo, pr_num), ()))
-            if st == "open" and (STATUS_LABELS["needs-fix"] in existing_labels or STATUS_LABELS["ci-failed"] in existing_labels or STATUS_LABELS["merge-conflict"] in existing_labels):
+            # বাংলা (#2049): retired `queue:needs-fix` এখনো ইনপুট — ওটা থাকলে PR needs-fix-ই।
+            if st == "open" and (STATUS_LABELS["needs-fix"] in existing_labels or "queue:needs-fix" in existing_labels or STATUS_LABELS["ci-failed"] in existing_labels or STATUS_LABELS["merge-conflict"] in existing_labels):
                 entry["status"] = "needs-fix"
                 entry["fix_note"] = AUTO_UNKNOWN_FIX_NOTE
             continue

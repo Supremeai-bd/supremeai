@@ -398,35 +398,50 @@ class ExperienceDatabase:
         result_normalized = (exp.result or "").strip().lower()
         if result_normalized == "success":
             try:
-                import asyncio
-
-                from core.adaptive_engine.learning_loop import get_learning_loop
+                from core.adaptive_engine.learning_loop import EvolutionSignal, get_learning_loop
 
                 loop_instance = get_learning_loop()
 
-                # Check if we have seen this successful pattern multiple times
+                # Check if we have seen this successful pattern multiple times.
+                # FIX(2026-12-09): find_similar hits carry the outcome inside
+                # `meta`/`metadata` (chroma/qdrant/supabase shapes) — there is no
+                # top-level `result`, so the old check always counted 0 and this
+                # promotion block never fired.
                 similar = self.find_similar(request_text, limit=3, threshold=0.85)
-                success_count = sum(
-                    1 for s in similar if str(s.get("result") or "").strip().lower() == "success"
-                )
 
-                if success_count >= 2:
+                def _hit_result(hit: dict[str, Any]) -> str:
+                    meta = hit.get("meta") or hit.get("metadata") or {}
+                    if not isinstance(meta, dict):
+                        meta = {}
+                    raw = hit.get("result") or meta.get("result") or ""
+                    return str(raw).strip().lower()
+
+                successes = [h for h in similar if _hit_result(h) == "success"]
+                if len(successes) >= 2:
+                    # FIX: EvolutionSignal.evidence is list[dict] (the old list of
+                    # bare strings failed pydantic validation).
                     evidence = [
-                        s.get("request")
-                        for s in similar
-                        if str(s.get("result") or "").strip().lower() == "success"
+                        {
+                            "request": str(h.get("request") or h.get("text") or "")[:500],
+                            "result": _hit_result(h),
+                            "score": h.get("score"),
+                        }
+                        for h in successes
                     ]
-                    coro = loop_instance.record_signal(
-                        kind="REPEATED_SUCCESS",
-                        description=f"Repeated success pattern detected: {request_text}",
-                        evidence=evidence,
-                        capability_hint=exp.action_taken,
+                    # FIX: record_signal takes ONE positional EvolutionSignal and is
+                    # SYNC — the old kwargs call raised TypeError and the asyncio
+                    # wrapping of a non-coroutine raised again (both swallowed).
+                    loop_instance.record_signal(
+                        EvolutionSignal(
+                            kind="REPEATED_SUCCESS",
+                            description=(
+                                "Repeated success pattern detected: "
+                                f"{request_text[:200]}"
+                            ),
+                            evidence=evidence,
+                            capability_hint=exp.action_taken or None,
+                        )
                     )
-                    # Fire and forget if in async context, otherwise block
-                    try:
-                        asyncio.get_running_loop().create_task(coro)
-                    except RuntimeError:
-                        asyncio.run(coro)
             except Exception as e:
                 logger.error(f"[ExperienceDB] Failed to promote to LearningLoop: {e}")
 
