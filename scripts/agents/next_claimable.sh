@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # next_claimable.sh — the priority-ordered claim queue for your lane.
 # ============================================================================
-# Implements docs/agents/ISSUE_PRIORITY_POLICY.md (founder directive):
-#   claim order = priority DESC (P0-critical > P1-high > P2-medium > P3-low),
-#   then oldest first (createdAt ASC). Missing priority label = P3-low
-#   (unlabeled issues never jump the queue).
+# Claim order comes from ONE place — scripts/ci/claim_order.py, derived from the
+# label SSOT (config/labels.yml → issue_label_policy.json) (#2049 step E):
+#   GSPQ: P0 → group:step-2 (seq) → P1 → group:step-3 (seq) → P2 → rest, oldest first.
+#   Missing priority label = lowest (unlabeled issues never jump the queue).
+#   Claimed (status:claimed / status:in-progress), has-pr and type:ledger issues
+#   are never offered — the old copy only knew the dead status:in-progress label.
 #
 # Usage:
 #   ./scripts/agents/next_claimable.sh <lane> [limit]
@@ -38,13 +40,16 @@ if [ -z "$GH_BIN" ]; then
 fi
 export GH_BIN
 
-python3 - "$LANE" "$LIMIT" <<'PY'
+CLAIM_ORDER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../ci" && pwd)"
+python3 - "$LANE" "$LIMIT" "$CLAIM_ORDER_DIR" <<'PY'
 import json, os, subprocess, sys
 
 lane, limit = sys.argv[1], int(sys.argv[2])
-repo = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
+sys.path.insert(0, sys.argv[3])
+from claim_order import ClaimPolicy, claim_queue  # noqa: E402 - SSOT claim order (#2049 E)
 
-RANK = {"P0-critical": 0, "P1-high": 1, "P2-medium": 2, "P3-low": 3}
+repo = os.environ.get("GH_REPO", "Supremeai-bd/supremeai")
+policy = ClaimPolicy.load()
 
 def gh_list(extra_labels):
     cmd = [os.environ.get("GH_BIN", "gh"), "issue", "list", "--repo", repo, "--state", "open",
@@ -60,51 +65,23 @@ def gh_list(extra_labels):
 def labels_of(i):
     return [l["name"] for l in i["labels"]]
 
-# Claimable universe (#1997 alignment): open, NOT in-progress, NOT a ledger.
-# `status:planned` and `status:unclaimed` BOTH mean "awaiting a claim"
-# (auditor-filed work carries planned; auto-filed blockers carry unclaimed) —
-# excluding planned would hide freshly-triaged P0/P1 work from every lane.
-_all = gh_list([])
-claimable = [i for i in _all
-             if "status:in-progress" not in labels_of(i)
-             and "type:ledger" not in labels_of(i)
-             and "PRIORITY-QUEUE-LEDGER" not in i.get("title", "")]
-
-# Lane-matched issues (explicit handoff) + generic pool (no handoff label at all).
-lane_issues = [i for i in claimable if f"handoff:{lane}" in labels_of(i)]
-lane_ids = {i["number"] for i in lane_issues}
-generic = [i for i in claimable
-           if i["number"] not in lane_ids
-           and not any(n.startswith("handoff:") for n in labels_of(i))]
-
-def prio(i):
-    ps = [l["name"] for l in i["labels"] if l["name"] in RANK]
-    return min(ps, key=lambda p: RANK[p]) if ps else "P3-low"
-
-def sort_key(match):
-    rank, created = match
-    return (rank, created)
-
-rows = []
-for i in lane_issues:
-    rows.append((RANK[prio(i)], i["createdAt"], prio(i), i, "lane"))
-for i in generic:
-    rows.append((RANK[prio(i)], i["createdAt"], prio(i), i, "generic"))
-rows.sort(key=lambda r: (r[0], r[1]))
+queue = claim_queue(gh_list([]), lane, policy)
+rows = [(policy.rank(labels_of(i)), i["createdAt"], policy.priority(labels_of(i)), i,
+         "lane" if f"handoff:{lane}" in labels_of(i) else "generic") for i in queue]
 
 if not rows:
     print(f"No unclaimed issues for lane '{lane}'.")
     print("Never idle — check adjacent lanes' backlogs with the auditor before sitting silent.")
     sys.exit(0)
 
-print(f"Next claimable for lane '{lane}' (priority order — ISSUE_PRIORITY_POLICY.md)\n")
+print(f"Next claimable for lane '{lane}' (claim order — scripts/ci/claim_order.py, label SSOT)\n")
 print(f"  {'PRIORITY':<12} {'#':<6} {'CREATED':<11} {'POOL':<8} TITLE")
 for rank, created, p, i, pool in rows[:limit]:
-    marker = "  <-- CLAIM THIS" if (rank, created) == (rows[0][0], rows[0][1]) and i["number"] == rows[0][3]["number"] else ""
+    marker = "  <-- CLAIM THIS" if i["number"] == rows[0][3]["number"] else ""
     print(f"  {p:<12} {i['number']:<6} {i['createdAt'][:10]:<11} {pool:<8} {i['title'][:64]}{marker}")
 
 top = rows[0][3]
 print(f"\nClaim the top issue:")
-print(f"  GH_TOKEN=<token> GH_REPO={repo} ./scripts/ci/atomic_claim.sh {top['number']} <identity>")
-print("\nSkipping a priority level requires a stated reason on the skipped issue (policy §2).")
+print(f"  GH_TOKEN=<token> GH_REPO={repo} ./scripts/ci/atomic_claim.sh {top['number']} <identity> --status-label status:claimed")
+print("\nSkipping a priority level requires a stated reason on the skipped issue.")
 PY
