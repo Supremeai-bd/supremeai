@@ -115,6 +115,8 @@ GUARDS: list[list[str]] = [
     # বাংলা (#2049): "অবাস্তব লেবেল" ধরার আসল পরীক্ষা — ঘোষিত কিন্তু কোথাও অব্যবহৃত
     # লেবেল থাকলে ফেল। নেটওয়ার্ক লাগে না (লাইভ-গণনা টেস্টে বাদ)।
     ["python", "scripts/ci/label_usage_audit.py", "--unused"],
+    # বাংলা (#2049): "ক্যানন পড়ো, retired ভুলে যাও" — hold-শর্তে দুই নামই থাকতেই হবে।
+    ["python", "scripts/ci/label_read_completeness_guard.py", "--check"],
     ["python", "scripts/ci/radar_index_freshness_guard.py", "--check"],
     ["python", "scripts/ci/verdict_plane_age_guard.py", "--self-test"],
     ["python", "scripts/agents/check_loop_contract_parity.py"],
