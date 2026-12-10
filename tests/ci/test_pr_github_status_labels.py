@@ -40,19 +40,21 @@ def test_derive_github_status_labels_reflects_live_github_state():
     assert plan["set"][("supremeai", 10)] == ["queue:needs-update", "queue:rank-1"]
 
 
-def test_wake_falls_back_to_workflow_dispatch_when_rerun_fails(monkeypatch):
+def test_wake_never_dispatches_an_unlandable_run_when_rerun_fails(monkeypatch):
+    """বাংলা (#2024): rerun ব্যর্থ হলে আগে workflow_dispatch হতো — dispatch run land করে না, আর সেটিই পরে
+    সর্বশেষ run হয়ে প্রতিটি wake-কে নিষ্ফল rerun-এ আটকাত। এখন শুধু pull_request run, নইলে পরের wake।"""
     import json, subprocess
     q = _load("sync_pr_queue_labels")
     entries = [{"repo": "supremeai", "pr": 7}]
     monkeypatch.setattr(q, "_pr_live_meta", lambda repo, pr: (set(), "MERGEABLE", False))
     monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: json.dumps({
         "headRefOid": "f" * 40,
-        "headRefName": "pr/3-guard-hygiene",
         "isDraft": False,
         "mergeStateStatus": "CLEAN",
         "statusCheckRollup": [{"name": "PR Verification", "status": "COMPLETED", "conclusion": "SKIPPED"}],
     }))
-    monkeypatch.setattr(q, "_gh", lambda args: json.dumps({"workflow_runs": [{"id": 48123133363}]}))
+    queries: list[list[str]] = []
+    monkeypatch.setattr(q, "_gh", lambda args: queries.append(args) or json.dumps({"workflow_runs": [{"id": 48123133363}]}))
     calls: list[list[str]] = []
 
     def fake_call(cmd, **kw):
@@ -62,11 +64,9 @@ def test_wake_falls_back_to_workflow_dispatch_when_rerun_fails(monkeypatch):
         return 0
 
     monkeypatch.setattr(subprocess, "check_call", fake_call)
-    assert q.wake_waiting_eligible_prs(entries, "supremeai") == [7]
-    assert calls == [
-        ["gh", "run", "rerun", "48123133363", "--repo", "Supremeai-bd/supremeai"],
-        ["gh", "workflow", "run", "unified-pipeline.yml", "--repo", "Supremeai-bd/supremeai", "--ref", "pr/3-guard-hygiene"],
-    ]
+    assert q.wake_waiting_eligible_prs(entries, "supremeai") == []
+    assert calls == [["gh", "run", "rerun", "48123133363", "--repo", "Supremeai-bd/supremeai"]]
+    assert len(queries) == 1 and "&event=pull_request&" in queries[0][1]
 
 
 def test_idle_queue_promotes_mergeable_held_pr_but_keeps_owner_review_and_conflicts_held():

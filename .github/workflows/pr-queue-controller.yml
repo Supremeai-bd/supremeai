@@ -30,8 +30,13 @@ jobs:
       (contains(github.event.pull_request.labels.*.name, 'hold:owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:rank-1'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # বাংলা: GitHub job-level concurrency `if:`-এর আগে মূল্যায়ন করে আর group-এ মাত্র একটি pending রাখে —
+    # skip-হতে-যাওয়া job-ও pending main-push refresh বাতিল করত (৩/৬০ রান)। তাই lock শুধু তখনই, যখন এই
+    # job-এর নিজের `if:` সত্য (হুবহু একই শর্ত; tests/ci/test_queue_lock_skip_safety.py); নইলে একক idle group।
     concurrency:
-      group: pr-queue-refresh
+      group: >-
+        ${{ (github.event_name == 'pull_request_review' && github.event.review.state == 'approved' && github.event.pull_request.head.repo.full_name == github.repository && (contains(github.event.pull_request.labels.*.name, 'hold:owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:rank-1'))) && 'pr-queue-refresh' ||
+        format('pr-queue-refresh-idle-{0}-{1}-release-owner-hold', github.run_id, github.run_attempt) }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -84,8 +89,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     # বাংলা: main-push/nightly-এর একই mutation lock; parallel fold নয়।
+    # বাংলা: GitHub job-level concurrency `if:`-এর আগে মূল্যায়ন করে আর group-এ মাত্র একটি pending রাখে —
+    # skip-হতে-যাওয়া job-ও pending main-push refresh বাতিল করত (৩/৬০ রান)। তাই lock শুধু তখনই, যখন এই
+    # job-এর নিজের `if:` সত্য (হুবহু একই শর্ত; tests/ci/test_queue_lock_skip_safety.py); নইলে একক idle group।
     concurrency:
-      group: pr-queue-refresh
+      group: >-
+        ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.run_attempt == 1) && 'pr-queue-refresh' ||
+        format('pr-queue-refresh-idle-{0}-{1}-wake-rank1-if-skipped', github.run_id, github.run_attempt) }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -188,8 +198,13 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # বাংলা: GitHub job-level concurrency `if:`-এর আগে মূল্যায়ন করে আর group-এ মাত্র একটি pending রাখে —
+    # skip-হতে-যাওয়া job-ও pending main-push refresh বাতিল করত (৩/৬০ রান)। তাই lock শুধু তখনই, যখন এই
+    # job-এর নিজের `if:` সত্য (হুবহু একই শর্ত; tests/ci/test_queue_lock_skip_safety.py); নইলে একক idle group।
     concurrency:
-      group: pr-queue-refresh
+      group: >-
+        ${{ (github.event_name == 'pull_request' && github.event.label.name == 'queue:rank-1' && !contains(github.event.pull_request.labels.*.name, 'hold:ci-failed') && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository) && 'pr-queue-refresh' ||
+        format('pr-queue-refresh-idle-{0}-{1}-wake-rank1-on-labeled', github.run_id, github.run_attempt) }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -202,10 +217,11 @@ jobs:
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           set -euo pipefail
-          RUNS_JSON=$(gh api "repos/$REPO/actions/workflows/unified-pipeline.yml/runs?head_sha=$HEAD_SHA&per_page=5")
+          # বাংলা: শুধু pull_request-event run land করে; workflow_dispatch run (হাতে/পুরোনো fallback) গুনলে
+          # "already running"/তার rerun-এ আটকে থাকত, কখনো merge নয় (#2024)। তাই dispatch-ও নয়।
+          RUNS_JSON=$(gh api "repos/$REPO/actions/workflows/unified-pipeline.yml/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=5")
           ACTIVE=$(echo "$RUNS_JSON" | jq '[.workflow_runs[]? | select(.status != "completed")] | length')
           if [ "$ACTIVE" -gt 0 ]; then
             echo "unified-pipeline already running for PR #$PR_NUMBER ($HEAD_SHA)."
@@ -221,8 +237,7 @@ jobs:
             echo "Waking completed/WAITING run $RUN_ID for PR #$PR_NUMBER..."
             gh run rerun "$RUN_ID" --repo "$REPO"
           else
-            echo "No unified-pipeline run on $HEAD_SHA; dispatching for $HEAD_REF..."
-            gh workflow run unified-pipeline.yml --repo "$REPO" --ref "$HEAD_REF"
+            echo "::warning::No pull_request unified-pipeline run on $HEAD_SHA for PR #$PR_NUMBER — a dispatch run cannot land; push a commit or reopen the PR."
           fi
 
   warning-summary:
