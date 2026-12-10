@@ -22,6 +22,10 @@ MAX_BATCH = int(os.environ.get("BOUNDED_PR_MAX_BATCH", "2"))
 _MARKER_RE = re.compile(r"<!--\s*bounded-ci-rerun:([0-9a-fA-F]+):(\d+)\s*-->")
 
 
+#: বাংলা: এই job event payload-এর base যাচাই করে — base সরলে rerun-এ কখনো সবুজ হয় না।
+STALE_BASE_JOB = "Tier 1: Guardian review"
+
+
 def parse_rerun_count(comments: list[str], head_sha: str) -> int:
     """Return max recorded bounded-ci-rerun count for `head_sha`[:12]."""
     short = (head_sha or "")[:12]
@@ -76,6 +80,10 @@ def plan_recovery(
         if used >= max_reruns_per_sha:
             skipped_cap.append(num)
             continue
+        # বাংলা (২০২৬-১২-১০, #2061): `--failed` rerun পুরনো event payload (পুরনো base) নিয়ে চলে। PR BEHIND আর
+        # guardian লাল (base-যাচাই) হলে rerun নিশ্চিত আবার লাল — একমাত্র অর্থবহ কাজ নতুন base: update-branch।
+        stale = pr.get("mergeStateStatus") == "BEHIND" and any(
+            name.startswith(STALE_BASE_JOB) for name in latest_run.get("failed_jobs") or [])
         if len(reruns) < max_batch:
             reruns.append(
                 {
@@ -83,6 +91,8 @@ def plan_recovery(
                     "run_id": int(run_id),
                     "short_sha": head_sha[:12],
                     "next_count": used + 1,
+                    "action": "update_branch" if stale else "rerun_failed",
+                    "head_sha": head_sha,
                 }
             )
         else:
@@ -129,7 +139,7 @@ def _fetch_held_prs(repo: str) -> list[dict[str, Any]]:
             "--limit",
             "100",
             "--json",
-            "number,isDraft,mergeable,headRefOid,labels,comments",
+            "number,isDraft,mergeable,mergeStateStatus,headRefOid,labels,comments",
         ]
     )
     enriched: list[dict[str, Any]] = []
@@ -148,6 +158,9 @@ def _fetch_held_prs(repo: str) -> list[dict[str, Any]]:
                     repo,
                     "--commit",
                     sha,
+                    # বাংলা: workflow-নির্দিষ্ট — নইলে একই commit-এর সবুজ "PR Queue Controller" run-কে CI ধরা হতো।
+                    "--workflow",
+                    "unified-pipeline.yml",
                     "--limit",
                     "1",
                     "--json",
@@ -160,11 +173,16 @@ def _fetch_held_prs(repo: str) -> list[dict[str, Any]]:
                     "status": runs[0].get("status"),
                     "conclusion": runs[0].get("conclusion"),
                 }
+                if latest_run["conclusion"] == "failure" and item.get("mergeStateStatus") == "BEHIND":
+                    view = _gh_json(["run", "view", str(latest_run["id"]), "--repo", repo, "--json", "jobs"])
+                    latest_run["failed_jobs"] = [str(j.get("name") or "") for j in (view or {}).get("jobs") or []
+                                                 if j.get("conclusion") == "failure"]
         enriched.append(
             {
                 "number": item["number"],
                 "isDraft": bool(item.get("isDraft")),
                 "mergeable": item.get("mergeable"),
+                "mergeStateStatus": item.get("mergeStateStatus"),
                 "headRefOid": sha,
                 "labels": labels,
                 "comments": [c.get("body", "") for c in (item.get("comments") or [])],
@@ -178,20 +196,29 @@ def _apply_plan(repo: str, plan: dict[str, Any], *, dry_run: bool) -> list[str]:
     errors: list[str] = []
     for num in plan["unhold_conflict"]:
         try:
-            _gh_run(["pr", "edit", str(num), "--repo", repo, "--remove-label", "queue:needs-fix"], dry_run=dry_run)
+            # বাংলা: `gh pr edit` এই repo-তে ভাঙা (Projects-classic GraphQL error) — label REST API-তে সরাই।
+            _gh_run(["api", "-X", "DELETE", f"repos/{repo}/issues/{num}/labels/queue%3Aneeds-fix"], dry_run=dry_run)
         except subprocess.CalledProcessError as exc:
             errors.append(f"PR #{num} unhold_conflict failed: {exc.stderr.strip()}")
     for num in plan["unhold_ci"]:
         try:
-            _gh_run(["pr", "edit", str(num), "--repo", repo, "--remove-label", "hold:ci-failed"], dry_run=dry_run)
+            # বাংলা: `gh pr edit` এই repo-তে ভাঙা (Projects-classic GraphQL error) — label REST API-তে সরাই।
+            _gh_run(["api", "-X", "DELETE", f"repos/{repo}/issues/{num}/labels/hold%3Aci-failed"], dry_run=dry_run)
         except subprocess.CalledProcessError as exc:
             errors.append(f"PR #{num} unhold_ci failed: {exc.stderr.strip()}")
     for item in plan["reruns"]:
         num = item["number"]
         marker = f"<!-- bounded-ci-rerun:{item['short_sha']}:{item['next_count']} -->"
-        msg = f"{marker}\n🔄 Auto-reran failed CI jobs (run `{item['run_id']}`, attempt {item['next_count']})."
+        msg = (f"{marker}\n🔄 Auto-updated the branch: run `{item['run_id']}` failed on a base main has since moved "
+               f"past (a rerun would re-test the stale base), attempt {item['next_count']}."
+               if item.get("action") == "update_branch" else
+               f"{marker}\n🔄 Auto-reran failed CI jobs (run `{item['run_id']}`, attempt {item['next_count']}).")
         try:
-            _gh_run(["run", "rerun", str(item["run_id"]), "--repo", repo, "--failed"], dry_run=dry_run)
+            if item.get("action") == "update_branch":
+                _gh_run(["api", "-X", "PUT", f"repos/{repo}/pulls/{num}/update-branch",
+                         "-f", f"expected_head_sha={item['head_sha']}"], dry_run=dry_run)
+            else:
+                _gh_run(["run", "rerun", str(item["run_id"]), "--repo", repo, "--failed"], dry_run=dry_run)
             _gh_run(["pr", "comment", str(num), "--repo", repo, "--body", msg], dry_run=dry_run)
         except subprocess.CalledProcessError as exc:
             errors.append(f"PR #{num} rerun failed: {exc.stderr.strip()}")
