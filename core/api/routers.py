@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import json
-
 from fastapi import Depends, FastAPI
 
 from core.api import register_router
 from core.api.deps import get_current_user_token
+from core.api.router_drop_registry import record_router_drops
 from core.config import settings
 from core.monitoring.logging_config import logger
+
+router_drops: dict | None = None
 
 # Unified declarative registry of all routers.
 # Format: {"path": str, "prefix": str, "is_admin": bool, "is_critical": bool}
@@ -18,6 +20,10 @@ ALL_ROUTERS = [
     # ---- Core & User Routes ----
     # Phase 1: formerly orphaned feature routes are now centrally registered.
     {"path": "api.routes.artifacts", "prefix": "", "is_critical": False},
+    # REAL-PREVIEW (2026-12-09): কোড-উত্তর শুধু ফাইল-লিস্ট নয় — চালু করা যায়।
+    # Artifact-এর zipped ফাইল-সেট → in-process bundle → /api/v1/preview/p/{id}
+    # (capability token) ও /studio (mini-IDE)। ইউজার-কোড সার্ভারে রান হয় না।
+    {"path": "api.routes.live_preview", "prefix": "", "is_critical": False},
     {"path": "api.routes.kernel_dispatch", "prefix": "", "is_critical": True},
     {"path": "api.routes.task_gateway", "prefix": "", "is_critical": True},
     {"path": "api.routes.browser", "prefix": "", "is_critical": False},
@@ -604,6 +610,8 @@ def register_all_routers(app: FastAPI) -> None:
     }
     logger.info(f"router_registration={json.dumps(app.state.router_registration)}")
     logger.info(f"Router registration complete: mounted={mounted}/{registered} registry entries")
+    global router_drops
+    router_drops = record_router_drops(app)
     if failed:
         logger.warning(
             f"Router registration FAILURES ({len(failed)}): "

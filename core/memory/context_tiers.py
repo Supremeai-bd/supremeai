@@ -401,7 +401,11 @@ class L2Context:
                 )
                 for h in hits or []:
                     entry = dict(h)
-                    entry.setdefault("similarity", float(h.get("similarity", 0.0) or 0.0))
+                    # FIX(2026-12-09): find_similar hits carry `score`, not
+                    # `similarity` — the old read always produced 0.0 and L2
+                    # sorted/rendered every experience as irrelevant.
+                    _sim = h.get("similarity", h.get("score", 0.0))
+                    entry.setdefault("similarity", float(_sim or 0.0))
                     entry["origin"] = "experience_db"
                     merged.append(entry)
                 exp_source.candidate_count = len(hits or [])
@@ -484,7 +488,9 @@ class L2Context:
     def _entries_tokens(entries: list[dict[str, Any]]) -> int:
         total = 0
         for e in entries:
-            content = str(e.get("content") or e.get("action_taken") or "")
+            # FIX(2026-12-09): experience hits carry `text` (chroma/qdrant/supabase
+            # shapes) — the old `content`-only read rendered them empty/skipped.
+            content = str(e.get("content") or e.get("text") or e.get("action_taken") or "")
             total += estimate_tokens(content)
         return total
 
@@ -493,16 +499,44 @@ class L2Context:
             return ""
         lines = []
         for e in self.entries:
-            content = str(e.get("content") or e.get("action_taken") or "").strip()
+            content = str(e.get("content") or e.get("text") or e.get("action_taken") or "").strip()
             if not content:
                 continue
-            sim = e.get("similarity")
+            sim = float(e.get("similarity") or 0.0)
             lines.append(f"- ({e.get('origin', 'experience')}, sim={sim:.2f}) {content}")
         text = "\n".join(lines)
         if max_tokens is not None:
             self.truncated = True
             text = truncate_to_token_limit(text, max_tokens)
         return text
+
+
+def _render_learned_skills(skills: list[dict[str, Any]]) -> str:
+    """লার্নড টেমপ্লেট (#4054 YAML) → পাঠযোগ্য ব্লক।
+
+    বাংলা (2026-12-09): writer/schema অনুযায়ী skill: skill_id + confidence +
+    common_evidence, guard: guard_id + failure_count + failure_evidence —
+    দুটোই সীমিত (per-entry evidence cap) যাতে budget ভাঙে না।
+    """
+    lines: list[str] = []
+    for s in skills[:12]:
+        if not isinstance(s, dict):
+            continue
+        sid = str(s.get("skill_id") or s.get("guard_id") or "learned")
+        head = f"- {sid}"
+        if s.get("confidence") is not None:
+            head += f" (confidence {s.get('confidence')})"
+        if s.get("failure_count") is not None:
+            head += f" — AVOID, {s.get('failure_count')} failures"
+        elif s.get("sample_count") is not None:
+            head += f" (seen {s.get('sample_count')}×)"
+        lines.append(head)
+        evidence = s.get("common_evidence") or s.get("failure_evidence") or []
+        if isinstance(evidence, list):
+            lines.extend(f"    * {e}" for e in evidence[:5])
+        elif evidence:
+            lines.append(f"    * {evidence}")
+    return "\n".join(lines)
 
 
 @dataclass
@@ -544,7 +578,13 @@ class ComposedContext:
         return out
 
     def render(self) -> str:
-        """সম্পূর্ণ tiered context — L0 → L1 → L2 ক্রমে।"""
+        """সম্পূর্ণ tiered context — L0 → L1 → learned → L2 ক্রমে।
+
+        বাংলা (2026-12-09 fix): ``learned_skills`` আগে accounting-এ গুনা হতো
+        কিন্তু render-এ কখনো যেত না — compose করলেও injected হয় না (silent
+        no-op)। এখন compose-এর budget ক্রমেই (L0 → L1 → learned → L2) ব্লকটি
+        দেখানো হয়।
+        """
         parts = [
             "[L0 — Governance Context (always loaded)]",
             self.l0.render(),
@@ -552,6 +592,9 @@ class ComposedContext:
         if self.l1 is not None:
             parts.append("[L1 — Active Task Context]")
             parts.append(self.l1.render())
+        if self.learned_skills:
+            parts.append("[Learned — skill templates + regression guards (#4054/#4145)]")
+            parts.append(_render_learned_skills(self.learned_skills))
         if self.l2 is not None and self.l2.entries:
             parts.append("[L2 — Retrieved Experience]")
             parts.append(self.l2.render())

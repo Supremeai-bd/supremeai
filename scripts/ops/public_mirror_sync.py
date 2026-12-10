@@ -8,6 +8,10 @@
   * check — ড্রিফট রিপোর্ট (exit 1 = অমিল); mirror_registry-র drift_guard।
   লুপ প্রতিরোধ (দুই স্তর): (১) কমিট/PR শিরোনামে `[skip-mirror-sync]` সোর্স-ট্যাগ — ট্রিগার স্তরে বাদ;
   (২) কনটেন্ট-সমতা — দুই পাশ বাইট-সমান হলে কিছুই কমিট হয় না, তাই ইকো সবসময় no-op।
+  রেস-রোধ (3-way): দুই পাশ শেষ যেখানে সমান ছিল (sync base — পাবলিক ইতিহাসে খোঁজা) তার সাপেক্ষে শুধু
+    *উৎস-পাশে বদলানো* ফাইল যায়। গন্তব্য base-এর পর নিজে বদলালে (উৎস বাসি) বা দুই পাশই বদলালে ফাইলটি
+    ধরে রাখা হয় — আগে বাসি public-mirror/ push পাবলিক #840-কে নীরবে উল্টে দিয়েছিল (#861), তারপর pull
+    সেই উল্টানো মনোরেপোতে আনল (#2041)।
   নিরাপত্তা: মিরর ফোল্ডার খালি/অনুপস্থিত হলে push কখনো চলে না (পুরো পাবলিক রিপো মুছে যাওয়া রোধ);
   গন্তব্যের অর্ধেকের বেশি ফাইল মুছতে হলে --allow-mass-delete ছাড়া থামে; প্রথম সিড শুধু --allow-seed দিয়ে।
 """
@@ -176,6 +180,88 @@ def plan(src_root: Path, src_files: set[str], dst_root: Path, dst_files: set[str
     return copies, deletes
 
 
+_PUBLIC_SYNC_RE = re.compile(r"sync from supremeai-public@([0-9a-f]{7,40})\b")
+_PRIVATE_SYNC_MARK = "sync from supremeai@"
+_HELD_RE = re.compile(r"(?m)^held-path: (.+?)\s*$")
+_LFS_HEADER = b"version https://git-lfs.github.com/spec/v1"
+SyncPoint = tuple[str, frozenset[str]]
+
+
+def _private_sync_messages(repo_dir: Path) -> list[str]:
+    """মনোরেপোর pull-sync কমিট মেসেজ (নতুন→পুরোনো); CI checkout shallow হলে API থেকে।"""
+    out = run(repo_dir, "git", "log", "-n", "300", "--format=%B%x1e", "--", MIRROR_DIR, check=False)
+    messages = [m.strip() for m in out.split("\x1e") if m.strip()]
+    if any(_PUBLIC_SYNC_RE.search(m) for m in messages):
+        return messages
+    if run(repo_dir, "git", "rev-parse", "--is-shallow-repository", check=False).strip() == "true":
+        try:
+            api = run(repo_dir, "gh", "api", f"repos/{PRIVATE_REPO}/commits?path={MIRROR_DIR}&per_page=50",
+                      "--jq", '[.[].commit.message] | join("\\u001e")', check=False)
+        except OSError:  # gh নেই — পাবলিক ইতিহাসের সিঙ্ক-পয়েন্টই যথেষ্ট (fail-safe: কম base = বেশি hold)
+            api = ""
+        messages += [m.strip() for m in api.split("\x1e") if m.strip()]
+    return messages
+
+
+def sync_points(repo_dir: Path, public_dir: Path) -> list[SyncPoint]:
+    """দুই পাশ যে পাবলিক কমিটগুলোতে সমান ছিল (নতুন→পুরোনো), প্রতিটির held-path বাদে।
+
+    বাংলা: পাবলিকে মার্জ হওয়া push-sync কমিট, বা মনোরেপো যে পাবলিক SHA pull করেছে। held ফাইল সেই
+    মুহূর্তে সমান ছিল না — তাই ওই ফাইলের base আরও পুরোনো সিঙ্ক-পয়েন্ট থেকে আসে।
+    """
+    pulled: dict[str, frozenset[str]] = {}
+    for message in _private_sync_messages(repo_dir):
+        match = _PUBLIC_SYNC_RE.search(message.splitlines()[0])
+        full = match and run(public_dir, "git", "rev-parse", "--verify", "-q", f"{match.group(1)}^{{commit}}",
+                             check=False).strip()
+        if full and full not in pulled:
+            pulled[full] = frozenset(_HELD_RE.findall(message))
+    points: list[SyncPoint] = []
+    out = run(public_dir, "git", "log", "-n", "500", "--format=%H%x1f%B%x1e", check=False)
+    for record in out.split("\x1e"):
+        sha, _, message = record.strip().partition("\x1f")
+        if sha in pulled:
+            points.append((sha, pulled[sha]))
+        elif message and _PRIVATE_SYNC_MARK in message.splitlines()[0]:
+            points.append((sha, frozenset(_HELD_RE.findall(message))))
+    return points
+
+
+def _side_bytes(path: Path) -> bytes | None:
+    if path.is_symlink():
+        return os.readlink(path).encode()
+    return path.read_bytes() if path.is_file() else None
+
+
+def _equals_base(side: bytes | None, base: bytes | None) -> bool:
+    """base-এ LFS pointer থাকলে hydrated binary-কে oid/size দিয়ে মেলানো হয়।"""
+    if side == base:
+        return True
+    if side is None or base is None or not base.startswith(_LFS_HEADER) or side.startswith(_LFS_HEADER):
+        return False
+    oid = re.search(rb"(?m)^oid sha256:([a-f0-9]{64})\r?$", base)
+    size = re.search(rb"(?m)^size ([0-9]+)\r?$", base)
+    return bool(oid and size and len(side) == int(size.group(1))
+                and hashlib.sha256(side).hexdigest() == oid.group(1).decode("ascii"))
+
+
+def three_way(src_root: Path, dst_root: Path, copies: list[str], deletes: list[str], public_dir: Path,
+              points: list[SyncPoint]) -> tuple[list[str], list[str], dict[str, str]]:
+    """উৎস-পাশের বদলই শুধু যায়; গন্তব্য base-এর পর বদলালে ফাইলটি held (dest-newer / conflict / no-base)।"""
+    held: dict[str, str] = {}
+    for rel in copies + deletes:
+        base = next((sha for sha, held_paths in points if rel not in held_paths), None)
+        if base is None:
+            held[rel] = "no-base"
+            continue
+        shown = subprocess.run(["git", "show", f"{base}:{rel}"], cwd=public_dir, capture_output=True, check=False)  # nosec B603 B607 - static git argv on the trusted mirror clone
+        base_bytes = shown.stdout if shown.returncode == 0 else None
+        if _equals_base(_side_bytes(dst_root / rel), base_bytes):
+            continue  # গন্তব্য অপরিবর্তিত — উৎসের বদল নিরাপদে যায়
+        held[rel] = "dest-newer" if _equals_base(_side_bytes(src_root / rel), base_bytes) else "conflict"
+    return [r for r in copies if r not in held], [r for r in deletes if r not in held], held
+
+
 def apply(src_root: Path, dst_root: Path, copies: list[str], deletes: list[str]) -> None:
     for rel in deletes:
         target = dst_root / rel
@@ -227,7 +313,7 @@ def commit_and_pr(repo: Path, pathspec: str, branch: str, target_repo: str, titl
 
 
 def sync(direction: str, repo_dir: Path, public_dir: Path, *, source_sha: str = "", allow_seed: bool = False,
-         allow_mass_delete: bool = False, dry: bool = False) -> str:
+         allow_mass_delete: bool = False, dry: bool = False, require_base: bool = False) -> str:
     mirror_root = repo_dir / MIRROR_DIR
     if direction == "pull":
         if not mirror_root.is_dir() and not allow_seed:
@@ -240,9 +326,20 @@ def sync(direction: str, repo_dir: Path, public_dir: Path, *, source_sha: str = 
         dst_root, dst_files = public_dir, {f for f in tracked_files(public_dir) if in_scope(f)}
         git_root, pathspec, target, origin = public_dir, ".", PUBLIC_REPO, PRIVATE_REPO
     copies, deletes = plan(src_root, src_files, dst_root, dst_files, preserve_materialized=direction == "pull")
+    held: dict[str, str] = {}
+    if (copies or deletes) and mirror_root.is_dir():
+        points = sync_points(repo_dir, public_dir)
+        if points:
+            copies, deletes, held = three_way(src_root, dst_root, copies, deletes, public_dir, points)
+            for rel, why in sorted(held.items()):
+                print(f"::warning::mirror {direction}: held {rel} ({why} since the last sync) — not overwritten")
+        elif require_base:
+            raise MirrorRefused(f"{direction}: no sync base found — refusing a 2-way overwrite (race-unsafe)")
+        else:
+            print(f"::warning::mirror {direction}: no sync base — legacy 2-way sync (destination edits can be lost)")
     guard(direction, src_files, dst_files, deletes, allow_mass_delete=allow_mass_delete)
     if not copies and not deletes:
-        return "in-sync"
+        return f"in-sync (held {len(held)})" if held else "in-sync"
     if dry:
         return f"would sync: copy={len(copies)} delete={len(deletes)}"
     dst_root.mkdir(parents=True, exist_ok=True)
@@ -251,9 +348,13 @@ def sync(direction: str, repo_dir: Path, public_dir: Path, *, source_sha: str = 
     title = f"chore(mirror): sync from {origin.split('/')[-1]}@{sha} {SKIP_TAG}"
     body = (
         f"Automated bi-directional mirror sync ({origin} → {target}).\n\n"
-        f"- copied/updated: {len(copies)}\n- deleted: {len(deletes)}\n\n"
+        f"- copied/updated: {len(copies)}\n- deleted: {len(deletes)}\n"
+        f"- held (destination changed since the last sync — not overwritten): {len(held)}\n\n"
         f"`{SKIP_TAG}` = এই কমিট মিরর-বট এনেছে; উল্টো দিকে আবার সিঙ্ক হবে না (কনটেন্ট-সমতা চেকও আছে)।"
     )
+    if held:
+        # বাংলা: machine-readable — পরের সিঙ্ক এই ফাইলগুলোর base এই কমিট থেকে নেবে না (squash body-তেও থাকে)।
+        body += "\n\n" + "\n".join(f"held-path: {rel}" for rel in sorted(held))
     return commit_and_pr(git_root, pathspec, BRANCH[direction], target, title, body, dry)
 
 
@@ -266,6 +367,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--allow-seed", action="store_true")
     parser.add_argument("--allow-mass-delete", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--require-base", action="store_true",
+                        help="refuse when no sync base is found instead of a race-unsafe 2-way overwrite")
     args = parser.parse_args(argv)
     repo_dir, public_dir = Path(args.repo_dir).resolve(), Path(args.public_dir).resolve()
     try:
@@ -286,7 +389,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  {rel}")
             return 1 if copies or deletes else 0
         result = sync(args.direction, repo_dir, public_dir, source_sha=args.source_sha, allow_seed=args.allow_seed,
-                      allow_mass_delete=args.allow_mass_delete, dry=args.dry_run)
+                      allow_mass_delete=args.allow_mass_delete, dry=args.dry_run,
+                      require_base=args.require_base)
     except MirrorRefused as exc:
         print(f"::error::mirror sync refused: {exc}", file=sys.stderr)
         return 2

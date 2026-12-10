@@ -13,6 +13,13 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Callable
 
+try:
+    from code_budget_landing import budget_reasons
+    from gh_transport import queue_gh
+except ImportError:
+    from scripts.ci.code_budget_landing import budget_reasons
+    from scripts.ci.gh_transport import queue_gh
+
 REPO = "Supremeai-bd/supremeai"
 AUTO_MERGE = "AUTO_MERGE"
 BLOCKED = "BLOCKED"
@@ -20,7 +27,24 @@ OWNER_REVIEW = "OWNER_REVIEW"
 # বাংলা: `hold:ci-failed` ইচ্ছাকৃতভাবে নেই — সেটা পুরোনো head-এর CI ব্যর্থতার পিছিয়ে-থাকা queue মেটাডেটা।
 # CI অবস্থা এই রানের প্রমাণ থেকেই যাচাই হয় (`ci_block_reason`); লেবেলটাকে review-hold ধরলে নতুন commit-এর
 # রান Guardian-এ আটকে যেত, অথচ শুধু সফল রানই লেবেলটা সরায় (#1960 recovery) — চিরস্থায়ী deadlock।
-HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:blocked"}
+# বাংলা (#2049/#2063): hold-লেবেলের **সব** নামই hold — retired alias-ও।
+# আগে এখানে `canonical_labels(...)` চালানো হতো, যেটা `queue:needs-fix`-কে তার
+# উত্তরসূরি `hold:needs-fix`-এ বদলে দিত — ফলে লাইভে থাকা `queue:needs-fix`
+# (অনেক পুরোনো PR-এ এখনো আছে) আর কোনো hold হিসেবে গোনা হতো না, PR চুপচাপ
+# landing-eligible হয়ে যেত। alias মানে "একই অর্থ", "অর্থহীন" নয়: হয় দুটো নামই
+# পড়ো, নয়তো কিছুই canonicalize কোরো না।
+try:
+    from label_github_io import canonical_labels as _canonical_labels, retired_labels as _retired_labels
+    # বাংলা: নতুন + retired নাম **দুটোই** একই সেটে — ক্যানন রূপ যোগ, মূল নাম বাদ নয়।
+    # `retired_labels("queue")` SSOT থেকে আসে, তাই ভবিষ্যতে আরও নাম অবসর হলে
+    # সেটাও স্বয়ংক্রিয়ভাবে পড়া হবে (তালিকা এখানে হাতে লেখা নেই)।
+    HOLD_LABELS = (
+        {"hold:needs-fix", "queue:needs-fix", "queue:blocked"}
+        | set(_canonical_labels("hold:needs-fix", "queue:needs-fix", "queue:blocked"))
+        | set(_retired_labels("queue"))
+    )
+except ImportError:  # pragma: no cover - trusted-base-guard-এর পুরনো কপিতে এই মডিউল থাকবে না
+    HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:blocked"}
 
 RESOLVE = "resolve-execution-tier"
 LOCAL = "render-heavy-gate"
@@ -50,6 +74,10 @@ GATE_PATHS = {
     "scripts/__init__.py",
     "scripts/ci/_repo_bootstrap.py",
     "scripts/ci/ai_auto_approver.py",
+    # বাংলা (P4): landing-এর code budget রায় (admin hold) — নীতি/মাপার কোড বদলানোও gate authority।
+    "scripts/ci/code_budget_landing.py",
+    "scripts/ci/code_budget_policy.py",
+    "scripts/ci/code_diff_scope.py",
     "scripts/ci/landing_decision_compose.py",
     "scripts/ci/gh_transport.py",  # বাংলা: owner/landing ঘাঁটির transport-ও gate authority।
     "scripts/ci/merge_gate.py",
@@ -188,20 +216,50 @@ Api = Callable[[str], Any]
 
 
 def read_api(endpoint: str) -> Any:
-    result = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
-        ["gh", "api", "--method", "GET", endpoint],
-        check=True, capture_output=True, text=True, timeout=20,
-    )
-    return json.loads(result.stdout)
+    # বাংলা (#2040): একক transient 5xx/timeout-এ পুরো landing `candidate_or_ci_evidence_unavailable` হয়ে
+    # Rank 1 আটকে থাকত (rerun-এ OWNER_REVIEW এসেছিল)। shared read-only retry (৩ বার, backoff) — শুধু GET।
+    return json.loads(queue_gh(["api", endpoint], attempts=3))
 
 
-def ci_block_reason(needs: dict | None, merge_sha: str) -> str | None:
-    """Require named successes in this run, with only the configured Render alternative."""
+#: বাংলা (base-refresh reuse): শুধু এই দুটি job-এর প্রমাণ আগের পূর্ণ-সবুজ head থেকে বহন করা যায়।
+REUSABLE_JOBS = frozenset({"codeql", FALLBACK})
+
+
+def ci_block_reason(needs: dict | None, merge_sha: str,
+                    reuse_proven: Callable[[], bool] | None = None) -> str | None:
+    """Require named successes in this run, with only the configured Render alternative.
+
+    বাংলা: resolve-execution-tier `reuse_mode=true` দাবি করলে hosted lane-এ skipped CodeQL/Heavy গ্রহণযোগ্য —
+    কিন্তু শুধু `reuse_proven()` (trusted base_refresh_reuse.decide-এর স্বাধীন পুনর্যাচাই) সত্য হলে।"""
     if not isinstance(needs, dict):
         return "ci_evidence_invalid"
+    reused: list[str] = []
+
+    def raw_result(job: str) -> str | None:
+        entry = needs.get(job)
+        return entry.get("result") if isinstance(entry, dict) else None
 
     def result(job: str) -> str | None:
-        return needs.get(job, {}).get("result")
+        value = raw_result(job)
+        claimed = (needs.get(RESOLVE) or {}).get("outputs") if isinstance(needs.get(RESOLVE), dict) else None
+        if (value == "skipped" and job in REUSABLE_JOBS and isinstance(claimed, dict)
+                and claimed.get("reuse_mode") == "true"
+                and claimed.get("execution_tier") == "github-ubuntu-render-backend"):
+            reused.append(job)
+            return "success"
+        return value
+
+    def outputs(job: str) -> dict:
+        """বাংলা: `toJSON(needs)`-এ output-শূন্য job-এর `outputs` **null** আসে, `{}` নয়।
+
+        ২০২৬-১২-১০-এর বাগ: `.get("outputs", {})` তখন `None` ফেরাত → নিচে
+        `None.get(...)`/`None.get("execution_tier")` → AttributeError → নিচের broad
+        except → `candidate_or_ci_evidence_unavailable`। ফলে **নিরপরাধ PR** সব লাল,
+        আর কারণটাও লুকিয়ে যেত। এখন null/অনুপস্থিত/ভুল-টাইপ সবই খালি dict।
+        """
+        entry = needs.get(job)
+        value = entry.get("outputs") if isinstance(entry, dict) else None
+        return value if isinstance(value, dict) else {}
 
     def not_successful(jobs: tuple[str, ...]) -> str | None:
         return next((f"ci_not_success:{job}" for job in jobs if result(job) != "success"), None)
@@ -209,19 +267,22 @@ def ci_block_reason(needs: dict | None, merge_sha: str) -> str | None:
     reason = not_successful((RESOLVE, "guardian-preflight", "fatal-gate", "codeql", "edge-gateway-gate", "syntax-and-governance-gate"))
     if reason:
         return reason
-    tier = needs[RESOLVE].get("outputs", {}).get("execution_tier")
+    tier = outputs(RESOLVE).get("execution_tier")
     heavy_job = HEAVY_JOBS.get(tier)
     if heavy_job is None:
         return "unknown_execution_tier"
     if heavy_job == LOCAL:
         return not_successful((LOCAL,))
     if heavy_job == RENDER:
-        render_outputs = needs.get(RENDER, {}).get("outputs", {})
+        render_outputs = outputs(RENDER)
         if result(RENDER) == "failure" and render_outputs.get("fallback_allowed") == "true":
             heavy_job = FALLBACK
         elif result(RENDER) == "success" and render_outputs.get("verified_sha") != merge_sha:
             return "render_tested_sha_missing_or_mismatched"
-    return not_successful(("fast-gate", "runtime-readiness", heavy_job))
+    reason = not_successful(("fast-gate", "runtime-readiness", heavy_job))
+    if reason is None and reused and not (reuse_proven and reuse_proven()):
+        return "reuse_evidence_invalid"
+    return reason
 
 
 class BlockLanding(ValueError):
@@ -384,9 +445,9 @@ _PRIV_TRIGGER = re.compile(r"\b(pull_request_target|workflow_run)\b")
 _ENVIRONMENT = re.compile(r"^\s*environment:\s*(\S.*)$")
 _JOB_KEY = re.compile(r"^  ([A-Za-z0-9_-]+):\s*(?:#.*)?$")
 # বাংলা: merge সিদ্ধান্তের job — এদের ভেতরের যেকোনো পরিবর্তন landing নিয়ম বদলায়।
-LANDING_JOBS = {"ai-evaluate-and-approve", "owner-review-hold", "merge-verified-pr"}
+LANDING_JOBS = {"ai-evaluate-and-approve", "owner-review-hold", "rank-landing-gate", "merge-verified-pr"}
 _LANDING_WORDS = re.compile(r"tiny_brain_pr_guard|owner_approval|owner_approvers|production-approval|"
-                            r"ai-evaluate-and-approve|owner-review-hold|merge-verified-pr")
+                            r"ai-evaluate-and-approve|owner-review-hold|rank-landing-gate|merge-verified-pr")
 
 
 def _job_map(text: str) -> list[str | None]:
@@ -900,7 +961,20 @@ def evaluate(
             _current_pr(pr_number, **candidate)
             return {"reason": "tested_candidate_current"}
 
-        reason = ci_block_reason(needs, merge_sha)
+        def reuse_proven() -> bool:
+            # বাংলা: workflow-এর দাবি নয় — trusted কোডে একই প্রমাণ আবার সংগ্রহ।
+            try:
+                try:
+                    from base_refresh_reuse import decide as reuse_decide
+                except ImportError:
+                    from scripts.ci.base_refresh_reuse import decide as reuse_decide
+                verdict = reuse_decide(repo, pr_number, head_sha, base_sha, api=api)
+            except Exception as exc:  # noqa: BLE001 - fail closed: অপ্রমাণিত reuse = reuse_evidence_invalid
+                verdict = {"reuse": False, "reason": f"recheck_failed:{type(exc).__name__}"}
+            print(f"::notice::base-refresh reuse re-check: {verdict.get('reason')}")
+            return verdict.get("reuse") is True
+
+        reason = ci_block_reason(needs, merge_sha, reuse_proven)
         if reason:
             raise BlockLanding(reason)
 
@@ -920,6 +994,8 @@ def evaluate(
             raise BlockLanding("tested_merge_parents_mismatch")
         files = _changed_files(f"repos/{repo}/pulls/{pr_number}", pr["changed_files"], api)
         reasons = admin_reasons(files, repo=repo, head_sha=head_sha, api=api)
+        # বাংলা (#2034, P4): code budget overage = admin hold (লাল নয়); admin AI review পড়ে Approve = override।
+        reasons += budget_reasons(files, repo=repo, head_sha=head_sha, api=api)
         if is_unverified_bridge_pr(pr):
             reasons.append("bridge_submitter_unverified")
         # PR files are mutable API data. Re-read the PR after pagination.

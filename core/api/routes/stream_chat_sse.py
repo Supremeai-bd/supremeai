@@ -137,7 +137,10 @@ class SafeSSEGenerator:
         self.state = StreamState.CONNECTED
         self._buffer: list[str] = []
         self._emitted_tokens = False
-        self._last_heartbeat = asyncio.get_event_loop().time()
+        # বাংলা (P1-২): __init__ sync — লুপ না থাকলে get_event_loop() ৩.১৪-এ
+        # RuntimeError দিত (প্রমাণ: থ্রেডে SafeSSEGenerator() → RuntimeError)।
+        # heartbeat-এর হিসাব একঘেয়ে ঘড়িতেই যথেষ্ট।
+        self._last_heartbeat = time.monotonic()
 
     def _sanitize_chunk(self, chunk: Any) -> str:
         """
@@ -307,7 +310,7 @@ class SafeSSEGenerator:
                         break
 
                 # Check heartbeat timing
-                now = asyncio.get_event_loop().time()
+                now = time.monotonic()  # P1-২: __init__-এর ঘড়ির সাথেই মিলতে হবে
                 if now - self._last_heartbeat > HEARTBEAT_SECONDS:
                     yield self._make_heartbeat()
                     self._last_heartbeat = now

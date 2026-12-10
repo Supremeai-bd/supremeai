@@ -180,7 +180,11 @@ def test_new_nightly_jobs_are_main_only_read_only_and_bounded(job):
     spec = JOBS[job]
     condition = spec["if"]
     assert "github.ref == 'refs/heads/main'" in condition
-    assert "github.event.schedule == '0 21 * * *'" in condition
+    if job == "ecosystem-scout":
+        assert "github.event.schedule == '0 21 * * 6'" in condition
+    else:
+        assert "github.event_name == 'schedule'" in condition
+        assert "github.event.schedule == '0 21 * * *'" not in condition
     assert f"',{job},'" in condition
     assert spec["permissions"] == {"contents": "read"}
     assert spec["timeout-minutes"] <= 10

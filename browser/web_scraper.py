@@ -60,6 +60,13 @@ _SSRF_BLOCKED_RESULT = {
     "error": "SSRF check failed: Unauthorized internal access",
 }
 
+# বাংলা (#1990): advisory threat-feed gate — জানা ম্যালওয়্যার/ফিশিং URL ফেচ
+# নয়; ফিড অপ্রাপ্য হলে fail-open (খালি ক্যাশ = অজানা = চলতে থাকে)।
+_THREAT_BLOCKED_RESULT = {
+    "success": False,
+    "error": "Threat feed check failed: known malware/phishing URL (URLhaus/OpenPhish advisory)",
+}
+
 
 def _is_safe_to_fetch(url: str) -> bool:
     """Full request-time SSRF gate for the fetch path (issue #511).
@@ -74,9 +81,21 @@ def _is_safe_to_fetch(url: str) -> bool:
     return is_safe_url(url) and is_safe_url_resolved(url)
 
 
+try:
+    from core.security.url_threat_feed import check_known_threat_safe as _is_known_threat
+except ImportError:
+    def _is_known_threat(url: str) -> bool:
+        return False
+
+
 class WebScraper:
     def fetch_page(self, url: str) -> dict[str, Any]:
         logger.info(f"Fetching page: {url}")
+        # Advisory first (cheap membership, no DNS — never dial a known-bad
+        # host even to resolve it), then the SSRF gate (#1990).
+        if _is_known_threat(url):
+            logger.warning(f"Threat-feed advisory block: {url}")
+            return {**_THREAT_BLOCKED_RESULT, "url": url}
         if not _is_safe_to_fetch(url):
             logger.error(f"SSRF Attempt Blocked: {url}")
             return {**_SSRF_BLOCKED_RESULT, "url": url}
@@ -100,6 +119,9 @@ class WebScraper:
                 if not _is_safe_to_fetch(current_url):
                     logger.error(f"SSRF Attempt Blocked (redirect target): {current_url}")
                     return {**_SSRF_BLOCKED_RESULT, "url": url}
+                if _is_known_threat(current_url):
+                    logger.warning(f"Threat-feed advisory block (redirect target): {current_url}")
+                    return {**_THREAT_BLOCKED_RESULT, "url": url}
             else:
                 logger.error(f"Too many redirects (>{_MAX_REDIRECTS}) fetching: {url}")
                 return {

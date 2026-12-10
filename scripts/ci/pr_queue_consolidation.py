@@ -30,14 +30,19 @@ DIFF_LIMIT = 100_000
 DIFF_BUDGET = DIFF_LIMIT - 1
 MAX_FOLDS_PER_RUN = 5
 FOLD_CONFLICT_LABEL = "hold:fold-conflict"
-NEEDS_FIX_LABEL = "queue:needs-fix"
+# বাংলা (#2049): ক্যানন নাম SSOT থেকে — retired `queue:needs-fix` নয়।
+from label_github_io import canonical_labels as _canonical_labels  # noqa: E402
+NEEDS_FIX_LABEL = _canonical_labels("queue:needs-fix")[0]
 CONSOLIDATED_LABEL = "queue:consolidated"
 BATCH_HOST_LABEL = "queue:batch-host"
 OPT_OUT_LABEL = "queue:no-consolidate"
 # বাংলা (#1420): admin PR routine PR-এ fold হয় না — owner_approval.py-এর নিজস্ব bundle আছে।
+# বাংলা (#2049): retired `queue:needs-fix` ক্যাননে রূপান্তরিত হয়, তাই তালিকায় ক্যাননই
+# যথেষ্ট — কিন্তু পুরনো নামও **ইনপুট** হিসেবে আসতে পারে, তাই দুটোই রাখা হয়।
 OTHER_HOLDS = {
     "hold:needs-fix", "queue:blocked", "hold:owner-review", "hold:ci-failed",
     "queue:ci-pending", "hold:merge-conflict", NEEDS_FIX_LABEL, FOLD_CONFLICT_LABEL,
+    "queue:needs-fix", "queue:merge-conflict", "queue:needs-owner-review",
 }
 BOT_AUTHORS = {"dependabot", "dependabot[bot]", "app/dependabot"}
 # বাংলা: CI-স্বাস্থ্য — লাল PR কখনো fold নয় (#1293 লাল অবস্থায় #1289-এ fold হয়ে base-কে লাল করেছিল)।

@@ -96,7 +96,7 @@ class DuckTiersMixin:
         same payload, same 10s timeout. Only the *reading* of the response is
         incremental, which is why the ban-risk posture is untouched.
         """
-        await asyncio.sleep(random.uniform(0.05, 0.15))
+        await asyncio.sleep(random.uniform(0.05, 0.15))  # nosec B311 - sleep-jitter, non-crypto timing randomization only
         client = _get_relay_client()
         async for delta in self._run_tiers(client, prompt, model):
             yield delta

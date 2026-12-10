@@ -30,7 +30,7 @@ import argparse
 import json
 import os
 import random
-import subprocess
+import subprocess  # nosec B404 - static list-argv tool invocation only, shell=False (run() wrapper-এ)
 import sys
 import time
 from functools import wraps
@@ -245,17 +245,17 @@ def retry(times: int = 3, base: float = 0.5) -> Callable:
 
 def _self_test() -> int:
     """python scripts/lib/smart_common.py — পরিবেশ-নিরপেক্ষ আত্মযাচাই।"""
-    assert ROOT.name, "ROOT খালি নয়"
-    assert (ROOT / "scripts").is_dir(), f"repo-root ভুল: {ROOT}"
-    assert repo_path("scripts", "lib", "smart_common.py").is_file()
-    assert env_int("SUPREMEAI_SELF_TEST_INT", 7) == 7
-    assert env_bool("SUPREMEAI_SELF_TEST_BOOL", False) is False
+    assert ROOT.name, "ROOT খালি নয়"  # nosec B101 - hermetic self-test sanity assert, no untrusted input
+    assert (ROOT / "scripts").is_dir(), f"repo-root ভুল: {ROOT}"  # nosec B101 - hermetic self-test sanity assert, no untrusted input
+    assert repo_path("scripts", "lib", "smart_common.py").is_file()  # nosec B101 - hermetic self-test sanity assert, no untrusted input
+    assert env_int("SUPREMEAI_SELF_TEST_INT", 7) == 7  # nosec B101 - hermetic self-test sanity assert, no untrusted input
+    assert env_bool("SUPREMEAI_SELF_TEST_BOOL", False) is False  # nosec B101 - hermetic self-test sanity assert, no untrusted input
     probe = run([sys.executable, "-c", "print('pong')"], timeout=30)
-    assert probe.stdout.strip() == "pong"
+    assert probe.stdout.strip() == "pong"  # nosec B101 - hermetic self-test sanity assert, no untrusted input
     res = run([sys.executable, "-c", "print('x'); raise SystemExit(1)"], retries=0)
-    assert res.returncode == 1
+    assert res.returncode == 1  # nosec B101 - hermetic self-test sanity assert, no untrusted input
     dry = run(["git", "status"], dry_run=True)
-    assert dry.returncode == 0 and "dry-run" in dry.stdout
+    assert dry.returncode == 0 and "dry-run" in dry.stdout  # nosec B101 - hermetic self-test sanity assert, no untrusted input
     ok("smart_common self-test: সব যাচাই সফল")
     return 0
 

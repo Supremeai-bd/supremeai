@@ -199,6 +199,10 @@ def test_get_stats_shape(fake_redis):
     assert cache.get_stats()["hit_rate"] == 50.0
 
 
+# বাংলা (P1-১): এই টেস্টের বিষয়বস্তুই deprecated `get_cache()`-এর singleton
+# আচরণ (মাইগ্রেশনের সময় ব্যবহারকারীরা যেন না ভাঙে)। অর্থাৎ এখানে সতর্কতাটি
+# স্বাভাবিক ও কাঙ্ক্ষিত — তাই শুধু এই টেস্টে ignore, বাকি স্যুটে নয়।
+@pytest.mark.filterwarnings("ignore:core.cache.query_cache:DeprecationWarning")
 async def test_get_cache_singleton(monkeypatch):
     import core.cache.query_cache as cmod
 

@@ -23,13 +23,14 @@ Design constraints honoured:
 from __future__ import annotations
 
 import asyncio
-from core.bg_tasks import spawn
 import json
 import logging
 import threading
 import time
 from collections import deque
 from typing import Any
+
+from core.bg_tasks import spawn
 
 logger = logging.getLogger("state_store")
 
@@ -115,10 +116,20 @@ class DurableStateStore:
             self._log_failure(op, exc)
 
     def _bridge_to_loop(self, coro) -> bool:
-        """Run a mutation coroutine on the captured main loop from sync code."""
+        """Run a mutation coroutine on the captured main loop from sync code.
+
+        বাংলা (অডিট ২০২৬-১২-০৯, P1-১ reveal): আগে ব্যর্থ পথে (`_main_loop is None`,
+        লুপ বন্ধ, বা bridge-এ এক্সেপশন) coroutine-টি **তৈরিই হয়ে যেত কিন্তু কখনো
+        await হতো না** → Python জুড়ে `RuntimeWarning: coroutine '_apply' was never
+        awaited`, আর কড়া `filterwarnings = error`-এ সেটিই টেস্ট-ব্যর্থতায় পরিণত।
+        আসল ক্ষতি: ডিউরেবল-স্টোর নীরবে অ-ডিউরেবল হয়ে যেত আর কেউ জানত না।
+        এখন প্রতিটি ব্যর্থ পথে coroutine বন্ধ করি (`close()`) — কোনো লিক নেই, আর
+        `_durable=False` + লগ থাকায় ব্যর্থতা আর নীরব নয়।
+        """
         loop = _main_loop
         if loop is None or loop.is_closed():
             self._durable = False
+            coro.close()  # ব্যবহার না হলে আবর্জনা নয় — বন্ধ করি
             return False
         try:
             try:
@@ -131,6 +142,7 @@ class DurableStateStore:
             asyncio.run_coroutine_threadsafe(coro, loop)
             return True
         except Exception as exc:  # pragma: no cover - defensive
+            coro.close()
             self._log_failure("bridge", exc)
             return False
 

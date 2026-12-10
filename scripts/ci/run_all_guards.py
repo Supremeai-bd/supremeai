@@ -100,6 +100,23 @@ GUARDS: list[list[str]] = [
     # Architecture reachability from live entrypoints (import-graph, not a list).
     ["python", "scripts/ci/architecture_gap_guardian.py", "--self-test"],
     ["python", "scripts/ci/architecture_gap_guardian.py", "--check"],
+    # অডিট ২০২৬-১২-০৯ (P0-১): তিন ম্যানিফেস্টের সমতা + অঘোষিত আমদানির র্যাচেট।
+    # প্রোডাকশন ইমেজ শুধু core/requirements.lock ইনস্টল করে; pyproject-এ ঘোষিত
+    # ৪৫টি ডিপ সেখানে না থাকায় ইমেজে ফিচার হারিয়েছিল (৩টি রাউটার নীরবে ড্রপ)।
+    # এই গার্ড ফাঁকটা আর বাড়তে দেবে না — ঋণ কেবল কমতে পারে।
+    ["python", "scripts/ci/manifest_parity_guard.py", "--self-test"],
+    ["python", "scripts/ci/manifest_parity_guard.py", "--check"],
+    # বাংলা (#2049): এক SSOT (`config/labels.yml`) — generated ফাইল পুরনো হলে বা guard
+    # নিজে ভুল হলে এখানেই ধরা পড়বে। লাইভ `--check` আলাদা লেনে (নেটওয়ার্ক লাগে),
+    # nightly reconciliation-এ; এখানে hermetic দুটোই।
+    ["python", "scripts/ci/generate_label_policy.py", "--check"],
+    ["python", "scripts/ci/label_invariant_guard.py", "--self-test"],
+    ["python", "scripts/ci/label_migrate.py", "--self-test"],
+    # বাংলা (#2049): "অবাস্তব লেবেল" ধরার আসল পরীক্ষা — ঘোষিত কিন্তু কোথাও অব্যবহৃত
+    # লেবেল থাকলে ফেল। নেটওয়ার্ক লাগে না (লাইভ-গণনা টেস্টে বাদ)।
+    ["python", "scripts/ci/label_usage_audit.py", "--unused"],
+    # বাংলা (#2049): "ক্যানন পড়ো, retired ভুলে যাও" — hold-শর্তে দুই নামই থাকতেই হবে।
+    ["python", "scripts/ci/label_read_completeness_guard.py", "--check"],
     ["python", "scripts/ci/radar_index_freshness_guard.py", "--check"],
     ["python", "scripts/ci/verdict_plane_age_guard.py", "--self-test"],
     ["python", "scripts/agents/check_loop_contract_parity.py"],
@@ -262,6 +279,17 @@ GUARDS: list[list[str]] = [
     # the Tier-1 job installs requirements-dev.txt; `--allow-missing-engine` is
     # deliberately NOT passed here (fail-closed: no engine => exit 2, not green).
     ["python", "scripts/ci/import_contract_guard.py", "--check"],
+    # Audit 2026-12-09 (P1-5): the same module is imported under several names
+    # (`core.database.x` / `database.x`), and 187+ try-blocks swallow the failure
+    # with `except Exception` — so a broken short-name import shows up as a
+    # silently degraded feature, never an error. The baseline ratchets the
+    # current inventory; any NEW offender fails.
+    ["python", "scripts/ci/import_namespace_guard.py", "--check"],
+    # Audit 2026-12-09 (P0-2): the test suite ran on Python 3.11 while the
+    # production image was python:3.12-slim — 36 CI jobs on a different
+    # interpreter than the thing that ships. Drift here is silent in both
+    # directions (false green on 3.12-only breakage, false red on 3.11).
+    ["python", "scripts/ci/runtime_version_guard.py"],
     ["python", "scripts/ci/line_budget_guard.py", "--self-test"],
     # Audit 2026-12-07 (Batch 4): file budgets cover KNOWN hotspots; this covers
     # code being ADDED right now. Self-test in the roster (hermetic fixtures);
@@ -318,6 +346,13 @@ FAST_SUFFIXES = (
     # read-only check that skips LOUDLY (exit 0) when jscpd/npx or the baseline
     # ref is unavailable. CI keeps its own fail-closed invocations (no flag).
     "--allow-missing-engine",
+)
+
+
+#: Roster entries whose fail-closed variant already runs as a dedicated PR-gate
+#: step (unified-pipeline runtime-readiness) — skipped in the PR lane only.
+PR_GATE_DEDICATED = (
+    ["python", "scripts/ci/detect_new_duplicates.py", "--allow-missing-engine"],
 )
 
 
@@ -391,6 +426,8 @@ def main(argv: list[str] | None = None) -> int:
         help="number of parallel processes to run guards (default 1 for sequential)",
     )
     parser.add_argument("--list", action="store_true", help="print the selected commands")
+    parser.add_argument("--early", choices=("only", "skip"), default=None,
+                        help="CI split: only/skip run_guards.EARLY_CHECKS (fatal-gate runs them first)")
     parser.add_argument(
         "--no-path-filter",
         action="store_true",
@@ -434,6 +471,16 @@ def main(argv: list[str] | None = None) -> int:
     if is_pr_lane(os.environ):
         # বাংলা: PR-এ _INDEX.md ছোঁয়া বন্ধ — মার্জের পর main/ops-এ অটো-রিজেনারেট হয়।
         selected = [c for c in selected if "scripts/ops/generate_script_index.py" not in c]
+        # বাংলা (P3): PR-এ jscpd দু'বার চলত (~২৫–৪০s করে) — এই local-lane entry আর runtime-readiness-এর
+        # fail-closed "Anti-Duplication Regression Guard" step। PR gate সেই step-ই (engine না থাকলে লাল,
+        # loud-skip নয়), তাই PR lane-এ এখানে আর নয়; local/pre-push/nightly lane অপরিবর্তিত।
+        selected = [c for c in selected if c not in PR_GATE_DEDICATED]
+
+    if args.early:
+        import run_guards as _rg_early
+
+        selected = _rg_early.split_early(selected, args.early)
+        label += f" [early {args.early}]"
 
     if args.list:
         for cmd in selected:

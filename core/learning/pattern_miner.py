@@ -56,7 +56,10 @@ def mine_patterns(
 
     for d in decisions:
         task_type = d.get("task_type", "unknown")
-        decision_type = d.get("decision_type", "unknown")
+        # FIX(2026-12-09): DecisionMetadata.to_dict() has `decision` (the short
+        # decision label), NOT `decision_type` — the old read always bucketed
+        # store-produced decisions as "unknown" and degraded every pattern.
+        decision_type = d.get("decision_type") or d.get("decision") or "unknown"
         outcome = d.get("outcome", "unknown")
         key = (task_type, decision_type, outcome)
         clusters[key].append(d)

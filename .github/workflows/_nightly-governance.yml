@@ -52,13 +52,13 @@ permissions:
 
 env:
   NODE_VERSION: '24'
-  PYTHON_VERSION: '3.11'
+  PYTHON_VERSION: '3.12'
 
 jobs:
   constitution:
     # #67 Tier 2: weekly Sun off-peak (was Mon)
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_constitution == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',constitution,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',constitution,'))))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_constitution == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',constitution,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',constitution,'))))
     concurrency:
       group: nightly-ops-constitution
       cancel-in-progress: true
@@ -74,7 +74,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 (v7.0.0)
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       - name: Install parser
         run: python -m pip install --disable-pip-version-check pyyaml
       - name: Validate exceptions and expiry
@@ -86,7 +86,7 @@ jobs:
 
   self-audit:
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_self_audit == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',self-audit,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',self-audit,'))))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_self_audit == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',self-audit,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',self-audit,'))))
     name: 🔍 Weekly Self-Audit Scan
     runs-on: ubuntu-24.04
     steps:
@@ -94,7 +94,7 @@ jobs:
     - name: Setup Python
       uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
       with:
-        python-version: '3.11'
+        python-version: '3.12'
     - name: Run offline self-audit scan
       run: "python3 scripts/quality/self_audit_scan.py \\\n  --path . \\\n  --json self_audit_report.json \\\n  --fail-on-syntax-error\n"
     # বাংলা: full-source advisory, নতুন workflow/gate বা automatic cleanup নয়।
@@ -124,7 +124,7 @@ jobs:
     # 9h late and the 30-min redis cron went silent for 12+ hours). The
     # watchdog now rides the daily bundle and self-heals the schedule.
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',watchdog,'))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',watchdog,'))))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',watchdog,'))) || ((github.event_name == 'schedule') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',watchdog,'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -149,7 +149,7 @@ jobs:
           fallback_token: ${{ github.token }}
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - name: Install pyyaml
         run: pip install pyyaml
       - name: Watchdog sweep (re-arm dead cron + compensate missed slots)
@@ -198,7 +198,7 @@ jobs:
           fallback_token: ${{ github.token }}
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - name: Install PyYAML
         run: python -m pip install --disable-pip-version-check pyyaml
       - name: Scan failures and maintain the register ledger (issue #9)
@@ -225,7 +225,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - name: Install Dependencies
         run: pip install pyyaml
       - name: Validate Issue Template
@@ -239,7 +239,7 @@ jobs:
   # ---------------------------------------------------------------------------
   kaggle-learning:
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',kaggle-learning,'))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',kaggle-learning,'))) || (github.event_name == 'schedule')
     name: "🧠 Kaggle Empirical Learning"
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -263,7 +263,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Run Kaggle Empirical Learning Bridge
         env:

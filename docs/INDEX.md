@@ -54,4 +54,5 @@ The active documents in this repository govern live production operations, archi
 
 - [Master Simplification & Quality Plan](MASTER_SIMPLIFICATION_PLAN.md) — final implementation roadmap, decision gates, and the single M01–M07 queue.
 - [Earlier repo audit (বাংলা)](PROJECT_SIMPLIFICATION_MASTER_PLAN.md) — supporting inventory, wiring, and checks for the `aa11e0b` snapshot.
+- [Repo health audit — 2026-12-09 (বাংলা)](REPO_HEALTH_AUDIT_2026-12-09.md) — কী আছে কিন্তু ঠিকভাবে কাজ করে না / ভবিষ্যতে ভাঙবে: lock↔Docker ডিপ-ফাঁক (P0-১), নীরব রাউটার-ড্রপ (P0-৩), nightly ৪ রাত লাল (P0-৪), স্টেল known-red baseline (P0-৫)। প্রতিটি দাবির সাথে যাচাই-কমান্ড।
 

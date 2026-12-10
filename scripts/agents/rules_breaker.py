@@ -28,7 +28,7 @@ import os
 import re
 import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from pathlib import Path
 
 __import__("sys").path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1])); from lib.smart_common import SCRIPTS as ROOT_DIR  # noqa: E402,E702 - smart_common বুটস্ট্র্যাপ
@@ -120,7 +120,8 @@ def scan_secret_hardcoding(limit: int) -> list[dict]:
                         continue
                     line_start = scan_text.rfind("\n", 0, m.start()) + 1
                     line_end = scan_text.find("\n", m.end())
-                    if line_end == -1: line_end = len(scan_text)
+                    if line_end == -1:
+                        line_end = len(scan_text)
                     full_line = scan_text[line_start:line_end]
                     if "# noscan" in full_line:
                         continue
@@ -906,7 +907,7 @@ def write_findings_report(path: str = "/tmp/rules_breaker_findings.json") -> int
     if not _findings_report:
         return 0
     report = {
-        "scan_time": _json.dumps({"ts": str(__import__("datetime").datetime.utcnow())}),
+        "scan_time": _json.dumps({"ts": str(__import__("datetime").datetime.now(UTC).replace(tzinfo=None))}),
         "total_findings": len(_findings_report),
         "findings": _findings_report,
         "directive": (

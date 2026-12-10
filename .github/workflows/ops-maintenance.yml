@@ -1,24 +1,24 @@
 # Nightly Ops — consolidated scheduled maintenance & audit (epic #1850 Phase B / W3, issue #1854)
 # ==============================================================================================
-# One workflow for every scheduled/daily/weekly/hourly maintenance duty. Each job is
-# guarded by its own cron string (day-guard convention, cf. audit-release.yml) so a
-# single cron firing runs exactly its own arm. NO workflow-level concurrency — per-job
-# groups preserve each source workflow's isolation semantics verbatim.
+# One workflow for every scheduled/daily/weekly/hourly maintenance duty. Tier-1 jobs
+# run on both disjoint daily events; Tier-2 jobs are Sunday-only. Both events are at
+# 03:00 Asia/Dhaka, so there is one scheduled run per day and no Sunday duplicate.
+# NO workflow-level concurrency — per-job groups preserve each source workflow's isolation semantics.
 #
 # Migration map (old file → job here, all job bodies verbatim):
 #   scheduled-deep-audit.yml deep-audit              -> deep-audit        (0 3 * * 0, #67 Tier 2 weekly)
-#   scheduled-deep-audit.yml nightly-ai-safety-audit -> ai-safety         (0 21 * * *)
+#   scheduled-deep-audit.yml nightly-ai-safety-audit -> ai-safety         (daily schedule events)
 #   scheduled-deep-audit.yml mission-reliability-gate + passk-gate        (MERGED — one suite
 #     run, gate ≥0.8 + always-published scoreboard artifact; was 2 jobs / 6 suite executions)
 #                                                       -> mission-passk   (dispatch-only, #67 Tier 3)
-#   qa-live-smoke.yml live-smoke                      -> live-smoke        (0 21 * * *)
-#   db-retention.yml prune                            -> db-retention      (0 21 * * *)
+#   qa-live-smoke.yml live-smoke                      -> live-smoke        (daily schedule events)
+#   db-retention.yml prune                            -> db-retention      (daily schedule events)
 #   platform-agent-check.yml sweep (was */3)          -> platform-sweep    (dispatch-only, #67 Tier 3)
-#   rate-limit-monitor.yml check-rate-limit (hourly)  -> rate-limit-trend  (0 21 * * *)
-#   stale-mutex-cleanup.yml release-stale-mutexes     -> stale-mutex       (0 21 * * *)
+#   rate-limit-monitor.yml check-rate-limit (hourly)  -> rate-limit-trend  (daily schedule events)
+#   stale-mutex-cleanup.yml release-stale-mutexes     -> stale-mutex       (daily schedule events)
 #   e2e-suites.yml customer suite (schedule arm; PR/dispatch arms stay in e2e-suites.yml
 #     until Phase E #1857)                            -> e2e-customer      (0 3 * * 0, #67 Tier 2 weekly)
-#   branch-retention-cleanup.yml cleanup              -> branch-retention  (0 21 * * *, #67 Tier 1 daily)
+#   branch-retention-cleanup.yml cleanup              -> branch-retention  (daily schedule events, #67 Tier 1)
 #   dast-zap.yml dast-gate                            -> dast              (0 3 * * 0, #67 Tier 2 weekly)
 #   constitution-governance.yml validate (weekly)     -> constitution      (0 3 * * 0, #67 Tier 2 weekly)
 #   audit-release.yml self-audit (weekly arm)         -> self-audit        (0 3 * * 0)
@@ -62,22 +62,24 @@ name: 🔧 Nightly Ops & Maintenance
 
 on:
   schedule:
-    # SCHEDULE DIET (v4 Private): 4-hourly fallback disabled to save quota. Kept on: workflow_dispatch and nightly bundle.
+    # SCHEDULE DIET: four-hourly fallback is disabled. UTC weekday fields account for BDT being UTC+6.
     # - cron: "0 */4 * * *"
     # nightly bundle: deep-audit + ai-safety + mission-passk + platform-sweep
     #   + platform-deep-audit + rate-limit-trend + stale-mutex + live-smoke
     #   + db-retention + workflow-runs-retention + e2e-customer  (#2860 cron bundle)
     #   + free-tier-watch (#1506: free-tier limit warnings + unused free features)
-    - cron: "0 21 * * *" # 03:00 Asia/Dhaka (owner 2026-12-04: all schedules at BD 3 AM)
-    # Workflow Diet #67 (Tier 1 daily essentials): workflow-runs-retention + db-retention
+    - cron: "0 21 * * 0-5" # UTC Sun-Fri = BDT Mon-Sat, 03:00: daily Tier 1
+    - cron: "0 21 * * 6" # UTC Sat = BDT Sun, 03:00: daily Tier 1 + weekly Tier 2
+    # Workflow Diet #67: Tier 1 runs daily, Tier 2 weekly on BDT Sunday; UTC crons do not overlap.
+    # Tier 1 daily essentials: workflow-runs-retention + db-retention
     #   + live-smoke + stale-mutex + rate-limit-trend + db-pool-health + branch-retention
     # weekly bundle (Sun 03:00 BD off-peak, Tier 2 heavy): deep-audit + platform-deep-audit
     #   + docs-garbage-sweep + automation-watchdog + e2e-customer + load-locust + chaos-suite + browser-e2e
     #   + silent-error + dast + constitution + self-audit
-    # (Mon 17 3 * * 1 cron retired by #67 — its arms moved to Sunday Tier 2 / daily Tier 1)
-    # Daily health report shares the 21:00 UTC nightly bundle (03:00 Bangladesh).
+    # (The old Monday heavy cron was retired by #67; Tier 2 now runs only on Sunday.)
+    # Daily health report runs on both 03:00 Asia/Dhaka schedule events.
     # Redis Quota & Burn-rate Monitor (every 30 min at :13/:43 UTC)
-    # LLM Red-Team Garak sweep rides the same 21:00 UTC nightly bundle (03:00 Bangladesh)
+    # LLM Red-Team Garak sweep is Sunday-only at 03:00 Asia/Dhaka.
   # বাংলা: ops-maintenance শুধু schedule ও workflow_dispatch-এ চলে; PR-লাইফসাইকেল rank sync unified-pipeline-এ।
   workflow_dispatch:
     inputs:
@@ -232,7 +234,7 @@ concurrency:
 
 env:
   NODE_VERSION: '24'
-  PYTHON_VERSION: '3.11'
+  PYTHON_VERSION: '3.12'
 
 jobs:
   # =========================================================================

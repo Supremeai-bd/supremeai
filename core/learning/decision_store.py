@@ -7,10 +7,10 @@
 
 U4 (Existing Work First): নতুন learning system তৈরি হয়নি —
   * পার্সিস্টেন্স: বিদ্যমান models/Base + database/session ব্যবহার করে;
-  * scripts/agents/ecosystem_learning.py (agent-run JSONL traces) আলাদা
-    granularity-তে অক্ষত — দুটো একই বাস্তবতার ভিন্ন স্তর, duplicate নয়
-    (trace = এক run-এর সারসংক্ষেপ; decision = এক নাম-স্তরের সিদ্ধান্ত সহ
-    verification/supersession)।
+  * (তথ্য 2026-12-09) পুরনো trace-producer ``scripts/agents/ecosystem_learning.py``
+    2026-12-07 unreachable-modules audit-এ মুছে ফেলা হয়েছে ("কেউ চালায় না") —
+    trace granularity এখন telemetry/FitnessEngine-এ; decision store মানে
+    নাম-স্তরের সিদ্ধান্ত + verification/supersession, duplicate নয়।
 
 Privacy: evidence/policy_context কখনো raw prompt/response ধারণ করবে না —
 caller-দায়িত্ব + store-লেভেল hard-trim (JSON size cap)।

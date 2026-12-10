@@ -14,6 +14,7 @@ sys.path.insert(0, str(CI))
 import pr_queue_consolidation as pqc
 from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
 from queue_lock_support import active_lock  # noqa: E402
+from workflow_split_support import unified_workflow  # noqa: E402 — unified umbrella + _ci-*.yml অংশ (একই রান)
 
 _spec = importlib.util.spec_from_file_location("sync_pr_queue_labels_for_fold", CI / "sync_pr_queue_labels.py")
 labels_mod = importlib.util.module_from_spec(_spec)
@@ -67,7 +68,7 @@ def test_consolidate_closes_on_success_and_holds_on_conflict(monkeypatch):
     assert report == {"folded": ["supremeai#3→#2"], "conflict": ["supremeai#4→#2"], "error": []}
     put = {path: payload["labels"] for method, path, payload in calls if method == "PUT"}
     assert put["repos/Supremeai-bd/supremeai/issues/3/labels"] == ["bug", "queue:consolidated"]
-    assert put["repos/Supremeai-bd/supremeai/issues/4/labels"] == ["hold:fold-conflict", "queue:needs-fix"]
+    assert put["repos/Supremeai-bd/supremeai/issues/4/labels"] == ["hold:fold-conflict", "hold:needs-fix"]  # #2049 ক্যানন
     assert ("PATCH", "repos/Supremeai-bd/supremeai/pulls/3", {"state": "closed"}) in calls
     assert not any(path.endswith("pulls/4") for _, path, _ in calls)  # conflict → কখনো বন্ধ নয়
 
@@ -75,7 +76,7 @@ def test_consolidate_closes_on_success_and_holds_on_conflict(monkeypatch):
 def test_label_plan_drops_rank_for_fold_conflict_marker():
     entries = _entries(1, 2, 3)
     plan = labels_mod.build_label_plan(entries, {
-        ("supremeai", 3): ["hold:fold-conflict", "queue:needs-fix"],
+        ("supremeai", 3): ["hold:fold-conflict", "hold:needs-fix"],
         ("supremeai", 2): [],
     })
     assert ("supremeai", 3) not in plan["set"]  # already exact: needs-fix + marker, no rank
@@ -214,11 +215,9 @@ def test_nightly_retries_consolidation_from_live_queue_with_shared_lock():
     """বাংলা (#1369): push-এ pending follower nightly-তে নতুন main push ছাড়াই ফের চেষ্টা পায়।"""
     import shlex
 
-    import yaml
 
-    workflows = CI.parents[1] / ".github" / "workflows"
     ops = nightly_workflow()
-    unified = yaml.safe_load((workflows / "unified-pipeline.yml").read_text())
+    unified = unified_workflow()
     job = ops["jobs"]["pr-queue-rank-sync"]
     assert "github.event_name == 'schedule'" in job["if"]
     commands = [shlex.split(s["run"]) for s in job["steps"]
@@ -559,9 +558,8 @@ def test_real_git_overflow_rollover_and_repeat_are_idempotent(bundle_remote, mon
 def test_fix_push_resets_system_fold_hold_but_not_approval_or_manual_hold(tmp_path, action, can_label, should_clear):
     import os
 
-    import yaml
 
-    workflow = yaml.safe_load((CI.parents[1] / ".github/workflows/unified-pipeline.yml").read_text())
+    workflow = unified_workflow()
     script = next(s["run"] for job in workflow["jobs"].values() for s in job.get("steps", [])
                   if 'if [ "${EVENT_ACTION:-}" = "synchronize" ]' in s.get("run", ""))
     start = script.index('if [ "${EVENT_ACTION:-}" = "synchronize" ]')

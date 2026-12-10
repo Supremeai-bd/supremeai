@@ -228,7 +228,8 @@ def test_new_code_guard_has_real_limits() -> None:
     sys.path.insert(0, str(ROOT / "scripts" / "ci"))
     import new_code_budget_guard as ncb
 
-    assert ncb.MAX_NEW_FILE_LINES == 300
+    # বাংলা (#2034): সীমা এক জায়গায় — rules.yml `code_budget_policy` (source শ্রেণি = 450)।
+    assert ncb.MAX_NEW_FILE_LINES == 450  # বাংলা (#2034): source শ্রেণি, SSOT rules.yml থেকে
     assert ncb.MAX_NEW_FUNCTION_LINES == 120, (
         "60L was deliberately not adopted — see the module docstring"
     )
@@ -239,8 +240,10 @@ def test_new_code_guard_flags_oversized_new_file(tmp_path) -> None:
     sys.path.insert(0, str(ROOT / "scripts" / "ci"))
     import new_code_budget_guard as ncb
 
-    (tmp_path / "big.py").write_text("x = 1\n" * 400, encoding="utf-8")
-    problems = ncb.evaluate(["big.py"], [], {}, {"big.py": 400}, tmp_path)
+    # বাংলা: ফিক্সচারের আকার ধ্রুবক থেকেই (সীমার ঠিক এক লাইন উপরে) — সীমা বদলালেও মিথ্যা-সবুজ নয়।
+    too_big = ncb.MAX_NEW_FILE_LINES + 1
+    (tmp_path / "big.py").write_text("x = 1\n" * too_big, encoding="utf-8")
+    problems = ncb.evaluate(["big.py"], [], {}, {"big.py": too_big}, tmp_path)
     assert any("NEW_FILE_TOO_LARGE" in p for p in problems)
 
 

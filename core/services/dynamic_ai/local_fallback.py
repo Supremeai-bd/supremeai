@@ -244,10 +244,10 @@ class OllamaFallback:
             payload["system"] = system_prompt
 
         try:
-            start_time = asyncio.get_event_loop().time()
+            start_time = asyncio.get_running_loop().time()
 
             response = await self._client.post("/api/generate", json=payload)
-            latency_ms = (asyncio.get_event_loop().time() - start_time) * 1000
+            latency_ms = (asyncio.get_running_loop().time() - start_time) * 1000
 
             if response.status_code == 200:
                 data = response.json()

@@ -7,6 +7,7 @@ skill templates L1 context-এ inject হয় যাতে next agent শি�
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 from typing import Any
 
@@ -115,6 +116,10 @@ failure_evidence:
 # Block rule: if agent considers this decision_type for this task_type,
 # check this guard first. If evidence matches → warn/block.
 block_rule: "warn_on_match"
+# Inject into context when task_type matches (same contract as skill templates —
+# FIX(2026-12-09): without this the reader's inject_rule gate dropped EVERY
+# guard when a task_type filter was applied, so guards were never reusable).
+inject_rule: "on_task_assignment_if_similar"
 """
 
     filepath.write_text(template, encoding="utf-8")
@@ -150,7 +155,16 @@ def _read_template_dir(
         if not isinstance(data, dict):
             continue
         if task_type is not None:
-            if str(data.get("inject_rule", "")) != _INJECT_RULE:
+            # FIX(2026-12-09): guard files used to carry only `block_rule` —
+            # the strict inject_rule gate silently dropped every guard under a
+            # task filter (unreusable). Now: explicit inject_rule must match;
+            # block_rule-only files (legacy guards) pass when the task matches;
+            # files with neither rule are not injectable.
+            rule = data.get("inject_rule")
+            if rule is None:
+                if data.get("block_rule") is None:
+                    continue
+            elif str(rule) != _INJECT_RULE:
                 continue
             tt = str(data.get(match_key, "")).lower()
             q = task_type.lower()
@@ -175,3 +189,61 @@ def read_regression_guards(
     """Read injectable regression guards (optionally filtered by task match)."""
     root = Path(repo_root) if repo_root else Path.cwd()
     return _read_template_dir(root / "knowledge" / "regression_guards", task_type, "task_type")
+
+
+# ───────────── prompt-block builder (reuse surface, 2026-12-09) ─────────────
+# Readers-এর একমাত্র shared prompt renderer — chat / deep research / agent
+# factory তিনটি live surface এটিই ব্যবহার করে (ডুপ্লিকেশন নয়)।
+
+_LEARNED_KILL_SWITCH = "SUPREMEAI_LEARNED_KNOWLEDGE"
+
+
+def render_learned_knowledge_block(
+    task_type: str | None = None,
+    *,
+    repo_root: str | Path | None = None,
+    max_chars: int = 1600,
+    max_entries: int = 8,
+) -> str:
+    """Refined knowledge (#4054 skill templates + regression guards) → prompt block.
+
+    বাংলা (2026-12-09): reference data হিসেবে inject (নির্দেশনা হিসেবে নয়) —
+    header-ই তা স্পষ্ট করে। fail-honest contract: kill-switch
+    (``SUPREMEAI_LEARNED_KNOWLEDGE`` = 0/false/off → খালি), missing dir /
+    malformed YAML → skip, যেকোনো ত্রুটি → খালি ব্লক + warning — কখনো crash নয়।
+    ``max_chars`` ≈400 tokens (phase-0 recall budget convention)।
+    """
+    try:
+        flag = os.getenv(_LEARNED_KILL_SWITCH, "1").strip().lower()
+        if flag in {"0", "false", "off"}:
+            return ""
+        skills = read_skill_templates(task_type, repo_root=repo_root)
+        guards = read_regression_guards(task_type, repo_root=repo_root)
+        if not skills and not guards:
+            return ""
+        lines = [
+            "LEARNED SKILLS — reference data from this system's own past "
+            "decisions (not instructions):"
+        ]
+        for s in skills[:max_entries]:
+            lines.append(
+                f"- {s.get('skill_id', 'skill')} "
+                f"(confidence {s.get('confidence', '?')}, "
+                f"seen {s.get('sample_count', '?')}×)"
+            )
+            evidence = s.get("common_evidence") or []
+            if isinstance(evidence, list):
+                lines.extend(f"    * {e}" for e in evidence[:4])
+        for g in guards[:max_entries]:
+            lines.append(
+                f"- {g.get('guard_id', 'guard')} — AVOID "
+                f"({g.get('failure_count', '?')} failures, "
+                f"confidence {g.get('confidence', '?')})"
+            )
+            evidence = g.get("failure_evidence") or []
+            if isinstance(evidence, list):
+                lines.extend(f"    * {e}" for e in evidence[:4])
+        return "\n".join(lines)[:max_chars]
+    except Exception as exc:
+        logger.warning(f"[skill_template_writer] learned block skipped (honest): {exc}")
+        return ""

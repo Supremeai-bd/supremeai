@@ -67,7 +67,12 @@ def default_base_ref() -> str:
 
 
 def _norm(path: str) -> str:
-    return path.replace("\\", "/").lstrip("./")
+    # বাংলা (P4): আগে `lstrip("./")` — অক্ষর-সেট strip, তাই `.github/x.py` → `github/x.py` হয়ে ফাইল
+    # খুঁজে পেত না (0 লাইন = নীরব পাস)। এখন শুধু সামনের `./` উপসর্গ বাদ।
+    path = path.replace("\\", "/")
+    while path.startswith("./"):
+        path = path[2:]
+    return path
 
 
 def is_tracked_path(path: str) -> bool:

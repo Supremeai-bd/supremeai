@@ -29,9 +29,18 @@ class RuntimeCapabilityError(RuntimeError):
 
 
 def playwright_available() -> bool:
-    """Capability probe (import-time side-effect free)."""
+    """Capability probe (import-time side-effect free).
+
+    #1997: patchright (the undetected API-identical drop-in) counts as
+    available first; plain playwright remains a supported fallback.
+    """
     try:
-        import playwright
+        import patchright  # noqa: F401
+        return True
+    except ImportError:
+        pass
+    try:
+        import playwright  # noqa: F401
     except ImportError:
         return False
     return True
@@ -95,8 +104,9 @@ class BrowserSessionManager:
             return self
         if not playwright_available():
             raise RuntimeCapabilityError(
-                "playwright is not installed; install with: "
-                "pip install playwright && playwright install chromium "
+                "no playwright-compatible runtime installed; install with: "
+                "pip install patchright && patchright install chromium "
+                "(or pip install playwright && playwright install chromium) "
                 "— or attach a CDP endpoint instead"
             )
         # Execution tier hook: the actual launch is performed by the caller

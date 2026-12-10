@@ -7,7 +7,7 @@ import asyncio
 import json
 from collections import deque
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import psutil
@@ -198,7 +198,7 @@ class PerformanceTuningAgent:
 
             # Create metric object
             metric = PerformanceMetric(
-                timestamp=datetime.utcnow(),
+                timestamp=datetime.now(UTC).replace(tzinfo=None),
                 cpu_usage=cpu_percent,
                 memory_usage=memory_percent,
                 disk_io_read=disk_read_mb,
@@ -253,7 +253,7 @@ class PerformanceTuningAgent:
             logger.error(f"Error collecting performance metrics: {e}")
             # Return default metrics in case of error
             return PerformanceMetric(
-                timestamp=datetime.utcnow(),
+                timestamp=datetime.now(UTC).replace(tzinfo=None),
                 cpu_usage=50.0,
                 memory_usage=50.0,
                 disk_io_read=0.0,
@@ -284,7 +284,7 @@ class PerformanceTuningAgent:
                         expected_impact="high",
                         confidence=0.8,
                         implementation_effort="high",
-                        timestamp=datetime.utcnow(),
+                        timestamp=datetime.now(UTC).replace(tzinfo=None),
                     )
                 )
 
@@ -297,7 +297,7 @@ class PerformanceTuningAgent:
                         expected_impact="high",
                         confidence=0.7,
                         implementation_effort="medium",
-                        timestamp=datetime.utcnow(),
+                        timestamp=datetime.now(UTC).replace(tzinfo=None),
                     )
                 )
 
@@ -310,7 +310,7 @@ class PerformanceTuningAgent:
                         expected_impact="high",
                         confidence=0.9,
                         implementation_effort="medium",
-                        timestamp=datetime.utcnow(),
+                        timestamp=datetime.now(UTC).replace(tzinfo=None),
                     )
                 )
 
@@ -323,7 +323,7 @@ class PerformanceTuningAgent:
                         expected_impact="medium",
                         confidence=0.6,
                         implementation_effort="medium",
-                        timestamp=datetime.utcnow(),
+                        timestamp=datetime.now(UTC).replace(tzinfo=None),
                     )
                 )
 
@@ -336,7 +336,7 @@ class PerformanceTuningAgent:
                         expected_impact="high",
                         confidence=0.8,
                         implementation_effort="medium",
-                        timestamp=datetime.utcnow(),
+                        timestamp=datetime.now(UTC).replace(tzinfo=None),
                     )
                 )
 
@@ -357,7 +357,7 @@ class PerformanceTuningAgent:
                             expected_impact="medium",
                             confidence=0.7,
                             implementation_effort="medium",
-                            timestamp=datetime.utcnow(),
+                            timestamp=datetime.now(UTC).replace(tzinfo=None),
                         )
                     )
 
@@ -384,7 +384,7 @@ class PerformanceTuningAgent:
             PerformanceTuningResult with the outcome
         """
         try:
-            optimization_id = f"opt_{int(datetime.utcnow().timestamp())}_{optimization_name[:8]}"
+            optimization_id = f"opt_{int(datetime.now(UTC).replace(tzinfo=None).timestamp())}_{optimization_name[:8]}"
 
             # Get performance metrics before applying optimization
             before_metrics = await self.collect_performance_metrics()
@@ -406,7 +406,7 @@ class PerformanceTuningAgent:
 
             result = PerformanceTuningResult(
                 optimization_id=optimization_id,
-                timestamp=datetime.utcnow(),
+                timestamp=datetime.now(UTC).replace(tzinfo=None),
                 applied_optimizations=[optimization_name],
                 performance_improvement=improvement,
                 status=status,
@@ -423,8 +423,8 @@ class PerformanceTuningAgent:
         except Exception as e:
             logger.error(f"Error applying optimization {optimization_name}: {e}")
             return PerformanceTuningResult(
-                optimization_id=f"opt_{int(datetime.utcnow().timestamp())}_failed",
-                timestamp=datetime.utcnow(),
+                optimization_id=f"opt_{int(datetime.now(UTC).replace(tzinfo=None).timestamp())}_failed",
+                timestamp=datetime.now(UTC).replace(tzinfo=None),
                 applied_optimizations=[optimization_name],
                 performance_improvement={},
                 status="failed",
@@ -619,7 +619,7 @@ class PerformanceTuningAgent:
             all_metrics = json.loads(metrics_data)
 
             # Filter metrics for the specified time period
-            cutoff_time = datetime.utcnow() - timedelta(hours=hours)
+            cutoff_time = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=hours)
             filtered_metrics = [
                 m for m in all_metrics if datetime.fromisoformat(m["timestamp"]) >= cutoff_time
             ]
