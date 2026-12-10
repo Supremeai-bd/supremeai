@@ -24,6 +24,7 @@ from typing import Any, Callable
 LANDING_GATE_CHECK = "Rank-1 Landing Gate"
 LANDING_JOB = "PR Landing Decision"
 VERIFY_JOB = "PR Verification"
+OWNER_HOLD_CHECK = "Owner Review Hold (out of queue)"
 Api = Callable[..., Any]
 
 
@@ -41,15 +42,34 @@ def held_landing_job(checks: list[dict[str, Any]]) -> tuple[str, str] | None:
     return None
 
 
+def owner_released_landing(checks: list[dict[str, Any]]) -> tuple[str, str] | None:
+    """CI সবুজ, landing OWNER_REVIEW দিয়ে hold করেছিল, owner এখন Approve করেছেন → (run_id, landing job_id)।
+
+    বাংলা (মালিকের নিয়ম, ২০২৬-১২-১০): pass করা PR admin approval বা rank-এর অপেক্ষায় থাকলে Rank 1 না হওয়া
+    পর্যন্ত কোনো rerun নয়; Rank 1-এ উঠলে শুধু landing (approval আবার পড়তে হবে — তাই gate নয়, landing)।
+    caller (Rank-1 waker) hold-লেবেলযুক্ত PR আগেই বাদ দেয়, তাই এখানে পৌঁছানো মানে hold উঠে গেছে।
+    """
+    by_name = {str(c.get("name") or ""): c for c in checks}
+    verdict = {name: str((by_name.get(name) or {}).get("conclusion") or "").upper()
+               for name in (VERIFY_JOB, LANDING_JOB, OWNER_HOLD_CHECK, "Merge Verified PR")}
+    match = re.search(r"/actions/runs/(\d+)/job/(\d+)", str((by_name.get(LANDING_JOB) or {}).get("detailsUrl") or ""))
+    if (match and verdict[VERIFY_JOB] == verdict[LANDING_JOB] == verdict[OWNER_HOLD_CHECK] == "SUCCESS"
+            and verdict["Merge Verified PR"] in {"SKIPPED", ""}):
+        return match.group(1), match.group(2)
+    return None
+
+
 def rerun_held_landing(repo: str, pr_num: int, checks: list[dict[str, Any]], dry: bool) -> bool:
-    """আটকে থাকা gate job থাকলে rerun করে True; নইলে False (caller সাধারণ wake পথে যায়)।"""
-    held = held_landing_job(checks)
+    """আটকে থাকা gate job (বা owner-approved landing) থাকলে শুধু সেটাই rerun করে True; নইলে False।"""
+    held = held_landing_job(checks) or owner_released_landing(checks)
     if not held:
         return False
     run_id, job_id = held
     if not dry:
         subprocess.check_call(  # nosec B603 B607 - static list-argv gh invocation, shell=False
-            ["gh", "run", "rerun", run_id, "--job", job_id, "--repo", f"Supremeai-bd/{repo}"],
+            # বাংলা (২০২৬-১২-১০): `gh run rerun <run> --job <id>` gh-তে অবৈধ ("specify only one of <run-id> or
+            # --job") — আগে প্রতিটি gate/landing wake নীরবে ব্যর্থ হয়ে full rerun-এ পড়ত। job id-ই যথেষ্ট।
+            ["gh", "run", "rerun", "--job", job_id, "--repo", f"Supremeai-bd/{repo}"],
             stdout=subprocess.DEVNULL, timeout=20,
         )
     print(f"::notice::Auto-wake: Rank-1 PR {repo}#{pr_num} (run {run_id}) সবুজ ছিল — landing gate rerun → merge।")
@@ -75,6 +95,12 @@ def landing_rerun_plan(jobs: list[dict[str, Any]]) -> tuple[str, int | None]:
     return "none", None
 
 
+def _landing_finished(repo: str, run_id: Any, api: Api) -> bool:
+    """বাংলা: run চলমান কিন্তু landing শেষ — বাকি শুধু লেজের job (owner hold / warning-summary)।"""
+    jobs = (api(f"repos/{repo}/actions/runs/{run_id}/jobs?per_page=100", check=False) or {}).get("jobs") or []
+    return any(j.get("name") == LANDING_JOB and j.get("status") == "completed" for j in jobs if isinstance(j, dict))
+
+
 def wake_landing(repo: str, head_sha: str, *, api: Api, wait_s: float = 0, poll_s: float = 10,
                  sleep: Callable[[float], None] | None = None, clock: Callable[[], float] | None = None,
                  refuse_failed: bool = False, base_current: bool = True) -> str:
@@ -92,6 +118,8 @@ def wake_landing(repo: str, head_sha: str, *, api: Api, wait_s: float = 0, poll_
         return "no_run"
     sleep, clock = sleep or time.sleep, clock or time.monotonic
     deadline = clock() + wait_s
+    if run.get("status") != "completed" and not _landing_finished(repo, run["id"], api):
+        return "running"  # বাংলা: আসল CI এখনো চলছে — সেই run নিজেই landing পর্যন্ত যাবে; lock আটকে রাখা নয়
     while run.get("status") != "completed":
         if clock() >= deadline:
             return "running"
@@ -108,6 +136,10 @@ def wake_landing(repo: str, head_sha: str, *, api: Api, wait_s: float = 0, poll_
         return "ci_not_green"
     done = api("-X", "POST", f"repos/{repo}/actions/runs/{run['id']}/rerun", check=False)
     return "rerun_full" if done is not None else "rerun_refused"
+
+
+#: বাংলা: owner hold-দেওয়া run-এর লেজ সাধারণত <১ মিনিট; labeled-wake job timeout ৫ মিনিট।
+TRAILING_JOBS_WAIT_S = 150
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -128,7 +160,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"PR #{args.pr} head moved since the label event — the new push runs its own CI.")
         return 0
     base_current = bool(main_sha) and (pr.get("base") or {}).get("sha") == main_sha and pr.get("mergeable_state") != "behind"
-    action = wake_landing(args.repo, args.head_sha, api=owner_api, refuse_failed=True, base_current=base_current)
+    action = wake_landing(args.repo, args.head_sha, api=owner_api, refuse_failed=True, base_current=base_current,
+                          wait_s=TRAILING_JOBS_WAIT_S)
     print(json.dumps({"pr": args.pr, "action": action, "base_current": base_current}))
     if action == "no_run":
         print(f"::warning::No pull_request unified-pipeline run on {args.head_sha} for PR #{args.pr} — "

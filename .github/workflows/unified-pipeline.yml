@@ -1501,12 +1501,19 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HOLD_REASON: ${{ needs.ai-evaluate-and-approve.outputs.reason }}
           ADMIN_REASONS: ${{ needs.ai-evaluate-and-approve.outputs.admin_reasons }}
+          FALLBACK_GH_TOKEN: ${{ github.token }}
         run: |
           if [ ! -f scripts/ci/owner_approval.py ]; then
             echo "::notice::Trusted base predates owner_approval.py (first rollout); owner merges this PR manually."
             exit 0
           fi
-          python3 scripts/ci/owner_approval.py hold --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
+          # বাংলা (#2057/#2055): pool-এর token (rate-limit/অনুমতি) ব্যর্থ হলে hold লেখা হতো না → hold:ci-failed, PR আটকে।
+          # এখন job-এর নিজস্ব token (issues: write) দিয়ে একবার — শুধু label+মন্তব্য, bundle push নয় (CI trigger হয় না)।
+          if ! python3 scripts/ci/owner_approval.py hold --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"; then
+            grep -q -- '--no-bundle' scripts/ci/owner_approval.py || exit 1  # বাংলা: trusted base এখনো পুরনো
+            echo "::warning::Owner hold with the pool token failed; retrying once with the workflow token (no bundle)."
+            GH_TOKEN="$FALLBACK_GH_TOKEN" python3 scripts/ci/owner_approval.py hold --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --no-bundle
+          fi
 
   # বাংলা (#2046): parallel CI-তে অনেক PR একসাথে সবুজ হয়; merge job-এর `unified-main-landing` group-এ
   # GitHub একটিই pending রাখে (পুরনো pending cancel) — তাই live Rank-1 যাচাই আলাদা, concurrency-মুক্ত job-এ।

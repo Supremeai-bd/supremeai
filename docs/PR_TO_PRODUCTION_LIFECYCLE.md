@@ -42,6 +42,7 @@ their existing approval gates.
 > 4. **Job 4: যাচাইকৃত মার্জ সিদ্ধান্ত (`PR Landing Decision`)**
 >    - যাচাইকৃত সাধারণ PR স্বয়ংক্রিয়ভাবে স্কোয়াশ মার্জ হবে। সুরক্ষিত পরিবর্তনে আগে অনুমোদিত owner-এর সম্মতি লাগবে।
 >    - **Approve/Rank-1-এর পর full rerun নয় (২০২৬-১২-১০):** branch update না হলে (একই head, base বর্তমান) owner Approve বা `queue:rank-1` label শুধু `PR Landing Decision` job (+dependents) rerun করে — `queue_landing_hold.wake_landing`; hold-দেওয়া run তখনো চললে Approve সীমিত অপেক্ষা করে। পুরো run শুধু তখন, যখন head কেবল WAITING run পেয়েছিল বা base পুরোনো। base retarget-এ (অন্য branch → main) CI-হীন head পেলে controller PAT দিয়ে close→reopen করে আসল CI চালায় (#2053)।
+>    - **Rank 1-এর আগে কোনো rerun নয়:** CI pass করা PR admin approval বা rank-এর অপেক্ষায় থাকলে কিছুই আবার চলে না। Approve নিজে rerun করে না, শুধু Rank-1 waker চালায়: PR আসল Rank-1 হলে landing (base বর্তমান) বা update-branch (base পুরোনো)। Rank-1 না হলে পরে `queue:rank-1` label পেলে শুধু landing চলে (approve-করা owner-held run-ও — `owner_released_landing`)। labeled wake শুধু লেজের job-এর (landing শেষ) জন্য সীমিত অপেক্ষা করে, আসল চলমান CI-র জন্য নয়।
 > 5. **ডিপ্লয়মেন্ট স্বাধীনতা (Deployment Independence Invariant):**  
 >    - প্রোডাকশন ডিপ্লয়মেন্ট (`deploy-render-services`, `deploy-cloudflare`, `deploy-vercel`) এই রানার হায়ারার্কি অনুসরণ করে না। ডিপ্লয়মেন্ট সবসময় সরাসরি ক্লাউড রানারে (`ubuntu-latest`) এপিআই কলের মাধ্যমে চলে।
 

@@ -77,7 +77,9 @@ def _run_step(tmp_path, runs, jobs=(), *, base=MAIN, state="clean", live_head=HE
     # বাংলা: head কেবল WAITING run পেয়েছিল — full CI কখনো চলেনি, তাই পুরো run সত্যিই দরকার
     ([{"id": 51, "status": "completed", "conclusion": "success"}], WAITING,
      ["POST repos/fixture/repo/actions/runs/51/rerun"]),
-    ([{"id": 52, "status": "in_progress", "conclusion": None}], GREEN, []),
+    # বাংলা: আসল CI চলছে (landing এখনো চলেনি) — সেই run নিজেই land করবে, অপেক্ষাও নয়
+    ([{"id": 52, "status": "in_progress", "conclusion": None}],
+     [dict(GREEN[0], status="in_progress", conclusion=None), dict(GREEN[1], status="queued", conclusion=None)], []),
     ([{"id": 53, "status": "completed", "conclusion": "failure"}], RED, []),
     # বাংলা (#2024): verification সবুজ কিন্তু run লাল (landing ব্যর্থ) — নতুন commit/approval ছাড়া auto-rerun নয়
     ([{"id": 54, "status": "completed", "conclusion": "failure"}],

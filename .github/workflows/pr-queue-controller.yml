@@ -29,7 +29,7 @@ jobs:
       github.event_name == 'pull_request_review' &&
       github.event.review.state == 'approved' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      (contains(github.event.pull_request.labels.*.name, 'hold:owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:rank-1'))
+      (contains(github.event.pull_request.labels.*.name, 'hold:owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:rank-1') || contains(github.event.pull_request.labels.*.name, 'hold:ci-failed'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     # বাংলা: GitHub job-level concurrency `if:`-এর আগে মূল্যায়ন করে আর group-এ মাত্র একটি pending রাখে —
@@ -37,7 +37,7 @@ jobs:
     # job-এর নিজের `if:` সত্য (হুবহু একই শর্ত; tests/ci/test_queue_lock_skip_safety.py); নইলে একক idle group।
     concurrency:
       group: >-
-        ${{ (github.event_name == 'pull_request_review' && github.event.review.state == 'approved' && github.event.pull_request.head.repo.full_name == github.repository && (contains(github.event.pull_request.labels.*.name, 'hold:owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:rank-1'))) && 'pr-queue-refresh' ||
+        ${{ (github.event_name == 'pull_request_review' && github.event.review.state == 'approved' && github.event.pull_request.head.repo.full_name == github.repository && (contains(github.event.pull_request.labels.*.name, 'hold:owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:rank-1') || contains(github.event.pull_request.labels.*.name, 'hold:ci-failed'))) && 'pr-queue-refresh' ||
         format('pr-queue-refresh-idle-{0}-{1}-release-owner-hold', github.run_id, github.run_attempt) }}
       cancel-in-progress: false
     permissions:
@@ -128,6 +128,18 @@ jobs:
             exit 0
           fi
           pv_conc=$(gh run view "$RUN_ID" --repo "$REPO" --json jobs --jq '.jobs[] | select(.name == "PR Verification") | .conclusion' 2>/dev/null || true)
+          # বাংলা (মালিকের নিয়ম, ২০২৬-১২-১০): full CI সবুজ, landing সবুজ, কিন্তু merge skipped — hold-এর আগেই
+          # Approve এসে hold হয়নি, বা gate-এর সময় Rank-1 ছিল না। এখন live Rank-1 (hold-মুক্ত) হলে full rerun নয়,
+          # শুধু landing job (+dependents) — approval/Rank আবার পড়ে merge। attempt-1-only, তাই loop নয়।
+          if [ "$pv_conc" = "success" ]; then
+            r1_sha=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json headRefOid,labels --jq '.[0] | select(all(.labels[]?; .name != "hold:owner-review" and .name != "hold:ci-failed")) | .headRefOid' 2>/dev/null || true)
+            landing_job=$(gh run view "$RUN_ID" --repo "$REPO" --json jobs --jq '([.jobs[] | select(.name == "Merge Verified PR" and .conclusion == "skipped")] | length) as $held | .jobs[] | select($held == 1 and .name == "PR Landing Decision" and .conclusion == "success") | .databaseId' 2>/dev/null || true)
+            if [ -n "$r1_sha" ] && [ "$r1_sha" = "$HEAD_SHA" ] && [[ "$landing_job" =~ ^[0-9]+$ ]]; then
+              gh api -X POST "repos/$REPO/actions/jobs/$landing_job/rerun" --silent
+              echo "Rank-1 PR (head=$HEAD_SHA) already green: reran only landing job $landing_job."
+              exit 0
+            fi
+          fi
           if [ "$pv_conc" != "skipped" ]; then
             echo "PR Verification conclusion=$pv_conc — nothing to wake."
             exit 0
@@ -227,6 +239,8 @@ jobs:
         # শুধু pull_request-event run land করে (dispatch নয়, #2024); লাল run-এর auto-rerun নয়। একই head-এ
         # PR Verification সবুজ ও base বর্তমান হলে শুধু `PR Landing Decision` job (+dependents) rerun;
         # head কেবল WAITING run পেলে (full CI কখনো চলেনি) বা base পুরোনো হলে আগের মতো পুরো run।
+        # Approve নিজে rerun করে না — Rank 1 না হওয়া পর্যন্ত কিছু নয়; এই label-ই সেই মুহূর্ত। landing শেষ কিন্তু
+        # লেজের job (owner hold/warning-summary) চলমান হলে সীমিত অপেক্ষা; আসল চলমান CI-তে অপেক্ষা নয়।
         run: python3 scripts/ci/queue_landing_hold.py --repo "$REPO" --pr "$PR_NUMBER" --head-sha "$HEAD_SHA"
 
   ci-after-base-retarget:

@@ -398,6 +398,18 @@ def resolve_jscpd(command: str, allow_npx: bool) -> list[str]:
     )
 
 
+def warm_npx_engine(jscpd: list[str]) -> None:
+    """বাংলা (২০২৬-১২-১০, প্রমাণিত): exact ও ast pass সমান্তরালে চলে (P3); ঠান্ডা npx cache-এ দুটো `npx --yes jscpd`
+    একসাথে একই binary install করে আর অন্যটি তা চালাতে গিয়ে `spawnSync … jscpd ETXTBSY` → JSON report নেই → exit 2।
+    CI-তে #2055/#2057/#2014 লাল (স্থানীয়ভাবে ৪-এ ১)। তাই সমান্তরাল শুরুর আগে একবার ক্রমিক install (`--version`)।"""
+    if JSCPD_NPX_SPEC not in jscpd:
+        return
+    result = subprocess.run([*jscpd, "--version"], text=True, capture_output=True, check=False,  # nosec B603 - internal argv
+                            timeout=300, shell=sys.platform == "win32")
+    if result.returncode != 0:
+        raise RuntimeError(f"pinned jscpd ({JSCPD_NPX_SPEC}) could not be installed via npx (exit {result.returncode})")
+
+
 def run_command(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     print("[duplicate-regression] $", " ".join(command))
     # বাংলা মন্তব্য: Windows-এ jscpd হলো npm .cmd shim — .cmd ফাইল সরাসরি
@@ -722,7 +734,8 @@ def _run_repo_scope(args: argparse.Namespace) -> int:
 
     try:
         jscpd = resolve_jscpd(args.jscpd, not args.no_npx_fallback)
-    except RuntimeError as exc:
+        warm_npx_engine(jscpd)
+    except (RuntimeError, subprocess.TimeoutExpired) as exc:
         if args.allow_missing_engine:
             print(f"[duplicate-regression] SKIP (loud): {exc} — --allow-missing-engine lane")
             return 0
