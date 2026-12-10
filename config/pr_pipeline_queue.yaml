@@ -20,24 +20,35 @@
 schema_version: 1
 policy_ref: pr_pipeline_policy
 queue:
-  - pr: 1960
+  - pr: 1994
+    repo: supremeai
+    level: 2
+    lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 2014
     repo: supremeai
     level: 2
     lane: agent
     status: needs-fix
     fix_note: "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1961
+  - pr: 2024
     repo: supremeai
     level: 2
     lane: agent
-    status: needs-fix
-    fix_note: "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
+    status: open
     reason: "auto-reconcile: live open PR (lowest-first)"
-  - pr: 1964
+  - pr: 2026
     repo: supremeai
     level: 2
     lane: agent
+    status: open
+    reason: "auto-reconcile: live open PR (lowest-first)"
+  - pr: 840
+    repo: supremeai-public
+    level: 2
+    lane: owner-merge
     status: needs-fix
     fix_note: "auto-hold: CI failed on the current head — push a fix (or re-run) to re-enter the queue"
     reason: "auto-reconcile: live open PR (lowest-first)"
