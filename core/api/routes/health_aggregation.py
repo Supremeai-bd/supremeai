@@ -7,7 +7,7 @@ import asyncio
 import hashlib
 import os
 import time
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -344,7 +344,7 @@ async def check_single_service(config: dict) -> ServiceHealth:
             status="not_configured",
             response_time_ms=0.0,
             error="service URL not configured",
-            last_check=datetime.utcnow(),
+            last_check=datetime.now(UTC).replace(tzinfo=None),
             url="",
             critical=config.get("critical", False),
         )
@@ -381,7 +381,7 @@ async def check_single_service(config: dict) -> ServiceHealth:
             status=status,
             response_time_ms=round(response_time, 2),
             status_code=response.status_code,
-            last_check=datetime.utcnow(),
+            last_check=datetime.now(UTC).replace(tzinfo=None),
             url=config["url"],
             critical=config.get("critical", False),
         )
@@ -393,7 +393,7 @@ async def check_single_service(config: dict) -> ServiceHealth:
             status="unhealthy",
             response_time_ms=(datetime.now() - start_time).total_seconds() * 1000,
             error=f"Timeout after {config['timeout']}s",
-            last_check=datetime.utcnow(),
+            last_check=datetime.now(UTC).replace(tzinfo=None),
             url=config["url"],
             critical=config.get("critical", False),
         )
@@ -404,7 +404,7 @@ async def check_single_service(config: dict) -> ServiceHealth:
             status="unhealthy",
             response_time_ms=(datetime.now() - start_time).total_seconds() * 1000,
             error=str(e)[:200],
-            last_check=datetime.utcnow(),
+            last_check=datetime.now(UTC).replace(tzinfo=None),
             url=config["url"],
             critical=config.get("critical", False),
         )
@@ -425,7 +425,7 @@ async def check_all_services() -> list[ServiceHealth]:
                     display_name=SERVICE_REGISTRY[i]["display_name"],
                     status="unknown",
                     error=str(result),
-                    last_check=datetime.utcnow(),
+                    last_check=datetime.now(UTC).replace(tzinfo=None),
                     url=SERVICE_REGISTRY[i]["url"],
                     critical=SERVICE_REGISTRY[i].get("critical", False),
                 )
@@ -503,7 +503,7 @@ async def get_health_aggregation():
             alerts.append(f"⚠️ WARNING: {svc.display_name} is degraded")
 
     return HealthAggregationResponse(
-        timestamp=datetime.utcnow(),
+        timestamp=datetime.now(UTC).replace(tzinfo=None),
         overall_status=overall_status,
         services=services,
         summary=summary,

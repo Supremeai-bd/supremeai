@@ -60,7 +60,7 @@ def _resolve_circle(name: str) -> CircleName:
     except ValueError as exc:
         known = ", ".join(member.value for member in CircleName)
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"Unknown circle '{name}'. Known circles: {known}",
         ) from exc
 

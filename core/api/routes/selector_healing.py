@@ -33,8 +33,8 @@ class DecisionIn(BaseModel):
 
 @router.get("/")
 async def get_healing_logs(
-    session: AsyncSession = Depends(get_db_session),
     _admin: dict = Depends(get_current_admin),
+    session: AsyncSession = Depends(get_db_session),
 ):
     result = await session.execute(select(SelectorHealingEvent))
     events = result.scalars().all()
@@ -61,8 +61,8 @@ async def get_healing_logs(
 async def make_healing_decision(
     event_id: str,
     payload: DecisionIn,
-    session: AsyncSession = Depends(get_db_session),
     admin_user: dict = Depends(get_current_admin),
+    session: AsyncSession = Depends(get_db_session),
 ):
     import uuid
 

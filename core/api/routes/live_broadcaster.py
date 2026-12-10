@@ -74,7 +74,7 @@ class SwappableBroadcaster:
         envelope = {
             "type": message_type,
             "data": payload,
-            "timestamp": asyncio.get_event_loop().time(),
+            "timestamp": asyncio.get_running_loop().time(),
         }
         # Backward compatibility for direct type matching in client
         if message_type == "customer_updated":
@@ -141,7 +141,7 @@ async def _handle_ws_lifecycle(websocket: WebSocket) -> None:
                 msg_type = msg.get("type") or msg.get("command")
                 if msg_type == "ping":
                     await websocket.send_text(
-                        json.dumps({"type": "pong", "timestamp": asyncio.get_event_loop().time()})
+                        json.dumps({"type": "pong", "timestamp": asyncio.get_running_loop().time()})
                     )
                 elif msg_type == "sync_request":
                     await broadcaster.broadcast_sync_complete({"status": "acknowledged"})

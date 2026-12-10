@@ -125,8 +125,8 @@ async def _ensure_wallet(session: AsyncSession, user_id: str) -> UserWallet:
 # ==========================================
 @router.get("/wallet")
 async def get_wallet_balance(
-    session: AsyncSession = Depends(get_db_session),
     token_payload: dict = Depends(get_current_user_token),
+    session: AsyncSession = Depends(get_db_session),
 ):
     user_id = token_payload.get("sub")
     if not user_id:
@@ -148,8 +148,8 @@ async def get_wallet_balance(
 @router.get("/budget-check")
 async def check_budget(
     estimated: float = 0.0,
-    session: AsyncSession = Depends(get_db_session),
     token_payload: dict = Depends(get_current_user_token),
+    session: AsyncSession = Depends(get_db_session),
 ):
     """Pre-flight budget verification for consequential operations.
 
@@ -187,8 +187,8 @@ async def check_budget(
 # ==========================================
 @router.get("/history")
 async def get_transaction_history(
-    session: AsyncSession = Depends(get_db_session),
     token_payload: dict = Depends(get_current_user_token),
+    session: AsyncSession = Depends(get_db_session),
 ):
     user_id = token_payload.get("sub")
     if not user_id:
@@ -219,8 +219,8 @@ async def get_transaction_history(
 async def add_funds(
     amount: float,
     request: Request,
-    session: AsyncSession = Depends(get_db_session),
     token_payload: dict = Depends(get_current_user_token),
+    session: AsyncSession = Depends(get_db_session),
 ):
     # বাংলা মন্তব্য: Amount validation - NaN, Infinity, এবং reasonable limit চেক
     import math

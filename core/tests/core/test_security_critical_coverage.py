@@ -89,6 +89,10 @@ class TestDecodeJWT:
             assert _decode_jwt("") is None
             assert _decode_jwt("only.one") is None
 
+    # বাংলা (P1-১): টেস্টটি ইচ্ছাকৃতভাবে ছোট (১২-বাইট) secret দিয়ে সাইন করে —
+    # PyJWT-র InsecureKeyLengthWarning সেখানেই জন্মায়, আর কড়া filterwarnings-এ
+    # সেটি ব্যর্থতা হয়ে যায়। পরীক্ষার উদ্দেশ্য ভুল-secret প্রত্যাখ্যান, key-length নয়।
+    @pytest.mark.filterwarnings("ignore::jwt.warnings.InsecureKeyLengthWarning")
     def test_wrong_secret_returns_none(self):
         # বাংলা: token signed with wrong secret → None
         from core.security.authentication.auth_middleware import _decode_jwt

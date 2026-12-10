@@ -12,7 +12,7 @@ import asyncio
 import os
 import time
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
 
@@ -416,7 +416,7 @@ def calculate_topology_data(services: list[ServiceHealthResult]) -> dict[str, An
     return {
         "nodes": nodes,
         "edges": edges,
-        "generatedAt": datetime.utcnow().isoformat(),
+        "generatedAt": datetime.now(UTC).replace(tzinfo=None).isoformat(),
     }
 
 
@@ -474,7 +474,7 @@ async def get_service_topology(_admin: dict = Depends(get_current_admin)):
             )
 
     return TopologyResponse(
-        timestamp=datetime.utcnow(),
+        timestamp=datetime.now(UTC).replace(tzinfo=None),
         overall_status=overall,
         services=[s.to_dict() for s in services],
         topology=topology,
@@ -492,7 +492,7 @@ async def ping_all_services(_admin: dict = Depends(get_current_admin)):
     services = await probe_all_services()
 
     return {
-        "timestamp": datetime.utcnow().isoformat(),
+        "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         "count": len(services),
         "results": [
             {
@@ -605,7 +605,7 @@ async def health_stream_websocket(websocket: WebSocket, token: str | None = None
                 "data": {
                     "services": [s.to_dict() for s in services],
                     "topology": topology,
-                    "timestamp": datetime.utcnow().isoformat(),
+                    "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
                 },
             }
         )
@@ -625,7 +625,7 @@ async def health_stream_websocket(websocket: WebSocket, token: str | None = None
                     "data": {
                         "services": [s.to_dict() for s in services],
                         "changes": changes,
-                        "timestamp": datetime.utcnow().isoformat(),
+                        "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
                     },
                 }
             )

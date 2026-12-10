@@ -257,16 +257,52 @@ markers = [
 ]
 filterwarnings = [
     "error",
-    "ignore::DeprecationWarning",
-    "ignore::UserWarning",
-    "ignore::PendingDeprecationWarning",
+    # বাংলা (অডিট ২০২৬-১২-০৯, P1-১): আগে তিনটি বিস্তৃত ignore ছিল, ফলে প্রথম
+    # `"error"` কার্যত অর্থহীন — নিজের কোড থেকে আসা Deprecation (যেমন
+    # `datetime.utcnow()`) কখনো চোখে পড়ত না, Python বাদ দিলে হঠাৎ ফাটবে।
+    # এখন stdlib/api-বাহ্যিক শব্দ চাপা দিই, কিন্তু **নিজের** মডিউল
+    # (`core.`/`gateway.`/`scripts.`)-এর deprecation আর চাপা পড়ে না।
+    "ignore::DeprecationWarning:cv2.*",
+    "ignore::DeprecationWarning:google.*",
+    "ignore::DeprecationWarning:pkg_resources.*",
+    "ignore::DeprecationWarning:pydantic.*",
+    "ignore::DeprecationWarning:starlette.*",
+    "ignore::DeprecationWarning:websockets.*",
+    "ignore::UserWarning:google.*",
+    "ignore::PendingDeprecationWarning:google.*",
+    # বাংলা (P1-১): নিচের দুটি শ্রেণি **টেস্ট-হাইজিন**, deprecation নয় — আলাদা
+    # কাজ হিসেবে চিহ্নিত (unclosed socket / sqlalchemy connection GC)। এগুলোও
+    # ব্যর্থতায় পরিণত করলে ২,৫০০+ টেস্টের স্যুট লাল হয়ে যায়, অথচ আসল লক্ষ্য
+    # (নিজের কোডের API-deprecation যেন লুকিয়ে না থাকে) আগের লাইনগুলোতেই পূরণ হয়।
+    "ignore::ResourceWarning",
+    "ignore::sqlalchemy.exc.SAWarning",
+    "default::pytest.PytestUnraisableExceptionWarning",
+    # pytest-র নিজের স্টাইল-সতর্কতা (পুরনো mark, class-scoped fixture ইত্যাদি)
+    # দেখাই কিন্তু error-এ বদলাই না — এগুলো deprecation-ঋণ নয়, টেস্ট-হাইজিন।
+    "default::pytest.PytestWarning",
+    "default::pytest.PytestRemovedIn10Warning",
+    # তৃতীয়-পক্ষ (starlette/jwt/google) নিজেদের deprecation — আমাদের কোডের ঋণ নয়।
+    "ignore::starlette.exceptions.StarletteDeprecationWarning",
+    "ignore::jwt.warnings.InsecureKeyLengthWarning",
 ]
 asyncio_mode = "auto"
+# বাংলা (P1-১): filterwarnings-এ "error" থাকায় pytest-asyncio-র নিজের
+# ডিফল্ট-অনুপস্থিতি এখন INTERNALERROR হয়ে ফেটে যায়। স্পষ্টভাবে পিন করি —
+# root `pytest.ini`-তেও একই মান আছে, দুটোই সিংকে থাকুক।
+asyncio_default_fixture_loop_scope = "function"
 # CI SPEED FIX: 312 test files were taking 30+ minutes. Key optimizations:
-# 1. Per-test timeout (30s) — enabled when pytest-timeout plugin is installed
+# 1. Per-test timeout — enabled when pytest-timeout plugin is installed
 # 2. Timeout method=thread — works with both sync and async tests
-# timeout = 30
-# timeout_method = "thread"
+#
+# বাংলা (অডিট ২০২৬-১২-০৯, P0-৬): এই দুটি লাইন আগে মন্তব্য করা ছিল, আর
+# `pytest-timeout` নিজেও `core/requirements.lock`-এ ছিল না — অর্থাৎ যেকোনো suite-এ
+# একটি hang মানে ৬০ মিনিটের CI বাজেট শেষ (`gateway/tests` ঠিক এভাবেই ১৬ মিনিটেও
+# শেষ হয়নি, কারণ `deep_research_stream` কখনো `[DONE]` দিত না)। এখন timeout
+# সক্রিয়: hang = ব্যর্থ টেস্ট, hang ≠ নীরব অপেক্ষা। ৩০০s ইচ্ছাকৃতভাবে উদার —
+# আসল ধীর টেস্ট (network/LLM mock) ভুয়া-ব্যর্থ হবে না, অথচ অনন্ত hang ধরা পড়বে।
+# প্লাগইন না থাকলে pytest এই কী-গুলো উপেক্ষা করে, তাই লোকাল রানও নিরাপদ।
+timeout = 300
+timeout_method = "thread"
 # বাংলা মন্তব্য: conftest.py-র deprecated custom `event_loop` fixture সরানোর
 # পর pytest-asyncio (0.23.8 pinned) নিজেই প্রতি-টেস্ট loop স্কোপ নিয়ন্ত্রণ করে;
 # `asyncio_default_fixture_loop_scope` অপশনটা এই ভার্সনে সাপোর্টেড না (0.24+ এ
