@@ -564,18 +564,32 @@ def test_fix_push_resets_system_fold_hold_but_not_approval_or_manual_hold(tmp_pa
                   if 'if [ "${EVENT_ACTION:-}" = "synchronize" ]' in s.get("run", ""))
     start = script.index('if [ "${EVENT_ACTION:-}" = "synchronize" ]')
     reset = script[start:script.index("\nfi", start) + 3]
+    # বাংলা (#2075/C1): fix-push hold-মোছার একমাত্র লেখক এখন canonical script — workflow-তে
+    # inline `gh pr edit --remove-label` আর নেই (এক স্টেট, দুই লেখক ছিল)। তাই stub করতে হয়
+    # `gh` নয়, `python3`-কে: আর্গুমেন্ট থেকে PR/repo পড়ে ওই একই canonical call যাচাই করি।
+    shim = tmp_path / "python3"
+    shim.write_text(
+        "#!/usr/bin/env bash\n"
+        'printf "%s\\n" "$@" > "$OUTPUT"\n'
+        "exit 0\n",
+        encoding="utf-8",
+    )
+    shim.chmod(0o755)
     output = tmp_path / "gh-args"
-    result = subprocess.run(["bash", "-c", 'gh() { printf "%s\\n" "$@" > "$OUTPUT"; }; ' + reset],
+    result = subprocess.run(["bash", "-c", reset],
                             check=False, env={**os.environ, "EVENT_ACTION": action, "CAN_LABEL": can_label,
-                                 "PR_NUMBER": "123", "GITHUB_REPOSITORY": "fixture/repo", "OUTPUT": str(output)},
+                                 "PR_NUMBER": "123", "GITHUB_REPOSITORY": "fixture/repo", "OUTPUT": str(output),
+                                 "PATH": f"{tmp_path}:{os.environ['PATH']}"},
                             capture_output=True, text=True)
     assert result.returncode == 0
     assert output.exists() is should_clear
     if should_clear:
         args = output.read_text().splitlines()
-        removed = {args[i + 1] for i, value in enumerate(args) if value == "--remove-label"}
-        assert removed == {"queue:needs-fix", "hold:ci-failed", "hold:merge-conflict", "hold:fold-conflict"}
-        assert "hold:owner-review" not in removed and "hold:needs-fix" not in removed
+        # canonical single-writer call: script + flag + PR + repo
+        assert "scripts/ci/sync_pr_queue_labels.py" in args
+        assert "--clear-recovery-labels" in args
+        assert args[args.index("--clear-recovery-labels") + 1] == "123"
+        assert args[args.index("--repo") + 1] == "repo"  # ${GITHUB_REPOSITORY#*/} — owner বাদ
 
 
 @pytest.mark.parametrize("attack_path", ["scripts/ops/generate_script_index.py", "scripts/lib/__init__.py",

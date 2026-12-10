@@ -503,12 +503,40 @@ def load_baseline(path: str | None) -> set[str]:
 
 
 def save_baseline(path: str, findings: list[dict[str, Any]]) -> None:
-    """Persist a lean (file,line,type,severity) snapshot for known findings."""
+    """Persist a lean (file,line,type,severity) snapshot for known findings.
+
+    বাংলা (#2070): এক finding = এক লাইন। `load_baseline` শুধু valid JSON পড়ে,
+    তাই compact লেখা safe — ১৮০০+ entry হলে indent=২ ফরম্যাট ~১১k লাইন হতো,
+    এক-লাইন-প্রতি-finding ~১.৬k; diff review ও context দুটোতেই ভালো। regen
+    (`--update-baseline`) এখন থেকে এই ফরম্যাটেই থাকে।
+    """
     slim = [{"file": f["file"], "line": f["line"], "type": f["type"], "severity": f["severity"]}
             for f in findings if not str(f["type"]).startswith("log-")]
+    rows = ",\n".join(
+        "    " + json.dumps(f, ensure_ascii=False, separators=(",", ":")) for f in slim
+    )
+    text = (
+        "{\n  \"generated_at\": " + json.dumps(_now())
+        + ",\n  \"findings\": [\n" + rows + ("\n" if rows else "") + "  ]\n}\n"
+    )
     Path(path).parent.mkdir(parents=True, exist_ok=True)
-    Path(path).write_text(json.dumps({"generated_at": _now(), "findings": slim}, indent=2), encoding="utf-8")
+    Path(path).write_text(text, encoding="utf-8")
     print(f"  📌 Baseline written to {path} ({len(slim)} findings)")
+
+
+def prune_baseline(path: str, current_keys: set[str]) -> tuple[int, int]:
+    """বাংলা (#2070): যে entry আর reproduce করে না (মৃত ফাইল/ড্রিফ্ট/ফিক্স) — সেগুলো সরান।
+
+    Shrink-only ratchet: gate-এর গণিত অপরিবর্তিত থাকে (`new`/`known`/`blockers`
+    শুধু current-keys ∩ baseline-keys-এর উপর নির্ভরশীল, প্রাণহীন key কখনো match
+    করে না)। ফলে কমানো সবসময় বৈধ — docs/reviews/2026-12-07 অডিটের নীতিও এটাই।
+    Returns (kept, dropped).
+    """
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    entries = raw if isinstance(raw, list) else raw.get("findings", [])
+    keep = [f for f in entries if finding_key(f) in current_keys]
+    save_baseline(path, keep)
+    return len(keep), len(entries) - len(keep)
 
 
 def _now() -> str:
@@ -622,6 +650,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="path to a baseline JSON; CI fails only on findings NOT in the baseline")
     p.add_argument("--update-baseline", action="store_true",
                    help="write the baseline snapshot of the current scan and exit 0")
+    p.add_argument("--prune-baseline", action="store_true",
+                   help="drop baseline entries that no longer reproduce in this scan (#2070); "
+                        "gate invariants (new/known/exit) are preserved by construction; requires --baseline")
     p.add_argument("--logs", nargs="*", default=None, metavar="PATH",
                    help="also scan log files; pass 'auto' for default log sources")
     p.add_argument("--include-tests", action="store_true",
@@ -686,6 +717,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.update_baseline:
         bl = args.baseline or os.path.join(ROOT, "scripts", "silent_errors_baseline.json")
         save_baseline(bl, all_findings)
+        return 0
+    if args.prune_baseline:
+        if not args.baseline:
+            print("  ⚠️  --prune-baseline requires --baseline", file=sys.stderr)
+            return 2
+        kept, dropped = prune_baseline(
+            args.baseline, {finding_key(f) for f in all_findings}
+        )
+        print(f"  ✂️  Pruned {dropped} non-reproducing baseline entries; {kept} kept (#2070)")
         return 0
     if args.baseline:
         baseline_keys = load_baseline(args.baseline)

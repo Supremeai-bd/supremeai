@@ -45,6 +45,10 @@ SPEC = ROOT / "core/openapi.json"
 #: বাংলা: আজকের জানা ফাঁক। নতুন ফাঁক হলে গেট লাল, আর ফাঁক কমলে বেসলাইনও কমাতে হবে
 #: (নাহলে "কমে যাওয়া" অদৃশ্য থেকে যায়) — দুই দিকেই র‍্যাচেট।
 BASELINE = ROOT / "config/openapi_parity_baseline.json"
+#: বাংলা: স্পেকে **কোন operation ডকুমেন্টেড** ছিল তার স্মৃতি (`(METHOD path)` তালিকা)।
+#: রিজেনারেশন চালালে কোনো রুট নিঃশব্দে হারালে এটাই ধরবে — deficit মেট্রিক ওটা দেখে না,
+#: কারণ সরানো রুটে deficit কমে যায় (আর সেটাই "উন্নতি" মনে হয়)।
+INVENTORY = ROOT / "config/openapi_operations_inventory.json"
 #: বাংলা: রুট ডেকোরেটর যেখানে লেখা হয় — এটাই দ্রুত-মোডের "সত্য"।
 ROUTE_DIRS = ("core", "gateway")
 ROUTE_PATTERNS = (
@@ -101,6 +105,25 @@ def load_baseline() -> dict:
     return json.loads(BASELINE.read_text(encoding="utf-8"))
 
 
+def load_inventory() -> set[str]:
+    """বাংলা: আজ পর্যন্ত ডকুমেন্টেড operation-গুলোর তালিকা।"""
+    if not INVENTORY.exists():
+        return set()
+    data = json.loads(INVENTORY.read_text(encoding="utf-8"))
+    return {f"{method} {path}" for path, method in data.get("operations", [])}
+
+
+def regressions(spec_ops: dict, inventory: set[str]) -> list[str]:
+    """বাংলা: ইনভেন্টরিতে ছিল, এখন স্পেকে নেই — এই রুটগুলো হারিয়েছে।
+
+    কেন দরকার: রিজেনারেশন "defecit কমাল" দেখে বাহবা দিলে ভুল হবে যদি সে আসলে
+    documented রুট **মুছে** ফেলে — যেমন `/api/admin/trusted-browsers` (gateway অ্যাপে
+    সার্ভ হয়, core স্পেকে নয়)। হারানো মানে **তথ্য হারানো**, দুর্বলতা নয়।
+    """
+    now = {f"{method} {path}" for (path, method) in spec_ops}
+    return sorted(inventory - now)
+
+
 def check_manifest() -> int:
     """বাংলা: দ্রুত মোড — committed spec-এ কত operation, কোডে কত ডেকোরেটর।
 
@@ -132,7 +155,17 @@ def check_manifest() -> int:
               f"কমিয়ে {deficit} করুন, নইলে ভবিষ্যতের {known - deficit}টি ফাঁক চুপচাপ ফিরে আসতে পারবে",
               file=sys.stderr)
         return 1
-    print("✅ openapi spec parity: নতুন কোনো ফাঁক আসেনি (বেসলাইন-বদ্ধ র‍্যাচেট)")
+    lost = regressions(spec_ops, load_inventory())
+    if lost:
+        for entry in lost[:15]:
+            print(f"  ❌ হারিয়েছে: {entry}", file=sys.stderr)
+        if len(lost) > 15:
+            print(f"  … আরও {len(lost) - 15}টি", file=sys.stderr)
+        print(f"❌ openapi spec parity: {len(lost)}টি operation স্পেক থেকে **হারিয়েছে**। "
+              "রিজেনারেশন লসি হলে (ভিন্ন অ্যাপে সার্ভ হওয়া রুট) হারানো তথ্য ফেরান — "
+              "নাহলে সচেতন হলে `--write-inventory` দিয়ে সেটা লিপিবদ্ধ করুন, কারণ লিখে", file=sys.stderr)
+        return 1
+    print("✅ openapi spec parity: নতুন কোনো ফাঁক আসেনি, কোনো operation হারায়নি (বেসলাইন-বদ্ধ র‍্যাচেট)")
     return 0
 
 
@@ -167,6 +200,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--self-test", action="store_true", help="hermetic proof of the guard itself")
     parser.add_argument("--write-baseline", action="store_true",
                         help="record today's deficit as the accepted baseline (say why in the PR)")
+    parser.add_argument("--write-inventory", action="store_true",
+                        help="record every currently documented operation (regenerate after a reviewed loss)")
     args = parser.parse_args(argv)
     if args.self_test:
         return run_self_test()
@@ -181,6 +216,21 @@ def main(argv: list[str] | None = None) -> int:
                      "exact parity-র জন্য `validate_openapi.py --check` (--live মোড) চালান।"),
         }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"✅ baseline লিখিত: max_deficit = {max(0, routes - len(spec_ops))}")
+        return 0
+    if args.write_inventory:
+        spec_ops = operations(json.loads(SPEC.read_text(encoding="utf-8")))
+        entries = sorted(f"{method} {path}" for (path, method) in spec_ops)
+        previous = load_inventory()
+        lost = sorted(previous - set(entries))
+        INVENTORY.write_text(json.dumps({
+            "operations": [[entry.split(" ", 1)[1], entry.split(" ", 1)[0]] for entry in entries],
+            "dropped": lost,
+            "note": ("বাংলা: `(METHOD path)` তালিকা — স্পেক থেকে কোনো operation হারালে "
+                     "openapi_spec_parity_guard ধরে ফেলে। `dropped` = সচেতনভাবে বাদ দেওয়া।"),
+        }, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(f"✅ inventory লিখিত: {len(entries)} operation")
+        if lost:
+            print(f"   ⚠️ আগের ইনভেন্টরি থেকে {len(lost)}টি বাদ গেছে — `dropped`-এ লিপিবদ্ধ")
         return 0
     return check_live() if args.live else check_manifest()
 
