@@ -94,7 +94,8 @@ def test_edge_gateway_has_one_owner_and_compatible_workers_types():
 
 def test_only_real_read_only_guards_are_parallelized():
     run = commands("syntax-and-governance-gate")
-    assert "run_all_guards.py --fast --jobs 2" in run
+    assert "run_all_guards.py --fast --early skip --jobs 2" in run
+    assert "run_all_guards.py --fast --early only --jobs 4" in commands("fatal-gate")
     assert "--full --jobs" not in run
 
 
