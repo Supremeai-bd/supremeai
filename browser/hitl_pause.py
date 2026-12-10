@@ -108,12 +108,9 @@ class _LocalEngine:
 def _resume_token():
     """Lazy, dual-layout import — core is absent in the flat relay image."""
     try:
-        from core.services.hitl import resume_token  # monorepo
-    except ImportError:
-        try:
-            from services.hitl import resume_token  # type: ignore[import-not-found]
-        except ImportError as exc:  # pragma: no cover — honest degrade
-            raise PauseError(
+        from core.services.hitl import resume_token
+    except ImportError as exc:  # pragma: no cover — honest degrade
+        raise PauseError(
                 "HITL resume-token module unavailable (core package not installed) — "
                 "pause/resume is fail-closed in this deployment"
             ) from exc

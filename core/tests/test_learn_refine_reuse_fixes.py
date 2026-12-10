@@ -133,7 +133,7 @@ def test_experience_promotion_fires_on_meta_nested_hits(
 
 
 def test_onboarding_signal_records_real_evolution_signal(tmp_loop_store) -> None:
-    from api.routes.onboarding import OnboardingSignalRequest, record_onboarding_signal
+    from core.api.routes.onboarding import OnboardingSignalRequest, record_onboarding_signal
 
     out = asyncio.run(
         record_onboarding_signal(
@@ -146,7 +146,7 @@ def test_onboarding_signal_records_real_evolution_signal(tmp_loop_store) -> None
 
 
 def test_onboarding_plan_records_intent_and_stays_honest(tmp_loop_store) -> None:
-    from api.routes.onboarding import OnboardingPlanRequest, build_onboarding_plan
+    from core.api.routes.onboarding import OnboardingPlanRequest, build_onboarding_plan
 
     out = asyncio.run(
         build_onboarding_plan(OnboardingPlanRequest(declared_goal="learn the product"))
@@ -159,8 +159,8 @@ def test_onboarding_plan_records_intent_and_stays_honest(tmp_loop_store) -> None
 
 
 def test_preferences_upsert_records_adaptive_signal(tmp_loop_store) -> None:
-    from api.routes import preferences as pref_mod
-    from api.routes.preferences import PreferenceUpdate, upsert_preferences
+    from core.api.routes import preferences as pref_mod
+    from core.api.routes.preferences import PreferenceUpdate, upsert_preferences
 
     async def _noop_publish(*_a, **_k) -> None:
         return None
@@ -307,7 +307,7 @@ def test_run_learning_loop_end_to_end(tmp_path: Path) -> None:
 
 def test_admin_learning_run_falls_back_to_decision_store(monkeypatch: pytest.MonkeyPatch) -> None:
     """Empty decisions body → mine from the decision store (refine input link)."""
-    from api.routes import admin_learning as al
+    from core.api.routes import admin_learning as al
 
     captured: dict = {}
 
