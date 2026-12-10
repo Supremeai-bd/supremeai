@@ -67,7 +67,9 @@ def rerun_held_landing(repo: str, pr_num: int, checks: list[dict[str, Any]], dry
     run_id, job_id = held
     if not dry:
         subprocess.check_call(  # nosec B603 B607 - static list-argv gh invocation, shell=False
-            ["gh", "run", "rerun", run_id, "--job", job_id, "--repo", f"Supremeai-bd/{repo}"],
+            # বাংলা (২০২৬-১২-১০): `gh run rerun <run> --job <id>` gh-তে অবৈধ ("specify only one of <run-id> or
+            # --job") — আগে প্রতিটি gate/landing wake নীরবে ব্যর্থ হয়ে full rerun-এ পড়ত। job id-ই যথেষ্ট।
+            ["gh", "run", "rerun", "--job", job_id, "--repo", f"Supremeai-bd/{repo}"],
             stdout=subprocess.DEVNULL, timeout=20,
         )
     print(f"::notice::Auto-wake: Rank-1 PR {repo}#{pr_num} (run {run_id}) সবুজ ছিল — landing gate rerun → merge।")

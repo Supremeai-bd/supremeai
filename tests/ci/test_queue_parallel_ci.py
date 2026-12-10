@@ -132,7 +132,7 @@ def _wake(monkeypatch, state, checks):
 def test_wake_reruns_only_the_held_landing_gate_when_a_green_pr_reaches_rank1(monkeypatch, merge):
     woken, calls = _wake(monkeypatch, "CLEAN", _checks(merge=merge))
     assert woken == [7]
-    assert calls == [["gh", "run", "rerun", "555", "--job", "777", "--repo", "Supremeai-bd/supremeai"]]
+    assert calls == [["gh", "run", "rerun", "--job", "777", "--repo", "Supremeai-bd/supremeai"]]
 
 
 def test_a_behind_held_pr_is_updated_first_not_landed_on_a_stale_base(monkeypatch):
