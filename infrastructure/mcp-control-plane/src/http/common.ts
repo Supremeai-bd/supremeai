@@ -34,6 +34,22 @@ export function readUtf8Body(req: IncomingMessage, onEnd: (body: string) => void
   req.on("end", () => onEnd(body));
 }
 
+/**
+ * বাংলা: POST body → JSON অবজেক্ট, এক জায়গায়। `/clients`, `/tenants` আর
+ * `/agent-identities` — তিনটিই একই preamble লিখত (jscpd exact-clone guard
+ * ধরেছিল)। ভুল/খালি body মানে সবসময় `{}`; ফিল্ড-যাচাই caller-এর দায়িত্ব।
+ */
+export function readJsonObjectBody(body: string): Record<string, unknown> {
+  const parsed = JSON.parse(body || "{}") as unknown;
+  return typeof parsed === "object" && parsed !== null ? (parsed as Record<string, unknown>) : {};
+}
+
+/** বাংলা: `name` বাধ্যতামূলক ও খালি-নয় — তিনটি তৈরি-route-এর সাধারণ শর্ত। */
+export function requireTrimmedName(input: Record<string, unknown>): string {
+  if (typeof input.name !== "string" || !input.name.trim()) throw new Error("name is required");
+  return input.name.trim();
+}
+
 export function requestPath(req: IncomingMessage): string {
   return new URL(req.url ?? "/", `http://${req.headers.host || "localhost"}`).pathname;
 }

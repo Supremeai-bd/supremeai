@@ -8,7 +8,7 @@
 import { withTimestamp } from "../lib/timestamps.js";
 import { countClientsByTenant, listClients } from "../policy/client-registry.js";
 import { activateTenant, createTenant, getTenant, listTenants, rotateTenantAdminToken, suspendTenant, updateTenant } from "../tenancy/tenant.registry.js";
-import { type RouteContext, readUtf8Body } from "./common.js";
+import { type RouteContext, readUtf8Body, readJsonObjectBody, requireTrimmedName } from "./common.js";
 
 export async function handleTenantRoutes(ctx: RouteContext): Promise<boolean> {
   const { req, res, url, tenantId, isGlobalAdmin } = ctx;
@@ -24,22 +24,22 @@ export async function handleTenantRoutes(ctx: RouteContext): Promise<boolean> {
   if (url === "/tenants" && req.method === "POST") {
     readUtf8Body(req, (body) => {
       try {
-        const input = JSON.parse(body || "{}");
-        if (typeof input.name !== "string" || !input.name.trim()) throw new Error("name is required");
+        const input = readJsonObjectBody(body);
+        const name = requireTrimmedName(input);
         const ownerEmail = typeof input.ownerEmail === "string" && input.ownerEmail.trim()
           ? input.ownerEmail.trim()
-          : `${input.name.trim().toLowerCase().replace(/[^a-z0-9]/g, "")}@tenant.supremeai.local`;
+          : `${name.toLowerCase().replace(/[^a-z0-9]/g, "")}@tenant.supremeai.local`;
         const limits = {
           ...(typeof input.maxClients === "number" && input.maxClients > 0 ? { maxClients: input.maxClients } : {}),
           ...(typeof input.maxToolsPerMinute === "number" && input.maxToolsPerMinute > 0 ? { maxToolsPerMinute: input.maxToolsPerMinute } : {}),
         };
         const result = createTenant({
-          name: input.name.trim(),
+          name,
           ownerEmail,
           type: input.type === "admin" ? "admin" : "customer",
-          description: input.description,
+          description: input.description as string | undefined,
           limits,
-          plan: input.plan,
+          plan: input.plan as "enterprise" | "pro" | undefined,
         });
         res.writeHead(201, { "Content-Type": "application/json", "Cache-Control": "no-store" });
         res.end(JSON.stringify(withTimestamp(result)));
