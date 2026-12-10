@@ -25571,18 +25571,6 @@
     },
     {
       "capability_signals": [
-        "browser",
-        "memory"
-      ],
-      "classification": "human_review",
-      "entrypoints": [
-        "main"
-      ],
-      "kind": "py",
-      "path": "scripts/advanced_analysis/test_coverage_gap_mapper.py"
-    },
-    {
-      "capability_signals": [
         "health"
       ],
       "classification": "dormant_or_dynamic",
@@ -26092,6 +26080,15 @@
       ],
       "kind": "py",
       "path": "scripts/ci/boundary_sanitization_guard.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "scripts/ci/bounded_pr_recovery.py"
     },
     {
       "capability_signals": [],
@@ -27391,6 +27388,7 @@
     },
     {
       "capability_signals": [
+        "browser",
         "capability",
         "health",
         "memory"
@@ -28058,8 +28056,7 @@
     {
       "capability_signals": [
         "dispatch",
-        "mcp",
-        "memory"
+        "mcp"
       ],
       "classification": "human_review",
       "entrypoints": [
@@ -28379,18 +28376,6 @@
       "path": "scripts/eval/feedback_to_eval.py"
     },
     {
-      "capability_signals": [
-        "execute",
-        "memory"
-      ],
-      "classification": "human_review",
-      "entrypoints": [
-        "main"
-      ],
-      "kind": "py",
-      "path": "scripts/fixes/fix_sync_supabase_await.py"
-    },
-    {
       "capability_signals": [],
       "classification": "human_review",
       "entrypoints": [],
@@ -28429,16 +28414,6 @@
       ],
       "kind": "py",
       "path": "scripts/governance/lint_plans.py"
-    },
-    {
-      "capability_signals": [
-        "execute",
-        "health"
-      ],
-      "classification": "human_review",
-      "entrypoints": [],
-      "kind": "js",
-      "path": "scripts/k6/load_test.js"
     },
     {
       "capability_signals": [],
@@ -28526,9 +28501,37 @@
         "health"
       ],
       "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "scripts/lib/codebase_introspect.py"
+    },
+    {
+      "capability_signals": [
+        "browser",
+        "health"
+      ],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "scripts/lib/introspect_checks.py"
+    },
+    {
+      "capability_signals": [
+        "health"
+      ],
+      "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
       "path": "scripts/lib/render_client.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "scripts/lib/smart_common.py"
     },
     {
       "capability_signals": [],
@@ -28577,15 +28580,6 @@
       ],
       "kind": "py",
       "path": "scripts/monitoring/free_tier_watch.py"
-    },
-    {
-      "capability_signals": [
-        "browser"
-      ],
-      "classification": "human_review",
-      "entrypoints": [],
-      "kind": "js",
-      "path": "scripts/monitoring/superai_console_capture.js"
     },
     {
       "capability_signals": [
@@ -28928,6 +28922,17 @@
       "path": "scripts/quality/regression_scanner.py"
     },
     {
+      "capability_signals": [
+        "health"
+      ],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "scripts/quality/script_health_auditor.py"
+    },
+    {
       "capability_signals": [],
       "classification": "human_review",
       "entrypoints": [
@@ -29133,5 +29138,5 @@
   ],
   "schema_version": "2.0",
   "source": "main",
-  "source_file_count": 3198
+  "source_file_count": 3199
 }
