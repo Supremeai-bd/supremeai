@@ -36,7 +36,7 @@ __all__ = [
     "get_signing_secret",
 ]
 
-LIVE_TOKEN_PREFIX = "lv1."
+LIVE_TOKEN_PREFIX = "lv1."  # nosec B105 - token version prefix constant, not a credential value
 DEFAULT_TTL_SECONDS = 300  # spec: signed short-lived token (5 minutes)
 
 

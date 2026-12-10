@@ -137,7 +137,8 @@ class GeminiCookieEngine(GeminiCookieVaultMixin):
                                 part0 = cand0[1][0]
                                 if isinstance(part0, str) and len(part0) > len(best_text):
                                     best_text = part0
-            except Exception:
+            except Exception:  # noqa: BLE001 - one malformed stream line must not abort the parse
+                logger.debug("gemini: skipping malformed stream line")
                 continue
         return best_text.strip()
 

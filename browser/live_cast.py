@@ -244,7 +244,7 @@ async def _send_error(websocket: WebSocket, message: str) -> None:
     try:
         await websocket.send_json({"type": "error", "message": message})
     except Exception:  # noqa: BLE001 — socket may already be gone
-        pass
+        logger.debug("live_cast: error frame undeliverable (socket already closed)")
 
 
 @router.websocket("/ws/sessions/{session_id}")
