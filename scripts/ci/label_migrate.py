@@ -149,13 +149,51 @@ def apply_change(change: Change, repo: str) -> None:
             raise RuntimeError(f"remove {name} from #{change.number} failed: {result.stderr.strip()[:200]}")
 
 
+def run_self_test() -> int:
+    """বাংলা: নেটওয়ার্ক ছাড়া পরিকল্পনার তিনটি দাবি প্রমাণ — CI-তে এটাই চলে।
+
+      ১. পরিকল্পনা **fixpoint**: প্রয়োগের পর আর কোনো conflict থাকে না।
+      ২. **Idempotent**: ইতিমধ্যে ঠিক করা সেটে পরিকল্পনা খালি (দ্বিতীয় রান নিরাপদ)।
+      ৩. retired নাম কখনো *যোগ* হয় না — কেবল সরে, আর ক্যানন থাকে।
+    """
+    policy = Policy.load()
+    broken = [{"number": 1, "labels": ["has-pr", "status:unclaimed", "P1-major", "P1-high", "type:bug"]}]
+    changes = plan_changes(policy, broken)
+    updated = set(broken[0]["labels"])
+    for change in changes:
+        updated -= set(change.remove)
+        updated |= set(change.add)
+    remaining = [v for v in evaluate(policy, 1, sorted(updated)) if v.kind == "conflict"]
+    failures = []
+    if remaining:
+        failures.append(f"not a fixpoint: {[v.as_line() for v in remaining]}")
+    if plan_changes(policy, [{"number": 1, "labels": sorted(updated)}]):
+        failures.append("second run still proposes changes (not idempotent)")
+    added = {name for change in changes for name in change.add}
+    if "P1-major" in added:
+        failures.append("a retired name was added instead of removed")
+    if not all(change.reason for change in changes):
+        failures.append("a change carries no reason")
+    if failures:
+        for failure in failures:
+            print(f"❌ {failure}", file=sys.stderr)
+        return 1
+    print(f"✅ label_migrate self-test: {len(changes)} change(s) form a reasoned fixpoint")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Migrate contradictory labels (#2049) — dry-run by default")
     parser.add_argument("--repo", default=DEFAULT_REPO)
     parser.add_argument("--apply", action="store_true", help="actually write (default: dry-run)")
     parser.add_argument("--only", help="limit to one rule (alias-duplicate, has-pr-implies-not-unclaimed, …)")
     parser.add_argument("--json", type=Path, help="write the plan here")
+    parser.add_argument("--self-test", action="store_true",
+                        help="hermetic: prove the plan is a fixpoint and idempotent (no network)")
     args = parser.parse_args(argv)
+
+    if args.self_test:
+        return run_self_test()
 
     try:
         policy = Policy.load()

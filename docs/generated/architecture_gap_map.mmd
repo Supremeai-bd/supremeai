@@ -23,6 +23,18 @@ flowchart TD
         @__github/actions/setup-playwright/action__yml["@.github/actions/setup-playwright/action.yml"]
         @__github/actions/sync-pr-queue/action__yml["@.github/actions/sync-pr-queue/action.yml"]
         @__github/constitution/rules__yml["@.github/constitution/rules.yml"]
+        @__github/workflows/_cd-deploy__yml["@.github/workflows/_cd-deploy.yml"]
+        @__github/workflows/_cd-rollback__yml["@.github/workflows/_cd-rollback.yml"]
+        @__github/workflows/_ci-mirror-sync__yml["@.github/workflows/_ci-mirror-sync.yml"]
+        @__github/workflows/_ci-ops-sync__yml["@.github/workflows/_ci-ops-sync.yml"]
+        @__github/workflows/_ci-queue-ops__yml["@.github/workflows/_ci-queue-ops.yml"]
+        @__github/workflows/_nightly-audits__yml["@.github/workflows/_nightly-audits.yml"]
+        @__github/workflows/_nightly-db-security__yml["@.github/workflows/_nightly-db-security.yml"]
+        @__github/workflows/_nightly-governance__yml["@.github/workflows/_nightly-governance.yml"]
+        @__github/workflows/_nightly-hygiene__yml["@.github/workflows/_nightly-hygiene.yml"]
+        @__github/workflows/_nightly-monitors__yml["@.github/workflows/_nightly-monitors.yml"]
+        @__github/workflows/_nightly-registries__yml["@.github/workflows/_nightly-registries.yml"]
+        @__github/workflows/_nightly-tests__yml["@.github/workflows/_nightly-tests.yml"]
         @__github/workflows/codeql-weekly__yml["@.github/workflows/codeql-weekly.yml"]
         @__github/workflows/cross-repo-issue-sync__yml["@.github/workflows/cross-repo-issue-sync.yml"]
         @__github/workflows/db-backup__yml["@.github/workflows/db-backup.yml"]
@@ -100,7 +112,7 @@ flowchart TD
         core__ai_routing["core.ai_routing · 1 modules"]
         core__alembic_migrations["core.alembic_migrations · 42 modules"]
         core__analyze_coverage["core.analyze_coverage · 1 modules"]
-        core__api["core.api · 225 modules"]
+        core__api["core.api · 231 modules"]
         core__api_key_vault["core.api_key_vault · 1 modules"]
         core__app["core.app · 1 modules"]
         core__app_builder["core.app_builder · 1 modules"]
@@ -260,7 +272,7 @@ flowchart TD
         core__retry_handler["core.retry_handler · 1 modules"]
         core__routing["core.routing · 1 modules"]
         core__rules_mutator["core.rules_mutator · 1 modules"]
-        core__runner["core.runner · 1 modules"]
+        core__runner["core.runner · 2 modules"]
         core__runs["core.runs · 15 modules"]
         core__runtime["core.runtime · 7 modules"]
         core__sandbox["core.sandbox · 7 modules"]
@@ -281,7 +293,7 @@ flowchart TD
         core__sentinel_agent["core.sentinel_agent · 1 modules"]
         core__service_container["core.service_container · 1 modules"]
         core__service_registry["core.service_registry · 1 modules"]
-        core__services["core.services · 71 modules"]
+        core__services["core.services · 110 modules"]
         core__shutdown["core.shutdown · 1 modules"]
         core__skill_manager["core.skill_manager · 1 modules"]
         core__skills["core.skills · 21 modules"]
@@ -347,23 +359,23 @@ flowchart TD
         scripts__audit["scripts.audit · 3 modules"]
         scripts__backup["scripts.backup · 4 modules"]
         scripts__billing["scripts.billing · 2 modules"]
-        scripts__ci["scripts.ci · 224 modules"]
+        scripts__ci["scripts.ci · 235 modules"]
         scripts__db["scripts.db · 3 modules"]
         scripts__deploy["scripts.deploy · 4 modules"]
+        scripts__dev["scripts.dev · 1 modules"]
         scripts__devops["scripts.devops · 2 modules"]
         scripts__eval["scripts.eval · 2 modules"]
-        scripts__fixes["scripts.fixes · 1 modules"]
         scripts__git["scripts.git · 3 modules"]
         scripts__governance["scripts.governance · 1 modules"]
         scripts__knowledge["scripts.knowledge · 3 modules"]
-        scripts__lib["scripts.lib · 7 modules"]
+        scripts__lib["scripts.lib · 10 modules"]
         scripts__maintenance["scripts.maintenance · 3 modules"]
         scripts__monitoring["scripts.monitoring · 2 modules"]
         scripts__operations["scripts.operations · 2 modules"]
         scripts__ops["scripts.ops · 25 modules"]
         scripts__orchestrator["scripts.orchestrator · 2 modules"]
         scripts__pre_push_hook["scripts.pre_push_hook · 1 modules"]
-        scripts__quality["scripts.quality · 3 modules"]
+        scripts__quality["scripts.quality · 4 modules"]
         scripts__runtime["scripts.runtime · 1 modules"]
         scripts__scout["scripts.scout · 1 modules"]
         scripts__security["scripts.security · 7 modules"]
@@ -397,6 +409,18 @@ flowchart TD
     @__github/actions/setup-playwright/action__yml --> @__github/actions/setup-playwright/action
     @__github/actions/sync-pr-queue/action__yml --> @__github/actions/sync-pr-queue/action
     @__github/constitution/rules__yml --> @__github/constitution/rules
+    @__github/workflows/_cd-deploy__yml --> @__github/workflows/_cd-deploy
+    @__github/workflows/_cd-rollback__yml --> @__github/workflows/_cd-rollback
+    @__github/workflows/_ci-mirror-sync__yml --> @__github/workflows/_ci-mirror-sync
+    @__github/workflows/_ci-ops-sync__yml --> @__github/workflows/_ci-ops-sync
+    @__github/workflows/_ci-queue-ops__yml --> @__github/workflows/_ci-queue-ops
+    @__github/workflows/_nightly-audits__yml --> @__github/workflows/_nightly-audits
+    @__github/workflows/_nightly-db-security__yml --> @__github/workflows/_nightly-db-security
+    @__github/workflows/_nightly-governance__yml --> @__github/workflows/_nightly-governance
+    @__github/workflows/_nightly-hygiene__yml --> @__github/workflows/_nightly-hygiene
+    @__github/workflows/_nightly-monitors__yml --> @__github/workflows/_nightly-monitors
+    @__github/workflows/_nightly-registries__yml --> @__github/workflows/_nightly-registries
+    @__github/workflows/_nightly-tests__yml --> @__github/workflows/_nightly-tests
     @__github/workflows/codeql-weekly__yml --> @__github/workflows/codeql-weekly
     @__github/workflows/cross-repo-issue-sync__yml --> @__github/workflows/cross-repo-issue-sync
     @__github/workflows/db-backup__yml --> @__github/workflows/db-backup
@@ -445,6 +469,18 @@ flowchart TD
     class @__github/actions/setup-playwright/action__yml live;
     class @__github/actions/sync-pr-queue/action__yml live;
     class @__github/constitution/rules__yml live;
+    class @__github/workflows/_cd-deploy__yml live;
+    class @__github/workflows/_cd-rollback__yml live;
+    class @__github/workflows/_ci-mirror-sync__yml live;
+    class @__github/workflows/_ci-ops-sync__yml live;
+    class @__github/workflows/_ci-queue-ops__yml live;
+    class @__github/workflows/_nightly-audits__yml live;
+    class @__github/workflows/_nightly-db-security__yml live;
+    class @__github/workflows/_nightly-governance__yml live;
+    class @__github/workflows/_nightly-hygiene__yml live;
+    class @__github/workflows/_nightly-monitors__yml live;
+    class @__github/workflows/_nightly-registries__yml live;
+    class @__github/workflows/_nightly-tests__yml live;
     class @__github/workflows/codeql-weekly__yml live;
     class @__github/workflows/cross-repo-issue-sync__yml live;
     class @__github/workflows/db-backup__yml live;
@@ -769,9 +805,9 @@ flowchart TD
     class scripts__ci live;
     class scripts__db live;
     class scripts__deploy live;
+    class scripts__dev live;
     class scripts__devops live;
     class scripts__eval live;
-    class scripts__fixes live;
     class scripts__git live;
     class scripts__governance live;
     class scripts__knowledge live;

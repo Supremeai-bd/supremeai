@@ -111,6 +111,7 @@ GUARDS: list[list[str]] = [
     # nightly reconciliation-এ; এখানে hermetic দুটোই।
     ["python", "scripts/ci/generate_label_policy.py", "--check"],
     ["python", "scripts/ci/label_invariant_guard.py", "--self-test"],
+    ["python", "scripts/ci/label_migrate.py", "--self-test"],
     ["python", "scripts/ci/radar_index_freshness_guard.py", "--check"],
     ["python", "scripts/ci/verdict_plane_age_guard.py", "--self-test"],
     ["python", "scripts/agents/check_loop_contract_parity.py"],
