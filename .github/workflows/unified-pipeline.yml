@@ -203,7 +203,9 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || github.token }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          # বাংলা (R3): payload label শুধু fallback — rerun-এ বাসি থাকে; script PR_NUMBER দিয়ে live label পড়ে।
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           if [ ! -f "scripts/ci/pr_recovery_gate.py" ]; then
             echo 'recovery_mode=false' >> "$GITHUB_OUTPUT"
@@ -689,6 +691,7 @@ jobs:
       - name: Check public export allowlist
         run: python scripts/ci/public_surface_guard.py --manifest scripts/ci/public_surface_manifest.txt
 
+      # বাংলা (P3): PR-এ এটিই একমাত্র fail-closed jscpd gate — governance roster PR lane-এ এটি আর চালায় না।
       - name: Anti-Duplication Regression Guard (Zero New Code Clones)
         run: |
           git fetch origin ${{ github.base_ref || 'main' }}:refs/remotes/origin/${{ github.base_ref || 'main' }} --depth=50
@@ -888,7 +891,9 @@ jobs:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.force_deploy)) && needs.resolve-execution-tier.outputs.is_local_online != 'true' && needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    needs: [resolve-execution-tier, fast-gate, runtime-readiness]
+    # বাংলা (P2): fallback এই job-এর ওপর নির্ভর করে; এটি fast/runtime-এর অপেক্ষা করলে PR-এ (যেখানে এটি
+    # সবসময় skip) Heavy-ও ~৬৭s অকারণে বসে থাকত। তাই এখন fallback-এর মতোই শুধু fatal+guardian।
+    needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
     outputs:
       fallback_allowed: ${{ steps.render-ci.outputs.fallback_allowed }}
       verified_sha: ${{ steps.render-ci.outputs.verified_sha }}
@@ -1169,7 +1174,8 @@ jobs:
   recovery-restore-rank:
     name: "Restore Queue Rank after Failed-Job Recovery"
     if: ${{ always() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.recovery_mode == 'true' && !contains(join(needs.*.result, ','), 'failure') && !contains(join(needs.*.result, ','), 'cancelled') }}
-    needs: [resolve-execution-tier, fast-gate, syntax-and-governance-gate, edge-gateway-gate, codeql, runtime-readiness, render-heavy-gate-fallback]
+    # বাংলা (R2): guardian-preflight/fatal-gate-ও recovery job হতে পারে — verify-কে তাদের ফল দেখতে হবে।
+    needs: [resolve-execution-tier, guardian-preflight, fatal-gate, fast-gate, syntax-and-governance-gate, edge-gateway-gate, codeql, runtime-readiness, render-heavy-gate-fallback]
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
@@ -1211,6 +1217,10 @@ jobs:
           python3 -m pip install --quiet PyYAML==6.0.3
           gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels/hold%3Aci-failed" >/dev/null 2>&1 || true
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue || true
+          # বাংলা (R4): এখানে আলাদা wake লাগে না — এই run শেষ হলে (verify-pr recovery-তে skipped)
+          # pr-queue-controller `wake-rank1-if-skipped` Rank-1-কে rerun করে; Rank≥2 হলে queue-advance-এর
+          # rank-1 label-ই `wake-rank1-on-labeled` জাগায়। rerun-এ recovery-gate live label পড়ে (R3),
+          # hold:ci-failed নেই → পূর্ণ run। এখানে rerun চালালে চলমান run-এর ওপর দ্বিতীয় wake হতো।
 
   verify-pr:
     name: "PR Verification"

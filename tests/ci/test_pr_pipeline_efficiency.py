@@ -651,3 +651,52 @@ def test_main_push_recovers_typed_ci_hold_without_blind_rerun():
     assert "gh run rerun" not in script
     assert "--label \"queue:needs-fix\"" not in script
     assert script.index("--recover-stale-ci") > script.index("done")
+
+
+def _ancestors(jobs: dict, job_id: str) -> set[str]:
+    seen: set[str] = set()
+    stack = list(jobs[job_id].get("needs") or [])
+    while stack:
+        dep = stack.pop()
+        if dep not in seen:
+            seen.add(dep)
+            stack.extend(jobs[dep].get("needs") or [])
+    return seen
+
+
+def test_heavy_battery_never_waits_for_tier1_gates_even_transitively():
+    """বাংলা (P2): Heavy-fallback সরাসরি fatal+guardian-এ বাঁধা ছিল, কিন্তু render-ci job (PR-এ সবসময় skip)
+    fast/runtime-এর অপেক্ষা করত — তাই Heavy ঘুরপথে ~৬৭s বসে থাকত। verify-pr তবু সবার পাস চায়।"""
+    jobs = unified_jobs()
+    tier1 = {"fast-gate", "runtime-readiness", "syntax-and-governance-gate", "edge-gateway-gate", "codeql"}
+    assert not (_ancestors(jobs, "render-heavy-gate-fallback") & tier1)
+    assert tier1 | {"render-heavy-gate-fallback"} <= set(jobs["verify-pr"]["needs"])
+
+
+def test_duplicate_guard_runs_once_per_pr_and_stays_fail_closed():
+    """বাংলা (P3): PR-এ jscpd একবারই — runtime-readiness-এর fail-closed step; roster-এর local-lane
+    (`--allow-missing-engine`, loud-skip) entry PR lane-এ বাদ, local/nightly lane-এ থাকে।"""
+    import os
+    from scripts.ci import run_all_guards
+
+    steps = [s for s in unified_jobs()["runtime-readiness"]["steps"] if "detect_new_duplicates.py" in str(s.get("run", ""))]
+    assert len(steps) == 1 and "--allow-missing-engine" not in steps[0]["run"] and "--max-new 0" in steps[0]["run"]
+    entry = ["python", "scripts/ci/detect_new_duplicates.py", "--allow-missing-engine"]
+    assert entry in run_all_guards.GUARDS and entry in run_all_guards.PR_GATE_DEDICATED
+    env = dict(os.environ, GITHUB_EVENT_NAME="pull_request")
+    assert run_all_guards.is_pr_lane(env) and not run_all_guards.is_pr_lane({"GITHUB_EVENT_NAME": "schedule"})
+
+
+def test_pr_lane_roster_listing_omits_only_the_dedicated_duplicate_entry(monkeypatch, capsys):
+    from scripts.ci import run_all_guards
+
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
+    run_all_guards.main(["--fast", "--no-path-filter", "--list"])
+    nightly = capsys.readouterr().out.splitlines()
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    run_all_guards.main(["--fast", "--no-path-filter", "--list"])
+    pr = capsys.readouterr().out.splitlines()
+    dropped = set(nightly) - set(pr)
+    assert dropped <= {"python scripts/ci/detect_new_duplicates.py --allow-missing-engine",
+                       "python scripts/ops/generate_script_index.py --check"}
+    assert "python scripts/ci/detect_new_duplicates.py --allow-missing-engine" in dropped
