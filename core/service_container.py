@@ -295,10 +295,13 @@ def _get_service_attr(name: str) -> Any:
         if hasattr(reg, "get") and name in reg._services:
             # Return the service factory, not the instance
             try:
-                loop = asyncio.get_event_loop()
-                if loop.is_running():
-                    # In async context, return the service
-                    return reg._instances.get(name)
+                # বাংলা (P1-২): `get_event_loop()` sync পাথে লুপ সেট না থাকলে
+                # ৩.১৪-এ RuntimeError ছোড়ে; `get_running_loop()` ঠিক এই প্রশ্নটাই
+                # স্পষ্টভাবে উত্তর দেয় ("এখন কি লুপ চলছে?") — না চললে RuntimeError,
+                # যেটা নিচের `except` ইতিমধ্যেই সামলায়।
+                asyncio.get_running_loop()
+                # In async context, return the service
+                return reg._instances.get(name)
             except asyncio.CancelledError:
                 raise
             except Exception as e:

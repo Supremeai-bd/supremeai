@@ -76,7 +76,11 @@ def _router_drops() -> dict | None:
     """
     try:
         from core.api import routers as routers_module
-    except Exception:  # noqa: BLE001 — health probe কখনো crash করবে না
+    except Exception as exc:  # noqa: BLE001 — health probe কখনো crash করবে না
+        # বাংলা: নীরব `return` নয় — ``test_no_silent_exception_swallow`` (issue #1743
+        # শ্রেণি) ঠিক এই প্যাটার্নটাই ধরে। "কোনো ড্রপ নেই" বনাম "জানা যায়নি"-র
+        # পার্থক্য ডিবাগে জরুরি, তাই অন্তত ডিবাগ-লগ রাখি।
+        logger.debug("router_drops unavailable (registration module missing): %s", exc)
         return None
     value = getattr(routers_module, "router_drops", None)
     return value if isinstance(value, dict) else None

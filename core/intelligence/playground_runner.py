@@ -78,7 +78,7 @@ class PlaygroundRunner:
 
     async def _run_candidate(self, candidate: PlaygroundCandidate) -> PlaygroundResult:
         """বাংলা মন্তব্য: একটি candidate আসল স্যান্ডবক্সে চালানো + deterministic score।"""
-        started = asyncio.get_event_loop().time()
+        started = asyncio.get_running_loop().time()
         executed = False
         ok = False
         output = ""
@@ -123,7 +123,7 @@ class PlaygroundRunner:
         elif executed:
             score = _W_SUCCESS / 2.0
 
-        elapsed_ms = (asyncio.get_event_loop().time() - started) * 1000.0
+        elapsed_ms = (asyncio.get_running_loop().time() - started) * 1000.0
         return PlaygroundResult(
             label=candidate.label,
             executed=executed,

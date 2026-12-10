@@ -268,6 +268,19 @@ filterwarnings = [
 
 ## P1-২. sync ফাংশনে `asyncio.get_event_loop()` — ৩.১৪-এ RuntimeError
 
+> **অবস্থা: ✅ ঠিক হয়েছে (২০২৬-১২-০৯)।** প্রমাণ আগে অনুমান ছিল, এখন মাপা:
+> লুপ-বিহীন থ্রেডে `SafeSSEGenerator(...)` ঠিক `RuntimeError: There is no current
+> event loop in thread 'Thread-1'` দিত। চারটি sync-ঝুঁকিপূর্ণ সাইট ঠিক করা হয়েছে:
+> `stream_chat_sse.__init__` ও `optimized_redis_client`-এর সার্কিট-ব্রেকার এখন
+> `time.monotonic()` (ঘড়ির জন্য লুপই দরকার নেই), `service_container._get_service_attr`
+> এখন `get_running_loop()`, আর `intent_router_v2.route_sync` এখন "লুপ চলছে কি?"
+> প্রশ্নের উত্তর দিয়ে regex-পথ বা `asyncio.run()` বেছে নেয়। async-পথের ১৭টি
+> `get_event_loop()`-ও `get_running_loop()`-এ রূপান্তরিত (ডিটেক্টর `core/pyerrorfix/`
+> ইচ্ছাকৃতভাবে অপরিবর্তিত — তার কাজই পুরনো প্যাটার্ন শনাক্ত করা)।
+> প্রমাণ: `core/tests/core/test_no_sync_event_loop_dependency.py` (৫ টেস্ট; পুরনো কোডে
+> ৩টি ব্যর্থ, ফিক্সে পাস) — একটি AST-স্ক্যানও আছে যা ভবিষ্যতে sync ফাংশনে
+> `get_event_loop()` ঢুকলে CI লাল করবে।
+
 ```
 asyncio.get_event_loop() — sync ফাংশনে (ঝুঁকি): 5 | async-এ: 18
   core/intent_router_v2.py:381          route_sync
@@ -384,6 +397,7 @@ sys.path.insert/append → 39 জায়গা
 | P0-৫ (টুলিং) | `--prune-stale` — স্টেল এন্ট্রি আসলে মুছে যায় | `tests/ci/test_full_suite_ratchet_gate.py` ৩টি নতুন টেস্ট |
 | P0-৫ (unique fail) | `test_pubsub_unavailable` google-নিরপেক্ষ (হার্মেটিক) | google ব্লক করা প্রসেসেও ৩১/৩১ পাস |
 | P0-১ (র্যাচেট) | নতুন গার্ড: lock ↔ pyproject ↔ আমদানি সমতা + অঘোষিত-আমদানি র্যাচেট | `scripts/ci/manifest_parity_guard.py`, `tests/ci/test_manifest_parity_guard.py` (১৮ টেস্ট), ১৪০/১৪০ গার্ড |
+| P1-২ (`get_event_loop`) | ৪টি sync সাইট লুপ-নিরপেক্ষ; AST-স্ক্যান গার্ড | `test_no_sync_event_loop_dependency.py` (৫), ৪৪৭ পাস |
 | P0-৬ (হ্যাং) | SSE `[DONE]`-গ্যারান্টি, ব্যর্থ সেশন `failed`, ডিসকানেক্টে সত্যিকারের বাতিল, `timeout = 300` | `gateway/tests` ১৬মিন → **৬২s**; ৩+৫ নতুন টেস্ট; ১৯৭১ পাস |
 
 বাকি (এখনো করা হয়নি): P0-১ ডিপ-ফাঁক, P0-২ ভার্সন-ম্যাট্রিক্স, P0-৪ nightly লাল,
