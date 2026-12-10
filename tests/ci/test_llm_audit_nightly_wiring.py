@@ -12,7 +12,8 @@ def test_existing_daily_key_arm_owns_bounded_audit_and_history():
     data = nightly_workflow(loader=yaml.BaseLoader)
     job = data["jobs"]["daily-key-health-sweep"]
     assert "refs/heads/main" in job["if"]
-    assert "0 21 * * *" in job["if"]
+    assert "github.event_name == 'schedule'" in job["if"]
+    assert "0 21 * * *" not in job["if"]
     assert ",daily-key-health-sweep," in job["if"]
     steps = job["steps"]
     audit = next(

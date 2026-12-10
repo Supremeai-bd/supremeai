@@ -68,7 +68,7 @@ jobs:
   rate-limit-trend:
     name: 📊 Rate Limit Trend Snapshot (daily)
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_rate_limit_trend == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',rate-limit-trend,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
+      (github.event_name == 'workflow_dispatch' && (inputs.run_rate_limit_trend == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',rate-limit-trend,')))) || (github.event_name == 'schedule')
     concurrency:
       group: rate-limit-monitor
       cancel-in-progress: false
@@ -203,7 +203,7 @@ jobs:
   stale-mutex:
     # Recovery only; Tower's always-on watchdogs own normal claim expiry (#1435) and stale-hold release.
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_stale_mutex == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',stale-mutex,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
+      (github.event_name == 'workflow_dispatch' && (inputs.run_stale_mutex == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',stale-mutex,')))) || (github.event_name == 'schedule')
     concurrency:
       group: issue-lifecycle-state
       cancel-in-progress: false
@@ -259,7 +259,7 @@ jobs:
 
   live-smoke:
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_live_smoke == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',live-smoke,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
+      (github.event_name == 'workflow_dispatch' && (inputs.run_live_smoke == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',live-smoke,')))) || (github.event_name == 'schedule')
     concurrency:
       group: qa-live-smoke
       cancel-in-progress: false
@@ -285,7 +285,7 @@ jobs:
   daily-key-health-sweep:
     name: Daily Key Health Sweep
     if: >-
-      github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') ||
+      github.ref == 'refs/heads/main' && ((github.event_name == 'schedule') ||
       (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',daily-key-health-sweep,'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -347,7 +347,7 @@ jobs:
   db-retention:
     name: 🗑️ DB Retention Prune (logs + learning store)
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_db_retention == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',db-retention,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
+      (github.event_name == 'workflow_dispatch' && (inputs.run_db_retention == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',db-retention,')))) || (github.event_name == 'schedule')
     concurrency:
       group: db-retention
       cancel-in-progress: false
@@ -461,7 +461,7 @@ jobs:
     name: 🌿 Branch Retention Cleanup
     # #67 Tier 1: daily storage tidy (was Mon weekly)
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_branch_retention == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',branch-retention,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
+      (github.event_name == 'workflow_dispatch' && (inputs.run_branch_retention == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',branch-retention,')))) || (github.event_name == 'schedule')
     concurrency:
       group: branch-retention-cleanup
       cancel-in-progress: false
@@ -525,7 +525,7 @@ jobs:
 
   workflow-runs-retention:
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_workflow_runs_retention == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',workflow-runs-retention,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
+      (github.event_name == 'workflow_dispatch' && (inputs.run_workflow_runs_retention == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',workflow-runs-retention,')))) || (github.event_name == 'schedule')
     name: 🧹 Workflow Runs Retention & Purge
     concurrency:
       group: nightly-ops-workflow-runs-retention

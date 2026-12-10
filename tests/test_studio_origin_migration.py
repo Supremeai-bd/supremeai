@@ -214,7 +214,8 @@ def test_quick_liveness_only_calls_the_two_cheap_routes(monkeypatch, capsys):
 def test_full_health_belongs_to_the_daily_arm_not_unified():
     daily = nightly_workflow()['jobs']['daily-10am-bdt-health-report']
     quick = unified_jobs()['service-health']
-    assert "github.event.schedule == '0 21 * * *'" in daily['if']
+    assert "github.event_name == 'schedule'" in daily['if']
+    assert "github.event.schedule == '0 21 * * *'" not in daily['if']
     assert any('--pipeline-snapshot' in step.get('run', '') for step in daily['steps'])
     assert any('--quick-liveness' in step.get('run', '') for step in quick['steps'])
     assert not any('--pipeline-snapshot' in step.get('run', '') for step in quick['steps'])

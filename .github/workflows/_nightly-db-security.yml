@@ -50,7 +50,7 @@ jobs:
     # Cron-pinned (repo convention) + opt-in on dispatch. Reuses run_db_pool_health
     # because the workflow is at GitHub's 25-input workflow_dispatch limit.
     if: >-
-      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_db_pool_health == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',db-schema-contract,'))))
+      (github.event_name == 'schedule') || (github.event_name == 'workflow_dispatch' && (inputs.run_db_pool_health == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',db-schema-contract,'))))
     concurrency:
       group: nightly-ops-db-schema-contract
       cancel-in-progress: false
@@ -190,7 +190,7 @@ jobs:
     # which surfaced as a run with ZERO jobs on both push and schedule. Keep this
     # job reachable without an input so the count can never be exceeded again.
     if: >-
-      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',guard-roster,')))
+      (github.event_name == 'schedule') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',guard-roster,')))
     name: "🛡️ Guard Roster (full, nightly)"
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -292,7 +292,7 @@ jobs:
   silent-error:
     # #67 Tier 2: weekly Sun off-peak (was Mon)
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_silent_error == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',silent-error,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',silent-error,'))))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_silent_error == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',silent-error,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',silent-error,'))))
     name: 🤫 Silent Error Scan
     runs-on: ubuntu-24.04
     steps:
