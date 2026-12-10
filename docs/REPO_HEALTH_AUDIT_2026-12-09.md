@@ -451,7 +451,37 @@ sys.path.insert/append → 39 জায়গা
 
 উদাহরণ: `core/api/routes/admin.py:13` → `from admin.god import AdminGodLayer`. এটা শুধু `PYTHONPATH=/opt` বা `sys.path.insert`-এর কারণে চলে। যেকোনো রিফ্যাক্টর (ডিরেক্টরি সরানো, নতুন এন্ট্রি-পয়েন্ট, টুলিং)`ImportError` দেবে — আর `optional=True`-এর কারণে (P0-৩) সেটা **নীরব** হবে।
 
-## P1-৬. কভারেজ গেট: দাবি বনাম বাস্তব
+## P1-৬. কভারেজ গেট: দাবি বনাম বাস্তব — **✅ ঠিক (PR-লেনে এখন সত্যিই গেট চলে)**
+
+> **অবস্থা (২০২৬-১২-০৯):** সমস্যাটি ছিল দ্বিমুখী, আর দ্বিতীয় দিকটাই বিপজ্জনক:
+>
+> * **দিক ১ — গেট PR-এ চলত না:** `--cov` ছিল শুধু nightly-তে, তাই কভারেজ
+>   রিগ্রেশন PR-এ অদৃশ্য থেকে পরদিন সকালে ধরা পড়ত।
+> * **দিক ২ — শুধু `--cov` যোগ করলে গেট প্রতি PR-এ লাল হত:** policy-র ফ্লোর
+>   (critical 76 / important 59 / overall 57) মাপা হয় **nightly union**-এ
+>   (~৮৬k টেস্ট)। অথচ PR battery = `config/ci/pr-battery.args` (~৫১ ফাইল), সেটি
+>   দিয়ে **আমি এই শাখায় নিজে মেপেছি**: critical **৩৩.৩৮%** (৩,২৭২/৯,৮০২,
+>   ৮৩ ফাইল), important **২৪.৮৭%** (১০,৬৮৪/৪২,৯৬৬, ৪৬৮ ফাইল), overall
+>   **২১.৯৩%** (১,১৪৩ ফাইল measured)। অর্থাৎ ওই ফ্লোর PR-এ *কখনোই* পূরণ হত না —
+>   যে গেট কখনো পাস করে না, সেটি গেট নয়, শুধু লাল আলো।
+>
+> **ঠিক:** `scripts/ci/coverage_policy.yaml`-এ নতুন `pr_lane:` ফ্লোর (overall 20
+> · critical 32 · important 23 — মাপা মানের সামান্য নিচে), আর
+> `coverage_quality_gate.py --profile pr-lane`। nightly-র উঁচু ফ্লোর **অপরিবর্তিত**
+> (76/59/57 — নিচে নামানো হয়নি; সেটাই হত সবচেয়ে সহজ কিন্তু সবচেয়ে ক্ষতিকর "ঠিক")।
+> `unified-pipeline.yml`-এর Tier 2 জব (`render-heavy-gate-fallback`, যেটি সত্যিই
+> চলে) এখন `--cov=core --cov-config=core/.coveragerc`-সহ ব্যাটারি চালায় এবং
+> `if: always()`-এ গেট চালায়। **প্রমাণ:** আসল মাপা coverage.json দিয়ে —
+> nightly প্রোফাইল → FAIL (33.38 < 76), pr-lane প্রোফাইল → PASS (33.38 ≥ 32,
+> 24.87 ≥ 23, 21.93 ≥ 20)। `tests/ci/test_coverage_pr_lane.py` (১০ টেস্ট) পিন
+> করে: pr_lane ফ্লোর nightly-র চেয়ে কম, প্রোফাইল সত্যিই আলাদা ফ্লোর ব্যবহার করে,
+> pr_lane ব্লক মুছে দিলে fail-closed (exit 2, নীরব fallback নয়), আসল রিগ্রেশন
+> (critical 10%) লাল হয়, Tier 2 ওয়্যারিং আছে, আর nightly অপরিবর্তিত।
+>
+> বাকি ঝুঁকি (জানি, করিনি): pr-lane ফ্লোর এখন **মাপা মানের ঠিক নিচে** — অর্থাৎ
+> আজ থেকে রিগ্রেশন ধরা পড়বে, কিন্তু absolute কভারেজ কম। র্যাম্প (32 → 40 → 50)
+> পরের ধাপ, প্রতিবার নতুন মাপ দিয়ে।
+
 
 - `scripts/ci/coverage_policy.yaml` থ্রেশহোল্ড `overall 57 / critical 76 / important 59`।
 - কিন্তু `core/.coveragerc`-এ `fail_under` **নেই**, আর এই গেট শুধু nightly-তে চলে — কোনো PR-এ `--cov` চলে না (`grep` → ০ হিট)।
