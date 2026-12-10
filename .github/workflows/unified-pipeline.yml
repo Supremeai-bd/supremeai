@@ -260,7 +260,10 @@ jobs:
             # বাংলা: fold-conflict-ও নতুন revision-এ পুনর্যাচাই পায়; owner/manual hold সরে না।
             # বাংলা (#2075/C1): লেবেল-মুছার একমাত্র পথ canonical sync script (#2049 I/O, SSOT axis
             # variant সহ); workflow-তে inline label-mutation command এখানে আর নেই। best-effort exit 0।
-            python3 scripts/ci/sync_pr_queue_labels.py --clear-recovery-labels "$PR_NUMBER" --repo "${GITHUB_REPOSITORY#*/}"
+            # বাংলা: rollout-সেতু — trusted base (main) এখনো clear-recovery-labels না থাকলে skip।
+            if grep -q 'clear-recovery-labels' scripts/ci/sync_pr_queue_labels.py; then
+              python3 scripts/ci/sync_pr_queue_labels.py --clear-recovery-labels "$PR_NUMBER" --repo "${GITHUB_REPOSITORY#*/}"
+            fi
           fi
           rc=0
           # বাংলা (#2046): Rank-1 নয় এমন সুস্থ PR-ও full CI পায় (exit 3) — merge শুধু Rank 1-এ (Rank-1 Landing
