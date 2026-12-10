@@ -378,6 +378,7 @@ jobs:
             --pytest-rc "$(cat /tmp/fs_core_tests.rc)" \
             --pytest-rc "$(cat /tmp/fs_gateway.rc)" \
             --pytest-rc "$(cat /tmp/fs_tests.rc)" \
+            --prune-stale \
             --write-current /tmp/full-suite-current.json \
             --flaky-quarantine scripts/ci/flaky_quarantine.json \
             --classify-flaky "python -m pytest" \

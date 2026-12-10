@@ -31,6 +31,10 @@ DIST_TO_IMPORT: dict[str, str] = {
     "google-auth": "google.oauth2", "infisical-python": "infisical_client",
     "opentelemetry-api": "opentelemetry", "opentelemetry-sdk": "opentelemetry",
     "sentry-sdk": "sentry_sdk", "prometheus-client": "prometheus_client",
+    # বাংলা (অডিট ২০২৬-১২-০৯): `sse-starlette` ছাড়া বাকি সব হাইফেন-নাম ম্যাপড ছিল।
+    # ম্যাপ না থাকলে alias-পথ `sse-starlette` (হাইফেনসহ) ফেরত দিত — যা কোডে কখনো
+    # আমদানি হয় না, ফলে ঘোষিত প্যাকেজও "অঘোষিত" দেখাত (baseline-এ ঢাকা পড়ত)।
+    "sse-starlette": "sse_starlette",
     "pygithub": "github", "redis": "redis", "aioredis": "aioredis", "stripe": "stripe",
     "celery": "celery", "docker": "docker", "neo4j": "neo4j", "posthog": "posthog",
     "chromadb": "chromadb", "reportlab": "reportlab", "networkx": "networkx",

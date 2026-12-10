@@ -150,6 +150,20 @@ admin_auth_router, fe_compat_router, passkey_auth_router, sync_hub_router, epist
 
 ## P0-৪. nightly পাইপলাইন টানা ৪ রাত লাল (প্রকৃত producción সিগন্যাল নষ্ট)
 
+> **অবস্থা: 🟡 আংশিক (২০২৬-১২-০৯)।** সাতটি লাল জবের মধ্যে **দুটি আসল কোড/টেস্ট
+> ত্রুটি ছিল — দুটোই ঠিক** (নিচে)। বাকি পাঁচটি **ক্রেডেনশিয়াল-নির্ভর** (ডিপ্লয়
+> কী/Infisical/Render/Telegram/লাইভ এন্ডপয়েন্ট) — সেগুলো লোকালি মাপা যায় না,
+> তাই "কোড ঠিক করা" নয়, বরং **secrets ও ইনফ্রা-অ্যাক্সেসের কাজ** (owner-এর লাগবে)।
+>
+> ✅ `🤫 Silent Error Scan` — আসল `high`-সিভিয়ারিটি ত্রুটি পাওয়া গেল:
+> `infrastructure/edge-gateway/src/lib/controlPlaneHitl.ts`-এ একটি নীরব `catch`
+> ছিল। গেটওয়ে টাইমআউট/DNS-ব্যর্থতায় caller শুধু "did not answer" 502 পেত,
+> কারণটা কোথাও লগ হতো না (২৫s টাইমআউটের পর ডিবাগ অসম্ভব)। এখন এক লাইন
+> `console.error` (adminAudit.ts-এর প্যাটার্ন) → স্ক্যান **high=0, PASS**।
+> ✅ `🧮 Full-suite ratchet` — উপরের P0-৫-এ (নতুন ফেইল শূন্য, ১২২ স্টেল মুছে)।
+> ⏳ `Redis Quota`, `Live Production Smoke`, `Platform Deep-Audit`, `G-GoldenEval`
+> — লাইভ secrets/এন্ডপয়েন্ট ছাড়া চলে না (লোকালি: `FATAL: INFISICAL_… সেট করা নেই`)।
+
 **প্রমাণ** (`gh api .../ops-maintenance.yml/runs?event=schedule`):
 
 ```
@@ -177,6 +191,25 @@ admin_auth_router, fe_compat_router, passkey_auth_router, sync_hub_router, epist
 ---
 
 ## P0-৫. known-red baseline-এ ১৪৯টি **স্টেল এন্ট্রি** — গেট কার্যত অকার্যকর
+
+> **অবস্থা: ✅ সম্পূর্ণ (২০২৬-১২-০৯)।** baseline **১৫২ → ৩০ এন্ট্রি** (৮০% ঋণ
+> মুছে)। তিন স্যুট আলাদা চালিয়ে (নাইটলি-র মতো) নিজেরাই `--prune-stale` চালানো
+> হয়েছে; র্যাচেট গেট এখন **PASS: ৩০টি ফেইল সবই baseline-ভুক্ত, নতুন শূন্য**।
+> আর ঋণ জমবে না — nightly-র `Known-red ratchet gate` ধাপে এখন **প্রতি রাতে
+> `--prune-stale`** চলে (`_nightly-tests.yml`), ফলে যে ফেইল ঠিক হয় তার এন্ট্রি
+> নিজে থেকেই মুছে যায়। এছাড়া নয়টি "নতুন রিগ্রেশন"-এর আসল কারণ বেরিয়ে এসেছে
+> এবং সবগুলোই ঠিক হয়েছে (নিচে নয়-দফা তালিকা) — এগুলোর একটিও কোড-বাগ নয়,
+> বরং upstream-এর refactor-এর পরে টেস্ট সুরক্ষা **অন্ধ** হয়ে যাওয়া:
+>
+> | টেস্ট | আসল কারণ |
+> |---|---|
+> | `test_ui_source_sync_workflow.py` (৪) | deploy job-গুলো `_cd-deploy.yml`-এ সরেছে (#2019); টেস্ট পুরনো ফাইল পড়ত → `KeyError: 'sync-ui-source'` |
+> | `test_service_topology_ssot.py` (২) | একই — `deploy-cloudflare`/`deploy-vercel` এখন reusable workflow-এ; proxy-deploy সুরক্ষা অন্ধ ছিল |
+> | `test_import_contract_guard.py` (১) | টেস্টের প্রোব শুধু `PATH` দেখত, গার্ড `sys.executable`-এর পাশেও খোঁজে → venv-এ ভুয়া-ব্যর্থ |
+> | `test_deprecated_shims.py` (২) | পূর্ণ স্যুটে `sys.modules`-এ একটি **স্টাব** `core.logging_config` থাকে; টেস্ট শিমের বদলে স্টাব যাচাই করত (একা চালালে পাস) |
+>
+> নোট: baseline-এ মার্জ হওয়া বাগ নেই — `test_billing_quota_enforcer`-এর
+> `google`-অনুপস্থিতি baseline-ভুক্ত এবং সেটি P0-১-এরই অংশ।
 
 > **অবস্থা: ✅ টুলিং যোগ হয়েছে (২০২৬-১২-০৯)।** `scripts/ci/full_suite_ratchet_gate.py`-এ
 > `--prune-stale` যোগ করা হয়েছে — স্টেল এন্ট্রি এখন সত্যিই baseline ফাইল থেকে মুছে যায়
@@ -429,6 +462,8 @@ sys.path.insert/append → 39 জায়গা
 | P1-৪ (dep order) | ৩০/৩০ রুটে auth আগে; AST-স্ক্যান + আচরণগত প্রমাণ | ৫০৩ → **৪০৩**, ৩ নতুন টেস্ট |
 | P1-১ (`utcnow`/deprecation) | ১২২ কল ঠিক, filterwarnings কড়া (৫ লুকানো ত্রুটি প্রকাশ) | কড়া ফিল্টারে core **৮,৬৮২ পাস** |
 | P1-২ (`get_event_loop`) | ৪টি sync সাইট লুপ-নিরপেক্ষ; AST-স্ক্যান গার্ড | `test_no_sync_event_loop_dependency.py` (৫), ৪৪৭ পাস |
+| P0-৫ (ঋণ হ্রাস) | baseline ১৫২ → **৩০**; nightly-এ auto-prune | র্যাচেট গেট **PASS**, নতুন ফেইল ০ |
+| P0-৪ (নাইটলি) | silent-error high ঠিক + ৯টি "নতুন" ফেইলের আসল কারণ | স্ক্যান high=0 PASS, ৫টি বাকি secrets-নির্ভর |
 | P0-৬ (হ্যাং) | SSE `[DONE]`-গ্যারান্টি, ব্যর্থ সেশন `failed`, ডিসকানেক্টে সত্যিকারের বাতিল, `timeout = 300` | `gateway/tests` ১৬মিন → **৬২s**; ৩+৫ নতুন টেস্ট; ১৯৭১ পাস |
 
 বাকি (এখনো করা হয়নি): P0-১ ডিপ-ফাঁক, P0-২ ভার্সন-ম্যাট্রিক্স, P0-৪ nightly লাল,

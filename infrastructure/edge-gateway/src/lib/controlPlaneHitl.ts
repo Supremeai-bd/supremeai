@@ -84,7 +84,15 @@ async function callGateway(
       fetchImpl
     );
     return { status: res.status, data: await res.json().catch(() => null) };
-  } catch {
+  } catch (err) {
+    // অডিট ২০২৬-১২-০৯ (নাইটলি silent-error গেট): এই `catch` নীরব ছিল — গেটওয়ে
+    // টাইমআউট/DNS/সংযোগ-ব্যর্থতায় caller শুধু "did not answer" 502 পেত,
+    // কারণটুকু কোথাও থাকত না। ২৫s টাইমআউটের পর কেন ব্যর্থ হলো তা ছাড়া
+    // ডিবাগ করা অসম্ভব; তাই অন্তত এক লাইন লগ (adminAudit.ts-এর মতো প্যাটার্ন)।
+    console.error(
+      `[control-plane-hitl] upstream call failed (${path}):`,
+      err instanceof Error ? err.message : err,
+    );
     return null;
   }
 }
