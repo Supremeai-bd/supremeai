@@ -334,6 +334,17 @@ pytest tests  (স্বাভাবিক)
 
 ## P1-৪. ৩০টি রুটে **DB dependency, auth dependency-র আগে** — ভুল স্টেটাস কোড, তথ্য ফাঁস
 
+> **অবস্থা: ✅ ঠিক হয়েছে (২০২৬-১২-০৯)।** ৩০টি রুটের মধ্যে ২৭টি স্বয়ংক্রিয়ভাবে
+> পুনর্বিন্যস্ত (DB-প্যারাামিটার auth-এর পরে সরানো), ৩টি (`plugins.py`) হাতে —
+> ওগুলোর সিগনেচার এক-লাইনে ছিল। এখন **০টি** রুটে DB auth-এর আগে। স্ক্যানটি
+> প্রথমে ভুল করে ০ দেখাচ্ছিল, কারণ `Depends(get_db_session)`-এর **ভেতরের** নাম
+> না পড়ে বাইরের `Depends`-ই দেখা হচ্ছিল — ঠিক করার পরেই ৩০ মিলেছিল (এই ভুলটা
+> নিজেই শিক্ষণীয়: ভুল-নীরব স্ক্যান মানে "সব ঠিক" ভেবে বসে থাকা)।
+> আচরণগত প্রমাণ (অনুমান নয়): DB-ডাউন সিমুলেশনে পুরনো ক্রমে unauthenticated কল
+> **৫০৩** দেয়, নতুন ক্রমে সঠিক **৪০৩** — আর DB একবারও ছোঁয়া হয় না।
+> প্রমাণ: `core/tests/api/test_route_dependency_order.py` — AST-স্ক্যান (পুরনো কোডে
+> ৩০টি ধরে ফেলে, ফিক্সে পাস) + ২টি আচরণগত টেস্ট। `core/tests/api` ৩০৮+৩ পাস।
+
 AuthMiddleware নয় — FastAPI signature-এর ক্রম অনুযায়ী dependency resolve হয়। AST স্ক্যান (`/tmp/order_audit3.py`):
 
 ```
@@ -415,6 +426,7 @@ sys.path.insert/append → 39 জায়গা
 | P0-৫ (টুলিং) | `--prune-stale` — স্টেল এন্ট্রি আসলে মুছে যায় | `tests/ci/test_full_suite_ratchet_gate.py` ৩টি নতুন টেস্ট |
 | P0-৫ (unique fail) | `test_pubsub_unavailable` google-নিরপেক্ষ (হার্মেটিক) | google ব্লক করা প্রসেসেও ৩১/৩১ পাস |
 | P0-১ (র্যাচেট) | নতুন গার্ড: lock ↔ pyproject ↔ আমদানি সমতা + অঘোষিত-আমদানি র্যাচেট | `scripts/ci/manifest_parity_guard.py`, `tests/ci/test_manifest_parity_guard.py` (১৮ টেস্ট), ১৪০/১৪০ গার্ড |
+| P1-৪ (dep order) | ৩০/৩০ রুটে auth আগে; AST-স্ক্যান + আচরণগত প্রমাণ | ৫০৩ → **৪০৩**, ৩ নতুন টেস্ট |
 | P1-১ (`utcnow`/deprecation) | ১২২ কল ঠিক, filterwarnings কড়া (৫ লুকানো ত্রুটি প্রকাশ) | কড়া ফিল্টারে core **৮,৬৮২ পাস** |
 | P1-২ (`get_event_loop`) | ৪টি sync সাইট লুপ-নিরপেক্ষ; AST-স্ক্যান গার্ড | `test_no_sync_event_loop_dependency.py` (৫), ৪৪৭ পাস |
 | P0-৬ (হ্যাং) | SSE `[DONE]`-গ্যারান্টি, ব্যর্থ সেশন `failed`, ডিসকানেক্টে সত্যিকারের বাতিল, `timeout = 300` | `gateway/tests` ১৬মিন → **৬২s**; ৩+৫ নতুন টেস্ট; ১৯৭১ পাস |

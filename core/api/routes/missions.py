@@ -171,8 +171,8 @@ def _finish(session: AsyncSession, mission: Any) -> MissionOut:
 @router.post("", response_model=MissionOut, status_code=status.HTTP_201_CREATED)
 async def create_mission(
     payload: MissionCreate,
-    session: AsyncSession = Depends(get_db_session),
     user: dict = Depends(get_current_user_token),
+    session: AsyncSession = Depends(get_db_session),
 ) -> MissionOut:
     """Create a mission (state=planned) owned by the authenticated principal."""
     owner_id = _principal(user)
@@ -197,8 +197,8 @@ async def create_mission(
 
 @router.get("", response_model=dict)
 async def list_missions(
-    session: AsyncSession = Depends(get_db_session),
     user: dict = Depends(get_current_user_token),
+    session: AsyncSession = Depends(get_db_session),
     state: str | None = Query(default=None, description="Filter by mission state"),
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
@@ -221,8 +221,8 @@ async def list_missions(
 @router.get("/{mission_id}", response_model=MissionOut)
 async def get_mission(
     mission_id: str,
-    session: AsyncSession = Depends(get_db_session),
     user: dict = Depends(get_current_user_token),
+    session: AsyncSession = Depends(get_db_session),
 ) -> MissionOut:
     """Fetch one mission (404 for missing or foreign missions)."""
     mission = await _owned_mission(session, mission_id, user)
@@ -266,8 +266,8 @@ async def _transition(
 async def approve_mission(
     mission_id: str,
     payload: TransitionRequest | None = None,
-    session: AsyncSession = Depends(get_db_session),
     user: dict = Depends(get_current_user_token),
+    session: AsyncSession = Depends(get_db_session),
 ) -> MissionOut:
     """PLANNED → APPROVED → ASSIGNED (auto-assigns strategy + agent)."""
     mission = await _transition(session, mission_id, user, "approve", payload)
@@ -280,8 +280,8 @@ async def approve_mission(
 async def start_mission(
     mission_id: str,
     payload: TransitionRequest | None = None,
-    session: AsyncSession = Depends(get_db_session),
     user: dict = Depends(get_current_user_token),
+    session: AsyncSession = Depends(get_db_session),
 ) -> MissionOut:
     """ASSIGNED → RUNNING (Phase 01 in_progress); enqueues autonomous execution."""
     mission = await _transition(session, mission_id, user, "start", payload)
@@ -297,8 +297,8 @@ async def start_mission(
 async def advance_mission(
     mission_id: str,
     payload: TransitionRequest | None = None,
-    session: AsyncSession = Depends(get_db_session),
     user: dict = Depends(get_current_user_token),
+    session: AsyncSession = Depends(get_db_session),
 ) -> MissionOut:
     """Complete current phase; starting the next, or SUCCEEDED on the last."""
     mission = await _transition(session, mission_id, user, "advance", payload)
@@ -311,8 +311,8 @@ async def advance_mission(
 async def fail_mission(
     mission_id: str,
     payload: TransitionRequest | None = None,
-    session: AsyncSession = Depends(get_db_session),
     user: dict = Depends(get_current_user_token),
+    session: AsyncSession = Depends(get_db_session),
 ) -> MissionOut:
     """RUNNING → FAILED with a failure reason."""
     mission = await _transition(session, mission_id, user, "fail", payload)
@@ -325,8 +325,8 @@ async def fail_mission(
 async def repair_mission(
     mission_id: str,
     payload: TransitionRequest | None = None,
-    session: AsyncSession = Depends(get_db_session),
     user: dict = Depends(get_current_user_token),
+    session: AsyncSession = Depends(get_db_session),
 ) -> MissionOut:
     """FAILED → REPAIRING → rotate strategy / reset phases → RUNNING (or
     terminal FAILED when no strategy options remain)."""
@@ -340,8 +340,8 @@ async def repair_mission(
 async def cancel_mission(
     mission_id: str,
     payload: TransitionRequest | None = None,
-    session: AsyncSession = Depends(get_db_session),
     user: dict = Depends(get_current_user_token),
+    session: AsyncSession = Depends(get_db_session),
 ) -> MissionOut:
     """Cancel a planned/approved/assigned/running mission (terminal)."""
     mission = await _transition(session, mission_id, user, "cancel", payload)
@@ -353,8 +353,8 @@ async def cancel_mission(
 @router.get("/{mission_id}/trace", response_model=dict)
 async def get_mission_trace(
     mission_id: str,
-    session: AsyncSession = Depends(get_db_session),
     user: dict = Depends(get_current_user_token),
+    session: AsyncSession = Depends(get_db_session),
 ) -> dict:
     """The mission's trace events (audit trail), ordered by sequence number."""
     mission = await _owned_mission(session, mission_id, user)
@@ -366,8 +366,8 @@ async def get_mission_trace(
 @router.get("/{mission_id}/trace/stream")
 async def stream_mission_trace(
     mission_id: str,
-    session: AsyncSession = Depends(get_db_session),
     user: dict = Depends(get_current_user_token),
+    session: AsyncSession = Depends(get_db_session),
 ) -> StreamingResponse:
     """SSE stream of the mission's trace events.
 
