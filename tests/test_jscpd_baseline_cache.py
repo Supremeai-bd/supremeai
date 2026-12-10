@@ -95,6 +95,8 @@ def _wire(monkeypatch, tmp_path, current, *, cached=None, worktree_ok=True):
     worktrees: list[str] = []
     monkeypatch.setattr(dupes, "_changed_files_against_base", lambda *a: {"core/a.py"})
     monkeypatch.setattr(dupes, "resolve_jscpd", lambda *a: ["npx", "--yes", *PINNED])
+    warms: list[int] = []  # বাংলা: warm-up-এর মুহূর্তে কতগুলো scan হয়ে গেছে (০ হতে হবে)
+    monkeypatch.setattr(dupes, "warm_npx_engine", lambda jscpd: warms.append(len(scans)))
     monkeypatch.setattr(cache, "resolve_commit", lambda ref, root: SHA)
     monkeypatch.setattr(dupes, "_isolated_clone_exists", lambda **kw: False)
 
@@ -121,7 +123,9 @@ def _wire(monkeypatch, tmp_path, current, *, cached=None, worktree_ok=True):
             key = cache.cache_key(base_sha=SHA, kind=kind, args=args, jscpd=["npx", "--yes", *PINNED],
                                   pinned_spec=dupes.JSCPD_NPX_SPEC, engine=engine)
             cache.save(cache_dir, kind, key, [asdict(c) for c in cached if c.kind == kind])
-    return dupes._run_repo_scope(dupes.parse_args(argv)), scans, worktrees, cache_dir
+    rc = dupes._run_repo_scope(dupes.parse_args(argv))
+    assert warms == [0], "npx engine warmed exactly once, before any parallel scan"
+    return rc, scans, worktrees, cache_dir
 
 
 def test_cold_run_scans_baselines_once_and_stores_them(monkeypatch, tmp_path):
@@ -183,3 +187,30 @@ def test_pipeline_restores_then_saves_only_real_baselines():
     assert "cache-hit != 'true'" in save["if"] and "stored == 'true'" in save["if"] and "!cancelled()" in save["if"]
     assert '--baseline-cache-dir "$BASELINE_CACHE_DIR"' in guard["run"] and '--max-new 0' in guard["run"]
     assert guard["run"].rstrip().endswith('exit "$rc"')
+
+
+def test_npx_warm_up_installs_the_pinned_engine_once_and_fails_closed(monkeypatch):
+    """বাংলা (২০২৬-১২-১০): ঠান্ডা npx cache-এ সমান্তরাল দুই pass → ETXTBSY → exit 2 (CI-তে #2055/#2057/#2014)।"""
+    calls = []
+    rc = {"code": 0}
+    monkeypatch.setattr(dupes.subprocess, "run", lambda argv, **kw: calls.append(argv) or
+                        argparse.Namespace(returncode=rc["code"]))
+    dupes.warm_npx_engine(["jscpd"])  # বাংলা: PATH-এর jscpd — install নেই, warm-up নয়
+    assert calls == []
+    dupes.warm_npx_engine(["/usr/bin/npx", "--yes", *PINNED])
+    assert calls == [["/usr/bin/npx", "--yes", *PINNED, "--version"]]
+    rc["code"] = 1
+    with pytest.raises(RuntimeError, match="could not be installed"):
+        dupes.warm_npx_engine(["/usr/bin/npx", "--yes", *PINNED])
+
+
+def test_failed_warm_up_is_a_loud_engine_error_not_a_scan(monkeypatch, tmp_path):
+    monkeypatch.setattr(dupes, "_changed_files_against_base", lambda *a: {"core/a.py"})
+    monkeypatch.setattr(dupes, "resolve_jscpd", lambda *a: ["npx", "--yes", *PINNED])
+
+    def broken(jscpd):
+        raise RuntimeError("npx down")
+
+    monkeypatch.setattr(dupes, "warm_npx_engine", broken)
+    monkeypatch.setattr(dupes, "scan_clones", lambda **kw: pytest.fail("no scan after a failed engine install"))
+    assert dupes._run_repo_scope(dupes.parse_args(["--base-ref", "origin/main", "--max-new", "0"])) == 2
