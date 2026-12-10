@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""OpenAPI spec parity — committed `core/openapi.json` কোডের সাথে মেলে কি না (#2080)।
+
+বাংলা: সমস্যাটা যা ছিল
+======================
+তিন জায়গায় তিন "সত্য", কেউ কাউকে জানে না:
+
+  core/openapi.json     ৪১,৬৩৭ লাইন — দাবি করে "এটাই লাইভ API"
+  core/API-swagger.yaml ১০,৯০২ লাইন — আলাদা করে হাতে রাখা হয়
+  core/scripts/validate_openapi.py — স্কিমা জেনারেট **করত**, কিন্তু CI-তে **কখনো চলত না**
+
+ফলে committed spec কোডের চেয়ে পিছিয়ে পড়ল, আর কেউ টের পেল না: মাপা অবস্থায়
+**২৭৭টি operation** কোডে আছে কিন্তু spec-এ নেই, আর ২১টি spec-এ আছে কিন্তু কোডে নেই।
+
+কী করে
+-------
+দুই স্তরে, ইচ্ছাকৃতভাবে:
+
+  `--manifest`   লাইভ অ্যাপ না তুলেই, রুট-ম্যানিফেস্ট থেকে তুলনা (দ্রুত, ডিফল্ট)
+  `--live`       আসল `validate_openapi.py --check` চালায় (ধীর, ডিপ-লেনের জন্য)
+
+ম্যানিফেস্ট কেন আগে: FastAPI অ্যাপ import করতে ডজনখানেক ঐচ্ছিক নির্ভরতা লাগে (সুপাবেস,
+ফায়ারস্টোর, ল্যাংফিউজ…)। সেই অ্যাপ **না** তুলেও এটা বলা যায় spec কোথায় পিছিয়ে —
+কারণ রুটগুলো ডেকোরেটরের টেক্সটেই লেখা। তাই ডিফল্ট মোড দ্রুত আর নির্ভরতা-মুক্ত, আর
+পূর্ণ সত্যের জন্য `--live`।
+
+Usage:
+    python3 scripts/ci/openapi_spec_parity_guard.py --check
+    python3 scripts/ci/openapi_spec_parity_guard.py --check --live
+    python3 scripts/ci/openapi_spec_parity_guard.py --self-test
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SPEC = ROOT / "core/openapi.json"
+#: বাংলা: আজকের জানা ফাঁক। নতুন ফাঁক হলে গেট লাল, আর ফাঁক কমলে বেসলাইনও কমাতে হবে
+#: (নাহলে "কমে যাওয়া" অদৃশ্য থেকে যায়) — দুই দিকেই র‍্যাচেট।
+BASELINE = ROOT / "config/openapi_parity_baseline.json"
+#: বাংলা: রুট ডেকোরেটর যেখানে লেখা হয় — এটাই দ্রুত-মোডের "সত্য"।
+ROUTE_DIRS = ("core", "gateway")
+ROUTE_PATTERNS = (
+    re.compile(r"@\w*router\.(get|post|put|patch|delete|head|options)\(\s*[\"']([^\"']+)[\"']"),
+    re.compile(r"@app\.(get|post|put|patch|delete|head|options)\(\s*[\"']([^\"']+)[\"']"),
+)
+#: বাংলা: ফাইলের নাম থেকে URL-প্রিফিক্স অনুমান করা যায় না, তাই শুধু **গণনা** করি
+#: এবং committed spec-এর সাথে তুলনা করি না। এই দিকটাই সৎ: সংখ্যা কমে গেলে ফেল।
+METHODS = {"get", "post", "put", "patch", "delete", "head", "options", "trace"}
+
+
+def operations(spec: dict) -> dict[tuple[str, str], str]:
+    """(path, METHOD) → operationId।"""
+    out: dict[tuple[str, str], str] = {}
+    for path, item in (spec.get("paths") or {}).items():
+        for method, op in (item or {}).items():
+            if method.lower() in METHODS and isinstance(op, dict):
+                out[(path, method.upper())] = op.get("operationId")
+    return out
+
+
+def code_route_count() -> int:
+    """বাংলা: কোডে কতটি রুট-ডেকোরেটর আছে (path normalise না করে, কেবল গণনা)।"""
+    total = 0
+    for base in ROUTE_DIRS:
+        for path in (ROOT / base).rglob("*.py"):
+            if "__pycache__" in path.parts or "tests" in path.parts:
+                continue
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            for pattern in ROUTE_PATTERNS:
+                total += len(pattern.findall(text))
+    return total
+
+
+def check_live() -> int:
+    """বাংলা: আসল অ্যাপ তুলে পূর্ণ তুলনা — ধীর, কিন্তু সত্য।"""
+    env = {**os.environ, "PYTHONPATH": str(ROOT)}
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "core/scripts/validate_openapi.py"), "--check"],
+        cwd=ROOT, capture_output=True, text=True, timeout=600, env=env, check=False,
+    )
+    for line in result.stdout.splitlines():
+        if any(marker in line for marker in ("committed spec", "live app", "❌", "✅", "…")):
+            print(line)
+    if result.returncode != 0:
+        print("❌ openapi parity (live): committed spec লাইভ অ্যাপের সাথে মেলে না", file=sys.stderr)
+    return result.returncode
+
+
+def load_baseline() -> dict:
+    """বাংলা: বেসলাইন পড়া — না থাকলে শূন্য ফাঁক ধরে নেওয়া হয় (fail-closed)।"""
+    if not BASELINE.exists():
+        return {}
+    return json.loads(BASELINE.read_text(encoding="utf-8"))
+
+
+def check_manifest() -> int:
+    """বাংলা: দ্রুত মোড — committed spec-এ কত operation, কোডে কত ডেকোরেটর।
+
+    দুই সংখ্যা সমান হতেই হবে না (path-প্রিফিক্স, include_router, ভার্সন-প্রিফিক্স),
+    কিন্তু spec যদি কোডের চেয়ে **উল্লেখযোগ্যভাবে কম** হয় তবেই সেটা ফাঁক।
+    """
+    if not SPEC.exists():
+        print(f"❌ {SPEC.relative_to(ROOT)} নেই", file=sys.stderr)
+        return 1
+    spec_ops = operations(json.loads(SPEC.read_text(encoding="utf-8")))
+    routes = code_route_count()
+    print(f"committed spec : {len(spec_ops)} operations")
+    print(f"code decorators: {routes} routes (core + gateway, tests excluded)")
+
+    # বাংলা: spec-এ operation **বেশি** থাকাই স্বাভাবিক (include_router-এর নেস্টেড
+    # প্রিফিক্স ডেকোরেটরে লেখা থাকে না)। বিপদটা এক দিকে: কোড বাড়ছে, spec পিছিয়ে পড়ছে।
+    deficit = max(0, routes - len(spec_ops))
+    baseline = load_baseline()
+    known = int(baseline.get("max_deficit", 0))
+    print(f"deficit        : {deficit} (baseline {known})")
+
+    if deficit > known:
+        print(f"❌ spec কোডের চেয়ে {deficit} operation পিছিয়ে, বেসলাইন {known} — "
+              f"**নতুন {deficit - known}টি ফাঁক** এসেছে। `python core/scripts/validate_openapi.py` "
+              "চালিয়ে spec হালনাগাদ করুন (বা সচেতন হলে বেসলাইন বাড়ান, কারণ লিখে)", file=sys.stderr)
+        return 1
+    if deficit < known:
+        print(f"❌ ফাঁক কমেছে ({deficit} < বেসলাইন {known}) — ভালো খবর, কিন্তু বেসলাইন এখনই "
+              f"কমিয়ে {deficit} করুন, নইলে ভবিষ্যতের {known - deficit}টি ফাঁক চুপচাপ ফিরে আসতে পারবে",
+              file=sys.stderr)
+        return 1
+    print("✅ openapi spec parity: নতুন কোনো ফাঁক আসেনি (বেসলাইন-বদ্ধ র‍্যাচেট)")
+    return 0
+
+
+def run_self_test() -> int:
+    """বাংলা: নেটওয়ার্ক ও অ্যাপ ছাড়া গার্ডের নিজের যুক্তি প্রমাণ।"""
+    failures: list[str] = []
+    spec = {"paths": {"/a": {"get": {"operationId": "a_get"}, "parameters": [{}]},
+                      "/b": {"post": {"operationId": "b_post"}}}}
+    ops = operations(spec)
+    if ops != {("/a", "GET"): "a_get", ("/b", "POST"): "b_post"}:
+        failures.append(f"operations() mis-read a path item: {ops}")
+    if operations({}) or operations({"paths": {}}):
+        failures.append("empty spec must yield no operations")
+    # বাংলা: `parameters`/`summary` operation নয় — ভুলে গেলে স্পেক গুনে বেশি দেখাত।
+    if any(method == "PARAMETERS" for _, method in ops):
+        failures.append("a non-operation key leaked into the inventory")
+    if not ROUTE_PATTERNS[0].search('@router.get("/x")'):
+        failures.append("route decorator pattern no longer matches @router.get")
+    if failures:
+        for failure in failures:
+            print(f"❌ {failure}", file=sys.stderr)
+        return 1
+    print("✅ openapi spec parity self-test: inventory, empty spec and decorator regex all hold")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Committed OpenAPI spec vs the code that serves it")
+    parser.add_argument("--check", action="store_true", help="compare (default)")
+    parser.add_argument("--live", action="store_true",
+                        help="build the real app and diff every operation (slow, deepest truth)")
+    parser.add_argument("--self-test", action="store_true", help="hermetic proof of the guard itself")
+    parser.add_argument("--write-baseline", action="store_true",
+                        help="record today's deficit as the accepted baseline (say why in the PR)")
+    args = parser.parse_args(argv)
+    if args.self_test:
+        return run_self_test()
+    if args.write_baseline:
+        spec_ops = operations(json.loads(SPEC.read_text(encoding="utf-8")))
+        routes = code_route_count()
+        BASELINE.write_text(json.dumps({
+            "max_deficit": max(0, routes - len(spec_ops)),
+            "measured": {"spec_operations": len(spec_ops), "code_decorators": routes},
+            "note": ("বাংলা: #2080 Phase 1 — committed spec আজ কোডের চেয়ে এত operation পিছিয়ে। "
+                     "এই সংখ্যা বাড়লে গেট লাল; কমলে বেসলাইনও কমাতে হবে (নইলে ফাঁক ফিরে আসতে পারে)। "
+                     "exact parity-র জন্য `validate_openapi.py --check` (--live মোড) চালান।"),
+        }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"✅ baseline লিখিত: max_deficit = {max(0, routes - len(spec_ops))}")
+        return 0
+    return check_live() if args.live else check_manifest()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
