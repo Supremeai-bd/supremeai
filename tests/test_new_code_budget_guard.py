@@ -35,10 +35,12 @@ def test_limits_match_the_documented_decision() -> None:
     sys.path.insert(0, str(ROOT / "scripts" / "ci"))
     import new_code_budget_guard as ncb
 
-    assert ncb.MAX_NEW_FILE_LINES == 700  # temporary raise tracked in #2034
+    # বাংলা (#2034, P4): সংখ্যা SSOT rules.yml → code_budget_policy থেকে (শ্রেণিভেদে, আনুপাতিক growth)।
+    assert ncb.MAX_NEW_FILE_LINES == ncb.POLICY["categories"]["source"]["new_file"] == 450
     assert ncb.MAX_NEW_FUNCTION_LINES == 120, "60L was deliberately rejected"
     assert ncb.MONOLITH_THRESHOLD == 500
-    assert ncb.MONOLITH_GROWTH_ALLOWANCE == 50  # temporary raise tracked in #2034
+    assert ncb.POLICY["categories"]["test"]["new_file"] > ncb.MAX_NEW_FILE_LINES
+    assert not hasattr(ncb, "MONOLITH_GROWTH_ALLOWANCE"), "flat allowance replaced by the adaptive one"
 
 
 def test_unreachable_base_ref_fails_closed_with_exit_2() -> None:

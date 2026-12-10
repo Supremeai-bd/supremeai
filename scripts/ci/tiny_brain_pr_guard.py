@@ -14,8 +14,10 @@ from pathlib import Path
 from typing import Any, Callable
 
 try:
+    from code_budget_landing import budget_reasons
     from gh_transport import queue_gh
 except ImportError:
+    from scripts.ci.code_budget_landing import budget_reasons
     from scripts.ci.gh_transport import queue_gh
 
 REPO = "Supremeai-bd/supremeai"
@@ -72,6 +74,10 @@ GATE_PATHS = {
     "scripts/__init__.py",
     "scripts/ci/_repo_bootstrap.py",
     "scripts/ci/ai_auto_approver.py",
+    # বাংলা (P4): landing-এর code budget রায় (admin hold) — নীতি/মাপার কোড বদলানোও gate authority।
+    "scripts/ci/code_budget_landing.py",
+    "scripts/ci/code_budget_policy.py",
+    "scripts/ci/code_diff_scope.py",
     "scripts/ci/landing_decision_compose.py",
     "scripts/ci/gh_transport.py",  # বাংলা: owner/landing ঘাঁটির transport-ও gate authority।
     "scripts/ci/merge_gate.py",
@@ -988,6 +994,8 @@ def evaluate(
             raise BlockLanding("tested_merge_parents_mismatch")
         files = _changed_files(f"repos/{repo}/pulls/{pr_number}", pr["changed_files"], api)
         reasons = admin_reasons(files, repo=repo, head_sha=head_sha, api=api)
+        # বাংলা (#2034, P4): code budget overage = admin hold (লাল নয়); admin AI review পড়ে Approve = override।
+        reasons += budget_reasons(files, repo=repo, head_sha=head_sha, api=api)
         if is_unverified_bridge_pr(pr):
             reasons.append("bridge_submitter_unverified")
         # PR files are mutable API data. Re-read the PR after pagination.
