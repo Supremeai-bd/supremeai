@@ -1,0 +1,198 @@
+# বাংলা: SupremeAI Unified CI/CD Pipeline — Ops sync & housekeeping (main/nightly ops: production liveness, deployment-config SSOT drift, public endpoint sync, log cleanup)।
+# `unified-pipeline.yml` থেকে হুবহু সরানো job (on: workflow_call) — একই রানে চলে, নিজস্ব trigger নেই।
+# dispatch input একই নামে caller থেকে আসে (choice → string; non-dispatch event-এ '' — null-এর মতোই তুলনা)।
+# tier preflight-এর output caller-এর needs থেকে input হিসেবে আসে।
+
+name: "Ops sync & housekeeping"
+
+on:
+  workflow_call:
+    inputs:
+      queue_eligible:
+        type: string
+        required: false
+        default: ''
+      rollback_service:
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  service-health:
+    name: Production liveness report (advisory; API + MCP Tower)
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Fail fast on merge conflicts
+        if: github.event_name == 'pull_request'
+        uses: ./.github/actions/pr-merge-conflict-check
+        with:
+          pr-number: ${{ github.event.pull_request.number }}
+      - uses: ./.github/actions/enforce-lf
+      - name: Report on the two public entrypoints (advisory, not a health gate)
+        run: |
+          python3 -c 'import yaml' || python3 -m pip install 'PyYAML==6.0.3'
+          python3 scripts/ops/master_health_check.py --timeout 8 --quick-liveness >> "$GITHUB_STEP_SUMMARY"
+          echo "[Full fleet and provider report — Nightly Ops]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/ops-maintenance.yml?query=event%3Aschedule)" >> "$GITHUB_STEP_SUMMARY"
+
+  sync-deployment-config-check:
+    name: Sync deployment config check (SSOT drift)
+    # বাংলা (shortest WAITING run): WAITING PR-এ drift check নয় — Rank-1 হলে একবার চলে।
+    # !cancelled(): preflight ব্যর্থ/skip হলেও push/dispatch-এ check আগের মতো চলে।
+    if: "!cancelled() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (github.event_name != 'pull_request' || inputs.queue_eligible == 'true')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      # বাংলা: sync_deployment_config.py PyYAML দিয়ে queue yaml পার্স করে — ছাড়া fail-closed (rc=1)।
+      - name: Install PyYAML
+        run: pip install 'PyYAML==6.0.3'
+      - name: Check sync_deployment_config drift
+        run: python scripts/ci/sync_deployment_config.py --check
+      # বাংলা মন্তব্য (#1045): render.yaml (IaC) ↔ লাইভ Render কনফিগ ড্রিফট গেট —
+      # healthCheckPath/plan/region/branch/autoDeploy মাঠ-বাই-মাঠ তুলনা; RENDER_API_KEY
+      # না থাকলে সৎ-স্কিপ (note সহ), ড্রিফট হলে fail-closed। আগে এই জব শুধু URL SSOT
+      # যাচাই করত — IaC আর লাইভ সার্ভিস ভিন্ন হলেও নীরবে পাস করত (ইস্যু #1045)।
+      - name: Check render.yaml ↔ live Render config drift
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+        run: python scripts/ci/check_render_config_drift.py
+
+  sync-public-endpoints:
+    name: Sync public endpoints to supremeai-public (Auto-PR)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [sync-deployment-config-check]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - name: Sync canonical endpoints to supremeai-public
+        if: env.GH_TOKEN != ''
+        env:
+          # বাংলা মন্তব্য (exception): supremeai-public ক্রস-রেপো পুশ/PR-এর জন্য ক্রস-রেপো PAT দরকার।
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+        run: |
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/Supremeai-bd/supremeai-public.git" ../supremeai-public
+          python scripts/ci/sync_to_public_repo.py --target-dir ../supremeai-public --apply --create-pr
+
+  cleanup-pipeline-logs:
+    # hierarchy-exception: GitHub Actions API janitor uses actions:write + archive secrets; never a persistent personal runner.
+    name: "🧹 Pipeline Log Cleanup + TelDrive Backup"
+    # বাংলা (#996): whole-run DELETE; PR failure10/workflow, nightly2+last-success,
+    # main success10; 48h quiet grace। Current-head/holds/backups/live artifacts protected।
+    # সব attempt+manifest TelDrive receipt-এর পরে মুছবে; PR lane শুধু পুরোনো relay noise।
+    if: >-
+      !cancelled() && (
+      (github.ref == 'refs/heads/main' &&
+       (github.event_name == 'push' || github.event_name == 'schedule' ||
+        (github.event_name == 'workflow_dispatch' && inputs.rollback_service == 'none'))) ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       github.actor != 'dependabot[bot]' &&
+       inputs.queue_eligible == 'true'))
+    # বাংলা (shortest WAITING run): PR noise lane শুধু Rank-1 run-এ — WAITING PR-এর প্রতিটি push-এ
+    # ২টি cleanup job নয়। main push/nightly-তে noise lane আগের মতোই চলে (preflight-এর ফল নির্বিশেষে)।
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # বাংলা: একক janitor দুই repo-র মালিক; এক repo ব্যর্থ হলে অন্যটি বাতিল নয়।
+    strategy:
+      fail-fast: false
+      matrix:
+        repo: [Supremeai-bd/supremeai, Supremeai-bd/supremeai-public]
+    concurrency:
+      # বাংলা: PR lane প্রতি রানে আলাদা group — pending PR job concurrency-তে cancel হয়ে PR রান
+      # "cancelled" দেখাবে না; একই রান দুবার মুছলে 404 = ইতিমধ্যে মোছা (নিরাপদ)।
+      group: ci-log-cleanup-${{ matrix.repo }}${{ github.event_name == 'pull_request' && format('-pr-{0}', github.run_id) || '' }}
+      cancel-in-progress: false
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELDRIVE_BOT_TOKEN || secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELDRIVE_CHAT_ID || secrets.TELEGRAM_CHAT_ID }}
+      TELDRIVE_ENCRYPTION_KEY: ${{ secrets.TELDRIVE_ENCRYPTION_KEY }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          # বাংলা: PR lane-এ PR-এর নয়, base (main)-এর script চলে — actions:write token PR কোডের হাতে নয়।
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
+          persist-credentials: false
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
+      - uses: ./.github/actions/enforce-lf
+        if: github.event_name != 'pull_request'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
+      - name: Install archive encryption (only when TELDRIVE_ENCRYPTION_KEY is set)
+        if: env.TELDRIVE_ENCRYPTION_KEY != '' && github.event_name != 'pull_request'
+        run: python -m pip install -q 'cryptography==50.0.2'
+      - name: Archive logs to TelDrive, then delete per retention policy
+        if: github.event_name != 'pull_request'
+        env:
+          # বাংলা: GITHUB_TOKEN অন্য repo-তে write পারে না; public leg-এ বিদ্যমান PAT চাই।
+          GH_TOKEN: ${{ matrix.repo == github.repository && github.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          GH_REPO: ${{ matrix.repo }}
+          MODE: ${{ github.event_name == 'push' && 'immediate' || 'full' }}
+        run: |
+          test -n "$GH_TOKEN" || { echo "::error::Cross-repo log cleanup token missing; কোনো log মুছবে না।"; exit 1; }
+          python scripts/ci/purge_stale_workflow_runs.py --mode "$MODE" --max-deletions 50
+      - name: Relay noise cleanup (PR lane — success relay runs older than 1h)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ matrix.repo == github.repository && github.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          GH_REPO: ${{ matrix.repo }}
+        run: |
+          test -n "$GH_TOKEN" || { echo "::warning::Cross-repo token missing — PR noise lane skipped."; exit 0; }
+          python scripts/ci/purge_stale_workflow_runs.py --noise-only --noise-max 100 --archive none
+      - name: Weekly full-history git bundle (supremeai + supremeai-public) → TelDrive
+        if: matrix.repo == github.repository && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Cron fires 21:00 UTC = 03:00 BD next day: UTC Saturday (6) = BD Sunday 03:00.
+          WEEKDAY: ${{ github.event_name == 'schedule' && '6' || '0' }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/bundles"; mkdir -p "$work"
+          git clone -q --bare "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$work/supremeai.git"
+          git clone -q --bare "https://github.com/Supremeai-bd/supremeai-public.git" "$work/supremeai-public.git"
+          for repo in supremeai supremeai-public; do
+            python scripts/ops/git_history_backup.py backup --repo-dir "$work/$repo.git" --label "$repo" --weekday "$WEEKDAY" \
+              --receipt "$work/$repo-receipt.json"
+            if [ -f "$work/$repo-receipt.json" ]; then
+              { echo "#### git bundle: $repo"; echo '```json'; cat "$work/$repo-receipt.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done

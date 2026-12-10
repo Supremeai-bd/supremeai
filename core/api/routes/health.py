@@ -40,6 +40,15 @@ class ApiHealthPayload(BaseModel):
     services: dict
     persistence_mode: str
     cache_stats: dict | None = None
+    # অডিট 2026-12-09 (P0-৩): কোন রাউটার-মডিউল ইমপোর্ট/মাউন্ট হতে ব্যর্থ হয়েছে।
+    # আগে এই তথ্য শুধু বুট-লগে থাকত — প্রোডাকশন ইমেজ থেকে একটি প্যাকেজ হারালে
+    # (যেমন lock-এ না থাকা sentence-transformers) API-র একটি অংশ নীরবে উধাও হতো
+    # অথচ /health "healthy" বলত। `None` = রিপোর্টই নেই (পুরোনো/আলাদা অ্যাপ শেল)।
+    router_drops: dict | None = None
+    # অডিট ২০২৬-১২-০৯ (P0-৩ স্তর ১): import-স্তরে ব্যর্থ রাউটার (মাউন্ট-স্তরের
+    # `router_drops` থেকে আলাদা সংকেত)। `router_drops` কেবল মাউন্ট-লগ পড়ে, তাই
+    # কেউ `core/api/routes/__init__.py`-তে import ভাঙলে সেটি আগে অদৃশ্য ছিল।
+    router_import_failures: list[dict] | None = None
 
 
 _start_time = time.time()
@@ -59,6 +68,54 @@ def _db_probe_ttl() -> float:
         return max(5.0, float(os.getenv("HEALTH_DB_CACHE_TTL", "15")))
     except ValueError:
         return 15.0
+
+
+def _router_drops() -> dict | None:
+    """রেজিস্ট্রেশন-রানে ড্রপ হওয়া রাউটারের সারাংশ (অডিট 2026-12-09, P0-৩)।
+
+    বাংলা: ``core.api.routers`` module-level সত্য পড়ে — এতে ``/health`` হ্যান্ডলার
+    সরাসরি (FastAPI ছাড়া, টেস্টে যেমন হয়) কল করলেও একই ফল দেয়, ``Request`` লাগে না।
+    import-guard রাখা হয়েছে কারণ রেজিস্ট্রেশন মডিউলটি আলাদা অ্যাপ-শেলে নাও থাকতে পারে;
+    তখন ``None`` (অর্থাৎ "জানা নেই"), ভুয়া "healthy" নয়।
+    """
+    try:
+        from core.api import routers as routers_module
+    except Exception as exc:  # noqa: BLE001 — health probe কখনো crash করবে না
+        # বাংলা: নীরব `return` নয় — ``test_no_silent_exception_swallow`` (issue #1743
+        # শ্রেণি) ঠিক এই প্যাটার্নটাই ধরে। "কোনো ড্রপ নেই" বনাম "জানা যায়নি"-র
+        # পার্থক্য ডিবাগে জরুরি, তাই অন্তত ডিবাগ-লগ রাখি।
+        logger.debug("router_drops unavailable (registration module missing): %s", exc)
+        return None
+    value = getattr(routers_module, "router_drops", None)
+    return value if isinstance(value, dict) else None
+
+
+def _router_import_failures() -> list[dict] | None:
+    """`core.api.routes.import_failures()` — import-স্তরের ব্যর্থতা (P0-৩ স্তর ১)।"""
+    try:
+        from core.api import routes as routes_module
+    except Exception as exc:  # noqa: BLE001 — health probe কখনো crash করবে না
+        logger.debug("router_import_failures unavailable: %s", exc)
+        return None
+    reader = getattr(routes_module, "import_failures", None)
+    if not callable(reader):
+        return None
+    try:
+        value = reader()
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("router_import_failures reader failed: %s", exc)
+        return None
+    return value if isinstance(value, list) else None
+
+
+def _router_drop_strict() -> bool:
+    """`ROUTER_DROP_STRICT` — রাউটার-ড্রপকে HTTP 503-এ রূপান্তর করবে কি না (ডিফল্ট না)।
+
+    বাংলা: ``/health``-ই Render-এর লাইভনেস প্রোব, তাই ডিফল্ট fail-open (কেবল payload-এ
+    দৃশ্যমান) রাখা হয়; যেখানে deploy প্লেন ড্রপ সহ্য করবে না, সেখানে ``=true`` দিয়ে
+    fail-closed করা যাবে।
+    """
+    return (os.getenv("ROUTER_DROP_STRICT") or "").strip().lower() in ("1", "true", "yes", "on")
 
 
 def _redis_probe_ttl() -> float:
@@ -122,6 +179,28 @@ async def deep_health_check(response: Response):
     if not all_agents_healthy:
         overall_status = "degraded"
 
+    # অডিট 2026-12-09 (P0-৩): ব্যর্থ রাউটার-মডিউল এখন সবসময় payload-এ দৃশ্যমান
+    # (নিচে `router_drops`), আর ব্লক করা যায় না এমন deploy-কে ফেল করাতে চাইলে
+    # `ROUTER_DROP_STRICT=true` দিলে HTTP 503-ও হয়।
+    #
+    # কেন ডিফল্টে 503 নয়: Render এই `/health`-কেই হেলথচেক হিসেবে ব্যবহার করে —
+    # একটি optional ডিপ (যেমন sentence-transformers) অনুপস্থিত থাকলেই সব রেসপন্স
+    # 503 হয়ে ডিপ্লয় ফেল/রিস্টার্ট-লুপে পড়তে পারে। তাই দৃশ্যমানতা (payload) সর্বদা,
+    # আর "এতে ডিপ্লয় আটকাবে" সেটি অপারেটরের সচেতন পছন্দ (env flag)।
+    router_drops = _router_drops()
+    router_import_failures = _router_import_failures()
+    if (
+        isinstance(router_drops, dict)
+        and router_drops.get("degraded")
+        and _router_drop_strict()
+        and overall_status == "healthy"
+    ):
+        overall_status = "degraded"
+    # বাংলা: import-স্তরের ব্যর্থতাও API-র অংশ হারানো — তাই একই strict ফ্ল্যাগে
+    # ডিপ্লয় আটকানো যায়, আর সবসময় পেলোডে দেখা যায় (ডিফল্ট: শুধু দৃশ্যমান)।
+    if router_import_failures and _router_drop_strict() and overall_status == "healthy":
+        overall_status = "degraded"
+
     if overall_status in ("degraded", "unavailable"):
         response.status_code = 503
 
@@ -141,6 +220,8 @@ async def deep_health_check(response: Response):
         },
         persistence_mode=persistence_mode,
         cache_stats=None,
+        router_drops=router_drops if isinstance(router_drops, dict) else None,
+        router_import_failures=router_import_failures,
     )
 
 
@@ -284,11 +365,7 @@ async def _check_database() -> str:
     except (ImportError, AttributeError):
         _probe_engine = None
     engine_id = id(_probe_engine) if _probe_engine is not None else None
-    if (
-        _DB_PROBE_CACHE is not None
-        and _DB_PROBE_CACHE[0] > now
-        and _DB_PROBE_CACHE[2] == engine_id
-    ):
+    if _DB_PROBE_CACHE is not None and _DB_PROBE_CACHE[0] > now and _DB_PROBE_CACHE[2] == engine_id:
         return _DB_PROBE_CACHE[1]
     try:
         if _probe_engine is None:

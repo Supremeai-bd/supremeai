@@ -46,6 +46,7 @@ import { getAdminTotpSecret } from "./step_up.js";
 
 /** URL path that carries the slot name (`/agents/<slot>/sse|mcp`). */
 const AGENTS_PATH_RE = /^\/agents\/([^/]+)\/(sse|mcp)$/;
+const NAMED_MCP_PATH_RE = /^\/mcp\/([^/]+)$/;
 
 export type SlotStatus = ExternalClient["status"];
 
@@ -108,6 +109,10 @@ export function slotNameFromRequest(rawUrl: string | undefined | null): string |
   const agentsMatch = AGENTS_PATH_RE.exec(path);
   if (agentsMatch && isValidClientName(agentsMatch[1] ?? "")) {
     return agentsMatch[1] as string;
+  }
+  const namedMcpMatch = NAMED_MCP_PATH_RE.exec(path);
+  if (namedMcpMatch && isValidClientName(namedMcpMatch[1] ?? "")) {
+    return namedMcpMatch[1] as string;
   }
   const named = namedClientFromUrl(rawUrl);
   return named ? named.name : null;

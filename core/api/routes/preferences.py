@@ -126,20 +126,32 @@ async def upsert_preferences(payload: PreferenceUpdate, user_id: str = Query(def
         raise HTTPException(status_code=400, detail="No fields to update")
 
     # ADVANCED: Record preference change signal in AdaptiveEngine LearningLoop
+    # বাংলা (2026-12-09 fix): আগে ``LearningLoop.get_instance()`` + kwargs
+    # ``record_signal(user_id=...)`` + ``loop.suggest()`` — তিনটাই ভুল API, broad
+    # except-এ গিয়ে সবসময় নিঃশব্দে বাদ পড়ত (কোনো signal কখনো শেখার জন্য যেত না)।
+    # এখন: সঠিক ``record_signal(EvolutionSignal)`` — intent context সহ persistence;
+    # suggestion API নেই বলে সৎ খালি list (ফাঁকা নয়, fabricated নয়)।
     suggestions: list[dict] = []
     try:
         from adaptive_engine.intent_parser import IntentParser
-        from adaptive_engine.learning_loop import LearningLoop
+        from adaptive_engine.learning_loop import EvolutionSignal, get_learning_loop
 
-        loop = LearningLoop.get_instance()
+        loop = get_learning_loop()
         context = await IntentParser.extract_context(payload)
-        await loop.record_signal(
-            user_id=user_id,
-            signal_type="preference_change",
-            payload=data,
-            context=context,
+        loop.record_signal(
+            EvolutionSignal(
+                kind="preference_change",
+                description=f"Preference change: {', '.join(sorted(data))}",
+                evidence=[
+                    {
+                        "source": "user_preferences",
+                        "user_id": user_id,
+                        "modified_fields": sorted(data),
+                        **(context if isinstance(context, dict) else {}),
+                    }
+                ],
+            )
         )
-        suggestions = await loop.suggest(user_id=user_id)
     except Exception as e:
         logger.warning(f"[Preferences] AdaptiveEngine signal recording skipped: {e}")
 

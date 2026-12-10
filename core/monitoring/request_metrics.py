@@ -30,7 +30,7 @@ import uuid
 from collections import defaultdict
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from enum import Enum
 from functools import wraps
 from typing import Any
@@ -176,14 +176,14 @@ class MetricsCollector:
             for alert in self._alerts:
                 if alert.id == alert_id and not alert.resolved:
                     alert.resolved = True
-                    alert.resolved_at = datetime.utcnow()
+                    alert.resolved_at = datetime.now(UTC).replace(tzinfo=None)
                     return True
         return False
 
     def get_recent_requests(self, limit: int = 100) -> list[RequestMetrics]:
         """Get recent requests (sorted by time desc)."""
         with self._lock:
-            cutoff = datetime.utcnow() - self._max_metrics_age
+            cutoff = datetime.now(UTC).replace(tzinfo=None) - self._max_metrics_age
             recent = [r for r in self._requests if r.timestamp > cutoff]
             return sorted(recent, key=lambda x: x.timestamp, reverse=True)[:limit]
 
@@ -269,7 +269,7 @@ class MetricsCollector:
     def cleanup_old_metrics(self):
         """Remove metrics older than max age."""
         with self._lock:
-            cutoff = datetime.utcnow() - self._max_metrics_age
+            cutoff = datetime.now(UTC).replace(tzinfo=None) - self._max_metrics_age
             self._requests = [r for r in self._requests if r.timestamp > cutoff]
 
             # Trim histograms to last 1000 entries
@@ -390,7 +390,7 @@ class BudgetMonitor:
         self.daily_budget = daily_budget_usd
         self.alert_threshold = alert_threshold  # Alert at 70% of budget
         self._daily_spend = 0.0
-        self._reset_time = datetime.utcnow().replace(
+        self._reset_time = datetime.now(UTC).replace(tzinfo=None).replace(
             hour=0, minute=0, second=0, microsecond=0
         ) + timedelta(days=1)
         self._alerts_sent = set()  # Track sent alerts to avoid spamming
@@ -441,9 +441,9 @@ class BudgetMonitor:
 
     def _check_reset(self):
         """Reset daily counter at midnight UTC."""
-        if datetime.utcnow() >= self._reset_time:
+        if datetime.now(UTC).replace(tzinfo=None) >= self._reset_time:
             self._daily_spend = 0.0
-            self._reset_time = datetime.utcnow().replace(
+            self._reset_time = datetime.now(UTC).replace(tzinfo=None).replace(
                 hour=0, minute=0, second=0, microsecond=0
             ) + timedelta(days=1)
             self._alerts_sent.clear()

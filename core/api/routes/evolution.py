@@ -629,8 +629,8 @@ class PerformanceRequest(BaseModel):
 # প্যাটার্ন প্রয়োগ করা হলো।
 async def breed_agents(
     payload: BreedRequest,
-    db: AsyncSession = Depends(get_db_session),
     admin: dict = Depends(require_admin_token),
+    db: AsyncSession = Depends(get_db_session),
 ):
     """Breed new agent genetic offspring from parents."""
     # বাংলা মন্তব্য: জেনেটিক অ্যালগরিদমের মাধ্যমে এজেন্টের জিনোমে ব্রিডিং ও মিউটেশন পরিচালনা এন্ডপয়েন্ট
@@ -672,8 +672,8 @@ async def breed_agents(
 @router.post("/evaluate-performance")
 async def evaluate_performance(
     payload: PerformanceRequest,
-    db: AsyncSession = Depends(get_db_session),
     admin: dict = Depends(require_admin_token),
+    db: AsyncSession = Depends(get_db_session),
 ):
     """Evaluate agent performance and trigger alerts if thresholds are breached."""
     # বাংলা মন্তব্য: এজেন্টের কাজের গতি ও নির্ভুলতা বিশ্লেষণ করে কোনো অ্যালার্ট ট্রিগার হচ্ছে কি না তা বের করা

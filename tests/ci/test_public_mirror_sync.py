@@ -10,6 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ops"))
 import public_mirror_sync as pms
+from workflow_split_support import unified_text  # noqa: E402 — unified umbrella + _ci-*.yml অংশ (একই রান)
 
 
 def _git(repo: Path, *args: str) -> None:
@@ -199,8 +200,7 @@ def test_materialized_push_repairs_public_pointer_and_echo_is_noop(tmp_path, cap
 
 def test_main_job_hydrates_lfs_and_transport_fix_triggers_repair_push():
     """বাংলা মন্তব্য: regression test বিদ্যমান unified job-এই hydration ও repair wiring pin করে।"""
-    root = Path(__file__).resolve().parents[2]
-    workflow = (root / ".github/workflows/unified-pipeline.yml").read_text()
+    workflow = unified_text()
     job = workflow.split("\n  public-mirror-sync:", 1)[1].split("\n  sync-cross-repo-patches:", 1)[0]
     assert "lfs: true" in job
     assert "scripts/ops/public_mirror_sync.py$" in job
@@ -305,3 +305,157 @@ def test_scope_aware_check_still_sees_real_drift_inside_scope(tmp_path, captured
     mirror_file.write_text("tampered\n")
     _commit_all(private)
     assert pms.main(["check", "--repo-dir", str(private), "--public-dir", str(public)]) == 1
+
+
+# --------------------------------------------------------------------------- #
+# 3-way race safety — public #840 was silently reverted by a stale push (#861)
+# and the revert then pulled back into the monorepo (#2041).
+# --------------------------------------------------------------------------- #
+def _head(repo: Path) -> str:
+    return subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
+
+
+def _message(repo: Path) -> str:
+    return subprocess.check_output(["git", "-C", str(repo), "log", "-1", "--format=%B"], text=True)
+
+
+@pytest.fixture
+def merged(monkeypatch):
+    """Emulate the auto-sync PR being merged with its real title + body (squash = title + description)."""
+    def fake(repo, pathspec, branch, target, title, body, dry):
+        _git(repo, "add", "-A", "-f")
+        _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", title, "-m", body, "--allow-empty")
+        return "opened"
+
+    monkeypatch.setattr(pms, "commit_and_pr", fake)
+
+
+def _seeded(tmp_path: Path) -> tuple[Path, Path]:
+    public, private = _repos(tmp_path)
+    assert pms.sync("pull", private, public, allow_seed=True, source_sha=_head(public)) == "opened"
+    return public, private
+
+
+def _push(private: Path, public: Path) -> str:
+    return pms.sync("push", private, public, source_sha=_head(private), require_base=True)
+
+
+def _pull(private: Path, public: Path) -> str:
+    return pms.sync("pull", private, public, source_sha=_head(public), require_base=True)
+
+
+def test_stale_push_never_reverts_a_newer_public_change_then_pull_adopts_it(tmp_path, merged, capsys):
+    public, private = _seeded(tmp_path)
+    (public / "functions" / "run.sh").write_text("#!/bin/sh\necho honest\n")   # #840: edit
+    (public / "docs").mkdir()
+    (public / "docs" / "PLAN.md").write_text("plan\n")                          # #840: new doc
+    _commit_all(public)
+    before = _head(public)
+
+    assert _push(private, public) == "in-sync (held 2)"   # was: revert + delete (#861)
+    assert _head(public) == before
+    assert (public / "docs" / "PLAN.md").read_text() == "plan\n"
+    assert "dest-newer" in capsys.readouterr().out
+
+    mirror = private / pms.MIRROR_DIR
+    assert _pull(private, public) == "opened"              # the real change flows the right way
+    assert (mirror / "docs" / "PLAN.md").read_text() == "plan\n"
+    assert (mirror / "functions" / "run.sh").read_text() == "#!/bin/sh\necho honest\n"
+    assert _push(private, public) == "in-sync" and _pull(private, public) == "in-sync"
+
+
+def test_concurrent_edits_on_different_files_both_survive_and_converge(tmp_path, merged):
+    public, private = _seeded(tmp_path)
+    mirror = private / pms.MIRROR_DIR
+    (mirror / "packages" / "contracts" / "app.ts").write_text("export const a = 2;\n")
+    (mirror / "docs").mkdir()
+    (mirror / "docs" / "new.md").write_text("private-new\n")
+    _commit_all(private)
+    (public / "README.md").write_text("pub v2\n")
+    _commit_all(public)
+
+    # a public push lands first: the pending private edits must not be undone in the mirror
+    assert _pull(private, public) == "opened"
+    assert (mirror / "packages" / "contracts" / "app.ts").read_text() == "export const a = 2;\n"
+    assert (mirror / "docs" / "new.md").exists()
+    assert (mirror / "README.md").read_text() == "pub v2\n"
+    assert "held-path: docs/new.md" in _message(private)
+
+    assert _push(private, public) == "opened"
+    assert (public / "packages" / "contracts" / "app.ts").read_text() == "export const a = 2;\n"
+    assert (public / "docs" / "new.md").read_text() == "private-new\n"
+    assert _push(private, public) == "in-sync" and _pull(private, public) == "in-sync"
+
+
+def test_held_file_takes_its_base_from_an_older_sync_point(tmp_path, merged):
+    """A push that held README must not become README's base — else the newer public README looks stale forever."""
+    public, private = _seeded(tmp_path)
+    mirror = private / pms.MIRROR_DIR
+    (mirror / "packages" / "contracts" / "app.ts").write_text("export const a = 3;\n")
+    _commit_all(private)
+    (public / "README.md").write_text("pub v3\n")
+    _commit_all(public)
+
+    assert _push(private, public) == "opened"
+    assert "held-path: README.md" in _message(public)
+    assert (public / "README.md").read_text() == "pub v3\n"
+    assert _pull(private, public) == "opened"
+    assert (mirror / "README.md").read_text() == "pub v3\n"
+
+
+def test_true_conflict_is_held_on_both_sides_and_reported(tmp_path, merged, capsys):
+    public, private = _seeded(tmp_path)
+    mirror = private / pms.MIRROR_DIR
+    (mirror / "packages" / "contracts" / "app.ts").write_text("export const a = 'private';\n")
+    _commit_all(private)
+    (public / "packages" / "contracts" / "app.ts").write_text("export const a = 'public';\n")
+    _commit_all(public)
+
+    assert _push(private, public) == "in-sync (held 1)"
+    assert _pull(private, public) == "in-sync (held 1)"
+    assert (public / "packages" / "contracts" / "app.ts").read_text() == "export const a = 'public';\n"
+    assert (mirror / "packages" / "contracts" / "app.ts").read_text() == "export const a = 'private';\n"
+    assert capsys.readouterr().out.count("(conflict since the last sync)") == 2
+
+
+def test_require_base_refuses_a_race_unsafe_two_way_overwrite(tmp_path, captured):
+    public, private = _repos(tmp_path)
+    pms.sync("pull", private, public, allow_seed=True)   # legacy "c" commits — no sync point recorded
+    (private / pms.MIRROR_DIR / "README.md").write_text("edit\n")
+    _commit_all(private)
+    with pytest.raises(pms.MirrorRefused, match="no sync base"):
+        pms.sync("push", private, public, require_base=True)
+    assert (public / "README.md").read_text() == "pub\n"
+    assert pms.main(["push", "--repo-dir", str(private), "--public-dir", str(public), "--require-base"]) == 2
+
+
+def test_hydrated_binary_matches_its_lfs_pointer_base():
+    payload = b"\x89PNG-binary"
+    pointer = _pointer(payload)
+    assert pms._equals_base(payload, pointer)
+    assert not pms._equals_base(payload + b"x", pointer)
+    assert not pms._equals_base(payload[:-1] + b"X", pointer)   # same size, different bytes
+    assert not pms._equals_base(pointer.replace(b"version", b"Version"), pointer)
+    assert pms._equals_base(None, None) and not pms._equals_base(None, b"x")
+
+
+def test_mirror_job_runs_with_require_base():
+    workflow = unified_text()
+    job = workflow.split("\n  public-mirror-sync:", 1)[1].split("\n  sync-cross-repo-patches:", 1)[0]
+    assert "--require-base" in job
+
+
+def test_conflict_recorded_by_a_pull_still_blocks_the_next_push(tmp_path, merged):
+    """The pull commit's held-path keeps the conflicting file out of that sync point (else push clobbers public)."""
+    public, private = _seeded(tmp_path)
+    mirror = private / pms.MIRROR_DIR
+    (mirror / "packages" / "contracts" / "app.ts").write_text("export const a = 'private';\n")
+    _commit_all(private)
+    (public / "packages" / "contracts" / "app.ts").write_text("export const a = 'public';\n")
+    (public / "README.md").write_text("pub v4\n")
+    _commit_all(public)
+
+    assert _pull(private, public) == "opened"                       # README flows, app.ts held
+    assert "held-path: packages/contracts/app.ts" in _message(private)
+    assert _push(private, public) == "in-sync (held 1)"
+    assert (public / "packages" / "contracts" / "app.ts").read_text() == "export const a = 'public';\n"

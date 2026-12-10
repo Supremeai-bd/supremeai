@@ -77,7 +77,7 @@ async def upsert_agent(
         return get_agent_registry().upsert(record)
     except ValueError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
 
 
@@ -104,7 +104,7 @@ async def assign_ownership(
         code = (
             status.HTTP_404_NOT_FOUND
             if "unknown agent" in str(exc)
-            else status.HTTP_422_UNPROCESSABLE_ENTITY
+            else status.HTTP_422_UNPROCESSABLE_CONTENT
         )
         raise HTTPException(status_code=code, detail=str(exc)) from exc
 

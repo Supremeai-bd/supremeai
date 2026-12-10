@@ -32,7 +32,7 @@ import { RequestContextStore, type UserRole } from "./policy/auth.context.js";
 import { hasActiveStepUp, isStepUpEnforced, verifyStepUpCode } from "./policy/step_up.js";
 import { recordSlotAudit } from "./policy/slot-audit.js";
 import { deriveWatchdog, recordWatchdogAlarm } from "./health/watchdog.js";
-import { defaultClientScopes, getClient, initClientRegistry, resolveClient, roleAllows, scopeAllows, type ExternalClient } from "./policy/client-registry.js";
+import { defaultClientScopes, getClient, getStableClientByName, initClientRegistry, resolveClient, roleAllows, scopeAllows, type ExternalClient } from "./policy/client-registry.js";
 import { extractClientInfoName, recordPresence, registerIoredis } from "./registry/mcp_presence.js";
 import { createBuiltinManifest } from "./registry/mcp.contracts.js";
 import { autoRegisterGuestClient, clientIpFor, isValidClientName } from "./policy/auto-register.js";
@@ -71,87 +71,11 @@ import { handleGeminiRoutes } from "./http/gemini_routes.js";
 import { handleAdminRoutes } from "./http/admin_routes.js";
 const MCP_MANIFEST_URI = "control-tower://server/manifest";
 
-function safeEqual(left: string, right: string): boolean {
-  const a = Buffer.from(left);
-  const b = Buffer.from(right);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-function resolveRole(req: IncomingMessage): UserRole | null {
-  let token = "";
-  const authHeader = req.headers.authorization ?? "";
-  const prefix = "Bearer ";
-  if (authHeader.startsWith(prefix)) {
-    token = authHeader.slice(prefix.length);
-  }
-  // SECURITY: token/key query parameters are no longer accepted. Query strings
-  // leak into proxy/CDN logs, browser history and Referer headers. Browser
-  // 1-click approval links use per-request expiring HMAC signatures instead —
-  // see policy/approvals/signing.ts and the /approve route below.
+// বাংলা (#2091): auth/caller-resolution `src/http/auth.ts`-এ সরানো হলো (line budget);
+// নাম একই রেখে re-export — নিচের call-site ও `RouteContext.resolveRole` অপরিবর্তিত।
+import { resolveCaller, resolveRole, safeEqual, type CallerContext } from "./http/auth.js";
+export { resolveCaller, resolveRole, safeEqual, type CallerContext };
 
-  if (!token) return null;
-
-  if (env.mcpAdminKey && safeEqual(token, env.mcpAdminKey)) return "admin";
-  // ROOT-CAUSE FIX (#2720): MCP_API_KEY is the AGENT key, not an admin key.
-  // Previously this line returned "admin" for any mcpApiKey holder, combined
-  // with env.ts falling back mcpAdminKey → mcpApiKey, this meant the agent key
-  // was effectively an admin key. Now: mcpApiKey grants "agent" role only.
-  // Privileged operations (action_*, tenant_*, autonomy_kill_switch, approvals)
-  // require the separate MCP_ADMIN_KEY.
-  if (env.mcpApiKey && safeEqual(token, env.mcpApiKey)) return "agent";
-  if (env.mcpAgentKey && safeEqual(token, env.mcpAgentKey)) return "agent";
-  if (env.mcpViewerKey && safeEqual(token, env.mcpViewerKey)) return "viewer";
-  const client = resolveClient(token);
-  return client?.role ?? null;
-}
-
-/**
- * Tenant-aware caller context.
- * global admin (env keys) → isGlobalAdmin, tenant scope "*".
- * registered client   → tenantId клиента (tenant isolation).
- * tenant admin token  → управляет своим tenant через заголовок x-tenant-id.
- */
-interface CallerContext {
-  role: UserRole | null;
-  client?: ExternalClient;
-  tenantId: string;
-  isGlobalAdmin: boolean;
-}
-function resolveCaller(req: IncomingMessage): CallerContext {
-  const role = resolveRole(req);
-  const bearer = (req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
-  const client = bearer ? resolveClient(bearer) : undefined;
-
-  // ROOT-CAUSE FIX (#2720): isEnvAdmin must ONLY match MCP_ADMIN_KEY, not
-  // MCP_API_KEY. The old `|| (env.mcpApiKey && safeEqual(bearer, env.mcpApiKey))`
-  // branch granted global admin to any agent-key holder.
-  const isEnvAdmin =
-    Boolean(env.mcpAdminKey) && safeEqual(bearer, env.mcpAdminKey);
-
-  // Tenant admin: отдельный заголовок x-tenant-id + x-tenant-admin-token
-  const headerTenantId = String(req.headers["x-tenant-id"] ?? "");
-  const headerAdminToken = String(req.headers["x-tenant-admin-token"] ?? "");
-  let tenantId = "tenant_default";
-  let isGlobalAdmin = false;
-
-  if (isEnvAdmin || role === "admin") {
-    if (isEnvAdmin) {
-      isGlobalAdmin = true;
-      tenantId = "*";
-    } else {
-      tenantId = client?.tenantId ?? "tenant_default";
-    }
-  } else if (client?.tenantId) {
-    tenantId = client.tenantId;
-  }
-
-  // Tenant admin token override (only if not global admin already)
-  if (!isGlobalAdmin && headerTenantId && headerAdminToken && verifyTenantAdminToken(headerTenantId, headerAdminToken)) {
-    isGlobalAdmin = false; // tenant admin — НЕ global admin
-    tenantId = headerTenantId;
-  }
-
-  return { role, client, tenantId, isGlobalAdmin };
-}
 async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise<void> {
   // Dynamically import transports
   const { StreamableHTTPServerTransport } = await import(
@@ -262,9 +186,43 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
     setRequestAcceptsGzip(/\bgzip\b/i.test(String(req.headers["accept-encoding"] ?? "")));
     const url = req.url ?? "/";
     let pathname = requestPath(req);
+    // Stable named endpoint: `/mcp/<registered-name>` is an identity selector,
+    // never a credential. Authentication still requires the registered slot's
+    // registered Bearer credential, and that credential must resolve to this
+    // exact record before its stored role can be applied.
+    const namedMcp = /^\/mcp\/([^/]+)$/.exec(pathname);
+    let namedMcpIdentity: string | undefined;
+    let namedMcpRecord: ExternalClient | undefined;
+    if (namedMcp) {
+      let decodedName: string;
+      try { decodedName = decodeURIComponent(namedMcp[1] ?? ""); }
+      catch { writeJson(res, 400, { error: "Invalid agent identity name" }); return; }
+      if (!isValidClientName(decodedName) || decodedName !== namedMcp[1]) {
+        writeJson(res, 400, { error: "Invalid agent identity name" });
+        return;
+      }
+      const identity = getStableClientByName(decodedName);
+      if (!identity) {
+        writeJson(res, 404, { error: "Agent identity is not registered" });
+        return;
+      }
+      namedMcpIdentity = decodedName;
+      namedMcpRecord = identity;
+      const incoming = new URL(url, `http://${req.headers.host || "localhost"}`);
+      incoming.pathname = "/mcp";
+      req.url = incoming.pathname + incoming.search;
+      pathname = "/mcp";
+    }
     const caller = resolveCaller(req);
     const role = caller.role;
     let client = caller.client;
+    if (namedMcpIdentity && client?.id !== namedMcpRecord?.id) {
+      writeJson(res, role ? 403 : 401, {
+        error: "Use the credential issued for this exact registered agent identity",
+        code: "agent_identity_mismatch",
+      });
+      return;
+    }
     let tenantId = caller.tenantId;
     const isGlobalAdmin = caller.isGlobalAdmin;
 
@@ -316,8 +274,8 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
       res.setHeader("Access-Control-Allow-Credentials", "true");
     }
     if (req.method === "OPTIONS") {
-      res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
-      res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, Mcp-Session-Id, X-MCP-Slot-Token");
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
+      res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, Mcp-Session-Id, X-MCP-Slot-Token, X-MCP-Step-Up, X-Tenant-Id, X-Tenant-Admin-Token");
       res.setHeader("Access-Control-Max-Age", "86400");
       res.writeHead(204);
       res.end();
@@ -351,7 +309,7 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
     // below, so suffix paths (/approvals/list, /autonomy/killswitch,
     // /approveXYZ, …) can never slip past the gate. The handlers themselves
     // re-check the caller role (defense in depth).
-    const adminOnlyRoute = pathname.startsWith("/approve") || pathname.startsWith("/approvals") || pathname.startsWith("/clients") || pathname.startsWith("/autonomy/kill") || pathname.startsWith("/tenants");
+    const adminOnlyRoute = pathname.startsWith("/approve") || pathname.startsWith("/approvals") || pathname.startsWith("/clients") || pathname.startsWith("/agent-identities") || pathname.startsWith("/autonomy/kill") || pathname.startsWith("/tenants");
 
     // Browser 1-click approval links: an HMAC signature bound to the request id,
     // the decision and an expiry — never a permanent credential in the URL.
@@ -774,6 +732,13 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
         // URL only adopts the slot's stored role when a credential verifies
         // live; otherwise the strict viewer fallback applies.
         const session = await resolveSlotSession(req, { client, role, tenantId, protocol: "streamable-http" });
+        if (namedMcpIdentity) {
+          const expectedId = namedMcpRecord?.id;
+          if (!session.slotVerified || session.slotId !== expectedId) {
+            writeJson(res, role ? 403 : 401, { error: "The credential must authenticate the exact registered agent identity", code: "agent_identity_mismatch" });
+            return;
+          }
+        }
         const effectiveClient = session.client;
         // #3297 auto-presence: নতুন initialize handshake-ই interactive client-এর
         // প্রথম সংযোগ-সংকেত — clientInfo.name (MCP spec) বা auto-registered

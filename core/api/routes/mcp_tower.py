@@ -324,7 +324,7 @@ _stream_last_at = 0.0
 async def _shared_services() -> dict[str, Any]:
     """Fetch services once per tick across all connected SSE clients."""
     global _stream_last, _stream_last_at
-    now = _asyncio.get_event_loop().time()
+    now = _asyncio.get_running_loop().time()
     async with _stream_lock:
         if _stream_last is not None and (now - _stream_last_at) < _STREAM_POLL_SECONDS:
             return _stream_last

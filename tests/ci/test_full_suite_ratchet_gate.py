@@ -174,6 +174,66 @@ def test_default_baseline_is_repo_anchored():
     assert gate.DEFAULT_BASELINE == BASELINE
 
 
+# ── অডিট 2026-12-09 (P0-৫): ঋণ আসলে কমুক — stale এন্ট্রি প্রুন ──────────────
+
+
+def test_prune_stale_removes_only_stale_entries_and_keeps_meta(tmp_path, capsys):
+    """Given baseline-এ ২টি এন্ট্রি, যার ১টি এখন পাস করে
+    When `--prune-stale` দিয়ে চালানো হয়
+    Then ফাইল থেকে শুধু স্টেলটাই যায়, `_meta` ও জীবিত এন্ট্রি অক্ষত থাকে (rc=0)।"""
+    stale = "core/tests/core/test_x.py::TestA::test_param[a b"
+    live = "core/tests/byoc/test_cloud_connector.py"
+    baseline_path = tmp_path / "baseline.json"
+    baseline_path.write_text(
+        json.dumps({"_meta": {"issue": "#1580"}, "known_red": [live, stale]}),
+        encoding="utf-8",
+    )
+    out = _write(tmp_path, "out0.txt", f"FAILED {live} - boom\n1 failed in 0.1s\n")
+
+    rc = gate.main(
+        [out, "--pytest-rc", "1", "--baseline", str(baseline_path), "--prune-stale"]
+    )
+
+    assert rc == 0
+    data = json.loads(baseline_path.read_text(encoding="utf-8"))
+    assert data["_meta"] == {"issue": "#1580"}, "prune must not touch _meta"
+    assert data["known_red"] == [live]
+    assert "প্রুন" in capsys.readouterr().out
+
+
+def test_without_prune_flag_stale_entries_are_only_a_warning(tmp_path, capsys):
+    """Given একই ইনপুট কিন্তু `--prune-stale` নেই
+    When গেট চলে
+    Then বেসলাইন অপরিবর্তিত থাকে (advisory আচরণ অটুট) আর একটি WARNING ছাপে।"""
+    stale = "core/tests/core/test_x.py::TestA::test_param[a b"
+    live = "core/tests/byoc/test_cloud_connector.py"
+    baseline_path = tmp_path / "baseline.json"
+    original = json.dumps({"_meta": {"issue": "#1580"}, "known_red": [live, stale]})
+    baseline_path.write_text(original, encoding="utf-8")
+    out = _write(tmp_path, "out0.txt", f"FAILED {live} - boom\n1 failed in 0.1s\n")
+
+    rc = gate.main([out, "--pytest-rc", "1", "--baseline", str(baseline_path)])
+
+    assert rc == 0, "stale এন্ট্রি ব্লক করবে না — অগ্রগতি শাস্তি পাবে না"
+    assert baseline_path.read_text(encoding="utf-8") == original, "flag ছাড়া ফাইল বদলাবে না"
+    captured = capsys.readouterr().out
+    assert "WARNING" in captured and stale in captured
+
+
+def test_prune_stale_never_creates_a_baseline_that_was_absent(tmp_path, capsys):
+    """Given baseline ফাইলই নেই (ফাঁকা সেট = ঋণহীন)
+    When `--prune-stale` দিয়ে চালানো হয়
+    Then rc=0 (প্রুন করার মতো কিছুই নেই) এবং ফাইলটা নিজে থেকে তৈরি হয় না —
+    নীরবে একটি নতুন baseline বানিয়ে ঋণ "মাফ" করা চলবে না।"""
+    out = _write(tmp_path, "out0.txt", "1 passed in 0.1s\n")
+    absent = tmp_path / "absent.json"
+
+    rc = gate.main([out, "--pytest-rc", "0", "--baseline", str(absent), "--prune-stale"])
+
+    assert rc == 0
+    assert not absent.exists(), "অনুপস্থিত baseline নিজে থেকে তৈরি হবে না"
+
+
 def test_committed_baseline_is_valid_and_monorepo_scoped():
     entries = gate.load_baseline(BASELINE)
     assert entries, "committed baseline must exist and be non-empty"

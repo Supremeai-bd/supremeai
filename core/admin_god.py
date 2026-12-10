@@ -32,7 +32,7 @@ Dependencies:
 import os
 import secrets as _secrets
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, ClassVar
 
 from core.errors.error_bus import with_error_bus
@@ -121,7 +121,7 @@ class GodModeAuditLog:
             "resource": resource,
             "reason": reason,
             "ip_address": ip_address,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         }
         cls._entries.append(entry)
         cls._push_redis(entry)
@@ -133,7 +133,7 @@ class GodModeAuditLog:
             "session_id": session_id,
             "action": action,
             "duration_ms": duration_ms,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         }
         cls._entries.append(entry)
         cls._push_redis(entry)
@@ -221,11 +221,11 @@ class AdminGodLayer:
             reason=reason,
             ip_address=ip_address,
         )
-        start_time = datetime.utcnow()
+        start_time = datetime.now(UTC).replace(tzinfo=None)
         try:
             yield GodModeContext(session_id)
         finally:
-            duration_ms = (datetime.utcnow() - start_time).total_seconds() * 1000
+            duration_ms = (datetime.now(UTC).replace(tzinfo=None) - start_time).total_seconds() * 1000
             GodModeAuditLog.update(
                 session_id=session_id,
                 action="GOD_MODE_TERMINATED",

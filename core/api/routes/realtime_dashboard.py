@@ -53,7 +53,7 @@ class DashboardWebSocketManager:
         self.active_connections[websocket] = {
             "auth": user_auth,
             "channels": set(),  # Which channels the client wants to receive
-            "connected_at": asyncio.get_event_loop().time(),
+            "connected_at": asyncio.get_running_loop().time(),
         }
         logger.info(f"📈 Dashboard WebSocket connected for user {user_auth.get('sub', 'unknown')}")
 
@@ -255,7 +255,7 @@ async def websocket_dashboard_endpoint(websocket: WebSocket):
                     # Respond to ping with pong
                     await dashboard_manager.send_personal_message(
                         websocket,
-                        json.dumps({"type": "pong", "timestamp": asyncio.get_event_loop().time()}),
+                        json.dumps({"type": "pong", "timestamp": asyncio.get_running_loop().time()}),
                     )
 
             except json.JSONDecodeError:

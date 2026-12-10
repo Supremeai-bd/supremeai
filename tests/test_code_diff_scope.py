@@ -91,3 +91,25 @@ def test_collect_is_hermetic_in_a_temp_repo(tmp_path) -> None:
     added, modified, base_sizes, head_sizes = cds.collect("HEAD", root=tmp_path)
     assert "brand_new.py" in added
     assert head_sizes["brand_new.py"] == 1
+
+
+def test_dot_directories_are_measured_not_silently_zero(tmp_path) -> None:
+    """বাংলা (P4): `lstrip("./")` আগে `.github/x.py`-কে `github/x.py` বানাত — ফাইল না পেয়ে 0 লাইন।"""
+    assert cds._norm("./.github/scripts/x.py") == ".github/scripts/x.py"
+    assert cds._norm(".github\\scripts\\x.py") == ".github/scripts/x.py"
+
+    def git(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True, text=True)
+
+    git("init", "-q")
+    git("config", "user.email", "t@example.com")
+    git("config", "user.name", "t")
+    (tmp_path / "seed.py").write_text("x = 1\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-qm", "init")
+    (tmp_path / ".github" / "scripts").mkdir(parents=True)
+    (tmp_path / ".github" / "scripts" / "gate.py").write_text("y = 2\n" * 7, encoding="utf-8")
+    git("add", ".")
+    git("commit", "-qm", "dot dir")
+    added, _, _, head_sizes = cds.collect("HEAD~1", root=tmp_path)
+    assert added == [".github/scripts/gate.py"] and head_sizes[".github/scripts/gate.py"] == 7

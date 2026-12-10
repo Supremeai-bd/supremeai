@@ -233,6 +233,7 @@ def purpose_for_comment_file(path: Path) -> Tuple[str, str]:
 # Discovery + grouping
 # --------------------------------------------------------------------------- #
 
+
 def discover_scripts() -> Tuple[List[Tuple[Path, str]], int]:
     """[(absolute_path, scripts_relative_posix_path)], plus empty-file count."""
     # #1812: scan the WHOLE scripts/ tree (SCAN_ROOT), not just scripts/ops.
@@ -271,8 +272,10 @@ def group_of(rel_path: str) -> str:
 # Markdown composition
 # --------------------------------------------------------------------------- #
 
-def compose_markdown(entries: List[Tuple[Path, str]], skipped_empty: int,
-                     hand_blocks: List[Tuple[str, str]]) -> Tuple[str, List[Dict[str, str]]]:
+
+def compose_markdown(
+    entries: List[Tuple[Path, str]], skipped_empty: int, hand_blocks: List[Tuple[str, str]]
+) -> Tuple[str, List[Dict[str, str]]]:
     rows_by_group: Dict[str, List[Tuple[str, str]]] = {}
     stats = {"py": 0, "sh": 0, "js": 0, "other": 0, "missing_docstring": 0}
     notes: List[Dict[str, str]] = []
@@ -374,9 +377,12 @@ def warn_stale_hand_refs(hand_blocks: List[Tuple[str, str]], target: Path) -> Li
 # CLI
 # --------------------------------------------------------------------------- #
 
+
 def _index_matches(current: str, content: str) -> bool:
     """Compare modulo the generation timestamp (shared by --check/--check-committed)."""
-    return TIMESTAMP_RE.sub("> Last generated: <TS> ·", current) == TIMESTAMP_RE.sub("> Last generated: <TS> ·", content)
+    return TIMESTAMP_RE.sub("> Last generated: <TS> ·", current) == TIMESTAMP_RE.sub(
+        "> Last generated: <TS> ·", content
+    )
 
 
 def _load_committed_index() -> Optional[str]:
@@ -407,25 +413,37 @@ def _load_committed_index() -> Optional[str]:
 
 
 # বাংলা: PR branch-এ index commit করলে timestamp-header প্রতিটি PR-কে একে অপরের সাথে conflict করায় (2026-12-09)।
-PR_BRANCH_HINT = ("On a PR/feature branch: do NOT commit scripts/ops/_INDEX.md — main regenerates it "
-                  "after merge (ops-maintenance script-index-auto-regen) and PR CI skips this check. "
-                  "Only on main:")
+# বাংলা (অডিট ২০২৬-১২-০৯, ফেজ-পরবর্তী ঠিক): আগের বার্তাটি বলত "PR শাখায় index commit
+# করবেন না" — অথচ `run_all_guards.py` (যা প্রতি Tier-1-এ চলে) `--check` ডাকে,
+# অর্থাৎ workspace-পর্যায়ের freshness সেখানে **সবসময়** যাচাই হয়। ফলে নতুন স্ক্রিপ্ট
+# যোগ করা যে কোনো PR-এ ওই গার্ড লাল হত, আর বার্তাটি ভুল পরামর্শ দিত। এখন সত্য:
+# index regenerate করে commit করতে হয় (2026-12-10-এ main-এ ঠিক এভাবেই হয়েছে),
+# আর PR-লেনে `--check-committed` স্কিপ হয় (কারণ HEAD-blob কমিট-ভিত্তিক)।
+PR_BRANCH_HINT = (
+    "Regenerate and commit scripts/ops/_INDEX.md with your change "
+    "(python3 scripts/ops/generate_script_index.py) — run_all_guards.py runs "
+    "--check on every PR, so a new script makes the index stale. "
+    "(--check-committed is the layer PR CI skips; it is main/HEAD-based.) To fix:"
+)
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Auto-generate scripts/ops/_INDEX.md from the live scripts/ inventory "
-                    "(docstring/argparse/comment purposes, grouped by subdirectory, "
-                    "hand-curated sections preserved).",
+        "(docstring/argparse/comment purposes, grouped by subdirectory, "
+        "hand-curated sections preserved).",
     )
-    parser.add_argument("--output", default=str(DEFAULT_OUTPUT),
-                        help=f"output path (default: {DEFAULT_OUTPUT})")
-    parser.add_argument("--check", action="store_true",
-                        help="do not write; exit 1 if the output file is out of date (CI gate)")
-    parser.add_argument("--check-committed", action="store_true",
-                        help="do not write; exit 1 if the COMMITTED index at git HEAD is "
-                             "out of date (#4471: immune to workspace mutations such as a "
-                             "regen-first CI step); skips when no committed basis exists")
+    parser.add_argument("--output", default=str(DEFAULT_OUTPUT), help=f"output path (default: {DEFAULT_OUTPUT})")
+    parser.add_argument(
+        "--check", action="store_true", help="do not write; exit 1 if the output file is out of date (CI gate)"
+    )
+    parser.add_argument(
+        "--check-committed",
+        action="store_true",
+        help="do not write; exit 1 if the COMMITTED index at git HEAD is "
+        "out of date (#4471: immune to workspace mutations such as a "
+        "regen-first CI step); skips when no committed basis exists",
+    )
     args = parser.parse_args(argv)
     target = Path(args.output).resolve()
 
@@ -449,8 +467,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     # Step 1 inherits the failure via --check/--check-committed).
     if (args.check or args.check_committed) and stale_hand:
         mode = "--check" if args.check else "--check-committed"
-        print(f"FAIL ({mode}): {len(stale_hand)} hand section(s) reference paths that "
-              f"no longer exist — fix the hand blocks in {target.name}.")
+        print(
+            f"FAIL ({mode}): {len(stale_hand)} hand section(s) reference paths that "
+            f"no longer exist — fix the hand blocks in {target.name}."
+        )
         return 1
 
     if args.check:
@@ -463,30 +483,40 @@ def main(argv: Optional[List[str]] = None) -> int:
         if _index_matches(current, content):
             print(f"OK: {target} is up to date ({len(entries)} scripts, {len(hand_blocks)} hand sections).")
             return 0
-        print(f"STALE: {target} differs from the regenerated index "
-              f"({len(entries)} live scripts found). "
-              f"{PR_BRANCH_HINT} python3 scripts/ops/generate_script_index.py")
+        print(
+            f"STALE: {target} differs from the regenerated index "
+            f"({len(entries)} live scripts found). "
+            f"{PR_BRANCH_HINT} python3 scripts/ops/generate_script_index.py"
+        )
         return 1
 
     if args.check_committed:
         committed = _load_committed_index()
         if committed is None:
-            print("SKIP: no committed scripts/ops/_INDEX.md at HEAD (fresh/foreign checkout) — "
-                  "the workspace --check layer remains active.")
+            print(
+                "SKIP: no committed scripts/ops/_INDEX.md at HEAD (fresh/foreign checkout) — "
+                "the workspace --check layer remains active."
+            )
             return 0
         if _index_matches(committed, content):
-            print(f"OK: committed scripts/ops/_INDEX.md matches the regenerated index "
-                  f"({len(entries)} scripts, {len(hand_blocks)} hand sections).")
+            print(
+                f"OK: committed scripts/ops/_INDEX.md matches the regenerated index "
+                f"({len(entries)} scripts, {len(hand_blocks)} hand sections)."
+            )
             return 0
-        print(f"STALE: committed scripts/ops/_INDEX.md at HEAD differs from the regenerated "
-              f"index ({len(entries)} live scripts found). "
-              f"{PR_BRANCH_HINT} python3 scripts/ops/generate_script_index.py && git add scripts/ops/_INDEX.md")
+        print(
+            f"STALE: committed scripts/ops/_INDEX.md at HEAD differs from the regenerated "
+            f"index ({len(entries)} live scripts found). "
+            f"{PR_BRANCH_HINT} python3 scripts/ops/generate_script_index.py && git add scripts/ops/_INDEX.md"
+        )
         return 1
 
     target.write_text(content, encoding="utf-8", newline="\n")
     groups = len({group_of(rel) for _, rel in entries})
-    print(f"Wrote {target} — {len(entries)} scripts across {groups} groups, "
-          f"{skipped_empty} empty skipped, {len(hand_blocks)} hand section(s) preserved.")
+    print(
+        f"Wrote {target} — {len(entries)} scripts across {groups} groups, "
+        f"{skipped_empty} empty skipped, {len(hand_blocks)} hand section(s) preserved."
+    )
     return 0
 
 

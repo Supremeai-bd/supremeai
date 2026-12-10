@@ -29,7 +29,7 @@ LEGACY = {
     "run_browser_e2e": "browser-e2e", "run_db_pool_health": "db-schema-contract",
     "run_opportunistic_audit": "evaluate-opportunistic-audit", "run_test_local_runner": "test-local-runner",
 }
-CRON_COMMON = set("""ai-safety mission-passk platform-sweep vault-synth-check platform-deep-audit
+SCHEDULED_JOBS = set("""ai-safety mission-passk platform-sweep vault-synth-check platform-deep-audit
  graph-health-sweep rate-limit-trend docs-garbage-sweep stale-mutex live-smoke daily-key-health-sweep
  db-retention chaos-suite browser-e2e db-schema-contract branch-retention guard-roster silent-error
  constitution self-audit workflow-runs-retention watchdog failure-register kaggle-learning
@@ -38,13 +38,20 @@ CRON_COMMON = set("""ai-safety mission-passk platform-sweep vault-synth-check pl
  pr-queue-rank-sync script-index-auto-regen free-tier-watch full-suite-ratchet
  docs-auto-regen env-example-auto-sync zero-cost-capacity-probe ecosystem-scout
  automation-watchdog golden-eval-harness golden-eval-gate""".split())
-# বাংলা: automation-watchdog (#1863, nightly report-only) আর golden-eval harness+gate (#1362)
-# ইচ্ছাকৃতভাবে nightly cron-এ চলে — তালিকায় পিন করা, যাতে নীরবে যোগ/বাদ না হয়।
+WEEKLY_ONLY = {
+    "deep-audit-local", "deep-audit", "platform-deep-audit", "graph-health-sweep",
+    "docs-garbage-sweep", "chaos-suite", "browser-e2e", "silent-error",
+    "constitution", "self-audit", "automation-watchdog", "ecosystem-scout", "garak-redteam",
+}
+# The workflow dispatch evaluator models only the two supported schedule payloads.
+DAILY_SCHEDULE = "0 21 * * 0-5"
+WEEKLY_SCHEDULE = "0 21 * * 6"
+# বাংলা: Sunday-only arms must not silently become part of the daily bundle.
 # arm → (মূল জব, নির্ভরশীল gate জব): gate জব নিজে arm নয়, শুধু মূল জব সফল হলে চলে।
 ARM_DEPENDENTS = {"golden-eval": {"golden-eval-harness", "golden-eval-gate"}}
 
 
-def enabled(job, *, event="workflow_dispatch", arms="", online=True, main=True, values=None):
+def enabled(job, *, event="workflow_dispatch", arms="", online=True, main=True, values=None, schedule=DAILY_SCHEDULE):
     # বাংলা: শুধু এই expression grammar ব্যাখ্যা করি; eval/shell/network চালাই না।
     condition = JOBS[job].get("if", True)
     if isinstance(condition, bool):
@@ -53,7 +60,7 @@ def enabled(job, *, event="workflow_dispatch", arms="", online=True, main=True, 
     settings.update(values or {})
     settings["arms"] = arms
     replacements = {
-        "github.event_name": event, "github.event.schedule": "0 21 * * *",
+        "github.event_name": event, "github.event.schedule": schedule,
         "github.ref": "refs/heads/main" if main else "refs/heads/rehearsal",
         "needs.resolve-execution-tier.outputs.is_local_online": "true" if online else "false",
         "needs.evaluate-opportunistic-audit.outputs.should_run": "false",
@@ -69,7 +76,7 @@ def enabled(job, *, event="workflow_dispatch", arms="", online=True, main=True, 
         r"needs\.([\w-]+)\.result",
         lambda m: repr(
             "success"
-            if enabled(m[1], event=event, arms=arms, online=online, main=main, values=values)
+            if enabled(m[1], event=event, arms=arms, online=online, main=main, values=values, schedule=schedule)
             else "skipped"
         ),
         condition,
@@ -148,9 +155,42 @@ def test_deep_audit_uses_only_the_correct_runner_tier(online):
 
 
 @pytest.mark.parametrize("online", [True, False])
-def test_scheduled_cron_coverage_is_unchanged(online):
+def test_daily_schedule_runs_daily_tier_without_weekly_only_arms(online):
     chosen = "deep-audit-local" if online else "deep-audit"
-    assert selected(event="schedule", online=online) == CRON_COMMON | {RESOLVE, chosen}
+    jobs = selected(event="schedule", online=online, schedule=DAILY_SCHEDULE)
+    assert jobs == (SCHEDULED_JOBS - WEEKLY_ONLY) | {RESOLVE}
+    assert chosen not in jobs
+    assert not (jobs & WEEKLY_ONLY)
+
+
+@pytest.mark.parametrize("online", [True, False])
+def test_sunday_schedule_runs_daily_and_weekly_tiers(online):
+    chosen = "deep-audit-local" if online else "deep-audit"
+    jobs = selected(event="schedule", online=online, schedule=WEEKLY_SCHEDULE)
+    expected = (SCHEDULED_JOBS | WEEKLY_ONLY) - {"deep-audit-local", "deep-audit"}
+    expected |= {RESOLVE, chosen}
+    assert jobs == expected
+
+
+@pytest.mark.parametrize("job", sorted(WEEKLY_ONLY - {"deep-audit-local", "deep-audit"}))
+def test_weekly_jobs_remain_available_by_explicit_dispatch(job):
+    assert enabled(job, arms=job)
+
+
+@pytest.mark.parametrize("online", [True, False])
+def test_deep_audit_weekly_jobs_remain_available_by_explicit_dispatch(online):
+    chosen = "deep-audit-local" if online else "deep-audit"
+    assert selected(arms="deep-audit", online=online) == {RESOLVE, chosen}
+
+
+def test_daily_and_sunday_crons_are_disjoint_at_shared_local_time():
+    from pathlib import Path
+    import re
+
+    workflow = (ROOT / ".github/workflows/ops-maintenance.yml").read_text()
+    crons = re.findall(r'^    - cron: "([^"]+)"', workflow, flags=re.MULTILINE)
+    assert crons == [DAILY_SCHEDULE, WEEKLY_SCHEDULE]
+    assert DAILY_SCHEDULE.endswith("0-5") and WEEKLY_SCHEDULE.endswith("6")
 
 
 def test_run_all_remains_explicit_full_sweep_not_passive_rehearsal():

@@ -377,15 +377,16 @@ class IntentRouterV2:
         falls back to the regex path immediately — do NOT call this from an
         async context. Use ``await route(prompt)`` instead.
         """
+        # বাংলা (P1-২): `get_event_loop()`-এর দুটি সমস্যা — (ক) লুপ চললে সেটাই
+        # ফেরত দিত, (খ) লুপ না থাকলে ৩.১৪-এ RuntimeError। এখানে প্রশ্নটা সরল:
+        # "এখন কোনো লুপ চলছে?" — হ্যাঁ হলে regex-পথ, না হলে নিজের লুপে চালাই।
         try:
-            loop = asyncio.get_event_loop()
-            if loop.is_running():
-                # We're inside an event loop — fall back to regex immediately
-                return self._route_regex(prompt)
-            return loop.run_until_complete(self.route(prompt))
+            asyncio.get_running_loop()
         except RuntimeError:
-            # No event loop at all — sync mode
-            return self._route_regex(prompt)
+            # কোনো চলমান লুপ নেই — sync মোড, নিজের লুপ বানিয়ে চালাই
+            return asyncio.run(self.route(prompt))
+        # We're inside an event loop — fall back to regex immediately
+        return self._route_regex(prompt)
 
 
 # Module-level singleton — drop-in replacement for the legacy ``intent_router``

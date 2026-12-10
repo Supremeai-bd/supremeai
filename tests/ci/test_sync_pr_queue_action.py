@@ -5,6 +5,7 @@ import subprocess
 
 import pytest
 import yaml
+from workflow_split_support import unified_workflow  # noqa: E402 — unified umbrella + _ci-*.yml অংশ (একই রান)
 
 ROOT = Path(__file__).resolve().parents[2]
 ACTION = ROOT / ".github/actions/sync-pr-queue/action.yml"
@@ -67,7 +68,7 @@ def test_call_sites_keep_token_conditions_and_trusted_checkout():
     assert steps[-1]["if"] == "steps.completion.outputs.refresh == 'true'"
     assert steps[-1]["with"]["repository"] == "${{ github.repository }}"
     assert "SELF_HEAL_PAT" in steps[-1]["env"]["GH_TOKEN"]
-    pipeline = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text())
+    pipeline = unified_workflow()
     main_steps = pipeline["jobs"]["auto-update-open-prs"]["steps"]
     action = next(s for s in main_steps if s.get("uses") == "./.github/actions/sync-pr-queue")
     assert "GH_TOKEN" in action["env"]

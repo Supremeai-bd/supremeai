@@ -14,10 +14,11 @@ import yaml
 from scripts.ci import security_gate
 from scripts.ci import tiny_brain_pr_guard as guard
 from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
+from workflow_split_support import unified_jobs, unified_text  # noqa: E402 — unified umbrella + _ci-*.yml অংশ (একই রান)
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/unified-pipeline.yml"
-JOBS = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+JOBS = unified_jobs()
 
 
 def commands(job):
@@ -81,7 +82,7 @@ def test_codeql_is_mandatory_in_aggregate_and_landing_policy():
 
 def test_edge_gateway_has_one_owner_and_compatible_workers_types():
     assert "npm run typecheck" in commands("edge-gateway-gate")
-    assert "Typecheck and test Private Core Edge Gateway" not in WORKFLOW.read_text()
+    assert "Typecheck and test Private Core Edge Gateway" not in unified_text()
     assert any(s.get("with", {}).get("cache") == "npm" for s in JOBS["edge-gateway-gate"]["steps"]) or "npm ci" in commands("edge-gateway-gate")
     manifest = json.loads((ROOT / "infrastructure/edge-gateway/package.json").read_text())
     # বাংলা: Wrangler 4.170 changed its optional peer to types 5; pin the tested pair.
@@ -93,7 +94,8 @@ def test_edge_gateway_has_one_owner_and_compatible_workers_types():
 
 def test_only_real_read_only_guards_are_parallelized():
     run = commands("syntax-and-governance-gate")
-    assert "run_all_guards.py --fast --jobs 2" in run
+    assert "run_all_guards.py --fast --early skip --jobs 2" in run
+    assert "run_all_guards.py --fast --early only --jobs 4" in commands("fatal-gate")
     assert "--full --jobs" not in run
 
 
@@ -513,7 +515,7 @@ def test_main_push_ignores_housekeeping_but_keeps_governance_and_mirror():
 def test_auto_update_real_shell_never_falls_back_to_lower_rank(tmp_path, selected, first, expected):
     """বাংলা: আসল workflow Bash + fake gh; কোনো live API/branch write নয়।"""
     job = JOBS["auto-update-open-prs"]
-    step = job["steps"][-1]
+    step = next(st for st in job["steps"] if st.get("name") == "Update only selected Rank-1 PR branch with latest main")
     script = step["run"]
     bindir = tmp_path / "bin"
     bindir.mkdir()
@@ -533,6 +535,11 @@ with open(os.environ["CALLS"], "a") as f:
     f.write(json.dumps(args) + "\\n")
 if args[:2] == ["pr", "list"]:
     print(os.environ["ROWS"])
+elif args[:2] == ["pr", "view"]:
+    row = next((r for r in json.loads(os.environ["ROWS"]) if str(r["number"]) == args[2]), None)
+    if row is None:
+        sys.exit(1)
+    print(json.dumps({"state": "OPEN", **row}))
 elif args[:2] == ["pr", "update-branch"]:
     pass
 elif args[:1] == ["api"]:
@@ -558,6 +565,11 @@ else:
     for call in history:
         if call[:2] == ["pr", "list"]:
             assert call[call.index("--label") + 1] in {"queue:rank-1", "queue:needs-fix", "hold:merge-conflict"}
+        # বাংলা (P5): update label sync-এর আগে চলে — শুধু live target PR পড়া হয়; অন্য repo/খালি target-এ কিছুই নয়।
+        if call[:2] == ["pr", "view"]:
+            assert selected == f"supremeai#{call[2]}"
+    if not selected.startswith("supremeai#"):
+        assert not any(c[:2] == ["pr", "view"] for c in history)
 
 
 @pytest.mark.parametrize("suppress", [False, True])
@@ -595,10 +607,8 @@ def test_main_refresh_can_disable_hidden_follower_drain(monkeypatch, suppress):
 def test_stale_base_refresh_lives_in_trusted_main_push_not_pr_context():
     """বাংলা (PR #1476): `pr_base_changed` হলে PR-context-এ update-branch নয় (read-only token-এ চুপচাপ
     ব্যর্থ, আর PAT দিলে PR-context-এ secret) — main push-এর auto-update (PAT) BEHIND rank-1 update করে।"""
-    import yaml
 
-    pipeline = ROOT / ".github" / "workflows" / "unified-pipeline.yml"
-    jobs = yaml.safe_load(pipeline.read_text(encoding="utf-8"))["jobs"]
+    jobs = unified_jobs()
     guard_run = next(s for s in jobs["ai-evaluate-and-approve"]["steps"] if s.get("id") == "guard")["run"]
     assert '"pr_base_changed"' in guard_run and '"update-branch"' not in guard_run
     for name, job in jobs.items():
@@ -646,8 +656,63 @@ def test_live_golden_eval_runs_in_nightly_ops():
 
 def test_main_push_recovers_typed_ci_hold_without_blind_rerun():
     """বাংলা: Rank-1 শূন্য হলেও typed failed-PR recovery চলবে; wrong-run rerun নয়।"""
-    script = JOBS["auto-update-open-prs"]["steps"][-1]["run"]
+    steps = JOBS["auto-update-open-prs"]["steps"]
+    names = [st.get("name", "") for st in steps]
+    script = steps[-1]["run"]
     assert '--recover-stale-ci --repo "${REPO#*/}"' in script
     assert "gh run rerun" not in script
     assert "--label \"queue:needs-fix\"" not in script
-    assert script.index("--recover-stale-ci") > script.index("done")
+    # বাংলা (P5): Rank-1 update এখন আগে আলাদা step-এ; recovery তারও পরে, label sync-এর পরে (শেষ step)।
+    update_i = names.index("Update only selected Rank-1 PR branch with latest main")
+    sync_i = next(i for i, n in enumerate(names) if n.startswith("Reconcile PR queue"))
+    assert update_i < sync_i < len(steps) - 1
+    assert "--recover-stale-ci" not in steps[update_i]["run"]
+
+
+def _ancestors(jobs: dict, job_id: str) -> set[str]:
+    seen: set[str] = set()
+    stack = list(jobs[job_id].get("needs") or [])
+    while stack:
+        dep = stack.pop()
+        if dep not in seen:
+            seen.add(dep)
+            stack.extend(jobs[dep].get("needs") or [])
+    return seen
+
+
+def test_heavy_battery_never_waits_for_tier1_gates_even_transitively():
+    """বাংলা (P2): Heavy-fallback সরাসরি fatal+guardian-এ বাঁধা ছিল, কিন্তু render-ci job (PR-এ সবসময় skip)
+    fast/runtime-এর অপেক্ষা করত — তাই Heavy ঘুরপথে ~৬৭s বসে থাকত। verify-pr তবু সবার পাস চায়।"""
+    jobs = unified_jobs()
+    tier1 = {"fast-gate", "runtime-readiness", "syntax-and-governance-gate", "edge-gateway-gate", "codeql"}
+    assert not (_ancestors(jobs, "render-heavy-gate-fallback") & tier1)
+    assert tier1 | {"render-heavy-gate-fallback"} <= set(jobs["verify-pr"]["needs"])
+
+
+def test_duplicate_guard_runs_once_per_pr_and_stays_fail_closed():
+    """বাংলা (P3): PR-এ jscpd একবারই — runtime-readiness-এর fail-closed step; roster-এর local-lane
+    (`--allow-missing-engine`, loud-skip) entry PR lane-এ বাদ, local/nightly lane-এ থাকে।"""
+    import os
+    from scripts.ci import run_all_guards
+
+    steps = [s for s in unified_jobs()["runtime-readiness"]["steps"] if "detect_new_duplicates.py" in str(s.get("run", ""))]
+    assert len(steps) == 1 and "--allow-missing-engine" not in steps[0]["run"] and "--max-new 0" in steps[0]["run"]
+    entry = ["python", "scripts/ci/detect_new_duplicates.py", "--allow-missing-engine"]
+    assert entry in run_all_guards.GUARDS and entry in run_all_guards.PR_GATE_DEDICATED
+    env = dict(os.environ, GITHUB_EVENT_NAME="pull_request")
+    assert run_all_guards.is_pr_lane(env) and not run_all_guards.is_pr_lane({"GITHUB_EVENT_NAME": "schedule"})
+
+
+def test_pr_lane_roster_listing_omits_only_the_dedicated_duplicate_entry(monkeypatch, capsys):
+    from scripts.ci import run_all_guards
+
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
+    run_all_guards.main(["--fast", "--no-path-filter", "--list"])
+    nightly = capsys.readouterr().out.splitlines()
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    run_all_guards.main(["--fast", "--no-path-filter", "--list"])
+    pr = capsys.readouterr().out.splitlines()
+    dropped = set(nightly) - set(pr)
+    assert dropped <= {"python scripts/ci/detect_new_duplicates.py --allow-missing-engine",
+                       "python scripts/ops/generate_script_index.py --check"}
+    assert "python scripts/ci/detect_new_duplicates.py --allow-missing-engine" in dropped

@@ -1,0 +1,210 @@
+# ═══════════════════════════════════════════════════════════════════════════════
+#  লেবেল নীতির একক সত্য (Single Source of Truth) — #2049
+# ═══════════════════════════════════════════════════════════════════════════════
+#  বাংলা: আগে লেবেল-নীতি আট জায়গায় আলাদা করে লেখা ছিল — একটাও অন্যটাকে জানত না।
+#  এই ফাইলই এখন একমাত্র সত্য। `python3 scripts/ci/generate_label_policy.py`
+#  এখান থেকে সব যন্ত্র-পাঠ্য জিনিস তৈরি করে:
+#
+#     infrastructure/mcp-control-plane/sidecars/issue_label_policy.json   (TS + Py দুটোই পড়ে)
+#     docs/generated/LABEL_POLICY.md                                      (মানুষের জন্য)
+#
+#  বদলানোর নিয়ম: শুধু এই ফাইলে লিখুন, তারপর generator চালান।
+#  `--check` মোড প্রমাণ করে generated ফাইল SSOT-এর সাথে হুবহু মিলে আছে।
+#
+#  নকশার মূল সিদ্ধান্ত: প্রতিটি লেবেল **একবারই** ঘোষিত হয় (নিচের `labels:` তালিকায়),
+#  আর কোন অক্ষে সে বাস করে সেটা তার `axis` ফিল্ডেই লেখা। অক্ষের সদস্য-তালিকা আলাদা
+#  করে রাখা হয়নি — রাখলে সেটাই আবার দ্বিতীয় কপি হয়ে ড্রিফট করত।
+# ═══════════════════════════════════════════════════════════════════════════════
+
+version: 2
+canonical_color: d4c5f9
+
+# ── অক্ষ (axes): কোন লেবেল কোনটার সাথে থাকতে পারবে না ──────────────────────────
+#  বাংলা: এটাই নতুন তথ্য। আগে prefix-প্যাটার্ন দিয়ে "বৈধতা" যাচাই হতো, আর তাতে
+#  পরস্পরবিরোধী লেবেলও বৈধ হয়ে যেত (P1-high + P2-medium দুটোই আলাদা প্যাটার্ন নয়)।
+axes:
+  claim:
+    what: কে এই ইস্যুতে এখন কাজ করছে।
+    exactly_one: true        # ledger-শ্রেণির ইস্যু বাদে
+    invariants:
+      - id: has-pr-implies-not-unclaimed
+        when: has-pr
+        forbid: [status:unclaimed]
+        message: >-
+          has-pr থাকলে status:unclaimed থাকতে পারবে না — অন্তত status:claimed
+          অথবা একজন assignee লাগবে।
+  pr_state:
+    what: এই ইস্যুর জন্য কোনো PR খোলা আছে কি না।
+    exactly_one: false       # বাংলা: দুটোই অনুপস্থিত থাকা আজ বৈধ (২টি লাইভ) — migration দেখুন
+  priority:
+    what: কাজের জরুরি মাত্রা।
+    exactly_one: true
+  queue:
+    what: PR-এর ব্যর্থতা/অপেক্ষার অবস্থা (queue_* আর hold_* একই অক্ষ)।
+    exactly_one: false
+  seq:
+    what: পুরো backlog-এ ক্রম — গ্রুপে সীমাবদ্ধ নয়।
+    exactly_one: false
+  grouping:
+    what: একসাথে মোকাবিলা করার গ্রুপ (ক্রমের সীমা নয়)।
+    exactly_one: false
+  area:
+    what: কোন সাবসিস্টেম। (বিকল্প axis — একাধিক বৈধ)
+    exactly_one: false
+  kind:
+    what: কাজের ধরন (মানুষের type ও system type একই অক্ষ)।
+    exactly_one: true
+    legacy_key: type        # বাংলা: JSON-এ এই গোষ্ঠীর নাম `type`-ই থাকুক — ৪টি লোডার/টেস্ট সেটা পড়ে
+  bridge:
+    what: দুই রিপোর মধ্যে হস্তান্তরের অবস্থা।
+    exactly_one: false
+  handoff:
+    what: কোন ভূমিকার কাছে কাজ হস্তান্তর।
+    exactly_one: false
+  claim_note:
+    what: claim-এর সহায়ক নোট।
+    exactly_one: false
+  system:
+    what: মেশিন-নিয়ন্ত্রিত ক্রস-কাটিং সংকেত।
+    exactly_one: false
+  risk:
+    what: পরিবর্তনের ঝুঁকি।
+    exactly_one: false
+
+# ── লেবেলগুলো ─────────────────────────────────────────────────────────────────
+#  name        : GitHub-এ হুবহু যে নাম
+#  axis        : উপরের অক্ষগুলোর একটি
+#  lifecycle   : live    = লাইভে ব্যবহৃত
+#                dead    = ০ ব্যবহার, কিন্তু কোড-রেফ আছে → মোছা যাবে না, ব্যবহারযোগ্য করতে হবে
+#                retired = বাদ; `replaces` বলছে তার কাজ এখন কে করে
+#  owner       : human (মানুষ) · ci (deterministic, কখনো LLM নয়) · llm (কেবল পরামর্শ)
+#  protected   : true হলে normalization কখনো ছোঁবে না
+#  value       : true হলে নামের শেষে একটি মান বসে (seq:3, group:step-1, risk:major)
+#  replaces    : retired লেবেলের উত্তরসূরি
+#  refs        : রিপোতে কোড-রেফের সংখ্যা (মোছার আগে এগুলো আপডেট করতে হবে)
+labels:
+  # claim
+  - {name: status:unclaimed,   axis: claim, lifecycle: live, owner: ci, protected: false}
+  - {name: status:claimed,     axis: claim, lifecycle: live, owner: ci, protected: true}
+  - {name: status:in-progress, axis: claim, lifecycle: dead, owner: ci, protected: true, refs: 18,
+     note: "claim_lease-এ ১৮টি কোড-রেফ; ১টি খোলা ইস্যুতে টিকে আছে"}
+  # pr_state
+  - {name: has-pr, axis: pr_state, lifecycle: live, owner: ci}
+  - {name: no-pr,  axis: pr_state, lifecycle: live, owner: ci}
+  # priority
+  - {name: P0-critical, axis: priority, lifecycle: dead, owner: human, refs: 13,
+     note: "১৩টি কোড-রেফ — মোছা যাবে না, ব্যবহারযোগ্য করতে হবে"}
+  - {name: P1-high,   axis: priority, lifecycle: live, owner: human}
+  - {name: P2-medium, axis: priority, lifecycle: live, owner: human}
+  - {name: P3-low,    axis: priority, lifecycle: dead, owner: human, refs: 10}
+  - {name: P1-major,  axis: priority, lifecycle: retired, owner: human, replaces: P1-high, refs: 4,
+     note: "২টি খোলা ইস্যুতে আছে; P1-high-এ alias"}
+  # queue (queue_* আর hold_* একই অর্থে দুই নাম — উত্তরসূরি hold_*)
+  - {name: queue:rank-1, axis: queue, lifecycle: live, owner: ci}
+  - {name: queue:rank-2, axis: queue, lifecycle: live, owner: ci}
+  - {name: queue:rank-3, axis: queue, lifecycle: live, owner: ci}
+  - {name: queue:rank-4, axis: queue, lifecycle: live, owner: ci}
+  - {name: queue:rank-5, axis: queue, lifecycle: live, owner: ci}
+  # বাংলা (২০২৬-১২-১০): এই দুটি লেবেল **রিপোতে ছিলই না**, অথচ কোড ১৮ জায়গায়
+  # এগুলো সেট করতে চায় — অর্থাৎ প্রতিটি প্রয়াস নীরবে ব্যর্থ হতো। `missing` =
+  # SSOT-এ ঘোষিত কিন্তু GitHub-এ এখনো তৈরি হয়নি (bootstrap দরকার)।
+  - {name: queue:consolidated, axis: queue, lifecycle: dead, owner: ci}
+  - {name: queue:blocked, axis: queue, lifecycle: live, owner: ci, refs: 12,
+     note: "২০২৬-১২-১০-এ SSOT থেকে তৈরি; আগে ১২টি কোড-রেফ ছিল কিন্তু লেবেলই ছিল না"}
+  - {name: queue:needs-update, axis: queue, lifecycle: live, owner: ci, refs: 6,
+     note: "২০২৬-১২-১০-এ SSOT থেকে তৈরি; আগে ৬টি কোড-রেফ ছিল কিন্তু লেবেলই ছিল না"}
+  - {name: hold:ci-failed,     axis: queue, lifecycle: live, owner: ci}
+  - {name: hold:merge-conflict, axis: queue, lifecycle: live, owner: ci}
+  - {name: hold:needs-fix,     axis: queue, lifecycle: live, owner: ci, refs: 17,
+     note: "১৭টি কোড-রেফ — আসল ক্যানন"}
+  - {name: hold:fold-conflict, axis: queue, lifecycle: dead, owner: ci}
+  - {name: hold:owner-review,  axis: queue, lifecycle: live, owner: ci}
+  - {name: queue:needs-fix,        axis: queue, lifecycle: retired, owner: ci, replaces: hold:needs-fix, refs: 6,
+     note: "৬টি কোড-রেফ — কোড আপডেট না করে মোছা যাবে না"}
+  - {name: queue:ci-failed,        axis: queue, lifecycle: retired, owner: ci, replaces: hold:ci-failed, refs: 6}
+  - {name: queue:merge-conflict,   axis: queue, lifecycle: retired, owner: ci, replaces: hold:merge-conflict, refs: 3}
+  - {name: queue:needs-owner-review, axis: queue, lifecycle: retired, owner: ci, replaces: hold:owner-review, refs: 2}
+  # seq
+  - {name: "seq:*", axis: seq, lifecycle: live, owner: llm, value: true, admits_new: true,
+     value_pattern: "^seq:[1-9][0-9]*$",
+     note: "LLM কেবল এই একটিতেই লিখতে পারে — status/claim কখনো নয়"}
+  # grouping
+  - {name: "group:*", axis: grouping, lifecycle: live, owner: ci, value: true, admits_new: true,
+     value_pattern: "^group:[A-Za-z0-9][A-Za-z0-9_.-]*$"}
+  - {name: group:step-1, axis: grouping, lifecycle: live, owner: ci}
+  - {name: group:pipeline-failures, axis: grouping, lifecycle: live, owner: ci}
+  # area
+  # বাংলা (২০২৬-১২-১০, লাইভ মাপ): বাস্তবে **কেবল** `area:ci` ব্যবহৃত (৪টি ইস্যুতে)।
+  # বাকি ৮টি area ক্যানন থেকে সরানো হলো: `area:security` লেবেল থাকলেও ০ লাইভ, আর
+  # টাইপ-নিরাপত্তা এখন `type:security`-এ থাকে (ডুপ্লিকেট axis বন্ধ)। পুরনো নামের
+  # অর্থ হারাতে না দেওয়ার জন্য alias রাখা হলো — নতুন ইস্যু `area:security` লিখলে
+  # সেটি `area:ci`-তে রূপান্তরিত হবে, নীরব নতুন লেবেল হবে না।
+  - {name: area:ci,           axis: area, lifecycle: live, owner: human}
+  - {name: area:backend,      axis: area, lifecycle: retired, owner: human, replaces: area:ci, refs: 4}
+  - {name: area:frontend,     axis: area, lifecycle: retired, owner: human, replaces: area:ci, refs: 2}
+  - {name: area:security,     axis: area, lifecycle: retired, owner: human, replaces: area:ci, refs: 6,
+     note: "নিরাপত্তা এখন type:security-এ; area অক্ষে ডুপ্লিকেট রাখা মানে দুই সত্য"}
+  - {name: area:mcp,          axis: area, lifecycle: retired, owner: human, replaces: area:ci, refs: 1}
+  # kind
+  - {name: type:bug,         axis: kind, lifecycle: live, owner: human}
+  - {name: type:feature,     axis: kind, lifecycle: live, owner: human}
+  - {name: type:docs,        axis: kind, lifecycle: live, owner: human, refs: 1,
+     note: "এখনো কোনো ইস্যুতে ব্যবহৃত হয়নি, কিন্তু ৫টি alias আর টেমপ্লেট এটাই লেখে"}
+  - {name: type:security,    axis: kind, lifecycle: live, owner: human}
+  - {name: type:reliability, axis: kind, lifecycle: dead, owner: human}
+  - {name: type:blocker,     axis: kind, lifecycle: dead, owner: human}
+  - {name: type:discovery,   axis: kind, lifecycle: dead, owner: human}
+  - {name: type:ledger,      axis: kind, lifecycle: live, owner: ci, protected: true,
+     note: "claim/PR-অক্ষ থেকে বাদ — ledger ইস্যু কেউ claim করে না"}
+  - {name: type:platform-alert, axis: kind, lifecycle: dead, owner: ci, protected: true}
+  # bridge
+  - {name: bridge:queued,             axis: bridge, lifecycle: dead, owner: ci,
+     note: "issue_template_guard.LABEL_PASS-এ আছে, কিন্তু কেউ লেখে না"}
+  - {name: bridge:verified-submitter, axis: bridge, lifecycle: dead, owner: ci}
+  # handoff
+  - {name: handoff:coder,    axis: handoff, lifecycle: dead, owner: ci}
+  - {name: handoff:platform, axis: handoff, lifecycle: dead, owner: ci}
+  # claim_note
+  - {name: claim:expiry-note-pending, axis: claim_note, lifecycle: dead, owner: ci}
+  # system
+  - {name: cross-repo-mirror, axis: system, lifecycle: live, owner: ci}
+  - {name: auto-sync,         axis: system, lifecycle: live, owner: ci}
+  - {name: ci-failure,        axis: system, lifecycle: live, owner: ci}
+  - {name: pipeline-failure,  axis: system, lifecycle: live, owner: ci}
+  - {name: audit:finding,     axis: system, lifecycle: live, owner: ci}
+  - {name: possible-duplicate, axis: system, lifecycle: dead, owner: ci}
+  - {name: vulnerability,     axis: system, lifecycle: live, owner: ci, refs: 5,
+     note: "rules_breaker ৩৩টি security-finding-এ লেখে (#3278); আগে লেবেলটাই তৈরি হয়নি"}
+  # বাংলা (২০২৬-১২-১০): এই দুটি ছাড়া সিস্টেম নিজের অবস্থা বলতে পারে না —
+  # #1868-এর মতো "মেইন লাল" ঘটনা কোন ইস্যুতে দায়ী তা লেবেলেই থাকা উচিত।
+  - {name: status:runway,     axis: claim, lifecycle: live, owner: ci, refs: 3,
+     note: "self_healing_reporter লেখে; claim-অক্ষে আরেকটি মান — deliberately project-level"}
+  - {name: repo:supremeai-public, axis: grouping, lifecycle: live, owner: ci, refs: 4,
+     note: "cross-repo ইস্যু কোন রিপো লক্ষ্য করে (self_healing_reporter)"}
+  # risk
+  - {name: "risk:*", axis: risk, lifecycle: live, owner: ci, value: true, admits_new: true,
+     value_pattern: "^(?:risk):(?:patch|minor|major|low|medium|high|critical)$"}
+
+# ── alias: একই অর্থে দুই নাম নিষিদ্ধ ──────────────────────────────────────────
+#  বাংলা: বাঁ দিকের নাম লেখা হলে ডান দিকের ক্যাননে রূপান্তরিত হয় (case-insensitive)।
+#  `protected` লেবেল থাকা ইস্যুতে alias লাগু হয় না (claim/ledger-কে কখনো পুনঃশ্রেণিবদ্ধ নয়)।
+aliases:
+  bug: type:bug
+  enhancement: type:feature
+  maintenance: type:bug
+  documentation: type:docs
+  type:documentation: type:docs
+  area:backend: area:ci
+  area:frontend: area:ci
+  area:security: area:ci
+  area:mcp: area:ci
+  area:deploy: area:ci
+  area:intelligence: area:ci
+  area:architecture: area:ci
+  epic: type:feature
+  tech-debt: type:bug
+  P1-major: P1-high
+  queue:needs-fix: hold:needs-fix
+  queue:ci-failed: hold:ci-failed
+  queue:merge-conflict: hold:merge-conflict
+  queue:needs-owner-review: hold:owner-review

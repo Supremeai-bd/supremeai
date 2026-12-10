@@ -10,6 +10,8 @@ Bengali:
 টপোলজি ম্যাপিং, ইম্প্যাক্ট সিমুলেশন এবং রিমেডিয়েশন ক্ষমতা একীকরণ করে
 """
 
+from datetime import UTC
+
 from core.contracts.security_policy import SEVERITY_LEVELS
 from core.monitoring.logging_config import logger
 
@@ -243,7 +245,7 @@ class DigitalTwinWorldModel:
         remediation_stats = self.remediation_engine.get_statistics()
 
         return {
-            "timestamp": __import__("datetime").datetime.utcnow().isoformat(),
+            "timestamp": __import__("datetime").datetime.now(UTC).replace(tzinfo=None).isoformat(),
             "topology": topology,
             "remediation_engine_status": remediation_stats,
             "simulator_status": {

@@ -46,6 +46,7 @@
 │  [Stage 0: resolve-execution-tier (<10s)]                                    │
 │   └─► sync_pr_queue_labels.py --live-queue --check-pr <N>                    │
 │        ├─ শুধু আসল Rank-1 (effective_head) -> eligible=true (full CI)        │
+│        ├─ সুস্থ non-Rank-1 -> exit 3 parallel CI; merge শুধু Rank-1 gate-এ   │
 │        ├─ বাকিরা হালকা WAITING: conflict/admin হলে queue-এর বাইরে, নইলে rank  │
 │        └─ উচ্চ-র‍্যাঙ্কের PR CONFLICTING বা CI-FAILED হলে -> needs-fix;       │
 │           পরের সুস্থ PR Rank-1 হয়ে queue-advance job-এ full CI-তে জাগে      │

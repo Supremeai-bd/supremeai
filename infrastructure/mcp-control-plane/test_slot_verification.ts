@@ -332,6 +332,8 @@ await check("slot name parsing: ?client=, /agents/<slot>/sse|mcp, sanitization",
   assert.equal(slotNameFromRequest("/mcp?client=abc"), "abc");
   assert.equal(slotNameFromRequest("/agents/abc/sse"), "abc");
   assert.equal(slotNameFromRequest("/agents/abc/mcp"), "abc");
+  assert.equal(slotNameFromRequest("/mcp/arena-1"), "arena-1");
+  assert.equal(slotNameFromRequest("/mcp/../evil"), null);
   assert.equal(slotNameFromRequest("/agents/../evil/sse"), null, "path separators never parse as a slot name");
   assert.equal(slotNameFromRequest("/mcp?client=../evil"), null);
   assert.equal(slotNameFromRequest("/mcp"), null);

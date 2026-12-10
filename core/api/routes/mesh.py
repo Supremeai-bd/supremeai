@@ -149,7 +149,7 @@ async def post_node_heartbeat(
     except ValueError as exc:
         # Pydantic-style validation error — 422 is correct contract.
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
         ) from exc
     except Exception as exc:  # noqa: BLE001 — surface any unexpected registry error
@@ -266,7 +266,7 @@ async def patch_node_role(
         updated = await registry.set_role(node_id, payload.role)
     except ValueError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
         ) from exc
     except KeyError as exc:

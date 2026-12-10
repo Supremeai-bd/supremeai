@@ -10,6 +10,7 @@ import datetime as _dt
 import hashlib
 import uuid
 from dataclasses import dataclass, field
+from datetime import UTC
 from enum import StrEnum
 from typing import Any
 
@@ -50,7 +51,7 @@ class ScoutFinding:
     stars: int = 0
     language: str = ""
     topics: list[str] = field(default_factory=list)
-    discovered_at: str = field(default_factory=lambda: _dt.datetime.utcnow().isoformat() + "Z")
+    discovered_at: str = field(default_factory=lambda: _dt.datetime.now(UTC).replace(tzinfo=None).isoformat() + "Z")
     fingerprint: str = ""
     status: FindingStatus = FindingStatus.NEW
     gap_analysis: dict[str, Any] = field(default_factory=dict)
