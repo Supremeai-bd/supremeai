@@ -258,7 +258,9 @@ jobs:
           if [ "${EVENT_ACTION:-}" = "synchronize" ] && [ "$CAN_LABEL" = true ]; then
             # বাংলা (PR অটোমেশন ধাপ ২): fix push-এ পুরোনো hold লেবেল সরে — ধাপ ১ থেকে আবার শুরু।
             # বাংলা: fold-conflict-ও নতুন revision-এ পুনর্যাচাই পায়; owner/manual hold সরে না।
-            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "queue:needs-fix" --remove-label "hold:ci-failed" --remove-label "hold:merge-conflict" --remove-label "hold:fold-conflict" >/dev/null 2>&1 || true
+            # বাংলা (#2075/C1): লেবেল-মুছার একমাত্র পথ canonical sync script (#2049 I/O, SSOT axis
+            # variant সহ); workflow-তে inline label-mutation command এখানে আর নেই। best-effort exit 0।
+            python3 scripts/ci/sync_pr_queue_labels.py --clear-recovery-labels "$PR_NUMBER" --repo "${GITHUB_REPOSITORY#*/}"
           fi
           rc=0
           # বাংলা (#2046): Rank-1 নয় এমন সুস্থ PR-ও full CI পায় (exit 3) — merge শুধু Rank 1-এ (Rank-1 Landing
