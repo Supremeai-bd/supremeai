@@ -81,11 +81,11 @@ def load_queue(path: str = QUEUE_PATH) -> list[dict]:
 
 
 try:
-    from pr_github_status_labels import derive_github_status_labels, gating_checks
+    from pr_github_status_labels import ci_failure_state, derive_github_status_labels, gating_checks
     from pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
     from queue_landing_hold import rerun_held_landing
 except ImportError:
-    from scripts.ci.pr_github_status_labels import derive_github_status_labels, gating_checks
+    from scripts.ci.pr_github_status_labels import ci_failure_state, derive_github_status_labels, gating_checks
     from scripts.ci.pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
     from scripts.ci.queue_landing_hold import rerun_held_landing
 
@@ -482,14 +482,10 @@ def _pr_live_meta(repo: str, pr_num: int) -> tuple[set[str] | None, str, bool]:
             data = json.loads(out)
             files = {f["path"] for f in (data.get("files") or []) if "path" in f}
             mergeable = str(data.get("mergeable") or "")
-            checks = gating_checks(data.get("statusCheckRollup"))
-            ci_failed = any(
-                (str(c.get("status") or "") == "COMPLETED"
-                 and str(c.get("conclusion") or "").upper() in FAIL_CONCLUSIONS)
-                or str(c.get("state") or "").upper() in {"FAILURE", "ERROR"}
-                for c in checks
-                if isinstance(c, dict)
-            )
+            # বাংলা (#2089 deadlock): queue-meta check (rank preflight / PR Verification)
+            # কখনোই "কোড লাল" নয় — ওগুলো এই queue-র নিজের সিদ্ধান্তের প্রতিধ্বনি। শুধু
+            # আসল কাজের check লাল হলে ci_failed; নাহলে PR নিজেকে হোল্ডে রেখে বৃত্ত তৈরি করত।
+            _any_red, ci_failed = ci_failure_state(data.get("statusCheckRollup"))
             if mergeable != "UNKNOWN" or attempt + 1 >= _UNKNOWN_MERGEABLE_RETRIES:
                 return files, mergeable, ci_failed
         except Exception as exc:

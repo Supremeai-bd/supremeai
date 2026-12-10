@@ -1564,3 +1564,49 @@ def test_main_dispatches_clear_recovery_labels(monkeypatch) -> None:
                         ["sync", "--clear-recovery-labels", "42", "--repo", "supremeai"])
     assert m.main() == 0
     assert seen == {"pr": 42}
+
+
+# ── #2089: the queue must not eat its own output ─────────────────────────────
+def _load_status_labels():
+    import importlib.util as _ilu
+    path = ROOT / "scripts" / "ci" / "pr_github_status_labels.py"
+    spec = _ilu.spec_from_file_location("pr_github_status_labels", path)
+    module = _ilu.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _red(name):
+    return {"name": name, "status": "COMPLETED", "conclusion": "FAILURE"}
+
+
+def test_queue_meta_checks_are_not_counted_as_code_failures():
+    """বাংলা: rank-preflight/PR-Verification লাল মানে "কোড ভাঙা" নয় — ওরা queue-র
+    নিজের সিদ্ধান্ত জানায়। এদের লাল ধরে নিলে সব স্বাস্থ্যকর PR চিরকাল needs-fix-এ
+    আটকে থাকত (queue খালি → rank-1 হওয়া যায় না → প্রিফ্লাইট exit 1 → লাল)।"""
+    mod = _load_status_labels()
+    only_meta = [
+        _red("Tier 1: 4-Level Runner Hierarchy Preflight (<10s)"),
+        _red("PR Verification"),
+    ]
+    any_red, real_red = mod.ci_failure_state(only_meta)
+    assert any_red is True            # সত্যিই লাল — লুকিয়ে ফেলা হয়নি
+    assert real_red is False          # কিন্তু কোড-ব্যর্থতা নয়
+
+
+def test_real_failures_still_count_as_failures():
+    """বাংলা: আসল gate লাল হলে আগের মতোই needs-fix — deadlock-fix ঢিল নয়।"""
+    mod = _load_status_labels()
+    mixture = [
+        _red("Tier 1: Guardian review & semantic preflight"),
+        _red("PR Verification"),
+    ]
+    any_red, real_red = mod.ci_failure_state(mixture)
+    assert any_red is True
+    assert real_red is True
+
+
+def test_green_checks_are_neither():
+    mod = _load_status_labels()
+    green = [{"name": "PR Verification", "status": "COMPLETED", "conclusion": "SUCCESS"}]
+    assert mod.ci_failure_state(green) == (False, False)
