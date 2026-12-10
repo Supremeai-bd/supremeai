@@ -50,6 +50,8 @@ _JS_EXTS = (".tsx", ".jsx", ".ts", ".mts", ".cts")
 _JSX_EXTS = (".tsx", ".jsx", ".js", ".mjs", ".cjs")
 _CSS_EXTS = (".css",)
 _IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".avif")
+
+__all__ = ["_CSS_EXTS", "_IMAGE_EXTS", "_JSX_EXTS", "_JS_EXTS"]
 _FONT_EXTS = (".woff", ".woff2", ".ttf", ".otf")
 
 # প্রিভিউ-প্রজেক্টে সাধারণত থাকে কিন্তু ব্রাউজার-রানটাইমে লাগে না → নীরবে বাদ

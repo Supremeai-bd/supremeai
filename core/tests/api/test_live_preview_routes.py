@@ -183,15 +183,17 @@ def test_list_and_delete_are_owner_scoped(client):
     listed = client.get("/api/v1/preview").json()
     assert [p["preview_id"] for p in listed] == [pid]
 
-    other = TestClient(FastAPI(), base_url="http://x")
     other_app = FastAPI()
     other_app.include_router(routes.router)
     other_app.dependency_overrides[get_current_user_token] = lambda: {"sub": "someone-else"}
     other = TestClient(other_app, base_url="http://x")
 
-    assert other.get("/api/v1/preview").json() == []
-    assert other.delete(f"/api/v1/preview/{pid}").status_code == 404
-    assert client.delete(f"/api/v1/preview/{pid}").status_code == 200
+    other_list = other.get("/api/v1/preview").json()
+    assert other_list == []
+    other_delete = other.delete(f"/api/v1/preview/{pid}").status_code
+    assert other_delete == 404
+    owner_delete = client.delete(f"/api/v1/preview/{pid}").status_code
+    assert owner_delete == 200
     assert live_preview_store.get(pid) is None
 
 

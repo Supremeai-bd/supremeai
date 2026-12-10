@@ -71,7 +71,7 @@ def _assemble_from_html(
         body_html = m.group(1)
     else:
         body_html = re.sub(r"<head[\s\S]*?</head>", "", body_html, flags=re.IGNORECASE)
-    body_html = re.sub(r"<script[\s\S]*?</script>", "", body_html, flags=re.IGNORECASE)
+    body_html = re.sub(r"<script\b[\s\S]*?</script\s*>", "", body_html, flags=re.IGNORECASE)
     body_html = re.sub(r"<link[^>]+rel=[\"']stylesheet[\"'][^>]*>", "", body_html, flags=re.IGNORECASE)
     body_html = re.sub(r"</body>|</html>", "", body_html, flags=re.IGNORECASE)
 

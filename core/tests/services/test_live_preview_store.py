@@ -52,7 +52,8 @@ def test_store_ttl_expiry_and_owner_scoping(monkeypatch):
     entry = store.get(pid)
     entry.created_at = time.time() - 10
     assert store.get(pid) is None
-    assert store.delete(pid, owner="bob") is False
+    deleted = store.delete(pid, owner="bob")
+    assert deleted is False
 
 
 def test_store_per_owner_cap_and_lru(monkeypatch):

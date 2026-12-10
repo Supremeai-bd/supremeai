@@ -209,8 +209,9 @@ async def render_demo(slug: str) -> Response:
     try:
         _, built, _ = build_demo(slug)
     except PreviewBuildError as exc:  # pragma: no cover - demos are built from tested code
+        logger.warning("Demo preview build failed (%s): %s", slug, exc)
         return HTMLResponse(
-            render_error_page(f"This demo could not be built: {exc}"),
+            render_error_page("This demo could not be built."),
             status_code=500,
             headers={"Cache-Control": "no-store"},
         )

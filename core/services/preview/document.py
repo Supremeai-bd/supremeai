@@ -14,6 +14,9 @@ from core.services.preview.limits import (
     CDN_SCRIPTS,
     PREVIEW_SELF_CONTAINED,
 )
+
+__all__ = ["_STANDALONE_APP_BODY"]
+
 _STANDALONE_APP_BODY = """
 <div id="root"></div>
 <noscript>This preview needs JavaScript enabled.</noscript>

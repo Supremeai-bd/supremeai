@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+__all__ = ["_WEATHER_APP"]
 
 _WEATHER_APP = '''import { useEffect, useRef, useState } from 'react';
 import { DAYS, QUICK, WEATHER_CODES, gradientFor } from './types';
