@@ -33,6 +33,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -173,10 +174,10 @@ def check_manifest() -> int:
               "নাহলে সচেতন হলে `--write-inventory` দিয়ে সেটা লিপিবদ্ধ করুন, কারণ লিখে", file=sys.stderr)
         return 1
     print("✅ openapi spec parity: নতুন কোনো ফাঁক আসেনি, কোনো operation হারায়নি (বেসলাইন-বদ্ধ র‍্যাচেট)")
-    return check_gateway()
+    return check_gateway(allow_missing_fastapi=True)
 
 
-def check_gateway() -> int:
+def check_gateway(*, allow_missing_fastapi: bool = False) -> int:
     """বাংলা: গেটওয়ে স্পেক — committed ফাইল লাইভ gateway অ্যাপের সাথে মেলে কি না।
 
     কেন আলাদা: core স্পেক গেটওয়ে রুট ধরে না (আলাদা পোর্ট, আলাদা অ্যাপ)।
@@ -188,6 +189,12 @@ def check_gateway() -> int:
     if not GATEWAY_SPEC.exists():
         print(f"❌ {GATEWAY_SPEC.relative_to(ROOT)} নেই (gateway স্পেক ডকুমেন্টেড নয়)", file=sys.stderr)
         return 1
+    if allow_missing_fastapi and importlib.util.find_spec("fastapi") is None:
+        # বাংলা (#1760 honest skip): Tier-1 fast-lane রানারে fastapi ইনস্টল থাকে না;
+        # committed gateway/openapi.json অস্তিত্ব যাচাই হয়েছে, লাইভ অ্যাপ প্যারিটি Heavy/local লেনে চলবে।
+        print("  [openapi-spec-parity] SKIP: fastapi not installed in this lightweight environment "
+              "(honest skip per #1760; live gateway parity runs where fastapi is available)")
+        return 0
     env = {**os.environ, "PYTHONPATH": str(ROOT)}
     result = subprocess.run(  # nosec B603 - static list-argv: sys.executable + repo-owned script, shell=False
         [sys.executable, str(GATEWAY_GENERATOR), "--check"],
