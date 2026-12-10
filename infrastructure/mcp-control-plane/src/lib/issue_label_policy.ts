@@ -5,6 +5,8 @@ import { httpRequest, type HttpOptions, type HttpResponse } from "./http.js";
 export const labelPolicy = JSON.parse(readFileSync(new URL("../../sidecars/issue_label_policy.json", import.meta.url), "utf8")) as {
   version: number; human: Record<string, string[]>; aliases: Record<string, string>;
   system_exact: string[]; system_patterns: string[]; canonical_color: string; protected_labels: string[];
+  // বাংলা (#2049): প্যাটার্ন + তার ঘোষিত সদস্য; `admits_new` মানে নতুন মান তৈরি স্বাভাবিক।
+  families?: { pattern: string; members: string[]; admits_new?: boolean }[];
 };
 
 /** Phase 3 (B14): DB-backed label-policy override, merged over static SSOT (fail-closed). */
@@ -15,6 +17,15 @@ export async function resolveEffectiveLabelPolicy(): Promise<typeof labelPolicy>
 const human = Object.values(labelPolicy.human).flat();
 const canonical = new Map(human.map((name) => [name.toLowerCase(), name]));
 const patterns = labelPolicy.system_patterns.map((pattern) => new RegExp(pattern));
+const families = (labelPolicy.families ?? []).map((family) => ({
+  pattern: new RegExp(family.pattern), members: new Set(family.members), admitsNew: Boolean(family.admits_new),
+}));
+const admitting = families.filter((family) => family.admitsNew);
+
+/** বাংলা: নামটি কোনো ঘোষিত পরিবারের হলে সেই পরিবার; নাহলে undefined। */
+function familyOf(name: string) {
+  return families.find((family) => family.pattern.test(name));
+}
 
 export function normalizeIssueLabels(labels: readonly string[]): string[] {
   const protectedIssue = labels.some((name) => typeof name === "string" && labelPolicy.protected_labels.includes(name.trim().toLowerCase()));
@@ -37,8 +48,17 @@ export function validateNewIssueLabels(labels: readonly string[], existing: Read
   const known = new Set([...existing].map((name) => name.toLowerCase()));
   const humanPool = Object.values(policy.human).flat();
   const polPatterns = policy.system_patterns.map((pattern) => new RegExp(pattern));
-  const rejected = normalized.filter((name) => !known.has(name.toLowerCase()) && !humanPool.includes(name)
-    && !policy.system_exact.includes(name) && !polPatterns.some((pattern) => pattern.test(name)));
+  // বাংলা (#2049): "প্যাটার্নে মেলে" একাই যথেষ্ট নয় — `queue:rank-99` টাইপো আর
+  // `queue:rank-1` সঠিক, দুটোই প্যাটার্নে মেলে। তাই ঘোষিত পরিবারে সদস্যপদ লাগবে;
+  // `admits_new` পরিবারগুলোতে (group/seq) নতুন মান স্বাভাবিক।
+  const admissible = (name: string): boolean => {
+    if (humanPool.includes(name) || policy.system_exact.includes(name)) return true;
+    if (admitting.some((family) => family.pattern.test(name))) return true;
+    const family = familyOf(name);
+    if (family) return family.members.has(name);
+    return polPatterns.some((pattern) => pattern.test(name));
+  };
+  const rejected = normalized.filter((name) => !known.has(name.toLowerCase()) && !admissible(name));
   if (rejected.length) throw new Error(`Unapproved new label definitions: ${rejected.join(", ")}`);
   const types = normalized.filter((name) => policy.human.type.includes(name));
   if (types.length > 1) throw new Error(`Conflicting canonical human types: ${types.sort().join(", ")}`);

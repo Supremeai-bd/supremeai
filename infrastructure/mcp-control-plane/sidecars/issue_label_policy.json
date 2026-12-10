@@ -1,64 +1,621 @@
 {
-  "version": 1,
+  "aliases": {
+    "bug": "type:bug",
+    "documentation": "type:docs",
+    "enhancement": "type:feature",
+    "maintenance": "type:maintenance",
+    "p1-major": "P1-high",
+    "queue:ci-failed": "hold:ci-failed",
+    "queue:merge-conflict": "hold:merge-conflict",
+    "queue:needs-fix": "hold:needs-fix",
+    "queue:needs-owner-review": "hold:owner-review",
+    "type:documentation": "type:docs"
+  },
+  "axes": {
+    "area": {
+      "exactly_one": false,
+      "invariants": [],
+      "members": [
+        "area:architecture",
+        "area:backend",
+        "area:ci",
+        "area:deploy",
+        "area:frontend",
+        "area:gateway",
+        "area:intelligence",
+        "area:mcp",
+        "area:security"
+      ],
+      "what": "কোন সাবসিস্টেম।"
+    },
+    "bridge": {
+      "exactly_one": false,
+      "invariants": [],
+      "members": [
+        "bridge:landed",
+        "bridge:queued",
+        "bridge:verified-submitter"
+      ],
+      "what": "দুই রিপোর মধ্যে হস্তান্তরের অবস্থা।"
+    },
+    "claim": {
+      "exactly_one": true,
+      "invariants": [
+        {
+          "forbid": [
+            "status:unclaimed"
+          ],
+          "id": "has-pr-implies-not-unclaimed",
+          "message": "has-pr থাকলে status:unclaimed থাকতে পারবে না — অন্তত status:claimed অথবা একজন assignee লাগবে।",
+          "when": "has-pr"
+        }
+      ],
+      "members": [
+        "status:claimed",
+        "status:in-progress",
+        "status:unclaimed"
+      ],
+      "what": "কে এই ইস্যুতে এখন কাজ করছে।"
+    },
+    "claim_note": {
+      "exactly_one": false,
+      "invariants": [],
+      "members": [
+        "claim:expiry-note-pending"
+      ],
+      "what": "claim-এর সহায়ক নোট।"
+    },
+    "grouping": {
+      "exactly_one": false,
+      "invariants": [],
+      "members": [
+        "group:*",
+        "group:pipeline-failures",
+        "group:step-1"
+      ],
+      "what": "একসাথে মোকাবিলা করার গ্রুপ (ক্রমের সীমা নয়)।"
+    },
+    "handoff": {
+      "exactly_one": false,
+      "invariants": [],
+      "members": [
+        "handoff:coder",
+        "handoff:platform"
+      ],
+      "what": "কোন ভূমিকার কাছে কাজ হস্তান্তর।"
+    },
+    "kind": {
+      "exactly_one": true,
+      "invariants": [],
+      "members": [
+        "type:blocker",
+        "type:bug",
+        "type:discovery",
+        "type:docs",
+        "type:epic",
+        "type:feature",
+        "type:ledger",
+        "type:maintenance",
+        "type:platform-alert",
+        "type:reliability",
+        "type:security"
+      ],
+      "what": "কাজের ধরন (মানুষের type ও system type একই অক্ষ)।"
+    },
+    "pr_state": {
+      "exactly_one": false,
+      "invariants": [],
+      "members": [
+        "has-pr",
+        "no-pr"
+      ],
+      "what": "এই ইস্যুর জন্য কোনো PR খোলা আছে কি না।"
+    },
+    "priority": {
+      "exactly_one": true,
+      "invariants": [],
+      "members": [
+        "P0-critical",
+        "P1-high",
+        "P1-major",
+        "P2-medium",
+        "P3-low"
+      ],
+      "what": "কাজের জরুরি মাত্রা।"
+    },
+    "queue": {
+      "exactly_one": false,
+      "invariants": [],
+      "members": [
+        "hold:ci-failed",
+        "hold:fold-conflict",
+        "hold:merge-conflict",
+        "hold:needs-fix",
+        "hold:owner-review",
+        "queue:batch-host",
+        "queue:ci-failed",
+        "queue:consolidated",
+        "queue:merge-conflict",
+        "queue:needs-fix",
+        "queue:needs-owner-review",
+        "queue:rank-1",
+        "queue:rank-2",
+        "queue:rank-3",
+        "queue:rank-4",
+        "queue:rank-5",
+        "queue:rank-6"
+      ],
+      "what": "PR-এর ব্যর্থতা/অপেক্ষার অবস্থা (queue_* আর hold_* একই অক্ষ)।"
+    },
+    "risk": {
+      "exactly_one": false,
+      "invariants": [],
+      "members": [
+        "risk:*"
+      ],
+      "what": "পরিবর্তনের ঝুঁকি।"
+    },
+    "seq": {
+      "exactly_one": false,
+      "invariants": [],
+      "members": [
+        "seq:*"
+      ],
+      "what": "পুরো backlog-এ ক্রম — গ্রুপে সীমাবদ্ধ নয়।"
+    },
+    "system": {
+      "exactly_one": false,
+      "invariants": [],
+      "members": [
+        "audit:finding",
+        "auto-sync",
+        "ci-failure",
+        "cross-repo-mirror",
+        "pipeline-failure",
+        "possible-duplicate",
+        "vulnerability"
+      ],
+      "what": "মেশিন-নিয়ন্ত্রিত ক্রস-কাটিং সংকেত।"
+    }
+  },
+  "canonical_color": "d4c5f9",
+  "families": [
+    {
+      "admits_new": true,
+      "members": [],
+      "pattern": "^(?:risk):(?:patch|minor|major|low|medium|high|critical)$"
+    },
+    {
+      "admits_new": true,
+      "members": [
+        "group:pipeline-failures",
+        "group:step-1"
+      ],
+      "pattern": "^group:[A-Za-z0-9][A-Za-z0-9_.-]*$"
+    },
+    {
+      "admits_new": true,
+      "members": [],
+      "pattern": "^seq:[1-9][0-9]*$"
+    }
+  ],
+  "generated_from": "config/labels.yml",
   "human": {
+    "area": [
+      "area:architecture",
+      "area:backend",
+      "area:ci",
+      "area:deploy",
+      "area:frontend",
+      "area:gateway",
+      "area:intelligence",
+      "area:mcp",
+      "area:security"
+    ],
     "priority": [
       "P0-critical",
       "P1-high",
       "P2-medium",
       "P3-low"
     ],
-    "area": [
-      "area:ci",
-      "area:backend",
-      "area:frontend",
-      "area:security",
-      "area:deploy",
-      "area:intelligence",
-      "area:architecture",
-      "area:mcp"
-    ],
     "type": [
-      "type:epic",
+      "type:blocker",
       "type:bug",
+      "type:discovery",
+      "type:docs",
+      "type:epic",
       "type:feature",
       "type:maintenance",
-      "type:docs"
+      "type:reliability",
+      "type:security"
     ]
   },
-  "aliases": {
-    "bug": "type:bug",
-    "enhancement": "type:feature",
-    "maintenance": "type:maintenance",
-    "documentation": "type:docs",
-    "type:documentation": "type:docs"
+  "lifecycle": {
+    "P0-critical": {
+      "axis": "priority",
+      "note": "১৩টি কোড-রেফ — মোছা যাবে না, ব্যবহারযোগ্য করতে হবে",
+      "owner": "human",
+      "refs": 13,
+      "status": "dead"
+    },
+    "P1-high": {
+      "axis": "priority",
+      "owner": "human",
+      "status": "live"
+    },
+    "P1-major": {
+      "axis": "priority",
+      "note": "২টি খোলা ইস্যুতে আছে; P1-high-এ alias",
+      "owner": "human",
+      "refs": 4,
+      "replaces": "P1-high",
+      "status": "retired"
+    },
+    "P2-medium": {
+      "axis": "priority",
+      "owner": "human",
+      "status": "live"
+    },
+    "P3-low": {
+      "axis": "priority",
+      "owner": "human",
+      "refs": 10,
+      "status": "dead"
+    },
+    "area:architecture": {
+      "axis": "area",
+      "owner": "human",
+      "status": "live"
+    },
+    "area:backend": {
+      "axis": "area",
+      "owner": "human",
+      "status": "live"
+    },
+    "area:ci": {
+      "axis": "area",
+      "owner": "human",
+      "status": "live"
+    },
+    "area:deploy": {
+      "axis": "area",
+      "owner": "human",
+      "status": "live"
+    },
+    "area:frontend": {
+      "axis": "area",
+      "owner": "human",
+      "status": "live"
+    },
+    "area:gateway": {
+      "axis": "area",
+      "owner": "human",
+      "status": "live"
+    },
+    "area:intelligence": {
+      "axis": "area",
+      "owner": "human",
+      "status": "live"
+    },
+    "area:mcp": {
+      "axis": "area",
+      "owner": "human",
+      "status": "live"
+    },
+    "area:security": {
+      "axis": "area",
+      "owner": "human",
+      "status": "dead"
+    },
+    "audit:finding": {
+      "axis": "system",
+      "owner": "ci",
+      "status": "live"
+    },
+    "auto-sync": {
+      "axis": "system",
+      "owner": "ci",
+      "status": "live"
+    },
+    "bridge:landed": {
+      "axis": "bridge",
+      "owner": "ci",
+      "status": "dead"
+    },
+    "bridge:queued": {
+      "axis": "bridge",
+      "note": "issue_template_guard.LABEL_PASS-এ আছে, কিন্তু কেউ লেখে না",
+      "owner": "ci",
+      "status": "dead"
+    },
+    "bridge:verified-submitter": {
+      "axis": "bridge",
+      "owner": "ci",
+      "status": "dead"
+    },
+    "ci-failure": {
+      "axis": "system",
+      "owner": "ci",
+      "status": "live"
+    },
+    "claim:expiry-note-pending": {
+      "axis": "claim_note",
+      "owner": "ci",
+      "status": "dead"
+    },
+    "cross-repo-mirror": {
+      "axis": "system",
+      "owner": "ci",
+      "status": "live"
+    },
+    "group:pipeline-failures": {
+      "axis": "grouping",
+      "owner": "ci",
+      "status": "live"
+    },
+    "group:step-1": {
+      "axis": "grouping",
+      "owner": "ci",
+      "status": "live"
+    },
+    "handoff:coder": {
+      "axis": "handoff",
+      "owner": "ci",
+      "status": "dead"
+    },
+    "handoff:platform": {
+      "axis": "handoff",
+      "owner": "ci",
+      "status": "dead"
+    },
+    "has-pr": {
+      "axis": "pr_state",
+      "owner": "ci",
+      "status": "live"
+    },
+    "hold:ci-failed": {
+      "axis": "queue",
+      "owner": "ci",
+      "status": "live"
+    },
+    "hold:fold-conflict": {
+      "axis": "queue",
+      "owner": "ci",
+      "status": "dead"
+    },
+    "hold:merge-conflict": {
+      "axis": "queue",
+      "owner": "ci",
+      "status": "live"
+    },
+    "hold:needs-fix": {
+      "axis": "queue",
+      "note": "১৭টি কোড-রেফ — আসল ক্যানন",
+      "owner": "ci",
+      "refs": 17,
+      "status": "live"
+    },
+    "hold:owner-review": {
+      "axis": "queue",
+      "owner": "ci",
+      "status": "live"
+    },
+    "no-pr": {
+      "axis": "pr_state",
+      "owner": "ci",
+      "status": "live"
+    },
+    "pipeline-failure": {
+      "axis": "system",
+      "owner": "ci",
+      "status": "live"
+    },
+    "possible-duplicate": {
+      "axis": "system",
+      "owner": "ci",
+      "status": "dead"
+    },
+    "queue:batch-host": {
+      "axis": "queue",
+      "owner": "ci",
+      "status": "dead"
+    },
+    "queue:ci-failed": {
+      "axis": "queue",
+      "owner": "ci",
+      "refs": 6,
+      "replaces": "hold:ci-failed",
+      "status": "retired"
+    },
+    "queue:consolidated": {
+      "axis": "queue",
+      "owner": "ci",
+      "status": "dead"
+    },
+    "queue:merge-conflict": {
+      "axis": "queue",
+      "owner": "ci",
+      "refs": 3,
+      "replaces": "hold:merge-conflict",
+      "status": "retired"
+    },
+    "queue:needs-fix": {
+      "axis": "queue",
+      "note": "৬টি কোড-রেফ — কোড আপডেট না করে মোছা যাবে না",
+      "owner": "ci",
+      "refs": 6,
+      "replaces": "hold:needs-fix",
+      "status": "retired"
+    },
+    "queue:needs-owner-review": {
+      "axis": "queue",
+      "owner": "ci",
+      "refs": 2,
+      "replaces": "hold:owner-review",
+      "status": "retired"
+    },
+    "queue:rank-1": {
+      "axis": "queue",
+      "owner": "ci",
+      "status": "live"
+    },
+    "queue:rank-2": {
+      "axis": "queue",
+      "owner": "ci",
+      "status": "live"
+    },
+    "queue:rank-3": {
+      "axis": "queue",
+      "owner": "ci",
+      "status": "live"
+    },
+    "queue:rank-4": {
+      "axis": "queue",
+      "owner": "ci",
+      "status": "live"
+    },
+    "queue:rank-5": {
+      "axis": "queue",
+      "owner": "ci",
+      "status": "live"
+    },
+    "queue:rank-6": {
+      "axis": "queue",
+      "owner": "ci",
+      "refs": 2,
+      "status": "dead"
+    },
+    "status:claimed": {
+      "axis": "claim",
+      "owner": "ci",
+      "protected": true,
+      "status": "live"
+    },
+    "status:in-progress": {
+      "axis": "claim",
+      "note": "claim_lease-এ ১৮টি কোড-রেফ; ১টি খোলা ইস্যুতে টিকে আছে",
+      "owner": "ci",
+      "protected": true,
+      "refs": 18,
+      "status": "dead"
+    },
+    "status:unclaimed": {
+      "axis": "claim",
+      "owner": "ci",
+      "protected": false,
+      "status": "live"
+    },
+    "type:blocker": {
+      "axis": "kind",
+      "owner": "human",
+      "status": "dead"
+    },
+    "type:bug": {
+      "axis": "kind",
+      "owner": "human",
+      "status": "live"
+    },
+    "type:discovery": {
+      "axis": "kind",
+      "owner": "human",
+      "status": "dead"
+    },
+    "type:docs": {
+      "axis": "kind",
+      "owner": "human",
+      "status": "live"
+    },
+    "type:epic": {
+      "axis": "kind",
+      "owner": "human",
+      "status": "live"
+    },
+    "type:feature": {
+      "axis": "kind",
+      "owner": "human",
+      "status": "live"
+    },
+    "type:ledger": {
+      "axis": "kind",
+      "note": "claim/PR-অক্ষ থেকে বাদ — ledger ইস্যু কেউ claim করে না",
+      "owner": "ci",
+      "protected": true,
+      "status": "live"
+    },
+    "type:maintenance": {
+      "axis": "kind",
+      "owner": "human",
+      "status": "live"
+    },
+    "type:platform-alert": {
+      "axis": "kind",
+      "owner": "ci",
+      "protected": true,
+      "status": "dead"
+    },
+    "type:reliability": {
+      "axis": "kind",
+      "owner": "human",
+      "status": "dead"
+    },
+    "type:security": {
+      "axis": "kind",
+      "owner": "human",
+      "status": "live"
+    },
+    "vulnerability": {
+      "axis": "system",
+      "owner": "ci",
+      "status": "live"
+    }
   },
+  "protected_labels": [
+    "status:claimed",
+    "status:in-progress",
+    "type:ledger",
+    "type:platform-alert"
+  ],
   "system_exact": [
-    "has-pr",
-    "no-pr",
-    "cross-repo-mirror",
-    "auto-sync",
-    "ci-failure",
-    "pipeline-failure",
     "audit:finding",
+    "auto-sync",
+    "bridge:landed",
+    "bridge:queued",
+    "bridge:verified-submitter",
+    "ci-failure",
+    "claim:expiry-note-pending",
+    "cross-repo-mirror",
+    "group:pipeline-failures",
+    "group:step-1",
+    "handoff:coder",
+    "handoff:platform",
+    "has-pr",
+    "hold:ci-failed",
+    "hold:fold-conflict",
+    "hold:merge-conflict",
+    "hold:needs-fix",
+    "hold:owner-review",
+    "no-pr",
+    "pipeline-failure",
     "possible-duplicate",
+    "queue:batch-host",
+    "queue:consolidated",
+    "queue:rank-1",
+    "queue:rank-2",
+    "queue:rank-3",
+    "queue:rank-4",
+    "queue:rank-5",
+    "queue:rank-6",
+    "status:claimed",
+    "status:in-progress",
+    "status:unclaimed",
     "type:ledger",
     "type:platform-alert",
-    "type:blocker",
-    "type:discovery",
     "vulnerability"
   ],
   "system_patterns": [
-    "^(?:queue|hold|branch|bridge|gate|approved-by|pr-gate|template|handoff|discovered-by|claim):[A-Za-z0-9][A-Za-z0-9_.:-]*$",
-    "^status:(?:unclaimed|claimed|in-progress)$",
+    "^(?:risk):(?:patch|minor|major|low|medium|high|critical)$",
     "^group:[A-Za-z0-9][A-Za-z0-9_.-]*$",
-    "^seq:[1-9][0-9]*$",
-    "^risk:(?:patch|minor|major|low|medium|high|critical)$"
+    "^seq:[1-9][0-9]*$"
   ],
-  "canonical_color": "d4c5f9",
-  "protected_labels": [
-    "type:ledger",
-    "type:platform-alert",
-    "status:claimed",
-    "status:in-progress"
-  ]
+  "version": 2
 }

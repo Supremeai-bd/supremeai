@@ -106,6 +106,11 @@ GUARDS: list[list[str]] = [
     # এই গার্ড ফাঁকটা আর বাড়তে দেবে না — ঋণ কেবল কমতে পারে।
     ["python", "scripts/ci/manifest_parity_guard.py", "--self-test"],
     ["python", "scripts/ci/manifest_parity_guard.py", "--check"],
+    # বাংলা (#2049): এক SSOT (`config/labels.yml`) — generated ফাইল পুরনো হলে বা guard
+    # নিজে ভুল হলে এখানেই ধরা পড়বে। লাইভ `--check` আলাদা লেনে (নেটওয়ার্ক লাগে),
+    # nightly reconciliation-এ; এখানে hermetic দুটোই।
+    ["python", "scripts/ci/generate_label_policy.py", "--check"],
+    ["python", "scripts/ci/label_invariant_guard.py", "--self-test"],
     ["python", "scripts/ci/radar_index_freshness_guard.py", "--check"],
     ["python", "scripts/ci/verdict_plane_age_guard.py", "--self-test"],
     ["python", "scripts/agents/check_loop_contract_parity.py"],
