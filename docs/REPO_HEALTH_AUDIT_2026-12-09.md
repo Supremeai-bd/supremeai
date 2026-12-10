@@ -413,7 +413,34 @@ DB dependency BEFORE auth dependency: 30
 
 **ঠিক:** signature-এ auth প্যারামিটার আগে নিন, অথবা রাউটার-লেভেলে `dependencies=[Depends(require_admin_token)]` ব্যবহার করুন (তখন সেটাই আগে চলে)।
 
-## P1-৫. ৩৯টি `sys.path` হ্যাক + ৮০০+ শর্ট-নাম ইমপোর্ট
+## P1-৫. ৩৯টি `sys.path` হ্যাক + ৮০০+ শর্ট-নাম ইমপোর্ট — **আংশিক ঠিক (গার্ড + মৃত পাথ)**
+
+> **অবস্থা (২০২৬-১২-০৯):** পুরো ১,১৫৭-সাইট রিফ্যাক্টর এখনই করা হয়নি (উচ্চ ঝুঁকি,
+> আলাদা কাজ), কিন্তু তিনটি জিনিস বদলেছে:
+>
+> ১. **মাপ সত্যি হলো।** `scripts/ci/import_namespace_guard.py` এখন গোটা tree-র
+> মানচিত্র দেয়: ৫৩১ ফাইল, ১,১৫৭ শর্ট-নাম sibling import (api ৪৬২ · database ১২৯
+> · models ১০৯ · brain ৯৭ · services ৯০ · tools ৮১ · adaptive_engine ৭৪ · utils ৩১
+> · middleware ২৭ · agents ২১ · memory ১৮ · security ৮ · monitoring ৭ · admin ৩),
+> আর **২০২ try-ব্লক** ১৩১ ফাইলে সিবলিং-import-কে `except Exception`-এ গিলে ফেলে।
+> (আগের রিপোর্টে "৩৫৩+" ছিল — সেটি ছিল অসম্পূর্ণ স্ক্যান; এখন সংখ্যাটি পুনরুৎপাদনযোগ্য।)
+>
+> ২. **ratchet চালু** — `config/ci/import_namespaces_baseline.json`। যে ফাইলে/যে
+> নামে সংখ্যা বাড়বে, CI লাল (`--check`, roster-এ wired, ১১টি টেস্টসহ)। অর্থাৎ
+> **নতুন** ধাক্কা বা **নতুন** নীরব-গিলতি আর ঢুকতে পারবে না; বিদ্যমান ঋণ কমলে
+> `--update` দিয়ে বেসলাইন নামাতে হয়।
+>
+> ৩. **একটি মৃত পাথ সত্যিই ঠিক হয়েছে:** `scripts/testing/performance_benchmark.py`
+> `sys.path.insert(0, <repo>/backend)` করত ও `from backend.core.config import ...`
+> ফলব্যাক রাখত — অথচ `backend/` ডিরেক্টরি রেপোতে **নেই**। এখন একক `core.*` নাম;
+> ব্যর্থ হলে `settings=None` নীরবে নয়, লগে কারণ থাকে।
+>
+> বাকি ঝুঁকি (জানি, ঠিক করিনি): `_TwinNamespaceFinder` শুধু **প্যাকেজ**-twin
+> (`api` ↔ `core.api`) বানায়; প্যাকেজের ভিতরের মডিউল (`database.supabase_client`)
+> twin হয় না। তাই `core/` sys.path-এ থাকলে একই ফাইল দুইবার execute হতে পারে →
+> ভিন্ন class object → `isinstance` মিথ্যা। গার্ড বর্তমান অবস্থা পিন করে রাখে,
+> কিন্তু সমস্যাটি নিজে থেকে মেরামত করে না — এটাই পরের ধাপের কাজ।
+
 
 ```
 core/*-এর ভিতরের প্যাকেজ শর্ট-নামে আমদানি:  api 197 · database 115 · models 84
