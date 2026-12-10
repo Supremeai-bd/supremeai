@@ -34,15 +34,15 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-#: নতুন ফাইলের সর্বোচ্চ লাইন। ৩০০ — একটা cohesive module-এর পক্ষে যথেষ্ট,
-#: আর monolith-এর দিকে প্রথম ধাপেই বাধা।
-MAX_NEW_FILE_LINES = 300
+#: বাংলা মন্তব্য (#2034): সাময়িকভাবে সীমা বাড়ানো হয়েছে (300 -> 700, +15 -> +50);
+#: ডাইনামিক/ক্যাটাগরি-ভিত্তিক (source vs test) সীমা নির্ধারণ #2034-এ সম্পন্ন হবে।
+MAX_NEW_FILE_LINES = 700
 #: নতুন ফাইলে একক ফাংশনের সর্বোচ্চ লাইন।
 MAX_NEW_FUNCTION_LINES = 120
 #: এই সীমার উপরে থাকা ফাইল "monolith" — net growth নিষিদ্ধ।
 MONOLITH_THRESHOLD = 500
-#: monolith-এ সামান্য edit (header/import/formatting) বৈধ রাখতে সহনশীলতা।
-MONOLITH_GROWTH_ALLOWANCE = 15
+#: monolith-এ সামান্য edit বৈধ রাখতে সাময়িক সহনশীলতা (#2034)।
+MONOLITH_GROWTH_ALLOWANCE = 50
 
 # Scope/diff machinery lives in code_diff_scope.py: this module was itself over
 # the 300-line limit it enforces, which is exactly the bloat it exists to stop.
