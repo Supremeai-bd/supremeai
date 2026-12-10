@@ -13,11 +13,15 @@
    "DELETE"
   ],
   [
-   "/admin/trusted-browsers",
+   "/api/admin/customers/{customer_id}",
    "DELETE"
   ],
   [
-   "/admin/trusted-browsers/{browser_id}",
+   "/api/admin/llm/router/override",
+   "DELETE"
+  ],
+  [
+   "/api/admin/queue/completed",
    "DELETE"
   ],
   [
@@ -26,6 +30,14 @@
   ],
   [
    "/api/api-keys/{key_id}",
+   "DELETE"
+  ],
+  [
+   "/api/api/user/knowledge/{doc_id}",
+   "DELETE"
+  ],
+  [
+   "/api/api/v1/user/knowledge/{doc_id}",
    "DELETE"
   ],
   [
@@ -41,11 +53,7 @@
    "DELETE"
   ],
   [
-   "/api/browser/credentials/{credential_id}",
-   "DELETE"
-  ],
-  [
-   "/api/browser/credentials/{id}",
+   "/api/browser/automation/vault/services/{service}",
    "DELETE"
   ],
   [
@@ -69,11 +77,23 @@
    "DELETE"
   ],
   [
+   "/api/customers/{customer_id}",
+   "DELETE"
+  ],
+  [
    "/api/memory/checkpoint/{task_id}",
    "DELETE"
   ],
   [
+   "/api/memory/graph",
+   "DELETE"
+  ],
+  [
    "/api/memory/recall",
+   "DELETE"
+  ],
+  [
+   "/api/preferences/memory/user-data",
    "DELETE"
   ],
   [
@@ -97,11 +117,39 @@
    "DELETE"
   ],
   [
+   "/api/skills/uninstall",
+   "DELETE"
+  ],
+  [
    "/api/tts/cache",
    "DELETE"
   ],
   [
    "/api/v1/admin/crawler/policies/{policy_id}",
+   "DELETE"
+  ],
+  [
+   "/api/v1/agents/{agent_id}",
+   "DELETE"
+  ],
+  [
+   "/api/v1/ecosystem/admin/capabilities/{capability_id}",
+   "DELETE"
+  ],
+  [
+   "/api/v1/ecosystem/admin/learned/{item_id}",
+   "DELETE"
+  ],
+  [
+   "/api/v1/ecosystem/admin/policies/{policy_id}",
+   "DELETE"
+  ],
+  [
+   "/api/v1/external-agents/jobs/{job_id}",
+   "DELETE"
+  ],
+  [
+   "/api/v1/keys/{provider}",
    "DELETE"
   ],
   [
@@ -121,7 +169,19 @@
    "DELETE"
   ],
   [
+   "/api/v1/preview/{preview_id}",
+   "DELETE"
+  ],
+  [
+   "/api/v1/projects/{project_id}",
+   "DELETE"
+  ],
+  [
    "/api/v1/sandbox/{sandbox_id}",
+   "DELETE"
+  ],
+  [
+   "/api/v1/telegram/link",
    "DELETE"
   ],
   [
@@ -137,11 +197,23 @@
    "GET"
   ],
   [
+   "/admin-api/agent-rules/proposals",
+   "GET"
+  ],
+  [
+   "/admin-api/agent-rules/summary",
+   "GET"
+  ],
+  [
    "/admin-api/agents",
    "GET"
   ],
   [
    "/admin-api/approvals",
+   "GET"
+  ],
+  [
+   "/admin-api/approvals/mcp",
    "GET"
   ],
   [
@@ -329,7 +401,19 @@
    "GET"
   ],
   [
+   "/admin-api/dependencies",
+   "GET"
+  ],
+  [
    "/admin-api/deploy-gate",
+   "GET"
+  ],
+  [
+   "/admin-api/evaluation/dimensions",
+   "GET"
+  ],
+  [
+   "/admin-api/evaluation/weights/{task_type}",
    "GET"
   ],
   [
@@ -338,6 +422,10 @@
   ],
   [
    "/admin-api/feature-flags",
+   "GET"
+  ],
+  [
+   "/admin-api/health-aggregation",
    "GET"
   ],
   [
@@ -354,6 +442,10 @@
   ],
   [
    "/admin-api/knowledge",
+   "GET"
+  ],
+  [
+   "/admin-api/learning/status",
    "GET"
   ],
   [
@@ -389,6 +481,18 @@
    "GET"
   ],
   [
+   "/admin-api/policies/rules",
+   "GET"
+  ],
+  [
+   "/admin-api/policies/rules/active",
+   "GET"
+  ],
+  [
+   "/admin-api/provider-readiness",
+   "GET"
+  ],
+  [
    "/admin-api/providers",
    "GET"
   ],
@@ -405,7 +509,23 @@
    "GET"
   ],
   [
+   "/admin-api/routing/classify/{action}",
+   "GET"
+  ],
+  [
+   "/admin-api/routing/live-state",
+   "GET"
+  ],
+  [
+   "/admin-api/routing/tiers",
+   "GET"
+  ],
+  [
    "/admin-api/rules",
+   "GET"
+  ],
+  [
+   "/admin-api/secrets-health",
    "GET"
   ],
   [
@@ -417,11 +537,27 @@
    "GET"
   ],
   [
+   "/admin-api/security/memory",
+   "GET"
+  ],
+  [
+   "/admin-api/security/tasks",
+   "GET"
+  ],
+  [
    "/admin-api/service-categories",
    "GET"
   ],
   [
+   "/admin-api/service-health-map",
+   "GET"
+  ],
+  [
    "/admin-api/service-topology",
+   "GET"
+  ],
+  [
+   "/admin-api/service-uptime",
    "GET"
   ],
   [
@@ -489,27 +625,19 @@
    "GET"
   ],
   [
-   "/admin/trusted-browsers",
+   "/api/admin/ai/assignment",
    "GET"
   ],
   [
-   "/api/admin-api/dependencies",
+   "/api/admin/ai/overview",
    "GET"
   ],
   [
-   "/api/admin-api/health-aggregation",
+   "/api/admin/ai/providers",
    "GET"
   ],
   [
-   "/api/admin-api/health-map",
-   "GET"
-  ],
-  [
-   "/api/admin-api/provider-readiness",
-   "GET"
-  ],
-  [
-   "/api/admin-api/service-uptime",
+   "/api/admin/ai/surfaces",
    "GET"
   ],
   [
@@ -526,6 +654,18 @@
   ],
   [
    "/api/admin/automation/workflows",
+   "GET"
+  ],
+  [
+   "/api/admin/customers",
+   "GET"
+  ],
+  [
+   "/api/admin/decisions",
+   "GET"
+  ],
+  [
+   "/api/admin/decisions/{decision_id}",
    "GET"
   ],
   [
@@ -573,7 +713,23 @@
    "GET"
   ],
   [
-   "/api/admin/metrics",
+   "/api/admin/librarian/queue",
+   "GET"
+  ],
+  [
+   "/api/admin/llm/finops",
+   "GET"
+  ],
+  [
+   "/api/admin/llm/providers",
+   "GET"
+  ],
+  [
+   "/api/admin/llm/router",
+   "GET"
+  ],
+  [
+   "/api/admin/llm/rules",
    "GET"
   ],
   [
@@ -586,6 +742,10 @@
   ],
   [
    "/api/admin/model-branding",
+   "GET"
+  ],
+  [
+   "/api/admin/queue",
    "GET"
   ],
   [
@@ -605,7 +765,19 @@
    "GET"
   ],
   [
+   "/api/admin/swarm",
+   "GET"
+  ],
+  [
+   "/api/admin/tenant-limits",
+   "GET"
+  ],
+  [
    "/api/admin/traffic/live",
+   "GET"
+  ],
+  [
+   "/api/agent/tools",
    "GET"
   ],
   [
@@ -641,7 +813,11 @@
    "GET"
   ],
   [
-   "/api/api/admin/librarian/queue",
+   "/api/api/user/knowledge",
+   "GET"
+  ],
+  [
+   "/api/api/v1/user/knowledge",
    "GET"
   ],
   [
@@ -654,6 +830,26 @@
   ],
   [
    "/api/artifacts/{artifact_id}/preview",
+   "GET"
+  ],
+  [
+   "/api/auth/me",
+   "GET"
+  ],
+  [
+   "/api/auth/users",
+   "GET"
+  ],
+  [
+   "/api/auth/verify",
+   "GET"
+  ],
+  [
+   "/api/auths/",
+   "GET"
+  ],
+  [
+   "/api/banners",
    "GET"
   ],
   [
@@ -689,11 +885,7 @@
    "GET"
   ],
   [
-   "/api/browser/browse-sessions",
-   "GET"
-  ],
-  [
-   "/api/browser/credentials",
+   "/api/browser/automation/vault/services",
    "GET"
   ],
   [
@@ -781,6 +973,10 @@
    "GET"
   ],
   [
+   "/api/chat/upload",
+   "GET"
+  ],
+  [
    "/api/chat/upload/{attachment_id}",
    "GET"
   ],
@@ -825,6 +1021,10 @@
    "GET"
   ],
   [
+   "/api/conversations/",
+   "GET"
+  ],
+  [
    "/api/conversations/tree",
    "GET"
   ],
@@ -833,11 +1033,31 @@
    "GET"
   ],
   [
+   "/api/conversations/{session_id}/messages",
+   "GET"
+  ],
+  [
+   "/api/customers",
+   "GET"
+  ],
+  [
+   "/api/customers/{customer_id}",
+   "GET"
+  ],
+  [
    "/api/dashboard/stream",
    "GET"
   ],
   [
    "/api/files/{file_path}",
+   "GET"
+  ],
+  [
+   "/api/health-aggregation",
+   "GET"
+  ],
+  [
+   "/api/knowledge/stats",
    "GET"
   ],
   [
@@ -853,6 +1073,18 @@
    "GET"
   ],
   [
+   "/api/mcp-tower/services",
+   "GET"
+  ],
+  [
+   "/api/mcp-tower/stream",
+   "GET"
+  ],
+  [
+   "/api/memory/briefing",
+   "GET"
+  ],
+  [
    "/api/memory/checkpoint/{task_id}",
    "GET"
   ],
@@ -861,11 +1093,19 @@
    "GET"
   ],
   [
-   "/api/memory/conversations",
+   "/api/memory/graph",
    "GET"
   ],
   [
    "/api/memory/recall",
+   "GET"
+  ],
+  [
+   "/api/merge-learning/reports",
+   "GET"
+  ],
+  [
+   "/api/models",
    "GET"
   ],
   [
@@ -890,6 +1130,10 @@
   ],
   [
    "/api/prompt-templates/{template_id}",
+   "GET"
+  ],
+  [
+   "/api/queue/jobs",
    "GET"
   ],
   [
@@ -957,6 +1201,10 @@
    "GET"
   ],
   [
+   "/api/swarm/workers",
+   "GET"
+  ],
+  [
    "/api/task/_stats",
    "GET"
   ],
@@ -997,6 +1245,10 @@
    "GET"
   ],
   [
+   "/api/tools",
+   "GET"
+  ],
+  [
    "/api/tts/audio/{filename}",
    "GET"
   ],
@@ -1009,7 +1261,35 @@
    "GET"
   ],
   [
+   "/api/users/user/settings",
+   "GET"
+  ],
+  [
+   "/api/v1/admin/agents",
+   "GET"
+  ],
+  [
+   "/api/v1/admin/analytics",
+   "GET"
+  ],
+  [
+   "/api/v1/admin/api-keys",
+   "GET"
+  ],
+  [
+   "/api/v1/admin/audit",
+   "GET"
+  ],
+  [
    "/api/v1/admin/audit-logs",
+   "GET"
+  ],
+  [
+   "/api/v1/admin/billing",
+   "GET"
+  ],
+  [
+   "/api/v1/admin/config",
    "GET"
   ],
   [
@@ -1025,6 +1305,34 @@
    "GET"
   ],
   [
+   "/api/v1/admin/dashboard",
+   "GET"
+  ],
+  [
+   "/api/v1/admin/deployments",
+   "GET"
+  ],
+  [
+   "/api/v1/admin/feature-flags",
+   "GET"
+  ],
+  [
+   "/api/v1/admin/health",
+   "GET"
+  ],
+  [
+   "/api/v1/admin/metrics",
+   "GET"
+  ],
+  [
+   "/api/v1/admin/notifications",
+   "GET"
+  ],
+  [
+   "/api/v1/admin/render/accounts/health",
+   "GET"
+  ],
+  [
    "/api/v1/admin/render/events",
    "GET"
   ],
@@ -1033,11 +1341,31 @@
    "GET"
   ],
   [
+   "/api/v1/admin/security",
+   "GET"
+  ],
+  [
+   "/api/v1/admin/skills",
+   "GET"
+  ],
+  [
    "/api/v1/admin/stats",
    "GET"
   ],
   [
+   "/api/v1/admin/system-status",
+   "GET"
+  ],
+  [
+   "/api/v1/admin/tiers",
+   "GET"
+  ],
+  [
    "/api/v1/admin/users",
+   "GET"
+  ],
+  [
+   "/api/v1/admin/webhooks",
    "GET"
   ],
   [
@@ -1057,6 +1385,10 @@
    "GET"
   ],
   [
+   "/api/v1/agents/{agent_id}",
+   "GET"
+  ],
+  [
    "/api/v1/analytics/business",
    "GET"
   ],
@@ -1065,7 +1397,19 @@
    "GET"
   ],
   [
+   "/api/v1/auth/users",
+   "GET"
+  ],
+  [
    "/api/v1/auth/verify",
+   "GET"
+  ],
+  [
+   "/api/v1/auths/",
+   "GET"
+  ],
+  [
+   "/api/v1/banners",
    "GET"
   ],
   [
@@ -1074,6 +1418,14 @@
   ],
   [
    "/api/v1/capabilities",
+   "GET"
+  ],
+  [
+   "/api/v1/capabilities/runtime",
+   "GET"
+  ],
+  [
+   "/api/v1/capabilities/status",
    "GET"
   ],
   [
@@ -1086,6 +1438,10 @@
   ],
   [
    "/api/v1/circles/health",
+   "GET"
+  ],
+  [
+   "/api/v1/cognitive/intents",
    "GET"
   ],
   [
@@ -1105,11 +1461,35 @@
    "GET"
   ],
   [
+   "/api/v1/conversations/{session_id}/messages",
+   "GET"
+  ],
+  [
    "/api/v1/deep",
    "GET"
   ],
   [
+   "/api/v1/devices/",
+   "GET"
+  ],
+  [
+   "/api/v1/devices/{device_id}/events",
+   "GET"
+  ],
+  [
    "/api/v1/ecosystem/admin/decisions",
+   "GET"
+  ],
+  [
+   "/api/v1/ecosystem/admin/governance/budgets",
+   "GET"
+  ],
+  [
+   "/api/v1/ecosystem/admin/governance/decisions",
+   "GET"
+  ],
+  [
+   "/api/v1/ecosystem/admin/learned",
    "GET"
   ],
   [
@@ -1121,7 +1501,27 @@
    "GET"
   ],
   [
+   "/api/v1/ecosystem/admin/policies",
+   "GET"
+  ],
+  [
+   "/api/v1/ecosystem/admin/policies/match",
+   "GET"
+  ],
+  [
    "/api/v1/ecosystem/admin/proposals",
+   "GET"
+  ],
+  [
+   "/api/v1/ecosystem/admin/proposals/{proposal_id}/decisions",
+   "GET"
+  ],
+  [
+   "/api/v1/ecosystem/admin/sources",
+   "GET"
+  ],
+  [
+   "/api/v1/ecosystem/admin/sources/{source_id}",
    "GET"
   ],
   [
@@ -1161,6 +1561,10 @@
    "GET"
   ],
   [
+   "/api/v1/evolution/canary/{proposal_id}/route",
+   "GET"
+  ],
+  [
    "/api/v1/evolution/logs",
    "GET"
   ],
@@ -1174,6 +1578,10 @@
   ],
   [
    "/api/v1/evolution/swarm-graph",
+   "GET"
+  ],
+  [
+   "/api/v1/external-agents/jobs/{job_id}",
    "GET"
   ],
   [
@@ -1197,6 +1605,10 @@
    "GET"
   ],
   [
+   "/api/v1/health/aggregated",
+   "GET"
+  ],
+  [
    "/api/v1/health/full",
    "GET"
   ],
@@ -1213,7 +1625,27 @@
    "GET"
   ],
   [
+   "/api/v1/health/release",
+   "GET"
+  ],
+  [
    "/api/v1/hitl/pending",
+   "GET"
+  ],
+  [
+   "/api/v1/hitl/resume/{record_id}",
+   "GET"
+  ],
+  [
+   "/api/v1/inbox/channels",
+   "GET"
+  ],
+  [
+   "/api/v1/inbox/conversations",
+   "GET"
+  ],
+  [
+   "/api/v1/integrations",
    "GET"
   ],
   [
@@ -1222,6 +1654,10 @@
   ],
   [
    "/api/v1/integrations/github/link",
+   "GET"
+  ],
+  [
+   "/api/v1/kaggle/cron-learn",
    "GET"
   ],
   [
@@ -1238,6 +1674,14 @@
   ],
   [
    "/api/v1/live",
+   "GET"
+  ],
+  [
+   "/api/v1/long-tasks/{run_id}",
+   "GET"
+  ],
+  [
+   "/api/v1/long-tasks/{run_id}/events",
    "GET"
   ],
   [
@@ -1277,6 +1721,30 @@
    "GET"
   ],
   [
+   "/api/v1/mesh/messages/inbox",
+   "GET"
+  ],
+  [
+   "/api/v1/mesh/messages/stats",
+   "GET"
+  ],
+  [
+   "/api/v1/mesh/subscriptions",
+   "GET"
+  ],
+  [
+   "/api/v1/mesh/tasks",
+   "GET"
+  ],
+  [
+   "/api/v1/mesh/tasks/queue/stats",
+   "GET"
+  ],
+  [
+   "/api/v1/mesh/tasks/{task_id}",
+   "GET"
+  ],
+  [
    "/api/v1/meta-ai/metrics/{agent}",
    "GET"
   ],
@@ -1309,6 +1777,18 @@
    "GET"
   ],
   [
+   "/api/v1/models",
+   "GET"
+  ],
+  [
+   "/api/v1/nodes",
+   "GET"
+  ],
+  [
+   "/api/v1/nodes/{node_id}",
+   "GET"
+  ],
+  [
    "/api/v1/onboarding/status/{user_id}",
    "GET"
   ],
@@ -1325,6 +1805,14 @@
    "GET"
   ],
   [
+   "/api/v1/preview",
+   "GET"
+  ],
+  [
+   "/api/v1/projects",
+   "GET"
+  ],
+  [
    "/api/v1/ready",
    "GET"
   ],
@@ -1338,6 +1826,10 @@
   ],
   [
    "/api/v1/runs/{run_id}/events",
+   "GET"
+  ],
+  [
+   "/api/v1/runs/{run_id}/stream",
    "GET"
   ],
   [
@@ -1361,6 +1853,18 @@
    "GET"
   ],
   [
+   "/api/v1/swarm/stream",
+   "GET"
+  ],
+  [
+   "/api/v1/sync/state",
+   "GET"
+  ],
+  [
+   "/api/v1/sync/stream",
+   "GET"
+  ],
+  [
    "/api/v1/tasks/{task_id}",
    "GET"
   ],
@@ -1369,7 +1873,23 @@
    "GET"
   ],
   [
+   "/api/v1/telegram/link/status",
+   "GET"
+  ],
+  [
+   "/api/v1/tools",
+   "GET"
+  ],
+  [
    "/api/v1/tools-registry/",
+   "GET"
+  ],
+  [
+   "/api/v1/users/user/settings",
+   "GET"
+  ],
+  [
+   "/api/v1/version",
    "GET"
   ],
   [
@@ -1390,6 +1910,10 @@
   ],
   [
    "/api/v1/zero-cost/recommendations",
+   "GET"
+  ],
+  [
+   "/api/version",
    "GET"
   ],
   [
@@ -1445,6 +1969,10 @@
    "GET"
   ],
   [
+   "/gitlab/projects",
+   "GET"
+  ],
+  [
    "/health",
    "GET"
   ],
@@ -1462,6 +1990,10 @@
   ],
   [
    "/health/ready",
+   "GET"
+  ],
+  [
+   "/health/release",
    "GET"
   ],
   [
@@ -1501,7 +2033,23 @@
    "GET"
   ],
   [
+   "/orchestrator/status",
+   "GET"
+  ],
+  [
    "/payments/plans",
+   "GET"
+  ],
+  [
+   "/pool/providers",
+   "GET"
+  ],
+  [
+   "/pool/quota",
+   "GET"
+  ],
+  [
+   "/release",
    "GET"
   ],
   [
@@ -1517,6 +2065,14 @@
    "GET"
   ],
   [
+   "/v1/models",
+   "GET"
+  ],
+  [
+   "/v1/pool/status",
+   "GET"
+  ],
+  [
    "/ws/command-center/health",
    "GET"
   ],
@@ -1525,7 +2081,31 @@
    "HEAD"
   ],
   [
+   "/api/v1/health/live",
+   "HEAD"
+  ],
+  [
+   "/health/live",
+   "HEAD"
+  ],
+  [
+   "/api/admin/customers/{customer_id}",
+   "PATCH"
+  ],
+  [
+   "/api/api/user/knowledge/{doc_id}",
+   "PATCH"
+  ],
+  [
+   "/api/api/v1/user/knowledge/{doc_id}",
+   "PATCH"
+  ],
+  [
    "/api/artifacts/{artifact_id}",
+   "PATCH"
+  ],
+  [
+   "/api/auth/users/{user_id}/role",
    "PATCH"
   ],
   [
@@ -1533,7 +2113,15 @@
    "PATCH"
   ],
   [
+   "/api/customers/{customer_id}",
+   "PATCH"
+  ],
+  [
    "/api/v1/admin/crawler/policies/{policy_id}",
+   "PATCH"
+  ],
+  [
+   "/api/v1/auth/users/{user_id}/role",
    "PATCH"
   ],
   [
@@ -1546,6 +2134,14 @@
   ],
   [
    "/api/v1/mcp/connections/{connection_id}/tools",
+   "PATCH"
+  ],
+  [
+   "/api/v1/nodes/{node_id}",
+   "PATCH"
+  ],
+  [
+   "/api/v1/projects/{project_id}",
    "PATCH"
   ],
   [
@@ -1565,11 +2161,23 @@
    "PATCH"
   ],
   [
+   "/admin-api/agent-rules/proposals",
+   "POST"
+  ],
+  [
+   "/admin-api/agent-rules/proposals/{proposal_id}/status",
+   "POST"
+  ],
+  [
    "/admin-api/alerts/acknowledge",
    "POST"
   ],
   [
    "/admin-api/approvals",
+   "POST"
+  ],
+  [
+   "/admin-api/approvals/mcp",
    "POST"
   ],
   [
@@ -1641,6 +2249,10 @@
    "POST"
   ],
   [
+   "/admin-api/evaluation/scores",
+   "POST"
+  ],
+  [
    "/admin-api/feature-flags",
    "POST"
   ],
@@ -1665,7 +2277,31 @@
    "POST"
   ],
   [
+   "/admin-api/learning/run",
+   "POST"
+  ],
+  [
    "/admin-api/model-router/override",
+   "POST"
+  ],
+  [
+   "/admin-api/policies/enforce",
+   "POST"
+  ],
+  [
+   "/admin-api/policies/evaluate",
+   "POST"
+  ],
+  [
+   "/admin-api/routing/enforce",
+   "POST"
+  ],
+  [
+   "/admin-api/routing/evaluate",
+   "POST"
+  ],
+  [
+   "/admin-api/routing/recheck",
    "POST"
   ],
   [
@@ -1701,6 +2337,10 @@
    "POST"
   ],
   [
+   "/admin-api/test-service",
+   "POST"
+  ],
+  [
    "/admin-api/users",
    "POST"
   ],
@@ -1733,11 +2373,15 @@
    "POST"
   ],
   [
-   "/api/admin-api/test-service",
+   "/api/admin/actions/{action_type}",
    "POST"
   ],
   [
-   "/api/admin/actions/{action_type}",
+   "/api/admin/ai/assign",
+   "POST"
+  ],
+  [
+   "/api/admin/ai/test/{provider_id}",
    "POST"
   ],
   [
@@ -1765,7 +2409,19 @@
    "POST"
   ],
   [
+   "/api/admin/cloud-mesh/smell-check",
+   "POST"
+  ],
+  [
    "/api/admin/configs/refresh",
+   "POST"
+  ],
+  [
+   "/api/admin/customers",
+   "POST"
+  ],
+  [
+   "/api/admin/decisions/relay",
    "POST"
   ],
   [
@@ -1789,7 +2445,27 @@
    "POST"
   ],
   [
+   "/api/admin/librarian/process",
+   "POST"
+  ],
+  [
+   "/api/admin/llm/router/override",
+   "POST"
+  ],
+  [
+   "/api/admin/llm/rules",
+   "POST"
+  ],
+  [
    "/api/admin/metrics/trigger-nightly-chaos",
+   "POST"
+  ],
+  [
+   "/api/admin/queue/flush-dlq",
+   "POST"
+  ],
+  [
+   "/api/admin/queue/retry/{job_id}",
    "POST"
   ],
   [
@@ -1821,7 +2497,31 @@
    "POST"
   ],
   [
+   "/api/admin/swarm/{worker_id}/scale",
+   "POST"
+  ],
+  [
+   "/api/admin/swarm/{worker_id}/toggle",
+   "POST"
+  ],
+  [
+   "/api/admin/traffic/kill-switch",
+   "POST"
+  ],
+  [
    "/api/admin/verify-otp",
+   "POST"
+  ],
+  [
+   "/api/agent/chat",
+   "POST"
+  ],
+  [
+   "/api/agent/stream",
+   "POST"
+  ],
+  [
+   "/api/agent/tool-calls",
    "POST"
   ],
   [
@@ -1857,11 +2557,51 @@
    "POST"
   ],
   [
-   "/api/api/admin/librarian/process",
+   "/api/api/user/knowledge",
+   "POST"
+  ],
+  [
+   "/api/api/v1/user/knowledge",
    "POST"
   ],
   [
    "/api/artifacts/",
+   "POST"
+  ],
+  [
+   "/api/auth/login",
+   "POST"
+  ],
+  [
+   "/api/auth/logout",
+   "POST"
+  ],
+  [
+   "/api/auth/refresh",
+   "POST"
+  ],
+  [
+   "/api/auth/register",
+   "POST"
+  ],
+  [
+   "/api/auth/verify-2fa",
+   "POST"
+  ],
+  [
+   "/api/auths/signin",
+   "POST"
+  ],
+  [
+   "/api/auths/signout",
+   "POST"
+  ],
+  [
+   "/api/auths/signup",
+   "POST"
+  ],
+  [
+   "/api/auths/update/timezone",
    "POST"
   ],
   [
@@ -1905,6 +2645,14 @@
    "POST"
   ],
   [
+   "/api/browser/automation/vault/execute",
+   "POST"
+  ],
+  [
+   "/api/browser/automation/vault/sync",
+   "POST"
+  ],
+  [
    "/api/browser/autonomous/run",
    "POST"
   ],
@@ -1917,23 +2665,15 @@
    "POST"
   ],
   [
-   "/api/browser/credentials",
-   "POST"
-  ],
-  [
-   "/api/browser/credentials/{credential_id}/revoke",
-   "POST"
-  ],
-  [
-   "/api/browser/credentials/{credential_id}/use",
-   "POST"
-  ],
-  [
    "/api/browser/extract",
    "POST"
   ],
   [
    "/api/browser/findings",
+   "POST"
+  ],
+  [
+   "/api/browser/render-ticket",
    "POST"
   ],
   [
@@ -2097,6 +2837,10 @@
    "POST"
   ],
   [
+   "/api/ci/webhook",
+   "POST"
+  ],
+  [
    "/api/codeflow/analyze",
    "POST"
   ],
@@ -2117,7 +2861,19 @@
    "POST"
   ],
   [
+   "/api/conversations/",
+   "POST"
+  ],
+  [
    "/api/conversations/{conversation_id}/branch",
+   "POST"
+  ],
+  [
+   "/api/conversations/{conversation_id}/messages",
+   "POST"
+  ],
+  [
+   "/api/customers",
    "POST"
   ],
   [
@@ -2133,6 +2889,18 @@
    "POST"
   ],
   [
+   "/api/knowledge/failure",
+   "POST"
+  ],
+  [
+   "/api/knowledge/feedback",
+   "POST"
+  ],
+  [
+   "/api/knowledge/learn",
+   "POST"
+  ],
+  [
    "/api/knowledge/search",
    "POST"
   ],
@@ -2142,6 +2910,18 @@
   ],
   [
    "/api/living-brain/query",
+   "POST"
+  ],
+  [
+   "/api/mcp-tower/probe",
+   "POST"
+  ],
+  [
+   "/api/mcp-tower/reboot",
+   "POST"
+  ],
+  [
+   "/api/mcp-tower/reboot-all",
    "POST"
   ],
   [
@@ -2157,7 +2937,11 @@
    "POST"
   ],
   [
-   "/api/memory/conversations/messages",
+   "/api/memory/graph/absorb",
+   "POST"
+  ],
+  [
+   "/api/memory/graph/forget",
    "POST"
   ],
   [
@@ -2170,6 +2954,10 @@
   ],
   [
    "/api/memory/session",
+   "POST"
+  ],
+  [
+   "/api/merge-learning/webhook",
    "POST"
   ],
   [
@@ -2217,6 +3005,10 @@
    "POST"
   ],
   [
+   "/api/research/source-search",
+   "POST"
+  ],
+  [
    "/api/schedule/",
    "POST"
   ],
@@ -2257,6 +3049,10 @@
    "POST"
   ],
   [
+   "/api/skills/deploy-blueprint",
+   "POST"
+  ],
+  [
    "/api/skills/install",
    "POST"
   ],
@@ -2293,6 +3089,10 @@
    "POST"
   ],
   [
+   "/api/users/user/settings/update",
+   "POST"
+  ],
+  [
    "/api/v1/access/set-mode",
    "POST"
   ],
@@ -2310,6 +3110,10 @@
   ],
   [
    "/api/v1/admin/crawler/policies/{policy_id}/enable",
+   "POST"
+  ],
+  [
+   "/api/v1/admin/feature-flags",
    "POST"
   ],
   [
@@ -2341,11 +3145,19 @@
    "POST"
   ],
   [
+   "/api/v1/agents",
+   "POST"
+  ],
+  [
    "/api/v1/agents/execute",
    "POST"
   ],
   [
    "/api/v1/agents/swarm/execute",
+   "POST"
+  ],
+  [
+   "/api/v1/agents/{agent_id}/ownership",
    "POST"
   ],
   [
@@ -2373,6 +3185,26 @@
    "POST"
   ],
   [
+   "/api/v1/auth/verify-2fa",
+   "POST"
+  ],
+  [
+   "/api/v1/auths/signin",
+   "POST"
+  ],
+  [
+   "/api/v1/auths/signout",
+   "POST"
+  ],
+  [
+   "/api/v1/auths/signup",
+   "POST"
+  ],
+  [
+   "/api/v1/auths/update/timezone",
+   "POST"
+  ],
+  [
    "/api/v1/browse",
    "POST"
   ],
@@ -2382,6 +3214,10 @@
   ],
   [
    "/api/v1/circles/dispatch",
+   "POST"
+  ],
+  [
+   "/api/v1/cognitive/dispatch",
    "POST"
   ],
   [
@@ -2405,6 +3241,18 @@
    "POST"
   ],
   [
+   "/api/v1/devices/register",
+   "POST"
+  ],
+  [
+   "/api/v1/devices/sync",
+   "POST"
+  ],
+  [
+   "/api/v1/devices/{device_id}/confirm",
+   "POST"
+  ],
+  [
    "/api/v1/ecosystem/admin/capabilities",
    "POST"
   ],
@@ -2421,6 +3269,10 @@
    "POST"
   ],
   [
+   "/api/v1/ecosystem/admin/learned/prune",
+   "POST"
+  ],
+  [
    "/api/v1/ecosystem/admin/opportunities",
    "POST"
   ],
@@ -2429,11 +3281,23 @@
    "POST"
   ],
   [
+   "/api/v1/ecosystem/admin/policies",
+   "POST"
+  ],
+  [
    "/api/v1/ecosystem/admin/proposals",
    "POST"
   ],
   [
    "/api/v1/ecosystem/admin/proposals/{proposal_id}/decide",
+   "POST"
+  ],
+  [
+   "/api/v1/ecosystem/admin/sources/discover",
+   "POST"
+  ],
+  [
+   "/api/v1/ecosystem/admin/sources/{source_id}/transition",
    "POST"
   ],
   [
@@ -2497,6 +3361,10 @@
    "POST"
   ],
   [
+   "/api/v1/external-agents/jobs",
+   "POST"
+  ],
+  [
    "/api/v1/gateway/automation",
    "POST"
   ],
@@ -2541,7 +3409,15 @@
    "POST"
   ],
   [
+   "/api/v1/integrations/github/webhook",
+   "POST"
+  ],
+  [
    "/api/v1/kaggle/callback",
+   "POST"
+  ],
+  [
+   "/api/v1/kaggle/cron-learn",
    "POST"
   ],
   [
@@ -2557,6 +3433,10 @@
    "POST"
   ],
   [
+   "/api/v1/keys/audit/daily-recheck",
+   "POST"
+  ],
+  [
    "/api/v1/localization/ai-translate",
    "POST"
   ],
@@ -2566,6 +3446,14 @@
   ],
   [
    "/api/v1/localization/voice-command",
+   "POST"
+  ],
+  [
+   "/api/v1/long-tasks",
+   "POST"
+  ],
+  [
+   "/api/v1/long-tasks/{run_id}/resume",
    "POST"
   ],
   [
@@ -2602,6 +3490,50 @@
   ],
   [
    "/api/v1/media/generate-upload-url",
+   "POST"
+  ],
+  [
+   "/api/v1/mesh/messages",
+   "POST"
+  ],
+  [
+   "/api/v1/mesh/messages/purge",
+   "POST"
+  ],
+  [
+   "/api/v1/mesh/messages/{message_id}/ack",
+   "POST"
+  ],
+  [
+   "/api/v1/mesh/subscriptions",
+   "POST"
+  ],
+  [
+   "/api/v1/mesh/tasks",
+   "POST"
+  ],
+  [
+   "/api/v1/mesh/tasks/reap",
+   "POST"
+  ],
+  [
+   "/api/v1/mesh/tasks/{task_id}/cancel",
+   "POST"
+  ],
+  [
+   "/api/v1/mesh/tasks/{task_id}/claim",
+   "POST"
+  ],
+  [
+   "/api/v1/mesh/tasks/{task_id}/complete",
+   "POST"
+  ],
+  [
+   "/api/v1/mesh/tasks/{task_id}/fail",
+   "POST"
+  ],
+  [
+   "/api/v1/mesh/tasks/{task_id}/lease",
    "POST"
   ],
   [
@@ -2649,6 +3581,10 @@
    "POST"
   ],
   [
+   "/api/v1/nodes/heartbeat",
+   "POST"
+  ],
+  [
    "/api/v1/onboarding/complete",
    "POST"
   ],
@@ -2670,6 +3606,18 @@
   ],
   [
    "/api/v1/pr-review/webhook",
+   "POST"
+  ],
+  [
+   "/api/v1/preview",
+   "POST"
+  ],
+  [
+   "/api/v1/preview/from-artifact",
+   "POST"
+  ],
+  [
+   "/api/v1/projects",
    "POST"
   ],
   [
@@ -2698,6 +3646,10 @@
   ],
   [
    "/api/v1/runs/{run_id}/classify",
+   "POST"
+  ],
+  [
+   "/api/v1/runs/{run_id}/execute",
    "POST"
   ],
   [
@@ -2745,6 +3697,10 @@
    "POST"
   ],
   [
+   "/api/v1/sync/state",
+   "POST"
+  ],
+  [
    "/api/v1/syncguard/audit",
    "POST"
   ],
@@ -2757,11 +3713,23 @@
    "POST"
   ],
   [
+   "/api/v1/telegram/link/code",
+   "POST"
+  ],
+  [
+   "/api/v1/telegram/link/widget",
+   "POST"
+  ],
+  [
    "/api/v1/telegram/webhook",
    "POST"
   ],
   [
    "/api/v1/tools-registry/",
+   "POST"
+  ],
+  [
+   "/api/v1/users/user/settings/update",
    "POST"
   ],
   [
@@ -2794,6 +3762,10 @@
   ],
   [
    "/api/v1/workspace/task/execute",
+   "POST"
+  ],
+  [
+   "/api/webhooks/github",
    "POST"
   ],
   [
@@ -2857,6 +3829,22 @@
    "POST"
   ],
   [
+   "/gitlab/connect",
+   "POST"
+  ],
+  [
+   "/gitlab/improve",
+   "POST"
+  ],
+  [
+   "/gitlab/mr",
+   "POST"
+  ],
+  [
+   "/gitlab/push",
+   "POST"
+  ],
+  [
    "/integrations/email/gmail",
    "POST"
   ],
@@ -2889,6 +3877,10 @@
    "POST"
   ],
   [
+   "/orchestrator/tick",
+   "POST"
+  ],
+  [
    "/pair/review",
    "POST"
   ],
@@ -2902,6 +3894,10 @@
   ],
   [
    "/payments/webhook",
+   "POST"
+  ],
+  [
+   "/pool/contribute",
    "POST"
   ],
   [
@@ -2965,6 +3961,26 @@
    "POST"
   ],
   [
+   "/v1/chat/completions",
+   "POST"
+  ],
+  [
+   "/v1/orchestrator/parse-and-plan",
+   "POST"
+  ],
+  [
+   "/v1/pool/accounts",
+   "POST"
+  ],
+  [
+   "/v1/prompt/enhance",
+   "POST"
+  ],
+  [
+   "/v1/tasks/parallel",
+   "POST"
+  ],
+  [
    "/video-to-code/process",
    "POST"
   ],
@@ -2989,7 +4005,15 @@
    "PUT"
   ],
   [
+   "/api/admin/llm/finops",
+   "PUT"
+  ],
+  [
    "/api/admin/site-actions/{action_id}",
+   "PUT"
+  ],
+  [
+   "/api/admin/tenant-limits/{tenant_id}",
    "PUT"
   ],
   [
@@ -3025,6 +4049,28 @@
    "PUT"
   ]
  ],
- "dropped": [],
+ "dropped": [
+  "DELETE /admin/trusted-browsers",
+  "DELETE /admin/trusted-browsers/{browser_id}",
+  "DELETE /api/browser/credentials/{credential_id}",
+  "DELETE /api/browser/credentials/{id}",
+  "GET /admin/trusted-browsers",
+  "GET /api/admin-api/dependencies",
+  "GET /api/admin-api/health-aggregation",
+  "GET /api/admin-api/health-map",
+  "GET /api/admin-api/provider-readiness",
+  "GET /api/admin-api/service-uptime",
+  "GET /api/admin/metrics",
+  "GET /api/api/admin/librarian/queue",
+  "GET /api/browser/browse-sessions",
+  "GET /api/browser/credentials",
+  "GET /api/memory/conversations",
+  "POST /api/admin-api/test-service",
+  "POST /api/api/admin/librarian/process",
+  "POST /api/browser/credentials",
+  "POST /api/browser/credentials/{credential_id}/revoke",
+  "POST /api/browser/credentials/{credential_id}/use",
+  "POST /api/memory/conversations/messages"
+ ],
  "note": "বাংলা: `(METHOD path)` তালিকা — স্পেক থেকে কোনো operation হারালে openapi_spec_parity_guard ধরে ফেলে। `dropped` = সচেতনভাবে বাদ দেওয়া।"
 }

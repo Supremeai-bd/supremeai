@@ -1,7 +1,7 @@
 {
-  "max_deficit": 583,
+  "max_deficit": 327,
   "measured": {
-    "spec_operations": 756,
+    "spec_operations": 1012,
     "code_decorators": 1339
   },
   "note": "বাংলা: #2080 Phase 1 — committed spec আজ কোডের চেয়ে এত operation পিছিয়ে। এই সংখ্যা বাড়লে গেট লাল; কমলে বেসলাইনও কমাতে হবে (নইলে ফাঁক ফিরে আসতে পারে)। exact parity-র জন্য `validate_openapi.py --check` (--live মোড) চালান।"

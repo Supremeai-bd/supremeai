@@ -49,6 +49,13 @@ BASELINE = ROOT / "config/openapi_parity_baseline.json"
 #: রিজেনারেশন চালালে কোনো রুট নিঃশব্দে হারালে এটাই ধরবে — deficit মেট্রিক ওটা দেখে না,
 #: কারণ সরানো রুটে deficit কমে যায় (আর সেটাই "উন্নতি" মনে হয়)।
 INVENTORY = ROOT / "config/openapi_operations_inventory.json"
+#: বাংলা: গেটওয়ের আলাদা স্পেক। #2080-এর সিদ্ধান্ত: **দুই স্পেক, এক নয়** — কারণ
+#: ইঞ্জিন দুইটা আলাদা পোর্টে চলে, আর এক স্পেকে মিলিয়ে দিলে "এই রুট কোন পোর্টে
+#: সার্ভ হয়" তথ্যটা চিরতরে হারাবে (একই path দুই অ্যাপে থাকলে কে জেতে কে হারায় অজানা)।
+GATEWAY_SPEC = ROOT / "gateway/openapi.json"
+#: বাংলা: গেটওয়ে স্পেক জেনারেটর। ম্যানিফেস্ট-মোডে কোড থেকে অনুমান না করে
+#: **অ্যাপ তুলেই** তুলনা করা যায়, তাই গেটওয়ের জন্য এটাই সত্য।
+GATEWAY_GENERATOR = ROOT / "gateway/scripts/validate_gateway_openapi.py"
 #: বাংলা: রুট ডেকোরেটর যেখানে লেখা হয় — এটাই দ্রুত-মোডের "সত্য"।
 ROUTE_DIRS = ("core", "gateway")
 ROUTE_PATTERNS = (
@@ -166,7 +173,33 @@ def check_manifest() -> int:
               "নাহলে সচেতন হলে `--write-inventory` দিয়ে সেটা লিপিবদ্ধ করুন, কারণ লিখে", file=sys.stderr)
         return 1
     print("✅ openapi spec parity: নতুন কোনো ফাঁক আসেনি, কোনো operation হারায়নি (বেসলাইন-বদ্ধ র‍্যাচেট)")
-    return 0
+    return check_gateway()
+
+
+def check_gateway() -> int:
+    """বাংলা: গেটওয়ে স্পেক — committed ফাইল লাইভ gateway অ্যাপের সাথে মেলে কি না।
+
+    কেন আলাদা: core স্পেক গেটওয়ে রুট ধরে না (আলাদা পোর্ট, আলাদা অ্যাপ)।
+    আগে `gateway/openapi.json` ছিল না, ফলে gateway-এর ১৩২টি operation কোথাও
+    ডকুমেন্টেড ছিল না — `/api/admin/trusted-browsers` শুধু gateway-তে সার্ভ হয় বলে
+    core স্পেক থেকে বাদ পড়ে "হারানো" মনে হচ্ছিল। এখন দুই ইঞ্জিনের দুই স্পেক,
+    দুটোই CI-তে পাহারায়।
+    """
+    if not GATEWAY_SPEC.exists():
+        print(f"❌ {GATEWAY_SPEC.relative_to(ROOT)} নেই (gateway স্পেক ডকুমেন্টেড নয়)", file=sys.stderr)
+        return 1
+    env = {**os.environ, "PYTHONPATH": str(ROOT)}
+    result = subprocess.run(
+        [sys.executable, str(GATEWAY_GENERATOR), "--check"],
+        cwd=ROOT, capture_output=True, text=True, timeout=600, env=env, check=False,
+    )
+    for line in result.stdout.splitlines():
+        print(f"  {line}")
+    if result.returncode != 0:
+        print("❌ gateway openapi parity: committed gateway স্পেক লাইভ অ্যাপের সাথে মেলে না "
+              "(`PYTHONPATH=. python gateway/scripts/validate_gateway_openapi.py` চালান)",
+              file=sys.stderr)
+    return result.returncode
 
 
 def run_self_test() -> int:
@@ -198,6 +231,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--live", action="store_true",
                         help="build the real app and diff every operation (slow, deepest truth)")
     parser.add_argument("--self-test", action="store_true", help="hermetic proof of the guard itself")
+    parser.add_argument("--gateway", action="store_true",
+                        help="check the gateway spec only (builds the gateway app; fast)")
     parser.add_argument("--write-baseline", action="store_true",
                         help="record today's deficit as the accepted baseline (say why in the PR)")
     parser.add_argument("--write-inventory", action="store_true",
@@ -205,6 +240,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.self_test:
         return run_self_test()
+    if args.gateway:
+        return check_gateway()
     if args.write_baseline:
         spec_ops = operations(json.loads(SPEC.read_text(encoding="utf-8")))
         routes = code_route_count()
