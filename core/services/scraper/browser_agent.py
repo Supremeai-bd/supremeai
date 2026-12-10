@@ -24,10 +24,12 @@ from core.monitoring.logging_config import logger
 # these names must import them here too, or the swap raises NameError at the
 # first recipe step (the exact drift class this pair keeps re-entering).
 try:
-    from hitl_pause import PauseError, detect_pause_reason, suspend as _suspend_for_user
+    from hitl_pause import PauseError, detect_pause_reason
+    from hitl_pause import suspend as _suspend_for_user
     from persistent_profile import hydrate_context, persist_context
 except ImportError:  # monorepo layout
-    from browser.hitl_pause import PauseError, detect_pause_reason, suspend as _suspend_for_user
+    from browser.hitl_pause import PauseError, detect_pause_reason
+    from browser.hitl_pause import suspend as _suspend_for_user
     from browser.persistent_profile import hydrate_context, persist_context
 from pydantic import BaseModel
 
