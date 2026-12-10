@@ -57,9 +57,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: '3.12'
+          checkout: false
       # বাংলা: sync_deployment_config.py PyYAML দিয়ে queue yaml পার্স করে — ছাড়া fail-closed (rc=1)।
       - name: Install PyYAML
         run: pip install 'PyYAML==6.0.3'
@@ -81,9 +81,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: '3.12'
+          checkout: false
       - name: Sync canonical endpoints to supremeai-public
         if: env.GH_TOKEN != ''
         env:
@@ -153,9 +153,9 @@ jobs:
           fallback_token: ${{ github.token }}
       - uses: ./.github/actions/enforce-lf
         if: github.event_name != 'pull_request'
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
+          checkout: false
       - name: Install archive encryption (only when TELDRIVE_ENCRYPTION_KEY is set)
         if: env.TELDRIVE_ENCRYPTION_KEY != '' && github.event_name != 'pull_request'
         run: python -m pip install -q 'cryptography==50.0.2'

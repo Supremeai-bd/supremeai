@@ -234,7 +234,6 @@ concurrency:
 
 env:
   NODE_VERSION: '24'
-  PYTHON_VERSION: '3.12'
 
 jobs:
   # =========================================================================
@@ -258,9 +257,9 @@ jobs:
           persist-credentials: false
       # Python first: select-gh-token runs a repo-local python script, and the
       # preflight contract is checkout → setup-python → repository-local code.
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
+          checkout: false
       - name: Select healthiest GitHub token from 4-way pool
         id: gh-token
         uses: ./.github/actions/select-gh-token
