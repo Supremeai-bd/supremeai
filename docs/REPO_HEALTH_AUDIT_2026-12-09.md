@@ -646,6 +646,47 @@ sys.path.insert/append → 39 জায়গা
 
 ---
 
+## P1-৮. Tier 1 admin-precheck: **একটি ক্ষণস্থায়ী read-ব্যর্থতাই পুরো PR লাল** — **✅ ঠিক (owner-লেনে read-retry)**
+
+**কী ভাঙা ছিল (২০২৬-১২-১০):** `unified-pipeline.yml`-এর `Tier 1 — Admin-approval precheck` স্টেপ
+`scripts/ci/owner_approval.py precheck` চালায়, যা `gh_transport.owner_api` দিয়ে GitHub API পড়ে।
+`queue_gh`-তে read-only request-এর জন্য একবার retry ছিল, কিন্তু **`owner_api`-তে ছিল না** — একটি
+HTTP 502/503/timeout-ই যথেষ্ট ছিল `GitHubAPIError` ছুড়ে দেওয়ার জন্য, আর `main()` সেটা fail-closed
+(`held: true`, exit 1) হিসেবে দেখায়।
+
+**প্রমাণ:**
+
+| যাচাই | ফল |
+|---|---|
+| সর্বশেষ ১০টি preflight job-এর precheck স্টেপ | success ৬ · **failure ২** (ওই দুটিই `hold:ci-failed`) · skipped ২ |
+| CI-র annotation | `Admin precheck unavailable (GitHubAPIError); GitHub API operation=GET:api status=unknown` |
+| স্থানীয়ভাবে একই PR-এ একই diff, ৬ বার | **৬/৬ সফল** (`{"admin": true, "held": false}`) |
+| token নয় — একই স্টেপে আগেই token pool success | তাই টোকেন বদলানো সমাধান নয় |
+| page-গণনা: `changed_files` (52/35/3) vs `/files` পেজ | ৩/৩ বার **হুবহু মিল** → pagination দোষী নয় |
+
+অর্থাৎ ব্যর্থতাটি **পরিবর্তনশীল (transient)** এবং এটা *গেটের ভুল* নয়, **পরিবহনের ভুল**: নীতি ঠিকই
+কঠোর ছিল, কিন্তু নেটওয়ার্কের এক ঝাঁকুনিতে সেটা সব PR-কে আটকে দিত — ঠিক সেই ধরনের "নীরব খরচ" যা
+#2034-এ বর্ণিত (একটি রুল পরপর বৈধ PR আটকালে রুল/ট্রান্সপোর্ট নিজেই সারাতে হবে)।
+
+**কী বদলাল (নীতির কঠোরতা অপরিবর্তিত):**
+
+- `gh_transport.transient_failure()` ও `read_only()` — দুটিই এখন **এক SSOT**; `queue_gh`-র ভেতরের
+  হাতে-লেখা কপি সরানো হয়েছে, তাই শনাক্তকরণ এক জায়গায়।
+- `owner_api()` **শুধু read-only** request-এ একবার retry করে; 401/403/404/422 এবং সব mutation/GraphQL
+  কখনো retry হয় না। শেষ চেষ্টাও ব্যর্থ হলে আগের মতোই `GitHubAPIError` (fail-closed) — অর্থাৎ **থ্রেশহোল্ড
+  নামানো হয়নি**, শুধু ক্ষণস্থায়ী পরিবহন-ত্রুটি আর নীতি-লঙ্ঘন আলাদা করা হয়েছে।
+- timeout-এ লগ আর "status=unknown" নয়: `reason=timeout after 60s` — কারণ দেখা যায়।
+- নমুনা: `tests/ci/test_gh_transport.py`-এ ৯টি নতুন কেস (transient→সফল, দুই-ব্যর্থতায় fail-closed,
+  4xx কখনো retry নয়, mutation/GraphQL timeout-এ retry নয়)। `tests/ci` **1861 passed**।
+
+**যা এখনো প্রমাণিত নয় (সৎভাবে):** CI-র ঠিক কোন HTTP কোড এসেছিল তা লগ-আর্কাইভ ব্যর্থ থাকায়
+(`gh api .../logs` → `EOF`) পড়া যায়নি; "transient" সিদ্ধান্তটি পরোক্ষ প্রমাণের উপর (৬/৬ স্থানীয় সাফল্য
++ একই স্টেপে token pool সফল + `status=unknown` মানে কোনো HTTP কোডই পাওয়া যায়নি)।
+retry-টি 502/EOF-এর ওই শ্রেণিই ধরে, কিন্তু ভিন্ন কোনো ত্রুটি হলে CI-তে আবার দেখা যাবে — তখন লগে
+`reason=` লাইনটি কারণ বলে দেবে।
+
+---
+
 ## ফেজ ১ — এই রাউন্ডে যা ঠিক হলো (২০২৬-১২-০৯)
 
 | আইটেম | কী হয়েছে | প্রমাণ |

@@ -167,6 +167,64 @@ def test_queue_read_timeout_retries_once_but_write_timeout_does_not(monkeypatch)
     assert len(calls) == 1
 
 
+def _fake_owner_run(outcomes):
+    """বাংলা: owner_api-র subprocess.run কে scripted ফলাফল দেওয়া (retry-গণনা সহ)।"""
+    calls = []
+
+    def run(cmd, **kwargs):
+        calls.append(cmd)
+        reply = outcomes[min(len(calls) - 1, len(outcomes) - 1)]
+        if reply == "timeout":
+            raise subprocess.TimeoutExpired(cmd, 60)
+        return subprocess.CompletedProcess(cmd, reply[0], reply[1], reply[2])
+    return calls, run
+
+
+def test_owner_read_retries_one_transient_then_succeeds(monkeypatch):
+    # বাংলা: ২০২৬-১২-১০ — Admin-approval precheck এক 502-তেই লাল হতো; এখন একবার রিট্রাই।
+    calls, run = _fake_owner_run([(1, "", "gh: HTTP 503"), (0, '{"state": "open"}', "")])
+    monkeypatch.setattr(gh_transport.subprocess, "run", run)
+    monkeypatch.setattr(gh_transport.time, "sleep", lambda _: None)
+    assert gh_transport.owner_api("repos/o/r/pulls/1") == {"state": "open"}
+    assert len(calls) == 2
+
+
+def test_owner_read_gives_up_after_one_retry_and_stays_fail_closed(monkeypatch):
+    calls, run = _fake_owner_run([(1, "", "gh: HTTP 502"), (1, "", "gh: HTTP 502")])
+    monkeypatch.setattr(gh_transport.subprocess, "run", run)
+    monkeypatch.setattr(gh_transport.time, "sleep", lambda _: None)
+    with pytest.raises(owner_approval.GitHubAPIError) as error:
+        gh_transport.owner_api("repos/o/r/pulls/1")
+    assert len(calls) == 2 and "status=unknown" in str(error.value)
+    assert gh_transport.owner_api("repos/o/r/pulls/1", check=False) is None
+
+
+@pytest.mark.parametrize("stderr", ["gh: Not Found (HTTP 404)", "gh: Bad credentials (HTTP 401)",
+                                    "gh: Resource not accessible (HTTP 403)"])
+def test_owner_auth_and_policy_errors_are_never_retried(monkeypatch, stderr):
+    # বাংলা: 4xx = নীতি/অনুমতির চূড়ান্ত উত্তর, ক্ষণস্থায়ী নয় — রিট্রাই করলে আসল কারণ ঢাকা পড়ে।
+    calls, run = _fake_owner_run([(1, "", stderr)])
+    monkeypatch.setattr(gh_transport.subprocess, "run", run)
+    with pytest.raises(owner_approval.GitHubAPIError):
+        gh_transport.owner_api("repos/o/r/pulls/1")
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("args", [
+    ("-X", "POST", "repos/o/r/issues/1/comments"),
+    ("--method=PUT", "repos/o/r/pulls/1/merge"),
+    ("repos/o/r/issues/1/labels", "--input", "-"),
+    ("graphql",),
+])
+def test_owner_mutation_and_graphql_never_retry_timeout(monkeypatch, args):
+    calls, run = _fake_owner_run(["timeout"])
+    monkeypatch.setattr(gh_transport.subprocess, "run", run)
+    monkeypatch.setattr(gh_transport.time, "sleep", lambda _: None)
+    with pytest.raises(owner_approval.GitHubAPIError, match="timeout"):
+        gh_transport.owner_api(*args)
+    assert len(calls) == 1
+
+
 @pytest.mark.parametrize("script", ["merge_gate.py", "owner_approval.py", "sync_pr_queue_labels.py", "tracker_freshness.py"])
 def test_standalone_uses_sibling_not_hostile_pythonpath(tmp_path, script):
     hostile = tmp_path / "hostile"
