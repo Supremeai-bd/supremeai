@@ -13,6 +13,11 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Callable
 
+try:
+    from gh_transport import queue_gh
+except ImportError:
+    from scripts.ci.gh_transport import queue_gh
+
 REPO = "Supremeai-bd/supremeai"
 AUTO_MERGE = "AUTO_MERGE"
 BLOCKED = "BLOCKED"
@@ -188,11 +193,9 @@ Api = Callable[[str], Any]
 
 
 def read_api(endpoint: str) -> Any:
-    result = subprocess.run(  # nosec B603 B607 # nosec B607 - static list-argv tool invocation, shell=False; argv from repo layout/env-owned config, not raw user input
-        ["gh", "api", "--method", "GET", endpoint],
-        check=True, capture_output=True, text=True, timeout=20,
-    )
-    return json.loads(result.stdout)
+    # বাংলা (#2040): একক transient 5xx/timeout-এ পুরো landing `candidate_or_ci_evidence_unavailable` হয়ে
+    # Rank 1 আটকে থাকত (rerun-এ OWNER_REVIEW এসেছিল)। shared read-only retry (৩ বার, backoff) — শুধু GET।
+    return json.loads(queue_gh(["api", endpoint], attempts=3))
 
 
 def ci_block_reason(needs: dict | None, merge_sha: str) -> str | None:

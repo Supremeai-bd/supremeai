@@ -136,23 +136,26 @@ def owner_api(*args: str, payload: dict | None = None, check: bool = True) -> An
     return None
 
 
-def queue_gh(args: list[str]) -> str:
+def queue_gh(args: list[str], attempts: int = 2) -> str:
     env = dict(os.environ)
     # বাংলা: শুধু নিরাপদ read transport failure-এ retry; write বা policy error-এ নয়।
     # mutation-শনাক্তকরণের একটাই SSOT: `read_only` (owner লেনও এটাই ব্যবহার করে)।
     retryable = read_only(args)
-    for attempt in range(2):
+    # বাংলা (#2040): landing decision ~৫০টি read করে — একটা 5xx-এই BLOCKED হয়ে Rank 1 আটকে যেত; তাই
+    # caller বেশি attempt চাইতে পারে (backoff সহ)। write/mutation কখনো retry নয় (উপরের read_only)।
+    last = attempts - 1
+    for attempt in range(attempts):
         try:
             return subprocess.check_output(["gh", *args], text=True, env=env,  # nosec B603 B607 - list argv, shell=False
                                            stderr=subprocess.PIPE, timeout=25)
         except subprocess.CalledProcessError as exc:
-            if attempt or not transient_failure(exc.stderr) or not retryable:
+            if attempt >= last or not transient_failure(exc.stderr) or not retryable:
                 raise
         except subprocess.TimeoutExpired:
-            if attempt or not retryable:
+            if attempt >= last or not retryable:
                 raise
-        print("::notice::Queue API read temporarily unavailable; retrying once (no policy bypass).", file=sys.stderr)
-        time.sleep(1)
+        print("::notice::GitHub API read temporarily unavailable; retrying (no policy bypass).", file=sys.stderr)
+        time.sleep(1 + 2 * attempt)
     raise RuntimeError("queue read retry exhausted")
 
 

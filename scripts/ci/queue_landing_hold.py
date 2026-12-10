@@ -3,14 +3,28 @@
 Rank-1 নয় এমন সুস্থ PR আগেভাগে full CI পায়; `Rank-1 Landing Gate` তখন merge আটকে রাখে। PR Rank 1-এ
 উঠলে পুরো CI আবার নয় — শুধু gate job rerun (dependent `Merge Verified PR`-সহ); gate এবার live Rank 1
 দেখে serialized landing-এ merge করে। `sync_pr_queue_labels.wake_waiting_eligible_prs` এটি ডাকে।
+
+মালিকের নিয়ম (২০২৬-১২-১০): admin Approve বা Rank-1-এ ওঠার পর branch update না হলে full rerun নয়।
+একই head-এ full CI সবুজ থাকলে শুধু `PR Landing Decision` job rerun (GitHub তার dependent — Rank-1 gate,
+Merge Verified PR, owner hold — নিজেই আবার চালায়); landing নিজেই head/base/merge-revision আবার যাচাই করে
+(fail-closed)। Full rerun শুধু তখন, যখন এই head কেবল হালকা WAITING run পেয়েছিল (full CI কখনো চলেনি)।
+`owner_approval.approved()` ও `pr-queue-controller.yml` (`queue:rank-1` labeled) দুজনেই `wake_landing` ডাকে।
 """
 from __future__ import annotations
 
+import argparse
+import json
 import re
 import subprocess  # nosec B404 - static list-argv gh invocation only
-from typing import Any
+import sys
+import time
+from pathlib import Path
+from typing import Any, Callable
 
 LANDING_GATE_CHECK = "Rank-1 Landing Gate"
+LANDING_JOB = "PR Landing Decision"
+VERIFY_JOB = "PR Verification"
+Api = Callable[..., Any]
 
 
 def held_landing_job(checks: list[dict[str, Any]]) -> tuple[str, str] | None:
@@ -40,3 +54,87 @@ def rerun_held_landing(repo: str, pr_num: int, checks: list[dict[str, Any]], dry
         )
     print(f"::notice::Auto-wake: Rank-1 PR {repo}#{pr_num} (run {run_id}) সবুজ ছিল — landing gate rerun → merge।")
     return True
+
+
+def landing_rerun_plan(jobs: list[dict[str, Any]]) -> tuple[str, int | None]:
+    """Pure: একই head-এর সর্বশেষ pull_request run-এর jobs → ("job", landing id) | ("run", None) | ("none", None)।
+
+    বাংলা: ("job") = full CI (PR Verification) এই head-এ আগেই সবুজ — শুধু landing; ("run") = head শুধু
+    WAITING run পেয়েছিল (verification/landing skipped) — full CI সত্যিই দরকার; ("none") = verification লাল
+    বা অসম্পূর্ণ — approval/promotion CI ঠিক করে না, তাই অন্ধ rerun নয়।
+    """
+    by_name = {str(j.get("name") or ""): j for j in jobs if isinstance(j, dict)}
+    landing, verify = by_name.get(LANDING_JOB), by_name.get(VERIFY_JOB) or {}
+    if not landing or landing.get("status") != "completed" or verify.get("status", "completed") != "completed":
+        return "none", None
+    verdict, landed = verify.get("conclusion"), landing.get("conclusion")
+    if verdict == "success" and landed != "skipped" and isinstance(landing.get("id"), int):
+        return "job", landing["id"]
+    if verdict == "skipped" or (verdict == "success" and landed == "skipped"):
+        return "run", None
+    return "none", None
+
+
+def wake_landing(repo: str, head_sha: str, *, api: Api, wait_s: float = 0, poll_s: float = 10,
+                 sleep: Callable[[float], None] | None = None, clock: Callable[[], float] | None = None,
+                 refuse_failed: bool = False, base_current: bool = True) -> str:
+    """একই head-এর সর্বশেষ pull_request unified run জাগাও → action string (কখনো merge নয়)।
+
+    বাংলা: run চলমান থাকলে GitHub job rerun প্রত্যাখ্যান করে (owner hold-এর পরে warning-summary তখনো
+    চলে — #2050-এ approve এই কারণেই `await_next_ci`-তে পড়ে কিছুই করেনি)। তাই `wait_s` পর্যন্ত শেষ হওয়ার
+    অপেক্ষা। base বর্তমান না হলে landing-only rerun-এর মানে নেই (landing `pr_base_changed` দেবে) — তখন
+    আগের মতোই পুরো run (Rank-1 waker নতুন base-এ update করবে)।
+    """
+    runs = api(f"repos/{repo}/actions/workflows/unified-pipeline.yml/runs?head_sha={head_sha}"
+               "&event=pull_request&per_page=5", check=False) or {}
+    run = next(iter(runs.get("workflow_runs") or []), None)
+    if not run:
+        return "no_run"
+    sleep, clock = sleep or time.sleep, clock or time.monotonic
+    deadline = clock() + wait_s
+    while run.get("status") != "completed":
+        if clock() >= deadline:
+            return "running"
+        sleep(poll_s)
+        run = api(f"repos/{repo}/actions/runs/{run['id']}", check=False) or run
+    if refuse_failed and run.get("conclusion") == "failure":
+        return "ci_red"  # বাংলা (#2024): নতুন commit/approval ছাড়া লাল run-এর auto-rerun loop নয়
+    jobs = (api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100", check=False) or {}).get("jobs") or []
+    plan, job_id = landing_rerun_plan(jobs)
+    if plan == "job" and base_current:
+        done = api("-X", "POST", f"repos/{repo}/actions/jobs/{job_id}/rerun", check=False)
+        return "rerun_landing" if done is not None else "rerun_refused"
+    if plan == "none":
+        return "ci_not_green"
+    done = api("-X", "POST", f"repos/{repo}/actions/runs/{run['id']}/rerun", check=False)
+    return "rerun_full" if done is not None else "rerun_refused"
+
+
+def main(argv: list[str] | None = None) -> int:
+    """বাংলা: `queue:rank-1` labeled wake — একই head-এ সবুজ full CI থাকলে শুধু landing, নইলে আগের পথ।"""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo", required=True)
+    parser.add_argument("--pr", type=int, required=True)
+    parser.add_argument("--head-sha", required=True)
+    args = parser.parse_args(argv)
+    if not re.fullmatch(r"[0-9a-f]{40}", args.head_sha):
+        parser.error("--head-sha must be a full SHA")
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from gh_transport import owner_api  # noqa: E402 - standalone sibling import
+
+    pr = owner_api(f"repos/{args.repo}/pulls/{args.pr}", check=False) or {}
+    main_sha = ((owner_api(f"repos/{args.repo}/git/ref/heads/main", check=False) or {}).get("object") or {}).get("sha")
+    if (pr.get("head") or {}).get("sha") != args.head_sha:
+        print(f"PR #{args.pr} head moved since the label event — the new push runs its own CI.")
+        return 0
+    base_current = bool(main_sha) and (pr.get("base") or {}).get("sha") == main_sha and pr.get("mergeable_state") != "behind"
+    action = wake_landing(args.repo, args.head_sha, api=owner_api, refuse_failed=True, base_current=base_current)
+    print(json.dumps({"pr": args.pr, "action": action, "base_current": base_current}))
+    if action == "no_run":
+        print(f"::warning::No pull_request unified-pipeline run on {args.head_sha} for PR #{args.pr} — "
+              "a dispatch run cannot land; push a commit or reopen the PR.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

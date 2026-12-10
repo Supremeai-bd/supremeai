@@ -388,7 +388,8 @@ def test_rank_check_precedes_expensive_jobs_and_reuses_merge_selector():
         assert "resolve-execution-tier" in jobs[job]["needs"]
     landing = next(s for s in jobs["merge-verified-pr"]["steps"] if "--check-pr" in s.get("run", ""))
     assert "--live-queue" in landing["run"] and "--no-labels" in landing["run"]
-    update = jobs["auto-update-open-prs"]["steps"][-1]["run"]
+    update = next(st["run"] for st in jobs["auto-update-open-prs"]["steps"]
+                  if st.get("name") == "Update only selected Rank-1 PR branch with latest main")
     assert "--next-pr" in update and "--live-queue" in update
     assert "sort_by(.number)" not in update
 
@@ -908,8 +909,14 @@ def test_pipeline_wires_admin_precheck_queue_advance_and_bundle():
     wake = adv["steps"][-1]
     assert "--wake-waiting" in wake["run"] and "SELF_HEAL_PAT" in wake["env"]["GH_TOKEN"]
     upd = jobs["auto-update-open-prs"]["steps"]
-    assert any("owner_approval.py bundle" in s.get("run", "") for s in upd[:-1])
-    assert "--next-pr" in upd[-1]["run"]
+    assert any("owner_approval.py bundle" in s.get("run", "") for s in upd)
+    # বাংলা (P5): Rank-1 update label sync-এর আগে — তাই stale `queue:rank-1` label-এ ভরসা নয়, live target।
+    names = [s.get("name", "") for s in upd]
+    update = upd[names.index("Update only selected Rank-1 PR branch with latest main")]
+    assert "--next-pr" in update["run"] and "--live-queue" in update["run"]
+    assert "--label queue:rank-1" not in update["run"]
+    assert names.index("Update only selected Rank-1 PR branch with latest main") < next(
+        i for i, n in enumerate(names) if n.startswith("Reconcile PR queue"))
 
 
 def test_unavailable_live_state_keeps_existing_needs_fix_no_label_flapping(monkeypatch):
@@ -962,7 +969,11 @@ def test_main_queue_refresh_never_commits_or_pushes_to_main():
     bundle = next(i for i, step in enumerate(job["steps"])
                   if "owner_approval.py bundle" in step.get("run", ""))
     assert sync < bundle < len(job["steps"]) - 1
-    assert "--next-pr" in job["steps"][-1]["run"]
+    # বাংলা (P5): Rank-1 update label sync-এর আগে (দ্রুত wake); শেষ step stale-CI recovery, sync-এর পরে।
+    update = next(i for i, step in enumerate(job["steps"])
+                  if step.get("name") == "Update only selected Rank-1 PR branch with latest main")
+    assert update < sync and "--next-pr" in job["steps"][update]["run"]
+    assert "--recover-stale-ci" in job["steps"][-1]["run"]
 
 
 def test_queue_persistence_stays_serialized_and_uses_authenticated_auto_pr():

@@ -92,7 +92,10 @@ concurrency:
   # বাংলা: rollback dispatch নিজস্ব group-এ (আগের `deploy-rollback`-এর মতো) — চলমান main push রানের
   # পেছনে অপেক্ষা করে না, আর pending push রানকে cancel-ও করে না।
   group: unified-pipeline-${{ github.event.pull_request.number || (github.event_name == 'workflow_dispatch' && inputs.rollback_service != 'none' && 'rollback') || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft == true }}
+  # বাংলা (P5, মাপা): আগে শুধু draft-এ cancel — ১০০ run-এ ১৬ বার নতুন push বাসি run শেষ হওয়া পর্যন্ত pending ছিল
+  # (৫৬–২৬৩s, median ~৮৫s)। এখন PR-এর নতুন head পুরনো run বাতিল করে সাথে সাথে শুরু। নিরাপদ: merge
+  # `--match-head-commit` (বাসি head কখনো merge নয়), recovery R1 superseded-cancelled run এড়িয়ে আগেরটি দেখে।
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # =============================================================================
 # ENVIRONMENT RULE — read before adding `environment:` to any job
@@ -977,6 +980,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight, render-heavy-gate-render-ci]
+    # বাংলা (P5, মাপা): ৬টি সফল PR run-এর সবকটিতে Heavy (179–246s) ছিল critical path; CodeQL/governance শেষ ~২২৫s-এ।
+    # তাই দুই shard: `battery` (pytest + coverage gate, ~১৫০s) ও `guards` (Phase 0 import-time ratchet + contract
+    # fuzz + advisory preflight/similarity, ~৮৫s)। battery আরও ভাঙলে coverage combine লাগত অথচ CodeQL-ই পরের সীমা।
+    # চেক-নাম "… Heavy Test Battery (GitHub Ubuntu - Priority 3) (battery|guards)" — recovery map/timing prefix অটুট;
+    # `needs.render-heavy-gate-fallback.result` matrix-এর সমষ্টি (যেকোনো shard লাল = failure)।
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [battery, guards]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -1000,12 +1012,14 @@ jobs:
       # গ্রাফ-নির্বাচিত টেস্ট ≤৩০s budget-এ আগে; পূর্ণ ব্যাটারিই কর্তৃপক্ষ।
       # "৭০%+ সাশ্রয়" দাবি আগে মাপতে measurement JSON লেখা হয়। টেস্ট-স্কিপ নয়।
       - name: Advisory fast-preflight (Phase 6 — experimental, measurement)
+        if: matrix.shard == 'guards'
         continue-on-error: true
         run: |
           python scripts/ci/advisory_fast_preflight.py --changed-since "origin/${{ github.base_ref || 'main' }}" \
             --budget 30 --write-report /tmp/preflight-report.json
 
       - name: Run Full Unit & Component Guard Battery
+        if: matrix.shard == 'battery'
         run: |
           echo "Running the isolated GitHub Ubuntu verification battery (Priority 3)..."
           python -m pytest "@config/ci/pr-battery.args" -n auto --dist worksteal \
@@ -1019,7 +1033,7 @@ jobs:
       # পাস করত না, ফলে চালু-করা আর না-করার পার্থক্য শূন্য। `pr_lane` ফ্লোর মাপা
       # মানের সামান্য নিচে, তাই আসল রিগ্রেশন লাল হয়; আর nightly তার নিজের উঁচু ফ্লোরই রাখে।
       - name: Coverage gate (PR lane — floors measured on this battery)
-        if: always()
+        if: always() && matrix.shard == 'battery'
         run: |
           set -uo pipefail
           if [ ! -f /tmp/pr-coverage.json ]; then
@@ -1039,6 +1053,7 @@ jobs:
 
       # বাংলা (Task 9 Phase 0, issue #1872): local tier-এর একই Phase 0 গার্ড (fallback)।
       - name: Import-time ratchet + contract fuzz (Phase 0)
+        if: matrix.shard == 'guards'
         run: |
           python scripts/ci/import_time_ratchet.py
           python -m pip install "schemathesis==4.35.2" --quiet
@@ -1047,11 +1062,11 @@ jobs:
       # বাংলা: advisory similarity স্ক্যানটি PR-এর critical path-এ ~৬৮ সেকেন্ড নিত কিন্তু merge আটকাত না;
       # তাই এটি শুধু nightly schedule ও manual workflow_dispatch-এ চালানো হচ্ছে (শূন্য regression)।
       - name: Advisory Python similarity evidence
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        if: matrix.shard == 'guards' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         continue-on-error: true
         run: python scripts/ci/detect_new_duplicates.py --scope similarity --report-dir similarity-pr
       - name: Upload similarity advisory
-        if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        if: always() && matrix.shard == 'guards' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: similarity-pr
@@ -1060,7 +1075,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Publish CI Attestation to MCP Tower
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+        if: ${{ !cancelled() && matrix.shard == 'battery' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
         env:
           MCP_TOWER_ATTESTATION_URL: ${{ vars.MCP_TOWER_ATTESTATION_URL }}
           MCP_TOWER_AUTH_TOKEN: ${{ secrets.MCP_TOWER_AUTH_TOKEN }}
@@ -1173,9 +1188,13 @@ jobs:
   # সাথে সাথে `queue:needs-fix` বসে — পরের sync-এর অপেক্ষা নয়। cancel-on-tier1-fail শুধু
   # Tier 1 দেখে; এই job heavy জবগুলো দেখে একই label sync করে (run তখন শেষের পথে, cancel দরকার নেই)।
   sync-needs-fix-on-heavy-fail:
-    name: "Sync queue:needs-fix on Heavy CI Failure"
+    name: "Sync queue:needs-fix on CI Failure"
+    # বাংলা (২০২৬-১২-১০, #2040): আগে শুধু Heavy/CodeQL লাল হলে resync — `PR Verification` বা `PR Landing
+    # Decision` লাল হলে PR পরের main push পর্যন্ত Rank 1-এ আটকে থাকত, পুরো queue থামত। এখন যেকোনো
+    # required verdict লাল হলেই live resync; needs-fix হবে কিনা সেই সিদ্ধান্ত queue SSOT-এর (stale-base ছাড়)।
     if: always() && github.event_name == 'pull_request' && contains(join(needs.*.result, ','), 'failure')
-    needs: [codeql, render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback, render-heavy-gate-emergency, local-failure-cloud-rerun]
+    needs: [codeql, render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback, render-heavy-gate-emergency, local-failure-cloud-rerun,
+            verify-pr, ai-evaluate-and-approve]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
@@ -1203,7 +1222,7 @@ jobs:
           app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
           pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
           fallback_token: ${{ github.token }}
-      - name: Sync queue:needs-fix label on heavy failure
+      - name: Sync queue:needs-fix label on CI failure
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
         run: |
@@ -1732,7 +1751,9 @@ jobs:
     # বাংলা মন্তব্য (#1493): read-only observer; কোনো deploy/maintenance gate নয়।
     # বাংলা (shortest WAITING run): Rank-1 নয় এমন PR-এ শুধু triage (conflict + admin) চলে —
     # সারাংশ করার মতো কোনো job নেই, তাই এই job-ও নয়। Rank-1/main/nightly-তে আগের মতোই।
-    if: always() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true')
+    # বাংলা (P5): superseded (নতুন push-এ বাতিল, কোনো failure নেই) run-এ summary নয় — নতুন run-ই রিপোর্ট করবে।
+    # fail-fast cancel-এ কোনো job লাল থাকে, তাই সেখানে summary চলেই (ঠিক সেটাই দরকারি)।
+    if: always() && (!cancelled() || contains(needs.*.result, 'failure')) && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true')
     continue-on-error: true
     needs: [resolve-execution-tier, ci-ops-sync, guardian-preflight, fatal-gate, fast-gate, runtime-readiness,
             render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback,

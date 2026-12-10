@@ -28,6 +28,8 @@ with p.open("a") as stream:
 mode = os.environ.get("FAKE_GH_MODE", "success")
 if mode == "transient" and not rows:
     print("gh: HTTP 503", file=sys.stderr); sys.exit(1)
+if mode == "transient2" and len(rows) < 2:
+    print("gh: HTTP 502", file=sys.stderr); sys.exit(1)
 if mode == "forbidden" and token != "fixture-fallback":
     print("gh: Resource not accessible (HTTP 403)", file=sys.stderr); sys.exit(1)
 if mode == "always_error":
@@ -52,6 +54,35 @@ def test_queue_retries_only_transient_read(fake_gh, monkeypatch):
     monkeypatch.setenv("FAKE_GH_MODE", "transient")
     assert sync_pr_queue_labels._gh(["api", "repos/o/r"]) == "{}"
     assert [call["args"] for call in fake_gh()] == [["api", "repos/o/r"]] * 2
+
+
+def test_landing_reads_survive_two_transient_failures_with_backoff(fake_gh, monkeypatch):
+    """বাংলা (#2040): landing-এর একক 5xx-এ Rank 1 আটকে থাকত — এখন GET ৩ বার (backoff), তারপরই ব্যর্থ।"""
+    from scripts.ci import tiny_brain_pr_guard as guard
+
+    sleeps = []
+    monkeypatch.setattr(gh_transport.time, "sleep", sleeps.append)
+    monkeypatch.setenv("FAKE_GH_MODE", "transient2")
+    monkeypatch.setenv("FAKE_GH_RESULT", '{"ok": true}')
+    assert guard.read_api("repos/o/r/pulls/1") == {"ok": True}
+    assert [call["args"] for call in fake_gh()] == [["api", "repos/o/r/pulls/1"]] * 3
+    assert sleeps == [1, 3]
+
+
+def test_landing_reads_still_fail_closed_when_errors_persist(fake_gh, monkeypatch):
+    from scripts.ci import tiny_brain_pr_guard as guard
+
+    monkeypatch.setenv("FAKE_GH_MODE", "always_error")
+    with pytest.raises(subprocess.CalledProcessError):
+        guard.read_api("repos/o/r/pulls/1")
+    assert len(fake_gh()) == 1  # বাংলা: 403 transient নয় — retry নয়
+
+
+def test_queue_default_still_retries_only_once(fake_gh, monkeypatch):
+    monkeypatch.setenv("FAKE_GH_MODE", "transient2")
+    with pytest.raises(subprocess.CalledProcessError):
+        sync_pr_queue_labels._gh(["api", "repos/o/r"])
+    assert len(fake_gh()) == 2
 
 
 @pytest.mark.parametrize("args", [
