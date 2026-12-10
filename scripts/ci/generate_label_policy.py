@@ -168,6 +168,24 @@ def _is_pattern(name: str) -> bool:
     return "*" in name
 
 
+def _human_by_group(labels: list, legacy_keys: dict, *, include_retired: bool = False) -> dict:
+    """বাংলা: মানব-লেবেলগুলো অক্ষ-অনুযায়ী গোষ্ঠীবদ্ধ (alias থাকলে উত্তরসূরির নামে)।
+
+    `include_retired=False` → ক্যানন admission পুল (নতুন লেবেল তৈরির বৈধ তালিকা)।
+    `include_retired=True` → লাইভে টিকে থাকা retired নামসহ পূর্ণ তালিকা; কোনো
+    ইস্যু/PR-এ আগে থেকে থাকা লেবেল "অচেনা" কি না যাচাই করতে এটাই লাগে।
+    """
+    grouped: dict[str, list[str]] = {}
+    for entry in labels:
+        if entry.get("owner") != "human" or entry.get("value"):
+            continue
+        if not include_retired and entry.get("lifecycle") == "retired":
+            continue
+        group = legacy_keys.get(entry["axis"]) or entry["axis"]
+        grouped.setdefault(group, []).append(entry.get("alias_of") or entry["name"])
+    return {group: sorted(names) for group, names in sorted(grouped.items())}
+
+
 def build_policy(data: dict) -> dict:
     """বাংলা: SSOT → `issue_label_policy.json`।
 
@@ -185,19 +203,18 @@ def build_policy(data: dict) -> dict:
     # লোডার/টেস্ট `human["type"]` পড়ে, আর সেটা ভাঙা ঠিক হবে না (SSOT বদলালেও
     # বিদ্যমান চুক্তি বদলাবে না)।
     legacy_keys = {axis: axis_def.get("legacy_key") for axis, axis_def in data["axes"].items()}
-    human: dict[str, list[str]] = {}
-    for entry in labels:
-        if entry.get("owner") != "human" or entry.get("value"):
-            continue
-        group = legacy_keys.get(entry["axis"]) or entry["axis"]
-        human.setdefault(group, []).append(entry.get("alias_of") or entry["name"])
-    human = {group: sorted(names) for group, names in sorted(human.items())}
+    human = _human_by_group(labels, legacy_keys)
 
-    # বাংলা: **অবসরপ্রাপ্ত (retired) লেবেল কখনো নতুন লেবেল-সৃষ্টির লক্ষ্য নয়** —
-    # `P1-major`, `queue:needs-fix` ইত্যাদি alias হিসেবে টিকে থাকে, কিন্তু এগুলোকে
-    # আবার "বৈধ ক্যানন" বলে ঘোষণা করলে alias-এর পুরো উদ্দেশ্যই মুছে যায়।
+    # বাংলা: **ক্যানন (নতুন লেবেলের বৈধ লক্ষ্য) আর বিদ্যমান (আগে থেকেই বৈধ) আলাদা।**
+    # আগে `retired` বাদ দেওয়া হতো `human` থেকেই — ফলে TS/Py `human` পুল ১৭ থেকে ১২
+    # হয়ে যেত, আর কোনো ইস্যুতে আগে থেকে থাকা `area:mcp`/`P1-major` (retired, কিন্তু
+    # লাইভে টিকে আছে) পুলের বাইরে পড়ে *অননুমোদিত নতুন লেবেল* বলে প্রত্যাখ্যাত হতো
+    # (#2063-এ ধরা পড়েছে)। retired মানে "নতুন তৈরি কোরো না", "আগেরটাকে অচেনা বলো" নয়।
+    # তাই `human` = ক্যানন admission পুল (চুক্তি অপরিবর্তিত), আর retired-সহ পূর্ণ
+    # তালিকা আলাদা কী `existing_human`-এ — কোনো ইস্যুতে আগে থেকে থাকা লেবেল
+    # যাচাই করতে loader সেটাই পড়ে।
     retired = {entry["name"] for entry in labels if entry["lifecycle"] == "retired"}
-    human = {group: [name for name in names if name not in retired] for group, names in human.items()}
+    existing_human = _human_by_group(labels, legacy_keys, include_retired=True)
 
     # বাংলা: `legacy_key` দেওয়া অক্ষের লেবেল historical কারণেই `human`-এ আছে (যদিও
     # owner: ci) — ডাবল-গণনা এড়াতে system_exact থেকে বাদ।
@@ -270,6 +287,9 @@ def build_policy(data: dict) -> dict:
         "generated_from": "config/labels.yml",
         "canonical_color": data.get("canonical_color", "d4c5f9"),
         "human": human,
+        # বাংলা: `human` = ক্যানন admission পুল; `existing_human` = retired-সহ পূর্ণ
+        # তালিকা (আগে থেকে থাকা লেবেল চেনার জন্য)। দুটোর পার্থক্য loader-রাও জানে।
+        "existing_human": existing_human,
         # বাংলা: parser case-insensitive, তাই alias-এর চাবিও casefold — নইলে
         # `P1-MAJOR` (ষ্ট্যান্ডার্ড uppercase লেখা) alias পায় না, নতুন লেবেল হয়ে যায়।
         "aliases": dict(sorted(

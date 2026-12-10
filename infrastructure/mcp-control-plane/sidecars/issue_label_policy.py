@@ -6,7 +6,13 @@ import re
 from pathlib import Path
 
 POLICY = json.loads(Path(__file__).with_suffix('.json').read_text(encoding='utf-8'))
+#: বাংলা: `human` = নতুন লেবেল তৈরির ক্যানন পুল; `existing_human` = retired-সহ
+#: পূর্ণ তালিকা। ইস্যুতে আগে থেকে থাকা `area:mcp`/`P1-major`-কে "অচেনা নতুন লেবেল"
+#: বলা ভুল ছিল (#2063) — retired মানে নতুন তৈরি কোরো না, চেনা বন্ধ করো না।
 HUMAN = frozenset(name for names in POLICY['human'].values() for name in names)
+EXISTING_HUMAN = frozenset(
+    name for names in (POLICY.get('existing_human') or POLICY['human']).values() for name in names
+)
 CANONICAL = {name.casefold(): name for name in HUMAN}
 ALIASES = POLICY['aliases']
 SYSTEM = frozenset(POLICY['system_exact'])
@@ -60,7 +66,7 @@ def validate_new_labels(labels: list[str], existing: set[str] | frozenset[str]) 
     # সে সেই পরিবারের সদস্য, নয়তো (গ) পরিবারহীন প্যাটার্ন (value-লেবেল)। শুধু
     # "প্যাটার্নে মেলে" নয়: `queue:rank-99` আর তার পরিবারে নেই, তাই প্রত্যাখ্যাত।
     def admissible(name: str) -> bool:
-        if name in HUMAN or name in SYSTEM:
+        if name in HUMAN or name in EXISTING_HUMAN or name in SYSTEM:
             return True
         if any(pattern.fullmatch(name) for pattern in ADMITTING_PATTERNS):
             # বাংলা: নতুন সদস্য — প্যাটার্নে মিললেই চলবে, কারণ এই পরিবারগুলো মাপার

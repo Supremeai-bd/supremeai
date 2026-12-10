@@ -183,6 +183,31 @@
     }
   },
   "canonical_color": "d4c5f9",
+  "existing_human": {
+    "area": [
+      "area:backend",
+      "area:ci",
+      "area:frontend",
+      "area:mcp",
+      "area:security"
+    ],
+    "priority": [
+      "P0-critical",
+      "P1-high",
+      "P1-major",
+      "P2-medium",
+      "P3-low"
+    ],
+    "type": [
+      "type:blocker",
+      "type:bug",
+      "type:discovery",
+      "type:docs",
+      "type:feature",
+      "type:reliability",
+      "type:security"
+    ]
+  },
   "families": [
     {
       "admits_new": true,
