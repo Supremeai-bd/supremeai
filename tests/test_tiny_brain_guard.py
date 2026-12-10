@@ -718,6 +718,31 @@ def test_ordinary_code_stays_routine(snapshot, path):
     assert decide(snapshot, [{"filename": path}])["decision"] == "AUTO_MERGE"
 
 
+@pytest.mark.parametrize("tier", ["local-self-hosted", "render-ci-runner", "github-ubuntu-render-backend"])
+def test_null_outputs_from_tojson_needs_never_crash_the_guard(tier):
+    """বাংলা (২০২৬-১২-১০, হোস্টেড প্রমাণ): `toJSON(needs)`-এ যে job-গুলো `outputs:` ঘোষণা করে না,
+    তাদের `outputs` আসে **null** — `{}` নয়। গার্ড `.get("outputs", {})` করত, তাই `None` ফিরে
+    `None.get(...)` → AttributeError → broad except → `candidate_or_ci_evidence_unavailable`।
+    ফলে নিরপরাধ PR-ও ল্যান্ড হতে পারত না, আর আসল কারণটাও লুকিয়ে যেত।
+
+    এখানে ঠিক সেই আকৃতিটাই দেওয়া হয়: সব job success, শুধু output-শূন্য job-গুলো null।
+    """
+    evidence = job_results(tier)
+    for job, entry in evidence.items():
+        if "outputs" not in entry:
+            entry["outputs"] = None
+    assert guard.ci_block_reason(evidence, MERGE) is None
+
+
+def test_missing_resolve_job_is_named_not_swallowed():
+    """বাংলা: job অনুপস্থিত থাকলে কারণটা নাম নিয়ে আসবে — generic "evidence unavailable" নয়।"""
+    evidence = job_results()
+    evidence[guard.RESOLVE]["outputs"] = {}
+    assert guard.ci_block_reason(evidence, MERGE) == "unknown_execution_tier"
+    evidence[guard.RESOLVE] = None
+    assert guard.ci_block_reason(evidence, MERGE) == "ci_not_success:resolve-execution-tier"
+
+
 @pytest.mark.parametrize("eval_result", ["skipped", "failure", "cancelled", None])
 def test_pr_landing_does_not_require_nightly_golden_eval(eval_result):
     """বাংলা (#1889): G-GoldenEval এখন nightly ops-maintenance-এ; PR landing-এ বাধ্যতামূলক নয়।"""
