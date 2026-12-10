@@ -6,9 +6,14 @@
   তা দেখে না। ফলে এজেন্ট "১০ লাইনের কাজ ১০০ লাইনে" করতে পারে, যতক্ষণ না ফাইলটা
   বাজেট-তালিকায় ওঠে। এই গার্ডটা **শুধু এই পরিবর্তনে নতুন যা যোগ হলো** তা মাপে:
 
-    ১. নতুন কোনো code ফাইল > MAX_NEW_FILE_LINES (300) হলে FAIL
-    ২. নতুন ফাইলে কোনো ফাংশন > MAX_NEW_FUNCTION_LINES (120) হলে FAIL
-    ৩. ইতিমধ্যে ≥500L ফাইলে net growth হলে FAIL (shrink-only ratchet)
+    ১. নতুন code ফাইল তার শ্রেণির `new_file` সীমা ছাড়ালে
+    ২. নতুন ফাইলে কোনো ফাংশন শ্রেণির `function` সীমা ছাড়ালে
+    ৩. ≥monolith_threshold ফাইলে net growth আনুপাতিক allowance ছাড়ালে (shrink-only ratchet)
+
+  (#2034, P4) সীমাগুলো SSOT `rules.yml → code_budget_policy` থেকে, শ্রেণিভেদে (source/test/ci/exempt)
+  আর monolith growth `clamp(ceil(before × pct%), floor, cap)` — দেখুন `code_budget_policy.py`।
+  CI-তে `--hold-on-overage`: overage লাল নয়, landing decision PR-কে admin hold-এ রাখে (AI review পড়ে
+  admin override)। লোকালি `--check` আগের মতোই exit 1 — এজেন্ট সাথে সাথে জানে।
 
   ⚠️ ইচ্ছাকৃত নকশা-সিদ্ধান্ত (দুই রিপোর্টের প্রস্তাব এখানে **নরম** করা হয়েছে):
     - **"modified function > 60L" চালু করা হয়নি।** এই repo-তে ৫৭৮টি বিদ্যমান
@@ -34,16 +39,6 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-#: বাংলা মন্তব্য (#2034): সাময়িকভাবে সীমা বাড়ানো হয়েছে (300 -> 700, +15 -> +50);
-#: ডাইনামিক/ক্যাটাগরি-ভিত্তিক (source vs test) সীমা নির্ধারণ #2034-এ সম্পন্ন হবে।
-MAX_NEW_FILE_LINES = 700
-#: নতুন ফাইলে একক ফাংশনের সর্বোচ্চ লাইন।
-MAX_NEW_FUNCTION_LINES = 120
-#: এই সীমার উপরে থাকা ফাইল "monolith" — net growth নিষিদ্ধ।
-MONOLITH_THRESHOLD = 500
-#: monolith-এ সামান্য edit বৈধ রাখতে সাময়িক সহনশীলতা (#2034)।
-MONOLITH_GROWTH_ALLOWANCE = 50
-
 # Scope/diff machinery lives in code_diff_scope.py: this module was itself over
 # the 300-line limit it enforces, which is exactly the bloat it exists to stop.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -56,6 +51,14 @@ from code_diff_scope import (
     line_count,
     longest_function_lines,
 )
+from code_budget_policy import growth_allowance, load_policy, monolith_problem, new_file_problems  # noqa: E402
+
+#: বাংলা (#2034, P4): সংখ্যা আর এখানে নয় — SSOT `rules.yml → code_budget_policy` (শ্রেণিভেদে, আনুপাতিক)।
+POLICY = load_policy()
+#: পুরনো import-কারীদের জন্য source শ্রেণির মান (তথ্যমাত্র; সিদ্ধান্ত `POLICY` থেকে)।
+MAX_NEW_FILE_LINES = POLICY["categories"]["source"]["new_file"]
+MAX_NEW_FUNCTION_LINES = POLICY["categories"]["source"]["function"]
+MONOLITH_THRESHOLD = int(POLICY["monolith_threshold"])
 
 
 def evaluate(
@@ -64,8 +67,10 @@ def evaluate(
     base_sizes: dict[str, int],
     head_sizes: dict[str, int],
     root: Path | None = None,
+    policy: dict | None = None,
 ) -> list[str]:
     root = root or REPO_ROOT
+    policy = policy or POLICY
     problems: list[str] = []
 
     for path in added:
@@ -77,41 +82,15 @@ def evaluate(
         if not target.is_file():
             continue
         text = target.read_text(encoding="utf-8", errors="replace")
-        count = line_count(text)
-        if count > MAX_NEW_FILE_LINES:
-            problems.append(
-                f"NEW_FILE_TOO_LARGE: '{path}' is {count} lines "
-                f"(max {MAX_NEW_FILE_LINES}). Split it into cohesive modules, or "
-                f"reuse an existing helper instead of starting a new monolith."
-            )
-        span, name = longest_function_lines(text, Path(path).suffix)
-        if span > MAX_NEW_FUNCTION_LINES:
-            problems.append(
-                f"NEW_FUNCTION_TOO_LONG: '{path}' {name}() is {span} lines "
-                f"(max {MAX_NEW_FUNCTION_LINES}). Extract helpers."
-            )
+        problems += new_file_problems(path, line_count(text), longest_function_lines(text, Path(path).suffix), policy)
 
     for path in modified:
         before, after = base_sizes.get(path), head_sizes.get(path)
         if before is None or after is None:
             continue
-        if before < MONOLITH_THRESHOLD:
-            continue
         declared = DECLARED_GROWTH.get(path)
-        ceiling = before + MONOLITH_GROWTH_ALLOWANCE
-        if declared:
-            ceiling = max(ceiling, declared[0])
-        if after > ceiling:
-            hint = "Shrink-only: extract a helper and import it."
-            if declared:
-                hint = (
-                    f"A declared growth ceiling of {declared[0]} already exists for this "
-                    f"file; raise it only with a documented reason, or extract."
-                )
-            problems.append(
-                f"MONOLITH_GREW: '{path}' {before} -> {after} lines "
-                f"(+{after - before}, allowance {ceiling - before}). {hint}"
-            )
+        if problem := monolith_problem(path, before, after, policy, declared):
+            problems.append(problem)
         elif declared and after > before and not declared[1].strip():
             problems.append(f"DECLARED_GROWTH_REASON_MISSING: '{path}' has an empty reason")
     return problems
@@ -146,20 +125,19 @@ def self_test() -> int:
             any("NEW_FUNCTION_TOO_LONG" in p for p in evaluate(["fn.py"], [], {}, {"fn.py": 1}, t)),
         )
 
-        # Monolith growth: +allowance passes, +allowance+1 fails.
-        check(
-            "monolith growth within allowance flagged",
-            evaluate([], ["m.py"], {"m.py": 600}, {"m.py": 600 + MONOLITH_GROWTH_ALLOWANCE}) == [],
-        )
-        check(
-            "monolith growth beyond allowance missed",
-            any(
-                "MONOLITH_GREW" in p
-                for p in evaluate(
-                    [], ["m.py"], {"m.py": 600}, {"m.py": 600 + MONOLITH_GROWTH_ALLOWANCE + 1}
-                )
-            ),
-        )
+        # Monolith growth: +allowance passes, +allowance+1 fails (allowance scales with size).
+        for size in (600, 1200, 3000):
+            allow = growth_allowance(size, "source", POLICY)
+            check(f"monolith growth within allowance flagged ({size})",
+                  evaluate([], ["m.py"], {"m.py": size}, {"m.py": size + allow}) == [])
+            check(f"monolith growth beyond allowance missed ({size})",
+                  any("MONOLITH_GREW" in p for p in evaluate([], ["m.py"], {"m.py": size}, {"m.py": size + allow + 1})))
+        # Tests get their own, larger budget; eval artifacts are exempt.
+        test_new = POLICY["categories"]["test"]["new_file"]
+        check("test budget not wider than source", test_new > MAX_NEW_FILE_LINES)
+        (t / "tests").mkdir()
+        (t / "tests" / "test_x.py").write_text("x = 1\n" * test_new, encoding="utf-8")
+        check("test file at the test limit flagged", evaluate(["tests/test_x.py"], [], {}, {}, t) == [])
         # Shrinking a monolith is always allowed.
         check("monolith shrink flagged", evaluate([], ["m.py"], {"m.py": 600}, {"m.py": 400}) == [])
 
@@ -197,7 +175,7 @@ def self_test() -> int:
             actual = line_count(target.read_text(encoding="utf-8", errors="replace"))
             check(
                 f"declared ceiling for {path} is stale (file is {actual}, ceiling {ceiling})",
-                actual > ceiling or ceiling - actual <= MONOLITH_GROWTH_ALLOWANCE,
+                actual > ceiling or ceiling - actual <= growth_allowance(actual, "source", POLICY),
             )
             check(f"declared growth for {path} has no reason", bool(reason.strip()))
 
@@ -221,6 +199,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base", default=None, help="base ref (default: origin/$GITHUB_BASE_REF or origin/main)")
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--json", action="store_true", help="machine-readable summary")
+    parser.add_argument("--hold-on-overage", action="store_true",
+                        help="CI: overage = admin hold (landing decision), not a red check; exit 0")
     args = parser.parse_args(argv)
 
     if args.self_test:
@@ -253,18 +233,25 @@ def main(argv: list[str] | None = None) -> int:
               f"(no parser without adding a dependency) — file size still enforced")
 
     if problems:
-        print(f"new_code_budget_guard: FAIL ({len(problems)} problem(s) vs {base_ref})")
+        # বাংলা (P4): CI-তে overage লাল নয় — trusted landing decision একই নীতিতে আবার মেপে PR-কে admin
+        # hold-এ রাখে (`code_budget` admin_reasons); admin AI review পড়ে Approve দিলে merge।
+        hold = args.hold_on_overage
+        verdict = "ADMIN HOLD" if hold else "FAIL"
+        print(f"new_code_budget_guard: {verdict} ({len(problems)} problem(s) vs {base_ref})")
         for item in problems:
             print(f" - {item}")
             if os.environ.get("GITHUB_ACTIONS"):
-                print(f"::error title=new-code-budget::{item}")
+                print(f"::{'warning' if hold else 'error'} title=new-code-budget::{item}")
+        if hold:
+            print("ℹ️  budget overage → landing decision এই PR-কে admin approval hold-এ রাখবে (লাল নয়)।")
+            return 0
         return 1
 
     print(
         f"new_code_budget_guard: PASS (base {base_ref}; "
         f"{len(added)} new file(s), {len(modified)} modified; "
-        f"limits: file {MAX_NEW_FILE_LINES}L, function {MAX_NEW_FUNCTION_LINES}L, "
-        f"monolith growth +{MONOLITH_GROWTH_ALLOWANCE}L)"
+        f"limits from rules.yml code_budget_policy: source file {MAX_NEW_FILE_LINES}L, "
+        f"test file {POLICY['categories']['test']['new_file']}L, monolith growth adaptive)"
     )
     return 0
 
