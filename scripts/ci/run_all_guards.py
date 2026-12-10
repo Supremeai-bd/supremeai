@@ -338,6 +338,13 @@ FAST_SUFFIXES = (
 )
 
 
+#: Roster entries whose fail-closed variant already runs as a dedicated PR-gate
+#: step (unified-pipeline runtime-readiness) — skipped in the PR lane only.
+PR_GATE_DEDICATED = (
+    ["python", "scripts/ci/detect_new_duplicates.py", "--allow-missing-engine"],
+)
+
+
 def is_fast(cmd: list[str]) -> bool:
     """A roster entry is fast when it only runs a self-test or a read-only check.
 
@@ -453,6 +460,10 @@ def main(argv: list[str] | None = None) -> int:
     if is_pr_lane(os.environ):
         # বাংলা: PR-এ _INDEX.md ছোঁয়া বন্ধ — মার্জের পর main/ops-এ অটো-রিজেনারেট হয়।
         selected = [c for c in selected if "scripts/ops/generate_script_index.py" not in c]
+        # বাংলা (P3): PR-এ jscpd দু'বার চলত (~২৫–৪০s করে) — এই local-lane entry আর runtime-readiness-এর
+        # fail-closed "Anti-Duplication Regression Guard" step। PR gate সেই step-ই (engine না থাকলে লাল,
+        # loud-skip নয়), তাই PR lane-এ এখানে আর নয়; local/pre-push/nightly lane অপরিবর্তিত।
+        selected = [c for c in selected if c not in PR_GATE_DEDICATED]
 
     if args.early:
         import run_guards as _rg_early
