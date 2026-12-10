@@ -709,13 +709,7 @@ async def deep_research_stream(
 
             async def run_and_yield():
                 nonlocal done_event
-                # বাংলা (অডিট ২০২৬-১২-০৯, P0-৬): আগে `done_event = True` কেবল
-                # সফল রিটার্নে সেট হতো। পাইপলাইন এক্সেপশন ছুড়লে ফ্ল্যাগ চিরকাল
-                # False থাকত, নিচের `while not done_event or step_queue` লুপ
-                # অনন্তকাল ঘুরত আর `await pipeline_task`-তেই পৌঁছাত না — SSE
-                # কখনো `[DONE]` দিত না, ক্লায়েন্ট/CI ৬০ মিনিট ঝুলে থাকত।
-                # finally-তে সেট করা মানে: পাইপলাইন যেভাবেই শেষ হোক, লুপ
-                # থামবেই, তারপর `await pipeline_task` আসল এক্সেপশন তুলে দেবে।
+                # বাংলা (P0-৬): exception হলেও finally-তে done_event=True, নইলে SSE ঝুলে থাকত।
                 try:
                     return await _run_research_pipeline(
                         query=payload.query,
@@ -733,10 +727,7 @@ async def deep_research_stream(
             # Process step queue as results come in
             while not done_event or step_queue:
                 if await request.is_disconnected():
-                    # বাংলা (P0-৬): শুধু `cancel()` ডাকলে বাতিলকরণ পরের ইভেন্ট-লুপ
-                    # টিকে পৌঁছায়, জেনারেটর আগেই ফিরে যায় — ফলে পাইপলাইন ব্যাকগ্রাউন্ডে
-                    # বেঁচে থেকে LLM/নেটওয়ার্ক খরচ চালিয়ে যেত (টাস্ক লিক)। বাতিলের
-                    # পরে সীমিত সময় অপেক্ষা করি, যাতে সংযোগ-বিচ্ছিন্নতায় কাজ সত্যিই থামে।
+                    # বাংলা (P0-৬): cancel-এর পরে সংক্ষিপ্ত অপেক্ষা, যাতে ব্যাকগ্রাউন্ড টাস্ক লিক না হয়।
                     pipeline_task.cancel()
                     await asyncio.wait({pipeline_task}, timeout=1.0)
                     return
@@ -760,9 +751,7 @@ async def deep_research_stream(
                 report, steps, sources = await pipeline_task
             except Exception as exc:
                 logger.error(f"Pipeline task failed: {exc}")
-                # বাংলা (P0-৬): ব্যর্থ সেশনকে "running"-এ আটকে রাখা যাবে না —
-                # history-তে চিরকাল চলমান দেখাত আর watchdog কিছুই ধরত না।
-                # sync পথ (deep_research_sync) আগেই "failed" লেখে; এখানেও তাই।
+                # বাংলা (P0-৬): ব্যর্থ সেশন history-তে "running" না রেখে "failed" লেখা।
                 _save_session(session_id, user_id, payload.query, None, 0, 0, "failed")
                 error_event = {"type": "error", "content": str(exc)}
                 yield f"data: {json.dumps(error_event)}\n\n"

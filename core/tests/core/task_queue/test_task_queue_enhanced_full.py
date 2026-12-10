@@ -94,30 +94,17 @@ class TestBackendAvailabilityProbes:
         assert q._is_redis_available is True
 
     def test_pubsub_unavailable(self, monkeypatch):
-        # বাংলা (হার্মেটিক ফিক্স): আগে এখানে `import google.cloud` ছিল, অর্থাৎ
-        # google-cloud-* ইনস্টল না থাকলে টেস্টটা ImportError-এ ফেল করত — অথচ
-        # পরীক্ষা করার কথা "প্যাকেজ নেই তো probe False দেয় কি না"। অর্থাৎ টেস্টটা
-        # নিজের চুক্তির বিপরীতে সত্যিকারের প্যাকেজের উপর নির্ভরশীল হয়ে পড়েছিল
-        # (google-cloud-* কোনো ম্যানিফেস্টেই নেই — core/requirements.lock-ও নয়)।
-        # এখন parent প্যাকেজটাও ফেক হিসেবে বসানো হয়, তাই দুই দিকই কভার:
-        #   (ক) parent নেই → ImportError → False,  (খ) parent আছে কিন্তু submodule নেই → False
+        # বাংলা (হার্মেটিক ফিক্স): parent ও submodule উভয়ই ফেক — আসল google-cloud-* ছাড়াও চলে।
         fake_google = types.ModuleType("google")
         fake_cloud = types.ModuleType("google.cloud")
 
         q = TaskQueue()
-        # (ক) সম্পূর্ণ অনুপস্থিত
         monkeypatch.setitem(sys.modules, "google", None)
         monkeypatch.setitem(sys.modules, "google.cloud", None)
         monkeypatch.setitem(sys.modules, "google.cloud.pubsub_v1", None)
         q.__dict__.pop("_is_pubsub_available", None)
         assert q._is_pubsub_available is False
 
-        # (খ) parent আছে, submodule নেই — আসল submodule import parent-প্যাকেজে
-        # `pubsub_v1` attribute বসায়, তাই attribute-টাও সরাতে হবে; সাথে
-        # cached_property-র প্রথম প্রোব-ক্যাশও মুছতে হবে।
-        # NOTE: sys.modules-এ None রাখলে `from google.cloud import pubsub_v1`
-        # আসলে None *ফিরিয়ে দেয়* (ImportError নয়) — তাই entry-টা মুছে ফেলতে হয়,
-        # নইলে probe ভুলভাবে True বলে।
         monkeypatch.setitem(sys.modules, "google", fake_google)
         monkeypatch.setitem(sys.modules, "google.cloud", fake_cloud)
         monkeypatch.delitem(sys.modules, "google.cloud.pubsub_v1", raising=False)
@@ -126,9 +113,6 @@ class TestBackendAvailabilityProbes:
         assert q._is_pubsub_available is False
 
     def test_pubsub_available(self, monkeypatch):
-        # বাংলা (হার্মেটিক ফিক্স): একই কারণে parent প্যাকেজও ফেক — আসল
-        # google-cloud-* কোনো ম্যানিফেস্টে নেই, তাই টেস্টটি ইনস্টল-নির্ভর হলে
-        # CI-তে (যেখানে google-cloud নেই) মিথ্যা লাল দেখাত।
         fake_google = types.ModuleType("google")
         fake_cloud = types.ModuleType("google.cloud")
         monkeypatch.setitem(sys.modules, "google", fake_google)
@@ -438,17 +422,12 @@ class TestSubmitToPubsub:
         publisher.publish = MagicMock(return_value=future)
         fake_pubsub = types.ModuleType("google.cloud.pubsub_v1")
         fake_pubsub.PublisherClient = MagicMock(return_value=publisher)
-        # বাংলা (হার্মেটিক ফিক্স): `import google.cloud` আসল প্যাকেজ (যা কোনো
-        # ম্যানিফেস্টে নেই) ছুঁয়ে যেত → CI-তে ModuleNotFoundError। এখন parent-ও
-        # ফেক, তাই ডিপ-ইনস্টল নির্বিশেষে টেস্টটি একই আচরণ করে।
+        # বাংলা (হার্মেটিক ফিক্স): parent ও submodule উভয়ই ফেক — CI-তে google-cloud ছাড়াই চলে।
         fake_google = types.ModuleType("google")
         fake_cloud = types.ModuleType("google.cloud")
         monkeypatch.setitem(sys.modules, "google", fake_google)
         monkeypatch.setitem(sys.modules, "google.cloud", fake_cloud)
         monkeypatch.setitem(sys.modules, "google.cloud.pubsub_v1", fake_pubsub)
-        # বাংলা (M17 repair): আসল import parent-প্যাকেজে pubsub_v1 attr বসায় —
-        # `from google.cloud import pubsub_v1` parent attr ব্যবহার করে, তাই fake
-        # module ওখানেও বসাতে হবে (নইলে রিয়েল client তৈরি হয়ে ADC error ছুড়ে)।
         monkeypatch.setattr(fake_cloud, "pubsub_v1", fake_pubsub, raising=False)
 
         async def work() -> int:
