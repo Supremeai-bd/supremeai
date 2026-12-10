@@ -383,7 +383,8 @@ def test_measured_similarity_cost_stays_out_of_tier1_and_has_own_base_parent():
     heavy = jobs["render-heavy-gate-fallback"]["steps"]
     step = next(s for s in heavy if s.get("name") == "Advisory Python similarity evidence")
     assert "--scope similarity" in step["run"]
-    assert step["if"] == "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"
+    assert step["if"] == ("matrix.shard == 'guards' && "
+                          "(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')")
     checkout = next(s for s in heavy if s.get("uses", "").startswith("actions/checkout@"))
     assert checkout["with"]["fetch-depth"] >= 2
 

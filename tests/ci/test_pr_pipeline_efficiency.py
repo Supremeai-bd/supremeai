@@ -515,7 +515,7 @@ def test_main_push_ignores_housekeeping_but_keeps_governance_and_mirror():
 def test_auto_update_real_shell_never_falls_back_to_lower_rank(tmp_path, selected, first, expected):
     """বাংলা: আসল workflow Bash + fake gh; কোনো live API/branch write নয়।"""
     job = JOBS["auto-update-open-prs"]
-    step = job["steps"][-1]
+    step = next(st for st in job["steps"] if st.get("name") == "Update only selected Rank-1 PR branch with latest main")
     script = step["run"]
     bindir = tmp_path / "bin"
     bindir.mkdir()
@@ -535,6 +535,11 @@ with open(os.environ["CALLS"], "a") as f:
     f.write(json.dumps(args) + "\\n")
 if args[:2] == ["pr", "list"]:
     print(os.environ["ROWS"])
+elif args[:2] == ["pr", "view"]:
+    row = next((r for r in json.loads(os.environ["ROWS"]) if str(r["number"]) == args[2]), None)
+    if row is None:
+        sys.exit(1)
+    print(json.dumps({"state": "OPEN", **row}))
 elif args[:2] == ["pr", "update-branch"]:
     pass
 elif args[:1] == ["api"]:
@@ -560,6 +565,11 @@ else:
     for call in history:
         if call[:2] == ["pr", "list"]:
             assert call[call.index("--label") + 1] in {"queue:rank-1", "queue:needs-fix", "hold:merge-conflict"}
+        # বাংলা (P5): update label sync-এর আগে চলে — শুধু live target PR পড়া হয়; অন্য repo/খালি target-এ কিছুই নয়।
+        if call[:2] == ["pr", "view"]:
+            assert selected == f"supremeai#{call[2]}"
+    if not selected.startswith("supremeai#"):
+        assert not any(c[:2] == ["pr", "view"] for c in history)
 
 
 @pytest.mark.parametrize("suppress", [False, True])
@@ -646,11 +656,17 @@ def test_live_golden_eval_runs_in_nightly_ops():
 
 def test_main_push_recovers_typed_ci_hold_without_blind_rerun():
     """বাংলা: Rank-1 শূন্য হলেও typed failed-PR recovery চলবে; wrong-run rerun নয়।"""
-    script = JOBS["auto-update-open-prs"]["steps"][-1]["run"]
+    steps = JOBS["auto-update-open-prs"]["steps"]
+    names = [st.get("name", "") for st in steps]
+    script = steps[-1]["run"]
     assert '--recover-stale-ci --repo "${REPO#*/}"' in script
     assert "gh run rerun" not in script
     assert "--label \"queue:needs-fix\"" not in script
-    assert script.index("--recover-stale-ci") > script.index("done")
+    # বাংলা (P5): Rank-1 update এখন আগে আলাদা step-এ; recovery তারও পরে, label sync-এর পরে (শেষ step)।
+    update_i = names.index("Update only selected Rank-1 PR branch with latest main")
+    sync_i = next(i for i, n in enumerate(names) if n.startswith("Reconcile PR queue"))
+    assert update_i < sync_i < len(steps) - 1
+    assert "--recover-stale-ci" not in steps[update_i]["run"]
 
 
 def _ancestors(jobs: dict, job_id: str) -> set[str]:

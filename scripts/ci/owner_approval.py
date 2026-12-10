@@ -31,6 +31,7 @@ from urllib.parse import quote
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import tiny_brain_pr_guard as guard
+from queue_landing_hold import wake_landing
 
 if __package__:
     from .gh_transport import GitHubAPIError, owner_api as gh
@@ -52,6 +53,8 @@ PROVENANCE_MARKER = "<!-- owner-approval-provenance -->"
 SKIP_LABELS = {"queue:needs-fix", "hold:ci-failed", "hold:needs-fix", "queue:blocked", "hold:fold-conflict", "queue:no-consolidate"}
 LANDING_JOB = "PR Landing Decision"
 MAX_FOLDS = 5
+# বাংলা: release job-এর timeout ৫ মিনিট; hold-দেওয়া run-এর লেজ (warning-summary) সাধারণত <১ মিনিট।
+APPROVAL_RUN_WAIT_S = 180
 
 Gh = Callable[..., Any]
 
@@ -241,19 +244,10 @@ def bundle(repo: str, *, api: Gh = gh, folder: Callable[..., str] | None = None,
     return report
 
 
-def _rerun_landing(repo: str, head_sha: str, api: Gh) -> bool:
-    runs = api(f"repos/{repo}/actions/workflows/unified-pipeline.yml/runs?head_sha={head_sha}&event=pull_request&per_page=5",
-               check=False) or {}
-    for run in runs.get("workflow_runs") or []:
-        jobs = api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100", check=False) or {}
-        for job in jobs.get("jobs") or []:
-            if job.get("name") == LANDING_JOB and job.get("status") == "completed":
-                if job.get("conclusion") == "skipped":
-                    # বাংলা: early hold-এর হালকা (WAITING) run — landing একা rerun করলে আবার skip হয়;
-                    # পুরো run rerun → live queue-check: Rank-1 হলে full CI, নইলে WAITING (পরে auto-wake)।
-                    return api("-X", "POST", f"repos/{repo}/actions/runs/{run['id']}/rerun", check=False) is not None
-                return api("-X", "POST", f"repos/{repo}/actions/jobs/{job['id']}/rerun", check=False) is not None
-    return False
+def _rerun_landing(repo: str, head_sha: str, api: Gh) -> str:
+    """বাংলা (মালিকের নিয়ম, ২০২৬-১২-১০): branch update না হলে full rerun নয় — একই head-এ সবুজ full CI থাকলে
+    শুধু landing job; hold-দেওয়া run তখনো চললে (warning-summary) শেষ হওয়া পর্যন্ত সীমিত অপেক্ষা।"""
+    return wake_landing(repo, head_sha, api=api, wait_s=APPROVAL_RUN_WAIT_S)
 
 
 def _wake_rank1(repo: str) -> bool:
@@ -287,7 +281,10 @@ def approved(repo: str, number: int, reviewer: str, *, api: Gh = gh,
         # Rank-1 waker চালাই: এই PR এখন Rank-1 হলে সেটাই update করে (full CI), নইলে PR নিজের পালার অপেক্ষায়।
         action = "wake_rank1" if waker(repo) else "await_queue"
     else:
-        action = "rerun_landing" if _rerun_landing(repo, head_sha, api) else "await_next_ci"
+        result = _rerun_landing(repo, head_sha, api)
+        action = {"rerun_landing": "rerun_landing", "rerun_full": "rerun_full_ci_never_ran"}.get(result, "await_next_ci")
+        if action == "await_next_ci":
+            print(f"::notice::approval landing wake: {result} (head={head_sha})")
     api("-X", "POST", f"repos/{repo}/issues/{number}/comments", check=False, payload={
         "body": f"✅ @{reviewer} (org owner) Approve করেছেন — admin hold উঠল, PR queue-তে ফিরল (`{action}`)।"})
     return {"released": True, "action": action}

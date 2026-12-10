@@ -55,6 +55,7 @@ if __package__ in (None, ""):
     import _repo_bootstrap
 else:
     from scripts.ci import _repo_bootstrap  # noqa: F401
+from scripts.ci import jscpd_baseline_cache as baseline_cache
 from scripts.lib.archive_safety import (
     extract_regular_archive as _extract_source_snapshot,
 )
@@ -252,6 +253,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         default=0.90,
         help="AST similarity threshold from 0 to 1; default: 0.90.",
     )
+    parser.add_argument("--baseline-cache-dir", type=Path, default=None,
+                        help="repo scope: reuse/store baseline scans keyed by base SHA + args (P3)")
     parser.add_argument(
         "--passes",
         choices=("exact", "ast", "both"),
@@ -579,6 +582,8 @@ def run_pass(
     changed_files: set[str] | None,
     args: argparse.Namespace,
     output_dir: Path,
+    cached_baseline: list[Clone] | None = None,
+    baseline_sink: Any = None,
 ) -> PassResult:
     current = scan_clones(
         kind=kind,
@@ -588,14 +593,12 @@ def run_pass(
         output_dir=output_dir,
         report_name=f"jscpd-{name}",
     )
-    baseline = scan_clones(
-        kind=kind,
-        jscpd=jscpd,
-        scan_root=baseline_root,
-        args=args,
-        output_dir=output_dir,
-        report_name=f"jscpd-{name}-baseline",
-    )
+    baseline = cached_baseline
+    if baseline is None:
+        baseline = scan_clones(kind=kind, jscpd=jscpd, scan_root=baseline_root, args=args,
+                               output_dir=output_dir, report_name=f"jscpd-{name}-baseline")
+        if baseline_sink is not None:
+            baseline_sink(baseline)
     # Issue #990 Phase 5: test-file threshold exemption applies to BOTH scans —
     # the baseline must be filtered identically or a pre-existing short test
     # clone would surface as "new" the moment either file is touched.
@@ -673,6 +676,25 @@ def _remove_baseline_worktree(wt_path: Path, root: Path) -> None:
     shutil.rmtree(wt_path.parent, ignore_errors=True)
 
 
+def _baseline_cache_plan(args: argparse.Namespace, base_ref: str, root: Path, jscpd: list[str],
+                         kinds: list[str]) -> dict[str, tuple[str, list[Clone] | None]]:
+    """বাংলা (P3): kind → (cache key, cached baseline বা None); cache বন্ধ/অসমর্থিত হলে খালি।"""
+    sha = baseline_cache.resolve_commit(base_ref, root) if args.baseline_cache_dir else None
+    if sha is None:
+        return {}
+    engine, plan = baseline_cache.engine_fingerprint(), {}
+    for kind in kinds:
+        key = baseline_cache.cache_key(base_sha=sha, kind=kind, args=args, jscpd=jscpd,
+                                       pinned_spec=JSCPD_NPX_SPEC, engine=engine)
+        if key is None:
+            return {}
+        raw = baseline_cache.load(args.baseline_cache_dir, kind, key)
+        plan[kind] = (key, None if raw is None else [Clone(**item) for item in raw])
+    hits = sorted(kind for kind, (_, cached) in plan.items() if cached is not None)
+    print(f"[duplicate-regression] baseline cache @{sha[:12]}: hit={hits} miss={sorted(set(plan) - set(hits))}")
+    return plan
+
+
 def _run_repo_scope(args: argparse.Namespace) -> int:
     """বাংলা (#1090): same-repo গেট — পুরনো main()-এর নির্ভিক্ত বহন (default max-new 0)।"""
     max_new = 0 if args.max_new is None else args.max_new
@@ -723,8 +745,11 @@ def _run_repo_scope(args: argparse.Namespace) -> int:
 
     results: list[PassResult] = []
     baseline_root: Path | None = None
+    plan = _baseline_cache_plan(args, base_ref, root, jscpd, [kind for _, kind in pass_specs])
     try:
-        baseline_root = _add_baseline_worktree(base_ref, root)
+        # বাংলা (P3): সব pass-এর baseline cache-এ থাকলে base worktree-ও লাগে না।
+        if any(plan.get(kind, ("", None))[1] is None for _, kind in pass_specs):
+            baseline_root = _add_baseline_worktree(base_ref, root)
     except RuntimeError as exc:
         if args.allow_missing_engine:
             print(f"[duplicate-regression] SKIP (loud): baseline ref unavailable — {exc} — --allow-missing-engine lane")
@@ -747,6 +772,10 @@ def _run_repo_scope(args: argparse.Namespace) -> int:
                     changed_files=changed_files,
                     args=args,
                     output_dir=report_dir,
+                    cached_baseline=plan.get(kind, ("", None))[1],
+                    baseline_sink=(lambda found, kind=kind: baseline_cache.save(
+                        args.baseline_cache_dir, kind, plan[kind][0], [asdict(c) for c in found]))
+                    if kind in plan else None,
                 )
                 for name, kind in pass_specs
             ]
