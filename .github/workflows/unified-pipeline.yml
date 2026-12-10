@@ -2247,8 +2247,13 @@ jobs:
     # বাংলা (PR অটোমেশন ধাপ ৪): docs-only merge-এ push.paths ফিল্টারে workflow চলে না —
     # Rank-1 BEHIND আটকে থাকত। nightly schedule-এও queue refresh হয় (সর্বোচ্চ ২৪ ঘণ্টা দেরি)।
     if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push')
+    # বাংলা: GitHub job-level concurrency `if:`-এর আগে মূল্যায়ন করে আর group-এ মাত্র একটি pending রাখে —
+    # skip-হতে-যাওয়া job-ও pending main-push refresh বাতিল করত (৩/৬০ রান)। তাই lock শুধু তখনই, যখন এই
+    # job-এর নিজের `if:` সত্য (হুবহু একই শর্ত; tests/ci/test_queue_lock_skip_safety.py); নইলে একক idle group।
     concurrency:
-      group: pr-queue-refresh
+      group: >-
+        ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push')) && 'pr-queue-refresh' ||
+        format('pr-queue-refresh-idle-{0}-{1}-auto-update-open-prs', github.run_id, github.run_attempt) }}
       cancel-in-progress: false
     permissions:
       contents: write
