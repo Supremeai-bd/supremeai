@@ -7,8 +7,11 @@
 # up and the lock silently rots. --python-platform pins the target to CI's
 # ubuntu/x86_64 so the artifact is identical on any contributor host.
 #   uv pip compile requirements-dev.txt -o requirements-dev.lock --upgrade --python-platform x86_64-unknown-linux-gnu
-# Freshness is CI-enforced (fast-lint-syntax-preflight job): recompile to a temp
-# path and diff the bodies (skip the 2 autogen header lines).
+# Freshness is NOT enforced by any workflow today (audit 2026-12-09: no workflow
+# recompiles and diffs this lock — `grep requirements-dev .github/workflows/` finds
+# no such step). Check it by hand: recompile to a temp path and diff the bodies
+# (skip the 2 autogen header lines). Wiring it into CI is an admin-side change
+# because `.github/**` is protected.
 # Direct install equivalent (no uv):  pip install -r requirements-dev.txt && lint-imports
 # Runtime surfaces do NOT import anything here — dev/audit tooling only.
 import-linter==2.15

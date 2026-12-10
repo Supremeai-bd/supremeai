@@ -78,7 +78,7 @@ def test_queue_never_retries_mutation(fake_gh, monkeypatch, args):
 def test_owner_json_input_empty_success_and_safe_error(fake_gh, monkeypatch):
     monkeypatch.setenv("FAKE_GH_RESULT", "")
     assert owner_approval.gh("-X", "POST", "repos/o/r/issues/1/labels", payload={"labels": ["a"]}) == {}
-    assert fake_gh()[0]["args"] == ["api", "-X", "POST", "repos/o/r/issues/1/labels", "--input", "-"]
+    assert fake_gh()[0]["args"] == ["api", "--include", "-X", "POST", "repos/o/r/issues/1/labels", "--input", "-"]
     assert json.loads(fake_gh()[0]["input"]) == {"labels": ["a"]}
     monkeypatch.setenv("FAKE_GH_MODE", "always_error")
     with pytest.raises(owner_approval.GitHubAPIError) as error:
@@ -167,6 +167,64 @@ def test_queue_read_timeout_retries_once_but_write_timeout_does_not(monkeypatch)
     assert len(calls) == 1
 
 
+def _fake_owner_run(outcomes):
+    """বাংলা: owner_api-র subprocess.run কে scripted ফলাফল দেওয়া (retry-গণনা সহ)।"""
+    calls = []
+
+    def run(cmd, **kwargs):
+        calls.append(cmd)
+        reply = outcomes[min(len(calls) - 1, len(outcomes) - 1)]
+        if reply == "timeout":
+            raise subprocess.TimeoutExpired(cmd, 60)
+        return subprocess.CompletedProcess(cmd, reply[0], reply[1], reply[2])
+    return calls, run
+
+
+def test_owner_read_retries_one_transient_then_succeeds(monkeypatch):
+    # বাংলা: ২০২৬-১২-১০ — Admin-approval precheck এক 502-তেই লাল হতো; এখন একবার রিট্রাই।
+    calls, run = _fake_owner_run([(1, "", "gh: HTTP 503"), (0, '{"state": "open"}', "")])
+    monkeypatch.setattr(gh_transport.subprocess, "run", run)
+    monkeypatch.setattr(gh_transport.time, "sleep", lambda _: None)
+    assert gh_transport.owner_api("repos/o/r/pulls/1") == {"state": "open"}
+    assert len(calls) == 2
+
+
+def test_owner_read_gives_up_after_one_retry_and_stays_fail_closed(monkeypatch):
+    calls, run = _fake_owner_run([(1, "", "gh: HTTP 502"), (1, "", "gh: HTTP 502")])
+    monkeypatch.setattr(gh_transport.subprocess, "run", run)
+    monkeypatch.setattr(gh_transport.time, "sleep", lambda _: None)
+    with pytest.raises(owner_approval.GitHubAPIError) as error:
+        gh_transport.owner_api("repos/o/r/pulls/1")
+    assert len(calls) == 2 and "status=unknown" in str(error.value)
+    assert gh_transport.owner_api("repos/o/r/pulls/1", check=False) is None
+
+
+@pytest.mark.parametrize("stderr", ["gh: Not Found (HTTP 404)", "gh: Bad credentials (HTTP 401)",
+                                    "gh: Resource not accessible (HTTP 403)"])
+def test_owner_auth_and_policy_errors_are_never_retried(monkeypatch, stderr):
+    # বাংলা: 4xx = নীতি/অনুমতির চূড়ান্ত উত্তর, ক্ষণস্থায়ী নয় — রিট্রাই করলে আসল কারণ ঢাকা পড়ে।
+    calls, run = _fake_owner_run([(1, "", stderr)])
+    monkeypatch.setattr(gh_transport.subprocess, "run", run)
+    with pytest.raises(owner_approval.GitHubAPIError):
+        gh_transport.owner_api("repos/o/r/pulls/1")
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("args", [
+    ("-X", "POST", "repos/o/r/issues/1/comments"),
+    ("--method=PUT", "repos/o/r/pulls/1/merge"),
+    ("repos/o/r/issues/1/labels", "--input", "-"),
+    ("graphql",),
+])
+def test_owner_mutation_and_graphql_never_retry_timeout(monkeypatch, args):
+    calls, run = _fake_owner_run(["timeout"])
+    monkeypatch.setattr(gh_transport.subprocess, "run", run)
+    monkeypatch.setattr(gh_transport.time, "sleep", lambda _: None)
+    with pytest.raises(owner_approval.GitHubAPIError, match="timeout"):
+        gh_transport.owner_api(*args)
+    assert len(calls) == 1
+
+
 @pytest.mark.parametrize("script", ["merge_gate.py", "owner_approval.py", "sync_pr_queue_labels.py", "tracker_freshness.py"])
 def test_standalone_uses_sibling_not_hostile_pythonpath(tmp_path, script):
     hostile = tmp_path / "hostile"
@@ -181,3 +239,49 @@ def test_standalone_uses_sibling_not_hostile_pythonpath(tmp_path, script):
                             env=env, cwd=tmp_path, text=True, capture_output=True, timeout=20)
     assert result.returncode == 0, result.stderr
     assert "UNTRUSTED_GH_TRANSPORT_EXECUTED" not in result.stderr
+
+
+# ── 204 বনাম 5xx: খালি body এক, অর্থ আলাদা (২০২৬-১২-১০) ─────────────────────
+
+HTTP_204 = "HTTP/2.0 204 No Content\r\nContent-Length: 0\r\n\r\n"
+HTTP_500 = "HTTP/2.0 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n"
+HTTP_200 = "HTTP/2.0 200 OK\r\nContent-Type: application/json\r\n\r\n{\"ok\": true}"
+GH_EMPTY_NOISE = "unexpected end of JSON input"
+
+
+def _stub(monkeypatch, results):
+    calls = []
+    def run(cmd, **kwargs):
+        calls.append(cmd)
+        rc, out, err = results[min(len(calls) - 1, len(results) - 1)]
+        return subprocess.CompletedProcess(cmd, rc, out, err)
+    monkeypatch.setattr(gh_transport.subprocess, "run", run)
+    monkeypatch.setattr(gh_transport.time, "sleep", lambda _: None)
+    return calls
+
+
+def test_204_no_content_is_success_not_an_error(monkeypatch):
+    """বাংলা: gh 204-তে exit 1 + খালি body দেয়; লেবেল-মোছা এতেই ভাঙত (`status=unknown`)।"""
+    _stub(monkeypatch, [(1, HTTP_204, GH_EMPTY_NOISE)])
+    assert gh_transport.owner_api("-X", "DELETE", "repos/o/r/issues/1/labels/x") == {}
+
+
+def test_5xx_with_empty_body_is_never_read_as_success(monkeypatch):
+    """বাংলা: 5xx-এর body-ও খালি — stderr দেখে সিদ্ধান্ত নিলে 500 কে 204 ভাবা যেত।"""
+    calls = _stub(monkeypatch, [(1, HTTP_500, GH_EMPTY_NOISE)])
+    with pytest.raises(owner_approval.GitHubAPIError) as error:
+        gh_transport.owner_api("-X", "DELETE", "repos/o/r/issues/1/labels/x")
+    assert "status=500" in str(error.value)
+    assert len(calls) == 1  # mutation কখনো retry হয় না
+
+
+def test_a_5xx_on_a_read_is_retried_once_then_reported_with_status(monkeypatch):
+    calls = _stub(monkeypatch, [(1, HTTP_500, ""), (1, HTTP_500, "")])
+    with pytest.raises(owner_approval.GitHubAPIError) as error:
+        gh_transport.owner_api("repos/o/r/pulls/1")
+    assert "status=500" in str(error.value) and len(calls) == 2
+
+
+def test_headers_are_stripped_before_json_decode(monkeypatch):
+    _stub(monkeypatch, [(0, HTTP_200, "")])
+    assert gh_transport.owner_api("repos/o/r/pulls/1") == {"ok": True}

@@ -21,6 +21,7 @@ try:
         FIRST_PARTY_PACKAGES,
         _dist_name,
         import_names_for,
+        is_downgrade,
         parse_lock,
         parse_pyproject,
         parse_requirements_txt,
@@ -33,6 +34,7 @@ except ImportError:
         FIRST_PARTY_PACKAGES,
         _dist_name,
         import_names_for,
+        is_downgrade,
         parse_lock,
         parse_pyproject,
         parse_requirements_txt,
@@ -51,6 +53,7 @@ __all__ = [
     "_dist_name",
     "evaluate",
     "import_names_for",
+    "is_downgrade",
     "main",
     "parse_lock",
     "parse_pyproject",
@@ -73,10 +76,35 @@ class Violations:
     missing_from_lock: list[str] = field(default_factory=list)
     version_conflicts: list[str] = field(default_factory=list)
     undeclared_imports: dict[str, list[str]] = field(default_factory=dict)
+    # বাংলা (P0-১ রিজেনারেশন-বিষ): lock রিজেনারেট করার সময় "বর্তমান lock-কে
+    # constraint হিসেবে" দেওয়া হয়, নইলে uv খোলাখুলি নিচের ভার্সন বেছে নিতে পারে
+    # (প্রমাণ: tenacity 9.2.1 → 9.1.4 — pydantic-ai-এর transitive দাবির কারণে)।
+    # এমন downgrade **কখনোই baseline-এ যায় না**: কোড যা `tenacity>=9.2` দাবি করে
+    # তার সাথে সাংঘর্ষিক, আর এটি সাইড-এফেক্টে নীরব নিরাপত্তা-ফাঁক তৈরি করে।
+    downgrades: list[str] = field(default_factory=list)
 
     @property
     def total(self) -> int:
-        return len(self.missing_from_lock) + len(self.version_conflicts) + len(self.undeclared_imports)
+        return (
+            len(self.missing_from_lock)
+            + len(self.version_conflicts)
+            + len(self.undeclared_imports)
+            + len(self.downgrades)
+        )
+
+
+def _previous_lock_pins() -> dict[str, str] | None:
+    """বেস-রেফ-এর lock পিন (ঐচ্ছিক) — `MANIFEST_PARITY_PREVIOUS_LOCK=<path>`।"""
+    import os  # noqa: PLC0415 — শুধু এই ঐচ্ছিক চেকের জন্য
+
+    raw = os.environ.get("MANIFEST_PARITY_PREVIOUS_LOCK")
+    if not raw:
+        return None
+    path = Path(raw)
+    if not path.is_file():
+        return None
+    pins, _ = parse_lock(path)
+    return pins
 
 
 def evaluate(root: Path = REPO_ROOT, baseline_path: Path | None = None) -> Violations:
@@ -108,6 +136,18 @@ def evaluate(root: Path = REPO_ROOT, baseline_path: Path | None = None) -> Viola
             if conflict not in accepted_conflicts:
                 violations.version_conflicts.append(conflict)
 
+    previous = _previous_lock_pins()
+    if previous:
+        for dist, old_ver in sorted(previous.items()):
+            new_ver = lock_pins.get(dist)
+            if not new_ver or new_ver == old_ver:
+                continue
+            # বাংলা: stdlib-only তুলনা (`manifest_parity_helpers.is_downgrade`) — CI-তে
+            # এই স্টেপ guard-dependency ইনস্টলের আগেই চলে, তাই `packaging` import ছিল
+            # লুকানো ব্যর্থতা (2026-12-10-এ ঠিক সেই কারণেই লাল)।
+            if is_downgrade(old_ver, new_ver):
+                violations.downgrades.append(f"{dist}: {old_ver} → {new_ver} (lock downgraded)")
+
     undeclared = scan_undeclared(root, declared_import_heads, set(sys.stdlib_module_names))
     violations.undeclared_imports = {
         name: files for name, files in undeclared.items() if name not in acknowledged
@@ -126,6 +166,11 @@ def _print_report(v: Violations, limit: int = 25) -> None:
         print(f"\n❌ lock-পিন poetry-র রেঞ্জ লঙ্ঘন করছে ({len(v.version_conflicts)}):")
         for item in v.version_conflicts[:limit]:
             print(f"   - {item}")
+    if v.downgrades:
+        print(f"\n❌ lock-এ ভার্সন নিচে নেমেছে ({len(v.downgrades)}) — baseline-এ চলে যাবে না:")
+        for item in v.downgrades[:limit]:
+            print(f"   - {item}")
+        print("   ঠিক: আগের lock-কে constraint দিয়ে রিজেনারেট করুন (হেডারে কমান্ড আছে)।")
     if v.undeclared_imports:
         print(f"\n❌ আমদানি করা কিন্তু ঘোষিত নয় এমন প্যাকেজ ({len(v.undeclared_imports)}):")
         for name, files in sorted(v.undeclared_imports.items(), key=lambda x: -len(x[1]))[:limit]:
@@ -240,6 +285,7 @@ def main(argv: list[str] | None = None) -> int:
         f"\n❌ manifest parity guard: {violations.total} লঙ্ঘন "
         f"(lock-এ অনুপস্থিত {len(violations.missing_from_lock)}, "
         f"ভার্সন-সাংঘর্ষিক {len(violations.version_conflicts)}, "
+        f"ডাউনগ্রেড {len(violations.downgrades)}, "
         f"অঘোষিত আমদানি {len(violations.undeclared_imports)})।"
     )
     return 1

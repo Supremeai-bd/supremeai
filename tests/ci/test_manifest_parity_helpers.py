@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -159,3 +161,64 @@ def test_scan_undeclared_reports_every_importing_file(tmp_path):
         (pkg / f"m{i}.py").write_text("import ghostpkg\n", encoding="utf-8")
     found = helpers.scan_undeclared(tmp_path, set(), set(sys.stdlib_module_names))
     assert len(found["ghostpkg"]) == 3
+
+
+# ── ইন্টারপ্রিটার-নিরপেক্ষতা ও ফিক্সচার (২০২৬-১২-১০) ────────────────────────
+
+
+def test_removed_in_312_modules_never_count_as_stdlib(tmp_path):
+    """বাংলা: 3.11 হোস্টে `imp` stdlib, 3.12-এ নয় — রায় দুটোতে এক হতে হবে।
+
+    আগে গার্ড `sys.stdlib_module_names` দেখত, তাই 3.11 লোকালে `import imp` চুপচাপ
+    pass করত আর CI-তে (3.12) লাল হতো। এখন `REMOVED_IN_312` আগে যাচাই হয়।
+    """
+    pkg = tmp_path / "core"
+    pkg.mkdir()
+    (pkg / "legacy.py").write_text("import imp\n", encoding="utf-8")
+    for stdlib in (set(sys.stdlib_module_names), set(sys.stdlib_module_names) - helpers.REMOVED_IN_312):
+        found = helpers.scan_undeclared(tmp_path, set(), stdlib)
+        assert found.get("imp") == ["core/legacy.py"], f"stdlib={len(stdlib)}"
+
+
+def test_sample_buggy_fixture_is_excluded_but_can_be_re_included(tmp_path):
+    """বাংলা: টিচিং ফিক্সচার বাদ (ডিফল্ট), কিন্তু `exclude` দিয়ে ফেরানো যায়।"""
+    example = tmp_path / "core" / "examples" / "sample_buggy.py"
+    example.parent.mkdir(parents=True)
+    example.write_text("import imp\nimport stillghost\n", encoding="utf-8")
+    assert helpers.scan_undeclared(tmp_path, set(), set()) == {}
+    opt_in = helpers.scan_undeclared(tmp_path, set(), set(), exclude=set())
+    assert set(opt_in) == {"imp", "stillghost"}
+
+
+# ── stdlib-only ভার্সন-তুলনা (২০২৬-১২-১০) ──────────────────────────────────
+
+
+def test_downgrade_detection_is_numeric_not_lexicographic():
+    """বাংলা: `0.9` vs `0.10` — স্ট্রিং-তুলনা ভুল করত; tuple-তুলনা ঠিক।"""
+    assert helpers.is_downgrade("0.10", "0.9") is True
+    assert helpers.is_downgrade("0.9", "0.10") is False
+    assert helpers.is_downgrade("9.2.1", "9.1.4") is True   # আসল ঘটনা: tenacity
+    assert helpers.is_downgrade("2.0.0", "1.9.9") is True
+    assert helpers.is_downgrade("1.2", "1.2.0") is False     # সমান, ডাউনগ্রেড নয়
+    assert helpers.is_downgrade("1.0.0", "1.0.1") is False
+
+
+@pytest.mark.parametrize("old,new", [("1.0.0rc1", "0.9"), ("dev", "1.0"), ("1.0.0", "unknown")])
+def test_unparseable_versions_never_claim_a_downgrade(old, new):
+    """বাংলা: বোঝা না গেলে রায় দিই না — ভুল করে লাল নয়।"""
+    assert helpers.is_downgrade(old, new) is False
+
+
+def test_guard_imports_without_third_party_packages():
+    """বাংলা: CI-তে এই গার্ড guard-dependency ইনস্টলের **আগে** চলে।
+
+    `packaging` import থাকায় CI-তে `ModuleNotFoundError` হতো (লোকাল venv-এ সবুজ)।
+    এখন `-S` (site-packages বাদ) দিয়ে চালালেও চলতে হবে — তাই প্রমাণটি এখানেই।
+    """
+    result = subprocess.run(
+        [sys.executable, "-S", str(ROOT / "scripts/ci/manifest_parity_guard.py"), "--check"],
+        cwd=ROOT, text=True, capture_output=True, timeout=120,
+        env={**os.environ, "PYTHONPATH": ""},
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "ModuleNotFoundError" not in result.stderr

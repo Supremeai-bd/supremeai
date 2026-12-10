@@ -1244,9 +1244,16 @@ jobs:
           python3 - <<'PY'
           import json, os
           results = json.loads(os.environ["RESULTS"])
-          failed = [name for name, job in results.items() if job["result"] != "success"]
+          # বাংলা (২০২৬-১২-১০): `toJSON(needs)`-এ skipped job-এর entry **null** আসে —
+          # তখন `job["result"]` TypeError দিয়ে স্টেপটাই ভেঙে দিত, আর বার্তায় কোনো নাম
+          # থাকত না (`candidate_or_ci_evidence_unavailable`-এর মতোই অন্ধ লাল)।
+          # এখন null/ভুল-টাইপ = "success নয়", এবং নাম ধরে দেখা যায় কোনটা।
+          def _result(job):
+              return job.get("result") if isinstance(job, dict) else None
+          failed = [name for name, job in results.items() if _result(job) != "success"]
           if not results or failed or os.environ["TIER"] != "github-ubuntu-render-backend":
-              raise SystemExit(f"PR verification did not pass on the hosted lane: {', '.join(failed)}")
+              detail = ", ".join(failed) or "no verification jobs reported"
+              raise SystemExit(f"PR verification did not pass on the hosted lane: {detail}")
           print(f"PR verification passed at {os.environ['GITHUB_SHA']}")
           PY
 
@@ -1741,7 +1748,7 @@ jobs:
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Planner branches may not land PRs (lesson 2026-09-27)
         if: github.event_name == 'pull_request'
@@ -1839,6 +1846,25 @@ jobs:
             diff -u "$lock" "$RUNNER_TEMP/$service.lock"
           done
 
+      # বাংলা (অডিট ২০২৬-১২-০৯, P0-১): উপরের চেকটি "ভুল দিক থেকে" যাচাই করত —
+      # `requirements.txt`-এ যে প্যাকেজই না থাকে, সে lock-এ নেই বলে ধরা পড়ত না।
+      # ফলে ২০টি প্যাকেজ (firebase-admin, google-cloud-firestore, langfuse,
+      # qdrant-client …) কোডে মডিউল-লেভেলে আমদানি হয়েও প্রোডাকশন ইমেজে অনুপস্থিত
+      # ছিল — তিনটি রাউটার-গ্রুপ নীরবে 404। এখন তিন-মুখী সমতা + **ডাউনগ্রেড**
+      # পাহারা হয়: বেস-কমিটের lock বনাম HEAD-এর lock, কোনো প্যাকেজ নিচে নামলে লাল
+      # (কারণ পরিবর্তনটি lock রিজেনারেট করার সাইড-এফেক্টে ঘটে, কেউ চোখে দেখে না)।
+      - name: Manifest parity (lock ↔ pyproject ↔ imports) + no lock downgrades
+        run: |
+          set -euo pipefail
+          base="origin/${{ github.base_ref || 'main' }}"
+          if git show "$base:core/requirements.lock" > "$RUNNER_TEMP/previous.lock" 2>/dev/null; then
+            export MANIFEST_PARITY_PREVIOUS_LOCK="$RUNNER_TEMP/previous.lock"
+            echo "comparing against $base:core/requirements.lock"
+          else
+            echo "no previous lock on $base — downgrade check skipped (fail-closed on the rest)"
+          fi
+          python scripts/ci/manifest_parity_guard.py --check
+
       - name: Check the real Core routes build inference context
         run: python scripts/ci/check_gateway_context.py
 
@@ -1851,15 +1877,14 @@ jobs:
       - name: Install guard dependencies
         run: |
           pip install --quiet pyyaml pytest pyjwt requests asyncpg
-          # বাংলা (audit 2026-12-07): `.importlinter` contract gate-এর engine।
-          # আগে শুধু requirements-dev.txt-এ pin করা ছিল আর কেউ চালাত না, তাই
-          # একটা contract BROKEN অবস্থাতেই এতদিন সবুজ দেখাচ্ছিল। শুধু এই
-          # একটা প্যাকেজ — পুরো requirements-dev install করলে playwright-জাতীয়
-          # ভারী dep ঢুকে step-টা ৫ মিনিটে গিয়ে দাঁড়াবে।
-          pip install --quiet 'import-linter==2.15'
-          echo "Roster needs PyYAML/pytest/pyjwt/requests/asyncpg + import-linter"
-          echo "(the .importlinter boundary gate; pinned to the same 2.15 as"
-          echo "requirements-dev.txt so local and CI verdicts are identical)."
+          # বাংলা (অডিট ২০২৬-১২-০৯, P1-৭): আগে শুধু `import-linter==2.15` হাতে
+          # পিন করা ছিল, তাই `requirements-dev.txt`-এর প্রতিশ্রুতি ("CI installs
+          # from the lock") মিথ্যা ছিল — lock ফাইল কেউ পড়ত না, ফলে ডেভ-পিন
+          # ড্রিফট ধরাও পড়ত না। এখন lock থেকেই ইনস্টল (38 পিন, flat — pip-সাপোর্টেড),
+          # আর `lockfile_promise_guard` B1 চেক তাই সত্যিই এনফোর্সড (আর SKIP নয়)।
+          pip install --quiet -r requirements-dev.lock
+          echo "Roster needs PyYAML/pytest/pyjwt/requests/asyncpg + the pinned dev tooling"
+          echo "(import-linter etc. come from the lock, so local and CI verdicts match)."
 
       - name: Architecture + config + wiring guard roster (fast lane)
         env:

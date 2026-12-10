@@ -52,7 +52,7 @@ permissions:
 
 env:
   NODE_VERSION: '24'
-  PYTHON_VERSION: '3.11'
+  PYTHON_VERSION: '3.12'
 
 jobs:
   constitution:
@@ -74,7 +74,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 (v7.0.0)
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       - name: Install parser
         run: python -m pip install --disable-pip-version-check pyyaml
       - name: Validate exceptions and expiry
@@ -94,7 +94,7 @@ jobs:
     - name: Setup Python
       uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
       with:
-        python-version: '3.11'
+        python-version: '3.12'
     - name: Run offline self-audit scan
       run: "python3 scripts/quality/self_audit_scan.py \\\n  --path . \\\n  --json self_audit_report.json \\\n  --fail-on-syntax-error\n"
     # বাংলা: full-source advisory, নতুন workflow/gate বা automatic cleanup নয়।
@@ -149,7 +149,7 @@ jobs:
           fallback_token: ${{ github.token }}
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - name: Install pyyaml
         run: pip install pyyaml
       - name: Watchdog sweep (re-arm dead cron + compensate missed slots)
@@ -198,7 +198,7 @@ jobs:
           fallback_token: ${{ github.token }}
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - name: Install PyYAML
         run: python -m pip install --disable-pip-version-check pyyaml
       - name: Scan failures and maintain the register ledger (issue #9)
@@ -225,7 +225,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - name: Install Dependencies
         run: pip install pyyaml
       - name: Validate Issue Template
@@ -263,7 +263,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Run Kaggle Empirical Learning Bridge
         env:

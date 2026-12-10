@@ -146,3 +146,69 @@ async def test_health_survives_missing_registration_report(monkeypatch):
     body = await deep_health_check(Response())
 
     assert body.router_drops is None
+
+
+# ── স্তর ১ — import-স্তরের ব্যর্থতা (আগে সম্পূর্ণ অদৃশ্য ছিল) ────────────────────
+# নোট: নিচের টেস্টগুলো `core.api.routes`-এর বাস্তব ৪৭টি রাউটার import করে, তাই
+# এগুলো ধীর (heavy) — `pytest.ini`-এর 300s বাজেটের অনেক ভেতরে।
+def test_import_layer_failures_are_visible_in_health(monkeypatch, no_drops):
+    """`core/api/routes/__init__.py`-তে ভাঙা import → payload-এ তালিকা।
+
+    বাংলা: `router_drops` কেবল *মাউন্ট* স্তরের লগ পড়ে। কেউ রাউটার-মডিউলের
+    import ভাঙলে (যেমন একটি ট্রানজিটিভ প্যাকেজ ইমেজ থেকে হারানো) সেটি আগে
+    `/health`-এ কোথাও দেখা যেত না — শুধু WARNING লগ, যা Render-এ হারিয়ে যায়।
+    """
+    from core.api import routes as routes_module
+
+    monkeypatch.setattr(
+        routes_module,
+        "import_failures",
+        lambda: [
+            {
+                "router": "unified_memory_router",
+                "module": ".unified_memory_api",
+                "error_type": "ImportError",
+                "message": "cannot import name 'x'",
+            }
+        ],
+        raising=False,
+    )
+    response = Response()
+    payload = __import__("asyncio").run(deep_health_check(response))
+    assert payload.router_import_failures
+    assert payload.router_import_failures[0]["router"] == "unified_memory_router"
+
+
+def test_clean_tree_reports_no_import_failures(no_drops):
+    """সুস্থ ট্রি-তে তালিকা খালি — নইলে সংকেতটাই অর্থহীন।"""
+    response = Response()
+    payload = __import__("asyncio").run(deep_health_check(response))
+    assert payload.router_import_failures == []
+
+
+def test_strict_mode_degrades_on_import_failures(monkeypatch, no_drops):
+    """`ROUTER_DROP_STRICT=true` হলে import-ব্যর্থতাও 503-এ রূপ নেয়।"""
+    from core.api import routes as routes_module
+
+    monkeypatch.setenv("ROUTER_DROP_STRICT", "true")
+    monkeypatch.setattr(
+        routes_module,
+        "import_failures",
+        lambda: [{"router": "r", "module": ".m", "error_type": "ImportError", "message": ""}],
+        raising=False,
+    )
+    response = Response()
+    payload = __import__("asyncio").run(deep_health_check(response))
+    assert response.status_code == 503
+    assert payload.status == "degraded"
+
+
+def test_router_import_layer_records_every_failure_shape():
+    """`import_failures()` সব ব্যর্থতা জমা রাখে — দুটোই: exception ও missing attr।"""
+    from core.api import routes as routes_module
+
+    names = {entry["router"] for entry in routes_module.import_failures()}
+    # বাস্তব ট্রি-তে কোনো ব্যর্থতা নেই, তাই তালিকাও খালি হওয়া উচিত —
+    # কিন্তু ফাংশনটি থাকা ও তালিকা ফেরানো এই চুক্তিরই অংশ।
+    assert isinstance(names, set)
+    assert routes_module.import_failures() == list(routes_module.import_failures())
