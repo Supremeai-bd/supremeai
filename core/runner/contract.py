@@ -11,7 +11,7 @@ import fnmatch
 import json
 import re
 import shlex
-import subprocess
+import subprocess  # nosec B404 - list-argv subprocess, shell=False default
 import time
 from collections.abc import Iterable
 from pathlib import Path
@@ -261,7 +261,7 @@ def run_command(
     """Run one verification command; capture redacted tail + exit + duration."""
     started = time.monotonic()
     try:
-        proc = subprocess.run(  # noqa: S603 — fixed argv list, never a shell
+        proc = subprocess.run(  # nosec B603 - argv list from contract callers, timeout + check=False + redacted output; noqa: S603 — fixed argv list, never a shell
             cmd,
             cwd=str(cwd),
             capture_output=True,

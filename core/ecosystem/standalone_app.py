@@ -350,11 +350,22 @@ class ProposalDecisionRequest(BaseModel):
 
 
 class OpportunityCreateRequest(BaseModel):
-    capability_hint: str
-    gap_description: str = ""
+    """OP2 body — must match the ``LearningOpportunity`` model (migration SSOT).
+
+    বাংলা (2026-12-09 fix): আগে ``capability_hint/gap_description/predicted_value/
+    predicted_effort`` চায় — মডেলে এসব ফিল্ড নেই, ``requirement`` ছাড়া আর কিছু
+    নেই → pydantic ValidationError → প্রতিবার 500। core-এর ``ecosystem_admin.py``
+    সঠিক ফিল্ড ব্যবহার করে — এখানও সেটাই (reference impl হিসেবে)।
+    """
+
+    requirement: str
     signal_id: str | None = None
-    predicted_value: float = 0.0
-    predicted_effort: float = 0.0
+    source_url: str | None = None
+    usefulness: str = "unknown"
+    feasibility: str = "unknown"
+    risk: str = "medium"
+    cost: str = "medium"
+    maintenance: str = "low"
 
 
 class OpportunityAdvanceRequest(BaseModel):
@@ -1361,13 +1372,16 @@ def admin_surface_opportunity(
     req: OpportunityCreateRequest,
     _: User = Depends(_require_admin),
 ) -> dict[str, Any]:
-    """OP2 — surface a new opportunity. B10 fix: use ``capability_hint`` + ``gap_description`` + ``predicted_value`` + ``predicted_effort``."""
+    """OP2 — surface a new opportunity (fields = ``LearningOpportunity`` schema)."""
     opp = LearningOpportunity(
-        capability_hint=req.capability_hint,
-        gap_description=req.gap_description,
+        requirement=req.requirement,
         signal_id=req.signal_id,
-        predicted_value=req.predicted_value,
-        predicted_effort=req.predicted_effort,
+        source_url=req.source_url,
+        usefulness=req.usefulness,
+        feasibility=req.feasibility,
+        risk=req.risk,
+        cost=req.cost,
+        maintenance=req.maintenance,
     )
     return _dump(get_learning_loop().surface_opportunity(opp))  # type: ignore[arg-type]
 

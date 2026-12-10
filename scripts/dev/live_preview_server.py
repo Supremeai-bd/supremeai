@@ -134,7 +134,7 @@ def _install_lab_route(app) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="SupremeAI API + Live Preview lab (dev)")
-    parser.add_argument("--host", default=os.getenv("HOST", "0.0.0.0"))
+    parser.add_argument("--host", default=os.getenv("HOST", "0.0.0.0"))  # nosec B104 - dev preview server; external reach via e2b proxy is the point, HOST env overrides
     parser.add_argument("--port", type=int, default=int(os.getenv("PORT", "8010")))
     parser.add_argument("--reload", action="store_true", help="uvicorn auto-reload (dev only)")
     args = parser.parse_args()

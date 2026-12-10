@@ -42,7 +42,7 @@ from .handler import TelegramBotHandler
 # তাই Request/APIRouter/Response এখন module-level।
 
 # Telegram স্ট্যান্ডার্ড সিক্রেট হেডার (setWebhook secret_token স্কিম)
-_SECRET_HEADER = "X-Telegram-Bot-Api-Secret-Token"
+_SECRET_HEADER = "X-Telegram-Bot-Api-Secret-Token"  # nosec B105 - header name constant, not a credential value
 
 # ── FastAPI webhook endpoint helper ──────────────────────────────
 

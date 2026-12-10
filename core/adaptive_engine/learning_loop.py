@@ -195,15 +195,38 @@ class LearningLoop:
         return opp
 
     def advance_stage(
-        self, opportunity_id: str, to_stage: LearningStage, *, note: str | None = None
+        self,
+        opportunity_id: str,
+        to_stage: LearningStage,
+        *,
+        note: str | None = None,
+        proposal_id: str | None = None,
     ) -> LearningOpportunity:
-        """ROADMAP §57 — move an opportunity through the pipeline."""
+        """ROADMAP §57 — move an opportunity through the pipeline.
+
+        FAIL-HONEST (2026-12-09): ``to_stage`` must be a valid :class:`LearningStage`
+        — an invalid value raises :class:`LearningStageError` instead of silently
+        writing garbage into the stage column (the old bare UPDATE never validated).
+        ``note`` is kept for signature compatibility; ``proposal_id`` optionally
+        links the stage change to the approving proposal (persisted, not dropped).
+        """
+        try:
+            stage = LearningStage(to_stage)
+        except ValueError as exc:
+            raise LearningStageError(f"invalid learning stage: {to_stage!r}") from exc
         now = datetime.now(UTC).isoformat()
         with get_conn() as conn:
-            conn.execute(
-                f"UPDATE {self.OPP_TABLE} SET stage = ?, updated_at = ? WHERE opportunity_id = ?",
-                (to_stage, now, opportunity_id),
-            )
+            if proposal_id is not None:
+                conn.execute(
+                    f"UPDATE {self.OPP_TABLE} SET stage = ?, proposal_id = ?, updated_at = ? "
+                    f"WHERE opportunity_id = ?",
+                    (stage, proposal_id, now, opportunity_id),
+                )
+            else:
+                conn.execute(
+                    f"UPDATE {self.OPP_TABLE} SET stage = ?, updated_at = ? WHERE opportunity_id = ?",
+                    (stage, now, opportunity_id),
+                )
             conn.commit()
         return self.get_opportunity(opportunity_id)  # type: ignore[return-value]
 
@@ -216,21 +239,33 @@ class LearningLoop:
         return self._opp_from_row(row) if row else None
 
     def list_opportunities(
-        self, *, stage: LearningStage | None = None, limit: int = 50
+        self,
+        *,
+        stage: LearningStage | None = None,
+        limit: int = 50,
+        include_archived: bool = True,
     ) -> list[LearningOpportunity]:
+        """List opportunities; ``include_archived=False`` hides ARCHIVED rows.
+
+        বাংলা (2026-12-09): standalone OP1 + seed দুটোই ``include_archived``
+        চায় — আগে kwarg ছিল না বলে TypeError হতো। default True = পুরোনো
+        callers-এর behaviour অপরিবর্তিত।
+        """
+        clauses: list[str] = []
+        params: list[Any] = []
         if stage is not None:
-            with get_conn() as conn:
-                rows = conn.execute(
-                    f"SELECT * FROM {self.OPP_TABLE} WHERE stage = ? "
-                    f"ORDER BY updated_at DESC LIMIT ?",
-                    (stage, limit),
-                ).fetchall()
-        else:
-            with get_conn() as conn:
-                rows = conn.execute(
-                    f"SELECT * FROM {self.OPP_TABLE} ORDER BY updated_at DESC LIMIT ?",
-                    (limit,),
-                ).fetchall()
+            clauses.append("stage = ?")
+            params.append(stage)
+        if not include_archived:
+            clauses.append("stage != ?")
+            params.append(LearningStage.ARCHIVED)
+        sql = f"SELECT * FROM {self.OPP_TABLE}"
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        sql += " ORDER BY updated_at DESC LIMIT ?"
+        params.append(limit)
+        with get_conn() as conn:
+            rows = conn.execute(sql, tuple(params)).fetchall()
         return [self._opp_from_row(r) for r in rows]
 
     # -- internals ----------------------------------------------------------
