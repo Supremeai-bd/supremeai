@@ -25,6 +25,11 @@ import subprocess  # nosec B404 - subprocess import for static list-argv tool in
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from claim_order import ClaimPolicy  # noqa: E402 - SSOT claim order (#2049 step E)
+
+CLAIM_POLICY = ClaimPolicy.load()
+
 if sys.platform == "win32":
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -82,8 +87,6 @@ def parse_metadata(issue):
     
     group = None
     seq = None
-    priority = "P3-low"
-    
     for l in lbl_names:
         if l.startswith("group:"):
             group = l.split(":", 1)[1]
@@ -93,10 +96,11 @@ def parse_metadata(issue):
             except ValueError as exc:
                 import logging
                 logging.getLogger(__name__).debug("Suppressed exception (%s)", type(exc).__name__)
-        elif l in ("P0-critical", "P1-high", "P2-medium", "P3-low"):
-            priority = l
-            
-    is_claimed = "status:in-progress" in lbl_names
+
+    # বাংলা (#2049 E): priority ও claim-অবস্থা SSOT থেকে — আগে `status:claimed` predecessor-কে
+    # "শুরু হয়নি" ধরে verify-claim বৈধ পরের seq-ও আটকাত, আর `P1-major` হারিয়ে P3-low হতো।
+    priority = CLAIM_POLICY.priority(lbl_names)
+    is_claimed = CLAIM_POLICY.is_claimed(lbl_names)
     has_pr = "has-pr" in lbl_names
     is_blocked = "blocked" in lbl_names
     
