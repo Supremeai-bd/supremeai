@@ -71,7 +71,11 @@ def test_gate_scopes_by_the_filter_base_and_fails_closed_when_the_diff_fails():
 
 def test_new_code_budget_also_runs_on_the_queue_pr_branch_dispatch():
     wf = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8"))
-    job = next(j for j in wf["jobs"].values() if j.get("name") == "Tier 1: Scoped governance & contracts")
+    # বাংলা (2026-12-10): budget প্রথম ঢেউয়ে (fatal-gate) সরেছে — governance-এ দ্বিতীয় কপি নেই
+    job = next(j for j in wf["jobs"].values() if j.get("name") == "Tier 1: Cheap fatal syntax & workflow checks")
+    gov = next(j for j in wf["jobs"].values() if j.get("name") == "Tier 1: Scoped governance & contracts")
+    assert not any("new_code_budget_guard.py --check" in str(s.get("run", "")) for s in gov["steps"])
+    assert job["steps"][0]["with"]["fetch-depth"] == 0  # merge-base চাই; না পেলে guard exit 2
     step = next(s for s in job["steps"] if s.get("name", "").startswith("New-code budget"))
     cond = step["if"]
     assert "github.event_name == 'pull_request'" in cond
