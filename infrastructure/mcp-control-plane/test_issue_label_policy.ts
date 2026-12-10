@@ -14,9 +14,15 @@ const response = (data: unknown, status = 200): HttpResponse<unknown> => ({ ok: 
 for (const [alias, target] of Object.entries(labelPolicy.aliases)) {
   assert.deepEqual(normalizeIssueLabels([` ${alias.toUpperCase()} `, target]), [target]);
 }
-assert.equal(Object.values(labelPolicy.human).flat().length, 17);
+// বাংলা (#2063): ১৭ = লাইভে থাকা/জীবিত সব মানব-লেবেল (retired সহ) → `existing_human`।
+// `human` এখন ক্যানন admission পুল (১২): retired নাম নতুন লেবেল হিসেবে তৈরি হবে না।
+assert.equal(Object.values(labelPolicy.existing_human ?? labelPolicy.human).flat().length, 17);
+assert.equal(Object.values(labelPolicy.human).flat().length, 12);
+// বাংলা (#2063): retired নামগুলো (#2049 SSOT) এখন **alias** — normalize করলে উত্তরসূরিতে
+// যায়, আর নতুন লেবেল তৈরি করতে হলে ক্যানন পুলই লাগে (`canonical_human`)। যেগুলো
+// alias নয় (priority-ভিন্ন `area:memory`, ঘোষিত-নয় `queue:rank-99`) অপরিবর্তিত থাকে।
 assert.deepEqual(normalizeIssueLabels(["P1-major", "medium", "risk:major", "area:memory", "queue:rank-99"]),
-  ["P1-major", "medium", "risk:major", "area:memory", "queue:rank-99"]);
+  ["P1-high", "medium", "risk:major", "area:memory", "queue:rank-99"]);
 assert.throws(() => validateNewIssueLabels(["area:typo"], new Set()), /Unapproved/);
 assert.deepEqual(validateNewIssueLabels(["legacy-custom"], new Set(["LEGACY-CUSTOM"])), ["legacy-custom"]);
 assert.throws(() => validateNewIssueLabels(["bug", "enhancement"], new Set()), /Conflicting/);

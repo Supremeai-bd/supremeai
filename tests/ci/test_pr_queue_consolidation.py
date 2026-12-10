@@ -68,7 +68,7 @@ def test_consolidate_closes_on_success_and_holds_on_conflict(monkeypatch):
     assert report == {"folded": ["supremeai#3→#2"], "conflict": ["supremeai#4→#2"], "error": []}
     put = {path: payload["labels"] for method, path, payload in calls if method == "PUT"}
     assert put["repos/Supremeai-bd/supremeai/issues/3/labels"] == ["bug", "queue:consolidated"]
-    assert put["repos/Supremeai-bd/supremeai/issues/4/labels"] == ["hold:fold-conflict", "queue:needs-fix"]
+    assert put["repos/Supremeai-bd/supremeai/issues/4/labels"] == ["hold:fold-conflict", "hold:needs-fix"]  # #2049 ক্যানন
     assert ("PATCH", "repos/Supremeai-bd/supremeai/pulls/3", {"state": "closed"}) in calls
     assert not any(path.endswith("pulls/4") for _, path, _ in calls)  # conflict → কখনো বন্ধ নয়
 
@@ -76,7 +76,7 @@ def test_consolidate_closes_on_success_and_holds_on_conflict(monkeypatch):
 def test_label_plan_drops_rank_for_fold_conflict_marker():
     entries = _entries(1, 2, 3)
     plan = labels_mod.build_label_plan(entries, {
-        ("supremeai", 3): ["hold:fold-conflict", "queue:needs-fix"],
+        ("supremeai", 3): ["hold:fold-conflict", "hold:needs-fix"],
         ("supremeai", 2): [],
     })
     assert ("supremeai", 3) not in plan["set"]  # already exact: needs-fix + marker, no rank
