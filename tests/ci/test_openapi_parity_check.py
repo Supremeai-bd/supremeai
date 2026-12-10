@@ -1,0 +1,107 @@
+"""বাংলা: OpenAPI parity গার্ডের hermetic টেস্ট (#2080)।
+
+কেন: `core/scripts/validate_openapi.py` **শুধু** "স্কিমা জেনারেট হচ্ছে কি না" যাচাই করত,
+আর সেটাই আবার `core/openapi.json` **পুনর্লিখন** করত। CI-তে স্ক্রিপ্টটা কোথাও চলত না,
+ফলে committed spec আর কোডের মধ্যে ফাঁক কোনো গেটেই ধরা পড়ত না। বাস্তবে তখন ফাঁক ছিল
+**২৭৭টি operation** — অর্থাৎ ২৭৭টি রুট কোডে আছে, কিন্তু spec-এ নেই।
+
+এই টেস্ট স্ক্রিপ্টটা **চালায় না** (fastapi অ্যাপ তুলতে ১ মিনিট লাগে, আর CI-তে
+import-ঝামেলা আছে)। বদলে `compare_with_committed()`-এর যুক্তিটা সরাসরি পরীক্ষা করে:
+spec-এ যা নেই, যা বাড়তি, আর যার operationId বদলেছে — তিনটাই ফাঁক।
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "core/scripts"))
+
+
+def _module():
+    """বাংলা: স্ক্রিপ্টটা import করি না (import করলেই fastapi অ্যাপ ওঠে)।
+
+    তাই কেবল ফাংশন-definition দুটো আলাদা করে বের করি — হুবহু উৎস থেকে।
+    """
+    import ast
+
+    src = (ROOT / "core/scripts/validate_openapi.py").read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    wanted = {"_operations", "compare_with_committed"}
+    nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in wanted]
+    assert len(nodes) == 2, f"expected both helpers in validate_openapi.py, found {[n.name for n in nodes]}"
+    namespace: dict = {"json": json}
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), "<validate_openapi>", "exec"), namespace)  # noqa: S102
+    return namespace
+
+
+def _spec(*paths: tuple[str, str, str]) -> dict:
+    """(path, METHOD, operationId) → FastAPI-আকৃতির স্কিমা।"""
+    spec: dict = {"paths": {}}
+    for path, method, op_id in paths:
+        spec["paths"].setdefault(path, {})[method.lower()] = {"operationId": op_id}
+    return spec
+
+
+def test_identical_specs_report_no_gap(tmp_path):
+    """বাংলা: committed == live হলে exit 0 এবং কোনো অভিযোগ নেই।"""
+    mod = _module()
+    spec = _spec(("/health", "GET", "health_get"), ("/api/chat", "POST", "chat_post"))
+    path = tmp_path / "openapi.json"
+    path.write_text(json.dumps(spec), encoding="utf-8")
+    assert mod["compare_with_committed"](str(path), spec) == 0
+
+
+def test_a_route_missing_from_the_committed_spec_fails(tmp_path):
+    """বাংলা: কোডে নতুন রুট, spec-এ নেই → ফেল। এটাই ২৭৭টি ফাঁকের আকৃতি।"""
+    mod = _module()
+    committed = _spec(("/health", "GET", "health_get"))
+    live = _spec(("/health", "GET", "health_get"),
+                 ("/admin-api/agent-rules/proposals", "GET", "list_proposals"))
+    path = tmp_path / "openapi.json"
+    path.write_text(json.dumps(committed), encoding="utf-8")
+    assert mod["compare_with_committed"](str(path), live) == 1
+
+
+def test_a_stale_route_in_the_spec_also_fails(tmp_path):
+    """বাংলা: কোড থেকে রুট মুছে গেছে, spec-এ এখনো আছে → সেটাও মিথ্যা তথ্য।"""
+    mod = _module()
+    committed = _spec(("/health", "GET", "health_get"), ("/gone", "GET", "gone"))
+    live = _spec(("/health", "GET", "health_get"))
+    path = tmp_path / "openapi.json"
+    path.write_text(json.dumps(committed), encoding="utf-8")
+    assert mod["compare_with_committed"](str(path), live) == 1
+
+
+def test_a_renamed_operation_id_fails_even_when_the_path_survives(tmp_path):
+    """বাংলা: path একই, operationId বদলেছে — ক্লায়েন্ট সেই নামেই কোড-জেনারেট করে।"""
+    mod = _module()
+    committed = _spec(("/health", "GET", "health_check_health_get"))
+    live = _spec(("/health", "GET", "get_full_health_health_get"))
+    path = tmp_path / "openapi.json"
+    path.write_text(json.dumps(committed), encoding="utf-8")
+    assert mod["compare_with_committed"](str(path), live) == 1
+
+
+def test_missing_committed_file_is_an_error_not_a_pass(tmp_path):
+    """বাংলা: ফাইল নেই মানে "পাস" নয় — তুলনা করার কিছুই নেই, তাই fail-closed।"""
+    mod = _module()
+    assert mod["compare_with_committed"](str(tmp_path / "absent.json"), _spec()) == 1
+
+
+def test_the_operations_helper_ignores_parameters_and_summary_keys():
+    """বাংলা: `parameters`/`summary` ভাই path-item-এর ভাইব্রেট, operation নয়।"""
+    mod = _module()
+    spec = {
+        "paths": {
+            "/x": {
+                "parameters": [{"name": "q"}],
+                "summary": "not an operation",
+                "GET": {"operationId": "x_get"},
+                "post": {"operationId": "x_post"},
+            }
+        }
+    }
+    assert mod["_operations"](spec) == {("/x", "GET"): "x_get", ("/x", "POST"): "x_post"}

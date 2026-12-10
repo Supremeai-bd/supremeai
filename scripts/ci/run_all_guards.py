@@ -117,6 +117,10 @@ GUARDS: list[list[str]] = [
     ["python", "scripts/ci/label_usage_audit.py", "--unused"],
     # বাংলা (#2049): "ক্যানন পড়ো, retired ভুলে যাও" — hold-শর্তে দুই নামই থাকতেই হবে।
     ["python", "scripts/ci/label_read_completeness_guard.py", "--check"],
+    # বাংলা (#2080): committed `core/openapi.json` কোডের চেয়ে পিছিয়ে পড়লে ধরা পড়বে।
+    # আগে `validate_openapi.py` কোথাও CI-তে চলত না, তাই ২৭৭টি operation নিখোঁজ ছিল।
+    ["python", "scripts/ci/openapi_spec_parity_guard.py", "--self-test"],
+    ["python", "scripts/ci/openapi_spec_parity_guard.py", "--check"],
     ["python", "scripts/ci/radar_index_freshness_guard.py", "--check"],
     ["python", "scripts/ci/verdict_plane_age_guard.py", "--self-test"],
     ["python", "scripts/agents/check_loop_contract_parity.py"],
