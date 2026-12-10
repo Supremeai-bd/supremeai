@@ -564,6 +564,17 @@ def _is_safe_fetch_url(target: str) -> bool:
 async def web_fetch(url: str, max_chars: int = 8000) -> str:
     """Fetch a web page's text content (read-only research, SSRF-guarded on every hop)."""
     current = (url or "").strip()
+    # বাংলা (#1990): advisory threat-feed gate সবার আগে — cheap membership,
+    # কোনো DNS নয় (জানা-খারাপ হোস্ট রিজল্ভই করা হয় না); ফিড অপ্রাপ্য হলে
+    # fail-open ("অজানা" → চলতেই থাকে)। তারপর SSRF গেট।
+    from core.security.url_threat_feed import ensure_fresh_async, is_known_threat
+
+    await ensure_fresh_async()
+    if is_known_threat(current):
+        return (
+            "Refused: URL matches a known malware/phishing threat feed "
+            "(URLhaus/OpenPhish) — advisory block."
+        )
     if not _is_safe_fetch_url(current):
         return "Refused: URL is disallowed by security policy (non-http(s) or internal/private target)."
     try:
@@ -582,6 +593,11 @@ async def web_fetch(url: str, max_chars: int = 8000) -> str:
                     current = urljoin(current, str(loc))
                     if not _is_safe_fetch_url(current):
                         return "Refused: redirect target blocked by SSRF security policy."
+                    if is_known_threat(current):
+                        return (
+                            "Refused: redirect target matches a known malware/phishing "
+                            "threat feed — advisory block."
+                        )
                     continue
                 resp.raise_for_status()
                 return (resp.text or "")[: int(max_chars)]

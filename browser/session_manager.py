@@ -77,7 +77,12 @@ async def _default_session_factory(provider: str, session_id: str) -> dict[str, 
     code paths, and a synchronous browser launch inside them would block the
     whole event loop.
     """
-    from playwright.async_api import async_playwright
+    # #1997: patchright first (API-identical undetected drop-in, closes the
+    # Runtime.enable fingerprint leak); plain playwright is the fallback.
+    try:
+        from patchright.async_api import async_playwright
+    except ImportError:
+        from playwright.async_api import async_playwright
 
     profile = automation_profile_dir()
     os.makedirs(profile, exist_ok=True)

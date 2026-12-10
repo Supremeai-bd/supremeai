@@ -82,6 +82,95 @@ def _retrieved_unverified(claim: str, sources: list[str], method: str) -> dict:
     }
 
 
+# --- claim-specific support (#1931): retrieval ≠ verification ---
+# Conservative entailment-lite: a hit only verifies when its TEXT covers the
+# claim's content tokens (plus digit anchors) — bare URLs, titles of unrelated
+# pages, or shared-word different-subject text never pass. Negated claims are
+# never auto-verified (a naive word-pair contradiction heuristic, PR #961,
+# false-positives on quotes and different subjects — rejected outright).
+_STOPWORDS = frozenset(
+    {
+        "a", "an", "the", "is", "are", "was", "were", "be", "been", "being",
+        "of", "in", "on", "at", "to", "for", "with", "and", "or", "but",
+        "it", "its", "this", "that", "these", "those", "as", "by", "from",
+        "into", "than", "then", "there", "here", "so", "if", "because",
+    }
+)
+_NEGATIONS = frozenset(
+    {
+        "not", "no", "never", "none", "nothing", "neither", "nor", "without",
+        "cannot", "cant", "dont", "doesnt", "didnt", "isnt", "arent", "wasnt",
+        "werent", "hasnt", "havent", "hadnt", "wont", "wouldnt", "shouldnt",
+        "couldnt", "aint",
+    }
+)
+# Single-word claims are too weak to auto-verify; coverage must be high.
+_MIN_CLAIM_TOKENS = 2
+_MIN_COVERAGE = 0.85
+
+
+def _content_tokens(text: str) -> list[str]:
+    return [
+        w
+        for w in re.findall(r"[^\W_]+", (text or "").lower())
+        if w not in _STOPWORDS
+    ]
+
+
+def _establish_support(
+    claim: str, evidences: list[tuple[str, str]]
+) -> tuple[list[str], float]:
+    """Return (supporting_urls, confidence) for claim-specific evidence.
+
+    Honest bounds: confidence scales with coverage and is capped below 1.0 —
+    this is textual support, not proof.
+    """
+    claim_tokens = _content_tokens(claim)
+    if len(claim_tokens) < _MIN_CLAIM_TOKENS:
+        return [], 0.0
+    if any(t in _NEGATIONS for t in claim_tokens):
+        return [], 0.0  # negated claims need real entailment, never auto-verify
+    claim_set = set(claim_tokens)
+    claim_numbers = {t for t in claim_set if t.isdigit()}
+    supporting: list[str] = []
+    best = 0.0
+    for url, text in evidences:
+        if not text or not str(text).strip():
+            continue
+        ev_tokens = set(_content_tokens(str(text)))
+        if not ev_tokens:
+            continue
+        if claim_numbers and not claim_numbers <= ev_tokens:
+            continue  # digit anchors (dates, counts) must all appear
+        coverage = len(claim_set & ev_tokens) / len(claim_set)
+        if coverage >= _MIN_COVERAGE:
+            if url:
+                supporting.append(url)
+            best = max(best, coverage)
+    if not supporting:
+        return [], 0.0
+    confidence = round(min(0.9, 0.55 + 0.35 * best), 2)
+    return supporting, confidence
+
+
+def _supported_result(
+    claim: str,
+    sources: list[str],
+    supporting: list[str],
+    confidence: float,
+    method: str,
+) -> dict:
+    return {
+        "claim": claim,
+        "is_verified": True,
+        "confidence": confidence,
+        "sources": sources,
+        "supporting_sources": supporting,
+        "evidence_status": "supported_by_evidence",
+        "method": method,
+    }
+
+
 class FactualVerifier:
     def __init__(self):
         self.search_engines = ["duckduckgo"]
@@ -101,6 +190,24 @@ class FactualVerifier:
             )
             self.local_rag = None
 
+    @staticmethod
+    def _evaluate_rag_matches(claim: str, matches: list[dict]) -> dict:
+        sources = [m.get("title") for m in matches[:3] if m.get("title")]
+        evidences = [
+            (
+                m.get("title") or "",
+                " ".join(
+                    str(m.get(k) or "")
+                    for k in ("snippet", "text", "content", "body", "title")
+                ),
+            )
+            for m in matches[:3]
+        ]
+        supporting, confidence = _establish_support(claim, evidences)
+        if supporting:
+            return _supported_result(claim, sources, supporting, confidence, "local_rag")
+        return _retrieved_unverified(claim, sources, "local_rag")
+
     def verify_with_local_rag(self, claim: str) -> dict:
         if self.local_rag is None:
             return {
@@ -113,10 +220,8 @@ class FactualVerifier:
         try:
             rag_result = self.local_rag.semantic_search(claim)
             matches = rag_result.get("matches", [])
-
             if matches:
-                sources = [m.get("title") for m in matches[:3] if m.get("title")]
-                return _retrieved_unverified(claim, sources, "local_rag")
+                return self._evaluate_rag_matches(claim, matches)
             return {
                 "claim": claim,
                 "is_verified": False,
@@ -138,19 +243,33 @@ class FactualVerifier:
         # If _ddgs mock or instance is provided by test or runtime
         if self._ddgs is not None:
             try:
-                results = self._ddgs.text(claim, max_results=3)
-                first = next(iter(results))
-                href = first.get("href") or first.get("url") or ""
-                return _retrieved_unverified(claim, [href] if href else [], "duckduckgo_ddgs")
-            except StopIteration:
-                return {
-                    "claim": claim,
-                    "is_verified": False,
-                    "confidence": 0.0,
-                    "sources": [],
-                    "supporting_sources": [],
-                    "method": "duckduckgo_no_results",
-                }
+                results = list(self._ddgs.text(claim, max_results=3))
+                if not results:
+                    return {
+                        "claim": claim,
+                        "is_verified": False,
+                        "confidence": 0.0,
+                        "sources": [],
+                        "supporting_sources": [],
+                        "method": "duckduckgo_no_results",
+                    }
+                hrefs: list[str] = []
+                evidences: list[tuple[str, str]] = []
+                for item in results:
+                    href = item.get("href") or item.get("url") or ""
+                    if href:
+                        hrefs.append(href)
+                    text = " ".join(
+                        str(item.get(k) or "")
+                        for k in ("title", "body", "snippet", "description")
+                    )
+                    evidences.append((href, text))
+                supporting, confidence = _establish_support(claim, evidences)
+                if supporting:
+                    return _supported_result(
+                        claim, hrefs, supporting, confidence, "duckduckgo_ddgs"
+                    )
+                return _retrieved_unverified(claim, hrefs, "duckduckgo_ddgs")
             except Exception as e:
                 logger.warning(f"_ddgs search failed: {e}")
 
@@ -166,6 +285,18 @@ class FactualVerifier:
                     for r in ddg_results
                     if (r.get("href") or r.get("url"))
                 ]
+                evidences = [
+                    (
+                        r.get("href") or r.get("url") or "",
+                        f"{r.get('title') or ''} {r.get('body') or ''}".strip(),
+                    )
+                    for r in ddg_results
+                ]
+                supporting, confidence = _establish_support(claim, evidences)
+                if supporting:
+                    return _supported_result(
+                        claim, sources, supporting, confidence, "duckduckgo_ddgs"
+                    )
                 return _retrieved_unverified(claim, sources, "duckduckgo_ddgs")
         except Exception as e:
             logger.warning(f"DDGS web search failed: {e}")
@@ -176,8 +307,7 @@ class FactualVerifier:
                 rag_result = self.local_rag.semantic_search(claim)
                 matches = rag_result.get("matches", [])
                 if matches:
-                    sources = [m.get("title") for m in matches[:3] if m.get("title")]
-                    return _retrieved_unverified(claim, sources, "local_rag")
+                    return self._evaluate_rag_matches(claim, matches)
             except Exception as e:
                 logger.warning(f"RAG search failed in verify_with_web_search: {e}")
 
@@ -190,7 +320,20 @@ class FactualVerifier:
                     data = response.json()
                     if data.get("AbstractText"):
                         src = data.get("AbstractURL", "")
-                        return _retrieved_unverified(claim, [src] if src else [], "duckduckgo_api")
+                        supporting, confidence = _establish_support(
+                            claim, [(src, data.get("AbstractText", ""))]
+                        )
+                        if supporting:
+                            return _supported_result(
+                                claim,
+                                [src] if src else [],
+                                supporting,
+                                confidence,
+                                "duckduckgo_api",
+                            )
+                        return _retrieved_unverified(
+                            claim, [src] if src else [], "duckduckgo_api"
+                        )
         except Exception as e:
             logger.warning(f"Web search failed for claim: {claim[:50]}... error: {e}")
 
