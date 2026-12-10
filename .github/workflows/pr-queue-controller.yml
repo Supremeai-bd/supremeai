@@ -227,6 +227,8 @@ jobs:
         # শুধু pull_request-event run land করে (dispatch নয়, #2024); লাল run-এর auto-rerun নয়। একই head-এ
         # PR Verification সবুজ ও base বর্তমান হলে শুধু `PR Landing Decision` job (+dependents) rerun;
         # head কেবল WAITING run পেলে (full CI কখনো চলেনি) বা base পুরোনো হলে আগের মতো পুরো run।
+        # Approve নিজে rerun করে না — Rank 1 না হওয়া পর্যন্ত কিছু নয়; এই label-ই সেই মুহূর্ত। landing শেষ কিন্তু
+        # লেজের job (owner hold/warning-summary) চলমান হলে সীমিত অপেক্ষা; আসল চলমান CI-তে অপেক্ষা নয়।
         run: python3 scripts/ci/queue_landing_hold.py --repo "$REPO" --pr "$PR_NUMBER" --head-sha "$HEAD_SHA"
 
   ci-after-base-retarget:
