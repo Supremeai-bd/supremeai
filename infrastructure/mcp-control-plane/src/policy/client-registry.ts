@@ -231,6 +231,35 @@ export function changeClientProvider(id: string, provider: string, tenantId?: st
   return sanitize(client);
 }
 
+/** Rename a stable slot identity without changing its durable registry id. */
+export function changeClientName(id: string, name: string, tenantId?: string) {
+  const client = clients.get(id);
+  assertTenantScope(client, tenantId);
+  if (!client || !id.startsWith(SLOT_ID_PREFIX) || client.provider !== "slot" || client.status === "revoked" || client.status === "expired") return undefined;
+  const cleanName = name.trim();
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(cleanName)) {
+    throw new Error("stable identity name must match ^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$");
+  }
+  const duplicate = [...clients.values()].some(
+    (candidate) => candidate.id !== id && candidate.id.startsWith(SLOT_ID_PREFIX) &&
+      candidate.provider === "slot" && candidate.name === cleanName,
+  );
+  if (duplicate) throw new Error(`Stable identity '${cleanName}' is already registered`);
+  client.name = cleanName;
+  client.updatedAt = new Date().toISOString();
+  persist();
+  return sanitize(client);
+}
+
+/** Exact lookup for path-bound stable identities; ambiguous legacy rows fail closed. */
+export function getStableClientByName(name: string): ExternalClient | undefined {
+  const matches = [...clients.values()].filter(
+    (client) => client.id.startsWith(SLOT_ID_PREFIX) && client.provider === "slot" && client.name === name,
+  );
+  if (matches.length !== 1) return undefined;
+  return sanitize(matches[0]!);
+}
+
 /**
  * Tool Exposure Policy: set (or clear with `null`) a client's curated
  * discovery profile. Visibility-only — the call path stays RBAC-gated.
