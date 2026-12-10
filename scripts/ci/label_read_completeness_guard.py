@@ -109,7 +109,10 @@ def run_self_test(policy: Policy) -> int:
     failures: list[str] = []
     retired = "queue:needs-owner-review"
     canon = policy.canonical(retired)
-    assert canon == "hold:owner-review", canon
+    # বাংলা: assert নয় — `python -O`-এ assert মুছে যায় আর self-test নীরবে সবুজ হতো (bandit B101)।
+    if canon != "hold:owner-review":
+        print(f"❌ retired {retired!r} resolves to {canon!r}, not 'hold:owner-review'", file=sys.stderr)
+        return 1
 
     with tempfile.TemporaryDirectory() as tmp:
         wf = Path(tmp) / "x.yml"

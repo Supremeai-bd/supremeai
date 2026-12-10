@@ -5,17 +5,110 @@
  * The auth / step-up / CORS gate still runs in http_server.ts BEFORE any of these
  * handlers; each handler returns true when it wrote the response, false to fall through.
  */
-import { ROLE_LADDER } from "../policy/roles.js";
+import { isLadderRole, ROLE_LADDER, type LadderRole } from "../policy/roles.js";
 import { recordSlotAudit } from "../policy/slot-audit.js";
 import { withTimestamp } from "../lib/timestamps.js";
-import { approveClient, changeClientProfile, changeClientProvider, changeClientRole, clientCredentialId, defaultClientScopes, listClients, registerClient, revokeClient, rotateClient } from "../policy/client-registry.js";
+import { approveClient, changeClientName, changeClientProfile, changeClientProvider, changeClientRole, clientCredentialId, defaultClientScopes, getClient, listClients, registerClient, revokeClient, rotateClient, SLOT_ID_PREFIX } from "../policy/client-registry.js";
+import { provisionSlot } from "../policy/slot-verification.js";
 import { clientIpFor } from "../policy/auto-register.js";
 import { isValidToolProfile } from "../policy/tool-visibility.js";
 import { listTenants } from "../tenancy/tenant.registry.js";
-import { type RouteContext, readUtf8Body } from "./common.js";
+import { type RouteContext, readUtf8Body, readJsonObjectBody, requireTrimmedName } from "./common.js";
+
+/** বাংলা: `/clients` ও `/agent-identities` — দুটো POST-ই একই body-আকার নেয়।
+ *  এই ভ্যালিডেশন একবারই লেখা থাকে যাতে দুটো route আলাদা করে drift না করে
+ *  (jscpd exact-clone guard ঠিক এই ডুপ্লিকেশনটাই ধরেছিল)। */
+function parseAgentIdentityInput(body: string): { input: Record<string, unknown>; name: string; role: LadderRole } {
+  const input = readJsonObjectBody(body);
+  const name = requireTrimmedName(input);
+  if (!isLadderRole(input.role)) {
+    throw new Error(`role must be one of: ${ROLE_LADDER.join(", ")}`);
+  }
+  return { input, name, role: input.role };
+}
+
+/** বাংলা: টেন্যান্ট-স্কোপ — গ্লোবাল অ্যাডমিন ছাড়া কেউ অন্যের টেন্যান্টে তৈরি করতে পারে না। */
+function scopedTargetTenant(input: Record<string, unknown>, isGlobalAdmin: boolean, tenantId: string): string {
+  return isGlobalAdmin
+    ? (typeof input.tenantId === "string" && input.tenantId ? input.tenantId : "tenant_default")
+    : tenantId;
+}
 
 export async function handleClientRoutes(ctx: RouteContext): Promise<boolean> {
-  const { req, res, url, role, client, tenantId, isGlobalAdmin } = ctx;
+  const { req, res, url, pathname, role, client, tenantId, isGlobalAdmin } = ctx;
+  if (pathname === "/agent-identities" && req.method === "GET") {
+    const scope = isGlobalAdmin ? "*" : tenantId;
+    const identities = listClients(scope).filter((entry) => entry.id.startsWith(SLOT_ID_PREFIX) && entry.provider === "slot");
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify(withTimestamp({ identities })));
+    return true;
+  }
+
+  if (pathname === "/agent-identities" && req.method === "POST") {
+    readUtf8Body(req, (body) => {
+      try {
+        const { input, name, role } = parseAgentIdentityInput(body);
+        const targetTenant = scopedTargetTenant(input, isGlobalAdmin, tenantId);
+        const created = provisionSlot({
+          name,
+          role,
+          tenantId: targetTenant,
+          provider: "slot",
+          protocol: "streamable-http",
+        });
+        recordSlotAudit({ slotId: created.slot.id, credentialId: clientCredentialId(created.slot.id), role: created.slot.role,
+          operation: "admin", tool: "POST /agent-identities", outcome: "allowed", clientIp: clientIpFor(req), tenantId: targetTenant });
+        res.writeHead(201, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        res.end(JSON.stringify(withTimestamp({ identity: created.slot, credential: created.credential, approvalRequired: true })));
+      } catch (error: any) { res.writeHead(400, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: error.message })); }
+    });
+    return true;
+  }
+
+  if (pathname.startsWith("/agent-identities/") && req.method === "PATCH") {
+    const id = pathname.slice("/agent-identities/".length);
+    const scope = isGlobalAdmin ? "*" : tenantId;
+    readUtf8Body(req, (body) => {
+      try {
+        const input = JSON.parse(body || "{}");
+        const existing = getClient(id);
+        if (!id.startsWith(SLOT_ID_PREFIX) || !existing || existing.provider !== "slot" || (scope !== "*" && existing.tenantId !== scope)) {
+          throw new Error("Registered agent identity not found");
+        }
+        const hasRole = typeof input.role === "string";
+        const hasName = typeof input.name === "string";
+        if (hasRole === hasName) throw new Error("Provide exactly one of 'role' or 'name'");
+        let updated;
+        if (hasRole) {
+          if (!(ROLE_LADDER as readonly string[]).includes(input.role)) throw new Error(`role must be one of: ${ROLE_LADDER.join(", ")}`);
+          updated = changeClientRole(id, input.role, scope);
+        } else if (hasName) {
+          updated = changeClientName(id, input.name, scope);
+        }
+        if (!updated) throw new Error("Registered agent identity not found or inactive");
+        recordSlotAudit({ slotId: id, credentialId: clientCredentialId(id), role: updated.role, operation: "admin",
+          tool: hasRole ? "PATCH /agent-identities (role)" : "PATCH /agent-identities (name)", outcome: "allowed",
+          clientIp: clientIpFor(req), tenantId: updated.tenantId });
+        res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        res.end(JSON.stringify(withTimestamp(updated)));
+      } catch (error: any) { res.writeHead(400, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: error.message })); }
+    });
+    return true;
+  }
+
+  if (pathname.startsWith("/agent-identities/") && req.method === "DELETE") {
+    const id = pathname.slice("/agent-identities/".length);
+    const scope = isGlobalAdmin ? "*" : tenantId;
+    const existing = listClients(scope).find((entry) => entry.id === id && entry.provider === "slot");
+    const revoked = Boolean(existing && id.startsWith(SLOT_ID_PREFIX) && revokeClient(id, scope));
+    recordSlotAudit({ slotId: id, credentialId: clientCredentialId(id), role: existing?.role, operation: "admin",
+      tool: "DELETE /agent-identities", outcome: revoked ? "allowed" : "denied",
+      reason: revoked ? undefined : "identity-not-found", clientIp: clientIpFor(req), tenantId: existing?.tenantId ?? tenantId });
+    res.writeHead(revoked ? 200 : 404, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify(withTimestamp({ id, revoked })));
+    return true;
+  }
+
   if (url === "/clients" && req.method === "GET") {
     const scope = isGlobalAdmin ? "*" : tenantId;
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
@@ -26,21 +119,17 @@ export async function handleClientRoutes(ctx: RouteContext): Promise<boolean> {
   if (url === "/clients" && req.method === "POST") {
     readUtf8Body(req, (body) => {
       try {
-        const input = JSON.parse(body || "{}");
-        if (typeof input.name !== "string" || !input.name.trim()) throw new Error("name is required");
         // Audit fix 2026-12-07: ৪-স্তর ল্যাডার SSOT থেকে — আগে admin/supremeadmin
-        // mint-ই করা যেত না (schema ডাকে ৪টা, HTTP দিত ৩টা)।
-        if (!(ROLE_LADDER as readonly string[]).includes(input.role)) {
-          throw new Error(`role must be one of: ${ROLE_LADDER.join(", ")}`);
-        }
+        // mint-ই করা যেত না (schema ডাকে ৪টা, HTTP দিত ৩টা)। ভ্যালিডেশন এখন
+        // `parseAgentIdentityInput`-এ এক জায়গায় (duplicate-clone guard #2086)।
+        const { input, name, role } = parseAgentIdentityInput(body);
         const provider = typeof input.provider === "string" && input.provider.trim() ? input.provider.trim() : "generic";
-        const protocol = ["streamable-http", "sse", "stdio", "custom"].includes(input.protocol) ? input.protocol : "streamable-http";
+        const protocols = ["streamable-http", "sse", "stdio", "custom"] as const;
+        const protocol = protocols.find((value) => value === input.protocol) ?? "streamable-http";
         // Tenant isolation: client токен создаётся в tenant вызывающего.
-        const targetTenant = isGlobalAdmin
-          ? (typeof input.tenantId === "string" && input.tenantId ? input.tenantId : "tenant_default")
-          : tenantId;
+        const targetTenant = scopedTargetTenant(input, isGlobalAdmin, tenantId);
         const toolProfile = isValidToolProfile(input.toolProfile) ? input.toolProfile : undefined;
-        const result = registerClient(input.name.trim(), input.role, input.scopes ?? defaultClientScopes(input.role), input.expiresAt, provider, protocol, targetTenant, undefined, toolProfile);
+        const result = registerClient(name, role, (input.scopes as string[] | undefined) ?? defaultClientScopes(role), input.expiresAt as string | undefined, provider, protocol, targetTenant, undefined, toolProfile);
         // Audit fix 2026-12-07: "কে কাকে কোন role-এ বানালো" — append-only প্রমাণ।
         recordSlotAudit({
           slotId: result.client.id,
