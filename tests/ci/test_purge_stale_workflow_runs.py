@@ -11,6 +11,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "ops"))
+from workflow_split_support import unified_jobs  # noqa: E402 — unified umbrella + _ci-*.yml অংশ (একই রান)
 _spec = importlib.util.spec_from_file_location("purge_runs", ROOT / "scripts/ci/purge_stale_workflow_runs.py")
 purge = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(purge)
@@ -132,9 +133,8 @@ def test_immediate_budget_and_full_budget_do_not_cut_newest_failure_floor():
 
 def test_single_janitor_covers_both_repos_without_duplicate_backup():
     """বাংলা (#1372): পাবলিকের log cleanup বাদ নয়; একক owner ও per-repo writer lock।"""
-    import yaml
 
-    jobs = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text())["jobs"]
+    jobs = unified_jobs()
     job = jobs["cleanup-pipeline-logs"]
     assert job["strategy"]["matrix"]["repo"] == [
         "Supremeai-bd/supremeai", "Supremeai-bd/supremeai-public"]
