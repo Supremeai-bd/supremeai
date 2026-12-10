@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -88,3 +89,60 @@ def test_plain_title_edits_run_nothing_else():
     summary = jobs["warning-summary"]
     assert "github.event.action != 'edited'" in summary["if"] and "ci-after-base-retarget" in summary["needs"]
     assert json.dumps(summary["if"]).startswith('"always() && ')
+
+
+COMPLETION_FAKE = """
+import json, os, sys
+a = sys.argv[1:]
+log = open(os.environ['CALL_LOG'], 'a')
+if a[:2] == ['api', '-X']:
+    log.write('POST ' + a[3] + '\\n'); sys.exit(0)
+if a[:1] == ['api']:
+    print('1'); sys.exit(0)
+if a[:2] == ['run', 'view']:
+    import subprocess  # real jq over the fixture jobs: the workflow's own filter is exercised
+    jq = a[a.index('--jq') + 1]
+    out = subprocess.run(['jq', '-r', jq], input=json.dumps({'jobs': json.loads(os.environ['JOBS'])}),
+                         capture_output=True, text=True, check=True).stdout
+    sys.stdout.write(out); sys.exit(0)
+if a[:2] == ['pr', 'list']:
+    print(os.environ['RANK_SHA']); sys.exit(0)
+if a[:2] == ['run', 'rerun']:
+    log.write('FULL\\n'); sys.exit(0)
+log.write('UNEXPECTED ' + ' '.join(a) + '\\n')
+"""
+
+
+def _completion(tmp_path, jobs, rank_sha=HEAD):
+    # বাংলা: jq GitHub runner-এ preinstalled; না থাকলে লাল (skip নয় — test_guard_gate নতুন skip নিষেধ করে)।
+    assert shutil.which("jq"), "jq is required: the workflow's own jq filter is what this test exercises"
+    job = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]["wake-rank1-if-skipped"]
+    fake = tmp_path / "gh"
+    fake.write_text("#!" + sys.executable + "\n" + COMPLETION_FAKE)
+    fake.chmod(0o755)
+    log = tmp_path / "calls"
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "CALL_LOG": str(log), "RUN_ATTEMPT": "1",
+           "RUN_ID": "7", "HEAD_SHA": HEAD, "RANK_SHA": rank_sha, "REPO": "fixture/repo",
+           "JOBS": json.dumps(jobs), "CAN_CONSOLIDATE": "false"}
+    subprocess.run(["bash", "-euo", "pipefail", "-c", job["steps"][0]["run"]], env=env, check=True,
+                   capture_output=True, text=True, timeout=10)
+    return log.read_text().split("\n")[:-1] if log.exists() else []
+
+
+def _jobs(verify="success", landing="success", merge="skipped"):
+    jobs = [{"name": "PR Verification", "conclusion": verify, "databaseId": 1},
+            {"name": "PR Landing Decision", "conclusion": landing, "databaseId": 42}]
+    return jobs + ([{"name": "Merge Verified PR", "conclusion": merge, "databaseId": 3}] if merge else [])
+
+
+def test_completed_green_rank1_run_with_skipped_merge_reruns_only_landing(tmp_path):
+    """বাংলা: hold-এর আগেই Approve (hold হয়নি) বা gate-এর সময় Rank-1 ছিল না — শুধু landing, full নয়।"""
+    assert _completion(tmp_path, _jobs()) == ["POST repos/fixture/repo/actions/jobs/42/rerun"]
+
+
+@pytest.mark.parametrize("jobs,rank_sha", [
+    (_jobs(), "b" * 40), (_jobs(), ""), (_jobs(merge="success"), HEAD), (_jobs(merge=None), HEAD), (_jobs(landing="failure"), HEAD),
+    (_jobs(verify="failure", landing="skipped"), HEAD),
+])
+def test_completion_waker_leaves_non_rank1_merged_or_red_runs_alone(tmp_path, jobs, rank_sha):
+    assert _completion(tmp_path, jobs, rank_sha) == []
