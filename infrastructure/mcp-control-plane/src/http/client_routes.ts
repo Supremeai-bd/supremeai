@@ -8,14 +8,94 @@
 import { ROLE_LADDER } from "../policy/roles.js";
 import { recordSlotAudit } from "../policy/slot-audit.js";
 import { withTimestamp } from "../lib/timestamps.js";
-import { approveClient, changeClientProfile, changeClientProvider, changeClientRole, clientCredentialId, defaultClientScopes, listClients, registerClient, revokeClient, rotateClient } from "../policy/client-registry.js";
+import { approveClient, changeClientName, changeClientProfile, changeClientProvider, changeClientRole, clientCredentialId, defaultClientScopes, getClient, listClients, registerClient, revokeClient, rotateClient, SLOT_ID_PREFIX } from "../policy/client-registry.js";
+import { provisionSlot } from "../policy/slot-verification.js";
 import { clientIpFor } from "../policy/auto-register.js";
 import { isValidToolProfile } from "../policy/tool-visibility.js";
 import { listTenants } from "../tenancy/tenant.registry.js";
 import { type RouteContext, readUtf8Body } from "./common.js";
 
 export async function handleClientRoutes(ctx: RouteContext): Promise<boolean> {
-  const { req, res, url, role, client, tenantId, isGlobalAdmin } = ctx;
+  const { req, res, url, pathname, role, client, tenantId, isGlobalAdmin } = ctx;
+  if (pathname === "/agent-identities" && req.method === "GET") {
+    const scope = isGlobalAdmin ? "*" : tenantId;
+    const identities = listClients(scope).filter((entry) => entry.id.startsWith(SLOT_ID_PREFIX) && entry.provider === "slot");
+    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify(withTimestamp({ identities })));
+    return true;
+  }
+
+  if (pathname === "/agent-identities" && req.method === "POST") {
+    readUtf8Body(req, (body) => {
+      try {
+        const input = JSON.parse(body || "{}");
+        if (typeof input.name !== "string" || !input.name.trim()) throw new Error("name is required");
+        if (!(ROLE_LADDER as readonly string[]).includes(input.role)) {
+          throw new Error(`role must be one of: ${ROLE_LADDER.join(", ")}`);
+        }
+        const targetTenant = isGlobalAdmin
+          ? (typeof input.tenantId === "string" && input.tenantId ? input.tenantId : "tenant_default")
+          : tenantId;
+        const created = provisionSlot({
+          name: input.name.trim(),
+          role: input.role,
+          tenantId: targetTenant,
+          provider: "slot",
+          protocol: "streamable-http",
+        });
+        recordSlotAudit({ slotId: created.slot.id, credentialId: clientCredentialId(created.slot.id), role: created.slot.role,
+          operation: "admin", tool: "POST /agent-identities", outcome: "allowed", clientIp: clientIpFor(req), tenantId: targetTenant });
+        res.writeHead(201, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        res.end(JSON.stringify(withTimestamp({ identity: created.slot, credential: created.credential, approvalRequired: true })));
+      } catch (error: any) { res.writeHead(400, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: error.message })); }
+    });
+    return true;
+  }
+
+  if (pathname.startsWith("/agent-identities/") && req.method === "PATCH") {
+    const id = pathname.slice("/agent-identities/".length);
+    const scope = isGlobalAdmin ? "*" : tenantId;
+    readUtf8Body(req, (body) => {
+      try {
+        const input = JSON.parse(body || "{}");
+        const existing = getClient(id);
+        if (!id.startsWith(SLOT_ID_PREFIX) || !existing || existing.provider !== "slot" || (scope !== "*" && existing.tenantId !== scope)) {
+          throw new Error("Registered agent identity not found");
+        }
+        const hasRole = typeof input.role === "string";
+        const hasName = typeof input.name === "string";
+        if (hasRole === hasName) throw new Error("Provide exactly one of 'role' or 'name'");
+        let updated;
+        if (hasRole) {
+          if (!(ROLE_LADDER as readonly string[]).includes(input.role)) throw new Error(`role must be one of: ${ROLE_LADDER.join(", ")}`);
+          updated = changeClientRole(id, input.role, scope);
+        } else if (hasName) {
+          updated = changeClientName(id, input.name, scope);
+        }
+        if (!updated) throw new Error("Registered agent identity not found or inactive");
+        recordSlotAudit({ slotId: id, credentialId: clientCredentialId(id), role: updated.role, operation: "admin",
+          tool: hasRole ? "PATCH /agent-identities (role)" : "PATCH /agent-identities (name)", outcome: "allowed",
+          clientIp: clientIpFor(req), tenantId: updated.tenantId });
+        res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        res.end(JSON.stringify(withTimestamp(updated)));
+      } catch (error: any) { res.writeHead(400, { "Content-Type": "application/json" }); res.end(JSON.stringify({ error: error.message })); }
+    });
+    return true;
+  }
+
+  if (pathname.startsWith("/agent-identities/") && req.method === "DELETE") {
+    const id = pathname.slice("/agent-identities/".length);
+    const scope = isGlobalAdmin ? "*" : tenantId;
+    const existing = listClients(scope).find((entry) => entry.id === id && entry.provider === "slot");
+    const revoked = Boolean(existing && id.startsWith(SLOT_ID_PREFIX) && revokeClient(id, scope));
+    recordSlotAudit({ slotId: id, credentialId: clientCredentialId(id), role: existing?.role, operation: "admin",
+      tool: "DELETE /agent-identities", outcome: revoked ? "allowed" : "denied",
+      reason: revoked ? undefined : "identity-not-found", clientIp: clientIpFor(req), tenantId: existing?.tenantId ?? tenantId });
+    res.writeHead(revoked ? 200 : 404, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    res.end(JSON.stringify(withTimestamp({ id, revoked })));
+    return true;
+  }
+
   if (url === "/clients" && req.method === "GET") {
     const scope = isGlobalAdmin ? "*" : tenantId;
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
