@@ -612,4 +612,3 @@ def test_unknown_metadata_cannot_replace_a_known_failure_in_the_ten_run_floor():
     rows = [_run(i, "failure", age_h=72 + i) for i in range(1, 12)]
     rows[0].pop("updated_at")
     assert purge.select_deletions(rows, NOW) == []
-

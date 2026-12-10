@@ -1188,9 +1188,13 @@ jobs:
   # সাথে সাথে `queue:needs-fix` বসে — পরের sync-এর অপেক্ষা নয়। cancel-on-tier1-fail শুধু
   # Tier 1 দেখে; এই job heavy জবগুলো দেখে একই label sync করে (run তখন শেষের পথে, cancel দরকার নেই)।
   sync-needs-fix-on-heavy-fail:
-    name: "Sync queue:needs-fix on Heavy CI Failure"
+    name: "Sync queue:needs-fix on CI Failure"
+    # বাংলা (২০২৬-১২-১০, #2040): আগে শুধু Heavy/CodeQL লাল হলে resync — `PR Verification` বা `PR Landing
+    # Decision` লাল হলে PR পরের main push পর্যন্ত Rank 1-এ আটকে থাকত, পুরো queue থামত। এখন যেকোনো
+    # required verdict লাল হলেই live resync; needs-fix হবে কিনা সেই সিদ্ধান্ত queue SSOT-এর (stale-base ছাড়)।
     if: always() && github.event_name == 'pull_request' && contains(join(needs.*.result, ','), 'failure')
-    needs: [codeql, render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback, render-heavy-gate-emergency, local-failure-cloud-rerun]
+    needs: [codeql, render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback, render-heavy-gate-emergency, local-failure-cloud-rerun,
+            verify-pr, ai-evaluate-and-approve]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
@@ -1218,7 +1222,7 @@ jobs:
           app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
           pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
           fallback_token: ${{ github.token }}
-      - name: Sync queue:needs-fix label on heavy failure
+      - name: Sync queue:needs-fix label on CI failure
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
         run: |

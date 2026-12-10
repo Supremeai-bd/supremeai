@@ -44,3 +44,11 @@ if sys.argv[1:3] == ["pr", "view"]:
     history = [json.loads(line) for line in calls.read_text().splitlines()]
     assert ["pr", "view"] == history[0][:2]
     assert not any(c[:2] == ["pr", "update-branch"] for c in history)
+
+
+def test_any_red_required_verdict_resyncs_the_queue_so_rank1_never_sticks():
+    """বাংলা (#2040): Landing Decision লাল কিন্তু PR পরের main push পর্যন্ত Rank 1-এ — queue থেমে ছিল।"""
+    job = JOBS["sync-needs-fix-on-heavy-fail"]
+    assert {"verify-pr", "ai-evaluate-and-approve", "codeql", "render-heavy-gate-fallback"} <= set(job["needs"])
+    assert job["if"].startswith("always()") and "'failure'" in job["if"]
+    assert "sync_pr_queue_labels.py --live-queue" in job["steps"][-1]["run"]
