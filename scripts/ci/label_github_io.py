@@ -54,7 +54,7 @@ def fetch_open_items(repo: str, *, timeout: int = 120) -> list[dict]:
 
 def add_label(repo: str, number: int, label: str, *, timeout: int = 60) -> None:
     """বাংলা: একটি লেবেল যোগ — ব্যর্থ হলে raise (নীরব নয়)।"""
-    result = subprocess.run(  # nosec B603
+    result = subprocess.run(  # nosec B603 B607 - static gh list argv, shell=False
         ["gh", "api", "-X", "POST", f"repos/{repo}/issues/{number}/labels", "-f", f"labels[]={label}"],
         capture_output=True, text=True, timeout=timeout, check=False,
     )
@@ -64,7 +64,7 @@ def add_label(repo: str, number: int, label: str, *, timeout: int = 60) -> None:
 
 def remove_label(repo: str, number: int, label: str, *, timeout: int = 60) -> None:
     """বাংলা: একটি লেবেল মোছা — লেবেলটা না থাকলে (404) সেটাই সফল ফলাফল।"""
-    result = subprocess.run(  # nosec B603
+    result = subprocess.run(  # nosec B603 B607 - static gh list argv, shell=False
         ["gh", "api", "-X", "DELETE",
          f"repos/{repo}/issues/{number}/labels/{quote(label, safe='')}"],
         capture_output=True, text=True, timeout=timeout, check=False,
@@ -143,7 +143,7 @@ def remove_all_variants(repo: str, number: int, *names: str) -> list[str]:
     for variant in name_variants(*names):
         try:
             remove_label(repo, number, variant)
-        except Exception:  # noqa: BLE001 - best-effort: একটার ব্যর্থতা অন্যটাকে থামাবে না
+        except Exception:  # noqa: BLE001 # nosec B112 - best-effort: একটার ব্যর্থতা অন্যটাকে থামাবে না; সফলগুলোই ফেরত
             continue
         removed.append(variant)
     return removed

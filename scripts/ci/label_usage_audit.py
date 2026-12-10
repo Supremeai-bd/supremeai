@@ -85,7 +85,8 @@ class Usage:
 def scan_sources(root: Path) -> list[tuple[Path, list[str]]]:
     """বাংলা: রিপোর স্ক্যানযোগ্য ফাইল ও তাদের লাইন (একবারই পড়া)।"""
     files: list[tuple[Path, list[str]]] = []
-    tracked = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True).stdout
+    tracked = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True,  # nosec B603 B607 - static git argv, shell=False
+                             text=True, check=True).stdout
     for relative in tracked.splitlines():
         if not relative.endswith(SCAN_SUFFIXES) or relative in SKIP_PATHS:
             continue
