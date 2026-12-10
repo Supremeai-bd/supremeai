@@ -13,13 +13,14 @@ from typing import Any
 class GitHubAPIError(RuntimeError):
     """বাংলা: log-এ শুধু operation ও HTTP status; response বা token নয়।"""
 
-    def __init__(self, args: tuple[str, ...], stderr: str, reason: str = ""):
+    def __init__(self, args: tuple[str, ...], stderr: str, reason: str = "", status: int | None = None):
         method, endpoint = (args[1], args[2]) if len(args) >= 3 and args[0] == "-X" else ("GET", args[0])
         method = method if method in {"GET", "POST", "PATCH", "PUT", "DELETE"} else "unknown"
         parts = endpoint.split("?", 1)[0].split("/")
         resource = next((name for name in ("labels", "comments", "reviews", "files") if name in parts), "api")
-        status = re.search(r"\(HTTP ([1-5][0-9]{2})\)", stderr)
-        detail = f" status={status[1] if status else 'unknown'}"
+        match = re.search(r"\(HTTP ([1-5][0-9]{2})\)", stderr)
+        code = status or (int(match[1]) if match else None)
+        detail = f" status={code if code else 'unknown'}"
         # বাংলা: HTTP কোড ছাড়া ব্যর্থতা (যেমন timeout) হলে কারণটাই লগে থাকুক — ফাঁকা "unknown" নয়।
         if reason:
             detail += f" reason={reason}"
@@ -29,6 +30,38 @@ class GitHubAPIError(RuntimeError):
 #: বাংলা: শুধু এই সংকেতগুলোই "পথের গোলযোগ" — পুনরায় চেষ্টা করে লাভ আছে।
 #: HTTP 4xx (401/403/404/422) কখনোই এর মধ্যে নয়: ওগুলো নীতি/অনুমতির উত্তর, রিট্রাই করলে
 #: আসল সমস্যাটা ঢাকা পড়ে যায়।
+#: বাংলা: খালি body **সফল** — GitHub 204 (No Content) দেয় DELETE-এ, আর gh তখন
+#: exit 1 করে stderr-এ "unexpected end of JSON input" লেখে। আগে এতে দুই দিকেই ভুল হতো:
+#: `check=False`-এ মিথ্যা সফল (None), `check=True`-এ status=unknown নিয়ে raise — তাই
+#: লেবেল মোছা/হোল্ড-reconcile কখনো কাজ করত না, আর 5xx (যার body-ও খালি) সফল বলে চলে যেত।
+EMPTY_BODY_OK = {204}
+#: বাংলা: সার্ভার-পক্ষের ক্ষণস্থায়ী ব্যর্থতা — একবার retry করা বৈধ (নীতি বাইপাস হয় না)।
+TRANSIENT_STATUS = {500, 502, 503, 504}
+
+
+def strip_headers(stdout: str) -> str:
+    """বাংলা: `gh api --include`-এর আউটপুট থেকে response-body আলাদা করে।"""
+    text = (stdout or "").replace("\r\n", "\n")
+    if not text.startswith("HTTP/"):
+        return text
+    head, _, body = text.partition("\n\n")
+    return body
+
+
+def http_status(stdout: str, stderr: str = "") -> int | None:
+    """বাংলা: আসল HTTP status — সবসময় `--include` হেডার থেকে, stderr থেকে নয়।
+
+    gh 204/5xx-এ stderr একই রকম ("unexpected end of JSON input"), তাই stderr দেখে
+    সিদ্ধান্ত নিলে 500-কে 204 ভেবে ফেলার ঝুঁকি থাকে। হেডারই একমাত্র সত্য।
+    """
+    for source in (stdout, stderr):
+        match = re.search(r"HTTP/[\d.]+ (\d{3})", source or "")
+        if match:
+            return int(match.group(1))
+    match = re.search(r"\(HTTP (\d{3})\)", stderr or "")
+    return int(match.group(1)) if match else None
+
+
 TRANSIENT_MARKERS = (
     "http 502", "http 503", "http 504", "connection reset", "tls handshake timeout",
     "connection timed out", "temporary failure in name resolution",
@@ -69,7 +102,7 @@ def owner_api(*args: str, payload: dict | None = None, check: bool = True) -> An
     read-retry আগে থেকেই ছিল; owner_lane-এ ছিল না — সেই ফাঁক এখানে বন্ধ। নীতি বদলায় না:
     রিট্রাই শুধু read-only-তে, আর শেষ চেষ্টাও ব্যর্থ হলে আগের মতোই raise (fail-closed)।
     """
-    cmd = ["gh", "api", *args]
+    cmd = ["gh", "api", "--include", *args]
     if payload is not None:
         cmd += ["--input", "-"]
     stdin = json.dumps(payload) if payload is not None else None
@@ -81,8 +114,14 @@ def owner_api(*args: str, payload: dict | None = None, check: bool = True) -> An
                                     timeout=60, check=False)
             if result.returncode == 0:
                 # বাংলা: 201/204 খালি body = সফল ({}); ব্যর্থতা = None।
-                return json.loads(result.stdout) if result.stdout.strip() else {}
-            failed = transient_failure(result.stderr)
+                body = strip_headers(result.stdout)
+                return json.loads(body) if body else {}
+            status = http_status(result.stdout, result.stderr)
+            if status in EMPTY_BODY_OK:
+                # বাংলা (২০২৬-১২-১০): gh 204-তে exit 1 + "unexpected end of JSON input" দেয়,
+                # আর 5xx-তেও body খালি হতে পারে — তাই stderr দেখে সিদ্ধান্ত নয়, **status** দেখে।
+                return {}
+            failed = transient_failure(result.stderr) or status in TRANSIENT_STATUS
         except subprocess.TimeoutExpired:
             failed = True
         if attempt or not retryable or not failed:
@@ -92,7 +131,8 @@ def owner_api(*args: str, payload: dict | None = None, check: bool = True) -> An
     if result is None:  # বাংলা: শেষ চেষ্টাও timeout — বানানো স্ট্যাটাস নয়, সত্যিকারের ত্রুটি।
         raise GitHubAPIError(args, "", reason="timeout after 60s")
     if check:
-        raise GitHubAPIError(args, result.stderr)
+        # বাংলা: `--include` থাকায় stdout-এই আসল status আছে; stderr-এ শুধু gh-এর বার্তা।
+        raise GitHubAPIError(args, result.stderr, status=http_status(result.stdout, result.stderr))
     return None
 
 
