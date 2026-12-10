@@ -103,7 +103,7 @@ def _landing_finished(repo: str, run_id: Any, api: Api) -> bool:
 
 def wake_landing(repo: str, head_sha: str, *, api: Api, wait_s: float = 0, poll_s: float = 10,
                  sleep: Callable[[float], None] | None = None, clock: Callable[[], float] | None = None,
-                 refuse_failed: bool = False, base_current: bool = True) -> str:
+                 refuse_failed: bool = False, base_current: bool = True, pr_number: int | None = None) -> str:
     """একই head-এর সর্বশেষ pull_request unified run জাগাও → action string (কখনো merge নয়)।
 
     বাংলা: run চলমান থাকলে GitHub job rerun প্রত্যাখ্যান করে (owner hold-এর পরে warning-summary তখনো
@@ -134,6 +134,15 @@ def wake_landing(repo: str, head_sha: str, *, api: Api, wait_s: float = 0, poll_
         return "rerun_landing" if done is not None else "rerun_refused"
     if plan == "none":
         return "ci_not_green"
+    if not base_current:
+        # বাংলা (২০২৬-১২-১০, #2061 প্রমাণ): পুরনো run-এর rerun পুরনো event payload (পুরনো base) নিয়েই চলে →
+        # guardian `pr_base_changed` নিশ্চিত লাল, ১২টি job নষ্ট। base সরলে একমাত্র অর্থবহ কাজ update-branch:
+        # নতুন head → নতুন run, আর base-refresh reuse disjoint হলে Heavy/CodeQL আবার চলে না।
+        if pr_number is None:
+            return "base_stale"
+        done = api("-X", "PUT", f"repos/{repo}/pulls/{pr_number}/update-branch", check=False,
+                   payload={"expected_head_sha": head_sha})
+        return "update_branch" if done is not None else "update_refused"
     done = api("-X", "POST", f"repos/{repo}/actions/runs/{run['id']}/rerun", check=False)
     return "rerun_full" if done is not None else "rerun_refused"
 
@@ -161,7 +170,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     base_current = bool(main_sha) and (pr.get("base") or {}).get("sha") == main_sha and pr.get("mergeable_state") != "behind"
     action = wake_landing(args.repo, args.head_sha, api=owner_api, refuse_failed=True, base_current=base_current,
-                          wait_s=TRAILING_JOBS_WAIT_S)
+                          wait_s=TRAILING_JOBS_WAIT_S, pr_number=args.pr)
     print(json.dumps({"pr": args.pr, "action": action, "base_current": base_current}))
     if action == "no_run":
         print(f"::warning::No pull_request unified-pipeline run on {args.head_sha} for PR #{args.pr} — "
