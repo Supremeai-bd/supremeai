@@ -130,6 +130,31 @@ class TestSentinelResilienceRouting:
         )
         assert agent._zero_cost_ready() is False
 
+    async def test_periodic_loop_falls_back_to_direct_probe(self, monkeypatch):
+        from core.sentinel_agent import SentinelAgent
+
+        agent = SentinelAgent()
+        probes = []
+
+        monkeypatch.setattr(agent, "_zero_cost_ready", lambda: True)
+
+        async def resilient_probe():
+            raise RuntimeError("queue unavailable")
+
+        async def direct_probe():
+            probes.append("direct")
+
+        async def stop_after_one_cycle(_delay):
+            agent.running = False
+
+        monkeypatch.setattr(agent, "_resilient_probe", resilient_probe)
+        monkeypatch.setattr(agent, "monitor_endpoints", direct_probe)
+        monkeypatch.setattr("core.sentinel_agent.asyncio.sleep", stop_after_one_cycle)
+
+        await agent.run_periodic_loop()
+
+        assert probes == ["direct"]
+
     async def test_ready_check_survives_import_failure(self, monkeypatch):
         import builtins
 
