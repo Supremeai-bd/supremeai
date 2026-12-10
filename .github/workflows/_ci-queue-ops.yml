@@ -147,6 +147,13 @@ jobs:
       # বাংলা (#996): reconciliation প্রতি live selector-এ হয়; main-এ direct push নয়।
       # স্থায়ী manual-order snapshot existing ops-maintenance/pr-queue-rank-sync Auto-PR-এ যায়।
       # একই pr-queue-refresh concurrency দুই lane-এ অক্ষত; auth রেখে push-gate এড়ানো নয়।
+      - name: Release owner holds whose approval event was lost
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          # বাংলা (approval-loss fix): Approve-এর রান বাতিল/ব্যর্থ হলে owner-কে আবার Approve করতে হতো। প্রতি main
+          # push/schedule-এ বর্তমান head-এ verified approval থাকা সব held PR-এর hold সরাও (fail-closed; merge নয়)।
+          python3 scripts/ci/owner_approval.py reconcile --repo "$GITHUB_REPOSITORY" || echo "::warning::owner reconcile skipped"
       - name: Bundle pending admin-approval PRs into one (early holds)
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
