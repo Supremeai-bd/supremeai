@@ -165,3 +165,38 @@ def test_zap_is_disabled_until_authorized_staging_exists():
     assert dast['env']['ZAP_TARGET'] == '${{ vars.STAGING_BASE_URL }}'
     assert any(s.get('name') == 'Require scan target' and 'exit 1' in s['run'] for s in dast['steps'])
     assert any(s.get('name') == 'Validate authorized staging target syntax' for s in dast['steps'])
+
+
+# ── #2070: baseline dead-entry prune (shrink-only ratchet) ────────────────────
+
+def test_prune_baseline_drops_only_non_reproducing_entries(tmp_path):
+    """বাংলা: শুধু যে entry আর reproduce করে না সরে — live key টিকে থাকে, count মিলে যায়।"""
+    import json
+    bl = tmp_path / "bl.json"
+    bl.write_text(json.dumps({"generated_at": "2026-01-01T00:00:00+00:00", "findings": [
+        {"file": "live.py", "line": 3, "type": "except-pass", "severity": "low"},
+        {"file": "deleted/old.py", "line": 9, "type": "except-pass", "severity": "medium"},
+        {"file": "live.py", "line": 99, "type": "except-pass", "severity": "low"},
+    ]}), encoding="utf-8")
+    kept, dropped = detect_silent_errors.prune_baseline(str(bl), {"live.py:3:except-pass"})
+    assert (kept, dropped) == (1, 2)
+    data = json.loads(bl.read_text(encoding="utf-8"))
+    assert [f["file"] for f in data["findings"]] == ["live.py"]
+    assert data["generated_at"], "snapshot অবশ্যই কার্যকর থাকবে"
+    assert detect_silent_errors.load_baseline(str(bl)) == {"live.py:3:except-pass"}
+
+
+def test_save_baseline_one_finding_per_line_roundtrip(tmp_path):
+    """বাংলা (#2070): এক finding = এক লাইন; load একই key ফেরত দেয় (format-agnostic loader)."""
+    import json
+    p = tmp_path / "bl.json"
+    findings = [{"file": f"f{i}.py", "line": i, "type": "except-pass", "severity": "low"}
+                for i in range(5)]
+    detect_silent_errors.save_baseline(str(p), findings)
+    text = p.read_text(encoding="utf-8")
+    # ৫ finding + wrapper: indent=২ ফরম্যাট হলে ~৩২ লাইন, এক-লাইনে ~৯
+    assert len(text.splitlines()) < 15
+    assert text.count('"file"') == 5
+    keys = detect_silent_errors.load_baseline(str(p))
+    assert keys == {f"f{i}.py:{i}:except-pass" for i in range(5)}
+    assert json.loads(text)["findings"][0]["severity"] == "low"

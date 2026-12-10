@@ -17,6 +17,44 @@ FAIL_CONCLUSIONS = {"FAILURE", "TIMED_OUT", "ACTION_REQUIRED"}
 # tests/ci/test_pr_github_status_labels.py workflow-গুলোর সাথে এই তালিকা মিলিয়ে দেখে (drift-guard)।
 ADVISORY_CHECK_NAMES = frozenset({"Summarize Workflow Warnings"})
 
+# বাংলা (#2089 deadlock): এই check-গুলো **queue-ই** তৈরি করে, কাজের ফলাফল নয়।
+# `sync_pr_queue_labels.py` নিজের PR-কে rank পেতে হলে statusCheckRollup-এ কোনো
+# লাল check দেখতে পায় না — কিন্তু "Tier 1 — Live PR rank check" (rank ঠিক করে)
+# আর "PR Verification" (পুরো run-এর verdict) এই দুইটাই সেই rank-এর ফল।
+# ফলে needs-fix/ci_failed ধরা পড়ে PR নিজেই নিজেকে হোল্ডে রাখে: queue খালি,
+# তাই সে rank-1 হতে পারে না, তাই প্রিফ্লাইট exit 1, তাই চিরকাল লাল। সব
+# স্বাস্থ্যকর PR-এ একই বৃত্ত — #2089-এ প্রমাণিত।
+# বাংলা: এরা merge আটকায় ঠিকই (gate থাকবে), শুধু "CI লাল ⇒ needs-fix" হিসাবের
+# বাইরে — নাহলে ইঞ্জিন নিজের আউটপুট খেয়ে ফেলে।
+QUEUE_META_CHECK_NAMES = frozenset({
+    "Tier 1: 4-Level Runner Hierarchy Preflight (<10s)",
+    "PR Verification",
+})
+
+
+def ci_failure_state(checks: Any) -> tuple[bool, bool]:
+    """Return (any_failure, real_failure) over gating checks.
+
+    `real_failure` is False when the only completed red rows are queue-meta
+    checks (rank preflight / run verification): those merely restate the
+    queue's own decision and must not be read back as a code failure.
+    """
+    any_failed = False
+    real_failed = False
+    for c in gating_checks(checks):
+        if not isinstance(c, dict):
+            continue
+        red = (str(c.get("status") or "") == "COMPLETED"
+               and str(c.get("conclusion") or "").upper() in FAIL_CONCLUSIONS) \
+            or str(c.get("state") or "").upper() in {"FAILURE", "ERROR"}
+        if not red:
+            continue
+        any_failed = True
+        name = str(c.get("name") or c.get("context") or "")
+        if name not in QUEUE_META_CHECK_NAMES:
+            real_failed = True
+    return any_failed, real_failed
+
 
 def gating_checks(checks: Any) -> list[dict[str, Any]]:
     """statusCheckRollup-এর যে সারি merge আটকাতে পারে — advisory observer বাদ।"""
