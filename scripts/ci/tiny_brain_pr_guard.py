@@ -201,7 +201,20 @@ def ci_block_reason(needs: dict | None, merge_sha: str) -> str | None:
         return "ci_evidence_invalid"
 
     def result(job: str) -> str | None:
-        return needs.get(job, {}).get("result")
+        entry = needs.get(job)
+        return entry.get("result") if isinstance(entry, dict) else None
+
+    def outputs(job: str) -> dict:
+        """বাংলা: `toJSON(needs)`-এ output-শূন্য job-এর `outputs` **null** আসে, `{}` নয়।
+
+        ২০২৬-১২-১০-এর বাগ: `.get("outputs", {})` তখন `None` ফেরাত → নিচে
+        `None.get(...)`/`None.get("execution_tier")` → AttributeError → নিচের broad
+        except → `candidate_or_ci_evidence_unavailable`। ফলে **নিরপরাধ PR** সব লাল,
+        আর কারণটাও লুকিয়ে যেত। এখন null/অনুপস্থিত/ভুল-টাইপ সবই খালি dict।
+        """
+        entry = needs.get(job)
+        value = entry.get("outputs") if isinstance(entry, dict) else None
+        return value if isinstance(value, dict) else {}
 
     def not_successful(jobs: tuple[str, ...]) -> str | None:
         return next((f"ci_not_success:{job}" for job in jobs if result(job) != "success"), None)
@@ -209,14 +222,14 @@ def ci_block_reason(needs: dict | None, merge_sha: str) -> str | None:
     reason = not_successful((RESOLVE, "guardian-preflight", "fatal-gate", "codeql", "edge-gateway-gate", "syntax-and-governance-gate"))
     if reason:
         return reason
-    tier = needs[RESOLVE].get("outputs", {}).get("execution_tier")
+    tier = outputs(RESOLVE).get("execution_tier")
     heavy_job = HEAVY_JOBS.get(tier)
     if heavy_job is None:
         return "unknown_execution_tier"
     if heavy_job == LOCAL:
         return not_successful((LOCAL,))
     if heavy_job == RENDER:
-        render_outputs = needs.get(RENDER, {}).get("outputs", {})
+        render_outputs = outputs(RENDER)
         if result(RENDER) == "failure" and render_outputs.get("fallback_allowed") == "true":
             heavy_job = FALLBACK
         elif result(RENDER) == "success" and render_outputs.get("verified_sha") != merge_sha:
@@ -384,9 +397,9 @@ _PRIV_TRIGGER = re.compile(r"\b(pull_request_target|workflow_run)\b")
 _ENVIRONMENT = re.compile(r"^\s*environment:\s*(\S.*)$")
 _JOB_KEY = re.compile(r"^  ([A-Za-z0-9_-]+):\s*(?:#.*)?$")
 # বাংলা: merge সিদ্ধান্তের job — এদের ভেতরের যেকোনো পরিবর্তন landing নিয়ম বদলায়।
-LANDING_JOBS = {"ai-evaluate-and-approve", "owner-review-hold", "merge-verified-pr"}
+LANDING_JOBS = {"ai-evaluate-and-approve", "owner-review-hold", "rank-landing-gate", "merge-verified-pr"}
 _LANDING_WORDS = re.compile(r"tiny_brain_pr_guard|owner_approval|owner_approvers|production-approval|"
-                            r"ai-evaluate-and-approve|owner-review-hold|merge-verified-pr")
+                            r"ai-evaluate-and-approve|owner-review-hold|rank-landing-gate|merge-verified-pr")
 
 
 def _job_map(text: str) -> list[str | None]:

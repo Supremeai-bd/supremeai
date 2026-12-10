@@ -67,7 +67,7 @@ permissions:
 
 env:
   NODE_VERSION: '24'
-  PYTHON_VERSION: '3.11'
+  PYTHON_VERSION: '3.12'
 
 jobs:
   deep-audit-local:
@@ -430,7 +430,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.11"
+          python-version: "3.12"
           checkout: "false"
 
       - name: Run platform sweep
@@ -487,7 +487,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 (v7.0.0)
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Run RAW vault contract check
         env:
@@ -525,7 +525,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.11"
+          python-version: "3.12"
           checkout: "false"
 
       - name: Run platform deep-audit
@@ -670,7 +670,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Tree sweep (fail-closed on new offenders)
         run: |

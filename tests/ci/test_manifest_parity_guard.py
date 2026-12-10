@@ -37,7 +37,9 @@ def _load():
 guard = _load()
 
 
-def _repo_tree(tmp_path: Path, *, lock: str, txt: str, pyproject: str, code: str) -> Path:
+def _repo_tree(
+    tmp_path: Path, *, lock: str, txt: str, pyproject: str, code: str
+) -> Path:
     core = tmp_path / "core"
     core.mkdir()
     (core / "requirements.lock").write_text(lock, encoding="utf-8")
@@ -128,7 +130,9 @@ def test_baseline_acknowledgement_silences_known_debt(tmp_path):
         code="import mysterypkg\n",
     )
     baseline = root / "baseline.json"
-    baseline.write_text(json.dumps({"undeclared_imports": ["mysterypkg"]}), encoding="utf-8")
+    baseline.write_text(
+        json.dumps({"undeclared_imports": ["mysterypkg"]}), encoding="utf-8"
+    )
     v = guard.evaluate(root, baseline_path=baseline)
     assert v.undeclared_imports == {}
 
@@ -145,7 +149,9 @@ def test_baseline_cannot_hide_a_poetry_lock_gap(tmp_path):
         code="import fastapi\n",
     )
     baseline = root / "baseline.json"
-    baseline.write_text(json.dumps({"undeclared_imports": ["unlisted"]}), encoding="utf-8")
+    baseline.write_text(
+        json.dumps({"undeclared_imports": ["unlisted"]}), encoding="utf-8"
+    )
     v = guard.evaluate(root, baseline_path=baseline)
     assert v.missing_from_lock == ["unlisted"]
 
@@ -161,7 +167,9 @@ def test_stdlib_and_conftest_never_flagged(tmp_path):
         pyproject='[tool.poetry.dependencies]\nfastapi = "^1.0"\n',
         code="import json\n",
     )
-    (root / "core" / "pkg" / "conftest.py").write_text("import pytest\n", encoding="utf-8")
+    (root / "core" / "pkg" / "conftest.py").write_text(
+        "import pytest\n", encoding="utf-8"
+    )
     v = guard.evaluate(root, baseline_path=root / "absent.json")
     assert "json" not in v.undeclared_imports
     assert "pytest" not in v.undeclared_imports
@@ -209,3 +217,57 @@ def test_repo_manifests_are_currently_consistent():
 def test_satisfies_matrix(spec, version, expected):
     """poetry-রেঞ্জ ম্যাট্রিক্স — ড্রিফট শনাক্তকরণের মূল ভিত্তি।"""
     assert guard.satisfies(spec, version) is expected
+
+
+# ── P0-১ সমাপ্তি: lock-gap বন্ধ ও ডাউনগ্রেড-নিষেধ ────────────────────────────
+def test_repo_lock_has_no_missing_gaps_left():
+    """২০টি ফাঁক বন্ধ হওয়ার প্রমাণ — baseline-এ আর কোনো missing এন্ট্রি নেই।"""
+    data = json.loads(BASELINE.read_text(encoding="utf-8"))
+    assert data.get("missing_from_lock") == [], (
+        "poetry-তে আছে কিন্তু lock-এ নেই এমন ডিপ আবার যোগ হলে এখানেই ধরা পড়বে"
+    )
+
+
+def test_downgrade_is_never_accepted_through_the_baseline(monkeypatch, tmp_path: Path):
+    """রিজেনারেশনের সাইড-এফেক্টে ভার্সন নিচে নামা — baseline মানলেও লাল।
+
+    বাংলা: প্রমাণ ছিল tenacity 9.2.1 → 9.1.4 (pydantic-ai-এর transitive দাবি)।
+    কোড `tenacity>=9.2` চায়, তাই এটি নিঃশব্দে এমন ইন্টারপ্রেটার-অবস্থা তৈরি করত
+    যেখানে ডিপ্লয় লকে কোডের দাবি অমান্য হয়।
+    """
+    prev = tmp_path / "previous.lock"
+    prev.write_text("tenacity==9.9.9\nfastapi==0.165.0\n", encoding="utf-8")
+    monkeypatch.setenv("MANIFEST_PARITY_PREVIOUS_LOCK", str(prev))
+    v = guard.evaluate(ROOT)
+    assert v.downgrades, "ডাউনগ্রেড ধরা পড়েনি"
+    assert any("tenacity" in item for item in v.downgrades)
+    assert v.total >= 1
+
+
+def test_downgrades_are_not_a_baseline_bucket():
+    """baseline-এ downgrade লেখার পথ থাকলে গার্ডটি সাজানো হত — কাঠামোতেই নেই।"""
+    data = json.loads(BASELINE.read_text(encoding="utf-8"))
+    assert "accepted_downgrades" not in data
+    assert "downgrades" not in data
+
+
+def test_no_downgrade_when_nothing_changed(monkeypatch, tmp_path: Path):
+    prev = tmp_path / "previous.lock"
+    prev.write_text(
+        (ROOT / "core" / "requirements.lock").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("MANIFEST_PARITY_PREVIOUS_LOCK", str(prev))
+    v = guard.evaluate(ROOT)
+    assert v.downgrades == []
+
+
+def test_pydantic_ai_is_declared_absent_on_purpose():
+    """শূন্য-importer প্যাকেজ ঘোষণা করে রাখলে tenacity-সংঘাত ফিরে আসে।"""
+    pyproject = (ROOT / "core" / "pyproject.toml").read_text(encoding="utf-8")
+    active = [
+        line
+        for line in pyproject.splitlines()
+        if line.strip().startswith("pydantic-ai") and not line.strip().startswith("#")
+    ]
+    assert active == [], f"pydantic-ai আবার সক্রিয় ঘোষণা: {active}"

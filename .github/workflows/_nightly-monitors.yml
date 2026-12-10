@@ -42,7 +42,7 @@ permissions:
 
 env:
   NODE_VERSION: '24'
-  PYTHON_VERSION: '3.11'
+  PYTHON_VERSION: '3.12'
 
 jobs:
   automation-watchdog:
@@ -71,7 +71,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Run watchdog (stdlib only, report-only)
         env:
@@ -130,7 +130,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - name: Install PyYAML
         run: python -m pip install --disable-pip-version-check pyyaml
       - name: Workflow job name guard
@@ -163,7 +163,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.11"
+          python-version: "3.12"
           checkout: "false"
       - name: Full fleet and cached provider health report
         if: github.ref == 'refs/heads/main'
@@ -220,7 +220,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Restore alert state (persistent [BURN] history)
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
@@ -455,7 +455,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - name: Validate garak toolchain (uvx, repo dep = zero)
         run: |
           python -m pip install --quiet uv

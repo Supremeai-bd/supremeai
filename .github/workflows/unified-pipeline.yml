@@ -224,6 +224,7 @@ jobs:
           RECOVERY_MODE: ${{ steps.recovery-gate.outputs.recovery_mode }}
           RECOVERY_JOBS: ${{ steps.recovery-gate.outputs.recovery_jobs }}
           EVENT_ACTION: ${{ github.event.action }}
+          QUEUE_PARALLEL_CI: ${{ vars.QUEUE_PARALLEL_CI || 'on' }}
         run: |
           if [ "$ADMIN_HELD" = true ]; then
             echo 'eligible=false' >> "$GITHUB_OUTPUT"
@@ -256,8 +257,14 @@ jobs:
             gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "queue:needs-fix" --remove-label "hold:ci-failed" --remove-label "hold:merge-conflict" --remove-label "hold:fold-conflict" >/dev/null 2>&1 || true
           fi
           rc=0
+          # বাংলা (#2046): Rank-1 নয় এমন সুস্থ PR-ও full CI পায় (exit 3) — merge শুধু Rank 1-এ (Rank-1 Landing
+          # Gate)। kill switch: repo variable QUEUE_PARALLEL_CI=off → আগের rank-1-only WAITING আচরণ।
+          parallel_args=()
+          if [ "${QUEUE_PARALLEL_CI:-on}" != off ] && grep -q -- '--parallel-ci' scripts/ci/sync_pr_queue_labels.py; then
+            parallel_args=(--parallel-ci)
+          fi
           if grep -q -- '--sync-after-check' scripts/ci/sync_pr_queue_labels.py; then
-            python3 scripts/ci/sync_pr_queue_labels.py --live-queue "${label_args[@]}" \
+            python3 scripts/ci/sync_pr_queue_labels.py --live-queue "${label_args[@]}" "${parallel_args[@]}" \
               --consolidate --check-pr "$PR_NUMBER" --repo "${GITHUB_REPOSITORY#*/}" --sync-after-check || rc=$?
           else
             # বাংলা: rollout-সেতু — trusted base (main) এখনো পুরনো helper হলে আগের দুই-call পথ।
@@ -267,6 +274,11 @@ jobs:
           fi
           case "$rc" in
             0) echo 'eligible=true' >> "$GITHUB_OUTPUT" ;;
+            3)
+              echo 'eligible=true' >> "$GITHUB_OUTPUT"
+              printf '%s\n' '## PR queue: PARALLEL CI — merge waits for Rank 1' \
+                "Full CI runs now so problems surface early; the Rank-1 Landing Gate holds the merge (no red) until this PR is Rank 1, then the branch is updated and it lands." >> "$GITHUB_STEP_SUMMARY"
+              ;;
             1)
               echo 'eligible=false' >> "$GITHUB_OUTPUT"
               printf '%s\n' '## PR queue: WAITING — not verified' \
@@ -692,10 +704,37 @@ jobs:
         run: python scripts/ci/public_surface_guard.py --manifest scripts/ci/public_surface_manifest.txt
 
       # বাংলা (P3): PR-এ এটিই একমাত্র fail-closed jscpd gate — governance roster PR lane-এ এটি আর চালায় না।
-      - name: Anti-Duplication Regression Guard (Zero New Code Clones)
+      # বাংলা (P3): baseline jscpd scan base SHA + args + guard-কোড দিয়ে content-addressed (jscpd_baseline_cache.py)।
+      # PR-scope cache: একই base-এ rerun/recovery/wake/নতুন push-এ baseline scan ও worktree বাদ (মাপা: 16.5s → 9s)।
+      # restore/save আলাদা — scan না হলে (source বদলায়নি) খালি cache সেভ হয়ে key নষ্ট করে না।
+      - name: Resolve duplicate-guard base commit
+        id: dup-base
         run: |
           git fetch origin ${{ github.base_ref || 'main' }}:refs/remotes/origin/${{ github.base_ref || 'main' }} --depth=50
-          python scripts/ci/detect_new_duplicates.py --base-ref "origin/${{ github.base_ref || 'main' }}" --max-new 0
+          echo "sha=$(git rev-parse "origin/${{ github.base_ref || 'main' }}")" >> "$GITHUB_OUTPUT"
+      - name: Restore duplicate-guard baseline cache
+        id: dup-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/jscpd-baseline
+          key: jscpd-baseline-v1-${{ steps.dup-base.outputs.sha }}-${{ hashFiles('scripts/ci/detect_new_duplicates.py', 'scripts/ci/jscpd_baseline_cache.py', 'scripts/ci/mirror_registry.json') }}
+      - name: Anti-Duplication Regression Guard (Zero New Code Clones)
+        id: dup-guard
+        env:
+          BASELINE_CACHE_DIR: ${{ runner.temp }}/jscpd-baseline
+        run: |
+          rc=0
+          python scripts/ci/detect_new_duplicates.py --base-ref "origin/${{ github.base_ref || 'main' }}" --max-new 0 \
+            --baseline-cache-dir "$BASELINE_CACHE_DIR" || rc=$?
+          if compgen -G "$BASELINE_CACHE_DIR/baseline-*.json" > /dev/null; then echo 'stored=true' >> "$GITHUB_OUTPUT"; fi
+          exit "$rc"
+      - name: Save duplicate-guard baseline cache
+        # বাংলা: baseline verdict-নিরপেক্ষ — নতুন clone-এ gate লাল হলেও সেভ, যাতে fix push-এ scan বাঁচে।
+        if: ${{ !cancelled() && steps.dup-cache.outputs.cache-hit != 'true' && steps.dup-guard.outputs.stored == 'true' }}
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/jscpd-baseline
+          key: ${{ steps.dup-cache.outputs.cache-primary-key }}
 
   # =========================================================================
   # STAGE 2: TIER 2 - HEAVY TEST BATTERY (4-Tier SSOT per PR_TO_PRODUCTION_LIFECYCLE.md)
@@ -1244,9 +1283,16 @@ jobs:
           python3 - <<'PY'
           import json, os
           results = json.loads(os.environ["RESULTS"])
-          failed = [name for name, job in results.items() if job["result"] != "success"]
+          # বাংলা (২০২৬-১২-১০): `toJSON(needs)`-এ skipped job-এর entry **null** আসে —
+          # তখন `job["result"]` TypeError দিয়ে স্টেপটাই ভেঙে দিত, আর বার্তায় কোনো নাম
+          # থাকত না (`candidate_or_ci_evidence_unavailable`-এর মতোই অন্ধ লাল)।
+          # এখন null/ভুল-টাইপ = "success নয়", এবং নাম ধরে দেখা যায় কোনটা।
+          def _result(job):
+              return job.get("result") if isinstance(job, dict) else None
+          failed = [name for name, job in results.items() if _result(job) != "success"]
           if not results or failed or os.environ["TIER"] != "github-ubuntu-render-backend":
-              raise SystemExit(f"PR verification did not pass on the hosted lane: {', '.join(failed)}")
+              detail = ", ".join(failed) or "no verification jobs reported"
+              raise SystemExit(f"PR verification did not pass on the hosted lane: {detail}")
           print(f"PR verification passed at {os.environ['GITHUB_SHA']}")
           PY
 
@@ -1443,13 +1489,59 @@ jobs:
           fi
           python3 scripts/ci/owner_approval.py hold --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
 
-  merge-verified-pr:
-    name: "Merge Verified PR"
+  # বাংলা (#2046): parallel CI-তে অনেক PR একসাথে সবুজ হয়; merge job-এর `unified-main-landing` group-এ
+  # GitHub একটিই pending রাখে (পুরনো pending cancel) — তাই live Rank-1 যাচাই আলাদা, concurrency-মুক্ত job-এ।
+  # Rank 1 না হলে লাল নয়: rank1=false → Merge Verified PR skip; queue wake Rank 1 হলে এই job rerun করে
+  # (dependent merge-সহ) — job-level skip হলে rerun পুরনো output-ই পড়ত, তাই সিদ্ধান্ত এখানেই live।
+  rank-landing-gate:
+    name: "Rank-1 Landing Gate"
     if: >-
       always() && !cancelled() && needs.ai-evaluate-and-approve.result == 'success' &&
       needs.ai-evaluate-and-approve.outputs.decision == 'AUTO_MERGE'
     runs-on: ubuntu-24.04
     needs: [ai-evaluate-and-approve]
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      rank1: ${{ steps.rank.outputs.rank1 }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: _verifier-base
+          persist-credentials: false
+      - name: Live PR queue Rank-1 check (hold, never fail, when not Rank 1)
+        id: rank
+        shell: bash
+        working-directory: _verifier-base
+        env:
+          PR_NUM: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -m pip install -q 'PyYAML==6.0.3'
+          rc=0
+          python3 scripts/ci/sync_pr_queue_labels.py --live-queue --no-labels \
+            --check-pr "$PR_NUM" --repo "$GITHUB_REPOSITORY" || rc=$?
+          case "$rc" in
+            0) echo 'rank1=true' >> "$GITHUB_OUTPUT" ;;
+            1|3)
+              echo 'rank1=false' >> "$GITHUB_OUTPUT"
+              printf '%s\n' '## Landing held — waiting for Rank 1' \
+                "CI is green. This PR merges automatically when it reaches Rank 1 (branch update → final verification → merge)." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *) echo "::error::PR queue gate failed unexpectedly (exit ${rc}) — no merge."; exit "$rc" ;;
+          esac
+
+  merge-verified-pr:
+    name: "Merge Verified PR"
+    if: >-
+      always() && !cancelled() && needs.ai-evaluate-and-approve.result == 'success' &&
+      needs.ai-evaluate-and-approve.outputs.decision == 'AUTO_MERGE' &&
+      needs.rank-landing-gate.outputs.rank1 == 'true'
+    runs-on: ubuntu-24.04
+    needs: [ai-evaluate-and-approve, rank-landing-gate]
     timeout-minutes: 5
     # Serialize our own landings so one cannot move main during another's recheck.
     concurrency:
@@ -1506,17 +1598,26 @@ jobs:
 
       - name: Enforce PR queue Rank-1 gate
         # বাংলা: Tier 1-এর পরে queue বদলাতে পারে; একই selector দিয়ে fresh merge-time recheck।
+        # বাংলা (#2046): landing group-এ অপেক্ষার পর Rank 1 না থাকলে লাল নয় — held=true, merge step skip।
+        id: rank-recheck
         shell: bash
         working-directory: _verifier-base
         env:
           PR_NUM: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 -m pip install 'PyYAML==6.0.3'
+          python3 -m pip install -q 'PyYAML==6.0.3'
+          rc=0
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue --no-labels \
-            --check-pr "$PR_NUM" --repo "$GITHUB_REPOSITORY"
+            --check-pr "$PR_NUM" --repo "$GITHUB_REPOSITORY" || rc=$?
+          case "$rc" in
+            0) ;;
+            1|3) echo 'held=true' >> "$GITHUB_OUTPUT"; echo "::notice::Not Rank 1 any more — landing held (no merge, no failure)." ;;
+            *) exit "$rc" ;;
+          esac
 
       - name: Recheck the candidate and squash merge
+        if: steps.rank-recheck.outputs.held != 'true'
         shell: bash
         working-directory: _verifier-base
         env:
@@ -1637,7 +1738,7 @@ jobs:
             render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback,
             render-heavy-gate-emergency, local-failure-cloud-rerun, cancel-on-tier1-fail,
             sync-needs-fix-on-heavy-fail, verify-pr, ai-evaluate-and-approve, owner-review-hold,
-            merge-verified-pr, ci-queue-ops, ai-pr-review, recovery-restore-rank, codeql, cd-deploy, cd-rollback,
+            rank-landing-gate, merge-verified-pr, ci-queue-ops, ai-pr-review, recovery-restore-rank, codeql, cd-deploy, cd-rollback,
             edge-gateway-gate, syntax-and-governance-gate, ci-mirror-sync]
     # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
     runs-on: ubuntu-24.04
@@ -1741,7 +1842,7 @@ jobs:
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Planner branches may not land PRs (lesson 2026-09-27)
         if: github.event_name == 'pull_request'
@@ -1839,6 +1940,25 @@ jobs:
             diff -u "$lock" "$RUNNER_TEMP/$service.lock"
           done
 
+      # বাংলা (অডিট ২০২৬-১২-০৯, P0-১): উপরের চেকটি "ভুল দিক থেকে" যাচাই করত —
+      # `requirements.txt`-এ যে প্যাকেজই না থাকে, সে lock-এ নেই বলে ধরা পড়ত না।
+      # ফলে ২০টি প্যাকেজ (firebase-admin, google-cloud-firestore, langfuse,
+      # qdrant-client …) কোডে মডিউল-লেভেলে আমদানি হয়েও প্রোডাকশন ইমেজে অনুপস্থিত
+      # ছিল — তিনটি রাউটার-গ্রুপ নীরবে 404। এখন তিন-মুখী সমতা + **ডাউনগ্রেড**
+      # পাহারা হয়: বেস-কমিটের lock বনাম HEAD-এর lock, কোনো প্যাকেজ নিচে নামলে লাল
+      # (কারণ পরিবর্তনটি lock রিজেনারেট করার সাইড-এফেক্টে ঘটে, কেউ চোখে দেখে না)।
+      - name: Manifest parity (lock ↔ pyproject ↔ imports) + no lock downgrades
+        run: |
+          set -euo pipefail
+          base="origin/${{ github.base_ref || 'main' }}"
+          if git show "$base:core/requirements.lock" > "$RUNNER_TEMP/previous.lock" 2>/dev/null; then
+            export MANIFEST_PARITY_PREVIOUS_LOCK="$RUNNER_TEMP/previous.lock"
+            echo "comparing against $base:core/requirements.lock"
+          else
+            echo "no previous lock on $base — downgrade check skipped (fail-closed on the rest)"
+          fi
+          python scripts/ci/manifest_parity_guard.py --check
+
       - name: Check the real Core routes build inference context
         run: python scripts/ci/check_gateway_context.py
 
@@ -1851,15 +1971,14 @@ jobs:
       - name: Install guard dependencies
         run: |
           pip install --quiet pyyaml pytest pyjwt requests asyncpg
-          # বাংলা (audit 2026-12-07): `.importlinter` contract gate-এর engine।
-          # আগে শুধু requirements-dev.txt-এ pin করা ছিল আর কেউ চালাত না, তাই
-          # একটা contract BROKEN অবস্থাতেই এতদিন সবুজ দেখাচ্ছিল। শুধু এই
-          # একটা প্যাকেজ — পুরো requirements-dev install করলে playwright-জাতীয়
-          # ভারী dep ঢুকে step-টা ৫ মিনিটে গিয়ে দাঁড়াবে।
-          pip install --quiet 'import-linter==2.15'
-          echo "Roster needs PyYAML/pytest/pyjwt/requests/asyncpg + import-linter"
-          echo "(the .importlinter boundary gate; pinned to the same 2.15 as"
-          echo "requirements-dev.txt so local and CI verdicts are identical)."
+          # বাংলা (অডিট ২০২৬-১২-০৯, P1-৭): আগে শুধু `import-linter==2.15` হাতে
+          # পিন করা ছিল, তাই `requirements-dev.txt`-এর প্রতিশ্রুতি ("CI installs
+          # from the lock") মিথ্যা ছিল — lock ফাইল কেউ পড়ত না, ফলে ডেভ-পিন
+          # ড্রিফট ধরাও পড়ত না। এখন lock থেকেই ইনস্টল (38 পিন, flat — pip-সাপোর্টেড),
+          # আর `lockfile_promise_guard` B1 চেক তাই সত্যিই এনফোর্সড (আর SKIP নয়)।
+          pip install --quiet -r requirements-dev.lock
+          echo "Roster needs PyYAML/pytest/pyjwt/requests/asyncpg + the pinned dev tooling"
+          echo "(import-linter etc. come from the lock, so local and CI verdicts match)."
 
       - name: Architecture + config + wiring guard roster (fast lane)
         env:

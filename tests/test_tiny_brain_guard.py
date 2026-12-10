@@ -514,7 +514,10 @@ def test_workflow_has_one_merge_path_and_out_of_queue_owner_hold(jobs):
     assert "decision == 'OWNER_REVIEW'" in hold["if"] and "!=" not in hold["if"]
     assert "owner_approval.py hold" in hold["steps"][-1]["run"]
     merge = jobs["merge-verified-pr"]
-    assert merge["needs"] == ["ai-evaluate-and-approve"]
+    # বাংলা (#2046): parallel CI-তে non-Rank-1 PR-ও landing পর্যন্ত যায় — merge শুধু live Rank-1 gate সবুজ হলে।
+    assert merge["needs"] == ["ai-evaluate-and-approve", "rank-landing-gate"]
+    assert "needs.rank-landing-gate.outputs.rank1 == 'true'" in merge["if"]
+    assert jobs["rank-landing-gate"]["outputs"]["rank1"] == "${{ steps.rank.outputs.rank1 }}"
     assert "needs.ai-evaluate-and-approve.result == 'success'" in merge["if"]
     assert "decision == 'AUTO_MERGE'" in merge["if"] and "OWNER_REVIEW" not in merge["if"]
     assert "admin_reasons" in jobs["ai-evaluate-and-approve"]["outputs"]
@@ -716,6 +719,31 @@ def test_every_script_a_hook_runs_needs_owner_and_the_list_comes_from_trusted_fi
 def test_ordinary_code_stays_routine(snapshot, path):
     assert guard.admin_path_reason(path) is None
     assert decide(snapshot, [{"filename": path}])["decision"] == "AUTO_MERGE"
+
+
+@pytest.mark.parametrize("tier", ["local-self-hosted", "render-ci-runner", "github-ubuntu-render-backend"])
+def test_null_outputs_from_tojson_needs_never_crash_the_guard(tier):
+    """বাংলা (২০২৬-১২-১০, হোস্টেড প্রমাণ): `toJSON(needs)`-এ যে job-গুলো `outputs:` ঘোষণা করে না,
+    তাদের `outputs` আসে **null** — `{}` নয়। গার্ড `.get("outputs", {})` করত, তাই `None` ফিরে
+    `None.get(...)` → AttributeError → broad except → `candidate_or_ci_evidence_unavailable`।
+    ফলে নিরপরাধ PR-ও ল্যান্ড হতে পারত না, আর আসল কারণটাও লুকিয়ে যেত।
+
+    এখানে ঠিক সেই আকৃতিটাই দেওয়া হয়: সব job success, শুধু output-শূন্য job-গুলো null।
+    """
+    evidence = job_results(tier)
+    for job, entry in evidence.items():
+        if "outputs" not in entry:
+            entry["outputs"] = None
+    assert guard.ci_block_reason(evidence, MERGE) is None
+
+
+def test_missing_resolve_job_is_named_not_swallowed():
+    """বাংলা: job অনুপস্থিত থাকলে কারণটা নাম নিয়ে আসবে — generic "evidence unavailable" নয়।"""
+    evidence = job_results()
+    evidence[guard.RESOLVE]["outputs"] = {}
+    assert guard.ci_block_reason(evidence, MERGE) == "unknown_execution_tier"
+    evidence[guard.RESOLVE] = None
+    assert guard.ci_block_reason(evidence, MERGE) == "ci_not_success:resolve-execution-tier"
 
 
 @pytest.mark.parametrize("eval_result", ["skipped", "failure", "cancelled", None])
