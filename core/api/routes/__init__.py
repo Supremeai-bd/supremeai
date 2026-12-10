@@ -72,7 +72,11 @@ for _var_name, _mod_path, _attr_name in _ROUTER_DEFINITIONS:
         globals()[_var_name] = None
 
 # STABILIZE FIX: swarm.py was deleted during Phase 1 Router Consolidation.
-# Clean placeholder kept for backwards-compatibility.
+# এই `swarm_router = None` **কোনো backward-compatibility দেয় না** — অডিট
+# ২০২৬-১২-০৯: রেপোতে এর কোনো consumer নেই (`grep swarm_router` → কেবল এই লাইন),
+# আর `__all__`-এও নেই। কেউ `from api.routes import swarm_router` করলে `None`
+# পাবেন এবং বুঝবেন না কেন। পরের ধাপে হয় মুছে ফেলা হবে, নইলে সত্যিই কেউ ব্যবহার
+# করলে একটি স্পষ্ট deprecation warning দিতে হবে — আজকের মতো নীরব `None` নয়।
 swarm_router = None
 
 __all__ = list(_safe_imports.keys())

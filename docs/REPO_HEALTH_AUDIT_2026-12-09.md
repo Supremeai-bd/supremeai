@@ -88,7 +88,30 @@ google-cloud-firestore  google-cloud-storage
 
 ---
 
-## P0-২. লক-পিন নিজেই Python 3.11-তে ইনস্টল হয় না
+## P0-২. লক-পিন নিজেই Python 3.11-তে ইনস্টল হয় না — **✅ ঠিক (এক ইন্টারপ্রিটার: ৩.১২)**
+
+> **অবস্থা (২০২৬-১২-০৯):** `core/Dockerfile`-এর `python:3.12-slim`-কে **SSOT**
+> ধরে গোটা চালানোর-স্তর ৩.১২-তে আনা হয়েছে — **৫৯টি** workflow/composite-action
+> পিন (আগে ৩৪টি ৩.১১ + কিছু `env.PYTHON_VERSION: '3.11'`), `package.json`-বহির্ভূত
+> `python-setup`/`setup-backend` action-এর ডিফল্ট, আর `core/pyproject.toml`-এর
+> `[tool.mypy] python_version`। Poetry-র `python = "^3.11"` **ইচ্ছাকৃতভাবে
+> অপরিবর্তিত** — ওটি *সর্বনিম্ন* সীমা, ৩.১২ তার মধ্যে বৈধ; ইমেজ-ভিত্তিক SSOT
+> বদলালে সেটিও বদলাবে।
+>
+> **নতুন গার্ড:** `scripts/ci/runtime_version_guard.py` (roster-এ wired, ১২ টেস্ট)
+> — canonical ভার্সন পড়ে **প্রোডাকশন ইমেজ থেকেই**, তারপর সব পিন মেলায়;
+> Poetry-minimum canonical-এর নিচে হলে নোট (লাল নয়), উপরে হলে লাল, mypy-টার্গেট
+> হুবহু মিলতে হবে, Dockerfile না থাকলে বা একটিও পিন না মিললে fail-closed (exit 2)।
+>
+> **কেন এটা গুরুত্বপূর্ণ ছিল:** ৩.১২-এ ভাঙা কোড (যেমন `distutils`, ৩.১২-র
+> deprecation) CI-তে **সবুজ** থেকে প্রোডাকশনে ভাঙত; আর উল্টোটাও হত — ৩.১২-এ
+> ঠিক থাকা কোড ৩.১১-এ লাল হয়ে ডেভেলপারকে ভুল জায়গায় খুঁজতে বাধ্য করত।
+>
+> **এখনো বাকি (সৎ):** লোকাল টেস্ট-venv এখনো ৩.১১.২-এ চলছে (আমার স্যান্ডবক্স),
+> অর্থাৎ স্থানীয় রানে ওই শ্রেণির ভুয়া-সবুজ এখনো সম্ভব — CI-তে আর নয়।
+> `httpx2-jsfetch==1.0`-এর `requires_python >=3.12` এখন আর সমস্যা নয়, কারণ
+> interpreter এখন ৩.১২।
+
 
 **প্রমাণ** (`/tmp/pyreq.py`, PyPI মেটাডেটা):
 
@@ -489,7 +512,36 @@ sys.path.insert/append → 39 জায়গা
 
 ফল: কভারেজ রিগ্রেশন PR-এ ধরা পড়বে না, শুধু পরদিন সকালে nightly-তে।
 
-## P1-৭. ডকুমেন্টেড প্রমিস যা সত্য নয়
+## P1-৭. ডকুমেন্টেড প্রমিস যা সত্য নয় — **✅ আংশিক ঠিক, বাকিটা honest করা হলো**
+
+> **অবস্থা (২০২৬-১২-০৯):** তিনটি মিথ্যা প্রতিশ্রুতির মধ্যে **দুটির কথা গোপন
+> না করে সত্য লেখা হলো**, একটির দিকে আঙুল তোলা হলো (ওটি রেপোর বাইরে — admin):
+>
+> ১. `requirements-dev.txt:8` — *"Freshness is CI-enforced (fast-lint-syntax-preflight
+>    job)"*। এমন কোনো জব **নেই** (`grep fast-lint .github/workflows` → ০)। আরও:
+>    `scripts/ci/lockfile_promise_guard.py` নিজেই লিখেছে সে `.github/workflows/pipeline.yml`
+>    খোঁজে — ফাইলটি অস্তিত্বহীন (রেপোতে ১৮টি workflow, `pipeline.yml` নয়) — তাই
+>    তার B1 চেক **প্রতি রানে SKIP**। অর্থাৎ গার্ড-লেখকও ভুল ফাইলে তাক করে বসেছিলেন;
+>    এটি এখন কমেন্টে স্পষ্ট করা হলো (মিথ্যা "CI-enforced" দাবি সরিয়ে)।
+> ২. `core/api/routes/__init__.py:74-76` — *"swarm.py was deleted... placeholder
+>    kept for backwards-compatibility"*, কিন্তু placeholder কোথাও ব্যবহৃত হয় না।
+>    মিথ্যা "backwards-compatibility" দাবিটি কমেন্টে সংশোধন করা হলো।
+> ৩. `core/pyproject.toml` — *"CI বাস্তবে শুধু Python 3.11-এ চলে"* — এখন ৩.১২
+>    (P0-২-এর সাথে একসাথে সংশোধিত)।
+>
+> **আর একটা আসল ঠিক এখানেই:** "CI installs from the lock" দাবিটি এখন
+> **সত্য**। Tier 1-এর guard-roster ইনস্টল-স্টেপ আগে শুধু `import-linter==2.15`
+> হাতে পিন করত; এখন `pip install -r requirements-dev.lock` (৩৮টি pinned ডিপ,
+> flat — pip-সাপোর্টেড; আমি পরিষ্কার venv-এ যাচাই করেছি: `importlinter`,
+> `xdist`, `tree_sitter` তিনটিই ইনস্টল ও আমদানি হয়, `lint-imports` চলে)।
+> ফলে `lockfile_promise_guard`-এর B1 চেক **আর SKIP নয়, PASS (enforced)** —
+> আগে ওই গার্ডের লক্ষ্য-ফাইলও ভুল ছিল (`pipeline.yml`, যা রেপোতে নেই), অর্থাৎ
+> গার্ডটি নিজেই চিরকাল ঘুমিয়ে ছিল। এখন লক্ষ্য `unified-pipeline.yml`।
+>
+> **এখনো বাকি (সৎ):** A3 (recompile+diff freshness) তখনই চলে যখন `uv` ইনস্টল
+> থাকে — CI-তে `uv` নেই, তাই ওটি এখনো "honest-dark SKIP" (মিথ্যা PASS নয়)।
+> `uv` যোগ করা admin-side কাজ (`.github/**` protected)।
+
 
 - `requirements-dev.txt:8` — *"Freshness is CI-enforced (fast-lint-syntax-preflight job)"*; `grep` করলে ওই জব-এ `requirements-dev` সংক্রান্ত কিছুই নেই। → ডকুমেন্ট আর বাস্তব আলাদা।
 - `core/api/routes/__init__.py:74-76` — *"swarm.py was deleted... Clean placeholder kept for backwards-compatibility"*, কিন্তু placeholder-টি কোথাও ব্যবহৃত হয় না।

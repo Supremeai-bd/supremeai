@@ -4,7 +4,7 @@
 বাংলা: requirements-dev.txt-এর হেডার (PR #3104) দুটো টেস্টেবল প্রতিশ্রুতি দেয়:
   P1: requirements-dev.lock = "the reproducible resolution CI installs from"
   P2: freshness "CI-enforced ... recompile to a temp path and diff the bodies"
-scout(R83) #3481 বাইট-লেভেলে প্রমাণ করেছে দুটোই unwired (pipeline.yml লুজ txt
+scout(R83) #3481 বাইট-লেভেলে প্রমাণ করেছে দুটোই unwired (unified-pipeline.yml লুজ txt
 ইনস্টল করে; recompile+diff স্টেপ অস্তিত্বহীন)। এই গার্ড সেই প্রতিশ্রুতিকে
 মেকানিক্যালি যাচাই করে — "machine-checked, not prose" — এবং U6-ক্লাস
 (header-promises-CI-enforcement-without-a-guard) পুনরাবৃত্তি আটকায়।
@@ -16,11 +16,11 @@ Doctrine (test_ci_supply_chain_guard.py পরিবার):
     A3  uv পাওয়া গেলে hermetic recompile→body-diff (P2-র বাস্তব যাচাই);
         uv না থাকলে SKIP-with-evidence (সৎ অন্ধকার — কখনো মিথ্যা PASS নয়)।
   PENDING HANDOFF (SKIP with pointer — pending state, not a regression):
-    B1  pipeline.yml lock-install wiring। রেফারেন্স 0 হলে skip+recipe; একবার
+    B1  unified-pipeline.yml lock-install wiring। রেফারেন্স 0 হলে skip+recipe; একবার
         admin ওয়্যার করলে (refs>0) গার্ড স্থায়ীভাবে এনফোর্স করবে — txt-ref
         থাকলে লাল (হেডার-প্রতিশ্রুতি ভাঙা), lock-ref থাকলে সবুজ।
   ADMIN RECIPE (deployment-side, .github/** protected — bridge-able নয়):
-    pipeline.yml fast-lint জবে: `pip install -r requirements-dev.lock`
+    unified-pipeline.yml guard-roster ইনস্টলে: `pip install -r requirements-dev.lock`
     (flat pin list, pip-compatible); তারপর B1 নিজেই এনফোর্স মোডে চলবে।
 
 Zero-Recurrence note (#3481): এই গার্ড নিজেই সেই ফিক্স — প্রতিশ্রুতি আর বাস্তবতা
@@ -44,7 +44,11 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TXT_REL = "requirements-dev.txt"
 LOCK_REL = "requirements-dev.lock"
-PIPELINE_REL = Path(".github") / "workflows" / "pipeline.yml"
+# বাংলা (অডিট ২০২৬-১২-০৯, P1-৭): গার্ডটি `pipeline.yml` খুঁজত, যা রেপোতে
+# কখনোই ছিল না (১৮টি workflow আছে, `pipeline.yml` নয়) — ফলে B1 প্রতি রানে
+# "not found" SKIP করে চিরকাল ঘুমিয়ে থাকত। এখন আসল জব-ফাইলটাই লক্ষ্য:
+# Tier 1-এর guard-roster স্টেপই dev-tooling ইনস্টল করে।
+PIPELINE_REL = Path(".github") / "workflows" / "unified-pipeline.yml"
 
 # 2026-11-17: resolution target for the compiled lock. CI installs on
 # ubuntu-24.04, so the lock is resolved for linux x86_64; pinning it keeps the
@@ -180,12 +184,12 @@ def check_pipeline_wiring(repo_root: Path) -> list[str]:
     refs==0 → skip-with-pointer; refs>0 → এনফোর্স: lock-কেই রেফার করতে হবে।"""
     pipeline = repo_root / PIPELINE_REL
     if not pipeline.exists():
-        return ["B1 SKIP (honest-dark): pipeline.yml not found in this checkout"]
+        return ["B1 SKIP (honest-dark): unified-pipeline.yml not found in this checkout"]
     text = pipeline.read_text(encoding="utf-8")
     lock_refs = len(re.findall(r"requirements-dev\.lock", text))
     if lock_refs == 0:
         return [
-            ("B1 SKIP (pending handoff): pipeline.yml has 0 references to requirements-dev.lock — "
+            ("B1 SKIP (pending handoff): unified-pipeline.yml has 0 references to requirements-dev.lock — "
             "header P1 ('CI installs from the lock') is currently UNWIRED (scout #3481 receipt); "
             "ADMIN RECIPE: fast-lint job → `pip install -r requirements-dev.lock`; "
             "this guard permanently enforces B1 the moment the first reference lands")
@@ -203,12 +207,12 @@ def check_pipeline_wiring(repo_root: Path) -> list[str]:
         line = text.splitlines()[line_no - 1]
         if "pip install" not in line and "compile" not in line and "uv" not in line:
             problems.append(
-                f"B1 WARN: pipeline.yml:{line_no} mentions the lock outside an install/compile "
+                f"B1 WARN: unified-pipeline.yml:{line_no} mentions the lock outside an install/compile "
                 f"context: {line.strip()[:120]}"
             )
     if not problems:
         problems.append(
-            f"B1 PASS (enforced): pipeline.yml carries {lock_refs} lock reference(s) and installs "
+            f"B1 PASS (enforced): unified-pipeline.yml carries {lock_refs} lock reference(s) and installs "
             "the lock — header P1 is machine-verified from this run onward"
         )
     return problems

@@ -37,7 +37,7 @@ permissions:
 
 env:
   NODE_VERSION: '24'
-  PYTHON_VERSION: '3.11'
+  PYTHON_VERSION: '3.12'
 
 jobs:
   db-schema-contract:
@@ -201,7 +201,7 @@ jobs:
     - name: Setup Python
       uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
       with:
-        python-version: '3.11'
+        python-version: '3.12'
     - name: Install guard dependencies
       # বাংলা মন্তব্য (#1608): real SAST scan tool-missing skip হতে পারবে না।
       # import-linter: import_contract_guard (#1874) রোস্টারে fail-closed — না থাকলে
@@ -300,7 +300,7 @@ jobs:
     - name: Setup Python
       uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
       with:
-        python-version: '3.11'
+        python-version: '3.12'
     - name: Run silent error detector (regression gate)
       run: "python3 scripts/ops/detect_silent_errors.py \\\n  --scan-dirs core gateway browser studio infrastructure scripts \\\n  --baseline scripts/ops/silent_errors_baseline.json\
         \ \\\n  --fail-on high \\\n  --json silent_errors_report.json \\\n  --markdown silent_errors_summary.md\n"
@@ -502,7 +502,7 @@ jobs:
         working-directory: studio
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       - run: pipx install poetry
       - name: Run Dependency Health Checker
         run: python scripts/security/check_dependencies.py

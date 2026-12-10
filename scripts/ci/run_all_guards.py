@@ -274,6 +274,11 @@ GUARDS: list[list[str]] = [
     # silently degraded feature, never an error. The baseline ratchets the
     # current inventory; any NEW offender fails.
     ["python", "scripts/ci/import_namespace_guard.py", "--check"],
+    # Audit 2026-12-09 (P0-2): the test suite ran on Python 3.11 while the
+    # production image was python:3.12-slim — 36 CI jobs on a different
+    # interpreter than the thing that ships. Drift here is silent in both
+    # directions (false green on 3.12-only breakage, false red on 3.11).
+    ["python", "scripts/ci/runtime_version_guard.py"],
     ["python", "scripts/ci/line_budget_guard.py", "--self-test"],
     # Audit 2026-12-07 (Batch 4): file budgets cover KNOWN hotspots; this covers
     # code being ADDED right now. Self-test in the roster (hermetic fixtures);
