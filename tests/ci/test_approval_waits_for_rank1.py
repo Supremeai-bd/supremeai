@@ -82,7 +82,7 @@ def test_rank1_waker_reruns_only_the_landing_of_an_owner_approved_green_pr(monke
     calls = []
     monkeypatch.setattr(qlh.subprocess, "check_call", lambda argv, **kw: calls.append(argv))
     assert qlh.rerun_held_landing("supremeai", 5, OWNER_HELD_CHECKS, dry=False) is True
-    assert calls == [["gh", "run", "rerun", "41", "--job", "42", "--repo", "Supremeai-bd/supremeai"]]
+    assert calls == [["gh", "run", "rerun", "--job", "42", "--repo", "Supremeai-bd/supremeai"]]
 
 
 @pytest.mark.parametrize("index,conclusion", [
@@ -95,3 +95,125 @@ def test_owner_released_landing_needs_green_ci_and_a_real_owner_hold(index, conc
     checks[index]["conclusion"] = conclusion
     assert qlh.owner_released_landing(checks) is None
     assert qlh.owner_released_landing([dict(c, detailsUrl="") for c in OWNER_HELD_CHECKS]) is None
+
+
+def test_landing_rerun_argv_is_valid_gh_syntax(monkeypatch):
+    """বাংলা (২০২৬-১২-১০): `gh run rerun <run> --job <id>` gh প্রত্যাখ্যান করে ("specify only one of
+    <run-id> or --job") — আগে প্রতিটি landing-only wake নীরবে ব্যর্থ হয়ে full rerun-এ পড়ত।"""
+    from scripts.ci import queue_landing_hold as qlh
+
+    calls = []
+    monkeypatch.setattr(qlh.subprocess, "check_call", lambda argv, **kw: calls.append(argv))
+    qlh.rerun_held_landing("supremeai", 5, OWNER_HELD_CHECKS, dry=False)
+    (argv,) = calls
+    positional = [a for i, a in enumerate(argv[3:], 3) if not a.startswith("-") and not argv[i - 1].startswith("-")]
+    assert argv[:3] == ["gh", "run", "rerun"] and positional == [] and argv[argv.index("--job") + 1] == "42"
+
+
+class ApprovalApi(FakeApi):
+    def __init__(self, prs, check_runs=None):
+        super().__init__(prs)
+        self.check_runs = check_runs
+
+    def __call__(self, *args, payload=None, check=True):
+        if args and "/check-runs" in str(args[0]):
+            self.calls.append((args, payload))
+            return {"check_runs": self.check_runs} if self.check_runs is not None else None
+        return super().__call__(*args, payload=payload, check=check)
+
+
+def _pr(number, labels):
+    return {"number": number, "state": "open", "draft": False, "user": {"login": "SaifulHaqueNiloy"},
+            "labels": [{"name": n} for n in labels], "mergeable_state": "clean", "changed_files": 1,
+            "head": {"sha": f"{number:040d}", "ref": f"branch-{number}", "repo": {"full_name": REPO}},
+            "base": {"sha": "m" * 40, "ref": "main"}}
+
+
+def test_hold_is_skipped_when_the_owner_already_approved_this_change(monkeypatch):
+    """বাংলা (মালিকের নিয়ম): hold-এর আগেই Approve থাকলে (এবং নতুন sensitive পরিবর্তন নেই) আবার hold নয়।"""
+    monkeypatch.setattr(oa.guard, "_changed_files", lambda *a, **k: [{"filename": "x"}])
+    monkeypatch.setattr(oa.guard, "owner_approval", lambda *a, **k: "paykaribazaronline")
+    api = FakeApi([_pr(5, ["queue:rank-2"])])
+    assert oa.hold(REPO, 5, ["x: gate"], api=api, do_bundle=False) == {
+        "held": False, "reason": "already_approved", "approved_by": "paykaribazaronline"}
+    assert not api.writes("POST") and not api.writes("DELETE")
+
+
+@pytest.mark.parametrize("approval", [None, "", RuntimeError("evidence down")])
+def test_hold_still_happens_without_verified_approval(monkeypatch, approval):
+    monkeypatch.setattr(oa.guard, "_changed_files", lambda *a, **k: [{"filename": "x"}])
+
+    def owner_approval(*a, **k):
+        if isinstance(approval, Exception):
+            raise approval
+        return approval
+
+    monkeypatch.setattr(oa.guard, "owner_approval", owner_approval)
+    api = FakeApi([_pr(5, ["queue:rank-2"])])
+    assert oa.hold(REPO, 5, ["x: gate"], api=api, do_bundle=False)["held"] is True
+    assert (f"repos/{REPO}/issues/5/labels", {"labels": [oa.NEEDS_OWNER_REVIEW]}) in api.writes("POST")
+
+
+GREEN_BUT_HOLD_FAILED = [
+    {"name": "PR Verification", "conclusion": "success"},
+    {"name": oa.LANDING_JOB, "conclusion": "success"},
+    {"name": oa.OWNER_HOLD_JOB, "conclusion": "failure"},
+    {"name": "Merge Verified PR", "conclusion": "skipped"},
+]
+
+
+def test_approval_releases_a_pr_whose_only_red_was_the_hold_publication():
+    """বাংলা (#2057): hold job নিজেই ব্যর্থ → sync `hold:ci-failed`; owner-এর Approve সেটাও ছাড়ায়।"""
+    woke = []
+    api = ApprovalApi([_pr(5, [oa.CI_FAILED])], GREEN_BUT_HOLD_FAILED)
+    result = oa.approved(REPO, 5, "paykaribazaronline", api=api, waker=lambda r: woke.append(r) or True)
+    assert result == {"released": True, "action": "wake_rank1", "reason": "hold_publication_failed"}
+    assert api.writes("DELETE") == [(f"repos/{REPO}/issues/5/labels/hold%3Aci-failed", None)] and woke == [REPO]
+
+
+@pytest.mark.parametrize("check_runs", [
+    None, [],
+    GREEN_BUT_HOLD_FAILED + [{"name": "Tier 1: Fast Safety Gate", "conclusion": "failure"}],
+    [dict(r, conclusion="failure") if r["name"] == oa.LANDING_JOB else r for r in GREEN_BUT_HOLD_FAILED],
+    [r for r in GREEN_BUT_HOLD_FAILED if r["name"] != oa.LANDING_JOB],
+    [dict(r, conclusion="success") if r["name"] == oa.OWNER_HOLD_JOB else r for r in GREEN_BUT_HOLD_FAILED],
+])
+def test_approval_never_clears_a_real_ci_failure(check_runs):
+    unlabeled = ApprovalApi([_pr(6, [])], GREEN_BUT_HOLD_FAILED)
+    assert oa.approved(REPO, 6, "paykaribazaronline", api=unlabeled, waker=lambda r: True)["released"] is False
+    api = ApprovalApi([_pr(5, [oa.CI_FAILED])], check_runs)
+    assert oa.approved(REPO, 5, "paykaribazaronline", api=api, waker=lambda r: True) == {
+        "released": False, "reason": "no_owner_hold"}
+    assert not api.writes("DELETE")
+
+
+def test_hold_cli_failure_is_an_annotated_red_not_a_bare_exit_code(monkeypatch, capsys):
+    """বাংলা (#2057/#2055): job log পড়া না গেলেও annotation-এ operation+status দেখা যায়; তবু fail-closed।"""
+    def boom(*a, **k):
+        raise oa.GitHubAPIError(("-X", "POST", f"repos/{REPO}/issues/5/labels"), "HTTP 403", status=403)
+
+    monkeypatch.setattr(oa, "hold", boom)
+    monkeypatch.setenv("ADMIN_REASONS", '["x"]')
+    assert oa.main(["hold", "--pr", "5", "--repo", REPO]) == 1
+    out = capsys.readouterr().out
+    assert "::error::Owner hold publication failed" in out and "POST:labels status=403" in out
+
+
+def test_hold_cli_no_bundle_flag_reaches_hold(monkeypatch):
+    seen = []
+    monkeypatch.setattr(oa, "hold", lambda repo, pr, reasons, do_bundle=True: seen.append(do_bundle) or {"held": True})
+    assert oa.main(["hold", "--pr", "5", "--repo", REPO, "--no-bundle"]) == 0
+    assert oa.main(["hold", "--pr", "5", "--repo", REPO]) == 0
+    assert seen == [False, True]
+
+
+def test_owner_hold_step_retries_once_with_the_workflow_token_without_bundling():
+    import yaml
+    from pathlib import Path
+
+    wf = yaml.safe_load((Path(__file__).resolve().parents[2] / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8"))
+    step = wf["jobs"]["owner-review-hold"]["steps"][-1]
+    assert step["env"]["FALLBACK_GH_TOKEN"] == "${{ github.token }}"
+    first, retry = [line.strip() for line in step["run"].splitlines() if "owner_approval.py hold" in line]
+    assert first.startswith("if ! python3") and "--no-bundle" not in first
+    assert retry.startswith('GH_TOKEN="$FALLBACK_GH_TOKEN" python3') and retry.endswith("--no-bundle")
