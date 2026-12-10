@@ -29,7 +29,7 @@ jobs:
       github.event_name == 'pull_request_review' &&
       github.event.review.state == 'approved' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      (contains(github.event.pull_request.labels.*.name, 'hold:owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:rank-1') || contains(github.event.pull_request.labels.*.name, 'hold:ci-failed'))
+      (contains(github.event.pull_request.labels.*.name, 'hold:owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:needs-owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:rank-1') || contains(github.event.pull_request.labels.*.name, 'hold:ci-failed') || contains(github.event.pull_request.labels.*.name, 'queue:ci-failed'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     # বাংলা: GitHub job-level concurrency `if:`-এর আগে মূল্যায়ন করে আর group-এ মাত্র একটি pending রাখে —
@@ -37,7 +37,7 @@ jobs:
     # job-এর নিজের `if:` সত্য (হুবহু একই শর্ত; tests/ci/test_queue_lock_skip_safety.py); নইলে একক idle group।
     concurrency:
       group: >-
-        ${{ (github.event_name == 'pull_request_review' && github.event.review.state == 'approved' && github.event.pull_request.head.repo.full_name == github.repository && (contains(github.event.pull_request.labels.*.name, 'hold:owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:rank-1') || contains(github.event.pull_request.labels.*.name, 'hold:ci-failed'))) && 'pr-queue-refresh' ||
+        ${{ (github.event_name == 'pull_request_review' && github.event.review.state == 'approved' && github.event.pull_request.head.repo.full_name == github.repository && (contains(github.event.pull_request.labels.*.name, 'hold:owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:needs-owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:rank-1') || contains(github.event.pull_request.labels.*.name, 'hold:ci-failed') || contains(github.event.pull_request.labels.*.name, 'queue:ci-failed'))) && 'pr-queue-refresh' ||
         format('pr-queue-refresh-idle-{0}-{1}-release-owner-hold', github.run_id, github.run_attempt) }}
       cancel-in-progress: false
     permissions:
@@ -132,7 +132,7 @@ jobs:
           # Approve এসে hold হয়নি, বা gate-এর সময় Rank-1 ছিল না। এখন live Rank-1 (hold-মুক্ত) হলে full rerun নয়,
           # শুধু landing job (+dependents) — approval/Rank আবার পড়ে merge। attempt-1-only, তাই loop নয়।
           if [ "$pv_conc" = "success" ]; then
-            r1_sha=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json headRefOid,labels --jq '.[0] | select(all(.labels[]?; .name != "hold:owner-review" and .name != "hold:ci-failed")) | .headRefOid' 2>/dev/null || true)
+            r1_sha=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json headRefOid,labels --jq '.[0] | select(all(.labels[]?; .name != "hold:owner-review" and .name != "queue:needs-owner-review" and .name != "hold:ci-failed" and .name != "queue:ci-failed")) | .headRefOid' 2>/dev/null || true)
             landing_job=$(gh run view "$RUN_ID" --repo "$REPO" --json jobs --jq '([.jobs[] | select(.name == "Merge Verified PR" and .conclusion == "skipped")] | length) as $held | .jobs[] | select($held == 1 and .name == "PR Landing Decision" and .conclusion == "success") | .databaseId' 2>/dev/null || true)
             if [ -n "$r1_sha" ] && [ "$r1_sha" = "$HEAD_SHA" ] && [[ "$landing_job" =~ ^[0-9]+$ ]]; then
               gh api -X POST "repos/$REPO/actions/jobs/$landing_job/rerun" --silent
@@ -144,7 +144,7 @@ jobs:
             echo "PR Verification conclusion=$pv_conc — nothing to wake."
             exit 0
           fi
-          r1_sha=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json headRefOid,labels --jq '.[0] | select(all(.labels[]?; .name != "hold:owner-review" and .name != "hold:ci-failed")) | .headRefOid' 2>/dev/null || true)
+          r1_sha=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json headRefOid,labels --jq '.[0] | select(all(.labels[]?; .name != "hold:owner-review" and .name != "queue:needs-owner-review" and .name != "hold:ci-failed" and .name != "queue:ci-failed")) | .headRefOid' 2>/dev/null || true)
           if [ -n "$r1_sha" ] && [ "$r1_sha" = "$HEAD_SHA" ]; then
             # বাংলা (২০২৬-১২-১০): পুরনো run-এর rerun পুরনো base-এই চলে — main সরে গেলে guardian `pr_base_changed`
             # নিশ্চিত লাল (সব job নষ্ট)। তখন update-branch: নতুন head-এ নতুন run (disjoint হলে base-refresh reuse)।
@@ -215,7 +215,7 @@ jobs:
     if: >-
       github.event_name == 'pull_request' &&
       github.event.label.name == 'queue:rank-1' &&
-      !contains(github.event.pull_request.labels.*.name, 'hold:ci-failed') &&
+      !contains(github.event.pull_request.labels.*.name, 'hold:ci-failed') && !contains(github.event.pull_request.labels.*.name, 'hold:owner-review') && !contains(github.event.pull_request.labels.*.name, 'queue:needs-owner-review') && !contains(github.event.pull_request.labels.*.name, 'queue:ci-failed') &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
@@ -225,7 +225,7 @@ jobs:
     # job-এর নিজের `if:` সত্য (হুবহু একই শর্ত; tests/ci/test_queue_lock_skip_safety.py); নইলে একক idle group।
     concurrency:
       group: >-
-        ${{ (github.event_name == 'pull_request' && github.event.label.name == 'queue:rank-1' && !contains(github.event.pull_request.labels.*.name, 'hold:ci-failed') && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository) && 'pr-queue-refresh' ||
+        ${{ (github.event_name == 'pull_request' && github.event.label.name == 'queue:rank-1' && !contains(github.event.pull_request.labels.*.name, 'hold:ci-failed') && !contains(github.event.pull_request.labels.*.name, 'hold:owner-review') && !contains(github.event.pull_request.labels.*.name, 'queue:needs-owner-review') && !contains(github.event.pull_request.labels.*.name, 'queue:ci-failed') && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository) && 'pr-queue-refresh' ||
         format('pr-queue-refresh-idle-{0}-{1}-wake-rank1-on-labeled', github.run_id, github.run_attempt) }}
       cancel-in-progress: false
     permissions:

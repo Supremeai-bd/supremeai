@@ -168,7 +168,13 @@ def test_approval_releases_a_pr_whose_only_red_was_the_hold_publication():
     api = ApprovalApi([_pr(5, [oa.CI_FAILED])], GREEN_BUT_HOLD_FAILED)
     result = oa.approved(REPO, 5, "paykaribazaronline", api=api, waker=lambda r: woke.append(r) or True)
     assert result == {"released": True, "action": "wake_rank1", "reason": "hold_publication_failed"}
-    assert api.writes("DELETE") == [(f"repos/{REPO}/issues/5/labels/hold%3Aci-failed", None)] and woke == [REPO]
+    # বাংলা (#2049): hold সরালে তার **সব** নাম সাফ হয় — ক্যানন `hold:ci-failed` আগে,
+    # তারপর retired `queue:ci-failed`। দুটো আলাদা লেবেল হিসেবে বেঁচে থাকলে ফিল্ডের
+    # পুরনোটা পরের রানে আবার hold হয়ে ফিরে আসত।
+    assert api.writes("DELETE") == [
+        (f"repos/{REPO}/issues/5/labels/hold%3Aci-failed", None),
+        (f"repos/{REPO}/issues/5/labels/queue%3Aci-failed", None),
+    ] and woke == [REPO]
 
 
 @pytest.mark.parametrize("check_runs", [
