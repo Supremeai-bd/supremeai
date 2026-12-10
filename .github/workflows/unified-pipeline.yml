@@ -704,10 +704,37 @@ jobs:
         run: python scripts/ci/public_surface_guard.py --manifest scripts/ci/public_surface_manifest.txt
 
       # বাংলা (P3): PR-এ এটিই একমাত্র fail-closed jscpd gate — governance roster PR lane-এ এটি আর চালায় না।
-      - name: Anti-Duplication Regression Guard (Zero New Code Clones)
+      # বাংলা (P3): baseline jscpd scan base SHA + args + guard-কোড দিয়ে content-addressed (jscpd_baseline_cache.py)।
+      # PR-scope cache: একই base-এ rerun/recovery/wake/নতুন push-এ baseline scan ও worktree বাদ (মাপা: 16.5s → 9s)।
+      # restore/save আলাদা — scan না হলে (source বদলায়নি) খালি cache সেভ হয়ে key নষ্ট করে না।
+      - name: Resolve duplicate-guard base commit
+        id: dup-base
         run: |
           git fetch origin ${{ github.base_ref || 'main' }}:refs/remotes/origin/${{ github.base_ref || 'main' }} --depth=50
-          python scripts/ci/detect_new_duplicates.py --base-ref "origin/${{ github.base_ref || 'main' }}" --max-new 0
+          echo "sha=$(git rev-parse "origin/${{ github.base_ref || 'main' }}")" >> "$GITHUB_OUTPUT"
+      - name: Restore duplicate-guard baseline cache
+        id: dup-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/jscpd-baseline
+          key: jscpd-baseline-v1-${{ steps.dup-base.outputs.sha }}-${{ hashFiles('scripts/ci/detect_new_duplicates.py', 'scripts/ci/jscpd_baseline_cache.py', 'scripts/ci/mirror_registry.json') }}
+      - name: Anti-Duplication Regression Guard (Zero New Code Clones)
+        id: dup-guard
+        env:
+          BASELINE_CACHE_DIR: ${{ runner.temp }}/jscpd-baseline
+        run: |
+          rc=0
+          python scripts/ci/detect_new_duplicates.py --base-ref "origin/${{ github.base_ref || 'main' }}" --max-new 0 \
+            --baseline-cache-dir "$BASELINE_CACHE_DIR" || rc=$?
+          if compgen -G "$BASELINE_CACHE_DIR/baseline-*.json" > /dev/null; then echo 'stored=true' >> "$GITHUB_OUTPUT"; fi
+          exit "$rc"
+      - name: Save duplicate-guard baseline cache
+        # বাংলা: baseline verdict-নিরপেক্ষ — নতুন clone-এ gate লাল হলেও সেভ, যাতে fix push-এ scan বাঁচে।
+        if: ${{ !cancelled() && steps.dup-cache.outputs.cache-hit != 'true' && steps.dup-guard.outputs.stored == 'true' }}
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ${{ runner.temp }}/jscpd-baseline
+          key: ${{ steps.dup-cache.outputs.cache-primary-key }}
 
   # =========================================================================
   # STAGE 2: TIER 2 - HEAVY TEST BATTERY (4-Tier SSOT per PR_TO_PRODUCTION_LIFECYCLE.md)
