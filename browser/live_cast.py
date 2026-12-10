@@ -160,7 +160,10 @@ async def dispatch_input(page: Any, action: str, data: dict[str, Any]) -> dict[s
         if not key:
             return {"action": "keydown", "status": "error", "error": "key is required"}
         await page.keyboard.press(key)
-        return {"action": "keydown", "key": key}
+        # বাংলা (#2063): চাপা কী-এর নাম ফেরত দেওয়া হয় না। এই socket দিয়ে দূরের
+        # ব্রাউজারে পাসওয়ার্ড/OTP লেখা হয়, আর acknowledgement শেষে log-এ যায় —
+        # KeyError-এর পেলোডে আসল অক্ষর ঢুকে পড়ত (CodeQL py/clear-text-logging)।
+        return {"action": "keydown", "pressed": True}
 
     if action == "type":
         text = str(data.get("text", ""))
@@ -282,7 +285,7 @@ async def live_session_websocket(websocket: WebSocket, session_id: str) -> None:
     try:
         cdp = await page.context.new_cdp_session(page)
     except Exception as exc:  # noqa: BLE001 — honest close, no stack leak
-        logger.error("live cast: CDP session failed for %s: %s", session_id, exc)
+        logger.error("live cast: CDP session failed for %s (%s)", session_id, type(exc).__name__)
         await _send_error(websocket, "CDP session unavailable")
         await websocket.close(code=5003, reason="Cannot open CDP session")
         return
@@ -340,7 +343,12 @@ async def live_session_websocket(websocket: WebSocket, session_id: str) -> None:
     except WebSocketDisconnect:
         logger.info("live cast: client disconnected from session %s", session_id)
     except Exception as exc:  # noqa: BLE001 — socket must never crash the app
-        logger.error("live cast: session %s socket error: %s", session_id, exc)
+        # বাংলা (#2063): শুধু exception-এর শ্রেণি লগ করি, বার্তা নয় — `KeyError`-এর
+        # স্ট্রিং-এ চাপা কী-ই থাকে (পাসওয়ার্ডের অক্ষরও হতে পারে)। Stack trace বা
+        # payload log-এ গেলে keystroke-সensitive ডেটা clear text-এ পড়ে।
+        logger.error(
+            "live cast: session %s socket error (%s)", session_id, type(exc).__name__
+        )
         await _send_error(websocket, "internal stream error")
     finally:
         await stop_screencast(cdp)

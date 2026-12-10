@@ -116,7 +116,10 @@ class GeminiCookieEngine(GeminiCookieVaultMixin):
         if bl_match:
             self._bl = bl_match.group(1)
         self._token_expiry = now + 3600  # Cache token for 1 hour
-        logger.info(f"Refreshed Gemini SNlM0e session token (bl={self._bl})")
+        # বাংলা (#2063): `bl` (cfb2h) আর `SNlM0e` দুটোই সেশন-লাইভ credential —
+        # লগে হুবহু মান গেলে clear text-এ credential পড়ে (CodeQL
+        # py/clear-text-logging)। শুধু কী-টা রিফ্রেশ হলো সেটাই জানাই।
+        logger.info("Refreshed Gemini session token (SNlM0e + cfb2h)")
         return self._snl, self._bl
 
     def _extract_reply_text(self, raw_text: str) -> str:
