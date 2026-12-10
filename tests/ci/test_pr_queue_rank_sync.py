@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from nightly_ops_support import nightly_workflow, nightly_text  # noqa: E402 — split nightly workflow loader
+from queue_lock_support import active_lock
 
 ROOT = Path(__file__).resolve().parents[2]
 QUEUE = ROOT / "config" / "pr_pipeline_queue.yaml"
@@ -959,9 +960,9 @@ def test_queue_persistence_stays_serialized_and_uses_authenticated_auto_pr():
 
     main = yaml.safe_load(PIPELINE.read_text())["jobs"]["auto-update-open-prs"]
     ops = nightly_workflow()["jobs"]["pr-queue-rank-sync"]
-    assert main["concurrency"] == ops["concurrency"] == {
-        "group": "pr-queue-refresh", "cancel-in-progress": False,
-    }
+    # বাংলা: একই serial lock (skip-safe রূপ; queue_lock_support) — cancel-in-progress নয়।
+    assert active_lock("auto-update-open-prs", main) == active_lock("pr-queue-rank-sync", ops) == (
+        "pr-queue-refresh", False)
     for job in (main, ops):
         checkout = next(step for step in job["steps"] if "actions/checkout@" in step.get("uses", ""))
         assert checkout["with"]["persist-credentials"] is False
@@ -1383,8 +1384,9 @@ def test_completed_queue_refresh_reuses_trusted_engine_lock_and_bounded_landing_
     unified = yaml.safe_load(PIPELINE.read_text())
     ops = nightly_workflow()
     job = workflow["jobs"]["wake-rank1-if-skipped"]
-    assert job["concurrency"] == unified["jobs"]["auto-update-open-prs"]["concurrency"]
-    assert job["concurrency"] == ops["jobs"]["pr-queue-rank-sync"]["concurrency"]
+    lock = active_lock("wake-rank1-if-skipped", job)
+    assert lock == active_lock("auto-update-open-prs", unified["jobs"]["auto-update-open-prs"]) == ("pr-queue-refresh", False)
+    assert lock == active_lock("pr-queue-rank-sync", ops["jobs"]["pr-queue-rank-sync"])
     assert "conclusion == 'success'" in job["if"] and "run_attempt == 1" in job["if"]
     assert job["permissions"] == {"contents": "read", "actions": "write", "pull-requests": "read"}
     steps = job["steps"]
