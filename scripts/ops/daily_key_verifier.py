@@ -1,6 +1,6 @@
 """Daily zero-burn health sweep for user-contributed API keys.
 
-Runs under .github/workflows/ops-maintenance.yml (0 21 * * * UTC = 03:00 BD). For every
+Runs under .github/workflows/ops-maintenance.yml (UTC 0 21 * * 0-5 / 0 21 * * 6 = 03:00 BD daily). For every
 contributed key we send a non-billing metadata ping (/v1/models or /models),
 flip status to 'valid'/'invalid', and recompute the per-user roll-up cache
 in user_bonus_quotas (Kilo = 150000 tokens/day, others = 100000, cap 10 keys).

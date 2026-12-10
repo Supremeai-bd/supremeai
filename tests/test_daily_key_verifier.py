@@ -200,7 +200,8 @@ def test_daily_sweep_is_consolidated_and_installs_required_imports():
     assert not (root / ".github/workflows/daily-key-health.yml").exists()
     workflow = nightly_workflow()
     job = workflow["jobs"]["daily-key-health-sweep"]
-    assert "0 21 * * *" in job["if"]
+    assert "github.event_name == 'schedule'" in job["if"]
+    assert "0 21 * * *" not in job["if"]
     assert "inputs.run_all == true" in job["if"]
     steps = job["steps"]
     install = next(s["run"] for s in steps if s.get("name") == "Install pinned verifier dependencies")
