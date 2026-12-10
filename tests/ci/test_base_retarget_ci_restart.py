@@ -114,8 +114,8 @@ log.write('UNEXPECTED ' + ' '.join(a) + '\\n')
 
 
 def _completion(tmp_path, jobs, rank_sha=HEAD):
-    if not shutil.which("jq"):
-        pytest.skip("jq (preinstalled on GitHub runners) is required to exercise the workflow filter")
+    # বাংলা: jq GitHub runner-এ preinstalled; না থাকলে লাল (skip নয় — test_guard_gate নতুন skip নিষেধ করে)।
+    assert shutil.which("jq"), "jq is required: the workflow's own jq filter is what this test exercises"
     job = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]["wake-rank1-if-skipped"]
     fake = tmp_path / "gh"
     fake.write_text("#!" + sys.executable + "\n" + COMPLETION_FAKE)
