@@ -15,6 +15,13 @@ FIRST_PARTY_PACKAGES = {
     "tools", "utils", "web_scraper", "adapters", "browser_agent", "card_builder",
     "checkpoint_manager", "main", "service_container", "url_policy", "injector",
     "knowledge_squeezer", "supremeai_intelligence",
+    # বাংলা (#2049): `browser/` নিজে flat-import করা হয় (browser/Dockerfile `COPY *.py ./`),
+    # তাই deployed layout-এ এই দুটো top-level নাম — কোনো PyPI প্যাকেজ নয়। #1998-এ
+    # `browser/hitl_pause.py` ও `browser/persistent_profile.py` যোগ হওয়ার পর
+    # `core/services/scraper/browser_agent.py` একই সিম দুটো ফ্ল্যাট নামেই আমদানি করে
+    # (standalone কপির সাথে হুবহু মিল রাখতে), আর guard সেগুলোকে অঘোষিত third-party
+    # ভেবে ফেল করছিল।
+    "hitl_pause", "persistent_profile",
 }
 
 #: distribution নাম → import নাম (PyPI মেটাডেটায় যেটা থাকে না)। একক-উৎস।
