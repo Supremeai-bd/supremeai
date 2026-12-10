@@ -853,7 +853,8 @@ def test_wake_is_idempotent_for_running_or_already_verified_heads(monkeypatch):
         assert m.wake_waiting_eligible_prs(entries, "supremeai") == [] and calls == []
 
 
-def test_wake_dispatches_when_rank1_has_no_unified_pipeline_run(monkeypatch):
+def test_wake_warns_instead_of_dispatching_when_rank1_has_no_pull_request_run(monkeypatch, capsys):
+    """বাংলা (#2024): pull_request run ছাড়া কিছুই land করে না — dispatch করলে সবুজ-কিন্তু-অচল run জমত।"""
     import json, subprocess
     m = _load_module()
     entries = [{"repo": "supremeai", "pr": 7}]
@@ -862,19 +863,31 @@ def test_wake_dispatches_when_rank1_has_no_unified_pipeline_run(monkeypatch):
         monkeypatch.setattr(m, "_pr_live_meta", lambda repo, pr: (set(), "MERGEABLE", False))
         monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: json.dumps({
             "headRefOid": "f" * 40,
-            "headRefName": "pr/3-guard-hygiene",
             "isDraft": False,
             "mergeStateStatus": "CLEAN",
             "statusCheckRollup": checks,
         }))
-        monkeypatch.setattr(m, "_gh", lambda args: json.dumps({"workflow_runs": []}))
+        queries: list[list[str]] = []
+        monkeypatch.setattr(m, "_gh", lambda args: queries.append(args) or json.dumps({"workflow_runs": []}))
         calls: list[list[str]] = []
         monkeypatch.setattr(subprocess, "check_call", lambda cmd, **kw: calls.append(cmd) or 0)
-        assert m.wake_waiting_eligible_prs(entries, "supremeai") == [7]
-        assert calls == [[
-            "gh", "workflow", "run", "unified-pipeline.yml",
-            "--repo", "Supremeai-bd/supremeai", "--ref", "pr/3-guard-hygiene",
-        ]]
+        assert m.wake_waiting_eligible_prs(entries, "supremeai") == []
+        assert calls == []
+        assert "&event=pull_request&" in queries[0][1]
+        assert "pull_request CI run নেই" in capsys.readouterr().err
+
+
+def test_wake_reruns_only_pull_request_runs(monkeypatch):
+    """বাংলা: query-ই pull_request-এ সীমিত — নতুন workflow_dispatch run (হাতে চালানো) runs[0] হতে পারে না।"""
+    m = _load_module()
+    calls = _wake_fixture(monkeypatch, m, "CLEAN", HELD)
+    queries: list[list[str]] = []
+    original = m._gh
+    monkeypatch.setattr(m, "_gh", lambda args: queries.append(args) or original(args))
+    assert m.wake_waiting_eligible_prs([{"repo": "supremeai", "pr": 7}], "supremeai") == [7]
+    assert queries == [["api", "repos/Supremeai-bd/supremeai/actions/workflows/unified-pipeline.yml/runs"
+                        "?head_sha=" + "f" * 40 + "&event=pull_request&per_page=5"]]
+    assert calls == [["gh", "run", "rerun", "4242", "--repo", "Supremeai-bd/supremeai"]]
 
 
 def test_pipeline_wires_admin_precheck_queue_advance_and_bundle():

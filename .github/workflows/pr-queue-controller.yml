@@ -217,10 +217,11 @@ jobs:
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           set -euo pipefail
-          RUNS_JSON=$(gh api "repos/$REPO/actions/workflows/unified-pipeline.yml/runs?head_sha=$HEAD_SHA&per_page=5")
+          # বাংলা: শুধু pull_request-event run land করে; workflow_dispatch run (হাতে/পুরোনো fallback) গুনলে
+          # "already running"/তার rerun-এ আটকে থাকত, কখনো merge নয় (#2024)। তাই dispatch-ও নয়।
+          RUNS_JSON=$(gh api "repos/$REPO/actions/workflows/unified-pipeline.yml/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=5")
           ACTIVE=$(echo "$RUNS_JSON" | jq '[.workflow_runs[]? | select(.status != "completed")] | length')
           if [ "$ACTIVE" -gt 0 ]; then
             echo "unified-pipeline already running for PR #$PR_NUMBER ($HEAD_SHA)."
@@ -236,8 +237,7 @@ jobs:
             echo "Waking completed/WAITING run $RUN_ID for PR #$PR_NUMBER..."
             gh run rerun "$RUN_ID" --repo "$REPO"
           else
-            echo "No unified-pipeline run on $HEAD_SHA; dispatching for $HEAD_REF..."
-            gh workflow run unified-pipeline.yml --repo "$REPO" --ref "$HEAD_REF"
+            echo "::warning::No pull_request unified-pipeline run on $HEAD_SHA for PR #$PR_NUMBER — a dispatch run cannot land; push a commit or reopen the PR."
           fi
 
   warning-summary:
