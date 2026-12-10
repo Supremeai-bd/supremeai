@@ -5,7 +5,7 @@ Monitors GitHub trending repos, AI world updates, and system capabilities to kee
 import asyncio
 import json
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from core.monitoring.logging_config import logger
@@ -79,7 +79,7 @@ class InternetMonitorAgent:
         """Discover current system capabilities and store them."""
         try:
             capabilities = {
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
                 "features": [],
                 "missing_features": [],
                 "update_status": {},
@@ -156,7 +156,7 @@ class InternetMonitorAgent:
                                     title=f"Trending Repository: {repo.get('name', 'Unknown')}",
                                     description=repo.get("description", "No description available"),
                                     url=repo.get("html_url", ""),
-                                    timestamp=datetime.utcnow(),
+                                    timestamp=datetime.now(UTC).replace(tzinfo=None),
                                     category="github_trending",
                                 )
                             )
@@ -172,7 +172,7 @@ class InternetMonitorAgent:
                                 title="Popular Repository Update",
                                 description="A popular repository has gained significant traction recently",
                                 url="https://github.com/trending",
-                                timestamp=datetime.utcnow(),
+                                timestamp=datetime.now(UTC).replace(tzinfo=None),
                                 category="github_trending",
                             )
                         ]
@@ -209,7 +209,7 @@ class InternetMonitorAgent:
                                     "summary", "New AI model released"
                                 ),
                                 url=f"https://huggingface.co/{model.get('id', '')}",
-                                timestamp=datetime.utcnow(),
+                                timestamp=datetime.now(UTC).replace(tzinfo=None),
                                 category="ai_updates",
                             )
                         )
@@ -235,7 +235,7 @@ class InternetMonitorAgent:
                         title=news_item["title"],
                         description=news_item["description"],
                         url=news_item["url"],
-                        timestamp=datetime.utcnow(),
+                        timestamp=datetime.now(UTC).replace(tzinfo=None),
                         category="ai_updates",
                     )
                 )
@@ -303,7 +303,7 @@ class InternetMonitorAgent:
                                 title=f"Potentially Missing Feature: {update.title}",
                                 description=f"This update may represent a capability that's not yet available in SupremeAI: {update.description}",
                                 url=update.url,
-                                timestamp=datetime.utcnow(),
+                                timestamp=datetime.now(UTC).replace(tzinfo=None),
                                 category="system_capability",
                             )
                         )
@@ -332,7 +332,7 @@ class InternetMonitorAgent:
                             title=f"Sub-system Issue: {subsystem}",
                             description=status.get("message", "Unknown issue"),
                             url="",
-                            timestamp=datetime.utcnow(),
+                            timestamp=datetime.now(UTC).replace(tzinfo=None),
                             category="system_capability",
                         )
                     )
@@ -344,7 +344,7 @@ class InternetMonitorAgent:
                     title="Capability Gap Assessment",
                     description=gap_description,
                     url="",
-                    timestamp=datetime.utcnow(),
+                    timestamp=datetime.now(UTC).replace(tzinfo=None),
                     category="system_capability",
                 )
             )
@@ -399,7 +399,7 @@ class InternetMonitorAgent:
         updates = await self.get_latest_updates()
 
         summary = {
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
             "total_updates": len(updates),
             "by_category": {
                 "github_trending": [],
@@ -449,7 +449,7 @@ class InternetMonitorAgent:
                                 }
                                 for u in updates[:3]  # Send top 3 updates
                             ],
-                            "timestamp": datetime.utcnow().isoformat(),
+                            "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
                         },
                     )
 

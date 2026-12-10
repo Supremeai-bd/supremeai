@@ -25,17 +25,27 @@ def _make_fake_module(attrs):
     return fake
 
 
+# বাংলা (P1-১): এই টেস্ট শিম-মডিউলটি আমদানি করেই deprecated path ব্যবহার করে —
+# সতর্কতাটি এখানে পরীক্ষার বিষয়বস্তু, লুকানো ঋণ নয়। তাই শুধু এই দুটিতে ignore।
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")
 @pytest.mark.parametrize("module_path,attr", _SHIMS)
 def test_shim_delegates_attribute(module_path, attr):
+    # বাংলা (P1-১): `_warned` একবার-per-প্রসেস — আগের টেস্ট জ্বালিয়ে দিলে এই
+    # টেস্ট ভাগ্য-নির্ভর হয়ে যেত (একা চালালে পাস, পুরো স্যুটে ব্যর্থ)। রিসেট করি।
     mod = importlib.import_module(module_path)
+    mod._warned = False
     fake = _make_fake_module({attr: 123})
     with patch("importlib.import_module", return_value=fake):
         assert getattr(mod, attr) == 123
 
 
+# বাংলা (P1-১): এই টেস্ট শিম-মডিউলটি আমদানি করেই deprecated path ব্যবহার করে —
+# সতর্কতাটি এখানে পরীক্ষার বিষয়বস্তু, লুকানো ঋণ নয়। তাই শুধু এই দুটিতে ignore।
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")
 @pytest.mark.parametrize("module_path,attr", _SHIMS)
 def test_shim_dir_lists_target(module_path, attr):
     mod = importlib.import_module(module_path)
+    mod._warned = False  # উপরের মতোই: প্রসেস-গ্লোবাল ফ্ল্যাগ রিসেট
     fake = _make_fake_module({"A": 1, "B": 2})
     with patch("importlib.import_module", return_value=fake):
         assert "A" in dir(mod)

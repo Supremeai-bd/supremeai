@@ -152,7 +152,7 @@ def _map_service_errors(exc: Exception) -> HTTPException:
         return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Mission not found")
     if isinstance(exc, IllegalTransition):
         return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
-    return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+    return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc))
 
 
 def _finish(session: AsyncSession, mission: Any) -> MissionOut:
@@ -207,7 +207,7 @@ async def list_missions(
     their own missions."""
     if state is not None and state not in STATES:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f"Unknown mission state {state!r}; valid states: {sorted(STATES)}",
         )
     owner_id = None if _is_admin(user) else _principal(user)

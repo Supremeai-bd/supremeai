@@ -22,6 +22,7 @@ from __future__ import annotations
 import datetime as _dt
 import uuid
 from dataclasses import dataclass, field
+from datetime import UTC
 from enum import StrEnum
 from typing import Any
 
@@ -55,7 +56,7 @@ class RoutingDecision:
     reason: str
     policy_reference: str = ""  # which policy rule governed this
     approval_id: str | None = None  # for Tier-3 approved decisions
-    timestamp: str = field(default_factory=lambda: _dt.datetime.utcnow().isoformat() + "Z")
+    timestamp: str = field(default_factory=lambda: _dt.datetime.now(UTC).replace(tzinfo=None).isoformat() + "Z")
     details: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:

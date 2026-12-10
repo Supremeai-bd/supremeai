@@ -229,6 +229,9 @@ def test_tower_semantic_capacity_default_is_20():
 # ── E. QueryCache = deprecation ঘোষিত (0 production consumer, AST-ভেরিফায়েড) ────
 
 
+# বাংলা (P1-১): এই টেস্টটি ইচ্ছাকৃতভাবে deprecated API ডাকে — তাই যে সতর্কতা
+# এখানে জন্মায় সেটি "লুকানো deprecation" নয়, বরং পরীক্ষার বিষয়বস্তু।
+@pytest.mark.filterwarnings("ignore:core.cache.query_cache:DeprecationWarning")
 def test_query_cache_deprecation_declared():
     """query_cache module deprecation চুক্তি: get_cache() DeprecationWarning দেয়,
     আচরণ অপরিবর্তিত (বিদ্যমান coverage suite গ্রিন থাকবে)।"""

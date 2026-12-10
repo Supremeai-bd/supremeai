@@ -6,14 +6,14 @@ Manages advanced cost optimization and budget adherence across the system.
 import asyncio
 import json
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from core.cache.redis_manager import redis_manager
 from core.llm.token_deductor import TokenDeductor
 from core.monitoring.logging_config import logger
-from core.utils.background_tasks import track_task
 from core.monitoring.metrics_collector import MetricsCollector
+from core.utils.background_tasks import track_task
 
 
 @dataclass
@@ -181,7 +181,7 @@ class CostOptimizationAgent:
         try:
             # In a real implementation, this would connect to cloud billing APIs
             # For simulation, we'll calculate based on usage metrics
-            current_time = datetime.utcnow()
+            current_time = datetime.now(UTC).replace(tzinfo=None)
 
             # Get usage metrics (this would come from monitoring system)
             usage_metrics = await self._get_usage_metrics()
@@ -229,7 +229,7 @@ class CostOptimizationAgent:
         except Exception as e:
             logger.error(f"Error tracking cost metrics: {e}")
             return CostMetric(
-                timestamp=datetime.utcnow(),
+                timestamp=datetime.now(UTC).replace(tzinfo=None),
                 compute_cost=0.0,
                 storage_cost=0.0,
                 network_cost=0.0,
@@ -244,7 +244,7 @@ class CostOptimizationAgent:
         """Identify cost optimization opportunities."""
         try:
             opportunities = []
-            current_time = datetime.utcnow()
+            current_time = datetime.now(UTC).replace(tzinfo=None)
 
             # Get current cost metrics
             recent_metrics = await self._get_recent_cost_metrics(10)
@@ -324,7 +324,7 @@ class CostOptimizationAgent:
 
             # Simple linear projection (could be enhanced with more sophisticated models)
             forecasted_costs = []
-            current_date = datetime.utcnow()
+            current_date = datetime.now(UTC).replace(tzinfo=None)
 
             for day_offset in range(1, days_ahead + 1):
                 forecast_date = current_date + timedelta(days=day_offset)
@@ -426,7 +426,7 @@ class CostOptimizationAgent:
 
             result = {
                 "status": "success",
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
                 "recommendations": recommendations,
                 "total_potential_savings": round(
                     sum(r["potential_savings"] for r in recommendations), 2
@@ -555,7 +555,7 @@ class CostOptimizationAgent:
         """Check if current costs trigger any budget alerts."""
         try:
             alerts = []
-            current_time = datetime.utcnow()
+            current_time = datetime.now(UTC).replace(tzinfo=None)
 
             # Check total budget utilization
             warning_threshold = budget_config.get("warning_threshold", 80.0)
@@ -629,7 +629,7 @@ class CostOptimizationAgent:
             alerts_list.extend(alerts_data)
 
             # Keep only recent alerts (last 7 days worth)
-            cutoff_time = datetime.utcnow() - timedelta(days=7)
+            cutoff_time = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=7)
             recent_alerts = [
                 alert
                 for alert in alerts_list
@@ -727,7 +727,7 @@ class CostOptimizationAgent:
 
             report = {
                 "status": "success",
-                "report_generated_at": datetime.utcnow().isoformat(),
+                "report_generated_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
                 "period_analyzed": f"Last {len(recent_metrics)} days",
                 "key_metrics": {
                     "total_spent_usd": round(total_spent, 2),

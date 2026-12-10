@@ -245,6 +245,24 @@ timeout 900 pytest gateway/tests   → ১৬ মিনিটেও শেষ �
 
 ## P1-১. `datetime.utcnow()` ১৫১ জায়গায় — deprecation ধরা পড়ছে না
 
+> **অবস্থা: ✅ ঠিক হয়েছে (২০২৬-১২-০৯)।** ১২২টি `datetime.utcnow()` কল (২৬ ফাইল,
+> `core/`+`gateway/`+`scripts/`) → `datetime.now(UTC).replace(tzinfo=None)` —
+> রেপোর নিজস্ব প্রতিষ্ঠিত প্যাটার্ন (`kaggle_orchestrator.py:90`), তাই **naive-UTC
+> আউটপুট ও `isoformat()` দৈর্ঘ্য হুবহু অপরিবর্তিত** (প্রমাণিত: দুটোই
+> `tzinfo=None`, একই স্ট্রিং-শেপ) — কোনো JSON/DB চুক্তি ভাঙেনি, ০টি অবশিষ্ট।
+> **আসল কারণটাও ঠিক হয়েছে:** `filterwarnings = ["error", "ignore::DeprecationWarning", …]`
+> — দ্বিতীয় লাইনই প্রথমটিকে অর্থহীন করে দিত। এখন শুধু stdlib/তৃতীয়-পক্ষের
+> পরিচিত শব্দ চাপা পড়ে (cv2/google/pydantic/starlette/jwt), আর **নিজের কোডের
+> deprecation আর লুকায় না**। এই কড়া-করা কাজটি সঙ্গে সঙ্গে ৫টি সত্যিকারের
+> ত্রুটি প্রকাশ করেছে, সবগুলো ঠিক করা হয়েছে: (১) `core/state_store.py`-এ
+> অপ্রয়োগ-করা coroutine (`RuntimeWarning: '_apply' was never awaited` ⟹ ডিউরেবল
+> স্টোর নীরবে অ-ডিউরেবল); (২) ৩টি প্রোডাকশন মডিউল deprecated `core.logging_config`
+> শিম আমদানি করত; (৩) Starlette-র বাদ-পড়া `HTTP_422_UNPROCESSABLE_ENTITY` ১৩
+> জায়গায় (→ `…_CONTENT`); (৪) `PytestCollectionWarning`-এ একটি টেস্ট-ক্লাসের নাম
+> `TestModel`; (৫) `asyncio_default_fixture_loop_scope` অনুপস্থিতিতে pytest-এর
+> INTERNALERROR। প্রমাণ: `core/tests` কড়া ফিল্টারে **৮,৬৮২ পাস**, ৩টি ব্যর্থ
+> সবই আগে থেকেই (`google` প্যাকেজ img-এ নেই — P0-১-এরই অংশ)।
+
 ```
 grep -rn "datetime\.utcnow()" core gateway scripts | wc -l  → 151
 ```
@@ -397,6 +415,7 @@ sys.path.insert/append → 39 জায়গা
 | P0-৫ (টুলিং) | `--prune-stale` — স্টেল এন্ট্রি আসলে মুছে যায় | `tests/ci/test_full_suite_ratchet_gate.py` ৩টি নতুন টেস্ট |
 | P0-৫ (unique fail) | `test_pubsub_unavailable` google-নিরপেক্ষ (হার্মেটিক) | google ব্লক করা প্রসেসেও ৩১/৩১ পাস |
 | P0-১ (র্যাচেট) | নতুন গার্ড: lock ↔ pyproject ↔ আমদানি সমতা + অঘোষিত-আমদানি র্যাচেট | `scripts/ci/manifest_parity_guard.py`, `tests/ci/test_manifest_parity_guard.py` (১৮ টেস্ট), ১৪০/১৪০ গার্ড |
+| P1-১ (`utcnow`/deprecation) | ১২২ কল ঠিক, filterwarnings কড়া (৫ লুকানো ত্রুটি প্রকাশ) | কড়া ফিল্টারে core **৮,৬৮২ পাস** |
 | P1-২ (`get_event_loop`) | ৪টি sync সাইট লুপ-নিরপেক্ষ; AST-স্ক্যান গার্ড | `test_no_sync_event_loop_dependency.py` (৫), ৪৪৭ পাস |
 | P0-৬ (হ্যাং) | SSE `[DONE]`-গ্যারান্টি, ব্যর্থ সেশন `failed`, ডিসকানেক্টে সত্যিকারের বাতিল, `timeout = 300` | `gateway/tests` ১৬মিন → **৬২s**; ৩+৫ নতুন টেস্ট; ১৯৭১ পাস |
 
