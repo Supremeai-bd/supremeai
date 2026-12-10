@@ -36,7 +36,7 @@ import argparse
 import json
 import os
 import re
-import subprocess
+import subprocess  # nosec B404 - static list-argv invocation only (check_live/check_gateway)
 import sys
 from pathlib import Path
 
@@ -93,7 +93,7 @@ def code_route_count() -> int:
 def check_live() -> int:
     """বাংলা: আসল অ্যাপ তুলে পূর্ণ তুলনা — ধীর, কিন্তু সত্য।"""
     env = {**os.environ, "PYTHONPATH": str(ROOT)}
-    result = subprocess.run(
+    result = subprocess.run(  # nosec B603 - static list-argv: sys.executable + repo-owned script, shell=False
         [sys.executable, str(ROOT / "core/scripts/validate_openapi.py"), "--check"],
         cwd=ROOT, capture_output=True, text=True, timeout=600, env=env, check=False,
     )
@@ -189,7 +189,7 @@ def check_gateway() -> int:
         print(f"❌ {GATEWAY_SPEC.relative_to(ROOT)} নেই (gateway স্পেক ডকুমেন্টেড নয়)", file=sys.stderr)
         return 1
     env = {**os.environ, "PYTHONPATH": str(ROOT)}
-    result = subprocess.run(
+    result = subprocess.run(  # nosec B603 - static list-argv: sys.executable + repo-owned script, shell=False
         [sys.executable, str(GATEWAY_GENERATOR), "--check"],
         cwd=ROOT, capture_output=True, text=True, timeout=600, env=env, check=False,
     )
