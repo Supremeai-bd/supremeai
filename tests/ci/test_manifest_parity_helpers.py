@@ -159,3 +159,30 @@ def test_scan_undeclared_reports_every_importing_file(tmp_path):
         (pkg / f"m{i}.py").write_text("import ghostpkg\n", encoding="utf-8")
     found = helpers.scan_undeclared(tmp_path, set(), set(sys.stdlib_module_names))
     assert len(found["ghostpkg"]) == 3
+
+
+# ── ইন্টারপ্রিটার-নিরপেক্ষতা ও ফিক্সচার (২০২৬-১২-১০) ────────────────────────
+
+
+def test_removed_in_312_modules_never_count_as_stdlib(tmp_path):
+    """বাংলা: 3.11 হোস্টে `imp` stdlib, 3.12-এ নয় — রায় দুটোতে এক হতে হবে।
+
+    আগে গার্ড `sys.stdlib_module_names` দেখত, তাই 3.11 লোকালে `import imp` চুপচাপ
+    pass করত আর CI-তে (3.12) লাল হতো। এখন `REMOVED_IN_312` আগে যাচাই হয়।
+    """
+    pkg = tmp_path / "core"
+    pkg.mkdir()
+    (pkg / "legacy.py").write_text("import imp\n", encoding="utf-8")
+    for stdlib in (set(sys.stdlib_module_names), set(sys.stdlib_module_names) - helpers.REMOVED_IN_312):
+        found = helpers.scan_undeclared(tmp_path, set(), stdlib)
+        assert found.get("imp") == ["core/legacy.py"], f"stdlib={len(stdlib)}"
+
+
+def test_sample_buggy_fixture_is_excluded_but_can_be_re_included(tmp_path):
+    """বাংলা: টিচিং ফিক্সচার বাদ (ডিফল্ট), কিন্তু `exclude` দিয়ে ফেরানো যায়।"""
+    example = tmp_path / "core" / "examples" / "sample_buggy.py"
+    example.parent.mkdir(parents=True)
+    example.write_text("import imp\nimport stillghost\n", encoding="utf-8")
+    assert helpers.scan_undeclared(tmp_path, set(), set()) == {}
+    opt_in = helpers.scan_undeclared(tmp_path, set(), set(), exclude=set())
+    assert set(opt_in) == {"imp", "stillghost"}

@@ -44,6 +44,21 @@ DIST_TO_IMPORT: dict[str, str] = {
 }
 
 _NOT_A_PACKAGE = {"conftest", "setup", "main"}
+
+#: বাংলা (২০২৬-১২-১০, P1-৯): 3.12-এ stdlib থেকে **সরে যাওয়া** মডিউল। গার্ডটি CI-তে 3.12-এ
+#: চলে কিন্তু লোকাল venv 3.11 হতে পারে — তখন `sys.stdlib_module_names`-এ এগুলো এখনো থাকে,
+#: ফলে 3.12-এ যেটা ImportError (এবং তাই সত্যিকার third-party-আমদানি) তা 3.11-এ "stdlib" হয়ে
+#: চুপচাপ pass করত। অর্থাৎ গার্ডের রায় ইন্টারপ্রিটারের উপর নির্ভরশীল ছিল — ঠিক যে ধরনের
+#: আন্তঃ-ইন্টারপ্রিটার ফাঁক P0-2 ঠিক করেছে। এখন স্থির তালিকা দুটো দিকেই এক: 3.12-এ সরলেও
+#: বাদ যায় না, 3.11-এও third-party হিসেবে ধরা পড়ে।
+#: `imp`→`importlib`, `distutils`→`packaging`, `cgi/cgitb`→`email`, `pipes`→`subprocess`,
+#: `telnetlib`→`telnetlib3`, `aifc`/`sunau`/… (PEP 594)।
+EXAMPLES_ROOT = "core/examples/sample_buggy.py"
+REMOVED_IN_312 = {
+    "aifc", "asynchat", "asyncore", "audioop", "cgi", "cgitb", "chunk", "crypt", "distutils",
+    "imghdr", "imp", "lib2to3", "mailcap", "msilib", "nis", "nntplib", "ossaudiodev", "pipes",
+    "smtpd", "sndhdr", "spwd", "sunau", "telnetlib", "uu", "xdrlib",
+}
 _DIST_IMPORT_OVERRIDES: dict[str, str] = {}
 
 
@@ -198,18 +213,34 @@ def _imports_in_file(path: Path) -> tuple[set[str], set[str]]:
     return all_heads, module_level
 
 
-def scan_undeclared(root: Path, declared_import_heads: set[str], stdlib: set[str]) -> dict[str, list[str]]:
-    """core/ নিচের প্রতিটি আমদানি → কোনটা ঘোষিত নয় (ফাইল-তালিকা সহ)।"""
+def scan_undeclared(root: Path, declared_import_heads: set[str], stdlib: set[str],
+                    exclude: set[str] | None = None) -> dict[str, list[str]]:
+    """core/ নিচের প্রতিটি আমদানি → কোনটা ঘোষিত নয় (ফাইল-তালিকা সহ)।
+
+    বাংলা (`exclude`): বাদ দেওয়া ফাইল — ডিফল্টে `core/examples/sample_buggy.py`,
+    কারণ সেটি ইচ্ছাকৃতভাবে ভাঙা **টিচিং ফিক্সচার** (pyerrorfix-এর প্রতিটি ডিটেক্টর
+    মহড়া দেয়, `imp`-এর মতো 3.12-এ-সরা কেসসহ)। রানটাইম কোড এটি আমদানি করে না;
+    গার্ডের নিজের স্ক্যানই ছিল এর একমাত্র ভোক্তা — তাই ধরা মানে গার্ড নিজের
+    ফিক্সচারকে "অঘোষিত প্যাকেজ" বলা, আর লোকে ব্যবহারযোগ্য `imp`-এর জন্য
+    ব্যাকপোর্ট প্যাকেজ যোগ করতে যেত। ফিক্সচারটির কেস-মূল্য অটুট থাকে।
+    """
     undeclared: dict[str, list[str]] = {}
     src = root / "core"
     if not src.is_dir():
         return undeclared
+    skipped = {EXAMPLES_ROOT} if exclude is None else {str(item).replace("\\", "/") for item in exclude}
     for path in sorted(src.rglob("*.py")):
         if "tests" in path.parts or "__pycache__" in path.parts or path.name == "conftest.py":
             continue
+        if path.relative_to(root).as_posix() in skipped:
+            continue
         heads, _ = _imports_in_file(path)
         for head in sorted(heads):
-            if head in stdlib or head in FIRST_PARTY_PACKAGES or head in _NOT_A_PACKAGE:
+            # বাংলা: `REMOVED_IN_312` আগে — 3.11-এ এগুলো stdlib তালিকাতেও থাকে, তাই শুধু
+            # `stdlib` দেখলে ইন্টারপ্রিটারের উপর রায় নির্ভর করত (P1-৯)।
+            if head in REMOVED_IN_312:
+                pass  # 3.12-এ আর stdlib নয় → নিচে third-party হিসেবে যাচাই হবে
+            elif head in stdlib or head in FIRST_PARTY_PACKAGES or head in _NOT_A_PACKAGE:
                 continue
             if head.startswith("_") or head in declared_import_heads:
                 continue
