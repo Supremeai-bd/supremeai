@@ -23,9 +23,10 @@ def _pr(number, labels=(), *, author="paykaribazaronline", base=MAIN, draft=Fals
 
 
 class FakeApi:
-    def __init__(self, prs, runs=None):
+    def __init__(self, prs, runs=None, comments=None):
         self.prs = {p["number"]: p for p in prs}
         self.runs = runs or {}
+        self.comments = comments or []
         self.calls: list[tuple] = []
 
     def __call__(self, *args, payload=None, check=True):
@@ -39,7 +40,7 @@ class FakeApi:
         if endpoint.startswith(f"repos/{REPO}/pulls/"):
             return self.prs[int(endpoint.rsplit("/", 1)[-1])]
         if endpoint.endswith("/comments?per_page=100"):
-            return []
+            return self.comments
         if endpoint == f"repos/{REPO}/git/ref/heads/main":
             return {"object": {"sha": MAIN}}
         if "/actions/workflows/" in endpoint:
@@ -151,14 +152,47 @@ def _precheck_api(monkeypatch, pr, reasons, approver=None):
     return FakeApi([pr])
 
 
-def test_precheck_holds_admin_pr_early_without_bundling(monkeypatch):
+def test_precheck_never_holds_before_ci_and_review(monkeypatch):
+    """বাংলা (মালিকের নিয়ম ২০২৬-১২-০৭): admin PR-ও আগে full CI + AI review পায় — শুরুতে hold/comment নয়।"""
     api = _precheck_api(monkeypatch, _pr(5, ["queue:rank-2"]), ["render.yaml: deploy"])
     result = oa.precheck(REPO, 5, api=api)
-    assert result["held"] is True and result["admin"] is True
-    assert (f"repos/{REPO}/issues/5/labels", {"labels": [oa.NEEDS_OWNER_REVIEW]}) in api.writes("POST")
-    body = next(p["body"] for path, p in api.writes("POST") if path.endswith("/comments"))
-    assert "Full CI এখনো চালানো হয়নি" in body and "CI সবুজ" not in body
+    assert result["held"] is False and result["admin"] is True
+    assert result["reason"] == "hold_after_ci_and_review" and result["reasons"] == ["render.yaml: deploy"]
+    assert not api.writes("POST") and not api.writes("DELETE")
     assert not any("/issues?" in str(args[0]) for args, _ in api.calls)  # bundle নয়
+
+
+def test_precheck_keeps_the_hold_for_the_same_reviewed_head(monkeypatch):
+    """একই head আগেই CI+review শেষে hold-এ: rerun-এ hold সরালে queue ↔ hold লুপ হতো।"""
+    pr = _pr(5, [oa.NEEDS_OWNER_REVIEW])
+    api = _precheck_api(monkeypatch, pr, ["render.yaml: deploy"])
+    api.comments = [{"body": oa.hold_comment(["x"], {"itnjel"}, head_sha=pr["head"]["sha"])}]
+    result = oa.precheck(REPO, 5, api=api)
+    assert result["held"] is True and result["reason"] == "awaiting_owner_review_same_head"
+    assert not api.writes("DELETE") and not api.writes("POST")
+
+
+@pytest.mark.parametrize("comment", ["other_head", "legacy_no_head", "none"])
+def test_new_commit_releases_a_stale_hold_so_ci_and_review_run_again(monkeypatch, comment):
+    pr = _pr(5, [oa.NEEDS_OWNER_REVIEW])
+    api = _precheck_api(monkeypatch, pr, ["render.yaml: deploy"])
+    api.comments = {"other_head": [{"body": oa.hold_comment(["x"], set(), head_sha="f" * 40)}],
+                    "legacy_no_head": [{"body": oa.hold_comment(["x"], set())}],
+                    "none": []}[comment]
+    result = oa.precheck(REPO, 5, api=api)
+    assert result["held"] is False
+    assert (f"repos/{REPO}/issues/5/labels/hold%3Aowner-review", None) in api.writes("DELETE")
+    assert not api.writes("POST")
+
+
+def test_landing_hold_records_its_head_and_points_to_the_ai_review():
+    api = FakeApi([_pr(5, ["queue:rank-1"])])
+    oa.hold(REPO, 5, ["render.yaml: deploy"], api=api, do_bundle=False)
+    body = next(p["body"] for path, p in api.writes("POST") if path.endswith("/comments"))
+    assert f"{oa.HOLD_HEAD_PREFIX}{_pr(5)['head']['sha']} -->" in body
+    assert "CI সবুজ" in body and "AI PR Review" in body and "Approve অথবা Close" in body
+    assert oa.held_for_head(REPO, 5, _pr(5)["head"]["sha"], FakeApi([], comments=[{"body": body}]))
+    assert not oa.held_for_head(REPO, 5, "", FakeApi([], comments=[{"body": body}]))
 
 
 def test_precheck_releases_stale_hold_and_respects_existing_approval(monkeypatch):
@@ -404,3 +438,11 @@ def test_same_pr_smart_scoped_approval_survives_main_merge_and_non_sensitive_edi
         api=fake_api, approvers=({"saifulhaqueniloy"}, set()),
     )
     assert approver == "saifulhaqueniloy via Supremeai-bd/supremeai#42"
+
+
+def test_only_the_newest_hold_comment_decides_the_held_head():
+    head = _pr(5)["head"]["sha"]
+    older = {"body": oa.hold_comment(["x"], set(), head_sha=head)}
+    newer = {"body": oa.hold_comment(["x"], set(), head_sha="e" * 40)}
+    assert not oa.held_for_head(REPO, 5, head, FakeApi([], comments=[older, newer]))
+    assert oa.held_for_head(REPO, 5, head, FakeApi([], comments=[newer, older, {"body": "unrelated"}]))

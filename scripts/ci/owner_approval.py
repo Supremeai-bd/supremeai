@@ -2,7 +2,9 @@
 """Owner-approval lane: out-of-queue hold, single bundle PR, release on owner Approve (#1420).
 
 বাংলা মন্তব্য — পুরো প্রবাহ:
-  0. `precheck` (PR আসামাত্র, full CI-র আগে): একই admin SSOT; লাগলে early hold।
+  0. `precheck` (PR আসামাত্র): একই admin SSOT — কিন্তু আর early hold নয় (মালিকের নিয়ম, ২০২৬-১২-০৭):
+     admin PR-ও আগে full CI + 🤖 AI review পায়, তারপর landing OWNER_REVIEW দিলে hold। শুধু একই head
+     আগেই hold-এ থাকলে (review হয়ে গেছে, owner-এর অপেক্ষা) hold থাকে; নতুন commit এলে পুরনো hold সরে।
   1. trusted-base guard OWNER_REVIEW দিলে `hold`: PR-এ `hold:owner-review`
      লেবেল (queue:needs-fix-এর মতো queue-এর বাইরে, rank নেই — বাকি queue চলে),
      কেন admin লাগবে তার তালিকা একটি মন্তব্যে, তারপর `bundle`।
@@ -43,6 +45,7 @@ else:
 NEEDS_OWNER_REVIEW = "hold:owner-review"
 CONSOLIDATED = "queue:consolidated"
 HOLD_MARKER = "<!-- owner-approval-hold -->"
+HOLD_HEAD_PREFIX = "<!-- owner-approval-hold-head:"
 CONFLICT_MARKER = "<!-- owner-bundle-conflict -->"
 PROVENANCE_MARKER = "<!-- owner-approval-provenance -->"
 # বাংলা: এগুলো থাকলে bundle-এ নেওয়া হয় না (নিজস্ব সমস্যা আগে মিটুক)।
@@ -66,13 +69,14 @@ def _upsert_comment(repo: str, number: int, marker: str, body: str, api: Gh) -> 
         api("-X", "POST", f"repos/{repo}/issues/{number}/comments", payload={"body": body})
 
 
-def hold_comment(reasons: list[str], approvers: set[str], *, early: bool = False) -> str:
+def hold_comment(reasons: list[str], approvers: set[str], *, early: bool = False, head_sha: str = "") -> str:
     lines = "\n".join(f"- `{reason}`" for reason in reasons) or "- (advisor hold — বিস্তারিত run summary-তে)"
     names = ", ".join(f"@{name}" for name in sorted(approvers)) or "(config/owner_approvers.json খালি)"
     # বাংলা: early = PR আসামাত্র (full CI-র আগে) hold; Approve-এর পর queue-তে ফিরে Rank-1 হলে একবার full CI।
     status = ("Full CI এখনো চালানো হয়নি — Approve-এর পর Rank-1 হলে একবারই চলবে, সবুজ হলে merge।"
-              if early else "CI সবুজ।")
-    return (f"{HOLD_MARKER}\n### 🔐 Admin approval দরকার — PR queue-এর বাইরে রাখা হলো\n\n"
+              if early else "CI সবুজ। 🤖 **AI PR Review** কমেন্টটি (এই PR-এ) পড়ে সিদ্ধান্ত নিন — Approve অথবা Close।")
+    head = f"{HOLD_HEAD_PREFIX}{head_sha} -->\n" if head_sha else ""
+    return (f"{HOLD_MARKER}\n{head}### 🔐 Admin approval দরকার — PR queue-এর বাইরে রাখা হলো\n\n"
             f"{status} এই পরিবর্তনগুলো admin-critical (#1420 নীতি):\n{lines}\n\n"
             f"**করণীয়:** নিচের যেকোনো org owner PR-এর **Files changed → Review changes → Approve** চাপুন: {names}\n"
             "Approve-এর পর PR নিজে থেকেই queue-তে ফিরে merge হবে। অনুমোদিত admin-sensitive পরিবর্তন একই থাকলে আবার Approve লাগবে না; নতুন sensitive পরিবর্তনে লাগবে।\n"
@@ -103,8 +107,18 @@ def hold(repo: str, number: int, reasons: list[str], *, api: Gh = gh, folder: Ca
     allowed, _ = guard.load_owner_approvers()
     # বাংলা: PR author নিজের PR Approve করতে পারে না — তাকে "করণীয়" তালিকায় রাখা বিভ্রান্তিকর।
     author = str((pr.get("user") or {}).get("login") or "").lower()
-    _upsert_comment(repo, number, HOLD_MARKER, hold_comment(reasons, allowed - {author}, early=early), api)
+    head_sha = str((pr.get("head") or {}).get("sha") or "")
+    _upsert_comment(repo, number, HOLD_MARKER,
+                    hold_comment(reasons, allowed - {author}, early=early, head_sha=head_sha), api)
     return {"held": True, "bundle": bundle(repo, api=api, folder=folder) if do_bundle else None}
+
+
+def held_for_head(repo: str, number: int, head_sha: str, api: Gh) -> bool:
+    """বাংলা: সর্বশেষ hold-মন্তব্য কি ঠিক এই head-এর জন্য? হ্যাঁ = CI+review হয়ে গেছে, owner-এর অপেক্ষা —
+    hold রাখো (একই head-এ rerun-এ hold সরালে queue ↔ hold লুপ হতো)। পুরনো/marker-হীন মন্তব্য = না।"""
+    comments = api(f"repos/{repo}/issues/{number}/comments?per_page=100") or []
+    holds = [str(c.get("body") or "") for c in comments if HOLD_MARKER in str(c.get("body") or "")]
+    return bool(head_sha) and bool(holds) and f"{HOLD_HEAD_PREFIX}{head_sha} -->" in holds[-1]
 
 
 def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
@@ -144,8 +158,13 @@ def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
                 "বর্তমান admin-sensitive পরিবর্তন আগের owner-অনুমোদিত source-এর সাথে মিলেছে "
                 "(প্রযোজ্য diff/blob provenance যাচাই হয়েছে) — আবার Approve নয়; নতুন commit-এ পুনর্যাচাই হবে।"), api)
         return {"admin": True, "held": False, "approved_by": approver}
-    result = hold(repo, number, reasons, api=api, early=True, do_bundle=False)
-    return {"admin": True, "held": bool(result.get("held")), "reasons": reasons}
+    if NEEDS_OWNER_REVIEW in _labels(pr):
+        if held_for_head(repo, number, head_sha, api):
+            return {"admin": True, "held": True, "reasons": reasons, "reason": "awaiting_owner_review_same_head"}
+        # বাংলা: নতুন commit — আগের review/hold বাসি; CI + AI review আবার চলুক, শেষে landing আবার hold দেবে।
+        _delete_label(api, repo, number, NEEDS_OWNER_REVIEW)
+    # বাংলা (মালিকের নিয়ম): শুরুতে hold নয় — full CI + AI review আগে; landing guard OWNER_REVIEW দিলে তখন hold।
+    return {"admin": True, "held": False, "reasons": reasons, "reason": "hold_after_ci_and_review"}
 
 
 def bundle_candidates(repo: str, api: Gh) -> list[dict]:
