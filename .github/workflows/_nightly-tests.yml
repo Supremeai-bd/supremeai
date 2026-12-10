@@ -263,7 +263,7 @@ jobs:
   chaos-suite:
     # #67 Tier 2: weekly Sun off-peak (was daily)
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_chaos_suite == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',chaos-suite,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',chaos-suite,'))))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_chaos_suite == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',chaos-suite,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',chaos-suite,'))))
     concurrency:
       group: nightly-ops-chaos-suite
       cancel-in-progress: false
@@ -306,7 +306,7 @@ jobs:
   # backend test install-এর সমতুল্য। আলাদা workflow নয়; একক nightly bundle-এর arm।
   full-suite-ratchet:
     if: >-
-      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',full-suite-ratchet,')))
+      (github.event_name == 'schedule') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',full-suite-ratchet,')))
     concurrency:
       group: nightly-ops-full-suite-ratchet
       cancel-in-progress: false
@@ -472,7 +472,7 @@ jobs:
   browser-e2e:
     # #67 Tier 2: weekly Sun off-peak (was daily)
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_browser_e2e == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',browser-e2e,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',browser-e2e,'))))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_browser_e2e == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',browser-e2e,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',browser-e2e,'))))
     concurrency:
       group: nightly-ops-browser-e2e
       cancel-in-progress: false
