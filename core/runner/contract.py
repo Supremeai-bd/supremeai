@@ -29,14 +29,8 @@ RUNNER_CONTRACT_VERSION = "agent-runner-contract/1"
 
 # AGENTS.md §3 — the canonical 8 steps, in execution order.
 STEPS = (
-    "understand",
-    "rules",
-    "inspect",
-    "claim",
-    "work",
-    "verify",
-    "record",
-    "return",
+    "understand", "rules", "inspect", "claim",
+    "work", "verify", "record", "return",
 )
 STEP_TITLES = {
     "understand": "Understand",
