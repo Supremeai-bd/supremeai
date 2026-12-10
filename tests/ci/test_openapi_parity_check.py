@@ -12,6 +12,7 @@ spec-এ যা নেই, যা বাড়তি, আর যার operation
 
 from __future__ import annotations
 
+import ast
 import json
 import sys
 import tempfile
@@ -118,3 +119,34 @@ def test_the_operations_helper_ignores_parameters_and_summary_keys():
         }
     }
     assert mod["_operations"](spec) == {("/x", "GET"): "x_get", ("/x", "POST"): "x_post"}
+
+
+def test_a_dropped_operation_is_a_regression_even_when_the_deficit_improves():
+    """বাংলা: রিজেনারেশনে deficit **কমে** যেতে পারে, তবু তথ্য হারাতে পারে।
+
+    উদাহরণ বাস্তব: `/api/admin/trusted-browsers` gateway অ্যাপে সার্ভ হয়, core স্পেকে
+    নয়। রিজেনারেশন চালালে সেটা silent-এ মুছে যায়, আর deficit-মেট্রিক "উন্নতি"
+    দেখায় — কারণ সরানো রুট deficit কমায়। এই টেস্ট সেই ফাঁদটা ধরে।
+    """
+    src = (ROOT / "scripts/ci/openapi_spec_parity_guard.py").read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    wanted = {"regressions", "operations"}
+    nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in wanted]
+    assert len(nodes) == 2, f"expected both helpers, found {[n.name for n in nodes]}"
+
+    import importlib.util
+
+    lines = src.splitlines(keepends=True)
+    chunks = ["".join(lines[n.lineno - 1:n.end_lineno]) for n in nodes]
+    target = Path(tempfile.mkdtemp()) / "parity_helpers.py"
+    consts = "".join(line for line in lines if line.startswith("METHODS"))
+    target.write_text("import json\n\n" + consts + "\n\n" + "\n\n".join(chunks) + "\n", encoding="utf-8")
+    spec = importlib.util.spec_from_file_location("parity_helpers", target)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    spec_ops = module.operations({"paths": {"/kept": {"get": {"operationId": "kept"}}}})
+    inventory = {"GET /kept", "GET /admin/trusted-browsers"}
+    assert module.regressions(spec_ops, inventory) == ["GET /admin/trusted-browsers"]
+    # বাংলা: কিছু না হারালে শূন্য — গার্ড অকারণে লাল হবে না
+    assert module.regressions(spec_ops, {"GET /kept"}) == []
