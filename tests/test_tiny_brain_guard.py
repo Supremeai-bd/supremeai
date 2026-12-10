@@ -12,6 +12,8 @@ import pytest
 import yaml
 
 from scripts.ci import tiny_brain_pr_guard as guard
+sys.path.insert(0, str(Path(__file__).resolve().parent / "ci"))  # nightly_ops_support
+from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
 
 REPO = "Supremeai-bd/supremeai"
 HEAD, BASE, MERGE, OTHER = (char * 40 for char in "abcd")
@@ -732,7 +734,7 @@ def test_pr_eval_policy_is_atomic_across_verification_landing_and_live_gate(jobs
     for job in ("verify-pr", "ai-evaluate-and-approve"):
         assert "golden-eval-harness" not in jobs[job]["needs"]
         assert "golden-eval-gate" not in jobs[job]["needs"]
-    ops_jobs = yaml.safe_load((ROOT / ".github/workflows/ops-maintenance.yml").read_text(encoding="utf-8"))["jobs"]
+    ops_jobs = nightly_workflow()["jobs"]
     assert "golden-eval-harness" in ops_jobs
     assert "golden-eval-gate" in ops_jobs
 

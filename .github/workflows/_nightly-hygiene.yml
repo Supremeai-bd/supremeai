@@ -1,0 +1,575 @@
+name: "🔧 Nightly Ops — Hygiene & retention (reusable)"
+
+# বাংলা: `ops-maintenance.yml` (🔧 Nightly Ops & Maintenance) থেকে আলাদা করা অংশ (`workflow_call`)।
+# দৈনিক পরিচ্ছন্নতা — rate-limit trend, stale mutex, live smoke, key health, DB/branch/workflow-run retention।
+# এখানে নিজে কোনো trigger নেই — শুধু `ops-maintenance.yml`-এর `nightly-hygiene` job এটাকে ডাকে, তাই সব
+# job আগের মতোই একই Nightly Ops রানে চলে। Job body অপরিবর্তিত; শুধু workflow_call-এর বাধ্যতামূলক বদল:
+# `needs: [resolve-execution-tier]` caller job-এ উঠে গেছে, আর tier output এখন `inputs.*`।
+# dispatch toggles (run_* boolean আর arms) একই নামে caller থেকে input হিসেবে আসে।
+
+on:
+  workflow_call:
+    inputs:
+      execution_tier:
+        description: "resolve-execution-tier output: execution_tier"
+        required: false
+        type: string
+        default: ""
+      arms:
+        description: "নির্বাচিত dispatch arm IDs (যেমন db-schema-contract,ai-safety,free-tier-watch,zero-cost-capacity-probe,ecosystem-scout); খালি মানে কোনো arm নয়"
+        required: false
+        type: string
+        default: ""
+      run_all:
+        description: "Run ALL jobs at once (manual full sweep)"
+        required: false
+        type: boolean
+        default: false
+      run_branch_retention:
+        description: "Run branch retention cleanup arm"
+        required: false
+        type: boolean
+        default: false
+      run_db_retention:
+        description: "Run DB retention prune arm"
+        required: false
+        type: boolean
+        default: false
+      run_live_smoke:
+        description: "Run live production smoke arm"
+        required: false
+        type: boolean
+        default: false
+      run_rate_limit_trend:
+        description: "Run rate-limit trend snapshot arm"
+        required: false
+        type: boolean
+        default: false
+      run_stale_mutex:
+        description: "Run stale mutex cleanup arm"
+        required: false
+        type: boolean
+        default: false
+      run_workflow_runs_retention:
+        description: "Run workflow runs retention & stale log purge arm"
+        required: false
+        type: boolean
+        default: false
+
+# Least privilege: caller job এর উপরের সীমা ঠিক করে; job-গুলো নিজের override রাখে (আগের মতোই)।
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+  PYTHON_VERSION: '3.11'
+
+jobs:
+  rate-limit-trend:
+    name: 📊 Rate Limit Trend Snapshot (daily)
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_rate_limit_trend == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',rate-limit-trend,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
+    concurrency:
+      group: rate-limit-monitor
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Query GitHub rate_limit endpoint
+        id: check
+        run: |
+          set -euo pipefail
+
+          # Query rate_limit endpoint (uses GH_TOKEN which is the canonical one)
+          RESPONSE=$(gh api /rate_limit)
+
+          # Extract core rate limit info
+          CORE_LIMIT=$(echo "$RESPONSE" | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)
+          core = d['resources']['core']
+          print(f\"limit={core['limit']} remaining={core['remaining']} used={core['used']} reset={core['reset']}\")
+          core_remaining = core['remaining']
+          core_limit = core['limit']
+          # Write to GITHUB_ENV for next step
+          with open('/tmp/ratelimit.json', 'w') as f:
+              json.dump({'remaining': core_remaining, 'limit': core_limit, 'used': core['used'], 'reset': core['reset']}, f)
+          ")
+          echo "$CORE_LIMIT"
+
+          # Determine severity
+          REMAINING=$(echo "$RESPONSE" | python3 -c "import json,sys;print(json.load(sys.stdin)['resources']['core']['remaining'])")
+          echo "remaining=$REMAINING" >> "$GITHUB_OUTPUT"
+
+          if [ "$REMAINING" -lt 100 ]; then
+            echo "severity=critical" >> "$GITHUB_OUTPUT"
+            echo "::error::GitHub API rate limit CRITICAL — only $REMAINING requests remaining"
+          elif [ "$REMAINING" -lt 500 ]; then
+            echo "severity=warning" >> "$GITHUB_OUTPUT"
+            echo "::warning::GitHub API rate limit LOW — $REMAINING requests remaining"
+          else
+            echo "severity=ok" >> "$GITHUB_OUTPUT"
+            echo "✅ Rate limit OK — $REMAINING requests remaining"
+          fi
+
+      - name: Open alert issue (if warning or critical)
+        if: steps.check.outputs.severity != 'ok'
+        env:
+          SEVERITY: ${{ steps.check.outputs.severity }}
+          REMAINING: ${{ steps.check.outputs.remaining }}
+        run: |
+          set -euo pipefail
+
+          # Check for existing open rate-limit alert issue (dedup per day)
+          TODAY=$(date -u +'%Y-%m-%d')
+          EXISTING=$(gh issue list --label "rate-limit-alert" --state open \
+            --json number,title --limit 5 --jq ".[] | select(.title | contains(\"$TODAY\")) | .number" | head -1)
+
+          if [ -n "$EXISTING" ]; then
+            echo "ℹ️ Already have an open rate-limit alert issue #$EXISTING for today — commenting instead of creating new"
+            gh issue comment "$EXISTING" --body "📊 Update at $(date -u +'%H:%M UTC'): severity=$SEVERITY, remaining=$REMAINING"
+            exit 0
+          fi
+
+          # Create label if not exists
+          # Create label if not exists (issue #904: GitHub label colors are
+          # 6-hex-char strings WITHOUT spaces — `"FB CA 04"` was being rejected
+          # by the API, which cascaded to issue creation failure).
+          gh label create "rate-limit-alert" --color "FBCA04" \
+            --description "GitHub API rate limit warning" --force 2>/dev/null || true
+
+          # Build issue body
+          if [ "$SEVERITY" = "critical" ]; then
+            TITLE="🔴 CRITICAL: GitHub API rate limit critical ($REMAINING remaining)"
+            ICON="🔴"
+          else
+            TITLE="🟡 WARNING: GitHub API rate limit low ($REMAINING remaining)"
+            ICON="🟡"
+          fi
+
+          # Build issue body — unquoted heredoc terminator so $SEVERITY,
+          # $REMAINING, $TODAY, $ICON actually expand (issue #904: the previous
+          # single-quoted 'MD' terminator prevented all variable substitution
+          # and the post-hoc sed workaround only patched 4 of them).
+          BODY=$(cat << MD
+          ## $ICON GitHub API Rate Limit Alert
+
+          **Detected at:** $(date -u +'%Y-%m-%dT%H:%M:%SZ')
+          **Severity:** $SEVERITY
+          **Remaining requests:** $REMAINING (out of 5,000/hour)
+
+          ### Impact
+          - সব agents + PR Helper + CI scripts একই GITHUB_TOKEN ব্যবহার করে
+          - Rate limit hit হলে:
+            - `gh issue edit`, `gh pr review`, `gh pr merge` সব fail করবে
+            - PR Helper auto-merge বন্ধ হবে
+            - Agent workflow disruption
+
+          ### Recommended Action
+          - [ ] সমান্তরাল agents কমান (max 3-5 concurrent)
+          - [ ] ভারী CI jobs স্ট্যাগার করুন
+          - [ ] প্রয়োজনে GitHub App বা দ্বিতীয় PAT ব্যবহার করুন
+          - [ ] আর্কিটেকচার রিভিউ: কোন কম্পোনেন্ট সবচেয়ে বেশি API call করছে
+
+          ### Policy
+          - **Max Concurrent Agent Policy** (OPS-06 Safeguard 5): at most 10 agents active concurrently (slot registry retired; work is gated by issue claim + PR gates)
+          - Rate budget: agent ~10 + PR Helper ~20 + CI ~50 calls/cycle — see OPS-06 Safeguard 5 table
+
+          ### Tracking
+          - Label: `rate-limit-alert`
+          - Date: $TODAY
+          MD
+          )
+
+          # Create issue (substitute variables in body)
+          BODY=$(echo "$BODY" | sed "s/\$ICON/$ICON/g; s/\$SEVERITY/$SEVERITY/g; s/\$REMAINING/$REMAINING/g; s/\$TODAY/$TODAY/g")
+          gh issue create --title "$TITLE" --body "$BODY" --label "rate-limit-alert"
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "## 📊 Rate Limit Monitor Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Run at: $(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> $GITHUB_STEP_SUMMARY
+          echo "Severity: ${{ steps.check.outputs.severity }}" >> $GITHUB_STEP_SUMMARY
+          echo "Remaining: ${{ steps.check.outputs.remaining }}" >> $GITHUB_STEP_SUMMARY
+
+  stale-mutex:
+    # Recovery only; Tower's always-on watchdogs own normal claim expiry (#1435) and stale-hold release.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_stale_mutex == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',stale-mutex,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
+    concurrency:
+      group: issue-lifecycle-state
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    name: 🔓 Reconcile issue claims and PR state
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      # বাংলা মন্তব্য (exception): main checkout-এর action সংস্করণ workflow branch-এর
+      # থেকে পুরোনো হতে পারে; ref ও credential behavior বদলানো যাবে না।
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Offline lifecycle contracts (stdlib only)
+        run: python -m unittest discover -s tests/ci -p test_issue_lifecycle.py -v
+      - name: Reconcile authoritative state (both repos use this implementation)
+        env:
+          # Cross-repo sweep needs the existing sync PAT; a repository token cannot read the peer.
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.OPEN_SYNC_PAT || secrets.SYNC_PAT }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo '::error::Lifecycle sync PAT missing'; exit 1; }
+          python infrastructure/mcp-control-plane/sidecars/issue_lifecycle.py --apply
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.OPEN_SYNC_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
+      - name: Release stale review holds (recovery net; Tower watchdog owns normal release)
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.OPEN_SYNC_PAT || secrets.SYNC_PAT }}
+        run: |
+          set -euo pipefail
+          python infrastructure/mcp-control-plane/sidecars/release_stale_holds.py --self-test
+          python infrastructure/mcp-control-plane/sidecars/release_stale_holds.py --repo "$GITHUB_REPOSITORY"
+
+  live-smoke:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_live_smoke == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',live-smoke,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
+    concurrency:
+      group: qa-live-smoke
+      cancel-in-progress: false
+    name: 🌐 Live Production Smoke (fail-closed)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # বাংলা মন্তব্য: লোকাল composite action লোডের আগেই checkout প্রয়োজন।
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/live-smoke
+        with:
+          tier: ${{ inputs.execution_tier }}
+          infisical_client_id: ${{ secrets.INFISICAL_CLIENT_ID }}
+          infisical_client_secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          infisical_project_slug: ${{ secrets.INFISICAL_PROJECT_SLUG }}
+          firebase_project_id: ${{ secrets.FIREBASE_PROJECT_ID }}
+          frontend_production_url: ${{ secrets.FRONTEND_PRODUCTION_URL }}
+          production_url: ${{ secrets.PRODUCTION_URL }}
+
+  # বাংলা মন্তব্য: আলাদা scheduled workflow নয়; প্রতিদিনের একক Nightly bundle।
+  daily-key-health-sweep:
+    name: Daily Key Health Sweep
+    if: >-
+      github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',daily-key-health-sweep,'))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/python-setup
+        with:
+          python-version: '3.12'
+          checkout: "false"
+      - name: Install pinned verifier dependencies
+        run: |
+          set -euo pipefail
+          # বাংলা মন্তব্য: config ও credential store-এর সরাসরি import-ও প্রয়োজন।
+          grep -E '^(httpx|supabase|cryptography|pydantic-settings|fastapi)==' core/requirements.lock > /tmp/key-health-requirements.txt
+          test "$(wc -l < /tmp/key-health-requirements.txt)" -eq 5
+          python -m pip install -r /tmp/key-health-requirements.txt
+      # বাংলা: একই nightly arm; user-contributed verifier-এর data/bonus বদলায় না।
+      - name: Audit Infisical LLM keys and model access
+        if: ${{ !cancelled() }}
+        env:
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_TOKEN: ${{ secrets.INFISICAL_TOKEN }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+          INFISICAL_ENV: prod
+          # বাংলা: owner-এর বর্তমান no-payment phase consent; paid account এলে false করুন।
+          LLM_AUDIT_FREE_ACCOUNT_SMOKE: ${{ vars.LLM_AUDIT_FREE_ACCOUNT_SMOKE || 'true' }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "$LLM_AUDIT_FREE_ACCOUNT_SMOKE" = "true" ]; then args+=(--free-account-smoke); fi
+          python scripts/ops/llm_key_model_audit.py \
+            --output ci-reports/llm-key-model-audit.json \
+            --summary "$GITHUB_STEP_SUMMARY" \
+            --max-requests 80 --max-models 4 --deadline 240 "${args[@]}"
+
+      - name: Preserve secret-free LLM model evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: llm-key-model-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ci-reports/llm-key-model-audit.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Run daily key verifier
+        if: ${{ !cancelled() }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPREMEAI_CREDENTIAL_ENC_KEY: ${{ secrets.SUPREMEAI_CREDENTIAL_ENC_KEY }}
+          ENCRYPTION_KEYS: ${{ secrets.ENCRYPTION_KEYS }}
+          ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY }}
+        run: python scripts/ops/daily_key_verifier.py
+
+  db-retention:
+    name: 🗑️ DB Retention Prune (logs + learning store)
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_db_retention == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',db-retention,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
+    concurrency:
+      group: db-retention
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Prune evolution_logs older than retention window
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          RETENTION_DAYS: "30"
+        run: |
+          set -euo pipefail
+          PROJECT_REF=$(echo "$SUPABASE_URL" | sed -E 's#https://([a-zA-Z0-9-]+)\.supabase\.co.*#\1#')
+          [[ "$RETENTION_DAYS" =~ ^[1-9][0-9]*$ ]] || { echo "retention_days must be a positive integer" >&2; exit 2; }
+          (( RETENTION_DAYS >= 7 && RETENTION_DAYS <= 3650 )) || { echo "retention_days must be between 7 and 3650" >&2; exit 2; }
+          [[ -n "$SUPABASE_ACCESS_TOKEN" ]] || { echo "SUPABASE_ACCESS_TOKEN is required" >&2; exit 2; }
+          body=$(printf '{"query":"SELECT public.prune_evolution_logs(%s::integer) AS deleted"}' "$RETENTION_DAYS")
+          response_file=$(mktemp)
+          trap 'rm -f "$response_file"' EXIT
+          # Safety valve: an unexpected purge must fail closed for review.
+          MAX_DELETED=${MAX_DELETED:-50000}
+          http_code=$(curl --silent --show-error --fail-with-body -X POST \
+            "https://api.supabase.com/v1/projects/${PROJECT_REF}/database/query" \
+            -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "$body" --connect-timeout 10 --max-time 120 \
+            -o "$response_file" -w '%{http_code}')
+          [[ "$http_code" == "200" || "$http_code" == "201" ]] || { echo "Retention API returned HTTP $http_code" >&2; exit 1; }
+          python - "$response_file" "$MAX_DELETED" <<'PY'
+          import json, sys
+          payload = json.load(open(sys.argv[1], encoding="utf-8"))
+          # The Management API /database/query returns the rows as a bare JSON
+          # array; older builds wrapped them as {"result": [...]} / {"data": [...]}.
+          # Handle both shapes so the daily prune cannot crash on the envelope.
+          raw = payload if isinstance(payload, list) else payload.get("result", payload.get("data", []))
+          print("retention prune completed; response received")
+          if isinstance(raw, list) and raw and isinstance(raw[0], dict):
+              deleted = raw[0].get("deleted")
+              if isinstance(deleted, (int, float)) and deleted > int(sys.argv[2]):
+                  raise SystemExit(f"refusing unexpected deletion count: {deleted}")
+          PY
+
+      - name: Prune learning store tables (Sprint 2 learning_store.sql)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          RETENTION_DAYS: "30"
+        run: |
+          set -euo pipefail
+          PROJECT_REF=$(echo "$SUPABASE_URL" | sed -E 's#https://([a-zA-Z0-9-]+)\.supabase\.co.*#\1#')
+          # prune_learning_data(retention_days) — created by
+          # audit/migrations_out/learning_store.sql — prunes learning_events,
+          # task_outcomes, feedback_events, fitness_snapshots, improvement_runs,
+          # provider_metrics and skill_metrics (improvement_proposals and
+          # prompt_candidates are kept). NOTE: if this function has not yet been
+          # applied to prod (manual step: scripts/apply_sql.py pattern), this
+          # step fails; that is intentional so the gap is visible.
+          body=$(printf '{"query":"SELECT public.prune_learning_data(%s::integer) AS deleted"}' "$RETENTION_DAYS")
+          response_file=$(mktemp)
+          trap 'rm -f "$response_file"' EXIT
+          http_code=$(curl --silent --show-error --fail-with-body -X POST \
+            "https://api.supabase.com/v1/projects/${PROJECT_REF}/database/query" \
+            -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "$body" --connect-timeout 10 --max-time 120 \
+            -o "$response_file" -w '%{http_code}')
+          [[ "$http_code" == "200" || "$http_code" == "201" ]] || { echo "Retention API returned HTTP $http_code" >&2; exit 1; }
+          python - "$response_file" <<'PY'
+          import json, sys
+          payload = json.load(open(sys.argv[1], encoding="utf-8"))
+          # Same envelope handling as step 1: bare array (current API) or
+          # legacy {"result"}/{"data"} wrapper — both must parse.
+          raw = payload if isinstance(payload, list) else payload.get("result", payload.get("data", []))
+          if not (isinstance(raw, list) and raw and isinstance(raw[0], dict) and "deleted" in raw[0]):
+              raise SystemExit("prune_learning_data response did not contain a deleted count")
+          print("learning retention prune completed; response received")
+          PY
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: "Drop expired forensic schemas (Issue #1193/#1047)"
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          FORENSIC_SCHEMA_RETENTION_DAYS: "30"
+        # বাংলা: incident investigation-এর forensics_YYYYMMDD স্কিমা (PII/credential
+        # স্ন্যাপশট থাকতে পারে) TTL পেরোলে ড্রপ — একমাত্র বাস্তবায়ন
+        # scripts/ops/forensic_schema_retention.py (inline curl-কপি নয়), যা
+        # service_role দিয়ে fn_drop_expired_forensic_schemas RPC ডাকে; শুধু মেটাডেটা লগ করে।
+        run: python3 scripts/ops/forensic_schema_retention.py
+
+      - name: Post-prune PostgreSQL planner statistics refresh (ANALYZE)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+        run: |
+          set -euo pipefail
+          PROJECT_REF=$(echo "$SUPABASE_URL" | sed -E 's#https://([a-zA-Z0-9-]+)\.supabase\.co.*#\1#')
+          http_code=$(curl --silent --show-error --fail-with-body -X POST \
+            "https://api.supabase.com/v1/projects/${PROJECT_REF}/database/query" \
+            -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d '{"query":"ANALYZE;"}' --connect-timeout 10 --max-time 120 \
+            -o /dev/null -w '%{http_code}')
+          [[ "$http_code" == "200" || "$http_code" == "201" ]] || { echo "ANALYZE returned HTTP $http_code" >&2; exit 1; }
+          echo "PostgreSQL ANALYZE planner refresh completed (HTTP $http_code)"
+
+  branch-retention:
+    name: 🌿 Branch Retention Cleanup
+    # #67 Tier 1: daily storage tidy (was Mon weekly)
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_branch_retention == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',branch-retention,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
+    concurrency:
+      group: branch-retention-cleanup
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Apply retention policy
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RETENTION_DAYS: "7"
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          echo "Retention window: ${RETENTION_DAYS} days"
+          CUTOFF=$(date -u -d "-${RETENTION_DAYS} days" +%Y-%m-%dT%H:%M:%SZ)
+          OWNER="${REPO%%/*}"
+
+          # #2124: paginate both calls — repo is at 100 branches, per_page=100
+          # misses anything beyond that as the pool grows.
+          open_heads=$(gh api --paginate "repos/${REPO}/pulls?state=open&per_page=100" \
+            --jq '.[].head.ref' | sort -u || true)
+
+          deleted=0; skipped=0
+          while IFS= read -r branch; do
+            [[ -z "$branch" ]] && continue
+            case "$branch" in
+              main|develop|master) skipped=$((skipped+1)); continue ;;
+              # #2124: protect CURRENT slot convention (coder-N, super-N, planner-N,
+              # ci-N, pr-helper-N, browser-N, platform-N) — 1-2 digit N only.
+              # Legacy agent-N-* branches are NOT protected (they are stale and
+              # should be pruned). Legacy coder-<issue_number> (4+ digits) is
+              # also NOT protected.
+              coder-[0-9]|coder-[0-9][0-9]|\
+              super-[0-9]|super-[0-9][0-9]|\
+              planner-[0-9]|planner-[0-9][0-9]|\
+              ci-[0-9]|ci-[0-9][0-9]|\
+              pr-helper-[0-9]|pr-helper-[0-9][0-9]|\
+              browser-[0-9]|browser-[0-9][0-9]|\
+              platform-[0-9]|platform-[0-9][0-9]) skipped=$((skipped+1)); continue ;;
+            esac
+            if grep -qx "$branch" <<< "$open_heads"; then skipped=$((skipped+1)); continue; fi
+
+            # Squash-merge-safe merged check: the branch counts as merged only
+            # if a CLOSED PR with this head was actually MERGED into the base.
+            merged=$(gh api "repos/${REPO}/pulls?head=${OWNER}:${branch}&state=closed&per_page=5" \
+              --jq '[.[].merged] | any' 2>/dev/null || echo false)
+            if [[ "$merged" != "true" ]]; then skipped=$((skipped+1)); continue; fi
+
+            last_commit_date=$(gh api "repos/${REPO}/branches/${branch}" --jq '.commit.commit.committer.date')
+            if [[ "$last_commit_date" < "$CUTOFF" ]]; then
+              gh api -X DELETE "repos/${REPO}/git/refs/heads/${branch}" >/dev/null && \
+                { echo "deleted: ${branch} (merged via PR, last commit ${last_commit_date})"; deleted=$((deleted+1)); }
+            else
+              skipped=$((skipped+1))
+            fi
+          done < <(gh api --paginate "repos/${REPO}/branches?per_page=100" --jq '.[].name' | grep -v '^chore/artifact-regen-')
+
+          echo "Summary: deleted=${deleted} skipped=${skipped}"
+
+  workflow-runs-retention:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_workflow_runs_retention == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',workflow-runs-retention,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
+    name: 🧹 Workflow Runs Retention & Purge
+    concurrency:
+      group: nightly-ops-workflow-runs-retention
+      cancel-in-progress: false
+    permissions:
+      actions: write
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
+
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 (v7.0.0)
+        with:
+          python-version: "3.11"
+
+      # বাংলা: workflow-run purge এখন unified-pipeline.yml-এর `cleanup-pipeline-logs` job-এ (TelDrive
+      # archive-before-delete, success সংরক্ষিত) — দুই janitor-এর বিরোধী নীতি এড়াতে এখান থেকে সরানো।
+      - name: Nightly Git Optimization, Cache Eviction & Blob/Dependency Hygiene
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p ci-reports
+          python scripts/ci/nightly_repo_hygiene.py --self-test
+          python scripts/ci/nightly_repo_hygiene.py --all \
+            --json ci-reports/nightly-hygiene.json \
+            --markdown ci-reports/nightly-hygiene.md
+          cat ci-reports/nightly-hygiene.md >> "$GITHUB_STEP_SUMMARY"

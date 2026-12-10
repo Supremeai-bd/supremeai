@@ -1,0 +1,552 @@
+name: "🔧 Nightly Ops — Test batteries (reusable)"
+
+# বাংলা: `ops-maintenance.yml` (🔧 Nightly Ops & Maintenance) থেকে আলাদা করা অংশ (`workflow_call`)।
+# টেস্ট ব্যাটারি — customer E2E, locust load, chaos, full-suite ratchet, real-browser E2E, local runner smoke।
+# এখানে নিজে কোনো trigger নেই — শুধু `ops-maintenance.yml`-এর `nightly-tests` job এটাকে ডাকে, তাই সব
+# job আগের মতোই একই Nightly Ops রানে চলে। Job body অপরিবর্তিত; শুধু workflow_call-এর বাধ্যতামূলক বদল:
+# `needs: [resolve-execution-tier]` caller job-এ উঠে গেছে, আর tier output এখন `inputs.*`।
+# dispatch toggles (run_* boolean আর arms) একই নামে caller থেকে input হিসেবে আসে।
+
+on:
+  workflow_call:
+    inputs:
+      is_local_online:
+        description: "resolve-execution-tier output: is_local_online ('true'/'false')"
+        required: false
+        type: string
+        default: ""
+      arms:
+        description: "নির্বাচিত dispatch arm IDs (যেমন db-schema-contract,ai-safety,free-tier-watch,zero-cost-capacity-probe,ecosystem-scout); খালি মানে কোনো arm নয়"
+        required: false
+        type: string
+        default: ""
+      run_all:
+        description: "Run ALL jobs at once (manual full sweep)"
+        required: false
+        type: boolean
+        default: false
+      run_browser_e2e:
+        description: "Run real-browser E2E arm (Tier-3, browser/tests -m e2e)"
+        required: false
+        type: boolean
+        default: false
+      run_chaos_suite:
+        description: "Run chaos resilience suite arm (Tier-2, -m chaos)"
+        required: false
+        type: boolean
+        default: false
+      run_test_local_runner:
+        description: "Verify and smoke-test Local Self-Hosted Runner on Windows PC"
+        required: false
+        type: boolean
+        default: false
+
+# Least privilege: caller job এর উপরের সীমা ঠিক করে; job-গুলো নিজের override রাখে (আগের মতোই)।
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+  PYTHON_VERSION: '3.11'
+
+jobs:
+  e2e-customer:
+    # বাংলা মন্তব্য: free tier-এর লিমিট নষ্ট না করার জন্য এবং retired QA surface-এর কারণে staging/E2E টেস্ট নিষ্ক্রিয় করা হয়েছে
+    if: false
+    concurrency:
+      group: nightly-ops-e2e-customer
+      cancel-in-progress: true
+    name: 🎭 Customer E2E (Playwright)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      QA_CUSTOMER_EMAIL: ${{ secrets.QA_CUSTOMER_EMAIL }}
+      QA_CUSTOMER_PASSWORD: ${{ secrets.QA_CUSTOMER_PASSWORD }}
+      QA_ADMIN_EMAIL: ${{ secrets.QA_ADMIN_EMAIL }}
+      QA_ADMIN_PASSWORD: ${{ secrets.QA_ADMIN_PASSWORD }}
+      QA_ADMIN_TOTP_SECRET: ${{ secrets.QA_ADMIN_TOTP_SECRET }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
+
+      # বাংলা: retired QA surface লুকিয়ে PNPM সেটআপের অস্পষ্ট error নয়।
+      - name: Require customer E2E test surface
+        run: |
+          for path in package.json pnpm-lock.yaml qa/playwright.config.qa.ts qa/scripts/validate-checklist.ts qa/scripts/route-audit.ts; do
+            if [ ! -f "$path" ]; then
+              echo "::error::Customer E2E test surface missing: $path; no customer test ran."
+              exit 1
+            fi
+          done
+
+      - name: Setup Node & PNPM
+        uses: ./.github/actions/setup-frontend
+        with:
+          node-version: 24
+          install-deps: 'true'
+
+      - name: Setup Bun (native TS script runner)
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+
+      - name: Fast Gate (checklist schema + route audit)
+        run: |
+          bun qa/scripts/validate-checklist.ts
+          bun qa/scripts/route-audit.ts
+
+      - name: Setup Playwright Browsers (Chromium)
+        uses: ./.github/actions/setup-playwright
+        with:
+          browser: chromium
+
+      - name: Determine Target Base URL
+        id: target
+        run: |
+          STAGING="${{ secrets.STAGING_URL }}"
+          if [ -n "$STAGING" ]; then
+            echo "base_url=$STAGING" >> "$GITHUB_OUTPUT"
+            echo "mode=remote" >> "$GITHUB_OUTPUT"
+          elif [ -d studio ] && [ -f studio/package.json ]; then
+            echo "mode=local-preview" >> "$GITHUB_OUTPUT"
+            export VITE_USE_RELATIVE_PATH=true
+            pnpm --filter supremeai-studio-client build
+            pnpm --filter supremeai-studio-client exec vite preview --host 127.0.0.1 --port 3000 --strictPort &
+            pnpm exec wait-on http://127.0.0.1:3000 -t 120000
+            echo "base_url=http://127.0.0.1:3000" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Customer E2E requires an authorized STAGING_URL or a local Studio preview."
+            exit 1
+          fi
+
+      - name: Check Credentials if Project Requires Auth
+        id: auth_check
+        run: |
+          if [ -z "$QA_CUSTOMER_EMAIL" ] || [ -z "$QA_CUSTOMER_PASSWORD" ]; then
+            echo "::error::Customer E2E credentials are missing; no authenticated customer test ran."
+            exit 1
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: Execute Playwright Suite
+        if: steps.auth_check.outputs.skip != 'true'
+        env:
+          QA_BASE_URL: ${{ steps.target.outputs.base_url }}
+        run: |
+          pnpm exec playwright test -c qa/playwright.config.qa.ts --project=setup-customer --project=customer
+
+      - name: Generate QA Report + Release Gate
+        if: always() && steps.auth_check.outcome == 'success' && steps.auth_check.outputs.skip != 'true'
+        run: bun qa/scripts/generate-report.ts --results qa/results/results.json --out qa/results/report.md
+
+      - name: Upload Test Results
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always() && steps.auth_check.outcome == 'success' && steps.auth_check.outputs.skip != 'true'
+        with:
+          name: qa-customer-results
+          path: |
+            qa/results/results.json
+            qa/results/report.md
+            qa/results/html/
+          retention-days: 7
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # ৩-স্তর টেস্টিং প্ল্যান (Phase 4) — নতুন টেস্টিং আর্মগুলো
+  # (Tier-1 load / Tier-2 chaos / Tier-3 browser-e2e / DB-pool health)
+  # ────────────────────────────────────────────────────────────────────────────
+  load-locust:
+    # বাংলা মন্তব্য: free tier-এর লিমিট নষ্ট না করার জন্য staging load test নিষ্ক্রিয় করা হয়েছে
+    if: false
+    concurrency:
+      group: nightly-ops-load-locust
+      cancel-in-progress: false
+    name: 📈 Locust Load Test (Tier-1, 100 VU × 15m)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      STAGING_TARGET: ${{ secrets.STAGING_URL }}
+      LOAD_TEST_TOKEN: ${{ secrets.LOAD_TEST_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
+        with:
+          persist-credentials: false
+
+      - name: Verify staging target is configured (honest-skip doctrine)
+        id: target
+        run: |
+          if [ -z "$STAGING_TARGET" ]; then
+            echo "::error::STAGING_URL is required; the load test did not run."
+            exit 1
+          fi
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Backend Environment
+        if: steps.target.outputs.skip != 'true'
+        uses: ./.github/actions/setup-backend
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          install-browser-deps: "false"
+          mode: prepare
+
+      # বাংলা মন্তব্য (Tier-1): locust dev-dep নয় — এই isolated job-এই ইনস্টল
+      # হয় (gevent monkey-patching টেস্ট-স্যুইট প্রসেস থেকে দূরে থাকে; বিস্তারিত
+      # backend/pyproject.toml-এর locust-কমেন্টে)।
+      - name: Install Locust (isolated to this runner)
+        if: steps.target.outputs.skip != 'true'
+        working-directory: ./core
+        run: python -m pip install --disable-pip-version-check "locust>=2.29,<3.0"
+
+      - name: Run Locust (100 users, 15 minutes)
+        if: steps.target.outputs.skip != 'true'
+        working-directory: ./core
+        run: |
+          set -euo pipefail
+          locust -f tests/load/locustfile.py \
+            --headless --host "$STAGING_TARGET" \
+            -u 100 -r 10 -t 15m \
+            --csv /tmp/locust_stats --html /tmp/locust-report.html \
+            --only-summary
+
+      - name: SLO verdict from Locust CSV (p95 + failure ratio)
+        if: steps.target.outputs.skip != 'true'
+        working-directory: ./core
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import csv, os, sys
+
+          path = "/tmp/locust_stats_stats.csv"
+          if not os.path.isfile(path):
+              path = "/tmp/locust_stats.csv"
+          agg = None
+          with open(path, newline="", encoding="utf-8") as fh:
+              for row in csv.DictReader(fh):
+                  if row.get("Name") == "Aggregated":
+                      agg = row
+                      break
+          if agg is None:
+              print("::error::Locust Aggregated row not found — gate cannot verify SLOs")
+              sys.exit(1)
+
+          reqs = int(float(agg["Request Count"]))
+          fails = int(float(agg["Failure Count"]))
+          p95 = float(agg.get("95%") or 0.0)
+          fail_ratio = (fails / reqs) if reqs else 1.0
+
+          lines = [
+              "### 📈 Nightly Load Test (Tier-1)",
+              "",
+              f"- Requests: {reqs}, Failures: {fails} ({fail_ratio:.3%})",
+              f"- p95: {p95:.0f} ms (gate < 2000 ms; steady-state target p95 < 1500 ms)",
+              f"- Verdict: {'PASS' if (p95 < 2000 and fail_ratio < 0.01 and reqs > 0) else 'FAIL'}",
+          ]
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as handle:
+                  handle.write("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          if reqs == 0 or p95 >= 2000 or fail_ratio >= 0.01:
+              sys.exit(1)
+          PY
+
+      - name: Upload Locust report
+        if: always() && steps.target.outputs.skip != 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: locust-load-report
+          path: |
+            /tmp/locust_stats*.csv
+            /tmp/locust-report.html
+          retention-days: 7
+
+  chaos-suite:
+    # #67 Tier 2: weekly Sun off-peak (was daily)
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_chaos_suite == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',chaos-suite,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',chaos-suite,'))))
+    concurrency:
+      group: nightly-ops-chaos-suite
+      cancel-in-progress: false
+    name: 💉 Chaos Resilience Suite (Tier-2, -m chaos)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
+        with:
+          persist-credentials: false
+
+      - name: Setup Backend Environment
+        uses: ./.github/actions/setup-backend
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          install-browser-deps: "false"
+          mode: prepare
+
+      # বাংলা মন্তব্য (Tier-2): `chaos` marker PR-CI-তে deselect করা — এই রাতের
+      # job-ই একমাত্র জায়গা যেখানে কেওস-চিহ্নিত ড্রিল (429-storm breaker,
+      # memory-pressure hold) চলে। সব লোকাল/mocked — নেটওয়ার্ক নেই।
+      - name: Run chaos-marked tests
+        working-directory: ./core
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/core
+        run: |
+          set -euo pipefail
+          python -m pytest tests/chaos -m chaos --no-cov -q --timeout=60 -p no:cacheprovider 2>&1 | tee /tmp/chaos_output.txt
+          echo "### 💉 Chaos Resilience Suite (Tier-2)" >> "$GITHUB_STEP_SUMMARY"
+          tail -n 5 /tmp/chaos_output.txt >> "$GITHUB_STEP_SUMMARY"
+
+  # বাংলা মন্তব্য (#1580 Phase 1z): CI কোথাও পুরো suite চালাত না (PR-এ শুধু বাছাই করা ফাইল),
+  # তাই লাল টেস্ট নীরবে জমত (753)। এই arm রাতে তিনটি suite (core/tests, gateway, tests)
+  # চালায় এবং config/ci/full-suite-baseline.json-এর known-red ঋণের বাইরে নতুন ফেইলে লাল হয়।
+  # baseline-ভুক্ত টেস্ট সবুজ হলে শুধু advisory warning। রিফ্রেশ: `full-suite-current`
+  # artifact-এর JSON কমিট করুন। deps = setup-backend (core lock) + gateway lock — unified-pipeline-এর
+  # backend test install-এর সমতুল্য। আলাদা workflow নয়; একক nightly bundle-এর arm।
+  full-suite-ratchet:
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',full-suite-ratchet,')))
+    concurrency:
+      group: nightly-ops-full-suite-ratchet
+      cancel-in-progress: false
+    name: 🧮 Full-suite known-red ratchet + coverage gate (core + gateway + tests)
+    runs-on: ubuntu-24.04
+    # বাংলা: coverage instrumentation-এ ~২৫-৪০% সময় বাড়ে — তাই 45 → 60 মিনিট।
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
+        with:
+          persist-credentials: false
+
+      - name: Setup Backend Environment
+        uses: ./.github/actions/setup-backend
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          install-browser-deps: "false"
+          mode: prepare
+
+      - name: Install gateway lock (full-suite parity)
+        run: python -m pip install --prefer-binary -r gateway/requirements.lock
+
+      # বাংলা (Task 9 Phase 0, issue #1872): import-time ratchet — nightly-এই
+      # baseline ceiling ক্রস-চেক (ভারী suite-এর আগে fail-fast, ~৩ সেকেন্ড)।
+      - name: Import-time ratchet (Phase 0)
+        run: python scripts/ci/import_time_ratchet.py
+
+      # বাংলা (2026-12-07, dead-code audit WIRE): একই রানেই core/ coverage মাপা হয় (--cov-append —
+      # তিন suite মিলিয়ে একটা union), আলাদা coverage job লাগে না। Config: core/.coveragerc (repo-root path)।
+      - name: Run full suites (with core/ coverage)
+        run: |
+          # GitHub's default shell is `bash -e`; `set -uo pipefail` does not clear errexit, so the
+          # first suite with any known-red test aborted the step before its rc was recorded —
+          # gateway/tests never ran, the ratchet gate was skipped, coverage was partial (red since 12-05).
+          # The known-red ratchet gate below is the verdict; this step only collects results.
+          set -uo pipefail
+          set +e
+          rm -f .coverage .coverage.*
+          for suite in core/tests gateway tests; do
+            name="$(echo "$suite" | tr '/' '_')"
+            python -m pytest "$suite" -o addopts="" -q -rfE -p no:cacheprovider \
+              --timeout=60 --continue-on-collection-errors \
+              --cov=core --cov-config=core/.coveragerc --cov-append --cov-report= > "/tmp/fs_${name}.txt" 2>&1
+            echo "$?" > "/tmp/fs_${name}.rc"
+            echo "${suite}: rc=$(cat "/tmp/fs_${name}.rc") — $(tail -n 1 "/tmp/fs_${name}.txt")"
+          done
+
+      # বাংলা (Task 9 Phase 2, issue #1872): mutation advisory — nightly-এ
+      # শুধু সর্বশেষ commit-এ পরিবর্তিত non-test পাই ফাইলে, critical-path
+      # (auth/security/billing — tiny_brain path-শ্রেণি পুনর্ব্যবহার) হলে
+      # স্কোর দৃশ্যমান। এখন advisory (--advisory + continue-on-error),
+      # পরের ধাপে ratchet। cap বাধ্যতামূলক: 5 mutants × 60s ≈ ≤5 min।
+      - name: Mutation advisory (Phase 2 — changed-since, critical-path)
+        continue-on-error: true
+        run: |
+          python scripts/testing/mutation_testing.py --target . --recursive \
+            --changed-since "HEAD~1" --max-mutants 5 --timeout 60 --advisory \
+            --test-command "python -m pytest -x -q --timeout=45 -p no:cacheprovider"
+
+      - name: Known-red ratchet gate
+        id: ratchet_gate
+        run: |
+          set -uo pipefail
+          python scripts/ci/full_suite_ratchet_gate.py \
+            /tmp/fs_core_tests.txt /tmp/fs_gateway.txt /tmp/fs_tests.txt \
+            --pytest-rc "$(cat /tmp/fs_core_tests.rc)" \
+            --pytest-rc "$(cat /tmp/fs_gateway.rc)" \
+            --pytest-rc "$(cat /tmp/fs_tests.rc)" \
+            --write-current /tmp/full-suite-current.json \
+            --flaky-quarantine scripts/ci/flaky_quarantine.json \
+            --classify-flaky "python -m pytest" \
+            --write-flaky-report /tmp/flaky-report.json 2>&1 | tee /tmp/fs_gate.txt
+          rc="${PIPESTATUS[0]}"
+          {
+            echo "### 🧮 Full-suite known-red ratchet (#1580 Phase 1z)"
+            for name in core_tests gateway tests; do
+              echo "- \`${name}\`: $(tail -n 1 "/tmp/fs_${name}.txt")"
+            done
+            echo '```'
+            head -n 60 /tmp/fs_gate.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+
+      # বাংলা মন্তব্য: ratchet gate লাল হলে গত ৩০ commit-এর মধ্যে ঠিক কোন PR-এ নতুন regression
+      # ঢুকেছে তা bounded git bisect (max 3 tests, max 6 steps, 5 min cap) চালিয়ে বের করে।
+      # শুধু on-failure চলে ও non-blocking — happy path-এ শূন্য overhead।
+      - name: On-failure git bisect (culprit PR finder)
+        if: steps.ratchet_gate.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          git fetch --depth=40 origin main || true
+          python scripts/ci/nightly_bisect.py \
+            --current /tmp/full-suite-current.json \
+            --baseline config/ci/full-suite-baseline.json \
+            --lookback 30 \
+            --max-tests 3 \
+            --max-steps 6 \
+            --timeout-seconds 300 \
+            --report /tmp/bisect_report.md
+          if [ -f /tmp/bisect_report.md ]; then
+            cat /tmp/bisect_report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # বাংলা (Task 9 Phase 5, issue #1872): nightly_bisect (PR #1866)-এর রিপোর্ট
+      # থেকে লেসন গঠন করে ingest_pr_knowledge (role: ci-fixer) — Supabase +
+      # AI-exchange। রিপোর্ট না থাকলে সৎ no-op; Supabase ক্রেড না থাকলে dry-run।
+      # চুক্তি: #1866-এর আসল artifact = /tmp/bisect_report.md (format_report
+      # Markdown টেবিল); feed JSON-ও খায় (কনটেন্ট-স্নিফ)।
+      - name: Bisect lesson feed (Phase 5 — nightly report -> ingest_pr_knowledge)
+        if: ${{ !cancelled() }}
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -f "${BISECT_REPORT_PATH:-/tmp/bisect_report.md}" ]; then
+            python scripts/ci/bisect_lesson_feed.py --report "${BISECT_REPORT_PATH:-/tmp/bisect_report.md}" --title "nightly bisect lesson $(date -u +%F)"
+          else
+            echo "no bisect report at ${BISECT_REPORT_PATH:-/tmp/bisect_report.md} — honest no-op"
+          fi
+
+      # বাংলা: known-red gate ফেল করলেও coverage gate চলে (always) — দুটো আলাদা সংকেত।
+      # Thresholds + tier globs: scripts/ci/coverage_policy.yaml (honest ratchet, শুধু বাড়ানো যায়)।
+      - name: Coverage quality gate (overall + critical + important tiers)
+        if: always()
+        run: |
+          set -uo pipefail
+          if [ ! -f .coverage ]; then
+            echo "::error::no .coverage data — the full-suite step did not produce coverage"
+            exit 1
+          fi
+          python -m coverage json --rcfile=core/.coveragerc -o /tmp/coverage.json
+          python scripts/ci/coverage_quality_gate.py /tmp/coverage.json scripts/ci/coverage_policy.yaml \
+            --tiers overall,critical,important 2>&1 | tee /tmp/coverage_gate.txt
+          rc="${PIPESTATUS[0]}"
+          {
+            echo "### 🧪 Coverage quality gate (core/)"
+            echo '```'
+            grep -E "Coverage|coverage|tier|Gate" /tmp/coverage_gate.txt | head -n 40
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+
+      - name: Upload full-suite outputs (baseline refresh evidence)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: full-suite-current
+          path: |
+            /tmp/full-suite-current.json
+            /tmp/fs_*.txt
+            /tmp/fs_*.rc
+            /tmp/coverage.json
+            /tmp/coverage_gate.txt
+            /tmp/bisect_report.md
+          retention-days: 14
+          if-no-files-found: warn
+
+  browser-e2e:
+    # #67 Tier 2: weekly Sun off-peak (was daily)
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_browser_e2e == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',browser-e2e,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',browser-e2e,'))))
+    concurrency:
+      group: nightly-ops-browser-e2e
+      cancel-in-progress: false
+    name: 🥁 Real-Browser E2E (Tier-3, browser/tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
+        with:
+          persist-credentials: false
+
+      # বাংলা (nightly root-fix): suite core/tests/browser থেকে browser/tests-এ
+      # সরেছিল কিন্তু job পুরনো পথ দেখত — প্রতি রাতে "suite missing" লাল।
+      # fail-closed চেক অক্ষত, শুধু পথ সংশোধন।
+      - name: Require real-browser test suite
+        run: |
+          if [ ! -d browser/tests ]; then
+            echo '::error::Real-browser E2E suite is missing; no E2E test was run.'
+            exit 1
+          fi
+
+      # বাংলা মন্তব্য (Tier-3): install-browser-deps=true → poetry-র optional
+      # browser group (Python Playwright) + সিস্টেম লাইব্রেরি ইনস্টল হয়।
+      - name: Setup Backend Environment (with browser group)
+        uses: ./.github/actions/setup-backend
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          install-browser-deps: "true"
+          mode: prepare
+
+      - name: Install Chromium binary
+        working-directory: ./core
+        run: playwright install chromium --with-deps
+
+      # বাংলা মন্তব্য (Tier-3): e2e-চিহ্নিত আসল-ব্রাউজার টেস্ট — সেশন-সমান্তরালতা,
+      # RSS/orphan-প্রসেস গার্ড, vision-grounding ক্যাসকেড। PR-CI deselect করে।
+      # বাংলা: browser/ মডিউলগুলো core.* import করে — তাই repo root + core PYTHONPATH-এ।
+      - name: Run real-browser e2e suite
+        working-directory: ./browser
+        env:
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/core
+        run: |
+          set -euo pipefail
+          python -m pytest tests -m e2e -q --timeout=120 -p no:cacheprovider 2>&1 | tee /tmp/browser_e2e_output.txt
+          echo "### 🥁 Real-Browser E2E (Tier-3)" >> "$GITHUB_STEP_SUMMARY"
+          tail -n 5 /tmp/browser_e2e_output.txt >> "$GITHUB_STEP_SUMMARY"
+
+  test-local-runner:
+    name: "Verify Local Self-Hosted Runner on Windows PC"
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_test_local_runner == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',test-local-runner,')))) && inputs.is_local_online == 'true'
+    runs-on: [self-hosted, local-pc]
+    timeout-minutes: 5
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Check Runner OS and Environment
+        shell: powershell
+        run: |
+          Write-Host "=========================================="
+          Write-Host "Hello from SupremeAI Local Self-Hosted Runner!"
+          Write-Host "Host Name: $env:COMPUTERNAME"
+          Write-Host "User Domain: $env:USERDOMAIN"
+          Write-Host "OS: $((Get-CimInstance Win32_OperatingSystem).Caption)"
+          Write-Host "Current Directory: $(Get-Location)"
+          Write-Host "=========================================="
+
+      - name: Fast Unit Test Smoke Check
+        shell: powershell
+        run: |
+          python -V
+          pytest --version
+          pytest -q tests/unit/test_telemetry_event_bus_guard.py
