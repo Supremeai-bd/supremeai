@@ -228,15 +228,8 @@ def test_new_code_guard_has_real_limits() -> None:
     sys.path.insert(0, str(ROOT / "scripts" / "ci"))
     import new_code_budget_guard as ncb
 
-    # বাংলা (অডিট ২০২৬-১২-০৯): #2035 (750e226) সীমা সাময়িকভাবে 300 → 700 করেছে
-    # (`#2034` রেফারেন্সে "temporary"), কিন্তু এই টেস্টটি আপডেট হয়নি — ফলে main-এ
-    # ৪টি ফেইল জমে ছিল, আর আসল সমস্যা (ঘোষিত সীমা বনাম কার্যকর সীমা) ঢাকা পড়ছিল।
-    # পাঠ: **সীমা কত, তা এক জায়গায় থাকুক** — টেস্ট `ncb`-এর ধ্রুবকই পড়বে, নিজে
-    # আরেকটি সংখ্যা মুখস্থ রাখবে না; শুধু "সীমা যুক্তিসঙ্গত কি না" পাহারা করবে।
-    assert 100 <= ncb.MAX_NEW_FILE_LINES <= 1500, (
-        f"MAX_NEW_FILE_LINES={ncb.MAX_NEW_FILE_LINES} — অস্বাভাবিক; হয় সীমা সত্যিই "
-        "শিথিল হয়েছে, নইলে ভুল করে বেড়েছে (#2035-এর সাময়িক 700 বনাম আগের 300)"
-    )
+    # বাংলা (#2034): সীমা এক জায়গায় — rules.yml `code_budget_policy` (source শ্রেণি = 450)।
+    assert ncb.MAX_NEW_FILE_LINES == 450  # বাংলা (#2034): source শ্রেণি, SSOT rules.yml থেকে
     assert ncb.MAX_NEW_FUNCTION_LINES == 120, (
         "60L was deliberately not adopted — see the module docstring"
     )
@@ -247,9 +240,8 @@ def test_new_code_guard_flags_oversized_new_file(tmp_path) -> None:
     sys.path.insert(0, str(ROOT / "scripts" / "ci"))
     import new_code_budget_guard as ncb
 
-    # বাংলা: ফিক্সচারের আকার ধ্রুবক থেকেই আসুক — #2035-এ সীমা 700 হলেও 400-লাইন
-    # "big.py" আর সীমা ছাড়ায় না, তাই টেস্টটি মিথ্যা-সবুজে পরিণত হয়েছিল।
-    too_big = ncb.MAX_NEW_FILE_LINES + 50
+    # বাংলা: ফিক্সচারের আকার ধ্রুবক থেকেই (সীমার ঠিক এক লাইন উপরে) — সীমা বদলালেও মিথ্যা-সবুজ নয়।
+    too_big = ncb.MAX_NEW_FILE_LINES + 1
     (tmp_path / "big.py").write_text("x = 1\n" * too_big, encoding="utf-8")
     problems = ncb.evaluate(["big.py"], [], {}, {"big.py": too_big}, tmp_path)
     assert any("NEW_FILE_TOO_LARGE" in p for p in problems)
