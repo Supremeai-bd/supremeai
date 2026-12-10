@@ -13,6 +13,7 @@ CI = Path(__file__).resolve().parents[2] / "scripts" / "ci"
 sys.path.insert(0, str(CI))
 import pr_queue_consolidation as pqc
 from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
+from queue_lock_support import active_lock  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("sync_pr_queue_labels_for_fold", CI / "sync_pr_queue_labels.py")
 labels_mod = importlib.util.module_from_spec(_spec)
@@ -226,7 +227,8 @@ def test_nightly_retries_consolidation_from_live_queue_with_shared_lock():
     assert {"--live-queue", "--consolidate"} <= set(commands[0])
     assert "--dry-run" not in commands[0]
     # বাংলা: push/nightly একই branch-এ একসঙ্গে fold বা labels লিখবে না।
-    assert job["concurrency"] == unified["jobs"]["auto-update-open-prs"]["concurrency"]
+    assert active_lock("pr-queue-rank-sync", job) == active_lock(
+        "auto-update-open-prs", unified["jobs"]["auto-update-open-prs"]) == ("pr-queue-refresh", False)
     checkout = next(s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@"))
     assert checkout["with"]["ref"] == "main"
     assert checkout["with"]["persist-credentials"] is False
