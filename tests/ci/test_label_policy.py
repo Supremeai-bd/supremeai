@@ -18,9 +18,23 @@ import gh_label_ensure as ensure  # noqa: E402 — source-path bootstrap
 
 class PolicyTests(unittest.TestCase):
     def test_exact_human_dimensions_and_alias_targets(self):
-        self.assertEqual({k: len(v) for k, v in policy.POLICY['human'].items()}, {'priority': 4, 'area': 8, 'type': 5})
-        self.assertEqual(len(policy.HUMAN), 17)
-        self.assertTrue(set(policy.ALIASES.values()) <= policy.HUMAN)
+        # বাংলা (#2049): সংখ্যাগুলো এখন `config/labels.yml`-এর SSOT থেকে derive হয়,
+        # v1-এর হাতে-লেখা ৪/৮/৫ থেকে বাড়েছে (P0-critical, P3-low, area:gateway,
+        # type:security/reliability/blocker/discovery/ledger/platform-alert)।
+        # এখানে সংখ্যাটা পিন করার বদলে **গঠন** যাচাই করা হয় — SSOT বাড়লে টেস্ট
+        # ভাঙবে না, কিন্তু ডুপ্লিকেট/ভুল-অক্ষ ধরা পড়বে।
+        self.assertEqual(set(policy.POLICY['human']) , {'priority', 'area', 'type'})
+        flat = [name for names in policy.POLICY['human'].values() for name in names]
+        self.assertEqual(len(flat), len(set(flat)), 'human groups must not overlap')
+        self.assertTrue(policy.HUMAN <= set(policy.POLICY['lifecycle']))
+        retired = {n for n, r in policy.POLICY['lifecycle'].items() if r['status'] == 'retired'}
+        self.assertFalse(policy.HUMAN & retired, 'retired labels must not be admission targets')
+        # বাংলা (#2049): human ক্যানন ছাড়াও machine লেবেলের alias আছে
+        # (queue:needs-fix → hold:needs-fix) — লক্ষ্য যেকোনো ঘোষিত, অবসরপ্রাপ্ত-নয়
+        # লেবেল হলেই চলে।
+        declared = set(policy.POLICY['lifecycle'])
+        retired = {n for n, r in policy.POLICY['lifecycle'].items() if r['status'] == 'retired'}
+        self.assertTrue(set(policy.ALIASES.values()) <= declared - retired)
         self.assertFalse(set(policy.ALIASES) & policy.HUMAN)
 
     def test_all_aliases_case_whitespace_and_idempotence(self):
@@ -42,8 +56,14 @@ class PolicyTests(unittest.TestCase):
                 with self.assertRaises(policy.LabelPolicyError):
                     policy.validate_new_labels([name], set())
                 self.assertEqual(policy.validate_new_labels([name], {name}), [name])
-        for name in ['queue:rank-100', 'group:new-work', 'seq:22', 'status:claimed', 'type:ledger']:
+        # বাংলা (#2049): previous behaviour admitted ANY name a pattern matched, so
+        # `queue:rank-100` — a typo that silently creates a parallel rank staircase —
+        # passed. A genuinely missing definition inside a family is still creatable,
+        # because a family carries its declared members (see `families` in the JSON).
+        for name in ['group:new-work', 'seq:22', 'status:claimed', 'type:ledger']:
             self.assertEqual(policy.validate_new_labels([name], set()), [name])
+        with self.assertRaises(policy.LabelPolicyError):
+            policy.validate_new_labels(['queue:rank-100'], set())
 
     def test_active_claims_and_system_ledgers_are_not_auto_reclassified(self):
         for protected in policy.POLICY['protected_labels']:
@@ -140,7 +160,10 @@ class WiringTests(unittest.TestCase):
         self.assertIn('blocked issue creation: {exc}")\n        return', rules)
 
     def test_policy_json_and_loader_are_plain_importable(self):
-        self.assertEqual(json.loads((SIDECARS / 'issue_label_policy.json').read_text())['version'], 1)
+        payload = json.loads((SIDECARS / 'issue_label_policy.json').read_text())
+        # বাংলা (#2049): version 2 = SSOT-জেনারেটেড (axes/invariants/lifecycle সহ)।
+        self.assertEqual(payload['version'], 2)
+        self.assertEqual(payload['generated_from'], 'config/labels.yml')
         spec = importlib.util.spec_from_file_location('label_policy_import_smoke', SIDECARS / 'issue_label_policy.py')
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
