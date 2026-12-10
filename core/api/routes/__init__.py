@@ -60,6 +60,15 @@ _ROUTER_DEFINITIONS: list[tuple[str, str, str]] = [
     ("crawler_admin_router", ".crawler_admin", "router"),
 ]
 
+# বাংলা (অডিট ২০২৬-১২-০৯, P0-৩ স্তর ১): আগে ব্যর্থ import-এ শুধু WARNING + নীরব
+# `None` হত। `None` router-কে `register_router`-এর `import`-পরবর্তী `getattr`
+# "router নেই" হিসেবে দেখে, ফলে ফেইলরটি `_registration_report`-এ ঠিকই জমা হত —
+# কিন্তু `/health`-এর `router_drops` **এই স্তরটি দেখত না** (সেটি কেবল মাউন্ট-লগ
+# পড়ে)। অর্থাৎ একটি রাউটার import-এ ভাঙলে ওয়ার্নিং লগ ছাড়া আর কোথাও দেখা যেত না।
+# এখন প্রতিটি ব্যর্থতা `_import_failures`-এ জমা হয় এবং `import_failures()` দিয়ে
+# `/health`-এ প্রকাশ পায় — এটাই হবে দ্বিতীয়, স্বতন্ত্র সংকেত।
+_import_failures: list[dict[str, str]] = []
+
 for _var_name, _mod_path, _attr_name in _ROUTER_DEFINITIONS:
     try:
         _mod = importlib.import_module(_mod_path, package=__name__)
@@ -67,9 +76,34 @@ for _var_name, _mod_path, _attr_name in _ROUTER_DEFINITIONS:
         globals()[_var_name] = _router_obj
         if _router_obj is not None:
             _safe_imports[_var_name] = _router_obj
+        else:
+            _import_failures.append(
+                {
+                    "router": _var_name,
+                    "module": _mod_path,
+                    "error_type": "AttributeError",
+                    "message": f"module has no '{_attr_name}'",
+                }
+            )
     except Exception as _exc:
+        # বাংলা: WARNING থাকল, কিন্তু এখন তালিকায়ও নাম লেখা হয় — লগ হারিয়ে গেলেও
+        # (Render-এ লগ রিটেনশন সীমিত) সত্যিটি API-তে থাকে।
         logger.warning(f"Router import failed for {_var_name}: {_exc}")
+        _import_failures.append(
+            {
+                "router": _var_name,
+                "module": _mod_path,
+                "error_type": type(_exc).__name__,
+                "message": str(_exc)[:300],
+            }
+        )
         globals()[_var_name] = None
+
+
+def import_failures() -> list[dict[str, str]]:
+    """import-স্তরে ব্যর্থ রাউটারের তালিকা (মাউন্ট-স্তরের ড্রপ থেকে আলাদা)।"""
+    return list(_import_failures)
+
 
 # STABILIZE FIX: swarm.py was deleted during Phase 1 Router Consolidation.
 # এই `swarm_router = None` **কোনো backward-compatibility দেয় না** — অডিট

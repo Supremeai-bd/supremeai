@@ -45,6 +45,10 @@ class ApiHealthPayload(BaseModel):
     # (যেমন lock-এ না থাকা sentence-transformers) API-র একটি অংশ নীরবে উধাও হতো
     # অথচ /health "healthy" বলত। `None` = রিপোর্টই নেই (পুরোনো/আলাদা অ্যাপ শেল)।
     router_drops: dict | None = None
+    # অডিট ২০২৬-১২-০৯ (P0-৩ স্তর ১): import-স্তরে ব্যর্থ রাউটার (মাউন্ট-স্তরের
+    # `router_drops` থেকে আলাদা সংকেত)। `router_drops` কেবল মাউন্ট-লগ পড়ে, তাই
+    # কেউ `core/api/routes/__init__.py`-তে import ভাঙলে সেটি আগে অদৃশ্য ছিল।
+    router_import_failures: list[dict] | None = None
 
 
 _start_time = time.time()
@@ -84,6 +88,24 @@ def _router_drops() -> dict | None:
         return None
     value = getattr(routers_module, "router_drops", None)
     return value if isinstance(value, dict) else None
+
+
+def _router_import_failures() -> list[dict] | None:
+    """`core.api.routes.import_failures()` — import-স্তরের ব্যর্থতা (P0-৩ স্তর ১)।"""
+    try:
+        from core.api import routes as routes_module
+    except Exception as exc:  # noqa: BLE001 — health probe কখনো crash করবে না
+        logger.debug("router_import_failures unavailable: %s", exc)
+        return None
+    reader = getattr(routes_module, "import_failures", None)
+    if not callable(reader):
+        return None
+    try:
+        value = reader()
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("router_import_failures reader failed: %s", exc)
+        return None
+    return value if isinstance(value, list) else None
 
 
 def _router_drop_strict() -> bool:
@@ -166,12 +188,17 @@ async def deep_health_check(response: Response):
     # 503 হয়ে ডিপ্লয় ফেল/রিস্টার্ট-লুপে পড়তে পারে। তাই দৃশ্যমানতা (payload) সর্বদা,
     # আর "এতে ডিপ্লয় আটকাবে" সেটি অপারেটরের সচেতন পছন্দ (env flag)।
     router_drops = _router_drops()
+    router_import_failures = _router_import_failures()
     if (
         isinstance(router_drops, dict)
         and router_drops.get("degraded")
         and _router_drop_strict()
         and overall_status == "healthy"
     ):
+        overall_status = "degraded"
+    # বাংলা: import-স্তরের ব্যর্থতাও API-র অংশ হারানো — তাই একই strict ফ্ল্যাগে
+    # ডিপ্লয় আটকানো যায়, আর সবসময় পেলোডে দেখা যায় (ডিফল্ট: শুধু দৃশ্যমান)।
+    if router_import_failures and _router_drop_strict() and overall_status == "healthy":
         overall_status = "degraded"
 
     if overall_status in ("degraded", "unavailable"):
@@ -194,6 +221,7 @@ async def deep_health_check(response: Response):
         persistence_mode=persistence_mode,
         cache_stats=None,
         router_drops=router_drops if isinstance(router_drops, dict) else None,
+        router_import_failures=router_import_failures,
     )
 
 
@@ -337,11 +365,7 @@ async def _check_database() -> str:
     except (ImportError, AttributeError):
         _probe_engine = None
     engine_id = id(_probe_engine) if _probe_engine is not None else None
-    if (
-        _DB_PROBE_CACHE is not None
-        and _DB_PROBE_CACHE[0] > now
-        and _DB_PROBE_CACHE[2] == engine_id
-    ):
+    if _DB_PROBE_CACHE is not None and _DB_PROBE_CACHE[0] > now and _DB_PROBE_CACHE[2] == engine_id:
         return _DB_PROBE_CACHE[1]
     try:
         if _probe_engine is None:
