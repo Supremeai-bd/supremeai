@@ -35,9 +35,10 @@ def test_limits_match_the_documented_decision() -> None:
     sys.path.insert(0, str(ROOT / "scripts" / "ci"))
     import new_code_budget_guard as ncb
 
-    assert ncb.MAX_NEW_FILE_LINES == 300
+    assert ncb.MAX_NEW_FILE_LINES == 700  # temporary raise tracked in #2034
     assert ncb.MAX_NEW_FUNCTION_LINES == 120, "60L was deliberately rejected"
     assert ncb.MONOLITH_THRESHOLD == 500
+    assert ncb.MONOLITH_GROWTH_ALLOWANCE == 50  # temporary raise tracked in #2034
 
 
 def test_unreachable_base_ref_fails_closed_with_exit_2() -> None:
