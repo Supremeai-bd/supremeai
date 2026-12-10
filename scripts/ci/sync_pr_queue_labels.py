@@ -34,6 +34,7 @@ from typing import Any
 # sys.path প্রস্তুত থাকুক, নাহলে import-order-ভেদ্য ModuleNotFoundError।
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from label_github_io import canonical_labels as _canonical_labels  # noqa: E402
+from label_github_io import remove_all_variants as _remove_all_variants
 
 if __package__:
     from .gh_transport import queue_gh as _gh
@@ -80,11 +81,11 @@ def load_queue(path: str = QUEUE_PATH) -> list[dict]:
 
 
 try:
-    from pr_github_status_labels import derive_github_status_labels, gating_checks
+    from pr_github_status_labels import ci_failure_state, derive_github_status_labels, gating_checks
     from pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
     from queue_landing_hold import rerun_held_landing
 except ImportError:
-    from scripts.ci.pr_github_status_labels import derive_github_status_labels, gating_checks
+    from scripts.ci.pr_github_status_labels import ci_failure_state, derive_github_status_labels, gating_checks
     from scripts.ci.pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
     from scripts.ci.queue_landing_hold import rerun_held_landing
 
@@ -481,14 +482,10 @@ def _pr_live_meta(repo: str, pr_num: int) -> tuple[set[str] | None, str, bool]:
             data = json.loads(out)
             files = {f["path"] for f in (data.get("files") or []) if "path" in f}
             mergeable = str(data.get("mergeable") or "")
-            checks = gating_checks(data.get("statusCheckRollup"))
-            ci_failed = any(
-                (str(c.get("status") or "") == "COMPLETED"
-                 and str(c.get("conclusion") or "").upper() in FAIL_CONCLUSIONS)
-                or str(c.get("state") or "").upper() in {"FAILURE", "ERROR"}
-                for c in checks
-                if isinstance(c, dict)
-            )
+            # বাংলা (#2089 deadlock): queue-meta check (rank preflight / PR Verification)
+            # কখনোই "কোড লাল" নয় — ওগুলো এই queue-র নিজের সিদ্ধান্তের প্রতিধ্বনি। শুধু
+            # আসল কাজের check লাল হলে ci_failed; নাহলে PR নিজেকে হোল্ডে রেখে বৃত্ত তৈরি করত।
+            _any_red, ci_failed = ci_failure_state(data.get("statusCheckRollup"))
             if mergeable != "UNKNOWN" or attempt + 1 >= _UNKNOWN_MERGEABLE_RETRIES:
                 return files, mergeable, ci_failed
         except Exception as exc:
@@ -1001,6 +998,23 @@ def recover_stale_ci(repo: str, dry: bool = False) -> int:
     return 1 if failures else 0
 
 
+#: বাংলা (#2075/C1): synchronize-event-এ যে চারটি পুরনো hold সরে (ধাপ ১ থেকে আবার শুরু)।
+PUSH_HOLD_LABELS = ("queue:needs-fix", "hold:ci-failed", "hold:merge-conflict", "hold:fold-conflict")
+
+
+def clear_push_holds(pr: int, repo: str) -> int:
+    """বাংলা: চারটি push-hold axis-এর সব variant মুছা — best-effort, কখনোই fail নয় (আগের `|| true` সমতুল্য)।"""
+    repo_full = repo if repo.startswith("Supremeai-bd/") else f"Supremeai-bd/{repo}"
+    removed: list[str] = []
+    for name in PUSH_HOLD_LABELS:
+        try:
+            removed.extend(_remove_all_variants(repo_full, pr, name))
+        except Exception as exc:  # বাংলা: একটির API ত্রুটি বাকিদের থামাবে না; exit-0 চুক্তি
+            print(f"warning: clear-push-holds #{pr} {name}: {exc}", file=sys.stderr)
+    print(f"clear-push-holds #{pr}: {sorted(set(removed)) or 'nothing to remove'}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--recover-stale-ci", action="store_true")
@@ -1027,9 +1041,17 @@ def main() -> int:
                         help="Rank-1 নয় এমন সুস্থ PR-কে exit 3 (full CI, merge Rank 1-এ)")
     parser.add_argument("--sync-after-check", action="store_true",
                         help="--check-pr verdict-এর পর পূর্ণ sync/drain; evidence ব্যর্থ হলে exit 2")
+    # বাংলা (#2075/C1): fix-push hold-মুছার একমাত্র পথ — আগে unified-pipeline.yml-এ inline
+    # `gh pr edit --remove-label` ছিল (এক স্টেটে দুই লেখক)। চারটি নাম SSOT-এর axis: প্রতিটির
+    # ক্যানন + retired variant একসাথে সরে (`queue:needs-fix` retired, উত্তরসূরি `hold:needs-fix`
+    # — alias না মুছলে hold চিরতরে থেকে যায়, #2049/#2082 শিক্ষা)।
+    parser.add_argument("--clear-recovery-labels", type=int, metavar="PR",
+                        help="synchronize-event push-hold মুছা — best-effort exit 0 (#2075)")
     args = parser.parse_args()
     if args.sync_after_check and args.check_pr is None:
         parser.error("--sync-after-check requires --check-pr")
+    if args.clear_recovery_labels is not None:
+        return clear_push_holds(args.clear_recovery_labels, args.repo)
     if args.recover_stale_ci:
         if args.repo not in KNOWN_REPOS:
             parser.error("unknown recovery repo")

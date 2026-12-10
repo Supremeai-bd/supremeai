@@ -1038,9 +1038,10 @@ def test_queue_check_passes_event_action_through_env_not_shell_interpolation():
     assert step["env"]["EVENT_ACTION"] == "${{ github.event.action }}"
     assert "${{" not in step["run"]
     assert '[ "${EVENT_ACTION:-}" = "synchronize" ] && [ "$CAN_LABEL" = true ]' in step["run"]
-    cleanup = next(line for line in step["run"].splitlines() if "--remove-label" in line)
-    assert '--remove-label "hold:ci-failed"' in cleanup
-    assert '--remove-label "hold:merge-conflict"' in cleanup
+    # বাংলা (#2075/C1): cleanup এখন canonical script-এর flag; inline label-mutation নেই।
+    cleanup = next(line for line in step["run"].splitlines() if "--clear-recovery-labels" in line)
+    assert "scripts/ci/sync_pr_queue_labels.py" in cleanup
+    assert '--clear-recovery-labels "$PR_NUMBER"' in cleanup
     assert "hold:owner-review" not in cleanup
 
 
@@ -1068,12 +1069,16 @@ def test_fix_push_cleanup_shell_respects_token_boundary(tmp_path, action, can_la
     result = subprocess.run(["bash", "-euo", "pipefail", "-c", step["run"]],
                             cwd=ROOT, env=env, capture_output=True, text=True, timeout=10)
     assert result.returncode == 0, result.stderr
-    edits = [line for line in log.read_text().splitlines() if line.startswith("gh ")]
-    assert len(edits) == int(cleanup)
+    calls = log.read_text().splitlines()
+    # বাংলা (#2075/C1): gh-তে কোনো inline label-mutation নেই; শুধু canonical script কল।
+    assert not any(line.startswith("gh ") for line in calls), "inline gh হার্ড-কাট হয়নি (#2075 C1)"
+    cleanup_calls = [line for line in calls if "--clear-recovery-labels" in line]
+    assert len(cleanup_calls) == int(cleanup)
     if cleanup:
-        assert "--remove-label hold:ci-failed" in edits[0]
-        assert "--remove-label hold:merge-conflict" in edits[0]
-        assert "hold:owner-review" not in edits[0]
+        assert cleanup_calls[0].startswith("python3 scripts/ci/sync_pr_queue_labels.py")
+        assert "--clear-recovery-labels 7" in cleanup_calls[0], "PR number token boundary অক্ষত থাকতে হবে"
+        assert "--repo supremeai" in cleanup_calls[0], "owner prefix strip (${GITHUB_REPOSITORY#*/})"
+        assert "hold:owner-review" not in cleanup_calls[0]
     assert output.read_text().strip() == "eligible=true"
     assert not (ROOT / "injected").exists()
 
@@ -1514,3 +1519,94 @@ def test_stale_ci_recovery_cli_does_not_load_or_mutate_queue(monkeypatch):
     monkeypatch.setattr(m, "load_live_queue", forbidden)
     assert m.main() == 0
     assert calls == [("supremeai", True)]
+
+
+# ── #2075/C1: push-hold মুছার একমাত্র পথ ──────────────────────────────────────
+
+def test_push_hold_removal_lives_only_in_sync_script() -> None:
+    """বাংলা (#2075/C1): unified-pipeline-এ আর কোনো inline `gh pr edit` নেই; flag script-এ আছে।"""
+    pipeline = PIPELINE.read_text(encoding="utf-8")
+    assert "--clear-recovery-labels" in pipeline, "workflow কলটা canonical script-এ যাওয়া বাধ্যতামূলক"
+    assert "gh pr edit" not in pipeline, "inline gh pr edit হার্ড-কাট হয়নি (#2075 C1)"
+    script = SCRIPT.read_text(encoding="utf-8")
+    assert "--clear-recovery-labels" in script
+    assert "PUSH_HOLD_LABELS" in script
+
+
+def test_clear_push_holds_covers_four_axes_best_effort(monkeypatch) -> None:
+    """বাংলা: চারটি axis একটাও বাদ যাবে না; একটির API ত্রুটিও exit 0 (আগের `|| true` সমতুল্য)।"""
+    m = _load_module()
+    calls: list[tuple[str, int, tuple[str, ...]]] = []
+
+    def fake_remove(repo: str, pr: int, *names: str) -> list[str]:
+        calls.append((repo, pr, names))
+        if names and names[0] == "hold:merge-conflict":
+            raise RuntimeError("simulated api failure")
+        return list(names)
+
+    monkeypatch.setattr(m, "_remove_all_variants", fake_remove)
+    assert m.clear_push_holds(42, "supremeai") == 0
+    assert [c[2][0] for c in calls] == list(m.PUSH_HOLD_LABELS)
+    assert all(c[0] == "Supremeai-bd/supremeai" for c in calls), "owner/prefixed repo path বাধ্যতামূলক"
+    # full repo path এলেও দ্বিবার prefix হবে না
+    calls.clear()
+    assert m.clear_push_holds(42, "Supremeai-bd/supremeai") == 0
+    assert all(c[0] == "Supremeai-bd/supremeai" for c in calls)
+
+
+def test_main_dispatches_clear_recovery_labels(monkeypatch) -> None:
+    """বাংলা: argparse dispatch — flag দিলে queue load ছাড়াই clear_push_holds-এ যায়।"""
+    m = _load_module()
+    seen: dict[str, int] = {}
+    monkeypatch.setattr(m, "clear_push_holds",
+                        lambda pr, repo: seen.update(pr=pr) or 0)
+    monkeypatch.setattr(sys, "argv",
+                        ["sync", "--clear-recovery-labels", "42", "--repo", "supremeai"])
+    assert m.main() == 0
+    assert seen == {"pr": 42}
+
+
+# ── #2089: the queue must not eat its own output ─────────────────────────────
+def _load_status_labels():
+    import importlib.util as _ilu
+    path = ROOT / "scripts" / "ci" / "pr_github_status_labels.py"
+    spec = _ilu.spec_from_file_location("pr_github_status_labels", path)
+    module = _ilu.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _red(name):
+    return {"name": name, "status": "COMPLETED", "conclusion": "FAILURE"}
+
+
+def test_queue_meta_checks_are_not_counted_as_code_failures():
+    """বাংলা: rank-preflight/PR-Verification লাল মানে "কোড ভাঙা" নয় — ওরা queue-র
+    নিজের সিদ্ধান্ত জানায়। এদের লাল ধরে নিলে সব স্বাস্থ্যকর PR চিরকাল needs-fix-এ
+    আটকে থাকত (queue খালি → rank-1 হওয়া যায় না → প্রিফ্লাইট exit 1 → লাল)।"""
+    mod = _load_status_labels()
+    only_meta = [
+        _red("Tier 1: 4-Level Runner Hierarchy Preflight (<10s)"),
+        _red("PR Verification"),
+    ]
+    any_red, real_red = mod.ci_failure_state(only_meta)
+    assert any_red is True            # সত্যিই লাল — লুকিয়ে ফেলা হয়নি
+    assert real_red is False          # কিন্তু কোড-ব্যর্থতা নয়
+
+
+def test_real_failures_still_count_as_failures():
+    """বাংলা: আসল gate লাল হলে আগের মতোই needs-fix — deadlock-fix ঢিল নয়।"""
+    mod = _load_status_labels()
+    mixture = [
+        _red("Tier 1: Guardian review & semantic preflight"),
+        _red("PR Verification"),
+    ]
+    any_red, real_red = mod.ci_failure_state(mixture)
+    assert any_red is True
+    assert real_red is True
+
+
+def test_green_checks_are_neither():
+    mod = _load_status_labels()
+    green = [{"name": "PR Verification", "status": "COMPLETED", "conclusion": "SUCCESS"}]
+    assert mod.ci_failure_state(green) == (False, False)
