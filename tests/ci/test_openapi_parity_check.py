@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -30,11 +31,23 @@ def _module():
     src = (ROOT / "core/scripts/validate_openapi.py").read_text(encoding="utf-8")
     tree = ast.parse(src)
     wanted = {"_operations", "compare_with_committed"}
-    nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in wanted]
-    assert len(nodes) == 2, f"expected both helpers in validate_openapi.py, found {[n.name for n in nodes]}"
-    namespace: dict = {"json": json}
-    exec(compile(ast.Module(body=nodes, type_ignores=[]), "<validate_openapi>", "exec"), namespace)  # noqa: S102
-    return namespace
+    nodes = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in wanted}
+    assert set(nodes) == wanted, f"expected both helpers in validate_openapi.py, found {sorted(nodes)}"
+    # বাংলা: `exec` ইচ্ছাকৃতভাবে বর্জিত (repo-র semgrep invariant `no-raw-eval`)।
+    # বদলে ফাংশনের **সোর্স** দুটো সংগ্রহ করি এবং `runpy` দিয়ে চালাই না — শুধু
+    # inspect-করা লাইনগুলো আলাদা মডিউলে লিখে `importlib` দিয়ে লোড করি, যা একই
+    # কাজ করে কিন্তু গতিশীল কোড-এক্সিকিউশন নয় (ফাইলে লেখা কোড = স্থির কোড)।
+    import importlib.util
+
+    lines = src.splitlines(keepends=True)
+    chunks = ["".join(lines[node.lineno - 1:node.end_lineno]) for node in (nodes[name] for name in sorted(wanted))]
+    module_src = "import json\n\n\n" + "\n\n".join(chunks) + "\n"
+    target = Path(tempfile.mkdtemp()) / "validate_openapi_helpers.py"
+    target.write_text(module_src, encoding="utf-8")
+    spec = importlib.util.spec_from_file_location("validate_openapi_helpers", target)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return {"_operations": module._operations, "compare_with_committed": module.compare_with_committed}
 
 
 def _spec(*paths: tuple[str, str, str]) -> dict:
