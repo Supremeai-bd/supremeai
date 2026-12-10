@@ -43,7 +43,8 @@ runs:
   - name: Setup Python
     uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
     with:
-      python-version: ${{ env.PYTHON_VERSION }}
+      # C2 (#2076): caller-এর env.PYTHON_VERSION বাতিল — একমাত্র উৎস .python-version।
+      python-version-file: .python-version
       cache: pip
       cache-dependency-path: core/requirements.lock
   - name: Install base dependencies
