@@ -751,6 +751,20 @@ ai_pr_evaluation_policy:
   comment_on_auto_merge: true
   max_reasons: 12
 
+# Advisory AI PR Review (owner decision 2026-12-10: "sob pr er sathe amader LLM api key use kore
+# akta review add korle admin er approve kora o close kore daowa ta aro better hobe")। প্রতিটি
+# same-repo PR-এ scripts/ci/ai_pr_review.py একটি পরামর্শমূলক কমেন্ট দেয় (MERGE/REVIEW/CHANGES/CLOSE)।
+# শুধু পরামর্শ — gate নয়, approve/close/merge করে না; fail-open। secret redaction-এর পর diff
+# (max_diff_chars পর্যন্ত) SupremeAI-এর LLM pool-এ যায়। Kill switch: repo variable AI_PR_REVIEW=off।
+ai_pr_review_policy:
+  enabled: true
+  max_diff_chars: 60000
+  max_body_chars: 3000
+  max_files_listed: 150
+  max_llm_attempts: 8
+  revert_window_days: 30
+  resurrect_window_days: 30
+
 # Freshness Gate policy (#2935) — root-level old-code-push prevention। অ্যাডমিন-
 # নির্দেশ: "new main er sathe mil thakle e push hobe" — PR-head সর্বশেষ main
 # না ধরলে merge হবে না (stale-base merge = নতুন main-কোড চুপচাপ মুছে যাওয়া)।

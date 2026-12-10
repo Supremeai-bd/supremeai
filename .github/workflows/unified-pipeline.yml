@@ -1625,7 +1625,7 @@ jobs:
             render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback,
             render-heavy-gate-emergency, local-failure-cloud-rerun, cancel-on-tier1-fail,
             sync-needs-fix-on-heavy-fail, verify-pr, ai-evaluate-and-approve, owner-review-hold,
-            merge-verified-pr, ci-queue-ops, recovery-restore-rank, codeql, cd-deploy, cd-rollback,
+            merge-verified-pr, ci-queue-ops, ai-pr-review, recovery-restore-rank, codeql, cd-deploy, cd-rollback,
             edge-gateway-gate, syntax-and-governance-gate, ci-mirror-sync]
     # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
     runs-on: ubuntu-24.04
@@ -1943,3 +1943,58 @@ jobs:
       actions: write
     secrets: inherit
 
+  # =========================================================================
+  # Advisory AI PR review (owner decision 2026-12-10)
+  # বাংলা: প্রতিটি PR-এ SupremeAI LLM key-pool দিয়ে পরামর্শমূলক review কমেন্ট, যাতে admin তথ্যসহ
+  # Approve/Close সিদ্ধান্ত নিতে পারেন। শুধু পরামর্শ — কোনো gate নয়, কিছু approve/close/merge করে না,
+  # কোনো job এর ওপর নির্ভরও করে না। queue_eligible-এ বাঁধা নয়: owner-review hold-এ থাকা PR-ও
+  # review পায় (তখনই admin-এর দরকার); WAITING run-এ diff না বদলালে শুধু একটি comment-read।
+  # trusted base-এর স্ক্রিপ্ট চলে (PR-এর কোড নয়); প্রতি diff-fingerprint একবারই LLM খরচ।
+  # Kill switch: repo variable AI_PR_REVIEW=off। fail-open: সব step continue-on-error।
+  # =========================================================================
+  ai-pr-review:
+    name: "AI PR Review (advisory)"
+    needs: [resolve-execution-tier]
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository && vars.AI_PR_REVIEW != 'off'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      # বাংলা: শুধু trusted base checkout — PR-এর কোড এই job-এ কখনো চলে না।
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        continue-on-error: true
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: _review-base
+          fetch-depth: 300
+          persist-credentials: false
+      - name: Load active LLM keys from Infisical
+        continue-on-error: true
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d
+        with:
+          client-id: ${{ secrets.INFISICAL_CLIENT_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          project-slug: ${{ secrets.INFISICAL_PROJECT_SLUG || vars.INFISICAL_PROJECT_SLUG }}
+          env-slug: prod
+          secret-path: /
+          export-type: env
+      - name: Post advisory AI review comment
+        continue-on-error: true
+        working-directory: _review-base
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GEMINI_API_KEY: ${{ env.GEMINI_API_KEY || secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ env.GROQ_API_KEY || secrets.GROQ_API_KEY }}
+          OPENAI_API_KEY: ${{ env.OPENAI_API_KEY || secrets.OPENAI_API_KEY }}
+        run: |
+          if [ ! -f scripts/ci/ai_pr_review.py ]; then
+            echo "::notice::Trusted base predates ai_pr_review.py (first rollout); review starts after merge."
+            exit 0
+          fi
+          python3 scripts/ci/ai_pr_review.py --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
