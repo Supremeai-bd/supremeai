@@ -514,7 +514,10 @@ def test_workflow_has_one_merge_path_and_out_of_queue_owner_hold(jobs):
     assert "decision == 'OWNER_REVIEW'" in hold["if"] and "!=" not in hold["if"]
     assert "owner_approval.py hold" in hold["steps"][-1]["run"]
     merge = jobs["merge-verified-pr"]
-    assert merge["needs"] == ["ai-evaluate-and-approve"]
+    # বাংলা (#2046): parallel CI-তে non-Rank-1 PR-ও landing পর্যন্ত যায় — merge শুধু live Rank-1 gate সবুজ হলে।
+    assert merge["needs"] == ["ai-evaluate-and-approve", "rank-landing-gate"]
+    assert "needs.rank-landing-gate.outputs.rank1 == 'true'" in merge["if"]
+    assert jobs["rank-landing-gate"]["outputs"]["rank1"] == "${{ steps.rank.outputs.rank1 }}"
     assert "needs.ai-evaluate-and-approve.result == 'success'" in merge["if"]
     assert "decision == 'AUTO_MERGE'" in merge["if"] and "OWNER_REVIEW" not in merge["if"]
     assert "admin_reasons" in jobs["ai-evaluate-and-approve"]["outputs"]

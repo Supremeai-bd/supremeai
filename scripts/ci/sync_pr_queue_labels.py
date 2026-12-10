@@ -66,9 +66,11 @@ def load_queue(path: str = QUEUE_PATH) -> list[dict]:
 try:
     from pr_github_status_labels import derive_github_status_labels, gating_checks
     from pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
+    from queue_landing_hold import rerun_held_landing
 except ImportError:
     from scripts.ci.pr_github_status_labels import derive_github_status_labels, gating_checks
     from scripts.ci.pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
+    from scripts.ci.queue_landing_hold import rerun_held_landing
 
 
 def desired_labels(entry: dict, position: int) -> set[str]:
@@ -395,6 +397,7 @@ AUTO_UNKNOWN_FIX_NOTE = "auto-hold: live PR state unavailable — previous queue
 # বাংলা: human/owner hold — effective head নির্ণয়ে এগুলো থাকলে PR বাদ। `queue:needs-fix` লেবেল ইচ্ছাকৃতভাবে
 # নেই: সেটা system-managed, প্রতি sync-এ live অবস্থা (conflict/CI) থেকে নতুন করে status হিসেবে গণনা হয়;
 # fix push-এর পর পুরনো লেবেল থাকলেও PR যেন head হতে পারে।
+PARALLEL_CI_EXIT = 3
 HEAD_HOLD_LABELS = {"hold:needs-fix", "queue:blocked", FOLD_CONFLICT_LABEL, NEEDS_OWNER_REVIEW_LABEL}
 _UNKNOWN_MERGEABLE_RETRIES = 3
 _UNKNOWN_MERGEABLE_SLEEP = 2.0
@@ -680,6 +683,31 @@ def effective_head(
     return None
 
 
+def parallel_ci_allowed(
+    entries: list[dict[str, Any]],
+    repo: str,
+    pr_num: int,
+    pr_labels: dict[tuple[str, int], list[str]] | None = None,
+    meta_cache: dict[tuple[str, int], tuple[set[str] | None, str, bool]] | None = None,
+) -> bool:
+    """বাংলা (#2046): Rank-1 নয় কিন্তু নিজে সুস্থ PR আগেভাগে full CI পায়; merge শুধু Rank 1-এ (landing gate)।
+
+    open, draft নয়, কোনো hold/needs-fix লেবেল নেই, conflict নেই, current head-এ আসল লাল CI নেই;
+    queue `blocked` হলে কেউ নয়। অজানা mergeable (GitHub এখনো হিসাব করছে) বাধা নয় — CI-ই ধরবে।
+    """
+    if any(entry.get("status", "open") == "blocked" for entry in entries):
+        return False
+    entry = next((e for e in entries if e["repo"] == repo and int(e["pr"]) == pr_num), None)
+    if not entry or entry.get("status", "open") != "open" or entry.get("draft"):
+        return False
+    if set((pr_labels or {}).get((repo, pr_num), ())) & HOLD_LABELS:
+        return False
+    _, mergeable, ci_failed = _cached_live_meta(repo, pr_num, meta_cache)
+    if ci_failed and _stale_base_only(repo, pr_num):
+        ci_failed = False
+    return mergeable != "CONFLICTING" and not ci_failed
+
+
 def _disjoint_parallel_allowed(
     entries: list[dict[str, Any]],
     repo: str,
@@ -840,6 +868,9 @@ def wake_waiting_eligible_prs(
         )
         missing_ci = not any(c.get("name") == "PR Verification" for c in checks)
         behind = info.get("mergeStateStatus") == "BEHIND"
+        # বাংলা (#2046): parallel CI-তে সবুজ, শুধু Rank 1-এর অপেক্ষায় — পুরো CI নয়, শুধু landing gate rerun।
+        if not behind and rerun_held_landing(repo, pr_num, checks, dry):
+            return [pr_num]
         # বাংলা: BEHIND head-কে সবসময় update; CLEAN হলে WAITING pull_request run-কে rerun (dispatch নয়)।
         if not (was_held or behind or missing_ci):
             return []
@@ -968,6 +999,9 @@ def main() -> int:
     # বাংলা (#1468): PR preflight আগে একই live queue দুবার লোড করত (sync/drain + --check-pr)।
     # এই flag-এ এক call-এই verdict + label sync + follower drain/wake। exit code চুক্তি:
     # 0 = eligible, 1 = WAITING (verified নয়), 2 = evidence/label লেখা ব্যর্থ (step fail-closed)।
+    # বাংলা (#2046): 3 = parallel CI (full CI চলে, merge Rank 1-এর landing gate-এ অপেক্ষা করে)।
+    parser.add_argument("--parallel-ci", action="store_true",
+                        help="Rank-1 নয় এমন সুস্থ PR-কে exit 3 (full CI, merge Rank 1-এ)")
     parser.add_argument("--sync-after-check", action="store_true",
                         help="--check-pr verdict-এর পর পূর্ণ sync/drain; evidence ব্যর্থ হলে exit 2")
     args = parser.parse_args()
@@ -1057,16 +1091,22 @@ def main() -> int:
         # আজকের ১০০ run-এর ৪৮টাই ছিল এমন পুনরাবৃত্তি। বাকি PR হালকা WAITING run (conflict + admin check)।
         target = effective_head(entries, repo, pr_labels, meta_cache)
         allowed = bool(target and (target["repo"], int(target["pr"])) == (repo, args.check_pr))
+        parallel = not allowed and args.parallel_ci and parallel_ci_allowed(
+            entries, repo, args.check_pr, pr_labels, meta_cache)
         if allowed:
             message = f"PR {repo}#{args.check_pr}: Rank 1 — অনুমোদিত"
+        elif parallel:
+            rank1 = f"{target['repo']}#{target['pr']}" if target else "নেই"
+            message = f"PR {repo}#{args.check_pr}: parallel CI — merge হবে Rank 1-এ (এখন Rank 1 = {rank1})"
         elif target:
             message = f"PR {repo}#{args.check_pr}: queue-তে অপেক্ষমাণ — Rank 1 = {target['repo']}#{target['pr']}"
         elif head:
             message = f"PR {repo}#{args.check_pr}: queue hold — {head['repo']}#{head['pr']} ({head.get('status', 'open')})"
         else:
             message = f"PR {repo}#{args.check_pr}: queue শূন্য"
-        print(("::notice::" if allowed else "::error::") + message)
-        verdict = 0 if allowed else 1
+        # বাংলা (#2046): অপেক্ষা ব্যর্থতা নয় — WAITING/parallel `::notice::`, লাল `::error::` নয়।
+        print("::notice::" + message)
+        verdict = 0 if allowed else (PARALLEL_CI_EXIT if parallel else 1)
     if args.no_labels:
         return verdict
     if args.sync_after_check:

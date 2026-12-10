@@ -397,9 +397,9 @@ _PRIV_TRIGGER = re.compile(r"\b(pull_request_target|workflow_run)\b")
 _ENVIRONMENT = re.compile(r"^\s*environment:\s*(\S.*)$")
 _JOB_KEY = re.compile(r"^  ([A-Za-z0-9_-]+):\s*(?:#.*)?$")
 # বাংলা: merge সিদ্ধান্তের job — এদের ভেতরের যেকোনো পরিবর্তন landing নিয়ম বদলায়।
-LANDING_JOBS = {"ai-evaluate-and-approve", "owner-review-hold", "merge-verified-pr"}
+LANDING_JOBS = {"ai-evaluate-and-approve", "owner-review-hold", "rank-landing-gate", "merge-verified-pr"}
 _LANDING_WORDS = re.compile(r"tiny_brain_pr_guard|owner_approval|owner_approvers|production-approval|"
-                            r"ai-evaluate-and-approve|owner-review-hold|merge-verified-pr")
+                            r"ai-evaluate-and-approve|owner-review-hold|rank-landing-gate|merge-verified-pr")
 
 
 def _job_map(text: str) -> list[str | None]:
