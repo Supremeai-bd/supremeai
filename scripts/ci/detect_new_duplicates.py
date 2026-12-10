@@ -404,8 +404,10 @@ def warm_npx_engine(jscpd: list[str]) -> None:
     CI-তে #2055/#2057/#2014 লাল (স্থানীয়ভাবে ৪-এ ১)। তাই সমান্তরাল শুরুর আগে একবার ক্রমিক install (`--version`)।"""
     if JSCPD_NPX_SPEC not in jscpd:
         return
-    result = subprocess.run([*jscpd, "--version"], text=True, capture_output=True, check=False,  # nosec B603 - internal argv
-                            timeout=300, shell=sys.platform == "win32")
+    # বাংলা: shell শুধু Windows-এ (npm .cmd shim) — run_command-এর একই যুক্তি; argv অভ্যন্তরীণ ও pinned।
+    use_shell = sys.platform == "win32"
+    result = subprocess.run([*jscpd, "--version"], text=True, capture_output=True, check=False,  # nosec B602 B603 - internal pinned jscpd argv; shell only on Windows for npm .cmd shims
+                            timeout=300, shell=use_shell)
     if result.returncode != 0:
         raise RuntimeError(f"pinned jscpd ({JSCPD_NPX_SPEC}) could not be installed via npx (exit {result.returncode})")
 
