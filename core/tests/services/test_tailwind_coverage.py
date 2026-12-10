@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import json
+import posixpath
 import re
 
 import pytest
@@ -102,19 +104,32 @@ def test_every_demo_module_exports_what_it_imports():
     """
     from core.services.preview.linking import _link_module, _transform_module
 
+    # বাংলা: আগে regex চলত link-করা কোডে — সেখানে `import {…} from './…'` আর থাকে না (CommonJS
+    # `require("./types")`), তাই একটাও মিল হতো না আর টেস্টটা কিছুই যাচাই করত না (undefined `json`-ও তাই
+    # কখনো চলেনি)। এখন import পড়া হয় মূল সোর্স থেকে, export যাচাই হয় link-করা target-এ।
+    import_re = re.compile(r"^\s*import\s+(?!type\b)(?:(\w+)\s*,?\s*)?(?:\{([^}]*)\})?\s*from\s*['\"](\.[^'\"]+)['\"]",
+                           re.MULTILINE)
+    checked = 0
     for slug, demo in DEMOS.items():
-        modules = {
-            p: _link_module(_transform_module(c, p))
-            for p, c in demo.files
-            if p.endswith((".ts", ".tsx"))
-        }
-        for path, code in modules.items():
-            for m in re.finditer(r"import\s*\{([^}]*)\}\s*from\s*'\./([^']+)'", code):
-                names = [n.strip() for n in m.group(1).split(",") if n.strip()]
-                target = "src/" + m.group(2).lstrip("./").replace(".ts", "").replace(".tsx", "")
-                src = next((c for p, c in modules.items() if p.startswith(target)), None)
-                assert src is not None, f"{slug}: {path} imports missing module {target}"
+        sources = {p: c for p, c in demo.files if p.endswith((".ts", ".tsx"))}
+        linked = {p: _link_module(_transform_module(c, p)) for p, c in sources.items()}
+        for path, code in sources.items():
+            for default, named, spec in import_re.findall(code):
+                base = posixpath.normpath(posixpath.join(posixpath.dirname(path), spec))
+                candidates = [base + ext for ext in (".ts", ".tsx", "/index.ts", "/index.tsx")]
+                target = next((t for t in candidates if t in linked), None)
+                assert target is not None, f"{slug}: {path} imports missing module {spec}"
+                names = [n.strip() for n in named.split(",") if n.strip() and not n.strip().startswith("type ")]
+                names = [n.split(" as ")[0].strip() for n in names]
                 for name in names:
-                    assert re.search(rf"exports\[{json.dumps(name)}\]", src), (
+                    checked += 1
+                    assert re.search(rf"exports\[{json.dumps(name)}\]", linked[target]), (
                         f"{slug}: {path} imports {name} but {target} never exports it"
                     )
+                if default:
+                    checked += 1
+                    assert re.search(r"exports(?:\.default\b|\[\"default\"\])", linked[target]), (
+                        f"{slug}: {path} default-imports {default} but {target} has no default export"
+                    )
+    # বাংলা: আর কখনো নীরবে শূন্য-যাচাই নয় — ডেমোতে cross-file import আছে, তাই অন্তত একটা চেক হতেই হবে।
+    assert checked, "no cross-file imports were checked — the import pattern no longer matches the demos"
