@@ -140,3 +140,31 @@ def test_registry_paths_all_reachable_on_app() -> None:
                 if expected not in app_paths:
                     missing.append(f"{path} -> {expected}")
     assert not missing, f"registry routers with unmounted routes: {missing[:10]}"
+
+
+def test_every_mount_is_keyed_by_module_identity_not_object_id():
+    """মাউন্ট-কি কখনো `id(router)` হতে পারে না (#2080)।
+
+    বাংলা: Python মেমরি পুনর্ব্যবহার করে। আগের রাউটার garbage-collect হলে নতুন
+    রাউটার **একই `id()`** পেতে পারে — তখন `register_router`-এর dedup-চেক মিলে
+    গিয়ে নিঃশব্দে `return` করত: রুট মাউন্টই হতো না, অথচ "mounted" গণনায় ধরা পড়ত।
+    মাপা অবস্থায় ১৮৬টি এন্ট্রিতে কেবল ১৮৩টি ইউনিক id ছিল — **৩টি রাউটার এই
+    কারণে হারিয়ে যাচ্ছিল**, এবং কোনো টেস্ট তা ধরত না।
+
+    এখন কী: প্রতিটি মাউন্ট-কি `(module_path, prefix)` — স্থিতিশীল।
+    """
+    from core.app import app
+
+    mounted = app.state.mounted_routers
+    assert mounted, "no routers mounted — the app was not built"
+    for key in mounted:
+        assert isinstance(key, tuple) and len(key) == 2, f"unexpected mount key shape: {key!r}"
+        module_path, prefix = key
+        assert isinstance(module_path, str) and "." in module_path, (
+            f"mount key is not a module path (id()-style key would be an int): {key!r}"
+        )
+        assert isinstance(prefix, str), f"mount key prefix is not a string: {key!r}"
+    # বাংলা: মাউন্ট-সংখ্যা ও রেজিস্ট্রি-সংখ্যা মিলতেই হবে — নাহলে কিছু নিঃশব্দে বাদ পড়েছে।
+    registration = app.state.router_registration
+    assert registration["failures"] == [], registration["failures"]
+    assert registration["mounted"] == registration["expected"], registration

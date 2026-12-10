@@ -67,7 +67,6 @@ permissions:
 
 env:
   NODE_VERSION: '24'
-  PYTHON_VERSION: '3.12'
 
 jobs:
   deep-audit-local:
@@ -91,9 +90,9 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        uses: ./.github/actions/python-setup
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
+          checkout: false
           cache: pip
           cache-dependency-path: |
             backend/poetry.lock
@@ -241,9 +240,9 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 (v7.0.0)
+        uses: ./.github/actions/python-setup
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
+          checkout: false
           cache: pip
           cache-dependency-path: |
             backend/poetry.lock
@@ -297,7 +296,6 @@ jobs:
       - name: Setup Backend Environment
         uses: ./.github/actions/setup-backend
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
           install-browser-deps: "false"
           mode: prepare
 
@@ -430,7 +428,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
           checkout: "false"
 
       - name: Run platform sweep
@@ -485,9 +482,9 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
 
       - name: Setup Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 (v7.0.0)
+        uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
+          checkout: false
 
       - name: Run RAW vault contract check
         env:
@@ -525,7 +522,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
           checkout: "false"
 
       - name: Run platform deep-audit
@@ -582,7 +578,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
           checkout: "false"
 
       - name: Run graph health audit
@@ -668,9 +663,9 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
+          checkout: false
 
       - name: Tree sweep (fail-closed on new offenders)
         run: |
