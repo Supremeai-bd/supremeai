@@ -47,8 +47,10 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 try:
     from live_token import verify_live_token  # flat layout (Dockerfile COPY *.py)
+    from set_of_marks import extract_interactive_elements, overlay_payload
 except ImportError:
-    from browser.live_token import verify_live_token  # monorepo package layout
+    from browser.live_token import verify_live_token  # monorepo
+    from browser.set_of_marks import extract_interactive_elements, overlay_payload  # monorepo package layout
 
 logger = logging.getLogger("supremeai.browser.live_cast")
 

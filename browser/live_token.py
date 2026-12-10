@@ -40,23 +40,19 @@ LIVE_TOKEN_PREFIX = "lv1."  # nosec B105 - token version prefix constant, not a 
 DEFAULT_TTL_SECONDS = 300  # spec: signed short-lived token (5 minutes)
 
 
-def get_signing_secret() -> str:
-    """Vault secret shared with the token issuer (keygen.py parity).
+_SECRET_ENV_KEYS = ("SUPREMEAI_MASTER_KEY", "API_KEY_SIGNING_SECRET", "JWT_SECRET")
 
-    Fail-closed: refuses to verify without a secret — same doctrine as
-    ``gateway/service/keygen.get_signing_secret``.
-    """
-    secret = (
-        os.getenv("SUPREMEAI_MASTER_KEY")
-        or os.getenv("API_KEY_SIGNING_SECRET")
-        or os.getenv("JWT_SECRET")
+
+def get_signing_secret() -> str:
+    """Vault secret shared with the token issuer (fail-closed)."""
+    for env_key in _SECRET_ENV_KEYS:
+        val = os.getenv(env_key)
+        if val:
+            return val
+    raise RuntimeError(
+        "CRITICAL: live-browser signing secret missing "
+        f"({', '.join(_SECRET_ENV_KEYS)}). Fail-closed."
     )
-    if not secret:
-        raise RuntimeError(
-            "CRITICAL: SUPREMEAI_MASTER_KEY or API_KEY_SIGNING_SECRET is missing. "
-            "Fail-closed: refusing to sign or verify live-browser tokens."
-        )
-    return secret
 
 
 def issue_live_token(
