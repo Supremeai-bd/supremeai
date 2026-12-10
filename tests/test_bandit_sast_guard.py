@@ -40,6 +40,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent / "ci"))  # nightly_ops_support
+from nightly_ops_support import nightly_text  # noqa: E402 — split nightly workflow loader
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GUARD = REPO_ROOT / "scripts" / "ci" / "bandit_sast_guard.py"
@@ -368,7 +370,7 @@ def test_cli_empty_files_has_explicit_skipped_mode():
 
 
 def test_nightly_requires_the_pinned_real_scan():
-    workflow = (REPO_ROOT / ".github/workflows/ops-maintenance.yml").read_text()
+    workflow = nightly_text()
     roster = workflow.split("\n  guard-roster:\n", 1)[1].split("\n  silent-error:\n", 1)[0]
     assert 'bandit==1.9.4' in roster
     run_step = roster.split("    - name: Run every guard\n", 1)[1].split("\n    - name:", 1)[0]

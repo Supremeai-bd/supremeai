@@ -1,10 +1,12 @@
+import sys
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-import yaml
 
 from scripts.ops import zap_passive_production as scan
+sys.path.insert(0, str(Path(__file__).resolve().parent / "ci"))  # nightly_ops_support
+from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
 
 
 @pytest.mark.parametrize("bad", ["", "http://example.com", "https://example.com/path", "https://example.com/?a=1", "https://user:pass@example.com", "https://127.0.0.1", "https://localhost", "https://example.com:bad", "https://example.com,https://other.com"])
@@ -33,8 +35,7 @@ def test_only_proxy_get_without_redirects_or_credentials():
 
 
 def test_workflow_is_manual_passive_and_full_scan_staging_only():
-    root = Path(__file__).resolve().parents[1]
-    jobs = yaml.safe_load((root / '.github/workflows/ops-maintenance.yml').read_text())['jobs']
+    jobs = nightly_workflow()['jobs']
     assert jobs['dast']['if'] is False
     assert jobs['dast']['env']['ZAP_TARGET'] == '${{ vars.STAGING_BASE_URL }}'
     job = jobs['production-passive-baseline']

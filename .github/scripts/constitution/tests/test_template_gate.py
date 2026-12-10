@@ -460,7 +460,13 @@ class WorkflowWiringTests(unittest.TestCase):
     def setUp(self):
         import yaml
 
-        self.wf = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+        if WORKFLOW.name == "ops-maintenance.yml":
+            # বাংলা: nightly এখন umbrella + `_nightly-*.yml` (workflow_call) — কার্যকর flattened রূপ পড়ি।
+            sys.path.insert(0, str(REPO_ROOT / "tests" / "ci"))
+            from nightly_ops_support import nightly_workflow
+            self.wf = nightly_workflow()
+        else:
+            self.wf = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
         self.pw = yaml.safe_load(PR_WORKFLOW.read_text(encoding="utf-8")) if PR_WORKFLOW else None
 
     def _triggers(self, wf) -> dict:

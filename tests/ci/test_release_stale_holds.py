@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from nightly_ops_support import nightly_text  # noqa: E402 — split nightly workflow loader
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "infrastructure" / "mcp-control-plane" / "sidecars" / "release_stale_holds.py"
@@ -204,7 +205,7 @@ def test_held_prs_ignores_plain_issues(monkeypatch):
 @pytest.mark.tier1
 def test_no_actions_cron_owns_the_sweep_any_more():
     assert not (ROOT / ".github" / "workflows" / "stale-hold-release.yml").exists()
-    wf = (ROOT / ".github" / "workflows" / "ops-maintenance.yml").read_text(encoding="utf-8")
+    wf = nightly_text()
     assert "sidecars/release_stale_holds.py" in wf, "nightly recovery net missing"
     tower = ROOT / "infrastructure" / "mcp-control-plane" / "src"
     assert "startStaleHoldWatchdog();" in (tower / "index.ts").read_text(encoding="utf-8")

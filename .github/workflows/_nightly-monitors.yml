@@ -1,0 +1,468 @@
+name: "🔧 Nightly Ops — Monitors & probes (reusable)"
+
+# বাংলা: `ops-maintenance.yml` (🔧 Nightly Ops & Maintenance) থেকে আলাদা করা অংশ (`workflow_call`)।
+# tier-নিরপেক্ষ মনিটর — automation watchdog, passive ZAP baseline, secret hygiene, daily health report, Redis quota, free-tier, capacity probe, ecosystem scout, garak।
+# এখানে নিজে কোনো trigger নেই — শুধু `ops-maintenance.yml`-এর `nightly-monitors` job এটাকে ডাকে, তাই সব
+# job আগের মতোই একই Nightly Ops রানে চলে। Job body অপরিবর্তিত; শুধু workflow_call-এর বাধ্যতামূলক বদল:
+# এই অংশের কোনো job resolve-execution-tier-এর উপর নির্ভর করে না (caller-এরও needs নেই)।
+# dispatch toggles (run_* boolean আর arms) একই নামে caller থেকে input হিসেবে আসে।
+
+on:
+  workflow_call:
+    inputs:
+      arms:
+        description: "নির্বাচিত dispatch arm IDs (যেমন db-schema-contract,ai-safety,free-tier-watch,zero-cost-capacity-probe,ecosystem-scout); খালি মানে কোনো arm নয়"
+        required: false
+        type: string
+        default: ""
+      run_all:
+        description: "Run ALL jobs at once (manual full sweep)"
+        required: false
+        type: boolean
+        default: false
+      run_daily_health_report:
+        description: "Run full fleet health and 5-point production release gate report"
+        required: false
+        type: boolean
+        default: false
+      run_dast:
+        description: "Run DAST ZAP gate arm"
+        required: false
+        type: boolean
+        default: false
+      run_garak_redteam:
+        description: "Run weekly LLM red-team garak sweep arm"
+        required: false
+        type: boolean
+        default: false
+
+# Least privilege: caller job এর উপরের সীমা ঠিক করে; job-গুলো নিজের override রাখে (আগের মতোই)।
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+  PYTHON_VERSION: '3.11'
+
+jobs:
+  automation-watchdog:
+    # বাংলা মন্তব্য (audit batch 13 follow-up): স্বাধীন automation watchdog — report-only।
+    # signal লাইভ GitHub API থেকে: critical schedule-এর শেষ সফল রান (db-backup, ops-maintenance),
+    # unified-pipeline-এর শেষ সফল PR রান (AI semantic gate), আটকে থাকা in-progress claim।
+    # --report-only: finding → ::warning:: + step summary, exit 0 (nightly লাল করে না, issue বানায় না)।
+    name: 🐕 Automation Watchdog (nightly, report-only)
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',automation-watchdog,')))
+    concurrency:
+      group: automation-watchdog
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout main tree
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+
+      - name: Run watchdog (stdlib only, report-only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 scripts/agents/automation_watchdog.py --report-only
+
+  production-passive-baseline:
+    # Manual, branch-only rehearsal: not scheduled and never enabled by run_all.
+    # Legacy full/API ZAP job above stays disabled and staging-only.
+    if: >-
+      github.event_name == 'workflow_dispatch' && (inputs.run_dast == true || contains(format(',{0},', inputs.arms), ',production-passive-baseline,')) && inputs.run_all != true && github.ref != 'refs/heads/main'
+    name: "Production ZAP passive root inspection (no spider)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Validate authorized origin
+        env:
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL || secrets.PRODUCTION_URL }}
+        run: |
+          python3 -c 'import os; from scripts.ops.zap_passive_production import validate_origin; validate_origin(os.environ.get("PRODUCTION_URL", ""))'
+      - name: Start ZAP passive proxy
+        run: |
+          docker run -d --rm --name zap-passive -p 127.0.0.1:8090:8090 ghcr.io/zaproxy/zaproxy:stable zap.sh -daemon -host 0.0.0.0 -port 8090 -config api.disablekey=true -config 'api.addrs.addr.name=.*' -config api.addrs.addr.regex=true
+      - name: Inspect only root GET responses
+        env:
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL || secrets.PRODUCTION_URL }}
+        run: python3 scripts/ops/zap_passive_production.py
+      - name: Upload restricted passive report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: zap-passive-root
+          path: zap-passive-report.json
+          retention-days: 3
+          if-no-files-found: warn
+      - name: Stop ZAP
+        if: always()
+        run: docker rm -f zap-passive || true
+
+  secret-hygiene-guards:
+    # Read-only: no privileged runner probe is needed for candidate rehearsals.
+    name: "Secret and Naming Hygiene Guards"
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',secret-hygiene-guards,'))) || github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+      - name: Install PyYAML
+        run: python -m pip install --disable-pip-version-check pyyaml
+      - name: Workflow job name guard
+        run: python scripts/ci/workflow_job_name_guard.py --check
+      - name: Mirror drift guard (report-only)
+        # বাংলা: per-PR গেট এখন run_all_guards.py-এ `--strict` সহ চলে (audit
+        # 2026-12-07)। এখানে bedtime report-only রাখা হলো ইচ্ছাকৃতভাবে — এটা
+        # nightly cadence, আর --strict দিলে একই finding দুই জায়গায় দুইবার
+        # fail করবে (per-PR আর nightly), যা কোলাহল বাড়ায় শুধু।
+        run: python scripts/ci/mirror_drift_guard.py
+      - name: Secret hygiene guard (report-only)
+        run: python scripts/ci/secret_hygiene_guard.py --check
+      - name: Secret naming guard (report-only)
+        run: python scripts/ci/secret_naming_guard.py --check
+      - name: Secret graph regen guard (report-only)
+        run: python scripts/ci/secret_graph_regen.py --check
+
+  daily-10am-bdt-health-report:
+    # Read-only: no privileged runner probe is needed for candidate rehearsals.
+    name: "🩺 Full fleet health & release gate report"
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_daily_health_report == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',daily-10am-bdt-health-report,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',daily-10am-bdt-health-report,'))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # বাংলা মন্তব্য: লোকাল composite action লোড করতে আগে repo checkout লাগে — না হলে
+      # "Can't find action.yml" (nightly 12-08-এ এই ৪টা job লাল)। গার্ড: tests/test_workflow_local_action_checkout.py
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/python-setup
+        with:
+          python-version: "3.11"
+          checkout: "false"
+      - name: Full fleet and cached provider health report
+        if: github.ref == 'refs/heads/main'
+        run: |
+          python3 -c 'import yaml' || python3 -m pip install 'PyYAML==6.0.3'
+          python3 scripts/ops/master_health_check.py --timeout 15 --pipeline-snapshot service-health.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Save timestamped health evidence
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: service-health-${{ github.run_id }}-${{ github.run_attempt }}
+          path: service-health.json
+          retention-days: 14
+      - name: Report effective main branch safeguards (read-only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          protected=$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq '.protected')
+          effective=$(gh api "repos/$GITHUB_REPOSITORY/rules/branches/main")
+          rules=$(jq -r '[.[].type] | unique | join(", ")' <<< "$effective")
+          printf '### Main branch protection\n\n- Protected: %s\n- Effective ruleset rules: %s\n\n' \
+            "$protected" "${rules:-none}" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$protected" != true ] && [ -z "$rules" ]; then
+            echo '::warning::main has no visible server-side protection; workflow-based landing alone is not enforcement.'
+          fi
+          # Legacy protection is not described by this endpoint. Never infer it
+          # from a green report or from the protected bit alone.
+          missing=$(jq -r '["pull_request", "required_status_checks", "non_fast_forward", "deletion"] - [.[].type] | join(", ")' <<< "$effective")
+          checks=$(jq -r '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[]?.context] | unique | join(", ")' <<< "$effective")
+          printf -- '- Rules not visible in effective rulesets: %s\n- Required status contexts in rulesets: %s\n\n' \
+            "${missing:-none}" "${checks:-none}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run 5-point production release gate and append report
+        run: |
+          mkdir -p ci-reports
+          python scripts/ci/production_release_gate.py --self-test
+          python scripts/ci/production_release_gate.py \
+            --check \
+            --json ci-reports/daily-health-report.json \
+            --markdown ci-reports/daily-health-report.md
+          cat ci-reports/daily-health-report.md >> "$GITHUB_STEP_SUMMARY"
+
+  redis-quota-monitor:
+    name: "Redis Quota & Burn-Rate Monitor"
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',redis-quota-monitor,'))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout monorepo mirror
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+
+      - name: Restore alert state (persistent [BURN] history)
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.supremeai/redis_quota_alert_state.json
+          key: rqm-state-${{ github.run_id }}
+          restore-keys: |
+            rqm-state-
+
+      - name: Run quota monitor (live; alerts -> Telegram)
+        id: rqm
+        env:
+          RENDER_MCP_URL: ${{ vars.RENDER_MCP_URL || secrets.RENDER_MCP_URL }}
+          REDIS_QUOTA_STRICT: "1"
+          # 2026-11 RBAC: redis_rotation_status is role-gated — send the
+          # agent-role Bearer token when configured (otherwise the monitor
+          # skips honestly with exit 0 + owner-action message).
+          MCP_TOWER_TOKEN: ${{ secrets.MCP_TOWER_TOKEN || secrets.MCP_TOWER_AUTH_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          code=0
+          base="${RENDER_MCP_URL%/}"
+          if [ -z "$base" ]; then
+            echo '::error::Redis quota not checked: RENDER_MCP_URL is not configured.'
+            exit 3
+          fi
+          python scripts/ops/redis_quota_monitor.py --tower-url "${base%/mcp}/mcp" || code=$?
+          echo "rqm_exit=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" -ge 3 ]; then
+            echo "::error::Redis quota monitor failed or could not complete (exit $code)."
+            exit "$code"
+          fi
+          echo "monitor exit $code (0=no alert, 1=warn sent, 2=crit sent) — delivery channel is Telegram"
+          exit 0
+
+  # #1506 follow-up: two-axis free-tier watch — (1) limits crossed/approaching
+  # (WARN ≥70%, CRIT ≥90%) and (2) beneficial free features left unused.
+  # Policy + official limit sources: config/free_tier_policy.json. Warnings are
+  # annotations + step summary; Telegram only when the limit-warning set
+  # changes (or weekly). The job never fails on a warning — exit 3 = broken run.
+  free-tier-watch:
+    name: "Free-Tier Watch (limits + unused benefits)"
+    if: >-
+      github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',free-tier-watch,'))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/python-setup
+        with:
+          python-version: '3.12'
+          checkout: "false"
+      - name: Restore alert state
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.supremeai/free_tier_watch_state.json
+          key: ftw-state-${{ github.run_id }}
+          restore-keys: |
+            ftw-state-
+      - name: Run free-tier watch (live)
+        env:
+          # Infisical supplies the CF accounts 2-5 / Render keys; repo secrets are the fallback.
+          INFISICAL_HOST: https://app.infisical.com
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+          INFISICAL_ALLOW_EMPTY: "1"
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RENDER_API_KEY_1: ${{ secrets.RENDER_API_KEY_1 }}
+          RENDER_API_KEY_2: ${{ secrets.RENDER_API_KEY_2 }}
+          RENDER_API_KEY_3: ${{ secrets.RENDER_API_KEY_3 }}
+          RENDER_API_PAYKARI: ${{ secrets.RENDER_API_PAYKARI || secrets.RENDER_API_KEY_PAYKARI }}
+          DB_SCHEMA_CHECK_URL: ${{ secrets.DB_SCHEMA_CHECK_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: >-
+          python scripts/runtime/infisical_bootstrap.py
+          python scripts/monitoring/free_tier_watch.py --live --annotate
+          --summary "$GITHUB_STEP_SUMMARY"
+          --telegram-state ~/.supremeai/free_tier_watch_state.json
+
+  # 2026-12-07 (dead-code audit WIRE, #892): zero-cost capacity ladder. One GET
+  # per configured key on each provider's *models* endpoint — never a
+  # completion, so no token is spent. Reports per-surface ALIVE / EXPIRED (401,
+  # 403) / CHALLENGED (429) and the routing ladder (paid stays blocked). Key
+  # values are never printed (only counts + env names). `--strict` makes the
+  # job red only when NO keyed free-tier surface is configured at all, which
+  # means the router has nothing free to route to; per-surface trouble is a
+  # warning annotation, not a failure.
+  zero-cost-capacity-probe:
+    name: "Zero-Cost Capacity Probe (models endpoints, no token spend)"
+    if: >-
+      github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',zero-cost-capacity-probe,'))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/python-setup
+        with:
+          python-version: '3.12'
+          checkout: "false"
+      - name: Self-test (secret masking, status classification)
+        run: python scripts/ops/zero_cost_capacity_probe.py --self-test
+      - name: Probe free-tier surfaces (live, read-only)
+        env:
+          # Infisical supplies the provider key pools; repo secrets are the fallback.
+          INFISICAL_HOST: https://app.infisical.com
+          INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
+          INFISICAL_CLIENT_SECRET: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          INFISICAL_PROJECT_ID: ${{ secrets.INFISICAL_PROJECT_ID }}
+          INFISICAL_ALLOW_EMPTY: "1"
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
+        run: |
+          set -o pipefail
+          code=0
+          python scripts/runtime/infisical_bootstrap.py \
+            python scripts/ops/zero_cost_capacity_probe.py --live --json --strict \
+            > zero_cost_capacity.json || code=$?
+          python - <<'EOF'
+          import json
+          import os
+          out = []
+          try:
+              data = json.load(open("zero_cost_capacity.json", encoding="utf-8"))
+          except (OSError, ValueError) as exc:
+              data = None
+              out.append(f"## Zero-cost capacity\n\nNo report produced ({type(exc).__name__}).")
+          if data is not None:
+              out.append("## Zero-cost capacity\n\n| surface | kind | keys | status | latency |\n| --- | --- | --- | --- | --- |")
+              for row in data["surfaces"]:
+                  latency = f"{row['latency_ms']} ms" if row.get("latency_ms") is not None else "-"
+                  out.append(f"| `{row['surface']}` | {row['kind']} | {row['configured_keys']} | {row['status']} | {latency} |")
+                  if row["status"] in ("EXPIRED", "CHALLENGED", "UNKNOWN") and row["configured_keys"]:
+                      print(f"::warning::zero-cost surface {row['surface']}: {row['status']} {row['detail']}".strip())
+              out.append("\n| rung | surfaces |\n| --- | --- |")
+              out.extend(f"| {name} | {surfaces} |" for name, surfaces, _rule in data["ladder"])
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write("\n".join(out) + "\n")
+          EOF
+          if [ "$code" -eq 2 ]; then
+            echo "::error::No keyed zero-cost surface is configured - the router has no free capacity."
+          fi
+          exit "$code"
+      - name: Upload capacity report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: zero-cost-capacity-${{ github.run_id }}
+          path: zero_cost_capacity.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # 2026-12-07 (dead-code audit WIRE, #892): Ecosystem Scout discovery (#4055).
+  # Real fetch = official GitHub REST Search API (repos created in the last
+  # week, most stars) with the workflow token; the dead Heroku "trending" API
+  # and its silent mock fallback are gone, so a failed fetch is exit 3, never
+  # a fake report. Report-only: recommendations go to the step summary + an
+  # artifact for auditor review — this job never opens issues (Roadmap v2 §4.2).
+  ecosystem-scout:
+    name: "Ecosystem Scout (GitHub discovery, report-only)"
+    if: >-
+      github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',ecosystem-scout,'))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/python-setup
+        with:
+          python-version: '3.12'
+          checkout: "false"
+      - name: Run scout (weekly window, top 15)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/scout/run_scout.py --no-mock --since weekly --limit 15 --output scout_report.json
+      - name: Summarise recommendations
+        if: always()
+        run: |
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          try:
+              data = json.load(open("scout_report.json", encoding="utf-8"))
+          except (OSError, ValueError) as exc:
+              print(f"## Ecosystem Scout\n\nNo report produced ({type(exc).__name__}).")
+              raise SystemExit(0)
+          recs = data["recommendations"]
+          print(f"## Ecosystem Scout\n\nsource={data['source']} since={data['since']} "
+                f"fetched={data['fetched']} unique={data['unique']} recommended={len(recs)}\n")
+          print("| repo | stars | score | gap |\n| --- | ---: | ---: | --- |")
+          for rec in recs:
+              f = rec.get("finding", {})
+              gap = (f.get("gap_analysis") or {}).get("gap", "?")
+              print(f"| [{f.get('repo_name')}]({f.get('repo_url')}) | {f.get('stars', 0)} | {rec.get('score', 0):.3f} | {gap} |")
+          EOF
+      - name: Upload scout report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ecosystem-scout-${{ github.run_id }}
+          path: scout_report.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  garak-redteam:
+    name: "Weekly LLM red-team lane (garak toolchain + probe inventory)"
+    # hierarchy-exception: weekly garak red-team schedule lane (isolated toolchain validation)
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_garak_redteam == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',garak-redteam,')))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+      - name: Validate garak toolchain (uvx, repo dep = zero)
+        run: |
+          python -m pip install --quiet uv
+          uvx garak==0.17.1 --version
+          echo "--- probe inventory (slice-2 scope: promptinject, dan, encoding, explsearch) ---"
+          uvx garak==0.17.1 --list_probes | head -40
+      - name: Report live scan coverage
+        run: |
+          echo '::warning::Garak inventory only: no live red-team probe was run.'
+          echo 'Garak toolchain and inventory checked; live red-team scan NOT RUN.' >> "$GITHUB_STEP_SUMMARY"

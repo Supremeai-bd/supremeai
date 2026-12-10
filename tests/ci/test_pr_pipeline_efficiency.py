@@ -13,6 +13,7 @@ import yaml
 
 from scripts.ci import security_gate
 from scripts.ci import tiny_brain_pr_guard as guard
+from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/unified-pipeline.yml"
@@ -632,10 +633,9 @@ def test_waiting_pr_run_is_triage_only():
 
 
 def test_live_golden_eval_runs_in_nightly_ops():
-    import yaml
     assert "golden-eval-harness" not in JOBS
     assert "golden-eval-gate" not in JOBS
-    ops_jobs = yaml.safe_load((ROOT / ".github" / "workflows" / "ops-maintenance.yml").read_text(encoding="utf-8"))["jobs"]
+    ops_jobs = nightly_workflow()["jobs"]
     gate = ops_jobs["golden-eval-gate"]
     assert "golden-eval-harness" in gate["needs"]
     assert "!cancelled()" in gate["if"]

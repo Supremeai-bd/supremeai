@@ -29,6 +29,8 @@ import tomllib
 from pathlib import Path
 
 import yaml
+sys.path.insert(0, str(Path(__file__).resolve().parent / "ci"))  # nightly_ops_support
+from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
@@ -210,7 +212,7 @@ def test_quick_liveness_only_calls_the_two_cheap_routes(monkeypatch, capsys):
 
 def test_full_health_belongs_to_the_daily_arm_not_unified():
     workflows = REPO_ROOT / '.github/workflows'
-    daily = yaml.safe_load((workflows / 'ops-maintenance.yml').read_text())['jobs']['daily-10am-bdt-health-report']
+    daily = nightly_workflow()['jobs']['daily-10am-bdt-health-report']
     quick = yaml.safe_load((workflows / 'unified-pipeline.yml').read_text())['jobs']['service-health']
     assert "github.event.schedule == '0 21 * * *'" in daily['if']
     assert any('--pipeline-snapshot' in step.get('run', '') for step in daily['steps'])
