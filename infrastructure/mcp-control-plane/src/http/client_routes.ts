@@ -5,7 +5,7 @@
  * The auth / step-up / CORS gate still runs in http_server.ts BEFORE any of these
  * handlers; each handler returns true when it wrote the response, false to fall through.
  */
-import { ROLE_LADDER } from "../policy/roles.js";
+import { isLadderRole, ROLE_LADDER, type LadderRole } from "../policy/roles.js";
 import { recordSlotAudit } from "../policy/slot-audit.js";
 import { withTimestamp } from "../lib/timestamps.js";
 import { approveClient, changeClientName, changeClientProfile, changeClientProvider, changeClientRole, clientCredentialId, defaultClientScopes, getClient, listClients, registerClient, revokeClient, rotateClient, SLOT_ID_PREFIX } from "../policy/client-registry.js";
@@ -13,7 +13,26 @@ import { provisionSlot } from "../policy/slot-verification.js";
 import { clientIpFor } from "../policy/auto-register.js";
 import { isValidToolProfile } from "../policy/tool-visibility.js";
 import { listTenants } from "../tenancy/tenant.registry.js";
-import { type RouteContext, readUtf8Body } from "./common.js";
+import { type RouteContext, readUtf8Body, readJsonObjectBody, requireTrimmedName } from "./common.js";
+
+/** বাংলা: `/clients` ও `/agent-identities` — দুটো POST-ই একই body-আকার নেয়।
+ *  এই ভ্যালিডেশন একবারই লেখা থাকে যাতে দুটো route আলাদা করে drift না করে
+ *  (jscpd exact-clone guard ঠিক এই ডুপ্লিকেশনটাই ধরেছিল)। */
+function parseAgentIdentityInput(body: string): { input: Record<string, unknown>; name: string; role: LadderRole } {
+  const input = readJsonObjectBody(body);
+  const name = requireTrimmedName(input);
+  if (!isLadderRole(input.role)) {
+    throw new Error(`role must be one of: ${ROLE_LADDER.join(", ")}`);
+  }
+  return { input, name, role: input.role };
+}
+
+/** বাংলা: টেন্যান্ট-স্কোপ — গ্লোবাল অ্যাডমিন ছাড়া কেউ অন্যের টেন্যান্টে তৈরি করতে পারে না। */
+function scopedTargetTenant(input: Record<string, unknown>, isGlobalAdmin: boolean, tenantId: string): string {
+  return isGlobalAdmin
+    ? (typeof input.tenantId === "string" && input.tenantId ? input.tenantId : "tenant_default")
+    : tenantId;
+}
 
 export async function handleClientRoutes(ctx: RouteContext): Promise<boolean> {
   const { req, res, url, pathname, role, client, tenantId, isGlobalAdmin } = ctx;
@@ -28,17 +47,11 @@ export async function handleClientRoutes(ctx: RouteContext): Promise<boolean> {
   if (pathname === "/agent-identities" && req.method === "POST") {
     readUtf8Body(req, (body) => {
       try {
-        const input = JSON.parse(body || "{}");
-        if (typeof input.name !== "string" || !input.name.trim()) throw new Error("name is required");
-        if (!(ROLE_LADDER as readonly string[]).includes(input.role)) {
-          throw new Error(`role must be one of: ${ROLE_LADDER.join(", ")}`);
-        }
-        const targetTenant = isGlobalAdmin
-          ? (typeof input.tenantId === "string" && input.tenantId ? input.tenantId : "tenant_default")
-          : tenantId;
+        const { input, name, role } = parseAgentIdentityInput(body);
+        const targetTenant = scopedTargetTenant(input, isGlobalAdmin, tenantId);
         const created = provisionSlot({
-          name: input.name.trim(),
-          role: input.role,
+          name,
+          role,
           tenantId: targetTenant,
           provider: "slot",
           protocol: "streamable-http",
@@ -106,21 +119,17 @@ export async function handleClientRoutes(ctx: RouteContext): Promise<boolean> {
   if (url === "/clients" && req.method === "POST") {
     readUtf8Body(req, (body) => {
       try {
-        const input = JSON.parse(body || "{}");
-        if (typeof input.name !== "string" || !input.name.trim()) throw new Error("name is required");
         // Audit fix 2026-12-07: ৪-স্তর ল্যাডার SSOT থেকে — আগে admin/supremeadmin
-        // mint-ই করা যেত না (schema ডাকে ৪টা, HTTP দিত ৩টা)।
-        if (!(ROLE_LADDER as readonly string[]).includes(input.role)) {
-          throw new Error(`role must be one of: ${ROLE_LADDER.join(", ")}`);
-        }
+        // mint-ই করা যেত না (schema ডাকে ৪টা, HTTP দিত ৩টা)। ভ্যালিডেশন এখন
+        // `parseAgentIdentityInput`-এ এক জায়গায় (duplicate-clone guard #2086)।
+        const { input, name, role } = parseAgentIdentityInput(body);
         const provider = typeof input.provider === "string" && input.provider.trim() ? input.provider.trim() : "generic";
-        const protocol = ["streamable-http", "sse", "stdio", "custom"].includes(input.protocol) ? input.protocol : "streamable-http";
+        const protocols = ["streamable-http", "sse", "stdio", "custom"] as const;
+        const protocol = protocols.find((value) => value === input.protocol) ?? "streamable-http";
         // Tenant isolation: client токен создаётся в tenant вызывающего.
-        const targetTenant = isGlobalAdmin
-          ? (typeof input.tenantId === "string" && input.tenantId ? input.tenantId : "tenant_default")
-          : tenantId;
+        const targetTenant = scopedTargetTenant(input, isGlobalAdmin, tenantId);
         const toolProfile = isValidToolProfile(input.toolProfile) ? input.toolProfile : undefined;
-        const result = registerClient(input.name.trim(), input.role, input.scopes ?? defaultClientScopes(input.role), input.expiresAt, provider, protocol, targetTenant, undefined, toolProfile);
+        const result = registerClient(name, role, (input.scopes as string[] | undefined) ?? defaultClientScopes(role), input.expiresAt as string | undefined, provider, protocol, targetTenant, undefined, toolProfile);
         // Audit fix 2026-12-07: "কে কাকে কোন role-এ বানালো" — append-only প্রমাণ।
         recordSlotAudit({
           slotId: result.client.id,
