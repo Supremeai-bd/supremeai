@@ -68,64 +68,38 @@ from typing import Any
 
 # The envelope/schema and safe command helpers are a standalone contract
 # module. Keep their public names available here for backwards compatibility.
-if __package__:
-    from .contract import (
-        AGENT_LOOP_SPEC_SSOT,
-        CLAIM_FILE_PREFIX,
-        DEFAULT_TIMEOUT_S,
-        ENVELOPE_FORMAT,
-        ENVELOPE_VERSION,
-        EVIDENCE_FILE_PREFIX,
-        FORBIDDEN_DEFAULTS,
-        MAX_OUTPUT_TAIL,
-        RUNNER_CONTRACT_VERSION,
-        SECRET_HINTS,
-        STEP_TITLES,
-        STEPS,
-        VERIFY_TIERS,
-        ClaimError,
-        EnvelopeError,
-        RunnerError,
-        ScopeViolation,
-        VerificationError,
-        build_envelope_from_issue,
-        load_envelope,
-        normalize_path,
-        path_matches,
-        path_matches_any,
-        redact,
-        run_command,
-        validate_envelope,
-    )
-else:  # direct ``python core/runner/agent_runner.py`` execution
-    from contract import (  # type: ignore[no-redef]
-        AGENT_LOOP_SPEC_SSOT,
-        CLAIM_FILE_PREFIX,
-        DEFAULT_TIMEOUT_S,
-        ENVELOPE_FORMAT,
-        ENVELOPE_VERSION,
-        EVIDENCE_FILE_PREFIX,
-        FORBIDDEN_DEFAULTS,
-        MAX_OUTPUT_TAIL,
-        RUNNER_CONTRACT_VERSION,
-        SECRET_HINTS,
-        STEP_TITLES,
-        STEPS,
-        VERIFY_TIERS,
-        ClaimError,
-        EnvelopeError,
-        RunnerError,
-        ScopeViolation,
-        VerificationError,
-        build_envelope_from_issue,
-        load_envelope,
-        normalize_path,
-        path_matches,
-        path_matches_any,
-        redact,
-        run_command,
-        validate_envelope,
-    )
+if not __package__:
+    _root = str(Path(__file__).resolve().parents[2])
+    if _root not in sys.path:
+        sys.path.insert(0, _root)
+from core.runner.contract import (
+    AGENT_LOOP_SPEC_SSOT,
+    CLAIM_FILE_PREFIX,
+    DEFAULT_TIMEOUT_S,
+    ENVELOPE_FORMAT,
+    ENVELOPE_VERSION,
+    EVIDENCE_FILE_PREFIX,
+    FORBIDDEN_DEFAULTS,
+    MAX_OUTPUT_TAIL,
+    RUNNER_CONTRACT_VERSION,
+    SECRET_HINTS,
+    STEP_TITLES,
+    STEPS,
+    VERIFY_TIERS,
+    ClaimError,
+    EnvelopeError,
+    RunnerError,
+    ScopeViolation,
+    VerificationError,
+    build_envelope_from_issue,
+    load_envelope,
+    normalize_path,
+    path_matches,
+    path_matches_any,
+    redact,
+    run_command,
+    validate_envelope,
+)
 
 
 # ---------------------------------------------------------------------------
