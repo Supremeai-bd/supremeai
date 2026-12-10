@@ -19,13 +19,35 @@ def split_jobs(text):
         jobs[name] = text[start:start + n.start() if n else None]
     return jobs
 
+CALL_RE = re.compile(r"^\s*uses:\s*\./\.github/workflows/([\w.-]+\.ya?ml)\s*$", re.MULTILINE)
+NEEDS_RE = re.compile(r"^\s*needs:\s*(.+)$", re.MULTILINE)
+
+
+def tier_gated_reusables(texts: dict[str, str]) -> set[str]:
+    """বাংলা: reusable (`workflow_call`) ফাইলের job-এ preflight-এর নাম থাকে না — tier output caller-এর
+    `with:` দিয়ে `inputs.*` হয়ে আসে। তাই ফাইলটা gated গণ্য শুধু যদি তার *প্রতিটি* caller job
+    `needs`-এ resolve-execution-tier রাখে (একটাও ungated caller থাকলে নয়)।"""
+    callers: dict[str, list[bool]] = {}
+    for text in texts.values():
+        for block in split_jobs(text).values():
+            call = CALL_RE.search(block)
+            if call:
+                needs = NEEDS_RE.search(block)
+                callers.setdefault(call.group(1), []).append(bool(needs and "resolve-execution-tier" in needs.group(1)))
+    return {name for name, gates in callers.items() if gates and all(gates)}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(); ap.add_argument("--strict", action="store_true"); args = ap.parse_args()
     issues = []
-    for p in sorted(WF.glob("*.yml")):
-        t = p.read_text(encoding="utf-8", errors="ignore")
+    texts = {p.name: p.read_text(encoding="utf-8", errors="ignore") for p in sorted(WF.glob("*.yml"))}
+    tier_files = tier_gated_reusables(texts)
+    for name_, t in texts.items():
+        p = WF / name_
         has_preflight = ("resolve-execution-tier" in t) or ("resolve_execution_tier" in t)
         for name, block in split_jobs(t).items():
+            if p.name in tier_files:
+                continue  # বাংলা: প্রতিটি caller-ই resolve-execution-tier-এর পরে চলে — gate caller-এ
             runs = re.search(r"^\s*runs-on:\s*(.+)$", block, re.MULTILINE)
             if not runs or "ubuntu" not in runs.group(1): continue
             tm = re.search(r"^\s*timeout-minutes:\s*(\d+)", block, re.MULTILINE)

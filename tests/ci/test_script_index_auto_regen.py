@@ -8,6 +8,7 @@ Tier-1 STALE-গেট ব্যর্থ হয় (লাইভ-শিক্�
 """
 
 from pathlib import Path
+from nightly_ops_support import nightly_text  # noqa: E402 — split nightly workflow loader
 
 ROOT = Path(__file__).resolve().parents[2]
 PIPELINE = ROOT / ".github" / "workflows" / "unified-pipeline.yml"
@@ -26,7 +27,7 @@ def test_tier1_guards_are_split_into_honest_steps() -> None:
 
 def test_auto_regen_job_is_wired() -> None:
     """ops-maintenance-এ auto-regen জব — স্টেল হলে auto-PR, নয়তো খোলা PR আটকে থাকে।"""
-    raw = OPS.read_text(encoding="utf-8")
+    raw = nightly_text()
     assert "script-index-auto-regen:" in raw
     assert "generate_script_index.py" in raw
     assert "gh pr create" in raw

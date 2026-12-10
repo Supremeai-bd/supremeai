@@ -1,0 +1,341 @@
+name: "🔧 Nightly Ops — Governance (reusable)"
+
+# বাংলা: `ops-maintenance.yml` (🔧 Nightly Ops & Maintenance) থেকে আলাদা করা অংশ (`workflow_call`)।
+# গভর্ন্যান্স — constitution, self-audit, watchdog, failure register, template validate, kaggle learning, opportunistic audit।
+# এখানে নিজে কোনো trigger নেই — শুধু `ops-maintenance.yml`-এর `nightly-governance` job এটাকে ডাকে, তাই সব
+# job আগের মতোই একই Nightly Ops রানে চলে। Job body অপরিবর্তিত; শুধু workflow_call-এর বাধ্যতামূলক বদল:
+# `needs: [resolve-execution-tier]` caller job-এ উঠে গেছে, আর tier output এখন `inputs.*`।
+# dispatch toggles (run_* boolean আর arms) একই নামে caller থেকে input হিসেবে আসে।
+
+on:
+  workflow_call:
+    inputs:
+      execution_tier:
+        description: "resolve-execution-tier output: execution_tier"
+        required: false
+        type: string
+        default: ""
+      is_local_online:
+        description: "resolve-execution-tier output: is_local_online ('true'/'false')"
+        required: false
+        type: string
+        default: ""
+      arms:
+        description: "নির্বাচিত dispatch arm IDs (যেমন db-schema-contract,ai-safety,free-tier-watch,zero-cost-capacity-probe,ecosystem-scout); খালি মানে কোনো arm নয়"
+        required: false
+        type: string
+        default: ""
+      run_all:
+        description: "Run ALL jobs at once (manual full sweep)"
+        required: false
+        type: boolean
+        default: false
+      run_constitution:
+        description: "Run constitution governance validation arm"
+        required: false
+        type: boolean
+        default: false
+      run_opportunistic_audit:
+        description: "Run 24h+ opportunistic deep audit & wiring atlas check"
+        required: false
+        type: boolean
+        default: false
+      run_self_audit:
+        description: "Run weekly self-audit scan arm"
+        required: false
+        type: boolean
+        default: false
+
+# Least privilege: caller job এর উপরের সীমা ঠিক করে; job-গুলো নিজের override রাখে (আগের মতোই)।
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+  PYTHON_VERSION: '3.11'
+
+jobs:
+  constitution:
+    # #67 Tier 2: weekly Sun off-peak (was Mon)
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_constitution == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',constitution,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',constitution,'))))
+    concurrency:
+      group: nightly-ops-constitution
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      security-events: write
+    name: Validate constitution governance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
+      - name: Setup Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 (v7.0.0)
+        with:
+          python-version: '3.11'
+      - name: Install parser
+        run: python -m pip install --disable-pip-version-check pyyaml
+      - name: Validate exceptions and expiry
+        run: python scripts/ci/validate_constitution_governance.py
+      - name: Run constitution unit tests
+        env:
+          PYTHONPATH: .github/scripts
+        run: python -m unittest discover -s .github/scripts/constitution/tests -v
+
+  self-audit:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_self_audit == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',self-audit,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',self-audit,'))))
+    name: 🔍 Weekly Self-Audit Scan
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+    - name: Setup Python
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      with:
+        python-version: '3.11'
+    - name: Run offline self-audit scan
+      run: "python3 scripts/quality/self_audit_scan.py \\\n  --path . \\\n  --json self_audit_report.json \\\n  --fail-on-syntax-error\n"
+    # বাংলা: full-source advisory, নতুন workflow/gate বা automatic cleanup নয়।
+    - name: Full similarity advisory
+      if: always()
+      continue-on-error: true
+      run: python scripts/ci/detect_new_duplicates.py --scope similarity --report-dir similarity-weekly
+    - name: Upload full similarity advisory
+      if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      with:
+        name: similarity-weekly
+        path: similarity-weekly/similarity-summary.json
+        retention-days: 3
+        if-no-files-found: warn
+
+    timeout-minutes: 30
+
+  # ---------------------------------------------------------------------------
+  # Watchdog & Cron Health (from schedule-watchdog.yml)
+  # ---------------------------------------------------------------------------
+  watchdog:
+    name: "⏰ Schedule Watchdog (cron self-heal)"
+    # 2026-11-24 fix: the watchdog existed only behind workflow_dispatch, so
+    # dead/dropped crons were never re-armed automatically (GitHub drops and
+    # delays scheduled events under load — observed: the then-03:00 UTC bundle ran
+    # 9h late and the 30-min redis cron went silent for 12+ hours). The
+    # watchdog now rides the daily bundle and self-heals the schedule.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',watchdog,'))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',watchdog,'))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+      - name: Install pyyaml
+        run: pip install pyyaml
+      - name: Watchdog sweep (re-arm dead cron + compensate missed slots)
+        env:
+          # The built-in token is read-only under some private-repository/org
+          # policies. Prefer the existing narrowly scoped self-heal token for
+          # workflow listing, re-arm, and dispatch operations.
+          GH_REPO: ${{ github.repository }}
+        run: python scripts/ci/schedule_watchdog.py
+
+  # ---------------------------------------------------------------------------
+  # Pipeline Failure Register (revived 2026-11-24)
+  # ---------------------------------------------------------------------------
+  # The register runner workflow was deleted during the workflow consolidation
+  # (issue-ops.yml → ops-maintenance.yml), orphaning scripts/ci/
+  # pipeline_failure_register.py — issue #9 (PIPELINE-FAILURE-REGISTER) has been
+  # frozen since 2026-10-09 while nightly failures went untracked. This arm
+  # revives it: a cheap API-only scan on every schedule window.
+  failure-register:
+    name: "📋 Pipeline Failure Register (auto-maintained ledger)"
+    if: >-
+      github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',failure-register,')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      issues: write
+      actions: read
+      pull-requests: read
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+      - name: Install PyYAML
+        run: python -m pip install --disable-pip-version-check pyyaml
+      - name: Scan failures and maintain the register ledger (issue #9)
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.GITHUB_TOKEN }}
+          # বাংলা মন্তব্য: SELF_HEAL_PAT মেয়াদোত্তীর্ণ বা স্কোপ-সীমিত হলে GH_FALLBACK_TOKEN (github.token) দিয়ে স্বয়ংক্রিয় ফ্যালব্যাক হয়।
+          GH_FALLBACK_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python scripts/ci/pipeline_failure_register.py --scan
+
+  # ---------------------------------------------------------------------------
+  # Issue Template Conformance & Ops (from issue-ops.yml)
+  # ---------------------------------------------------------------------------
+  template-validate:
+    name: "📝 Issue Template Conformance"
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',template-validate,')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+      - name: Install Dependencies
+        run: pip install pyyaml
+      - name: Validate Issue Template
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: python .github/scripts/constitution/template_gate.py --issue 0
+
+  # ---------------------------------------------------------------------------
+  # Kaggle Empirical Learning (consolidated nightly job)
+  # ---------------------------------------------------------------------------
+  kaggle-learning:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',kaggle-learning,'))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
+    name: "🧠 Kaggle Empirical Learning"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: kaggle-learning
+      cancel-in-progress: false
+    steps:
+      - name: Import Secrets from Infisical RAW Vault
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+        with:
+          client-id: ${{ secrets.INFISICAL_CLIENT_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          project-slug: ${{ secrets.INFISICAL_PROJECT_SLUG }}
+          env-slug: "prod"
+          secret-path: "/"
+          export-type: "env"
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Setup Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+
+      - name: Run Kaggle Empirical Learning Bridge
+        env:
+          # The bridge imports the repository's ``core`` package. Scheduled
+          # runners execute from the workspace root, but Python does not
+          # guarantee that root is on sys.path for scripts/ci entrypoints.
+          PYTHONPATH: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          python scripts/ci/kaggle_learning_bridge.py --self-test
+          if [ -n "${KAGGLE_API_TOKENS:-}" ]; then
+            echo "Kaggle pool detected - executing empirical learning distillation..."
+            python scripts/ci/kaggle_learning_bridge.py --dry-run
+          else
+            echo "KAGGLE_API_TOKENS not configured on runner; self-test verified."
+          fi
+
+  evaluate-opportunistic-audit:
+    name: "Evaluate 24h+ Opportunistic Audit Window"
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_opportunistic_audit == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',evaluate-opportunistic-audit,'))))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      should_run: ${{ steps.check.outputs.should_run }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Check 24h Timer
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE_RUN: ${{ inputs.run_opportunistic_audit }}
+        run: |
+          if [ "$FORCE_RUN" = "true" ]; then
+            echo "Force run requested. Dispatching audit."
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+          else
+            python scripts/ci/check_opportunistic_audit.py --timing-only
+          fi
+
+  execute-opportunistic-audit-local:
+    needs: [evaluate-opportunistic-audit]
+    name: "Run Opportunistic Audit (Local Self-Hosted, 0 cloud mins)"
+    if: needs.evaluate-opportunistic-audit.outputs.should_run == 'true' && inputs.is_local_online == 'true'
+    runs-on: [self-hosted, local-pc]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Run Heavy Deep Audit & Vulnerability Sweep
+        shell: powershell
+        run: |
+          Write-Host "Executing 24h+ opportunistic audit locally on $env:COMPUTERNAME..."
+          if (Test-Path .venv\Scripts\pytest.exe) { .\.venv\Scripts\pytest.exe -q tests/unit/test_telemetry_event_bus_guard.py } else { pytest -q tests/unit/test_telemetry_event_bus_guard.py }
+          python scripts/ops/wiring_atlas.py --check
+          python scripts/ci/nightly_repo_hygiene.py --clean-caches --git-optimize --audit-blobs --verify-client-contracts
+          python scripts/ci/check_opportunistic_audit.py --record
+      - name: Publish Audit Attestation
+        shell: powershell
+        run: Write-Host "Audit completed successfully on local machine. Timestamp recorded."
+
+  execute-opportunistic-audit-cloud-fallback:
+    needs: [evaluate-opportunistic-audit]
+    name: "Run Emergency Audit (Cloud Fallback, SSOT tier)"
+    if: needs.evaluate-opportunistic-audit.outputs.should_run == 'true' && inputs.is_local_online != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - name: Run Cloud Emergency Audit
+        run: |
+          echo "Local offline / tier fallback. Executing emergency audit on cloud (tier=${{ inputs.execution_tier }})."
+          python scripts/ci/check_opportunistic_audit.py --record

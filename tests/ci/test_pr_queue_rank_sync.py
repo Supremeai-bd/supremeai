@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from nightly_ops_support import nightly_workflow, nightly_text  # noqa: E402 — split nightly workflow loader
 
 ROOT = Path(__file__).resolve().parents[2]
 QUEUE = ROOT / "config" / "pr_pipeline_queue.yaml"
@@ -148,7 +149,7 @@ def test_missing_bodies_keep_legacy_behavior() -> None:
 
 
 def test_sync_job_wired_in_ops_maintenance() -> None:
-    raw = OPS.read_text(encoding="utf-8")
+    raw = nightly_text()
     assert "sync_pr_queue_labels.py" in raw, "ops-maintenance-এ rank-sync জব নেই"
     assert "pr-queue-rank-sync" in raw
 
@@ -224,7 +225,7 @@ def test_render_queue_text_preserves_header_and_is_valid_yaml() -> None:
 
 
 def test_rank_sync_job_auto_prs_reconciled_queue() -> None:
-    raw = OPS.read_text(encoding="utf-8")
+    raw = nightly_text()
     assert "sync_pr_queue_labels.py" in raw and "pr-queue-rank-sync" in raw
     assert "config/pr_pipeline_queue.yaml" in raw, "reconcile-ফাইল টিকাতে auto-PR ধাপ থাকতে হবে"
     assert "contents: write" in raw, "push-ক্ষমতা ছাড়া reconcile-ফাইল হারিয়ে যাবে"
@@ -253,7 +254,7 @@ def test_find_rank_gaps_detects_empty_head_slot_and_heals_dense() -> None:
 
 def test_ops_maintenance_rank_sync_runs_on_pr_lifecycle_without_auto_pr_churn() -> None:
     """বাংলা: ops-maintenance শুধু schedule/dispatch-এ চলে (প্রতি PR-এ ৫৬ skipped জব নয়); PR rank sync unified-pipeline-এ।"""
-    raw = OPS.read_text(encoding="utf-8")
+    raw = nightly_text()
     assert "pull_request:" not in raw, "ops-maintenance-এ pull_request ট্রিগার থাকা উচিত নয়"
     assert "--live-queue --consolidate" in raw, "nightly/dispatch-এ --consolidate আগের মতোই থাকতে হবে"
     # বট-কমিটে [skip ci] থাকলে মার্জ-পুশে post-merge rank sync ব্লক হয়ে যেত (#1860)।
@@ -392,8 +393,7 @@ def test_rank_check_precedes_expensive_jobs_and_reuses_merge_selector():
 
 
 def test_queue_persistence_does_not_check_step_env_before_it_exists():
-    import yaml
-    jobs = yaml.safe_load(OPS.read_text())["jobs"]
+    jobs = nightly_workflow()["jobs"]
     step = next(s for s in jobs["pr-queue-rank-sync"]["steps"] if s.get("name", "").startswith("Auto-PR reconciled"))
     # বাংলা: step-level GH_TOKEN step.if-এ পাওয়া যায় না; fallback github.token সবসময় দেওয়া আছে।
     assert "if" not in step
@@ -958,7 +958,7 @@ def test_queue_persistence_stays_serialized_and_uses_authenticated_auto_pr():
     import yaml
 
     main = yaml.safe_load(PIPELINE.read_text())["jobs"]["auto-update-open-prs"]
-    ops = yaml.safe_load(OPS.read_text())["jobs"]["pr-queue-rank-sync"]
+    ops = nightly_workflow()["jobs"]["pr-queue-rank-sync"]
     assert main["concurrency"] == ops["concurrency"] == {
         "group": "pr-queue-refresh", "cancel-in-progress": False,
     }
@@ -979,9 +979,8 @@ def test_existing_queue_auto_pr_shell_handles_clean_and_dirty_tree(tmp_path, dir
     """বাংলা: আসল maintenance shell offline stub দিয়ে চালাই; remote write কখনো নয়।"""
     import os
     import subprocess
-    import yaml
 
-    ops = yaml.safe_load(OPS.read_text())["jobs"]["pr-queue-rank-sync"]
+    ops = nightly_workflow()["jobs"]["pr-queue-rank-sync"]
     script = next(step["run"] for step in ops["steps"] if "gh pr create" in step.get("run", ""))
     log = tmp_path / "calls"
     for name in ("git", "gh"):
@@ -1382,7 +1381,7 @@ def test_completed_queue_refresh_reuses_trusted_engine_lock_and_bounded_landing_
 
     workflow = yaml.safe_load((PIPELINE.parent / "pr-queue-controller.yml").read_text())
     unified = yaml.safe_load(PIPELINE.read_text())
-    ops = yaml.safe_load(OPS.read_text())
+    ops = nightly_workflow()
     job = workflow["jobs"]["wake-rank1-if-skipped"]
     assert job["concurrency"] == unified["jobs"]["auto-update-open-prs"]["concurrency"]
     assert job["concurrency"] == ops["jobs"]["pr-queue-rank-sync"]["concurrency"]

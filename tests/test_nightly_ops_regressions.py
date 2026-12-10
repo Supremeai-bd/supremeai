@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
-import yaml
 
 from scripts.advanced_analysis import ai_memory_integrity_audit
 from scripts.quality import self_audit_scan
 from scripts.ops import detect_silent_errors
+sys.path.insert(0, str(Path(__file__).resolve().parent / "ci"))  # nightly_ops_support
+from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -43,7 +45,7 @@ def test_memory_integrity_checks_actual_core_service(monkeypatch, tmp_path):
 
 
 def test_local_composite_actions_have_checkout_first():
-    workflow = yaml.safe_load((ROOT / ".github/workflows/ops-maintenance.yml").read_text(encoding="utf-8"))
+    workflow = nightly_workflow()
     # বাংলা: local action লোড হওয়ার আগেই checkout লাগে; তার নিজের step আগে চলে না।
     for job_name, job in workflow["jobs"].items():
         checked_out = False
@@ -56,7 +58,7 @@ def test_local_composite_actions_have_checkout_first():
 
 
 def test_nightly_load_and_security_checks_do_not_claim_unrun_scans():
-    workflow = yaml.safe_load((ROOT / '.github/workflows/ops-maintenance.yml').read_text(encoding='utf-8'))
+    workflow = nightly_workflow()
     jobs = workflow['jobs']
     locust = jobs['load-locust']['steps']
     require = next(step['run'] for step in locust if step.get('id') == 'target')
@@ -71,7 +73,7 @@ def test_nightly_load_and_security_checks_do_not_claim_unrun_scans():
 
 
 def test_nightly_points_to_current_suites_and_registry():
-    workflow = yaml.safe_load((ROOT / '.github/workflows/ops-maintenance.yml').read_text(encoding='utf-8'))
+    workflow = nightly_workflow()
     jobs = workflow['jobs']
     chaos = next(s for s in jobs['chaos-suite']['steps'] if s.get('name') == 'Run chaos-marked tests')
     assert chaos['working-directory'] == './core'
@@ -84,7 +86,7 @@ def test_nightly_points_to_current_suites_and_registry():
 def test_browser_e2e_targets_existing_suite():
     """বাংলা: browser-e2e job যে suite চালায় সেটি repo-তে আসলেই থাকতে হবে
     (core/tests/browser → browser/tests স্থানান্তরের পরে প্রতি রাতে লাল ছিল)।"""
-    workflow = yaml.safe_load((ROOT / '.github/workflows/ops-maintenance.yml').read_text(encoding='utf-8'))
+    workflow = nightly_workflow()
     steps = workflow['jobs']['browser-e2e']['steps']
     require = next(s['run'] for s in steps if s.get('name') == 'Require real-browser test suite')
     run = next(s for s in steps if s.get('name') == 'Run real-browser e2e suite')
@@ -156,7 +158,7 @@ def test_mission_gate_rejects_changed_test_identity(monkeypatch, tmp_path):
 
 
 def test_zap_is_disabled_until_authorized_staging_exists():
-    workflow = yaml.safe_load((ROOT / '.github/workflows/ops-maintenance.yml').read_text(encoding='utf-8'))
+    workflow = nightly_workflow()
     dast = workflow['jobs']['dast']
     # Applies to both scheduled runs and manual dispatch, including run_all.
     assert dast['if'] is False

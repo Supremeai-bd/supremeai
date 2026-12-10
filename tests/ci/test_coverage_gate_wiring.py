@@ -22,6 +22,7 @@ import fnmatch
 from pathlib import Path
 
 import pytest
+from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
 
 yaml = pytest.importorskip("yaml")
 
@@ -86,7 +87,7 @@ def test_coveragerc_measures_core_from_repo_root() -> None:
 
 
 def test_nightly_full_suite_job_measures_and_gates_coverage() -> None:
-    workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    workflow = nightly_workflow()
     job = workflow["jobs"]["full-suite-ratchet"]
     runs = "\n".join(step.get("run", "") for step in job["steps"])
     assert "--cov=core --cov-config=core/.coveragerc --cov-append" in runs

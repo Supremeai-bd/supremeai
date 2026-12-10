@@ -3,15 +3,13 @@
 from pathlib import Path
 
 import yaml
+from nightly_ops_support import nightly_workflow
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_existing_daily_key_arm_owns_bounded_audit_and_history():
-    data = yaml.load(
-        (ROOT / ".github/workflows/ops-maintenance.yml").read_text(),
-        Loader=yaml.BaseLoader,
-    )
+    data = nightly_workflow(loader=yaml.BaseLoader)
     job = data["jobs"]["daily-key-health-sweep"]
     assert "refs/heads/main" in job["if"]
     assert "0 21 * * *" in job["if"]
@@ -51,10 +49,7 @@ def test_existing_daily_key_arm_owns_bounded_audit_and_history():
 
 def test_nightly_preflight_bootstraps_before_loading_repository_code():
     # বাংলা: clean hosted runner-এ checkout-এর আগে repo-local action load করা যায় না।
-    data = yaml.load(
-        (ROOT / ".github/workflows/ops-maintenance.yml").read_text(),
-        Loader=yaml.BaseLoader,
-    )
+    data = nightly_workflow(loader=yaml.BaseLoader)
     job = data["jobs"]["resolve-execution-tier"]
     steps = job["steps"]
     checkout = [

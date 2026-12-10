@@ -1,0 +1,508 @@
+name: "🔧 Nightly Ops — DB & security (reusable)"
+
+# বাংলা: `ops-maintenance.yml` (🔧 Nightly Ops & Maintenance) থেকে আলাদা করা অংশ (`workflow_call`)।
+# DB ও নিরাপত্তা — live schema contract, pool health, guard roster (full lane), silent-error, DAST, access-control, dependency scan।
+# এখানে নিজে কোনো trigger নেই — শুধু `ops-maintenance.yml`-এর `nightly-db-security` job এটাকে ডাকে, তাই সব
+# job আগের মতোই একই Nightly Ops রানে চলে। Job body অপরিবর্তিত; শুধু workflow_call-এর বাধ্যতামূলক বদল:
+# `needs: [resolve-execution-tier]` caller job-এ উঠে গেছে, আর tier output এখন `inputs.*`।
+# dispatch toggles (run_* boolean আর arms) একই নামে caller থেকে input হিসেবে আসে।
+
+on:
+  workflow_call:
+    inputs:
+      arms:
+        description: "নির্বাচিত dispatch arm IDs (যেমন db-schema-contract,ai-safety,free-tier-watch,zero-cost-capacity-probe,ecosystem-scout); খালি মানে কোনো arm নয়"
+        required: false
+        type: string
+        default: ""
+      run_all:
+        description: "Run ALL jobs at once (manual full sweep)"
+        required: false
+        type: boolean
+        default: false
+      run_db_pool_health:
+        description: "Run DB arms: live read-only schema contract + pool health probe"
+        required: false
+        type: boolean
+        default: false
+      run_silent_error:
+        description: "Run silent error scan arm"
+        required: false
+        type: boolean
+        default: false
+
+# Least privilege: caller job এর উপরের সীমা ঠিক করে; job-গুলো নিজের override রাখে (আগের মতোই)।
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '24'
+  PYTHON_VERSION: '3.11'
+
+jobs:
+  db-schema-contract:
+    # Live, READ-ONLY schema-contract audit. Reuses the existing least-privilege
+    # role ci_schema_check_ro (SELECT-only on public, default_transaction_read_only=on).
+    # Honest-result mapping: exit 1 (real drift) fails the job; exit 3 (UNKNOWN/skip)
+    # and exit 2 (setup/connection error) are warnings, so a transient/secret issue
+    # never silently reds the nightly bundle. Requires secret DB_SCHEMA_CHECK_URL
+    # (Supavisor pooler / IPv4 connection string for the ci_schema_check_ro role).
+    # Cron-pinned (repo convention) + opt-in on dispatch. Reuses run_db_pool_health
+    # because the workflow is at GitHub's 25-input workflow_dispatch limit.
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_db_pool_health == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',db-schema-contract,'))))
+    concurrency:
+      group: nightly-ops-db-schema-contract
+      cancel-in-progress: false
+    name: 🗄️ DB Schema Contract Check (live, read-only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      DB_SCHEMA_CHECK_URL: ${{ secrets.DB_SCHEMA_CHECK_URL }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
+        with:
+          persist-credentials: false
+      - name: Setup Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 (v7.0.0)
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install read-only DB deps
+        run: pip install --quiet psycopg2-binary pyyaml
+      - name: Run live schema contract check (read-only)
+        run: |
+          # GitHub's default shell is `bash -e`; disable errexit so the exit
+          # code can be mapped instead of aborting the step on exit 3/2.
+          set +e
+          python scripts/ci/check_database_schema.py
+          code=$?
+          set -e
+          echo "check_database_schema.py exit code: $code"
+          if [ "$code" -eq 1 ]; then
+            echo "::error::Schema contract drift detected (required/blocking issues)."
+            exit 1
+          elif [ "$code" -eq 3 ]; then
+            echo "::warning::Schema check could NOT verify (UNKNOWN/skipped) — not a pass, not a bundle failure."
+            exit 0
+          elif [ "$code" -eq 2 ]; then
+            echo "::warning::Schema check setup/connection error — treat as UNKNOWN."
+            exit 0
+          fi
+          exit 0
+
+  db-pool-health:
+    # বাংলা মন্তব্য: free tier-এর লিমিট নষ্ট না করার জন্য staging DB pool health প্রোব নিষ্ক্রিয় করা হয়েছে
+    if: false
+    concurrency:
+      group: nightly-ops-db-pool-health
+      cancel-in-progress: false
+    name: 🗄️ DB & Pool Health Probe (pgBouncer/quota report)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      STAGING_TARGET: ${{ secrets.STAGING_URL }}
+      LOAD_TEST_TOKEN: ${{ secrets.LOAD_TEST_TOKEN }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 (v7.0.0)
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      # বাংলা মন্তব্য (Tier-1/plan): আগে pgBouncer হেলথ CI-তে ছিল না — শুধু
+      # SLO ডকে 'Supabase dashboard দেখো' লেখা ছিল। এখন /health/ready +
+      # /health/full প্রোব করে DB কম্পোনেন্টের অবস্থা রিপোর্ট হয়; degraded
+      # হলে job ব্যর্থ। টার্গেট/টোকেন না থাকলে সৎ স্কিপ।
+      - name: Probe /health/ready + /health/full (DB components)
+        run: |
+          python - <<'PY'
+          import json, os, sys, urllib.request
+
+          base = os.environ.get("STAGING_TARGET", "").rstrip("/")
+          token = os.environ.get("LOAD_TEST_TOKEN", "")
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+
+          if not base:
+              print("::warning::STAGING_URL not configured — DB pool health honestly SKIPPED.")
+              if summary:
+                  with open(summary, "a", encoding="utf-8") as h:
+                      h.write("### 🗄️ DB & Pool Health\n\n_SKIPPED — STAGING_URL not configured_\n")
+              sys.exit(0)
+
+          def probe(path, with_auth):
+              req = urllib.request.Request(base + path)
+              if with_auth and token:
+                  req.add_header("Authorization", f"Bearer {token}")
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      return resp.status, json.loads(resp.read().decode("utf-8") or "{}")
+              except Exception as exc:
+                  return 0, {"error": str(exc)}
+
+          ready_code, ready = probe("/health/ready", False)
+          full_code, full = probe("/health/full", True)
+
+          lines = ["### 🗄️ DB & Pool Health", "", f"- /health/ready: HTTP {ready_code}", f"- /health/full: HTTP {full_code}"]
+          db_status = "unknown"
+          components = full.get("components") or full.get("checks") or {}
+          if isinstance(components, dict):
+              db_comp = components.get("database") or components.get("db") or {}
+              if isinstance(db_comp, dict):
+                  db_status = str(db_comp.get("status", "unknown"))
+                  lines.append(f"- database component: **{db_status}**")
+              for key in ("memory", "redis"):
+                  comp = components.get(key)
+                  if isinstance(comp, dict):
+                      lines.append(f"- {key} component: {comp.get('status', 'unknown')}")
+          overall = full.get("status", "unknown")
+          lines.append(f"- overall: **{overall}**")
+          print("\n".join(lines))
+          if summary:
+              with open(summary, "a", encoding="utf-8") as h:
+                  h.write("\n".join(lines) + "\n")
+
+          if ready_code != 200:
+              print(f"::error::/health/ready returned {ready_code}")
+              sys.exit(1)
+          if str(db_status).lower() in ("down", "unhealthy", "error") or str(overall).lower() in ("unhealthy", "down"):
+              print("::error::DB component degraded — see summary")
+              sys.exit(1)
+          PY
+
+  guard-roster:
+    # The roster's full lane: guards that audit the whole tree (repo-wide CVE
+    # scans, dependency inventory, live fleet probes). Their findings change when
+    # main moves, not when a feature branch moves, so running them per-PR spends
+    # minutes to catch nothing a PR caused. The fast lane runs per-PR in
+    # unified-pipeline.yml (syntax-and-governance-gate).
+    # Gated on the daily cron ONLY. This workflow already defines the maximum 25
+    # `workflow_dispatch` inputs GitHub permits; adding a 26th to trigger this lane
+    # made GitHub reject the ENTIRE file ("you may only define up to 25 inputs"),
+    # which surfaced as a run with ZERO jobs on both push and schedule. Keep this
+    # job reachable without an input so the count can never be exceeded again.
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',guard-roster,')))
+    name: "🛡️ Guard Roster (full, nightly)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+    - name: Setup Python
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      with:
+        python-version: '3.11'
+    - name: Install guard dependencies
+      # বাংলা মন্তব্য (#1608): real SAST scan tool-missing skip হতে পারবে না।
+      # import-linter: import_contract_guard (#1874) রোস্টারে fail-closed — না থাকলে
+      # "not installed — refusing to pass silently" দিয়ে পুরো nightly রোস্টার লাল হয়।
+      # PR রোস্টার (unified-pipeline) একই pin install করে; parity: tests/test_guard_roster_deps.py।
+      run: pip install --quiet pyyaml pytest pyjwt requests bandit==1.9.4 'import-linter==2.15'
+    - name: Record guard environment (failure triage)
+      # বাংলা: nightly রোস্টার ২০+ বার পরপর লাল হয়েছে, অথচ লোকালে (একই ৪টি ডিপ,
+      # এমনকি shallow clone-এ) ১০৮/১০৮ পাস করে। কারণ নির্ণয়ের জন্য দরকার
+      # ইন্টারপ্রেটার + gh auth + ডিপ সংস্করণ — যা আগে লগে ছিল না।
+      # নীতি: এই স্টেপ কখনো job ব্যর্থ করবে না (|| true), শুধু প্রমাণ যোগাবে।
+      run: |
+        {
+          echo "guard_env python: $(python -V 2>&1)"
+          echo "guard_env interpreter: $(python -c 'import sys;print(sys.executable)')"
+          echo "guard_env gh: $(gh --version 2>/dev/null | head -1 || echo 'gh missing')"
+          echo "guard_env gh_auth: $(gh auth status 2>&1 | head -2 | tr '\n' ' ' || echo unknown)"
+          echo "guard_env GH_TOKEN set: ${{ github.token != '' }}"
+          echo "guard_env deps: $(python -c 'import yaml,pytest,jwt,requests;print("yaml",yaml.__version__,"pytest",pytest.__version__,"requests",requests.__version__)' 2>&1)"
+          echo "guard_env shallow: $(git rev-parse --is-shallow-repository 2>/dev/null || echo unknown)"
+          echo "guard_env network: $(python - <<'PY'
+        import urllib.request
+        try:
+            with urllib.request.urlopen("https://api.github.com/rate_limit", timeout=10) as r:
+                print("api.github.com reachable", r.status)
+        except Exception as exc:
+            print("api.github.com UNREACHABLE", type(exc).__name__, str(exc)[:120])
+        PY
+        )"
+        } | tee guard-env.txt || true
+        { echo "### 🛡️ Guard roster environment"; echo '```'; cat guard-env.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+    - name: Advisory fast preflight (#1915 wire — advisory)
+      # বাংলা: #1872 Phase 6-এর প্রিফ্লাইট — শেষ ল্যান্ডেড পরিবর্তনের টেস্ট-ইমপ্যাক্ট
+      # অনুমান দেয়। advisory: কখনো job/PR বন্ধ করে না (continue-on-error + || true)।
+      continue-on-error: true
+      run: |
+        python scripts/ci/advisory_fast_preflight.py --changed-since "HEAD~1" --budget 30 || true
+    - name: Run every guard
+      # tee so the artifact below is the full transcript, not just the tail CI
+      # happens to render. pipefail keeps the guard's exit code through the pipe.
+      # `|| true` keeps the job alive so the failure list reaches the step summary:
+      # a red job whose only reason lives in an artifact nobody can open is the
+      # exact "silent failure" this roster exists to prevent.
+      # 2026-11 RBAC: the tower default-denies role-gated MCP tools — pass the
+      # agent-role Bearer token so hollow_read_guard reads real data planes
+      # (without it the guard now reports honest AUTH_GATED + warning, not red).
+      env:
+        BANDIT_REQUIRE_TOOL: '1'
+        MCP_TOWER_TOKEN: ${{ secrets.MCP_TOWER_TOKEN || secrets.MCP_TOWER_AUTH_TOKEN }}
+      run: |
+        set -o pipefail
+        set +e
+        python scripts/ci/run_all_guards.py --full 2>&1 | tee guard-roster.log
+        roster_rc=$?
+        set -e
+        status=$(grep -oE '[0-9]+/[0-9]+ guards exited 0' guard-roster.log | tail -1)
+        {
+          echo "### 🛡️ Guard Roster (full, nightly)"
+          echo ""
+          echo "**${status:-roster produced no verdict — the run died before reporting}**"
+          echo ""
+          if grep -q '^FAILED:' guard-roster.log; then
+            echo "**Failed guards** (each is a fixable, named line — not a mystery red job):"
+            echo ""
+            echo '```'
+            sed -n '/^FAILED:/,$p' guard-roster.log
+            echo '```'
+          fi
+        } >> "$GITHUB_STEP_SUMMARY"
+        if [ "$roster_rc" -ne 0 ] || grep -q '^FAILED:' guard-roster.log; then
+          echo "::error::guard roster failed (exit $roster_rc) — see named failures in the step summary"
+          exit 1
+        fi
+        if ! grep -qE '([0-9]+)/\1 guards exited 0' guard-roster.log; then
+          echo "::error::guard roster did not report a full exit-0 summary — treating as failure"
+          exit 1
+        fi
+    - name: Upload roster log
+      if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      with:
+        name: guard-roster-log
+        path: |
+          guard-roster.log
+          guard-env.txt
+        if-no-files-found: ignore
+
+  silent-error:
+    # #67 Tier 2: weekly Sun off-peak (was Mon)
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_silent_error == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',silent-error,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',silent-error,'))))
+    name: 🤫 Silent Error Scan
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+    - name: Setup Python
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      with:
+        python-version: '3.11'
+    - name: Run silent error detector (regression gate)
+      run: "python3 scripts/ops/detect_silent_errors.py \\\n  --scan-dirs core gateway browser studio infrastructure scripts \\\n  --baseline scripts/ops/silent_errors_baseline.json\
+        \ \\\n  --fail-on high \\\n  --json silent_errors_report.json \\\n  --markdown silent_errors_summary.md\n"
+    - name: Upload report artifacts
+      if: always()
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      with:
+        name: silent-errors-report
+        path: 'silent_errors_report.json
+
+          silent_errors_summary.md
+
+          '
+        if-no-files-found: ignore
+    timeout-minutes: 30
+
+  dast:
+    # Temporarily disabled: no authorized staging target is available.
+    # Do not scan production. Re-enable only with an authorized staging URL,
+    # after reviewing the target checks and scan configuration.
+    if: false
+    concurrency:
+      group: dast-zap-${{ github.ref }}
+      cancel-in-progress: true
+    name: 🔎 OWASP ZAP API + Full scan (blocking)
+    runs-on: ubuntu-24.04
+    env:
+      # (#4276) dast_base_url dispatch-input বাদ — 25-input ক্যাপ ভাঙছিল (পুরো
+      # workflow invalid → সব nightly arm 0-jobs failure)। ZAP টার্গেট এখন সরাসরি
+      # SSOT repo var STAGING_BASE_URL থেকে (আগেও default fallback এটাই ছিল;
+      # custom override দরকার হলে vars.STAGING_BASE_URL এডিট করা হবে)।
+      ZAP_TARGET: ${{ vars.STAGING_BASE_URL }}
+    timeout-minutes: 45
+    steps:
+      - name: Require scan target
+        if: env.ZAP_TARGET == ''
+        run: |
+          echo "::error::STAGING_BASE_URL repo variable is required."
+          echo "::error::Refusing to scan without an explicit environment."
+          exit 1
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
+
+      - name: Validate authorized staging target syntax
+        run: |
+          python - <<'PY'
+          import os, re, sys
+          from urllib.parse import urlsplit
+          value = os.environ['ZAP_TARGET']
+          parsed = urlsplit(value)
+          if (not re.fullmatch(r'https?://[A-Za-z0-9.\-]+(?::[0-9]+)?(?:/[A-Za-z0-9._~/-]*)?', value)
+                  or not parsed.hostname or parsed.username or parsed.password):
+              print('::error::STAGING_BASE_URL must be an explicit HTTP(S) staging URL without credentials, query or fragment.')
+              sys.exit(1)
+          PY
+
+      - name: ZAP Full scan (baseline)
+        uses: zaproxy/action-full-scan@4f7523a09110bc63d6b349713de6aa697ec7fbe9
+        with:
+          target: '${{ env.ZAP_TARGET }}'
+          fail_action: true # ⚠️ blocking gate
+          artifact_name: zap-full-scan
+
+      - name: ZAP API scan (OpenAPI spec 🎯 auth endpoints)
+        uses: zaproxy/action-api-scan@472970930c47c2e1a7394c6b62c83b5f8e6b479a
+        with:
+          target: core/API-swagger.yaml
+          format: openapi
+          cmd_options: '-O ${{ env.ZAP_TARGET }}'
+          fail_action: true # ⚠️ blocking gate
+          artifact_name: zap-api-scan
+
+      - name: Upload ZAP reports (always)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: zap-reports
+          path: reports/
+          if-no-files-found: ignore
+
+      - name: Summarize gate result
+        if: always()
+        run: |
+          echo "## DAST Gate (OWASP ZAP)"
+          echo "- Target: ${{ env.ZAP_TARGET }}"
+          echo "- Reports uploaded as artifact: zap-reports"
+          echo "- Post-scan IDOR/business-logic rules: tracked in SECURITY_AUDIT_MATRIX.md P8"
+
+  access-control-probes:
+    # বাংলা মন্তব্য: টেন্যান্ট-আইসোলেশন negative battery (#1343) আর IDOR runtime matrix
+    # (SEC-HARDEN P8) — দুটোই লাইভ HTTP probe, আগে কোথাও চলত না (unreachable audit,
+    # PR #1814)। DAST-এর একই নীতি: শুধু authorized staging (vars.STAGING_BASE_URL),
+    # production কখনো নয়; schedule বা run_all-এ চলে না — কেবল arms=access-control-probes।
+    # কোনো probe-এর secret না থাকলে সেই probe notice দিয়ে skip হয়।
+    if: >-
+      github.event_name == 'workflow_dispatch' && contains(format(',{0},', inputs.arms), ',access-control-probes,') && inputs.run_all != true
+    concurrency:
+      group: access-control-probes
+      cancel-in-progress: false
+    name: 🛡️ Tenant isolation + IDOR runtime probes (staging only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      STAGING_BASE_URL: ${{ vars.STAGING_BASE_URL }}
+      PRODUCTION_URL: ${{ secrets.PRODUCTION_URL }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Require an authorized staging target (never production)
+        run: |
+          python - <<'PY'
+          import os, re, sys
+          from urllib.parse import urlsplit
+          value = os.environ.get('STAGING_BASE_URL', '').strip()
+          if not value:
+              print('::error::STAGING_BASE_URL repo variable is required; refusing to probe without an explicit staging environment.')
+              sys.exit(1)
+          parsed = urlsplit(value)
+          if (not re.fullmatch(r'https?://[A-Za-z0-9.\-]+(?::[0-9]+)?(?:/[A-Za-z0-9._~/-]*)?', value)
+                  or not parsed.hostname or parsed.username or parsed.password):
+              print('::error::STAGING_BASE_URL must be an explicit HTTP(S) URL without credentials, query or fragment.')
+              sys.exit(1)
+          prod = urlsplit(os.environ.get('PRODUCTION_URL', '').strip()).hostname
+          if prod and parsed.hostname == prod:
+              print('::error::STAGING_BASE_URL points at the production host; access-control probes are staging-only.')
+              sys.exit(1)
+          PY
+
+      - name: Tenant isolation negative battery (#1343)
+        env:
+          SUPREMEAI_API_URL: ${{ vars.STAGING_BASE_URL }}
+          CUSTOMER_TOKEN: ${{ secrets.STAGING_CUSTOMER_TOKEN }}
+          ADMIN_ENDPOINT_TOKEN: ${{ secrets.STAGING_ADMIN_ENDPOINT_TOKEN }}
+        run: |
+          if [ -z "$CUSTOMER_TOKEN" ]; then
+            echo "::notice::STAGING_CUSTOMER_TOKEN not configured — tenant battery skipped."
+            exit 0
+          fi
+          python scripts/ci/tenant_negative_battery.py
+
+      - name: IDOR / broken-access-control runtime matrix (SEC-HARDEN P8)
+        env:
+          IDOR_BASE_URL: ${{ vars.STAGING_BASE_URL }}
+          IDOR_USER_A_EMAIL: ${{ secrets.IDOR_USER_A_EMAIL }}
+          IDOR_USER_A_PASSWORD: ${{ secrets.IDOR_USER_A_PASSWORD }}
+          IDOR_USER_B_EMAIL: ${{ secrets.IDOR_USER_B_EMAIL }}
+          IDOR_USER_B_PASSWORD: ${{ secrets.IDOR_USER_B_PASSWORD }}
+          IDOR_RESOURCES: ${{ vars.IDOR_RESOURCES }}
+        run: |
+          if [ -z "$IDOR_USER_A_EMAIL" ] || [ -z "$IDOR_USER_B_EMAIL" ] || [ -z "$IDOR_RESOURCES" ]; then
+            echo "::notice::IDOR_USER_A/B secrets or IDOR_RESOURCES var not configured — IDOR matrix skipped."
+            exit 0
+          fi
+          python scripts/security/idor_runtime_matrix.py
+
+      - name: Upload probe reports (always)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: access-control-probe-reports
+          path: reports/idor_matrix_*.json
+          if-no-files-found: ignore
+
+  # ---------------------------------------------------------------------------
+  # Dependency Health Scan (from dependency-health-check.yml)
+  # ---------------------------------------------------------------------------
+  dependency-scan:
+    name: "🩺 Dependency Health Scan"
+    if: >-
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',dependency-scan,')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Check studio surface presence
+        id: check_studio
+        run: |
+          if [ -f studio/pnpm-lock.yaml ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        if: steps.check_studio.outputs.present == 'true'
+        with:
+          package_json_file: studio/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        if: steps.check_studio.outputs.present == 'true'
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+          cache-dependency-path: studio/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        if: steps.check_studio.outputs.present == 'true'
+        working-directory: studio
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+      - run: pipx install poetry
+      - name: Run Dependency Health Checker
+        run: python scripts/security/check_dependencies.py
