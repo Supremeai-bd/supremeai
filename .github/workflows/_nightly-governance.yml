@@ -58,7 +58,7 @@ jobs:
   constitution:
     # #67 Tier 2: weekly Sun off-peak (was Mon)
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_constitution == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',constitution,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',constitution,'))))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_constitution == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',constitution,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',constitution,'))))
     concurrency:
       group: nightly-ops-constitution
       cancel-in-progress: true
@@ -86,7 +86,7 @@ jobs:
 
   self-audit:
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_self_audit == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',self-audit,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',self-audit,'))))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_self_audit == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',self-audit,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',self-audit,'))))
     name: 🔍 Weekly Self-Audit Scan
     runs-on: ubuntu-24.04
     steps:
@@ -124,7 +124,7 @@ jobs:
     # 9h late and the 30-min redis cron went silent for 12+ hours). The
     # watchdog now rides the daily bundle and self-heals the schedule.
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',watchdog,'))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',watchdog,'))))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',watchdog,'))) || ((github.event_name == 'schedule') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',watchdog,'))))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -239,7 +239,7 @@ jobs:
   # ---------------------------------------------------------------------------
   kaggle-learning:
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',kaggle-learning,'))) || (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *')
+      (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',kaggle-learning,'))) || (github.event_name == 'schedule')
     name: "🧠 Kaggle Empirical Learning"
     runs-on: ubuntu-24.04
     timeout-minutes: 15

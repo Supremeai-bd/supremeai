@@ -74,7 +74,7 @@ jobs:
     # Local-first (Zero Cloud Waste): run weekly deep-audit on self-hosted PC when online.
     if: >-
       inputs.is_local_online == 'true' && ((github.event_name == 'workflow_dispatch' && (inputs.run_deep_audit == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',deep-audit,')))) ||
-      ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',deep-audit,')))))
+      ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',deep-audit,')))))
     concurrency:
       group: nightly-ops-deep-audit
       cancel-in-progress: false
@@ -201,7 +201,7 @@ jobs:
     # #67 Tier 2: weekly Sun off-peak (was daily)
     if: >-
       inputs.is_local_online != 'true' && ((github.event_name == 'workflow_dispatch' && (inputs.run_deep_audit == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',deep-audit,')))) ||
-      ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',deep-audit,')))))
+      ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',deep-audit,')))))
     concurrency:
       group: nightly-ops-deep-audit
       cancel-in-progress: false
@@ -477,7 +477,7 @@ jobs:
     # hard cap, so this arm has NO dispatch toggle — Tier-1 daily schedule only
     # (lightweight API probe, 5-min timeout).
     name: 🧪 Infisical RAW Vault Synthetic Check (#72)
-    if: github.event_name == 'schedule' && github.event.schedule == '0 21 * * *' # #67 Tier 1 daily
+    if: github.event_name == 'schedule' # #67 Tier 1 daily
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -508,7 +508,7 @@ jobs:
     # #67 Tier 2: weekly Sun off-peak (was daily)
     if: >-
       github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && (inputs.run_platform_deep_audit == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',platform-deep-audit,')))) ||
-      ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',platform-deep-audit,')))))
+      ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',platform-deep-audit,')))))
     concurrency:
       group: platform-deep-audit
       cancel-in-progress: false
@@ -565,7 +565,7 @@ jobs:
     name: 🕸️ Graph Health & Dead-Code Sweep (weekly)
     # No dispatch toggle — see the 25-input hard-cap note near run_docs_garbage_sweep.
     if: >-
-      github.ref == 'refs/heads/main' && (github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',graph-health-sweep,')))
+      github.ref == 'refs/heads/main' && (github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',graph-health-sweep,')))
     concurrency:
       group: graph-health-sweep
       cancel-in-progress: false
@@ -648,12 +648,12 @@ jobs:
     # ── #4176 Step 3: PR-independent main-tree Zero-Garbage monitoring ──────
     # PR-path gate (pr.yml → constitution.gates docs_garbage) শুধু PR-এর
     # changed-files দেখে — main-এ direct push হলে কোনো gate চলে না (প্রমাণ:
-    # 9e4d9df/889da16, 2026-10-06)। এই job পুরো docs/ tree দিনে একবার sweep
+    # 9e4d9df/889da16, 2026-10-06)। এই job পুরো docs/ tree প্রতি রবিবার sweep
     # করে — baseline-বাইরে নতুন non-allowlisted docs/*.md = লাল (fail-closed)।
-    name: 🧹 Docs Garbage Tree Sweep (daily, #4176)
+    name: 🧹 Docs Garbage Tree Sweep (weekly, #4176)
     # #67 Tier 2: weekly Sun off-peak (was daily)
     if: >-
-      (github.event_name == 'workflow_dispatch' && (inputs.run_docs_garbage_sweep == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',docs-garbage-sweep,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * *') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',docs-garbage-sweep,'))))
+      (github.event_name == 'workflow_dispatch' && (inputs.run_docs_garbage_sweep == true || (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',docs-garbage-sweep,')))) || ((github.event_name == 'schedule' && github.event.schedule == '0 21 * * 6') || (github.event_name == 'workflow_dispatch' && (inputs.run_all == true || contains(format(',{0},', inputs.arms), ',docs-garbage-sweep,'))))
     concurrency:
       group: docs-garbage-sweep
       cancel-in-progress: false
