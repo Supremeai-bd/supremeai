@@ -11,8 +11,8 @@
   2. `bundle`: একাধিক অপেক্ষমাণ admin PR থাকলে সবচেয়ে পুরনোটায় বাকিগুলো fold
      (pr_queue_consolidation.fold_branch) → একটিই PR, একবার Approve।
   3. org owner PR-এর "Approve" বাটন চাপলে pr-queue-controller.yml → `approved`:
-     approver allowlist-এ আছে কি না দেখে লেবেল সরায় ও landing আবার চালায় (main সরে গেলে
-     নিজে update নয় — Rank-1 waker; শুধু Rank-1 PR-ই update হয়)।
+     approver allowlist-এ আছে কি না দেখে লেবেল সরায়; rerun নিজে নয় — Rank-1 waker: PR আসল Rank-1
+     হলেই update (base পুরোনো) বা শুধু landing (base বর্তমান), নইলে Rank 1-এর অপেক্ষা।
      merge-এর চূড়ান্ত কর্তৃপক্ষ তবুও trusted-base guard (owner_approval যাচাই)।
 এই স্ক্রিপ্ট কখনো merge করে না।
 """
@@ -35,7 +35,6 @@ from urllib.parse import quote
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import tiny_brain_pr_guard as guard
-from queue_landing_hold import wake_landing
 
 if __package__:
     from .gh_transport import GitHubAPIError, owner_api as gh
@@ -60,8 +59,6 @@ SKIP_LABELS = set(_canonical_labels(
 ))
 LANDING_JOB = "PR Landing Decision"
 MAX_FOLDS = 5
-# বাংলা: release job-এর timeout ৫ মিনিট; hold-দেওয়া run-এর লেজ (warning-summary) সাধারণত <১ মিনিট।
-APPROVAL_RUN_WAIT_S = 180
 
 Gh = Callable[..., Any]
 
@@ -251,12 +248,6 @@ def bundle(repo: str, *, api: Gh = gh, folder: Callable[..., str] | None = None,
     return report
 
 
-def _rerun_landing(repo: str, head_sha: str, api: Gh) -> str:
-    """বাংলা (মালিকের নিয়ম, ২০২৬-১২-১০): branch update না হলে full rerun নয় — একই head-এ সবুজ full CI থাকলে
-    শুধু landing job; hold-দেওয়া run তখনো চললে (warning-summary) শেষ হওয়া পর্যন্ত সীমিত অপেক্ষা।"""
-    return wake_landing(repo, head_sha, api=api, wait_s=APPROVAL_RUN_WAIT_S)
-
-
 def _wake_rank1(repo: str) -> bool:
     """বাংলা: trusted main-এর Rank-1 waker — approved PR যদি এখন Rank-1 হয় তবেই update/rerun হয়;
     নইলে কিছু নয় (নিজের পালায় queue-advance / main-push auto-update জাগাবে)।"""
@@ -281,17 +272,11 @@ def approved(repo: str, number: int, reviewer: str, *, api: Gh = gh,
     if pr.get("state") != "open" or NEEDS_OWNER_REVIEW not in _labels(pr):
         return {"released": False, "reason": "no_owner_hold"}
     _delete_label(api, repo, number, NEEDS_OWNER_REVIEW)
-    main_sha = (api(f"repos/{repo}/git/ref/heads/main").get("object") or {}).get("sha")
-    head_sha = pr["head"]["sha"]
-    if pr["base"]["sha"] != main_sha or pr.get("mergeable_state") == "behind":
-        # বাংলা (মালিকের নিয়ম, ২০২৬-১২-০৩): শুধু Rank-1 PR update হয়। তাই এখানে সরাসরি update-branch নয় —
-        # Rank-1 waker চালাই: এই PR এখন Rank-1 হলে সেটাই update করে (full CI), নইলে PR নিজের পালার অপেক্ষায়।
-        action = "wake_rank1" if waker(repo) else "await_queue"
-    else:
-        result = _rerun_landing(repo, head_sha, api)
-        action = {"rerun_landing": "rerun_landing", "rerun_full": "rerun_full_ci_never_ran"}.get(result, "await_next_ci")
-        if action == "await_next_ci":
-            print(f"::notice::approval landing wake: {result} (head={head_sha})")
+    # বাংলা (মালিকের নিয়ম, ২০২৬-১২-১০): CI pass করা PR approval বা rank-এর অপেক্ষায় থাকলে Rank 1 না হওয়া পর্যন্ত
+    # কোনো rerun নয়। তাই এখানে সরাসরি rerun/update নয় — শুধু Rank-1 waker: এই PR এখন আসল Rank-1 হলে
+    # base পুরোনো → update-branch (full CI), base বর্তমান → শুধু landing job; Rank-1 না হলে কিছুই নয়, পরে
+    # `queue:rank-1` label পেলে labeled-wake (queue_landing_hold) শুধু landing চালায়।
+    action = "wake_rank1" if waker(repo) else "await_queue"
     api("-X", "POST", f"repos/{repo}/issues/{number}/comments", check=False, payload={
         "body": f"✅ @{reviewer} (org owner) Approve করেছেন — admin hold উঠল, PR queue-তে ফিরল (`{action}`)।"})
     return {"released": True, "action": action}
