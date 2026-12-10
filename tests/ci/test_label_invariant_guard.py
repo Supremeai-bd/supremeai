@@ -188,3 +188,30 @@ def test_has_pr_plan_promotes_to_claimed_not_to_a_fake_assignee(policy):
     changes = plan_changes(policy, items)
     assert [(change.remove, change.add) for change in changes] == [(["status:unclaimed"], ["status:claimed"])]
     assert all(change.reason for change in changes), "every change must carry its reason"
+
+
+def test_retired_names_stay_readable_even_after_the_canon_moves():
+    """বাংলা: লেখা হয় ক্যাননে, কিন্তু **পড়া** হয় পুরনো নামেও — এই বাগ তিনবার ফিরেছে।
+
+    প্রথমে `queue:needs-fix` কে `hold:needs-fix`-এ alias করার পর writers ঠিক হলো,
+    কিন্তু **readers** থেকে পুরনো নাম সরে গেল — ফলে পুরনো নামওয়ালা PR "সুস্থ" দেখাত
+    (parallel CI চালু হয়ে যেত)। তাই এখন `retired_names(axis=...)` আলাদা করে রাখা।
+    """
+    policy = Policy.load()
+    retired_queue = policy.retired_names("queue")
+    assert "queue:needs-fix" in retired_queue
+    assert policy.retired_names() >= retired_queue
+    # বাংলা: priority/area retired নামগুলো hold-লেবেল নয় — ওদের এই তালিকায় ঢোকা বারণ।
+    assert policy.retired_names("queue").isdisjoint({"P1-major", "area:security"})
+    # লেখার পথ এখনো ক্যাননে যায়
+    assert policy.canonical("queue:needs-fix") == "hold:needs-fix"
+
+
+def test_hold_labels_contain_every_queue_retired_name():
+    """বাংলা: landing/parallel গার্ডের HOLD_LABELS-এ প্রতিটি retired queue-নাম থাকতেই হবে।"""
+    import label_invariant_guard
+    from label_github_io import retired_labels
+    policy = label_invariant_guard.Policy.load()
+    hold = set(policy.retired_names("queue")) | {"hold:needs-fix"}
+    assert set(retired_labels("queue")) <= hold
+    assert "queue:needs-fix" in retired_labels("queue")

@@ -32,10 +32,14 @@ OWNER_REVIEW = "OWNER_REVIEW"
 # landing-eligible হয়ে যেত। alias মানে "একই অর্থ", "অর্থহীন" নয়: হয় দুটো নামই
 # পড়ো, নয়তো কিছুই canonicalize কোরো না।
 try:
-    from label_github_io import canonical_labels as _canonical_labels
-    # বাংলা: নতুন + retired নাম দুটোই একই সেটে — ক্যানন রূপ যোগ, মূল নাম বাদ নয়।
-    HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:blocked"} | set(
-        _canonical_labels("hold:needs-fix", "queue:needs-fix", "queue:blocked")
+    from label_github_io import canonical_labels as _canonical_labels, retired_labels as _retired_labels
+    # বাংলা: নতুন + retired নাম **দুটোই** একই সেটে — ক্যানন রূপ যোগ, মূল নাম বাদ নয়।
+    # `retired_labels("queue")` SSOT থেকে আসে, তাই ভবিষ্যতে আরও নাম অবসর হলে
+    # সেটাও স্বয়ংক্রিয়ভাবে পড়া হবে (তালিকা এখানে হাতে লেখা নেই)।
+    HOLD_LABELS = (
+        {"hold:needs-fix", "queue:needs-fix", "queue:blocked"}
+        | set(_canonical_labels("hold:needs-fix", "queue:needs-fix", "queue:blocked"))
+        | set(_retired_labels("queue"))
     )
 except ImportError:  # pragma: no cover - trusted-base-guard-এর পুরনো কপিতে এই মডিউল থাকবে না
     HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:blocked"}
