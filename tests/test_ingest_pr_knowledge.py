@@ -10,6 +10,8 @@ REPO_ROOT = HERE.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "ci"))
 
 import ingest_pr_knowledge as ingest_mod
+sys.path.insert(0, str(Path(__file__).resolve().parent / "ci"))  # workflow_split_support
+from workflow_split_support import unified_text  # noqa: E402 — unified umbrella + _ci-*.yml অংশ (একই রান)
 
 
 class TestIngestPrKnowledge(unittest.TestCase):
@@ -161,7 +163,7 @@ index abc123..def456 100644
             embed.assert_not_called()
 
     def test_workflow_only_validates_and_does_not_hide_failure(self):
-        workflow = (REPO_ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8")
+        workflow = unified_text()
         command = 'python3 scripts/ci/ingest_pr_knowledge.py --pr-num "$PR_NUM" --dry-run'
         lines = [line.strip() for line in workflow.splitlines() if 'python3 scripts/ci/ingest_pr_knowledge.py --pr-num' in line]
         self.assertEqual(lines, [command])

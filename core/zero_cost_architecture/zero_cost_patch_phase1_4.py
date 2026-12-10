@@ -292,11 +292,21 @@ class ZeroCostOrchestrator:
             raise
 
         except Exception as e:
-            # Unexpected error
+            # Queue saturation is distinct from a worker-raised TaskFailedError
+            # and should use the configured degraded path. Other exceptions
+            # (notably timeout/cancellation) retain their existing propagation
+            # semantics. A failing fallback never becomes a successful result.
             if breaker:
                 await breaker.record_failure(error=e)
 
             await self.learning_engine.record_metric("task_error", 1)
+            if fallback and isinstance(e, QueueFullError):
+                logger.info(f"Queue is full, using fallback: {e}")
+                try:
+                    return await fallback(*args, **kwargs)
+                except Exception as fallback_error:
+                    logger.error(f"Fallback also failed: {fallback_error}")
+
             raise
 
     async def health_check(self) -> dict[str, Any]:

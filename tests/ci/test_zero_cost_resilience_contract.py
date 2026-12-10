@@ -60,6 +60,48 @@ async def test_fallback_failure_keeps_original_task_failure(orchestrator):
         await orchestrator.execute_with_resilience(work, fallback=fallback)
 
 
+async def test_queue_admission_failure_uses_fallback_with_original_arguments(
+    orchestrator, monkeypatch
+):
+    async def queue_full(*_args, **_kwargs):
+        raise zc.QueueFullError("queue at capacity")
+
+    monkeypatch.setattr(orchestrator.queue, "enqueue", queue_full)
+    orchestrator.learning_engine._enabled = True
+    seen = []
+
+    async def work(task_name, *, attempt):
+        return task_name, attempt
+
+    async def fallback(task_name, *, attempt):
+        seen.append((task_name, attempt))
+        return "degraded-result"
+
+    result = await orchestrator.execute_with_resilience(
+        work, "monitor", attempt=3, fallback=fallback
+    )
+
+    assert result == "degraded-result"
+    assert seen == [("monitor", 3)]
+    assert "task_error" in orchestrator.learning_engine._metric_samples
+    assert "task_success" not in orchestrator.learning_engine._metric_samples
+
+
+async def test_queue_full_fallback_failure_preserves_queue_error(orchestrator, monkeypatch):
+    async def enqueue_full(*_args, **_kwargs):
+        raise zc.QueueFullError("queue at capacity")
+
+    async def work():
+        return "unused"
+
+    async def fallback():
+        raise RuntimeError("fallback failed")
+
+    monkeypatch.setattr(orchestrator.queue, "enqueue", enqueue_full)
+    with pytest.raises(zc.QueueFullError, match="queue at capacity"):
+        await orchestrator.execute_with_resilience(work, fallback=fallback)
+
+
 async def test_decorator_forwards_reserved_names_and_fallback(orchestrator, monkeypatch):
     monkeypatch.setattr(zc, "get_orchestrator", lambda: orchestrator)
     called = []
