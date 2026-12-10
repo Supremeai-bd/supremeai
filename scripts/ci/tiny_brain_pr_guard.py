@@ -198,14 +198,33 @@ def read_api(endpoint: str) -> Any:
     return json.loads(queue_gh(["api", endpoint], attempts=3))
 
 
-def ci_block_reason(needs: dict | None, merge_sha: str) -> str | None:
-    """Require named successes in this run, with only the configured Render alternative."""
+#: বাংলা (base-refresh reuse): শুধু এই দুটি job-এর প্রমাণ আগের পূর্ণ-সবুজ head থেকে বহন করা যায়।
+REUSABLE_JOBS = frozenset({"codeql", FALLBACK})
+
+
+def ci_block_reason(needs: dict | None, merge_sha: str,
+                    reuse_proven: Callable[[], bool] | None = None) -> str | None:
+    """Require named successes in this run, with only the configured Render alternative.
+
+    বাংলা: resolve-execution-tier `reuse_mode=true` দাবি করলে hosted lane-এ skipped CodeQL/Heavy গ্রহণযোগ্য —
+    কিন্তু শুধু `reuse_proven()` (trusted base_refresh_reuse.decide-এর স্বাধীন পুনর্যাচাই) সত্য হলে।"""
     if not isinstance(needs, dict):
         return "ci_evidence_invalid"
+    reused: list[str] = []
 
-    def result(job: str) -> str | None:
+    def raw_result(job: str) -> str | None:
         entry = needs.get(job)
         return entry.get("result") if isinstance(entry, dict) else None
+
+    def result(job: str) -> str | None:
+        value = raw_result(job)
+        claimed = (needs.get(RESOLVE) or {}).get("outputs") if isinstance(needs.get(RESOLVE), dict) else None
+        if (value == "skipped" and job in REUSABLE_JOBS and isinstance(claimed, dict)
+                and claimed.get("reuse_mode") == "true"
+                and claimed.get("execution_tier") == "github-ubuntu-render-backend"):
+            reused.append(job)
+            return "success"
+        return value
 
     def outputs(job: str) -> dict:
         """বাংলা: `toJSON(needs)`-এ output-শূন্য job-এর `outputs` **null** আসে, `{}` নয়।
@@ -237,7 +256,10 @@ def ci_block_reason(needs: dict | None, merge_sha: str) -> str | None:
             heavy_job = FALLBACK
         elif result(RENDER) == "success" and render_outputs.get("verified_sha") != merge_sha:
             return "render_tested_sha_missing_or_mismatched"
-    return not_successful(("fast-gate", "runtime-readiness", heavy_job))
+    reason = not_successful(("fast-gate", "runtime-readiness", heavy_job))
+    if reason is None and reused and not (reuse_proven and reuse_proven()):
+        return "reuse_evidence_invalid"
+    return reason
 
 
 class BlockLanding(ValueError):
@@ -916,7 +938,20 @@ def evaluate(
             _current_pr(pr_number, **candidate)
             return {"reason": "tested_candidate_current"}
 
-        reason = ci_block_reason(needs, merge_sha)
+        def reuse_proven() -> bool:
+            # বাংলা: workflow-এর দাবি নয় — trusted কোডে একই প্রমাণ আবার সংগ্রহ।
+            try:
+                try:
+                    from base_refresh_reuse import decide as reuse_decide
+                except ImportError:
+                    from scripts.ci.base_refresh_reuse import decide as reuse_decide
+                verdict = reuse_decide(repo, pr_number, head_sha, base_sha, api=api)
+            except Exception as exc:  # noqa: BLE001 - fail closed: অপ্রমাণিত reuse = reuse_evidence_invalid
+                verdict = {"reuse": False, "reason": f"recheck_failed:{type(exc).__name__}"}
+            print(f"::notice::base-refresh reuse re-check: {verdict.get('reason')}")
+            return verdict.get("reuse") is True
+
+        reason = ci_block_reason(needs, merge_sha, reuse_proven)
         if reason:
             raise BlockLanding(reason)
 

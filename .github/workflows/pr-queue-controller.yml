@@ -146,6 +146,14 @@ jobs:
           fi
           r1_sha=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json headRefOid,labels --jq '.[0] | select(all(.labels[]?; .name != "hold:owner-review" and .name != "hold:ci-failed")) | .headRefOid' 2>/dev/null || true)
           if [ -n "$r1_sha" ] && [ "$r1_sha" = "$HEAD_SHA" ]; then
+            # বাংলা (২০২৬-১২-১০): পুরনো run-এর rerun পুরনো base-এই চলে — main সরে গেলে guardian `pr_base_changed`
+            # নিশ্চিত লাল (সব job নষ্ট)। তখন update-branch: নতুন head-এ নতুন run (disjoint হলে base-refresh reuse)।
+            r1_state=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json number,mergeStateStatus --jq '.[0] | "\(.number) \(.mergeStateStatus)"' 2>/dev/null || true)
+            if [ "${r1_state#* }" = "BEHIND" ] && [[ "${r1_state%% *}" =~ ^[1-9][0-9]*$ ]]; then
+              gh api -X PUT "repos/$REPO/pulls/${r1_state%% *}/update-branch" -f expected_head_sha="$HEAD_SHA" --silent
+              echo "Rank-1 PR #${r1_state%% *} is behind main: updated the branch instead of re-running a stale run."
+              exit 0
+            fi
             gh run rerun "$RUN_ID" --repo "$REPO"
             echo "Woke Rank-1 PR (head=$HEAD_SHA): reran skipped run $RUN_ID."
             exit 0

@@ -159,6 +159,7 @@ jobs:
       queue_eligible: ${{ steps.queue-check.outputs.eligible }}
       recovery_mode: ${{ steps.recovery-gate.outputs.recovery_mode }}
       recovery_jobs: ${{ steps.recovery-gate.outputs.recovery_jobs }}
+      reuse_mode: ${{ steps.base-refresh.outputs.reuse_mode }}
     steps:
       # Use privileged runner-list access only for trusted main verification,
       # not for a pull request or release planning.
@@ -292,6 +293,27 @@ jobs:
               exit "$rc"
               ;;
           esac
+      # বাংলা (মালিকের নিয়ম, ২০২৬-১২-১০): main সরার পর (update-branch/rebase) সবসময় full rerun নয়, চোখ বন্ধ করে
+      # merge-ও নয়। PR-এর নিজের diff হুবহু একই + আগের head-এ পূর্ণ CI সবুজ + Δmain-এর সাথে কোনো মিথস্ক্রিয়া নেই
+      # (path / shared-core / import graph / reference) → Heavy+CodeQL-এর প্রমাণ বহাল, সস্তা Tier-1 আবার চলে।
+      # সন্দেহ/প্রমাণ-ঘাটতি = full CI। landing guard একই প্রমাণ স্বাধীনভাবে আবার যাচাই করে (trusted main)।
+      - name: Tier 1 — Base-refresh reuse gate (path-aware; full CI unless provably disjoint)
+        id: base-refresh
+        if: >-
+          github.event_name == 'pull_request' && github.event.action == 'synchronize' &&
+          steps.queue-check.outputs.eligible == 'true' && steps.recovery-gate.outputs.recovery_mode != 'true'
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ ! -f scripts/ci/base_refresh_reuse.py ]; then
+            echo 'reuse_mode=false' >> "$GITHUB_OUTPUT"  # বাংলা: rollout-সেতু — trusted main-এ এখনো নেই
+            exit 0
+          fi
+          python3 scripts/ci/base_refresh_reuse.py --pr "$PR_NUMBER" --head-sha "$HEAD_SHA" --base-sha "$BASE_SHA" \
+            || echo 'reuse_mode=false' >> "$GITHUB_OUTPUT"
       - name: Check 4-Level Execution Hierarchy
         id: runner-check
         env:
@@ -976,7 +998,7 @@ jobs:
     name: "Tier 2: Heavy Test Battery (GitHub Ubuntu - Priority 3)"
     # বাংলা: fatal-gate ও guardian-preflight পাস করামাত্রই fast-gate, runtime-readiness ও
     # syntax-and-governance-gate-এর সাথে সমান্তরালে শুরু হয় (~54s সাশ্রয়); verify-pr সবগুলোর পাস চায়।
-    if: always() && !cancelled() && needs.fatal-gate.result == 'success' && needs.guardian-preflight.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-render-backend' || (needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner' && needs.render-heavy-gate-render-ci.result == 'failure' && needs.render-heavy-gate-render-ci.outputs.fallback_allowed == 'true')) && (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',render-heavy-gate-fallback,'))
+    if: always() && !cancelled() && needs.fatal-gate.result == 'success' && needs.guardian-preflight.result == 'success' && (github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.resolve-execution-tier.outputs.is_local_online != 'true' && (needs.resolve-execution-tier.outputs.execution_tier == 'github-ubuntu-render-backend' || (needs.resolve-execution-tier.outputs.execution_tier == 'render-ci-runner' && needs.render-heavy-gate-render-ci.result == 'failure' && needs.render-heavy-gate-render-ci.outputs.fallback_allowed == 'true')) && (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',render-heavy-gate-fallback,')) && needs.resolve-execution-tier.outputs.reuse_mode != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight, render-heavy-gate-render-ci]
@@ -1297,11 +1319,18 @@ jobs:
       - name: Require successful verification of this run's merge revision
         env:
           TIER: ${{ needs.resolve-execution-tier.outputs.execution_tier }}
+          REUSE_MODE: ${{ needs.resolve-execution-tier.outputs.reuse_mode }}
           RESULTS: ${{ toJSON(needs) }}
         run: |
           python3 - <<'PY'
           import json, os
           results = json.loads(os.environ["RESULTS"])
+          # বাংলা (base-refresh reuse): শুধু CodeQL/Heavy-এর skipped গ্রহণযোগ্য — আগের পূর্ণ-সবুজ head-এর প্রমাণ;
+          # চূড়ান্ত বিচার landing guard-এর স্বাধীন পুনর্যাচাই (reuse_evidence_invalid হলে BLOCKED)।
+          if os.environ.get("REUSE_MODE") == "true":
+              for name in ("codeql", "render-heavy-gate-fallback"):
+                  if isinstance(results.get(name), dict) and results[name].get("result") == "skipped":
+                      results[name] = {"result": "success"}
           # বাংলা (২০২৬-১২-১০): `toJSON(needs)`-এ skipped job-এর entry **null** আসে —
           # তখন `job["result"]` TypeError দিয়ে স্টেপটাই ভেঙে দিত, আর বার্তায় কোনো নাম
           # থাকত না (`candidate_or_ci_evidence_unavailable`-এর মতোই অন্ধ লাল)।
@@ -1674,7 +1703,7 @@ jobs:
   codeql:
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
     name: "Analyze (${{ matrix.language }})"
-    if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',codeql,'))
+    if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && (needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',codeql,')) && needs.resolve-execution-tier.outputs.reuse_mode != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:

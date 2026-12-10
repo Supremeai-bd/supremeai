@@ -34,6 +34,9 @@ a = [x for x in sys.argv[1:] if x != '--include']  # বাংলা: owner_api 
 log = open(os.environ['CALL_LOG'], 'a')
 if a[:3] == ['api', '-X', 'POST']:
     log.write('POST ' + a[3] + '\\n'); print('{}'); sys.exit(0)
+if a[:3] == ['api', '-X', 'PUT']:
+    body = json.loads(sys.stdin.read() or '{}') if '--input' in a else {}
+    log.write('PUT ' + a[3] + ' ' + json.dumps(body, sort_keys=True) + '\\n'); print('{}'); sys.exit(0)
 if a[:1] != ['api']:
     log.write('UNEXPECTED ' + ' '.join(a) + '\\n'); sys.exit(1)
 path = a[1]
@@ -94,11 +97,14 @@ def test_labeled_waker_only_touches_pull_request_runs_and_prefers_landing_only(t
 
 
 @pytest.mark.parametrize("base,state", [("o" * 40, "clean"), (MAIN, "behind")])
-def test_stale_base_keeps_the_old_full_rerun_path(tmp_path, base, state):
-    """বাংলা: base পুরোনো হলে landing-only rerun `pr_base_changed`-এ লাল হতো — আগের মতোই পুরো run।"""
-    calls, _ = _run_step(tmp_path, [{"id": 51, "status": "completed", "conclusion": "success"}], GREEN,
+@pytest.mark.parametrize("jobs", [GREEN, WAITING])
+def test_stale_base_updates_the_branch_and_never_reruns_the_stale_run(tmp_path, base, state, jobs):
+    """বাংলা (২০২৬-১২-১০, #2061): base পুরোনো হলে landing-only rerun `pr_base_changed`-এ লাল হতো, আর পুরো
+    run-এর rerun-ও পুরনো event payload (পুরনো base) নিয়েই চলে — guardian-এ নিশ্চিত লাল, সব job নষ্ট।
+    একমাত্র অর্থবহ কাজ update-branch (নতুন head → নতুন run; disjoint হলে base-refresh reuse)।"""
+    calls, _ = _run_step(tmp_path, [{"id": 51, "status": "completed", "conclusion": "success"}], jobs,
                          base=base, state=state)
-    assert calls == ["POST repos/fixture/repo/actions/runs/51/rerun"]
+    assert calls == ["PUT repos/fixture/repo/pulls/9/update-branch " + json.dumps({"expected_head_sha": HEAD})]
 
 
 def test_moved_head_is_left_to_its_own_push_ci(tmp_path):
