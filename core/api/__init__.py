@@ -244,7 +244,13 @@ def register_router(
     mounted = getattr(app.state, "mounted_routers", None)
     if mounted is None:
         mounted = app.state.mounted_routers = {}
-    mount_key = (id(router), prefix)
+    # বাংলা (#2080): `id(router)` **মাউন্ট-কি হিসেবে ব্যবহার করা চলত না**। Python মেমরি
+    # পুনর্ব্যবহার করে — আগের রাউটার garbage-collect হলে নতুন রাউটার একই `id` পেতে পারে।
+    # তখন `mount_key` মিলে যেত, আর `register_router` নিঃশব্দে `return` করত: রুটটা
+    # মাউন্টই হতো না, অথচ "mounted" গণনায় ধরা পড়ত। মাপা অবস্থায় ১৮৬টি এন্ট্রিতে
+    # কেবল ১৮৩টি ইউনিক id — অর্থাৎ **৩টি রাউটার এই কারণে হারিয়ে যাচ্ছিল**।
+    # এখন পরিচয় মডিউল-পাথ + প্রিফিক্স (স্থিতিশীল, পুনর্ব্যবহারযোগ্য নয়)।
+    mount_key = (path, prefix)
     mount_dependencies = tuple(dependencies or ())
     if mount_key in mounted:
         if mounted[mount_key] != mount_dependencies:

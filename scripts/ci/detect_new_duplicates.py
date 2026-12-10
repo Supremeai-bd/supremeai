@@ -92,6 +92,12 @@ DEFAULT_IGNORES = (
     "docs/**,"
     ".agents/**,"
     "**/*.md,"
+    # বাংলা (#2080): committed OpenAPI স্পেক **জেনারেটেড** আর্টিফ্যাক্ট। একটা স্পেকে একই
+    # schema/response ব্লক ডজনবার পুনরাবৃত্তি হয় — এটাই OpenAPI-র প্রকৃতি, কপি-পেস্ট নয়।
+    # `**/generated/**`-এর মতোই clone-গণনার জন্য অর্থহীন; স্পেকের সত্যতা পাহারায় থাকে
+    # `scripts/ci/openapi_spec_parity_guard.py` (দুই স্পেক, দুই ইঞ্জিন)।
+    "core/openapi.json,"
+    "gateway/openapi.json,"
     "tests/fixtures/**"
 )
 
