@@ -47,7 +47,6 @@ permissions:
 
 env:
   NODE_VERSION: '24'
-  PYTHON_VERSION: '3.12'
 
 jobs:
   e2e-customer:
@@ -185,7 +184,6 @@ jobs:
         if: steps.target.outputs.skip != 'true'
         uses: ./.github/actions/setup-backend
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
           install-browser-deps: "false"
           mode: prepare
 
@@ -281,7 +279,6 @@ jobs:
       - name: Setup Backend Environment
         uses: ./.github/actions/setup-backend
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
           install-browser-deps: "false"
           mode: prepare
 
@@ -325,7 +322,6 @@ jobs:
       - name: Setup Backend Environment
         uses: ./.github/actions/setup-backend
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
           install-browser-deps: "false"
           mode: prepare
 
@@ -503,7 +499,6 @@ jobs:
       - name: Setup Backend Environment (with browser group)
         uses: ./.github/actions/setup-backend
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
           install-browser-deps: "true"
           mode: prepare
 

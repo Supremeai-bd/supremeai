@@ -167,9 +167,9 @@ jobs:
         with:
           ref: ${{ github.event_name == 'pull_request' && 'main' || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
+          checkout: false
       - name: Select healthiest GitHub token from 4-way pool
         id: gh-token
         uses: ./.github/actions/select-gh-token
@@ -422,13 +422,19 @@ jobs:
       # বাংলা (#1580 rules-reorg, owner 2026-12-04): constitution gates.test_guard_gate — টেস্ট-ফাইল ডিলিট
       # (বা নন-টেস্ট পাথে rename) ও নেট-নতুন skip/xfail/only BLOCK। trusted base-এর gates.py + rules.yml
       # (allowlist protected path-এ), শুধু PR metadata API পড়ে — candidate কোড চলে না; fail-closed।
-      # update-environment: false — পরের ধাপগুলোর system python3 অপরিবর্তিত থাকে (PATH-এ ঢোকে না)।
+      # update-environment ছাড়াই এখানে কিছু PATH-এ যায় না — পরের ধাপগুলোর system
+      # python3 অপরিবর্তিত থাকে। C2 (#2076): guardian-সীমা — gates-এর আগে workspace-তে
+      # শুধু trusted base (`_verifier-base/`) থাকে, তাই রেপো-রুটের ভার্সন-ফাইল ও local
+      # composite এখানে নেই (pre-merge base-এ সেগুলো আসেও না — candidate checkout ছাড়া
+      # কোনো উৎস পাওয়া যায় না)। ভার্সন runner-এর python3 (ubuntu-24.04 → canonical একই
+      # মাইনর); venv সরাসরি interpreter path দেয় — output নাম আগের মতোই `python-path`,
+      # তাই নিচের TG_PYTHON consumers অক্ষত।
       - id: test-guard-python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         if: github.event_name == 'pull_request'
-        with:
-          python-version: '3.12'
-          update-environment: false
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/tg-python"
+          echo "python-path=$RUNNER_TEMP/tg-python/bin/python" >> "$GITHUB_OUTPUT"
       - name: Test Guard — no test deletion or new skip/xfail (constitution test_guard_gate)
         if: github.event_name == 'pull_request'
         working-directory: _verifier-base
@@ -596,9 +602,9 @@ jobs:
         with:
           pr-number: ${{ github.event.pull_request.number }}
       - uses: ./.github/actions/enforce-lf
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: '3.12'
+          checkout: false
           cache: pip
           cache-dependency-path: |
             core/requirements.lock
@@ -647,9 +653,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/enforce-lf
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
+          checkout: false
           cache: pip
 
       - name: Install minimal dependencies
@@ -706,9 +712,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
+          checkout: false
 
       # বাংলা (#1466): `pip install --upgrade pip` সরানো (এখানে ও fast/heavy gate-এ) — setup-python-এর pip
       # যথেষ্ট নতুন; self-upgrade প্রতি job-এ ~৩–৬s download ছিল। ছোট job-এ `cache: pip` ইচ্ছাকৃতভাবে নেই
@@ -782,9 +788,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
+          checkout: false
           cache: pip
           cache-dependency-path: |
             core/requirements.lock
@@ -1022,9 +1028,9 @@ jobs:
           fetch-depth: 2 # বাংলা: tested merge-এর base parent changed-only diff-এর জন্য যথেষ্ট।
       - uses: ./.github/actions/enforce-lf
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
+          checkout: false
           cache: pip
           cache-dependency-path: |
             core/requirements.lock
@@ -1125,9 +1131,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/enforce-lf
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
+          checkout: false
           cache: pip
           cache-dependency-path: |
             core/requirements.lock
@@ -1901,9 +1907,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
+          checkout: false
 
       - name: Planner branches may not land PRs (lesson 2026-09-27)
         if: github.event_name == 'pull_request'
@@ -1996,7 +2002,7 @@ jobs:
           python -m pip install 'uv==0.13.9'
           for service in core gateway; do
             lock="$service/requirements.lock"
-            uv pip compile --no-header --no-annotate --python-version 3.12 --universal \
+            uv pip compile --no-header --no-annotate --universal \
               --constraint "$lock" "$service/requirements.txt" -o "$RUNNER_TEMP/$service.lock"
             diff -u "$lock" "$RUNNER_TEMP/$service.lock"
           done

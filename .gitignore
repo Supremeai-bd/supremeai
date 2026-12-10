@@ -308,6 +308,8 @@ firebase.json
 !/.graphifyignore
 !/.importlinter
 !/.pre-commit-config.yaml
+# C2 (#2076): CI python-এর একমাত্র উৎস — root lockdown-এও track করতে হবে।
+!/.python-version
 !/AGENTS.md
 !/CHANGELOG.md
 !/CONTRIBUTING.md
