@@ -1,15 +1,3 @@
-# core/requirements.lock — প্রোডাকশন ইমেজের একমাত্র ডিপেন্ডেন্সি-সোর্স
-#
-# অডিট ২০২৬-১২-০৯ (P0-১): ২০টি প্যাকেজ কোডে আমদানি হয় কিন্তু লকে ছিল না,
-# তাই ডিপ্লয় ইমেজে সেগুলো অনুপস্থিত → ৩টি রাউটার-গ্রুপ নীরবে ৪০৪ (CodeQL-এর
-# মতোই "কী আছে কিন্তু কাজ করে না" শ্রেণি)। এখন সেগুলো যোগ করা হলো।
-#
-# রিজেনারেট (৩.১২ টার্গেট, বর্তমান লক constraint-রূপে — কোটা রাখে,
-# কোনো ভার্সন নিচে নামে না):
-#   uv pip compile --no-header --no-annotate --python-version 3.12 --universal \
-#     --constraint core/requirements.lock core/requirements.txt -o core/requirements.lock
-# যাচাই (CI করে): প্রতিটি পিন PyPI-তে আছে এবং python 3.12.8-এ ইনস্টলযোগ্য।
-#
 aiohappyeyeballs==2.7.1
 aiohttp==3.14.5
 aiosignal==1.4.0
