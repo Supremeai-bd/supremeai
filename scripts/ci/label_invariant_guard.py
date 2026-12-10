@@ -33,12 +33,13 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess  # nosec B404 - static list-argv gh invocation only
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
+
+from label_github_io import fetch_open_items
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 SSOT = REPO_ROOT / "config" / "labels.yml"
@@ -163,27 +164,6 @@ def evaluate(policy: Policy, number: int, labels: list[str]) -> list[Violation]:
             out.append(Violation(number, policy.axis_of(target) or "alias", "alias-duplicate",
                                  [source, target], f"`{source}` আর `{target}` একই অর্থ — ক্যানন একটি রাখুন"))
     return out
-
-
-def fetch_open_items(repo: str) -> list[dict]:
-    """বাংলা: লাইভ খোলা ইস্যু+PR — সম্পূর্ণ paginated (stale cache নয়)।"""
-    # বাংলা: `--slurp` এই gh-সংস্করণে নেই (gh_label_ensure-এ আছে ধরে নেওয়া হয়েছিল)।
-    # তাই pagination নিজে করি — প্রতিটি পেজ আলাদা JSON লাইন হিসেবে পড়ে।
-    cmd = ["gh", "api", "--paginate", f"repos/{repo}/issues?state=open&per_page=100"]
-    result = subprocess.run(cmd, capture_output=True, text=True, timeout=120, check=False)  # nosec B603
-    if result.returncode != 0:
-        raise RuntimeError(f"gh api failed: {result.stderr.strip()[:300]}")
-    items: list[dict] = []
-    for line in result.stdout.splitlines():
-        if not line.strip():
-            continue
-        parsed = json.loads(line)
-        items.extend(parsed if isinstance(parsed, list) else [parsed])
-    return [
-        {"number": item["number"], "labels": [label["name"] for label in item.get("labels") or []]}
-        for item in items
-        if isinstance(item, dict) and "number" in item
-    ]
 
 
 def run_self_test(policy: Policy) -> int:

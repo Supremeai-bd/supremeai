@@ -49,7 +49,7 @@ POLICY_MD = REPO_ROOT / "docs" / "generated" / "LABEL_POLICY.md"
 
 # বাংলা: SSOT-এর schema সংস্করণ → JSON-এর `version`। v2 = অক্ষ (axes) যোগ হয়েছে।
 POLICY_VERSION = 2
-LIFECYCLES = {"live", "dead", "retired"}
+LIFECYCLES = {"live", "dead", "missing", "retired"}
 OWNERS = {"human", "ci", "llm"}
 
 

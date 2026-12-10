@@ -25,6 +25,10 @@ import os
 import subprocess  # nosec B404 - subprocess import for static list-argv tool invocation only
 import sys
 from pathlib import Path
+
+# বাংলা (#2049): retired `queue:needs-fix` আর ক্যানন `hold:needs-fix` — SSOT থেকে একই অক্ষ।
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from label_github_io import canonical_labels as _canonical_labels  # noqa: E402
 from typing import Any, Callable
 from urllib.parse import quote
 
@@ -50,7 +54,10 @@ HOLD_HEAD_PREFIX = "<!-- owner-approval-hold-head:"
 CONFLICT_MARKER = "<!-- owner-bundle-conflict -->"
 PROVENANCE_MARKER = "<!-- owner-approval-provenance -->"
 # বাংলা: এগুলো থাকলে bundle-এ নেওয়া হয় না (নিজস্ব সমস্যা আগে মিটুক)।
-SKIP_LABELS = {"queue:needs-fix", "hold:ci-failed", "hold:needs-fix", "queue:blocked", "hold:fold-conflict", "queue:no-consolidate"}
+SKIP_LABELS = set(_canonical_labels(
+    "queue:needs-fix", "hold:ci-failed", "hold:needs-fix", "queue:blocked",
+    "hold:fold-conflict", "queue:no-consolidate",
+))
 LANDING_JOB = "PR Landing Decision"
 MAX_FOLDS = 5
 # বাংলা: release job-এর timeout ৫ মিনিট; hold-দেওয়া run-এর লেজ (warning-summary) সাধারণত <১ মিনিট।

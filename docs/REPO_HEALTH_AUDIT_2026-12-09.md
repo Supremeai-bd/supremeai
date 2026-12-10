@@ -691,6 +691,37 @@ retry-টি 502/EOF-এর ওই শ্রেণিই ধরে, কিন্
 
 ## P1-১১. লেবেল-নীতি: আট জায়গায় আট সত্য, কোথাও "কোনটা কোনটার সাথে নয়" — **✅ ঠিক (SSOT + guard + migration)**
 
+### P1-১১খ. "অবাস্তব লেবেল" — যেগুলো কেবল ঘোষণা ছিল, কোথাও ব্যবহার নয় — **✅ শেষ**
+
+**সহজ উত্তরটা ভুল ছিল।** লাইভ ব্যবহার দেখলে মনে হয় ১৯টি লেবেল "মৃত" (`handoff:coder` ০টি
+ইস্যুতে, `P0-critical` ০টি… )। কিন্তু কোড দেখলে দেখা যায় তারা **লেখা হয়** — গার্ড-ব্রেকার,
+ইস্যু-টেমপ্লেট, নাইটলি-অডিট সব ওগুলোর উপর দাঁড়িয়ে। **"বন্ধ লেবেল" ≠ "মৃত লেবেল"।**
+তাই `scripts/ci/label_usage_audit.py` তিন ভাগে মাপে: **write** (কোড বসায়), **read**
+(কোড পড়ে/যাচাই করে), **live** (এখন কত ইস্যুতে)। শ্রেণি: `used` · `dormant` (লেখা হয়,
+এখন ০) · `read-only` · `unused` (তিনটেই শূন্য) · `retired`।
+
+**যা ছিল ও কী হলো:**
+
+| শ্রেণি | আগে | কী করা হলো |
+|---|---|---|
+| GitHub-এ ছিলই না, কোডেও নেই | `area:deploy`, `area:intelligence`, `area:architecture`, `area:gateway`, `type:maintenance`, `type:epic`, `bridge:landed`, `queue:rank-6` | SSOT থেকে **অপসারণ** (relabel করে "জীবিত" ভান নয়) |
+| GitHub-এ ছিল, কোডেও নেই | `queue:rank-6`, `type:epic`, `type:maintenance`, `bridge:landed` | লেবেলটাই GitHub থেকে **মুছে ফেলা** (HTTP 204 যাচাই করা) |
+| কোড লেখে, লেবেল নেই | `vulnerability` (৫ রেফ, #3278-এ ৩৩টি ফাইন্ডিং নীরবে হারিয়েছিল), `type:platform-alert`, `type:docs` | GitHub-এ **তৈরি** |
+| দরকার, ছিল না | `status:runway`, `repo:supremeai-public` | **যোগ** — self_healing_reporter এগুলো ছাড়া নিজের অবস্থা বলতে পারে না |
+| ডুপ্লিকেট অক্ষ | `area:*` ৯টি, বাস্তবে কেবল `area:ci` | একটাই রাখা, বাকিগুলো `area:ci`-তে **alias** (পুরনো নাম আর নতুন লেবেল বানাবে না) |
+
+**ফল:** `label_usage_audit.py --unused` → **শূন্য মৃত লেবেল**; প্রতিটি ঘোষিত লেবেল
+কোথাও না কোথাও লেখা বা পড়া হয়। আর এটি এখন `run_all_guards.py`-এ, তাই নতুন কেউ SSOT-এ
+লেবেল যোগ করে কোথাও ব্যবহার না করলে CI-তেই ধরা পড়বে (পাশাপাশি
+`tests/ci/test_label_usage_audit.py`-এ ৫টি hermetic কেস)।
+
+**সতর্কতা (এটাই আসল বাগ ছিল):** নাম বদলানোর সময় প্রথমে `hold:needs-fix` কেনা
+`HOLD_LABELS`/`STATUS_LABELS` থেকে পুরনো `queue:needs-fix` সরে গিয়েছিল — ফলে পুরনো নাম
+বলা একটি PR-কে সিস্টেম "সুস্থ" ভেবে parallel-CI শুরু করে দিয়েছিল (একটি টেস্ট ঠিক এটাই
+ধরল)। **লেখার নাম আর পড়ার নাম আলাদা:** লেখা হয় ক্যাননে, কিন্তু পড়া হয় দুটোই —
+ফিল্ডে পুরনো নাম থাকতেই পারে, আর সেটি উপেক্ষা করা মানে অবস্থা মিথ্যা বলা।
+
+
 **কী ভাঙা ছিল:** লেবেল-নীতি আটটি আলাদা ফাইলে লেখা ছিল (`issue_label_policy.{json,py}`,
 `claim_lease.py`, `issue_lifecycle.py`, `ai_pr_evaluator.py`, `issue_template_guard.py`,
 `issue_queue_manager.py`, `next_claimable.sh`, `acquire_role_slot.py`) — একটাও অন্যটাকে জানত না।

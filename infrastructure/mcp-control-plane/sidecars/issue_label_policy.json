@@ -1,14 +1,23 @@
 {
   "aliases": {
+    "area:architecture": "area:ci",
+    "area:backend": "area:ci",
+    "area:deploy": "area:ci",
+    "area:frontend": "area:ci",
+    "area:intelligence": "area:ci",
+    "area:mcp": "area:ci",
+    "area:security": "area:ci",
     "bug": "type:bug",
     "documentation": "type:docs",
     "enhancement": "type:feature",
-    "maintenance": "type:maintenance",
+    "epic": "type:feature",
+    "maintenance": "type:bug",
     "p1-major": "P1-high",
     "queue:ci-failed": "hold:ci-failed",
     "queue:merge-conflict": "hold:merge-conflict",
     "queue:needs-fix": "hold:needs-fix",
     "queue:needs-owner-review": "hold:owner-review",
+    "tech-debt": "type:bug",
     "type:documentation": "type:docs"
   },
   "axes": {
@@ -16,23 +25,18 @@
       "exactly_one": false,
       "invariants": [],
       "members": [
-        "area:architecture",
         "area:backend",
         "area:ci",
-        "area:deploy",
         "area:frontend",
-        "area:gateway",
-        "area:intelligence",
         "area:mcp",
         "area:security"
       ],
-      "what": "কোন সাবসিস্টেম।"
+      "what": "কোন সাবসিস্টেম। (বিকল্প axis — একাধিক বৈধ)"
     },
     "bridge": {
       "exactly_one": false,
       "invariants": [],
       "members": [
-        "bridge:landed",
         "bridge:queued",
         "bridge:verified-submitter"
       ],
@@ -53,6 +57,7 @@
       "members": [
         "status:claimed",
         "status:in-progress",
+        "status:runway",
         "status:unclaimed"
       ],
       "what": "কে এই ইস্যুতে এখন কাজ করছে।"
@@ -71,7 +76,8 @@
       "members": [
         "group:*",
         "group:pipeline-failures",
-        "group:step-1"
+        "group:step-1",
+        "repo:supremeai-public"
       ],
       "what": "একসাথে মোকাবিলা করার গ্রুপ (ক্রমের সীমা নয়)।"
     },
@@ -92,10 +98,8 @@
         "type:bug",
         "type:discovery",
         "type:docs",
-        "type:epic",
         "type:feature",
         "type:ledger",
-        "type:maintenance",
         "type:platform-alert",
         "type:reliability",
         "type:security"
@@ -132,18 +136,18 @@
         "hold:merge-conflict",
         "hold:needs-fix",
         "hold:owner-review",
-        "queue:batch-host",
+        "queue:blocked",
         "queue:ci-failed",
         "queue:consolidated",
         "queue:merge-conflict",
         "queue:needs-fix",
         "queue:needs-owner-review",
+        "queue:needs-update",
         "queue:rank-1",
         "queue:rank-2",
         "queue:rank-3",
         "queue:rank-4",
-        "queue:rank-5",
-        "queue:rank-6"
+        "queue:rank-5"
       ],
       "what": "PR-এর ব্যর্থতা/অপেক্ষার অবস্থা (queue_* আর hold_* একই অক্ষ)।"
     },
@@ -202,15 +206,7 @@
   "generated_from": "config/labels.yml",
   "human": {
     "area": [
-      "area:architecture",
-      "area:backend",
-      "area:ci",
-      "area:deploy",
-      "area:frontend",
-      "area:gateway",
-      "area:intelligence",
-      "area:mcp",
-      "area:security"
+      "area:ci"
     ],
     "priority": [
       "P0-critical",
@@ -223,9 +219,7 @@
       "type:bug",
       "type:discovery",
       "type:docs",
-      "type:epic",
       "type:feature",
-      "type:maintenance",
       "type:reliability",
       "type:security"
     ]
@@ -262,22 +256,14 @@
       "refs": 10,
       "status": "dead"
     },
-    "area:architecture": {
-      "axis": "area",
-      "owner": "human",
-      "status": "live"
-    },
     "area:backend": {
       "axis": "area",
       "owner": "human",
-      "status": "live"
+      "refs": 4,
+      "replaces": "area:ci",
+      "status": "retired"
     },
     "area:ci": {
-      "axis": "area",
-      "owner": "human",
-      "status": "live"
-    },
-    "area:deploy": {
       "axis": "area",
       "owner": "human",
       "status": "live"
@@ -285,27 +271,24 @@
     "area:frontend": {
       "axis": "area",
       "owner": "human",
-      "status": "live"
-    },
-    "area:gateway": {
-      "axis": "area",
-      "owner": "human",
-      "status": "live"
-    },
-    "area:intelligence": {
-      "axis": "area",
-      "owner": "human",
-      "status": "live"
+      "refs": 2,
+      "replaces": "area:ci",
+      "status": "retired"
     },
     "area:mcp": {
       "axis": "area",
       "owner": "human",
-      "status": "live"
+      "refs": 1,
+      "replaces": "area:ci",
+      "status": "retired"
     },
     "area:security": {
       "axis": "area",
+      "note": "নিরাপত্তা এখন type:security-এ; area অক্ষে ডুপ্লিকেট রাখা মানে দুই সত্য",
       "owner": "human",
-      "status": "dead"
+      "refs": 6,
+      "replaces": "area:ci",
+      "status": "retired"
     },
     "audit:finding": {
       "axis": "system",
@@ -316,11 +299,6 @@
       "axis": "system",
       "owner": "ci",
       "status": "live"
-    },
-    "bridge:landed": {
-      "axis": "bridge",
-      "owner": "ci",
-      "status": "dead"
     },
     "bridge:queued": {
       "axis": "bridge",
@@ -415,10 +393,12 @@
       "owner": "ci",
       "status": "dead"
     },
-    "queue:batch-host": {
+    "queue:blocked": {
       "axis": "queue",
+      "note": "২০২৬-১২-১০-এ SSOT থেকে তৈরি; আগে ১২টি কোড-রেফ ছিল কিন্তু লেবেলই ছিল না",
       "owner": "ci",
-      "status": "dead"
+      "refs": 12,
+      "status": "live"
     },
     "queue:ci-failed": {
       "axis": "queue",
@@ -454,6 +434,13 @@
       "replaces": "hold:owner-review",
       "status": "retired"
     },
+    "queue:needs-update": {
+      "axis": "queue",
+      "note": "২০২৬-১২-১০-এ SSOT থেকে তৈরি; আগে ৬টি কোড-রেফ ছিল কিন্তু লেবেলই ছিল না",
+      "owner": "ci",
+      "refs": 6,
+      "status": "live"
+    },
     "queue:rank-1": {
       "axis": "queue",
       "owner": "ci",
@@ -479,11 +466,12 @@
       "owner": "ci",
       "status": "live"
     },
-    "queue:rank-6": {
-      "axis": "queue",
+    "repo:supremeai-public": {
+      "axis": "grouping",
+      "note": "cross-repo ইস্যু কোন রিপো লক্ষ্য করে (self_healing_reporter)",
       "owner": "ci",
-      "refs": 2,
-      "status": "dead"
+      "refs": 4,
+      "status": "live"
     },
     "status:claimed": {
       "axis": "claim",
@@ -498,6 +486,13 @@
       "protected": true,
       "refs": 18,
       "status": "dead"
+    },
+    "status:runway": {
+      "axis": "claim",
+      "note": "self_healing_reporter লেখে; claim-অক্ষে আরেকটি মান — deliberately project-level",
+      "owner": "ci",
+      "refs": 3,
+      "status": "live"
     },
     "status:unclaimed": {
       "axis": "claim",
@@ -522,12 +517,9 @@
     },
     "type:docs": {
       "axis": "kind",
+      "note": "এখনো কোনো ইস্যুতে ব্যবহৃত হয়নি, কিন্তু ৫টি alias আর টেমপ্লেট এটাই লেখে",
       "owner": "human",
-      "status": "live"
-    },
-    "type:epic": {
-      "axis": "kind",
-      "owner": "human",
+      "refs": 1,
       "status": "live"
     },
     "type:feature": {
@@ -540,11 +532,6 @@
       "note": "claim/PR-অক্ষ থেকে বাদ — ledger ইস্যু কেউ claim করে না",
       "owner": "ci",
       "protected": true,
-      "status": "live"
-    },
-    "type:maintenance": {
-      "axis": "kind",
-      "owner": "human",
       "status": "live"
     },
     "type:platform-alert": {
@@ -565,7 +552,9 @@
     },
     "vulnerability": {
       "axis": "system",
+      "note": "rules_breaker ৩৩টি security-finding-এ লেখে (#3278); আগে লেবেলটাই তৈরি হয়নি",
       "owner": "ci",
+      "refs": 5,
       "status": "live"
     }
   },
@@ -578,7 +567,6 @@
   "system_exact": [
     "audit:finding",
     "auto-sync",
-    "bridge:landed",
     "bridge:queued",
     "bridge:verified-submitter",
     "ci-failure",
@@ -597,16 +585,18 @@
     "no-pr",
     "pipeline-failure",
     "possible-duplicate",
-    "queue:batch-host",
+    "queue:blocked",
     "queue:consolidated",
+    "queue:needs-update",
     "queue:rank-1",
     "queue:rank-2",
     "queue:rank-3",
     "queue:rank-4",
     "queue:rank-5",
-    "queue:rank-6",
+    "repo:supremeai-public",
     "status:claimed",
     "status:in-progress",
+    "status:runway",
     "status:unclaimed",
     "type:ledger",
     "type:platform-alert",

@@ -25,7 +25,12 @@ OWNER_REVIEW = "OWNER_REVIEW"
 # বাংলা: `hold:ci-failed` ইচ্ছাকৃতভাবে নেই — সেটা পুরোনো head-এর CI ব্যর্থতার পিছিয়ে-থাকা queue মেটাডেটা।
 # CI অবস্থা এই রানের প্রমাণ থেকেই যাচাই হয় (`ci_block_reason`); লেবেলটাকে review-hold ধরলে নতুন commit-এর
 # রান Guardian-এ আটকে যেত, অথচ শুধু সফল রানই লেবেলটা সরায় (#1960 recovery) — চিরস্থায়ী deadlock।
-HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:blocked"}
+# বাংলা (#2049): retired নাম (`queue:needs-fix`) আর ক্যানন একসাথে না থাকে — SSOT থেকে।
+try:
+    from label_github_io import canonical_labels as _canonical_labels
+    HOLD_LABELS = set(_canonical_labels("hold:needs-fix", "queue:needs-fix", "queue:blocked"))
+except ImportError:  # pragma: no cover - trusted-base-guard-এর পুরনো কপিতে এই মডিউল থাকবে না
+    HOLD_LABELS = {"hold:needs-fix", "queue:needs-fix", "queue:blocked"}
 
 RESOLVE = "resolve-execution-tier"
 LOCAL = "render-heavy-gate"

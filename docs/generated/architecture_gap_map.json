@@ -367,14 +367,14 @@
     ]
   },
   "graph": {
-    "modules": 1977,
-    "edges": 5516,
+    "modules": 1979,
+    "edges": 5528,
     "edge_kinds": {
-      "dispatch": 297,
+      "dispatch": 298,
       "dynamic": 7,
-      "import": 4493,
+      "import": 4503,
       "shell": 24,
-      "string": 695
+      "string": 696
     }
   },
   "entrypoints": {
@@ -438,13 +438,13 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1976,
+    "reachable": 1978,
     "unreachable": 1,
     "reachable_pct": 99.9
   },
   "cycles": {
-    "count": 18,
-    "modules": 129,
+    "count": 19,
+    "modules": 131,
     "components": [
       {
         "size": 20,
@@ -656,6 +656,13 @@
         "members": [
           "core.services.preview.linking",
           "core.services.preview.runtime"
+        ]
+      },
+      {
+        "size": 2,
+        "members": [
+          "scripts.ci.label_github_io",
+          "scripts.ci.label_invariant_guard"
         ]
       },
       {

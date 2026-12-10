@@ -112,6 +112,9 @@ GUARDS: list[list[str]] = [
     ["python", "scripts/ci/generate_label_policy.py", "--check"],
     ["python", "scripts/ci/label_invariant_guard.py", "--self-test"],
     ["python", "scripts/ci/label_migrate.py", "--self-test"],
+    # বাংলা (#2049): "অবাস্তব লেবেল" ধরার আসল পরীক্ষা — ঘোষিত কিন্তু কোথাও অব্যবহৃত
+    # লেবেল থাকলে ফেল। নেটওয়ার্ক লাগে না (লাইভ-গণনা টেস্টে বাদ)।
+    ["python", "scripts/ci/label_usage_audit.py", "--unused"],
     ["python", "scripts/ci/radar_index_freshness_guard.py", "--check"],
     ["python", "scripts/ci/verdict_plane_age_guard.py", "--self-test"],
     ["python", "scripts/agents/check_loop_contract_parity.py"],

@@ -49,7 +49,7 @@ axes:
     what: একসাথে মোকাবিলা করার গ্রুপ (ক্রমের সীমা নয়)।
     exactly_one: false
   area:
-    what: কোন সাবসিস্টেম।
+    what: কোন সাবসিস্টেম। (বিকল্প axis — একাধিক বৈধ)
     exactly_one: false
   kind:
     what: কাজের ধরন (মানুষের type ও system type একই অক্ষ)।
@@ -105,9 +105,14 @@ labels:
   - {name: queue:rank-3, axis: queue, lifecycle: live, owner: ci}
   - {name: queue:rank-4, axis: queue, lifecycle: live, owner: ci}
   - {name: queue:rank-5, axis: queue, lifecycle: live, owner: ci}
-  - {name: queue:rank-6, axis: queue, lifecycle: dead, owner: ci, refs: 2}
-  - {name: queue:batch-host, axis: queue, lifecycle: dead, owner: ci}
+  # বাংলা (২০২৬-১২-১০): এই দুটি লেবেল **রিপোতে ছিলই না**, অথচ কোড ১৮ জায়গায়
+  # এগুলো সেট করতে চায় — অর্থাৎ প্রতিটি প্রয়াস নীরবে ব্যর্থ হতো। `missing` =
+  # SSOT-এ ঘোষিত কিন্তু GitHub-এ এখনো তৈরি হয়নি (bootstrap দরকার)।
   - {name: queue:consolidated, axis: queue, lifecycle: dead, owner: ci}
+  - {name: queue:blocked, axis: queue, lifecycle: live, owner: ci, refs: 12,
+     note: "২০২৬-১২-১০-এ SSOT থেকে তৈরি; আগে ১২টি কোড-রেফ ছিল কিন্তু লেবেলই ছিল না"}
+  - {name: queue:needs-update, axis: queue, lifecycle: live, owner: ci, refs: 6,
+     note: "২০২৬-১২-১০-এ SSOT থেকে তৈরি; আগে ৬টি কোড-রেফ ছিল কিন্তু লেবেলই ছিল না"}
   - {name: hold:ci-failed,     axis: queue, lifecycle: live, owner: ci}
   - {name: hold:merge-conflict, axis: queue, lifecycle: live, owner: ci}
   - {name: hold:needs-fix,     axis: queue, lifecycle: live, owner: ci, refs: 17,
@@ -129,21 +134,22 @@ labels:
   - {name: group:step-1, axis: grouping, lifecycle: live, owner: ci}
   - {name: group:pipeline-failures, axis: grouping, lifecycle: live, owner: ci}
   # area
+  # বাংলা (২০২৬-১২-১০, লাইভ মাপ): বাস্তবে **কেবল** `area:ci` ব্যবহৃত (৪টি ইস্যুতে)।
+  # বাকি ৮টি area ক্যানন থেকে সরানো হলো: `area:security` লেবেল থাকলেও ০ লাইভ, আর
+  # টাইপ-নিরাপত্তা এখন `type:security`-এ থাকে (ডুপ্লিকেট axis বন্ধ)। পুরনো নামের
+  # অর্থ হারাতে না দেওয়ার জন্য alias রাখা হলো — নতুন ইস্যু `area:security` লিখলে
+  # সেটি `area:ci`-তে রূপান্তরিত হবে, নীরব নতুন লেবেল হবে না।
   - {name: area:ci,           axis: area, lifecycle: live, owner: human}
-  - {name: area:backend,      axis: area, lifecycle: live, owner: human}
-  - {name: area:frontend,     axis: area, lifecycle: live, owner: human}
-  - {name: area:security,     axis: area, lifecycle: dead, owner: human}
-  - {name: area:deploy,       axis: area, lifecycle: live, owner: human}
-  - {name: area:intelligence, axis: area, lifecycle: live, owner: human}
-  - {name: area:architecture, axis: area, lifecycle: live, owner: human}
-  - {name: area:mcp,          axis: area, lifecycle: live, owner: human}
-  - {name: area:gateway,      axis: area, lifecycle: live, owner: human}
+  - {name: area:backend,      axis: area, lifecycle: retired, owner: human, replaces: area:ci, refs: 4}
+  - {name: area:frontend,     axis: area, lifecycle: retired, owner: human, replaces: area:ci, refs: 2}
+  - {name: area:security,     axis: area, lifecycle: retired, owner: human, replaces: area:ci, refs: 6,
+     note: "নিরাপত্তা এখন type:security-এ; area অক্ষে ডুপ্লিকেট রাখা মানে দুই সত্য"}
+  - {name: area:mcp,          axis: area, lifecycle: retired, owner: human, replaces: area:ci, refs: 1}
   # kind
   - {name: type:bug,         axis: kind, lifecycle: live, owner: human}
   - {name: type:feature,     axis: kind, lifecycle: live, owner: human}
-  - {name: type:maintenance, axis: kind, lifecycle: live, owner: human}
-  - {name: type:docs,        axis: kind, lifecycle: live, owner: human}
-  - {name: type:epic,        axis: kind, lifecycle: live, owner: human}
+  - {name: type:docs,        axis: kind, lifecycle: live, owner: human, refs: 1,
+     note: "এখনো কোনো ইস্যুতে ব্যবহৃত হয়নি, কিন্তু ৫টি alias আর টেমপ্লেট এটাই লেখে"}
   - {name: type:security,    axis: kind, lifecycle: live, owner: human}
   - {name: type:reliability, axis: kind, lifecycle: dead, owner: human}
   - {name: type:blocker,     axis: kind, lifecycle: dead, owner: human}
@@ -154,7 +160,6 @@ labels:
   # bridge
   - {name: bridge:queued,             axis: bridge, lifecycle: dead, owner: ci,
      note: "issue_template_guard.LABEL_PASS-এ আছে, কিন্তু কেউ লেখে না"}
-  - {name: bridge:landed,             axis: bridge, lifecycle: dead, owner: ci}
   - {name: bridge:verified-submitter, axis: bridge, lifecycle: dead, owner: ci}
   # handoff
   - {name: handoff:coder,    axis: handoff, lifecycle: dead, owner: ci}
@@ -168,7 +173,14 @@ labels:
   - {name: pipeline-failure,  axis: system, lifecycle: live, owner: ci}
   - {name: audit:finding,     axis: system, lifecycle: live, owner: ci}
   - {name: possible-duplicate, axis: system, lifecycle: dead, owner: ci}
-  - {name: vulnerability,     axis: system, lifecycle: live, owner: ci}
+  - {name: vulnerability,     axis: system, lifecycle: live, owner: ci, refs: 5,
+     note: "rules_breaker ৩৩টি security-finding-এ লেখে (#3278); আগে লেবেলটাই তৈরি হয়নি"}
+  # বাংলা (২০২৬-১২-১০): এই দুটি ছাড়া সিস্টেম নিজের অবস্থা বলতে পারে না —
+  # #1868-এর মতো "মেইন লাল" ঘটনা কোন ইস্যুতে দায়ী তা লেবেলেই থাকা উচিত।
+  - {name: status:runway,     axis: claim, lifecycle: live, owner: ci, refs: 3,
+     note: "self_healing_reporter লেখে; claim-অক্ষে আরেকটি মান — deliberately project-level"}
+  - {name: repo:supremeai-public, axis: grouping, lifecycle: live, owner: ci, refs: 4,
+     note: "cross-repo ইস্যু কোন রিপো লক্ষ্য করে (self_healing_reporter)"}
   # risk
   - {name: "risk:*", axis: risk, lifecycle: live, owner: ci, value: true, admits_new: true,
      value_pattern: "^(?:risk):(?:patch|minor|major|low|medium|high|critical)$"}
@@ -179,9 +191,18 @@ labels:
 aliases:
   bug: type:bug
   enhancement: type:feature
-  maintenance: type:maintenance
+  maintenance: type:bug
   documentation: type:docs
   type:documentation: type:docs
+  area:backend: area:ci
+  area:frontend: area:ci
+  area:security: area:ci
+  area:mcp: area:ci
+  area:deploy: area:ci
+  area:intelligence: area:ci
+  area:architecture: area:ci
+  epic: type:feature
+  tech-debt: type:bug
   P1-major: P1-high
   queue:needs-fix: hold:needs-fix
   queue:ci-failed: hold:ci-failed

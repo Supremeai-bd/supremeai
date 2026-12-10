@@ -3,24 +3,20 @@
 > এই ফাইল `config/labels.yml` থেকে `scripts/ci/generate_label_policy.py` দিয়ে
 > তৈরি। হাতে বদলালে `--check` ব্যর্থ হবে। বদলাতে চাইলে SSOT বদলান।
 
-* মোট লেবেল: **65**
-* অবস্থা: dead **19** · live **41** · retired **5**
+* মোট লেবেল: **60**
+* অবস্থা: dead **15** · live **36** · missing **0** · retired **9**
 
 ## অক্ষ `area` — একাধিক বৈধ
 
-কোন সাবসিস্টেম।
+কোন সাবসিস্টেম। (বিকল্প axis — একাধিক বৈধ)
 
 | লেবেল | অবস্থা | কর্মী | নোট |
 |---|---|---|---|
-| `area:architecture` | live | human |  |
-| `area:backend` | live | human |  |
+| `area:backend` | retired | human |  |
 | `area:ci` | live | human |  |
-| `area:deploy` | live | human |  |
-| `area:frontend` | live | human |  |
-| `area:gateway` | live | human |  |
-| `area:intelligence` | live | human |  |
-| `area:mcp` | live | human |  |
-| `area:security` | dead | human |  |
+| `area:frontend` | retired | human |  |
+| `area:mcp` | retired | human |  |
+| `area:security` | retired | human | নিরাপত্তা এখন type:security-এ; area অক্ষে ডুপ্লিকেট রাখা মানে দুই সত্য |
 
 ## অক্ষ `bridge` — একাধিক বৈধ
 
@@ -28,7 +24,6 @@
 
 | লেবেল | অবস্থা | কর্মী | নোট |
 |---|---|---|---|
-| `bridge:landed` | dead | ci |  |
 | `bridge:queued` | dead | ci | issue_template_guard.LABEL_PASS-এ আছে, কিন্তু কেউ লেখে না |
 | `bridge:verified-submitter` | dead | ci |  |
 
@@ -40,6 +35,7 @@
 |---|---|---|---|
 | `status:claimed` | live | ci |  |
 | `status:in-progress` | dead | ci | claim_lease-এ ১৮টি কোড-রেফ; ১টি খোলা ইস্যুতে টিকে আছে |
+| `status:runway` | live | ci | self_healing_reporter লেখে; claim-অক্ষে আরেকটি মান — deliberately project-level |
 | `status:unclaimed` | live | ci |  |
 
 **নিষেধ `has-pr-implies-not-unclaimed`** — `has-pr` থাকলে `status:unclaimed` নিষিদ্ধ।
@@ -63,6 +59,7 @@ claim-এর সহায়ক নোট।
 | `group:*` | - | - | মানসহ |
 | `group:pipeline-failures` | live | ci |  |
 | `group:step-1` | live | ci |  |
+| `repo:supremeai-public` | live | ci | cross-repo ইস্যু কোন রিপো লক্ষ্য করে (self_healing_reporter) |
 
 ## অক্ষ `handoff` — একাধিক বৈধ
 
@@ -82,11 +79,9 @@ claim-এর সহায়ক নোট।
 | `type:blocker` | dead | human |  |
 | `type:bug` | live | human |  |
 | `type:discovery` | dead | human |  |
-| `type:docs` | live | human |  |
-| `type:epic` | live | human |  |
+| `type:docs` | live | human | এখনো কোনো ইস্যুতে ব্যবহৃত হয়নি, কিন্তু ৫টি alias আর টেমপ্লেট এটাই লেখে |
 | `type:feature` | live | human |  |
 | `type:ledger` | live | ci | claim/PR-অক্ষ থেকে বাদ — ledger ইস্যু কেউ claim করে না |
-| `type:maintenance` | live | human |  |
 | `type:platform-alert` | dead | ci |  |
 | `type:reliability` | dead | human |  |
 | `type:security` | live | human |  |
@@ -123,18 +118,18 @@ PR-এর ব্যর্থতা/অপেক্ষার অবস্থা (
 | `hold:merge-conflict` | live | ci |  |
 | `hold:needs-fix` | live | ci | ১৭টি কোড-রেফ — আসল ক্যানন |
 | `hold:owner-review` | live | ci |  |
-| `queue:batch-host` | dead | ci |  |
+| `queue:blocked` | live | ci | ২০২৬-১২-১০-এ SSOT থেকে তৈরি; আগে ১২টি কোড-রেফ ছিল কিন্তু লেবেলই ছিল না |
 | `queue:ci-failed` | retired | ci |  |
 | `queue:consolidated` | dead | ci |  |
 | `queue:merge-conflict` | retired | ci |  |
 | `queue:needs-fix` | retired | ci | ৬টি কোড-রেফ — কোড আপডেট না করে মোছা যাবে না |
 | `queue:needs-owner-review` | retired | ci |  |
+| `queue:needs-update` | live | ci | ২০২৬-১২-১০-এ SSOT থেকে তৈরি; আগে ৬টি কোড-রেফ ছিল কিন্তু লেবেলই ছিল না |
 | `queue:rank-1` | live | ci |  |
 | `queue:rank-2` | live | ci |  |
 | `queue:rank-3` | live | ci |  |
 | `queue:rank-4` | live | ci |  |
 | `queue:rank-5` | live | ci |  |
-| `queue:rank-6` | dead | ci |  |
 
 ## অক্ষ `risk` — একাধিক বৈধ
 
@@ -164,21 +159,30 @@ PR-এর ব্যর্থতা/অপেক্ষার অবস্থা (
 | `cross-repo-mirror` | live | ci |  |
 | `pipeline-failure` | live | ci |  |
 | `possible-duplicate` | dead | ci |  |
-| `vulnerability` | live | ci |  |
+| `vulnerability` | live | ci | rules_breaker ৩৩টি security-finding-এ লেখে (#3278); আগে লেবেলটাই তৈরি হয়নি |
 
 ## alias (একই অর্থে দুই নাম নিষিদ্ধ)
 
 | লেখা হয় | ক্যানন |
 |---|---|
+| `area:architecture` | `area:ci` |
+| `area:backend` | `area:ci` |
+| `area:deploy` | `area:ci` |
+| `area:frontend` | `area:ci` |
+| `area:intelligence` | `area:ci` |
+| `area:mcp` | `area:ci` |
+| `area:security` | `area:ci` |
 | `bug` | `type:bug` |
 | `documentation` | `type:docs` |
 | `enhancement` | `type:feature` |
-| `maintenance` | `type:maintenance` |
+| `epic` | `type:feature` |
+| `maintenance` | `type:bug` |
 | `p1-major` | `P1-high` |
 | `queue:ci-failed` | `hold:ci-failed` |
 | `queue:merge-conflict` | `hold:merge-conflict` |
 | `queue:needs-fix` | `hold:needs-fix` |
 | `queue:needs-owner-review` | `hold:owner-review` |
+| `tech-debt` | `type:bug` |
 | `type:documentation` | `type:docs` |
 
 ## অবসরপ্রাপ্ত লেবেল
@@ -186,6 +190,10 @@ PR-এর ব্যর্থতা/অপেক্ষার অবস্থা (
 | অবসর | উত্তরসূরি | কোড-রেফ |
 |---|---|---|
 | `P1-major` | `P1-high` | 4 |
+| `area:backend` | `area:ci` | 4 |
+| `area:frontend` | `area:ci` | 2 |
+| `area:mcp` | `area:ci` | 1 |
+| `area:security` | `area:ci` | 6 |
 | `queue:ci-failed` | `hold:ci-failed` | 6 |
 | `queue:merge-conflict` | `hold:merge-conflict` | 3 |
 | `queue:needs-fix` | `hold:needs-fix` | 6 |
@@ -197,8 +205,6 @@ PR-এর ব্যর্থতা/অপেক্ষার অবস্থা (
 |---|---|---|
 | `P0-critical` | 13 | ১৩টি কোড-রেফ — মোছা যাবে না, ব্যবহারযোগ্য করতে হবে |
 | `P3-low` | 10 |  |
-| `area:security` | 0 |  |
-| `bridge:landed` | 0 |  |
 | `bridge:queued` | 0 | issue_template_guard.LABEL_PASS-এ আছে, কিন্তু কেউ লেখে না |
 | `bridge:verified-submitter` | 0 |  |
 | `claim:expiry-note-pending` | 0 |  |
@@ -206,9 +212,7 @@ PR-এর ব্যর্থতা/অপেক্ষার অবস্থা (
 | `handoff:platform` | 0 |  |
 | `hold:fold-conflict` | 0 |  |
 | `possible-duplicate` | 0 |  |
-| `queue:batch-host` | 0 |  |
 | `queue:consolidated` | 0 |  |
-| `queue:rank-6` | 2 |  |
 | `status:in-progress` | 18 | claim_lease-এ ১৮টি কোড-রেফ; ১টি খোলা ইস্যুতে টিকে আছে |
 | `type:blocker` | 0 |  |
 | `type:discovery` | 0 |  |

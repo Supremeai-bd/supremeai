@@ -35,14 +35,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess  # nosec B404 - static list-argv gh invocation only
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from label_github_io import add_label, fetch_open_items, remove_label  # noqa: E402
 from label_invariant_guard import DEFAULT_REPO, Policy, evaluate  # noqa: E402
 
 DEFAULT_REASONS = {
@@ -107,23 +106,6 @@ def plan_changes(policy: Policy, items: list[dict], *, only: str | None = None) 
     return changes
 
 
-def read_items(repo: str) -> list[dict]:
-    cmd = ["gh", "api", "--paginate", f"repos/{repo}/issues?state=open&per_page=100"]
-    result = subprocess.run(cmd, capture_output=True, text=True, timeout=120, check=False)  # nosec B603
-    if result.returncode != 0:
-        raise RuntimeError(f"gh api failed: {result.stderr.strip()[:300]}")
-    items: list[dict] = []
-    for line in result.stdout.splitlines():
-        if not line.strip():
-            continue
-        parsed = json.loads(line)
-        for item in parsed if isinstance(parsed, list) else [parsed]:
-            if isinstance(item, dict) and "number" in item:
-                items.append({"number": item["number"],
-                              "labels": [label["name"] for label in item.get("labels") or []]})
-    return items
-
-
 def apply_change(change: Change, repo: str) -> None:
     """বাংলা: একটি পরিবর্তন লেখা — আগে যোগ, তারপর সরানো।
 
@@ -131,22 +113,9 @@ def apply_change(change: Change, repo: str) -> None:
     সরানোর ধাপ ব্যর্থ হলেও ইস্যু অসম্পূর্ণ তথ্যে আটকে থাকে না (fail-closed টাই ভালো)।
     """
     for name in change.add:
-        result = subprocess.run(  # nosec B603
-            ["gh", "api", "-X", "POST", f"repos/{repo}/issues/{change.number}/labels",
-             "-f", f"labels[]={name}"],
-            capture_output=True, text=True, timeout=60, check=False,
-        )
-        if result.returncode != 0:
-            raise RuntimeError(f"add {name} to #{change.number} failed: {result.stderr.strip()[:200]}")
+        add_label(repo, change.number, name)
     for name in change.remove:
-        result = subprocess.run(  # nosec B603
-            ["gh", "api", "-X", "DELETE",
-             f"repos/{repo}/issues/{change.number}/labels/{quote(name, safe='')}"],
-            capture_output=True, text=True, timeout=60, check=False,
-        )
-        # বাংলা: 404 = লেবেলটা ছিলই না — কাজ হয়ে গেছে, ব্যর্থতা নয়।
-        if result.returncode != 0 and "404" not in (result.stderr or ""):
-            raise RuntimeError(f"remove {name} from #{change.number} failed: {result.stderr.strip()[:200]}")
+        remove_label(repo, change.number, name)
 
 
 def run_self_test() -> int:
@@ -197,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         policy = Policy.load()
-        items = read_items(args.repo)
+        items = fetch_open_items(args.repo)
     except Exception as exc:  # noqa: BLE001 - CLI boundary: one honest message beats a traceback
         print(f"❌ {exc}", file=sys.stderr)
         return 2

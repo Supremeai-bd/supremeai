@@ -46,9 +46,9 @@ def test_rank_plan_assigns_positional_labels_and_status() -> None:
     plan = m.build_label_plan(entries, pr_labels)
     # rank = যোগ্য-এন্ট্রির ঘন অবস্থান — 7→rank-1, 9→কোনো rank নয় (needs-fix), 5→rank-2 (#1386)
     assert plan["set"][("supremeai", 7)] == ["bug", "queue:rank-1"]
-    assert plan["set"][("supremeai", 9)] == ["queue:needs-fix"]
+    assert plan["set"][("supremeai", 9)] == ["hold:needs-fix"]  # #2049: SSOT ক্যানন
     assert plan["set"][("supremeai-public", 5)] == ["queue:rank-2"]  # cross-repo
-    assert "queue:needs-fix" in plan["ensure_labels"]
+    assert "hold:needs-fix" in plan["ensure_labels"]
 
 
 def test_rank_plan_clears_stale_labels_and_keeps_others() -> None:
@@ -645,7 +645,7 @@ def test_needs_fix_never_holds_rank_slot_and_next_pr_is_promoted() -> None:
         ("supremeai", 1378): ["queue:rank-5"],
     }
     plan = m.build_label_plan(entries, pr_labels)
-    assert plan["set"][("supremeai", 1376)] == ["queue:needs-fix"]
+    assert plan["set"][("supremeai", 1376)] == ["hold:needs-fix"]  # #2049: SSOT ক্যানন
     assert plan["set"][("supremeai", 1378)] == ["queue:rank-4"]
     assert set(plan["set"]) == {("supremeai", 1376), ("supremeai", 1378)}  # rank 1-3 অপরিবর্তিত
 
@@ -931,7 +931,9 @@ def test_unavailable_live_state_keeps_existing_needs_fix_no_label_flapping(monke
     assert entries[0]["status"] == "needs-fix" and entries[0]["fix_note"] == m.AUTO_UNKNOWN_FIX_NOTE
     assert entries[1]["status"] == "open"
     plan = m.build_label_plan(entries, labels)
-    assert "queue:needs-fix" in plan["set"].get(("supremeai", 1), ["queue:needs-fix"])
+    # বাংলা (#2049): ফিল্ডে পুরনো `queue:needs-fix` থাকলে sync সেটা ক্যানন `hold:needs-fix`-এ
+    # রূপান্তর করে — তথ্য অটুট, retired নামটা আর টেকে না।
+    assert plan["set"].get(("supremeai", 1), ["hold:needs-fix"]) == ["hold:needs-fix"]
     assert not any(lbl.startswith("queue:rank-") for lbl in plan["set"].get(("supremeai", 1), []))
     assert m.effective_head(entries, "supremeai", labels) is entries[1]
 
