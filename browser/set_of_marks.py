@@ -44,7 +44,9 @@ INTERACTIVE_JS = """
     if (r.top > innerHeight || r.left > innerWidth) continue;
     const style = getComputedStyle(el);
     if (style.visibility === 'hidden' || style.display === 'none') continue;
-    const name = (el.getAttribute('aria-label') || el.innerText || el.value || '').trim();
+    const isTextEntry = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA';
+    const name = (el.getAttribute('aria-label') || el.getAttribute('placeholder') ||
+      (isTextEntry ? '' : el.innerText) || el.getAttribute('title') || '').trim();
     out.push({
       role: (el.getAttribute('role') || el.tagName.toLowerCase()),
       name: name.slice(0, 120),

@@ -85,14 +85,21 @@ async def test_hydrate_and_persist_roundtrip_through_context(vault):
     class FakeContext:
         def __init__(self):
             self.added = []
+        self.scripts = []
 
         def add_cookies(self, cookies):
             self.added.extend(cookies)
 
+        def add_init_script(self, script):
+            self.scripts.append(script)
+
         async def storage_state(self):
             return {
                 "cookies": [{"name": "sid", "value": SECRET_COOKIE, "domain": ".x.test"}],
-                "origins": [],
+                "origins": [{
+                    "origin": "https://example.test",
+                    "localStorage": [{"name": "theme", "value": "dark"}],
+                }],
             }
 
     ctx = FakeContext()
@@ -107,3 +114,36 @@ async def test_hydrate_and_persist_roundtrip_through_context(vault):
     fresh = FakeContext()
     assert await pp.hydrate_context(fresh, "carol", vault=vault) is True
     assert fresh.added[0]["value"] == SECRET_COOKIE
+    assert len(fresh.scripts) == 1
+    assert "https://example.test" in fresh.scripts[0]
+    assert "localStorage.setItem" in fresh.scripts[0]
+
+
+async def test_hydrate_restores_origin_scoped_storage_without_cookies(vault):
+    class FakeContext:
+        def __init__(self):
+            self.scripts = []
+
+        def add_init_script(self, script):
+            self.scripts.append(script)
+
+    pp.save_storage_state(
+        "dana",
+        {
+            "cookies": [],
+            "origins": [
+                {"origin": "https://app.example.test", "localStorage": [{"name": "theme", "value": "dark"}]},
+                {"origin": "https://user:secret@example.test", "localStorage": [{"name": "bad", "value": "x"}]},
+                {"origin": "https://example.test/path", "localStorage": [{"name": "bad-path", "value": "x"}]},
+            ],
+        },
+        vault=vault,
+    )
+    context = FakeContext()
+    assert await pp.hydrate_context(context, "dana", vault=vault) is True
+    assert len(context.scripts) == 1
+    script = context.scripts[0]
+    assert "https://app.example.test" in script
+    assert "https://user:secret@example.test" not in script
+    assert "https://example.test/path" not in script
+    assert "sessionStorage.getItem" in script  # imported state is not replayed over later edits
