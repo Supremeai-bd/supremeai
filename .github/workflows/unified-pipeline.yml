@@ -547,6 +547,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          fetch-depth: 0 # বাংলা: new-code budget-এর merge-base আর guard path-filter-এর `origin/main...HEAD`
           persist-credentials: false
       - name: Fail fast on merge conflicts
         if: github.event_name == 'pull_request'
@@ -571,6 +572,22 @@ jobs:
         run: python -m compileall -q gateway core browser scripts
       - name: Validate GitHub workflow semantics
         run: python scripts/ci/workflow_validity_guard.py --check
+      # বাংলা (PR run-data 2026-12-10): ১০০ PR রানে Tier-1 ব্যর্থতার ২২টি governance roster-এ — replay-তে
+      # ২১টিই এই দুই step-এ ধরা পড়ে (new-code budget একাই ১৭; বাকিগুলো stdlib, মোট ~১২s)। আগে ~২.১ মিনিটে
+      # ব্যর্থ হতো আর ততক্ষণে CodeQL/Tier 1 gate ~৪-৫ মিনিট রানটাইম পোড়াত; এখানে ব্যর্থ হলে সেগুলো শুরুই হয় না।
+      # governance (needs: fatal-gate) এগুলো আর দ্বিতীয়বার চালায় না (`--early skip`)।
+      - name: New-code budget (bloat stopped at the door)
+        # বাংলা (২০২৬-১২-০৯): queue-র Rank-1 wake PR branch-এ workflow_dispatch চালায় — আগে তখন budget
+        # চলতই না, তাই 336-লাইনের নতুন ফাইল (#2002) সবুজ দেখাত। PR branch-এর dispatch-এ base = default branch।
+        # base ref না পেলে guard exit 2 (fail-closed); push-এ (base নেই) skip।
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch))
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref || github.event.repository.default_branch }}
+        run: python scripts/ci/new_code_budget_guard.py --check
+      - name: Obvious-failure guards (architecture gaps, silent exceptions, guard inventory, SARIF perms)
+        env:
+          GITHUB_BASE_REF: ${{ github.base_ref || github.event.repository.default_branch }}
+        run: python scripts/ci/run_all_guards.py --fast --early only --jobs 4
 
   fast-gate:
     name: "Tier 1: Fast Safety Gate (<30s, cloud fallback)"
@@ -1813,27 +1830,11 @@ jobs:
           WORKER_PRODUCTION_URL: ${{ vars.WORKER_PRODUCTION_URL }}
           EDGE_WORKER_PRODUCTION_URL: ${{ vars.EDGE_WORKER_PRODUCTION_URL }}
         run: |
-          python scripts/ci/run_all_guards.py --fast --jobs 2
+          python scripts/ci/run_all_guards.py --fast --early skip --jobs 2  # বাংলা: early set fatal-gate-এ পাস করেছে
           printf '%s\n' '### Watchdog self-test diagnostics (simulated)' \
             '- Self-heal fixture: 1 of 400 subjects expanded to 400.' \
             '- Failure fixture: deepening unavailable; census may under-report.' \
             'These are fixtures; real watchdog warnings remain Actions annotations.' >> "$GITHUB_STEP_SUMMARY"
-
-      # বাংলা (audit 2026-12-07, Batch 4): line_budget_guard জানে-জানা ৭টি ফাইল
-      # দেখে; এটা **এই পরিবর্তনে নতুন যা যোগ হচ্ছে** তা দেখে — নতুন ফাইল > 300L,
-      # নতুন ফাংশন > 120L, আর monolith-এ net growth। roaster-এ শুধু --self-test
-      # চলে (hermetic), কারণ live --check-এর base ref দরকার — তাই এখানে আলাদা
-      # step। base ref না পেলে guard exit 2 (fail-closed) দেয়, তাই PR-এই চালানো
-      # নিরাপদ; push-এ (base নেই) চুপচাপ skip নয়, বরং skip করা হয়।
-      - name: New-code budget (bloat stopped at the door)
-        # বাংলা (২০২৬-১২-০৯): queue-র Rank-1 wake PR branch-এ workflow_dispatch চালায় — আগে তখন budget
-        # চলতই না, তাই 336-লাইনের নতুন ফাইল (#2002) সবুজ দেখাত। PR branch-এর dispatch-এ base = default branch।
-        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != format('refs/heads/{0}', github.event.repository.default_branch))
-        env:
-          GITHUB_BASE_REF: ${{ github.base_ref || github.event.repository.default_branch }}
-        run: |
-          git fetch --no-tags --depth=50 origin "$GITHUB_BASE_REF" || true
-          python scripts/ci/new_code_budget_guard.py --check
 
       - name: Detect Tower contract changes
         if: github.event_name == 'pull_request' || github.event_name == 'push'

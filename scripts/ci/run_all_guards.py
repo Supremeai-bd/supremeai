@@ -391,6 +391,8 @@ def main(argv: list[str] | None = None) -> int:
         help="number of parallel processes to run guards (default 1 for sequential)",
     )
     parser.add_argument("--list", action="store_true", help="print the selected commands")
+    parser.add_argument("--early", choices=("only", "skip"), default=None,
+                        help="CI split: only/skip run_guards.EARLY_CHECKS (fatal-gate runs them first)")
     parser.add_argument(
         "--no-path-filter",
         action="store_true",
@@ -434,6 +436,12 @@ def main(argv: list[str] | None = None) -> int:
     if is_pr_lane(os.environ):
         # বাংলা: PR-এ _INDEX.md ছোঁয়া বন্ধ — মার্জের পর main/ops-এ অটো-রিজেনারেট হয়।
         selected = [c for c in selected if "scripts/ops/generate_script_index.py" not in c]
+
+    if args.early:
+        import run_guards as _rg_early
+
+        selected = _rg_early.split_early(selected, args.early)
+        label += f" [early {args.early}]"
 
     if args.list:
         for cmd in selected:

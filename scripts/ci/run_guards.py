@@ -160,6 +160,24 @@ WATCH_PATHS: dict[str, tuple[str, ...]] = {
     "check_hardcoded_deployment_config.py": ("core/", "gateway/", "scripts/"),
 }
 
+# বাংলা (PR run-data 2026-12-10): ১০০ PR রানে Tier-1 ব্যর্থতার ২২টি governance roster-এ; replay-তে
+# ২১টিই new-code budget বা নিচের সস্তা stdlib check-এর (<10s) কোনো একটায় ধরা পড়ে। unified pipeline-এর
+# প্রথম ঢেউয়ে (`fatal-gate`, `--early only`) এগুলো চলে, তাই ব্যর্থ PR-এ Tier 1/CodeQL/Heavy শুরুই হয় না।
+# governance roster এগুলো বাদ দেয় (`--early skip`) — সে `needs: fatal-gate`, তাই একই রানে এগুলো পাস করেছে।
+EARLY_CHECKS = frozenset({
+    "scripts/ci/architecture_gap_guardian.py --check",
+    "scripts/ci/silent_exception_ratchet.py --check",
+    "scripts/ci/guard_inventory.py --check",
+    "scripts/ci/sarif_permission_guard.py --check",
+})
+
+
+def split_early(selected: list[list[str]], mode: str | None) -> list[list[str]]:
+    """mode=None → অপরিবর্তিত; "only" → শুধু EARLY_CHECKS; "skip" → বাকিগুলো (দুটো মিলে মূল তালিকা)।"""
+    if mode is None:
+        return selected
+    return [c for c in selected if (" ".join(c[1:]) in EARLY_CHECKS) == (mode == "only")]
+
 
 def _paths_for(cmd: list[str]) -> tuple[str, ...]:
     """roster entry-এর script name → watch paths; অজানা হলে ('',) = always-run।"""
