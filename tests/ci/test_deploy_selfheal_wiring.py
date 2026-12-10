@@ -16,6 +16,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 PIPELINE = ROOT / ".github" / "workflows" / "unified-pipeline.yml"
+from workflow_split_support import unified_jobs  # noqa: E402 — unified umbrella + _ci-*.yml অংশ (একই রান)
 DEPLOY = ROOT / ".github" / "workflows" / "_cd-deploy.yml"
 # বাংলা: rollback lane এখন reusable `_cd-rollback.yml` (`unified-pipeline.yml` → `cd-rollback` দিয়ে কল হয়)।
 ROLLBACK = ROOT / ".github" / "workflows" / "_cd-rollback.yml"
@@ -144,7 +145,7 @@ def test_rollback_dispatch_is_exclusive_lane() -> None:
     preflight/deploy/cleanup/mirror ইত্যাদি skip; rollback নিজস্ব concurrency group-এ (main push-এর
     পেছনে আটকে না, pending push-কেও cancel না করে); default `none` মানে সাধারণ রান।"""
     wf = _load(PIPELINE)
-    jobs = wf["jobs"]
+    jobs = unified_jobs()
     rollback_jobs = _load(ROLLBACK)["jobs"]
     inputs = wf[True]["workflow_dispatch"]["inputs"]
     assert inputs["rollback_service"]["default"] == "none"

@@ -20,6 +20,7 @@ QUEUE = ROOT / "config" / "pr_pipeline_queue.yaml"
 SCRIPT = ROOT / "scripts" / "ci" / "sync_pr_queue_labels.py"
 OPS = ROOT / ".github" / "workflows" / "ops-maintenance.yml"
 PIPELINE = ROOT / ".github" / "workflows" / "unified-pipeline.yml"
+from workflow_split_support import unified_jobs, unified_workflow  # noqa: E402 — unified umbrella + _ci-*.yml অংশ (একই রান)
 
 
 def _load_module():
@@ -372,8 +373,7 @@ def test_cli_labels_only_current_repo_even_when_held(monkeypatch):
 
 
 def test_rank_check_precedes_expensive_jobs_and_reuses_merge_selector():
-    import yaml
-    jobs = yaml.safe_load(PIPELINE.read_text())["jobs"]
+    jobs = unified_jobs()
     preflight = jobs["resolve-execution-tier"]
     check = next(s for s in preflight["steps"] if s.get("id") == "queue-check")
     assert "--live-queue" in check["run"] and "--labels-repo" in check["run"]
@@ -891,8 +891,7 @@ def test_wake_reruns_only_pull_request_runs(monkeypatch):
 
 
 def test_pipeline_wires_admin_precheck_queue_advance_and_bundle():
-    import yaml
-    jobs = yaml.safe_load(PIPELINE.read_text())["jobs"]
+    jobs = unified_jobs()
     steps = jobs["resolve-execution-tier"]["steps"]
     ids = [s.get("id") for s in steps]
     assert ids.index("admin-precheck") < ids.index("queue-check")
@@ -952,9 +951,8 @@ def test_pr_live_meta_failure_is_reported_not_silent(monkeypatch, capsys):
 
 def test_main_queue_refresh_never_commits_or_pushes_to_main():
     """বাংলা: main-refresh শুধু live queue চালাবে; persistence বিদ্যমান Auto-PR lane-এ।"""
-    import yaml
 
-    job = yaml.safe_load(PIPELINE.read_text())["jobs"]["auto-update-open-prs"]
+    job = unified_jobs()["auto-update-open-prs"]
     runs = "\n".join(step.get("run", "") for step in job["steps"])
     assert "git push" not in runs
     assert "git commit" not in runs
@@ -969,9 +967,8 @@ def test_main_queue_refresh_never_commits_or_pushes_to_main():
 
 def test_queue_persistence_stays_serialized_and_uses_authenticated_auto_pr():
     """বাংলা: queue-এর একক বিদ্যমান writer review/CI পেরোবে; credential store নয়।"""
-    import yaml
 
-    main = yaml.safe_load(PIPELINE.read_text())["jobs"]["auto-update-open-prs"]
+    main = unified_jobs()["auto-update-open-prs"]
     ops = nightly_workflow()["jobs"]["pr-queue-rank-sync"]
     # বাংলা: একই serial lock (skip-safe রূপ; queue_lock_support) — cancel-in-progress নয়।
     assert active_lock("auto-update-open-prs", main) == active_lock("pr-queue-rank-sync", ops) == (
@@ -1021,9 +1018,8 @@ def test_existing_queue_auto_pr_shell_handles_clean_and_dirty_tree(tmp_path, dir
 
 def test_queue_check_passes_event_action_through_env_not_shell_interpolation():
     """বাংলা: Actions context env-এ bind হয়; offline shell-ও একই trusted flow চালায়।"""
-    import yaml
 
-    jobs = yaml.safe_load(PIPELINE.read_text())["jobs"]
+    jobs = unified_jobs()
     step = next(s for s in jobs["resolve-execution-tier"]["steps"] if s.get("id") == "queue-check")
     assert step["if"] == "github.event_name == 'pull_request'"
     assert step["env"]["EVENT_ACTION"] == "${{ github.event.action }}"
@@ -1043,9 +1039,8 @@ def test_fix_push_cleanup_shell_respects_token_boundary(tmp_path, action, can_la
     """বাংলা: fix push-এ system-hold মুছে; fork/read-only বা অন্য action-এ remote edit নয়।"""
     import os
     import subprocess
-    import yaml
 
-    jobs = yaml.safe_load(PIPELINE.read_text())["jobs"]
+    jobs = unified_jobs()
     step = next(s for s in jobs["resolve-execution-tier"]["steps"] if s.get("id") == "queue-check")
     for name in ("python3", "gh"):
         tool = tmp_path / name
@@ -1074,7 +1069,7 @@ def test_rank1_completion_waker_tracks_canonical_workflow_name():
     """বাংলা: display-name literal drift হলে workflow_run কখনো wake করে না।"""
     import yaml
 
-    pipeline = yaml.safe_load(PIPELINE.read_text())
+    pipeline = unified_workflow()
     wake = yaml.safe_load((PIPELINE.parent / "pr-queue-controller.yml").read_text())
     trigger = wake.get("on", wake.get(True))["workflow_run"]
     assert trigger["workflows"] == [pipeline["name"]]
@@ -1394,7 +1389,7 @@ def test_completed_queue_refresh_reuses_trusted_engine_lock_and_bounded_landing_
     import yaml
 
     workflow = yaml.safe_load((PIPELINE.parent / "pr-queue-controller.yml").read_text())
-    unified = yaml.safe_load(PIPELINE.read_text())
+    unified = unified_workflow()
     ops = nightly_workflow()
     job = workflow["jobs"]["wake-rank1-if-skipped"]
     lock = active_lock("wake-rank1-if-skipped", job)

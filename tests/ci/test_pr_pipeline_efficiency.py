@@ -14,10 +14,11 @@ import yaml
 from scripts.ci import security_gate
 from scripts.ci import tiny_brain_pr_guard as guard
 from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
+from workflow_split_support import unified_jobs, unified_text  # noqa: E402 — unified umbrella + _ci-*.yml অংশ (একই রান)
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/unified-pipeline.yml"
-JOBS = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+JOBS = unified_jobs()
 
 
 def commands(job):
@@ -81,7 +82,7 @@ def test_codeql_is_mandatory_in_aggregate_and_landing_policy():
 
 def test_edge_gateway_has_one_owner_and_compatible_workers_types():
     assert "npm run typecheck" in commands("edge-gateway-gate")
-    assert "Typecheck and test Private Core Edge Gateway" not in WORKFLOW.read_text()
+    assert "Typecheck and test Private Core Edge Gateway" not in unified_text()
     assert any(s.get("with", {}).get("cache") == "npm" for s in JOBS["edge-gateway-gate"]["steps"]) or "npm ci" in commands("edge-gateway-gate")
     manifest = json.loads((ROOT / "infrastructure/edge-gateway/package.json").read_text())
     # বাংলা: Wrangler 4.170 changed its optional peer to types 5; pin the tested pair.
@@ -595,10 +596,8 @@ def test_main_refresh_can_disable_hidden_follower_drain(monkeypatch, suppress):
 def test_stale_base_refresh_lives_in_trusted_main_push_not_pr_context():
     """বাংলা (PR #1476): `pr_base_changed` হলে PR-context-এ update-branch নয় (read-only token-এ চুপচাপ
     ব্যর্থ, আর PAT দিলে PR-context-এ secret) — main push-এর auto-update (PAT) BEHIND rank-1 update করে।"""
-    import yaml
 
-    pipeline = ROOT / ".github" / "workflows" / "unified-pipeline.yml"
-    jobs = yaml.safe_load(pipeline.read_text(encoding="utf-8"))["jobs"]
+    jobs = unified_jobs()
     guard_run = next(s for s in jobs["ai-evaluate-and-approve"]["steps"] if s.get("id") == "guard")["run"]
     assert '"pr_base_changed"' in guard_run and '"update-branch"' not in guard_run
     for name, job in jobs.items():

@@ -10,6 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "ops"))
 import public_mirror_sync as pms
+from workflow_split_support import unified_text  # noqa: E402 — unified umbrella + _ci-*.yml অংশ (একই রান)
 
 
 def _git(repo: Path, *args: str) -> None:
@@ -199,8 +200,7 @@ def test_materialized_push_repairs_public_pointer_and_echo_is_noop(tmp_path, cap
 
 def test_main_job_hydrates_lfs_and_transport_fix_triggers_repair_push():
     """বাংলা মন্তব্য: regression test বিদ্যমান unified job-এই hydration ও repair wiring pin করে।"""
-    root = Path(__file__).resolve().parents[2]
-    workflow = (root / ".github/workflows/unified-pipeline.yml").read_text()
+    workflow = unified_text()
     job = workflow.split("\n  public-mirror-sync:", 1)[1].split("\n  sync-cross-repo-patches:", 1)[0]
     assert "lfs: true" in job
     assert "scripts/ops/public_mirror_sync.py$" in job
