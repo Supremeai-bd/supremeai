@@ -14,7 +14,7 @@ import tempfile
 import time
 import zipfile
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlsplit
@@ -349,7 +349,7 @@ class DisasterRecoveryAgent:
         Returns:
             BackupResult containing backup information
         """
-        start_time = datetime.utcnow()
+        start_time = datetime.now(UTC).replace(tzinfo=None)
         backup_id = f"backup_{int(start_time.timestamp())}_{os.urandom(4).hex()}"
         try:
             destination = self.durable_destination
@@ -397,7 +397,7 @@ class DisasterRecoveryAgent:
                         shutil.copyfileobj(source, output)
                     location = str(target)
                 result = BackupResult(backup_id, start_time, size_bytes, location, "success",
-                                      verification_hash, components, (datetime.utcnow() - start_time).total_seconds())
+                                      verification_hash, components, (datetime.now(UTC).replace(tzinfo=None) - start_time).total_seconds())
                 if destination and not location_override:
                     await self._publish_backup_metadata(result, work)
             await self._store_backup_result(result)
@@ -408,7 +408,7 @@ class DisasterRecoveryAgent:
             # বাংলা: provider/path/key/rawexception-এ secret থাকতে পারে; typeমাত্র লগ।
             logger.error(f"DR backup failed ({type(exc).__name__})")
             result = BackupResult(backup_id, start_time, 0, "", "failed", "", [],
-                                  (datetime.utcnow() - start_time).total_seconds())
+                                  (datetime.now(UTC).replace(tzinfo=None) - start_time).total_seconds())
             await self._store_backup_result(result)
             return result
 
@@ -429,7 +429,7 @@ class DisasterRecoveryAgent:
         Returns:
             RecoveryResult containing restoration information
         """
-        start_time = datetime.utcnow()
+        start_time = datetime.now(UTC).replace(tzinfo=None)
 
         materialized = None
         try:
@@ -471,7 +471,7 @@ class DisasterRecoveryAgent:
                         restored_components.append(component)
 
             # Record recovery completion
-            duration = (datetime.utcnow() - start_time).total_seconds()
+            duration = (datetime.now(UTC).replace(tzinfo=None) - start_time).total_seconds()
 
             recovery_result = RecoveryResult(
                 recovery_id=recovery_id,
@@ -502,7 +502,7 @@ class DisasterRecoveryAgent:
 
         except Exception as e:
             logger.error(f"DR recovery failed ({type(e).__name__})")
-            duration = (datetime.utcnow() - start_time).total_seconds()
+            duration = (datetime.now(UTC).replace(tzinfo=None) - start_time).total_seconds()
 
             recovery_result = RecoveryResult(
                 recovery_id=f"recovery_{int(start_time.timestamp())}_failed",
@@ -771,7 +771,7 @@ class DisasterRecoveryAgent:
 
             # Update with new information
             state.update(state_updates)
-            state["last_updated"] = datetime.utcnow().isoformat()
+            state["last_updated"] = datetime.now(UTC).replace(tzinfo=None).isoformat()
 
             await redis_manager.set(
                 self.system_state_key,
@@ -849,7 +849,7 @@ class DisasterRecoveryAgent:
                 count = len(archive.namelist())
             return {"backup_id": backup_id, "status": "verified", "hash_match": True,
                     "structure_valid": True, "file_count": count, "size_match": True,
-                    "timestamp": datetime.utcnow().isoformat()}
+                    "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat()}
         except Exception as exc:
             logger.error(f"DR verification failed ({type(exc).__name__})")
             return {"backup_id": backup_id, "status": "corrupted", "hash_match": False,

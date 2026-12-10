@@ -23,7 +23,10 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TOPOLOGY = REPO_ROOT / "core" / "config" / "service_topology.yaml"
 REGISTRY = REPO_ROOT / "config" / "service_registry.yaml"
-PIPELINE = REPO_ROOT / ".github" / "workflows" / "unified-pipeline.yml"
+# বাংলা (অডিট ২০২৬-১২-০৯): deploy mesh এখন reusable workflow-এ (#2019) —
+# `deploy-cloudflare`/`deploy-vercel` `unified-pipeline.yml`-এ আর নেই,
+# ফলে এই টেস্টগুলো KeyError-এ ফেল করত এবং proxy-deploy সুরক্ষা অন্ধ ছিল।
+PIPELINE = REPO_ROOT / ".github" / "workflows" / "_cd-deploy.yml"
 
 
 def _services(path: Path) -> dict:

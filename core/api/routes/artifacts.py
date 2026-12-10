@@ -10,7 +10,7 @@ import asyncio
 from enum import StrEnum
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
 
@@ -95,6 +95,10 @@ class ArtifactResponse(BaseModel):
     is_pinned: bool
     created_at: str
     updated_at: str
+    # REAL-PREVIEW (2026-12-09): প্রতিটি artifact-এর সাথেই রান-যোগ্য প্রিভিউ URL
+    # ফেরত দিই — ফ্রন্টএন্ড আলাদা কোনো কল ছাড়াই "▶ Live preview" খুলতে পারে।
+    preview_url: str | None = None
+    studio_url: str | None = None
 
 
 class ArtifactListItem(BaseModel):
@@ -141,12 +145,98 @@ async def _get_owned_artifact(
     return record
 
 
+
+
+def _artifact_files(artifact_type: str, title: str, content: str) -> list[Any]:
+    """Artifact → preview project files (type-aware).
+
+    বাংলা: HTML/SVG অক্ষত থাকে; React-এর ক্ষেত্রে সংরক্ষিত কোডটাই ``App`` —
+    না থাকলে Vite-Calibers entry scaffold তৈরি হয়। ``code`` ধরনের হলে generic
+    React wrapper (ইউজার কোড ``App`` হিসেবে ধরে নেওয়া হয়)।
+    """
+    from core.services.live_preview import PreviewFile
+
+    lower = content.lstrip().lower()
+    if artifact_type == "html" or lower.startswith(("<!doctype html", "<html")):
+        return [PreviewFile(path="index.html", content=content)]
+    if artifact_type == "svg":
+        return [
+            PreviewFile(path="index.html", content='<!DOCTYPE html><html><body style="margin:0"></body></html>'),
+            PreviewFile(
+                path="src/main.tsx",
+                content=(
+                    "document.body.insertAdjacentHTML('afterbegin', "
+                    f"{content!r});"
+                ),
+            ),
+        ]
+    entry = (
+        "import React from 'react';\n"
+        "import { createRoot } from 'react-dom/client';\n"
+        "import App from './App';\n"
+        "import './index.css';\n"
+        "createRoot(document.getElementById('root')!).render("
+        "<React.StrictMode><App /></React.StrictMode>);\n"
+    )
+    return [
+        PreviewFile(
+            path="index.html",
+            content='<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" />'
+            f"<title>{title}</title></head><body><div id=\"root\"></div></body></html>",
+        ),
+        PreviewFile(path="src/main.tsx", content=entry),
+        PreviewFile(path="src/App.tsx", content=content),
+        PreviewFile(path="src/index.css", content="/* artifact preview */\n"),
+    ]
+
+
+async def _attach_preview_urls(
+    rows: list[dict[str, Any]], request: Request, user: dict
+) -> list[dict[str, Any]]:
+    """বিল্ড-যোগ্য artifact-এ preview/studio URL জুড়ে দিই (fail-open, কখনো 500 নয়)।
+
+    বাংলা: প্রিভিউ বিল্ড ব্যর্থ হলে (যেমন সিনট্যাক্স ভুল) artifact API তবু কাজ
+    করবে — শুধু URL-গুলো None থাকবে; ভুলটা preview endpoint-এ 422 হিসেবে দেখাবে।
+    """
+    from core.services.live_preview import PreviewBuildError, build_preview
+    from core.services.live_preview_store import live_preview_store
+
+    owner = user.get("sub") or user.get("user_id")
+    base = str(request.base_url).rstrip("/")
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        enriched = dict(row)
+        enriched.setdefault("preview_url", None)
+        enriched.setdefault("studio_url", None)
+        if row.get("artifact_type") in ("html", "react", "svg", "mermaid"):
+            try:
+                files = _artifact_files(row["artifact_type"], row.get("title") or "Artifact", row.get("content") or "")
+                built = build_preview(files, title=row.get("title") or "Artifact")
+            except PreviewBuildError as exc:
+                logger.info("Artifact %s is not previewable yet: %s", row.get("id"), exc)
+            else:
+                entry = live_preview_store.put(
+                    title=row.get("title") or "Artifact",
+                    html=built.html,
+                    files=built.files,
+                    external_deps=built.external_deps,
+                    warnings=built.warnings,
+                    owner=owner,
+                    sources={f.path: f.content for f in files if isinstance(f.content, str)},
+                )
+                enriched["preview_url"] = f"{base}/api/v1/preview/p/{entry.preview_id}"
+                enriched["studio_url"] = f"{base}/api/v1/preview/p/{entry.preview_id}/studio"
+        out.append(enriched)
+    return out
+
+
 # ---------- Routes ----------
 
 
 @router.post("/", response_model=ArtifactResponse)
 async def create_artifact(
     payload: ArtifactCreate,
+    request: Request,
     user: dict = Depends(get_current_user_token),
 ):
     """Create a new artifact.
@@ -178,7 +268,8 @@ async def create_artifact(
 
         logger.info(f"Artifact created: {response.data[0]['id']} (type={payload.artifact_type})")
 
-        return ArtifactResponse(**response.data[0])
+        enriched = (await _attach_preview_urls([response.data[0]], request, user))[0]
+        return ArtifactResponse(**enriched)
     except HTTPException:
         raise
     except Exception as e:
@@ -221,6 +312,7 @@ async def list_artifacts_by_conversation(
 @router.get("/{artifact_id}", response_model=ArtifactResponse)
 async def get_artifact(
     artifact_id: str,
+    request: Request,
     user: dict = Depends(get_current_user_token),
 ):
     """Retrieve a single artifact by its ID."""
@@ -228,7 +320,8 @@ async def get_artifact(
 
     try:
         record = await _get_owned_artifact(artifact_id, user_id, select_cols="*")
-        return ArtifactResponse(**record)
+        enriched = (await _attach_preview_urls([record], request, user))[0]
+        return ArtifactResponse(**enriched)
     except HTTPException:
         raise
     except Exception as e:
@@ -240,6 +333,7 @@ async def get_artifact(
 async def update_artifact(
     artifact_id: str,
     payload: ArtifactUpdate,
+    request: Request,
     user: dict = Depends(get_current_user_token),
 ):
     """Update an artifact's content, title, type, or pin status.
@@ -279,7 +373,8 @@ async def update_artifact(
 
         logger.info(f"Artifact updated: {artifact_id} -> version {current_version + 1}")
 
-        return ArtifactResponse(**response.data[0])
+        enriched = (await _attach_preview_urls([response.data[0]], request, user))[0]
+        return ArtifactResponse(**enriched)
     except HTTPException:
         raise
     except Exception as e:

@@ -100,6 +100,12 @@ GUARDS: list[list[str]] = [
     # Architecture reachability from live entrypoints (import-graph, not a list).
     ["python", "scripts/ci/architecture_gap_guardian.py", "--self-test"],
     ["python", "scripts/ci/architecture_gap_guardian.py", "--check"],
+    # অডিট ২০২৬-১২-০৯ (P0-১): তিন ম্যানিফেস্টের সমতা + অঘোষিত আমদানির র্যাচেট।
+    # প্রোডাকশন ইমেজ শুধু core/requirements.lock ইনস্টল করে; pyproject-এ ঘোষিত
+    # ৪৫টি ডিপ সেখানে না থাকায় ইমেজে ফিচার হারিয়েছিল (৩টি রাউটার নীরবে ড্রপ)।
+    # এই গার্ড ফাঁকটা আর বাড়তে দেবে না — ঋণ কেবল কমতে পারে।
+    ["python", "scripts/ci/manifest_parity_guard.py", "--self-test"],
+    ["python", "scripts/ci/manifest_parity_guard.py", "--check"],
     ["python", "scripts/ci/radar_index_freshness_guard.py", "--check"],
     ["python", "scripts/ci/verdict_plane_age_guard.py", "--self-test"],
     ["python", "scripts/agents/check_loop_contract_parity.py"],
@@ -262,6 +268,12 @@ GUARDS: list[list[str]] = [
     # the Tier-1 job installs requirements-dev.txt; `--allow-missing-engine` is
     # deliberately NOT passed here (fail-closed: no engine => exit 2, not green).
     ["python", "scripts/ci/import_contract_guard.py", "--check"],
+    # Audit 2026-12-09 (P1-5): the same module is imported under several names
+    # (`core.database.x` / `database.x`), and 187+ try-blocks swallow the failure
+    # with `except Exception` — so a broken short-name import shows up as a
+    # silently degraded feature, never an error. The baseline ratchets the
+    # current inventory; any NEW offender fails.
+    ["python", "scripts/ci/import_namespace_guard.py", "--check"],
     ["python", "scripts/ci/line_budget_guard.py", "--self-test"],
     # Audit 2026-12-07 (Batch 4): file budgets cover KNOWN hotspots; this covers
     # code being ADDED right now. Self-test in the roster (hermetic fixtures);

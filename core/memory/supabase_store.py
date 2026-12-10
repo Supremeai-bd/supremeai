@@ -344,7 +344,7 @@ class SupabaseStore(SQLiteMemoryStore):
 
     async def save_learned_fact_async(self, fact: dict) -> None:
         """Async version of save_learned_fact for non-blocking writes."""
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
         await loop.run_in_executor(None, self.save_learned_fact, fact)
 
     def search_facts(self, query: str) -> list:

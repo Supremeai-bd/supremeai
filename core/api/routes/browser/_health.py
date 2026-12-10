@@ -16,7 +16,7 @@ The capability probes it reports were already best-effort/try-except safe
 preserved verbatim.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 
 from fastapi import APIRouter
 
@@ -86,7 +86,7 @@ async def browser_service_health():
     health_status = {
         "service": "browser-integration",
         "status": "healthy",
-        "timestamp": datetime.utcnow().isoformat(),
+        "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         "capabilities": [],
     }
 

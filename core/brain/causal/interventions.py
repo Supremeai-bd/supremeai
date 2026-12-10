@@ -5,7 +5,7 @@ Logs system/agent interventions (deployments, config changes, scaling) to serve 
 """
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from enum import Enum
 from typing import Any
 
@@ -51,7 +51,7 @@ class InterventionTracker:
         self, service: str, time_window_hours: int = 72
     ) -> list[Intervention]:
         """Find natural experiment data points for causal analysis."""
-        cutoff = datetime.utcnow() - timedelta(hours=time_window_hours)
+        cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=time_window_hours)
         return [
             i for i in self.interventions if i.target_service == service and i.timestamp > cutoff
         ]

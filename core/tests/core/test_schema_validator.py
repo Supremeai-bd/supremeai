@@ -10,7 +10,10 @@ from pydantic import BaseModel
 from core.schema_validator import SchemaValidationError, SchemaValidator
 
 
-class TestModel(BaseModel):
+# বাংলা (P1-১): নাম ছিল `TestModel` → pytest এটাকে টেস্ট-ক্লাস ভেবে
+# কনফিগার করতে যেত, `__init__` পেয়ে PytestCollectionWarning দিত (কড়া
+# filterwarnings-এ সেটি এখন collection error)। এটি ফিক্সচার-মডেল, টেস্ট নয়।
+class SampleModel(BaseModel):
     name: str
     age: int
 
@@ -23,7 +26,7 @@ class NestedModel(BaseModel):
 @pytest.fixture
 def validator():
     v = SchemaValidator()
-    v.register("test", TestModel)
+    v.register("test", SampleModel)
     v.register("nested", NestedModel)
     return v
 

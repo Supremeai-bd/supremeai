@@ -47,3 +47,7 @@ stripe>=8.0.0
 # core/byoc/cloud_connector.py GCP service-account validation-এর জন্য সরাসরি
 # import করে (#1754 defect 2: আগে অঘোষিত থাকায় module import-ই ভেঙে যেত)।
 google-auth>=2.29.0
+# বাংলা (অডিট ২০২৬-১২-০৯, P0-৬): CI প্রতিটি জবে `pytest-timeout` আলাদা করে
+# pip-install করত, কিন্তু lock-এ কখনো ছিল না — ফলে সেটিং (`timeout = 300`) কোনো
+# ইমেজে সক্রিয় হতো না এবং যেকোনো hang CI-র ৬০ মিনিট বাজেট খেত। এখন ঘোষিত।
+pytest-timeout>=2.3.0

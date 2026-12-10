@@ -55,7 +55,12 @@ class SupremeContextMiddleware(BaseHTTPMiddleware):
 
                 response.headers["X-Correlation-ID"] = correlation_id
                 response.headers["X-Content-Type-Options"] = "nosniff"
-                response.headers["X-Frame-Options"] = "DENY"
+                # বাংলা: policy-owned পাবলিক surface (live preview / artifact /
+                # render proxy) নিজের frame-নীতি ঠিক করে — সেটা চাপা দেব না।
+                from core.middleware.security import response_owns_security_policy
+
+                if not response_owns_security_policy(request.url.path):
+                    response.headers["X-Frame-Options"] = "DENY"
                 response.headers["Strict-Transport-Security"] = (
                     "max-age=31536000; includeSubDomains"
                 )

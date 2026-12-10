@@ -964,7 +964,34 @@ jobs:
       - name: Run Full Unit & Component Guard Battery
         run: |
           echo "Running the isolated GitHub Ubuntu verification battery (Priority 3)..."
-          python -m pytest "@config/ci/pr-battery.args" -n auto --dist worksteal
+          python -m pytest "@config/ci/pr-battery.args" -n auto --dist worksteal \
+            --cov=core --cov-config=core/.coveragerc --cov-report= --cov-report=json:/tmp/pr-coverage.json
+
+      # বাংলা (অডিট ২০২৬-১২-০৯, P1-৬): আগে `--cov` শুধু nightly-তে চলত, তাই কভারেজ
+      # রিগ্রেশন PR-এ ধরা পড়ত না — পরদিন সকালে nightly-তে পড়ত। এখন PR-লেনেই মাপা হয়
+      # এবং গেট চলে, কিন্তু **pr-lane প্রোফাইলে**: nightly-র ফ্লোর (critical 76 /
+      # important 59) সাপ্তাহিক union-এ (~৮৬k টেস্ট) মাপা, ওই ফ্লোর PR-বattery-তে
+      # প্রতি রানেই লাল হত (মাপা: 33.38 / 24.87) — অর্থাৎ গেটটি থাকত, কিন্তু কখনো
+      # পাস করত না, ফলে চালু-করা আর না-করার পার্থক্য শূন্য। `pr_lane` ফ্লোর মাপা
+      # মানের সামান্য নিচে, তাই আসল রিগ্রেশন লাল হয়; আর nightly তার নিজের উঁচু ফ্লোরই রাখে।
+      - name: Coverage gate (PR lane — floors measured on this battery)
+        if: always()
+        run: |
+          set -uo pipefail
+          if [ ! -f /tmp/pr-coverage.json ]; then
+            echo "::error::no /tmp/pr-coverage.json — the battery step did not produce coverage"
+            exit 1
+          fi
+          python scripts/ci/coverage_quality_gate.py /tmp/pr-coverage.json scripts/ci/coverage_policy.yaml \
+            --profile pr-lane --tiers overall,critical,important 2>&1 | tee /tmp/pr-coverage-gate.txt
+          rc="${PIPESTATUS[0]}"
+          {
+            echo "### 🧪 Coverage quality gate (PR lane)"
+            echo '```'
+            grep -E "Coverage|coverage|tier|Gate|Profile" /tmp/pr-coverage-gate.txt | head -n 30
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
 
       # বাংলা (Task 9 Phase 0, issue #1872): local tier-এর একই Phase 0 গার্ড (fallback)।
       - name: Import-time ratchet + contract fuzz (Phase 0)

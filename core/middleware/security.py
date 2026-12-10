@@ -83,6 +83,35 @@ DANGEROUS_PATTERNS = [
 ]
 
 
+# বাংলা মন্তব্য (REAL-PREVIEW, 2026-12-09): এই পাথগুলোর response নিজের
+# কঠোর ``Content-Security-Policy`` ও ``X-Frame-Options`` ঠিক করে দেয়
+# (sandbox-token preview, render-proxy, mermaid/react artifact preview)।
+# রুট-লেভেল বেসলাইন ওগুলোকে overwrite করলে (DENY + নিজের CSP) প্রিভিউ iframe-এ
+# সাদা-স্ক্রিন হতো — তাই সেখানে baseline শুধু *অনুপস্থিত* হেডার যোগ করে,
+# বিদ্যমান (রুট-নির্ধারিত) পলিসি অক্ষত রাখে। বলে রাখি: এই middleware-টি auth/
+# rate-limit-এর *ভেতরের* লেয়ার, তাই bypass করে আসা কোনো 401/403/429 এখানে
+# পৌঁছায় না — তাদের DENY বেসলাইন অপরিবর্তিত থাকে।
+#
+# একই নীতি SupremeContextMiddleware-এর জন্যও দরকার: সেটি (outer layer) সব
+# response-এ জোর করে X-Frame-Options: DENY বসায় — তাই এই একক predicate-ই
+# two-layer SSOT, কপি নয় (Policy-owned surfaces — এক জায়গায় ঘোষিত)।
+_POLICY_OWNED_PREFIXES: tuple[str, ...] = (
+    "/api/v1/preview/p/",  # live preview (user-code sandbox document)
+    "/api/v1/preview/demo",  # built-in runnable demos (same sandbox doc)
+    "/api/artifacts/",  # legacy mermaid/react/html artifact preview
+    "/render",  # in-app browser render proxy
+    # বাংলা: dev ল্যাব-পেজ (scripts/dev/live_preview_server.py) নিজেই ফ্রেম-হোস্ট —
+    # baseline DENY + নিজের CSP চাপালে ডেমো-iframe-গুলো ব্লক হতো। প্রোডাকশনে
+    # এই রুট রেজিস্টারই হয় না, তাই predicate-টি সেখানে নিষ্ক্রিয়।
+    "/preview-lab",
+)
+
+
+def response_owns_security_policy(path: str) -> bool:
+    """True ⇒ response নিজেই CSP/frame পলিসি ঠিক করেছে; baseline overwrite করবে না।"""
+    return any(path.startswith(prefix) for prefix in _POLICY_OWNED_PREFIXES)
+
+
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     """Add security headers to all responses."""
 
@@ -90,7 +119,12 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
 
         # Add security headers
+        preserve = response_owns_security_policy(request.url.path)
         for header, value in SECURITY_HEADERS.items():
+            if preserve and header in ("Content-Security-Policy", "X-Frame-Options"):
+                if header not in response.headers:
+                    response.headers[header] = value
+                continue
             response.headers[header] = value
 
         # Remove server signature

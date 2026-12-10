@@ -13,7 +13,7 @@ Bengali:
 import asyncio
 import random
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from enum import Enum
 
 from core.monitoring.logging_config import logger
@@ -76,7 +76,7 @@ class ImpactSimulator:
         """
         Simulate a service failure and predict its impact.
         """
-        start_time = datetime.utcnow()
+        start_time = datetime.now(UTC).replace(tzinfo=None)
         logger.info(f"Starting service failure simulation for {service_id}, type: {failure_type}")
 
         # Get current topology
@@ -109,7 +109,7 @@ class ImpactSimulator:
         # Calculate confidence score based on data availability
         confidence_score = self._calculate_confidence_score(topology, impact_analysis)
 
-        end_time = datetime.utcnow()
+        end_time = datetime.now(UTC).replace(tzinfo=None)
         duration = (end_time - start_time).total_seconds()
 
         result = SimulationResult(
@@ -136,7 +136,7 @@ class ImpactSimulator:
         """
         Simulate a traffic spike and predict its impact.
         """
-        start_time = datetime.utcnow()
+        start_time = datetime.now(UTC).replace(tzinfo=None)
         logger.info(f"Starting traffic spike simulation for {service_id}, multiplier: {multiplier}")
 
         # Get current topology
@@ -181,7 +181,7 @@ class ImpactSimulator:
         # Calculate confidence score
         confidence_score = self._calculate_confidence_score(topology, impact_analysis)
 
-        end_time = datetime.utcnow()
+        end_time = datetime.now(UTC).replace(tzinfo=None)
         duration = (end_time - start_time).total_seconds()
 
         result = SimulationResult(
@@ -507,7 +507,7 @@ class ImpactSimulator:
         """
         Generate a report of recent simulations.
         """
-        cutoff_date = datetime.utcnow() - timedelta(days=days_back)
+        cutoff_date = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days_back)
 
         recent_sims = [
             sim
@@ -544,7 +544,7 @@ class ImpactSimulator:
 
         return {
             "report_period_days": days_back,
-            "generated_at": datetime.utcnow().isoformat(),
+            "generated_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
             "statistics": stats,
             "recent_simulations": recent_sims[-10:],  # Last 10 simulations
         }

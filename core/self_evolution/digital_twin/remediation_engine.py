@@ -13,7 +13,7 @@ Bengali:
 import asyncio
 import time
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Any
 
@@ -312,7 +312,7 @@ class RemediationEngine:
         confidence_score: float,
     ) -> RemediationPlan:
         """Create a remediation plan based on the detected issue."""
-        plan_id = f"remed_{int(datetime.utcnow().timestamp())}_{hash(issue_description) % 10000}"
+        plan_id = f"remed_{int(datetime.now(UTC).replace(tzinfo=None).timestamp())}_{hash(issue_description) % 10000}"
 
         # Determine appropriate actions based on impact and affected services
         actions = self._determine_remediation_actions(
@@ -324,7 +324,7 @@ class RemediationEngine:
 
         plan = RemediationPlan(
             id=plan_id,
-            issue_detected_at=datetime.utcnow().isoformat(),
+            issue_detected_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
             issue_description=issue_description,
             affected_services=affected_services,
             predicted_impact=predicted_impact,
@@ -332,7 +332,7 @@ class RemediationEngine:
             confidence_score=confidence_score,
             estimated_recovery_time_minutes=est_recovery_time,
             rollback_possible=self._can_rollback_issue(issue_description),
-            created_at=datetime.utcnow().isoformat(),
+            created_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
         )
 
         self.active_plans[plan_id] = plan
@@ -445,7 +445,7 @@ class RemediationEngine:
     ) -> RemediationExecution:
         """Execute a single remediation action."""
         start_time = time.time()
-        executed_at = datetime.utcnow().isoformat()
+        executed_at = datetime.now(UTC).replace(tzinfo=None).isoformat()
 
         success = False
         error_message = None
@@ -591,7 +591,7 @@ class RemediationEngine:
         self, service_id: str, action: RemediationAction
     ) -> RemediationExecution:
         """Manually trigger a specific remediation action."""
-        plan_id = f"manual_{int(datetime.utcnow().timestamp())}"
+        plan_id = f"manual_{int(datetime.now(UTC).replace(tzinfo=None).timestamp())}"
 
         # Create a temporary plan-like execution
         execution = await self._execute_single_action(plan_id, action)

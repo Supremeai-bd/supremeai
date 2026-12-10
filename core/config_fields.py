@@ -529,6 +529,16 @@ class SettingsFieldsMixin:
             # AUD-2.1: "/api/v1/markdown" removed from public paths — the markdown
             # export/search surface now requires authentication (router-level guard).
             "/api/config/public",
+            # REAL-PREVIEW (2026-12-09): লাইভ-প্রিভিউ সাপোর্ট পাথ।
+            #   • ``/api/v1/preview/p`` — capability-token রেন্ডার/স্টুডিও/zip;
+            #     iframe Authorization হেডার পাঠাতে পারে না, তাই auth exempt।
+            #     নিরাপত্তা token-এ (128-bit, TTL, no-store) ও CSP ``sandbox``-এ।
+            #   • ``/demo`` (ডেমো গ্যালারি) — read-only, কোনো ইউজার-ডেটা নেই।
+            # ⚠️ ইচ্ছাকৃতভাবে *কেবল এই দুটো* exempt — ``/api/v1/preview`` (list/
+            # delete) ও ``/api/v1/preview/from-artifact`` JWT-গেটেডই থাকে
+            # (auth-বিহীন কেউ অন্যের প্রিভিউ তালিকা/মুছে ফেলতে পারবে না)।
+            "/api/v1/preview/p",
+            "/api/v1/preview/demo",
             # বাংলা মন্তব্য (ROOT-CAUSE FIX): "/api/task/stream" ও
             # "/api/preferences/default/stream" আগে এখানে (public paths) ছিল,
             # অথচ দুটো রুটই router/route-level dependencies=[Depends(get_current_user_token)]

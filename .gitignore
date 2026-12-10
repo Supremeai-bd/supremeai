@@ -157,6 +157,7 @@ lint-results.json
 !frontend/knip-baseline.json
 !config/ci/full-suite-baseline.json
 !config/ci/import-time-baseline.json
+!config/ci/undeclared-deps-baseline.json
 awaits_to_fix.json
 
 # ------------------------------------------------------------------------------
