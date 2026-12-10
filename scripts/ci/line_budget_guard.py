@@ -58,7 +58,8 @@ BUDGETS: dict[str, int] = {
     "core/database/supabase_client.py": 495,
     # বাংলা: route বডি src/http/*_routes.ts-এ (auth/CORS gate + /sse·/messages·/mcp session
     # টেবিল এখানেই) — 1773 → 862 (shrink-only ratchet)।
-    "infrastructure/mcp-control-plane/src/http_server.ts": 862,
+    # #2091: caller-resolution/auth প্রিমিটিভ src/http/auth.ts-এ সরানোর পর 862 → 827।
+    "infrastructure/mcp-control-plane/src/http_server.ts": 827,
 }
 
 def check_budgets() -> list[str]:
