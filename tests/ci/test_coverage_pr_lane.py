@@ -175,7 +175,8 @@ def test_tier2_battery_measures_coverage_and_runs_the_gate() -> None:
     gate_step = next(
         s for s in job["steps"] if "coverage_quality_gate.py" in s.get("run", "")
     )
-    assert gate_step.get("if") == "always()", (
+    # বাংলা (P5): coverage battery-shard-এই মাপা হয়, তাই gate-ও সেখানে — battery ব্যর্থ হলেও (always) চলে
+    assert gate_step.get("if") == "always() && matrix.shard == 'battery'", (
         "বattery ব্যর্থ হলেও কভারেজ-সংকেত দেখা উচিত — নাহলে দুই সংকেত মিশে যায়"
     )
 

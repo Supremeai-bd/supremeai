@@ -44,7 +44,13 @@ class FakeApi:
         if endpoint == f"repos/{REPO}/git/ref/heads/main":
             return {"object": {"sha": MAIN}}
         if "/actions/workflows/" in endpoint:
-            return {"workflow_runs": [{"id": 7}]} if self.runs else {"workflow_runs": []}
+            status = (self.runs.get("statuses") or ["completed"])[0]
+            return {"workflow_runs": [{"id": 7, "status": status}]} if self.runs else {"workflow_runs": []}
+        if endpoint == f"repos/{REPO}/actions/runs/7":
+            statuses = self.runs.get("statuses") or ["completed"]
+            if len(statuses) > 1:
+                statuses.pop(0)
+            return {"id": 7, "status": statuses[0]}
         if endpoint.endswith("/jobs?per_page=100"):
             return {"jobs": self.runs.get("jobs", [])}
         raise AssertionError(endpoint)
@@ -98,12 +104,62 @@ def test_fold_conflict_keeps_the_pr_open_for_its_own_approval():
     assert not [p for _, p in api.writes("PATCH") if p == {"state": "closed"}]
 
 
+VERIFIED = {"id": 70, "name": "PR Verification", "status": "completed", "conclusion": "success"}
+
+
 def test_owner_approval_releases_hold_and_reruns_landing():
     api = FakeApi([_pr(5, [oa.NEEDS_OWNER_REVIEW])],
-                  runs={"jobs": [{"id": 77, "name": oa.LANDING_JOB, "status": "completed"}]})
+                  runs={"jobs": [VERIFIED, {"id": 77, "name": oa.LANDING_JOB, "status": "completed",
+                                            "conclusion": "success"}]})
     assert oa.approved(REPO, 5, "ziaulhaquezia01", api=api) == {"released": True, "action": "rerun_landing"}
     assert (f"repos/{REPO}/issues/5/labels/hold%3Aowner-review", None) in api.writes("DELETE")
     assert (f"repos/{REPO}/actions/jobs/77/rerun", None) in api.writes("POST")
+    assert (f"repos/{REPO}/actions/runs/7/rerun", None) not in api.writes("POST")  # বাংলা: full rerun নয়
+
+
+def test_approval_while_the_hold_run_is_still_finishing_waits_then_reruns_only_landing(monkeypatch):
+    """বাংলা (#2050, ২০২৬-১২-১০): hold-এর ৩০ সেকেন্ড পরে Approve — warning-summary তখনো চলছিল, job rerun
+    প্রত্যাখ্যাত হয়ে `await_next_ci`; পরে Rank-1 label পুরো run আবার চালাত। এখন শেষ হওয়া পর্যন্ত অপেক্ষা।"""
+    from scripts.ci import queue_landing_hold as qlh
+
+    sleeps: list[float] = []
+    monkeypatch.setattr(qlh.time, "sleep", sleeps.append)
+    api = FakeApi([_pr(5, [oa.NEEDS_OWNER_REVIEW])],
+                  runs={"statuses": ["in_progress", "in_progress", "completed"],
+                        "jobs": [VERIFIED, {"id": 77, "name": oa.LANDING_JOB, "status": "completed",
+                                            "conclusion": "success"}]})
+    assert oa.approved(REPO, 5, "itnjel", api=api)["action"] == "rerun_landing"
+    assert len(sleeps) == 2 and api.writes("POST")[0] == (f"repos/{REPO}/actions/jobs/77/rerun", None)
+
+
+def test_approval_never_blind_reruns_a_red_verification():
+    api = FakeApi([_pr(5, [oa.NEEDS_OWNER_REVIEW])],
+                  runs={"jobs": [dict(VERIFIED, conclusion="failure"),
+                                 {"id": 77, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "skipped"}]})
+    assert oa.approved(REPO, 5, "itnjel", api=api)["action"] == "await_next_ci"
+    assert not [path for path, _ in api.writes("POST") if path.endswith("/rerun")]
+
+
+@pytest.mark.parametrize("jobs,plan", [
+    ([VERIFIED, {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "success"}], ("job", 9)),
+    ([VERIFIED, {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "failure"}], ("job", 9)),
+    ([VERIFIED, {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "skipped"}], ("run", None)),
+    ([dict(VERIFIED, conclusion="skipped"),
+      {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "skipped"}], ("run", None)),
+    ([dict(VERIFIED, conclusion="failure"),
+      {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "skipped"}], ("none", None)),
+    ([dict(VERIFIED, conclusion="cancelled"),
+      {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "skipped"}], ("none", None)),
+    ([VERIFIED, {"id": 9, "name": oa.LANDING_JOB, "status": "in_progress", "conclusion": None}], ("none", None)),
+    ([dict(VERIFIED, status="in_progress"),
+      {"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "success"}], ("none", None)),
+    ([VERIFIED], ("none", None)),
+    ([{"id": 9, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "success"}], ("none", None)),
+])
+def test_landing_rerun_plan_reruns_full_ci_only_when_it_never_ran(jobs, plan):
+    from scripts.ci.queue_landing_hold import landing_rerun_plan
+
+    assert landing_rerun_plan(jobs) == plan
 
 
 def test_owner_approval_on_a_stale_base_never_updates_directly_only_wakes_rank1():
@@ -205,8 +261,9 @@ def test_precheck_releases_stale_hold_and_respects_existing_approval(monkeypatch
 
 def test_approval_of_an_early_held_pr_reruns_the_whole_waiting_run():
     api = FakeApi([_pr(5, [oa.NEEDS_OWNER_REVIEW])],
-                  runs={"jobs": [{"id": 77, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "skipped"}]})
-    assert oa.approved(REPO, 5, "itnjel", api=api)["action"] == "rerun_landing"
+                  runs={"jobs": [dict(VERIFIED, conclusion="skipped"),
+                                 {"id": 77, "name": oa.LANDING_JOB, "status": "completed", "conclusion": "skipped"}]})
+    assert oa.approved(REPO, 5, "itnjel", api=api)["action"] == "rerun_full_ci_never_ran"
     assert (f"repos/{REPO}/actions/runs/7/rerun", None) in api.writes("POST")
     assert (f"repos/{REPO}/actions/jobs/77/rerun", None) not in api.writes("POST")
 

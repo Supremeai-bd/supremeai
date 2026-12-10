@@ -16,7 +16,9 @@ on:
     workflows: ["SupremeAI Unified CI/CD Pipeline"]
     types: [completed]
   pull_request:
-    types: [labeled]
+    # বাংলা (#2053): `edited` শুধু base retarget-এর CI recovery-র জন্য (ci-after-base-retarget); অন্য সব job-এর
+    # `if:` labeled/review/workflow_run-এ বাঁধা, তাই title/body edit-এ কিছুই চলে না।
+    types: [labeled, edited]
 
 permissions: {}
 
@@ -211,41 +213,81 @@ jobs:
       actions: write
       pull-requests: read
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
       - name: Rerun or dispatch unified-pipeline for newly ranked-1 PR
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # বাংলা (মালিকের নিয়ম, ২০২৬-১২-১০): branch update না হলে full rerun নয়। চলমান run থাকলে কিছু নয়;
+        # শুধু pull_request-event run land করে (dispatch নয়, #2024); লাল run-এর auto-rerun নয়। একই head-এ
+        # PR Verification সবুজ ও base বর্তমান হলে শুধু `PR Landing Decision` job (+dependents) rerun;
+        # head কেবল WAITING run পেলে (full CI কখনো চলেনি) বা base পুরোনো হলে আগের মতো পুরো run।
+        run: python3 scripts/ci/queue_landing_hold.py --repo "$REPO" --pr "$PR_NUMBER" --head-sha "$HEAD_SHA"
+
+  ci-after-base-retarget:
+    name: "Restart CI after base retarget to main"
+    # বাংলা (#2053, ২০২৬-১২-১০): PR-এর base main থেকে সরিয়ে সেই সময়ে push, তারপর base আবার main — unified
+    # pipeline-এর `pull_request: branches: [main]` filter push-টা দেখে না, আর base-change শুধু `edited`
+    # event (pipeline শোনে না)। ফলে নতুন head-এ একটাও CI run নেই: ci_state=unknown → consolidation/landing
+    # কখনো নয়, PR চিরকাল queue-তে আটকে। শুধু তখনই (head-এ pull_request run নেই) PAT দিয়ে close→reopen —
+    # `reopened` event আসল pull_request CI চালায় (dispatch run land করে না, #2024)। কোনো approval/merge নয়।
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action == 'edited' &&
+      github.event.changes.base &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.state == 'open' &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Reopen the PR when its current head has no pull_request CI
+        env:
+          # বাংলা: GITHUB_TOKEN-এর close/reopen নতুন workflow চালায় না — তাই PAT; না থাকলে শুধু warning।
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SETTLE_SECONDS: "20"
         run: |
           set -euo pipefail
-          # বাংলা: শুধু pull_request-event run land করে; workflow_dispatch run (হাতে/পুরোনো fallback) গুনলে
-          # "already running"/তার rerun-এ আটকে থাকত, কখনো merge নয় (#2024)। তাই dispatch-ও নয়।
-          RUNS_JSON=$(gh api "repos/$REPO/actions/workflows/unified-pipeline.yml/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=5")
-          ACTIVE=$(echo "$RUNS_JSON" | jq '[.workflow_runs[]? | select(.status != "completed")] | length')
-          if [ "$ACTIVE" -gt 0 ]; then
-            echo "unified-pipeline already running for PR #$PR_NUMBER ($HEAD_SHA)."
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "::warning::PR #$PR_NUMBER retargeted to main without CI on $HEAD_SHA; no push token — push a commit or reopen the PR."
             exit 0
           fi
-          RUN_ID=$(echo "$RUNS_JSON" | jq -r '.workflow_runs[0].id // empty')
-          RUN_CONC=$(echo "$RUNS_JSON" | jq -r '.workflow_runs[0].conclusion // empty')
-          if [ -n "$RUN_ID" ] && [ "$RUN_CONC" = "failure" ]; then
-            echo "Latest run $RUN_ID on $HEAD_SHA failed; refusing auto-rerun without new commit or admin approval."
+          # বাংলা: একই সময়ে push হলে তার synchronize run তৈরি হতে কয়েক সেকেন্ড লাগে — দ্বৈত CI নয়।
+          sleep "$SETTLE_SECONDS"
+          total=$(gh api "repos/$REPO/actions/workflows/unified-pipeline.yml/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=1" --jq '.total_count')
+          if [ "$total" != "0" ]; then
+            echo "Head $HEAD_SHA already has $total pull_request CI run(s) — nothing to restart."
             exit 0
           fi
-          if [ -n "$RUN_ID" ]; then
-            echo "Waking completed/WAITING run $RUN_ID for PR #$PR_NUMBER..."
-            gh run rerun "$RUN_ID" --repo "$REPO"
-          else
-            echo "::warning::No pull_request unified-pipeline run on $HEAD_SHA for PR #$PR_NUMBER — a dispatch run cannot land; push a commit or reopen the PR."
+          live=$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq 'select(.state == "open" and .base.ref == "main" and .draft == false) | .head.sha')
+          if [ "$live" != "$HEAD_SHA" ]; then
+            echo "PR #$PR_NUMBER moved on (head/base/state changed) — its own event runs CI."
+            exit 0
           fi
+          gh api -X PATCH "repos/$REPO/pulls/$PR_NUMBER" -f state=closed --silent
+          gh api -X PATCH "repos/$REPO/pulls/$PR_NUMBER" -f state=open --silent
+          gh api -X POST "repos/$REPO/issues/$PR_NUMBER/comments" --silent -f body="🔁 Base আবার main করা হয়েছে কিন্তু head ${HEAD_SHA:0:8}-এ কোনো CI run ছিল না (retarget চলাকালীন push-টা pipeline দেখেনি)। PR close→reopen করে আসল pull_request CI চালু করা হলো — কোনো approval বা merge নয়।"
+          echo "::notice::PR #$PR_NUMBER reopened to start pull_request CI on $HEAD_SHA."
 
   warning-summary:
     name: "Summarize Workflow Warnings"
     # বাংলা মন্তব্য (#1493): read-only observer; কোনো deploy/maintenance gate নয়।
-    if: always()
+    # বাংলা (#2053): সাধারণ title/body edit-এ (কোনো job চলেনি) observer-ও নয়।
+    if: always() && (github.event.action != 'edited' || needs.ci-after-base-retarget.result != 'skipped')
     continue-on-error: true
-    needs: [release-owner-hold, wake-rank1-if-skipped, wake-rank1-on-labeled]
+    needs: [release-owner-hold, wake-rank1-if-skipped, wake-rank1-on-labeled, ci-after-base-retarget]
     # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
     runs-on: ubuntu-24.04
     timeout-minutes: 5

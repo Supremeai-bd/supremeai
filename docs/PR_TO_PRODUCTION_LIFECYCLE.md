@@ -37,8 +37,11 @@ their existing approval gates.
 >    - সিনট্যাক্স, লিন্ট, বাউন্ডারি গার্ড ও স্যানিটেশন চেক দ্রুত সম্পন্ন হবে (`fast-gate`, `runtime-readiness`)।
 > 3. **Job 3 (Stage 2): Tier 2 Heavy Test Battery (কঠোর ক্রমানুসারে Tier 1-এর পরে)**  
 >    - হেভি টেস্ট ব্যাটারি বা বিল্ড কাজসমূহ **কঠোরভাবে Tier 1 Fast Safety Gate এবং Runtime Readiness ১০০% সবুজ হওয়ার পরে** শুরু হবে এবং Job 1 দ্বারা নির্ধারিত রানার টায়ারে এক্সিকিউট হবে।
+>    - **P5 (মাপা critical path):** GitHub Ubuntu fallback-এ Heavy দুই shard-এ সমান্তরাল — `battery` (pytest + coverage gate + MCP attestation) ও `guards` (Phase 0 ratchet/fuzz + similarity + advisory preflight)। check নাম `Tier 2: Heavy Test Battery (GitHub Ubuntu - Priority 3) (battery|guards)`; যেকোনো shard লাল = job লাল (required check নয়; recovery-র substring map অক্ষত)।
+>    - **P5 (wait কমানো):** PR-এর নতুন push পুরনো run বাতিল করে (`cancel-in-progress`, আগে শুধু draft) — বাসি run শেষের জন্য ৫৬–২৬৩s অপেক্ষা আর নেই; merge `--match-head-commit`-এ বাঁধা। superseded run-এ Summarize চলে না। main push-এ live Rank-1-এর `update-branch` এখন queue ops job-এর প্রথম কাজ (heal/recovery/label sync-এর আগে, ~২৫s আগে)।
 > 4. **Job 4: যাচাইকৃত মার্জ সিদ্ধান্ত (`PR Landing Decision`)**
 >    - যাচাইকৃত সাধারণ PR স্বয়ংক্রিয়ভাবে স্কোয়াশ মার্জ হবে। সুরক্ষিত পরিবর্তনে আগে অনুমোদিত owner-এর সম্মতি লাগবে।
+>    - **Approve/Rank-1-এর পর full rerun নয় (২০২৬-১২-১০):** branch update না হলে (একই head, base বর্তমান) owner Approve বা `queue:rank-1` label শুধু `PR Landing Decision` job (+dependents) rerun করে — `queue_landing_hold.wake_landing`; hold-দেওয়া run তখনো চললে Approve সীমিত অপেক্ষা করে। পুরো run শুধু তখন, যখন head কেবল WAITING run পেয়েছিল বা base পুরোনো। base retarget-এ (অন্য branch → main) CI-হীন head পেলে controller PAT দিয়ে close→reopen করে আসল CI চালায় (#2053)।
 > 5. **ডিপ্লয়মেন্ট স্বাধীনতা (Deployment Independence Invariant):**  
 >    - প্রোডাকশন ডিপ্লয়মেন্ট (`deploy-render-services`, `deploy-cloudflare`, `deploy-vercel`) এই রানার হায়ারার্কি অনুসরণ করে না। ডিপ্লয়মেন্ট সবসময় সরাসরি ক্লাউড রানারে (`ubuntu-latest`) এপিআই কলের মাধ্যমে চলে।
 
