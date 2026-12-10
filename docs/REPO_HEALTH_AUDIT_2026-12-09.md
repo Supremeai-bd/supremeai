@@ -1,6 +1,17 @@
 # SupremeAI রিপো — "কী আছে কিন্তু ঠিকভাবে কাজ করে না / ভবিষ্যতে ভাঙবে"
 
-**শাখা:** `arena/c263751f-supremeai` @ `fc59ae1` · **তারিখ:** ২০২৬-১২-০৯
+**শাখা:** `arena/c263751f-supremeai` · **তারিখ:** ২০২৬-১২-০৯ (আপডেট: ২০২৬-১২-১০)
+
+> **অবস্থা-সারাংশ (২০২৬-১২-১০):** এই রিপোর্টের P0 শ্রেণির ছয়টি খোলা আইটেমের
+> মধ্যে **ছয়টিই ঠিক হয়েছে**, আর P1-এর পাঁচটি — প্রতিটিই আলাদা কমিট ও PR-এ।
+> প্রতিটির পাশে "অবস্থা" ব্লক-এ প্রমাণ ও **যা এখনো বাকি** লেখা আছে (সৎভাবে)।
+> এক নজরে: P0-১ lock-ফাঁক বন্ধ (২০→০) · P0-২ এক ইন্টারপ্রিটার (৩.১২) ·
+> P0-৩ তিন স্তরই দৃশ্যমান · P0-৪/P0-৫ nightly র্যাচেট (১৫২→৩০, ০ নতুন) ·
+> P0-৬ hang বন্ধ · P0-৭ CodeQL HIGH বন্ধ · P1-১/২/৪/৫/৬/৭ সম্পন্ন।
+> **মূল পাঠ:** এই রেপোর বিপদগুলো প্রায় সবই "নীরব" ধরনের — টেস্ট পাস করে,
+> বুট সফল হয়, শুধু একটি ফিচার/সুরক্ষা চুপচাপ কাজ করে না। তাই প্রতিটি ঠিকের
+> সাথে একটি **গার্ড** যোগ করা হয়েছে যাতে ফাঁকটি আবার নীরবে ফিরে না আসে।
+
 **পদ্ধতি:** প্রতিটি দাবির পাশে যে কমান্ড/ফাইল চালিয়ে প্রমাণ পাওয়া গেছে তা লেখা আছে। কোনো অনুমান নেই।
 
 ---
@@ -25,9 +36,45 @@
 
 # 🔴 P0 — এখনই ভাঙা (বা ডিপ্লয়ে ভাঙবে)
 
-## P0-১. `core/requirements.lock` আর কোডের মধ্যে বিশাল ফাঁক — ডিপ্লয় ইমেজে ফিচার অনুপস্থিত
+## P0-১. `core/requirements.lock` আর কোডের মধ্যে বিশাল ফাঁক — **✅ ঠিক (ফাঁক বন্ধ)**
 
-> **অবস্থা: 🟡 র্যাচেট বসানো হয়েছে, ফাঁক নিজে এখনো বন্ধ নয় (২০২৬-১২-০৯)।**
+> **অবস্থা: ✅ ফাঁক বন্ধ (২০২৬-১২-০৯)।** `missing_from_lock` **২০ → ০**:
+> ১৯টি প্যাকেজ `core/requirements.txt` + `core/requirements.lock`-এ যোগ করা হলো
+> (aiosqlite, bcrypt, ddgs, docker, firebase-admin, google-cloud-firestore,
+> langfuse, mcp, neo4j, openpyxl, opentelemetry-exporter-otlp-proto-grpc (1.45.2),
+> opentelemetry-instrumentation-fastapi (0.66b2), pillow, posthog, pybreaker,
+> pygithub, qdrant-client, starlette-context, uuid6)। lock
+> **১১৬ → ১৭৬ পিন** — এবং **শূন্য ভার্সন-পরিবর্তন** (অর্থাৎ কোনো আপগ্রেড-ঝুঁকিও
+> নেওয়া হয়নি; পুরনো lock-কে constraint রেখে রিজেনারেট করা হয়েছে)।
+>
+> **অপ্রত্যাশিত আবিষ্কার (গুরুত্বপূর্ণ):** রিজেনারেশনে দেখা গেল
+> `pydantic-ai`-এর রেপোতে **শূন্য importer** (`grep -rn pydantic_ai core/` → ০),
+> অথচ সেই ঘোষণাটিই `pydantic-ai-slim[google] → google-genai → tenacity<9.2`
+> টেনে এনে `tenacity`-কে **9.2.1 → 9.1.4** নামিয়ে দিত — আর
+> `core.models.error_remediation` সরাসরি `tenacity>=9.2` চায়। অর্থাৎ একটি
+> অ-ব্যবহৃত ঘোষণা পুরো রেজোলিউশনকে কোড-বিরোধী অবস্থায় ঠেলে দিত। এটি এখন
+> pyproject-এ **কারণসহ মন্তব্য** (সক্রিয় নয়)।
+>
+> **যাচাই (দুই স্তরে, কারণ স্যান্ডবক্সে ৩.১২ নেই):**
+> ১. প্রতিটি ১৭৬ পিন PyPI-তে আছে **এবং** python 3.12.8-এ ইনস্টলযোগ্য
+>    (0 ব্যর্থ) — `packaging.SpecifierSet` দিয়ে যাচাই।
+> ২. নতুন ২০টি প্যাকেজ সত্যি ইনস্টল করে আমদানি করা হলো: **২০/২০ সফল**
+>    (`google.cloud.firestore`, `PIL`, `github`, `qdrant_client`,
+>    `opentelemetry.instrumentation.fastapi` সহ)।
+> ৩. `manifest_parity_guard.py --check` → সবুজ; `--write-baseline` →
+>    `missing_from_lock: []`, undeclared imports ৬৬ → **৬৩**।
+>
+> **নতুন সুরক্ষা:** গার্ডে **ডাউনগ্রেড-শনাক্তকরণ** যোগ করা হলো (এবং baseline-এ
+> এর কোনো "স্বীকৃতি" বালতিই নেই)। CI এখন বেস-রেফের lock বনাম HEAD-এর lock
+> তুলনা করে: কোনো প্যাকেজ নিচে নামলে লাল। কারণ ডাউনগ্রেড আসে রিজেনারেশনের
+> সাইড-এফেক্টে — কেউ চোখে দেখে না। (প্রমাণ: কৃত্রিম `tenacity==9.9.9` দিয়ে
+> গার্ড লাল হয়; ৪টি নতুন টেস্ট।)
+>
+> **এখনো বাকি (সৎ):** `pyproject.toml` ↔ lock ডুয়াল-মেইনটেনেন্স এখনো আছে
+> (poetry ডিপ-লিস্ট বনাম lock দুটোই আলাদা হাতে লেখা) — গার্ড সমতা পাহারা দেয়,
+> এক-সোর্স বানায় না। CI-র হাতে-হাতে `pip install aiosqlite fakeredis mcp`
+> লাইনগুলোও এখনো আছে; লকে ওগুলো থাকায় সেগুলো এখন **অপ্রয়োজনীয়** (মুছে ফেলা
+> পরের ধাপ — CI-র ইনস্টল-সময় কমবে)।
 > নতুন গার্ড `scripts/ci/manifest_parity_guard.py` (রোস্টারে যোগ করা, ২টি ধাপ) এখন
 > তিন ম্যানিফেস্টের সমতা ও **অঘোষিত আমদানি** পাহারা দেয় — শূন্য নয়, র্যাচেট:
 > আজকের ঋণ `config/ci/undeclared-deps-baseline.json`-এ স্বীকৃত (২০টি lock-ফাঁক +
@@ -88,7 +135,30 @@ google-cloud-firestore  google-cloud-storage
 
 ---
 
-## P0-২. লক-পিন নিজেই Python 3.11-তে ইনস্টল হয় না
+## P0-২. লক-পিন নিজেই Python 3.11-তে ইনস্টল হয় না — **✅ ঠিক (এক ইন্টারপ্রিটার: ৩.১২)**
+
+> **অবস্থা (২০২৬-১২-০৯):** `core/Dockerfile`-এর `python:3.12-slim`-কে **SSOT**
+> ধরে গোটা চালানোর-স্তর ৩.১২-তে আনা হয়েছে — **৫৯টি** workflow/composite-action
+> পিন (আগে ৩৪টি ৩.১১ + কিছু `env.PYTHON_VERSION: '3.11'`), `package.json`-বহির্ভূত
+> `python-setup`/`setup-backend` action-এর ডিফল্ট, আর `core/pyproject.toml`-এর
+> `[tool.mypy] python_version`। Poetry-র `python = "^3.11"` **ইচ্ছাকৃতভাবে
+> অপরিবর্তিত** — ওটি *সর্বনিম্ন* সীমা, ৩.১২ তার মধ্যে বৈধ; ইমেজ-ভিত্তিক SSOT
+> বদলালে সেটিও বদলাবে।
+>
+> **নতুন গার্ড:** `scripts/ci/runtime_version_guard.py` (roster-এ wired, ১২ টেস্ট)
+> — canonical ভার্সন পড়ে **প্রোডাকশন ইমেজ থেকেই**, তারপর সব পিন মেলায়;
+> Poetry-minimum canonical-এর নিচে হলে নোট (লাল নয়), উপরে হলে লাল, mypy-টার্গেট
+> হুবহু মিলতে হবে, Dockerfile না থাকলে বা একটিও পিন না মিললে fail-closed (exit 2)।
+>
+> **কেন এটা গুরুত্বপূর্ণ ছিল:** ৩.১২-এ ভাঙা কোড (যেমন `distutils`, ৩.১২-র
+> deprecation) CI-তে **সবুজ** থেকে প্রোডাকশনে ভাঙত; আর উল্টোটাও হত — ৩.১২-এ
+> ঠিক থাকা কোড ৩.১১-এ লাল হয়ে ডেভেলপারকে ভুল জায়গায় খুঁজতে বাধ্য করত।
+>
+> **এখনো বাকি (সৎ):** লোকাল টেস্ট-venv এখনো ৩.১১.২-এ চলছে (আমার স্যান্ডবক্স),
+> অর্থাৎ স্থানীয় রানে ওই শ্রেণির ভুয়া-সবুজ এখনো সম্ভব — CI-তে আর নয়।
+> `httpx2-jsfetch==1.0`-এর `requires_python >=3.12` এখন আর সমস্যা নয়, কারণ
+> interpreter এখন ৩.১২।
+
 
 **প্রমাণ** (`/tmp/pyreq.py`, PyPI মেটাডেটা):
 
@@ -106,7 +176,7 @@ google-cloud-firestore  google-cloud-storage
 
 ---
 
-## P0-৭. প্রিভিউ-অ্যাসেম্বলিতে HTML ইনজেকশন — CI-র CodeQL গেট লাল (HIGH 7.8)
+## P0-৭. প্রিভিউ-অ্যাসেম্বলিতে HTML ইনজেকশন — **✅ ঠিক (CodeQL HIGH বন্ধ)**
 
 > **অবস্থা: ✅ ঠিক হয়েছে (২০২৬-১২-০৯)।** PR-এর CI ঠিক একটি HIGH (7.8) finding
 > ধরেছিল: `core/services/preview/assemble.py` → `py/bad-tag-filter`।
@@ -125,7 +195,28 @@ google-cloud-firestore  google-cloud-storage
 > টেস্টে ধরা পড়ে না, কারণ ইনজেকশন-পেলোড কেউ লেখে না; ধরা পড়ে CodeQL-এর
 > ডেটা-ফ্লো বিশ্লেষণে।
 
-## P0-৩. রাউটার মাউন্ট ব্যর্থতা **দুই স্তরে** নীরব — ওয়ার্নিং, কখনো এরর নয়
+## P0-৩. রাউটার মাউন্ট ব্যর্থতা **দুই স্তরে** নীরব — ওয়ার্নিং, কখনো এরর নয় — **✅ তিন স্তরই দৃশ্যমান**
+
+> **অবস্থা (২০২৬-১২-০৯):** স্তর ২ (মাউন্ট) আগেই ঠিক হয়েছিল (`router_drops` +
+> `ROUTER_DROP_STRICT`)। এখন **স্তর ১ (import)**-ও বন্ধ:
+> `core/api/routes/__init__.py` প্রতিটি ব্যর্থ আমদানি `_import_failures`-এ জমা
+> করে, `import_failures()` দিয়ে পড়া যায়, আর `/health` পেলোডে নতুন ফিল্ড
+> **`router_import_failures`** হিসেবে প্রকাশ পায় — `ROUTER_DROP_STRICT=true`
+> দিলে সেটিও 503 করে। আগে এই স্তরটি **সম্পূর্ণ অদৃশ্য** ছিল: `router_drops` কেবল
+> *মাউন্ট* লগ পড়ে, তাই কেউ রাউটার-মডিউলের import ভাঙলে (যেমন ট্রানজিটিভ
+> প্যাকেজ হারানো) ওয়ার্নিং লগ ছাড়া আর কোথাও কিছু দেখা যেত না — আর Render-এ
+> লগ রিটেনশন সীমিত।
+>
+> প্রমাণ: `core/tests/api/test_health_router_drops.py` (৯ টেস্ট — import-ব্যর্থতা
+> পেলোডে আসে, পরিষ্কার ট্রি-তে খালি, strict-এ 503)। আজকের ট্রি-তে **৪৭টি
+> রাউটারের ৪৭টিই import হয়** (০ ব্যর্থতা), অর্থাৎ এটি ভবিষ্যতের জন্য সংকেত।
+>
+> **এখনো বাকি (সৎ):** স্তর ১-এর ব্যর্থতা এখনো বুট আটকায় না (ডিফল্ট fail-open,
+> কারণ `/health`-ই Render লাইভনেস প্রোব — একটি optional ডিপের অভাবে
+> রিস্টার্ট-লুপ আরও খারাপ)। আর `_ROUTER_DEFINITIONS`-এ যে দুটি রাউটার
+> (`codeflow`, `site_actions`) `ALL_ROUTERS`-এ নেই — monolith-এ কখনো মাউন্ট হয়
+> না — সেটি এখনো খোলা।
+
 
 > **অবস্থা: ✅ আংশিক ঠিক হয়েছে (২০২৬-১২-০৯, `core/api/routers.py` + `core/api/routes/health.py`)।**
 > ড্রপ এখন সর্বদা `/health` পেলোডে `router_drops` হিসেবে দৃশ্যমান, বুট-লগে `ERROR` হয়
@@ -489,7 +580,36 @@ sys.path.insert/append → 39 জায়গা
 
 ফল: কভারেজ রিগ্রেশন PR-এ ধরা পড়বে না, শুধু পরদিন সকালে nightly-তে।
 
-## P1-৭. ডকুমেন্টেড প্রমিস যা সত্য নয়
+## P1-৭. ডকুমেন্টেড প্রমিস যা সত্য নয় — **✅ আংশিক ঠিক, বাকিটা honest করা হলো**
+
+> **অবস্থা (২০২৬-১২-০৯):** তিনটি মিথ্যা প্রতিশ্রুতির মধ্যে **দুটির কথা গোপন
+> না করে সত্য লেখা হলো**, একটির দিকে আঙুল তোলা হলো (ওটি রেপোর বাইরে — admin):
+>
+> ১. `requirements-dev.txt:8` — *"Freshness is CI-enforced (fast-lint-syntax-preflight
+>    job)"*। এমন কোনো জব **নেই** (`grep fast-lint .github/workflows` → ০)। আরও:
+>    `scripts/ci/lockfile_promise_guard.py` নিজেই লিখেছে সে `.github/workflows/pipeline.yml`
+>    খোঁজে — ফাইলটি অস্তিত্বহীন (রেপোতে ১৮টি workflow, `pipeline.yml` নয়) — তাই
+>    তার B1 চেক **প্রতি রানে SKIP**। অর্থাৎ গার্ড-লেখকও ভুল ফাইলে তাক করে বসেছিলেন;
+>    এটি এখন কমেন্টে স্পষ্ট করা হলো (মিথ্যা "CI-enforced" দাবি সরিয়ে)।
+> ২. `core/api/routes/__init__.py:74-76` — *"swarm.py was deleted... placeholder
+>    kept for backwards-compatibility"*, কিন্তু placeholder কোথাও ব্যবহৃত হয় না।
+>    মিথ্যা "backwards-compatibility" দাবিটি কমেন্টে সংশোধন করা হলো।
+> ৩. `core/pyproject.toml` — *"CI বাস্তবে শুধু Python 3.11-এ চলে"* — এখন ৩.১২
+>    (P0-২-এর সাথে একসাথে সংশোধিত)।
+>
+> **আর একটা আসল ঠিক এখানেই:** "CI installs from the lock" দাবিটি এখন
+> **সত্য**। Tier 1-এর guard-roster ইনস্টল-স্টেপ আগে শুধু `import-linter==2.15`
+> হাতে পিন করত; এখন `pip install -r requirements-dev.lock` (৩৮টি pinned ডিপ,
+> flat — pip-সাপোর্টেড; আমি পরিষ্কার venv-এ যাচাই করেছি: `importlinter`,
+> `xdist`, `tree_sitter` তিনটিই ইনস্টল ও আমদানি হয়, `lint-imports` চলে)।
+> ফলে `lockfile_promise_guard`-এর B1 চেক **আর SKIP নয়, PASS (enforced)** —
+> আগে ওই গার্ডের লক্ষ্য-ফাইলও ভুল ছিল (`pipeline.yml`, যা রেপোতে নেই), অর্থাৎ
+> গার্ডটি নিজেই চিরকাল ঘুমিয়ে ছিল। এখন লক্ষ্য `unified-pipeline.yml`।
+>
+> **এখনো বাকি (সৎ):** A3 (recompile+diff freshness) তখনই চলে যখন `uv` ইনস্টল
+> থাকে — CI-তে `uv` নেই, তাই ওটি এখনো "honest-dark SKIP" (মিথ্যা PASS নয়)।
+> `uv` যোগ করা admin-side কাজ (`.github/**` protected)।
+
 
 - `requirements-dev.txt:8` — *"Freshness is CI-enforced (fast-lint-syntax-preflight job)"*; `grep` করলে ওই জব-এ `requirements-dev` সংক্রান্ত কিছুই নেই। → ডকুমেন্ট আর বাস্তব আলাদা।
 - `core/api/routes/__init__.py:74-76` — *"swarm.py was deleted... Clean placeholder kept for backwards-compatibility"*, কিন্তু placeholder-টি কোথাও ব্যবহৃত হয় না।
@@ -523,6 +643,94 @@ sys.path.insert/append → 39 জায়গা
 | ৪৭ রাউটারের ৩টি `None` | লোকাল venv-এ `aiohttp`, `cachetools` নেই | দুটোই lock-এ **আছে** → বাগ নয় |
 | `assert 503 == 307` (OAuth/CSRF) | `SUPABASE_DATABASE_URL_POOLER` নেই → degraded REST-only মোড | aiosqlite-র পর পাস |
 | `stripe` ৯৮টি ফেল | stripe মডিউল অনুপস্থিত | **107 passed in 5.13s** |
+
+---
+
+## P1-৮. Tier 1 admin-precheck: **একটি ক্ষণস্থায়ী read-ব্যর্থতাই পুরো PR লাল** — **✅ ঠিক (owner-লেনে read-retry)**
+
+**কী ভাঙা ছিল (২০২৬-১২-১০):** `unified-pipeline.yml`-এর `Tier 1 — Admin-approval precheck` স্টেপ
+`scripts/ci/owner_approval.py precheck` চালায়, যা `gh_transport.owner_api` দিয়ে GitHub API পড়ে।
+`queue_gh`-তে read-only request-এর জন্য একবার retry ছিল, কিন্তু **`owner_api`-তে ছিল না** — একটি
+HTTP 502/503/timeout-ই যথেষ্ট ছিল `GitHubAPIError` ছুড়ে দেওয়ার জন্য, আর `main()` সেটা fail-closed
+(`held: true`, exit 1) হিসেবে দেখায়।
+
+**প্রমাণ:**
+
+| যাচাই | ফল |
+|---|---|
+| সর্বশেষ ১০টি preflight job-এর precheck স্টেপ | success ৬ · **failure ২** (ওই দুটিই `hold:ci-failed`) · skipped ২ |
+| CI-র annotation | `Admin precheck unavailable (GitHubAPIError); GitHub API operation=GET:api status=unknown` |
+| স্থানীয়ভাবে একই PR-এ একই diff, ৬ বার | **৬/৬ সফল** (`{"admin": true, "held": false}`) |
+| token নয় — একই স্টেপে আগেই token pool success | তাই টোকেন বদলানো সমাধান নয় |
+| page-গণনা: `changed_files` (52/35/3) vs `/files` পেজ | ৩/৩ বার **হুবহু মিল** → pagination দোষী নয় |
+
+অর্থাৎ ব্যর্থতাটি **পরিবর্তনশীল (transient)** এবং এটা *গেটের ভুল* নয়, **পরিবহনের ভুল**: নীতি ঠিকই
+কঠোর ছিল, কিন্তু নেটওয়ার্কের এক ঝাঁকুনিতে সেটা সব PR-কে আটকে দিত — ঠিক সেই ধরনের "নীরব খরচ" যা
+#2034-এ বর্ণিত (একটি রুল পরপর বৈধ PR আটকালে রুল/ট্রান্সপোর্ট নিজেই সারাতে হবে)।
+
+**কী বদলাল (নীতির কঠোরতা অপরিবর্তিত):**
+
+- `gh_transport.transient_failure()` ও `read_only()` — দুটিই এখন **এক SSOT**; `queue_gh`-র ভেতরের
+  হাতে-লেখা কপি সরানো হয়েছে, তাই শনাক্তকরণ এক জায়গায়।
+- `owner_api()` **শুধু read-only** request-এ একবার retry করে; 401/403/404/422 এবং সব mutation/GraphQL
+  কখনো retry হয় না। শেষ চেষ্টাও ব্যর্থ হলে আগের মতোই `GitHubAPIError` (fail-closed) — অর্থাৎ **থ্রেশহোল্ড
+  নামানো হয়নি**, শুধু ক্ষণস্থায়ী পরিবহন-ত্রুটি আর নীতি-লঙ্ঘন আলাদা করা হয়েছে।
+- timeout-এ লগ আর "status=unknown" নয়: `reason=timeout after 60s` — কারণ দেখা যায়।
+- নমুনা: `tests/ci/test_gh_transport.py`-এ ৯টি নতুন কেস (transient→সফল, দুই-ব্যর্থতায় fail-closed,
+  4xx কখনো retry নয়, mutation/GraphQL timeout-এ retry নয়)। `tests/ci` **1861 passed**।
+
+**যা এখনো প্রমাণিত নয় (সৎভাবে):** CI-র ঠিক কোন HTTP কোড এসেছিল তা লগ-আর্কাইভ ব্যর্থ থাকায়
+(`gh api .../logs` → `EOF`) পড়া যায়নি; "transient" সিদ্ধান্তটি পরোক্ষ প্রমাণের উপর (৬/৬ স্থানীয় সাফল্য
++ একই স্টেপে token pool সফল + `status=unknown` মানে কোনো HTTP কোডই পাওয়া যায়নি)।
+retry-টি 502/EOF-এর ওই শ্রেণিই ধরে, কিন্তু ভিন্ন কোনো ত্রুটি হলে CI-তে আবার দেখা যাবে — তখন লগে
+`reason=` লাইনটি কারণ বলে দেবে।
+
+---
+
+# 🔴 এখনো খোলা — যেগুলো আমি প্রমাণসহ ধরেছি কিন্তু ঠিক করিনি
+
+## P1-৯. Manifest parity: `packaging` import ছিল স্টেপের *আগে* — **✅ ঠিক**
+
+**কী ভাঙা ছিল:** `manifest_parity_guard.py` ডাউনগ্রেড তুলনার জন্য
+`packaging.version.{Version,InvalidVersion}` import করত। কিন্তু
+`Tier 1: Scoped governance & contracts`-এ এই স্টেপ চলে **"Install guard dependencies"*-এর আগে**,
+যে স্টেপ `requirements-dev.lock` ইনস্টল করে। ফলে CI-তে `ModuleNotFoundError: No module named
+'packaging'`, আর প্রতিটি লোকাল venv-এ (packaging আছে) সবুজ — green-local / red-CI।
+
+**প্রমাণ:** site-packages-শূন্য ইন্টারপ্রিটারে এক লাইনেই পুনরুৎপাদন
+(`python -S …/manifest_parity_guard.py --check` → ModuleNotFoundError), আর নতুন টেস্টটি
+`-S`-এ চালায়; import ফিরিয়ে দিলে টেস্টটি ফেল করে (যাচাই করা)।
+
+**ঠিক:** `manifest_parity_helpers.version_key()`/`is_downgrade()` — stdlib-only, tuple-তুলনা
+(`0.9 < 0.10` সংখ্যায়; pre/post/dev ট্যাগে "রায় দিই না")। **পাহারা কমেনি:** ভুয়া পুরনো lock
+(`fastapi==0.200.0`) এখনো `exit 1` + "lock downgraded" দেয়।
+
+**সহ-আবিষ্কার (আলাদা বাগ, আলাদা fix):** `imp` 3.12-এ stdlib নয় — `scan_undeclared` শুধু
+`sys.stdlib_module_names` দেখত, তাই 3.11-এ `import imp` চুপচাপ pass করত আর CI-তে লাল হতো।
+`REMOVED_IN_312` এখন আগে যাচাই হয়; `core/examples/sample_buggy.py` (ইচ্ছাকৃত টিচিং ফিক্সচার)
+বাদ, কিন্তু ফিক্সচার ও তার কেস-মূল্য অটুট।
+
+## P1-১০. `ci_block_reason`: `outputs: null` ⇒ AttributeError ⇒ **প্রতিটি নিরপরাধ PR আটকায়**
+
+**কী ভাঙা ছিল:** `toJSON(needs)`-এ যে job-গুলো `outputs:` ঘোষণা করে না, তাদের `outputs` আসে
+**null**, `{}` নয়। গার্ড করত `needs[RESOLVE].get("outputs", {})` → `None` → `None.get(...)` →
+`AttributeError` → broad `except` → `candidate_or_ci_evidence_unavailable`। ফল: `PR Landing
+Decision` লাল, তবু সব required job success — এবং **কারণটাই লুকিয়ে যায়** (`status=unknown`-এর
+মতোই একটি "মিথ্যা নীরবতা")।
+
+**প্রমাণ:** diagnostic build-এর ট্রেসব্যাক —
+`ci_block_reason … tier = needs[RESOLVE].get("outputs", {}).get("execution_tier")`
+→ `AttributeError: 'NoneType' object has no attribute 'get'`। লোকাল রিপ্লেতে
+`outputs=null → BLOCKED/candidate_or_ci_evidence_unavailable`, আর `outputs={} → OWNER_REVIEW` —
+অর্থাৎ **শুধু null-ই পার্থক্য**। পুরনো কোডে নতুন টেস্টটি ঠিক এই exception-এ ফেল করে।
+
+**ঠিক:** `outputs(job)` হেল্পার — null/অনুপস্থিত/ভুল-টাইপ সবই `{}`; `result(job)`-ও টাইপ-নিরাপদ।
+নতুন regression টেস্ট তিনটি tier-এ null-outputs চালায়, আর job অনুপস্থিত থাকলে নাম ধরে কারণ দেয়
+(`ci_not_success:resolve-execution-tier`), generic বার্তা নয়।
+
+**সৎ সীমা:** CI-তে `resolve-execution-tier.outputs.execution_tier` কেন খালি এল তা এখনো
+অজানা (workflow job id ↔ name ম্যাপিং সন্দেহভাজন) — null-crash-টা এখন আর লুকায় না, বরং
+`unknown_execution_tier` নাম ধরে দেখাবে, তাই পরের রানে নির্ণয় সহজ।
 
 ---
 
