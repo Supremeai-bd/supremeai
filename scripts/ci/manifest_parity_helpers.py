@@ -129,6 +129,33 @@ def _parse_version(text: str) -> tuple[int, ...] | None:
     return tuple(int(g) for g in m.groups() if g is not None)
 
 
+def version_key(text: str) -> tuple[int, ...] | None:
+    """তুলনাযোগ্য ভার্সন-কী; ব্যাখ্যাহীন হলে ``None`` (ডাউনগ্রেড-রায় বাদ)।
+
+    বাংলা (২০২৬-১২-১০): আগে এই তুলনা `packaging.version.Version` দিয়ে হতো। কিন্তু
+    `manifest_parity_guard` CI-তে **guard-dependency ইনস্টলের আগেই** চলে, তাই ওই
+    import ছিল নীরব বোমা — CI-তে `ModuleNotFoundError`, আর লোকাল venv-এ সবুজ।
+    `packaging` এখানে দরকারই ছিল না: lock-এর সব পিনই সরল `X.Y.Z`। এখন stdlib-only:
+    `1.2` ও `1.2.0` সমান, `0.9` < `0.10` (স্ট্রিং-তুলনার ফাঁদ এড়ানো), আর
+    pre/post/dev ট্যাগ থাকলে `None` — ভুল রায়ের বদলে "রায় দিই না"।
+    """
+    raw = (text or "").strip()
+    if not raw or not re.match(r"^\d+(?:\.\d+)*$", raw):
+        return None
+    parts = [int(part) for part in raw.split(".")]
+    while len(parts) > 1 and parts[-1] == 0:  # 1.2 == 1.2.0
+        parts.pop()
+    return tuple(parts)
+
+
+def is_downgrade(old: str, new: str) -> bool:
+    """বাংলা: `new` সত্যিই `old`-এর চেয়ে নিচে কি না (যাচাই করা যায় না বললে False)।"""
+    old_key, new_key = version_key(old), version_key(new)
+    if old_key is None or new_key is None:
+        return False
+    return new_key < old_key
+
+
 def satisfies(spec: str, version: str) -> bool:
     """poetry-স্টাইল রেঞ্জ (``^``, ``>=x,<y``, ``~=``, ``*``) মেনে চলে কি না।"""
     spec = (spec or "").strip()

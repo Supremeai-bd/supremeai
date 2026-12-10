@@ -12,7 +12,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from packaging.version import InvalidVersion, Version
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -22,6 +21,7 @@ try:
         FIRST_PARTY_PACKAGES,
         _dist_name,
         import_names_for,
+        is_downgrade,
         parse_lock,
         parse_pyproject,
         parse_requirements_txt,
@@ -34,6 +34,7 @@ except ImportError:
         FIRST_PARTY_PACKAGES,
         _dist_name,
         import_names_for,
+        is_downgrade,
         parse_lock,
         parse_pyproject,
         parse_requirements_txt,
@@ -52,6 +53,7 @@ __all__ = [
     "_dist_name",
     "evaluate",
     "import_names_for",
+    "is_downgrade",
     "main",
     "parse_lock",
     "parse_pyproject",
@@ -140,11 +142,11 @@ def evaluate(root: Path = REPO_ROOT, baseline_path: Path | None = None) -> Viola
             new_ver = lock_pins.get(dist)
             if not new_ver or new_ver == old_ver:
                 continue
-            try:
-                if Version(new_ver) < Version(old_ver):
-                    violations.downgrades.append(f"{dist}: {old_ver} → {new_ver} (lock downgraded)")
-            except InvalidVersion:
-                continue
+            # বাংলা: stdlib-only তুলনা (`manifest_parity_helpers.is_downgrade`) — CI-তে
+            # এই স্টেপ guard-dependency ইনস্টলের আগেই চলে, তাই `packaging` import ছিল
+            # লুকানো ব্যর্থতা (2026-12-10-এ ঠিক সেই কারণেই লাল)।
+            if is_downgrade(old_ver, new_ver):
+                violations.downgrades.append(f"{dist}: {old_ver} → {new_ver} (lock downgraded)")
 
     undeclared = scan_undeclared(root, declared_import_heads, set(sys.stdlib_module_names))
     violations.undeclared_imports = {
