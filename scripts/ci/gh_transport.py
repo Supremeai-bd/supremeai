@@ -37,6 +37,14 @@ class GitHubAPIError(RuntimeError):
 EMPTY_BODY_OK = {204}
 #: বাংলা: সার্ভার-পক্ষের ক্ষণস্থায়ী ব্যর্থতা — একবার retry করা বৈধ (নীতি বাইপাস হয় না)।
 TRANSIENT_STATUS = {500, 502, 503, 504}
+#: বাংলা (২০২৬-১২-১০, #2067 run 48624611503): label/relay-এর burst-এ GitHub secondary rate limit **403**
+#: দেয় (429 নয়) — pool ও workflow দুই token-এই একসাথে, কয়েক মিনিট পরে একই hold সফল। প্রত্যাখ্যাত
+#: request কখনো কার্যকর হয় না, তাই `Retry-After` মেনে একবার আবার চেষ্টা mutation-এও নিরাপদ।
+#: সাধারণ 403 (অনুমতি) কখনো retry নয়; অপেক্ষা MAX-এর বেশি হলে অপেক্ষা নয়, শুধু সঠিক কারণসহ ব্যর্থতা।
+RATE_LIMIT_STATUS = {403, 429}
+MAX_RATE_LIMIT_WAIT_S = 60
+#: বাংলা: GitHub docs — header ছাড়া secondary limit হলে অন্তত এক মিনিট অপেক্ষা।
+DEFAULT_RATE_LIMIT_WAIT_S = 60
 
 
 def strip_headers(stdout: str) -> str:
@@ -60,6 +68,39 @@ def http_status(stdout: str, stderr: str = "") -> int | None:
             return int(match.group(1))
     match = re.search(r"\(HTTP (\d{3})\)", stderr or "")
     return int(match.group(1)) if match else None
+
+
+def _headers(stdout: str) -> dict[str, str]:
+    text = (stdout or "").replace("\r\n", "\n")
+    if not text.startswith("HTTP/"):
+        return {}
+    lines = text.partition("\n\n")[0].split("\n")[1:]
+    return {key.strip().lower(): value.strip() for key, sep, value in (ln.partition(":") for ln in lines) if sep}
+
+
+def rate_limit_wait(stdout: str, status: int | None, now: float | None = None) -> float | None:
+    """বাংলা: rate-limited 403/429 হলে কত সেকেন্ড অপেক্ষা (None = rate limit নয়)।"""
+    if status not in RATE_LIMIT_STATUS:
+        return None
+    headers = _headers(stdout)
+    try:
+        if "retry-after" in headers:
+            return max(1.0, float(headers["retry-after"]))
+        if headers.get("x-ratelimit-remaining") == "0":
+            reset = float(headers.get("x-ratelimit-reset", "0"))
+            return max(1.0, reset - (time.time() if now is None else now))
+    except ValueError:
+        return float(DEFAULT_RATE_LIMIT_WAIT_S)
+    return float(DEFAULT_RATE_LIMIT_WAIT_S) if "rate limit" in strip_headers(stdout).lower() else None
+
+
+def failure_reason(stdout: str, stderr: str, status: int | None) -> str:
+    """বাংলা: response body log-এ নয় — শুধু নিরাপদ শ্রেণি, যাতে 403-এর আসল কারণ annotation-এ দেখা যায়।"""
+    if rate_limit_wait(stdout, status) is not None:
+        return "rate_limited"
+    if status == 403 and "resource not accessible" in f"{strip_headers(stdout)} {stderr}".lower():
+        return "token_lacks_permission"
+    return ""
 
 
 TRANSIENT_MARKERS = (
@@ -121,6 +162,14 @@ def owner_api(*args: str, payload: dict | None = None, check: bool = True) -> An
                 # বাংলা (২০২৬-১২-১০): gh 204-তে exit 1 + "unexpected end of JSON input" দেয়,
                 # আর 5xx-তেও body খালি হতে পারে — তাই stderr দেখে সিদ্ধান্ত নয়, **status** দেখে।
                 return {}
+            wait = rate_limit_wait(result.stdout, status)
+            if wait is not None:
+                if attempt or wait > MAX_RATE_LIMIT_WAIT_S:
+                    break
+                print(f"::notice::GitHub rate limit (HTTP {status}); retrying once after {wait:.0f}s "
+                      "(rejected request was not applied).", file=sys.stderr)
+                time.sleep(wait)
+                continue
             failed = transient_failure(result.stderr) or status in TRANSIENT_STATUS
         except subprocess.TimeoutExpired:
             failed = True
@@ -132,7 +181,9 @@ def owner_api(*args: str, payload: dict | None = None, check: bool = True) -> An
         raise GitHubAPIError(args, "", reason="timeout after 60s")
     if check:
         # বাংলা: `--include` থাকায় stdout-এই আসল status আছে; stderr-এ শুধু gh-এর বার্তা।
-        raise GitHubAPIError(args, result.stderr, status=http_status(result.stdout, result.stderr))
+        status = http_status(result.stdout, result.stderr)
+        raise GitHubAPIError(args, result.stderr, reason=failure_reason(result.stdout, result.stderr, status),
+                             status=status)
     return None
 
 
