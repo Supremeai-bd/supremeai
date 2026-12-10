@@ -55,3 +55,23 @@ TAGS: {', '.join(self.tags)}
 
     def to_summary(self) -> str:
         return f"[{self.category}] {self.tool_name}: {self.description[:120]}"
+
+
+# বাংলা: কার্ড-ডেটা ক্যাটাগরি অনুযায়ী আলাদা মডিউলে (cards_*.py)। এখান থেকেই
+# re-export — card_builder একটাই sibling ইমপোর্ট করে, ছয়টা নয়।
+from .cards_engine import build_engine_cards  # noqa: E402
+from .cards_evolution import build_evolution_cards  # noqa: E402
+from .cards_memory import build_memory_cards  # noqa: E402
+from .cards_orchestrator import build_orchestrator_cards  # noqa: E402
+from .cards_radar import build_radar_cards  # noqa: E402
+from .cards_shield import build_shield_cards  # noqa: E402
+
+__all__ = [
+    "ToolKnowledgeCard",
+    "build_engine_cards",
+    "build_evolution_cards",
+    "build_memory_cards",
+    "build_orchestrator_cards",
+    "build_radar_cards",
+    "build_shield_cards",
+]
