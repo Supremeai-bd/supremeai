@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import uuid
+from datetime import UTC
 from typing import Any
 
 from .models import (
@@ -74,9 +75,9 @@ def evaluate_provider(
     """
     run_id = (
         benchmark_run_id
-        or f"run-{_dt.datetime.utcnow().strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex[:8]}"
+        or f"run-{_dt.datetime.now(UTC).replace(tzinfo=None).strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex[:8]}"
     )
-    evaluated_at = _dt.datetime.utcnow().isoformat() + "Z"
+    evaluated_at = _dt.datetime.now(UTC).replace(tzinfo=None).isoformat() + "Z"
 
     # Build each dimension score
     dimensions: list[DimensionScore] = []

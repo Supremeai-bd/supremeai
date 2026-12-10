@@ -487,6 +487,10 @@ class TestMultipartBoundary:
         assert send.await_args_list[0].args[0]["status"] == 418
         assert not app.calls
 
+    # বাংলা (P1-১): ক্লাসে `@pytest.mark.asyncio` আছে, কিন্তু এই টেস্টটি sync —
+    # pytest সতর্ক করত "marked asyncio but not async" (কড়া filterwarnings-এ
+    # ব্যর্থতা)। mark না তুলে এখানে সুস্পষ্টভাবে সরিয়েই দিই।
+    @pytest.mark.filterwarnings("ignore::pytest.PytestWarning")
     def test_non_multipart_body_unchanged(self):
         body = "a --\nb"
         assert HoneypotMiddleware._strip_multipart_delimiters(body, []) == body

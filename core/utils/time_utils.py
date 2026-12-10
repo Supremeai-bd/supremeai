@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 def utc_now() -> datetime:
     """সবসময় timezone-aware (UTC) বর্তমান সময় রিটার্ন করে।
-    সব নতুন কোডে `datetime.now()` বা `datetime.utcnow()` (যেটা deprecated
+    সব নতুন কোডে `datetime.now()` বা `datetime.now(UTC).replace(tzinfo=None)` (যেটা deprecated
     এবং naive) এর বদলে এটা ব্যবহার করুন।
     """
     return datetime.now(UTC)

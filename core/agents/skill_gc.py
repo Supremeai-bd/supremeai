@@ -4,7 +4,7 @@ import sys as _sys
 import tarfile
 
 # datetime class এবং timedelta উভয়ই import করা হচ্ছে — utcnow() ব্যবহারের জন্য
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from core.monitoring.logging_config import logger
@@ -41,7 +41,7 @@ class SkillGarbageCollector:
     def run_daily_cleanup(self, usage_threshold: int = 5, days_threshold: int = 30) -> list[str]:
         """কম ব্যবহৃত স্কিলগুলো আইডেন্টিফাই করে এবং গ্রেস পিরিয়ড ও আর্কাইভ এনফোর্স করে।"""
         index = self.index_manager.load_index()
-        now = datetime.utcnow()
+        now = datetime.now(UTC).replace(tzinfo=None)
         cutoff_date = now - timedelta(days=days_threshold)
         purged_skills = []
 

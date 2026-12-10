@@ -6,7 +6,7 @@ Dynamically adjusts resources based on demand to optimize performance and costs.
 import asyncio
 import json
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 import psutil  # This may need to be installed separately
@@ -15,8 +15,8 @@ from core.cache.redis_manager import redis_manager
 from core.errors.error_bus import with_error_bus
 from core.llm.token_deductor import TokenDeductor
 from core.monitoring.logging_config import logger
-from core.utils.background_tasks import track_task
 from core.monitoring.metrics_collector import MetricsCollector
+from core.utils.background_tasks import track_task
 
 
 @dataclass
@@ -150,7 +150,7 @@ class AutoScalingAgent:
                 requests_per_second=requests_per_second,
                 average_response_time=average_response_time,
                 error_rate=error_rate,
-                timestamp=datetime.utcnow(),
+                timestamp=datetime.now(UTC).replace(tzinfo=None),
             )
 
             # Store current metrics in Redis
@@ -185,7 +185,7 @@ class AutoScalingAgent:
                 requests_per_second=25,
                 average_response_time=250.0,
                 error_rate=0.5,
-                timestamp=datetime.utcnow(),
+                timestamp=datetime.now(UTC).replace(tzinfo=None),
             )
 
     async def analyze_scaling_need(self, current_metrics: ResourceMetrics) -> ScalingRecommendation:
@@ -199,7 +199,7 @@ class AutoScalingAgent:
                     recommended_resources={},
                     reason="Auto-scaling is disabled",
                     confidence=1.0,
-                    timestamp=datetime.utcnow(),
+                    timestamp=datetime.now(UTC).replace(tzinfo=None),
                     cost_impact=0.0,
                 )
 
@@ -215,7 +215,7 @@ class AutoScalingAgent:
                     recommended_resources=current_resources.copy(),
                     reason="Resource usage is within acceptable ranges",
                     confidence=0.9,
-                    timestamp=datetime.utcnow(),
+                    timestamp=datetime.now(UTC).replace(tzinfo=None),
                     cost_impact=0.0,
                 )
 
@@ -277,7 +277,7 @@ class AutoScalingAgent:
                 recommended_resources=recommended_resources,
                 reason=reason,
                 confidence=confidence,
-                timestamp=datetime.utcnow(),
+                timestamp=datetime.now(UTC).replace(tzinfo=None),
                 cost_impact=cost_impact,
             )
         except Exception as e:
@@ -289,7 +289,7 @@ class AutoScalingAgent:
                 recommended_resources=current_resources.copy(),
                 reason=f"Error analyzing scaling need: {e!s}",
                 confidence=0.0,
-                timestamp=datetime.utcnow(),
+                timestamp=datetime.now(UTC).replace(tzinfo=None),
                 cost_impact=0.0,
             )
 
@@ -302,7 +302,7 @@ class AutoScalingAgent:
 
             if (
                 last_scaling_time
-                and (datetime.utcnow() - last_scaling_time).seconds < cooldown_period
+                and (datetime.now(UTC).replace(tzinfo=None) - last_scaling_time).seconds < cooldown_period
             ):
                 logger.info("Skipping scaling action due to cooldown period")
                 return False
@@ -418,7 +418,7 @@ class AutoScalingAgent:
             # Update last scaling time
             await redis_manager.set(
                 "autoscaling:last_scale_time",
-                datetime.utcnow().isoformat(),
+                datetime.now(UTC).replace(tzinfo=None).isoformat(),
                 ex=2592000,  # 30 days
             )
 

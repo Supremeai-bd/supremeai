@@ -20,7 +20,7 @@ import hashlib
 import json
 import warnings
 from collections.abc import Awaitable, Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import wraps
 from typing import Any
 
@@ -200,7 +200,7 @@ class QueryCache:
 
             data = {
                 "result": result,
-                "cached_at": datetime.utcnow().isoformat(),
+                "cached_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
                 "ttl": ttl,
                 "metadata": metadata or {},
             }
