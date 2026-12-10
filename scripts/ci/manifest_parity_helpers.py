@@ -126,7 +126,7 @@ def satisfies(spec: str, version: str) -> bool:
     caret = re.match(r"^\^\s*(\d+(?:\.\d+)*)$", spec)
     if caret:
         low = _parse_version(caret.group(1))
-        assert low is not None
+        assert low is not None  # nosec B101 - regex-validated numeric group; parse cannot return None
         if v[: len(low)] < low:
             return False
         if low[0] > 0:
@@ -139,7 +139,7 @@ def satisfies(spec: str, version: str) -> bool:
     tilde = re.match(r"^~\s*=?\s*(\d+(?:\.\d+)*)$", spec)
     if tilde:
         low = _parse_version(tilde.group(1))
-        assert low is not None
+        assert low is not None  # nosec B101 - regex-validated numeric group; parse cannot return None
         if v[: len(low)] < low:
             return False
         return v[0] == low[0] and (len(low) < 2 or v[1] == low[1])
