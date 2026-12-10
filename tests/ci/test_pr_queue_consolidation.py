@@ -12,6 +12,7 @@ import pytest
 CI = Path(__file__).resolve().parents[2] / "scripts" / "ci"
 sys.path.insert(0, str(CI))
 import pr_queue_consolidation as pqc
+from nightly_ops_support import nightly_workflow  # noqa: E402 — split nightly workflow loader
 
 _spec = importlib.util.spec_from_file_location("sync_pr_queue_labels_for_fold", CI / "sync_pr_queue_labels.py")
 labels_mod = importlib.util.module_from_spec(_spec)
@@ -215,7 +216,7 @@ def test_nightly_retries_consolidation_from_live_queue_with_shared_lock():
     import yaml
 
     workflows = CI.parents[1] / ".github" / "workflows"
-    ops = yaml.safe_load((workflows / "ops-maintenance.yml").read_text())
+    ops = nightly_workflow()
     unified = yaml.safe_load((workflows / "unified-pipeline.yml").read_text())
     job = ops["jobs"]["pr-queue-rank-sync"]
     assert "github.event_name == 'schedule'" in job["if"]

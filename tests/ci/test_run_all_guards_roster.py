@@ -25,6 +25,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from nightly_ops_support import nightly_text  # noqa: E402 — split nightly workflow loader
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ROSTER = REPO_ROOT / "scripts/ci/run_all_guards.py"
@@ -71,7 +72,7 @@ def test_fast_lane_runs_on_pull_requests():
 
 def test_full_lane_runs_on_schedule():
     """Whole-tree guards (CVE scans, fleet probes) belong to the nightly lane."""
-    ops = (WORKFLOWS / "ops-maintenance.yml").read_text(encoding="utf-8")
+    ops = nightly_text()
     assert "run_all_guards.py --full" in ops, (
         "ops-maintenance.yml no longer runs the full roster lane nightly"
     )
