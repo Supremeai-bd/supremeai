@@ -31,6 +31,7 @@ import os
 import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 logger = logging.getLogger("supremeai.browser.persistent_profile")
 
@@ -149,15 +150,89 @@ async def persist_context(context: Any, user_id: str, *, vault: Any | None = Non
     return save_storage_state(user_id, state, vault=vault)
 
 
+def _local_storage_init_script(state: dict[str, Any]) -> str | None:
+    """Create a one-time, origin-scoped Playwright init script from storage_state."""
+    entries: list[list[Any]] = []
+    raw_origins = state.get("origins")
+    if not isinstance(raw_origins, list):
+        return None
+    for item in raw_origins:
+        if not isinstance(item, dict):
+            continue
+        origin = item.get("origin")
+        if not isinstance(origin, str) or len(origin) > 512:
+            continue
+        try:
+            parsed = urlsplit(origin)
+            parsed.port  # force validation of a malformed explicit port
+            # Playwright storage_state origins are origin-only; reject path, credentials,
+            # opaque schemes and malformed hostnames before putting anything into JS.
+            if (
+                parsed.scheme not in {"http", "https"}
+                or not parsed.hostname
+                or parsed.username is not None
+                or parsed.password is not None
+                or parsed.path
+                or parsed.query
+                or parsed.fragment
+            ):
+                continue
+        except ValueError:
+            continue
+        raw_values = item.get("localStorage")
+        if not isinstance(raw_values, list):
+            continue
+        pairs: list[list[str]] = []
+        for pair in raw_values:
+            if not isinstance(pair, dict):
+                continue
+            name, value = pair.get("name"), pair.get("value")
+            if isinstance(name, str) and isinstance(value, str):
+                pairs.append([name, value])
+        if pairs:
+            entries.append([origin, pairs])
+    if not entries:
+        return None
+    stores_json = json.dumps(entries, ensure_ascii=True, separators=(",", ":"))
+    return (
+        "(() => {"
+        f"const stores = new Map({stores_json});"
+        "try {"
+        "const marker = '__supremeai_profile_hydrated_v1';"
+        "if (sessionStorage.getItem(marker) !== '1') {"
+        "for (const [key, value] of (stores.get(window.location.origin) || [])) {"
+        "window.localStorage.setItem(key, value);"
+        "}"
+        "sessionStorage.setItem(marker, '1');"
+        "}"
+        "} catch (_) {}"
+        "})();"
+    )
+
+
 async def hydrate_context(context: Any, user_id: str, *, vault: Any | None = None) -> bool:
-    """Load + apply the user's encrypted state into a fresh context."""
+    """Load + apply encrypted cookies and origin-scoped localStorage to a fresh context."""
     state = load_storage_state(user_id, vault=vault)
     if not state:
         return False
-    cookies = state.get("cookies") or []
-    if not cookies:
-        return False
-    result = context.add_cookies(cookies)
-    if hasattr(result, "__await__"):
-        await result
-    return True
+    hydrated = False
+    cookies = state.get("cookies")
+    if isinstance(cookies, list) and cookies:
+        result = context.add_cookies(cookies)
+        if hasattr(result, "__await__"):
+            await result
+        hydrated = True
+    script = _local_storage_init_script(state)
+    add_init_script = getattr(context, "add_init_script", None)
+    if script and callable(add_init_script):
+        try:
+            result = add_init_script(script)
+            if hasattr(result, "__await__"):
+                await result
+            hydrated = True
+        except Exception as exc:  # noqa: BLE001 — cookie restore remains useful
+            logger.warning(
+                "[persistent-profile] localStorage hydrate unavailable (%s)",
+                type(exc).__name__,
+            )
+    return hydrated

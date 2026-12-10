@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import os
 from typing import Any, Callable
 
@@ -47,10 +48,10 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 try:
     from live_token import verify_live_token  # flat layout (Dockerfile COPY *.py)
-    from set_of_marks import extract_interactive_elements, overlay_payload
+    from set_of_marks import build_marks, extract_interactive_elements, overlay_payload
 except ImportError:
     from browser.live_token import verify_live_token  # monorepo
-    from browser.set_of_marks import extract_interactive_elements, overlay_payload  # monorepo package layout
+    from browser.set_of_marks import build_marks, extract_interactive_elements, overlay_payload  # monorepo package layout
 
 logger = logging.getLogger("supremeai.browser.live_cast")
 
@@ -205,6 +206,58 @@ async def start_screencast(cdp: Any) -> dict[str, Any]:
     return params
 
 
+def _positive_dimension(value: Any, fallback: int) -> float:
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        return float(fallback)
+    return parsed if math.isfinite(parsed) and parsed > 0 else float(fallback)
+
+
+def scale_marks_to_frame(
+    marks: list[dict[str, Any]], viewport_size: Any
+) -> list[dict[str, Any]]:
+    """Map CSS viewport boxes into the fixed 1280x720 canvas coordinate space."""
+    size = viewport_size if isinstance(viewport_size, dict) else {}
+    scale_x = FRAME_WIDTH / _positive_dimension(size.get("width"), FRAME_WIDTH)
+    scale_y = FRAME_HEIGHT / _positive_dimension(size.get("height"), FRAME_HEIGHT)
+    scaled: list[dict[str, Any]] = []
+    for mark in marks:
+        try:
+            x, y, width, height = (
+                float(mark[key]) for key in ("x", "y", "width", "height")
+            )
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not all(math.isfinite(value) for value in (x, y, width, height)):
+            continue
+        left = max(0.0, x * scale_x)
+        top = max(0.0, y * scale_y)
+        right = min(float(FRAME_WIDTH), (x + width) * scale_x)
+        bottom = min(float(FRAME_HEIGHT), (y + height) * scale_y)
+        if right <= left or bottom <= top:
+            continue
+        scaled.append(
+            {
+                **mark,
+                "x": round(left, 1),
+                "y": round(top, 1),
+                "width": round(right - left, 1),
+                "height": round(bottom - top, 1),
+            }
+        )
+    return scaled
+
+
+async def live_marks_payload(page: Any) -> dict[str, Any]:
+    """Build a page's numbered interactive-element overlay for the current frame."""
+    elements = await extract_interactive_elements(page)
+    marks = scale_marks_to_frame(
+        build_marks(elements), getattr(page, "viewport_size", None)
+    )
+    return overlay_payload(marks, frame_width=FRAME_WIDTH, frame_height=FRAME_HEIGHT)
+
+
 async def stop_screencast(cdp: Any) -> None:
     """Best-effort stop; never raises during teardown."""
     try:
@@ -250,6 +303,13 @@ async def _send_error(websocket: WebSocket, message: str) -> None:
         await websocket.send_json({"type": "error", "message": message})
     except Exception:  # noqa: BLE001 — socket may already be gone
         logger.debug("live_cast: error frame undeliverable (socket already closed)")
+
+
+async def _send_marks(websocket: WebSocket, page: Any) -> None:
+    try:
+        await websocket.send_json(await live_marks_payload(page))
+    except Exception as exc:  # noqa: BLE001 — socket/page may have gone away
+        logger.debug("live cast marks relay suppressed (%s)", type(exc).__name__)
 
 
 @router.websocket("/ws/sessions/{session_id}")
@@ -301,6 +361,7 @@ async def live_session_websocket(websocket: WebSocket, session_id: str) -> None:
                 "format": "jpeg",
             }
         )
+        await _send_marks(websocket, page)
 
         while True:
             try:
@@ -336,6 +397,8 @@ async def live_session_websocket(websocket: WebSocket, session_id: str) -> None:
                 await websocket.send_json(
                     {"type": "input_ack", "action": action, "result": result}
                 )
+                if action in {"click", "type", "keydown", "navigate", "back", "forward", "wheel"}:
+                    await _send_marks(websocket, page)
                 continue
 
             await _send_error(websocket, f"unknown message type {msg_type!r}")

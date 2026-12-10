@@ -56,6 +56,11 @@ def test_build_marks_respects_cap():
     assert marks[-1]["n"] == 50
 
 
+def test_interactive_script_never_reads_current_form_values():
+    assert ".value" not in som.INTERACTIVE_JS
+    assert "placeholder" in som.INTERACTIVE_JS
+
+
 def test_overlay_payload_contract():
     marks = som.build_marks([_el("Go", 1, 2)])
     payload = som.overlay_payload(marks)

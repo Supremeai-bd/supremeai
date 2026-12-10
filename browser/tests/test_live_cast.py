@@ -76,10 +76,17 @@ class FakePage:
         self.keyboard = FakeKeyboard()
         self.nav: list[tuple] = []
         self.context = self  # page.context.new_cdp_session(page)
+        self.viewport_size = {"width": 1280, "height": 800}
+        self.interactive_elements = []
+        self.evaluate_scripts = []
 
     # page.context.new_cdp_session(page) — the page doubles as its context
     async def new_cdp_session(self, page):
         return self.cdp
+
+    async def evaluate(self, script):
+        self.evaluate_scripts.append(script)
+        return self.interactive_elements
 
     async def goto(self, url, wait_until=None) -> None:
         self.nav.append(("goto", url, wait_until))
@@ -223,8 +230,15 @@ def test_ws_ready_message_and_screencast_params(client: TestClient):
     live_cast.register_live_session("s1", page)
     with _connect(client) as ws:
         ready = ws.receive_json()
+        initial_marks = ws.receive_json()
         methods_during_stream = page.cdp.methods()
     assert ready == {"type": "ready", "width": 1280, "height": 720, "format": "jpeg"}
+    assert initial_marks == {
+        "type": "marks",
+        "frame": {"width": 1280, "height": 720, "format": "jpeg"},
+        "count": 0,
+        "marks": [],
+    }
     # spec-fixed startScreencast parameters, in order: enable then start
     assert methods_during_stream == ["Page.enable", "Page.startScreencast"]
     params = page.cdp.sent[1][1]
@@ -244,6 +258,7 @@ def test_ws_release_hands_control_back(client: TestClient):
     live_cast.register_live_session("s1", page)
     with _connect(client) as ws:
         ws.receive_json()  # ready
+        ws.receive_json()  # initial marks
         ws.send_json({"type": "release"})
         assert ws.receive_json() == {"type": "released"}
     # teardown stopped the stream
@@ -254,7 +269,8 @@ def test_ws_ping_pong(client: TestClient):
     page = FakePage()
     live_cast.register_live_session("s1", page)
     with _connect(client) as ws:
-        ws.receive_json()
+        ws.receive_json()  # ready
+        ws.receive_json()  # initial marks
         ws.send_json({"type": "ping"})
         assert ws.receive_json() == {"type": "pong"}
 
@@ -263,7 +279,8 @@ def test_ws_unknown_message_type_gets_error(client: TestClient):
     page = FakePage()
     live_cast.register_live_session("s1", page)
     with _connect(client) as ws:
-        ws.receive_json()
+        ws.receive_json()  # ready
+        ws.receive_json()  # initial marks
         ws.send_json({"type": "telepathy"})
         err = ws.receive_json()
         assert err["type"] == "error"
@@ -369,11 +386,39 @@ def test_ws_input_roundtrip_over_socket(client: TestClient):
     live_cast.register_live_session("s1", page)
     with _connect(client) as ws:
         ws.receive_json()  # ready
+        ws.receive_json()  # initial marks
         ws.send_json(
             {"type": "input", "action": "click", "data": {"x": 10, "y": 10, "vw": 640, "vh": 360}}
         )
         ack = ws.receive_json()
+        refreshed_marks = ws.receive_json()
         assert ack["type"] == "input_ack"
         assert ack["action"] == "click"
         assert ack["result"]["x"] == 20.0
+        assert refreshed_marks["type"] == "marks"
         assert page.mouse.calls[0][1:3] == (20.0, 20.0)
+
+
+def test_ws_emits_scaled_set_of_marks_and_refreshes_after_navigation(client: TestClient):
+    page = FakePage()
+    page.interactive_elements = [
+        {
+            "name": "Continue",
+            "role": "button",
+            "bbox": {"x": 10, "y": 40, "width": 100, "height": 40},
+            "interactive": True,
+        }
+    ]
+    live_cast.register_live_session("s1", page)
+    with _connect(client) as ws:
+        ws.receive_json()  # ready
+        initial = ws.receive_json()
+        assert initial["type"] == "marks"
+        assert initial["frame"] == {"width": 1280, "height": 720, "format": "jpeg"}
+        assert initial["marks"] == [
+            {"n": 1, "label": "Continue", "role": "button", "x": 10.0, "y": 36.0, "width": 100.0, "height": 36.0}
+        ]
+        ws.send_json({"type": "input", "action": "navigate", "data": {"url": "https://example.test"}})
+        assert ws.receive_json()["type"] == "input_ack"
+        assert ws.receive_json()["type"] == "marks"
+    assert len(page.evaluate_scripts) == 2  # initial overlay + refresh after navigation
