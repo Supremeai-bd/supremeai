@@ -687,6 +687,53 @@ retry-টি 502/EOF-এর ওই শ্রেণিই ধরে, কিন্
 
 ---
 
+# 🔴 এখনো খোলা — যেগুলো আমি প্রমাণসহ ধরেছি কিন্তু ঠিক করিনি
+
+## P1-৯. Manifest parity: `packaging` import ছিল স্টেপের *আগে* — **✅ ঠিক**
+
+**কী ভাঙা ছিল:** `manifest_parity_guard.py` ডাউনগ্রেড তুলনার জন্য
+`packaging.version.{Version,InvalidVersion}` import করত। কিন্তু
+`Tier 1: Scoped governance & contracts`-এ এই স্টেপ চলে **"Install guard dependencies"*-এর আগে**,
+যে স্টেপ `requirements-dev.lock` ইনস্টল করে। ফলে CI-তে `ModuleNotFoundError: No module named
+'packaging'`, আর প্রতিটি লোকাল venv-এ (packaging আছে) সবুজ — green-local / red-CI।
+
+**প্রমাণ:** site-packages-শূন্য ইন্টারপ্রিটারে এক লাইনেই পুনরুৎপাদন
+(`python -S …/manifest_parity_guard.py --check` → ModuleNotFoundError), আর নতুন টেস্টটি
+`-S`-এ চালায়; import ফিরিয়ে দিলে টেস্টটি ফেল করে (যাচাই করা)।
+
+**ঠিক:** `manifest_parity_helpers.version_key()`/`is_downgrade()` — stdlib-only, tuple-তুলনা
+(`0.9 < 0.10` সংখ্যায়; pre/post/dev ট্যাগে "রায় দিই না")। **পাহারা কমেনি:** ভুয়া পুরনো lock
+(`fastapi==0.200.0`) এখনো `exit 1` + "lock downgraded" দেয়।
+
+**সহ-আবিষ্কার (আলাদা বাগ, আলাদা fix):** `imp` 3.12-এ stdlib নয় — `scan_undeclared` শুধু
+`sys.stdlib_module_names` দেখত, তাই 3.11-এ `import imp` চুপচাপ pass করত আর CI-তে লাল হতো।
+`REMOVED_IN_312` এখন আগে যাচাই হয়; `core/examples/sample_buggy.py` (ইচ্ছাকৃত টিচিং ফিক্সচার)
+বাদ, কিন্তু ফিক্সচার ও তার কেস-মূল্য অটুট।
+
+## P1-১০. `ci_block_reason`: `outputs: null` ⇒ AttributeError ⇒ **প্রতিটি নিরপরাধ PR আটকায়**
+
+**কী ভাঙা ছিল:** `toJSON(needs)`-এ যে job-গুলো `outputs:` ঘোষণা করে না, তাদের `outputs` আসে
+**null**, `{}` নয়। গার্ড করত `needs[RESOLVE].get("outputs", {})` → `None` → `None.get(...)` →
+`AttributeError` → broad `except` → `candidate_or_ci_evidence_unavailable`। ফল: `PR Landing
+Decision` লাল, তবু সব required job success — এবং **কারণটাই লুকিয়ে যায়** (`status=unknown`-এর
+মতোই একটি "মিথ্যা নীরবতা")।
+
+**প্রমাণ:** diagnostic build-এর ট্রেসব্যাক —
+`ci_block_reason … tier = needs[RESOLVE].get("outputs", {}).get("execution_tier")`
+→ `AttributeError: 'NoneType' object has no attribute 'get'`। লোকাল রিপ্লেতে
+`outputs=null → BLOCKED/candidate_or_ci_evidence_unavailable`, আর `outputs={} → OWNER_REVIEW` —
+অর্থাৎ **শুধু null-ই পার্থক্য**। পুরনো কোডে নতুন টেস্টটি ঠিক এই exception-এ ফেল করে।
+
+**ঠিক:** `outputs(job)` হেল্পার — null/অনুপস্থিত/ভুল-টাইপ সবই `{}`; `result(job)`-ও টাইপ-নিরাপদ।
+নতুন regression টেস্ট তিনটি tier-এ null-outputs চালায়, আর job অনুপস্থিত থাকলে নাম ধরে কারণ দেয়
+(`ci_not_success:resolve-execution-tier`), generic বার্তা নয়।
+
+**সৎ সীমা:** CI-তে `resolve-execution-tier.outputs.execution_tier` কেন খালি এল তা এখনো
+অজানা (workflow job id ↔ name ম্যাপিং সন্দেহভাজন) — null-crash-টা এখন আর লুকায় না, বরং
+`unknown_execution_tier` নাম ধরে দেখাবে, তাই পরের রানে নির্ণয় সহজ।
+
+---
+
 ## ফেজ ১ — এই রাউন্ডে যা ঠিক হলো (২০২৬-১২-০৯)
 
 | আইটেম | কী হয়েছে | প্রমাণ |
