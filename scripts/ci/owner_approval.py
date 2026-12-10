@@ -28,7 +28,7 @@ from pathlib import Path
 
 # বাংলা (#2049): retired `queue:needs-fix` আর ক্যানন `hold:needs-fix` — SSOT থেকে একই অক্ষ।
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from label_github_io import canonical_labels as _canonical_labels  # noqa: E402
+from label_github_io import canonical_labels as _canonical_labels, name_variants as _name_variants  # noqa: E402
 from typing import Any, Callable
 from urllib.parse import quote
 
@@ -66,7 +66,18 @@ Gh = Callable[..., Any]
 
 
 def _labels(pr: dict) -> set[str]:
+    """PR-এর লেবেল — ফিল্ডে থাকা প্রতিটি নাম হুবহু।
+
+    বাংলা: এখানে canonicalize করি **না**, ইচ্ছাকৃত। যে প্রশ্নগুলো এই সেট দিয়ে
+    জিজ্ঞেস করা হয় ("hold আছে কি?"), তার উত্তর দিতে হবে ফিল্ডের সত্য দিয়ে —
+    নাম বদলে দিলে "না" বলে বসত, যদিও লেবেলটা PR-এ আছে।
+    """
     return {str(item.get("name")) for item in pr.get("labels") or [] if isinstance(item, dict)}
+
+
+def _has(pr: dict, label: str) -> bool:
+    """বাংলা: **যেকোনো** নামে থাকলেই সত্য — ক্যানন হোক বা retired ভাইব্রেট।"""
+    return bool(_labels(pr) & set(_name_variants(label)))
 
 
 def _upsert_comment(repo: str, number: int, marker: str, body: str, api: Gh) -> None:
@@ -93,12 +104,20 @@ def hold_comment(reasons: list[str], approvers: set[str], *, early: bool = False
 
 
 def _delete_label(api: Gh, repo: str, number: int, label: str) -> None:
-    """Delete a PR label idempotently: ignore 404 (already absent), re-raise real errors."""
-    try:
-        api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{quote(label, safe='')}")
-    except GitHubAPIError as exc:
-        if "status=404" not in str(exc):
-            raise
+    """PR থেকে লেবেল মোছা — **তার সব নামসহ**, 404 উপেক্ষা করে, আসল এরর আবার তোলে।
+
+    বাংলা: শুধু ক্যানন নাম মোছা যথেষ্ট নয়। ফিল্ডে যদি পুরনো নাম
+    (`queue:needs-owner-review`) বসে থাকে, তবে নতুন commit-এ hold সরানোর পরও সেটা
+    থেকে যায় — আর landing guard তখনো "hold আছে" দেখে, বা আরও খারাপ: লেবেল-তালিকা
+    থেকে পরের বার কেউ আবার পুরনো নামটাই বেছে নেয় (#2049)। তাই একই অর্থের প্রতিটি
+    নাম একসাথে সাফ করি।
+    """
+    for variant in _name_variants(label):
+        try:
+            api("-X", "DELETE", f"repos/{repo}/issues/{number}/labels/{quote(variant, safe='')}")
+        except GitHubAPIError as exc:
+            if "status=404" not in str(exc):
+                raise
 
 
 def hold(repo: str, number: int, reasons: list[str], *, api: Gh = gh, folder: Callable[..., str] | None = None,
@@ -115,7 +134,7 @@ def hold(repo: str, number: int, reasons: list[str], *, api: Gh = gh, folder: Ca
         return {"held": False, "reason": "already_approved", "approved_by": approver}
     # বাংলা (#996): owner-hold আগে লিখি; publication failure কখনো অদৃশ্য held-success নয়।
     # API writes required; rank cleanup ব্যর্থ হলেও hold-label থাকায় queue fail-closed থাকে।
-    if NEEDS_OWNER_REVIEW not in _labels(pr):
+    if not _has(pr, NEEDS_OWNER_REVIEW):
         api("-X", "POST", f"repos/{repo}/issues/{number}/labels", payload={"labels": [NEEDS_OWNER_REVIEW]})
     for label in _labels(pr):
         if label.startswith("queue:rank-"):
@@ -167,7 +186,7 @@ def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
     if guard.is_unverified_bridge_pr(pr):
         reasons.append("bridge_submitter_unverified")
     if not reasons:
-        if NEEDS_OWNER_REVIEW in _labels(pr):
+        if _has(pr, NEEDS_OWNER_REVIEW):
             _delete_label(api, repo, number, NEEDS_OWNER_REVIEW)
         return {"admin": False, "held": False}
     approver = guard.owner_approval(pr, files, repo=repo, head_sha=head_sha, base_sha=base_sha, api=api)
@@ -177,7 +196,7 @@ def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
                 or (current.get("base") or {}).get("sha") != base_sha or current.get("state") != "open"):
             raise RuntimeError("approval_candidate_changed")
         # বাংলা: একই-PR পুরোনো verified approval হলেও stale owner label সরাতে হবে।
-        if NEEDS_OWNER_REVIEW in _labels(pr):
+        if _has(pr, NEEDS_OWNER_REVIEW):
             _delete_label(api, repo, number, NEEDS_OWNER_REVIEW)
         if " via " in approver:
             # বাংলা: public বা bundle-source verified approval-এর provenance স্পষ্ট রাখি।
@@ -186,7 +205,7 @@ def precheck(repo: str, number: int, *, api: Gh = gh) -> dict:
                 "বর্তমান admin-sensitive পরিবর্তন আগের owner-অনুমোদিত source-এর সাথে মিলেছে "
                 "(প্রযোজ্য diff/blob provenance যাচাই হয়েছে) — আবার Approve নয়; নতুন commit-এ পুনর্যাচাই হবে।"), api)
         return {"admin": True, "held": False, "approved_by": approver}
-    if NEEDS_OWNER_REVIEW in _labels(pr):
+    if _has(pr, NEEDS_OWNER_REVIEW):
         if held_for_head(repo, number, head_sha, api):
             return {"admin": True, "held": True, "reasons": reasons, "reason": "awaiting_owner_review_same_head"}
         # বাংলা: নতুন commit — আগের review/hold বাসি; CI + AI review আবার চলুক, শেষে landing আবার hold দেবে।
@@ -303,7 +322,7 @@ def approved(repo: str, number: int, reviewer: str, *, api: Gh = gh,
         return {"released": False, "reason": "not_an_owner_approver"}
     if pr.get("state") != "open":
         return {"released": False, "reason": "no_owner_hold"}
-    if NEEDS_OWNER_REVIEW not in _labels(pr):
+    if not _has(pr, NEEDS_OWNER_REVIEW):
         if CI_FAILED in _labels(pr) and _only_hold_publication_failed(repo, pr, api):
             # বাংলা (#2057): hold job নিজেই ব্যর্থ (label/comment লেখা হয়নি) → sync `hold:ci-failed` দিল, আর
             # Approve কিছুই ছাড়াতে পারত না। CI-র বাকি সব সবুজ, তাই owner-এর Approve এই ব্যর্থতাকেও ছাড়ায়।

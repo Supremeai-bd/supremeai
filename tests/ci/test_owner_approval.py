@@ -378,7 +378,12 @@ def test_precheck_releases_same_pr_verified_approval_not_only_public_provenance(
     api = _precheck_api(monkeypatch, _pr(8, [oa.NEEDS_OWNER_REVIEW, "hold:needs-fix"]),
                         ["render.yaml: deploy"], approver="itnjel")
     assert oa.precheck(REPO, 8, api=api) == {"admin": True, "held": False, "approved_by": "itnjel"}
-    assert api.writes("DELETE") == [(f"repos/{REPO}/issues/8/labels/hold%3Aowner-review", None)]
+    # বাংলা (#2049): hold সরানোর সময় তার **সব নাম** সাফ হয় — ক্যানন আগে, তারপর retired
+    # ভাইব্রেট। নইলে ফিল্ডে বসে থাকা পুরনো নাম পরের রানে আবার hold হয়ে ফিরে আসত।
+    assert api.writes("DELETE") == [
+        (f"repos/{REPO}/issues/8/labels/hold%3Aowner-review", None),
+        (f"repos/{REPO}/issues/8/labels/queue%3Aneeds-owner-review", None),
+    ]
     assert not api.writes("POST")
 
 
@@ -404,7 +409,12 @@ def test_existing_main_push_bundle_path_recovers_even_a_single_approved_hold(mon
     report = oa.bundle(REPO, api=api, waker=lambda r: wakes.append(r) or True,
                        folder=lambda *args: pytest.fail("verified hold recovery-তে fold নয়"))
     assert report == {"folded": [], "conflict": [], "error": [], "released": [8]}
-    assert api.writes("DELETE") == [(f"repos/{REPO}/issues/8/labels/hold%3Aowner-review", None)]
+    # বাংলা (#2049): hold সরানোর সময় তার **সব নাম** সাফ হয় — ক্যানন আগে, তারপর retired
+    # ভাইব্রেট। নইলে ফিল্ডে বসে থাকা পুরনো নাম পরের রানে আবার hold হয়ে ফিরে আসত।
+    assert api.writes("DELETE") == [
+        (f"repos/{REPO}/issues/8/labels/hold%3Aowner-review", None),
+        (f"repos/{REPO}/issues/8/labels/queue%3Aneeds-owner-review", None),
+    ]
     assert wakes == [REPO]
     assert not api.writes("PUT")
 

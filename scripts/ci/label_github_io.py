@@ -99,3 +99,51 @@ def retired_labels(axis: str | None = None) -> tuple[str, ...]:
         return tuple(sorted(Policy.load().retired_names(axis)))
     except Exception:  # noqa: BLE001 - SSOT পড়া না গেলে খালি (নীরব নয়: কলকারীর default থাকে)
         return ()
+
+
+def name_variants(*names: str) -> tuple[str, ...]:
+    """বাংলা: একটি লেবেলের **সব** নাম — লেখার ক্যানন + যেকোনো retired নাম।
+
+    কেন দরকার: `remove_label` শুধু হুবহু নাম মোছে। ফিল্ডে যদি `queue:needs-owner-review`
+    থেকে থাকে আর আমরা `hold:owner-review` মুছি, তবে পুরনোটা চিরতরে বসে থাকে — আর
+    আল্লাহ না করুন পরের বার কেউ লেবেল-তালিকা থেকে সেটাই আবার বেছে নেবে।
+
+    ক্রম: ইনপুটের নাম আগে, তারপর তাদের ক্যানন, তারপর এমন যেকোনো retired নাম যার
+    উত্তরসূরি ওই ক্যাননগুলোর একটি।
+    """
+    wanted: list[str] = []
+    canon = set()
+    for name in names:
+        if name not in wanted:
+            wanted.append(name)
+        canon.add(canonical_name(name))
+    for target in sorted(canon):
+        if target not in wanted:
+            wanted.append(target)
+    for alias in retired_labels():
+        if canonical_name(alias) in canon and alias not in wanted:
+            wanted.append(alias)
+    return tuple(wanted)
+
+
+def canonical_name(name: str) -> str:
+    """বাংলা: একক নামের ক্যানন রূপ (SSOT না পড়লে নামটাই ফেরত — fail-open, ক্র্যাশ নয়)।"""
+    try:
+        return canonical_labels(name)[0]
+    except Exception:  # noqa: BLE001 - SSOT অনুপলব্ধ হলে নাম অপরিবর্তিত থাকাই নিরাপদ
+        return name
+
+
+def remove_all_variants(repo: str, number: int, *names: str) -> list[str]:
+    """বাংলা: প্রতিটি লেবেলের **সব** নাম মোছা — যেটা বাস্তবে ছিল সেটাই ফেরত দেয়।
+
+    `remove_label` 404-কে সফল ধরে (লেবেলটা ছিলই না), তাই এটা নিরাপদে idempotent।
+    """
+    removed: list[str] = []
+    for variant in name_variants(*names):
+        try:
+            remove_label(repo, number, variant)
+        except Exception:  # noqa: BLE001 - best-effort: একটার ব্যর্থতা অন্যটাকে থামাবে না
+            continue
+        removed.append(variant)
+    return removed
