@@ -211,6 +211,19 @@ baseline-এ আছে কিন্তু এখন পাস: 149   ← ৯৮%
 
 ## P0-৬. `gateway` স্যুটের একটি টেস্ট **ঝুলে যায়** (hang) — CI-র ৬০-মিনিট বাজেট খায়
 
+> **অবস্থা: ✅ ঠিক হয়েছে (২০২৬-১২-০৯)।** `gateway/tests` এখন **৬২ সেকেন্ডে** শেষ হয়
+> (আগে ১৬ মিনিটেও হতো না)। মূল বাগ `core/api/routes/deep_research.py`-এ ছিল:
+> পাইপলাইন এক্সেপশন ছুড়লে `run_and_yield`-এর `done_event = True` লাইনটি **চলতই না**,
+> ফলে `while not done_event or step_queue` অনন্তকাল ঘুরত আর `await pipeline_task`-এ
+> পৌঁছাত না — SSE কখনো `[DONE]` দিত না। ফিক্স: ফ্ল্যাগ `try/finally`-তে সেট, ব্যর্থ
+> সেশন `"failed"` হিসেবে সংরক্ষিত, আর সংযোগ-বিচ্ছিন্নতায় `cancel()`-এর পরে সীমিত
+> অপেক্ষা (আগে পাইপলাইন ব্যাকগ্রাউন্ডে বেঁচে থেকে খরচ চালাত)। **দ্বিতীয় প্রতিকার:**
+> `pytest-timeout` এখন `requirements.txt`/`lock`-এ ঘোষিত ও `pytest.ini`-তে
+> `timeout = 300` — hang এখন ব্যর্থ টেস্ট, ৬০ মিনিটের নীরব অপেক্ষা নয়।
+> প্রমাণ: `core/tests/api/test_deep_research_stream_terminates.py` (৩ টেস্ট, প্রতিটি
+> ৫s বাজেটে) — ফিক্স উল্টে দিলে টেস্ট **TimeouteError নিয়ে ব্যর্থ** হয়, ঝোলে না;
+> `tests/ci/test_pytest_hang_guard.py` (৫ টেস্ট) — কনফিগ ও ম্যানিফেস্ট লক করে।
+
 **প্রমাণ:** `gateway/tests/routes/test_deep_research_full.py`
 
 ```
@@ -371,6 +384,7 @@ sys.path.insert/append → 39 জায়গা
 | P0-৫ (টুলিং) | `--prune-stale` — স্টেল এন্ট্রি আসলে মুছে যায় | `tests/ci/test_full_suite_ratchet_gate.py` ৩টি নতুন টেস্ট |
 | P0-৫ (unique fail) | `test_pubsub_unavailable` google-নিরপেক্ষ (হার্মেটিক) | google ব্লক করা প্রসেসেও ৩১/৩১ পাস |
 | P0-১ (র্যাচেট) | নতুন গার্ড: lock ↔ pyproject ↔ আমদানি সমতা + অঘোষিত-আমদানি র্যাচেট | `scripts/ci/manifest_parity_guard.py`, `tests/ci/test_manifest_parity_guard.py` (১৮ টেস্ট), ১৪০/১৪০ গার্ড |
+| P0-৬ (হ্যাং) | SSE `[DONE]`-গ্যারান্টি, ব্যর্থ সেশন `failed`, ডিসকানেক্টে সত্যিকারের বাতিল, `timeout = 300` | `gateway/tests` ১৬মিন → **৬২s**; ৩+৫ নতুন টেস্ট; ১৯৭১ পাস |
 
 বাকি (এখনো করা হয়নি): P0-১ ডিপ-ফাঁক, P0-২ ভার্সন-ম্যাট্রিক্স, P0-৪ nightly লাল,
 P0-৬ SSE hang, P1-১/২/৪/৫/৬/৭।

@@ -263,10 +263,18 @@ filterwarnings = [
 ]
 asyncio_mode = "auto"
 # CI SPEED FIX: 312 test files were taking 30+ minutes. Key optimizations:
-# 1. Per-test timeout (30s) — enabled when pytest-timeout plugin is installed
+# 1. Per-test timeout — enabled when pytest-timeout plugin is installed
 # 2. Timeout method=thread — works with both sync and async tests
-# timeout = 30
-# timeout_method = "thread"
+#
+# বাংলা (অডিট ২০২৬-১২-০৯, P0-৬): এই দুটি লাইন আগে মন্তব্য করা ছিল, আর
+# `pytest-timeout` নিজেও `core/requirements.lock`-এ ছিল না — অর্থাৎ যেকোনো suite-এ
+# একটি hang মানে ৬০ মিনিটের CI বাজেট শেষ (`gateway/tests` ঠিক এভাবেই ১৬ মিনিটেও
+# শেষ হয়নি, কারণ `deep_research_stream` কখনো `[DONE]` দিত না)। এখন timeout
+# সক্রিয়: hang = ব্যর্থ টেস্ট, hang ≠ নীরব অপেক্ষা। ৩০০s ইচ্ছাকৃতভাবে উদার —
+# আসল ধীর টেস্ট (network/LLM mock) ভুয়া-ব্যর্থ হবে না, অথচ অনন্ত hang ধরা পড়বে।
+# প্লাগইন না থাকলে pytest এই কী-গুলো উপেক্ষা করে, তাই লোকাল রানও নিরাপদ।
+timeout = 300
+timeout_method = "thread"
 # বাংলা মন্তব্য: conftest.py-র deprecated custom `event_loop` fixture সরানোর
 # পর pytest-asyncio (0.23.8 pinned) নিজেই প্রতি-টেস্ট loop স্কোপ নিয়ন্ত্রণ করে;
 # `asyncio_default_fixture_loop_scope` অপশনটা এই ভার্সনে সাপোর্টেড না (0.24+ এ
