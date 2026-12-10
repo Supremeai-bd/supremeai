@@ -106,6 +106,25 @@ google-cloud-firestore  google-cloud-storage
 
 ---
 
+## P0-৭. প্রিভিউ-অ্যাসেম্বলিতে HTML ইনজেকশন — CI-র CodeQL গেট লাল (HIGH 7.8)
+
+> **অবস্থা: ✅ ঠিক হয়েছে (২০২৬-১২-০৯)।** PR-এর CI ঠিক একটি HIGH (7.8) finding
+> ধরেছিল: `core/services/preview/assemble.py` → `py/bad-tag-filter`।
+> ব্যবহারকারীর প্রিভিউ-HTML থেকে `<head>` সরানোর regex ঢিলা ছিল — `</head >`
+> (স্পেসসহ) বা `</head>` না-থাকলে কিছুই বাদ যেত না, ফলে ইউজার-কনটেন্ট আমাদের
+> নিজের `<head>`-এ ঢুকে যেত; ব্যবহারিক প্রমাণ: `<meta http-equiv="refresh"
+> content="0;url=https://evil.example">` open-redirect হিসেবে টিকে যেত।
+> দ্বিতীয় sink: CSS-এ `</style>` দিয়ে `<style>` ব্লক ভেঙে স্ক্রিপ্ট ঢোকানো যেত।
+> ঠিক: (ক) ট্যাগ-নাম কঠোর (`</head\s*>`) বা সম্পূর্ণ head-অঞ্চল বাদ;
+> (খ) CSS থেকে `<script>` ট্যাগ বাদ + `</style` → `<\/style`।
+> প্রমাণ: `core/tests/services/test_preview_assembly_injection.py` (৮ টেস্ট) —
+> পুরনো কোডে ২টি ব্যর্থ (break-out সত্যিই ঘটে), নতুনে সব পাস; বৈধ প্রিভিউ
+> (title/body/fragment) অটুট। আসল প্রিভিউ স্যুট ৩৭+১৮ পাস।
+>
+> **শিক্ষণীয়:** ঠিক এই ধরনের finding-ই "কী আছে কিন্তু ভাঙবে" শ্রেণির — লোকাল
+> টেস্টে ধরা পড়ে না, কারণ ইনজেকশন-পেলোড কেউ লেখে না; ধরা পড়ে CodeQL-এর
+> ডেটা-ফ্লো বিশ্লেষণে।
+
 ## P0-৩. রাউটার মাউন্ট ব্যর্থতা **দুই স্তরে** নীরব — ওয়ার্নিং, কখনো এরর নয়
 
 > **অবস্থা: ✅ আংশিক ঠিক হয়েছে (২০২৬-১২-০৯, `core/api/routers.py` + `core/api/routes/health.py`)।**
