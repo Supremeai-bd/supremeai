@@ -14,6 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "ci"))
+from workflow_split_support import unified_workflow  # noqa: E402 — unified umbrella + _ci-*.yml অংশ (একই রান)
 _spec = importlib.util.spec_from_file_location("heal_generated_conflicts", ROOT / "scripts/ci/heal_generated_conflicts.py")
 heal_mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(heal_mod)
@@ -149,9 +150,8 @@ def test_pr_branch_dispatch_skips_the_index_check_like_the_pr_lane():
 
 
 def test_the_main_push_queue_job_runs_the_healer_before_label_sync():
-    import yaml
 
-    wf = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8"))
+    wf = unified_workflow()
     names = [s.get("name", "") for s in wf["jobs"]["auto-update-open-prs"]["steps"]]
     heal_i = next(i for i, n in enumerate(names) if n.startswith("Heal generated-file-only merge conflicts"))
     sync_i = next(i for i, n in enumerate(names) if n.startswith("Reconcile PR queue"))
