@@ -1827,6 +1827,25 @@ jobs:
             diff -u "$lock" "$RUNNER_TEMP/$service.lock"
           done
 
+      # বাংলা (অডিট ২০২৬-১২-০৯, P0-১): উপরের চেকটি "ভুল দিক থেকে" যাচাই করত —
+      # `requirements.txt`-এ যে প্যাকেজই না থাকে, সে lock-এ নেই বলে ধরা পড়ত না।
+      # ফলে ২০টি প্যাকেজ (firebase-admin, google-cloud-firestore, langfuse,
+      # qdrant-client …) কোডে মডিউল-লেভেলে আমদানি হয়েও প্রোডাকশন ইমেজে অনুপস্থিত
+      # ছিল — তিনটি রাউটার-গ্রুপ নীরবে 404। এখন তিন-মুখী সমতা + **ডাউনগ্রেড**
+      # পাহারা হয়: বেস-কমিটের lock বনাম HEAD-এর lock, কোনো প্যাকেজ নিচে নামলে লাল
+      # (কারণ পরিবর্তনটি lock রিজেনারেট করার সাইড-এফেক্টে ঘটে, কেউ চোখে দেখে না)।
+      - name: Manifest parity (lock ↔ pyproject ↔ imports) + no lock downgrades
+        run: |
+          set -euo pipefail
+          base="origin/${{ github.base_ref || 'main' }}"
+          if git show "$base:core/requirements.lock" > "$RUNNER_TEMP/previous.lock" 2>/dev/null; then
+            export MANIFEST_PARITY_PREVIOUS_LOCK="$RUNNER_TEMP/previous.lock"
+            echo "comparing against $base:core/requirements.lock"
+          else
+            echo "no previous lock on $base — downgrade check skipped (fail-closed on the rest)"
+          fi
+          python scripts/ci/manifest_parity_guard.py --check
+
       - name: Check the real Core routes build inference context
         run: python scripts/ci/check_gateway_context.py
 

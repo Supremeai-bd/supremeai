@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "purpose": "উদ্দেশ্যপ্রণোদিত ঋণ — এই এন্ট্রিগুলো কোডে আমদানি হয়, অথবা poetry-তে ঘোষিত, কিন্তু প্রোডাকশন ইমেজ যে lock ইনস্টল করে তাতে নেই (র্যাচেট ২০২৬-১২-০৯, অডিট P0-১)। প্রতিটি এন্ট্রি সরানোর আগে লেজিটিমেসি যাচাই করুন; নতুন নাম যোগ হলে গার্ড FAIL করবে — তাই ঋণ কেবল কমতে পারে।",
+    "purpose": "উদ্দেশ্যপ্রণোদিত ঋণ — এই এন্ট্রিগুলো কোডে আমদানি হয় বা poetry-তে ঘোষিত।",
     "regenerate": "python scripts/ci/manifest_parity_guard.py --write-baseline"
   },
   "undeclared_imports": [
@@ -43,7 +43,6 @@
     "minio",
     "nats",
     "networkx",
-    "numpy",
     "onelogin",
     "pandas",
     "pdfplumber",
@@ -52,7 +51,6 @@
     "pptx",
     "psycopg2",
     "pydantic_settings",
-    "pytest",
     "radon",
     "repo_paths",
     "reportlab",
@@ -62,7 +60,6 @@
     "scripts",
     "selenium",
     "sentence_transformers",
-    "sse_starlette",
     "storage",
     "supabase_auth",
     "sympy",
@@ -71,28 +68,7 @@
     "whisper",
     "workers"
   ],
-  "missing_from_lock": [
-    "aiosqlite",
-    "bcrypt",
-    "ddgs",
-    "docker",
-    "firebase-admin",
-    "google-cloud-firestore",
-    "langfuse",
-    "mcp",
-    "neo4j",
-    "openpyxl",
-    "opentelemetry-exporter-otlp-proto-grpc",
-    "opentelemetry-instrumentation-fastapi",
-    "pillow",
-    "posthog",
-    "pybreaker",
-    "pydantic-ai",
-    "pygithub",
-    "qdrant-client",
-    "starlette-context",
-    "uuid6"
-  ],
+  "missing_from_lock": [],
   "accepted_version_conflicts": [
     "anthropic: poetry ^0.120.0 vs lock ==2.10.0",
     "asyncpg: poetry ^0.30.0 vs lock ==0.32.0",

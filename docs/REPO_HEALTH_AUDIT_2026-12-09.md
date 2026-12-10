@@ -25,9 +25,45 @@
 
 # 🔴 P0 — এখনই ভাঙা (বা ডিপ্লয়ে ভাঙবে)
 
-## P0-১. `core/requirements.lock` আর কোডের মধ্যে বিশাল ফাঁক — ডিপ্লয় ইমেজে ফিচার অনুপস্থিত
+## P0-১. `core/requirements.lock` আর কোডের মধ্যে বিশাল ফাঁক — **✅ ঠিক (ফাঁক বন্ধ)**
 
-> **অবস্থা: 🟡 র্যাচেট বসানো হয়েছে, ফাঁক নিজে এখনো বন্ধ নয় (২০২৬-১২-০৯)।**
+> **অবস্থা: ✅ ফাঁক বন্ধ (২০২৬-১২-০৯)।** `missing_from_lock` **২০ → ০**:
+> ১৯টি প্যাকেজ `core/requirements.txt` + `core/requirements.lock`-এ যোগ করা হলো
+> (aiosqlite, bcrypt, ddgs, docker, firebase-admin, google-cloud-firestore,
+> langfuse, mcp, neo4j, openpyxl, opentelemetry-exporter-otlp-proto-grpc (1.45.2),
+> opentelemetry-instrumentation-fastapi (0.66b2), pillow, posthog, pybreaker,
+> pygithub, qdrant-client, starlette-context, uuid6)। lock
+> **১১৬ → ১৭৬ পিন** — এবং **শূন্য ভার্সন-পরিবর্তন** (অর্থাৎ কোনো আপগ্রেড-ঝুঁকিও
+> নেওয়া হয়নি; পুরনো lock-কে constraint রেখে রিজেনারেট করা হয়েছে)।
+>
+> **অপ্রত্যাশিত আবিষ্কার (গুরুত্বপূর্ণ):** রিজেনারেশনে দেখা গেল
+> `pydantic-ai`-এর রেপোতে **শূন্য importer** (`grep -rn pydantic_ai core/` → ০),
+> অথচ সেই ঘোষণাটিই `pydantic-ai-slim[google] → google-genai → tenacity<9.2`
+> টেনে এনে `tenacity`-কে **9.2.1 → 9.1.4** নামিয়ে দিত — আর
+> `core.models.error_remediation` সরাসরি `tenacity>=9.2` চায়। অর্থাৎ একটি
+> অ-ব্যবহৃত ঘোষণা পুরো রেজোলিউশনকে কোড-বিরোধী অবস্থায় ঠেলে দিত। এটি এখন
+> pyproject-এ **কারণসহ মন্তব্য** (সক্রিয় নয়)।
+>
+> **যাচাই (দুই স্তরে, কারণ স্যান্ডবক্সে ৩.১২ নেই):**
+> ১. প্রতিটি ১৭৬ পিন PyPI-তে আছে **এবং** python 3.12.8-এ ইনস্টলযোগ্য
+>    (0 ব্যর্থ) — `packaging.SpecifierSet` দিয়ে যাচাই।
+> ২. নতুন ২০টি প্যাকেজ সত্যি ইনস্টল করে আমদানি করা হলো: **২০/২০ সফল**
+>    (`google.cloud.firestore`, `PIL`, `github`, `qdrant_client`,
+>    `opentelemetry.instrumentation.fastapi` সহ)।
+> ৩. `manifest_parity_guard.py --check` → সবুজ; `--write-baseline` →
+>    `missing_from_lock: []`, undeclared imports ৬৬ → **৬৩**।
+>
+> **নতুন সুরক্ষা:** গার্ডে **ডাউনগ্রেড-শনাক্তকরণ** যোগ করা হলো (এবং baseline-এ
+> এর কোনো "স্বীকৃতি" বালতিই নেই)। CI এখন বেস-রেফের lock বনাম HEAD-এর lock
+> তুলনা করে: কোনো প্যাকেজ নিচে নামলে লাল। কারণ ডাউনগ্রেড আসে রিজেনারেশনের
+> সাইড-এফেক্টে — কেউ চোখে দেখে না। (প্রমাণ: কৃত্রিম `tenacity==9.9.9` দিয়ে
+> গার্ড লাল হয়; ৪টি নতুন টেস্ট।)
+>
+> **এখনো বাকি (সৎ):** `pyproject.toml` ↔ lock ডুয়াল-মেইনটেনেন্স এখনো আছে
+> (poetry ডিপ-লিস্ট বনাম lock দুটোই আলাদা হাতে লেখা) — গার্ড সমতা পাহারা দেয়,
+> এক-সোর্স বানায় না। CI-র হাতে-হাতে `pip install aiosqlite fakeredis mcp`
+> লাইনগুলোও এখনো আছে; লকে ওগুলো থাকায় সেগুলো এখন **অপ্রয়োজনীয়** (মুছে ফেলা
+> পরের ধাপ — CI-র ইনস্টল-সময় কমবে)।
 > নতুন গার্ড `scripts/ci/manifest_parity_guard.py` (রোস্টারে যোগ করা, ২টি ধাপ) এখন
 > তিন ম্যানিফেস্টের সমতা ও **অঘোষিত আমদানি** পাহারা দেয় — শূন্য নয়, র্যাচেট:
 > আজকের ঋণ `config/ci/undeclared-deps-baseline.json`-এ স্বীকৃত (২০টি lock-ফাঁক +

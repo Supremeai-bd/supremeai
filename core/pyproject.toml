@@ -119,7 +119,13 @@ sentry-sdk = {extras = ["fastapi"], version = "^2.21.0"}
 # যায়নি বলে এখনই যোগ করা হয়নি): কেউ সত্যিকার এই গ্রুপ ইনস্টল করলে যেন GPU wheel না
 # নামে, তার জন্য torch-কে explicit `https://download.pytorch.org/whl/cpu` source-এ
 # পিন করে `poetry lock` রিজেনারেট করা।
-pydantic-ai = "^2.31.0"
+# বাংলা (অডিট ২০২৬-১২-০৯, P0-১): রেপোতে `pydantic_ai`-এর **শূন্য importer**
+# (`grep -rn "pydantic_ai" core/` → ০)। অথচ এই ঘোষণাটিই
+# pydantic-ai-slim[google] → google-genai → `tenacity<9.2` দাবি করত, যা
+# core.models.error_remediation-এর `tenacity>=9.2`-এর সাথে অমিল — ফলে lock
+# রিজেনারেট করলে tenacity **নিচে নামত** (9.2.1 → 9.1.4)। কোড সত্যিই
+# ব্যবহার শুরু করলে ফেরত যোগ করুন, এবং তখন tenacity-সংঘাতও মেটান।
+# pydantic-ai = "^2.31.0"
 langfuse = "^4.14.4"
 packaging = "^26.3"
 bcrypt = "^5.0.0"
