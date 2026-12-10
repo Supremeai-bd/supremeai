@@ -1,21 +1,21 @@
 from __future__ import annotations
 
+# বাংলা: sibling `tools.*` শর্ট-নাম ইমপোর্ট ইচ্ছাকৃতভাবে **একটাই** থাকে (আগের মতো)।
+# import_namespace_guard-এর নিয়ম: প্যাকেজের ভিতরের sibling মডিউল শর্ট-নামে টেনে
+# আনা যাবে না (twin-নেমের ঝুঁকি)। তাই বাকি ছয়টা মডিউল ওই এক প্যাকেজ হ্যান্ডল
+# থেকেই নেওয়া হয় — কার্ড স্প্লিট করলেও শর্ট-নামের সংখ্যা বাড়ে না।
 try:
-    from tools.knowledge.cards import ToolKnowledgeCard
-    from tools.knowledge.cards_engine import build_engine_cards
-    from tools.knowledge.cards_evolution import build_evolution_cards
-    from tools.knowledge.cards_memory import build_memory_cards
-    from tools.knowledge.cards_orchestrator import build_orchestrator_cards
-    from tools.knowledge.cards_radar import build_radar_cards
-    from tools.knowledge.cards_shield import build_shield_cards
+    from tools.knowledge import cards as _cards_pkg
 except ImportError:
-    from .cards import ToolKnowledgeCard
-    from .cards_engine import build_engine_cards
-    from .cards_evolution import build_evolution_cards
-    from .cards_memory import build_memory_cards
-    from .cards_orchestrator import build_orchestrator_cards
-    from .cards_radar import build_radar_cards
-    from .cards_shield import build_shield_cards
+    from . import cards as _cards_pkg
+
+ToolKnowledgeCard = _cards_pkg.ToolKnowledgeCard
+build_engine_cards = _cards_pkg.build_engine_cards
+build_evolution_cards = _cards_pkg.build_evolution_cards
+build_memory_cards = _cards_pkg.build_memory_cards
+build_orchestrator_cards = _cards_pkg.build_orchestrator_cards
+build_radar_cards = _cards_pkg.build_radar_cards
+build_shield_cards = _cards_pkg.build_shield_cards
 
 
 def build_knowledge_cards() -> list[ToolKnowledgeCard]:

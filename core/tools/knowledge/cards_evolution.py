@@ -1,9 +1,6 @@
 from __future__ import annotations
 
-try:
-    from tools.knowledge.cards import ToolKnowledgeCard
-except ImportError:
-    from .cards import ToolKnowledgeCard
+from .cards import ToolKnowledgeCard
 
 # বাংলা মন্তব্য: EVOLUTION ক্যাটাগরির কার্ড-ডেটা; মূল order index অক্ষত রাখা হয়েছে.
 
