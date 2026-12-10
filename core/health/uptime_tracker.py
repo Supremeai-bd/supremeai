@@ -21,7 +21,7 @@ import logging
 import os
 import sqlite3
 import threading
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from core.degraded_mode import sqlite_fallback_allowed
 
@@ -75,9 +75,9 @@ def record_check(service_name: str, status: str, response_time_ms: float | None 
             conn.execute(
                 "INSERT INTO uptime_checks (service_name, status, response_time_ms, checked_at) "
                 "VALUES (?, ?, ?, ?)",
-                (service_name, status, response_time_ms, datetime.utcnow().isoformat()),
+                (service_name, status, response_time_ms, datetime.now(UTC).replace(tzinfo=None).isoformat()),
             )
-            cutoff = (datetime.utcnow() - timedelta(days=30)).isoformat()
+            cutoff = (datetime.now(UTC).replace(tzinfo=None) - timedelta(days=30)).isoformat()
             conn.execute("DELETE FROM uptime_checks WHERE checked_at < ?", (cutoff,))
     except Exception:
         _LOGGER.exception(
@@ -93,7 +93,7 @@ def get_uptime_percentage(service_name: str, hours: int) -> float | None:
         if not _sqlite_ok():
             # P0: no history is recorded when the SQLite fallback is refused.
             return None
-        cutoff = (datetime.utcnow() - timedelta(hours=hours)).isoformat()
+        cutoff = (datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=hours)).isoformat()
         with _connect() as conn:
             row = conn.execute(
                 "SELECT "
@@ -130,7 +130,7 @@ def get_history(service_name: str, hours: int = 24) -> list[dict]:
         if not _sqlite_ok():
             # P0: no history is recorded when the SQLite fallback is refused.
             return []
-        cutoff = (datetime.utcnow() - timedelta(hours=hours)).isoformat()
+        cutoff = (datetime.now(UTC).replace(tzinfo=None) - timedelta(hours=hours)).isoformat()
         with _connect() as conn:
             rows = conn.execute(
                 "SELECT status, response_time_ms, checked_at FROM uptime_checks "

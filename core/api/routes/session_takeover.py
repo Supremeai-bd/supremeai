@@ -58,7 +58,7 @@ class ScreencastStreamer:
 
         try:
             while self.is_streaming:
-                frame_start = asyncio.get_event_loop().time()
+                frame_start = asyncio.get_running_loop().time()
 
                 # Capture screenshot from Playwright
                 screenshot_bytes = await self.page.screenshot(
@@ -78,7 +78,7 @@ class ScreencastStreamer:
                             "channel": "screencast",
                             "type": "frame",
                             "data": b64_frame,
-                            "timestamp": asyncio.get_event_loop().time(),
+                            "timestamp": asyncio.get_running_loop().time(),
                             "frame_number": self.frame_count,
                             "encoding": "jpeg",
                             "fps": self.fps,
@@ -98,7 +98,7 @@ class ScreencastStreamer:
                     )
 
                 # Frame rate throttling
-                frame_time = asyncio.get_event_loop().time() - frame_start
+                frame_time = asyncio.get_running_loop().time() - frame_start
                 target_frame_time = 1.0 / self.fps
                 if frame_time < target_frame_time:
                     await asyncio.sleep(target_frame_time - frame_time)

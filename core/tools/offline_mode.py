@@ -47,7 +47,7 @@ class OfflineModeManager:
             "task_type": task_type,
             "prompt": prompt,
             "result": local_response,
-            "timestamp": asyncio.get_event_loop().time(),
+            "timestamp": asyncio.get_running_loop().time(),
         }
 
         self.sync_queue.append(action_payload)

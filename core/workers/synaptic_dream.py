@@ -15,7 +15,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from core.logging_config import logger
+from core.monitoring.logging_config import logger
 from pydantic import BaseModel, Field
 
 # বাংলা: M01 P-C (issue #453 Wave 4) — ক্যাডেন্স zero-hardcode নীতির প্রতি সম্মান

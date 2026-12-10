@@ -37,7 +37,10 @@ async def list_marketplace_plugins(db: AsyncSession = Depends(get_db_session)):
 
 @router.get("/installed")
 async def list_installed_plugins(
-    db: AsyncSession = Depends(get_db_session), user_id=Depends(_current_user_id)
+    # বাংলা (অডিট ২০২৬-১২-০৯, P1-৪): auth dependency আগে — নাহলে DB ডাউন থাকলে
+    # unauthenticated কল ৪০৩-এর বদলে ৫০৩ পায় (তথ্য-ফাঁস + ভুল স্টেটাস)।
+    user_id=Depends(_current_user_id),
+    db: AsyncSession = Depends(get_db_session),
 ):
     """Returns plugins installed by the current user."""
     installations = await PluginLifecycleManager.get_user_installations(db, user_id)
@@ -47,8 +50,9 @@ async def list_installed_plugins(
 @router.post("/install")
 async def install_plugin(
     req: InstallRequest,
-    db: AsyncSession = Depends(get_db_session),
+    # বাংলা (P1-৪): auth আগে, DB পরে (আগে উল্টো ছিল)।
     user_id=Depends(_current_user_id),
+    db: AsyncSession = Depends(get_db_session),
 ):
     """Installs a plugin for the user."""
     manifest = await PluginManifestRegistry.get_manifest_by_id(db, req.plugin_id)
@@ -66,7 +70,10 @@ async def install_plugin(
 
 @router.delete("/uninstall/{plugin_id}")
 async def uninstall_plugin(
-    plugin_id: str, db: AsyncSession = Depends(get_db_session), user_id=Depends(_current_user_id)
+    plugin_id: str,
+    # বাংলা (P1-৪): auth আগে, DB পরে।
+    user_id=Depends(_current_user_id),
+    db: AsyncSession = Depends(get_db_session),
 ):
     """Uninstalls a plugin for the user."""
     success = await PluginLifecycleManager.uninstall_plugin(db, user_id, plugin_id)

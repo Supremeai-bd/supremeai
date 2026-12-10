@@ -18,7 +18,7 @@ import asyncio
 import os
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
 from core.config import settings
 from core.monitoring.logging_config import logger
@@ -290,7 +290,7 @@ class SystemTopologyMapper:
         conn.close()
 
         return {
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(UTC).replace(tzinfo=None).isoformat(),
             "services": services,
             "data_flows": flows,
             "resource_utilization": utilization,
@@ -520,8 +520,8 @@ async def discover_system_topology() -> dict:
             port=int(os.getenv("BACKEND_PORT", "8000")),
             cpu_usage=15.5,
             memory_usage=25.3,
-            created_at=datetime.utcnow().isoformat(),
-            updated_at=datetime.utcnow().isoformat(),
+            created_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
+            updated_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
         ),
         ServiceNode(
             id="llm_router",
@@ -533,8 +533,8 @@ async def discover_system_topology() -> dict:
             port=int(os.getenv("DIGITAL_TWIN_PORT", "8001")),
             cpu_usage=22.1,
             memory_usage=30.7,
-            created_at=datetime.utcnow().isoformat(),
-            updated_at=datetime.utcnow().isoformat(),
+            created_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
+            updated_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
         ),
         ServiceNode(
             id="redis_cache",
@@ -546,8 +546,8 @@ async def discover_system_topology() -> dict:
             port=6379,
             cpu_usage=8.2,
             memory_usage=45.1,
-            created_at=datetime.utcnow().isoformat(),
-            updated_at=datetime.utcnow().isoformat(),
+            created_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
+            updated_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
         ),
         ServiceNode(
             id="supabase_db",
@@ -559,8 +559,8 @@ async def discover_system_topology() -> dict:
             port=5432,
             cpu_usage=18.7,
             memory_usage=65.2,
-            created_at=datetime.utcnow().isoformat(),
-            updated_at=datetime.utcnow().isoformat(),
+            created_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
+            updated_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
         ),
         ServiceNode(
             id="qdrant_db",
@@ -572,8 +572,8 @@ async def discover_system_topology() -> dict:
             port=6333,
             cpu_usage=12.4,
             memory_usage=38.9,
-            created_at=datetime.utcnow().isoformat(),
-            updated_at=datetime.utcnow().isoformat(),
+            created_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
+            updated_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
         ),
     ]
 
@@ -591,8 +591,8 @@ async def discover_system_topology() -> dict:
             data_volume=1024.5,
             latency=120.0,
             reliability=0.98,
-            created_at=datetime.utcnow().isoformat(),
-            updated_at=datetime.utcnow().isoformat(),
+            created_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
+            updated_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
         ),
         DataFlowEdge(
             id="llm_to_cache",
@@ -602,8 +602,8 @@ async def discover_system_topology() -> dict:
             data_volume=512.0,
             latency=5.0,
             reliability=0.99,
-            created_at=datetime.utcnow().isoformat(),
-            updated_at=datetime.utcnow().isoformat(),
+            created_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
+            updated_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
         ),
         DataFlowEdge(
             id="llm_to_db",
@@ -613,8 +613,8 @@ async def discover_system_topology() -> dict:
             data_volume=2048.0,
             latency=80.0,
             reliability=0.97,
-            created_at=datetime.utcnow().isoformat(),
-            updated_at=datetime.utcnow().isoformat(),
+            created_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
+            updated_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
         ),
         DataFlowEdge(
             id="llm_to_vector_db",
@@ -624,8 +624,8 @@ async def discover_system_topology() -> dict:
             data_volume=1024.0,
             latency=45.0,
             reliability=0.96,
-            created_at=datetime.utcnow().isoformat(),
-            updated_at=datetime.utcnow().isoformat(),
+            created_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
+            updated_at=datetime.now(UTC).replace(tzinfo=None).isoformat(),
         ),
     ]
 

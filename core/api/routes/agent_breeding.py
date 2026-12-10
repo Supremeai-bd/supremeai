@@ -110,8 +110,8 @@ class PoolResponse(BaseModel):
 @router.post("/breed", response_model=BreedResponse)
 async def run_breeding_cycle(
     request: BreedRequest,
-    db: AsyncSession = Depends(get_db_session),
     _admin: dict = Depends(require_admin_token),
+    db: AsyncSession = Depends(get_db_session),
 ) -> BreedResponse:
     """
     Run a full breeding cycle: select parents → breed → evaluate → promote.
@@ -173,8 +173,8 @@ async def run_breeding_cycle(
 
 @router.get("/pool", response_model=PoolResponse)
 async def list_breeding_pools(
-    db: AsyncSession = Depends(get_db_session),
     _admin: dict = Depends(require_admin_token),
+    db: AsyncSession = Depends(get_db_session),
 ) -> PoolResponse:
     """List breeding pools."""
     from sqlalchemy import select
@@ -199,8 +199,8 @@ async def list_breeding_pools(
 @router.post("/pool", response_model=dict[str, Any])
 async def create_breeding_pool(
     request: PoolCreateRequest,
-    db: AsyncSession = Depends(get_db_session),
     _admin: dict = Depends(require_admin_token),
+    db: AsyncSession = Depends(get_db_session),
 ) -> dict[str, Any]:
     """Create or update breeding pool."""
     from sqlalchemy import select
@@ -231,8 +231,8 @@ async def create_breeding_pool(
 @router.post("/metrics", response_model=MetricRecordResponse)
 async def record_performance_metric(
     request: MetricRecordRequest,
-    db: AsyncSession = Depends(get_db_session),
     _admin: dict = Depends(require_admin_token),
+    db: AsyncSession = Depends(get_db_session),
 ) -> MetricRecordResponse:
     """Record performance metrics."""
     oracle = PerformanceOracle(db, config=OracleConfig.from_settings())
@@ -250,8 +250,8 @@ async def record_performance_metric(
 async def get_agent_stats(
     agent: str,
     lookback_hours: int | None = None,
-    db: AsyncSession = Depends(get_db_session),
     _admin: dict = Depends(require_admin_token),
+    db: AsyncSession = Depends(get_db_session),
 ) -> AgentStatsResponse:
     """Get agent performance stats."""
     oracle = PerformanceOracle(db, config=OracleConfig.from_settings())
@@ -262,8 +262,8 @@ async def get_agent_stats(
 @router.get("/weakest-links", response_model=WeakestLinkResponse)
 async def get_weakest_links(
     agent_names: str | None = None,  # Comma separated
-    db: AsyncSession = Depends(get_db_session),
     _admin: dict = Depends(require_admin_token),
+    db: AsyncSession = Depends(get_db_session),
 ) -> WeakestLinkResponse:
     """Identify and list weakest links."""
     oracle = PerformanceOracle(db, config=OracleConfig.from_settings())
@@ -292,8 +292,8 @@ async def get_weakest_links(
 @router.post("/weakest-links/{id}/ack", response_model=dict[str, Any])
 async def acknowledge_weakest_link(
     id: uuid.UUID,
-    db: AsyncSession = Depends(get_db_session),
     _admin: dict = Depends(require_admin_token),
+    db: AsyncSession = Depends(get_db_session),
 ) -> dict[str, Any]:
     """Acknowledge weakest link report."""
     oracle = PerformanceOracle(db, config=OracleConfig.from_settings())
@@ -307,8 +307,8 @@ async def acknowledge_weakest_link(
 async def get_top_performers(
     limit: int = 5,
     lookback_hours: int | None = None,
-    db: AsyncSession = Depends(get_db_session),
     _admin: dict = Depends(require_admin_token),
+    db: AsyncSession = Depends(get_db_session),
 ) -> TopPerformerResponse:
     """Get top-N performing agents."""
     oracle = PerformanceOracle(db, config=OracleConfig.from_settings())

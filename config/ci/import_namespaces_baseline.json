@@ -1,0 +1,1945 @@
+{
+  "_comment": "অডিট ২০২৬-১২-০৯ (P1-৫) — short-name sibling imports ও নীরব try-ব্লকের বর্তমান সংখ্যা। বাড়লে scripts/ci/import_namespace_guard.py --check ব্যর্থ হয়; কমালে --update দিয়ে বেসলাইন নামাতে হয় (ratchet)।",
+  "siblings": {
+    "adaptive_engine": 74,
+    "admin": 3,
+    "agents": 21,
+    "api": 462,
+    "brain": 97,
+    "database": 129,
+    "memory": 18,
+    "middleware": 27,
+    "models": 109,
+    "monitoring": 7,
+    "security": 8,
+    "services": 90,
+    "tools": 81,
+    "utils": 31
+  },
+  "per_file": {
+    "browser/autonomous_browser.py": {
+      "brain": 1
+    },
+    "browser/browser_agent.py": {
+      "security": 1,
+      "services": 2
+    },
+    "browser/main.py": {
+      "security": 1,
+      "services": 3
+    },
+    "browser/swarm_browser.py": {
+      "brain": 1
+    },
+    "browser/vision_grounding.py": {
+      "brain": 1
+    },
+    "browser/web_scraper.py": {
+      "security": 1,
+      "services": 1
+    },
+    "core/adaptive_engine/approval_workflow.py": {
+      "adaptive_engine": 1
+    },
+    "core/adaptive_engine/capability_node.py": {
+      "adaptive_engine": 1
+    },
+    "core/adaptive_engine/capability_registry.py": {
+      "adaptive_engine": 1
+    },
+    "core/adaptive_engine/deployment_tracker.py": {
+      "adaptive_engine": 1
+    },
+    "core/adaptive_engine/governance.py": {
+      "adaptive_engine": 1
+    },
+    "core/adaptive_engine/governed_executor.py": {
+      "adaptive_engine": 1
+    },
+    "core/adaptive_engine/health_model.py": {
+      "adaptive_engine": 2
+    },
+    "core/adaptive_engine/mcp_skeleton.py": {
+      "adaptive_engine": 10
+    },
+    "core/adaptive_engine/platform_learner.py": {
+      "adaptive_engine": 1,
+      "brain": 1,
+      "tools": 1
+    },
+    "core/adaptive_engine/resource_registry.py": {
+      "adaptive_engine": 1
+    },
+    "core/adaptive_engine/self_improving_agent.py": {
+      "adaptive_engine": 1,
+      "monitoring": 1
+    },
+    "core/adaptive_engine/source_governance.py": {
+      "adaptive_engine": 1
+    },
+    "core/agent_factory.py": {
+      "models": 1
+    },
+    "core/agents/churn_prophet.py": {
+      "agents": 1
+    },
+    "core/agents/code_vulnerability_scanner_agent.py": {
+      "api": 1,
+      "brain": 1
+    },
+    "core/agents/data_trend_anomaly_agent.py": {
+      "brain": 1,
+      "database": 1
+    },
+    "core/agents/framework/agent_departments.py": {
+      "brain": 1
+    },
+    "core/agents/framework/agent_registry.py": {
+      "agents": 3
+    },
+    "core/agents/framework/autonomous_task_orchestrator.py": {
+      "admin": 1,
+      "brain": 3,
+      "tools": 1
+    },
+    "core/agents/headless_terminal_agent.py": {
+      "brain": 1
+    },
+    "core/agents/ide/__init__.py": {
+      "agents": 1
+    },
+    "core/agents/ide/trio_adapters.py": {
+      "models": 1
+    },
+    "core/agents/infrastructure/disaster_recovery_agent.py": {
+      "database": 1
+    },
+    "core/agents/insight_mage.py": {
+      "agents": 1
+    },
+    "core/agents/live/browser_agent.py": {
+      "tools": 1
+    },
+    "core/agents/performance_guardian.py": {
+      "brain": 1
+    },
+    "core/agents/sentinel_agent.py": {
+      "monitoring": 1
+    },
+    "core/agents/user_retention_risk_agent.py": {
+      "brain": 1,
+      "database": 1
+    },
+    "core/agents/vulnerability_prophet.py": {
+      "agents": 1
+    },
+    "core/ai_memory/repository.py": {
+      "database": 1
+    },
+    "core/ai_memory/retention.py": {
+      "database": 1,
+      "models": 3,
+      "services": 1
+    },
+    "core/alembic_migrations/env.py": {
+      "models": 1
+    },
+    "core/api/routes/access.py": {
+      "api": 1
+    },
+    "core/api/routes/admin.py": {
+      "admin": 1,
+      "agents": 3,
+      "api": 1,
+      "brain": 2,
+      "database": 5,
+      "models": 3,
+      "services": 3,
+      "utils": 3
+    },
+    "core/api/routes/admin_agent_rules.py": {
+      "api": 1
+    },
+    "core/api/routes/admin_dashboard/__init__.py": {
+      "api": 2,
+      "models": 1,
+      "tools": 2
+    },
+    "core/api/routes/admin_dashboard/endpoints_ci.py": {
+      "models": 2
+    },
+    "core/api/routes/admin_dashboard/endpoints_command.py": {
+      "api": 3,
+      "models": 1
+    },
+    "core/api/routes/admin_dashboard/endpoints_flags.py": {
+      "api": 1,
+      "database": 2
+    },
+    "core/api/routes/admin_dashboard/endpoints_impersonate.py": {
+      "api": 1
+    },
+    "core/api/routes/admin_dashboard/endpoints_metrics.py": {
+      "services": 2
+    },
+    "core/api/routes/admin_decisions.py": {
+      "api": 1
+    },
+    "core/api/routes/admin_evaluation.py": {
+      "api": 1
+    },
+    "core/api/routes/admin_learning.py": {
+      "api": 1
+    },
+    "core/api/routes/admin_librarian.py": {
+      "agents": 1,
+      "api": 1
+    },
+    "core/api/routes/admin_llm.py": {
+      "api": 2
+    },
+    "core/api/routes/admin_policies.py": {
+      "api": 1
+    },
+    "core/api/routes/admin_routes.py": {
+      "api": 9,
+      "security": 1
+    },
+    "core/api/routes/admin_routing.py": {
+      "api": 1
+    },
+    "core/api/routes/admin_swarm_queue.py": {
+      "api": 1
+    },
+    "core/api/routes/admin_v1.py": {
+      "api": 20
+    },
+    "core/api/routes/agent.py": {
+      "api": 1,
+      "brain": 1
+    },
+    "core/api/routes/agent_action.py": {
+      "api": 1,
+      "database": 1,
+      "models": 2
+    },
+    "core/api/routes/agent_breeding.py": {
+      "api": 1,
+      "database": 1,
+      "models": 1
+    },
+    "core/api/routes/agent_registry.py": {
+      "api": 1
+    },
+    "core/api/routes/agent_tasks.py": {
+      "api": 1,
+      "brain": 2
+    },
+    "core/api/routes/agent_tools.py": {
+      "api": 1
+    },
+    "core/api/routes/agent_workspace.py": {
+      "api": 1,
+      "tools": 1
+    },
+    "core/api/routes/agents.py": {
+      "agents": 1
+    },
+    "core/api/routes/ai_assignment.py": {
+      "api": 1
+    },
+    "core/api/routes/analytics.py": {
+      "api": 1,
+      "tools": 2
+    },
+    "core/api/routes/api_keys.py": {
+      "api": 1,
+      "middleware": 1,
+      "models": 4,
+      "utils": 1
+    },
+    "core/api/routes/approval_manager.py": {
+      "api": 1,
+      "models": 1
+    },
+    "core/api/routes/artifacts.py": {
+      "api": 1,
+      "database": 1
+    },
+    "core/api/routes/async_task_router.py": {
+      "api": 1
+    },
+    "core/api/routes/auth.py": {
+      "api": 3,
+      "database": 1
+    },
+    "core/api/routes/billing_api.py": {
+      "api": 2,
+      "database": 1,
+      "models": 1,
+      "services": 2
+    },
+    "core/api/routes/branch_conversations.py": {
+      "api": 1,
+      "database": 1
+    },
+    "core/api/routes/browser_action_registry.py": {
+      "api": 1
+    },
+    "core/api/routes/byoc_api.py": {
+      "api": 1,
+      "models": 2
+    },
+    "core/api/routes/capabilities.py": {
+      "api": 1
+    },
+    "core/api/routes/chat.py": {
+      "adaptive_engine": 1,
+      "api": 2,
+      "services": 1
+    },
+    "core/api/routes/chat_export.py": {
+      "api": 1,
+      "database": 1
+    },
+    "core/api/routes/chat_search.py": {
+      "api": 1,
+      "database": 1
+    },
+    "core/api/routes/chat_upload.py": {
+      "api": 1,
+      "database": 1,
+      "services": 1
+    },
+    "core/api/routes/ci_webhooks.py": {
+      "models": 1
+    },
+    "core/api/routes/circles.py": {
+      "api": 1
+    },
+    "core/api/routes/cloud_mesh.py": {
+      "api": 1
+    },
+    "core/api/routes/codeflow.py": {
+      "api": 1
+    },
+    "core/api/routes/cognitive.py": {
+      "api": 1,
+      "brain": 2
+    },
+    "core/api/routes/cognitive_pipeline.py": {
+      "api": 1
+    },
+    "core/api/routes/commandcenter/__init__.py": {
+      "api": 8
+    },
+    "core/api/routes/commandcenter/build.py": {
+      "api": 1
+    },
+    "core/api/routes/commandcenter/money.py": {
+      "api": 1
+    },
+    "core/api/routes/commandcenter/observe.py": {
+      "api": 1
+    },
+    "core/api/routes/commandcenter/operate.py": {
+      "api": 1
+    },
+    "core/api/routes/commandcenter/overview.py": {
+      "api": 1
+    },
+    "core/api/routes/commandcenter/secure.py": {
+      "api": 1
+    },
+    "core/api/routes/commandcenter/system.py": {
+      "api": 1
+    },
+    "core/api/routes/config_routes.py": {
+      "api": 1,
+      "database": 1
+    },
+    "core/api/routes/connections.py": {
+      "adaptive_engine": 1,
+      "database": 1
+    },
+    "core/api/routes/control_plane.py": {
+      "api": 1
+    },
+    "core/api/routes/conversations.py": {
+      "database": 1
+    },
+    "core/api/routes/crawler_admin.py": {
+      "api": 1
+    },
+    "core/api/routes/customers.py": {
+      "api": 1,
+      "database": 1,
+      "models": 1
+    },
+    "core/api/routes/deep_research.py": {
+      "api": 1,
+      "database": 1,
+      "services": 1,
+      "tools": 1
+    },
+    "core/api/routes/dock_actions.py": {
+      "api": 1
+    },
+    "core/api/routes/dock_integrations.py": {
+      "api": 1,
+      "database": 1,
+      "tools": 1
+    },
+    "core/api/routes/ecosystem.py": {
+      "adaptive_engine": 1
+    },
+    "core/api/routes/ecosystem_admin.py": {
+      "adaptive_engine": 3,
+      "api": 1
+    },
+    "core/api/routes/email.py": {
+      "tools": 1
+    },
+    "core/api/routes/evolution.py": {
+      "api": 3,
+      "database": 5,
+      "models": 3
+    },
+    "core/api/routes/execution_policies.py": {
+      "api": 1,
+      "database": 1,
+      "models": 1
+    },
+    "core/api/routes/feedback.py": {
+      "api": 1
+    },
+    "core/api/routes/files.py": {
+      "api": 1
+    },
+    "core/api/routes/github.py": {
+      "api": 1,
+      "database": 1,
+      "tools": 2
+    },
+    "core/api/routes/gitlab.py": {
+      "api": 1,
+      "database": 1
+    },
+    "core/api/routes/global_memory.py": {
+      "api": 1,
+      "database": 1,
+      "services": 4
+    },
+    "core/api/routes/graph.py": {
+      "api": 1,
+      "tools": 1
+    },
+    "core/api/routes/healing.py": {
+      "api": 1
+    },
+    "core/api/routes/healing_stats.py": {
+      "api": 1,
+      "services": 1
+    },
+    "core/api/routes/health.py": {
+      "database": 1
+    },
+    "core/api/routes/health_aggregation.py": {
+      "api": 1,
+      "brain": 1
+    },
+    "core/api/routes/hitl_admin.py": {
+      "api": 1,
+      "services": 4
+    },
+    "core/api/routes/ide_trio.py": {
+      "agents": 1
+    },
+    "core/api/routes/inbox.py": {
+      "api": 1
+    },
+    "core/api/routes/integrations.py": {
+      "api": 1,
+      "database": 1,
+      "models": 1,
+      "services": 1
+    },
+    "core/api/routes/intelligence_insights.py": {
+      "api": 1
+    },
+    "core/api/routes/internal.py": {
+      "api": 1,
+      "database": 1,
+      "services": 1
+    },
+    "core/api/routes/internet_monitor.py": {
+      "agents": 1,
+      "api": 1
+    },
+    "core/api/routes/kaggle.py": {
+      "api": 1
+    },
+    "core/api/routes/kernel_dispatch.py": {
+      "api": 1
+    },
+    "core/api/routes/keys.py": {
+      "database": 1
+    },
+    "core/api/routes/knowledge.py": {
+      "adaptive_engine": 1,
+      "api": 1,
+      "services": 1
+    },
+    "core/api/routes/live_preview.py": {
+      "api": 1,
+      "database": 1
+    },
+    "core/api/routes/living_brain.py": {
+      "api": 1,
+      "brain": 1,
+      "memory": 1
+    },
+    "core/api/routes/living_engine.py": {
+      "services": 1
+    },
+    "core/api/routes/llm_gateway_routes.py": {
+      "api": 1
+    },
+    "core/api/routes/maintenance.py": {
+      "api": 1
+    },
+    "core/api/routes/markdown.py": {
+      "api": 1,
+      "database": 1,
+      "tools": 1
+    },
+    "core/api/routes/marketplace_endpoints.py": {
+      "api": 1,
+      "database": 1,
+      "tools": 2
+    },
+    "core/api/routes/mcp_hub.py": {
+      "api": 1,
+      "database": 1,
+      "models": 1
+    },
+    "core/api/routes/mcp_marketplace.py": {
+      "api": 1,
+      "tools": 1
+    },
+    "core/api/routes/mcp_tower.py": {
+      "api": 1
+    },
+    "core/api/routes/memory.py": {
+      "api": 1,
+      "memory": 2,
+      "services": 3
+    },
+    "core/api/routes/memory_graph.py": {
+      "api": 1
+    },
+    "core/api/routes/merge_learning.py": {
+      "models": 1
+    },
+    "core/api/routes/meta_ai.py": {
+      "api": 1
+    },
+    "core/api/routes/missions.py": {
+      "api": 2,
+      "database": 1
+    },
+    "core/api/routes/onboarding.py": {
+      "adaptive_engine": 2,
+      "database": 3
+    },
+    "core/api/routes/payments.py": {
+      "api": 1,
+      "services": 2
+    },
+    "core/api/routes/plugin_submissions.py": {
+      "api": 1
+    },
+    "core/api/routes/plugins.py": {
+      "api": 1,
+      "database": 1
+    },
+    "core/api/routes/pool.py": {
+      "database": 1
+    },
+    "core/api/routes/preferences.py": {
+      "adaptive_engine": 2,
+      "api": 1,
+      "database": 1
+    },
+    "core/api/routes/projects.py": {
+      "api": 1,
+      "database": 1,
+      "models": 1
+    },
+    "core/api/routes/prompt_templates.py": {
+      "api": 1,
+      "database": 1
+    },
+    "core/api/routes/public_config.py": {
+      "utils": 1
+    },
+    "core/api/routes/reasoning.py": {
+      "api": 1
+    },
+    "core/api/routes/render_preflight_admin.py": {
+      "api": 2,
+      "database": 1,
+      "services": 1
+    },
+    "core/api/routes/repos.py": {
+      "api": 1,
+      "database": 1
+    },
+    "core/api/routes/sandbox_api.py": {
+      "api": 1
+    },
+    "core/api/routes/scraper.py": {
+      "api": 1,
+      "services": 3
+    },
+    "core/api/routes/selector_healing.py": {
+      "api": 1,
+      "database": 1,
+      "models": 1
+    },
+    "core/api/routes/service_topology.py": {
+      "api": 1,
+      "utils": 1
+    },
+    "core/api/routes/session_stream.py": {
+      "services": 1
+    },
+    "core/api/routes/share.py": {
+      "api": 1,
+      "database": 1
+    },
+    "core/api/routes/simulator_admin.py": {
+      "api": 2
+    },
+    "core/api/routes/site_actions.py": {
+      "api": 1
+    },
+    "core/api/routes/skills.py": {
+      "api": 1
+    },
+    "core/api/routes/slash_commands.py": {
+      "api": 1,
+      "database": 3,
+      "tools": 2
+    },
+    "core/api/routes/social_growth.py": {
+      "api": 1
+    },
+    "core/api/routes/sso.py": {
+      "tools": 1
+    },
+    "core/api/routes/stream.py": {
+      "brain": 1
+    },
+    "core/api/routes/stream_chat_sse.py": {
+      "utils": 1
+    },
+    "core/api/routes/stream_hitl_sse.py": {
+      "api": 1
+    },
+    "core/api/routes/studio_compat.py": {
+      "database": 2
+    },
+    "core/api/routes/swarm_stream.py": {
+      "api": 1
+    },
+    "core/api/routes/syncguard.py": {
+      "agents": 1,
+      "api": 1
+    },
+    "core/api/routes/task.py": {
+      "api": 1,
+      "utils": 2
+    },
+    "core/api/routes/task_gateway.py": {
+      "api": 1,
+      "database": 1,
+      "models": 1
+    },
+    "core/api/routes/task_workspace.py": {
+      "api": 1,
+      "database": 1
+    },
+    "core/api/routes/tenant_admin.py": {
+      "api": 1,
+      "database": 1,
+      "tools": 2
+    },
+    "core/api/routes/tier_s_routes.py": {
+      "api": 1
+    },
+    "core/api/routes/tools_ops.py": {
+      "api": 1,
+      "tools": 5
+    },
+    "core/api/routes/tools_registry.py": {
+      "database": 2
+    },
+    "core/api/routes/traffic_monitor.py": {
+      "api": 1
+    },
+    "core/api/routes/unified_memory_api.py": {
+      "api": 1
+    },
+    "core/api/routes/usage_metrics.py": {
+      "api": 1,
+      "database": 1
+    },
+    "core/api/routes/voice.py": {
+      "tools": 1
+    },
+    "core/api/routes/web_ai_proxy.py": {
+      "api": 1
+    },
+    "core/api/routes/webhooks_ai.py": {
+      "tools": 1
+    },
+    "core/api/routes/webhooks_outbound.py": {
+      "api": 1
+    },
+    "core/api/routes/websocket_voice.py": {
+      "database": 1,
+      "models": 1,
+      "services": 1
+    },
+    "core/api/routes/workspace_capabilities.py": {
+      "api": 1
+    },
+    "core/api/routes/workspace_feature_routes.py": {
+      "api": 14
+    },
+    "core/api/routes/workspaces_route.py": {
+      "api": 1,
+      "tools": 1
+    },
+    "core/api/routes/zero_cost.py": {
+      "api": 1
+    },
+    "core/api/v1/telemetry.py": {
+      "monitoring": 1
+    },
+    "core/app_builder.py": {
+      "api": 2
+    },
+    "core/automation/execution_recorder.py": {
+      "database": 3,
+      "models": 3
+    },
+    "core/brain/causal/root_cause.py": {
+      "brain": 2
+    },
+    "core/brain/cognitive_router.py": {
+      "brain": 1
+    },
+    "core/brain/performance_aware_router.py": {
+      "brain": 1
+    },
+    "core/cache/semantic_cache.py": {
+      "adaptive_engine": 1
+    },
+    "core/capability_gateway.py": {
+      "api": 1
+    },
+    "core/circles/centers/admin_center.py": {
+      "models": 2
+    },
+    "core/circles/centers/evolution_center.py": {
+      "adaptive_engine": 2
+    },
+    "core/circles/centers/gateway_center.py": {
+      "api": 1
+    },
+    "core/circles/centers/llm_center.py": {
+      "brain": 1
+    },
+    "core/circles/centers/mcp_center.py": {
+      "brain": 2
+    },
+    "core/connection_registry.py": {
+      "adaptive_engine": 1
+    },
+    "core/database/connection_manager.py": {
+      "database": 4
+    },
+    "core/database/control_plane_client.py": {
+      "database": 1
+    },
+    "core/database/supabase_client.py": {
+      "database": 1
+    },
+    "core/decision_engine.py": {
+      "monitoring": 1
+    },
+    "core/ecosystem/__init__.py": {
+      "adaptive_engine": 10
+    },
+    "core/ecosystem/runtime_selector.py": {
+      "adaptive_engine": 2
+    },
+    "core/ecosystem/seed_ecosystem.py": {
+      "adaptive_engine": 2
+    },
+    "core/ecosystem/standalone_app.py": {
+      "adaptive_engine": 3
+    },
+    "core/ecosystem/users.py": {
+      "adaptive_engine": 1
+    },
+    "core/engine/memory_middleware.py": {
+      "services": 1
+    },
+    "core/engine/vector_db.py": {
+      "services": 2
+    },
+    "core/external_agents/channels/mcp_channel.py": {
+      "memory": 1
+    },
+    "core/external_agents/providers/chatgpt.py": {
+      "brain": 1
+    },
+    "core/external_agents/providers/gemini.py": {
+      "brain": 1
+    },
+    "core/factual_verifier.py": {
+      "tools": 1
+    },
+    "core/feature_flag_service.py": {
+      "database": 1
+    },
+    "core/feature_flags.py": {
+      "database": 1
+    },
+    "core/i18n/language_directive.py": {
+      "database": 1
+    },
+    "core/kernel/audit_chain.py": {
+      "database": 1,
+      "models": 1
+    },
+    "core/knowledge_facade.py": {
+      "services": 1
+    },
+    "core/learning/decision_store.py": {
+      "database": 1,
+      "models": 1
+    },
+    "core/llm/distributed_budget.py": {
+      "monitoring": 1
+    },
+    "core/localization/bhasha_bot.py": {
+      "brain": 1
+    },
+    "core/localization/voice_didi.py": {
+      "brain": 1
+    },
+    "core/mcp_audit.py": {
+      "database": 2
+    },
+    "core/memory/checkpoint_resume.py": {
+      "tools": 1
+    },
+    "core/memory/context_tiers.py": {
+      "adaptive_engine": 1
+    },
+    "core/memory/mcp_server.py": {
+      "memory": 5
+    },
+    "core/memory/sliding_window.py": {
+      "utils": 1
+    },
+    "core/memory/supabase_store.py": {
+      "memory": 1
+    },
+    "core/messaging/adapters.py": {
+      "services": 1,
+      "tools": 1
+    },
+    "core/middleware/anti_hacking.py": {
+      "utils": 1
+    },
+    "core/middleware/tenant_rate_limiter.py": {
+      "middleware": 1
+    },
+    "core/missions/models.py": {
+      "models": 1
+    },
+    "core/models/agent_session.py": {
+      "models": 1
+    },
+    "core/models/analytics.py": {
+      "models": 1
+    },
+    "core/models/automation_execution.py": {
+      "models": 1
+    },
+    "core/models/chat_attachment.py": {
+      "models": 1
+    },
+    "core/models/ci_report.py": {
+      "database": 1
+    },
+    "core/models/crawler.py": {
+      "models": 1
+    },
+    "core/models/customer.py": {
+      "models": 1
+    },
+    "core/models/decision_metadata.py": {
+      "models": 1
+    },
+    "core/models/dynamic_agent.py": {
+      "models": 1
+    },
+    "core/models/execution_log.py": {
+      "models": 1
+    },
+    "core/models/execution_policy.py": {
+      "models": 1
+    },
+    "core/models/integration.py": {
+      "models": 1
+    },
+    "core/models/localization.py": {
+      "models": 1
+    },
+    "core/models/mcp_audit_event.py": {
+      "models": 1
+    },
+    "core/models/mcp_gateway.py": {
+      "models": 1
+    },
+    "core/models/meta_ai.py": {
+      "models": 1
+    },
+    "core/models/morphic.py": {
+      "models": 1,
+      "utils": 1
+    },
+    "core/models/patch_telemetry.py": {
+      "models": 1
+    },
+    "core/models/plugin_manifest.py": {
+      "models": 1
+    },
+    "core/models/project.py": {
+      "models": 1
+    },
+    "core/models/render_account_state.py": {
+      "models": 1
+    },
+    "core/models/selector_healing_event.py": {
+      "models": 1
+    },
+    "core/models/system_alert.py": {
+      "models": 1
+    },
+    "core/models/target_platform_credential.py": {
+      "models": 1
+    },
+    "core/models/task_record.py": {
+      "models": 1
+    },
+    "core/models/user_plugin_installation.py": {
+      "models": 1
+    },
+    "core/models/wallet.py": {
+      "models": 1
+    },
+    "core/observability/log_batcher.py": {
+      "database": 2,
+      "models": 1
+    },
+    "core/orchestration/capability_adapters.py": {
+      "adaptive_engine": 1,
+      "database": 1
+    },
+    "core/orchestration/cloud_sandbox_orchestrator.py": {
+      "utils": 1
+    },
+    "core/orchestration/conversation_orchestrator.py": {
+      "database": 1,
+      "services": 1
+    },
+    "core/orchestration/periodic_task_scheduler.py": {
+      "services": 1
+    },
+    "core/orchestration/swarm_agent_roles.py": {
+      "adaptive_engine": 1,
+      "models": 1
+    },
+    "core/orchestration/swarm_orchestrator.py": {
+      "models": 1
+    },
+    "core/orchestration/trio_pipeline.py": {
+      "agents": 1
+    },
+    "core/pipelines/code_to_db_sync.py": {
+      "database": 2
+    },
+    "core/pipelines/synthetic_data_pipeline.py": {
+      "memory": 1
+    },
+    "core/plugins/lifecycle_manager.py": {
+      "models": 1
+    },
+    "core/plugins/manifest_registry.py": {
+      "models": 1
+    },
+    "core/resilience/auto_remediation.py": {
+      "utils": 1
+    },
+    "core/retry_budget.py": {
+      "services": 1
+    },
+    "core/runs/graph_job_runner.py": {
+      "brain": 1
+    },
+    "core/runs/models.py": {
+      "models": 1
+    },
+    "core/scout/crawler.py": {
+      "middleware": 1
+    },
+    "core/scout/persistence.py": {
+      "database": 1
+    },
+    "core/scripts/migrate_files_to_db.py": {
+      "tools": 1
+    },
+    "core/scripts/run_dependency_check.py": {
+      "tools": 1
+    },
+    "core/scripts/seed_tools_registry.py": {
+      "database": 2
+    },
+    "core/scripts/store_ci_roadmap_to_memory.py": {
+      "services": 1
+    },
+    "core/scripts/sync_knowledge.py": {
+      "monitoring": 1,
+      "services": 1
+    },
+    "core/security/audit/compliance_bot.py": {
+      "services": 2
+    },
+    "core/security/authentication/rbac.py": {
+      "utils": 1
+    },
+    "core/security/intelligence/guardian_ai.py": {
+      "services": 1
+    },
+    "core/self_evolution/evolution_react_agent.py": {
+      "brain": 1
+    },
+    "core/self_evolution/performance_oracle.py": {
+      "models": 1
+    },
+    "core/services/auto_healer.py": {
+      "services": 1,
+      "tools": 1
+    },
+    "core/services/config_service.py": {
+      "database": 1
+    },
+    "core/services/contacts/hitl_bridge.py": {
+      "services": 1
+    },
+    "core/services/customer_service.py": {
+      "models": 1
+    },
+    "core/services/diagram_parser_service.py": {
+      "brain": 1,
+      "services": 1
+    },
+    "core/services/dynamic_ai/provider_registry.py": {
+      "utils": 1
+    },
+    "core/services/email/email_service.py": {
+      "brain": 1,
+      "utils": 1
+    },
+    "core/services/internet_monitor_service.py": {
+      "agents": 1
+    },
+    "core/services/knowledge_qa.py": {
+      "memory": 1
+    },
+    "core/services/render_account_service.py": {
+      "database": 1
+    },
+    "core/services/rider_tracker.py": {
+      "services": 1
+    },
+    "core/services/scraper/browser_agent.py": {
+      "security": 1,
+      "services": 2
+    },
+    "core/services/scraper/main.py": {
+      "security": 1,
+      "services": 3
+    },
+    "core/services/scraper/web_scraper.py": {
+      "security": 1,
+      "services": 1
+    },
+    "core/services/storage/cloud_storage.py": {
+      "utils": 1
+    },
+    "core/services/video_to_code_pipeline.py": {
+      "brain": 1,
+      "services": 1
+    },
+    "core/skills/core_knowledge_qa.py": {
+      "database": 1
+    },
+    "core/skills/core_skills.py": {
+      "models": 1
+    },
+    "core/skills/integrations.py": {
+      "models": 1
+    },
+    "core/skills/registry.py": {
+      "database": 2
+    },
+    "core/startup/services.py": {
+      "brain": 2,
+      "database": 2,
+      "utils": 1
+    },
+    "core/tests/adaptive_engine/test_platform_learner.py": {
+      "adaptive_engine": 2
+    },
+    "core/tests/adaptive_engine/test_supabase_vector_backend.py": {
+      "adaptive_engine": 2
+    },
+    "core/tests/agents/test_agent_departments.py": {
+      "brain": 1
+    },
+    "core/tests/agents/test_autonomous_agent.py": {
+      "brain": 1
+    },
+    "core/tests/agents/test_disaster_recovery_consumers.py": {
+      "api": 1
+    },
+    "core/tests/api/test_live_preview_routes.py": {
+      "api": 2
+    },
+    "core/tests/api/test_sslcommerz_webhook_contract.py": {
+      "api": 1
+    },
+    "core/tests/api/test_stripe_webhook_contract.py": {
+      "api": 1
+    },
+    "core/tests/brain/test_economic_optimizer.py": {
+      "brain": 1
+    },
+    "core/tests/chaos/test_chaos_resilience.py": {
+      "middleware": 1
+    },
+    "core/tests/core/test_admin_dashboard_full.py": {
+      "api": 2
+    },
+    "core/tests/core/test_admin_llm_router_override.py": {
+      "api": 2
+    },
+    "core/tests/core/test_admin_step0_security.py": {
+      "api": 4
+    },
+    "core/tests/core/test_billing_system.py": {
+      "api": 1
+    },
+    "core/tests/core/test_brain.py": {
+      "brain": 2
+    },
+    "core/tests/core/test_config_contract.py": {
+      "api": 3,
+      "middleware": 1
+    },
+    "core/tests/core/test_core.py": {
+      "admin": 1,
+      "brain": 2
+    },
+    "core/tests/core/test_dynamic_zero_key_resilience.py": {
+      "brain": 1
+    },
+    "core/tests/core/test_gcp_integration.py": {
+      "brain": 1
+    },
+    "core/tests/core/test_idempotency_middleware.py": {
+      "middleware": 1
+    },
+    "core/tests/core/test_model_registry_readiness.py": {
+      "brain": 1
+    },
+    "core/tests/core/test_multicloud.py": {
+      "brain": 1
+    },
+    "core/tests/core/test_orchestrator_stategraph.py": {
+      "brain": 1
+    },
+    "core/tests/core/test_reasoning_orchestrator.py": {
+      "brain": 1
+    },
+    "core/tests/core/test_security.py": {
+      "middleware": 1
+    },
+    "core/tests/core/test_tool_loop.py": {
+      "brain": 1
+    },
+    "core/tests/database/test_sync_supabase_no_await.py": {
+      "api": 1
+    },
+    "core/tests/middleware/test_anti_hacking.py": {
+      "middleware": 1
+    },
+    "core/tests/middleware/test_cors_policy.py": {
+      "middleware": 1
+    },
+    "core/tests/middleware/test_m13_config_and_failmode.py": {
+      "middleware": 2
+    },
+    "core/tests/missions/test_mission_suite.py": {
+      "middleware": 2
+    },
+    "core/tests/routes/test_gitlab_routes.py": {
+      "api": 1,
+      "database": 1
+    },
+    "core/tests/security/test_admin_portal_stepup.py": {
+      "database": 1
+    },
+    "core/tests/security/test_adversarial_webhook_signatures.py": {
+      "api": 3
+    },
+    "core/tests/security/test_cross_account_memory_isolation.py": {
+      "api": 5,
+      "memory": 1
+    },
+    "core/tests/services/test_chat_cache_admin.py": {
+      "api": 1
+    },
+    "core/tests/services/test_control_plane_kv_unify.py": {
+      "api": 1,
+      "database": 1
+    },
+    "core/tests/services/test_control_plane_phase0.py": {
+      "api": 6,
+      "database": 2
+    },
+    "core/tests/services/test_expert_router.py": {
+      "brain": 1
+    },
+    "core/tests/services/test_model_router_unit.py": {
+      "brain": 2
+    },
+    "core/tests/services/test_performance_aware_router.py": {
+      "brain": 1
+    },
+    "core/tests/services/test_phase3_intelligence.py": {
+      "adaptive_engine": 1
+    },
+    "core/tests/services/test_scoped_memory_recall.py": {
+      "api": 2,
+      "services": 2
+    },
+    "core/tests/test_audit_regressions.py": {
+      "api": 1
+    },
+    "core/tests/test_capability_node.py": {
+      "adaptive_engine": 2
+    },
+    "core/tests/test_governed_executor.py": {
+      "adaptive_engine": 3
+    },
+    "core/tests/test_runtime_selector.py": {
+      "adaptive_engine": 2
+    },
+    "core/tests/tools/test_ai_web_extractor_injection_guard.py": {
+      "tools": 1
+    },
+    "core/tests/tools/test_teldrive_storage.py": {
+      "tools": 1
+    },
+    "core/tests/unit_light/test_async_rate_limiter_lua.py": {
+      "middleware": 1
+    },
+    "core/tests/unit_light/test_config_parsers.py": {
+      "middleware": 1
+    },
+    "core/tests/unit_light/test_source_discovery.py": {
+      "api": 2
+    },
+    "core/tools/analytics/__init__.py": {
+      "tools": 2
+    },
+    "core/tools/analytics/churn_prophet.py": {
+      "agents": 1
+    },
+    "core/tools/analytics/insight_mage.py": {
+      "agents": 2
+    },
+    "core/tools/api_gateway.py": {
+      "api": 1,
+      "brain": 1,
+      "middleware": 1,
+      "tools": 1
+    },
+    "core/tools/billing/cost_auditor.py": {
+      "memory": 1
+    },
+    "core/tools/browser/ai_web_extractor.py": {
+      "brain": 1,
+      "tools": 1
+    },
+    "core/tools/browser/browser_stealth.py": {
+      "tools": 1
+    },
+    "core/tools/browser/mcp_tools.py": {
+      "tools": 1
+    },
+    "core/tools/browser/playwright_browser_agent.py": {
+      "brain": 1,
+      "database": 1,
+      "memory": 1,
+      "tools": 1
+    },
+    "core/tools/browser/stealth_http_client.py": {
+      "tools": 1
+    },
+    "core/tools/checkpoint_manager.py": {
+      "utils": 2
+    },
+    "core/tools/code/ai_pair_programmer.py": {
+      "brain": 1,
+      "tools": 1
+    },
+    "core/tools/code/auto_pr_pipeline.py": {
+      "tools": 1
+    },
+    "core/tools/code/auto_test_generator.py": {
+      "brain": 1,
+      "tools": 1
+    },
+    "core/tools/code/dependency_manager_agent.py": {
+      "tools": 1
+    },
+    "core/tools/code/diagram_to_architecture.py": {
+      "brain": 5
+    },
+    "core/tools/code/image_to_code.py": {
+      "brain": 2
+    },
+    "core/tools/code/pr_reviewer.py": {
+      "brain": 1,
+      "tools": 2
+    },
+    "core/tools/code/pre_commit_ai.py": {
+      "tools": 1
+    },
+    "core/tools/code/voice_coder.py": {
+      "brain": 2,
+      "tools": 1
+    },
+    "core/tools/comment_thread_ai.py": {
+      "brain": 1
+    },
+    "core/tools/creative/creative_agents_registry.py": {
+      "tools": 4
+    },
+    "core/tools/devops/auto_coverage_improver.py": {
+      "tools": 2
+    },
+    "core/tools/devops/github_agent.py": {
+      "models": 1
+    },
+    "core/tools/devops/gitlab_agent.py": {
+      "models": 1
+    },
+    "core/tools/freebuff_client.py": {
+      "tools": 1
+    },
+    "core/tools/headless_agent_registry.py": {
+      "tools": 1
+    },
+    "core/tools/knowledge/card_builder.py": {
+      "tools": 1
+    },
+    "core/tools/knowledge/cli.py": {
+      "tools": 2
+    },
+    "core/tools/knowledge/injector.py": {
+      "services": 1,
+      "tools": 1
+    },
+    "core/tools/knowledge/knowledge_base_indexer.py": {
+      "memory": 1
+    },
+    "core/tools/knowledge/local_search_rag.py": {
+      "tools": 1
+    },
+    "core/tools/knowledge/pdf_to_sdk.py": {
+      "brain": 1
+    },
+    "core/tools/learning/agent_knowledge_store.py": {
+      "services": 1
+    },
+    "core/tools/learning/domain_adapter.py": {
+      "brain": 1,
+      "database": 1
+    },
+    "core/tools/learning/model_trainer.py": {
+      "adaptive_engine": 2
+    },
+    "core/tools/learning/rlhf_pipeline.py": {
+      "services": 2,
+      "tools": 1
+    },
+    "core/tools/learning/skill_recommender.py": {
+      "brain": 1,
+      "database": 2
+    },
+    "core/tools/localization/bangla_ai_connector.py": {
+      "brain": 1
+    },
+    "core/tools/localization/bengali_ocr_converter.py": {
+      "tools": 1
+    },
+    "core/tools/mcp/mcp_cloud_deploy.py": {
+      "utils": 3
+    },
+    "core/tools/mcp/mcp_github_cicd.py": {
+      "utils": 3
+    },
+    "core/tools/mcp/mcp_neon.py": {
+      "utils": 1
+    },
+    "core/tools/mcp/mcp_server.py": {
+      "database": 1,
+      "services": 3,
+      "tools": 1
+    },
+    "core/tools/mcp/mcp_telegram.py": {
+      "tools": 1
+    },
+    "core/tools/mcp/mcp_workspace.py": {
+      "utils": 1
+    },
+    "core/tools/media/music_generator.py": {
+      "brain": 1
+    },
+    "core/tools/media/presentation_generator.py": {
+      "brain": 1
+    },
+    "core/tools/media/threed_model_generator.py": {
+      "brain": 1
+    },
+    "core/tools/media/voice.py": {
+      "tools": 1
+    },
+    "core/tools/meta_architect.py": {
+      "brain": 2
+    },
+    "core/tools/multi_model_knowledge_distiller.py": {
+      "brain": 1,
+      "monitoring": 1,
+      "services": 1
+    },
+    "core/tools/offline_mode.py": {
+      "database": 1
+    },
+    "core/tools/pipeline_recipe_compiler.py": {
+      "services": 1
+    },
+    "core/tools/security_tools/vulnerability_predictor.py": {
+      "tools": 1
+    },
+    "core/tools/self_planner.py": {
+      "brain": 1
+    },
+    "core/tools/social/teldrive_storage.py": {
+      "database": 1,
+      "tools": 1
+    },
+    "core/tools/social/telegram_bot/admin_handlers.py": {
+      "database": 1,
+      "tools": 1
+    },
+    "core/tools/social/telegram_bot/ai_engine.py": {
+      "brain": 1
+    },
+    "core/tools/social/telegram_bot/conversations.py": {
+      "database": 1
+    },
+    "core/tools/social/telegram_bot/updates.py": {
+      "tools": 2
+    },
+    "core/tools/social/telegram_security.py": {
+      "security": 1
+    },
+    "core/tools/social/viral_referral_engine.py": {
+      "database": 1
+    },
+    "core/user_profiler.py": {
+      "brain": 1
+    },
+    "core/worker_service.py": {
+      "database": 1,
+      "utils": 1
+    },
+    "core/workers/chaos_worker.py": {
+      "tools": 1,
+      "utils": 1
+    },
+    "core/workers/precognitive_watcher.py": {
+      "services": 1
+    },
+    "core/zero_cost_architecture/swarm_orchestrator_integration.py": {
+      "models": 1
+    },
+    "gateway/service/app.py": {
+      "database": 1
+    },
+    "gateway/tests/routes/commandcenter/conftest.py": {
+      "api": 1
+    },
+    "gateway/tests/routes/commandcenter/test_payload_validation.py": {
+      "api": 4
+    },
+    "gateway/tests/routes/test_admin_route_consolidation.py": {
+      "api": 1
+    },
+    "gateway/tests/routes/test_admin_routes_full.py": {
+      "api": 1
+    },
+    "gateway/tests/routes/test_admin_security_telemetry.py": {
+      "api": 2
+    },
+    "gateway/tests/routes/test_api_keys_lifecycle_contract.py": {
+      "api": 2
+    },
+    "gateway/tests/routes/test_auth_endpoints_contract.py": {
+      "api": 2,
+      "middleware": 5
+    },
+    "gateway/tests/routes/test_billing_api_contract.py": {
+      "api": 3,
+      "database": 1,
+      "models": 2
+    },
+    "gateway/tests/routes/test_browser_package_request_models.py": {
+      "api": 14
+    },
+    "gateway/tests/routes/test_browser_routes_full.py": {
+      "api": 6
+    },
+    "gateway/tests/routes/test_chat_search_title_batch.py": {
+      "api": 1
+    },
+    "gateway/tests/routes/test_config_contract.py": {
+      "middleware": 4
+    },
+    "gateway/tests/routes/test_connections.py": {
+      "api": 2
+    },
+    "gateway/tests/routes/test_conversations_list.py": {
+      "api": 4
+    },
+    "gateway/tests/routes/test_deep_research_full.py": {
+      "api": 1
+    },
+    "gateway/tests/routes/test_ecosystem_admin_contract.py": {
+      "api": 3
+    },
+    "gateway/tests/routes/test_external_agents_admin.py": {
+      "api": 1
+    },
+    "gateway/tests/routes/test_feature_flags_endpoint.py": {
+      "api": 1
+    },
+    "gateway/tests/routes/test_global_memory_stats.py": {
+      "api": 1
+    },
+    "gateway/tests/routes/test_integrations_list.py": {
+      "api": 2,
+      "database": 1
+    },
+    "gateway/tests/routes/test_knowledge_search_seed.py": {
+      "api": 1
+    },
+    "gateway/tests/routes/test_mcp_hub.py": {
+      "api": 1,
+      "database": 1,
+      "models": 5
+    },
+    "gateway/tests/routes/test_mcp_hub_contract.py": {
+      "api": 2,
+      "database": 2,
+      "models": 9
+    },
+    "gateway/tests/routes/test_memory_mcp_http.py": {
+      "api": 1
+    },
+    "gateway/tests/routes/test_mesh_heartbeat.py": {
+      "api": 1
+    },
+    "gateway/tests/routes/test_mesh_tasks.py": {
+      "api": 2
+    },
+    "gateway/tests/routes/test_missions_boundaries.py": {
+      "api": 2,
+      "database": 1
+    },
+    "gateway/tests/routes/test_payment_webhooks_idempotency.py": {
+      "api": 3,
+      "database": 1,
+      "models": 2
+    },
+    "gateway/tests/routes/test_schema_drift.py": {
+      "api": 3
+    },
+    "gateway/tests/routes/test_secrets_health_endpoint.py": {
+      "api": 1
+    },
+    "gateway/tests/routes/test_session_stream.py": {
+      "api": 1
+    },
+    "gateway/tests/routes/test_slash_commands_full.py": {
+      "api": 1
+    },
+    "gateway/tests/routes/test_slash_commands_idor.py": {
+      "api": 1
+    },
+    "gateway/tests/routes/test_surf_endpoints_retired.py": {
+      "api": 3
+    },
+    "gateway/tests/routes/test_tenant_admin_isolation.py": {
+      "api": 26
+    },
+    "gateway/tests/routes/test_traffic_live_quota.py": {
+      "api": 1
+    },
+    "gateway/tests/routes/test_webhooks_github.py": {
+      "api": 1
+    },
+    "gateway/tests/test_admin.py": {
+      "api": 1
+    },
+    "gateway/tests/test_admin_ramp.py": {
+      "api": 1
+    },
+    "gateway/tests/test_admin_routes.py": {
+      "api": 10
+    },
+    "gateway/tests/test_agent_execute_contract.py": {
+      "api": 5
+    },
+    "gateway/tests/test_agent_registry.py": {
+      "api": 2
+    },
+    "gateway/tests/test_api.py": {
+      "brain": 2
+    },
+    "gateway/tests/test_api_bootstrap.py": {
+      "api": 1
+    },
+    "gateway/tests/test_api_chat.py": {
+      "api": 2,
+      "services": 2
+    },
+    "gateway/tests/test_api_config_routes.py": {
+      "api": 1
+    },
+    "gateway/tests/test_api_keys.py": {
+      "api": 31,
+      "middleware": 1
+    },
+    "gateway/tests/test_api_new_endpoints.py": {
+      "api": 3,
+      "database": 1
+    },
+    "gateway/tests/test_api_router.py": {
+      "brain": 6
+    },
+    "gateway/tests/test_auth_routes.py": {
+      "api": 1
+    },
+    "gateway/tests/test_billing_api_routes.py": {
+      "api": 3,
+      "database": 1,
+      "models": 2
+    },
+    "gateway/tests/test_billing_critical_coverage.py": {
+      "services": 11
+    },
+    "gateway/tests/test_byoc_endpoints.py": {
+      "api": 2
+    },
+    "gateway/tests/test_chat_upload_list.py": {
+      "api": 1
+    },
+    "gateway/tests/test_deep_research_contract.py": {
+      "api": 1
+    },
+    "gateway/tests/test_ecosystem_admin_contract.py": {
+      "adaptive_engine": 2,
+      "api": 2
+    },
+    "gateway/tests/test_errors.py": {
+      "api": 1
+    },
+    "gateway/tests/test_feedback.py": {
+      "api": 1
+    },
+    "gateway/tests/test_files_endpoint.py": {
+      "api": 1
+    },
+    "gateway/tests/test_graph_routes.py": {
+      "api": 2
+    },
+    "gateway/tests/test_health.py": {
+      "api": 2
+    },
+    "gateway/tests/test_integrity_hardening_2733.py": {
+      "api": 4,
+      "middleware": 1
+    },
+    "gateway/tests/test_knowledge_learning_loop.py": {
+      "api": 1
+    },
+    "gateway/tests/test_phase4_api_server.py": {
+      "api": 1
+    },
+    "gateway/tests/test_preferences_extended_prefs.py": {
+      "api": 1
+    },
+    "gateway/tests/test_projects_api.py": {
+      "api": 3,
+      "database": 1,
+      "models": 2
+    },
+    "gateway/tests/test_realtime_dashboard_ws.py": {
+      "api": 1
+    },
+    "gateway/tests/test_resource_catalog.py": {
+      "api": 1,
+      "tools": 1
+    },
+    "gateway/tests/test_route_rbac_matrix.py": {
+      "api": 3
+    },
+    "gateway/tests/test_router_mount_hygiene.py": {
+      "api": 1
+    },
+    "gateway/tests/test_scraper_guard.py": {
+      "api": 3
+    },
+    "gateway/tests/test_service_wiring_contracts.py": {
+      "api": 1
+    },
+    "gateway/tests/test_session_takeover.py": {
+      "api": 1
+    },
+    "gateway/tests/test_skills_routes.py": {
+      "api": 1
+    },
+    "gateway/tests/test_source_discovery_proxy.py": {
+      "api": 2
+    },
+    "gateway/tests/test_stream_chat_contract.py": {
+      "brain": 1
+    },
+    "gateway/tests/test_webhooks_ai.py": {
+      "api": 2,
+      "tools": 1
+    },
+    "gateway/tests/test_workspaces_route.py": {
+      "api": 1
+    },
+    "scripts/billing/quota_enforcer.py": {
+      "models": 2
+    },
+    "tests/ci/test_lifecycle_ssot.py": {
+      "agents": 1
+    },
+    "tests/ci/test_zero_cost_resilience_contract.py": {
+      "models": 1
+    },
+    "tests/test_admin_swarm_queue.py": {
+      "api": 1
+    },
+    "tests/test_agent_chat_loop.py": {
+      "api": 2
+    },
+    "tests/test_agent_tool_surface.py": {
+      "api": 2
+    },
+    "tests/test_customers_api.py": {
+      "api": 2
+    },
+    "tests/test_devices_t5.py": {
+      "api": 4
+    },
+    "tests/test_episodic_memory_persistence.py": {
+      "memory": 2
+    },
+    "tests/test_inbox_t4.py": {
+      "api": 4
+    },
+    "tests/test_live_broadcaster.py": {
+      "api": 2
+    },
+    "tests/test_memory_graph.py": {
+      "api": 2
+    },
+    "tests/test_user_knowledge_api.py": {
+      "api": 1
+    },
+    "tests/test_user_webhooks_api.py": {
+      "api": 1
+    }
+  },
+  "swallowed_by_file": {
+    "browser/browser_agent.py": 4,
+    "browser/main.py": 3,
+    "browser/web_scraper.py": 1,
+    "core/adaptive_engine/health_model.py": 1,
+    "core/adaptive_engine/platform_learner.py": 1,
+    "core/agents/churn_prophet.py": 1,
+    "core/agents/framework/agent_registry.py": 3,
+    "core/agents/ide/trio_adapters.py": 1,
+    "core/agents/insight_mage.py": 1,
+    "core/agents/vulnerability_prophet.py": 1,
+    "core/ai_memory/repository.py": 1,
+    "core/ai_memory/retention.py": 2,
+    "core/api/routes/admin.py": 9,
+    "core/api/routes/admin_dashboard/endpoints_command.py": 1,
+    "core/api/routes/admin_dashboard/endpoints_metrics.py": 1,
+    "core/api/routes/admin_routes.py": 1,
+    "core/api/routes/admin_swarm_queue.py": 1,
+    "core/api/routes/admin_v1.py": 5,
+    "core/api/routes/agent.py": 1,
+    "core/api/routes/agent_action.py": 1,
+    "core/api/routes/agents.py": 1,
+    "core/api/routes/async_task_router.py": 2,
+    "core/api/routes/chat_upload.py": 1,
+    "core/api/routes/config_routes.py": 1,
+    "core/api/routes/connections.py": 1,
+    "core/api/routes/customers.py": 2,
+    "core/api/routes/deep_research.py": 2,
+    "core/api/routes/evolution.py": 4,
+    "core/api/routes/global_memory.py": 4,
+    "core/api/routes/health.py": 1,
+    "core/api/routes/hitl_admin.py": 1,
+    "core/api/routes/ide_trio.py": 1,
+    "core/api/routes/internal.py": 2,
+    "core/api/routes/kaggle.py": 2,
+    "core/api/routes/living_brain.py": 2,
+    "core/api/routes/mcp_tower.py": 2,
+    "core/api/routes/onboarding.py": 5,
+    "core/api/routes/plugin_submissions.py": 2,
+    "core/api/routes/preferences.py": 1,
+    "core/api/routes/service_topology.py": 1,
+    "core/api/routes/slash_commands.py": 2,
+    "core/api/routes/sso.py": 1,
+    "core/api/routes/task_workspace.py": 2,
+    "core/api/routes/tenant_admin.py": 3,
+    "core/api/routes/webhooks_ai.py": 1,
+    "core/api/routes/websocket_voice.py": 1,
+    "core/automation/execution_recorder.py": 3,
+    "core/database/connection_manager.py": 1,
+    "core/decision_engine.py": 2,
+    "core/engine/memory_middleware.py": 1,
+    "core/engine/vector_db.py": 2,
+    "core/external_agents/channels/mcp_channel.py": 1,
+    "core/factual_verifier.py": 1,
+    "core/feature_flag_service.py": 1,
+    "core/feature_flags.py": 1,
+    "core/i18n/language_directive.py": 1,
+    "core/localization/bhasha_bot.py": 1,
+    "core/localization/voice_didi.py": 1,
+    "core/mcp_audit.py": 2,
+    "core/memory/checkpoint_resume.py": 1,
+    "core/memory/context_tiers.py": 1,
+    "core/memory/mcp_server.py": 5,
+    "core/memory/supabase_store.py": 1,
+    "core/messaging/adapters.py": 2,
+    "core/observability/log_batcher.py": 1,
+    "core/orchestration/conversation_orchestrator.py": 1,
+    "core/orchestration/periodic_task_scheduler.py": 1,
+    "core/orchestration/swarm_agent_roles.py": 1,
+    "core/resilience/auto_remediation.py": 1,
+    "core/scout/crawler.py": 1,
+    "core/scout/persistence.py": 1,
+    "core/scripts/migrate_files_to_db.py": 1,
+    "core/scripts/seed_tools_registry.py": 1,
+    "core/security/audit/compliance_bot.py": 1,
+    "core/security/authentication/rbac.py": 1,
+    "core/security/intelligence/guardian_ai.py": 1,
+    "core/services/auto_healer.py": 1,
+    "core/services/contacts/hitl_bridge.py": 1,
+    "core/services/email/email_service.py": 1,
+    "core/services/internet_monitor_service.py": 1,
+    "core/services/scraper/browser_agent.py": 2,
+    "core/services/scraper/main.py": 1,
+    "core/services/scraper/web_scraper.py": 1,
+    "core/skills/core_knowledge_qa.py": 1,
+    "core/skills/registry.py": 2,
+    "core/startup/services.py": 1,
+    "core/tools/api_gateway.py": 1,
+    "core/tools/billing/cost_auditor.py": 1,
+    "core/tools/browser/ai_web_extractor.py": 1,
+    "core/tools/code/ai_pair_programmer.py": 2,
+    "core/tools/code/auto_pr_pipeline.py": 1,
+    "core/tools/code/auto_test_generator.py": 1,
+    "core/tools/code/dependency_manager_agent.py": 1,
+    "core/tools/code/diagram_to_architecture.py": 5,
+    "core/tools/code/image_to_code.py": 1,
+    "core/tools/code/pr_reviewer.py": 3,
+    "core/tools/code/pre_commit_ai.py": 1,
+    "core/tools/code/voice_coder.py": 2,
+    "core/tools/comment_thread_ai.py": 1,
+    "core/tools/headless_agent_registry.py": 1,
+    "core/tools/knowledge/card_builder.py": 1,
+    "core/tools/knowledge/cli.py": 1,
+    "core/tools/knowledge/injector.py": 2,
+    "core/tools/knowledge/pdf_to_sdk.py": 2,
+    "core/tools/learning/domain_adapter.py": 1,
+    "core/tools/learning/model_trainer.py": 2,
+    "core/tools/learning/rlhf_pipeline.py": 3,
+    "core/tools/localization/bangla_ai_connector.py": 1,
+    "core/tools/localization/bengali_ocr_converter.py": 1,
+    "core/tools/mcp/mcp_server.py": 1,
+    "core/tools/media/music_generator.py": 1,
+    "core/tools/media/presentation_generator.py": 1,
+    "core/tools/media/threed_model_generator.py": 1,
+    "core/tools/meta_architect.py": 2,
+    "core/tools/multi_model_knowledge_distiller.py": 1,
+    "core/tools/pipeline_recipe_compiler.py": 1,
+    "core/tools/security_tools/vulnerability_predictor.py": 1,
+    "core/tools/self_planner.py": 1,
+    "core/tools/social/teldrive_storage.py": 1,
+    "core/tools/social/telegram_bot/admin_handlers.py": 2,
+    "core/tools/social/telegram_bot/ai_engine.py": 1,
+    "core/tools/social/telegram_security.py": 2,
+    "core/user_profiler.py": 1,
+    "core/worker_service.py": 1,
+    "core/workers/chaos_worker.py": 1,
+    "core/workers/precognitive_watcher.py": 1,
+    "gateway/service/app.py": 2,
+    "gateway/tests/test_api.py": 1,
+    "gateway/tests/test_route_rbac_matrix.py": 1,
+    "scripts/billing/quota_enforcer.py": 1,
+    "tests/test_inbox_t4.py": 1
+  },
+  "dead_prefix_uses": []
+}

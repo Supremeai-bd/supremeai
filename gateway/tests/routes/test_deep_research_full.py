@@ -263,10 +263,19 @@ class TestDeepResearchSync:
         assert resp.status_code == 503
         assert "Database is not available" in resp.json()["detail"]
 
-    async def test_schema_bootstrap_rpc(self, research_env):
+    async def test_schema_bootstrap_never_runs_ddl_rpc(self, research_env):
+        """বাংলা (অডিট ২০২৬-১২-০৯, P0-৬ সাব-বাগ): এই টেস্ট আগে ``ops[0] == "rpc"``
+        আশা করত — অর্থাৎ রিকোয়েস্ট-পথে ``exec_sql`` দিয়ে DDL চালানো। ওই RPC
+        রেপো থেকে ইচ্ছাকৃতভাবে বাদ (দেখুন ``prompt_templates._ensure_schema``
+        ও ``scheduled_tasks._ensure_schema``: "Schema managed by versioned
+        migrations; exec_sql RPC not used")। প্রত্যাশাটাই বাসি ছিল, কোড নয় —
+        এজন্যই টেস্টটি ফেল করত অথচ কিছুই ভাঙা ছিল না। এখন চুক্তিটা সোজা:
+        bootstrap কোনো DDL RPC ছোঁয় না, আর প্রথম লেখাটাই সেশন-সারি।"""
         http, fake_db, *_ = research_env
         await http.post("/api/research/deep", json={"query": "bootstrap me"})
-        assert fake_db.ops[0][0] == "rpc"  # exec_sql schema bootstrap ran
+        assert not [op for op in fake_db.ops if op[0] == "rpc"], "request path must not run DDL"
+        assert fake_db.ops[0][0] == "upsert"
+        assert fake_db.ops[0][1][0]["status"] == "running"
 
     async def test_pipeline_failure_500(self, research_env, monkeypatch):
         http, fake_db, *_ = research_env
