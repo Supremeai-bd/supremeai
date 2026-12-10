@@ -190,6 +190,24 @@ class FactualVerifier:
             )
             self.local_rag = None
 
+    @staticmethod
+    def _evaluate_rag_matches(claim: str, matches: list[dict]) -> dict:
+        sources = [m.get("title") for m in matches[:3] if m.get("title")]
+        evidences = [
+            (
+                m.get("title") or "",
+                " ".join(
+                    str(m.get(k) or "")
+                    for k in ("snippet", "text", "content", "body", "title")
+                ),
+            )
+            for m in matches[:3]
+        ]
+        supporting, confidence = _establish_support(claim, evidences)
+        if supporting:
+            return _supported_result(claim, sources, supporting, confidence, "local_rag")
+        return _retrieved_unverified(claim, sources, "local_rag")
+
     def verify_with_local_rag(self, claim: str) -> dict:
         if self.local_rag is None:
             return {
@@ -202,25 +220,8 @@ class FactualVerifier:
         try:
             rag_result = self.local_rag.semantic_search(claim)
             matches = rag_result.get("matches", [])
-
             if matches:
-                sources = [m.get("title") for m in matches[:3] if m.get("title")]
-                evidences = [
-                    (
-                        m.get("title") or "",
-                        " ".join(
-                            str(m.get(k) or "")
-                            for k in ("snippet", "text", "content", "body", "title")
-                        ),
-                    )
-                    for m in matches[:3]
-                ]
-                supporting, confidence = _establish_support(claim, evidences)
-                if supporting:
-                    return _supported_result(
-                        claim, sources, supporting, confidence, "local_rag"
-                    )
-                return _retrieved_unverified(claim, sources, "local_rag")
+                return self._evaluate_rag_matches(claim, matches)
             return {
                 "claim": claim,
                 "is_verified": False,
@@ -306,23 +307,7 @@ class FactualVerifier:
                 rag_result = self.local_rag.semantic_search(claim)
                 matches = rag_result.get("matches", [])
                 if matches:
-                    sources = [m.get("title") for m in matches[:3] if m.get("title")]
-                    evidences = [
-                        (
-                            m.get("title") or "",
-                            " ".join(
-                                str(m.get(k) or "")
-                                for k in ("snippet", "text", "content", "body", "title")
-                            ),
-                        )
-                        for m in matches[:3]
-                    ]
-                    supporting, confidence = _establish_support(claim, evidences)
-                    if supporting:
-                        return _supported_result(
-                            claim, sources, supporting, confidence, "local_rag"
-                        )
-                    return _retrieved_unverified(claim, sources, "local_rag")
+                    return self._evaluate_rag_matches(claim, matches)
             except Exception as e:
                 logger.warning(f"RAG search failed in verify_with_web_search: {e}")
 
