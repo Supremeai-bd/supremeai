@@ -31,7 +31,7 @@ pydantic-settings = "^2.14.2"  # CVE fix floor (AUDIT-014, GHSA-4xgf-cpjx-pc3j)
 loguru = "^0.7.3"
 psutil = "^6.1.0"
 prometheus-client = "^0.26.0"
-redis = {extras = ["hiredis"], version = "^5.2.0"}
+redis = {extras = ["hiredis"], version = "^8.2.0"}  # 8.1.0 tagged SETEX deprecated -> red under filterwarnings=error (#2148)
 python-multipart = "^0.0.32"
 pyjwt = {extras = ["crypto"], version = "^2.10.1"}
 python-dotenv = "^1.2.2"  # CVE fix floor (AUDIT-014)
@@ -49,7 +49,7 @@ tenacity = "^9.2"
 beautifulsoup4 = "^4.15.0"
 docker = "^7.1.0"
 posthog = "^7.29.0"
-mcp = "^1.28.1"
+mcp = "^1.30.0"  # 1.28.1 Settings.lifespan forward-ref warns under pydantic-settings 2.16 (#2148)
 stripe = "^15.3.1"
 neo4j = "^6.2.0"
 aiohttp = "^3.14.3"  # CVE fix floor (AUDIT-014, CVE-2026-69244)

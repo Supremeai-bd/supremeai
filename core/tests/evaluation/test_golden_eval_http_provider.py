@@ -47,7 +47,9 @@ def _serve(cached_every: int):
 
 
 def _run(server, limit: int, extra_env: dict | None = None) -> dict:
-    env = {k: v for k, v in os.environ.items() if k != "SUPREME_EVAL_SESSION"}
+    # GITHUB_ACTIONS=true makes run_eval append ::notice annotations to stdout after
+    # the JSON report (#2148: red only inside CI) — the report contract is what we test.
+    env = {k: v for k, v in os.environ.items() if k not in ("SUPREME_EVAL_SESSION", "GITHUB_ACTIONS")}
     env["SUPREME_EVAL_ENDPOINT"] = f"http://127.0.0.1:{server.server_port}/api/chat/get_completion"
     env["SUPREME_EVAL_MIN_INTERVAL_S"] = "0"  # pacing has its own test
     env.update(extra_env or {})
