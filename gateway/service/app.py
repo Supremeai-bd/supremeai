@@ -690,10 +690,9 @@ except ImportError:
     try:
         from gateway.service.frontend_compat import router as fe_compat_router
     except ImportError:
-        try:
-            from gateway.frontend_compat import router as fe_compat_router
-        except ImportError:
-            fe_compat_router = None
+        # B2 (#2074): the `gateway.frontend_compat` shim was deleted — it only
+        # star-imported this module, so there is nothing left to fall back to.
+        fe_compat_router = None
 if fe_compat_router is not None:
     app.include_router(fe_compat_router)
 

@@ -68,7 +68,7 @@ import { handleCiAttestationRoutes } from "./http/ci_routes.js";
 import { handleClientRoutes } from "./http/client_routes.js";
 import { handleAuthGuideRoutes } from "./http/auth_guide_routes.js";
 import { hasPresentedCredential, resolveNamedAgentPath, withClientParam } from "./http/named_agent_path.js";
-import { presentedStepUpSatisfiesGate, readPresentedStepUp, stepUpPrincipalFor } from "./http/admin_step_up.js";
+import { adminGateDenial, isAdminOnlyRoute, isAdminTierRoute, presentedStepUpSatisfiesGate, readPresentedStepUp, stepUpPrincipalFor } from "./http/admin_step_up.js";
 import { handleTenantRoutes } from "./http/tenant_routes.js";
 import { handleTaskRoutes } from "./http/task_routes.js";
 import { handleGeminiRoutes } from "./http/gemini_routes.js";
@@ -167,10 +167,6 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
         writeJson(res, 400, { error: "Invalid agent identity name" });
         return;
       }
-      // Simple name-only auth: `/mcp/<name>` ≡ `/mcp?client=<name>`. The resolver
-      // (also used by the `?client=` door) owns the unknown/inactive/privileged
-      // decisions; here only a real durable row is required, so a typo is a
-      // clear 404 rather than a downstream transport error.
       const path = resolveNamedAgentPath(decodedName, req);
       if (!path.ok) { writeJson(res, path.status, path.body); return; }
       namedMcpIdentity = path.identity;
@@ -183,10 +179,8 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
     const caller = resolveCaller(req);
     const role = caller.role;
     let client = caller.client;
-    // `/mcp/<name>` + simple auth: the name IS the identity. A presented
-    // credential must still belong to that exact record; with NO credential the
-    // session resolver (resolveSlotSession) decides — unknown → 401, inactive →
-    // 401, privileged → 403, viewer/agent → grant.
+    // `/mcp/<name>` + simple auth: the name IS the identity; a presented
+    // credential must belong to that exact record (see http/named_agent_path.ts).
     const nameOnlyNamedPath = Boolean(namedMcpIdentity) && !hasPresentedCredential(req) && isSimpleNameAuthEnabled();
     if (namedMcpIdentity && !nameOnlyNamedPath && client?.id !== namedMcpRecord?.id) {
       writeJson(res, role ? 403 : 401, {
@@ -198,10 +192,7 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
     let tenantId = caller.tenantId;
     const isGlobalAdmin = caller.isGlobalAdmin;
 
-    // TOTP step-up (#1135 ফেজ ২): a valid 6-digit code issues the grant now
-    // (verify + replay guard); an invalid one grants nothing (fail-closed later).
-    // `x-mcp-totp` additionally opens the registry for a TOTP-only operator —
-    // see http/admin_step_up.ts.
+    // TOTP step-up: a valid code issues the grant now (verify + replay guard).
     const presented = readPresentedStepUp(req.headers as Record<string, unknown>);
     const { stepUp: presentedStepUp, totp: presentedTotp } = presented;
     const stepUpPrincipal = stepUpPrincipalFor({
@@ -279,11 +270,8 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
     // ২. অ্যাডমিন রুটসমূহ (/approve, /approvals, /clients, /autonomy/kill): এগুলো জীবনঘাতী বা সংবেদনশীল 
     //    অপারেশন। এগুলো কঠোরভাবে শুধুমাত্র ভ্যালিড MCP_API_KEY বা MCP_ADMIN_KEY দ্বারা সুরক্ষিত।
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-    // #698: admin-only routes must PREFIX-match consistently with the handlers
-    // below, so suffix paths (/approvals/list, /autonomy/killswitch,
-    // /approveXYZ, …) can never slip past the gate. The handlers themselves
-    // re-check the caller role (defense in depth).
-    const adminOnlyRoute = pathname.startsWith("/approve") || pathname.startsWith("/approvals") || pathname.startsWith("/clients") || pathname.startsWith("/agent-identities") || pathname.startsWith("/autonomy/kill") || pathname.startsWith("/tenants");
+    // #698: admin-only routes prefix-match (see http/admin_step_up.ts).
+    const adminOnlyRoute = isAdminOnlyRoute(pathname);
 
     // Browser 1-click approval links: an HMAC signature bound to the request id,
     // the decision and an expiry — never a permanent credential in the URL.
@@ -298,15 +286,16 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
       } catch (err) { console.error(err instanceof Error ? err.name : "error"); }
     }
 
-    // Owner directive 2026-12-11: name-only auth is useless if `/clients` (the
-    // only door that creates the names) answers 503 just because no env key is
-    // set. A valid admin TOTP step-up (`x-mcp-step-up`) is an accepted
-    // alternative credential for this gate — it is strictly stronger than a
-    // bearer token, and every handler still enforces its own role check.
+    // Owner directive 2026-12-11: a TOTP-only operator must still reach the
+    // registry, else "name + role in the DB" has no door. See http/admin_step_up.ts.
     const stepUpSatisfiesAdminGate = presentedStepUpSatisfiesGate(presented, isStepUpEnforced());
-    if (env.nodeEnv === "production" && adminOnlyRoute && !env.mcpApiKey && !env.mcpAdminKey && !stepUpSatisfiesAdminGate) {
-      res.writeHead(503, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ error: "MCP_API_KEY is required in production (or send a current admin TOTP in 'x-mcp-step-up')" }));
+    const gateDenial = adminGateDenial({
+      nodeEnv: env.nodeEnv, adminOnlyRoute, hasApiKey: Boolean(env.mcpApiKey),
+      hasAdminKey: Boolean(env.mcpAdminKey), stepUpSatisfiesGate: stepUpSatisfiesAdminGate,
+    });
+    if (gateDenial) {
+      res.writeHead(gateDenial.status, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(gateDenial.body));
       return;
     }
 
@@ -315,9 +304,8 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
       req.headers["x-tenant-id"] && req.headers["x-tenant-admin-token"] &&
       verifyTenantAdminToken(String(req.headers["x-tenant-id"]), String(req.headers["x-tenant-admin-token"]))
     );
-    // `/clients` is the owner's provisioning surface: a verified admin TOTP
-    // step-up counts as the credential when no bearer key is configured.
-    const adminTierRoute = pathname.startsWith("/clients") || pathname.startsWith("/agent-identities");
+    // `/clients` is the owner's provisioning surface — a verified TOTP counts.
+    const adminTierRoute = isAdminTierRoute(pathname);
     const canAccessProtectedRoute =
       role === "admin" ||
       (adminTierRoute && (isTenantAdminByHeader || isGlobalAdmin || stepUpSatisfiesAdminGate));
@@ -409,8 +397,7 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
       // `viewer` fallback applies (an observability record is still created
       // so the dashboard sees the connected AI).
       const session = await resolveSlotSession(req, { client, role, tenantId, protocol: "sse" });
-      // Simple name-only auth denial (unknown / inactive / privileged-by-name):
-      // refuse the stream up-front instead of silently serving a weaker identity.
+      // Name-only auth denial: refuse the stream before any MCP session exists.
       if (session.authDenial && writeNameAuthDenial(res, pathname, session.authDenial)) return;
       const effectiveClient = session.client;
       // #3297 auto-presence: SSE connect — interactive client সংযুক্ত হলো;
@@ -724,8 +711,6 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
         if (namedMcpIdentity && !hasPresentedCredential(req)) req.url = withClientParam(req.url, namedMcpIdentity);
         const session = await resolveSlotSession(req, { client, role, tenantId, protocol: "streamable-http" });
         if (session.authDenial && writeNameAuthDenial(res, pathname, session.authDenial)) return;
-        // Both doors resolve the SAME durable row, so a name-only grant satisfies
-        // the identity check; a credential for another identity still fails closed.
         if (namedMcpIdentity) {
           const expectedId = namedMcpRecord?.id;
           if (!session.slotVerified || session.slotId !== expectedId) {

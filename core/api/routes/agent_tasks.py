@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from api.dependencies import get_current_user_token
-from brain.agent_departments import AgentDepartment
+from core.agents.framework.agent_departments import AgentDepartment
 from brain.model_router import ModelRouter
 from core.generation_monitor import GenerationMonitor
 from core.monitoring.logging_config import logger

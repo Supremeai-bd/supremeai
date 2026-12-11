@@ -31,7 +31,8 @@ def test_speech_routes_are_registered_from_the_split_module() -> None:
     assert by_path["/api/tts/edge"] is speech.fe_tts_edge
     assert by_path["/api/tts"] is speech.fe_tts_edge
     assert by_path["/api/transcribe"] is speech.fe_transcribe
-    # facade still exposes the names (gateway/frontend_compat.py star-import shim)
+    # The canonical facade still exposes the names (B2 #2074: the
+    # gateway/frontend_compat.py star-import shim was deleted).
     assert fc.fe_tts_edge is speech.fe_tts_edge
     assert fc.fe_transcribe is speech.fe_transcribe
 

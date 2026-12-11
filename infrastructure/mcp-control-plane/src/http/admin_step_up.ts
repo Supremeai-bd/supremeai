@@ -42,3 +42,46 @@ export function stepUpPrincipalFor(options: {
 export function presentedStepUpSatisfiesGate(presented: PresentedStepUp, enforced: boolean): boolean {
   return Boolean(presented.stepUp || presented.totp) && enforced;
 }
+
+/**
+ * Admin-only route gate (#698 + owner directive 2026-12-11, extracted from the
+ * shrink-only `http_server.ts`).
+ *
+ * Two rules, both fail-closed:
+ *   1. production + admin route + no env key configured → 503, UNLESS the caller
+ *      presented a current TOTP (a code is strictly stronger than a static key);
+ *   2. the registry provisioning surface (`/clients`, `/agent-identities`) is
+ *      reachable with a verified step-up even when no bearer key exists —
+ *      otherwise "name + role in the DB" would have no door to create names.
+ */
+export function isAdminOnlyRoute(pathname: string): boolean {
+  return (
+    pathname.startsWith("/approve") ||
+    pathname.startsWith("/approvals") ||
+    pathname.startsWith("/clients") ||
+    pathname.startsWith("/agent-identities") ||
+    pathname.startsWith("/autonomy/kill") ||
+    pathname.startsWith("/tenants")
+  );
+}
+
+export function isAdminTierRoute(pathname: string): boolean {
+  return pathname.startsWith("/clients") || pathname.startsWith("/agent-identities");
+}
+
+export function adminGateDenial(options: {
+  nodeEnv: string | undefined;
+  adminOnlyRoute: boolean;
+  hasApiKey: boolean;
+  hasAdminKey: boolean;
+  stepUpSatisfiesGate: boolean;
+}): { status: number; body: { error: string } } | null {
+  const { nodeEnv, adminOnlyRoute, hasApiKey, hasAdminKey, stepUpSatisfiesGate } = options;
+  if (nodeEnv === "production" && adminOnlyRoute && !hasApiKey && !hasAdminKey && !stepUpSatisfiesGate) {
+    return {
+      status: 503,
+      body: { error: "MCP_API_KEY is required in production (or send a current admin TOTP in 'x-mcp-step-up')" },
+    };
+  }
+  return null;
+}
