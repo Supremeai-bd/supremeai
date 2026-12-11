@@ -68,12 +68,15 @@ def test_nightly_preflight_bootstraps_before_loading_repository_code():
         or "scripts/ci/resolve_execution_tier.py" in step.get("run", "")
     ]
     assert local_code and checkout[0] < min(local_code)
+    # বাংলা (#2117 C2): Python setup এখন repo-local composite (`.python-version` একক উৎস) — তাই সেটিই প্রথম
+    # repo-local step হতে হবে, external checkout-এর পরে, আর নিজে আবার checkout করবে না।
     setup = next(
         i
         for i, step in enumerate(steps)
-        if step.get("uses", "").startswith("actions/setup-python@")
+        if step.get("uses", "") == "./.github/actions/python-setup"
     )
-    assert checkout[0] < setup < min(local_code)
+    assert checkout[0] < setup == min(local_code)
+    assert steps[setup]["with"]["checkout"] == "false"
     assert steps[checkout[0]]["with"]["persist-credentials"] == "false"
     assert (
         job["outputs"]["execution_tier"]
