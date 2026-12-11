@@ -535,7 +535,11 @@ def create_app(title: str = settings.PROJECT_NAME) -> FastAPI:
         logger.error(f"Unified router registry failed to mount: {exc}")
         raise
 
-    @app.api_route("/", methods=["GET", "HEAD"])
+    # বাংলা (#2080 Phase 3): এক রুটে একাধিক method দিলে FastAPI **সব method-এ একই**
+    # `unique_id` বসায় (শেষ method থেকে) → GET ও HEAD দুটোরই `root__head`, আর কোনটা
+    # স্পেকে আগে বসবে তা PYTHONHASHSEED-নির্ভর। তাই আলাদা রুট — এক method, এক আইডি।
+    @app.get("/")
+    @app.head("/")
     async def root():
         """পাবলিক রুট এন্ডপয়েন্ট — বেসিক সার্ভিস তথ্য এবং হেলথ চেক লিংক দেয়।"""
         return {

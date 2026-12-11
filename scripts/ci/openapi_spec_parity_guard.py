@@ -174,7 +174,54 @@ def check_manifest() -> int:
               "নাহলে সচেতন হলে `--write-inventory` দিয়ে সেটা লিপিবদ্ধ করুন, কারণ লিখে", file=sys.stderr)
         return 1
     print("✅ openapi spec parity: নতুন কোনো ফাঁক আসেনি, কোনো operation হারায়নি (বেসলাইন-বদ্ধ র‍্যাচেট)")
-    return check_gateway(allow_missing_fastapi=True)
+    # বাংলা: ফাঁক/হারানো ছাড়াও স্পেক **নিজে বৈধ** কিনা — ডুপ্লিকেট operationId থাকলে
+    # জেনারেটর একটা অপারেশন ফেলে দেয়, আর কোনটা টিকবে তা হ্যাশ-নির্ভর।
+    unique = check_unique_operation_ids(SPEC, "core স্পেক")
+    gateway = check_gateway(allow_missing_fastapi=True)
+    return max(unique, gateway)
+
+
+def duplicate_operation_ids(spec: dict) -> dict[str, list[str]]:
+    """বাংলা: একই `operationId` একাধিক operation-এ — OpenAPI-তে এটা অবৈধ।
+
+    কেন আলাদা করে পাহারা: স্পেকে ডুপ্লিকেট operationId থাকলে ক্লায়েন্ট (OpenAPI→কোড
+    জেনারেটর) একটা operation **হারায়** — আর কোনটা টিকবে তা `PYTHONHASHSEED`-নির্ভর।
+    অর্থাৎ স্পেক নিজেই নন-ডিটারমিনিস্টিক হয়, `core/openapi.json`-এর diff প্রতিবার
+    বদলায়। #2080 Phase 3-এ সত্যিই মাপা: `methods=["GET","HEAD"]` রুটে GET আর HEAD
+    দুটোরই `root__head` (সিড 1 → `root__get`, সিড 3 → `root__head`)।
+    """
+    seen: dict[str, list[str]] = {}
+    for path, item in (spec.get("paths") or {}).items():
+        for method, op in (item or {}).items():
+            if method.lower() in METHODS and isinstance(op, dict):
+                op_id = op.get("operationId")
+                if op_id:
+                    seen.setdefault(op_id, []).append(f"{method.upper()} {path}")
+    return {key: where for key, where in seen.items() if len(where) > 1}
+
+
+def check_unique_operation_ids(spec_path: Path, label: str) -> int:
+    """বাংলা: স্পেকের প্রতিটি operationId অনন্য কি না — না হলে `1`।
+
+    এই চেকের জন্য FastAPI লাগে না (কেবল committed JSON পড়ে), তাই Tier-1
+    lightweight রানারেও চলে — যেখানে লাইভ প্যারিটি SKIP হয়।
+    """
+    if not spec_path.exists():
+        print(f"❌ {spec_path.relative_to(ROOT)} নেই", file=sys.stderr)
+        return 1
+    dups = duplicate_operation_ids(json.loads(spec_path.read_text(encoding="utf-8")))
+    if not dups:
+        print(f"  ✅ {label}: প্রতিটি operationId অনন্য")
+        return 0
+    for op_id, where in sorted(dups.items())[:10]:
+        print(f"  ❌ {label}: `{op_id}` → {', '.join(where)}", file=sys.stderr)
+    if len(dups) > 10:
+        print(f"  … আরও {len(dups) - 10}টি", file=sys.stderr)
+    print(f"❌ {label}: {len(dups)}টি ডুপ্লিকেট operationId — স্পেক অবৈধ এবং আউটপুট "
+          "নন-ডিটারমিনিস্টিক। এক রুটে একাধিক method দিলে FastAPI সবগুলোর জন্য **একই** "
+          "আইডি বসায়; GET আর HEAD আলাদা রুট হিসেবে ঘোষণা করুন "
+          '(`@app.get("/x")` + `@app.head("/x")`)', file=sys.stderr)
+    return 1
 
 
 def check_gateway(*, allow_missing_fastapi: bool = False) -> int:
@@ -188,6 +235,9 @@ def check_gateway(*, allow_missing_fastapi: bool = False) -> int:
     """
     if not GATEWAY_SPEC.exists():
         print(f"❌ {GATEWAY_SPEC.relative_to(ROOT)} নেই (gateway স্পেক ডকুমেন্টেড নয়)", file=sys.stderr)
+        return 1
+    # বাংলা: অনন্যতা যাচাই FastAPI ছাড়াই সম্ভব — তাই lightweight রানারেও চলে।
+    if check_unique_operation_ids(GATEWAY_SPEC, "gateway স্পেক") != 0:
         return 1
     if allow_missing_fastapi and importlib.util.find_spec("fastapi") is None:
         # বাংলা (#1760 honest skip): Tier-1 fast-lane রানারে fastapi ইনস্টল থাকে না;

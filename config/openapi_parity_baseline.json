@@ -1,8 +1,8 @@
 {
-  "max_deficit": 327,
+  "max_deficit": 333,
   "measured": {
     "spec_operations": 1012,
-    "code_decorators": 1339
+    "code_decorators": 1345
   },
-  "note": "বাংলা: #2080 Phase 1 — committed spec আজ কোডের চেয়ে এত operation পিছিয়ে। এই সংখ্যা বাড়লে গেট লাল; কমলে বেসলাইনও কমাতে হবে (নইলে ফাঁক ফিরে আসতে পারে)। exact parity-র জন্য `validate_openapi.py --check` (--live মোড) চালান।"
+  "note": "বাংলা: #2080 — committed spec আজ কোডের চেয়ে এত operation পিছিয়ে। এই সংখ্যা বাড়লে গেট লাল; কমলে বেসলাইনও কমাতে হবে (নইলে ফাঁক ফিরে আসতে পারে)। 327 → 333 কেন: Phase 3-এ `@app.api_route(..., methods=[\"GET\",\"HEAD\"])` তিনটি জায়গায় GET ও HEAD-এর আলাদা রুটে ভাঙা হয়েছে (ডুপ্লিকেট operationId ঠিক করতে)। `api_route` ডেকোরেটর আগে প্যাটার্নেই ধরাই যেত না, তাই ওই রুটগুলো গণনায় ছিল না; এখন প্রতি জায়গায় ২টি করে = ৬টি নতুন গণনা। **অপারেশন সংখ্যা অপরিবর্তিত (1012)** — এটা নতুন রুট নয়, আগে অদৃশ্য থাকা রুট। exact parity-র জন্য `validate_openapi.py --check` (--live মোড) চালান।"
 }

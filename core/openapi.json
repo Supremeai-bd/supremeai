@@ -3608,7 +3608,7 @@
         ],
         "summary": "Liveness Probe",
         "description": "Liveness probe \u2014 is the process alive? Kubernetes uses this for restarts.",
-        "operationId": "liveness_probe_health_live_get",
+        "operationId": "liveness_probe_health_live_head",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -3617,7 +3617,7 @@
                 "schema": {
                   "additionalProperties": true,
                   "type": "object",
-                  "title": "Response Liveness Probe Health Live Get"
+                  "title": "Response Liveness Probe Health Live Head"
                 }
               }
             }
@@ -3767,7 +3767,7 @@
         ],
         "summary": "Liveness Probe",
         "description": "Liveness probe \u2014 is the process alive? Kubernetes uses this for restarts.",
-        "operationId": "liveness_probe_api_v1_health_live_get",
+        "operationId": "liveness_probe_api_v1_health_live_head",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -3776,7 +3776,7 @@
                 "schema": {
                   "additionalProperties": true,
                   "type": "object",
-                  "title": "Response Liveness Probe Api V1 Health Live Get"
+                  "title": "Response Liveness Probe Api V1 Health Live Head"
                 }
               }
             }
@@ -39289,7 +39289,7 @@
       "head": {
         "summary": "Root",
         "description": "\u09aa\u09be\u09ac\u09b2\u09bf\u0995 \u09b0\u09c1\u099f \u098f\u09a8\u09cd\u09a1\u09aa\u09af\u09bc\u09c7\u09a8\u09cd\u099f \u2014 \u09ac\u09c7\u09b8\u09bf\u0995 \u09b8\u09be\u09b0\u09cd\u09ad\u09bf\u09b8 \u09a4\u09a5\u09cd\u09af \u098f\u09ac\u0982 \u09b9\u09c7\u09b2\u09a5 \u099a\u09c7\u0995 \u09b2\u09bf\u0982\u0995 \u09a6\u09c7\u09af\u09bc\u0964",
-        "operationId": "root__get",
+        "operationId": "root__head",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -55869,5 +55869,15 @@
         }
       }
     }
-  }
+  },
+  "servers": [
+    {
+      "url": "https://supremeai-primary-node-5xso.onrender.com",
+      "description": "production (config/service_registry.yaml)"
+    },
+    {
+      "url": "http://localhost:8080",
+      "description": "local"
+    }
+  ]
 }
