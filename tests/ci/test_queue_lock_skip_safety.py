@@ -34,7 +34,8 @@ def test_every_known_queue_writer_still_takes_the_lock():
     nightly = {p.name for p in nightly_files()}
     assert {
         "_ci-queue-ops.yml:auto-update-open-prs",  # বাংলা: unified-pipeline.yml → ci-queue-ops (একই রান)
-        "pr-queue-controller.yml:release-owner-hold",
+        # বাংলা (approval-loss fix): hold-release per-PR group-এ; queue লেখা (wake/rank) এই job-এ, lock-এর ভেতরে।
+        "pr-queue-controller.yml:queue-sync-after-approval",
         "pr-queue-controller.yml:wake-rank1-if-skipped",
         "pr-queue-controller.yml:wake-rank1-on-labeled",
     } <= names
