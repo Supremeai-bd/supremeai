@@ -249,6 +249,25 @@ def test_find_rank_gaps_detects_empty_head_slot_and_heals_dense() -> None:
     # মাঝামাঝি ফাঁকা স্লটও ধরা পড়বে (rank-2 শূন্য)
     mid = {("supremeai", 1): ["queue:rank-1"], ("supremeai", 3): ["queue:rank-3"]}
     assert m.find_rank_gaps(mid) == [2]
+
+
+def test_sticky_live_rank_promotes_rank2_to_rank1_over_new_pr() -> None:
+    """বাংলা: rank-1 ফেইল/মার্জ হলে rank-2 নিশ্চিতভাবে rank-1 হবে; নতুন unranked PR সামনে ঢুকবে না।"""
+    m = _load_module()
+    entries = [
+        {"pr": 2153, "repo": "supremeai", "level": 2, "status": "open"},
+        {"pr": 2152, "repo": "supremeai", "level": 2, "status": "open"},
+        {"pr": 2151, "repo": "supremeai", "level": 2, "status": "needs-fix"},
+    ]
+    pr_labels = {
+        ("supremeai", 2151): ["queue:rank-1", "hold:ci-failed"],
+        ("supremeai", 2152): ["queue:rank-2"],
+        ("supremeai", 2153): ["auto-sync"],
+    }
+    plan = m.build_label_plan(entries, pr_labels)
+    assert "queue:rank-1" in plan["set"][("supremeai", 2152)]
+    assert "queue:rank-2" in plan["set"][("supremeai", 2153)]
+    assert not any(lbl.startswith("queue:rank-") for lbl in plan["set"][("supremeai", 2151)])
     # একই সাথে ডুপ্লিকেট থাকলে gap-শনাক্তকরণ অক্ষত থাকবে
     dup_and_gap = {("supremeai", 1): ["queue:rank-3"], ("supremeai", 2): ["queue:rank-3"]}
     assert m.find_rank_gaps(dup_and_gap) == [1, 2]
