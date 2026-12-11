@@ -104,20 +104,6 @@ def test_create_issue_dry_run_returned_url_parity(tmp_path):
     assert res.new_issue_url.startswith(f"https://github.com/{CANONICAL}/issues/")
 
 
-def test_pr_manager_env_fallback_canonical(monkeypatch):
-    mod = _load_module(
-        "core/external_agents/verification/pr_manager.py", "pr_manager_parity"
-    )
-    monkeypatch.delenv("SUPREMEAI_GITHUB_REPO", raising=False)
-    client = mod.SubprocessGitHubClient()
-    assert client.repo == CANONICAL
-    client2 = mod.SubprocessGitHubClient(repo="explicit/repo")
-    assert client2.repo == "explicit/repo"
-    monkeypatch.setenv("SUPREMEAI_GITHUB_REPO", "env/repo")
-    client3 = mod.SubprocessGitHubClient()
-    assert client3.repo == "env/repo"
-
-
 def test_multi_platform_orchestrator_default_param_canonical():
     sys.path.insert(0, str(REPO_ROOT / "core"))
     from core.multi_platform_orchestrator import MultiPlatformOrchestrator

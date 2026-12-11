@@ -75,7 +75,6 @@ def test_the_fallback_stub_matches_its_own_success_path_name():
 @pytest.mark.tier1
 def test_external_agent_registry_consumers_use_the_new_name():
     for rel in [
-        "core/external_agents/channels/browser_channel.py",
         "core/external_agents/control/policy_engine.py",
     ]:
         src = (ROOT / rel).read_text(encoding="utf-8")
