@@ -62,7 +62,7 @@ class TestHealthAggregationNotConfigured:
         assert overall in ("healthy", "degraded")
 
     def test_critical_not_configured_is_degraded_not_unhealthy(self):
-        from datetime import datetime
+        from datetime import UTC, datetime
 
         from api.routes.health_aggregation import (
             ServiceHealth,
@@ -73,7 +73,7 @@ class TestHealthAggregationNotConfigured:
             name="main_backend",
             display_name="Main Backend",
             status="not_configured",
-            last_check=datetime.utcnow(),
+            last_check=datetime.now(UTC).replace(tzinfo=None),
             url="",
             critical=True,
         )

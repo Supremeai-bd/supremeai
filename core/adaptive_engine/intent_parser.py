@@ -262,8 +262,8 @@ Return ONLY a JSON object (no markdown blocks, no text around it) with the follo
     @classmethod
     async def extract_context(cls, pref: Any) -> dict[str, Any]:
         """Extract structured context from a preference update payload."""
-        if hasattr(pref, "dict"):
-            data = pref.dict(exclude_none=True)
+        if hasattr(pref, "model_dump"):
+            data = pref.model_dump(exclude_none=True)
         elif isinstance(pref, dict):
             data = pref
         else:
