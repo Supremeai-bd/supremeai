@@ -127,6 +127,14 @@ def _gh_run(args: list[str], *, dry_run: bool) -> None:
     subprocess.run([_gh(), *args], capture_output=True, text=True, check=True)  # nosec B603 - list-argv, shell=False
 
 
+def _live_head(repo: str, number: int) -> str:
+    """বাংলা: rerun-এর ঠিক আগে PR-এর বর্তমান head (অজানা হলে "" — তখন rerun নয়)।"""
+    try:
+        return str(((_gh_json(["api", f"repos/{repo}/pulls/{number}"]) or {}).get("head") or {}).get("sha") or "")
+    except (subprocess.CalledProcessError, ValueError, AttributeError):
+        return ""
+
+
 def _fetch_held_prs(repo: str) -> list[dict[str, Any]]:
     raw_prs = _gh_json(
         [
@@ -217,6 +225,11 @@ def _apply_plan(repo: str, plan: dict[str, Any], *, dry_run: bool) -> list[str]:
             if item.get("action") == "update_branch":
                 _gh_run(["api", "-X", "PUT", f"repos/{repo}/pulls/{num}/update-branch",
                          "-f", f"expected_head_sha={item['head_sha']}"], dry_run=dry_run)
+            elif not dry_run and _live_head(repo, num) != item.get("head_sha"):
+                # বাংলা (step-0): plan আর rerun-এর মাঝে নতুন push — পুরনো head-এর rerun একই concurrency group-এ
+                # নতুন head-এর চলমান run বাতিল করত। নতুন push নিজের CI পায়; এখানে কিছু নয়।
+                print(f"::notice::PR #{num} head moved since planning — skipped the stale rerun of run {item['run_id']}.")
+                continue
             else:
                 _gh_run(["run", "rerun", str(item["run_id"]), "--repo", repo, "--failed"], dry_run=dry_run)
             _gh_run(["pr", "comment", str(num), "--repo", repo, "--body", msg], dry_run=dry_run)

@@ -337,6 +337,7 @@ jobs:
     uses: ./.github/workflows/_nightly-tests.yml
     permissions:
       contents: read
+      issues: write  # বাংলা: full-suite-ratchet-এর nightly red-tests tracking issue
     with:
       is_local_online: ${{ needs.resolve-execution-tier.outputs.is_local_online }}
       arms: ${{ inputs.arms || '' }}
