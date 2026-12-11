@@ -32,7 +32,7 @@ def test_untagged_and_empty_titles():
 
 def test_ai_review_uses_the_same_regex_and_retags_cleanly():
     assert ai_pr_review.TITLE_TAG is pr_title_tag.TITLE_TAG
-    final, review = {"recommendation": "MERGE"}, {"confidence": 0.87}
+    final, review = {"recommendation": "MERGE"}, {"value": 87}
     assert ai_pr_review.titled(f"{TITLE} [AI REVIEW 40%]", final, review) == f"{TITLE} [AI MERGE 87%]"
 
 
