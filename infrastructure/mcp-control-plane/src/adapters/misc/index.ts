@@ -71,12 +71,12 @@ export async function checkFirecrawl(): Promise<unknown> {
   const start = Date.now();
   await pool.execute(
     async (key: string) => {
-      let res = await httpRequest("https://api.firecrawl.dev/v1/team/credit-usage", {
+      let res = await httpRequest("https://api.firecrawl.dev/v2/team/credit-usage", {
         method: "GET",
         headers: bearerAuth(key)
       });
       if (res.status === 404) {
-        res = await httpRequest("https://api.firecrawl.dev/v1/scrape", {
+        res = await httpRequest("https://api.firecrawl.dev/v2/scrape", {
           method: "POST",
           headers: bearerAuth(key),
           body: { url: "https://example.com" }

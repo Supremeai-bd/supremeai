@@ -55,7 +55,7 @@ const EXACT: Record<string, ProbeSpec> = {
   TOGETHER_API_KEY: models("together", "https://api.together.xyz/v1/models"),
   COHERE_API_KEY: models("cohere", "https://api.cohere.com/v1/models"),
   OPENROUTER_API_KEY: models("openrouter", "https://openrouter.ai/api/v1/auth/key"),
-  FIRECRAWL_API_KEY: models("firecrawl", "https://api.firecrawl.dev/v1/team/credit-usage"),
+  FIRECRAWL_API_KEY: models("firecrawl", "https://api.firecrawl.dev/v2/team/credit-usage"),
   HF_TOKEN: models("huggingface", "https://huggingface.co/api/whoami-v2"),
   HUGGINGFACE_API_KEY: models("huggingface", "https://huggingface.co/api/whoami-v2"),
   NEON_API_KEY: models("neon", "https://console.neon.tech/api/v2/projects?limit=1"),
