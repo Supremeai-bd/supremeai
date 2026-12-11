@@ -254,3 +254,10 @@ def test_numeric_overflow_and_invalid_price_fail_closed():
         cost.task_cost({"cost_usd": 1e308, "tool_cost_usd": 1e308})
     with pytest.raises(ValueError):
         cost.aggregate([], float("nan"))
+
+
+def test_unknown_task_outcome_makes_success_denominator_incomplete():
+    out = cost.aggregate([{"status": "success", "cost_usd": 1}, {"cost_usd": 2}])
+    assert out["total_cost_usd"] == 3
+    assert out["unknown_outcome_tasks"] == 1
+    assert out["cost_per_successful_task_usd"] is None

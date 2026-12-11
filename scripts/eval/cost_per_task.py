@@ -246,7 +246,7 @@ def aggregate(records: list[Any], cost_per_1k: float | None = None) -> dict[str,
         else "unknown",
         # All spend / logical successes includes failed retries AND failed-only tasks.
         "cost_per_successful_task_usd": round(total / n_success, 6)
-        if total is not None and n_success
+        if total is not None and n_success and not unknown
         else None,
         "cost_per_successful_attempt_usd": round(
             success_attempt_cost / len(success_attempts), 6
