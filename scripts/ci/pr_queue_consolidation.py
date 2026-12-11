@@ -80,26 +80,40 @@ def ci_state(checks: list[dict[str, Any]] | None, main_since: datetime | None = 
     return "ok" if all(c in {"SUCCESS", "SKIPPED", "NEUTRAL"} for c in conclusions) else "unknown"
 
 
-def is_excluded(meta: dict[str, Any]) -> bool:
-    """Fork / Dependabot / draft / mirror bot / opt-out / hold PR কখনো consolidate হয় না।
+# বাংলা (owner সিদ্ধান্ত ২০২৬-১২-১১, lane নীতি): routine bundle = শুধু **সবুজ** lane — লাল কখনো merge/fold নয়;
+# অনুমোদনহীন admin PR নিজের owner bundle-এ (owner_approval.py); owner একবার Approve করলে সেটিও সবুজ lane-এর অংশ —
+# trusted guard-এর `_sensitive_approval_coverage` sensitive ফাইলের হুবহু delta+blob মিলিয়ে approval bundle-এ বহাল রাখে।
+# শুধু conflict এড়ানো বাধ্যতামূলক (fold_branch-এর আসল git merge + একই monolith নয়); বাকি সব জোড়া যায়।
+ADMIN_ROUTINE, ADMIN_APPROVED, ADMIN_PENDING, ADMIN_UNKNOWN = "routine", "approved", "pending", "unknown"
 
-    বাংলা: failed/stale/conflicting host-ও বাদ; pending follower plan_consolidation পরে retry করে।
-    """
+
+def exclusion_reason(meta: dict[str, Any]) -> str:
+    """কেন এই PR সবুজ bundle-এ (host বা follower) নয় — খালি = যোগ্য। বাংলা: কারণ log-এ যায়, অনুমান করতে হয় না।"""
     labels = set(meta.get("labels") or ())
     head = str(meta.get("head") or "")
-    return bool(
-        meta.get("fork")
-        or str(meta.get("author") or "").lower() in BOT_AUTHORS
-        or head.startswith(("dependabot/", "mirror/"))
-        or meta.get("draft")
-        or meta.get("state") != "OPEN"
-        or meta.get("base") != "main"
-        or meta.get("mergeable") != "MERGEABLE"
-        or meta.get("ci") not in {"ok", "pending"}
-        or OPT_OUT_LABEL in labels
-        or labels & OTHER_HOLDS
-        or any(str(label).startswith("hold:") for label in labels)
+    checks = (
+        (meta.get("fork"), "fork"),
+        (str(meta.get("author") or "").lower() in BOT_AUTHORS or head.startswith(("dependabot/", "mirror/")), "bot"),
+        (meta.get("draft"), "draft"),
+        (meta.get("state") != "OPEN" or meta.get("base") != "main", "not_open_main"),
+        (meta.get("mergeable") != "MERGEABLE", f"mergeable={meta.get('mergeable')}"),
+        (OPT_OUT_LABEL in labels, "opt_out"),
+        (bool(labels & OTHER_HOLDS) or any(str(label).startswith("hold:") for label in labels), "hold_label"),
+        # বাংলা: host-কেও সবুজ হতে হবে — #2129 (১২-১১) নিজের কারণে লাল ছিল, শুধু main-merge-এ CI "pending" হয়ে
+        # host হলো, অনুমোদিত সবুজ #2131 তাতে আটকাল, তারপর একই কারণে আবার লাল।
+        (meta.get("ci") != "ok", f"ci={meta.get('ci')}"),
+        # বাংলা: `admin` key না থাকা = পুরোনো collector/test (routine ধরা হয়); প্রকৃত collect_meta সবসময় বসায়।
+        (meta.get("admin", ADMIN_ROUTINE) not in {ADMIN_ROUTINE, ADMIN_APPROVED}, f"admin={meta.get('admin')}"),
     )
+    return next((reason for hit, reason in checks if hit), "")
+
+
+def is_excluded(meta: dict[str, Any]) -> bool:
+    """Fork / Dependabot / draft / mirror bot / opt-out / hold / অ-সবুজ CI / অনুমোদনহীন admin PR বাদ।
+
+    বাংলা: pending PR বাদ পড়ে কিন্তু hold পায় না — সবুজ হলে পরের রানে (nightly/main push) আবার চেষ্টা।
+    """
+    return bool(exclusion_reason(meta))
 
 
 def plan_consolidation(
@@ -107,6 +121,7 @@ def plan_consolidation(
     repo: str,
     meta: dict[int, dict[str, Any]],
     budget: int = DIFF_BUDGET,
+    skipped: dict[int, str] | None = None,
 ) -> list[tuple[int, int]]:
     """Pure core: ক্রমানুসারে (base_pr, follower_pr) fold-জোড়া — rolling base সহ।"""
     folds: list[tuple[int, int]] = []
@@ -118,18 +133,26 @@ def plan_consolidation(
             continue  # Rank 1 স্বাধীন; needs-fix/blocked স্ট্যাটাস বাদ
         pr = int(entry["pr"])
         info = meta.get(pr)
-        if info is None or is_excluded(info) or "queue:rank-1" in set(info.get("labels") or ()):
+        why = ("no_meta" if info is None else "rank-1" if "queue:rank-1" in set(info.get("labels") or ())
+               else exclusion_reason(info))
+        if why:
+            if skipped is not None:
+                skipped[pr] = why  # বাংলা: বাদের কারণ log-এ
             continue
         size = info.get("size")
         # বাংলা: unknown/invalid/individually oversized PR কোনো bundle-এর host নয়।
         if isinstance(size, bool) or not isinstance(size, int) or not 0 <= size <= min(budget, DIFF_BUDGET):
+            if skipped is not None:
+                skipped[pr] = f"size={size}"
             continue
         if base is None or total + size > min(budget, DIFF_BUDGET):
             base, total, base_monoliths = pr, size, set(info.get("monolith_files") or ())
             continue
         pr_monoliths = set(info.get("monolith_files") or ())
-        if info.get("ci", "ok") != "ok" or (base_monoliths & pr_monoliths):
-            continue  # follower সবুজ না হলে বা একই >300L monolith ফাইল স্পর্শ করলে fold নয়
+        if base_monoliths & pr_monoliths:
+            if skipped is not None:
+                skipped[pr] = f"same_monolith_as_#{base}"
+            continue  # বাংলা: একই >300L monolith ফাইল — conflict-ঝুঁকি, fold নয়
         folds.append((base, pr))
         total += size
         base_monoliths |= pr_monoliths
@@ -154,7 +177,38 @@ def _gh_json(args: list[str]) -> Any:
     return json.loads(subprocess.check_output(["gh", *args], text=True, stderr=subprocess.PIPE, timeout=30))  # nosec B607 B603 - argv resolved from repo layout/env-owned config, not raw user input  # nosec B603 - subprocess.run/list-argv, shell=False, static tool invocation
 
 
-def collect_meta(repo: str, prs: list[int]) -> dict[int, dict[str, Any]]:
+def admin_lane(repo: str, pr: int, head_sha: str) -> str:
+    """বাংলা: trusted guard-এর একই SSOT — admin-critical নয় → routine; owner-অনুমোদিত (head বা হুবহু content
+    provenance) → approved; নইলে pending। যেকোনো ত্রুটি → unknown (fail-closed: সবুজ bundle-এ নয়)।"""
+    try:
+        import tiny_brain_pr_guard as guard
+        from gh_transport import owner_api
+
+        full = f"{ORG}/{repo}"
+        files: list[dict[str, Any]] = []
+        for page in range(1, 4):
+            batch = owner_api(f"repos/{full}/pulls/{pr}/files?per_page=100&page={page}")
+            if not isinstance(batch, list):
+                return ADMIN_UNKNOWN
+            files += batch
+            if len(batch) < 100:
+                break
+        else:
+            return ADMIN_UNKNOWN  # বাংলা: ৩০০+ ফাইল — অসম্পূর্ণ তালিকায় "routine" অনুমান নয়
+        if not guard.admin_reasons(files, repo=full, head_sha=head_sha, api=owner_api):
+            return ADMIN_ROUTINE
+        pull = owner_api(f"repos/{full}/pulls/{pr}")
+        base_sha = str(owner_api(f"repos/{full}/git/ref/heads/main")["object"]["sha"])
+        approved = guard.owner_approval(pull, files, repo=full, head_sha=head_sha, base_sha=base_sha, api=owner_api)
+        return ADMIN_APPROVED if approved else ADMIN_PENDING
+    except Exception as exc:  # noqa: BLE001 - lane অজানা = সবুজ bundle-এ নয়
+        print(f"::warning::consolidation: {repo}#{pr} admin lane যাচাই ব্যর্থ — বাদ ({type(exc).__name__})",
+              file=sys.stderr)
+        return ADMIN_UNKNOWN
+
+
+def collect_meta(repo: str, prs: list[int], lane: Callable[[str, int, str], str] | None = None,
+                 ) -> dict[int, dict[str, Any]]:
     meta: dict[int, dict[str, Any]] = {}
     main_since = main_commit_time(repo) if prs else None
     for pr in prs:
@@ -189,6 +243,10 @@ def collect_meta(repo: str, prs: list[int]) -> dict[int, dict[str, Any]]:
                 if Path(p).is_file() and sum(1 for _ in Path(p).open(encoding="utf-8", errors="ignore")) > 300
             }),
         }
+        info = meta[pr]
+        # বাংলা: অন্য কারণে আগেই বাদ হলে admin যাচাইয়ের API খরচ নয়।
+        info["admin"] = ((lane or admin_lane)(repo, pr, str(info["head_sha"] or ""))
+                         if not exclusion_reason(info) else ADMIN_UNKNOWN)
     return meta
 
 
@@ -345,7 +403,11 @@ def consolidate(
         return report
     meta = collector(repo, prs)
     token = os.environ.get("GH_TOKEN", "")
-    folds = plan_consolidation(entries, repo, meta)[:max_folds]
+    skipped: dict[int, str] = {}
+    folds = plan_consolidation(entries, repo, meta, skipped=skipped)[:max_folds]
+    if skipped:
+        print("::notice::consolidation skipped: " + ", ".join(f"#{pr}={why}" for pr, why in sorted(skipped.items())),
+              file=sys.stderr)
     rolling_hosts: dict[int, int] = {}
     for planned_base, follower in folds:
         base = rolling_hosts.get(planned_base, planned_base)
