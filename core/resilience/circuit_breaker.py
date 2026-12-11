@@ -18,28 +18,13 @@ from enum import StrEnum
 from typing import Any, TypeVar
 
 from core.monitoring.logging_config import logger
+from core.resilience.states import CircuitBreakerState
 
 from ..config import settings  # Fixed import path - using relative import
 
 T = TypeVar("T")
 
 
-class CircuitBreakerState(StrEnum):
-    """Circuit breaker states.
-
-    Issue #684 (H-05): this enum is the CANONICAL breaker-state vocabulary.
-    Other breaker implementations historically spelled the same states as
-    "open"/"closed"/"half_open" (core.circuit_breaker.CircuitState — whose
-    lowercase values are persisted to Redis and exposed via API payloads),
-    "HALF-OPEN" with a hyphen (predictive breaker), or raw string literals
-    (auto-healer, redis client, chaos worker). Do NOT introduce new state
-    literals: reuse these members, and route any externally-produced state
-    string through normalize_circuit_state() before comparing.
-    """
-
-    CLOSED = "CLOSED"  # Normal operation — requests pass through
-    OPEN = "OPEN"  # Failing — requests are rejected immediately
-    HALF_OPEN = "HALF_OPEN"  # Testing — limited requests allowed
 
 
 def normalize_circuit_state(value: Any) -> CircuitBreakerState:
