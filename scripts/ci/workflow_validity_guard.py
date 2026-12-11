@@ -18,6 +18,18 @@ Rules
 8.  No duplicate job ids (PyYAML silently keeps the last; GitHub errors).
 9.  `workflow_dispatch.inputs` must not exceed 25.
 10. Local composite action run steps must specify a shell.
+11. A `run:` step that invokes a repo script (`python scripts/...`) must be
+    able to find it: when a job checks out ONLY into a sub-path
+    (`actions/checkout` with `path:`), the step needs a `working-directory`
+    (step, job or workflow default) or an explicit `cd`.
+
+Why rule 11 exists
+------------------
+PR #2152 made the "Merge Verified PR" job's owner-hold release call
+`python3 scripts/ci/apply_label.py` — but that job checks out only into
+`_verifier-base/`, so Python exited 2 ("can't open file") on every
+owner-approved PR, and owner-approved PRs (#2178, #2185) could never land.
+YAML, actionlint and the PR's own CI were all green.
 
 Why rule 9 exists
 -----------------
@@ -45,6 +57,7 @@ Exit codes: 0 clean, 1 problems found, 2 usage/parse error.
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -70,6 +83,13 @@ VALID_LEVELS = {"read", "write", "none"}
 
 _ABSENT = object()
 
+#: Rule 11: a shell interpreter invoking a repo-relative script path.
+_REPO_SCRIPT = re.compile(
+    r"(?:^|[\s;&|(])(?:python3?|bash|sh|node)\s+(?:-[\w-]+\s+)*(?:\./)?"
+    r"((?:scripts|\.github)/[\w./-]+)"
+)
+_CD = re.compile(r"(?:^|[\s;&|(])cd\s")
+
 
 def _triggers(doc: dict):
     """Return the raw `on:` value, or ``_ABSENT``.
@@ -93,6 +113,42 @@ def _check_permissions(where: str, block, problems: list[str]) -> None:
             problems.append(f"{where}: unknown permission scope {scope!r}")
         if level is not None and level not in VALID_LEVELS:
             problems.append(f"{where}: invalid level {level!r} for {scope!r}")
+
+
+def _run_default_dir(block) -> str | None:
+    if not isinstance(block, dict):
+        return None
+    run = block.get("defaults")
+    run = run.get("run") if isinstance(run, dict) else None
+    return run.get("working-directory") if isinstance(run, dict) else None
+
+
+def _check_script_paths(where: str, job: dict, inherited_dir, problems: list[str]) -> None:
+    """বাংলা (rule 11): শুধু sub-path checkout হলে root-relative script পাওয়া যায় না।"""
+    default_dir = _run_default_dir(job) or inherited_dir
+    root_checked_out, sub_paths = False, False
+    for step in job.get("steps") or []:
+        if not isinstance(step, dict):
+            continue
+        if str(step.get("uses", "")).startswith("actions/checkout"):
+            target = str((step.get("with") or {}).get("path") or "").strip()
+            if target in ("", ".", "./"):
+                root_checked_out = True
+            else:
+                sub_paths = True
+            continue
+        if root_checked_out or not sub_paths or "run" not in step:
+            continue
+        if step.get("working-directory") or default_dir:
+            continue
+        script = str(step["run"])
+        found = _REPO_SCRIPT.search(script)
+        if found and not _CD.search(script):
+            label = step.get("name", "<unnamed>")
+            problems.append(
+                f"{where} step {label!r} runs {found.group(1)!r} but the job only checks "
+                "out into a sub-path — add `working-directory` (the script cannot be found)"
+            )
 
 
 def validate(path: str, text: str) -> list[str]:
@@ -161,6 +217,9 @@ def validate(path: str, text: str) -> list[str]:
                 f"{path}: job {name!r} permissions", job["permissions"], problems
             )
 
+        # 11 -- repo scripts must resolve against the checkout location.
+        _check_script_paths(f"{path}: job {name!r}", job, _run_default_dir(doc), problems)
+
         # 4 -- each step has exactly one of uses/run.
         for idx, step in enumerate(job.get("steps") or []):
             if not isinstance(step, dict):
@@ -214,6 +273,14 @@ def _dispatch_inputs(count: int) -> str:
     )
 
 
+def _subpath_job(step_extra: str, job_extra: str = "") -> str:
+    return (
+        "on: push\njobs:\n  a:\n    runs-on: x\n" + job_extra + "    steps:\n"
+        "      - uses: actions/checkout@v5\n        with:\n          path: b\n"
+        "      - run: python3 scripts/ci/x.py\n" + step_extra
+    )
+
+
 _CASES: list[tuple[str, str, bool]] = [
     ("minimal valid", "on: push\njobs:\n  a:\n    runs-on: x\n    steps:\n      - run: e\n", True),
     ("no on: trigger", "jobs:\n  a:\n    runs-on: x\n    steps:\n      - run: e\n", False),
@@ -227,6 +294,9 @@ _CASES: list[tuple[str, str, bool]] = [
     ("reusable call ok", "on: push\njobs:\n  a:\n    uses: o/r/.github/workflows/w.yml@v1\n", True),
     ("26 dispatch inputs exceed the limit", _dispatch_inputs(26), False),
     ("25 dispatch inputs is exactly at the limit", _dispatch_inputs(25), True),
+    ("repo script after sub-path-only checkout", _subpath_job(""), False),
+    ("repo script with working-directory", _subpath_job("        working-directory: b\n"), True),
+    ("repo script with job default dir", _subpath_job("", "    defaults:\n      run:\n        working-directory: b\n"), True),
 ]
 
 

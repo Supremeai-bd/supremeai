@@ -1704,6 +1704,10 @@ jobs:
       - name: Release the owner-review hold after a verified owner approval
         # বাংলা: pr-queue-controller.yml ব্যর্থ হলেও approved PR queue-তে ফেরে (rank gate-এর আগে)।
         if: needs.ai-evaluate-and-approve.outputs.reason == 'owner_approved'
+        # বাংলা: এই job শুধু `_verifier-base/`-এ checkout করে — working-directory ছাড়া
+        # `scripts/ci/apply_label.py` পাওয়া যেত না (exit 2), owner-approved PR কখনো land হত না
+        # (#2178, #2185)। workflow_validity_guard rule 11 এখন এটা ধরে।
+        working-directory: _verifier-base
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUM: ${{ github.event.pull_request.number }}

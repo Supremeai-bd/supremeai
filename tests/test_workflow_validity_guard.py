@@ -158,3 +158,28 @@ def test_all_repository_composite_actions_are_valid():
     actions = list((root / '.github/actions').glob('*/action.y*ml'))
     assert actions
     assert not [problem for path in actions for problem in validate_composite(str(path), path.read_text())]
+
+
+class TestRepoScriptResolves:
+    """Rule 11 (#2152 regression): sub-path-only checkout ⇒ `scripts/...` needs a working-directory."""
+
+    @staticmethod
+    def _job(step_extra: str = "", run: str = "python3 scripts/ci/apply_label.py remove") -> str:
+        return (
+            "on: push\njobs:\n  merge:\n    runs-on: x\n    steps:\n"
+            "      - uses: actions/checkout@v5\n        with:\n          path: _verifier-base\n"
+            f"      - name: release\n        run: {run}\n{step_extra}"
+        )
+
+    def test_missing_working_directory_is_rejected(self):
+        problems = validate("<w>", self._job())
+        assert len(problems) == 1 and "scripts/ci/apply_label.py" in problems[0]
+
+    def test_working_directory_or_cd_is_accepted(self):
+        assert validate("<w>", self._job("        working-directory: _verifier-base\n")) == []
+        assert validate("<w>", self._job(run="cd _verifier-base && python3 scripts/ci/x.py")) == []
+
+    def test_root_checkout_and_non_script_runs_are_accepted(self):
+        root = "on: push\njobs:\n  a:\n    runs-on: x\n    steps:\n      - uses: actions/checkout@v5\n      - run: python3 scripts/ci/x.py\n"
+        assert validate("<w>", root) == []
+        assert validate("<w>", self._job(run="echo scripts/ci/x.py")) == []
