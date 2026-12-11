@@ -121,7 +121,9 @@ async def get_preferences(user_id: str = Query(default="default")):
 
 @router.post("/")
 async def upsert_preferences(payload: PreferenceUpdate, user_id: str = Query(default="default")):
-    data = payload.dict(exclude_none=True)
+    # বাংলা (nightly ratchet #2148): Pydantic v2-তে `.dict()` deprecated, v3-এ
+    # সরাসরি মুছে যাবে — `model_dump()`-ই চুক্তি। `error`-filter-এ ধরা পড়েছিল।
+    data = payload.model_dump(exclude_none=True)
     if not data:
         raise HTTPException(status_code=400, detail="No fields to update")
 

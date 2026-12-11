@@ -293,6 +293,10 @@ def is_known_threat(url: str | None) -> bool:
                     return True
         return False
     except Exception:  # noqa: BLE001 — advisory: never break the caller
+        # বাংলা (#1743 class, nightly ratchet #2148): bare `return False` এখানে নীরব
+        # swallow ছিল — একই ফাইলের `check_known_threat_safe` যেভাবে করে, সেভাবেই
+        # debug-এ exc_info দিই; fail-open আচরণ অপরিবর্তিত (caller কখনো ভাঙে না)।
+        logger.debug("is_known_threat: advisory lookup suppressed", exc_info=True)
         return False
 
 

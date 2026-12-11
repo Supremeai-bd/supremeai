@@ -264,6 +264,22 @@ markers = [
 ]
 filterwarnings = [
     "error",
+    # বাংলা (Nightly ratchet #2148 — মাপা ২০২৬-১২-১১): `mcp==1.29` + `pydantic-settings==2.16`
+    # তে `FastMCP("...")` বানালেই `IncompleteFieldDefinitionWarning` (UserWarning-এর
+    # সাবক্লাস) আসে — তার নিজের `Settings` মডেলের `lifespan` forward-ref অমীমাংসিত।
+    # এটি **তৃতীয়-পক্ষের** সতর্কতা, তবু `error` এটিকে ব্যর্থতায় বদলায়, ফলে
+    # `core/tests/core/test_mcp_servers_integration.py`-এর **১১৬টি** টেস্ট লাল হয়
+    # অথচ একটিও আমাদের কোড ভাঙেনি (মাপা: 116 failed / 1 passed → ignore-এ 117 passed)।
+    #
+    # কেন class-ভিত্তিক (`ignore::pydantic_settings.exceptions.IncompleteFieldDefinitionWarning`)
+    # আর message-ভিত্তিক (`ignore:Field .*…:UserWarning`) — যেটা pytest-এর filterwarnings
+    # থেকে কাজ করেছে, সেটাই রাখা হলো; মেসেজ-ভিত্তিকটা এখানে নীরবে কাজ করেনি (যাচাই করা হয়েছে)।
+    "ignore::pydantic_settings.exceptions.IncompleteFieldDefinitionWarning",
+    # বাংলা: root `pytest.ini`-এও একই শ্রেণি ignore করা আছে — কারণ `core/`-এর নিচের
+    # যেকোনো path-এ pytest `locate_config` **আর্গুমেন্ট থেকে উপরে** হাঁটে, তাই এই
+    # ফাইলই জেতে; repo-root `pytest.ini` শুধু mixed-path রানে (tests/ + gateway/)
+    # প্রযোজ্য। দুটো জায়গায় থাকাটাই সঠিক, আর `tests/ci/test_pytest_filter_parity.py`
+    # এই সমতা লক করে (রান কোথা থেকেই হোক, ফল এক)।
     # বাংলা (অডিট ২০২৬-১২-০৯, P1-১): আগে তিনটি বিস্তৃত ignore ছিল, ফলে প্রথম
     # `"error"` কার্যত অর্থহীন — নিজের কোড থেকে আসা Deprecation (যেমন
     # `datetime.utcnow()`) কখনো চোখে পড়ত না, Python বাদ দিলে হঠাৎ ফাটবে।
