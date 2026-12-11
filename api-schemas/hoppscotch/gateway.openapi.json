@@ -40,6 +40,9 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid JSON or request payload"
+          },
           "401": {
             "description": "Invalid or missing SupremeAI key"
           },
@@ -61,6 +64,7 @@
     "/v1/models": {
       "get": {
         "summary": "Enabled models (from routing_policy config, not provider internals)",
+        "security": [],
         "responses": {
           "200": {
             "description": "Model list",
@@ -102,6 +106,135 @@
           },
           "429": {
             "description": "Quota/rate limit exceeded (config-driven)"
+          }
+        }
+      }
+    },
+    "/v1/embeddings": {
+      "post": {
+        "summary": "Text embeddings (OpenAI-compatible)",
+        "description": "Local-first embeddings: deterministic 384-dim hashed engine by default, semantic provider (Gemini text-embedding-004) behind explicit opt-in. Response `model` always names the engine that actually served the call (wire honesty). Semantic provider failure = 502, never a silent fallback (embedding spaces are not comparable).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmbeddingsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Embedding list (OpenAI-compatible shape)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmbeddingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or invalid input/model"
+          },
+          "401": {
+            "description": "Invalid or missing SupremeAI key"
+          },
+          "403": {
+            "description": "Key lacks required scope"
+          },
+          "429": {
+            "description": "Quota/rate limit exceeded (config-driven)"
+          },
+          "502": {
+            "description": "Semantic embedding provider failed (no silent fallback)"
+          },
+          "503": {
+            "description": "Keyplane/infrastructure unavailable (retry-able)"
+          }
+        }
+      }
+    },
+    "/v1/moderations": {
+      "post": {
+        "summary": "Content moderation (OpenAI-compatible)",
+        "description": "Deterministic lexical moderation baseline (supremeai-moderation-1) with the existing prompt-injection detector mapped to the `jailbreak` category. No LLM inference — identical input always yields identical output.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModerationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Moderation results (OpenAI-compatible shape)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or invalid input"
+          },
+          "401": {
+            "description": "Invalid or missing SupremeAI key"
+          },
+          "403": {
+            "description": "Key lacks required scope"
+          },
+          "429": {
+            "description": "Quota/rate limit exceeded (config-driven)"
+          }
+        }
+      }
+    },
+    "/v1/images/generations": {
+      "post": {
+        "summary": "Image generation (OpenAI-compatible)",
+        "description": "HuggingFace-Inference-backed text-to-image. When no HF_API_KEY is configured the endpoint answers an honest 503 (image_generation_unavailable) — never a mocked image.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageGenerationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Generated images as b64_json (OpenAI-compatible shape)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageGenerationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON or invalid prompt/model"
+          },
+          "401": {
+            "description": "Invalid or missing SupremeAI key"
+          },
+          "403": {
+            "description": "Key lacks required scope"
+          },
+          "429": {
+            "description": "Quota/rate limit exceeded (config-driven)"
+          },
+          "503": {
+            "description": "Image generation not configured or provider unavailable (retry-able)"
           }
         }
       }
@@ -235,6 +368,236 @@
                 "type": "integer"
               }
             }
+          }
+        }
+      },
+      "EmbeddingsRequest": {
+        "type": "object",
+        "required": [
+          "input"
+        ],
+        "properties": {
+          "input": {
+            "description": "text বা text-এর তালিকা",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              }
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "'supremeai-embed-local-384' (ডিফল্ট) বা opt-in semantic মডেল"
+          },
+          "encoding_format": {
+            "type": "string",
+            "enum": [
+              "float",
+              "base64"
+            ],
+            "default": "float"
+          }
+        }
+      },
+      "EmbeddingsResponse": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "const": "embedding"
+                },
+                "index": {
+                  "type": "integer"
+                },
+                "embedding": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      }
+                    },
+                    {
+                      "type": "string",
+                      "description": "base64-encoded float32 LE"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "model": {
+            "type": "string",
+            "description": "যে ইঞ্জিন সত্যিই সামলালো (wire honesty)"
+          },
+          "usage": {
+            "type": "object",
+            "properties": {
+              "prompt_tokens": {
+                "type": "integer"
+              },
+              "total_tokens": {
+                "type": "integer"
+              }
+            }
+          },
+          "supremeai": {
+            "type": "object",
+            "description": "local engine metadata (degraded ঘোষণা সহ)",
+            "properties": {
+              "engine": {
+                "type": "string"
+              },
+              "dimensions": {
+                "type": "integer"
+              },
+              "degraded": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "ModerationRequest": {
+        "type": "object",
+        "required": [
+          "input"
+        ],
+        "properties": {
+          "input": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              }
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ModerationResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string",
+            "description": "supremeai-moderation-1 (lexical baseline)"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "flagged": {
+                  "type": "boolean"
+                },
+                "categories": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "boolean"
+                  }
+                },
+                "category_scores": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ImageGenerationRequest": {
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "HuggingFace model id (org/name)"
+          },
+          "n": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 4
+          },
+          "size": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "response_format": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ImageGenerationResponse": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "integer"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "b64_json": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "model": {
+            "type": "string",
+            "description": "যে মডেল সত্যিই ছবি তৈরি করেছে"
           }
         }
       }
