@@ -225,39 +225,9 @@ def _build_registry() -> None:
     )
 
     # ── Optional adapters (Plan P2) ─────────────────────────────────────────
-    _register(
-        IntegrationInfo(
-            key="mem0",
-            name="Mem0 Memory",
-            category="memory",
-            scope=IntegrationScope.OPTIONAL_PROVIDER,
-            enabled=_premium_flags.mem0_enabled(),
-            status=IntegrationStatus.ENABLED
-            if _premium_flags.mem0_enabled()
-            else IntegrationStatus.DISABLED,
-            required_for_core=False,
-            fallback="in-memory fallback (not durable — Plan Section 18)",
-            capabilities=("memory_persistence",),
-            config_note="SUPREMEAI_MEM0_ENABLED",
-        )
-    )
-
-    _register(
-        IntegrationInfo(
-            key="graphiti",
-            name="Graphiti Temporal Knowledge Graph",
-            category="memory",
-            scope=IntegrationScope.OPTIONAL_PROVIDER,
-            enabled=_premium_flags.graphiti_enabled(),
-            status=IntegrationStatus.ENABLED
-            if _premium_flags.graphiti_enabled()
-            else IntegrationStatus.DISABLED,
-            required_for_core=False,
-            fallback="none (Plan Section 19: fix async before broad enable)",
-            capabilities=("temporal_knowledge_graph",),
-            config_note="SUPREMEAI_GRAPHITI_ENABLED (sync/async issue flagged)",
-        )
-    )
+    # বাংলা (#2073): mem0 ও Graphiti entry hard-cut — দুটোর adapter কেউ import করত না
+    # (batch-1-এ মোছা), তাই flag on করলে registry "ENABLED" দেখাত অথচ পেছনে কোনো
+    # কোড ছিল না। চালু memory-পথ: ai_memory (pgvector) + memory/long_term_memory।
 
     # browser-use (Plan Section 20) ও OpenHands (Section 22) retired — কেউ adapter
     # import করত না। Native বিকল্প: browser/autonomous_browser.py (goal-driven,
