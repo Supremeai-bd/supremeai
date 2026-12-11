@@ -162,3 +162,51 @@ export interface RouteContext {
   /** Boot time of the health watchdog — /health staleness telemetry is relative to it. */
   healthWatchdogBootedAtMs: number;
 }
+
+/** True when the parsed JSON-RPC body is an `initialize` request (or batch containing one). */
+export function isMcpInitializeRequest(body: unknown): boolean {
+  if (!body) return false;
+  if (Array.isArray(body)) return body.some((m) => m && typeof m === "object" && (m as { method?: unknown }).method === "initialize");
+  return typeof body === "object" && (body as { method?: unknown }).method === "initialize";
+}
+
+/**
+ * #2710 watchdog increment: >10min without ANY sweep completion triggers a
+ * rising-edge alarm mirrored into durable health history (__watchdog__ rows).
+ */
+export function startHealthWatchdog(
+  deriveWatchdog: (nowMs: number, bootedAtMs: number, lastSweepMs: number | null, completions: number) => {
+    alarmDue: boolean;
+    stale: boolean;
+    sweepCompletions: number;
+    lastCompletedSweepAt: string | null;
+  },
+  recordWatchdogAlarm: (view: any) => Promise<void>,
+): number {
+  const bootedAtMs = Date.now();
+  let alarmActive = false;
+  const timer = setInterval(() => {
+    void (async () => {
+      try {
+        const { globalHealthCache } = await import("../health/snapshot.js");
+        const view = deriveWatchdog(
+          Date.now(),
+          bootedAtMs,
+          globalHealthCache.getLastCompletedSweepMs(),
+          globalHealthCache.getSweepCompletions(),
+        );
+        if (view.alarmDue && !alarmActive) {
+          alarmActive = true;
+          console.error(
+            `[HealthWatchdog] no sweep completion in >10min (completions=${view.sweepCompletions}, lastCompletedSweepAt=${String(view.lastCompletedSweepAt)}) — live-but-empty class #2665: registry is stale, not verified-healthy`,
+          );
+          await recordWatchdogAlarm(view);
+        } else if (!view.stale) {
+          alarmActive = false;
+        }
+      } catch (err) { console.error(err instanceof Error ? err.name : "error"); }
+    })();
+  }, 60_000);
+  if (typeof timer.unref === "function") timer.unref();
+  return bootedAtMs;
+}

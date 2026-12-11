@@ -5585,6 +5585,21 @@
     "description": "Admin secret key for MCP control-plane management endpoints."
   },
   {
+    "name": "MCP_SIMPLE_AUTH",
+    "classes": [
+      "optional"
+    ],
+    "sources": [
+      "env"
+    ],
+    "scopes": [
+      "mcp"
+    ],
+    "aliases": [],
+    "required_when": null,
+    "description": "Enable simple name-only authentication for registered MCP clients (default enabled unless set to 0/false)."
+  },
+  {
     "name": "MCP_API_KEY",
     "classes": [
       "optional",

@@ -62,7 +62,7 @@ import {
 // বাংলা মন্তব্য: route বডিগুলো src/http/*.ts-এ (line-budget hotspot ভাঙা); caller-resolution ও
 // auth/step-up/CORS gate এখনো এই ফাইলেই, সব handler-এর আগে চলে। src/http/ পুরোটাই
 // tiny_brain_pr_guard SECRET_PREFIXES-এ — তাই সরানো route-ও মানুষের রিভিউ ছাড়া বদলায় না।
-import { MAX_REQUEST_BYTES, requestPath, setRequestAcceptsGzip, writeJson, writeNameAuthDenial, type RouteContext } from "./http/common.js";
+import { isMcpInitializeRequest, MAX_REQUEST_BYTES, requestPath, setRequestAcceptsGzip, startHealthWatchdog, writeJson, writeNameAuthDenial, type RouteContext } from "./http/common.js";
 import { handleHealthLiveRoutes, handleHealthOpsRoutes } from "./http/health_routes.js";
 import { handleCiAttestationRoutes } from "./http/ci_routes.js";
 import { handleClientRoutes } from "./http/client_routes.js";
@@ -145,46 +145,8 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
   // Never hold the process open just for the reaper — Render spin-down must
   // stay possible; the timer dies with the event loop.
 
-  // #2710 watchdog increment (#2673 remedy pt.2): >10min without ANY sweep
-  // completion (scheduled or manual) is the #2665 live-but-empty class
-  // signature — alarm on the RISING EDGE only, re-arm on the next completion.
-  // Anti-false-clear: a one-off manual sweep re-stamps the completion clock
-  // and buys exactly one staleness window of silence; it cannot permanently
-  // silence this alarm. The alarm is also mirrored into the durable health
-  // history (__watchdog__ rows) so post-mortems survive restarts.
-  const healthWatchdogBootedAtMs = Date.now();
-  let healthWatchdogAlarmActive = false;
-  const healthWatchdogTimer = setInterval(() => {
-    void (async () => {
-      try {
-        const { globalHealthCache } = await import("./health/snapshot.js");
-        const view = deriveWatchdog(
-          Date.now(),
-          healthWatchdogBootedAtMs,
-          globalHealthCache.getLastCompletedSweepMs(),
-          globalHealthCache.getSweepCompletions(),
-        );
-        if (view.alarmDue && !healthWatchdogAlarmActive) {
-          healthWatchdogAlarmActive = true;
-          console.error(
-            `[HealthWatchdog] no sweep completion in >10min (completions=${view.sweepCompletions}, lastCompletedSweepAt=${String(view.lastCompletedSweepAt)}) — live-but-empty class #2665: registry is stale, not verified-healthy`,
-          );
-          await recordWatchdogAlarm(view);
-        } else if (!view.stale) {
-          // Fresh completion landed — re-arm so the NEXT gap re-alarms.
-          healthWatchdogAlarmActive = false;
-        }
-      } catch (err) { console.error(err instanceof Error ? err.name : "error"); }
-    })();
-  }, 60_000);
-  if (typeof healthWatchdogTimer.unref === "function") healthWatchdogTimer.unref();
-
-  /** True when the parsed JSON-RPC body is an `initialize` request (or batch containing one). */
-  function isMcpInitializeRequest(body: unknown): boolean {
-    if (!body) return false;
-    if (Array.isArray(body)) return body.some((m) => m && typeof m === "object" && (m as { method?: unknown }).method === "initialize");
-    return typeof body === "object" && (body as { method?: unknown }).method === "initialize";
-  }
+  // #2710 watchdog increment (#2673 remedy pt.2) — extracted to http/common.ts.
+  const healthWatchdogBootedAtMs = startHealthWatchdog(deriveWatchdog, recordWatchdogAlarm);
 
   const httpServer = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     setRequestAcceptsGzip(/\bgzip\b/i.test(String(req.headers["accept-encoding"] ?? "")));
