@@ -55,7 +55,7 @@ class TestConventionalTitles:
     def test_conventional_title_passes(self):
         v = itg.validate_issue(_good_issue())
         assert v["verdict"] == "pass"
-        assert v["labels_to_add"] == ["status:unclaimed", "bridge:queued"]
+        assert v["labels_to_add"] == ["status:unclaimed"]
         assert v["close"] is None and v["comment"] is None
 
     def test_conventional_without_scope_passes(self):
@@ -191,3 +191,79 @@ class TestCli:
         )
         assert proc.returncode == 0
         assert json.loads(proc.stdout)["verdict"] == "pass"
+
+
+class TestIntakeLabelSsot:
+    def test_pass_plan_uses_generated_live_projection_not_bridge(self):
+        path = _ROOT / 'infrastructure/mcp-control-plane/sidecars/issue_label_policy.json'
+        policy = json.loads(path.read_text(encoding='utf-8'))
+        assert itg.LABEL_PASS == policy['issue_intake_pass']
+        assert itg.LABEL_PASS == ['status:unclaimed']
+        assert 'bridge:queued' not in itg.validate_issue(_good_issue())['labels_to_add']
+
+    def test_loader_follows_projected_name_instead_of_literal(self, tmp_path):
+        policy = {
+            'issue_intake_pass': ['intake:ready'],
+            'lifecycle': {'intake:ready': {'axis': 'claim', 'status': 'live', 'owner': 'ci'}},
+        }
+        path = tmp_path / 'policy.json'
+        path.write_text(json.dumps(policy), encoding='utf-8')
+        assert itg.load_intake_labels(path) == ['intake:ready']
+
+    @pytest.mark.parametrize('projection', [None, [], 'status:unclaimed',
+                                          ['missing:label'], ['bridge:queued'],
+                                          ['status:unclaimed', 'status:unclaimed'], [None]])
+    def test_loader_rejects_missing_malformed_or_dead_projection(self, tmp_path, projection):
+        path = _ROOT / 'infrastructure/mcp-control-plane/sidecars/issue_label_policy.json'
+        policy = json.loads(path.read_text(encoding='utf-8'))
+        policy['issue_intake_pass'] = projection
+        target = tmp_path / 'policy.json'
+        target.write_text(json.dumps(policy), encoding='utf-8')
+        with pytest.raises(ValueError):
+            itg.load_intake_labels(target)
+
+    @pytest.mark.parametrize('changes', [{'axis': 'queue'}, {'owner': 'human'},
+                                         {'status': 'retired'}, {'protected': True}])
+    def test_loader_rejects_unsafe_label_metadata(self, tmp_path, changes):
+        policy = {
+            'issue_intake_pass': ['intake:ready'],
+            'lifecycle': {'intake:ready': {'axis': 'claim', 'status': 'live', 'owner': 'ci', **changes}},
+        }
+        path = tmp_path / 'policy.json'
+        path.write_text(json.dumps(policy), encoding='utf-8')
+        with pytest.raises(ValueError):
+            itg.load_intake_labels(path)
+
+    @pytest.mark.parametrize('raw', ['[', 'null', '[]'])
+    def test_loader_parse_errors_never_fall_back_to_literals(self, tmp_path, raw):
+        path = tmp_path / 'policy.json'
+        path.write_text(raw, encoding='utf-8')
+        with pytest.raises(ValueError):
+            itg.load_intake_labels(path)
+
+    def test_missing_policy_is_an_error(self, tmp_path):
+        with pytest.raises(ValueError):
+            itg.load_intake_labels(tmp_path / 'missing.json')
+
+    @pytest.mark.parametrize('kind', ['missing', 'duplicate', 'dead', 'bad_flag'])
+    def test_generator_rejects_invalid_intake_marker(self, kind):
+        import copy
+
+        import yaml
+
+        spec = importlib.util.spec_from_file_location('intake_generator', _ROOT / 'scripts/ci/generate_label_policy.py')
+        generator = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(generator)
+        data = yaml.safe_load((_ROOT / 'config/labels.yml').read_text(encoding='utf-8'))
+        data = copy.deepcopy(data)
+        for row in data['labels']:
+            row.pop('issue_intake_pass', None)
+        target = next(row for row in data['labels'] if row['name'] == 'status:unclaimed')
+        if kind != 'missing':
+            target['issue_intake_pass'] = 'yes' if kind == 'bad_flag' else True
+        if kind == 'duplicate':
+            next(row for row in data['labels'] if row['name'] == 'status:claimed')['issue_intake_pass'] = True
+        if kind == 'dead':
+            target['lifecycle'] = 'dead'
+        with pytest.raises(generator.SsotError):
+            generator.validate_ssot(data)
