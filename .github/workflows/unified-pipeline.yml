@@ -1524,9 +1524,12 @@ jobs:
     concurrency:
       group: owner-review-bundle
       cancel-in-progress: false
+    # বাংলা (২০২৬-১২-১১, #2142): PR-এ label বসাতে (`POST issues/N/labels`) `pull-requests: write` লাগে — শুধু
+    # `issues: write`-এ fallback token 403 token_lacks_permission পেত, hold লেখা হতো না, PR hold:ci-failed-এ আটকাত।
+    # label-লেখা বাকি সব job-এর মতো দুটোই।
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write
       issues: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
