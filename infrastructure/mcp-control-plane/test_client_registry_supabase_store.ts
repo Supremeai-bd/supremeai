@@ -222,10 +222,59 @@ const regressions: Array<[string, () => Promise<void>]> = [
       assert.deepEqual(await new SupabaseClientRegistryStore().loadAsync(), [], "omitted active credential must not resurrect on restart");
     });
   }],
+  ["owner hand-inserted rows (NULL provider/protocol/token_hash) stay USABLE", async () => {
+    // Owner directive 2026-12-11: a row containing only name + role must work.
+    // Before this guard ONE such row rejected the whole table, so every real
+    // name became "unknown" and name-only auth stopped for everybody.
+    const handRow = {
+      id: "client_hand", tenant_id: null, name: "hand-inserted", role: "agent", status: "active",
+      created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-02T00:00:00Z",
+    };
+    await withMockFetch(async () => jsonResponse([SAMPLE_ROWS[0], handRow], 200), async () => {
+      const loaded = await new SupabaseClientRegistryStore().loadAsync();
+      assert.deepEqual(loaded.map((record) => record.name), ["ops-agent", "hand-inserted"], "the good row must survive");
+      const hand = loaded.find((record) => record.name === "hand-inserted")!;
+      assert.equal(hand.role, "agent");
+      assert.equal(hand.status, "active", "an owner row is not silently demoted");
+      assert.deepEqual(hand.scopes, [], "empty scopes stay empty (role defaults apply at auth time)");
+      assert.ok(hand.tokenHash.length > 0, "a per-row placeholder hash is generated");
+    });
+  }],
+  ["an unrecognised role is QUARANTINED (pending), never coerced upward", async () => {
+    const typo = { ...SAMPLE_ROWS[0], id: "cl_typo", name: "typo-role", role: "aget" };
+    await withMockFetch(async () => jsonResponse([typo], 200), async () => {
+      const loaded = await new SupabaseClientRegistryStore().loadAsync();
+      assert.equal(loaded[0].status, "pending", "typo'd role => row visible but unusable");
+      assert.notEqual(loaded[0].role, "admin");
+    });
+  }],
+  ["rows without an addressable id/name are dropped, the rest still hydrate", async () => {
+    const noName = { ...SAMPLE_ROWS[0], id: "cl_noname", name: "   " };
+    await withMockFetch(async () => jsonResponse([noName, SAMPLE_ROWS[0]], 200), async () => {
+      const loaded = await new SupabaseClientRegistryStore().loadAsync();
+      assert.deepEqual(loaded.map((record) => record.id), [SAMPLE_ROWS[0].id]);
+    });
+  }],
   ["malformed auth rows fail closed rather than silently coerce", async () => {
-    for (const row of [{ ...SAMPLE_ROWS[0], id: 42 }, { ...SAMPLE_ROWS[0], scopes: [42] }, { ...SAMPLE_ROWS[0], role: { admin: true } }]) {
-      await withMockFetch(async () => jsonResponse([row], 200), async () => {
-        await assert.rejects(() => new SupabaseClientRegistryStore().loadAsync(), /Client registry store unverifiable/);
+    // Owner audit 2026-12-11: the boundary moved for the OWNER-INSERTION case
+    // (missing/null columns are tolerated now), but malformed TYPES still reject
+    // the table: identity must be a string, scopes must be string[], role/status
+    // must not be objects. Unknown-but-typed role values are quarantined instead.
+    // Only a TYPE that would change authority/scope semantics rejects the table.
+    await withMockFetch(async () => jsonResponse([{ ...SAMPLE_ROWS[0], scopes: [42] }], 200), async () => {
+      await assert.rejects(() => new SupabaseClientRegistryStore().loadAsync(), /Client registry store unverifiable/);
+    });
+    // A non-string id/name is unaddressable → dropped (cannot be authenticated).
+    await withMockFetch(async () => jsonResponse([{ ...SAMPLE_ROWS[0], id: 42 }], 200), async () => {
+      assert.deepEqual(await new SupabaseClientRegistryStore().loadAsync(), []);
+    });
+    // A non-string / typo'd role or status is QUARANTINED as pending — never
+    // coerced into a privileged role (that is the coercion this guard forbids).
+    for (const patch of [{ role: { admin: true } }, { role: "aget" }, { status: { active: true } }]) {
+      await withMockFetch(async () => jsonResponse([{ ...SAMPLE_ROWS[0], ...patch }], 200), async () => {
+        const loaded = await new SupabaseClientRegistryStore().loadAsync();
+        assert.equal(loaded[0].status, "pending");
+        assert.notEqual(loaded[0].role, "admin");
       });
     }
   }],

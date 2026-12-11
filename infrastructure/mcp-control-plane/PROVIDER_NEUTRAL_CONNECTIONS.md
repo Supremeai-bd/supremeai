@@ -21,6 +21,22 @@ https://<MCP_HOST>/sse?client=<client-name>        # legacy SSE
 | `pending` / `suspended` / `revoked` / `expired` | `401 simple_auth_inactive_name` |
 | no durable row (guest/`named_*` rows do not count) | `401 simple_auth_unknown_name` |
 
+Where the names are read from (the one thing that breaks it silently):
+
+* The Tower reads the **Supabase `mcp_clients` table** only when
+  `MCP_CLIENT_REGISTRY_BACKEND=supabase` is set on the service (it is set in
+  `render.yaml`; confirm it in the Render Environment tab). Otherwise it reads the
+  Upstash-backed registry, and a row inserted in the DB is invisible — the name
+  answers `401 simple_auth_unknown_name` despite existing.
+* Check the boot log line `[simple-auth] registry source = supabase:mcp_clients
+  (clients=N)`; `N` must be ≥ 1. A warning line at boot names the wrong store.
+* Fastest way to add a name without the API:
+  `core/database/supabase/mcp_clients_add_name.sql` (one `INSERT`, name + role).
+* A hand-inserted row may leave `provider` / `protocol` / `token_hash` /
+  timestamps NULL, and `tenant_id` NULL — all four are tolerated now. An
+  unrecognised `role` or `status` value is quarantined as `pending` (visible, but
+  never usable), never coerced upward.
+
 Notes:
 
 * Rows created with `POST /clients` start `pending` → activate with

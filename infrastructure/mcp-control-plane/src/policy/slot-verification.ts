@@ -365,7 +365,11 @@ async function resolveAnonymousSession(
         scopes: effectiveClientScopes(decision.client),
         slotId,
         slotVerified: true,
-        tenantId: decision.client.tenantId,
+        // Python-hub rows can carry a NULL tenant_id. `?? "tenant_default"`
+        // previously fell through to `undefined` (a real string field typed as
+        // string), which made tenant-scoped tools list NOTHING for a perfectly
+        // authenticated agent. Normalise once, here, like every other reader.
+        tenantId: decision.client.tenantId ?? base.tenantId ?? "tenant_default",
       };
     }
     if (decision.kind === "ambiguous") {
@@ -443,8 +447,10 @@ export async function resolveSlotSession(
       role: base.role ?? "viewer",
       authenticated: true,
       // Env-key callers (no registry record) get the role's default scopes —
-      // registry clients carry their live scopes from the operational store.
-      scopes: base.client?.scopes ?? defaultClientScopes(base.role ?? "viewer"),
+      // registry clients carry their live scopes. A hand-inserted row stores `[]`
+      // (not nullish!), so the credentialed door must use the SAME effective-scope
+      // rule as the name-only door — else the two doors disagree on authority.
+      scopes: base.client ? effectiveClientScopes(base.client) : defaultClientScopes(base.role ?? "viewer"),
       slotId: base.client?.id,
       slotVerified: Boolean(base.client),
       credentialId,

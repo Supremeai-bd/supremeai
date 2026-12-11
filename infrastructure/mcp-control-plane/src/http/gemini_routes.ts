@@ -54,7 +54,7 @@ export async function handleGeminiRoutes(ctx: RouteContext): Promise<boolean> {
       ? geminiSession.scopes
       : (geminiClient ? effectiveClientScopes(geminiClient) : defaultClientScopes(geminiRole));
     const geminiEffectiveGlobalAdmin = isGlobalAdmin || (geminiAuthenticated && geminiRole === "admin");
-    const geminiRequestContext = { role: geminiRole, accessMode: geminiAccessMode, authenticated: geminiAuthenticated, tenantBound: Boolean(geminiClient?.id), clientId: geminiClient?.id, scopes: geminiScopes, toolProfile: geminiClient?.toolProfile, isGlobalAdmin: geminiEffectiveGlobalAdmin, tenantId: geminiEffectiveGlobalAdmin ? "*" : geminiSession.tenantId, slotId: geminiSession.slotId, slotVerified: geminiSession.slotVerified, credentialId: geminiSession.credentialId };
+    const geminiRequestContext = { role: geminiRole, accessMode: geminiAccessMode, authenticated: geminiAuthenticated, tenantBound: Boolean(geminiClient?.id), clientId: geminiClient?.id, scopes: geminiScopes, toolProfile: geminiClient?.toolProfile, isGlobalAdmin: geminiEffectiveGlobalAdmin, tenantId: geminiEffectiveGlobalAdmin ? "*" : (geminiSession.tenantId || tenantId), slotId: geminiSession.slotId, slotVerified: geminiSession.slotVerified, credentialId: geminiSession.credentialId };
     const geminiAdapterContext = { serverName: SERVER_NAME, serverVersion: SERVER_VERSION, serverFactory };
 
     // ── GET /gemini — adapter info manifest ──

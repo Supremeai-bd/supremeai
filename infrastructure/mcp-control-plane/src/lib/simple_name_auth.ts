@@ -82,3 +82,35 @@ export function simpleAuthBootReport(): { enabled: boolean } {
   );
   return { enabled };
 }
+
+/**
+ * Boot-time self-check (owner audit 2026-12-11). The owner will maintain names in
+ * Supabase `mcp_clients`; if the Tower is reading a DIFFERENT place (Upstash key,
+ * or memory because Upstash env is missing) every name silently answers
+ * `simple_auth_unknown_name` and nothing looks broken. Say it loudly at boot.
+ */
+export function registrySourceReport(backend: string, loaded: number): { backend: string; warn?: string } {
+  const file = (process.env.MCP_CLIENT_REGISTRY_FILE ?? "").trim();
+  const supabase = (process.env.MCP_CLIENT_REGISTRY_BACKEND ?? "").trim().toLowerCase() === "supabase";
+  if (file) {
+    return { backend: `file:${file}`, warn: `name-only auth reads a LOCAL file, not Supabase — set MCP_CLIENT_REGISTRY_FILE only for local dev` };
+  }
+  if (supabase) {
+    return {
+      backend: `supabase:mcp_clients${process.env.SUPABASE_URL ? "" : " (SUPABASE_URL unset — hydration WILL fail)"}`,
+      warn: loaded === 0 ? "Supabase mcp_clients hydrates 0 rows — every name will answer 401 simple_auth_unknown_name until a row exists" : undefined,
+    };
+  }
+  return {
+    backend: "upstash-chain",
+    warn:
+      "name-only auth reads the UPSTASH registry, NOT Supabase mcp_clients — rows you insert in the DB are invisible here. " +
+      "Set MCP_CLIENT_REGISTRY_BACKEND=supabase to read mcp_clients.",
+  };
+}
+
+export function logRegistrySource(backend: string, loaded: number): void {
+  const report = registrySourceReport(backend, loaded);
+  console.error(`[simple-auth] registry source = ${report.backend} (clients=${loaded})`);
+  if (report.warn) console.error(`[simple-auth] ⚠️  ${report.warn}`);
+}

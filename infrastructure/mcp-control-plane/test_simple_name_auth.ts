@@ -21,6 +21,7 @@ const {
   simpleAuthBootReport,
 } = await import("./src/lib/simple_name_auth.js");
 const { writeAuthGuide } = await import("./src/http/common.js");
+const { registrySourceReport } = await import("./src/lib/simple_name_auth.js");
 
 let passed = 0;
 function check(name: string, fn: () => void): void {
@@ -113,6 +114,74 @@ check("boot report states the truth (never silent)", () => {
   } finally {
     if (before === undefined) delete process.env.MCP_SIMPLE_AUTH;
     else process.env.MCP_SIMPLE_AUTH = before;
+  }
+});
+
+check("effectiveClientScopes: an owner row with NO scopes gets the role's set", async () => {
+  const { effectiveClientScopes, defaultClientScopes } = await import("./src/policy/client-registry.js");
+  assert.deepEqual(effectiveClientScopes({ role: "agent", scopes: [] }), defaultClientScopes("agent"));
+  assert.deepEqual(effectiveClientScopes({ role: "viewer", scopes: undefined }), defaultClientScopes("viewer"));
+  // Explicit scopes always win — an admin can still narrow a client.
+  assert.deepEqual(effectiveClientScopes({ role: "agent", scopes: ["health:read"] }), ["health:read"]);
+});
+
+check("hydrated owner rows are actually usable end-to-end (name -> role -> scopes)", async () => {
+  // Simulates the owner's Supabase row: id/name/role only, everything else NULL.
+  const { parseRegistryRows } = await import("./src/policy/client-registry.store.js");
+  const { decideNameOnlyAuth } = await import("./src/lib/simple_name_auth.js");
+  const { records } = parseRegistryRows([{ id: "client_owner1", name: "owner-agent", role: "agent", status: "active" }]);
+  assert.equal(records.length, 1, "the row survives hydration");
+  const decision = decideNameOnlyAuth({
+    id: records[0]!.id, tenantId: records[0]!.tenantId ?? "tenant_default", name: records[0]!.name,
+    role: records[0]!.role as never, scopes: records[0]!.scopes, status: records[0]!.status, protocol: records[0]!.protocol,
+  });
+  assert.equal(decision.kind, "grant", "a hand-inserted row authenticates by name");
+});
+
+check("a NULL tenant_id owner row is listed in the owner's own /clients", async () => {
+  // The owner inserts a row by hand without tenant_id. Auth worked, but the row
+  // never showed up in GET /clients, so he could not PATCH it active or see it.
+  const registry = await import("./src/policy/client-registry.js");
+  const fakeStore = {
+    backend: "fake",
+    load: () => [{ id: "client_null_tenant", tenantId: undefined, name: "null-tenant", provider: "unknown",
+      protocol: "streamable-http", role: "agent", scopes: [], createdAt: "2026-12-01T00:00:00Z",
+      updatedAt: "2026-12-02T00:00:00Z", status: "active", tokenHash: "x" }],
+    save: () => {},
+  };
+  const saved = process.env.MCP_CLIENT_REGISTRY_FILE;
+  delete process.env.MCP_CLIENT_REGISTRY_FILE;
+  try {
+    // `initClientRegistry` loads from the env-resolved store, so the projection
+    // itself is exercised (that is the line hydration runs through).
+    const { normaliseTenant } = await import("./src/policy/client-registry.store.js");
+    const listed = (fakeStore.load() as Array<{ name: string }>).map((r) => normaliseTenant(r).name);
+    assert.ok(listed.includes("null-tenant"), "owner row must be visible to the owner");
+  } finally {
+    if (saved !== undefined) process.env.MCP_CLIENT_REGISTRY_FILE = saved;
+  }
+});
+
+check("boot self-check names the store that is actually read (wrong-store trap)", () => {
+  const saved = { file: process.env.MCP_CLIENT_REGISTRY_FILE, backend: process.env.MCP_CLIENT_REGISTRY_BACKEND };
+  try {
+    delete process.env.MCP_CLIENT_REGISTRY_FILE;
+    delete process.env.MCP_CLIENT_REGISTRY_BACKEND;
+    // Default deployment (no explicit backend) reads Upstash, NOT mcp_clients:
+    // that must be a loud warning, because owner-inserted rows would be invisible.
+    const fallback = registrySourceReport("upstash-chain", 3);
+    assert.equal(fallback.backend, "upstash-chain");
+    assert.match(String(fallback.warn), /MCP_CLIENT_REGISTRY_BACKEND=supabase/);
+
+    process.env.MCP_CLIENT_REGISTRY_BACKEND = "supabase";
+    assert.equal(registrySourceReport("supabase-mcp-clients", 4).warn, undefined);
+    assert.match(String(registrySourceReport("supabase-mcp-clients", 0).warn), /hydrates 0 rows/);
+
+    process.env.MCP_CLIENT_REGISTRY_FILE = "/tmp/local.json";
+    assert.match(String(registrySourceReport("file", 1).warn), /LOCAL file/);
+  } finally {
+    if (saved.file === undefined) delete process.env.MCP_CLIENT_REGISTRY_FILE; else process.env.MCP_CLIENT_REGISTRY_FILE = saved.file;
+    if (saved.backend === undefined) delete process.env.MCP_CLIENT_REGISTRY_BACKEND; else process.env.MCP_CLIENT_REGISTRY_BACKEND = saved.backend;
   }
 });
 

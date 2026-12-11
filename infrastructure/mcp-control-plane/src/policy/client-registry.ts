@@ -3,7 +3,8 @@ import { env } from "../lib/env.js";
 import type { UserRole } from "./auth.context.js";
 import { roleRank } from "./auth.context.js";
 import { isValidToolProfile, type ToolProfile } from "./tool-visibility.js";
-import { createClientRegistryStore, type ClientRegistryStore, type PersistedClientRecord } from "./client-registry.store.js";
+import { createClientRegistryStore, normaliseTenant, type ClientRegistryStore, type PersistedClientRecord } from "./client-registry.store.js";
+export { effectiveClientScopes } from "./client-scopes.js";
 
 export type ClientRole = UserRole;
 export const DEFAULT_GUEST_ROLE: ClientRole = "viewer";
@@ -64,7 +65,9 @@ export async function initClientRegistry(): Promise<{ backend: string; loaded: n
   try {
     const records = typeof registryStore.loadAsync === "function" ? await registryStore.loadAsync() : registryStore.load();
     clients.clear();
-    for (const record of records) clients.set(record.id, record as StoredClient);
+    // NULL tenant_id rows are normalised — else the owner cannot even see/PATCH
+    // the name he inserted by hand.
+    for (const record of records) clients.set(record.id, normaliseTenant(record as StoredClient));
     loaded = records.length;
   } catch (err) {
     console.error(`[client-registry] hydration FAILED (${err instanceof Error ? err.message : String(err)}) — continuing with current snapshot`);
@@ -476,17 +479,6 @@ export function defaultClientScopes(role: ClientRole): string[] {
  * viewer requirements but never agent/admin ones — read-only stays read-only.
  * বাংলা মন্তব্য: র‍্যাঙ্ক-ল্যাডার চেক — নতুন রিড-অনলি স্তরগুলো viewer-স্তরের কাজ পারে কিন্তু agent/admin-স্তরের নয়।
  */
-/**
- * Effective scopes for a registry record (owner directive 2026-12-11: "name +
- * role is enough"). A row written straight into the DB (`name` + `role` only)
- * carries an EMPTY scope array — and `[]` is not nullish, so `?? defaultScopes`
- * never fired and every scoped tool denied as if the role were too low. The
- * single rule: explicit non-empty scopes win, otherwise the role's canonical set.
- */
-export function effectiveClientScopes(client: { scopes?: string[]; role: ClientRole }): string[] {
-  return client.scopes && client.scopes.length > 0 ? client.scopes : defaultClientScopes(client.role);
-}
-
 export function roleAllows(role: ClientRole, required: "viewer" | "agent" | "admin") {
   const requiredRank = required === "viewer" ? 0 : required === "agent" ? 1 : 2;
   return roleRank(role) >= requiredRank;
@@ -518,21 +510,12 @@ export function getClient(id: string, opts: { strict?: boolean } = {}): External
 }
 
 /**
- * Exact-name lookup for simple name-only auth (owner directive 2026-12-11).
- *
- * বাংলা: `POST /clients {"name":"<name>"}` দিয়ে তৈরি ক্লায়েন্টের id হয়
- * `client_<hex>` — তাই নাম দিয়ে খুঁজতে আগে `named_<name>`/`slot_<name>`
- * কনভেনশন ধরা হতো এবং সাধারণ client কখনোই name-only auth পেত না। এখন:
- * মিল: `slot_<name>` (stable identity) অথবা হুবহু `name` মেলা admin-created
- * client। `named_`/`guest_` auto-rows বাদ — ওগুলো যে কেউ তৈরি করতে পারে, তাই
- * পরিচয়ের প্রমাণ নয়। একাধিক আসল মিল হলে `ambiguous`, কিছু না মিললে `undefined`
- * — দুই-ই কলে 401, কখনো নীরব role নয়।
+ * Exact-name lookup for name-only auth. Only DURABLE records count: a stable
+ * `slot_<name>` identity or an admin-created client whose name matches exactly.
+ * `named_`/`guest_` rows are auto-created by ANY visitor, so they are dashboard
+ * visibility — never identity proof. Multiple matches → `ambiguous` (caller 401s).
  */
 export function resolveClientByName(name: string): { record?: ExternalClient; ambiguous?: boolean } {
-  // Guest/observability rows are auto-created by ANY visitor (`named_<name>`,
-  // `guest_<provider>_<ip>`) — they are dashboard visibility, never identity
-  // proof. Name-only auth therefore considers ONLY durable records: a stable
-  // `slot_<name>` identity or an admin-created client whose name matches.
   const durable = [...clients.values()].filter(
     (candidate) =>
       !candidate.id.startsWith("guest_") &&
@@ -651,3 +634,4 @@ export function getOrCreateGuestClient(
   persist();
   return sanitize(client);
 }
+
