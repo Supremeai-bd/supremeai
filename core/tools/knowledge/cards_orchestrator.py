@@ -10,10 +10,10 @@ def _build_orchestrator_cards_1() -> list[tuple[int, ToolKnowledgeCard]]:
         (
             16,
             ToolKnowledgeCard(
-                tool_id="orchestrator.master_cognitive_orchestrator",
-                tool_name="Master Cognitive Orchestrator — Central Control Plane",
+                tool_id="orchestrator.cognitive_pipeline_dispatcher",
+                tool_name="Cognitive Pipeline Dispatcher — Central Control Plane",
                 category="ORCHESTRATOR",
-                file_path="backend/core/orchestration/master_cognitive_orchestrator.py",
+                file_path="core/orchestration/cognitive_pipeline_dispatcher.py",
                 intent_triggers=[
                     "orchestrate pipeline",
                     "dispatch intent",
@@ -218,7 +218,7 @@ def _build_orchestrator_cards_3() -> list[tuple[int, ToolKnowledgeCard]]:
                 outputs=[
                     "Split/Merge topology map with trigger conditions and failure rollback rules"
                 ],
-                chain_before=["orchestrator.master_cognitive_orchestrator"],
+                chain_before=["orchestrator.cognitive_pipeline_dispatcher"],
                 chain_after=[
                     "engine.discovery_fabric.source_scout",
                     "engine.knowledge_squeezer",
@@ -307,7 +307,7 @@ def _build_orchestrator_cards_4() -> list[tuple[int, ToolKnowledgeCard]]:
                 outputs=[
                     "ExecutionRecipe: ordered stages with split/merge topology, fallback paths, safety gates"
                 ],
-                chain_before=["orchestrator.master_cognitive_orchestrator"],
+                chain_before=["orchestrator.cognitive_pipeline_dispatcher"],
                 chain_after=[
                     "engine.discovery_fabric.source_scout",
                     "engine.solution_synthesizer",
@@ -402,7 +402,7 @@ def _build_orchestrator_cards_6() -> list[tuple[int, ToolKnowledgeCard]]:
                 when_not_to_use="Not for sequential dependent tasks. Not for tasks requiring shared mutable state.",
                 inputs=["task: dict", "agent_count: int", "merge_strategy: str (vote|trust|first)"],
                 outputs=["SwarmResult: merged_output, agent_responses, consensus_score"],
-                chain_before=["orchestrator.master_cognitive_orchestrator"],
+                chain_before=["orchestrator.cognitive_pipeline_dispatcher"],
                 chain_after=["knowledge_os.truth_hierarchy"],
                 cli_example="from core.orchestration.swarm_orchestrator import SwarmOrchestrator; await SwarmOrchestrator().execute(task, agents=5)",
                 confidence_weight=0.88,
@@ -419,10 +419,10 @@ def _build_orchestrator_cards_7() -> list[tuple[int, ToolKnowledgeCard]]:
         (
             35,
             ToolKnowledgeCard(
-                tool_id="orchestration.crew_departments",
-                tool_name="Orchestration — Crew Departments (Domain-Specialized Agent Teams)",
+                tool_id="orchestration.swarm_agent_roles",
+                tool_name="Orchestration — Specialized Swarm Agent Roles (Domain Agent Teams)",
                 category="ORCHESTRATOR",
-                file_path="backend/core/orchestration/crew_departments.py",
+                file_path="core/orchestration/swarm_agent_roles.py",
                 intent_triggers=[
                     "crew ai departments",
                     "specialized agent teams",
@@ -442,12 +442,12 @@ def _build_orchestrator_cards_7() -> list[tuple[int, ToolKnowledgeCard]]:
                     "Each department has specialized prompts, tools, and model preferences."
                 ),
                 when_to_use="Use when a task has a clear domain (dev/business/ux/ops). Better than generic orchestrator for domain-specific tasks.",
-                when_not_to_use="Not for cross-domain tasks — use master_cognitive_orchestrator for those.",
+                when_not_to_use="Not for cross-domain tasks — use cognitive_pipeline_dispatcher for those.",
                 inputs=["task: dict", "domain: str (dev|business|ux|ops|auto-detect)"],
                 outputs=["DepartmentResult: output, department_used, confidence"],
-                chain_before=["orchestrator.master_cognitive_orchestrator"],
+                chain_before=["orchestrator.cognitive_pipeline_dispatcher"],
                 chain_after=["evolution.evolution_engine"],
-                cli_example="from core.orchestration.crew_departments import CrewDepartments; await CrewDepartments().route(task)",
+                cli_example="from core.orchestration.swarm_agent_roles import GuardianAgent, CodeGeneratorAgent",
                 confidence_weight=0.87,
                 cost_tokens="low",
                 requires_network=True,

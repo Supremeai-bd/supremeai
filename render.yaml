@@ -123,6 +123,14 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
+      # Fix (owner audit 2026-12-11, P0): the client registry — the ONLY thing
+      # that decides "is this name allowed" — defaulted to the Upstash-backed
+      # store. Supabase credentials being present did NOT select the Supabase
+      # store, so a row inserted into `public.mcp_clients` was invisible and
+      # name-only auth answered `simple_auth_unknown_name` for a name that
+      # demonstrably exists in the database. The DB is the SSOT; say so.
+      - key: MCP_CLIENT_REGISTRY_BACKEND
+        value: supabase
       - key: UPSTASH_REDIS_REST_URL
         sync: false
       - key: UPSTASH_REDIS_REST_TOKEN

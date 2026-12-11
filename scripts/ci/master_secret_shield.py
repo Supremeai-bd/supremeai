@@ -214,7 +214,9 @@ def self_test() -> int:
     # Test cases: (input_line, should_flag, expected_rule)
     # Dynamically formatted at runtime to keep source text free of static token signatures (satisfies Gitleaks)
     pats = {
-        "ghp": "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+        # runtime-built like pem_head/aws_key below: source never carries a
+        # static PAT signature (trivy github-pat FP triage #2159/#951)
+        "ghp": "ghp_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
         "aiza": "AIzaSyBNm1234567890abcdefghijklmnopqrst",
         "gsk": "gsk_1234567890abcdefghijklmnopqrstuvwxyz1234567890abcdef",
     }

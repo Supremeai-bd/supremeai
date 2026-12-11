@@ -13,21 +13,23 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
-from scripts.ci import build_secret_registry as r_shim  # noqa: E402
-from scripts.ci import secret_naming_guard as g_shim  # noqa: E402
 from scripts.ci.secret_tools import guard as g_engine  # noqa: E402
 from scripts.ci.secret_tools import registry as r_engine  # noqa: E402
 
 
-def test_naming_shim_reexports_engine_objects():
+def test_naming_engine_exposes_the_documented_surface():
+    """B2 (#2074): the thin CLI shim `scripts/ci/secret_naming_guard.py` is gone;
+    the canonical engine must keep every name that shim used to re-export, and the
+    CLI path is asserted separately below (subprocess contract, not object identity).
+    """
     for name in ("REGISTRY", "build_alias_map", "load_registry", "scan", "self_test", "main"):
-        assert getattr(g_shim, name) is getattr(g_engine, name), f"naming shim drift: {name}"
+        assert hasattr(g_engine, name), f"naming engine lost surface: {name}"
 
 
-def test_registry_shim_reexports_engine_objects():
+def test_registry_engine_exposes_the_documented_surface():
     for name in ("AUDIT", "CANON", "OUT", "RECONCILE", "build_registry", "is_fake",
                  "load_canonical_aliases", "main", "parse_audit"):
-        assert getattr(r_shim, name) is getattr(r_engine, name), f"registry shim drift: {name}"
+        assert hasattr(r_engine, name), f"registry engine lost surface: {name}"
 
 
 def test_alias_map_parity_shared_engine(tmp_path):

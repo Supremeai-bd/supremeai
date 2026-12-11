@@ -18,14 +18,17 @@ _ROUTER_DEFINITIONS: list[tuple[str, str, str]] = [
     ("async_task_router", ".async_task_router", "router"),
     ("cdc_router", ".cdc_webhooks", "router"),
     ("browser_router", ".browser", "router"),
-    ("codeflow_router", ".codeflow", "router"),
+    # B2 (#2074): the `.codeflow` re-export shim was deleted — the canonical
+    # module is `code_dependency_graph` (same router object).
+    ("codeflow_router", ".code_dependency_graph", "router"),
     ("feedback_router", ".feedback", "router"),
     ("knowledge_router", ".knowledge", "router"),
     ("marketplace_router", ".marketplace_endpoints", "router"),
     ("media_router", ".media", "router"),
     ("memory_router", ".memory", "router"),
     ("metrics_router", ".metrics", "router"),
-    ("site_actions_router", ".site_actions", "router"),
+    # B2 (#2074): `.site_actions` shim deleted — canonical browser_action_registry.
+    ("site_actions_router", ".browser_action_registry", "router"),
     ("llm_gateway_router", ".llm_gateway_routes", "router"),
     ("simulator_router", ".simulator", "router"),
     ("stream_router", ".stream", "router"),

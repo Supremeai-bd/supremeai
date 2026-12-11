@@ -67,7 +67,7 @@ def register_tier_s_routes(app: FastAPI) -> None:
 
     Usage::
 
-        from api.routes.tier_s_routes import register_tier_s_routes
+        from api.routes.workspace_feature_routes import register_tier_s_routes
 
         register_tier_s_routes(app)
     """
