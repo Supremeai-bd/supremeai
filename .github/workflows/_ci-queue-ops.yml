@@ -139,6 +139,21 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: python3 scripts/ci/bounded_pr_recovery.py --repo "$GITHUB_REPOSITORY" --max-reruns-per-sha 1 --max-batch 2 || echo "::warning::bounded PR recovery skipped"
+      - name: "Self-Heal Layer 2: deterministic auto-fix (prettier / .env.example drift)"
+        # বাংলা (স্তর-২, ২০২৬-১২-১১): পরিচিত মেকানিক্যাল লাল deterministic টুলে ঠিক — প্রতি SHA-তে ১ বার;
+        # PR কোড execute নয়; push শুধু diff হলে; ব্যর্থতা queue থামায় না।
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+        run: python3 scripts/ci/deterministic_pr_fixer.py --repo "$GITHUB_REPOSITORY" --token "$GH_TOKEN" || echo "::warning::deterministic fix skipped"
+      - name: "Self-Heal Layer 3: bounded AI auto-fixer (max 2 per SHA, then permanent hold)"
+        # বাংলা (স্তর-৩, ২০২৬-১২-১১): স্তর ১/২ ব্যর্থ pytest/guard লালে failed annotations পড়ে minimal ফিক্স;
+        # স্থানীয় pytest সবুজ ছাড়া push নয়; প্রতি SHA-তে ২ চেষ্টা — তারপর স্থায়ী hold, rank fold-ই Rank-2→1 দেয়।
+        if: env.SELF_HEAL_PAT != '' || env.SYNC_PAT != ''
+        env:
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          LLM_PROVIDER_KEYS: ${{ secrets.LLM_PROVIDER_KEYS }}
+          SUPREMEAI_API_KEY: ${{ secrets.SUPREMEAI_API_KEY }}
+        run: python3 scripts/ci/bounded_ai_fixer.py --repo "$GITHUB_REPOSITORY" --token "$GH_TOKEN" || echo "::warning::bounded AI fix skipped"
       - name: Reconcile PR queue, sync queue:rank-N labels & auto-consolidate Rank 3+ into Rank 2
         # বাংলা: Rank 3+ fold; follower drain নিষ্ক্রিয়, কনফ্লিক্টে queue:needs-fix।
         uses: ./.github/actions/sync-pr-queue

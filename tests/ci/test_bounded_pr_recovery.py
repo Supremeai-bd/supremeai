@@ -139,3 +139,57 @@ def test_infra_failure_classification() -> None:
     def broken(job):
         raise OSError("annotations unavailable")
     assert infra_failure(code, broken) is None
+
+
+# ---------------------------------------------------------------------------
+# বাংলা (স্তর-১, ২০২৬-১২-১১): Rank-1, hold-মুক্ত PR-এর cancelled run bounded wake
+# ---------------------------------------------------------------------------
+
+
+def _rank1(num: int, conclusion: str, *, labels=None, behind: bool = False, comments=()) -> dict:
+    return {"number": num, "isDraft": False, "mergeable": "MERGEABLE", "headRefOid": f"{num:012d}ffff",
+            "labels": list(labels or ["queue:rank-1"]), "comments": list(comments),
+            "mergeStateStatus": "BEHIND" if behind else "CLEAN",
+            "latest_run": {"id": num, "status": "completed", "conclusion": conclusion}}
+
+
+def test_rank1_cancelled_run_gets_bounded_rerun() -> None:
+    # বাংলা: cancelled run (যেমন #2152) — Rank-1 hold-মুক্ত হলে ১ বার rerun।
+    plan = plan_recovery([_rank1(40, "cancelled")], max_reruns_per_sha=1, max_batch=5)
+    assert [(r["number"], r["action"]) for r in plan["reruns"]] == [(40, "rerun_failed")]
+    assert plan["reruns"][0]["next_count"] == 1
+    # বাংলা: marker-এ 12-অক্ষরের short SHA থাকে — _rank1-এর f-string ফরম্যাট হিসাব মিলিয়ে দেখি।
+    assert plan["reruns"][0]["short_sha"] == "000000000040"
+
+
+def test_rank1_cancelled_run_beind_gets_update_branch_not_rerun() -> None:
+    # বাংলা: BEHIND-এ rerun পুরনো base-এই চলে — update-branchই অর্থবহ।
+    plan = plan_recovery([_rank1(41, "cancelled", behind=True)], max_reruns_per_sha=1, max_batch=5)
+    assert [(r["number"], r["action"]) for r in plan["reruns"]] == [(41, "update_branch")]
+
+
+def test_rank1_cancelled_run_respects_per_sha_cap() -> None:
+    # বাংলা: একই SHA-তে ২য় বার — cap ধরে skip (ইনফিনিট লুপ নয়)।
+    pr = _rank1(42, "cancelled", comments=["<!-- bounded-ci-rerun:000000000042:1 -->"])
+    plan = plan_recovery([pr], max_reruns_per_sha=1, max_batch=5)
+    assert plan["reruns"] == []
+    assert plan["skipped_cap"] == [42]
+
+
+def test_rank1_held_or_conflicting_cancelled_run_not_woken() -> None:
+    # বাংলা: hold/conflict থাকলে Rank-1-ও নিজে থেকে জাগে না।
+    prs = [_rank1(43, "cancelled", labels=["queue:rank-1", "hold:owner-review"]),
+           _rank1(44, "cancelled", labels=["queue:rank-1", "hold:ci-failed"]),
+           _rank1(45, "cancelled", labels=["queue:rank-1", "queue:needs-fix"]),
+           {"number": 46, "isDraft": False, "mergeable": "CONFLICTING", "headRefOid": "0" * 12 + "ffff",
+            "labels": ["queue:rank-1"], "comments": [], "mergeStateStatus": "DIRTY",
+            "latest_run": {"id": 46, "status": "completed", "conclusion": "cancelled"}}]
+    plan = plan_recovery(prs, max_reruns_per_sha=1, max_batch=5)
+    assert plan["reruns"] == []
+
+
+def test_rank1_success_or_failure_cancelled_only() -> None:
+    # বাংলা: success/skipped/failure run-এ এই লেন কিছু করে না (failure hold-লেনের কাজ)।
+    prs = [_rank1(47, "success"), _rank1(48, "failure"), _rank1(49, "")],
+    plan = plan_recovery([*prs[0]], max_reruns_per_sha=1, max_batch=5)
+    assert plan["reruns"] == []
