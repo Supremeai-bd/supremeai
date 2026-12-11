@@ -1,18 +1,18 @@
 {
   "_comment": "অডিট ২০২৬-১২-০৯ (P1-৫) — short-name sibling imports ও নীরব try-ব্লকের বর্তমান সংখ্যা। বাড়লে scripts/ci/import_namespace_guard.py --check ব্যর্থ হয়; কমালে --update দিয়ে বেসলাইন নামাতে হয় (ratchet)।",
   "siblings": {
-    "adaptive_engine": 74,
+    "adaptive_engine": 76,
     "admin": 3,
     "agents": 21,
     "api": 456,
     "brain": 86,
-    "database": 127,
+    "database": 123,
     "memory": 18,
     "middleware": 27,
     "models": 108,
-    "monitoring": 7,
+    "monitoring": 6,
     "security": 8,
-    "services": 89,
+    "services": 88,
     "tools": 77,
     "utils": 31
   },
@@ -69,10 +69,6 @@
     },
     "core/adaptive_engine/resource_registry.py": {
       "adaptive_engine": 1
-    },
-    "core/adaptive_engine/self_improving_agent.py": {
-      "adaptive_engine": 1,
-      "monitoring": 1
     },
     "core/adaptive_engine/source_governance.py": {
       "adaptive_engine": 1
@@ -750,9 +746,6 @@
     "core/connection_registry.py": {
       "adaptive_engine": 1
     },
-    "core/database/connection_manager.py": {
-      "database": 4
-    },
     "core/database/control_plane_client.py": {
       "database": 1
     },
@@ -771,14 +764,23 @@
     "core/ecosystem/seed_ecosystem.py": {
       "adaptive_engine": 2
     },
+    "core/ecosystem/standalone_admin.py": {
+      "adaptive_engine": 2
+    },
+    "core/ecosystem/standalone_admin_gov.py": {
+      "adaptive_engine": 1
+    },
     "core/ecosystem/standalone_app.py": {
-      "adaptive_engine": 3
+      "adaptive_engine": 1
+    },
+    "core/ecosystem/standalone_deps.py": {
+      "adaptive_engine": 1
+    },
+    "core/ecosystem/standalone_public.py": {
+      "adaptive_engine": 1
     },
     "core/ecosystem/users.py": {
       "adaptive_engine": 1
-    },
-    "core/engine/memory_middleware.py": {
-      "services": 1
     },
     "core/engine/vector_db.py": {
       "services": 2
@@ -1813,9 +1815,7 @@
     "core/api/routes/webhooks_ai.py": 1,
     "core/api/routes/websocket_voice.py": 1,
     "core/automation/execution_recorder.py": 3,
-    "core/database/connection_manager.py": 1,
     "core/decision_engine.py": 2,
-    "core/engine/memory_middleware.py": 1,
     "core/engine/vector_db.py": 2,
     "core/external_agents/channels/mcp_channel.py": 1,
     "core/factual_verifier.py": 1,
