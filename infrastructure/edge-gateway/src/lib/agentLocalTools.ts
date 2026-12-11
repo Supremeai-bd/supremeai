@@ -1,7 +1,7 @@
 /**
- * বাংলা মন্তব্য: অটোনোমাস এজেন্টের নতুন ফ্রন্টিয়ার টুলসমূহের একক উৎস (Single Source of Logic)।
+ * বাংলা মন্তব্য: অটোনোমাস এজেন্টের নতুন ফ্রন্টিয়ার টুলসমূহের একক উৎস (Single Source of Logic)।
  * Cloudflare Pages Edge (`functions/api/agent/execute.ts`) এবং Node Studio (`src/server/routes/agentExecute.ts`)
- * উভয় রানটাইম হুবহু এই একই ইমপ্লিমেন্টেশন ব্যবহার করে — কোনো কোড ডুপ্লিকেশন নেই।
+ * উভয় রানটাইম হুবহু এই একই ইমপ্লিমেন্টেশন ব্যবহার করে — কোনো কোড ডুপ্লিকেশন নেই।
  */
 
 import { isProtectedWorkspaceFile } from './edgeRuntime';
