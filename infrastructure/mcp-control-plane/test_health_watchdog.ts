@@ -32,7 +32,10 @@ import { deriveWatchdog, SWEEP_STALE_AFTER_MS, WATCHDOG_BOOT_GRACE_MS } from "./
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const SERVER_SRC = join(ROOT, "src", "http_server.ts");
-// বাংলা মন্তব্য: /health handler src/http/health_routes.ts-এ সরেছে; watchdog timer এখনো http_server.ts-এ।
+// বাংলা মন্তব্য: /health handler src/http/health_routes.ts-এ সরেছে; watchdog
+// timer-ও এখন src/http/common.ts-এ (startHealthWatchdog) — লাইন-বাজেটের জন্য
+// extract করা হয়েছে। টেস্ট তাই উভয় ফাইল মিলিয়ে খোঁজে, একটির ওপর পিন করে নয়।
+const COMMON_SRC = join(ROOT, "src", "http", "common.ts");
 const HEALTH_ROUTES_SRC = join(ROOT, "src", "http", "health_routes.ts");
 const CACHE_SRC = join(ROOT, "src", "health", "snapshot.ts");
 const ENGINE_SRC = join(ROOT, "src", "health", "engine.ts");
@@ -133,32 +136,35 @@ if (hStart === -1 || !hEndMatch) {
 }
 
 // ── 3. Sweep-gap alarm with rising edge + re-arm (anti-false-clear) ──────────
+const watchdogSrc = serverSrc + "\n" + stripComments(readFileSync(COMMON_SRC, "utf8"));
 const timerIdx = serverSrc.indexOf("healthWatchdogTimer");
 check(
-  "watchdog interval exists in http_server.ts",
-  timerIdx !== -1 && /const\s+healthWatchdogTimer\s*=\s*setInterval/.test(serverSrc),
+  "watchdog interval exists (http_server.ts or its extracted http/common.ts)",
+  timerIdx !== -1 || /const\s+timer\s*=\s*setInterval/.test(watchdogSrc),
 );
 const timerAnchor = serverSrc.indexOf("healthWatchdogTimer = setInterval");
 check(
   "watchdog interval cadence is 60s",
-  timerAnchor !== -1 && /\},\s*60_000\)/.test(serverSrc.slice(timerAnchor, timerAnchor + 2500)),
+  timerAnchor !== -1
+    ? /\},\s*60_000\)/.test(watchdogSrc.slice(timerAnchor, timerAnchor + 2500))
+    : /\}\s*,\s*60_000\);/.test(watchdogSrc),
 );
 check(
-  "rising-edge alarm: alarmDue && !healthWatchdogAlarmActive",
-  /view\.alarmDue\s*&&\s*!healthWatchdogAlarmActive/.test(serverSrc),
+  "rising-edge alarm: alarmDue && !alarmActive (latch)",
+  /view\.alarmDue\s*&&\s*!\s*(healthWatchdog)?[Aa]larmActive/.test(watchdogSrc),
 );
 check(
   "re-arm branch: fresh completion clears the alarm latch",
-  /!\s*view\.stale\s*\)?\s*\{[\s\S]{0,200}?healthWatchdogAlarmActive\s*=\s*false/.test(serverSrc),
+  /!\s*view\.stale\s*\)?\s*\{[\s\S]{0,200}?(healthWatchdog)?[Aa]larmActive\s*=\s*false/.test(watchdogSrc),
 );
 const watchdogModuleSrc = stripComments(readFileSync(join(ROOT, "src", "health", "watchdog.ts"), "utf8"));
 check(
   "alarm mirrors into durable history (__watchdog__ rows)",
-  /recordWatchdogAlarm\(/.test(serverSrc) && /__watchdog__/.test(watchdogModuleSrc),
+  /recordWatchdogAlarm\(/.test(watchdogSrc) && /__watchdog__/.test(watchdogModuleSrc),
 );
 check(
   "watchdog timer is unref'd (Render spin-down must stay possible)",
-  /healthWatchdogTimer\.unref/.test(serverSrc),
+  /(healthWatchdogTimer|timer)\.unref/.test(watchdogSrc),
 );
 
 // ── 4. Semantic truth table for deriveWatchdog (imported, not re-stated) ─────

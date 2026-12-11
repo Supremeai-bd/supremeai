@@ -59,9 +59,9 @@ BUDGETS: dict[str, int] = {
     # বাংলা: route বডি src/http/*_routes.ts-এ (auth/CORS gate + /sse·/messages·/mcp session
     # টেবিল এখানেই) — 1773 → 862 (shrink-only ratchet)।
     # #2091: caller-resolution/auth প্রিমিটিভ src/http/auth.ts-এ সরানোর পর 862 → 827।
-    # #2074 B2 (2026-12-11): admin-gate + step-up resolution ও name-only denial
-    # src/http/admin_step_up.ts ও src/http/named_agent_path.ts-এ সরানোর পর 827 → 844।
-    "infrastructure/mcp-control-plane/src/http_server.ts": 844,
+    # #2074 B2 (2026-12-11): admin-gate + step-up resolution src/http/admin_step_up.ts-এ
+    # সরানোর পর, ও name-only denial helper src/http/common.ts-এ — এখন 806 (ratchet down)।
+    "infrastructure/mcp-control-plane/src/http_server.ts": 806,
 }
 
 def check_budgets() -> list[str]:
