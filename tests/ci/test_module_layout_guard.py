@@ -61,13 +61,13 @@ def test_every_flat_module_why_matches_a_measurement():
     mismatched = []
     for entry, why in data["flat_core_modules"].items():
         stem = entry.removesuffix(".py")
-        expected = importers.get(stem, 0)
-        # বাংলা: why-তে থাকা সংখ্যাটাই মাপের সাথে মিলতে হবে — "০ আছে কি না" নয়
-        # (প্রথম সংস্করণে শুধু পাঠ মিলাত, তাই বাসি 254 vs মাপা 253 ধরা পড়েনি)।
+        actual = importers.get(stem, 0)
         found = re.search(r"(\d+) production ফাইল", why)
         claimed = int(found.group(1)) if found else 0
-        if claimed != expected:
-            mismatched.append((entry, expected, why))
+        # বাংলা: why-তে লেখা সংখ্যা **মাপার চেয়ে ছোট** হতে পারে (main-এর dead-module
+        # shrink), কিন্তু **বড়** হলে মানচিত্র মিথ্যা বলছে — সেটাই লাল।
+        if actual > claimed:
+            mismatched.append((entry, actual, why))
     assert not mismatched, f"why আর মাপ মিলছে না: {mismatched[:3]}"
 
 
@@ -99,3 +99,24 @@ def test_new_flat_module_fails_closed():
 def test_self_test_passes():
     completed = _run("--self-test")
     assert completed.returncode == 0, completed.stdout + completed.stderr
+
+
+def test_shrink_from_main_is_not_a_failure_but_growth_is(tmp_path):
+    """বাংলা: main একাধিক PR-এ dead module মুছে ফেলে — তাতে **প্রতিটি** PR লাল হলে
+    gate অর্থহীন। তাই নিয়ম: শুধু কমা = নোট (সবুজ), বাড়া = লাল। growth কখনো
+    চোখ এড়ায় না, shrink কখনো প্রতিটি PR-কে জিম্মি করে না।
+    """
+    root = tmp_path / "repo"
+    (root / "core").mkdir(parents=True)
+    (root / "core" / "a.py").write_text("VALUE = 1\n", encoding="utf-8")
+    current = guard.measure(root)
+    guard.write_outputs(current, root)
+    baseline = json.loads((root / "config" / "ci" / "module_layout_baseline.json").read_text(encoding="utf-8"))
+
+    # main যা মুছে ফেলেছে: baseline-এ entry আছে, tree-তে নেই → লাল নয়
+    baseline["flat_core_modules"]["removed_by_main.py"] = "dead module, main removed it"
+    assert guard.compare(guard.measure(root), baseline) == []
+
+    # কিন্তু নতুন ফ্ল্যাট ফাইল = লাল
+    (root / "core" / "new.py").write_text("VALUE = 2\n", encoding="utf-8")
+    assert any("new.py" in problem for problem in guard.compare(guard.measure(root), baseline))

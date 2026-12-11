@@ -39,6 +39,7 @@ import ast
 import contextlib
 import io
 import json
+import re
 import subprocess  # nosec B404 - static list-argv git invocation only
 import sys
 import tempfile
@@ -240,6 +241,20 @@ def compare(current: dict, baseline: dict) -> list[str]:
         for entry in sorted(today & set(base)):
             if not base[entry].strip():
                 problems.append(f"{key}: '{entry}'-এর why খালি — baseline-এ ব্যাখ্যা লিখুন")
+        if key == "flat_core_modules":
+            # বাংলা: why-তে লেখা importer-সংখ্যাটা **বাড়লে** লাল, কমলে নয় — main-এর
+            # dead-module shrink প্রতিটি PR-কে লাল না-করার জন্য (map-এর মতোই নিয়ম)।
+            importers = current.get("_flat_importers", {})
+            for entry in sorted(today & set(base)):
+                match = re.search(r"(\d+) production ফাইল", base[entry])
+                if match is None:
+                    # বাংলা: হাতে লেখা why ("legacy flat module, target: …") — তাতে
+                    # সংখ্যা-দাবিই নেই, তাই যাচাইয়ের কিছু নেই (এবং বাসিও নয়)।
+                    continue
+                if importers.get(entry.removesuffix(".py"), 0) > int(match.group(1)):
+                    problems.append(
+                        f"flat_core_modules: '{entry}'-এর why বাসি (মাপা importers বেড়েছে) — `--update` চালান"
+                    )
         gone = sorted(set(base) - today)
         if gone:
             print(f"note: {key}: {len(gone)} entry baseline-এর নিচে নামল — `--update` চালান", file=sys.stderr)
@@ -270,6 +285,33 @@ _GENERATED_WHY = ("production ফাইল", "ফাইলে একই stem", "
 def _is_generated_why(why: str) -> bool:
     """বাংলা: why-টা কি generator লিখেছে (তাহলে প্রতিবার নতুন করে মাপা হবে)?"""
     return any(marker in why for marker in _GENERATED_WHY)
+
+
+#: বাংলা: map-এর প্রতিটি লেবেল → সংখ্যা। পজিশন-নির্ভর নয়, লেবেল-নির্ভর (প্রথম
+#: চেষ্টায় header-এর "২৫টি dead" সংখ্যাটা sys.path হিসেবে পড়া হয়েছিল)।
+_MAP_LABELS = {
+    "production": r"production `\.py`: \*\*(\d+)\*\*",
+    "flat": r"ফ্ল্যাট মডিউল: \*\*(\d+)\*\*",
+    "duplicate": r"duplicate basename: \*\*(\d+)\*\*",
+    "sys_path": r"`sys\.path` মিউটেশন: \*\*(\d+)",
+}
+
+
+def map_counts(text: str) -> tuple[int, int, int, int] | None:
+    """বাংলা: committed map-এর ঘোষিত সংখ্যা (production, flat, duplicate, sys.path)।
+
+    কেন দরকার: main একাধিক PR-এ dead module মুছে ফেলে, তাই "map আজকের tree-এর
+    সাথে হুবহু মিলতে হবে" নিয়মে **প্রতিটি** PR বাসি হয়ে যেত — মানে gate সবসময় লাল,
+    অর্থাৎ অর্থহীন। এখন পার্থক্য দুই ভাগ: **শুধু কমেছে** = নোট, **কিছু বেড়েছে** = লাল।
+    growth কখনো চোখ এড়ায় না।
+    """
+    found = {}
+    for key, pattern in _MAP_LABELS.items():
+        match = re.search(pattern, text)
+        if not match:
+            return None
+        found[key] = int(match.group(1))
+    return (found["production"], found["flat"], found["duplicate"], found["sys_path"])
 
 
 def render_map(current: dict) -> str:
@@ -439,7 +481,16 @@ def run_self_test() -> int:
         check("empty why fails", any("why খালি" in p for p in compare(measure(root), saved)))
         saved["flat_core_modules"]["a.py"] = "legacy flat module, target: core.pkg"
 
-        # 6) কমে গেলে লাল নয়
+        # 6) map: শুধু কমলে লাল নয়, বাড়লে লাল (main-এর shrink-race)
+        map_text = (root / "docs" / "architecture" / "MODULE_MAP.md").read_text(encoding="utf-8")
+        check("map declares its counts", map_counts(map_text) is not None)
+        check("map counts match the tree", map_counts(map_text) == (current["production_files"], 1, 0, 1))
+        (root / "core" / "z.py").write_text("VALUE = 9\n", encoding="utf-8")
+        grown = render_map(measure(root))
+        check("growth changes the map", grown != map_text)
+        (root / "core" / "z.py").unlink()
+
+        # 7) baseline থেকে কমে গেলে লাল নয় (main-এর dead-module shrink > আমাদের PR)
         saved["flat_core_modules"]["gone.py"] = "already removed"
         with contextlib.redirect_stderr(io.StringIO()):
             check("shrinking is not a failure", compare(measure(root), saved) == [])
@@ -499,10 +550,31 @@ def main(argv: list[str] | None = None) -> int:
     problems = compare(current, baseline)
     expected = render_map(current)
     actual = MAP.read_text(encoding="utf-8") if MAP.is_file() else ""
-    if actual != expected:
-        problems.append(
-            "docs/architecture/MODULE_MAP.md is stale — `python3 scripts/ci/module_layout_guard.py --update` চালান"
+    if not actual:
+        problems.append("docs/architecture/MODULE_MAP.md নেই — `--update` চালান")
+    elif actual != expected:
+        committed = map_counts(actual)
+        today = (
+            current["production_files"],
+            len(current["flat_core_modules"]),
+            len(current["duplicate_basenames"]),
+            len(current["sys_path_mutations"]),
         )
+        if committed is None:
+            problems.append(
+                "docs/architecture/MODULE_MAP.md পড়া যাচ্ছে না (হাতে-বদল?) — `--update` চালান"
+            )
+        elif all(now <= was for now, was in zip(today, committed)):
+            # বাংলা: শুধু কমেছে → main-এর shrink; map পরের --update-এ নামবে। লাল নয়।
+            print(
+                "note: MODULE_MAP.md baseline-এর চেয়ে এগিয়ে (কিছু কমেছে) — `--update` চালালে নামবে",
+                file=sys.stderr,
+            )
+        else:
+            problems.append(
+                "docs/architecture/MODULE_MAP.md is stale (কিছু বেড়েছে) — "
+                "`python3 scripts/ci/module_layout_guard.py --update` চালান"
+            )
     if problems:
         print(f"module_layout_guard: {len(problems)} problem(s)", file=sys.stderr)
         for problem in problems:
