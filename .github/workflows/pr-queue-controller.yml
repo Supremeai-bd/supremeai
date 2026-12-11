@@ -143,11 +143,11 @@ jobs:
         run: python3 scripts/ci/sync_pr_queue_labels.py --live-queue || true
 
   wake-rank1-if-skipped:
-    name: "Wake Rank-1 PR if WAITING run just completed"
+    name: "Wake Rank-1 PR if WAITING or cancelled run just completed"
     if: >-
       github.event_name == 'workflow_run' &&
       github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'cancelled') &&
       github.event.workflow_run.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -157,7 +157,7 @@ jobs:
     # job-এর নিজের `if:` সত্য (হুবহু একই শর্ত; tests/ci/test_queue_lock_skip_safety.py); নইলে একক idle group।
     concurrency:
       group: >-
-        ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.run_attempt == 1) && 'pr-queue-refresh' ||
+        ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'cancelled') && github.event.workflow_run.run_attempt == 1) && 'pr-queue-refresh' ||
         format('pr-queue-refresh-idle-{0}-{1}-wake-rank1-if-skipped', github.run_id, github.run_attempt) }}
       cancel-in-progress: false
     permissions:
@@ -173,6 +173,7 @@ jobs:
           CAN_CONSOLIDATE: ${{ secrets.SELF_HEAL_PAT != '' || secrets.SYNC_PAT != '' }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           REPO: ${{ github.repository }}
         run: |
@@ -201,9 +202,17 @@ jobs:
               exit 0
             fi
           fi
-          if [ "$pv_conc" != "skipped" ]; then
+          if [ "$pv_conc" != "skipped" ] && [ "${RUN_CONCLUSION:-}" != "cancelled" ]; then
             echo "PR Verification conclusion=$pv_conc — nothing to wake."
             exit 0
+          fi
+          # বাংলা মন্তব্য: Fail-Fast cancel (আসল failed job আছে) কখনো অটো-rerun নয় — শুধু 0-failure concurrency cancel-ই self-heal।
+          if [ "${RUN_CONCLUSION:-}" = "cancelled" ]; then
+            failed_jobs=$(gh run view "$RUN_ID" --repo "$REPO" --json jobs --jq '[.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out")] | length' 2>/dev/null || echo "1")
+            if [ "${failed_jobs:-1}" != "0" ]; then
+              echo "Cancelled run $RUN_ID had $failed_jobs failed job(s) (Fail-Fast) — not auto-rerunning."
+              exit 0
+            fi
           fi
           r1_sha=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json headRefOid,labels --jq '.[0] | select(all(.labels[]?; .name != "hold:owner-review" and .name != "queue:needs-owner-review" and .name != "hold:ci-failed" and .name != "queue:ci-failed")) | .headRefOid' 2>/dev/null || true)
           if [ -n "$r1_sha" ] && [ "$r1_sha" = "$HEAD_SHA" ]; then
@@ -220,19 +229,28 @@ jobs:
             exit 0
           fi
           # বাংলা মন্তব্য (#1860 wake-vacuum fix): বর্তমান live queue:rank-1 PR যদি অন্য PR-এর
-          # আগেই শেষ হওয়া WAITING/skipped রানে (attempt=1) আটকে থাকে, তবে তাকেও এখানেই জাগাও।
+          # আগেই শেষ হওয়া WAITING/skipped বা 0-failure cancelled রানে (attempt=1) আটকে থাকে, তবে তাকেও এখানেই জাগাও।
           if [ -n "$r1_sha" ] && [ "$r1_sha" != "$HEAD_SHA" ]; then
-            r1_run=$(gh api "repos/$REPO/actions/workflows/unified-pipeline.yml/runs?head_sha=$r1_sha&event=pull_request&per_page=1" --jq '.workflow_runs[0] | select(.status == "completed" and .conclusion == "success" and .run_attempt == 1) | .id' 2>/dev/null || true)
-            if [[ "$r1_run" =~ ^[0-9]+$ ]]; then
-              r1_pv=$(gh run view "$r1_run" --repo "$REPO" --json jobs --jq '.jobs[] | select(.name == "PR Verification") | .conclusion' 2>/dev/null || true)
-              if [ "$r1_pv" = "skipped" ]; then
+            r1_run=$(gh api "repos/$REPO/actions/workflows/unified-pipeline.yml/runs?head_sha=$r1_sha&event=pull_request&per_page=1" --jq '.workflow_runs[0] | select(.status == "completed" and (.conclusion == "success" or .conclusion == "cancelled") and .run_attempt == 1) | "\(.id) \(.conclusion)"' 2>/dev/null || true)
+            r1_run_id="${r1_run%% *}"
+            r1_run_conc="${r1_run#* }"
+            if [[ "$r1_run_id" =~ ^[0-9]+$ ]]; then
+              should_wake=0
+              if [ "$r1_run_conc" = "success" ]; then
+                r1_pv=$(gh run view "$r1_run_id" --repo "$REPO" --json jobs --jq '.jobs[] | select(.name == "PR Verification") | .conclusion' 2>/dev/null || true)
+                [ "$r1_pv" = "skipped" ] && should_wake=1
+              elif [ "$r1_run_conc" = "cancelled" ]; then
+                r1_fails=$(gh run view "$r1_run_id" --repo "$REPO" --json jobs --jq '[.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out")] | length' 2>/dev/null || echo "1")
+                [ "${r1_fails:-1}" = "0" ] && should_wake=1
+              fi
+              if [ "$should_wake" = "1" ]; then
                 r1_state=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json number,mergeStateStatus --jq '.[0] | "\(.number) \(.mergeStateStatus)"' 2>/dev/null || true)
                 if [ "${r1_state#* }" = "BEHIND" ] && [[ "${r1_state%% *}" =~ ^[1-9][0-9]*$ ]]; then
                   gh api -X PUT "repos/$REPO/pulls/${r1_state%% *}/update-branch" -f expected_head_sha="$r1_sha" --silent
                   echo "Wake-vacuum: Rank-1 PR #${r1_state%% *} is behind main — updated branch."
                 else
-                  gh run rerun "$r1_run" --repo "$REPO"
-                  echo "Wake-vacuum: woke Rank-1 PR (head=$r1_sha) by rerunning skipped run $r1_run."
+                  gh run rerun "$r1_run_id" --repo "$REPO"
+                  echo "Wake-vacuum: woke Rank-1 PR (head=$r1_sha) by rerunning $r1_run_conc run $r1_run_id."
                 fi
                 exit 0
               fi
