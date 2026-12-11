@@ -17,15 +17,59 @@ from core.services.jsx_scan import _balanced, _skip_comment, _skip_string, _skip
 __all__ = ["_create_element", "_parse_children", "_parse_jsx", "_parse_props", "_try_element_at"]
 
 
+def _jsx_starts_here(src: str, i: int) -> bool:
+    """``<``-এর আগের টোকেন দেখে বোঝা যায় এটি JSX, কম্পারিজন নয়।"""
+    j = i - 1
+    while j >= 0 and src[j] in " \t\r\n":
+        j -= 1
+    if j < 0:
+        return True
+    if src[j] in "([{,;=>:&|?!":
+        return True
+    return src[max(0, j - 5) : j + 1] == "return"
+
+
 def _scan(source: str) -> str:
-    """টপ-লেভেল চালক — lazy import।
+    """টপ-লেভেল চালক (স্ক্যানার)।
 
-    বাংলা: ``_scan`` :mod:`.jsx_precompiler`-এ থাকে (সেটি এই মডিউল ইমপোর্ট করে),
-    তাই মডিউল-স্কোপে আনলে সাইক্লিক-ইমপোর্ট; ফাংশনের ভেতরে আনাই নিরাপদ।
+    বাংলা: আগে এটি প্রিকম্পাইলার মডিউলে ছিল এবং এই মডিউল সেটি lazy-import
+    করত — ফলে ``elements ↔ precompiler`` import cycle (#1969)। এখন
+    ইমপ্লিমেন্টেশন নিজেই এখানে; প্রিকম্পাইলার শুধু এখান থেকে import করে
+    (একদিকের তীর, কোনো সাইকেল নেই)।
     """
-    from core.services.jsx_precompiler import _scan as _top_scan
-
-    return _top_scan(source)
+    if "<" not in source:
+        return source
+    out: list[str] = []
+    i = 0
+    n = len(source)
+    while i < n:
+        ch = source[i]
+        if ch in "\"'":
+            end = _skip_string(source, i)
+            out.append(source[i:end])
+            i = end
+            continue
+        if ch == "`":
+            end = _skip_template(source, i)
+            out.append(source[i:end])
+            i = end
+            continue
+        if ch == "/" and source.startswith(("//", "/*"), i):
+            end = _skip_comment(source, i)
+            out.append(source[i:end])
+            i = end
+            continue
+        if ch == "<":
+            # ``return <App />``, ``x = <App/>``, ``(<div/>)`` — সবই চলে।
+            # তবে ``a << b``, ``x <= y``, ``a<b`` (JSX নয়) বাদ যাবে।
+            parsed = _try_element_at(source, i) if _jsx_starts_here(source, i) else None
+            if parsed is not None:
+                code, i = parsed
+                out.append(code)
+                continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
 
 
 def _create_element(tag: str, props: list[str], children: list[str]) -> str:
