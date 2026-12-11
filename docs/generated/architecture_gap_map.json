@@ -257,6 +257,7 @@
       "core.zero_cost_architecture.",
       "gateway.middleware.",
       "gateway.routes.",
+      "gateway.scripts.",
       "gateway.service.",
       "gateway.service.providers.",
       "gateway.services.",
@@ -367,14 +368,14 @@
     ]
   },
   "graph": {
-    "modules": 1979,
-    "edges": 5528,
+    "modules": 2002,
+    "edges": 5600,
     "edge_kinds": {
-      "dispatch": 298,
+      "dispatch": 305,
       "dynamic": 7,
-      "import": 4503,
+      "import": 4553,
       "shell": 24,
-      "string": 696
+      "string": 711
     }
   },
   "entrypoints": {
@@ -412,6 +413,7 @@
       "@.github/workflows/db-backup.yml",
       "@.github/workflows/ops-maintenance.yml",
       "@.github/workflows/pr-queue-controller.yml",
+      "@.github/workflows/security-scan.yml",
       "@.github/workflows/unified-pipeline.yml",
       "@.pre-commit-config.yaml",
       "@Makefile",
@@ -438,13 +440,13 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1978,
+    "reachable": 2001,
     "unreachable": 1,
-    "reachable_pct": 99.9
+    "reachable_pct": 100.0
   },
   "cycles": {
-    "count": 19,
-    "modules": 131,
+    "count": 20,
+    "modules": 138,
     "components": [
       {
         "size": 20,
@@ -565,6 +567,18 @@
           "scripts.ci.run_all_guards",
           "scripts.ci.run_guards",
           "scripts.ci.wiring_integrity_guard"
+        ]
+      },
+      {
+        "size": 7,
+        "members": [
+          "core.tools.knowledge.cards",
+          "core.tools.knowledge.cards_engine",
+          "core.tools.knowledge.cards_evolution",
+          "core.tools.knowledge.cards_memory",
+          "core.tools.knowledge.cards_orchestrator",
+          "core.tools.knowledge.cards_radar",
+          "core.tools.knowledge.cards_shield"
         ]
       },
       {
@@ -716,8 +730,6 @@
       "core.task_queue.task_queue_enhanced -> celery",
       "core.tools.billing.cost_auditor -> matplotlib.pyplot",
       "core.tools.code.cot_reasoner -> sympy",
-      "core.tools.code.pre_commit_ai -> black",
-      "core.tools.code.pre_commit_ai -> isort",
       "core.tools.knowledge.pdf_to_sdk -> fitz",
       "core.tools.knowledge.pdf_to_sdk -> pdfplumber",
       "core.tools.localization.bangla_voice -> TTS.api",
@@ -737,9 +749,12 @@
       "scripts.ci.contract_fuzz_guard -> schemathesis",
       "scripts.ci.contract_fuzz_guard -> schemathesis.engine",
       "scripts.ci.pii_redaction_gap_probe -> presidio_analyzer",
+      "scripts.eval.vector_store_spike -> qdrant_client",
+      "scripts.eval.vector_store_spike -> qdrant_client.models",
+      "scripts.eval.vector_store_spike -> sqlite_vec",
       "scripts.ops.master_health_check -> psycopg2"
     ],
-    "unverified_count": 60,
+    "unverified_count": 61,
     "unverified_is_environment_dependent": true,
     "string_hints": [
       "core.circles.centers.browser_center -> browser.session.close",
@@ -933,7 +948,6 @@
     "core.scripts.run_dependency_check",
     "core.scripts.store_ci_roadmap_to_memory",
     "core.scripts.sync_knowledge",
-    "core.scripts.validate_openapi",
     "core.security.audit.compliance_bot",
     "core.security.audit.security_auditor",
     "core.security.injections.sql_prevention",
