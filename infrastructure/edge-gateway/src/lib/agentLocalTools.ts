@@ -325,7 +325,7 @@ export function executeGenerateImageTool(params: ImageToolParams): Record<string
 }
 
 /**
- * 4. `save_user_memory` — দীর্ঘমেয়াদী ক্রস-সেশন ইউজার প্রেফারেন্স ও ফ্যাক্ট সংরক্ষণ।
+ * 4. `save_user_memory` — দীর্ঘমেয়াদী ক্রস-সেশন ইউজার প্রেফারেন্স ও ফ্যাক্ট সংরক্ষণ।
  */
 export function executeSaveUserMemoryTool(params: {
   actions: AgentToolAction[];
@@ -365,7 +365,7 @@ export function executeSaveUserMemoryTool(params: {
 
 /**
  * 5. `invoke_mcp_tool` — SSRF-সুরক্ষিত Personal MCP Gateway / বাহ্যিক MCP সার্ভার ব্রিজ।
- * রিড-ওনলি কল সরাসরি চলে; রাইট/বাহ্যিক অ্যাকশনের জন্য `TaskApprovalCard` HITL অনুমোদন চায়।
+ * রিড-ওনলি কল সরাসরি চলে; রাইট/বাহ্যিক অ্যাকশনের জন্য `TaskApprovalCard` HITL অনুমোদন চায়।
  */
 export async function executeInvokeMcpTool(params: {
   actions: AgentToolAction[];
@@ -374,9 +374,11 @@ export async function executeInvokeMcpTool(params: {
   startedAt: number;
   steps: AgentExecutionStep[];
   isRestrictedHost: (hostname: string) => boolean;
+  isTrustedHost: (hostname: string, extraHosts?: readonly string[]) => boolean;
+  extraTrustedHosts?: readonly string[];
   safeJsonRpcFetch: (url: string, bodyJson: string) => Promise<{ ok: boolean; status: number; text: string }>;
 }): Promise<Record<string, unknown>> {
-  const { actions, args, stepId, startedAt, steps, isRestrictedHost, safeJsonRpcFetch } = params;
+  const { actions, args, stepId, startedAt, steps, isRestrictedHost, isTrustedHost, extraTrustedHosts, safeJsonRpcFetch } = params;
   const rawUrl = String(args.serverUrl || '').trim();
   const toolName = String(args.toolName || '').trim().slice(0, 100);
   const argumentsJson =
@@ -403,6 +405,24 @@ export async function executeInvokeMcpTool(params: {
       tool: 'invoke_mcp',
       status: 'error',
       detail: msg,
+      durationMs: Math.max(1, Date.now() - startedAt),
+    });
+    return { error: msg };
+  }
+
+  // বাংলা মন্তব্য: #2162 — সার্ভার-সাইড ট্রাস্টেড MCP হোস্ট allowlist বাধ্যতামূলক।
+  // রেজিস্টার্ড নয় এমন হোস্ট (Personal Gateway / SUPREMEAI_TRUSTED_MCP_HOSTS বাদে)
+  // read-only ডাইরেক্ট কল ও approval-স্টেজিং — দুই পথেই reject হবে (fail-closed)।
+  if (!isTrustedHost(parsedUrl.hostname, extraTrustedHosts)) {
+    const msg =
+      `MCP host '${parsedUrl.hostname}' is not registered/trusted. Allowed: *.mcp.supremeai.ai ` +
+      'or hosts in SUPREMEAI_TRUSTED_MCP_HOSTS.';
+    steps.push({
+      id: stepId,
+      label: `Unregistered MCP host: ${parsedUrl.hostname}`,
+      tool: 'invoke_mcp',
+      status: 'error',
+      detail: 'Blocked by trusted-host allowlist (issue #2162).',
       durationMs: Math.max(1, Date.now() - startedAt),
     });
     return { error: msg };
