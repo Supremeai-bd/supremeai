@@ -95,7 +95,8 @@ def test_catalog_keeps_only_proven_free_large_chat_models_one_per_vendor():
 
 def test_expand_adds_infisical_providers_and_catalog_models_and_fails_open(monkeypatch):
     for name in list(vp.os.environ):
-        if name.split("_")[0] in {"KILO", "CEREBRAS", "SAMBANOVA", "NVIDIA", "COHERE", "HF"}:
+        if name.split("_")[0] in {"KILO", "CEREBRAS", "SAMBANOVA", "NVIDIA", "COHERE", "HF", "HUGGINGFACE",
+                                  "TOGETHER", "EVALUATOR", "OPENROUTER"}:
             monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("KILO_API_KEY", "k1")
     monkeypatch.setenv("CEREBRAS_API_KEY", "c1")
@@ -110,3 +111,19 @@ def test_expand_adds_infisical_providers_and_catalog_models_and_fails_open(monke
         raise OSError("down")
 
     assert len(vp.expand([], fetch=broken)) == 1  # বাংলা: catalog নেই → শুধু static (cerebras)
+
+
+def test_env_example_key_aliases_and_base_url_overrides_are_honoured(monkeypatch):
+    for name in list(vp.os.environ):
+        if name.split("_")[0] in {"KILO", "CEREBRAS", "SAMBANOVA", "NVIDIA", "COHERE", "HF", "HUGGINGFACE",
+                                  "TOGETHER", "EVALUATOR", "OPENROUTER"}:
+            monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HUGGINGFACE_TOKEN", "h1")
+    monkeypatch.setenv("TOGETHER_AI_API_KEY", "t1")
+    monkeypatch.setenv("KILO_API_KEY_8", "k8")  # বাংলা: vault-এ KILO_API_KEY_2.._8
+    monkeypatch.setenv("KILO_BASE_URL", "https://kilo.example/api/")
+    monkeypatch.setenv("KILO_MODEL", "qwen/qwen3-coder:free")
+    pool = vp.expand([], fetch=lambda base, key: (_ for _ in ()).throw(OSError(base)))
+    by = {p["name"]: p for p in pool}
+    assert by["huggingface"]["key"] == "h1" and by["together"]["key"] == "t1"
+    assert by["kilo"]["url"] == "https://kilo.example/api/chat/completions" and by["kilo"]["model"] == "qwen/qwen3-coder:free"

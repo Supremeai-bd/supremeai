@@ -9,7 +9,8 @@ outage হলে পুরো review নির্ভরশীল। এখন:
   তাই openrouter/kilo-র মাধ্যমে আসা `google/gemma` ও gemini-কে একই vendor ধরা হয়।
 * **round-robin**: প্রতি vendor-এর প্রথম entry আগে, তারপর দ্বিতীয় …; শুরুর vendor PR নম্বর দিয়ে ঘোরে →
   load সব provider-এ ছড়ায়, কোনো একটার উপর নির্ভরতা নেই।
-* **আরও provider**: Infisical-এ থাকা kilo / cerebras / sambanova / nvidia / cohere / huggingface key-ও pool-এ।
+* **আরও provider**: Infisical-এ থাকা kilo / cerebras / sambanova / nvidia / cohere / huggingface / together
+  key-ও pool-এ (নাম `.env.example` থেকে; `<FAMILY>_BASE_URL` ও model env override মানে)।
 * **aggregator catalog (adaptive, hardcode নয়)**: openrouter ও kilo-র `/models` থেকে শুধু প্রমাণিত-ফ্রি
   (`:free` + সব price 0, gateway-র একই নিয়ম) model — প্রতি vendor-এর একটি। catalog না পেলে আগের মতোই চলে।
 """
@@ -31,22 +32,34 @@ KEYWORDS = (("gemini", "google"), ("gemma", "google"), ("llama", "meta"), ("gpt"
             ("deepseek", "deepseek"), ("mistral", "mistral"), ("mixtral", "mistral"), ("codestral", "mistral"),
             ("devstral", "mistral"), ("command", "cohere"), ("qwen", "qwen"), ("nemotron", "nvidia"),
             ("grok", "xai"), ("kimi", "moonshot"), ("glm", "zhipu"))
-# বাংলা: (chat URL, key env-গুলো, model env, ডিফল্ট model) — gateway/service/providers/adapters.py-র একই endpoint।
-EXTRA_FAMILIES: dict[str, tuple[str, tuple[str, ...], str, str]] = {
-    "kilo": (os.environ.get("KILO_BASE_URL", "").rstrip("/") or "https://api.kilo.ai/api/gateway",
-             ("KILO_API_KEY", "KILO_API_KEYS"), "KILO_MODEL", ""),
-    "cerebras": ("https://api.cerebras.ai/v1", ("CEREBRAS_API_KEY", "CEREBRAS_API_KEYS"), "CEREBRAS_MODEL",
-                 "llama-3.3-70b"),
-    "sambanova": ("https://api.sambanova.ai/v1", ("SAMBANOVA_API_KEY", "SAMBANOVA_API_KEYS"), "SAMBANOVA_MODEL",
-                  "Meta-Llama-3.3-70B-Instruct"),
-    "nvidia": ("https://integrate.api.nvidia.com/v1", ("NVIDIA_API_KEY", "NVIDIA_API_KEYS"), "NVIDIA_MODEL",
-               "meta/llama-3.3-70b-instruct"),
-    "cohere": ("https://api.cohere.ai/compatibility/v1", ("COHERE_API_KEY", "COHERE_API_KEYS"), "COHERE_FREE_MODEL",
-               "command-r-08-2024"),
-    "huggingface": ("https://router.huggingface.co/v1", ("HF_API_KEY", "HF_API_KEYS"), "EVALUATOR_HF_MODEL",
-                    "meta-llama/Llama-3.3-70B-Instruct"),
+# বাংলা: (ডিফল্ট base URL, key env-গুলো, model env-গুলো, ডিফল্ট model)। নাম `.env.example`-এর canonical ও
+# "Infisical prod vault keys" অংশ থেকে (যেমন KILO_API_KEYS + KILO_API_KEY_2.._8, COHERE_API_KEY_2/3, HF_TOKEN);
+# endpoint gateway/service/providers/adapters.py-র সাথে এক। `<FAMILY>_BASE_URL` থাকলে সেটাই (KILO_BASE_URL …)।
+# routing_policy.json অনুযায়ী মৃত bai/bynara/routeme আর পেইড moonshot/xai/anthropic/zai ইচ্ছাকৃতভাবে বাদ।
+EXTRA_FAMILIES: dict[str, tuple[str, tuple[str, ...], tuple[str, ...], str]] = {
+    "kilo": ("https://api.kilo.ai/api/gateway", ("KILO_API_KEY", "KILO_API_KEYS"), ("EVALUATOR_KILO_MODEL", "KILO_MODEL"),
+             ""),  # বাংলা: model catalog থেকে (প্রতি vendor একটি ফ্রি model)
+    "cerebras": ("https://api.cerebras.ai/v1", ("CEREBRAS_API_KEY", "CEREBRAS_API_KEYS"),
+                 ("EVALUATOR_CEREBRAS_MODEL", "CEREBRAS_MODEL"), "llama-3.3-70b"),
+    "sambanova": ("https://api.sambanova.ai/v1", ("SAMBANOVA_API_KEY", "SAMBANOVA_API_KEYS"),
+                  ("EVALUATOR_SAMBANOVA_MODEL", "SAMBANOVA_MODEL"), "Meta-Llama-3.3-70B-Instruct"),
+    "nvidia": ("https://integrate.api.nvidia.com/v1", ("NVIDIA_API_KEY", "NVIDIA_API_KEYS"),
+               ("EVALUATOR_NVIDIA_MODEL", "NVIDIA_MODEL"), "meta/llama-3.3-70b-instruct"),
+    "cohere": ("https://api.cohere.ai/compatibility/v1", ("COHERE_API_KEY", "COHERE_API_KEYS"),
+               ("EVALUATOR_COHERE_MODEL", "COHERE_FREE_MODEL"), "command-r-08-2024"),
+    "huggingface": ("https://router.huggingface.co/v1",
+                    ("HF_API_KEY", "HF_API_KEYS", "HF_TOKEN", "HUGGINGFACE_TOKEN", "HUGGINGFACE_API_KEY"),
+                    ("EVALUATOR_HF_MODEL",), "meta-llama/Llama-3.3-70B-Instruct"),
+    "together": ("https://api.together.xyz/v1", ("TOGETHER_API_KEY", "TOGETHER_AI_API_KEY"),
+                 ("EVALUATOR_TOGETHER_MODEL",), "meta-llama/Llama-3.3-70B-Instruct-Turbo-Free"),
 }
-CATALOGS = {"openrouter": "https://openrouter.ai/api/v1", "kilo": EXTRA_FAMILIES["kilo"][0]}
+
+
+def base_url(family: str) -> str:
+    env = "HF_BASE_URL" if family == "huggingface" else f"{family.upper()}_BASE_URL"
+    return os.environ.get(env, "").strip().rstrip("/") or EXTRA_FAMILIES[family][0]
+
+
 EXCLUDED = {"auto", "default", "kilo-auto/free", "kilo-auto/efficient", "openrouter/free"}
 SMALL_OR_SPECIAL = re.compile(r"(?:^|[-_/:.])(?:(?:\d|1\d)(?:\.\d+)?b)(?:$|[-_:.])|vision|-vl|embed|guard|tts|audio|image")
 KEYS_PER_MODEL = 2  # বাংলা: catalog model প্রতি সর্বোচ্চ key — pool অযথা ফোলে না
@@ -124,13 +137,15 @@ def expand(providers: list[Provider], fetch: Callable[[str, str], Any] = fetch_c
     keys: dict[str, list[str]] = {}
     for item in pool:
         keys.setdefault(str(item.get("name")), []).append(str(item.get("key") or ""))
-    for family, (base, sources, model_env, default) in EXTRA_FAMILIES.items():
+    for family, (_, sources, model_envs, default) in EXTRA_FAMILIES.items():
         found = _keys(sources)
         keys.setdefault(family, []).extend(found)
-        model = os.environ.get(model_env, "").strip() or default
-        pool += [{"name": family, "key": k, "url": f"{base}/chat/completions", "model": model, "slot": family}
-                 for k in found if model]
-    for family, base in CATALOGS.items():
+        model = next((os.environ[e].strip() for e in model_envs if os.environ.get(e, "").strip()), default)
+        pool += [{"name": family, "key": k, "url": f"{base_url(family)}/chat/completions", "model": model,
+                  "slot": family} for k in found if model]
+    catalogs = {"openrouter": os.environ.get("OPENROUTER_BASE_URL", "").strip().rstrip("/") or
+                "https://openrouter.ai/api/v1", "kilo": base_url("kilo")}
+    for family, base in catalogs.items():
         usable = list(dict.fromkeys(k for k in keys.get(family, []) if k))
         if not usable:
             continue
