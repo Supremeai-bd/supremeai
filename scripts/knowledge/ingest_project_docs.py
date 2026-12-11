@@ -50,7 +50,9 @@ TARGETS = [
     ("supremeai-api", "docs/", "api"),
     ("supremeai-studio", "docs/", "studio"),
 ]
-ROOT_DOCS = ["README.md", "ERROR_COMPENDIUM.md", "COVERAGE_90_PLAN.md", "API-swagger.yaml"]
+# বাংলা (#2080 Phase 3): `API-swagger.yaml` মুছে ফেলা হয়েছে — committed সত্য এখন
+# `core/openapi.json` + `gateway/openapi.json` (কোড থেকে উৎপন্ন, parity গার্ডে পাহারায়)।
+ROOT_DOCS = ["README.md", "ERROR_COMPENDIUM.md", "COVERAGE_90_PLAN.md", "core/openapi.json"]
 
 # Narrow exception families raised by the JSON-RPC envelope parsing below.
 ENVELOPE_ERRORS = (AttributeError, IndexError, KeyError, TypeError, ValueError, json.JSONDecodeError)

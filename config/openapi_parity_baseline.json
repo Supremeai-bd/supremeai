@@ -1,8 +1,8 @@
 {
-  "max_deficit": 327,
+  "max_deficit": 332,
   "measured": {
-    "spec_operations": 1012,
-    "code_decorators": 1339
+    "spec_operations": 1013,
+    "code_decorators": 1345
   },
-  "note": "বাংলা: #2080 Phase 1 — committed spec আজ কোডের চেয়ে এত operation পিছিয়ে। এই সংখ্যা বাড়লে গেট লাল; কমলে বেসলাইনও কমাতে হবে (নইলে ফাঁক ফিরে আসতে পারে)। exact parity-র জন্য `validate_openapi.py --check` (--live মোড) চালান।"
+  "note": "বাংলা: #2080 — committed spec আজ কোডের চেয়ে এত operation পিছিয়ে (গণনা: রুট-ডেকোরেটর বনাম spec-এর operation; include_router-এর নেস্টেড প্রিফিক্স ডেকোরেটরে থাকে না, তাই defisit স্বাভাবিক)। বাড়লে গেট লাল, কমলে বেসলাইনও কমাতে হবে (নইলে ফাঁক ফিরে আসতে পারে)। ইতিহাস: 583 → 327 (Phase 2 রিজেনারেশন) → 333 (Phase 3: `@api_route` ডেকোরেটর আগে গণনায় ধরাই যেত না, ভাঙার পরে প্রতি সাইটে ২টি; অপারেশন অপরিবর্তিত) → 332 (Phase 3: `/api/admin/metrics` Prometheus scrape রুট ফিরেছে, 1012 → 1013)। exact parity-র জন্য `validate_openapi.py --check` (--live মোড) চালান।"
 }

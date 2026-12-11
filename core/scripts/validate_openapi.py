@@ -30,6 +30,13 @@ def validate_openapi():
             description=app.description,
             routes=app.routes,
         )
+        # বাংলা (#2080 Phase 3): `get_openapi()` কোনো `servers` লেখে না — ফলে committed
+        # স্পেক দেখে বোঝা যায় না রুটগুলো কোথায় সার্ভ হয়, আর ZAP-এর `-O` শুধু host
+        # override (spec নয়)। ঠিকানা আসে `config/service_registry.yaml` থেকে।
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "ci"))
+        from openapi_servers import with_servers  # noqa: PLC0415
+
+        openapi_schema = with_servers(openapi_schema, "core")
 
         schema_json = json.dumps(openapi_schema, indent=2)
         if not schema_json or len(schema_json) < 100:
@@ -104,8 +111,19 @@ def compare_with_committed(schema_path: str, live: dict) -> int:
     for (path, method), old_id, new_id in renamed[:10]:
         print(f"  ❌ operationId বদলেছে: {method} {path}: {old_id} → {new_id}")
 
-    if missing or stale or renamed:
-        print(f"\n❌ openapi parity: {len(missing)} missing · {len(stale)} stale · {len(renamed)} renamed")
+    # বাংলা (#2080 Phase 3): `servers`-ও তুলনা করতে হবে। নইলে রেজিস্ট্রি/ঠিকানা
+    # বদলে গেলে committed স্পেক পুরোনো হোস্ট দেখাবে, ZAP সেখানে আঘাত করবে, আর
+    # কোনো গেট লাল হবে না — চুপচাপ ভুল ঠিকানায় স্ক্যান।
+    committed_servers = [s.get("url") for s in (committed.get("servers") or []) if isinstance(s, dict)]
+    live_servers = [s.get("url") for s in (live.get("servers") or []) if isinstance(s, dict)]
+    if committed_servers != live_servers:
+        print("  ❌ servers বদলেছে — committed spec পুরোনো ঠিকানা বলছে")
+        print(f"     committed: {committed_servers}")
+        print(f"     live     : {live_servers}")
+
+    if missing or stale or renamed or committed_servers != live_servers:
+        print(f"\n❌ openapi parity: {len(missing)} missing · {len(stale)} stale · {len(renamed)} renamed"
+              f" · servers {'ড্রিফট' if committed_servers != live_servers else 'ok'}")
         return 1
     print("✅ openapi parity: committed spec ও লাইভ অ্যাপের প্রতিটি operation মেলে")
     return 0
