@@ -35,6 +35,7 @@ import { approveClient, changeClientProfile, changeClientProvider, changeClientR
 import { extractClientInfoName, recordPresence, listWorkforce, registerIoredis } from "./registry/mcp_presence.js";
 import { createBuiltinManifest } from "./registry/mcp.contracts.js";
 import { stepUpBootReport } from "./policy/step_up.js";
+import { logRegistrySource, simpleAuthBootReport } from "./lib/simple_name_auth.js";
 import { autoRegisterGuestClient, clientIpFor, isValidClientName } from "./policy/auto-register.js";
 import { executeGeminiFunctionCall, geminiAdapterInfo, listGeminiTools } from "./adapters/gemini/gemini.adapter.js";
 import { accessModeFor, publicAccessManifest, isPublicSafeResource, toolAccessErrorAsync } from "./policy/mcp-access.js";
@@ -539,12 +540,20 @@ async function main(): Promise<void> {
     // #1421: hydrate the client registry AFTER the vault pull (chain env fully
     // populated) and BEFORE the server accepts requests, so registered agent
     // identities survive redeploys/restarts without manual re-registration.
-    await initClientRegistry();
+    const registryBoot = await initClientRegistry();
 
     // Audit fix 2026-12-07: admin TOTP step-up-এর সত্য অবস্থা boot-এ LOUD করে বলা হয়
     // (secret কোন env থেকে এলো / break-glass / সম্পূর্ণ অনুপস্থিত) — আগে ভুল env
     // নামের কারণে gate নীরবে বন্ধ থাকত।
     stepUpBootReport();
+
+    // Owner directive 2026-12-11: name-only auth (URL + active DB name, viewer/
+    // agent) — ON by default; OFF চাইলে MCP_SIMPLE_AUTH=false। কেউ যেন অনুমান
+    // না করে, boot-এ এক লাইনে সত্যিটা বলা হয়।
+    simpleAuthBootReport();
+    // কোন store থেকে নাম পড়া হচ্ছে সেটা এক লাইনে বলা হয় — ভুল store হলে
+    // প্রতিটি নাম 401 দেখাবে, তাই এটা অনুমানের বিষয় নয়।
+    logRegistrySource(registryBoot.backend, registryBoot.loaded);
 
     // #2596: টাস্ক-কিউ রেজিস্ট্রিও একই সারিতে হাইড্রেট — tower restart-এ
     // চালু লিজ হারাবে না; সাথে প্রথম সিঙ্ক এগিয়ে ছোড়া (non-blocking)।
