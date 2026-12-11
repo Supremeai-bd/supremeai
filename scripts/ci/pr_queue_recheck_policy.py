@@ -16,6 +16,7 @@ except ImportError:
 
 OWNER_REVIEW_LABEL = "hold:owner-review"
 FOLD_CONFLICT_LABEL = "hold:fold-conflict"
+AI_LOW_VALUE_LABEL = "ai:low-value"  # বাংলা: ai_value_hold.MARKER_LABEL (উপকার <৪০)
 _FAIL_CONCLUSIONS = frozenset({"FAILURE", "TIMED_OUT", "ACTION_REQUIRED"})
 
 
@@ -50,8 +51,8 @@ def can_reenter_rank_after_fix(
 ) -> bool:
     """owner-review/conflict ছাড়া এবং last failed check ক্লিয়ার হলে তবেই rank-এ ফিরতে দেয়।"""
     labels = set(existing_labels)
-    if labels & {OWNER_REVIEW_LABEL, FOLD_CONFLICT_LABEL}:
-        return False
+    if labels & {OWNER_REVIEW_LABEL, FOLD_CONFLICT_LABEL, AI_LOW_VALUE_LABEL}:
+        return False  # বাংলা: AI low-value hold সবুজ CI-তে ছাড়ে না — শুধু owner Approve/নতুন commit-এর AI রায়
     if not pr_state:
         return False
     if str(pr_state.get("mergeable") or "").upper() != "MERGEABLE":

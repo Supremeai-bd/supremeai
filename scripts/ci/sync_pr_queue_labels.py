@@ -768,6 +768,23 @@ def _disjoint_parallel_allowed(
     return False, ""
 
 
+def _follower_evidence_current(repo: str, pr_num: int, sha: str) -> tuple[bool, str]:
+    """বাংলা (#2094 F): strict protection নেই — CLEAN মানে up-to-date নয়। follower-এর সবুজ প্রমাণ এখনকার main-এর
+    বিপরীতে বৈধ কিনা base_refresh_reuse-এর একই `classify()` নিয়মে; অপ্রমাণিত = drain নয় (Rank-1 landing পথ)।"""
+    from base_refresh_reuse import evidence_current
+
+    def api(endpoint: str) -> Any:
+        return json.loads(_gh(["api", endpoint], attempts=3))
+
+    full = f"Supremeai-bd/{repo}"
+    try:
+        main_sha = str(api(f"repos/{full}/git/ref/heads/main")["object"]["sha"])
+    except Exception as exc:  # noqa: BLE001 - main অজানা = প্রমাণ নেই
+        return False, f"main_unknown:{type(exc).__name__}"
+    verdict = evidence_current(full, pr_num, sha, main_sha, api=api)
+    return bool(verdict.get("current")), str(verdict.get("reason") or "")
+
+
 def drain_follower_prs(
     entries: list[dict[str, Any]],
     repo: str,
@@ -835,6 +852,11 @@ def drain_follower_prs(
             for c in checks
         )
         if merge_state == "CLEAN" and sha and checks and not has_in_progress and verified_ok:
+            current, why = _follower_evidence_current(repo, pr_num, sha)
+            if not current:
+                print(f"::notice::Follower auto-drain: {repo}#{pr_num} সবুজ প্রমাণ এখনকার main-এ অপ্রমাণিত ({why}) — "
+                      "drain নয়; নিজের Rank-1 landing পথে যাবে।")
+                continue
             if dry:
                 merged.append(pr_num)
                 continue

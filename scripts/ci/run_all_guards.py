@@ -121,6 +121,7 @@ GUARDS: list[list[str]] = [
     # আগে `validate_openapi.py` কোথাও CI-তে চলত না, তাই ২৭৭টি operation নিখোঁজ ছিল।
     ["python", "scripts/ci/openapi_spec_parity_guard.py", "--self-test"],
     ["python", "scripts/ci/openapi_spec_parity_guard.py", "--check"],
+    ["python", "scripts/ci/hoppscotch_parity_guard.py", "--check"],
     ["python", "scripts/ci/radar_index_freshness_guard.py", "--check"],
     ["python", "scripts/ci/verdict_plane_age_guard.py", "--self-test"],
     ["python", "scripts/agents/check_loop_contract_parity.py"],

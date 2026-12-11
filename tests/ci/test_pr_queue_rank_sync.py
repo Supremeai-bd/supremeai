@@ -613,6 +613,8 @@ def test_drain_follower_prs_skips_rank1_protected_and_merges_clean_verified_foll
         return 0
 
     monkeypatch.setattr(subprocess, "call", _fake_call)
+    # বাংলা (#2094 F): main-drift প্রমাণ আলাদা টেস্টে (test_follower_drain_evidence.py); এখানে বৈধ ধরা।
+    monkeypatch.setattr(m, "_follower_evidence_current", lambda repo, pr, sha: (True, "tested_on_current_main"))
 
     res = m.drain_follower_prs(entries, "supremeai", pr_labels={}, current_pr=None, dry=False)
     # বাংলা: BEHIND follower (1225) আর update হয় না — শুধু Rank-1 update হয় (মালিকের নিয়ম)।

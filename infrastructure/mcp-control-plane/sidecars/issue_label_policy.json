@@ -131,6 +131,7 @@
       "exactly_one": false,
       "invariants": [],
       "members": [
+        "ai:low-value",
         "hold:ci-failed",
         "hold:fold-conflict",
         "hold:merge-conflict",
@@ -279,6 +280,12 @@
       "axis": "priority",
       "owner": "human",
       "refs": 10,
+      "status": "dead"
+    },
+    "ai:low-value": {
+      "axis": "queue",
+      "note": "AI উপকার <৪০ → hold:needs-fix-এর মালিকানা-মার্কার (ai_value_hold.py, ২০২৬-১২-১১)",
+      "owner": "ci",
       "status": "dead"
     },
     "area:backend": {
@@ -590,6 +597,7 @@
     "type:platform-alert"
   ],
   "system_exact": [
+    "ai:low-value",
     "audit:finding",
     "auto-sync",
     "bridge:queued",
