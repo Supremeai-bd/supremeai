@@ -268,7 +268,19 @@ def bundle(repo: str, *, api: Gh = gh, folder: Callable[..., str] | None = None,
         if result in {"merged", "noop"}:
             labels = sorted((_labels(pr) - {NEEDS_OWNER_REVIEW}) | {CONSOLIDATED})
             labels = [label for label in labels if not label.startswith("queue:rank-")]
-            api("-X", "PUT", f"repos/{repo}/issues/{number}/labels", payload={"labels": labels}, check=False)
+            # বাংলা (#2110): আগে `check=False` — লেবেল সেট করতে না পারলে (403) PR
+            # বন্ধ হয়ে যেত অথচ `hold:owner-review`/rank লেবেল থেকে যেত, আর কেউ
+            # জানত না। এখন ব্যর্থতা তুলি; fold-লুপের অন্য follower-রা চলবে
+            # (`report["error"]`-এ ওই PR-এর নাম থাকবে), নীরব অর্ধেক-অবস্থা নয়।
+            try:
+                api("-X", "PUT", f"repos/{repo}/issues/{number}/labels",
+                    payload={"labels": labels})
+            except GitHubAPIError as exc:
+                print(f"::warning::#{number} folded into #{host['number']} but its labels "
+                      f"could not be set ({exc}) — owner-review hold may linger.",
+                      file=sys.stderr)
+                report["error"].append(number)
+                continue
             api("-X", "POST", f"repos/{repo}/issues/{number}/comments", check=False, payload={
                 "body": f"🔀 Admin-approval bundle: এই PR #{host['number']}-এ fold হলো — সেখানে একবার Approve-ই যথেষ্ট।"})
             api("-X", "PATCH", f"repos/{repo}/pulls/{number}", payload={"state": "closed"}, check=False)

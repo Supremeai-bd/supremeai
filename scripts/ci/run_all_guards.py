@@ -236,6 +236,9 @@ GUARDS: list[list[str]] = [
     # CI-তে push হয় না, তাই ওখানে stdin খালি = নিরাপদ skip (fail-closed নয়, কারণ
     # যাচাই করার কিছুই নেই)। ফাঁকটা ছিল এই: main protected ছিল, feature নয়।
     ["python", "scripts/ci/push_history_guard.py", "--self-test"],
+    # বাংলা (#2110): workflow-এর একমাত্র লেবেল-লেখক — নিজের চুক্তি (404=সফল,
+    # 403=লাল, `add`-এ optional নেই) offline self-test-এ প্রমাণ করে।
+    ["python", "scripts/ci/apply_label.py", "self-test"],
     ["python", "scripts/ci/check_frontend_secrets.py", "--check"],
     ["python", "scripts/ci/check_gateway_bypass.py", "--check"],
     ["python", "scripts/ci/check_import_budget.py", "--check"],
