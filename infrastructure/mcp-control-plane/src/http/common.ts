@@ -81,6 +81,67 @@ export function writeJson(res: ServerResponse, status: number, payload: unknown,
 }
 
 /**
+ * Simple name-only auth denial → HTTP response (owner directive 2026-12-11).
+ *
+ * বাংলা: `?client=<name>` দিয়ে এসে DB-তে ওই name না থাকলে আগে ক্লায়েন্ট চুপচাপ
+ * read-only viewer হয়ে ঢুকে যেত — ভুল নাম টাইপ করলে "কেন কাজ করছে না" বোঝা
+ * যেত না। এখন সৎ, actionable উত্তর: 401 + নামটা DB-তে নেই / নিষ্ক্রিয় /
+ * privileged তাই credential দরকার — কোনটা ঠিক বলা হয়।
+ */
+export function writeNameAuthDenial(
+  res: ServerResponse,
+  pathname: string,
+  denial: { code: "unknown_name" | "inactive_name" | "ambiguous_name" | "credential_required"; status?: string; role?: string },
+): boolean {
+  // Protected protocol doors: refuse BEFORE any MCP session/server exists.
+  const gated = pathname === "/mcp" || pathname.startsWith("/mcp/") || pathname === "/sse" || pathname.startsWith("/gemini");
+  // Everything else (health, docs, admin routes) keeps its own gate —
+  // name-only auth must never 401 those surfaces.
+  if (!gated) return false;
+  const base = "No 'Authorization' header was sent, so this connection was authorized by client name alone";
+  const messages: Record<typeof denial.code, string> = {
+    unknown_name: `${base} — but no active client named that exists in the registry. Create it (POST /clients {"name":"<name>","role":"agent"}) or fix the name.`,
+    ambiguous_name: `${base} — several registry rows share that name, so no identity can be chosen safely. Rename one of them, or send a bearer credential.`,
+    inactive_name: `${base} — the client exists but its status is '${denial.status ?? "inactive"}' (approve it or rotate/revoke intentionally).`,
+    credential_required: `${base} — '${denial.role ?? "privileged"}' is a privileged role and is never granted by name alone. Send the client's bearer credential, or a current 6-digit code in the 'x-mcp-totp' header.`,
+  };
+  writeJson(res, denial.code === "credential_required" ? 403 : 401, {
+    error: messages[denial.code],
+    code: `simple_auth_${denial.code}`,
+    hint: "GET /auth?format=json for the 10-second version of this contract.",
+  }, { "WWW-Authenticate": "Bearer" });
+  return true;
+}
+
+/**
+ * Public discovery of the connection contract — `GET /auth`. Name-only
+ * authentication is worthless if nobody can see how to use it; this is the
+ * one page an AI client (or its operator) needs.
+ */
+export function writeAuthGuide(acceptsJson: boolean): string {
+  const guide = {
+    authentication: "name-only (default)",
+    how: "Connect to /mcp?client=<name> (or /mcp/<name>, /agents/<name>/sse). If the registry has an ACTIVE row for that name, its role applies — no token.",
+    token_free_roles: ["viewer", "agent"],
+    privileged_roles: ["admin", "supremeadmin"],
+    privileged_hint: "Never granted by name. Send the client's bearer credential, or a current 6-digit TOTP in the 'x-mcp-totp' header.",
+    unknown_name: "401 simple_auth_unknown_name — create it with POST /clients {\"name\":\"<name>\",\"role\":\"agent\"}.",
+    create_without_admin_key: "POST /clients -H 'Content-Type: application/json' -H 'x-mcp-totp: <current 6-digit code>' -d '{\"name\":\"<name>\",\"role\":\"agent\"}' (new rows start pending → PATCH /clients/<id> {\"status\":\"active\"}).",
+    connection_urls: {
+      streamable_http: "https://<HOST>/mcp?client=<name>",
+      stable_path: "https://<HOST>/mcp/<name>",
+      legacy_sse: "https://<HOST>/sse?client=<name>",
+    },
+    examples: {
+      cursor_or_claude_desktop: { mcpServers: { "supremeai-control-tower": { url: "https://<HOST>/mcp?client=<name>" } } },
+      curl_probe: "curl -s 'https://<HOST>/mcp?client=<name>' -H 'Accept: application/json, text/event-stream'",
+    },
+    toggle: "MCP_SIMPLE_AUTH=false restores strict token-only authentication.",
+  };
+  return acceptsJson ? JSON.stringify(guide) : `SupremeAI MCP Tower — authentication\n\n${JSON.stringify(guide, null, 2)}\n`;
+}
+
+/**
  * Per-request values a route handler needs. Built in http_server.ts AFTER the caller has been
  * resolved and the auth / step-up / tenant-slug / CORS gates have run, so handlers only ever see
  * already-authorized requests (they still re-check roles themselves — defense in depth, #698).
@@ -100,4 +161,52 @@ export interface RouteContext {
   serverFactory: () => Promise<McpServer>;
   /** Boot time of the health watchdog — /health staleness telemetry is relative to it. */
   healthWatchdogBootedAtMs: number;
+}
+
+/** True when the parsed JSON-RPC body is an `initialize` request (or batch containing one). */
+export function isMcpInitializeRequest(body: unknown): boolean {
+  if (!body) return false;
+  if (Array.isArray(body)) return body.some((m) => m && typeof m === "object" && (m as { method?: unknown }).method === "initialize");
+  return typeof body === "object" && (body as { method?: unknown }).method === "initialize";
+}
+
+/**
+ * #2710 watchdog increment: >10min without ANY sweep completion triggers a
+ * rising-edge alarm mirrored into durable health history (__watchdog__ rows).
+ */
+export function startHealthWatchdog(
+  deriveWatchdog: (nowMs: number, bootedAtMs: number, lastSweepMs: number | null, completions: number) => {
+    alarmDue: boolean;
+    stale: boolean;
+    sweepCompletions: number;
+    lastCompletedSweepAt: string | null;
+  },
+  recordWatchdogAlarm: (view: any) => Promise<void>,
+): number {
+  const bootedAtMs = Date.now();
+  let alarmActive = false;
+  const timer = setInterval(() => {
+    void (async () => {
+      try {
+        const { globalHealthCache } = await import("../health/snapshot.js");
+        const view = deriveWatchdog(
+          Date.now(),
+          bootedAtMs,
+          globalHealthCache.getLastCompletedSweepMs(),
+          globalHealthCache.getSweepCompletions(),
+        );
+        if (view.alarmDue && !alarmActive) {
+          alarmActive = true;
+          console.error(
+            `[HealthWatchdog] no sweep completion in >10min (completions=${view.sweepCompletions}, lastCompletedSweepAt=${String(view.lastCompletedSweepAt)}) — live-but-empty class #2665: registry is stale, not verified-healthy`,
+          );
+          await recordWatchdogAlarm(view);
+        } else if (!view.stale) {
+          alarmActive = false;
+        }
+      } catch (err) { console.error(err instanceof Error ? err.name : "error"); }
+    })();
+  }, 60_000);
+  if (typeof timer.unref === "function") timer.unref();
+  return bootedAtMs;
 }

@@ -272,6 +272,10 @@ GUARDS: list[list[str]] = [
     ["python", "scripts/ci/mirror_drift_guard.py", "--self-test"],
     ["python", "scripts/ci/mirror_drift_guard.py", "--strict"],
     ["python", "scripts/ci/build_secret_registry.py", "--check"],
+    # B2 (#2074): the shim inventory runs on synthetic fixtures only (read-only,
+    # no repo state) — it proves the refcount detectors still fire before anyone
+    # trusts a "0 refs, safe to delete" number again.
+    ["python", "scripts/ci/b2_shim_inventory.py", "--self-test"],
     ["python", "scripts/ci/migration_contract.py", "--check"],
     ["python", "scripts/ci/pii_redaction_gap_probe.py", "--check"],
     ["python", "scripts/ci/schema_contract.py", "--check"],

@@ -11,7 +11,7 @@ import pytest
 
 class TestApiRouter:
     def test_register_and_supports(self):
-        from brain.api_router import ApiRouter
+        from core.in_process_dispatcher import ApiRouter
 
         router = ApiRouter()
         handler = MagicMock(return_value={"ok": True})
@@ -20,7 +20,7 @@ class TestApiRouter:
         assert router.supports("missing") is False
 
     def test_capabilities_returns_signatures(self):
-        from brain.api_router import ApiRouter
+        from core.in_process_dispatcher import ApiRouter
 
         router = ApiRouter()
 
@@ -32,7 +32,7 @@ class TestApiRouter:
         assert "transform" in caps
 
     def test_dispatch_calls_handler(self):
-        from brain.api_router import ApiRouter
+        from core.in_process_dispatcher import ApiRouter
 
         router = ApiRouter()
         handler = MagicMock(return_value={"result": 42})
@@ -42,14 +42,14 @@ class TestApiRouter:
         handler.assert_called_once_with({"n": 7})
 
     def test_dispatch_missing_capability_raises(self):
-        from brain.api_router import ApiRouter
+        from core.in_process_dispatcher import ApiRouter
 
         router = ApiRouter()
         with pytest.raises(KeyError):
             router.dispatch("unknown", {})
 
     def test_dispatch_handler_exception_returns_error(self):
-        from brain.api_router import ApiRouter
+        from core.in_process_dispatcher import ApiRouter
 
         router = ApiRouter()
         router.register("fail", MagicMock(side_effect=RuntimeError("boom")))
@@ -58,7 +58,7 @@ class TestApiRouter:
         assert "boom" in out["error"]
 
     def test_register_lambda_inspect_fails_stores_none_signature(self):
-        from brain.api_router import ApiRouter
+        from core.in_process_dispatcher import ApiRouter
 
         router = ApiRouter()
         broken = "not callable"
