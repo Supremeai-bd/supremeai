@@ -285,6 +285,51 @@ def decide(repo: str, number: int, head_sha: str, base_sha: str, *, api: Api) ->
         return {"reuse": False, "reason": f"evidence_unavailable:{type(exc).__name__}"}
 
 
+def _tested_base(repo: str, number: int, head_sha: str, api: Api) -> str:
+    """বাংলা: এই head-এর সর্বশেষ সফল `PR Verification` যে base-এর বিপরীতে চলেছিল (run-এর pull_requests থেকে)।"""
+    runs = api(f"repos/{repo}/actions/workflows/unified-pipeline.yml/runs?head_sha={head_sha}"
+               f"&event=pull_request&status=completed&per_page={MAX_RUNS_SCANNED}")
+    for run in (runs.get("workflow_runs") or [])[:MAX_RUNS_SCANNED] if isinstance(runs, dict) else []:
+        if run.get("head_sha") != head_sha:
+            continue
+        jobs = (api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100") or {}).get("jobs") or []
+        if not any(j.get("name") == VERIFY_JOB and j.get("conclusion") == "success" for j in jobs):
+            continue
+        for item in run.get("pull_requests") or []:
+            if int(item.get("number") or 0) == number and (item.get("base") or {}).get("sha"):
+                return str(item["base"]["sha"])
+        raise Unproven("tested_base_unknown")  # বাংলা: সবুজ run আছে কিন্তু base অজানা — অনুমান নয়
+    raise Unproven("no_verified_run_for_head")
+
+
+def evidence_current(repo: str, number: int, head_sha: str, main_sha: str, *, api: Api) -> dict:
+    """বাংলা (#2094 F): একই head-এর সবুজ প্রমাণ কি **এখনকার** main-এর বিপরীতে বৈধ? (follower auto-drain-এর জন্য)
+
+    branch protection strict নয় — CLEAN মানে up-to-date নয়। তাই সরাসরি merge-এর আগে: যাচাই-base == main
+    হলে বৈধ; নইলে Δmain (যাচাই-base → main) বনাম ΔPR একই `classify()` নিয়মে — disjoint হলেই বৈধ।
+    অন্য সব ক্ষেত্রে (মিথস্ক্রিয়া/প্রমাণ-ঘাটতি) {"current": False} — drain নয়, PR নিজের Rank-1 landing পথে যায়।
+    """
+    try:
+        tested = _tested_base(repo, number, head_sha, api)
+        if tested == main_sha:
+            return {"current": True, "reason": "tested_on_current_main"}
+        pr_files = _compare(repo, main_sha, head_sha, api)
+        main_files = _compare(repo, tested, main_sha, api)
+        if len(pr_files) > MAX_PR_FILES or len(main_files) > MAX_MAIN_FILES:
+            return {"current": False, "reason": "delta_too_large_to_prove"}
+        wanted = [(f, head_sha) for f in pr_files] + [(f, main_sha) for f in main_files]
+        if len(wanted) > MAX_CONTENT_READS:
+            return {"current": False, "reason": "too_many_files_to_prove"}
+        contents = {str(f["filename"]): _content(repo, str(f["filename"]), ref, api)
+                    for f, ref in wanted if f.get("status") != "removed"}
+        ok, reason = classify(pr_files, main_files, contents)
+        return {"current": ok, "reason": reason, "tested_base": tested, "main_files": len(main_files)}
+    except Unproven as exc:
+        return {"current": False, "reason": f"unproven:{exc}"}
+    except Exception as exc:  # noqa: BLE001 - evidence failure means "not proven current", never a merge
+        return {"current": False, "reason": f"evidence_unavailable:{type(exc).__name__}"}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", default=os.getenv("GITHUB_REPOSITORY", "Supremeai-bd/supremeai"))

@@ -167,9 +167,9 @@ jobs:
         with:
           ref: ${{ github.event_name == 'pull_request' && 'main' || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
+          checkout: false
       - name: Select healthiest GitHub token from 4-way pool
         id: gh-token
         uses: ./.github/actions/select-gh-token
@@ -185,6 +185,20 @@ jobs:
           app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
           pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
           fallback_token: ${{ github.token }}
+      - name: Tier 1 — Cancel a superseded run before heavy tests (step-0)
+        # বাংলা: পুরনো head-এর rerun / বন্ধ PR-এর run / নতুন head-এর run থাকা অবস্থায় বাসি run — Heavy/CodeQL-এর
+        # আগেই cancel; বাসি rerun নতুন head-এর run বাতিল করে থাকলে সেটিকে ফিরিয়ে আনে। trusted main-এর script;
+        # fail-open (ত্রুটিতে কিছুই নয়)। rollout-সেতু: main-এ script না থাকলে skip।
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          RUN_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ -f scripts/ci/superseded_run_guard.py ]; then
+            python3 scripts/ci/superseded_run_guard.py --pr "$PR_NUMBER" --head-sha "$RUN_HEAD_SHA" --run-id "$GITHUB_RUN_ID"
+          fi
       - name: Tier 1 — Admin-approval precheck (API diff only, no PR code)
         id: admin-precheck
         # বাংলা: PR আসামাত্র landing guard-এর একই admin SSOT দিয়ে যাচাই — কিন্তু শুরুতে আর hold নয়
@@ -425,13 +439,19 @@ jobs:
       # বাংলা (#1580 rules-reorg, owner 2026-12-04): constitution gates.test_guard_gate — টেস্ট-ফাইল ডিলিট
       # (বা নন-টেস্ট পাথে rename) ও নেট-নতুন skip/xfail/only BLOCK। trusted base-এর gates.py + rules.yml
       # (allowlist protected path-এ), শুধু PR metadata API পড়ে — candidate কোড চলে না; fail-closed।
-      # update-environment: false — পরের ধাপগুলোর system python3 অপরিবর্তিত থাকে (PATH-এ ঢোকে না)।
+      # update-environment ছাড়াই এখানে কিছু PATH-এ যায় না — পরের ধাপগুলোর system
+      # python3 অপরিবর্তিত থাকে। C2 (#2076): guardian-সীমা — gates-এর আগে workspace-তে
+      # শুধু trusted base (`_verifier-base/`) থাকে, তাই রেপো-রুটের ভার্সন-ফাইল ও local
+      # composite এখানে নেই (pre-merge base-এ সেগুলো আসেও না — candidate checkout ছাড়া
+      # কোনো উৎস পাওয়া যায় না)। ভার্সন runner-এর python3 (ubuntu-24.04 → canonical একই
+      # মাইনর); venv সরাসরি interpreter path দেয় — output নাম আগের মতোই `python-path`,
+      # তাই নিচের TG_PYTHON consumers অক্ষত।
       - id: test-guard-python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         if: github.event_name == 'pull_request'
-        with:
-          python-version: '3.12'
-          update-environment: false
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/tg-python"
+          echo "python-path=$RUNNER_TEMP/tg-python/bin/python" >> "$GITHUB_OUTPUT"
       - name: Test Guard — no test deletion or new skip/xfail (constitution test_guard_gate)
         if: github.event_name == 'pull_request'
         working-directory: _verifier-base
@@ -599,9 +619,9 @@ jobs:
         with:
           pr-number: ${{ github.event.pull_request.number }}
       - uses: ./.github/actions/enforce-lf
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: '3.12'
+          checkout: false
           cache: pip
           cache-dependency-path: |
             core/requirements.lock
@@ -650,9 +670,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/enforce-lf
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
+          checkout: false
           cache: pip
 
       - name: Install minimal dependencies
@@ -684,7 +704,7 @@ jobs:
 
       - name: Critical Security & Architecture Guards Suite
         run: |
-          pytest -q core/tests/unit_light/test_source_discovery.py gateway/tests/test_source_discovery_proxy.py tests/test_ai_semantic_pr_verifier.py tests/ci/test_workflow_annotation_summary.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/ci/test_owner_approval.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py tests/ci/test_beneficial_recovery.py
+          pytest -q core/tests/unit_light/test_source_discovery.py gateway/tests/test_source_discovery_proxy.py tests/test_ai_semantic_pr_verifier.py tests/ci/test_workflow_annotation_summary.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/ci/test_owner_approval.py tests/ci/test_owner_approval_reconcile.py tests/ci/test_follower_drain_evidence.py tests/ci/test_superseded_run_guard.py tests/ci/test_heavy_battery_shards.py tests/ci/test_llm_audit_nightly_wiring.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py tests/ci/test_beneficial_recovery.py
           # বাংলা মন্তব্য: একই basename-এর test modules আলাদা pytest process-এ চালাই।
           pytest -q scripts/ci/test_apply_cross_repo_patch.py tests/test_render_trigger_deploy_contract.py
           python scripts/ops/wiring_atlas.py --check
@@ -709,9 +729,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
+          checkout: false
 
       # বাংলা (#1466): `pip install --upgrade pip` সরানো (এখানে ও fast/heavy gate-এ) — setup-python-এর pip
       # যথেষ্ট নতুন; self-upgrade প্রতি job-এ ~৩–৬s download ছিল। ছোট job-এ `cache: pip` ইচ্ছাকৃতভাবে নেই
@@ -785,9 +805,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
+          checkout: false
           cache: pip
           cache-dependency-path: |
             core/requirements.lock
@@ -1025,9 +1045,9 @@ jobs:
           fetch-depth: 2 # বাংলা: tested merge-এর base parent changed-only diff-এর জন্য যথেষ্ট।
       - uses: ./.github/actions/enforce-lf
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
+          checkout: false
           cache: pip
           cache-dependency-path: |
             core/requirements.lock
@@ -1128,9 +1148,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/enforce-lf
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
+          checkout: false
           cache: pip
           cache-dependency-path: |
             core/requirements.lock
@@ -1561,7 +1581,9 @@ jobs:
       always() && !cancelled() && needs.ai-evaluate-and-approve.result == 'success' &&
       needs.ai-evaluate-and-approve.outputs.decision == 'AUTO_MERGE'
     runs-on: ubuntu-24.04
-    needs: [ai-evaluate-and-approve]
+    # বাংলা (owner, ২০২৬-১২-১১): AI উপকার <৪০ → `hold:needs-fix` (ai_value_hold.py)। landing AI review-এর পরে, যাতে
+    # Rank-1 low-value PR label পড়ার আগেই merge না হয় (race)। review skip/ফেল হলেও `always()` তাই landing আটকায় না।
+    needs: [ai-evaluate-and-approve, ai-pr-review]
     timeout-minutes: 5
     permissions:
       contents: read
@@ -1701,11 +1723,33 @@ jobs:
           fi
           set -o pipefail
           # বাংলা মন্তব্য: recheck+merge দুটোই log ফাইলে tee করা হয় যাতে failure()-এ doctor পড়তে পারে।
+          rc=0
           {
             python3 scripts/ci/tiny_brain_pr_guard.py --recheck-candidate --pr "$PR_NUMBER" \
               --head-sha "$EXPECTED_HEAD_SHA" --base-sha "$EXPECTED_BASE_SHA" --merge-sha "$TESTED_MERGE_SHA"
-          } 2>&1 | tee "${{ runner.temp }}/recheck-output.log"
-          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch --match-head-commit "$EXPECTED_HEAD_SHA" 2>&1 | tee -a "${{ runner.temp }}/recheck-output.log"
+          } 2>&1 | tee "${{ runner.temp }}/recheck-output.log" || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            # বাংলা (২০২৬-১২-১১, #2100): উপরের BEHIND-যাচাই আর recheck-এর মাঝে main এগোলে (বা merge-এর ঠিক পরে
+            # GitHub এখনো UNKNOWN/BLOCKED দেখালে) guard `pr_base_changed` দেয়। এটা CI-ব্যর্থতা নয় — লাল job
+            # PR-কে hold:ci-failed-এ পাঠিয়ে auto-update থেকে বাদ দিত (rank-1 আটকে)। BEHIND-পথের মতোই branch
+            # update, CI নতুন base-এ চলে। কারণ পড়া হয় শুধু guard-এর JSON লাইন থেকে; অন্য সব block লাল থাকে।
+            reason=$(python3 scripts/ci/landing_block_reason.py "${{ runner.temp }}/recheck-output.log" || true)
+            if [ "$reason" = "pr_base_changed" ]; then
+              echo "::notice::PR #$PR_NUMBER: main moved after the landing decision — updating the branch so CI re-runs on the new base (not a CI failure)."
+              gh pr update-branch "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+                || echo "::warning::update-branch failed; the main-push auto-update retries (a stale base is not ci_failed)."
+              exit 0
+            fi
+            exit "$rc"
+          fi
+          # বাংলা (AI panel): PR title-এর শেষের `[AI MERGE 87%]` tag শুধু admin-এর জন্য — squash commit-এ নয়।
+          pr_title=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq .title \
+            | sed -E 's/[[:space:]]*\[AI (MERGE|REVIEW|CHANGES|CLOSE)( [0-9]{1,3}%)?\][[:space:]]*$//') || pr_title=""
+          subject_args=()
+          if [ -n "$pr_title" ]; then
+            subject_args=(--subject "$pr_title (#$PR_NUMBER)")
+          fi
+          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch --match-head-commit "$EXPECTED_HEAD_SHA" "${subject_args[@]}" 2>&1 | tee -a "${{ runner.temp }}/recheck-output.log"
 
   codeql:
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
@@ -1904,9 +1948,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
+          checkout: false
 
       - name: Planner branches may not land PRs (lesson 2026-09-27)
         if: github.event_name == 'pull_request'
@@ -1999,7 +2043,7 @@ jobs:
           python -m pip install 'uv==0.13.9'
           for service in core gateway; do
             lock="$service/requirements.lock"
-            uv pip compile --no-header --no-annotate --python-version 3.12 --universal \
+            uv pip compile --no-header --no-annotate --universal \
               --constraint "$lock" "$service/requirements.txt" -o "$RUNNER_TEMP/$service.lock"
             diff -u "$lock" "$RUNNER_TEMP/$service.lock"
           done

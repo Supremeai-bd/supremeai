@@ -386,7 +386,7 @@ def probe_ai_providers(sec: dict) -> None:
     if firecrawl:
         # The credit-usage endpoint only accepts GET (POST → HTTP 405).
         status, body, _ = http(
-            "GET", "https://api.firecrawl.dev/v1/team/credit-usage",
+            "GET", "https://api.firecrawl.dev/v2/team/credit-usage",
             headers={"Authorization": f"Bearer {firecrawl}"},
         )
         record("firecrawl", "credit usage", status == 200, f"HTTP {status}: {body[:140]}" if status != 200 else f"HTTP {status}")

@@ -59,6 +59,13 @@ def test_every_step_runs_on_exactly_the_intended_shard():
     install = steps["Install dependencies"]
     assert "if" not in install and "-r core/requirements.lock" in install["run"]
     unscoped = [n for n, s in steps.items() if "matrix.shard" not in str(s.get("if", ""))]
-    assert set(unscoped) <= {"Install dependencies", "./.github/actions/enforce-lf",
-                             next(n for n in steps if str(n).startswith("actions/checkout@")),
-                             next(n for n in steps if str(n).startswith("actions/setup-python@"))}, unscoped
+    # বাংলা (#2080 Phase 3): shard-নিরপেক্ষ ধাপ = dependency ইনস্টল + বুটস্ট্র্যাপ।
+    # আগে এখানে **সরাসরি** `actions/setup-python@` খোঁজা হতো, কিন্তু preflight এখন
+    # `./.github/actions/python-setup` কম্পোজিট ব্যবহার করে (একই pinned setup-python
+    # ভেতরে) — তাই টেস্টটা নিজের আকৃতির কারণেই লাল হচ্ছিল (main-এ আগে থেকেই)।
+    bootstrap = {
+        n
+        for n in steps
+        if str(n).startswith(("actions/checkout@", "actions/setup-python@", "./.github/actions/"))
+    }
+    assert set(unscoped) <= {"Install dependencies", "./.github/actions/enforce-lf", *bootstrap}, unscoped

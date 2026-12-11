@@ -343,7 +343,10 @@ async def readiness_probe(response: Response) -> dict[str, Any]:
 
 # বাংলা মন্তব্য: আপটাইম মনিটর HEAD পাঠায়; আগে শুধু GET থাকায় "HEAD /health/live - 405" হতো
 # (প্রোডে ৩৪৯ বার) — ফলে মনিটর ভুল করে ডাউন দেখাত আর প্রতিটা 405 অডিট লগে জমত।
-@router.api_route("/live", methods=["GET", "HEAD"])
+# বাংলা (#2080 Phase 3): GET আর HEAD আলাদা রুট — এক রুটে দুই method দিলে FastAPI
+# দুটোতেই একই operationId বসায় (ডুপ্লিকেট, আর হ্যাশ-নির্ভর ক্রম)।
+@router.get("/live")
+@router.head("/live")
 async def liveness_probe(response: Response) -> dict[str, Any]:
     """Liveness probe — is the process alive? Kubernetes uses this for restarts."""
     response.status_code = 200 if _liveness_status else 503

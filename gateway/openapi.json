@@ -4405,5 +4405,15 @@
         "title": "ValidationError"
       }
     }
-  }
+  },
+  "servers": [
+    {
+      "url": "https://supremeai-api-ulw0.onrender.com",
+      "description": "production (config/service_registry.yaml)"
+    },
+    {
+      "url": "http://localhost:8787",
+      "description": "local"
+    }
+  ]
 }

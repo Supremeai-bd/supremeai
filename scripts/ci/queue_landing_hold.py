@@ -120,11 +120,19 @@ def wake_landing(repo: str, head_sha: str, *, api: Api, wait_s: float = 0, poll_
     deadline = clock() + wait_s
     if run.get("status") != "completed" and not _landing_finished(repo, run["id"], api):
         return "running"  # বাংলা: আসল CI এখনো চলছে — সেই run নিজেই landing পর্যন্ত যাবে; lock আটকে রাখা নয়
+    waited = False
     while run.get("status") != "completed":
         if clock() >= deadline:
             return "running"
         sleep(poll_s)
+        waited = True
         run = api(f"repos/{repo}/actions/runs/{run['id']}", check=False) or run
+    if waited and pr_number is not None:
+        # বাংলা (step-0): অপেক্ষার মাঝে নতুন push হলে পুরনো head-এর rerun একই concurrency group-এ নতুন head-এর
+        # run বাতিল করত — তাই rerun-এর ঠিক আগে live head আবার যাচাই।
+        live = ((api(f"repos/{repo}/pulls/{pr_number}", check=False) or {}).get("head") or {}).get("sha")
+        if live != head_sha:
+            return "head_moved"
     if refuse_failed and run.get("conclusion") == "failure":
         return "ci_red"  # বাংলা (#2024): নতুন commit/approval ছাড়া লাল run-এর auto-rerun loop নয়
     jobs = (api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100", check=False) or {}).get("jobs") or []

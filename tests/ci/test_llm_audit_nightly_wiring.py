@@ -61,18 +61,38 @@ def test_nightly_preflight_bootstraps_before_loading_repository_code():
     assert checkout, (
         "preflight needs an external checkout before any repository-local code"
     )
+    # বাংলা (#2080 Phase 3): "repository code" মানে **রিপো-পাইথন চালানো** ধাপ —
+    # `run:` যেটা `scripts/` থেকে কিছু চালায়। আগের সংজ্ঞা `uses: ./`-কেও ধরত,
+    # অথচ একটা লোকাল কম্পোজিট (`.github/actions/python-setup`) পাইথন চালায় না —
+    # সেটা বুটস্ট্র্যাপের অংশ, রিপো-কোড নয়। ফলে preflight কম্পোজিটে সরানোর পর
+    # টেস্টটা নিজের সংজ্ঞার কারণেই লাল হচ্ছিল (repo-তে আগে থেকেই)।
     local_code = [
         i
         for i, step in enumerate(steps)
-        if step.get("uses", "").startswith("./")
-        or "scripts/ci/resolve_execution_tier.py" in step.get("run", "")
+        if "scripts/" in step.get("run", "")
     ]
     assert local_code and checkout[0] < min(local_code)
+    # বাংলা (#2080 Phase 3): preflight এখন `./.github/actions/python-setup` কম্পোজিট
+    # ব্যবহার করে (ডুপ্লিকেট-বর্জনের জন্য একটাই জায়গা), আর সেই কম্পোজিটের ভেতরেই
+    # pinned `actions/setup-python@` বসানো। তাই এখানে **সরাসরি** setup-python খোঁজা
+    # মানে চুক্তিটা নয়, বাস্তবায়নের আকৃতিটা পিন করা — আর কম্পোজিটে সরানোর পরেই
+    # টেস্টটা অকারণে ভাঙল (repo-তে আগে থেকেই লাল ছিল)। এখন চুক্তিটাই যাচাই করি:
+    # checkout → python setup (সরাসরি বা কম্পোজিটের ভেতরে) → repo-local কোড।
     setup = next(
-        i
-        for i, step in enumerate(steps)
-        if step.get("uses", "").startswith("actions/setup-python@")
+        (
+            i
+            for i, step in enumerate(steps)
+            if step.get("uses", "").startswith(("actions/setup-python@", "./.github/actions/python-setup"))
+        ),
+        None,
     )
+    assert setup is not None, "preflight-এ python setup ধাপ নেই (সরাসরি বা কম্পোজিটে)"
+    if steps[setup]["uses"].startswith("./"):
+        composite = (ROOT / steps[setup]["uses"] / "action.yml").read_text(encoding="utf-8")
+        assert "actions/setup-python@" in composite, (
+            "কম্পোজিট python-setup-এ pinned actions/setup-python নেই — তাহলে preflight "
+            "চুক্তি (pinned রানটাইম) ভাঙে"
+        )
     assert checkout[0] < setup < min(local_code)
     assert steps[checkout[0]]["with"]["persist-credentials"] == "false"
     assert (

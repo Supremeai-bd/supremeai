@@ -733,6 +733,10 @@
    "GET"
   ],
   [
+   "/api/admin/metrics",
+   "GET"
+  ],
+  [
    "/api/admin/metrics/dashboard",
    "GET"
   ],
@@ -4049,28 +4053,6 @@
    "PUT"
   ]
  ],
- "dropped": [
-  "DELETE /admin/trusted-browsers",
-  "DELETE /admin/trusted-browsers/{browser_id}",
-  "DELETE /api/browser/credentials/{credential_id}",
-  "DELETE /api/browser/credentials/{id}",
-  "GET /admin/trusted-browsers",
-  "GET /api/admin-api/dependencies",
-  "GET /api/admin-api/health-aggregation",
-  "GET /api/admin-api/health-map",
-  "GET /api/admin-api/provider-readiness",
-  "GET /api/admin-api/service-uptime",
-  "GET /api/admin/metrics",
-  "GET /api/api/admin/librarian/queue",
-  "GET /api/browser/browse-sessions",
-  "GET /api/browser/credentials",
-  "GET /api/memory/conversations",
-  "POST /api/admin-api/test-service",
-  "POST /api/api/admin/librarian/process",
-  "POST /api/browser/credentials",
-  "POST /api/browser/credentials/{credential_id}/revoke",
-  "POST /api/browser/credentials/{credential_id}/use",
-  "POST /api/memory/conversations/messages"
- ],
+ "dropped": [],
  "note": "বাংলা: `(METHOD path)` তালিকা — স্পেক থেকে কোনো operation হারালে openapi_spec_parity_guard ধরে ফেলে। `dropped` = সচেতনভাবে বাদ দেওয়া।"
 }

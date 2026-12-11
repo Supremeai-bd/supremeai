@@ -311,8 +311,17 @@ def _only_hold_publication_failed(repo: str, pr: dict, api: Gh) -> bool:
     return bool(runs) and landed and failed == {OWNER_HOLD_JOB}
 
 
+def _no_wake(_repo: str) -> bool:
+    """বাংলা: wake এই job-এ নয় — পরের queue-sync job (lock-এর ভেতরে) করে।"""
+    return False
+
+
 def approved(repo: str, number: int, reviewer: str, *, api: Gh = gh,
-             waker: Callable[[str], bool] = _wake_rank1) -> dict:
+             waker: Callable[[str], bool] = _wake_rank1, wake: bool = True) -> dict:
+    # বাংলা (approval-loss fix): `wake=False` — release job শুধু hold সরায় (per-PR group, global lock-এর বাইরে);
+    # Rank-1 wake + rank-label ফেরানো আলাদা `queue-sync-after-approval` job-এ, `pr-queue-refresh` lock-এর ভেতরে।
+    if not wake:
+        waker = _no_wake
     allowed, never = guard.load_owner_approvers()
     pr = api(f"repos/{repo}/pulls/{number}")
     login = reviewer.lower()
@@ -327,33 +336,65 @@ def approved(repo: str, number: int, reviewer: str, *, api: Gh = gh,
             # বাংলা (#2057): hold job নিজেই ব্যর্থ (label/comment লেখা হয়নি) → sync `hold:ci-failed` দিল, আর
             # Approve কিছুই ছাড়াতে পারত না। CI-র বাকি সব সবুজ, তাই owner-এর Approve এই ব্যর্থতাকেও ছাড়ায়।
             _delete_label(api, repo, number, CI_FAILED)
-            action = "wake_rank1" if waker(repo) else "await_queue"
+            action = "queue_sync" if not wake else ("wake_rank1" if waker(repo) else "await_queue")
             api("-X", "POST", f"repos/{repo}/issues/{number}/comments", check=False, payload={
                 "body": f"✅ @{reviewer} (org owner) Approve করেছেন — owner-hold publication ব্যর্থ হয়েছিল (CI বাকি সব সবুজ); "
                         f"hold:ci-failed উঠল, PR queue-তে ফিরল (`{action}`)।"})
             return {"released": True, "action": action, "reason": "hold_publication_failed"}
-        return {"released": False, "reason": "no_owner_hold"}
+        if not _drop_ai_value_hold(repo, number, pr, api):
+            return {"released": False, "reason": "no_owner_hold"}
+        action = "queue_sync" if not wake else ("wake_rank1" if waker(repo) else "await_queue")
+        api("-X", "POST", f"repos/{repo}/issues/{number}/comments", check=False, payload={
+            "body": f"✅ @{reviewer} (org owner) Approve করেছেন — AI low-value hold উঠল, PR queue-তে ফিরল (`{action}`)।"})
+        return {"released": True, "action": action, "reason": "ai_low_value_override"}
     _delete_label(api, repo, number, NEEDS_OWNER_REVIEW)
+    _drop_ai_value_hold(repo, number, pr, api)  # বাংলা: একই Approve দুই hold-ই ছাড়ে
     # বাংলা (মালিকের নিয়ম, ২০২৬-১২-১০): CI pass করা PR approval বা rank-এর অপেক্ষায় থাকলে Rank 1 না হওয়া পর্যন্ত
     # কোনো rerun নয়। তাই এখানে সরাসরি rerun/update নয় — শুধু Rank-1 waker: এই PR এখন আসল Rank-1 হলে
     # base পুরোনো → update-branch (full CI), base বর্তমান → শুধু landing job; Rank-1 না হলে কিছুই নয়, পরে
     # `queue:rank-1` label পেলে labeled-wake (queue_landing_hold) শুধু landing চালায়।
-    action = "wake_rank1" if waker(repo) else "await_queue"
+    action = "queue_sync" if not wake else ("wake_rank1" if waker(repo) else "await_queue")
     api("-X", "POST", f"repos/{repo}/issues/{number}/comments", check=False, payload={
         "body": f"✅ @{reviewer} (org owner) Approve করেছেন — admin hold উঠল, PR queue-তে ফিরল (`{action}`)।"})
     return {"released": True, "action": action}
 
 
+def _drop_ai_value_hold(repo: str, number: int, pr: dict, api: Gh) -> bool:
+    """বাংলা (owner, ১২-১১): AI উপকার <৪০-এর hold — owner Approve = override (একই diff-এ AI আর দেয় না)।
+
+    শুধু মার্কার `ai:low-value` থাকলে (= AI-র দেওয়া) `hold:needs-fix` সরে; মানুষের দেওয়া hold অক্ষত।
+    """
+    try:
+        from . import ai_value_hold as value_hold
+    except ImportError:
+        import ai_value_hold as value_hold  # type: ignore[no-redef]
+    if value_hold.MARKER_LABEL not in _labels(pr):
+        return False
+    _delete_label(api, repo, number, value_hold.MARKER_LABEL)
+    _delete_label(api, repo, number, value_hold.LABEL)
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["hold", "bundle", "approved", "precheck"])
+    parser.add_argument("command", choices=["hold", "bundle", "approved", "precheck", "reconcile"])
     parser.add_argument("--repo", default=os.getenv("GITHUB_REPOSITORY", guard.REPO))
     parser.add_argument("--pr", type=int)
     parser.add_argument("--reviewer", default=os.getenv("REVIEWER", ""))
     parser.add_argument("--no-bundle", action="store_true", help="hold only (fallback-token retry: no bundle push)")
+    parser.add_argument("--no-wake", action="store_true",
+                        help="approved: release only; the locked queue-sync job wakes Rank-1")
+    parser.add_argument("--wake", action="store_true", help="reconcile: always run the Rank-1 waker")
     args = parser.parse_args(argv)
     if args.command == "bundle":
         print(json.dumps(bundle(args.repo)))
+        return 0
+    if args.command == "reconcile":
+        try:  # বাংলা: আলাদা module (source-size budget); lazy import — চক্র নয়
+            from .owner_approval_reconcile import reconcile
+        except ImportError:
+            from owner_approval_reconcile import reconcile  # type: ignore[no-redef]
+        print(json.dumps(reconcile(args.repo, wake=args.wake)))
         return 0
     if not args.pr:
         parser.error("--pr is required")
@@ -389,7 +430,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(json.dumps(result))
         return 0
-    print(json.dumps(approved(args.repo, args.pr, args.reviewer)))
+    print(json.dumps(approved(args.repo, args.pr, args.reviewer, wake=not args.no_wake)))
     return 0
 
 

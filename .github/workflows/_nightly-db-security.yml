@@ -37,7 +37,6 @@ permissions:
 
 env:
   NODE_VERSION: '24'
-  PYTHON_VERSION: '3.12'
 
 jobs:
   db-schema-contract:
@@ -67,9 +66,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 (v7.0.0)
+        uses: ./.github/actions/python-setup
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
+          checkout: false
       - name: Install read-only DB deps
         run: pip install --quiet psycopg2-binary pyyaml
       - name: Run live schema contract check (read-only)
@@ -114,9 +113,9 @@ jobs:
           persist-credentials: false
 
       - name: Setup Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 (v7.0.0)
+        uses: ./.github/actions/python-setup
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
+          checkout: false
 
       # বাংলা মন্তব্য (Tier-1/plan): আগে pgBouncer হেলথ CI-তে ছিল না — শুধু
       # SLO ডকে 'Supabase dashboard দেখো' লেখা ছিল। এখন /health/ready +
@@ -199,9 +198,9 @@ jobs:
     steps:
     - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
     - name: Setup Python
-      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      uses: ./.github/actions/python-setup
       with:
-        python-version: '3.12'
+        checkout: false
     - name: Install guard dependencies
       # বাংলা মন্তব্য (#1608): real SAST scan tool-missing skip হতে পারবে না।
       # import-linter: import_contract_guard (#1874) রোস্টারে fail-closed — না থাকলে
@@ -298,9 +297,9 @@ jobs:
     steps:
     - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
     - name: Setup Python
-      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      uses: ./.github/actions/python-setup
       with:
-        python-version: '3.12'
+        checkout: false
     - name: Run silent error detector (regression gate)
       run: "python3 scripts/ops/detect_silent_errors.py \\\n  --scan-dirs core gateway browser studio infrastructure scripts \\\n  --baseline scripts/ops/silent_errors_baseline.json\
         \ \\\n  --fail-on high \\\n  --json silent_errors_report.json \\\n  --markdown silent_errors_summary.md\n"
@@ -364,14 +363,28 @@ jobs:
           fail_action: true # ⚠️ blocking gate
           artifact_name: zap-full-scan
 
-      - name: ZAP API scan (OpenAPI spec 🎯 auth endpoints)
+      # বাংলা (#2080 Phase 3): আগে একটাই হাতে-রাখা `core/API-swagger.yaml` ছিল —
+      # ৩২৭ operation, যার ৪০টি ডেড পাথ। এখন স্পেক **কোড থেকে উৎপন্ন** এবং দুই ইঞ্জিনের
+      # জন্য আলাদা (`scripts/ci/openapi_spec_parity_guard.py` দুটোই পাহারায়), তাই
+      # স্ক্যানও দুই ভাগে: gateway (পাবলিক গেটওয়ে) আর core (প্রাইমারি API)।
+      # `-O` = host override; স্পেকের `servers` ইতিমধ্যে সঠিক ঠিকানা বহন করে।
+      - name: ZAP API scan — gateway spec
         uses: zaproxy/action-api-scan@472970930c47c2e1a7394c6b62c83b5f8e6b479a
         with:
-          target: core/API-swagger.yaml
+          target: gateway/openapi.json
           format: openapi
           cmd_options: '-O ${{ env.ZAP_TARGET }}'
           fail_action: true # ⚠️ blocking gate
-          artifact_name: zap-api-scan
+          artifact_name: zap-api-scan-gateway
+
+      - name: ZAP API scan — core spec
+        uses: zaproxy/action-api-scan@472970930c47c2e1a7394c6b62c83b5f8e6b479a
+        with:
+          target: core/openapi.json
+          format: openapi
+          cmd_options: '-O ${{ env.ZAP_TARGET }}'
+          fail_action: true # ⚠️ blocking gate
+          artifact_name: zap-api-scan-core
 
       - name: Upload ZAP reports (always)
         if: always()
@@ -500,9 +513,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
         if: steps.check_studio.outputs.present == 'true'
         working-directory: studio
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: '3.12'
+          checkout: false
       - run: pipx install poetry
       - name: Run Dependency Health Checker
         run: python scripts/security/check_dependencies.py

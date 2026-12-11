@@ -80,6 +80,12 @@ def load_queue(path: str = QUEUE_PATH) -> list[dict]:
         return yaml.safe_load(stream)["queue"] or []
 
 
+try:  # বাংলা: AI title-tag ছাঁটা squash subject; module না থাকলে (trusted-base rollout) আগের মতো GitHub default
+    from pr_title_tag import squash_subject_args as _squash_subject_args
+except ImportError:  # pragma: no cover - rollout bridge
+    def _squash_subject_args(title: object, pr: int) -> list[str]:
+        return []
+
 try:
     from pr_github_status_labels import ci_failure_state, derive_github_status_labels, gating_checks
     from pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
@@ -762,6 +768,23 @@ def _disjoint_parallel_allowed(
     return False, ""
 
 
+def _follower_evidence_current(repo: str, pr_num: int, sha: str) -> tuple[bool, str]:
+    """বাংলা (#2094 F): strict protection নেই — CLEAN মানে up-to-date নয়। follower-এর সবুজ প্রমাণ এখনকার main-এর
+    বিপরীতে বৈধ কিনা base_refresh_reuse-এর একই `classify()` নিয়মে; অপ্রমাণিত = drain নয় (Rank-1 landing পথ)।"""
+    from base_refresh_reuse import evidence_current
+
+    def api(endpoint: str) -> Any:
+        return json.loads(_gh(["api", endpoint], attempts=3))
+
+    full = f"Supremeai-bd/{repo}"
+    try:
+        main_sha = str(api(f"repos/{full}/git/ref/heads/main")["object"]["sha"])
+    except Exception as exc:  # noqa: BLE001 - main অজানা = প্রমাণ নেই
+        return False, f"main_unknown:{type(exc).__name__}"
+    verdict = evidence_current(full, pr_num, sha, main_sha, api=api)
+    return bool(verdict.get("current")), str(verdict.get("reason") or "")
+
+
 def drain_follower_prs(
     entries: list[dict[str, Any]],
     repo: str,
@@ -796,7 +819,7 @@ def drain_follower_prs(
                 [
                     "gh", "pr", "view", str(pr_num),
                     "--repo", f"Supremeai-bd/{repo}",
-                    "--json", "headRefOid,isDraft,mergeable,mergeStateStatus,files,statusCheckRollup",
+                    "--json", "headRefOid,isDraft,mergeable,mergeStateStatus,files,statusCheckRollup,title",
                 ],
                 text=True,
                 stderr=subprocess.DEVNULL,
@@ -829,6 +852,11 @@ def drain_follower_prs(
             for c in checks
         )
         if merge_state == "CLEAN" and sha and checks and not has_in_progress and verified_ok:
+            current, why = _follower_evidence_current(repo, pr_num, sha)
+            if not current:
+                print(f"::notice::Follower auto-drain: {repo}#{pr_num} সবুজ প্রমাণ এখনকার main-এ অপ্রমাণিত ({why}) — "
+                      "drain নয়; নিজের Rank-1 landing পথে যাবে।")
+                continue
             if dry:
                 merged.append(pr_num)
                 continue
@@ -838,6 +866,7 @@ def drain_follower_prs(
                     "--repo", f"Supremeai-bd/{repo}",
                     "--squash", "--delete-branch",
                     "--match-head-commit", sha,
+                    *_squash_subject_args(info.get("title"), pr_num),  # বাংলা: `[AI MERGE 87%]` main-এ নয় (#2133)
                 ],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
@@ -951,6 +980,47 @@ def build_flight_deck(entries: list[dict[str, Any]], candidate_files: set[str]) 
     return deck
 
 
+def auto_approve_action_required(repo: str = "Supremeai-bd/supremeai") -> int:
+    """(#1411) খোলা PR-গুলোর `action_required` workflow run স্বয়ংক্রিয়ভাবে 'Approve and run'।
+
+    বাংলা: first-time workflow-চালনায় ম্যানুয়াল অনুমোদনের অপেক্ষায় PR আটকে থাকত — এই ধাপ
+    head_sha দিয়ে প্রতিটি খোলা PR-এর runs তালিকা করে `conclusion == "action_required"` হলে
+    Approve API ডাকে (বিদ্যমান `_gh`/workflow GH_TOKEN পথ — নতুন secret surface নয়)।
+
+    Non-fatal চুক্তি: gh/নেটওয়ার্ক/API ব্যর্থতা লগ হয়, sync থামে না ('never stall')।
+    ফেরত: সফলভাবে অনুমোদিত run-সংখ্যা।
+    """
+    approved = 0
+    try:
+        prs = json.loads(_gh(["api", f"repos/{repo}/pulls?state=open&per_page=100"]))
+    except (subprocess.SubprocessError, ValueError, OSError) as exc:
+        print(f"auto-approve: PR list unavailable, skipping ({exc.__class__.__name__})")
+        return 0
+    for pr in prs:
+        num, sha = pr.get("number"), (pr.get("head") or {}).get("sha")
+        if not num or not sha:
+            continue
+        try:
+            payload = json.loads(_gh([
+                "api", f"repos/{repo}/actions/runs?head_sha={sha}&per_page=100",
+            ]))
+            runs = payload.get("workflow_runs") or []
+        except (subprocess.SubprocessError, ValueError, OSError) as exc:
+            print(f"auto-approve: runs list failed for PR #{num} ({exc.__class__.__name__})")
+            continue
+        for run in runs:
+            if run.get("conclusion") != "action_required":
+                continue
+            run_id = run.get("id")
+            try:
+                _gh(["api", "-X", "POST", f"repos/{repo}/actions/runs/{run_id}/approve"])
+                approved += 1
+                print(f"auto-approve: run {run_id} approved (PR #{num})")
+            except subprocess.SubprocessError as exc:
+                print(f"auto-approve: approve failed for run {run_id} (PR #{num}): {exc}")
+    return approved
+
+
 def recover_stale_ci(repo: str, dry: bool = False) -> int:
     """বাংলা: failed PR-কে main দিই, green/approval নয়; unknown ও manual hold অপরিবর্তিত।"""
     target = f"Supremeai-bd/{repo}"
@@ -1018,6 +1088,8 @@ def clear_push_holds(pr: int, repo: str) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--recover-stale-ci", action="store_true")
+    parser.add_argument("--auto-approve-action-required", action="store_true",
+                        help="(#1411) খোলা PR-গুলোর action_required workflow run auto-approve — non-fatal")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--no-reconcile", action="store_true")
     parser.add_argument("--live-queue", action="store_true")
@@ -1052,6 +1124,10 @@ def main() -> int:
         parser.error("--sync-after-check requires --check-pr")
     if args.clear_recovery_labels is not None:
         return clear_push_holds(args.clear_recovery_labels, args.repo)
+    if args.auto_approve_action_required:
+        # বাংলা (#1411): sync-এর আগেই approve — অনুমোদিত run-গুলো এই পাসেই পুনঃচালু হয়।
+        approved = auto_approve_action_required(f"Supremeai-bd/{args.repo}")
+        print(f"auto-approve: {approved} action_required run(s) approved")
     if args.recover_stale_ci:
         if args.repo not in KNOWN_REPOS:
             parser.error("unknown recovery repo")

@@ -62,7 +62,6 @@ permissions:
 
 env:
   NODE_VERSION: '24'
-  PYTHON_VERSION: '3.12'
 
 jobs:
   rate-limit-trend:
@@ -221,9 +220,9 @@ jobs:
           persist-credentials: false
       # বাংলা মন্তব্য (exception): main checkout-এর action সংস্করণ workflow branch-এর
       # থেকে পুরোনো হতে পারে; ref ও credential behavior বদলানো যাবে না।
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: ./.github/actions/python-setup
         with:
-          python-version: ${{ env.PYTHON_VERSION }}
+          checkout: false
       - name: Offline lifecycle contracts (stdlib only)
         run: python -m unittest discover -s tests/ci -p test_issue_lifecycle.py -v
       - name: Reconcile authoritative state (both repos use this implementation)
@@ -297,7 +296,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/python-setup
         with:
-          python-version: '3.12'
           checkout: "false"
       - name: Install pinned verifier dependencies
         run: |
@@ -555,9 +553,9 @@ jobs:
           pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
           fallback_token: ${{ github.token }}
       - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 (v7.0.0)
+        uses: ./.github/actions/python-setup
         with:
-          python-version: "3.12"
+          checkout: false
 
       # বাংলা: workflow-run purge এখন unified-pipeline.yml-এর `cleanup-pipeline-logs` job-এ (TelDrive
       # archive-before-delete, success সংরক্ষিত) — দুই janitor-এর বিরোধী নীতি এড়াতে এখান থেকে সরানো।
