@@ -78,6 +78,23 @@ def select_impacted_tests(changed: set[str], repo_root: Path = _REPO_ROOT) -> li
     return sorted(selected)
 
 
+def _git(*argv: str) -> bool:
+    try:
+        return subprocess.run(  # nosec B603 B607 - static git invocation
+            ["git", *argv], capture_output=True, text=True, timeout=60, check=False, cwd=_REPO_ROOT,
+        ).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def _ensure_ref(ref: str) -> bool:
+    """বাংলা: ref না থাকলে shallow clone একধাপ গভীর করে আবার দেখে (actions/checkout depth 1)।"""
+    probe = ("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+    if _git(*probe):
+        return True
+    return _git("fetch", "--deepen=1", "--no-tags", "--quiet", "origin") and _git(*probe)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="advisory fast-preflight (Phase 6, experimental)")
     parser.add_argument("--changed-since", default="HEAD")
@@ -86,6 +103,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pytest-cmd", default=f"{sys.executable} -m pytest")
     args = parser.parse_args(argv)
 
+    if not _ensure_ref(args.changed_since):
+        # বাংলা: shallow checkout-এ (nightly, depth 1) `HEAD~1` নেই — advisory ধাপ, তাই error নয়, সৎ notice।
+        print(f"::notice::{args.changed_since} is not in this (shallow) checkout — advisory preflight skipped.")
+        return 0
     try:
         diff = subprocess.run(  # nosec B603 B607 - static git invocation
             ["git", "diff", "--name-only", "--diff-filter=ACMR", args.changed_since],

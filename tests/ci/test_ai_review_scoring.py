@@ -68,7 +68,7 @@ def test_review_pr_skips_the_llm_when_only_ci_changed(monkeypatch):
     monkeypatch.setattr(review, "ci_status", lambda *a: infra)
     monkeypatch.setattr(review, "bot_comments", lambda repo, pr: [{"id": 1, "body": f"{review.MARKER}\n{stored}"}])
     monkeypatch.setattr(review, "revert_signals", lambda *a: {})
-    monkeypatch.setattr(review, "ask_llm", lambda *a: (_ for _ in ()).throw(AssertionError("LLM called")))
+    monkeypatch.setattr(review, "ask_llm", lambda *a, **k: (_ for _ in ()).throw(AssertionError("LLM called")))
     sent = []
     monkeypatch.setattr(review, "upsert_comment", lambda repo, pr, body, mine: sent.append(body) or "updated")
     monkeypatch.setattr(review, "update_title", lambda *a: None)
