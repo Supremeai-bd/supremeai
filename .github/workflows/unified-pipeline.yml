@@ -1053,11 +1053,23 @@ jobs:
           python scripts/ci/advisory_fast_preflight.py --changed-since "origin/${{ github.base_ref || 'main' }}" \
             --budget 30 --write-report /tmp/preflight-report.json
 
+      # বাংলা (#2139, মাপা: run 48688624477 attempt 1 **ও** 2 দুবারই ৯০০s-এ cancelled):
+      # job-ceiling ১৫ মিনিট, অথচ `--timeout=90` **প্রতি টেস্টে** — ১৫৫৪ টেস্টে worst
+      # case ~৩৮ ঘণ্টা। ফলে একটি টেস্ট ব্লক করলে GitHub নিজেই ৯০০s-এ job কেটে দেয়,
+      # pytest কোনোদিন বলে না কোন টেস্টে আটকেছে, coverage JSON-ও লেখে না (পরের
+      # গেটটি তখন মিথ্যা কারণ "no coverage" দেখায়)। `run_pytest_budgeted.py` সেই
+      # দেয়াল job-ceiling-এর **ভেতরে** নামায়: soft deadline-এ faulthandler ডাম্প
+      # (আসল টেস্টের নাম), hard deadline-এ SIGKILL, আর /tmp/pr-battery-status.json
+      # লেখে। বাজেট ৪৮০s — স্বাভাবিক রান মাপা ৯১–২২৫s, তাই নিরাপদ।
       - name: Run Full Unit & Component Guard Battery
         if: matrix.shard == 'battery'
         run: |
           echo "Running the isolated GitHub Ubuntu verification battery (Priority 3)..."
-          python -m pytest "@config/ci/pr-battery.args" -n auto --dist worksteal \
+          python scripts/ci/run_pytest_budgeted.py \
+            --budget-seconds 480 \
+            --status-json /tmp/pr-battery-status.json \
+            --coverage-json /tmp/pr-coverage.json -- \
+            "@config/ci/pr-battery.args" -n auto --dist worksteal \
             --cov=core --cov-config=core/.coveragerc --cov-report= --cov-report=json:/tmp/pr-coverage.json
 
       # বাংলা (অডিট ২০২৬-১২-০৯, P1-৬): আগে `--cov` শুধু nightly-তে চলত, তাই কভারেজ
@@ -1071,8 +1083,13 @@ jobs:
         if: always() && matrix.shard == 'battery'
         run: |
           set -uo pipefail
+          # বাংলা (#2139): ফাইল না থাকলে আগে সবসময় "the battery step did not produce
+          # coverage" বলা হতো — অথচ মাপা হয়েছে, job-ceiling-এ কাটা পড়লে (অথবা
+          # deadline-guard থামালে) coverage কোনোদিন লেখা হয় না; আসল কারণ hang।
+          # এখন debug/status ফাইল থাকলে আসল কারণ ছাপি, নাহলে পুরনো বার্তাই।
           if [ ! -f /tmp/pr-coverage.json ]; then
-            echo "::error::no /tmp/pr-coverage.json — the battery step did not produce coverage"
+            echo "::error::no /tmp/pr-coverage.json — the battery produced no coverage"
+            python scripts/ci/battery_status_summary.py /tmp/pr-battery-status.json || true
             exit 1
           fi
           python scripts/ci/coverage_quality_gate.py /tmp/pr-coverage.json scripts/ci/coverage_policy.yaml \
@@ -1149,7 +1166,12 @@ jobs:
       - name: Run Full Unit & Component Guard Battery
         run: |
           echo "EMERGENCY: Render quota exhausted. Running heavy battery on GitHub Ubuntu (Priority 4)..."
-          python -m pytest "@config/ci/pr-battery.args"
+          # বাংলা (#2139): এই লেনে coverage নেই, তাই job-ceiling ১৫ মিনিটেই একমাত্র
+          # দেয়াল — deadline-guard সেটির ভেতরে রেখে হ্যাং-এর আসল টেস্টের নাম পাই।
+          python scripts/ci/run_pytest_budgeted.py \
+            --budget-seconds 480 \
+            --status-json /tmp/pr-battery-status.json -- \
+            "@config/ci/pr-battery.args"
 
       # বাংলা (Task 9 Phase 0, issue #1872): local tier-এর একই Phase 0 গার্ড (emergency)।
       - name: Import-time ratchet + contract fuzz (Phase 0)
