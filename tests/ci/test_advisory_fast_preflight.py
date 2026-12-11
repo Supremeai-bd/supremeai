@@ -60,3 +60,23 @@ def test_main_is_advisory_zero_even_with_failures(monkeypatch, tmp_path):
     assert data["budget_s"] == 25
     assert data["note"].startswith("advisory only")
     assert "outcome" in data
+
+
+def test_missing_base_in_shallow_checkout_is_a_notice_not_an_error(monkeypatch, capsys):
+    """বাংলা: nightly-র depth-1 checkout-এ `HEAD~1` নেই — আগে `::error::git diff failed` (মিথ্যা লাল annotation)।"""
+    calls = []
+
+    def fake_git(*argv):
+        calls.append(argv[0])
+        return False  # বাংলা: ref নেই, deepen-ও ব্যর্থ
+    monkeypatch.setattr(pf, "_git", fake_git)
+    assert pf.main(["--changed-since", "HEAD~1"]) == 0
+    out = capsys.readouterr().out
+    assert "::error::" not in out and "::notice::" in out
+    assert calls == ["rev-parse", "fetch"]
+
+
+def test_shallow_checkout_is_deepened_once_then_the_ref_resolves(monkeypatch):
+    answers = iter([False, True, True])
+    monkeypatch.setattr(pf, "_git", lambda *argv: next(answers))
+    assert pf._ensure_ref("HEAD~1") is True

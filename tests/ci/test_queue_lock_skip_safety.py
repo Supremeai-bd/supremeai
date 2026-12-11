@@ -63,3 +63,19 @@ def test_skip_unsafe_or_drifted_locks_are_rejected():
         active_lock("other", good)
     # শর্তহীন job সবসময় চলে — সরল lock বৈধ।
     assert active_lock("j", {"concurrency": {"group": QUEUE_LOCK, "cancel-in-progress": False}}) == (QUEUE_LOCK, False)
+
+
+def test_no_workflow_uses_a_status_function_in_concurrency():
+    """বাংলা (২০২৬-১২-১১): `always()` concurrency-তে → GitHub পুরো ফাইল বাতিল করে (pr-queue-controller ৩ ঘণ্টা মৃত ছিল)।"""
+    from queue_lock_support import STATUS_FN
+
+    bad = []
+    for path in sorted(WORKFLOWS.glob("*.y*ml")):
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        scopes = [("<top>", data.get("concurrency"))] + [
+            (job_id, (job or {}).get("concurrency")) for job_id, job in (data.get("jobs") or {}).items()]
+        for job_id, conc in scopes:
+            group = conc.get("group") if isinstance(conc, dict) else conc
+            if group and STATUS_FN.search(str(group)):
+                bad.append(f"{path.name}:{job_id}")
+    assert not bad, bad
