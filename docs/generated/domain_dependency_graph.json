@@ -62,7 +62,7 @@
     {
       "evidence": [
         {
-          "line": 71,
+          "line": 95,
           "path": "scripts/ci/sync_pr_queue_labels.py"
         }
       ],
