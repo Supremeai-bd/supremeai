@@ -1726,7 +1726,14 @@ jobs:
             fi
             exit "$rc"
           fi
-          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch --match-head-commit "$EXPECTED_HEAD_SHA" 2>&1 | tee -a "${{ runner.temp }}/recheck-output.log"
+          # বাংলা (AI panel): PR title-এর শেষের `[AI MERGE 87%]` tag শুধু admin-এর জন্য — squash commit-এ নয়।
+          pr_title=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq .title \
+            | sed -E 's/[[:space:]]*\[AI (MERGE|REVIEW|CHANGES|CLOSE)( [0-9]{1,3}%)?\][[:space:]]*$//') || pr_title=""
+          subject_args=()
+          if [ -n "$pr_title" ]; then
+            subject_args=(--subject "$pr_title (#$PR_NUMBER)")
+          fi
+          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch --match-head-commit "$EXPECTED_HEAD_SHA" "${subject_args[@]}" 2>&1 | tee -a "${{ runner.temp }}/recheck-output.log"
 
   codeql:
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]

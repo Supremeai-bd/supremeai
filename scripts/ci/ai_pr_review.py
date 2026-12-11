@@ -34,6 +34,7 @@ if __package__ in (None, ""):
     import _repo_bootstrap  # noqa: F401
 else:
     from scripts.ci import _repo_bootstrap  # noqa: F401
+from scripts.ci import ai_review_panel as panel  # noqa: E402
 from scripts.ci import ai_semantic_pr_verifier as verifier  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -51,7 +52,10 @@ DEFAULT_POLICY: dict[str, Any] = {
     "max_llm_attempts": 8,
     "revert_window_days": 30,
     "resurrect_window_days": 30,
+    "panel_size": 3,  # বাংলা: আলাদা model-এর reviewer সংখ্যা (ai_review_panel.py); 1 = আগের একক review
+    "title_confidence": True,  # বাংলা: PR title-এর শেষে `[AI MERGE 87%]` — admin তালিকা থেকেই দেখেন
 }
+TITLE_TAG = re.compile(r"\s*\[AI (?:MERGE|REVIEW|CHANGES|CLOSE)(?: \d{1,3}%)?\]\s*$")
 LABELS_BN = {
     "MERGE": "✅ Merge-যোগ্য মনে হচ্ছে",
     "REVIEW": "🔎 মনোযোগ দিয়ে দেখে সিদ্ধান্ত নিন",
@@ -233,19 +237,10 @@ def build_prompt(meta: dict, files: list[dict], diff: str, signals: dict, pol: d
 def ask_llm(prompt: str, pol: dict,
             providers: list[dict[str, str]] | None = None,
             call: Callable[[dict[str, str], str], str | None] = verifier.call_llm_provider) -> tuple[dict | None, str]:
+    # বাংলা: আলাদা model-এর panel (ai_review_panel.py) — সংখ্যাগরিষ্ঠ রায়, ভিন্নমতে কঠোরতর, সম্মতি-ভিত্তিক আস্থা।
     pool = verifier._get_api_providers() if providers is None else providers
-    excluded = verifier._excluded_models()
-    attempts = 0
-    for provider in pool:
-        if provider.get("model") in excluded:
-            continue
-        if attempts >= int(pol["max_llm_attempts"]):
-            break
-        attempts += 1
-        parsed = verifier.parse_llm_verdict(call(provider, prompt))
-        if isinstance(parsed, dict) and str(parsed.get("recommendation", "")).upper() in RECOMMENDATIONS:
-            return parsed, f"{provider.get('name')}/{provider.get('model')}"
-    return None, ""
+    votes = panel.ask_panel(prompt, pol, pool, verifier._excluded_models(), call, verifier.parse_llm_verdict)
+    return panel.aggregate(votes), ", ".join(model for _, model in votes)
 
 
 def sanitize(value: Any, limit: int = 400) -> str:
@@ -302,6 +297,7 @@ def render(review: dict | None, final: dict, signals: dict, meta: dict, model: s
             lines.append(f"**Close-এর কারণ:** {sanitize(review.get('close_reason_bn'))}")
         if isinstance(conf, (int, float)):
             lines.append(f"**আস্থা:** {float(conf):.0%}")
+        lines += panel.panel_lines(review, sanitize)
     for risk in final["risks"]:
         lines.append(f"- `{sanitize(risk.get('severity'), 10)}` `{sanitize(risk.get('file'), 160)}` — "
                      f"{sanitize(risk.get('issue_bn'), 240)}")
@@ -343,6 +339,27 @@ def upsert_comment(repo: str, pr: int, body: str, mine: list[dict]) -> str:
     return "updated" if mine else "created"
 
 
+def titled(title: str, final: dict, review: dict | None) -> str:
+    """বাংলা: PR title-এর শেষে `[AI <রায়> <আস্থা>%]` (পুরোনো tag বদলে) — conventional prefix অক্ষত থাকে।
+    squash commit-এ tag যায় না: merge step title থেকে একই tag ছেঁটে `--subject` দেয়।"""
+    base = TITLE_TAG.sub("", str(title or "")).rstrip()
+    conf = (review or {}).get("confidence")
+    if not isinstance(conf, (int, float)):
+        return base  # বাংলা: LLM রায় নেই → পুরোনো (এখন অসত্য) tag সরাও, নতুন নয়
+    return f"{base} [AI {final['recommendation']} {round(float(conf) * 100)}%]"
+
+
+def update_title(repo: str, pr: int, meta: dict, final: dict, review: dict | None) -> None:
+    new = titled(str(meta.get("title") or ""), final, review)
+    if new and new != meta.get("title"):
+        res = subprocess.run(  # nosec B603 B607 - static list-argv gh invocation, shell=False
+            ["gh", "api", "-X", "PATCH", f"repos/{repo}/pulls/{pr}", "--input", "-"],
+            input=json.dumps({"title": new}), capture_output=True, text=True, check=False,
+            env=verifier._subprocess_env())
+        if res.returncode != 0:
+            print(f"::warning::AI title tag skipped (rc={res.returncode})")
+
+
 def review_pr(repo: str, pr: int, dry_run: bool, pol: dict, cwd: Path) -> str:
     meta, files = fetch_pr(repo, pr)
     names = [str(f.get("filename")) for f in files] + [str(f["previous_filename"]) for f in files
@@ -367,8 +384,12 @@ def review_pr(repo: str, pr: int, dry_run: bool, pol: dict, cwd: Path) -> str:
             fh.write(body.replace(MARKER, "") + "\n")
     if dry_run:
         print(body)
+        print(f"title: {titled(str(meta.get('title') or ''), final, review)}")
         return "dry-run"
-    return upsert_comment(repo, pr, body, mine)
+    outcome = upsert_comment(repo, pr, body, mine)
+    if pol.get("title_confidence", True):
+        update_title(repo, pr, meta, final, review)  # বাংলা: কমেন্টের পরে — title ব্যর্থ হলেও review থাকে
+    return outcome
 
 
 def main(argv: list[str] | None = None) -> int:
