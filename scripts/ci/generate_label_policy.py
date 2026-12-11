@@ -132,6 +132,17 @@ def validate_ssot(data: dict) -> None:
         elif "*" in name:
             raise SsotError(f"{name}: wildcard labels must set value: true")
 
+    # বাংলা: intake-এর প্রাথমিক claim-লেবেল SSOT-এই চিহ্নিত; মৃত/মানব/সুরক্ষিত নাম লেখা নিষিদ্ধ।
+    intake = [entry for entry in labels if entry.get("issue_intake_pass") is True]
+    if any(not isinstance(entry.get("issue_intake_pass", False), bool) for entry in labels):
+        raise SsotError("issue_intake_pass must be a boolean")
+    if len(intake) != 1:
+        raise SsotError("exactly one issue_intake_pass label is required")
+    entry = intake[0]
+    if (entry["axis"] != "claim" or entry["lifecycle"] != "live"
+            or entry.get("owner") != "ci" or entry.get("protected") or entry.get("value")):
+        raise SsotError("issue_intake_pass must be a live, unprotected CI claim label")
+
     aliases = data.get("aliases") or {}
     for source, target in aliases.items():
         if target not in declared:
@@ -283,6 +294,7 @@ def build_policy(data: dict) -> dict:
         lifecycle[entry["name"]] = record
 
     return {
+        "issue_intake_pass": sorted(entry["name"] for entry in labels if entry.get("issue_intake_pass")),
         "version": POLICY_VERSION,
         "generated_from": "config/labels.yml",
         "canonical_color": data.get("canonical_color", "d4c5f9"),
