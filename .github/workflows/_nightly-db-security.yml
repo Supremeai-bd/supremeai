@@ -363,14 +363,28 @@ jobs:
           fail_action: true # ⚠️ blocking gate
           artifact_name: zap-full-scan
 
-      - name: ZAP API scan (OpenAPI spec 🎯 auth endpoints)
+      # বাংলা (#2080 Phase 3): আগে একটাই হাতে-রাখা `core/API-swagger.yaml` ছিল —
+      # ৩২৭ operation, যার ৪০টি ডেড পাথ। এখন স্পেক **কোড থেকে উৎপন্ন** এবং দুই ইঞ্জিনের
+      # জন্য আলাদা (`scripts/ci/openapi_spec_parity_guard.py` দুটোই পাহারায়), তাই
+      # স্ক্যানও দুই ভাগে: gateway (পাবলিক গেটওয়ে) আর core (প্রাইমারি API)।
+      # `-O` = host override; স্পেকের `servers` ইতিমধ্যে সঠিক ঠিকানা বহন করে।
+      - name: ZAP API scan — gateway spec
         uses: zaproxy/action-api-scan@472970930c47c2e1a7394c6b62c83b5f8e6b479a
         with:
-          target: core/API-swagger.yaml
+          target: gateway/openapi.json
           format: openapi
           cmd_options: '-O ${{ env.ZAP_TARGET }}'
           fail_action: true # ⚠️ blocking gate
-          artifact_name: zap-api-scan
+          artifact_name: zap-api-scan-gateway
+
+      - name: ZAP API scan — core spec
+        uses: zaproxy/action-api-scan@472970930c47c2e1a7394c6b62c83b5f8e6b479a
+        with:
+          target: core/openapi.json
+          format: openapi
+          cmd_options: '-O ${{ env.ZAP_TARGET }}'
+          fail_action: true # ⚠️ blocking gate
+          artifact_name: zap-api-scan-core
 
       - name: Upload ZAP reports (always)
         if: always()

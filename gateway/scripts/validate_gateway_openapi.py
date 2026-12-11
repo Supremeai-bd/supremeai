@@ -52,7 +52,13 @@ def build_schema() -> dict:
         rate_limit_max_requests=10,
     )
     app = create_app(config)
-    return get_openapi(title=app.title, version=app.version, routes=app.routes)
+    schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
+    # বাংলা (#2080 Phase 3): ঠিকানা `config/service_registry.yaml` থেকে — `get_openapi()`
+    # নিজে `servers` লেখে না, ফলে ZAP-এর মতো স্ক্যানার জানে না কোথায় আঘাত করতে হবে।
+    sys.path.insert(0, str(ROOT / "scripts/ci"))
+    from openapi_servers import with_servers  # noqa: PLC0415
+
+    return with_servers(schema, "gateway")
 
 
 def operations(schema: dict) -> dict[tuple[str, str], str]:

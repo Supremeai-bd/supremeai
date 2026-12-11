@@ -22,6 +22,12 @@ FIRST_PARTY_PACKAGES = {
     # (standalone কপির সাথে হুবহু মিল রাখতে), আর guard সেগুলোকে অঘোষিত third-party
     # ভেবে ফেল করছিল।
     "hitl_pause", "persistent_profile",
+    # বাংলা (#2080 Phase 3): `scripts/ci/openapi_servers.py` — OpenAPI স্পেকের `servers`
+    # উৎপন্ন করে (`config/service_registry.yaml` থেকে)। দুটো জেনারেটর এটা flat নামেই
+    # আমদানি করে (`sys.path`-এ `scripts/ci` বসিয়ে), কারণ core স্ক্রিপ্ট থেকে
+    # `gateway.*` প্যাকেজ রিজলভ হয় না — আর দুটো আলাদা কপি রাখলে দুই স্পেকে দুই ঠিকানা
+    # লেখা হতে পারত, যেটা ঠিক যে বিভ্রান্তি এই ফাইলটা দূর করতে বানানো।
+    "openapi_servers",
 }
 
 #: distribution নাম → import নাম (PyPI মেটাডেটায় যেটা থাকে না)। একক-উৎস।

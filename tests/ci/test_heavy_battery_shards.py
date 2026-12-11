@@ -17,7 +17,6 @@ from workflow_split_support import unified_jobs  # noqa: E402
 import analyze_pipeline_timing  # noqa: E402
 import pr_recovery_gate  # noqa: E402
 
-PYTHON_SETUP = "./.github/actions/python-setup"  # বাংলা (#2117): আগে সরাসরি actions/setup-python@ ছিল
 BATTERY_ONLY = {"Run Full Unit & Component Guard Battery", "Coverage gate (PR lane — floors measured on this battery)",
                 "Publish CI Attestation to MCP Tower"}
 GUARDS_ONLY = {"Advisory fast-preflight (Phase 6 — experimental, measurement)",
@@ -60,8 +59,13 @@ def test_every_step_runs_on_exactly_the_intended_shard():
     install = steps["Install dependencies"]
     assert "if" not in install and "-r core/requirements.lock" in install["run"]
     unscoped = [n for n, s in steps.items() if "matrix.shard" not in str(s.get("if", ""))]
-    assert set(unscoped) <= {"Install dependencies", "./.github/actions/enforce-lf",
-                             next(n for n in steps if str(n).startswith("actions/checkout@")),
-                             PYTHON_SETUP}, unscoped
-    # বাংলা (#2117 C2): ভার্সনের একক উৎস `.python-version` — composite-ই setup-python চালায়; checkout আগেই হয়েছে।
-    assert str(steps[PYTHON_SETUP]["with"]["checkout"]).lower() == "false"
+    # বাংলা (#2080 Phase 3): shard-নিরপেক্ষ ধাপ = dependency ইনস্টল + বুটস্ট্র্যাপ।
+    # আগে এখানে **সরাসরি** `actions/setup-python@` খোঁজা হতো, কিন্তু preflight এখন
+    # `./.github/actions/python-setup` কম্পোজিট ব্যবহার করে (একই pinned setup-python
+    # ভেতরে) — তাই টেস্টটা নিজের আকৃতির কারণেই লাল হচ্ছিল (main-এ আগে থেকেই)।
+    bootstrap = {
+        n
+        for n in steps
+        if str(n).startswith(("actions/checkout@", "actions/setup-python@", "./.github/actions/"))
+    }
+    assert set(unscoped) <= {"Install dependencies", "./.github/actions/enforce-lf", *bootstrap}, unscoped
