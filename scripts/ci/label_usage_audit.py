@@ -184,7 +184,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        report = build_report(args.repo)
+        # বাংলা: "unused" শ্রেণি শুধু code-ref দিয়ে ঠিক হয় (`live` কখনো তা বদলায় না), তাই `--unused`
+        # গার্ড hermetic — gh/নেটওয়ার্ক লাগে না। আগে লাইভ-গণনা টানত, তাই token-হীন nightly রোস্টারে
+        # (`gh auth login` চাই) exit 2 দিয়ে প্রতি রাতে পুরো Guard Roster লাল করত।
+        offline = {} if args.unused and not args.json else None
+        report = build_report(args.repo, offline_counts=offline)
     except (RuntimeError, OSError) as exc:
         print(f"❌ {exc}", file=sys.stderr)
         return 2

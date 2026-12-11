@@ -148,15 +148,17 @@ def _references(text: str, names: Iterable[str]) -> str | None:
     return None
 
 
-def classify(pr_files: list[dict], main_files: list[dict], contents: dict[str, str | None]) -> tuple[bool, str]:
-    """বাংলা: (reuse?, কারণ)। `contents[path]` = PR-ফাইল head-এ / main-ফাইল নতুন base-এ (None = মুছে গেছে)।"""
+def classify(pr_files: list[dict], main_files: list[dict], contents: dict[str, str | None],
+             *, shared_rule: bool = True) -> tuple[bool, str]:
+    """বাংলা: (reuse?, কারণ)। `contents[path]` = PR-ফাইল head-এ / main-ফাইল নতুন base-এ (None = মুছে গেছে)।
+    `shared_rule=False` (failed_pr_retry): shared ফোল্ডার একা কারণ নয় — শুধু overlap/import/reference।"""
     try:
         pr_paths, main_paths = _paths(pr_files), _paths(main_files)
         if not main_paths:
             return True, "main_unchanged"
         if overlap := sorted(pr_paths & main_paths):
             return False, f"overlap:{overlap[0]}"
-        if shared := sorted(p for p in main_paths if is_shared(p)):
+        if shared_rule and (shared := sorted(p for p in main_paths if is_shared(p))):
             return False, f"shared:{shared[0]}"
         pr_modules = set().union(*(module_aliases(p) for p in pr_paths))
         main_modules = set().union(*(module_aliases(p) for p in main_paths))

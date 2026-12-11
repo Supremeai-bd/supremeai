@@ -247,7 +247,18 @@ def test_heavy_ci_jobs_discover_all_domains_and_enforce_coverage():
         assert test_path in roster
     for job in ("render-heavy-gate", "render-heavy-gate-fallback", "render-heavy-gate-emergency"):
         scripts = [step.get("run", "") for step in pipeline["jobs"][job]["steps"]]
-        full = next(script for script in scripts if 'pytest "@config/ci/pr-battery.args"' in script)
+        # বাংলা (#2139): ব্যাটারি এখন deadline-guard র‍্যাপারের ভেতর দিয়ে চলে
+        # (`run_pytest_budgeted.py`), তাই `python -m pytest "@config/..."` আক্ষরিক
+        # মিল আর খুঁজি না — ম্যানিফেস্টই চিহ্ন, আর সেটি flatter হয়ে গেলে এই
+        # টেস্টই ধরবে। র‍্যাপার/আউটার-সিলিংয়ের নিজের চুক্তি
+        # tests/ci/test_battery_deadline_budget.py-তে লক করা।
+        full = next(
+            script for script in scripts if '"@config/ci/pr-battery.args"' in script
+        )
+        if job == "render-heavy-gate-fallback":
+            assert "run_pytest_budgeted.py" in full, (
+                "Priority-3 লেনে job-ceiling-এর ভেতরে কোনো deadline নেই"
+            )
         assert any('"mcp>=1.28.1,<2"' in script for script in scripts)
         if job == "render-heavy-gate":
             assert "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }" in full

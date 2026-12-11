@@ -223,3 +223,13 @@ def test_owner_hold_step_retries_once_with_the_workflow_token_without_bundling()
     first, retry = [line.strip() for line in step["run"].splitlines() if "owner_approval.py hold" in line]
     assert first.startswith("if ! python3") and "--no-bundle" not in first
     assert retry.startswith('GH_TOKEN="$FALLBACK_GH_TOKEN" python3') and retry.endswith("--no-bundle")
+
+
+def test_owner_hold_fallback_token_can_label_a_pull_request():
+    """বাংলা (#2142): fallback `github.token`-এ শুধু `issues: write` ছিল → PR label POST 403, hold ব্যর্থ, hold:ci-failed।"""
+    import yaml
+    from pathlib import Path
+
+    wf = yaml.safe_load((Path(__file__).resolve().parents[2] / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8"))
+    perms = wf["jobs"]["owner-review-hold"]["permissions"]
+    assert perms["pull-requests"] == "write" and perms["issues"] == "write"

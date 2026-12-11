@@ -62,9 +62,11 @@ DEFAULT_POLICY: dict[str, Any] = {
 }
 try:  # বাংলা: tag-এর SSOT (squash subject-এও একই regex) — package ও script দুইভাবেই import
     from . import ai_value_hold as value_hold
+    from . import llm_vendor_pool as vendor_pool
     from .pr_title_tag import TITLE_TAG
 except ImportError:
     import ai_value_hold as value_hold  # type: ignore[no-redef]
+    import llm_vendor_pool as vendor_pool  # type: ignore[no-redef]
     from pr_title_tag import TITLE_TAG  # type: ignore[no-redef]
 LABELS_BN = {
     "MERGE": "✅ Merge-যোগ্য মনে হচ্ছে",
@@ -257,10 +259,13 @@ def build_prompt(meta: dict, files: list[dict], diff: str, signals: dict, pol: d
 
 def ask_llm(prompt: str, pol: dict,
             providers: list[dict[str, str]] | None = None,
-            call: Callable[[dict[str, str], str], str | None] = verifier.call_llm_provider) -> tuple[dict | None, str]:
-    # বাংলা: আলাদা model-এর panel (ai_review_panel.py) — সংখ্যাগরিষ্ঠ রায়, ভিন্নমতে কঠোরতর, সম্মতি-ভিত্তিক আস্থা।
-    pool = verifier._get_api_providers() if providers is None else providers
-    votes = panel.ask_panel(prompt, pol, pool, verifier._excluded_models(), call, verifier.parse_llm_verdict)
+            call: Callable[[dict[str, str], str], str | None] = verifier.call_llm_provider,
+            seed: int = 0) -> tuple[dict | None, str]:
+    # বাংলা: আলাদা vendor-এর panel (ai_review_panel.py); pool = সব provider + aggregator-এর ফ্রি model, vendor
+    # round-robin, শুরু PR নম্বরে ঘোরে (llm_vendor_pool.py) — শুধু gemini-নির্ভরতা নয়।
+    pool = vendor_pool.expand(verifier._get_api_providers()) if providers is None else providers
+    votes = panel.ask_panel(prompt, pol, vendor_pool.diversify(pool, seed), verifier._excluded_models(), call,
+                            verifier.parse_llm_verdict, vendor_pool.vendor_of)
     return panel.aggregate(votes), ", ".join(model for _, model in votes)
 
 
@@ -431,7 +436,7 @@ def review_pr(repo: str, pr: int, dry_run: bool, pol: dict, cwd: Path) -> str:
     secret_hits = secret_files(diff)
     # বাংলা: PR-এর নিজের diff একই (শুধু main merge বা CI ফল বদল) → আগের রায়, LLM call নয়; CI অংশ নতুন করে।
     reused = stored_review(mine, diff_fp, ci)
-    review, model = reused or ask_llm(build_prompt(meta, files, diff, signals, pol, ci), pol)
+    review, model = reused or ask_llm(build_prompt(meta, files, diff, signals, pol, ci), pol, seed=pr)
     final = combine(review, signals, secret_hits, set(names), ci)
     # বাংলা (owner, ১২-১১): উপকার সীমার নিচে → hold:needs-fix + ai:low-value (CI-ব্যর্থতার মতো; ai_value_hold.py)
     prior = value_hold.read_data(str(mine[-1].get("body") or "")) if mine else None

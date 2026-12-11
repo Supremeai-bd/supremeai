@@ -1021,6 +1021,15 @@ def auto_approve_action_required(repo: str = "Supremeai-bd/supremeai") -> int:
     return approved
 
 
+def _retry_reason(target: str, sha: str, base: str) -> tuple[bool, str]:
+    try:
+        from .failed_pr_retry import retry_reason
+    except ImportError:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from failed_pr_retry import retry_reason  # type: ignore[no-redef]
+    return retry_reason(target, sha, base, api=lambda path: json.loads(_gh(["api", path]) or "null"))
+
+
 def recover_stale_ci(repo: str, dry: bool = False) -> int:
     """বাংলা: failed PR-কে main দিই, green/approval নয়; unknown ও manual hold অপরিবর্তিত।"""
     target = f"Supremeai-bd/{repo}"
@@ -1051,6 +1060,11 @@ def recover_stale_ci(repo: str, dry: bool = False) -> int:
                 continue
             comparison = json.loads(_gh(["api", f"repos/{target}/compare/{sha}...{base}"]))
             if not isinstance(comparison.get("ahead_by"), int) or comparison["ahead_by"] <= 0:
+                continue
+            # বাংলা (owner, ২০২৬-১২-১১): main এগোলেই নয় — Δmain ফল বদলাতে পারে এমন হলে তবেই (failed_pr_retry.py)।
+            retry, why = _retry_reason(target, sha, base)
+            if not retry:
+                print(f"::notice::{repo}#{number} stays hold:ci-failed — no relevant main change ({why}); no rerun.")
                 continue
             # বাংলা: compare চলাকালে revision/hold বদলালে write নয়; API-ও expected head মেলায়।
             fresh = json.loads(_gh(["api", f"repos/{target}/pulls/{number}"]))
