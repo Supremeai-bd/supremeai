@@ -1,10 +1,6 @@
 name: "SupremeAI Python Setup (B1)"
 description: "Reusable composite action for checkout + Python setup (ops-maintenance.yml)"
 inputs:
-  python-version:
-    description: "Python version"
-    required: false
-    default: "3.12"
   checkout:
     description: "Run checkout inside the composite (set false when the caller already checked out)"
     required: false
@@ -21,6 +17,18 @@ inputs:
     description: "checkout ref (empty = default branch/sha behavior)"
     required: false
     default: ""
+  cache:
+    description: "actions/setup-python cache mode (e.g. pip); empty = no cache"
+    required: false
+    default: ""
+  cache-dependency-path:
+    description: "lock file(s) for setup-python caching (only used with cache)"
+    required: false
+    default: ""
+  update-environment:
+    description: "Forwarded to actions/setup-python (true = later steps see python on PATH)"
+    required: false
+    default: "true"
 runs:
   using: "composite"
   steps:
@@ -28,6 +36,8 @@ runs:
     # checkout fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 (v5),
     # setup-python 6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 (v7).
     # বাংলা: local action লোডের জন্য caller আগেই checkout করে; চাইলে সেটি অক্ষত রাখি।
+    # C2 (#2076): ভার্সনের একমাত্র উৎস .python-version (রেপো-রুট) — এই composite-এ
+    # কোনো ভার্সন-লিটারাল নেই; সব consumer সেখান থেকেই পড়ে।
     - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       if: ${{ inputs.checkout == 'true' }}
       with:
@@ -36,4 +46,7 @@ runs:
         ref: ${{ inputs.ref }}
     - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
       with:
-        python-version: ${{ inputs.python-version }}
+        python-version-file: ".python-version"
+        cache: ${{ inputs.cache }}
+        cache-dependency-path: ${{ inputs.cache-dependency-path }}
+        update-environment: ${{ inputs.update-environment }}

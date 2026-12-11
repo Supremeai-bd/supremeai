@@ -57,6 +57,8 @@ def _fixture(
     (repo / "core" / "Dockerfile").write_text(
         f"FROM python:{docker}-slim\n", encoding="utf-8"
     )
+    # C2 (#2076): CI-এর একমাত্র উৎস — গার্ড এটিকে Dockerfile-এর সাথে মেলায়।
+    (repo / ".python-version").write_text(f"{docker}\n", encoding="utf-8")
     (repo / "core" / "pyproject.toml").write_text(
         f'[tool.poetry]\npython = "{poetry}"\n\n[tool.mypy]\npython_version = "{mypy}"\n',
         encoding="utf-8",
@@ -152,6 +154,25 @@ def test_zero_pins_fails_closed(tmp_path: Path) -> None:
     )
 
 
+def test_missing_python_version_file_fails_closed(tmp_path: Path) -> None:
+    """C2 (#2076): .python-version না থাকলে CI কোন ভার্সন পাবে না — fail-closed।"""
+    repo = _fixture(tmp_path)
+    (repo / ".python-version").unlink()
+    result = _run(cwd=repo, script=repo / "scripts" / "ci" / "runtime_version_guard.py")
+    assert result.returncode == 2, result.stdout + result.stderr
+    assert ".python-version" in result.stderr
+
+
+def test_stale_python_version_file_is_caught(tmp_path: Path) -> None:
+    """Dockerfile 3.12, কিন্তু .python-version 3.11 — গার্ডকে ধরতে হবে।"""
+    repo = _fixture(tmp_path)
+    (repo / ".python-version").write_text("3.11\n", encoding="utf-8")
+    result = _run(cwd=repo, script=repo / "scripts" / "ci" / "runtime_version_guard.py")
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert ".python-version" in result.stderr
+    assert "3.11 != 3.12" in result.stderr
+
+
 def test_guard_is_wired_into_the_roster() -> None:
     roster = (REPO_ROOT / "scripts" / "ci" / "run_all_guards.py").read_text(
         encoding="utf-8"
@@ -165,6 +186,8 @@ def test_every_workflow_pin_matches_the_dockerfile() -> None:
     canonical = re.search(
         r"^FROM\s+python:(\d+\.\d+)", docker, flags=re.MULTILINE
     ).group(1)
+    pv = (REPO_ROOT / ".python-version").read_text(encoding="utf-8").strip()
+    assert pv == canonical, f".python-version {pv} != Dockerfile {canonical}"
     offenders: list[str] = []
     for path in (REPO_ROOT / ".github" / "workflows").glob("*.yml"):
         data = yaml.safe_load(path.read_text(encoding="utf-8"))

@@ -35,6 +35,9 @@ ROOT = Path(__file__).resolve().parents[2]
 # প্রোডাকশন ইমেজই SSOT — CI-তে যা চলে তা যেন ঠিক যা ডিপ্লয় হয়।
 DOCKERFILE = ROOT / "core" / "Dockerfile"
 PYPROJECT = ROOT / "core" / "pyproject.toml"
+# C2 (#2076): CI-পক্ষের একমাত্র ভার্সন-উৎস (workflows/composites এখান থেকে পড়ে)।
+# canonical তবুও Dockerfile — উভয় জায়গার মিল এই গার্ডই ধরে।
+PYTHON_VERSION_FILE = ROOT / ".python-version"
 
 
 def canonical_version() -> str | None:
@@ -90,9 +93,24 @@ def _version_tuple(version: str) -> tuple[int, ...]:
     return tuple(int(part) for part in version.split("."))
 
 
+def _python_version_file_pin() -> tuple[str, int, str] | None:
+    """.python-version ফাইলের পিন: (".python-version", ১লাইন, "3.12")।"""
+    try:
+        text = PYTHON_VERSION_FILE.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    match = re.match(r"\s*(\d+\.\d+)", text)
+    if not match:
+        return None
+    return (".python-version", 1, match.group(1))
+
+
 def collect() -> tuple[str | None, list[tuple[str, int, str]]]:
     canonical = canonical_version()
     pins: list[tuple[str, int, str]] = []
+    pv_pin = _python_version_file_pin()
+    if pv_pin is not None:
+        pins.append(pv_pin)
     for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
         rel = path.relative_to(ROOT).as_posix()
         pins.extend((rel, line, ver) for line, ver in _pins(path))
@@ -111,13 +129,23 @@ def check() -> int:
         )
         return 2
 
-    _, pins = collect()
-    if not pins:
+    workflow_files = list((ROOT / ".github" / "workflows").glob("*.yml"))
+    action_files = list((ROOT / ".github" / "actions").glob("*/action.yml"))
+    if not workflow_files and not action_files:
         print(
-            "FAIL(2): found zero python-version pins — the workflow globs are wrong",
+            "FAIL(2): found zero workflow/action files — the workflow globs are wrong",
             file=sys.stderr,
         )
         return 2
+    if _python_version_file_pin() is None:
+        print(
+            "FAIL(2): .python-version missing or unparsable — it is the single "
+            "CI python-version source (#2076); canonical stays core/Dockerfile",
+            file=sys.stderr,
+        )
+        return 2
+
+    _, pins = collect()
 
     failures = [
         f"{rel}:{line}: python {ver} != {canonical}"

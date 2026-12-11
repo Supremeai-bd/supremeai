@@ -27,7 +27,11 @@ def test_checkout_is_optional_and_default_preserves_existing_contract():
     }
     assert steps[1]["uses"] == PYTHON_PIN
     assert "if" not in steps[1]
-    assert steps[1]["with"]["python-version"] == "${{ inputs.python-version }}"
+    # C2 (#2076): ভার্সনের একমাত্র উৎস .python-version — ইনপুট নেই, লিটারাল নেই।
+    assert "python-version" not in inputs
+    assert steps[1]["with"]["python-version-file"] == ".python-version"
+    assert "python-version" not in steps[1]["with"]
+    assert "3.12" not in ACTION.read_text()
 
 
 def test_callers_keep_their_checkout_and_do_not_repeat_it():
@@ -43,6 +47,8 @@ def test_callers_keep_their_checkout_and_do_not_repeat_it():
     canonical = re.search(
         r"^FROM\s+python:(\d+\.\d+)", docker, flags=re.MULTILINE
     ).group(1)
+    # C2 (#2076): একমাত্র CI উৎস .python-version — canonical (Dockerfile)-এর সাথে মিল।
+    assert (ROOT / ".python-version").read_text(encoding="utf-8").strip() == canonical
     job_ids = [
         "platform-sweep",
         "platform-deep-audit",
@@ -64,13 +70,45 @@ def test_callers_keep_their_checkout_and_do_not_repeat_it():
         setup = steps[index]
         assert checkout["uses"] == CHECKOUT_PIN
         assert checkout["with"]["persist-credentials"] is False
-        assert setup["with"] == {"python-version": canonical, "checkout": "false"}, (
-            job_id
-        )
+        # C2 (#2076): ভার্সন লাইন নেই — composite .python-version থেকে নেয়।
+        assert setup["with"] == {"checkout": "false"}, (job_id)
 
 
 def test_main_checkout_remains_a_rollout_exception():
     steps = nightly_workflow()["jobs"]["stale-mutex"]["steps"]
     assert steps[0]["with"]["ref"] == "refs/heads/main"
     assert steps[0]["with"]["persist-credentials"] is False
-    assert steps[1]["uses"] == PYTHON_PIN
+    # C2 (#2076): setup এখন composite; main-checkout অক্ষত (দ্বিতীয় checkout নেই)।
+    assert steps[1]["uses"] == "./.github/actions/python-setup"
+    assert steps[1]["with"] == {"checkout": False}
+
+
+def test_python_version_single_source_holds():
+    """একমাত্র উৎস .python-version; কোনো workflow/composite-এ ভার্সন লেখা নেই (#2076)।"""
+    docker = (ROOT / "core" / "Dockerfile").read_text(encoding="utf-8")
+    canonical = re.search(
+        r"^FROM\s+python:(\d+\.\d+)", docker, flags=re.MULTILINE
+    ).group(1)
+    assert (ROOT / ".python-version").read_text(encoding="utf-8").strip() == canonical
+
+    offenders: list[str] = []
+    for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        for lineno, line in enumerate(
+            path.read_text(encoding="utf-8").splitlines(), 1
+        ):
+            if "PYTHON_VERSION" in line or "python-setup" in line:
+                continue  # env-কপি বা composite-কল — উভয়েরই ভার্সন-লাইন নেই
+            if "python-version" in line:
+                offenders.append(f"{path.name}:{lineno}: {line.strip()}")
+            if re.match(r"^\s*PYTHON_VERSION:", line):
+                offenders.append(f"{path.name}:{lineno}: env copy {line.strip()}")
+    assert offenders == [], f"inline/env python-version copies remain: {offenders}"
+
+    for rel in (
+        ".github/actions/python-setup/action.yml",
+        ".github/actions/setup-backend/action.yml",
+        ".github/actions/deep-audit/action.yml",
+    ):
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        assert not re.search(r"default:\s*['\"]?\d+\.\d+", text), rel
+        assert not re.search(r"^\s*python-version:\s*['\"]?\d", text, re.MULTILINE), rel

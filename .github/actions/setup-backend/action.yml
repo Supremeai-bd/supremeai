@@ -1,10 +1,6 @@
 name: 'Setup Core Test Environment'
 description: 'Install the current core runtime lock and test dependencies'
 inputs:
-  python-version:
-    description: 'Python version to setup'
-    required: false
-    default: '3.12'
   install-browser-deps:
     description: 'Install the Python Playwright package'
     required: false
@@ -18,7 +14,8 @@ runs:
   steps:
     - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
       with:
-        python-version: ${{ inputs.python-version }}
+        # C2 (#2076): ভার্সনের একমাত্র উৎস .python-version — কোনো ইনপুট/লিটারাল নেই।
+        python-version-file: .python-version
         cache: pip
         cache-dependency-path: core/requirements.lock
     - name: Install core and test dependencies

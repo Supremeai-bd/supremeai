@@ -32,13 +32,15 @@ jobs:
       (contains(github.event.pull_request.labels.*.name, 'hold:owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:needs-owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:rank-1') || contains(github.event.pull_request.labels.*.name, 'hold:ci-failed') || contains(github.event.pull_request.labels.*.name, 'queue:ci-failed'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    # বাংলা: GitHub job-level concurrency `if:`-এর আগে মূল্যায়ন করে আর group-এ মাত্র একটি pending রাখে —
-    # skip-হতে-যাওয়া job-ও pending main-push refresh বাতিল করত (৩/৬০ রান)। তাই lock শুধু তখনই, যখন এই
-    # job-এর নিজের `if:` সত্য (হুবহু একই শর্ত; tests/ci/test_queue_lock_skip_safety.py); নইলে একক idle group।
+    # বাংলা (approval-loss fix, ২০২৬-১২-১১): GitHub একটি concurrency group-এ মাত্র একটি pending job রাখে — নতুনটা এলে
+    # পুরোনো pending বাতিল (cancel-in-progress: false হলেও)। আগে এই job `pr-queue-refresh`-এ ছিল, তাই অন্য queue job
+    # এলে Approve-এর রান নীরবে বাতিল হতো, hold থেকে যেত (#2087)। hold সরানো queue-state লেখে না (শুধু এই PR-এর
+    # label + comment), তাই global lock লাগে না: per-PR group (skip-safe রূপ — শর্ত == নিজের `if:`)। Rank-1 wake +
+    # rank-label ফেরানো নিচের `queue-sync-after-approval` job-এ, lock-এর ভেতরে।
     concurrency:
       group: >-
-        ${{ (github.event_name == 'pull_request_review' && github.event.review.state == 'approved' && github.event.pull_request.head.repo.full_name == github.repository && (contains(github.event.pull_request.labels.*.name, 'hold:owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:needs-owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:rank-1') || contains(github.event.pull_request.labels.*.name, 'hold:ci-failed') || contains(github.event.pull_request.labels.*.name, 'queue:ci-failed'))) && 'pr-queue-refresh' ||
-        format('pr-queue-refresh-idle-{0}-{1}-release-owner-hold', github.run_id, github.run_attempt) }}
+        ${{ (github.event_name == 'pull_request_review' && github.event.review.state == 'approved' && github.event.pull_request.head.repo.full_name == github.repository && (contains(github.event.pull_request.labels.*.name, 'hold:owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:needs-owner-review') || contains(github.event.pull_request.labels.*.name, 'queue:rank-1') || contains(github.event.pull_request.labels.*.name, 'hold:ci-failed') || contains(github.event.pull_request.labels.*.name, 'queue:ci-failed'))) && format('owner-approval-{0}', github.event.pull_request.number) ||
+        format('owner-approval-idle-{0}-{1}-release-owner-hold', github.run_id, github.run_attempt) }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -73,10 +75,66 @@ jobs:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REVIEWER: ${{ github.event.review.user.login }}
-        run: python3 scripts/ci/owner_approval.py approved --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
+        # বাংলা: rollout-সেতু — trusted main-এ `--no-wake` না থাকলে আগের আচরণ (approved নিজেই wake করে)।
+        run: |
+          wake_args=()
+          if grep -q -- '--no-wake' scripts/ci/owner_approval.py; then
+            wake_args=(--no-wake)
+          fi
+          python3 scripts/ci/owner_approval.py approved --pr "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" "${wake_args[@]}"
+
+  queue-sync-after-approval:
+    name: "Wake Rank-1 and restore queue ranks after approval"
+    # বাংলা (approval-loss fix): queue-state লেখা (Rank-1 wake, rank label) — তাই `pr-queue-refresh` lock। এই job
+    # বাতিল/প্রতিস্থাপিত হলেও কিছু হারায় না: hold আগেই উঠেছে, পরের যেকোনো queue sync rank ফেরায়। release job
+    # ব্যর্থ হলেও (ক্ষণস্থায়ী API) চলে — `reconcile` verified approval থাকা held PR-এর hold আবার চেষ্টা করে ছাড়ায়।
+    needs: [release-owner-hold]
+    if: always() && (needs.release-owner-hold.result == 'success' || needs.release-owner-hold.result == 'failure')
+    concurrency:
+      group: >-
+        ${{ (always() && (needs.release-owner-hold.result == 'success' || needs.release-owner-hold.result == 'failure')) && 'pr-queue-refresh' ||
+        format('pr-queue-refresh-idle-{0}-{1}-queue-sync-after-approval', github.run_id, github.run_attempt) }}
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
+      - name: Install queue parser
+        run: python3 -m pip install 'PyYAML==6.0.3'
+      - name: Reconcile lost approvals and wake Rank-1
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+        # বাংলা: rollout-সেতু — trusted main-এ reconcile না থাকলে release job আগের মতোই নিজে wake করেছে।
+        run: |
+          if grep -q '"reconcile"' scripts/ci/owner_approval.py; then
+            python3 scripts/ci/owner_approval.py reconcile --wake --repo "$GITHUB_REPOSITORY" || echo "::warning::owner reconcile skipped"
+          fi
       - name: Restore queue rank labels
-        # বাংলা (PR অটোমেশন ধাপ ৩): hold সরার পর PR সাথে সাথে queue-তে ফেরে (queue:rank-N) —
-        # পরের PR/main-push sync-এর অপেক্ষা নয়। approved() শুধু hold সরায়; rank ফেরানো এই step-এর কাজ।
+        # বাংলা (PR অটোমেশন ধাপ ৩): hold সরার পর PR সাথে সাথে queue-তে ফেরে (queue:rank-N) — পরের PR/main-push
+        # sync-এর অপেক্ষা নয়।
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
         run: python3 scripts/ci/sync_pr_queue_labels.py --live-queue || true
@@ -309,7 +367,7 @@ jobs:
     # বাংলা (#2053): সাধারণ title/body edit-এ (কোনো job চলেনি) observer-ও নয়।
     if: always() && (github.event.action != 'edited' || needs.ci-after-base-retarget.result != 'skipped')
     continue-on-error: true
-    needs: [release-owner-hold, wake-rank1-if-skipped, wake-rank1-on-labeled, ci-after-base-retarget]
+    needs: [release-owner-hold, queue-sync-after-approval, wake-rank1-if-skipped, wake-rank1-on-labeled, ci-after-base-retarget]
     # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
