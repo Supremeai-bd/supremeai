@@ -1663,6 +1663,16 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      # বাংলা (#2110 → ধাপ ২, মাপা ২০২৬-১২-১১ PR #2185): নিচের "Release the owner-review
+      # hold" ধাপে `apply_label.py remove` যে API-তে লেখে সেটি GitHub-এ "issues"
+      # scope-এর অধীন (প্রতিটি GitHub REST পাথে `/issues/` সেগমেন্ট আছে), অথচ এই জবে
+      # `issues: write` ছিল না ⇒ 403 ⇒ step লাল ⇒ "Merge Verified PR" লাল ⇒ PR-এ
+      # `hold:ci-failed`। (পাথটা এখানে হুবহু লিখছি না — #2110-এর invariant টেস্ট
+      # workflow-এ ওই পাঠ দেখলেই inline writer ভাবে, আর সেটাই সঠিক নীতি।)
+      # অর্থাৎ ঠিক যে 403-টাকে #2110 দৃশ্যমান করল, সেটাই পরের জবে রয়ে গিয়েছিল।
+      # অন্য যে জবগুলোতে একই writer কাজ করে (recovery-restore-rank, owner-review-hold)
+      # সেখানে `issues: write` আছে — এখানেই শুধু বাদ পড়েছিল।
+      issues: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -1707,6 +1717,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUM: ${{ github.event.pull_request.number }}
+        # বাংলা (#2185, মাপা ২০২৬-১২-১১): checkout ডিফল্ট workspace-এ নয়, `path:
+        # _verifier-base`-এ গেছে; এই step-এ `working-directory` না থাকায়
+        # `scripts/ci/apply_label.py` রুট থেকে খোঁজা হচ্ছিল ⇒ python `exit 2`
+        # (ফাইল নেই) ⇒ step লাল ⇒ "Merge Verified PR" লাল ⇒ PR-এ hold:ci-failed।
+        # আগের সব অনুমান (403/permission) ভুল ছিল — প্রমাণ: exit 2, আর
+        # apply_label 403-এ 1 বা 78 দেয়; `|| true` সরানোর পর (#2110) এই ঘাটতিটা
+        # প্রথমবার দৃশ্যমান হলো।
+        working-directory: _verifier-base
         # বাংলা (#2110): এখানে `|| true` ছিল — মাপা ব্যর্থতা (PR #2143): token-এ
         # `issues: write` নেই ⇒ 403, step সবুজ, hold:owner-review থেকে গেল, আর
         # "Owner Review Hold" ইনলাইন POST-এ 403 খেয়ে PR-এ hold:ci-failed বসাল।
