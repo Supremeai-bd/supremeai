@@ -55,13 +55,16 @@ DEFAULT_POLICY: dict[str, Any] = {
     "max_llm_attempts": 8,
     "revert_window_days": 30,
     "resurrect_window_days": 30,
-    "panel_size": 3,
-    "panel_escalate": True,  # বাংলা: প্রথমে একটি model; সন্দেহ থাকলে তবেই পরেরটি (token সাশ্রয়)  # বাংলা: আলাদা model-এর reviewer সংখ্যা (ai_review_panel.py); 1 = আগের একক review
+    "panel_size": 3,  # বাংলা: আলাদা model-এর reviewer সর্বোচ্চ সংখ্যা (ai_review_panel.py); 1 = একক review
+    "panel_escalate": True,  # বাংলা: প্রথমে একটি model; সন্দেহ থাকলে তবেই পরেরটি (token সাশ্রয়)
+    "low_value_hold": 40,  # বাংলা: উপকার এর নিচে → hold:needs-fix (CI-ব্যর্থতার মতো; ai_value_hold.py); 0 = বন্ধ
     "title_confidence": True,  # বাংলা: PR title-এর শেষে `[AI MERGE 87%]` — % = উপকার-score
 }
 try:  # বাংলা: tag-এর SSOT (squash subject-এও একই regex) — package ও script দুইভাবেই import
+    from . import ai_value_hold as value_hold
     from .pr_title_tag import TITLE_TAG
 except ImportError:
+    import ai_value_hold as value_hold  # type: ignore[no-redef]
     from pr_title_tag import TITLE_TAG  # type: ignore[no-redef]
 LABELS_BN = {
     "MERGE": "✅ Merge-যোগ্য মনে হচ্ছে",
@@ -350,14 +353,7 @@ def bot_comments(repo: str, pr: int, run: Runner = verifier.run_cmd) -> list[dic
 def stored_review(mine: list[dict], diff_fp: str, ci: dict | None = None) -> tuple[dict, str] | None:
     """বাংলা: একই PR-diff-এ (শুধু main merge/CI বদল) আগের LLM রায় — bot-এর নিজের কমেন্ট থেকে; নইলে None।
     ব্যতিক্রম: নতুন **কোড**-ব্যর্থতা (আগে ছিল না) → None, যাতে LLM fix-পরামর্শ দেয়। CI বদলালে পুরোনো পরামর্শ বাদ।"""
-    import base64
-
-    body = str(mine[-1].get("body") or "") if mine else ""
-    found = re.search(re.escape(DATA_PREFIX) + r"([A-Za-z0-9+/=]+) -->", body)
-    try:
-        data = json.loads(base64.b64decode(found.group(1)).decode("utf-8")) if found else None
-    except ValueError:
-        return None
+    data = value_hold.read_data(str(mine[-1].get("body") or "")) if mine else None
     if not (isinstance(data, dict) and data.get("diff") == diff_fp and isinstance(data.get("review"), dict)):
         return None
     now = [(ci or {}).get("state"), (ci or {}).get("kind"), (ci or {}).get("failed_jobs")]
@@ -368,13 +364,14 @@ def stored_review(mine: list[dict], diff_fp: str, ci: dict | None = None) -> tup
     return {**data["review"], "ci_advice_bn": ""}, str(data.get("model") or "")
 
 
-def data_marker(diff_fp: str, review: dict | None, model: str, ci: dict | None = None) -> str:
+def data_marker(diff_fp: str, review: dict | None, model: str, ci: dict | None = None, hold: str = "") -> str:
     import base64
 
     if not review:
         return ""  # বাংলা: LLM রায় না পেলে পরের রানে আবার চেষ্টা হোক
     state = [(ci or {}).get("state"), (ci or {}).get("kind"), (ci or {}).get("failed_jobs")]
-    raw = json.dumps({"diff": diff_fp, "ci": state, "review": review, "model": model}, ensure_ascii=False)
+    raw = json.dumps({"diff": diff_fp, "ci": state, "review": review, "model": model, "hold": hold},
+                     ensure_ascii=False)
     return f"{DATA_PREFIX}{base64.b64encode(raw.encode('utf-8')).decode('ascii')} -->"
 
 
@@ -436,7 +433,15 @@ def review_pr(repo: str, pr: int, dry_run: bool, pol: dict, cwd: Path) -> str:
     reused = stored_review(mine, diff_fp, ci)
     review, model = reused or ask_llm(build_prompt(meta, files, diff, signals, pol, ci), pol)
     final = combine(review, signals, secret_hits, set(names), ci)
-    body = render(review, final, signals, meta, model, fp, ci, data_marker(diff_fp, review, model, ci))
+    # বাংলা (owner, ১২-১১): উপকার সীমার নিচে → hold:needs-fix + ai:low-value (CI-ব্যর্থতার মতো; ai_value_hold.py)
+    prior = value_hold.read_data(str(mine[-1].get("body") or "")) if mine else None
+    held = {str(lbl.get("name")) for lbl in meta.get("labels") or [] if isinstance(lbl, dict)}
+    hold, hold_note = value_hold.settle(
+        panel.score(review, "value"), int(pol.get("low_value_hold") or 0), diff_fp, prior, held,
+        (lambda _a: True) if dry_run else (lambda action: value_hold.apply(repo, pr, action, verifier.run_cmd)))
+    if hold_note:
+        final["overrides"].append(hold_note)
+    body = render(review, final, signals, meta, model, fp, ci, data_marker(diff_fp, review, model, ci, hold))
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
     if summary_path:
         with open(summary_path, "a", encoding="utf-8") as fh:

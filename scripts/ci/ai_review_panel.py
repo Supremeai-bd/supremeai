@@ -24,7 +24,7 @@ STRICTNESS = {name: rank for rank, name in enumerate(RECOMMENDATIONS)}
 CLEAR_VALUE = 50       # বাংলা: এর নিচে উপকার → দ্বিতীয় মত নেওয়া হয়
 SECURITY_DOUBT = 40    # বাংলা: এর বেশি ঝুঁকি → দ্বিতীয় মত + অন্তত REVIEW
 SECURITY_BLOCK = 70    # বাংলা: এর বেশি ঝুঁকি → অন্তত CHANGES
-LOW_VALUE = 25         # বাংলা: এর নিচে উপকার → অন্তত REVIEW (merge-এর মতো যথেষ্ট লাভ নেই)
+LOW_VALUE = 40         # বাংলা: এর নিচে উপকার → অন্তত REVIEW + hold:needs-fix (ai_value_hold, owner ১২-১১)
 
 
 def score(review: dict | None, key: str) -> int | None:
