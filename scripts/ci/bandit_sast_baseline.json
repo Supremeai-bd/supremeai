@@ -184,36 +184,11 @@
   "core/evolution_module.py": {
    "B311": 10
   },
-  "core/external_agents/channels/mcp_channel.py": {
-   "B404": 1,
-   "B603": 3,
-   "B607": 2
-  },
   "core/external_agents/control/job_api.py": {
    "B101": 1
   },
-  "core/external_agents/verification/artifact_bridge.py": {
-   "B404": 1,
-   "B603": 1,
-   "B607": 1
-  },
-  "core/external_agents/verification/git_verifier.py": {
-   "B404": 1,
-   "B603": 3,
-   "B607": 2
-  },
-  "core/external_agents/verification/pr_manager.py": {
-   "B310": 1,
-   "B404": 1,
-   "B603": 1,
-   "B607": 1
-  },
   "core/human_behavior.py": {
    "B311": 14
-  },
-  "core/integrations/e2b_adapter.py": {
-   "B404": 1,
-   "B603": 1
   },
   "core/integrations/telegram_bot.py": {
    "B107": 1
@@ -694,9 +669,9 @@
   "tool": "bandit",
   "tool_version": "1.9.4",
   "totals": {
-   "files": 203,
-   "findings_in_baseline": 622,
-   "pairs": 278
+   "files": 197,
+   "findings_in_baseline": 599,
+   "pairs": 261
   }
  }
 }

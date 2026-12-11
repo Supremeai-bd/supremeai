@@ -5,15 +5,15 @@
     "admin": 3,
     "agents": 21,
     "api": 456,
-    "brain": 86,
+    "brain": 82,
     "database": 123,
-    "memory": 18,
+    "memory": 17,
     "middleware": 27,
     "models": 108,
     "monitoring": 6,
     "security": 8,
     "services": 88,
-    "tools": 77,
+    "tools": 76,
     "utils": 31
   },
   "per_file": {
@@ -713,9 +713,6 @@
       "database": 3,
       "models": 3
     },
-    "core/brain/causal/root_cause.py": {
-      "brain": 2
-    },
     "core/brain/cognitive_router.py": {
       "brain": 1
     },
@@ -784,15 +781,6 @@
     },
     "core/engine/vector_db.py": {
       "services": 2
-    },
-    "core/external_agents/channels/mcp_channel.py": {
-      "memory": 1
-    },
-    "core/external_agents/providers/chatgpt.py": {
-      "brain": 1
-    },
-    "core/external_agents/providers/gemini.py": {
-      "brain": 1
     },
     "core/factual_verifier.py": {
       "tools": 1
@@ -1273,9 +1261,6 @@
       "tools": 1
     },
     "core/tools/browser/browser_stealth.py": {
-      "tools": 1
-    },
-    "core/tools/browser/mcp_tools.py": {
       "tools": 1
     },
     "core/tools/browser/playwright_browser_agent.py": {
@@ -1817,7 +1802,6 @@
     "core/automation/execution_recorder.py": 3,
     "core/decision_engine.py": 2,
     "core/engine/vector_db.py": 2,
-    "core/external_agents/channels/mcp_channel.py": 1,
     "core/factual_verifier.py": 1,
     "core/feature_flag_service.py": 1,
     "core/feature_flags.py": 1,
