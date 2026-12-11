@@ -55,7 +55,10 @@ DEFAULT_POLICY: dict[str, Any] = {
     "panel_size": 3,  # বাংলা: আলাদা model-এর reviewer সংখ্যা (ai_review_panel.py); 1 = আগের একক review
     "title_confidence": True,  # বাংলা: PR title-এর শেষে `[AI MERGE 87%]` — admin তালিকা থেকেই দেখেন
 }
-TITLE_TAG = re.compile(r"\s*\[AI (?:MERGE|REVIEW|CHANGES|CLOSE)(?: \d{1,3}%)?\]\s*$")
+try:  # বাংলা: tag-এর SSOT (squash subject-এও একই regex) — package ও script দুইভাবেই import
+    from .pr_title_tag import TITLE_TAG
+except ImportError:
+    from pr_title_tag import TITLE_TAG  # type: ignore[no-redef]
 LABELS_BN = {
     "MERGE": "✅ Merge-যোগ্য মনে হচ্ছে",
     "REVIEW": "🔎 মনোযোগ দিয়ে দেখে সিদ্ধান্ত নিন",
@@ -341,7 +344,7 @@ def upsert_comment(repo: str, pr: int, body: str, mine: list[dict]) -> str:
 
 def titled(title: str, final: dict, review: dict | None) -> str:
     """বাংলা: PR title-এর শেষে `[AI <রায়> <আস্থা>%]` (পুরোনো tag বদলে) — conventional prefix অক্ষত থাকে।
-    squash commit-এ tag যায় না: merge step title থেকে একই tag ছেঁটে `--subject` দেয়।"""
+    squash commit-এ tag যায় না: সব merge পথ pr_title_tag.squash_subject_args দিয়ে `--subject` দেয়।"""
     base = TITLE_TAG.sub("", str(title or "")).rstrip()
     conf = (review or {}).get("confidence")
     if not isinstance(conf, (int, float)):
