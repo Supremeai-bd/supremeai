@@ -90,9 +90,12 @@ jobs:
     # ব্যর্থ হলেও (ক্ষণস্থায়ী API) চলে — `reconcile` verified approval থাকা held PR-এর hold আবার চেষ্টা করে ছাড়ায়।
     needs: [release-owner-hold]
     if: always() && (needs.release-owner-hold.result == 'success' || needs.release-owner-hold.result == 'failure')
+    # বাংলা (২০২৬-১২-১১ root cause): concurrency-তে status function (`always()` …) অবৈধ — GitHub পুরো ফাইলকে
+    # "workflow file issue" বলে বাতিল করছিল (#2125 থেকে প্রতিটি রান ০ job-এ ব্যর্থ: Approve-release, Rank-1 wake,
+    # labeled wake সব বন্ধ)। তাই group-এ শুধু `if:`-এর status-function ছাড়া অংশ (needs-শর্তই যথেষ্ট)।
     concurrency:
       group: >-
-        ${{ (always() && (needs.release-owner-hold.result == 'success' || needs.release-owner-hold.result == 'failure')) && 'pr-queue-refresh' ||
+        ${{ (needs.release-owner-hold.result == 'success' || needs.release-owner-hold.result == 'failure') && 'pr-queue-refresh' ||
         format('pr-queue-refresh-idle-{0}-{1}-queue-sync-after-approval', github.run_id, github.run_attempt) }}
       cancel-in-progress: false
     runs-on: ubuntu-24.04

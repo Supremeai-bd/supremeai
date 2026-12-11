@@ -25,6 +25,30 @@ _MARKER_RE = re.compile(r"<!--\s*bounded-ci-rerun:([0-9a-fA-F]+):(\d+)\s*-->")
 #: বাংলা: এই job event payload-এর base যাচাই করে — base সরলে rerun-এ কখনো সবুজ হয় না।
 STALE_BASE_JOB = "Tier 1: Guardian review"
 
+#: বাংলা (owner, ২০২৬-১২-১১): একই SHA-তে কিছু না বদলে rerun শুধু infra-ব্যর্থতায় অর্থবহ। কোডের লাল (guard/test)
+#: আবার লাল হয় — নতুন PR commit বা প্রাসঙ্গিক main পরিবর্তনের (failed_pr_retry) অপেক্ষা।
+INFRA_PATTERNS = re.compile(
+    r"shutdown signal|lost communication|no space left on device|rate limit|\bHTTP(?: error)? 5\d\d\b"
+    r"|status(?: code)?:? 5\d\d\b|bad gateway|service unavailable|internal server error|ECONNRESET|ETIMEDOUT"
+    r"|connection (?:reset|refused|timed out)|could not resolve host|\btimed out\b"
+    r"|exceeded the maximum execution time|operation was canceled|TLS handshake",
+    re.IGNORECASE,
+)
+
+
+def infra_failure(jobs: list[dict[str, Any]], notes_of: Any) -> bool | None:
+    """বাংলা: failed job-গুলো infra-কারণে? True/False; প্রমাণ পড়া না গেলে None (পুরোনো আচরণ: একবার rerun)।"""
+    failed = [j for j in jobs if j.get("conclusion") in ("failure", "timed_out", "cancelled")]
+    if not failed:
+        return None
+    if any(j.get("conclusion") in ("timed_out", "cancelled") for j in failed):
+        return True
+    try:
+        messages = [str(n.get("message") or "") for j in failed for n in notes_of(j) or []]
+    except Exception:  # noqa: BLE001 - unknown evidence keeps the bounded single rerun
+        return None
+    return any(INFRA_PATTERNS.search(m) for m in messages)
+
 
 def parse_rerun_count(comments: list[str], head_sha: str) -> int:
     """Return max recorded bounded-ci-rerun count for `head_sha`[:12]."""
@@ -51,6 +75,7 @@ def plan_recovery(
     reruns: list[dict[str, Any]] = []
     skipped_cap: list[int] = []
     skipped_batch: list[int] = []
+    skipped_code: list[int] = []
 
     for pr in prs:
         if pr.get("isDraft"):
@@ -84,6 +109,9 @@ def plan_recovery(
         # guardian লাল (base-যাচাই) হলে rerun নিশ্চিত আবার লাল — একমাত্র অর্থবহ কাজ নতুন base: update-branch।
         stale = pr.get("mergeStateStatus") == "BEHIND" and any(
             name.startswith(STALE_BASE_JOB) for name in latest_run.get("failed_jobs") or [])
+        if not stale and latest_run.get("infra") is False:
+            skipped_code.append(num)  # বাংলা: কোডের লাল — একই SHA-র rerun আবার লাল হতো
+            continue
         if len(reruns) < max_batch:
             reruns.append(
                 {
@@ -104,6 +132,7 @@ def plan_recovery(
         "reruns": reruns,
         "skipped_cap": skipped_cap,
         "skipped_batch": skipped_batch,
+        "skipped_code": skipped_code,
     }
 
 
@@ -181,10 +210,13 @@ def _fetch_held_prs(repo: str) -> list[dict[str, Any]]:
                     "status": runs[0].get("status"),
                     "conclusion": runs[0].get("conclusion"),
                 }
-                if latest_run["conclusion"] == "failure" and item.get("mergeStateStatus") == "BEHIND":
+                if latest_run["conclusion"] == "failure":
                     view = _gh_json(["run", "view", str(latest_run["id"]), "--repo", repo, "--json", "jobs"])
-                    latest_run["failed_jobs"] = [str(j.get("name") or "") for j in (view or {}).get("jobs") or []
+                    jobs = (view or {}).get("jobs") or []
+                    latest_run["failed_jobs"] = [str(j.get("name") or "") for j in jobs
                                                  if j.get("conclusion") == "failure"]
+                    latest_run["infra"] = infra_failure(jobs, lambda j: _gh_json(
+                        ["api", f"repos/{repo}/check-runs/{j['databaseId']}/annotations?per_page=50"]))
         enriched.append(
             {
                 "number": item["number"],
@@ -269,6 +301,7 @@ def main(argv: list[str] | None = None) -> int:
             f"reruns={[r['number'] for r in plan['reruns']]}",
             f"skipped_cap={plan['skipped_cap']}",
             f"skipped_batch={plan['skipped_batch']}",
+            f"skipped_code={plan['skipped_code']}",
         )
     for err in errors:
         print(f"::warning::{err}", file=sys.stderr)

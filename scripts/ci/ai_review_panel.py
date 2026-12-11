@@ -46,26 +46,39 @@ def clear(review: dict) -> bool:
 
 def ask_panel(prompt: str, pol: dict, providers: list[Provider], excluded: set[str],
               call: Callable[[Provider, str], str | None],
-              parse: Callable[[str | None], Any]) -> list[tuple[dict, str]]:
-    """বাংলা: প্রতি আলাদা (provider, model)-এ একটি বৈধ রায় — স্পষ্ট প্রথম রায়ে থামে (escalation)।"""
+              parse: Callable[[str | None], Any],
+              vendor: Callable[[Provider], str] = lambda p: str(p.get("name"))) -> list[tuple[dict, str]]:
+    """বাংলা: প্রতি আলাদা model-এ একটি বৈধ রায় — স্পষ্ট প্রথম রায়ে থামে (escalation)।
+
+    স্বাধীন মত: যে vendor (google, meta …) ইতিমধ্যে রায় দিয়েছে বা ২ বার ব্যর্থ, অন্য vendor বাকি থাকলে তাকে বাদ।
+    """
     size = max(1, int(pol.get("panel_size", 3)))
     escalate = bool(pol.get("panel_escalate", True))
     budget = int(pol["max_llm_attempts"])
     votes: list[tuple[dict, str]] = []
     done: set[str] = set()
+    spent: dict[str, int] = {}  # বাংলা: vendor → রায় বা ব্যর্থতার সংখ্যা
+    voted: set[str] = set()
     attempts = 0
-    for provider in providers:
+    for index, provider in enumerate(providers):
         model = f"{provider.get('name')}/{provider.get('model')}"
         if provider.get("model") in excluded or model in done:
             continue
         if attempts >= budget or len(votes) >= size or (escalate and len(votes) == 1 and clear(votes[0][0])):
             break
+        who = vendor(provider)
+        if who in voted or spent.get(who, 0) >= 2:
+            rest = {vendor(p) for p in providers[index + 1:] if p.get("model") not in excluded}
+            if rest - voted - {v for v, n in spent.items() if n >= 2}:
+                continue  # বাংলা: অন্য vendor বাকি — আগে তার মত
         attempts += 1
+        spent[who] = spent.get(who, 0) + 1
         parsed = parse(call(provider, prompt))
         if isinstance(parsed, dict) and str(parsed.get("recommendation", "")).upper() in RECOMMENDATIONS:
             parsed["recommendation"] = str(parsed["recommendation"]).upper()
             votes.append((parsed, model))
             done.add(model)
+            voted.add(who)
     return votes
 
 
