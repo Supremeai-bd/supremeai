@@ -258,6 +258,7 @@
       "gateway.middleware.",
       "gateway.scripts.",
       "gateway.service.",
+      "gateway.service.compat.",
       "gateway.service.providers.",
       "gateway.services.",
       "gateway.tests.",
@@ -361,19 +362,19 @@
       "core.tools",
       "core.tools.health_checker",
       "core.utils.lazy_loader",
-      "gateway.service.frontend_compat",
+      "gateway.service.compat.admin_platform",
       "scripts.db.verify_pgvector"
     ]
   },
   "graph": {
-    "modules": 1969,
-    "edges": 5582,
+    "modules": 1982,
+    "edges": 5613,
     "edge_kinds": {
       "dispatch": 311,
       "dynamic": 7,
-      "import": 4523,
+      "import": 4553,
       "shell": 24,
-      "string": 717
+      "string": 718
     }
   },
   "entrypoints": {
@@ -438,13 +439,13 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1968,
+    "reachable": 1981,
     "unreachable": 1,
     "reachable_pct": 99.9
   },
   "cycles": {
-    "count": 20,
-    "modules": 140,
+    "count": 21,
+    "modules": 152,
     "components": [
       {
         "size": 20,
@@ -551,6 +552,23 @@
           "core.secret_policy",
           "core.security.infisical_loader",
           "core.security.secret_vault"
+        ]
+      },
+      {
+        "size": 12,
+        "members": [
+          "gateway.service.compat.account",
+          "gateway.service.compat.admin_console",
+          "gateway.service.compat.admin_platform",
+          "gateway.service.compat.chat",
+          "gateway.service.compat.control_plane",
+          "gateway.service.compat.customers",
+          "gateway.service.compat.github",
+          "gateway.service.compat.hitl",
+          "gateway.service.compat.platform",
+          "gateway.service.compat.seam",
+          "gateway.service.compat.workspace",
+          "gateway.service.frontend_compat"
         ]
       },
       {
