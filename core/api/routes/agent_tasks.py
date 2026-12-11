@@ -1,12 +1,16 @@
+import hashlib
+import threading
 import uuid
+from collections import OrderedDict
+from typing import Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, model_validator
 
 from api.dependencies import get_current_user_token
-from core.agents.framework.agent_departments import AgentDepartment
 from brain.model_router import ModelRouter
+from core.agents.framework.agent_departments import AgentDepartment
 from core.generation_monitor import GenerationMonitor
 from core.monitoring.logging_config import logger
 from core.zero_cost_architecture.swarm_orchestrator_integration import ZeroCostSwarmOrchestrator
@@ -29,8 +33,52 @@ monitor = GenerationMonitor()
 
 class SwarmExecuteRequest(BaseModel):
     task: str
-    session_id: str | None = None
-    user_id: str = "default_user"
+    session_id: str | None = Field(default=None, min_length=1, max_length=128)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_caller_identity(cls, data: Any) -> Any:
+        # বাংলা মন্তব্য (#2163): user/tenant কেবল যাচাইকৃত JWT থেকে আসে — body-তে
+        # user_id/tenant_id পাঠালে চুপচাপ উপেক্ষা নয়, স্পষ্ট 422 (spoof-চেষ্টা দৃশ্যমান)।
+        if isinstance(data, dict):
+            supplied = sorted(k for k in ("user_id", "tenant_id") if k in data)
+            if supplied:
+                raise ValueError(
+                    f"{', '.join(supplied)} must not be supplied; identity is derived "
+                    "from the authenticated token"
+                )
+        return data
+
+
+# বাংলা মন্তব্য (#2163): session ownership — প্রথম যে principal একটি session_id
+# ব্যবহার করে, session তার; অন্য principal একই id দিলে 403। process-local ও
+# bounded (LRU)। multi-instance-এ নিচের owner-scoped key-ও downstream-এ
+# আলাদা রাখে, তাই দুই user-এর একই id কখনো এক session হয় না।
+_SESSION_OWNERS_MAX = 10_000
+_session_owners: OrderedDict[str, str] = OrderedDict()
+_session_lock = threading.Lock()
+
+
+def _principal_subject(principal: dict) -> str:
+    sub = principal.get("sub") if isinstance(principal, dict) else None
+    if not isinstance(sub, str) or not sub.strip():
+        raise HTTPException(status_code=401, detail="Authenticated subject required")
+    return sub.strip()
+
+
+def _bind_session(owner: str, session_id: str | None) -> tuple[str, str]:
+    """(public session_id, owner-scoped session key) ফেরত দেয়; অন্যের session হলে 403।"""
+    sid = session_id or str(uuid.uuid4())
+    with _session_lock:
+        current = _session_owners.get(sid)
+        if current is not None and current != owner:
+            raise HTTPException(status_code=403, detail="Session belongs to another principal")
+        _session_owners[sid] = owner
+        _session_owners.move_to_end(sid)
+        while len(_session_owners) > _SESSION_OWNERS_MAX:
+            _session_owners.popitem(last=False)
+    scope = hashlib.sha256(owner.encode()).hexdigest()[:16]
+    return sid, f"{scope}:{sid}"
 
 
 def _correlation_id(request: Request) -> str:
@@ -50,12 +98,20 @@ async def agent_latency_summary():
 
 
 @agent_router.post("/swarm/execute")
-async def execute_swarm(request: Request, body: SwarmExecuteRequest):
+async def execute_swarm(
+    request: Request,
+    body: SwarmExecuteRequest,
+    principal: dict = Depends(get_current_user_token),
+):
     """
     Executes the multi-agent swarm logic (Architecture -> Code -> QA)
     and returns the final workspace state.
     """
-    session_id = body.session_id or str(uuid.uuid4())
+    # বাংলা মন্তব্য (#2163): user = JWT `sub` (এই codebase-এ tenant_id == sub,
+    # get_tenant_db-এর মতো) — এটাই swarm skill-গুলোর `user_id=` হয়ে LLM gateway-তে
+    # tenant-aware InferenceContext/CostGuard attribution পায়।
+    owner = _principal_subject(principal)
+    session_id, session_key = _bind_session(owner, body.session_id)
     # Issue #685 (Domain 15): high-traffic router correlation logging.
     logger.info(
         "[agents.swarm_execute] session_id=%s correlation_id=%s",
@@ -70,7 +126,7 @@ async def execute_swarm(request: Request, body: SwarmExecuteRequest):
     # in .work_product — there are no generated_code/architecture_design
     # attributes on the model.
     orchestrator = ZeroCostSwarmOrchestrator()
-    result = await orchestrator.execute_task(body.task, body.user_id)
+    result = await orchestrator.execute_task(body.task, owner, session_id=session_key)
     workspace = result.workspace
 
     return {
