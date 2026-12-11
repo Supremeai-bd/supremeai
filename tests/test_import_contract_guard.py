@@ -55,8 +55,13 @@ def test_missing_engine_fails_closed_without_the_opt_in() -> None:
 
 
 def test_allow_missing_engine_opts_out_explicitly() -> None:
-    """Local runs can opt out, but only by saying so out loud."""
-    result = _run("--check", "--allow-missing-engine")
+    """Local runs can opt out, but only by saying so out loud.
+
+    বাংলা (#2148): আগে ``--check`` সহ ডাকা হত — অথচ গার্ড ইচ্ছাকৃতভাবে CI-পথে
+    (``--check``) opt-out মানে না (fail-closed, exit 2)। ইঞ্জিন-ছাড়া nightly env-এ
+    তাই টেস্টটি লাল হত; লোকাল-পথ মানে ``--check`` ছাড়া।
+    """
+    result = _run("--allow-missing-engine")
     assert result.returncode == 0, (result.stdout + result.stderr)[-2000:]
 
 

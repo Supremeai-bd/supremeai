@@ -76,7 +76,6 @@
     "loguru: poetry ^0.7.3 vs lock ==0.8.0",
     "psutil: poetry ^6.1.0 vs lock ==7.2.2",
     "python-multipart: poetry ^0.0.32 vs lock ==0.0.34",
-    "redis: poetry ^5.2.0 vs lock ==8.1.0",
     "sse-starlette: poetry ^2.1.3 vs lock ==3.7.0",
     "stripe: poetry ^15.3.1 vs lock ==17.1.0",
     "uvicorn: poetry ^0.51.0 vs lock ==0.54.0"
