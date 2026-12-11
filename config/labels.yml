@@ -84,7 +84,7 @@ axes:
 #  refs        : রিপোতে কোড-রেফের সংখ্যা (মোছার আগে এগুলো আপডেট করতে হবে)
 labels:
   # claim
-  - {name: status:unclaimed,   axis: claim, lifecycle: live, owner: ci, protected: false}
+  - {name: status:unclaimed,   axis: claim, lifecycle: live, owner: ci, protected: false, issue_intake_pass: true}
   - {name: status:claimed,     axis: claim, lifecycle: live, owner: ci, protected: true}
   - {name: status:in-progress, axis: claim, lifecycle: dead, owner: ci, protected: true, refs: 18,
      note: "claim_lease-এ ১৮টি কোড-রেফ; ১টি খোলা ইস্যুতে টিকে আছে"}

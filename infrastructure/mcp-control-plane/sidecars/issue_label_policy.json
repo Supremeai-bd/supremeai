@@ -250,6 +250,9 @@
       "type:security"
     ]
   },
+  "issue_intake_pass": [
+    "status:unclaimed"
+  ],
   "lifecycle": {
     "P0-critical": {
       "axis": "priority",

@@ -14,8 +14,8 @@ Contract (from #473):
   Acceptance Criteria / Steps).
 - Fail-closed auto-rejection: invalid -> explanatory comment, label
   `invalid`, close reason not_planned. Unparseable input NEVER passes.
-- Auto-labeling on success: status:unclaimed + bridge:queued so manual
-  labeling is never required.
+- Auto-labeling on success: generated SSOT intake-pass label.
+  Missing or invalid policy stops execution without a mutation plan.
 - Bot bypass: known automation authors (dependabot, github-actions,
   renovate) pass through without labels or rejection.
 
@@ -32,6 +32,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+from pathlib import Path
 
 CONVENTIONAL_TITLE = re.compile(
     r"^(?P<type>feat|fix|plan|chore|docs|ops|refactor|test|ci|perf)"
@@ -82,7 +83,33 @@ BOT_AUTHORS = {
     "renovate-release[bot]",
 }
 
-LABEL_PASS = ["status:unclaimed", "bridge:queued"]
+POLICY_PATH = (Path(__file__).resolve().parents[2] / "infrastructure" /
+               "mcp-control-plane" / "sidecars" / "issue_label_policy.json")
+
+
+def load_intake_labels(path: Path = POLICY_PATH) -> list[str]:
+    """বাংলা: generated SSOT পড়ি; ত্রুটিতে পুরনো/মৃত literal-এ ফেরত যাই না।"""
+    try:
+        policy = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(policy, dict):
+            raise ValueError("policy must be an object")
+        labels = policy.get("issue_intake_pass")
+        lifecycle = policy.get("lifecycle")
+        if (not isinstance(labels, list) or len(labels) != 1
+                or not isinstance(labels[0], str) or not labels[0]
+                or not isinstance(lifecycle, dict)):
+            raise ValueError("exactly one declared intake label is required")
+        record = lifecycle.get(labels[0])
+        if (not isinstance(record, dict) or record.get("status") != "live"
+                or record.get("axis") != "claim" or record.get("owner") != "ci"
+                or record.get("protected")):
+            raise ValueError("intake label must be a live, unprotected CI claim label")
+        return list(labels)
+    except (OSError, ValueError) as exc:
+        raise ValueError("Cannot load safe issue intake labels from generated SSOT") from exc
+
+
+LABEL_PASS = load_intake_labels()
 LABEL_REJECT = ["invalid"]
 
 
@@ -190,7 +217,7 @@ def _self_test() -> int:
     }
     v = validate_issue(good)
     assert v["verdict"] == "pass", v  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
-    assert v["labels_to_add"] == ["status:unclaimed", "bridge:queued"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert v["labels_to_add"] == load_intake_labels()  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
 
     v2 = validate_issue({**good, "title": "feat: [P0] shield"})
     assert v2["verdict"] == "pass", v2  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
