@@ -303,6 +303,9 @@ def main(argv: list[str] | None = None) -> int:
         print("   নতুন লাল known-red ঋণে মিশবে না — কারণ খুঁজে ঠিক করুন (skip/delete নয়):")
         for node in regressions:
             print(f"   {node}")
+        # বাংলা: check-run annotation-এ নাম — log/artifact না খুলেই (API/UI) কোন test লাল তা দেখা যায়।
+        for node in regressions[:20]:
+            print(f"::error title=Nightly new red test::{node}")
         return 1
 
     if stale:

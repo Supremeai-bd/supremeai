@@ -153,6 +153,129 @@
             "contentType": "application/json",
             "body": "{\n  \"model\": \"supremeai-turbo\",\n  \"messages\": [\n    {\"role\": \"system\", \"content\": \"You are SupremeAI Core.\"},\n    {\"role\": \"user\", \"content\": \"Check system integrity.\"}\n  ],\n  \"stream\": false\n}"
           }
+        },
+        {
+          "v": "1",
+          "name": "Text Embeddings (Local Default)",
+          "method": "POST",
+          "endpoint": "<<baseUrl>>/v1/embeddings",
+          "params": [],
+          "headers": [
+            {
+              "key": "X-SupremeAI-Key",
+              "value": "<<adminApiKey>>",
+              "active": true
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json",
+              "active": true
+            }
+          ],
+          "preRequestScript": "",
+          "testScript": "",
+          "auth": {
+            "authType": "none",
+            "authActive": true
+          },
+          "body": {
+            "contentType": "application/json",
+            "body": "{\n  \"input\": \"SupremeAI embedding example\"\n}"
+          }
+        },
+        {
+          "v": "1",
+          "name": "Content Moderation",
+          "method": "POST",
+          "endpoint": "<<baseUrl>>/v1/moderations",
+          "params": [],
+          "headers": [
+            {
+              "key": "X-SupremeAI-Key",
+              "value": "<<adminApiKey>>",
+              "active": true
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json",
+              "active": true
+            }
+          ],
+          "preRequestScript": "",
+          "testScript": "",
+          "auth": {
+            "authType": "none",
+            "authActive": true
+          },
+          "body": {
+            "contentType": "application/json",
+            "body": "{\n  \"input\": \"A safe example sentence.\"\n}"
+          }
+        },
+        {
+          "v": "1",
+          "name": "Image Generation (Configured Provider Required)",
+          "method": "POST",
+          "endpoint": "<<baseUrl>>/v1/images/generations",
+          "params": [],
+          "headers": [
+            {
+              "key": "X-SupremeAI-Key",
+              "value": "<<adminApiKey>>",
+              "active": true
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json",
+              "active": true
+            }
+          ],
+          "preRequestScript": "",
+          "testScript": "",
+          "auth": {
+            "authType": "none",
+            "authActive": true
+          },
+          "body": {
+            "contentType": "application/json",
+            "body": "{\n  \"prompt\": \"A watercolor landscape at sunrise\"\n}"
+          }
+        },
+        {
+          "v": "1",
+          "name": "List Enabled Models",
+          "method": "GET",
+          "endpoint": "<<baseUrl>>/v1/models",
+          "params": [],
+          "headers": [],
+          "preRequestScript": "",
+          "testScript": "",
+          "auth": {
+            "authType": "none",
+            "authActive": true
+          },
+          "body": {
+            "contentType": null,
+            "body": ""
+          }
+        },
+        {
+          "v": "1",
+          "name": "Gateway Health (No Auth)",
+          "method": "GET",
+          "endpoint": "<<baseUrl>>/healthz",
+          "params": [],
+          "headers": [],
+          "preRequestScript": "",
+          "testScript": "",
+          "auth": {
+            "authType": "none",
+            "authActive": true
+          },
+          "body": {
+            "contentType": null,
+            "body": ""
+          }
         }
       ]
     },
