@@ -27,6 +27,13 @@ import os
 # (import-order নিরপেক্ষ; core.app import হওয়ার আগেই কার্যকর)।
 os.environ.setdefault("ALLOW_TEST_AUTH_BYPASS", "true")
 
+# বাংলা মন্তব্য (prod-audit P1-5): production default থেকে public test-key সরানোর পর
+# test-env নিজের explicit key দেয় — Settings construction-এর আগেই setdefault (import-order
+# নিরপেক্ষ), যাতে teldrive/credential-store জাতীয় consumer test-এ Fernet পায়।
+# এটি শুধুই pytest-env key; production/staging-এ এই মানও (known-literal চেকের বাইরে হলেও)
+# Infisical থেকে আসল key ব্যবহার করতে হবে।
+os.environ.setdefault("ENCRYPTION_KEY", "FalNfKbTDxppwclB9uXPLT2-e_bOPRI8nAtfGSx3a8s=")
+
 # বাংলা (#1342 root-fix, ধাপ ২): dual-import identity — missions রাউটার
 # `from api.dependencies import get_current_user_token` আর principal fixture
 # `core.api.dependencies.get_current_user_token` — submodule instance ভিন্ন হলে
