@@ -162,7 +162,57 @@ class TestExecuteContract:
             )
         body = res.json()
         assert body["status"] == "failed"
-        assert "completed successfully" in body["result"]  # task-id fallback text
+        # বাংলা (#2161): failure response-এ কখনো success-বার্তা নয়।
+        assert "completed" not in body["result"].lower()
+        assert "success" not in body["result"].lower()
+        assert body["result"].startswith("Task t-run-2 failed")
+
+    def test_failed_step_errors_are_reported_not_hidden(self, client, auth_headers):
+        with patch(
+            "core.agents.framework.task_runner_agent.AutonomousAgent.execute",
+            return_value={
+                "success": False,
+                "status": "failed",
+                "errors": ["step boom"],
+            },
+        ):
+            res = client.post(
+                "/api/v1/agents/execute",
+                json={"task_id": "t-run-4", "prompt": PROMPT, "auto_execute": True},
+                headers=auth_headers,
+            )
+        body = res.json()
+        assert body["status"] == "failed"
+        assert "step boom" in body["result"]
+
+    def test_real_runner_placeholder_steps_never_report_success(self, client, auth_headers):
+        """বাংলা (#2161): unmocked runner — executor wired না থাকা step-গুলো
+        success=True দিতে পারবে না; route `unsupported` + plan ফেরত দেয়।"""
+        res = client.post(
+            "/api/v1/agents/execute",
+            json={"task_id": "t-real-1", "prompt": PROMPT, "auto_execute": True},
+            headers=auth_headers,
+        )
+        assert res.status_code == 200, res.text
+        body = res.json()
+        assert body["status"] == "unsupported"
+        assert body["status"] != "success"
+        assert "NOT executed" in body["result"]
+        assert "completed" not in body["result"].lower()
+        assert "1. investigate" in body["result"]
+
+    def test_success_without_runner_success_flag_is_not_success(self, client, auth_headers):
+        """status="success" কিন্তু success!=True → কখনো success নয় (fail-closed)।"""
+        with patch(
+            "core.agents.framework.task_runner_agent.AutonomousAgent.execute",
+            return_value={"status": "success", "output": "claimed"},
+        ):
+            res = client.post(
+                "/api/v1/agents/execute",
+                json={"task_id": "t-run-5", "prompt": PROMPT, "auto_execute": True},
+                headers=auth_headers,
+            )
+        assert res.json()["status"] == "failed"
 
     def test_execute_exception_maps_to_500_with_error_bus(self, client, auth_headers):
         with patch(

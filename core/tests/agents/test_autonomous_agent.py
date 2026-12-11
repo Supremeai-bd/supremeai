@@ -65,4 +65,18 @@ def test_run_returns_combined():
     output = agent.run("build feature")
     assert "run" in output
     assert "reflection" in output
-    assert output["run"]["success"] is True
+    # বাংলা (#2161): executor wired নেই → placeholder run কখনো success নয়।
+    assert output["run"]["success"] is False
+    assert output["run"]["status"] == "unsupported"
+    assert output["run"]["unsupported_steps"] == ["scaffold", "implement", "basic_tests"]
+    assert output["reflection"]["completed_steps"] == []
+
+
+def test_placeholder_steps_are_unsupported_not_success():
+    agent = AutonomousAgent()
+    for task in ("fix bug", "build feature", "review code", "do something random"):
+        run = agent.execute(task)
+        assert run["success"] is False, task
+        assert run["status"] == "unsupported", task
+        assert run["outputs"] == [], task  # unsupported step-এর output "সফল" ফল হিসেবে গোনা হয় না
+        assert run["errors"] == [], task
