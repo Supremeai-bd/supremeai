@@ -319,8 +319,7 @@ jobs:
           persist-credentials: false
       - name: Rerun or dispatch unified-pipeline for newly ranked-1 PR
         env:
-          # বাংলা মন্তব্য (#1860): PAT ব্যবহার করলে update-branch / rerun সবসময় CI ট্রিগার করে।
-          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+          GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
