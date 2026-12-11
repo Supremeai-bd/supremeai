@@ -1,14 +1,26 @@
-"""HITL approval bridge — routes of the frontend-compat router (#2079 D2 split).
+"""HITL approval bridge.
 
-বাংলা মন্তব্য: ``gateway/service/frontend_compat.py`` থেকে **হুবহু** সরানো হয়েছে —
-কোনো path, response, guard বা ক্রম বদলায়নি। ফ্যাসাড মডিউলগুলো মূল ক্রমেই
-transplant করে, তাই ``fc.router.routes`` আগের ১০২টি route object-ই (একই ক্রমে) থাকে।
+Human-in-the-loop records: register, pending, approve, reject, the SSE stream, and the
+GitHub deployment-approval / PR-review bridge that actually resolves them.
 
-seam চুক্তি: রক্ষিত গ্লোবাল (``_pending_hitl``, ``_gh``, ``require_github_admin`` …)
-প্রতিটি পড়া ``_fc`` দিয়ে **call-time**-এ ফ্যাসাড থেকে হয় — তাই
-``monkeypatch.setattr(frontend_compat, "_gh", …)`` আগের মতোই এখানে পৌঁছায়।
-এই মডিউল ``frontend_compat`` import করে না (cycle নেই) — ``_fc`` lazy proxy।
+বাংলা: HITL রেকর্ড ও তার GitHub-অ্যাকশন সেতু — এখানেই `_pending_hitl`-এর একমাত্র লেখক।
+
+6 routes, moved verbatim out of frontend_compat.py (#2079).
+
+Patched globals this module reads, resolved in hitl.py via the facade at call time:
+
+    _fc._GH_REPO
+    _fc._gh
+    _fc._hitl_sse_tickets
+    _fc._hitl_subscribers
+    _fc._now
+    _fc._pending_hitl
+    _fc.require_github_admin
+
+Owned here, re-exported by the facade: _broadcast_hitl, _decide_github_deployment, _fetch_pending_environment_ids, _resolve_hitl, _submit_github_pr_review, fe_hitl_approve, fe_hitl_reject.
 """
+
+
 from __future__ import annotations
 
 import asyncio

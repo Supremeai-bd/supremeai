@@ -1,14 +1,25 @@
-"""control-plane overview, safety mode, HITL queue — routes of the frontend-compat router (#2079 D2 split).
+"""control-plane overview, safety mode, HITL queue.
 
-বাংলা মন্তব্য: ``gateway/service/frontend_compat.py`` থেকে **হুবহু** সরানো হয়েছে —
-কোনো path, response, guard বা ক্রম বদলায়নি। ফ্যাসাড মডিউলগুলো মূল ক্রমেই
-transplant করে, তাই ``fc.router.routes`` আগের ১০২টি route object-ই (একই ক্রমে) থাকে।
+The Control Center's own three views: an overview assembled from live state (never a
+fabricated SHA or a made-up diagnose), the persisted safety posture, and the HITL queue with
+its resolve action. This module also owns _get_safety_mode / _set_safety_mode.
 
-seam চুক্তি: রক্ষিত গ্লোবাল (``_pending_hitl``, ``_gh``, ``require_github_admin`` …)
-প্রতিটি পড়া ``_fc`` দিয়ে **call-time**-এ ফ্যাসাড থেকে হয় — তাই
-``monkeypatch.setattr(frontend_compat, "_gh", …)`` আগের মতোই এখানে পৌঁছায়।
-এই মডিউল ``frontend_compat`` import করে না (cycle নেই) — ``_fc`` lazy proxy।
+বাংলা: কন্ট্রোল-সেন্টারের overview, persisted safety mode ও HITL কিউ — এই মডিউলের নিজের seam।
+
+5 routes, moved verbatim out of frontend_compat.py (#2079).
+
+Patched globals this module reads, resolved in control_plane.py via the facade at call time:
+
+    _fc._pending_hitl
+    _fc.fe_hitl_approve
+    _fc.fe_hitl_reject
+    _fc.require_github_admin
+    _fc.storage
+
+Owned here, re-exported by the facade: _get_safety_mode, _set_safety_mode.
 """
+
+
 from __future__ import annotations
 
 from datetime import datetime, timezone

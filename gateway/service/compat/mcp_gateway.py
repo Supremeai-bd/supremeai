@@ -1,14 +1,16 @@
-"""personal MCP gateway + client tokens — routes of the frontend-compat router (#2079 D2 split).
+"""personal MCP gateway + client tokens.
 
-বাংলা মন্তব্য: ``gateway/service/frontend_compat.py`` থেকে **হুবহু** সরানো হয়েছে —
-কোনো path, response, guard বা ক্রম বদলায়নি। ফ্যাসাড মডিউলগুলো মূল ক্রমেই
-transplant করে, তাই ``fc.router.routes`` আগের ১০২টি route object-ই (একই ক্রমে) থাকে।
+Each tenant's own MCP endpoint, the slug claim flow, and the client-token lifecycle
+(list, create, rotate, delete). Tenants and clients are kept in module-level maps.
 
-seam চুক্তি: রক্ষিত গ্লোবাল (``_pending_hitl``, ``_gh``, ``require_github_admin`` …)
-প্রতিটি পড়া ``_fc`` দিয়ে **call-time**-এ ফ্যাসাড থেকে হয় — তাই
-``monkeypatch.setattr(frontend_compat, "_gh", …)`` আগের মতোই এখানে পৌঁছায়।
-এই মডিউল ``frontend_compat`` import করে না (cycle নেই) — ``_fc`` lazy proxy।
+বাংলা: নিজস্ব MCP গেটওয়ে ও ক্লায়েন্ট-টোকেন জীবনচক্র; state মডিউল-লোকাল।
+
+6 routes, moved verbatim out of frontend_compat.py (#2079).
+
+No patched global is read here — no `_fc` proxy at all.
 """
+
+
 from __future__ import annotations
 
 import hashlib

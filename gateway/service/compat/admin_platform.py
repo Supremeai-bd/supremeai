@@ -1,14 +1,22 @@
-"""admin platform controls — routes of the frontend-compat router (#2079 D2 split).
+"""admin platform controls.
 
-বাংলা মন্তব্য: ``gateway/service/frontend_compat.py`` থেকে **হুবহু** সরানো হয়েছে —
-কোনো path, response, guard বা ক্রম বদলায়নি। ফ্যাসাড মডিউলগুলো মূল ক্রমেই
-transplant করে, তাই ``fc.router.routes`` আগের ১০২টি route object-ই (একই ক্রমে) থাকে।
+Platform-level switches and their read-backs: feature flags, Infisical vault keys and sync,
+operational configs, the API-key vault status, web-learning policy, AI routing and the model
+policy view. Core-only surfaces return an honest 503 via _core when core is absent.
 
-seam চুক্তি: রক্ষিত গ্লোবাল (``_pending_hitl``, ``_gh``, ``require_github_admin`` …)
-প্রতিটি পড়া ``_fc`` দিয়ে **call-time**-এ ফ্যাসাড থেকে হয় — তাই
-``monkeypatch.setattr(frontend_compat, "_gh", …)`` আগের মতোই এখানে পৌঁছায়।
-এই মডিউল ``frontend_compat`` import করে না (cycle নেই) — ``_fc`` lazy proxy।
+বাংলা: প্ল্যাটফর্ম-লেভেল কন্ট্রোল; core না থাকলে জাল ডেটা নয়, সৎ ৫০৩ (_core দিয়ে)।
+
+10 routes, moved verbatim out of frontend_compat.py (#2079).
+
+Patched globals this module reads, resolved in admin_platform.py via the facade at call time:
+
+    _fc._not_on_this_service
+    _fc.require_github_admin
+
+Owned here, re-exported by the facade: _core.
 """
+
+
 from __future__ import annotations
 
 import importlib

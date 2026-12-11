@@ -1,14 +1,22 @@
-"""GitHub orchestration — routes of the frontend-compat router (#2079 D2 split).
+"""GitHub orchestration.
 
-বাংলা মন্তব্য: ``gateway/service/frontend_compat.py`` থেকে **হুবহু** সরানো হয়েছে —
-কোনো path, response, guard বা ক্রম বদলায়নি। ফ্যাসাড মডিউলগুলো মূল ক্রমেই
-transplant করে, তাই ``fc.router.routes`` আগের ১০২টি route object-ই (একই ক্রমে) থাকে।
+Repository orchestration for the admin console: workflow runs, rerun/cancel/dispatch, open
+pull requests, and PR approve/merge. Every route is fail-closed behind require_github_admin
+and every GitHub call goes through the facade's _gh.
 
-seam চুক্তি: রক্ষিত গ্লোবাল (``_pending_hitl``, ``_gh``, ``require_github_admin`` …)
-প্রতিটি পড়া ``_fc`` দিয়ে **call-time**-এ ফ্যাসাড থেকে হয় — তাই
-``monkeypatch.setattr(frontend_compat, "_gh", …)`` আগের মতোই এখানে পৌঁছায়।
-এই মডিউল ``frontend_compat`` import করে না (cycle নেই) — ``_fc`` lazy proxy।
+বাংলা: GitHub অর্কেস্ট্রেশন — সব রুট admin-guard-এ fail-closed, সব কল `_gh` দিয়ে।
+
+7 routes, moved verbatim out of frontend_compat.py (#2079).
+
+Patched globals this module reads, resolved in github.py via the facade at call time:
+
+    _fc._GH_REPO
+    _fc._GH_TOKEN
+    _fc._gh
+    _fc.require_github_admin
 """
+
+
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
