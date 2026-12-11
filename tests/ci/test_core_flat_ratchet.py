@@ -23,7 +23,9 @@ MAP_HEADING = "## Module map"
 # ১৬১ → ১৬২ (#1883): নতুন সাব-সিস্টেম নয় — ৩,৩৪২-লাইনের config_classification.py
 # ভেঙে config_specs_data.py (টেবিল) আলাদা হয়েছে; পাথটা test_config_specs_data_split.py
 # আর তিনটি CI loader-এ pin করা। core/config/ প্যাকেজে সরালে এটা আবার ১৬১ করুন।
-CEILING = 162
+# ১৬২ → ১৬১ (#2149): competitive_kit.py root থেকে সরে গেছে (kit module split);
+# core/README.md map থেকেও সরানো হয়েছে — প্রতিটি রুট-মডিউল ঠিক একবার map-এ।
+CEILING = 161
 
 
 def _root_modules() -> set[str]:
