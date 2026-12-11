@@ -476,6 +476,17 @@ export function defaultClientScopes(role: ClientRole): string[] {
  * viewer requirements but never agent/admin ones — read-only stays read-only.
  * বাংলা মন্তব্য: র‍্যাঙ্ক-ল্যাডার চেক — নতুন রিড-অনলি স্তরগুলো viewer-স্তরের কাজ পারে কিন্তু agent/admin-স্তরের নয়।
  */
+/**
+ * Effective scopes for a registry record (owner directive 2026-12-11: "name +
+ * role is enough"). A row written straight into the DB (`name` + `role` only)
+ * carries an EMPTY scope array — and `[]` is not nullish, so `?? defaultScopes`
+ * never fired and every scoped tool denied as if the role were too low. The
+ * single rule: explicit non-empty scopes win, otherwise the role's canonical set.
+ */
+export function effectiveClientScopes(client: { scopes?: string[]; role: ClientRole }): string[] {
+  return client.scopes && client.scopes.length > 0 ? client.scopes : defaultClientScopes(client.role);
+}
+
 export function roleAllows(role: ClientRole, required: "viewer" | "agent" | "admin") {
   const requiredRank = required === "viewer" ? 0 : required === "agent" ? 1 : 2;
   return roleRank(role) >= requiredRank;
@@ -504,6 +515,36 @@ export function getClient(id: string, opts: { strict?: boolean } = {}): External
     if (match.expiresAt && Date.parse(match.expiresAt) <= Date.now()) return undefined;
   }
   return sanitize(match);
+}
+
+/**
+ * Exact-name lookup for simple name-only auth (owner directive 2026-12-11).
+ *
+ * বাংলা: `POST /clients {"name":"<name>"}` দিয়ে তৈরি ক্লায়েন্টের id হয়
+ * `client_<hex>` — তাই নাম দিয়ে খুঁজতে আগে `named_<name>`/`slot_<name>`
+ * কনভেনশন ধরা হতো এবং সাধারণ client কখনোই name-only auth পেত না। এখন:
+ * মিল: `slot_<name>` (stable identity) অথবা হুবহু `name` মেলা admin-created
+ * client। `named_`/`guest_` auto-rows বাদ — ওগুলো যে কেউ তৈরি করতে পারে, তাই
+ * পরিচয়ের প্রমাণ নয়। একাধিক আসল মিল হলে `ambiguous`, কিছু না মিললে `undefined`
+ * — দুই-ই কলে 401, কখনো নীরব role নয়।
+ */
+export function resolveClientByName(name: string): { record?: ExternalClient; ambiguous?: boolean } {
+  // Guest/observability rows are auto-created by ANY visitor (`named_<name>`,
+  // `guest_<provider>_<ip>`) — they are dashboard visibility, never identity
+  // proof. Name-only auth therefore considers ONLY durable records: a stable
+  // `slot_<name>` identity or an admin-created client whose name matches.
+  const durable = [...clients.values()].filter(
+    (candidate) =>
+      !candidate.id.startsWith("guest_") &&
+      !candidate.id.startsWith("named_") &&
+      (candidate.name === name || candidate.id === `slot_${name}`),
+  );
+  if (durable.length === 0) return {};
+  if (durable.length > 1) {
+    // Two real records share this name → no safe choice (fail-closed 401).
+    return { ambiguous: true };
+  }
+  return { record: sanitize(durable[0]!) };
 }
 
 /**

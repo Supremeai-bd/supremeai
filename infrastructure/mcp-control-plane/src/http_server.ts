@@ -32,7 +32,7 @@ import { RequestContextStore, type UserRole } from "./policy/auth.context.js";
 import { hasActiveStepUp, isStepUpEnforced, verifyStepUpCode } from "./policy/step_up.js";
 import { recordSlotAudit } from "./policy/slot-audit.js";
 import { deriveWatchdog, recordWatchdogAlarm } from "./health/watchdog.js";
-import { defaultClientScopes, getClient, getStableClientByName, initClientRegistry, resolveClient, roleAllows, scopeAllows, type ExternalClient } from "./policy/client-registry.js";
+import { defaultClientScopes, effectiveClientScopes, getClient, getStableClientByName, initClientRegistry, resolveClient, resolveClientByName, roleAllows, scopeAllows, type ExternalClient } from "./policy/client-registry.js";
 import { extractClientInfoName, recordPresence, registerIoredis } from "./registry/mcp_presence.js";
 import { createBuiltinManifest } from "./registry/mcp.contracts.js";
 import { autoRegisterGuestClient, clientIpFor, isValidClientName } from "./policy/auto-register.js";
@@ -43,6 +43,7 @@ import {
 } from "./policy/slot-verification.js";
 import { attachDiscoveryFilter } from "./policy/tool-visibility.js";
 import { pickPressureEvictionSessionId } from "./lib/session_admission.js";
+import { isSimpleNameAuthEnabled } from "./lib/simple_name_auth.js";
 import { resolveSessionPrincipal, SESSION_FALLBACK_ROLE } from "./lib/session_principal.js";
 import { verifyApprovalLink } from "./policy/approvals/signing.js";
 import { registerFederatedCiWatcher } from "./events/federated_ci_watcher.js";
@@ -61,10 +62,11 @@ import {
 // বাংলা মন্তব্য: route বডিগুলো src/http/*.ts-এ (line-budget hotspot ভাঙা); caller-resolution ও
 // auth/step-up/CORS gate এখনো এই ফাইলেই, সব handler-এর আগে চলে। src/http/ পুরোটাই
 // tiny_brain_pr_guard SECRET_PREFIXES-এ — তাই সরানো route-ও মানুষের রিভিউ ছাড়া বদলায় না।
-import { MAX_REQUEST_BYTES, requestPath, setRequestAcceptsGzip, writeJson, type RouteContext } from "./http/common.js";
+import { MAX_REQUEST_BYTES, requestPath, setRequestAcceptsGzip, writeJson, writeNameAuthDenial, type RouteContext } from "./http/common.js";
 import { handleHealthLiveRoutes, handleHealthOpsRoutes } from "./http/health_routes.js";
 import { handleCiAttestationRoutes } from "./http/ci_routes.js";
 import { handleClientRoutes } from "./http/client_routes.js";
+import { handleAuthGuideRoutes } from "./http/auth_guide_routes.js";
 import { handleTenantRoutes } from "./http/tenant_routes.js";
 import { handleTaskRoutes } from "./http/task_routes.js";
 import { handleGeminiRoutes } from "./http/gemini_routes.js";
@@ -201,7 +203,18 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
         writeJson(res, 400, { error: "Invalid agent identity name" });
         return;
       }
-      const identity = getStableClientByName(decodedName);
+      // Simple name-only auth (owner directive 2026-12-11): `/mcp/<name>` is
+      // exactly equivalent to `/mcp?client=<name>` — the SAME session resolver
+      // decides (unknown → 401, inactive → 401, privileged → 403, viewer/agent →
+      // grant). This path only guarantees the name is a real durable row so a
+      // typo is a clear 404 instead of a downstream transport error.
+      const simpleName = isSimpleNameAuthEnabled() && !String(req.headers.authorization ?? "").trim();
+      const simpleNameRow = simpleName ? resolveClientByName(decodedName).record : undefined;
+      if (simpleName && !simpleNameRow) {
+        writeJson(res, 404, { error: `No client named '${decodedName}' is registered — create it with POST /clients {name, role}`, code: "simple_auth_unknown_name" });
+        return;
+      }
+      const identity = getStableClientByName(decodedName) ?? simpleNameRow;
       if (!identity) {
         writeJson(res, 404, { error: "Agent identity is not registered" });
         return;
@@ -216,7 +229,12 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
     const caller = resolveCaller(req);
     const role = caller.role;
     let client = caller.client;
-    if (namedMcpIdentity && client?.id !== namedMcpRecord?.id) {
+    // `/mcp/<name>` + simple auth: the name IS the identity. A presented
+    // credential must still belong to that exact record; with NO credential the
+    // session resolver (resolveSlotSession) decides — unknown → 401, inactive →
+    // 401, privileged → 403, viewer/agent → grant.
+    const nameOnlyNamedPath = Boolean(namedMcpIdentity) && !String(req.headers.authorization ?? "").trim() && isSimpleNameAuthEnabled();
+    if (namedMcpIdentity && !nameOnlyNamedPath && client?.id !== namedMcpRecord?.id) {
       writeJson(res, role ? 403 : 401, {
         error: "Use the credential issued for this exact registered agent identity",
         code: "agent_identity_mismatch",
@@ -232,11 +250,22 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
     // grant নেই — capabilityDenial পরে fail-closed deny করবে।
     // Audit fix 2026-12-07: env admin key (MCP_ADMIN_KEY) holder-এরও step-up
     // principal দরকার — নাহলে admin-only route-গুলোর নতুন gate কখনো পাসই করত না।
-    const stepUpPrincipal = client?.id ?? (isGlobalAdmin ? "env-admin-key" : undefined);
-    if (stepUpPrincipal) {
-      const stepUpCode = String(req.headers["x-mcp-step-up"] ?? "").trim();
-      if (stepUpCode) void verifyStepUpCode(stepUpPrincipal, stepUpCode);
+    // Owner directive 2026-12-11: an operator who holds ONLY the admin TOTP
+    // secret (no MCP_ADMIN_KEY in the deployment) must still be able to
+    // provision the registry — otherwise "name + role is enough" has no door to
+    // create the names through. `x-mcp-totp` already grants admin in
+    // slot-verification.viewerFallback; here the SAME code is accepted as a
+    // step-up grant for the `env-admin-key` principal (verification + replay
+    // guard + expiry are unchanged — an invalid code grants nothing).
+    const presentedStepUp = String(req.headers["x-mcp-step-up"] ?? "").trim();
+    const presentedTotp = String(req.headers["x-mcp-totp"] ?? "").trim();
+    let stepUpPrincipal = client?.id ?? (isGlobalAdmin ? "env-admin-key" : undefined);
+    if (!stepUpPrincipal && presentedTotp) {
+      const totpPrincipal = "env-admin-key";
+      const verdict = verifyStepUpCode(totpPrincipal, presentedTotp);
+      if (verdict.ok) stepUpPrincipal = totpPrincipal;
     }
+    if (stepUpPrincipal && presentedStepUp) void verifyStepUpCode(stepUpPrincipal, presentedStepUp);
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "no-referrer");
 
@@ -324,9 +353,15 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
       } catch (err) { console.error(err instanceof Error ? err.name : "error"); }
     }
 
-    if (env.nodeEnv === "production" && adminOnlyRoute && !env.mcpApiKey && !env.mcpAdminKey) {
+    // Owner directive 2026-12-11: name-only auth is useless if `/clients` (the
+    // only door that creates the names) answers 503 just because no env key is
+    // set. A valid admin TOTP step-up (`x-mcp-step-up`) is an accepted
+    // alternative credential for this gate — it is strictly stronger than a
+    // bearer token, and every handler still enforces its own role check.
+    const stepUpSatisfiesAdminGate = Boolean(presentedStepUp || presentedTotp) && isStepUpEnforced();
+    if (env.nodeEnv === "production" && adminOnlyRoute && !env.mcpApiKey && !env.mcpAdminKey && !stepUpSatisfiesAdminGate) {
       res.writeHead(503, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ error: "MCP_API_KEY is required in production" }));
+      res.end(JSON.stringify({ error: "MCP_API_KEY is required in production (or send a current admin TOTP in 'x-mcp-step-up')" }));
       return;
     }
 
@@ -335,7 +370,13 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
       req.headers["x-tenant-id"] && req.headers["x-tenant-admin-token"] &&
       verifyTenantAdminToken(String(req.headers["x-tenant-id"]), String(req.headers["x-tenant-admin-token"]))
     );
-    const canAccessProtectedRoute = role === "admin" || (pathname.startsWith("/clients") && (isTenantAdminByHeader || isGlobalAdmin));
+    // Registry management (`/clients`, `/agents/<id>` mutations) is the owner's
+    // own provisioning surface: a verified admin TOTP step-up (checked right
+    // below) is accepted as the credential when no bearer key is configured.
+    const adminTierRoute = pathname.startsWith("/clients") || pathname.startsWith("/agent-identities");
+    const canAccessProtectedRoute =
+      role === "admin" ||
+      (adminTierRoute && (isTenantAdminByHeader || isGlobalAdmin || stepUpSatisfiesAdminGate));
 
     // ── #1135 ফেজ ২ + audit fix 2026-12-07: privileged admin action-এ ২য় স্তর ──
     // admin/supremeadmin authority দিয়ে tenant তৈরি, kill-switch বা অ্যাপ্রুভাল
@@ -394,6 +435,11 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
 
     if (await handleHealthOpsRoutes(routeCtx)) return;
 
+    // Simple name-only auth (owner directive 2026-12-11): `GET /auth` publishes
+    // the whole contract — which roles are token-free, how a 401 is fixed, and
+    // the live list of names that work right now.
+    if (await handleAuthGuideRoutes(routeCtx)) return;
+
     if (await handleClientRoutes(routeCtx)) return;
 
     if (await handleTenantRoutes(routeCtx)) return;
@@ -421,6 +467,9 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
       // `viewer` fallback applies (an observability record is still created
       // so the dashboard sees the connected AI).
       const session = await resolveSlotSession(req, { client, role, tenantId, protocol: "sse" });
+      // Simple name-only auth denial (unknown / inactive / privileged-by-name):
+      // refuse the stream up-front instead of silently serving a weaker identity.
+      if (session.authDenial && writeNameAuthDenial(res, pathname, session.authDenial)) return;
       const effectiveClient = session.client;
       // #3297 auto-presence: SSE connect — interactive client সংযুক্ত হলো;
       // presence key লিখে রাখি (fire-and-forget)।
@@ -482,7 +531,7 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
         // এখন global admin শুধুই env-key holder (resolveCaller-এ সিদ্ধান্ত, MCP_ADMIN_KEY);
         // registry admin = তার নিজের tenant-এর admin। tenantId "*" আর কখনো নীরবে দেওয়া হয় না।
         const effectiveGlobalAdmin = isGlobalAdmin;
-        await RequestContextStore.run({ role: activeRole, accessMode, authenticated, tenantBound: Boolean(effectiveClient?.id), clientId: effectiveClient?.id, scopes, toolProfile: effectiveClient?.toolProfile, isGlobalAdmin: effectiveGlobalAdmin, tenantId: effectiveGlobalAdmin ? "*" : tenantId, slotId: session.slotId, slotVerified: session.slotVerified, credentialId: session.credentialId }, async () => {
+        await RequestContextStore.run({ role: activeRole, accessMode, authenticated, tenantBound: Boolean(effectiveClient?.id), clientId: effectiveClient?.id, scopes, toolProfile: effectiveClient?.toolProfile, isGlobalAdmin: effectiveGlobalAdmin, tenantId: effectiveGlobalAdmin ? "*" : session.tenantId, slotId: session.slotId, slotVerified: session.slotVerified, credentialId: session.credentialId }, async () => {
           await sseServer.connect(sseTransport);
         });
       } catch (err) {
@@ -571,7 +620,7 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
       const activeRole = role ?? SESSION_FALLBACK_ROLE;
       const authenticated = role !== null;
       const accessMode = accessModeFor(activeRole, authenticated);
-      const scopes = client?.scopes ?? defaultClientScopes(activeRole);
+      const scopes = client ? effectiveClientScopes(client) : defaultClientScopes(activeRole);
       const requiredRole = accessMode === "admin" ? "admin" : accessMode === "agent" ? "agent" : "viewer";
       if (!roleAllows(activeRole, requiredRole)) {
         writeJson(res, 403, { error: "Forbidden: client role cannot access MCP tools", code: "protected_capability" });
@@ -673,7 +722,7 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
           const sessionRole = principal.role;
           const sessionAuthenticated = principal.authenticated;
           const sessionAccessMode = accessModeFor(sessionRole, sessionAuthenticated);
-          const sessionScopes = slotScopes ?? refreshedClient?.scopes ?? defaultClientScopes(sessionRole);
+          const sessionScopes = slotScopes ?? (refreshedClient ? effectiveClientScopes(refreshedClient) : defaultClientScopes(sessionRole));
           const effectiveGlobalAdmin = principal.isGlobalAdmin;
           await RequestContextStore.run({ role: sessionRole, accessMode: sessionAccessMode, authenticated: sessionAuthenticated, tenantBound: Boolean(refreshedClient?.id || entry.slot), clientId: refreshedClient?.id ?? entry.slot?.slotId, scopes: sessionScopes, toolProfile: refreshedClient?.toolProfile, isGlobalAdmin: effectiveGlobalAdmin, tenantId: effectiveGlobalAdmin ? "*" : tenantId, slotId: entry.slot?.slotId, slotVerified: Boolean(entry.slot), credentialId: entry.slot?.credentialId }, async () => {
             await entry.transport.handleRequest(req, res, parsedBody);
@@ -728,10 +777,24 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
         // Zero-manual-registration hook (#2588): a tokenless client — Gemini
         // Spark, xAI Grok, ANY AI — is auto-registered in the database on its
         // very first handshake, with protocol, client id, IP and timestamps.
-        // #48 Verified Slot Architecture: a `?client=<slot>` / `/agents/<slot>/`
-        // URL only adopts the slot's stored role when a credential verifies
-        // live; otherwise the strict viewer fallback applies.
+        // #48 Verified Slot Architecture + owner directive 2026-12-11: a
+        // `?client=<slot>` / `/agents/<slot>/` URL adopts the registry role when
+        // a credential verifies live, OR (simple auth) when the DB row is ACTIVE
+        // and viewer/agent. Unknown / inactive / privileged-by-name → 401/403.
+        // `/mcp/<name>` with simple auth → the shared `?client=` resolver decides
+        // (one rule, never two drifting paths). Runs AFTER the /agents/ URL
+        // normalization, which owns `req.url` for that door.
+        if (namedMcpIdentity && isSimpleNameAuthEnabled() && !String(req.headers.authorization ?? "").trim()) {
+          const namedUrl = new URL(req.url ?? "/mcp", `http://${req.headers.host || "localhost"}`);
+          if (!namedUrl.searchParams.get("client")) namedUrl.searchParams.set("client", namedMcpIdentity);
+          req.url = namedUrl.pathname + namedUrl.search;
+        }
         const session = await resolveSlotSession(req, { client, role, tenantId, protocol: "streamable-http" });
+        if (session.authDenial && writeNameAuthDenial(res, pathname, session.authDenial)) return;
+        // The identity check is unchanged and now also holds for simple auth:
+        // both this path and the session resolve the SAME durable row, so a
+        // name-only grant satisfies it; any mismatch (a credential for another
+        // identity) still fails closed.
         if (namedMcpIdentity) {
           const expectedId = namedMcpRecord?.id;
           if (!session.slotVerified || session.slotId !== expectedId) {
@@ -792,7 +855,7 @@ async function startHttpServer(serverFactory: () => Promise<McpServer>): Promise
         // শাখা সরানো হয়েছে — shared setUp/POST path-এর নিজস্ব (আরও কঠোর) principal নিয়মে।
         // registry-admin কখনো tenant_id="*" পাবে না (tenant isolation)।
         const effectiveGlobalAdmin = isGlobalAdmin;
-        await RequestContextStore.run({ role: initRole, accessMode: initAccessMode, authenticated: initAuthenticated, tenantBound: Boolean(effectiveClient?.id), clientId: effectiveClient?.id, scopes: initScopes, toolProfile: effectiveClient?.toolProfile, isGlobalAdmin: effectiveGlobalAdmin, tenantId: effectiveGlobalAdmin ? "*" : tenantId, slotId: session.slotId, slotVerified: session.slotVerified, credentialId: session.credentialId }, async () => {
+        await RequestContextStore.run({ role: initRole, accessMode: initAccessMode, authenticated: initAuthenticated, tenantBound: Boolean(effectiveClient?.id), clientId: effectiveClient?.id, scopes: initScopes, toolProfile: effectiveClient?.toolProfile, isGlobalAdmin: effectiveGlobalAdmin, tenantId: effectiveGlobalAdmin ? "*" : session.tenantId, slotId: session.slotId, slotVerified: session.slotVerified, credentialId: session.credentialId }, async () => {
           await httpTransport.handleRequest(req, res, parsedBody);
         });
         // The SDK assigns the session id DURING the initialize handshake; only

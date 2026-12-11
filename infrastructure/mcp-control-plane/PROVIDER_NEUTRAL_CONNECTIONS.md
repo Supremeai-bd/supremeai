@@ -2,6 +2,34 @@
 
 SupremeAI exposes one provider-neutral MCP endpoint. Customers may connect any MCP-compatible AI client; the server does not assume Claude, Cursor, or a specific vendor.
 
+## Name-only authentication (default)
+
+Owner directive 2026-12-11: **the URL + the client name is the authentication.**
+If the registry (the database) has an `active` row for that exact name, its role
+applies — no token, no header, no approval round-trip.
+
+```text
+https://<MCP_HOST>/mcp?client=<client-name>        # streamable HTTP
+https://<MCP_HOST>/mcp/<client-name>               # stable path
+https://<MCP_HOST>/sse?client=<client-name>        # legacy SSE
+```
+
+| DB row (`mcp_clients`) | Result |
+| :--- | :--- |
+| `active` + `viewer` / `agent` | **Authenticated by name** — the row's role and scopes apply |
+| `active` + `admin` / `supremeadmin` | `403 simple_auth_credential_required` — privileged roles are never granted by name; send the client credential or a current `x-mcp-totp` code |
+| `pending` / `suspended` / `revoked` / `expired` | `401 simple_auth_inactive_name` |
+| no durable row (guest/`named_*` rows do not count) | `401 simple_auth_unknown_name` |
+
+Notes:
+
+* Rows created with `POST /clients` start `pending` → activate with
+  `PATCH /clients/<id> {"status":"active"}` (or `POST /clients/<id>/approve`).
+* A row carrying only `name` + `role` is enough: empty `scopes` fall back to the
+  role's canonical set (see `effectiveClientScopes`).
+* `GET /auth` publishes this contract as JSON for any agent that can only read URLs.
+* `MCP_SIMPLE_AUTH=false` restores strict token-only authentication.
+
 ## Admin flow
 
 1. Create a client in the admin dashboard or `POST /clients`.

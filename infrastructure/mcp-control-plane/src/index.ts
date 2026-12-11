@@ -35,6 +35,7 @@ import { approveClient, changeClientProfile, changeClientProvider, changeClientR
 import { extractClientInfoName, recordPresence, listWorkforce, registerIoredis } from "./registry/mcp_presence.js";
 import { createBuiltinManifest } from "./registry/mcp.contracts.js";
 import { stepUpBootReport } from "./policy/step_up.js";
+import { simpleAuthBootReport } from "./lib/simple_name_auth.js";
 import { autoRegisterGuestClient, clientIpFor, isValidClientName } from "./policy/auto-register.js";
 import { executeGeminiFunctionCall, geminiAdapterInfo, listGeminiTools } from "./adapters/gemini/gemini.adapter.js";
 import { accessModeFor, publicAccessManifest, isPublicSafeResource, toolAccessErrorAsync } from "./policy/mcp-access.js";
@@ -545,6 +546,11 @@ async function main(): Promise<void> {
     // (secret কোন env থেকে এলো / break-glass / সম্পূর্ণ অনুপস্থিত) — আগে ভুল env
     // নামের কারণে gate নীরবে বন্ধ থাকত।
     stepUpBootReport();
+
+    // Owner directive 2026-12-11: name-only auth (URL + active DB name, viewer/
+    // agent) — ON by default; OFF চাইলে MCP_SIMPLE_AUTH=false। কেউ যেন অনুমান
+    // না করে, boot-এ এক লাইনে সত্যিটা বলা হয়।
+    simpleAuthBootReport();
 
     // #2596: টাস্ক-কিউ রেজিস্ট্রিও একই সারিতে হাইড্রেট — tower restart-এ
     // চালু লিজ হারাবে না; সাথে প্রথম সিঙ্ক এগিয়ে ছোড়া (non-blocking)।
