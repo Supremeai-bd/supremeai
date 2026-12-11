@@ -169,7 +169,19 @@ def build_label_plan(
     # এন্ট্রির মধ্যে ঘনভাবে (1,2,3…) গোনা হয়, তাই নিচের সুস্থ PR উপরে উঠে আসে।
     # fix হয়ে needs-fix সরলে PR আবার যোগ্য হয় এবং পরের sync-এ নিজের কিউ-অবস্থানে rank পায়।
     # (#1426): peer-সদস্যও rank নয় — গ্রুপ-ইউনিটের rank শুধু holder-এর উপর।
-    position = 0
+    # বাংলা মন্তব্য (sticky live rank): বিদ্যমান queue:rank-N লেবেলধারী যোগ্য PR-গুলো
+    # আগে নিজের rank-ক্রমে (1,2,3…) বসবে, তারপর unranked নতুন PR-গুলো entries-ক্রমে —
+    # ফলে rank-1 মার্জ/ফেইল করলে rank-2 নিশ্চিতভাবেই rank-1 হয়, নতুন কোনো PR সামনে ঢুকে পড়ে না।
+    def _live_rank(labels: "list[str] | tuple[str, ...]") -> int:
+        best = 10**9
+        for lbl in labels:
+            if lbl.startswith(RANK_PREFIX):
+                tail = lbl[len(RANK_PREFIX):]
+                if tail.isdigit():
+                    best = min(best, int(tail))
+        return best
+
+    eligible_entries: list[dict] = []
     for entry in entries:
         key = (entry["repo"], entry["pr"])
         existing = pr_labels.get(key, ())
@@ -177,9 +189,18 @@ def build_label_plan(
             want[key] = {lbl for lbl in desired_labels(entry, 0) if not lbl.startswith(RANK_PREFIX)}
             if FOLD_CONFLICT_LABEL in existing:
                 want[key].add(STATUS_LABELS["needs-fix"])  # fold-conflict = needs-fix (আগের আচরণ অক্ষত)
+            if pr_states and key in pr_states:
+                want[key] |= derive_github_status_labels(pr_states[key])
+            ensure |= want[key]
         else:
-            position += 1
-            want[key] = desired_labels(entry, position)
+            eligible_entries.append(entry)
+
+    eligible_entries.sort(key=lambda e: _live_rank(pr_labels.get((e["repo"], e["pr"]), ())))
+    position = 0
+    for entry in eligible_entries:
+        key = (entry["repo"], entry["pr"])
+        position += 1
+        want[key] = desired_labels(entry, position)
         if pr_states and key in pr_states:
             want[key] |= derive_github_status_labels(pr_states[key])
         ensure |= want[key]
@@ -1287,12 +1308,36 @@ def _sync_labels_and_drain(
     if not plan["set"]:
         print("queue:* labels সম্পূর্ণ in-sync — কোনো পরিবর্তন নেই।")
     else:
-        for repo in repos:
-            for label, color in plan["ensure_labels"].items():
+        # বাংলা মন্তব্য: ইতিমধ্যেই কোনো PR-এ থাকা label আবার ensure (POST 422) করার দরকার নেই;
+        # বাকি ensure ও set কলগুলো সমান্তরালে চালিয়ে লেবেল-সিংক দ্রুত করা হলো।
+        seen_in_repo: dict[str, set[str]] = {r: set() for r in repos}
+        for (r, _pr), lbls in pr_labels.items():
+            if r in seen_in_repo:
+                seen_in_repo[r].update(lbls)
+        ensure_tasks = [
+            (repo, label, color)
+            for repo in repos
+            for label, color in plan["ensure_labels"].items()
+            if label not in seen_in_repo.get(repo, ())
+        ]
+        if dry:
+            for repo, label, color in ensure_tasks:
                 _ensure_label(repo, label, color, dry)
-        for (repo, pr), full in plan["set"].items():
-            _set_labels(repo, pr, full, dry)
-            full_pr_labels[(repo, pr)] = list(full)
+            for (repo, pr), full in plan["set"].items():
+                _set_labels(repo, pr, full, dry)
+                full_pr_labels[(repo, pr)] = list(full)
+        else:
+            from concurrent.futures import ThreadPoolExecutor
+
+            if ensure_tasks:
+                with ThreadPoolExecutor(max_workers=min(6, len(ensure_tasks))) as pool:
+                    list(pool.map(lambda t: _ensure_label(t[0], t[1], t[2], False), ensure_tasks))
+            set_items = list(plan["set"].items())
+            if set_items:
+                with ThreadPoolExecutor(max_workers=min(6, len(set_items))) as pool:
+                    list(pool.map(lambda item: _set_labels(item[0][0], item[0][1], item[1], False), set_items))
+                for (repo, pr), full in set_items:
+                    full_pr_labels[(repo, pr)] = list(full)
     if args.check_pr is None or args.sync_after_check:
         target_repo = args.labels_repo or args.repo.removeprefix("Supremeai-bd/")
         env_pr = os.environ.get("PR_NUMBER", "").strip()
