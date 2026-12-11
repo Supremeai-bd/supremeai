@@ -609,7 +609,7 @@ def probe_firecrawl(kv: dict) -> list[dict]:
     key = kv.get("FIRECRAWL_API_KEY", "")
     if not key:
         return []
-    st, body = http("GET", "https://api.firecrawl.dev/v1/team/credit-usage",
+    st, body = http("GET", "https://api.firecrawl.dev/v2/team/credit-usage",
                     {"Authorization": f"Bearer {key}"})
     if st == 200:
         try:
