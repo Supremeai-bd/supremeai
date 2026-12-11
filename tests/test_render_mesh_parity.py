@@ -254,3 +254,38 @@ def test_git_diff_failure_is_not_silently_empty_evidence(short_history):
     short_history({"browser/main.py": "# valid history\n"})
     with pytest.raises(subprocess.CalledProcessError):
         render_mesh_parity.commit_files("nonexistent-fixture-revision")
+
+
+def test_main_expected_unknown_is_not_blocking(monkeypatch, capsys):
+    # বাংলা মন্তব্য (#1502): ছোট history-তে expected নির্ণয় অসম্ভব হলে gate লাল
+    # করবে না — status=expected_unknown, UNKNOWN গণ্য; সত্যি drift আগের মত
+    # blocking। লাইভ-প্রমাণ: squash-পরবর্তী "expected_unknown — no commit matching
+    # watch_paths in last 300" main-এ ১২ বার fail করেছিল।
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
+    monkeypatch.delenv("MESH_PARITY_FAIL_OPEN", raising=False)
+    monkeypatch.setenv("RENDER_API_SERVICE_ID", "srv-api-123")
+    monkeypatch.setenv("RENDER_API_KEY", "rnd_test_key")
+
+    with patch("scripts.ci.render_mesh_parity.load_render_services") as mock_services:
+        mock_services.return_value = [{
+            "name": "api",
+            "canonical_service_id_env": "RENDER_API_SERVICE_ID",
+            "canonical_api_key_env": "RENDER_API_KEY",
+            "watch_paths": ["gateway/*"],
+            "exclude_paths": [],
+        }]
+        with patch("scripts.ci.render_mesh_parity.path_expected_commit", return_value=None):
+            with patch("scripts.ci.render_mesh_parity.subprocess.run") as mock_run:
+                mock_proc = Mock()
+                mock_proc.stdout = "c" * 40 + "\n"
+                mock_proc.returncode = 0
+                mock_run.return_value = mock_proc
+
+                code = render_mesh_parity.main()
+                assert code == 0
+
+    out = capsys.readouterr().out
+    data = json.loads(out)
+    assert data["blocking"] == 0
+    assert data["rows"][0]["status"] == "expected_unknown"
+    assert "UNKNOWN, not FAIL" in data["rows"][0]["detail"]
