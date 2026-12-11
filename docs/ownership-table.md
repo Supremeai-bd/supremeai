@@ -36,6 +36,14 @@ writer/importer must be classified here. Scan date: 2026-12-10 (`origin/main@210
 - **Owner (enforcement):** `scripts/ci/label_invariant_guard.py` (reuse — C3 adds **no**
   second registry).
 - **Low-level I/O:** `scripts/ci/label_github_io.py`.
+- **Workflow-side single writer (#2110):** `scripts/ci/apply_label.py` — the only path
+  a `.github/workflows/*.yml` step may use to add/remove/ensure a label; idempotent
+  (404 on remove = success), fail-closed (403/5xx = red), and never `|| true`. The
+  invariant `tests/ci/test_writer_conflict_invariants.py::
+  test_workflows_never_mutate_labels_inline` keeps inline raw label API calls at zero.
+  Measured cost of the old bypass (PR #2143): a 403 on `hold:owner-review` removal was
+  swallowed by `|| true`, the label stayed, and the resulting mis-state surfaced as
+  `hold:ci-failed` on the PR — a label bug wearing a "CI failed" name.
 - **Allowed orchestration callers** (detected label writers, classified by subsystem):
 
   Queue / PR lifecycle:
