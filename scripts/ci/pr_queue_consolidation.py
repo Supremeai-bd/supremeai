@@ -23,6 +23,11 @@ try:
     from pr_github_status_labels import gating_checks
 except ImportError:
     from scripts.ci.pr_github_status_labels import gating_checks
+try:  # বাংলা: AI title tag-এর SSOT; না থাকলে (trusted-base rollout) AI-রায় উপেক্ষা — আগের আচরণ
+    from pr_title_tag import parse_tag
+except ImportError:  # pragma: no cover - rollout bridge
+    def parse_tag(title: object) -> tuple[str, int | None] | None:
+        return None
 
 ORG = "Supremeai-bd"
 # বাংলা: owner contract #1766-এর strict <100000 character ceiling; exact-boundary bundle নয়।
@@ -104,6 +109,9 @@ def exclusion_reason(meta: dict[str, Any]) -> str:
         (meta.get("ci") != "ok", f"ci={meta.get('ci')}"),
         # বাংলা: `admin` key না থাকা = পুরোনো collector/test (routine ধরা হয়); প্রকৃত collect_meta সবসময় বসায়।
         (meta.get("admin", ADMIN_ROUTINE) not in {ADMIN_ROUTINE, ADMIN_APPROVED}, f"admin={meta.get('admin')}"),
+        # বাংলা (owner, ১২-১১): AI-রায় (উপকার + নিরাপত্তা) MERGE না হলে সবুজ bundle নয় — admin সেই review পড়ে
+        # Approve করলে (approved lane) বাদ নয়। tag না থাকা (LLM বন্ধ/quota) = বাধা নয়: AI শুধু পরামর্শ, queue থামবে না।
+        (meta.get("ai") not in {None, "MERGE"} and meta.get("admin") != ADMIN_APPROVED, f"ai={meta.get('ai')}"),
     )
     return next((reason for hit, reason in checks if hit), "")
 
@@ -247,6 +255,8 @@ def collect_meta(repo: str, prs: list[int], lane: Callable[[str, int, str], str]
         # বাংলা: অন্য কারণে আগেই বাদ হলে admin যাচাইয়ের API খরচ নয়।
         info["admin"] = ((lane or admin_lane)(repo, pr, str(info["head_sha"] or ""))
                          if not exclusion_reason(info) else ADMIN_UNKNOWN)
+        # বাংলা: admin lane-এর পরে — অনুমোদিত admin PR-এর AI REVIEW যেন lane-যাচাই আটকে না দেয়।
+        info["ai"] = (parse_tag(info["title"]) or (None,))[0]
     return meta
 
 

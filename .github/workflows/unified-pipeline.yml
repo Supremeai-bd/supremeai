@@ -1581,7 +1581,9 @@ jobs:
       always() && !cancelled() && needs.ai-evaluate-and-approve.result == 'success' &&
       needs.ai-evaluate-and-approve.outputs.decision == 'AUTO_MERGE'
     runs-on: ubuntu-24.04
-    needs: [ai-evaluate-and-approve]
+    # বাংলা (owner, ২০২৬-১২-১১): AI উপকার <৪০ → `hold:needs-fix` (ai_value_hold.py)। landing AI review-এর পরে, যাতে
+    # Rank-1 low-value PR label পড়ার আগেই merge না হয় (race)। review skip/ফেল হলেও `always()` তাই landing আটকায় না।
+    needs: [ai-evaluate-and-approve, ai-pr-review]
     timeout-minutes: 5
     permissions:
       contents: read

@@ -3,8 +3,8 @@
 > এই ফাইল `config/labels.yml` থেকে `scripts/ci/generate_label_policy.py` দিয়ে
 > তৈরি। হাতে বদলালে `--check` ব্যর্থ হবে। বদলাতে চাইলে SSOT বদলান।
 
-* মোট লেবেল: **60**
-* অবস্থা: dead **15** · live **36** · missing **0** · retired **9**
+* মোট লেবেল: **61**
+* অবস্থা: dead **16** · live **36** · missing **0** · retired **9**
 
 ## অক্ষ `area` — একাধিক বৈধ
 
@@ -113,6 +113,7 @@ PR-এর ব্যর্থতা/অপেক্ষার অবস্থা (
 
 | লেবেল | অবস্থা | কর্মী | নোট |
 |---|---|---|---|
+| `ai:low-value` | dead | ci | AI উপকার <৪০ → hold:needs-fix-এর মালিকানা-মার্কার (ai_value_hold.py, ২০২৬-১২-১১) |
 | `hold:ci-failed` | live | ci |  |
 | `hold:fold-conflict` | dead | ci |  |
 | `hold:merge-conflict` | live | ci |  |
@@ -205,6 +206,7 @@ PR-এর ব্যর্থতা/অপেক্ষার অবস্থা (
 |---|---|---|
 | `P0-critical` | 13 | ১৩টি কোড-রেফ — মোছা যাবে না, ব্যবহারযোগ্য করতে হবে |
 | `P3-low` | 10 |  |
+| `ai:low-value` | 0 | AI উপকার <৪০ → hold:needs-fix-এর মালিকানা-মার্কার (ai_value_hold.py, ২০২৬-১২-১১) |
 | `bridge:queued` | 0 | issue_template_guard.LABEL_PASS-এ আছে, কিন্তু কেউ লেখে না |
 | `bridge:verified-submitter` | 0 |  |
 | `claim:expiry-note-pending` | 0 |  |
