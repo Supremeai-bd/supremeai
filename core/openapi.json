@@ -26025,6 +26025,29 @@
         }
       }
     },
+    "/api/admin/metrics": {
+      "get": {
+        "tags": [
+          "infrastructure-metrics",
+          "infrastructure-metrics"
+        ],
+        "summary": "Get Prometheus Metrics",
+        "description": "Expose Prometheus metrics for scraping (at /api/admin/metrics).",
+        "operationId": "get_prometheus_metrics_api_admin_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/cloud-mesh/kill-switch": {
       "post": {
         "tags": [

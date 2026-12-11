@@ -208,3 +208,40 @@ def test_committed_specs_declare_servers():
         spec = json.loads((guard.ROOT / name).read_text(encoding="utf-8"))
         urls = [s.get("url") for s in (spec.get("servers") or [])]
         assert urls == [s["url"] for s in servers_for(service)], f"{name}: servers drifted"
+
+
+def test_optional_package_gaps_are_named_not_silent():
+    """বাংলা (#2080 Phase 3): ঐচ্ছিক প্যাকেজের কারণে রুট বাদ পড়লে গেট **বলবে**।
+
+    `/api/admin/metrics` (Prometheus scrape) শুধু `prometheus_client` থাকলে মাউন্ট হয়
+    (`core/api/routes/metrics.py`-এ `if _PROMETHEUS_AVAILABLE`)। প্যাকেজটা
+    `core/requirements.txt`-এ ঘোষিত, তাই প্রোডাকশনে রুটটি আছে — কিন্তু যেখানে প্যাকেজ
+    নেই সেখানে রিজেনারেট করলে রুটটি হারায়, deficit **কমে যায়**, আর মনে হয় উন্নতি।
+    এটাই ছিল Phase 2b-র `dropped`-এ ঢাকা পড়া "orphan"।
+    """
+    guard = _guard()
+    gaps = guard.optional_route_gaps()
+    assert isinstance(gaps, list)
+    for name in gaps:
+        assert name in guard.OPTIONAL_ROUTE_PACKAGES
+    # বাংলা: এই মেশিনে prometheus_client থাকলে ফাঁক থাকা উচিত নয়, আর না থাকলে
+    # নামটা তালিকায় থাকা উচিত — দুই অবস্থাতেই প্রত্যাশা স্পষ্ট।
+    import importlib.util
+
+    if importlib.util.find_spec("prometheus_client") is not None:
+        assert gaps == [], f"prometheus_client আছে অথচ ফাঁক রিপোর্ট হলো: {gaps}"
+    else:
+        assert "prometheus_client" in gaps
+
+
+def test_committed_core_spec_contains_the_prometheus_scrape_route():
+    """বাংলা: `/api/admin/metrics` committed স্পেকে থাকতেই হবে।
+
+    রুটটি কোডে আছে (`metrics.py`-এর `@router.get("")`) এবং `prometheus-client`
+    ঘোষিত নির্ভরতা — তাই প্রোডাকশনে এটি সার্ভ হয়। স্পেক থেকে হারানো মানে
+    ডকুমেন্টেশন আবার মিথ্যা বলা শুরু করবে, আর ZAP ওই endpoint স্ক্যান করবে না।
+    """
+    guard = _guard()
+    spec = json.loads((guard.ROOT / "core/openapi.json").read_text(encoding="utf-8"))
+    assert "/api/admin/metrics" in spec["paths"], sorted(p for p in spec["paths"] if "metrics" in p)
+    assert "get" in spec["paths"]["/api/admin/metrics"]

@@ -177,6 +177,12 @@ def check_manifest() -> int:
     # বাংলা: ফাঁক/হারানো ছাড়াও স্পেক **নিজে বৈধ** কিনা — ডুপ্লিকেট operationId থাকলে
     # জেনারেটর একটা অপারেশন ফেলে দেয়, আর কোনটা টিকবে তা হ্যাশ-নির্ভর।
     unique = check_unique_operation_ids(SPEC, "core স্পেক")
+    missing = optional_route_gaps()
+    if missing:
+        print(f"  ⚠️ ঐচ্ছিক প্যাকেজ অনুপস্থিত: {', '.join(missing)} — এই মেশিনে উৎপন্ন "
+              "স্পেকে ওই প্যাকেজ-নির্ভর রুট (যেমন `/api/admin/metrics`) থাকবে না। "
+              "কমে যাওয়া deficit-কে উন্নতি ভেবো না; স্পেক লিখবে CI/প্রোডাকশন লেআউটে "
+              "(`pip install -r core/requirements.txt`)।")
     gateway = check_gateway(allow_missing_fastapi=True)
     return max(unique, gateway)
 
@@ -198,6 +204,26 @@ def duplicate_operation_ids(spec: dict) -> dict[str, list[str]]:
                 if op_id:
                     seen.setdefault(op_id, []).append(f"{method.upper()} {path}")
     return {key: where for key, where in seen.items() if len(where) > 1}
+
+
+#: বাংলা: এমন ঐচ্ছিক প্যাকেজ যেগুলো থাকলে **বেশি রুট** সার্ভ হয়। স্পেক কোথায়
+#: উৎপন্ন হয় তার উপর নির্ভর করে ফল বদলাবে — আর সেটাই Phase 2b-তে চুপচাপ ঘটেছিল।
+#: `prometheus-client`: `/api/admin/metrics` (Prometheus scrape) শুধু
+#: `_PROMETHEUS_AVAILABLE` হলে মাউন্ট হয় (`core/api/routes/metrics.py:144`)। প্যাকেজটা
+#: `core/requirements.txt`-এ **ঘোষিত**, তাই প্রোডাকশনে রুটটি আছে; কিন্তু যে মেশিনে
+#: প্যাকেজ নেই সেখানে স্পেক রিজেনারেট করলে রুটটি নিঃশব্দে হারায় (`dropped`-এ ঢাকা পড়ে)।
+OPTIONAL_ROUTE_PACKAGES = ("prometheus_client",)
+
+
+def optional_route_gaps() -> list[str]:
+    """বাংলা: কোন ঐচ্ছিক প্যাকেজ অনুপস্থিত, ফলে কত রুট mungkin বাদ পড়ছে।
+
+    কেন দরকার: পার্থক্যটা **অদৃশ্য** থাকলে লোকো স্পেক রিজেনারেট করে রুট হারাবে
+    আর টের পাবে না — deficit কমবে, তাই মনে হবে উন্নতি। এখন গেট স্পষ্ট বলবে।
+    """
+    import importlib.util
+
+    return [name for name in OPTIONAL_ROUTE_PACKAGES if importlib.util.find_spec(name) is None]
 
 
 def check_unique_operation_ids(spec_path: Path, label: str) -> int:
