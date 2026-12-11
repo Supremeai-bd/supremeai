@@ -21,7 +21,7 @@ auth_middleware = AuthMiddleware.__new__(AuthMiddleware)
 auth_middleware.enabled = bool(getattr(settings, "supremeai_api_token", None))
 rate_limiter = AsyncRateLimiter()
 
-from brain.api_router import ApiRouter
+from core.in_process_dispatcher import ApiRouter
 
 api_router = ApiRouter()
 router = APIRouter(prefix="/api/v1/gateway", tags=["gateway"])
