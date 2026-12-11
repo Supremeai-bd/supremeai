@@ -80,6 +80,12 @@ def load_queue(path: str = QUEUE_PATH) -> list[dict]:
         return yaml.safe_load(stream)["queue"] or []
 
 
+try:  # বাংলা: AI title-tag ছাঁটা squash subject; module না থাকলে (trusted-base rollout) আগের মতো GitHub default
+    from pr_title_tag import squash_subject_args as _squash_subject_args
+except ImportError:  # pragma: no cover - rollout bridge
+    def _squash_subject_args(title: object, pr: int) -> list[str]:
+        return []
+
 try:
     from pr_github_status_labels import ci_failure_state, derive_github_status_labels, gating_checks
     from pr_queue_recheck_policy import can_reenter_rank_after_fix, next_rank_slot
@@ -813,7 +819,7 @@ def drain_follower_prs(
                 [
                     "gh", "pr", "view", str(pr_num),
                     "--repo", f"Supremeai-bd/{repo}",
-                    "--json", "headRefOid,isDraft,mergeable,mergeStateStatus,files,statusCheckRollup",
+                    "--json", "headRefOid,isDraft,mergeable,mergeStateStatus,files,statusCheckRollup,title",
                 ],
                 text=True,
                 stderr=subprocess.DEVNULL,
@@ -860,6 +866,7 @@ def drain_follower_prs(
                     "--repo", f"Supremeai-bd/{repo}",
                     "--squash", "--delete-branch",
                     "--match-head-commit", sha,
+                    *_squash_subject_args(info.get("title"), pr_num),  # বাংলা: `[AI MERGE 87%]` main-এ নয় (#2133)
                 ],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
