@@ -20,3 +20,13 @@ def squash_subject_args(title: object, pr: int) -> list[str]:
     """`gh pr merge`-এর `--subject` (tag ছাড়া, GitHub-এর মতো ` (#N)`-সহ); title না থাকলে [] — GitHub default।"""
     clean = strip_tag(title)
     return ["--subject", f"{clean} (#{int(pr)})"] if clean else []
+
+
+def parse_tag(title: object) -> tuple[str, int | None] | None:
+    """`… [AI MERGE 87%]` → ("MERGE", 87); tag না থাকলে None। বাংলা: consolidation AI-রায় পড়ে (#2138 lane-এর পরে)।"""
+    # বাংলা: bundle host-এর title-এ tag-এর পরে consolidation-এর `[+#N, +#M]` বসতে পারে — সেটুকু সহ্য।
+    found = re.search(r"\[AI (MERGE|REVIEW|CHANGES|CLOSE)(?: (\d{1,3})%)?\](?:\s*\[\+#\d+(?:,\s*\+#\d+)*\])*\s*$",
+                      str(title or ""))
+    if not found:
+        return None
+    return found.group(1), int(found.group(2)) if found.group(2) else None

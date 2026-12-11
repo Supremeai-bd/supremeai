@@ -119,6 +119,8 @@ labels:
      note: "১৭টি কোড-রেফ — আসল ক্যানন"}
   - {name: hold:fold-conflict, axis: queue, lifecycle: dead, owner: ci}
   - {name: hold:owner-review,  axis: queue, lifecycle: live, owner: ci}
+  - {name: ai:low-value,      axis: queue, lifecycle: dead, owner: ci,
+     note: "AI উপকার <৪০ → hold:needs-fix-এর মালিকানা-মার্কার (ai_value_hold.py, ২০২৬-১২-১১)"}
   - {name: queue:needs-fix,        axis: queue, lifecycle: retired, owner: ci, replaces: hold:needs-fix, refs: 6,
      note: "৬টি কোড-রেফ — কোড আপডেট না করে মোছা যাবে না"}
   - {name: queue:ci-failed,        axis: queue, lifecycle: retired, owner: ci, replaces: hold:ci-failed, refs: 6}

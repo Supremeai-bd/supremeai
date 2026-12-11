@@ -153,6 +153,7 @@ def test_main_is_fail_open_and_respects_kill_switch(monkeypatch, capsys):
 
 def test_script_never_approves_closes_merges_or_labels():
     src = (ROOT / "scripts/ci/ai_pr_review.py").read_text(encoding="utf-8")
+    # বাংলা: label লেখা শুধু ai_value_hold.py-তে (উপকার <৪০ hold) — review script নিজে কখনো নয়
     for forbidden in ("/reviews", '/merge"', "/labels", '"closed"', '"pr", "close"', '"pr", "merge"', '"event"'):
         assert forbidden not in src, forbidden
 
@@ -179,7 +180,7 @@ def test_workflow_job_is_advisory_trusted_base_and_not_required():
     assert "ai-pr-review" in hold["needs"] and hold["if"].lstrip().startswith("!cancelled()")
     assert "ai-pr-review" not in hold["if"]
     for name, other in jobs.items():
-        if name in ("warning-summary", "owner-review-hold"):  # observer / hold-after-review
+        if name in ("warning-summary", "owner-review-hold", "rank-landing-gate"):  # observer / after-review
             continue
         assert "ai-pr-review" not in (other.get("needs") or []), name
 

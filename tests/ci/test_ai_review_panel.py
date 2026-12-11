@@ -1,7 +1,7 @@
-"""Multi-reviewer AI panel + PR-title confidence tag (scripts/ci/ai_review_panel.py).
+"""AI reviewer panel — benefit + security scores, escalation, PR-title tag (scripts/ci/ai_review_panel.py).
 
-বাংলা: আলাদা model-এর reviewer; সংখ্যাগরিষ্ঠ রায়, সমান ভোটে/ভিন্নমতে কঠোরতর; আস্থা সম্মতি-ভিত্তিক;
-title tag conventional prefix ভাঙে না আর squash commit-এ যায় না।
+বাংলা (owner সিদ্ধান্ত ২০২৬-১২-১১): title-এর % = **উপকার**-score (model-এর "আস্থা" × সম্মতি নয়); আলাদা
+**নিরাপত্তা-ঝুঁকি**; regression CI-র কাজ। প্রথমে একটি model — সন্দেহ থাকলে তবেই পরেরটি (token সাশ্রয়)।
 """
 
 from __future__ import annotations
@@ -18,77 +18,115 @@ ROOT = Path(__file__).resolve().parents[2]
 POL = dict(review.DEFAULT_POLICY)
 
 
-def _vote(rec, conf, *risks):
-    return {"recommendation": rec, "confidence": conf, "summary_bn": rec, "risks": list(risks)}
+def _vote(rec, value=90, risk=5, *risks):
+    return {"recommendation": rec, "value": value, "security_risk": risk, "summary_bn": rec, "risks": list(risks)}
 
 
-def test_panel_asks_distinct_models_and_respects_size_and_budget():
-    calls = []
-    verdicts = {"a": "MERGE", "b": "MERGE", "c": "REVIEW", "d": "CLOSE"}
-
+def _caller(verdicts, calls):
     def call(provider, prompt):
         calls.append(provider["model"])
-        return json.dumps({"recommendation": verdicts[provider["model"]], "confidence": 0.9})
+        rec, value, risk = verdicts[provider["model"]]
+        return json.dumps({"recommendation": rec, "value": value, "security_risk": risk})
+    return call
 
+
+def test_a_clear_first_verdict_costs_one_call():
+    calls = []
+    pool = [{"name": "g", "model": m} for m in ("a", "b", "c")]
+    call = _caller({"a": ("MERGE", 88, 5), "b": ("MERGE", 90, 0), "c": ("MERGE", 70, 0)}, calls)
+    out, model = review.ask_llm("p", POL, providers=pool, call=call)
+    assert calls == ["a"] and model == "g/a" and out["value"] == 88 and out["security_risk"] == 5
+
+
+def test_doubt_escalates_to_distinct_models_within_size_and_budget():
+    calls = []
     # বাংলা: একই model-এর দ্বিতীয় key (a আবার) panel-এ আলাদা ভোট নয়।
     pool = [{"name": "g", "model": m} for m in ("a", "a", "b", "c", "d")]
+    call = _caller({"a": ("MERGE", 88, 55), "b": ("MERGE", 80, 10), "c": ("REVIEW", 60, 20), "d": ("CLOSE", 0, 0)},
+                   calls)
     _, model = review.ask_llm("p", POL, providers=pool, call=call)
     assert calls == ["a", "b", "c"] and model == "g/a, g/b, g/c"
     calls.clear()
     votes = panel.ask_panel("p", dict(POL, max_llm_attempts=2), pool, set(), call, review.verifier.parse_llm_verdict)
     assert len(votes) == 2 and calls == ["a", "b"]
+    calls.clear()
+    panel.ask_panel("p", dict(POL, panel_escalate=False), pool[2:], set(),
+                    _caller({"b": ("MERGE", 90, 0), "c": ("MERGE", 90, 0), "d": ("MERGE", 90, 0)}, calls),
+                    review.verifier.parse_llm_verdict)
+    assert calls == ["b", "c", "d"]  # বাংলা: escalation বন্ধ → পুরোনো পূর্ণ panel
 
 
-def test_failed_reviewer_retries_the_next_key_of_the_same_model():
-    answers = iter([None, json.dumps({"recommendation": "merge", "confidence": 87})])
+def test_clear_requires_merge_enough_value_and_low_security_risk():
+    assert panel.clear(_vote("MERGE", 50, 39))
+    assert not panel.clear(_vote("MERGE", 49, 0)) and not panel.clear(_vote("MERGE", 90, 40))
+    assert not panel.clear(_vote("REVIEW", 90, 0)) and not panel.clear({"recommendation": "MERGE"})
+
+
+def test_failed_reviewer_retries_the_next_key_and_scores_are_normalised():
+    answers = iter([None, json.dumps({"recommendation": "merge", "value": 0.87, "security_risk": 3})])
     pool = [{"name": "g", "model": "a"}, {"name": "g", "model": "a"}]
     votes = panel.ask_panel("p", POL, pool, set(), lambda p, _: next(answers), review.verifier.parse_llm_verdict)
     assert [(v["recommendation"], m) for v, m in votes] == [("MERGE", "g/a")]
-    assert panel.aggregate(votes)["confidence"] == 0.87  # 87 → 0.87 (scale normalised)
+    out = panel.aggregate(votes)
+    assert out["value"] == 87 and out["security_risk"] == 3 and "confidence" not in out
+    assert panel.score({"value": 140}, "value") == 100 and panel.score({"value": "x"}, "value") is None
 
 
-def test_majority_wins_and_confidence_scales_with_agreement():
-    out = panel.aggregate([(_vote("REVIEW", 0.8), "x"), (_vote("REVIEW", 0.6), "y"), (_vote("MERGE", 0.9), "z")])
-    assert out["recommendation"] == "REVIEW" and out["agreement"] == "2/3"
-    assert out["confidence"] == round(0.7 * 2 / 3, 2) and out["dissent"] is False
+def test_split_panel_no_longer_halves_the_score():
+    """বাংলা: #2134-এর 47% — ভাগ-রায়ে আগে আস্থা×½; এখন উপকার = median, ঝুঁকি = সর্বোচ্চ।"""
+    out = panel.aggregate([(_vote("MERGE", 94, 5), "x"), (_vote("CHANGES", 90, 30), "y")])
+    assert out["recommendation"] == "CHANGES" and out["agreement"] == "1/2"  # সমান ভোটে কঠোরতর
+    assert out["value"] == 90 and out["security_risk"] == 30
+    out = panel.aggregate([(_vote("REVIEW", 80), "x"), (_vote("REVIEW", 60), "y"), (_vote("MERGE", 95), "z")])
+    assert out["recommendation"] == "REVIEW" and out["value"] == 80 and out["dissent"] is False
     assert [p["model"] for p in out["panel"]] == ["x", "y", "z"]
 
 
-def test_ties_go_strict_and_a_single_objection_blocks_a_merge_majority():
-    tie = panel.aggregate([(_vote("MERGE", 0.9), "x"), (_vote("CHANGES", 0.5), "y")])
-    assert tie["recommendation"] == "CHANGES"
-    out = panel.aggregate([(_vote("MERGE", 0.9), "x"), (_vote("MERGE", 0.9), "y"), (_vote("CLOSE", 0.4), "z")])
+def test_a_single_objection_blocks_a_merge_majority():
+    out = panel.aggregate([(_vote("MERGE"), "x"), (_vote("MERGE"), "y"), (_vote("CLOSE", 10), "z")])
     assert out["recommendation"] == "REVIEW" and out["dissent"] is True
     assert any("আপত্তি" in line for line in panel.panel_lines(out, review.sanitize))
 
 
 def test_risks_are_unioned_and_deduped_and_no_votes_means_no_review():
     r = {"severity": "high", "file": "a.py", "issue_bn": "bug"}
-    out = panel.aggregate([(_vote("CHANGES", 0.9, r), "x"), (_vote("CHANGES", 0.8, dict(r), {"file": "b.py"}), "y")])
+    out = panel.aggregate([(_vote("CHANGES", 50, 5, r), "x"), (_vote("CHANGES", 50, 5, dict(r), {"file": "b.py"}), "y")])
     assert [x["file"] for x in out["risks"]] == ["a.py", "b.py"]
     assert panel.aggregate([]) is None and panel.panel_lines(None, review.sanitize) == []
 
 
-def test_title_tag_is_a_suffix_replaced_in_place_and_removed_without_a_verdict():
+def test_scores_only_tighten_the_verdict():
+    assert panel.score_overrides(_vote("MERGE", 90, 10)) == ("MERGE", [])
+    floor, why = panel.score_overrides(_vote("MERGE", 90, 45))
+    assert floor == "REVIEW" and "45/100" in why[0]
+    assert panel.score_overrides(_vote("MERGE", 90, 70))[0] == "CHANGES"
+    floor, why = panel.score_overrides(_vote("MERGE", 20, 0))
+    assert floor == "REVIEW" and "20/100" in why[0]
+    assert review.combine(_vote("CLOSE", 5, 80), {}, [], set())["recommendation"] == "CLOSE"
+    assert review.combine(_vote("MERGE", 90, 75), {}, [], set())["recommendation"] == "CHANGES"
+
+
+def test_title_tag_shows_the_benefit_score_and_is_removed_without_one():
     final = {"recommendation": "MERGE"}
-    assert review.titled("fix(ci): x", final, {"confidence": 0.873}) == "fix(ci): x [AI MERGE 87%]"
-    assert review.titled("fix(ci): x [AI CHANGES 40%]", final, {"confidence": 0.9}) == "fix(ci): x [AI MERGE 90%]"
+    assert review.titled("fix(ci): x", final, {"value": 87}) == "fix(ci): x [AI MERGE 87%]"
+    assert review.titled("fix(ci): x [AI CHANGES 47%]", final, {"value": 0.9}) == "fix(ci): x [AI MERGE 90%]"
     assert review.titled("fix(ci): x [AI REVIEW 55%]", final, None) == "fix(ci): x"
+    assert review.titled("fix(ci): x [AI REVIEW 55%]", final, {"confidence": 0.9}) == "fix(ci): x"  # পুরোনো আকার
     assert review.titled("feat: [AI] tooling", final, None) == "feat: [AI] tooling"  # শুধু আমাদের tag
 
 
-def test_render_shows_the_panel_only_for_two_or_more_reviewers():
-    out = panel.aggregate([(_vote("MERGE", 0.9), "g/a"), (_vote("MERGE", 0.7), "g/b")])
-    final = review.combine(out, {}, [], set())
-    body = review.render(out, final, {}, {"head": {"sha": "1" * 40}}, "g/a, g/b", "fp")
-    assert "AI panel (2/2 সম্মত)" in body and "`g/a` MERGE 90%" in body
-    single = panel.aggregate([(_vote("MERGE", 0.9), "g/a")])
+def test_render_shows_scores_and_the_panel_only_for_two_or_more_reviewers():
+    out = panel.aggregate([(_vote("MERGE", 90, 5), "g/a"), (_vote("MERGE", 70, 0), "g/b")])
+    body = review.render(out, review.combine(out, {}, [], set()), {}, {"head": {"sha": "1" * 40}}, "g/a, g/b", "fp")
+    assert "AI panel (2/2 সম্মত)" in body and "`g/a` MERGE উপকার 90 / ঝুঁকি 5" in body
+    assert "**উপকার:** 70/100" in body and "**নিরাপত্তা-ঝুঁকি:** 5/100" in body and "আস্থা" not in body
+    single = panel.aggregate([(_vote("MERGE"), "g/a")])
     assert "AI panel" not in review.render(single, review.combine(single, {}, [], set()), {}, {}, "g/a", "fp")
 
 
 def test_policy_and_merge_subject_strip_the_tag():
     pol = yaml.safe_load((ROOT / ".github/constitution/rules.yml").read_text(encoding="utf-8"))["ai_pr_review_policy"]
     assert pol["panel_size"] == 3 and pol["title_confidence"] is True
-    assert review.load_policy()["panel_size"] == 3
+    assert review.load_policy()["panel_size"] == 3 and review.load_policy()["panel_escalate"] is True
     wf = (ROOT / ".github/workflows/unified-pipeline.yml").read_text(encoding="utf-8")
     assert '"${subject_args[@]}"' in wf and "[AI (MERGE|REVIEW|CHANGES|CLOSE)" in wf
