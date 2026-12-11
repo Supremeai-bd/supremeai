@@ -7191,20 +7191,5 @@
     "aliases": [],
     "required_when": null,
     "description": "Security-sensitive credential read in browser; classified from a repo-wide env scan."
-  },
-  {
-    "name": "ZCODE_MCP_TOKEN",
-    "classes": [
-      "secret"
-    ],
-    "sources": [
-      "env"
-    ],
-    "scopes": [
-      "backend"
-    ],
-    "aliases": [],
-    "required_when": null,
-    "description": "Security-sensitive credential read in backend; classified from a repo-wide env scan."
   }
 ]
