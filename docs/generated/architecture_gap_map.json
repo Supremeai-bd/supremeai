@@ -237,7 +237,6 @@
       "core.tools.discovery_fabric.supremeai_discovery.",
       "core.tools.gap_finder.",
       "core.tools.gap_miner.tools.",
-      "core.tools.intelligence_extensions.scripts.",
       "core.tools.intelligence_extensions.supremeai_intelligence.",
       "core.tools.knowledge.",
       "core.tools.knowledge_squeezer.knowledge_squeezer.",
@@ -359,7 +358,6 @@
       "core.logging_config",
       "core.models",
       "core.pyerrorfix.detectors.imports",
-      "core.skills.provisioner",
       "core.tools",
       "core.tools.health_checker",
       "core.utils.lazy_loader",
@@ -368,14 +366,15 @@
     ]
   },
   "graph": {
-    "modules": 1979,
-    "edges": 5599,
+    "modules": 1974,
+    "edges": 5335,
     "edge_kinds": {
-      "dispatch": 311,
+      "dispatch": 313,
       "dynamic": 7,
-      "import": 4542,
+      "import": 4269,
       "shell": 24,
-      "string": 715
+      "string": 718,
+      "type_checking": 4
     }
   },
   "entrypoints": {
@@ -440,13 +439,13 @@
     "missing": []
   },
   "reachability": {
-    "reachable": 1978,
+    "reachable": 1973,
     "unreachable": 1,
     "reachable_pct": 99.9
   },
   "cycles": {
-    "count": 20,
-    "modules": 140,
+    "count": 14,
+    "modules": 123,
     "components": [
       {
         "size": 20,
@@ -538,7 +537,7 @@
         ]
       },
       {
-        "size": 13,
+        "size": 11,
         "members": [
           "core.config",
           "core.config_fields",
@@ -550,8 +549,6 @@
           "core.monitoring.logging",
           "core.monitoring.logging_config",
           "core.persistence.pooled_pg",
-          "core.secret_policy",
-          "core.security.infisical_loader",
           "core.security.secret_vault"
         ]
       },
@@ -614,20 +611,11 @@
         ]
       },
       {
-        "size": 4,
+        "size": 3,
         "members": [
-          "core.adaptive_engine.intent_parser",
           "core.brain.model_router",
           "core.service_container",
           "core.services"
-        ]
-      },
-      {
-        "size": 3,
-        "members": [
-          "core.automation.execution_recorder",
-          "core.orchestration.capability_adapters",
-          "core.orchestration.conversation_orchestrator"
         ]
       },
       {
@@ -639,46 +627,10 @@
         ]
       },
       {
-        "size": 3,
-        "members": [
-          "core.optimization.optimized_redis_client",
-          "core.resilience.circuit_breaker",
-          "core.services.config_service"
-        ]
-      },
-      {
-        "size": 2,
-        "members": [
-          "core.api.routes.email",
-          "core.tools.social.email_agent"
-        ]
-      },
-      {
         "size": 2,
         "members": [
           "core.database.control_plane_client",
           "core.database.supabase_client"
-        ]
-      },
-      {
-        "size": 2,
-        "members": [
-          "core.services.jsx_elements",
-          "core.services.jsx_precompiler"
-        ]
-      },
-      {
-        "size": 2,
-        "members": [
-          "core.services.preview.linking",
-          "core.services.preview.runtime"
-        ]
-      },
-      {
-        "size": 2,
-        "members": [
-          "scripts.ci.label_github_io",
-          "scripts.ci.label_invariant_guard"
         ]
       },
       {
@@ -694,35 +646,15 @@
     "dangling_references": [],
     "dangling_count": 0,
     "unverified_references": [
-      "browser.ghost_tower.auto_login -> playwright.async_api",
-      "browser.ghost_tower.gemini_web_engine -> playwright.async_api",
-      "browser.ghost_tower.login_helper -> playwright.async_api",
-      "browser.ghost_tower.multi_ai_sso_runner -> playwright.async_api",
-      "browser.ghost_tower.sync_cookies_to_infisical -> playwright.async_api",
       "core.adaptive_engine.experience_db -> chromadb",
       "core.adaptive_engine.experience_db -> qdrant_client",
       "core.adaptive_engine.experience_db -> qdrant_client.models",
       "core.adaptive_engine.experience_db -> sentence_transformers",
       "core.agents.live.vision_agent -> easyocr",
-      "core.api.routes.admin_auth -> jwt",
-      "core.api.routes.admin_dashboard.endpoints_impersonate -> jwt",
-      "core.api.routes.auth -> jwt",
-      "core.api.routes.browser._crown_jewel -> playwright.sync_api",
-      "core.api.routes.events -> sse_starlette.sse",
       "core.api.routes.github -> firebase_admin",
-      "core.api.routes.metrics -> prometheus_client",
-      "core.api.routes.preferences -> sse_starlette.sse",
-      "core.api.routes.session_stream -> sse_starlette.sse",
-      "core.api.routes.sso -> jwt",
-      "core.api.routes.studio_compat -> jwt",
-      "core.api.routes.websocket_hitl -> jwt",
-      "core.api.routes.websocket_voice -> jwt",
-      "core.ecosystem.standalone_app -> sse_starlette.sse",
       "core.embeddings -> sentence_transformers",
       "core.errors.error_remediation -> sentence_transformers",
-      "core.examples.sample_buggy -> jwt",
       "core.factual_verifier -> sympy",
-      "core.health.health_monitor -> prometheus_client",
       "core.integration_layer -> adapters.business_adapter",
       "core.integration_layer -> adapters.dev_adapter",
       "core.integration_layer -> adapters.ux_adapter",
@@ -730,7 +662,6 @@
       "core.ld_client -> ldai",
       "core.ld_client -> ldclient.context",
       "core.main -> sentry_sdk",
-      "core.mcp_adapters.adapters.playwright_bolt -> playwright.sync_api",
       "core.memory.supabase_store -> sentence_transformers",
       "core.messaging.nats_messaging -> nats",
       "core.messaging.nats_messaging -> nats.errors",
@@ -739,7 +670,6 @@
       "core.scripts.import_knowledge_base -> psycopg2",
       "core.scripts.migrate_files_to_db -> psycopg2",
       "core.search -> duckduckgo_search",
-      "core.security.authentication.auth_middleware -> jwt",
       "core.security.protection.honeypot -> firebase_admin",
       "core.security.secret_vault -> infisical_client",
       "core.self_evolution.adversarial_defense.defense_system -> cv2",
@@ -749,8 +679,6 @@
       "core.task_queue.task_queue_enhanced -> celery",
       "core.tools.billing.cost_auditor -> matplotlib.pyplot",
       "core.tools.code.cot_reasoner -> sympy",
-      "core.tools.code.pre_commit_ai -> black",
-      "core.tools.code.pre_commit_ai -> isort",
       "core.tools.knowledge.pdf_to_sdk -> fitz",
       "core.tools.knowledge.pdf_to_sdk -> pdfplumber",
       "core.tools.localization.bangla_voice -> TTS.api",
@@ -761,11 +689,8 @@
       "core.tools.media.voice -> gtts",
       "core.tools.media.voice -> torch",
       "core.tools.media.voice -> whisper",
-      "core.tools.security_tools.multi_account_rotator -> playwright.async_api",
-      "core.tools.sso_integrator -> jwt",
       "core.web_ai_session_bridge -> curl_cffi.requests",
       "core.web_ai_session_bridge -> rookiepy",
-      "gateway.metrics_exporter -> prometheus_client",
       "gateway.service.frontend_compat_speech -> edge_tts",
       "scripts.agents.gh_label_ensure -> issue_label_policy",
       "scripts.ci.contract_fuzz_guard -> schemathesis",
@@ -776,7 +701,7 @@
       "scripts.eval.vector_store_spike -> sqlite_vec",
       "scripts.ops.master_health_check -> psycopg2"
     ],
-    "unverified_count": 81,
+    "unverified_count": 54,
     "unverified_is_environment_dependent": true,
     "string_hints": [
       "core.circles.centers.browser_center -> browser.session.close",
@@ -798,7 +723,6 @@
   "reachable_but_unattributed": [
     "core.adaptive_engine.governed_executor",
     "core.adaptive_engine.platform_learner",
-    "core.adaptive_engine.self_improving_agent",
     "core.admin_god",
     "core.agents.devops.multicloud_quota_monitor",
     "core.agents.legacy.system_health_agent",
@@ -850,7 +774,6 @@
     "core.brain.causal.root_cause",
     "core.brain.expert_router",
     "core.brain.performance_aware_router",
-    "core.byoc.resource_manager",
     "core.cache.query_cache",
     "core.circles.execution",
     "core.circles.governance",
@@ -868,7 +791,6 @@
     "core.contracts.policy",
     "core.contracts.sqlite_store",
     "core.dag_planner",
-    "core.database.connection_manager",
     "core.database.db_repository",
     "core.database.multi_db_router",
     "core.decision_engine",
@@ -880,9 +802,8 @@
     "core.ecosystem.standalone_app",
     "core.engine.cost_optimizer",
     "core.engine.embedding",
-    "core.engine.forge_compiler",
-    "core.engine.memory_middleware",
     "core.engine.tool_forge",
+    "core.engine.vector_db",
     "core.engine.worker_node",
     "core.enum_guard",
     "core.errors.error_handler",
@@ -923,7 +844,6 @@
     "core.models.chat_attachment",
     "core.models.crawler",
     "core.models.error_remediation",
-    "core.models.local_model_handler",
     "core.models.localization",
     "core.models.morphic",
     "core.models.patch_telemetry",
@@ -988,7 +908,6 @@
     "core.skills.dynamic.web_scraper",
     "core.skills.installer",
     "core.skills.marketplace",
-    "core.skills.provisioner",
     "core.skills.registry.manifest_schema",
     "core.skills.registry.package_manager",
     "core.skills.registry.progressive_loader",
@@ -1016,7 +935,6 @@
     "core.tools.freebuff_client",
     "core.tools.gap_finder.__main__",
     "core.tools.gap_miner.tools.gap_miner",
-    "core.tools.intelligence_extensions.scripts.run_examples",
     "core.tools.intelligence_extensions.supremeai_intelligence.contracts",
     "core.tools.intelligence_extensions.supremeai_intelligence.knowledge_revalidator",
     "core.tools.intelligence_extensions.supremeai_intelligence.pipeline",

@@ -302,6 +302,11 @@ GUARDS: list[list[str]] = [
     # silently degraded feature, never an error. The baseline ratchets the
     # current inventory; any NEW offender fails.
     ["python", "scripts/ci/import_namespace_guard.py", "--check"],
+    # EPIC PY-R1 (#2180) / #2181 ধাপ a: বিন্যাসের shrink-only ratchet। কোনো ফ্ল্যাট
+    # মডিউল, duplicate basename বা `sys.path` মিউটেশন baseline-এর বেশি হলে লাল —
+    # আর `docs/architecture/MODULE_MAP.md` হাতে বদলালে বা বাসি হলে লাল।
+    ["python", "scripts/ci/module_layout_guard.py", "--self-test"],
+    ["python", "scripts/ci/module_layout_guard.py", "--check"],
     # Audit 2026-12-09 (P0-2): the test suite ran on Python 3.11 while the
     # production image was python:3.12-slim — 36 CI jobs on a different
     # interpreter than the thing that ships. Drift here is silent in both
