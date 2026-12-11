@@ -152,3 +152,54 @@ def test_the_two_configs_agree_on_the_shared_policy():
         "pytest.ini আর core/pyproject.toml-এর filterwarnings আলাদা হয়ে গেছে — "
         f"শুধু root-এ: {sorted(root - core)}; শুধু core-তে: {sorted(core - root)}"
     )
+
+
+def test_missing_filter_module_is_not_config_fatal(tmp_path):
+    """শ্রেণি-ভিত্তিক filter-এর module না থাকলেও **কনফিগ** যেন না ফাটে (#2148 ফাঁদ-২)।
+
+    কেন দরকার (CI-তে মাপা, ২০২৬-১২-১১): Tier-1 Fast Safety Gate-এর semgrep step
+    একটা আলাদা minimal venv বানিয়ে pytest চালায় — সেখানে `sqlalchemy` নেই।
+    pytest তখন `PytestConfigWarning` তোলে ("Failed to import filter module"), আর
+    `filterwarnings`-এর প্রথম `error` সেটাকে config-স্তরেই INTERNALERROR বানাত:
+    কোনো টেস্টই চলত না, শুধু লাল। এখানে `sqlalchemy` import-কে **জোর করে** ব্যর্থ
+    করা হয় (একটা সাবপ্রসেসে, যাতে এই স্যুট নিজে দূষিত না হয়) এবং আশা করা হয়:
+    কনফিগ লোড হয়, টেস্ট রান হয়।
+    """
+    import subprocess
+    import sys
+    import textwrap
+
+    proj = tmp_path / "proj"
+    (proj / "stub" / "sqlalchemy").mkdir(parents=True)
+    # বাংলা: ``sqlalchemy`` থাকা সত্ত্বেও import ব্যর্থ — CI-র minimal venv-এর নকল।
+    (proj / "stub" / "sqlalchemy" / "__init__.py").write_text(
+        'raise ImportError("simulated: filter module absent in the minimal CI venv")\n',
+        encoding="utf-8",
+    )
+    (proj / "test_trivial.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
+    (proj / "pytest.ini").write_text(ROOT_INI.read_text(encoding="utf-8"), encoding="utf-8")
+
+    completed = subprocess.run(  # nosec B603 - same interpreter, fixed argv, temp dir
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"],
+        cwd=proj,
+        env={
+            "PATH": "/usr/bin:/bin",
+            "PYTHONPATH": str(proj / "stub"),
+            "PYTHONHOME": "",
+            "PYTHONDONTWRITEBYTECODE": "1",
+        },
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
+    assert completed.returncode == 0, textwrap.dedent(
+        f"""
+        filter-শ্রেণির module না থাকলে config-ই ফেটে যাচ্ছে (CI-র minimal venv-এ
+        ঠিক এটাই ঘটে — Tier-1 Fast Safety Gate লাল, কোনো টেস্ট চালানোর আগেই)।
+        stdout:
+        {completed.stdout[-3000:]}
+        stderr:
+        {completed.stderr[-3000:]}
+        """
+    )
+    assert "1 passed" in completed.stdout, completed.stdout[-2000:]
