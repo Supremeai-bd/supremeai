@@ -42,12 +42,15 @@ EXCLUDED_SUFFIX_MARKERS = (".min.js", ".min.css", "_pb2.py", "_generated.py", ".
 #: ঝুঁকি"। ভবিষ্যতে ফাইল ছোট হলে সীমাটাও নামাতে হবে (stale check)।
 DECLARED_GROWTH: dict[str, tuple[int, str]] = {
     "scripts/ci/architecture_gap_guardian.py": (
-        2103,
+        2139,
         (
             "Cycle detection (Batch 2) is a real feature of this tool, not sprawl: "
             "the SCC algorithm moved to import_cycles.py (123 lines removed here) and "
             "the remaining +60 is delegation + baseline policy + --check wiring. "
-            "Splitting the guardian further is Batch 5 work with its own risk review."
+            "Splitting the guardian further is Batch 5 work with its own risk review. "
+            "#1969 cycle-fix then raised the ceiling 2103 -> 2139 (+36): TYPE_CHECKING "
+            "edge kind and the stdlib-alias guard (resolve_module) are audit logic "
+            "that has to sit beside the extractor they change."
         ),
     ),
 }
