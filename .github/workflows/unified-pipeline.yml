@@ -831,7 +831,7 @@ jobs:
       - name: Tier 1 — Critical Security & Architecture Guards Suite
         shell: powershell
         run: |
-          pytest -q --junitxml=ci-reports/local-tier1.xml tests/test_ai_semantic_pr_verifier.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py
+          pytest -q --junitxml=ci-reports/local-tier1.xml tests/test_ai_semantic_pr_verifier.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py tests/ci/test_writer_conflict_invariants.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # বাংলা মন্তব্য: একই basename-এর test modules আলাদা pytest process-এ চালাই।
           pytest -q scripts/ci/test_apply_cross_repo_patch.py tests/test_render_trigger_deploy_contract.py
@@ -1344,7 +1344,11 @@ jobs:
             exit 0
           fi
           python3 -m pip install --quiet PyYAML==6.0.3
-          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels/hold%3Aci-failed" >/dev/null 2>&1 || true
+          # বাংলা (#2110): `... || true` থাকায় 403/টোকেন-ঘাটতি চুপচাপ পার হতো —
+          # মাপা (PR #2143): hold:owner-review মোছার ধাপে 403, step সবুজ, লেবেল থেকে যায়।
+          # এখন canonical writer; 404 (লেবেল ছিলই না) কিন্তু সফল, অন্য ব্যর্থতা লাল।
+          python3 scripts/ci/apply_label.py remove --repo "$GITHUB_REPOSITORY" \
+            --number "$PR_NUMBER" --label "hold%3Aci-failed" || exit $?
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue || true
           # বাংলা (R4): এখানে আলাদা wake লাগে না — এই run শেষ হলে (verify-pr recovery-তে skipped)
           # pr-queue-controller `wake-rank1-if-skipped` Rank-1-কে rerun করে; Rank≥2 হলে queue-advance-এর
@@ -1546,7 +1550,7 @@ jobs:
     concurrency:
       group: owner-review-bundle
       cancel-in-progress: false
-    # বাংলা (২০২৬-১২-১১, #2142): PR-এ label বসাতে (`POST issues/N/labels`) `pull-requests: write` লাগে — শুধু
+    # বাংলা (২০২৬-১২-১১, #2142): PR-এ label বসানোর API লেখায় `pull-requests: write` লাগে — শুধু
     # `issues: write`-এ fallback token 403 token_lacks_permission পেত, hold লেখা হতো না, PR hold:ci-failed-এ আটকাত।
     # label-লেখা বাকি সব job-এর মতো দুটোই।
     permissions:
@@ -1703,7 +1707,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUM: ${{ github.event.pull_request.number }}
-        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUM/labels/hold:owner-review" || true
+        # বাংলা (#2110): এখানে `|| true` ছিল — মাপা ব্যর্থতা (PR #2143): token-এ
+        # `issues: write` নেই ⇒ 403, step সবুজ, hold:owner-review থেকে গেল, আর
+        # "Owner Review Hold" ইনলাইন POST-এ 403 খেয়ে PR-এ hold:ci-failed বসাল।
+        # এখন canonical writer: 404 = ইতিমধ্যে নেই (সফল), 403 = লাল ও দৃশ্যমান।
+        run: |
+          python3 scripts/ci/apply_label.py remove --repo "$GITHUB_REPOSITORY" \
+            --number "$PR_NUM" --label "hold:owner-review"
 
       - name: Enforce PR queue Rank-1 gate
         # বাংলা: Tier 1-এর পরে queue বদলাতে পারে; একই selector দিয়ে fresh merge-time recheck।
