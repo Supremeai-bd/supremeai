@@ -230,6 +230,11 @@ GUARDS: list[list[str]] = [
     # roster never ran it (82 pre-existing hosts made a hard gate red). Now a
     # shrink-only per-file ratchet — new production hosts fail, cleanups pass.
     ["python", "scripts/ci/check_hardcoded_deployment_config.py", "--check"],
+    # বাংলা (#2080): feature ব্রাঞ্চে force-push ও stale-tree কমিট আটকায়। রোস্টারে
+    # শুধু `--self-test` — আসল রায় চলে **hook থেকে** (git stdin-এ রেফ দেয়);
+    # CI-তে push হয় না, তাই ওখানে stdin খালি = নিরাপদ skip (fail-closed নয়, কারণ
+    # যাচাই করার কিছুই নেই)। ফাঁকটা ছিল এই: main protected ছিল, feature নয়।
+    ["python", "scripts/ci/push_history_guard.py", "--self-test"],
     ["python", "scripts/ci/check_frontend_secrets.py", "--check"],
     ["python", "scripts/ci/check_gateway_bypass.py", "--check"],
     ["python", "scripts/ci/check_import_budget.py", "--check"],

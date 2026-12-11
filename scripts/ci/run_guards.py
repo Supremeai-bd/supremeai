@@ -158,6 +158,7 @@ WATCH_PATHS: dict[str, tuple[str, ...]] = {
     "service_entrypoint_census.py": ("core/", "gateway/", "scripts/"),
     "contract_fuzz_guard.py": ("api-schemas/", "core/", "gateway/"),
     "check_hardcoded_deployment_config.py": ("core/", "gateway/", "scripts/"),
+    "push_history_guard.py": ("scripts/ci/", ".githooks/"),
 }
 
 # বাংলা (PR run-data 2026-12-10): ১০০ PR রানে Tier-1 ব্যর্থতার ২২টি governance roster-এ; replay-তে

@@ -4,7 +4,7 @@ import { SimpleKeyPool } from "../../lib/key-pool.js";
 
 /**
  * Firecrawl — web scraping для документации, гайдов, стиль-гайдов.
- * https://api.firecrawl.dev/v1/scrape
+ * https://api.firecrawl.dev/v2/scrape
  */
 
 let firecrawlPoolInstance: SimpleKeyPool | undefined;
@@ -29,7 +29,7 @@ export async function scrapeUrl(
 
   const res = await pool.execute(
     async (key: string) => {
-      const response = await httpRequest("https://api.firecrawl.dev/v1/scrape", {
+      const response = await httpRequest("https://api.firecrawl.dev/v2/scrape", {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
         body: { url, formats, onlyMainContent },
