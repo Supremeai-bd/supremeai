@@ -44,7 +44,8 @@ DESIGN
   retried under the other candidates before being dropped. This is why
   ``"api.routes.mcp_hub"`` — a *string* in ``core/api/routers.py`` — still
   resolves to ``core.api.routes.mcp_hub``.
-* **Four edge kinds**, because three of them are invisible to a plain
+* **Edge kinds** (import, type_checking, string, dynamic, script, dispatch,
+  shell), because several are invisible to a plain
   ``import`` walk and would otherwise produce false "unreachable" verdicts:
     1. ``import x`` / ``from x import y``
     2. **module-path string literals** (``"api.routes.mcp_hub"``) — how 157
@@ -151,7 +152,7 @@ class Edge:
 
     src: str
     dst: str
-    kind: str  # "import" | "string" | "dynamic" | "script"
+    kind: str  # "import" | "type_checking" | "string" | "dynamic" | "script" | "dispatch" | "shell"
 
 
 @dataclass
@@ -348,6 +349,15 @@ def resolve_module(
     Each candidate is tried under every derived sys.path root
     (``api.routes.x`` -> ``core.api.routes.x``).
     """
+    # A STDLIB head must never resolve to a first-party module. Measured
+    # (#1969): the path-root loop tried ``core.api.routes.`` + ``email`` for a
+    # plain ``import email`` (stdlib), fabricating the email SCC. Only STDLIB
+    # is checked here — a THIRD_PARTY check is unsafe because pkgutil also
+    # enumerates scripts/ci/*.py (sys.path[0]) and would mark our own bare
+    # imports (``label_github_io`` …) external, orphaning their edges.
+    head = dotted.split(".", 1)[0]
+    if head in _STDLIB_HEADS:
+        return None
     if strict:
         # বাংলা: পূর্ণ নাম চাইলে প্রতিটি prefix-এর জন্য split/join লাগে না।
         for prefix in _PATH_ROOTS:
@@ -1030,6 +1040,30 @@ def extract_edges(
             if isinstance(child, (ast.Import, ast.ImportFrom)):
                 optional_nodes.add(id(child))
 
+    # TYPE_CHECKING-only imports never run at runtime: they are type
+    # vocabulary, not import-order edges. The edge itself still exists —
+    # reachability must keep the target module alive (get_type_hints,
+    # docs) — so it is recorded under its own kind that find_cycles
+    # excludes. Measured on #1969: phantom SCC members were type-only
+    # imports (e.g. execution_recorder -> conversation_orchestrator).
+    type_checking_nodes: Set[int] = set()
+    for node in nodes:
+        if not isinstance(node, ast.If):
+            continue
+        test = node.test
+        is_type_checking = (
+            (isinstance(test, ast.Name) and test.id == "TYPE_CHECKING")
+            or (isinstance(test, ast.Attribute) and test.attr == "TYPE_CHECKING")
+        )
+        if not is_type_checking:
+            continue
+        for child in ast.walk(node):
+            if isinstance(child, (ast.Import, ast.ImportFrom)):
+                type_checking_nodes.add(id(child))
+
+    def _import_kind(node: ast.AST) -> str:
+        return "type_checking" if id(node) in type_checking_nodes else "import"
+
     def _is_optional(node: ast.AST) -> bool:
         return id(node) in optional_nodes
 
@@ -1046,7 +1080,7 @@ def extract_edges(
                     sibling = f"{pkg}.{alias.name}" if pkg else alias.name
                     if sibling in modules:
                         dst = sibling
-                add(dst, "import")
+                add(dst, _import_kind(node))
                 if dst is None and not _is_optional(node):
                     add_missing(alias.name, "import")
 
@@ -1076,19 +1110,19 @@ def extract_edges(
                     for alias in node.names:
                         if alias.name == "*":
                             if base in modules:
-                                add(base, "import")
+                                add(base, _import_kind(node))
                             continue
                         cand = f"{base}.{alias.name}" if base else alias.name
                         if cand in modules:
-                            add(cand, "import")
+                            add(cand, _import_kind(node))
                         elif base in modules:
-                            add(base, "import")
+                            add(base, _import_kind(node))
                     continue
                 continue
             for alias in node.names:
                 if alias.name == "*":
                     dst = resolve_module(node.module, modules, strict=True)
-                    add(dst, "import")
+                    add(dst, _import_kind(node))
                     if dst is None:
                         add_missing(node.module, "import")
                     continue
@@ -1121,7 +1155,7 @@ def extract_edges(
                 if alias.name[:1].isupper() and f"{dst}.{alias.name}" not in modules:
                     # ``from core.llm.language_model import LanguageModel`` — the
                     # module resolves, the imported name is a class. Never a gap.
-                    add(dst, "import")
+                    add(dst, _import_kind(node))
                     continue
                 submod = f"{dst}.{alias.name}"
                 if submod in modules:
@@ -1136,7 +1170,7 @@ def extract_edges(
                 # this repo (``logger``, ``is_safe_url_resolved``, ...). The
                 # module-level check below catches the real defect — a module
                 # that no longer exists — with no false positives.
-                add(dst, "import")
+                add(dst, _import_kind(node))
 
         elif isinstance(node, ast.Call):
             # importlib.import_module("api.routes.x") and friends
@@ -1737,7 +1771,9 @@ def check_against_baseline(report: Report, baseline: Optional[dict]) -> List[str
 def find_cycles(report: "Report") -> List[List[str]]:
     """Strongly-connected components of size > 1 in this report's import graph."""
     return _import_cycles.find_cycles(
-        ((e.src, e.dst) for e in report.edges),
+        # type_checking edges are excluded: a type-only import cannot
+        # deadlock module execution, so it is not an import-order cycle.
+        ((e.src, e.dst) for e in report.edges if e.kind != "type_checking"),
         report.modules,
     )
 
