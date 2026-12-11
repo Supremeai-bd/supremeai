@@ -66,10 +66,14 @@ def test_nightly_load_and_security_checks_do_not_claim_unrun_scans():
     garak = '\n'.join(step.get('run', '') for step in jobs['garak-redteam']['steps'])
     assert 'live red-team scan NOT RUN' in garak
     dast = jobs['dast-zap']['steps'] if 'dast-zap' in jobs else next(j['steps'] for j in jobs.values() if any('zaproxy/action-api-scan@' in s.get('uses', '') for s in j.get('steps', [])))
-    api = next(s for s in dast if 'zaproxy/action-api-scan@' in s.get('uses', ''))['with']
-    assert api['target'] == 'core/API-swagger.yaml'
-    assert api['cmd_options'] == '-O ${{ env.ZAP_TARGET }}'
-    assert api['fail_action'] is True and 'spec' not in api
+    # বাংলা (#2080 Phase 3): হাতে-রাখা `core/API-swagger.yaml` (৩২৭ op, ৪০ ডেড
+    # পাথ) বাদ। এখন **উৎপন্ন** দুই স্পেক — gateway আর core — দুটোই স্ক্যান হয়,
+    # কারণ রুট দুই পোর্টে ভাগ করা আর এক স্পেকে মিলালে "কোনটা কোথায়" হারায়।
+    api_scans = [s['with'] for s in dast if 'zaproxy/action-api-scan@' in s.get('uses', '')]
+    assert [scan['target'] for scan in api_scans] == ['gateway/openapi.json', 'core/openapi.json'], api_scans
+    for scan in api_scans:
+        assert scan['cmd_options'] == '-O ${{ env.ZAP_TARGET }}'
+        assert scan['fail_action'] is True
 
 
 def test_nightly_points_to_current_suites_and_registry():

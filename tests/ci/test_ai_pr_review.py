@@ -116,9 +116,9 @@ def test_llm_loop_skips_bad_outputs_and_caps_attempts():
         return {"m1": "not json", "m2": json.dumps({"recommendation": "CLOSE"})}.get(provider["model"])
 
     pool = [{"name": "g", "model": m} for m in ("llama-3.1-8b-instant", "m1", "m2", "m3")]
-    parsed, model = review.ask_llm("p", POL, providers=pool, call=call)
+    parsed, model = review.ask_llm("p", dict(POL, panel_size=1), providers=pool, call=call)
     assert parsed["recommendation"] == "CLOSE" and model == "g/m2"
-    assert calls == ["m1", "m2"]  # weak model excluded, stops at first valid verdict
+    assert calls == ["m1", "m2"]  # weak model excluded, panel of one stops at first valid verdict
     calls.clear()
     parsed, _ = review.ask_llm("p", dict(POL, max_llm_attempts=1), providers=pool[1:2] * 5, call=call)
     assert parsed is None and len(calls) == 1
