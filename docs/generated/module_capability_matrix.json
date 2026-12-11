@@ -911,13 +911,6 @@
       "path": "core/adaptive_engine/resource_registry.py"
     },
     {
-      "capability_signals": [],
-      "classification": "dormant_or_dynamic",
-      "entrypoints": [],
-      "kind": "py",
-      "path": "core/adaptive_engine/self_improving_agent.py"
-    },
-    {
       "capability_signals": [
         "execute"
       ],
@@ -4237,13 +4230,6 @@
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
-      "path": "core/byoc/resource_manager.py"
-    },
-    {
-      "capability_signals": [],
-      "classification": "human_review",
-      "entrypoints": [],
-      "kind": "py",
       "path": "core/cache/__init__.py"
     },
     {
@@ -5045,16 +5031,6 @@
     {
       "capability_signals": [
         "execute",
-        "health"
-      ],
-      "classification": "human_review",
-      "entrypoints": [],
-      "kind": "py",
-      "path": "core/database/connection_manager.py"
-    },
-    {
-      "capability_signals": [
-        "execute",
         "health",
         "mcp",
         "register"
@@ -5469,23 +5445,6 @@
       "entrypoints": [],
       "kind": "py",
       "path": "core/engine/embedding.py"
-    },
-    {
-      "capability_signals": [],
-      "classification": "human_review",
-      "entrypoints": [],
-      "kind": "py",
-      "path": "core/engine/forge_compiler.py"
-    },
-    {
-      "capability_signals": [
-        "health",
-        "memory"
-      ],
-      "classification": "human_review",
-      "entrypoints": [],
-      "kind": "py",
-      "path": "core/engine/memory_middleware.py"
     },
     {
       "capability_signals": [
@@ -7660,15 +7619,6 @@
       "entrypoints": [],
       "kind": "py",
       "path": "core/models/integration.py"
-    },
-    {
-      "capability_signals": [
-        "health"
-      ],
-      "classification": "human_review",
-      "entrypoints": [],
-      "kind": "py",
-      "path": "core/models/local_model_handler.py"
     },
     {
       "capability_signals": [],
@@ -11071,6 +11021,27 @@
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
+      "path": "core/skills/dynamic/csv_exporter.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/skills/dynamic/text_summarizer.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/skills/dynamic/web_scraper.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
       "path": "core/skills/installer.py"
     },
     {
@@ -11087,7 +11058,7 @@
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
-      "path": "core/skills/provisioner.py"
+      "path": "core/skills/marketplace.py"
     },
     {
       "capability_signals": [
@@ -11112,6 +11083,13 @@
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
+      "path": "core/skills/registry/package_manager.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
       "path": "core/skills/registry/progressive_loader.py"
     },
     {
@@ -11129,6 +11107,13 @@
       "entrypoints": [],
       "kind": "py",
       "path": "core/skills/sandbox/__init__.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "core/skills/sandbox/executor.py"
     },
     {
       "capability_signals": [],
@@ -17429,13 +17414,6 @@
     },
     {
       "capability_signals": [],
-      "classification": "dormant_or_dynamic",
-      "entrypoints": [],
-      "kind": "py",
-      "path": "core/tools/ai_agents/vision_agent.py"
-    },
-    {
-      "capability_signals": [],
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
@@ -17945,13 +17923,6 @@
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
-      "path": "core/tools/freebuff_client.py"
-    },
-    {
-      "capability_signals": [],
-      "classification": "human_review",
-      "entrypoints": [],
-      "kind": "py",
       "path": "core/tools/gap_finder/__init__.py"
     },
     {
@@ -18124,13 +18095,6 @@
       "path": "core/tools/health_checker.py"
     },
     {
-      "capability_signals": [],
-      "classification": "human_review",
-      "entrypoints": [],
-      "kind": "py",
-      "path": "core/tools/intelligence_extensions/scripts/run_examples.py"
-    },
-    {
       "capability_signals": [
         "memory"
       ],
@@ -18238,6 +18202,7 @@
     {
       "capability_signals": [
         "capability",
+        "dispatch",
         "health",
         "memory"
       ],
@@ -18249,6 +18214,7 @@
     {
       "capability_signals": [
         "capability",
+        "dispatch",
         "memory",
         "register"
       ],
@@ -26448,6 +26414,15 @@
       "path": "scripts/ci/audit_definition_shadowing.py"
     },
     {
+      "capability_signals": [],
+      "classification": "human_review",
+      "entrypoints": [
+        "main"
+      ],
+      "kind": "py",
+      "path": "scripts/ci/b2_shim_inventory.py"
+    },
+    {
       "capability_signals": [
         "browser"
       ],
@@ -26519,6 +26494,13 @@
       ],
       "kind": "py",
       "path": "scripts/ci/bounded_pr_recovery.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "canonical",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "scripts/ci/build_secret_registry.py"
     },
     {
       "capability_signals": [
@@ -28489,6 +28471,13 @@
     {
       "capability_signals": [],
       "classification": "human_review",
+      "entrypoints": [],
+      "kind": "py",
+      "path": "scripts/ci/secret_naming_guard.py"
+    },
+    {
+      "capability_signals": [],
+      "classification": "human_review",
       "entrypoints": [
         "main"
       ],
@@ -29826,5 +29815,5 @@
   ],
   "schema_version": "2.0",
   "source": "main",
-  "source_file_count": 3277
+  "source_file_count": 3276
 }
