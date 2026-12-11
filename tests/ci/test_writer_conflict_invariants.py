@@ -65,7 +65,7 @@ def _prod_py_files() -> list[Path]:
     out: list[Path] = []
     for root in ("core", "gateway", "scripts", "infrastructure"):
         for p in (ROOT / root).rglob("*.py"):
-            s = str(p.relative_to(ROOT))
+            s = p.relative_to(ROOT).as_posix()
             if "/tests/" in s or "/test_" in s or s.startswith("tests/"):
                 continue
             out.append(p)
@@ -81,7 +81,7 @@ def _importers(patterns: tuple[str, ...], extra: tuple[str, ...] = ()) -> set[st
         except OSError:
             continue
         if any(c.search(text) for c in compiled):
-            found.add(str(p.relative_to(ROOT)))
+            found.add(p.relative_to(ROOT).as_posix())
     return found
 
 
@@ -109,7 +109,7 @@ def _label_mutators() -> set[str]:
         for p in base.rglob("*"):
             if p.suffix not in {".py", ".yml", ".yaml", ".ts"} or not p.is_file():
                 continue
-            s = str(p.relative_to(ROOT))
+            s = p.relative_to(ROOT).as_posix()
             if any(k in s for k in skip):
                 continue
             try:
@@ -195,7 +195,7 @@ _LEDGERS: dict[str, tuple[str, ...]] = {
 }
 # hitl package-এর ভেতরের relative importও jurisdiction-এর অংশ:
 _HITL_PACKAGE_FILES = tuple(
-    str(p.relative_to(ROOT))
+    p.relative_to(ROOT).as_posix()
     for p in sorted((ROOT / "core" / "services" / "hitl").glob("*.py"))
     if "/tests/" not in str(p)
 )

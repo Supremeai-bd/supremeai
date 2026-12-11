@@ -313,6 +313,7 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+      issues: write  # বাংলা: শুধু nightly_red_issue.py-র একটি tracking issue (খোলা/হালনাগাদ/বন্ধ)
     steps:
       - name: Checkout repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5 (v7.0.1)
@@ -395,7 +396,9 @@ jobs:
       # ঢুকেছে তা bounded git bisect (max 3 tests, max 6 steps, 5 min cap) চালিয়ে বের করে।
       # শুধু on-failure চলে ও non-blocking — happy path-এ শূন্য overhead।
       - name: On-failure git bisect (culprit PR finder)
-        if: steps.ratchet_gate.outcome == 'failure'
+        # বাংলা: status-function ছাড়া `if:`-এর আগে GitHub নিজে `success()` বসায় — ফলে gate লাল হলে এই step সবসময়
+        # skipped হতো (১২-১০-এর রানেও)। `failure() &&` দিলে তবেই সত্যিই on-failure চলে।
+        if: failure() && steps.ratchet_gate.outcome == 'failure'
         continue-on-error: true
         run: |
           set -uo pipefail
@@ -429,6 +432,17 @@ jobs:
             echo "no bisect report at ${BISECT_REPORT_PATH:-/tmp/bisect_report.md} — honest no-op"
           fi
 
+      # বাংলা: nightly লাল হলে কেউ জানত না (#2117-এর ভাঙা tests/ci ১২-১০ থেকে লাল ছিল) — একটিই tracking issue
+      # খোলা/হালনাগাদ, সবুজ হলে নিজেই বন্ধ। gate-এর রায় বদলায় না; report না থাকলে কিছুই নয়।
+      - name: Sync nightly red-tests tracking issue
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python scripts/ci/nightly_red_issue.py --report /tmp/flaky-report.json \
+            --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
       # বাংলা: known-red gate ফেল করলেও coverage gate চলে (always) — দুটো আলাদা সংকেত।
       # Thresholds + tier globs: scripts/ci/coverage_policy.yaml (honest ratchet, শুধু বাড়ানো যায়)।
       - name: Coverage quality gate (overall + critical + important tiers)
@@ -458,6 +472,7 @@ jobs:
           name: full-suite-current
           path: |
             /tmp/full-suite-current.json
+            /tmp/flaky-report.json
             /tmp/fs_*.txt
             /tmp/fs_*.rc
             /tmp/coverage.json

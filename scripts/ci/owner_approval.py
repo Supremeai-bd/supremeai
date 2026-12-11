@@ -341,8 +341,14 @@ def approved(repo: str, number: int, reviewer: str, *, api: Gh = gh,
                 "body": f"✅ @{reviewer} (org owner) Approve করেছেন — owner-hold publication ব্যর্থ হয়েছিল (CI বাকি সব সবুজ); "
                         f"hold:ci-failed উঠল, PR queue-তে ফিরল (`{action}`)।"})
             return {"released": True, "action": action, "reason": "hold_publication_failed"}
-        return {"released": False, "reason": "no_owner_hold"}
+        if not _drop_ai_value_hold(repo, number, pr, api):
+            return {"released": False, "reason": "no_owner_hold"}
+        action = "queue_sync" if not wake else ("wake_rank1" if waker(repo) else "await_queue")
+        api("-X", "POST", f"repos/{repo}/issues/{number}/comments", check=False, payload={
+            "body": f"✅ @{reviewer} (org owner) Approve করেছেন — AI low-value hold উঠল, PR queue-তে ফিরল (`{action}`)।"})
+        return {"released": True, "action": action, "reason": "ai_low_value_override"}
     _delete_label(api, repo, number, NEEDS_OWNER_REVIEW)
+    _drop_ai_value_hold(repo, number, pr, api)  # বাংলা: একই Approve দুই hold-ই ছাড়ে
     # বাংলা (মালিকের নিয়ম, ২০২৬-১২-১০): CI pass করা PR approval বা rank-এর অপেক্ষায় থাকলে Rank 1 না হওয়া পর্যন্ত
     # কোনো rerun নয়। তাই এখানে সরাসরি rerun/update নয় — শুধু Rank-1 waker: এই PR এখন আসল Rank-1 হলে
     # base পুরোনো → update-branch (full CI), base বর্তমান → শুধু landing job; Rank-1 না হলে কিছুই নয়, পরে
@@ -351,6 +357,22 @@ def approved(repo: str, number: int, reviewer: str, *, api: Gh = gh,
     api("-X", "POST", f"repos/{repo}/issues/{number}/comments", check=False, payload={
         "body": f"✅ @{reviewer} (org owner) Approve করেছেন — admin hold উঠল, PR queue-তে ফিরল (`{action}`)।"})
     return {"released": True, "action": action}
+
+
+def _drop_ai_value_hold(repo: str, number: int, pr: dict, api: Gh) -> bool:
+    """বাংলা (owner, ১২-১১): AI উপকার <৪০-এর hold — owner Approve = override (একই diff-এ AI আর দেয় না)।
+
+    শুধু মার্কার `ai:low-value` থাকলে (= AI-র দেওয়া) `hold:needs-fix` সরে; মানুষের দেওয়া hold অক্ষত।
+    """
+    try:
+        from . import ai_value_hold as value_hold
+    except ImportError:
+        import ai_value_hold as value_hold  # type: ignore[no-redef]
+    if value_hold.MARKER_LABEL not in _labels(pr):
+        return False
+    _delete_label(api, repo, number, value_hold.MARKER_LABEL)
+    _delete_label(api, repo, number, value_hold.LABEL)
+    return True
 
 
 def main(argv: list[str] | None = None) -> int:
