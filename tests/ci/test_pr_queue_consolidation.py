@@ -128,11 +128,11 @@ def test_ci_state_classifies_rollup():
 
 
 def test_failed_hosts_are_skipped_under_owner_rolling_bundle_policy():
-    """বাংলা: নতুন owner policy পুরোনো red-host rule supersede করে; failed host নয়।"""
+    """বাংলা: লাল/অ-সবুজ host নয় (owner lane নীতি ২০২৬-১২-১১ — pending host-ও নয়, #2129 ঘটনা)।"""
     meta = {1: _meta(), 2: _meta(ci="failed"), 3: _meta(ci="pending"), 4: _meta(), 5: _meta(ci="failed"),
             6: _meta(), 7: _meta(ci="stale")}
-    # বাংলা: 2 failed বাদ; 3 eligible pending host, 4/6 green follower; 5/7 বাদ।
-    assert pqc.plan_consolidation(_entries(1, 2, 3, 4, 5, 6, 7), "supremeai", meta) == [(3, 4), (3, 6)]
+    # বাংলা: 2/5 failed, 3 pending, 7 stale বাদ; প্রথম সবুজ 4 host, 6 follower।
+    assert pqc.plan_consolidation(_entries(1, 2, 3, 4, 5, 6, 7), "supremeai", meta) == [(4, 6)]
     meta = {1: _meta(), 2: _meta(), 3: _meta(ci="pending"), 4: _meta(ci="failed")}
     assert pqc.plan_consolidation(_entries(1, 2, 3, 4), "supremeai", meta) == []
 
