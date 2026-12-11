@@ -951,17 +951,17 @@ async def _upstash_readiness_snapshot() -> bool | None:
     return ok
 
 
-@app.api_route("/", methods=["GET", "HEAD"])
+@app.get("/")
+@app.head("/")
 async def public_root():
     """Public landing status (#1729): exactly the four consumer-relevant fields.
 
     HEAD support on this route predates this slice (#1728's header lane) and is
     preserved. The former root payload doubled as an operator dashboard (key
-    inventory, provider topology, stealth posture, per-account web-session
-    detail) - a reconnaissance gift on the advertised public hostname. Fleet
-    detail moved to GET /internal/status behind a strict credential gate;
-    contracts that only check HTTP 200 are unaffected (status contract:
-    docs/CONSUMERS.md).
+    inventory, provider topology, stealth posture, per-account web-session detail)
+    - a reconnaissance gift on the advertised public hostname. Fleet detail moved
+    to GET /internal/status behind a strict credential gate; contracts that only
+    check HTTP 200 are unaffected (status contract: docs/CONSUMERS.md).
     """
     return assert_no_operator_fields(
         build_public_root_payload(chat_ready=bool(STEALTH_WEBHOOK_URL))
