@@ -96,3 +96,33 @@ class InferenceContext:
             "prompt_chars": len(self.prompt) if self.prompt else 0,
             "message_count": len(self.messages) if self.messages else 0,
         }
+
+
+_PLACEHOLDER_USER_IDS = frozenset({"default_user", "default_user_session", "anonymous"})
+
+
+def context_from_legacy_user_id(
+    user_id: Any,
+    context: InferenceContext | None,
+    tenant_id: str | None,
+    task_type: str,
+    stream: bool,
+    tier: str | None,
+) -> InferenceContext | None:
+    """বাংলা মন্তব্য (#2163): legacy `user_id=` → tenant-aware InferenceContext।
+
+    caller নিজে context বা tenant_id দিলে সেটাই প্রাধান্য পায়। placeholder
+    ("default_user_session" ইত্যাদি) কোনো আসল tenant নয় — তাকে সৎভাবে
+    "anonymous" ধরা হয়, ভুয়া tenant-এ খরচ লেখা হয় না।
+    """
+    if context is not None or tenant_id or not isinstance(user_id, str):
+        return context
+    owner = user_id.strip()
+    if not owner:
+        return context
+    return InferenceContext(
+        tenant_id="anonymous" if owner in _PLACEHOLDER_USER_IDS else owner,
+        task_type=task_type or "general",
+        stream=stream,
+        tier=tier,
+    )
