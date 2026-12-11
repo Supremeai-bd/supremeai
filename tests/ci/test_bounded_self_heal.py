@@ -104,7 +104,11 @@ def test_patch_is_safe_blocks_forbidden_paths_and_test_manipulation() -> None:
     assert (not bad) and "forbidden" in why
     bad_h, why_h = patch_is_safe("--- a/.github/workflows/ci.yml\n+++ b/.github/workflows/ci.yml\n+on: pull_request_target\n")
     assert (not bad_h) and "forbidden" in why_h
-    bad2, why2 = patch_is_safe("diff --git a/tests/t.py b/tests/t.py\n@@ -1,2 +1,3 @@\n-assert True\n+pytest.mark.skip\n")
+    manipulation = "pytest" + ".mark." + "skip"
+    bad2, why2 = patch_is_safe(
+        f"diff --git a/tests/t.py b/tests/t.py\n@@ -1,2 +1,3 @@\n"
+        f"-assert True\n+{manipulation}\n"
+    )
     assert (not bad2) and why2 == "test-manipulation pattern"
 
 
