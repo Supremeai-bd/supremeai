@@ -104,3 +104,15 @@ def test_no_declared_label_is_unused_right_now():
     """
     unused = [usage.name for usage in _report() if usage.classification == "unused"]
     assert not unused, f"declare-then-never-use labels: {unused}"
+
+
+def test_unused_guard_is_hermetic_without_gh(monkeypatch, capsys):
+    """বাংলা: nightly রোস্টারে gh token নেই — `--unused` লাইভ-গণনা ছাড়াই রায় দেয় (আগে exit 2 = রোস্টার লাল)।"""
+    def no_gh(repo):
+        raise RuntimeError("gh api failed: To get started with GitHub CLI, please run: gh auth login")
+    monkeypatch.setattr(audit, "live_counts", no_gh)
+    monkeypatch.setattr(audit, "scan_sources", lambda root: _SOURCES)
+    assert audit.main(["--unused"]) == 0
+    assert "no unused labels" in capsys.readouterr().out
+    # বাংলা: পূর্ণ টেবিল/JSON লাইভ সংখ্যা দেখায় — সেখানে gh ব্যর্থতা আগের মতোই সৎ exit 2
+    assert audit.main([]) == 2

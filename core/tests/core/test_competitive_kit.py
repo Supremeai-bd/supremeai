@@ -1,4 +1,4 @@
-"""Tests for core/competitive_kit.py (standalone competitive-advantage kit).
+"""Tests for core/competitive_kit (standalone competitive-advantage kit).
 
 Test-only ramp: zero production-code changes (wire-first).
 
@@ -8,7 +8,7 @@ CI-safe by construction (g50b):
   so behavior is identical whether or not the real package is installed.
 - ``MultiLLMRouter._call_llm`` is the module's own simulated stub (no network).
 - The ``__main__`` CLI block and the ``try: import httpx`` ImportError arm are
-  exercised by re-running the file under ``runpy.run_path`` with a controlled
+  exercised by re-running the file under ``runpy.run_module`` with a controlled
   ``sys.argv`` (and a blocked ``httpx`` entry for the ImportError arm).
 
 Two owner-code quirks are handled honestly (documented, never patched):
@@ -45,6 +45,7 @@ try:
         SafetyRule,
         SmartContextManager,
         TunableSafetyLayer,
+        citations,
         demonstrate_competitive_advantages,
     )
 except ImportError:
@@ -439,7 +440,7 @@ async def test_verify_citation_cache_hit_returns_cached(monkeypatch):
         now = staticmethod(lambda: _FakeNow())
         fromisoformat = staticmethod(lambda s: datetime.fromisoformat(s))
 
-    monkeypatch.setattr(ck, "datetime", _FakeDateTime)
+    monkeypatch.setattr(citations, "datetime", _FakeDateTime)
     again = await verifier.verify_citation("https://wikipedia.org/wiki/Q")
     assert again is citation  # served from cache, not re-verified
 
@@ -540,7 +541,7 @@ async def test_verify_citation_stale_entry_reverifies(monkeypatch):
         now = staticmethod(lambda: _FakeNow())
         fromisoformat = staticmethod(lambda s: real_datetime.fromisoformat(s))
 
-    monkeypatch.setattr(ck, "datetime", _FakeDateTime)
+    monkeypatch.setattr(citations, "datetime", _FakeDateTime)
     fresh = await verifier.verify_citation("https://wikipedia.org/wiki/Q", title="Refreshed")
     assert fresh is not stale  # re-verified instead of served from cache
     assert fresh.title == "Refreshed"
@@ -891,7 +892,7 @@ async def test_demonstration_runs_end_to_end():
 
 def _run_cli(monkeypatch, *argv):
     monkeypatch.setattr(sys, "argv", ["competitive-kit", *argv])
-    runpy.run_path(ck.__file__, run_name="__main__")
+    runpy.run_module("core.competitive_kit", run_name="__main__")
 
 
 def test_cli_demo_entry_point(monkeypatch):
@@ -903,6 +904,10 @@ def test_cli_banner_and_httpx_optional_import(monkeypatch):
     # the banner branch of the __main__ block runs (no --demo).
     monkeypatch.setitem(sys.modules, "httpx", None)
     _run_cli(monkeypatch)
+    # বাংলা: facade পুনরায় execute করে optional capability-এর ImportError arm যাচাই।
+    probe = runpy.run_module("core.competitive_kit.__init__")
+    assert probe["HAS_REQUESTS"] is False
+    assert "requests" not in probe
 
 
 def test_has_requests_matches_environment():
