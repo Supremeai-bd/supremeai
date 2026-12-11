@@ -171,6 +171,19 @@ def _attach_user_to_task(task_id: str, user: User) -> None:
         conn.commit()
 
 
+def _source_row_to_dict(r: Any) -> dict[str, Any]:
+    """ecosystem_sources row → JSON dict (shared by list + get)."""
+    return {
+        "source_id": r["source_id"],
+        "url": r["url"],
+        "category": r["category"],
+        "state": r["state"],
+        "first_seen_at": r["first_seen_at"],
+        "last_seen_at": r["last_seen_at"],
+        "metadata": jload(r["metadata"], {}),
+    }
+
+
 def _list_sources(
     *, state: str | None = None, category: str | None = None, limit: int = 200
 ) -> list[dict[str, Any]]:
@@ -187,18 +200,7 @@ def _list_sources(
         rows = conn.execute(
             f"SELECT * FROM ecosystem_sources {where} ORDER BY first_seen_at DESC LIMIT ?", params
         ).fetchall()
-    return [
-        {
-            "source_id": r["source_id"],
-            "url": r["url"],
-            "category": r["category"],
-            "state": r["state"],
-            "first_seen_at": r["first_seen_at"],
-            "last_seen_at": r["last_seen_at"],
-            "metadata": jload(r["metadata"], {}),
-        }
-        for r in rows
-    ]
+    return [_source_row_to_dict(r) for r in rows]
 
 
 def _get_source(source_id: str) -> dict[str, Any] | None:
@@ -206,17 +208,7 @@ def _get_source(source_id: str) -> dict[str, Any] | None:
         r = conn.execute(
             "SELECT * FROM ecosystem_sources WHERE source_id=?", (source_id,)
         ).fetchone()
-    if not r:
-        return None
-    return {
-        "source_id": r["source_id"],
-        "url": r["url"],
-        "category": r["category"],
-        "state": r["state"],
-        "first_seen_at": r["first_seen_at"],
-        "last_seen_at": r["last_seen_at"],
-        "metadata": jload(r["metadata"], {}),
-    }
+    return _source_row_to_dict(r) if r else None
 
 
 def _list_policies(limit: int = 200) -> list[dict[str, Any]]:
