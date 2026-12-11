@@ -1663,6 +1663,14 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      # বাংলা (#2110 → ধাপ ২, মাপা ২০২৬-১২-১১ PR #2185): নিচের "Release the owner-review
+      # hold" ধাপে `apply_label.py remove` **issues API** ব্যবহার করে
+      # (`DELETE /repos/{r}/issues/{n}/labels/{label}`), অথচ এই জবে `issues: write`
+      # ছিল না ⇒ 403 ⇒ step লাল ⇒ "Merge Verified PR" লাল ⇒ PR-এ `hold:ci-failed`।
+      # অর্থাৎ ঠিক যে 403-টাকে #2110 দৃশ্যমান করল, সেটাই পরের জবে রয়ে গিয়েছিল।
+      # অন্য যে জবগুলোতে একই writer কাজ করে (recovery-restore-rank, owner-review-hold)
+      # সেখানে `issues: write` আছে — এখানেই শুধু বাদ পড়েছিল।
+      issues: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
