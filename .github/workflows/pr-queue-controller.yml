@@ -219,6 +219,25 @@ jobs:
             echo "Woke Rank-1 PR (head=$HEAD_SHA): reran skipped run $RUN_ID."
             exit 0
           fi
+          # বাংলা মন্তব্য (#1860 wake-vacuum fix): বর্তমান live queue:rank-1 PR যদি অন্য PR-এর
+          # আগেই শেষ হওয়া WAITING/skipped রানে (attempt=1) আটকে থাকে, তবে তাকেও এখানেই জাগাও।
+          if [ -n "$r1_sha" ] && [ "$r1_sha" != "$HEAD_SHA" ]; then
+            r1_run=$(gh api "repos/$REPO/actions/workflows/unified-pipeline.yml/runs?head_sha=$r1_sha&event=pull_request&per_page=1" --jq '.workflow_runs[0] | select(.status == "completed" and .conclusion == "success" and .run_attempt == 1) | .id' 2>/dev/null || true)
+            if [[ "$r1_run" =~ ^[0-9]+$ ]]; then
+              r1_pv=$(gh run view "$r1_run" --repo "$REPO" --json jobs --jq '.jobs[] | select(.name == "PR Verification") | .conclusion' 2>/dev/null || true)
+              if [ "$r1_pv" = "skipped" ]; then
+                r1_state=$(gh pr list --repo "$REPO" --state open --label "queue:rank-1" --limit 1 --json number,mergeStateStatus --jq '.[0] | "\(.number) \(.mergeStateStatus)"' 2>/dev/null || true)
+                if [ "${r1_state#* }" = "BEHIND" ] && [[ "${r1_state%% *}" =~ ^[1-9][0-9]*$ ]]; then
+                  gh api -X PUT "repos/$REPO/pulls/${r1_state%% *}/update-branch" -f expected_head_sha="$r1_sha" --silent
+                  echo "Wake-vacuum: Rank-1 PR #${r1_state%% *} is behind main — updated branch."
+                else
+                  gh run rerun "$r1_run" --repo "$REPO"
+                  echo "Wake-vacuum: woke Rank-1 PR (head=$r1_sha) by rerunning skipped run $r1_run."
+                fi
+                exit 0
+              fi
+            fi
+          fi
           # বাংলা: preflight চলাকালে follower CI pending থাকে; completed WAITING run-এর পরে retry।
           # Fork/stale/held/non-main PR event privileged queue mutation শুরু করতে পারবে না।
           if [ "${CAN_CONSOLIDATE:-false}" != "true" ] || ! [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
@@ -300,7 +319,8 @@ jobs:
           persist-credentials: false
       - name: Rerun or dispatch unified-pipeline for newly ranked-1 PR
         env:
-          GH_TOKEN: ${{ github.token }}
+          # বাংলা মন্তব্য (#1860): PAT ব্যবহার করলে update-branch / rerun সবসময় CI ট্রিগার করে।
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
