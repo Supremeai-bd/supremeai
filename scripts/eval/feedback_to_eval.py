@@ -2,6 +2,12 @@
 """scripts/eval/feedback_to_eval.py — Convert user feedback into sanitized candidate eval cases (#1363, AIQ-107).
 
 CONTRACT:
+  - Durable learning_events (feedback=thumbs_down/correction) produce metadata
+    requiring review, NOT runnable evals. retry/regenerate require explicit opt-in.
+    No durable content, free-form metadata, task types or raw identifiers exported.
+    A bounded event_id/id/request_id is required; missing identity is unavailable.
+    IDs are tenant-scoped hashes, not anonymization of a live feed: consent,
+    authorization, retention and publication approval remain separate work.
   - Stdlib only, offline, deterministic.
   - Input: JSONL (one feedback record per line) or a JSON array via --input.
   - Only NEGATIVE feedback (rating='down', or a correction/report present) becomes a
@@ -49,9 +55,15 @@ from typing import Any, Iterable
 
 PII_PATTERNS = [
     (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"), "[EMAIL]"),
-    (re.compile(r"\b(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b"), "[PHONE]"),
+    (
+        re.compile(r"\b(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b"),
+        "[PHONE]",
+    ),
     (re.compile(r"Bearer\s+[A-Za-z0-9._\-]+", re.IGNORECASE), "Bearer [TOKEN]"),
-    (re.compile(r"(?:api[_-]?key|token|secret)\s*[:=]\s*\S+", re.IGNORECASE), "[SECRET]"),
+    (
+        re.compile(r"(?:api[_-]?key|token|secret)\s*[:=]\s*\S+", re.IGNORECASE),
+        "[SECRET]",
+    ),
     (re.compile(r"sk-[A-Za-z0-9]{20,}"), "[API_KEY]"),
 ]
 
@@ -73,7 +85,8 @@ def _hash_id(s: str) -> str:
 
 
 def is_negative(rec: dict[str, Any]) -> bool:
-    rating = (rec.get("rating") or "").lower()
+    value = rec.get("rating")
+    rating = value.lower() if isinstance(value, str) else ""
     if rating == "down":
         return True
     if rec.get("correction"):
@@ -81,9 +94,58 @@ def is_negative(rec: dict[str, Any]) -> bool:
     return bool(rec.get("report"))
 
 
-def to_case(rec: dict[str, Any], max_chars: int = 2000) -> dict[str, Any] | None:
+def _identity(value: Any) -> str | None:
+    # বাংলা মন্তব্য: nested/বড় identifiers stringify করে content export/hash নয়।
+    if type(value) not in (str, int):
+        return None
+    text = str(value)
+    return text if 0 < len(text) <= 256 else None
+
+
+def _categorical_case(rec: dict[str, Any], include_weak: bool) -> dict[str, Any] | None:
+    signal = rec.get("feedback")
+    if not isinstance(signal, str) or signal not in (
+        {"thumbs_down", "correction"}
+        | ({"retry", "regenerate"} if include_weak else set())
+    ):
+        return None
+    tenant = _identity(rec.get("tenant_id")) if rec.get("tenant_id") is not None else ""
+    key = next(
+        (
+            name
+            for name in ("event_id", "id", "request_id")
+            if rec.get(name) is not None
+        ),
+        None,
+    )
+    identity = _identity(rec[key]) if key else None
+    if tenant is None or identity is None:
+        return None
+    # বাংলা মন্তব্য: schema-specific allowlist; raw text/task_type/metadata পড়ি না।
+    # JSON tuple ambiguity ঠেকায়; full hash tenant-scoped dedup-এ ব্যবহার হয়।
+    seed = json.dumps([tenant, key, identity, signal], ensure_ascii=True)
+    return {
+        "case_id": "le-" + hashlib.sha256(seed.encode()).hexdigest(),
+        "source": "learning_events",
+        "feedback": signal,
+        "requires_review": True,
+        "runnable": False,
+        "prompt": "",
+        "expected": "",
+        "observed": "",
+        "tags": ["negative_feedback", signal, "metadata_only"],
+        "sanitized": True,
+    }
+
+
+def to_case(
+    rec: dict[str, Any], max_chars: int = 2000, *, include_weak: bool = False
+) -> dict[str, Any] | None:
     if not isinstance(rec, dict):
         return None
+    # বাংলা মন্তব্য: unknown durable feedback legacy content path-এ পড়বে না।
+    if "feedback" in rec:
+        return _categorical_case(rec, include_weak)
     if not is_negative(rec):
         return None
     fid = str(rec.get("feedback_id") or rec.get("id") or "")
@@ -99,7 +161,9 @@ def to_case(rec: dict[str, Any], max_chars: int = 2000) -> dict[str, Any] | None
     tt = str(rec.get("task_type") or "default")
     prompt = sanitize(str(rec.get("prompt") or ""), max_chars)
     observed = sanitize(str(rec.get("response") or ""), max_chars)
-    expected = sanitize(str(rec.get("correction") or rec.get("report") or ""), max_chars)
+    expected = sanitize(
+        str(rec.get("correction") or rec.get("report") or ""), max_chars
+    )
     conv = rec.get("conversation_id")
     conv_hash = _hash_id(str(conv)) if conv else ""
     return {
@@ -116,11 +180,13 @@ def to_case(rec: dict[str, Any], max_chars: int = 2000) -> dict[str, Any] | None
     }
 
 
-def convert(records: Iterable[Any], max_chars: int = 2000) -> list[dict[str, Any]]:
+def convert(
+    records: Iterable[Any], max_chars: int = 2000, *, include_weak: bool = False
+) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     seen: set[str] = set()
     for rec in records:
-        case = to_case(rec, max_chars)
+        case = to_case(rec, max_chars, include_weak=include_weak)
         if case is None:
             continue
         if case["case_id"] in seen:
@@ -156,10 +222,23 @@ def _read_input(path: str | None) -> list[Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description="Convert user feedback into sanitized candidate eval cases")
-    p.add_argument("--input", "-i", default=None, help="Input JSON/JSONL file (default stdin)")
-    p.add_argument("--output", "-o", default=None, help="Output JSONL file (default stdout)")
-    p.add_argument("--max-chars", type=int, default=2000, help="Max chars per text field")
+    p = argparse.ArgumentParser(
+        description="Convert user feedback into sanitized candidate eval cases"
+    )
+    p.add_argument(
+        "--input", "-i", default=None, help="Input JSON/JSONL file (default stdin)"
+    )
+    p.add_argument(
+        "--output", "-o", default=None, help="Output JSONL file (default stdout)"
+    )
+    p.add_argument(
+        "--max-chars", type=int, default=2000, help="Max chars per text field"
+    )
+    p.add_argument(
+        "--include-weak-feedback",
+        action="store_true",
+        help="Include retry/regenerate as review-only categorical metadata",
+    )
     p.add_argument("--self-test", action="store_true", help="Run offline unit probes")
     args = p.parse_args(argv)
 
@@ -172,7 +251,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
 
-    cases = convert(records, args.max_chars)
+    cases = convert(records, args.max_chars, include_weak=args.include_weak_feedback)
 
     if args.output:
         with open(args.output, "w", encoding="utf-8") as f:
@@ -185,7 +264,10 @@ def main(argv: list[str] | None = None) -> int:
 
 def _self_test() -> int:
     # PII redaction
-    assert sanitize("email me at a@b.com or call 555-123-4567") == "email me at [EMAIL] or call [PHONE]"  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
+    assert (
+        sanitize("email me at a@b.com or call 555-123-4567")
+        == "email me at [EMAIL] or call [PHONE]"
+    )  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert "[TOKEN]" in sanitize("Bearer abc.def_123")  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # truncation
     long = "x" * 3000
@@ -197,8 +279,20 @@ def _self_test() -> int:
     assert not is_negative({"rating": "up"})  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # conversion + dedup
     recs = [
-        {"feedback_id": "1", "rating": "down", "prompt": "p", "response": "r", "task_type": "ci_fix"},
-        {"feedback_id": "1", "rating": "down", "prompt": "p", "response": "r", "task_type": "ci_fix"},  # dup
+        {
+            "feedback_id": "1",
+            "rating": "down",
+            "prompt": "p",
+            "response": "r",
+            "task_type": "ci_fix",
+        },
+        {
+            "feedback_id": "1",
+            "rating": "down",
+            "prompt": "p",
+            "response": "r",
+            "task_type": "ci_fix",
+        },  # dup
         {"rating": "up", "prompt": "good"},  # skipped
     ]
     cases = convert(recs)
@@ -206,7 +300,14 @@ def _self_test() -> int:
     assert cases[0]["sanitized"] is True  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     assert "negative_feedback" in cases[0]["tags"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     # PII in feedback must be redacted in output
-    recs2 = [{"feedback_id": "2", "rating": "down", "prompt": "contact x@y.com", "response": "ok"}]
+    recs2 = [
+        {
+            "feedback_id": "2",
+            "rating": "down",
+            "prompt": "contact x@y.com",
+            "response": "ok",
+        }
+    ]
     c2 = convert(recs2)[0]
     assert "[EMAIL]" in c2["prompt"] and "x@y.com" not in c2["prompt"]  # nosec B101 - hermetic self-test sanity assert (guard-the-guard fixture, no untrusted input)
     print("[self-test] feedback_to_eval: all probes passed")
