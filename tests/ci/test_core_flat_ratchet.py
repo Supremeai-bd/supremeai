@@ -25,7 +25,10 @@ MAP_HEADING = "## Module map"
 # আর তিনটি CI loader-এ pin করা। core/config/ প্যাকেজে সরালে এটা আবার ১৬১ করুন।
 # ১৬২ → ১৬১ (#2149): competitive_kit.py root থেকে সরে গেছে (kit module split);
 # core/README.md map থেকেও সরানো হয়েছে — প্রতিটি রুট-মডিউল ঠিক একবার map-এ।
-CEILING = 161
+# ১৬১ → ১৫৮ (#2199, R1-b প্রথম batch): retry_handler.py, retry_budget.py,
+# reliability_controller.py root থেকে সরে core/resilience/ প্যাকেজে গেছে
+# (import-path একই commit-এ ঠিক করা; পুরোনো path আর import হয় না)।
+CEILING = 158
 
 
 def _root_modules() -> set[str]:

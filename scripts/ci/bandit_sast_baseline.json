@@ -278,11 +278,11 @@
   "core/resilience/chaos_engine.py": {
    "B311": 2
   },
+  "core/resilience/retry_handler.py": {
+   "B311": 4
+  },
   "core/resilience/safety_rollback_manager.py": {
    "B403": 1
-  },
-  "core/retry_handler.py": {
-   "B311": 4
   },
   "core/runner/agent_runner.py": {
    "B404": 1,
@@ -664,14 +664,26 @@
    "core/examples/sample_buggy.py (labeled teaching sample)",
    "paths outside the scan targets"
   ],
-  "head": "d27716a 2026-12-09",
+  "head": "f5e5392 2026-12-12",
   "issue": 1809,
+  "reconciled_dated": "2026-12-12",
+  "relocations": [
+   {
+    "evidence": "strict identity (#1598): old path absent on disk, unique basename candidate+heir, identical rule-set, per-rule counts never grow",
+    "from": "core/retry_handler.py",
+    "reconciled": "2026-12-12",
+    "rules": {
+     "B311": 4
+    },
+    "to": "core/resilience/retry_handler.py"
+   }
+  ],
   "tool": "bandit",
   "tool_version": "1.9.4",
   "totals": {
    "files": 197,
-   "findings_in_baseline": 599,
-   "pairs": 261
+   "findings_in_baseline": 596,
+   "pairs": 260
   }
  }
 }

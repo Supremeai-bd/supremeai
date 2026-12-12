@@ -147,7 +147,7 @@ def retry_with_budget(
         exceptions: রিট্রাইয়ের জন্য ধরন (শুধুমাত্র এই ধরনের এক্সেপশনগুলির জন্য রিট্রাই হবে)
         use_jitter: জিটার ব্যবহার করবে কিনা (থান্ডারিং হার্ড প্রতিরোধে সাহায্য করে)
     """
-    from .retry_budget import global_retry_budget
+    from core.resilience.retry_budget import global_retry_budget
 
     def decorator(func: Callable) -> Callable:
         @functools.wraps(func)
