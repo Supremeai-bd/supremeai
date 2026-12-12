@@ -1,10 +1,8 @@
 {
   "ADMIN_API_KEY": {
     "canonical": "ADMIN_API_KEY",
-    "file_count": 1,
-    "files": [
-      "scripts/ops/security/secrets_rotation_manager.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
@@ -131,10 +129,9 @@
   },
   "BRIDGE_DISPATCH_TOKEN": {
     "canonical": "BRIDGE_DISPATCH_TOKEN",
-    "file_count": 2,
+    "file_count": 1,
     "files": [
-      "scripts/ci/mcp_access_policy_guard.py",
-      "studio/.github/workflows/upstream-sync.yml"
+      "scripts/ci/mcp_access_policy_guard.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -166,11 +163,8 @@
   },
   "BRIDGE_TOKEN": {
     "canonical": "BRIDGE_TOKEN",
-    "file_count": 2,
-    "files": [
-      ".github/scripts/constitution/tests/test_bridge_automation_contract.py",
-      "scripts/bridge/bridge_intake.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
@@ -178,11 +172,8 @@
   },
   "BROWSER_SERVICE_TOKEN": {
     "canonical": "BROWSER_SERVICE_TOKEN",
-    "file_count": 2,
-    "files": [
-      "core/services/browser/main.py",
-      "gateway/services/browser/main.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
@@ -250,10 +241,8 @@
   },
   "CHAT_STREAM_TOKEN": {
     "canonical": "CHAT_STREAM_TOKEN",
-    "file_count": 1,
-    "files": [
-      "studio/src/lib/componentEventBus.ts"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
@@ -273,11 +262,8 @@
   },
   "CLAUDE_API_KEY": {
     "canonical": "CLAUDE_API_KEY",
-    "file_count": 2,
-    "files": [
-      "scripts/devops/_audit.py",
-      "scripts/ops/devops/_audit.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
@@ -561,11 +547,8 @@
   },
   "DEPLOY_TOKEN": {
     "canonical": "DEPLOY_TOKEN",
-    "file_count": 2,
-    "files": [
-      "scripts/deploy/blue_green_deploy.py",
-      "scripts/ops/deploy/blue_green_deploy.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
@@ -573,11 +556,9 @@
   },
   "DISCORD_BOT_TOKEN": {
     "canonical": "DISCORD_BOT_TOKEN",
-    "file_count": 3,
+    "file_count": 1,
     "files": [
-      "core/security/secret_vault.py",
-      "scripts/devops/_audit.py",
-      "scripts/ops/devops/_audit.py"
+      "core/security/secret_vault.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -656,11 +637,9 @@
   },
   "FIREBASE_TOKEN": {
     "canonical": "FIREBASE_TOKEN",
-    "file_count": 3,
+    "file_count": 1,
     "files": [
-      ".env.example",
-      "scripts/devops/_audit.py",
-      "scripts/ops/devops/_audit.py"
+      ".env.example"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -682,11 +661,9 @@
   },
   "GCP_ACCESS_TOKEN": {
     "canonical": "GCP_ACCESS_TOKEN",
-    "file_count": 3,
+    "file_count": 1,
     "files": [
-      "core/config_classification.py",
-      "scripts/devops/cloud_watchman.py",
-      "scripts/ops/devops/cloud_watchman.py"
+      "core/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -695,11 +672,8 @@
   },
   "GEMINI_API_KEY": {
     "canonical": "GEMINI_API_KEY",
-    "file_count": 2,
-    "files": [
-      ".agents/skills/developing-genkit-js/references/setup.md",
-      ".agents/skills/developing-genkit-python/references/dev-workflow.md"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
@@ -779,11 +753,9 @@
   },
   "GITHUB_CLIENT_SECRET": {
     "canonical": "GITHUB_CLIENT_SECRET",
-    "file_count": 3,
+    "file_count": 1,
     "files": [
-      "core/security/secret_vault.py",
-      "scripts/devops/_audit.py",
-      "scripts/ops/devops/_audit.py"
+      "core/security/secret_vault.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -862,11 +834,8 @@
   },
   "GITHUB_PAT_REDACTED": {
     "canonical": "GITHUB_PAT_REDACTED",
-    "file_count": 2,
-    "files": [
-      "scripts/ops/security/auto_find_blindspots.py",
-      "scripts/security/auto_find_blindspots.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
@@ -920,10 +889,8 @@
   },
   "GITHUB_PROBE_TOKEN": {
     "canonical": "GITHUB_PROBE_TOKEN",
-    "file_count": 1,
-    "files": [
-      "scripts/ops/security/verify_token_rotation.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
@@ -990,11 +957,9 @@
   },
   "GITLAB_TOKEN": {
     "canonical": "GITLAB_TOKEN",
-    "file_count": 3,
+    "file_count": 1,
     "files": [
-      ".env.example",
-      "scripts/devops/_audit.py",
-      "scripts/ops/devops/_audit.py"
+      ".env.example"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1106,11 +1071,10 @@
   },
   "HF_TOKEN": {
     "canonical": "HF_TOKEN",
-    "file_count": 3,
+    "file_count": 2,
     "files": [
       "core/config_classification.py",
-      "gateway/dynamic_llm_router.py",
-      "scripts/ai/model_version_manager.py"
+      "gateway/dynamic_llm_router.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1132,11 +1096,9 @@
   },
   "HUGGINGFACE_TOKEN": {
     "canonical": "HUGGINGFACE_TOKEN",
-    "file_count": 3,
+    "file_count": 1,
     "files": [
-      "core/config_classification.py",
-      "scripts/ai/model_version_manager.py",
-      "scripts/ops/ai/model_version_manager.py"
+      "core/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1321,10 +1283,9 @@
   },
   "LITELLM_API_KEY": {
     "canonical": "LITELLM_API_KEY",
-    "file_count": 2,
+    "file_count": 1,
     "files": [
-      "core/config_classification.py",
-      "scripts/ops/multi_model_validator.py"
+      "core/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1425,10 +1386,8 @@
   },
   "MCP_TOWER_TOKEN": {
     "canonical": "MCP_TOWER_TOKEN",
-    "file_count": 1,
-    "files": [
-      "scripts/agents/mcp_presence_tracker.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
@@ -1470,10 +1429,9 @@
   },
   "MISSION_CONTROL_API_TOKEN": {
     "canonical": "MISSION_CONTROL_API_TOKEN",
-    "file_count": 2,
+    "file_count": 1,
     "files": [
-      "core/config_classification.py",
-      "studio/src/cockpit/README.md"
+      "core/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1586,10 +1544,9 @@
   },
   "NETLIFY_API_KEY": {
     "canonical": "NETLIFY_API_KEY",
-    "file_count": 2,
+    "file_count": 1,
     "files": [
-      "core/config_classification.py",
-      "scripts/monitoring/cost_analyzer.py"
+      "core/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -1598,11 +1555,8 @@
   },
   "NEXTAUTH_SECRET": {
     "canonical": "NEXTAUTH_SECRET",
-    "file_count": 2,
-    "files": [
-      "scripts/devops/config/rules.py",
-      "scripts/devops/config/validators.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
@@ -1757,11 +1711,8 @@
   },
   "PLACEHOLDER_PAT": {
     "canonical": "PLACEHOLDER_PAT",
-    "file_count": 2,
-    "files": [
-      "scripts/devops/_audit.py",
-      "scripts/ops/devops/_audit.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": false,
     "is_alias": false,
     "is_placeholder_or_test": true,
@@ -1855,10 +1806,8 @@
   },
   "REDACTED_SECRET": {
     "canonical": "REDACTED_SECRET",
-    "file_count": 1,
-    "files": [
-      "scripts/ci/mirror_issue_to_open.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": false,
     "is_alias": false,
     "is_placeholder_or_test": true,
@@ -1891,10 +1840,8 @@
   },
   "REFRESH_TOKEN": {
     "canonical": "REFRESH_TOKEN",
-    "file_count": 1,
-    "files": [
-      ".agents/skills/markdown-mermaid-writing/references/diagrams/complex_examples.md"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
@@ -2022,9 +1969,8 @@
   },
   "RENDER_API_KEY_BACKUP": {
     "canonical": "RENDER_API_KEY",
-    "file_count": 2,
+    "file_count": 1,
     "files": [
-      ".github/scripts/check-render-quota.py",
       ".github/scripts/service_preflight_check.py"
     ],
     "in_vault": false,
@@ -2091,9 +2037,8 @@
   },
   "RENDER_API_TOKEN": {
     "canonical": "RENDER_API_TOKEN",
-    "file_count": 2,
+    "file_count": 1,
     "files": [
-      "infrastructure/mcp-control-plane/render.yaml",
       "render.yaml"
     ],
     "in_vault": true,
@@ -2184,10 +2129,9 @@
   },
   "RENDER_IMAGE_SERVICE_ID": {
     "canonical": "RENDER_IMAGE_SERVICE_ID",
-    "file_count": 2,
+    "file_count": 1,
     "files": [
-      "scripts/agents/rules_breaker.py",
-      "scripts/deploy/update_render_image.py"
+      "scripts/agents/rules_breaker.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2221,10 +2165,9 @@
   },
   "RENDER_PREFLIGHT_TOKEN": {
     "canonical": "RENDER_PREFLIGHT_TOKEN",
-    "file_count": 2,
+    "file_count": 1,
     "files": [
-      "core/config_classification.py",
-      "scripts/ci/render_deploy_preflight.py"
+      "core/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2271,10 +2214,8 @@
   },
   "RENDER_SERVICE_ID": {
     "canonical": "RENDER_SERVICE_ID",
-    "file_count": 1,
-    "files": [
-      ".github/scripts/verify-render-deploy.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
@@ -2355,11 +2296,9 @@
   },
   "ROUTEME_API_KEY": {
     "canonical": "ROUTEME_API_KEY",
-    "file_count": 3,
+    "file_count": 1,
     "files": [
-      ".env.example",
-      "scripts/devops/_audit.py",
-      "scripts/ops/devops/_audit.py"
+      ".env.example"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2438,10 +2377,9 @@
   },
   "SENDGRID_API_KEY": {
     "canonical": "SENDGRID_API_KEY",
-    "file_count": 2,
+    "file_count": 1,
     "files": [
-      "core/config_classification.py",
-      "scripts/ops/tenant/auto_tenant_health_report.py"
+      "core/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2462,11 +2400,8 @@
   },
   "SESSION_SECRET": {
     "canonical": "SESSION_SECRET",
-    "file_count": 2,
-    "files": [
-      "scripts/ops/security/auto_secret_rotate.py",
-      "scripts/security/auto_secret_rotate.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
@@ -2582,11 +2517,9 @@
   },
   "SUPABASE_PUBLISHABLE_KEY": {
     "canonical": "SUPABASE_PUBLISHABLE_KEY",
-    "file_count": 3,
+    "file_count": 1,
     "files": [
-      ".env.example",
-      "scripts/devops/_audit.py",
-      "scripts/ops/devops/_audit.py"
+      ".env.example"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2595,11 +2528,9 @@
   },
   "SUPABASE_SECRET_KEY": {
     "canonical": "SUPABASE_SECRET_KEY",
-    "file_count": 3,
+    "file_count": 1,
     "files": [
-      ".env.example",
-      "scripts/devops/_audit.py",
-      "scripts/ops/devops/_audit.py"
+      ".env.example"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -2797,9 +2728,8 @@
   },
   "SUPREME_EVAL_TOKEN": {
     "canonical": "SUPREME_EVAL_TOKEN",
-    "file_count": 2,
+    "file_count": 1,
     "files": [
-      "core/evals/golden/run_eval.py",
       "evals/golden/run_eval.py"
     ],
     "in_vault": true,
@@ -2809,9 +2739,8 @@
   },
   "TELEGRAM_BOT_TOKEN": {
     "canonical": "TELEGRAM_BOT_TOKEN",
-    "file_count": 3,
+    "file_count": 2,
     "files": [
-      ".agents/skills/devtools-audit/references/run-in-your-system.md",
       ".env.example",
       ".github/scripts/platform_deep_audit.py"
     ],
@@ -2822,10 +2751,8 @@
   },
   "TELEGRAM_TOKEN": {
     "canonical": "TELEGRAM_TOKEN",
-    "file_count": 1,
-    "files": [
-      "browser/ghost_tower/cookie_sync_scheduler.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
@@ -3036,11 +2963,9 @@
   },
   "TWILIO_AUTH_TOKEN": {
     "canonical": "TWILIO_AUTH_TOKEN",
-    "file_count": 3,
+    "file_count": 1,
     "files": [
-      "core/config_classification.py",
-      "scripts/ops/testing/alert_manager.py",
-      "scripts/testing/alert_manager.py"
+      "core/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -3049,10 +2974,8 @@
   },
   "UNRELATED_VAULT_SECRET": {
     "canonical": "UNRELATED_VAULT_SECRET",
-    "file_count": 1,
-    "files": [
-      "tests/test_vault_failclosed.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": false,
     "is_alias": false,
     "is_placeholder_or_test": true,
@@ -3302,10 +3225,8 @@
   },
   "VITE_GITHUB_TOKEN": {
     "canonical": "VITE_GITHUB_TOKEN",
-    "file_count": 1,
-    "files": [
-      "studio/src/lib/jarvis/handlers/search.ts"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
@@ -3313,10 +3234,8 @@
   },
   "VITE_SUPREMEAI_API_KEY": {
     "canonical": "VITE_SUPREMEAI_API_KEY",
-    "file_count": 1,
-    "files": [
-      "studio/src/components/chat/UnifiedChatPanel.tsx"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
@@ -3324,10 +3243,9 @@
   },
   "VITE_UPSTASH_REDIS_REST_TOKEN": {
     "canonical": "VITE_UPSTASH_REDIS_REST_TOKEN",
-    "file_count": 2,
+    "file_count": 1,
     "files": [
-      "core/config_classification.py",
-      "studio/src/lib/cache.manager.ts"
+      "core/config_classification.py"
     ],
     "in_vault": true,
     "is_alias": false,
@@ -3420,11 +3338,8 @@
   },
   "ZCODE_MCP_TOKEN": {
     "canonical": "ZCODE_MCP_TOKEN",
-    "file_count": 2,
-    "files": [
-      "core/external_agents/providers/zai.py",
-      "gateway/agents/external_agents/providers/zai.py"
-    ],
+    "file_count": 0,
+    "files": [],
     "in_vault": true,
     "is_alias": false,
     "is_placeholder_or_test": false,
