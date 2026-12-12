@@ -10,6 +10,7 @@ import {
 } from '../lib/edgeRuntime';
 import { withAdminAudit, type AdminAuditContext } from '../lib/adminAudit';
 import { fetchPlatformDeployments } from '../lib/githubPullActions';
+import { HEALTH_DEGRADED_LATENCY_MS, probeHealthEndpoint } from '../lib/healthProbe';
 
 /**
  * বাংলা মন্তব্য: শুধু-পড়ার (GET) এই সাব-পাথগুলো সবার জন্য খোলা — Express ডেভ সার্ভারের মতোই।
@@ -30,53 +31,38 @@ async function probeTargetHealth(
   category: string,
   url: string
 ) {
-  const started = Date.now();
-  try {
-    const res = await fetchWithTimeout(
-      url,
-      { method: 'GET', headers: { Accept: 'application/json' } },
-      5000
-    );
-    const latencyMs = Date.now() - started;
-    const ok = res.ok;
-    return {
-      id,
-      name,
-      displayName,
-      category,
-      port: 443,
-      status: ok ? (latencyMs > 2500 ? 'degraded' : 'healthy') : 'degraded',
-      // বাংলা মন্তব্য: edge থেকে রিমোট সার্ভিসের CPU/মেমরি/আপটাইম মাপা যায় না — আগে বানানো সংখ্যা
-      // (4.2%, 192MB, 99.9%) দেখাত; এখন সৎভাবে "মাপা হয়নি" (null / '—')।
-      uptime: '—',
-      latencyMs,
-      cpuPercent: null,
-      memoryMb: null,
-      lastChecked: new Date().toISOString(),
-      version: 'live',
-      endpoint: url,
-      errorCount: ok ? 0 : 1,
-      logs: [`HTTP ${res.status} from ${url} in ${latencyMs}ms`],
-    };
-  } catch (err: unknown) {
-    return {
-      id,
-      name,
-      displayName,
-      category,
-      port: 443,
-      status: 'down',
-      uptime: '—',
-      latencyMs: Date.now() - started,
-      cpuPercent: null,
-      memoryMb: null,
-      lastChecked: new Date().toISOString(),
-      version: 'unreachable',
-      endpoint: url,
-      errorCount: 1,
-      logs: [err instanceof Error ? err.message : 'Probe timed out'],
-    };
-  }
+  // বাংলা মন্তব্য (#2230 A13): একক probe helper + একক threshold।
+  const result = await probeHealthEndpoint(url);
+  const ok = result.ok;
+  return {
+    id,
+    name,
+    displayName,
+    category,
+    port: 443,
+    status: !result.reachable
+      ? 'down'
+      : ok
+        ? result.latencyMs > HEALTH_DEGRADED_LATENCY_MS
+          ? 'degraded'
+          : 'healthy'
+        : 'degraded',
+    // বাংলা মন্তব্য: edge থেকে রিমোট সার্ভিসের CPU/মেমরি/আপটাইম মাপা যায় না — আগে বানানো সংখ্যা
+    // (4.2%, 192MB, 99.9%) দেখাত; এখন সৎভাবে "মাপা হয়নি" (null / '—')।
+    uptime: '—',
+    latencyMs: result.latencyMs,
+    cpuPercent: null,
+    memoryMb: null,
+    lastChecked: new Date().toISOString(),
+    version: result.reachable ? 'live' : 'unreachable',
+    endpoint: url,
+    errorCount: ok ? 0 : 1,
+    logs: [
+      result.reachable
+        ? `HTTP ${result.httpStatus} from ${url} in ${result.latencyMs}ms`
+        : result.error || 'Probe timed out',
+    ],
+  };
 }
 
 import { Hono } from 'hono';

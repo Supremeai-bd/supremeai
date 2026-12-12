@@ -19,7 +19,7 @@
  *   GET    /api/admin/integrations/authorize?account=&capability=
  */
 
-import { jsonEdgeResponse } from './edgeRuntime';
+import { buildSupabaseEdgeHeaders, jsonEdgeResponse } from './edgeRuntime';
 import { resolveSupabaseAdmin } from './adminRealData';
 import type { AdminAuditContext } from './adminAudit';
 import {
@@ -163,7 +163,7 @@ function storeFor(env: Env, fetchImpl: typeof fetch): Store | null {
   return {
     url: cfg.url,
     fetchImpl,
-    headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}`, 'Content-Type': 'application/json' },
+    headers: buildSupabaseEdgeHeaders(cfg.key),
   };
 }
 
