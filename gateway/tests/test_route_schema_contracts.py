@@ -99,7 +99,7 @@ class TestHealthEndpointContracts:
         # বাংলা: canonical health-probe surface = `/health/*` (operational
         # source of truth — app_builder-এর P0 নোট অনুযায়ী)। GET-only চুক্তি,
         # HEAD ব্যতিক্রমসহ — uptime monitor-রা HEAD probe পাঠায় এবং
-        # health_routes.py সেটি স্পষ্টভাবে serve করে (আগে 405 হতো)।
+        # api/routes/health_routes.py সেটি স্পষ্টভাবে serve করে (আগে 405 হতো)।
         # (`/api/v1/health/*` legacy alias-য় *health*-নামের business endpoint-ও
         # বসে — যেমন /api/v1/health/agents-এর POST (agent-check কমান্ড) —
         # ওরা probe নয়, তাই এই চুক্তির বাইরে।)

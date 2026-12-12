@@ -510,7 +510,7 @@ class SettingsFieldsMixin:
             "/api/v1/health",
             "/api/v1/health/",
             # AUDIT FIX (final-test): the liveness/readiness probes are exposed
-            # by core/health_routes.py as /live and /ready under BOTH the
+            # by core/api/routes/health_routes.py as /live and /ready under BOTH the
             # /api/v1/health and /health prefixes. The previous entries
             # (/api/v1/live, /api/v1/ready) never existed, so k8s-style probes
             # against those paths fell through to the auth middleware (401).

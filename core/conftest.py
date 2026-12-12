@@ -122,7 +122,7 @@ def _reset_process_liveness():
     import করা হয় না।
     """
     yield
-    for name in ("core.health_routes", "health_routes"):
+    for name in ("core.api.routes.health_routes", "health_routes"):
         mod = sys.modules.get(name)
         if mod is not None and hasattr(mod, "set_liveness"):
             mod.set_liveness(True)

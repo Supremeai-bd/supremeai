@@ -101,10 +101,10 @@ import pytest as _pytest
 
 
 def _health_registry_guard():
-    hr = _sys.modules.get("core.health_routes")
+    hr = _sys.modules.get("core.api.routes.health_routes")
     saved = list(hr._checks) if hr is not None else []
     yield
-    hr = _sys.modules.get("core.health_routes")
+    hr = _sys.modules.get("core.api.routes.health_routes")
     if hr is not None:
         hr._checks[:] = saved
         hr.reset_health_cache()
@@ -113,7 +113,7 @@ def _health_registry_guard():
 @_pytest.fixture(autouse=True)
 def _isolate_health_check_registry():
     """বাংলা (#1580): app lifespan প্রতিবার `register_check("database"/"memory")` গ্লোবাল
-    `core.health_routes._checks`-এ যোগ করে। আগের কোনো টেস্ট lifespan চালালে সেই চেক (CI-তে
+    `core.api.routes.health_routes._checks`-এ যোগ করে। আগের কোনো টেস্ট lifespan চালালে সেই চেক (CI-তে
     DB নেই → ব্যর্থ) পরের lifespan-হীন `TestClient(app)` টেস্টে leak করে /health-কে 503
     বানাত (অর্ডার-নির্ভর red)। প্রতিটি টেস্টের পর রেজিস্ট্রি আগের অবস্থায় ফেরানো ও TTL
     cache খালি করা হয় — শুধু মডিউল ইতিমধ্যে লোড থাকলে (অতিরিক্ত import খরচ নেই)।"""
