@@ -21,6 +21,12 @@ MAX_RERUNS_PER_SHA = int(os.environ.get("BOUNDED_PR_MAX_RERUNS_PER_SHA", "1"))
 MAX_BATCH = int(os.environ.get("BOUNDED_PR_MAX_BATCH", "2"))
 _MARKER_RE = re.compile(r"<!--\s*bounded-ci-rerun:([0-9a-fA-F]+):(\d+)\s*-->")
 
+#: বাংলা: এই লেবেলগুলো থাকলে Rank-1-ও নিজে থেকে জাগানো নিষেধ (hold প্রথম)।
+HOLDING_LABELS = frozenset({
+    "hold:ci-failed", "hold:owner-review", "queue:needs-owner-review", "queue:needs-fix",
+    "queue:merge-conflict", "hold:merge-conflict", "hold:fold-conflict", "ai:low-value",
+})
+
 
 #: বাংলা: এই job event payload-এর base যাচাই করে — base সরলে rerun-এ কখনো সবুজ হয় না।
 STALE_BASE_JOB = "Tier 1: Guardian review"
@@ -90,6 +96,33 @@ def plan_recovery(
 
         if "queue:needs-fix" in labels and mergeable == "MERGEABLE":
             unhold_conflict.append(num)
+
+        # বাংলা (স্তর-১, ২০২৬-১২-১১): Rank-1, hold-মুক্ত PR-এর latest run `cancelled` হলে (concurrency
+        # superseded-এর বাইরে আসল cancel/timeout) — একই SHA-তে bounded ১ বার `--failed` rerun। head moved
+        # হলে skip (নতুন push-এর নিজের CI আছে); BEHIND হলে rerun নয়, update-branch (stale base)।
+        if (
+            "queue:rank-1" in labels
+            and not (labels & HOLDING_LABELS)
+            and conclusion == "cancelled"
+            and run_id
+            and mergeable not in ("CONFLICTING",)
+        ):
+            used = parse_rerun_count(list(pr.get("comments") or []), head_sha)
+            if used < max_reruns_per_sha:
+                reruns.append(
+                    {
+                        "number": num,
+                        "run_id": int(run_id),
+                        "short_sha": head_sha[:12],
+                        "next_count": used + 1,
+                        "action": "update_branch" if pr.get("mergeStateStatus") == "BEHIND" else "rerun_failed",
+                        "head_sha": head_sha,
+                        "reason": "rank1_cancelled",
+                    }
+                )
+            else:
+                skipped_cap.append(num)
+            continue
 
         if "hold:ci-failed" not in labels:
             continue
@@ -182,11 +215,12 @@ def _fetch_held_prs(repo: str) -> list[dict[str, Any]]:
     enriched: list[dict[str, Any]] = []
     for item in raw_prs:
         labels = [lbl["name"] for lbl in (item.get("labels") or [])]
-        if "queue:needs-fix" not in labels and "hold:ci-failed" not in labels:
+        # বাংলা (স্তর-১): Rank-1 PR-ও নাও — cancelled-run wake তাদের জন্যই (hold থাকলে plan পরে বাদ দেয়)।
+        if "queue:needs-fix" not in labels and "hold:ci-failed" not in labels and "queue:rank-1" not in labels:
             continue
         sha = str(item.get("headRefOid") or "")
         latest_run: dict[str, Any] = {}
-        if "hold:ci-failed" in labels and sha:
+        if ("hold:ci-failed" in labels or "queue:rank-1" in labels) and sha:
             runs = _gh_json(
                 [
                     "run",
@@ -249,10 +283,11 @@ def _apply_plan(repo: str, plan: dict[str, Any], *, dry_run: bool) -> list[str]:
     for item in plan["reruns"]:
         num = item["number"]
         marker = f"<!-- bounded-ci-rerun:{item['short_sha']}:{item['next_count']} -->"
-        msg = (f"{marker}\n🔄 Auto-updated the branch: run `{item['run_id']}` failed on a base main has since moved "
+        what = "was cancelled (Rank-1 wake)" if item.get("reason") == "rank1_cancelled" else "failed"
+        msg = (f"{marker}\n🔄 Auto-updated the branch: run `{item['run_id']}` {what} on a base main has since moved "
                f"past (a rerun would re-test the stale base), attempt {item['next_count']}."
                if item.get("action") == "update_branch" else
-               f"{marker}\n🔄 Auto-reran failed CI jobs (run `{item['run_id']}`, attempt {item['next_count']}).")
+               f"{marker}\n🔄 Auto-reran CI jobs that {what} (run `{item['run_id']}`, attempt {item['next_count']}).")
         try:
             if item.get("action") == "update_branch":
                 _gh_run(["api", "-X", "PUT", f"repos/{repo}/pulls/{num}/update-branch",

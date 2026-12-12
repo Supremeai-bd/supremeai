@@ -563,6 +563,9 @@ def main(argv: list[str] | None = None) -> int:
         print("\nFAILED:")
         for name in failures:
             print(f"  - {name}")
+            if os.environ.get("GITHUB_ACTIONS") == "true":
+                # বাংলা: annotation-এ কোন guard লাল — log ছাড়াই দেখা যায় (self-heal/AI review/মানুষ সবাই পড়ে)।
+                print(f"::error title=Guard failed::{name}")
     return 1 if failed else 0
 
 
