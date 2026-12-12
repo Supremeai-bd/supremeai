@@ -30,11 +30,13 @@ jobs:
     #   • public-main-push dispatch → pull (পাবলিক → public-mirror/, supremeai-তে auto-sync PR)।
     #   • main push যাতে public-mirror/** বদলেছে → push (public-mirror/ → পাবলিক, পাবলিকে auto-sync PR)।
     #   • workflow_dispatch → pull + একবারের সিড (--allow-seed)।
+    #   • batching (governance fix C): public-main-push-এর pull শেষ mirror PR merge-এর ৬ ঘণ্টার মধ্যে নতুন PR খোলে না
+    #     (খোলা PR থাকলে আগের মতো update); nightly schedule-এর pull batching ছাড়া জমা পরিবর্তন আনে।
     #   লুপ: `[skip-mirror-sync]` ট্যাগযুক্ত কমিট/dispatch বাদ + কনটেন্ট-সমতা (ইকো = no-op)। আলাদা workflow নয়।
     name: "🔁 Public Mirror Sync (supremeai-public ↔ public-mirror/)"
     if: >-
       github.ref == 'refs/heads/main' && (
-        github.event_name == 'push' ||
+        github.event_name == 'push' || github.event_name == 'schedule' ||
         (github.event_name == 'workflow_dispatch' && inputs.rollback_service == 'none') ||
         (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push' &&
          github.event.client_payload.skip_mirror != 'true'))
@@ -82,6 +84,7 @@ jobs:
           GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
           DIRECTION: ${{ steps.dir.outputs.direction }}
           SEED_FLAG: ${{ github.event_name == 'workflow_dispatch' && '--allow-seed' || '' }}
+          BATCH_HOURS: ${{ github.event_name == 'repository_dispatch' && '6' || '0' }}
           SOURCE_SHA: ${{ github.event.client_payload.sha || github.sha }}
         run: |
           set -euo pipefail
@@ -99,7 +102,7 @@ jobs:
           done
           # shellcheck disable=SC2086
           python3 scripts/ops/public_mirror_sync.py "$DIRECTION" --repo-dir . --public-dir "$pub" \
-            --source-sha "$SOURCE_SHA" --require-base $SEED_FLAG
+            --source-sha "$SOURCE_SHA" --require-base --batch-hours "$BATCH_HOURS" $SEED_FLAG
 
   sync-cross-repo-patches:
     name: Sync cross-repo patches to supremeai-public (Auto-PR)
