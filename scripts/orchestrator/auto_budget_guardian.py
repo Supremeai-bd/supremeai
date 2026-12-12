@@ -147,7 +147,7 @@ def run_budget_guardian_check() -> None:
     """Execute a single budget guard check - designed to be called by external schedulers."""
     import asyncio
 
-    from core.config_cache import config_cache
+    from core.cache.config_cache import config_cache
 
     now = int(time.time())
 

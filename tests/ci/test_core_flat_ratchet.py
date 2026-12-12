@@ -37,7 +37,7 @@ MAP_HEADING = "## Module map"
 # **সব** ফাইল গোনে (155), আর module_layout_guard-এর flat সংখ্যা `__init__`/`conftest`
 # বাদ দেয় (153)। একই শব্দ "flat", দুই measure — গুলিয়ে ফেলা যাবে না (মাপা ভুলে
 # একবার 153 বসানো হয়েছিল, test_core_root_never_grows তা ধরেছে)।
-CEILING = 154
+CEILING = 151
 
 
 def _root_modules() -> set[str]:

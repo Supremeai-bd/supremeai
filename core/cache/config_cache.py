@@ -9,7 +9,7 @@ SupremeAI 2.0-এর জন্য TTL-based config cache layer.
     এবং Supabase Realtime / change-event এলে cache invalidate করে।
 
 ব্যবহার:
-    from core.config_cache import config_cache
+    from core.cache.config_cache import config_cache
 
     # Get a config value (cached with TTL)
     threshold = config_cache.get("cache_threshold_code", default=0.95)
