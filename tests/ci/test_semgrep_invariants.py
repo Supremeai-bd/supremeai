@@ -108,9 +108,9 @@ def test_preflight_and_ci_share_scanner(monkeypatch):
     jobs = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text())["jobs"]
     steps = jobs["fast-gate"]["steps"]
     step = next(s for s in steps if "semgrep_guard.py" in s.get("run", ""))
-    assert step["if"] == "github.event_name == 'pull_request'"
+    assert step["if"] == "needs.resolve-execution-tier.outputs.is_pr == 'true'"
     assert "continue-on-error" not in step
-    assert step["env"]["PR_BASE_SHA"] == "${{ github.event.pull_request.base.sha }}"
+    assert step["env"]["PR_BASE_SHA"] == "${{ needs.resolve-execution-tier.outputs.pr_base_sha }}"
     assert '"$PR_BASE_SHA"' in step["run"]
     assert "semgrep==1.188.0" in step["run"]
     assert '"$RUNNER_TEMP/semgrep/bin/python"' in step["run"]

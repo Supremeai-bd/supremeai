@@ -69,11 +69,11 @@ def test_guardian_stays_read_only_and_a_secret_free_job_records_the_cache():
     assert set(guardian["permissions"].values()) == {"read"}
     assert guardian["outputs"]["semantic_cache_fp"] == "${{ steps.semantic-gate.outputs.semantic_cache_fp }}"
     record = jobs["semantic-cache-record"]
-    assert record["needs"] == ["guardian-preflight"] and record["continue-on-error"] is True
+    assert record["needs"] == ["resolve-execution-tier", "guardian-preflight"] and record["continue-on-error"] is True
     assert record["permissions"] == {"contents": "read", "issues": "write"}
     assert "semantic_cache_fp != ''" in record["if"] and "result == 'success'" in record["if"]
     checkout = record["steps"][0]["with"]
-    assert checkout["ref"] == "${{ github.event.pull_request.base.sha }}" and checkout["persist-credentials"] is False
+    assert checkout["ref"] == "${{ needs.resolve-execution-tier.outputs.pr_base_sha }}" and checkout["persist-credentials"] is False
     assert "secrets." not in json.dumps(record)  # বাংলা: এখানে কোনো secret নেই
     assert "semantic_verdict_cache.py store" in record["steps"][-1]["run"]
     # বাংলা: advisory — শুধু observer (warning-summary) এর ওপর নির্ভর করে, কোনো gate নয়।
