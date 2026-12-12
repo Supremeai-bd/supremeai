@@ -4710,7 +4710,7 @@
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
-      "path": "core/config_cache.py"
+      "path": "core/cache/config_cache.py"
     },
     {
       "capability_signals": [],
@@ -6422,7 +6422,7 @@
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
-      "path": "core/intelligent_cache.py"
+      "path": "core/cache/intelligent_cache.py"
     },
     {
       "capability_signals": [
@@ -6431,7 +6431,7 @@
       "classification": "human_review",
       "entrypoints": [],
       "kind": "py",
-      "path": "core/intelligent_cache_bridge.py"
+      "path": "core/cache/intelligent_cache_bridge.py"
     },
     {
       "capability_signals": [],
