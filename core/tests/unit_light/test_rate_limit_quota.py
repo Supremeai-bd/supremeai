@@ -2,7 +2,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from core.rate_limit_quota import DailyQuotaLimiter
+from core.limits.rate_limit_quota import DailyQuotaLimiter
 
 
 @pytest.mark.asyncio
