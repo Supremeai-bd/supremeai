@@ -919,8 +919,10 @@ def test_wake_reruns_only_pr_ci_runs(monkeypatch):
     monkeypatch.setattr(m, "_gh", lambda args: queries.append(args)
                         or json.dumps({"workflow_runs": [manual, other_pr, ours]}))
     assert m.wake_waiting_eligible_prs([{"repo": "supremeai", "pr": 7}], "supremeai") == [7]
-    assert queries == [["api", "repos/Supremeai-bd/supremeai/actions/workflows/unified-pipeline.yml/runs"
-                        "?head_sha=" + "f" * 40 + "&per_page=10"]]
+    runs_query = ["api", "repos/Supremeai-bd/supremeai/actions/workflows/unified-pipeline.yml/runs"
+                  "?head_sha=" + "f" * 40 + "&per_page=10"]
+    # বাংলা (#2220 ৪খ-ফাঁক): প্রথমে head-এর dispatch run-এর job পড়া (rollup-এ অদৃশ্য), তারপর wake-এর নিজের query
+    assert queries == [runs_query, ["api", "repos/Supremeai-bd/supremeai/actions/runs/4242/jobs?per_page=100"], runs_query]
     assert calls == [["gh", "run", "rerun", "4242", "--repo", "Supremeai-bd/supremeai"]]
 
 
@@ -1304,8 +1306,10 @@ def test_recovery_rechecks_current_head_before_release(monkeypatch, live_head, e
         return json.dumps(_recovery_payload()) if args[0] == "pr" else live_head + "\n"
     monkeypatch.setattr(m, "_gh", api)
     assert m._live_ci_recovery_state("supremeai", 1) == expected
-    assert len(calls) == 2
-    assert calls[1][:2] == ["api", "repos/Supremeai-bd/supremeai/pulls/1"]
+    # বাংলা (#2220 ৪খ-ফাঁক): মাঝে head-এর PR CI dispatch run খোঁজা (এখানে অপাঠ্য → rollup অপরিবর্তিত)
+    assert len(calls) == 3
+    assert calls[1][1].startswith("repos/Supremeai-bd/supremeai/actions/workflows/unified-pipeline.yml/runs?head_sha=")
+    assert calls[2][:2] == ["api", "repos/Supremeai-bd/supremeai/pulls/1"]
 
 
 def test_recovery_read_failure_is_unknown_not_released(monkeypatch, capsys):

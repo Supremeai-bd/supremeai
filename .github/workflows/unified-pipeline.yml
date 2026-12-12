@@ -1994,8 +1994,56 @@ jobs:
             echo "::notice title=Merged::PR #$PR_NUMBER merged."
           else
             echo "::warning title=Not merged yet::PR #$PR_NUMBER is NOT merged — auto-merge is armed but GitHub still blocks it ($landed). It merges by itself once that requirement is met (e.g. a required review dismissed by a new push)."
-            echo "### ⏳ PR #$PR_NUMBER not merged yet — auto-merge armed, GitHub blocks: \`$landed\`" >> "$GITHUB_STEP_SUMMARY"
+            echo "### ⏳ PR #$PR_NUMBER not merged yet — auto-merge armed, GitHub blocks: \`$landed\`" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
           fi
+
+  # বাংলা (#2220 ধাপ ৪খ-এর ফাঁক, ২০২৬-১২-১২ মাপা): PR CI এখন PR branch-এ `workflow_dispatch` — সেই run-এর check
+  # PR-এর checks/`statusCheckRollup`-এ আসে না, তাই branch protection-এর ৩টি required check কখনো "reported" হয় না:
+  # #2232-এ তিনটিই run 49028794859-এ সবুজ, তবু PR `BLOCKED` আর `--auto` merge চিরকাল অপেক্ষায়। এই job ঠিক সেই
+  # তিনটি job-এর ফল একই নামে commit status হিসেবে PR head-এ লেখে (GITHUB_TOKEN = GitHub Actions app)। skipped
+  # (WAITING/hold run) কখনো লেখা হয় না — অনুপস্থিত required check মানে merge নয়। ফল হুবহু job-এর, নতুন সিদ্ধান্ত নেই।
+  required-checks-bridge:
+    name: "Report required checks to the PR (dispatch bridge)"
+    needs: [resolve-execution-tier, fatal-gate, verify-pr, ai-evaluate-and-approve]
+    if: always() && github.event_name == 'workflow_dispatch' && needs.resolve-execution-tier.outputs.is_pr == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      statuses: write
+    steps:
+      - name: Mirror the required job results as commit statuses on the PR head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ needs.resolve-execution-tier.outputs.pr_head_sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          FATAL: ${{ needs.fatal-gate.result }}
+          VERIFY: ${{ needs.verify-pr.result }}
+          LANDING: ${{ needs.ai-evaluate-and-approve.result }}
+        run: |
+          if ! [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::PR head SHA unavailable — required checks not reported (the PR stays blocked)."; exit 1
+          fi
+          post() {
+            case "$2" in
+              success) state=success ;;
+              failure) state=failure ;;
+              cancelled) state=error ;;
+              *) echo "$1: $2 — not reported (an absent required check never allows a merge)"; return 0 ;;
+            esac
+            for attempt in 1 2 3; do
+              if gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state="$state" -f context="$1" \
+                  -f target_url="$RUN_URL" -f description="PR CI dispatch run: $2" > /dev/null; then
+                echo "$1 -> $state"; return 0
+              fi
+              sleep $((attempt * 3))
+            done
+            echo "::error::could not report '$1' ($state)"; return 1
+          }
+          rc=0
+          post "Tier 1: Cheap fatal syntax & workflow checks" "$FATAL" || rc=1
+          post "PR Verification" "$VERIFY" || rc=1
+          post "PR Landing Decision" "$LANDING" || rc=1
+          exit "$rc"
 
   codeql:
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
@@ -2095,7 +2143,7 @@ jobs:
             render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback,
             render-heavy-gate-emergency, local-failure-cloud-rerun, cancel-on-tier1-fail,
             sync-needs-fix-on-heavy-fail, verify-pr, ai-evaluate-and-approve, owner-review-hold,
-            rank-landing-gate, merge-verified-pr, ci-queue-ops, ai-pr-review, recovery-restore-rank, codeql, cd-deploy, cd-rollback,
+            rank-landing-gate, merge-verified-pr, required-checks-bridge, ci-queue-ops, ai-pr-review, recovery-restore-rank, codeql, cd-deploy, cd-rollback,
             edge-gateway-gate, syntax-and-governance-gate, ci-mirror-sync]
     # hierarchy-exception: read-only API reporting uses an isolated hosted runner without production credentials.
     runs-on: ubuntu-24.04
