@@ -22,7 +22,7 @@ All three are now part of the tool, pinned by `tests/test_b2_shim_inventory.py`
 
 ## Verdict per shim (remeasured, honest refcount)
 
-### Migrated + deleted — 14
+### Migrated + deleted — 16
 
 | shim | importer(s) rewired to the canonical module |
 |---|---|
@@ -39,6 +39,8 @@ All three are now part of the tool, pinned by `tests/test_b2_shim_inventory.py`
 | `core/brain/api_router.py` | `api_gateway.py` + `gateway/tests/test_api_router.py` |
 | `gateway/frontend_compat.py` | `gateway/main.py` + `gateway/service/app.py` |
 | `gateway/routes/__init__.py` | none |
+| `core/tools/ai_agents/vision_agent.py` | its last importer (`core/tests/agents/test_vision_agent.py`) migrated in the first pass → 0 refs, deleted in the follow-up commit |
+| `core/tools/freebuff_client.py` | same (`core/tests/tools/test_freebuff_client.py` → `cli_process_delegator`) |
 
 Router objects are unchanged: both route aggregators now import the **same** module the
 shim re-exported, so the codeflow/site_actions double-mount hygiene (#2073-era) still holds
@@ -56,8 +58,6 @@ identically on pristine `main` (missing optional deps).
 | `core/skills/sandbox/executor.py` | 0 | same anchor effect for `skills.sandbox.executor` |
 | `core/skills/registry/package_manager.py` | 0 | same anchor effect for `skills.registry.package_manager` |
 | `core/skills/dynamic/{csv_exporter,text_summarizer,web_scraper}.py` | 0 | same anchor effect for `skills.dynamic.*` (registry entry points are `skills.dynamic.<name>`) |
-| `core/tools/ai_agents/vision_agent.py` | 1 | importer test not migrated yet; kept so scope stays "delete in the same PR as the last importer" |
-| `core/tools/freebuff_client.py` | 1 | same |
 | `core/competitive_kit/__init__.py` | 2 | it *is* the public package facade (2 tests assert its object identity) |
 | `gateway/admin_auth.py` | 2 | reached through `try/except ImportError` fallbacks in `gateway/main.py` (run-as-script lane) |
 
@@ -88,9 +88,19 @@ without changing behaviour (verified by import smoke + the gateway suites above)
 * Stale `docs/generated/*` (module capability matrix, gap map) regenerated — a deleted
   path left in the graph is a silent coverage hole for every downstream reader.
 
+## Follow-up completed after the merge (same issue)
+
+Post-merge remeasure showed `vision_agent` and `freebuff_client` at **0 refs** — their only
+importers had already been migrated in the first pass, so the "retained" reason no longer
+held. Both were deleted, the generated artifacts and the import-namespace baseline were
+regenerated, and the canonical targets are still imported directly by
+`core/tests/agents/test_vision_agent.py`, `core/tests/tools/test_freebuff_client.py` and
+`core/agents/framework/agent_registry.py` (import smoke green).
+
 ## Deferred (next round, explicitly not silently dropped)
 
-`core/tools/ai_agents/vision_agent.py`, `core/tools/freebuff_client.py` (their single
-importer tests) and the `scripts/ci/secret_tools` CLI shims (blocked on the protected
-`.github/**` workflows being repointed) — each needs its own issue and its own 1-ref
-migration; they are 1-ref by measurement today, not by assumption.
+The two `scripts/ci/secret_tools` CLI shims (`build_secret_registry.py`,
+`secret_naming_guard.py`) stay: deleting them breaks protected `.github/**` workflow
+entrypoints, which is an admin-side change. The `core/skills/**` + `services/rider_tracker`
+anchors stay until the skills tree itself is reachable from a live entrypoint — deleting
+them today only hides their canonical modules from the dependency graph.

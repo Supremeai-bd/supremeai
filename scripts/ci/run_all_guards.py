@@ -302,6 +302,11 @@ GUARDS: list[list[str]] = [
     # silently degraded feature, never an error. The baseline ratchets the
     # current inventory; any NEW offender fails.
     ["python", "scripts/ci/import_namespace_guard.py", "--check"],
+    # EPIC PY-R1 (#2180) / ধাপ a (#2181): বিন্যাসের shrink-only ratchet। নতুন ফ্ল্যাট
+    # মডিউল, নতুন duplicate basename বা নতুন `sys.path` মিউটেশন baseline-এর বেশি হলে
+    # লাল — আর `docs/architecture/MODULE_MAP.md` বাসি/হাতে-বদলালে লাল।
+    ["python", "scripts/ci/module_layout_guard.py", "--self-test"],
+    ["python", "scripts/ci/module_layout_guard.py", "--check"],
     # Audit 2026-12-09 (P0-2): the test suite ran on Python 3.11 while the
     # production image was python:3.12-slim — 36 CI jobs on a different
     # interpreter than the thing that ships. Drift here is silent in both
@@ -558,6 +563,9 @@ def main(argv: list[str] | None = None) -> int:
         print("\nFAILED:")
         for name in failures:
             print(f"  - {name}")
+            if os.environ.get("GITHUB_ACTIONS") == "true":
+                # বাংলা: annotation-এ কোন guard লাল — log ছাড়াই দেখা যায় (self-heal/AI review/মানুষ সবাই পড়ে)।
+                print(f"::error title=Guard failed::{name}")
     return 1 if failed else 0
 
 

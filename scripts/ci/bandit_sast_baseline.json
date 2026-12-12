@@ -164,8 +164,7 @@
    "B311": 6
   },
   "core/ecosystem/standalone_app.py": {
-   "B104": 1,
-   "B608": 3
+   "B104": 1
   },
   "core/ecosystem/users.py": {
    "B608": 15

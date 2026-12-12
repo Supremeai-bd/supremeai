@@ -15,9 +15,26 @@ Rules
 6.  An `on:` trigger is present. PyYAML parses the bare key `on` as the
     boolean `True`, so presence must be tested by key membership.
 7.  Job-level `permissions:` values are valid scopes and levels.
-8.  No duplicate job ids (PyYAML silently keeps the last; GitHub errors).
+8.  No duplicate mapping keys anywhere — job ids, step keys such as
+    `working-directory`, `env` entries (PyYAML silently keeps the last;
+    GitHub rejects the whole file: a `startup_failure` with zero jobs).
 9.  `workflow_dispatch.inputs` must not exceed 25.
 10. Local composite action run steps must specify a shell.
+11. A `run:` step that invokes a repo script (`python scripts/...`) must be
+    able to find it: when a job checks out ONLY into a sub-path
+    (`actions/checkout` with `path:`), the step needs a `working-directory`
+    (step, job or workflow default) or an explicit `cd`.
+12. (`--check`, cross-file) A local reusable workflow must not request more
+    `permissions` than its caller job grants. GitHub rejects the caller run
+    as `startup_failure` with zero jobs, so no check ever reports it.
+
+Why rule 11 exists
+------------------
+PR #2152 made the "Merge Verified PR" job's owner-hold release call
+`python3 scripts/ci/apply_label.py` — but that job checks out only into
+`_verifier-base/`, so Python exited 2 ("can't open file") on every
+owner-approved PR, and owner-approved PRs (#2178, #2185) could never land.
+YAML, actionlint and the PR's own CI were all green.
 
 Why rule 9 exists
 -----------------
@@ -45,6 +62,7 @@ Exit codes: 0 clean, 1 problems found, 2 usage/parse error.
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -69,6 +87,40 @@ VALID_SCOPES = {
 VALID_LEVELS = {"read", "write", "none"}
 
 _ABSENT = object()
+
+#: Rule 11: a shell interpreter invoking a repo-relative script path.
+_REPO_SCRIPT = re.compile(
+    r"(?:^|[\s;&|(])(?:python3?|bash|sh|node)\s+(?:-[\w-]+\s+)*(?:\./)?"
+    r"((?:scripts|\.github)/[\w./-]+)"
+)
+_CD = re.compile(r"(?:^|[\s;&|(])cd\s")
+
+
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """বাংলা (rule 8): SafeLoader-এর মতোই, কিন্তু একই mapping-এ একই key দুবার হলে ConstructorError।
+
+    #2192: automation main-কে PR branch-এ merge করল, main-এ একই fix আগেই ছিল — একটা step-এ দুটো
+    `working-directory` হলো। PyYAML শেষটা রেখে সবুজ দেখাল, GitHub পুরো workflow প্রত্যাখ্যান করল (০ job)।
+    """
+
+    def construct_mapping(self, node, deep=False):
+        seen: dict = {}
+        for key_node, _ in node.value:
+            if key_node.tag == "tag:yaml.org,2002:merge":
+                continue
+            key = self.construct_object(key_node, deep=deep)
+            try:
+                first = seen.setdefault(key, key_node.start_mark.line + 1)
+            except TypeError:  # বাংলা: unhashable key — SafeLoader নিজেই পরে আপত্তি করে
+                continue
+            if first != key_node.start_mark.line + 1:
+                raise yaml.constructor.ConstructorError(
+                    None, None, f"duplicate key {key!r} (first defined on line {first})", key_node.start_mark)
+        return super().construct_mapping(node, deep=deep)
+
+
+def _load(text: str):
+    return yaml.load(text, Loader=_UniqueKeyLoader)  # nosec B506 - SafeLoader subclass
 
 
 def _triggers(doc: dict):
@@ -95,11 +147,47 @@ def _check_permissions(where: str, block, problems: list[str]) -> None:
             problems.append(f"{where}: invalid level {level!r} for {scope!r}")
 
 
+def _run_default_dir(block) -> str | None:
+    if not isinstance(block, dict):
+        return None
+    run = block.get("defaults")
+    run = run.get("run") if isinstance(run, dict) else None
+    return run.get("working-directory") if isinstance(run, dict) else None
+
+
+def _check_script_paths(where: str, job: dict, inherited_dir, problems: list[str]) -> None:
+    """বাংলা (rule 11): শুধু sub-path checkout হলে root-relative script পাওয়া যায় না।"""
+    default_dir = _run_default_dir(job) or inherited_dir
+    root_checked_out, sub_paths = False, False
+    for step in job.get("steps") or []:
+        if not isinstance(step, dict):
+            continue
+        if str(step.get("uses", "")).startswith("actions/checkout"):
+            target = str((step.get("with") or {}).get("path") or "").strip()
+            if target in ("", ".", "./"):
+                root_checked_out = True
+            else:
+                sub_paths = True
+            continue
+        if root_checked_out or not sub_paths or "run" not in step:
+            continue
+        if step.get("working-directory") or default_dir:
+            continue
+        script = str(step["run"])
+        found = _REPO_SCRIPT.search(script)
+        if found and not _CD.search(script):
+            label = step.get("name", "<unnamed>")
+            problems.append(
+                f"{where} step {label!r} runs {found.group(1)!r} but the job only checks "
+                "out into a sub-path — add `working-directory` (the script cannot be found)"
+            )
+
+
 def validate(path: str, text: str) -> list[str]:
     """Return a list of structural problems. Empty means clean."""
     problems: list[str] = []
     try:
-        doc = yaml.safe_load(text)
+        doc = _load(text)
     except yaml.YAMLError as exc:
         return [f"{path}: YAML does not parse: {exc}"]
 
@@ -161,6 +249,9 @@ def validate(path: str, text: str) -> list[str]:
                 f"{path}: job {name!r} permissions", job["permissions"], problems
             )
 
+        # 11 -- repo scripts must resolve against the checkout location.
+        _check_script_paths(f"{path}: job {name!r}", job, _run_default_dir(doc), problems)
+
         # 4 -- each step has exactly one of uses/run.
         for idx, step in enumerate(job.get("steps") or []):
             if not isinstance(step, dict):
@@ -180,10 +271,51 @@ def validate(path: str, text: str) -> list[str]:
     return problems
 
 
+_RANK = {"none": 0, "read": 1, "write": 2}
+
+
+def _grants(block) -> dict | None:
+    """বাংলা: permissions block → {scope: rank}; `read-all`/`write-all` সব scope-এ; অন্য কিছু হলে None।"""
+    if isinstance(block, str) and block in ("read-all", "write-all"):
+        return {scope: _RANK[block[:-4]] for scope in VALID_SCOPES}
+    if isinstance(block, dict):
+        return {scope: _RANK.get(str(level), 0) for scope, level in block.items()}
+    return None
+
+
+def check_reusable_permissions(files: dict[str, str]) -> list[str]:
+    """Rule 12: `{"<.github/workflows/x.yml>": text}` — caller job-এর grant ছাড়িয়ে callee চাইলে problem।"""
+    problems: list[str] = []
+    docs = {}
+    for path, text in files.items():
+        try:
+            docs[path] = _load(text)
+        except yaml.YAMLError:
+            continue  # বাংলা: parse error per-file validate()-এই রিপোর্ট হয়
+    for path, doc in docs.items():
+        for name, job in ((doc or {}).get("jobs") or {}).items() if isinstance(doc, dict) else ():
+            uses = str(job.get("uses") or "") if isinstance(job, dict) else ""
+            granted = _grants(job.get("permissions", doc.get("permissions"))) if uses.startswith("./") else None
+            callee = docs.get(uses[2:]) if granted is not None else None
+            if not isinstance(callee, dict):
+                continue
+            blocks = [("workflow", callee.get("permissions"))] + [
+                (f"job {cj!r}", cjob.get("permissions"))
+                for cj, cjob in (callee.get("jobs") or {}).items() if isinstance(cjob, dict)]
+            for where, block in blocks:
+                for scope, rank in (_grants(block) or {}).items():
+                    if rank > granted.get(scope, 0):
+                        problems.append(
+                            f"{path}: job {name!r} calls {uses} whose {where} requests {scope}: "
+                            f"{block[scope] if isinstance(block, dict) else block} beyond the caller's grant — "
+                            "GitHub rejects the whole run (startup_failure, zero jobs)")
+    return problems
+
+
 def validate_composite(path: str, text: str) -> list[str]:
     """বাংলা: composite run-step-এ shell না থাকলে GitHub action-ই লোড করে না।"""
     try:
-        doc = yaml.safe_load(text)
+        doc = _load(text)
     except yaml.YAMLError as exc:
         return [f"{path}: YAML does not parse: {exc}"]
     if not isinstance(doc, dict) or not isinstance(doc.get("runs"), dict):
@@ -214,6 +346,14 @@ def _dispatch_inputs(count: int) -> str:
     )
 
 
+def _subpath_job(step_extra: str, job_extra: str = "") -> str:
+    return (
+        "on: push\njobs:\n  a:\n    runs-on: x\n" + job_extra + "    steps:\n"
+        "      - uses: actions/checkout@v5\n        with:\n          path: b\n"
+        "      - run: python3 scripts/ci/x.py\n" + step_extra
+    )
+
+
 _CASES: list[tuple[str, str, bool]] = [
     ("minimal valid", "on: push\njobs:\n  a:\n    runs-on: x\n    steps:\n      - run: e\n", True),
     ("no on: trigger", "jobs:\n  a:\n    runs-on: x\n    steps:\n      - run: e\n", False),
@@ -227,6 +367,13 @@ _CASES: list[tuple[str, str, bool]] = [
     ("reusable call ok", "on: push\njobs:\n  a:\n    uses: o/r/.github/workflows/w.yml@v1\n", True),
     ("26 dispatch inputs exceed the limit", _dispatch_inputs(26), False),
     ("25 dispatch inputs is exactly at the limit", _dispatch_inputs(25), True),
+    ("repo script after sub-path-only checkout", _subpath_job(""), False),
+    ("repo script with working-directory", _subpath_job("        working-directory: b\n"), True),
+    ("duplicate step key (#2192)", "on: push\njobs:\n  a:\n    runs-on: x\n    steps:\n      - run: e\n"
+     "        working-directory: b\n        working-directory: b\n", False),
+    ("duplicate job id", "on: push\njobs:\n  a:\n    runs-on: x\n    steps:\n      - run: e\n"
+     "  a:\n    runs-on: y\n    steps:\n      - run: e\n", False),
+    ("repo script with job default dir", _subpath_job("", "    defaults:\n      run:\n        working-directory: b\n"), True),
 ]
 
 
@@ -266,6 +413,14 @@ def main(argv: list[str]) -> int:
             problems.extend(validator(str(path), path.read_text(encoding="utf-8")))
         except OSError as exc:
             problems.append(f"{path}: cannot read: {exc}")
+
+    root = Path(__file__).resolve().parents[2]
+    workflows = {}
+    for path in targets:
+        if path.parent.name == "workflows" and path.is_file():
+            rel = path.resolve().relative_to(root).as_posix() if path.resolve().is_relative_to(root) else path.name
+            workflows[rel] = path.read_text(encoding="utf-8")
+    problems.extend(check_reusable_permissions(workflows))
 
     if problems:
         print(f"FAIL: {len(problems)} problem(s)")
