@@ -4,11 +4,11 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from core.retry_handler import retry_handler, retry_with_budget
+from core.resilience.retry_handler import retry_handler, retry_with_budget
 
 
 def test_sync_success_first_try(monkeypatch):
-    monkeypatch.setattr("core.retry_handler.time.sleep", lambda s: None)
+    monkeypatch.setattr("core.resilience.retry_handler.time.sleep", lambda s: None)
 
     @retry_handler(max_retries=3, delay=0, backoff=1, use_jitter=False)
     def f():
@@ -18,7 +18,7 @@ def test_sync_success_first_try(monkeypatch):
 
 
 def test_sync_retries_then_succeeds(monkeypatch):
-    monkeypatch.setattr("core.retry_handler.time.sleep", lambda s: None)
+    monkeypatch.setattr("core.resilience.retry_handler.time.sleep", lambda s: None)
     state = {"n": 0}
 
     @retry_handler(max_retries=3, delay=0, backoff=1, exceptions=(ValueError,), use_jitter=False)
@@ -33,7 +33,7 @@ def test_sync_retries_then_succeeds(monkeypatch):
 
 
 def test_sync_exhausts_retries_and_calls_callbacks(monkeypatch):
-    monkeypatch.setattr("core.retry_handler.time.sleep", lambda s: None)
+    monkeypatch.setattr("core.resilience.retry_handler.time.sleep", lambda s: None)
     retries, maxed = [], []
 
     @retry_handler(
@@ -55,7 +55,7 @@ def test_sync_exhausts_retries_and_calls_callbacks(monkeypatch):
 
 
 def test_sync_non_matching_exception_propagates(monkeypatch):
-    monkeypatch.setattr("core.retry_handler.time.sleep", lambda s: None)
+    monkeypatch.setattr("core.resilience.retry_handler.time.sleep", lambda s: None)
 
     @retry_handler(max_retries=3, delay=0, backoff=1, exceptions=(ValueError,), use_jitter=False)
     def f():
@@ -67,9 +67,9 @@ def test_sync_non_matching_exception_propagates(monkeypatch):
 
 def test_sync_jitter_patch_sleep_and_random(monkeypatch):
     calls = []
-    monkeypatch.setattr("core.retry_handler.time.sleep", calls.append)
+    monkeypatch.setattr("core.resilience.retry_handler.time.sleep", calls.append)
     # uniform(0.1, 0.3) -> lower bound 0.1
-    monkeypatch.setattr("core.retry_handler.random.uniform", lambda a, b: a)
+    monkeypatch.setattr("core.resilience.retry_handler.random.uniform", lambda a, b: a)
 
     @retry_handler(max_retries=1, delay=1.0, backoff=2.0, exceptions=(ValueError,), use_jitter=True)
     def f():
@@ -85,7 +85,7 @@ def test_sync_jitter_patch_sleep_and_random(monkeypatch):
 
 
 async def test_async_success_after_retry(monkeypatch):
-    monkeypatch.setattr("core.retry_handler.asyncio.sleep", AsyncMock())
+    monkeypatch.setattr("core.resilience.retry_handler.asyncio.sleep", AsyncMock())
     state = {"n": 0}
 
     @retry_handler(max_retries=3, delay=0, backoff=1, exceptions=(ValueError,), use_jitter=False)
@@ -100,7 +100,7 @@ async def test_async_success_after_retry(monkeypatch):
 
 
 async def test_async_exhausts_retries(monkeypatch):
-    monkeypatch.setattr("core.retry_handler.asyncio.sleep", AsyncMock())
+    monkeypatch.setattr("core.resilience.retry_handler.asyncio.sleep", AsyncMock())
 
     @retry_handler(max_retries=1, delay=0, backoff=1, exceptions=(ValueError,), use_jitter=False)
     async def f():
@@ -111,9 +111,9 @@ async def test_async_exhausts_retries(monkeypatch):
 
 
 async def test_async_jitter_uses_asyncio_sleep(monkeypatch):
-    monkeypatch.setattr("core.retry_handler.random.uniform", lambda a, b: a)
+    monkeypatch.setattr("core.resilience.retry_handler.random.uniform", lambda a, b: a)
     sleep_mock = AsyncMock()
-    monkeypatch.setattr("core.retry_handler.asyncio.sleep", sleep_mock)
+    monkeypatch.setattr("core.resilience.retry_handler.asyncio.sleep", sleep_mock)
 
     @retry_handler(max_retries=1, delay=1.0, backoff=1.0, exceptions=(ValueError,), use_jitter=True)
     async def f():
@@ -125,7 +125,7 @@ async def test_async_jitter_uses_asyncio_sleep(monkeypatch):
 
 
 async def test_async_non_matching_exception(monkeypatch):
-    monkeypatch.setattr("core.retry_handler.asyncio.sleep", AsyncMock())
+    monkeypatch.setattr("core.resilience.retry_handler.asyncio.sleep", AsyncMock())
 
     @retry_handler(max_retries=3, delay=0, backoff=1, exceptions=(ValueError,), use_jitter=False)
     async def f():
@@ -136,8 +136,8 @@ async def test_async_non_matching_exception(monkeypatch):
 
 
 def test_retry_with_budget_sync_success(monkeypatch):
-    import core.retry_budget as rb
-    from core.retry_budget import RetryBudget
+    import core.resilience.retry_budget as rb
+    from core.resilience.retry_budget import RetryBudget
 
     fake_budget = RetryBudget()
     consumed = {"n": 0}
@@ -148,7 +148,7 @@ def test_retry_with_budget_sync_success(monkeypatch):
 
     fake_budget.consume = fake_consume
     monkeypatch.setattr(rb, "global_retry_budget", fake_budget)
-    monkeypatch.setattr("core.retry_handler.time.sleep", lambda s: None)
+    monkeypatch.setattr("core.resilience.retry_handler.time.sleep", lambda s: None)
 
     state = {"n": 0}
 
@@ -167,8 +167,8 @@ def test_retry_with_budget_sync_success(monkeypatch):
 
 def test_retry_with_budget_sync_exhausted(monkeypatch):
 
-    import core.retry_budget as rb
-    from core.retry_budget import RetryBudget
+    import core.resilience.retry_budget as rb
+    from core.resilience.retry_budget import RetryBudget
 
     fake_budget = RetryBudget()
 
@@ -177,7 +177,7 @@ def test_retry_with_budget_sync_exhausted(monkeypatch):
 
     fake_budget.consume = _consume_false
     monkeypatch.setattr(rb, "global_retry_budget", fake_budget)
-    monkeypatch.setattr("core.retry_handler.time.sleep", lambda s: None)
+    monkeypatch.setattr("core.resilience.retry_handler.time.sleep", lambda s: None)
     calls = {"n": 0}
 
     @retry_with_budget(
@@ -193,11 +193,11 @@ def test_retry_with_budget_sync_exhausted(monkeypatch):
 
 
 async def test_retry_with_budget_async_success(monkeypatch):
-    import core.retry_budget as rb
+    import core.resilience.retry_budget as rb
 
     fake_budget = AsyncMock(return_value=True)
     monkeypatch.setattr(rb, "global_retry_budget", fake_budget)
-    monkeypatch.setattr("core.retry_handler.asyncio.sleep", AsyncMock())
+    monkeypatch.setattr("core.resilience.retry_handler.asyncio.sleep", AsyncMock())
     state = {"n": 0}
 
     @retry_with_budget(

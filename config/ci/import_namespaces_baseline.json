@@ -13,7 +13,7 @@
     "monitoring": 6,
     "security": 8,
     "services": 88,
-    "tools": 76,
+    "tools": 75,
     "utils": 31
   },
   "per_file": {
@@ -967,7 +967,7 @@
     "core/resilience/auto_remediation.py": {
       "utils": 1
     },
-    "core/retry_budget.py": {
+    "core/resilience/retry_budget.py": {
       "services": 1
     },
     "core/runs/graph_job_runner.py": {
@@ -1317,9 +1317,6 @@
     },
     "core/tools/devops/gitlab_agent.py": {
       "models": 1
-    },
-    "core/tools/freebuff_client.py": {
-      "tools": 1
     },
     "core/tools/headless_agent_registry.py": {
       "tools": 1

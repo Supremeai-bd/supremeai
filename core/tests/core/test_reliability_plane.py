@@ -5,9 +5,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from core.failure_fingerprint import make_fingerprint
-from core.reliability_controller import ReliabilityController
+from core.resilience.reliability_controller import ReliabilityController
 from core.request_context import RequestContextMiddleware, get_correlation_id
-from core.retry_budget import RetryBudget
+from core.resilience.retry_budget import RetryBudget
 from core.startup_validator import StartupValidator
 
 
