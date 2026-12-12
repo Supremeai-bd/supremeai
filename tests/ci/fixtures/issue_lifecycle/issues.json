@@ -1,0 +1,82 @@
+[
+ {
+  "number": 101,
+  "title": "merged full PR খোলা ইস্যু",
+  "state": "open",
+  "labels": [
+   {
+    "name": "no-pr"
+   }
+  ],
+  "assignees": [],
+  "updatedAt": "2026-11-01T00:00:00Z"
+ },
+ {
+  "number": 102,
+  "title": "partial refs merge",
+  "state": "open",
+  "labels": [
+   {
+    "name": "has-pr"
+   }
+  ],
+  "assignees": [],
+  "updatedAt": "2026-11-01T00:00:00Z"
+ },
+ {
+  "number": 103,
+  "title": "stale claim (নতুন ক্লেইম নেই)",
+  "state": "open",
+  "labels": [
+   {
+    "name": "status:claimed"
+   }
+  ],
+  "assignees": [],
+  "updatedAt": "2026-11-01T00:05:00Z"
+ },
+ {
+  "number": 104,
+  "title": "stale claim + নতুন ক্লেইম",
+  "state": "open",
+  "labels": [
+   {
+    "name": "status:claimed"
+   }
+  ],
+  "assignees": [],
+  "updatedAt": "2026-11-01T01:00:00Z"
+ },
+ {
+  "number": 105,
+  "title": "reopen after merge",
+  "state": "open",
+  "labels": [],
+  "assignees": [],
+  "updatedAt": "2026-11-01T00:00:00Z"
+ },
+ {
+  "number": 106,
+  "title": "delivery order anomaly #101 ধরনের",
+  "state": "open",
+  "labels": [],
+  "assignees": [],
+  "updatedAt": "2026-11-01T00:00:00Z"
+ },
+ {
+  "number": 107,
+  "title": "mirror conflict",
+  "state": "open",
+  "labels": [],
+  "assignees": [],
+  "updatedAt": "2026-11-01T00:00:00Z"
+ },
+ {
+  "number": 108,
+  "title": "title-only ref #101",
+  "state": "open",
+  "labels": [],
+  "assignees": [],
+  "updatedAt": "2026-11-01T00:00:00Z"
+ }
+]
