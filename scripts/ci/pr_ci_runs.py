@@ -77,6 +77,21 @@ def latest_pr_run(repo: str, head_sha: str, *, api: Api, number: int | None = No
     return found[0] if found else None
 
 
+def dispatch_check_rows(repo: str, number: int, head_sha: str, *, api: Api) -> list[dict]:
+    """বাংলা (#2220 ধাপ ৪খ-এর ফাঁক): `workflow_dispatch` run-এর job GitHub-এর PR `statusCheckRollup`-এ আসে না
+    (২০২৬-১২-১২ মাপা: #2225-এর Tier-1 তিনবার লাল, rollup-এ শুধু queue-event check) — queue লাল দেখত না, লাল
+    PR Rank 1-এ আটকে থাকত, wake প্রতিবার `PR Verification` না পেয়ে পুরো rerun করত। এখানে head-এর সর্বশেষ PR CI
+    dispatch run-এর job-গুলো rollup-এর CheckRun আকারে (name/status/conclusion/detailsUrl) ফেরে। pull_request run
+    আগে থেকেই rollup-এ, তাই শুধু dispatch।"""
+    run = latest_pr_run(repo, head_sha, api=api, number=number)
+    if not run or run.get("event") != "workflow_dispatch":
+        return []
+    jobs = (api(f"repos/{repo}/actions/runs/{run['id']}/jobs?per_page=100") or {}).get("jobs") or []
+    return [{"name": str(j.get("name") or ""), "status": str(j.get("status") or "").upper(),
+             "conclusion": str(j.get("conclusion") or "").upper(), "detailsUrl": str(j.get("html_url") or "")}
+            for j in jobs if isinstance(j, dict)]
+
+
 def dispatch_pr_ci(repo: str, number: int, *, api: Api, expected_head: str | None = None, dry: bool = False) -> str:
     """বাংলা: এই PR-এর head-এ PR-mode unified run চালাও → action string। কখনো merge নয়।"""
     pr = api(f"repos/{repo}/pulls/{number}", check=False) or {}
