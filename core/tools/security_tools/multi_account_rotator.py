@@ -17,7 +17,7 @@ from enum import Enum
 from typing import Any
 
 from core.config import settings
-from core.config_cache import config_cache
+from core.cache.config_cache import config_cache
 from core.monitoring.logging_config import logger
 from core.utils.time_utils import utc_now
 

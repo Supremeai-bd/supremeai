@@ -371,7 +371,8 @@ def discover_core_modules(root: Optional[Path] = None) -> Dict[str, Path]:
             "core/app_builder.py", "app_builder.py",
         ],
         "health": [
-            "core/health_routes.py", "api/routes/health.py", "core/health.py",
+            "core/api/routes/health_routes.py", "core/health_routes.py",
+            "api/routes/health.py", "core/health.py",
         ],
         "routes_dir": [
             "api/routes",
