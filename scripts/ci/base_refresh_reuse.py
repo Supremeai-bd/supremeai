@@ -52,7 +52,7 @@ MAX_PR_FILES = 100
 MAX_MAIN_FILES = 150
 MAX_CONTENT_READS = 200
 MAX_RUNS_SCANNED = 10
-#: বাংলা (governance fix C, ২০২৬-১২-০৭): supremeai-public-এর হুবহু কপি — মনোরেপোর কোনো কোড/PR battery এটা চালায়
+#: বাংলা (governance fix C, ২০২৬-১২-১২): supremeai-public-এর হুবহু কপি — মনোরেপোর কোনো কোড/PR battery এটা চালায়
 #: না (পাবলিক রিপোর নিজস্ব CI আগেই যাচাই করেছে)। শুধু এই ফোল্ডার ছোঁয়া PR-এ Heavy battery + CodeQL অর্থহীন খরচ।
 MIRROR_PREFIX = "public-mirror/"
 

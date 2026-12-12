@@ -1,4 +1,4 @@
-# বাংলা মন্তব্য (governance fix B, ২০২৬-১২-০৭): PR-event (labeled / edited) relay — আগে এগুলো
+# বাংলা মন্তব্য (governance fix B, ২০২৬-১২-১২): PR-event (labeled / edited) relay — আগে এগুলো
 # pr-queue-controller.yml-এ ছিল। GitHub একটি workflow-এর *সব* job-কে প্রতিটি event-এ check হিসেবে দেখায়;
 # queue প্রতিটি merge-এ সব খোলা PR-এর `queue:rank-N` label বদলায়, তাই প্রতি label event-এ PR-এ ৬টি
 # check (৫টি skipped) জমত (#2194: ৮৮-এর ~৪৫টি)। এখন label/edit event-এ শুধু এই ফাইলের ২টি job; review ও
