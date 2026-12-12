@@ -368,13 +368,13 @@
   },
   "graph": {
     "modules": 1984,
-    "edges": 5383,
+    "edges": 5388,
     "edge_kinds": {
       "dispatch": 316,
       "dynamic": 7,
-      "import": 4315,
+      "import": 4317,
       "shell": 24,
-      "string": 717,
+      "string": 720,
       "type_checking": 4
     }
   },
@@ -447,7 +447,7 @@
   },
   "cycles": {
     "count": 15,
-    "modules": 124,
+    "modules": 128,
     "components": [
       {
         "size": 20,
@@ -539,6 +539,22 @@
         ]
       },
       {
+        "size": 11,
+        "members": [
+          "core.config",
+          "core.configuration.config_fields",
+          "core.configuration.config_validation",
+          "core.configuration.config_validator",
+          "core.errors.error_bus",
+          "core.messaging.event_bus",
+          "core.middleware.cors_policy",
+          "core.monitoring.logging",
+          "core.monitoring.logging_config",
+          "core.persistence.pooled_pg",
+          "core.security.secret_vault"
+        ]
+      },
+      {
         "size": 9,
         "members": [
           "scripts.ci.bandit_sast_guard",
@@ -550,18 +566,6 @@
           "scripts.ci.run_all_guards",
           "scripts.ci.run_guards",
           "scripts.ci.wiring_integrity_guard"
-        ]
-      },
-      {
-        "size": 7,
-        "members": [
-          "core.config",
-          "core.errors.error_bus",
-          "core.messaging.event_bus",
-          "core.monitoring.logging",
-          "core.monitoring.logging_config",
-          "core.persistence.pooled_pg",
-          "core.security.secret_vault"
         ]
       },
       {
