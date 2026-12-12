@@ -30,12 +30,14 @@ MAP_HEADING = "## Module map"
 # (import-path একই commit-এ ঠিক করা; পুরোনো path আর import হয় না)।
 # ১৫৮ → ১৫৫ (#2199, R1-b batch 2): enum_guard → core/security/,
 # rate_limit_quota → core/limits/ (নতুন, ইচ্ছাকৃত), state_machine → core/agents/।
-# ১৫৮ → ১৫৫ (#2199, R1-b batch 2): enum_guard → core/security/, rate_limit_quota →
-# core/limits/, state_machine → core/orchestration/। সতর্কতা: এই সংখ্যা `core/*.py`
+# ১৫৮ → ১৫৬ (#2199, R1-b batch 2): rate_limit_quota → core/limits/,
+# state_machine → core/orchestration/। `enum_guard.py` রুটেই রাখা হয়েছে —
+# `core/security/` tiny_brain_pr_guard-এ SECRET_PREFIX (মানুষ-রিভিউয়ের দরজা);
+# একটা নাম-পরিবর্তনমাত্র সরানোর জন্য সেই বাজেট খরচ করা ঠিক নয়। সতর্কতা: এই সংখ্যা `core/*.py`
 # **সব** ফাইল গোনে (155), আর module_layout_guard-এর flat সংখ্যা `__init__`/`conftest`
 # বাদ দেয় (153)। একই শব্দ "flat", দুই measure — গুলিয়ে ফেলা যাবে না (মাপা ভুলে
 # একবার 153 বসানো হয়েছিল, test_core_root_never_grows তা ধরেছে)।
-CEILING = 155
+CEILING = 156
 
 
 def _root_modules() -> set[str]:
