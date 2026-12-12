@@ -669,6 +669,11 @@ test_guard_policy:
   # merge-train retirement (#3206 Phase 1, from PR #3138 audit) মুছে ফেলেছে।
   allow_deleted_paths:
     - tests/test_merge_train_rollup.py
+    # বাংলা (#2197 governance fix I/J, owner-অনুমোদিত দুই-ধাপ): শুধু dead module-এর নিজস্ব test —
+    # module-টি কোনো workflow/action/script ডাকে না, test-ই একমাত্র importer; module-এর সাথেই মুছবে।
+    - core/tests/ci/pr_helper/test_ai_fix_generator.py         # I: .github/scripts/pr_helper/*
+    - core/tests/ci/pr_helper/test_intelligent_decision.py     # I: .github/scripts/pr_helper/*
+    - .github/scripts/constitution/tests/test_auto_close_on_failure.py  # J: constitution/auto_close_on_failure.py
   # বাংলা (#1580 rules-reorg): skip/xfail স্ট্রিং যেখানে টেস্ট-ডেটা (ডিটেক্টরের নিজের টেস্ট) — আসল skip নয়।
   # এই তালিকা protected path-এ (rules.yml) — যোগ করতে owner approval লাগে।
   allow_skip_marker_paths:
