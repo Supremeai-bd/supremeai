@@ -170,6 +170,86 @@ jobs:
           # পুরোনো label-only rerun নয়: wrong workflow/পুরোনো base আর retry হবে না।
           python3 scripts/ci/sync_pr_queue_labels.py --recover-stale-ci --repo "${REPO#*/}"
 
+  self-heal-plan:
+    # বাংলা (#2094 স্তর-২ phase ১, #2190-এর সংশোধন): `hold:ci-failed` PR-এর `.env.example` drift-এর জন্য
+    # PR-এর generator চালায় (PR-এর config_classification.py import হয় = PR কোড চলে) — তাই এই job-এ কোনো
+    # secret নেই, token শুধু read-only github.token। push আলাদা VM-এ `self-heal-apply` করে।
+    name: "Self-heal plan (secret-free .env.example regeneration)"
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+      checks: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Plan deterministic fixes (PR code runs only in a scrubbed sandbox)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci/deterministic_pr_fixer.py plan --repo "$GITHUB_REPOSITORY" --fixes self-heal-fixes.json || echo "[]" > self-heal-fixes.json
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: self-heal-fixes
+          path: self-heal-fixes.json
+          retention-days: 1
+          if-no-files-found: ignore
+
+  self-heal-apply:
+    # বাংলা (#2094 স্তর-২ phase ২ + স্তর-৩): PR কোড কখনো চলে না। স্তর-২ — live head/cap আবার যাচাই করে
+    # শুধু `.env.example` push (পরিষ্কার clone, hooks বন্ধ)। স্তর-৩ — AI শুধু patch-প্রস্তাব কমেন্ট করে
+    # (push নয়; fork/draft নয়; প্রতি PR মোট ২)। ব্যর্থতা queue থামায় না।
+    name: "Self-heal apply (.env.example push + AI fix suggestions)"
+    needs: [self-heal-plan]
+    if: always() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'schedule' || (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: self-heal-apply
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+      checks: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Select healthiest GitHub token from 4-way pool
+        id: gh-token
+        uses: ./.github/actions/select-gh-token
+        with:
+          app_1_id: ${{ secrets.GITHUB_APP_ID }}
+          app_1_installation_id: ${{ secrets.GITHUB_APP_INSTALLATION_ID }}
+          app_1_private_key: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+          app_2_id: ${{ secrets.GITHUB_APP_2_ID }}
+          app_2_installation_id: ${{ secrets.GITHUB_APP_2_INSTALLATION_ID }}
+          app_2_private_key: ${{ secrets.GITHUB_APP_2_PRIVATE_KEY }}
+          app_3_id: ${{ secrets.GITHUB_APP_3_ID }}
+          app_3_installation_id: ${{ secrets.GITHUB_APP_3_INSTALLATION_ID }}
+          app_3_private_key: ${{ secrets.GITHUB_APP_3_PRIVATE_KEY }}
+          pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
+          fallback_token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: self-heal-fixes
+      - name: "Self-Heal Layer 2: push regenerated .env.example (max 2 per PR)"
+        env:
+          # বাংলা: App/PAT token — GITHUB_TOKEN-এর push নতুন CI চালায় না।
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+        run: python3 scripts/ci/deterministic_pr_fixer.py apply --repo "$GITHUB_REPOSITORY" --fixes self-heal-fixes.json || echo "::warning::deterministic fix skipped"
+      - name: "Self-Heal Layer 3: AI fix suggestion comment (no push, max 2 per PR)"
+        env:
+          GH_TOKEN: ${{ steps.gh-token.outputs.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
+          LLM_PROVIDER_KEYS: ${{ secrets.LLM_PROVIDER_KEYS }}
+          SUPREMEAI_API_KEY: ${{ secrets.SUPREMEAI_API_KEY }}
+        run: python3 scripts/ci/bounded_ai_fixer.py --repo "$GITHUB_REPOSITORY" || echo "::warning::AI fix suggestion skipped"
+
   queue-advance:
     # বাংলা: rank-1-only full CI-র পরিপূরক — Rank-1 PR land না করে থামলে (লাল CI, conflict, admin hold,
     # বা Rank-1 থাকা PR এখন WAITING) পরের Rank-1 আগে শুধু হালকা run পেয়েছিল; তাকে এখনই full CI-তে জাগাও
