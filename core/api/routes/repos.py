@@ -71,7 +71,7 @@ async def list_repos(
 async def create_repo(payload: RepoCreate, user: dict = Depends(get_project_admin)):
     if not db.client:
         raise HTTPException(status_code=503, detail="Database not configured")
-    data = payload.dict(exclude_none=True)
+    data = payload.model_dump(exclude_none=True)
     data["tenant_id"] = user["tenant_id"]
     res = await asyncio.to_thread(lambda: db.client.table("github_repos").insert(data).execute())
     return {"status": "success", "repo": res.data[0] if res.data else data}
@@ -81,7 +81,7 @@ async def create_repo(payload: RepoCreate, user: dict = Depends(get_project_admi
 async def update_repo(repo_id: str, payload: RepoUpdate, user: dict = Depends(get_project_admin)):
     if not db.client:
         raise HTTPException(status_code=503, detail="Database not configured")
-    data = payload.dict(exclude_none=True)
+    data = payload.model_dump(exclude_none=True)
     if not data:
         raise HTTPException(status_code=400, detail="No fields to update")
     res = await asyncio.to_thread(

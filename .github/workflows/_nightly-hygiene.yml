@@ -136,12 +136,16 @@ jobs:
             exit 0
           fi
 
-          # Create label if not exists
-          # Create label if not exists (issue #904: GitHub label colors are
-          # 6-hex-char strings WITHOUT spaces — `"FB CA 04"` was being rejected
-          # by the API, which cascaded to issue creation failure).
-          gh label create "rate-limit-alert" --color "FBCA04" \
-            --description "GitHub API rate limit warning" --force 2>/dev/null || true
+          # বাংলা (#2110): ইনলাইন label-তৈরি + `|| true` ছিল bypass —
+          # নীরব ব্যর্থতায় লেবেল না বানিয়ে issue-তেও লেবেল বসতে পারত। এখন
+          # canonical writer (`scripts/ci/apply_label.py`, idempotent `--force`)।
+          # (issue #904: GitHub label colours are 6-hex WITHOUT spaces — `"FB CA 04"`
+          # was rejected by the API and cascaded into issue-creation failure.)
+          # NOTE (#2110): no `|| true` — a failure here means the label would be
+          # missing on the issue below, so the step must go red, not silently pass.
+          python3 scripts/ci/apply_label.py ensure --repo "$GITHUB_REPOSITORY" \
+            --name "rate-limit-alert" --color "FBCA04" \
+            --description "GitHub API rate limit warning"
 
           # Build issue body
           if [ "$SEVERITY" = "critical" ]; then
@@ -233,6 +237,12 @@ jobs:
           set -euo pipefail
           test -n "$GH_TOKEN" || { echo '::error::Lifecycle sync PAT missing'; exit 1; }
           python infrastructure/mcp-control-plane/sidecars/issue_lifecycle.py --apply
+      - name: Owner Action Queue lint (issue 966 - unique ids, admin-only done)
+        # বাংলা (governance fix L): আগে প্রতিটি PR-এর governance gate-এ চলত, যদিও এটি PR নয়, live issue body পড়ে।
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/ci/owner_action_queue_guard.py --self-test && python scripts/ci/owner_action_queue_guard.py --check
       - name: Select healthiest GitHub token from 4-way pool
         id: gh-token
         uses: ./.github/actions/select-gh-token

@@ -25,6 +25,7 @@ import re
 import shutil
 import subprocess  # nosec B404 - trusted static git/gh argv list only
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 MIRROR_DIR = "public-mirror"
@@ -293,6 +294,23 @@ def guard(direction: str, src_files: set[str], dst_files: set[str], deletes: lis
         )
 
 
+def batch_deferral(open_pr: str, last_merged_at: str, hours: float, now: datetime | None = None) -> str:
+    """বাংলা (governance fix C, ২০২৬-১২-০৭): pull-mirror PR batching — ৭ দিনে ৩৪টি mirror PR প্রতিটি Rank-1 queue-র
+    পুরো সময় নিত। খোলা PR থাকলে আগের মতোই update (নতুন PR নয়); না থাকলে শেষ merge-এর `hours` ঘণ্টার মধ্যে নতুন PR
+    খোলা হয় না — পরের পাবলিক push (window-এর পরে) বা nightly sweep (batching ছাড়া) জমা পরিবর্তন একসাথে আনে।
+    অজানা/অপার্স্য সময় = defer নয় (sync কখনো হারায় না)। ফেরত: defer-এর কারণ, নয়তো ""।"""
+    if hours <= 0 or open_pr.strip() or not last_merged_at.strip():
+        return ""
+    try:
+        merged = datetime.fromisoformat(last_merged_at.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    age = ((now or datetime.now(timezone.utc)) - merged).total_seconds() / 3600
+    if 0 <= age < hours:
+        return f"deferred: last mirror PR merged {age:.1f}h ago (batch window {hours:g}h; next push/nightly sweep)"
+    return ""
+
+
 def commit_and_pr(repo: Path, pathspec: str, branch: str, target_repo: str, title: str, body: str, dry: bool) -> str:
     if not run(repo, "git", "status", "--porcelain", "--", pathspec).strip():
         return "in-sync"
@@ -313,7 +331,8 @@ def commit_and_pr(repo: Path, pathspec: str, branch: str, target_repo: str, titl
 
 
 def sync(direction: str, repo_dir: Path, public_dir: Path, *, source_sha: str = "", allow_seed: bool = False,
-         allow_mass_delete: bool = False, dry: bool = False, require_base: bool = False) -> str:
+         allow_mass_delete: bool = False, dry: bool = False, require_base: bool = False,
+         batch_hours: float = 0) -> str:
     mirror_root = repo_dir / MIRROR_DIR
     if direction == "pull":
         if not mirror_root.is_dir() and not allow_seed:
@@ -342,6 +361,13 @@ def sync(direction: str, repo_dir: Path, public_dir: Path, *, source_sha: str = 
         return f"in-sync (held {len(held)})" if held else "in-sync"
     if dry:
         return f"would sync: copy={len(copies)} delete={len(deletes)}"
+    if batch_hours > 0 and direction == "pull":
+        common = ("gh", "pr", "list", "--repo", target, "--head", BRANCH[direction], "--limit", "1")
+        open_pr = run(git_root, *common, "--state", "open", "--json", "number", "--jq", ".[0].number // empty", check=False)
+        merged_at = run(git_root, *common, "--state", "merged", "--json", "mergedAt", "--jq", ".[0].mergedAt // empty",
+                        check=False)
+        if reason := batch_deferral(open_pr, merged_at, batch_hours):
+            return reason
     dst_root.mkdir(parents=True, exist_ok=True)
     apply(src_root, dst_root, copies, deletes)
     sha = source_sha[:12] or "HEAD"
@@ -367,6 +393,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--allow-seed", action="store_true")
     parser.add_argument("--allow-mass-delete", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--batch-hours", type=float, default=0,
+                        help="pull: open no new mirror PR within N hours of the last merged one (0 = off)")
     parser.add_argument("--require-base", action="store_true",
                         help="refuse when no sync base is found instead of a race-unsafe 2-way overwrite")
     args = parser.parse_args(argv)
@@ -390,13 +418,16 @@ def main(argv: list[str] | None = None) -> int:
             return 1 if copies or deletes else 0
         result = sync(args.direction, repo_dir, public_dir, source_sha=args.source_sha, allow_seed=args.allow_seed,
                       allow_mass_delete=args.allow_mass_delete, dry=args.dry_run,
-                      require_base=args.require_base)
+                      require_base=args.require_base, batch_hours=args.batch_hours)
     except MirrorRefused as exc:
         print(f"::error::mirror sync refused: {exc}", file=sys.stderr)
         return 2
     except subprocess.CalledProcessError as exc:
         print(f"::error::mirror sync failed: {exc.cmd[:3]} → {exc.stderr.strip()[:300]}", file=sys.stderr)
         return 1
+    if result.startswith("deferred"):
+        print(f"::notice::mirror {args.direction}: {result}")
+        return 0
     if result.startswith("skipped"):
         # বাংলা মন্তব্য (#1371): সিড না-হওয়া মিরর প্রতিটি সিঙ্ক নীরবে বাদ দিত (সবুজ চেক, কোনো কাজ নয়) —
         # এখন ::warning:: annotation, যাতে রান-সারাংশে স্পষ্ট দেখা যায়; exit 0 অক্ষত (সিড owner-সিদ্ধান্ত)।

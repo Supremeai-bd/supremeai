@@ -9,7 +9,7 @@ try:
     from context_synthesizer import ContextStage, ContextSynthesizer
     from dag_planner import CycleDetectedError, DAGPlanner, TaskNode
     from decision_engine import AgentRole, DecisionEngine
-    from state_machine import (
+    from core.orchestration.state_machine import (
         AgentState,
         AgentStateMachine,
         InvalidStateTransitionError,
@@ -18,7 +18,7 @@ except ImportError:
     from core.context_synthesizer import ContextStage, ContextSynthesizer
     from core.dag_planner import CycleDetectedError, DAGPlanner, TaskNode
     from core.decision_engine import AgentRole, DecisionEngine
-    from core.state_machine import (
+    from core.orchestration.state_machine import (
         AgentState,
         AgentStateMachine,
         InvalidStateTransitionError,
@@ -87,7 +87,7 @@ class TestDAGPlanner(unittest.TestCase):
 class TestDecisionEngine(unittest.TestCase):
     def test_critical_path_classification(self):
         classification = DecisionEngine.classify_task(
-            "P0: hotfix auth token", ["core/state_machine.py"]
+            "P0: hotfix auth token", ["core/orchestration/state_machine.py"]
         )
         self.assertEqual(classification.recommended_role, AgentRole.AUDITOR)
         self.assertEqual(classification.risk_tier, "L3")

@@ -24,7 +24,11 @@ __all__ = ["SettingsFieldsMixin", "parse_origin_list"]
 
 class SettingsFieldsMixin:
 
-    encryption_key: SecretStr = Field(default=SecretStr("dGVzdF9mZXJuZXRfa2V5XzMyX2J5dGVzX2xvbmdfMTIzNDU="), validation_alias=AliasChoices("ENCRYPTION_KEY", "SECRET_KEY"))
+    # বাংলা মন্তব্য (prod-audit P1-5): আগে default ছিল সবার জানা public test-Fernet-key —
+    # env unset থাকলে production-ও ওই key নিয়েই boot করত (validator শুধু truthiness দেখত)।
+    # এখন default খালি; production/staging-এ খালি বা ওই known literal হলে fail-fast
+    # (core/config_validator.py critical-infrastructure চেক)।
+    encryption_key: SecretStr = Field(default=SecretStr(""), validation_alias=AliasChoices("ENCRYPTION_KEY", "SECRET_KEY"))
     supabase_database_url: SecretStr | None = Field(default=None, validation_alias=AliasChoices("SUPABASE_DATABASE_URL", "DATABASE_URL"))
     supabase_db_ca_cert: SecretStr | None = Field(
         default=None, validation_alias="SUPABASE_DB_CA_CERT"
@@ -506,7 +510,7 @@ class SettingsFieldsMixin:
             "/api/v1/health",
             "/api/v1/health/",
             # AUDIT FIX (final-test): the liveness/readiness probes are exposed
-            # by core/health_routes.py as /live and /ready under BOTH the
+            # by core/api/routes/health_routes.py as /live and /ready under BOTH the
             # /api/v1/health and /health prefixes. The previous entries
             # (/api/v1/live, /api/v1/ready) never existed, so k8s-style probes
             # against those paths fell through to the auth middleware (401).

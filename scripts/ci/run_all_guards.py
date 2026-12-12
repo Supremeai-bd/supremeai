@@ -236,6 +236,9 @@ GUARDS: list[list[str]] = [
     # CI-তে push হয় না, তাই ওখানে stdin খালি = নিরাপদ skip (fail-closed নয়, কারণ
     # যাচাই করার কিছুই নেই)। ফাঁকটা ছিল এই: main protected ছিল, feature নয়।
     ["python", "scripts/ci/push_history_guard.py", "--self-test"],
+    # বাংলা (#2110): workflow-এর একমাত্র লেবেল-লেখক — নিজের চুক্তি (404=সফল,
+    # 403=লাল, `add`-এ optional নেই) offline self-test-এ প্রমাণ করে।
+    ["python", "scripts/ci/apply_label.py", "self-test"],
     ["python", "scripts/ci/check_frontend_secrets.py", "--check"],
     ["python", "scripts/ci/check_gateway_bypass.py", "--check"],
     ["python", "scripts/ci/check_import_budget.py", "--check"],
@@ -269,6 +272,10 @@ GUARDS: list[list[str]] = [
     ["python", "scripts/ci/mirror_drift_guard.py", "--self-test"],
     ["python", "scripts/ci/mirror_drift_guard.py", "--strict"],
     ["python", "scripts/ci/build_secret_registry.py", "--check"],
+    # B2 (#2074): the shim inventory runs on synthetic fixtures only (read-only,
+    # no repo state) — it proves the refcount detectors still fire before anyone
+    # trusts a "0 refs, safe to delete" number again.
+    ["python", "scripts/ci/b2_shim_inventory.py", "--self-test"],
     ["python", "scripts/ci/migration_contract.py", "--check"],
     ["python", "scripts/ci/pii_redaction_gap_probe.py", "--check"],
     ["python", "scripts/ci/schema_contract.py", "--check"],
@@ -295,6 +302,11 @@ GUARDS: list[list[str]] = [
     # silently degraded feature, never an error. The baseline ratchets the
     # current inventory; any NEW offender fails.
     ["python", "scripts/ci/import_namespace_guard.py", "--check"],
+    # EPIC PY-R1 (#2180) / ধাপ a (#2181): বিন্যাসের shrink-only ratchet। নতুন ফ্ল্যাট
+    # মডিউল, নতুন duplicate basename বা নতুন `sys.path` মিউটেশন baseline-এর বেশি হলে
+    # লাল — আর `docs/architecture/MODULE_MAP.md` বাসি/হাতে-বদলালে লাল।
+    ["python", "scripts/ci/module_layout_guard.py", "--self-test"],
+    ["python", "scripts/ci/module_layout_guard.py", "--check"],
     # Audit 2026-12-09 (P0-2): the test suite ran on Python 3.11 while the
     # production image was python:3.12-slim — 36 CI jobs on a different
     # interpreter than the thing that ships. Drift here is silent in both
@@ -551,6 +563,9 @@ def main(argv: list[str] | None = None) -> int:
         print("\nFAILED:")
         for name in failures:
             print(f"  - {name}")
+            if os.environ.get("GITHUB_ACTIONS") == "true":
+                # বাংলা: annotation-এ কোন guard লাল — log ছাড়াই দেখা যায় (self-heal/AI review/মানুষ সবাই পড়ে)।
+                print(f"::error title=Guard failed::{name}")
     return 1 if failed else 0
 
 

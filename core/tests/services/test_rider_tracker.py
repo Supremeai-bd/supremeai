@@ -1,12 +1,13 @@
-"""
-Tests for services/rider_tracker.py
+"""Tests for the fleet/rider tracker (canonical: core/services/delivery_fleet_tracker.py).
+
+B2 (#2074): imported via the deleted `services.rider_tracker` bridge until now.
 """
 
 from __future__ import annotations
 
 from unittest.mock import patch
 
-from core.services.rider_tracker import RiderTracker
+from core.services.delivery_fleet_tracker import RiderTracker
 
 
 def test_rider_tracker_initialization():

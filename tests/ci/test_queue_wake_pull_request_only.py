@@ -56,7 +56,7 @@ else:
 
 
 def _run_step(tmp_path, runs, jobs=(), *, base=MAIN, state="clean", live_head=HEAD):
-    job = yaml.safe_load((WORKFLOWS / "pr-queue-controller.yml").read_text())["jobs"]["wake-rank1-on-labeled"]
+    job = yaml.safe_load((WORKFLOWS / "pr-queue-events.yml").read_text())["jobs"]["wake-rank1-on-labeled"]
     step = next(s for s in job["steps"] if s.get("name") == "Rerun or dispatch unified-pipeline for newly ranked-1 PR")
     assert set(step["env"]) == {"GH_TOKEN", "REPO", "PR_NUMBER", "HEAD_SHA"}
     log = tmp_path / "calls"
@@ -114,7 +114,7 @@ def test_moved_head_is_left_to_its_own_push_ci(tmp_path):
 
 
 def test_waker_runs_the_trusted_main_checkout():
-    job = yaml.safe_load((WORKFLOWS / "pr-queue-controller.yml").read_text())["jobs"]["wake-rank1-on-labeled"]
+    job = yaml.safe_load((WORKFLOWS / "pr-queue-events.yml").read_text())["jobs"]["wake-rank1-on-labeled"]
     checkout = job["steps"][0]
     assert checkout["uses"].startswith("actions/checkout@") and checkout["with"]["ref"] == "main"
     assert checkout["with"]["persist-credentials"] is False

@@ -1,4 +1,4 @@
-# backend/core/orchestration/master_cognitive_orchestrator.py
+# (formerly orchestration/master_cognitive_orchestrator.py — that shim was retired in B2 #2074)
 """Master Cognitive Orchestrator for Autonomous Chaining, Synthesis, and Self-Healing."""
 
 from __future__ import annotations

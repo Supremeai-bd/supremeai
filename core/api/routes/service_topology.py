@@ -60,7 +60,7 @@ class ServiceHealthResult:
     status_code: int | None = None
     error: str | None = None
     details: dict[str, Any] = field(default_factory=dict)
-    checked_at: datetime = field(default_factory=datetime.utcnow)
+    checked_at: datetime = field(default_factory=lambda: datetime.now(UTC).replace(tzinfo=None))
     url: str = ""
     critical: bool = False
 

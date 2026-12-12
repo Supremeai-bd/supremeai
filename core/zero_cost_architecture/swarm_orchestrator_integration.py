@@ -167,6 +167,7 @@ class ZeroCostSwarmOrchestrator:
         user_id: str = "default_user_session",
         priority: TaskPriority = TaskPriority.NORMAL,
         timeout: float | None = None,
+        session_id: str | None = None,
     ) -> ExecutionResult:
         """
         Execute a task with full zero-cost resilience.
@@ -178,6 +179,8 @@ class ZeroCostSwarmOrchestrator:
             user_id: User identifier for isolation
             priority: Task priority level
             timeout: Optional per-task timeout
+            session_id: Owner-scoped session key (#2163) — route তৈরি করে
+                (``<owner-hash>:<session>``); workspace-এ বাঁধা থাকে।
 
         Returns:
             ExecutionResult with workspace and status
@@ -212,6 +215,10 @@ class ZeroCostSwarmOrchestrator:
             )
 
             duration = time.monotonic() - task_start
+            # বাংলা মন্তব্য (#2163): session ownership workspace-এ বাঁধা — downstream
+            # (persist/reflection) একই owner-scoped key দেখে।
+            if session_id and result.workspace is not None:
+                result.workspace.kwargs["session_id"] = session_id
             # বাংলা: fallback বা মূল swarm-এর error যেন success metric না বাড়ায়।
             if result.status in {"degraded", "error", "failed"}:
                 self._record_task_failure(
@@ -234,6 +241,8 @@ class ZeroCostSwarmOrchestrator:
                 original_prompt=prompt,
             )
             error_workspace.add_error(f"ZeroCost orchestration failed: {e}")
+            if session_id:
+                error_workspace.kwargs["session_id"] = session_id
 
             return ExecutionResult(
                 task_id=task_id,

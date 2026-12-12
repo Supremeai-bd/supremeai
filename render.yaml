@@ -9,10 +9,11 @@ services:
     autoDeploy: false
     dockerfilePath: gateway/Dockerfile
     dockerContext: .
-    # বাংলা মন্তব্য (#1045): লাইভ Render সার্ভিস যাচাইক্ষেত্রে /readyz ব্যবহার করে — লাইভ আজ
-    # authoritative; IaC এখন লাইভ-র সাথে হুবহু মিলবে (দুটো পাথই লাইভে 200 দেয় যাচাইকৃত)।
-    # অ্যাডমিন চাইলে render_manage দিয়ে লাইভ ফর্ডি ফ্লিপ করে আবার /healthz আনা যাবে।
-    healthCheckPath: /readyz
+    # বাংলা মন্তব্য (#1045, prod-audit P1-7 সংশোধন): Render health check এখন /healthz ব্যবহার করে।
+    # /readyz chat-route readiness-এর ওপর নির্ভরশীল (chat_ready=false হলে 503) — LLM key/route
+    # কনফিগে সাময়িক ঝামেলা হলে Render সুস্থ app-কেও unhealthy/rollback দেখাত। /healthz হলো
+    # প্রকৃত liveness; /readyz alerting-এর জন্য থাকলো, deploy gate-এর জন্য নয়।
+    healthCheckPath: /healthz
     envVars:
       # `ENV` drives security defaults in gateway/service/admin_auth.py
       # (Secure/SameSite cookie flags, dev-secret refusal). Without it the app
@@ -40,6 +41,31 @@ services:
       # caching silently no-oped without the token (the tower service already
       # passes both).
       - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+      # বাংলা মন্তব্য (prod-audit P0-2): core.config import-সময়ে production-এ fail-fast করে —
+      # নিচের কোনোটি Infisical-এ না থাকলে gateway boot crash-loop করবে, অথচ আগে blueprint-এ
+      # এগুলো declare-ই ছিল না (fresh deploy/DR-এ অদৃশ্য failure)। Live-এ Infisical inject
+      # করায় চলে; blueprint-এ declare করা থাকলে missing key dashboard থেকেই বোঝা যাবে।
+      # উৎস: core/config_validator.py validate_all + validate_production_completeness,
+      # gateway/service/keygen.py (SUPREMEAI_MASTER_KEY/API_KEY_SIGNING_SECRET),
+      # gateway/service/studio_data.py (SUPABASE_SERVICE_ROLE_KEY)।
+      - key: SUPREMEAI_ADMIN_SECRET
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: ENCRYPTION_KEY
+        sync: false
+      - key: SUPREMEAI_JWT_SECRET
+        sync: false
+      - key: SUPREMEAI_MASTER_KEY
+        sync: false
+      - key: API_KEY_SIGNING_SECRET
+        sync: false
+      - key: CORE_API_URL
         sync: false
 
   - type: web
@@ -123,6 +149,14 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
+      # Fix (owner audit 2026-12-11, P0): the client registry — the ONLY thing
+      # that decides "is this name allowed" — defaulted to the Upstash-backed
+      # store. Supabase credentials being present did NOT select the Supabase
+      # store, so a row inserted into `public.mcp_clients` was invisible and
+      # name-only auth answered `simple_auth_unknown_name` for a name that
+      # demonstrably exists in the database. The DB is the SSOT; say so.
+      - key: MCP_CLIENT_REGISTRY_BACKEND
+        value: supabase
       - key: UPSTASH_REDIS_REST_URL
         sync: false
       - key: UPSTASH_REDIS_REST_TOKEN

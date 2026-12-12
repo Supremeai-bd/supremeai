@@ -31,7 +31,7 @@ pydantic-settings = "^2.14.2"  # CVE fix floor (AUDIT-014, GHSA-4xgf-cpjx-pc3j)
 loguru = "^0.7.3"
 psutil = "^6.1.0"
 prometheus-client = "^0.26.0"
-redis = {extras = ["hiredis"], version = "^5.2.0"}
+redis = {extras = ["hiredis"], version = "^8.2.0"}  # 8.1.0 tagged SETEX deprecated -> red under filterwarnings=error (#2148)
 python-multipart = "^0.0.32"
 pyjwt = {extras = ["crypto"], version = "^2.10.1"}
 python-dotenv = "^1.2.2"  # CVE fix floor (AUDIT-014)
@@ -49,7 +49,7 @@ tenacity = "^9.2"
 beautifulsoup4 = "^4.15.0"
 docker = "^7.1.0"
 posthog = "^7.29.0"
-mcp = "^1.28.1"
+mcp = "^1.30.0"  # 1.28.1 Settings.lifespan forward-ref warns under pydantic-settings 2.16 (#2148)
 stripe = "^15.3.1"
 neo4j = "^6.2.0"
 aiohttp = "^3.14.3"  # CVE fix floor (AUDIT-014, CVE-2026-69244)
@@ -264,6 +264,30 @@ markers = [
 ]
 filterwarnings = [
     "error",
+    # বাংলা (Nightly ratchet #2148 — মাপা ২০২৬-১২-১১): `mcp==1.29` + `pydantic-settings==2.16`
+    # তে `FastMCP("...")` বানালেই `IncompleteFieldDefinitionWarning` (UserWarning-এর
+    # সাবক্লাস) আসে — তার নিজের `Settings` মডেলের `lifespan` forward-ref অমীমাংসিত।
+    # এটি **তৃতীয়-পক্ষের** সতর্কতা, তবু `error` এটিকে ব্যর্থতায় বদলায়, ফলে
+    # `core/tests/core/test_mcp_servers_integration.py`-এর **১১৬টি** টেস্ট লাল হয়
+    # অথচ একটিও আমাদের কোড ভাঙেনি (মাপা: 116 failed / 1 passed → ignore-এ 117 passed)।
+    #
+    # কেন class-ভিত্তিক (`ignore::pydantic_settings.exceptions.IncompleteFieldDefinitionWarning`)
+    # আর message-ভিত্তিক (`ignore:Field .*…:UserWarning`) — যেটা pytest-এর filterwarnings
+    # থেকে কাজ করেছে, সেটাই রাখা হলো; মেসেজ-ভিত্তিকটা এখানে নীরবে কাজ করেনি (যাচাই করা হয়েছে)।
+    "ignore::pydantic_settings.exceptions.IncompleteFieldDefinitionWarning",
+    # বাংলা (#2148 ফাঁদ-২, CI-তে মাপা — root `pytest.ini`-এর একই entry): শ্রেণি-ভিত্তিক
+    # প্রতিটি filter `importlib.import_module` করে। CI-র semgrep step-এর minimal venv-এ
+    # `sqlalchemy`/`starlette`/`jwt` নেই → `PytestConfigWarning` → উপরের `"error"`
+    # সেটাকে config-স্তরেই INTERNALERROR বানায়, আর Tier-1 Fast Safety Gate লাল হয়
+    # কোনো টেস্ট চালানোর আগেই। এখানে ওই অবস্থা অ-মারাত্মক; শ্রেণিগুলো সত্যিই
+    # importable কি না সেটা `tests/ci/test_pytest_filter_parity.py` পূর্ণ dependency-তে
+    # যাচাই করে, তাই ফাঁক লুকায় না।
+    "default::pytest.PytestConfigWarning",
+    # বাংলা: root `pytest.ini`-এও একই শ্রেণি ignore করা আছে — কারণ `core/`-এর নিচের
+    # যেকোনো path-এ pytest `locate_config` **আর্গুমেন্ট থেকে উপরে** হাঁটে, তাই এই
+    # ফাইলই জেতে; repo-root `pytest.ini` শুধু mixed-path রানে (tests/ + gateway/)
+    # প্রযোজ্য। দুটো জায়গায় থাকাটাই সঠিক, আর `tests/ci/test_pytest_filter_parity.py`
+    # এই সমতা লক করে (রান কোথা থেকেই হোক, ফল এক)।
     # বাংলা (অডিট ২০২৬-১২-০৯, P1-১): আগে তিনটি বিস্তৃত ignore ছিল, ফলে প্রথম
     # `"error"` কার্যত অর্থহীন — নিজের কোড থেকে আসা Deprecation (যেমন
     # `datetime.utcnow()`) কখনো চোখে পড়ত না, Python বাদ দিলে হঠাৎ ফাটবে।

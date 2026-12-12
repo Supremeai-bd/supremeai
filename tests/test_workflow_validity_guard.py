@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ci"))
 
-from workflow_validity_guard import MAX_DISPATCH_INPUTS, validate  # noqa: E402
+from workflow_validity_guard import MAX_DISPATCH_INPUTS, validate, validate_composite  # noqa: E402
 
 MINIMAL = "on: push\njobs:\n  a:\n    runs-on: x\n    steps:\n      - run: e\n"
 
@@ -158,3 +158,80 @@ def test_all_repository_composite_actions_are_valid():
     actions = list((root / '.github/actions').glob('*/action.y*ml'))
     assert actions
     assert not [problem for path in actions for problem in validate_composite(str(path), path.read_text())]
+
+
+class TestRepoScriptResolves:
+    """Rule 11 (#2152 regression): sub-path-only checkout ⇒ `scripts/...` needs a working-directory."""
+
+    @staticmethod
+    def _job(step_extra: str = "", run: str = "python3 scripts/ci/apply_label.py remove") -> str:
+        return (
+            "on: push\njobs:\n  merge:\n    runs-on: x\n    steps:\n"
+            "      - uses: actions/checkout@v5\n        with:\n          path: _verifier-base\n"
+            f"      - name: release\n        run: {run}\n{step_extra}"
+        )
+
+    def test_missing_working_directory_is_rejected(self):
+        problems = validate("<w>", self._job())
+        assert len(problems) == 1 and "scripts/ci/apply_label.py" in problems[0]
+
+    def test_working_directory_or_cd_is_accepted(self):
+        assert validate("<w>", self._job("        working-directory: _verifier-base\n")) == []
+        assert validate("<w>", self._job(run="cd _verifier-base && python3 scripts/ci/x.py")) == []
+
+    def test_root_checkout_and_non_script_runs_are_accepted(self):
+        root = "on: push\njobs:\n  a:\n    runs-on: x\n    steps:\n      - uses: actions/checkout@v5\n      - run: python3 scripts/ci/x.py\n"
+        assert validate("<w>", root) == []
+        assert validate("<w>", self._job(run="echo scripts/ci/x.py")) == []
+
+
+class TestDuplicateKeys:
+    """Rule 8 (#2192 regression): duplicate mapping keys make GitHub reject the whole file."""
+
+    BASE = "on: push\njobs:\n  a:\n    runs-on: x\n    steps:\n      - run: e\n"
+
+    def test_duplicate_step_key_is_rejected_with_line(self):
+        problems = validate("<w>", self.BASE + "        working-directory: b\n        working-directory: b\n")
+        assert len(problems) == 1 and "duplicate key 'working-directory'" in problems[0]
+        assert "line 7" in problems[0]
+
+    def test_duplicate_env_key_and_job_id_are_rejected(self):
+        env = self.BASE + "        env:\n          A: 1\n          A: 2\n"
+        assert "duplicate key 'A'" in validate("<w>", env)[0]
+        assert "duplicate key 'a'" in validate("<w>", self.BASE + "  a:\n    runs-on: y\n    steps:\n      - run: e\n")[0]
+
+    def test_same_key_in_sibling_mappings_and_composite_actions(self):
+        siblings = self.BASE + "        env:\n          A: 1\n      - run: f\n        env:\n          A: 1\n"
+        assert validate("<w>", siblings) == []
+        action = ("runs:\n  using: composite\n  steps:\n    - run: e\n      shell: bash\n"
+                  "      shell: bash\n")
+        assert "duplicate key 'shell'" in validate_composite("<a>", action)[0]
+
+
+class TestReusablePermissions:
+    """Rule 12 (#2193 first push): callee asking `checks: read` the caller never granted → startup_failure."""
+
+    CALLER = ("on: push\njobs:\n  ops:\n    uses: ./.github/workflows/_ops.yml\n"
+              "    permissions:\n      contents: write\n      pull-requests: write\n")
+
+    @staticmethod
+    def _callee(perms: str) -> str:
+        return f"on: workflow_call\njobs:\n  a:\n    runs-on: x\n    permissions:\n{perms}    steps:\n      - run: e\n"
+
+    def _check(self, callee_perms: str, caller: str | None = None) -> list[str]:
+        from workflow_validity_guard import check_reusable_permissions
+        return check_reusable_permissions({".github/workflows/ci.yml": caller or self.CALLER,
+                                           ".github/workflows/_ops.yml": self._callee(callee_perms)})
+
+    def test_scope_beyond_caller_grant_is_rejected(self):
+        problems = self._check("      contents: read\n      checks: read\n")
+        assert len(problems) == 1 and "checks: read" in problems[0] and "startup_failure" in problems[0]
+
+    def test_write_beyond_read_grant_is_rejected_and_subset_is_accepted(self):
+        caller = self.CALLER.replace("contents: write", "contents: read")
+        assert self._check("      contents: write\n", caller)
+        assert self._check("      contents: read\n      pull-requests: write\n") == []
+
+    def test_callers_without_explicit_grant_are_not_judged(self):
+        caller = "on: push\njobs:\n  ops:\n    uses: ./.github/workflows/_ops.yml\n"
+        assert self._check("      checks: write\n", caller) == []

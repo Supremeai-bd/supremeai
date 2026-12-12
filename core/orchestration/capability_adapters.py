@@ -8,9 +8,12 @@ real task-backed implementation without changing the chat contract.
 from __future__ import annotations
 
 import asyncio
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from core.orchestration.conversation_orchestrator import ConversationCommand
+if TYPE_CHECKING:
+    # Type-only: annotations are lazy (``from __future__ import annotations``),
+    # so this must not be a runtime import-order edge (#1969 cycle12).
+    from core.orchestration.conversation_orchestrator import ConversationCommand
 
 
 async def _status(command: ConversationCommand, spoke: str, message: str) -> dict[str, Any]:

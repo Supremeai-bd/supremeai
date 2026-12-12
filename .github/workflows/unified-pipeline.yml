@@ -318,8 +318,11 @@ jobs:
       # সন্দেহ/প্রমাণ-ঘাটতি = full CI। landing guard একই প্রমাণ স্বাধীনভাবে আবার যাচাই করে (trusted main)।
       - name: Tier 1 — Base-refresh reuse gate (path-aware; full CI unless provably disjoint)
         id: base-refresh
+        # বাংলা (governance fix C): mirror-bot PR (`mirror/*` branch) প্রথম run-এও — trusted `decide()` শুধু তখনই
+        # reuse দেয় যখন PR-এর প্রতিটি path `public-mirror/`-এ (branch নাম কেবল চেষ্টা করার সংকেত, প্রমাণ নয়)।
         if: >-
-          github.event_name == 'pull_request' && github.event.action == 'synchronize' &&
+          github.event_name == 'pull_request' &&
+          (github.event.action == 'synchronize' || startsWith(github.event.pull_request.head.ref, 'mirror/')) &&
           steps.queue-check.outputs.eligible == 'true' && steps.recovery-gate.outputs.recovery_mode != 'true'
         env:
           GH_TOKEN: ${{ steps.gh-token.outputs.token || github.token }}
@@ -600,7 +603,11 @@ jobs:
 
 
   fatal-gate:
-    if: github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true'
+    # বাংলা (governance fix A, ২০২৬-১২-০৭): এই সস্তা (~২-৩ মিনিট, LLM/secret ছাড়া) প্রথম ঢেউ এখন প্রতিটি PR push-এ
+    # চলে — Rank-1 না হলেও। আগে WAITING PR-এ কোনো আসল check চলত না (৮৮-এর ৫৮টি skipped), syntax/budget ভুল ধরা
+    # পড়ত শুধু Rank-1 হওয়ার পর। ভারী battery, guardian-এর semantic LLM preflight ও landing আগের মতো শুধু Rank-1-এ
+    # (guardian-preflight এখনো queue_eligible-এ বাঁধা, তাই fast-gate/runtime/CodeQL/governance WAITING-এ skip থাকে)।
+    # WAITING-এর সংকেত অপরিবর্তিত: `PR Verification` skipped (queue_eligible != 'false')।
     name: "Tier 1: Cheap fatal syntax & workflow checks"
     needs: [resolve-execution-tier]
     runs-on: ubuntu-24.04
@@ -708,6 +715,12 @@ jobs:
           # বাংলা মন্তব্য: একই basename-এর test modules আলাদা pytest process-এ চালাই।
           pytest -q scripts/ci/test_apply_cross_repo_patch.py tests/test_render_trigger_deploy_contract.py
           python scripts/ops/wiring_atlas.py --check
+
+      # বাংলা (governance fix C): reuse/mirror lane-এ Heavy battery skipped — `public-mirror/`-এর বিষয়বস্তু পড়া
+      # সস্তা test-গুলো (LFS-নিষেধ, tool-name drift, sync নিয়ম) এখানে চলে।
+      - name: Mirror-content tests (reuse lane)
+        if: needs.resolve-execution-tier.outputs.reuse_mode == 'true'
+        run: pytest -q tests/test_guard_mirror.py tests/test_tower_tool_name_drift.py tests/ci/test_public_mirror_sync.py
 
       # Core and Gateway changes can break satellite contracts without touching
       # vscode/. This check is read-only; there is no in-tree extension to build.
@@ -831,7 +844,7 @@ jobs:
       - name: Tier 1 — Critical Security & Architecture Guards Suite
         shell: powershell
         run: |
-          pytest -q --junitxml=ci-reports/local-tier1.xml tests/test_ai_semantic_pr_verifier.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py
+          pytest -q --junitxml=ci-reports/local-tier1.xml tests/test_ai_semantic_pr_verifier.py tests/unit/test_telemetry_event_bus_guard.py tests/security/test_code_review_remediation_guards.py tests/test_satellite_workflow_triggers.py tests/test_tiny_brain_guard.py tests/test_tiny_brain_service.py tests/ci/test_render_deploy_attestation.py tests/ci/test_deploy_environment_split.py tests/test_web_engine_providers.py tests/test_web_engine_health.py tests/test_free_route_policy_tool.py browser/tests/test_relay_session_state.py browser/tests/test_relay_streaming.py browser/tests/test_relay_kill_switch.py gateway/tests/test_web_engine_stream.py gateway/tests/test_injury_hysteresis.py tests/test_web_surfaces_controls.py core/tests/agents/test_agents_unified.py tests/test_observability_telemetry_endpoint.py tests/test_apply_cross_repo_patch.py tests/ci/test_deploy_selfheal_wiring.py tests/ci/test_pr_priority_queue.py tests/ci/test_pr_queue_rank_sync.py tests/ci/test_script_index_auto_regen.py tests/ci/test_scripts_import_bootstrap.py tests/ci/test_pr_pipeline_efficiency.py tests/ci/test_writer_conflict_invariants.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           # বাংলা মন্তব্য: একই basename-এর test modules আলাদা pytest process-এ চালাই।
           pytest -q scripts/ci/test_apply_cross_repo_patch.py tests/test_render_trigger_deploy_contract.py
@@ -1344,7 +1357,11 @@ jobs:
             exit 0
           fi
           python3 -m pip install --quiet PyYAML==6.0.3
-          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels/hold%3Aci-failed" >/dev/null 2>&1 || true
+          # বাংলা (#2110): `... || true` থাকায় 403/টোকেন-ঘাটতি চুপচাপ পার হতো —
+          # মাপা (PR #2143): hold:owner-review মোছার ধাপে 403, step সবুজ, লেবেল থেকে যায়।
+          # এখন canonical writer; 404 (লেবেল ছিলই না) কিন্তু সফল, অন্য ব্যর্থতা লাল।
+          python3 scripts/ci/apply_label.py remove --repo "$GITHUB_REPOSITORY" \
+            --number "$PR_NUMBER" --label "hold%3Aci-failed" || exit $?
           python3 scripts/ci/sync_pr_queue_labels.py --live-queue || true
           # বাংলা (R4): এখানে আলাদা wake লাগে না — এই run শেষ হলে (verify-pr recovery-তে skipped)
           # pr-queue-controller `wake-rank1-if-skipped` Rank-1-কে rerun করে; Rank≥2 হলে queue-advance-এর
@@ -1546,7 +1563,7 @@ jobs:
     concurrency:
       group: owner-review-bundle
       cancel-in-progress: false
-    # বাংলা (২০২৬-১২-১১, #2142): PR-এ label বসাতে (`POST issues/N/labels`) `pull-requests: write` লাগে — শুধু
+    # বাংলা (২০২৬-১২-১১, #2142): PR-এ label বসানোর API লেখায় `pull-requests: write` লাগে — শুধু
     # `issues: write`-এ fallback token 403 token_lacks_permission পেত, hold লেখা হতো না, PR hold:ci-failed-এ আটকাত।
     # label-লেখা বাকি সব job-এর মতো দুটোই।
     permissions:
@@ -1659,6 +1676,15 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      # বাংলা (#2185, মাপা ২০২৬-১২-১১): আসল বাগটা permission নয়, working-directory ছিল —
+      # `Release the owner-review hold` step-এ সেটা বাদ থাকায় python `exit 2` পেয়েছিল
+      # (ফাইল নেই), তাই "Merge Verified PR" লাল হয়ে PR-এ hold:ci-failed বসাত।
+      # `issues: write` এখানে আছে কারণ #2110-এর canonical writer-এর প্রতিটি sibling
+      # call-site (resolve-execution-tier, owner-review-hold, recovery-*) দুটোই ঘোষণা
+      # করে, আর #2142-তে মাপা হয়েছিল শুধু `issues: write`-এ fallback token 403 পায়।
+      # দৃশ্যমান অসঙ্গতি (মাপা, খোলা): owner-hold গার্ড এই scope-যোগকে admin-critical
+      # ধরে owner approval চায়, অথচ writer-এর জন্য scope-টা আগেই দরকার ছিল।
+      issues: write
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -1703,7 +1729,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUM: ${{ github.event.pull_request.number }}
-        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR_NUM/labels/hold:owner-review" || true
+        # বাংলা (#2185, মাপা ২০২৬-১২-১১): checkout ডিফল্ট workspace-এ নয়, `path:
+        # _verifier-base`-এ গেছে; এই step-এ `working-directory` না থাকায়
+        # `scripts/ci/apply_label.py` রুট থেকে খোঁজা হচ্ছিল ⇒ python `exit 2`
+        # (ফাইল নেই) ⇒ step লাল ⇒ "Merge Verified PR" লাল ⇒ PR-এ hold:ci-failed।
+        # আগের সব অনুমান (403/permission) ভুল ছিল — প্রমাণ: exit 2, আর
+        # apply_label 403-এ 1 বা 78 দেয়; `|| true` সরানোর পর (#2110) এই ঘাটতিটা
+        # প্রথমবার দৃশ্যমান হলো।
+        working-directory: _verifier-base
+        # বাংলা (#2110): এখানে `|| true` ছিল — মাপা ব্যর্থতা (PR #2143): token-এ
+        # `issues: write` নেই ⇒ 403, step সবুজ, hold:owner-review থেকে গেল, আর
+        # "Owner Review Hold" ইনলাইন POST-এ 403 খেয়ে PR-এ hold:ci-failed বসাল।
+        # এখন canonical writer: 404 = ইতিমধ্যে নেই (সফল), 403 = লাল ও দৃশ্যমান।
+        run: |
+          python3 scripts/ci/apply_label.py remove --repo "$GITHUB_REPOSITORY" \
+            --number "$PR_NUM" --label "hold:owner-review"
 
       - name: Enforce PR queue Rank-1 gate
         # বাংলা: Tier 1-এর পরে queue বদলাতে পারে; একই selector দিয়ে fresh merge-time recheck।
@@ -2039,11 +2079,8 @@ jobs:
           python scripts/ci/import_time_ratchet.py --self-test
           python scripts/ci/contract_fuzz_guard.py --self-test
 
-      - name: Owner Action Queue lint (issue 966 - unique ids, admin-only done)
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python scripts/ci/owner_action_queue_guard.py --self-test && python scripts/ci/owner_action_queue_guard.py --check
+      # বাংলা (governance fix L): Owner Action Queue (#966) lint PR-এর কোড নয়, live issue body পড়ে — তাই প্রতি
+      # PR-এ নয়; nightly `_nightly-hygiene.yml` → stale-mutex-এ দিনে একবার।
       - name: Detect runtime dependency changes
         if: github.event_name == 'pull_request' || github.event_name == 'push'
         id: runtime-locks

@@ -1,5 +1,5 @@
 import sys as _sys
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
@@ -69,7 +69,7 @@ class SkillManifest(BaseModel):
     usage_count: int = Field(default=0)
     failure_count: int = Field(default=0)
     last_used_at: datetime | None = None
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC).replace(tzinfo=None))
     expires_at: datetime | None = None
 
     # বাংলা মন্তব্য: Pydantic V2 ফিক্স — class Config deprecated, model_config = ConfigDict() ব্যবহার করা হয়েছে
