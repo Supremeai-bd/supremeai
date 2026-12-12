@@ -55,7 +55,7 @@ def test_guardian_and_fatal_are_parallel_before_expensive_jobs():
 def test_semantic_review_is_early_trusted_and_not_duplicated():
     early = JOBS["guardian-preflight"]
     checkout = early["steps"][0]
-    assert checkout["with"]["ref"] == "${{ github.event.pull_request.base.sha }}"
+    assert checkout["with"]["ref"] == "${{ needs.resolve-execution-tier.outputs.pr_base_sha }}"
     assert checkout["with"]["persist-credentials"] is False
     assert all(value == "read" for value in early["permissions"].values())
     names = [s.get("name", "") for s in early["steps"]]

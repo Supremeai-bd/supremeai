@@ -483,21 +483,21 @@ def test_required_ci_and_candidate_bindings_are_from_this_run(jobs):
         steps = job["steps"]
         checkout = next(s for s in steps if "uses" in s and "checkout" in s["uses"])
         run = next(s for s in steps if "run" in s and "EXPECTED_HEAD_SHA" in s.get("env", {}))
-        assert checkout["with"]["ref"] == "${{ github.event.pull_request.base.sha }}"
+        assert checkout["with"]["ref"] == "${{ needs.resolve-execution-tier.outputs.pr_base_sha }}"
         assert checkout["with"]["persist-credentials"] is False
-        assert run["env"]["EXPECTED_HEAD_SHA"] == "${{ github.event.pull_request.head.sha }}"
-        assert run["env"]["EXPECTED_BASE_SHA"] == "${{ github.event.pull_request.base.sha }}"
-        assert run["env"]["TESTED_MERGE_SHA"] == "${{ github.sha }}"
+        assert run["env"]["EXPECTED_HEAD_SHA"] == "${{ needs.resolve-execution-tier.outputs.pr_head_sha }}"
+        assert run["env"]["EXPECTED_BASE_SHA"] == "${{ needs.resolve-execution-tier.outputs.pr_base_sha }}"
+        assert run["env"]["TESTED_MERGE_SHA"] == "${{ needs.resolve-execution-tier.outputs.tested_sha }}"
     assert decision["permissions"] == {"contents": "read", "pull-requests": "read"}
     assert decision["steps"][-1]["env"]["PR_GATE_RESULTS"] == "${{ toJSON(needs) }}"
     render = next(step for step in jobs[guard.RENDER]["steps"] if step.get("id") == "render-ci")
-    assert render["env"]["EXPECTED_SHA"] == "${{ github.sha }}"
+    assert render["env"]["EXPECTED_SHA"] == "${{ needs.resolve-execution-tier.outputs.tested_sha }}"
     assert "PR_HEAD_SHA" not in render["env"]
     assert jobs[guard.RENDER]["outputs"]["verified_sha"] == "${{ steps.render-ci.outputs.verified_sha }}"
 
 
 def test_drafts_skip_landing_but_ready_for_review_runs_it(jobs):
-    assert "github.event.pull_request.draft == false" in jobs["ai-evaluate-and-approve"]["if"]
+    assert "needs.resolve-execution-tier.outputs.pr_draft == 'false'" in jobs["ai-evaluate-and-approve"]["if"]
     path = ROOT / ".github/workflows/unified-pipeline.yml"
     # PyYAML SafeLoader treats the workflow key `on` as the boolean True.
     events = yaml.safe_load(path.read_text(encoding="utf-8"))[True]
@@ -515,7 +515,7 @@ def test_workflow_has_one_merge_path_and_out_of_queue_owner_hold(jobs):
     assert "owner_approval.py hold" in hold["steps"][-1]["run"]
     merge = jobs["merge-verified-pr"]
     # বাংলা (#2046): parallel CI-তে non-Rank-1 PR-ও landing পর্যন্ত যায় — merge শুধু live Rank-1 gate সবুজ হলে।
-    assert merge["needs"] == ["ai-evaluate-and-approve", "rank-landing-gate"]
+    assert merge["needs"] == ["resolve-execution-tier", "ai-evaluate-and-approve", "rank-landing-gate"]
     assert "needs.rank-landing-gate.outputs.rank1 == 'true'" in merge["if"]
     assert jobs["rank-landing-gate"]["outputs"]["rank1"] == "${{ steps.rank.outputs.rank1 }}"
     assert "needs.ai-evaluate-and-approve.result == 'success'" in merge["if"]
@@ -541,7 +541,7 @@ def test_hosted_pr_verdict_requires_success_on_the_tested_lane(jobs, failed_resu
     # বাংলা (#recovery-liveness): recovery-mode-এ verify-pr স্কিপ হয় —
     # ইচ্ছাকৃতভাবে skip হওয়া গেটের success দাবি করে রান লাল হওয়া বন্ধ
     # (সেই ক্ষেত্রে recovery-restore-rank-ই একমাত্র বিচারক)।
-    assert job["if"] == "${{ always() && !cancelled() && github.event_name == 'pull_request' && needs.resolve-execution-tier.outputs.recovery_mode != 'true' && needs.resolve-execution-tier.outputs.queue_eligible != 'false' }}"
+    assert job["if"] == "${{ always() && !cancelled() && needs.resolve-execution-tier.outputs.is_pr == 'true' && needs.resolve-execution-tier.outputs.recovery_mode != 'true' && needs.resolve-execution-tier.outputs.queue_eligible != 'false' }}"
     assert job["permissions"] == {}
     outcomes = {name: {"result": "success"} for name in job["needs"]}
     outcomes["render-heavy-gate-fallback"]["result"] = failed_result

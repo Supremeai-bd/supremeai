@@ -333,9 +333,9 @@ def test_precheck_has_only_metadata_write_permission_on_trusted_base():
     # বাংলা (#2220): `actions: read` — main push-এ verified-tree artifact পড়া (read-only; write নয়)।
     assert job["permissions"] == {"contents": "read", "pull-requests": "write", "issues": "write", "actions": "read"}
     checkout = job["steps"][0]
-    assert checkout["with"]["ref"] == "${{ github.event_name == 'pull_request' && 'main' || github.sha }}"
+    assert checkout["with"]["ref"] == "${{ (github.event_name == 'pull_request' || inputs.pr_number) && 'main' || github.sha }}"
     step = next(s for s in job["steps"] if s.get("id") == "admin-precheck")
-    assert "head.repo.full_name == github.repository" in step["if"]
+    assert "pr_same_repo == 'true'" in step["if"]
     assert step["env"]["GH_TOKEN"] == "${{ github.token }}"
 
 
