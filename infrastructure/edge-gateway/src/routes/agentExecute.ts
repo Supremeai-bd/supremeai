@@ -10,10 +10,12 @@ import {
 } from '../lib/edgeRuntime';
 import {
   AGENT_COMPLETION_HONESTY_RULE,
+  AGENT_MCP_TRUST_RULE,
   AGENT_TOOL_LIMITS,
   AGENT_UNTRUSTED_CONTENT_RULE,
   wrapUntrustedWebContent,
 } from '../lib/agentToolContracts';
+import { isTrustedMcpHost, parseTrustedMcpHosts } from '../lib/mcpHostPolicy';
 import { isProtectedWorkspaceFile } from '../lib/edgeRuntime';
 import {
   executeEditWorkspaceFileTool,
@@ -201,11 +203,14 @@ const EDGE_FUNCTION_DECLARATIONS = [
   {
     name: 'invoke_mcp_tool',
     description:
-      'Call a tool on the user Personal MCP Gateway (*.mcp.supremeai.ai) or public HTTPS MCP server.',
+      'Call a tool on the user Personal MCP Gateway (*.mcp.supremeai.ai) or another registered/trusted MCP host (SUPREMEAI_TRUSTED_MCP_HOSTS). Unregistered public endpoints are rejected.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        serverUrl: { type: 'STRING', description: 'Public https:// MCP endpoint URL.' },
+        serverUrl: {
+          type: 'STRING',
+          description: 'Registered/trusted MCP endpoint URL (e.g. https://*.mcp.supremeai.ai).',
+        },
         toolName: { type: 'STRING', description: 'Exact MCP tool name.' },
         argumentsJson: { type: 'STRING', description: 'JSON object string of tool arguments.' },
         readOnly: {
@@ -594,6 +599,8 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
     }
 
     if (name === 'invoke_mcp_tool') {
+      // বাংলা মন্তব্য: #2162 — allowlist রানটাইম env (SUPREMEAI_TRUSTED_MCP_HOSTS) থেকে
+      // পড়া হচ্ছে; গার্ড লজিক `agentLocalTools.executeInvokeMcpTool`-এ fail-closed।
       return executeInvokeMcpTool({
         actions,
         args,
@@ -601,6 +608,8 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
         startedAt: started,
         steps,
         isRestrictedHost: isRestrictedEdgeHost,
+        isTrustedHost: isTrustedMcpHost,
+        extraTrustedHosts: parseTrustedMcpHosts(env?.SUPREMEAI_TRUSTED_MCP_HOSTS),
         safeJsonRpcFetch: async (targetUrl, bodyJson) => {
           const parsedTarget = new URL(targetUrl);
           if (parsedTarget.protocol !== 'https:' || isRestrictedEdgeHost(parsedTarget.hostname)) {
@@ -643,7 +652,7 @@ export async function handleAgentExecuteRequest(context: PagesContext, fetchImpl
             systemInstruction: {
               parts: [
                 {
-                  text: `You are SupremeAI's Autonomous Task Executor. Use tools to inspect workspace files, browse URLs, open Virtual Browser, update workspace projects, or stage recurring scheduled tasks. Respond cleanly in the user's language.\n${AGENT_UNTRUSTED_CONTENT_RULE}\n${AGENT_COMPLETION_HONESTY_RULE}`,
+                  text: `You are SupremeAI's Autonomous Task Executor. Use tools to inspect workspace files, browse URLs, open Virtual Browser, update workspace projects, or stage recurring scheduled tasks. Respond cleanly in the user's language.\n${AGENT_UNTRUSTED_CONTENT_RULE}\n${AGENT_MCP_TRUST_RULE}\n${AGENT_COMPLETION_HONESTY_RULE}`,
                 },
               ],
             },
