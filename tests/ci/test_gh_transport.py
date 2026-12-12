@@ -66,7 +66,9 @@ def test_landing_reads_survive_two_transient_failures_with_backoff(fake_gh, monk
     monkeypatch.setenv("FAKE_GH_RESULT", '{"ok": true}')
     assert guard.read_api("repos/o/r/pulls/1") == {"ok": True}
     assert [call["args"] for call in fake_gh()] == [["api", "repos/o/r/pulls/1"]] * 3
-    assert sleeps == [1, 3]
+    # বাংলা (২০২৬-১২-১২ flaky): `gh_transport.time` = global `time` — patch-টা subprocess-এর নিজের Popen.wait
+    # poll-ও (০.০০১s→০.০৫s) ধরে, child ধীরে শেষ হলে হাজারো ক্ষুদ্র sleep জমে। backoff মানে ≥১s-এর sleep-গুলো।
+    assert [pause for pause in sleeps if pause >= 1] == [1, 3]
 
 
 def test_landing_reads_still_fail_closed_when_errors_persist(fake_gh, monkeypatch):

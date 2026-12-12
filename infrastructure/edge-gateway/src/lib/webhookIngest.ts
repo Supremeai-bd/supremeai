@@ -22,7 +22,11 @@
  * bearer-key-only গ্রহণ (সেটা-ই চুক্তির ডিফল্ট ট্রান্সপোর্ট)।
  */
 
-import { resolveSupabaseAdmin, timingSafeEqualStrings } from './edgeRuntime';
+import {
+  buildSupabaseEdgeHeaders,
+  resolveSupabaseAdmin,
+  timingSafeEqualStrings,
+} from './edgeRuntime';
 import { resolveCoreServiceToken } from './coreAdminBridge';
 
 type Env = Record<string, string | undefined> | undefined;
@@ -258,12 +262,7 @@ export async function handleWebhookIngest(
   // 6) Stealth সংরক্ষণ — alert_events (চ্যানেল-ডিসপ্যাচ নীতিগতভাবে নেই)।
   if (!resolveSupabaseAdmin(env)) return fail(503, 'Event store not linked.');
   const cfg = resolveSupabaseAdmin(env)!;
-  const headers: Record<string, string> = {
-    apikey: cfg.key,
-    Authorization: `Bearer ${cfg.key}`,
-    Accept: 'application/json',
-    'Content-Type': 'application/json',
-  };
+  const headers = buildSupabaseEdgeHeaders(cfg.key, { Accept: 'application/json' });
 
   if (envelope.dedupeKey) {
     const since = new Date(Date.now() - DEDUPE_HOURS * 3600_000).toISOString();

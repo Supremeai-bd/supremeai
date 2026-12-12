@@ -40,7 +40,7 @@ export function resolveSupabaseAdmin(env: Env): { url: string; key: string } | n
   return url && key ? { url, key } : null;
 }
 
-import { fetchWithTimeout } from './edgeRuntime';
+import { buildSupabaseEdgeHeaders, fetchWithTimeout } from './edgeRuntime';
 
 async function timedFetch(fetchImpl: typeof fetch, url: string, init: RequestInit = {}, timeoutMs = 6000): Promise<Response> {
   return fetchWithTimeout(url, init, timeoutMs, fetchImpl);
@@ -92,7 +92,7 @@ export async function listSupabaseUsers(
   if (!cfg) return null;
   try {
     const res = await timedFetch(fetchImpl, `${cfg.url}/auth/v1/admin/users?per_page=200`, {
-      headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}`, Accept: 'application/json' },
+      headers: buildSupabaseEdgeHeaders(cfg.key, { Accept: 'application/json' }),
     });
     if (!res.ok) return null;
     const data = (await res.json().catch(() => null)) as {
@@ -175,7 +175,7 @@ export async function checkAdminConnections(
     }
     try {
       const res = await timedFetch(fetchImpl, `${cfg.url}/auth/v1/admin/users?per_page=1`, {
-        headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}` },
+        headers: buildSupabaseEdgeHeaders(cfg.key),
       });
       return res.ok
         ? { ...base, status: 'connected', detail: 'Auth users readable', missingEnv: [] }

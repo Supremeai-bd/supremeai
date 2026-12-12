@@ -89,11 +89,15 @@ jobs:
           persist-credentials: false
       - name: Triage the PR and dispatch unified CI only for Rank-1 / Rank-2 / admin hold
         env:
-          GH_TOKEN: ${{ github.token }}
+          # বাংলা (২০২৬-১২-১২ মাপা): GITHUB_TOKEN-এর dispatch করা run শেষ হলে `workflow_run` event হয় না — ৪খ-এর পর
+          # PR Queue Controller একবারও PR CI-তে জাগেনি (সব controller run শুধু main push-এর), তাই wake/failed-run
+          # triage মৃত ছিল। PAT-এ dispatch → controller আবার প্রতিটি PR CI-র শেষে চলে। PAT না থাকলে আগের মতো।
+          GH_TOKEN: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT || github.token }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           EVENT_ACTION: ${{ github.event.action }}
+          BEFORE_SHA: ${{ github.event.before }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           QUEUE_PARALLEL_CI: ${{ vars.QUEUE_PARALLEL_CI || 'on' }}
         run: |
@@ -105,4 +109,10 @@ jobs:
             exit 0
           fi
           python3 -m pip install -q 'PyYAML==6.0.3'
-          python3 scripts/ci/pr_ci_dispatch.py --repo "$REPO" --pr "$PR_NUMBER" --head-sha "$HEAD_SHA" --action "$EVENT_ACTION"
+          # বাংলা: rollout-সেতু — trusted main-এর dispatcher-এ এখনো `--before` না থাকলে বাদ।
+          before_args=()
+          if grep -q -- '"--before"' scripts/ci/pr_ci_dispatch.py; then
+            before_args=(--before "${BEFORE_SHA:-}")
+          fi
+          python3 scripts/ci/pr_ci_dispatch.py --repo "$REPO" --pr "$PR_NUMBER" --head-sha "$HEAD_SHA" --action "$EVENT_ACTION" \
+            "${before_args[@]}"

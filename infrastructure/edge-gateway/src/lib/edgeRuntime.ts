@@ -62,6 +62,37 @@ export function resolveSupabaseAdmin(
   return { url, key };
 }
 
+/**
+ * বাংলা মন্তব্য: নতুন Supabase অপ্রতিসম কী (`sb_secret_*` / `sb_publishable_*`) ব্যবহারের সময়
+ * `Authorization: Bearer sb_*` পাঠালে PostgREST JWS ডিকোড এররে 401 দেয়; তাই কেবল লিগ্যাসি JWT কী-তেই
+ * `Authorization: Bearer` যোগ করা হয়, এবং `sb_*` কী-তে শুধু `apikey` পাঠানো হয় (#333 / #1030)।
+ * পাবলিক এজের `functions/_lib/edge/auth.ts`-এর একই helper — এক আচরণ, দুই রানটাইম (#2230 A5)।
+ */
+export function isSupabaseOpaqueApiKey(key: string): boolean {
+  const trimmed = key.trim();
+  return trimmed.startsWith('sb_secret_') || trimmed.startsWith('sb_publishable_');
+}
+
+export function buildSupabaseEdgeHeaders(
+  apiKey: string,
+  extra?: Record<string, string>,
+  explicitBearer?: string
+): Record<string, string> {
+  const cleanKey = apiKey.trim();
+  const headers: Record<string, string> = {
+    apikey: cleanKey,
+    'Content-Type': 'application/json',
+  };
+  const bearerCandidate = (explicitBearer ?? cleanKey).trim();
+  if (bearerCandidate && !isSupabaseOpaqueApiKey(bearerCandidate)) {
+    headers.Authorization = `Bearer ${bearerCandidate}`;
+  }
+  if (extra) {
+    Object.assign(headers, extra);
+  }
+  return headers;
+}
+
 export function timingSafeEqualStrings(a: string, b: string): boolean {
   const enc = new TextEncoder();
   const aBytes = enc.encode(a);
@@ -190,13 +221,11 @@ export async function supabaseAdminRest(
   fetchImpl: typeof fetch = fetch,
   timeoutMs: number = 8000
 ): Promise<{ ok: boolean; status: number; data: unknown }> {
-  const headers: Record<string, string> = {
-    apikey: cfg.key,
-    Authorization: `Bearer ${cfg.key}`,
+  // বাংলা মন্তব্য (#2230 A5): হেডার এখন একক helper থেকে — opaque কী-তে Authorization যায় না।
+  const headers = buildSupabaseEdgeHeaders(cfg.key, {
     Accept: 'application/json',
-  };
-  if (init.body !== undefined) headers['Content-Type'] = 'application/json';
-  if (init.prefer) headers.Prefer = init.prefer;
+    ...(init.prefer ? { Prefer: init.prefer } : {}),
+  });
   try {
     const res = await fetchWithTimeout(`${cfg.url}/rest/v1/${path}`, {
       method: init.method || 'GET',
@@ -504,12 +533,7 @@ export async function stampLoginSession(
       `${cfg.url}/rest/v1/rpc/stamp_login_session`,
       {
         method: 'POST',
-        headers: {
-          apikey: cfg.key,
-          Authorization: `Bearer ${cfg.key}`,
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
+        headers: buildSupabaseEdgeHeaders(cfg.key, { Accept: 'application/json' }),
         body: JSON.stringify({ p_user: userId, p_user_agent: userAgent, p_ip: ip }),
       },
       5000,
