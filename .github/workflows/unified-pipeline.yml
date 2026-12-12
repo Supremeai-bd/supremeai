@@ -600,7 +600,11 @@ jobs:
 
 
   fatal-gate:
-    if: github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true'
+    # বাংলা (governance fix A, ২০২৬-১২-০৭): এই সস্তা (~২-৩ মিনিট, LLM/secret ছাড়া) প্রথম ঢেউ এখন প্রতিটি PR push-এ
+    # চলে — Rank-1 না হলেও। আগে WAITING PR-এ কোনো আসল check চলত না (৮৮-এর ৫৮টি skipped), syntax/budget ভুল ধরা
+    # পড়ত শুধু Rank-1 হওয়ার পর। ভারী battery, guardian-এর semantic LLM preflight ও landing আগের মতো শুধু Rank-1-এ
+    # (guardian-preflight এখনো queue_eligible-এ বাঁধা, তাই fast-gate/runtime/CodeQL/governance WAITING-এ skip থাকে)।
+    # WAITING-এর সংকেত অপরিবর্তিত: `PR Verification` skipped (queue_eligible != 'false')।
     name: "Tier 1: Cheap fatal syntax & workflow checks"
     needs: [resolve-execution-tier]
     runs-on: ubuntu-24.04
