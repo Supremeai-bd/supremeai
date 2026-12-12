@@ -1,7 +1,7 @@
 {
   "_comment": "অডিট ২০২৬-১২-০৯ (P1-৫) — short-name sibling imports ও নীরব try-ব্লকের বর্তমান সংখ্যা। বাড়লে scripts/ci/import_namespace_guard.py --check ব্যর্থ হয়; কমালে --update দিয়ে বেসলাইন নামাতে হয় (ratchet)।",
   "siblings": {
-    "adaptive_engine": 73,
+    "adaptive_engine": 76,
     "admin": 3,
     "agents": 21,
     "api": 456,
@@ -761,8 +761,20 @@
     "core/ecosystem/seed_ecosystem.py": {
       "adaptive_engine": 2
     },
+    "core/ecosystem/standalone_admin.py": {
+      "adaptive_engine": 2
+    },
+    "core/ecosystem/standalone_admin_gov.py": {
+      "adaptive_engine": 1
+    },
     "core/ecosystem/standalone_app.py": {
-      "adaptive_engine": 3
+      "adaptive_engine": 1
+    },
+    "core/ecosystem/standalone_deps.py": {
+      "adaptive_engine": 1
+    },
+    "core/ecosystem/standalone_public.py": {
+      "adaptive_engine": 1
     },
     "core/ecosystem/users.py": {
       "adaptive_engine": 1

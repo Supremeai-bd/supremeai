@@ -78,9 +78,25 @@ def test_commit_fallback_is_honest_empty_string():
 
 
 def test_fake_sha_fallback_eradicated_from_source():
-    compat = (_ROOT / "gateway/service/frontend_compat.py").read_text(encoding="utf-8")
-    assert "619bad0" not in compat
-    assert "resolve_commit()" in compat
+    """#1046 — jাল SHA-ফলব্যাক কোথাও ফিরে আসতে পারবে না।
+
+    বাংলা মন্তব্য (#2079): control-plane overview-টি এখন
+    ``gateway/service/compat/control_plane.py``-এ; ফ্যাসাড শুধু spine + ordered
+    transplant। তাই গার্ডটা দুটো ঘরই দেখে — assertion দুর্বল হয়নি, বরং নতুন ঠিকানাটাও
+    ঢুকেছে (আগে শুধু ফ্যাসাড দেখত, আর কোড সরালে গার্ডটা অন্ধ হয়ে যেত)।
+    """
+    sources = {
+        "facade": (_ROOT / "gateway/service/frontend_compat.py"),
+        "control-plane domain": (_ROOT / "gateway/service/compat/control_plane.py"),
+    }
+    for origin, path in sources.items():
+        text = path.read_text(encoding="utf-8")
+        assert "619bad0" not in text, f"{origin}: fabricated SHA fallback came back"
+    combined = "".join(p.read_text(encoding="utf-8") for p in sources.values())
+    assert "resolve_commit()" in combined, "the release surfaces must delegate to the SSOT"
+    assert "resolve_commit()" in sources["control-plane domain"].read_text(encoding="utf-8"), (
+        "control-plane overview must keep delegating to release_info.resolve_commit()"
+    )
 
 
 # ── #1050: চারটি রুট-সারফেস এখন SSOT-ডেলিগেট ────────────────────────────────────
