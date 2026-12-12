@@ -310,7 +310,8 @@ def test_precheck_has_only_metadata_write_permission_on_trusted_base():
     """বাংলা: PR hold publication-এ PR metadata write-ও লাগে; code/actions write নয়।"""
     jobs = yaml.safe_load((ROOT / ".github/workflows/unified-pipeline.yml").read_text())["jobs"]
     job = jobs["resolve-execution-tier"]
-    assert job["permissions"] == {"contents": "read", "pull-requests": "write", "issues": "write"}
+    # বাংলা (#2220): `actions: read` — main push-এ verified-tree artifact পড়া (read-only; write নয়)।
+    assert job["permissions"] == {"contents": "read", "pull-requests": "write", "issues": "write", "actions": "read"}
     checkout = job["steps"][0]
     assert checkout["with"]["ref"] == "${{ github.event_name == 'pull_request' && 'main' || github.sha }}"
     step = next(s for s in job["steps"] if s.get("id") == "admin-precheck")

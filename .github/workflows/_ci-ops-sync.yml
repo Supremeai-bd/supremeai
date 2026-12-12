@@ -16,6 +16,12 @@ on:
         type: string
         required: false
         default: ''
+      # বাংলা (#2220 ধাপ ০): PR deploy-config SSOT/derived/render.yaml ছুঁয়েছে কি না (resolve-execution-tier;
+      # API ব্যর্থ/খালি হলে fail-open — শুধু 'false' হলেই skip)। না ছুঁলে PR-এ drift check নয় — main push/nightly-তে চলেই।
+      deploy_config_changed:
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -37,11 +43,6 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Fail fast on merge conflicts
-        if: github.event_name == 'pull_request'
-        uses: ./.github/actions/pr-merge-conflict-check
-        with:
-          pr-number: ${{ github.event.pull_request.number }}
       - uses: ./.github/actions/enforce-lf
       - name: Report on the two public entrypoints (advisory, not a health gate)
         run: |
@@ -52,8 +53,10 @@ jobs:
   sync-deployment-config-check:
     name: Sync deployment config check (SSOT drift)
     # বাংলা (shortest WAITING run): WAITING PR-এ drift check নয় — Rank-1 হলে একবার চলে।
+    # বাংলা (#2220 ধাপ ০): Rank-1 PR-এও শুধু যখন PR deploy-config ছোঁয় — live Render drift PR-এর কোড নয়,
+    # তাই অন্য PR-এ এটি শুধু runner খরচ (verify-pr এই job চায় না)। main push/nightly অপরিবর্তিত।
     # !cancelled(): preflight ব্যর্থ/skip হলেও push/dispatch-এ check আগের মতো চলে।
-    if: "!cancelled() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (github.event_name != 'pull_request' || inputs.queue_eligible == 'true')"
+    if: "!cancelled() && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (github.event_name != 'pull_request' || (inputs.queue_eligible == 'true' && inputs.deploy_config_changed != 'false'))"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -98,18 +101,14 @@ jobs:
     name: "🧹 Pipeline Log Cleanup + TelDrive Backup"
     # বাংলা (#996): whole-run DELETE; PR failure10/workflow, nightly2+last-success,
     # main success10; 48h quiet grace। Current-head/holds/backups/live artifacts protected।
-    # সব attempt+manifest TelDrive receipt-এর পরে মুছবে; PR lane শুধু পুরোনো relay noise।
+    # সব attempt+manifest TelDrive receipt-এর পরে মুছবে।
+    # বাংলা (#2220 ধাপ ০): PR "noise lane" বাদ — প্রতি Rank-1 PR-এ ২টি job (~০.৮ runner-মিনিট) শুধু relay
+    # noise মুছত, অথচ main push/nightly-র immediate/full mode-ও একই noise (select_noise) মুছে দেয়।
+    # main push lane থাকছে: push-প্রতি ≤২৫ (aged batch) মোছাই retention-এর গতি; nightly-র ৫০-সীমা একা পারবে না।
     if: >-
-      !cancelled() && (
-      (github.ref == 'refs/heads/main' &&
-       (github.event_name == 'push' || github.event_name == 'schedule' ||
-        (github.event_name == 'workflow_dispatch' && inputs.rollback_service == 'none'))) ||
-      (github.event_name == 'pull_request' &&
-       github.event.pull_request.head.repo.full_name == github.repository &&
-       github.actor != 'dependabot[bot]' &&
-       inputs.queue_eligible == 'true'))
-    # বাংলা (shortest WAITING run): PR noise lane শুধু Rank-1 run-এ — WAITING PR-এর প্রতিটি push-এ
-    # ২টি cleanup job নয়। main push/nightly-তে noise lane আগের মতোই চলে (preflight-এর ফল নির্বিশেষে)।
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_dispatch' && inputs.rollback_service == 'none'))
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     # বাংলা: একক janitor দুই repo-র মালিক; এক repo ব্যর্থ হলে অন্যটি বাতিল নয়।
@@ -118,9 +117,8 @@ jobs:
       matrix:
         repo: [Supremeai-bd/supremeai, Supremeai-bd/supremeai-public]
     concurrency:
-      # বাংলা: PR lane প্রতি রানে আলাদা group — pending PR job concurrency-তে cancel হয়ে PR রান
-      # "cancelled" দেখাবে না; একই রান দুবার মুছলে 404 = ইতিমধ্যে মোছা (নিরাপদ)।
-      group: ci-log-cleanup-${{ matrix.repo }}${{ github.event_name == 'pull_request' && format('-pr-{0}', github.run_id) || '' }}
+      # বাংলা: একই রান দুবার মুছলে 404 = ইতিমধ্যে মোছা (নিরাপদ)।
+      group: ci-log-cleanup-${{ matrix.repo }}
       cancel-in-progress: false
     permissions:
       actions: write
@@ -133,8 +131,6 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          # বাংলা: PR lane-এ PR-এর নয়, base (main)-এর script চলে — actions:write token PR কোডের হাতে নয়।
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
           persist-credentials: false
       - name: Select healthiest GitHub token from 4-way pool
         id: gh-token
@@ -152,15 +148,13 @@ jobs:
           pat: ${{ secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
           fallback_token: ${{ github.token }}
       - uses: ./.github/actions/enforce-lf
-        if: github.event_name != 'pull_request'
       - uses: ./.github/actions/python-setup
         with:
           checkout: false
       - name: Install archive encryption (only when TELDRIVE_ENCRYPTION_KEY is set)
-        if: env.TELDRIVE_ENCRYPTION_KEY != '' && github.event_name != 'pull_request'
+        if: env.TELDRIVE_ENCRYPTION_KEY != ''
         run: python -m pip install -q 'cryptography==50.0.2'
       - name: Archive logs to TelDrive, then delete per retention policy
-        if: github.event_name != 'pull_request'
         env:
           # বাংলা: GITHUB_TOKEN অন্য repo-তে write পারে না; public leg-এ বিদ্যমান PAT চাই।
           GH_TOKEN: ${{ matrix.repo == github.repository && github.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
@@ -169,15 +163,6 @@ jobs:
         run: |
           test -n "$GH_TOKEN" || { echo "::error::Cross-repo log cleanup token missing; কোনো log মুছবে না।"; exit 1; }
           python scripts/ci/purge_stale_workflow_runs.py --mode "$MODE" --max-deletions 50
-      - name: Relay noise cleanup (PR lane — success relay runs older than 1h)
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ matrix.repo == github.repository && github.token || secrets.SELF_HEAL_PAT || secrets.SYNC_PAT }}
-          GH_REPO: ${{ matrix.repo }}
-        run: |
-          test -n "$GH_TOKEN" || { echo "::warning::Cross-repo token missing — PR noise lane skipped."; exit 0; }
-          python scripts/ci/purge_stale_workflow_runs.py --noise-only --noise-max 100 --archive none
       - name: Weekly full-history git bundle (supremeai + supremeai-public) → TelDrive
         if: matrix.repo == github.repository && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:

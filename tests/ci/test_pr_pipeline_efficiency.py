@@ -303,7 +303,8 @@ if '--check-pr' in args:
         if eligible == "false": assert "WAITING — not verified" in summary.read_text()
     assert "outputs.queue_eligible == 'true'" in JOBS["guardian-preflight"]["if"]
     # বাংলা (governance fix A): সস্তা fatal-gate প্রতিটি PR-এ চলে; ভারী job-গুলো guardian-এর মাধ্যমে Rank-1-এ বাঁধা।
-    assert "if" not in JOBS["fatal-gate"]
+    # বাংলা (#2220): একমাত্র `if` = verified-tree main push-এ skip; PR-এ (WAITING-সহ) সবসময় চলে।
+    assert JOBS["fatal-gate"].get("if", "github.event_name != 'push'").startswith("github.event_name != 'push' ||")
     for name in ("fast-gate", "runtime-readiness", "codeql", "edge-gateway-gate", "syntax-and-governance-gate"):
         assert "guardian-preflight" in JOBS[name]["needs"] and "always()" not in str(JOBS[name].get("if", "")), name
     assert "outputs.queue_eligible != 'false'" in JOBS["verify-pr"]["if"]
@@ -640,9 +641,14 @@ def test_waiting_pr_run_is_triage_only():
         if name == "resolve-execution-tier":
             continue
         assert cond and "pull_request" not in cond, f"{name}: root job WAITING PR run-এ চলতে পারে"
-    for name in ("warning-summary", "sync-deployment-config-check", "cleanup-pipeline-logs"):
+    for name in ("warning-summary",):
         assert gate in " ".join(str(JOBS[name]["if"]).split()), name
         assert "resolve-execution-tier" in JOBS[name]["needs"], name
+    # বাংলা (#2220 ধাপ ০): drift check reusable workflow-এ queue_eligible input-এ বাঁধা (তার ওপর deploy-config path);
+    # cleanup PR-এ আর কখনো নয়।
+    drift = " ".join(str(JOBS["sync-deployment-config-check"]["if"]).split())
+    assert "queue_eligible == 'true'" in drift and "deploy_config_changed != 'false'" in drift
+    assert "pull_request" not in str(JOBS["cleanup-pipeline-logs"]["if"])
     # বাংলা: main push/nightly-তে preflight-এর ফল নির্বিশেষে cleanup ও drift check চলে
     assert str(JOBS["cleanup-pipeline-logs"]["if"]).lstrip().startswith("!cancelled()")
     assert str(JOBS["sync-deployment-config-check"]["if"]).startswith("!cancelled()")

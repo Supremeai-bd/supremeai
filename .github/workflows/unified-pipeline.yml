@@ -148,6 +148,8 @@ jobs:
       # trusted-main helper-ই চলে; code/actions write বা approval bypass নয়।
       pull-requests: write
       issues: write
+      # বাংলা (#2220): main push-এ verified-tree artifact খোঁজা (read-only)।
+      actions: read
     name: "Tier 1: 4-Level Runner Hierarchy Preflight (<10s)"
     # বাংলা: rollback dispatch-এ preflight skip — ফলে সব gate/deploy job-ও skip (needs chain)।
     if: (github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none')
@@ -160,6 +162,8 @@ jobs:
       recovery_mode: ${{ steps.recovery-gate.outputs.recovery_mode }}
       recovery_jobs: ${{ steps.recovery-gate.outputs.recovery_jobs }}
       reuse_mode: ${{ steps.base-refresh.outputs.reuse_mode }}
+      deploy_config_changed: ${{ steps.deploy-paths.outputs.changed || 'true' }}
+      verified_tree: ${{ steps.verified-tree.outputs.verified_tree || 'false' }}
     steps:
       # Use privileged runner-list access only for trusted main verification,
       # not for a pull request or release planning.
@@ -336,6 +340,38 @@ jobs:
           fi
           python3 scripts/ci/base_refresh_reuse.py --pr "$PR_NUMBER" --head-sha "$HEAD_SHA" --base-sha "$BASE_SHA" \
             || echo 'reuse_mode=false' >> "$GITHUB_OUTPUT"
+      # বাংলা (#2220 ধাপ ০): deploy-config SSOT/derived ফাইল বা render.yaml PR ছুঁয়েছে কি না — না ছুঁলে PR-এ
+      # `Sync deployment config check` job-ই চলে না (live Render drift PR-এর কোড নয়; main push/nightly ধরে)।
+      # শুধু API-র ফাইল তালিকা (PR কোড চলে না); তালিকা আনতে ব্যর্থ হলে fail-open `changed=true`।
+      - name: Tier 1 — Deploy-config paths touched? (API file list only)
+        id: deploy-paths
+        if: github.event_name == 'pull_request' && steps.queue-check.outputs.eligible == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          pattern='^(config/service_registry\.yaml|render\.yaml|api-schemas/generated/public_endpoints\.json|infrastructure/mcp-control-plane/src/lib/env\.ts|infrastructure/mcp-control-plane/src/diagnostics/service_manifest\.ts|infrastructure/cloudflare-render-keepwarm/worker\.js|scripts/ci/(sync_deployment_config|check_render_config_drift)\.py|\.github/workflows/(_ci-ops-sync|unified-pipeline)\.yml)$'
+          if ! files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" --jq '.[].filename'); then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if printf '%s\n' "$files" | grep -qE "$pattern"; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          fi
+      # বাংলা (#2220): main push-এর tree ঠিক সেই tree কি না যা Rank-1 PR-এ পুরো CI-তে সবুজ হয়ে land করেছে
+      # (`merge-verified-pr`-এর `verified-tree-<tree>` artifact)। হ্যাঁ → push-এ fatal/syntax-gov/edge/guardian
+      # আবার নয়; না/অজানা → সব gate চলে আর deploy তাদের ফল মানে (fail-closed)।
+      - name: Tier 1 — Verified-tree proof (main push skips re-verifying the tested tree)
+        id: verified-tree
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f scripts/ci/verified_tree_proof.py ]; then
+            echo 'verified_tree=false' >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          python3 scripts/ci/verified_tree_proof.py --tree "$(git rev-parse 'HEAD^{tree}')"
       - name: Check 4-Level Execution Hierarchy
         id: runner-check
         env:
@@ -362,6 +398,7 @@ jobs:
     with:
       queue_eligible: ${{ needs.resolve-execution-tier.outputs.queue_eligible }}
       rollback_service: ${{ inputs.rollback_service || '' }}
+      deploy_config_changed: ${{ needs.resolve-execution-tier.outputs.deploy_config_changed }}
     secrets: inherit
 
   # =========================================================================
@@ -371,7 +408,9 @@ jobs:
   # These cloud jobs run ONLY when local is offline/unavailable.
   # =========================================================================
   guardian-preflight:
-    if: github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true'
+    # বাংলা (#2220): প্রতিটি step `pull_request`-এ বাঁধা — push-এ কিছুই করে না, তবু edge/governance-এর needs-এ থাকায়
+    # অপ্রমাণিত push-এ চলে (implicit success()-এর জন্য)। verified-tree push-এ skip → edge/governance-ও skip।
+    if: (github.event_name != 'push' || needs.resolve-execution-tier.outputs.verified_tree != 'true') && (github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true')
     name: "Tier 1: Guardian review & semantic preflight"
     needs: [resolve-execution-tier]
     runs-on: ubuntu-24.04
@@ -610,6 +649,8 @@ jobs:
     # WAITING-এর সংকেত অপরিবর্তিত: `PR Verification` skipped (queue_eligible != 'false')।
     name: "Tier 1: Cheap fatal syntax & workflow checks"
     needs: [resolve-execution-tier]
+    # বাংলা (#2220): main push-এ শুধু তখনই, যখন tree-টি PR-এ পরীক্ষিত নয় (verified-tree proof)।
+    if: github.event_name != 'push' || needs.resolve-execution-tier.outputs.verified_tree != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
@@ -1058,17 +1099,26 @@ jobs:
           fetch-depth: 2 # বাংলা: tested merge-এর base parent changed-only diff-এর জন্য যথেষ্ট।
       - uses: ./.github/actions/enforce-lf
 
+      # বাংলা (#2220): pip cache বাদ — নিচে uv নিজেই সমান্তরালে wheel নামায় (cache restore-এর খরচও নেই)।
       - uses: ./.github/actions/python-setup
         with:
           checkout: false
-          cache: pip
-          cache-dependency-path: |
-            core/requirements.lock
-            gateway/requirements.lock
 
+      # বাংলা (#2220): এই install প্রতি shard-এ ~৩০s (মাপা ০.৫১–০.৫৩ মিনিট, battery critical path-এ)। uv (pinned
+      # 0.13.9 — lock compile-এ আগে থেকেই ব্যবহৃত) একই lock + একই extras cold ~৫s-এ বসায় (মাপা)। একই pinned
+      # সংস্করণ, তাই টেস্ট-পরিবেশ অপরিবর্তিত; uv কোনো কারণে ব্যর্থ হলে আগের pip পথই চলে (fail-safe)।
       - name: Install dependencies
+        env:
+          HEAVY_DEPS: ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock pytest-xdist aiosqlite fakeredis mcp>=1.28.1,<2
         run: |
-          python -m pip install -r core/requirements.lock -r gateway/requirements.lock ruff pytest pytest-asyncio pytest-cov pytest-timeout pytest-mock pytest-xdist aiosqlite fakeredis "mcp>=1.28.1,<2"
+          # shellcheck disable=SC2086 # বাংলা: HEAVY_DEPS ইচ্ছাকৃতভাবে শব্দে ভাঙা
+          if python -m pip install -q 'uv==0.13.9' \
+             && uv pip install --system -r core/requirements.lock -r gateway/requirements.lock $HEAVY_DEPS; then
+            echo "dependencies installed with uv"
+          else
+            echo "::warning::uv install failed — falling back to pip"
+            python -m pip install -r core/requirements.lock -r gateway/requirements.lock $HEAVY_DEPS
+          fi
 
       # বাংলা (Task 9 Phase 6, issue #1872): advisory fast-preflight (পরীক্ষামূলক) —
       # গ্রাফ-নির্বাচিত টেস্ট ≤৩০s budget-এ আগে; পূর্ণ ব্যাটারিই কর্তৃপক্ষ।
@@ -1768,6 +1818,35 @@ jobs:
             *) exit "$rc" ;;
           esac
 
+      # বাংলা (#2220): পরীক্ষিত merge commit (`github.sha`)-এর tree — সব gate এই tree-তেই সবুজ। merge-এর **আগে**
+      # artifact আপলোড, যাতে main push-এর preflight দৌড়ে হেরে অকারণে gate আবার না চালায়। recheck ব্যর্থ হলেও
+      # দাবিটা সত্যই থাকে ("এই tree পুরো CI পাস করেছে"); main-এ এই tree না এলে artifact কখনো মিলবে না।
+      - name: Resolve the tested merge tree
+        id: tested-tree
+        if: steps.rank-recheck.outputs.held != 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED_MERGE_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$TESTED_MERGE_SHA" --jq .tree.sha)
+          printf '%s' "$tree" | grep -qE '^[0-9a-f]{40}$'
+          printf '{"pr": %s, "tested_merge_sha": "%s", "head_sha": "%s", "base_sha": "%s", "tree": "%s"}\n' \
+            "$PR_NUMBER" "$TESTED_MERGE_SHA" "$EXPECTED_HEAD_SHA" "$EXPECTED_BASE_SHA" "$tree" > "$RUNNER_TEMP/verified-tree.json"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+      - name: Record the verified tree for the main push
+        if: steps.rank-recheck.outputs.held != 'true' && steps.tested-tree.outputs.tree != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: verified-tree-${{ steps.tested-tree.outputs.tree }}
+          path: ${{ runner.temp }}/verified-tree.json
+          retention-days: 3
+          if-no-files-found: ignore
+
       - name: Recheck the candidate and squash merge
         if: steps.rank-recheck.outputs.held != 'true'
         shell: bash
@@ -1908,7 +1987,9 @@ jobs:
     # সারাংশ করার মতো কোনো job নেই, তাই এই job-ও নয়। Rank-1/main/nightly-তে আগের মতোই।
     # বাংলা (P5): superseded (নতুন push-এ বাতিল, কোনো failure নেই) run-এ summary নয় — নতুন run-ই রিপোর্ট করবে।
     # fail-fast cancel-এ কোনো job লাল থাকে, তাই সেখানে summary চলেই (ঠিক সেটাই দরকারি)।
-    if: always() && (!cancelled() || contains(needs.*.result, 'failure')) && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true')
+    # বাংলা (#2220 ধাপ ০): PR ও main push-এ শুধু কোনো job লাল হলে — সবুজ run-এ (মাপা ~০.৫ runner-মিনিট/run)
+    # সারাংশ কেউ পড়ে না। schedule/dispatch-এ আগের মতো সবসময় (দৈনিক warning ছবি)।
+    if: always() && (!cancelled() || contains(needs.*.result, 'failure')) && (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') && (github.event_name != 'pull_request' || needs.resolve-execution-tier.outputs.queue_eligible == 'true') && ((github.event_name != 'pull_request' && github.event_name != 'push') || contains(needs.*.result, 'failure'))
     continue-on-error: true
     needs: [resolve-execution-tier, ci-ops-sync, guardian-preflight, fatal-gate, fast-gate, runtime-readiness,
             render-heavy-gate, render-heavy-gate-render-ci, render-heavy-gate-fallback,
@@ -1944,9 +2025,14 @@ jobs:
   # =========================================================================
   cd-deploy:
     name: "CD Deploy Mesh"
+    # বাংলা (#2220): আগে `always()` এই তিন gate-এর ফল কখনো দেখত না — লাল হলেও deploy হতো, শুধু ~১.৩ মিনিট দেরি।
+    # এখন: verified-tree push-এ gate-গুলো skipped → সাথে সাথে deploy; অপ্রমাণিত tree-তে gate চলে এবং
+    # কোনোটি লাল হলে deploy নয়। (মাপা: শেষ ১৫টি main push-এ তিনটিই ১৫/১৫ সবুজ — আজকের deploy আটকায় না।)
     needs: [resolve-execution-tier, fatal-gate, syntax-and-governance-gate, edge-gateway-gate]
     if: >-
       always() && github.ref == 'refs/heads/main' &&
+      needs.fatal-gate.result != 'failure' && needs.syntax-and-governance-gate.result != 'failure' &&
+      needs.edge-gateway-gate.result != 'failure' &&
       (github.event_name != 'workflow_dispatch' || inputs.rollback_service == 'none') &&
       (github.event_name == 'push' ||
        (github.event_name == 'repository_dispatch' && github.event.action == 'public-main-push') ||
@@ -1971,6 +2057,7 @@ jobs:
   edge-gateway-gate:
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
     name: "Tier 1: Edge-Gateway TS Gate (typecheck + vitest)"
+    # বাংলা (#2220): verified-tree main push-এ fatal/guardian skip → implicit success() এই gate-ও skip করে।
     if: needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',edge-gateway-gate,')
     # Issue #996 P0.1: private TS bundle এতদিন কোনো CI লেনেই চলত না —
     # এখন PR-ও main-push-ও typecheck+test পাস ছাড়া যাবে না।
@@ -1980,15 +2067,11 @@ jobs:
       contents: read
       pull-requests: read
     steps:
+      # বাংলা (#2220 ধাপ ০): merge-conflict চেক এখানে দ্বিতীয়বার ছিল — `fatal-gate` (এই job-এর needs) আগেই করে।
+      # পুরো history (fetch-depth: 0) শুধু typecheck/vitest-এ লাগে না।
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - name: Fail fast on merge conflicts
-        if: github.event_name == 'pull_request'
-        uses: ./.github/actions/pr-merge-conflict-check
-        with:
-          pr-number: ${{ github.event.pull_request.number }}
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '24'
@@ -2004,6 +2087,7 @@ jobs:
   syntax-and-governance-gate:
     needs: [resolve-execution-tier, fatal-gate, guardian-preflight]
     name: "Tier 1: Scoped governance & contracts"
+    # বাংলা (#2220): verified-tree main push-এ fatal/guardian skip → implicit success() এই gate-ও skip করে।
     if: needs.resolve-execution-tier.outputs.recovery_mode != 'true' || contains(needs.resolve-execution-tier.outputs.recovery_jobs, ',syntax-and-governance-gate,')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
